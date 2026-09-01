@@ -684,10 +684,11 @@ func TestProviderDraftTestUsesStoredSensitiveConfigWithoutPersistingDraft(t *tes
 	ctx := context.Background()
 	var receivedProbe string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.NoError(t, r.ParseForm())
-		require.Equal(t, "pid-test", r.PostForm.Get("pid"))
-		require.Equal(t, "pkey-test", r.PostForm.Get("key"))
-		receivedProbe = r.PostForm.Get("out_trade_no")
+		require.Equal(t, http.MethodGet, r.Method)
+		query := r.URL.Query()
+		require.Equal(t, "pid-test", query.Get("pid"))
+		require.Equal(t, "pkey-test", query.Get("key"))
+		receivedProbe = query.Get("out_trade_no")
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"code":0,"msg":"not found"}`))
 	}))
