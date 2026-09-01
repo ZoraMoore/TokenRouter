@@ -5,6 +5,7 @@
 ## 章节导航
 
 - [构建与运行形态](#构建与运行形态)：修改产物或部署拓扑时读取。
+- [面向用户的文档站](#面向用户的文档站)：修改独立 API 文档、域名或主站入口时读取。
 - [初始化与启动](#初始化与启动)：修改 setup、配置或健康检查时读取。
 - [迁移执行](#migration_execution)：修改 runner 或迁移格式时读取。
 - [新增与同步迁移](#新增与同步迁移)：创建本 fork 迁移或同步上游时读取。
@@ -29,6 +30,14 @@
 逐步操作见 [中文部署指南](../guides/deployment/index.md)、[Docker 镜像说明](../../deploy/DOCKER.md) 和 [Apple Container 指南](../guides/deployment/apple_container.md)。这些是部署者手册，不替代本文的工程约束。
 
 管理后台的数据管理功能还依赖一个通过 Unix Socket 通信的可选 `datamanagementd` 进程。本仓库保留主进程客户端、systemd unit 和安装脚本，但当前检出内容不包含 `datamanagement/` 源码目录，因此根 Makefile 的构建目标和安装脚本的 `--source` 模式不能在本仓库单独完成构建。只有在另行取得兼容二进制或完整源码时才应启用；现成二进制的部署步骤见 [datamanagementd 指南](../guides/deployment/datamanagementd.md)。
+
+## 面向用户的文档站
+
+`website-docs/` 是面向终端用户的独立 VitePress 站点，源码与主应用同仓维护，但不嵌入 Go 二进制，也不属于本 Project Doc 文档库。它以 `https://docs.scienceedu.me` 提供快速开始、公共网关协议和客户端接入说明；所有示例的 API 根地址固定为 `https://api.scienceedu.me`，模型清单和价格则引导用户读取主站模型广场或其 Key 的 `/v1/models`，避免静态文档冒充实时能力来源。
+
+生产发布使用 `npm ci && npm run docs:build` 生成 `website-docs/.vitepress/dist/`，再把产物原子同步到独立静态 Web 根。构建过程会从主站公开设置接口读取 `site_logo` 并固化为当次静态产物；主站 Logo 变更后必须重新构建发布文档站才能同步，接口不可用时则回退到仓库默认图标。`website-docs/deploy/nginx.conf` 是当前 Nginx TLS 与无扩展名路由模板；`nginx-http.conf` 只用于首次 ACME HTTP-01 验证。文档域名拥有独立证书和续期生命周期，不能复用只覆盖 API 域名的证书，否则 Cloudflare Full (strict) 会返回 526。
+
+主应用通过数据库运行时设置 `doc_url` 发布规范文档地址，首页底栏由 `footer_links` 的“开发者”分组提供“开发文档”入口。两者都应指向 `https://docs.scienceedu.me`：前者还供内置快速链接和其它页面使用，不能只改底栏 JSON。文档发布后至少验证首页、快速开始、一个无扩展名深层链接、静态资源缓存、证书链，以及公开设置接口返回的 `doc_url` 与底栏 URL。
 
 ## 初始化与启动
 
