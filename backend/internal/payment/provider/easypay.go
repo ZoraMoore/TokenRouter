@@ -276,7 +276,7 @@ func (e *EasyPay) QueryOrder(ctx context.Context, tradeNo string) (*payment.Quer
 		"act": "order", "pid": e.config["pid"],
 		"key": e.config["pkey"], "out_trade_no": tradeNo,
 	}
-	body, statusCode, err := e.postRaw(ctx, e.apiBase()+"/api.php", params)
+	body, statusCode, err := e.getRaw(ctx, e.apiBase()+"/api.php", params)
 	if err != nil {
 		return nil, fmt.Errorf("easypay query: %w", err)
 	}
@@ -529,6 +529,42 @@ func (e *EasyPay) resolveCID(paymentType string) string {
 func (e *EasyPay) post(ctx context.Context, endpoint string, params map[string]string) ([]byte, error) {
 	body, _, err := e.postRaw(ctx, endpoint, params)
 	return body, err
+}
+
+// getRaw 使用查询参数调用 EasyPay 查单接口，并保留 HTTP 状态供安全解析。
+func (e *EasyPay) getRaw(ctx context.Context, endpoint string, params map[string]string) ([]byte, int, error) {
+	target, err := url.Parse(endpoint)
+	if err != nil {
+		return nil, 0, err
+	}
+	query := target.Query()
+	for key, value := range params {
+		query.Set(key, value)
+	}
+	target.RawQuery = query.Encode()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	client := e.httpClient
+	if client == nil {
+		client = &http.Client{Timeout: easypayHTTPTimeout}
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		// GET 查询串包含商户密钥，不能把 net/http 包装后的完整 URL 写入日志。
+		if urlErr, ok := err.(*url.Error); ok && urlErr.Err != nil {
+			return nil, 0, urlErr.Err
+		}
+		return nil, 0, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxEasypayResponseSize))
+	if err != nil {
+		return nil, resp.StatusCode, err
+	}
+	return body, resp.StatusCode, nil
 }
 
 func (e *EasyPay) postRaw(ctx context.Context, endpoint string, params map[string]string) ([]byte, int, error) {
