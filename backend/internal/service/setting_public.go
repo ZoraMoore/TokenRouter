@@ -209,6 +209,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyCustomEndpoints,
 		SettingKeyFooterLinks,
 		SettingKeyFooterText,
+		SettingKeyHomeFeaturedModels,
 		SettingKeyLinuxDoConnectEnabled,
 		SettingKeyDingTalkConnectEnabled,
 		SettingKeyWeChatConnectEnabled,
@@ -251,6 +252,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyAccountQuotaNotifyEnabled,
 		SettingKeyTeamEnabled,
 		SettingKeyDataSharingEnabled,
+		SettingKeyCreativeEnabled,
 		SettingKeyRiskControlEnabled,
 		SettingKeyAllowUserViewErrorRequests,
 	}
@@ -339,6 +341,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		TeamEnabled:                         settings[SettingKeyTeamEnabled] != "false" && (s.cfg == nil || s.cfg.Team.Enabled),
 		TeamSelfServiceEnabled:              s.cfg == nil || s.cfg.Team.SelfServiceEnabled,
 		DataSharingEnabled:                  settings[SettingKeyDataSharingEnabled] != "false",
+		CreativeEnabled:                     settings[SettingKeyCreativeEnabled] != "false",
 		AffiliateEnabled:                    settings[SettingKeyAffiliateEnabled] == "true",
 		TotpEnabled:                         settings[SettingKeyTotpEnabled] == "true",
 		PasskeyEnabled:                      s.cfg != nil && s.cfg.WebAuthn.Enabled,
@@ -384,6 +387,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		CustomEndpoints:                     settings[SettingKeyCustomEndpoints],
 		FooterLinks:                         settings[SettingKeyFooterLinks],
 		FooterText:                          settings[SettingKeyFooterText],
+		HomeFeaturedModels:                  settings[SettingKeyHomeFeaturedModels],
 		LinuxDoOAuthEnabled:                 linuxDoEnabled,
 		DingTalkOAuthEnabled:                dingTalkEnabled,
 		WeChatOAuthEnabled:                  weChatEnabled,
@@ -484,6 +488,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		CustomEndpoints                     json.RawMessage          `json:"custom_endpoints"`
 		FooterLinks                         json.RawMessage          `json:"footer_links"`
 		FooterText                          string                   `json:"footer_text,omitempty"`
+		HomeFeaturedModels                  json.RawMessage          `json:"home_featured_models"`
 		LinuxDoOAuthEnabled                 bool                     `json:"linuxdo_oauth_enabled"`
 		DingTalkOAuthEnabled                bool                     `json:"dingtalk_oauth_enabled"`
 		WeChatOAuthEnabled                  bool                     `json:"wechat_oauth_enabled"`
@@ -495,6 +500,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		TeamEnabled                         bool                     `json:"team_enabled"`
 		TeamSelfServiceEnabled              bool                     `json:"team_self_service_enabled"`
 		DataSharingEnabled                  bool                     `json:"data_sharing_enabled"`
+		CreativeEnabled                     bool                     `json:"creative_enabled"`
 		OIDCOAuthEnabled                    bool                     `json:"oidc_oauth_enabled"`
 		OIDCOAuthProviderName               string                   `json:"oidc_oauth_provider_name"`
 		GitHubOAuthEnabled                  bool                     `json:"github_oauth_enabled"`
@@ -569,6 +575,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		CustomEndpoints:                     safeRawJSONArray(settings.CustomEndpoints),
 		FooterLinks:                         safeRawJSONArray(settings.FooterLinks),
 		FooterText:                          settings.FooterText,
+		HomeFeaturedModels:                  safeRawJSONArray(settings.HomeFeaturedModels),
 		LinuxDoOAuthEnabled:                 settings.LinuxDoOAuthEnabled,
 		DingTalkOAuthEnabled:                settings.DingTalkOAuthEnabled,
 		WeChatOAuthEnabled:                  settings.WeChatOAuthEnabled,
@@ -580,6 +587,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		TeamEnabled:                         settings.TeamEnabled,
 		TeamSelfServiceEnabled:              settings.TeamSelfServiceEnabled,
 		DataSharingEnabled:                  settings.DataSharingEnabled,
+		CreativeEnabled:                     settings.CreativeEnabled,
 		OIDCOAuthEnabled:                    settings.OIDCOAuthEnabled,
 		OIDCOAuthProviderName:               settings.OIDCOAuthProviderName,
 		GitHubOAuthEnabled:                  settings.GitHubOAuthEnabled,

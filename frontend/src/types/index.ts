@@ -263,6 +263,8 @@ export interface PublicSettings {
   team_self_service_enabled?: boolean
   // 旧版公开设置可能缺少该字段，调用方应仅在明确为 false 时关闭入口。
   data_sharing_enabled?: boolean
+  // 旧版公开设置可能缺少该字段，调用方应仅在明确为 false 时关闭创作台入口。
+  creative_enabled?: boolean
   table_default_page_size: number
   table_page_size_options: number[]
   usage_ranking_limit: number
@@ -276,6 +278,7 @@ export interface PublicSettings {
   custom_endpoints: CustomEndpoint[]
   footer_links?: FooterLinkGroup[]
   footer_text?: string
+  home_featured_models?: string[]
   linuxdo_oauth_enabled: boolean
   dingtalk_oauth_enabled?: boolean
   wechat_oauth_enabled: boolean
@@ -634,10 +637,15 @@ export interface MarketplaceModelPricing {
   image_price_4k?: number
 }
 
+// 模型能力模态：模型广场接口从定价元数据下发，缺省时前端按模型 ID 规则兜底。
+export type ModelModality = 'text' | 'image' | 'audio' | 'video'
+
 export interface MarketplaceModel {
   id: string
   display_name: string
   pricing: MarketplaceModelPricing
+  input_modalities?: ModelModality[]
+  output_modalities?: ModelModality[]
 }
 
 // 用户与市场接口可携带的分组容量快照，仅包含聚合后的负载数字。

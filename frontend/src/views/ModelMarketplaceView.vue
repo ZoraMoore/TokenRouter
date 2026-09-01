@@ -16,7 +16,7 @@
         <div ref="filterPanelRef" class="relative shrink-0">
           <button
             type="button"
-            class="btn btn-secondary relative h-11 w-11 p-0"
+            class="btn btn-secondary relative h-9 w-9 p-0"
             :aria-expanded="showFilterDropdown"
             :aria-label="t('common.filter')"
             :title="t('common.filter')"
@@ -35,10 +35,6 @@
               </button>
             </div>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label class="input-label">{{ t('marketplace.displayMode') }}</label>
-                <Select v-model="displayMode" :options="displayModeOptions" />
-              </div>
               <div>
                 <label class="input-label">{{ t('marketplace.allBrands') }}</label>
                 <Select v-model="selectedBrand" :options="brandSelectOptions" />
@@ -130,7 +126,7 @@
           <div ref="filterPanelRef" class="relative shrink-0">
             <button
               type="button"
-              class="btn btn-secondary relative h-11 w-11 p-0"
+              class="btn btn-secondary relative h-9 w-9 p-0"
               :aria-expanded="showFilterDropdown"
               :aria-label="t('common.filter')"
               :title="t('common.filter')"
@@ -149,10 +145,6 @@
                 </button>
               </div>
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label class="input-label">{{ t('marketplace.displayMode') }}</label>
-                  <Select v-model="displayMode" :options="displayModeOptions" />
-                </div>
                 <div>
                   <label class="input-label">{{ t('marketplace.allBrands') }}</label>
                   <Select v-model="selectedBrand" :options="brandSelectOptions" />
@@ -203,13 +195,12 @@
         </div>
 
         <div v-else class="space-y-4">
-          <template v-if="displayMode === 'group-model'">
-            <section
-              v-for="group in filteredGroups"
-              :key="group.id"
-              class="card overflow-hidden"
-              data-testid="marketplace-group-section"
-            >
+          <section
+            v-for="group in filteredGroups"
+            :key="group.id"
+            class="card overflow-hidden"
+            data-testid="marketplace-group-section"
+          >
             <div class="card-header flex flex-col gap-4 px-4 py-4 md:px-5 xl:flex-row xl:items-center xl:justify-between">
               <div class="min-w-0 flex-1 space-y-3">
                 <div class="flex flex-wrap items-center gap-2">
@@ -217,17 +208,43 @@
                     <ProviderIcon :brand="groupBrandSource(group)" size="14px" />
                     {{ groupBrandLabel(group) }}
                   </span>
-                  <span class="rounded-full border border-gray-200 bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-200">
-                    {{ formatRateMultiplierLabel(group.rate_multiplier) }}
-                  </span>
+                  <!-- 分组头部展示相对官方价的最高优惠，无有效折扣数据时不渲染该标签；点击/悬停查看说明。 -->
+                  <HelpTooltip
+                    v-if="formatMaxDiscountOff(group.official_price_ratio)"
+                    trigger="both"
+                    width-class="w-72"
+                    :closable="false"
+                    :content="t('marketplace.maxDiscountHint')"
+                  >
+                    <template #trigger>
+                      <span
+                        data-testid="group-max-discount-tag"
+                        class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
+                      >
+                        {{ formatMaxDiscountOff(group.official_price_ratio) }}
+                      </span>
+                    </template>
+                  </HelpTooltip>
+                  <HelpTooltip
+                    trigger="both"
+                    width-class="w-72"
+                    :closable="false"
+                    :content="t('marketplace.rateMultiplierHint')"
+                  >
+                    <template #trigger>
+                      <span
+                        data-testid="group-rate-multiplier-tag"
+                        class="rounded-full border border-gray-200 bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-200"
+                      >
+                        {{ formatRateMultiplierLabel(group.rate_multiplier) }}
+                      </span>
+                    </template>
+                  </HelpTooltip>
                   <span
                     v-if="hasIndependentImageRate(group)"
                     class="rounded-full border border-fuchsia-200 bg-fuchsia-50 px-3 py-1 text-xs font-semibold text-fuchsia-700 dark:border-fuchsia-500/30 dark:bg-fuchsia-500/10 dark:text-fuchsia-200"
                   >
                     {{ formatImageRateMultiplierLabel(group.image_rate_multiplier) }}
-                  </span>
-                  <span class="rounded-full border border-gray-200 bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-200">
-                    {{ group.model_count }} {{ t('marketplace.modelsStat') }}
                   </span>
                   <!-- 数据共享分组需要醒目标记，避免用户在模型广场忽略采集属性。 -->
                   <span
@@ -273,243 +290,72 @@
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <h3 class="truncate text-base font-semibold text-gray-950 dark:text-white">{{ model.display_name }}</h3>
-                    <p class="mt-1 break-all font-mono text-xs text-gray-500 dark:text-dark-400">{{ model.id }}</p>
+                    <ModelIdLabel :model-id="model.id" class="mt-1" />
                   </div>
-                  <span :class="pricingBadgeClass(model.pricing)">
-                    {{ pricingLabel(model.pricing) }}
-                  </span>
+                  <ModelCapabilityTags :model="model" />
                 </div>
 
-                <div class="mt-4 grid gap-2">
+                <!-- 价格预览改为无边框列表，避免卡片里再嵌套一层卡片。 -->
+                <div class="mt-4">
                   <template v-if="compactPricingRows(model.pricing).length > 0">
-                    <div
-                      v-for="row in compactPricingRows(model.pricing)"
-                      :key="row.key"
-                      class="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white/90 px-3 py-2.5 text-sm dark:border-dark-700 dark:bg-dark-950/90"
-                    >
-                      <span class="shrink-0 whitespace-nowrap text-gray-500 dark:text-dark-400">{{ row.label }}</span>
-                      <span class="min-w-0 text-right font-medium text-gray-900 dark:text-white">{{ row.value }}</span>
-                    </div>
+                    <dl class="space-y-2">
+                      <div
+                        v-for="row in compactPricingRows(model.pricing)"
+                        :key="row.key"
+                        class="flex items-baseline justify-between gap-3 text-sm"
+                      >
+                        <dt class="shrink-0 text-gray-500 dark:text-dark-400">{{ row.label }}</dt>
+                        <dd class="min-w-0 text-right font-medium tabular-nums text-gray-900 dark:text-white">{{ row.value }}</dd>
+                      </div>
+                    </dl>
                   </template>
-                  <div
-                    v-else
-                    class="rounded-xl border border-dashed border-gray-200 bg-white/80 px-3 py-3 text-sm text-gray-500 dark:border-dark-700 dark:bg-dark-950/90 dark:text-dark-400"
-                  >
+                  <p v-else class="text-sm text-gray-400 dark:text-dark-500">
                     {{ t('marketplace.pricingUnavailable') }}
-                  </div>
+                  </p>
 
-                  <button
-                    v-if="hasDisplayPricing(model.pricing)"
-                    type="button"
-                    class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary-100 px-3 py-2 text-sm font-medium text-primary-700 transition hover:bg-primary-200 dark:bg-primary-500/15 dark:text-primary-300 dark:hover:bg-primary-500/25"
-                    @click="openPricingDialog(group, model)"
-                  >
-                    <Icon name="eye" size="sm" />
-                    {{ t('marketplace.viewPricing') }}
-                  </button>
+                  <!-- 完整定价改为卡片内抽屉式浮窗，展开/收起与区间、fast mode 切换收敛在组件内部。 -->
+                  <ModelPricingPanel :model="model" />
                 </div>
               </article>
             </div>
-            </section>
-          </template>
-
-          <div v-else class="grid items-start gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <article
-              v-for="model in filteredModels"
-              :key="model.id"
-              class="card flex flex-col overflow-hidden"
-              data-testid="marketplace-model-card"
-            >
-              <div class="card-header px-4 py-4">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex min-w-0 items-start gap-3">
-                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-sm dark:border-dark-700 dark:bg-dark-950">
-                      <ModelIcon :model="model.id" size="28px" />
-                    </span>
-                    <div class="min-w-0">
-                      <h2 class="truncate text-base font-semibold text-gray-950 dark:text-white">{{ model.display_name }}</h2>
-                      <p class="mt-1 break-all font-mono text-xs leading-5 text-gray-500 dark:text-dark-400">{{ model.id }}</p>
-                    </div>
-                  </div>
-                  <span class="shrink-0 rounded-full border border-gray-200 bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-200">
-                    {{ model.groups.length }} {{ t('marketplace.availableGroups') }}
-                  </span>
-                </div>
-              </div>
-
-              <div class="flex flex-col gap-2 p-4">
-                <div
-                  v-for="entry in model.groups"
-                  :key="`${model.id}-${entry.group.id}`"
-                  role="button"
-                  tabindex="0"
-                  class="cursor-pointer rounded-xl border border-gray-100 bg-gray-50/80 px-3 py-2.5 text-left transition hover:border-black/20 hover:bg-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:border-dark-700 dark:bg-dark-950/80 dark:hover:border-primary-500/40 dark:hover:bg-dark-900 dark:focus:ring-primary-500/30"
-                  data-testid="marketplace-model-group-entry"
-                  @click="openPricingDialog(entry.group, entry.model)"
-                  @keydown.enter.prevent="openPricingDialog(entry.group, entry.model)"
-                  @keydown.space.prevent="openPricingDialog(entry.group, entry.model)"
-                >
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h3 class="min-w-0 shrink-0 truncate text-sm font-semibold text-gray-950 dark:text-white">{{ entry.group.name }}</h3>
-                    <span class="shrink-0 whitespace-nowrap rounded-full border border-gray-200 bg-white px-2 py-0.5 text-xs font-semibold text-gray-700 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-200">
-                      {{ formatMultiplier(entry.group.rate_multiplier) }}
-                    </span>
-                    <span
-                      v-if="hasIndependentImageRate(entry.group)"
-                      class="shrink-0 whitespace-nowrap rounded-full border border-fuchsia-200 bg-fuchsia-50 px-2 py-0.5 text-xs font-semibold text-fuchsia-700 dark:border-fuchsia-500/30 dark:bg-fuchsia-500/10 dark:text-fuchsia-200"
-                    >
-                      {{ formatImageRateMultiplierLabel(entry.group.image_rate_multiplier) }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </article>
-          </div>
+          </section>
         </div>
       </div>
     </section>
-
-    <BaseDialog
-      :show="selectedPricing !== null"
-      :title="selectedPricingTitle"
-      width="wide"
-      :close-on-click-outside="true"
-      @close="closePricingDialog"
-    >
-      <div v-if="selectedPricing" class="space-y-4">
-        <div class="rounded-xl border border-gray-100 bg-gray-50/80 p-4 dark:border-dark-700 dark:bg-dark-950/80">
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-              <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                <div class="text-base font-semibold text-gray-950 dark:text-white">{{ selectedPricing.model.display_name }}</div>
-                <div class="min-w-0 break-all font-mono text-xs leading-5 text-gray-500 dark:text-dark-400">{{ selectedPricing.model.id }}</div>
-              </div>
-            </div>
-            <span :class="pricingBadgeClass(selectedPricing.model.pricing)">
-              {{ pricingLabel(selectedPricing.model.pricing) }}
-            </span>
-          </div>
-        </div>
-
-        <template
-          v-if="pricingKind(selectedPricing.model.pricing) === 'token' && contextIntervalPricingRows(selectedPricing.model.pricing).length > 0"
-        >
-          <div class="grid gap-3 md:grid-cols-2">
-            <div
-              v-for="interval in contextIntervalPricingRows(selectedPricing.model.pricing)"
-              :key="interval.key"
-              class="rounded-xl border border-gray-100 bg-white/90 px-3 py-3 text-sm dark:border-dark-700 dark:bg-dark-950/90"
-            >
-              <div class="flex items-center justify-between gap-3">
-                <span class="text-gray-500 dark:text-dark-400">{{ t('marketplace.contextTokens') }}</span>
-                <span class="font-medium text-gray-900 dark:text-white">{{ interval.range }}</span>
-              </div>
-              <div class="mt-2 grid gap-1.5 border-t border-gray-100 pt-2 dark:border-dark-700">
-                <div
-                  v-for="row in interval.rows"
-                  :key="row.key"
-                  class="flex items-center justify-between gap-3"
-                >
-                  <span class="text-gray-500 dark:text-dark-400">{{ row.label }}</span>
-                  <span class="min-w-0 text-right font-medium text-gray-900 dark:text-white">{{ row.value }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </template>
-
-        <template
-          v-else-if="pricingKind(selectedPricing.model.pricing) === 'token' && tokenPricingRows(selectedPricing.model.pricing).length > 0"
-        >
-          <div class="grid gap-2 md:grid-cols-2">
-            <div
-              v-for="row in tokenPricingRows(selectedPricing.model.pricing)"
-              :key="row.key"
-              class="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white/90 px-3 py-2.5 text-sm dark:border-dark-700 dark:bg-dark-950/90"
-            >
-              <span class="text-gray-500 dark:text-dark-400">{{ row.label }}</span>
-              <span class="min-w-0 text-right font-medium text-gray-900 dark:text-white">{{ row.value }}</span>
-            </div>
-          </div>
-        </template>
-
-        <template v-else-if="pricingKind(selectedPricing.model.pricing) === 'image' && imagePricingRows(selectedPricing.model.pricing).length > 0">
-          <div class="grid gap-2 md:grid-cols-2">
-            <div
-              v-for="row in imagePricingRows(selectedPricing.model.pricing)"
-              :key="row.key"
-              class="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white/90 px-3 py-2.5 text-sm dark:border-dark-700 dark:bg-dark-950/90"
-            >
-              <span class="text-gray-500 dark:text-dark-400">{{ row.label }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ row.value }}</span>
-            </div>
-          </div>
-        </template>
-
-        <div
-          v-else
-          class="rounded-xl border border-dashed border-gray-200 bg-white/80 px-3 py-4 text-sm leading-6 text-gray-500 dark:border-dark-700 dark:bg-dark-950/90 dark:text-dark-400"
-        >
-          {{ t('marketplace.pricingUnavailable') }}
-        </div>
-      </div>
-    </BaseDialog>
   </component>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import GroupAvailabilityBar from '@/components/marketplace/GroupAvailabilityBar.vue'
+import ModelCapabilityTags from '@/components/marketplace/ModelCapabilityTags.vue'
+import ModelPricingPanel from '@/components/marketplace/ModelPricingPanel.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
 import ProviderIcon from '@/components/common/ProviderIcon.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
+import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import Select from '@/components/common/Select.vue'
+import ModelIdLabel from '@/components/common/ModelIdLabel.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 import { initTheme, useTheme } from '@/composables/useTheme'
 import { getMarketplaceModels } from '@/api/marketplace'
 import { providerBrandDisplayName, providerBrandFilterKey, resolveProviderBrand, resolveProviderBrandKey } from '@/utils/providerBrand'
 import { sanitizeUrl } from '@/utils/url'
-import type { MarketplaceGroup, MarketplaceModel, MarketplaceModelPricing, MarketplacePricingInterval } from '@/types'
+import type { MarketplaceGroup, MarketplaceModelPricing, MarketplacePricingInterval } from '@/types'
 import { useAppStore, useAuthStore } from '@/stores'
 
 type VisibleMarketplaceGroup = MarketplaceGroup
 type PricingFilter = 'all' | 'token' | 'image' | 'unpriced'
-type MarketplaceDisplayMode = 'model-group' | 'group-model'
-
-const MARKETPLACE_DISPLAY_MODE_STORAGE_KEY = 'tokenrouter:model-marketplace:view-mode'
 
 interface PricingRow {
   key: string
   label: string
   value: string
-}
-
-interface ContextIntervalPricingRow {
-  key: string
-  range: string
-  rows: PricingRow[]
-}
-
-interface VisibleMarketplaceModelGroup {
-  group: MarketplaceGroup
-  model: MarketplaceModel
-}
-
-interface VisibleMarketplaceModel {
-  id: string
-  display_name: string
-  groups: VisibleMarketplaceModelGroup[]
-}
-
-interface SelectedPricingModel {
-  group: MarketplaceGroup
-  model: MarketplaceModel
 }
 
 const { t } = useI18n()
@@ -523,11 +369,9 @@ const groups = ref<MarketplaceGroup[]>([])
 const loading = ref(true)
 const errorMessage = ref('')
 const search = ref('')
-const displayMode = ref<MarketplaceDisplayMode>(readPersistedDisplayMode())
 const selectedBrand = ref<string | 'all'>('all')
 const selectedPricingMode = ref<PricingFilter>('all')
 const selectedGroupId = ref<number | 'all'>('all')
-const selectedPricing = ref<SelectedPricingModel | null>(null)
 const showFilterDropdown = ref(false)
 const filterPanelRef = ref<HTMLElement | null>(null)
 
@@ -536,19 +380,9 @@ const isAuthenticated = computed(() => authStore.isAuthenticated)
 const siteName = computed(() => appStore.siteName || 'Sub2API')
 const siteLogo = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
 const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || ''))
-const selectedPricingTitle = computed(() => {
-  if (!selectedPricing.value) {
-    return t('marketplace.pricingDetail')
-  }
-  if (displayMode.value === 'model-group') {
-    return `${selectedPricing.value.group.name} · ${t('marketplace.groupDetail')}`
-  }
-  return `${selectedPricing.value.model.display_name} · ${t('marketplace.pricingDetail')}`
-})
 
 const normalizedSearch = computed(() => search.value.trim().toLowerCase())
 const activeFilterCount = computed(() => [
-  displayMode.value !== 'group-model' ? displayMode.value : '',
   selectedBrand.value !== 'all' ? selectedBrand.value : '',
   selectedPricingMode.value !== 'all' ? selectedPricingMode.value : '',
   selectedGroupId.value !== 'all' ? selectedGroupId.value : '',
@@ -592,11 +426,6 @@ const pricingSelectOptions = computed(() => [
   { value: 'token', label: t('marketplace.tokenPricing') },
   { value: 'image', label: t('marketplace.imagePricing') },
   { value: 'unpriced', label: t('marketplace.unpriced') },
-])
-
-const displayModeOptions = computed(() => [
-  { value: 'model-group', label: t('marketplace.displayByModel') },
-  { value: 'group-model', label: t('marketplace.displayByGroup') },
 ])
 
 const groupSelectOptions = computed(() => [
@@ -647,99 +476,7 @@ const filteredGroups = computed<VisibleMarketplaceGroup[]>(() => {
   })
 })
 
-const filteredModels = computed<VisibleMarketplaceModel[]>(() => {
-  const keyword = normalizedSearch.value
-  const modelsById = new Map<string, VisibleMarketplaceModel>()
-
-  for (const group of sortedGroups.value) {
-    if (!groupMatchesSelectedFilters(group)) {
-      continue
-    }
-
-    const groupKeywordMatched = groupMatchesKeyword(group, keyword)
-
-    for (const model of group.models) {
-      if (selectedPricingMode.value !== 'all' && pricingKind(model.pricing) !== selectedPricingMode.value) {
-        continue
-      }
-
-      const modelKeywordMatched = modelMatchesKeyword(model, keyword)
-      if (keyword && !groupKeywordMatched && !modelKeywordMatched) {
-        continue
-      }
-
-      // 按模型 ID 去重，展示名保留排序后首次出现的分组模型名称。
-      let visibleModel = modelsById.get(model.id)
-      if (!visibleModel) {
-        visibleModel = {
-          id: model.id,
-          display_name: model.display_name,
-          groups: [],
-        }
-        modelsById.set(model.id, visibleModel)
-      }
-
-      visibleModel.groups.push({ group, model })
-    }
-  }
-
-  return Array.from(modelsById.values())
-})
-
-const hasMarketplaceResults = computed(() => (
-  displayMode.value === 'group-model'
-    ? filteredGroups.value.length > 0
-    : filteredModels.value.length > 0
-))
-
-watch(displayMode, (mode) => {
-  persistDisplayMode(mode)
-})
-
-function readPersistedDisplayMode(): MarketplaceDisplayMode {
-  if (typeof localStorage === 'undefined') {
-    return 'group-model'
-  }
-  return normalizeDisplayMode(localStorage.getItem(MARKETPLACE_DISPLAY_MODE_STORAGE_KEY))
-}
-
-function persistDisplayMode(mode: MarketplaceDisplayMode) {
-  if (typeof localStorage === 'undefined') {
-    return
-  }
-  localStorage.setItem(MARKETPLACE_DISPLAY_MODE_STORAGE_KEY, normalizeDisplayMode(mode))
-}
-
-function normalizeDisplayMode(value: unknown): MarketplaceDisplayMode {
-  // 仅保留用户明确选择的模型优先视图，其余情况默认按分组展示。
-  return value === 'model-group' ? 'model-group' : 'group-model'
-}
-
-function groupMatchesSelectedFilters(group: MarketplaceGroup): boolean {
-  if (selectedBrand.value !== 'all' && brandKey(groupBrandLabel(group)) !== brandKey(selectedBrand.value)) {
-    return false
-  }
-  if (selectedGroupId.value !== 'all' && group.id !== selectedGroupId.value) {
-    return false
-  }
-  return true
-}
-
-function groupMatchesKeyword(group: MarketplaceGroup, keyword: string): boolean {
-  if (!keyword) {
-    return true
-  }
-  return [group.name, group.description, groupBrandSource(group), groupBrandLabel(group)]
-    .filter(Boolean)
-    .some((value) => value.toLowerCase().includes(keyword))
-}
-
-function modelMatchesKeyword(model: MarketplaceModel, keyword: string): boolean {
-  if (!keyword) {
-    return true
-  }
-  return [model.id, model.display_name].some((value) => value.toLowerCase().includes(keyword))
-}
+const hasMarketplaceResults = computed(() => filteredGroups.value.length > 0)
 
 function hasPositiveValue(value?: number | null): value is number {
   return typeof value === 'number' && value > 0
@@ -783,24 +520,8 @@ function pricingKind(pricing: MarketplaceModelPricing): Exclude<PricingFilter, '
   return 'unpriced'
 }
 
-function hasDisplayPricing(pricing: MarketplaceModelPricing): boolean {
-  return pricingKind(pricing) !== 'unpriced'
-}
-
-function openPricingDialog(group: MarketplaceGroup, model: MarketplaceModel) {
-  if (!hasDisplayPricing(model.pricing)) {
-    return
-  }
-  selectedPricing.value = { group, model }
-}
-
-function closePricingDialog() {
-  selectedPricing.value = null
-}
-
 function resetFilters() {
   search.value = ''
-  displayMode.value = 'group-model'
   selectedBrand.value = 'all'
   selectedPricingMode.value = 'all'
   selectedGroupId.value = 'all'
@@ -825,6 +546,17 @@ function formatRateMultiplierLabel(multiplier: number): string {
 
 function hasIndependentImageRate(group: Pick<MarketplaceGroup, 'image_rate_independent'>): boolean {
   return Boolean(group.image_rate_independent)
+}
+
+// 相对官方价的最高优惠文案（分组级），口径与首页精选卡片一致：比例缺失、非法或不低于 1（无折扣）时返回 null。
+function formatMaxDiscountOff(ratio?: number): string | null {
+  if (typeof ratio !== 'number' || !Number.isFinite(ratio) || ratio <= 0 || ratio >= 1) {
+    return null
+  }
+  const percent = new Intl.NumberFormat(undefined, {
+    maximumFractionDigits: 1,
+  }).format((1 - ratio) * 100)
+  return t('marketplace.maxDiscountOff', { percent })
 }
 
 function formatImageRateMultiplierLabel(multiplier: number): string {
@@ -881,35 +613,12 @@ function formatCompactTokenCount(value: number): string {
 }
 
 // 最大 token 为空表示无上限，用 ∞ 和渠道配置页保持一致。
-function formatTokenRange(minTokens: number, maxTokens?: number | null): string {
-  const maxLabel = typeof maxTokens === 'number' ? formatTokenCount(maxTokens) : '∞'
-  return `${formatTokenCount(minTokens)} - ${maxLabel}`
-}
-
 // 卡片预览空间有限，用紧凑区间避免上下文数字换行。
 function formatCompactTokenRange(minTokens: number, maxTokens?: number | null): string {
   if (typeof maxTokens !== 'number') {
     return `${formatCompactTokenCount(minTokens)}+`
   }
   return `${formatCompactTokenCount(minTokens)}-${formatCompactTokenCount(maxTokens)}`
-}
-
-function pricingFilterLabel(mode: Exclude<PricingFilter, 'all'>): string {
-  switch (mode) {
-    case 'token':
-      return t('marketplace.tokenPricing')
-    case 'image':
-      return t('marketplace.imagePricing')
-    case 'unpriced':
-      return t('marketplace.unpriced')
-  }
-}
-
-function pricingLabel(pricing: MarketplaceModelPricing): string {
-  if (pricingKind(pricing) === 'token' && hasContextIntervalPricing(pricing)) {
-    return t('marketplace.contextIntervalPricing')
-  }
-  return pricingFilterLabel(pricingKind(pricing))
 }
 
 function groupBrandSource(group: Pick<MarketplaceGroup, 'display_brand' | 'name'>): string {
@@ -960,19 +669,6 @@ function groupBrandIconModel(group: MarketplaceGroup): string {
   }
 }
 
-function pricingBadgeClass(pricing: MarketplaceModelPricing): string {
-  const base = 'inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold'
-  const kind = pricingKind(pricing)
-
-  if (kind === 'token') {
-    return `${base} bg-primary-100 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300`
-  }
-  if (kind === 'image') {
-    return `${base} bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-500/15 dark:text-fuchsia-300`
-  }
-  return `${base} bg-gray-100 text-gray-600 dark:bg-dark-800 dark:text-dark-300`
-}
-
 function tokenPricingRowsFromValues(pricing: MarketplaceModelPricing | MarketplacePricingInterval): PricingRow[] {
   const rows: PricingRow[] = []
 
@@ -1014,15 +710,6 @@ function tokenPricingRowsFromValues(pricing: MarketplaceModelPricing | Marketpla
   }
 
   return rows
-}
-
-function tokenPricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
-  const rows = tokenPricingRowsFromValues(pricing)
-  if (rows.length > 0) {
-    return rows
-  }
-
-  return zeroTokenPricingRows()
 }
 
 function compactTokenPricingRows(pricing: MarketplaceModelPricing | MarketplacePricingInterval): PricingRow[] {
@@ -1097,22 +784,6 @@ function compactPricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
     return imagePricingRows(pricing)
   }
   return []
-}
-
-// 上下文区间价格直接复用 token 价格行，只额外展示区间范围。
-function contextIntervalPricingRows(pricing: MarketplaceModelPricing): ContextIntervalPricingRow[] {
-  return pricing.context_intervals?.flatMap((interval, index) => {
-    const rows = tokenPricingRowsFromValues(interval)
-    if (rows.length === 0) {
-      return []
-    }
-
-    return [{
-      key: `${interval.min_tokens}-${interval.max_tokens ?? 'up'}-${index}`,
-      range: formatTokenRange(interval.min_tokens, interval.max_tokens),
-      rows,
-    }]
-  }) ?? []
 }
 
 function imagePricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
