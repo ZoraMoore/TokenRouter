@@ -48,6 +48,16 @@ server:
 
 在 `http` 块中定义共享区域。限速值必须根据实际合法流量调整；下面的值只是保守起点，不是通用容量目标。
 
+### ClientHello 指纹旁路采集
+
+源站直接终止公网 TLS 时，可以在 Nginx 旁运行只读的 TShark 采集服务。它从发往 443 的 ClientHello 计算 JA3/JA4，并保留创建 TLS 模板所需的 cipher suite、extension、supported group、signature algorithm、ALPN、supported version、key share、PSK mode 与 EC point format。采集器不进入请求转发链，因此停止或重启不会改变 HTTPS、SSE 或 WebSocket 流量。
+
+部署模板位于 `deploy/nginx-tls-fingerprint-collector.sh`、`deploy/nginx-tls-fingerprint-collector.service` 与 `deploy/nginx-tls-fingerprint-logrotate`。默认只记录 SNI 为 `api.scienceedu.me` 的 ClientHello，不输出源 IP、HTTP Header、请求体或原始数据包；TSV 写入 `/var/log/nginx-tls-fingerprint/captures.tsv`，按天或 100 MiB 轮转并保留 14 份。`deploy/nginx-tls-fingerprint-report.sh` 按 JA3/JA4 输出匿名聚合计数。若 TLS 在 CDN、负载均衡器或其它代理终止，源站旁路采集到的是代理到源站的连接，不能解释为最终客户端指纹。
+
+运行节点需要提供含 `tls.handshake.ja3`、`tls.handshake.ja4` 与相关 ClientHello 字段的 TShark；当前部署基线为 Wireshark/TShark 4.2。systemd 单元使用动态用户并只授予 `CAP_NET_RAW`、`CAP_NET_ADMIN`，不得为了简化部署改成长期 root 进程。安装后用 `systemctl status nginx-tls-fingerprint-collector` 检查抓包进程，用 `nginx-tls-fingerprint-report` 查看聚合结果；停止采集只需停用该 systemd 单元，不需要重载 Nginx。
+
+旁路样本仍可能与相邻访问日志按时间关联，属于受控运维数据。只允许管理员读取，导出前应聚合去重；修改 SNI、字段、留存期或访问权限时必须重新检查告知、最小化与删除边界。
+
 ```nginx
 limit_conn_zone $binary_remote_addr zone=sub2api_conn:20m;
 limit_req_zone  $binary_remote_addr zone=sub2api_auth:20m rate=5r/s;

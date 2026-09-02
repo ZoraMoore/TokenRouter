@@ -1,0 +1,41 @@
+[Unit]
+Description=Nginx edge TLS ClientHello fingerprint collector
+Documentation=https://www.wireshark.org/docs/man-pages/tshark.html
+After=network-online.target nginx.service
+Wants=network-online.target
+Requires=nginx.service
+
+[Service]
+Type=simple
+Environment=CAPTURE_SNI=api.scienceedu.me
+ExecStart=/usr/local/libexec/nginx-tls-fingerprint-collector
+Restart=always
+RestartSec=3s
+
+# TShark 仅需抓包能力；日志文件由 systemd 打开，进程不获得其它写权限。
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+NoNewPrivileges=yes
+LogsDirectory=nginx-tls-fingerprint
+LogsDirectoryMode=0750
+StandardOutput=journal
+StandardError=journal
+UMask=0027
+
+# 采集器不在请求数据路径上，限制异常资源占用不会影响 Nginx 转发。
+Nice=10
+CPUQuota=25%
+MemoryMax=512M
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_PACKET AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target
