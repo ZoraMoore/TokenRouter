@@ -2,7 +2,13 @@
 
 set -eu
 
-capture_file="${1:-/var/log/nginx-tls-fingerprint/captures.tsv}"
+capture_timezone="${CAPTURE_TIMEZONE:-Asia/Shanghai}"
+current_day="$(TZ="$capture_timezone" date +%F)"
+capture_file="${1:-/var/log/nginx-tls-fingerprint/captures-${current_day}.tsv}"
+if [ ! -r "$capture_file" ] && [ "$#" -eq 0 ]; then
+  # 兼容按日批次上线前的单文件采集记录。
+  capture_file="/var/log/nginx-tls-fingerprint/captures.tsv"
+fi
 if [ ! -r "$capture_file" ]; then
   echo "capture file is not readable: $capture_file" >&2
   exit 2

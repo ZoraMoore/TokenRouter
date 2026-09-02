@@ -52,9 +52,9 @@ server:
 
 源站直接终止公网 TLS 时，可以在 Nginx 旁运行只读的 TShark 采集服务。它从发往 443 的 ClientHello 计算 JA3/JA4，并保留创建 TLS 模板所需的 cipher suite、extension、supported group、signature algorithm、ALPN、supported version、key share、PSK mode 与 EC point format。采集器不进入请求转发链，因此停止或重启不会改变 HTTPS、SSE 或 WebSocket 流量。
 
-部署模板位于 `deploy/nginx-tls-fingerprint-collector.sh`、`deploy/nginx-tls-fingerprint-collector.service` 与 `deploy/nginx-tls-fingerprint-logrotate`。默认只记录 SNI 为 `api.scienceedu.me` 的 ClientHello，不输出源 IP、HTTP Header、请求体或原始数据包；TSV 写入 `/var/log/nginx-tls-fingerprint/captures.tsv`，按天或 100 MiB 轮转并保留 14 份。`deploy/nginx-tls-fingerprint-report.sh` 按 JA3/JA4 输出匿名聚合计数。若 TLS 在 CDN、负载均衡器或其它代理终止，源站旁路采集到的是代理到源站的连接，不能解释为最终客户端指纹。
+部署模板位于 `deploy/nginx-tls-fingerprint-collector.sh`、`deploy/nginx-tls-fingerprint-collector.service`、`deploy/nginx-tls-fingerprint-collector.timer` 与 `deploy/nginx-tls-fingerprint-logrotate`，由 `deploy/install-nginx-tls-fingerprint-collector.sh` 检查 TShark字段、创建无登录用户并安装。默认只记录 SNI 为 `api.scienceedu.me` 的 ClientHello，不输出源 IP、HTTP Header、请求体或原始数据包；北京时间每天 00:00 由 timer 启动一个日批次，达到 10,000 条或到次日边界前五秒即停止。结果写入 `/var/log/nginx-tls-fingerprint/captures-YYYY-MM-DD.tsv`，超过 14 天的日文件在后续批次启动时删除；旧版单文件 `/var/log/nginx-tls-fingerprint/captures.tsv` 继续按天或 100 MiB 轮转。`deploy/nginx-tls-fingerprint-report.sh` 默认汇总当天 JA3/JA4。若 TLS 在 CDN、负载均衡器或其它代理终止，源站旁路采集到的是代理到源站的连接，不能解释为最终客户端指纹。
 
-运行节点需要提供含 `tls.handshake.ja3`、`tls.handshake.ja4` 与相关 ClientHello 字段的 TShark；当前部署基线为 Wireshark/TShark 4.2。systemd 单元使用动态用户并只授予 `CAP_NET_RAW`、`CAP_NET_ADMIN`，不得为了简化部署改成长期 root 进程。安装后用 `systemctl status nginx-tls-fingerprint-collector` 检查抓包进程，用 `nginx-tls-fingerprint-report` 查看聚合结果；停止采集只需停用该 systemd 单元，不需要重载 Nginx。
+运行节点需要提供含 `tls.handshake.ja3`、`tls.handshake.ja4` 与相关 ClientHello 字段的 TShark；当前部署基线为 Wireshark/TShark 4.2。采集命令关闭 TCP序列跟踪、在途字节跟踪及 TLS/TCP应用数据重组，并以两分钟微批重启解析进程，避免长连接和请求体状态导致常驻内存增长。systemd 单元使用固定的无登录 `nginx-tls-fingerprint` 专用用户并只授予 `CAP_NET_RAW`、`CAP_NET_ADMIN`，不得为了简化部署改成长期 root 进程。安装后用 `systemctl status nginx-tls-fingerprint-collector` 检查当天批次，用 `systemctl list-timers nginx-tls-fingerprint-collector.timer` 检查下次启动，用 `nginx-tls-fingerprint-report` 查看当天聚合结果；停止当天采集只需停止 service，停止后续日批次则禁用 timer，均不需要重载 Nginx。
 
 旁路样本仍可能与相邻访问日志按时间关联，属于受控运维数据。只允许管理员读取，导出前应聚合去重；修改 SNI、字段、留存期或访问权限时必须重新检查告知、最小化与删除边界。
 
