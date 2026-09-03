@@ -13,6 +13,8 @@ Environment=CAPTURE_SNI=api.scienceedu.me
 Environment=CAPTURE_LIMIT=10000
 Environment=CAPTURE_BATCH_SECONDS=120
 Environment=CAPTURE_TIMEZONE=Asia/Shanghai
+Environment=CAPTURE_FILTER_MODE=auto
+Environment=CAPTURE_SNAPLEN=16384
 ExecStart=/usr/local/libexec/nginx-tls-fingerprint-collector
 Restart=on-failure
 RestartSec=3s

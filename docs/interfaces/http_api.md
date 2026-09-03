@@ -102,6 +102,8 @@ POST /api/v1/creative/runs/{id}/outputs/{index}/ack
 
 账号高级调度评分诊断仅限管理员：`GET /api/v1/admin/accounts/:id/advanced-scheduler-score` 返回该账号所属高级分组摘要；携带 `group_id` 时返回指定高级分组的完整候选池、硬过滤、有效配置、指标原值/归一化值/贡献、Top-K 权重与实际活动池概率及平台策略提示。订阅优先启用且存在合格订阅账号时，普通账号标记为延后且不进入本轮概率；开启粘性加权时 previous-response 和 session 只影响 Top-K 权重，关闭时有效硬粘性账号按实际强制选择显示概率 1。`POST /api/v1/admin/accounts/:id/advanced-scheduler-score/preview` 接受 `group_id`、可选 `requested_model`、`sticky_account_id` 和 `previous_response_account_id`，用于无状态的评分模拟；previous-response 只对 OpenAI 分组有效，其它平台返回 `ignored`。请求体严格拒绝其它字段，尤其不得传入 session hash、响应正文或凭据。两个接口不分配并发槽、不写粘性，并且响应不包含凭据、代理认证、session hash 或上游响应内容。诊断复用请求信息足以判断的生产硬过滤；endpoint、transport、compact、media 等缺少请求上下文的能力以 `not_evaluated` 明示，不伪装成已通过。
 
+管理员 TLS 模板接口支持 `GET /api/v1/admin/tls-fingerprint-profiles?bindable=true`，只返回验证状态、校验器版本和字段摘要均有效的自定义模板。`POST /api/v1/admin/tls-fingerprint-profiles/collector/sessions` 创建目标受限的受控采集会话，请求声明 `mode=controlled_connect`、客户端标签、冷启动确认和固定目标；响应包含短期 HTTPS proxy URL。`POST /api/v1/admin/tls-fingerprint-profiles/collector/sessions/{token}/captures/{capture_id}/promote` 只在三个一致冷启动连接、本地回放和无凭据目标 TLS 握手全部通过后创建 `verified` 模板。普通模板 POST、PUT 和 YAML 导入不能提交验证证据，新增时为 `draft`，修改握手字段后为 `stale`。CONNECT 收集器不是通用代理，不向目标转发流量。
+
 路由前缀不独自决定协议处理器。例如 `/v1/messages` 会根据分组平台分派到 Anthropic、OpenAI/Grok 或 Qoder handler；路由层拥有分派，handler/service 不能通过字符串猜测调用方已经具备某个平台能力。
 
 ## API Key 结算策略接口

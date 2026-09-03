@@ -43,11 +43,13 @@ type Profile struct {
 	PointFormats        []uint16
 	EnableGREASE        bool
 	SignatureAlgorithms []uint16 // Empty uses defaultSignatureAlgorithms
-	ALPNProtocols       []string // Empty uses ["http/1.1"]
-	SupportedVersions   []uint16 // Empty uses [TLS1.3, TLS1.2]
-	KeyShareGroups      []uint16 // Empty uses [X25519]
-	PSKModes            []uint16 // Empty uses [psk_dhe_ke]
-	Extensions          []uint16 // Extension type IDs in order; empty uses default Node.js 24.x order
+	// SignatureAlgorithmsCert 独立控制 signature_algorithms_cert；为空时沿用 SignatureAlgorithms。
+	SignatureAlgorithmsCert []uint16
+	ALPNProtocols           []string // Empty uses ["http/1.1"]
+	SupportedVersions       []uint16 // Empty uses [TLS1.3, TLS1.2]
+	KeyShareGroups          []uint16 // Empty uses [X25519]
+	PSKModes                []uint16 // Empty uses [psk_dhe_ke]
+	Extensions              []uint16 // Extension type IDs in order; empty uses default Node.js 24.x order
 }
 
 // Dialer creates TLS connections with custom fingerprints.
@@ -160,6 +162,9 @@ func NewSOCKS5ProxyDialer(profile *Profile, proxyURL *url.URL) *SOCKS5ProxyDiale
 // DialTLSContext establishes a TLS connection through SOCKS5 proxy with the configured fingerprint.
 // Flow: SOCKS5 CONNECT to target -> TLS handshake with utls on the tunnel
 func (d *SOCKS5ProxyDialer) DialTLSContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	if err := ValidateProfile(d.profile); err != nil {
+		return nil, fmt.Errorf("validate TLS fingerprint profile: %w", err)
+	}
 	slog.Debug("tls_fingerprint_socks5_connecting", "proxy", d.proxyURL.Host, "target", addr)
 
 	// Step 1: Create SOCKS5 dialer
@@ -208,6 +213,9 @@ func (d *SOCKS5ProxyDialer) DialTLSContext(ctx context.Context, network, addr st
 func (d *HTTPProxyDialer) DialTLSContext(ctx context.Context, network, addr string) (net.Conn, error) {
 	if d == nil || d.proxyURL == nil {
 		return nil, errors.New("HTTP proxy dialer missing proxy URL")
+	}
+	if err := ValidateProfile(d.profile); err != nil {
+		return nil, fmt.Errorf("validate TLS fingerprint profile: %w", err)
 	}
 	slog.Debug("tls_fingerprint_http_proxy_connecting", "proxy", d.proxyURL.Host, "target", addr)
 
@@ -301,6 +309,12 @@ func (d *HTTPProxyDialer) DialTLSContext(ctx context.Context, network, addr stri
 // DialTLSContext establishes a TLS connection with the configured fingerprint.
 // This method is designed to be used as http.Transport.DialTLSContext.
 func (d *Dialer) DialTLSContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	if d == nil {
+		return nil, errors.New("TLS fingerprint dialer is nil")
+	}
+	if err := ValidateProfile(d.profile); err != nil {
+		return nil, fmt.Errorf("validate TLS fingerprint profile: %w", err)
+	}
 	// Establish TCP connection using base dialer (supports proxy)
 	slog.Debug("tls_fingerprint_dialing_tcp", "addr", addr)
 	conn, err := d.baseDialer(ctx, network, addr)
@@ -318,6 +332,10 @@ func (d *Dialer) DialTLSContext(ctx context.Context, network, addr string) (net.
 // It builds a ClientHello spec from the profile, applies it, and completes the handshake.
 // On failure, conn is closed and an error is returned.
 func performTLSHandshake(ctx context.Context, conn net.Conn, profile *Profile, addr string) (net.Conn, error) {
+	if err := ValidateProfile(profile); err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("validate TLS fingerprint profile: %w", err)
+	}
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
 		host = addr
@@ -408,6 +426,14 @@ func buildClientHelloSpecFromProfile(profile *Profile) *utls.ClientHelloSpec {
 		}
 	}
 
+	signatureAlgorithmsCert := signatureAlgorithms
+	if profile != nil && len(profile.SignatureAlgorithmsCert) > 0 {
+		signatureAlgorithmsCert = make([]utls.SignatureScheme, len(profile.SignatureAlgorithmsCert))
+		for i, s := range profile.SignatureAlgorithmsCert {
+			signatureAlgorithmsCert[i] = utls.SignatureScheme(s)
+		}
+	}
+
 	alpnProtocols := []string{"http/1.1"}
 	if profile != nil && len(profile.ALPNProtocols) > 0 {
 		alpnProtocols = profile.ALPNProtocols
@@ -466,6 +492,9 @@ func buildClientHelloSpecFromProfile(profile *Profile) *utls.ClientHelloSpec {
 			extensions = append(extensions, &utls.ALPNExtension{AlpnProtocols: alpnProtocols})
 		case 18: // signed_certificate_timestamp
 			extensions = append(extensions, &utls.SCTExtension{})
+		case 22: // encrypt_then_mac
+			// encrypt_then_mac 是零长度扩展，可以安全、准确地表达为空载荷。
+			extensions = append(extensions, &utls.GenericExtension{Id: id})
 		case 23: // extended_master_secret
 			extensions = append(extensions, &utls.ExtendedMasterSecretExtension{})
 		case 35: // session_ticket
@@ -475,7 +504,7 @@ func buildClientHelloSpecFromProfile(profile *Profile) *utls.ClientHelloSpec {
 		case 45: // psk_key_exchange_modes
 			extensions = append(extensions, &utls.PSKKeyExchangeModesExtension{Modes: toUint8s(pskModes)})
 		case 50: // signature_algorithms_cert
-			extensions = append(extensions, &utls.SignatureAlgorithmsCertExtension{SupportedSignatureAlgorithms: signatureAlgorithms})
+			extensions = append(extensions, &utls.SignatureAlgorithmsCertExtension{SupportedSignatureAlgorithms: signatureAlgorithmsCert})
 		case 51: // key_share
 			extensions = append(extensions, &utls.KeyShareExtension{KeyShares: keyShares})
 		case 0xfe0d: // encrypted_client_hello (ECH, 65037)
@@ -485,8 +514,7 @@ func buildClientHelloSpecFromProfile(profile *Profile) *utls.ClientHelloSpec {
 		case 0xff01: // renegotiation_info
 			extensions = append(extensions, &utls.RenegotiationInfoExtension{})
 		default:
-			// Unknown extension — send as GenericExtension (type ID + empty data).
-			// This covers encrypt_then_mac(22) and any future extensions.
+			// 实际拨号和验证入口会先拒绝未知扩展；这里保留兜底仅维持构建函数签名兼容。
 			extensions = append(extensions, &utls.GenericExtension{Id: id})
 		}
 	}

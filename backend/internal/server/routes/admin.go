@@ -811,6 +811,7 @@ func registerTLSFingerprintProfileRoutes(admin *gin.RouterGroup, h *handler.Hand
 			collector.POST("/stop", h.Admin.TLSFingerprintProfile.StopCollector)
 			collector.POST("/sessions", h.Admin.TLSFingerprintProfile.CreateCollectorSession)
 			collector.GET("/sessions/:token/captures", h.Admin.TLSFingerprintProfile.ListCollectorCaptures)
+			collector.POST("/sessions/:token/captures/:capture_id/promote", h.Admin.TLSFingerprintProfile.PromoteCollectorCapture)
 			collector.DELETE("/sessions/:token", h.Admin.TLSFingerprintProfile.DeleteCollectorSession)
 		}
 		profiles.GET("", h.Admin.TLSFingerprintProfile.List)

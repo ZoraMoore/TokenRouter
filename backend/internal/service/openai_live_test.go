@@ -32,7 +32,7 @@ type liveAttestationStub struct {
 func newLiveTLSRoutingServices() (*TLSFingerprintProfileService, *TLSFingerprintRouterService) {
 	profileService := &TLSFingerprintProfileService{
 		localCache: map[int64]*model.TLSFingerprintProfile{
-			20: {ID: 20, Name: "live-routed"},
+			20: verifiedTLSFingerprintProfile(20, "live-routed"),
 		},
 	}
 	router := &model.TLSFingerprintRouter{

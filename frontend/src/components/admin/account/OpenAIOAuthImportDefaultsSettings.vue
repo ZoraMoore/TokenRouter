@@ -677,7 +677,7 @@ const load = async () => {
 
 const loadTLSFingerprintProfiles = async () => {
   try {
-    const profiles = await adminAPI.tlsFingerprintProfiles.list()
+    const profiles = await adminAPI.tlsFingerprintProfiles.list({ bindable: true, targetHost: 'chatgpt.com' })
     tlsFingerprintProfiles.value = profiles.map((profile) => ({ id: profile.id, name: profile.name }))
   } catch {
     // 模板保存不依赖 profile 列表，加载失败时保留内置默认选项。

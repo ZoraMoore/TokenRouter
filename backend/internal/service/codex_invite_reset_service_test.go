@@ -337,8 +337,8 @@ func TestCodexInviteResetServiceUsesTLSRouterInviteResetTLSProfile(t *testing.T)
 	}}
 	profileService := &TLSFingerprintProfileService{
 		localCache: map[int64]*model.TLSFingerprintProfile{
-			10: {ID: 10, Name: "account-fixed"},
-			20: {ID: 20, Name: "router-token"},
+			10: verifiedTLSFingerprintProfile(10, "account-fixed"),
+			20: verifiedTLSFingerprintProfile(20, "router-token"),
 		},
 	}
 	svc := NewCodexInviteResetService(codexInviteResetAdminServiceStub{account: account}, upstream, nil, profileService, routerReader)

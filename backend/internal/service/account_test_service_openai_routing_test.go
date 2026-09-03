@@ -89,8 +89,8 @@ func TestAccountTestService_AutomaticOpenAIProbeUsesMatchedRoute(t *testing.T) {
 		upstream,
 		router,
 		map[int64]*model.TLSFingerprintProfile{
-			10: {ID: 10, Name: "fixed"},
-			20: {ID: 20, Name: "routed"},
+			10: verifiedTLSFingerprintProfile(10, "fixed"),
+			20: verifiedTLSFingerprintProfile(20, "routed"),
 		},
 		nil,
 	)
@@ -219,7 +219,7 @@ func TestAccountTestService_AutomaticOpenAIProbeFallsBackToAccountTLSProfile(t *
 		[]Account{account},
 		upstream,
 		router,
-		map[int64]*model.TLSFingerprintProfile{10: {ID: 10, Name: "fixed"}, 20: {ID: 20, Name: "unused-route"}},
+		map[int64]*model.TLSFingerprintProfile{10: verifiedTLSFingerprintProfile(10, "fixed"), 20: verifiedTLSFingerprintProfile(20, "unused-route")},
 		nil,
 	)
 
@@ -315,7 +315,7 @@ func TestAccountTestService_AutomaticOpenAIProbeEmptyUserAgentParticipatesInRout
 				test.accounts,
 				upstream,
 				router,
-				map[int64]*model.TLSFingerprintProfile{10: {ID: 10, Name: "fixed"}, 20: {ID: 20, Name: "routed"}},
+				map[int64]*model.TLSFingerprintProfile{10: verifiedTLSFingerprintProfile(10, "fixed"), 20: verifiedTLSFingerprintProfile(20, "routed")},
 				nil,
 			)
 
@@ -358,7 +358,7 @@ func TestAccountTestService_AutomaticOpenAIProbeMissingRouteProfileFallsBack(t *
 		[]Account{account},
 		upstream,
 		router,
-		map[int64]*model.TLSFingerprintProfile{10: {ID: 10, Name: "fixed"}},
+		map[int64]*model.TLSFingerprintProfile{10: verifiedTLSFingerprintProfile(10, "fixed")},
 		nil,
 	)
 
@@ -450,7 +450,7 @@ func TestAccountTestService_AutomaticOpenAIProbeRoutesChatCompletionsAndImages(t
 			[]Account{account},
 			upstream,
 			router,
-			map[int64]*model.TLSFingerprintProfile{20: {ID: 20, Name: "image-route"}},
+			map[int64]*model.TLSFingerprintProfile{20: verifiedTLSFingerprintProfile(20, "image-route")},
 			nil,
 		)
 

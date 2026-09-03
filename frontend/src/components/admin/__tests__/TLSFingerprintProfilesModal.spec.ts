@@ -14,6 +14,7 @@ const {
   stopCollectorMock,
   createCollectorSessionMock,
   listCollectorCapturesMock,
+  promoteCollectorCaptureMock,
   showSuccessMock,
   showErrorMock
 } = vi.hoisted(() => ({
@@ -26,6 +27,7 @@ const {
   stopCollectorMock: vi.fn(),
   createCollectorSessionMock: vi.fn(),
   listCollectorCapturesMock: vi.fn(),
+  promoteCollectorCaptureMock: vi.fn(),
   showSuccessMock: vi.fn(),
   showErrorMock: vi.fn()
 }))
@@ -49,7 +51,8 @@ vi.mock('@/api/admin', () => ({
       startCollector: startCollectorMock,
       stopCollector: stopCollectorMock,
       createCollectorSession: createCollectorSessionMock,
-      listCollectorCaptures: listCollectorCapturesMock
+      listCollectorCaptures: listCollectorCapturesMock,
+      promoteCollectorCapture: promoteCollectorCaptureMock
     }
   }
 }))
@@ -86,6 +89,12 @@ const captureRecord = {
   id: 'cap-1',
   captured_at: '2026-05-28T10:00:00Z',
   client_kind: 'codex',
+  source_kind: 'controlled_connect',
+  capture_mode: 'controlled_connect',
+  target_host: 'chatgpt.com',
+  promotion_eligible: true,
+  matching_sample_count: 3,
+  blocked_reasons: [],
   request_path: '/capture/token/v1/responses',
   method: 'POST',
   user_agent: 'codex-cli/0.1.0',
@@ -105,11 +114,17 @@ const captureRecord = {
     curves: [29, 23],
     point_formats: [0],
     signature_algorithms: [1027, 2052],
+    signature_algorithms_cert: [],
     alpn_protocols: ['h2', 'http/1.1'],
     supported_versions: [772, 771],
     key_share_groups: [29],
     psk_modes: [1],
     extensions: [0, 10, 16, 43, 51],
+    verification: {
+      source_kind: 'controlled_connect',
+      validation_status: 'draft',
+      validator_version: 0
+    },
     created_at: '',
     updated_at: ''
   }
@@ -142,6 +157,7 @@ describe('TLSFingerprintProfilesModal', () => {
     stopCollectorMock.mockReset()
     createCollectorSessionMock.mockReset()
     listCollectorCapturesMock.mockReset()
+    promoteCollectorCaptureMock.mockReset()
     showSuccessMock.mockReset()
     showErrorMock.mockReset()
     clipboardWriteTextMock.mockReset()
@@ -155,6 +171,7 @@ describe('TLSFingerprintProfilesModal', () => {
 
     listProfilesMock.mockResolvedValue([])
     createProfileMock.mockResolvedValue({})
+    promoteCollectorCaptureMock.mockResolvedValue({})
     collectorStatusMock.mockResolvedValue({
       running: false,
       listen_address: '127.0.0.1:8443',
@@ -176,12 +193,20 @@ describe('TLSFingerprintProfilesModal', () => {
       token: 'token-1',
       expires_at: '2026-05-28T10:30:00Z',
       capture_url: 'https://collector.example:8443/capture/token-1',
+      proxy_url: 'https://capture:token-1@collector.example:8443',
+      mode: 'controlled_connect',
+      client_kind: 'codex',
+      client_version: '0.144.1',
+      operating_system: 'Ubuntu 22.04',
+      architecture: 'x86_64',
+      target_host: 'chatgpt.com',
+      cold_start_confirmed: true,
       ca_pem: '-----BEGIN CERTIFICATE-----\\nCA\\n-----END CERTIFICATE-----'
     })
     listCollectorCapturesMock.mockResolvedValue([captureRecord])
   })
 
-  it('可启动收集器、创建会话并将采集结果填入表单', async () => {
+  it('可启动收集器、创建受控会话并验证创建模板', async () => {
     const wrapper = mountModal()
     await flushPromises()
 
@@ -215,27 +240,33 @@ describe('TLSFingerprintProfilesModal', () => {
       button.text().includes('admin.tlsFingerprintProfiles.collector.createSession')
     )
     expect(sessionButton).toBeTruthy()
+    await wrapper.find('#tls-capture-client-version').setValue('0.144.1')
+    await wrapper.find('#tls-capture-os').setValue('Ubuntu 22.04')
+    await wrapper.find('#tls-capture-arch').setValue('x86_64')
+    await wrapper.find('input[type="checkbox"]').setValue(true)
     await sessionButton!.trigger('click')
     await flushPromises()
 
     expect(createCollectorSessionMock).toHaveBeenCalledTimes(1)
+    expect(createCollectorSessionMock).toHaveBeenCalledWith(expect.objectContaining({
+      mode: 'controlled_connect',
+      client_kind: 'codex',
+      target_host: 'chatgpt.com',
+      cold_start_confirmed: true
+    }))
     expect(listCollectorCapturesMock).toHaveBeenCalledWith('token-1')
     expect(wrapper.text()).toContain('codex-cli/0.1.0')
-    expect(wrapper.text()).toContain('claude --settings')
-    expect(wrapper.text()).toContain('"ANTHROPIC_BASE_URL":"https://collector.example:8443/capture/token-1"')
-    expect(wrapper.text()).toContain('"ANTHROPIC_AUTH_TOKEN":"token-1"')
-    expect(wrapper.text()).toContain('CODEX_CA_CERTIFICATE=/path/to/tokenrouter-tls-collector-ca.pem codex -c')
-    expect(wrapper.text()).toContain('openai_base_url = "https://collector.example:8443/capture/token-1"')
+    expect(wrapper.text()).toContain('HTTPS_PROXY="https://capture:token-1@collector.example:8443"')
+    expect(wrapper.text()).toContain('CODEX_CA_CERTIFICATE=/path/to/tokenrouter-tls-collector-ca.pem')
 
-    const applyButton = wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintProfiles.collector.applyCapture')
+    const promoteButton = wrapper.findAll('button').find(button =>
+      button.text().includes('admin.tlsFingerprintProfiles.collector.promoteCapture')
     )
-    expect(applyButton).toBeTruthy()
-    await applyButton!.trigger('click')
+    expect(promoteButton).toBeTruthy()
+    await promoteButton!.trigger('click')
     await flushPromises()
 
-    expect((wrapper.find('input[required]').element as HTMLInputElement).value).toBe('Codex CLI 2026')
-    expect(wrapper.find('textarea').element.value).toContain('captured_profile:')
+    expect(promoteCollectorCaptureMock).toHaveBeenCalledWith('token-1', 'cap-1', { name: 'Codex CLI 2026' })
   })
 
   it('可在模板列表操作列复制模板 YAML', async () => {
@@ -249,11 +280,17 @@ describe('TLSFingerprintProfilesModal', () => {
         curves: [29, 23],
         point_formats: [0],
         signature_algorithms: [2052],
+        signature_algorithms_cert: [],
         alpn_protocols: ['h2', 'http/1.1'],
         supported_versions: [772, 771],
         key_share_groups: [29],
         psk_modes: [1],
         extensions: [0, 43],
+        verification: {
+          source_kind: 'controlled_connect',
+          validation_status: 'verified',
+          validator_version: 1
+        },
         created_at: '2026-06-01T00:00:00Z',
         updated_at: '2026-06-01T00:00:00Z'
       }
@@ -277,6 +314,7 @@ describe('TLSFingerprintProfilesModal', () => {
       '  curves: [29, 23]',
       '  point_formats: [0]',
       '  signature_algorithms: [0x0804]',
+      '  signature_algorithms_cert: []',
       '  alpn_protocols: ["h2", "http/1.1"]',
       '  supported_versions: [0x0304, 0x0303]',
       '  key_share_groups: [29]',

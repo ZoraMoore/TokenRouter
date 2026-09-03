@@ -486,7 +486,7 @@ async function loadRouters() {
 
 async function loadProfiles() {
   try {
-    profiles.value = await adminAPI.tlsFingerprintProfiles.list()
+    profiles.value = await adminAPI.tlsFingerprintProfiles.list({ bindable: true, targetHost: 'chatgpt.com' })
   } catch {
     profiles.value = []
   }

@@ -7,7 +7,7 @@
   >
     <div class="space-y-4">
       <!-- 头部 -->
-      <div class="flex items-center justify-between">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p class="text-sm text-gray-500 dark:text-gray-400">
           {{ t('admin.tlsFingerprintProfiles.description') }}
         </p>
@@ -89,6 +89,61 @@
         </p>
 
         <div v-if="isCollectorRunning" class="mt-4 space-y-3">
+          <div class="rounded-md border border-gray-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-900/60">
+            <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label class="input-label" for="tls-capture-client-kind">{{ t('admin.tlsFingerprintProfiles.collector.clientKind') }}</label>
+                <Select
+                  id="tls-capture-client-kind"
+                  v-model="collectorSessionForm.client_kind"
+                  :options="collectorClientKindOptions"
+                  :searchable="false"
+                  :aria-label="t('admin.tlsFingerprintProfiles.collector.clientKind')"
+                />
+              </div>
+              <div>
+                <label class="input-label" for="tls-capture-client-version">{{ t('admin.tlsFingerprintProfiles.collector.clientVersion') }}</label>
+                <input id="tls-capture-client-version" v-model="collectorSessionForm.client_version" class="input" maxlength="128" autocomplete="off" placeholder="0.144.1" />
+              </div>
+              <div>
+                <label class="input-label" for="tls-capture-os">{{ t('admin.tlsFingerprintProfiles.collector.operatingSystem') }}</label>
+                <input id="tls-capture-os" v-model="collectorSessionForm.operating_system" class="input" maxlength="128" autocomplete="off" placeholder="Ubuntu 22.04" />
+              </div>
+              <div>
+                <label class="input-label" for="tls-capture-arch">{{ t('admin.tlsFingerprintProfiles.collector.architecture') }}</label>
+                <input id="tls-capture-arch" v-model="collectorSessionForm.architecture" class="input" maxlength="128" autocomplete="off" placeholder="x86_64" />
+              </div>
+              <div>
+                <label class="input-label" for="tls-capture-runtime">{{ t('admin.tlsFingerprintProfiles.collector.runtime') }}</label>
+                <input id="tls-capture-runtime" v-model="collectorSessionForm.runtime" class="input" maxlength="128" autocomplete="off" placeholder="rust / node" />
+              </div>
+              <div>
+                <label class="input-label" for="tls-capture-runtime-version">{{ t('admin.tlsFingerprintProfiles.collector.runtimeVersion') }}</label>
+                <input id="tls-capture-runtime-version" v-model="collectorSessionForm.runtime_version" class="input" maxlength="128" autocomplete="off" placeholder="24.3.0" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="input-label" for="tls-capture-target">{{ t('admin.tlsFingerprintProfiles.collector.targetHost') }}</label>
+                <Select
+                  id="tls-capture-target"
+                  v-model="collectorSessionForm.target_host"
+                  :options="collectorTargetOptions"
+                  :searchable="false"
+                  :aria-label="t('admin.tlsFingerprintProfiles.collector.targetHost')"
+                />
+              </div>
+            </div>
+            <label class="mt-3 flex min-h-11 cursor-pointer items-center gap-3 rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-700 dark:bg-dark-800 dark:text-gray-200">
+              <input v-model="collectorSessionForm.cold_start_confirmed" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+              <span>{{ t('admin.tlsFingerprintProfiles.collector.coldStartConfirmed') }}</span>
+            </label>
+            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              {{ t('admin.tlsFingerprintProfiles.collector.controlledHint') }}
+            </p>
+            <p v-if="collectorSessionError" class="mt-2 text-xs text-red-600 dark:text-red-400" role="alert">
+              {{ collectorSessionError }}
+            </p>
+          </div>
+
           <div class="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -114,46 +169,37 @@
           <div v-if="collectorSession" class="space-y-3 rounded-md border border-gray-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-900/60">
             <div class="grid gap-3 text-xs sm:grid-cols-2">
               <div>
-                <div class="text-gray-500 dark:text-gray-400">{{ t('admin.tlsFingerprintProfiles.collector.captureURL') }}</div>
-                <div class="mt-1 break-all font-mono text-gray-900 dark:text-gray-100">{{ collectorSession.capture_url }}</div>
+                <div class="text-gray-500 dark:text-gray-400">{{ t('admin.tlsFingerprintProfiles.collector.proxyURL') }}</div>
+                <div class="mt-1 break-all font-mono text-gray-900 dark:text-gray-100">{{ collectorSession.proxy_url || '—' }}</div>
               </div>
               <div>
                 <div class="text-gray-500 dark:text-gray-400">{{ t('admin.tlsFingerprintProfiles.collector.expiresAt') }}</div>
                 <div class="mt-1 text-gray-900 dark:text-gray-100">{{ formatDateTime(collectorSession.expires_at) }}</div>
               </div>
+              <div>
+                <div class="text-gray-500 dark:text-gray-400">{{ t('admin.tlsFingerprintProfiles.collector.targetHost') }}</div>
+                <div class="mt-1 font-mono text-gray-900 dark:text-gray-100">{{ collectorSession.target_host || '—' }}</div>
+              </div>
+              <div>
+                <div class="text-gray-500 dark:text-gray-400">{{ t('admin.tlsFingerprintProfiles.collector.declaredClient') }}</div>
+                <div class="mt-1 text-gray-900 dark:text-gray-100">
+                  {{ formatClientKind(collectorSession.client_kind || '') }} {{ collectorSession.client_version || '' }} · {{ collectorSession.operating_system || '—' }} / {{ collectorSession.architecture || '—' }}
+                </div>
+              </div>
             </div>
 
-            <div class="grid gap-3 lg:grid-cols-3">
-              <div class="min-w-0">
-                <div class="mb-1 flex items-center justify-between">
-                  <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ t('admin.tlsFingerprintProfiles.collector.claudeCommand') }}</span>
-                  <button type="button" class="btn btn-secondary btn-xs" @click="copyText(claudeCommand)">
-                    <Icon name="copy" size="xs" class="mr-1" />
-                    {{ t('common.copy') }}
-                  </button>
-                </div>
-                <pre class="max-h-32 overflow-y-auto whitespace-pre-wrap break-all rounded bg-gray-900 p-2 text-xs leading-relaxed text-gray-100">{{ claudeCommand }}</pre>
+            <div class="min-w-0">
+              <div class="mb-1 flex items-center justify-between gap-3">
+                <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ t('admin.tlsFingerprintProfiles.collector.controlledCommand') }}</span>
+                <button type="button" class="btn btn-secondary btn-xs" @click="copyText(controlledCaptureCommand)">
+                  <Icon name="copy" size="xs" class="mr-1" />
+                  {{ t('common.copy') }}
+                </button>
               </div>
-              <div class="min-w-0">
-                <div class="mb-1 flex items-center justify-between">
-                  <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ t('admin.tlsFingerprintProfiles.collector.codexCommand') }}</span>
-                  <button type="button" class="btn btn-secondary btn-xs" @click="copyText(codexCommand)">
-                    <Icon name="copy" size="xs" class="mr-1" />
-                    {{ t('common.copy') }}
-                  </button>
-                </div>
-                <pre class="max-h-32 overflow-y-auto whitespace-pre-wrap break-all rounded bg-gray-900 p-2 text-xs leading-relaxed text-gray-100">{{ codexCommand }}</pre>
-              </div>
-              <div class="min-w-0">
-                <div class="mb-1 flex items-center justify-between">
-                  <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ t('admin.tlsFingerprintProfiles.collector.codexConfig') }}</span>
-                  <button type="button" class="btn btn-secondary btn-xs" @click="copyText(codexConfigSnippet)">
-                    <Icon name="copy" size="xs" class="mr-1" />
-                    {{ t('common.copy') }}
-                  </button>
-                </div>
-                <pre class="max-h-32 overflow-y-auto whitespace-pre-wrap break-all rounded bg-gray-900 p-2 text-xs leading-relaxed text-gray-100">{{ codexConfigSnippet }}</pre>
-              </div>
+              <pre class="max-h-32 overflow-y-auto whitespace-pre-wrap break-all rounded bg-gray-900 p-2 text-xs leading-relaxed text-gray-100">{{ controlledCaptureCommand }}</pre>
+              <p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                {{ t('admin.tlsFingerprintProfiles.collector.commandStopsBeforeHTTP') }}
+              </p>
             </div>
 
             <div v-if="activeCAPEM" class="flex flex-wrap items-center gap-2">
@@ -190,22 +236,43 @@
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="font-medium text-gray-900 dark:text-white">{{ formatClientKind(record.client_kind) }}</span>
                     <span class="font-mono text-gray-500 dark:text-gray-400">{{ record.ja3_hash }}</span>
+                    <span
+                      :class="[
+                        'rounded-full px-2 py-0.5 text-xs font-medium',
+                        record.promotion_eligible
+                          ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                      ]"
+                    >
+                      {{ record.promotion_eligible ? t('admin.tlsFingerprintProfiles.collector.ready') : t('admin.tlsFingerprintProfiles.collector.blocked') }}
+                    </span>
                   </div>
                   <div class="mt-1 break-all text-gray-500 dark:text-gray-400">
                     {{ record.user_agent || '—' }}
                   </div>
                   <div class="mt-1 text-gray-500 dark:text-gray-400">
-                    {{ formatDateTime(record.captured_at) }} · {{ record.http_proto || '—' }} · ALPN {{ record.negotiated_alpn || '—' }}
+                    {{ formatDateTime(record.captured_at) }} · {{ record.target_host || '—' }} · {{ t('admin.tlsFingerprintProfiles.collector.matchingSamples', { count: record.matching_sample_count || 0 }) }}
                   </div>
+                  <ul v-if="record.blocked_reasons?.length" class="mt-2 space-y-1 text-amber-700 dark:text-amber-300" role="status">
+                    <li v-for="reason in record.blocked_reasons" :key="reason" class="break-words">{{ reason }}</li>
+                  </ul>
+                  <ul v-if="record.replay_validation?.warnings?.length" class="mt-2 space-y-1 text-gray-500 dark:text-gray-400">
+                    <li v-for="warning in record.replay_validation.warnings" :key="warning.code" class="break-words">{{ warning.message }}</li>
+                  </ul>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <button type="button" class="btn btn-secondary btn-xs" @click="copyText(record.yaml)">
                     <Icon name="copy" size="xs" class="mr-1" />
                     {{ t('admin.tlsFingerprintProfiles.collector.copyYaml') }}
                   </button>
-                  <button type="button" class="btn btn-primary btn-xs" @click="applyCapture(record)">
-                    <Icon name="check" size="xs" class="mr-1" />
-                    {{ t('admin.tlsFingerprintProfiles.collector.applyCapture') }}
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-xs"
+                    :disabled="!record.promotion_eligible || promotingCaptureId === record.id"
+                    @click="promoteCapture(record)"
+                  >
+                    <Icon :name="promotingCaptureId === record.id ? 'refresh' : 'check'" size="xs" :class="['mr-1', promotingCaptureId === record.id ? 'animate-spin' : '']" />
+                    {{ t('admin.tlsFingerprintProfiles.collector.promoteCapture') }}
                   </button>
                 </div>
               </div>
@@ -242,6 +309,9 @@
                 {{ t('admin.tlsFingerprintProfiles.columns.description') }}
               </th>
               <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
+                {{ t('admin.tlsFingerprintProfiles.columns.validation') }}
+              </th>
+              <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
                 {{ t('admin.tlsFingerprintProfiles.columns.grease') }}
               </th>
               <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -262,6 +332,14 @@
                   {{ profile.description }}
                 </div>
                 <div v-else class="text-xs text-gray-400 dark:text-gray-600">—</div>
+              </td>
+              <td class="px-3 py-2">
+                <span :class="['rounded-full px-2 py-0.5 text-xs font-medium', validationStatusClass(profile.verification?.validation_status)]">
+                  {{ formatValidationStatus(profile.verification?.validation_status) }}
+                </span>
+                <div v-if="profile.verification?.capture_target" class="mt-1 font-mono text-xs text-gray-500 dark:text-gray-400">
+                  {{ profile.verification.capture_target }}
+                </div>
               </td>
               <td class="px-3 py-2">
                 <Icon
@@ -291,6 +369,7 @@
                     @click="handleEdit(profile)"
                     class="p-1 text-gray-500 hover:text-primary-600 dark:hover:text-primary-400"
                     :title="t('common.edit')"
+                    :aria-label="t('common.edit')"
                   >
                     <Icon name="edit" size="sm" />
                   </button>
@@ -307,6 +386,7 @@
                     @click="handleDelete(profile)"
                     class="p-1 text-gray-500 hover:text-red-600 dark:hover:text-red-400"
                     :title="t('common.delete')"
+                    :aria-label="t('common.delete')"
                   >
                     <Icon name="trash" size="sm" />
                   </button>
@@ -335,6 +415,9 @@
       @close="closeFormModal"
     >
       <form @submit.prevent="handleSubmit" class="space-y-4">
+        <div class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" role="status">
+          {{ t('admin.tlsFingerprintProfiles.form.manualDraftWarning') }}
+        </div>
         <!-- 粘贴 YAML -->
         <div>
           <label class="input-label">{{ t('admin.tlsFingerprintProfiles.form.pasteYaml') }}</label>
@@ -359,7 +442,7 @@
         <hr class="border-gray-200 dark:border-dark-600" />
 
         <!-- 基础信息 -->
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label class="input-label">{{ t('admin.tlsFingerprintProfiles.form.name') }}</label>
             <input
@@ -386,6 +469,8 @@
           <button
             type="button"
             @click="form.enable_grease = !form.enable_grease"
+            :aria-label="t('admin.tlsFingerprintProfiles.form.enableGrease')"
+            :aria-pressed="form.enable_grease"
             :class="[
               'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
               form.enable_grease ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
@@ -409,7 +494,7 @@
         </div>
 
         <!-- TLS 数组字段 -->
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.cipherSuites') }}</label>
             <textarea
@@ -436,6 +521,16 @@
             <label class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.signatureAlgorithms') }}</label>
             <textarea
               v-model="fieldInputs.signature_algorithms"
+              rows="2"
+              class="input font-mono text-xs"
+              :placeholder="'0x0403, 0x0804, 0x0401'"
+            />
+          </div>
+
+          <div>
+            <label class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.signatureAlgorithmsCert') }}</label>
+            <textarea
+              v-model="fieldInputs.signature_algorithms_cert"
               rows="2"
               class="input font-mono text-xs"
               :placeholder="'0x0403, 0x0804, 0x0401'"
@@ -538,6 +633,7 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import type {
+  CreateTLSFingerprintCollectorSessionRequest,
   TLSFingerprintCaptureRecord,
   TLSFingerprintCollectorSession,
   TLSFingerprintCollectorStatus,
@@ -545,6 +641,7 @@ import type {
 } from '@/api/admin/tlsFingerprintProfile'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import Select, { type SelectOption } from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 
 const props = defineProps<{
@@ -577,7 +674,39 @@ const collectorLoading = ref(false)
 const collectorActionLoading = ref(false)
 const collectorSessionLoading = ref(false)
 const collectorCapturesLoading = ref(false)
+const promotingCaptureId = ref<string | null>(null)
+const collectorSessionError = ref('')
 let collectorPollTimer: number | null = null
+
+const collectorSessionForm = reactive<CreateTLSFingerprintCollectorSessionRequest>({
+  mode: 'controlled_connect',
+  client_kind: 'codex',
+  client_version: '',
+  runtime: '',
+  runtime_version: '',
+  operating_system: '',
+  architecture: '',
+  target_host: 'chatgpt.com',
+  cold_start_confirmed: false
+})
+
+const collectorClientKindOptions = computed<SelectOption[]>(() => [
+  { value: 'codex', label: 'Codex CLI' },
+  { value: 'node', label: 'Node.js' },
+  { value: 'claude_code', label: 'Claude Code' }
+])
+const collectorTargetOptions = computed<SelectOption[]>(() => [
+  { value: 'chatgpt.com', label: t('admin.tlsFingerprintProfiles.collector.targetChatGPT') },
+  { value: 'api.openai.com', label: t('admin.tlsFingerprintProfiles.collector.targetOpenAIAPI') }
+])
+const canCreateCollectorSession = computed(() => Boolean(
+  collectorSessionForm.client_kind &&
+  collectorSessionForm.client_version.trim() &&
+  collectorSessionForm.operating_system.trim() &&
+  collectorSessionForm.architecture.trim() &&
+  collectorSessionForm.target_host &&
+  collectorSessionForm.cold_start_confirmed
+))
 
 // 数组字段以字符串形式编辑，提交前再统一解析。
 const fieldInputs = reactive({
@@ -585,6 +714,7 @@ const fieldInputs = reactive({
   curves: '',
   point_formats: '',
   signature_algorithms: '',
+  signature_algorithms_cert: '',
   alpn_protocols: '',
   supported_versions: '',
   key_share_groups: '',
@@ -600,30 +730,20 @@ const form = reactive({
 
 const isCollectorRunning = computed(() => Boolean(collectorStatus.value?.running))
 const activeCAPEM = computed(() => collectorSession.value?.ca_pem || collectorStatus.value?.ca_pem || '')
-const claudeCommand = computed(() => {
-  if (!collectorSession.value) return ''
-  const tlsPrefix = activeCAPEM.value ? 'NODE_TLS_REJECT_UNAUTHORIZED=0 ' : ''
-  const settings = {
-    env: {
-      ANTHROPIC_BASE_URL: collectorSession.value.capture_url,
-      ANTHROPIC_AUTH_TOKEN: collectorSession.value.token
-    }
+const controlledCaptureCommand = computed(() => {
+  const session = collectorSession.value
+  if (!session?.proxy_url) return ''
+  const proxy = JSON.stringify(session.proxy_url)
+  if (session.client_kind === 'node') {
+    const ca = activeCAPEM.value ? 'NODE_EXTRA_CA_CERTS=/path/to/tokenrouter-tls-collector-ca.pem ' : ''
+    return `${ca}HTTPS_PROXY=${proxy} https_proxy=${proxy} node your-script.js`
   }
-  // Claude Code 会优先读取自身 settings.env，因此用 --settings 保证采集地址覆盖全局配置。
-  return `${tlsPrefix}claude --settings '${JSON.stringify(settings)}' "test"`
-})
-const codexCommand = computed(() => {
-  if (!collectorSession.value) return ''
-  const caPrefix = activeCAPEM.value ? 'CODEX_CA_CERTIFICATE=/path/to/tokenrouter-tls-collector-ca.pem ' : ''
-  const captureURL = collectorSession.value.capture_url
-  return `${caPrefix}codex -c 'openai_base_url="${captureURL}"' -c 'chatgpt_base_url="${captureURL}"'`
-})
-const codexConfigSnippet = computed(() => {
-  if (!collectorSession.value) return ''
-  return [
-    `openai_base_url = "${collectorSession.value.capture_url}"`,
-    `chatgpt_base_url = "${collectorSession.value.capture_url}"`
-  ].join('\n')
+  if (session.client_kind === 'claude_code') {
+    const ca = activeCAPEM.value ? 'NODE_EXTRA_CA_CERTS=/path/to/tokenrouter-tls-collector-ca.pem ' : ''
+    return `${ca}HTTPS_PROXY=${proxy} https_proxy=${proxy} claude "test"`
+  }
+  const ca = activeCAPEM.value ? 'CODEX_CA_CERTIFICATE=/path/to/tokenrouter-tls-collector-ca.pem ' : ''
+  return `${ca}HTTPS_PROXY=${proxy} https_proxy=${proxy} codex`
 })
 
 // 弹窗打开时刷新模板列表与收集器状态。
@@ -660,6 +780,7 @@ const resetForm = () => {
   fieldInputs.curves = ''
   fieldInputs.point_formats = ''
   fieldInputs.signature_algorithms = ''
+  fieldInputs.signature_algorithms_cert = ''
   fieldInputs.alpn_protocols = ''
   fieldInputs.supported_versions = ''
   fieldInputs.key_share_groups = ''
@@ -709,9 +830,21 @@ const toggleCollector = async () => {
 }
 
 const createCollectorSession = async () => {
+  collectorSessionError.value = ''
+  if (!canCreateCollectorSession.value) {
+    collectorSessionError.value = t('admin.tlsFingerprintProfiles.collector.sessionValidationError')
+    return
+  }
   collectorSessionLoading.value = true
   try {
-    collectorSession.value = await adminAPI.tlsFingerprintProfiles.createCollectorSession()
+    collectorSession.value = await adminAPI.tlsFingerprintProfiles.createCollectorSession({
+      ...collectorSessionForm,
+      client_version: collectorSessionForm.client_version.trim(),
+      runtime: collectorSessionForm.runtime?.trim() || undefined,
+      runtime_version: collectorSessionForm.runtime_version?.trim() || undefined,
+      operating_system: collectorSessionForm.operating_system.trim(),
+      architecture: collectorSessionForm.architecture.trim()
+    })
     collectorCaptures.value = []
     startCollectorPolling()
     appStore.showSuccess(t('admin.tlsFingerprintProfiles.collector.sessionCreated'))
@@ -721,6 +854,26 @@ const createCollectorSession = async () => {
     console.error('Error creating TLS fingerprint collector session:', error)
   } finally {
     collectorSessionLoading.value = false
+  }
+}
+
+const promoteCapture = async (record: TLSFingerprintCaptureRecord) => {
+  if (!collectorSession.value || !record.promotion_eligible) return
+  promotingCaptureId.value = record.id
+  try {
+    await adminAPI.tlsFingerprintProfiles.promoteCollectorCapture(
+      collectorSession.value.token,
+      record.id,
+      { name: record.profile?.name }
+    )
+    appStore.showSuccess(t('admin.tlsFingerprintProfiles.collector.promoteSuccess'))
+    await loadProfiles()
+    await refreshCollectorCaptures()
+  } catch (error: any) {
+    appStore.showError(error?.response?.data?.detail || t('admin.tlsFingerprintProfiles.collector.promoteFailed'))
+    console.error('Error promoting TLS fingerprint capture:', error)
+  } finally {
+    promotingCaptureId.value = null
   }
 }
 
@@ -759,21 +912,12 @@ const fillFormFromProfile = (profile: TLSFingerprintProfile) => {
   fieldInputs.curves = formatPlainNumericArray(profile.curves)
   fieldInputs.point_formats = formatPlainNumericArray(profile.point_formats)
   fieldInputs.signature_algorithms = formatNumericArray(profile.signature_algorithms)
+  fieldInputs.signature_algorithms_cert = formatNumericArray(profile.signature_algorithms_cert)
   fieldInputs.alpn_protocols = (profile.alpn_protocols ?? []).join(', ')
   fieldInputs.supported_versions = formatNumericArray(profile.supported_versions)
   fieldInputs.key_share_groups = formatPlainNumericArray(profile.key_share_groups)
   fieldInputs.psk_modes = formatPlainNumericArray(profile.psk_modes)
   fieldInputs.extensions = formatNumericArray(profile.extensions)
-}
-
-const applyCapture = (record: TLSFingerprintCaptureRecord) => {
-  if (!record.profile) return
-  fillFormFromProfile(record.profile)
-  yamlInput.value = record.yaml || ''
-  editingProfile.value = null
-  showEditModal.value = false
-  showCreateModal.value = true
-  appStore.showSuccess(t('admin.tlsFingerprintProfiles.collector.applied'))
 }
 
 const copyText = async (text: string) => {
@@ -808,7 +952,26 @@ const formatDateTime = (value?: string) => {
 const formatClientKind = (kind: string) => {
   if (kind === 'claude_code') return 'Claude Code'
   if (kind === 'codex') return 'Codex CLI'
+  if (kind === 'node') return 'Node.js'
   return t('admin.tlsFingerprintProfiles.collector.unknownClient')
+}
+
+const formatValidationStatus = (status?: string) => {
+  switch (status) {
+    case 'verified': return t('admin.tlsFingerprintProfiles.validation.verified')
+    case 'rejected': return t('admin.tlsFingerprintProfiles.validation.rejected')
+    case 'stale': return t('admin.tlsFingerprintProfiles.validation.stale')
+    default: return t('admin.tlsFingerprintProfiles.validation.draft')
+  }
+}
+
+const validationStatusClass = (status?: string) => {
+  switch (status) {
+    case 'verified': return 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+    case 'rejected': return 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+    case 'stale': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+    default: return 'bg-gray-200 text-gray-600 dark:bg-dark-600 dark:text-gray-300'
+  }
 }
 
 /**
@@ -863,6 +1026,7 @@ const parseYamlInput = () => {
       case 'curves':
       case 'point_formats':
       case 'signature_algorithms':
+      case 'signature_algorithms_cert':
       case 'supported_versions':
       case 'key_share_groups':
       case 'psk_modes':
@@ -987,6 +1151,7 @@ const buildProfileYaml = (profile: TLSFingerprintProfile): string => {
     `  curves: ${formatYamlNumericArray(profile.curves, formatDecimal)}`,
     `  point_formats: ${formatYamlNumericArray(profile.point_formats, formatDecimal)}`,
     `  signature_algorithms: ${formatYamlNumericArray(profile.signature_algorithms)}`,
+    `  signature_algorithms_cert: ${formatYamlNumericArray(profile.signature_algorithms_cert)}`,
     `  alpn_protocols: ${formatYamlStringArray(profile.alpn_protocols)}`,
     `  supported_versions: ${formatYamlNumericArray(profile.supported_versions)}`,
     `  key_share_groups: ${formatYamlNumericArray(profile.key_share_groups, formatDecimal)}`,
@@ -1026,6 +1191,7 @@ const handleSubmit = async () => {
       curves: parseNumericArray(fieldInputs.curves),
       point_formats: parseNumericArray(fieldInputs.point_formats),
       signature_algorithms: parseNumericArray(fieldInputs.signature_algorithms),
+      signature_algorithms_cert: parseNumericArray(fieldInputs.signature_algorithms_cert),
       alpn_protocols: parseStringArray(fieldInputs.alpn_protocols),
       supported_versions: parseNumericArray(fieldInputs.supported_versions),
       key_share_groups: parseNumericArray(fieldInputs.key_share_groups),

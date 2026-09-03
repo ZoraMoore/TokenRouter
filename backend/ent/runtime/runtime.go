@@ -53,6 +53,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/ent/userplatformquota"
 	"github.com/TokenFlux/TokenRouter/ent/usersubscription"
 	"github.com/TokenFlux/TokenRouter/internal/domain"
+	"github.com/TokenFlux/TokenRouter/internal/model"
 )
 
 // The init function reads all schema descriptors with runtime code
@@ -2146,6 +2147,10 @@ func init() {
 	tlsfingerprintprofileDescEnableGrease := tlsfingerprintprofileFields[2].Descriptor()
 	// tlsfingerprintprofile.DefaultEnableGrease holds the default value on creation for the enable_grease field.
 	tlsfingerprintprofile.DefaultEnableGrease = tlsfingerprintprofileDescEnableGrease.Default.(bool)
+	// tlsfingerprintprofileDescVerification is the schema descriptor for verification field.
+	tlsfingerprintprofileDescVerification := tlsfingerprintprofileFields[13].Descriptor()
+	// tlsfingerprintprofile.DefaultVerification holds the default value on creation for the verification field.
+	tlsfingerprintprofile.DefaultVerification = tlsfingerprintprofileDescVerification.Default.(model.TLSFingerprintProfileVerification)
 	tlsfingerprintrouterMixin := schema.TLSFingerprintRouter{}.Mixin()
 	tlsfingerprintrouterMixinFields0 := tlsfingerprintrouterMixin[0].Fields()
 	_ = tlsfingerprintrouterMixinFields0

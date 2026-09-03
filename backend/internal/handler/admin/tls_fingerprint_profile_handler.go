@@ -3,6 +3,7 @@ package admin
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/TokenFlux/TokenRouter/internal/model"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/response"
@@ -27,40 +28,57 @@ func NewTLSFingerprintProfileHandler(profileService *service.TLSFingerprintProfi
 
 // CreateTLSFingerprintProfileRequest 创建模板请求
 type CreateTLSFingerprintProfileRequest struct {
-	Name                string   `json:"name" binding:"required"`
-	Description         *string  `json:"description"`
-	EnableGREASE        *bool    `json:"enable_grease"`
-	CipherSuites        []uint16 `json:"cipher_suites"`
-	Curves              []uint16 `json:"curves"`
-	PointFormats        []uint16 `json:"point_formats"`
-	SignatureAlgorithms []uint16 `json:"signature_algorithms"`
-	ALPNProtocols       []string `json:"alpn_protocols"`
-	SupportedVersions   []uint16 `json:"supported_versions"`
-	KeyShareGroups      []uint16 `json:"key_share_groups"`
-	PSKModes            []uint16 `json:"psk_modes"`
-	Extensions          []uint16 `json:"extensions"`
+	Name                    string   `json:"name" binding:"required"`
+	Description             *string  `json:"description"`
+	EnableGREASE            *bool    `json:"enable_grease"`
+	CipherSuites            []uint16 `json:"cipher_suites"`
+	Curves                  []uint16 `json:"curves"`
+	PointFormats            []uint16 `json:"point_formats"`
+	SignatureAlgorithms     []uint16 `json:"signature_algorithms"`
+	SignatureAlgorithmsCert []uint16 `json:"signature_algorithms_cert"`
+	ALPNProtocols           []string `json:"alpn_protocols"`
+	SupportedVersions       []uint16 `json:"supported_versions"`
+	KeyShareGroups          []uint16 `json:"key_share_groups"`
+	PSKModes                []uint16 `json:"psk_modes"`
+	Extensions              []uint16 `json:"extensions"`
 }
 
 // UpdateTLSFingerprintProfileRequest 更新模板请求（部分更新）
 type UpdateTLSFingerprintProfileRequest struct {
-	Name                *string  `json:"name"`
-	Description         *string  `json:"description"`
-	EnableGREASE        *bool    `json:"enable_grease"`
-	CipherSuites        []uint16 `json:"cipher_suites"`
-	Curves              []uint16 `json:"curves"`
-	PointFormats        []uint16 `json:"point_formats"`
-	SignatureAlgorithms []uint16 `json:"signature_algorithms"`
-	ALPNProtocols       []string `json:"alpn_protocols"`
-	SupportedVersions   []uint16 `json:"supported_versions"`
-	KeyShareGroups      []uint16 `json:"key_share_groups"`
-	PSKModes            []uint16 `json:"psk_modes"`
-	Extensions          []uint16 `json:"extensions"`
+	Name                    *string  `json:"name"`
+	Description             *string  `json:"description"`
+	EnableGREASE            *bool    `json:"enable_grease"`
+	CipherSuites            []uint16 `json:"cipher_suites"`
+	Curves                  []uint16 `json:"curves"`
+	PointFormats            []uint16 `json:"point_formats"`
+	SignatureAlgorithms     []uint16 `json:"signature_algorithms"`
+	SignatureAlgorithmsCert []uint16 `json:"signature_algorithms_cert"`
+	ALPNProtocols           []string `json:"alpn_protocols"`
+	SupportedVersions       []uint16 `json:"supported_versions"`
+	KeyShareGroups          []uint16 `json:"key_share_groups"`
+	PSKModes                []uint16 `json:"psk_modes"`
+	Extensions              []uint16 `json:"extensions"`
+}
+
+// PromoteTLSFingerprintCaptureRequest 允许管理员覆盖已验证模板的展示字段。
+// 握手字段和验证证据始终由服务端从受控采集记录生成。
+type PromoteTLSFingerprintCaptureRequest struct {
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
 }
 
 // List 获取所有模板
 // GET /api/v1/admin/tls-fingerprint-profiles
 func (h *TLSFingerprintProfileHandler) List(c *gin.Context) {
-	profiles, err := h.service.List(c.Request.Context())
+	var (
+		profiles []*model.TLSFingerprintProfile
+		err      error
+	)
+	if c.Query("bindable") == "true" {
+		profiles, err = h.service.ListBindable(c.Request.Context(), c.Query("target_host"))
+	} else {
+		profiles, err = h.service.List(c.Request.Context())
+	}
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -100,17 +118,18 @@ func (h *TLSFingerprintProfileHandler) Create(c *gin.Context) {
 	}
 
 	profile := &model.TLSFingerprintProfile{
-		Name:                req.Name,
-		Description:         req.Description,
-		CipherSuites:        req.CipherSuites,
-		Curves:              req.Curves,
-		PointFormats:        req.PointFormats,
-		SignatureAlgorithms: req.SignatureAlgorithms,
-		ALPNProtocols:       req.ALPNProtocols,
-		SupportedVersions:   req.SupportedVersions,
-		KeyShareGroups:      req.KeyShareGroups,
-		PSKModes:            req.PSKModes,
-		Extensions:          req.Extensions,
+		Name:                    req.Name,
+		Description:             req.Description,
+		CipherSuites:            req.CipherSuites,
+		Curves:                  req.Curves,
+		PointFormats:            req.PointFormats,
+		SignatureAlgorithms:     req.SignatureAlgorithms,
+		SignatureAlgorithmsCert: req.SignatureAlgorithmsCert,
+		ALPNProtocols:           req.ALPNProtocols,
+		SupportedVersions:       req.SupportedVersions,
+		KeyShareGroups:          req.KeyShareGroups,
+		PSKModes:                req.PSKModes,
+		Extensions:              req.Extensions,
 	}
 
 	if req.EnableGREASE != nil {
@@ -157,19 +176,21 @@ func (h *TLSFingerprintProfileHandler) Update(c *gin.Context) {
 
 	// 部分更新
 	profile := &model.TLSFingerprintProfile{
-		ID:                  id,
-		Name:                existing.Name,
-		Description:         existing.Description,
-		EnableGREASE:        existing.EnableGREASE,
-		CipherSuites:        existing.CipherSuites,
-		Curves:              existing.Curves,
-		PointFormats:        existing.PointFormats,
-		SignatureAlgorithms: existing.SignatureAlgorithms,
-		ALPNProtocols:       existing.ALPNProtocols,
-		SupportedVersions:   existing.SupportedVersions,
-		KeyShareGroups:      existing.KeyShareGroups,
-		PSKModes:            existing.PSKModes,
-		Extensions:          existing.Extensions,
+		ID:                      id,
+		Name:                    existing.Name,
+		Description:             existing.Description,
+		EnableGREASE:            existing.EnableGREASE,
+		CipherSuites:            existing.CipherSuites,
+		Curves:                  existing.Curves,
+		PointFormats:            existing.PointFormats,
+		SignatureAlgorithms:     existing.SignatureAlgorithms,
+		SignatureAlgorithmsCert: existing.SignatureAlgorithmsCert,
+		ALPNProtocols:           existing.ALPNProtocols,
+		SupportedVersions:       existing.SupportedVersions,
+		KeyShareGroups:          existing.KeyShareGroups,
+		PSKModes:                existing.PSKModes,
+		Extensions:              existing.Extensions,
+		Verification:            existing.Verification,
 	}
 
 	if req.Name != nil {
@@ -192,6 +213,9 @@ func (h *TLSFingerprintProfileHandler) Update(c *gin.Context) {
 	}
 	if req.SignatureAlgorithms != nil {
 		profile.SignatureAlgorithms = req.SignatureAlgorithms
+	}
+	if req.SignatureAlgorithmsCert != nil {
+		profile.SignatureAlgorithmsCert = req.SignatureAlgorithmsCert
 	}
 	if req.ALPNProtocols != nil {
 		profile.ALPNProtocols = req.ALPNProtocols
@@ -285,12 +309,59 @@ func (h *TLSFingerprintProfileHandler) CreateCollectorSession(c *gin.Context) {
 		response.Error(c, http.StatusServiceUnavailable, "TLS fingerprint collector is unavailable")
 		return
 	}
-	session, err := h.collector.CreateSession()
+	var req service.TLSFingerprintCollectorSessionRequest
+	if c.Request != nil && c.Request.ContentLength != 0 {
+		if err := c.ShouldBindJSON(&req); err != nil {
+			response.BadRequest(c, "Invalid request: "+err.Error())
+			return
+		}
+	}
+	session, err := h.collector.CreateSession(req)
 	if err != nil {
 		response.BadRequest(c, err.Error())
 		return
 	}
 	response.Success(c, session)
+}
+
+// PromoteCollectorCapture 验证受控采集并创建可绑定模板。
+// POST /api/v1/admin/tls-fingerprint-profiles/collector/sessions/:token/captures/:capture_id/promote
+func (h *TLSFingerprintProfileHandler) PromoteCollectorCapture(c *gin.Context) {
+	if h.collector == nil {
+		response.Error(c, http.StatusServiceUnavailable, "TLS fingerprint collector is unavailable")
+		return
+	}
+	var req PromoteTLSFingerprintCaptureRequest
+	if c.Request != nil && c.Request.ContentLength != 0 {
+		if err := c.ShouldBindJSON(&req); err != nil {
+			response.BadRequest(c, "Invalid request: "+err.Error())
+			return
+		}
+	}
+	profile, err := h.collector.BuildVerifiedProfile(c.Request.Context(), c.Param("token"), c.Param("capture_id"))
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	if req.Name != nil {
+		if name := strings.TrimSpace(*req.Name); name != "" {
+			profile.Name = name
+		}
+	}
+	if req.Description != nil {
+		description := strings.TrimSpace(*req.Description)
+		profile.Description = &description
+	}
+	created, err := h.service.Create(c.Request.Context(), profile)
+	if err != nil {
+		if _, ok := err.(*model.ValidationError); ok {
+			response.BadRequest(c, err.Error())
+			return
+		}
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, created)
 }
 
 // ListCollectorCaptures 获取采集会话结果

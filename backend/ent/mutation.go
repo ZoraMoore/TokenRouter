@@ -47950,36 +47950,39 @@ func (m *SubscriptionPlanMutation) ResetEdge(name string) error {
 // TLSFingerprintProfileMutation represents an operation that mutates the TLSFingerprintProfile nodes in the graph.
 type TLSFingerprintProfileMutation struct {
 	config
-	op                         Op
-	typ                        string
-	id                         *int64
-	created_at                 *time.Time
-	updated_at                 *time.Time
-	name                       *string
-	description                *string
-	enable_grease              *bool
-	cipher_suites              *[]uint16
-	appendcipher_suites        []uint16
-	curves                     *[]uint16
-	appendcurves               []uint16
-	point_formats              *[]uint16
-	appendpoint_formats        []uint16
-	signature_algorithms       *[]uint16
-	appendsignature_algorithms []uint16
-	alpn_protocols             *[]string
-	appendalpn_protocols       []string
-	supported_versions         *[]uint16
-	appendsupported_versions   []uint16
-	key_share_groups           *[]uint16
-	appendkey_share_groups     []uint16
-	psk_modes                  *[]uint16
-	appendpsk_modes            []uint16
-	extensions                 *[]uint16
-	appendextensions           []uint16
-	clearedFields              map[string]struct{}
-	done                       bool
-	oldValue                   func(context.Context) (*TLSFingerprintProfile, error)
-	predicates                 []predicate.TLSFingerprintProfile
+	op                              Op
+	typ                             string
+	id                              *int64
+	created_at                      *time.Time
+	updated_at                      *time.Time
+	name                            *string
+	description                     *string
+	enable_grease                   *bool
+	cipher_suites                   *[]uint16
+	appendcipher_suites             []uint16
+	curves                          *[]uint16
+	appendcurves                    []uint16
+	point_formats                   *[]uint16
+	appendpoint_formats             []uint16
+	signature_algorithms            *[]uint16
+	appendsignature_algorithms      []uint16
+	signature_algorithms_cert       *[]uint16
+	appendsignature_algorithms_cert []uint16
+	alpn_protocols                  *[]string
+	appendalpn_protocols            []string
+	supported_versions              *[]uint16
+	appendsupported_versions        []uint16
+	key_share_groups                *[]uint16
+	appendkey_share_groups          []uint16
+	psk_modes                       *[]uint16
+	appendpsk_modes                 []uint16
+	extensions                      *[]uint16
+	appendextensions                []uint16
+	verification                    *model.TLSFingerprintProfileVerification
+	clearedFields                   map[string]struct{}
+	done                            bool
+	oldValue                        func(context.Context) (*TLSFingerprintProfile, error)
+	predicates                      []predicate.TLSFingerprintProfile
 }
 
 var _ ent.Mutation = (*TLSFingerprintProfileMutation)(nil)
@@ -48533,6 +48536,71 @@ func (m *TLSFingerprintProfileMutation) ResetSignatureAlgorithms() {
 	delete(m.clearedFields, tlsfingerprintprofile.FieldSignatureAlgorithms)
 }
 
+// SetSignatureAlgorithmsCert sets the "signature_algorithms_cert" field.
+func (m *TLSFingerprintProfileMutation) SetSignatureAlgorithmsCert(u []uint16) {
+	m.signature_algorithms_cert = &u
+	m.appendsignature_algorithms_cert = nil
+}
+
+// SignatureAlgorithmsCert returns the value of the "signature_algorithms_cert" field in the mutation.
+func (m *TLSFingerprintProfileMutation) SignatureAlgorithmsCert() (r []uint16, exists bool) {
+	v := m.signature_algorithms_cert
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSignatureAlgorithmsCert returns the old "signature_algorithms_cert" field's value of the TLSFingerprintProfile entity.
+// If the TLSFingerprintProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TLSFingerprintProfileMutation) OldSignatureAlgorithmsCert(ctx context.Context) (v []uint16, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSignatureAlgorithmsCert is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSignatureAlgorithmsCert requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSignatureAlgorithmsCert: %w", err)
+	}
+	return oldValue.SignatureAlgorithmsCert, nil
+}
+
+// AppendSignatureAlgorithmsCert adds u to the "signature_algorithms_cert" field.
+func (m *TLSFingerprintProfileMutation) AppendSignatureAlgorithmsCert(u []uint16) {
+	m.appendsignature_algorithms_cert = append(m.appendsignature_algorithms_cert, u...)
+}
+
+// AppendedSignatureAlgorithmsCert returns the list of values that were appended to the "signature_algorithms_cert" field in this mutation.
+func (m *TLSFingerprintProfileMutation) AppendedSignatureAlgorithmsCert() ([]uint16, bool) {
+	if len(m.appendsignature_algorithms_cert) == 0 {
+		return nil, false
+	}
+	return m.appendsignature_algorithms_cert, true
+}
+
+// ClearSignatureAlgorithmsCert clears the value of the "signature_algorithms_cert" field.
+func (m *TLSFingerprintProfileMutation) ClearSignatureAlgorithmsCert() {
+	m.signature_algorithms_cert = nil
+	m.appendsignature_algorithms_cert = nil
+	m.clearedFields[tlsfingerprintprofile.FieldSignatureAlgorithmsCert] = struct{}{}
+}
+
+// SignatureAlgorithmsCertCleared returns if the "signature_algorithms_cert" field was cleared in this mutation.
+func (m *TLSFingerprintProfileMutation) SignatureAlgorithmsCertCleared() bool {
+	_, ok := m.clearedFields[tlsfingerprintprofile.FieldSignatureAlgorithmsCert]
+	return ok
+}
+
+// ResetSignatureAlgorithmsCert resets all changes to the "signature_algorithms_cert" field.
+func (m *TLSFingerprintProfileMutation) ResetSignatureAlgorithmsCert() {
+	m.signature_algorithms_cert = nil
+	m.appendsignature_algorithms_cert = nil
+	delete(m.clearedFields, tlsfingerprintprofile.FieldSignatureAlgorithmsCert)
+}
+
 // SetAlpnProtocols sets the "alpn_protocols" field.
 func (m *TLSFingerprintProfileMutation) SetAlpnProtocols(s []string) {
 	m.alpn_protocols = &s
@@ -48858,6 +48926,42 @@ func (m *TLSFingerprintProfileMutation) ResetExtensions() {
 	delete(m.clearedFields, tlsfingerprintprofile.FieldExtensions)
 }
 
+// SetVerification sets the "verification" field.
+func (m *TLSFingerprintProfileMutation) SetVerification(mfpv model.TLSFingerprintProfileVerification) {
+	m.verification = &mfpv
+}
+
+// Verification returns the value of the "verification" field in the mutation.
+func (m *TLSFingerprintProfileMutation) Verification() (r model.TLSFingerprintProfileVerification, exists bool) {
+	v := m.verification
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVerification returns the old "verification" field's value of the TLSFingerprintProfile entity.
+// If the TLSFingerprintProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TLSFingerprintProfileMutation) OldVerification(ctx context.Context) (v model.TLSFingerprintProfileVerification, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVerification is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVerification requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVerification: %w", err)
+	}
+	return oldValue.Verification, nil
+}
+
+// ResetVerification resets all changes to the "verification" field.
+func (m *TLSFingerprintProfileMutation) ResetVerification() {
+	m.verification = nil
+}
+
 // Where appends a list predicates to the TLSFingerprintProfileMutation builder.
 func (m *TLSFingerprintProfileMutation) Where(ps ...predicate.TLSFingerprintProfile) {
 	m.predicates = append(m.predicates, ps...)
@@ -48892,7 +48996,7 @@ func (m *TLSFingerprintProfileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TLSFingerprintProfileMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 16)
 	if m.created_at != nil {
 		fields = append(fields, tlsfingerprintprofile.FieldCreatedAt)
 	}
@@ -48920,6 +49024,9 @@ func (m *TLSFingerprintProfileMutation) Fields() []string {
 	if m.signature_algorithms != nil {
 		fields = append(fields, tlsfingerprintprofile.FieldSignatureAlgorithms)
 	}
+	if m.signature_algorithms_cert != nil {
+		fields = append(fields, tlsfingerprintprofile.FieldSignatureAlgorithmsCert)
+	}
 	if m.alpn_protocols != nil {
 		fields = append(fields, tlsfingerprintprofile.FieldAlpnProtocols)
 	}
@@ -48934,6 +49041,9 @@ func (m *TLSFingerprintProfileMutation) Fields() []string {
 	}
 	if m.extensions != nil {
 		fields = append(fields, tlsfingerprintprofile.FieldExtensions)
+	}
+	if m.verification != nil {
+		fields = append(fields, tlsfingerprintprofile.FieldVerification)
 	}
 	return fields
 }
@@ -48961,6 +49071,8 @@ func (m *TLSFingerprintProfileMutation) Field(name string) (ent.Value, bool) {
 		return m.PointFormats()
 	case tlsfingerprintprofile.FieldSignatureAlgorithms:
 		return m.SignatureAlgorithms()
+	case tlsfingerprintprofile.FieldSignatureAlgorithmsCert:
+		return m.SignatureAlgorithmsCert()
 	case tlsfingerprintprofile.FieldAlpnProtocols:
 		return m.AlpnProtocols()
 	case tlsfingerprintprofile.FieldSupportedVersions:
@@ -48971,6 +49083,8 @@ func (m *TLSFingerprintProfileMutation) Field(name string) (ent.Value, bool) {
 		return m.PskModes()
 	case tlsfingerprintprofile.FieldExtensions:
 		return m.Extensions()
+	case tlsfingerprintprofile.FieldVerification:
+		return m.Verification()
 	}
 	return nil, false
 }
@@ -48998,6 +49112,8 @@ func (m *TLSFingerprintProfileMutation) OldField(ctx context.Context, name strin
 		return m.OldPointFormats(ctx)
 	case tlsfingerprintprofile.FieldSignatureAlgorithms:
 		return m.OldSignatureAlgorithms(ctx)
+	case tlsfingerprintprofile.FieldSignatureAlgorithmsCert:
+		return m.OldSignatureAlgorithmsCert(ctx)
 	case tlsfingerprintprofile.FieldAlpnProtocols:
 		return m.OldAlpnProtocols(ctx)
 	case tlsfingerprintprofile.FieldSupportedVersions:
@@ -49008,6 +49124,8 @@ func (m *TLSFingerprintProfileMutation) OldField(ctx context.Context, name strin
 		return m.OldPskModes(ctx)
 	case tlsfingerprintprofile.FieldExtensions:
 		return m.OldExtensions(ctx)
+	case tlsfingerprintprofile.FieldVerification:
+		return m.OldVerification(ctx)
 	}
 	return nil, fmt.Errorf("unknown TLSFingerprintProfile field %s", name)
 }
@@ -49080,6 +49198,13 @@ func (m *TLSFingerprintProfileMutation) SetField(name string, value ent.Value) e
 		}
 		m.SetSignatureAlgorithms(v)
 		return nil
+	case tlsfingerprintprofile.FieldSignatureAlgorithmsCert:
+		v, ok := value.([]uint16)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSignatureAlgorithmsCert(v)
+		return nil
 	case tlsfingerprintprofile.FieldAlpnProtocols:
 		v, ok := value.([]string)
 		if !ok {
@@ -49114,6 +49239,13 @@ func (m *TLSFingerprintProfileMutation) SetField(name string, value ent.Value) e
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetExtensions(v)
+		return nil
+	case tlsfingerprintprofile.FieldVerification:
+		v, ok := value.(model.TLSFingerprintProfileVerification)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVerification(v)
 		return nil
 	}
 	return fmt.Errorf("unknown TLSFingerprintProfile field %s", name)
@@ -49160,6 +49292,9 @@ func (m *TLSFingerprintProfileMutation) ClearedFields() []string {
 	if m.FieldCleared(tlsfingerprintprofile.FieldSignatureAlgorithms) {
 		fields = append(fields, tlsfingerprintprofile.FieldSignatureAlgorithms)
 	}
+	if m.FieldCleared(tlsfingerprintprofile.FieldSignatureAlgorithmsCert) {
+		fields = append(fields, tlsfingerprintprofile.FieldSignatureAlgorithmsCert)
+	}
 	if m.FieldCleared(tlsfingerprintprofile.FieldAlpnProtocols) {
 		fields = append(fields, tlsfingerprintprofile.FieldAlpnProtocols)
 	}
@@ -49203,6 +49338,9 @@ func (m *TLSFingerprintProfileMutation) ClearField(name string) error {
 		return nil
 	case tlsfingerprintprofile.FieldSignatureAlgorithms:
 		m.ClearSignatureAlgorithms()
+		return nil
+	case tlsfingerprintprofile.FieldSignatureAlgorithmsCert:
+		m.ClearSignatureAlgorithmsCert()
 		return nil
 	case tlsfingerprintprofile.FieldAlpnProtocols:
 		m.ClearAlpnProtocols()
@@ -49254,6 +49392,9 @@ func (m *TLSFingerprintProfileMutation) ResetField(name string) error {
 	case tlsfingerprintprofile.FieldSignatureAlgorithms:
 		m.ResetSignatureAlgorithms()
 		return nil
+	case tlsfingerprintprofile.FieldSignatureAlgorithmsCert:
+		m.ResetSignatureAlgorithmsCert()
+		return nil
 	case tlsfingerprintprofile.FieldAlpnProtocols:
 		m.ResetAlpnProtocols()
 		return nil
@@ -49268,6 +49409,9 @@ func (m *TLSFingerprintProfileMutation) ResetField(name string) error {
 		return nil
 	case tlsfingerprintprofile.FieldExtensions:
 		m.ResetExtensions()
+		return nil
+	case tlsfingerprintprofile.FieldVerification:
+		m.ResetVerification()
 		return nil
 	}
 	return fmt.Errorf("unknown TLSFingerprintProfile field %s", name)

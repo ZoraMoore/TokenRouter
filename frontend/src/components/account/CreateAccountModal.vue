@@ -5227,7 +5227,7 @@ watch(
     if (newVal) {
       form.platform = props.initialPlatform || 'anthropic'
       // Load TLS fingerprint profiles
-      adminAPI.tlsFingerprintProfiles.list()
+      adminAPI.tlsFingerprintProfiles.list({ bindable: true, targetHost: 'chatgpt.com' })
         .then(profiles => { tlsFingerprintProfiles.value = profiles.map(p => ({ id: p.id, name: p.name })) })
         .catch(() => { tlsFingerprintProfiles.value = [] })
       adminAPI.tlsFingerprintRouters.list()

@@ -37,7 +37,15 @@ HTTP client 池可按 `proxy`、`account` 或 `account_proxy` 隔离，并有最
 
 TLS fingerprint profile 描述 ClientHello/HTTP 行为，账号可以直接绑定 profile，也可以绑定 router。Router 依据平台、请求和配置选择 profile、User-Agent 或 originator；结果进入连接池隔离键。配置缓存更新后需要跨实例失效，不能让同一账号长期使用不同规则版本。
 
-TLS collector 可采集受控会话以建立或检查 profile。采集入口是管理员诊断面，不允许接收任意公网目标或把捕获的 Authorization/Cookie 作为普通样本保存。OAuth token/reset 等特殊请求可以使用专用 profile/UA，但仍遵守目标和代理校验。
+TLS collector 把匿名公网观察与可发布模板严格分开。Nginx 旁路日志属于 `anonymous_passive`，只用于统计候选，不能自动标记为 Codex/Node、写入模板库或绑定账号。可发布模板只能来自管理员创建的 `controlled_connect` 短期会话：会话固定声明客户端族、版本、runtime、OS、架构、冷启动状态和 `chatgpt.com`/`api.openai.com` 之一；收集器作为 HTTPS CONNECT 终点只读取隧道内 ClientHello，随后主动断开，不连接目标、不转发 HTTP、Authorization、Cookie 或请求体。
+
+受控样本至少需要三个独立连接产生相同模板摘要，并通过当前 uTLS 构造器的本地回放。校验逐项比较 JA3、cipher、extension 顺序与长度、groups、签名算法、ALPN、supported versions、key-share 组/长度、PSK mode、session ID 长度和 compression；random、session ID 内容、key-share 公钥和具体 GREASE 值既不保存也不比较。未知扩展、无法表达的 padding/certificate-compression/ALPS、PSK resumption 和非空 session ticket fail-close，不能退化为空 `GenericExtension`。本地回放通过后，只对会话固定目标执行无凭据 TLS 握手并立即关闭；不发送 HTTP 或业务请求。
+
+自定义模板持久化验证来源、校验器版本、模板字段摘要、采集/回放 JA3、目标握手结果和时间。只有 `verified` 且摘要仍匹配的模板进入固定、随机或 Router 运行时池；手工/YAML与迁移前模板是 `draft`，修改已验证握手字段会变为 `stale`。ID 为 `0` 的代码内置 Node.js 模板不经过数据库模板门禁。TLS 验证只证明 ClientHello 可复现，不证明 Go HTTP/2、TCP、连接复用或请求时序等于完整 Codex/Node 网络栈。
+
+验证目标也是运行时边界：OpenAI OAuth/Codex 只能解析在 `chatgpt.com` 验证的自定义模板，不能使用只在 `api.openai.com` 验证的模板。验证 `api.openai.com` 只生成该目标的证据，不会自行扩大账号类型能力；当前 OpenAI API Key 账号仍不启用自定义 TLS Profile。
+
+OAuth token/reset 等特殊请求可以使用专用 profile/UA，但仍遵守目标、验证状态和代理校验。
 
 ## 目标与重定向校验
 

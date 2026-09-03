@@ -50,7 +50,8 @@ func (r *tlsFingerprintProfileRepository) GetByID(ctx context.Context, id int64)
 func (r *tlsFingerprintProfileRepository) Create(ctx context.Context, p *model.TLSFingerprintProfile) (*model.TLSFingerprintProfile, error) {
 	builder := r.client.TLSFingerprintProfile.Create().
 		SetName(p.Name).
-		SetEnableGrease(p.EnableGREASE)
+		SetEnableGrease(p.EnableGREASE).
+		SetVerification(p.Verification)
 
 	if p.Description != nil {
 		builder.SetDescription(*p.Description)
@@ -66,6 +67,9 @@ func (r *tlsFingerprintProfileRepository) Create(ctx context.Context, p *model.T
 	}
 	if len(p.SignatureAlgorithms) > 0 {
 		builder.SetSignatureAlgorithms(p.SignatureAlgorithms)
+	}
+	if len(p.SignatureAlgorithmsCert) > 0 {
+		builder.SetSignatureAlgorithmsCert(p.SignatureAlgorithmsCert)
 	}
 	if len(p.ALPNProtocols) > 0 {
 		builder.SetAlpnProtocols(p.ALPNProtocols)
@@ -94,7 +98,8 @@ func (r *tlsFingerprintProfileRepository) Create(ctx context.Context, p *model.T
 func (r *tlsFingerprintProfileRepository) Update(ctx context.Context, p *model.TLSFingerprintProfile) (*model.TLSFingerprintProfile, error) {
 	builder := r.client.TLSFingerprintProfile.UpdateOneID(p.ID).
 		SetName(p.Name).
-		SetEnableGrease(p.EnableGREASE)
+		SetEnableGrease(p.EnableGREASE).
+		SetVerification(p.Verification)
 
 	if p.Description != nil {
 		builder.SetDescription(*p.Description)
@@ -121,6 +126,11 @@ func (r *tlsFingerprintProfileRepository) Update(ctx context.Context, p *model.T
 		builder.SetSignatureAlgorithms(p.SignatureAlgorithms)
 	} else {
 		builder.ClearSignatureAlgorithms()
+	}
+	if len(p.SignatureAlgorithmsCert) > 0 {
+		builder.SetSignatureAlgorithmsCert(p.SignatureAlgorithmsCert)
+	} else {
+		builder.ClearSignatureAlgorithmsCert()
 	}
 	if len(p.ALPNProtocols) > 0 {
 		builder.SetAlpnProtocols(p.ALPNProtocols)
@@ -163,21 +173,23 @@ func (r *tlsFingerprintProfileRepository) Delete(ctx context.Context, id int64) 
 // toModel 将 Ent 实体转换为服务模型
 func (r *tlsFingerprintProfileRepository) toModel(e *ent.TLSFingerprintProfile) *model.TLSFingerprintProfile {
 	p := &model.TLSFingerprintProfile{
-		ID:                  e.ID,
-		Name:                e.Name,
-		Description:         e.Description,
-		EnableGREASE:        e.EnableGrease,
-		CipherSuites:        e.CipherSuites,
-		Curves:              e.Curves,
-		PointFormats:        e.PointFormats,
-		SignatureAlgorithms: e.SignatureAlgorithms,
-		ALPNProtocols:       e.AlpnProtocols,
-		SupportedVersions:   e.SupportedVersions,
-		KeyShareGroups:      e.KeyShareGroups,
-		PSKModes:            e.PskModes,
-		Extensions:          e.Extensions,
-		CreatedAt:           e.CreatedAt,
-		UpdatedAt:           e.UpdatedAt,
+		ID:                      e.ID,
+		Name:                    e.Name,
+		Description:             e.Description,
+		EnableGREASE:            e.EnableGrease,
+		CipherSuites:            e.CipherSuites,
+		Curves:                  e.Curves,
+		PointFormats:            e.PointFormats,
+		SignatureAlgorithms:     e.SignatureAlgorithms,
+		SignatureAlgorithmsCert: e.SignatureAlgorithmsCert,
+		ALPNProtocols:           e.AlpnProtocols,
+		SupportedVersions:       e.SupportedVersions,
+		KeyShareGroups:          e.KeyShareGroups,
+		PSKModes:                e.PskModes,
+		Extensions:              e.Extensions,
+		Verification:            model.NormalizeTLSFingerprintProfileVerification(e.Verification, false),
+		CreatedAt:               e.CreatedAt,
+		UpdatedAt:               e.UpdatedAt,
 	}
 
 	// 确保切片不为 nil
@@ -192,6 +204,9 @@ func (r *tlsFingerprintProfileRepository) toModel(e *ent.TLSFingerprintProfile) 
 	}
 	if p.SignatureAlgorithms == nil {
 		p.SignatureAlgorithms = []uint16{}
+	}
+	if p.SignatureAlgorithmsCert == nil {
+		p.SignatureAlgorithmsCert = []uint16{}
 	}
 	if p.ALPNProtocols == nil {
 		p.ALPNProtocols = []string{}

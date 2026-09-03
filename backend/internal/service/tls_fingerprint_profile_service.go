@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"math/rand/v2"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -86,6 +88,29 @@ func (s *TLSFingerprintProfileService) List(ctx context.Context) ([]*model.TLSFi
 	return s.repo.List(ctx)
 }
 
+// ListBindable 只返回已经通过受控采集、回放和目标握手验证的自定义模板。
+func (s *TLSFingerprintProfileService) ListBindable(ctx context.Context, target ...string) ([]*model.TLSFingerprintProfile, error) {
+	profiles, err := s.repo.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]*model.TLSFingerprintProfile, 0, len(profiles))
+	expectedTarget := ""
+	if len(target) > 0 {
+		expectedTarget = strings.TrimSpace(target[0])
+	}
+	for _, profile := range profiles {
+		ready := profile != nil && profile.IsOutboundReady()
+		if ready && expectedTarget != "" {
+			ready = profile.IsOutboundReadyForTarget(expectedTarget)
+		}
+		if ready {
+			result = append(result, profile)
+		}
+	}
+	return result, nil
+}
+
 // GetByID 根据 ID 获取模板
 func (s *TLSFingerprintProfileService) GetByID(ctx context.Context, id int64) (*model.TLSFingerprintProfile, error) {
 	return s.repo.GetByID(ctx, id)
@@ -93,6 +118,10 @@ func (s *TLSFingerprintProfileService) GetByID(ctx context.Context, id int64) (*
 
 // Create 创建模板
 func (s *TLSFingerprintProfileService) Create(ctx context.Context, profile *model.TLSFingerprintProfile) (*model.TLSFingerprintProfile, error) {
+	if profile == nil {
+		return nil, &model.ValidationError{Field: "profile", Message: "profile is required"}
+	}
+	profile.Verification = model.NormalizeTLSFingerprintProfileVerification(profile.Verification, true)
 	if err := profile.Validate(); err != nil {
 		return nil, err
 	}
@@ -111,6 +140,23 @@ func (s *TLSFingerprintProfileService) Create(ctx context.Context, profile *mode
 
 // Update 更新模板
 func (s *TLSFingerprintProfileService) Update(ctx context.Context, profile *model.TLSFingerprintProfile) (*model.TLSFingerprintProfile, error) {
+	if profile == nil {
+		return nil, &model.ValidationError{Field: "profile", Message: "profile is required"}
+	}
+	existing, err := s.repo.GetByID(ctx, profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	if existing == nil {
+		return nil, &model.ValidationError{Field: "id", Message: "profile not found"}
+	}
+	if strings.TrimSpace(profile.Verification.SourceKind) == "" && strings.TrimSpace(profile.Verification.ValidationStatus) == "" {
+		profile.Verification = existing.Verification
+	}
+	profile.Verification = model.NormalizeTLSFingerprintProfileVerification(profile.Verification, true)
+	if tlsFingerprintProfileFieldsChanged(existing, profile) {
+		profile.MarkTLSFieldsChanged()
+	}
 	if err := profile.Validate(); err != nil {
 		return nil, err
 	}
@@ -143,20 +189,30 @@ func (s *TLSFingerprintProfileService) Delete(ctx context.Context, id int64) err
 // --- 热路径：运行时 Profile 查找 ---
 
 // GetProfileByID 根据 ID 从本地缓存获取 Profile（用于 DoWithTLS 热路径）
-// 返回 nil 表示未找到，调用方应 fallback 到内置默认 Profile
+// 返回 nil 表示未找到或尚未验证；正数模板 ID 不允许静默回退到其它指纹。
 func (s *TLSFingerprintProfileService) GetProfileByID(id int64) *tlsfingerprint.Profile {
 	s.localMu.RLock()
 	p, ok := s.localCache[id]
 	s.localMu.RUnlock()
 
-	if ok && p != nil {
+	if ok && p != nil && p.IsOutboundReady() {
 		return p.ToTLSProfile()
 	}
 	return nil
 }
 
+func (s *TLSFingerprintProfileService) getProfileByIDForTarget(id int64, target string) *tlsfingerprint.Profile {
+	s.localMu.RLock()
+	p := s.localCache[id]
+	s.localMu.RUnlock()
+	if p == nil || !p.IsOutboundReadyForTarget(target) {
+		return nil
+	}
+	return p.ToTLSProfile()
+}
+
 // getRandomProfile 从本地缓存中随机选择一个 Profile
-func (s *TLSFingerprintProfileService) getRandomProfile() *tlsfingerprint.Profile {
+func (s *TLSFingerprintProfileService) getRandomProfile(target ...string) *tlsfingerprint.Profile {
 	s.localMu.RLock()
 	defer s.localMu.RUnlock()
 
@@ -166,8 +222,16 @@ func (s *TLSFingerprintProfileService) getRandomProfile() *tlsfingerprint.Profil
 
 	// 收集所有 profile
 	profiles := make([]*model.TLSFingerprintProfile, 0, len(s.localCache))
+	expectedTarget := ""
+	if len(target) > 0 {
+		expectedTarget = strings.TrimSpace(target[0])
+	}
 	for _, p := range s.localCache {
-		if p != nil {
+		ready := p != nil && p.IsOutboundReady()
+		if ready && expectedTarget != "" {
+			ready = p.IsOutboundReadyForTarget(expectedTarget)
+		}
+		if ready {
 			profiles = append(profiles, p)
 		}
 	}
@@ -183,7 +247,7 @@ func (s *TLSFingerprintProfileService) getRandomProfile() *tlsfingerprint.Profil
 // 逻辑：
 //  1. 未启用 TLS 指纹 → 返回 nil（不伪装）
 //  2. 启用 + 绑定了 profile_id → 从缓存查找对应 profile
-//  3. 启用 + 未绑定或找不到 → 返回空 Profile（使用代码内置默认值）
+//  3. 启用 + ID=0 → 使用代码内置默认模板；正数模板未验证时拒绝解析
 func (s *TLSFingerprintProfileService) ResolveTLSProfile(account *Account) *tlsfingerprint.Profile {
 	if account == nil || !account.IsTLSFingerprintEnabled() {
 		return nil
@@ -198,17 +262,19 @@ func (s *TLSFingerprintProfileService) ResolveTLSProfileByID(account *Account, i
 		return nil
 	}
 	if id > 0 {
-		if p := s.GetProfileByID(id); p != nil {
+		if p := s.getProfileByIDForTarget(id, tlsFingerprintProfileTargetForAccount(account)); p != nil {
 			return p
 		}
+		return nil
 	}
 	if id == -1 {
 		// 随机选择一个 profile
-		if p := s.getRandomProfile(); p != nil {
+		if p := s.getRandomProfile(tlsFingerprintProfileTargetForAccount(account)); p != nil {
 			return p
 		}
+		return nil
 	}
-	// TLS 启用但无绑定 profile → 空 Profile → dialer 使用内置默认值
+	// 仅显式 ID=0 使用内置默认模板。
 	return &tlsfingerprint.Profile{Name: "Built-in Default (Node.js 24.x)"}
 }
 
@@ -219,13 +285,13 @@ func (s *TLSFingerprintProfileService) ResolveRoutableTLSProfileByID(account *Ac
 		return nil, false
 	}
 	if id > 0 {
-		if p := s.GetProfileByID(id); p != nil {
+		if p := s.getProfileByIDForTarget(id, tlsFingerprintProfileTargetForAccount(account)); p != nil {
 			return p, true
 		}
 		return nil, false
 	}
 	if id == -1 {
-		if p := s.getRandomProfile(); p != nil {
+		if p := s.getRandomProfile(tlsFingerprintProfileTargetForAccount(account)); p != nil {
 			return p, true
 		}
 		return nil, false
@@ -241,19 +307,30 @@ func (s *TLSFingerprintProfileService) ResolveTokenTLSProfileByID(id int64) (*tl
 		return nil, false
 	}
 	if id > 0 {
-		if p := s.GetProfileByID(id); p != nil {
+		if p := s.getProfileByIDForTarget(id, "chatgpt.com"); p != nil {
 			return p, true
 		}
 		return nil, false
 	}
 	if id == -1 {
-		if p := s.getRandomProfile(); p != nil {
+		if p := s.getRandomProfile("chatgpt.com"); p != nil {
 			return p, true
 		}
 		return nil, false
 	}
 	// 0 表示使用内置默认指纹模板。
 	return &tlsfingerprint.Profile{Name: "Built-in Default (Node.js 24.x)"}, true
+}
+
+func tlsFingerprintProfileTargetForAccount(account *Account) string {
+	if account == nil {
+		return ""
+	}
+	if account.Platform == PlatformOpenAI && account.IsOpenAIOAuthLike() {
+		return "chatgpt.com"
+	}
+	// 其它平台或自定义 base URL 尚未接入受控目标验证，正数自定义模板 fail-close。
+	return ""
 }
 
 // --- 缓存管理 ---
@@ -318,4 +395,21 @@ func (s *TLSFingerprintProfileService) invalidateAndNotify(ctx context.Context) 
 			logger.LegacyPrintf("service.tls_fp_profile", "[TLSFPProfileService] Failed to notify cache update: %v", err)
 		}
 	}
+}
+
+func tlsFingerprintProfileFieldsChanged(a, b *model.TLSFingerprintProfile) bool {
+	if a == nil || b == nil {
+		return true
+	}
+	return a.EnableGREASE != b.EnableGREASE ||
+		!slices.Equal(a.CipherSuites, b.CipherSuites) ||
+		!slices.Equal(a.Curves, b.Curves) ||
+		!slices.Equal(a.PointFormats, b.PointFormats) ||
+		!slices.Equal(a.SignatureAlgorithms, b.SignatureAlgorithms) ||
+		!slices.Equal(a.SignatureAlgorithmsCert, b.SignatureAlgorithmsCert) ||
+		!slices.Equal(a.ALPNProtocols, b.ALPNProtocols) ||
+		!slices.Equal(a.SupportedVersions, b.SupportedVersions) ||
+		!slices.Equal(a.KeyShareGroups, b.KeyShareGroups) ||
+		!slices.Equal(a.PSKModes, b.PSKModes) ||
+		!slices.Equal(a.Extensions, b.Extensions)
 }

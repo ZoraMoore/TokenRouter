@@ -50,13 +50,17 @@ server:
 
 ### ClientHello 指纹旁路采集
 
-源站直接终止公网 TLS 时，可以在 Nginx 旁运行只读的 TShark 采集服务。它从发往 443 的 ClientHello 计算 JA3/JA4，并保留创建 TLS 模板所需的 cipher suite、extension、supported group、signature algorithm、ALPN、supported version、key share、PSK mode 与 EC point format。采集器不进入请求转发链，因此停止或重启不会改变 HTTPS、SSE 或 WebSocket 流量。
+源站直接终止公网 TLS 时，可以在 Nginx 旁运行只读的 TShark 采集服务。它从发往 443 的 ClientHello 计算 JA3/JA4，并保留 cipher suite、extension、supported group、signature algorithm、ALPN、supported version、key share、PSK mode 与 EC point format 等候选分析字段。采集器不进入请求转发链，因此停止或重启不会改变 HTTPS、SSE 或 WebSocket 流量。这些字段不包含扩展 payload、TCP 行为或 HTTP/2 行为，不能单独还原一个可上线的客户端传输实现。
 
-部署模板位于 `deploy/nginx-tls-fingerprint-collector.sh`、`deploy/nginx-tls-fingerprint-collector.service`、`deploy/nginx-tls-fingerprint-collector.timer` 与 `deploy/nginx-tls-fingerprint-logrotate`，由 `deploy/install-nginx-tls-fingerprint-collector.sh` 检查 TShark字段、创建无登录用户并安装。默认只记录 SNI 为 `api.scienceedu.me` 的 ClientHello，不输出源 IP、HTTP Header、请求体或原始数据包；北京时间每天 00:00 由 timer 启动一个日批次，达到 10,000 条或到次日边界前五秒即停止。结果写入 `/var/log/nginx-tls-fingerprint/captures-YYYY-MM-DD.tsv`，超过 14 天的日文件在后续批次启动时删除；旧版单文件 `/var/log/nginx-tls-fingerprint/captures.tsv` 继续按天或 100 MiB 轮转。`deploy/nginx-tls-fingerprint-report.sh` 默认汇总当天 JA3/JA4。若 TLS 在 CDN、负载均衡器或其它代理终止，源站旁路采集到的是代理到源站的连接，不能解释为最终客户端指纹。
+部署模板位于 `deploy/nginx-tls-fingerprint-collector.sh`、`deploy/nginx-tls-fingerprint-collector.service`、`deploy/nginx-tls-fingerprint-collector.timer` 与 `deploy/nginx-tls-fingerprint-logrotate`，由 `deploy/install-nginx-tls-fingerprint-collector.sh` 检查 TShark 字段、创建无登录用户并安装。默认只记录 SNI 为 `api.scienceedu.me` 的 ClientHello，不输出源 IP、端口、HTTP Header、请求体、TLS 随机数、ticket、密钥材料或原始数据包。v2 把连接时间向下取整到分钟，并增加 frame/record/handshake 长度与版本、compression、extension type 与 length、key share 长度等结构字段；ALPN 只保留常见协议允许列表，任意自定义值统一记录为 `other`。结果写入 `/var/log/nginx-tls-fingerprint/captures-YYYY-MM-DD.v2.tsv`，同名 `.v2.meta` 只记录采集模式和能力，不包含连接级数据。北京时间每天 00:00 由 timer 启动一个日批次，达到 10,000 条或到次日边界前五秒即停止；从 v1 切换到 v2 的当天会合并计算两种格式的已有条数。超过 14 天的 v1/v2 日文件在后续批次启动时删除；旧版单文件 `/var/log/nginx-tls-fingerprint/captures.tsv` 继续按天或 100 MiB 轮转。`deploy/nginx-tls-fingerprint-report.sh` 优先汇总当天 v2，也兼容 v1；报告固定标记 `collection_mode=anonymous_passive` 与 `promotion_eligible=false`，并列出字段完整度、snaplen 截断数和丢包测量状态。若 TLS 在 CDN、负载均衡器或其它代理终止，源站旁路采集到的是代理到源站的连接，不能解释为最终客户端指纹。
 
-运行节点需要提供含 `tls.handshake.ja3`、`tls.handshake.ja4` 与相关 ClientHello 字段的 TShark；当前部署基线为 Wireshark/TShark 4.2。采集命令关闭 TCP序列跟踪、在途字节跟踪及 TLS/TCP应用数据重组，并以两分钟微批重启解析进程，避免长连接和请求体状态导致常驻内存增长。systemd 单元使用固定的无登录 `nginx-tls-fingerprint` 专用用户并只授予 `CAP_NET_RAW`、`CAP_NET_ADMIN`，不得为了简化部署改成长期 root 进程。安装后用 `systemctl status nginx-tls-fingerprint-collector` 检查当天批次，用 `systemctl list-timers nginx-tls-fingerprint-collector.timer` 检查下次启动，用 `nginx-tls-fingerprint-report` 查看当天聚合结果；停止当天采集只需停止 service，停止后续日批次则禁用 timer，均不需要重载 Nginx。
+运行节点需要提供含 `tls.handshake.ja3`、`tls.handshake.ja4` 与相关 ClientHello 字段的 TShark；当前部署基线为 Wireshark/TShark 4.2。采集器启动时读取字段目录，核心字段缺失即停止，缺失的扩展观测字段则从当日自描述表头中省略并由报告标记为 `unavailable`。默认 `CAPTURE_FILTER_MODE=auto` 会先编译同时覆盖 IPv4 与无扩展头 IPv6 的 ClientHello 起始包 BPF；编译不受支持时回退到 `tcp dst port 443`，两种模式仍由 display filter 校验 ClientHello 类型和精确 SNI。严格 BPF 只接受第一个 TCP payload 中即可识别的 ClientHello，可能漏掉跨 TCP 段、IP 分片或带 IPv6 扩展头的握手；关闭 TCP 重组又使这类遗漏无法在显示过滤阶段恢复，因此样本分布存在明确的采集偏差。该模式还可能计入重传，而 TShark 实时字段输出没有可靠的内核丢包计数，报告中的 `packet_drop_status=not_measured` 不能解释为零丢包。
 
-旁路样本仍可能与相邻访问日志按时间关联，属于受控运维数据。只允许管理员读取，导出前应聚合去重；修改 SNI、字段、留存期或访问权限时必须重新检查告知、最小化与删除边界。
+采集命令关闭 TCP 序列跟踪、在途字节跟踪及 TLS/TCP 应用数据重组，使用有限 snaplen、非混杂模式、ClientHello capture filter，并以两分钟微批重启解析进程，避免长连接和请求体状态导致常驻内存增长。systemd 单元使用固定的无登录 `nginx-tls-fingerprint` 专用用户并只授予 `CAP_NET_RAW`、`CAP_NET_ADMIN`，不得为了简化部署改成长期 root 进程。安装后用 `systemctl status nginx-tls-fingerprint-collector` 检查当天批次，用 `systemctl list-timers nginx-tls-fingerprint-collector.timer` 检查下次启动，用 `nginx-tls-fingerprint-report` 查看当天聚合结果；停止当天采集只需停止 service，停止后续日批次则禁用 timer，均不需要重载 Nginx。
+
+即使 v2 不含直接客户标识，分钟级时间与罕见指纹仍可能和相邻访问日志关联，因此它仍属于受控运维数据。只允许管理员读取，导出前应聚合去重；修改 SNI、字段、留存期或访问权限时必须重新检查告知、最小化与删除边界。
+
+入站旁路采集观察的是“客户到本站”的握手，并不是“TokenRouter 到 OpenAI 上游”的握手。报告中的所有被动样本都必须保持 `promotion_eligible=false`，不得按频率自动写入 TLS 模板库或绑定账号。建立内部传输兼容性模板需要另行使用经授权、已知客户端与版本的受控样本，在目标出站路径上验证完整 ClientHello、握手结果、HTTP/2 行为和连接复用；验证成功后仍应由管理员显式审批。该流程用于互操作性与一致性验证，不保证隐藏共享网关或绕过上游风控。
 
 ```nginx
 limit_conn_zone $binary_remote_addr zone=sub2api_conn:20m;
