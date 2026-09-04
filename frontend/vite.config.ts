@@ -87,7 +87,10 @@ export default defineConfig(({ mode }) => {
     plugins: [
       vue(),
       checker({
-        vueTsc: true
+        vueTsc: true,
+        // `pnpm build` 已先执行 vue-tsc -b；生产构建不再并行启动第二个检查进程，
+        // 避免在小内存部署机上把 Vite 与重复类型检查叠加到同一峰值。
+        enableBuild: false
       }),
       injectPublicSettings(backendUrl)
     ],

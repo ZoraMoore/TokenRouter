@@ -807,6 +807,7 @@ func registerTLSFingerprintProfileRoutes(admin *gin.RouterGroup, h *handler.Hand
 		collector := profiles.Group("/collector")
 		{
 			collector.GET("/status", h.Admin.TLSFingerprintProfile.CollectorStatus)
+			collector.GET("/authenticated-ingress/status", h.Admin.TLSFingerprintProfile.AuthenticatedIngressStatus)
 			collector.POST("/start", h.Admin.TLSFingerprintProfile.StartCollector)
 			collector.POST("/stop", h.Admin.TLSFingerprintProfile.StopCollector)
 			collector.POST("/sessions", h.Admin.TLSFingerprintProfile.CreateCollectorSession)
@@ -817,6 +818,7 @@ func registerTLSFingerprintProfileRoutes(admin *gin.RouterGroup, h *handler.Hand
 		profiles.GET("", h.Admin.TLSFingerprintProfile.List)
 		profiles.GET("/:id", h.Admin.TLSFingerprintProfile.GetByID)
 		profiles.POST("", h.Admin.TLSFingerprintProfile.Create)
+		profiles.POST("/:id/approval", h.Admin.TLSFingerprintProfile.SetApproval)
 		profiles.PUT("/:id", h.Admin.TLSFingerprintProfile.Update)
 		profiles.DELETE("/:id", h.Admin.TLSFingerprintProfile.Delete)
 	}

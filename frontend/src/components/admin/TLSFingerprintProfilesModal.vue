@@ -88,6 +88,129 @@
           {{ collectorStatus.last_error }}
         </p>
 
+        <!-- 已认证入站采集链路独立于 CONNECT 收集器，客户正常调用 API 即可进入该链路。 -->
+        <section
+          class="mt-4 border-t border-gray-200 pt-4 dark:border-dark-600"
+          aria-labelledby="authenticated-ingress-title"
+          data-testid="authenticated-ingress-status"
+        >
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h5 id="authenticated-ingress-title" class="text-sm font-medium text-gray-900 dark:text-white">
+                  {{ t('admin.tlsFingerprintProfiles.authenticatedIngress.title') }}
+                </h5>
+                <span
+                  v-if="authenticatedIngressStatus"
+                  :class="[
+                    'rounded-full px-2 py-0.5 text-xs font-medium',
+                    authenticatedIngressStatus.enabled
+                      ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+                      : 'bg-gray-200 text-gray-600 dark:bg-dark-600 dark:text-gray-300'
+                  ]"
+                >
+                  {{ authenticatedIngressStatus.enabled
+                    ? t('admin.tlsFingerprintProfiles.authenticatedIngress.enabled')
+                    : t('admin.tlsFingerprintProfiles.authenticatedIngress.disabled') }}
+                </span>
+              </div>
+              <p class="mt-1 max-w-3xl text-xs text-gray-500 dark:text-gray-400">
+                {{ t('admin.tlsFingerprintProfiles.authenticatedIngress.description') }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-secondary btn-xs shrink-0"
+              :disabled="authenticatedIngressLoading"
+              :aria-label="t('admin.tlsFingerprintProfiles.authenticatedIngress.refresh')"
+              data-testid="authenticated-ingress-refresh"
+              @click="loadAuthenticatedIngressStatus"
+            >
+              <Icon name="refresh" size="xs" :class="['mr-1', authenticatedIngressLoading ? 'animate-spin' : '']" />
+              {{ t('admin.tlsFingerprintProfiles.authenticatedIngress.refresh') }}
+            </button>
+          </div>
+
+          <div
+            v-if="authenticatedIngressLoading && !authenticatedIngressStatus"
+            class="mt-3 flex min-h-16 items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-400"
+            role="status"
+            aria-live="polite"
+          >
+            <Icon name="refresh" size="sm" class="animate-spin" />
+            {{ t('admin.tlsFingerprintProfiles.authenticatedIngress.loading') }}
+          </div>
+
+          <div
+            v-else-if="authenticatedIngressError && !authenticatedIngressStatus"
+            class="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-3 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-900/20 dark:text-red-300"
+            role="alert"
+            data-testid="authenticated-ingress-error"
+          >
+            <p class="break-words">{{ authenticatedIngressError }}</p>
+            <button type="button" class="btn btn-secondary btn-xs mt-2" @click="loadAuthenticatedIngressStatus">
+              {{ t('admin.tlsFingerprintProfiles.authenticatedIngress.retry') }}
+            </button>
+          </div>
+
+          <template v-else-if="authenticatedIngressStatus">
+            <dl
+              v-if="hasAuthenticatedIngressActivity"
+              class="mt-3 grid gap-px overflow-hidden rounded-md bg-gray-200 sm:grid-cols-2 lg:grid-cols-4 dark:bg-dark-600"
+              data-testid="authenticated-ingress-metrics"
+            >
+              <div
+                v-for="metric in authenticatedIngressMetrics"
+                :key="metric.key"
+                class="min-w-0 bg-white px-3 py-2.5 dark:bg-dark-900/60"
+              >
+                <dt class="break-words text-xs text-gray-500 dark:text-gray-400">{{ metric.label }}</dt>
+                <dd class="mt-1 text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+                  {{ formatCount(metric.value) }}
+                </dd>
+              </div>
+            </dl>
+
+            <div
+              v-else
+              class="mt-3 rounded-md border border-dashed border-gray-300 px-3 py-4 text-center text-xs text-gray-500 dark:border-dark-600 dark:text-gray-400"
+              data-testid="authenticated-ingress-empty"
+            >
+              {{ authenticatedIngressStatus.enabled
+                ? t('admin.tlsFingerprintProfiles.authenticatedIngress.noActivity')
+                : t('admin.tlsFingerprintProfiles.authenticatedIngress.disabledHint') }}
+            </div>
+
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+              <span>
+                {{ t('admin.tlsFingerprintProfiles.authenticatedIngress.lastVerified') }}:
+                <span class="text-gray-700 dark:text-gray-300">{{ formatDateTime(authenticatedIngressStatus.last_verified_at) }}</span>
+              </span>
+              <span v-if="authenticatedIngressLoading" role="status" aria-live="polite">
+                {{ t('admin.tlsFingerprintProfiles.authenticatedIngress.refreshing') }}
+              </span>
+            </div>
+
+            <p
+              v-if="authenticatedIngressError"
+              class="mt-3 break-words text-xs text-amber-700 dark:text-amber-300"
+              role="alert"
+              data-testid="authenticated-ingress-refresh-error"
+            >
+              {{ authenticatedIngressError }}
+            </p>
+            <p
+              v-if="authenticatedIngressStatus.last_error"
+              class="mt-3 break-words text-xs text-red-600 dark:text-red-400"
+              role="alert"
+              data-testid="authenticated-ingress-backend-error"
+            >
+              {{ t('admin.tlsFingerprintProfiles.authenticatedIngress.lastError') }}:
+              {{ authenticatedIngressStatus.last_error }}
+            </p>
+          </template>
+        </section>
+
         <div v-if="isCollectorRunning" class="mt-4 space-y-3">
           <div class="rounded-md border border-gray-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-900/60">
             <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
@@ -337,6 +460,18 @@
                 <span :class="['rounded-full px-2 py-0.5 text-xs font-medium', validationStatusClass(profile.verification?.validation_status)]">
                   {{ formatValidationStatus(profile.verification?.validation_status) }}
                 </span>
+                <div
+                  class="mt-1 text-xs text-gray-500 dark:text-gray-400"
+                  :data-testid="`tls-profile-source-${profile.id}`"
+                >
+                  {{ formatVerificationSource(profile.verification?.source_kind) }}
+                </div>
+                <div
+                  v-if="profile.verification?.validation_status === 'verified' && !profile.verification?.approved_for_use"
+                  class="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300"
+                >
+                  {{ t('admin.tlsFingerprintProfiles.approval.pending') }}
+                </div>
                 <div v-if="profile.verification?.capture_target" class="mt-1 font-mono text-xs text-gray-500 dark:text-gray-400">
                   {{ profile.verification.capture_target }}
                 </div>
@@ -365,6 +500,16 @@
               </td>
               <td class="px-3 py-2">
                 <div class="flex items-center gap-1">
+                  <button
+                    v-if="profile.verification?.validation_status === 'verified' && !profile.verification?.approved_for_use"
+                    type="button"
+                    class="btn btn-secondary btn-xs"
+                    :disabled="approvingProfileId === profile.id"
+                    @click="approveProfile(profile)"
+                  >
+                    <Icon name="check" size="xs" :class="['mr-1', approvingProfileId === profile.id ? 'animate-pulse' : '']" />
+                    {{ t('admin.tlsFingerprintProfiles.approval.approve') }}
+                  </button>
                   <button
                     @click="handleEdit(profile)"
                     class="p-1 text-gray-500 hover:text-primary-600 dark:hover:text-primary-400"
@@ -635,6 +780,7 @@ import { adminAPI } from '@/api/admin'
 import type {
   CreateTLSFingerprintCollectorSessionRequest,
   TLSFingerprintCaptureRecord,
+  TLSFingerprintAuthenticatedIngressStatus,
   TLSFingerprintCollectorSession,
   TLSFingerprintCollectorStatus,
   TLSFingerprintProfile
@@ -666,11 +812,15 @@ const showEditModal = ref(false)
 const showDeleteDialog = ref(false)
 const editingProfile = ref<TLSFingerprintProfile | null>(null)
 const deletingProfile = ref<TLSFingerprintProfile | null>(null)
+const approvingProfileId = ref<number | null>(null)
 const yamlInput = ref('')
 const collectorStatus = ref<TLSFingerprintCollectorStatus | null>(null)
+const authenticatedIngressStatus = ref<TLSFingerprintAuthenticatedIngressStatus | null>(null)
 const collectorSession = ref<TLSFingerprintCollectorSession | null>(null)
 const collectorCaptures = ref<TLSFingerprintCaptureRecord[]>([])
 const collectorLoading = ref(false)
+const authenticatedIngressLoading = ref(false)
+const authenticatedIngressError = ref('')
 const collectorActionLoading = ref(false)
 const collectorSessionLoading = ref(false)
 const collectorCapturesLoading = ref(false)
@@ -706,6 +856,23 @@ const canCreateCollectorSession = computed(() => Boolean(
   collectorSessionForm.architecture.trim() &&
   collectorSessionForm.target_host &&
   collectorSessionForm.cold_start_confirmed
+))
+const authenticatedIngressMetrics = computed(() => {
+  const status = authenticatedIngressStatus.value
+  return [
+    { key: 'pending_client_hellos', label: t('admin.tlsFingerprintProfiles.authenticatedIngress.pendingClientHellos'), value: status?.pending_client_hellos },
+    { key: 'pending_authenticated_flows', label: t('admin.tlsFingerprintProfiles.authenticatedIngress.pendingAuthenticatedFlows'), value: status?.pending_authenticated_flows },
+    { key: 'matched_flows', label: t('admin.tlsFingerprintProfiles.authenticatedIngress.matchedFlows'), value: status?.matched_flows },
+    { key: 'rejected_flows', label: t('admin.tlsFingerprintProfiles.authenticatedIngress.rejectedFlows'), value: status?.rejected_flows },
+    { key: 'candidate_groups', label: t('admin.tlsFingerprintProfiles.authenticatedIngress.candidateGroups'), value: status?.candidate_groups },
+    { key: 'validations_in_flight', label: t('admin.tlsFingerprintProfiles.authenticatedIngress.validationsInFlight'), value: status?.validations_in_flight },
+    { key: 'verified_profiles_created', label: t('admin.tlsFingerprintProfiles.authenticatedIngress.verifiedProfilesCreated'), value: status?.verified_profiles_created },
+    { key: 'existing_profiles_matched', label: t('admin.tlsFingerprintProfiles.authenticatedIngress.existingProfilesMatched'), value: status?.existing_profiles_matched }
+  ]
+})
+const hasAuthenticatedIngressActivity = computed(() => (
+  authenticatedIngressMetrics.value.some(metric => Number(metric.value || 0) > 0) ||
+  Boolean(authenticatedIngressStatus.value?.last_verified_at)
 ))
 
 // 数组字段以字符串形式编辑，提交前再统一解析。
@@ -751,6 +918,7 @@ watch(() => props.show, (newVal) => {
   if (newVal) {
     loadProfiles()
     loadCollectorStatus()
+    loadAuthenticatedIngressStatus()
   } else {
     stopCollectorPolling()
   }
@@ -804,6 +972,20 @@ async function loadCollectorStatus() {
 	} finally {
 		collectorLoading.value = false
 	}
+}
+
+// 已认证入站状态单独失败时保留旧快照，并在区块内提供重试入口。
+async function loadAuthenticatedIngressStatus() {
+  authenticatedIngressLoading.value = true
+  authenticatedIngressError.value = ''
+  try {
+    authenticatedIngressStatus.value = await adminAPI.tlsFingerprintProfiles.authenticatedIngressStatus()
+  } catch (error: any) {
+    authenticatedIngressError.value = error?.response?.data?.detail || error?.message || t('admin.tlsFingerprintProfiles.authenticatedIngress.loadFailed')
+    console.error('Error loading authenticated ingress TLS status:', error)
+  } finally {
+    authenticatedIngressLoading.value = false
+  }
 }
 
 const toggleCollector = async () => {
@@ -877,6 +1059,22 @@ const promoteCapture = async (record: TLSFingerprintCaptureRecord) => {
   }
 }
 
+const approveProfile = async (profile: TLSFingerprintProfile) => {
+  approvingProfileId.value = profile.id
+  try {
+    await adminAPI.tlsFingerprintProfiles.setApproval(profile.id, {
+      approved_for_use: true,
+      random_pool_eligible: false
+    })
+    appStore.showSuccess(t('admin.tlsFingerprintProfiles.approval.success'))
+    await loadProfiles()
+  } catch (error: any) {
+    appStore.showError(error?.response?.data?.detail || t('admin.tlsFingerprintProfiles.approval.failed'))
+  } finally {
+    approvingProfileId.value = null
+  }
+}
+
 const refreshCollectorCaptures = async () => {
   if (!collectorSession.value) return
   collectorCapturesLoading.value = true
@@ -946,8 +1144,13 @@ const downloadCA = () => {
 
 const formatDateTime = (value?: string) => {
   if (!value) return '—'
-  return new Date(value).toLocaleString()
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString()
 }
+
+const formatCount = (value?: number) => new Intl.NumberFormat().format(
+  Number.isFinite(value) ? Math.max(0, Number(value)) : 0
+)
 
 const formatClientKind = (kind: string) => {
   if (kind === 'claude_code') return 'Claude Code'
@@ -962,6 +1165,15 @@ const formatValidationStatus = (status?: string) => {
     case 'rejected': return t('admin.tlsFingerprintProfiles.validation.rejected')
     case 'stale': return t('admin.tlsFingerprintProfiles.validation.stale')
     default: return t('admin.tlsFingerprintProfiles.validation.draft')
+  }
+}
+
+const formatVerificationSource = (source?: string) => {
+  switch (source) {
+    case 'authenticated_ingress': return t('admin.tlsFingerprintProfiles.verificationSource.authenticatedIngress')
+    case 'controlled_connect': return t('admin.tlsFingerprintProfiles.verificationSource.controlledConnect')
+    case 'manual': return t('admin.tlsFingerprintProfiles.verificationSource.manual')
+    default: return t('admin.tlsFingerprintProfiles.verificationSource.legacy')
   }
 }
 

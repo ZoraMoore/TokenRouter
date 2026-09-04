@@ -130,8 +130,10 @@ func ProvideAdminSettingHandler(settingService *service.SettingService, emailSer
 }
 
 // ProvideTLSFingerprintProfileHandler 注入页面可控的 TLS 指纹收集器。
-func ProvideTLSFingerprintProfileHandler(profileService *service.TLSFingerprintProfileService, collector *service.TLSFingerprintCollectorService) *admin.TLSFingerprintProfileHandler {
-	return admin.NewTLSFingerprintProfileHandler(profileService, collector)
+func ProvideTLSFingerprintProfileHandler(profileService *service.TLSFingerprintProfileService, collector *service.TLSFingerprintCollectorService, authenticatedIngress *service.AuthenticatedIngressTLSService) *admin.TLSFingerprintProfileHandler {
+	h := admin.NewTLSFingerprintProfileHandler(profileService, collector)
+	h.SetAuthenticatedIngressTLSService(authenticatedIngress)
+	return h
 }
 
 // ProvideAPIKeyHandler creates APIKeyHandler and injects optional group capacity display data.

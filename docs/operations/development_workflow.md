@@ -104,6 +104,8 @@ npx --yes pnpm@9 --dir frontend run test:run
 npx --yes pnpm@9 --dir frontend run build
 ```
 
+`pnpm build` 已先执行 `vue-tsc -b`，因此 Vite 的 checker 插件只服务开发态，在生产打包阶段设置 `enableBuild=false`，避免与已经完成的类型检查并行重复占用内存；这不会跳过构建前类型门禁。资源受限部署机应串行运行类型检查、Vitest 与 Vite build，并为每个容器设置独立 CPU/内存上限。
+
 部署文件变更要运行 `.github/workflows/backend-ci.yml` 中对应的 shell/Compose 检查；依赖或安全边界变更还应运行 `make secret-scan`、`govulncheck` 或相应审计。最终至少执行 `git diff --check`，并确认没有意外生成物、环境文件或秘密。
 
 ## 提交与文档

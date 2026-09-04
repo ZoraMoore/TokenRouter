@@ -1,6 +1,6 @@
 # 上游传输安全
 
-本文描述 TokenRouter 到模型上游的代理、连接池、TLS 指纹、目标校验和直连回退边界。入站 HTTP 限制与可信代理解析由边缘安全专题拥有，本文只覆盖出站请求。
+本文描述 TokenRouter 到模型上游的代理、连接池、TLS 指纹、目标校验和直连回退边界；同时定义入站观测何时有资格成为出站 TLS 模板。入站抓包、可信 Nginx 头和 HTTP 限制的具体部署边界由边缘安全专题拥有。
 
 ## 章节导航
 
@@ -35,13 +35,15 @@ HTTP client 池可按 `proxy`、`account` 或 `account_proxy` 隔离，并有最
 <a id="upstream_tls_routing"></a>
 ## TLS 指纹路由
 
-TLS fingerprint profile 描述 ClientHello/HTTP 行为，账号可以直接绑定 profile，也可以绑定 router。Router 依据平台、请求和配置选择 profile、User-Agent 或 originator；结果进入连接池隔离键。配置缓存更新后需要跨实例失效，不能让同一账号长期使用不同规则版本。
+TLS fingerprint profile 描述 ClientHello/HTTP 行为，账号可以直接绑定 profile，也可以绑定 router。Router 依据平台、请求和配置选择 profile、User-Agent 或 originator；结果进入连接池隔离键。创建、批准、撤回、修改或删除会先失效共享缓存并发布跨实例通知；每个实例还会每 30 秒强制从数据库刷新一次，通知或缓存失败时清空本地自定义模板并 fail-close，避免撤回事件丢失后无限沿用旧批准状态。
 
-TLS collector 把匿名公网观察与可发布模板严格分开。Nginx 旁路日志属于 `anonymous_passive`，只用于统计候选，不能自动标记为 Codex/Node、写入模板库或绑定账号。可发布模板只能来自管理员创建的 `controlled_connect` 短期会话：会话固定声明客户端族、版本、runtime、OS、架构、冷启动状态和 `chatgpt.com`/`api.openai.com` 之一；收集器作为 HTTPS CONNECT 终点只读取隧道内 ClientHello，随后主动断开，不连接目标、不转发 HTTP、Authorization、Cookie 或请求体。
+TLS collector 把匿名公网观察与可发布模板严格分开。Nginx/TShark 日志属于 `anonymous_passive`，只用于聚合候选和版本趋势，不能自动标记为 Codex/Node、迁移到验证证据、写入模板库或绑定账号。可发布来源有两种：管理员创建的 `controlled_connect` 短期会话固定声明客户端族、版本、runtime、OS、架构、冷启动状态和 `chatgpt.com`/`api.openai.com` 之一；收集器作为 HTTPS CONNECT 终点只读取隧道内 ClientHello，随后主动断开，不连接目标、不转发 HTTP、Authorization、Cookie 或请求体。
 
-受控样本至少需要三个独立连接产生相同模板摘要，并通过当前 uTLS 构造器的本地回放。校验逐项比较 JA3、cipher、extension 顺序与长度、groups、签名算法、ALPN、supported versions、key-share 组/长度、PSK mode、session ID 长度和 compression；random、session ID 内容、key-share 公钥和具体 GREASE 值既不保存也不比较。未知扩展、无法表达的 padding/certificate-compression/ALPS、PSK resumption 和非空 session ticket fail-close，不能退化为空 `GenericExtension`。本地回放通过后，只对会话固定目标执行无凭据 TLS 握手并立即关闭；不发送 HTTP 或业务请求。
+`authenticated_ingress` 则从直接访问本站 Nginx 的正常 API 流量形成可发布候选，客户不需要配置代理、CA 或采集命令。Linux AF_PACKET observer 重组完整 ClientHello，以 HMAC 五元组摘要提交去敏结构；Nginx 用另一个 secret 覆盖注入同连接元组、连接请求序号、session reuse、ALPN 与 HTTP 协议，主服务只在 API Key 完整鉴权成功后消费并删除这些头。API Key 原文、IP/端口、flow ID 和客户映射都只在短 TTL 内用于配对，不持久化。每条连接只接受首个已认证请求，无法识别出受支持客户端族和版本、TLS 恢复连接或重复连接都不累计；采集链路任何失败均 fail-open，不改变客户 API 请求结果。
 
-自定义模板持久化验证来源、校验器版本、模板字段摘要、采集/回放 JA3、目标握手结果和时间。只有 `verified` 且摘要仍匹配的模板进入固定、随机或 Router 运行时池；手工/YAML与迁移前模板是 `draft`，修改已验证握手字段会变为 `stale`。ID 为 `0` 的代码内置 Node.js 模板不经过数据库模板门禁。TLS 验证只证明 ClientHello 可复现，不证明 Go HTTP/2、TCP、连接复用或请求时序等于完整 Codex/Node 网络栈。
+两种可发布来源都至少需要三个独立连接产生相同模板摘要，并通过当前 uTLS 构造器的本地回放。校验逐项比较 JA3、cipher、extension 顺序与长度、groups、签名算法、ALPN、supported versions、key-share 组/长度、PSK mode、session ID 长度和 compression；random、session ID 内容、key-share 公钥和具体 GREASE 值既不保存也不比较。未知扩展、无法表达的 padding/certificate-compression/ALPS、PSK resumption 和非空 session ticket fail-close，不能退化为空 `GenericExtension`。本地回放通过后，`controlled_connect` 只验证会话固定目标；`authenticated_ingress` 默认要求 `chatgpt.com` 与 `api.openai.com` 两个目标都完成无凭据 TLS-only 握手并立即关闭，任一失败都不建模板。两条路径都不发送 HTTP 或业务请求。
+
+自定义模板持久化验证来源、客户端分类证据、本站观察 SNI、独立连接数、校验器版本、模板字段摘要、采集/回放 JA3、目标握手结果和时间。`authenticated_ingress` 验证成功且启用自动创建时只向模板库增加或匹配 `verified` 记录；自动记录默认 `approved_for_use=false`、`random_pool_eligible=false`，管理员通过审批接口明确发布前不会进入可绑定列表、账号、Router 或随机池。只有已批准、摘要仍匹配的 `verified` 模板才有资格进入这些运行时配置；手工/YAML与迁移前模板是 `draft`，修改已验证握手字段会变为 `stale`。ID 为 `0` 的代码内置 Node.js 模板不经过数据库模板门禁。TLS 验证只证明 ClientHello 可复现和目标 TLS 可连接；当前不采集或复现 HTTP/2 SETTINGS、伪头顺序、WINDOW_UPDATE、PRIORITY、TCP、连接复用或请求时序，不能把模板解释为完整 Codex/Claude Code/Node 网络栈，也不能据此承诺不会触发上游风控。
 
 验证目标也是运行时边界：OpenAI OAuth/Codex 只能解析在 `chatgpt.com` 验证的自定义模板，不能使用只在 `api.openai.com` 验证的模板。验证 `api.openai.com` 只生成该目标的证据，不会自行扩大账号类型能力；当前 OpenAI API Key 账号仍不启用自定义 TLS Profile。
 

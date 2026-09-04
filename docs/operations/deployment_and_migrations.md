@@ -7,6 +7,7 @@
 - [构建与运行形态](#构建与运行形态)：修改产物或部署拓扑时读取。
 - [面向用户的文档站](#面向用户的文档站)：修改独立 API 文档、域名或主站入口时读取。
 - [初始化与启动](#初始化与启动)：修改 setup、配置或健康检查时读取。
+- [已认证入站 TLS observer](#已认证入站-tls-observer)：部署客户零额外配置的模板采集时读取。
 - [迁移执行](#migration_execution)：修改 runner 或迁移格式时读取。
 - [新增与同步迁移](#新增与同步迁移)：创建本 fork 迁移或同步上游时读取。
 - [升级与恢复](#升级与恢复)：修改更新、备份或回退流程时读取。
@@ -24,6 +25,7 @@
 | 独立应用容器 | `deploy/docker-compose.standalone.yml` | PostgreSQL、Redis 由部署环境提供 |
 | 源码开发 Compose | `deploy/docker-compose.dev.yml` | 本地构建应用并启动配套依赖 |
 | Apple Container | `deploy/apple-container.sh` | 独立脚本管理容器、卷和健康状态 |
+| 已认证入站 TLS observer | Compose 的 `authenticated-ingress` profile | 可选 Linux AF_PACKET sidecar；与主应用使用同一不可变镜像，不承接业务流量 |
 
 应用至少依赖 PostgreSQL 和 Redis。`/app/data` 或等价 `DATA_DIR` 保存配置、安装锁及本地运维产物；数据库、Redis 和对象存储各有独立生命周期，不能只备份应用数据目录就宣称完成系统备份。
 
@@ -46,6 +48,24 @@
 正常启动在依赖注入创建 Ent 客户端时再次运行同一套嵌入迁移，因此每个新版本在监听 HTTP 前完成 schema 对齐。迁移或安全密钥初始化失败会使应用初始化失败，不允许带着部分 schema 提供流量。默认的兼容迁移允许多实例滚动启动，并由迁移锁保证只有一个实例执行 SQL；“升级与恢复”中标记为一次性或破坏性的变更优先于该默认规则，必须按专题停机顺序执行。
 
 `GET /health` 是容器健康检查入口。健康响应只能说明当前进程可服务，不能替代升级后的业务抽样、账本核对或后台任务检查。
+
+## 已认证入站 TLS observer
+
+自定义镜像同时包含主服务和 `/app/tls-ingress-observer`。Compose 中可选的 `tls-ingress-observer` 服务以 `authenticated-ingress` profile 启动，使用 host network 观察终止客户端 TLS 的 Nginx 所在网络，删除全部默认 capability，只在启动阶段提供 `NET_RAW`、`SETUID` 与 `SETGID`：进程打开并绑定带 TCP/443 cBPF 的 AF_PACKET socket 后立即降为 UID/GID 65534，并验证有效 capability 已清零。容器同时启用只读根文件系统、`no-new-privileges`、固定 CPU/内存/swap/PID 上限和日志轮转。observer 不需要 `NET_ADMIN`，也不挂载应用数据、数据库或 Docker socket；主服务和 observer 必须来自同一不可变镜像 tag，不能让 observation schema 或 ClientHello parser 跨版本漂移。
+
+启用顺序为：
+
+1. 确认 `api.scienceedu.me` 的 TLS 直接在本机 Nginx 终止，DNS/CDN 使用 DNS Only，外部不能绕过 Nginx 访问应用端口；observer 与 Nginx 必须看到完全相同的客户端源/目标地址和端口。
+2. 生成两个不同的至少 32 字节随机值，分别配置为主服务 `edge_token`/`observer_token`；同一个 `observer_token` 还要交给 observer，`edge_token` 只交给 Nginx。secret 不得进入仓库、命令历史、access log 或管理响应。
+3. 让 Nginx 在代理到 TokenRouter 时用自身变量覆盖全部 `X-TokenRouter-Ingress-*` 头，并在所有指向 TokenRouter 的公网 vhost 使用 `location ^~ /internal/ { return 404; }` 拒绝内部路径。仓库模板为 `deploy/nginx-authenticated-ingress-tls.conf.example` 与 `deploy/nginx-authenticated-ingress-public-block.conf.example`，具体头清单见[边缘安全](edge_security.md#已认证入站模板采集)。
+4. 在主服务配置中启用 `server.tls_fingerprint_authenticated_ingress`，默认保留两个上游验证目标和三独立连接门槛；重启主服务并确认 `/health` 正常。
+5. 用 `docker compose --profile authenticated-ingress up -d tls-ingress-observer` 启动 sidecar；默认自动选择主机 IPv4 默认路由接口，也可用 `AUTHENTICATED_INGRESS_OBSERVER_INTERFACE` 指定实际承载入站 443 的非 loopback 接口。observer endpoint 必须是 loopback HTTP(S) 且路径精确为 `/internal/tls-fingerprint/authenticated-ingress/observations`。
+
+observer 进程默认每条 flow 最多缓存 256 KiB、逻辑缓冲总计 32 MiB、最多 4096 条 flow，flow TTL 为 300 秒；纯 SYN 不创建 flow，内核忽略本机出站包并只复制 TCP/443。发布队列默认 256、worker 1、HTTP timeout 3 秒、socket receive buffer 请求值 4 MiB；启动时会读取实际缓冲并在宿主机 `net.core.rmem_max` 导致夹紧时告警，运行中读取 packet drop 计数。对应 `AUTHENTICATED_INGRESS_OBSERVER_*` 环境变量在启动时校验，容量不足时丢弃观测而不是阻塞 Nginx 或扩大内存。主服务同样有 pending/candidate TTL、固定 FIFO/字节预算、Redis 共享的单 owner/全局每日验证与创建上限，以及有界 worker 队列；observer 停止、队列满、内部提交失败、API Key 无效、客户端无法分类、本地回放或任一目标握手失败都不影响原 API 请求，采集面按 fail-open 退化。
+
+上线后用管理员 `GET /api/v1/admin/tls-fingerprint-profiles/collector/authenticated-ingress/status` 检查 `matched_flows`、`rejected_flows`、`verified_profiles_created`、`existing_profiles_matched` 和 `last_error`，同时检查 sidecar 日志中是否有 queue full/publish failed；状态接口不返回客户或连接标识。自动验证成功只创建/匹配模板，不会修改账号、Router 或随机池，启用前仍需管理员审核模板来源、版本和目标证据。该验证不包含 HTTP/2 frame、TCP 或请求时序。
+
+停用或回退时先停止 observer，再从 Nginx 删除内部覆盖头，最后关闭主服务开关并重启；业务请求始终可继续。已创建模板是普通持久数据，不因停用 observer 删除，也不会自动解绑；需要回退到不理解新来源的旧二进制时应先解除相应自定义模板绑定。旧 TShark 匿名日文件不参与新链路，可按既有 14 天策略保留作聚合趋势分析或按隐私政策提前删除，但不得导入、补标或迁移成 `authenticated_ingress` 证据。
 
 <a id="migration_execution"></a>
 ## 迁移执行
@@ -80,9 +100,9 @@
 
 ### TLS 模板验证状态迁移
 
-迁移 `259_add_tls_fingerprint_profile_verification.sql` 为 TLS 模板增加独立的扩展 50 签名算法字段和 JSONB 验证证据。存量模板统一按 `legacy/draft` 读取，不会被自动认定为可绑定模板；代码内置 ID=0 模板不受影响。新版本的固定模板、随机模板、Router 与 token/reset 解析只使用 `verified` 且字段摘要匹配的自定义模板，因此升级前若数据库已有自定义模板，应先记录引用关系，并在受控采集器中重新采集、回放和验证后再替换绑定。
+迁移 `259_add_tls_fingerprint_profile_verification.sql` 为 TLS 模板增加独立的扩展 50 签名算法字段和 JSONB 验证证据。存量模板统一按 `legacy/draft` 读取，不会被自动认定为可绑定模板；代码内置 ID=0 模板不受影响。新版本的固定模板、随机模板、Router 与 token/reset 解析只使用 `verified` 且字段摘要匹配的自定义模板，因此升级前若数据库已有自定义模板，应先记录引用关系，并通过 `controlled_connect` 或 `authenticated_ingress` 重新采集、回放和验证后再替换绑定。`authenticated_ingress` 的额外来源、本站 SNI、连接数与分类证据保存在同一 verification JSONB 中，不需要新增数据库列或另一次迁移。
 
-该迁移只新增列，SQL 可重复执行，但旧实例不知道验证门禁，不能与新实例长期混跑，否则相同账号可能在不同实例使用 draft 或 verified 的不同传输。部署时先备份 PostgreSQL，完成全部后端和前端升级，再创建受控会话验证模板；不要直接把 Nginx 匿名旁路日志导入为已验证模板。回退旧二进制不会删除新列，但会忽略验证状态，回退期间应关闭所有自定义 TLS 模板绑定。
+该迁移只新增列，SQL 可重复执行，但旧实例不知道验证门禁，不能与新实例长期混跑，否则相同账号可能在不同实例使用 draft 或 verified 的不同传输。部署时先备份 PostgreSQL，完成全部后端和前端升级，再启用任一可信采集来源；不要直接把 Nginx 匿名旁路日志导入为已验证模板。回退旧二进制不会删除新列，但会忽略验证状态，回退期间应关闭所有自定义 TLS 模板绑定。
 
 升级前先创建并实际验证 PostgreSQL 备份，同时保存 Redis/对象存储中业务要求恢复的数据。后台备份服务可把数据库 dump 流式写入本地或 S3 兼容存储，并用维护锁串行化备份/恢复；敏感存储配置需要稳定的安全密钥。备份内容策略可能排除大体量历史表，恢复目标必须先核对备份范围。
 

@@ -222,6 +222,7 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 			c.Set(string(ContextKeyUserRole), apiKey.User.Role)
 			setGroupContext(c, apiKey.Group)
 			_ = apiKeyService.TouchLastUsed(c.Request.Context(), apiKey.ID)
+			apiKeyService.ObserveAuthenticatedIngressRequest(c.Request, apiKey)
 			c.Next()
 			return
 		}
@@ -320,6 +321,7 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 		c.Set(string(ContextKeyUserRole), apiKey.User.Role)
 		setGroupContext(c, apiKey.Group)
 		_ = apiKeyService.TouchLastUsed(c.Request.Context(), apiKey.ID)
+		apiKeyService.ObserveAuthenticatedIngressRequest(c.Request, apiKey)
 
 		c.Next()
 	}

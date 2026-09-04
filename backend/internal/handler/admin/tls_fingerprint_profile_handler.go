@@ -13,8 +13,9 @@ import (
 
 // TLSFingerprintProfileHandler 处理 TLS 指纹模板的 HTTP 请求
 type TLSFingerprintProfileHandler struct {
-	service   *service.TLSFingerprintProfileService
-	collector *service.TLSFingerprintCollectorService
+	service              *service.TLSFingerprintProfileService
+	collector            *service.TLSFingerprintCollectorService
+	authenticatedIngress *service.AuthenticatedIngressTLSService
 }
 
 // NewTLSFingerprintProfileHandler 创建 TLS 指纹模板处理器
@@ -24,6 +25,11 @@ func NewTLSFingerprintProfileHandler(profileService *service.TLSFingerprintProfi
 		h.collector = collectors[0]
 	}
 	return h
+}
+
+// SetAuthenticatedIngressTLSService 注入无需客户配置的已认证入站采集状态服务。
+func (h *TLSFingerprintProfileHandler) SetAuthenticatedIngressTLSService(value *service.AuthenticatedIngressTLSService) {
+	h.authenticatedIngress = value
 }
 
 // CreateTLSFingerprintProfileRequest 创建模板请求
@@ -65,6 +71,12 @@ type UpdateTLSFingerprintProfileRequest struct {
 type PromoteTLSFingerprintCaptureRequest struct {
 	Name        *string `json:"name"`
 	Description *string `json:"description"`
+}
+
+// SetTLSFingerprintProfileApprovalRequest 控制已验证模板是否可绑定及是否进入随机池。
+type SetTLSFingerprintProfileApprovalRequest struct {
+	ApprovedForUse     bool `json:"approved_for_use"`
+	RandomPoolEligible bool `json:"random_pool_eligible"`
 }
 
 // List 获取所有模板
@@ -263,6 +275,31 @@ func (h *TLSFingerprintProfileHandler) Delete(c *gin.Context) {
 	response.Success(c, gin.H{"message": "Profile deleted successfully"})
 }
 
+// SetApproval 显式批准或撤回自动生成的已验证模板。
+// POST /api/v1/admin/tls-fingerprint-profiles/:id/approval
+func (h *TLSFingerprintProfileHandler) SetApproval(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		response.BadRequest(c, "Invalid profile ID")
+		return
+	}
+	var req SetTLSFingerprintProfileApprovalRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	updated, err := h.service.SetApproval(c.Request.Context(), id, req.ApprovedForUse, req.RandomPoolEligible)
+	if err != nil {
+		if _, ok := err.(*model.ValidationError); ok {
+			response.BadRequest(c, err.Error())
+			return
+		}
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, updated)
+}
+
 // CollectorStatus 获取 TLS 指纹收集器状态
 // GET /api/v1/admin/tls-fingerprint-profiles/collector/status
 func (h *TLSFingerprintProfileHandler) CollectorStatus(c *gin.Context) {
@@ -271,6 +308,15 @@ func (h *TLSFingerprintProfileHandler) CollectorStatus(c *gin.Context) {
 		return
 	}
 	response.Success(c, h.collector.Status())
+}
+
+// AuthenticatedIngressStatus 返回不包含客户、Key、地址或 flow 标识的采集状态。
+func (h *TLSFingerprintProfileHandler) AuthenticatedIngressStatus(c *gin.Context) {
+	if h.authenticatedIngress == nil {
+		response.Success(c, service.AuthenticatedIngressTLSStatus{})
+		return
+	}
+	response.Success(c, h.authenticatedIngress.Status())
 }
 
 // StartCollector 从页面启动 TLS 指纹收集器

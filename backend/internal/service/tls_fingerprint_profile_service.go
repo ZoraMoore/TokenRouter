@@ -13,6 +13,8 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/pkg/tlsfingerprint"
 )
 
+const tlsFingerprintProfileForcedRefreshInterval = 30 * time.Second
+
 // TLSFingerprintProfileRepository 定义 TLS 指纹模板的数据访问接口
 type TLSFingerprintProfileRepository interface {
 	List(ctx context.Context) ([]*model.TLSFingerprintProfile, error)
@@ -37,8 +39,11 @@ type TLSFingerprintProfileService struct {
 	cache TLSFingerprintProfileCache
 
 	// 本地 ID→Profile 映射缓存，用于 DoWithTLS 热路径快速查找
-	localCache map[int64]*model.TLSFingerprintProfile
-	localMu    sync.RWMutex
+	localCache  map[int64]*model.TLSFingerprintProfile
+	localMu     sync.RWMutex
+	refreshStop chan struct{}
+	refreshDone chan struct{}
+	stopOnce    sync.Once
 }
 
 // NewTLSFingerprintProfileService 创建 TLS 指纹模板服务
@@ -47,9 +52,11 @@ func NewTLSFingerprintProfileService(
 	cache TLSFingerprintProfileCache,
 ) *TLSFingerprintProfileService {
 	svc := &TLSFingerprintProfileService{
-		repo:       repo,
-		cache:      cache,
-		localCache: make(map[int64]*model.TLSFingerprintProfile),
+		repo:        repo,
+		cache:       cache,
+		localCache:  make(map[int64]*model.TLSFingerprintProfile),
+		refreshStop: make(chan struct{}),
+		refreshDone: make(chan struct{}),
 	}
 
 	ctx := context.Background()
@@ -67,17 +74,47 @@ func NewTLSFingerprintProfileService(
 			}
 		})
 	}
+	go svc.runForcedRefresh()
 
 	return svc
 }
 
 // Stop 停止缓存订阅，确保 Redis 关闭前订阅协程已经退出。
 func (s *TLSFingerprintProfileService) Stop() {
-	if s == nil || s.cache == nil {
+	if s == nil {
 		return
 	}
-	if stopper, ok := s.cache.(interface{ StopSubscription() }); ok {
-		stopper.StopSubscription()
+	s.stopOnce.Do(func() {
+		if s.refreshStop != nil {
+			close(s.refreshStop)
+			if s.refreshDone != nil {
+				<-s.refreshDone
+			}
+		}
+		if stopper, ok := s.cache.(interface{ StopSubscription() }); ok {
+			stopper.StopSubscription()
+		}
+	})
+}
+
+func (s *TLSFingerprintProfileService) runForcedRefresh() {
+	defer close(s.refreshDone)
+	ticker := time.NewTicker(tlsFingerprintProfileForcedRefreshInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-s.refreshStop:
+			return
+		case <-ticker.C:
+			ctx, cancel := s.newCacheRefreshContext()
+			err := s.reloadFromDB(ctx)
+			cancel()
+			if err != nil {
+				// 发布/撤回状态无法确认时只关闭自定义模板，不影响内置 ID=0 模板。
+				s.setLocalCache(nil)
+				logger.LegacyPrintf("service.tls_fp_profile", "[TLSFPProfileService] Forced DB refresh failed; custom profiles fail closed: %v", err)
+			}
+		}
 	}
 }
 
@@ -186,6 +223,26 @@ func (s *TLSFingerprintProfileService) Delete(ctx context.Context, id int64) err
 	return nil
 }
 
+// SetApproval 由管理员显式发布或撤回已验证模板，并独立控制随机池资格。
+func (s *TLSFingerprintProfileService) SetApproval(ctx context.Context, id int64, approved, randomPoolEligible bool) (*model.TLSFingerprintProfile, error) {
+	profile, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if profile == nil {
+		return nil, &model.ValidationError{Field: "id", Message: "profile not found"}
+	}
+	if !profile.IsVerified() {
+		return nil, &model.ValidationError{Field: "verification", Message: "only a verified profile can be approved"}
+	}
+	if randomPoolEligible && !approved {
+		return nil, &model.ValidationError{Field: "random_pool_eligible", Message: "random pool eligibility requires approval"}
+	}
+	profile.Verification.ApprovedForUse = approved
+	profile.Verification.RandomPoolEligible = approved && randomPoolEligible
+	return s.Update(ctx, profile)
+}
+
 // --- 热路径：运行时 Profile 查找 ---
 
 // GetProfileByID 根据 ID 从本地缓存获取 Profile（用于 DoWithTLS 热路径）
@@ -227,7 +284,8 @@ func (s *TLSFingerprintProfileService) getRandomProfile(target ...string) *tlsfi
 		expectedTarget = strings.TrimSpace(target[0])
 	}
 	for _, p := range s.localCache {
-		ready := p != nil && p.IsOutboundReady()
+		// 自动入站模板必须由管理员显式绑定，不能因账号或 Router 选择随机模式而自动生效。
+		ready := p != nil && p.Verification.RandomPoolEligible && p.IsOutboundReady()
 		if ready && expectedTarget != "" {
 			ready = p.IsOutboundReadyForTarget(expectedTarget)
 		}

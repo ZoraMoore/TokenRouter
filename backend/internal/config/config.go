@@ -664,19 +664,20 @@ type PricingConfig struct {
 }
 
 type ServerConfig struct {
-	Host                     string                        `mapstructure:"host"`
-	Port                     int                           `mapstructure:"port"`
-	Mode                     string                        `mapstructure:"mode"`                      // debug/release
-	EnableServerTiming       bool                          `mapstructure:"enable_server_timing"`      // 是否为管理端页面请求返回 Server-Timing
-	FrontendURL              string                        `mapstructure:"frontend_url"`              // 前端基础 URL，用于生成邮件中的外部链接
-	ReadHeaderTimeout        int                           `mapstructure:"read_header_timeout"`       // 读取请求头超时（秒）
-	MaxHeaderBytes           int                           `mapstructure:"max_header_bytes"`          // 请求头最大字节数（HTTP/2 映射为 header-list 上限）
-	IdleTimeout              int                           `mapstructure:"idle_timeout"`              // 空闲连接超时（秒）
-	TrustedProxies           []string                      `mapstructure:"trusted_proxies"`           // 可信代理列表（CIDR/IP）
-	TrustedProxiesConfigured bool                          `mapstructure:"-" json:"-" yaml:"-"`       // 是否显式配置了可信代理列表
-	MaxRequestBodySize       int64                         `mapstructure:"max_request_body_size"`     // 全局最大请求体限制
-	H2C                      H2CConfig                     `mapstructure:"h2c"`                       // HTTP/2 Cleartext 配置
-	TLSFingerprintCollector  TLSFingerprintCollectorConfig `mapstructure:"tls_fingerprint_collector"` // TLS 指纹收集器配置
+	Host                               string                                   `mapstructure:"host"`
+	Port                               int                                      `mapstructure:"port"`
+	Mode                               string                                   `mapstructure:"mode"`                                  // debug/release
+	EnableServerTiming                 bool                                     `mapstructure:"enable_server_timing"`                  // 是否为管理端页面请求返回 Server-Timing
+	FrontendURL                        string                                   `mapstructure:"frontend_url"`                          // 前端基础 URL，用于生成邮件中的外部链接
+	ReadHeaderTimeout                  int                                      `mapstructure:"read_header_timeout"`                   // 读取请求头超时（秒）
+	MaxHeaderBytes                     int                                      `mapstructure:"max_header_bytes"`                      // 请求头最大字节数（HTTP/2 映射为 header-list 上限）
+	IdleTimeout                        int                                      `mapstructure:"idle_timeout"`                          // 空闲连接超时（秒）
+	TrustedProxies                     []string                                 `mapstructure:"trusted_proxies"`                       // 可信代理列表（CIDR/IP）
+	TrustedProxiesConfigured           bool                                     `mapstructure:"-" json:"-" yaml:"-"`                   // 是否显式配置了可信代理列表
+	MaxRequestBodySize                 int64                                    `mapstructure:"max_request_body_size"`                 // 全局最大请求体限制
+	H2C                                H2CConfig                                `mapstructure:"h2c"`                                   // HTTP/2 Cleartext 配置
+	TLSFingerprintCollector            TLSFingerprintCollectorConfig            `mapstructure:"tls_fingerprint_collector"`             // TLS 指纹收集器配置
+	TLSFingerprintAuthenticatedIngress TLSFingerprintAuthenticatedIngressConfig `mapstructure:"tls_fingerprint_authenticated_ingress"` // 已认证入站 TLS 指纹关联配置
 }
 
 // TLSFingerprintCollectorConfig TLS 指纹收集器配置。
@@ -688,6 +689,25 @@ type TLSFingerprintCollectorConfig struct {
 	KeyFile              string `mapstructure:"key_file"`                // 可选服务端私钥路径
 	SessionTTLSeconds    int    `mapstructure:"session_ttl_seconds"`     // 采集会话有效期
 	MaxRecordsPerSession int    `mapstructure:"max_records_per_session"` // 每个会话保留的最大采集记录数
+}
+
+// TLSFingerprintAuthenticatedIngressConfig 控制客户无额外配置的已认证入站采集链路。
+// 两个 token 只用于本机 Nginx 与抓包观察器之间的可信边界，不能写入日志或响应。
+type TLSFingerprintAuthenticatedIngressConfig struct {
+	Enabled                       bool     `mapstructure:"enabled"`                                   // 是否启用已认证入站关联
+	EdgeToken                     string   `mapstructure:"edge_token"`                                // Nginx 覆盖注入头的共享 token
+	ObserverToken                 string   `mapstructure:"observer_token"`                            // 观察器提交与 flow HMAC token
+	ObservedHosts                 []string `mapstructure:"observed_hosts"`                            // 允许作为入站来源的 SNI
+	ValidationTargets             []string `mapstructure:"validation_targets"`                        // 自动执行 TLS-only 验证的目标
+	PendingTTLSeconds             int      `mapstructure:"pending_ttl_seconds"`                       // 未匹配抓包/鉴权事件 TTL
+	CandidateTTLSeconds           int      `mapstructure:"candidate_ttl_seconds"`                     // 未达到样本数的候选 TTL
+	MinimumIndependentConnections int      `mapstructure:"minimum_independent_connections"`           // 自动验证所需独立完整握手数
+	MaxPendingFlows               int      `mapstructure:"max_pending_flows"`                         // 内存 pending flow 上限
+	MaxCandidateGroups            int      `mapstructure:"max_candidate_groups"`                      // 内存候选组上限
+	MaxValidationAttemptsPerDay   int      `mapstructure:"max_validation_attempts_per_day"`           // 每日自动验证尝试上限
+	MaxValidationAttemptsPerOwner int      `mapstructure:"max_validation_attempts_per_owner_per_day"` // 单个 owner 每日验证上限
+	MaxVerifiedProfilesPerDay     int      `mapstructure:"max_verified_profiles_per_day"`             // 每日自动创建模板上限
+	AutoCreateVerified            bool     `mapstructure:"auto_create_verified"`                      // 验证成功后是否自动创建模板
 }
 
 // H2CConfig HTTP/2 Cleartext 配置
@@ -2044,6 +2064,21 @@ func setDefaults() {
 	viper.SetDefault("server.tls_fingerprint_collector.key_file", "")
 	viper.SetDefault("server.tls_fingerprint_collector.session_ttl_seconds", 1800)
 	viper.SetDefault("server.tls_fingerprint_collector.max_records_per_session", 20)
+	// 已认证入站采集默认关闭；只有显式配置两个本机共享 token 后才能开启。
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.enabled", false)
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.edge_token", "")
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.observer_token", "")
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.observed_hosts", []string{"api.scienceedu.me"})
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.validation_targets", []string{"chatgpt.com", "api.openai.com"})
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.pending_ttl_seconds", 300)
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.candidate_ttl_seconds", 86400)
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.minimum_independent_connections", 3)
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.max_pending_flows", 20000)
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.max_candidate_groups", 5000)
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.max_validation_attempts_per_day", 100)
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.max_validation_attempts_per_owner_per_day", 5)
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.max_verified_profiles_per_day", 50)
+	viper.SetDefault("server.tls_fingerprint_authenticated_ingress.auto_create_verified", true)
 
 	// Log
 	viper.SetDefault("log.level", "info")
@@ -2723,6 +2758,63 @@ func (c *Config) Validate() error {
 		}
 		if c.Server.H2C.MaxUploadBufferPerStream <= 0 {
 			return fmt.Errorf("server.h2c.max_upload_buffer_per_stream must be positive")
+		}
+	}
+	if ingress := &c.Server.TLSFingerprintAuthenticatedIngress; ingress.Enabled {
+		ingress.EdgeToken = strings.TrimSpace(ingress.EdgeToken)
+		ingress.ObserverToken = strings.TrimSpace(ingress.ObserverToken)
+		if len(ingress.EdgeToken) < 32 {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress.edge_token must be at least 32 bytes when enabled")
+		}
+		if len(ingress.ObserverToken) < 32 {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress.observer_token must be at least 32 bytes when enabled")
+		}
+		if ingress.EdgeToken == ingress.ObserverToken {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress edge_token and observer_token must differ")
+		}
+		if ingress.PendingTTLSeconds < 30 || ingress.PendingTTLSeconds > 1800 {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress.pending_ttl_seconds must be between 30 and 1800")
+		}
+		if ingress.CandidateTTLSeconds < 300 || ingress.CandidateTTLSeconds > 7*24*60*60 {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress.candidate_ttl_seconds must be between 300 and 604800")
+		}
+		if ingress.MinimumIndependentConnections < 3 || ingress.MinimumIndependentConnections > 20 {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress.minimum_independent_connections must be between 3 and 20")
+		}
+		if ingress.MaxPendingFlows < 100 || ingress.MaxPendingFlows > 100000 {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress.max_pending_flows must be between 100 and 100000")
+		}
+		if ingress.MaxCandidateGroups < 10 || ingress.MaxCandidateGroups > 20000 {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress.max_candidate_groups must be between 10 and 20000")
+		}
+		if ingress.MaxValidationAttemptsPerDay < 1 || ingress.MaxValidationAttemptsPerDay > 1000 {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress.max_validation_attempts_per_day must be between 1 and 1000")
+		}
+		if ingress.MaxValidationAttemptsPerOwner < 1 || ingress.MaxValidationAttemptsPerOwner > ingress.MaxValidationAttemptsPerDay {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress.max_validation_attempts_per_owner_per_day must be between 1 and max_validation_attempts_per_day")
+		}
+		if ingress.MaxVerifiedProfilesPerDay < 1 || ingress.MaxVerifiedProfilesPerDay > ingress.MaxValidationAttemptsPerDay {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress.max_verified_profiles_per_day must be between 1 and max_validation_attempts_per_day")
+		}
+		ingress.ObservedHosts = normalizeStringSlice(ingress.ObservedHosts)
+		ingress.ValidationTargets = normalizeStringSlice(ingress.ValidationTargets)
+		if len(ingress.ObservedHosts) == 0 {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress.observed_hosts must not be empty when enabled")
+		}
+		if len(ingress.ValidationTargets) == 0 {
+			return fmt.Errorf("server.tls_fingerprint_authenticated_ingress.validation_targets must not be empty when enabled")
+		}
+		for _, host := range append(append([]string{}, ingress.ObservedHosts...), ingress.ValidationTargets...) {
+			if !isPlainDNSHostname(host) {
+				return fmt.Errorf("server.tls_fingerprint_authenticated_ingress contains invalid hostname %q", host)
+			}
+		}
+		for _, target := range ingress.ValidationTargets {
+			switch strings.ToLower(target) {
+			case "chatgpt.com", "api.openai.com":
+			default:
+				return fmt.Errorf("server.tls_fingerprint_authenticated_ingress validation target %q is not allowed", target)
+			}
 		}
 	}
 	if c.APIKeyAuth.InvalidAbuse.Enabled {
@@ -3847,6 +3939,29 @@ func normalizeStringSlice(values []string) []string {
 		normalized = append(normalized, trimmed)
 	}
 	return normalized
+}
+
+// isPlainDNSHostname 只接受不含 scheme、端口或通配符的普通 DNS 主机名。
+func isPlainDNSHostname(value string) bool {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if value == "" || len(value) > 253 || strings.HasPrefix(value, ".") || strings.HasSuffix(value, ".") {
+		return false
+	}
+	labels := strings.Split(value, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, char := range label {
+			if (char < 'a' || char > 'z') && (char < '0' || char > '9') && char != '-' {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func isWeakJWTSecret(secret string) bool {

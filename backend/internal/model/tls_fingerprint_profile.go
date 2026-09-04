@@ -19,6 +19,8 @@ const (
 	TLSFingerprintProfileSourceManual = "manual"
 	// TLSFingerprintProfileSourceControlledConnect 表示模板来自受控的目标专用 CONNECT 采集。
 	TLSFingerprintProfileSourceControlledConnect = "controlled_connect"
+	// TLSFingerprintProfileSourceAuthenticatedIngress 表示模板来自已认证 API 请求的同连接入站采集。
+	TLSFingerprintProfileSourceAuthenticatedIngress = "authenticated_ingress"
 	// TLSFingerprintProfileSourceLegacy 表示迁移前创建且没有可验证来源的历史模板。
 	TLSFingerprintProfileSourceLegacy = "legacy"
 
@@ -47,23 +49,28 @@ type TLSFingerprintTargetValidation struct {
 // TLSFingerprintProfileVerification 描述模板的可信来源和验证证据。
 // 匿名公网旁路样本不得写成 controlled_connect，也不得直接进入 verified 状态。
 type TLSFingerprintProfileVerification struct {
-	SourceKind        string                           `json:"source_kind"`
-	ClientKind        string                           `json:"client_kind,omitempty"`
-	ClientVersion     string                           `json:"client_version,omitempty"`
-	Runtime           string                           `json:"runtime,omitempty"`
-	RuntimeVersion    string                           `json:"runtime_version,omitempty"`
-	OperatingSystem   string                           `json:"operating_system,omitempty"`
-	Architecture      string                           `json:"architecture,omitempty"`
-	CaptureTarget     string                           `json:"capture_target,omitempty"`
-	ValidationStatus  string                           `json:"validation_status"`
-	ValidatorVersion  int                              `json:"validator_version"`
-	ObservedJA3Hash   string                           `json:"observed_ja3_hash,omitempty"`
-	ReplayedJA3Hash   string                           `json:"replayed_ja3_hash,omitempty"`
-	FingerprintSHA256 string                           `json:"fingerprint_sha256,omitempty"`
-	Issues            []string                         `json:"issues,omitempty"`
-	Warnings          []string                         `json:"warnings,omitempty"`
-	ValidatedTargets  []TLSFingerprintTargetValidation `json:"validated_targets,omitempty"`
-	ValidatedAt       *time.Time                       `json:"validated_at,omitempty"`
+	SourceKind             string                           `json:"source_kind"`
+	ClientKind             string                           `json:"client_kind,omitempty"`
+	ClientVersion          string                           `json:"client_version,omitempty"`
+	Runtime                string                           `json:"runtime,omitempty"`
+	RuntimeVersion         string                           `json:"runtime_version,omitempty"`
+	OperatingSystem        string                           `json:"operating_system,omitempty"`
+	Architecture           string                           `json:"architecture,omitempty"`
+	CaptureTarget          string                           `json:"capture_target,omitempty"`
+	ObservedHost           string                           `json:"observed_host,omitempty"`
+	IndependentConnections int                              `json:"independent_connections,omitempty"`
+	ClassifierEvidence     []string                         `json:"classifier_evidence,omitempty"`
+	ApprovedForUse         bool                             `json:"approved_for_use"`
+	RandomPoolEligible     bool                             `json:"random_pool_eligible"`
+	ValidationStatus       string                           `json:"validation_status"`
+	ValidatorVersion       int                              `json:"validator_version"`
+	ObservedJA3Hash        string                           `json:"observed_ja3_hash,omitempty"`
+	ReplayedJA3Hash        string                           `json:"replayed_ja3_hash,omitempty"`
+	FingerprintSHA256      string                           `json:"fingerprint_sha256,omitempty"`
+	Issues                 []string                         `json:"issues,omitempty"`
+	Warnings               []string                         `json:"warnings,omitempty"`
+	ValidatedTargets       []TLSFingerprintTargetValidation `json:"validated_targets,omitempty"`
+	ValidatedAt            *time.Time                       `json:"validated_at,omitempty"`
 }
 
 // TLSFingerprintProfile TLS 指纹配置模板
@@ -94,8 +101,23 @@ func (p *TLSFingerprintProfile) Validate() error {
 		return &ValidationError{Field: "name", Message: "name is required"}
 	}
 	if p.Verification.ValidationStatus == TLSFingerprintProfileValidationVerified {
-		if p.Verification.SourceKind != TLSFingerprintProfileSourceControlledConnect {
-			return &ValidationError{Field: "verification", Message: "verified profiles must come from a controlled CONNECT capture"}
+		if p.Verification.RandomPoolEligible && !p.Verification.ApprovedForUse {
+			return &ValidationError{Field: "verification", Message: "random pool eligibility requires administrator approval"}
+		}
+		switch p.Verification.SourceKind {
+		case TLSFingerprintProfileSourceControlledConnect:
+		case TLSFingerprintProfileSourceAuthenticatedIngress:
+			if strings.TrimSpace(p.Verification.ObservedHost) == "" {
+				return &ValidationError{Field: "verification", Message: "authenticated ingress profiles must record the observed host"}
+			}
+			if p.Verification.IndependentConnections < 3 {
+				return &ValidationError{Field: "verification", Message: "authenticated ingress profiles require at least three independent connections"}
+			}
+			if strings.TrimSpace(p.Verification.ClientKind) == "" || strings.TrimSpace(p.Verification.ClientVersion) == "" {
+				return &ValidationError{Field: "verification", Message: "authenticated ingress profiles require classified client kind and version"}
+			}
+		default:
+			return &ValidationError{Field: "verification", Message: "verified profiles must come from a controlled capture source"}
 		}
 		if p.Verification.ValidatorVersion != TLSFingerprintProfileValidatorVersion {
 			return &ValidationError{Field: "verification", Message: "verified profile uses a stale validator version"}
@@ -152,17 +174,27 @@ func (p *TLSFingerprintProfile) FingerprintSHA256() string {
 	return hex.EncodeToString(sum[:])
 }
 
-// IsOutboundReady 判断自定义模板能否进入运行时出站路径。
-func (p *TLSFingerprintProfile) IsOutboundReady() bool {
+// IsVerified 判断模板证据是否完整有效，不包含管理员发布批准语义。
+func (p *TLSFingerprintProfile) IsVerified() bool {
 	if p == nil || p.Verification.ValidationStatus != TLSFingerprintProfileValidationVerified {
 		return false
 	}
 	return p.Validate() == nil
 }
 
+// IsVerifiedForTarget 判断模板证据是否覆盖指定目标，不包含管理员发布批准语义。
+func (p *TLSFingerprintProfile) IsVerifiedForTarget(target string) bool {
+	return p.IsVerified() && hasSuccessfulTLSFingerprintTargetValidation(p.Verification.ValidatedTargets, target)
+}
+
+// IsOutboundReady 判断自定义模板是否已验证并由管理员批准进入运行时出站路径。
+func (p *TLSFingerprintProfile) IsOutboundReady() bool {
+	return p.IsVerified() && p.Verification.ApprovedForUse
+}
+
 // IsOutboundReadyForTarget 额外要求模板已在相同目标完成 TLS-only 握手。
 func (p *TLSFingerprintProfile) IsOutboundReadyForTarget(target string) bool {
-	return p.IsOutboundReady() && hasSuccessfulTLSFingerprintTargetValidation(p.Verification.ValidatedTargets, target)
+	return p.IsOutboundReady() && p.IsVerifiedForTarget(target)
 }
 
 // MarkTLSFieldsChanged 在握手字段发生编辑后使旧验证证据失效。
@@ -205,6 +237,9 @@ func NormalizeTLSFingerprintProfileVerification(v TLSFingerprintProfileVerificat
 	}
 	if v.ValidatedTargets == nil {
 		v.ValidatedTargets = []TLSFingerprintTargetValidation{}
+	}
+	if v.ClassifierEvidence == nil {
+		v.ClassifierEvidence = []string{}
 	}
 	return v
 }

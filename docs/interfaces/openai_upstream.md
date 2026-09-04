@@ -19,7 +19,9 @@ OAuth 补全账号元数据时，ID token 中的个人 `chatgpt_plan_type` 是�
 
 OAuth 账号可受 Codex CLI-only、允许客户端、agent identity、privacy status 和 OAuth passthrough 策略限制。OAuth 出站的 `originator` 必须与最终 User-Agent 首段配对；客户端未提供可识别官方身份或身份修复失败时统一回退 `codex-tui`，PAT、模型/额度探测、Alpha Search、HTTP 与 WebSocket 走同一默认身份。客户端或 TLS 路由显式提供且可配对的官方身份继续保留，历史 `codex_cli_rs` 仍只作为兼容识别值。API Key 账号不应借用 OAuth-only 的内部端点或身份元数据。Header override、代理、base URL 和 TLS 配置属于出站安全边界，不能覆盖受保护认证头或绕过目标校验。
 
-数据库自定义 TLS Profile 还必须带有受控采集来源、当前校验器版本、未变化的握手字段摘要、本地回放一致结果，以及对应目标的 TLS-only 握手证据。OpenAI OAuth/Codex 只解析在 `chatgpt.com` 验证的模板；匿名 Nginx 入站样本、手工/YAML草稿、失效验证以及只在 `api.openai.com` 验证的模板都不能进入该路径。此门禁不改变代码内置 ID=0 Node.js 模板，也不自行启用 OpenAI API Key 的自定义 TLS 能力。
+数据库自定义 TLS Profile 还必须带有 `controlled_connect` 或 `authenticated_ingress` 可信来源、当前校验器版本、未变化的握手字段摘要、本地回放一致结果，以及对应目标的 TLS-only 握手证据。`authenticated_ingress` 从同一 TLS 连接的完整 ClientHello、已验证 API Key 和可分类客户端 User-Agent 自动聚合至少三个独立非恢复连接；默认同时验证 `chatgpt.com` 与 `api.openai.com`，成功后自动创建或复用未批准的 `verified` 模板。管理员显式批准前它不会进入可绑定列表、账号、Router 或随机池。历史/匿名 Nginx/TShark 样本没有这条同连接证据链，只保留趋势分析价值，不能迁移为该来源。
+
+OpenAI OAuth/Codex 只解析已在 `chatgpt.com` 验证的模板；手工/YAML草稿、失效验证以及只在 `api.openai.com` 验证的模板都不能进入该路径。即使 `authenticated_ingress` 默认留下 `api.openai.com` 成功证据，当前 OpenAI API Key 账号运行时仍不启用自定义 TLS，不能因此直接复用该模板；此门禁也不改变代码内置 ID=0 Node.js 模板。验证范围只到 ClientHello 和 TLS 协商，不包含 HTTP/2 SETTINGS/伪头顺序/流复用、TCP 或请求时序，因此 `verified` 不等于完整 Codex、Claude Code 或 Node 出站实现。
 
 OpenAI OAuth 账号的 `extra.codex_fingerprint_mode` 控制 Codex Responses 的设备指纹收敛，未配置、空值或无效值都默认 `off`，只有 `device`、`session`、`full` 是显式 opt-in：`device` 只统一 installation ID，`session` 进一步统一 session ID 并按客户端原始 session 稳定派生 thread ID，`full` 再把所有客户端收敛到同一 thread。session/full 的 turn ID 每个请求重新生成，但同一次请求的 HTTP 头、`client_metadata` 和内嵌 turn metadata 必须共用同一组 ID；HTTP 内部重试也不得重新派生。普通转换与 OAuth passthrough 都遵守该配置，透传大 body 只局部改写 `client_metadata`，不做整包解码；旧版 `/responses/compact` 保持既有协议且不应用额外收敛。管理员配置的真实 OpenAI device ID 优先于账号 ID 派生值。Spark 影子账号继承父账号模式、device ID 和稳定种子，不允许以影子 ID 分裂同一 OAuth 凭据的上游设备身份。
 

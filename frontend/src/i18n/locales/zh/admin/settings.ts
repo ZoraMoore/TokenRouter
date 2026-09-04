@@ -1503,6 +1503,20 @@ dataSharing: {
         stale: '需重新验证'
       },
 
+      verificationSource: {
+        authenticatedIngress: '已认证入站',
+        controlledConnect: '受控 CONNECT',
+        manual: '手工创建',
+        legacy: '旧版模板'
+      },
+
+      approval: {
+        pending: '待管理员批准',
+        approve: '批准使用',
+        success: '模板已批准，可供显式绑定',
+        failed: '批准模板失败'
+      },
+
       collector: {
         title: '内置指纹收集器',
         description: '通过目标受限的 CONNECT 会话采集受控客户端 ClientHello；不会转发 Token、正文或业务请求。',
@@ -1562,8 +1576,32 @@ dataSharing: {
         copyFailed: '复制失败'
       },
 
+      authenticatedIngress: {
+        title: '已认证入站采集',
+        description: '客户正常调用本站 API 时，自动关联 TLS ClientHello 与已验证的内部客户身份；无需配置代理或安装 CA。这里只显示聚合运行状态。',
+        enabled: '已启用',
+        disabled: '未启用',
+        refresh: '刷新状态',
+        retry: '重新加载',
+        loading: '正在加载已认证入站采集状态…',
+        refreshing: '正在刷新…',
+        loadFailed: '加载已认证入站采集状态失败，请重试。',
+        pendingClientHellos: '待关联 ClientHello',
+        pendingAuthenticatedFlows: '待匹配认证请求',
+        matchedFlows: '成功关联流量',
+        rejectedFlows: '拒绝流量',
+        candidateGroups: '候选指纹组',
+        validationsInFlight: '验证中',
+        verifiedProfilesCreated: '新建已验证模板',
+        existingProfilesMatched: '命中现有模板',
+        noActivity: '尚未观察到可处理的已认证入站流量。客户正常调用 API 后，状态会自动更新。',
+        disabledHint: '已认证入站采集未启用；启用服务端配置后才会开始累计。',
+        lastVerified: '最近验证',
+        lastError: '最近一次处理错误'
+      },
+
       form: {
-        manualDraftWarning: '手工创建和 YAML 导入只会保存为草稿；修改已验证模板的握手字段会要求重新验证。可绑定模板必须由上方受控采集流程生成。',
+        manualDraftWarning: '手工创建和 YAML 导入只会保存为草稿；修改已验证模板的握手字段会要求重新验证。可绑定模板必须来自已认证入站或受控 CONNECT 验证流程。',
         pasteYaml: '粘贴 YAML 配置',
         pasteYamlPlaceholder: '将 TLS 指纹采集器复制的 YAML 粘贴到这里...',
         pasteYamlHint: '粘贴从 TLS 指纹采集器复制的 YAML 配置，自动填充所有字段。',

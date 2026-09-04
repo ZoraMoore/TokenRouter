@@ -151,17 +151,42 @@ func TestTLSFingerprintProfileServiceUpdatePreservesOrInvalidatesVerification(t 
 	require.False(t, updated.IsOutboundReady())
 }
 
+func TestTLSFingerprintProfileServiceSetApprovalControlsRuntimeAndRandomPool(t *testing.T) {
+	profile := verifiedTLSFingerprintProfile(10, "automatic")
+	profile.Verification.SourceKind = model.TLSFingerprintProfileSourceAuthenticatedIngress
+	profile.Verification.ClientKind = "codex"
+	profile.Verification.ClientVersion = "0.200.1"
+	profile.Verification.ObservedHost = "api.scienceedu.me"
+	profile.Verification.IndependentConnections = 3
+	profile.Verification.ApprovedForUse = false
+	profile.Verification.RandomPoolEligible = false
+	repo := &tlsFingerprintProfileRepositoryStub{profiles: []*model.TLSFingerprintProfile{profile}}
+	svc := &TLSFingerprintProfileService{repo: repo, localCache: map[int64]*model.TLSFingerprintProfile{10: profile}}
+
+	updated, err := svc.SetApproval(context.Background(), 10, true, false)
+	require.NoError(t, err)
+	require.True(t, updated.Verification.ApprovedForUse)
+	require.False(t, updated.Verification.RandomPoolEligible)
+	require.True(t, updated.IsOutboundReadyForTarget("chatgpt.com"))
+	require.Nil(t, svc.getRandomProfile("chatgpt.com"))
+
+	_, err = svc.SetApproval(context.Background(), 10, false, true)
+	require.ErrorContains(t, err, "requires approval")
+}
+
 func verifiedTLSFingerprintProfile(id int64, name string) *model.TLSFingerprintProfile {
 	now := time.Now()
 	profile := &model.TLSFingerprintProfile{ID: id, Name: name}
 	profile.Verification = model.TLSFingerprintProfileVerification{
-		SourceKind:       model.TLSFingerprintProfileSourceControlledConnect,
-		CaptureTarget:    "chatgpt.com",
-		ValidationStatus: model.TLSFingerprintProfileValidationVerified,
-		ValidatorVersion: model.TLSFingerprintProfileValidatorVersion,
-		ObservedJA3Hash:  "same",
-		ReplayedJA3Hash:  "same",
-		ValidatedAt:      &now,
+		SourceKind:         model.TLSFingerprintProfileSourceControlledConnect,
+		CaptureTarget:      "chatgpt.com",
+		ValidationStatus:   model.TLSFingerprintProfileValidationVerified,
+		ValidatorVersion:   model.TLSFingerprintProfileValidatorVersion,
+		ObservedJA3Hash:    "same",
+		ReplayedJA3Hash:    "same",
+		ApprovedForUse:     true,
+		RandomPoolEligible: true,
+		ValidatedAt:        &now,
 		ValidatedTargets: []model.TLSFingerprintTargetValidation{{
 			Host:        "chatgpt.com",
 			Success:     true,

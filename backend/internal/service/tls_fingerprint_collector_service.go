@@ -418,23 +418,25 @@ func (s *TLSFingerprintCollectorService) BuildVerifiedProfile(ctx context.Contex
 
 	profile := cloneTLSFingerprintProfile(selected.Profile)
 	profile.Verification = model.TLSFingerprintProfileVerification{
-		SourceKind:        model.TLSFingerprintProfileSourceControlledConnect,
-		ClientKind:        request.ClientKind,
-		ClientVersion:     request.ClientVersion,
-		Runtime:           request.Runtime,
-		RuntimeVersion:    request.RuntimeVersion,
-		OperatingSystem:   request.OperatingSystem,
-		Architecture:      request.Architecture,
-		CaptureTarget:     targetHost,
-		ValidationStatus:  model.TLSFingerprintProfileValidationVerified,
-		ValidatorVersion:  model.TLSFingerprintProfileValidatorVersion,
-		ObservedJA3Hash:   replay.CapturedJA3Hash,
-		ReplayedJA3Hash:   replay.ReplayedJA3Hash,
-		FingerprintSHA256: fingerprintHash,
-		Issues:            tlsFingerprintValidationFindingMessages(replay.Issues),
-		Warnings:          tlsFingerprintValidationFindingMessages(replay.Warnings),
-		ValidatedTargets:  []model.TLSFingerprintTargetValidation{targetValidation},
-		ValidatedAt:       &now,
+		SourceKind:         model.TLSFingerprintProfileSourceControlledConnect,
+		ClientKind:         request.ClientKind,
+		ClientVersion:      request.ClientVersion,
+		Runtime:            request.Runtime,
+		RuntimeVersion:     request.RuntimeVersion,
+		OperatingSystem:    request.OperatingSystem,
+		Architecture:       request.Architecture,
+		CaptureTarget:      targetHost,
+		ApprovedForUse:     true,
+		RandomPoolEligible: true,
+		ValidationStatus:   model.TLSFingerprintProfileValidationVerified,
+		ValidatorVersion:   model.TLSFingerprintProfileValidatorVersion,
+		ObservedJA3Hash:    replay.CapturedJA3Hash,
+		ReplayedJA3Hash:    replay.ReplayedJA3Hash,
+		FingerprintSHA256:  fingerprintHash,
+		Issues:             tlsFingerprintValidationFindingMessages(replay.Issues),
+		Warnings:           tlsFingerprintValidationFindingMessages(replay.Warnings),
+		ValidatedTargets:   []model.TLSFingerprintTargetValidation{targetValidation},
+		ValidatedAt:        &now,
 	}
 	if err := profile.Validate(); err != nil {
 		return nil, err
@@ -569,12 +571,12 @@ func readTLSFingerprintClientHelloRecords(reader *bufio.Reader, maxBytes int) ([
 		if recordLength <= 0 || records.Len()+len(header)+recordLength > maxBytes {
 			return nil, errors.New("controlled ClientHello exceeds capture limit")
 		}
-		records.Write(header[:])
+		_, _ = records.Write(header[:])
 		payload := make([]byte, recordLength)
 		if _, err := io.ReadFull(reader, payload); err != nil {
 			return nil, fmt.Errorf("read TLS record payload: %w", err)
 		}
-		records.Write(payload)
+		_, _ = records.Write(payload)
 		if _, err := tlsfingerprint.ParseCapturedClientHelloRecords(records.Bytes()); err == nil {
 			return append([]byte(nil), records.Bytes()...), nil
 		} else if !errors.Is(err, tlsfingerprint.ErrIncompleteClientHello) {

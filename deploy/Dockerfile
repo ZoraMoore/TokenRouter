@@ -75,7 +75,11 @@ RUN VERSION_VALUE="${VERSION}" && \
     -tags embed \
     -ldflags="-s -w -X main.Version=${VERSION_VALUE} -X main.Commit=${COMMIT} -X main.Date=${DATE_VALUE} -X main.BuildType=release" \
     -o /app/sub2api \
-    ./cmd/server
+    ./cmd/server && \
+    CGO_ENABLED=0 GOOS=linux go build \
+    -ldflags="-s -w" \
+    -o /app/tls-ingress-observer \
+    ./cmd/tls-ingress-observer
 
 # -----------------------------------------------------------------------------
 # Stage 3: Final Runtime Image
@@ -104,6 +108,7 @@ WORKDIR /app
 
 # 从构建阶段复制二进制及运行时兜底资源
 COPY --from=backend-builder /app/sub2api /app/sub2api
+COPY --from=backend-builder /app/tls-ingress-observer /app/tls-ingress-observer
 COPY --from=backend-builder --chown=sub2api:sub2api /app/backend/resources /app/resources
 
 # Create data directory

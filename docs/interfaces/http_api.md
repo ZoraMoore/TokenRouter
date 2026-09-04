@@ -104,6 +104,10 @@ POST /api/v1/creative/runs/{id}/outputs/{index}/ack
 
 管理员 TLS 模板接口支持 `GET /api/v1/admin/tls-fingerprint-profiles?bindable=true`，只返回验证状态、校验器版本和字段摘要均有效的自定义模板。`POST /api/v1/admin/tls-fingerprint-profiles/collector/sessions` 创建目标受限的受控采集会话，请求声明 `mode=controlled_connect`、客户端标签、冷启动确认和固定目标；响应包含短期 HTTPS proxy URL。`POST /api/v1/admin/tls-fingerprint-profiles/collector/sessions/{token}/captures/{capture_id}/promote` 只在三个一致冷启动连接、本地回放和无凭据目标 TLS 握手全部通过后创建 `verified` 模板。普通模板 POST、PUT 和 YAML 导入不能提交验证证据，新增时为 `draft`，修改握手字段后为 `stale`。CONNECT 收集器不是通用代理，不向目标转发流量。
 
+`GET /api/v1/admin/tls-fingerprint-profiles/collector/authenticated-ingress/status` 是已认证入站链路的管理员只读状态：返回 `enabled`、两个 pending 数量、候选组/进行中验证数量、匹配/拒绝累计、已创建/复用模板累计，以及可选的最后验证时间和脱敏错误；它不返回 API Key、客户/owner、IP/端口、flow/连接 ID 或 ClientHello。验证成功且启动配置允许自动创建时，新模板以 `source_kind=authenticated_ingress`、`validation_status=verified`、`approved_for_use=false` 出现在模板列表中。`POST /api/v1/admin/tls-fingerprint-profiles/{id}/approval` 接收 `approved_for_use` 与 `random_pool_eligible`，只允许管理员显式发布或撤回已验证模板；随机池资格必须依赖发布批准。
+
+`POST /internal/tls-fingerprint/authenticated-ingress/observations` 是 Linux observer 专用的内部入口，不属于公共或管理员 API。它只接受 `Authorization: Bearer <observer_token>`、最大 512 KiB、无未知字段的 schema v1 去敏 observation，成功返回 `202`；token 不匹配或功能关闭统一返回 `404`，畸形载荷返回 `400`，不合格 ClientHello 返回 `422` 且不回显结构原因。observer 客户端自身只允许将该请求发送到 loopback HTTP(S) 的精确路径；部署仍必须让应用端口仅由本机 Nginx/observer 访问，并禁止边缘反向代理该 `/internal/` 路径。
+
 路由前缀不独自决定协议处理器。例如 `/v1/messages` 会根据分组平台分派到 Anthropic、OpenAI/Grok 或 Qoder handler；路由层拥有分派，handler/service 不能通过字符串猜测调用方已经具备某个平台能力。
 
 ## API Key 结算策略接口

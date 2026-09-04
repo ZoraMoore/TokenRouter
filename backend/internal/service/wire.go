@@ -967,6 +967,7 @@ var ProviderSet = wire.NewSet(
 	NewTLSFingerprintProfileService,
 	NewTLSFingerprintRouterService,
 	NewTLSFingerprintCollectorService,
+	NewAuthenticatedIngressTLSService,
 	NewDigestSessionStore,
 	ProvideIdempotencyCoordinator,
 	ProvideSystemOperationLockService,

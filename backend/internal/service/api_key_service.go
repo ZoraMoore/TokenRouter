@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html"
 	"math"
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -409,6 +410,36 @@ type DataSharingNoticeReader interface {
 	GetNotice(ctx context.Context) (*DataShareNotice, error)
 }
 
+// AuthenticatedIngressRequestSnapshot 只保留可信连接关联与客户端分类需要的白名单字段。
+// 它不包含 Authorization、API Key、Cookie、请求体、URL 查询或其它客户端 Header。
+type AuthenticatedIngressRequestSnapshot struct {
+	UserAgent          string
+	Originator         string
+	EdgeToken          string
+	ConnectionID       string
+	ConnectionRequests string
+	RemoteAddress      string
+	ResolvedAddress    string
+	RemotePort         string
+	ServerAddress      string
+	ServerPort         string
+	SessionReused      string
+	ALPN               string
+	HTTPProtocol       string
+}
+
+// AuthenticatedIngressIdentity 只证明请求已通过鉴权，并提供不可逆 owner 配额所需的内部数字 ID。
+type AuthenticatedIngressIdentity struct {
+	APIKeyID int64
+	UserID   int64
+}
+
+// AuthenticatedIngressRequestObserver 接收已经通过 API Key 鉴权的白名单入站快照。
+// 实现只能获得两个内部数字 ID，不会接触完整 APIKey 对象或原始凭据。
+type AuthenticatedIngressRequestObserver interface {
+	ObserveAuthenticatedIngressRequest(request AuthenticatedIngressRequestSnapshot, identity AuthenticatedIngressIdentity)
+}
+
 type APIKeyService struct {
 	apiKeyRepo                APIKeyRepository
 	userRepo                  UserRepository
@@ -438,6 +469,8 @@ type APIKeyService struct {
 	lastUsedTouchL1           sync.Map // keyID -> nextAllowedAt(time.Time)
 	lastUsedTouchSF           singleflight.Group
 	dataSharingNotice         DataSharingNoticeReader
+	authenticatedIngressMu    sync.RWMutex
+	authenticatedIngress      AuthenticatedIngressRequestObserver
 }
 
 type APIKeyAuthLookupMetrics struct {
@@ -497,6 +530,42 @@ func (s *APIKeyService) SetRateLimitCacheInvalidator(inv RateLimitCacheInvalidat
 // SetDataSharingNoticeReader 注入数据共享须知读取器，避免 API Key 服务直接耦合 settings 存储细节。
 func (s *APIKeyService) SetDataSharingNoticeReader(reader DataSharingNoticeReader) {
 	s.dataSharingNotice = reader
+}
+
+// SetAuthenticatedIngressRequestObserver 注入可选的可信入站请求观察器。
+// 该依赖采用 Setter 注入，未配置时不会改变现有 API Key 鉴权行为。
+func (s *APIKeyService) SetAuthenticatedIngressRequestObserver(observer AuthenticatedIngressRequestObserver) {
+	if s == nil {
+		return
+	}
+	s.authenticatedIngressMu.Lock()
+	s.authenticatedIngress = observer
+	s.authenticatedIngressMu.Unlock()
+}
+
+// ObserveAuthenticatedIngressRequest 在鉴权完成后通知可信入站请求观察器。
+// 传入观察器的请求和身份均为严格白名单 DTO，避免采集链路持有凭据或业务载荷。
+func (s *APIKeyService) ObserveAuthenticatedIngressRequest(request *http.Request, apiKey *APIKey) {
+	if s == nil || request == nil || apiKey == nil {
+		return
+	}
+	// 无论观察器是否启用，都先删除 Nginx 内部头，禁止它们进入任何上游请求。
+	requestSnapshot := takeAuthenticatedIngressRequestSnapshot(request)
+	s.authenticatedIngressMu.RLock()
+	observer := s.authenticatedIngress
+	s.authenticatedIngressMu.RUnlock()
+	if observer == nil {
+		return
+	}
+
+	userID := apiKey.UserID
+	if apiKey.User != nil {
+		userID = apiKey.User.ID
+	}
+	observer.ObserveAuthenticatedIngressRequest(requestSnapshot, AuthenticatedIngressIdentity{
+		APIKeyID: apiKey.ID,
+		UserID:   userID,
+	})
 }
 
 // SetConcurrencyService 注入 API Key 实时并发统计服务。

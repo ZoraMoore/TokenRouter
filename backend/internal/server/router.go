@@ -30,6 +30,7 @@ func SetupRouter(
 	subscriptionService *service.SubscriptionService,
 	opsService *service.OpsService,
 	settingService *service.SettingService,
+	authenticatedIngressTLS *service.AuthenticatedIngressTLSService,
 	cfg *config.Config,
 	redisClient *redis.Client,
 ) *gin.Engine {
@@ -65,6 +66,7 @@ func SetupRouter(
 		return nil
 	}))
 	r.Use(middleware2.ServerTiming(cfg.Server.EnableServerTiming))
+	registerAuthenticatedIngressTLSRoute(r, authenticatedIngressTLS)
 
 	// Serve embedded frontend with settings injection if available
 	registerFrontendMiddleware(r, settingService, refreshFrameOrigins)

@@ -39,7 +39,7 @@ export interface TLSFingerprintTargetValidation {
 }
 
 export interface TLSFingerprintProfileVerification {
-  source_kind: 'manual' | 'controlled_connect' | 'legacy'
+  source_kind: 'manual' | 'controlled_connect' | 'authenticated_ingress' | 'legacy'
   client_kind?: string
   client_version?: string
   runtime?: string
@@ -47,6 +47,11 @@ export interface TLSFingerprintProfileVerification {
   operating_system?: string
   architecture?: string
   capture_target?: string
+  observed_host?: string
+  independent_connections?: number
+  classifier_evidence?: string[]
+  approved_for_use?: boolean
+  random_pool_eligible?: boolean
   validation_status: 'draft' | 'verified' | 'rejected' | 'stale'
   validator_version: number
   observed_ja3_hash?: string
@@ -105,6 +110,24 @@ export interface TLSFingerprintCollectorStatus {
   session_ttl_seconds: number
   max_records_per_session: number
   started_at?: string
+  last_error?: string
+}
+
+/**
+ * 已认证入站 TLS 观测链路的运行快照。
+ * 这里只返回聚合计数与运行状态，不包含客户标识或原始握手内容。
+ */
+export interface TLSFingerprintAuthenticatedIngressStatus {
+  enabled: boolean
+  pending_client_hellos: number
+  pending_authenticated_flows: number
+  candidate_groups: number
+  validations_in_flight: number
+  matched_flows: number
+  rejected_flows: number
+  verified_profiles_created: number
+  existing_profiles_matched: number
+  last_verified_at?: string
   last_error?: string
 }
 
@@ -199,8 +222,26 @@ export async function deleteProfile(id: number): Promise<{ message: string }> {
   return data
 }
 
+export async function setApproval(
+  id: number,
+  input: { approved_for_use: boolean; random_pool_eligible: boolean }
+): Promise<TLSFingerprintProfile> {
+  const { data } = await apiClient.post<TLSFingerprintProfile>(
+    `/admin/tls-fingerprint-profiles/${id}/approval`,
+    input
+  )
+  return data
+}
+
 export async function collectorStatus(): Promise<TLSFingerprintCollectorStatus> {
   const { data } = await apiClient.get<TLSFingerprintCollectorStatus>('/admin/tls-fingerprint-profiles/collector/status')
+  return data
+}
+
+export async function authenticatedIngressStatus(): Promise<TLSFingerprintAuthenticatedIngressStatus> {
+  const { data } = await apiClient.get<TLSFingerprintAuthenticatedIngressStatus>(
+    '/admin/tls-fingerprint-profiles/collector/authenticated-ingress/status'
+  )
   return data
 }
 
@@ -247,7 +288,9 @@ export const tlsFingerprintProfileAPI = {
   create,
   update,
   delete: deleteProfile,
+  setApproval,
   collectorStatus,
+  authenticatedIngressStatus,
   startCollector,
   stopCollector,
   createCollectorSession,

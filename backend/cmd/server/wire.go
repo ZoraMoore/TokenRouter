@@ -116,6 +116,7 @@ func provideCleanup(
 	paymentOrderExpiry *service.PaymentOrderExpiryService,
 	quotaFlusher *service.UserPlatformQuotaUsageFlusher,
 	tlsFingerprintCollector *service.TLSFingerprintCollectorService,
+	authenticatedIngressTLS *service.AuthenticatedIngressTLSService,
 	tlsFingerprintProfile *service.TLSFingerprintProfileService,
 	tlsFingerprintRouter *service.TLSFingerprintRouterService,
 	ollamaCloudUsage *service.OllamaCloudUsageService,
@@ -133,6 +134,12 @@ func provideCleanup(
 
 		// 应用层清理步骤可并行执行；数据共享采集需先 drain worker 再 flush 缓冲池。
 		parallelSteps := []cleanupStep{
+			{"AuthenticatedIngressTLSService", func() error {
+				if authenticatedIngressTLS != nil {
+					authenticatedIngressTLS.Stop()
+				}
+				return nil
+			}},
 			{"CNUsageMonitor", func() error {
 				if cnUsageMonitor != nil {
 					cnUsageMonitor.Stop()

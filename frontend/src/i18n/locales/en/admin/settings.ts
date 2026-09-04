@@ -1512,6 +1512,20 @@ dataSharing: {
         stale: 'Revalidation required'
       },
 
+      verificationSource: {
+        authenticatedIngress: 'Authenticated ingress',
+        controlledConnect: 'Controlled CONNECT',
+        manual: 'Manual',
+        legacy: 'Legacy profile'
+      },
+
+      approval: {
+        pending: 'Awaiting administrator approval',
+        approve: 'Approve use',
+        success: 'Profile approved for explicit binding',
+        failed: 'Failed to approve profile'
+      },
+
       collector: {
         title: 'Built-in Fingerprint Collector',
         description: 'Capture a controlled client through a target-restricted CONNECT session. Tokens, prompts, and business requests are never forwarded.',
@@ -1571,8 +1585,32 @@ dataSharing: {
         copyFailed: 'Copy failed'
       },
 
+      authenticatedIngress: {
+        title: 'Authenticated Ingress Capture',
+        description: 'As customers call this API normally, TLS ClientHello observations are linked to verified internal customer identities automatically. No proxy or CA setup is required. Only aggregate runtime status is shown here.',
+        enabled: 'Enabled',
+        disabled: 'Disabled',
+        refresh: 'Refresh status',
+        retry: 'Try again',
+        loading: 'Loading authenticated ingress capture status…',
+        refreshing: 'Refreshing…',
+        loadFailed: 'Failed to load authenticated ingress capture status. Try again.',
+        pendingClientHellos: 'ClientHellos awaiting link',
+        pendingAuthenticatedFlows: 'Authenticated requests awaiting match',
+        matchedFlows: 'Matched flows',
+        rejectedFlows: 'Rejected flows',
+        candidateGroups: 'Candidate fingerprint groups',
+        validationsInFlight: 'Validations in flight',
+        verifiedProfilesCreated: 'Verified profiles created',
+        existingProfilesMatched: 'Existing profiles matched',
+        noActivity: 'No eligible authenticated ingress traffic has been observed yet. Status updates as customers call the API normally.',
+        disabledHint: 'Authenticated ingress capture is disabled. Enable the server configuration before observations can accumulate.',
+        lastVerified: 'Last verified',
+        lastError: 'Most recent processing error'
+      },
+
       form: {
-        manualDraftWarning: 'Manual creation and YAML import save a draft. Changing handshake fields on a verified profile requires revalidation. Bindable profiles must come from the controlled flow above.',
+        manualDraftWarning: 'Manual creation and YAML import save a draft. Changing handshake fields on a verified profile requires revalidation. Bindable profiles must come from authenticated ingress or controlled CONNECT validation.',
         pasteYaml: 'Paste YAML Configuration',
         pasteYamlPlaceholder: 'Paste YAML output from TLS Fingerprint Collector here...',
         pasteYamlHint: 'Paste the YAML copied from TLS Fingerprint Collector to auto-fill all fields.',

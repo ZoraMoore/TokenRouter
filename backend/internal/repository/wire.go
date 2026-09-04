@@ -110,6 +110,7 @@ var ProviderSet = wire.NewSet(
 	NewErrorPassthroughRepository,
 	NewTLSFingerprintProfileRepository,
 	NewTLSFingerprintRouterRepository,
+	NewAuthenticatedIngressQuotaStore,
 	NewChannelRepository,
 	NewContentModerationRepository,
 	NewAffiliateRepository,
