@@ -89,8 +89,9 @@ func newAntigravityCompatAccount(accountType string) *Account {
 			"access_token": "stale-account-token",
 			"project_id":   "project-3757",
 			"model_mapping": map[string]any{
-				"gemini-3.1-pro-high": "gemini-3.1-pro-high",
-				"claude-sonnet-4-5":   "claude-sonnet-4-5",
+				"gemini-3.1-pro-high":      "gemini-3.1-pro-high",
+				"claude-sonnet-4-5":        "claude-sonnet-4-5",
+				"claude-opus-4-6-thinking": "claude-opus-4-6-thinking",
 			},
 		},
 	}
@@ -177,7 +178,6 @@ func TestAntigravityCompatOAuthUsesNativeTokenAndRoute(t *testing.T) {
 				require.Equal(t, "stop", gjson.Get(recorder.Body.String(), "choices.0.finish_reason").String())
 				require.Equal(t, int64(8), gjson.Get(recorder.Body.String(), "usage.prompt_tokens").Int())
 				require.Equal(t, int64(3), gjson.Get(recorder.Body.String(), "usage.completion_tokens").Int())
-				require.JSONEq(t, recorder.Body.String(), string(result.ResponseBody))
 			}
 		})
 	}
@@ -229,9 +229,6 @@ func TestAntigravityCompatResponsesRestoresNamespaceTools(t *testing.T) {
 			require.Contains(t, recorder.Body.String(), `"name":"read_thread"`)
 			require.Contains(t, recorder.Body.String(), `"namespace":"codex_app"`)
 			require.NotContains(t, recorder.Body.String(), `"codex_app__read_thread"`)
-			if !tt.stream {
-				require.JSONEq(t, recorder.Body.String(), string(result.ResponseBody))
-			}
 		})
 	}
 }
@@ -282,8 +279,6 @@ func TestAntigravityCompatChatRestoresForkToolNames(t *testing.T) {
 			require.NotContains(t, string(upstream.requestBodies[0]), `"sessions_lookup"`)
 			require.Contains(t, recorder.Body.String(), `"sessions_lookup"`)
 			require.NotContains(t, recorder.Body.String(), `"cc_sess_lookup"`)
-			require.Contains(t, string(result.ResponseBody), `"sessions_lookup"`)
-			require.NotContains(t, string(result.ResponseBody), `"cc_sess_lookup"`)
 		})
 	}
 }
@@ -373,6 +368,35 @@ func TestBuildAntigravityCompatGeminiBody_ConfiguresMixedToolInvocations(t *test
 			require.NotContains(t, toolConfig, "include_server_side_tool_invocations")
 		})
 	}
+}
+
+func TestAntigravityCompatChatMixedBuiltInToolsEnableServerSideInvocations(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	upstream := &queuedHTTPUpstreamStub{responses: []*http.Response{antigravityCompatSuccessResponse()}}
+	svc := newAntigravityCompatService(config.GatewayConfig{MaxLineSize: defaultMaxLineSize}, upstream)
+	body := []byte(`{
+		"model":"claude-opus-4-6-thinking",
+		"messages":[{"role":"user","content":"hello"}],
+		"stream":true,
+		"tools":[
+			{"type":"function","function":{"name":"read_file","parameters":{"type":"object","properties":{"path":{"type":"string"}}}}},
+			{"type":"function","function":{"name":"terminal","parameters":{"type":"object","properties":{"command":{"type":"string"}}}}},
+			{"type":"web_search"},
+			{"type":"code_execution"}
+		]
+	}`)
+	c, _ := newAntigravityCompatContext(http.MethodPost, "/v1/chat/completions", body)
+
+	result, err := svc.ForwardAsChatCompletions(context.Background(), c, newAntigravityCompatAccount(AccountTypeOAuth), body, nil)
+
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Len(t, upstream.requestBodies, 1)
+	requestBody := upstream.requestBodies[0]
+	require.True(t, gjson.GetBytes(requestBody, "request.toolConfig.includeServerSideToolInvocations").Bool())
+	require.Len(t, gjson.GetBytes(requestBody, "request.tools.0.functionDeclarations").Array(), 2)
+	require.True(t, gjson.GetBytes(requestBody, "request.tools.1.googleSearch").Exists())
+	require.True(t, gjson.GetBytes(requestBody, "request.tools.2.codeExecution").Exists())
 }
 
 func TestAntigravityCompatPreservesChatTokenLimit(t *testing.T) {
@@ -692,8 +716,6 @@ func TestAntigravityCompatChatStreamMapsToolCallAndUsage(t *testing.T) {
 	require.Contains(t, recorder.Body.String(), `"finish_reason":"tool_calls"`)
 	require.Contains(t, recorder.Body.String(), `"prompt_tokens":8`)
 	require.Equal(t, 1, strings.Count(recorder.Body.String(), "data: [DONE]"))
-	require.Contains(t, string(result.responseBody), `"get_weather"`)
-	require.Contains(t, string(result.responseBody), `"prompt_tokens":8`)
 }
 
 func TestAntigravityCompatFirstEventTimeoutTriggersFailover(t *testing.T) {

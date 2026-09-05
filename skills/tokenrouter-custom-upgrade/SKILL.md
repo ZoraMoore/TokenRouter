@@ -34,6 +34,11 @@ Preserve these behaviors unless the user explicitly changes them:
 - EasyPay provider and service-level draft tests assert GET query parameters and credential redaction.
 - The frontend Docker build uses a 4096 MiB Node heap; this affects build time only, not runtime memory.
 - `website-docs/` remains a separate versioned VitePress site and is excluded from the main Docker build context.
+- Controlled TLS profiles retain provenance, local replay and target-handshake evidence; only approved, verified, target-compatible profiles may be bound or enter the random pool.
+- Authenticated ingress capture retains its observer, authenticated request association, bounded queues/TTLs and shared Redis daily quotas. Automatically created profiles remain unapproved until an administrator publishes them.
+- Main application and TLS observer use the same immutable custom image. Preserve the observer binary, Compose profile, trusted Nginx headers and public `/internal/` block.
+- The already-applied `259_add_tls_fingerprint_profile_verification.sql` is immutable. For v0.1.277, upstream migrations 259–265 are allocated as fork migrations 260–266; migration 266 removes historical data-sharing state and requires a restorable database backup.
+- Vite production builds avoid the duplicate checker process while retaining the preceding `vue-tsc` typecheck.
 
 This list is a guardrail, not the complete customization inventory. Derive the full inventory from Git history and the diff against the upstream base. If the customization contract intentionally evolves, update this skill and its checker in the same change.
 

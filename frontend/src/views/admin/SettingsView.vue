@@ -5420,6 +5420,22 @@
                 class="space-y-5"
                 data-testid="gateway-forwarding-openai"
               >
+                <!-- OpenAI Responses 首 token 统计口径 -->
+                <div>
+                  <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{ t("admin.settings.gatewayForwarding.openaiTTFTMode") }}
+                  </label>
+                  <Select
+                    v-model="form.openai_ttft_mode"
+                    :options="openAITTFTModeOptions"
+                    class="w-full"
+                    data-testid="openai-ttft-mode"
+                  />
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{ t("admin.settings.gatewayForwarding.openaiTTFTModeHint") }}
+                  </p>
+                </div>
+
                 <!-- OpenAI Codex UA 设置 -->
                 <div>
                 <label
@@ -7457,30 +7473,6 @@
           <div class="card">
             <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
               <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.features.dataSharing.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.features.dataSharing.description") }}
-              </p>
-            </div>
-            <div class="p-6">
-              <div class="flex items-center justify-between gap-4">
-                <div>
-                  <label class="font-medium text-gray-900 dark:text-white">
-                    {{ t("admin.settings.features.dataSharing.enabled") }}
-                  </label>
-                  <p class="text-sm text-gray-500 dark:text-gray-400">
-                    {{ t("admin.settings.features.dataSharing.enabledHint") }}
-                  </p>
-                </div>
-                <Toggle v-model="form.data_sharing_enabled" />
-              </div>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
                 {{ t("admin.settings.features.creative.title") }}
               </h2>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
@@ -9138,6 +9130,17 @@ const gatewayForwardingDescriptionKey = computed(
     `admin.settings.gatewayForwarding.${gatewayForwardingPlatform.value}Description`,
 );
 
+const openAITTFTModeOptions = computed(() => [
+  {
+    value: "semantic",
+    label: t("admin.settings.gatewayForwarding.openaiTTFTModeSemantic"),
+  },
+  {
+    value: "visible",
+    label: t("admin.settings.gatewayForwarding.openaiTTFTModeVisible"),
+  },
+]);
+
 // 支持方向键和 Home / End 在标签之间快速切换。
 const settingsTabKeyboardActions = {
   ArrowLeft: -1,
@@ -9908,6 +9911,7 @@ const form = reactive<SettingsForm>({
     default_threshold_7d: 0,
   },
   // Gateway forwarding behavior
+  openai_ttft_mode: "semantic",
   enable_fingerprint_unification: true,
   enable_metadata_passthrough: false,
   enable_cch_signing: false,
@@ -9919,7 +9923,6 @@ const form = reactive<SettingsForm>({
   enable_client_dateline_normalization: true,
   // 页面功能开关默认开启，兼容升级前行为。
   team_enabled: true,
-  data_sharing_enabled: true,
   creative_enabled: true,
   creative_model_settings: [] as CreativeModelSetting[],
   creative_worker_count: 128,
@@ -12023,6 +12026,8 @@ async function saveSettings() {
       min_claude_code_version: form.min_claude_code_version,
       max_claude_code_version: form.max_claude_code_version,
       allow_ungrouped_key_scheduling: form.allow_ungrouped_key_scheduling,
+      openai_ttft_mode:
+        form.openai_ttft_mode === "visible" ? "visible" : "semantic",
       enable_fingerprint_unification: form.enable_fingerprint_unification,
       enable_metadata_passthrough: form.enable_metadata_passthrough,
       enable_claude_oauth_system_prompt_injection:
@@ -12047,7 +12052,6 @@ async function saveSettings() {
       payment_enabled: form.payment_enabled,
       // 页面功能开关
       team_enabled: form.team_enabled,
-      data_sharing_enabled: form.data_sharing_enabled,
       creative_enabled: form.creative_enabled,
       creative_model_settings: normalizedCreativeModelSettings,
       creative_worker_count: normalizedCreativeWorkerCount,

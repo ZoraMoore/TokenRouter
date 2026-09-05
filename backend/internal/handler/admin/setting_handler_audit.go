@@ -63,9 +63,6 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.TeamEnabled != after.TeamEnabled {
 		changed = append(changed, "team_enabled")
 	}
-	if before.DataSharingEnabled != after.DataSharingEnabled {
-		changed = append(changed, "data_sharing_enabled")
-	}
 	if before.CreativeEnabled != after.CreativeEnabled {
 		changed = append(changed, "creative_enabled")
 	}
@@ -560,6 +557,9 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	}
 	if before.EnableFingerprintUnification != after.EnableFingerprintUnification {
 		changed = append(changed, "enable_fingerprint_unification")
+	}
+	if before.OpenAITTFTMode != after.OpenAITTFTMode {
+		changed = append(changed, "openai_ttft_mode")
 	}
 	if before.EnableMetadataPassthrough != after.EnableMetadataPassthrough {
 		changed = append(changed, "enable_metadata_passthrough")

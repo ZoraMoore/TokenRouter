@@ -65,4 +65,3 @@ curl -i https://api.scienceedu.me/v1/usage \
 - 客户端名称和版本。
 
 不要提供完整 API Key、对话隐私内容或未脱敏的配置文件。
-

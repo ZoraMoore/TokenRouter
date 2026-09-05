@@ -84,4 +84,3 @@ curl https://api.scienceedu.me/v1/messages/count_tokens \
 `/v1/messages` 会根据 Key 的最终分组路由，但分组必须显式允许 `anthropic_messages`。如果 OpenAI 或其它平台分组开放了 Messages 兼容，模型名称映射和具体能力仍由该分组决定。
 
 常见的 `403 permission_error` 表示协议未开放或本地策略拒绝；`404` 可能表示该平台不支持所请求的具体能力。
-

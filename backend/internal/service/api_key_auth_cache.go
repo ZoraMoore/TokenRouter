@@ -48,15 +48,13 @@ type APIKeyAuthSnapshot struct {
 
 // APIKeyAuthCompositeGroupSnapshot 缓存一个复合前缀对应的完整鉴权分组。
 type APIKeyAuthCompositeGroupSnapshot struct {
-	ID                       int64                    `json:"id"`
-	GroupID                  int64                    `json:"group_id"`
-	Prefix                   string                   `json:"prefix"`
-	NormalizedPrefix         string                   `json:"normalized_prefix"`
-	SortOrder                int                      `json:"sort_order"`
-	DataSharingNoticeVersion int                      `json:"data_sharing_notice_version"`
-	DataSharingConfirmedAt   *time.Time               `json:"data_sharing_confirmed_at,omitempty"`
-	UserGroupRPMOverride     *int                     `json:"user_group_rpm_override,omitempty"`
-	Group                    *APIKeyAuthGroupSnapshot `json:"group,omitempty"`
+	ID                   int64                    `json:"id"`
+	GroupID              int64                    `json:"group_id"`
+	Prefix               string                   `json:"prefix"`
+	NormalizedPrefix     string                   `json:"normalized_prefix"`
+	SortOrder            int                      `json:"sort_order"`
+	UserGroupRPMOverride *int                     `json:"user_group_rpm_override,omitempty"`
+	Group                *APIKeyAuthGroupSnapshot `json:"group,omitempty"`
 }
 
 // APIKeyAuthActorSnapshot 只缓存验证成员账号状态所需的字段。
@@ -114,7 +112,6 @@ type APIKeyAuthGroupSnapshot struct {
 	IsExclusive                     bool                            `json:"is_exclusive"`
 	Status                          string                          `json:"status"`
 	RateMultiplier                  float64                         `json:"rate_multiplier"`
-	DataSharingEnabled              bool                            `json:"data_sharing_enabled"`
 	SessionIsolationEnabled         bool                            `json:"session_isolation_enabled"`
 	AllowImageGeneration            bool                            `json:"allow_image_generation"`
 	AllowBatchImageGeneration       bool                            `json:"allow_batch_image_generation"`
@@ -151,8 +148,12 @@ type APIKeyAuthGroupSnapshot struct {
 	SupportedModelScopes []string `json:"supported_model_scopes,omitempty"`
 
 	// AllowedClientProtocols 不使用 omitempty，确保空集合按 [] 写入快照。
-	AllowedClientProtocols      []GroupClientProtocol             `json:"allowed_client_protocols"`
-	AllowLive                   bool                              `json:"allow_live"`
+	AllowedClientProtocols []GroupClientProtocol `json:"allowed_client_protocols"`
+	AllowLive              bool                  `json:"allow_live"`
+	// ForceOpenAIFast 保留组级 OpenAI Fast 策略，供请求期无需回源即可执行。
+	ForceOpenAIFast bool `json:"force_openai_fast"`
+	// FreeOpenAIFast 保留组级免费 Fast 计费策略，供异步计费无需回源即可执行。
+	FreeOpenAIFast              bool                              `json:"free_openai_fast"`
 	DefaultMappedModel          string                            `json:"default_mapped_model,omitempty"`
 	MessagesDispatchModelConfig OpenAIMessagesDispatchModelConfig `json:"messages_dispatch_model_config,omitempty"`
 	ModelsListConfig            GroupModelsListConfig             `json:"models_list_config,omitempty"`
@@ -162,6 +163,8 @@ type APIKeyAuthGroupSnapshot struct {
 
 	// MaxReasoningEffort OpenAI/Codex 请求的推理强度上限，空字符串表示不限制。
 	MaxReasoningEffort string `json:"max_reasoning_effort,omitempty"`
+	// MaxReasoningEffortOverLimit 超过上限时的访问控制：downgrade（默认）或 deny。
+	MaxReasoningEffortOverLimit string `json:"max_reasoning_effort_over_limit,omitempty"`
 	// ReasoningEffortMappings 在应用上限前改写显式的推理强度值。
 	ReasoningEffortMappings []ReasoningEffortMapping `json:"reasoning_effort_mappings"`
 

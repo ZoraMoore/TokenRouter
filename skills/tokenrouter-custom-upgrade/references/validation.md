@@ -17,6 +17,8 @@ Review the diff against the selected upstream tag. The checker covers known mark
 
 Use the repository-declared Go version. If Go is absent on the host, run tests in the matching official Go container with the repository mounted read-only and persistent module/build cache volumes.
 
+Match the production Docker build with `CGO_ENABLED=0` for tests, lint and vulnerability scans. Tool images can otherwise default to CGO and rebuild a different dependency graph. On deployment hosts with 8 GiB RAM or less, run backend test compilation, lint, vulnerability scans, frontend typechecking and image builds serially. Individual container limits do not prevent host OOM when their combined peaks exceed available memory; reserve capacity for the live application and databases. Use bounded Go parallelism and a single Vitest worker on these hosts.
+
 Minimum focused coverage:
 
 - EasyPay provider tests;

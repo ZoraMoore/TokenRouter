@@ -38,7 +38,6 @@ type RelayResult struct {
 	Usage                   Usage
 	RequestID               string
 	TerminalEventType       string
-	TerminalResponseBody    []byte
 	FirstTokenMs            *int
 	Duration                time.Duration
 	ClientToUpstreamFrames  int64
@@ -47,15 +46,14 @@ type RelayResult struct {
 }
 
 type RelayTurnResult struct {
-	RequestModel         string
-	ResponseServiceTier  string
-	Usage                Usage
-	RequestID            string
-	TerminalEventType    string
-	TerminalResponseBody []byte
-	StartedAt            time.Time
-	Duration             time.Duration
-	FirstTokenMs         *int
+	RequestModel        string
+	ResponseServiceTier string
+	Usage               Usage
+	RequestID           string
+	TerminalEventType   string
+	StartedAt           time.Time
+	Duration            time.Duration
+	FirstTokenMs        *int
 }
 
 type RelayExit struct {
@@ -105,7 +103,6 @@ type relayState struct {
 	lastResponseID          string
 	lastResponseServiceTier string
 	terminalEventType       string
-	terminalResponseBody    []byte
 	firstTokenMs            *int
 	turnTimingByID          map[string]*relayTurnTiming
 	activeTurn              *relayTurnTiming
@@ -123,7 +120,6 @@ type observedUpstreamEvent struct {
 	terminal            bool
 	eventType           string
 	responseID          string
-	responseBody        []byte
 	responseServiceTier string
 	usage               Usage
 	startedAt           time.Time
@@ -515,17 +511,25 @@ func runUpstreamToClient(
 		msgType, payload, err := upstreamConn.ReadFrame(ctx)
 		if err != nil {
 			emitTurnComplete(onTurnComplete, state, finalizePendingBareError(state, nowFn()))
+			graceful := isDisconnectError(err)
+			// WebSocket 正常关闭只表示传输握手完成；上游一旦开始 Responses 回合，
+			// 仍必须收到终态协议事件才算成功。1000/EOF 若发生在终态前，应视为
+			// relay 失败，避免适配器在回合仍活跃时错误报告 relay_completed。
+			if graceful && openAIWSRelayActiveTurnID(state) != "" {
+				graceful = false
+				err = errors.New("upstream websocket closed before terminal event: " + err.Error())
+			}
 			emitRelayTrace(onTrace, RelayTraceEvent{
 				Stage:           "read_upstream_failed",
 				Direction:       "upstream_to_client",
 				Error:           err.Error(),
-				Graceful:        isDisconnectError(err),
+				Graceful:        graceful,
 				WroteDownstream: wroteDownstream,
 			})
 			exitCh <- relayExitSignal{
 				stage:           "read_upstream",
 				err:             err,
-				graceful:        isDisconnectError(err),
+				graceful:        graceful,
 				wroteDownstream: wroteDownstream,
 			}
 			return
@@ -765,9 +769,6 @@ func observeUpstreamMessage(
 		responseID: responseID,
 		usage:      parsedUsage,
 	}
-	if isTerminalEvent(eventType) {
-		observed.responseBody = terminalEventResponseBody(message)
-	}
 	var turnTiming *relayTurnTiming
 	if responseID != "" {
 		turnTiming = openAIWSRelayGetOrInitTurnTiming(state, responseID, now)
@@ -839,7 +840,6 @@ func finalizeObservedRelayTerminal(state *relayState, observed observedUpstreamE
 	}
 	observed.usage = finalizeRelayTurnUsage(state)
 	observed.terminal = true
-	state.terminalResponseBody = cloneBytes(observed.responseBody)
 	responseID := strings.TrimSpace(observed.responseID)
 	if responseID != "" {
 		state.lastResponseID = responseID
@@ -878,15 +878,14 @@ func emitTurnComplete(
 		requestModel = state.requestModel
 	}
 	onTurnComplete(RelayTurnResult{
-		RequestModel:         requestModel,
-		ResponseServiceTier:  observed.responseServiceTier,
-		Usage:                observed.usage,
-		RequestID:            responseID,
-		TerminalEventType:    observed.eventType,
-		TerminalResponseBody: cloneBytes(observed.responseBody),
-		StartedAt:            observed.startedAt,
-		Duration:             observed.duration,
-		FirstTokenMs:         openAIWSRelayCloneIntPtr(observed.firstToken),
+		RequestModel:        requestModel,
+		ResponseServiceTier: observed.responseServiceTier,
+		Usage:               observed.usage,
+		RequestID:           responseID,
+		TerminalEventType:   observed.eventType,
+		StartedAt:           observed.startedAt,
+		Duration:            observed.duration,
+		FirstTokenMs:        openAIWSRelayCloneIntPtr(observed.firstToken),
 	})
 }
 
@@ -895,25 +894,6 @@ func isClientResponseCreateFrame(msgType coderws.MessageType, payload []byte) bo
 		return false
 	}
 	return strings.TrimSpace(gjson.GetBytes(payload, "type").String()) == "response.create"
-}
-
-func terminalEventResponseBody(message []byte) []byte {
-	if len(message) == 0 {
-		return nil
-	}
-	response := gjson.GetBytes(message, "response")
-	if response.Exists() && response.Raw != "" {
-		// terminal event 的 response 对象等价于普通 Responses 响应体。
-		return []byte(response.Raw)
-	}
-	return cloneBytes(message)
-}
-
-func cloneBytes(value []byte) []byte {
-	if len(value) == 0 {
-		return nil
-	}
-	return append([]byte(nil), value...)
 }
 
 func openAIWSRelayGetOrInitTurnTiming(state *relayState, responseID string, now time.Time) *relayTurnTiming {
@@ -1175,7 +1155,6 @@ func enrichResult(result *RelayResult, state *relayState, duration time.Duration
 	result.Usage = state.usage
 	result.RequestID = state.lastResponseID
 	result.TerminalEventType = state.terminalEventType
-	result.TerminalResponseBody = cloneBytes(state.terminalResponseBody)
 	result.FirstTokenMs = state.firstTokenMs
 }
 

@@ -64,4 +64,3 @@ $env:GEMINI_MODEL="MODEL_ID_FROM_V1BETA_MODELS"
 ```
 
 分组必须允许 `gemini_generate_content`。如果 Key 绑定的是其它平台分组，即使模型名称看起来相似，也可能收到 `403 PERMISSION_DENIED`。
-

@@ -703,6 +703,7 @@ export interface SystemSettings {
   allow_ungrouped_key_scheduling: boolean;
 
   // Gateway forwarding behavior
+  openai_ttft_mode: string;
   enable_fingerprint_unification: boolean;
   enable_metadata_passthrough: boolean;
   enable_cch_signing: boolean;
@@ -722,7 +723,6 @@ export interface SystemSettings {
   payment_enabled: boolean;
   // 页面功能开关
   team_enabled: boolean;
-  data_sharing_enabled: boolean;
   creative_enabled: boolean;
   creative_model_settings: CreativeModelSetting[];
   creative_worker_count: number;
@@ -1025,6 +1025,7 @@ export interface UpdateSettingsRequest {
   min_claude_code_version?: string;
   max_claude_code_version?: string;
   allow_ungrouped_key_scheduling?: boolean;
+  openai_ttft_mode?: string;
   enable_fingerprint_unification?: boolean;
   enable_metadata_passthrough?: boolean;
   enable_cch_signing?: boolean;
@@ -1042,7 +1043,6 @@ export interface UpdateSettingsRequest {
   payment_enabled?: boolean;
   // 页面功能开关
   team_enabled?: boolean;
-  data_sharing_enabled?: boolean;
   creative_enabled?: boolean;
   creative_worker_count?: number;
   risk_control_enabled?: boolean;

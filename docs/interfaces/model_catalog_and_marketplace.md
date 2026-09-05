@@ -21,7 +21,7 @@
 
 公开市场只返回 active、非 exclusive、且至少有一个 active account 的 Group。每个 Group 在解析后没有可请求模型时也会被隐藏。排序使用 Group 的显式顺序；市场不会按临时价格或实时错误任意重排产品。
 
-展示品牌优先使用 `display_brand`，为空时回退 Group name。Group description、platform、倍率、图片独立倍率、数据共享标志和模型数作为公开产品投影。数据共享标志必须与实际 Group 策略相同，以便用户在选择前看到内容采集提示。
+展示品牌优先使用 `display_brand`，为空时回退 Group name。Group description、platform、倍率、图片独立倍率和模型数作为公开产品投影。
 
 模型级投影附带 `input_modalities`/`output_modalities` 能力元数据，来源是定价文件中的 `supported_modalities`/`supported_output_modalities`/`supports_*` 字段，只按精确（及别名）匹配查询，不做系列模糊回退；查询不到的模型不下发这两个字段，由前端能力标签降级为本地模型 ID 规则。能力查表失败不阻塞价格展示。
 
@@ -29,7 +29,9 @@
 
 模型展示价格与实际结算共用计费解析器，按分组逐模型定价、渠道有效价格、内置模型价格的顺序选择基础价格，再应用 Group 倍率和图片倍率。渠道映射已经给出 pricing model 时，展示层不应再次猜测别名链；分组条目命中时也不能被渠道价格覆盖。非 Qoder 分组只有在管理员配置的积分人民币单价和美元汇率都有效时，才展示官方价比例/人民币等价；任一缺失或非法则省略。Qoder 分组不展示这两个官方价对比字段。
 
-`context_intervals` 是实际用户定价合同。渠道配置有效 token 区间时原样按区间展示和结算，并优先于模型内置长上下文规则；分组关闭 `long_context_pricing_enabled` 也不会压平这类显式区间。没有渠道区间而模型含长上下文元数据时，开关开启会合成基础档和长上下文档，关闭则展示并结算单一基础价。合成长上下文档时，普通与 priority/Fast 的缓存创建、缓存读取价格都按输入侧倍率调整；缓存创建的标准、5 分钟和 1 小时价格来源保持相同倍率语义。区间价格已经应用 Group 倍率，因此相同请求在任何最终路由账号上都必须得到相同 `ActualCost`；账号配置不能改变公开价格，也不能再次加价。
+`context_intervals` 是实际用户定价合同。渠道配置有效 token 区间时原样按区间展示和结算，并优先于模型内置长上下文规则；分组关闭 `long_context_pricing_enabled` 也不会压平这类显式区间。没有渠道区间而模型含长上下文元数据时，开关开启会合成基础档和长上下文档，关闭则展示并结算单一基础价。模型目录的 `input/output_cost_per_token_above_*k_tokens` 在解析层转换为同一组阈值和倍率；显式 `long_context_*` 字段（含 `0`）优先。可选 `pricing.override_file` 在目录和回退文件之上按字段浅合并，`null` 表示删除字段，覆盖后的目录仍由展示与结算共同读取。合成长上下文档时，普通与 priority/Fast 的缓存创建、缓存读取价格都按输入侧倍率调整；缓存创建的标准、5 分钟和 1 小时价格来源保持相同倍率语义。区间价格已经应用 Group 倍率，因此相同请求在任何最终路由账号上都必须得到相同 `ActualCost`；账号配置不能改变公开价格，也不能再次加价。
+
+渠道和账号统计 API 的 `cache_write_1h_price` 是可选字段。`cache_write_price` 代表 5m 档；当 1h 字段存在时，模型广场和结算按用量中的 5m/1h 明细分别计价，并在公开 DTO 中下发两个单价；字段缺失则保持历史单价行为。
 
 未知或歧义价格使用 `unpriced`/unknown 状态，不填 0。显式价格指针为 0 才表示免费。Qoder 内置别名和路由键要求手工渠道价格，不能回退通用模型价；具体优先级见[Qoder 原生上游](qoder_upstream.md)。
 

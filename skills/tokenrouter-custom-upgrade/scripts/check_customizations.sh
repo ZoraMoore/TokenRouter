@@ -83,6 +83,21 @@ require_pattern \
 require_file 'Standalone documentation site package exists' 'website-docs/package.json'
 require_file 'Standalone documentation site config exists' 'website-docs/.vitepress/config.mts'
 
+# TLS 二开必须与支付、文档和构建约束一同保留；静态标记不能替代对应回归测试。
+require_pattern 'TLS profile target and approval gate exists' 'func .*IsOutboundReadyForTarget' 'backend/internal/model/tls_fingerprint_profile.go'
+require_pattern 'TLS profile explicit approval exists' 'func .*SetApproval' 'backend/internal/service/tls_fingerprint_profile_service.go'
+require_pattern 'Authenticated ingress request association exists' 'SetAuthenticatedIngressRequestObserver' 'backend/internal/server/http.go'
+require_pattern 'Authenticated ingress hook follows API key authentication' 'ObserveAuthenticatedIngressRequest' 'backend/internal/server/middleware/api_key_auth.go'
+require_pattern 'Google API key authentication retains ingress hook' 'ObserveAuthenticatedIngressRequest' 'backend/internal/server/middleware/api_key_auth_google.go'
+require_file 'Authenticated ingress Redis quota store exists' 'backend/internal/repository/authenticated_ingress_quota_store.go'
+require_file 'Linux TLS observer exists' 'backend/cmd/tls-ingress-observer/capture_linux.go'
+require_pattern 'Custom image includes TLS observer' 'COPY --from=backend-builder /app/tls-ingress-observer /app/tls-ingress-observer' 'deploy/Dockerfile'
+require_pattern 'Compose retains TLS observer' '^  tls-ingress-observer:' 'deploy/docker-compose.yml'
+require_file 'Trusted Nginx ingress header template exists' 'deploy/nginx-authenticated-ingress-tls.conf.example'
+require_file 'Public internal route block template exists' 'deploy/nginx-authenticated-ingress-public-block.conf.example'
+require_file 'Applied TLS verification migration remains present' 'backend/migrations/259_add_tls_fingerprint_profile_verification.sql'
+require_pattern 'Vite avoids a duplicate production typecheck' 'enableBuild: false' 'frontend/vite.config.ts'
+
 version_file="$repo_root/backend/cmd/server/VERSION"
 if [[ -f "$version_file" ]] && rg -q '^[0-9]+\.[0-9]+\.[0-9]+$' "$version_file"; then
   pass "Application VERSION is semantic: $(tr -d '\r\n' < "$version_file")"

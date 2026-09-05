@@ -118,10 +118,6 @@ backup: {
           title: 'Runtime Jobs and Temporary Data',
           description: 'Includes idempotency cache, scheduler outbox, pending auth sessions, cleanup tasks, and scheduled test results.'
         },
-        dataShareSessions: {
-          title: 'Data Sharing Sessions',
-          description: 'Includes full Agent conversations and compressed payloads captured for data-sharing groups. This can grow quickly with request volume.'
-        }
       },
       s3: {
         title: 'S3 Storage Configuration',
@@ -839,7 +835,6 @@ affiliates: {
         displayBrand: 'Brand Type',
         schedulerType: 'Scheduler',
         rateMultiplier: 'Rate Multiplier',
-        dataSharing: 'Data Sharing',
         sessionIsolation: 'Session Isolation',
         rpmOverride: 'RPM Override',
         rpmOverrideHint: 'Per-user RPM cap in this group; empty = group default; 0 = unlimited',
@@ -889,10 +884,24 @@ affiliates: {
         rpmLimitHint: 'Max requests per minute for each user in this group; 0 = unlimited. Once set, it takes over per-user rate limiting in this group (overrides the user-level rpm_limit fallback).',
         maxReasoningEffort: 'Max reasoning effort',
         maxReasoningEffortUnlimited: 'Unlimited (follow request)',
-        maxReasoningEffortHint: 'Limits explicit OpenAI reasoning effort requests only. Higher values are capped; omitted effort stays omitted. The ceiling takes precedence over reasoning effort mappings.',
+        maxReasoningEffortHint: 'Limits explicit OpenAI reasoning effort requests only. Omitted effort stays omitted. The ceiling takes precedence over reasoning effort mappings.',
+        maxReasoningEffortOverLimit: 'Over-limit access control',
+        maxReasoningEffortOverLimitDowngrade: 'Automatically downgrade when over limit',
+        maxReasoningEffortOverLimitDeny: 'Deny access',
+        maxReasoningEffortOverLimitHint: 'Applies after a ceiling is set. Downgrade rewrites values above the ceiling to the ceiling. Deny rejects the request.',
         reasoningEffortMappings: 'Reasoning effort mappings',
+        reasoningEffortMappingsHint: 'Type and model can both be left empty to match every model. One type and model can hold multiple request mappings, for example prefix gpt mapping both high and xhigh to medium. Exact matches beat affixes, and longer affixes beat shorter ones.',
         addReasoningEffortMapping: 'Add mapping',
+        addReasoningEffortPair: 'Add request value',
         removeReasoningEffortMapping: 'Remove mapping',
+        removeReasoningEffortPair: 'Remove request value',
+        reasoningEffortMatchType: 'Type',
+        reasoningEffortModel: 'Model',
+        reasoningEffortMatchExact: 'Exact',
+        reasoningEffortMatchPrefix: 'Prefix',
+        reasoningEffortMatchSuffix: 'Suffix',
+        reasoningEffortMatchTypePlaceholder: 'All models',
+        reasoningEffortModelPlaceholder: 'Empty = all / gpt / gpt-5.4',
         reasoningEffortFrom: 'Request value',
         reasoningEffortTo: 'Forwarded value',
         reasoningEffortFromPlaceholder: 'Select A',
@@ -901,7 +910,9 @@ affiliates: {
         toRequired: 'Select forwarded value B',
         unsupportedFrom: 'Request value is not supported by this platform',
         unsupportedTo: 'Forwarded value is not supported by this platform',
-        duplicateFrom: 'Request value A must be unique',
+        unsupportedMatchType: 'Match type must be exact, prefix, or suffix',
+        duplicateFrom: 'Request value A must be unique within the same model scope',
+        duplicateScope: 'Type and model combination must be unique',
         exclusiveLabel: 'Exclusive Group',
         exclusiveHint: 'Exclusive group, can be manually assigned to users',
         platformLabel: 'Platform Restriction',
@@ -941,14 +952,6 @@ affiliates: {
         title: 'Specific fallback group',
         noFallback: 'Not specified (use default group)',
         hint: 'When this group is disabled, API keys bound to it prefer this group as fallback. Leave empty to keep falling back to the platform default group.'
-      },
-      dataSharing: {
-        title: 'Data Sharing Group',
-        enabled: 'Enabled',
-        disabled: 'Disabled',
-        enabledText: 'Collect conversation data',
-        disabledText: 'Do not collect conversation data',
-        hint: 'When enabled, users must confirm the data sharing notice before switching an API key to this group.'
       },
       sessionIsolation: {
         title: 'Enable Session Isolation',
@@ -1212,6 +1215,13 @@ affiliates: {
         unsupportedTitle: 'Current server does not support Live',
         unsupportedMessage: 'This TokenRouter server cannot generate the required Live attestation. Live will not work even if enabled. Continue anyway?',
         enableAnyway: 'Enable anyway'
+      },
+      openaiFast: {
+        title: 'OpenAI Fast',
+        force: 'Force Fast priority',
+        hint: 'When enabled, requests in this OpenAI or Composite group use service_tier=priority. Global Fast/Flex policy and API-key overrides still apply.',
+        free: 'Free Fast',
+        freeHint: 'Fast requests still use the priority tier, but customers are charged the equivalent Standard price.'
       },
       invalidRequestFallback: {
         title: 'Invalid Request Fallback Group',

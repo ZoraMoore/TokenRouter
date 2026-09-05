@@ -131,4 +131,3 @@ curl https://api.scienceedu.me/v1/embeddings \
 ```
 
 若模型列表中没有 Embedding 模型，不要强行使用其它文本模型 ID。
-

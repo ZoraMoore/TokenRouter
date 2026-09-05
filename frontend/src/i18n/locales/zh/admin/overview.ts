@@ -118,10 +118,6 @@ backup: {
           title: '运行时任务与临时数据',
           description: '包含幂等缓存、调度 outbox、待完成登录会话、清理任务和定时测试结果。'
         },
-        dataShareSessions: {
-          title: '数据共享会话',
-          description: '包含数据共享分组采集的完整 Agent 对话和压缩载荷，可能随请求量快速增长。'
-        }
       },
       s3: {
         title: 'S3 存储配置',
@@ -832,7 +828,6 @@ affiliates: {
         displayBrand: '品牌类型',
         schedulerType: '调度器',
         rateMultiplier: '费率倍数',
-        dataSharing: '数据共享',
         sessionIsolation: '会话隔离',
         rpmOverride: 'RPM 覆盖',
         rpmOverrideHint: '该用户在此分组的 RPM 上限；留空 = 使用分组默认；0 = 不限制',
@@ -880,10 +875,24 @@ affiliates: {
         rpmLimitHint: '每用户在本分组每分钟最大请求数，0 = 不限制；一旦设置即接管该用户的限流（覆盖用户级 rpm_limit）',
         maxReasoningEffort: '推理强度上限',
         maxReasoningEffortUnlimited: '不限制（跟随请求）',
-        maxReasoningEffortHint: '仅限制客户端主动请求的 OpenAI reasoning effort；超过上限时自动降档，不会为缺省请求主动开启推理。上限优先级高于推理强度映射。',
+        maxReasoningEffortHint: '仅限制客户端主动请求的 OpenAI reasoning effort；不会为缺省请求主动开启推理。上限优先级高于推理强度映射。',
+        maxReasoningEffortOverLimit: '超限访问控制',
+        maxReasoningEffortOverLimitDowngrade: '超过上限时自动降档',
+        maxReasoningEffortOverLimitDeny: '拒绝访问',
+        maxReasoningEffortOverLimitHint: '设置上限后生效。自动降档会将超过上限的请求改写为上限值后转发；拒绝访问则直接返回错误。',
         reasoningEffortMappings: '推理强度映射',
+        reasoningEffortMappingsHint: '类型和模型均可留空，表示匹配全部模型。同一类型和模型下可添加多条请求值映射，例如前缀 gpt 同时将 high、xhigh 转到 medium。精确优先于前后缀，更长前后缀优先。',
         addReasoningEffortMapping: '添加映射',
+        addReasoningEffortPair: '添加请求值',
         removeReasoningEffortMapping: '删除映射',
+        removeReasoningEffortPair: '删除请求值',
+        reasoningEffortMatchType: '类型',
+        reasoningEffortModel: '模型',
+        reasoningEffortMatchExact: '精确',
+        reasoningEffortMatchPrefix: '前缀',
+        reasoningEffortMatchSuffix: '后缀',
+        reasoningEffortMatchTypePlaceholder: '全匹配',
+        reasoningEffortModelPlaceholder: '留空则全部 / gpt / gpt-5.4',
         reasoningEffortFrom: '请求值',
         reasoningEffortTo: '转发值',
         reasoningEffortFromPlaceholder: '请选择 A',
@@ -892,7 +901,9 @@ affiliates: {
         toRequired: '请选择转发值 B',
         unsupportedFrom: '请求值不受当前平台支持',
         unsupportedTo: '转发值不受当前平台支持',
-        duplicateFrom: '请求值 A 不能重复',
+        unsupportedMatchType: '匹配类型仅支持精确、前缀或后缀',
+        duplicateFrom: '同一模型范围内请求值不能重复',
+        duplicateScope: '类型和模型组合不能重复',
         exclusiveLabel: '专属分组',
         exclusiveHint: '专属分组，可以手动指定给用户',
         platformLabel: '平台限制',
@@ -929,14 +940,6 @@ affiliates: {
         title: '指定 fallback 分组',
         noFallback: '不指定（使用默认分组）',
         hint: '当该分组被停用时，绑定到该分组的 API Key 会优先回退到这里选择的分组；留空则继续回退到同平台默认分组。'
-      },
-      dataSharing: {
-        title: '数据共享分组',
-        enabled: '已启用',
-        disabled: '未启用',
-        enabledText: '采集对话数据',
-        disabledText: '不采集对话数据',
-        hint: '开启后，用户切换 API Key 到该分组前需要确认“数据共享须知”。'
       },
       sessionIsolation: {
         title: '开启会话隔离',
@@ -1210,6 +1213,13 @@ affiliates: {
         unsupportedTitle: '当前服务端不支持 Live',
         unsupportedMessage: '当前 TokenRouter 服务端无法生成 Live 所需的设备证明，即使开启也不能使用。是否仍然开启？',
         enableAnyway: '仍然开启'
+      },
+      openaiFast: {
+        title: 'OpenAI Fast',
+        force: '强制使用 Fast 优先级',
+        hint: '启用后，此 OpenAI 或 Composite 分组的请求会使用 service_tier=priority；全局 Fast/Flex 策略和 API Key 覆盖仍然有效。',
+        free: '免费 Fast',
+        freeHint: '请求仍使用 priority 档位，但客户实际费用按同一请求的 Standard 价格计算。'
       },
       invalidRequestFallback: {
         title: '无效请求兜底分组',

@@ -171,6 +171,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 	body = parsedReq.Body.Bytes()
 	reqModel := parsedReq.Model
 	reqStream := parsedReq.Stream
+	bindRequestedReasoningEffort(c, body, reqModel)
 	reqLog = reqLog.With(zap.String("model", reqModel), zap.Bool("stream", reqStream))
 
 	// 解析渠道级模型映射
@@ -553,6 +554,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 			forceCacheBilling := fs.ForceCacheBilling
 			quotaPlatform := service.QuotaPlatform(c.Request.Context(), apiKey)
 			clientSessionID := service.ExtractClientSessionID(c)
+			stampForwardRequestedReasoningEffort(result, c)
 			h.submitUsageRecordTask(c, func(ctx context.Context) {
 				if err := h.gatewayService.RecordUsage(ctx, &service.RecordUsageInput{
 					Result:             result,
@@ -568,7 +570,6 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 					ClientSessionID:    clientSessionID,
 					RequestPayloadHash: requestPayloadHash,
 					RequestBody:        append([]byte(nil), body...),
-					SessionID:          sessionKey,
 					ForceCacheBilling:  forceCacheBilling,
 					APIKeyService:      h.apiKeyService,
 					ChannelUsageFields: channelMapping.ToUsageFields(reqModel, result.UpstreamModel),
@@ -854,6 +855,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 				if usageResult == nil {
 					return
 				}
+				stampForwardRequestedReasoningEffort(usageResult, c)
 				userAgent := c.GetHeader("User-Agent")
 				clientIP := ip.GetClientIP(c)
 				requestPayloadHash := service.HashUsageRequestPayload(attemptParsedReq.Body.Bytes())
@@ -890,7 +892,6 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 						ClientSessionID:    clientSessionID,
 						RequestPayloadHash: requestPayloadHash,
 						RequestBody:        append([]byte(nil), body...),
-						SessionID:          sessionKey,
 						ForceCacheBilling:  forceCacheBilling,
 						APIKeyService:      h.apiKeyService,
 						ChannelUsageFields: attemptChannelMapping.ToUsageFields(reqModel, usageResult.UpstreamModel),
@@ -1248,11 +1249,15 @@ func writeGrokModelsList(c *gin.Context, modelIDs []string) {
 		if grokModelSupportsConfigurableReasoning(modelID) {
 			item.SupportsReasoningEffort = true
 			item.ReasoningEffort = "high"
-			item.ReasoningEfforts = []grokReasoningEffortOption{
+			efforts := []grokReasoningEffortOption{
 				{Value: "low", Label: "Low"},
 				{Value: "medium", Label: "Medium"},
 				{Value: "high", Label: "High", Default: true},
 			}
+			if service.GrokSupportsXHighReasoningEffort(modelID) {
+				efforts = append(efforts, grokReasoningEffortOption{Value: "xhigh", Label: "xHigh"})
+			}
+			item.ReasoningEfforts = efforts
 		}
 		models = append(models, item)
 	}

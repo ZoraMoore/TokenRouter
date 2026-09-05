@@ -246,13 +246,6 @@
                   >
                     {{ formatImageRateMultiplierLabel(group.image_rate_multiplier) }}
                   </span>
-                  <!-- 数据共享分组需要醒目标记，避免用户在模型广场忽略采集属性。 -->
-                  <span
-                    v-if="group.data_sharing_enabled"
-                    class="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200"
-                  >
-                    {{ t('marketplace.dataSharingTag') }}
-                  </span>
                 </div>
 
                 <div class="flex items-start gap-3">
@@ -488,12 +481,14 @@ function hasContextIntervalPricing(pricing: MarketplaceModelPricing): boolean {
     interval.image_input_price_per_token,
     interval.output_price_per_token,
     interval.cache_write_price_per_token,
+    interval.cache_write_1h_price_per_token,
     interval.cache_read_price_per_token,
     interval.image_output_price_per_token,
     interval.fast_input_price_per_token,
     interval.fast_image_input_price_per_token,
     interval.fast_output_price_per_token,
     interval.fast_cache_write_price_per_token,
+    interval.fast_cache_write_1h_price_per_token,
     interval.fast_cache_read_price_per_token,
     interval.fast_image_output_price_per_token,
   ].some(hasPositiveValue)) ?? false
@@ -684,6 +679,9 @@ function tokenPricingRowsFromValues(pricing: MarketplaceModelPricing | Marketpla
   if (hasPositiveValue(pricing.cache_write_price_per_token)) {
     rows.push({ key: 'cache_write', label: t('marketplace.cacheWrite'), value: formatPerMillion(pricing.cache_write_price_per_token) })
   }
+  if (hasPositiveValue(pricing.cache_write_1h_price_per_token)) {
+    rows.push({ key: 'cache_write_1h', label: t('marketplace.cacheWrite1h'), value: formatPerMillion(pricing.cache_write_1h_price_per_token) })
+  }
   if (hasPositiveValue(pricing.cache_read_price_per_token)) {
     rows.push({ key: 'cache_read', label: t('marketplace.cacheRead'), value: formatPerMillion(pricing.cache_read_price_per_token) })
   }
@@ -701,6 +699,9 @@ function tokenPricingRowsFromValues(pricing: MarketplaceModelPricing | Marketpla
   }
   if (hasPositiveValue(pricing.fast_cache_write_price_per_token)) {
     rows.push({ key: 'fast_cache_write', label: t('marketplace.fastCacheWrite'), value: formatPerMillion(pricing.fast_cache_write_price_per_token) })
+  }
+  if (hasPositiveValue(pricing.fast_cache_write_1h_price_per_token)) {
+    rows.push({ key: 'fast_cache_write_1h', label: t('marketplace.fastCacheWrite1h'), value: formatPerMillion(pricing.fast_cache_write_1h_price_per_token) })
   }
   if (hasPositiveValue(pricing.fast_cache_read_price_per_token)) {
     rows.push({ key: 'fast_cache_read', label: t('marketplace.fastCacheRead'), value: formatPerMillion(pricing.fast_cache_read_price_per_token) })

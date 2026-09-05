@@ -11,6 +11,7 @@
 - [迁移执行](#migration_execution)：修改 runner 或迁移格式时读取。
 - [新增与同步迁移](#新增与同步迁移)：创建本 fork 迁移或同步上游时读取。
 - [升级与恢复](#升级与恢复)：修改更新、备份或回退流程时读取。
+- [数据共享功能下线](#数据共享功能下线)：执行迁移 266 或处理遗留导出对象时读取。
 
 ## 构建与运行形态
 
@@ -98,6 +99,10 @@ observer 进程默认每条 flow 最多缓存 256 KiB、逻辑缓冲总计 32 Mi
 
 ## 升级与恢复
 
+### v0.1.277 上游迁移编号
+
+本部署已执行 TLS 模板迁移 `259_add_tls_fingerprint_profile_verification.sql`，该文件名和内容保持不变。同步 v0.1.277 时，上游新增的 259–265 依原顺序分配为本 fork 的 260–266，并同步对应测试及精确文件名引用；数据共享下线迁移在本 fork 中为 `266_remove_data_sharing.sql`。回退到不支持新 schema 的旧镜像必须恢复升级前数据库，不能重命名已执行迁移或删除迁移记录。
+
 ### TLS 模板验证状态迁移
 
 迁移 `259_add_tls_fingerprint_profile_verification.sql` 为 TLS 模板增加独立的扩展 50 签名算法字段和 JSONB 验证证据。存量模板统一按 `legacy/draft` 读取，不会被自动认定为可绑定模板；代码内置 ID=0 模板不受影响。新版本的固定模板、随机模板、Router 与 token/reset 解析只使用 `verified` 且字段摘要匹配的自定义模板，因此升级前若数据库已有自定义模板，应先记录引用关系，并通过 `controlled_connect` 或 `authenticated_ingress` 重新采集、回放和验证后再替换绑定。`authenticated_ingress` 的额外来源、本站 SNI、连接数与分类证据保存在同一 verification JSONB 中，不需要新增数据库列或另一次迁移。
@@ -105,6 +110,21 @@ observer 进程默认每条 flow 最多缓存 256 KiB、逻辑缓冲总计 32 Mi
 该迁移只新增列，SQL 可重复执行，但旧实例不知道验证门禁，不能与新实例长期混跑，否则相同账号可能在不同实例使用 draft 或 verified 的不同传输。部署时先备份 PostgreSQL，完成全部后端和前端升级，再启用任一可信采集来源；不要直接把 Nginx 匿名旁路日志导入为已验证模板。回退旧二进制不会删除新列，但会忽略验证状态，回退期间应关闭所有自定义 TLS 模板绑定。
 
 升级前先创建并实际验证 PostgreSQL 备份，同时保存 Redis/对象存储中业务要求恢复的数据。后台备份服务可把数据库 dump 流式写入本地或 S3 兼容存储，并用维护锁串行化备份/恢复；敏感存储配置需要稳定的安全密钥。备份内容策略可能排除大体量历史表，恢复目标必须先核对备份范围。
+
+### 数据共享功能下线
+
+迁移 `266_remove_data_sharing.sql` 是不支持新旧实例混跑的破坏性迁移。它幂等删除 `data_share_export_artifacts`、`data_share_sessions`，删除 Group、API Key 和复合 Key 映射中的数据共享列与索引，并删除九个数据共享运行设置。对于有效的 `backup_content_config` JSON 对象，迁移只移除 `include_data_share_sessions`；历史上无效的 JSON 或 JSONB 无法表示的值会保留并发出数据库 notice，不阻断迁移。历史迁移 141 至 168 及 226 保持不可变，以支持空库按完整序列初始化和旧版本前向升级。
+
+升级必须按以下顺序执行：
+
+1. 停止接流量并停止全部旧实例，防止旧代码在列删除后继续读写。
+2. 创建 PostgreSQL 备份并实际验证其可恢复性。另行记录所有本地导出目录，以及远端存储的 endpoint、bucket、prefix 和对象 key 清单；同时识别可能包含共享会话的旧备份。清单不得记录访问密钥明文。
+3. 只启动一个新实例执行迁移。确认两张表、相关列、索引和九个设置均已消失，`backup_content_config` 的其它选项保持不变，并验证原用户端和管理端 `/api/v1/data-sharing/*` 路径返回普通 404。
+4. 确认认证快照版本已升至 v37，旧 Redis 快照因版本不匹配自然重建；完成核心网关、计费、备份和管理页面抽样后再扩容其它新实例。
+
+新版本忽略旧配置中的 `gateway.data_sharing_capture`、`gateway.data_sharing_export` 及对应环境变量；部署者应从 YAML、Compose 覆盖和密钥管理中手工删除这些键。迁移只清理 PostgreSQL 元数据，不删除本地目录、S3/R2 对象或旧备份；`.gitignore` 继续保留旧导出目录规则，避免尚未人工处置的敏感文件被提交。外部对象及包含共享会话的旧备份应按部署方的保留和合规策略盘点、保留或清理。
+
+仅回退二进制不能恢复已删除的 schema，也不得通过删除 `schema_migrations` 记录模拟回滚。需要回滚时必须停止全部新实例，恢复升级前已验证的 PostgreSQL 备份，再启动旧版本；外部导出对象和旧备份仍按上述人工策略处理。
 
 ### 国产供应商用户平台额度约束
 
@@ -125,6 +145,30 @@ observer 进程默认每条 flow 最多缓存 256 KiB、逻辑缓冲总计 32 Mi
 迁移 `246_group_model_pricing.sql` 由上游迁移 221 按 fork 当前最大编号递增而来，为 `groups` 增加默认 `TRUE` 的 `long_context_pricing_enabled` 和可空 JSONB `model_pricing`，并把全部存量分组回填为开启。前者只控制内置模型长上下文阶梯，不会压平渠道显式 token 区间；后者保存分组逐模型价卡，结算和模型市场都按“分组 > 渠道 > 内置”解析。新建管理请求省略开关也按开启处理，避免应用层显式写入布尔零值绕过数据库默认值。
 
 该迁移只新增列，可随新版本正常前向执行；但旧实例不理解分组价卡，混跑期间不能开放或修改 `model_pricing`，否则同一分组可能因命中不同版本实例而出现展示与实扣差异。应先完成全部后端升级并确认认证缓存重建，再开放新管理端。升级后至少验证显式免费价、分组覆盖渠道价、关闭内置长上下文、渠道区间仍保留，以及模型市场单价与实际 `ActualCost` 一致。回退旧二进制不会删除新列，但会忽略新配置；需要继续服务时应先停止写入分组价卡或恢复到不依赖该配置的版本状态。
+
+### 渠道缓存写入 1h 分档迁移
+
+迁移 `262_channel_cache_write_1h_pricing.sql` 为渠道模型价、渠道 token 区间、账号统计模型价和账号统计区间增加可空 `cache_write_1h_price`。NULL 表示兼容旧的 `cache_write_price` 两档同价语义，显式 0 表示 1h 缓存写入免费；迁移只新增列且可重复执行。应用层会在用量带有 5m/1h 明细时分别计算，否则按聚合缓存创建 token 回退，避免历史记录改变金额。
+
+升级后应抽样验证旧渠道配置仍返回相同总价、新配置的 5m/1h API 往返、账号统计成本和模型广场展示，并确认所有实例已运行包含该迁移的版本后再开放 1h 字段写入。
+
+### 分组 OpenAI Fast 强制策略迁移
+
+迁移 `263_group_force_openai_fast.sql` 为 `groups` 增加默认关闭的 `force_openai_fast` 布尔列。管理端只允许 OpenAI/Composite 分组写入；认证快照升级到 v34 后会携带该字段，网关再把它投影到 HTTP、Responses 和 WebSocket 请求的 `service_tier=priority`。组级强制不是绕过策略的旁路：全局 Fast/Flex 过滤或阻断，以及 API Key 的 `force_off`，仍然在最终请求体上生效。
+
+该迁移仅新增列，可重复执行，但旧后端不会读取该策略。发布时应先完成数据库迁移和全部后端实例升级，确认旧 v33 快照被拒绝并重建，再开放管理端开关；回退旧二进制不会删除列，但会忽略新配置，不能在混跑期间依赖组级 Fast 语义。
+
+### 分组推理强度超限动作迁移
+
+迁移 `264_group_reasoning_effort_over_limit.sql` 为 `groups` 增加非空 `max_reasoning_effort_over_limit`，默认 `downgrade`，并记录 `deny` 的拒绝语义。上游同名迁移使用的编号不直接复用；本 fork 按现有最大迁移号递增为 264。管理服务只允许 `downgrade` 或 `deny`，且 `deny` 仅对 OpenAI 分组开放；平台切换到其它类型时会清除上限并恢复默认降档动作。
+
+认证缓存版本由 v34 升至 v35，快照增加该动作。HTTP Responses/Chat、Messages 兼容桥和 Responses WebSocket 都在出站前执行“模型范围映射后再比较上限”的规则；拒绝请求属于本地业务限制，不应进入账号故障转移或 SLA 失败统计。Messages 只对显式 `output_config.effort` 绑定策略，避免改变缺省请求的桥接默认值。部署时先执行迁移并升级全部后端实例，确认旧快照失效、管理 API 往返字段正确，再开放 `deny` 配置。旧二进制会忽略新列，不能在混跑期间依赖拒绝语义；回退时无需删除列，但应停止写入新动作并重新构建缓存。
+
+### 分组 OpenAI Fast Standard 计费迁移
+
+迁移 `265_group_free_openai_fast.sql` 为 `groups` 增加默认关闭的 `free_openai_fast` 布尔列。管理 API、分组复制和认证快照只对 OpenAI/Composite 分组保留该策略；平台切换到其它类型时由服务层清零。上游请求仍使用 Fast/priority，只有用户侧结算在同一模型、渠道和计费时刻重新采用 Standard 价格。
+
+认证缓存版本由 v35 升至 v36，快照新增免费 Fast 字段。Usage Log 的 Fast `total_cost` 继续作为账号统计和账号额度的成本基数，Standard `actual_cost` 与统一结算基础金额用于余额、订阅和 API Key 配额。迁移是幂等新增列，但旧后端不会读取该策略；发布时先执行迁移并升级全部后端实例，确认旧 v35 快照失效、管理 API 往返字段正确，再开放开关。回退旧二进制不会删除列，且不能在混跑期间依赖免费 Fast 价格语义。
 
 ### OpenAI 账号级长上下文计费开关下线
 

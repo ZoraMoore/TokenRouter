@@ -106,6 +106,8 @@ npx --yes pnpm@9 --dir frontend run build
 
 `pnpm build` 已先执行 `vue-tsc -b`，因此 Vite 的 checker 插件只服务开发态，在生产打包阶段设置 `enableBuild=false`，避免与已经完成的类型检查并行重复占用内存；这不会跳过构建前类型门禁。资源受限部署机应串行运行类型检查、Vitest 与 Vite build，并为每个容器设置独立 CPU/内存上限。
 
+在内存不超过 8 GiB 的部署机上，后端测试编译、golangci-lint、漏洞扫描和镜像构建也应串行运行，并为正在服务的应用与数据库保留余量；各容器单独设置内存上限不能阻止并发峰值之和耗尽主机内存。Go 验证容器统一使用与发布镜像一致的 `CGO_ENABLED=0`、有限构建并行度及共享模块/编译缓存，避免工具镜像默认启用 CGO 后重复编译另一套依赖；Vitest 使用单 worker。
+
 部署文件变更要运行 `.github/workflows/backend-ci.yml` 中对应的 shell/Compose 检查；依赖或安全边界变更还应运行 `make secret-scan`、`govulncheck` 或相应审计。最终至少执行 `git diff --check`，并确认没有意外生成物、环境文件或秘密。
 
 ## 提交与文档

@@ -52,15 +52,16 @@ type openAIWSPolicyEnforcingFrameConn struct {
 var _ openaiwsv2.FrameConn = (*openAIWSPolicyEnforcingFrameConn)(nil)
 
 type openAIWSTurnPayload struct {
-	StartedAt          time.Time
-	RequestBody        []byte
-	OriginalModel      string
-	RoutingModel       string
-	UpstreamModel      string
-	ServiceTier        *string
-	ReasoningEffort    *string
-	PreviousResponseID string
-	Source             string
+	StartedAt                time.Time
+	RequestBody              []byte
+	OriginalModel            string
+	RoutingModel             string
+	UpstreamModel            string
+	ServiceTier              *string
+	ReasoningEffort          *string
+	RequestedReasoningEffort *string
+	PreviousResponseID       string
+	Source                   string
 }
 
 type openAIWSTurnPayloadQueue struct {
@@ -84,6 +85,10 @@ func (q *openAIWSTurnPayloadQueue) Push(item openAIWSTurnPayload) {
 	if item.ReasoningEffort != nil {
 		value := *item.ReasoningEffort
 		item.ReasoningEffort = &value
+	}
+	if item.RequestedReasoningEffort != nil {
+		value := *item.RequestedReasoningEffort
+		item.RequestedReasoningEffort = &value
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -227,8 +232,9 @@ func openAIWSPassthroughPolicyModelFromSessionFrame(account *Account, payload []
 }
 
 type openAIWSPassthroughUsageMeta struct {
-	serviceTier     atomic.Pointer[string]
-	reasoningEffort atomic.Pointer[string]
+	serviceTier              atomic.Pointer[string]
+	reasoningEffort          atomic.Pointer[string]
+	requestedReasoningEffort atomic.Pointer[string]
 
 	// 仅在 client->upstream filter goroutine 中读写；Load 侧通过上方原子指针同步。
 	sessionRequestModel string
@@ -250,6 +256,15 @@ func (m *openAIWSPassthroughUsageMeta) initFromFirstFrame(policyOutput []byte, m
 	}
 	m.serviceTier.Store(extractOpenAIServiceTierFromBody(policyOutput))
 	m.reasoningEffort.Store(extractOpenAIReasoningEffortFromBody(policyOutput, mappedModel, m.sessionRequestModel))
+}
+
+// captureRequestedReasoningEffort 在策略和模型改写前保存客户端档位。
+func (m *openAIWSPassthroughUsageMeta) captureRequestedReasoningEffort(originalBody []byte, modelCandidates ...string) {
+	if m == nil {
+		return
+	}
+	candidates := append([]string{m.sessionRequestModel}, modelCandidates...)
+	m.requestedReasoningEffort.Store(CanonicalRequestedReasoningEffort(originalBody, candidates...))
 }
 
 func (m *openAIWSPassthroughUsageMeta) updateSessionRequestModel(payload []byte) {
@@ -763,10 +778,15 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 		}
 		firstClientMessage = liteFirstMessage
 	}
-	if hooks != nil && (hooks.MaxReasoningEffort != "" || len(hooks.ReasoningEffortMappings) > 0) {
-		if capped, changed := ApplyOpenAIReasoningEffortPolicy(firstClientMessage, hooks.MaxReasoningEffort, hooks.ReasoningEffortMappings); changed {
-			firstClientMessage = capped
-		}
+	originalFirstClientMessage := firstClientMessage
+	firstRequestModel := strings.TrimSpace(gjson.GetBytes(firstClientMessage, "model").String())
+	if firstRequestModel == "" && hooks != nil {
+		firstRequestModel = strings.TrimSpace(hooks.InitialRequestModel)
+	}
+	if next, policyErr := applyOpenAIWSReasoningEffortPolicy(firstClientMessage, hooks, firstRequestModel); policyErr != nil {
+		return NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, policyErr.Error(), policyErr)
+	} else {
+		firstClientMessage = next
 	}
 	requestModel := strings.TrimSpace(gjson.GetBytes(firstClientMessage, "model").String())
 	requestPreviousResponseID := strings.TrimSpace(gjson.GetBytes(firstClientMessage, "previous_response_id").String())
@@ -776,6 +796,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	}
 	// usage 元数据必须在改写为 U 前捕获客户端模型 R。
 	usageMeta := newOpenAIWSPassthroughUsageMeta(initialRequestModel, firstClientMessage)
+	usageMeta.captureRequestedReasoningEffort(originalFirstClientMessage, initialRequestModel)
 	logOpenAIWSV2Passthrough(
 		"relay_start account_id=%d model=%s previous_response_id=%s first_message_type=%s first_message_bytes=%d",
 		account.ID,
@@ -877,10 +898,10 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	firstClientMessage = updatedFirst
 
 	// 在 policy filter 之后再提取 service_tier / reasoning_effort 用于
-	// usage 上报：filter
-	// 命中时 service_tier 已经从 firstClientMessage 中删除，billing 应当
-	// 反映上游实际处理的 tier（nil = default），而不是用户最初请求的
-	// "priority"。HTTP 入口（line ~2728 extractOpenAIServiceTier(reqBody)）
+	// usage 上报：filter 命中时 service_tier 已经从 firstClientMessage 中删除，
+	// 最终出站 tier 应为 nil，而不是用户最初请求的 "priority"。观察到的回包
+	// tier 单独保存在 UpstreamResponseServiceTier，由 usage 阶段统一决策。
+	// HTTP 入口（line ~2728 extractOpenAIServiceTier(reqBody)）
 	// 与 WS ingress（openai_ws_forwarder.go:2991 取自 payload）的语义一致。
 	//
 	// 多轮 passthrough：OpenAI Realtime / Responses WS 协议允许客户端在
@@ -892,15 +913,16 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	promptCacheKey := strings.TrimSpace(gjson.GetBytes(firstClientMessage, "prompt_cache_key").String())
 	turnPayloads := newOpenAIWSTurnPayloadQueue()
 	turnPayloads.Push(openAIWSTurnPayload{
-		StartedAt:          firstTurnStartedAt,
-		RequestBody:        firstClientMessage,
-		OriginalModel:      requestModel,
-		RoutingModel:       firstRoutingModel,
-		UpstreamModel:      firstUpstreamModel,
-		ServiceTier:        usageMeta.serviceTier.Load(),
-		ReasoningEffort:    usageMeta.reasoningEffort.Load(),
-		PreviousResponseID: requestPreviousResponseID,
-		Source:             "passthrough",
+		StartedAt:                firstTurnStartedAt,
+		RequestBody:              firstClientMessage,
+		OriginalModel:            requestModel,
+		RoutingModel:             firstRoutingModel,
+		UpstreamModel:            firstUpstreamModel,
+		ServiceTier:              usageMeta.serviceTier.Load(),
+		ReasoningEffort:          usageMeta.reasoningEffort.Load(),
+		RequestedReasoningEffort: usageMeta.requestedReasoningEffort.Load(),
+		PreviousResponseID:       requestPreviousResponseID,
+		Source:                   "passthrough",
 	})
 	SetOpsUpstreamModel(c, firstUpstreamModel)
 	wsURL, err := s.buildOpenAIResponsesWSURL(account)
@@ -1145,10 +1167,17 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 					payload = accountScopedPayload
 				}
 			}
-			if isResponseCreate && hooks != nil && (hooks.MaxReasoningEffort != "" || len(hooks.ReasoningEffortMappings) > 0) {
-				if capped, changed := ApplyOpenAIReasoningEffortPolicy(payload, hooks.MaxReasoningEffort, hooks.ReasoningEffortMappings); changed {
-					payload = capped
+			originalResponseCreate := payload
+			if isResponseCreate {
+				requestModelForPolicy := usageMeta.requestModelForFrame(payload)
+				if next, policyErr := applyOpenAIWSReasoningEffortPolicy(payload, hooks, requestModelForPolicy); policyErr != nil {
+					return payload, nil, NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, policyErr.Error(), policyErr)
+				} else {
+					payload = next
 				}
+			}
+			if isResponseCreate {
+				usageMeta.captureRequestedReasoningEffort(originalResponseCreate)
 			}
 			turnNo := int(completedTurns.Load()) + 1
 			if turnNo < 2 {
@@ -1230,15 +1259,16 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				}
 				usageMeta.updateFromResponseCreate(out, model, requestModelForThisFrame)
 				turnPayloads.Push(openAIWSTurnPayload{
-					StartedAt:          responseCreateAt,
-					RequestBody:        out,
-					OriginalModel:      requestModelForThisFrame,
-					RoutingModel:       routingModel,
-					UpstreamModel:      model,
-					ServiceTier:        usageMeta.serviceTier.Load(),
-					ReasoningEffort:    usageMeta.reasoningEffort.Load(),
-					PreviousResponseID: strings.TrimSpace(gjson.GetBytes(out, "previous_response_id").String()),
-					Source:             "passthrough",
+					StartedAt:                responseCreateAt,
+					RequestBody:              out,
+					OriginalModel:            requestModelForThisFrame,
+					RoutingModel:             routingModel,
+					UpstreamModel:            model,
+					ServiceTier:              usageMeta.serviceTier.Load(),
+					ReasoningEffort:          usageMeta.reasoningEffort.Load(),
+					RequestedReasoningEffort: usageMeta.requestedReasoningEffort.Load(),
+					PreviousResponseID:       strings.TrimSpace(gjson.GetBytes(out, "previous_response_id").String()),
+					Source:                   "passthrough",
 				})
 				responseCreateAtCopy := responseCreateAt
 				acceptedTurnStartedAt.Store(&responseCreateAtCopy)
@@ -1383,11 +1413,11 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 					UpstreamResponseServiceTier: normalizeObservedOpenAIServiceTier(turn.ResponseServiceTier),
 					ServiceTier:                 turnPayload.ServiceTier,
 					ReasoningEffort:             turnPayload.ReasoningEffort,
+					RequestedReasoningEffort:    turnPayload.RequestedReasoningEffort,
 					Stream:                      true,
 					OpenAIWSMode:                true,
 					UpstreamTerminalEvent:       normalizeOpenAIWSTerminalEvent(turn.TerminalEventType),
 					ResponseHeaders:             cloneHeader(handshakeHeaders),
-					ResponseBody:                cloneDataSharingRequestBody(turn.TerminalResponseBody),
 					Duration:                    turn.Duration,
 					FirstTokenMs:                turn.FirstTokenMs,
 				}
@@ -1433,6 +1463,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				if !ok {
 					return
 				}
+				// 与 handler 的关闭路径保持一致，并限制在 WebSocket 控制帧大小内；
+				// 原因过长会导致 coder/websocket 跳过关闭帧，客户端只能收到 EOF 而非状态码。
+				reason = truncateString(reason, 120)
 				_ = clientConn.Close(status, reason)
 				_ = clientConn.CloseNow()
 			},
@@ -1445,6 +1478,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				routingModel := strings.TrimSpace(turnPayload.RoutingModel)
 				if routingModel == "" {
 					routingModel = loadCapturedModel(&capturedSessionRoutingModel)
+				}
+				if (eventType == "error" || eventType == "response.failed") && markOpenAIWSV2PassthroughCyberPolicy(c, payload) {
+					return nil
 				}
 				if eventType == "response.failed" {
 					terminalPolicy := s.handleOpenAIWSTerminalTransientFailure(ctx, account, routingModel, handshakeHeaders, payload)
@@ -1543,11 +1579,11 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 		UpstreamResponseServiceTier: normalizeObservedOpenAIServiceTier(relayResult.ResponseServiceTier),
 		ServiceTier:                 usageMeta.serviceTier.Load(),
 		ReasoningEffort:             usageMeta.reasoningEffort.Load(),
+		RequestedReasoningEffort:    usageMeta.requestedReasoningEffort.Load(),
 		Stream:                      true,
 		OpenAIWSMode:                true,
 		UpstreamTerminalEvent:       normalizeOpenAIWSTerminalEvent(relayResult.TerminalEventType),
 		ResponseHeaders:             cloneHeader(handshakeHeaders),
-		ResponseBody:                cloneDataSharingRequestBody(relayResult.TerminalResponseBody),
 		Duration:                    relayResult.Duration,
 		FirstTokenMs:                relayResult.FirstTokenMs,
 	}
@@ -1675,6 +1711,24 @@ func openAIWSPassthroughRelayClientClose(exit openaiwsv2.RelayExit, completedTur
 		return coderws.StatusInternalError, "upstream websocket proxy failed", true
 	}
 	return 0, "", false
+}
+
+func markOpenAIWSV2PassthroughCyberPolicy(c *gin.Context, payload []byte) bool {
+	hit, code, message := detectOpenAICyberPolicy(payload)
+	if !hit {
+		return false
+	}
+	usage := OpenAIUsage{}
+	parseOpenAIWSResponseUsageFromCompletedEvent(payload, &usage)
+	MarkOpsCyberPolicy(c, CyberPolicyMark{
+		Code:           code,
+		Message:        message,
+		Body:           truncateString(string(payload), 4096),
+		UpstreamStatus: http.StatusOK,
+		UpstreamInTok:  usage.InputTokens,
+		UpstreamOutTok: usage.OutputTokens,
+	})
+	return true
 }
 
 func (s *OpenAIGatewayService) mapOpenAIWSPassthroughDialError(

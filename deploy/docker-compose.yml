@@ -209,9 +209,6 @@ services:
       - GATEWAY_IMAGE_CONCURRENCY_OVERFLOW_MODE=${GATEWAY_IMAGE_CONCURRENCY_OVERFLOW_MODE:-reject}
       - GATEWAY_IMAGE_CONCURRENCY_WAIT_TIMEOUT_SECONDS=${GATEWAY_IMAGE_CONCURRENCY_WAIT_TIMEOUT_SECONDS:-30}
       - GATEWAY_IMAGE_CONCURRENCY_MAX_WAITING_REQUESTS=${GATEWAY_IMAGE_CONCURRENCY_MAX_WAITING_REQUESTS:-100}
-      - GATEWAY_DATA_SHARING_CAPTURE_WORKER_COUNT=${GATEWAY_DATA_SHARING_CAPTURE_WORKER_COUNT:-32}
-      - GATEWAY_DATA_SHARING_CAPTURE_QUEUE_SIZE=${GATEWAY_DATA_SHARING_CAPTURE_QUEUE_SIZE:-32768}
-      - GATEWAY_DATA_SHARING_CAPTURE_TASK_TIMEOUT_SECONDS=${GATEWAY_DATA_SHARING_CAPTURE_TASK_TIMEOUT_SECONDS:-15}
       - SERVER_TLS_FINGERPRINT_AUTHENTICATED_INGRESS_ENABLED=${TLS_FINGERPRINT_AUTHENTICATED_INGRESS_ENABLED:-false}
       - SERVER_TLS_FINGERPRINT_AUTHENTICATED_INGRESS_EDGE_TOKEN=${TLS_FINGERPRINT_AUTHENTICATED_INGRESS_EDGE_TOKEN:-}
       - SERVER_TLS_FINGERPRINT_AUTHENTICATED_INGRESS_OBSERVER_TOKEN=${TLS_FINGERPRINT_AUTHENTICATED_INGRESS_OBSERVER_TOKEN:-}
@@ -246,7 +243,9 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 30s
+      # The application also retries transient database startup errors. This
+      # grace period keeps Compose from declaring it unhealthy during bootstrap.
+      start_period: 120s
 
   # ==========================================================================
   # Authenticated ingress TLS observer
@@ -340,12 +339,12 @@ services:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -U ${POSTGRES_USER:-sub2api} -d ${POSTGRES_DB:-sub2api}",
+          "pg_isready -U ${POSTGRES_USER:-sub2api} -d ${POSTGRES_DB:-sub2api} && psql -U ${POSTGRES_USER:-sub2api} -d ${POSTGRES_DB:-sub2api} -Atqc 'SELECT 1' >/dev/null",
         ]
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      retries: 18
+      start_period: 60s
     # 注意：不暴露端口到宿主机，应用通过内部网络连接
     # 如需调试，可临时添加：ports: ["127.0.0.1:5433:5432"]
 
