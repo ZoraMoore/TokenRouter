@@ -5,11 +5,12 @@ import (
 	"strings"
 
 	"github.com/TokenFlux/TokenRouter/internal/pkg/apicompat"
+	"github.com/tidwall/gjson"
 )
 
 const (
-	openAICompatClaudeCodeTodoGuardMarker = "<sub2api-claude-code-todo-guard>"
-	openAICompatClaudeCodeTodoGuardText   = openAICompatClaudeCodeTodoGuardMarker + "\nWhen using Claude Code todo or task tracking tools, keep the visible task list consistent. Do not send final or summary text while any item remains in_progress. Before finishing, asking the user to choose, or reporting a blocker, update the todo list so completed work is completed and deferred work is pending/open; leave an item in_progress only when active work will continue in the same turn.\n</sub2api-claude-code-todo-guard>"
+	openAICompatClaudeCodeTodoGuardMarker = "<task-state-guard>"
+	openAICompatClaudeCodeTodoGuardText   = openAICompatClaudeCodeTodoGuardMarker + "\nWhen using Claude Code todo or task tracking tools, keep the visible task list consistent. Do not send final or summary text while any item remains in_progress. Before finishing, asking the user to choose, or reporting a blocker, update the todo list so completed work is completed and deferred work is pending/open; leave an item in_progress only when active work will continue in the same turn.\n</task-state-guard>"
 )
 
 func appendOpenAICompatClaudeCodeTodoGuard(req *apicompat.ResponsesRequest) bool {
@@ -99,7 +100,7 @@ func responsesInputItemsContainText(items []apicompat.ResponsesInputItem, needle
 		return false
 	}
 	for _, item := range items {
-		if strings.Contains(string(item.Content), needle) {
+		if jsonContentContainsText(gjson.ParseBytes(item.Content), needle) {
 			return true
 		}
 	}
@@ -113,9 +114,24 @@ func inputContainsText(input []any, needle string) bool {
 	}
 	for _, item := range input {
 		b, err := json.Marshal(item)
-		if err == nil && strings.Contains(string(b), needle) {
+		if err == nil && jsonContentContainsText(gjson.ParseBytes(b), needle) {
 			return true
 		}
 	}
 	return false
+}
+
+// JSON 编码会转义标签中的尖括号；按字符串值匹配才能可靠识别已注入提示。
+func jsonContentContainsText(value gjson.Result, needle string) bool {
+	if value.Type == gjson.String {
+		return strings.Contains(value.String(), needle)
+	}
+	found := false
+	if value.IsArray() || value.IsObject() {
+		value.ForEach(func(_, child gjson.Result) bool {
+			found = jsonContentContainsText(child, needle)
+			return !found
+		})
+	}
+	return found
 }

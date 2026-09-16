@@ -16,6 +16,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/pkg/logger"
 	"github.com/TokenFlux/TokenRouter/internal/util/responseheaders"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 )
@@ -1828,8 +1829,27 @@ func (s *OpenAIGatewayService) forwardOpenAIImagesOAuth(
 	if err != nil {
 		return nil, err
 	}
+	// 会话与图片提示词解耦；同一次请求的递归恢复复用种子及收敛快照。
+	fingerprintIDs := stagedCodexFingerprintIDs(c, account)
+	identityAccount, err := s.prepareCodexAccountIdentitySource(ctx, c, account)
+	if err != nil {
+		return nil, err
+	}
+	sessionSeed := resolveOpenAIImagesSessionSeed(c)
+	// 图片编辑正文可能包含大量 base64，只构造身份子对象并局部拼回。
+	requestBody := map[string]any{"client_metadata": map[string]any{"session_id": sessionSeed}}
+	applyCodexAccountIdentityClientMetadataMap(requestBody, identityAccount, getAPIKeyIDFromContext(c), c)
+	if fingerprintIDs == nil {
+		fingerprintIDs = resolveCodexFingerprintIDs(identityAccount, isolateOpenAIUpstreamSessionID(getAPIKeyIDFromContext(c), identityAccount, sessionSeed), identityAccount.GetCodexFingerprintMode())
+	}
+	stageCodexFingerprintIDs(c, fingerprintIDs)
+	applyCodexFingerprintClientMetadata(requestBody, fingerprintIDs)
+	responsesBody, err = sjson.SetBytes(responsesBody, "client_metadata", requestBody["client_metadata"])
+	if err != nil {
+		return nil, err
+	}
 	upstreamCtx = withOpenAIImagesSelfBuiltRequest(upstreamCtx)
-	upstreamReq, err := s.buildUpstreamRequest(upstreamCtx, c, account, responsesBody, token, true, parsed.StickySessionSeed(), false, tlsRouterMatch...)
+	upstreamReq, err := s.buildUpstreamRequest(upstreamCtx, c, account, responsesBody, token, true, sessionSeed, false, tlsRouterMatch...)
 	if err != nil {
 		return nil, err
 	}
@@ -2141,4 +2161,23 @@ func (s *OpenAIGatewayService) handleOpenAIImagesOAuthResponseError(
 		shouldDisable,
 		!shouldDisable && account.IsPoolMode() && account.IsPoolModeRetryableStatus(upstreamErr.StatusCode),
 	)
+}
+
+// 无显式会话的图片调用各自独立；gin context 保证同一次请求重试时身份稳定。
+func resolveOpenAIImagesSessionSeed(c *gin.Context) string {
+	const key = "openai_images_request_session_seed"
+	if c == nil {
+		return uuid.NewString()
+	}
+	if value, ok := c.Get(key); ok {
+		if seed, ok := value.(string); ok && seed != "" {
+			return seed
+		}
+	}
+	seed := ExtractClientSessionID(c)
+	if seed == "" {
+		seed = uuid.NewString()
+	}
+	c.Set(key, seed)
+	return seed
 }

@@ -14,7 +14,8 @@ func isOpenAICompatMessagesBridgeBody(body []byte) bool {
 	if len(body) == 0 {
 		return false
 	}
-	if bytes.Contains(body, []byte(openAICompatClaudeCodeTodoGuardMarker)) {
+	if bytes.Contains(body, []byte(openAICompatClaudeCodeTodoGuardMarker)) ||
+		jsonContentContainsText(gjson.GetBytes(body, "input"), openAICompatClaudeCodeTodoGuardMarker) {
 		return true
 	}
 	return isOpenAICompatMessagesBridgePromptCacheKey(gjson.GetBytes(body, "prompt_cache_key").String())

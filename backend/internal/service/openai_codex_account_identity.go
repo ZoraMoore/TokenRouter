@@ -31,6 +31,7 @@ func (s *OpenAIGatewayService) prepareCodexAccountIdentitySource(ctx context.Con
 	}
 	if c != nil {
 		c.Set(codexAccountIdentitySourceContextKey, source)
+		c.Set(codexAccountIdentityProjectionContextKey, (*codexAccountIdentityProjection)(nil))
 	}
 	return source, nil
 }
@@ -86,8 +87,7 @@ func isolateOpenAIUpstreamSessionID(apiKeyID int64, account *Account, raw string
 	if namespace == "" {
 		return isolateOpenAISessionID(apiKeyID, raw)
 	}
-	sum := sha256.Sum256([]byte(fmt.Sprintf("u%d:a%s:%s", apiKeyID, namespace, raw)))
-	return fmt.Sprintf("%x", sum[:8])
+	return scopeCodexAccountIdentityValue(account, apiKeyID, "session", raw)
 }
 
 func scopeCodexAccountIdentityValue(account *Account, apiKeyID int64, kind, raw string) string {
@@ -95,6 +95,10 @@ func scopeCodexAccountIdentityValue(account *Account, apiKeyID int64, kind, raw 
 	namespace := codexAccountIdentityNamespace(account)
 	if raw == "" || namespace == "" {
 		return raw
+	}
+	// 设备身份不随下游 Key 轮换；会话、线程和缓存继续保持租户隔离。
+	if kind == "installation" {
+		apiKeyID = 0
 	}
 	return deriveStableUUIDv4(fmt.Sprintf(
 		"sub2api:codex-account-identity:%s:user:%d:account:%s:kind:%s:value:%s",
@@ -119,6 +123,7 @@ var codexAccountIdentityFields = []struct {
 	{name: "turn_id", kind: "turn"},
 	{name: "turn-id", kind: "turn"},
 	{name: "window_id", kind: "window"},
+	{name: "window-id", kind: "window"},
 	{name: "x-codex-window-id", kind: "window"},
 	{name: "x-client-request-id", kind: "request"},
 }
@@ -162,7 +167,10 @@ func applyCodexAccountIdentityEmbeddedMetadata(values map[string]any, account *A
 	return true
 }
 
-func applyCodexAccountIdentityClientMetadataMap(requestBody map[string]any, account *Account, apiKeyID int64) bool {
+func applyCodexAccountIdentityClientMetadataMap(requestBody map[string]any, account *Account, apiKeyID int64, contexts ...*gin.Context) bool {
+	if len(contexts) > 0 && contexts[0] != nil {
+		return stageAndApplyCodexAccountIdentity(contexts[0], account, apiKeyID, requestBody)
+	}
 	if requestBody == nil || codexAccountIdentityNamespace(account) == "" {
 		return false
 	}
@@ -195,7 +203,7 @@ func applyCodexAccountIdentityClientMetadataMap(requestBody map[string]any, acco
 // applyCodexAccountIdentityClientMetadataRaw scopes only the small identity
 // subobjects with gjson/sjson. The passthrough hot path never unmarshals the
 // potentially multi-megabyte request body.
-func applyCodexAccountIdentityClientMetadataRaw(body []byte, account *Account, apiKeyID int64) ([]byte, bool, error) {
+func applyCodexAccountIdentityClientMetadataRaw(body []byte, account *Account, apiKeyID int64, contexts ...*gin.Context) ([]byte, bool, error) {
 	if len(body) == 0 || codexAccountIdentityNamespace(account) == "" {
 		return body, false, nil
 	}
@@ -204,52 +212,41 @@ func applyCodexAccountIdentityClientMetadataRaw(body []byte, account *Account, a
 		return body, false, nil
 	}
 
-	next := body
-	changed := false
-	originalBodySessionID := ""
-	if cm := gjson.GetBytes(body, "client_metadata"); cm.IsObject() {
-		clientMetadata := map[string]any{}
-		if err := json.Unmarshal([]byte(cm.Raw), &clientMetadata); err != nil {
+	// 只解码身份子对象，保留 input 等大字段的原始字节。
+	metadata := map[string]any{}
+	if cm := root.Get("client_metadata"); cm.IsObject() {
+		if err := json.Unmarshal([]byte(cm.Raw), &metadata); err != nil {
 			return body, false, fmt.Errorf("decode client_metadata for account identity: %w", err)
 		}
-		originalBodySessionID, _ = clientMetadata["session_id"].(string)
-		metadataChanged := applyCodexAccountIdentityFields(clientMetadata, account, apiKeyID)
-		if applyCodexAccountIdentityEmbeddedMetadata(clientMetadata, account, apiKeyID) {
-			metadataChanged = true
-		}
-		if metadataChanged {
-			raw, err := json.Marshal(clientMetadata)
-			if err != nil {
-				return body, false, fmt.Errorf("encode account-scoped client_metadata: %w", err)
-			}
-			var setErr error
-			next, setErr = sjson.SetRawBytes(next, "client_metadata", raw)
-			if setErr != nil {
-				return body, false, fmt.Errorf("splice account-scoped client_metadata: %w", setErr)
-			}
-			changed = true
+	}
+	projection := map[string]any{"client_metadata": metadata}
+	if key := root.Get("prompt_cache_key"); key.Type == gjson.String {
+		projection["prompt_cache_key"] = key.String()
+	}
+	if !applyCodexAccountIdentityClientMetadataMap(projection, account, apiKeyID, contexts...) {
+		return body, false, nil
+	}
+	next := body
+	var err error
+	if root.Get("client_metadata").IsObject() {
+		next, err = sjson.SetBytes(next, "client_metadata", metadata)
+		if err != nil {
+			return body, false, err
 		}
 	}
-	if promptCacheKey := gjson.GetBytes(body, "prompt_cache_key"); promptCacheKey.Type == gjson.String && strings.TrimSpace(promptCacheKey.String()) != "" {
-		raw := promptCacheKey.String()
-		kind := "prompt-cache"
-		if strings.TrimSpace(originalBodySessionID) != "" && raw == originalBodySessionID {
-			kind = "session"
-		}
-		scoped := scopeCodexAccountIdentityValue(account, apiKeyID, kind, raw)
-		if scoped != raw {
-			rewritten, err := sjson.SetBytes(next, "prompt_cache_key", scoped)
-			if err != nil {
-				return body, false, fmt.Errorf("splice account-scoped prompt_cache_key: %w", err)
-			}
-			next = rewritten
-			changed = true
+	if key, ok := projection["prompt_cache_key"].(string); ok {
+		next, err = sjson.SetBytes(next, "prompt_cache_key", key)
+		if err != nil {
+			return body, false, err
 		}
 	}
-	return next, changed, nil
+	return next, true, nil
 }
 
-func applyCodexAccountIdentityHeaders(headers http.Header, account *Account, apiKeyID int64) {
+func applyCodexAccountIdentityHeaders(headers http.Header, account *Account, apiKeyID int64, contexts ...*gin.Context) {
+	if len(contexts) > 0 {
+		defer applyStagedCodexAccountIdentityHeaders(contexts[0], account, apiKeyID, headers)
+	}
 	if headers == nil || codexAccountIdentityNamespace(account) == "" {
 		return
 	}

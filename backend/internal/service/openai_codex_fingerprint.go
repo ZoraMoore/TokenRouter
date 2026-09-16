@@ -68,7 +68,7 @@ func applyStagedCodexFingerprintClientMetadata(c *gin.Context, account *Account,
 type codexFingerprintMode string
 
 const (
-	// codexFingerprintOff 不做任何收敛，原样透传客户端标识。
+	// codexFingerprintOff 不做额外收敛，仍应用账号 namespace 和租户隔离。
 	// 这是默认值：收敛是显式 opt-in 的（见 GetCodexFingerprintMode）。
 	codexFingerprintOff codexFingerprintMode = "off"
 	// codexFingerprintDevice 仅收敛 installation_id 为账号级恒定值。
@@ -340,7 +340,7 @@ func extractClientSessionID(h http.Header) string {
 // resolveCodexFingerprintIDsFromRequest 从客户端原始请求头中提取 session-id，
 // 结合账号配置一次性解析收敛 ID 集合。调用方应将返回的 ids 同时传给
 // applyCodexFingerprintHeaders 和 applyCodexFingerprintClientMetadata。
-func resolveCodexFingerprintIDsFromRequest(account *Account, clientHeaders http.Header) *codexFingerprintIDs {
+func resolveCodexFingerprintIDsFromRequest(account *Account, clientHeaders http.Header, contexts ...*gin.Context) *codexFingerprintIDs {
 	if account == nil {
 		return nil
 	}
@@ -352,6 +352,12 @@ func resolveCodexFingerprintIDsFromRequest(account *Account, clientHeaders http.
 	if clientHeaders != nil {
 		clientSessionID = extractClientSessionID(clientHeaders)
 	}
+	// 线程使用已隔离的会话种子，避免不同租户提交相同原始 session 时碰撞。
+	if len(contexts) > 0 {
+		if projection := stagedCodexAccountIdentityProjection(contexts[0], account, getAPIKeyIDFromContext(contexts[0])); projection != nil && projection.scoped["session"] != "" {
+			clientSessionID = projection.scoped["session"]
+		}
+	}
 	return resolveCodexFingerprintIDs(account, clientSessionID, mode)
 }
 
@@ -361,6 +367,9 @@ func applyCodexFingerprintHeaders(h http.Header, ids *codexFingerprintIDs) {
 	if h == nil || ids == nil {
 		return
 	}
+
+	// 已有的所有同义字段必须使用同一份收敛结果。
+	syncCodexIdentityAliasesHeaders(h, codexFingerprintIdentityValues(ids))
 
 	// 所有非 off 模式都收敛 installation_id
 	h.Set("x-codex-installation-id", ids.installationID)
@@ -402,6 +411,7 @@ func rewriteCodexTurnMetadataFields(h http.Header, fields map[string]any) {
 	if err := json.Unmarshal([]byte(raw), &metadata); err != nil || metadata == nil {
 		metadata = make(map[string]any, len(fields))
 	}
+	syncCodexFingerprintMetadataAliases(metadata, fields)
 	for k, v := range fields {
 		metadata[k] = v
 	}
@@ -444,7 +454,7 @@ func applyCodexFingerprintToClientMetadataMap(existing map[string]any, ids *code
 		return false
 	}
 
-	modified := false
+	modified := syncCodexIdentityAliasesMap(existing, codexFingerprintIdentityValues(ids))
 
 	if ids.installationID != "" {
 		existing["x-codex-installation-id"] = ids.installationID
@@ -485,11 +495,12 @@ func captureCodexFingerprintOriginalBodySessionID(ids *codexFingerprintIDs, clie
 	}
 	switch metadata := clientMetadata.(type) {
 	case map[string]any:
-		if sessionID, ok := metadata["session_id"].(string); ok {
-			ids.originalBodySessionID = strings.TrimSpace(sessionID)
-		}
+		ids.originalBodySessionID = codexIdentityMapValue(metadata, []string{"session-id", "session_id"})
 	case map[string]string:
-		ids.originalBodySessionID = strings.TrimSpace(metadata["session_id"])
+		ids.originalBodySessionID = strings.TrimSpace(metadata["session-id"])
+		if ids.originalBodySessionID == "" {
+			ids.originalBodySessionID = strings.TrimSpace(metadata["session_id"])
+		}
 	}
 }
 
@@ -549,10 +560,10 @@ func applyCodexFingerprintClientMetadataRaw(body []byte, ids *codexFingerprintID
 
 	existing := map[string]any{}
 	if cm := gjson.GetBytes(body, "client_metadata"); cm.IsObject() {
-		captureCodexFingerprintOriginalBodySessionIDRaw(ids, gjson.GetBytes(body, "client_metadata.session_id"))
 		if err := json.Unmarshal([]byte(cm.Raw), &existing); err != nil {
 			return body, false, fmt.Errorf("decode client_metadata for fingerprint: %w", err)
 		}
+		captureCodexFingerprintOriginalBodySessionID(ids, existing)
 	} else {
 		captureCodexFingerprintOriginalBodySessionIDRaw(ids, gjson.Result{})
 	}
@@ -595,6 +606,7 @@ func rewriteClientMetadataEmbeddedTurnMetadata(clientMetadata map[string]any, fi
 	if err := json.Unmarshal([]byte(raw), &metadata); err != nil || metadata == nil {
 		metadata = make(map[string]any, len(fields))
 	}
+	syncCodexFingerprintMetadataAliases(metadata, fields)
 	for k, v := range fields {
 		metadata[k] = v
 	}

@@ -23,7 +23,13 @@ OAuth 账号可受 Codex CLI-only、允许客户端、agent identity、privacy s
 
 OpenAI OAuth/Codex 只解析已在 `chatgpt.com` 验证的模板；手工/YAML草稿、失效验证以及只在 `api.openai.com` 验证的模板都不能进入该路径。即使 `authenticated_ingress` 默认留下 `api.openai.com` 成功证据，当前 OpenAI API Key 账号运行时仍不启用自定义 TLS，不能因此直接复用该模板；此门禁也不改变代码内置 ID=0 Node.js 模板。验证范围只到 ClientHello 和 TLS 协商，不包含 HTTP/2 SETTINGS/伪头顺序/流复用、TCP 或请求时序，因此 `verified` 不等于完整 Codex、Claude Code 或 Node 出站实现。
 
-OpenAI OAuth 账号的 `extra.codex_fingerprint_mode` 控制 Codex Responses 的设备指纹收敛，未配置、空值或无效值都默认 `off`，只有 `device`、`session`、`full` 是显式 opt-in：`device` 只统一 installation ID，`session` 进一步统一 session ID 并按客户端原始 session 稳定派生 thread ID，`full` 再把所有客户端收敛到同一 thread。session/full 的 turn ID 每个请求重新生成，但同一次请求的 HTTP 头、`client_metadata` 和内嵌 turn metadata 必须共用同一组 ID；HTTP 内部重试也不得重新派生。普通转换与 OAuth passthrough 都遵守该配置，透传大 body 只局部改写 `client_metadata`，不做整包解码；旧版 `/responses/compact` 保持既有协议且不应用额外收敛。管理员配置的真实 OpenAI device ID 优先于账号 ID 派生值。Spark 影子账号继承父账号模式、device ID 和稳定种子，不允许以影子 ID 分裂同一 OAuth 凭据的上游设备身份。
+OpenAI OAuth 账号的 `extra.codex_fingerprint_mode` 控制 Codex Responses 的设备指纹收敛，未配置、空值或无效值都默认 `off`，只有 `device`、`session`、`full` 是显式 opt-in：`device` 只统一 installation ID，`session` 进一步统一 session ID 并按客户端会话稳定派生 thread ID，`full` 再把所有客户端收敛到同一 thread。session/full 的 turn ID 每个请求重新生成，但同一次请求的 HTTP 头、`client_metadata` 和内嵌 turn metadata 必须共用同一组 ID；HTTP 内部重试也不得重新派生。普通转换与 OAuth passthrough 都遵守该配置，透传大 body 只局部改写 `client_metadata`，不做整包解码；旧版 `/responses/compact` 保持既有协议且不应用额外收敛。管理员配置的真实 OpenAI device ID 优先于账号 ID 派生值。Spark 影子账号继承父账号模式、device ID 和稳定种子，不允许以影子 ID 分裂同一 OAuth 凭据的上游设备身份。
+
+HTTP Responses（普通转换与透传）、Messages/Chat 兼容转换在账号 namespace 层使用同一次解析的身份快照。显式头优先于正文平面字段，再回退到头部和正文内嵌的 turn metadata；同一身份的已有别名统一采用选定值，包括 `window-id`。session 使用与正文一致的 UUID 派生，不重复哈希已改写的缓存键，也不在兼容桥再次转换 UUID。缓存键明确引用原始 session 时随 session 同步，独立缓存键则保留独立派生。账号切换重新建立快照，同账号内部构造请求重试复用结果；未具备凭据 namespace 的旧兼容账号保留原有回退行为。
+
+设备与租户身份分层：installation 的派生只包含上游凭据 namespace 与原始设备标识，不再包含下游 API Key ID；`off` 仍区分不同原始设备，不自动把账号变为单设备。session、thread、turn、window 与独立缓存键保留 API Key 隔离，既有 `session/full` 显式收敛策略仍可进一步覆盖这些标识。HTTP Responses 的 `session` 模式使用经租户与凭据隔离的会话种子派生线程；无显式会话头时从正文会话字段或缓存回退中解析。各收敛模式同步处理头、正文及嵌套 metadata 中已存在的同义字段。
+
+Messages todo guard、Codex 图片桥和 Spark 图片能力提示使用中性标签，保留原有提示语义和重复注入检测；这只移除网关注入内容中的明文品牌，不消除工具、提示文本或时序特征。Search、原生 WS 每轮及旧版 Compact 的完整流程整合仍独立于上述 HTTP 身份快照。
 
 OpenAI 兼容请求的显式粘性会话头按 `session-id`、`session_id`、`conversation_id`、OpenCode 会话头和 CodeBuddy 会话头依次读取；其中 `session-id` 是 Codex 客户端使用的连字符形式，优先于旧下划线形式。WebSocket 会话日志采用相同优先级，缺少显式会话头时才回退到 `prompt_cache_key`，避免重连时因头名差异漂移到其它账号。
 
@@ -43,6 +49,8 @@ OpenAI 平台拥有以下正式协议族：
 | Realtime/Live/sideband、Alpha Search | 仅 OpenAI 分组，并受分组开关、账号类型和 transport capability 限制 |
 
 ### 创作台 Images 契约
+
+OAuth Images 的上游会话不再使用端点、模型、尺寸或提示词拼接生成：有显式会话时采用会话头，没有时生成请求级随机种子，并在同次请求的内部恢复中复用。上游 session 仍按租户和凭据隔离，同时建立账号配置对应的指纹快照，保证头与 `client_metadata` 一致；session 模式的图片线程种子包含租户隔离结果，full 仍遵守其单线程语义。图片内容摘要仅用于本地请求内容记录，不作为上游会话或自动注入的缓存键。
 
 创作台异步执行器的 `generate` 使用 `/v1/images/generations` JSON，`edit`/`inpaint` 使用 `/v1/images/edits` multipart；固定发送 PNG、单张 `n=1`，并按最终模型能力透传尺寸、质量和背景。GPT Image 模型不发送 `response_format`（其响应固定包含 base64），只有 DALL-E 模型保留 `response_format=b64_json`。inpaint 的 mask 必须是与源图同尺寸、4 MiB 以内的 PNG，透明像素表示需要重绘区域。
 
