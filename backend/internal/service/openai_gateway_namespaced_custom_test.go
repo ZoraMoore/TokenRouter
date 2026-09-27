@@ -56,3 +56,66 @@ func TestOpenAIExcelAPIKeyNamespacedCustomForward(t *testing.T) {
 		})
 	}
 }
+
+// Codex Desktop 的 Responses Lite 请求把 namespace 目录放在 input.additional_tools；
+// Excel sidecar 还原后的 custom 调用必须由 API Key 透传路径原样交还客户端。
+func TestOpenAIExcelAPIKeyResponsesLiteAdditionalToolsForward(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	body := []byte(`{
+		"model":"gpt-6-astra",
+		"stream":true,
+		"input":[
+			{"type":"additional_tools","role":"developer","tools":[
+				{"type":"namespace","name":"functions","tools":[
+					{"type":"custom","name":"exec"}
+				]}
+			]},
+			{"type":"message","role":"user","content":"inspect"}
+		]
+	}`)
+	sse := strings.Join([]string{
+		`data: {"type":"response.output_item.added","output_index":0,"item":{"type":"custom_tool_call","id":"ctc_new","call_id":"next","namespace":"functions","name":"exec","input":"","status":"in_progress"}}`,
+		`data: {"type":"response.custom_tool_call_input.delta","output_index":0,"item_id":"ctc_new","delta":"return 42"}`,
+		`data: {"type":"response.custom_tool_call_input.done","output_index":0,"item_id":"ctc_new","call_id":"next","namespace":"functions","name":"exec","input":"return 42"}`,
+		`data: {"type":"response.output_item.done","output_index":0,"item":{"type":"custom_tool_call","id":"ctc_new","call_id":"next","namespace":"functions","name":"exec","input":"return 42","status":"completed"}}`,
+		`data: {"type":"response.completed","response":{"id":"resp_excel_lite","status":"completed","output":[{"type":"custom_tool_call","id":"ctc_new","call_id":"next","namespace":"functions","name":"exec","input":"return 42","status":"completed"}],"usage":{"input_tokens":1,"output_tokens":1}}}`,
+	}, "\n\n") + "\n\n"
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(body))
+	c.Request.Header.Set(responsesLiteHeader, "true")
+	upstream := &httpUpstreamRecorder{resp: &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+		Body:       io.NopCloser(strings.NewReader(sse)),
+	}}
+	account := &Account{
+		ID:       9002,
+		Platform: PlatformOpenAI,
+		Type:     AccountTypeAPIKey,
+		Credentials: map[string]any{
+			"api_key":  "test-key",
+			"base_url": "https://relay.example/v1",
+		},
+		Extra: map[string]any{
+			"openai_passthrough":     true,
+			"openai_text_route_mode": "force_responses",
+		},
+	}
+
+	result, err := openAIClientToolsTestService(upstream).Forward(
+		context.Background(), c, account, body,
+	)
+
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "additional_tools", gjson.GetBytes(upstream.lastBody, "input.0.type").String())
+	require.Equal(t, "functions", gjson.GetBytes(upstream.lastBody, "input.0.tools.0.name").String())
+	require.False(t, gjson.GetBytes(upstream.lastBody, "tools").Exists())
+	require.Equal(t, false, gjson.GetBytes(upstream.lastBody, "parallel_tool_calls").Bool())
+	output := recorder.Body.String()
+	require.Contains(t, output, `"type":"custom_tool_call"`)
+	require.Contains(t, output, `"namespace":"functions"`)
+	require.Contains(t, output, `"name":"exec"`)
+	require.Contains(t, output, `"input":"return 42"`)
+}

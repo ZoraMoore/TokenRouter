@@ -1,6 +1,6 @@
 # Excel Codex Bridge Sidecar
 
-本文记录私有部署把 `excel-codex-bridge` 作为 OpenAI Responses 上游接入 TokenRouter 的运行契约。基于 v0.4.6 的本地版本 `0.4.6+multi.4` 支持一个 sidecar 导入多个 Sub2API 格式账号；TokenRouter 仍把该池作为一个 API Key 上游调度，不把池内 OAuth 凭据写入 TokenRouter 数据库。
+本文记录私有部署把 `excel-codex-bridge` 作为 OpenAI Responses 上游接入 TokenRouter 的运行契约。基于 v0.4.6 的本地版本 `0.4.6+multi.5` 支持一个 sidecar 导入多个 Sub2API 格式账号；TokenRouter 仍把该池作为一个 API Key 上游调度，不把池内 OAuth 凭据写入 TokenRouter 数据库。
 
 ## 架构与安全边界
 
@@ -60,7 +60,7 @@ sidecar 提供 `/v1/models`、`/v1/responses`、SSE、工具调用和输入图�
 <a id="excel_tool_relay"></a>
 ## 工具协议与失败处理
 
-Excel 后端通过原生 `run_officejs` 携带客户端工具调用。sidecar 必须在完整、成功的响应中验证传输封装、工具目录和参数，然后还原为客户端声明的 function/custom 调用；命名空间中的 custom 工具也要恢复独立的 namespace/name，并在工具历史缓存丢失后的回放中重建完整名称。`gpt-6-astra` 等无 `-excel` 后缀名称在 sidecar 入口会规范化，后缀不控制工具转换开关。
+Excel 后端通过原生 `run_officejs` 携带客户端工具调用。sidecar 必须合并顶层 `tools` 与 Responses Lite 的 `input.additional_tools` 形成有效目录；additional_tools 是客户端声明元数据，写入工具提示后不再作为对话内容转发。两处重复完整名称以顶层声明为准。sidecar 在完整、成功的响应中验证传输封装、工具目录和参数，然后还原为客户端声明的 function/custom 调用；命名空间中的 custom 工具也要恢复独立的 namespace/name，并在工具历史缓存丢失后的回放中重建完整名称。`gpt-6-astra` 等无 `-excel` 后缀名称在 sidecar 入口会规范化，后缀不控制工具转换开关。
 
 修复后的桥接对一批原生调用先整体校验，再发出可执行事件。目录缺失、封装错误、未声明工具、参数不匹配分别使用 `excel_tool_catalog_missing`、`excel_tool_envelope_invalid`、`excel_tool_not_declared`、`excel_tool_arguments_invalid`；未完成的调用或工具快照缺失使用 `excel_tool_stream_incomplete`。非流式转换失败返回 HTTP 502，流式转换失败发送 `response.failed`，日志只记录固定错误码。上游已经发送 failed/incomplete/cancelled 终态时保留其状态和用量，但删除原生工具调用。收到上游错误或未完整结束的工具项时不得补造可执行的成功响应。
 
