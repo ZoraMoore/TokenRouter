@@ -128,6 +128,13 @@ Responses 请求降级到 Chat Completions 时，工具结果中的 `input_image
 
 OpenAI API Key 账号以 `force_chat_completions` 承接 `/v1/messages` 时，Chat 流中的并行 `tool_calls` 必须按 `tool_calls[].index` 聚合 ID、名称和全部参数分片，在流收尾时再按 index 顺序生成各自连续闭合的 `content_block_start`、`input_json_delta`、`content_block_stop`；参数分片暂存后一次拼接，聚合期间通过 Anthropic `ping` 维持下游活动，文本与 thinking 仍即时流式输出。空工具参数归一为 `{}`，call ID 保持原样，以便下一轮 `tool_result.tool_use_id` 配对。Anthropic `tool_choice.disable_parallel_tool_use=true` 映射为 Chat 顶层 `parallel_tool_calls=false`，字段缺失或为 `false` 时保持默认 `true`；`auto`、`any`、`none` 和具名工具的选择语义不变。
 
+<a id="openai_client_tool_compatibility"></a>
+### 客户端工具兼容转换
+
+OpenAI API Key 上游即使启用 `openai_passthrough`，遇到 `custom` 或 `tool_search` 时仍会执行工具兼容转换；该选项不等于请求体逐字节透传。namespace 下的 `function` 与 `custom` 都必须保留，展开为平名后再把 custom 的自由文本输入包装为函数的 `arguments.input`。声明、`tool_choice`、历史调用及省略声明的后续回合使用同一映射。不同类型或不同命名空间产生相同平名时显式拒绝，不能静默丢弃执行器。
+
+回程 JSON、SSE 调用项和最终快照必须恢复原始 `namespace`、`name`、工具类型及调用 ID；custom 调用的 SSE 序列化同样保留 namespace。此转换发生在 Excel sidecar 之前，sidecar 接收到的是转换后的目录，因此它的传输封装必须按该目录构造。Excel 的原生工具不能绕过桥接还原直接发给客户端，失败分类见 [Excel sidecar 运维契约](../operations/excel_codex_bridge_sidecar.md#excel_tool_relay)。
+
 ## 模型与能力
 
 客户端模型先经过 Key、渠道和账号层映射。OpenAI 内置别名、reasoning effort 归一化、旧版 Compact 端点支持、图像/embedding 能力和传输能力会影响候选账号；模型列表只公开当前分组可请求的结果。

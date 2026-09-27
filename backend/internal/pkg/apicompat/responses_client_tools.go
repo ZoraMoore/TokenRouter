@@ -17,6 +17,7 @@ type ResponsesClientToolMapping struct {
 
 // AdaptResponsesClientTools 将 req 中 Codex 客户端专用工具降级为普通 function 工具。
 // 该函数会修改 req，并返回用于还原上游响应的映射。
+// @project-doc docs/interfaces/openai_upstream.md#openai_client_tool_compatibility
 func AdaptResponsesClientTools(req map[string]any) (ResponsesClientToolMapping, bool, error) {
 	if req == nil {
 		return ResponsesClientToolMapping{}, false, nil
@@ -183,18 +184,22 @@ func AdaptResponsesClientToolsWithInheritedMapping(
 		return AdaptResponsesClientTools(req)
 	}
 
-	changed, err := rewriteClientToolHistory(req["input"], &inherited)
+	// 先恢复平名，custom 历史才能命中继承映射中的完整身份。
+	changed := false
+	if len(inherited.NamespaceTools) > 0 {
+		rewriteNamespaceQualifiedCalls(req["input"], inherited.NamespaceTools)
+		// 历史重写没有 changed 返回值，存在 input 时保守地序列化改写后的请求。
+		_, changed = req["input"]
+		if choice, ok := req["tool_choice"].(map[string]any); ok {
+			changed = rewriteNamespaceQualifiedCall(choice, inherited.NamespaceTools) || changed
+		}
+	}
+	historyChanged, err := rewriteClientToolHistory(req["input"], &inherited)
 	if err != nil {
 		return ResponsesClientToolMapping{}, false, err
 	}
-	if len(inherited.NamespaceTools) > 0 {
-		before := changed
-		rewriteNamespaceQualifiedCalls(req["input"], inherited.NamespaceTools)
-		// namespace 重写函数没有返回 changed；存在 input 时保守地认为请求已被改写。
-		if _, inputPresent := req["input"]; inputPresent && !before {
-			changed = true
-		}
-	}
+	changed = changed || historyChanged
+
 	if rewriteClientToolChoice(req, &inherited) {
 		changed = true
 	}
@@ -560,7 +565,7 @@ func (r *ResponsesClientToolStreamRestorer) Restore(event ResponsesStreamEvent) 
 				if input != "" {
 					emit(ResponsesStreamEvent{Type: "response.custom_tool_call_input.delta", OutputIndex: call.outputIdx, ItemID: call.clientItemID, Delta: input})
 				}
-				emit(ResponsesStreamEvent{Type: "response.custom_tool_call_input.done", OutputIndex: call.outputIdx, ItemID: call.clientItemID, CallID: call.callID, Name: call.name, Input: input})
+				emit(r.restoreNamespaceEvent(ResponsesStreamEvent{Type: "response.custom_tool_call_input.done", OutputIndex: call.outputIdx, ItemID: call.clientItemID, CallID: call.callID, Name: call.name, Input: input}))
 			}
 			return out
 		}
@@ -787,12 +792,12 @@ func (r *ResponsesClientToolStreamRestorer) restoreNamespaceEvent(event Response
 	if len(r.adapter.NamespaceTools) == 0 {
 		return event
 	}
-	if event.Item != nil && event.Item.Type == "function_call" {
+	if event.Item != nil && (event.Item.Type == "function_call" || event.Item.Type == "custom_tool_call") {
 		if name, ok := r.adapter.NamespaceTools[event.Item.Name]; ok {
 			event.Item.Name, event.Item.Namespace = name.Name, name.Namespace
 		}
 	}
-	if event.Type == "response.function_call_arguments.delta" || event.Type == "response.function_call_arguments.done" {
+	if event.Type == "response.function_call_arguments.delta" || event.Type == "response.function_call_arguments.done" || event.Type == "response.custom_tool_call_input.done" {
 		if name, ok := r.adapter.NamespaceTools[event.Name]; ok {
 			event.Name = name.Name
 		}
@@ -818,7 +823,7 @@ func restoreResponsesOutputClientTools(outputs []ResponsesOutput, adapter *Respo
 			output.Name = ""
 			output.Namespace = ""
 		}
-		if name, ok := adapter.NamespaceTools[output.Name]; ok && output.Type == "function_call" {
+		if name, ok := adapter.NamespaceTools[output.Name]; ok && (output.Type == "function_call" || output.Type == "custom_tool_call") {
 			output.Name, output.Namespace = name.Name, name.Namespace
 		}
 	}

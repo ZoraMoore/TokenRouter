@@ -201,18 +201,21 @@ func restoreInheritedResponsesClientToolDeclarations(lowered []any, mapping Resp
 		switch {
 		case mapping.ToolSearch && name == toolSearchProxyName:
 			restored = append(restored, map[string]any{"type": "tool_search"})
-		case mapping.CustomTools[name]:
-			copy := copyClientTool(tool)
-			copy["type"] = "custom"
-			restored = append(restored, copy)
 		case mapping.NamespaceTools[name].Namespace != "":
 			identity := mapping.NamespaceTools[name]
 			child := copyClientTool(tool)
 			child["type"] = "function"
+			if mapping.CustomTools[name] {
+				child["type"] = "custom"
+			}
 			child["name"] = identity.Name
 			restored = append(restored, map[string]any{
 				"type": "namespace", "name": identity.Namespace, "tools": []any{child},
 			})
+		case mapping.CustomTools[name]:
+			copy := copyClientTool(tool)
+			copy["type"] = "custom"
+			restored = append(restored, copy)
 		default:
 			restored = append(restored, copyClientTool(tool))
 		}

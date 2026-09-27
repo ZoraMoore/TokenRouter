@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// ResponsesNamespaceName 标识 Responses namespace 中的函数子工具。
+// ResponsesNamespaceName 标识 Responses namespace 中的 function/custom 子工具。
 // 该别名让原生转发与 Chat 桥接路径共享同一套 namespace 身份约定。
 type ResponsesNamespaceName = NamespacedToolName
 
@@ -42,6 +42,7 @@ func FlattenResponsesNamespacesExcept(req map[string]any, preserved map[string]b
 	}
 
 	names := make(map[string]ResponsesNamespaceName)
+	childTypes := make(map[string]string)
 	for _, raw := range tools {
 		tool, ok := raw.(map[string]any)
 		if !ok || strings.TrimSpace(stringValue(tool["type"])) != "namespace" {
@@ -53,7 +54,7 @@ func FlattenResponsesNamespacesExcept(req map[string]any, preserved map[string]b
 		}
 		for _, rawChild := range namespaceChildren(tool) {
 			child, ok := rawChild.(map[string]any)
-			if !ok || strings.TrimSpace(stringValue(child["type"])) != "function" {
+			if !ok || !isResponsesNamespaceCallable(stringValue(child["type"])) {
 				continue
 			}
 			name := strings.TrimSpace(stringValue(child["name"]))
@@ -68,6 +69,12 @@ func FlattenResponsesNamespacesExcept(req map[string]any, preserved map[string]b
 			if prev, exists := names[flat]; exists && prev != entry {
 				return nil, false, fmt.Errorf("namespace tools %q/%q and %q/%q both flatten to %q; this upstream cannot disambiguate them, rename one of the tools", prev.Namespace, prev.Name, namespace, name, flat)
 			}
+			// 同名的 function/custom 无法在降级后的函数协议中区分，必须显式拒绝。
+			childType := strings.TrimSpace(stringValue(child["type"]))
+			if prev, exists := childTypes[flat]; exists && prev != childType {
+				return nil, false, fmt.Errorf("namespace tool %q/%q has conflicting function and custom declarations", namespace, name)
+			}
+			childTypes[flat] = childType
 			names[flat] = entry
 		}
 	}
@@ -90,7 +97,7 @@ func FlattenResponsesNamespacesExcept(req map[string]any, preserved map[string]b
 		}
 		for _, rawChild := range namespaceChildren(tool) {
 			child, ok := rawChild.(map[string]any)
-			if !ok || strings.TrimSpace(stringValue(child["type"])) != "function" {
+			if !ok || !isResponsesNamespaceCallable(stringValue(child["type"])) {
 				continue
 			}
 			name := strings.TrimSpace(stringValue(child["name"]))
@@ -158,7 +165,7 @@ func rewriteNamespaceQualifiedCalls(value any, names map[string]ResponsesNamespa
 			rewriteNamespaceQualifiedCalls(item, names)
 		}
 	case map[string]any:
-		if strings.TrimSpace(stringValue(typed["type"])) == "function_call" {
+		if typ := strings.TrimSpace(stringValue(typed["type"])); typ == "function_call" || typ == "custom_tool_call" {
 			rewriteNamespaceQualifiedCall(typed, names)
 		}
 		for _, child := range typed {
@@ -191,7 +198,7 @@ func restoreResponsesNamespaceValue(value any, names map[string]ResponsesNamespa
 			changed = restoreResponsesNamespaceValue(item, names) || changed
 		}
 	case map[string]any:
-		if strings.TrimSpace(stringValue(typed["type"])) == "function_call" {
+		if typ := strings.TrimSpace(stringValue(typed["type"])); typ == "function_call" || typ == "custom_tool_call" {
 			if entry, ok := names[strings.TrimSpace(stringValue(typed["name"]))]; ok {
 				typed["name"] = entry.Name
 				typed["namespace"] = entry.Namespace
@@ -208,4 +215,10 @@ func restoreResponsesNamespaceValue(value any, names map[string]ResponsesNamespa
 func stringValue(value any) string {
 	text, _ := value.(string)
 	return text
+}
+
+// isResponsesNamespaceCallable 保留自由文本工具，后续兼容层再按需降级为函数。
+func isResponsesNamespaceCallable(typ string) bool {
+	typ = strings.TrimSpace(typ)
+	return typ == "function" || typ == "custom"
 }
