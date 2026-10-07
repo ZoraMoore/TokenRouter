@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/config"
+	"github.com/TokenFlux/TokenRouter/internal/pkg/tlsfingerprint"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/xai"
 	"github.com/stretchr/testify/require"
 )
@@ -205,6 +206,50 @@ func TestFetchUpstreamSupportedModelsParsesOpenAIOAuthManifest(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"gpt-5.5-codex", "gpt-5.6-sol"}, models)
 	require.Equal(t, "Bearer openai-oauth-token", upstream.lastReq.Header.Get("Authorization"))
+}
+
+// 按实际清单的最低客户端版本裁剪模型，复现旧版本能调用却同步不到 GPT-6 的情况。
+type versionFilteredCodexModelsUpstream struct {
+	httpUpstreamRecorder
+}
+
+func (u *versionFilteredCodexModelsUpstream) DoWithTLS(req *http.Request, proxyURL string, accountID int64, concurrency int, profile *tlsfingerprint.Profile) (*http.Response, error) {
+	body := `{"models":[{"slug":"gpt-5.6-sol"}]}`
+	if CompareVersions(req.URL.Query().Get("client_version"), "0.155.0") >= 0 {
+		body = `{"models":[{"slug":"gpt-5.6-sol"},{"slug":"gpt-6-sol","minimal_client_version":"0.155.0"},{"slug":"gpt-6-luna","minimal_client_version":"0.155.0"},{"slug":"gpt-6-astra","minimal_client_version":"0.153.0"}]}`
+	}
+	u.resp = &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}
+	return u.httpUpstreamRecorder.DoWithTLS(req, proxyURL, accountID, concurrency, profile)
+}
+
+func TestFetchUpstreamSupportedModelsOpenAIOAuthVersionGatedModels(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		ua   string
+	}{
+		{name: "编译期默认身份"},
+		{name: "后台未配置时的默认身份", ua: DefaultOpenAICodexUserAgent},
+		{name: "后台配置更新版本", ua: "codex-tui/0.160.0 (Linux; x86_64) terminal"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			SetCodexCanonicalUserAgentResolver(func() string { return tc.ua })
+			t.Cleanup(func() { SetCodexCanonicalUserAgentResolver(nil) })
+			upstream := &versionFilteredCodexModelsUpstream{}
+			svc := &AccountTestService{httpUpstream: upstream, cfg: upstreamModelSyncTestConfig()}
+			models, err := svc.FetchUpstreamSupportedModels(context.Background(), &Account{
+				ID: 12, Platform: PlatformOpenAI, Type: AccountTypeOAuth,
+				Credentials: map[string]any{"access_token": "oauth-test-token"},
+			})
+			require.NoError(t, err)
+			require.Equal(t, []string{"gpt-5.6-sol", "gpt-6-astra", "gpt-6-luna", "gpt-6-sol"}, models)
+			version := upstream.lastReq.URL.Query().Get("client_version")
+			require.Equal(t, version, upstream.lastReq.Header.Get("Version"))
+			require.Contains(t, upstream.lastReq.Header.Get("User-Agent"), "/"+version+" ")
+			if tc.ua != "" {
+				require.Equal(t, tc.ua, upstream.lastReq.Header.Get("User-Agent"))
+			}
+		})
+	}
 }
 
 func TestExtractGrokUpstreamModelIDs(t *testing.T) {

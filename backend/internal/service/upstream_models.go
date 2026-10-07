@@ -382,6 +382,7 @@ func (s *AccountTestService) buildOpenAIUpstreamModelsRequest(ctx context.Contex
 // buildOpenAIOAuthUpstreamModelsRequest 使用 ChatGPT Codex 模型清单。
 // OAuth 订阅不提供公开的 Platform API /v1/models 端点，按 API Key 账号处理会导致
 // 管理员同步按钮在本地直接失败。
+// @project-doc docs/interfaces/openai_upstream.md#openai_oauth_model_sync
 func (s *AccountTestService) buildOpenAIOAuthUpstreamModelsRequest(ctx context.Context, account *Account) (*http.Request, error) {
 	credentialAccount, err := resolveCredentialAccount(ctx, s.accountRepo, account)
 	if err != nil {
