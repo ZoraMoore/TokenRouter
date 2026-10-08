@@ -97,15 +97,17 @@
       <button
         type="button"
         @click="fillRelated"
-        class="rounded-lg border border-blue-200 px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-900/30"
+        :disabled="isSyncingDefaults || isSyncingUpstream"
+        :title="syncFromOpenAIDefaults ? t('admin.accounts.syncConfiguredModelsHint') : undefined"
+        class="rounded-lg border border-blue-200 px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-900/30"
       >
-        {{ t('admin.accounts.fillRelatedModels') }}
+        {{ isSyncingDefaults ? t('common.loading') : t('admin.accounts.fillRelatedModels') }}
       </button>
       <button
         v-if="canSyncUpstream"
         type="button"
         @click="syncUpstreamModels"
-        :disabled="isSyncingUpstream"
+        :disabled="isSyncingUpstream || isSyncingDefaults"
         class="rounded-lg border border-emerald-200 px-3 py-1.5 text-sm text-emerald-600 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/30"
       >
         {{ isSyncingUpstream ? t('admin.accounts.syncUpstreamModelsLoading') : t('admin.accounts.syncUpstreamModels') }}
@@ -145,15 +147,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { accountsAPI } from '@/api/admin/accounts'
+import { getOpenAIOAuthImportDefaults } from '@/api/admin/settings'
 import type { SyncUpstreamPreviewParams } from '@/api/admin/accounts'
 import { useClipboard } from '@/composables/useClipboard'
 import ModelIcon from '@/components/common/ModelIcon.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { allModels, getModelsByPlatform } from '@/composables/useModelWhitelist'
+import { allModels, getModelsByPlatform, normalizeModelWhitelist } from '@/composables/useModelWhitelist'
 
 const { t } = useI18n()
 
@@ -183,6 +186,7 @@ const searchQuery = ref('')
 const customModel = ref('')
 const isComposing = ref(false)
 const isSyncingUpstream = ref(false)
+const isSyncingDefaults = ref(false)
 const normalizedPlatforms = computed(() => {
   const rawPlatforms =
     props.platforms && props.platforms.length > 0
@@ -199,6 +203,16 @@ const normalizedPlatforms = computed(() => {
     )
   )
 })
+
+// 单平台 OpenAI（含批量编辑）以后台已保存的最终白名单为同步源。
+const syncFromOpenAIDefaults = computed(() => !props.models &&
+  normalizedPlatforms.value.length === 1 && normalizedPlatforms.value[0] === 'openai')
+let selectionRevision = 0
+watch(() => [props.modelValue, props.platform, props.platforms, props.models, props.accountId], () => {
+  // 请求期间切换账号、平台或手动编辑后，丢弃旧响应，避免覆盖新输入。
+  selectionRevision += 1
+}, { deep: true, flush: 'sync' })
+onBeforeUnmount(() => { selectionRevision += 1 })
 
 const upstreamSyncPlatforms = new Set([
   'anthropic',
@@ -284,7 +298,33 @@ const handleEnter = () => {
   if (!isComposing.value) addCustom()
 }
 
-const fillRelated = () => {
+// @project-doc docs/interfaces/openai_upstream.md#openai_oauth_model_sync
+const fillRelated = async () => {
+  if (isSyncingDefaults.value || isSyncingUpstream.value) return
+  if (syncFromOpenAIDefaults.value) {
+    isSyncingDefaults.value = true
+    const revision = selectionRevision
+    try {
+      // 每次点击重新读取，确保管理员更新模板后无需重新打开账号弹窗。
+      const defaults = await getOpenAIOAuthImportDefaults()
+      if (revision !== selectionRevision) return
+      const whitelist = defaults.credentials?.model_whitelist
+      if (!Array.isArray(whitelist) || !whitelist.every(model => typeof model === 'string')) {
+        throw new Error('Invalid model whitelist')
+      }
+      const models = normalizeModelWhitelist(whitelist)
+      // 明确的空白名单表示不限制；完整替换，不能残留旧模型或回退内置列表。
+      emit('update:modelValue', models)
+      appStore.showSuccess(t('admin.accounts.syncConfiguredModelsSuccess', { count: models.length }))
+    } catch {
+      if (revision === selectionRevision) {
+        appStore.showError(t('admin.accounts.syncConfiguredModelsFailed'))
+      }
+    } finally {
+      isSyncingDefaults.value = false
+    }
+    return
+  }
   const newModels = [...props.modelValue]
   if (props.models) {
     for (const model of props.models) {
@@ -304,7 +344,7 @@ const fillRelated = () => {
 }
 
 const syncUpstreamModels = async () => {
-  if (isSyncingUpstream.value) return
+  if (isSyncingUpstream.value || isSyncingDefaults.value) return
   if (!props.accountId && !props.syncCredentials) return
 
   isSyncingUpstream.value = true

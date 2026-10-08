@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import ModelWhitelistSelector from '../ModelWhitelistSelector.vue'
 
 const {
+  getOpenAIOAuthImportDefaults,
   syncUpstreamModels,
   syncUpstreamModelsPreview,
   showError,
@@ -11,6 +12,7 @@ const {
   showSuccess,
   copyToClipboard
 } = vi.hoisted(() => ({
+  getOpenAIOAuthImportDefaults: vi.fn(),
   syncUpstreamModels: vi.fn(),
   syncUpstreamModelsPreview: vi.fn(),
   showError: vi.fn(),
@@ -18,6 +20,8 @@ const {
   showSuccess: vi.fn(),
   copyToClipboard: vi.fn().mockResolvedValue(true)
 }))
+
+vi.mock('@/api/admin/settings', () => ({ getOpenAIOAuthImportDefaults }))
 
 vi.mock('@/api/admin/accounts', () => ({
   accountsAPI: {
@@ -66,6 +70,7 @@ function mountSelector(props: Record<string, unknown> = {}) {
 
 describe('ModelWhitelistSelector', () => {
   beforeEach(() => {
+    getOpenAIOAuthImportDefaults.mockReset()
     syncUpstreamModels.mockReset()
     syncUpstreamModelsPreview.mockReset()
     showError.mockReset()
@@ -73,6 +78,79 @@ describe('ModelWhitelistSelector', () => {
     showSuccess.mockReset()
     copyToClipboard.mockReset()
     copyToClipboard.mockResolvedValue(true)
+  })
+
+  it.each([
+    { platform: 'openai', accountId: 7 },
+    { platform: undefined, platforms: ['openai'] }
+  ])('OpenAI 同步使用最新系统白名单完整替换已有模型：%j', async (props) => {
+    getOpenAIOAuthImportDefaults
+      .mockResolvedValueOnce({ credentials: { model_whitelist: ['gpt-6-sol', ' gpt-6-astra ', 'gpt-6-sol'] } })
+      .mockResolvedValueOnce({ credentials: { model_whitelist: ['gpt-6-sol'] } })
+    const wrapper = mountSelector({ ...props, modelValue: ['old-model', 'gpt-5.6'] })
+    const button = wrapper.findAll('button').find(item => item.text().includes('admin.accounts.fillRelatedModels'))!
+
+    await button.trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual(['gpt-6-sol', 'gpt-6-astra'])
+    expect(showSuccess).toHaveBeenCalledWith('admin.accounts.syncConfiguredModelsSuccess:{"count":2}')
+
+    await button.trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('update:modelValue')?.[1]?.[0]).toEqual(['gpt-6-sol'])
+    expect(getOpenAIOAuthImportDefaults).toHaveBeenCalledTimes(2)
+    expect(syncUpstreamModels).not.toHaveBeenCalled()
+    expect(syncUpstreamModelsPreview).not.toHaveBeenCalled()
+  })
+
+  it('系统白名单显式为空时清空表单，不回退到内置模型', async () => {
+    getOpenAIOAuthImportDefaults.mockResolvedValue({ credentials: { model_whitelist: [] } })
+    const wrapper = mountSelector({ modelValue: ['gpt-6-sol'] })
+    await wrapper.findAll('button').find(item => item.text().includes('admin.accounts.fillRelatedModels'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('update:modelValue')).toEqual([[[]]])
+  })
+
+  it.each(['network', 'missing', 'invalid'])('读取失败或异常数据保留当前白名单并允许重试：%s', async (failure) => {
+    if (failure === 'network') {
+      getOpenAIOAuthImportDefaults.mockRejectedValue(new Error('offline'))
+    } else {
+      getOpenAIOAuthImportDefaults.mockResolvedValue({ credentials: failure === 'missing' ? {} : { model_whitelist: [null] } })
+    }
+    const wrapper = mountSelector({ modelValue: ['gpt-6-sol'] })
+    const button = wrapper.findAll('button').find(item => item.text().includes('admin.accounts.fillRelatedModels'))!
+    await button.trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(showError).toHaveBeenCalledWith('admin.accounts.syncConfiguredModelsFailed')
+    expect(button.attributes('disabled')).toBeUndefined()
+  })
+
+  it.each([
+    { platform: 'anthropic' },
+    { accountId: 8 },
+    { modelValue: ['manually-added-model'] }
+  ])('等待期间禁用重复同步，表单变化后丢弃旧响应：%j', async (nextProps) => {
+    let resolve!: (value: unknown) => void
+    getOpenAIOAuthImportDefaults.mockReturnValue(new Promise(done => { resolve = done }))
+    const wrapper = mountSelector({ accountId: 7 })
+    const button = wrapper.findAll('button').find(item => item.text().includes('admin.accounts.fillRelatedModels'))!
+    await button.trigger('click')
+    expect(button.attributes('disabled')).toBeDefined()
+    await button.trigger('click')
+    expect(getOpenAIOAuthImportDefaults).toHaveBeenCalledTimes(1)
+    await wrapper.setProps(nextProps)
+    resolve({ credentials: { model_whitelist: ['gpt-6-sol'] } })
+    await flushPromises()
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(showSuccess).not.toHaveBeenCalled()
+  })
+
+  it('其它平台继续补齐原有候选模型', async () => {
+    const wrapper = mountSelector({ platform: 'qoder', models: ['qoder-model'], modelValue: ['custom-model'] })
+    await wrapper.findAll('button').find(item => item.text().includes('admin.accounts.fillRelatedModels'))!.trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toEqual([[['custom-model', 'qoder-model']]])
+    expect(getOpenAIOAuthImportDefaults).not.toHaveBeenCalled()
   })
 
   it('复制模型 ID 时不会选中模型', async () => {
