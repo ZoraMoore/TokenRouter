@@ -50,6 +50,8 @@ OpenAI 平台拥有以下正式协议族：
 
 ### 创作台 Images 契约
 
+Images 转 Responses 的生图桥，以及顶层图片模型转 `image_generation` 工具的兼容路径，统一使用 `gpt-6-sol` 作为主模型，避免 ChatGPT/Codex 账号拒绝 `gpt-5.4-mini`。实际图片模型仍放在工具的 `model` 字段中，保留客户端和账号映射后的生图模型选择。
+
 OAuth Images 的上游会话不再使用端点、模型、尺寸或提示词拼接生成：有显式会话时采用会话头，没有时生成请求级随机种子，并在同次请求的内部恢复中复用。上游 session 仍按租户和凭据隔离，同时建立账号配置对应的指纹快照，保证头与 `client_metadata` 一致；session 模式的图片线程种子包含租户隔离结果，full 仍遵守其单线程语义。图片内容摘要仅用于本地请求内容记录，不作为上游会话或自动注入的缓存键。
 
 创作台异步执行器的 `generate` 使用 `/v1/images/generations` JSON，`edit`/`inpaint` 使用 `/v1/images/edits` multipart；固定发送 PNG、单张 `n=1`，并按最终模型能力透传尺寸、质量和背景。GPT Image 模型不发送 `response_format`（其响应固定包含 base64），只有 DALL-E 模型保留 `response_format=b64_json`。inpaint 的 mask 必须是与源图同尺寸、4 MiB 以内的 PNG，透明像素表示需要重绘区域。
