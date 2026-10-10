@@ -399,7 +399,11 @@ const loadAvailableModels = async () => {
       : models
     // Default selection by platform
     if (availableModels.value.length > 0) {
-      if (props.account.platform === 'gemini') {
+      if (props.account.platform === 'openai') {
+        // 优先使用指定测试模型；账号未提供该模型时回退到首个可用模型。
+        const preferredModel = availableModels.value.find((m) => m.id === 'gpt-6.1-sol')
+        selectedModelId.value = preferredModel?.id || availableModels.value[0].id
+      } else if (props.account.platform === 'gemini') {
         selectedModelId.value = availableModels.value[0].id
       } else {
         // Try to select Sonnet as default, otherwise use first model

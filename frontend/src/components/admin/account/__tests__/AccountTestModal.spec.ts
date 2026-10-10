@@ -117,6 +117,23 @@ describe('AccountTestModal', () => {
     vi.restoreAllMocks()
   })
 
+  it.each([
+    [['gpt-5.4', 'gpt-6.1-sol'], 'gpt-6.1-sol'],
+    [['gpt-5.4'], 'gpt-5.4']
+  ])('OpenAI 默认模型会优先选择指定模型并兼容缺失情况：%j', async (models, expected) => {
+    // 通过管理页实际使用的弹窗验证请求模型，避免同名组件掩盖默认值回归。
+    getAvailableModels.mockResolvedValue((models as string[]).map(id => ({ id, display_name: id })))
+    const wrapper = mountModal({ id: 42, name: 'OpenAI', platform: 'openai', type: 'oauth', status: 'active' })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    const startButton = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.startTest'))
+    await startButton!.trigger('click')
+    await flushPromises()
+    const [, request] = (global.fetch as any).mock.calls[0]
+    expect(JSON.parse(request.body).model_id).toBe(expected)
+    wrapper.unmount()
+  })
+
   it('gemini 图片模型测试会携带提示词并渲染图片预览', async () => {
     const wrapper = mountModal()
     await wrapper.setProps({ show: true })
