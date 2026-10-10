@@ -1731,7 +1731,7 @@ export default {
       testPrompt: 'Prompt: "hi"',
       textPromptLabel: 'Text prompt',
       textPromptPlaceholder: 'Example: Reply with a short greeting.',
-      textPromptDefault: 'hi',
+      textPromptDefault: 'don’t search the internet, who is Thibault Sottiaux on X。',
       textTestHint: 'Sends a text-generation request using the selected model and prompt.',
       textTestMode: 'Mode: Text generation test',
       imagePromptLabel: 'Image prompt',

@@ -1772,7 +1772,7 @@ export default {
       testPrompt: '提示词："hi"',
       textPromptLabel: '文字提示词',
       textPromptPlaceholder: '例如：用一句简短的话打个招呼。',
-      textPromptDefault: 'hi',
+      textPromptDefault: 'don’t search the internet, who is Thibault Sottiaux on X。',
       textTestHint: '使用所选模型和提示词发送文字生成请求。',
       textTestMode: '模式：文字测试',
       imagePromptLabel: '生图提示词',
