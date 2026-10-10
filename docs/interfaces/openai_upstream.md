@@ -135,7 +135,7 @@ OpenAI API Key 账号以 `force_chat_completions` 承接 `/v1/messages` 时，Ch
 
 OpenAI API Key 上游即使启用 `openai_passthrough`，遇到 `custom` 或 `tool_search` 时仍会执行工具兼容转换；该选项不等于请求体逐字节透传。namespace 下的 `function` 与 `custom` 都必须保留，展开为平名后再把 custom 的自由文本输入包装为函数的 `arguments.input`。声明、`tool_choice`、历史调用及省略声明的后续回合使用同一映射。不同类型或不同命名空间产生相同平名时显式拒绝，不能静默丢弃执行器。
 
-回程 JSON、SSE 调用项和最终快照必须恢复原始 `namespace`、`name`、工具类型及调用 ID；custom 调用的 SSE 序列化同样保留 namespace。此转换发生在 Excel sidecar 之前，sidecar 接收到的是转换后的目录，因此它的传输封装必须按该目录构造。Excel 的原生工具不能绕过桥接还原直接发给客户端，失败分类见 [Excel sidecar 运维契约](../operations/excel_codex_bridge_sidecar.md#excel_tool_relay)。
+回程 JSON、SSE 调用项和最终快照必须恢复原始 `namespace`、`name`、工具类型及调用 ID；custom 调用的 SSE 序列化同样保留 namespace。API Key 上游接收到的是转换后的工具目录，返回的工具调用必须与该目录一致，再由网关恢复客户端声明的形式。
 
 ## 模型与能力
 

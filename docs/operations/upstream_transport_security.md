@@ -37,7 +37,7 @@ HTTP client 池可按 `proxy`、`account` 或 `account_proxy` 隔离，并有最
 
 TLS fingerprint profile 描述 ClientHello/HTTP 行为，账号可以直接绑定 profile，也可以绑定 router。Router 依据平台、请求和配置选择 profile、User-Agent 或 originator；结果进入连接池隔离键。创建、批准、撤回、修改或删除会先失效共享缓存并发布跨实例通知；每个实例还会每 30 秒强制从数据库刷新一次，通知或缓存失败时清空本地自定义模板并 fail-close，避免撤回事件丢失后无限沿用旧批准状态。
 
-TLS collector 把匿名公网观察与可发布模板严格分开。Nginx/TShark 日志属于 `anonymous_passive`，只用于聚合候选和版本趋势，不能自动标记为 Codex/Node、迁移到验证证据、写入模板库或绑定账号。可发布来源有两种：管理员创建的 `controlled_connect` 短期会话固定声明客户端族、版本、runtime、OS、架构、冷启动状态和 `chatgpt.com`/`api.openai.com` 之一；收集器作为 HTTPS CONNECT 终点只读取隧道内 ClientHello，随后主动断开，不连接目标、不转发 HTTP、Authorization、Cookie 或请求体。
+项目已移除 Nginx/TShark 匿名旁路采集器；其历史日志属于 `anonymous_passive`，不能自动标记为 Codex/Node、迁移到验证证据、写入模板库或绑定账号。当前可发布来源有两种：管理员创建的 `controlled_connect` 短期会话固定声明客户端族、版本、runtime、OS、架构、冷启动状态和 `chatgpt.com`/`api.openai.com` 之一；收集器作为 HTTPS CONNECT 终点只读取隧道内 ClientHello，随后主动断开，不连接目标、不转发 HTTP、Authorization、Cookie 或请求体。
 
 `authenticated_ingress` 则从直接访问本站 Nginx 的正常 API 流量形成可发布候选，客户不需要配置代理、CA 或采集命令。Linux AF_PACKET observer 重组完整 ClientHello，以 HMAC 五元组摘要提交去敏结构；Nginx 用另一个 secret 覆盖注入同连接元组、连接请求序号、session reuse、ALPN 与 HTTP 协议，主服务只在 API Key 完整鉴权成功后消费并删除这些头。API Key 原文、IP/端口、flow ID 和客户映射都只在短 TTL 内用于配对，不持久化。每条连接只接受首个已认证请求，无法识别出受支持客户端族和版本、TLS 恢复连接或重复连接都不累计；采集链路任何失败均 fail-open，不改变客户 API 请求结果。
 

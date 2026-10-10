@@ -66,7 +66,7 @@ observer 进程默认每条 flow 最多缓存 256 KiB、逻辑缓冲总计 32 Mi
 
 上线后用管理员 `GET /api/v1/admin/tls-fingerprint-profiles/collector/authenticated-ingress/status` 检查 `matched_flows`、`rejected_flows`、`verified_profiles_created`、`existing_profiles_matched` 和 `last_error`，同时检查 sidecar 日志中是否有 queue full/publish failed；状态接口不返回客户或连接标识。自动验证成功只创建/匹配模板，不会修改账号、Router 或随机池，启用前仍需管理员审核模板来源、版本和目标证据。该验证不包含 HTTP/2 frame、TCP 或请求时序。
 
-停用或回退时先停止 observer，再从 Nginx 删除内部覆盖头，最后关闭主服务开关并重启；业务请求始终可继续。已创建模板是普通持久数据，不因停用 observer 删除，也不会自动解绑；需要回退到不理解新来源的旧二进制时应先解除相应自定义模板绑定。旧 TShark 匿名日文件不参与新链路，可按既有 14 天策略保留作聚合趋势分析或按隐私政策提前删除，但不得导入、补标或迁移成 `authenticated_ingress` 证据。
+停用或回退时先停止 observer，再从 Nginx 删除内部覆盖头，最后关闭主服务开关并重启；业务请求始终可继续。已创建模板是普通持久数据，不因停用 observer 删除，也不会自动解绑；需要回退到不理解新来源的旧二进制时应先解除相应自定义模板绑定。项目已移除旧 TShark 匿名采集器，源码删除不会卸载主机上既有的 systemd 单元或脚本。历史匿名文件不参与新链路，需按部署者的留存策略单独处理，不能再依赖已移除采集器的 14 天清理逻辑，也不得导入、补标或迁移成 `authenticated_ingress` 证据。
 
 <a id="migration_execution"></a>
 ## 迁移执行
