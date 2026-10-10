@@ -6,17 +6,17 @@
     :class="dropTargetActive && 'drop-target-active'"
   >
     <canvas ref="canvasElRef"></canvas>
-    <!-- 独立 mask 画布：先以不透明颜色合成，再整体设置透明度，避免笔迹重叠变深 -->
+    <!-- mask 在独立画布中以不透明颜色合成，再统一设置透明度，重叠笔迹颜色一致。 -->
     <canvas ref="maskCanvasElRef" class="mask-overlay"></canvas>
-    <!-- 拖放目标反馈不接收指针事件，避免覆盖 Fabric 画布交互。 -->
-    <div
-      v-if="dropTargetActive"
-      class="pointer-events-none absolute inset-2 z-[2] rounded-xl border-2 border-dashed border-primary-500/70 bg-primary-500/5"
-    ></div>
+    <!-- 拖放反馈层的指针事件穿透到 Fabric 画布。 -->
+    <div v-if="dropTargetActive" class="pointer-events-none absolute inset-2 z-[2] rounded-surface border-2 border-dashed border-primary-500/70 bg-primary-500/5"><!-- check-ui-allow: 画布内局部堆叠 --></div>
 
-    <!-- 浮动工具栏（顶部居中，含移动端；窄屏限宽并换行，圆角保持与桌面端一致，避免与左上角设置、右上角历史按钮重叠）：上传 | 局部重绘画笔组 | 删除选中 / 清空 -->
+    <!-- 浮动工具栏（顶部居中，含移动端）：上传 | 下载 | 框选 | 局部重绘画笔组 | 删除选中。
+         胶囊形，高度与左上角设置、右上角历史两个按钮相同。窄屏限宽并换行，两侧各留出浮层的位置；
+         局部重绘的画笔组在窄屏会折成两行，两行的胶囊端头会切到按钮，这时改用 dialog 圆角。 -->
     <div
-      class="absolute left-1/2 top-3 z-10 flex max-sm:w-fit max-sm:max-w-[calc(100%-7.5rem)] max-sm:flex-wrap max-sm:justify-center -translate-x-1/2 items-center gap-1.5 rounded-full border border-primary-900/10 bg-white/90 px-2 py-1.5 shadow-md backdrop-blur dark:border-dark-600 dark:bg-dark-900/90"
+      class="canvas-toolbar canvas-island absolute top-3 z-10 flex max-sm:w-fit max-sm:max-w-[calc(100%-8rem)] max-sm:flex-wrap max-sm:justify-center -translate-x-1/2 items-center gap-1 rounded-full p-1"
+      :class="isInpaint && 'max-sm:rounded-dialog'"
     >
       <!-- 上传图片：裁剪确认后直接放上画布当前视角中心 -->
       <button type="button" class="canvas-tool-btn" :title="t('creative.panel.uploadSource')" @click="fileInputRef?.click()">
@@ -42,7 +42,7 @@
       </button>
 
       <!-- 框选参考图 / 画布对象工具：三种模式都可用，开启后空白拖拽画选框 -->
-      <span class="mx-0.5 h-5 w-px bg-primary-900/10 dark:bg-dark-600"></span>
+      <span class="canvas-tool-divider"></span>
       <button
         type="button"
         class="canvas-tool-btn"
@@ -50,15 +50,13 @@
         :title="t('creative.canvas.boxSelect')"
         @click="setBoxSelectMode(!boxSelectMode)"
       >
-        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2">
-          <rect x="4" y="4" width="16" height="16" rx="2" />
-        </svg>
+        <Icon name="selection" size="sm" class="h-4 w-4" stroke-dasharray="3 2" />
       </button>
 
       <!-- 画笔组：仅局部重绘模式可用（选中图片后自动进入涂抹，可用开关暂停去移动视角） -->
-      <Transition name="canvas-toolbar-extension">
+      <MotionTransition name="canvas-toolbar-extension">
         <div v-if="isInpaint" class="canvas-toolbar-extension">
-          <span class="mx-0.5 h-5 w-px flex-none bg-primary-900/10 dark:bg-dark-600"></span>
+          <span class="canvas-tool-divider flex-none"></span>
           <button
             type="button"
             class="canvas-tool-btn flex-none"
@@ -76,7 +74,7 @@
             :title="t('creative.canvas.clearMask')"
             @click="clearMask"
           >
-            <Icon name="trash" size="sm" />
+            <Icon name="eraser" size="sm" />
           </button>
           <!-- 撤销上一笔涂抹（同 Ctrl/Cmd+Z） -->
           <button
@@ -86,9 +84,7 @@
             :title="t('creative.canvas.undoMask')"
             @click="undoMask"
           >
-            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
-            </svg>
+            <Icon name="undo" size="sm" class="h-4 w-4" />
           </button>
           <!-- 画笔粗细滑块：8–96（固定高度与工具栏按钮同高；轨道/滑块配色见 .brush-size） -->
           <div class="flex flex-none items-center gap-1.5 px-1">
@@ -101,7 +97,7 @@
               class="brush-size h-8 w-16 cursor-pointer sm:w-24"
               :title="t('creative.canvas.brushSize')"
             />
-            <span class="w-6 text-center text-[11px] tabular-nums text-gray-500 dark:text-dark-400">{{ brushSize }}</span>
+            <span class="w-6 text-center text-xs tabular-nums text-gray-500 dark:text-dark-400">{{ brushSize }}</span>
           </div>
           <!-- 笔迹形状：圆头 / 方头 -->
           <button
@@ -111,9 +107,7 @@
             :title="t('creative.canvas.shapeRound')"
             @click="setBrushShape('round')"
           >
-            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.5">
-              <circle cx="12" cy="12" r="5" />
-            </svg>
+            <Icon name="circle" size="sm" class="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -122,14 +116,12 @@
             :title="t('creative.canvas.shapeSquare')"
             @click="setBrushShape('square')"
           >
-            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.5">
-              <rect x="7" y="7" width="10" height="10" />
-            </svg>
+            <Icon name="square" size="sm" class="h-4 w-4" />
           </button>
         </div>
-      </Transition>
+      </MotionTransition>
 
-      <span class="mx-0.5 h-5 w-px bg-primary-900/10 dark:bg-dark-600"></span>
+      <span class="canvas-tool-divider"></span>
       <!-- 删除选中图片 -->
       <button
         type="button"
@@ -138,30 +130,8 @@
         :title="t('creative.canvas.removeSelected')"
         @click="removeSelected"
       >
-        <Icon name="x" size="sm" />
+        <Icon name="trash" size="sm" />
       </button>
-    </div>
-
-    <!-- 局部重绘未选中图片：引导点击选择目标图片（位于顶部工具栏下方；移动端工具栏可能换行，留白更大） -->
-    <div
-      v-if="isInpaint && !inpaintAnchor"
-      class="pointer-events-none absolute left-1/2 top-28 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/60 px-3 py-1 text-xs text-white dark:bg-white/15 lg:top-16"
-    >
-      {{ t('creative.canvas.inpaintPickHint') }}
-    </div>
-    <!-- 图生图未选择参考图：同款胶囊引导（点击单选，Shift+点击加选） -->
-    <div
-      v-else-if="isEdit && !editRefs.length"
-      class="pointer-events-none absolute left-1/2 top-28 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/60 px-3 py-1 text-xs text-white dark:bg-white/15 lg:top-16"
-    >
-      {{ t('creative.canvas.editPickHint') }}
-    </div>
-    <!-- 涂抹引导：首次落笔前提示紫色笔迹即重绘区域 -->
-    <div
-      v-else-if="painting && !hasMaskStrokes"
-      class="pointer-events-none absolute left-1/2 top-28 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/60 px-3 py-1 text-xs text-white dark:bg-white/15 lg:top-16"
-    >
-      {{ t('creative.canvas.maskPaintHint') }}
     </div>
 
     <!-- 裁剪弹窗队列：每张图片依次进入，确认/跳过后直接放上画布 -->
@@ -170,6 +140,7 @@
 </template>
 
 <script setup lang="ts">
+import MotionTransition from '@/components/common/MotionTransition.vue'
 /**
  * 创作台无限画布（fabric 7）
  * - 逻辑尺寸跟随容器；空白处拖拽或普通 wheel 平移视角，触控板捏合（ctrlKey wheel）与移动端双指手势缩放（0.2–3）
@@ -177,17 +148,30 @@
  * - 局部重绘：选中图片自动进入涂抹模式（紫色笔迹 = 重绘区域，导出时自动转白底 mask）；
  *   涂抹中可用中键 / 右键拖拽平移，工具栏开关可暂停涂抹去移动 / 换选图片
  * - 工具栏：上传、下载选中、框选、画笔组（仅局部重绘）、删除选中；清空画布收在左上角设置里
+ * - 选中框和控制点用品牌青圆点（模块加载时写入 fabric 的交互默认值）；操作引导由 guideKey 交给输入框状态行展示
  * - 拖放：外部 PNG/JPEG/WebP 直接保存并按落点上板，历史 output 通过本地 key 拖放并按落点上板
  * - 场景快照（含 data 自定义属性，图片 src 以 asset:// 占位）防抖存入 IndexedDB，刷新后恢复并重建输出注册表
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { saveAs } from 'file-saver'
-import { Canvas, FabricImage, PencilBrush, Point, Rect, StaticCanvas, Text as FabricText, type FabricObject, type TMat2D } from 'fabric'
+import {
+  Canvas,
+  FabricImage,
+  InteractiveFabricObject,
+  PencilBrush,
+  Point,
+  Rect,
+  StaticCanvas,
+  Text as FabricText,
+  type FabricObject,
+  type TMat2D,
+} from 'fabric'
 import { SquarePencilBrush } from './SquarePencilBrush'
 import Icon from '@/components/icons/Icon.vue'
 import CropperModal from './CropperModal.vue'
 import type { CreativeOperation } from '@/api/creative'
+import type { CreativeCanvasGuide } from '@/composables/useCreativeStudio'
 import {
   LocalStoreQuotaError,
   loadAsset,
@@ -240,6 +224,20 @@ const PLACE_WRAP_X = 2200
 const PLACE_SCALE = 0.25
 // 图片 src 在场景快照中的占位协议，恢复时回 IndexedDB 取 blob
 const ASSET_PROTOCOL = 'asset://'
+// 选中框、控制点和框选区域的品牌青（primary-600），浅色和深色画布上都看得清
+const SELECTION_COLOR = '#12A7E8'
+const SELECTION_FILL = 'rgba(18, 167, 232, 0.08)'
+// 项目里只有创作台使用 fabric，直接改交互默认值；新建图片和快照恢复的图片都读取这组值。
+Object.assign(InteractiveFabricObject.ownDefaults, {
+  borderColor: SELECTION_COLOR,
+  borderScaleFactor: 1.5,
+  cornerColor: '#ffffff',
+  cornerStrokeColor: SELECTION_COLOR,
+  cornerStyle: 'circle',
+  cornerSize: 10,
+  transparentCorners: false,
+  padding: 0,
+})
 // mask 导出色；画布内使用不透明紫色笔迹，再通过统一图层透明度显示
 const MASK_COLOR = '#ffffff'
 const MASK_TINT = '#a855f7'
@@ -262,7 +260,6 @@ const RESOLUTION_TAG_OFFSET = 8
 const RESOLUTION_TAG_TEXT_STYLE = {
   fill: '#ffffff',
   fontSize: 11,
-  fontFamily: 'sans-serif',
   fontWeight: '500',
   originX: 'left' as const,
   originY: 'top' as const,
@@ -271,8 +268,8 @@ const RESOLUTION_TAG_TEXT_STYLE = {
 }
 const RESOLUTION_TAG_BACKGROUND_STYLE = {
   fill: 'rgba(8, 12, 20, 0.78)',
-  rx: 4,
-  ry: 4,
+  rx: 6,
+  ry: 6,
   originX: 'left' as const,
   originY: 'top' as const,
   selectable: false,
@@ -280,16 +277,34 @@ const RESOLUTION_TAG_BACKGROUND_STYLE = {
 }
 // 圆点网格的场景间距（px，缩放 1 时）
 const GRID_SPACING = 20
+// 细网格在屏幕上的最小点距（px）。细网格点距落在 [GRID_MIN_PITCH, 2 × GRID_MIN_PITCH) 区间。
+const GRID_MIN_PITCH = 12
 
-// 圆点网格锚定场景坐标：背景位置 = 视口平移分量，间距 = 场景间距 × 缩放系数；
-// 因此平移时网格与图片同步滑动，缩小变密、放大变稀疏，与画布缩放观感一致。
+// 圆点网格锚定场景坐标，平移时和图片同步滑动。
+// 场景间距按 2 的幂缩放，屏幕点距保持在固定区间：缩小到区间下限时步长翻倍，放大到上限时步长减半。
+// 网格分两层：粗网格点距是细网格的 2 倍，透明度固定。细网格随点距从下限增大到上限而淡入。
+// 跳级前后屏幕上可见的点相同，缩放过程中点阵密度连续变化。
 function syncDotGrid(): void {
   const el = containerRef.value
   if (!el || !canvas) return
   const vpt = canvas.viewportTransform
-  const spacing = GRID_SPACING * canvas.getZoom()
-  el.style.backgroundPosition = `${vpt[4]}px ${vpt[5]}px`
-  el.style.backgroundSize = `${spacing}px ${spacing}px`
+  const rawPitch = GRID_SPACING * canvas.getZoom()
+  const pitch = rawPitch * 2 ** Math.ceil(Math.log2(GRID_MIN_PITCH / rawPitch))
+  const progress = Math.min(1, Math.max(0, (pitch - GRID_MIN_PITCH) / GRID_MIN_PITCH))
+  // smoothstep 让细网格在区间两端淡入淡出得更平缓
+  const fineOpacity = progress * progress * (3 - 2 * progress)
+  const x = vpt[4]
+  const y = vpt[5]
+  el.style.setProperty('--grid-fine-opacity', fineOpacity.toFixed(3))
+  el.style.backgroundSize = `${pitch * 2}px ${pitch * 2}px`
+  // 渐变圆点位于图块中心，图块边长为 2 × pitch。
+  // 第一层是粗网格，圆点落在场景原点；后三层是细网格，分别补齐右侧、下方和右下的点。
+  el.style.backgroundPosition = [
+    `${x - pitch}px ${y - pitch}px`,
+    `${x}px ${y - pitch}px`,
+    `${x - pitch}px ${y}px`,
+    `${x}px ${y}px`,
+  ].join(', ')
   // 独立 mask 画布必须与主画布共享视口变换，保证平移和缩放时笔迹跟随图片
   if (maskCanvas) {
     maskCanvas.setViewportTransform([...vpt] as TMat2D)
@@ -348,10 +363,12 @@ function refreshResolutionTag(image: FabricImage | null): void {
     removeResolutionTag()
     return
   }
-  const label = `${resolution.width}x${resolution.height}`
+  const label = `${resolution.width} × ${resolution.height}`
   if (!resolutionTag || resolutionTag.image !== image || resolutionTag.text.text !== label) {
     removeResolutionTag()
-    const text = new FabricText(label, RESOLUTION_TAG_TEXT_STYLE)
+    // 字体跟随页面正文，canvas 文字不会继承 CSS 字体
+    const fontFamily = getComputedStyle(document.body).fontFamily || 'sans-serif'
+    const text = new FabricText(label, { ...RESOLUTION_TAG_TEXT_STYLE, fontFamily })
     const textWidth = text.width ?? 0
     const textHeight = text.height ?? 0
     const background = new Rect({
@@ -438,7 +455,7 @@ const selectedImage = shallowRef<FabricObject | null>(null)
 const selectedObjectCount = ref(0)
 // 当前是否有外部图片或历史输出悬停在画布上，用于显示拖放目标反馈
 const dropTargetActive = ref(false)
-// mask 锚定的图片对象：选中图片时设置，与 fabric 选中态解耦，避免画笔落笔自动丢弃选中后涂抹被中断
+// 选中图片时保存 mask 目标，画笔落笔清除 Fabric 选中态后仍向该图片涂抹。
 const inpaintAnchor = shallowRef<FabricObject | null>(null)
 // 手动暂停涂抹（移动视角 / 换选图片后再恢复）
 const paintSuspended = ref(false)
@@ -446,6 +463,10 @@ const paintSuspended = ref(false)
 const editRefs = shallowRef<FabricObject[]>([])
 // 框选工具开关：三种模式均可开启，空白拖拽绘制选框
 const boxSelectMode = ref(false)
+// 画布上的图片数量；父级据此在空画布时显示引导
+const imageCount = ref(0)
+// 首次场景恢复结束后为 true，恢复期间画布暂时是空的，父级不应显示空画布引导
+const sceneReady = ref(false)
 // 锚点描边对象（运行时辅助，涂抹期间标示目标图片）
 let anchorOutline: Rect | null = null
 // 编辑参考图描边对象表：图片对象 → 描边矩形（运行时辅助）
@@ -458,7 +479,7 @@ let canvas: Canvas | null = null
 let maskCanvas: StaticCanvas | null = null
 let resizeObserver: ResizeObserver | null = null
 let sceneSaveTimer: ReturnType<typeof setTimeout> | null = null
-// 恢复期间禁止保存 Fabric 的 clear/add 事件，避免异步恢复把快照写成空场景
+// 恢复场景期间跳过 clear/add 事件触发的保存，快照在恢复完成后更新。
 let sceneRestoreInProgress = false
 // 恢复代际用于使卸载或用户清空后的迟到恢复回调失效
 let sceneRestoreGeneration = 0
@@ -478,15 +499,15 @@ let dragDepth = 0
 let isPanning = false
 let lastClientX = 0
 let lastClientY = 0
-// 移动端双指手势状态；以开始时中点下的场景点为锚，避免缩放过程中画面漂移
+// 双指缩放以手势开始时中点下的场景点为固定锚点。
 let pinchGesture: PinchGesture | null = null
 // 平滑平移动画的 rAF 句柄
 let panAnimFrame: number | null = null
-// 图片原始 blob 的运行时缓存：assetKey → blob（生成时取源图，避免反复读 IndexedDB）
+// 按 assetKey 缓存图片原始 blob，生成时从内存读取源图。
 const runtimeBlobs = new Map<string, Blob>()
 // 上一个放置位置（场景坐标，right/bottom 为右缘 / 下缘）
 let lastPlaced: { right: number; top: number; bottom: number } | null = null
-// 多个异步输出共享同一画布时串行排布，避免同时计算到相同的上板位置
+// 异步输出按队列依次计算位置并放入画布。
 let outputPlacementQueue: Promise<void> = Promise.resolve()
 // mask 笔迹撤销栈（LIFO，上限见 MASK_UNDO_LIMIT）：记录笔迹新增与整体清除
 type MaskUndoEntry =
@@ -512,6 +533,9 @@ onMounted(() => {
     backgroundColor: '',
     // 默认关闭组选；点击框选工具后由交互同步逻辑开启
     selection: false,
+    selectionColor: SELECTION_FILL,
+    selectionBorderColor: SELECTION_COLOR,
+    selectionLineWidth: 1,
     defaultCursor: 'grab',
   })
   const maskElement = maskCanvasElRef.value
@@ -740,6 +764,7 @@ function bindCanvasEvents(): void {
     scheduleSceneSave()
   })
   canvas.on('object:added', () => {
+    syncImageCount()
     scheduleSceneSave()
   })
   canvas.on('object:modified', () => {
@@ -774,6 +799,7 @@ function bindCanvasEvents(): void {
     if (!getMaskPaths().length) {
       hasMaskStrokes.value = false
     }
+    syncImageCount()
     scheduleSceneSave()
   })
   canvas.on('selection:created', (event) => {
@@ -955,7 +981,7 @@ function onVisibilityChange(): void {
   if (document.visibilityState === 'hidden') flushSceneSave()
 }
 
-// 将 wheel 的像素、行、页三种单位统一成画布像素，避免鼠标滚轮平移过慢。
+// wheel 的像素、行和页单位统一换算成画布像素。
 function normalizeWheelDelta(delta: number, deltaMode: number, pageSize: number): number {
   if (!Number.isFinite(delta) || delta === 0) return 0
   if (deltaMode === WHEEL_DELTA_MODE_LINE) return delta * WHEEL_LINE_HEIGHT
@@ -1025,7 +1051,7 @@ function onKeyDown(event: KeyboardEvent): void {
   const selected = canvas.getActiveObjects()
   if (!selected.length) return
   event.preventDefault()
-  // ActiveSelection 只是选区包装对象，必须移除其中的实际图片对象，否则框选删除不会生效。
+  // ActiveSelection 包装了选区，删除时移除其中的图片对象。
   canvas.discardActiveObject()
   canvas.remove(...selected)
   canvas.requestRenderAll()
@@ -1037,6 +1063,19 @@ function onKeyDown(event: KeyboardEvent): void {
 const isInpaint = computed(() => props.operation === 'inpaint')
 // 图生图模式（未选中源图时展示引导胶囊）
 const isEdit = computed(() => props.operation === 'edit')
+
+// 当前操作缺少的画布输入，由输入框状态行显示对应引导文案
+const guideKey = computed<CreativeCanvasGuide | null>(() => {
+  if (isInpaint.value && !inpaintAnchor.value) return 'inpaintPick'
+  if (isEdit.value && !editRefs.value.length) return 'editPick'
+  if (painting.value && !hasMaskStrokes.value) return 'maskPaint'
+  return null
+})
+
+// 重新统计画布上的图片对象（不含描边、分辨率标记等辅助对象）
+function syncImageCount(): void {
+  imageCount.value = canvas ? canvas.getObjects().filter((object) => objectData(object).kind === 'image').length : 0
+}
 
 // 选中图片时登记为涂抹锚点（换选自动切换）；仅局部重绘模式下登记
 function onImageSelected(image: FabricObject | null): void {
@@ -1080,7 +1119,7 @@ function makeBrush(): PencilBrush {
   return brush
 }
 
-// 进入涂抹：锁定全部对象，仅落笔作画（锚点用独立描边标示，不依赖 fabric 选中态）
+// 进入涂抹时锁定全部对象，启用画笔，用独立描边标示锚点。
 function enterPainting(): void {
   if (!canvas || painting.value || !isInpaint.value || !inpaintAnchor.value) return
   painting.value = true
@@ -1106,7 +1145,7 @@ function exitPainting(): void {
   canvas.requestRenderAll()
 }
 
-// 锚点描边：涂抹期间在目标图片外围画一圈青色虚线，避免"在涂哪张图"失焦
+// 涂抹时用青色虚线标出目标图片。
 function updateAnchorOutline(): void {
   const anchor = inpaintAnchor.value
   if (!canvas || !anchor || !painting.value) {
@@ -1116,7 +1155,7 @@ function updateAnchorOutline(): void {
   if (!anchorOutline) {
     anchorOutline = new Rect({
       ...ANCHOR_OUTLINE_STYLE,
-      // 图片使用左上角定位，描边也必须使用相同原点，避免按默认中心原点产生半尺寸偏移。
+      // 描边与图片共用左上角原点，中心原点会产生半个尺寸的偏移。
       originX: 'left',
       originY: 'top',
       selectable: false,
@@ -1151,7 +1190,7 @@ function refreshMaskClip(): void {
     top: vp.top,
     width: vp.width,
     height: vp.height,
-    // getBoundingRect 给出包围盒左上角；显式使用左上原点，避免 Fabric 默认中心原点造成半尺寸偏移
+    // getBoundingRect 返回左上角坐标，此处以左上角为原点定位。
     originX: 'left',
     originY: 'top',
   })
@@ -1199,7 +1238,7 @@ watch(isEdit, (edit) => {
   if (!edit) {
     editRefs.value = []
   } else if (canvas) {
-    // 切入 edit 时沿用其它模式下已经框选的对象，避免必须重新拖一次选框
+    // 切入 edit 时继续使用其他模式下已框选的对象。
     syncEditRefFromSelection(canvas.getActiveObjects())
   }
   syncCanvasSelection()
@@ -1237,7 +1276,7 @@ function refreshRefOutlines(): void {
 
 // 描边矩形对齐对象的绝对包围盒；ActiveSelection 中不能直接使用对象的 left/top 组内坐标
 function syncOutlineToObject(rect: Rect, object: FabricObject): void {
-  // ActiveSelection 会改变对象的父级，先刷新角点缓存，避免沿用入组前的场景坐标
+  // ActiveSelection 改变对象父级后，刷新角点缓存以取得当前场景坐标。
   object.setCoords()
   const bounds = object.getBoundingRect()
   rect.set({ left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height, angle: 0 })
@@ -1489,7 +1528,7 @@ async function placeOutput(asset: { blob: Blob; runId: string; outputIndex: numb
   await placement
 }
 
-// 历史输出拖到画布时使用指定中心点，但仍串入输出队列，避免与自动收割同时修改 Fabric 场景。
+// 历史输出按指定中心点放置，与自动生成的输出共用队列，依次修改 Fabric 场景。
 async function placeOutputAt(
   asset: { blob: Blob; runId: string; outputIndex: number },
   center: { x: number; y: number },
@@ -1530,7 +1569,7 @@ async function placeOutputNow(
       panToScenePoint({ x: position.x + placedWidth / 2, y: position.y + placedHeight / 2 })
     }
     scheduleSceneSave()
-    // 图片完成上板后立即落一份快照，避免用户在防抖窗口内刷新导致场景丢失。
+    // 图片放入画布后立即保存快照，用户随后刷新时可恢复该场景。
     flushSceneSave()
   } catch (error) {
     console.error('Failed to place creative output:', error)
@@ -1547,7 +1586,7 @@ async function addUploadedImageAt(blob: Blob, center: { x: number; y: number }):
   try {
     await saveAsset({ key: assetKey, kind: 'source', blob, createdAt: Date.now() })
   } catch (error) {
-    // 本地保存失败（多为配额不足）：不上板，避免画出无法恢复的场景
+    // 本地保存失败时终止放置，配额不足时提示用户。
     if (error instanceof LocalStoreQuotaError) {
       emit('error', t('creative.error.quotaExceeded'))
     } else {
@@ -1593,7 +1632,7 @@ async function addDroppedFiles(files: File[], center: { x: number; y: number }):
   }
 }
 
-// 历史缩略图只传本地 key；实际图片从当前浏览器 IndexedDB 读取，不触发网络请求。
+// 历史缩略图传递本地 key，图片从当前浏览器的 IndexedDB 读取。
 async function importDroppedOutput(
   payload: { runId: string; outputIndex: number },
   center: { x: number; y: number },
@@ -1737,7 +1776,7 @@ async function downloadSelected(): Promise<void> {
 
 function resetCanvas(): void {
   if (!canvas) return
-  // 用户明确清空画布时取消尚未完成的旧快照恢复，避免清空后旧对象迟到复活。
+  // 清空画布时取消尚未完成的快照恢复，迟到的恢复结果随之失效。
   sceneRestoreGeneration++
   sceneRestoreInProgress = false
   stopPanAnim()
@@ -1762,9 +1801,11 @@ function resetCanvas(): void {
   runtimeBlobs.clear()
   selectedImage.value = null
   selectedObjectCount.value = 0
+  syncImageCount()
+  sceneReady.value = true
   canvas.requestRenderAll()
   scheduleSceneSave()
-  // 清空是用户明确操作，立即写入空场景，避免旧快照在短暂防抖期间复活。
+  // 清空操作立即保存空场景快照。
   flushSceneSave()
 }
 
@@ -1895,6 +1936,8 @@ async function restoreScene(generation: number): Promise<void> {
       // 恢复过程本身触发的 Fabric 事件不属于用户变更。
       sceneDirty = false
     }
+    syncImageCount()
+    sceneReady.value = true
   }
 }
 
@@ -1930,46 +1973,69 @@ defineExpose({
   getMaskBlob,
   resetCanvas,
   clearMask,
+  // 打开系统文件选择框，空画布引导的上传按钮调用
+  openFilePicker: () => fileInputRef.value?.click(),
   // 是否已有 mask 笔迹
   hasMaskStrokes,
+  guideKey,
+  imageCount,
+  sceneReady,
 })
 </script>
 
 <style scoped>
-/* 深色圆点网格：浅色主题用暗点，dark 类下用亮点，画布背景透明透出 */
+/* 圆点网格：浅色主题用暗点，dark 类下用亮点，画布背景透明透出；点的透明度压低，不和图片抢视线。
+   第一层是粗网格，后三层是细网格，图块尺寸、位置和 --grid-fine-opacity 由 syncDotGrid 写入。
+   默认值对应缩放 1 时的网格，供脚本同步前的首帧使用。
+   圆点从 0.55px 开始渐隐到 1.25px，边缘带抗锯齿，高分屏上是干净的小圆点。 */
 .dot-grid {
   /* 禁止浏览器接管双指手势，交由画布实现缩放与平移。 */
   touch-action: none;
-  background-image: radial-gradient(circle, rgb(15 23 42 / 0.12) 1px, transparent 1px);
-  background-size: 20px 20px;
+  --grid-fine-opacity: 0.74;
+  --grid-dot-alpha: 0.1;
+  --grid-dot: rgb(15 23 42 / var(--grid-dot-alpha));
+  --grid-dot-fine: rgb(15 23 42 / calc(var(--grid-dot-alpha) * var(--grid-fine-opacity)));
+  background-image:
+    radial-gradient(circle, var(--grid-dot) 0.55px, transparent 1.25px),
+    radial-gradient(circle, var(--grid-dot-fine) 0.55px, transparent 1.25px),
+    radial-gradient(circle, var(--grid-dot-fine) 0.55px, transparent 1.25px),
+    radial-gradient(circle, var(--grid-dot-fine) 0.55px, transparent 1.25px);
+  background-size: 40px 40px;
+  background-position:
+    -20px -20px,
+    0 -20px,
+    -20px 0,
+    0 0;
 }
 
 /* 拖放期间给画布边缘提供稳定反馈，不改变图片与 Fabric 对象尺寸。 */
 .drop-target-active {
-  box-shadow: inset 0 0 0 2px rgb(124 58 237 / 0.45);
+  box-shadow: inset 0 0 0 2px rgb(0 210 255 / 0.45);
 }
 
 .dark .dot-grid {
-  background-image: radial-gradient(circle, rgb(255 255 255 / 0.14) 1px, transparent 1px);
+  --grid-dot-alpha: 0.11;
+  --grid-dot: rgb(255 255 255 / var(--grid-dot-alpha));
+  --grid-dot-fine: rgb(255 255 255 / calc(var(--grid-dot-alpha) * var(--grid-fine-opacity)));
 }
 
-/* mask 独立画布只展示，不拦截主画布的指针事件；整层透明度避免笔迹重叠变深 */
+/* 胶囊工具条里的按钮用圆形，悬停底色和外壳弧线同心 */
+/* 工具条在历史侧栏左侧的区域居中，--creative-history-reserve 由创作台页面在侧栏展开时设置 */
+.canvas-toolbar {
+  left: calc((100% - var(--creative-history-reserve, 0px)) / 2);
+  transition: left var(--motion-layout) var(--motion-ease);
+}
+
+.canvas-toolbar .canvas-tool-btn {
+  border-radius: 9999px;
+}
+
+/* mask 画布让指针事件穿透至主画布，透明度应用于整层，使重叠笔迹保持同样的深浅。 */
 .mask-overlay {
-  @apply pointer-events-none absolute inset-0 z-[1];
+  @apply pointer-events-none absolute inset-0 z-[1]; /* check-ui-allow: 画布内局部堆叠 */
 }
 
-.canvas-tool-btn {
-  @apply inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-600 transition-colors;
-  @apply hover:bg-gray-100 hover:text-gray-900;
-  @apply disabled:cursor-not-allowed disabled:opacity-40;
-  @apply dark:text-gray-300 dark:hover:bg-dark-700 dark:hover:text-gray-100;
-}
-
-.canvas-tool-btn-active {
-  @apply bg-primary-600/10 text-primary-700 dark:text-primary-300;
-}
-
-/* 桌面端让新增画笔组带动工具条平滑扩展；窄屏保留原有逐项换行，并淡入新增控件。 */
+/* 画笔组出现时，桌面工具条平滑扩展。窄屏逐项换行，控件淡入。 */
 .canvas-toolbar-extension {
   display: flex;
   min-width: 0;
@@ -1984,10 +2050,10 @@ defineExpose({
 .canvas-toolbar-extension-enter-active,
 .canvas-toolbar-extension-leave-active {
   transition:
-    max-width 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    max-height 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 280ms ease,
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    max-width var(--motion-layout) var(--motion-ease),
+    max-height var(--motion-layout) var(--motion-ease),
+    opacity var(--motion-layout) var(--motion-ease),
+    transform var(--motion-layout) var(--motion-ease);
   will-change: max-width, max-height, opacity, transform;
 }
 
@@ -2007,8 +2073,8 @@ defineExpose({
   .canvas-toolbar-extension-enter-active > *,
   .canvas-toolbar-extension-leave-active > * {
     transition:
-      opacity 160ms ease,
-      transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      opacity var(--motion-fast) var(--motion-ease),
+      transform var(--motion-layout) var(--motion-ease);
   }
 
   .canvas-toolbar-extension-enter-from > *,
@@ -2018,8 +2084,8 @@ defineExpose({
   }
 }
 
-/* 画笔粗细滑块自定义配色：accent-color 对未填充轨道的着色在浅色模式下过深；
-   浅色模式用浅灰轨道 + 品牌青滑块，深色模式用暗色轨道（配色对齐项目 dark-700） */
+/* 画笔粗细滑块自定义配色：accent-color 对未填充轨道的着色在浅色模式下过深。
+   轨道 4px，浅色 gray-200、深色 dark-700；滑块 16px，用 primary-600。 */
 .brush-size {
   -webkit-appearance: none;
   appearance: none;
@@ -2027,34 +2093,34 @@ defineExpose({
 }
 
 .brush-size::-webkit-slider-runnable-track {
-  height: 6px;
+  height: 4px;
   border-radius: 9999px;
-  background: rgb(209 213 219);
+  background: rgb(229 231 235);
 }
 
 .dark .brush-size::-webkit-slider-runnable-track {
-  background: rgb(41 41 46);
+  background: rgb(39 39 42);
 }
 
 .brush-size::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  margin-top: -5px;
+  margin-top: -6px;
   height: 16px;
   width: 16px;
   border: none;
   border-radius: 9999px;
-  background: rgb(0 210 255);
+  background: rgb(18 167 232);
 }
 
 .brush-size::-moz-range-track {
-  height: 6px;
+  height: 4px;
   border-radius: 9999px;
-  background: rgb(209 213 219);
+  background: rgb(229 231 235);
 }
 
 .dark .brush-size::-moz-range-track {
-  background: rgb(41 41 46);
+  background: rgb(39 39 42);
 }
 
 .brush-size::-moz-range-thumb {
@@ -2062,7 +2128,7 @@ defineExpose({
   width: 16px;
   border: none;
   border-radius: 9999px;
-  background: rgb(0 210 255);
+  background: rgb(18 167 232);
 }
 
 @media (prefers-reduced-motion: reduce) {

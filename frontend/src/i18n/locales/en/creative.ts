@@ -13,7 +13,7 @@ export default {
       quality: 'Quality',
       background: 'Background',
       thinkingLevel: 'Thinking level',
-      estimatedCost: '{cost}',
+      estimatedCost: '{cost} / image',
       uploadSource: 'Upload image',
       promptPlaceholder: 'Describe the image you want to create...',
       // 模型目录为空时的空态提示：区分功能被管理员关闭与分组未配置图片生成。
@@ -27,6 +27,26 @@ export default {
       operation: 'Operation',
       selectModel: 'Select a model',
       selectModelFirst: 'Select a model first.',
+      autoRatio: 'Auto ratio',
+    },
+    empty: {
+      title: 'Start with a description',
+      description: 'Type a prompt below to generate an image, or upload one to edit or inpaint it.',
+      upload: 'Upload image',
+      examples: {
+        poster: {
+          label: 'Retro travel poster',
+          prompt: 'A 1970s retro travel poster of a seaside town at sunset, warm orange tones, grainy paper texture, large sans-serif title',
+        },
+        product: {
+          label: 'Product shot',
+          prompt: 'Studio product shot of a frosted glass perfume bottle on a light gray background, soft side lighting, subtle reflections, simple composition',
+        },
+        illustration: {
+          label: 'Flat illustration',
+          prompt: 'An orange cat reading a book by the window, flat illustration style, muted colors, indoor plants, afternoon sunlight',
+        },
+      },
     },
     operations: {
       generate: 'Generate',
@@ -83,24 +103,39 @@ export default {
       // 图生图未选择参考图时的引导（点击单选，或直接拖拽框选多张）
       editPickHint: 'Tap an image as reference, or drag a box to select multiple images',
       // 涂抹开始前的引导：紫色笔迹即重绘区域
-      maskPaintHint: 'Paint the purple area to redraw; it becomes the mask on export',
+      maskPaintHint: 'Paint over the area to redraw. The purple strokes are sent as the mask.',
     },
     result: {
       actualCost: 'Actual cost: {cost}',
       missing: 'Missing',
     },
     history: {
+      noOutputs: "No output images",
       title: 'History',
       elapsed: 'Elapsed {time}',
       toggle: 'Toggle run history',
       empty: 'No creative runs yet.',
       importToCanvas: 'Send to canvas',
       download: 'Download',
+      copyPrompt: 'Copy prompt',
+      promptCopied: 'Prompt copied',
+      reuseParams: 'Use in composer',
+      // 提示词保存在提交任务的浏览器中
+      promptUnavailable: 'This browser has no prompt saved for this run.',
+      // 侧栏参数标签使用短名称
+      params: {
+        group: 'Group',
+        size: 'Size',
+        ratio: 'Ratio',
+        thinking: 'Thinking',
+        references: 'References',
+        count: 'Images',
+      },
       clearData: 'Clear local creative data',
       clearSuccess: 'Local creative data cleared.',
       confirmClearTitle: 'Clear local creative data?',
       confirmClearMessage:
-        'This permanently deletes locally stored source images, masks, results, canvas scenes and creative drafts, and resets this browser workspace. Older history will be hidden from this browser (task metadata remains on the server), and new runs will use a new workspace. Images already generated cannot be recovered. This does not affect your account balance.',
+        'This permanently deletes locally stored source images, masks, results, canvas scenes, creative drafts and run prompts, and resets this browser workspace. Older history will be hidden from this browser (task metadata remains on the server), and new runs will use a new workspace. Images already generated cannot be recovered. Your account balance stays the same.',
     },
     status: {
       queued: 'Queued',

@@ -1,4 +1,3 @@
-// Package provider contains concrete payment provider implementations.
 package provider
 
 import (
@@ -9,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"sort"
@@ -46,8 +46,30 @@ type easyPayCustomMethod struct {
 	DisplayName  string `json:"displayName"`
 }
 
+type easyPayQueryData struct {
+	TradeStatus *string `json:"trade_status"`
+	Status      *int    `json:"status"`
+	Money       *string `json:"money"`
+	TradeNo     *string `json:"trade_no"`
+}
+
+type easyPayQueryResponse struct {
+	Code        int              `json:"code"`
+	Msg         string           `json:"msg"`
+	TradeStatus *string          `json:"trade_status"`
+	Status      *int             `json:"status"`
+	Money       *string          `json:"money"`
+	TradeNo     *string          `json:"trade_no"`
+	Data        easyPayQueryData `json:"data"`
+}
+
+type easyPayRefundAttempt struct {
+	params   map[string]string
+	refundID string
+}
+
 // NewEasyPay creates a new EasyPay provider.
-// config keys: pid, pkey, apiBase, notifyUrl, returnUrl, cid, cidAlipay, cidWxpay
+// config keys: pid, pkey, apiBase, notifyUrl, returnUrl, cid, cidAlipay, cidWxpay.
 func NewEasyPay(instanceID string, config map[string]string) (*EasyPay, error) {
 	for _, k := range []string{"pid", "pkey", "apiBase", "notifyUrl", "returnUrl"} {
 		if strings.TrimSpace(config[k]) == "" {
@@ -55,9 +77,7 @@ func NewEasyPay(instanceID string, config map[string]string) (*EasyPay, error) {
 		}
 	}
 	cfg := make(map[string]string, len(config))
-	for k, v := range config {
-		cfg[k] = v
-	}
+	maps.Copy(cfg, config)
 	cfg["apiBase"] = normalizeEasyPayAPIBase(cfg["apiBase"])
 	return &EasyPay{
 		instanceID: instanceID,
@@ -300,23 +320,6 @@ func (e *EasyPay) upstreamPaymentType(paymentType string) string {
 	return paymentType
 }
 
-type easyPayQueryData struct {
-	TradeStatus *string `json:"trade_status"`
-	Status      *int    `json:"status"`
-	Money       *string `json:"money"`
-	TradeNo     *string `json:"trade_no"`
-}
-
-type easyPayQueryResponse struct {
-	Code        int              `json:"code"`
-	Msg         string           `json:"msg"`
-	TradeStatus *string          `json:"trade_status"`
-	Status      *int             `json:"status"`
-	Money       *string          `json:"money"`
-	TradeNo     *string          `json:"trade_no"`
-	Data        easyPayQueryData `json:"data"`
-}
-
 func (e *EasyPay) QueryOrder(ctx context.Context, tradeNo string) (*payment.QueryOrderResponse, error) {
 	params := map[string]string{
 		"act": "order", "pid": e.config["pid"],
@@ -394,15 +397,46 @@ func parseEasyPayQueryResponse(statusCode int, body []byte, fallbackTradeNo stri
 	}, nil
 }
 
+// VerifyNotification 检查易支付通知字段和签名后解析支付结果。
+// @project-doc docs/domains/payments_and_entitlements.md#callback_security
 func (e *EasyPay) VerifyNotification(_ context.Context, rawBody string, _ map[string]string) (*payment.PaymentNotification, error) {
 	values, err := url.ParseQuery(rawBody)
 	if err != nil {
 		return nil, fmt.Errorf("parse notify: %w", err)
 	}
-	// url.ParseQuery already decodes values — no additional decode needed.
-	params := make(map[string]string)
-	for k := range values {
-		params[k] = values.Get(k)
+	// 易支付签名直接拼接参数值，验签前需要检查字段名和结构化字段的内容。
+	params := make(map[string]string, len(values))
+	for key, entries := range values {
+		switch key {
+		case "pid", "trade_no", "out_trade_no", "type", "name", "money", "trade_status", "param", "sign", "sign_type":
+		default:
+			return nil, fmt.Errorf("unexpected notify param: %s", key)
+		}
+		// 每个字段对应一个值，重复字段会让不同处理步骤读取到不同内容。
+		if len(entries) != 1 {
+			return nil, fmt.Errorf("duplicate notify param: %s", key)
+		}
+		params[key] = entries[0]
+	}
+	// 商品名和扩展参数允许自由文本，订单标识等字段需要独立于参数分隔符。
+	for _, key := range []string{"pid", "trade_no", "out_trade_no", "type", "money", "trade_status"} {
+		value := params[key]
+		if value == "" {
+			return nil, fmt.Errorf("missing notify param: %s", key)
+		}
+		if strings.ContainsAny(value, "&=\x00\r\n") || strings.TrimSpace(value) != value {
+			return nil, fmt.Errorf("invalid notify param: %s", key)
+		}
+	}
+	if !payment.ConfigEasyPayCustomMethodCodePattern.MatchString(params["type"]) {
+		return nil, fmt.Errorf("invalid notify param: type")
+	}
+	if params["pid"] != strings.TrimSpace(e.config["pid"]) {
+		return nil, fmt.Errorf("easypay notify pid mismatch")
+	}
+	amount, err := strconv.ParseFloat(params["money"], 64)
+	if err != nil || !payment.IsValidProviderAmount(amount) {
+		return nil, fmt.Errorf("invalid notify param: money")
 	}
 	sign := params["sign"]
 	if sign == "" {
@@ -415,18 +449,9 @@ func (e *EasyPay) VerifyNotification(_ context.Context, rawBody string, _ map[st
 	if params["trade_status"] == tradeStatusSuccess {
 		status = payment.ProviderStatusSuccess
 	}
-	amount, _ := strconv.ParseFloat(params["money"], 64)
-
-	metadata := e.MerchantIdentityMetadata()
-	if pid := strings.TrimSpace(params["pid"]); pid != "" {
-		if metadata == nil {
-			metadata = map[string]string{}
-		}
-		metadata["pid"] = pid
-	}
 	return &payment.PaymentNotification{
 		TradeNo: params["trade_no"], OrderID: params["out_trade_no"],
-		Amount: amount, Status: status, RawData: rawBody, Metadata: metadata,
+		Amount: amount, Status: status, RawData: rawBody, Metadata: e.MerchantIdentityMetadata(),
 	}, nil
 }
 
@@ -455,11 +480,6 @@ func (e *EasyPay) Refund(ctx context.Context, req payment.RefundRequest) (*payme
 	return nil, firstErr
 }
 
-type easyPayRefundAttempt struct {
-	params   map[string]string
-	refundID string
-}
-
 func (e *EasyPay) refundAttempts(req payment.RefundRequest) []easyPayRefundAttempt {
 	base := map[string]string{
 		"pid": e.config["pid"], "key": e.config["pkey"], "money": req.Amount,
@@ -480,9 +500,7 @@ func (e *EasyPay) refundAttempts(req payment.RefundRequest) []easyPayRefundAttem
 
 func cloneStringMap(in map[string]string) map[string]string {
 	out := make(map[string]string, len(in))
-	for k, v := range in {
-		out[k] = v
-	}
+	maps.Copy(out, in)
 	return out
 }
 
@@ -551,7 +569,7 @@ func summarizeEasyPayResponse(body []byte) string {
 	}
 	if len(summary) > maxEasypayErrorSummary {
 		truncated := summary[:maxEasypayErrorSummary]
-		for len(truncated) > 0 && !utf8.ValidString(truncated) {
+		for truncated != "" && !utf8.ValidString(truncated) {
 			truncated = truncated[:len(truncated)-1]
 		}
 		return truncated + "..."

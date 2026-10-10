@@ -1,7 +1,8 @@
 /**
- * 创作台核心状态机
- * 职责：模型目录、参数选择与持久恢复、创建 run（幂等重试）、轮询收割输出、历史关联本地素材、画布桥接。
- * 源图 / mask 不再经状态机管理：由视图在点击生成时从画布收集（选中的图片 + 画笔 mask）。
+ * 创作台任务与素材状态
+ * 管理模型目录和参数选择，保存并恢复参数，创建 run（支持幂等重试）。
+ * 轮询任务输出，将历史记录关联到本地素材和提交参数，并调用视图提供的画布操作。
+ * 点击生成时，视图从画布收集源图和 mask（选中的图片与画笔 mask）。
  * 轮询定时器在 composable 内注册 onBeforeUnmount 清理。
  */
 
@@ -28,12 +29,15 @@ import {
   clearAll,
   getCreativeWorkspaceId,
   listAssets,
+  loadRunParamsMap,
   loadSetting,
   outputAssetKey,
   rotateCreativeWorkspaceId,
   saveAsset,
+  saveRunParams,
   saveSetting,
   type LocalAsset,
+  type LocalRunParams,
 } from '@/utils/creativeLocalStore'
 
 // 生成参数来源：视图在点击生成时从画布收集（选中的源图 + 画笔 mask）
@@ -68,17 +72,21 @@ function truncatePrompt(value: string, maxChars = DEFAULT_CREATIVE_CAPABILITIES.
   return Array.from(value).slice(0, maxChars).join('')
 }
 
-// 所有进行中任务共享一次列表轮询；生图通常耗时 1–3 分钟，无需前置快速轮询。
+// 所有进行中任务共享一次列表轮询，生图通常耗时 1 到 3 分钟。
 const POLL_INTERVAL = 3000
 
 // 画布桥接：视图注册后，收割成功的输出自动放上画布，历史里的输出可一键导入画布
 export interface CreativeCanvasBridge {
   // 收割成功（save + ack 后）把输出图片放到画布
-  // 返回 Promise 时，收割流程会等待当前图片完成上板再处理下一张，避免并发争用画布位置。
+  // 返回 Promise 时，等待当前图片放上画布后再处理下一张，按顺序分配画布位置。
   placeOutput(asset: { blob: Blob; runId: string; outputIndex: number }): void | Promise<void>
   // 把历史里的本地输出素材放到画布（与自动上板同一入口）
   importToCanvas(blob: Blob, runId: string, outputIndex: number): void | Promise<void>
 }
+
+// 画布上当前操作缺少的输入：局部重绘未选图、图生图未选参考图、局部重绘尚未涂抹。
+// 画布计算这个值，输入框状态行按它显示引导文案。
+export type CreativeCanvasGuide = 'inpaintPick' | 'editPick' | 'maskPaint'
 
 // group + model 合成选项 key
 export function creativeOptionKey(option: Pick<CreativeModelOption, 'group_id' | 'model'>): string {
@@ -112,6 +120,8 @@ export function useCreativeStudio() {
   const missingOutputKeys = ref<Set<string>>(new Set())
   // 本地输出素材索引：outputAssetKey → asset
   const outputAssetMap = ref<Map<string, LocalAsset>>(new Map())
+  // 本地任务参数索引：runId → 提交时的提示词和参数
+  const runParamsMap = ref<Map<string, LocalRunParams>>(new Map())
   // 当前表单提交意图的幂等键：失败后重试复用，成功后重置
   const activeIdempotencyKey = ref('')
   // 画布桥接实例（视图在挂载时注册，卸载时可传 null 解绑）
@@ -119,7 +129,7 @@ export function useCreativeStudio() {
   // 浏览器工作区代际：清空或其它标签页旋转工作区后，旧异步请求不得回写状态。
   let workspaceGeneration = 0
   let workspaceId: string | null = null
-  // 设置恢复完成前不写入默认值，避免异步恢复把旧记录覆盖掉
+  // 设置恢复完成后才写入默认值，已有记录先从存储恢复。
   let settingsHydrated = false
   let settingsSaveTimer: ReturnType<typeof setTimeout> | null = null
   let settingsRevision = 0
@@ -127,13 +137,14 @@ export function useCreativeStudio() {
   // 设置写入串行化，保证快速输入时最后一次快照不会被旧写入覆盖
   let settingsWriteChain: Promise<void> = Promise.resolve()
 
-  // 丢弃当前工作区的页面状态与轮询，避免本地身份不可用时继续展示旧历史。
+  // 本地身份不可用时，清除当前工作区的页面状态并停止轮询。
   function resetWorkspaceState(): void {
     stopPolling()
     clearPollingTimer()
     currentRun.value = null
     runHistory.value = []
     outputAssetMap.value = new Map()
+    runParamsMap.value = new Map()
     missingOutputKeys.value = new Set()
     activeIdempotencyKey.value = ''
   }
@@ -159,7 +170,7 @@ export function useCreativeStudio() {
 
   const maxReferenceImages = computed(() => Math.max(1, selectedOption.value?.max_reference_images ?? 1))
 
-  // 估算费用直接使用模型目录返回的档位价格，避免创作台与模型广场价格口径不一致。
+  // 估算费用使用模型目录返回的档位价格，与模型广场相同。
   const estimatedCost = computed(() => {
     const option = selectedOption.value
     if (!option) return null
@@ -289,7 +300,7 @@ export function useCreativeStudio() {
     }
   }
 
-  // 设置变化防抖持久化，避免提示词逐字输入产生大量 IndexedDB 事务
+  // 设置变化后防抖保存，将连续输入提示词产生的 IndexedDB 写入合并。
   function scheduleSelectionSettingsSave(): void {
     if (!settingsHydrated) return
     settingsDirty = true
@@ -343,7 +354,7 @@ export function useCreativeStudio() {
     const next = getCreativeWorkspaceId()
     if (workspaceId && workspaceId !== next) {
       workspaceGeneration++
-      // 工作区变化会让进行中的历史请求失效，避免旧浏览器列表覆盖新工作区状态。
+      // 工作区变化时使进行中的历史请求失效，以新工作区的查询结果更新状态。
       historyRefreshGeneration++
       resetWorkspaceState()
     }
@@ -399,6 +410,41 @@ export function useCreativeStudio() {
       console.error('Failed to import creative output to canvas:', e)
       return false
     }
+  }
+
+  // ==================== 任务参数 ====================
+
+  // 记录任务提交时的提示词和参数，供历史记录展示和填回输入框。
+  // 写入失败时记日志，任务照常提交。
+  async function rememberRunParams(params: LocalRunParams): Promise<void> {
+    const nextMap = new Map(runParamsMap.value)
+    nextMap.set(params.runId, params)
+    runParamsMap.value = nextMap
+    try {
+      await saveRunParams(params)
+    } catch (e) {
+      console.error(`Failed to save creative run params ${params.runId}:`, e)
+    }
+  }
+
+  // 把历史任务的模型、参数和提示词填回输入框；模型已经下线时保留当前模型。
+  // 本地没有这次任务的参数记录时返回 false。
+  function applyRunParams(runId: string): boolean {
+    const params = runParamsMap.value.get(runId)
+    if (!params) return false
+    if (models.value.some((m) => creativeOptionKey(m) === params.optionKey)) {
+      selectedOptionKey.value = params.optionKey
+    }
+    operation.value = params.operation
+    imageSize.value = params.imageSize
+    aspectRatio.value = params.aspectRatio
+    quality.value = params.quality
+    background.value = params.background
+    thinkingLevel.value = params.thinkingLevel
+    prompt.value = truncatePrompt(params.prompt, capabilities.value.max_prompt_chars)
+    // 模型能力可能已经变化，超出范围的参数回到模型默认值
+    normalizeSelection()
+    return true
   }
 
   // ==================== 创建 run ====================
@@ -479,10 +525,25 @@ export function useCreativeStudio() {
         form.append('mask', exported.maskBlob, 'mask.png')
       }
 
+      // 请求期间用户可能继续编辑输入框，参数快照在发请求前取
+      const submitted: Omit<LocalRunParams, 'runId' | 'createdAt'> = {
+        optionKey: creativeOptionKey(option),
+        groupName: option.group_name,
+        operation: operation.value,
+        prompt: prompt.value,
+        imageSize: imageSize.value,
+        aspectRatio: aspectRatio.value,
+        quality: quality.value,
+        background: background.value,
+        thinkingLevel: thinkingLevel.value,
+        referenceCount: exported.sourceBlobs.length,
+      }
+
       const run = await createCreativeRun(form, requestWorkspaceId, activeIdempotencyKey.value)
       // 提交成功，重置幂等键；失败重试时保留
       activeIdempotencyKey.value = ''
       if (!isWorkspaceCurrent(requestWorkspaceId, requestGeneration)) return true
+      void rememberRunParams({ ...submitted, runId: run.id, createdAt: Date.now() })
       currentRun.value = run
       upsertRunInHistory(run)
       startPolling(run.id, { placeOnCanvas: true })
@@ -505,9 +566,9 @@ export function useCreativeStudio() {
   // 只记录需要追踪的 run 与上板意图，实际状态由同一次列表请求批量同步。
   const pollStates = new Map<string, PollState>()
   let pollTimer: ReturnType<typeof setTimeout> | null = null
-  // 所有收割流程共用一个队列，避免多个任务同时完成时重复下载或覆盖本地索引。
+  // 所有输出收集流程共用队列，按顺序下载并更新本地索引。
   let harvestQueue: Promise<void> = Promise.resolve()
-  // 历史刷新采用最新请求胜出，避免旧请求覆盖较新的任务与本地素材索引。
+  // 历史刷新使用最新请求的结果更新任务与本地素材索引。
   let historyRefreshGeneration = 0
 
   function updatePollingState(): void {
@@ -548,9 +609,9 @@ export function useCreativeStudio() {
   }
 
   interface HarvestOptions {
-    // 当前任务完成时自动放上画布；历史恢复只保存本地，不重复上板。
+    // 当前任务完成时自动放上画布，历史恢复时保存到本地。
     placeOnCanvas?: boolean
-    // 历史刷新传入工作副本，避免旧请求直接覆盖当前索引。
+    // 历史刷新在工作副本中整理数据，请求完成后再合并索引。
     assets?: Map<string, LocalAsset>
     missing?: Set<string>
     isCurrent?: () => boolean
@@ -645,7 +706,7 @@ export function useCreativeStudio() {
         }
         missing.delete(key)
       } catch (e) {
-        // 单个输出 transient 取回或本地保存失败只标记 missing，不中断其它输出。
+        // 单个输出 transient 取回或本地保存失败时标记 missing，然后继续处理其它输出。
         console.error(`Failed to harvest creative output ${key}:`, e)
         if (e instanceof LocalStoreQuotaError) {
           error.value = t('creative.error.quotaExceeded')
@@ -654,7 +715,7 @@ export function useCreativeStudio() {
       }
     }
     if (!options.assets) {
-      // 合并而非直接替换，避免并发收割时后完成的任务覆盖先完成任务的本地索引。
+      // 合并本地索引，使并发任务收集到的素材都能保存。
       const mergedAssets = new Map(outputAssetMap.value)
       for (const [key, asset] of assets) mergedAssets.set(key, asset)
       outputAssetMap.value = mergedAssets
@@ -683,13 +744,11 @@ export function useCreativeStudio() {
     clearPollingTimer()
     const generation = ++historyRefreshGeneration
     loadingHistory.value = true
-    let requestWorkspaceId = ''
-    let requestWorkspaceGeneration = 0
     try {
-      requestWorkspaceId = readWorkspaceId()
-      requestWorkspaceGeneration = workspaceGeneration
+      const requestWorkspaceId = readWorkspaceId()
+      const requestWorkspaceGeneration = workspaceGeneration
       const page = await getCreativeRuns(requestWorkspaceId, 1, 20)
-      // 活动接口覆盖全部 queued/running/settlement 状态，避免历史页只取最近 20 条导致任务失联。
+      // 活动接口返回全部 queued/running/settlement 任务，历史页的最近 20 条记录可能缺少仍在进行的任务。
       // 旧版测试替身或旧后端没有该接口时仍保留历史接口行为。
       const activeByID = new Map<string, CreativeRun>()
       let activeFetchComplete = false
@@ -761,7 +820,15 @@ export function useCreativeStudio() {
       // 只需输出素材索引（missing 判定用）；源图 / mask 素材已由画布自行管理
       const outputs = await listAssets('output')
       const map = new Map(outputs.map((a) => [a.key, a]))
+      const storedRunParams = await loadStoredRunParams()
       if (generation !== historyRefreshGeneration || !isWorkspaceCurrent(requestWorkspaceId, requestWorkspaceGeneration)) return
+      if (storedRunParams) {
+        // 刚提交的任务可能还没写进 IndexedDB，内存里的记录一并保留
+        for (const [runId, params] of runParamsMap.value) {
+          if (!storedRunParams.has(runId)) storedRunParams.set(runId, params)
+        }
+        runParamsMap.value = storedRunParams
+      }
       const missing = new Set<string>()
       for (const run of mergedItems) {
         if (!terminalHarvestedRunIds.has(run.id)) {
@@ -785,7 +852,7 @@ export function useCreativeStudio() {
         }
       }
       if (generation !== historyRefreshGeneration || !isWorkspaceCurrent(requestWorkspaceId, requestWorkspaceGeneration)) return
-      // 合并历史快照期间终态收割刚保存的素材，避免旧快照覆盖最新内存索引。
+      // 合并历史快照时一并加入任务结束后刚保存的素材，内存索引保留这些新条目。
       for (const [key, asset] of outputAssetMap.value) {
         if (!map.has(key)) map.set(key, asset)
       }
@@ -813,14 +880,24 @@ export function useCreativeStudio() {
     }
   }
 
+  // 读取本地任务参数；读取失败时返回 null，历史列表照常显示服务端返回的参数。
+  async function loadStoredRunParams(): Promise<Map<string, LocalRunParams> | null> {
+    try {
+      return await loadRunParamsMap()
+    } catch (e) {
+      console.error('Failed to load creative run params:', e)
+      return null
+    }
+  }
+
   // ==================== 本地数据 ====================
 
-  // 清空本机创作数据（素材 + 场景 + 设置）并重置内存状态；
+  // 清空本机创作数据（素材、场景、设置和任务参数）并重置内存状态；
   // 清空成功后旋转工作区，使旧任务在当前浏览器立即不可见。
   async function clearLocalData(): Promise<void> {
     stopPolling()
     clearPollingTimer()
-    // 使清空过程中仍在进行的历史请求失效，避免旧素材重新写回内存。
+    // 清空时使进行中的历史请求失效，素材列表保持清空状态。
     historyRefreshGeneration++
     workspaceGeneration++
     try {
@@ -848,7 +925,7 @@ export function useCreativeStudio() {
     return extractErrorMessage(e) || t(fallbackKey)
   }
 
-  // 组件卸载时清理轮询定时器，避免内存泄漏与野回调
+  // 组件卸载时清理轮询定时器，结束周期性回调。
   onBeforeUnmount(() => {
     stopPolling()
     clearPollingTimer()
@@ -883,6 +960,7 @@ export function useCreativeStudio() {
     error,
     missingOutputKeys,
     outputAssetMap,
+    runParamsMap,
     // 计算
     operationOptions,
     imageSizeOptions,
@@ -901,5 +979,6 @@ export function useCreativeStudio() {
     clearLocalData,
     registerCanvasBridge,
     importOutputToCanvas,
+    applyRunParams,
   }
 }

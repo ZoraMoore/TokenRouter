@@ -18,7 +18,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/TokenFlux/TokenRouter/internal/pkg/tlsfingerprint"
+	"github.com/TokenFlux/TokenRouter/internal/infra/httpclient/tlsfingerprint"
 )
 
 const (
@@ -49,6 +49,12 @@ type observerConfig struct {
 	publisherWorkers  int
 	httpTimeout       time.Duration
 	socketBufferBytes int
+}
+
+type observationPublisher struct {
+	endpoint *url.URL
+	token    string
+	client   *http.Client
 }
 
 func main() {
@@ -89,7 +95,7 @@ func main() {
 
 	queue := make(chan tlsfingerprint.AuthenticatedIngressObservation, config.queueSize)
 	publisher := newObservationPublisher(config.endpoint, config.token, config.httpTimeout)
-	for worker := 0; worker < config.publisherWorkers; worker++ {
+	for range config.publisherWorkers {
 		go publisher.run(ctx, queue, logger)
 	}
 	logger.Printf("started interface=%s server_name=%s destination_port=443 uid=%d", resolvedInterface, config.serverName, os.Geteuid())
@@ -228,7 +234,7 @@ func validObserverServerName(value string) bool {
 	if value == "" || len(value) > 253 {
 		return false
 	}
-	for _, label := range strings.Split(value, ".") {
+	for label := range strings.SplitSeq(value, ".") {
 		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
 			return false
 		}
@@ -259,12 +265,6 @@ func integerEnvironment(name string, fallback, minimum, maximum int) (int, error
 		return 0, fmt.Errorf("%s must be an integer between %d and %d", name, minimum, maximum)
 	}
 	return value, nil
-}
-
-type observationPublisher struct {
-	endpoint *url.URL
-	token    string
-	client   *http.Client
 }
 
 func newObservationPublisher(endpoint *url.URL, token string, timeout time.Duration) *observationPublisher {

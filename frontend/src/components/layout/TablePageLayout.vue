@@ -44,16 +44,23 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* 桌面端：Flexbox 布局 */
+/* 桌面端：Flexbox 布局。高度由 AppLayout 的 flex 链分配(flex-1 占满主区剩余空间),
+   不再自行计算视口高度;移动端恢复自然高度。 */
 .table-page-layout {
-  @apply flex flex-col gap-4;
-  /* 扩大表格滚动区并抵消主区底部内边距，让分页条贴近视口底部。 */
-  height: calc(100vh - 64px - 1rem - var(--page-heading-space, 0px));
-  margin-bottom: -2rem;
+  @apply flex flex-1 flex-col min-h-0;
 }
 
 .layout-section-fixed {
   @apply flex-shrink-0;
+}
+
+/* 工具组之间保持 8px，最后一组工具到表格卡片使用 16px。 */
+.layout-section-fixed + .layout-section-fixed {
+  @apply mt-2;
+}
+
+.layout-section-fixed + .layout-section-scrollable {
+  @apply mt-4;
 }
 
 .layout-section-scrollable {
@@ -67,19 +74,19 @@ onUnmounted(() => {
 
 .table-scroll-container :deep(.table-wrapper) {
   @apply flex-1 overflow-x-auto overflow-y-auto;
-  /* 确保横向滚动条显示在最底部 */
+  /* 横向滚动条位于容器底部。 */
   scrollbar-gutter: stable;
 }
 
 .table-scroll-container :deep(table) {
   @apply w-full;
-  min-width: max-content; /* 关键：确保表格宽度根据内容撑开，从而触发横向滚动 */
+  min-width: max-content; /* 表格按内容撑宽，超出容器时横向滚动。 */
   display: table; /* 使用标准 table 布局以支持 sticky 列 */
 }
 
 .table-scroll-container :deep(thead) {
-  /* sticky 表头使用不透明底色，避免合成层模糊表头文字边缘。 */
-  @apply bg-gray-50 dark:bg-dark-950;
+  /* sticky 表头使用不透明底色，使合成层中的文字边缘清晰。 */
+  @apply bg-gray-50 dark:bg-dark-900;
 }
 
 .table-scroll-container :deep(tbody) {
@@ -87,12 +94,12 @@ onUnmounted(() => {
 }
 
 .table-scroll-container :deep(th) {
-  /* 共享表格表头保持紧凑，给数据行留下更多可视空间。 */
-  @apply px-5 py-2 text-left text-sm font-medium text-gray-600 dark:text-dark-300 border-b border-gray-200 dark:border-dark-700;
+  /* 表头与 DataTable、.table 保持同一密度:py-2 + text-xs,给数据行留出可视空间。 */
+  @apply px-4 py-2 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-dark-300 border-b border-gray-200 dark:border-dark-700;
 }
 
 .table-scroll-container :deep(td) {
-  @apply px-5 py-4 text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-dark-800;
+  @apply px-4 py-3 text-sm text-gray-700 dark:text-dark-100 border-b border-gray-100 dark:border-dark-700;
 }
 
 /* 桌面分页器与表头共用同一外框，表体滚动时保持固定。 */
@@ -105,66 +112,22 @@ onUnmounted(() => {
 }
 
 .table-page-layout:not(.mobile-mode) .table-pagination-footer {
-  --pagination-control-height: 2rem;
-  @apply border-t border-gray-200 bg-gray-50/80 dark:border-dark-700 dark:bg-dark-950;
+  @apply border-t border-gray-200 bg-gray-50/80 dark:border-dark-700 dark:bg-dark-900;
 }
 
+/* 页脚内的分页器去掉自带边框与底色,与表格外框融为一体;控件保持全站 36px 基线。 */
 .table-page-layout:not(.mobile-mode) .table-pagination-footer :deep(.pagination-root),
 .table-page-layout:not(.mobile-mode) .table-pagination-footer :deep(.batch-pagination-root) {
   border-top: 0;
   background: transparent;
-  height: 2.25rem;
-  min-height: 2.25rem;
-  padding: 0 1rem;
-}
-
-/* 页码分段保持连续拼接并压到 28px 正方形；表格行内控件不受影响。 */
-.table-page-layout:not(.mobile-mode) .table-pagination-footer :deep(.pagination-nav .pagination-control) {
-  width: 1.75rem;
-  height: 1.75rem;
-  min-height: 1.75rem;
-  justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
-}
-
-.table-page-layout:not(.mobile-mode) .table-pagination-footer :deep(.page-size-select .select-trigger),
-.table-page-layout:not(.mobile-mode) .table-pagination-footer :deep(.pagination-jump-input),
-.table-page-layout:not(.mobile-mode) .table-pagination-footer :deep(.pagination-jump-button) {
-  height: 1.75rem;
-  min-height: 1.75rem;
-}
-
-.table-page-layout:not(.mobile-mode) .table-pagination-footer :deep(.page-size-select) {
-  width: 4rem;
-}
-
-.table-page-layout:not(.mobile-mode) .table-pagination-footer :deep(.page-size-select .select-trigger) {
-  gap: 0.25rem;
-  padding-left: 0.5rem;
-  padding-right: 0.5rem;
-}
-
-.table-page-layout:not(.mobile-mode) .table-pagination-footer :deep(.pagination-summary) {
-  font-size: 0.8125rem;
-}
-
-.table-page-layout:not(.mobile-mode) .table-pagination-footer :deep(.pagination-page-button) {
-  justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
-}
-
-.table-page-layout:not(.mobile-mode) .table-pagination-footer :deep(.batch-pagination-root .select-trigger) {
-  height: var(--pagination-control-height);
-  min-height: var(--pagination-control-height);
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
 }
 
 /* 移动端：恢复正常滚动 */
 .table-page-layout.mobile-mode {
-  /* 移动端表格卡片高度由内容决定，避免固定视口高度导致后续区域被溢出内容覆盖。 */
-  height: auto;
-  margin-bottom: 0;
+  /* 移动端表格卡片按内容撑高，后续区域排列在卡片下方。 */
+  @apply h-auto flex-none;
 }
 
 .table-page-layout.mobile-mode .table-scroll-container {

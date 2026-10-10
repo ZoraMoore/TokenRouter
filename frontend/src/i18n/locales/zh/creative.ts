@@ -13,7 +13,7 @@ export default {
       quality: '画质',
       background: '背景',
       thinkingLevel: '思考强度',
-      estimatedCost: '{cost}',
+      estimatedCost: '{cost} / 张',
       uploadSource: '上传图片',
       promptPlaceholder: '描述想要生成的画面...',
       // 模型目录为空时的空态提示：区分功能被管理员关闭与分组未配置图片生成。
@@ -27,6 +27,28 @@ export default {
       operation: '操作',
       selectModel: '选择模型',
       selectModelFirst: '请先选择模型。',
+      // 画面比例为 auto 时，参数按钮和比例选项显示的文字
+      autoRatio: '自动比例',
+    },
+    // 空画布引导：画布上没有图片时显示，示例提示词点击后填入输入框
+    empty: {
+      title: '从一句描述开始',
+      description: '在下方输入提示词生成图片，或上传图片后做图生图和局部重绘。',
+      upload: '上传图片',
+      examples: {
+        poster: {
+          label: '复古旅行海报',
+          prompt: '一张 1970 年代风格的复古旅行海报，海边小镇，暖橙色夕阳，颗粒纸张质感，大号无衬线标题字',
+        },
+        product: {
+          label: '产品棚拍图',
+          prompt: '磨砂玻璃香水瓶的产品棚拍图，浅灰背景，柔和侧光，瓶身有细腻反光，构图简洁',
+        },
+        illustration: {
+          label: '扁平插画',
+          prompt: '一只在窗边看书的橘猫，扁平插画风格，低饱和配色，室内绿植，午后阳光',
+        },
+      },
     },
     operations: {
       generate: '文生图',
@@ -83,24 +105,39 @@ export default {
       // 图生图未选择参考图时的引导（点击单选，或直接拖拽框选多张）
       editPickHint: '点击图片选择参考图，或直接拖拽框选多张',
       // 涂抹开始前的引导：紫色笔迹即重绘区域
-      maskPaintHint: '在图片上涂抹紫色区域，即要重绘的部分（导出时自动转为 mask）',
+      maskPaintHint: '在图片上涂抹要重绘的区域，紫色部分会作为 mask 提交',
     },
     result: {
       actualCost: '实际费用：{cost}',
       missing: '素材缺失',
     },
     history: {
+      noOutputs: "没有输出图片",
       title: '历史记录',
       elapsed: '已用时 {time}',
       toggle: '展开 / 收起历史记录',
       empty: '暂无创作记录。',
       importToCanvas: '导入到画布',
       download: '下载',
+      copyPrompt: '复制提示词',
+      promptCopied: '提示词已复制',
+      reuseParams: '填入输入框',
+      // 提示词只保存在提交任务的浏览器里，本机没有记录时显示
+      promptUnavailable: '本机没有这次任务的提示词记录。',
+      // 参数标签的短名称，侧栏较窄，用两到三个字
+      params: {
+        group: '分组',
+        size: '尺寸',
+        ratio: '比例',
+        thinking: '思考',
+        references: '参考图',
+        count: '张数',
+      },
       clearData: '清空本机创作数据',
       clearSuccess: '本机创作数据已清空。',
       confirmClearTitle: '清空本机创作数据？',
       confirmClearMessage:
-        '将永久删除本机保存的源图、mask、生成结果、画布场景与创作草稿，并重置当前浏览器工作区；旧历史会从本机列表隐藏（任务元数据仍保留在服务端），后续任务进入新的工作区。已生成的图片无法找回，且不会影响账户余额。',
+        '将永久删除本机保存的源图、mask、生成结果、画布场景、创作草稿和历史任务的提示词，并重置当前浏览器工作区。旧历史会从本机列表隐藏（任务元数据仍保留在服务端），后续任务进入新的工作区。已生成的图片无法找回。账户余额保持不变。',
     },
     status: {
       queued: '排队中',

@@ -63,12 +63,12 @@ require_pattern \
 require_pattern \
   'EasyPay provider transport redaction test exists' \
   'TestEasyPayQueryOrderTransportErrorDoesNotLeakCredential' \
-  'backend/internal/payment/provider/easypay_query_test.go'
+  'backend/internal/payment/provider/easypay_test.go'
 
 require_pattern \
   'EasyPay service draft test requires GET' \
   'require\.Equal\(t, http\.MethodGet, r\.Method\)' \
-  'backend/internal/service/payment_config_providers_test.go'
+  'backend/internal/payment/postgres/configuration_scenario_test.go'
 
 require_pattern \
   'Docker frontend build heap remains 4096 MiB' \
@@ -84,12 +84,12 @@ require_file 'Standalone documentation site package exists' 'website-docs/packag
 require_file 'Standalone documentation site config exists' 'website-docs/.vitepress/config.mts'
 
 # TLS 二开必须与支付、文档和构建约束一同保留；静态标记不能替代对应回归测试。
-require_pattern 'TLS profile target and approval gate exists' 'func .*IsOutboundReadyForTarget' 'backend/internal/model/tls_fingerprint_profile.go'
-require_pattern 'TLS profile explicit approval exists' 'func .*SetApproval' 'backend/internal/service/tls_fingerprint_profile_service.go'
-require_pattern 'Authenticated ingress request association exists' 'SetAuthenticatedIngressRequestObserver' 'backend/internal/server/http.go'
-require_pattern 'Authenticated ingress hook follows API key authentication' 'ObserveAuthenticatedIngressRequest' 'backend/internal/server/middleware/api_key_auth.go'
-require_pattern 'Google API key authentication retains ingress hook' 'ObserveAuthenticatedIngressRequest' 'backend/internal/server/middleware/api_key_auth_google.go'
-require_file 'Authenticated ingress Redis quota store exists' 'backend/internal/repository/authenticated_ingress_quota_store.go'
+require_pattern 'TLS profile target and approval gate exists' 'func .*IsOutboundReadyForTarget' 'backend/internal/egress/tls_profile.go'
+require_pattern 'TLS profile explicit approval exists' 'func .*SetApproval' 'backend/internal/egress/tls_profile_service.go'
+require_pattern 'Authenticated ingress request association exists' 'SetAuthenticatedIngressRequestObserver' 'backend/internal/app/egress.go'
+require_pattern 'Authenticated ingress hook follows API key authentication' 'ObserveAuthenticatedIngressRequest' 'backend/internal/apikey/httpapi/authenticate.go'
+require_pattern 'Google API key authentication retains ingress hook' 'ObserveAuthenticatedIngressRequest' 'backend/internal/apikey/httpapi/authenticate.go'
+require_file 'Authenticated ingress Redis quota store exists' 'backend/internal/egress/rediscache/authenticated_ingress_quota.go'
 require_file 'Linux TLS observer exists' 'backend/cmd/tls-ingress-observer/capture_linux.go'
 require_pattern 'Custom image includes TLS observer' 'COPY --from=backend-builder /app/tls-ingress-observer /app/tls-ingress-observer' 'deploy/Dockerfile'
 require_pattern 'Compose retains TLS observer' '^  tls-ingress-observer:' 'deploy/docker-compose.yml'
@@ -105,7 +105,7 @@ else
   fail 'Application VERSION is missing or is not MAJOR.MINOR.PATCH'
 fi
 
-if git -C "$repo_root" diff --check --quiet; then
+if git -C "$repo_root" diff --check; then
   pass 'Git diff has no whitespace errors'
 else
   fail 'Git diff contains whitespace errors'

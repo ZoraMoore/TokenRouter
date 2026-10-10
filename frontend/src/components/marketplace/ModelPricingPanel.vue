@@ -1,5 +1,5 @@
 <template>
-  <div v-if="hasDisplayPricing">
+  <div v-if="hasDisplayPricing" class="min-w-0">
     <!-- 展开/收起触发条：右下角箭头指示面板状态，展开时向上、收起时向下。 -->
     <button
       type="button"
@@ -12,91 +12,140 @@
         <Icon name="eye" size="sm" />
         {{ expanded ? t('marketplace.collapsePricing') : t('marketplace.viewPricing') }}
       </span>
-      <Icon :name="expanded ? 'chevronUp' : 'chevronDown'" size="sm" />
+      <Icon name="chevronDown" class="transition-transform duration-normal" :class="{ 'rotate-180': expanded }" size="sm" :animate-on-hover="false" />
     </button>
 
-    <!-- 抽屉式定价面板：grid 行高 0fr -> 1fr 过渡实现原地展开收起。 -->
-    <div
-      class="grid transition-[grid-template-rows,opacity] duration-300 ease-in-out"
-      :class="expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 invisible'"
-    >
-      <!-- 抽屉内容顶部间距：仅展开时保留，收起时归零，不占卡片空间。 -->
-      <div
-        class="min-h-0 overflow-hidden transition-[padding-top] duration-300 ease-in-out"
-        :class="{ 'pt-3': expanded }"
-      >
-        <!-- 右上角：上下文区间 / fast mode 切换，定价行随选择联动。 -->
+    <!-- 收起后保留上下文区间和 fast mode，退出期间同步折叠高度。 -->
+    <Collapse :open="expanded">
+      <div class="pt-3">
+        <!-- 右上角：上下文区间、fast mode、推理档位和分时切换，定价行随选择联动。 -->
         <div
-          v-if="selectableIntervals.length > 0 || hasFastPricing"
+          v-if="selectableIntervals.length > 0 || hasFastPricing || hasMaxEffortPricing || timeOptions.length > 0"
           class="mb-3 flex flex-wrap items-center justify-end gap-2"
         >
           <div
+            v-segmented
             v-if="selectableIntervals.length > 0"
-            class="inline-flex rounded-lg bg-gray-100 p-0.5 dark:bg-dark-800"
+            class="segmented max-w-full flex-wrap"
             data-testid="pricing-interval-switch"
           >
             <button
               v-for="(item, index) in selectableIntervals"
               :key="item.key"
               type="button"
-              class="rounded-md px-2 py-0.5 text-xs font-semibold transition"
-              :class="index === activeIntervalIndex ? segmentActiveClass : segmentInactiveClass"
+              class="segmented-item px-2 py-0.5 text-xs font-semibold"
+              :class="{ 'segmented-item-active': index === activeIntervalIndex }"
               @click="selectedIntervalIndex = index"
             >
               {{ formatCompactTokenRange(item.interval.min_tokens, item.interval.max_tokens) }}
             </button>
           </div>
           <div
+            v-segmented
             v-if="hasFastPricing"
-            class="inline-flex rounded-lg bg-gray-100 p-0.5 dark:bg-dark-800"
+            class="segmented max-w-full flex-wrap"
             data-testid="pricing-fast-switch"
           >
             <button
               type="button"
-              class="rounded-md px-2 py-0.5 text-xs font-semibold transition"
-              :class="!fastMode ? segmentActiveClass : segmentInactiveClass"
+              class="segmented-item px-2 py-0.5 text-xs font-semibold"
+              :class="{ 'segmented-item-active': !fastMode }"
               @click="fastMode = false"
             >
               {{ t('marketplace.pricingStandard') }}
             </button>
             <button
               type="button"
-              class="rounded-md px-2 py-0.5 text-xs font-semibold transition"
-              :class="fastMode ? segmentActiveClass : segmentInactiveClass"
+              class="segmented-item px-2 py-0.5 text-xs font-semibold"
+              :class="{ 'segmented-item-active': fastMode }"
               @click="fastMode = true"
             >
               {{ t('marketplace.pricingFast') }}
             </button>
           </div>
+          <div
+            v-segmented
+            v-if="hasMaxEffortPricing"
+            class="segmented max-w-full flex-wrap"
+            data-testid="pricing-effort-switch"
+          >
+            <button
+              type="button"
+              class="segmented-item px-2 py-0.5 text-xs font-semibold"
+              :class="{ 'segmented-item-active': !maxEffortMode }"
+              @click="maxEffortMode = false"
+            >
+              {{ t('marketplace.pricingDefaultEffort') }}
+            </button>
+            <button
+              type="button"
+              class="segmented-item px-2 py-0.5 text-xs font-semibold"
+              :class="{ 'segmented-item-active': maxEffortMode }"
+              :title="t('marketplace.pricingMaxEffortHint')"
+              @click="maxEffortMode = true"
+            >
+              {{ t('marketplace.pricingMaxEffort') }}
+            </button>
+          </div>
+          <div
+            v-segmented
+            v-if="timeOptions.length > 0"
+            class="segmented max-w-full flex-wrap"
+            data-testid="pricing-time-switch"
+          >
+            <button
+              v-for="(option, index) in timeOptions"
+              :key="option.key"
+              type="button"
+              class="segmented-item px-2 py-0.5 text-xs font-semibold tabular-nums"
+              :class="{ 'segmented-item-active': index === activeTimeIndex }"
+              @click="selectedTimeIndex = index"
+            >
+              {{ option.label }}
+            </button>
+          </div>
         </div>
 
-        <!-- 完整定价：单列展示，标签与价格都不换行。 -->
+        <!-- 定价信息在窄卡片内换行，抽屉宽度随父网格收缩。 -->
         <div v-if="activeRows.length > 0" class="space-y-2.5" data-testid="pricing-rows">
           <div
             v-for="row in activeRows"
             :key="row.key"
             class="flex items-baseline justify-between gap-3 border-b border-gray-100 pb-2 text-sm dark:border-dark-700"
           >
-            <span class="shrink-0 whitespace-nowrap text-gray-500 dark:text-dark-400">{{ row.label }}</span>
-            <span class="whitespace-nowrap text-right font-medium tabular-nums text-gray-900 dark:text-white">{{ row.value }}</span>
+            <span class="min-w-0 max-w-[45%] shrink-0 break-words text-gray-500 dark:text-dark-400">{{ row.label }}</span>
+            <span class="min-w-0 break-words text-right font-medium [overflow-wrap:anywhere] tabular-nums text-gray-900 dark:text-white">{{ row.value }}</span>
           </div>
         </div>
         <p v-else class="text-sm text-gray-400 dark:text-dark-500">
           {{ t('marketplace.pricingUnavailable') }}
         </p>
+
+        <!-- 分时价格的时区和生效日写在价格行下方，切换项只放时段。 -->
+        <p
+          v-if="timePricingNote"
+          class="mt-2.5 text-xs leading-relaxed text-gray-400 dark:text-dark-500"
+          data-testid="pricing-time-note"
+        >
+          {{ timePricingNote }}
+        </p>
       </div>
-    </div>
+    </Collapse>
   </div>
 </template>
 
 <script setup lang="ts">
+import { vSegmented } from '@/directives/segmented'
+import Collapse from '@/components/common/Collapse.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
+import { formatCompactTokenRange } from '@/utils/formatters'
+import { formatPriceNumber, pricingKind } from '@/utils/marketplacePricing'
 import type { MarketplaceModel, MarketplaceModelPricing, MarketplacePricingInterval } from '@/types'
 
-// 抽屉式完整定价面板：原地展开收起、上下文区间与 fast mode 切换都收敛在卡片内部。
+// 完整定价面板在卡片内展开、收起，并提供上下文区间与 fast mode 切换。
 const props = defineProps<{
   model: MarketplaceModel
 }>()
@@ -106,10 +155,9 @@ const { balanceUnitName } = useBalanceDisplay()
 
 const expanded = ref(false)
 const fastMode = ref(false)
+const maxEffortMode = ref(false)
 const selectedIntervalIndex = ref(0)
 
-const segmentActiveClass = 'bg-white text-gray-900 shadow-sm dark:bg-dark-950 dark:text-white'
-const segmentInactiveClass = 'text-gray-500 hover:text-gray-700 dark:text-dark-400 dark:hover:text-dark-200'
 
 interface PricingRow {
   key: string
@@ -121,62 +169,20 @@ function hasPositiveValue(value?: number | null): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
 }
 
-// —— 价格格式化：与模型广场卡片预览保持同一口径 ——
-
-function formatPriceNumber(value: number): string {
-  const abs = Math.abs(value)
-  const maximumFractionDigits = abs >= 1 ? 2 : abs >= 0.01 ? 4 : 6
-  const minimumFractionDigits = abs >= 1 ? 2 : 4
-
-  return new Intl.NumberFormat(undefined, {
-    minimumFractionDigits,
-    maximumFractionDigits,
-  }).format(value)
-}
-
 function formatPrice(value: number): string {
   return `${formatPriceNumber(value)} ${balanceUnitName.value}`
 }
 
+// token 单价乘上当前选中的推理档位和分时倍率。
 function formatPerMillion(value: number): string {
-  return `${formatPrice(value * 1_000_000)} ${t('usage.perMillionTokens')}`
+  return `${formatPrice(value * tokenPriceFactor.value * 1_000_000)} ${t('usage.perMillionTokens')}`
 }
 
 function formatPerImage(value: number): string {
   return `${formatPrice(value)} ${t('marketplace.perImage')}`
 }
 
-function formatTokenCount(value: number): string {
-  return new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: 0,
-  }).format(value)
-}
-
-function formatCompactNumber(value: number): string {
-  return new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: value >= 100 ? 0 : 1,
-  }).format(value)
-}
-
-function formatCompactTokenCount(value: number): string {
-  if (value >= 1_000_000) {
-    return `${formatCompactNumber(value / 1_000_000)}m`
-  }
-  if (value >= 1_000) {
-    return `${formatCompactNumber(value / 1_000)}k`
-  }
-  return formatTokenCount(value)
-}
-
-// 区间切换用紧凑区间文案，与卡片预览里的上下文区间行保持一致。
-function formatCompactTokenRange(minTokens: number, maxTokens?: number | null): string {
-  if (typeof maxTokens !== 'number') {
-    return `${formatCompactTokenCount(minTokens)}+`
-  }
-  return `${formatCompactTokenCount(minTokens)}-${formatCompactTokenCount(maxTokens)}`
-}
-
-// —— 定价行构建 ——
+// 构建定价行。
 
 function tokenPricingRowsFromValues(pricing: MarketplaceModelPricing | MarketplacePricingInterval): PricingRow[] {
   const rows: PricingRow[] = []
@@ -235,7 +241,7 @@ function fastTokenPricingRows(pricing: MarketplaceModelPricing | MarketplacePric
   return rows
 }
 
-// 显式价格为 0 表示免费， priced 状态但无正价时展示 0 而不是空列表。
+// 价格为 0 表示免费，priced 状态下缺少正价时展示 0。
 function zeroTokenPricingRows(): PricingRow[] {
   return [
     { key: 'input', label: t('marketplace.input'), value: formatPerMillion(0) },
@@ -251,7 +257,7 @@ function imagePricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
   ]
 
   return values.flatMap((item) => {
-    if (!hasPositiveValue(item.price)) {
+    if (typeof item.price !== 'number' || !Number.isFinite(item.price) || item.price < 0) {
       return []
     }
 
@@ -263,34 +269,12 @@ function imagePricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
   })
 }
 
-function hasImagePricing(pricing: MarketplaceModelPricing): boolean {
-  return [
-    pricing.image_price_1k,
-    pricing.image_price_2k,
-    pricing.image_price_4k,
-  ].some(hasPositiveValue)
-}
-
-function pricingKind(pricing: MarketplaceModelPricing): 'token' | 'image' | 'unpriced' {
-  if (pricing.price_status !== 'priced') {
-    return 'unpriced'
-  }
-  if (pricing.pricing_mode === 'image' && hasImagePricing(pricing)) {
-    return 'image'
-  }
-  if (pricing.pricing_mode === 'token') {
-    return 'token'
-  }
-  return 'unpriced'
-}
-
 const hasDisplayPricing = computed(() => pricingKind(props.model.pricing) !== 'unpriced')
 
-// 只有真正带价的上下文区间才参与切换，避免空区间制造无意义的选项。
+// 后端返回有定价的区间，JSON 省略的零价字段仍表示免费区间。
 const selectableIntervals = computed(() =>
   (props.model.pricing.context_intervals ?? [])
     .map((interval, index) => ({ interval, key: `${interval.min_tokens}-${interval.max_tokens ?? 'up'}-${index}` }))
-    .filter((item) => tokenPricingRowsFromValues(item.interval).length > 0 || fastTokenPricingRows(item.interval).length > 0)
 )
 
 const activeIntervalIndex = computed(() =>
@@ -318,6 +302,112 @@ const fastRows = computed(() => fastTokenPricingRows(activeSource.value))
 
 // 当前定价来源存在 fast mode 加价时才展示切换。
 const hasFastPricing = computed(() => pricingKind(props.model.pricing) === 'token' && fastRows.value.length > 0)
+
+// 分时切换项：multiplier 是该时段乘到 token 单价上的倍率，其他时段为 1。
+interface TimeOption {
+  key: string
+  label: string
+  multiplier: number
+  start: number
+  end: number
+}
+
+const SECONDS_PER_DAY = 24 * 60 * 60
+
+// 后端接受 HH:mm 和 HH:mm:ss，整分钟的时刻统一显示为 HH:mm，结束时间 00:00 显示为 24:00。
+function formatPeriodTime(value: string, end: boolean): string {
+  const short = value.endsWith(':00') && value.length === 8 ? value.slice(0, 5) : value
+  return end && short === '00:00' ? '24:00' : short
+}
+
+function periodSeconds(value: string, end: boolean): number {
+  const [hours = 0, minutes = 0, seconds = 0] = value.split(':').map(Number)
+  const total = hours * 3600 + minutes * 60 + seconds
+  return end && total === 0 ? SECONDS_PER_DAY : total
+}
+
+// 读取规则时区下的当前时刻；时区无效时返回 null，切换默认停在其他时段。
+function currentZonedTime(timezone: string): { weekend: boolean; second: number } | null {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date())
+    const part = (type: string) => parts.find((item) => item.type === type)?.value ?? ''
+    const weekday = part('weekday')
+    return {
+      weekend: weekday === 'Sat' || weekday === 'Sun',
+      second: Number(part('hour')) * 3600 + Number(part('minute')) * 60 + Number(part('second')),
+    }
+  } catch {
+    return null
+  }
+}
+
+// Max 推理档位有独立倍率时才展示档位切换。
+const hasMaxEffortPricing = computed(() =>
+  pricingKind(props.model.pricing) === 'token' && hasPositiveValue(props.model.pricing.max_reasoning_effort_multiplier)
+)
+
+const timeOptions = computed<TimeOption[]>(() => {
+  const timePricing = props.model.pricing.time_pricing
+  if (pricingKind(props.model.pricing) !== 'token' || !timePricing || timePricing.periods.length === 0) {
+    return []
+  }
+  const periods = timePricing.periods
+    .map((period) => ({
+      key: `${period.start_time}-${period.end_time}`,
+      label: `${formatPeriodTime(period.start_time, false)}-${formatPeriodTime(period.end_time, true)}`,
+      multiplier: period.multiplier,
+      start: periodSeconds(period.start_time, false),
+      end: periodSeconds(period.end_time, true),
+    }))
+    .sort((a, b) => a.start - b.start)
+  const coveredSeconds = periods.reduce((sum, period) => sum + period.end - period.start, 0)
+  // 时段之外按 1x 计费；仅工作日生效时周末也属于其他时段。
+  if (timePricing.weekdays_only || coveredSeconds < SECONDS_PER_DAY) {
+    return [{ key: 'other', label: t('marketplace.timePricingOtherHours'), multiplier: 1, start: 0, end: 0 }, ...periods]
+  }
+  return periods
+})
+
+// 默认选中规则时区下当前所在的时段，展开面板看到的就是此刻的价格。
+const selectedTimeIndex = ref<number | null>(null)
+
+const currentTimeIndex = computed(() => {
+  const timePricing = props.model.pricing.time_pricing
+  const now = timePricing ? currentZonedTime(timePricing.timezone) : null
+  if (!timePricing || !now || (timePricing.weekdays_only && now.weekend)) {
+    return 0
+  }
+  const index = timeOptions.value.findIndex((option) => option.key !== 'other' && now.second >= option.start && now.second < option.end)
+  return Math.max(index, 0)
+})
+
+const activeTimeIndex = computed(() =>
+  Math.min(selectedTimeIndex.value ?? currentTimeIndex.value, Math.max(0, timeOptions.value.length - 1))
+)
+
+const tokenPriceFactor = computed(() => {
+  const timeMultiplier = timeOptions.value[activeTimeIndex.value]?.multiplier ?? 1
+  const effortMultiplier = maxEffortMode.value && hasMaxEffortPricing.value
+    ? props.model.pricing.max_reasoning_effort_multiplier ?? 1
+    : 1
+  return timeMultiplier * effortMultiplier
+})
+
+const timePricingNote = computed(() => {
+  const timePricing = props.model.pricing.time_pricing
+  if (timeOptions.value.length === 0 || !timePricing) {
+    return ''
+  }
+  const key = timePricing.weekdays_only ? 'marketplace.timePricingNoteWeekdays' : 'marketplace.timePricingNoteEveryDay'
+  return t(key, { timezone: timePricing.timezone })
+})
 
 const activeRows = computed(() => {
   if (fastMode.value && fastRows.value.length > 0) {

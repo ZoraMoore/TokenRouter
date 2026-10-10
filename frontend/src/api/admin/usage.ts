@@ -19,7 +19,7 @@ export interface AdminUsageStatsResponse {
   total_tokens: number
   total_cost: number
   total_actual_cost: number
-  total_account_cost: number
+  total_provider_cost: number
   average_duration_ms: number
   endpoints?: EndpointStat[]
   upstream_endpoints?: EndpointStat[]
@@ -43,7 +43,7 @@ export interface UsageCleanupFilters {
   end_time: string
   user_id?: number
   api_key_id?: number
-  account_id?: number
+  provider_id?: number
   group_id?: number
   team_id?: number
   model?: string | null
@@ -72,7 +72,7 @@ export interface CreateUsageCleanupTaskRequest {
   end_date: string
   user_id?: number
   api_key_id?: number
-  account_id?: number
+  provider_id?: number
   group_id?: number
   team_id?: number
   model?: string | null
@@ -120,10 +120,12 @@ export async function list(
  * @returns Usage statistics
  */
 export async function getStats(params: {
+  request_id?: string
+  endpoint_source?: 'all' | 'inbound' | 'upstream' | 'path'
   user_id?: number
   team_id?: number
   api_key_id?: number
-  account_id?: number
+  provider_id?: number
   group_id?: number
   model?: string
   request_type?: UsageRequestType
@@ -134,9 +136,10 @@ export async function getStats(params: {
   timezone?: string
   nocache?: number
   native_compaction_v2?: boolean | null
-}): Promise<AdminUsageStatsResponse> {
+}, options?: { signal?: AbortSignal }): Promise<AdminUsageStatsResponse> {
   const { data } = await apiClient.get<AdminUsageStatsResponse>('/admin/usage/stats', {
-    params
+    params,
+    signal: options?.signal
   })
   return data
 }

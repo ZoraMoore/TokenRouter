@@ -2,6 +2,7 @@ import { defineComponent, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ModelMarketplaceView from '../ModelMarketplaceView.vue'
+import { modelIconData } from '@/utils/modelIconData'
 import type { MarketplaceGroup, MarketplaceModelPricing } from '@/types'
 
 const getMarketplaceModels = vi.hoisted(() => vi.fn())
@@ -159,8 +160,7 @@ function marketplaceGroup(id: number, name: string, models: MarketplaceGroup['mo
     display_brand: 'OpenAI',
     sort_order: id,
     rate_multiplier: id,
-    image_rate_independent: false,
-    image_rate_multiplier: 1,
+
     official_price_ratio: id / 10,
     official_price_rmb_equivalent: id,
     capacity: {
@@ -193,7 +193,6 @@ async function mountMarketplace() {
         Icon: { template: '<span />' },
         LoadingSpinner: { template: '<span />' },
         LocaleSwitcher: { template: '<span />' },
-        ProviderIcon: { template: '<span />' },
         GroupCapacityBadge: { template: '<span data-testid="group-capacity" />' },
         SearchInput: SearchInputStub,
         Select: SelectStub,
@@ -217,6 +216,20 @@ describe('ModelMarketplaceView', () => {
     checkAuth.mockClear()
     fetchPublicSettings.mockClear()
     copyToClipboard.mockClear()
+  })
+
+  it('取数期间保留模型卡片占位，不提前显示空状态', async () => {
+    let resolveModels!: (value: MarketplaceGroup[]) => void
+    getMarketplaceModels.mockImplementationOnce(() => new Promise(resolve => { resolveModels = resolve }))
+    const wrapper = await mountMarketplace()
+    expect(wrapper.find('[data-testid="marketplace-skeleton"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('marketplace.emptyTitle')
+
+    resolveModels(marketplaceFixture())
+    await flushPromises()
+    expect(wrapper.find('[data-testid="marketplace-skeleton"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="marketplace-group-section"]')).toHaveLength(4)
+    wrapper.unmount()
   })
 
   it('默认按分组-模型展示', async () => {
@@ -272,6 +285,20 @@ describe('ModelMarketplaceView', () => {
     expect(visibleTooltips().some((el) => el.textContent?.includes('marketplace.rateMultiplierHint'))).toBe(true)
   })
 
+  it('模型卡片摘要保留免费默认区间', async () => {
+    const fixture = marketplaceFixture()
+    fixture[0].models[0].pricing = { pricing_mode: 'token', price_status: 'priced', context_intervals: [
+      { min_tokens: 0, max_tokens: 100 },
+      { min_tokens: 100, max_tokens: null, input_price_per_token: 0.000002 },
+    ] }
+    getMarketplaceModels.mockResolvedValue(fixture)
+    const wrapper = await mountMarketplace()
+    const section = wrapper.findAll('[data-testid="marketplace-group-section"]')[0]
+    expect(section.text()).toContain('0.00')
+    expect(section.text()).toContain('0-100')
+    expect(section.text()).toContain('100+')
+  })
+
   it('模型卡片中的模型 ID 支持一键复制', async () => {
     const wrapper = await mountMarketplace()
 
@@ -313,7 +340,52 @@ describe('ModelMarketplaceView', () => {
       .toEqual(['input-text', 'output-image'])
   })
 
-  it('xAI 品牌在分组模式下展示 Grok 图标而不是字母占位', async () => {
+  it('Gemini Flash 档位展示接口下发的完整音视频输入能力', async () => {
+    const fixture = marketplaceFixture()
+    // 档位 ID 保持不变，图标完全采用后端解析的能力元数据。
+    fixture[0].models = ['gemini-3.7-flash-tiered', 'gemini-3.8-flash-tiered'].map((id) => ({
+      ...marketplaceModel(id, id, imagePricing),
+      input_modalities: ['text', 'image', 'audio', 'video'],
+      output_modalities: ['text'],
+    }))
+    getMarketplaceModels.mockResolvedValue(fixture)
+    const wrapper = await mountMarketplace()
+    const cards = wrapper.findAll('[data-testid="marketplace-group-section"]')[0].findAll('article')
+    expect(cards).toHaveLength(2)
+    for (const card of cards) {
+      expect(card.get('[data-testid="model-capability-tags"]').findAll('[data-modality]').map((tag) => tag.attributes('data-modality')))
+        .toEqual(['input-text', 'input-image', 'input-audio', 'input-video', 'output-text'])
+    }
+  })
+
+  it('模型信息浮层按目录顺序列出可用协议并标出原生协议，没有属性时也显示入口', async () => {
+    getMarketplaceModels.mockResolvedValueOnce([
+      marketplaceGroup(1, 'Plus', [
+        { ...marketplaceModel('gpt-5.5', 'GPT 5.5', tokenPricing), protocols: ['openai_chat_completions', 'anthropic_messages'], native_protocols: ['openai_chat_completions'] },
+        marketplaceModel('legacy-unpriced', 'Legacy Unpriced', unpricedPricing),
+      ]),
+    ])
+    const wrapper = await mountMarketplace()
+    const triggers = wrapper.findAll('[data-testid="model-attributes-trigger"]')
+    expect(triggers).toHaveLength(1)
+
+    await triggers[0].trigger('click')
+    await nextTick()
+    const tooltip = visibleTooltips().find((el) => el.querySelector('[data-testid="model-protocols"]'))
+    expect(tooltip).toBeDefined()
+    const chips = Array.from(tooltip!.querySelectorAll<HTMLElement>('[data-protocol]'))
+    expect(chips.map((chip) => chip.dataset.protocol)).toEqual(['anthropic_messages', 'openai_chat_completions'])
+    expect(chips.map((chip) => chip.title)).toEqual([
+      'POST /v1/messages · marketplace.protocolConvertedHint',
+      'POST /v1/chat/completions · marketplace.protocolNativeHint',
+    ])
+    expect(chips.map((chip) => chip.dataset.native)).toEqual(['false', 'true'])
+    expect(tooltip!.querySelector('[data-testid="model-protocols-native-legend"]')).not.toBeNull()
+    expect(chips[0].textContent).toContain('marketplace.protocolNames.anthropic_messages')
+    wrapper.unmount()
+  })
+
+  it('xAI 分组展示品牌图形', async () => {
     const fixture = marketplaceFixture()
     fixture[0] = {
       ...fixture[0],
@@ -327,16 +399,42 @@ describe('ModelMarketplaceView', () => {
     // 品牌名 xAI 应映射到现有 Grok SVG，不能退回紫色字母 X。
     const grokGroup = wrapper.findAll('[data-testid="marketplace-group-section"]')
       .find((section) => section.get('h2').text() === 'Grok')
-    expect(grokGroup?.find('.model-icon').exists()).toBe(true)
-    expect(grokGroup?.find('.model-icon-fallback').exists()).toBe(false)
+    expect(grokGroup?.find('.provider-icon[width="28px"]').exists()).toBe(true)
+    expect(grokGroup?.find('.provider-icon-fallback').exists()).toBe(false)
   })
 
-  it('展示开启独立配置的生图倍率', async () => {
+  // 分组名和展示品牌都可以提供智谱名称，两个尺寸的图标共用品牌映射。
+  it.each([
+    ['GLM', ''],
+    ['zai', ''],
+    ['Z.AI', ''],
+    ['zai Pro', ''],
+    ['自定义分组', '智谱'],
+    ['自定义分组', 'zai'],
+    ['自定义分组', 'z.ai'],
+  ])('分组 %s、展示品牌 %s 显示智谱图标', async (name, displayBrand) => {
+    getMarketplaceModels.mockResolvedValue([{
+      ...marketplaceGroup(1, name, [marketplaceModel('glm-5', 'GLM 5', tokenPricing)]),
+      display_brand: displayBrand,
+    }])
+
+    const wrapper = await mountMarketplace()
+    const group = wrapper.get('[data-testid="marketplace-group-section"]')
+
+    for (const size of ['14px', '28px']) {
+      const icon = group.get(`svg.provider-icon[width="${size}"]`)
+      expect(icon.findAll('path').map((path) => path.attributes('d'))).toEqual(modelIconData.zhipu.paths)
+    }
+    expect(group.find('.provider-icon-fallback').exists()).toBe(false)
+    expect(group.text()).toContain('智谱')
+    wrapper.unmount()
+  })
+
+  it('只展示统一分组倍率', async () => {
     const fixture = marketplaceFixture()
     fixture[0] = {
       ...fixture[0],
-      image_rate_independent: true,
-      image_rate_multiplier: 0.5,
+
       models: [
         marketplaceModel('gpt-image-1', 'GPT Image', imagePricing),
       ],
@@ -345,7 +443,7 @@ describe('ModelMarketplaceView', () => {
 
     const wrapper = await mountMarketplace()
 
-    expect(wrapper.findAll('[data-testid="marketplace-group-section"]').map((section) => section.text()).join('\n')).toContain('marketplace.imageRateMultiplierValue x0.50')
+    expect(wrapper.findAll('[data-testid="marketplace-group-section"]').map((section) => section.text()).join('\n')).not.toContain('marketplace.imageRateMultiplierValue')
   })
 
   it('模型卡片可展开抽屉式定价面板并切换 fast mode', async () => {

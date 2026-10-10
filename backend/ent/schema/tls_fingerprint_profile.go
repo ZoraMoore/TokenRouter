@@ -1,15 +1,14 @@
-// Package schema 定义 Ent ORM 的数据库 schema。
 package schema
 
 import (
-	"github.com/TokenFlux/TokenRouter/ent/schema/mixins"
-	"github.com/TokenFlux/TokenRouter/internal/model"
-
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
+
+	"github.com/TokenFlux/TokenRouter/ent/schema/mixins"
+	"github.com/TokenFlux/TokenRouter/internal/egress"
 )
 
 // TLSFingerprintProfile 定义 TLS 指纹配置模板的 schema。
@@ -104,10 +103,10 @@ func (TLSFingerprintProfile) Fields() []ent.Field {
 			SchemaType(map[string]string{dialect.Postgres: "jsonb"}),
 
 		// verification 保存模板来源和本地回放/目标握手验证证据。
-		field.JSON("verification", model.TLSFingerprintProfileVerification{}).
-			Default(model.TLSFingerprintProfileVerification{
-				SourceKind:       model.TLSFingerprintProfileSourceLegacy,
-				ValidationStatus: model.TLSFingerprintProfileValidationDraft,
+		field.JSON("verification", egress.TLSFingerprintProfileVerification{}).
+			Default(egress.TLSFingerprintProfileVerification{
+				SourceKind:       egress.TLSFingerprintProfileSourceLegacy,
+				ValidationStatus: egress.TLSFingerprintProfileValidationDraft,
 			}).
 			SchemaType(map[string]string{dialect.Postgres: "jsonb"}),
 	}

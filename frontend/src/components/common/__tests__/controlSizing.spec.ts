@@ -19,6 +19,7 @@ const SelectStub = defineComponent({
   name: 'PaginationSelectStub',
   props: ['modelValue', 'options'],
   setup(props) {
+    // Select 的 36px 来自 .input 的 min-h-9，stub 用 h-9 模拟该高度。
     return () => h('button', { class: 'select-trigger h-9' }, String(props.modelValue))
   }
 })
@@ -43,11 +44,19 @@ describe('36px control sizing', () => {
     expect(globalStyle).toContain('@apply inline-flex h-9 w-9 items-center justify-center rounded-control p-0;')
     expect(globalStyle).toContain('@apply w-full rounded-control px-4 py-1.5 text-sm;')
     expect(globalStyle).toContain('@apply flex h-9 items-center gap-3 rounded-control py-1.5;')
-    expect(selectSource).toContain('@apply h-9 min-h-9 rounded-control px-4 py-1.5 text-sm;')
-    expect(proxySelectorSource).toContain('@apply h-9 min-h-9 rounded-control px-4 py-1.5 text-sm;')
-    expect(dateRangePickerSource).toContain('@apply h-9 min-h-9 rounded-control px-4 py-1.5 text-sm;')
-    expect(dateRangePickerSource).toContain('@apply inline-flex h-9 min-h-9 items-center justify-center rounded-control px-4 py-1.5 text-sm font-medium;')
-    expect(paginationSource).toContain('height: 2.25rem;')
+    // 三个下拉触发器在模板中组合 input input-trigger，共用 36px 基线。
+    expect(selectSource).toContain("'input input-trigger'")
+    expect(proxySelectorSource).toContain("'input input-trigger'")
+    expect(dateRangePickerSource).toContain("'input input-trigger'")
+    for (const source of [selectSource, proxySelectorSource, dateRangePickerSource]) {
+      expect(source).not.toContain('@apply h-9 min-h-9 rounded-control px-4 py-1.5 text-sm;')
+    }
+    // 弹层内的确认按钮直接使用共享按钮配方。
+    expect(dateRangePickerSource).toContain('class="btn btn-primary btn-sm h-8"')
+    expect(dateRangePickerSource).not.toContain('.date-picker-apply')
+    // 分页控件由模板中的 h-9 提供 36px 高度。
+    expect(paginationSource).toContain('pagination-jump-button btn btn-ghost btn-sm h-9')
+    expect(paginationSource).not.toContain('--pagination-control-height')
   })
 
   it('renders every pagination button on the 36px baseline', () => {
@@ -70,8 +79,7 @@ describe('36px control sizing', () => {
     expect(buttons.every((button) => button.classes().includes('h-9'))).toBe(true)
   })
 
-  it('keeps the latest page-specific sizing fixes explicit', () => {
-    const accountBulkActionsSource = readSource('../../admin/account/AccountBulkActionsBar.vue')
+  it('uses shared sizing in page controls', () => {
     const userUsageSource = readSource('../../../views/user/UsageView.vue')
     const adminUsageSource = readSource('../../../views/admin/UsageView.vue')
     const riskControlSource = readSource('../../../views/admin/RiskControlView.vue')
@@ -82,16 +90,15 @@ describe('36px control sizing', () => {
     const adminOrdersSource = readSource('../../../views/admin/orders/AdminOrdersView.vue')
     const adminPaymentPlansSource = readSource('../../../views/admin/orders/AdminPaymentPlansView.vue')
 
-    expect(accountBulkActionsSource).toContain('class="btn btn-primary btn-sm h-[30px]"')
     expect(userUsageSource).toContain('<div class="card p-4">')
     expect(adminUsageSource).toContain('<div class="card p-4">')
     expect(riskControlSource).toContain('class="grid grid-cols-1 items-start gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]"')
     expect(riskControlSource).toContain(":class=\"apiKeyRowsExpanded ? 'overflow-visible' : ''\"")
     expect(settingsSource).toContain('class="btn btn-primary btn-sm h-9"')
-    expect(settingsSource).toContain('class="btn btn-secondary btn-sm h-9 w-fit"')
-    expect(emailTemplateSource).toContain('class="btn btn-primary btn-sm h-9"')
+    expect(settingsSource).toContain('class="btn btn-secondary btn-sm h-9 shrink-0"')
+    expect(emailTemplateSource).toContain('class="btn btn-secondary btn-sm h-9"')
     expect(backupSource).toContain('class="btn btn-primary btn-sm h-9"')
-    expect(providerListSource).toContain('class="btn btn-secondary btn-sm h-9 w-9 p-0"')
+    expect(providerListSource).toContain('class="btn btn-secondary btn-icon"')
     expect(adminOrdersSource).toContain('<TablePageLayout>')
     expect(adminOrdersSource).toContain('<template #table>')
     expect(adminPaymentPlansSource).toContain('<TablePageLayout>')

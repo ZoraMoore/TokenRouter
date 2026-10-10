@@ -20,7 +20,7 @@ export default {
       waiting: 'waiting',
       conns: 'conns',
       queue: 'queue',
-      accountSwitches: 'Account switches',
+      providerSwitches: 'Provider switches',
       ok: 'ok',
       lastRun: 'last_run:',
       lastSuccess: 'last_success:',
@@ -76,7 +76,7 @@ export default {
       failedToLoadData: 'Failed to load ops data.',
       failedToLoadOverview: 'Failed to load overview',
       failedToLoadThroughputTrend: 'Failed to load throughput trend',
-      failedToLoadSwitchTrend: 'Failed to load avg account switches trend',
+      failedToLoadSwitchTrend: 'Failed to load avg provider switches trend',
       failedToLoadLatencyHistogram: 'Failed to load request duration histogram',
       failedToLoadErrorTrend: 'Failed to load error trend',
       failedToLoadErrorDistribution: 'Failed to load error distribution',
@@ -85,7 +85,7 @@ export default {
       tpsK: 'TPS (K)',
       top: 'Top:',
       throughputTrend: 'Throughput Trend',
-      switchRateTrend: 'Avg Account Switches',
+      switchRateTrend: 'Avg Provider Switches',
       latencyHistogram: 'Request Duration Histogram',
       errorTrend: 'Error Trend',
       errorDistribution: 'Error Distribution',
@@ -227,8 +227,8 @@ export default {
         userId: 'User ID',
         apiKey: 'API Key',
         keyDeletedBadge: 'Key Deleted',
-        account: 'Account',
-        accountId: 'Account ID',
+        provider: 'Provider',
+        providerId: 'Provider ID',
         status: 'Status',
         message: 'Message',
         ip: 'IP',
@@ -243,7 +243,7 @@ export default {
         typeUpstream: 'Upstream',
         typeRequest: 'Request',
         typeAuth: 'Auth',
-        typeAccountAuth: 'Account Auth',
+        typeProviderAuth: 'Provider Auth',
         typeRouting: 'Routing',
         typeInternal: 'Internal',
         endpoint: 'Endpoint',
@@ -270,7 +270,7 @@ export default {
         phase: {
           request: 'Request',
           auth: 'Auth',
-          account_auth: 'Account Auth',
+          provider_auth: 'Provider Auth',
           routing: 'Routing',
           upstream: 'Upstream',
           network: 'Network',
@@ -304,7 +304,7 @@ export default {
           upstreamErrors: 'Upstream Errors'
         },
         upstreamEvent: {
-          account: 'Account',
+          provider: 'Provider',
           status: 'Status',
           requestId: 'Request ID'
         },
@@ -332,7 +332,7 @@ export default {
         model: 'Model',
         group: 'Group',
         user: 'User',
-        account: 'Account',
+        provider: 'Provider',
         latency: 'Request Duration',
         businessLimited: 'Business Limited',
         requestPath: 'Request Path',
@@ -364,7 +364,7 @@ export default {
         compareA: 'Compare A',
         compareB: 'Compare B',
         suggestion: 'Suggestion',
-        suggestUpstream: 'Upstream instability: check account status or consider switching accounts',
+        suggestUpstream: 'Upstream instability: check provider status or consider switching providers',
         suggestRequest: 'Client request error: ask customer to fix request parameters',
         suggestAuth: 'Auth failed: verify API key/credentials',
         suggestPlatform: 'Platform error: prioritize investigation and fix',
@@ -378,12 +378,10 @@ export default {
         rangeLabel: 'Window: {range}',
         rangeMinutes: '{n} minutes',
         rangeHours: '{n} hours',
+        rangeCustom: 'Custom ({start} ~ {end})',
         empty: 'No requests in this window.',
         emptyHint: 'Try a different time range or remove filters.',
         failedToLoad: 'Failed to load request details',
-        requestIdCopied: 'Request ID copied',
-        copyFailed: 'Copy failed',
-        copy: 'Copy',
         viewError: 'View Error',
         kind: {
           success: 'SUCCESS',
@@ -467,7 +465,7 @@ export default {
         metricGroups: {
           system: 'System Metrics',
           group: 'Group-level Metrics (requires group_id)',
-          account: 'Account-level Metrics'
+          provider: 'Provider-level Metrics'
         },
         metrics: {
           successRate: 'Success Rate (%)',
@@ -479,13 +477,13 @@ export default {
           memory: 'Memory Usage (%)',
           disk: 'Disk Usage (%)',
           queueDepth: 'Concurrency Queue Depth',
-          groupAvailableAccounts: 'Group Available Accounts',
+          groupAvailableProviders: 'Group Available Providers',
           groupAvailableRatio: 'Group Available Ratio (%)',
           groupRateLimitRatio: 'Group Rate Limit Ratio (%)',
-          accountRateLimitedCount: 'Rate-limited Accounts',
-          accountErrorCount: 'Error Accounts (excluding temporarily unschedulable)',
-          accountErrorRatio: 'Error Account Ratio (%)',
-          overloadAccountCount: 'Overloaded Accounts'
+          providerRateLimitedCount: 'Rate-limited Providers',
+          providerErrorCount: 'Error Providers (excluding temporarily unschedulable)',
+          providerErrorRatio: 'Error Provider Ratio (%)',
+          overloadProviderCount: 'Overloaded Providers'
         },
         metricDescriptions: {
           successRate: 'Percentage of successful requests in the window (0-100).',
@@ -497,13 +495,13 @@ export default {
           memory: 'Current instance memory usage (0-100).',
           disk: 'Current instance root filesystem usage (0-100).',
           queueDepth: 'Concurrency queue depth within the window (queued requests).',
-          groupAvailableAccounts: 'Number of available accounts in the selected group (requires group_id).',
-          groupAvailableRatio: 'Available account ratio in the selected group (0-100, requires group_id).',
-          groupRateLimitRatio: 'Rate-limited account ratio in the selected group (0-100, requires group_id).',
-          accountRateLimitedCount: 'Number of rate-limited accounts within the window.',
-          accountErrorCount: 'Number of error accounts within the window (excluding temporarily unschedulable).',
-          accountErrorRatio: 'Error account ratio within the window (0-100).',
-          overloadAccountCount: 'Number of overloaded accounts within the window.'
+          groupAvailableProviders: 'Number of available providers in the selected group (requires group_id).',
+          groupAvailableRatio: 'Available provider ratio in the selected group (0-100, requires group_id).',
+          groupRateLimitRatio: 'Rate-limited provider ratio in the selected group (0-100, requires group_id).',
+          providerRateLimitedCount: 'Number of rate-limited providers within the window.',
+          providerErrorCount: 'Number of error providers within the window (excluding temporarily unschedulable).',
+          providerErrorRatio: 'Error provider ratio within the window (0-100).',
+          overloadProviderCount: 'Number of overloaded providers within the window.'
         },
         hints: {
           recommended: 'Recommended: operator {operator}, threshold {threshold}{unit}',
@@ -628,8 +626,8 @@ export default {
         weeklySummary: 'Weekly summary',
         errorDigest: 'Error digest',
         errorDigestMinCount: 'Min errors for digest',
-        accountHealth: 'Account health',
-        accountHealthThreshold: 'Error rate threshold (%)',
+        providerHealth: 'Provider health',
+        providerHealthThreshold: 'Error rate threshold (%)',
         cronPlaceholder: 'Cron expression',
         reportHint: 'Schedules use cron syntax; leave empty to use defaults.',
         validation: {
@@ -643,7 +641,7 @@ export default {
           cronRequired: 'A cron expression is required when schedule is enabled',
           cronFormat: 'Cron expression format looks invalid (expected at least 5 parts)',
           digestMinCountRange: 'Min errors for digest must be a number ≥ 0',
-          accountHealthThresholdRange: 'Account health threshold must be between 0 and 100'
+          providerHealthThresholdRange: 'Provider health threshold must be between 0 and 100'
         }
       },
       settings: {
@@ -690,8 +688,8 @@ export default {
         aggregation: 'Pre-aggregation Tasks',
         enableAggregation: 'Enable Pre-aggregation',
         aggregationHint: 'Pre-aggregation improves query performance for long time windows',
-        openaiQuotaAutoPause: 'OpenAI Account Quota Auto-pause',
-        openaiQuotaAutoPauseHint: 'When an OpenAI account reaches its 5h / 7d usage threshold, the scheduler skips it automatically and resumes once the window rolls over. Per-account thresholds take precedence over this global default.',
+        openaiQuotaAutoPause: 'OpenAI Provider Quota Auto-pause',
+        openaiQuotaAutoPauseHint: 'When an OpenAI provider reaches its 5h / 7d usage threshold, the scheduler skips it automatically and resumes once the window rolls over. Per-provider thresholds take precedence over this global default.',
         openaiQuotaAutoPauseDefault5h: 'Default 5h usage threshold (%)',
         openaiQuotaAutoPauseDefault7d: 'Default 7d usage threshold (%)',
         openaiQuotaAutoPauseThresholdHint: 'Value 0-100; leave blank or 0 to disable the global default threshold.',
@@ -703,10 +701,10 @@ export default {
         ignoreCountTokensErrorsHint: 'When enabled, errors from count_tokens requests will not be written to the error log.',
         ignoreContextCanceled: 'Ignore client disconnect errors',
         ignoreContextCanceledHint: 'When enabled, client disconnect (context canceled) errors will not be written to the error log.',
-        ignoreNoAvailableAccounts: 'Ignore no available accounts errors',
-        ignoreNoAvailableAccountsHint: 'When enabled, "No available accounts" errors will not be written to the error log (not recommended; usually a config issue).',
+        ignoreNoAvailableProviders: 'Ignore no available providers errors',
+        ignoreNoAvailableProvidersHint: 'When enabled, "No available providers" errors will not be written to the error log (not recommended; usually a config issue).',
         ignoreInsufficientBalanceErrors: 'Ignore Insufficient Balance Errors',
-        ignoreInsufficientBalanceErrorsHint: 'When enabled, insufficient account balance errors will not be written to the error log.',
+        ignoreInsufficientBalanceErrorsHint: 'When enabled, insufficient balance or quota errors will not be written to the error log.',
         autoRefresh: 'Auto Refresh',
         enableAutoRefresh: 'Enable auto refresh',
         enableAutoRefreshHint: 'Automatically refresh dashboard data at a fixed interval.',
@@ -735,7 +733,7 @@ export default {
         title: 'Concurrency / Queue',
         byPlatform: 'By Platform',
         byGroup: 'By Group',
-        byAccount: 'By Account',
+        byProvider: 'By Provider',
         byUser: 'By User',
         showByUserTooltip: 'Switch to user view to see concurrency usage per user',
         totalRows: '{count} rows',
@@ -743,7 +741,7 @@ export default {
         empty: 'No data',
         queued: 'Queue {count}',
         rateLimited: 'Rate-limited {count}',
-        errorAccounts: 'Errors {count}',
+        errorProviders: 'Errors {count}',
         loadFailed: 'Failed to load concurrency data'
       },
       realtime: {
@@ -755,15 +753,15 @@ export default {
         closed: 'Realtime closed',
         reconnectIn: 'retry in {seconds}s'
       },
-      accountAvailability: {
+      providerAvailability: {
         available: 'Available',
         unavailable: 'Unavailable',
-        accountError: 'Error'
+        providerError: 'Error'
       },
       tooltips: {
         totalRequests: 'Total number of requests (including both successful and failed requests) in the selected time window.',
         throughputTrend: 'Requests/QPS + Tokens/TPS in the selected window.',
-        switchRateTrend: 'Trend of account switches / total requests over the last 5 hours (avg switches).',
+        switchRateTrend: 'Trend of provider switches / total requests over the last 5 hours (avg switches).',
         latencyHistogram: 'Request duration distribution (ms) for successful requests.',
         errorTrend: 'Error counts over time (SLA scope excludes business limits; upstream excludes 429/529).',
         errorDistribution: 'Error distribution by status code (SLA scope, excluding business limits).',

@@ -53,39 +53,17 @@ export function formatNumber(num: number | null | undefined): string {
 }
 
 /**
- * 格式化货币金额
- * @param amount 金额
- * @param currency 货币代码，默认 USD
- * @returns 格式化后的字符串，如 "$1.25"
- */
-export function formatCurrency(amount: number | null | undefined, currency: string = 'USD'): string {
-  if (amount === null || amount === undefined) return '$0.00'
-
-  const locale = getLocale()
-
-  // For very small amounts, show more decimals
-  const fractionDigits = amount > 0 && amount < 0.01 ? 6 : 2
-
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: currency,
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits
-  }).format(amount)
-}
-
-/**
  * 格式化字节大小
  * @param bytes 字节数
  * @param decimals 小数位数
  * @returns 格式化后的字符串，如 "1.5 MB"
  */
 export function formatBytes(bytes: number, decimals: number = 2): string {
-  if (bytes === 0) return '0 Bytes'
+  if (bytes === 0) return '0 B'
 
   const k = 1024
   const dm = decimals < 0 ? 0 : decimals
-  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB']
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB']
 
   const i = Math.floor(Math.log(bytes) / Math.log(k))
 
@@ -338,28 +316,32 @@ export function formatTime(date: string | Date | null | undefined): string {
  * @returns 格式化后的字符串，如 "12,345"
  */
 export function formatNumberLocaleString(num: number): string {
-  return num.toLocaleString()
+  return num.toLocaleString(getLocale())
 }
 
 /**
- * 格式化金额（固定小数位，不带货币符号）
- * @param amount 金额
- * @param fractionDigits 小数位数，默认 4
- * @returns 格式化后的字符串，如 "1.2345"
- */
-export function formatCostFixed(amount: number, fractionDigits: number = 4): string {
-  return amount.toFixed(fractionDigits)
-}
-
-/**
- * 格式化 token 数量（>=1M 显示为 M，>=1K 显示为 K，保留 1 位小数）
+ * 格式化 token 数量（小于 1K 四舍五入为整数，K/M 保留 1 位小数）。
  * @param tokens token 数量
  * @returns 格式化后的字符串，如 "950", "1.2K", "3.5M"
  */
 export function formatTokensK(tokens: number): string {
   if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M`
   if (tokens >= 1000) return `${(tokens / 1000).toFixed(1)}K`
-  return tokens.toString()
+  return Math.round(tokens).toString()
+}
+
+/**
+ * 格式化 token 数量（K/M/B 两位小数，小于 1000 用千分位）
+ * 图表刻度与分布表共用此函数;与 formatTokensK(一位小数、无 B 档)语义不同,不要混用。
+ * @param value token 数量,null/undefined 归一为 "0"
+ * @returns 格式化后的字符串，如 "950", "1.50K", "3.25M", "1.20B"
+ */
+export function formatTokens(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '0'
+  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(2)}B`
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`
+  if (value >= 1_000) return `${(value / 1_000).toFixed(2)}K`
+  return value.toLocaleString(getLocale())
 }
 
 /**
@@ -425,23 +407,4 @@ export function formatCountdownWithSuffix(targetDate: string | Date | null | und
   const countdown = formatCountdown(targetDate)
   if (!countdown) return null
   return i18n.global.t('common.time.countdown.withSuffix', { time: countdown })
-}
-
-/**
- * 格式化为相对时间 + 具体时间组合
- * @param date 日期字符串或 Date 对象
- * @returns 组合时间字符串，如 "5 天前 · 2026-01-27 15:25"
- */
-export function formatRelativeWithDateTime(date: string | Date | null | undefined): string {
-  if (!date) return ''
-
-  const relativeTime = formatRelativeTime(date)
-  const dateTime = formatDateTime(date)
-
-  // 如果是 "从未" 或空字符串，只返回相对时间
-  if (!dateTime || relativeTime === i18n.global.t('common.time.never')) {
-    return relativeTime
-  }
-
-  return `${relativeTime} · ${dateTime}`
 }

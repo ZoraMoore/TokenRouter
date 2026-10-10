@@ -6,7 +6,7 @@
 import dashboardAPI from './dashboard'
 import usersAPI from './users'
 import groupsAPI from './groups'
-import accountsAPI from './accounts'
+import providersAPI from './providers'
 import proxiesAPI from './proxies'
 import redeemAPI from './redeem'
 import promoAPI from './promo'
@@ -22,13 +22,12 @@ import qoderAPI from './qoder'
 import userAttributesAPI from './userAttributes'
 import opsAPI from './ops'
 import errorPassthroughAPI from './errorPassthrough'
-import dataManagementAPI from './dataManagement'
 import apiKeysAPI from './apiKeys'
 import scheduledTestsAPI from './scheduledTests'
 import backupAPI from './backup'
 import tlsFingerprintProfileAPI from './tlsFingerprintProfile'
 import tlsFingerprintRouterAPI from './tlsFingerprintRouter'
-import channelsAPI from './channels'
+import channelsAPI from './pricing'
 import adminPaymentAPI from './payment'
 import riskControlAPI from './riskControl'
 import auditAPI from './audit'
@@ -41,7 +40,7 @@ export const adminAPI = {
   dashboard: dashboardAPI,
   users: usersAPI,
   groups: groupsAPI,
-  accounts: accountsAPI,
+  providers: providersAPI,
   proxies: proxiesAPI,
   redeem: redeemAPI,
   promo: promoAPI,
@@ -57,13 +56,12 @@ export const adminAPI = {
   userAttributes: userAttributesAPI,
   ops: opsAPI,
   errorPassthrough: errorPassthroughAPI,
-  dataManagement: dataManagementAPI,
   apiKeys: apiKeysAPI,
   scheduledTests: scheduledTestsAPI,
   backup: backupAPI,
   tlsFingerprintProfiles: tlsFingerprintProfileAPI,
   tlsFingerprintRouters: tlsFingerprintRouterAPI,
-  channels: channelsAPI,
+  pricing: channelsAPI,
   payment: adminPaymentAPI,
   riskControl: riskControlAPI,
   audit: auditAPI,
@@ -74,7 +72,7 @@ export {
   dashboardAPI,
   usersAPI,
   groupsAPI,
-  accountsAPI,
+  providersAPI,
   proxiesAPI,
   redeemAPI,
   promoAPI,
@@ -90,7 +88,6 @@ export {
   userAttributesAPI,
   opsAPI,
   errorPassthroughAPI,
-  dataManagementAPI,
   apiKeysAPI,
   scheduledTestsAPI,
   backupAPI,
@@ -109,7 +106,6 @@ export default adminAPI
 export type { AuditLog, AuditLogQuery, AuditLogListResponse } from './audit'
 export type { BalanceHistoryItem } from './users'
 export type { ErrorPassthroughRule, CreateRuleRequest, UpdateRuleRequest } from './errorPassthrough'
-export type { BackupAgentHealth, DataManagementConfig } from './dataManagement'
 export type {
   TLSFingerprintProfile,
   CreateProfileRequest,

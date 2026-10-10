@@ -11,7 +11,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/TokenFlux/TokenRouter/ent/tlsfingerprintprofile"
-	"github.com/TokenFlux/TokenRouter/internal/model"
+	"github.com/TokenFlux/TokenRouter/internal/egress"
 )
 
 // TLSFingerprintProfile is the model entity for the TLSFingerprintProfile schema.
@@ -50,7 +50,7 @@ type TLSFingerprintProfile struct {
 	// Extensions holds the value of the "extensions" field.
 	Extensions []uint16 `json:"extensions,omitempty"`
 	// Verification holds the value of the "verification" field.
-	Verification model.TLSFingerprintProfileVerification `json:"verification,omitempty"`
+	Verification egress.TLSFingerprintProfileVerification `json:"verification,omitempty"`
 	selectValues sql.SelectValues
 }
 

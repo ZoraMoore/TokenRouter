@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
-	"github.com/TokenFlux/TokenRouter/internal/model"
+	"github.com/TokenFlux/TokenRouter/internal/egress"
 )
 
 const (
@@ -93,7 +93,7 @@ var (
 	// DefaultEnableGrease holds the default value on creation for the "enable_grease" field.
 	DefaultEnableGrease bool
 	// DefaultVerification holds the default value on creation for the "verification" field.
-	DefaultVerification model.TLSFingerprintProfileVerification
+	DefaultVerification egress.TLSFingerprintProfileVerification
 )
 
 // OrderOption defines the ordering options for the TLSFingerprintProfile queries.

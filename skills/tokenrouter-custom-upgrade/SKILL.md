@@ -29,7 +29,7 @@ Keep the custom fork reproducible while advancing it to an explicit upstream rel
 
 Preserve these behaviors unless the user explicitly changes them:
 
-- EasyPay active order queries use `GET /api.php`; payment creation and refunds remain POST.
+- EasyPay active order queries use `GET /api.php`; payment creation and refunds remain POST. New order IDs use the upstream `tr_` prefix and notifications use upstream field validation.
 - EasyPay transport errors must not expose the query URL because it contains the merchant key.
 - EasyPay provider and service-level draft tests assert GET query parameters and credential redaction.
 - The frontend Docker build uses a 4096 MiB Node heap; this affects build time only, not runtime memory.
@@ -37,7 +37,7 @@ Preserve these behaviors unless the user explicitly changes them:
 - Controlled TLS profiles retain provenance, local replay and target-handshake evidence; only approved, verified, target-compatible profiles may be bound or enter the random pool.
 - Authenticated ingress capture retains its observer, authenticated request association, bounded queues/TTLs and shared Redis daily quotas. Automatically created profiles remain unapproved until an administrator publishes them.
 - Main application and TLS observer use the same immutable custom image. Preserve the observer binary, Compose profile, trusted Nginx headers and public `/internal/` block.
-- The already-applied `259_add_tls_fingerprint_profile_verification.sql` is immutable. For v0.1.277, upstream migrations 259–265 are allocated as fork migrations 260–266; migration 266 removes historical data-sharing state and requires a restorable database backup.
+- The already-applied `259_add_tls_fingerprint_profile_verification.sql` is immutable. For v0.1.277, upstream migrations 259–265 use fork IDs 260–266. For v0.2.10, upstream migrations 266–296 use fork IDs 267–297. Migration 273 archives existing group prices; migration 282 transfers group price cards and billing settings into separate pricing configurations.
 - Vite production builds avoid the duplicate checker process while retaining the preceding `vue-tsc` typecheck.
 
 This list is a guardrail, not the complete customization inventory. Derive the full inventory from Git history and the diff against the upstream base. If the customization contract intentionally evolves, update this skill and its checker in the same change.

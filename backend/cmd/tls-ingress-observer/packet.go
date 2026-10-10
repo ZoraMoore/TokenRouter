@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TokenFlux/TokenRouter/internal/pkg/tlsfingerprint"
+	"github.com/TokenFlux/TokenRouter/internal/infra/httpclient/tlsfingerprint"
 )
 
 const (
@@ -20,6 +20,8 @@ const (
 	ipProtocolTCP        = 6
 
 	maxPendingSegmentsPerFlow = 32
+
+	tlsRecordTypeHandshake = 22
 )
 
 type flowTuple struct {
@@ -440,5 +442,3 @@ func decodeIPv6TCP(packet []byte) (netip.Addr, netip.Addr, []byte, bool) {
 	}
 	return source, destination, packet[offset:end], true
 }
-
-const tlsRecordTypeHandshake = 22

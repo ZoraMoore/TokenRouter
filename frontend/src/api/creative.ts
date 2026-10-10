@@ -78,8 +78,12 @@ export interface CreativeRun {
   status: CreativeRunStatus
   operation: CreativeOperation
   model: string
+  // 用户提交的模型名；model 是服务端校验后实际执行的模型
+  requested_model?: string
   group_id: string
   requested_output_count: number
+  image_size?: string
+  aspect_ratio?: string
   output_format?: string
   estimated_cost?: number
   hold_amount?: number
@@ -123,7 +127,7 @@ export async function getCreativeModels(): Promise<CreativeModelOption[]> {
   return Array.isArray(data) ? data : []
 }
 
-/** 获取服务端输入限制，前端校验只使用该契约。 */
+/** 获取服务端输入限制，供前端校验使用。 */
 export async function getCreativeCapabilities(): Promise<CreativeCapabilities> {
   const { data } = await apiClient.get<CreativeCapabilities>('/creative/capabilities')
   return {

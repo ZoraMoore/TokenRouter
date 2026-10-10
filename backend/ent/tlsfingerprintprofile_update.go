@@ -14,7 +14,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/TokenFlux/TokenRouter/ent/predicate"
 	"github.com/TokenFlux/TokenRouter/ent/tlsfingerprintprofile"
-	"github.com/TokenFlux/TokenRouter/internal/model"
+	"github.com/TokenFlux/TokenRouter/internal/egress"
 )
 
 // TLSFingerprintProfileUpdate is the builder for updating TLSFingerprintProfile entities.
@@ -265,13 +265,13 @@ func (_u *TLSFingerprintProfileUpdate) ClearExtensions() *TLSFingerprintProfileU
 }
 
 // SetVerification sets the "verification" field.
-func (_u *TLSFingerprintProfileUpdate) SetVerification(v model.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpdate {
+func (_u *TLSFingerprintProfileUpdate) SetVerification(v egress.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpdate {
 	_u.mutation.SetVerification(v)
 	return _u
 }
 
 // SetNillableVerification sets the "verification" field if the given value is not nil.
-func (_u *TLSFingerprintProfileUpdate) SetNillableVerification(v *model.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpdate {
+func (_u *TLSFingerprintProfileUpdate) SetNillableVerification(v *egress.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpdate {
 	if v != nil {
 		_u.SetVerification(*v)
 	}
@@ -724,13 +724,13 @@ func (_u *TLSFingerprintProfileUpdateOne) ClearExtensions() *TLSFingerprintProfi
 }
 
 // SetVerification sets the "verification" field.
-func (_u *TLSFingerprintProfileUpdateOne) SetVerification(v model.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpdateOne {
+func (_u *TLSFingerprintProfileUpdateOne) SetVerification(v egress.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpdateOne {
 	_u.mutation.SetVerification(v)
 	return _u
 }
 
 // SetNillableVerification sets the "verification" field if the given value is not nil.
-func (_u *TLSFingerprintProfileUpdateOne) SetNillableVerification(v *model.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpdateOne {
+func (_u *TLSFingerprintProfileUpdateOne) SetNillableVerification(v *egress.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpdateOne {
 	if v != nil {
 		_u.SetVerification(*v)
 	}

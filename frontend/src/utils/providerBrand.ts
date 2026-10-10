@@ -82,7 +82,8 @@ const providerBrands: Record<ProviderBrandKey, ProviderBrand> = {
     key: 'openai',
     label: 'OpenAI',
     iconKey: 'openai',
-    iconColor: '#10A37F',
+    // OpenAI 使用随主题切换的黑白单色标识。
+    iconColor: 'currentColor',
     badgeClass: 'bg-emerald-100 text-emerald-900 ring-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-50 dark:ring-emerald-400/30',
     iconWrapClass: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30',
   },
@@ -319,7 +320,8 @@ const providerBrandAliases: Record<ProviderBrandKey, string[]> = {
   google: ['google', 'gemini', 'gemma', 'vertex', 'google ai studio', 'imagen', 'veo', 'nano-banana'],
   moonshot: ['moonshot', 'kimi'],
   openai: ['openai', 'open ai', 'chatgpt', 'gpt', 'dalle', 'sora'],
-  zhipu: ['智谱', 'zhipu', 'glm', 'chatglm', 'cogview'],
+  // Z.ai 和 GLM 共用智谱品牌名称与图标。
+  zhipu: ['智谱', 'zhipu', 'zai', 'z.ai', 'glm', 'chatglm', 'cogview'],
   alibaba: ['阿里巴巴', '阿里', 'alibaba', 'aliyun', '通义', '通义千问', 'tongyi', 'qwen', 'qwq', 'wanx'],
   xai: ['xai', 'x.ai', 'grok'],
   midjourney: ['midjourney', 'mj'],

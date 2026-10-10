@@ -12,7 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/TokenFlux/TokenRouter/ent/tlsfingerprintprofile"
-	"github.com/TokenFlux/TokenRouter/internal/model"
+	"github.com/TokenFlux/TokenRouter/internal/egress"
 )
 
 // TLSFingerprintProfileCreate is the builder for creating a TLSFingerprintProfile entity.
@@ -146,13 +146,13 @@ func (_c *TLSFingerprintProfileCreate) SetExtensions(v []uint16) *TLSFingerprint
 }
 
 // SetVerification sets the "verification" field.
-func (_c *TLSFingerprintProfileCreate) SetVerification(v model.TLSFingerprintProfileVerification) *TLSFingerprintProfileCreate {
+func (_c *TLSFingerprintProfileCreate) SetVerification(v egress.TLSFingerprintProfileVerification) *TLSFingerprintProfileCreate {
 	_c.mutation.SetVerification(v)
 	return _c
 }
 
 // SetNillableVerification sets the "verification" field if the given value is not nil.
-func (_c *TLSFingerprintProfileCreate) SetNillableVerification(v *model.TLSFingerprintProfileVerification) *TLSFingerprintProfileCreate {
+func (_c *TLSFingerprintProfileCreate) SetNillableVerification(v *egress.TLSFingerprintProfileVerification) *TLSFingerprintProfileCreate {
 	if v != nil {
 		_c.SetVerification(*v)
 	}
@@ -612,7 +612,7 @@ func (u *TLSFingerprintProfileUpsert) ClearExtensions() *TLSFingerprintProfileUp
 }
 
 // SetVerification sets the "verification" field.
-func (u *TLSFingerprintProfileUpsert) SetVerification(v model.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpsert {
+func (u *TLSFingerprintProfileUpsert) SetVerification(v egress.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpsert {
 	u.Set(tlsfingerprintprofile.FieldVerification, v)
 	return u
 }
@@ -942,7 +942,7 @@ func (u *TLSFingerprintProfileUpsertOne) ClearExtensions() *TLSFingerprintProfil
 }
 
 // SetVerification sets the "verification" field.
-func (u *TLSFingerprintProfileUpsertOne) SetVerification(v model.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpsertOne {
+func (u *TLSFingerprintProfileUpsertOne) SetVerification(v egress.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpsertOne {
 	return u.Update(func(s *TLSFingerprintProfileUpsert) {
 		s.SetVerification(v)
 	})
@@ -1440,7 +1440,7 @@ func (u *TLSFingerprintProfileUpsertBulk) ClearExtensions() *TLSFingerprintProfi
 }
 
 // SetVerification sets the "verification" field.
-func (u *TLSFingerprintProfileUpsertBulk) SetVerification(v model.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpsertBulk {
+func (u *TLSFingerprintProfileUpsertBulk) SetVerification(v egress.TLSFingerprintProfileVerification) *TLSFingerprintProfileUpsertBulk {
 	return u.Update(func(s *TLSFingerprintProfileUpsert) {
 		s.SetVerification(v)
 	})

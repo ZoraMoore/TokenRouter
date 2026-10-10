@@ -18,7 +18,7 @@
       </div>
 
       <!-- 收集器 -->
-      <div class="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-dark-600 dark:bg-dark-800/60">
+      <div class="rounded-surface border border-gray-200 bg-gray-50 p-4 dark:border-dark-600 dark:bg-dark-800/60">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div class="flex items-center gap-2">
@@ -143,7 +143,7 @@
 
           <div
             v-else-if="authenticatedIngressError && !authenticatedIngressStatus"
-            class="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-3 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-900/20 dark:text-red-300"
+            class="mt-3 rounded-control border border-red-200 bg-red-50 px-3 py-3 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-900/20 dark:text-red-300"
             role="alert"
             data-testid="authenticated-ingress-error"
           >
@@ -156,7 +156,7 @@
           <template v-else-if="authenticatedIngressStatus">
             <dl
               v-if="hasAuthenticatedIngressActivity"
-              class="mt-3 grid gap-px overflow-hidden rounded-md bg-gray-200 sm:grid-cols-2 lg:grid-cols-4 dark:bg-dark-600"
+              class="mt-3 grid gap-px overflow-hidden rounded-control bg-gray-200 sm:grid-cols-2 lg:grid-cols-4 dark:bg-dark-600"
               data-testid="authenticated-ingress-metrics"
             >
               <div
@@ -173,7 +173,7 @@
 
             <div
               v-else
-              class="mt-3 rounded-md border border-dashed border-gray-300 px-3 py-4 text-center text-xs text-gray-500 dark:border-dark-600 dark:text-gray-400"
+              class="mt-3 rounded-control border border-dashed border-gray-300 px-3 py-4 text-center text-xs text-gray-500 dark:border-dark-600 dark:text-gray-400"
               data-testid="authenticated-ingress-empty"
             >
               {{ authenticatedIngressStatus.enabled
@@ -212,7 +212,7 @@
         </section>
 
         <div v-if="isCollectorRunning" class="mt-4 space-y-3">
-          <div class="rounded-md border border-gray-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-900/60">
+          <div class="rounded-control border border-gray-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-900/60">
             <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
               <div>
                 <label class="input-label" for="tls-capture-client-kind">{{ t('admin.tlsFingerprintProfiles.collector.clientKind') }}</label>
@@ -255,8 +255,8 @@
                 />
               </div>
             </div>
-            <label class="mt-3 flex min-h-11 cursor-pointer items-center gap-3 rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-700 dark:bg-dark-800 dark:text-gray-200">
-              <input v-model="collectorSessionForm.cold_start_confirmed" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+            <label class="mt-3 flex min-h-11 cursor-pointer items-center gap-3 rounded-control bg-gray-50 px-3 py-2 text-sm text-gray-700 dark:bg-dark-800 dark:text-gray-200">
+              <input v-model="collectorSessionForm.cold_start_confirmed" type="checkbox" class="h-4 w-4 rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500" />
               <span>{{ t('admin.tlsFingerprintProfiles.collector.coldStartConfirmed') }}</span>
             </label>
             <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
@@ -289,7 +289,7 @@
             </button>
           </div>
 
-          <div v-if="collectorSession" class="space-y-3 rounded-md border border-gray-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-900/60">
+          <div v-if="collectorSession" class="space-y-3 rounded-control border border-gray-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-900/60">
             <div class="grid gap-3 text-xs sm:grid-cols-2">
               <div>
                 <div class="text-gray-500 dark:text-gray-400">{{ t('admin.tlsFingerprintProfiles.collector.proxyURL') }}</div>
@@ -319,7 +319,7 @@
                   {{ t('common.copy') }}
                 </button>
               </div>
-              <pre class="max-h-32 overflow-y-auto whitespace-pre-wrap break-all rounded bg-gray-900 p-2 text-xs leading-relaxed text-gray-100">{{ controlledCaptureCommand }}</pre>
+              <pre class="max-h-32 overflow-y-auto whitespace-pre-wrap break-all rounded-compact bg-gray-900 p-2 text-xs leading-relaxed text-gray-100">{{ controlledCaptureCommand }}</pre>
               <p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
                 {{ t('admin.tlsFingerprintProfiles.collector.commandStopsBeforeHTTP') }}
               </p>
@@ -346,13 +346,13 @@
                 {{ t('admin.tlsFingerprintProfiles.collector.captureCount', { count: collectorCaptures.length }) }}
               </span>
             </div>
-            <div v-if="collectorCaptures.length === 0" class="rounded-md border border-dashed border-gray-300 px-3 py-4 text-center text-xs text-gray-500 dark:border-dark-600 dark:text-gray-400">
+            <div v-if="collectorCaptures.length === 0" class="rounded-control border border-dashed border-gray-300 px-3 py-4 text-center text-xs text-gray-500 dark:border-dark-600 dark:text-gray-400">
               {{ t('admin.tlsFingerprintProfiles.collector.noCaptures') }}
             </div>
             <div
               v-for="record in collectorCaptures"
               :key="record.id"
-              class="rounded-md border border-gray-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-900/60"
+              class="rounded-control border border-gray-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-900/60"
             >
               <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div class="min-w-0 text-xs">
@@ -421,7 +421,7 @@
         </p>
       </div>
 
-      <div v-else class="max-h-96 overflow-auto rounded-lg border border-gray-200 dark:border-dark-600">
+      <div v-else class="max-h-96 overflow-auto rounded-surface border border-gray-200 dark:border-dark-600">
         <table class="min-w-full divide-y divide-gray-200 dark:divide-dark-700">
           <thead class="sticky top-0 bg-gray-50 dark:bg-dark-700">
             <tr>
@@ -560,7 +560,7 @@
       @close="closeFormModal"
     >
       <form @submit.prevent="handleSubmit" class="space-y-4">
-        <div class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" role="status">
+        <div class="rounded-control bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" role="status">
           {{ t('admin.tlsFingerprintProfiles.form.manualDraftWarning') }}
         </div>
         <!-- 粘贴 YAML -->
@@ -798,7 +798,6 @@ const emit = defineEmits<{
   close: []
 }>()
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 void emit // 模板中通过 $emit 使用，脚本侧保留引用避免类型告警。
 
 const { t } = useI18n()

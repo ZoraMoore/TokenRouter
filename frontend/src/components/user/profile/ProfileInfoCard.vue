@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4">
     <section
       data-testid="profile-overview-hero"
       class="card overflow-hidden border border-primary-100/80 bg-gradient-to-br from-primary-50 via-white to-amber-50/70 dark:border-primary-900/40 dark:from-primary-950/40 dark:via-dark-900 dark:to-dark-950"
@@ -84,29 +84,29 @@
       </div>
     </section>
 
-    <div class="space-y-6">
-      <div data-testid="profile-main-column" class="space-y-6">
+    <!-- 宽屏下分为左右两列：左列为账户资料，右列承接页面传入的安全与通知设置 -->
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start">
+      <div data-testid="profile-main-column" class="min-w-0 space-y-4">
         <section
           data-testid="profile-basics-panel"
-          class="card border border-gray-100 bg-white/90 p-6 dark:border-dark-700 dark:bg-dark-900/50"
+          class="card"
         >
-          <div class="mb-5 flex items-start justify-between gap-4">
-            <div>
-              <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t('profile.basicsTitle') }}
-              </h3>
-            </div>
+          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+            <h2 class="text-lg font-medium text-gray-900 dark:text-white">
+              {{ t('profile.basicsTitle') }}
+            </h2>
           </div>
 
-          <div class="flex flex-col gap-6 md:flex-row md:items-center md:gap-8">
+          <!-- 双列时列宽不足，头像与用户名表单改回上下排列 -->
+          <div class="flex flex-col gap-6 px-6 py-6 md:flex-row md:items-center md:gap-8 xl:flex-col xl:items-stretch xl:gap-6">
             <ProfileAvatarCard
               :user="user"
               embedded
               class="shrink-0"
             />
 
-            <!-- 移动端为横向分隔线，桌面端为纵向分隔线 -->
-            <div class="h-px w-full bg-gray-100 dark:bg-dark-700 md:h-auto md:w-px md:self-stretch" />
+            <!-- 上下排列时为横向分隔线，左右排列时为纵向分隔线 -->
+            <div class="h-px w-full bg-gray-100 dark:bg-dark-700 md:h-auto md:w-px md:self-stretch xl:h-px xl:w-full xl:self-auto" />
 
             <ProfileEditForm
               :initial-username="user?.username || ''"
@@ -116,44 +116,44 @@
           </div>
         </section>
 
-        <section
+        <!-- 使用独立卡片模式，标题栏与右列各卡片保持一致 -->
+        <ProfileIdentityBindingsSection
           data-testid="profile-auth-bindings-panel"
-          class="card border border-gray-100 bg-white/90 p-6 dark:border-dark-700 dark:bg-dark-900/50"
-        >
-          <ProfileIdentityBindingsSection
-            :user="user"
-            :linuxdo-enabled="linuxdoEnabled"
-            :dingtalk-enabled="dingtalkEnabled"
-            :oidc-enabled="oidcEnabled"
-            :oidc-provider-name="oidcProviderName"
-            :wechat-enabled="wechatEnabled"
-            :wechat-open-enabled="wechatOpenEnabled"
-            :wechat-mp-enabled="wechatMpEnabled"
-            embedded
-            compact
-          />
-        </section>
-      </div>
+          :user="user"
+          :linuxdo-enabled="linuxdoEnabled"
+          :dingtalk-enabled="dingtalkEnabled"
+          :oidc-enabled="oidcEnabled"
+          :oidc-provider-name="oidcProviderName"
+          :wechat-enabled="wechatEnabled"
+          :wechat-open-enabled="wechatOpenEnabled"
+          :wechat-mp-enabled="wechatMpEnabled"
+          compact
+        />
 
-      <div data-testid="profile-side-column" class="space-y-6">
         <section
           v-if="sourceHints.length"
-          class="card border border-gray-100 bg-white/90 p-6 dark:border-dark-700 dark:bg-dark-900/50"
+          class="card"
         >
-          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
-            {{ t('profile.linkedProfileSources') }}
-          </h3>
-          <div class="mt-5 grid gap-3">
+          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+            <h2 class="text-lg font-medium text-gray-900 dark:text-white">
+              {{ t('profile.linkedProfileSources') }}
+            </h2>
+          </div>
+          <div class="grid gap-3 px-6 py-6">
             <div
               v-for="hint in sourceHints"
               :key="hint.key"
-              class="flex items-start gap-3 rounded-2xl border border-gray-100 bg-gray-50/80 px-4 py-3 text-sm text-gray-600 dark:border-dark-700 dark:bg-dark-900/30 dark:text-gray-300"
+              class="flex items-start gap-3 rounded-surface border border-gray-100 bg-gray-50/80 px-4 py-3 text-sm text-gray-600 dark:border-dark-700 dark:bg-dark-900/30 dark:text-gray-300"
             >
               <Icon name="link" size="sm" class="mt-0.5 text-gray-400 dark:text-gray-500" />
               <span>{{ hint.text }}</span>
             </div>
           </div>
         </section>
+      </div>
+
+      <div data-testid="profile-side-column" class="min-w-0 space-y-4">
+        <slot name="side" />
       </div>
     </div>
   </div>

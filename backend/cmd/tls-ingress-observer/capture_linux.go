@@ -215,7 +215,7 @@ func selectIPv4DefaultRouteInterface(data string) string {
 func selectIPv6DefaultRouteInterface(data string) string {
 	bestInterface := ""
 	bestMetric := uint64(^uint32(0))
-	for _, line := range strings.Split(data, "\n") {
+	for line := range strings.SplitSeq(data, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) < 10 || fields[0] != strings.Repeat("0", 32) || fields[1] != "00" {
 			continue
