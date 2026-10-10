@@ -99,6 +99,7 @@ require_file 'Applied TLS verification migration remains present' 'backend/migra
 require_file 'Independent image billing migration exists' 'backend/migrations/298_preserve_custom_image_billing.sql'
 require_pattern 'Image settlement preserves independent plan rates' 'cmd.DisablePlanGroupRateMultiplier = true' 'backend/internal/gateway/completion/settlement.go'
 require_pattern 'Public image quotes retain independent rates' 'settings.ImageRateIndependent' 'backend/internal/billing/public_quote.go'
+require_pattern 'Embedded frontend bypasses internal TLS routes' 'strings.HasPrefix\(trimmed, "/internal/"\)' 'backend/internal/web/embed_on.go'
 require_pattern 'Vite avoids a duplicate production typecheck' 'enableBuild: false' 'frontend/vite.config.ts'
 
 version_file="$repo_root/backend/cmd/server/VERSION"
