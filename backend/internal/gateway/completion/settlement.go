@@ -141,6 +141,9 @@ func ApplyRateMultipliers(cmd *billing.UsageBillingCommand, p *usageBillingParam
 		cmd.SubscriptionRateMultiplierScale = 1
 	}
 	cmd.BalanceRateMultiplier = RateOrFallback(p.BalanceRateMultiplier, effectiveRate)
+	if p.APIKey != nil && p.APIKey.Group != nil && p.APIKey.Group.ImageRateIndependent && p.Cost.BillingMode == string(BillingModeImage) {
+		cmd.DisablePlanGroupRateMultiplier = true
+	}
 }
 
 func (s *Recorder) Apply(ctx context.Context, requestID string, usageLog *UsageLog, p *usageBillingParams) (bool, error) {

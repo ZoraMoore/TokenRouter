@@ -7,6 +7,8 @@ import (
 
 // BillingSettings 是共享价格配置的计费策略，独立于模型价卡是否命中。
 type BillingSettings struct {
+	ImageRateIndependent         bool     `json:"image_rate_independent"`
+	ImageRateMultiplier          float64  `json:"image_rate_multiplier"`
 	PeakRateEnabled              bool     `json:"peak_rate_enabled"`
 	PeakStart                    string   `json:"peak_start"`
 	PeakEnd                      string   `json:"peak_end"`
@@ -25,6 +27,7 @@ type BillingSettings struct {
 // DefaultBillingSettings 保持未配置时的既有计费规则。
 func DefaultBillingSettings() BillingSettings {
 	return BillingSettings{
+		ImageRateMultiplier:          1,
 		PeakRateMultiplier:           1,
 		LongContextPricingEnabled:    true,
 		BatchImageDiscountMultiplier: 0.5,

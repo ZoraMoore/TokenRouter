@@ -96,6 +96,8 @@ type KeySnapshot struct {
 
 // GroupSnapshot 保存完成计费所需的分组字段。
 type GroupSnapshot struct {
+	ImageRateIndependent                    bool
+	ImageRateMultiplier                     float64
 	ID                                      int64
 	RateMultiplier                          float64
 	PeakRateEnabled                         bool

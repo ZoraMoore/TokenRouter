@@ -328,6 +328,8 @@ riskControl: {
 // 价格管理
     pricing: {
     billingSettings: {
+      image_rate_independent: "Use a separate image rate",
+      image_rate_multiplier: "Image rate multiplier",
       title: "Billing settings",
       defaultPrice: "Empty uses default; 0 is free",
       invalidNumber: "Prices and multipliers must be finite nonnegative numbers",
@@ -353,6 +355,7 @@ riskControl: {
         grok: "Grok / xAI",
       },
       hints: {
+        image_rate_independent: "Image billing uses this rate in place of group, user, and subscription rates. Creative and batch image tasks use the same setting.",
         long_context_pricing_enabled: "Apply built-in tiered pricing when input exceeds the model’s long-context threshold. Turning this off uses base prices; explicitly configured context intervals still apply.",
         peak_rate_enabled: "Apply an additional multiplier to token charges during the configured hours, using the server time zone. The end must be later than the start on the same day.",
         free_openai_fast: "Charge users Standard prices for OpenAI Fast requests while keeping the upstream Fast tier. Provider cost statistics retain the Fast cost.",

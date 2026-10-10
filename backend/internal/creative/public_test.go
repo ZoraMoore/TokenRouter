@@ -13,6 +13,23 @@ type patternCreativeSettings struct {
 	model string
 }
 
+// TestResolveCreativePricingIndependentImageRate 核对创作报价与资金快照采用图片独立倍率。
+func TestResolveCreativePricingIndependentImageRate(t *testing.T) {
+	svc := &Public{
+		ImageUnitPrice:         func(context.Context, *GroupView, string, string) (float64, bool) { return 0.03, true },
+		SubscriptionMultiplier: func(context.Context, int64, *GroupView, float64) (float64, bool) { return 0.8, true },
+	}
+	snapshot, err := svc.ResolveCreativePricing(context.Background(), 11, &ValidatedCreativeParams{
+		Group: &GroupView{ID: 8, RateMultiplier: 0.15, ImageRateIndependent: true, ImageRateMultiplier: 1},
+		Model: "gpt-image-2.5", ImageSize: "1K", OutputCount: 2,
+	})
+	require.NoError(t, err)
+	require.InDelta(t, 0.06, snapshot.EstimatedCost, 1e-12)
+	require.Equal(t, 1.0, snapshot.SubscriptionRateMultiplier)
+	require.Equal(t, 1.0, snapshot.BalanceRateMultiplier)
+	require.False(t, snapshot.PlanGroupRateEnabled)
+}
+
 func (s patternCreativeSettings) GetCreativeModelSettings(context.Context) []CreativeModelSetting {
 	return []CreativeModelSetting{{GroupID: 1, Model: s.model, Operations: []string{CreativeOperationGenerate}}}
 }

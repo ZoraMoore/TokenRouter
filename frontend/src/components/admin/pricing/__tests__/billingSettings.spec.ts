@@ -5,6 +5,11 @@ describe('shared billing settings', () => {
   it('keeps defaults, explicit zero and cleared prices distinct', () => {
     const settings = defaultBillingSettings()
     expect(settings.long_context_pricing_enabled).toBe(true)
+    expect(settings.image_rate_independent).toBe(false)
+    expect(settings.image_rate_multiplier).toBe(1)
+    settings.image_rate_independent = true
+    settings.image_rate_multiplier = 0
+    expect(billingSettingsToAPI(settings)).toMatchObject({ image_rate_independent: true, image_rate_multiplier: 0 })
     expect(settings.batch_image_discount_multiplier).toBe(0.5)
     expect(settings.batch_image_hold_multiplier).toBe(0.6)
     settings.search_price_per_1k = 0

@@ -18,6 +18,8 @@ type PriceUpdate struct {
 
 // BillingSettingsPatch 仅应用本次请求显式提供的配置项。
 type BillingSettingsPatch struct {
+	ImageRateIndependent         *bool
+	ImageRateMultiplier          *float64
 	PeakRateEnabled              *bool
 	PeakStart                    *string
 	PeakEnd                      *string
@@ -34,6 +36,12 @@ type BillingSettingsPatch struct {
 }
 
 func (p BillingSettingsPatch) Apply(s *pricing.BillingSettings) error {
+	if p.ImageRateIndependent != nil {
+		s.ImageRateIndependent = *p.ImageRateIndependent
+	}
+	if p.ImageRateMultiplier != nil {
+		s.ImageRateMultiplier = *p.ImageRateMultiplier
+	}
 	if p.PeakRateEnabled != nil {
 		s.PeakRateEnabled = *p.PeakRateEnabled
 	}
@@ -74,7 +82,7 @@ func (p BillingSettingsPatch) Apply(s *pricing.BillingSettings) error {
 		s.AudioSTTPricePerHour = p.AudioSTTPricePerHour.Value
 	}
 
-	for _, v := range []float64{s.PeakRateMultiplier, s.BatchImageDiscountMultiplier, s.BatchImageHoldMultiplier} {
+	for _, v := range []float64{s.ImageRateMultiplier, s.PeakRateMultiplier, s.BatchImageDiscountMultiplier, s.BatchImageHoldMultiplier} {
 		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
 			return infraerrors.BadRequest("INVALID_BILLING_SETTINGS", "倍率必须为非负有限数值")
 		}

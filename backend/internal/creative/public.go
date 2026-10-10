@@ -50,8 +50,10 @@ type (
 )
 
 type GroupView struct {
-	ID   int64
-	Name string
+	ImageRateIndependent bool
+	ImageRateMultiplier  float64
+	ID                   int64
+	Name                 string
 	// ClaudeCodeOnly 分组不能用于创作台，也不在后台隐式切换回退组。
 	ClaudeCodeOnly                            bool
 	IsExclusive, AllowImageGeneration, Active bool
@@ -1239,6 +1241,12 @@ func (s *Public) ResolveCreativePricing(ctx context.Context, userID int64, valid
 	}
 	baseUnitPrice := 0.0
 	estimatedCost := 0.0
+	if group.ImageRateIndependent {
+		effective = group.ImageRateMultiplier
+		subscriptionRate = group.ImageRateMultiplier
+		balanceRate = group.ImageRateMultiplier
+		planGroupRateEnabled = false
+	}
 	pricingModel := s.BillingModel(ctx, group, validated.Model, validated.FinalModel)
 	if resolvedUnitPrice, ok := s.ImageUnitPrice(ctx, group, pricingModel, validated.ImageSize); ok {
 		baseUnitPrice = resolvedUnitPrice

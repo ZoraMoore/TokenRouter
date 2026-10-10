@@ -16,7 +16,11 @@ type PublicQuoteInput struct {
 // PublicQuote 保留共享查价顺序；free Fast 只调整已支持该档位的展示副本。
 func (r *PriceResolver) PublicQuote(ctx context.Context, input PublicQuoteInput) ModelDisplayPricing {
 	resolved := r.Resolve(ctx, input.PricingInput)
-	if r.BillingSettings(ctx, input.GroupID).FreeOpenAIFast && input.FreeFastApplicable && pricing.ResolvedHasFastModeDisplayPricing(resolved) {
+	settings := r.BillingSettings(ctx, input.GroupID)
+	if resolved.Mode == pricing.BillingModeImage && settings.ImageRateIndependent {
+		input.RateMultiplier = settings.ImageRateMultiplier
+	}
+	if settings.FreeOpenAIFast && input.FreeFastApplicable && pricing.ResolvedHasFastModeDisplayPricing(resolved) {
 		cloned := *resolved
 		standardMultiplier := 1.0
 		pricing.ApplyPricingModifiers(&cloned, &ModelPricingEntry{FastMultiplier: &standardMultiplier})

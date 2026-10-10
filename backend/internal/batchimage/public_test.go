@@ -1337,3 +1337,31 @@ func TestBatchImageCustomListDeclaresUnknownModality(t *testing.T) {
 		require.Equal(t, "custom-image", model.ID)
 	}
 }
+
+// TestBatchImageIndependentRateFreezesFundingSnapshot 核对独立图片倍率覆盖用户及套餐倍率，并写入预占快照。
+func TestBatchImageIndependentRateFreezesFundingSnapshot(t *testing.T) {
+	svc, repo, _, _, _, _ := newTestBatchImagePublicService(true)
+	groupID := int64(7)
+	svc.GroupRepo = batchGroupReader{&publicBatchImageGroupRepo{groups: map[int64]*batchimage.GroupView{
+		groupID: {
+			ID: groupID, RateMultiplier: 0.15, ImageRateIndependent: true, ImageRateMultiplier: 1,
+			AllowBatchImageGeneration: true, BatchImageDiscountMultiplier: 1, BatchImageHoldMultiplier: 1,
+		},
+	}}}
+	userRate := 0.13
+	svc.UserGroupRateRepo = &publicBatchImageUserGroupRateRepo{rates: map[int64]*float64{groupID: &userRate}}
+	svc.Pricing = &fakeBatchImagePricingResolver{unitPrice: 0.03}
+	ledger := testassert.MustType[*fakeBatchImageBillingRepo](taskFixtureBilling(svc))
+	ledger.usableSubscription = &billingcore.UserSubscription{
+		ID: 101, UserID: 11,
+		Plan: &billingcore.SubscriptionPlan{ID: 202, GroupIDs: []int64{groupID}, GroupRateMultipliers: map[int64]float64{groupID: 0.8}},
+	}
+	response, err := svc.Submit(context.Background(), batchimage.BatchImageOwner{UserID: 11, APIKeyID: 22, GroupID: &groupID}, validBatchImageSubmitRequest(), "")
+	require.NoError(t, err)
+	require.InDelta(t, 0.06, response.EstimatedCost, 1e-12)
+	require.False(t, repo.jobs[response.ID].PlanGroupRateEnabled)
+	require.Len(t, ledger.reserves, 1)
+	require.True(t, ledger.reserves[0].DisablePlanGroupRateMultiplier)
+	require.Equal(t, 1.0, ledger.reserves[0].SubscriptionRateMultiplier)
+	require.Equal(t, 1.0, ledger.reserves[0].BalanceRateMultiplier)
+}

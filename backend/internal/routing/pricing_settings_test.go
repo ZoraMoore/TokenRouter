@@ -30,10 +30,13 @@ func TestSharedBillingSettingsCRUDAndCache(t *testing.T) {
 	zero, enabled, disabled := 0.0, true, false
 	_, err = svc.Update(ctx, created.ID, &UpdatePricingConfigInput{BillingSettingsPatch: BillingSettingsPatch{
 		FreeOpenAIFast: &enabled, LongContextPricingEnabled: &disabled, WebSearchPricePerCall: PriceUpdate{Set: true, Value: &zero},
+		ImageRateIndependent: &enabled, ImageRateMultiplier: &zero,
 	}})
 	require.NoError(t, err)
 	for _, id := range []int64{7, 8} {
 		got := svc.GetEffectiveBillingSettings(ctx, id)
+		require.True(t, got.ImageRateIndependent)
+		require.Zero(t, got.ImageRateMultiplier)
 		require.True(t, got.FreeOpenAIFast)
 		require.False(t, got.LongContextPricingEnabled)
 		require.NotNil(t, got.WebSearchPricePerCall)

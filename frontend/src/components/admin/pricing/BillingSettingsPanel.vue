@@ -26,6 +26,10 @@
           :aria-describedby="`pricing-${key}-hint`"
         />
       </div>
+      <div v-if="section.id === 'general' && settings.image_rate_independent">
+        <label for="pricing-image_rate_multiplier" class="input-label">{{ t('admin.pricing.billingSettings.image_rate_multiplier') }}</label>
+        <input id="pricing-image_rate_multiplier" v-model.number="settings.image_rate_multiplier" type="number" min="0" step="any" required class="input" />
+      </div>
       <div v-if="section.id === 'general' && settings.peak_rate_enabled" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div v-for="key in times" :key="key">
           <label :for="`pricing-${key}`" class="input-label">{{ t(`admin.pricing.billingSettings.${key}`) }}</label>
@@ -72,7 +76,7 @@ const times = ['peak_start', 'peak_end'] as const
 const sections = [
   {
     id: 'general',
-    toggles: ['long_context_pricing_enabled', 'peak_rate_enabled'],
+    toggles: ['image_rate_independent', 'long_context_pricing_enabled', 'peak_rate_enabled'],
     prices: [],
   },
   {

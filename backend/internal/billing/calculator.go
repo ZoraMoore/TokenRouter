@@ -127,6 +127,10 @@ func (s *Calculator) CalculateCostUnified(input CostInput) (*CostBreakdown, erro
 
 	// 只有明确的图片计费模式使用尺寸查价；按次价卡保留标签、上下文区间及默认价规则。
 	if resolved.Mode == purepricing.BillingModeImage {
+		settings := input.Resolver.BillingSettings(input.Ctx, input.GroupID)
+		if settings.ImageRateIndependent {
+			input.RateMultiplier = settings.ImageRateMultiplier
+		}
 		price, err := s.resolvedImageUnitPrice(input.Model, input.SizeTier, resolved)
 		if err != nil {
 			return nil, err

@@ -30,7 +30,7 @@ func (r batchPricingGroups) GetByIDLite(ctx context.Context, id int64) (*batchim
 		return nil, err
 	}
 	settings := r.settings.GetEffectiveBillingSettings(ctx, id)
-	return &batchimage.GroupView{ID: value.ID, AllowBatchImageGeneration: value.AllowBatchImageGeneration, RateMultiplier: value.RateMultiplier, BatchImageDiscountMultiplier: settings.BatchImageDiscountMultiplier, BatchImageHoldMultiplier: settings.BatchImageHoldMultiplier}, err
+	return &batchimage.GroupView{ID: value.ID, AllowBatchImageGeneration: value.AllowBatchImageGeneration, RateMultiplier: value.RateMultiplier, BatchImageDiscountMultiplier: settings.BatchImageDiscountMultiplier, BatchImageHoldMultiplier: settings.BatchImageHoldMultiplier, ImageRateIndependent: settings.ImageRateIndependent, ImageRateMultiplier: settings.ImageRateMultiplier}, err
 }
 
 func provideBatchPricing(resolver *billing.PriceResolver, groups routing.GroupRepository, configs *routing.PricingConfigService) *batchimage.Pricing {

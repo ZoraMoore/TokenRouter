@@ -1,4 +1,4 @@
--- 价格设置统一归属价格配置；旧分组值不复制。升级前停止旧实例。
+-- 价格设置归属价格配置，存量分组值写入各自的配置。升级前停止旧实例。
 ALTER TABLE pricing_configs
  ADD COLUMN IF NOT EXISTS peak_rate_enabled boolean DEFAULT false NOT NULL,
  ADD COLUMN IF NOT EXISTS peak_start varchar(5) DEFAULT '' NOT NULL,

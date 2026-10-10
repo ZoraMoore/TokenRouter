@@ -89,6 +89,9 @@ func optionalSubscriptionID(subscription *billing.UserSubscription) *int64 {
 
 func RatesForMode(apiKey *KeySnapshot, cost *CostBreakdown, subscriptionBase, balanceBase float64, pricingAt time.Time) (subscriptionRate, balanceRate, scale float64) {
 	scale = 1
+	if cost != nil && cost.BillingMode == string(BillingModeImage) && apiKey != nil && apiKey.Group != nil && apiKey.Group.ImageRateIndependent {
+		return apiKey.Group.ImageRateMultiplier, apiKey.Group.ImageRateMultiplier, scale
+	}
 	if cost == nil || cost.BillingMode == "" || cost.BillingMode == string(BillingModeToken) {
 		if apiKey != nil && apiKey.Group != nil {
 			scale = apiKey.Group.PeakMultiplierAt(pricingAt)
@@ -161,6 +164,9 @@ func ComputePeakAwareMultipliers(apiKey *KeySnapshot, base float64, now time.Tim
 	peak := 1.0
 	if apiKey != nil && apiKey.Group != nil {
 		peak = apiKey.Group.PeakMultiplierAt(now)
+		if apiKey.Group.ImageRateIndependent {
+			image = apiKey.Group.ImageRateMultiplier
+		}
 	}
 	text = base * peak
 	return
@@ -319,6 +325,7 @@ func (s *Recorder) keyWithBillingSettings(ctx context.Context, key *KeySnapshot)
 	}
 	g := key.Group
 	settings := s.resolver.BillingSettings(ctx, &g.ID)
+	g.ImageRateIndependent, g.ImageRateMultiplier = settings.ImageRateIndependent, settings.ImageRateMultiplier
 	g.PeakRateEnabled, g.PeakStart, g.PeakEnd, g.PeakRateMultiplier = settings.PeakRateEnabled, settings.PeakStart, settings.PeakEnd, settings.PeakRateMultiplier
 	g.FreeOpenAIFast = settings.FreeOpenAIFast
 	g.WebSearchPricePerCall, g.SearchPricePer1k = settings.WebSearchPricePerCall, settings.SearchPricePer1k

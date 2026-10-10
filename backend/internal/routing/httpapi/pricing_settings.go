@@ -10,6 +10,8 @@ import (
 type optionalBillingPrice struct{ routing.PriceUpdate }
 
 type billingSettingsRequest struct {
+	ImageRateIndependent         *bool                `json:"image_rate_independent"`
+	ImageRateMultiplier          *float64             `json:"image_rate_multiplier"`
 	PeakRateEnabled              *bool                `json:"peak_rate_enabled"`
 	PeakStart                    *string              `json:"peak_start"`
 	PeakEnd                      *string              `json:"peak_end"`
@@ -32,6 +34,8 @@ func (p *optionalBillingPrice) UnmarshalJSON(data []byte) error {
 
 func (r billingSettingsRequest) patch() routing.BillingSettingsPatch {
 	return routing.BillingSettingsPatch{
+		ImageRateIndependent:         r.ImageRateIndependent,
+		ImageRateMultiplier:          r.ImageRateMultiplier,
 		PeakRateEnabled:              r.PeakRateEnabled,
 		PeakStart:                    r.PeakStart,
 		PeakEnd:                      r.PeakEnd,

@@ -43,8 +43,8 @@ func (r *PricingConfigStore) Create(ctx context.Context, pricingConfig *routing.
           long_context_pricing_enabled, free_openai_fast,
           batch_image_discount_multiplier, batch_image_hold_multiplier,
           web_search_price_per_call, search_price_per_1k,
-          audio_realtime_price_per_min, audio_tts_price_per_million_chars, audio_stt_price_per_hour)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+          audio_realtime_price_per_min, audio_tts_price_per_million_chars, audio_stt_price_per_hour, image_rate_independent, image_rate_multiplier)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 			 RETURNING id,
           created_at, updated_at`,
 			pricingConfig.Name, pricingConfig.Description, pricingConfig.Status, pricingConfig.BillingModelSource,
@@ -52,7 +52,7 @@ func (r *PricingConfigStore) Create(ctx context.Context, pricingConfig *routing.
 			pricingConfig.LongContextPricingEnabled, pricingConfig.FreeOpenAIFast,
 			pricingConfig.BatchImageDiscountMultiplier, pricingConfig.BatchImageHoldMultiplier,
 			pricingConfig.WebSearchPricePerCall, pricingConfig.SearchPricePer1k,
-			pricingConfig.AudioRealtimePricePerMin, pricingConfig.AudioTTSPricePerMillionChars, pricingConfig.AudioSTTPricePerHour,
+			pricingConfig.AudioRealtimePricePerMin, pricingConfig.AudioTTSPricePerMillionChars, pricingConfig.AudioSTTPricePerHour, pricingConfig.ImageRateIndependent, pricingConfig.ImageRateMultiplier,
 		).Scan(&pricingConfig.ID, &pricingConfig.CreatedAt, &pricingConfig.UpdatedAt)
 		if err != nil {
 			if isUniqueViolation(err) {
@@ -95,7 +95,7 @@ func (r *PricingConfigStore) GetByID(ctx context.Context, id int64) (*routing.Pr
           long_context_pricing_enabled, free_openai_fast,
           batch_image_discount_multiplier, batch_image_hold_multiplier,
           web_search_price_per_call, search_price_per_1k,
-          audio_realtime_price_per_min, audio_tts_price_per_million_chars, audio_stt_price_per_hour,
+          audio_realtime_price_per_min, audio_tts_price_per_million_chars, audio_stt_price_per_hour, image_rate_independent, image_rate_multiplier,
           created_at, updated_at
 		 FROM pricing_configs WHERE id = $1`, id,
 	).Scan(&ch.ID, &ch.Name, &ch.Description, &ch.Status, &ch.BillingModelSource,
@@ -103,7 +103,7 @@ func (r *PricingConfigStore) GetByID(ctx context.Context, id int64) (*routing.Pr
 		&ch.LongContextPricingEnabled, &ch.FreeOpenAIFast,
 		&ch.BatchImageDiscountMultiplier, &ch.BatchImageHoldMultiplier,
 		&ch.WebSearchPricePerCall, &ch.SearchPricePer1k,
-		&ch.AudioRealtimePricePerMin, &ch.AudioTTSPricePerMillionChars, &ch.AudioSTTPricePerHour,
+		&ch.AudioRealtimePricePerMin, &ch.AudioTTSPricePerMillionChars, &ch.AudioSTTPricePerHour, &ch.ImageRateIndependent, &ch.ImageRateMultiplier,
 		&ch.CreatedAt, &ch.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, routing.ErrPricingConfigNotFound
@@ -141,14 +141,14 @@ func (r *PricingConfigStore) Update(ctx context.Context, pricingConfig *routing.
           long_context_pricing_enabled = $9, free_openai_fast = $10,
           batch_image_discount_multiplier = $11, batch_image_hold_multiplier = $12,
           web_search_price_per_call = $13, search_price_per_1k = $14,
-          audio_realtime_price_per_min = $15, audio_tts_price_per_million_chars = $16, audio_stt_price_per_hour = $17, updated_at = NOW()
-			 WHERE id = $18`,
+          audio_realtime_price_per_min = $15, audio_tts_price_per_million_chars = $16, audio_stt_price_per_hour = $17, image_rate_independent = $18, image_rate_multiplier = $19, updated_at = NOW()
+			 WHERE id = $20`,
 			pricingConfig.Name, pricingConfig.Description, pricingConfig.Status, pricingConfig.BillingModelSource,
 			pricingConfig.PeakRateEnabled, pricingConfig.PeakStart, pricingConfig.PeakEnd, pricingConfig.PeakRateMultiplier,
 			pricingConfig.LongContextPricingEnabled, pricingConfig.FreeOpenAIFast,
 			pricingConfig.BatchImageDiscountMultiplier, pricingConfig.BatchImageHoldMultiplier,
 			pricingConfig.WebSearchPricePerCall, pricingConfig.SearchPricePer1k,
-			pricingConfig.AudioRealtimePricePerMin, pricingConfig.AudioTTSPricePerMillionChars, pricingConfig.AudioSTTPricePerHour, pricingConfig.ID,
+			pricingConfig.AudioRealtimePricePerMin, pricingConfig.AudioTTSPricePerMillionChars, pricingConfig.AudioSTTPricePerHour, pricingConfig.ImageRateIndependent, pricingConfig.ImageRateMultiplier, pricingConfig.ID,
 		)
 		if err != nil {
 			if isUniqueViolation(err) {
@@ -234,7 +234,7 @@ func (r *PricingConfigStore) List(ctx context.Context, params pagination.Paginat
           c.long_context_pricing_enabled, c.free_openai_fast,
           c.batch_image_discount_multiplier, c.batch_image_hold_multiplier,
           c.web_search_price_per_call, c.search_price_per_1k,
-          c.audio_realtime_price_per_min, c.audio_tts_price_per_million_chars, c.audio_stt_price_per_hour,
+          c.audio_realtime_price_per_min, c.audio_tts_price_per_million_chars, c.audio_stt_price_per_hour, c.image_rate_independent, c.image_rate_multiplier,
           c.created_at, c.updated_at
 		 FROM pricing_configs c WHERE %s ORDER BY %s LIMIT $%d OFFSET $%d`,
 		whereClause, pricingConfigListOrderBy(params), argIdx, argIdx+1,
@@ -257,7 +257,7 @@ func (r *PricingConfigStore) List(ctx context.Context, params pagination.Paginat
 			&ch.LongContextPricingEnabled, &ch.FreeOpenAIFast,
 			&ch.BatchImageDiscountMultiplier, &ch.BatchImageHoldMultiplier,
 			&ch.WebSearchPricePerCall, &ch.SearchPricePer1k,
-			&ch.AudioRealtimePricePerMin, &ch.AudioTTSPricePerMillionChars, &ch.AudioSTTPricePerHour,
+			&ch.AudioRealtimePricePerMin, &ch.AudioTTSPricePerMillionChars, &ch.AudioSTTPricePerHour, &ch.ImageRateIndependent, &ch.ImageRateMultiplier,
 			&ch.CreatedAt, &ch.UpdatedAt); err != nil {
 			return nil, nil, fmt.Errorf("scan price configuration: %w", err)
 		}
@@ -337,7 +337,7 @@ func (r *PricingConfigStore) ListAll(ctx context.Context) ([]routing.PricingConf
           long_context_pricing_enabled, free_openai_fast,
           batch_image_discount_multiplier, batch_image_hold_multiplier,
           web_search_price_per_call, search_price_per_1k,
-          audio_realtime_price_per_min, audio_tts_price_per_million_chars, audio_stt_price_per_hour,
+          audio_realtime_price_per_min, audio_tts_price_per_million_chars, audio_stt_price_per_hour, image_rate_independent, image_rate_multiplier,
           created_at, updated_at FROM pricing_configs ORDER BY id`,
 	)
 	if err != nil {
@@ -355,7 +355,7 @@ func (r *PricingConfigStore) ListAll(ctx context.Context) ([]routing.PricingConf
 			&ch.LongContextPricingEnabled, &ch.FreeOpenAIFast,
 			&ch.BatchImageDiscountMultiplier, &ch.BatchImageHoldMultiplier,
 			&ch.WebSearchPricePerCall, &ch.SearchPricePer1k,
-			&ch.AudioRealtimePricePerMin, &ch.AudioTTSPricePerMillionChars, &ch.AudioSTTPricePerHour,
+			&ch.AudioRealtimePricePerMin, &ch.AudioTTSPricePerMillionChars, &ch.AudioSTTPricePerHour, &ch.ImageRateIndependent, &ch.ImageRateMultiplier,
 			&ch.CreatedAt, &ch.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan price configuration: %w", err)
 		}

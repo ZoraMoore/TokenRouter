@@ -75,6 +75,8 @@ type ProviderReader interface {
 	ListSchedulableByGroupIDAndPlatform(context.Context, int64, string) ([]Candidate, error)
 }
 type GroupView struct {
+	ImageRateIndependent                                                   bool
+	ImageRateMultiplier                                                    float64
 	ID                                                                     int64
 	AllowBatchImageGeneration                                              bool
 	RateMultiplier, BatchImageDiscountMultiplier, BatchImageHoldMultiplier float64
@@ -1121,6 +1123,12 @@ func (s *Public) ResolvePricingSnapshot(ctx context.Context, owner BatchImageOwn
 			effectiveGroupMultiplier = s.SubscriptionMultiplier(ctx, owner, group, groupDefaultMultiplier, subscription)
 		}
 		groupMultiplier = effectiveGroupMultiplier
+		if group.ImageRateIndependent {
+			groupMultiplier = group.ImageRateMultiplier
+			subscriptionRateMultiplier = group.ImageRateMultiplier
+			balanceRateMultiplier = group.ImageRateMultiplier
+			planGroupRateEnabled = false
+		}
 		if groupMultiplier < 0 {
 			groupMultiplier = 0
 		}

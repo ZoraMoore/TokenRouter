@@ -36,7 +36,10 @@ type creativeProviders struct {
 	store *providerpostgres.ProviderStore
 }
 
-type creativeGroups struct{ store *routingpostgres.GroupStore }
+type creativeGroups struct {
+	store    *routingpostgres.GroupStore
+	settings *routing.PricingConfigService
+}
 
 type creativeModeration struct {
 	service *moderation.ContentModerationService
@@ -81,7 +84,7 @@ func provideCreativePublic(requests *requestlog.Service, repo creative.CreativeR
 		Repo:              repo,
 		UserRepo:          creativeUsers{users},
 		ProviderRepo:      creativeProviders{providers},
-		GroupRepo:         creativeGroups{groups},
+		GroupRepo:         creativeGroups{groups, modelConfigs},
 		UserGroupRateRepo: rates,
 		Queue:             queue,
 		TransientStore:    transient,
@@ -148,7 +151,7 @@ func (r creativeProviders) ListSchedulableByGroupIDAndPlatform(ctx context.Conte
 
 func (r creativeGroups) GetByIDLite(ctx context.Context, id int64) (*creative.GroupView, error) {
 	v, err := r.store.GetByIDLite(ctx, id)
-	return creativeGroupView(v, locale.FromContext(ctx)), err
+	return r.billingView(ctx, v), err
 }
 
 func (r creativeGroups) ListActive(ctx context.Context) ([]creative.GroupView, error) {
@@ -158,9 +161,20 @@ func (r creativeGroups) ListActive(ctx context.Context) ([]creative.GroupView, e
 	}
 	out := make([]creative.GroupView, len(v))
 	for i := range v {
-		out[i] = *creativeGroupView(&v[i], locale.FromContext(ctx))
+		out[i] = *r.billingView(ctx, &v[i])
 	}
 	return out, nil
+}
+
+// billingView 附上创作任务提交时使用的图片倍率。
+func (r creativeGroups) billingView(ctx context.Context, g *routing.Group) *creative.GroupView {
+	view := creativeGroupView(g, locale.FromContext(ctx))
+	if view != nil && r.settings != nil {
+		settings := r.settings.GetEffectiveBillingSettings(ctx, view.ID)
+		view.ImageRateIndependent = settings.ImageRateIndependent
+		view.ImageRateMultiplier = settings.ImageRateMultiplier
+	}
+	return view
 }
 
 func creativeGroupView(g *routing.Group, language string) *creative.GroupView {

@@ -333,6 +333,8 @@ riskControl: {
       invalidNumber: "价格和倍率必须是非负有效数字",
       invalidHold: "批量图片预扣倍率不能低于折扣倍率",
       invalidPeak: "请填写有效的高峰时间，结束时间必须晚于开始时间，不支持跨天",
+      image_rate_independent: "图片使用独立倍率",
+      image_rate_multiplier: "图片独立倍率",
       peak_rate_enabled: "高峰时段倍率（仅 token 计费）",
       peak_start: "高峰开始时间",
       peak_end: "高峰结束时间",
@@ -353,6 +355,7 @@ riskControl: {
         grok: "Grok / xAI",
       },
       hints: {
+        image_rate_independent: "图片模式按此倍率收费，分组、用户和套餐的倍率由此值替代。创作任务和批量图片也使用此设置。",
         long_context_pricing_enabled: "输入超过模型的长上下文阈值时，按内置阶梯价格计费。关闭后使用基础价；手动配置的上下文区间仍然生效。",
         peak_rate_enabled: "在设定时段内，额外叠加高峰倍率，仅影响 token 费用。按服务器时区计算，结束时间必须晚于开始时间，不支持跨天。",
         free_openai_fast: "OpenAI 请求使用 Fast 时，向用户收取 Standard 价格，上游仍使用 Fast 档位；提供商成本统计保留 Fast 费用。",

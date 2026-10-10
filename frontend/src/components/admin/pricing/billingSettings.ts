@@ -1,5 +1,7 @@
 // 共享计费设置与具体模型价卡独立生效。
 export interface BillingSettings {
+  image_rate_independent: boolean
+  image_rate_multiplier: number
   peak_rate_enabled: boolean
   peak_start: string
   peak_end: string
@@ -16,6 +18,8 @@ export interface BillingSettings {
 }
 
 export const defaultBillingSettings = (): BillingSettings => ({
+  image_rate_independent: false,
+  image_rate_multiplier: 1,
   peak_rate_enabled: false,
   peak_start: "",
   peak_end: "",
@@ -44,7 +48,7 @@ export function billingSettingsToAPI(value: BillingSettings): BillingSettings {
 
 export function validateBillingSettings(value: BillingSettings): string | null {
  const s = billingSettingsToAPI(value)
- const rates = [s.peak_rate_multiplier, s.batch_image_discount_multiplier, s.batch_image_hold_multiplier]
+ const rates = [s.image_rate_multiplier, s.peak_rate_multiplier, s.batch_image_discount_multiplier, s.batch_image_hold_multiplier]
  if (rates.some(v => typeof v !== 'number' || !Number.isFinite(v) || v < 0)) return 'invalidNumber'
  if (s.web_search_price_per_call !== null && (!Number.isFinite(s.web_search_price_per_call) || s.web_search_price_per_call < 0)) return 'invalidNumber'
  if (s.search_price_per_1k !== null && (!Number.isFinite(s.search_price_per_1k) || s.search_price_per_1k < 0)) return 'invalidNumber'
