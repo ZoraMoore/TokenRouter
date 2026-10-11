@@ -9,6 +9,47 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestCalculateTokenCostConfiguredContextTiers 检查普通价覆盖后的长上下文收费和展示。
+func TestCalculateTokenCostConfiguredContextTiers(t *testing.T) {
+	input, output, cache := 10e-6, 50e-6, 1e-6
+	base := &ModelPricing{
+		InputPricePerToken: input, OutputPricePerToken: output, CacheReadPricePerToken: cache,
+		ContextPrices: []ContextModelPrice{{Threshold: 272000, Pricing: &ModelPricing{
+			InputPricePerToken: 20e-6, OutputPricePerToken: 75e-6, CacheReadPricePerToken: 2e-6,
+		}}},
+	}
+	before := MultiplyModelPricing(base, 1)
+	card := &ModelPricingEntry{BillingMode: BillingModeToken, InputPrice: &input, OutputPrice: &output, CacheReadPrice: &cache}
+	for _, tc := range []struct {
+		name        string
+		cacheTokens int
+		longContext bool
+		expected    float64
+	}{
+		{"threshold", 262000, true, 0.412},
+		{"long", 270000, true, 0.815},
+		{"disabled", 270000, false, 0.42},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resolved := ResolvePriceCards(card, base, PricingSourceCatalog, tc.longContext)
+			cost, err := CalculateTokenCost(resolved, CostInput{
+				Model: "gpt-6-astra", RateMultiplier: 1,
+				Tokens: UsageTokens{InputTokens: 10000, CacheReadTokens: tc.cacheTokens, OutputTokens: 1000},
+			})
+			require.NoError(t, err)
+			require.InDelta(t, tc.expected, cost.TotalCost, 1e-12)
+			require.Equal(t, tc.longContext && tc.cacheTokens > 262000, cost.LongContextBillingApplied)
+		})
+	}
+	resolved := ResolvePriceCards(card, base, PricingSourceCatalog, true)
+	intervals := LongContextDisplayPricingIntervals(resolved.BasePricing, 1)
+	require.Len(t, intervals, 2)
+	require.InDelta(t, 20e-6, intervals[1].InputPricePerToken, 1e-12)
+	require.InDelta(t, 75e-6, intervals[1].OutputPricePerToken, 1e-12)
+	require.InDelta(t, 2e-6, intervals[1].CacheReadPricePerToken, 1e-12)
+	require.Equal(t, before, MultiplyModelPricing(base, 1), "目录共享单价保持稳定")
+}
+
 // TestPriorityCacheTTLUsesPricesRegardlessOfSource 检查各价格来源的 Fast TTL 金额和展示一致。
 func TestPriorityCacheTTLUsesPricesRegardlessOfSource(t *testing.T) {
 	for _, source := range []string{"models.dev", "local_supplement"} {
@@ -105,6 +146,11 @@ func TestContextTierImageOverrides(t *testing.T) {
 				inputPrice := tc.imageInput
 				if inputPrice == 0 {
 					inputPrice = input
+					if tokens > 200 {
+						inputPrice *= 4
+					} else if tokens > 100 {
+						inputPrice *= 2
+					}
 				}
 				require.InDelta(t, 10*inputPrice, cost.ImageInputCost, 1e-12)
 				require.InDelta(t, 10*tc.imageOutput, cost.ImageOutputCost, 1e-12)

@@ -17,7 +17,6 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/gateway/tierpolicy"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	protocolbridge "github.com/TokenFlux/TokenRouter/internal/protocol/bridge"
-	provideradapter "github.com/TokenFlux/TokenRouter/internal/provider/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
@@ -80,11 +79,7 @@ func (p *openAIPassthroughExecutionAdapter) StageFingerprint(ids *openai.Fingerp
 }
 
 func (p *openAIPassthroughExecutionAdapter) Fingerprint() *openai.FingerprintIDs {
-	var headers http.Header
-	if p.c != nil && p.c.Request != nil {
-		headers = p.c.Request.Header
-	}
-	return provideradapter.CodexFingerprintIDsFromRequest(p.provider.View(), headers)
+	return resolveCodexFingerprintIDs(p.c, p.provider)
 }
 
 func (p *openAIPassthroughExecutionAdapter) FingerprintBody(body []byte, ids *openai.FingerprintIDs) ([]byte, bool, error) {

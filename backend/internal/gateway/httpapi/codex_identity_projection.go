@@ -171,6 +171,28 @@ func stagedCodexAccountIdentityProjection(c *gin.Context, account *gatewayprovid
 	return projection
 }
 
+// resolveCodexFingerprintIDs 从本次请求的隔离会话派生线程，正文与 Header 共用结果。
+func resolveCodexFingerprintIDs(c *gin.Context, value *gatewayprovider.ExecutionProvider) *openai.FingerprintIDs {
+	if value == nil {
+		return nil
+	}
+	source := CodexIdentityRecord(c, value.View())
+	if projection := stagedCodexAccountIdentityProjection(c, value, APIKeyIDFromContext(c)); projection != nil && projection.scoped["session"] != "" {
+		ids := provideradapter.CodexFingerprintIDs(source, projection.scoped["session"], source.GetCodexFingerprintMode())
+		if ids != nil {
+			// 与会话相同的缓存键随收敛会话更新，独立缓存键具有不同的隔离值。
+			ids.OriginalBodySessionID = projection.scoped["session"]
+			ids.OriginalBodySessionIDCaptured = true
+		}
+		return ids
+	}
+	var headers http.Header
+	if c != nil && c.Request != nil {
+		headers = c.Request.Header
+	}
+	return provideradapter.CodexFingerprintIDsFromRequest(source, headers)
+}
+
 func applyStagedCodexAccountIdentityHeaders(c *gin.Context, account *gatewayprovider.ExecutionProvider, apiKeyID int64, headers http.Header) {
 	projection := stagedCodexAccountIdentityProjection(c, account, apiKeyID)
 	if projection == nil || headers == nil {

@@ -20,6 +20,44 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
 )
 
+// TestOpenAIForwardFingerprintSessionIsolation 检查正文会话回退和下游 Key 隔离。
+func TestOpenAIForwardFingerprintSessionIsolation(t *testing.T) {
+	for _, source := range []string{"header", "body", "cache"} {
+		t.Run(source, func(t *testing.T) {
+			resolve := func(key int64, session string) *openai.FingerprintIDs {
+				c, _ := gin.CreateTestContext(httptest.NewRecorder())
+				c.Request = httptest.NewRequest("POST", "/responses", nil)
+				c.Set("api_key", &apikey.APIKey{ID: key})
+				record := newTestOAuthProvider(77, map[string]any{"codex_fingerprint_mode": "session"})
+				record.Credentials = map[string]any{"chatgpt_account_id": "shared-account"}
+				provider := &gatewayprovider.ExecutionProvider{Record: *record}
+				body := map[string]any{"client_metadata": map[string]any{}, "prompt_cache_key": session}
+				if source == "header" {
+					c.Request.Header.Set("session-id", session)
+				}
+				if source == "body" {
+					body["client_metadata"] = map[string]any{"session-id": session}
+				}
+				adapter := openAIForwardTransformAdapter{openAIForwardPreludeAdapter{s: &OpenAIResponsesExecutor{Requests: &OpenAIRequests{}}, c: c, provider: provider}}
+				adapter.ProviderIdentity(body)
+				ids, _, err := adapter.Fingerprint(context.Background(), body)
+				require.NoError(t, err)
+				require.NotNil(t, ids)
+				expectedSeed := openai.ScopeCodexProviderIdentityValue("chatgpt:shared-account", key, "session", session)
+				require.Equal(t, openai.ResolveConvergedThreadID(testCodexFingerprintSeed, expectedSeed), ids.ThreadID)
+				metadata := body["client_metadata"].(map[string]any)
+				require.Equal(t, ids.ThreadID, metadata["thread_id"])
+				require.Equal(t, ids.SessionID, body["prompt_cache_key"])
+				return ids
+			}
+			first := resolve(1, "same-session")
+			require.Equal(t, first.ThreadID, resolve(1, "same-session").ThreadID)
+			require.NotEqual(t, first.ThreadID, resolve(2, "same-session").ThreadID)
+			require.NotEqual(t, first.ThreadID, resolve(1, "other-session").ThreadID)
+		})
+	}
+}
+
 func TestAliasOpenAIOAuthReservedToolNames_RewritesDeclarationsAndReferences(t *testing.T) {
 	reqBody := map[string]any{
 		"tools": []any{

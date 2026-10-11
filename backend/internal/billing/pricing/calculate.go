@@ -147,17 +147,32 @@ func ConfigTierOverridePrice(baseStandard, baseTier, configStandard float64) flo
 	return 0
 }
 
-// ApplyConfigTokenPriceOverrides 应用普通与图片 token 价格，同时保留模型内置层级比例。
+// contextTierOverridePrice 按目录中上下文档位与普通档的比例换算自定义单价。
+func contextTierOverridePrice(configured *float64, standard, tier float64) *float64 {
+	if configured == nil || standard <= 0 {
+		return configured
+	}
+	price := *configured * tier / standard
+	return &price
+}
+
+// ApplyConfigTokenPriceOverrides 将价卡普通单价按目录比例应用到各上下文档位。
 func ApplyConfigTokenPriceOverrides(pricing *ModelPricing, configPricing *ModelPricingEntry) {
 	if pricing == nil || configPricing == nil {
 		return
 	}
-	// 显式价卡覆盖同时应用到每个目录阶梯，保留未覆盖的独立单价。
+	// 每个档位使用目录原始比例，普通档和上层倍率在后续步骤应用。
 	if len(pricing.ContextPrices) > 0 {
 		tiers := make([]ContextModelPrice, len(pricing.ContextPrices))
 		for i, tier := range pricing.ContextPrices {
 			value := *tier.Pricing
-			ApplyConfigTokenPriceOverrides(&value, configPricing)
+			tierConfig := *configPricing
+			tierConfig.InputPrice = contextTierOverridePrice(configPricing.InputPrice, pricing.InputPricePerToken, value.InputPricePerToken)
+			tierConfig.OutputPrice = contextTierOverridePrice(configPricing.OutputPrice, pricing.OutputPricePerToken, value.OutputPricePerToken)
+			tierConfig.CacheReadPrice = contextTierOverridePrice(configPricing.CacheReadPrice, pricing.CacheReadPricePerToken, value.CacheReadPricePerToken)
+			tierConfig.CacheWritePrice = contextTierOverridePrice(configPricing.CacheWritePrice, pricing.CacheCreationPricePerToken, value.CacheCreationPricePerToken)
+			tierConfig.CacheWrite1hPrice = contextTierOverridePrice(configPricing.CacheWrite1hPrice, pricing.CacheCreation1hPrice, value.CacheCreation1hPrice)
+			ApplyConfigTokenPriceOverrides(&value, &tierConfig)
 			tiers[i] = ContextModelPrice{Threshold: tier.Threshold, Pricing: &value}
 		}
 		pricing.ContextPrices = tiers

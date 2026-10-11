@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
 	gatewayadapter "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
@@ -13,7 +12,6 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/gateway/tierpolicy"
 	protocolopenai "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/wirejson"
-	provideradapter "github.com/TokenFlux/TokenRouter/internal/provider/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
 )
@@ -147,11 +145,7 @@ func (p openAIForwardTransformAdapter) Fingerprint(ctx context.Context, body map
 		return nil, false, fmt.Errorf("resolve Codex fingerprint provider: %w", err)
 	}
 	changed := gatewayadapter.ApplyCodexClientMetadata(body, provider)
-	var headers http.Header
-	if p.c != nil && p.c.Request != nil {
-		headers = p.c.Request.Header
-	}
-	ids := provideradapter.CodexFingerprintIDsFromRequest(provider.View(), headers)
+	ids := resolveCodexFingerprintIDs(p.c, provider)
 	if openai.ApplyCodexFingerprintClientMetadata(body, ids) {
 		changed = true
 	}

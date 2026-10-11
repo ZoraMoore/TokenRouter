@@ -44,6 +44,10 @@ session 和 full 模式下，turn ID 每个请求重新生成，但同一个请�
 
 管理员配置的 OpenAI device ID，优先于根据提供商 ID 派生的值。Spark 影子提供商继承父提供商的模式、device ID 和稳定种子，同一个 OAuth 凭据的上游设备身份不会因为影子 ID 而分裂。
 
+设备 installation ID 由上游 OAuth 凭据和客户端安装标识派生，下游 API Key 轮换时使用同一个设备 ID。session、thread、turn、window 和独立缓存键按 API Key 隔离。设备 ID 的派生规则跨版本稳定，升级后客户端能够继续使用同一设备身份。
+
+普通 HTTP 转发和透传在 `session` 模式下使用本次请求已隔离的会话种子派生线程。会话种子按请求头、正文和嵌套元数据的优先级读取，缺少这些字段时使用 `prompt_cache_key`。相同原始会话名经不同 API Key 进入时得到不同线程。
+
 Codex 身份的命名空间和指纹配置的组合，由 `provider/provider` 负责，签名、ID 派生和报文改写复用 `upstream/openai`。`gateway/httpapi` 分别发布本次 attempt 的身份来源和指纹 ID，使用 Gin 的同步读写；ID 为 nil 时也会覆盖旧值。身份来源保存当前记录的引用，命名空间在实际生成 Header 和 metadata 时读取；影子继承和跨提供商旧指纹的拒绝照常生效。
 
 ### 会话头

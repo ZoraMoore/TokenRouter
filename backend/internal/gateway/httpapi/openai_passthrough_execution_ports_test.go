@@ -12,8 +12,39 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 
+	"github.com/TokenFlux/TokenRouter/internal/apikey"
+	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
 )
+
+// TestOpenAIPassthroughFingerprintSessionIsolation 检查透传回放按 Key 和会话派生线程。
+func TestOpenAIPassthroughFingerprintSessionIsolation(t *testing.T) {
+	resolve := func(key int64, session string) string {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/responses", nil)
+		c.Set("api_key", &apikey.APIKey{ID: key})
+		record := newTestOAuthProvider(77, map[string]any{"codex_fingerprint_mode": "session"})
+		record.Credentials = map[string]any{"chatgpt_account_id": "shared-account"}
+		provider := &gatewayprovider.ExecutionProvider{Record: *record}
+		adapter := &openAIPassthroughExecutionAdapter{openAIMessagesExecutionAdapter: &openAIMessagesExecutionAdapter{c: c, provider: provider}}
+		body := []byte(fmt.Sprintf(`{"client_metadata":{"session-id":%q},"prompt_cache_key":%q}`, session, session))
+		body, _, err := adapter.ProviderIdentityRaw(body)
+		require.NoError(t, err)
+		ids := adapter.Fingerprint()
+		require.NotNil(t, ids)
+		body, _, err = adapter.FingerprintBody(body, ids)
+		require.NoError(t, err)
+		expectedSeed := openai.ScopeCodexProviderIdentityValue("chatgpt:shared-account", key, "session", session)
+		require.Equal(t, openai.ResolveConvergedThreadID(testCodexFingerprintSeed, expectedSeed), ids.ThreadID)
+		require.Equal(t, ids.ThreadID, gjson.GetBytes(body, "client_metadata.thread_id").String())
+		require.Equal(t, ids.SessionID, gjson.GetBytes(body, "prompt_cache_key").String())
+		return ids.ThreadID
+	}
+	first := resolve(1, "same-session")
+	require.Equal(t, first, resolve(1, "same-session"))
+	require.NotEqual(t, first, resolve(2, "same-session"))
+	require.NotEqual(t, first, resolve(1, "other-session"))
+}
 
 func TestOpenAIResponsesRejectedFieldRetryStateRejectsDuplicateBodyAndCap(t *testing.T) {
 	initialBody := []byte(`{"model":"gpt-5.5"}`)

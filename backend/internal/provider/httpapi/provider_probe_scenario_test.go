@@ -2178,7 +2178,10 @@ func TestProviderTestService_AutomaticOpenAIProbeEmptyUserAgentParticipatesInRou
 				test.providers,
 				upstream,
 				router,
-				map[int64]*egress.TLSFingerprintProfile{10: egresstestkit.ApprovedTLSProfile(&egress.TLSFingerprintProfile{ID: 10, Name: "fixed"}), 20: {ID: 20, Name: "routed"}},
+				map[int64]*egress.TLSFingerprintProfile{
+					10: egresstestkit.ApprovedTLSProfile(&egress.TLSFingerprintProfile{ID: 10, Name: "fixed"}),
+					20: egresstestkit.ApprovedTLSProfile(&egress.TLSFingerprintProfile{ID: 20, Name: "routed"}),
+				},
 				nil,
 			)
 
@@ -2221,7 +2224,7 @@ func TestProviderTestService_AutomaticOpenAIProbeMissingRouteProfileFallsBack(t 
 		[]providercore.Record{provider},
 		upstream,
 		router,
-		map[int64]*egress.TLSFingerprintProfile{10: {ID: 10, Name: "fixed"}},
+		map[int64]*egress.TLSFingerprintProfile{10: egresstestkit.ApprovedTLSProfile(&egress.TLSFingerprintProfile{ID: 10, Name: "fixed"})},
 		nil,
 	)
 
@@ -2313,7 +2316,7 @@ func TestProviderTestService_AutomaticOpenAIProbeRoutesChatCompletionsAndImages(
 			[]providercore.Record{provider},
 			upstream,
 			router,
-			map[int64]*egress.TLSFingerprintProfile{20: {ID: 20, Name: "image-route"}},
+			map[int64]*egress.TLSFingerprintProfile{20: egresstestkit.ApprovedTLSProfile(&egress.TLSFingerprintProfile{ID: 20, Name: "image-route"})},
 			nil,
 		)
 
