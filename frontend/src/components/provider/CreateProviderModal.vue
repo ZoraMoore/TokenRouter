@@ -1551,6 +1551,7 @@
 </template>
 
 <script setup lang="ts">
+import { DEFAULT_CODEX_MODELS } from '@/utils/providerDefaults'
 import { vContentReveal } from '@/directives/contentReveal'
 import Collapse from '@/components/common/Collapse.vue'
 
@@ -1998,6 +1999,8 @@ const modelMappings = ref<ModelMappingRow[]>([])
 const openAICompactModelMappings = ref<ModelMappingRow[]>([])
 const modelRestrictionMode = ref<'whitelist' | 'mapping'>('whitelist')
 const allowedModels = ref<string[]>([])
+const modelWhitelistTouched = ref(false)
+const defaultCreationModels = () => form.platform === 'openai' && form.type === 'oauth' ? [...DEFAULT_CODEX_MODELS] : []
 const qoderModelRestrictionTouched = ref(false)
 const qoderModelWhitelistTouched = ref(false)
 const poolModeEnabled = ref(false)
@@ -2385,8 +2388,9 @@ watch(
       adminAPI.tlsFingerprintRouters.list()
         .then(routers => { tlsFingerprintRouters.value = routers.map(router => ({ id: router.id, name: router.name })) })
         .catch(() => { tlsFingerprintRouters.value = [] })
-      // Modal opened - fill related models
-      allowedModels.value = []
+      // 打开表单时应用对应账号类型的默认白名单。
+      allowedModels.value = defaultCreationModels()
+      modelWhitelistTouched.value = false
       // Antigravity: 默认使用映射模式并填充默认映射
       if (form.platform === 'antigravity') {
         antigravityModelRestrictionMode.value = 'mapping'
@@ -2448,8 +2452,9 @@ watch(
           : newPlatform === 'grok'
             ? 'https://api.x.ai/v1'
             : 'https://api.anthropic.com'
-    // 切换平台后清空表单中的模型限制，由管理员选择或同步上游型号。
-    allowedModels.value = []
+    // 切换平台时应用对应账号类型的默认白名单。
+    allowedModels.value = defaultCreationModels()
+    modelWhitelistTouched.value = false
     modelMappings.value = []
     modelRestrictionMode.value = (newPlatform === 'qoder' || newPlatform === 'grok') ? 'mapping' : 'whitelist'
     qoderModelRestrictionTouched.value = false
@@ -2608,6 +2613,13 @@ watch(
   }
 )
 
+watch(() => form.type, () => {
+  if (form.platform === 'openai') {
+    allowedModels.value = defaultCreationModels()
+    modelWhitelistTouched.value = false
+  }
+})
+
 // Model mapping helpers
 const touchQoderModelRestriction = () => {
   if (form.platform === 'qoder') {
@@ -2616,6 +2628,7 @@ const touchQoderModelRestriction = () => {
 }
 
 const setAllowedModels = (models: string[]) => {
+  modelWhitelistTouched.value = true
   touchQoderModelRestriction()
   if (form.platform === 'qoder') {
     qoderModelWhitelistTouched.value = true
@@ -2798,7 +2811,8 @@ const resetForm = () => {
   modelMappings.value = []
   openAICompactModelMappings.value = []
   modelRestrictionMode.value = 'whitelist'
-  allowedModels.value = []
+  allowedModels.value = defaultCreationModels()
+  modelWhitelistTouched.value = false
   qoderModelRestrictionTouched.value = false
   qoderModelWhitelistTouched.value = false
 
@@ -4083,8 +4097,9 @@ const OPENAI_MOBILE_RT_CLIENT_ID = 'app_LlGpXReQgckcGGUo2JrYvtJK'
 
 const buildOpenAICodexImportCredentialExtras = (): Record<string, unknown> | null => {
   const credentials: Record<string, unknown> = {}
-  // 模型映射和最终白名单分别保存。
+  // Session 重复导入时，未操作的默认值由后端新建流程填充。
   applyPersistedModelRestriction(credentials)
+  if (!modelWhitelistTouched.value) delete credentials.model_whitelist
 
   const compactModelMapping = buildOpenAICompactModelMapping()
   if (compactModelMapping) {

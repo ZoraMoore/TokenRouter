@@ -525,6 +525,7 @@ func (s *CRSSync) SyncFromCRS(ctx context.Context, input SyncFromCRSInput) (*Syn
 				Status:      status,
 				Schedulable: src.Schedulable,
 			}
+			ApplyOpenAICreationModels(provider)
 			if err := s.providerRepo.Create(ctx, provider); err != nil {
 				item.Action = "failed"
 				item.Error = "create failed: " + err.Error()

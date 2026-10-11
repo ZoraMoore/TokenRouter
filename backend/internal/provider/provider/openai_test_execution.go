@@ -48,10 +48,13 @@ func (s *OpenAIProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 	ctx := c.Context
 	mode, testType, explicitTestType := providercore.ResolveProviderTestModeAndType(mode, testTypes...)
 
-	// 保留 OpenAI 缺省测试模型。
-	testModelID := modelID
+	// 未指定型号时按账号的模型规则选择首选或回退型号。
+	testModelID := strings.TrimSpace(modelID)
 	if testModelID == "" {
-		testModelID = openai.DefaultTestModel
+		testModelID = providercore.DefaultOpenAITestModel(value, ModelDefaults(), ModelRules(value))
+		if testModelID == "" {
+			return (TestStreamOutput{}).Error(c, "No preferred test model is available; select a model explicitly")
+		}
 	}
 
 	// 原生 V2 与普通 Responses 一样只使用常规模型映射；旧端点兼容性测试才
@@ -78,6 +81,9 @@ func (s *OpenAIProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 		return s.ExecuteImageOAuth(c, ctx, value, testModelID, imagePrompt)
 	}
 
+	if strings.TrimSpace(prompt) == "" {
+		prompt = providercore.DefaultProviderTestPrompt()
+	}
 	credentialProvider := value
 	if value.IsCredentialShadow() {
 		resolved, err := providercore.ResolveCredentialRecord(ctx, s.read, value)
@@ -222,6 +228,13 @@ func (s *OpenAIProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 			c.TaskRecoveryTried = true
 			return s.Execute(c, value, modelID, prompt, mode, testType)
 		}
+		if !c.ModelFallbackTried && mode == providercore.ProviderTestModeDefault && openAITestModelUnavailable(resp.StatusCode, body) {
+			if fallback := providercore.OpenAITestFallbackModel(value, testModelID, ModelDefaults(), ModelRules(value)); fallback != "" {
+				_ = resp.Body.Close()
+				c.ModelFallbackTried = true
+				return s.Execute(c, value, fallback, prompt, mode, testType)
+			}
+		}
 		if resp.StatusCode == http.StatusTooManyRequests {
 			s.reconcileOpenAI429State(ctx, value, resp.Header, body)
 		}
@@ -283,6 +296,13 @@ func (s *OpenAIProviderTest) executeChat(
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
+		if !c.ModelFallbackTried && openAITestModelUnavailable(resp.StatusCode, body) {
+			if fallback := providercore.OpenAITestFallbackModel(value, testModelID, ModelDefaults(), ModelRules(value)); fallback != "" {
+				_ = resp.Body.Close()
+				c.ModelFallbackTried = true
+				return s.executeChat(c, value, mappedTestModel(value, fallback), prompt, normalizedBaseURL, authToken)
+			}
+		}
 		if resp.StatusCode == http.StatusTooManyRequests {
 			s.reconcileOpenAI429State(ctx, value, resp.Header, body)
 		}
@@ -894,4 +914,26 @@ func testCodexFingerprint(value *providercore.Record, headers http.Header) *open
 		clientSession = openai.ExtractClientSessionID(headers)
 	}
 	return CodexFingerprintIDs(value, clientSession, mode)
+}
+
+// openAITestModelUnavailable 识别上游拒绝型号的响应，认证和限流错误继续报告给管理员。
+func openAITestModelUnavailable(status int, body []byte) bool {
+	if status != http.StatusBadRequest && status != http.StatusNotFound {
+		return false
+	}
+	var response struct {
+		Error struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(body, &response) != nil {
+		return false
+	}
+	switch response.Error.Code {
+	case "model_not_found", "model_not_supported", "unsupported_model":
+		return true
+	}
+	message := strings.ToLower(response.Error.Message)
+	return strings.Contains(message, "model") && (strings.Contains(message, "model is not supported") || strings.Contains(message, "model does not exist") || strings.Contains(message, "do not have access to"))
 }

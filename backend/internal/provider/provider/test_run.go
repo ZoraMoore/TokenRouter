@@ -18,6 +18,7 @@ type TestRun struct {
 	// 这些状态供本次同步测试流程使用。
 	RequestedProtocol  provider.TextProtocol
 	TaskRecoveryTried  bool
+	ModelFallbackTried bool
 	Automatic          bool
 	sink               provider.TestEventSink
 	mu                 sync.Mutex

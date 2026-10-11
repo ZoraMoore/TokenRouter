@@ -1,3 +1,5 @@
+import { DEFAULT_PROVIDER_TEST_PROMPT } from '@/utils/providerDefaults'
+
 export default {
 // Providers
     providers: {
@@ -1781,8 +1783,8 @@ export default {
       outputCopied: 'Output copied',
       startingTestForProvider: 'Starting test for provider: {name}',
       textPromptLabel: 'Text prompt',
-      textPromptPlaceholder: 'Example: Reply with a short greeting.',
-      textPromptDefault: 'hi',
+      textPromptPlaceholder: DEFAULT_PROVIDER_TEST_PROMPT,
+      textPromptDefault: DEFAULT_PROVIDER_TEST_PROMPT,
       imagePromptLabel: 'Image prompt',
       imagePromptPlaceholder: 'Example: Generate an orange cat astronaut sticker in pixel-art style on a solid background.',
       imagePromptDefault: 'Generate a cute orange cat astronaut sticker on a clean pastel background.',

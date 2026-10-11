@@ -673,6 +673,9 @@ const diskPercentClass = computed(() => {
   return 'text-emerald-600 dark:text-emerald-400'
 })
 
+const diskSnapshot = computed(() => overview.value?.disks)
+const diskCapacity = (megabytes: number) => formatBytes(megabytes * 1024 * 1024, 1)
+
 const diskUsageLabel = computed(() => {
   const used = systemMetrics.value?.disk_used_mb
   const total = systemMetrics.value?.disk_total_mb
@@ -1435,17 +1438,30 @@ function handleToolbarRefresh() {
         </div>
 
         <!-- 磁盘 -->
-        <div class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950">
+        <div class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950" data-testid="ops-disk-capacity">
           <div class="flex items-center gap-1">
-            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.disk') }}</div>
+            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.diskTotal') }}</div>
             <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.disk')" />
           </div>
-          <div class="mt-1 text-lg font-black" :class="diskPercentClass">
-            {{ diskPercentValue == null ? '-' : `${diskPercentValue.toFixed(1)}%` }}
-          </div>
-          <div v-if="!props.fullscreen" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            {{ diskUsageLabel }}
-          </div>
+          <template v-if="diskSnapshot">
+            <div class="mt-1 text-lg font-black text-gray-900 dark:text-white">{{ diskCapacity(diskSnapshot.total_mb) }}</div>
+            <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {{ t('admin.ops.diskUsedFree', { used: diskCapacity(diskSnapshot.used_mb), free: diskCapacity(diskSnapshot.available_mb) }) }}
+            </div>
+            <div class="mt-2 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+              <div v-for="disk in diskSnapshot.disks" :key="disk.mount_point">
+                {{ t(disk.role === 'system' ? 'admin.ops.systemDisk' : 'admin.ops.dataDisk') }}:
+                {{ diskCapacity(disk.used_mb) }} / {{ diskCapacity(disk.total_mb) }}
+              </div>
+            </div>
+          </template>
+          <template v-else>
+            <div class="mt-1 text-lg font-black" :class="diskPercentClass">
+              {{ diskPercentValue == null ? '-' : `${diskPercentValue.toFixed(1)}%` }}
+            </div>
+            <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.diskDetailsUnavailable') }}</div>
+            <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ diskUsageLabel }}</div>
+          </template>
         </div>
 
         <!-- DB -->

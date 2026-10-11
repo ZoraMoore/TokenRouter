@@ -1,3 +1,5 @@
+import { DEFAULT_PROVIDER_TEST_PROMPT } from '@/utils/providerDefaults'
+
 export default {
 // Providers Management
     providers: {
@@ -1839,8 +1841,8 @@ export default {
       outputCopied: '输出已复制',
       startingTestForProvider: '开始测试提供商：{name}',
       textPromptLabel: '文字提示词',
-      textPromptPlaceholder: '例如：用一句简短的话打个招呼。',
-      textPromptDefault: 'hi',
+      textPromptPlaceholder: DEFAULT_PROVIDER_TEST_PROMPT,
+      textPromptDefault: DEFAULT_PROVIDER_TEST_PROMPT,
       imagePromptLabel: '生图提示词',
       imagePromptPlaceholder: '例如：生成一只戴宇航员头盔的橘猫，像素插画风格，纯色背景。',
       imagePromptDefault: 'Generate a cute orange cat astronaut sticker on a clean pastel background.',

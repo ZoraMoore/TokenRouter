@@ -31,6 +31,7 @@ RUN pnpm install --frozen-lockfile
 
 # 复制前端源码、法律文档和共享语言资源后构建。
 COPY frontend/ ./
+COPY backend/internal/provider/openai_defaults.json /app/backend/internal/provider/openai_defaults.json
 COPY docs/legal/ /app/docs/legal/
 COPY backend/internal/pkg/locale/*.json /app/backend/internal/pkg/locale/
 RUN pnpm run build

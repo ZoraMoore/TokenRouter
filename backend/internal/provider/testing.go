@@ -204,6 +204,10 @@ func (s *TestService) execute(ctx context.Context, request TestRequest, sink Tes
 	}
 	prepared := PreparedTestRequest{TestRequest: request, TestType: kind, ExplicitType: explicit}
 	prepared.Mode = mode
+	imageRequest := kind == ProviderTestTypeImage || (!explicit && (strings.Contains(strings.ToLower(request.Model), "image") || strings.Contains(strings.ToLower(request.Model), "imagen")))
+	if mode == ProviderTestModeDefault && !imageRequest && strings.TrimSpace(prepared.Prompt) == "" {
+		prepared.Prompt = DefaultProviderTestPrompt()
+	}
 	switch info.Platform {
 	case PlatformKimi, PlatformZhipu, PlatformDeepseek:
 		switch info.APIProtocol {

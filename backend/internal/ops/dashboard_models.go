@@ -31,11 +31,30 @@ type OpsPercentiles struct {
 	Max *int `json:"max_ms"`
 }
 
+// DiskSnapshot 汇总当前服务器可读取的磁盘容量。
+type DiskSnapshot struct {
+	TotalMB     int64       `json:"total_mb"`
+	UsedMB      int64       `json:"used_mb"`
+	AvailableMB int64       `json:"available_mb"`
+	Disks       []DiskUsage `json:"disks"`
+}
+
+// DiskUsage 描述一个去重后的文件系统。
+type DiskUsage struct {
+	Role         string  `json:"role"`
+	MountPoint   string  `json:"mount_point"`
+	TotalMB      int64   `json:"total_mb"`
+	UsedMB       int64   `json:"used_mb"`
+	AvailableMB  int64   `json:"available_mb"`
+	UsagePercent float64 `json:"usage_percent"`
+}
+
 type OpsDashboardOverview struct {
-	StartTime time.Time `json:"start_time"`
-	EndTime   time.Time `json:"end_time"`
-	Platform  string    `json:"platform"`
-	GroupID   *int64    `json:"group_id"`
+	Disks     *DiskSnapshot `json:"disks,omitempty"`
+	StartTime time.Time     `json:"start_time"`
+	EndTime   time.Time     `json:"end_time"`
+	Platform  string        `json:"platform"`
+	GroupID   *int64        `json:"group_id"`
 
 	// HealthScore is a backend-computed overall health score (0-100).
 	// It is derived from the monitored metrics in this overview, plus best-effort system metrics/job heartbeats.

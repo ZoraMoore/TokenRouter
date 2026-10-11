@@ -11,7 +11,24 @@ export interface OpsRequestOptions {
   signal?: AbortSignal
 }
 
+export interface OpsDiskUsage {
+  role: 'system' | 'data'
+  mount_point: string
+  total_mb: number
+  used_mb: number
+  available_mb: number
+  usage_percent: number
+}
+
+export interface OpsDiskSnapshot {
+  total_mb: number
+  used_mb: number
+  available_mb: number
+  disks: OpsDiskUsage[]
+}
+
 export interface OpsDashboardOverview {
+  disks?: OpsDiskSnapshot
   start_time: string
   end_time: string
   platform: string

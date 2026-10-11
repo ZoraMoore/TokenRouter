@@ -25,6 +25,7 @@ type Options struct {
 	IsNotFound       func(error) bool
 	Logf             func(string, ...any)
 	CleanupCompleted func(string)
+	ReadDisks        func(context.Context) (*DiskSnapshot, error)
 }
 type RuntimeOptions struct {
 	Enabled               bool

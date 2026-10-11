@@ -486,6 +486,20 @@ describe('CreateProviderModal OpenAI provider options', () => {
     expect(createOpenAICodexPATMock.mock.calls[0]?.[0]?.extra?.openai_long_context_billing_enabled).toBeUndefined()
   })
 
+  it('新建 Codex 账号显示七个默认模型，Session 未修改白名单时交给新建流程补齐', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    expect(wrapper.findComponent(ModelWhitelistSelectorStub).props('modelValue')).toEqual([
+      'codex-auto-review', 'gpt-5.5', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6.1-sol',
+    ])
+    await wrapper.get('form#create-provider-form input[type="text"]').setValue('Codex import')
+    await wrapper.get('form#create-provider-form').trigger('submit.prevent')
+    await wrapper.get('[data-testid="import-codex-session"]').trigger('click')
+    await flushPromises()
+    expect(importCodexSessionMock.mock.calls[0]?.[0]?.credential_extras).not.toHaveProperty('model_whitelist')
+    wrapper.unmount()
+  })
+
   it.each([
     ['Session', 'import-codex-session', importCodexSessionMock],
     ['PAT', 'import-codex-pat', createOpenAICodexPATMock],

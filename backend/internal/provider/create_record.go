@@ -37,6 +37,7 @@ func BuildProviderForCreate(input *CreateProviderInput, providerExtra map[string
 		Status:      StatusActive,
 		Schedulable: true,
 	}
+	ApplyOpenAICreationModels(provider)
 	if err := NormalizeCNProviderCredentials(provider, true); err != nil {
 		return nil, err
 	}

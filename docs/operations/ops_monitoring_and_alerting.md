@@ -32,6 +32,10 @@ Ops 同时接收请求错误、单独的上游 attempt 错误、入口准入拒�
 
 历史 dashboard 的查询，可以按配置使用原始表或预聚合，覆盖不足时回退到原始表。聚合、水位和回填见[使用记录与运维预聚合](pre_aggregation.md)。页面为空时，要区分：monitoring 关闭、过滤条件、采集丢弃、聚合覆盖不足、查询超时，还是确实没有流量。
 
+磁盘容量卡读取当前服务器的系统盘与 `/mnt/data` 数据盘，展示总容量、已用量、可用量和每块盘的明细。同一设备的绑定挂载合并统计。`overview.disks` 在概览查询时采集，历史 `system_metrics.disk_*` 继续记录根分区，磁盘告警使用该历史指标。
+
+Docker 部署时，将宿主机系统盘与数据盘的路径分别只读挂载到 `/host-disks/system` 和 `/host-disks/data`。`deploy/docker-compose.disk-monitor.yml` 提供可叠加的 Compose 配置，`OPS_SYSTEM_DISK_PATH` 和 `OPS_DATA_DISK_PATH` 可以选择对应文件系统中的目录。默认路径是 `/opt/sub2api/disk-monitor` 和 `/mnt/data/disk-monitor`，Compose 创建这两个空目录并只读挂载。启用前需要确认 `/mnt/data` 已挂载数据盘。普通进程使用 `/` 和 `/mnt/data`，数据盘路径不存在时展示系统盘。采集失败时页面显示根分区快照和明细不可用提示。
+
 ## 告警评估
 
 告警规则包括 enabled、metric type、operator、threshold、window、sustained minutes、scope 和 filter，以及通知动作。评估器按运行设置周期执行，用 leader lock 避免多实例产生重复的事件；连续超过阈值的时间达到持续要求后，创建或更新 active 的事件，恢复后关闭，或标记为 resolved。

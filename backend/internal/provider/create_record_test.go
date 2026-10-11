@@ -74,3 +74,14 @@ func TestBuildProviderForCreateNormalizesLegacyOpenAIConfigurationForCreateAndIm
 	require.NotContains(t, provider.Extra, LegacyOpenAIResponsesModeExtraKey)
 	require.NotContains(t, provider.Extra, "openai_responses_supported")
 }
+
+func TestBuildProviderForCreateAddsCodexModels(t *testing.T) {
+	for _, credentials := range []map[string]any{nil, {"model_whitelist": []any{}}, {"model_mapping": map[string]any{"gpt-6-sol": "gpt-6-sol"}}} {
+		value, err := BuildProviderForCreate(&CreateProviderInput{
+			Platform: PlatformOpenAI, Type: ProviderTypeOAuth, Credentials: credentials,
+		}, nil, CreationOptions{Now: time.Now, LoadLocation: time.LoadLocation, NewSeed: uuid.NewString})
+		require.NoError(t, err)
+		require.Len(t, value.Credentials["model_whitelist"], 7)
+		require.Contains(t, value.Credentials["model_whitelist"], "gpt-6.1-sol")
+	}
+}

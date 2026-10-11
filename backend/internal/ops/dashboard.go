@@ -56,6 +56,14 @@ func (s *OpsService) GetDashboardOverview(ctx context.Context, filter *OpsDashbo
 		log.Printf("[Ops] GetLatestSystemMetrics failed: %v", err)
 	}
 
+	if s.cfg != nil && s.cfg.ReadDisks != nil {
+		if disks, err := s.cfg.ReadDisks(ctx); err == nil {
+			overview.Disks = disks
+		} else {
+			log.Printf("[Ops] ReadDisks failed: %v", err)
+		}
+	}
+
 	if heartbeats, err := s.opsRepo.ListJobHeartbeats(ctx); err == nil {
 		overview.JobHeartbeats = heartbeats
 	} else {

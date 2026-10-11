@@ -26,7 +26,7 @@ vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   const messages: Record<string, string> = {
     'admin.providers.imagePromptDefault': 'Generate a cute orange cat astronaut sticker on a clean pastel background.',
-    'admin.providers.textPromptDefault': 'hi'
+    'admin.providers.textPromptDefault': "don’t search the internet, who is Thibault Sottiaux on X。"
   }
   return {
     ...actual,
@@ -203,7 +203,7 @@ describe('ProviderTestModal', () => {
     const [, request] = (global.fetch as any).mock.calls[0]
     expect(JSON.parse(request.body)).toEqual({
       model_id: 'grok-4.3',
-      prompt: 'hi',
+      prompt: "don’t search the internet, who is Thibault Sottiaux on X。",
       test_type: 'text'
     })
   })
@@ -450,7 +450,7 @@ describe('ProviderTestModal', () => {
 
     const requested = (global.fetch as any).mock.calls.map((call: [string, { body: string }]) => JSON.parse(call[1].body))
     expect(requested.map((body: { model_id: string }) => body.model_id).sort()).toEqual(['model-a', 'model-b'])
-    expect(requested.every((body: { test_type: string; prompt: string }) => body.test_type === 'text' && body.prompt === 'hi')).toBe(true)
+    expect(requested.every((body: { test_type: string; prompt: string }) => body.test_type === 'text' && body.prompt === "don’t search the internet, who is Thibault Sottiaux on X。")).toBe(true)
     expect(batch.rows['model-a'].state).toBe('success')
     expect(batch.rows['model-b'].state).toBe('failed')
     expect(batch.rows['model-c']).toBeUndefined()
@@ -495,6 +495,20 @@ describe('ProviderTestModal', () => {
     expect(batch.rows['model-b'].state).toBe('stopped')
     expect(batch.rows['model-c'].state).toBe('stopped')
     expect(batch.running).toBe(false)
+  })
+
+  it.each([
+    [['gpt-6-astra', 'gpt-6.1-sol'], 'gpt-6.1-sol'],
+    [['gpt-6-astra'], 'gpt-6-astra'],
+    [['custom-model'], ''],
+  ])('按可用目录 %j 预选型号 %s', async (models, expected) => {
+    getAvailableModels.mockResolvedValue((models as string[]).map(id => ({ id, display_name: id })))
+    const wrapper = mountModal({ id: 42, name: 'Codex', platform: 'openai', type: 'oauth' })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    expect(wrapper.getComponent('[data-testid="provider-test-model"]').props('modelValue')).toBe(expected)
+    expect(wrapper.get('textarea').element.value).toBe('don’t search the internet, who is Thibault Sottiaux on X。')
+    wrapper.unmount()
   })
 
   it.each(['anthropic', 'openai', 'gemini', 'grok', 'kimi', 'zhipu', 'deepseek', 'qoder', 'antigravity'])('%s 测试打开后等待管理员选择，不默认选中目录中的 Sonnet', async platform => {

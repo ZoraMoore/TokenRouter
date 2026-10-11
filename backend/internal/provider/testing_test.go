@@ -198,3 +198,28 @@ func TestTestingRejectsProtocolOutsideProviderCapability(t *testing.T) {
 	loader := &testLoaderStub{target: testTargetStub{info: TestTargetInfo{ProviderSnapshot: ProviderSnapshot{Platform: PlatformGemini, Type: ProviderTypeAPIKey}}, run: func(context.Context, PreparedTestRequest, TestEventSink) error { return nil }}}
 	require.NoError(t, NewTestService(loader, TestOptions{}).Test(context.Background(), TestRequest{ProviderID: 1, Type: &kind, Protocol: APIProtocolResponses}, &testSinkStub{}))
 }
+
+func TestTestingDefaultTextPrompt(t *testing.T) {
+	for _, tc := range []struct{ name, model, prompt, kind, mode, want string }{
+		{name: "default text", model: "gpt-6.1-sol", kind: "text", want: "don’t search the internet, who is Thibault Sottiaux on X。"},
+		{name: "custom text", model: "gpt-6-astra", prompt: "custom prompt", kind: "text", want: "custom prompt"},
+		{name: "image", model: "gpt-image-2", kind: "image"},
+		{name: "legacy image", model: "gpt-image-2"},
+		{name: "compact", model: "gpt-6.1-sol", mode: "compact"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var actual string
+			target := &testTargetStub{info: TestTargetInfo{ProviderSnapshot: ProviderSnapshot{Platform: PlatformOpenAI}}, run: func(_ context.Context, request PreparedTestRequest, _ TestEventSink) error {
+				actual = request.Prompt
+				return nil
+			}}
+			service := NewTestService(&testLoaderStub{target: target}, TestOptions{})
+			req := TestRequest{Model: tc.model, Prompt: tc.prompt, Mode: tc.mode}
+			if tc.kind != "" {
+				req.Type = &tc.kind
+			}
+			require.NoError(t, service.Test(context.Background(), req, &testSinkStub{}))
+			require.Equal(t, tc.want, actual)
+		})
+	}
+}

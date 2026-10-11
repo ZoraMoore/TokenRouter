@@ -191,6 +191,7 @@
 </template>
 
 <script setup lang="ts">
+import { defaultProviderTestModel } from '@/utils/providerDefaults'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -391,8 +392,8 @@ const loadAvailableModels = async () => {
   try {
     const models = await adminAPI.providers.getAvailableModels(props.provider.id)
     availableModels.value = models
-    // OpenAI 目录列出本站常用型号时预选该项。
-    selectedModelId.value = props.provider.platform === "openai" ? models.find((model) => model.id === "gpt-6.1-sol")?.id || "" : ""
+    // 按目录选择首选型号，缺少时选择回退型号。
+    selectedModelId.value = defaultProviderTestModel(models)
   } catch (error) {
     console.error('Failed to load available models:', error)
     availableModels.value = []
