@@ -53,7 +53,7 @@ export default {
       dataExportedSkippedShadows: '数据已导出。已跳过 {count} 个 spark 影子提供商：其调度配置不在备份内，还原后需在重建的影子上重新调优。',
       dataExportFailed: '数据导出失败',
       dataImportTitle: '导入数据',
-      dataImportHint: '上传导出的 JSON 文件或直接粘贴 JSON 数据，以批量导入提供商与代理。',
+      dataImportHint: '支持 TokenRouter v2 和旧版 Sub2API 导出文件，可选择多个 JSON 文件或直接粘贴数据。',
       dataImportWarning: '导入将创建新提供商与代理，分组需手工绑定；请确认已有数据不会冲突。',
       dataImportFile: '数据文件',
       dataImportPasteData: '粘贴 JSON 数据',

@@ -53,7 +53,7 @@ export default {
       dataExportedSkippedShadows: 'Data exported. Skipped {count} spark shadow provider(s): their scheduling config is not included in the backup; recreate and re-tune them after restore.',
       dataExportFailed: 'Failed to export data',
       dataImportTitle: 'Import Data',
-      dataImportHint: 'Upload the exported JSON file or paste JSON data to import providers and proxies.',
+      dataImportHint: 'Import TokenRouter v2 or legacy Sub2API exports by selecting JSON files or pasting data.',
       dataImportWarning: 'Import will create new providers/proxies; groups must be bound manually. Ensure existing data does not conflict.',
       dataImportFile: 'Data file',
       dataImportPasteData: 'Paste JSON data',

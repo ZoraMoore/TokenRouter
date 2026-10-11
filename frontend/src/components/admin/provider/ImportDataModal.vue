@@ -146,7 +146,7 @@ const pastedDataText = ref('')
 const dragActive = computed(() => dragDepth.value > 0)
 const hasCreatedData = ref(false)
 const result = ref<AdminDataImportResult | null>(null)
-const pasteDataPlaceholder = '{\n  "providers": [],\n  "proxies": []\n}'
+const pasteDataPlaceholder = '{\n  "type": "tokenrouter-data",\n  "version": 2,\n  "providers": [],\n  "proxies": []\n}'
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const selectedFilesLabel = computed(() => {
@@ -251,21 +251,46 @@ const readFileAsText = async (sourceFile: File): Promise<string> => {
 const SUPPORTED_DATA_TYPES = ['tokenrouter-data', 'sub2api-data']
 const SUPPORTED_DATA_VERSION = 2
 
-// 合并前按 validateDataHeader 的规则逐文件检查 type/version，错误可定位到具体文件。
-const isValidDataPayload = (payload: unknown): payload is AdminDataPayload => {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false
+// 旧账号文件先转换为提供商集合，多文件合并使用同一种格式。
+const normalizeDataPayload = (payload: unknown): AdminDataPayload | null => {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
   const candidate = payload as Record<string, unknown>
+  if ('accounts' in candidate) {
+    const legacyFields = ['type', 'version', 'exported_at', 'proxies', 'accounts', 'skipped_shadows']
+    if (
+      'providers' in candidate ||
+      !Array.isArray(candidate.accounts) ||
+      (candidate.type != null && candidate.type !== '' && candidate.type !== 'sub2api-data') ||
+      (candidate.version != null && candidate.version !== 1) ||
+      (candidate.proxies != null && !Array.isArray(candidate.proxies)) ||
+      (candidate.exported_at != null && typeof candidate.exported_at !== 'string') ||
+      Object.keys(candidate).some((key) => !legacyFields.includes(key))
+    ) {
+      return null
+    }
+    const { accounts, ...metadata } = candidate
+    return {
+      ...metadata,
+      type: 'tokenrouter-data',
+      version: SUPPORTED_DATA_VERSION,
+      exported_at: typeof candidate.exported_at === 'string' ? candidate.exported_at : '',
+      proxies: Array.isArray(candidate.proxies) ? candidate.proxies : [],
+      providers: accounts
+    } as AdminDataPayload
+  }
   if (
     !SUPPORTED_DATA_TYPES.includes(candidate.type as string)
   ) {
-    return false
+    return null
   }
   if (
     candidate.version !== SUPPORTED_DATA_VERSION
   ) {
-    return false
+    return null
   }
-  return !('accounts' in candidate) && Array.isArray(candidate.proxies) && Array.isArray(candidate.providers)
+  return Array.isArray(candidate.proxies) && Array.isArray(candidate.providers)
+    ? payload as AdminDataPayload
+    : null
 }
 
 const mergeDataPayloads = (payloads: AdminDataPayload[]): AdminDataPayload => {
@@ -297,8 +322,8 @@ const handleImport = async () => {
     let dataPayload: AdminDataPayload
     if (pastedText) {
       // 粘贴内容优先，便于用户覆盖已选择的文件内容。
-      const parsed: unknown = JSON.parse(pastedText)
-      if (!isValidDataPayload(parsed)) {
+      const parsed = normalizeDataPayload(JSON.parse(pastedText))
+      if (!parsed) {
         appStore.showError(t('admin.providers.dataImportInvalidFile', { name: 'JSON' }))
         return
       }
@@ -315,11 +340,12 @@ const handleImport = async () => {
           )
           return
         }
-        if (!isValidDataPayload(parsed)) {
+        const normalized = normalizeDataPayload(parsed)
+        if (!normalized) {
           appStore.showError(t('admin.providers.dataImportInvalidFile', { name: sourceFile.name }))
           return
         }
-        dataPayloads.push(parsed)
+        dataPayloads.push(normalized)
       }
       dataPayload = mergeDataPayloads(dataPayloads)
     }

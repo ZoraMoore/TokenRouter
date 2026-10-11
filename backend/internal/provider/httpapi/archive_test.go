@@ -258,6 +258,26 @@ func TestExportDataSelectedIDsOverrideFilters(t *testing.T) {
 	require.Equal(t, 0, adminSvc.list.lastListProviders.calls)
 }
 
+// TestImportLegacySub2APIData 检查旧账号字段经 HTTP 入口创建提供商时的映射。
+func TestImportLegacySub2APIData(t *testing.T) {
+	router, adminSvc := setupProviderDataRouter()
+	body := `{"data":{"exported_at":"2026-10-11T07:26:23Z","proxies":[],"accounts":[{"name":"legacy-fixture","platform":"openai","type":"oauth","credentials":{"access_token":"fixture-access","refresh_token":"fixture-refresh","expires_at":1791700000},"extra":{"token_source":"fixture"},"concurrency":10,"priority":1,"rate_multiplier":1,"auto_pause_on_expired":true,"plan_type":"plus"}]}}`
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/providers/data", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, 1, decodeImportResult(t, rec).Data.ProviderCreated)
+	require.Len(t, adminSvc.createdProviders, 1)
+	item := adminSvc.createdProviders[0]
+	require.Equal(t, "fixture-access", item.Credentials["access_token"])
+	require.Equal(t, "fixture-refresh", item.Credentials["refresh_token"])
+	require.Equal(t, "plus", item.Credentials["plan_type"])
+	require.Equal(t, 10, item.Concurrency)
+	require.Equal(t, 1, item.Priority)
+	require.Empty(t, item.GroupIDs)
+}
+
 func TestImportDataReusesProxyAndSkipsDefaultGroup(t *testing.T) {
 	router, adminSvc := setupProviderDataRouter()
 

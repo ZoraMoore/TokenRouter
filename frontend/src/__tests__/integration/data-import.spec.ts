@@ -130,6 +130,55 @@ describe('ImportDataModal', () => {
     expect(showSuccess).toHaveBeenCalledWith('admin.providers.dataImportSuccess')
   })
 
+  it.each(['file', 'paste', 'drop'])('通过 %s 导入旧版 Sub2API 账号文件', async (source) => {
+    const wrapper = mountModal()
+    const account = { name: 'legacy', platform: 'openai', type: 'oauth', credentials: { access_token: 'fixture-token' }, concurrency: 10, priority: 1, plan_type: 'plus' }
+    const payload = { exported_at: '2026-10-11T07:26:23Z', proxies: [], accounts: [account] }
+    importData.mockResolvedValue(successResult)
+    if (source === 'paste') {
+      await wrapper.find('textarea').setValue(JSON.stringify(payload))
+    } else if (source === 'file') {
+      const input = wrapper.find('input[type="file"]')
+      setInputFiles(input.element, [makeJsonFile('sub2api-batch-001.json', payload)])
+      await input.trigger('change')
+    } else {
+      await wrapper.find('.border-dashed').trigger('drop', { dataTransfer: { files: [makeJsonFile('sub2api-batch-001.json', payload)] } })
+    }
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(importData).toHaveBeenCalledWith({ data: { type: 'tokenrouter-data', version: 2, exported_at: payload.exported_at, proxies: [], providers: [account] } })
+    expect(showError).not.toHaveBeenCalled()
+  })
+
+  it('混合导入旧版与新版文件时统一提供商集合', async () => {
+    const wrapper = mountModal()
+    const input = wrapper.find('input[type="file"]')
+    importData.mockResolvedValue({ ...successResult, provider_created: 2 })
+    setInputFiles(input.element, [
+      makeJsonFile('old.json', { type: 'sub2api-data', version: 1, accounts: [{ name: 'old' }] }),
+      makeJsonFile('new.json', { type: 'tokenrouter-data', version: 2, providers: [{ name: 'new' }], proxies: [] })
+    ])
+    await input.trigger('change')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(importData).toHaveBeenCalledWith({ data: expect.objectContaining({ type: 'tokenrouter-data', version: 2, providers: [{ name: 'old' }, { name: 'new' }] }) })
+  })
+
+  it.each([
+    { accounts: [], providers: [], proxies: [] },
+    { type: 'sub2api-data', version: 2, accounts: [], proxies: [] },
+    { type: 'unknown', accounts: [], proxies: [] },
+    { accounts: null, proxies: [] },
+    { accounts: [], proxies: [], unexpected: true }
+  ])('拒绝含歧义或不支持字段的旧格式 %j', async (payload) => {
+    const wrapper = mountModal()
+    await wrapper.find('textarea').setValue(JSON.stringify(payload))
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('admin.providers.dataImportInvalidFile')
+    expect(importData).not.toHaveBeenCalled()
+  })
+
   it('同时存在文件和粘贴内容时优先使用粘贴内容', async () => {
     const wrapper = mountModal()
     const filePayload = { type: 'tokenrouter-data', version: 2, providers: [{ name: 'file-provider' }], proxies: [] }

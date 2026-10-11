@@ -366,7 +366,11 @@ app 为所有需要幂等的用户和管理员 HTTP 处理器绑定同一个协�
 <a id="product_name_compatibility"></a>
 ## 产品名称兼容
 
-提供商和代理的导出使用 `type=tokenrouter-data`、`version=2`。导入同样接受 `type=sub2api-data` 的版本 2 文件；版本 1、缺少版本和带不支持字段的文件仍然被拒绝，旧的账号集合不会因为名称兼容而重新启用。
+提供商和代理的导出使用 `type=tokenrouter-data`、`version=2` 和 `providers` 集合。导入也接受同版本的 `type=sub2api-data` 文件。
+
+提供商管理的导入入口兼容旧 Sub2API 文件的 `accounts` 集合，类型可以省略或填写 `sub2api-data`，版本可以省略或填写 `1`。前后端在导入时将它转换为版本 2 的提供商集合，代理缺省时按空数组处理。凭据、扩展数据、代理引用和调度设置传入相同的提供商创建流程。OpenAI OAuth 条目的顶层 `plan_type` 补入 `credentials.plan_type`，已有非空凭据值优先。
+
+文件选择、拖拽和粘贴使用相同的转换规则，多文件可混合两种格式。混合 `accounts` 与 `providers` 集合、未知类型、未知版本和不支持的顶层字段会被拒绝。原生 `providers` 文件仍要求版本 2。
 
 网关响应同时提供 `X-TokenRouter-Request-ID` 和值相同的 `X-Sub2API-Request-ID`。这两个内部关联头在入口都会从请求里删掉，调用方无法指定内部身份，它们也不会透传给上游。`X-Client-Request-ID` 作为父请求标识的用法不变。
 
