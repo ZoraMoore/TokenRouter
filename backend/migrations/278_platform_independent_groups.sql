@@ -16,7 +16,9 @@ CREATE TABLE IF NOT EXISTS removed_platform_quota_archive (
     PRIMARY KEY (source_table, source_id)
 );
 
-ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS platform VARCHAR(64) NOT NULL DEFAULT 'unknown';
+-- 固定缺省值由 PostgreSQL 元数据保存，OpenAI 历史记录无需逐行重写。
+ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS platform VARCHAR(64) NOT NULL DEFAULT 'openai';
+ALTER TABLE usage_logs ALTER COLUMN platform SET DEFAULT 'unknown';
 
 DO $$
 BEGIN
@@ -26,16 +28,23 @@ BEGIN
         SELECT id, to_jsonb(g) FROM groups g ON CONFLICT (group_id) DO NOTHING;
 
         -- 旧记录保存升级前的查询口径，资金明细和已存在的小时/日桶均不重算。
-        UPDATE usage_logs ul SET platform = COALESCE(NULLIF(g.platform, ''), NULLIF(a.platform, ''), 'unknown')
-        FROM usage_logs original
-        LEFT JOIN groups g ON g.id = original.group_id
-        LEFT JOIN accounts a ON a.id = original.account_id
-        WHERE ul.id = original.id;
-        UPDATE ops_error_logs o SET platform = COALESCE(NULLIF(g.platform, ''), NULLIF(a.platform, ''), 'unknown')
-        FROM ops_error_logs original
-        LEFT JOIN groups g ON g.id = original.group_id
-        LEFT JOIN accounts a ON a.id = original.account_id
-        WHERE o.id = original.id AND COALESCE(o.platform, '') = '';
+        UPDATE usage_logs ul SET platform = g.platform
+        FROM groups g
+        WHERE g.id = ul.group_id AND NULLIF(g.platform, '') IS NOT NULL
+            AND ul.platform IS DISTINCT FROM g.platform;
+
+        -- 缺少分组平台时查询账号；缺失关联和空平台归入 unknown。
+        UPDATE usage_logs ul SET platform = COALESCE(
+            (SELECT NULLIF(a.platform, '') FROM accounts a WHERE a.id = ul.account_id), 'unknown')
+        WHERE NOT EXISTS (
+            SELECT 1 FROM groups g WHERE g.id = ul.group_id AND NULLIF(g.platform, '') IS NOT NULL
+        ) AND ul.platform IS DISTINCT FROM COALESCE(
+            (SELECT NULLIF(a.platform, '') FROM accounts a WHERE a.id = ul.account_id), 'unknown');
+
+        UPDATE ops_error_logs o SET platform = COALESCE(
+            (SELECT NULLIF(g.platform, '') FROM groups g WHERE g.id = o.group_id),
+            (SELECT NULLIF(a.platform, '') FROM accounts a WHERE a.id = o.account_id), 'unknown')
+        WHERE COALESCE(o.platform, '') = '';
 
         -- 只启用原分组所属平台的策略分支，其余草稿留在归档中。
         UPDATE groups SET routing_policy = jsonb_set(jsonb_set(COALESCE(routing_policy, '{}'),

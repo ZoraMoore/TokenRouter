@@ -6,6 +6,8 @@ import (
 	"context"
 	"database/sql"
 	"io/fs"
+	"os"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -20,7 +22,11 @@ import (
 // TestPlatformIndependentGroupsMigration 用真实 PostgreSQL 验证旧数据快照、重放和失败回滚。
 func TestPlatformIndependentGroupsMigration(t *testing.T) {
 	ctx := context.Background()
-	pg, err := tcpostgres.Run(ctx, "postgres:18.1-alpine3.23", tcpostgres.WithDatabase("groups_migration"), tcpostgres.WithUsername("postgres"), tcpostgres.WithPassword("postgres"), tcpostgres.BasicWaitStrategies())
+	image := strings.TrimSpace(os.Getenv("TOKENROUTER_TEST_POSTGRES_IMAGE"))
+	if image == "" {
+		image = "postgres:18.1-alpine3.23"
+	}
+	pg, err := tcpostgres.Run(ctx, image, tcpostgres.WithDatabase("groups_migration"), tcpostgres.WithUsername("postgres"), tcpostgres.WithPassword("postgres"), tcpostgres.BasicWaitStrategies())
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, pg.Terminate(ctx)) })
 	dsn, err := pg.ConnectionString(ctx, "sslmode=disable")
@@ -64,8 +70,21 @@ func TestPlatformIndependentGroupsMigration(t *testing.T) {
         VALUES ('legacy-creative', 7001, 7001, 7001, 7001, 'gpt-image-2', 'generate', 'hash', 'fingerprint');
         INSERT INTO user_platform_quotas (user_id, platform, daily_limit_usd) VALUES (7001, 'openai', 10);
         INSERT INTO settings (key, value) VALUES ('default_platform_quotas','{"openai":{"daily_limit_usd":10}}'), ('allow_ungrouped_key_scheduling','true');
+        INSERT INTO groups (id, name, platform) VALUES (7002, 'openai history', 'openai'), (7003, 'empty platform', '');
+        INSERT INTO accounts (id, name, platform, type, credentials)
+        VALUES (7004, 'grok fallback', 'grok', 'apikey', '{}'), (7005, 'unknown fallback', '', 'apikey', '{}');
+        INSERT INTO usage_logs (user_id, api_key_id, account_id, request_id, model, group_id, actual_cost)
+        SELECT 7001, 7001, 7001, 'openai-history-' || n, 'public', 7002, 0.125 FROM generate_series(1, 10000) n;
+        INSERT INTO usage_logs (user_id, api_key_id, account_id, request_id, model, group_id, actual_cost)
+        VALUES (7001, 7001, 7004, 'empty-group-platform', 'public', 7003, 0.25),
+            (7001, 7001, 7004, 'missing-group', 'public', NULL, 0.5),
+            (7001, 7001, 7005, 'unknown-platform', 'public', NULL, 0.75);
     `)
 	require.NoError(t, err)
+	var originalTuple string
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT ctid::text FROM usage_logs WHERE request_id='openai-history-1'`).Scan(&originalTuple))
+	var archivedBefore int
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT count(*) FROM platform_independent_group_archive`).Scan(&archivedBefore))
 	migration, err := migrations.FS.ReadFile("278_platform_independent_groups.sql")
 	require.NoError(t, err)
 
@@ -74,13 +93,17 @@ func TestPlatformIndependentGroupsMigration(t *testing.T) {
 	require.NoError(t, err)
 	_, err = tx.ExecContext(ctx, string(migration)+"\nSELECT 1/0;")
 	require.Error(t, err)
+	require.ErrorContains(t, err, "division by zero")
 	require.NoError(t, tx.Rollback())
 	var exists bool
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='groups' AND column_name='platform')`).Scan(&exists))
 	require.True(t, exists)
 	var archive sql.NullString
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT to_regclass('platform_independent_group_archive')::text`).Scan(&archive))
-	require.False(t, archive.Valid)
+	require.True(t, archive.Valid)
+	var archivedAfterRollback int
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT count(*) FROM platform_independent_group_archive`).Scan(&archivedAfterRollback))
+	require.Equal(t, archivedBefore, archivedAfterRollback)
 
 	through280 := fstest.MapFS{}
 	for _, entry := range entries {
@@ -97,6 +120,24 @@ func TestPlatformIndependentGroupsMigration(t *testing.T) {
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT platform, actual_cost FROM usage_logs WHERE request_id='legacy-platform'`).Scan(&platform, &cost))
 	require.Equal(t, "anthropic", platform)
 	require.Equal(t, 4.25, cost)
+	var migratedTuple string
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT ctid::text, platform, actual_cost FROM usage_logs WHERE request_id='openai-history-1'`).Scan(&migratedTuple, &platform, &cost))
+	require.Equal(t, originalTuple, migratedTuple)
+	require.Equal(t, "openai", platform)
+	require.Equal(t, 0.125, cost)
+	for requestID, expected := range map[string]string{
+		"empty-group-platform": "grok",
+		"missing-group":        "grok",
+		"unknown-platform":     "unknown",
+	} {
+		require.NoError(t, db.QueryRowContext(ctx, `SELECT platform FROM usage_logs WHERE request_id=$1`, requestID).Scan(&platform))
+		require.Equal(t, expected, platform)
+	}
+	_, err = db.ExecContext(ctx, `INSERT INTO usage_logs (user_id, api_key_id, account_id, request_id, model, group_id)
+        VALUES (7001, 7001, 7001, 'future-default', 'public', 7002)`)
+	require.NoError(t, err)
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT platform FROM usage_logs WHERE request_id='future-default'`).Scan(&platform))
+	require.Equal(t, "unknown", platform)
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT routing_policy::text, protocol_fallbacks::text, allowed_protocols::text FROM groups WHERE id=7001`).Scan(&policy, &fallbacks, &allowed))
 	require.JSONEq(t, `{"model_mapping":{"public":"claude-sonnet"},"allowed_models":["claude-sonnet"]}`, policy)
 	require.Contains(t, fallbacks, `"openai_responses": ["anthropic_messages"]`)

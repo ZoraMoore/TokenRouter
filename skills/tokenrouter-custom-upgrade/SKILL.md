@@ -39,6 +39,7 @@ Preserve these behaviors unless the user explicitly changes them:
 - Main application and TLS observer use the same immutable custom image. Preserve the observer binary, Compose profile, trusted Nginx headers and public `/internal/` block.
 - The already-applied `259_add_tls_fingerprint_profile_verification.sql` is immutable. For v0.1.277, upstream migrations 259–265 use fork IDs 260–266. For v0.2.10, upstream migrations 266–296 use fork IDs 267–297. Migration 273 archives existing group prices; migration 282 transfers group price cards and billing settings into separate pricing configurations. Custom migration 298 preserves independent image rates across ordinary requests, public quotes, creative tasks, and batch funding snapshots.
 - Vite production builds avoid the duplicate checker process while retaining the preceding `vue-tsc` typecheck.
+- Migration 278 uses PostgreSQL's constant default for OpenAI history, restores the future default to `unknown`, and updates differing platform values. Rehearsals include every historical table and compare all usage fields, platform totals, balances, prices, and TLS settings before production cutover.
 
 This list is a guardrail, not the complete customization inventory. Derive the full inventory from Git history and the diff against the upstream base. If the customization contract intentionally evolves, update this skill and its checker in the same change.
 

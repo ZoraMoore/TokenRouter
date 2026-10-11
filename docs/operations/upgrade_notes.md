@@ -211,6 +211,8 @@ JSON 导出格式的标识仍是 `tokenrouter-data`，版本是 2，集合名是
 
 旧的使用记录先按升级前的统计方式固定 `platform`，旧的错误记录只补齐空的平台；新记录使用实际提供商的平台。迁移不会清空预聚合、重算账单，也不会改变已提交任务的 provider 和资金快照。创作台的迁移 `279_creative_provider_snapshot.sql` 增加 `provider`，从已经绑定的提供商回填历史任务；新任务在调用上游之前保存供应商和提供商。协议 fallback 旧的单个目标改成数组，没有配置的项明确设为空数组，以保持只走原生协议；存量的 `allowed_protocols` 原样保留。
 
+迁移 278 为新增的 `usage_logs.platform` 使用固定缺省值 `openai`，PostgreSQL 通过元数据向历史行提供该值。新记录的缺省值随即设为 `unknown`。回填按分组平台、账号平台、`unknown` 的顺序计算，只更新结果不同的行。OpenAI 占多数的历史表可以减少行版本和索引写入。上线前需要在包含全部历史表的副本上测量迁移耗时、磁盘峰值并核对平台与金额。
+
 ## 移除重复的价格和图片设置
 
 迁移 `276_remove_redundant_pricing_controls.sql` 删除 `pricing_configs.apply_pricing_to_provider_stats`，并清理 `groups.routing_policy.features_config.codex_image_generation_bridge`。提供商成本保留独立的规则和网关默认模型价的回退，不再提供复用用户自定义价的开关。分组的图片设置只保留协议控制，优先级是分组的协议设置、提供商覆盖、全局默认值；旧的默认值直接删除，不会提升成覆盖提供商设置的分组策略。
