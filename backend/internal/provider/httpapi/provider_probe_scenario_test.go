@@ -421,7 +421,7 @@ func TestProviderTestServiceCNProviderUsesConfiguredProtocol(t *testing.T) {
 				Credentials: map[string]any{"api_key": "deepseek-key", "api_protocol": providercore.APIProtocolResponses, "base_url": "https://relay.example"},
 			},
 			wantPath: "/v1/responses",
-			// Responses 提供商走 OpenAI 探针，空模型沿用 OpenAI 默认探针模型。
+			// 测试指定模型，协议路由检查独立于站点默认型号。
 			wantModel:  openai.DefaultTestModel,
 			wantHeader: "Authorization",
 		},
@@ -433,7 +433,7 @@ func TestProviderTestServiceCNProviderUsesConfiguredProtocol(t *testing.T) {
 			upstream := &cnProviderTestHTTP{}
 			service := newCNProtocolTestCore(repo.GetByID, upstream)
 			recorder := httptest.NewRecorder()
-			require.Error(t, service.Test(t.Context(), providercore.TestRequest{ProviderID: test.provider.ID, Prompt: "hi", Mode: providercore.ProviderTestModeDefault}, NewTestEventSink(recorder)))
+			require.Error(t, service.Test(t.Context(), providercore.TestRequest{ProviderID: test.provider.ID, Model: test.wantModel, Prompt: "hi", Mode: providercore.ProviderTestModeDefault}, NewTestEventSink(recorder)))
 
 			require.NotNil(t, upstream.request)
 			require.Equal(t, "relay.example", upstream.request.URL.Hostname())
@@ -481,7 +481,7 @@ func TestProviderTestService_TestProviderConnection_GrokUsesXAIResponses(t *test
 
 	rec := httptest.NewRecorder()
 
-	err := executeGrokProviderTest(t, svc, provider, rec, "grok", "", providercore.ProviderTestModeDefault)
+	err := executeGrokProviderTest(t, svc, provider, rec, "grok", "hi", providercore.ProviderTestModeDefault)
 	require.NoError(t, err)
 
 	require.Equal(t, "https://cli-chat-proxy.grok.com/v1/responses", upstream.lastReq.URL.String())
@@ -1339,7 +1339,7 @@ func TestProviderTestServiceSkipsShadow(t *testing.T) {
 	svc := &provideradapter.OpenAIProviderTest{Store: repo}
 	c, _ := newTestContext()
 
-	err := executeOpenAIProbeRequest(t, svc, c, 200, "", "", "")
+	err := executeOpenAIProbeRequest(t, svc, c, 200, "gpt-5.3-codex-spark", "", "")
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "resolve spark shadow parent")
 }

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -26,7 +27,7 @@ func TestOpenAIForwardFingerprintSessionIsolation(t *testing.T) {
 		t.Run(source, func(t *testing.T) {
 			resolve := func(key int64, session string) *openai.FingerprintIDs {
 				c, _ := gin.CreateTestContext(httptest.NewRecorder())
-				c.Request = httptest.NewRequest("POST", "/responses", nil)
+				c.Request = httptest.NewRequest(http.MethodPost, "/responses", nil)
 				c.Set("api_key", &apikey.APIKey{ID: key})
 				record := newTestOAuthProvider(77, map[string]any{"codex_fingerprint_mode": "session"})
 				record.Credentials = map[string]any{"chatgpt_account_id": "shared-account"}
@@ -45,7 +46,8 @@ func TestOpenAIForwardFingerprintSessionIsolation(t *testing.T) {
 				require.NotNil(t, ids)
 				expectedSeed := openai.ScopeCodexProviderIdentityValue("chatgpt:shared-account", key, "session", session)
 				require.Equal(t, openai.ResolveConvergedThreadID(testCodexFingerprintSeed, expectedSeed), ids.ThreadID)
-				metadata := body["client_metadata"].(map[string]any)
+				metadata, ok := body["client_metadata"].(map[string]any)
+				require.True(t, ok)
 				require.Equal(t, ids.ThreadID, metadata["thread_id"])
 				require.Equal(t, ids.SessionID, body["prompt_cache_key"])
 				return ids
