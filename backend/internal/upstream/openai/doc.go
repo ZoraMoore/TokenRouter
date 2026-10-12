@@ -13,6 +13,6 @@
 //   - ws*.go、live*.go：WebSocket 连接、重放报文和实时认证。
 //   - images*.go、image*.go、embeddings.go、alpha_search*.go：图像、嵌入和搜索请求。
 //   - privacy_client.go、quota_client.go、codex_usage_headers.go：账户信息、隐私设置和额度。
-//   - tool_corrector.go、codex_tool_names.go：Codex 工具名称、参数和响应修正。
+//   - tool_corrector.go、codex_tool_names.go、web_search_history.go：Codex 工具名称、参数、响应修正和搜索历史声明。
 //   - test*.go、count_input_tokens.go、http_exchange.go：提供商测试报文、输入 token 计数和 HTTP 交换。
 package openai

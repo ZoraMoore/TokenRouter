@@ -99,7 +99,10 @@ func (p *openAIPassthroughExecutionAdapter) LitePayloadFlag(body []byte) bool {
 }
 
 func (p *openAIPassthroughExecutionAdapter) CompatibilityBody(body []byte, lite bool) ([]byte, bool, error) {
-	return gatewayadapter.NormalizeOpenAIResponsesWebSocketCompatibilityBody(body, gatewayadapter.ExecutionProtocolRecord(p.provider), lite)
+	return gatewayadapter.NormalizeOpenAIResponsesCompatibilityBodyWithOptions(body, gatewayadapter.ExecutionProtocolRecord(p.provider), gatewayadapter.ResponsesCompatibilityOptions{
+		ResponsesLite: lite,
+		Compact:       p.CompactPath(),
+	})
 }
 
 func (p *openAIPassthroughExecutionAdapter) ReservedToolNames(body []byte) ([]byte, map[string]string, bool, error) {

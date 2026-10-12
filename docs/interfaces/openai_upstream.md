@@ -8,6 +8,7 @@
 - [协议与传输](#协议与传输)：修改 Responses、WebSocket、Realtime 或兼容转换时读取。
 - [远程压缩协议](#远程压缩协议)：区分原生的 `remote_compaction_v2` 和旧版 `/responses/compact` 时读取。
 - [Responses 请求细节](#responses-请求细节)：修改路由提示、回合状态、工具改写、Lite 或计数时读取。
+- [搜索历史的工具声明](#openai_web_search_history)：排查 hosted 搜索历史回放失败，或修改标准 Responses、Lite 的工具补全时读取。
 - [模型与能力](#模型与能力)：修改模型别名、endpoint capability 或推理参数时读取。
 - [额度与调度](#额度与调度)：修改窗口配额、评分、粘性或自动暂停时读取。
 - [失败与诊断](#失败与诊断)：修改错误分类、刷新、CAS 状态或 failover 时读取。
@@ -250,6 +251,15 @@ Responses HTTP/SSE 同样区分结构进度和可见输出：`response.created`�
 OAuth passthrough 的 Codex 请求可以省略 `instructions`，网关按请求的模型补上内置的 Codex 基础指令；明确提供的非空字符串保持不变，空白或非字符串的值在本地拒绝。这条规则同时适用于 Responses SSE 和旧版 Compact 请求。
 
 Responses Lite 由 HTTP 的 `X-OpenAI-Internal-Codex-Responses-Lite: true`，或者 WebSocket `client_metadata` 里对应的标记识别，模型名不参与判断。所有向 OpenAI 上游转发这个标记的 HTTP、passthrough、旧版 Compact 和 WebSocket 请求，都强制设置顶层的 `parallel_tool_calls=false`。OAuth 提供商还统一设置 `reasoning.context=all_turns`，并把私有的 namespace 工具声明移到 `input.additional_tools`；API Key 提供商在这之外保持标准的 Responses 请求。不带 Lite 标记的普通 Responses、Grok 和专用的 Images 请求，不应用这些约束。Responses Lite 的报文重建和工具校验只在 `upstream/openai` 实现，执行适配按提供商资格，选择完整转换或只禁用并行工具。
+
+<a id="openai_web_search_history"></a>
+### 搜索历史的工具声明
+
+OpenAI OAuth 的 Responses 请求回放 `web_search_call` 历史时，需要同时声明 hosted `web_search` 工具。缺少声明会使 Codex 上游返回 `response protection is unavailable`；普通对话和通过 Responses 进行的上下文压缩都可能遇到这个条件。
+
+普通 HTTP 转发、HTTP 透传和 WebSocket 共用 `upstream/openai.EnsureWebSearchToolForHistory`。它检查顶层 `tools` 和每个 `additional_tools` 项，已有 `web_search` 或 preview 声明时直接使用。需要补全时，标准 Responses 把声明追加到顶层 `tools`；Responses Lite 把声明追加到第一个 `additional_tools`，缺少该项时创建一个，并放在末尾的 `compaction_trigger` 之前。搜索历史、来源、推理密文和其他历史项按请求中的值传递。
+
+补入的声明使用 `external_web_access=false`。调用方原本没有声明工具，且 `tool_choice` 缺省、为 null、`auto` 或 `none` 时，补全同时设置 `tool_choice=none`。原本声明了工具的请求保持调用方的工具选择；无工具却要求 `required` 或指定工具的请求交给已有校验处理。独立 `/responses/compact` 端点和 API Key 提供商使用各自已有的请求格式。
 
 ### Anthropic count_tokens
 

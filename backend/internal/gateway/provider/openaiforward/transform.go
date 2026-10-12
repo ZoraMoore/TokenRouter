@@ -416,7 +416,18 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 			requestView = requeststate.NewOpenAIRequestView(body)
 		}
 	}
-	// 在所有请求体重建完成后排序压缩触发器，确保它始终位于历史输入末尾。
+	if profile.OpenAI && profile.OAuth && !isCompactRequest {
+		updated, changed, err := openai.EnsureWebSearchToolForHistory(body, p.LiteHeader())
+		if err != nil {
+			return nil, err
+		}
+		if changed {
+			body = updated
+			requestView = requeststate.NewOpenAIRequestView(body)
+			reqBody = nil
+		}
+	}
+	// 所有请求体重建完成后，把压缩触发器放到历史输入末尾。
 	if normalizedBody, changed, normalizeErr := p.NormalizeTrigger(body); normalizeErr != nil {
 		return nil, fmt.Errorf("normalize compaction trigger order: %w", normalizeErr)
 	} else if changed {

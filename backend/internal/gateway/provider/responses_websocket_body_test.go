@@ -18,6 +18,44 @@ import (
 // openAIResponsesInputTextMaxChars 是长文本透传测试的输入长度。
 const openAIResponsesInputTextMaxChars = 10000000
 
+func TestNormalizeOpenAIResponsesCompatibilityBodyWithOptionsWebSearchHistoryScope(t *testing.T) {
+	body := []byte(`{"type":"response.create","model":"gpt-5.6-sol","input":[{"type":"web_search_call","id":"ws_history","action":{"type":"search","query":"audit"}},{"type":"compaction_trigger"}],"tools":[]}`)
+	for _, tc := range []struct {
+		name         string
+		providerType string
+		options      ResponsesCompatibilityOptions
+		wantSearch   bool
+	}{
+		{name: "oauth", providerType: capability.ProviderTypeOAuth, wantSearch: true},
+		{name: "oauth lite", providerType: capability.ProviderTypeOAuth, options: ResponsesCompatibilityOptions{ResponsesLite: true}, wantSearch: true},
+		{name: "legacy compact", providerType: capability.ProviderTypeOAuth, options: ResponsesCompatibilityOptions{Compact: true}},
+		{name: "legacy compact lite", providerType: capability.ProviderTypeOAuth, options: ResponsesCompatibilityOptions{Compact: true, ResponsesLite: true}},
+		{name: "api key", providerType: capability.ProviderTypeAPIKey},
+		{name: "api key lite", providerType: capability.ProviderTypeAPIKey, options: ResponsesCompatibilityOptions{ResponsesLite: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			provider := &providercore.Record{Platform: capability.PlatformOpenAI, Type: tc.providerType}
+			out, _, err := NormalizeOpenAIResponsesCompatibilityBodyWithOptions(body, provider, tc.options)
+			require.NoError(t, err)
+			path := `tools.#(type=="web_search")`
+			if tc.options.ResponsesLite {
+				path = `input.#(type=="additional_tools").tools.#(type=="web_search")`
+			}
+			require.Equal(t, tc.wantSearch, gjson.GetBytes(out, path).Exists())
+			require.Equal(t, "audit", gjson.GetBytes(out, `input.#(type=="web_search_call").action.query`).String())
+			if tc.wantSearch {
+				require.Equal(t, "none", gjson.GetBytes(out, "tool_choice").String())
+			}
+			items := gjson.GetBytes(out, "input").Array()
+			require.Equal(t, "compaction_trigger", items[len(items)-1].Get("type").String())
+		})
+	}
+	provider := &providercore.Record{Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth}
+	out, _, err := NormalizeOpenAIResponsesWebSocketCompatibilityBody(body, provider, true)
+	require.NoError(t, err)
+	require.True(t, gjson.GetBytes(out, `input.#(type=="additional_tools").tools.#(type=="web_search")`).Exists())
+}
+
 func TestWebSocketCompatibilityNormalizesTriggerAfterPairedOutputCleanup(t *testing.T) {
 	body := []byte(`{"type":"response.create","model":"gpt-5.4","input":[{"type":"compaction_trigger"},{"type":"function_call","call_id":"call_1","name":"lookup","arguments":"{}"},{"type":"function_call_output","call_id":"call_1","output":"ok"},{"type":"message","role":"user","content":"visible"}]}`)
 	provider := &providercore.Record{Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth}

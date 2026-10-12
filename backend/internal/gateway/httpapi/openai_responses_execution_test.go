@@ -2956,6 +2956,144 @@ func TestOpenAIGatewayServiceForwardOAuthCompactDowngradesMaxEffort(t *testing.T
 	require.Equal(t, "xhigh", *result.ReasoningEffort)
 }
 
+// 请求经过完整转发准备后，搜索历史和工具声明需要一起到达上游记录器。
+func TestOpenAIGatewayServiceForwardOAuthWebSearchHistory(t *testing.T) {
+	for _, passthrough := range []bool{false, true} {
+		for _, lite := range []bool{false, true} {
+			for _, callerTools := range []bool{false, true} {
+				for _, trigger := range []bool{false, true} {
+					name := fmt.Sprintf("passthrough=%t/lite=%t/caller_tools=%t/trigger=%t", passthrough, lite, callerTools, trigger)
+					t.Run(name, func(t *testing.T) {
+						upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
+							StatusCode: http.StatusOK,
+							Header:     http.Header{"Content-Type": {"text/event-stream"}},
+							Body: io.NopCloser(strings.NewReader("data: " +
+								`{"type":"response.completed","response":{"id":"resp_history","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\n")),
+						}}
+						cfg := &responsesFixtureOptions{}
+						cfg.Request.URLPolicy.Enabled = false
+						svc := newResponsesFixture(responsesFixtureInputs{options: cfg, transport: upstream})
+						provider := &gatewayprovider.ExecutionProvider{Record: providercore.Record{
+							LoadLocation: time.LoadLocation, ID: 10, Platform: capability.PlatformOpenAI,
+							Type: capability.ProviderTypeOAuth, Concurrency: 1, Status: billingcore.StatusActive, Schedulable: true,
+							Credentials: map[string]any{"access_token": "test-oauth-token", "chatgpt_account_id": "test-account"},
+							Extra:       map[string]any{"openai_passthrough": passthrough},
+						}}
+						input := []any{
+							map[string]any{"type": "message", "role": "user", "content": "Summarize the history."},
+							map[string]any{"type": "web_search_call", "id": "ws_history", "action": map[string]any{"type": "search", "query": "public documentation"}},
+						}
+						tools := []any{}
+						if callerTools {
+							function := map[string]any{"type": "function", "name": "lookup", "parameters": map[string]any{"type": "object", "properties": map[string]any{}}}
+							if lite {
+								input = append(input, map[string]any{"type": "additional_tools", "role": "developer", "tools": []any{
+									map[string]any{"type": "namespace", "name": "functions", "tools": []any{function}},
+								}})
+							} else {
+								tools = append(tools, function)
+							}
+						}
+						if trigger {
+							input = append(input, map[string]any{"type": "compaction_trigger"})
+						}
+						body, err := json.Marshal(map[string]any{
+							"model": "gpt-5.6-sol", "stream": true, "store": false, "instructions": "Summarize existing facts.",
+							"input": input, "tools": tools, "tool_choice": "auto",
+						})
+						require.NoError(t, err)
+						rec := httptest.NewRecorder()
+						c, _ := gin.CreateTestContext(rec)
+						c.Request = httptest.NewRequest(http.MethodPost, "/responses", nil)
+						c.Request.Header.Set("User-Agent", "codex-tui/0.162.0")
+						if lite {
+							c.Request.Header.Set("X-OpenAI-Internal-Codex-Responses-Lite", "true")
+						}
+						SetOpenAIClientTransport(c, OpenAIClientTransportHTTP)
+						_, err = svc.Forward(context.Background(), c, provider, body)
+						require.NoError(t, err)
+						require.NotNil(t, upstream.lastReq)
+						require.Equal(t, ChatgptCodexURL, upstream.lastReq.URL.String())
+						out := gjson.ParseBytes(upstream.lastBody)
+						require.Equal(t, "public documentation", out.Get(`input.#(type=="web_search_call").action.query`).String())
+						declarations := out.Get("tools").Array()
+						if lite {
+							declarations = out.Get(`input.#(type=="additional_tools").tools`).Array()
+							require.False(t, out.Get(`tools.#(type=="web_search")`).Exists())
+						}
+						searchCount := 0
+						for _, tool := range declarations {
+							if tool.Get("type").String() == "web_search" {
+								searchCount++
+								require.Equal(t, gjson.False, tool.Get("external_web_access").Type)
+							}
+						}
+						require.Equal(t, 1, searchCount)
+						wantChoice := "none"
+						if callerTools {
+							wantChoice = "auto"
+						}
+						require.Equal(t, wantChoice, out.Get("tool_choice").String())
+						if trigger {
+							items := out.Get("input").Array()
+							require.Equal(t, "compaction_trigger", items[len(items)-1].Get("type").String())
+						}
+					})
+				}
+			}
+		}
+	}
+}
+
+func TestOpenAIGatewayServiceForwardWebSearchHistoryExclusions(t *testing.T) {
+	for _, passthrough := range []bool{false, true} {
+		for _, compact := range []bool{false, true} {
+			t.Run(fmt.Sprintf("passthrough=%t/compact=%t", passthrough, compact), func(t *testing.T) {
+				response := `{"id":"resp_history","status":"completed","output":[{"type":"compaction","encrypted_content":"summary"}],"usage":{"input_tokens":1,"output_tokens":1}}`
+				path := "/responses"
+				providerType := capability.ProviderTypeAPIKey
+				credentials := map[string]any{"api_key": "test-key", "base_url": "https://example.test/v1"}
+				contentType := "text/event-stream"
+				responseBody := "data: {\"type\":\"response.completed\",\"response\":" + response + "}\n\n"
+				if compact {
+					path = "/responses/compact"
+					providerType = capability.ProviderTypeOAuth
+					credentials = map[string]any{"access_token": "test-oauth-token", "chatgpt_account_id": "test-account"}
+					contentType = "application/json"
+					responseBody = response
+				}
+				upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
+					StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {contentType}},
+					Body: io.NopCloser(strings.NewReader(responseBody)),
+				}}
+				cfg := &responsesFixtureOptions{}
+				cfg.Request.URLPolicy.Enabled = false
+				svc := newResponsesFixture(responsesFixtureInputs{options: cfg, transport: upstream})
+				provider := &gatewayprovider.ExecutionProvider{Record: providercore.Record{
+					LoadLocation: time.LoadLocation, ID: 12, Platform: capability.PlatformOpenAI, Type: providerType,
+					Concurrency: 1, Status: billingcore.StatusActive, Schedulable: true, Credentials: credentials,
+					Extra: map[string]any{"openai_passthrough": passthrough, "use_responses_api": true},
+				}}
+				body, err := json.Marshal(map[string]any{
+					"model": "gpt-5.6-sol", "stream": !compact, "instructions": "Summarize existing facts.",
+					"input": []any{map[string]any{"type": "web_search_call", "id": "ws_history", "action": map[string]any{"type": "search", "query": "audit"}}},
+					"tools": []any{},
+				})
+				require.NoError(t, err)
+				rec := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(rec)
+				c.Request = httptest.NewRequest(http.MethodPost, path, nil)
+				SetOpenAIClientTransport(c, OpenAIClientTransportHTTP)
+				_, err = svc.Forward(context.Background(), c, provider, body)
+				require.NoError(t, err)
+				require.NotNil(t, upstream.lastReq)
+				require.False(t, gjson.GetBytes(upstream.lastBody, `tools.#(type=="web_search")`).Exists())
+				require.False(t, gjson.GetBytes(upstream.lastBody, `input.#(type=="additional_tools")`).Exists())
+			})
+		}
+	}
+}
+
 func TestOpenAIGatewayServiceForwardOAuthRemoteCompactV2PreservesResponsesWire(t *testing.T) {
 	upstream := &auxiliaryHTTPRecorder{
 		resp: &http.Response{

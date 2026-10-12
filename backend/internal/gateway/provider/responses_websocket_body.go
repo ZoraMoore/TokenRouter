@@ -15,6 +15,12 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
 )
 
+// ResponsesCompatibilityOptions 区分 Lite 格式与独立 Compact 端点。
+type ResponsesCompatibilityOptions struct {
+	ResponsesLite bool
+	Compact       bool
+}
+
 // NormalizeResponsesLiteForProvider 根据提供商凭据类型规范化 Lite 请求。
 func NormalizeResponsesLiteForProvider(value *providercore.Record, body []byte) ([]byte, bool, error) {
 	if value == nil || value.Platform != capability.PlatformOpenAI {
@@ -27,6 +33,11 @@ func NormalizeResponsesLiteForProvider(value *providercore.Record, body []byte) 
 }
 
 func NormalizeOpenAIResponsesWebSocketCompatibilityBody(body []byte, provider *providercore.Record, responsesLite bool) ([]byte, bool, error) {
+	return NormalizeOpenAIResponsesCompatibilityBodyWithOptions(body, provider, ResponsesCompatibilityOptions{ResponsesLite: responsesLite})
+}
+
+// NormalizeOpenAIResponsesCompatibilityBodyWithOptions 整理 HTTP 透传和 WebSocket 的 Responses 请求。
+func NormalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, provider *providercore.Record, options ResponsesCompatibilityOptions) ([]byte, bool, error) {
 	if provider == nil || !provider.IsOpenAI() {
 		return body, false, nil
 	}
@@ -46,7 +57,7 @@ func NormalizeOpenAIResponsesWebSocketCompatibilityBody(body []byte, provider *p
 		changed = true
 	}
 	if provider.IsOpenAIApiKey() {
-		if next, normalizedParallel, err := openai.NormalizeOpenAIParallelToolCallsWithoutTools(normalized, responsesLite); err != nil {
+		if next, normalizedParallel, err := openai.NormalizeOpenAIParallelToolCallsWithoutTools(normalized, options.ResponsesLite); err != nil {
 			return body, false, err
 		} else if normalizedParallel {
 			normalized = next
@@ -145,6 +156,14 @@ func NormalizeOpenAIResponsesWebSocketCompatibilityBody(body []byte, provider *p
 			normalized = schemaBody
 			changed = true
 		}
+	}
+	if provider.IsOpenAIOAuth() && !options.Compact {
+		updated, repaired, err := openai.EnsureWebSearchToolForHistory(normalized, options.ResponsesLite)
+		if err != nil {
+			return body, false, err
+		}
+		normalized = updated
+		changed = changed || repaired
 	}
 	// 前面的兼容处理可能过滤或重建 input。
 	// Remote compaction v2 的触发项在这些处理结束后放到 input 末尾。
