@@ -44,6 +44,11 @@ func (s *OpenAIResponseHealth) Apply(ctx context.Context, provider *providercore
 	if s != nil {
 		s.recordActivity(provider)
 	}
+	// Excel BPS 的内部认证失败由当前请求切换上游，后续请求继续使用该提供商。
+	if isExcelBPSAuthenticationFailure(provider, statusCode, responseBody) {
+		slog.Warn("openai_bps_auth_failure_request_scoped", "provider_id", provider.ID)
+		return providercore.UpstreamErrorDecision{Policy: providercore.ErrorPolicyNone}
+	}
 	// 容量降载由请求级重试处理，
 	// 提供商保持可调度状态。
 	if provider != nil && provider.Platform == capability.PlatformOpenAI && openai.IsOpenAIRequestScopedCapacityShed("", responseBody) {

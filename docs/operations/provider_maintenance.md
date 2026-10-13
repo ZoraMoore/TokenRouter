@@ -95,6 +95,8 @@ Google One 单个和批量的 tier 刷新，由 `TierManagement` 负责资格、
 
 ## 状态与临时不可调度
 
+OpenAI API Key 上游返回 HTTP 401，且 `error.code=basispoints_upstream_error`、`error.message=Excel BPS authentication failed; request was not replayed` 时，网关将它作为当前请求的上游故障处理。提供商保持当前状态和调度开关，请求仍可切换到其他提供商。该报文的处理先于自定义错误码和临时停调规则。Responses、Chat 和两种 Compact 的连接测试返回测试失败，提供商继续参与调度。其他 401 按凭据认证错误处理。
+
 `provider.HealthService` 负责：通用错误规则的匹配、明确的错误和池模式的优先级、认证失败和过载的状态转换、403 累计冷却、CN 可恢复的冷却、429 默认回避、流超时计数阈值，以及提供商和模型的额度阈值判断。供应商报文的分类和模型的规范化，由执行适配提供。持久化、缓存和调度反馈的顺序不变，长期状态和临时窗口互不代替。临时停调、403 和超时计数，由 app 构造的 `provider/rediscache` 实现提供，Lua 脚本、key 和 TTL 由这个适配层维护。可选的仓储没有配置时，按原样跳过，适配层的包装不会把缺失的依赖当成已经配置。
 
 Anthropic 的限流响应头，由 upstream 解析成窗口观测，provider 负责维护 5 小时的会话窗口、提供商耗尽窗口和 Fable 的模型级窗口；被动采样按独立的写入顺序执行。OpenAI 图片错误的分类由 upstream 提供，provider 负责池模式、错误码策略和图片能力的冷却；图片能力窗口不会因此升级成提供商级的限流。Grok 的管理额度、账单和模型维护，通过 provider 组合的探测运行时（只有一个）执行。

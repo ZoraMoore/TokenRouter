@@ -16,6 +16,24 @@ import (
 // 测试通过提供商运行状态的时钟控制时间。
 type response429Clock struct{ nanos atomic.Int64 }
 
+func TestOpenAIResponseHealthExcelBPSFailureKeepsRuntimeSchedulable(t *testing.T) {
+	repo := &errorPolicyRepoStub{}
+	runtime := providercore.NewRuntimeBlockState(time.Now)
+	health := &OpenAIResponseHealth{Health: newErrorPolicyObserver(repo), Runtime: runtime}
+	value := &providercore.Record{ID: 7461, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey, Status: "active", Schedulable: true, Credentials: map[string]any{"custom_error_codes_enabled": true, "custom_error_codes": []any{float64(401)}}}
+	body := []byte(`{"error":{"code":"basispoints_upstream_error","message":"Excel BPS authentication failed; request was not replayed"}}`)
+	for range 10 {
+		decision := health.Apply(context.Background(), value, OpenAIResponseHealthInput{Observation: HealthObservation{Status: 401, Body: body}, Transient: true})
+		require.False(t, decision.StopScheduling)
+		require.True(t, decision.ShouldFailover(value, 401, true))
+	}
+	require.Zero(t, repo.setErrCalls)
+	require.Zero(t, repo.tempCalls)
+	require.False(t, runtime.Blocked(value.ID, func() string { return providercore.RefreshCredentialIdentity(value) }))
+	require.Equal(t, "active", value.Status)
+	require.True(t, value.Schedulable)
+}
+
 func TestOpenAI429FastPath_BlocksOAuthOnlyAfterRetryWindow(t *testing.T) {
 	svc := &OpenAIResponseHealth{Runtime: providercore.NewRuntimeBlockState(time.Now)}
 	provider := &providercore.Record{LoadLocation: time.LoadLocation, ID: 420, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth}

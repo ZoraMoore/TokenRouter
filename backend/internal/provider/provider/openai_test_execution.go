@@ -238,8 +238,8 @@ func (s *OpenAIProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 		if resp.StatusCode == http.StatusTooManyRequests {
 			s.reconcileOpenAI429State(ctx, value, resp.Header, body)
 		}
-		// 401 Unauthorized: 标记提供商为永久错误
-		if resp.StatusCode == http.StatusUnauthorized && s.Store != nil {
+		// 提供商测试记录凭据认证失败，Excel BPS 内部认证错误作为本次测试失败返回。
+		if resp.StatusCode == http.StatusUnauthorized && s.Store != nil && !isExcelBPSAuthenticationFailure(value, resp.StatusCode, body) {
 			errMsg := fmt.Sprintf("Authentication failed (401): %s", string(body))
 			_ = s.Store.SetError(ctx, value.ID, errMsg)
 		}
@@ -306,7 +306,7 @@ func (s *OpenAIProviderTest) executeChat(
 		if resp.StatusCode == http.StatusTooManyRequests {
 			s.reconcileOpenAI429State(ctx, value, resp.Header, body)
 		}
-		if resp.StatusCode == http.StatusUnauthorized && s.Store != nil {
+		if resp.StatusCode == http.StatusUnauthorized && s.Store != nil && !isExcelBPSAuthenticationFailure(value, resp.StatusCode, body) {
 			errMsg := fmt.Sprintf("Chat Completions authentication failed (401): %s", string(body))
 			_ = s.Store.SetError(ctx, value.ID, errMsg)
 		}
@@ -454,7 +454,7 @@ func (s *OpenAIProviderTest) executeNativeCompaction(c *TestRun, value *provider
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		if resp.StatusCode == http.StatusUnauthorized && s.Store != nil {
+		if resp.StatusCode == http.StatusUnauthorized && s.Store != nil && !isExcelBPSAuthenticationFailure(value, resp.StatusCode, body) {
 			errMsg := fmt.Sprintf("Authentication failed (401): %s", string(body))
 			_ = s.Store.SetError(ctx, value.ID, errMsg)
 		}
@@ -601,7 +601,7 @@ func (s *OpenAIProviderTest) executeLegacyCompact(c *TestRun, value *providercor
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		if resp.StatusCode == http.StatusUnauthorized && s.Store != nil {
+		if resp.StatusCode == http.StatusUnauthorized && s.Store != nil && !isExcelBPSAuthenticationFailure(value, resp.StatusCode, body) {
 			errMsg := fmt.Sprintf("Authentication failed (401): %s", string(body))
 			_ = s.Store.SetError(ctx, value.ID, errMsg)
 		}

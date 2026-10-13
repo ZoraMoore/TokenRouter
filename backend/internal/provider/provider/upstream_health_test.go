@@ -99,6 +99,56 @@ func TestIsCNProviderConcurrencyLimit403_ExactClassification(t *testing.T) {
 	}
 }
 
+func TestExcelBPSAuthenticationFailureKeepsAPIKeyProviderSchedulable(t *testing.T) {
+	body := []byte(`{"error":{"code":"basispoints_upstream_error","message":"Excel BPS authentication failed; request was not replayed","type":"invalid_request_error"}}`)
+	for name, credentials := range map[string]map[string]any{
+		"default":    nil,
+		"custom 401": {"custom_error_codes_enabled": true, "custom_error_codes": []any{float64(401)}},
+		"pool":       {"pool_mode": true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := &errorPolicyRepoStub{}
+			health := newErrorPolicyObserver(repo)
+			value := &providercore.Record{ID: 7461, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey, Status: "active", Schedulable: true, Credentials: credentials}
+			for range 10 {
+				decision := health.ApplyUpstreamError(context.Background(), value, HealthObservation{Status: http.StatusUnauthorized, Body: body})
+				require.False(t, decision.StopScheduling)
+				require.True(t, decision.ShouldFailover(value, http.StatusUnauthorized, true))
+				require.False(t, decision.ShouldReturnGenericError())
+				require.False(t, decision.RetryableOnSameProvider(value, http.StatusUnauthorized))
+				require.False(t, health.HandleDefault(context.Background(), value, HealthObservation{Status: http.StatusUnauthorized, Body: body}))
+			}
+			require.Zero(t, repo.setErrCalls)
+			require.Zero(t, repo.tempCalls)
+			require.Equal(t, "active", value.Status)
+			require.True(t, value.Schedulable)
+		})
+	}
+}
+
+func TestExcelBPSAuthenticationFailureRequiresExactUpstreamError(t *testing.T) {
+	value := &providercore.Record{Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey}
+	body := []byte(`{"error":{"code":"basispoints_upstream_error","message":"Excel BPS authentication failed; request was not replayed"}}`)
+	require.True(t, isExcelBPSAuthenticationFailure(value, 401, body))
+	require.False(t, isExcelBPSAuthenticationFailure(nil, 401, body))
+	require.False(t, isExcelBPSAuthenticationFailure(value, 403, body))
+	require.False(t, isExcelBPSAuthenticationFailure(&providercore.Record{Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth}, 401, body))
+	require.False(t, isExcelBPSAuthenticationFailure(&providercore.Record{Platform: capability.PlatformAnthropic, Type: capability.ProviderTypeAPIKey}, 401, body))
+	for _, rejected := range []string{
+		`{"error":{"code":"invalid_api_key","message":"Excel BPS authentication failed; request was not replayed"}}`,
+		`{"error":{"code":"basispoints_upstream_error","message":"Invalid API key"}}`,
+		`{"error":{"code":"token_revoked","message":"Token revoked"}}`,
+		`{"error":{"message":"Excel BPS authentication failed; request was not replayed"}}`,
+		`{"error":{"code":"basispoints_upstream_error","message":"Excel BPS authentication failed; request was not replayed"}} broken`,
+	} {
+		require.False(t, isExcelBPSAuthenticationFailure(value, 401, []byte(rejected)))
+	}
+	repo := &errorPolicyRepoStub{}
+	decision := newErrorPolicyObserver(repo).ApplyUpstreamError(context.Background(), value, HealthObservation{Status: 401, Body: []byte(`{"error":{"code":"invalid_api_key","message":"Invalid API key"}}`)})
+	require.True(t, decision.StopScheduling)
+	require.Equal(t, 1, repo.setErrCalls)
+}
+
 func TestCheckErrorPolicy(t *testing.T) {
 	tests := []struct {
 		name       string

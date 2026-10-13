@@ -92,6 +92,15 @@ func UnauthorizedObservation(body []byte, message string) providercore.Unauthori
 	return providercore.UnauthorizedObservation{Message: message, TokenRevoked: code == "token_invalidated" || code == "token_revoked", PermanentlyUnauthorized: gjson.GetBytes(body, "detail").String() == "Unauthorized"}
 }
 
+// isExcelBPSAuthenticationFailure 识别 OpenAI API Key 上游返回的 Excel BPS 内部认证错误。
+func isExcelBPSAuthenticationFailure(provider *providercore.Record, status int, body []byte) bool {
+	return provider != nil && provider.Platform == capability.PlatformOpenAI &&
+		provider.Type == capability.ProviderTypeAPIKey && status == http.StatusUnauthorized &&
+		gjson.ValidBytes(body) &&
+		gjson.GetBytes(body, "error.code").String() == "basispoints_upstream_error" &&
+		gjson.GetBytes(body, "error.message").String() == "Excel BPS authentication failed; request was not replayed"
+}
+
 func (s *UpstreamHealth) CheckErrorPolicy(ctx context.Context, provider *providercore.Record, observation HealthObservation) providercore.ErrorPolicyResult {
 	statusCode, responseBody := observation.Status, observation.Body
 	if provider == nil {
@@ -119,6 +128,11 @@ func (s *UpstreamHealth) ApplyExplicitErrorPolicy(ctx context.Context, provider 
 // ApplyUpstreamError 先执行配置的错误策略，非池模式下再执行平台默认处理。
 func (s *UpstreamHealth) ApplyUpstreamError(ctx context.Context, provider *providercore.Record, observation HealthObservation) providercore.UpstreamErrorDecision {
 	statusCode, responseBody := observation.Status, observation.Body
+	// Excel BPS 的内部认证失败按请求失败处理，提供商继续参与调度。
+	if isExcelBPSAuthenticationFailure(provider, statusCode, responseBody) {
+		slog.Warn("openai_bps_auth_failure_request_scoped", "provider_id", provider.ID)
+		return providercore.UpstreamErrorDecision{Policy: providercore.ErrorPolicyNone}
+	}
 	// Team 联动熔断先于池模式、自定义错误码和临时不可调度检查。
 	// HandleWorkspaceDeactivated 会去掉 fastpath 入口的重复调用。
 	s.Team.HandleWorkspaceDeactivated(ctx, provider, statusCode == http.StatusPaymentRequired && ClientRejectionObservation("", responseBody).WorkspaceDeactivated)
@@ -143,6 +157,9 @@ func (s *UpstreamHealth) ApplyUpstreamError(ctx context.Context, provider *provi
 func (s *UpstreamHealth) HandleDefault(ctx context.Context, provider *providercore.Record, observation HealthObservation) (shouldDisable bool) {
 	statusCode, headers, responseBody := observation.Status, observation.Headers, observation.Body
 	if provider == nil {
+		return false
+	}
+	if isExcelBPSAuthenticationFailure(provider, statusCode, responseBody) {
 		return false
 	}
 
