@@ -184,6 +184,10 @@ Responses 历史 Chat 格式的转换、工具 ID 清理、平台 schema 选择�
 
 提供商设置页用两个独立的复选框，控制"原生 V2 压缩"和"旧版 Compact 端点"，分别持久化为 `openai_native_compaction_v2_mode` 和 `openai_compact_mode` 的 `force_on` 或 `force_off`。调度只看管理员的开关，不读取探测结果，也不按"未知"或"已探测"分层。迁移 270 把旧的 `auto` 和缺省值，按升级前的实际状态固定为明确的开关：历史上明确不支持的转为关闭，没有结论的保持开启；之后旧客户端提交的 auto 按开启处理。原生 V2 仍要求提供商支持 Responses 上游路由；旧版专属的模型映射只影响 `/responses/compact`，管理界面只在启用旧版端点时才显示它。
 
+原生 V2 的普通转发和透传都在成功终态确认后下发输出项。网关按最终 `output`、`output_item.done`、`output_item.added` 的顺序取压缩结果，要求恰好一个压缩项且 `encrypted_content` 为非空字符串。`compaction_summary` 转为客户端使用的 `compaction`，密文和扩展字段按上游值传递。结果项统一生成 `output_item.added`、`output_item.done` 和 `response.completed`，各事件使用递增的序号。等待期间的 SSE 注释维持活动观测，压缩项的暂存受首输出阶段 8 MiB 预算和配置的行大小限制。
+
+结果缺失、多项、密文为空或终态未完成时，网关以 `invalid_compaction_output` 记录失败，并在输出项下发前进入故障转移。已观测到的用量随失败结果传入结算。诊断日志记录提供商、结果来源、失败原因及 added、done、终态中的压缩项数量。
+
 管理端的手动连接测试，仍然可以选择 `compact` 或 `legacy_compact`，结果只显示这一次的路径是否成功，不会写入压缩能力状态，也不会覆盖管理员的开关。OpenAI API Key 的普通文字测试有 `protocol=responses|chat_completions`，直接连接所选的上游协议，不受提供商保存的路由模式影响，也不修改它；省略时使用提供商的配置。OAuth 测试固定使用 Codex Responses，压缩测试固定使用对应的 Responses 路径。
 
 ## Responses 请求细节

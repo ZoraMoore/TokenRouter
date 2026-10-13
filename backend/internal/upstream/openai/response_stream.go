@@ -38,6 +38,8 @@ type CyberObservation struct {
 
 // StreamOptions 配置本次流读取的超时、输出和观测回调。
 type StreamOptions struct {
+	NativeCompactionV2                                                   bool
+	NativeCompactionResult                                               func(NativeCompactionDiagnostics)
 	ProviderID                                                           int64
 	NativeOpenAI, StageFirstOutput, CodexFailureTerminal, GrokIdlePolicy bool
 	FirstOutputTimeout, StreamInterval, KeepaliveInterval                time.Duration
@@ -93,6 +95,7 @@ type StreamingResult struct {
 }
 
 func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream.OutputContext, options StreamOptions, startTime time.Time, originalModel, mappedModel, reasoningEffort string) (observed *StreamingResult, failure error) {
+	resp = normalizeNativeCompactionResponse(ctx, resp, options)
 	firstOutputTimeout := options.FirstOutputTimeout
 	guardFirstOutput := firstOutputTimeout > 0
 	stageFirstOutput := options.StageFirstOutput

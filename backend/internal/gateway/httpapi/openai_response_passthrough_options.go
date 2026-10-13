@@ -21,9 +21,11 @@ import (
 
 func (p *OpenAIResponseOutput) PassthroughOptions(ctx context.Context, c *gin.Context, provider *gatewayprovider.ExecutionProvider) upstreamopenai.PassthroughOptions {
 	stream := upstreamopenai.StreamOptions{
-		NativeOpenAI: provider != nil && provider.Record.Platform == capability.PlatformOpenAI,
-		MaxLineSize:  OpenAIResponseDefaultMaxLineSize,
-		TTFTMode:     func() string { return p.TTFTMode(ctx) },
+		NativeCompactionV2:     IsOpenAINativeCompactionV2(c),
+		NativeCompactionResult: p.nativeCompactionObserver(ctx, provider),
+		NativeOpenAI:           provider != nil && provider.Record.Platform == capability.PlatformOpenAI,
+		MaxLineSize:            OpenAIResponseDefaultMaxLineSize,
+		TTFTMode:               func() string { return p.TTFTMode(ctx) },
 		Logf: func(format string, args ...any) {
 			logging.LegacyPrintf("service.openai_gateway", format, args...)
 		},

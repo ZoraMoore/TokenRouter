@@ -52,25 +52,35 @@ func TestOpenAICompactionProtectionFailureBeforeOutputRemainsRetryable(t *testin
 	}
 }
 
-// 真正的加密压缩内容仍需及时提交；之后的失败不可拼接另一个账号的响应。
-func TestOpenAICompactionProtectionFailureAfterEncryptedOutputDoesNotRetry(t *testing.T) {
+// 原生 V2 在成功终态前暂存密文，普通响应在下发内容后停止换号。
+func TestOpenAICompactionProtectionFailureAfterEncryptedOutput(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	for _, itemType := range []string{"compaction", "compaction_summary"} {
-		t.Run(itemType, func(t *testing.T) {
-			svc := newResponsesFixture(responsesFixtureInputs{options: &responsesFixtureOptions{Response: OpenAIResponseOptions{MaxLineSize: OpenAIResponseDefaultMaxLineSize}}}).Output
-			rec := httptest.NewRecorder()
-			c, _ := gin.CreateTestContext(rec)
-			c.Request = httptest.NewRequest(http.MethodPost, "/responses", nil)
-			MarkOpenAINativeCompactionV2(c)
-			body := fmt.Sprintf("data: {\"type\":\"response.output_item.added\",\"item\":{\"type\":%q,\"encrypted_content\":\"opaque-summary\"}}\n\n"+
-				"data: {\"type\":\"response.failed\",\"response\":{\"status\":\"failed\",\"error\":{\"code\":\"upstream_error\",\"type\":\"internal_error\",\"message\":\"response protection is unavailable\"}}}\n\n", itemType)
-			resp := &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}
-			_, err := svc.ReadStreamObservation(c.Request.Context(), resp, c, &gatewayprovider.ExecutionProvider{Record: providercore.Record{ID: 7414, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth}}, time.Now(), "gpt-6.1-sol", "gpt-6.1-sol", "")
-			require.Error(t, err)
-			var failover *forwardcore.UpstreamFailoverError
-			require.NotErrorAs(t, err, &failover)
-			require.Contains(t, rec.Body.String(), "opaque-summary")
-			require.Equal(t, 1, strings.Count(rec.Body.String(), `"type":"response.failed"`))
-		})
+	for _, native := range []bool{false, true} {
+		for _, itemType := range []string{"compaction", "compaction_summary"} {
+			t.Run(fmt.Sprintf("%s/native=%t", itemType, native), func(t *testing.T) {
+				svc := newResponsesFixture(responsesFixtureInputs{options: &responsesFixtureOptions{Response: OpenAIResponseOptions{MaxLineSize: OpenAIResponseDefaultMaxLineSize}}}).Output
+				rec := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(rec)
+				c.Request = httptest.NewRequest(http.MethodPost, "/responses", nil)
+				if native {
+					MarkOpenAINativeCompactionV2(c)
+				}
+				body := fmt.Sprintf("data: {\"type\":\"response.output_item.added\",\"item\":{\"type\":%q,\"encrypted_content\":\"opaque-summary\"}}\n\n"+
+					"data: {\"type\":\"response.failed\",\"response\":{\"status\":\"failed\",\"error\":{\"code\":\"upstream_error\",\"type\":\"internal_error\",\"message\":\"response protection is unavailable\"}}}\n\n", itemType)
+				resp := &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}
+				_, err := svc.ReadStreamObservation(c.Request.Context(), resp, c, &gatewayprovider.ExecutionProvider{Record: providercore.Record{ID: 7414, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth}}, time.Now(), "gpt-6.1-sol", "gpt-6.1-sol", "")
+				require.Error(t, err)
+				var failover *forwardcore.UpstreamFailoverError
+				if native {
+					require.ErrorAs(t, err, &failover)
+					require.False(t, c.Writer.Written())
+					require.Empty(t, rec.Body.String())
+				} else {
+					require.NotErrorAs(t, err, &failover)
+					require.Contains(t, rec.Body.String(), "opaque-summary")
+					require.Equal(t, 1, strings.Count(rec.Body.String(), `"type":"response.failed"`))
+				}
+			})
+		}
 	}
 }

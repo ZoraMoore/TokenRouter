@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 
 	egressadapter "github.com/TokenFlux/TokenRouter/internal/egress/provider"
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
@@ -27,7 +28,9 @@ func (p *OpenAIResponseOutput) StreamOptions(ctx context.Context, c *gin.Context
 		observer = BeginUpstreamResponseModelObservation(c)
 	}
 	options := openai.StreamOptions{
-		NativeOpenAI: provider != nil && provider.Record.Platform == capability.PlatformOpenAI,
+		NativeCompactionV2:     IsOpenAINativeCompactionV2(c),
+		NativeCompactionResult: p.nativeCompactionObserver(ctx, provider),
+		NativeOpenAI:           provider != nil && provider.Record.Platform == capability.PlatformOpenAI,
 
 		StageFirstOutput: provider != nil && provider.Record.Platform == capability.PlatformOpenAI,
 
@@ -199,4 +202,27 @@ func (p *OpenAIResponseOutput) StreamOptions(ctx context.Context, c *gin.Context
 		}
 	}
 	return options
+}
+
+// nativeCompactionObserver 将结果项计数写入当前请求日志。
+func (p *OpenAIResponseOutput) nativeCompactionObserver(ctx context.Context, provider *gatewayprovider.ExecutionProvider) func(openai.NativeCompactionDiagnostics) {
+	return func(result openai.NativeCompactionDiagnostics) {
+		var providerID int64
+		if provider != nil {
+			providerID = provider.Record.ID
+		}
+		fields := []zap.Field{
+			zap.Int64("provider_id", providerID),
+			zap.String("source", result.Source),
+			zap.String("reason", result.Reason),
+			zap.Int("compaction_added", result.AddedItems),
+			zap.Int("compaction_done", result.DoneItems),
+			zap.Int("compaction_terminal", result.EndItems),
+		}
+		if result.Reason != "" {
+			logging.FromContext(ctx).Warn("openai_native_compaction_invalid", fields...)
+			return
+		}
+		logging.FromContext(ctx).Info("openai_native_compaction_completed", fields...)
+	}
 }

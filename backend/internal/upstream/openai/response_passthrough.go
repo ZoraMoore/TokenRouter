@@ -35,6 +35,7 @@ type PassthroughOptions struct {
 
 // ReadPassthroughStreaming 透传 SSE，并记录用量和终态。
 func ReadPassthroughStreaming(ctx context.Context, resp *http.Response, c *upstream.OutputContext, options PassthroughOptions, startTime time.Time, originalModel, mappedModel string) (*StreamingResult, error) {
+	resp = normalizeNativeCompactionResponse(ctx, resp, options.StreamOptions)
 	safeHeaders := resp.Header.Clone()
 	safeHeaders.Del("X-Request-Id")
 	options.Headers(c.Writer.Header(), safeHeaders)

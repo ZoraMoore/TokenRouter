@@ -633,7 +633,7 @@ func TestOpenAIGatewayForwardRetriesStreamingCompactFailureBeforeOutput(t *testi
 	failed := "event: response.failed\n" +
 		`data: {"type":"response.failed","response":{"status":"failed","model":"failed-runtime","error":{"code":"context_length_exceeded","message":"context window exceeded"}}}` + "\n\n"
 	completed := "event: response.completed\n" +
-		`data: {"type":"response.completed","response":{"id":"resp_compact","status":"completed","model":"gpt-5.4","output":[],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\n"
+		`data: {"type":"response.completed","response":{"id":"resp_compact","status":"completed","model":"gpt-5.4","output":[{"id":"cmp_fixture","type":"compaction","encrypted_content":"opaque-summary"}],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\n"
 	upstream := &auxiliaryHTTPRecorder{responses: []*http.Response{
 		{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(failed))},
 		{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(completed))},
@@ -656,6 +656,7 @@ func TestOpenAIGatewayForwardRetriesStreamingCompactFailureBeforeOutput(t *testi
 	require.Equal(t, "gpt-5.4", gjson.GetBytes(upstream.bodies[1], "model").String())
 	require.NotContains(t, recorder.Body.String(), "context_length_exceeded")
 	require.Contains(t, recorder.Body.String(), "response.completed")
+	require.Equal(t, 1, strings.Count(recorder.Body.String(), `"type":"response.output_item.done"`))
 }
 
 func TestOpenAIGatewayForwardDoesNotRecurseWhenCompactFallbackAlsoFails(t *testing.T) {
@@ -719,7 +720,7 @@ func TestResponseModelMissingAfterCompactRetryDoesNotInheritFailure(t *testing.T
 	failed := "event: response.failed\n" +
 		`data: {"type":"response.failed","response":{"status":"failed","model":"failed-runtime","error":{"code":"context_length_exceeded","message":"context window exceeded"}}}` + "\n\n"
 	completed := "event: response.completed\n" +
-		`data: {"type":"response.completed","response":{"id":"resp_compact","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\n"
+		`data: {"type":"response.completed","response":{"id":"resp_compact","status":"completed","output":[{"id":"cmp_fixture","type":"compaction","encrypted_content":"opaque-summary"}],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\n"
 	upstream := &auxiliaryHTTPRecorder{responses: []*http.Response{
 		{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(failed))},
 		{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(completed))},
@@ -742,6 +743,7 @@ func TestResponseModelMissingAfterCompactRetryDoesNotInheritFailure(t *testing.T
 	require.Equal(t, "gpt-5.4", gjson.GetBytes(upstream.bodies[1], "model").String())
 	require.NotContains(t, recorder.Body.String(), "context_length_exceeded")
 	require.Contains(t, recorder.Body.String(), "response.completed")
+	require.Equal(t, 1, strings.Count(recorder.Body.String(), `"type":"response.output_item.done"`))
 }
 
 func TestOpenAIGatewayService_Forward_CompactOnlyModelMappingOverridesOAuthUpstreamModel(t *testing.T) {
