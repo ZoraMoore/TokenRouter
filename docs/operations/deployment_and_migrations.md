@@ -114,3 +114,9 @@ Apple container 的新栈使用 `org.tokenrouter.stack` 标签；已有的 `sub2
 ## 本部署的 observer 镜像
 
 `deploy/Dockerfile` 同时构建 `/app/tokenrouter` 与 `/app/tls-ingress-observer`。生产 Compose 的主服务和 `authenticated-ingress` profile 使用同一不可变自定义标签。observer 使用 host network 和受限 Linux capabilities，在取得抓包 socket 后降权运行。Nginx 覆盖连接配对 Header，并在公网入口将 `/internal/` 返回为 404。
+
+## 本部署的安全运行版本
+
+生产主服务与 observer 的镜像为 `tokenrouter:0.2.10-security-20261022-go1.27.3-4324fd25f9`，基于线上提交 `4324fd25f9ff18fba9ed2f3fe242c48b72585fa0`，使用 Go 1.27.3 编译，运行于 Alpine 3.24.2。前端构建使用 Node 26.12.1，基础镜像摘要与构建记录保存在 `/mnt/data/security-remediation-20261022-002329/`。
+
+PostgreSQL 和 Redis 分别使用 `postgres:18.3-ca-security-20261022` 与 `redis:8.6.3-ca-security-20261022`。两张镜像更新了 CA 证书包，数据目录分别挂载 `/opt/sub2api/postgres_data` 和 `/opt/sub2api/redis_data`。宿主机与容器的证书库分别维护，升级后都要核对 `emSign ECC Root CA - G3` 已从可信根中移除。
