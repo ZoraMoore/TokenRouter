@@ -389,6 +389,10 @@ func TestGrokQuotaServiceQueryQuotaCustomPaidMonthlyLimitSkipsActiveProbe(t *tes
 	t.Parallel()
 
 	provider := healthyGrokQuotaOAuthProvider(57)
+	// 固定模型目录，隔离后台目录同步发出的请求。
+	provider.Extra = map[string]any{providercore.GrokObservedModelsExtraKey: map[string]any{
+		"models": []string{"grok-4.5"}, "fetched_at": time.Now().UTC().Format(time.RFC3339),
+	}}
 	repo := &grokQuotaProviderRepo{grokQuotaReadStore: &grokQuotaReadStore{
 		providersByID: map[int64]*providercore.Record{provider.ID: provider},
 	}}
@@ -402,6 +406,7 @@ func TestGrokQuotaServiceQueryQuotaCustomPaidMonthlyLimitSkipsActiveProbe(t *tes
 	require.NotNil(t, result.Billing)
 	require.InDelta(t, monthlyLimit, *result.Billing.MonthlyLimitCents, 1e-9)
 	require.Nil(t, result.Snapshot)
+	require.NoError(t, svc.StopContext(context.Background()))
 
 	requests, _ := upstream.snapshot()
 	require.Len(t, requests, 2)
