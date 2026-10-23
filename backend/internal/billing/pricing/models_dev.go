@@ -81,10 +81,20 @@ func modelsDevPriceFields(entry modelcatalog.Entry, cost modelcatalog.Cost) map[
 	// 服务层级字段记录文本 token 价格，图片 Fast 价单独处理。
 	if entry.Fast != nil && !imageOutput {
 		fields["supports_service_tier"] = true
-		put("input_cost_per_token_priority", entry.Fast.Input)
-		put("output_cost_per_token_priority", entry.Fast.Output)
-		put("cache_read_input_token_cost_priority", entry.Fast.CacheRead)
-		put("cache_creation_input_token_cost_priority", entry.Fast.CacheWrite)
+		put("input_cost_per_token_priority", modelsDevContextFastPrice(entry.Fast.Input, entry.Cost.Input, cost.Input))
+		put("output_cost_per_token_priority", modelsDevContextFastPrice(entry.Fast.Output, entry.Cost.Output, cost.Output))
+		put("cache_read_input_token_cost_priority", modelsDevContextFastPrice(entry.Fast.CacheRead, entry.Cost.CacheRead, cost.CacheRead))
+		put("cache_creation_input_token_cost_priority", modelsDevContextFastPrice(entry.Fast.CacheWrite, entry.Cost.CacheWrite, cost.CacheWrite))
 	}
 	return fields
+}
+
+// modelsDevContextFastPrice 将基础 Fast 单价按对应标准价的上下文档位比例换算。
+// 基础标准价缺失或为零时无法推导比例，使用目录给出的 Fast 单价。
+func modelsDevContextFastPrice(fast, base, tier *float64) *float64 {
+	if fast == nil || base == nil || tier == nil || *base <= 0 {
+		return fast
+	}
+	price := *fast * (*tier / *base)
+	return &price
 }
