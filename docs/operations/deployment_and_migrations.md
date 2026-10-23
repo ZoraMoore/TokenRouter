@@ -117,6 +117,6 @@ Apple container 的新栈使用 `org.tokenrouter.stack` 标签；已有的 `sub2
 
 ## 本部署的安全运行版本
 
-生产主服务与 observer 的镜像为 `tokenrouter:0.2.10-security-20261022-go1.27.3-4324fd25f9`，基于线上提交 `4324fd25f9ff18fba9ed2f3fe242c48b72585fa0`，使用 Go 1.27.3 编译，运行于 Alpine 3.24.2。前端构建使用 Node 26.12.1，基础镜像摘要与构建记录保存在 `/mnt/data/security-remediation-20261022-002329/`。
+生产主服务与 observer 的镜像为 `tokenrouter:0.2.10-pricing-fast-long-20261023-18decad28`，以线上提交 `4324fd25f9ff18fba9ed2f3fe242c48b72585fa0` 为基线，合入 `18decad28b7157bf7e4890338cc1988d8f876351` 的 Fast 长上下文计价修复。镜像使用 Go 1.27.3 编译，运行于 Alpine 3.24.2，前端构建使用 Node 26.12.1。发布源码、补丁、构建和验收记录保存在 `/mnt/data/tokenrouter-pricing-release-20261023T112651Z/`；安全基础镜像的构建记录保存在 `/mnt/data/security-remediation-20261022-002329/`。
 
 PostgreSQL 和 Redis 分别使用 `postgres:18.3-ca-security-20261022` 与 `redis:8.6.3-ca-security-20261022`。两张镜像更新了 CA 证书包，数据目录分别挂载 `/opt/sub2api/postgres_data` 和 `/opt/sub2api/redis_data`。宿主机与容器的证书库分别维护，升级后都要核对 `emSign ECC Root CA - G3` 已从可信根中移除。
