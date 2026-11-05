@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 
 import UsageView from '../UsageView.vue'
 
@@ -141,6 +142,19 @@ const UsageTableStub = {
   props: ['data', 'columns', 'userClickable', 'compactUserColumn'],
   template: '<div data-test="usage-table" />',
 }
+// 渲染 UsageTable 的单元格插槽，让鼠标事件经过组件里的浮层处理函数。
+const UsageCellsStub = {
+  props: ['data'],
+  template: `
+    <div>
+      <div v-for="row in data" :key="row.id">
+        <div data-test="usage-cost-cell"><slot name="cell-cost" :row="row" /></div>
+        <div data-test="usage-tokens-cell"><slot name="cell-tokens" :row="row" /></div>
+        <div data-test="usage-latency-cell"><slot name="cell-latency" :row="row" /></div>
+      </div>
+    </div>
+  `,
+}
 
 const usageLog = {
   id: 1,
@@ -173,9 +187,10 @@ const usageLog = {
   stream: false,
 }
 
-function mountUsageView() {
+function mountUsageView({ renderUsageTable = false } = {}) {
   return mount(UsageView, {
     global: {
+      plugins: renderUsageTable ? [createPinia()] : [],
       stubs: {
         AppLayout: simpleStub,
         Pagination: true,
@@ -183,7 +198,9 @@ function mountUsageView() {
         DateRangePicker: true,
         Icon: true,
         UsageStatsCards: chartStub,
-        UsageTable: UsageTableStub,
+        UsageTable: renderUsageTable ? false : UsageTableStub,
+        DataTable: UsageCellsStub,
+        Teleport: true,
         ModelDistributionChart: chartStub,
         GroupDistributionChart: chartStub,
         EndpointDistributionChart: chartStub,
@@ -265,6 +282,43 @@ describe('user UsageView', () => {
     expect(rows[0]).toEqual({ ...billedLog, rate_multiplier: 0.14 })
     expect(rows[0]).not.toBe(billedLog)
     expect(rows.slice(1)).toEqual(items.slice(1))
+    expect(billedLog.rate_multiplier).toBe(0.2)
+    expect((wrapper.vm as any).usageLogs[0]).toEqual(billedLog)
+  })
+
+  it('倍率预览记录的费用、Token 和耗时浮层可以显示', async () => {
+    authState.user = { id: 233 }
+    const billedLog = {
+      ...usageLog,
+      user_id: 233,
+      group_id: 8,
+      rate_multiplier: 0.2,
+      detailed_timing: { request_content_length: 1024 },
+    }
+    query.mockResolvedValue({ items: [billedLog], total: 1, pages: 1 })
+
+    const wrapper = mountUsageView({ renderUsageTable: true })
+    await flushPromises()
+
+    const costTrigger = wrapper.get('[data-test="usage-cost-cell"] .group.relative')
+    await costTrigger.trigger('mouseenter')
+    await flushPromises()
+
+    const costTooltip = wrapper.get('[data-testid="cost-detail-tooltip"]')
+    expect(costTooltip.classes()).not.toContain('invisible')
+    expect(costTooltip.text()).toContain('0.14x')
+    expect(costTooltip.text()).toContain('$0.092883')
+    await costTrigger.trigger('mouseleave')
+
+    const tokenTrigger = wrapper.get('[data-test="usage-tokens-cell"] .group.relative')
+    await tokenTrigger.trigger('mouseenter')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="token-detail-tooltip"]').classes()).not.toContain('invisible')
+    await tokenTrigger.trigger('mouseleave')
+
+    await wrapper.get('[data-test="usage-latency-cell"] button').trigger('mouseenter')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="timing-detail-tooltip"]').classes()).not.toContain('invisible')
     expect(billedLog.rate_multiplier).toBe(0.2)
     expect((wrapper.vm as any).usageLogs[0]).toEqual(billedLog)
   })

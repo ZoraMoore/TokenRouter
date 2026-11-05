@@ -309,7 +309,8 @@ function getDisplayUsageRateMultiplier(log: UsageLog): number {
 
 const displayedUsageLogs = computed(() => usageLogs.value.map((log) => {
   const rate = getDisplayUsageRateMultiplier(log)
-  return rate === log.rate_multiplier ? log : { ...log, rate_multiplier: rate }
+  // 浮层用行对象判断悬停目标，展示记录需要先成为响应式对象。
+  return rate === log.rate_multiplier ? log : reactive({ ...log, rate_multiplier: rate })
 }))
 const trendData = ref<TrendDataPoint[]>([])
 const requestedModelStats = ref<ModelStat[]>([])
