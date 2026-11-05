@@ -276,6 +276,7 @@ import { formatReasoningEffortMapping } from '@/utils/format'
 import { getBillingModeLabel, getDisplayBillingMode as resolveDisplayBillingMode } from '@/utils/billingMode'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
 import { calculateUsageTps } from '@/utils/usageTps'
+import { getUserDisplayRateMultiplier } from '@/utils/userRatePreview'
 import type {
   EndpointStat,
   GroupStat,
@@ -299,14 +300,17 @@ type EndpointSource = 'inbound' | 'upstream' | 'path'
 
 const usageStats = ref<UsageStatsResponse | null>(null)
 const usageLogs = ref<UsageLog[]>([])
-// 账号 233 的分组 8 利润测试在表格中预览 0.14，查询结果供金额统计和导出使用。
-const displayedUsageLogs = computed(() => {
-  if (authStore.user?.id !== 233) return usageLogs.value
-  return usageLogs.value.map((log) => {
-    if (log.user_id !== 233 || log.group_id !== 8 || log.rate_multiplier !== 0.2) return log
-    return { ...log, rate_multiplier: 0.14 }
-  })
-})
+// 使用记录与 CSV 按付款用户选择倍率预览，金额字段使用查询结果。
+function getDisplayUsageRateMultiplier(log: UsageLog): number {
+  const viewerID = authStore.user?.id
+  if (log.user_id !== viewerID) return log.rate_multiplier
+  return getUserDisplayRateMultiplier(viewerID, log.group_id, log.rate_multiplier)
+}
+
+const displayedUsageLogs = computed(() => usageLogs.value.map((log) => {
+  const rate = getDisplayUsageRateMultiplier(log)
+  return rate === log.rate_multiplier ? log : { ...log, rate_multiplier: rate }
+}))
 const trendData = ref<TrendDataPoint[]>([])
 const requestedModelStats = ref<ModelStat[]>([])
 const groupStats = ref<GroupStat[]>([])
@@ -765,7 +769,7 @@ const exportToCSV = async () => {
       log.output_tokens,
       log.cache_read_tokens,
       log.cache_creation_tokens,
-      log.rate_multiplier,
+      getDisplayUsageRateMultiplier(log),
       log.actual_cost.toFixed(8),
       log.total_cost.toFixed(8),
       log.first_token_ms ?? '',

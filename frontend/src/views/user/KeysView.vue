@@ -188,7 +188,7 @@
                   :name="(row.group.display_name || row.group.name)"
                   :display-brand="row.group.display_brand"
                   :rate-multiplier="row.group.rate_multiplier"
-                  :user-rate-multiplier="userGroupRates[row.group.id]"
+                  :user-rate-multiplier="displayUserGroupRates[row.group.id]"
                 />
                 <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{
                   t('keys.noGroup')
@@ -1226,6 +1226,7 @@ import MotionTransition from '@/components/common/MotionTransition.vue'
 	import { useI18n } from 'vue-i18n'
 	import { useRoute } from 'vue-router'
 	import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
 import { useOnboardingStore } from '@/stores/onboarding'
 import { useClipboard } from '@/composables/useClipboard'
 import { COPY_FEEDBACK_MS } from '@/constants/ui'
@@ -1234,6 +1235,7 @@ import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 
 const { t } = useI18n()
 import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
+import { teamAPI } from '@/api/team'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 	import DataTable from '@/components/common/DataTable.vue'
@@ -1279,6 +1281,7 @@ import {
 } from '@/utils/modelMappingRules'
 import { resolveProviderBrand } from '@/utils/providerBrand'
 import { getFloatingPanelPosition } from '@/utils/floatingPanel'
+import { getUserDisplayRateMultiplier } from '@/utils/userRatePreview'
 import {
   buildCcSwitchImportDeeplink,
   buildCcSwitchUsageScript,
@@ -1304,6 +1307,7 @@ interface GroupOption {
 }
 
 const appStore = useAppStore()
+const authStore = useAuthStore()
 const route = useRoute()
 const scope = ref<DataScope>(route?.query?.scope === 'team' ? 'team' : 'personal')
 const onboardingStore = useOnboardingStore()
@@ -1483,6 +1487,19 @@ const now = ref(new Date())
 let resetTimer: ReturnType<typeof setInterval> | null = null
 const usageStats = ref<Record<string, BatchApiKeyUsageStats>>({})
 const userGroupRates = ref<Record<number, number>>({})
+const teamRateOwnerID = ref<number | null>(null)
+// 个人密钥和本人付款的团队密钥按查看者与分组计算预览倍率。
+const displayUserGroupRates = computed<Record<number, number>>(() => {
+  if (scope.value === 'team' && teamRateOwnerID.value !== authStore.user?.id) {
+    return userGroupRates.value
+  }
+  return Object.fromEntries(
+    Object.entries(userGroupRates.value).map(([groupID, rate]) => [
+      groupID,
+      getUserDisplayRateMultiplier(authStore.user?.id, Number(groupID), rate),
+    ])
+  )
+})
 
 const pagination = ref({
   page: 1,
@@ -1720,7 +1737,7 @@ const buildGroupOptions = (source: Group[]) =>
     description: group.description,
     displayBrand: group.display_brand?.trim() || null,
     rate: group.rate_multiplier,
-    userRate: userGroupRates.value[group.id] ?? null,
+    userRate: displayUserGroupRates.value[group.id] ?? null,
   }))
 
 // 指定订阅时仅使用服务端返回的权限与套餐分组交集。
@@ -1987,8 +2004,18 @@ const loadBillingOptions = async () => {
 }
 
 const loadUserGroupRates = async () => {
+  const requestedScope = scope.value
   try {
-    userGroupRates.value = await userGroupsAPI.getUserGroupRates(scope.value)
+    // 团队倍率归付款的 owner，身份查询失败时使用接口返回的倍率。
+    const [rates, ownerID] = await Promise.all([
+      userGroupsAPI.getUserGroupRates(requestedScope),
+      authStore.user?.id === 233 && requestedScope === 'team'
+        ? teamAPI.current().then((context) => context.owner.user_id).catch(() => null)
+        : Promise.resolve(null),
+    ])
+    if (scope.value !== requestedScope) return
+    userGroupRates.value = rates
+    teamRateOwnerID.value = ownerID
   } catch (error) {
     console.error('Failed to load user group rates:', error)
   }

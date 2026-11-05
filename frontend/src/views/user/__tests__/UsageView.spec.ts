@@ -397,8 +397,11 @@ describe('user UsageView', () => {
     expect(restored.findComponent(UsageTableStub).props('columns').map((column: { key: string }) => column.key)).not.toContain('tps')
   })
 
-  it('exports csv with current filters and without admin-only fields', async () => {
-    authState.user = { id: 233 }
+  it.each([
+    { userID: 233, expectedRate: 0.14 },
+    { userID: 234, expectedRate: 0.2 },
+  ])('exports csv with current filters and the displayed rate for user $userID', async ({ userID, expectedRate }) => {
+    authState.user = { id: userID }
     query.mockResolvedValue({
       items: [{ ...usageLog, user_id: 233, group_id: 8, rate_multiplier: 0.2 }],
       total: 1,
@@ -436,7 +439,7 @@ describe('user UsageView', () => {
     expect(csvContent.startsWith('\uFEFF')).toBe(true)
     expect(csvContent.slice(1)).toBe([
       'Time,API Key,Model,Reasoning Effort,Inbound Endpoint,IP Address,Type,Billing mode,Input Tokens,Output Tokens,Cache Read Tokens,Cache Creation Tokens,Rate Multiplier,Billed Cost,Original Cost,First Token (ms),Duration (ms),TPS (tok/s)',
-      '2026-03-08T00:00:00Z,demo-key,gpt-5.4,"\'-",,203.0.113.10,Sync,Token,4057,101,278272,4,0.2,0.09288300,0.09288300,12,345,303.3',
+      `2026-03-08T00:00:00Z,demo-key,gpt-5.4,"'-",,203.0.113.10,Sync,Token,4057,101,278272,4,${expectedRate},0.09288300,0.09288300,12,345,303.3`,
     ].join('\n'))
     expect(csvContent).toContain('IP Address')
     expect(csvContent).toContain('203.0.113.10')

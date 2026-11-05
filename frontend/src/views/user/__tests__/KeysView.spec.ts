@@ -22,6 +22,9 @@ const {
   rotateKey,
   toggleStatus,
   replaceRoute,
+  authState,
+  routeQuery,
+  getCurrentTeam,
 } = vi.hoisted(() => ({
   listKeys: vi.fn(),
   getPublicSettings: vi.fn(),
@@ -39,6 +42,9 @@ const {
   rotateKey: vi.fn(),
   toggleStatus: vi.fn(),
   replaceRoute: vi.fn(),
+  authState: { user: { id: 1 } },
+  routeQuery: { scope: 'personal' },
+  getCurrentTeam: vi.fn(),
 }))
 
 const messages: Record<string, string> = {
@@ -141,6 +147,14 @@ vi.mock('@/stores/app', () => ({
   }),
 }))
 
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => authState,
+}))
+
+vi.mock('@/api/team', () => ({
+  teamAPI: { current: getCurrentTeam },
+}))
+
 vi.mock('@/stores/onboarding', () => ({
   useOnboardingStore: () => ({
     isCurrentStep,
@@ -164,7 +178,7 @@ vi.mock('@/composables/useBalanceDisplay', () => ({
 }))
 
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ query: { scope: 'personal' } }),
+  useRoute: () => ({ query: routeQuery }),
   useRouter: () => ({ replace: replaceRoute }),
 }))
 
@@ -311,7 +325,7 @@ const IconStub = {
 const GroupOptionItemStub = {
   name: 'GroupOptionItem',
   inheritAttrs: false,
-  props: ['name', 'capacity'],
+  props: ['name', 'capacity', 'rateMultiplier', 'userRateMultiplier'],
   template: '<span data-test="group-option-item" :data-has-capacity="capacity ? \'true\' : \'false\'">{{ name }}</span>',
 }
 
@@ -376,12 +390,15 @@ const getButtonByText = (wrapper: VueWrapper, text: string) => {
 describe('user KeysView column settings', () => {
   beforeEach(() => {
     localStorage.clear()
+    authState.user.id = 1
+    routeQuery.scope = 'personal'
 
     listKeys.mockReset()
     getPublicSettings.mockReset()
     getDashboardApiKeysUsage.mockReset()
     getAvailableGroups.mockReset()
     getUserGroupRates.mockReset()
+    getCurrentTeam.mockReset()
     getBillingOptions.mockReset()
     showError.mockReset()
     showSuccess.mockReset()
@@ -405,10 +422,146 @@ describe('user KeysView column settings', () => {
     getDashboardApiKeysUsage.mockResolvedValue({ stats: {} })
     getAvailableGroups.mockResolvedValue([])
     getUserGroupRates.mockResolvedValue({})
+    getCurrentTeam.mockResolvedValue({ owner: { user_id: 234 } })
     getBillingOptions.mockResolvedValue([])
     isCurrentStep.mockReturnValue(false)
     createKey.mockResolvedValue(createApiKey())
     updateKey.mockResolvedValue(createApiKey())
+  })
+
+  it.each([
+    { userID: 233, scope: 'personal', ownerID: 233, expectedRate: 0.14 },
+    { userID: 234, scope: 'personal', ownerID: 233, expectedRate: 0.2 },
+    { userID: 233, scope: 'team', ownerID: 233, expectedRate: 0.14 },
+    { userID: 233, scope: 'team', ownerID: 234, expectedRate: 0.2 },
+    { userID: 233, scope: 'team', ownerID: null, expectedRate: 0.2 },
+    { userID: 234, scope: 'team', ownerID: 233, expectedRate: 0.2 },
+  ])('用户 $userID 的 $scope 密钥在 owner $ownerID 时展示 $expectedRate 倍率', async ({ userID, scope, ownerID, expectedRate }) => {
+    authState.user.id = userID
+    routeQuery.scope = scope
+    const rawRates = { 8: 0.2 }
+    const group = { id: 8, name: 'OpenAI', platform: 'openai', rate_multiplier: 0.14 }
+    const key = { ...createApiKey(), user_id: userID, group_id: 8, group }
+    getUserGroupRates.mockResolvedValue(rawRates)
+    getCurrentTeam.mockResolvedValue({ owner: { user_id: ownerID } })
+    getAvailableGroups.mockResolvedValue([group])
+    listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+    const wrapper = await mountView()
+
+    // 表格与修改分组菜单都读取当前作用域的展示倍率。
+    expect(wrapper.get('[data-test="group"]').findComponent({ name: 'GroupBadge' }).props('userRateMultiplier')).toBe(expectedRate)
+    await wrapper.get('[title="keys.clickToChangeGroup"]').trigger('click')
+    await nextTick()
+    expect(wrapper.findComponent(GroupOptionItemStub).props('userRateMultiplier')).toBe(expectedRate)
+
+    await getButtonByText(wrapper, 'Create API Key').trigger('click')
+    await flushPromises()
+    const createGroupSelect = wrapper.findAllComponents({ name: 'Select' }).find(
+      (select) => select.attributes('data-tour') === 'key-form-group'
+    )!
+    expect(createGroupSelect.props('options')[0].userRate).toBe(expectedRate)
+
+    await wrapper.get('[data-test="composite-key-toggle"]').trigger('click')
+    await nextTick()
+    const compositeGroupSelect = wrapper.get('[data-test="composite-group-editor"]').findComponent({ name: 'Select' })
+    expect(compositeGroupSelect.props('options')[0].userRate).toBe(expectedRate)
+
+    await getButtonByText(wrapper, 'common.cancel').trigger('click')
+    await getButtonByText(wrapper, 'Edit').trigger('click')
+    await flushPromises()
+    const editGroupSelect = wrapper.findAllComponents({ name: 'Select' }).find(
+      (select) => select.attributes('data-tour') === 'key-form-group'
+    )!
+    expect(editGroupSelect.props('options')[0].userRate).toBe(expectedRate)
+    expect(rawRates).toEqual({ 8: 0.2 })
+    expect(group.rate_multiplier).toBe(0.14)
+    if (userID === 233 && scope === 'team') {
+      expect(getCurrentTeam).toHaveBeenCalledOnce()
+    } else {
+      expect(getCurrentTeam).not.toHaveBeenCalled()
+    }
+    wrapper.unmount()
+  })
+
+  it('团队 owner 请求失败时展示接口返回的倍率', async () => {
+    authState.user.id = 233
+    routeQuery.scope = 'team'
+    const rawRates = { 8: 0.2 }
+    const group = { id: 8, name: 'OpenAI', platform: 'openai', rate_multiplier: 0.14 }
+    getUserGroupRates.mockResolvedValue(rawRates)
+    getCurrentTeam.mockRejectedValue(new Error('Team unavailable'))
+    listKeys.mockResolvedValue({
+      items: [{ ...createApiKey(), user_id: 233, group_id: 8, group }],
+      total: 1, page: 1, page_size: 20, pages: 1,
+    })
+    const wrapper = await mountView()
+
+    expect(wrapper.get('[data-test="group"]').findComponent({ name: 'GroupBadge' }).props('userRateMultiplier')).toBe(0.2)
+    expect(getCurrentTeam).toHaveBeenCalledOnce()
+    expect(rawRates).toEqual({ 8: 0.2 })
+    wrapper.unmount()
+  })
+
+  it('切回个人密钥后忽略延迟返回的团队倍率', async () => {
+    authState.user.id = 233
+    routeQuery.scope = 'team'
+    let resolveTeam!: (context: { owner: { user_id: number } }) => void
+    getCurrentTeam.mockReturnValue(new Promise((resolve) => {
+      resolveTeam = resolve
+    }))
+    getUserGroupRates.mockImplementation((scope: string) => Promise.resolve({ 8: scope === 'team' ? 0.2 : 0.3 }))
+    const group = { id: 8, name: 'OpenAI', platform: 'openai', rate_multiplier: 0.14 }
+    listKeys.mockResolvedValue({
+      items: [{ ...createApiKey(), user_id: 233, group_id: 8, group }],
+      total: 1, page: 1, page_size: 20, pages: 1,
+    })
+    const wrapper = await mountView()
+
+    expect(getCurrentTeam).toHaveBeenCalledOnce()
+    await wrapper.get('[data-test="scope-dropdown-trigger"]').trigger('click')
+    await wrapper.get('[data-test="scope-option-personal"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="group"]').findComponent({ name: 'GroupBadge' }).props('userRateMultiplier')).toBe(0.3)
+
+    resolveTeam({ owner: { user_id: 233 } })
+    await flushPromises()
+    expect(wrapper.get('[data-test="group"]').findComponent({ name: 'GroupBadge' }).props('userRateMultiplier')).toBe(0.3)
+    wrapper.unmount()
+  })
+
+  it('本人倍率预览使用分组 ID 提交创建与编辑请求', async () => {
+    authState.user.id = 233
+    const rawRates = { 8: 0.2 }
+    const group = { id: 8, name: 'OpenAI', platform: 'openai', rate_multiplier: 0.14 }
+    const key = { ...createApiKey(), user_id: 233, group_id: 8, group }
+    getUserGroupRates.mockResolvedValue(rawRates)
+    getAvailableGroups.mockResolvedValue([group])
+    listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+    const wrapper = await mountView()
+
+    await getButtonByText(wrapper, 'Create API Key').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-tour="key-form-name"]').setValue('preview-key')
+    const groupSelect = wrapper.findAllComponents({ name: 'Select' }).find(
+      (select) => select.attributes('data-tour') === 'key-form-group'
+    )!
+    expect(groupSelect.props('options')[0].userRate).toBe(0.14)
+    await groupSelect.vm.$emit('update:modelValue', 8)
+    await wrapper.get('form#key-form').trigger('submit')
+    await flushPromises()
+    expect(createKey).toHaveBeenCalledWith(expect.objectContaining({ name: 'preview-key', group_id: 8, scope: 'personal' }))
+    expect(createKey.mock.calls[0]![0]).not.toHaveProperty('rate_multiplier')
+    expect(createKey.mock.calls[0]![0]).not.toHaveProperty('userRate')
+
+    await getButtonByText(wrapper, 'Edit').trigger('click')
+    await flushPromises()
+    await wrapper.get('form#key-form').trigger('submit')
+    await flushPromises()
+    expect(updateKey).toHaveBeenCalledWith(1, expect.objectContaining({ group_id: 8 }))
+    expect(updateKey.mock.calls[0]![1]).not.toHaveProperty('rate_multiplier')
+    expect(updateKey.mock.calls[0]![1]).not.toHaveProperty('userRate')
+    expect(rawRates).toEqual({ 8: 0.2 })
+    wrapper.unmount()
   })
 
   it('显示今日和近 30 天的实际用量，保留四位小数', async () => {
