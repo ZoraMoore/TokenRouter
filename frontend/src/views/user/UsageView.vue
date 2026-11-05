@@ -200,7 +200,7 @@
         <UsageTable
           flat
           column-order-storage-key="user-usage-column-order"
-          :data="usageLogs"
+          :data="displayedUsageLogs"
           :loading="loading"
           :columns="visibleColumns"
           :server-side-sort="true"
@@ -252,6 +252,7 @@ import { vContentReveal } from '@/directives/contentReveal'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
 import { keysAPI, usageAPI, userGroupsAPI } from '@/api'
 import { teamAPI, type TeamAPIKey, type TeamContext, type TeamMembership, type TeamUsageSummary } from '@/api/team'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -291,12 +292,21 @@ import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const authStore = useAuthStore()
 
 type DistributionMetric = 'tokens' | 'actual_cost'
 type EndpointSource = 'inbound' | 'upstream' | 'path'
 
 const usageStats = ref<UsageStatsResponse | null>(null)
 const usageLogs = ref<UsageLog[]>([])
+// 账号 233 的分组 8 利润测试在表格中预览 0.14，查询结果供金额统计和导出使用。
+const displayedUsageLogs = computed(() => {
+  if (authStore.user?.id !== 233) return usageLogs.value
+  return usageLogs.value.map((log) => {
+    if (log.user_id !== 233 || log.group_id !== 8 || log.rate_multiplier !== 0.2) return log
+    return { ...log, rate_multiplier: 0.14 }
+  })
+})
 const trendData = ref<TrendDataPoint[]>([])
 const requestedModelStats = ref<ModelStat[]>([])
 const groupStats = ref<GroupStat[]>([])

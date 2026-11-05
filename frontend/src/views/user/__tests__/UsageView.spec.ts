@@ -6,6 +6,7 @@ import UsageView from '../UsageView.vue'
 enableAutoUnmount(afterEach)
 
 const {
+  authState,
   query,
   getStats,
   getDashboardModels,
@@ -21,6 +22,7 @@ const {
   showSuccess,
   showInfo,
 } = vi.hoisted(() => ({
+  authState: { user: { id: 17 } as { id: number } | null },
   query: vi.fn(),
   getStats: vi.fn(),
   getDashboardModels: vi.fn(),
@@ -119,6 +121,10 @@ vi.mock('@/stores/app', () => ({
   useAppStore: () => ({ showError, showWarning, showSuccess, showInfo }),
 }))
 
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => authState,
+}))
+
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
@@ -132,7 +138,7 @@ vi.mock('vue-i18n', async () => {
 const simpleStub = { template: '<div><slot /></div>' }
 const chartStub = { template: '<div />' }
 const UsageTableStub = {
-  props: ['columns', 'userClickable', 'compactUserColumn'],
+  props: ['data', 'columns', 'userClickable', 'compactUserColumn'],
   template: '<div data-test="usage-table" />',
 }
 
@@ -191,6 +197,7 @@ function mountUsageView() {
 describe('user UsageView', () => {
   beforeEach(() => {
     localStorage.clear()
+    authState.user = { id: 17 }
     query.mockReset()
     getStats.mockReset()
     getDashboardModels.mockReset()
@@ -239,6 +246,38 @@ describe('user UsageView', () => {
     getTeamKeys.mockResolvedValue([])
     getTeamMembers.mockResolvedValue([])
     getTeamMemberUsage.mockResolvedValue([])
+  })
+
+  it('本人测试账号在指定分组预览 0.14 倍率，金额和查询记录使用计费数值', async () => {
+    authState.user = { id: 233 }
+    const billedLog = { ...usageLog, user_id: 233, group_id: 8, rate_multiplier: 0.2 }
+    const otherGroupLog = { ...billedLog, id: 2, group_id: 9 }
+    const otherUserLog = { ...billedLog, id: 3, user_id: 234 }
+    const historyLog = { ...billedLog, id: 4, rate_multiplier: 0.1 }
+    const freeLog = { ...billedLog, id: 5, rate_multiplier: 0 }
+    const items = [billedLog, otherGroupLog, otherUserLog, historyLog, freeLog]
+    query.mockResolvedValue({ items, total: items.length, pages: 1 })
+
+    const wrapper = mountUsageView()
+    await flushPromises()
+
+    const rows = wrapper.findComponent(UsageTableStub).props('data')
+    expect(rows[0]).toEqual({ ...billedLog, rate_multiplier: 0.14 })
+    expect(rows[0]).not.toBe(billedLog)
+    expect(rows.slice(1)).toEqual(items.slice(1))
+    expect(billedLog.rate_multiplier).toBe(0.2)
+    expect((wrapper.vm as any).usageLogs[0]).toEqual(billedLog)
+  })
+
+  it.each([234, null])('其他登录账号 %s 按记录展示倍率', async (userID) => {
+    authState.user = userID === null ? null : { id: userID }
+    const billedLog = { ...usageLog, user_id: 233, group_id: 8, rate_multiplier: 0.2 }
+    query.mockResolvedValue({ items: [billedLog], total: 1, pages: 1 })
+
+    const wrapper = mountUsageView()
+    await flushPromises()
+
+    expect(wrapper.findComponent(UsageTableStub).props('data')).toEqual([billedLog])
   })
 
   it('loads logs, stats, model stats, and snapshot on first render', async () => {
@@ -359,6 +398,12 @@ describe('user UsageView', () => {
   })
 
   it('exports csv with current filters and without admin-only fields', async () => {
+    authState.user = { id: 233 }
+    query.mockResolvedValue({
+      items: [{ ...usageLog, user_id: 233, group_id: 8, rate_multiplier: 0.2 }],
+      total: 1,
+      pages: 1,
+    })
     const wrapper = mountUsageView()
     await flushPromises()
 
@@ -391,7 +436,7 @@ describe('user UsageView', () => {
     expect(csvContent.startsWith('\uFEFF')).toBe(true)
     expect(csvContent.slice(1)).toBe([
       'Time,API Key,Model,Reasoning Effort,Inbound Endpoint,IP Address,Type,Billing mode,Input Tokens,Output Tokens,Cache Read Tokens,Cache Creation Tokens,Rate Multiplier,Billed Cost,Original Cost,First Token (ms),Duration (ms),TPS (tok/s)',
-      '2026-03-08T00:00:00Z,demo-key,gpt-5.4,"\'-",,203.0.113.10,Sync,Token,4057,101,278272,4,1,0.09288300,0.09288300,12,345,303.3',
+      '2026-03-08T00:00:00Z,demo-key,gpt-5.4,"\'-",,203.0.113.10,Sync,Token,4057,101,278272,4,0.2,0.09288300,0.09288300,12,345,303.3',
     ].join('\n'))
     expect(csvContent).toContain('IP Address')
     expect(csvContent).toContain('203.0.113.10')
