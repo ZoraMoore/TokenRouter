@@ -142,7 +142,9 @@ OpenAI API Key 提供商可以通过 `extra.images_url_to_b64_json=true` 开启�
 
 分组用 `openai_fast_policy` 选择 `follow_request`、`force_priority`、`force_ultrafast` 或 `force_off`。HTTP、Chat、Messages、passthrough 和 WebSocket 使用同一套策略：强制开启时，可以为没带 tier 的请求注入对应的档位；强制关闭时，移除 Fast 和 Ultra Fast，并阻止 Key 再次开启，其他合法的 tier 保留。
 
-分组的强制意图要先经过全局规则；全局的过滤、阻断、强制 Fast 或 Ultra Fast 都有最终的优先级。Key 的 force_off 可以移除全局放行的分组级加速，force_on 不会把分组级的 Ultra Fast 降档。全局规则只匹配已有的合法 tier，主动作和其他模型动作都支持 `force_ultrafast`。
+OpenAI OAuth 提供商的 `credentials.plan_type` 为 `edu_plus` 时，账号按 `force_off` 处理。判断使用去除首尾空白并转为小写的套餐标识。客户端的 `priority`、`fast` 和 `ultrafast` 会被移除，分组、全局规则和 Key 也无法为该账号注入加速档位。全局规则中的过滤和阻断仍按请求档位执行。`flex`、`auto`、`default` 和 `scale` 按请求传递。HTTP 和 WebSocket 共用这项判断，结算从策略处理后的出站请求读取档位，因此被关闭的 Fast 请求按 Standard 计费。商业 Pro 和其他套餐继续执行分组、全局和 Key 的策略。
+
+其他账号的分组强制意图先经过全局规则。全局的过滤、阻断、强制 Fast 或 Ultra Fast 优先于分组和 Key。Key 的 `force_off` 可以移除全局放行的分组级加速，`force_on` 保持分组级的 Ultra Fast 档位。全局规则匹配已有的合法 tier，主动作和其他模型动作都支持 `force_ultrafast`。
 
 新字段优先于旧的 `force_openai_fast`：旧值 true 映射为强制 Fast，false 映射为跟随请求，更新时两个字段都省略则保留现值。其他平台的提供商不应用这项策略，公开的分组接口不返回管理用的策略。迁移 269 保留旧开关的行为；新字段随分组复制、仓储和认证快照传递，认证快照版本为 46，版本不一致时重建快照。
 

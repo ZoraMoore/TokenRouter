@@ -79,7 +79,7 @@ OpenAI 客户端的访问判定直接使用 provider 的检测接口，按需读
 
 HTTP 在策略改写的位置记录客户端的档位，`gateway/requeststate` 保存请求的策略快照并改写报文字段；映射、上限和错误类型由 routing 负责。WS 使用相同的报文规则和用量解码器，每轮都区分客户端原来的档位和最终发给上游的档位。桥接补出的默认档位不算客户端请求；任何阶段都不从模型名后缀推断档位；异步完成只读取已经固定下来的值。
 
-Fast 和 Ultra Fast 在系统、分组和 Key 三层的判定，统一由 `gateway/tierpolicy.Resolve` 执行，HTTP 报文和 WS 帧都使用这个结果。系统层短路或分组强制关闭时，判定在此结束，后面 Key 开启时的查价不会执行；Key 强制开启产生的新档位，还要再经过一次系统策略。执行适配层提供资格信息和按需读取的接口，协议拒绝、HTTP/SSE 错误和 WS 错误帧分别由各自的适配层输出。
+Fast 和 Ultra Fast 的账号资格、系统、分组和 Key 判定由 `gateway/tierpolicy.Resolve` 执行，HTTP 报文和 WS 帧都使用这个结果。OpenAI OAuth 的 `edu_plus` 账号使用强制关闭策略，系统的过滤和阻断继续执行，系统、分组和 Key 的加速注入被关闭。其他账号执行系统、分组和 Key 的策略。系统层短路或分组强制关闭时，判定在此结束，后面 Key 开启时的查价不会执行；Key 强制开启产生的新档位，还要再经过一次系统策略。执行适配层提供资格信息和按需读取的接口，协议拒绝、HTTP/SSE 错误和 WS 错误帧分别由各自的适配层输出。
 
 Header 策略来自平台默认值、全局设置和允许的提供商 override。认证头、hop-by-hop 头、Host 和长度等受保护的头不能被随意覆盖。Anthropic 的 beta 和 cache、OpenAI 的 UA 和客户端元数据、Claude Code 模拟、dateline 和 metadata 的兼容，都在平台适配层里处理，并经过出站安全校验。
 

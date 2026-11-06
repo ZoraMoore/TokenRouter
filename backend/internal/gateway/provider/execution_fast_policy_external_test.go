@@ -23,6 +23,149 @@ import (
 	claude "github.com/TokenFlux/TokenRouter/internal/upstream/anthropic"
 )
 
+// TestOpenAIEduFastPolicyHTTPAndWS 按提供商套餐处理同组账号的加速请求。
+func TestOpenAIEduFastPolicyHTTPAndWS(t *testing.T) {
+	svc := newFastPolicyContract(t, tierpolicy.Default())
+	group := &routing.Group{ID: 24, Status: billingcore.StatusActive, Hydrated: true, OpenAIFastPolicy: "follow_request"}
+	ctx := requeststate.WithGroup(context.Background(), group)
+	require.False(t, svc.Input(ctx, nil, "gpt-5.5").ProviderForceOff)
+	for _, tc := range []struct {
+		name, platform, providerType, plan, email string
+		forceOff                                  bool
+	}{
+		{name: "edu", platform: capability.PlatformOpenAI, providerType: capability.ProviderTypeOAuth, plan: "edu_plus", email: "student@school.edu", forceOff: true},
+		{name: "edu_gmail", platform: capability.PlatformOpenAI, providerType: capability.ProviderTypeOAuth, plan: " EDU_PLUS ", email: "student@gmail.com", forceOff: true},
+		{name: "edu_setup_token", platform: capability.PlatformOpenAI, providerType: capability.ProviderTypeSetupToken, plan: "edu_plus", forceOff: true},
+		{name: "business_pro", platform: capability.PlatformOpenAI, providerType: capability.ProviderTypeOAuth, plan: "self_serve_business_prolite", email: "user@gmail.com"},
+		{name: "pro_school_email", platform: capability.PlatformOpenAI, providerType: capability.ProviderTypeOAuth, plan: "pro", email: "user@school.edu"},
+		{name: "unknown_plan", platform: capability.PlatformOpenAI, providerType: capability.ProviderTypeOAuth, email: "user@school.edu"},
+		{name: "api_key", platform: capability.PlatformOpenAI, providerType: capability.ProviderTypeAPIKey, plan: "edu_plus"},
+		{name: "other_platform", platform: capability.PlatformAnthropic, providerType: capability.ProviderTypeOAuth, plan: "edu_plus"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			provider := &gatewayprovider.ExecutionProvider{Record: providercore.Record{
+				Platform: tc.platform, Type: tc.providerType,
+				Credentials: map[string]any{"plan_type": tc.plan, "email": tc.email, "opaque": "retained"},
+			}}
+			before, err := json.Marshal(provider.Record.Credentials)
+			require.NoError(t, err)
+			for _, tier := range []string{"priority", "fast", "ultrafast"} {
+				t.Run(tier, func(t *testing.T) {
+					body := []byte(`{"type":"response.create","model":"gpt-5.5","input":"hello","service_tier":"` + tier + `"}`)
+					httpBody, err := tierpolicy.ApplyBody(body, svc.Input(ctx, provider, "gpt-5.5"))
+					require.NoError(t, err)
+					wsBody, blocked, err := gatewayws.ApplyServiceTierFrame(body, "gpt-5.5", svc.Input(ctx, provider, "gpt-5.5"))
+					require.NoError(t, err)
+					require.Nil(t, blocked)
+					for _, out := range [][]byte{httpBody, wsBody} {
+						if tc.forceOff {
+							require.False(t, gjson.GetBytes(out, "service_tier").Exists())
+						} else {
+							require.Equal(t, protocolopenai.ServiceTierValue(tier), gjson.GetBytes(out, "service_tier").String())
+						}
+						require.Equal(t, "hello", gjson.GetBytes(out, "input").String())
+					}
+					if tc.forceOff {
+						require.Nil(t, requeststate.ExtractOpenAIServiceTierFromBody(httpBody))
+						meta := gatewayws.NewUsageMeta("gpt-5.5", body, gatewayws.RequestUsageDecoder{})
+						meta.InitFromFirstFrame(wsBody)
+						require.Nil(t, meta.ServiceTier.Load())
+						meta.UpdateFromResponseCreate(wsBody)
+						require.Nil(t, meta.ServiceTier.Load())
+					}
+				})
+			}
+			after, err := json.Marshal(provider.Record.Credentials)
+			require.NoError(t, err)
+			require.Equal(t, string(before), string(after))
+		})
+	}
+}
+
+// TestOpenAIEduFastPolicyStopsForcedAcceleration 检查系统、分组和 Key 注入加速档位时的 Edu 请求。
+func TestOpenAIEduFastPolicyStopsForcedAcceleration(t *testing.T) {
+	for _, tc := range []struct {
+		name, group, key, tier, action, proWant string
+	}{
+		{name: "key", key: "force_on", proWant: "priority"},
+		{name: "group_priority", group: "force_priority", proWant: "priority"},
+		{name: "group_ultrafast", group: "force_ultrafast", proWant: "ultrafast"},
+		{name: "global_priority", tier: "default", action: "force_priority", proWant: "priority"},
+		{name: "global_ultrafast", tier: "default", action: "force_ultrafast", proWant: "ultrafast"},
+		{name: "all_layers", group: "force_ultrafast", key: "force_on", action: "force_priority", proWant: "priority"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settings := tierpolicy.Default()
+			if tc.action != "" {
+				settings.Rules = []tierpolicy.OpenAIFastPolicyRule{{ServiceTier: "all", Scope: "all", Action: tc.action}}
+			}
+			svc := newFastPolicyContract(t, settings)
+			svc.Prices = fastModeTestResolver()
+			group := &routing.Group{ID: 24, Status: billingcore.StatusActive, Hydrated: true, OpenAIFastPolicy: tc.group}
+			ctx := requeststate.WithGroup(fastModeTestContext(tc.key, "gpt-5.5"), group)
+			payload := map[string]any{"type": "response.create", "model": "gpt-5.5"}
+			if tc.tier != "" {
+				payload["service_tier"] = tc.tier
+			}
+			body, err := json.Marshal(payload)
+			require.NoError(t, err)
+			for _, plan := range []string{"edu_plus", "self_serve_business_prolite"} {
+				provider := &gatewayprovider.ExecutionProvider{Record: providercore.Record{
+					Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth,
+					Credentials: map[string]any{"plan_type": plan},
+				}}
+				want := tc.proWant
+				if plan == "edu_plus" {
+					want = tc.tier
+				}
+				httpBody, err := tierpolicy.ApplyBody(body, svc.Input(ctx, provider, "gpt-5.5"))
+				require.NoError(t, err)
+				wsBody, blocked, err := gatewayws.ApplyServiceTierFrame(body, "gpt-5.5", svc.Input(ctx, provider, "gpt-5.5"))
+				require.NoError(t, err)
+				require.Nil(t, blocked)
+				for _, out := range [][]byte{httpBody, wsBody} {
+					require.Equal(t, want, gjson.GetBytes(out, "service_tier").String(), "plan=%s", plan)
+					require.Equal(t, want != "", gjson.GetBytes(out, "service_tier").Exists(), "plan=%s", plan)
+				}
+			}
+		})
+	}
+}
+
+// TestOpenAIEduFastPolicyHonorsSystemDenial 检查 Edu 账号执行系统的过滤和拒绝规则。
+func TestOpenAIEduFastPolicyHonorsSystemDenial(t *testing.T) {
+	provider := &gatewayprovider.ExecutionProvider{Record: providercore.Record{
+		Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth,
+		Credentials: map[string]any{"plan_type": "edu_plus"},
+	}}
+	for _, action := range []string{"block", "filter"} {
+		for _, tier := range []string{"priority", "ultrafast", "flex", "default"} {
+			t.Run(action+"/"+tier, func(t *testing.T) {
+				svc := newFastPolicyContract(t, &tierpolicy.OpenAIFastPolicySettings{Rules: []tierpolicy.OpenAIFastPolicyRule{{
+					ServiceTier: "all", Scope: "all", Action: action, ErrorMessage: "tier denied by admin",
+				}}})
+				ctx := fastModeTestContext("force_on", "gpt-5.5")
+				body := []byte(`{"type":"response.create","model":"gpt-5.5","service_tier":"` + tier + `"}`)
+				httpBody, httpErr := tierpolicy.ApplyBody(body, svc.Input(ctx, provider, "gpt-5.5"))
+				wsBody, blocked, err := gatewayws.ApplyServiceTierFrame(body, "gpt-5.5", svc.Input(ctx, provider, "gpt-5.5"))
+				require.NoError(t, err)
+				if action == "block" {
+					var httpBlocked *tierpolicy.BlockedError
+					require.ErrorAs(t, httpErr, &httpBlocked)
+					require.NotNil(t, blocked)
+					require.Equal(t, "tier denied by admin", httpBlocked.Message)
+					require.Equal(t, httpBlocked.Message, blocked.Message)
+					return
+				}
+				require.NoError(t, httpErr)
+				require.Nil(t, blocked)
+				require.False(t, gjson.GetBytes(httpBody, "service_tier").Exists())
+				require.False(t, gjson.GetBytes(wsBody, "service_tier").Exists())
+			})
+		}
+	}
+}
+
 func TestOpenAIAPIKeyFastModeForceOnAndOff(t *testing.T) {
 	svc := newFastPolicyContract(t, tierpolicy.Default())
 	svc.Prices = fastModeTestResolver()

@@ -16,6 +16,7 @@ type DecisionInput struct {
 	Model            string
 	GroupPolicy      string
 	OpenAI           bool
+	ProviderForceOff bool
 	Evaluate         func(string) (string, string)
 	KeyPolicy        func() string
 	ForceOnSupported func() bool
@@ -38,6 +39,10 @@ func IsAcceleratedTier(tier string) bool {
 func Resolve(input DecisionInput, rawTier string, hasField bool) Decision {
 	normTier := openai.ServiceTierValue(rawTier)
 	groupPolicy := input.GroupPolicy
+	// 提供商的加速能力优先于分组和 Key 的开启设置。
+	if input.ProviderForceOff {
+		groupPolicy = routing.GroupOpenAIFastPolicyForceOff
+	}
 	switch groupPolicy {
 	case routing.GroupOpenAIFastPolicyForcePriority:
 		normTier, hasField = OpenAIFastTierPriority, true
@@ -55,8 +60,14 @@ func Resolve(input DecisionInput, rawTier string, hasField bool) Decision {
 		case "filter":
 			return Decision{DeleteField: true}, true
 		case OpenAIFastPolicyActionForcePriority:
+			if input.ProviderForceOff {
+				return Decision{}, false
+			}
 			return Decision{Tier: OpenAIFastTierPriority}, true
 		case OpenAIFastPolicyActionForceUltrafast:
+			if input.ProviderForceOff {
+				return Decision{}, false
+			}
 			return Decision{Tier: OpenAIFastTierUltrafast}, true
 		default:
 			return Decision{}, false

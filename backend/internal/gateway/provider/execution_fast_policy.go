@@ -103,6 +103,9 @@ func GroupFastPolicy(ctx context.Context, provider *ExecutionProvider) string {
 func (s *ExecutionFastPolicy) Input(ctx context.Context, value *ExecutionProvider, model string) tierpolicy.DecisionInput {
 	return tierpolicy.DecisionInput{
 		Model: model, GroupPolicy: GroupFastPolicy(ctx, value), OpenAI: value != nil && value.View().IsOpenAI(),
+		// Edu 的套餐信息来自账号凭据，同组其他账号按各层策略处理。
+		ProviderForceOff: value != nil && value.View().IsOpenAIOAuthLike() &&
+			strings.EqualFold(strings.TrimSpace(value.Record.GetCredential("plan_type")), "edu_plus"),
 		Evaluate: func(tier string) (string, string) { return s.Evaluate(ctx, value, model, tier) },
 		KeyPolicy: func() string {
 			return APIKeyFastModePolicy(ctx)
