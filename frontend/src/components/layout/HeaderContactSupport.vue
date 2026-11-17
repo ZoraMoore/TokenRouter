@@ -3,18 +3,19 @@
     <button
       type="button"
       data-testid="contact-support-toggle"
-      class="header-status-icon-button"
+      :class="showLabel ? 'header-status-labeled-button' : 'header-status-icon-button'"
       :aria-label="t('common.contactSupport')"
       :aria-expanded="isOpen"
       :title="t('common.contactSupport')"
       @click="toggleDropdown"
     >
       <Icon name="chat" size="md" />
+      <span v-if="showLabel" class="max-w-14 truncate text-xs leading-none sm:max-w-24">{{ t('common.contactSupport') }}</span>
     </button>
 
     <!-- 联系方式逐条成行：链接在新窗口打开，纯文本点击复制。 -->
     <MotionTransition name="dropdown-fade">
-      <div v-if="isOpen" class="dropdown right-0 z-50 mt-2 w-72 origin-top-right py-0">
+      <div v-if="isOpen" class="dropdown fixed right-4 top-[var(--header-h)] z-50 mt-2 w-72 origin-top-right py-0 sm:absolute sm:right-0 sm:top-full">
         <div class="menu-section">
           <div class="menu-heading">{{ t('common.contactSupport') }}</div>
           <template v-for="(entry, idx) in contactEntries" :key="idx">
@@ -62,6 +63,8 @@ interface ContactEntry {
   value: string
   url: string
 }
+
+withDefaults(defineProps<{ showLabel?: boolean }>(), { showLabel: false })
 
 const { t } = useI18n()
 const appStore = useAppStore()

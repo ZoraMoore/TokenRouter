@@ -8,6 +8,7 @@
     >
       <!-- 顶栏状态变体用语言图标（文/A 字形）与相邻图标按钮对齐，也避开国旗 emoji 在 Windows 上无法渲染的问题。 -->
       <Icon v-if="variant === 'status'" name="languages" size="md" />
+      <span v-if="variant === 'status' && showLabel" class="max-w-14 truncate text-xs leading-none sm:max-w-24">{{ t('common.language') }}</span>
       <span v-else class="text-base leading-none">{{ currentLocale?.flag }}</span>
       <span v-if="variant !== 'status'" class="hidden sm:inline">{{ currentLocale?.code.toUpperCase() }}</span>
       <Icon
@@ -61,11 +62,13 @@ import { setLocale, availableLocales } from '@/i18n'
 
 const props = withDefaults(defineProps<{
   variant?: 'default' | 'status'
+  showLabel?: boolean
 }>(), {
-  variant: 'default'
+  variant: 'default',
+  showLabel: false,
 })
 
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 
 const isOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
@@ -76,6 +79,7 @@ const currentLocale = computed(() => availableLocales.find((l) => l.code === loc
 const variant = computed(() => props.variant)
 const triggerClass = computed(() => {
   if (variant.value === 'status') {
+    if (props.showLabel) return 'header-status-labeled-button'
     return 'flex h-9 w-9 items-center justify-center rounded-control text-primary-900 transition-colors hover:bg-primary-100 disabled:cursor-not-allowed disabled:opacity-60 dark:text-dark-100 dark:hover:bg-dark-700 dark:hover:text-white'
   }
   return 'flex items-center gap-1.5 rounded-control px-2 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60 dark:text-gray-300 dark:hover:bg-dark-700'

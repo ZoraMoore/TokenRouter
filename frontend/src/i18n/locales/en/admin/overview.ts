@@ -281,6 +281,13 @@ affiliates: {
     },
 // Users
     users: {
+      recentAPIUsers: 'API users active in the last 5 minutes',
+      activityDefinition: 'Unique API callers across all servers, including ongoing requests. Updates every 15 seconds. Website browsing and login alone are excluded.',
+      activityUnavailable: 'Activity count unavailable',
+      activityApproximate: 'About',
+      activityPeople: 'users',
+      activitySyncing: 'Some nodes are syncing',
+
       title: 'User Management',
       description: 'Manage users and their permissions',
       createUser: 'Create User',

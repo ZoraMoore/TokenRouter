@@ -3,7 +3,7 @@
     <!-- 水平内边距与主内容区保持同一条链，两侧边缘在所有断点对齐。 -->
     <div class="flex h-[var(--header-h)] items-center justify-between gap-3 px-4 md:px-6 lg:px-8">
       <!-- 品牌展示在全局顶栏。 -->
-      <div class="flex min-w-0 shrink-0 items-center gap-2 sm:gap-4">
+      <div class="flex min-w-0 items-center gap-2 sm:gap-4">
         <button
           v-if="!publicPage && !isCreativeStudio"
           @click="appStore.toggleMobileSidebar()"
@@ -23,7 +23,7 @@
           >
             <img v-if="settingsLoaded" :src="siteLogo || '/logo.svg'" :alt="siteName" class="h-full w-full object-contain" />
           </router-link>
-          <span class="hidden min-w-0 sm:block">
+          <span class="hidden min-w-0 lg:block">
             <router-link
               :to="homePath"
               class="block max-w-44 truncate text-base font-bold leading-tight text-gray-900 dark:text-white"
@@ -58,7 +58,7 @@
           </router-link>
 
           <div v-if="user" class="hidden sm:block">
-            <AnnouncementBell variant="status" />
+            <AnnouncementBell variant="status" show-label />
           </div>
 
           <a
@@ -66,16 +66,17 @@
             :href="docUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="header-status-icon-button hidden sm:flex"
-            :aria-label="t('nav.docs')"
-            :title="t('nav.docs')"
+            class="header-status-labeled-button hidden sm:flex"
+            :aria-label="t('nav.gettingStarted')"
+            :title="t('nav.gettingStarted')"
           >
             <Icon name="book" size="md" />
+            <span class="max-w-14 truncate text-xs leading-none sm:max-w-24">{{ t('nav.gettingStarted') }}</span>
           </a>
 
-          <HeaderContactSupport />
+          <HeaderContactSupport show-label />
 
-          <LocaleSwitcher variant="status" />
+          <LocaleSwitcher variant="status" show-label />
 
           <!-- 登录后主题切换收进用户菜单，未登录时仍在顶栏保留入口。 -->
           <button
@@ -100,7 +101,7 @@
           <div class="header-status-divider hidden sm:block"></div>
 
           <!-- 余额按钮右侧的状态点表示订阅用量，点击展开订阅详情；窄屏余额收进用户菜单。 -->
-          <SubscriptionProgressMini variant="status" class="hidden sm:block">
+          <SubscriptionProgressMini variant="status" class="hidden md:block">
             <span class="text-primary-900/60 dark:text-dark-400">{{ balanceUnitSymbol }}</span>
             <span class="font-semibold tabular-nums text-primary-900 dark:text-dark-100">
               {{ formatHeaderMoney(availableBalance, false) }}

@@ -71,6 +71,8 @@ RequestLogger
 - 订阅、兑换和套餐：用户端和管理端的 handler 和 DTO 在 `billing/httpapi`。URL、认证和幂等中间件的顺序、reason、CSV、分页排序都按既定格式。用户兑换历史 `GET /api/v1/redeem/history` 按 `page`、`page_size` 返回标准分页结构，按使用时间倒序，普通用户看到的数据不含 `notes`。管理员看到的套餐保持 Ent 的字段省略和 `edges` 格式，公开套餐使用单独整理过的数据。
 - 身份、团队和 Key：用户资料、会话、七类身份、强认证和用户管理在 `identity/httpapi`，团队在 `team/httpapi`，Key 的生命周期和凭据在 `apikey/httpapi`。app 组装同一组身份处理器；微信支付 OAuth 在 `payment/httpapi` 里单独接入。HTTP 适配层保持历史的 DTO 格式和凭据差异，安全的 `Principal` 表示身份，Key 的 `AccessSnapshot` 表示付款和成员上下文。
 
+`GET /api/v1/admin/users/activity-stats` 返回全站 API 活跃人数：`active_users`、`window_seconds`、`reporting_nodes`、`total_nodes`、`complete` 和 `generated_at`。统计按五分钟活动窗口及仍在处理的请求去重，使用管理路由的认证和权限检查，详见 [API 活跃用户人数](../domains/identity_and_tenancy.md#api_user_activity)。
+
 `GET /api/v1/admin/usage/stats` 的可选参数 `endpoint_source` 接受 `inbound`、`upstream`、`path`，选择附带的端点统计；省略、空值或 `all` 返回全部端点维度，其他值返回 400。摘要字段照常返回，缓存按端点来源分别保存。管理页面先加载摘要和入站端点，切换图表后才读取上游端点或路径；筛选变化和页面退出会取消过期的端点请求。
 - 网关观测：网关 HTTP 请求的 Ops 观测键、流错误快照和传输标记由 `gateway/httpapi` 管理；每个 WS turn 单独保存第一个错误，以及当次的提供商、模型和规则匹配快照。采集队列和持久化由 Ops 负责。
 - 用量、审计和 Ops：用量和 Dashboard 的用户端、管理端入口在 `usage/httpapi`；`/v1/usage` 和 Antigravity 用量自省的公开 handler 由 app 直接构造，区分 quota_limited 和 unrestricted、日期范围、余额和指定订阅，统计按尽力而为计算。审计入口在 `audit/httpapi`，已清空的 TOTP 和管理员 API Key 的拒绝规则继续有效。Ops 的管理和实时入口在 `ops/httpapi`。留痕的保证见[清理与留存](../operations/observability_and_data_lifecycle.md#data_cleanup)。

@@ -42,6 +42,15 @@ Key 的使用方直接使用 `apikey.APIKey`、`APIKeyRepository` 和 `APIKeySer
 
 管理员用户列表和详情的最近使用时间来自事务内维护的[用户活动汇总](../operations/observability_and_data_lifecycle.md#user_activity_summary)。排序在筛选后、分页前完成，升序把空时间放在前面，降序放在末尾；相同时间再按同方向的用户 ID 排序。搜索按邮箱、用户名、备注和 API Key 内容匹配，各字段分别查询候选用户 ID，再去重合并。计数和分页使用同一组条件。
 
+<a id="api_user_activity"></a>
+### API 活跃用户人数
+
+用户管理标题下的活跃人数按实际调用用户 ID 去重，包含近五分钟的 API 活动和仍在处理的请求。同一用户的多个 Key、客户端及服务器合并为一人；团队请求按行为成员计数。网关认证和请求门禁通过后登记本地在途计数，请求结束刷新活动时间。JWT 面板访问和仅登录的会话通过各自的认证入口，API 活跃人数由网关记录。
+
+`APIActivityTracker` 每十五秒将各节点的用户 ID、活动时间和在途数量发布到共享 Redis，快照保留十分钟。超过一分钟未更新的节点，其旧在途数量失效，近五分钟的活动时间仍参与去重。初始化读取 `usage_user_activity` 并合并本节点缓存历史，历史在途数量在新进程中重新建立。请求处理使用本地计数，缓存发布通过生命周期任务完成，停止时在网关请求排空后写入最终快照。
+
+`GET /api/v1/admin/users/activity-stats` 由管理员路由鉴权，返回人数、三百秒时间窗和节点同步状态。前端每十五秒刷新，切回页面时立即刷新，退出页面后取消请求和定时器。同步未完成时标记近似人数，统计故障展示不可用状态。节点身份配置与[多节点资源采样](../operations/ops_monitoring_and_alerting.md#多节点资源容量)一致。
+
 `User.preferred_locale` 是可为空的账户语言偏好，当前用户资料接口负责查询和修改。主动选择使用规范语言代码，登录、浏览器保存和邮件选择的顺序见[用户侧国际化](../interfaces/user_localization.md#language_selection)。管理员用户属性表单的定义和值按原文保存。
 
 <a id="authentication_boundaries"></a>

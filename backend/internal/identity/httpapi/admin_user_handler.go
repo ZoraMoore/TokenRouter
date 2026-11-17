@@ -41,6 +41,7 @@ type AdminUserHandler[K any] struct {
 	listKeys     func(context.Context, int64, int, int, string, string) ([]K, int64, error)
 	concurrency  func(context.Context, []identity.User) (map[int64]int, error)
 	stepUp       func(*gin.Context) bool
+	apiActivity  func(context.Context) (*identity.APIActivityStats, error)
 }
 
 // UserWithConcurrency wraps AdminUser with current concurrency info.
@@ -137,6 +138,25 @@ func NewAdminUserHandler[K any](users UserAdministration, keys func(context.Cont
 
 func (h *AdminUserHandler[K]) userResponse(u *identity.User) *dto.AdminUser[K] {
 	return dto.AdminUserFromIdentity[K](u, nil)
+}
+
+// SetAPIActivityReader 绑定三节点共享的 API 活跃用户统计。
+func (h *AdminUserHandler[K]) SetAPIActivityReader(reader func(context.Context) (*identity.APIActivityStats, error)) {
+	h.apiActivity = reader
+}
+
+// GetAPIActivity 返回全站去重人数，统计故障通过状态码告知调用方。
+func (h *AdminUserHandler[K]) GetAPIActivity(c *gin.Context) {
+	if h.apiActivity == nil {
+		response.Error(c, 503, "API activity statistics are unavailable")
+		return
+	}
+	stats, err := h.apiActivity(c.Request.Context())
+	if err != nil || stats == nil {
+		response.Error(c, 503, "API activity statistics are unavailable")
+		return
+	}
+	response.Success(c, stats)
 }
 
 func adminID(c *gin.Context) int64 {

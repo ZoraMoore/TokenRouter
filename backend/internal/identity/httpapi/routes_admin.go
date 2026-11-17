@@ -21,6 +21,7 @@ func RegisterUserAttributeRoutes(admin *gin.RouterGroup, endpoint *UserAttribute
 func RegisterUserManagementRoutes[K any](admin *gin.RouterGroup, endpoint *AdminUserHandler[K], attributes *UserAttributeHandler) {
 	users := admin.Group("/users")
 	{
+		users.GET("/activity-stats", endpoint.GetAPIActivity)
 		users.POST("/batch-concurrency", endpoint.BatchUpdateConcurrency)
 		users.POST("/batch-limits", endpoint.BatchUpdateLimits)
 		users.GET("", endpoint.List)

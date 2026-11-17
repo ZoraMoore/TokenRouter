@@ -797,3 +797,20 @@ func doJSON(t *testing.T, router *gin.Engine, method, path string, payload map[s
 	router.ServeHTTP(rec, req)
 	return rec
 }
+
+func TestAdminUserAPIActivityReturnsGlobalCountAndUnavailableState(t *testing.T) {
+	h := newAdminUserTestHandler(newAdminUserStub())
+	router := gin.New()
+	router.GET("/api/v1/admin/users/activity-stats", h.GetAPIActivity)
+	r := httptest.NewRecorder()
+	router.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/api/v1/admin/users/activity-stats", nil))
+	require.Equal(t, http.StatusServiceUnavailable, r.Code)
+	h.SetAPIActivityReader(func(context.Context) (*identity.APIActivityStats, error) {
+		return &identity.APIActivityStats{ActiveUsers: 12, WindowSeconds: 300, ReportingNodes: 3, TotalNodes: 3, Complete: true}, nil
+	})
+	r = httptest.NewRecorder()
+	router.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/api/v1/admin/users/activity-stats", nil))
+	require.Equal(t, http.StatusOK, r.Code)
+	require.Contains(t, r.Body.String(), `"active_users":12`)
+	require.Contains(t, r.Body.String(), `"window_seconds":300`)
+}

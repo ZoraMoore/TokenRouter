@@ -11,6 +11,7 @@
       :title="t('announcements.title')"
     >
       <Icon name="bell" size="md" />
+      <span v-if="showLabel" class="max-w-14 truncate text-xs leading-none sm:max-w-24">{{ t('nav.announcements') }}</span>
       <!-- 未读红点 -->
       <span
         v-if="unreadCount > 0"
@@ -186,8 +187,10 @@ import Icon from '@/components/icons/Icon.vue'
 
 const props = withDefaults(defineProps<{
   variant?: 'default' | 'status'
+  showLabel?: boolean
 }>(), {
-  variant: 'default'
+  variant: 'default',
+  showLabel: false,
 })
 
 const { t } = useI18n()
@@ -200,6 +203,7 @@ const unreadCount = computed(() => announcementStore.unreadCount)
 // Header 最多展示 20 条公告，未读统计和仪表盘时间排序使用完整列表。
 const displayedAnnouncements = computed(() => announcements.value.slice(0, 20))
 const triggerClass = computed(() => {
+  if (props.variant === 'status' && props.showLabel) return 'header-status-labeled-button'
   if (props.variant === 'status') {
     return 'relative flex h-9 w-9 items-center justify-center rounded-control text-primary-900 transition-colors hover:bg-primary-100 dark:text-dark-100 dark:hover:bg-dark-700 dark:hover:text-white'
   }

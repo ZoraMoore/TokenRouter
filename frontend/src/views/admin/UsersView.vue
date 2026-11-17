@@ -1,5 +1,8 @@
 <template>
   <AppLayout>
+    <template #page-heading-meta>
+      <UserAPIActivity />
+    </template>
     <TablePageLayout>
       <!-- Single Row: Search, Filters, and Actions -->
       <template #filters>
@@ -749,6 +752,7 @@
 <script setup lang="ts">
 import MotionTransition from '@/components/common/MotionTransition.vue'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import UserAPIActivity from '@/components/admin/UserAPIActivity.vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'

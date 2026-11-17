@@ -26,6 +26,7 @@ type AuthorizationSubscriptions interface {
 type APIKeyAuthorizationOptions struct {
 	Authentication keyhttp.AuthenticationOptions
 	BindLegacyKey  func(*gin.Context, *apikey.APIKey)
+	Activity       func(int64) func()
 }
 
 // APIKeyIDFromContext 读取已认证主体的 Key ID，缺失或类型不匹配时返回零。
@@ -182,6 +183,11 @@ func NewAPIKeyAuthorization(apiKeyService *apikey.APIKeyService, subscriptionSer
 			return
 		}
 		defer release()
+		if options.Activity != nil {
+			if finish := options.Activity(access.ActorUserID); finish != nil {
+				defer finish()
+			}
+		}
 		c.Next()
 	}
 }
@@ -293,6 +299,11 @@ func NewGoogleAPIKeyAuthorization(apiKeyService *apikey.APIKeyService, subscript
 			return
 		}
 		defer release()
+		if options.Activity != nil {
+			if finish := options.Activity(access.ActorUserID); finish != nil {
+				defer finish()
+			}
+		}
 		c.Next()
 	}
 }

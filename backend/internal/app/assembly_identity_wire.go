@@ -14,6 +14,7 @@ import (
 
 // identityAssemblyProviders 汇总 identity 模块的 Wire provider。
 var identityAssemblyProviders = wire.NewSet(
+	provideAPIActivity,
 	provideIdentityAdminHTTP,
 	identityhttp.NewTotpHandler,
 	provideIdentityAuthSettings,

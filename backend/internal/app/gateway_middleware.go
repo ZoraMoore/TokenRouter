@@ -9,6 +9,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/config"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
+	"github.com/TokenFlux/TokenRouter/internal/identity"
 	"github.com/TokenFlux/TokenRouter/internal/ops"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
@@ -24,6 +25,7 @@ func provideGatewayRouteMiddleware(
 	cfg *config.Config,
 	queue *ops.ErrorLogQueue,
 	clients *messageHTTPBindings,
+	activity *identity.APIActivityTracker,
 ) gatewayhttp.RouteMiddleware {
 	var clientFallback gatewayhttp.ClientGroupFallbackResolver
 	if clients != nil {
@@ -32,7 +34,7 @@ func provideGatewayRouteMiddleware(
 	return gatewayhttp.RouteMiddleware{
 		ClientGroupFallback:   clientFallback,
 		APIKeyAuth:            gin.HandlerFunc(apiKeyAuth),
-		GoogleAPIKeyAuth:      newGatewayAuthorization(apiKeyService, subscriptionService, cfg, true),
+		GoogleAPIKeyAuth:      newGatewayAuthorization(apiKeyService, subscriptionService, cfg, true, activity),
 		BodyLimit:             middleware.RequestBodyLimit(cfg.Gateway.MaxBodySize),
 		TextBodyLimit:         middleware.RequestBodyLimit(cfg.Gateway.TextMaxBodySize),
 		ClientRequestID:       middleware.ClientRequestID(),

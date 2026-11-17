@@ -73,3 +73,25 @@ func GetLatestUsedAtByUserIDs(ctx context.Context, db infra.Executor, userIDs []
 	}
 	return result, nil
 }
+
+// GetRecentUserActivity 从共享活动汇总补齐进程启动前的活跃用户窗口。
+func GetRecentUserActivity(ctx context.Context, db infra.Executor, since time.Time) (map[int64]time.Time, error) {
+	if db == nil {
+		return nil, fmt.Errorf("sql executor is not configured")
+	}
+	rows, err := db.QueryContext(ctx, `SELECT user_id, last_used_at FROM usage_user_activity WHERE last_used_at >= $1`, since)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	result := make(map[int64]time.Time)
+	for rows.Next() {
+		var id int64
+		var at time.Time
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		result[id] = at.UTC()
+	}
+	return result, rows.Err()
+}

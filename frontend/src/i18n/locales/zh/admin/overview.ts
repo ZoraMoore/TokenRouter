@@ -281,6 +281,13 @@ affiliates: {
     },
 // Users Management
     users: {
+      recentAPIUsers: '近 5 分钟 API 活跃用户',
+      activityDefinition: '全站按实际调用用户去重，包含仍在处理的 API 请求；每 15 秒更新。仅登录或浏览网站不计入。',
+      activityUnavailable: '活跃人数暂不可用',
+      activityApproximate: '约',
+      activityPeople: '人',
+      activitySyncing: '部分节点正在同步',
+
       title: '用户管理',
       description: '管理用户账户和权限',
       createUser: '创建用户',

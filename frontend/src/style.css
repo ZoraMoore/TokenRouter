@@ -837,6 +837,11 @@
     @apply flex h-9 w-9 items-center justify-center rounded-control text-primary-900 transition-colors hover:bg-primary-100 dark:text-dark-100 dark:hover:bg-dark-700 dark:hover:text-white;
   }
 
+  /* 顶栏标识在图标下方，窄屏保留原有入口显隐规则。 */
+  .header-status-labeled-button {
+    @apply relative flex h-12 w-auto min-w-12 flex-col items-center justify-center gap-1 rounded-control px-2 text-primary-900 transition-colors hover:bg-primary-100 disabled:cursor-not-allowed disabled:opacity-60 dark:text-dark-100 dark:hover:bg-dark-700 dark:hover:text-white;
+  }
+
   /* 内缩菜单:面板配 .dropdown py-0,内容按 .menu-section 分区,相邻分区自动加分隔线。
      菜单项四周留白、悬停显示圆角底色,用于顶栏用户菜单、联系客服、语言切换这类导航型浮层。 */
   .menu-section {

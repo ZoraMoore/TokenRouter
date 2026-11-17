@@ -11,13 +11,14 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/config"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
+	"github.com/TokenFlux/TokenRouter/internal/identity"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/server/clientip"
 	"github.com/TokenFlux/TokenRouter/internal/server/middleware"
 )
 
 // newGatewayAuthorization 为网关认证绑定共享的 Key 和订阅实例。
-func newGatewayAuthorization(keys *apikey.APIKeyService, subscriptions *billing.SubscriptionService, cfg *config.Config, google bool) gin.HandlerFunc {
+func newGatewayAuthorization(keys *apikey.APIKeyService, subscriptions *billing.SubscriptionService, cfg *config.Config, google bool, activities ...*identity.APIActivityTracker) gin.HandlerFunc {
 	options := gatewayhttp.APIKeyAuthorizationOptions{
 		Authentication: keyhttp.AuthenticationOptions{
 			Google: google, Context: func(c *gin.Context) context.Context { return c.Request.Context() },
@@ -43,6 +44,9 @@ func newGatewayAuthorization(keys *apikey.APIKeyService, subscriptions *billing.
 			bindLegacyAuthorizationGroup(c, legacy.Group)
 		},
 	}
+	if len(activities) > 0 && activities[0] != nil {
+		options.Activity = activities[0].Track
+	}
 	var reader gatewayhttp.AuthorizationSubscriptions
 	if subscriptions != nil {
 		reader = subscriptions
@@ -55,8 +59,8 @@ func newGatewayAuthorization(keys *apikey.APIKeyService, subscriptions *billing.
 }
 
 // provideAPIKeyAuth 构造共享的 Key 认证中间件，并在适配回调中转换数据。
-func provideAPIKeyAuth(keys *apikey.APIKeyService, subscriptions *billing.SubscriptionService, cfg *config.Config) keyhttp.APIKeyAuthMiddleware {
-	return keyhttp.APIKeyAuthMiddleware(newGatewayAuthorization(keys, subscriptions, cfg, false))
+func provideAPIKeyAuth(keys *apikey.APIKeyService, subscriptions *billing.SubscriptionService, cfg *config.Config, activity *identity.APIActivityTracker) keyhttp.APIKeyAuthMiddleware {
+	return keyhttp.APIKeyAuthMiddleware(newGatewayAuthorization(keys, subscriptions, cfg, false, activity))
 }
 
 // bindLegacyAuthorizationGroup 将有效分组写入请求状态，已有相同有效分组时保持原值。

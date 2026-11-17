@@ -50,7 +50,7 @@ describe('AppHeader user menu', () => {
   })
 
   it('moves contact support into its own header icon', () => {
-    expect(componentSource).toContain('<HeaderContactSupport />')
+    expect(componentSource).toContain('<HeaderContactSupport show-label />')
     expect(componentSource).not.toContain('contactEntries')
   })
 })

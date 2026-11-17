@@ -6,6 +6,20 @@
 import { apiClient } from '../client'
 import type { AdminUser, UpdateUserRequest, PaginatedResponse, ApiKey } from '@/types'
 
+export interface APIActivityStats {
+  active_users: number
+  window_seconds: number
+  reporting_nodes: number
+  total_nodes: number
+  complete: boolean
+  generated_at: string
+}
+
+export async function getAPIActivity(options?: { signal?: AbortSignal }): Promise<APIActivityStats> {
+  const { data } = await apiClient.get<APIActivityStats>('/admin/users/activity-stats', options)
+  return data
+}
+
 export interface AdminBindAuthIdentityChannelRequest {
   channel: string
   channel_app_id: string
@@ -296,6 +310,7 @@ export async function bindUserAuthIdentity(
 }
 
 export const usersAPI = {
+  getAPIActivity,
   list,
   getById,
   create,
