@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OpsClusterResources from './OpsClusterResources.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Select from '@/components/common/Select.vue'
@@ -1404,9 +1405,10 @@ function handleToolbarRefresh() {
 
     <!-- Integrated: System health (cards) -->
     <div v-if="overview" class="mt-2 border-t border-gray-100 pt-4 dark:border-dark-700">
-      <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-7">
+      <OpsClusterResources v-if="overview.cluster_resources" :cluster="overview.cluster_resources" />
+      <div class="grid grid-cols-2 gap-4 sm:grid-cols-3" :class="overview.cluster_resources ? 'lg:grid-cols-4' : 'lg:grid-cols-7'">
         <!-- CPU -->
-        <div class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950">
+        <div v-if="!overview.cluster_resources" class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950">
           <div class="flex items-center gap-1">
             <div class="text-xs font-bold uppercase tracking-wider text-gray-400">CPU</div>
             <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.cpu')" />
@@ -1420,7 +1422,7 @@ function handleToolbarRefresh() {
         </div>
 
         <!-- MEM -->
-        <div class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950">
+        <div v-if="!overview.cluster_resources" class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950">
           <div class="flex items-center gap-1">
             <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.memory') }}</div>
             <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.memory')" />
@@ -1438,7 +1440,7 @@ function handleToolbarRefresh() {
         </div>
 
         <!-- 磁盘 -->
-        <div class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950" data-testid="ops-disk-capacity">
+        <div v-if="!overview.cluster_resources" class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950" data-testid="ops-disk-capacity">
           <div class="flex items-center gap-1">
             <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.diskTotal') }}</div>
             <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.disk')" />

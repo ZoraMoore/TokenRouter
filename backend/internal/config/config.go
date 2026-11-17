@@ -937,6 +937,10 @@ type RedisConfig struct {
 }
 
 type OpsConfig struct {
+	// NodeID 与节点列表用于跨实例资源采样，空标识保持单机显示。
+	NodeID         string   `mapstructure:"node_id"`
+	NodeName       string   `mapstructure:"node_name"`
+	ClusterNodeIDs []string `mapstructure:"cluster_node_ids"`
 	// Enabled controls whether ops features should run.
 	//
 	// NOTE: vNext still has a DB-backed feature flag (ops_monitoring_enabled) for runtime on/off.
@@ -1963,6 +1967,9 @@ func setDefaults() {
 
 	// Ops (vNext)
 	viper.SetDefault("ops.enabled", true)
+	viper.SetDefault("ops.node_id", "")
+	viper.SetDefault("ops.node_name", "")
+	viper.SetDefault("ops.cluster_node_ids", []string{})
 	viper.SetDefault("ops.cleanup.enabled", true)
 	viper.SetDefault("ops.cleanup.schedule", "0 3 * * *")
 	viper.SetDefault("ops.cleanup.batch_size", 1000)
@@ -3407,6 +3414,9 @@ func (c *Config) Validate() error {
 		c.Gateway.Scheduling.OutboxLagRebuildSeconds < c.Gateway.Scheduling.OutboxLagWarnSeconds {
 		return fmt.Errorf("gateway.scheduling.outbox_lag_rebuild_seconds must be >= outbox_lag_warn_seconds")
 	}
+	if err := c.Ops.validateNodeIdentity(); err != nil {
+		return err
+	}
 	if c.Ops.MetricsCollectorCache.TTL < 0 {
 		return fmt.Errorf("ops.metrics_collector_cache.ttl must be non-negative")
 	}
@@ -3451,6 +3461,57 @@ func (c *Config) Validate() error {
 	if err := ValidateDingTalkConfig(c.DingTalk); err != nil {
 		return fmt.Errorf("dingtalk_connect: %w", err)
 	}
+	return nil
+}
+
+// validateNodeIdentity 规范节点列表，限制快照键的标识格式和数量。
+func (c *OpsConfig) validateNodeIdentity() error {
+	c.NodeID = strings.TrimSpace(c.NodeID)
+	c.NodeName = strings.TrimSpace(c.NodeName)
+	validID := func(id string) bool {
+		return id != "" && len(id) <= 80 && strings.IndexFunc(id, func(r rune) bool {
+			switch {
+			case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+				return false
+			case r == '-', r == '_', r == '.':
+				return false
+			default:
+				return true
+			}
+		}) < 0
+	}
+	if c.NodeID != "" && !validID(c.NodeID) {
+		return fmt.Errorf("ops.node_id must contain at most 80 ASCII letters, digits, dots, underscores or hyphens")
+	}
+	if len(c.NodeName) > 160 {
+		return fmt.Errorf("ops.node_name must contain at most 160 bytes")
+	}
+	seen := make(map[string]bool)
+	ids := make([]string, 0, len(c.ClusterNodeIDs))
+	for _, id := range c.ClusterNodeIDs {
+		id = strings.TrimSpace(id)
+		if !validID(id) {
+			return fmt.Errorf("ops.cluster_node_ids contains an invalid node ID")
+		}
+		if !seen[id] {
+			ids = append(ids, id)
+			seen[id] = true
+		}
+	}
+	if len(ids) > 32 {
+		return fmt.Errorf("ops.cluster_node_ids supports at most 32 nodes")
+	}
+	if c.NodeID == "" && len(ids) > 0 {
+		return fmt.Errorf("ops.node_id is required when ops.cluster_node_ids is configured")
+	}
+	if c.NodeID != "" {
+		if len(ids) == 0 {
+			ids = append(ids, c.NodeID)
+		} else if !seen[c.NodeID] {
+			return fmt.Errorf("ops.cluster_node_ids must include ops.node_id")
+		}
+	}
+	c.ClusterNodeIDs = ids
 	return nil
 }
 

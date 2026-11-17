@@ -27,7 +27,37 @@ export interface OpsDiskSnapshot {
   disks: OpsDiskUsage[]
 }
 
+export interface OpsResourceUsage {
+  cpu_cores: number
+  cpu_usage_percent?: number | null
+  memory_used_mb?: number | null
+  memory_total_mb?: number | null
+  memory_usage_percent?: number | null
+  host_cpu_cores: number
+  host_cpu_usage_percent?: number | null
+  host_memory_used_mb?: number | null
+  host_memory_total_mb?: number | null
+  host_memory_usage_percent?: number | null
+  disks?: OpsDiskSnapshot | null
+}
+
+export interface OpsNodeResources extends OpsResourceUsage {
+  node_id: string
+  name: string
+  sampled_at: string
+  online: boolean
+}
+
+export interface OpsClusterResources {
+  total_nodes: number
+  online_nodes: number
+  complete: boolean
+  summary: OpsResourceUsage
+  nodes: OpsNodeResources[]
+}
+
 export interface OpsDashboardOverview {
+  cluster_resources?: OpsClusterResources | null
   disks?: OpsDiskSnapshot
   start_time: string
   end_time: string

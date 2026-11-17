@@ -96,6 +96,7 @@ func (c *OpsMetricsCollector) Start() {
 			c.stopCh = make(chan struct{})
 		}
 		c.loopWG.Go(func() { ; c.run() })
+		c.loopWG.Go(c.runNodeResources)
 	})
 }
 

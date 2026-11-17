@@ -262,7 +262,7 @@ func initializeApplication(ctx context.Context, cfg *config.Config, info BuildIn
 	executor := provideCreativeExecutor(cfg, groupStore, creativeTargets, generic, compatible)
 	creativeWorkerRuntime := provideCreativeWorkerRuntime(public, executor, userStore, concurrencyService, store, readOptions, cfg)
 	opsRepository := provideOpsRepository(db)
-	opsOptions := provideOpsOptions(cfg)
+	opsOptions := provideOpsOptions(cfg, redisClient)
 	opsSystemLogSink := provideSystemLogSink(opsRepository)
 	authCacheInvalidationOutboxRepository := postgres8.NewAuthCacheInvalidationOutboxRepository(db)
 	authCacheInvalidationWorker := apikey.ProvideAuthCacheInvalidationWorker(authCacheInvalidationOutboxRepository, apiKeyCache, apiKeyService)

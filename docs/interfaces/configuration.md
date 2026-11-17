@@ -127,6 +127,8 @@ setup 的数据库和 Redis 连接测试由精简版 bootstrap 执行，输入�
 
 usage、audit 和 ops 的静态参数，由 app 整理成各模块的 Options；动态的 Ops 设置和日志配置，由数据库里的键控制。统一的预聚合控制器在 `settings/preaggregation`，带十五秒缓存和更新通知。运行日志按"应用、持久化失败时回滚、清理 Reload"的顺序处理。
 
+多节点资源采样使用 `ops.node_id`（`OPS_NODE_ID`）、`ops.node_name`（`OPS_NODE_NAME`）和 `ops.cluster_node_ids`（`OPS_CLUSTER_NODE_IDS`）。节点标识在部署中保持稳定，最多八十个 ASCII 字母、数字、点、下划线或连字符；名称最多一百六十字节。节点列表接受 YAML 数组或逗号分隔的环境变量，最多三十二个不同节点，并包含当前节点。省略列表时使用当前节点，省略节点标识时保持单机资源展示。配置在进程启动时读取，各实例使用相同的节点列表和共享 Redis。上报、离线判断和汇总见[多节点资源容量](../operations/ops_monitoring_and_alerting.md#多节点资源容量)。
+
 ### 模块读取器
 
 创作台的运行开关和模型列表，由 app 直接注入 `creative.RuntimeSettings`，每次即时读取；路由容量使用同一个 `provider.QuotaSettingsCache`。各个读取器共用已经装配好的缓存实例。`settings/composite` 负责综合设置的组合、准备顺序和提交后的应用；`settings/httpapi` 负责扁平的请求绑定、权限、审计和响应。

@@ -34,6 +34,14 @@ Ops 同时接收请求错误、单独的上游 attempt 错误、入口准入拒�
 
 磁盘容量卡读取当前服务器的系统盘与 `/mnt/data` 数据盘，展示总容量、已用量、可用量和每块盘的明细。同一设备的绑定挂载合并统计。`overview.disks` 在概览查询时采集，历史 `system_metrics.disk_*` 继续记录根分区，磁盘告警使用该历史指标。
 
+### 多节点资源容量
+
+配置稳定的 `ops.node_id` 后，每个实例每十五秒独立读取整机 CPU、物理内存、磁盘及应用 cgroup 额度，将快照写入共享 Redis 的 `ops:node:resources:v1:<node_id>`。节点资源采样通过采集器生命周期启动和停止，监控开关关闭时停止上报。快照保留二十四小时，超过六十秒未更新或时间超前超过五秒的节点显示离线。
+
+管理员概览的 `cluster_resources` 返回配置中的全部节点、最后采样时间和在线节点汇总。CPU 使用率按节点核心数加权，内存和磁盘容量相加。应用 CPU 和内存额度与整机容量分别展示；磁盘先在每台主机内去重，再按节点汇总。缺少任一在线节点的某项指标时，该项汇总为未知值。离线节点保留最后采样信息，实时使用量与在线汇总排除这些旧数据。
+
+前端的服务器资源区域展示整机汇总、应用额度和节点明细。未配置节点标识的单机部署继续显示已有资源卡。历史 `system_metrics`、业务统计和告警规则使用各自的采集流程。部署配置见[多节点部署与应用更新](deployment_and_migrations.md#multi_node_deployment)。
+
 Docker 部署时，将宿主机系统盘与数据盘的路径分别只读挂载到 `/host-disks/system` 和 `/host-disks/data`。`deploy/docker-compose.disk-monitor.yml` 提供可叠加的 Compose 配置，`OPS_SYSTEM_DISK_PATH` 和 `OPS_DATA_DISK_PATH` 可以选择对应文件系统中的目录。默认路径是 `/opt/sub2api/disk-monitor` 和 `/mnt/data/disk-monitor`，Compose 创建这两个空目录并只读挂载。启用前需要确认 `/mnt/data` 已挂载数据盘。普通进程使用 `/` 和 `/mnt/data`，数据盘路径不存在时展示系统盘。采集失败时页面显示根分区快照和明细不可用提示。
 
 ## 告警评估

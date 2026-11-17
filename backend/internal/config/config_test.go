@@ -26,6 +26,25 @@ func TestLoadDefaultModelsListReadMaxBytes(t *testing.T) {
 	require.Equal(t, DefaultModelsListReadMaxBytes, cfg.Gateway.ModelsListReadMaxBytes)
 }
 
+func TestLoadOpsNodeIdentityFromEnvironment(t *testing.T) {
+	resetViperWithJWTSecret(t)
+	t.Setenv("OPS_NODE_ID", "secondary")
+	t.Setenv("OPS_NODE_NAME", "135.148.26.72")
+	t.Setenv("OPS_CLUSTER_NODE_IDS", "primary, secondary,tertiary,secondary")
+	cfg, err := Load()
+	require.NoError(t, err)
+	require.Equal(t, "secondary", cfg.Ops.NodeID)
+	require.Equal(t, "135.148.26.72", cfg.Ops.NodeName)
+	require.Equal(t, []string{"primary", "secondary", "tertiary"}, cfg.Ops.ClusterNodeIDs)
+}
+
+func TestLoadOpsNodeIdentityRejectsUnsafeID(t *testing.T) {
+	resetViperWithJWTSecret(t)
+	t.Setenv("OPS_NODE_ID", "primary/other")
+	_, err := Load()
+	require.ErrorContains(t, err, "ops.node_id")
+}
+
 func TestLoadTimezonePrecedence(t *testing.T) {
 	tests := []struct {
 		name         string

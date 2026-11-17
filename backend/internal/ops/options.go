@@ -17,15 +17,20 @@ var (
 )
 
 type Options struct {
-	Ops              RuntimeOptions
-	Database         struct{ MaxOpenConns int }
-	Redis            struct{ PoolSize int }
-	Log              LogOptions
-	Timezone         string
-	IsNotFound       func(error) bool
-	Logf             func(string, ...any)
-	CleanupCompleted func(string)
-	ReadDisks        func(context.Context) (*DiskSnapshot, error)
+	Ops               RuntimeOptions
+	Database          struct{ MaxOpenConns int }
+	Redis             struct{ PoolSize int }
+	Log               LogOptions
+	Timezone          string
+	IsNotFound        func(error) bool
+	Logf              func(string, ...any)
+	CleanupCompleted  func(string)
+	ReadDisks         func(context.Context) (*DiskSnapshot, error)
+	ClusterNodeID     string
+	ClusterNodeName   string
+	ClusterNodeIDs    []string
+	NodeCache         RuntimeCache
+	ReadNodeResources func(context.Context) (*ResourceUsage, error)
 }
 type RuntimeOptions struct {
 	Enabled               bool

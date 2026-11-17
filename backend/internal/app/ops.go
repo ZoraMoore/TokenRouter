@@ -96,12 +96,19 @@ func provideUpdateMaintenance(query *ops.ReleaseQuery, client opsadapter.Release
 	return maintenance.NewUpdateService(query, opsadapter.NewBinaryInstaller(client, nil))
 }
 
-func provideOpsOptions(cfg *config.Config) *ops.Options {
+func provideOpsOptions(cfg *config.Config, r *redis.Client) *ops.Options {
 	if cfg == nil {
 		return nil
 	}
 	o := &ops.Options{Timezone: cfg.Timezone, IsNotFound: func(e error) bool { return errors.Is(e, sql.ErrNoRows) || errors.Is(e, ops.ErrRowNotFound) }, Logf: func(f string, a ...any) { logger.LegacyPrintf("service.ops", f, a...) }}
 	o.ReadDisks = opsadapter.CollectHostDisks
+	o.ClusterNodeID = cfg.Ops.NodeID
+	o.ClusterNodeName = cfg.Ops.NodeName
+	if o.ClusterNodeID != "" {
+		o.ClusterNodeIDs = append([]string(nil), cfg.Ops.ClusterNodeIDs...)
+		o.NodeCache = opsredis.NewRuntime(r)
+		o.ReadNodeResources = opsadapter.NewNodeResourceSampler().Sample
+	}
 	o.CleanupCompleted = func(counts string) {
 		logger.L().Info("[OpsCleanup] cleanup complete", zap.String("component", "service.ops_cleanup"), zap.String("deleted_counts", counts))
 	}

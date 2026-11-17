@@ -6,6 +6,7 @@
 //   - dashboard.go：仪表盘概览的数据查询与健康汇总。
 //
 // 文件分组：
+//   - cluster_resources.go：各节点的资源心跳、在线状态和容量汇总。
 //   - alert*.go、scheduled_report_service.go：告警规则、阈值评估和邮件报告。
 //   - cleanup*.go、historical_ingress_cleanup.go：清理计划、保留期限和历史入口拒绝清理。
 //   - error*.go、ingress_reject.go、upstream*.go：错误分类、异步入库和入口拒绝计数。
