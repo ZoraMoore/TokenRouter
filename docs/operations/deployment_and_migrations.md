@@ -123,7 +123,7 @@ Apple container 的新栈使用 `org.tokenrouter.stack` 标签；已有的 `sub2
 
 本地全量后端测试通过 211 个包，鹈鹕前端相关测试通过 47 项，历史迁移测试包及原文读写测试通过。源码提交的 [CI](https://github.com/ZoraMoore/TokenRouter/actions/runs/44403072765) 已通过。独立的 [Security Scan](https://github.com/ZoraMoore/TokenRouter/actions/runs/44403072558) 仍报告现有前后端依赖和 Go 标准库漏洞，依赖与编译器版本清单和更新前一致。
 
-2026 年 11 月 19 日的三个应用节点使用 `tokenrouter:0.2.10-custom-20261119-a7ef2a4d2`，镜像 ID 为 `sha256:5cc74598dd2e4d517004d715583d1f26909dac5d6873e218ec45084153da22d0`。源码来自 `ZoraMoore/TokenRouter` 的 `6f4b830b1f053fe540d6af4aea7589693f4ac716`，本机同步提交为 `a7ef2a4d279a236af1597ccab30e54b3db6d80f2`。远端快照 `e633356a3` 与本机同步前的 `1794c6bbf` 文件树相同，合并提交连接两份历史，运行代码采用远端版本。
+同日较早一次发布使用 `tokenrouter:0.2.10-custom-20261119-a7ef2a4d2`，镜像 ID 为 `sha256:5cc74598dd2e4d517004d715583d1f26909dac5d6873e218ec45084153da22d0`。源码来自 `ZoraMoore/TokenRouter` 的 `6f4b830b1f053fe540d6af4aea7589693f4ac716`，本机同步提交为 `a7ef2a4d279a236af1597ccab30e54b3db6d80f2`。远端快照 `e633356a3` 与本机同步前的 `1794c6bbf` 文件树相同，合并提交连接两份历史，运行代码采用远端版本。
 
 镜像使用 Go 1.27.3 编译，前端由 Node 26.12.1 构建。运行层基于 `tokenrouter:0.2.10-header-activity-20261118-c7b73cb89`，更新主程序并移除 `/app/tls-ingress-observer`。构建产物、镜像归档、版本信息和节点核对记录位于 `/home/ubuntu/.local/state/tokenrouter-upgrade-20261119-6f4b830b1`。
 
