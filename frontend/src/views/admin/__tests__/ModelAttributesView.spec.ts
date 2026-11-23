@@ -2,10 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import ModelAttributesView from '../ModelAttributesView.vue'
 import { modelAttributesAPI } from '@/api/admin/modelAttributes'
-import ModelAttributesFields from '@/components/admin/ModelAttributesFields.vue'
-import ModelAttributeRouteFields from '@/components/admin/ModelAttributeRouteFields.vue'
+import ModelAttributesFields from '@/components/admin/model-attributes/ModelAttributesFields.vue'
+import ModelAttributeRouteFields from '@/components/admin/model-attributes/ModelAttributeRouteFields.vue'
 import RuleListEditor from '@/components/common/RuleListEditor.vue'
-import type { ModelAttributes } from '@/types/modelAttributes'
+import type { ModelAttributes } from '@/api/modelAttributes.types'
+
+// ModelAttributesView.spec.ts checks attribute draft persistence, catalog references, filter
+// queries, and route previews. Mounted components or pure helper calls exercise the real owning
+// implementation, while controlled API and display dependencies expose the observable updates
+// asserted by each scenario.
 
 vi.mock('@/api/admin/modelAttributes', () => ({
   modelAttributesAPI: {
@@ -26,6 +31,8 @@ vi.mock('vue-i18n', async () => ({
   useI18n: () => ({ t: (key: string) => key, te: () => true }),
 }))
 
+// stubs supplies the display and dialog replacements used by these mounted tests, leaving the
+// target component behavior active for assertions.
 const stubs = {
   AppLayout: { template: '<div><slot /></div>' },
   TablePageLayout: {
@@ -78,6 +85,8 @@ beforeEach(() => {
 })
 
 describe('属性管理页面', () => {
+  // openEmptyRule mounts the attribute page and opens a draft containing a newly added rule. It
+  // waits for page and dialog updates so the caller can interact with the rule fields.
   async function openEmptyRule() {
     const wrapper = mount(ModelAttributesView, { global: { stubs } })
     await flushPromises()
@@ -88,6 +97,9 @@ describe('属性管理页面', () => {
     return wrapper
   }
 
+  // A rule displays catalog attributes as reference before the user overrides them. Saving
+  // retains explicit false and empty modalities from the draft rather than copying inherited
+  // reference values.
   it('默认属性作为参考，保存时采用手动覆盖的 false 和空模态', async () => {
     const attributes = {
       display_name: 'Known',
@@ -130,6 +142,8 @@ describe('属性管理页面', () => {
     wrapper.unmount()
   })
 
+  // An existing rule is opened and its model tags are edited. Reference lookup runs for the
+  // first concrete model and repeats when that reference identity changes.
   it('打开编辑时为已有规则查询参考，之后只在第一个非通配模型变化时重新查询', async () => {
     vi.mocked(modelAttributesAPI.getModelDefaultAttributes).mockResolvedValue({ reasoning: false })
     const wrapper = await openEmptyRule()
@@ -156,6 +170,9 @@ describe('属性管理页面', () => {
     wrapper.unmount()
   })
 
+  // A rule contains wildcard models or its reference request fails. Manual fields remain
+  // editable, and wildcard-only rules skip a lookup that cannot identify a concrete catalog
+  // model.
   it('通配符跳过查询，查询失败时仍可手动填写', async () => {
     vi.mocked(modelAttributesAPI.getModelDefaultAttributes).mockImplementation(async (model) => {
       if (model === 'offline') throw new Error('offline')
@@ -180,6 +197,9 @@ describe('属性管理页面', () => {
     wrapper.unmount()
   })
 
+  // A reference request is pending while the model, rule, or editor session changes. Its
+  // completion does not overwrite the active reference state asserted by the corresponding
+  // scenario.
   it.each(['删除模型', '删除规则', '重新打开'])('%s 后丢弃仍在等待的参考属性', async (action) => {
     let resolve!: (attributes: ModelAttributes) => void
     const stale = { display_name: 'Stale', tool_call: true }
@@ -210,6 +230,9 @@ describe('属性管理页面', () => {
     wrapper.unmount()
   })
 
+  // A previous reference model is removed before its slow request returns. A newer model
+  // reference remains displayed so the earlier response cannot replace the current rule's
+  // reference.
   it('参考模型被删除后，先发后到的结果不覆盖新的参考', async () => {
     let resolve!: (attributes: ModelAttributes) => void
     vi.mocked(modelAttributesAPI.getModelDefaultAttributes).mockImplementation((model) => {
@@ -236,6 +259,9 @@ describe('属性管理页面', () => {
     wrapper.unmount()
   })
 
+  // Default-attribute filters are combined, counted, reset, and dismissed. Queries reflect the
+  // chosen provider and capability, and the filter badge and panel follow the same selection
+  // state.
   it('默认属性的筛选面板支持组合查询、计数、重置和关闭', async () => {
     const wrapper = mount(ModelAttributesView, { attachTo: document.body, global: { stubs } })
     await flushPromises()
@@ -248,7 +274,8 @@ describe('属性管理页面', () => {
     expect(wrapper.findAllComponents({ name: 'Select' })).toHaveLength(0)
     await filter.trigger('click')
 
-    // 同时调整两个条件只查询一次，条件计数与实际请求保持一致。
+    // Changing both filters in one update should issue one query, with the active-filter count
+    // matching the submitted constraints.
     vi.mocked(modelAttributesAPI.defaults).mockClear()
     const selects = wrapper.findAllComponents({ name: 'Select' })
     selects[0]!.vm.$emit('update:modelValue', 'original')
@@ -280,6 +307,9 @@ describe('属性管理页面', () => {
     wrapper.unmount()
   })
 
+  // Default attributes are queried and a manual catalog update fails. The page distinguishes
+  // read-only loading from updating and retains the existing catalog rows with an error
+  // message.
   it('默认属性页只读查询，更新失败保留现有目录', async () => {
     const wrapper = mount(ModelAttributesView, { global: { stubs } })
     await flushPromises()
@@ -297,6 +327,9 @@ describe('属性管理页面', () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
     wrapper.unmount()
   })
+  // A saved attribute configuration contains explicit false and group associations. Opening and
+  // saving the editor retains both values so hydration cannot convert them into inheritance or
+  // detach groups.
   it('编辑回显与保存保留显式 false 及分组关联', async () => {
     const wrapper = mount(ModelAttributesView, { global: { stubs } })
     await flushPromises()
@@ -314,6 +347,9 @@ describe('属性管理页面', () => {
     wrapper.unmount()
   })
 
+  // Model tags are added with Enter and later removed before saving. The submitted
+  // configuration retains the resulting model array and selected groups from the same editor
+  // draft.
   it('模型按回车添加标签，删除后保存仍提交模型数组和分组选择', async () => {
     const wrapper = mount(ModelAttributesView, { global: { stubs } })
     await flushPromises()
@@ -339,6 +375,8 @@ describe('属性管理页面', () => {
     wrapper.unmount()
   })
 
+  // All model tags are removed from a rule before submission. The page blocks saving and
+  // reports the model requirement so an empty rule cannot be persisted through the editor.
   it('清空模型标签后阻止保存空规则', async () => {
     const wrapper = mount(ModelAttributesView, { global: { stubs } })
     await flushPromises()
@@ -352,6 +390,8 @@ describe('属性管理页面', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe('admin.modelAttributes.modelsRequired')
     wrapper.unmount()
   })
+  // A rule includes route conditions and the draft is previewed for a group and model. Saved
+  // conditions and displayed resolved attributes retain their route and source information.
   it('保存路线条件并展示草稿的最终属性与来源', async () => {
     vi.mocked(modelAttributesAPI.preview).mockResolvedValue({
       routes: [
@@ -409,6 +449,9 @@ describe('属性管理页面', () => {
     wrapper.unmount()
   })
 
+  // A route preview completes before the configuration draft is changed. The draft watcher
+  // clears the previous result so the panel cannot present it as the preview of the edited
+  // configuration.
   it('草稿修改后清除旧的预览结果', async () => {
     vi.mocked(modelAttributesAPI.preview).mockResolvedValue({
       routes: [

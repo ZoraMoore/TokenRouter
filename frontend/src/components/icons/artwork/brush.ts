@@ -1,6 +1,12 @@
-// 图形来自 Lucide；官方暂无对应动画，使用统一轻微缩放。
+// Artwork from Lucide, adapted with the shared scale pulse.
+// See ../README.md for the source license and pinned version.
 // https://github.com/lucide-icons/lucide/blob/66d8f9fc394b8530377e5f6112f0b8908ba01280/icons/brush.svg
 import { createFallbackIcon } from '../createFallbackIcon'
+
+// brush.ts supplies a paintbrush to createFallbackIcon for the shared, single
+// scale pulse on interaction. Three paths describe the bristles, handle, and
+// joining stroke, with their relative geometry retained inside the shared
+// scaling group.
 
 export default createFallbackIcon('brush', [
   ['path', { d: 'm11 10 3 3' }],

@@ -12,7 +12,14 @@ import {
   splitModelMappingObject,
 } from '../useModelWhitelist'
 
+// useModelWhitelist.spec.ts checks model restriction encoding across separate fields and
+// legacy self-mappings. Exact model names, aliases, and wildcard rules exercise the
+// conversion helpers while assertions preserve the difference between an empty whitelist
+// and an encoded legacy restriction.
+
 describe('useModelWhitelist', () => {
+  // An untouched Qoder editor supplies empty whitelist and mapping lists. Persistence must
+  // return a null mapping and an explicit empty whitelist array for that state.
   it('qoder 默认提供商未触碰模型限制时不会生成限制配置', () => {
     expect(buildPersistedModelRestriction([], [])).toEqual({
       modelMapping: null,
@@ -20,6 +27,8 @@ describe('useModelWhitelist', () => {
     })
   })
 
+  // Qoder data contains aliases and an exact self-mapping without a separate whitelist.
+  // Splitting must retain every mapping row and leave whitelist membership empty.
   it('qoder legacy 映射会保留为显式映射规则', () => {
     expect(
       splitQoderPersistedModelRestriction({
@@ -37,6 +46,8 @@ describe('useModelWhitelist', () => {
     })
   })
 
+  // Qoder data supplies a separate whitelist together with an exact self-mapping and
+  // alias. Splitting must retain the self-mapping while reading the independent whitelist.
   it('qoder 新格式优先使用 model_whitelist，并保留 legacy raw self mapping', () => {
     expect(
       splitQoderPersistedModelRestriction(
@@ -55,6 +66,8 @@ describe('useModelWhitelist', () => {
     })
   })
 
+  // A combined mapping includes one concrete whitelist model and three aliases pointing to
+  // it. The resulting object must contain the self-mapping and all requested aliases.
   it('combined 模式支持 Grok 4.5 官方别名映射', () => {
     const mapping = buildCombinedModelMappingObject(
       ['grok-4.5'],
@@ -73,6 +86,8 @@ describe('useModelWhitelist', () => {
     })
   })
 
+  // Whitelist mode receives one wildcard name and one concrete model name. The resulting
+  // object must contain only the concrete model's exact self-mapping.
   it('whitelist 模式会忽略通配符条目', () => {
     const mapping = buildModelMappingObject('whitelist', ['claude-*', 'gemini-3.1-flash-image'], [])
     expect(mapping).toEqual({
@@ -80,6 +95,8 @@ describe('useModelWhitelist', () => {
     })
   })
 
+  // Whitelist mode receives the exact GPT-5.3 Spark model name as its sole member.
+  // Building the mapping must retain that spelling as both source and target.
   it('whitelist 模式会保留 GPT-5.3 Spark 的精确映射', () => {
     const mapping = buildModelMappingObject('whitelist', ['gpt-5.3-spark'], [])
 
@@ -88,6 +105,8 @@ describe('useModelWhitelist', () => {
     })
   })
 
+  // Whitelist mode receives the exact GPT-5.4 mini model name as its sole member. Its
+  // persisted entry must remain a concrete self-mapping with matching source and target.
   it('whitelist keeps GPT-5.4 mini exact mappings', () => {
     const mapping = buildModelMappingObject('whitelist', ['gpt-5.4-mini'], [])
 
@@ -96,6 +115,8 @@ describe('useModelWhitelist', () => {
     })
   })
 
+  // Legacy mappings mix exact self-mappings, an alias, and a wildcard source. Splitting
+  // must place only concrete self-mappings in the whitelist and retain the other rules.
   it('splitModelMappingObject 只把精确自映射当作最终白名单', () => {
     const parsed = splitModelMappingObject({
       'gpt-5.3-codex': 'gpt-5.3-codex-spark',
@@ -111,6 +132,8 @@ describe('useModelWhitelist', () => {
     ])
   })
 
+  // The combined builder receives concrete whitelist members and an explicit alias to one
+  // member. The saved object must represent both whitelist self-mappings and the alias.
   it('buildCombinedModelMappingObject 会同时保存最终白名单和显式映射', () => {
     const mapping = buildCombinedModelMappingObject(
       ['gpt-5.3-codex-spark', 'gpt-5.4'],
@@ -124,6 +147,9 @@ describe('useModelWhitelist', () => {
     })
   })
 
+  // Separate persistence receives no whitelist members but one explicit self-mapping. The
+  // output must retain that mapping and emit an empty array to identify separate whitelist
+  // storage.
   it('buildPersistedModelRestriction 在空白名单时仍显式返回空数组', () => {
     const persisted = buildPersistedModelRestriction([], [{ from: 'gpt-5.4', to: 'gpt-5.4' }])
 

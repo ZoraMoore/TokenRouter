@@ -123,44 +123,71 @@ import { MEDIA_MIN_MD, MEDIA_MAX_SM } from '@/constants/layout'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 
+// CustomPageView.vue displays a configured menu page as either embedded content
+// or server-hosted Markdown. Public menu settings take precedence, with cached
+// administrator menus available only to administrator accounts. Embedded URLs
+// use the existing substitution helper for identity, language, and theme; Markdown
+// is fetched with the current locale and optional authentication header.
+//
+// Markdown rendering rewrites eligible relative image paths, sanitizes generated
+// HTML, adds heading identifiers, and installs local copy controls after rendering.
+// Request generations are checked after response and text reads, but the error
+// path and final copy-control pass retain their existing unconditional behavior.
+// Unmount cleanup releases the tracked scroll frame and theme observer; requests
+// and copy-feedback timeouts are not owned by that cleanup path.
+
+// TocItem identifies one rendered heading in the page's local contents navigation.
 interface TocItem {
-  id: string
-  text: string
-  level: number
+  id: string // Generated heading anchor.
+  text: string // Plain heading label.
+  level: number // Heading depth, one through four.
 }
 
+// Page services supply route identity, locale, public menu settings, and the
+// current account; administrator settings are read only for the privileged fallback.
 const { t, locale } = useI18n()
 const route = useRoute()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const adminSettingsStore = useAdminSettingsStore()
 
+// Display state holds the active mode's rendered content, theme, DOM container,
+// and heading index while settings or Markdown requests are being resolved.
 const loading = ref(false)
 const pageTheme = ref<'light' | 'dark'>('light')
 const renderedHtml = ref('')
 const markdownContainer = ref<HTMLElement | null>(null)
 const tocItems = ref<TocItem[]>([])
-// 目录初始可见性按 md 断点取一次性快照;之后由用户手动开关,不随 resize 自动改。
+// Contents visibility samples the medium breakpoint once at setup. User actions
+// subsequently own visibility, and resizing does not automatically replace that choice.
 const tocVisible = ref(useMediaQuery(MEDIA_MIN_MD).value)
 const activeHeadingId = ref('')
+// The theme observer and scroll frame are the explicitly tracked browser resources;
+// teardown disconnects or cancels them using these same handles.
 let themeObserver: MutationObserver | null = null
 let scrollRafId = 0
 
+// Route selection first consults public menus and then the administrator cache,
+// leaving unrecognized or inaccessible menu IDs in the not-found display state.
 const menuItemId = computed(() => route.params.id as string)
 
 const menuItem = computed(() => {
   const id = menuItemId.value
-  // 优先读取公共配置，普通用户只会拿到 user 可见菜单。
+  // Public settings contain the user-visible menu entries and take precedence
+  // even when the current administrator also has a complete cached menu list.
   const publicItems = appStore.cachedPublicSettings?.custom_menu_items ?? []
   const found = publicItems.find((item) => item.id === id) ?? null
   if (found) return found
-  // 管理员页面允许从完整后台配置中读取 admin-only 菜单。
+  // Only administrator accounts may resolve an absent public entry from the
+  // cached administrative list, which can include administrator-only menu pages.
   if (authStore.isAdmin) {
     return adminSettingsStore.customMenuItems.find((item) => item.id === id) ?? null
   }
   return null
 })
 
+// Markdown identity prefers the explicit page slug over the legacy md: URL form.
+// A nonempty slug selects Markdown and prevents constructing an embedded URL.
 const markdownSlug = computed(() => {
   const item = menuItem.value
   if (!item) return ''
@@ -171,6 +198,8 @@ const markdownSlug = computed(() => {
 
 const isMarkdownMode = computed(() => !!markdownSlug.value)
 
+// Embedded content uses the shared placeholder substitution contract, including
+// account token input; this page then requires an HTTP(S) prefix for rendering.
 const embeddedUrl = computed(() => {
   if (!menuItem.value || isMarkdownMode.value) return ''
   return buildEmbeddedUrl(
@@ -188,6 +217,9 @@ const isValidUrl = computed(() => {
   return url.startsWith('http://') || url.startsWith('https://')
 })
 
+// generateHeadingId derives a readable anchor and appends its document-local index.
+// Letters, digits, underscores, and the existing Han range survive normalization;
+// an empty normalized heading uses the same index with a generic prefix.
 function generateHeadingId(text: string, index: number): string {
   const base = text
     .toLowerCase()
@@ -196,6 +228,9 @@ function generateHeadingId(text: string, index: number): string {
   return base ? `${base}-${index}` : `heading-${index}`
 }
 
+// isRelativeMarkdownAsset recognizes image references eligible for page-relative rewriting.
+// It rejects schemes, root paths, parent traversal segments, and backslashes after
+// separating the query or fragment suffix. The caller retains other references unchanged.
 function isRelativeMarkdownAsset(src: string): boolean {
   const trimmed = src.trim()
   if (
@@ -213,6 +248,13 @@ function isRelativeMarkdownAsset(src: string): boolean {
     .every((part) => part !== '..' && !part.includes('\\'))
 }
 
+// buildPageImageUrl converts a checked relative image reference into a page API URL.
+// Callers first apply isRelativeMarkdownAsset so the path belongs beneath the
+// selected page's image endpoint. The path and its query/fragment suffix are split
+// before encoding, allowing each image segment and the page slug to be encoded
+// independently while query values remain intact. When a response language is
+// supplied, its encoded locale parameter joins the query before the fragment so
+// the server receives the language selection with the image request.
 function buildPageImageUrl(slug: string, src: string, language: string): string {
   const trimmed = src.trim()
   const [pathPart, suffix = ''] = trimmed.split(/([?#].*)/, 2)
@@ -228,8 +270,20 @@ function buildPageImageUrl(slug: string, src: string, language: string): string 
     : url
 }
 
+// markdownGeneration advances for Markdown fetches and guards their response/text
+// publication checkpoints; leaving Markdown mode and unmounting do not advance it.
 let markdownGeneration = 0
 
+// fetchAndRenderMarkdown loads one page slug and publishes sanitized article content.
+// Each call takes a new generation, clears the heading state, and sends the
+// current language and optional account token. Generation checks after the response
+// and body reads discard older successful continuations before image rewriting
+// and heading extraction publish the resulting content.
+//
+// Failed reads retain the existing error publication path without a generation
+// check. The final block only gates loading completion, then waits for two render
+// ticks and installs copy controls regardless of which generation completed.
+// Requests are not aborted by a replacement call or component unmount.
 async function fetchAndRenderMarkdown(slug: string) {
   const generation = ++markdownGeneration
   loading.value = true
@@ -251,18 +305,24 @@ async function fetchAndRenderMarkdown(slug: string) {
     if (generation !== markdownGeneration) return
     const contentLanguage = resp.headers.get('Content-Language') || ''
 
+    // Rewrite eligible Markdown image destinations before parsing so the generated
+    // HTML points to the same page and language as the fetched document response.
     raw = raw.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, alt, src) =>
       isRelativeMarkdownAsset(src)
         ? `![${alt}](${buildPageImageUrl(slug, src, contentLanguage)})`
         : match,
     )
 
+    // Sanitize parser output before adding anchors; configured embedded frames
+    // retain the explicitly allowed attributes used by this page's content format.
     const html = marked.parse(raw) as string
     const sanitized = DOMPurify.sanitize(html, {
       ADD_TAGS: ['iframe'],
       ADD_ATTR: ['allowfullscreen', 'frameborder', 'src'],
     })
 
+    // Assign document-local indexes after sanitization so repeated headings get
+    // different anchors and contents entries refer to the HTML that will render.
     const toc: TocItem[] = []
     let headingIndex = 0
     const withIds = sanitized.replace(
@@ -279,6 +339,8 @@ async function fetchAndRenderMarkdown(slug: string) {
     renderedHtml.value = withIds
     tocItems.value = toc
   } catch {
+    // Fetching, decoding, or rendering failures replace the article with translated
+    // error markup; this catch also publishes after supersession because it has no generation guard.
     renderedHtml.value = `<p class="text-red-500">${t('customPage.markdownLoadFailed')}</p>`
   } finally {
     if (generation === markdownGeneration) loading.value = false
@@ -288,6 +350,9 @@ async function fetchAndRenderMarkdown(slug: string) {
   }
 }
 
+// scrollToHeading scrolls the current Markdown container to a known anchor.
+// Missing containers or targets do nothing. A successful jump updates the active
+// entry and closes the contents drawer below the small-screen breakpoint.
 function scrollToHeading(id: string) {
   const container = markdownContainer.value
   if (!container) return
@@ -295,12 +360,20 @@ function scrollToHeading(id: string) {
   if (!el) return
   el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   activeHeadingId.value = id
-  // 小屏(低于 sm)跳转锚点后收起目录;max = min - 1px 约定,与 sm: 样式互斥。
+  // The maximum-small query ends below the matching minimum breakpoint, keeping
+  // this drawer-close behavior separate from the desktop contents layout.
   if (window.matchMedia(MEDIA_MAX_SM).matches) {
     tocVisible.value = false
   }
 }
 
+// onContentScroll coalesces heading-position reads into one pending animation frame.
+// Additional scroll events reuse the scheduled frame while scrollRafId holds its
+// handle, so the callback reads the latest container geometry once. The callback
+// clears the handle before inspecting headings, allowing a later event to schedule
+// another update. It selects the last heading within the activation margin in
+// document order, or clears the active entry when none qualifies. Unmount cleanup
+// cancels a pending frame through the same handle.
 function onContentScroll() {
   if (scrollRafId) return
   scrollRafId = requestAnimationFrame(() => {
@@ -314,6 +387,7 @@ function onContentScroll() {
       const el = container.querySelector(`#${CSS.escape(item.id)}`) as HTMLElement | null
       if (!el) continue
       const elRect = el.getBoundingClientRect()
+      // Activate headings once they enter the top 100 pixels of the scroll container.
       if (elRect.top - containerRect.top <= 100) {
         current = item.id
       }
@@ -322,6 +396,15 @@ function onContentScroll() {
   })
 }
 
+// injectCopyButtons adds one native copy control to each rendered code block.
+// Existing controls prevent duplicate listeners during repeated finalization passes.
+// Each listener reads current code text, writes through the browser clipboard,
+// and briefly replaces its label with the translated success or failure result.
+//
+// Buttons belong to the generated article DOM rather than Vue component instances.
+// Their feedback timeouts retain the button reference and are not registered with
+// component teardown, so a timeout may update a detached button after content
+// replacement. Missing containers simply leave the article without new controls.
 function injectCopyButtons() {
   const container = markdownContainer.value
   if (!container) return
@@ -340,6 +423,8 @@ function injectCopyButtons() {
           btn.textContent = t('common.copy')
         }, COPY_FEEDBACK_MS)
       } catch {
+        // Clipboard rejection displays failure feedback, then restores the copy
+        // label so the same button remains available for another user attempt.
         btn.textContent = t('common.copyFailed')
         window.setTimeout(() => {
           btn.textContent = t('common.copy')
@@ -351,6 +436,8 @@ function injectCopyButtons() {
   })
 }
 
+// Slug or locale changes start a new Markdown read; an empty slug clears visible
+// article state while preserving the existing generation behavior for pending requests.
 watch(
   [markdownSlug, locale],
   ([slug]) => {
@@ -364,6 +451,8 @@ watch(
   { immediate: true },
 )
 
+// Initialize embedded-page theme from the root class and observe later theme
+// changes. Public settings are fetched only when the shared store is not loaded.
 onMounted(async () => {
   pageTheme.value = detectTheme()
 
@@ -386,6 +475,8 @@ onMounted(async () => {
   }
 })
 
+// Release the tracked browser resources using their current handles; pending
+// Markdown requests and per-button copy timeouts retain their independent completion paths.
 onUnmounted(() => {
   if (scrollRafId) {
     cancelAnimationFrame(scrollRafId)
@@ -400,7 +491,8 @@ onUnmounted(() => {
 
 <style scoped>
 .custom-page-layout {
-  /* AppLayout 锁定视口高度后，flex 链把页头下方的剩余空间分配给 iframe 或 Markdown 滚动区。 */
+  /* The viewport-bound layout passes remaining space below the header through
+     this flex chain to the iframe or independently scrollable Markdown region. */
   @apply flex min-h-0 flex-1 flex-col;
 }
 
@@ -413,12 +505,13 @@ onUnmounted(() => {
 }
 
 @media (max-width: 639px) {
-  /* 639 = BREAKPOINT_SM(640) - 1,断点数值唯一来源在 constants/layout.ts */
+  /* This maximum is one pixel below BREAKPOINT_SM in constants/layout.ts,
+     matching the mutually exclusive small-screen media query used by heading jumps. */
   .toc-sidebar {
     position: absolute;
     left: 0;
     top: 0;
-    z-index: 20; /* check-ui-allow: 自定义页目录抽屉局部层级 */
+    z-index: 20; /* check-ui-allow: local contents drawer above the custom page body */
     width: 70%;
     max-width: 240px;
     height: 100%;
@@ -426,7 +519,8 @@ onUnmounted(() => {
   }
 }
 
-/* 桌面目录通过宽度折叠，窄屏抽屉通过位移显隐，正文宽度保持不变。 */
+/* Desktop contents collapse their width, while the narrow drawer uses translation
+   so opening it does not resize the underlying article's available width. */
 .toc-enter-active,
 .toc-leave-active {
   transition:
@@ -440,7 +534,7 @@ onUnmounted(() => {
   min-width: 0;
   opacity: 0;
 }
-/* 窄屏目录的断点取 BREAKPOINT_SM 减 1。 */
+/* The narrow drawer shares the maximum immediately below BREAKPOINT_SM. */
 @media (max-width: 639px) {
   .toc-enter-active,
   .toc-leave-active {
@@ -532,6 +626,8 @@ onUnmounted(() => {
 </style>
 
 <style>
+/* Markdown HTML and injected copy controls do not receive scoped component
+   attributes, so these article-specific selectors intentionally use an unscoped block. */
 .markdown-page-content {
   line-height: 1.7;
   color: inherit;

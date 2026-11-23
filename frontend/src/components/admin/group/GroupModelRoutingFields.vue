@@ -120,23 +120,51 @@ import type {
   GroupRoutingProvider,
 } from './groupSettingsTypes'
 
-// 复用规则对象，页面的搜索键和取消请求逻辑通过对象身份定位同一条规则。
+// GroupModelRoutingFields.vue renders model-pattern routing rules and their provider searches.
+// Rule objects belong to the page, which assigns stable keys and manages asynchronous searches;
+// emitted actions carry those same objects so removal and selection reach the correct rule.
+
+// props supplies parent-owned editor values and display controls consumed by the fields below.
 const props = defineProps<{
-  idPrefix: string
-  enabled: boolean
+  idPrefix: string // field identifier prefix
+  enabled: boolean // configured enablement flag
+  // rules contains the page-owned routing objects. Events return those objects so keyed
+  // searches and removal can identify the same rule.
   rules: GroupModelRoutingRule[]
-  search: GroupProviderSearchState
+  search: GroupProviderSearchState // page-owned provider search
+  // getKey returns the stable page-owned identity for a rule. Reuse that identity across
+  // search, selection, and removal events.
   getKey: (rule: GroupModelRoutingRule) => string
 }>()
+// emit forwards typed edits and actions to the parent that owns the displayed draft.
 const emit = defineEmits<{
-  enabled: [value: boolean]
-  add: []
-  remove: [rule: GroupModelRoutingRule]
-  pattern: [rule: GroupModelRoutingRule, value: string]
-  search: [rule: GroupModelRoutingRule, keyword: string]
-  focus: [rule: GroupModelRoutingRule]
-  selectProvider: [rule: GroupModelRoutingRule, provider: GroupRoutingProvider]
-  removeProvider: [rule: GroupModelRoutingRule, providerId: number]
+  enabled: [
+    value: boolean, // replacement field value
+  ] // enablement change notification
+  add: [] // append rule request
+  remove: [
+    rule: GroupModelRoutingRule, // owning routing rule
+  ] // remove selected row
+  pattern: [
+    rule: GroupModelRoutingRule, // owning routing rule
+    value: string, // replacement field value
+  ] // model matching pattern
+  search: [
+    rule: GroupModelRoutingRule, // owning routing rule
+    keyword: string, // provider search text
+  ] // rule and search keyword
+  focus: [
+    rule: GroupModelRoutingRule, // owning routing rule
+  ] // focused routing rule
+  selectProvider: [
+    rule: GroupModelRoutingRule, // owning routing rule
+    provider: GroupRoutingProvider, // selected provider record
+  ] // rule and selected provider
+  removeProvider: [
+    rule: GroupModelRoutingRule, // owning routing rule
+    providerId: number, // removed provider identifier
+  ] // rule and removed provider
 }>()
+// t resolves the current locale messages used by labels, validation, and action notifications.
 const { t } = useI18n()
 </script>

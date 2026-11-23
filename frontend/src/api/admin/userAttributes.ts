@@ -1,8 +1,3 @@
-/**
- * Admin User Attributes API endpoints
- * Handles user custom attribute definitions and values
- */
-
 import { apiClient } from '../client'
 import type {
   UserAttributeDefinition,
@@ -10,10 +5,18 @@ import type {
   CreateUserAttributeRequest,
   UpdateUserAttributeRequest,
   UserAttributeValuesMap,
-} from '@/types'
+} from '@/api/admin/userAttributes.types'
 
 /**
- * Get all attribute definitions
+ * userAttributes.ts manages custom attribute definitions and user-assigned
+ * values. Enabled-definition reads share the definition list endpoint with an
+ * enabled filter, while batch value lookup returns values grouped by user and
+ * attribute identifiers for administrator tables.
+ */
+
+/**
+ * listDefinitions retrieves all attribute definitions and returns the server
+ * result.
  */
 export async function listDefinitions(): Promise<UserAttributeDefinition[]> {
   const { data } = await apiClient.get<UserAttributeDefinition[]>('/admin/user-attributes')
@@ -21,7 +24,8 @@ export async function listDefinitions(): Promise<UserAttributeDefinition[]> {
 }
 
 /**
- * Get enabled attribute definitions only
+ * listEnabledDefinitions retrieves enabled attribute definitions only and
+ * returns the server result.
  */
 export async function listEnabledDefinitions(): Promise<UserAttributeDefinition[]> {
   const { data } = await apiClient.get<UserAttributeDefinition[]>('/admin/user-attributes', {
@@ -31,7 +35,8 @@ export async function listEnabledDefinitions(): Promise<UserAttributeDefinition[
 }
 
 /**
- * Create a new attribute definition
+ * createDefinition creates a new attribute definition and returns the server
+ * result.
  */
 export async function createDefinition(
   request: CreateUserAttributeRequest,
@@ -41,7 +46,8 @@ export async function createDefinition(
 }
 
 /**
- * Update an attribute definition
+ * updateDefinition updates an attribute definition and returns the server
+ * result.
  */
 export async function updateDefinition(
   id: number,
@@ -55,15 +61,21 @@ export async function updateDefinition(
 }
 
 /**
- * Delete an attribute definition
+ * deleteDefinition deletes an attribute definition and returns the server
+ * result.
  */
-export async function deleteDefinition(id: number): Promise<{ message: string }> {
-  const { data } = await apiClient.delete<{ message: string }>(`/admin/user-attributes/${id}`)
+export async function deleteDefinition(id: number): Promise<{
+  message: string // Server-provided result message.
+}> {
+  const { data } = await apiClient.delete<{
+    message: string // Server-provided result message.
+  }>(`/admin/user-attributes/${id}`)
   return data
 }
 
 /**
- * Get user's attribute values
+ * getUserAttributeValues retrieves user's attribute values and returns the
+ * server result.
  */
 export async function getUserAttributeValues(userId: number): Promise<UserAttributeValue[]> {
   const { data } = await apiClient.get<UserAttributeValue[]>(`/admin/users/${userId}/attributes`)
@@ -71,27 +83,34 @@ export async function getUserAttributeValues(userId: number): Promise<UserAttrib
 }
 
 /**
- * Update user's attribute values (batch)
+ * updateUserAttributeValues updates user's attribute values (batch) and returns
+ * the server result.
  */
 export async function updateUserAttributeValues(
   userId: number,
   values: UserAttributeValuesMap,
-): Promise<{ message: string }> {
-  const { data } = await apiClient.put<{ message: string }>(`/admin/users/${userId}/attributes`, {
+): Promise<{
+  message: string // Server-provided result message.
+}> {
+  const { data } = await apiClient.put<{
+    message: string // Server-provided result message.
+  }>(`/admin/users/${userId}/attributes`, {
     values,
   })
   return data
 }
 
 /**
- * Batch response type
+ * BatchUserAttributesResponse maps user identifiers to attribute-ID and
+ * string-value maps for administrator tables.
  */
 export interface BatchUserAttributesResponse {
-  attributes: Record<number, Record<number, string>>
+  attributes: Record<number, Record<number, string>> // User-ID to attribute-ID value maps.
 }
 
 /**
- * Get attribute values for multiple users
+ * getBatchUserAttributes retrieves attribute values for multiple users and
+ * returns the server result.
  */
 export async function getBatchUserAttributes(
   userIds: number[],
@@ -103,6 +122,10 @@ export async function getBatchUserAttributes(
   return data
 }
 
+/**
+ * userAttributesAPI groups custom user attribute definitions and values for
+ * callers using the module's named or default API object.
+ */
 export const userAttributesAPI = {
   listDefinitions,
   listEnabledDefinitions,

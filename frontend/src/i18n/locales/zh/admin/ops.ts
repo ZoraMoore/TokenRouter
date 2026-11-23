@@ -1,7 +1,7 @@
-// ops.ts supplies Chinese labels for administrator monitoring and error inspection.
-// Error summaries describe recorded evidence, and response labels retain the
-// distinction between client output and upstream diagnostics throughout the
-// shared detail dialog and its recovery states.
+// ops.ts supplies Simplified Chinese labels for administrator monitoring and
+// error inspection. Error summaries describe recorded evidence, and response
+// labels distinguish client output from upstream diagnostics in detail dialogs,
+// while dashboard entries describe health measurements and recovery controls.
 
 export default {
   // Ops Monitoring

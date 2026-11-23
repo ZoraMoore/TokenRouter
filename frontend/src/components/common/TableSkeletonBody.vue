@@ -2,12 +2,22 @@
 import { useI18n } from 'vue-i18n'
 import Skeleton from './Skeleton.vue'
 
-// 骨架使用表头的列宽，调用方传入当前可见列数。
+/**
+ * TableSkeletonBody.vue renders loading rows within a table body using the caller
+ * supplied visible column count. Table layout continues to determine column widths,
+ * while alternating placeholder widths suggest content and the body exposes a single
+ * accessible loading label.
+ */
+
+/**
+ * The table props supply the visible column count, loading row count, and cell
+ * padding needed to match the containing table.
+ */
 withDefaults(
   defineProps<{
-    columns: number
-    rows?: number
-    cellClass?: string
+    columns: number /* visible column count */
+    rows?: number /* placeholder row count */
+    cellClass?: string /* table cell classes */
   }>(),
   {
     rows: 5,
@@ -15,6 +25,10 @@ withDefaults(
   },
 )
 
+/**
+ * The i18n translator resolves this component's message keys using the current
+ * application locale and its configured translation catalog.
+ */
 const { t } = useI18n()
 </script>
 

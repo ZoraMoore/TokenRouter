@@ -4,15 +4,15 @@ import { createPinia } from 'pinia'
 
 import UsageView from '../UsageView.vue'
 
-// UsageView.spec.ts verifies user usage queries, table preferences, and exports
-// with API responses controlled by each test. Locale refresh cases cover both
-// disabled error visibility and lazily loaded error rows, including revisiting
-// a tab whose translated results have been invalidated.
+// UsageView.spec.ts tests user usage filters, error visibility, team scope, and CSV export.
+// API substitutes expose the parameters sent by real page loaders, while child-control
+// stubs reveal column permissions and export assertions compare the complete user-facing
+// record format across pages.
 
 enableAutoUnmount(afterEach)
 
-// Shared API spies and public settings let each case select responses and
-// error visibility before mounting the page and dispatching locale events.
+// User and team API substitutes record queries and control membership, public error
+// visibility, translated options, chart data, and notification effects for the page.
 const {
   authState,
   query,
@@ -51,6 +51,8 @@ const {
   showInfo: vi.fn(),
 }))
 
+// messages supplies user CSV headers and column-setting labels so export assertions
+// compare the complete user-facing field sequence.
 const messages: Record<string, string> = {
   'usage.time': 'Time',
   'usage.reasoningEffort': 'Reasoning Effort',
@@ -155,8 +157,14 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// simpleStub exposes the child slots or props exercised by this suite while leaving the
+// owning component logic active.
 const simpleStub = { template: '<div><slot /></div>' }
+// chartStub omits chart rendering while leaving the usage page loaders active
+// for API request and filter assertions.
 const chartStub = { template: '<div />' }
+// UsageTableStub accepts visible columns and member presentation flags so tests inspect
+// user permissions and team attribution configuration.
 const UsageTableStub = {
   props: ['data', 'columns', 'userClickable', 'compactUserColumn'],
   template: '<div data-test="usage-table" />',
@@ -175,6 +183,8 @@ const UsageCellsStub = {
   `,
 }
 
+// usageLog supplies representative usage measurements reused by rendering cases, with each
+// test overriding the fields relevant to its scenario.
 const usageLog = {
   id: 1,
   request_id: 'req-user-export',
@@ -390,6 +400,9 @@ describe('user UsageView', () => {
     expect(getAvailable).toHaveBeenCalledWith('personal', undefined, false)
   })
 
+  // Group options contain translated and legacy names before a locale change. The test
+  // protects display-name precedence and refreshing the selected language's labels after
+  // language restoration.
   it('分组筛选使用展示名称，并在切换语言后刷新', async () => {
     getAvailable.mockResolvedValue([
       { id: 1, name: 'business-group', display_name: 'English group' },
@@ -397,6 +410,7 @@ describe('user UsageView', () => {
     ])
     const wrapper = mountUsageView()
     await flushPromises()
+    // options collects option objects exposed by every mounted Select stub in the page.
     const options = () =>
       wrapper.findAllComponents({ name: 'Select' }).flatMap((item) => item.props('options') || [])
     expect(options()).toContainEqual(expect.objectContaining({ value: 1, label: 'English group' }))
@@ -408,9 +422,9 @@ describe('user UsageView', () => {
     wrapper.unmount()
   })
 
-  // Account language restoration emits the same event as a manual language
-  // change. Missing or disabled error visibility must leave normal usage loading
-  // available while preventing the forbidden query and its error notification.
+  // The public error-visibility setting is absent or false on first render. The test
+  // protects loading ordinary usage without querying errors, displaying error
+  // notifications, or hiding the usage table.
   it.each([undefined, false])(
     'skips error queries on locale refresh when visibility is %s',
     async (enabled) => {
@@ -430,9 +444,9 @@ describe('user UsageView', () => {
     },
   )
 
-  // Callers can reach the loader independently of the locale listener. The
-  // disabled feature must reject that entry before changing loading state or
-  // sending a request that the server would refuse.
+  // The error loader is invoked directly while visibility is disabled. The test protects
+  // returning before any API request, loading state change, or error notification is
+  // produced.
   it('guards the error loader when error visibility is disabled', async () => {
     publicSettings.allow_user_view_error_requests = false
     const wrapper = mountUsageView()
@@ -445,8 +459,8 @@ describe('user UsageView', () => {
     expect(showError).not.toHaveBeenCalled()
   })
 
-  // Enabled error visibility still leaves the usage tab as the initial view.
-  // A language refresh must defer error retrieval until the user opens its tab.
+  // Error visibility is enabled but the error tab remains unopened. The test protects
+  // deferring its API request until the user selects the error view.
   it('defers enabled error queries until the errors tab is opened', async () => {
     publicSettings.allow_user_view_error_requests = true
     const wrapper = mountUsageView()
@@ -464,9 +478,9 @@ describe('user UsageView', () => {
     expect(listMyErrorRequests).toHaveBeenCalledOnce()
   })
 
-  // Visible error rows refresh immediately after a locale event. Cached rows
-  // in an inactive tab must be fetched again when that tab is revisited, so
-  // translated messages do not remain in the previous language.
+  // Locale changes occur with errors visible and then with their tab inactive. The test
+  // protects immediate visible refresh and invalidating inactive records for retrieval when
+  // reopened.
   it('refreshes visible errors and invalidates inactive error rows on locale changes', async () => {
     publicSettings.allow_user_view_error_requests = true
     listMyErrorRequests.mockResolvedValue({ items: [{ id: 1 }], total: 1, pages: 1 })
@@ -501,6 +515,8 @@ describe('user UsageView', () => {
     expect(showError).not.toHaveBeenCalled()
   })
 
+  // Main selectors start with unselected null values in the UI. The test protects their
+  // all-option presentation and omitting those predicates from the normalized usage query.
   it('主筛选框初始值为 null，显示“全部”选项，请求参数不带未选条件', async () => {
     const wrapper = mountUsageView()
     await flushPromises()
@@ -523,6 +539,9 @@ describe('user UsageView', () => {
     }
   })
 
+  // A team owner loads team keys and aggregate member usage. The test protects owner
+  // requests, member column presentation, compact attribution, and disabling administrator
+  // navigation for user rows.
   it('loads team keys and aggregated member charts for a team owner', async () => {
     getCurrentTeam.mockResolvedValue({
       team: { id: 7, name: 'Demo team' },
@@ -574,7 +593,10 @@ describe('user UsageView', () => {
       }),
     )
     const usageTable = wrapper.findComponent(UsageTableStub)
-    const columns = usageTable.props('columns') as Array<{ key: string; class?: string }>
+    const columns = usageTable.props('columns') as Array<{
+      key: string // table column identifier
+      class?: string // table column layout classes
+    }>
     expect(columns.map((column) => column.key)).toContain('user')
     expect(columns.map((column) => column.key)).toContain('tps')
     expect(columns.find((column) => column.key === 'user')?.class).toContain('w-36')
@@ -582,23 +604,30 @@ describe('user UsageView', () => {
     expect(usageTable.props('compactUserColumn')).toBe(true)
   })
 
+  // The user usage table mounts with default column preferences. The test protects showing
+  // reasoning effort while keeping user-agent details hidden until the user enables them.
   it('shows reasoning effort column by default while hiding user agent', async () => {
     const wrapper = mountUsageView()
     await flushPromises()
 
     const usageTable = wrapper.findComponent(UsageTableStub)
-    const columns = usageTable.props('columns') as Array<{ key: string }>
+    const columns = usageTable.props('columns') as Array<{
+      key: string // table column identifier
+    }>
     expect(columns.map((col) => col.key)).toContain('reasoning_effort')
     expect(columns.map((col) => col.key)).not.toContain('user_agent')
   })
 
+  // Old user preferences precede TPS and then explicitly hide it. The test protects default
+  // placement after latency, its unsortable status, and persistence after the page
+  // remounts.
   it('TPS 默认放在延迟后，旧偏好可见且隐藏后重新挂载仍隐藏', async () => {
     localStorage.setItem('user-usage-hidden-columns', JSON.stringify(['ip_address']))
     const wrapper = mountUsageView()
     await flushPromises()
     const columns = wrapper.findComponent(UsageTableStub).props('columns') as Array<{
-      key: string
-      sortable?: boolean
+      key: string // table column identifier
+      sortable?: boolean // server sorting availability flag
     }>
     expect(columns.findIndex((column) => column.key === 'tps')).toBe(
       columns.findIndex((column) => column.key === 'latency') + 1,
@@ -620,7 +649,11 @@ describe('user UsageView', () => {
       restored
         .findComponent(UsageTableStub)
         .props('columns')
-        .map((column: { key: string }) => column.key),
+        .map(
+          (column: {
+            key: string // table column identifier
+          }) => column.key,
+        ),
     ).not.toContain('tps')
   })
 
@@ -692,6 +725,9 @@ describe('user UsageView', () => {
     },
   )
 
+  // CSV export spans multiple pages with numeric and unavailable TPS observations. The test
+  // protects shared formatting, consistent row width, and empty cells when the estimate is
+  // unavailable.
   it('CSV 分页导出使用相同 TPS 公式，缺少首字耗时时留空', async () => {
     query.mockResolvedValue({ items: [usageLog], total: 103, pages: 2 })
     const wrapper = mountUsageView()
@@ -750,6 +786,8 @@ describe('user UsageView', () => {
     }
   })
 
+  // A historical exported row has image count but no explicit billing mode. The test
+  // protects deriving image billing and retaining the final empty measurement cell in CSV.
   it('exports historical image rows with image billing mode derived from image_count', async () => {
     query.mockResolvedValue({
       items: [

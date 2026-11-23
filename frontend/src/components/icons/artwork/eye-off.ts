@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/eye-off.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// eye-off.ts renders a crossed eye with motion confined to the diagonal slash.
+// The eye fragments remain plain SVG paths, while the slash combines path
+// length, offset, and opacity to draw across the stationary eye outline.
+
+// PATH_VARIANTS draws the diagonal slash using simultaneous opacity, path-
+// length, and path-offset changes while the eye outline remains outside the
+// motion target.
 const PATH_VARIANTS: Variants = {
   normal: { pathLength: 1, opacity: 1, pathOffset: 0 },
   animate: {
@@ -12,6 +20,8 @@ const PATH_VARIANTS: Variants = {
   },
 }
 
+// icon binds the eye-off SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'eye-off',
   normal: 'normal',

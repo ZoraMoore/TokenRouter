@@ -20,49 +20,112 @@ import { formatBytes, formatNumber } from '@/utils/format'
 import { buildOpsPlatformOptions } from '../platformOptions'
 import { formatMemorySizeMB } from '../utils/opsFormatters'
 
+// OpsDashboardHeader.vue presents dashboard filters, traffic summaries, health
+// diagnostics, and system resource measurements. Historical values come from the
+// parent overview, while short-window traffic is queried separately using the
+// selected platform and group. Custom-range timestamps are emitted before the
+// custom mode so the parent can construct a complete request.
+//
+// Health display distinguishes missing observations from measured zero,
+// suppresses diagnostics when the overview appears idle, and uses fixed
+// diagnostic rules alongside configurable metric badge thresholds. Database and
+// Redis status combines connectivity with pool utilization, giving failed
+// connectivity precedence. Parent refresh state drives realtime requests, and a
+// busy flag suppresses overlapping traffic reads rather than replacing their
+// results by generation.
+
+// RealtimeWindow names the short traffic windows supported by the summary
+// endpoint.
 type RealtimeWindow = '1min' | '5min' | '30min' | '1h'
 
+// Props combines parent-owned dashboard filters, measurements, thresholds, and
+// refresh presentation state.
 interface Props {
-  overview?: OpsDashboardOverview | null
+  overview?: OpsDashboardOverview | null // nullable historical dashboard snapshot
+  // platform filters by the recorded execution platform; an empty value leaves
+  // all platforms eligible for display.
   platform: string
+  // groupId selects a positive persisted group identifier; null leaves the
+  // historical and realtime queries unfiltered by group.
   groupId: number | null
-  timeRange: string
-  loading: boolean
-  lastUpdated: Date | null
-  thresholds?: OpsMetricThresholds | null // 阈值配置
-  autoRefreshEnabled?: boolean
-  autoRefreshCountdown?: number
-  fullscreen?: boolean
+  timeRange: string // selected history range token
+  loading: boolean // parent request in progress
+  lastUpdated: Date | null // last core-refresh completion time
+  // thresholds supplies optional metric limits; missing limits cause the
+  // corresponding header badge helper to return normal.
+  thresholds?: OpsMetricThresholds | null // metric badge thresholds
+  autoRefreshEnabled?: boolean // automatic dashboard refresh flag
+  autoRefreshCountdown?: number // seconds until scheduled refresh
+  fullscreen?: boolean // expanded dashboard layout flag
+  // customStartTime supplies the explicit interval start when custom mode has
+  // both bounds; otherwise consumers use the one-hour range.
   customStartTime?: string | null
+  // customEndTime supplies the explicit interval end when custom mode has both
+  // bounds; otherwise consumers use the one-hour range.
   customEndTime?: string | null
-  groups?: Array<{ id: number; name: string }>
+  // groups supplies selectable group identities and labels; the view reads these
+  // records and emits selections to their owner.
+  groups?: Array<{
+    id: number // persisted group identifier
+    name: string // group selector display name
+  }>
 }
 
+// Emits requests filter updates, dashboard actions, and metric drilldowns from
+// the parent.
 interface Emits {
+  // update:platform publishes the execution-platform filter; an empty value
+  // clears filtering.
   (e: 'update:platform', value: string): void
+  // update:group publishes a positive group identifier or null to clear
+  // filtering.
   (e: 'update:group', value: number | null): void
+  // update:timeRange publishes the selected historical window to its dashboard
+  // owner.
   (e: 'update:timeRange', value: string): void
+  // update:customTimeRange publishes both ISO timestamp bounds before custom
+  // mode is selected.
   (e: 'update:customTimeRange', startTime: string, endTime: string): void
+  // refresh requests another dashboard load using the current parent-owned
+  // filters.
   (e: 'refresh'): void
+  // openRequestDetails requests a request-list drilldown with optional selection
+  // and ordering defaults.
   (e: 'openRequestDetails', preset?: OpsRequestDetailsPreset): void
+  // openErrorDetails selects the request or upstream error list for inspection.
   (e: 'openErrorDetails', kind: 'request' | 'upstream'): void
+  // openSettings requests the dashboard settings editor from the owning page.
   (e: 'openSettings'): void
+  // openAlertRules requests the persisted alert-rule editor from the owning
+  // page.
   (e: 'openAlertRules'): void
+  // enterFullscreen requests the expanded dashboard presentation through its
+  // route owner.
   (e: 'enterFullscreen'): void
+  // exitFullscreen requests the standard dashboard presentation through its
+  // route owner.
   (e: 'exitFullscreen'): void
 }
 
+// Component bindings expose parent filter ownership and application monitoring
+// flags alongside translated dashboard labels.
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
 const { t } = useI18n()
 const adminSettingsStore = useAdminSettingsStore()
 
+// realtimeWindow selects the short traffic aggregation independently of the
+// dashboard historical interval and its supplied overview.
 const realtimeWindow = ref<RealtimeWindow>('1min')
 
+// Overview selectors keep absent parent data as null before deriving
+// measurements and system-resource presentation for the header.
 const overview = computed(() => props.overview ?? null)
 const systemMetrics = computed(() => overview.value?.system_metrics ?? null)
 
+// REALTIME_WINDOW_MINUTES assigns each traffic window its duration for
+// comparison with the selected toolbar range.
 const REALTIME_WINDOW_MINUTES: Record<RealtimeWindow, number> = {
   '1min': 1,
   '5min': 5,
@@ -70,6 +133,8 @@ const REALTIME_WINDOW_MINUTES: Record<RealtimeWindow, number> = {
   '1h': 60,
 }
 
+// TOOLBAR_RANGE_MINUTES bounds available realtime choices; unknown toolbar modes
+// use sixty minutes in availableRealtimeWindows.
 const TOOLBAR_RANGE_MINUTES: Record<string, number> = {
   '5m': 5,
   '30m': 30,
@@ -78,6 +143,8 @@ const TOOLBAR_RANGE_MINUTES: Record<string, number> = {
   '24h': 24 * 60,
 }
 
+// availableRealtimeWindows removes traffic windows longer than the toolbar
+// range, using one hour when that range has no duration mapping.
 const availableRealtimeWindows = computed(() => {
   const toolbarMinutes = TOOLBAR_RANGE_MINUTES[props.timeRange] ?? 60
   return (['1min', '5min', '30min', '1h'] as const).filter(
@@ -88,22 +155,29 @@ const availableRealtimeWindows = computed(() => {
 watch(
   () => props.timeRange,
   () => {
-    // The realtime window must be inside the toolbar window; reset to keep UX predictable.
+    // The realtime window must be inside the toolbar window; reset to keep UX
+    // predictable.
     realtimeWindow.value = '1min'
-    // Keep realtime traffic consistent with toolbar changes even when the window is already 1min.
+    // Keep realtime traffic consistent with toolbar changes even when the window
+    // is already 1min.
     loadRealtimeTrafficSummary()
   },
 )
 
-// --- Filters ---
-
+// The custom-range editor holds timestamp text separately until confirmation
+// emits both bounds before changing the parent range mode.
 const showCustomTimeRangeDialog = ref(false)
 const customStartTimeInput = ref('')
 const customEndTimeInput = ref('')
 
+// formatCustomTimeRangeLabel renders both supplied timestamps in local month-day
+// and hour-minute form. Callers provide parseable timestamps; the helper has no
+// invalid-date guard before assembling the display label.
 function formatCustomTimeRangeLabel(startTime: string, endTime: string): string {
   const start = new Date(startTime)
   const end = new Date(endTime)
+  // formatDate renders one custom-range endpoint using the browser local
+  // calendar.
   const formatDate = (d: Date) => {
     const month = String(d.getMonth() + 1).padStart(2, '0')
     const day = String(d.getDate()).padStart(2, '0')
@@ -114,6 +188,8 @@ function formatCustomTimeRangeLabel(startTime: string, endTime: string): string 
   return `${formatDate(start)} ~ ${formatDate(end)}`
 }
 
+// Filter options retain execution-platform and group identities while translated
+// time labels include complete active custom bounds.
 const platformOptions = computed(() => buildOpsPlatformOptions(t('common.all')))
 
 const timeRangeOptions = computed(() => [
@@ -140,22 +216,32 @@ const groupOptions = computed(() => {
   ]
 })
 
+// activeFilterCount counts platform, group, and nondefault range selections for
+// the filter dropdown indicator in the toolbar.
 const activeFilterCount = computed(
   () =>
     [props.platform, props.groupId, props.timeRange !== '1h' ? props.timeRange : ''].filter(Boolean)
       .length,
 )
 
+// resetOpsFilters clears platform and group filters and selects the one-hour
+// range.
 function resetOpsFilters() {
   emit('update:platform', '')
   emit('update:group', null)
   emit('update:timeRange', '1h')
 }
 
+// handlePlatformChange converts the selector value into the parent platform
+// filter. Falsy values emit an empty string to clear selection, while other
+// values are stringified before the parent receives them.
 function handlePlatformChange(val: string | number | boolean | null) {
   emit('update:platform', String(val || ''))
 }
 
+// handleGroupChange emits a positive group identifier or null to clear
+// filtering. Boolean, empty, nonfinite, and nonpositive values clear the filter,
+// while string input is parsed as an integer.
 function handleGroupChange(val: string | number | boolean | null) {
   if (val === null || val === '' || typeof val === 'boolean') {
     emit('update:group', null)
@@ -165,10 +251,13 @@ function handleGroupChange(val: string | number | boolean | null) {
   emit('update:group', Number.isFinite(id) && id > 0 ? id : null)
 }
 
+// handleTimeRangeChange opens an editor for custom ranges or emits the chosen
+// preset. The editor starts with the previous hour encoded as sliced ISO
+// timestamp strings and defers publication until confirmation.
 function handleTimeRangeChange(val: string | number | boolean | null) {
   const newValue = String(val || '1h')
   if (newValue === 'custom') {
-    // 初始化为最近1小时
+    // Seed the editor with a one-hour interval.
     const now = new Date()
     const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000)
     customStartTimeInput.value = oneHourAgo.toISOString().slice(0, 16)
@@ -179,42 +268,57 @@ function handleTimeRangeChange(val: string | number | boolean | null) {
   }
 }
 
+// handleCustomTimeRangeConfirm converts both editor inputs into ISO timestamps
+// before publishing the selection. Empty inputs leave the editor open; parseable
+// values are expected because conversion errors are not caught.
+//
+// The timestamp event precedes the custom-mode event so the parent range watcher
+// can see both bounds when it builds query parameters. This ordering also
+// supports editing bounds while custom mode is already selected. The editor
+// closes after both events have been emitted to its owner.
 function handleCustomTimeRangeConfirm() {
   if (!customStartTimeInput.value || !customEndTimeInput.value) return
   const startTime = new Date(customStartTimeInput.value).toISOString()
   const endTime = new Date(customEndTimeInput.value).toISOString()
-  // Emit custom time range first so the parent can build correct API params
-  // when it reacts to timeRange switching to "custom".
+  // Emit custom time range first so the parent can build correct API params when
+  // it reacts to timeRange switching to "custom".
   emit('update:customTimeRange', startTime, endTime)
   emit('update:timeRange', 'custom')
   showCustomTimeRangeDialog.value = false
 }
 
+// handleCustomTimeRangeCancel hides the editor while retaining the parent range
+// selection.
 function handleCustomTimeRangeCancel() {
   showCustomTimeRangeDialog.value = false
-  // 如果当前不是 custom，不需要做任何事
-  // 如果当前是 custom，保持不变
+  // Cancel leaves the parent range selection unchanged. An existing custom range
+  // remains applied.
 }
 
+// openDetails forwards an optional request drilldown preset to the dashboard.
 function openDetails(preset?: OpsRequestDetailsPreset) {
   emit('openRequestDetails', preset)
 }
 
+// openErrorDetails forwards the chosen request or upstream error-list category.
 function openErrorDetails(kind: 'request' | 'upstream') {
   emit('openErrorDetails', kind)
 }
 
-// --- Threshold checking helpers ---
+// ThresholdLevel chooses normal, warning, or critical coloring for measured
+// metrics.
 type ThresholdLevel = 'normal' | 'warning' | 'critical'
 
+// getSLAThresholdLevel compares a measured SLA percentage with its configured
+// minimum. Missing data or thresholds are normal; below minimum is critical and
+// the next tenth of a percentage point is warning.
 function getSLAThresholdLevel(slaPercent: number | null): ThresholdLevel {
   if (slaPercent == null) return 'normal'
   const threshold = props.thresholds?.sla_percent_min
   if (threshold == null) return 'normal'
 
-  // SLA is "higher is better":
-  // - below threshold => critical
-  // - within +0.1% buffer => warning
+  // SLA is "higher is better": - below threshold => critical - within +0.1%
+  // buffer => warning
   const warningBuffer = 0.1
 
   if (slaPercent < threshold) return 'critical'
@@ -222,35 +326,48 @@ function getSLAThresholdLevel(slaPercent: number | null): ThresholdLevel {
   return 'normal'
 }
 
+// getTTFTThresholdLevel compares observed milliseconds with the configured P99
+// maximum. Missing data or thresholds are normal; the maximum is critical, and
+// eighty percent of that maximum begins warning.
 function getTTFTThresholdLevel(ttftMs: number | null): ThresholdLevel {
   if (ttftMs == null) return 'normal'
   const threshold = props.thresholds?.ttft_p99_ms_max
   if (threshold == null) return 'normal'
+  // Warn at eighty percent of the maximum before the critical limit.
   if (ttftMs >= threshold) return 'critical'
   if (ttftMs >= threshold * 0.8) return 'warning'
   return 'normal'
 }
 
+// getRequestErrorRateThresholdLevel compares the request error percentage with
+// its configured maximum. Missing data or thresholds are normal; the maximum is
+// critical and eighty percent of that maximum begins warning.
 function getRequestErrorRateThresholdLevel(errorRatePercent: number | null): ThresholdLevel {
   if (errorRatePercent == null) return 'normal'
   const threshold = props.thresholds?.request_error_rate_percent_max
   if (threshold == null) return 'normal'
+  // Warn at eighty percent of the maximum before the critical limit.
   if (errorRatePercent >= threshold) return 'critical'
   if (errorRatePercent >= threshold * 0.8) return 'warning'
   return 'normal'
 }
 
+// getUpstreamErrorRateThresholdLevel compares upstream error percentage with its
+// configured maximum. Missing observations or thresholds are normal; the maximum
+// is critical and eighty percent of that maximum begins warning.
 function getUpstreamErrorRateThresholdLevel(
   upstreamErrorRatePercent: number | null,
 ): ThresholdLevel {
   if (upstreamErrorRatePercent == null) return 'normal'
   const threshold = props.thresholds?.upstream_error_rate_percent_max
   if (threshold == null) return 'normal'
+  // Warn at eighty percent of the maximum before the critical limit.
   if (upstreamErrorRatePercent >= threshold) return 'critical'
   if (upstreamErrorRatePercent >= threshold * 0.8) return 'warning'
   return 'normal'
 }
 
+// getThresholdColorClass maps each metric severity level to its text palette.
 function getThresholdColorClass(level: ThresholdLevel): string {
   switch (level) {
     case 'critical':
@@ -262,14 +379,19 @@ function getThresholdColorClass(level: ThresholdLevel): string {
   }
 }
 
-// --- Realtime / Overview labels ---
-
+// Historical totals format missing counts as zero, independently of the
+// separately queried short-window realtime traffic statistics.
 const totalRequestsLabel = computed(() => formatNumber(overview.value?.request_count_total ?? 0))
 const totalTokensLabel = computed(() => formatNumber(overview.value?.token_consumed ?? 0))
 
+// Realtime request state stores the short-window result and suppresses
+// concurrent reads through its busy flag until completion.
 const realtimeTrafficSummary = ref<OpsRealtimeTrafficSummary | null>(null)
 const realtimeTrafficLoading = ref(false)
 
+// makeZeroRealtimeTrafficSummary constructs an empty measurement for the current
+// filters and window. Start and end share the current ISO timestamp, and all
+// traffic values are zero for disabled monitoring.
 function makeZeroRealtimeTrafficSummary(): OpsRealtimeTrafficSummary {
   const now = new Date().toISOString()
   return {
@@ -283,6 +405,15 @@ function makeZeroRealtimeTrafficSummary(): OpsRealtimeTrafficSummary {
   }
 }
 
+// loadRealtimeTrafficSummary queries the current short traffic window unless a
+// read is already busy. Disabled monitoring publishes a zero summary, and a
+// disabled API response updates the local monitoring flag.
+//
+// The response summary replaces the prior snapshot, while retrieval failure
+// clears it and logs the error. The busy guard suppresses requests triggered
+// during an active read; there is no generation comparison when that read
+// completes, so a filter change can precede publication of the older query
+// result.
 async function loadRealtimeTrafficSummary() {
   if (realtimeTrafficLoading.value) return
   if (!adminSettingsStore.opsRealtimeMonitoringEnabled) {
@@ -301,6 +432,9 @@ async function loadRealtimeTrafficSummary() {
     }
     realtimeTrafficSummary.value = res?.summary ?? null
   } catch (err) {
+    // Clear the failed realtime snapshot so current-rate defaults and
+    // unavailable peak labels reflect the missing result instead of the previous
+    // window.
     console.error('[OpsDashboardHeader] Failed to load realtime traffic summary', err)
     realtimeTrafficSummary.value = null
   } finally {
@@ -342,8 +476,8 @@ watch(
   },
 )
 
-// no-op: parent controls refresh cadence
-
+// Realtime display values distinguish numeric current rates, which default to
+// zero, from unavailable peak and average labels, which show a dash.
 const displayRealTimeQps = computed(() => {
   const v = realtimeTrafficSummary.value?.qps?.current
   return typeof v === 'number' && Number.isFinite(v) ? v : 0
@@ -371,6 +505,8 @@ const realtimeTpsAvgLabel = computed(() => {
   return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(1) : '-'
 })
 
+// Historical QPS and TPS averages use one decimal place, while absent numeric
+// observations retain a dash in the overview.
 const qpsAvgLabel = computed(() => {
   const v = overview.value?.qps?.avg
   if (typeof v !== 'number') return '-'
@@ -383,6 +519,8 @@ const tpsAvgLabel = computed(() => {
   return v.toFixed(1)
 })
 
+// SLA and error ratios are converted to percentages for display; SLA also
+// requires a positive count of eligible requests.
 const slaPercent = computed(() => {
   const v = overview.value?.sla
   if (typeof v !== 'number') return null
@@ -402,6 +540,8 @@ const upstreamErrorRatePercent = computed(() => {
   return v * 100
 })
 
+// Request-duration selectors retain millisecond units and use null for absent
+// percentile, average, or maximum observations.
 const durationP99Ms = computed(() => overview.value?.duration?.p99_ms ?? null)
 const durationP95Ms = computed(() => overview.value?.duration?.p95_ms ?? null)
 const durationP90Ms = computed(() => overview.value?.duration?.p90_ms ?? null)
@@ -409,6 +549,8 @@ const durationP50Ms = computed(() => overview.value?.duration?.p50_ms ?? null)
 const durationAvgMs = computed(() => overview.value?.duration?.avg_ms ?? null)
 const durationMaxMs = computed(() => overview.value?.duration?.max_ms ?? null)
 
+// First-token selectors retain millisecond units and use null for absent
+// percentile, average, or maximum observations.
 const ttftP99Ms = computed(() => overview.value?.ttft?.p99_ms ?? null)
 const ttftP95Ms = computed(() => overview.value?.ttft?.p95_ms ?? null)
 const ttftP90Ms = computed(() => overview.value?.ttft?.p90_ms ?? null)
@@ -416,8 +558,8 @@ const ttftP50Ms = computed(() => overview.value?.ttft?.p50_ms ?? null)
 const ttftAvgMs = computed(() => overview.value?.ttft?.avg_ms ?? null)
 const ttftMaxMs = computed(() => overview.value?.ttft?.max_ms ?? null)
 
-// --- Health Score & Diagnosis (primary) ---
-
+// Idle detection combines current historical QPS and request error rate,
+// treating an absent overview as idle for health presentation.
 const isSystemIdle = computed(() => {
   const ov = overview.value
   if (!ov) return true
@@ -426,6 +568,8 @@ const isSystemIdle = computed(() => {
   return (qps ?? 0) === 0 && errorRate === 0
 })
 
+// Health score presentation treats unavailable or nonfinite scores as missing
+// and uses idle state before applying score colors.
 const healthScoreValue = computed<number | null>(() => {
   const v = overview.value?.health_score
   return typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -449,6 +593,8 @@ const healthScoreClass = computed(() => {
   return 'text-red-500'
 })
 
+// Gauge geometry scales with fullscreen mode; the dash offset clamps measured
+// scores to the visible zero-to-one-hundred range.
 const circleSize = computed(() => (props.fullscreen ? 140 : 100))
 const strokeWidth = computed(() => (props.fullscreen ? 10 : 8))
 const radius = computed(() => (circleSize.value - strokeWidth.value) / 2)
@@ -456,17 +602,30 @@ const circumference = computed(() => 2 * Math.PI * radius.value)
 const dashOffset = computed(() => {
   if (isSystemIdle.value) return 0
   if (healthScoreValue.value == null) return 0
+  // Clamp score geometry to the visible gauge circumference.
   const score = Math.max(0, Math.min(100, healthScoreValue.value))
   return circumference.value - (score / 100) * circumference.value
 })
 
+// DiagnosisItem carries a translated severity, consequence, and optional action
+// for the health report.
 interface DiagnosisItem {
-  type: 'critical' | 'warning' | 'info'
-  message: string
-  impact: string
-  action?: string
+  type: 'critical' | 'warning' | 'info' // diagnostic severity display band
+  message: string // translated diagnostic message text
+  impact: string // translated diagnostic consequence text
+  action?: string // optional translated recovery suggestion
 }
 
+// diagnosisReport combines resource, latency, error-rate, SLA, and score
+// observations into an ordered report. An absent overview yields no entries,
+// while an idle system returns an informational item before evaluating other
+// measurements.
+//
+// Resource conditions are appended first and health-score conditions last. Each
+// rule uses the fixed cutoffs in this computation, independently of configurable
+// metric badge thresholds. If no condition produces a report item, a healthy
+// informational entry fills the report so the populated header retains an
+// explanation.
 const diagnosisReport = computed<DiagnosisItem[]>(() => {
   const ov = overview.value
   if (!ov) return []
@@ -555,6 +714,7 @@ const diagnosisReport = computed<DiagnosisItem[]>(() => {
   }
 
   const ttftP99 = ov.ttft?.p99_ms ?? 0
+  // The diagnostic warning uses a fixed 500-millisecond first-token cutoff.
   if (ttftP99 > 500) {
     report.push({
       type: 'warning',
@@ -564,7 +724,8 @@ const diagnosisReport = computed<DiagnosisItem[]>(() => {
     })
   }
 
-  // Error rate diagnostics (adjusted thresholds)
+  // Error rate diagnostics (adjusted thresholds) Convert upstream error ratios
+  // into percentage-point diagnostic thresholds.
   const upstreamRatePct = (ov.upstream_error_rate ?? 0) * 100
   if (upstreamRatePct > 5) {
     report.push({
@@ -582,6 +743,7 @@ const diagnosisReport = computed<DiagnosisItem[]>(() => {
     })
   }
 
+  // Convert request error ratios into percentage-point diagnostic thresholds.
   const errorPct = (ov.error_rate ?? 0) * 100
   if (errorPct > 3) {
     report.push({
@@ -599,7 +761,8 @@ const diagnosisReport = computed<DiagnosisItem[]>(() => {
     })
   }
 
-  // SLA diagnostics
+  // SLA diagnostics Convert SLA ratios into percentage-point diagnostic
+  // thresholds.
   const slaPct = (ov.sla ?? 0) * 100
   if (slaPct < 90) {
     report.push({
@@ -647,8 +810,9 @@ const diagnosisReport = computed<DiagnosisItem[]>(() => {
   return report
 })
 
-// --- System health (secondary) ---
-
+// formatTimeShort renders valid heartbeat timestamps in the browser local time
+// format. Missing or invalid timestamps return a dash so the job details can
+// distinguish unavailable observations from actual times.
 function formatTimeShort(ts?: string | null): string {
   if (!ts) return '-'
   const d = new Date(ts)
@@ -656,6 +820,8 @@ function formatTimeShort(ts?: string | null): string {
   return d.toLocaleTimeString()
 }
 
+// CPU, memory, and disk selectors retain finite percentages; each resource color
+// applies its own warning and critical display cutoffs.
 const cpuPercentValue = computed<number | null>(() => {
   const v = systemMetrics.value?.cpu_usage_percent
   return typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -702,10 +868,12 @@ const diskUsageLabel = computed(() => {
   const used = systemMetrics.value?.disk_used_mb
   const total = systemMetrics.value?.disk_total_mb
   if (used == null || total == null) return '-'
-  // 后端按 MB 存储，这里转回字节后复用统一容量格式化逻辑。
+  // Convert binary megabytes to bytes for shared formatting.
   return `${formatBytes(used * 1024 * 1024, 1)} / ${formatBytes(total * 1024 * 1024, 1)}`
 })
 
+// Database counters retain missing values as null; open count requires both
+// active and idle counts before utilization can be computed.
 const dbConnActiveValue = computed<number | null>(() => {
   const v = systemMetrics.value?.db_conn_active
   return typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -731,6 +899,9 @@ const dbMaxOpenConnsValue = computed<number | null>(() => {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
 })
 
+// Database utilization requires a positive configured maximum and complete
+// active- plus-idle counts, then clamps the percentage used by the text label
+// and its status color to the zero-to-one-hundred range.
 const dbUsagePercent = computed<number | null>(() => {
   if (
     dbConnOpenValue.value == null ||
@@ -738,9 +909,12 @@ const dbUsagePercent = computed<number | null>(() => {
     dbMaxOpenConnsValue.value <= 0
   )
     return null
+  // Bound the database percentage label and color input to zero through one hundred.
   return Math.min(100, Math.max(0, (dbConnOpenValue.value / dbMaxOpenConnsValue.value) * 100))
 })
 
+// Database center labels and colors prioritize failed connectivity, then
+// available utilization, then connectivity success or an unknown-data label.
 const dbMiddleLabel = computed(() => {
   if (systemMetrics.value?.db_ok === false) return 'FAIL'
   if (dbUsagePercent.value != null) return `${dbUsagePercent.value.toFixed(0)}%`
@@ -759,6 +933,8 @@ const dbMiddleClass = computed(() => {
   return 'text-gray-900 dark:text-white'
 })
 
+// Redis counters retain missing values as null; active count subtracts idle from
+// total and clamps negative results to zero.
 const redisConnTotalValue = computed<number | null>(() => {
   const v = systemMetrics.value?.redis_conn_total
   return typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -779,6 +955,8 @@ const redisPoolSizeValue = computed<number | null>(() => {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
 })
 
+// Redis utilization compares total observed connections with a positive
+// configured pool size, then clamps the percentage used by its label and status color.
 const redisUsagePercent = computed<number | null>(() => {
   if (
     redisConnTotalValue.value == null ||
@@ -786,9 +964,12 @@ const redisUsagePercent = computed<number | null>(() => {
     redisPoolSizeValue.value <= 0
   )
     return null
+  // Bound the Redis percentage label and color input to zero through one hundred.
   return Math.min(100, Math.max(0, (redisConnTotalValue.value / redisPoolSizeValue.value) * 100))
 })
 
+// Redis center labels and colors prioritize failed connectivity, then available
+// utilization, then connectivity success or an unknown-data label.
 const redisMiddleLabel = computed(() => {
   if (systemMetrics.value?.redis_ok === false) return 'FAIL'
   if (redisUsagePercent.value != null) return `${redisUsagePercent.value.toFixed(0)}%`
@@ -807,11 +988,15 @@ const redisMiddleClass = computed(() => {
   return 'text-gray-900 dark:text-white'
 })
 
+// Runtime goroutine observations retain missing counts as null before applying
+// fixed display thresholds and their translated status labels.
 const goroutineCountValue = computed<number | null>(() => {
   const v = systemMetrics.value?.goroutine_count
   return typeof v === 'number' && Number.isFinite(v) ? v : null
 })
 
+// goroutinesWarnThreshold and goroutinesCriticalThreshold define count bands for
+// the runtime card, independently of persisted metric badge thresholds.
 const goroutinesWarnThreshold = 8_000
 const goroutinesCriticalThreshold = 15_000
 
@@ -849,6 +1034,8 @@ const goroutineStatusClass = computed(() => {
   }
 })
 
+// Job health compares each recorded error timestamp with its latest success;
+// empty heartbeat lists keep the aggregate status unknown.
 const jobHeartbeats = computed(() => overview.value?.job_heartbeats ?? [])
 
 const jobsStatus = computed<'ok' | 'warn' | 'unknown'>(() => {
@@ -871,6 +1058,8 @@ const jobsWarnCount = computed(() => {
   return warn
 })
 
+// Job status labels and colors reflect the aggregate heartbeat classification,
+// while the details dialog exposes the individual observations.
 const jobsStatusLabel = computed(() => {
   switch (jobsStatus.value) {
     case 'ok':
@@ -893,12 +1082,19 @@ const jobsStatusClass = computed(() => {
   }
 })
 
+// showJobsDetails owns visibility of the job-heartbeat inspection dialog within
+// this header component instance and its template.
 const showJobsDetails = ref(false)
 
+// openJobsDetails opens the dialog containing the observed background job
+// heartbeats.
 function openJobsDetails() {
   showJobsDetails.value = true
 }
 
+// handleToolbarRefresh requests realtime traffic and emits the parent refresh
+// action. The traffic helper can suppress its request while busy, and the parent
+// independently owns refreshing historical panels.
 function handleToolbarRefresh() {
   loadRealtimeTrafficSummary()
   emit('refresh')
@@ -1068,7 +1264,7 @@ function handleToolbarRefresh() {
           <div
             class="group relative flex cursor-pointer flex-col items-center justify-center rounded-surface py-2 transition hover:bg-white/60 dark:hover:bg-dark-800/60 md:border-r md:border-gray-200 md:pr-6 dark:md:border-dark-700"
           >
-            <!-- 健康诊断浮层：外层定位，内层使用统一面板配色。 -->
+            <!-- The outer diagnostic overlay owns positioning; its inner surface uses the shared panel palette. -->
             <div
               class="pointer-events-none absolute left-1/2 top-full z-50 mt-2 w-72 -translate-x-1/2 opacity-0 transition-opacity duration-normal group-hover:pointer-events-auto group-hover:opacity-100 md:left-full md:top-0 md:ml-2 md:mt-0 md:translate-x-0"
             >
@@ -1101,12 +1297,12 @@ function handleToolbarRefresh() {
                       <Icon name="infoCircle" size="sm" v-else class="h-4 w-4 text-blue-500" />
                     </div>
                     <div class="flex-1">
-                      <div class="text-xs font-semibold text-gray-900 dark:text-white">{{
-                        item.message
-                      }}</div>
-                      <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{
-                        item.impact
-                      }}</div>
+                      <div class="text-xs font-semibold text-gray-900 dark:text-white">
+                        {{ item.message }}
+                      </div>
+                      <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                        {{ item.impact }}
+                      </div>
                       <div
                         v-if="item.action"
                         class="mt-1 text-xs text-blue-600 dark:text-blue-400 flex items-center gap-1"
@@ -1198,9 +1394,9 @@ function handleToolbarRefresh() {
                   ></span>
                   <span class="relative inline-flex h-3 w-3 rounded-full bg-blue-500"></span>
                 </div>
-                <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400">{{
-                  t('admin.ops.realtime.title')
-                }}</h3>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400">
+                  {{ t('admin.ops.realtime.title') }}
+                </h3>
                 <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.qps')" />
               </div>
 
@@ -1231,8 +1427,9 @@ function handleToolbarRefresh() {
                     props.fullscreen ? 'text-xs' : 'text-xs',
                     'font-bold uppercase text-gray-400',
                   ]"
-                  >{{ t('admin.ops.current') }}</div
                 >
+                  {{ t('admin.ops.current') }}
+                </div>
                 <div class="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-2">
                   <div class="flex items-baseline gap-1.5">
                     <span
@@ -1266,8 +1463,9 @@ function handleToolbarRefresh() {
                       props.fullscreen ? 'text-xs' : 'text-xs',
                       'font-bold uppercase text-gray-400',
                     ]"
-                    >{{ t('admin.ops.peak') }}</div
                   >
+                    {{ t('admin.ops.peak') }}
+                  </div>
                   <div
                     :class="[
                       props.fullscreen ? 'text-base' : 'text-sm',
@@ -1280,9 +1478,9 @@ function handleToolbarRefresh() {
                       }}</span>
                       <span class="text-xs">QPS</span>
                     </div>
-                    <div class="font-black tabular-nums text-gray-900 dark:text-white">{{
-                      realtimeTpsPeakLabel
-                    }}</div>
+                    <div class="font-black tabular-nums text-gray-900 dark:text-white">
+                      {{ realtimeTpsPeakLabel }}
+                    </div>
                   </div>
                 </div>
 
@@ -1293,8 +1491,9 @@ function handleToolbarRefresh() {
                       props.fullscreen ? 'text-xs' : 'text-xs',
                       'font-bold uppercase text-gray-400',
                     ]"
-                    >{{ t('admin.ops.average') }}</div
                   >
+                    {{ t('admin.ops.average') }}
+                  </div>
                   <div
                     :class="[
                       props.fullscreen ? 'text-base' : 'text-sm',
@@ -1307,9 +1506,9 @@ function handleToolbarRefresh() {
                       }}</span>
                       <span class="text-xs">QPS</span>
                     </div>
-                    <div class="font-black tabular-nums text-gray-900 dark:text-white">{{
-                      realtimeTpsAvgLabel
-                    }}</div>
+                    <div class="font-black tabular-nums text-gray-900 dark:text-white">
+                      {{ realtimeTpsAvgLabel }}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1710,9 +1909,9 @@ function handleToolbarRefresh() {
           class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950"
         >
           <div class="flex items-center gap-1">
-            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{
-              t('admin.ops.memory')
-            }}</div>
+            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">
+              {{ t('admin.ops.memory') }}
+            </div>
             <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.memory')" />
           </div>
           <div class="mt-1 text-lg font-black" :class="memPercentClass">
@@ -1772,9 +1971,9 @@ function handleToolbarRefresh() {
         <!-- DB -->
         <div class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950">
           <div class="flex items-center gap-1">
-            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{
-              t('admin.ops.db')
-            }}</div>
+            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">
+              {{ t('admin.ops.db') }}
+            </div>
             <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.db')" />
           </div>
           <div class="mt-1 text-lg font-black" :class="dbMiddleClass">
@@ -1814,9 +2013,9 @@ function handleToolbarRefresh() {
         <!-- Goroutines -->
         <div class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950">
           <div class="flex items-center gap-1">
-            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{
-              t('admin.ops.goroutines')
-            }}</div>
+            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">
+              {{ t('admin.ops.goroutines') }}
+            </div>
             <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.goroutines')" />
           </div>
           <div class="mt-1 text-lg font-black" :class="goroutineStatusClass">
@@ -1839,9 +2038,9 @@ function handleToolbarRefresh() {
         <div class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1">
-              <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{
-                t('admin.ops.jobs')
-              }}</div>
+              <div class="text-xs font-bold uppercase tracking-wider text-gray-400">
+                {{ t('admin.ops.jobs') }}
+              </div>
               <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.jobs')" />
             </div>
             <button
@@ -1882,9 +2081,9 @@ function handleToolbarRefresh() {
           class="rounded-surface border border-gray-100 bg-white p-4 dark:border-dark-700 dark:bg-dark-950"
         >
           <div class="flex items-center justify-between gap-3">
-            <div class="truncate text-sm font-semibold text-gray-900 dark:text-white">{{
-              hb.job_name
-            }}</div>
+            <div class="truncate text-sm font-semibold text-gray-900 dark:text-white">
+              {{ hb.job_name }}
+            </div>
             <div class="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
               <span v-if="hb.last_duration_ms != null" class="font-mono"
                 >{{ hb.last_duration_ms }}ms</span

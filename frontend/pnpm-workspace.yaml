@@ -1,7 +1,12 @@
+# pnpm-workspace.yaml configures dependency installation for the frontend package.
+# Build permissions and version overrides keep native optional dependencies and
+# shared transitive packages consistent with the test environment and checked lockfile.
+# The package manager applies these rules before application checks run.
 packages:
   - .
 
-# esbuild 和 Vue 兼容入口安装时构建，DOM 测试使用 Canvas 替身。
+# esbuild and Vue compatibility hooks may build during installation. DOM tests
+# provide Canvas substitutes, so the optional native canvas build stays disabled.
 allowBuilds:
   esbuild: true
   vue-demi: true
@@ -22,10 +27,14 @@ minimumReleaseAgeExclude:
   - typescript-eslint@8.71.1
 
 overrides:
-  # Vue 编译器和 i18n 共用修复索引偏移 DoS 的 source-map-js 版本。
+  # Vue compilation and localization share the configured source-map-js version
+  # range; the lockfile records the concrete resolution used by both consumers.
   'source-map-js@<1.2.2': '>=1.2.2'
   'js-cookie': '3.0.7'
   'form-data@<4.0.6': '>=4.0.6'
+  # Axios uses the Node redirect adapter during server-side tooling and tests.
+  # Require the patch that corrects sensitive-header stripping across redirects.
+  'follow-redirects@<1.16.1': '1.16.1'
   'nanoid': '3.3.18'
   'postcss@<8.5.18': '>=8.5.18'
   'dompurify@<3.4.14': '>=3.4.14'

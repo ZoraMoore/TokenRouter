@@ -64,6 +64,10 @@
           <StatusItem :label="t('admin.settings.preAggregation.lastSuccess')">
             {{ formatDate(state.usage_status.last_success_at) }}
           </StatusItem>
+          <!--
+            Lag arrives in seconds while the shared duration formatter accepts
+            milliseconds, so convert here before choosing the display unit.
+          -->
           <StatusItem :label="t('admin.settings.preAggregation.lag')">
             {{ formatDuration(state.usage_status.lag_seconds * 1000) }}
           </StatusItem>
@@ -169,9 +173,34 @@ import { useSettingsSaveTarget } from '@/composables/useSettingsSaveRegistry'
 import { useAppStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
-// 状态项在设置卡片内使用无边框网格。
+/**
+ * PreAggregationSettings.vue edits Usage and Ops aggregation settings and displays their
+ * runtime status. It registers an independent save target with the enclosing settings page
+ * because its API returns configuration, deployment capabilities, and runtime observations
+ * together. A dirty tracker compares only editable switches and the Usage interval,
+ * leaving status refreshes outside the saved snapshot.
+ *
+ * Responses always update runtime observations, but editable fields are copied only while
+ * the draft is clean. Save and discard deliberately clear that guard before applying
+ * server settings, then record the resulting baseline after Vue updates. Manual backfill
+ * uses its own request and refreshes status after acceptance; the displayed availability
+ * limits and draft Usage switch govern its controls.
+ */
+
+/**
+ * StatusItem renders one status label and its slotted value inside the card's definition
+ * grid. Passed attributes remain on the wrapper so coverage and error entries can set
+ * their column span.
+ */
 const StatusItem = defineComponent({
+  // label names the status value; each caller supplies translated text while
+  // the default slot supplies the corresponding observation or formatted duration.
   props: { label: { type: String, required: true } },
+  /**
+   * setup returns the status item's render function using its required label and optional
+   * default slot. Attributes are forwarded onto the wrapper so the parent grid retains its
+   * chosen layout classes.
+   */
   setup(props, { slots, attrs }) {
     return () =>
       h('div', attrs, [
@@ -185,31 +214,53 @@ const StatusItem = defineComponent({
   },
 })
 
+// Translation and component identity bindings provide localized status output,
+// unique input IDs, and toast feedback for this independently saved card.
 const { t, locale } = useI18n()
 const uid = useId()
 const appStore = useAppStore()
+// Request indicators disable the corresponding controls while reads, settings
+// writes, and backfill submissions progress independently within the mounted card.
 const loading = ref(false)
 const saving = ref(false)
 const backfilling = ref(false)
+// The latest response supplies capabilities and observations even when editable
+// settings are dirty; backfillDays remains a separate immediate-action input.
 const state = ref<PreAggregationSettingsResponse | null>(null)
 const backfillDays = ref(7)
+// usage and ops are edited separately and sent together in one replacement
+// request. The dirty tracker snapshots both groups, excluding runtime observations
+// and the separate immediate-action backfill input.
 const form = reactive({
-  usage: { enabled: false, interval_seconds: 60 },
-  ops: { enabled: false },
+  // usage includes its interval because the API replaces enabled state and
+  // cadence together whenever this card saves its complete settings draft.
+  usage: {
+    enabled: false, // periodic Usage aggregation
+    interval_seconds: 60, // aggregation interval in seconds
+  },
+  // ops carries the runtime switch; deployment availability separately controls
+  // whether the panel lets the administrator change this aggregation setting.
+  ops: {
+    enabled: false, // periodic Ops aggregation
+  },
 })
 
-// 吸底保存条比较开关和间隔与上次加载或保存时的快照。
+// The shared save bar compares these editable fields against the baseline
+// recorded after loading, accepted saving, or the registered discard operation.
 const { dirty, markClean } = useDirtyTracker({ form: () => form })
 useSettingsSaveTarget('preAggregation', {
   dirty,
   save: saveSettings,
-  // 先清掉修改状态，重新加载时才会用服务端的值覆盖表单。
+  // Clearing the dirty guard before reloading allows applyResponse to replace
+  // edited values with server settings during the registered discard action.
   discard: async () => {
     markClean()
     await loadSettings()
   },
 })
 
+// Backfill controls require both deployed support and the current Usage draft
+// switch; coverage text uses the latest server observation independently of edits.
 const canBackfill = computed(() =>
   Boolean(state.value?.availability.manual_backfill_available && form.usage.enabled),
 )
@@ -222,9 +273,21 @@ const usageCoverage = computed(() => {
   return `${formatDate(status.coverage_start)} - ${formatDate(status.live_watermark)}`
 })
 
-// 刷新运行状态时，表单里还没保存的修改保持不变；表单与服务端一致时才同步开关和间隔。
+/**
+ * applyResponse publishes runtime observations and clamps the backfill input to the
+ * returned deployment limit. Editable aggregation values are copied only when the dirty
+ * tracker currently reports clean; dirty drafts keep their switches and interval even as
+ * status changes. Callers that intend to discard or replace edits clear the dirty baseline
+ * before invoking this function.
+ *
+ * The response remains available as the status source regardless of draft ownership. This
+ * keeps a manual status refresh from overwriting edits that were already dirty when its
+ * response is applied, while accepted saves can adopt normalized server values.
+ */
 function applyResponse(response: PreAggregationSettingsResponse) {
   state.value = response
+  // Deployment limits can change between observations; constrain the separate
+  // backfill input before rendering controls with the new maximum day count.
   backfillDays.value = Math.min(
     Math.max(backfillDays.value, 1),
     response.availability.manual_backfill_max_days,
@@ -235,6 +298,17 @@ function applyResponse(response: PreAggregationSettingsResponse) {
   form.ops.enabled = response.settings.ops.enabled
 }
 
+/**
+ * loadSettings fetches configuration and status, reporting read failures through the page
+ * toast store. It captures the dirty flag before the request and lets applyResponse decide
+ * whether the response may replace editable settings. When the request began clean, it
+ * records a clean baseline after Vue's next update, including when the request fails.
+ *
+ * This entry-time snapshot differs from the response-time guard: an edit made while a
+ * clean-started read is pending can remain in the draft and still become the new clean
+ * baseline. Callers use this operation for mount, refresh, discard, and post-backfill
+ * observation; it does not cancel or sequence concurrent reads.
+ */
 async function loadSettings() {
   loading.value = true
   const wasDirty = dirty.value
@@ -245,13 +319,25 @@ async function loadSettings() {
   } finally {
     loading.value = false
   }
+  // Reads that began clean record their baseline after Vue applies response writes.
+  // The entry flag remains decisive even when edits occurred during the request.
   if (!wasDirty) {
     await nextTick()
     markClean()
   }
 }
 
-// saveSettings 提交开关和间隔，返回是否保存成功；由吸底保存条统一调用。
+/**
+ * saveSettings submits the complete Usage and Ops draft and returns whether the update
+ * succeeds. The save registry uses that boolean to combine this card with other dirty
+ * targets. On success, it clears the dirty guard before applying the returned
+ * configuration, waits for Vue to settle, and records the accepted baseline.
+ *
+ * A failed update reports an error and leaves the edited values available for another
+ * attempt. The saving indicator disables normal controls during the request, but this
+ * function does not version programmatic edits or competing status reads; response
+ * application follows the same dirty guard as other reads.
+ */
 async function saveSettings(): Promise<boolean> {
   saving.value = true
   try {
@@ -262,7 +348,8 @@ async function saveSettings(): Promise<boolean> {
       },
       ops: { enabled: form.ops.enabled },
     })
-    // 先清掉修改状态，applyResponse 才会用服务端返回的值同步表单。
+    // The accepted server response may normalize editable settings. Clear the
+    // dirty guard first so applyResponse can publish those values before snapshotting.
     markClean()
     applyResponse(response)
     await nextTick()
@@ -276,6 +363,11 @@ async function saveSettings(): Promise<boolean> {
   }
 }
 
+/**
+ * startBackfill submits the selected day count when a server response is available. The
+ * panel controls enforce availability; success reports acceptance and reloads
+ * observations, while request failure reports an error and clears its busy indicator.
+ */
 async function startBackfill() {
   if (!state.value) return
   backfilling.value = true
@@ -292,12 +384,22 @@ async function startBackfill() {
   }
 }
 
+/**
+ * phaseLabel resolves a translated runtime phase label, using unavailable for an empty
+ * phase. If the translation lookup returns its key, the raw phase is displayed so
+ * unfamiliar server states remain identifiable.
+ */
 function phaseLabel(phase: string): string {
   const key = `admin.settings.preAggregation.phases.${phase || 'unavailable'}`
   const translated = t(key)
+  // Unknown server phases keep their readable raw value when no catalog entry
+  // exists, rather than exposing the internal translation key to the administrator.
   return translated === key ? phase : translated
 }
 
+/**
+ * phaseClass selects status text colors for errors, active phases, and inactivity.
+ */
 function phaseClass(phase: string): string {
   if (phase === 'error') return 'text-red-600 dark:text-red-400'
   if (phase === 'live' || phase === 'backfill') return 'text-emerald-600 dark:text-emerald-400'
@@ -305,9 +407,16 @@ function phaseClass(phase: string): string {
   return 'text-gray-800 dark:text-gray-200'
 }
 
+/**
+ * formatDate formats a supplied timestamp in the current interface locale. Missing values
+ * display the no-data label, while invalid date text is returned unchanged so the server
+ * value remains inspectable.
+ */
 function formatDate(value?: string): string {
   if (!value) return t('admin.settings.preAggregation.noData')
   const date = new Date(value)
+  // Invalid server timestamps remain visible as supplied; hiding the value would
+  // make a malformed observation indistinguishable from an absent status timestamp.
   if (Number.isNaN(date.getTime())) return value
   return new Intl.DateTimeFormat(locale.value, {
     year: 'numeric',
@@ -319,14 +428,27 @@ function formatDate(value?: string): string {
   }).format(date)
 }
 
+/**
+ * formatDuration formats milliseconds using milliseconds, fractional seconds, or whole
+ * minutes and seconds. Nonfinite and nonpositive values display zero seconds; long
+ * durations discard subsecond precision while shorter values use the displayed unit's
+ * rounding.
+ */
 function formatDuration(milliseconds: number): string {
+  // Missing or unusable durations display a neutral zero in status cells,
+  // allowing the rest of the latest observation to remain readable.
   if (!Number.isFinite(milliseconds) || milliseconds <= 0) return '0s'
+  // Subsecond values round to the nearest millisecond.
   if (milliseconds < 1000) return `${Math.round(milliseconds)}ms`
+  // Seconds retain one decimal before minute formatting applies.
   if (milliseconds < 60_000) return `${(milliseconds / 1000).toFixed(1)}s`
+  // Longer durations omit fractions from both displayed units.
   const minutes = Math.floor(milliseconds / 60_000)
   const seconds = Math.floor((milliseconds % 60_000) / 1000)
   return `${minutes}m ${seconds}s`
 }
 
+// Mounting loads this card even when its surrounding settings tab is hidden;
+// later refreshes and backfill observations use the same draft-protection logic.
 onMounted(loadSettings)
 </script>

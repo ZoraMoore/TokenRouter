@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/x.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// x.ts renders a cross whose diagonal strokes draw with a short stagger. The
+// two paths share the opacity and path-length variants, while the second path
+// supplies a delay so its drawing starts after the first diagonal.
+
+// PATH_VARIANTS supplies the drawing and opacity targets shared by both
+// diagonals, while the second rendered path adds its own delay for staggered
+// playback.
 const PATH_VARIANTS: Variants = {
   normal: {
     opacity: 1,
@@ -13,6 +21,8 @@ const PATH_VARIANTS: Variants = {
   },
 }
 
+// icon binds the x SVG renderer to ['animate'] for playback by useIconAnimation
+// through the shared controls.
 const icon: IconDefinition = {
   name: 'x',
   normal: 'normal',

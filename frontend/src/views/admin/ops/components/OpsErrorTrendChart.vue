@@ -26,6 +26,18 @@ import {
   CHART_LEGEND_FONT_SIZE,
 } from '@/composables/useChartTheme'
 
+// OpsErrorTrendChart.vue plots SLA errors, upstream failures excluding 429 and
+// 529, and business-limit events as separate time series. Each plotted count
+// follows a different recorded classification, so combining them into one
+// request-failure total would lose the distinction between final outcomes and
+// upstream attempts.
+//
+// Chart visibility follows the three plotted series. The request drilldown
+// button follows SLA-counted failures, while the upstream drilldown button
+// includes 429 and 529 attempt counts even though that plotted upstream line
+// excludes them. Existing datasets remain visible during refresh, and the
+// external tooltip is hidden when the component unmounts.
+
 ChartJS.register(
   Title,
   Tooltip,
@@ -37,21 +49,32 @@ ChartJS.register(
   Filler,
 )
 
+// Hide the shared external tooltip when this chart leaves the page so its
+// detached overlay does not outlive the displayed dataset.
 onBeforeUnmount(hideExternalTooltip)
 
+// Props supplies measured history and display controls for this Ops chart.
 interface Props {
-  points: OpsErrorTrendPoint[]
-  loading: boolean
-  timeRange: string
+  points: OpsErrorTrendPoint[] // ordered API history buckets
+  loading: boolean // parent request in progress
+  timeRange: string // selected history range token
 }
 
+// Component bindings read dashboard-owned measurements and translate labels for
+// the rendered chart and its controls.
 const props = defineProps<Props>()
 const emit = defineEmits<{
+  // openRequestErrors requests the SLA-counted request-error drilldown from the
+  // dashboard.
   (e: 'openRequestErrors'): void
+  // openUpstreamErrors requests upstream attempts, including rate-limit and
+  // overload failures.
   (e: 'openUpstreamErrors'): void
 }>()
 const { t } = useI18n()
 
+// Theme colors provide reactive axis and label contrast while dataset colors
+// identify the metric series.
 const { colors: themeColors } = useChartTheme()
 const colors = computed(() => ({
   red: '#ef4444',
@@ -63,6 +86,8 @@ const colors = computed(() => ({
   text: themeColors.value.muted,
 }))
 
+// Request detail availability follows SLA errors, while upstream detail
+// availability also includes throttling and overload attempts.
 const totalRequestErrors = computed(() =>
   sumNumbers(props.points.map((p) => p.error_count_sla ?? 0)),
 )
@@ -78,6 +103,8 @@ const totalUpstreamErrors = computed(() =>
   ),
 )
 
+// totalDisplayed sums the three plotted series so unplotted upstream 429 and 529
+// counts do not create a chart.
 const totalDisplayed = computed(() =>
   sumNumbers(
     props.points.map(
@@ -89,9 +116,13 @@ const totalDisplayed = computed(() =>
   ),
 )
 
+// These flags enable detail navigation independently for SLA request failures
+// and all recorded upstream failures.
 const hasRequestErrors = computed(() => totalRequestErrors.value > 0)
 const hasUpstreamErrors = computed(() => totalUpstreamErrors.value > 0)
 
+// chartData combines the supplied bucket labels and values into datasets
+// consumed by the chart renderer.
 const chartData = computed(() => {
   if (!props.points.length || totalDisplayed.value <= 0) return null
   return {
@@ -132,12 +163,16 @@ const chartData = computed(() => {
   }
 })
 
+// state prefers a populated chart during background refresh, then selects
+// loading or empty presentation.
 const state = computed<ChartState>(() => {
   if (chartData.value) return 'ready'
   if (props.loading) return 'loading'
   return 'empty'
 })
 
+// options configures responsive chart axes and the shared external tooltip used
+// for point inspection.
 const options = computed(() => {
   const c = colors.value
   return {
@@ -217,9 +252,9 @@ const options = computed(() => {
     <div class="min-h-0 flex-1">
       <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
       <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{
-          t('common.loading')
-        }}</div>
+        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">
+          {{ t('common.loading') }}
+        </div>
         <EmptyState
           v-else
           :title="t('common.noData')"

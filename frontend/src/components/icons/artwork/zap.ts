@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/zap.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// zap.ts renders a lightning bolt that draws into view. The opacity transition
+// completes sooner than the full stroke-length transition, allowing the bolt's
+// path to remain visible while the rest of its outline is being drawn.
+
+// PATH_VARIANTS redraws the lightning outline with a short opacity transition
+// and longer stroke-length transition, using the same timing when restoring the
+// normal pose.
 const PATH_VARIANTS: Variants = {
   normal: {
     opacity: 1,
@@ -21,6 +29,8 @@ const PATH_VARIANTS: Variants = {
   },
 }
 
+// icon binds the zap SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'zap',
   normal: 'normal',

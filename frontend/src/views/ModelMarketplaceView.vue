@@ -75,12 +75,12 @@
         <div v-else-if="errorMessage" class="card border-red-200 p-6 dark:border-red-500/30">
           <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">{{
-                t('common.error')
-              }}</h2>
-              <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">{{
-                errorMessage
-              }}</p>
+              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                {{ t('common.error') }}
+              </h2>
+              <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">
+                {{ errorMessage }}
+              </p>
             </div>
             <button class="btn btn-primary" type="button" @click="fetchMarketplace">
               {{ t('common.refresh') }}
@@ -173,6 +173,7 @@
                     <ProviderIcon :brand="groupBrandSource(selectedGroup)" size="14px" />
                     {{ groupBrandLabel(selectedGroup) }}
                   </span>
+                  <!-- Show the official-price discount only when valid; its explanation supports both click and hover activation. -->
                   <HelpTooltip
                     v-if="formatMaxDiscountOff(selectedGroup.official_price_ratio)"
                     trigger="both"
@@ -196,6 +197,7 @@
                     :content="t('marketplace.rateMultiplierHint')"
                   >
                     <template #trigger>
+                      <!-- The multiplier uses a neutral fill that remains distinct from the surrounding card in dark mode. -->
                       <span
                         data-testid="group-rate-multiplier-tag"
                         class="rounded-full border border-gray-200/80 bg-gray-50 px-3 py-1 text-xs font-semibold text-gray-600 dark:border-dark-600 dark:bg-dark-700/60 dark:text-dark-200"
@@ -267,9 +269,10 @@
                   <div class="flex min-w-0 flex-1 basis-32 items-center">
                     <h3
                       class="min-w-0 truncate text-base font-semibold text-gray-950 dark:text-white"
-                      >{{ model.display_name }}</h3
                     >
-                    <!-- 模型属性和可用协议收进标题旁的信息图标，悬停或点击后以浮层展示，不占用卡片高度。 -->
+                      {{ model.display_name }}
+                    </h3>
+                    <!-- Keep attribute and protocol details beside the title, opening a floating panel without expanding card height. -->
                     <ModelAttributeDetails
                       v-if="model.attributes || marketplaceProtocols(model.protocols).length > 0"
                       :model="model"
@@ -278,10 +281,10 @@
                   </div>
                   <ModelCapabilityTags :model="model" />
                 </div>
-                <!-- ID 独占整行，右侧能力图标占用标题行。 -->
+                <!-- Give the identifier its own row while capability icons remain beside the model title. -->
                 <ModelIdLabel :model-id="model.id" class="mt-1" />
 
-                <!-- 价格预览使用无边框列表。 -->
+                <!-- Compact quotes stay visible above the independently expandable full pricing panel. -->
                 <div class="mt-4">
                   <template v-if="compactPricingRows(model.pricing).length > 0">
                     <dl class="space-y-2">
@@ -293,8 +296,9 @@
                         <dt class="shrink-0 text-gray-500 dark:text-dark-400">{{ row.label }}</dt>
                         <dd
                           class="min-w-0 break-words text-right font-medium tabular-nums [overflow-wrap:anywhere] text-gray-900 dark:text-white"
-                          >{{ row.value }}</dd
                         >
+                          {{ row.value }}
+                        </dd>
                       </div>
                     </dl>
                   </template>
@@ -302,7 +306,7 @@
                     {{ t('marketplace.pricingUnavailable') }}
                   </p>
 
-                  <!-- 完整定价使用卡片内抽屉浮窗，组件管理展开、收起、区间和 fast mode 切换。 -->
+                  <!-- The child panel owns disclosure and quote selectors while this page supplies the unchanged public model. -->
                   <ModelPricingPanel :model="model" />
                 </div>
               </article>
@@ -332,7 +336,6 @@
 import { useLocaleRefresh } from '@/composables/useLocaleRefresh'
 import { vContentReveal } from '@/directives/contentReveal'
 import { useRoute as useMotionRoute } from 'vue-router'
-const motionRoute = useMotionRoute()
 
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -364,25 +367,42 @@ import { formatCompactTokenRange } from '@/utils/formatters'
 import { formatPriceNumber, pricingKind, videoPricingEntries } from '@/utils/marketplacePricing'
 import { marketplaceProtocols } from '@/utils/marketplaceProtocols'
 import { sanitizeUrl } from '@/utils/url'
-import type { MarketplaceGroup, MarketplaceModelPricing, MarketplacePricingInterval } from '@/types'
+import type {
+  MarketplaceGroup,
+  MarketplaceModelPricing,
+  MarketplacePricingInterval,
+} from '@/api/marketplace.types'
 
 import { useAppStore, useAuthStore } from '@/stores'
 
 // ModelMarketplaceView.vue displays public model groups with searchable pricing
 // and capability details. Authenticated visitors use the application layout,
-// while guests receive the public page. Model tooltips combine attributes and
-// protocols, with route differences shown after both sections. Video summaries
-// show the backend's group-scaled per-second quotes and retain free dimensions.
+// while guests receive the public header and theme controls. Filtering copies
+// matching groups and models for display without modifying the loaded response.
+// Child panels own protocol selection and expanded quote controls.
+//
+// Compact summaries distinguish token context intervals, image resolutions, and
+// named video prices using the server's group-scaled quote. Initialization restores
+// theme and account state, awaits missing public settings, then loads the catalog.
+// Locale changes request another catalog load. These reads retain their existing
+// completion-order behavior without cancellation or a generation guard; each
+// completion can update its assigned state without comparing request identity.
+
+// motionRoute supplies the route identity used by the public page's reveal directive.
+const motionRoute = useMotionRoute()
 
 // PricingFilter selects the public quote category shown in marketplace results.
 type PricingFilter = 'all' | 'token' | 'image' | 'video' | 'unpriced'
 
+// PricingRow pairs a stable summary identity with its translated category and amount.
 interface PricingRow {
-  key: string
-  label: string
-  value: string
+  key: string // Stable quote-row identity.
+  label: string // Displayed price category.
+  value: string // Formatted amount and units.
 }
 
+// Display services provide translations, balance units, cached branding, account
+// state, and theme actions for the authenticated and public page variants.
 const { t } = useI18n()
 const { balanceUnitName } = useBalanceDisplay()
 
@@ -390,6 +410,8 @@ const appStore = useAppStore()
 const authStore = useAuthStore()
 const { isDark, toggleTheme } = useTheme()
 
+// Loaded catalog state is separate from local search and select filters, allowing
+// filter resets to reuse the response without making another API request.
 const groups = ref<MarketplaceGroup[]>([])
 const loading = ref(true)
 const errorMessage = ref('')
@@ -399,6 +421,8 @@ const selectedPricingMode = ref<PricingFilter>('all')
 const selectedGroupId = ref<number | null>(null)
 let latestRequest = 0
 
+// Authentication selects the page shell; branding derives from injected or cached
+// settings with filtered logo and documentation URLs before rendering external links.
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 
 const siteName = computed(() => appStore.siteName || 'TokenRouter')
@@ -412,12 +436,16 @@ const docUrl = computed(() =>
   sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || ''),
 )
 
+// Search normalization and the select-only active count feed the shared filter
+// controls; the free-text query is intentionally absent from the select badge count.
 const normalizedSearch = computed(() => search.value.trim().toLowerCase())
 const activeFilterCount = computed(
   () => [selectedBrand.value, selectedPricingMode.value].filter((value) => value !== 'all').length,
 )
 const hasFilters = computed(() => Boolean(normalizedSearch.value) || activeFilterCount.value > 0)
 
+// Group order follows the server sort value with ID as a stable tie-breaker.
+// Brand choices deduplicate normalized labels while retaining that group order.
 const sortedGroups = computed(() =>
   [...groups.value].sort((left, right) => {
     const sortDiff = (left.sort_order ?? 0) - (right.sort_order ?? 0)
@@ -443,6 +471,8 @@ const availableBrands = computed(() => {
   return brands
 })
 
+// Filter choices retain their original values and append translated all-items
+// entries; available group choices also preserve the server's additional search terms.
 const brandSelectOptions = computed(() => [
   { value: 'all', label: t('marketplace.allBrands') },
   ...availableBrands.value.map((brand) => ({
@@ -451,7 +481,8 @@ const brandSelectOptions = computed(() => [
   })),
 ])
 
-// pricingSelectOptions lists the billing units available in marketplace filters.
+// pricingSelectOptions includes explicitly unpriced records alongside the three supported
+// billing units so missing quotes remain discoverable through the same filter control.
 const pricingSelectOptions = computed(() => [
   { value: 'all', label: t('marketplace.allTypes') },
   { value: 'token', label: t('marketplace.tokenPricing') },
@@ -510,36 +541,43 @@ const groupSelectOptions = computed(() =>
   })),
 )
 
+// hasPositiveValue accepts numeric values greater than zero without a finiteness check.
 function hasPositiveValue(value?: number | null): value is number {
   return typeof value === 'number' && value > 0
 }
 
+// hasContextIntervalPricing reports whether the quote contains any returned context ranges.
 function hasContextIntervalPricing(pricing: MarketplaceModelPricing): boolean {
-  // 缺价范围由后端排除，已返回的零价区间仍需展示范围标签。
+  // Returned ranges remain visible even when their zero-valued price fields were
+  // omitted; this check does not require a positive price within each interval.
   return (pricing.context_intervals?.length ?? 0) > 0
 }
 
-// 筛选面板保留搜索词，空结果下的重置同时清空搜索词。
+// resetPanelFilters clears select filters while retaining the current text query.
 function resetPanelFilters() {
   selectedBrand.value = 'all'
   selectedPricingMode.value = 'all'
 }
 
+// resetFilters clears the text query and every select filter for the empty-state action.
 function resetFilters() {
   search.value = ''
   resetPanelFilters()
 }
 
+// formatMultiplier prefixes the multiplier and uses two decimals only for fractional values.
 function formatMultiplier(multiplier: number): string {
   return `x${multiplier.toFixed(multiplier % 1 === 0 ? 0 : 2)}`
 }
 
-// 分组倍率文案由 i18n 按各语言的空格规则拼接。
+// formatRateMultiplierLabel lets translation messages position the formatted multiplier text.
 function formatRateMultiplierLabel(multiplier: number): string {
   return t('marketplace.rateMultiplierValue', { multiplier: formatMultiplier(multiplier) })
 }
 
-// 生成分组相对官方价的最高优惠文案，与首页精选卡片使用相同算法。比例缺失、非法或不低于 1（无折扣）时返回 null。
+// formatMaxDiscountOff formats savings for a finite positive ratio below one.
+// Missing, invalid, or undiscounted ratios return null and hide the label. Percentage
+// formatting uses the browser locale before the translated explanation is assembled.
 function formatMaxDiscountOff(ratio?: number): string | null {
   if (typeof ratio !== 'number' || !Number.isFinite(ratio) || ratio <= 0 || ratio >= 1) {
     return null
@@ -550,40 +588,53 @@ function formatMaxDiscountOff(ratio?: number): string | null {
   return t('marketplace.maxDiscountOff', { percent })
 }
 
+// formatPrice appends the selected internal balance unit to a formatted amount.
 function formatPrice(value: number): string {
   return `${formatPriceNumber(value)} ${balanceUnitName.value}`
 }
 
+// formatPerMillion converts per-token amounts into the displayed million-token billing unit.
 function formatPerMillion(value: number): string {
   return `${formatPrice(value * 1_000_000)} ${t('usage.perMillionTokens')}`
 }
 
+// formatCompactPerMillion scales token prices without adding the balance or billing labels.
 function formatCompactPerMillion(value: number): string {
   return formatPriceNumber(value * 1_000_000)
 }
 
+// formatPerImage appends the translated per-image unit to the formatted balance amount.
 function formatPerImage(value: number): string {
   return `${formatPrice(value)} ${t('marketplace.perImage')}`
 }
 
+// groupBrandSource selects the group's source text for brand labels and artwork.
+// A nonblank display_brand wins after trimming; otherwise the group name is
+// returned as supplied, including its surrounding whitespace.
 function groupBrandSource(group: Pick<MarketplaceGroup, 'display_brand' | 'name'>): string {
   return group.display_brand?.trim() || group.name
 }
 
+// groupBrandLabel resolves the group's selected brand source into its shared display name.
 function groupBrandLabel(group: Pick<MarketplaceGroup, 'display_brand' | 'name'>): string {
   return providerBrandDisplayName(groupBrandSource(group))
 }
 
+// brandKey delegates brand normalization to the shared marketplace filtering helper.
 function brandKey(label: string): string {
   return providerBrandFilterKey(label)
 }
 
+// brandBadgeClass combines the common badge layout with the group's resolved brand palette.
 function brandBadgeClass(group: MarketplaceGroup): string {
   const base =
     'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset'
   return `${base} ${resolveProviderBrand(groupBrandSource(group)).badgeClass}`
 }
 
+// tokenPricingRowsFromValues collects positive standard and fast token-price categories.
+// Each row retains its category-specific key and the complete million-token unit.
+// Callers choose compact subsets or zero fallbacks from this ordered result.
 function tokenPricingRowsFromValues(
   pricing: MarketplaceModelPricing | MarketplacePricingInterval,
 ): PricingRow[] {
@@ -691,6 +742,10 @@ function tokenPricingRowsFromValues(
   return rows
 }
 
+// compactTokenPricingRows prefers ordinary input and output prices for card summaries.
+// When absent, it uses at most two other standard categories. A completely empty
+// price list receives two zero-priced input and output rows; a fast-only list
+// has no standard fallback rows.
 function compactTokenPricingRows(
   pricing: MarketplaceModelPricing | MarketplacePricingInterval,
 ): PricingRow[] {
@@ -713,14 +768,20 @@ function compactTokenPricingRows(
     return primaryRows
   }
 
+  // Inspect all price categories after ordinary input/output are absent so a
+  // completely empty quote can show free input/output prices while fast-only
+  // quotes stay distinct.
   const rows = tokenPricingRowsFromValues(pricing)
   if (rows.length === 0) {
     return zeroTokenPricingRows()
   }
 
+  // Use at most two standard alternatives for the card summary; fast categories
+  // belong to the expanded speed selector and cannot replace standard summary prices.
   return rows.filter((row) => !row.key.startsWith('fast_')).slice(0, 2)
 }
 
+// zeroTokenPricingRows formats the input and output categories with explicit free amounts.
 function zeroTokenPricingRows(): PricingRow[] {
   return [
     { key: 'input', label: t('marketplace.input'), value: formatPerMillion(0) },
@@ -728,10 +789,15 @@ function zeroTokenPricingRows(): PricingRow[] {
   ]
 }
 
+// compactContextIntervalRows retains each returned context range as a summary row.
+// Available price categories are joined within that range; an interval without
+// standard prices uses the existing zero fallback with its full unit labels.
 function compactContextIntervalRows(pricing: MarketplaceModelPricing): PricingRow[] {
   return (
     pricing.context_intervals?.flatMap((interval, index) => {
       const pricedRows = compactIntervalTokenPricingRows(interval)
+      // Keep an interval visible when it has no standard summary categories by
+      // supplying free input/output rows, including intervals containing only fast prices.
       const rows = pricedRows.length > 0 ? pricedRows : zeroTokenPricingRows()
       return [
         {
@@ -744,6 +810,9 @@ function compactContextIntervalRows(pricing: MarketplaceModelPricing): PricingRo
   )
 }
 
+// compactIntervalTokenPricingRows prefers bare input and output amounts for context summaries.
+// Otherwise it takes at most two non-fast categories from the complete formatter,
+// retaining that fallback's full unit text rather than adding a second label.
 function compactIntervalTokenPricingRows(pricing: MarketplacePricingInterval): PricingRow[] {
   const rows: PricingRow[] = []
   if (hasPositiveValue(pricing.input_price_per_token)) {
@@ -764,6 +833,9 @@ function compactIntervalTokenPricingRows(pricing: MarketplacePricingInterval): P
     return rows
   }
 
+  // Without ordinary input/output prices, retain up to two other standard
+  // categories with their full unit labels; the interval caller supplies free rows
+  // if none remain.
   return tokenPricingRowsFromValues(pricing)
     .filter((row) => !row.key.startsWith('fast_'))
     .slice(0, 2)
@@ -804,6 +876,9 @@ function videoPricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
   }))
 }
 
+// imagePricingRows emits the declared finite, nonnegative image-resolution prices.
+// Explicit zero values remain visible as free tiers. Missing, negative, and
+// nonfinite values are omitted while the standard resolution order remains unchanged.
 function imagePricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
   const values = [
     { key: '1k', label: '1K', price: pricing.image_price_1k },
@@ -826,6 +901,9 @@ function imagePricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
   })
 }
 
+// fetchMarketplace replaces catalog groups on a successful public API response.
+// Each call resets loading and error state; failures retain existing groups behind
+// the error view. Concurrent completions are not guarded by identity or cancellation.
 async function fetchMarketplace() {
   // 切换语言时可能同时有多个目录请求，页面以最近发出的请求为准。
   const request = ++latestRequest
@@ -851,6 +929,8 @@ async function fetchMarketplace() {
   }
 }
 
+// Restore theme and account state before loading missing public settings, then
+// request model groups so branding is available for the initial public presentation.
 onMounted(async () => {
   initTheme()
   authStore.checkAuth()
@@ -860,5 +940,7 @@ onMounted(async () => {
   await fetchMarketplace()
 })
 
+// Language changes reload localized catalog records while preserving the page's
+// current search and select filters through the shared locale-refresh subscription.
 useLocaleRefresh(fetchMarketplace)
 </script>

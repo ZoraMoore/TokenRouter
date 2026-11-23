@@ -1,9 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import ImportDataModal from '@/components/admin/provider/ImportDataModal.vue'
+import ImportDataModal from '@/views/admin/providers/operations/ImportDataModal.vue'
 import { adminAPI } from '@/api/admin'
 import zhMessages from '@/i18n/locales/zh'
 
+// data-import.spec.ts checks provider import input selection and result
+// events through the mounted form. File fixtures, pasted export data, and
+// mocked import responses exercise validation, source precedence, merged
+// records, and the refresh notification after result dismissal.
+
+// Notification spies record form feedback through the mocked application
+// store and are cleared before each test.
 const showError = vi.fn()
 const showSuccess = vi.fn()
 const showWarning = vi.fn()
@@ -34,6 +41,9 @@ vi.mock('vue-i18n', () => ({
   }),
 }))
 
+// makeJsonFile builds a browser File with an asynchronous text reader for
+// jsdom. String payloads remain verbatim so malformed JSON can be tested,
+// while other payloads are serialized and the MIME type defaults to JSON.
 const makeJsonFile = (name: string, payload: unknown, type = 'application/json') => {
   const content = typeof payload === 'string' ? payload : JSON.stringify(payload)
   const file = new File([content], name, { type })
@@ -43,6 +53,9 @@ const makeJsonFile = (name: string, payload: unknown, type = 'application/json')
   return file
 }
 
+// setInputFiles replaces the file list exposed by a test input element. The
+// property remains configurable so consecutive selections can exercise
+// replacement and retention behavior in the form.
 const setInputFiles = (element: Element, files: File[]) => {
   Object.defineProperty(element, 'files', {
     value: files,
@@ -60,6 +73,9 @@ describe('ImportDataModal', () => {
     importData.mockReset()
   })
 
+  // mountModal mounts the visible provider import dialog with its form slots
+  // exposed. The caller receives the wrapper and supplies file or textarea
+  // input before submitting the form.
   const mountModal = () => {
     return mount(ImportDataModal, {
       props: { show: true },
@@ -71,6 +87,8 @@ describe('ImportDataModal', () => {
     })
   }
 
+  // successResult represents one created provider and no proxy changes,
+  // allowing tests to exercise the successful import notification path.
   const successResult = {
     proxy_created: 0,
     proxy_reused: 0,
@@ -80,6 +98,9 @@ describe('ImportDataModal', () => {
     errors: [],
   }
 
+  // The import form has neither pasted text nor selected files. Submission
+  // reports the missing-source error and leaves the provider import API
+  // uncalled.
   it('未提供导入来源时提示错误', async () => {
     const wrapper = mountModal()
 
@@ -90,6 +111,9 @@ describe('ImportDataModal', () => {
     expect(importData).not.toHaveBeenCalled()
   })
 
+  // The pasted input contains malformed JSON text. Submission reports a
+  // parse failure and prevents any provider import request from being sent
+  // to the API.
   it('粘贴无效 JSON 时提示解析失败', async () => {
     const wrapper = mountModal()
 
@@ -101,6 +125,9 @@ describe('ImportDataModal', () => {
     expect(importData).not.toHaveBeenCalled()
   })
 
+  // A selected file contains malformed JSON text. Submission reports the
+  // file-specific parse failure and keeps the import API uncalled for that
+  // invalid source.
   it('选择文件中的无效 JSON 时按文件名提示解析失败', async () => {
     const wrapper = mountModal()
 
@@ -213,6 +240,9 @@ describe('ImportDataModal', () => {
     expect(importData).not.toHaveBeenCalled()
   })
 
+  // The form contains both a selected file and pasted export data.
+  // Submission chooses the pasted providers, establishing which source takes
+  // precedence for import.
   it('同时存在文件和粘贴内容时优先使用粘贴内容', async () => {
     const wrapper = mountModal()
     const filePayload = {
@@ -248,6 +278,9 @@ describe('ImportDataModal', () => {
     })
   })
 
+  // A selected JSON file lacks the required export structure. Submission
+  // reports the invalid-file error and prevents the provider import API from
+  // receiving the unrelated object.
   it('拒绝不是导出数据结构的 JSON 文件', async () => {
     const wrapper = mountModal()
     const input = wrapper.find('input[type="file"]')
@@ -261,6 +294,9 @@ describe('ImportDataModal', () => {
     expect(importData).not.toHaveBeenCalled()
   })
 
+  // A valid selected file is followed by a selection containing a text file.
+  // The form reports the unsupported selection and still imports the earlier
+  // valid payload.
   it('无有效 JSON 的新选择不会清空已有文件', async () => {
     const wrapper = mountModal()
     const input = wrapper.find('input[type="file"]')
@@ -287,6 +323,9 @@ describe('ImportDataModal', () => {
     })
   })
 
+  // Two selected export files contain distinct providers, proxies, and
+  // skipped counts. Submission combines their records in file order and adds
+  // the skipped counts.
   it('选择多个 JSON 文件时合并提供商、代理和跳过计数', async () => {
     const wrapper = mountModal()
     const input = wrapper.find('input[type="file"]')
@@ -324,6 +363,9 @@ describe('ImportDataModal', () => {
     })
   })
 
+  // A valid export file arrives through the drop target. Submitting
+  // immediately sends its parsed payload to the provider import API through
+  // the same form flow.
   it('拖入 JSON 文件后可以直接导入', async () => {
     const wrapper = mountModal()
     const payload = {
@@ -345,6 +387,9 @@ describe('ImportDataModal', () => {
     })
   })
 
+  // The import response contains both created and failed providers. The form
+  // delays its imported event until the result dialog closes, then asks the
+  // parent to refresh.
   it('部分成功时在关闭弹窗后通知父组件刷新', async () => {
     const wrapper = mountModal()
     const input = wrapper.find('input[type="file"]')
@@ -372,6 +417,9 @@ describe('ImportDataModal', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
+  // The provider import dialog is mounted with the Chinese catalog. Its
+  // textarea exposes a literal JSON placeholder containing the providers
+  // field for users pasting export data.
   it('粘贴输入框的 JSON 占位符不经过 i18n 消息编译', async () => {
     const actualI18n = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
     const i18n = actualI18n.createI18n({

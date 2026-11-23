@@ -1,6 +1,5 @@
 <template>
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-    <!-- Today Revenue -->
     <div class="card p-4">
       <div class="flex items-center gap-3">
         <div class="rounded-control bg-green-100 p-2 dark:bg-green-900/30">
@@ -29,7 +28,6 @@
       </div>
     </div>
 
-    <!-- Total Revenue -->
     <div class="card p-4">
       <div class="flex items-center gap-3">
         <div class="rounded-control bg-blue-100 p-2 dark:bg-blue-900/30">
@@ -58,7 +56,6 @@
       </div>
     </div>
 
-    <!-- Today Orders -->
     <div class="card p-4">
       <div class="flex items-center gap-3">
         <div class="rounded-control bg-purple-100 p-2 dark:bg-purple-900/30">
@@ -78,7 +75,6 @@
       </div>
     </div>
 
-    <!-- Average Amount -->
     <div class="card p-4">
       <div class="flex items-center gap-3">
         <div class="rounded-control bg-amber-100 p-2 dark:bg-amber-900/30">
@@ -104,7 +100,6 @@
       </div>
     </div>
 
-    <!-- 平均余额单位购买单价 -->
     <div class="card p-4">
       <div class="flex items-center gap-3">
         <div class="rounded-control bg-sky-100 p-2 dark:bg-sky-900/30">
@@ -132,26 +127,43 @@
 import { useI18n } from 'vue-i18n'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 import Icon from '@/components/icons/Icon.vue'
-import type { CurrencyAmounts, DashboardStats } from '@/types/payment'
-import { DEFAULT_PAYMENT_CURRENCY } from '@/components/payment/currency'
+import type { CurrencyAmounts, DashboardStats } from '@/api/payment.types'
+import { DEFAULT_PAYMENT_CURRENCY } from '@/utils/payment/currency'
 
+// OrderStatsCards.vue displays payment totals, order counts, and the average purchase
+// price of balance units. Currency totals remain separate, empty amount collections render
+// a default currency zero, and the balance unit label follows the application's configured
+// display name.
+
+// t resolves the locale labels used by payment controls, validation messages, and
+// displayed order information.
 const { t } = useI18n()
+// balanceUnitName supplies the configured unit label displayed beside average balance
+// purchase prices and contributing order counts.
 const { balanceUnitName } = useBalanceDisplay()
 
 defineProps<{
-  stats: DashboardStats
+  stats: DashboardStats /* payment dashboard aggregate values */
 }>()
 
+// sortedAmounts orders currency amount entries alphabetically for consistent display
+// across cards. Empty collections produce a default-currency zero entry so the statistics
+// cards retain an amount when no orders exist.
 function sortedAmounts(amounts: CurrencyAmounts): [string, number][] {
   const entries = Object.entries(amounts || {}).sort(([left], [right]) => left.localeCompare(right))
+  // An empty dashboard has no currency keys, so render a default-currency zero entry to
+  // keep its amount cards populated and comparable.
   return entries.length > 0 ? entries : [[DEFAULT_PAYMENT_CURRENCY, 0]]
 }
 
+// formatMoney formats a numeric amount as a localized currency string for display.
 function formatMoney(currency: string, amount: number): string {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount)
 }
 
+// formatUnitPrice renders a balance purchase unit price with four decimal places.
 function formatUnitPrice(value: number): string {
+  // Unit purchase prices retain four decimal places for fractional balance-unit costs.
   return value.toFixed(4)
 }
 </script>

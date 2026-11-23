@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/square-pen.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// square-pen.ts renders an edit symbol with a moving pen above a stationary
+// outline. The pen has position and rotation keyframes, and the containing
+// group permits visible overflow so the stroke can extend beyond that group's
+// bounds during movement.
+
+// PEN_VARIANTS supplies the pen's small rotations and diagonal position changes
+// while the surrounding edit outline remains a stationary plain SVG path.
 const PEN_VARIANTS: Variants = {
   normal: {
     rotate: 0,
@@ -15,6 +23,8 @@ const PEN_VARIANTS: Variants = {
   },
 }
 
+// icon binds the square-pen SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'square-pen',
   normal: 'normal',

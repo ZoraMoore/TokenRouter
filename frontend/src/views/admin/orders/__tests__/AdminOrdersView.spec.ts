@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { PaymentOrder } from '@/types/payment'
+import type { PaymentOrder } from '@/api/payment.types'
 import AdminOrdersView from '../AdminOrdersView.vue'
 
+// AdminOrdersView.spec.ts exercises refund force consent and manual expiration through
+// rendered order actions. Controlled API responses reproduce a force requirement and a
+// concurrent status change, while dialog controls and request assertions verify
+// confirmation and refresh behavior.
+
+// Hoisted request replacements are shared with imported module mocks so each test can
+// control API outcomes and inspect calls.
 const {
   mockGetOrders,
   mockRefundOrder,
@@ -57,6 +64,8 @@ vi.mock('@/composables/useBalanceDisplay', () => ({
   }),
 }))
 
+// order supplies a completed balance-purchase fixture reused by refund tests and adapted
+// to pending status for force-expiration cases.
 const order: PaymentOrder = {
   id: 42,
   user_id: 7,
@@ -76,11 +85,15 @@ const order: PaymentOrder = {
   refund_amount: 0,
 }
 
+// BaseDialogStub renders dialog content and footer slots so tests can exercise the
+// contained form controls and emitted actions.
 const BaseDialogStub = {
   props: ['show'],
   template: '<div v-if="show"><slot /><slot name="footer" /></div>',
 }
 
+// OrderTableStub exposes order action slots for each supplied row so tests invoke page
+// handlers through their rendered buttons.
 const OrderTableStub = {
   props: ['orders'],
   template: `
@@ -92,6 +105,9 @@ const OrderTableStub = {
   `,
 }
 
+// mountView mounts the order page with dialogs and action slots available to tests. API
+// replacements supply rows so simulated clicks exercise the page refund and force-
+// expiration handlers.
 function mountView() {
   return mount(AdminOrdersView, {
     global: {
@@ -108,6 +124,7 @@ function mountView() {
   })
 }
 
+// findRefundAction locates the rendered administrator refund button in the mounted view.
 function findRefundAction(wrapper: ReturnType<typeof mountView>) {
   return wrapper.findAll('button').find((button) => button.text() === 'payment.admin.refund')
 }
@@ -125,6 +142,9 @@ describe('AdminOrdersView', () => {
     })
   })
 
+  // The refund API requires force consent after the initial submission. The dialog must
+  // retain the warning, require the checkbox before retry, and clear that state when
+  // reopened.
   it('后端要求强制退款时保留弹窗并在显式确认后重试', async () => {
     mockRefundOrder
       .mockResolvedValueOnce({
@@ -183,6 +203,8 @@ describe('AdminOrdersView', () => {
     expect(wrapper.text()).not.toContain('insufficient balance, use force')
   })
 
+  // A pending order is selected for manual expiration. The confirmation must require both
+  // a reason and consent before sending the API request and closing after success.
   it('管理员确认并填写原因后才能强制过期待支付订单', async () => {
     const pendingOrder = { ...order, status: 'PENDING' as const }
     mockGetOrders.mockResolvedValue({
@@ -220,6 +242,8 @@ describe('AdminOrdersView', () => {
     expect(wrapper.find('#force-expire-form').exists()).toBe(false)
   })
 
+  // Payment changes the order status before manual expiration completes. The page must
+  // report the status conflict, close its stale confirmation, and reload the order list.
   it('强制过期与付款完成竞争时刷新订单列表并关闭确认弹窗', async () => {
     const pendingOrder = { ...order, status: 'PENDING' as const }
     mockGetOrders.mockResolvedValue({

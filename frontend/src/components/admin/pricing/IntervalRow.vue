@@ -7,7 +7,7 @@
         : 'border-gray-200 bg-white dark:border-dark-500 dark:bg-dark-700'
     "
   >
-    <!-- Token 模式：上下文区间和各项单价。 -->
+    <!-- Token bounds and unit prices. -->
     <template v-if="mode === 'token'">
       <div class="pricing-interval-grid grid min-w-0 gap-2 sm:col-span-2">
         <div>
@@ -34,8 +34,8 @@
         <div>
           <label class="text-xs text-gray-400"
             >{{ t('admin.pricing.form.inputPrice', '输入') }}
-            <span v-if="isEmpty" class="text-red-500">*</span>
-            <span class="text-gray-300">$/M</span></label
+            <span v-if="isEmpty" class="text-red-500">*</span>{{ ' '
+            }}<span class="text-gray-300">$/M</span></label
           >
           <input
             :value="interval.input_price"
@@ -49,8 +49,8 @@
         <div>
           <label class="text-xs text-gray-400"
             >{{ t('admin.pricing.form.outputPrice', '输出') }}
-            <span v-if="isEmpty" class="text-red-500">*</span>
-            <span class="text-gray-300">$/M</span></label
+            <span v-if="isEmpty" class="text-red-500">*</span>{{ ' '
+            }}<span class="text-gray-300">$/M</span></label
           >
           <input
             :value="interval.output_price"
@@ -162,8 +162,8 @@
                 ? t('admin.pricing.form.imageUnitPrice')
                 : t('admin.pricing.form.perRequestPrice', '单次价格')
           }}
-          <span v-if="isEmpty" class="text-red-500">*</span>
-          <span class="text-gray-300">{{ mode === 'video' ? '$/s' : '$' }}</span></label
+          <span v-if="isEmpty" class="text-red-500">*</span>{{ ' '
+          }}<span class="text-gray-300">{{ mode === 'video' ? '$/s' : '$' }}</span></label
         >
         <input
           :value="interval.per_request_price"
@@ -184,24 +184,29 @@ import { useI18n } from 'vue-i18n'
 import type { IntervalFormEntry } from './types'
 import type { BillingMode } from '@/api/admin/pricing'
 
-// IntervalRow.vue edits one labeled or context-based pricing interval.
-// Video rows edit resolution labels and per-second prices because their cost
-// uses the selected resolution's unit price and output seconds. The parent
-// validates aliases and amounts before saving. Empty amounts remain distinct
-// from explicit free prices throughout editing.
+// IntervalRow.vue edits one labeled or context-based pricing interval. Video rows expose
+// resolution labels and per-second prices, while token rows expose context bounds and token
+// amounts. Updates copy the interval and represent cleared price fields as null for the parent
+// validator.
 
+// t resolves the current locale messages used by labels, validation, and action notifications.
 const { t } = useI18n()
 
+// props supplies parent-owned editor values and display controls consumed by the fields below.
 const props = defineProps<{
-  interval: IntervalFormEntry
-  mode: BillingMode
+  interval: IntervalFormEntry // editable price interval
+  mode: BillingMode // selected editor mode
 }>()
 
+// emit forwards typed edits and actions to the parent that owns the displayed draft.
 const emit = defineEmits<{
-  update: [interval: IntervalFormEntry]
+  update: [
+    interval: IntervalFormEntry, // replacement interval draft
+  ] // replacement edited row value
 }>()
 
-// 检测所有价格字段是否都为空
+// isEmpty checks all interval amount and multiplier inputs so the row can display its
+// unconfigured pricing hint.
 const isEmpty = computed(() => {
   const iv = props.interval
   return (
@@ -218,15 +223,23 @@ const isEmpty = computed(() => {
   )
 })
 
+// emitField publishes an interval copy with one changed input field. Empty strings become null,
+// retaining the distinction between unconfigured amounts and numeric zero prices for validation
+// and serialization.
 function emitField(field: keyof IntervalFormEntry, value: string | number | null) {
   emit('update', { ...props.interval, [field]: value === '' ? null : value })
 }
 
+// toInt parses a decimal integer for a required token bound. Invalid input returns zero, which
+// supplies the lower-bound input representation subsequently checked by the parent interval
+// validator.
 function toInt(val: string): number {
   const n = parseInt(val, 10)
   return isNaN(n) ? 0 : n
 }
 
+// toIntOrNull parses an optional decimal token bound for the editor. Empty and invalid inputs
+// return null so the upper bound can represent an interval with no configured limit.
 function toIntOrNull(val: string): number | null {
   if (val === '') return null
   const n = parseInt(val, 10)

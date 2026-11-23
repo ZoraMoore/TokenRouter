@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { pricingEntryFromAPI, pricingEntryToAPI, validatePricingForm } from '../pricingForm'
 import type { ModelPricingEntry } from '@/api/admin/pricing'
 
-// 使用包含零价、区间和各类倍率的完整 API 价卡，验证两处管理页的共同往返合同。
+// pricingForm.spec.ts checks shared price-card conversions, legacy Fast precedence, and form
+// validation through pure helper calls. API and draft object fixtures supply amounts, intervals,
+// and schedules; a key-returning translator makes validation results directly comparable while
+// assertions check converted values and input object independence.
+
+// fullPricing returns a complete API price card containing amounts, intervals, multipliers, and
+// scheduling.
 export function fullPricing(): ModelPricingEntry {
   return {
     models: ['gpt-test'],
@@ -45,9 +51,13 @@ export function fullPricing(): ModelPricingEntry {
     },
   }
 }
+// t returns each localization key directly for assertions against pricing validation results.
 const t = (key: string) => key
 
 describe('共享价格卡', () => {
+  // A complete API price card contains free amounts, interval prices, multipliers, and a
+  // schedule. Hydration and serialization retain these values while separating editable objects
+  // from their inputs.
   it('完整保留各类价格、倍率、区间和时区，并隔离输入对象', () => {
     const api = fullPricing()
     const form = pricingEntryFromAPI(api)
@@ -59,6 +69,9 @@ describe('共享价格卡', () => {
     expect(api.models).toEqual(['gpt-test'])
     expect(api.intervals[0]!.output_multiplier).toBe(2)
   })
+  // Legacy and current Fast fields appear together in a saved card. Hydration prefers the
+  // current multiplier while retaining the legacy representation when no current field is
+  // configured.
   it('兼容旧 Fast 字段并优先采用新字段', () => {
     const api = fullPricing()
     api.fast_mode_multiplier = 3
@@ -67,6 +80,8 @@ describe('共享价格卡', () => {
     api.fast_multiplier = 1.5
     expect(pricingEntryFromAPI(api).fast_multiplier).toBe(1.5)
   })
+  // An untouched legacy Fast value is zero before form validation. It remains serializable,
+  // while an explicitly configured zero in the current multiplier field is rejected.
   it('未编辑的旧零倍率仍可保存，显式新零倍率仍被拒绝', () => {
     const api = { ...fullPricing(), fast_multiplier: null, fast_mode_multiplier: 0 }
     const form = pricingEntryFromAPI(api)
@@ -76,6 +91,8 @@ describe('共享价格卡', () => {
       'tierMultiplierMustBePositive',
     )
   })
+  // Each parameterized service-tier multiplier is zero, negative, or nonfinite. Validation
+  // returns an error so unsupported numeric values cannot pass the current multiplier rule.
   it.each([0, -1, Infinity, NaN])('拒绝非法服务层级倍率 %s', (value) => {
     const form = pricingEntryFromAPI(fullPricing())
     for (const field of [
@@ -88,6 +105,9 @@ describe('共享价格卡', () => {
       )
     }
   })
+  // Models differ only by normalized spelling and intervals overlap. Form validation reports
+  // the corresponding conflict before accepting a configuration with ambiguous model or context
+  // matches.
   it('拒绝归一化后相同的模型以及重叠区间', () => {
     const form = pricingEntryFromAPI(fullPricing())
     expect(
@@ -99,6 +119,9 @@ describe('共享价格卡', () => {
     form.intervals.push({ ...form.intervals[0]!, min_tokens: 50000, max_tokens: null })
     expect(validatePricingForm([form], t)).toContain('overlap')
   })
+  // Price amounts and schedule timezones include invalid inputs alongside a multiplier-only
+  // card. Validation rejects the invalid values and accepts the supported current Fast-only
+  // configuration.
   it('拒绝非法价格和时区，接受仅配置 Fast 倍率', () => {
     const form = pricingEntryFromAPI(fullPricing())
     expect(validatePricingForm([{ ...form, output_price: Infinity }], t)).toContain('invalidPrice')

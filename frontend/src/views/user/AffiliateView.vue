@@ -35,25 +35,25 @@
             </p>
           </div>
           <div class="card p-4">
-            <p class="text-sm text-gray-500 dark:text-dark-400">{{
-              t('affiliate.stats.invitedUsers')
-            }}</p>
+            <p class="text-sm text-gray-500 dark:text-dark-400">
+              {{ t('affiliate.stats.invitedUsers') }}
+            </p>
             <p class="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">
               {{ formatCount(detail.aff_count) }}
             </p>
           </div>
           <div class="card p-4">
-            <p class="text-sm text-gray-500 dark:text-dark-400">{{
-              t('affiliate.stats.availableQuota')
-            }}</p>
+            <p class="text-sm text-gray-500 dark:text-dark-400">
+              {{ t('affiliate.stats.availableQuota') }}
+            </p>
             <p class="mt-2 text-2xl font-semibold text-emerald-600 dark:text-emerald-400">
               {{ formatAffiliateAmount(detail.aff_quota) }}
             </p>
           </div>
           <div class="card p-4">
-            <p class="text-sm text-gray-500 dark:text-dark-400">{{
-              t('affiliate.stats.totalQuota')
-            }}</p>
+            <p class="text-sm text-gray-500 dark:text-dark-400">
+              {{ t('affiliate.stats.totalQuota') }}
+            </p>
             <p class="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">
               {{ formatAffiliateAmount(detail.aff_history_quota) }}
             </p>
@@ -68,19 +68,19 @@
         </div>
 
         <div class="card p-6">
-          <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{
-            t('affiliate.title')
-          }}</h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">{{
-            t('affiliate.description')
-          }}</p>
+          <h3 class="text-base font-semibold text-gray-900 dark:text-white">
+            {{ t('affiliate.title') }}
+          </h3>
+          <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">
+            {{ t('affiliate.description') }}
+          </p>
 
-          <!-- flex 子项默认的固有最小宽度会撑开移动端网格，逐层允许收缩后再由文本省略接管。 -->
+          <!-- Allow each flex item to shrink before text truncation takes over, preventing intrinsic minimum widths from expanding the mobile grid. -->
           <div class="mt-5 grid min-w-0 gap-4 md:grid-cols-2">
             <div class="min-w-0 space-y-2">
-              <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
-                t('affiliate.yourCode')
-              }}</p>
+              <p class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                {{ t('affiliate.yourCode') }}
+              </p>
               <div
                 data-testid="affiliate-code-row"
                 class="flex min-w-0 flex-col items-stretch gap-2 rounded-surface border border-gray-200 bg-gray-50 px-3 py-2 dark:border-dark-700 dark:bg-dark-900 sm:flex-row sm:items-center"
@@ -102,9 +102,9 @@
             </div>
 
             <div class="min-w-0 space-y-2">
-              <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
-                t('affiliate.inviteLink')
-              }}</p>
+              <p class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                {{ t('affiliate.inviteLink') }}
+              </p>
               <div
                 data-testid="affiliate-link-row"
                 class="flex min-w-0 flex-col items-stretch gap-2 rounded-surface border border-gray-200 bg-gray-50 px-3 py-2 dark:border-dark-700 dark:bg-dark-900 sm:flex-row sm:items-center"
@@ -129,9 +129,9 @@
           <div
             class="mt-5 rounded-surface border border-primary-200 bg-primary-50 p-4 dark:border-primary-900/40 dark:bg-primary-900/20"
           >
-            <p class="text-sm font-medium text-primary-800 dark:text-primary-200">{{
-              t('affiliate.tips.title')
-            }}</p>
+            <p class="text-sm font-medium text-primary-800 dark:text-primary-200">
+              {{ t('affiliate.tips.title') }}
+            </p>
             <ul class="mt-2 space-y-1 text-sm text-primary-700 dark:text-primary-300">
               <li>1. {{ t('affiliate.tips.line1') }}</li>
               <li>2. {{ t('affiliate.tips.line2', { rate: `${formattedRebateRate}%` }) }}</li>
@@ -144,12 +144,12 @@
         <div class="card p-6">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{
-                t('affiliate.transfer.title')
-              }}</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">{{
-                t('affiliate.transfer.description')
-              }}</p>
+              <h3 class="text-base font-semibold text-gray-900 dark:text-white">
+                {{ t('affiliate.transfer.title') }}
+              </h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">
+                {{ t('affiliate.transfer.description') }}
+              </p>
             </div>
             <button
               class="btn btn-primary"
@@ -175,9 +175,9 @@
         </div>
 
         <div class="card p-6">
-          <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{
-            t('affiliate.invitees.title')
-          }}</h3>
+          <h3 class="text-base font-semibold text-gray-900 dark:text-white">
+            {{ t('affiliate.invitees.title') }}
+          </h3>
           <div
             v-if="detail.invitees.length === 0"
             class="mt-4 rounded-surface border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-dark-700 dark:text-dark-400"
@@ -191,15 +191,15 @@
                   class="border-b border-gray-200 text-gray-500 dark:border-dark-700 dark:text-dark-400"
                 >
                   <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.email') }}</th>
-                  <th class="px-3 py-2 font-medium">{{
-                    t('affiliate.invitees.columns.username')
-                  }}</th>
-                  <th class="px-3 py-2 font-medium text-right">{{
-                    t('affiliate.invitees.columns.rebate', { unitName: balanceUnitName })
-                  }}</th>
-                  <th class="px-3 py-2 font-medium">{{
-                    t('affiliate.invitees.columns.joinedAt')
-                  }}</th>
+                  <th class="px-3 py-2 font-medium">
+                    {{ t('affiliate.invitees.columns.username') }}
+                  </th>
+                  <th class="px-3 py-2 font-medium text-right">
+                    {{ t('affiliate.invitees.columns.rebate', { unitName: balanceUnitName }) }}
+                  </th>
+                  <th class="px-3 py-2 font-medium">
+                    {{ t('affiliate.invitees.columns.joinedAt') }}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -209,16 +209,17 @@
                   class="border-b border-gray-100 last:border-b-0 dark:border-dark-800"
                 >
                   <td class="px-3 py-3 text-gray-900 dark:text-white">{{ item.email || '-' }}</td>
-                  <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{
-                    item.username || '-'
-                  }}</td>
+                  <td class="px-3 py-3 text-gray-700 dark:text-gray-300">
+                    {{ item.username || '-' }}
+                  </td>
                   <td
                     class="px-3 py-3 text-right font-medium text-emerald-600 dark:text-emerald-400"
-                    >{{ formatAffiliateAmount(item.total_rebate) }}</td
                   >
-                  <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{
-                    formatDateTime(item.created_at) || '-'
-                  }}</td>
+                    {{ formatAffiliateAmount(item.total_rebate) }}
+                  </td>
+                  <td class="px-3 py-3 text-gray-700 dark:text-gray-300">
+                    {{ formatDateTime(item.created_at) || '-' }}
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -238,7 +239,7 @@ import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import userAPI from '@/api/user'
-import type { UserAffiliateDetail } from '@/types'
+import type { UserAffiliateDetail } from '@/api/user.types'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
@@ -246,16 +247,32 @@ import { useClipboard } from '@/composables/useClipboard'
 import { formatDateTime } from '@/utils/format'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
+// AffiliateView.vue shows affiliate codes, referral activity, and quota available for
+// transfer into account balance. Registration links encode the current code, while money
+// amounts use the same configured balance unit displayed elsewhere in the account.
+//
+// Transfers report the amount returned by the mutation before refreshing both affiliate
+// detail and the auth profile. Those refreshes can fail after funds have moved, so their
+// outcome is separated from the transfer result. A local guard prevents a second submission
+// during this sequence, and ordinary detail loading retains the last successful response
+// when a request fails.
+
+// Page stores, clipboard support, and configured balance formatting provide affiliate
+// summaries, transfer feedback, and copy actions for the current account.
 const { t } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const { copyToClipboard } = useClipboard()
 const { balanceUnitName, formatBalanceAmount } = useBalanceDisplay()
 
+// loading controls the initial summary placeholder, transferring prevents duplicate
+// transfers, and detail retains the latest successfully fetched affiliate record.
 const loading = ref(true)
 const transferring = ref(false)
 const detail = ref<UserAffiliateDetail | null>(null)
 
+// inviteLink encodes the account affiliate code into registration navigation, using the
+// browser origin when available and a relative link outside the browser.
 const inviteLink = computed(() => {
   if (!detail.value) return ''
   if (typeof window === 'undefined')
@@ -263,23 +280,29 @@ const inviteLink = computed(() => {
   return `${window.location.origin}/register?aff=${encodeURIComponent(detail.value.aff_code)}`
 })
 
-// 返利比例来自后端已裁剪到 [0, 100] 的百分比。
-// 去掉多余尾零，让页面展示更清爽，例如 20.00 展示为 20。
+// formattedRebateRate rounds the returned rebate percentage to two decimal places and
+// removes trailing fractional zeros for its displayed label.
 const formattedRebateRate = computed(() => {
   const v = detail.value?.effective_rebate_rate_percent ?? 0
+  // Round the displayed percentage, leaving the server's rebate rate intact.
   const roundedValue = Math.round(v * 100) / 100
   return Number.isInteger(roundedValue) ? String(roundedValue) : roundedValue.toString()
 })
 
+// formatCount displays referral counts using the current application locale.
 function formatCount(value: number): string {
   return value.toLocaleString(getLocale())
 }
 
-// 返利额度最终按 1:1 转入余额，因此统一使用后台配置的余额单位展示。
+// formatAffiliateAmount delegates affiliate amounts to the configured account balance
+// formatter, matching the units used when quota is transferred into the balance.
 function formatAffiliateAmount(value: number | null | undefined): string {
   return formatBalanceAmount(value)
 }
 
+// loadAffiliateDetail loads the current affiliate record and reports failures through the
+// app store. Silent refreshes retain the existing loading presentation, while ordinary loads
+// show the initial summary placeholder.
 async function loadAffiliateDetail(silent = false): Promise<void> {
   if (!silent) {
     loading.value = true
@@ -295,16 +318,28 @@ async function loadAffiliateDetail(silent = false): Promise<void> {
   }
 }
 
+// copyCode copies a present affiliate code with a localized success message. Missing detail
+// or an empty code leaves the clipboard untouched, and the shared clipboard helper owns
+// failure feedback.
 async function copyCode(): Promise<void> {
   if (!detail.value?.aff_code) return
   await copyToClipboard(detail.value.aff_code, t('affiliate.codeCopied'))
 }
 
+// copyInviteLink copies the generated registration link with localized success feedback. An
+// empty link prevents the operation, while the shared clipboard helper handles browser
+// clipboard failures for the page.
 async function copyInviteLink(): Promise<void> {
   if (!inviteLink.value) return
   await copyToClipboard(inviteLink.value, t('affiliate.linkCopied'))
 }
 
+// transferQuota moves available affiliate quota into account balance and prevents concurrent
+// transfer submissions. After success it reports the transferred amount from the API
+// response and refreshes affiliate and account summaries together. Affiliate refresh handles
+// its own error, while account-refresh failure is suppressed because transfer persistence
+// has already succeeded. The transfer guard resets after those refreshes settle, so another
+// attempt uses the latest available detail.
 async function transferQuota(): Promise<void> {
   if (!detail.value || detail.value.aff_quota <= 0 || transferring.value) return
   transferring.value = true
@@ -313,6 +348,8 @@ async function transferQuota(): Promise<void> {
     appStore.showSuccess(
       t('affiliate.transfer.success', { amount: formatAffiliateAmount(resp.transferred_quota) }),
     )
+    // Transfer persistence has already completed, so refresh failures must not relabel that
+    // result; affiliate refresh reports its own error and account refresh resolves quietly.
     await Promise.all([loadAffiliateDetail(true), authStore.refreshUser().catch(() => undefined)])
   } catch (error) {
     appStore.showError(extractApiErrorMessage(error, t('affiliate.transferFailed')))

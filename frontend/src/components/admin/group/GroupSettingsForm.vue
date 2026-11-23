@@ -468,8 +468,7 @@ import GroupModelsListFields from './GroupModelsListFields.vue'
 import GroupClientProtocolSelector from './GroupClientProtocolSelector.vue'
 import ReasoningEffortPolicyFields from './ReasoningEffortPolicyFields.vue'
 import GroupRequestCompatibilityFields from './GroupRequestCompatibilityFields.vue'
-import type { ModelsListState } from '@/views/admin/groupsModelsList'
-import type { ModelsListCandidatesStatus } from '@/views/admin/groupsModelsListCandidates'
+import type { ModelsListState } from '@/components/admin/group/groupsModelsList'
 import type {
   GroupProviderSearchState,
   GroupModelRoutingRule,
@@ -477,9 +476,23 @@ import type {
   GroupSettingsDraft,
   GroupSettingsOptions,
 } from './groupSettingsTypes'
+import type { ModelsListCandidatesStatus } from '@/components/admin/group/groupsModelsListCandidates'
 
+// GroupSettingsForm.vue composes the tabbed group editor and forwards draft updates to its
+// page. Models, scheduling, protocol, and request sections share one group draft, while
+// provider searches and model-list selections remain page-owned state. Child events carry rule
+// identities back to that owner.
+//
+// A computed proxy translates field assignments into partial updates, allowing the page to
+// retain the reactive draft object. Validation first asks the tab container to inspect fields,
+// then checks reasoning mappings and reveals their error after Vue renders it. Exposed methods
+// let page submission locate business validation failures in the appropriate tab.
+
+// props supplies parent-owned editor values and display controls consumed by the fields below.
 const props = defineProps<{
-  mode: 'create' | 'edit'
+  mode: 'create' | 'edit' // selected editor mode
+  // modelValue supplies the parent-owned value edited by these controls. Updates are emitted to
+  // the parent for publication back through this prop.
   modelValue: GroupSettingsDraft
   options: GroupSettingsOptions
   routingRules: GroupModelRoutingRule[]
@@ -488,6 +501,7 @@ const props = defineProps<{
   providerSearch: GroupProviderSearchState
   getRuleKey: (rule: GroupModelRoutingRule) => string
 }>()
+// emit forwards typed edits and actions to the parent that owns the displayed draft.
 const emit = defineEmits<{
   patch: [value: Partial<GroupSettingsDraft>]
   configureScheduler: []
@@ -505,15 +519,22 @@ const emit = defineEmits<{
   invertModels: []
   moveModel: [from: number, to: number]
 }>()
+// t resolves the current locale messages used by labels, validation, and action notifications.
 const { t, locale } = useI18n()
+// idPrefix namespaces field identifiers by create or edit mode so both form instances can
+// coexist on the page.
 const idPrefix = computed(() => `${props.mode}-group`)
-// 所有平台共用同一组页签，平台差异体现在页内字段。
+
+// tabs organizes general, models, scheduling, protocol, and request settings under translated
+// labels shared by every group.
 const tabs = computed(() =>
   (['general', 'models', 'scheduling', 'protocol', 'request'] as const).map((key) => ({
     key,
     label: t(`admin.groups.tabs.${key}`),
   })),
 )
+// tabsRef and reasoningRef expose child validation and field-reveal methods used during
+// whole-form submission from the page.
 const tabsRef = ref<InstanceType<typeof SettingsTabs> | null>(null)
 const reasoningRef = ref<InstanceType<typeof ReasoningEffortPolicyFields> | null>(null)
 
@@ -527,17 +548,23 @@ watch(
   },
 )
 
-// 字段更新以补丁交给页面，保留响应式草稿的身份以及页面持有的兼容字段。
+// form turns assignments into patch events, retaining the page-owned reactive draft and
+// compatibility fields through child edits.
 const form = computed(
   () =>
     new Proxy(props.modelValue, {
+      // set forwards an assigned draft property as a partial update to the page.
       set(_target, key, value) {
         emit('patch', { [key]: value })
         return true
       },
     }),
 )
+// providerBrandOptions, statusOptions, schedulerOptions, and fastOptions supply the supported
+// values shown by the general and scheduling controls.
 const providerBrandOptions = defaultProviderBrandOptions
+// statusOptions offers active and inactive values for the existing group editor, using the same
+// translated activation labels as provider controls.
 const statusOptions = computed(() =>
   ['active', 'inactive'].map((value) => ({
     value,
@@ -562,21 +589,30 @@ const fastOptions = computed(() => [
   },
   { value: 'force_off', label: t('admin.groups.openaiFast.forceOff') },
 ])
+// advancedSummary counts configured scheduler keys so the closed override dialog still exposes
+// whether group-specific values exist.
 const advancedSummary = computed(() => {
   const count = Object.keys(props.modelValue.advanced_scheduler_overrides).length
   return count
     ? t('admin.groups.advancedSchedulerOverrides.overriddenCount', { count })
     : t('admin.groups.advancedSchedulerOverrides.allInherited')
 })
+// copyOptions disables already selected provider-copy sources, leaving their stored IDs
+// available for removal in the form.
 const copyOptions = computed(() =>
   props.options.copyProviders.map((option) => ({
     ...option,
     disabled: props.modelValue.copy_providers_from_group_ids.includes(Number(option.value)),
   })),
 )
+// copyGroupLabel resolves a provider-copy group identifier to its option label. Unavailable
+// identifiers display their numeric ID so a saved selection remains recognizable when its
+// option is missing.
 function copyGroupLabel(id: number) {
   return props.options.copyProviders.find((option) => option.value === id)?.label ?? `#${id}`
 }
+// addCopyGroup appends a nonzero numeric group identifier to the draft selection. Already
+// selected IDs are ignored, and assignment passes through the form proxy to emit a page patch.
 function addCopyGroup(value: string | number | boolean | null) {
   const id = Number(value)
   if (id && !form.value.copy_providers_from_group_ids.includes(id)) {
@@ -584,18 +620,25 @@ function addCopyGroup(value: string | number | boolean | null) {
   }
 }
 
+// validate checks tabbed fields and reasoning mappings before page submission. Failed reasoning
+// validation waits for Vue to render the alert before revealing it; successful validation
+// returns true to the caller.
 async function validate() {
   if (tabsRef.value && !(await tabsRef.value.validate())) return false
   if (reasoningRef.value && !reasoningRef.value.validate()) {
+    // Wait for reasoning validation to render its alert before asking the tab container to
+    // reveal and focus the affected field.
     await nextTick()
     await tabsRef.value?.revealField('[data-group-field="reasoning"] [role="alert"]')
     return false
   }
   return true
 }
+// revealField delegates field discovery and tab selection to the settings container.
 function revealField(selector: string) {
   return tabsRef.value?.revealField(selector)
 }
+// resetValidation clears visible reasoning errors through the mounted reasoning editor.
 function resetValidation() {
   reasoningRef.value?.resetValidation()
 }

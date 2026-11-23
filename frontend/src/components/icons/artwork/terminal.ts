@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/terminal.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// terminal.ts renders a command prompt with a blinking cursor stroke. The
+// prompt chevron stays visible as a plain polyline, while the cursor's opacity
+// keyframes hide and restore it once during the shared controller's animated
+// target.
+
+// LINE_VARIANTS hides and restores the terminal cursor once with linear opacity
+// keyframes, keeping the prompt chevron outside the animated target.
 const LINE_VARIANTS: Variants = {
   normal: { opacity: 1 },
   animate: {
@@ -14,6 +22,8 @@ const LINE_VARIANTS: Variants = {
   },
 }
 
+// icon binds the terminal SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'terminal',
   normal: 'normal',

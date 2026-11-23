@@ -4,8 +4,15 @@ import { routeLocationKey } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModelMarketplaceView from '../ModelMarketplaceView.vue'
 import { modelIconData } from '@/utils/modelIconData'
-import type { MarketplaceGroup, MarketplaceModelPricing } from '@/types'
+import type { MarketplaceGroup, MarketplaceModelPricing } from '@/api/marketplace.types'
 
+// ModelMarketplaceView.spec.ts checks the mounted public model catalog with
+// deterministic group and price responses. Interactive substitutes preserve
+// filter and clipboard events while real cards verify loading placeholders,
+// modality metadata, protocol tooltips, brand artwork, and expandable price rows.
+
+// Hoisted collaborators isolate public data loading, session initialization,
+// settings access, and clipboard writes so page effects remain directly observable.
 const getMarketplaceModels = vi.hoisted(() => vi.fn())
 const checkAuth = vi.hoisted(() => vi.fn())
 const auth = vi.hoisted(() => ({ isAuthenticated: true }))
@@ -17,15 +24,18 @@ vi.mock('@/api/marketplace', () => ({
 }))
 
 vi.mock('@/composables/useClipboard', () => ({
+  // useClipboard exposes a stable copied flag and the observable copy replacement.
   useClipboard: () => ({ copied: { value: false }, copyToClipboard }),
 }))
 
 vi.mock('@/stores', () => ({
+  // useAuthStore supplies an authenticated regular user and observable session initialization.
   useAuthStore: () => ({
     isAuthenticated: auth.isAuthenticated,
     isAdmin: false,
     checkAuth,
   }),
+  // useAppStore supplies loaded public branding without requiring a real settings store.
   useAppStore: () => ({
     siteName: 'TokenRouter',
     siteLogo: '',
@@ -38,10 +48,12 @@ vi.mock('@/stores', () => ({
 
 vi.mock('@/composables/useTheme', () => ({
   initTheme: vi.fn(),
+  // useTheme holds the dark theme constant while providing an inert toggle collaborator.
   useTheme: () => ({ isDark: { value: true }, toggleTheme: vi.fn() }),
 }))
 
 vi.mock('@/composables/useBalanceDisplay', () => ({
+  // useBalanceDisplay fixes the unit name so price assertions remain deterministic.
   useBalanceDisplay: () => ({
     balanceUnitName: { value: '点' },
   }),
@@ -51,6 +63,7 @@ vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
+    // useI18n provides observable translation arguments for group pricing labels.
     useI18n: () => ({
       t: (key: string, params?: Record<string, string> | number) => {
         if (typeof params === 'number') {
@@ -72,18 +85,23 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// SelectStub renders each option as an actionable button and emits both selected
+// value events expected by the marketplace filters, retaining original option values.
 const SelectStub = defineComponent({
   name: 'TokenSelectStub',
   props: {
+    // Current selected option value.
     modelValue: {
       type: [String, Number, Boolean, null],
       default: null,
     },
+    // Available option records with labels and values; omission produces no selectable buttons.
     options: {
       type: Array,
       default: () => [],
     },
   },
+  // Selection publishes the model value, then the change event with its option record.
   emits: ['update:modelValue', 'change'],
   template: `
     <div class="select-stub">
@@ -100,14 +118,18 @@ const SelectStub = defineComponent({
   `,
 })
 
+// SearchInputStub forwards native input text immediately through the model event
+// so the mounted page updates its filters; debounce timing belongs to the real SearchInput.
 const SearchInputStub = defineComponent({
   name: 'SearchInput',
   props: {
+    // Current search field text.
     modelValue: {
       type: String,
       default: '',
     },
   },
+  // Input publishes the browser field's current text to the page-owned search state.
   emits: ['update:modelValue'],
   template: `
     <input
@@ -118,6 +140,8 @@ const SearchInputStub = defineComponent({
   `,
 })
 
+// tokenPricing includes ordinary and image-input token rates plus a distinct fast
+// image rate, exposing metadata inference and the panel's speed-tier selection.
 const tokenPricing: MarketplaceModelPricing = {
   pricing_mode: 'token',
   price_status: 'priced',
@@ -127,17 +151,22 @@ const tokenPricing: MarketplaceModelPricing = {
   fast_image_input_price_per_token: 0.000006,
 }
 
+// imagePricing supplies one priced image resolution for model-mode filtering and
+// capability fixtures that intentionally override the legacy model-name inference.
 const imagePricing: MarketplaceModelPricing = {
   pricing_mode: 'image',
   price_status: 'priced',
   image_price_1k: 0.5,
 }
 
+// unpricedPricing describes a legacy record without a usable quote so cards can
+// exercise fallback display alongside models with explicit token pricing.
 const unpricedPricing: MarketplaceModelPricing = {
   pricing_mode: 'unknown',
   price_status: 'unpriced',
 }
 
+// marketplaceFixture creates four groups with repeated aliases and one unpriced model.
 function marketplaceFixture(): MarketplaceGroup[] {
   return [
     marketplaceGroup(1, 'Plus', [
@@ -150,6 +179,9 @@ function marketplaceFixture(): MarketplaceGroup[] {
   ]
 }
 
+// marketplaceGroup builds a deterministic public group around the supplied models.
+// Its identifier also supplies order, multiplier, discount ratio, and usage counts,
+// making each group's display values distinct without additional network fixtures.
 function marketplaceGroup(
   id: number,
   name: string,
@@ -178,6 +210,7 @@ function marketplaceGroup(
   }
 }
 
+// marketplaceModel pairs an identifier and display name with supplied public pricing.
 function marketplaceModel(
   id: string,
   displayName: string,
@@ -190,6 +223,9 @@ function marketplaceModel(
   }
 }
 
+// mountMarketplace mounts the real catalog page with inert layout collaborators.
+// Filter substitutes retain user events, while model cards remain real components.
+// The helper drains pending promises before returning the wrapper to its caller.
 async function mountMarketplace() {
   const wrapper = mount(ModelMarketplaceView, {
     global: {
@@ -210,7 +246,9 @@ async function mountMarketplace() {
   return wrapper
 }
 
-// HelpTooltip 通过 Teleport 挂到 body，隐藏时用 v-show（display:none）控制。
+// visibleTooltips selects teleported tooltips whose inline display is not none.
+// The actual HelpTooltip uses v-show for visibility, so this helper follows that
+// convention without claiming to measure browser geometry or overlapping elements.
 function visibleTooltips() {
   return Array.from(document.body.querySelectorAll<HTMLElement>('[role="tooltip"]')).filter(
     (el) => el.style.display !== 'none',
@@ -230,7 +268,11 @@ describe('ModelMarketplaceView', () => {
     copyToClipboard.mockClear()
   })
 
+  // A manually resolved catalog request keeps the page in its loading phase.
+  // Skeletons remain until resolution, then give way to all four group sections.
   it('取数期间保留模型卡片占位，不提前显示空状态', async () => {
+    // The deferred response separates initial loading assertions from populated
+    // rendering without introducing a real request or timing-dependent network delay.
     let resolveModels!: (value: MarketplaceGroup[]) => void
     getMarketplaceModels.mockImplementationOnce(
       () =>
@@ -416,7 +458,7 @@ describe('ModelMarketplaceView', () => {
 
   it('当前分组有折扣时显示最高优惠标签和说明', async () => {
     const fixture = marketplaceFixture()
-    // 两个分组分别覆盖无折扣和未配置官方价的情况。
+    // Ratios at or above one offer no discount; omission supplies no official comparison.
     fixture[1] = { ...fixture[1], official_price_ratio: 1.2 }
     fixture[2] = { ...fixture[2], official_price_ratio: undefined }
     getMarketplaceModels.mockResolvedValue(fixture)
@@ -444,6 +486,8 @@ describe('ModelMarketplaceView', () => {
     expect(sections().text()).toContain('marketplace.maxDiscountOff 60')
   })
 
+  // A priced model combines an omitted zero-price default interval with a paid successor.
+  // Its card summary retains the free amount and both context-range labels.
   it('模型卡片摘要保留免费默认区间', async () => {
     const fixture = marketplaceFixture()
     fixture[0].models[0].pricing = {
@@ -462,29 +506,33 @@ describe('ModelMarketplaceView', () => {
     expect(section.text()).toContain('100+')
   })
 
+  // Loaded model cards expose their identifier copy controls in the mounted page.
+  // Clicking the first control sends that model's exact identifier to the clipboard collaborator.
   it('模型卡片中的模型 ID 支持一键复制', async () => {
     const wrapper = await mountMarketplace()
 
-    // 卡片 ID 行的复制按钮直接复制模型 ID。
+    // The card action copies the model identifier rather than its display label.
     const cardCopyButtons = wrapper.findAll('[data-testid="model-id-copy"]')
     expect(cardCopyButtons.length).toBeGreaterThan(0)
     await cardCopyButtons[0].trigger('click')
     expect(copyToClipboard).toHaveBeenCalledWith('gpt-5.5')
   })
 
+  // Legacy models omit explicit modalities while their prices provide different inference hints.
+  // Cards show text-plus-image input for the priced model and the unpriced text fallback.
   it('模型卡片右上角展示输入输出能力标签', async () => {
     const wrapper = await mountMarketplace()
 
     const sections = wrapper.findAll('[data-testid="marketplace-group-section"]')
     const gptCards = sections[0].findAll('article')
-    // fixture 中 gpt-5.5 定价数据带图片输入价，应展示 文字·图片 -> 文字。
+    // An image-input token price supplies the legacy image-input capability hint.
     expect(
       gptCards[0]
         .get('[data-testid="model-capability-tags"]')
         .findAll('[data-modality]')
         .map((tag) => tag.attributes('data-modality')),
     ).toEqual(['input-text', 'input-image', 'output-text'])
-    // 无定价数据的模型回退为纯文本能力。
+    // The unpriced fixture follows the existing text-only fallback capability path.
     expect(
       gptCards[1]
         .get('[data-testid="model-capability-tags"]')
@@ -493,12 +541,14 @@ describe('ModelMarketplaceView', () => {
     ).toEqual(['input-text', 'output-text'])
   })
 
+  // Explicit server modalities conflict with the legacy inference for an image model.
+  // The displayed capability tags must follow server text input and image output metadata.
   it('能力标签优先使用接口下发的模态元数据', async () => {
     const fixture = marketplaceFixture()
     fixture[0] = {
       ...fixture[0],
       models: [
-        // 本地规则会把 gpt-image-2 识别为 text+image 输入，接口数据应覆盖为纯文字输入。
+        // Explicit text-only input overrides the model-name rule that would also infer image input.
         {
           ...marketplaceModel('gpt-image-2', 'GPT Image 2', imagePricing),
           input_modalities: ['text'],
@@ -519,9 +569,11 @@ describe('ModelMarketplaceView', () => {
     ).toEqual(['input-text', 'output-image'])
   })
 
+  // Two tiered Gemini identifiers receive complete server-supplied audiovisual input metadata.
+  // Each card retains all four input modalities and its declared text output tag.
   it('Gemini Flash 档位展示接口下发的完整音视频输入能力', async () => {
     const fixture = marketplaceFixture()
-    // 档位 ID 保持不变，图标完全采用后端解析的能力元数据。
+    // Tier identifiers stay unchanged while explicit metadata supplies their complete input set.
     fixture[0].models = ['gemini-3.7-flash-tiered', 'gemini-3.8-flash-tiered'].map((id) => ({
       ...marketplaceModel(id, id, imagePricing),
       input_modalities: ['text', 'image', 'audio', 'video'],
@@ -541,6 +593,8 @@ describe('ModelMarketplaceView', () => {
     }
   })
 
+  // A legacy model advertises protocols without a per-protocol attribute map.
+  // Its details tooltip preserves catalog order, endpoint hints, native flags, and the native-protocol legend.
   it('模型信息浮层按目录顺序列出可用协议并标出原生协议，没有属性时也显示入口', async () => {
     getMarketplaceModels.mockResolvedValueOnce([
       marketplaceGroup(1, 'Plus', [
@@ -576,6 +630,8 @@ describe('ModelMarketplaceView', () => {
     expect(chips[0].textContent).toContain('marketplace.protocolNames.anthropic_messages')
   })
 
+  // A group advertises the xAI display brand while using a Grok title.
+  // The header renders the mapped graphical provider icon and omits the fallback-letter element.
   it('xAI 分组展示品牌图形', async () => {
     const fixture = marketplaceFixture()
     fixture[0] = {
@@ -587,7 +643,7 @@ describe('ModelMarketplaceView', () => {
 
     const wrapper = await mountMarketplace()
 
-    // 品牌名 xAI 应映射到现有 Grok SVG，不能退回紫色字母 X。
+    // The xAI alias selects existing Grok artwork instead of the fallback initial.
     const grokGroup = wrapper
       .findAll('[data-testid="marketplace-group-section"]')
       .find((section) => section.get('h2').text() === 'Grok')
@@ -595,7 +651,8 @@ describe('ModelMarketplaceView', () => {
     expect(grokGroup?.find('.provider-icon-fallback').exists()).toBe(false)
   })
 
-  // 分组名和展示品牌都可以提供智谱名称，两个尺寸的图标共用品牌映射。
+  // Group names and explicit display brands exercise the supported Zhipu aliases.
+  // Both icon sizes use the same expected SVG paths and omit fallback artwork.
   it.each([
     ['GLM', ''],
     ['zai', ''],
@@ -625,6 +682,8 @@ describe('ModelMarketplaceView', () => {
     expect(group.text()).toContain('智谱')
   })
 
+  // An image model appears in a group using the shared multiplier display.
+  // The page must omit a separate image-rate label across all rendered group sections.
   it('只展示统一分组倍率', async () => {
     const fixture = marketplaceFixture()
     fixture[0] = {
@@ -644,6 +703,8 @@ describe('ModelMarketplaceView', () => {
     ).not.toContain('marketplace.imageRateMultiplierValue')
   })
 
+  // A model card expands its pricing disclosure and then selects fast mode.
+  // Standard categories appear initially, fast rows replace them, and the disclosure can close again.
   it('模型卡片可展开抽屉式定价面板并切换 fast mode', async () => {
     const wrapper = await mountMarketplace()
 
@@ -653,7 +714,7 @@ describe('ModelMarketplaceView', () => {
     await toggle.trigger('click')
     await nextTick()
 
-    // 面板原地展开，展示完整定价（标准计费行），且 fast mode 切换可用。
+    // The expanded card initially renders its standard input and output price categories.
     const sections = wrapper.findAll('[data-testid="marketplace-group-section"]')
     const firstCard = sections[0].findAll('article')[0]
     expect(firstCard.text()).toContain('marketplace.input')
@@ -664,7 +725,7 @@ describe('ModelMarketplaceView', () => {
     await fastSwitch.findAll('button')[1].trigger('click')
     await nextTick()
 
-    // fast mode 下展示 fast 加价行，标准行隐藏。
+    // Fast selection replaces the standard image-input category with its fast counterpart.
     expect(firstCard.text()).toContain('marketplace.fastImageInput')
     expect(firstCard.text()).not.toContain('marketplace.imageInput')
 
@@ -676,8 +737,8 @@ describe('ModelMarketplaceView', () => {
   })
 })
 
-// Public model cards display the quoted video unit and expose its filter.
-// Selecting video pricing removes token models while retaining free video tiers.
+// Public model cards display a custom video quote alongside a token-priced model.
+// Selecting the video filter retains that video model and removes the token model.
 it('shows and filters custom video prices', async () => {
   getMarketplaceModels.mockResolvedValueOnce([
     marketplaceGroup(1, 'Videos', [

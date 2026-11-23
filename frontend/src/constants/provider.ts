@@ -1,15 +1,26 @@
-/** 额度通知阈值类型，必须与后端 balance_notify_service.go 中的 thresholdType* 常量一致。 */
+// provider.ts defines quota modes and grouped cloud-region choices used by provider
+// forms. Literal values are sent to backend configuration fields, while display labels
+// remain presentation data; the grouping helper converts region groups to disabled
+// headings followed by their selectable entries.
+
+// Quota threshold values match the backend balance notification modes: fixed compares a
+// quantity, while percentage compares a ratio.
 export const QUOTA_THRESHOLD_TYPE_FIXED = 'fixed' as const
 export const QUOTA_THRESHOLD_TYPE_PERCENTAGE = 'percentage' as const
+// QuotaThresholdType limits quota notification inputs to the two supported threshold
+// representations.
 export type QuotaThresholdType =
   typeof QUOTA_THRESHOLD_TYPE_FIXED | typeof QUOTA_THRESHOLD_TYPE_PERCENTAGE
 
-/** 额度重置模式值。 */
+// Quota reset values distinguish rolling intervals from fixed schedules when provider
+// forms serialize their reset configuration.
 export const QUOTA_RESET_MODE_ROLLING = 'rolling' as const
 export const QUOTA_RESET_MODE_FIXED = 'fixed' as const
+// QuotaResetMode represents the supported rolling or fixed quota reset schedule.
 export type QuotaResetMode = typeof QUOTA_RESET_MODE_ROLLING | typeof QUOTA_RESET_MODE_FIXED
 
-/** Service Account 提供商可选的 Vertex AI 区域。 */
+// VERTEX_LOCATION_OPTIONS groups service-account Vertex locations by display region
+// while retaining the location values sent to provider configuration.
 export const VERTEX_LOCATION_OPTIONS = [
   {
     label: 'Common',
@@ -57,7 +68,8 @@ export const VERTEX_LOCATION_OPTIONS = [
   },
 ] as const
 
-/** AWS Bedrock 可选区域。 */
+// BEDROCK_REGION_OPTIONS groups AWS region identifiers for provider form choices while
+// preserving their backend-facing values and display order.
 export const BEDROCK_REGION_OPTIONS = [
   {
     label: 'US',
@@ -105,15 +117,22 @@ export const BEDROCK_REGION_OPTIONS = [
   },
 ] as const
 
+// ProviderSelectGroup represents a named cloud-region group and its readonly selectable
+// entries.
 export type ProviderSelectGroup = {
-  readonly label: string
+  readonly label: string // Visible group or option label.
+  // options retains the supplied readonly region entries, which the flattening helper
+  // shares with its result after each generated group heading.
   readonly options: readonly {
-    readonly value: string | number
-    readonly label: string
+    readonly value: string | number // Backend region option value.
+    readonly label: string // Visible group or option label.
   }[]
 }
 
-// 将 optgroup 数据转换为项目 Select 可识别的分组头与选项。
+// groupedProviderSelectOptions flattens cloud-region groups into disabled headings and
+// their original option records. Heading values use the __group__ prefix and label,
+// while existing options retain their values and reference identity for Select
+// consumers.
 export const groupedProviderSelectOptions = (groups: readonly ProviderSelectGroup[]) => {
   return groups.flatMap((group) => [
     {

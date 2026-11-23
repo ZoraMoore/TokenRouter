@@ -1,42 +1,52 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { UsageLogTiming } from '@/types'
+import type { UsageLogTiming } from '@/api/usage.types'
 import { formatTimingMs, timingBreakdown } from '@/utils/requestTiming'
 
-// RequestTimeline.vue draws one timing record on the request lookup card as an
-// admission equation above a waterfall of ingress-relative offsets. The four
-// admission durations may be added, so they are written as a sum whose total
-// is the slot offset. Offsets all start at gateway ingress and must never be
-// added, so every bar starts at the left edge and ends at its own offset.
+// RequestTimeline.vue draws one request timing record as admission durations followed by
+// ingress-relative event bars. Admission durations can be added, while event offsets share
+// a common start and must remain separate measurements. Only observed offsets produce event
+// rows.
 //
-// The card shows request failure timings, each usage row's performance and
-// each failed attempt's transport stages with this component, so all three
-// share labels, scale rules and colors in both themes. Only recorded offsets
-// get a bar, and the shared breakdown hides stream-only stages of synchronous
-// requests.
+// The supplied total request duration establishes a minimum scale across timelines on the
+// same request card. An event later than that total expands the scale, and a
+// one-millisecond floor prevents division by zero. Bars retain a minimum visible width for
+// early events, while synchronous stream filtering and failed-admission handling are
+// delegated to the shared timing breakdown.
 
+// props supplies persisted observations and an optional whole-request duration used to
+// align the visible timing scale.
 const props = defineProps<{
-  timing: UsageLogTiming // Persisted request timing observations.
-  // Duration is the whole request in milliseconds. When present it adds a
-  // closing total row and becomes the minimum bar scale, so timelines of
-  // one request line up; without it bars scale to the latest offset.
+  timing: UsageLogTiming // persisted request timing observations
+  // duration supplies whole-request milliseconds and establishes the minimum event
+  // bar scale; its total row appears when observed event rows are present.
   duration?: number | null
 }>()
+// The translation binding supplies shared admission, event, and total-duration labels used
+// by the timeline template.
 const { t } = useI18n()
 
-// view splits the record into the admission equation and waterfall rows. Bars
-// keep a sliver for offsets near zero so an early stage still marks its place.
+// view sorts observed event offsets and scales them against the latest observation or
+// supplied request duration. Missing offsets are excluded, while measured zero stays in the
+// ordered event list.
+//
+// The scale has a one-millisecond floor, and every rendered bar has at least half a percent
+// width so early observations remain visible. Admission durations are retained separately
+// in the shared breakdown; only event offsets participate in bar placement, preventing
+// duration sums from being mistaken for request-relative positions.
 const view = computed(() => {
   const breakdown = timingBreakdown(props.timing)
   const events = breakdown.events
     .filter((row) => row.value != null)
     .map((row) => ({ key: row.key, value: row.value ?? 0 }))
     .sort((a, b) => a.value - b.value)
+  // A one-millisecond floor keeps the scale valid when every observed offset is zero.
   const scale = Math.max(props.duration ?? 0, ...events.map((row) => row.value), 1)
   return {
     breakdown,
     scale,
+    // Keep a half-percent sliver so measured early events remain visible.
     rows: events.map((row) => ({ ...row, percent: Math.max((row.value / scale) * 100, 0.5) })),
   }
 })
@@ -44,7 +54,8 @@ const view = computed(() => {
 
 <template>
   <div class="space-y-3 text-xs">
-    <!-- The four durations add up to the slot row of the waterfall below. -->
+    <!-- For successful admission, complete durations sum to slot acquisition. Failed
+         admission ends at request completion; incomplete observations omit the total. -->
     <p
       v-if="view.breakdown.durations.length"
       class="flex flex-wrap items-baseline gap-x-1.5 gap-y-1"

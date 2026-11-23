@@ -5,6 +5,13 @@ import OpsSystemLogTable from '../OpsSystemLogTable.vue'
 import enLocale from '@/i18n/locales/en'
 import zhLocale from '@/i18n/locales/zh'
 
+// OpsSystemLogTable.spec.ts checks host-filter propagation and cleanup rejection
+// feedback in the system log table. API doubles expose list and cleanup
+// payloads, confirmation is controlled in tests, and direct locale assertions
+// verify the Host label in both languages.
+
+// API and notification doubles capture host filtering, cleanup results, and the
+// translated reason reported for rejected cleanup requests.
 const mockListSystemLogs = vi.fn()
 const mockCleanupSystemLogs = vi.fn()
 const mockGetSystemLogSinkHealth = vi.fn()
@@ -36,13 +43,15 @@ vi.mock('vue-i18n', async (importOriginal) => {
   }
 })
 
+// Selector and pagination doubles leave host inputs and action buttons available
+// while isolating unrelated dropdown and paging behavior.
 const SelectStub = defineComponent({
   name: 'SelectControlStub',
   props: {
     modelValue: {
       type: [String, Number],
       default: '',
-    },
+    }, // selected control fixture value
   },
   emits: ['update:modelValue'],
   template: '<div class="select-stub" />',
@@ -53,6 +62,8 @@ const PaginationStub = defineComponent({
   template: '<div class="pagination-stub" />',
 })
 
+// Runtime and sink fixtures let initial component reads settle while host and
+// cleanup assertions focus on their own request fields.
 const runtimeConfig = {
   level: 'info',
   enable_sampling: false,
@@ -96,6 +107,9 @@ describe('OpsSystemLogTable host support', () => {
     mockGetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
   })
 
+  // A host value is displayed and a different host is entered with surrounding
+  // spaces. Both list and confirmed cleanup requests must carry the trimmed
+  // selected host.
   it('renders the host and sends it with list and cleanup filters', async () => {
     const wrapper = mount(OpsSystemLogTable, {
       global: {
@@ -136,6 +150,9 @@ describe('OpsSystemLogTable host support', () => {
     )
   })
 
+  // The server rejects cleanup because no filtering condition was supplied. The
+  // table must report the translated missing-filter reason through the
+  // application error notification callback.
   it('shows the localized reason when cleanup has no filter condition', async () => {
     mockCleanupSystemLogs.mockRejectedValueOnce({
       reason: 'OPS_SYSTEM_LOG_CLEANUP_FILTER_REQUIRED',
@@ -161,6 +178,9 @@ describe('OpsSystemLogTable host support', () => {
     expect(mockShowError).toHaveBeenCalledWith('admin.ops.systemLogs.cleanupFilterRequired')
   })
 
+  // Both shipped language catalogs are inspected for the system-log host label.
+  // Each must provide the same Host wording at the exact key used by the
+  // component.
   it.each([
     ['zh', zhLocale],
     ['en', enLocale],

@@ -1,10 +1,24 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
-import { flushPromises, mount, DOMWrapper } from '@vue/test-utils'
+import { flushPromises, mount, DOMWrapper, enableAutoUnmount } from '@vue/test-utils'
 
 import SettingsView from '../SettingsView.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 
+// SettingsView.spec.ts exercises settings editing through mounted page controls and
+// observes API requests and store refreshes. The suite covers independent save
+// targets, provider mutations, tab drafts, authentication prompts, and resource
+// cleanup through the page's rendered controls and emitted component events.
+//
+// Input stubs retain typed select values and forward checkbox changes, while the
+// page owns validation, dirty snapshots, and persistence. Deferred API promises
+// expose requests started before their dependencies finish. Failure scenarios
+// distinguish saved bulk fields from pending search drafts, and fake intervals
+// exercise polling cleanup while normal animation timers continue to run. Each
+// mounted page is unmounted after its scenario to release component resources.
+
+// Hoisted API and notification spies expose persisted values and completion order
+// while each scenario supplies the server responses required by its controls.
 const {
   getSettings,
   getCreativeModelCandidates,
@@ -110,7 +124,8 @@ const {
   }),
 }))
 
-// 使用 Vue ref，使模板取得语言字符串。
+// localeRef supplies the reactive locale consumed by settings computed labels and
+// resets to Chinese before payment scenarios that inspect translated field text.
 const localeRef = await vi.hoisted(async () => {
   const { ref } = await import('vue')
   return ref('zh-CN')
@@ -168,6 +183,7 @@ vi.mock('@/api/marketplace', () => ({
 }))
 
 vi.mock('@/stores', () => ({
+  // useAppStore exposes notification and public settings spies to the mounted page.
   useAppStore: () => ({
     showError,
     showSuccess,
@@ -178,22 +194,26 @@ vi.mock('@/stores', () => ({
 }))
 
 vi.mock('@/stores/adminSettings', () => ({
+  // useAdminSettingsStore exposes the cached admin settings refresh spy for assertions.
   useAdminSettingsStore: () => ({
     fetch: adminSettingsFetch,
   }),
 }))
 
 vi.mock('@/composables/useClipboard', () => ({
+  // useClipboard supplies an inert copy action for settings link controls.
   useClipboard: () => ({
     copyToClipboard: vi.fn(),
   }),
 }))
 
 vi.mock('@/utils/apiError', () => ({
+  // extractApiErrorMessage returns the stable message expected by persistence failure assertions.
   extractApiErrorMessage: () => 'error',
 }))
 
 vi.mock('@/composables/useBalanceDisplay', () => ({
+  // useBalanceDisplay supplies USD labels and fixed decimal formatting for payment controls.
   useBalanceDisplay: () => ({
     balanceUnitName: { value: 'USD' },
     balanceUnitSymbol: { value: '$' },
@@ -201,12 +221,19 @@ vi.mock('@/composables/useBalanceDisplay', () => ({
     usdUnitSymbol: '$',
     balanceIconSvg: { value: '' },
     hasCustomBalanceIcon: { value: false },
+    // formatBalanceAmount displays numeric balances with two decimal places for assertions.
+    // Null and undefined values display as zero dollars, matching the balance
+    // labels needed by settings fields in this fixture.
     formatBalanceAmount: (value: number | null | undefined) => `$${Number(value ?? 0).toFixed(2)}`,
+    // formatUsdAmount displays USD amounts with two decimal places for assertions.
+    // Null and undefined inputs display as zero dollars, keeping empty test
+    // responses usable by payment hints that request currency formatting.
     formatUsdAmount: (value: number | null | undefined) => `$${Number(value ?? 0).toFixed(2)}`,
   }),
 }))
 
 vi.mock('vue-router', () => ({
+  // useRoute supplies an empty route so the page selects its default tab.
   useRoute: () => ({ query: {}, hash: '' }),
 }))
 
@@ -413,7 +440,13 @@ vi.mock('vue-i18n', async () => {
   }
   return {
     ...actual,
+    // useI18n exposes the shared test locale and selected translated messages.
+    // Messages outside the fixture remain their keys, allowing control queries
+    // to identify labels whose translations are irrelevant to each scenario.
     useI18n: () => ({
+      // t resolves fixture messages and interpolates provided parameters for labels.
+      // Unknown keys remain readable selectors, and missing parameters retain their
+      // brace placeholder so incomplete fixture data stays visible in rendered text.
       t: (key: string, params?: Record<string, string>) =>
         (translations[key] ?? key).replace(
           /\{(\w+)\}/g,
@@ -424,24 +457,32 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// AppLayoutStub renders settings content directly so page controls remain available
+// to wrapper queries while application navigation is excluded from this fixture.
 const AppLayoutStub = { template: '<div><slot /></div>' }
+// ToggleStub renders controlled checkboxes and forwards attributes needed by the
+// page tests to locate fields and observe disabled or checked state.
 const ToggleStub = defineComponent({
   props: {
     modelValue: {
+      // Current controlled input value.
       type: Boolean,
       default: false,
     },
     size: {
+      // Requested toggle display size.
       type: String,
       default: 'md',
     },
     disabled: {
+      // Whether interaction is disabled.
       type: Boolean,
       default: false,
     },
   },
-  emits: ['update:modelValue'],
+  emits: ['update:modelValue'], // Controlled checkbox model updates.
   inheritAttrs: false,
+  // setup binds page attributes and checkbox changes to the settings model.
   setup(props, { attrs, emit }) {
     return () =>
       h('input', {
@@ -451,6 +492,7 @@ const ToggleStub = defineComponent({
         'data-testid': attrs['data-testid'],
         checked: props.modelValue,
         disabled: props.disabled,
+        // onChange forwards the checkbox state through the controlled input event.
         onChange: (event: Event) => {
           emit('update:modelValue', (event.target as HTMLInputElement).checked)
         },
@@ -458,29 +500,44 @@ const ToggleStub = defineComponent({
   },
 })
 
+// SelectStub exposes native selection events while retaining the configured option
+// values that settings models expect, including booleans, numbers, and null values.
 const SelectStub = defineComponent({
   props: {
     modelValue: {
+      // Current controlled input value.
       type: [String, Number, Boolean, null],
       default: '',
     },
     options: {
+      // Available typed selection entries.
       type: Array,
       default: () => [],
     },
     placeholder: {
+      // Empty field display hint.
       type: String,
       default: '',
     },
   },
-  emits: ['update:modelValue', 'change'],
+  emits: ['update:modelValue', 'change'], // Selected value and option notifications.
+  // setup renders configured options and forwards typed selection values to callers.
   setup(props, { emit }) {
+    // onChange translates a native selection into the option value expected by
+    // settings. Native select elements expose string values, while settings
+    // options can carry numbers, booleans, or null, so matching against the
+    // configured options recovers their value types. The selected option and its
+    // value are emitted together through change after the model update. An
+    // unmatched selection emits the native string and a null option, allowing
+    // callers to recognize the absent configured entry.
     const onChange = (event: Event) => {
       const target = event.target as HTMLSelectElement
       const option =
         (props.options as Array<Record<string, unknown>>).find(
           (item) => String(item.value ?? '') === target.value,
         ) ?? null
+      // Matching uses the string representation rendered by the native options;
+      // an unmatched value remains available to the receiving change listener.
       const value = option ? (option.value as string | number | boolean | null) : target.value
       emit('update:modelValue', value)
       emit('change', value, option)
@@ -509,25 +566,32 @@ const SelectStub = defineComponent({
   },
 })
 
+// ImageUploadStub exposes translated labels and the current image value as
+// attributes so settings bindings can be inspected without uploading a file.
 const ImageUploadStub = defineComponent({
   props: {
     modelValue: {
+      // Current controlled input value.
       type: String,
       default: '',
     },
     uploadLabel: {
+      // Translated upload action label.
       type: String,
       default: '',
     },
     removeLabel: {
+      // Translated removal action label.
       type: String,
       default: '',
     },
     placeholder: {
+      // Empty field display hint.
       type: String,
       default: '',
     },
   },
+  // setup exposes the image value and translated labels for attribute assertions.
   setup(props) {
     return () =>
       h('div', {
@@ -540,6 +604,8 @@ const ImageUploadStub = defineComponent({
   },
 })
 
+// baseSettingsResponse supplies persisted settings used by the mounted page tests.
+// Individual scenarios override fields to exercise their loading and saving rules.
 const baseSettingsResponse = {
   registration_enabled: true,
   email_verify_enabled: false,
@@ -726,6 +792,9 @@ const baseSettingsResponse = {
   provider_quota_notify_emails: [],
 }
 
+// mountView renders the settings page with input and peripheral component stubs.
+// Tests await initial API promises before editing, and automatic teardown unmounts
+// the page after each scenario to release its listeners and polling intervals.
 function mountView() {
   return mount(SettingsView, {
     global: {
@@ -750,6 +819,9 @@ function mountView() {
   })
 }
 
+// openPaymentTab reveals payment provider and checkout settings.
+// Call after the page loads; it waits for pending promises so controls and
+// dependent components are ready for the next interaction.
 async function openPaymentTab(wrapper: ReturnType<typeof mountView>) {
   const paymentTabButton = wrapper
     .findAll('button')
@@ -760,6 +832,9 @@ async function openPaymentTab(wrapper: ReturnType<typeof mountView>) {
   await flushPromises()
 }
 
+// openSecurityTab reveals security and identity provider settings.
+// Call after the page loads; it waits for pending promises so controls and
+// dependent components are ready for the next interaction.
 async function openSecurityTab(wrapper: ReturnType<typeof mountView>) {
   const securityTabButton = wrapper
     .findAll('button')
@@ -770,13 +845,18 @@ async function openSecurityTab(wrapper: ReturnType<typeof mountView>) {
   await flushPromises()
 }
 
-// 通过吸底保存条保存：先确认保存条已出现，再提交表单。
+// saveFromSaveBar submits a form that already has unsaved settings.
+// It asserts the save bar exists before submission and waits for asynchronous
+// persistence so callers can inspect completed API calls and notifications.
 async function saveFromSaveBar(wrapper: ReturnType<typeof mountView>) {
   expect(wrapper.find('[data-testid="settings-save-bar"]').exists()).toBe(true)
   await wrapper.find('form').trigger('submit.prevent')
   await flushPromises()
 }
 
+// openGatewayTab reveals gateway controls and their platform navigation.
+// Call after the page loads; it waits for pending promises so controls and
+// dependent components are ready for the next interaction.
 async function openGatewayTab(wrapper: ReturnType<typeof mountView>) {
   const gatewayTabButton = wrapper
     .findAll('button')
@@ -787,6 +867,9 @@ async function openGatewayTab(wrapper: ReturnType<typeof mountView>) {
   await flushPromises()
 }
 
+// openGatewaySection activates the requested gateway platform and waits for updates.
+// Open the gateway tab first so its section navigation is mounted before
+// selecting a card for editing or checking visibility.
 async function openGatewaySection(
   wrapper: ReturnType<typeof mountView>,
   section: 'general' | 'anthropic' | 'openai' | 'grok' | 'antigravity' | 'ollamaCloud',
@@ -795,6 +878,9 @@ async function openGatewaySection(
   await flushPromises()
 }
 
+// openUsersTab reveals user defaults and authentication source settings.
+// Call after the page loads; it waits for pending promises so controls and
+// dependent components are ready for the next interaction.
 async function openUsersTab(wrapper: ReturnType<typeof mountView>) {
   const usersTabButton = wrapper
     .findAll('button')
@@ -804,6 +890,10 @@ async function openUsersTab(wrapper: ReturnType<typeof mountView>) {
   await usersTabButton?.trigger('click')
   await flushPromises()
 }
+
+// Automatic unmount runs after every scenario, including direct mounts used by
+// provider fixtures, so page listeners and mounted child resources are released.
+enableAutoUnmount(afterEach)
 
 describe('admin SettingsView payment visible method controls', () => {
   beforeEach(() => {
@@ -917,6 +1007,334 @@ describe('admin SettingsView payment visible method controls', () => {
     adminSettingsFetch.mockResolvedValue(undefined)
   })
 
+  // Saving a dirty bulk field crosses four asynchronous persistence and refresh
+  // steps. Each dependent request waits until its preceding promise completes, and
+  // independent targets save in registration order despite edits in reverse order.
+  it('awaits bulk, web search, public settings, and admin settings in order', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await openSecurityTab(wrapper)
+    await wrapper.get('[data-testid="panel-rate-limit-user-rpm"]').setValue(120)
+    await openGatewayTab(wrapper)
+    await wrapper.get('input#rate-limit-429-cooldown-seconds').setValue(9)
+    await openSecurityTab(wrapper)
+    await wrapper.get('[data-testid="user-email-change-setting"] input').setValue(true)
+    updatePanelRateLimitSettings.mockClear()
+    updateRateLimit429CooldownSettings.mockClear()
+    fetchPublicSettings.mockClear()
+    adminSettingsFetch.mockClear()
+
+    // Keep each stage pending so a parallelized save would expose the next
+    // request too early, even if mock invocation ordering happened to match.
+    let finishBulk!: (value: unknown) => void
+    let finishSearch!: (value: unknown) => void
+    let finishPublic!: () => void
+    updateSettings.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishBulk = resolve
+        }),
+    )
+    updateWebSearchEmulationConfig.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSearch = resolve
+        }),
+    )
+    fetchPublicSettings.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishPublic = resolve
+        }),
+    )
+
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(updateWebSearchEmulationConfig).not.toHaveBeenCalled()
+    expect(fetchPublicSettings).not.toHaveBeenCalled()
+    expect(adminSettingsFetch).not.toHaveBeenCalled()
+
+    finishBulk({ ...baseSettingsResponse, user_email_change_enabled: true })
+    await flushPromises()
+    expect(updateWebSearchEmulationConfig).toHaveBeenCalledTimes(1)
+    expect(fetchPublicSettings).not.toHaveBeenCalled()
+    expect(adminSettingsFetch).not.toHaveBeenCalled()
+
+    finishSearch({ enabled: false, providers: [] })
+    await flushPromises()
+    expect(fetchPublicSettings).toHaveBeenCalledWith(true)
+    expect(adminSettingsFetch).not.toHaveBeenCalled()
+
+    finishPublic()
+    await flushPromises()
+    expect(adminSettingsFetch).toHaveBeenCalledWith(true)
+    expect(updateRateLimit429CooldownSettings).toHaveBeenCalledWith({
+      enabled: true,
+      cooldown_seconds: 9,
+    })
+    expect(updatePanelRateLimitSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ user_rpm: 120 }),
+    )
+    expect(adminSettingsFetch.mock.invocationCallOrder[0]).toBeLessThan(
+      updateRateLimit429CooldownSettings.mock.invocationCallOrder[0]!,
+    )
+    expect(updateRateLimit429CooldownSettings.mock.invocationCallOrder[0]).toBeLessThan(
+      updatePanelRateLimitSettings.mock.invocationCallOrder[0]!,
+    )
+    expect(showSuccess).toHaveBeenCalledWith('admin.settings.settingsSaved')
+    expect(wrapper.get('[data-testid="settings-save-bar"]').attributes('inert')).toBeDefined()
+  })
+
+  // Bulk persistence can succeed while the separate search request fails.
+  // Reverting the search draft clears dirty state, and retrying omits saved secrets.
+  it('marks bulk clean after partial success and retains the failed search draft', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await openSecurityTab(wrapper)
+    await wrapper.get('[data-testid="wechat-connect-mp-app-secret"]').setValue('replacement-secret')
+    await openGatewayTab(wrapper)
+    await openGatewaySection(wrapper, 'anthropic')
+    await wrapper.get('input#web-search-emulation-enabled').setValue(true)
+    updateWebSearchEmulationConfig.mockRejectedValueOnce(new Error('search unavailable'))
+    fetchPublicSettings.mockClear()
+    adminSettingsFetch.mockClear()
+    showError.mockClear()
+    showSuccess.mockClear()
+
+    await saveFromSaveBar(wrapper)
+    expect(updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ wechat_connect_mp_app_secret: 'replacement-secret' }),
+    )
+    expect(updateWebSearchEmulationConfig).toHaveBeenCalledWith({ enabled: true, providers: [] })
+    expect(fetchPublicSettings).toHaveBeenCalledWith(true)
+    expect(adminSettingsFetch).toHaveBeenCalledWith(true)
+    expect(showError).toHaveBeenCalledWith('error')
+    expect(showSuccess).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="settings-save-bar"]').attributes('inert')).toBeUndefined()
+    expect(
+      (wrapper.get('[data-testid="wechat-connect-mp-app-secret"]').element as HTMLInputElement)
+        .value,
+    ).toBe('')
+
+    // Returning search to its loaded value isolates the bulk snapshot: a dirty
+    // bulk snapshot would keep the save bar active after this reversal.
+    await wrapper.get('input#web-search-emulation-enabled').setValue(false)
+    expect(wrapper.get('[data-testid="settings-save-bar"]').attributes('inert')).toBeDefined()
+    await wrapper.get('input#web-search-emulation-enabled').setValue(true)
+    await saveFromSaveBar(wrapper)
+    expect(updateSettings).toHaveBeenCalledTimes(2)
+    expect(updateSettings.mock.calls[1]?.[0].wechat_connect_mp_app_secret).toBeUndefined()
+    expect(JSON.parse(JSON.stringify(updateSettings.mock.calls[1]?.[0]))).not.toHaveProperty(
+      'wechat_connect_mp_app_secret',
+    )
+    expect(updateWebSearchEmulationConfig).toHaveBeenCalledTimes(2)
+    expect(showSuccess).toHaveBeenCalledWith('admin.settings.settingsSaved')
+    expect(wrapper.get('[data-testid="settings-save-bar"]').attributes('inert')).toBeDefined()
+  })
+
+  // A failed bulk target and an edited panel rate limit share one submission.
+  // The panel still saves, and the next submission retries the remaining target.
+  it('continues later dirty targets after bulk failure and retries only pending targets', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await openSecurityTab(wrapper)
+    await wrapper.get('[data-testid="user-email-change-setting"] input').setValue(true)
+    await wrapper.get('[data-testid="panel-rate-limit-user-rpm"]').setValue(120)
+    updateSettings.mockRejectedValueOnce(new Error('bulk unavailable'))
+    updatePanelRateLimitSettings.mockClear()
+    fetchPublicSettings.mockClear()
+    adminSettingsFetch.mockClear()
+    showSuccess.mockClear()
+
+    await saveFromSaveBar(wrapper)
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(updatePanelRateLimitSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ user_rpm: 120 }),
+    )
+    expect(updateSettings.mock.invocationCallOrder[0]).toBeLessThan(
+      updatePanelRateLimitSettings.mock.invocationCallOrder[0]!,
+    )
+    expect(updateWebSearchEmulationConfig).not.toHaveBeenCalled()
+    expect(fetchPublicSettings).not.toHaveBeenCalled()
+    expect(adminSettingsFetch).not.toHaveBeenCalled()
+    expect(showSuccess).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="settings-save-bar"]').attributes('inert')).toBeUndefined()
+
+    await saveFromSaveBar(wrapper)
+    expect(updateSettings).toHaveBeenCalledTimes(2)
+    expect(updatePanelRateLimitSettings).toHaveBeenCalledTimes(1)
+    expect(showSuccess).toHaveBeenCalledWith('admin.settings.settingsSaved')
+    expect(wrapper.get('[data-testid="settings-save-bar"]').attributes('inert')).toBeDefined()
+  })
+
+  // Pressing Enter can submit a settings form whose snapshots are already clean.
+  // That submission still persists bulk and search settings and refreshes both stores.
+  it('saves bulk settings for a clean form submission', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="settings-save-bar"]').exists()).toBe(false)
+    updatePanelRateLimitSettings.mockClear()
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(updateWebSearchEmulationConfig).toHaveBeenCalledTimes(1)
+    expect(fetchPublicSettings).toHaveBeenCalledWith(true)
+    expect(adminSettingsFetch).toHaveBeenCalledWith(true)
+    expect(updatePanelRateLimitSettings).not.toHaveBeenCalled()
+  })
+
+  // Security and gateway drafts occupy panels that remain mounted across tabs.
+  // Switching away and back keeps the same inputs and submits both edited values.
+  it('retains security and gateway drafts across tab changes', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await openSecurityTab(wrapper)
+    const appId = wrapper.get('[data-testid="wechat-connect-mp-app-id"]')
+    await appId.setValue('draft-app-id')
+    await openGatewayTab(wrapper)
+    await openGatewaySection(wrapper, 'anthropic')
+    const search = wrapper.get('input#web-search-emulation-enabled')
+    await search.setValue(true)
+    expect(appId.isVisible()).toBe(false)
+    await openPaymentTab(wrapper)
+    expect(search.isVisible()).toBe(false)
+    await openSecurityTab(wrapper)
+    expect(wrapper.get('[data-testid="wechat-connect-mp-app-id"]').element).toBe(appId.element)
+    expect((appId.element as HTMLInputElement).value).toBe('draft-app-id')
+    await openGatewayTab(wrapper)
+    expect(wrapper.get('input#web-search-emulation-enabled').element).toBe(search.element)
+    expect((search.element as HTMLInputElement).checked).toBe(true)
+    await saveFromSaveBar(wrapper)
+    expect(updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ wechat_connect_mp_app_id: 'draft-app-id' }),
+    )
+    expect(updateWebSearchEmulationConfig).toHaveBeenCalledWith({ enabled: true, providers: [] })
+  })
+
+  // The server requests step-up verification while a dirty form is saving.
+  // Cancelling the displayed prompt leaves the draft editable and performs no retry.
+  it('keeps drafts dirty and suppresses errors after step-up cancellation', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await openSecurityTab(wrapper)
+    await wrapper.get('[data-testid="user-email-change-setting"] input').setValue(true)
+    updateSettings.mockRejectedValueOnce({ reason: 'STEP_UP_REQUIRED' })
+    showError.mockClear()
+    showSuccess.mockClear()
+    fetchPublicSettings.mockClear()
+    adminSettingsFetch.mockClear()
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.text()).toContain('stepUp.title')
+    await dialog
+      .findAll('button')
+      .find((button) => button.text() === 'common.cancel')!
+      .trigger('click')
+    await flushPromises()
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(updateWebSearchEmulationConfig).not.toHaveBeenCalled()
+    expect(fetchPublicSettings).not.toHaveBeenCalled()
+    expect(adminSettingsFetch).not.toHaveBeenCalled()
+    expect(showError).not.toHaveBeenCalled()
+    expect(showSuccess).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="settings-save-bar"]').attributes('inert')).toBeUndefined()
+    expect(
+      wrapper.get('[data-testid="settings-save-bar"] button[type="submit"]').attributes('disabled'),
+    ).toBeUndefined()
+  })
+
+  // Feature status refresh runs while the features tab is active.
+  // Leaving the tab stops requests, revisiting resumes them, and unmount stops polling.
+  it('cleans up creative status polling on tab changes and unmount', async () => {
+    // Fake interval scheduling alone leaves animation and promise helpers on
+    // their normal clocks while exposing the page's five-second polling cadence.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const wrapper = mountView()
+    try {
+      await flushPromises()
+      getCreativeWorkerStatus.mockClear()
+      const featuresTab = wrapper
+        .findAll('button')
+        .find((button) => button.text().includes('admin.settings.tabs.features'))!
+      await featuresTab.trigger('click')
+      await flushPromises()
+      expect(getCreativeWorkerStatus).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(getCreativeWorkerStatus).toHaveBeenCalledTimes(2)
+      await openSecurityTab(wrapper)
+      await vi.advanceTimersByTimeAsync(10000)
+      expect(getCreativeWorkerStatus).toHaveBeenCalledTimes(2)
+      await featuresTab.trigger('click')
+      await flushPromises()
+      expect(getCreativeWorkerStatus).toHaveBeenCalledTimes(3)
+      wrapper.unmount()
+      await vi.advanceTimersByTimeAsync(10000)
+      expect(getCreativeWorkerStatus).toHaveBeenCalledTimes(3)
+    } finally {
+      // Unmount before restoring interval functions so the page can cancel any
+      // scheduled handle even when an assertion interrupts the polling scenario.
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  // Provider creation is submitted from its dialog before the page save bar.
+  // Completion reloads providers and immediately persists the currently loaded bulk settings.
+  it('creates a payment provider and reloads it before automatically saving settings', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await openPaymentTab(wrapper)
+    getProviders.mockClear()
+    const payload = { provider_key: 'easypay', name: 'New provider', enabled: false, config: {} }
+    createProvider.mockResolvedValue({ data: { id: 71, ...payload } })
+    wrapper.getComponent({ name: 'PaymentProviderDialog' }).vm.$emit('save', payload)
+    await flushPromises()
+    expect(createProvider).toHaveBeenCalledWith(payload)
+    expect(getProviders).toHaveBeenCalledTimes(1)
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(updateWebSearchEmulationConfig).toHaveBeenCalledTimes(1)
+    expect(createProvider.mock.invocationCallOrder[0]).toBeLessThan(
+      getProviders.mock.invocationCallOrder[0]!,
+    )
+    expect(getProviders.mock.invocationCallOrder[0]).toBeLessThan(
+      updateSettings.mock.invocationCallOrder[0]!,
+    )
+  })
+
+  // Deleting a payment provider requires confirmation from the page dialog.
+  // The confirmed mutation reloads providers immediately while an unrelated settings draft stays pending.
+  it('deletes payment providers immediately while preserving an unrelated settings draft', async () => {
+    const provider = {
+      id: 71,
+      provider_key: 'easypay',
+      name: 'Old provider',
+      enabled: false,
+      supported_types: [],
+    }
+    getProviders.mockResolvedValue({ data: [provider] })
+    deleteProvider.mockResolvedValue(undefined)
+    const wrapper = mountView()
+    await flushPromises()
+    await openSecurityTab(wrapper)
+    await wrapper.get('[data-testid="user-email-change-setting"] input').setValue(true)
+    await openPaymentTab(wrapper)
+    getProviders.mockClear()
+    wrapper.getComponent({ name: 'PaymentProviderList' }).vm.$emit('delete', provider)
+    await flushPromises()
+    expect(deleteProvider).not.toHaveBeenCalled()
+    wrapper.getComponent({ name: 'ConfirmDialog' }).vm.$emit('confirm')
+    await flushPromises()
+    expect(deleteProvider).toHaveBeenCalledWith(71)
+    expect(getProviders).toHaveBeenCalledTimes(1)
+    expect(updateSettings).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="settings-save-bar"]').attributes('inert')).toBeUndefined()
+  })
+
+  // Search testing starts with its result dialog closed. Opening, executing,
+  // closing, and reopening the dialog checks Teleport rendering, request
+  // payloads, and stale result cleanup.
   it('搜索测试默认隐藏，点击测试后以弹窗展示并可关闭', async () => {
     getWebSearchEmulationConfig.mockResolvedValue({ enabled: true, providers: [] })
     testWebSearchEmulation.mockReset()
@@ -929,7 +1347,8 @@ describe('admin SettingsView payment visible method controls', () => {
     try {
       await flushPromises()
       await openGatewayTab(wrapper)
-      // 挂载 BaseDialog 检查组件注册与 Teleport 位置。
+      // The mounted dialog renders into document.body, so these queries check
+      // registration and the Teleport destination used by the search result form.
       expect(wrapper.findComponent(BaseDialog).exists()).toBe(true)
       expect(wrapper.find('basedialog').exists()).toBe(false)
       expect(wrapper.find(querySelector).exists()).toBe(false)
@@ -983,6 +1402,9 @@ describe('admin SettingsView payment visible method controls', () => {
     }
   })
 
+  // An administrator edits the independent panel rate limit form. Saving submits
+  // its configured limits through the dedicated endpoint and reports successful
+  // completion through the page.
   it('renders panel rate limit card and saves settings', async () => {
     getPanelRateLimitSettings.mockClear()
     updatePanelRateLimitSettings.mockClear()
@@ -1015,11 +1437,15 @@ describe('admin SettingsView payment visible method controls', () => {
       exempt_admin: true,
       public_ip_rpm: 300,
     })
-    // 只修改了面板限流时，全局设置不重复提交。
+    // The panel target owns this edit, so saving it leaves the bulk request
+    // untouched and still reports completion through the shared save bar.
     expect(updateSettings).not.toHaveBeenCalled()
     expect(showSuccess).toHaveBeenCalled()
   })
 
+  // Usage ranking loads with its sorting metric hidden in the stored visibility
+  // flags. Saving makes the selected metric visible while retaining the other
+  // display choices.
   it('renders and submits usage ranking controls with the selected metric kept visible', async () => {
     getSettings.mockResolvedValue({
       ...baseSettingsResponse,
@@ -1051,6 +1477,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // Google One Tap loads with OAuth enabled and a configured client identifier.
+  // The page displays the browser origin and submits both switches with that
+  // identifier.
   it('loads and saves Google One Tap settings with the current browser origin', async () => {
     getSettings.mockResolvedValue({
       ...baseSettingsResponse,
@@ -1079,6 +1508,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // The payment page receives persisted fields for retired visible-method
+  // selectors. Its rendered controls omit those selectors so administrators use
+  // the active provider configuration interface.
   it('does not render legacy visible payment method controls', async () => {
     const wrapper = mountView()
 
@@ -1089,6 +1521,9 @@ describe('admin SettingsView payment visible method controls', () => {
     expect(wrapper.text()).not.toContain('支付来源')
   })
 
+  // An administrator enables captcha and switches from Turnstile to Tencent.
+  // Saving includes Tencent credentials and its default region while disabling
+  // the competing captcha providers.
   it('人机验证切换到腾讯天御并保存四项配置', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -1096,7 +1531,8 @@ describe('admin SettingsView payment visible method controls', () => {
 
     const masterToggle = wrapper.get('[data-testid="captcha-enabled-toggle"]')
     await masterToggle.setValue(true)
-    // 默认选中 Turnstile
+    // Enabling the master switch selects Turnstile when every provider starts
+    // disabled, which determines the fields shown before choosing Tencent.
     expect(wrapper.text()).toContain('admin.settings.turnstile.siteKey')
 
     await wrapper.get('[data-testid="captcha-provider-tencent"]').trigger('click')
@@ -1135,6 +1571,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // Tencent captcha offers a separate international region with different
+  // console links. Selecting that region updates the displayed links and
+  // persists the chosen region identifier.
   it('腾讯天御切换到国际站后保存站点并更新控制台入口', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -1164,6 +1603,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // An administrator chooses Aliyun captcha and supplies its required
+  // configuration fields. The bulk request includes those values and enables
+  // Aliyun while disabling competing providers.
   it('人机验证切换到阿里云并保存配置', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -1204,6 +1646,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // Tencent captcha is enabled in the loaded settings response. Turning off the
+  // master captcha switch submits disabled flags for every supported captcha
+  // provider together.
   it('关闭人机验证总开关会同时关闭所有服务商', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -1219,7 +1664,8 @@ describe('admin SettingsView payment visible method controls', () => {
 
     const masterToggle = wrapper.get('[data-testid="captcha-enabled-toggle"]')
     expect((masterToggle.element as HTMLInputElement).checked).toBe(true)
-    // 加载后选中项跟随已启用的服务商
+    // Persisted Tencent enablement selects its fields when loading, allowing the
+    // master switch to disable the provider that was actually configured.
     expect(wrapper.text()).toContain('admin.settings.tencentCaptcha.appId')
 
     await masterToggle.setValue(false)
@@ -1234,6 +1680,9 @@ describe('admin SettingsView payment visible method controls', () => {
       }),
     )
   })
+  // Forwarded client IP headers load with mixed casing and a disabled trust
+  // switch. Editing normalizes names, rejects invalid input, removes duplicates,
+  // and saves the remaining headers.
   it('loads, edits, validates, and saves forwarded client-IP headers', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -1292,6 +1741,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // The payment tab exposes a link to its configuration instructions. Its
+  // rendered anchor points to the maintained repository guide so operators reach
+  // the intended documentation.
   it('links payment guidance to the maintained TokenRouter guide', async () => {
     const wrapper = mountView()
 
@@ -1306,6 +1758,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // Loaded payment settings include retired visible-method source and enablement
+  // fields. Submitting the form omits all four fields from the current bulk
+  // settings update request.
   it('does not submit legacy visible payment method settings', async () => {
     const wrapper = mountView()
 
@@ -1322,6 +1777,9 @@ describe('admin SettingsView payment visible method controls', () => {
     expect(payload).not.toHaveProperty('payment_visible_method_wxpay_enabled')
   })
 
+  // An administrator enables Stripe fees and edits fixed and percentage amounts.
+  // Saving retains the selected method and sends both numeric amounts in its fee
+  // configuration.
   it('submits per-method payment fee settings', async () => {
     const wrapper = mountView()
 
@@ -1364,6 +1822,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // Administrator recharge affiliate rebates are enabled in the persisted
+  // settings response. Submitting the loaded form includes that switch in the
+  // bulk settings update payload.
   it('submits the admin recharge affiliate rebate setting', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -1385,6 +1846,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // Anthropic one-hour cache TTL injection loads as enabled from the server. A
+  // form submission retains that enabled value in the outgoing gateway settings
+  // payload.
   it('submits Anthropic cache TTL injection gateway setting', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -1405,6 +1869,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // Message cache-control rewriting loads as enabled in the persisted settings
+  // response. Submitting the loaded form includes that switch in the bulk
+  // gateway settings payload.
   it('submits message cache_control rewrite gateway setting', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -1425,6 +1892,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // An OpenAI Fast policy rule restricts its scope to configured user
+  // identifiers. Saving the loaded rule keeps both identifiers in the outgoing
+  // policy settings payload.
   it('preserves OpenAI Fast policy user IDs when saving', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -1461,6 +1931,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // Claude OAuth prompt settings load with surrounding whitespace and injection
+  // disabled. Saving trims prompt text and JSON text while retaining the
+  // disabled injection switch.
   it('submits Claude OAuth system prompt gateway settings', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -1485,6 +1958,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // OpenAI quota thresholds arrive as fractions in persisted settings. The
+  // controls display percentages and convert edited percentage values back into
+  // fractions when submitting settings.
   it('renders and submits OpenAI quota auto-pause gateway settings', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -1519,6 +1995,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // An Antigravity user agent version is configured in the settings response.
+  // Saving the loaded form includes that exact version string in the gateway
+  // update payload.
   it('submits Antigravity user agent version gateway setting', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -1539,6 +2018,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // An administrator enables a disabled payment provider through its list
+  // action. The page immediately updates the provider and reloads the list to
+  // reflect server state.
   it('updates provider enablement immediately and reloads providers', async () => {
     const provider = {
       id: 7,
@@ -1559,14 +2041,18 @@ describe('admin SettingsView payment visible method controls', () => {
       .mockResolvedValueOnce({ data: [{ ...provider, enabled: true }] })
     updateProvider.mockResolvedValue({ data: { ...provider, enabled: true } })
 
+    // PaymentProviderListStub exposes the specific provider action needed by this
+    // scenario while the mounted page owns the mutation and reload behavior.
     const PaymentProviderListStub = defineComponent({
-      emits: ['toggleField'],
+      emits: ['toggleField'], // Immediate provider field mutations.
+      // setup emits a provider list action when its fixture button is clicked.
       setup(_, { emit }) {
         return () =>
           h(
             'button',
             {
               class: 'provider-toggle-stub',
+              // onClick requests the mounted page's immediate provider enablement action.
               onClick: () => emit('toggleField', provider, 'enabled'),
             },
             'toggle provider',
@@ -1602,8 +2088,13 @@ describe('admin SettingsView payment visible method controls', () => {
 
     expect(updateProvider).toHaveBeenCalledWith(7, { enabled: true })
     expect(getProviders).toHaveBeenCalledTimes(2)
+    expect(updateSettings).not.toHaveBeenCalled()
+    expect(updateWebSearchEmulationConfig).not.toHaveBeenCalled()
   })
 
+  // An OpenAI policy initially has a model allowlist and different actions for
+  // other models. Clearing the allowlist updates the summary to the all-model
+  // action.
   it('summarizes target and other-model actions, then switches to all models', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -1639,6 +2130,9 @@ describe('admin SettingsView payment visible method controls', () => {
     expect(summary.text()).not.toContain('透传')
   })
 
+  // A payment provider response contains null for its supported payment types.
+  // The mounted list receives an empty array so provider controls can use array
+  // operations.
   it('normalizes null provider supported types from API', async () => {
     const provider = {
       id: 42,
@@ -1657,13 +2151,17 @@ describe('admin SettingsView payment visible method controls', () => {
     getProviders.mockResolvedValue({ data: [provider] })
 
     let receivedProviders: Array<Record<string, unknown>> = []
+    // PaymentProviderListCapture records the normalized list supplied by the page
+    // so the response normalization can be checked at the component input.
     const PaymentProviderListCapture = defineComponent({
       props: {
         providers: {
+          // Normalized payment provider records.
           type: Array,
           default: () => [],
         },
       },
+      // setup captures the normalized providers passed to the mounted list component.
       setup(props) {
         receivedProviders = props.providers as Array<Record<string, unknown>>
         return () => h('div', { class: 'provider-list-capture' })
@@ -1699,6 +2197,9 @@ describe('admin SettingsView payment visible method controls', () => {
     expect(receivedProviders[0].supported_types).toEqual([])
   })
 
+  // Two type toggle events arrive while the first provider update remains
+  // pending. The page sends one update with the added type until that request
+  // completes.
   it('ignores repeated provider type clicks while the same provider is updating', async () => {
     const provider = {
       id: 8,
@@ -1716,6 +2217,8 @@ describe('admin SettingsView payment visible method controls', () => {
     let resolveUpdate: ((value: unknown) => void) | undefined
     getProviders.mockReset()
     getProviders.mockResolvedValue({ data: [provider] })
+    // Hold the mutation open across both clicks so the second event exercises
+    // the in-flight guard before the successful response releases the provider.
     updateProvider.mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -1723,14 +2226,18 @@ describe('admin SettingsView payment visible method controls', () => {
         }),
     )
 
+    // PaymentProviderListStub exposes the specific provider action needed by this
+    // scenario while the mounted page owns the mutation and reload behavior.
     const PaymentProviderListStub = defineComponent({
-      emits: ['toggleType'],
+      emits: ['toggleType'], // Requested payment type toggles.
+      // setup emits a provider list action when its fixture button is clicked.
       setup(_, { emit }) {
         return () =>
           h(
             'button',
             {
               class: 'provider-type-stub',
+              // onClick requests WeChat payment support for the fixture provider.
               onClick: () => emit('toggleType', provider, 'wxpay'),
             },
             'toggle type',
@@ -1773,6 +2280,9 @@ describe('admin SettingsView payment visible method controls', () => {
     await flushPromises()
   })
 
+  // A Stripe provider receives a subtype toggle event from its list component.
+  // The page leaves persistence untouched because Stripe Checkout payment
+  // methods belong to dashboard configuration.
   it('ignores Stripe subtype toggle events because Checkout uses dashboard payment methods', async () => {
     const provider = {
       id: 9,
@@ -1790,14 +2300,18 @@ describe('admin SettingsView payment visible method controls', () => {
     getProviders.mockReset()
     getProviders.mockResolvedValue({ data: [provider] })
 
+    // PaymentProviderListStub exposes the specific provider action needed by this
+    // scenario while the mounted page owns the mutation and reload behavior.
     const PaymentProviderListStub = defineComponent({
-      emits: ['toggleType'],
+      emits: ['toggleType'], // Requested payment type toggles.
+      // setup emits a provider list action when its fixture button is clicked.
       setup(_, { emit }) {
         return () =>
           h(
             'button',
             {
               class: 'provider-type-stub',
+              // onClick supplies a Stripe subtype event to exercise page filtering.
               onClick: () => emit('toggleType', provider, 'link'),
             },
             'toggle type',
@@ -1833,6 +2347,9 @@ describe('admin SettingsView payment visible method controls', () => {
     expect(updateProvider).not.toHaveBeenCalled()
   })
 
+  // The gateway tab opens with its general section selected among six platform
+  // sections. Selected cards and brand icons identify the initial category and
+  // available destinations.
   it('groups gateway settings into six platform sections with General selected by default', async () => {
     const wrapper = mountView()
 
@@ -1878,6 +2395,9 @@ describe('admin SettingsView payment visible method controls', () => {
     }
   })
 
+  // An administrator visits each gateway platform section in sequence.
+  // Representative cards become visible for their section while cards belonging
+  // to other sections remain hidden.
   it('shows the representative cards for each gateway platform section', async () => {
     const wrapper = mountView()
 
@@ -1921,6 +2441,9 @@ describe('admin SettingsView payment visible method controls', () => {
     expect(wrapper.get('[data-testid="gateway-card-overload-cooldown"]').isVisible()).toBe(false)
   })
 
+  // The gateway section tabs receive arrow, End, and Home keyboard events. Their
+  // selection attributes follow keyboard navigation from the first tab through
+  // the final tab.
   it('supports keyboard navigation between gateway platform sections', async () => {
     const wrapper = mountView()
 
@@ -1949,6 +2472,9 @@ describe('admin SettingsView payment visible method controls', () => {
     ).toBe('true')
   })
 
+  // The gateway tab renders the current group-based scheduling controls after
+  // loading. The retired ungrouped-key scheduling toggle is absent from the
+  // mounted page control tree.
   it('requires explicit groups and omits platform quota settings', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -1956,6 +2482,8 @@ describe('admin SettingsView payment visible method controls', () => {
     expect(wrapper.find('[data-testid="gateway-allow-ungrouped-key"]').exists()).toBe(false)
   })
 
+  // The server response still includes an enabled CCH signing field. The page
+  // omits its control and excludes that retired field from the update request.
   it('omits the retired CCH signing setting from the UI and update payload', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -2117,6 +2645,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // The gateway page loads with its current scheduler and provider controls.
+  // Removed upstream billing probes and OAuth rate scheduling options do not
+  // appear in the rendered interface.
   it('does not render removed upstream billing probe and rate scheduling controls', async () => {
     const wrapper = mountView()
 
@@ -2132,6 +2663,9 @@ describe('admin SettingsView payment visible method controls', () => {
     expect(wrapper.text()).not.toContain('OAuth 调度参考倍率')
   })
 
+  // Ollama Cloud usage polling starts disabled and hides its interval input.
+  // Opting in reveals the interval and saves the chosen cadence through its
+  // dedicated endpoint.
   it('loads fail-safe-off Ollama Cloud usage refresh settings and saves an explicit opt-in', async () => {
     const wrapper = mountView()
 
@@ -2159,6 +2693,9 @@ describe('admin SettingsView payment visible method controls', () => {
     })
   })
 
+  // The payment help image field uses the shared image upload component. Its
+  // props receive the translated upload and remove labels alongside the expected
+  // placeholder.
   it('passes translated upload and remove labels to the payment help image uploader', async () => {
     const wrapper = mountView()
 
@@ -2178,6 +2715,9 @@ describe('admin SettingsView payment visible method controls', () => {
     expect(paymentHelpImageUpload?.attributes('data-remove-label')).toBe('移除')
   })
 
+  // Creative settings select a subset of an image model candidate's supported
+  // operations. Loading fetches the candidates, and submitting keeps the
+  // configured subset in the payload.
   it('loads creative model candidates and submits the configured capability subset', async () => {
     const creativeSettings = [
       {
@@ -2259,6 +2799,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // A Gemini creative model has generation and stale inpainting saved in its
+  // settings. Saving removes unsupported inpainting while retaining generation
+  // for the same model.
   it('removes stale Gemini inpaint when saving creative model settings', async () => {
     getSettings.mockResolvedValue({
       ...baseSettingsResponse,
@@ -2298,6 +2841,9 @@ describe('admin SettingsView payment visible method controls', () => {
     )
   })
 
+  // A Gemini creative model contains only stale inpainting in its saved
+  // operations. Saving removes the entry after candidate capabilities leave it
+  // with no supported operations.
   it('drops a Gemini setting that only contains stale inpaint', async () => {
     getSettings.mockResolvedValue({
       ...baseSettingsResponse,
@@ -2430,6 +2976,9 @@ describe('admin SettingsView security tab controls', () => {
     adminSettingsFetch.mockResolvedValue(undefined)
   })
 
+  // Password reset and email verification are disabled when the frontend URL
+  // loads. The security page still exposes the URL input and saves an edited
+  // address.
   it('shows and saves frontend URL when password reset is disabled', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -2457,6 +3006,9 @@ describe('admin SettingsView security tab controls', () => {
     )
   })
 
+  // Email address normalization is enabled in the loaded registration settings.
+  // The page renders its checked toggle and includes the enabled value in the
+  // update request.
   it('renders and submits registration email normalization settings', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -2468,7 +3020,8 @@ describe('admin SettingsView security tab controls', () => {
     await flushPromises()
     await openSecurityTab(wrapper)
 
-    // 覆盖回归：该开关曾在合并上游后从模板和保存载荷中同时丢失。
+    // The loaded normalization switch and submitted value are checked together
+    // because a visible control also needs to participate in the bulk payload.
     const normalizationSetting = wrapper
       .findAll('div')
       .find((node) => node.text().includes('邮箱地址归一化'))
@@ -2489,6 +3042,9 @@ describe('admin SettingsView security tab controls', () => {
     )
   })
 
+  // The loaded registration settings enable the email domain quota switch. Its
+  // checkbox reflects the response and a subsequent save includes the enabled
+  // quota value.
   it('renders and submits the email domain quota switch', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -2517,6 +3073,9 @@ describe('admin SettingsView security tab controls', () => {
     )
   })
 
+  // The loaded security settings permit users to change their email address. The
+  // visible switch reflects that permission and saves its enabled state in the
+  // payload.
   it('renders and submits the user email change switch', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -2541,6 +3100,9 @@ describe('admin SettingsView security tab controls', () => {
     )
   })
 
+  // The page begins with clean settings and an absent save bar. Editing a
+  // security switch activates the bar, and successful saving makes its controls
+  // inert.
   it('shows the save bar only while settings have unsaved changes', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -2555,10 +3117,14 @@ describe('admin SettingsView security tab controls', () => {
     await flushPromises()
 
     expect(updateSettings).toHaveBeenCalled()
-    // jsdom 不会结束离场动画，这里检查保存条已经进入退出状态。
+    // jsdom keeps the leaving node during its transition; inert records that
+    // the saved state has deactivated its controls before animation completion.
     expect(wrapper.get('[data-testid="settings-save-bar"]').attributes('inert')).toBeDefined()
   })
 
+  // A security switch is edited after its server value loads. Discarding reloads
+  // the server settings and restores the control without submitting a settings
+  // update.
   it('reloads changed settings from the server when discarding', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -2579,6 +3145,9 @@ describe('admin SettingsView security tab controls', () => {
     ).toBe(false)
   })
 
+  // WeChat Connect loads a configured public-account application and masked
+  // secret state. The controls display its identifiers, mode flags, redirect
+  // path, and configured-secret placeholder.
   it('loads and echoes WeChat Connect fields from the backend payload', async () => {
     const wrapper = mountView()
 
@@ -2608,6 +3177,9 @@ describe('admin SettingsView security tab controls', () => {
     ).toBe('/auth/wechat/callback')
   })
 
+  // GitHub OAuth is enabled when the security page loads its configuration. The
+  // OAuth Apps link targets developer settings and carries the new-tab security
+  // attributes.
   it('links GitHub OAuth Apps guide to GitHub developer settings', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -2626,6 +3198,9 @@ describe('admin SettingsView security tab controls', () => {
     expect(link.attributes('rel')).toContain('noopener')
   })
 
+  // An administrator edits WeChat Connect identifiers, modes, redirects, and its
+  // application secret. Saving sends the backend field names and clears the
+  // submitted secret input.
   it('saves WeChat Connect fields using the backend contract and clears the secret after save', async () => {
     const wrapper = mountView()
 
@@ -2667,6 +3242,9 @@ describe('admin SettingsView security tab controls', () => {
     ).toContain('密钥已配置')
   })
 
+  // Authentication source defaults load with the email source disabled. Enabling
+  // it reveals its default settings and the first-bind grant controls in the
+  // users tab.
   it('collapses auth source defaults until the source is enabled', async () => {
     const wrapper = mountView()
 
@@ -2686,6 +3264,9 @@ describe('admin SettingsView security tab controls', () => {
     expect(wrapper.text()).toContain('首次绑定时授权')
   })
 
+  // An OIDC provider loads with PKCE and ID token validation disabled.
+  // Submitting its settings retains both optional flags as false in the outgoing
+  // payload.
   it('preserves optional OIDC compatibility flags instead of forcing them on save', async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,

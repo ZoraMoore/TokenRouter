@@ -5,6 +5,10 @@ import RequestDetailCard from '../RequestDetailCard.vue'
 import requests from '@/i18n/locales/en/requests'
 import type { RequestDetail } from '@/api/requests'
 
+// RequestDetailCard.spec.ts tests request identifier ownership and timing captions in the
+// detail card. Shallow mounting keeps the card selection logic active while nested
+// presentation components and identifier links are replaced for focused text assertions.
+
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({
@@ -30,19 +34,26 @@ vi.mock('@/composables/useBalanceDisplay', () => ({
   useBalanceDisplay: () => ({ formatBalanceAmount: (value: number) => String(value) }),
 }))
 
-// renderDetail mounts diagnostic identity rows with real translations and visible ID values.
+// renderDetail shallow-mounts a request card with a supplied detail record. Identifier
+// links render plain values so ownership assertions can inspect the card text independently
+// of navigation controls.
 function renderDetail(item: RequestDetail) {
   return shallowMount(RequestDetailCard, {
     props: { item },
     global: {
       stubs: {
-        RequestIdLink: defineComponent({ props: ['value'], template: '<span>{{ value }}</span>' }),
+        RequestIdLink: defineComponent({
+          props: [
+            'value', // complete request identifier text
+          ],
+          template: '<span>{{ value }}</span>',
+        }),
       },
     },
   })
 }
 
-// detail provides one completed request with no unrelated usage or error content.
+// detail returns a fresh completed request fixture with empty usage and error arrays.
 function detail(): RequestDetail {
   return {
     request_id: 'local',
@@ -57,8 +68,9 @@ function detail(): RequestDetail {
 }
 
 describe('RequestDetailCard identifiers', () => {
-  // Each attempt shows the upstream request ID with its header and the response ID it owns.
-  // Related identifiers keep only the rest, including an ID whose attempt is not listed.
+  // Identifiers include matched attempt ownership and unmatched aliases with source
+  // metadata. The test protects placement under the owning attempt and retaining unmatched
+  // identifiers in the related section.
   it('shows owned identifiers on their attempt and lists each identifier once', () => {
     const item = detail()
     item.attempts = [
@@ -106,8 +118,9 @@ describe('RequestDetailCard identifiers', () => {
     expect(related.text()).not.toContain('resp_result')
   })
 
-  // Pre-dispatch failures have no HTTP ordinal but retain their selected providers.
-  // Rendering must keep both entries visible with a readable stage, without presenting them as a numbered exchange.
+  // Several provider authentication failures have no attempt number recorded. The test
+  // protects retaining every failure reason and the unnumbered label instead of presenting
+  // attempt zero.
   it('shows multiple unnumbered provider failures', () => {
     const item = detail()
     item.attempts = [
@@ -134,8 +147,9 @@ describe('RequestDetailCard identifiers', () => {
     expect(wrapper.text()).not.toContain('#0')
   })
 
-  // Historical identifiers lack reliable provenance even when their spelling resembles Responses.
-  // Rendering must retain the generic label and explicitly report the missing source.
+  // A historical unclassified identifier happens to begin with a response-like prefix. The
+  // test protects its recorded classification and unknown source instead of inferring
+  // response identity.
   it('does not infer historical response identity from a prefix', () => {
     const item = detail()
     item.aliases = [{ kind: 'upstream', value: 'resp_historical' }]
@@ -146,8 +160,9 @@ describe('RequestDetailCard identifiers', () => {
     expect(wrapper.text()).toContain('resp_historical')
   })
 
-  // A request can carry failure stages and usage performance at once.
-  // A lone failure timeline names the section, while several timelines each get a caption.
+  // A request first has one failure timeline, then gains usage performance data. The test
+  // protects the single-timeline title and separate captions when several timelines
+  // coexist.
   it('titles one failure timeline and captions several timelines', () => {
     const item = detail()
     item.failure_timings = { upstream_started_ms: 12 }

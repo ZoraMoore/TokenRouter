@@ -2,6 +2,20 @@ import { onBeforeUnmount, onMounted, shallowRef, watch, type Ref } from 'vue'
 
 export type IconAnimationPhase = 'idle' | 'play' | 'reset'
 
+// useIconAnimation.ts binds decorative artwork playback to pointer, focus, and
+// programmatic activity on the nearest interactive element. Hover and focus
+// remain independent so leaving one interaction source does not reset an icon
+// still held active by another. Disabled ancestors, loading state, and the
+// reduced-motion preference suppress playback as those conditions change.
+//
+// Each playback transition advances a generation before stopping the current
+// controller. Awaited animation steps check that generation before starting
+// their successor, preventing a cancelled sequence from resuming after playback
+// replacement, an artwork replacement, or unmount. Cleanup releases listeners,
+// watchers, and attribute observation owned by the mounted instance.
+
+// INTERACTIVE_SELECTOR identifies controls whose text and surrounding hit area
+// share the icon feedback trigger.
 const INTERACTIVE_SELECTOR = [
   'button',
   'a[href]',
@@ -19,7 +33,15 @@ const INTERACTIVE_SELECTOR = [
   '[role="switch"]',
 ].join(', ')
 
-/** 图标动画绑定到最近的控件，悬停控件文字也会触发。 */
+// useIconAnimation returns the controller for one icon and installs interaction
+// handling when its SVG mounts. Call it during component setup with reactive
+// getters for artwork and activation; the optional programmatic getter defaults
+// to false.
+//
+// The nearest matching ancestor owns pointer and focus feedback, with a
+// standalone SVG acting as its own trigger. Generation checks stop an awaited
+// sequence from starting another step after cancellation, while unmount removes
+// the listeners and watchers registered for that mounted SVG.
 export function useIconAnimation(
   svgRef: Ref<SVGSVGElement | null>,
   enabled: () => boolean,
@@ -35,6 +57,9 @@ export function useIconAnimation(
     const svg = svgRef.value
     if (!svg) return
 
+    // trigger captures the mounted interaction host, labelledControl resolves
+    // label forwarding, and media supplies the live reduced-motion condition
+    // used by update.
     const trigger = svg.closest(INTERACTIVE_SELECTOR) ?? svg
     const labelledControl = trigger instanceof HTMLLabelElement ? trigger.control : null
     let hovered = false
@@ -93,17 +118,27 @@ export function useIconAnimation(
       media = undefined
     }
     const enter = (event: Event) => {
-      // 触屏点击后可能出现模拟悬停，动画由实际聚焦或业务状态触发。
+      // Touch pointer entry is ignored because a tap has no matching hover
+      // lifetime to reset this decorative feedback.
       if ('pointerType' in event && event.pointerType === 'touch') return
       hovered = true
       check()
     }
+    // leave clears pointer activity and reconciles the remaining focus or
+    // programmatic activation. A focused trigger can therefore keep its current
+    // sequence active after the pointer moves away.
     const leave = () => {
       hovered = false
       check()
     }
+    // focus records focus activity and redirects focus received by decorative
+    // SVG nodes. Labels forward to their associated form control; other HTML
+    // triggers receive focus directly, and an SVG that remains focused is
+    // blurred before activity is recomputed.
     const focus = (event: Event) => {
-      // 鼠标可以聚焦 tabindex=-1 的 SVG。把焦点交给可操作的控件。
+      // A negative tabindex still permits programmatic or pointer focus, so
+      // forward or clear decorative focus before treating it as control
+      // activity.
       if (event.target instanceof SVGElement && svg.contains(event.target)) {
         const control = labelledControl ?? trigger
         if (control instanceof HTMLElement) control.focus({ preventScroll: true })
@@ -118,6 +153,9 @@ export function useIconAnimation(
       focused = true
       check()
     }
+    // blur clears focus activity when focus leaves the trigger subtree.
+    // Transfers between descendants retain activity, allowing a control with
+    // nested content to keep feedback during internal focus changes.
     const blur = (event: Event) => {
       const { relatedTarget } = event as FocusEvent
       if (relatedTarget instanceof Node && trigger.contains(relatedTarget)) return

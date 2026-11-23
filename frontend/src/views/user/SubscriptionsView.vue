@@ -26,7 +26,7 @@
       </div>
 
       <div v-else class="grid gap-4 lg:grid-cols-2">
-        <!-- 卡片分三段：头部放名称、状态与操作，中间一条信息栏展示周期和分组，底部展示各周期用量。 -->
+        <!-- Each plan card separates identity and actions, period and group metadata, and the quota-window usage summaries. -->
         <article
           v-for="chain in planChains"
           :key="chain.plan_id"
@@ -92,7 +92,7 @@
             </div>
           </header>
 
-          <!-- 窄屏两列时分组单独占满第二行，sm 起三项并排，分隔线随列数切换。 -->
+          <!-- Groups occupy a full row in the narrow two-column layout; larger screens align all three metadata items with corresponding separators. -->
           <dl class="grid grid-cols-2 border-y border-gray-100 dark:border-dark-700 sm:grid-cols-3">
             <div class="border-r border-gray-100 px-4 py-3 dark:border-dark-700 sm:px-6">
               <dt class="text-xs text-gray-500 dark:text-dark-400">
@@ -251,7 +251,8 @@ import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import subscriptionsAPI, { type RevokeSubscriptionResponse } from '@/api/subscriptions'
-import type { SubscriptionPlan, UserSubscription } from '@/types'
+import type { SubscriptionPlan } from '@/api/payment.types'
+import type { UserSubscription } from '@/api/subscriptions.types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -266,28 +267,50 @@ import {
   type RemainingDurationParts,
 } from '@/utils/subscriptionQuota'
 
+// SubscriptionsView.vue shows active and queued account subscriptions grouped into plan
+// chains. Each chain presents active usage together with the final queued expiry, allowing
+// renewal records to extend the displayed lifetime while the active record continues to own
+// quota consumption.
+//
+// Quota labels choose between the next window reset and subscription expiration using the
+// window duration and remaining lifetime. Exhausted active subscriptions can be revoked
+// after confirmation, with the server response determining replacement and rebound-key
+// feedback. Mutation failures and later refresh failures have separate handling because
+// reloading state cannot undo an already completed revocation.
+
+// PlanChain groups active and queued subscriptions for one purchased plan in the account
+// list.
 type PlanChain = {
-  plan_id: number
-  plan?: SubscriptionPlan
-  status: 'active' | 'pending'
-  starts_at: string
-  expires_at: string
-  active?: UserSubscription
-  pending_count: number
-  expiration: { primary: string; secondary: string }
+  plan_id: number // Plan identity for grouping.
+  plan?: SubscriptionPlan // Available plan display metadata.
+  status: 'active' | 'pending' // Presence of an active record.
+  starts_at: string // Earliest queued start timestamp.
+  expires_at: string // Last queued expiry timestamp.
+  active?: UserSubscription // Active quota-bearing subscription record.
+  pending_count: number // Queued subscription record count.
+  expiration: {
+    primary: string // Relative expiration summary text.
+    secondary: string // Precise expiration timestamp text.
+  } // Relative and precise expiry labels.
 }
 
+// Page navigation, subscription state, translations, and configured balance formatting
+// supply plan-chain actions and their usage presentation.
 const { t } = useI18n()
 const router = useRouter()
 const appStore = useAppStore()
 const subscriptionStore = useSubscriptionStore()
 const { formatBalanceAmount } = useBalanceDisplay()
 
+// subscriptions retains fetched plan records; loading tracks list retrieval while
+// revokeTarget and revoking own the exhausted-subscription confirmation flow.
 const subscriptions = ref<UserSubscription[]>([])
 const loading = ref(true)
 const revokeTarget = ref<PlanChain | null>(null)
 const revoking = ref(false)
 
+// planChains groups active and pending records by plan, orders their starts, and displays
+// the last queued expiry alongside the active subscription's usage.
 const planChains = computed<PlanChain[]>(() => {
   const map = new Map<number, UserSubscription[]>()
   for (const subscription of subscriptions.value) {
@@ -322,6 +345,9 @@ const planChains = computed<PlanChain[]>(() => {
     .sort((a, b) => new Date(a.expires_at).getTime() - new Date(b.expires_at).getTime())
 })
 
+// loadSubscriptions replaces the list with the current account subscriptions. Failure
+// reports a localized error and retains the previously fetched records, with the loading
+// flag reset after every request.
 async function loadSubscriptions() {
   try {
     loading.value = true
@@ -334,6 +360,9 @@ async function loadSubscriptions() {
   }
 }
 
+// usageWindows returns positive configured daily, weekly, and monthly quota windows with
+// their recorded usage and start times. Missing usage becomes zero, while absent or
+// nonpositive limits omit that window.
 function usageWindows(subscription: UserSubscription) {
   return [
     {
@@ -363,10 +392,14 @@ function usageWindows(subscription: UserSubscription) {
   ].filter((window) => window.limit != null && window.limit > 0)
 }
 
+// canRevokeChain checks whether an active subscription has exhausted its highest configured
+// quota.
 function canRevokeChain(chain: PlanChain): boolean {
   return chain.active != null && highestQuotaExhausted(chain.active)
 }
 
+// revokeDialogMessage distinguishes chains with queued replacements so confirmation
+// describes whether another subscription can take over after revocation.
 const revokeDialogMessage = computed(() => {
   const target = revokeTarget.value
   if (!target) return ''
@@ -376,16 +409,28 @@ const revokeDialogMessage = computed(() => {
   return t('userSubscriptions.revokeConfirmWithoutReplacement')
 })
 
+// openRevokeDialog selects a chain only when its active subscription is eligible for
+// revocation. Busy revocations ignore new selections, keeping the confirmation target stable
+// during the server operation.
 function openRevokeDialog(chain: PlanChain) {
   if (revoking.value || !canRevokeChain(chain)) return
   revokeTarget.value = chain
 }
 
+// closeRevokeDialog clears the confirmation target unless a revocation is in progress.
+// Keeping the target while busy lets the current request finish before the dialog can be
+// dismissed.
 function closeRevokeDialog() {
   if (revoking.value) return
   revokeTarget.value = null
 }
 
+// confirmRevoke revokes the selected exhausted active subscription and coordinates
+// subsequent list and store refreshes. A mutation failure closes the target, reports
+// failure, and reloads the list to reflect current server eligibility. Success reports the
+// returned replacement information before reloading records and refreshing active
+// subscription state. A later active-store refresh failure is logged separately because
+// revocation already succeeded, and the busy guard resets at the end.
 async function confirmRevoke() {
   const target = revokeTarget.value
   const subscriptionID = target?.active?.id
@@ -407,6 +452,8 @@ async function confirmRevoke() {
     revokeTarget.value = null
     showRevokeSuccess(result)
     await loadSubscriptions()
+    // Revocation has succeeded before refreshing the shared active list. Log refresh failure
+    // separately so the completed subscription change retains its success feedback.
     await subscriptionStore.fetchActiveSubscriptions(true).catch((error) => {
       console.error('Failed to refresh active subscriptions after revoke:', error)
     })
@@ -415,6 +462,9 @@ async function confirmRevoke() {
   }
 }
 
+// showRevokeSuccess reports whether the server activated a replacement subscription after
+// revocation. Replacement feedback includes the returned rebound API-key count; a missing
+// replacement ID uses the ordinary success message.
 function showRevokeSuccess(result: RevokeSubscriptionResponse) {
   if (result.replacement_subscription_id != null) {
     appStore.showSuccess(
@@ -427,30 +477,48 @@ function showRevokeSuccess(result: RevokeSubscriptionResponse) {
   appStore.showSuccess(t('userSubscriptions.revokeSuccess'))
 }
 
+// getProgressWidth returns a quota-bar percentage capped at one hundred. Missing or zero
+// limits produce zero width, while callers pass the usage and positive limit from a visible
+// window.
 function getProgressWidth(used: number, limit: number | null): string {
   if (!limit || limit === 0) return '0%'
+  // Clamp over-limit usage so the bar stays inside its track.
   return `${Math.min((used / limit) * 100, 100)}%`
 }
 
-// getUsagePercentLabel 返回取整后的用量百分比，未配置上限时不显示。
+// getUsagePercentLabel returns the floored quota percentage capped at one hundred. Missing
+// or zero limits omit the text label, matching the card's treatment of unconfigured usage
+// windows.
 function getUsagePercentLabel(used: number, limit: number | null): string {
   if (!limit || limit === 0) return ''
+  // Floor the capped percentage to avoid rounding nearly full usage upward.
   return `${Math.floor(Math.min((used / limit) * 100, 100))}%`
 }
 
+// getProgressBarClass colors quota usage by seventy and ninety percent thresholds. Missing
+// or zero limits use neutral gray, and increasing utilization selects warning then
+// exhausted-near-limit colors.
 function getProgressBarClass(used: number, limit: number | null): string {
   if (!limit || limit === 0) return 'bg-gray-400'
+  // Compare percentage thresholds to distinguish near-exhausted windows from earlier warnings.
   const percentage = (used / limit) * 100
   if (percentage >= 90) return 'bg-red-500'
   if (percentage >= 70) return 'bg-orange-500'
   return 'bg-green-500'
 }
 
-// getExpirationParts 把到期信息拆成主次两行：主行是剩余天数或相对日期，次行是具体到分钟的时间。
-function getExpirationParts(expiresAt: string): { primary: string; secondary: string } {
+// getExpirationParts separates relative subscription expiry text from its precise local date
+// and minute. Invalid dates use the shared formatter result alone; valid dates distinguish
+// expired, today, tomorrow, and later calendar-day counts.
+function getExpirationParts(expiresAt: string): {
+  primary: string // Relative expiration summary text.
+  secondary: string // Precise expiration timestamp text.
+} {
   const now = new Date()
   const expires = new Date(expiresAt)
   const relation = getExpirationDateRelation(expires, now)
+  // An invalid date has no calendar relation; retain the formatter's result as
+  // the primary label so the secondary label does not repeat it.
   if (relation === null) return { primary: formatDateTimeToMinute(expires), secondary: '' }
   const date = formatDateTimeToMinute(expires)
   if (relation === 'expired')
@@ -461,6 +529,9 @@ function getExpirationParts(expiresAt: string): { primary: string; secondary: st
   return { primary: t('userSubscriptions.daysRemaining', { days }), secondary: date }
 }
 
+// getExpirationClass selects expiry emphasis using the current local calendar date. Invalid
+// or elapsed timestamps use the expired color, with three-day and seven-day thresholds
+// marking increasingly near expiration.
 function getExpirationClass(expiresAt: string): string {
   const now = new Date()
   const expires = new Date(expiresAt)
@@ -469,17 +540,26 @@ function getExpirationClass(expiresAt: string): string {
   }
   const days = diffLocalCalendarDays(expires, now)
   if (days <= 0) return 'font-medium text-red-600 dark:text-red-400'
+  // Escalate expiry emphasis as the remaining local calendar days decrease.
   if (days <= 3) return 'text-red-600 dark:text-red-400'
   if (days <= 7) return 'text-orange-600 dark:text-orange-400'
   return 'text-gray-900 dark:text-dark-100'
 }
 
+// diffLocalCalendarDays counts calendar-day boundaries between valid local dates.
+// Callers provide parsed valid Dates, and time-of-day differences within the same
+// calendar date do not contribute to the returned whole-day count.
 function diffLocalCalendarDays(target: Date, base: Date): number {
+  // Compare calendar dates as UTC days so daylight-saving offsets cannot change
+  // the displayed day count between local midnights.
   const targetDay = Date.UTC(target.getFullYear(), target.getMonth(), target.getDate())
   const baseDay = Date.UTC(base.getFullYear(), base.getMonth(), base.getDate())
   return Math.round((targetDay - baseDay) / (1000 * 60 * 60 * 24))
 }
 
+// formatDurationParts formats the two largest relevant duration units using the application
+// locale. Day values include hours, hour values include minutes, and shorter durations show
+// their remaining minutes.
 function formatDurationParts(parts: RemainingDurationParts): string {
   const values: Array<[number, string]> =
     parts.days > 0
@@ -502,6 +582,11 @@ function formatDurationParts(parts: RemainingDurationParts): string {
     .join(' ')
 }
 
+// formatUsageWindow selects expiry or reset wording for a displayed quota window. One-time
+// daily quotas use subscription expiry, and ordinary windows also use expiry when another
+// full window would exceed the subscription lifetime. Otherwise the current window start and
+// its fixed hour duration determine reset time. Invalid or elapsed duration calculations
+// display the inactive-window label so the card avoids a negative countdown.
 function formatUsageWindow(
   subscription: UserSubscription,
   window: ReturnType<typeof usageWindows>[number],
@@ -523,6 +608,12 @@ function formatUsageWindow(
   })
 }
 
+// isQuotaWindowEndingAtSubscriptionExpiry reports whether another full quota window would
+// overrun subscription expiry. It starts from the current window timestamp, advances one
+// fixed window to the next start, then compares the end of that following window with the
+// subscription expiry. The display uses this decision to describe quota ending with the
+// subscription rather than promising another full reset window. Missing or invalid
+// timestamps return false for ordinary reset formatting.
 function isQuotaWindowEndingAtSubscriptionExpiry(
   subscription: UserSubscription,
   window: ReturnType<typeof usageWindows>[number],
@@ -532,14 +623,19 @@ function isQuotaWindowEndingAtSubscriptionExpiry(
   const expiresAt = new Date(subscription.expires_at).getTime()
   if (!Number.isFinite(windowStart) || !Number.isFinite(expiresAt)) return false
 
+  // Express quota hours as elapsed milliseconds for timestamp comparisons.
   const windowMs = window.hours * 60 * 60 * 1000
   const nextWindowStart = windowStart + windowMs
   return nextWindowStart + windowMs > expiresAt
 }
 
+// formatResetTime formats the remaining duration until a quota window resets. Missing starts
+// or elapsed or invalid reset instants use the inactive-window label, and windowHours
+// supplies the fixed elapsed-hour span.
 function formatResetTime(windowStart: string | null, windowHours: number): string {
   if (!windowStart) return t('userSubscriptions.windowNotActive')
   const start = new Date(windowStart)
+  // Reset windows advance by elapsed hours across local clock changes.
   const end = new Date(start.getTime() + windowHours * 60 * 60 * 1000)
   const parts = getRemainingDurationParts(end)
   return parts ? formatDurationParts(parts) : t('userSubscriptions.windowNotActive')

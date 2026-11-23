@@ -6,20 +6,30 @@ import {
   timingValue,
 } from './requestTiming'
 
-// requestTiming.test.ts covers the shared timing rules behind the usage tooltip,
-// request lookup and export. It checks that zero stays measurable, historical
-// SSE offsets stay ignored, durations appear only when
-// recorded and sum to the slot offset, and synchronous requests lose their
-// stream-only stages.
+/**
+ * requestTiming.test.ts tests timing observation grouping, units, and export
+ * text. Fixtures distinguish measured zero from absence, complete admission
+ * totals from partial rows, independent stream applicability, positive retry
+ * waits, and raw field-name retention during export.
+ */
+
 describe('request timing breakdown', () => {
-  // Missing observations remain absent while measured zero remains visible.
+  /**
+   * Missing observations and measured zero are read from timing fields. The helper
+   * returns null for absence and retains zero for both event offsets and admission
+   * durations.
+   */
   it('uses current event offsets without historical SSE fallback', () => {
     expect(timingValue({}, 'upstream_first_event_ms')).toBeNull()
     expect(timingValue({ upstream_first_event_ms: 0 }, 'upstream_first_event_ms')).toBe(0)
     expect(timingValue({ user_slot_wait_ms: 0 }, 'user_slot_wait_ms')).toBe(0)
   })
 
-  // Durations, retry wait and stream applicability decide which rows exist.
+  /**
+   * Timing records combine partial durations, retry waits, stream flags, and admission
+   * flags. Row selection retains observed groups, hides inapplicable events, and
+   * distinguishes missing admission state from false.
+   */
   it('selects duration and event rows from the recorded fields', () => {
     expect(timingBreakdown({ provider_slot_acquired_ms: 118235 }).durations).toEqual([])
     expect(timingBreakdown({ user_slot_wait_ms: 0 }).durations.map((row) => row.key)).toEqual([
@@ -44,7 +54,11 @@ describe('request timing breakdown', () => {
     expect(timingBreakdown({ timing_admitted: 0 }).admitted).toBe(false)
   })
 
-  // The four durations add up to the slot offset; a gap leaves the total unknown.
+  /**
+   * A complete admission split sums to the supplied provider-slot offset in the
+   * fixture. Partial and absent duration groups leave the total null rather than
+   * inventing missing values.
+   */
   it('sums complete admission durations to the slot offset', () => {
     const timing = {
       request_body_read_ms: 12,
@@ -58,7 +72,11 @@ describe('request timing breakdown', () => {
     expect(timingBreakdown({}).admissionTotal).toBeNull()
   })
 
-  // Formatting keeps zero and missing apart and switches units at the usual bounds.
+  /**
+   * Missing, zero, second-scale, and minute-scale durations enter the formatter. Output
+   * retains the missing distinction and converts recorded milliseconds into the
+   * expected display units and precision.
+   */
   it('formats milliseconds, seconds and minutes', () => {
     expect(formatTimingMs(null)).toBe('-')
     expect(formatTimingMs(0)).toBe('0ms')
@@ -66,7 +84,10 @@ describe('request timing breakdown', () => {
     expect(formatTimingMs(118235)).toBe('1m 58s')
   })
 
-  // Export keeps raw field names so spreadsheets can tell durations from offsets.
+  /**
+   * A timing object contains a measured zero duration and a provider admission offset.
+   * Export retains both raw names and units, while a missing object yields empty text.
+   */
   it('exports available raw metrics without inventing durations', () => {
     expect(
       formatRequestTimingForExport({ user_slot_wait_ms: 0, provider_slot_acquired_ms: 118235 }),

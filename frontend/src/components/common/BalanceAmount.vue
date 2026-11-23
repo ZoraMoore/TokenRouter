@@ -10,12 +10,27 @@ import { computed } from 'vue'
 import BalanceIcon from '@/components/common/BalanceIcon.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 
+/**
+ * BalanceAmount.vue renders an account amount with the configured currency symbol or
+ * balance icon. Formatting comes from useBalanceDisplay so callers share decimal
+ * precision, grouping, and the decision to omit the text symbol when a custom icon is
+ * present.
+ */
+
+/**
+ * props controls the source amount, decimal precision, grouping, and icon size
+ * forwarded to the balance presentation helpers.
+ */
 const props = withDefaults(
   defineProps<{
+    /**
+     * amount is formatted through useBalanceDisplay; missing or nonfinite values
+     * use its two-decimal zero placeholder, including when a custom icon is shown.
+     */
     amount: number | null | undefined
-    fractionDigits?: number
-    iconSize?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
-    useGrouping?: boolean
+    fractionDigits?: number /* decimal fraction digits */
+    iconSize?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' /* balance icon size */
+    useGrouping?: boolean /* numeric grouping preference */
   }>(),
   {
     fractionDigits: 2,
@@ -24,9 +39,16 @@ const props = withDefaults(
   },
 )
 
+/**
+ * The balance display composable supplies configuration and formatting together so the
+ * icon and amount use the same unit settings.
+ */
 const { hasCustomBalanceIcon, formatBalanceAmount } = useBalanceDisplay()
 
-// 配置 SVG 图标时用图标标识金额，文本部分显示数值。
+/**
+ * formattedAmount pairs the numeric text with the configured icon, suppressing the
+ * text symbol when that icon supplies the unit.
+ */
 const formattedAmount = computed(() =>
   formatBalanceAmount(props.amount, {
     fractionDigits: props.fractionDigits,

@@ -4,6 +4,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import PricingEntryCard from '../PricingEntryCard.vue'
 import { createDefaultTimePricingForm, type PricingFormEntry } from '../types'
 
+// PricingEntryCard.spec.ts checks legacy and current service-tier multipliers and mode-specific
+// price card fields. Mounted components or pure helper calls exercise the real owning
+// implementation, while controlled API and display dependencies expose the observable updates
+// asserted by each scenario.
+
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
@@ -14,6 +19,9 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// makeEntry creates a token card with fresh default collections. Supplied overrides replace
+// those defaults directly, allowing scenarios to control billing mode, legacy values, and
+// nested draft data.
 function makeEntry(overrides: Partial<PricingFormEntry> = {}): PricingFormEntry {
   return {
     models: [],
@@ -35,6 +43,7 @@ function makeEntry(overrides: Partial<PricingFormEntry> = {}): PricingFormEntry 
   }
 }
 
+// mountCard mounts a price card with the requested legacy Fast control visibility.
 function mountCard(showFastModeMultiplier: boolean) {
   return mount(PricingEntryCard, {
     props: {
@@ -57,11 +66,15 @@ function mountCard(showFastModeMultiplier: boolean) {
 }
 
 describe('PricingEntryCard', () => {
+  // The card is mounted with the legacy Fast control enabled and disabled. The multiplier input
+  // appears only for the configured display option used by its parent.
   it('仅在显式启用时展示 Fast 模式倍率输入框', () => {
     expect(mountCard(true).find('[data-testid="fast-mode-multiplier"]').exists()).toBe(true)
     expect(mountCard(false).find('[data-testid="fast-mode-multiplier"]').exists()).toBe(false)
   })
 
+  // A token price card changes to a media billing mode. Its emitted entry clears the
+  // token-specific Fast multiplier so the hidden value cannot remain configured.
   it('切换到非 token 模式时清空 Fast 模式倍率', async () => {
     const wrapper = mountCard(true)
     await wrapper.get('[data-testid="billing-mode"]').trigger('click')
@@ -76,6 +89,8 @@ describe('PricingEntryCard', () => {
     })
   })
 
+  // A saved legacy Fast multiplier is zero before the user edits it. Rendering retains that
+  // free value and editing publishes the current field while clearing the legacy field.
   it('显示旧零倍率并在用户编辑后转换为新版字段', async () => {
     const wrapper = mount(PricingEntryCard, {
       props: {
@@ -95,6 +110,8 @@ describe('PricingEntryCard', () => {
     })
   })
 
+  // Tier multiplier controls are enabled for the price card. The rendered form exposes both
+  // Fast and Flex inputs so each service tier can be configured independently.
   it('启用价卡层级倍率时展示 Fast 与 Flex 输入', () => {
     const wrapper = mount(PricingEntryCard, {
       props: {
@@ -108,6 +125,9 @@ describe('PricingEntryCard', () => {
     expect(wrapper.find('[data-testid="flex-multiplier"]').exists()).toBe(true)
   })
 
+  // Each billing mode adds and edits an empty interval before removing it. Required styling
+  // appears, the input element retains identity after updates, and deletion removes the
+  // interval from the emitted draft.
   it.each(['token', 'per_request', 'image', 'video'] as const)(
     '保留 %s 区间的必填提示、输入身份和删除行为',
     async (billingMode) => {

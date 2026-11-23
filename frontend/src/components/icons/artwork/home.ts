@@ -1,8 +1,16 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/home.tsx
 import type { Transition } from 'motion-v'
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// home.ts renders a stationary house outline with a doorway that redraws into
+// view. The doorway uses a longer drawing transition than its opacity fade,
+// keeping the roof and exterior walls visible while the entrance stroke is
+// animated.
+
+// DEFAULT_TRANSITION separates the doorway's fade and drawing durations, while
+// PATH_VARIANTS supplies its fully visible resting pose and redraw keyframes.
 const DEFAULT_TRANSITION: Transition = {
   duration: 0.6,
   opacity: { duration: 0.2 },
@@ -19,6 +27,8 @@ const PATH_VARIANTS: Variants = {
   },
 }
 
+// icon binds the home SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'home',
   normal: 'normal',

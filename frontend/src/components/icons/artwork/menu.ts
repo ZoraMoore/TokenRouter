@@ -1,7 +1,14 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/menu.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// menu.ts renders three menu bars that move into a cross during interaction.
+// Custom values identify the upper, middle, and lower bars, letting one variant
+// rotate and translate the outside bars while hiding the middle bar.
+
+// LINE_VARIANTS interprets custom values as bar positions, rotating the outside
+// bars into a cross and hiding the middle bar during activation.
 const LINE_VARIANTS: Variants = {
   normal: {
     rotate: 0,
@@ -20,6 +27,8 @@ const LINE_VARIANTS: Variants = {
   }),
 }
 
+// icon binds the menu SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'menu',
   normal: 'normal',

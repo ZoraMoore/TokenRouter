@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/file-text.tsx
 import type { IconDefinition } from '../types'
 
+// file-text.ts renders a document outline with three animated text strokes. The
+// enclosing group grows slightly, and its child paths inherit the animation
+// target with staggered delays so the lines redraw in order inside the
+// document.
+
+// icon binds the file-text SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'file-text',
   normal: 'normal',

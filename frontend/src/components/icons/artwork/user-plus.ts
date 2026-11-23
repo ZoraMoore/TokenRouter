@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/user-plus.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// user-plus.ts renders a stationary user silhouette with an animated addition
+// mark. The plus strokes share a group centered on their intersection, and
+// delayed scale, rotation, and opacity keyframes reveal the mark together after
+// playback begins.
+
+// PLUS_VARIANTS reveals the addition mark after a delay, combining rotation and
+// scale overshoot with opacity before settling at the full visible symbol.
 const PLUS_VARIANTS: Variants = {
   normal: {
     scale: 1,
@@ -25,6 +33,8 @@ const PLUS_VARIANTS: Variants = {
   },
 }
 
+// icon binds the user-plus SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'user-plus',
   normal: 'normal',

@@ -1,27 +1,27 @@
 <template>
   <GoogleOneTap :enabled="googleOneTapEligible" :client-id="googleOneTapClientID" />
 
-  <!-- Custom Home Content: Full Page Mode -->
+  <!-- Configured home content replaces the default landing page while retaining the independent One Tap control. -->
   <div v-if="homeContent" class="min-h-screen">
-    <!-- iframe mode -->
+    <!-- HTTP(S) content is embedded directly as the configured full-page destination. -->
     <iframe
       v-if="isHomeContentUrl"
       :src="homeContent.trim()"
       class="h-screen w-full border-0"
       allowfullscreen
     ></iframe>
-    <!-- HTML mode - SECURITY: homeContent is admin-only setting, XSS risk is acceptable -->
+    <!-- Administrator-configured HTML is inserted directly; this rendering path performs no additional HTML sanitization. -->
     <div v-else v-html="homeContent"></div>
   </div>
 
-  <!-- 默认首页 -->
+  <!-- The built-in page supplies marketplace summaries when no custom home content is configured. -->
   <div
     v-else
     class="ba-theme-shell relative flex min-h-screen flex-col overflow-hidden pt-[var(--header-h)] text-gray-950 dark:text-white"
   >
     <div class="ba-theme-backdrop pointer-events-none fixed inset-0"></div>
 
-    <!-- 首页与控制台共用顶栏，外壳为固定顶栏预留高度。 -->
+    <!-- Share the application header while reserving its fixed height in the public page shell. -->
     <AppHeader public-page />
 
     <main
@@ -99,7 +99,7 @@
         {{ t('home.stats.unavailable') }}
       </p>
 
-      <!-- Provider icon marquee -->
+      <!-- The duplicated decorative brand list supports continuous scrolling without repeated accessible announcements. -->
       <section class="mx-auto mt-14 max-w-5xl" aria-hidden="true">
         <div class="home-marquee relative overflow-hidden">
           <div class="home-marquee-track flex w-max items-center gap-8">
@@ -342,7 +342,7 @@
             {{ homeMarketplaceError ? t('home.providers.unavailable') : t('home.providers.empty') }}
           </div>
 
-          <!-- 管理员配置了首页展示模型时，按 OpenRouter Featured Models 风格渲染单模型卡片 -->
+          <!-- Resolved featured-model configuration replaces the fallback provider-category cards in its configured order. -->
           <template v-else-if="featuredModels.length > 0">
             <article
               v-for="featured in featuredModels"
@@ -350,7 +350,7 @@
               class="rounded-surface border border-gray-200 bg-white p-6 shadow-sm ring-1 ring-transparent transition duration-layout hover:-translate-y-1 hover:border-black/20 hover:shadow-[0_12px_32px_rgba(0,0,0,0.1)] focus-within:border-black/20 dark:border-dark-800 dark:bg-dark-900 dark:hover:border-dark-600 dark:hover:shadow-[0_12px_32px_rgba(0,0,0,0.4)]"
             >
               <div class="flex items-start gap-4">
-                <!-- 图标与模型广场保持一致：模型图标体系 + 白底圆角方形 -->
+                <!-- Use the same model artwork and framed icon treatment as the marketplace cards. -->
                 <span
                   class="flex h-12 w-12 shrink-0 items-center justify-center rounded-surface border border-gray-200 bg-white shadow-sm dark:border-dark-700 dark:bg-dark-950"
                 >
@@ -369,7 +369,7 @@
                   </p>
                 </div>
               </div>
-              <!-- 左下角展示相对官方价的折扣，右下角留空；无折扣数据时整块底部区域不渲染 -->
+              <!-- Omit the entire discount footer when the group has no valid saving against its official reference price. -->
               <div
                 v-if="featured.discountOff"
                 class="mt-5 border-t border-gray-200 pt-5 dark:border-dark-800"
@@ -441,13 +441,13 @@
               >
                 {{ step.index }}
               </span>
-              <h2 class="text-lg font-semibold tracking-tight text-gray-950 dark:text-white">{{
-                step.title
-              }}</h2>
+              <h2 class="text-lg font-semibold tracking-tight text-gray-950 dark:text-white">
+                {{ step.title }}
+              </h2>
             </div>
-            <p class="mt-4 max-w-sm text-sm leading-6 text-gray-600 dark:text-dark-300">{{
-              step.description
-            }}</p>
+            <p class="mt-4 max-w-sm text-sm leading-6 text-gray-600 dark:text-dark-300">
+              {{ step.description }}
+            </p>
 
             <div v-if="step.key === 'signup'" class="mt-8">
               <div class="flex items-center gap-3 text-primary-500">
@@ -527,7 +527,6 @@
         </div>
       </section>
 
-      <!-- CTA -->
       <section class="mx-auto mt-24 max-w-3xl text-center">
         <h2 class="text-3xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-4xl">
           {{ t('home.cta.title') }}
@@ -554,7 +553,6 @@
         <div
           class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 lg:flex lg:justify-between lg:gap-8"
         >
-          <!-- Brand -->
           <div class="col-span-2 sm:col-span-3 lg:col-auto lg:max-w-[240px] lg:shrink-0">
             <div class="flex items-center gap-2.5">
               <span class="h-8 w-8 shrink-0 overflow-hidden rounded-control shadow-sm">
@@ -580,7 +578,6 @@
             </p>
           </div>
 
-          <!-- Link columns -->
           <div v-for="column in footerColumns" :key="column.title" class="lg:min-w-[140px]">
             <h3 class="text-sm font-semibold text-gray-950 dark:text-white">{{ column.title }}</h3>
             <ul class="mt-4 space-y-2.5">
@@ -614,7 +611,6 @@
 import { useLocaleRefresh } from '@/composables/useLocaleRefresh'
 import { vContentReveal } from '@/directives/contentReveal'
 import { useRoute as useMotionRoute } from 'vue-router'
-const motionRoute = useMotionRoute()
 
 import MotionTransition from '@/components/common/MotionTransition.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -627,8 +623,7 @@ import ProviderIcon from '@/components/common/ProviderIcon.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { getMarketplaceModels, getMarketplaceStats } from '@/api/marketplace'
-import type { MarketplaceGroup, MarketplaceModel, MarketplaceStats } from '@/types'
-import { extractApiErrorCode } from '@/utils/apiError'
+import type { MarketplaceGroup, MarketplaceModel, MarketplaceStats } from '@/api/marketplace.types'
 import { sanitizeUrl } from '@/utils/url'
 import { hasAcceptedLoginAgreement } from '@/utils/loginAgreement'
 import { isGoogleOneTapEligible, isGoogleOneTapOriginSupported } from '@/utils/googleIdentity'
@@ -638,53 +633,79 @@ import {
   resolveProviderBrand,
   resolveProviderBrandKey,
 } from '@/utils/providerBrand'
+import { extractApiErrorCode } from '@/utils/apiError'
 
+// HomeView.vue combines public branding, optional custom home content, and the
+// built-in marketplace landing page. Configured HTTP(S) content uses an iframe,
+// while configured HTML is inserted directly. The default page groups public
+// models by provider brand, resolves configured featured aliases, and displays
+// independently loaded usage totals with one initial animation per statistic.
+//
+// Page setup retains shared account and public-settings initialization. The
+// initial marketplace and statistics reads run together only for the default
+// page; locale changes separately refresh marketplace records. A tracked interval
+// rotates the marketplace action's brand icon, and tracked animation frames update
+// statistics. Teardown clears those handles while in-flight API requests retain
+// their existing independent completion paths without cancellation or identity guards.
+
+// motionRoute supplies the path used to replay the default page's reveal animation.
+const motionRoute = useMotionRoute()
+
+// HomeStepIcon identifies the configured icon for a public onboarding step.
 type HomeStepIcon = 'userPlus' | 'grid' | 'key'
 
+// HomeProviderCategory groups marketplace records under one displayed provider identity.
 interface HomeProviderCategory {
-  key: string
-  label: string
-  iconBrand: string
+  key: string // Normalized category identity.
+  label: string // Displayed provider category.
+  iconBrand: string // Shared artwork brand identifier.
 }
 
+// HomeProviderSummary aggregates model entries and display ordering for a provider category.
 interface HomeProviderSummary extends HomeProviderCategory {
-  modelCount: number
-  groupCount: number
+  modelCount: number // Model entries across contributing groups.
+  groupCount: number // Contributing group record count.
+  // officialPriceRatio is the smallest valid positive group ratio; omission means
+  // no usable official-price comparison was reported for this provider category.
   officialPriceRatio?: number
-  sortOrder: number
-  firstIndex: number
+  sortOrder: number // Minimum configured group order.
+  firstIndex: number // First sorted group position.
 }
 
 interface HomeStep {
-  key: string
-  index: number
-  title: string
-  description: string
-  icon: HomeStepIcon
+  key: string // Stable instruction identity.
+  index: number // Displayed one-based step number.
+  title: string // Translated instruction heading.
+  description: string // Translated instruction description.
+  icon: HomeStepIcon // Configured instruction icon name.
 }
 
+// HomeProviderCloudIcon positions one decorative brand mark in the gateway illustration.
 interface HomeProviderCloudIcon {
-  brand: string
-  left: string
-  top: string
-  opacity: number
-  scale: number
+  brand: string // Shared artwork brand identifier.
+  left: string // Horizontal CSS percentage position.
+  top: string // Vertical CSS percentage position.
+  opacity: number // Icon opacity fraction.
+  scale: number // Relative icon scale.
 }
 
-// 首页精选卡片：单个模型及其所属分组（分组提供品牌与折扣上下文）
+// HomeFeaturedModel pairs a public model with its first resolved group and discount.
 interface HomeFeaturedModel {
-  model: MarketplaceModel
-  group: MarketplaceGroup
-  // 相对官方价的折扣文案（如 "95.6% off"），分组无有效折扣时为 null
+  model: MarketplaceModel // Selected public model record.
+  group: MarketplaceGroup // Owning brand and pricing group.
+  // Translated savings against the official price; null hides the footer when the ratio is unusable or undiscounted.
   discountOff: string | null
 }
 
+// Shared services provide language, account role, and cached public settings for
+// the page's branding, navigation destinations, and optional authentication prompt.
 const { t, locale } = useI18n()
 
 const authStore = useAuthStore()
 const appStore = useAppStore()
 
-// 站点设置直接读取已注入或已缓存的公开配置。
+// Branding reads injected or cached public settings, filtering logo and documentation
+// URLs while retaining explicitly configured title and subtitle overrides, including empty text.
 const siteName = computed(() => appStore.siteName || 'TokenRouter')
 const siteLogo = computed(() =>
   sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '', {
@@ -711,16 +732,21 @@ const homeHeroSubtitle = computed(() =>
     : t('home.heroDescription'),
 )
 
-// 自定义首页支持 URL iframe 和 HTML 两种模式。
+// Custom content uses the existing HTTP(S)-prefix decision to choose an iframe;
+// every other nonempty value follows the administrator-configured HTML rendering path.
 const isHomeContentUrl = computed(() => {
   const content = homeContent.value.trim()
   return content.startsWith('http://') || content.startsWith('https://')
 })
 
+// Authentication and role select the primary navigation destination without
+// changing the independently evaluated eligibility for the Google One Tap prompt.
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const isAdmin = computed(() => authStore.isAdmin)
 const dashboardPath = computed(() => (isAdmin.value ? '/admin/dashboard' : '/dashboard'))
 
+// One Tap eligibility combines loaded public flags, account state, consent for
+// the current agreement revision, captcha policy, client identity, and origin support.
 const googleOneTapClientID = computed(
   () => appStore.cachedPublicSettings?.google_oauth_client_id || '',
 )
@@ -743,9 +769,12 @@ const googleOneTapEligible = computed(() => {
   })
 })
 
+// Copyright text uses a lazily evaluated year snapshot; no clock dependency
+// forces it to recompute while this page remains mounted across a year boundary.
 const currentYear = computed(() => new Date().getFullYear())
 
-// 底栏:管理员配置的链接分组 + 内置"快速链接"列;附加文本按行渲染
+// Footer text discards empty trimmed lines, and link columns prefer nonempty
+// configured groups over the built-in quick links. Configured URLs remain unchanged.
 const footerTextLines = computed<string[]>(() => {
   const raw = appStore.cachedPublicSettings?.footer_text || ''
   return raw
@@ -763,12 +792,16 @@ const footerColumns = computed(() => {
     }))
     .filter((group) => group.links.length > 0)
 
-  // 管理员已配置分组时以配置为准;未配置时回退到内置"快速链接"列
+  // A usable configured group replaces the built-in quick-link column; incomplete
+  // groups and links are filtered before this decision uses their remaining count.
   if (configured.length > 0) {
     return configured
   }
 
-  const quickLinks: Array<{ label: string; url: string }> = [
+  const quickLinks: Array<{
+    label: string // Translated quick-link label.
+    url: string // Internal or filtered documentation URL.
+  }> = [
     { label: t('home.nav.models'), url: '/models' },
     { label: t('keyUsage.title'), url: '/key-usage' },
   ]
@@ -779,12 +812,15 @@ const footerColumns = computed(() => {
   return [{ title: t('home.footer.quickLinks'), links: quickLinks }]
 })
 
-// 服务商图标滚动条复制一份列表，首尾衔接循环。
+// homeMarqueeBrands duplicates the first twenty resolved visual brands so the
+// decorative track can translate halfway through its contents and repeat continuously.
 const homeMarqueeBrands = computed(() => {
   const brands = homeProviderVisuals.value.slice(0, 20)
   return [...brands, ...brands]
 })
 
+// Marketplace and aggregate statistics keep independent loading/error states so
+// one failed read can clear its content without discarding the other's result.
 const marketplaceGroups = ref<MarketplaceGroup[]>([])
 const homeStats = ref<MarketplaceStats | null>(null)
 const homeStatsError = ref(false)
@@ -818,6 +854,8 @@ const providerVisualFallbacks = [
   'OpenRouter',
 ]
 
+// Decorative cloud positions and opacity/scale values define the fixed illustration
+// geometry; resolved brand marks cycle through these slots without changing their placement.
 const providerCloudLayout = [
   { left: '7%', top: '13%', opacity: 0.72, scale: 0.94 },
   { left: '25%', top: '13%', opacity: 0.8, scale: 0.94 },
@@ -847,6 +885,8 @@ const providerCloudLayout = [
   { left: '99%', top: '98%', opacity: 0.48, scale: 0.86 },
 ] as const
 
+// totalModelCount counts model entries across groups, including aliases repeated
+// in separate groups; it supplies both the summary and supported-model animation target.
 const totalModelCount = computed(() =>
   marketplaceGroups.value.reduce((total, group) => total + group.models.length, 0),
 )
@@ -896,7 +936,8 @@ const homeFeaturedModelIds = computed<string[]>(() => {
   return Array.isArray(configured) ? configured : []
 })
 
-// 按配置顺序在市场分组中解析模型，解析不到的 ID 直接跳过
+// featuredModels resolves configured aliases in order and takes the first matching
+// marketplace group for each alias. Unresolved identifiers contribute no featured card.
 const featuredModels = computed<HomeFeaturedModel[]>(() => {
   const resolved: HomeFeaturedModel[] = []
   for (const modelId of homeFeaturedModelIds.value) {
@@ -995,10 +1036,14 @@ const homeProviderCloudIcons = computed<HomeProviderCloudIcon[]>(() => {
 
 const homeRouteProviderBrands = computed(() => homeProviderVisuals.value.slice(0, 3))
 
+// The routing illustration uses a fixed example model label rather than a live
+// route result, independently of the decorative provider marks beside it.
 const homeRouteLabel = computed(() => {
   return 'OpenAI/GPT-5.4'
 })
 
+// Introductory steps keep their fixed signup, browsing, and API-key sequence while
+// translating each heading and description for the active interface language.
 const homeSteps = computed<HomeStep[]>(() => [
   {
     key: 'signup',
@@ -1023,6 +1068,9 @@ const homeSteps = computed<HomeStep[]>(() => [
   },
 ])
 
+// homeProviderCategory chooses an explicit display brand before the trimmed group name.
+// Known brands use the shared category mapping. Unknown brands retain their selected
+// label and derive a filter key without discarding the group's visible identity.
 function homeProviderCategory(group: MarketplaceGroup): HomeProviderCategory {
   const brandSource = group.display_brand?.trim() || group.name.trim()
   const brandKey = resolveProviderBrandKey(brandSource)
@@ -1038,6 +1086,9 @@ function homeProviderCategory(group: MarketplaceGroup): HomeProviderCategory {
   }
 }
 
+// homeProviderCategoryFromBrand maps core provider brands to localized home categories.
+// Other recognized brands retain the shared display name and brand key, allowing
+// the same aggregation path to cover providers outside the three core categories.
 function homeProviderCategoryFromBrand(brandKey: string, source: string): HomeProviderCategory {
   switch (brandKey) {
     case 'anthropic':
@@ -1053,16 +1104,21 @@ function homeProviderCategoryFromBrand(brandKey: string, source: string): HomePr
   }
 }
 
+// homeProviderPriority ranks preferred categories before all remaining provider identities.
 function homeProviderPriority(key: string): number {
   const priorities = ['claude', 'gpt', 'deepseek', 'gemini', 'antigravity']
   const index = priorities.indexOf(key)
   return index === -1 ? priorities.length : index
 }
 
+// validOfficialPriceRatio returns a finite positive ratio for official-price comparisons.
+// Missing, nonnumeric, nonfinite, and nonpositive values return null, allowing
+// provider summaries and featured cards to omit unusable comparisons.
 function validOfficialPriceRatio(value?: number): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
 }
 
+// formatOfficialPriceRatio translates the ratio expressed on the existing ten-point scale.
 function formatOfficialPriceRatio(ratio: number): string {
   const discount = new Intl.NumberFormat(undefined, {
     minimumFractionDigits: 0,
@@ -1072,8 +1128,9 @@ function formatOfficialPriceRatio(ratio: number): string {
   return t('marketplace.officialPriceDiscount', { discount })
 }
 
-// 相对官方价的折扣百分比（分组级），如 0.044 返回 "95.6% off"；
-// 无有效倍率或价格不低于官方价时返回 null，卡片底部整块不渲染
+// formatFeaturedDiscountOff formats savings only for a positive ratio below one.
+// Invalid or undiscounted comparisons return null so the feature card omits its
+// discount footer. Percentage formatting uses the browser's default number locale.
 function formatFeaturedDiscountOff(ratio?: number): string | null {
   const valid = validOfficialPriceRatio(ratio)
   if (valid === null || valid >= 1) {
@@ -1104,6 +1161,9 @@ watch(
   { immediate: true },
 )
 
+// mergeProviderVisualBrands appends fallback brands after the supplied catalog names.
+// It trims names and removes exact repeated strings while retaining first occurrence
+// order; aliases or names differing only by case remain separate entries.
 function mergeProviderVisualBrands(brands: string[]): string[] {
   const seen = new Set<string>()
   const merged: string[] = []
@@ -1120,6 +1180,7 @@ function mergeProviderVisualBrands(brands: string[]): string[] {
   return merged
 }
 
+// providerIconWrapClass applies the home-specific Antigravity palette before shared brand styling.
 function providerIconWrapClass(provider: Pick<HomeProviderSummary, 'key' | 'iconBrand'>): string {
   if (provider.key === 'antigravity') {
     return 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-400/30'
@@ -1127,6 +1188,9 @@ function providerIconWrapClass(provider: Pick<HomeProviderSummary, 'key' | 'icon
   return resolveProviderBrand(provider.iconBrand).iconWrapClass
 }
 
+// fetchHomeMarketplace replaces public groups and reports its own loading outcome.
+// Failure clears the previous groups and exposes the unavailable state. Concurrent
+// calls retain completion-order publication without a generation guard or cancellation signal.
 async function fetchHomeMarketplace() {
   homeMarketplaceLoading.value = true
   homeMarketplaceError.value = false
@@ -1134,6 +1198,8 @@ async function fetchHomeMarketplace() {
   try {
     marketplaceGroups.value = await getMarketplaceModels()
   } catch (error) {
+    // Clear stale groups and mark this source unavailable so provider cards and
+    // model totals reflect the failed refresh while independently loaded statistics remain.
     console.error('Failed to load home marketplace models:', error)
     marketplaceGroups.value = []
     homeMarketplaceError.value = true
@@ -1167,6 +1233,8 @@ watch(
   { immediate: true },
 )
 
+// Start the tracked icon rotation before awaiting public settings, then request
+// both default-page data sources together only when custom home content is absent.
 onMounted(async () => {
   authStore.checkAuth()
   homeMarketplaceButtonIconTimer = window.setInterval(() => {
@@ -1180,6 +1248,8 @@ onMounted(async () => {
     try {
       await appStore.fetchPublicSettings()
     } catch (error) {
+      // Continue with the settings already available after reporting the failed
+      // refresh, allowing the default page's independent data requests to proceed.
       console.error('Failed to load public settings:', error)
     }
   }
@@ -1189,12 +1259,16 @@ onMounted(async () => {
   }
 })
 
+// Cancel every tracked count-up frame and the icon interval using their current
+// handles; API requests retain their independent completion behavior after teardown.
 onUnmounted(() => {
   if (homeMarketplaceButtonIconTimer) {
     window.clearInterval(homeMarketplaceButtonIconTimer)
     homeMarketplaceButtonIconTimer = null
   }
 })
+// Locale refresh reloads public model descriptions through the shared subscription;
+// this callback retains its existing independence from the custom-home-content decision.
 useLocaleRefresh(fetchHomeMarketplace)
 </script>
 
@@ -1216,7 +1290,8 @@ useLocaleRefresh(fetchHomeMarketplace)
   transform: translateY(70%);
 }
 
-/* 服务商图标循环滚动条，两端使用渐隐遮罩。 */
+/* Fade the decorative marquee edges while its duplicated track translates through
+   half its width; hovering pauses the animation and reduced motion disables it. */
 .home-marquee {
   -webkit-mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
   mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);

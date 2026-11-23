@@ -2,9 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
-import type { DashboardStats } from '@/types'
+import type { DashboardStats } from '@/api/admin/dashboard.types'
 import DashboardView from '../DashboardView.vue'
 
+// DashboardView.spec.ts checks administrator dashboard initialization and its
+// pending-data presentation. Mocked snapshot, trend, and ranking endpoints isolate the
+// initial date-range request, while a deferred snapshot lets the test observe the
+// layout skeleton before summary cards become available.
+
+// Hoisted dashboard endpoint mocks provide independently controlled summary, user
+// trend, and ranking responses for component initialization tests.
 const { getSnapshotV2, getUserUsageTrend, getUserSpendingRanking } = vi.hoisted(() => ({
   getSnapshotV2: vi.fn(),
   getUserUsageTrend: vi.fn(),
@@ -43,6 +50,8 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// formatLocalDate builds local calendar dates used by expected dashboard query
+// parameters.
 const formatLocalDate = (date: Date): string => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -50,6 +59,8 @@ const formatLocalDate = (date: Date): string => {
   return `${year}-${month}-${day}`
 }
 
+// createDashboardStats returns a complete zero-valued summary for dashboard rendering
+// tests.
 const createDashboardStats = (): DashboardStats => ({
   total_users: 0,
   today_new_users: 0,
@@ -86,6 +97,8 @@ const createDashboardStats = (): DashboardStats => ({
   tpm: 0,
 })
 
+// pinia holds the fresh store container installed before each test mounts the dashboard
+// component and its composables.
 let pinia: ReturnType<typeof createPinia>
 
 describe('admin DashboardView', () => {
@@ -118,6 +131,9 @@ describe('admin DashboardView', () => {
     })
   })
 
+  // The snapshot request remains pending while the mounted dashboard initializes. The
+  // layout skeleton must stay visible until the deferred response resolves, then give
+  // way to summary cards.
   it('数据未返回时显示布局骨架，返回后渲染统计卡', async () => {
     let resolveSnapshot!: (value: unknown) => void
     getSnapshotV2.mockImplementationOnce(
@@ -151,6 +167,8 @@ describe('admin DashboardView', () => {
     wrapper.unmount()
   })
 
+  // The dashboard mounts without a selected custom date range. Its first snapshot
+  // request must use local dates spanning the previous 24 hours and hourly granularity.
   it('uses last 24 hours as default dashboard range', async () => {
     mount(DashboardView, {
       global: {

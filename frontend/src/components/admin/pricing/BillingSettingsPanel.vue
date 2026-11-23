@@ -110,13 +110,22 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import Toggle from '@/components/common/Toggle.vue'
-import type { BillingSettings } from './billingSettings'
+import type { BillingSettings } from '@/api/admin/pricing.types'
 
+// BillingSettingsPanel.vue groups shared billing controls by the platforms that consume them.
+// All values remain in the parent model while section visibility organizes editing. Peak
+// periods use time inputs, and optional service prices retain their clearable input
+// representation until submission.
+
+// settings binds the parent billing draft, and times identifies the peak interval endpoints
+// rendered by the time inputs.
 const settings = defineModel<BillingSettings>({ required: true })
+// t resolves the current locale messages used by labels, validation, and action notifications.
 const { t } = useI18n()
 const times = ['peak_start', 'peak_end'] as const
 
-// 按实际适用平台组织字段，所有配置始终保留在表单中。
+// sections groups billing controls by their consuming platform while every field remains stored
+// in the shared settings model.
 const sections = [
   {
     id: 'general',

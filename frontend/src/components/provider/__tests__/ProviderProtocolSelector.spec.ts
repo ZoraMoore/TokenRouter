@@ -2,13 +2,20 @@ import { useProtocolCatalogFixture } from '@/__tests__/helpers/protocolCatalog'
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import ProviderProtocolSelector from '../ProviderProtocolSelector.vue'
+// ProviderProtocolSelector.spec.ts tests native protocol options and shared catalog
+// recovery across provider and group selectors. Authentication changes replace provider
+// selections, while explicit empty arrays stay empty when a failed catalog load later
+// succeeds.
+
 vi.mock('vue-i18n', async () => ({
   ...(await vi.importActual('vue-i18n')),
   useI18n: () => ({ t: (key: string) => key }),
 }))
 
-// 原生能力和客户端转换入口必须分开，特别覆盖认证方式与空集合。
 describe('ProviderProtocolSelector', () => {
+  // The catalog contains different native sets for platform, provider type, and
+  // authentication combinations. Each case must show its native options and preserve the
+  // explicitly empty selection supplied by the caller.
   it.each([
     [
       'openai',
@@ -61,6 +68,9 @@ describe('ProviderProtocolSelector', () => {
       expect(wrapper.find(`[data-native-protocol="${id}"]`).exists()).toBe(false)
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
+  // An OpenAI OAuth provider changes authentication mode while Live is selected. The
+  // emitted replacement must contain the personal access-token native set and remove
+  // unsupported protocol choices.
   it('认证方式切换时收窄原生选项', async () => {
     const wrapper = mount(ProviderProtocolSelector, {
       props: { platform: 'openai', type: 'oauth', modelValue: ['openai_live'] },
@@ -77,6 +87,9 @@ describe('ProviderProtocolSelector', () => {
 
 useProtocolCatalogFixture()
 
+// Provider and group selectors mount while the shared catalog request fails, then one
+// selector retries. Both must recover from the same successful load while preserving
+// their explicitly empty selections.
 it('提供商与分组选项共享错误恢复，保留显式关闭的提供商集合', async () => {
   const { protocolCatalog } = await import('@/api/admin/protocolCapabilities')
   const { default: client } = await import('@/api/client')
@@ -104,6 +117,8 @@ it('提供商与分组选项共享错误恢复，保留显式关闭的提供商�
     expect(group.find('[data-protocol="openai_responses"]').exists()).toBe(true)
     expect(provider.emitted('update:modelValue')).toBeUndefined()
     expect(group.emitted('update:modelValue')).toBeUndefined()
+    // Restore the shared client spy and unmount both selectors even when an assertion fails,
+    // keeping catalog dependency state isolated for later cases.
   } finally {
     request.mockRestore()
     provider.unmount()

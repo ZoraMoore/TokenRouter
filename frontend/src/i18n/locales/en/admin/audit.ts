@@ -1,3 +1,8 @@
+// audit.ts supplies English labels for audit log filtering, inspection, and
+// clearing. Action names, redacted payload descriptions, and confirmation
+// messages share the audit namespace so administrators can read management
+// activity in the selected interface language.
+
 export default {
   audit: {
     title: 'Audit Logs',

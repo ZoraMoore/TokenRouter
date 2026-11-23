@@ -5,7 +5,7 @@ import {
   type PelicanQuestionKind,
   type PelicanStatus,
 } from '@/api/pelicanTests'
-import type { Provider } from '@/types'
+import type { Provider } from '@/api/admin/providers.types'
 import { isValidOpenAIModelID } from '@/utils/modelMappingRules'
 
 export interface IQModelInput {

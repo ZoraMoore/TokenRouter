@@ -199,13 +199,13 @@ import { computed, defineComponent, h, onMounted, reactive, ref, type PropType }
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import DataTable from '@/components/common/DataTable.vue'
+import DataTable from '@/components/common/table/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
-import type { Column } from '@/components/common/types'
+import type { Column } from '@/components/common/table/types'
 import { useAppStore } from '@/stores/app'
 import {
   affiliatesAPI,
@@ -215,33 +215,62 @@ import {
   type AffiliateUserOverview,
   type ListAffiliateRecordsParams,
 } from '@/api/admin/affiliates'
-import type { PaginatedResponse } from '@/types'
+import type { PaginatedResponse } from '@/api/common.types'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
-import { formatPaymentAmount } from '@/components/payment/currency'
+import { formatPaymentAmount } from '@/utils/payment/currency'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { formatDateTime as formatDisplayDateTime } from '@/utils/format'
 
+// AdminAffiliateRecordsTable.vue displays invitation, rebate, or transfer records using
+// the endpoint selected by its type prop. Column choices and saved sort keys belong to
+// that record type, and user cells can open an affiliate account overview.
+//
+// Monetary display distinguishes account balance units from payment currencies.
+// Invitation rebates, transfer amounts, and balance-order amounts use the configured
+// balance formatter, while subscription order prices and payment amounts retain their
+// currency formatter. Historical transfer snapshots can be absent, so their amount
+// cells render a dash for nullish values and format an actual zero as a value. Search,
+// dates, and pagination build a shared query shape for the three endpoints.
+
+// RecordType selects the affiliate endpoint and table column family.
 type RecordType = 'invites' | 'rebates' | 'transfers'
+// AffiliateRecord represents a row returned by one affiliate records endpoint.
 type AffiliateRecord = AffiliateInviteRecord | AffiliateRebateRecord | AffiliateTransferRecord
 
+// The required record type chooses endpoint dispatch, visible columns, and the
+// browser-storage namespace for sorting preferences.
 const props = defineProps<{
-  type: RecordType
+  type: RecordType // selected record kind
 }>()
 
+// Translation, notifications, and balance formatting supply the shared record table and
+// its optional affiliate overview dialog.
 const { t } = useI18n()
 const appStore = useAppStore()
 const { balanceUnitName, formatBalanceAmount } = useBalanceDisplay()
+// List rows, search/date filters, pagination, and dialog state track the table and
+// independently loaded user overview.
 const loading = ref(false)
 const records = ref<AffiliateRecord[]>([])
-const filters = reactive({ search: '', start_at: '', end_at: '' })
+const filters = reactive({
+  search: '', // record search text
+  start_at: '', // first record date
+  end_at: '', // last record date
+})
 const dateRangeStart = ref('')
 const dateRangeEnd = ref('')
-const pagination = reactive({ page: 1, page_size: 20, total: 0 })
+const pagination = reactive({
+  page: 1, // requested page number
+  page_size: 20, // requested row count
+  total: 0, // matching row count
+})
 const overviewDialog = ref(false)
 const overviewLoading = ref(false)
 const selectedOverview = ref<AffiliateUserOverview | null>(null)
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
+// columns selects invitation, rebate, or transfer fields and marks the sorting keys
+// supported by the chosen record endpoint.
 const columns = computed<Column[]>(() => {
   if (props.type === 'invites') {
     return [
@@ -303,35 +332,60 @@ const columns = computed<Column[]>(() => {
   ]
 })
 
+// sortStorageKey isolates sorting preferences for each affiliate record type displayed
+// through the shared table component.
 const sortStorageKey = computed(() => `admin-affiliate-${props.type}-table-sort`)
 
-function loadInitialSortState(): { sort_by: string; sort_order: 'asc' | 'desc' } {
+// loadInitialSortState restores a sortable column recognized by the current record
+// type. Missing or invalid preferences use descending creation time, and an accepted
+// key uses ascending only for the exact stored asc value.
+function loadInitialSortState(): {
+  sort_by: string // server sorting field
+  sort_order: 'asc' | 'desc' // server sorting direction
+} {
   const fallback = { sort_by: 'created_at', sort_order: 'desc' as 'asc' | 'desc' }
   try {
     const raw = localStorage.getItem(sortStorageKey.value)
     if (!raw) return fallback
-    const parsed = JSON.parse(raw) as { key?: string; order?: string }
+    const parsed = JSON.parse(raw) as {
+      key?: string // selected column key
+      order?: string // selected ordering direction
+    }
     const key = typeof parsed.key === 'string' ? parsed.key : ''
+    // Validate persisted ordering against the current record type so a column from
+    // another table cannot become an unsupported endpoint sort key.
     if (!columns.value.some((column) => column.key === key && column.sortable)) return fallback
     return {
       sort_by: key,
       sort_order: parsed.order === 'asc' ? 'asc' : 'desc',
     }
   } catch {
+    // Unreadable sort preferences use descending creation time so the record table
+    // can still issue a supported initial query.
     return fallback
   }
 }
 
+// sortState holds validated persisted ordering and is replaced by the DataTable sort
+// event before record reloads.
 const sortState = reactive(loadInitialSortState())
 
+// userTimezone returns the browser's resolved timezone for date-range interpretation by
+// the endpoint. If Intl resolution throws, UTC is supplied so record queries still
+// contain a usable timezone identifier for the request.
 function userTimezone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone
   } catch {
+    // Use UTC when the browser cannot resolve its timezone so the endpoint still
+    // receives a concrete zone for date-range interpretation.
     return 'UTC'
   }
 }
 
+// buildParams combines pagination, trimmed search, date filters, sort, and browser
+// timezone. Empty search and date values become undefined so the selected endpoint
+// receives optional conditions for the current record list.
 function buildParams(): ListAffiliateRecordsParams {
   return {
     page: pagination.page,
@@ -345,6 +399,7 @@ function buildParams(): ListAffiliateRecordsParams {
   }
 }
 
+// fetchRecords dispatches record queries to the endpoint selected by the type prop.
 async function fetchRecords(
   params: ListAffiliateRecordsParams,
 ): Promise<PaginatedResponse<AffiliateRecord>> {
@@ -357,10 +412,15 @@ async function fetchRecords(
   return affiliatesAPI.listTransferRecords(params)
 }
 
+// loadRecords replaces rows and total from the selected record endpoint. Missing
+// response collections become empty rows, and request failure shows a translated error
+// while leaving the previously displayed records available.
 async function loadRecords() {
   loading.value = true
   try {
     const res = await fetchRecords(buildParams())
+    // Missing response collections represent an empty page here, so initialize rows
+    // and total together before the table leaves its loading state.
     records.value = res.items || []
     pagination.total = res.total || 0
   } catch (error) {
@@ -372,37 +432,46 @@ async function loadRecords() {
   }
 }
 
+// debounceLoad replaces pending search work with a delayed first-page reload. The timer
+// belongs to this component instance and is replaced on subsequent input; the callback
+// reads current filter values when it runs.
 function debounceLoad() {
   if (debounceTimer) clearTimeout(debounceTimer)
   debounceTimer = setTimeout(() => reloadFromFirstPage(), 300)
 }
 
+// handleDateRangeChange applies picker dates and reloads records from the first page.
 function handleDateRangeChange(range: {
-  startDate: string
-  endDate: string
-  preset: string | null
+  startDate: string // first selected date
+  endDate: string // last selected date
+  preset: string | null // selected date preset
 }) {
   filters.start_at = range.startDate
   filters.end_at = range.endDate
   reloadFromFirstPage()
 }
 
+// reloadFromFirstPage resets pagination before starting a fresh affiliate record
+// request.
 function reloadFromFirstPage() {
   pagination.page = 1
   void loadRecords()
 }
 
+// handlePageChange selects the requested page and starts its affiliate record load.
 function handlePageChange(page: number) {
   pagination.page = page
   void loadRecords()
 }
 
+// handlePageSizeChange applies a new row count and requests the first page.
 function handlePageSizeChange(size: number) {
   pagination.page_size = size
   pagination.page = 1
   void loadRecords()
 }
 
+// handleSort updates server ordering and reloads affiliate records from page one.
 function handleSort(key: string, order: 'asc' | 'desc') {
   sortState.sort_by = key
   sortState.sort_order = order
@@ -410,12 +479,15 @@ function handleSort(key: string, order: 'asc' | 'desc') {
   void loadRecords()
 }
 
-// 邀请返利额度与账户余额 1:1 流转，所有返利字段统一使用通用配置中的余额单位。
+// formatAffiliateAmount renders an affiliate balance value using the configured account
+// unit.
 function formatAffiliateAmount(value: number | null | undefined): string {
   return formatBalanceAmount(value)
 }
 
-// 余额订单的订单金额是到账积分；订阅订单的订单金额仍是套餐价格。
+// formatAffiliateOrderAmount selects account units for balance orders and currency for
+// subscriptions. Balance-order amounts describe credited units, while other order
+// amounts retain their order currency when passed to the payment formatter.
 function formatAffiliateOrderAmount(row: AffiliateRebateRecord): string {
   if (row.order_type === 'balance') {
     return formatAffiliateAmount(row.order_amount)
@@ -423,15 +495,25 @@ function formatAffiliateOrderAmount(row: AffiliateRebateRecord): string {
   return formatPaymentAmount(row.order_amount, row.order_currency)
 }
 
+// formatPercent renders a percentage rounded to at most two decimal places. Nullish or
+// otherwise falsy values become zero before conversion, and the result appends the
+// percent sign for the overview.
 function formatPercent(value: number | null | undefined): string {
+  // Round percentages to two decimal places before displaying the overview label.
   const roundedValue = Math.round(Number(value || 0) * 100) / 100
   return `${Number.isInteger(roundedValue) ? roundedValue.toString() : roundedValue.toString()}%`
 }
 
+// formatDateTime formats a populated record timestamp or returns a dash. Empty and
+// nullish values use that placeholder so rows without a timestamp remain readable in
+// the shared records table.
 function formatDateTime(value: string | null | undefined): string {
   return value ? formatDisplayDateTime(value) : '-'
 }
 
+// openUserOverview opens a cleared overview dialog and requests one user's affiliate
+// summary. Zero identifiers are ignored; request failure closes the dialog and reports
+// an error, and loading ends when the request settles.
 async function openUserOverview(userId: number) {
   if (!userId) return
   overviewDialog.value = true
@@ -449,14 +531,21 @@ async function openUserOverview(userId: number) {
   }
 }
 
+// UserCell renders an account identifier, email, and username, optionally emitting its
+// identifier when the email is clicked.
 const UserCell = defineComponent({
   props: {
-    id: { type: Number, required: true },
-    email: { type: String, default: '' },
-    username: { type: String, default: '' },
-    clickable: { type: Boolean, default: false },
+    id: { type: Number, required: true }, // displayed account identifier
+    email: { type: String, default: '' }, // account email text
+    username: { type: String, default: '' }, // account username text
+    // clickable switches the email into a button and enables emitting the account
+    // identifier to the overview dialog owner.
+    clickable: { type: Boolean, default: false }, // overview interaction flag
   },
+  // open carries the clicked account identifier to the table so it can request that
+  // account's affiliate overview.
   emits: ['open'],
+  // setup renders account identity and emits its identifier when the email button is clicked.
   setup(cellProps, { emit }) {
     return () =>
       h('div', { class: 'space-y-0.5' }, [
@@ -481,11 +570,14 @@ const UserCell = defineComponent({
   },
 })
 
+// AmountText formats account-unit values with optional emphasis, while
+// NullableAmountText keeps missing historical snapshots distinct from numeric zero.
 const AmountText = defineComponent({
   props: {
-    value: { type: Number, default: 0 },
-    strong: { type: Boolean, default: false },
+    value: { type: Number, default: 0 }, // account balance units
+    strong: { type: Boolean, default: false }, // emphasized amount styling
   },
+  // setup renders a balance amount with optional emphasized text styling.
   setup(amountProps) {
     return () =>
       h(
@@ -500,13 +592,22 @@ const AmountText = defineComponent({
   },
 })
 
+// NullableAmountText displays a dash for absent snapshots and delegates populated
+// values to the shared balance amount component.
 const NullableAmountText = defineComponent({
   props: {
-    value: { type: Number as PropType<number | null | undefined>, default: null },
+    // Nullish value means the historical snapshot is unavailable; zero remains a
+    // populated amount and is formatted through AmountText.
+    value: { type: Number as PropType<number | null | undefined>, default: null }, // historical balance snapshot
   },
+  // setup renders missing historical snapshots as a dash and delegates numeric values to
+  // AmountText. Null and undefined remain distinct from an observed zero, which receives
+  // the configured account-unit formatting.
   setup(amountProps) {
     return () => {
       const value = amountProps.value
+      // Historical transfers may lack balance snapshots; render a dash for missing
+      // observations while retaining numeric zero as an observed amount.
       if (value === null || value === undefined) {
         return h('span', { class: 'text-sm text-gray-400 dark:text-dark-500' }, '-')
       }
@@ -515,12 +616,15 @@ const NullableAmountText = defineComponent({
   },
 })
 
+// OverviewStat pairs a translated label with its formatted value and optionally uses
+// monospace styling for account identifiers.
 const OverviewStat = defineComponent({
   props: {
-    label: { type: String, required: true },
-    value: { type: String, required: true },
-    mono: { type: Boolean, default: false },
+    label: { type: String, required: true }, // overview field label
+    value: { type: String, required: true }, // formatted overview value
+    mono: { type: Boolean, default: false }, // monospace value styling
   },
+  // setup renders a labeled overview statistic with optional monospace value styling.
   setup(statProps) {
     return () =>
       h(
@@ -545,6 +649,8 @@ const OverviewStat = defineComponent({
   },
 })
 
+// Start the selected record endpoint after mounting so the initialized props and
+// validated sort state determine the initial table query.
 onMounted(() => {
   void loadRecords()
 })

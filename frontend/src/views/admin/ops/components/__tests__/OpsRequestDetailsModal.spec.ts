@@ -4,6 +4,13 @@ import OpsRequestDetailsModal from '../OpsRequestDetailsModal.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import { formatDateTime } from '../../utils/opsFormatters'
 
+// OpsRequestDetailsModal.spec.ts checks request-detail query intervals against
+// their displayed labels using a fixed clock. Mounted pagination and prop
+// changes exercise custom bounds, incomplete selections, and relative presets
+// through the real query builder.
+
+// listRequestDetails captures query timestamps and pagination while supplying
+// controlled result counts to the mounted request dialog.
 const listRequestDetails = vi.hoisted(() => vi.fn())
 vi.mock('@/api/admin/ops', () => ({ opsAPI: { listRequestDetails } }))
 vi.mock('@/stores', () => ({ useAppStore: () => ({ showError: vi.fn() }) }))
@@ -18,13 +25,23 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   }),
 }))
 
+// Fixed custom bounds and current time separate historical custom windows from
+// relative intervals derived during each request.
 const start = '2026-08-25T00:00:00Z'
 const end = '2026-08-28T00:00:00Z'
 const now = '2026-09-09T00:00:00Z'
 
+// openModal mounts the request dialog closed and then opens it through props. It
+// waits for API publication before returning the wrapper so assertions can
+// inspect labels and request parameters.
 async function openModal(props: Record<string, unknown> = {}) {
   const wrapper = mount(OpsRequestDetailsModal, {
-    props: { modelValue: false, timeRange: 'custom', preset: { title: '请求明细' }, ...props },
+    props: {
+      modelValue: false, // selected control fixture value
+      timeRange: 'custom',
+      preset: { title: '请求明细' },
+      ...props,
+    },
     global: { stubs: { BaseDialog: { template: '<div><slot /></div>' }, Pagination: true } },
   })
   await wrapper.setProps({ modelValue: true })
@@ -41,6 +58,9 @@ describe('请求明细时间窗口', () => {
 
   afterEach(() => vi.useRealTimers())
 
+  // A complete custom interval opens the request list and survives refresh and
+  // pagination. The displayed label and every query must retain the supplied
+  // start and end timestamps.
   it('自定义标签与请求使用相同起止时间，刷新和翻页不回退最近一小时', async () => {
     listRequestDetails.mockResolvedValue({
       items: [{ kind: 'success', created_at: start, request_id: 'test-request' }],
@@ -75,6 +95,9 @@ describe('请求明细时间窗口', () => {
     wrapper.unmount()
   })
 
+  // Both custom bounds change while the dialog stays in custom mode. The next
+  // query must use the new interval on page one and the visible label must
+  // follow it.
   it('保持 custom 模式调整边界时重置页码并刷新查询与标签', async () => {
     const wrapper = await openModal({ customStartTime: start, customEndTime: end })
     const nextStart = '2026-08-26T10:00:00Z'
@@ -90,6 +113,8 @@ describe('请求明细时间窗口', () => {
     wrapper.unmount()
   })
 
+  // A custom interval omits one or both bounds under a fixed clock. Both the
+  // label and request timestamps must select the same one-hour relative window.
   it.each([{ customStartTime: start }, { customEndTime: end }, {}])(
     '缺少边界时标签与查询同时回退 1h：%j',
     async (props) => {
@@ -105,6 +130,9 @@ describe('请求明细时间窗口', () => {
     },
   )
 
+  // A relative preset is selected while old custom timestamps remain in props.
+  // The label and request interval must follow the preset duration measured from
+  // the fixed current time.
   it.each([
     ['5m', '2026-09-08T23:55:00.000Z', 'rangeMinutes 5'],
     ['30m', '2026-09-08T23:30:00.000Z', 'rangeMinutes 30'],

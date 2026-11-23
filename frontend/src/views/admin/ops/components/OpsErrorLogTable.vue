@@ -62,12 +62,12 @@
 
         <template #cell-model="{ row }">
           <div v-if="hasModelMapping(row)" class="space-y-0.5 text-xs">
-            <div class="break-all font-medium text-gray-900 dark:text-white">{{
-              row.requested_model
-            }}</div>
-            <div class="break-all text-gray-500 dark:text-gray-400"
-              ><span class="mr-0.5">↳</span>{{ row.upstream_model }}</div
-            >
+            <div class="break-all font-medium text-gray-900 dark:text-white">
+              {{ row.requested_model }}
+            </div>
+            <div class="break-all text-gray-500 dark:text-gray-400">
+              <span class="mr-0.5">↳</span>{{ row.upstream_model }}
+            </div>
           </div>
           <span
             v-else-if="displayModel(row)"
@@ -205,7 +205,7 @@
 
         <template #empty><EmptyState :message="t('admin.ops.errorLog.noErrors')" /></template>
       </DataTable>
-      <!-- 分页留在表格外框内，不随表体滚动。 -->
+      <!-- Pagination stays inside the card outside the scrolling table body. -->
       <Pagination
         v-if="total > 0"
         :total="total"
@@ -223,21 +223,29 @@ import RequestIdLink from '@/components/common/RequestIdLink.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import DataTable from '@/components/common/DataTable.vue'
+import DataTable from '@/components/common/table/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import type { OpsErrorLog } from '@/api/admin/ops'
-import type { Column } from '@/components/common/types'
+import type { Column } from '@/components/common/table/types'
 import { getSeverityClass, formatDateTime } from '../utils/opsFormatters'
 import { mapErrorCategory } from '@/utils/errorCategory'
 import { mapErrorSortKey, statusCodeBadgeClass } from '@/utils/errorBadges'
 
+// OpsErrorLogTable.vue renders error rows with request identities, routing
+// context, status, and diagnostic messages. API keys and providers have separate
+// columns so a recorded caller remains distinct from the upstream execution
+// identity. The owner supplies pagination and receives mapped sort and
+// navigation events.
+
+// Translation supplies table labels while API rows and pagination remain
+// controlled by the component owner.
 const { t } = useI18n()
 
-// 列序对齐管理端用量明细:身份(用户→Key→提供商)→请求形态(平台→模型→端点→分组→类型)
-// →结果(状态→消息)→时间→请求 ID→UA→IP→操作。
+// allColumns orders caller identities before request shape, outcome, timestamps,
+// correlation identifiers, and row actions for investigation.
 const allColumns = computed<Column[]>(() => [
   { key: 'user', label: t('admin.ops.errorLog.user') },
   { key: 'api_key', label: t('admin.ops.errorLog.apiKey') },
@@ -257,25 +265,33 @@ const allColumns = computed<Column[]>(() => [
   { key: 'actions', label: t('admin.ops.errorLog.action') },
 ])
 
-// 传入 visibleColumnKeys 时按其过滤；未传时显示全部列。
+// columns filters the standard column list when visibleColumnKeys is supplied,
+// preserving standard order and allowing an empty selection.
 const columns = computed<Column[]>(() =>
   props.visibleColumnKeys
     ? allColumns.value.filter((c) => props.visibleColumnKeys!.includes(c.key))
     : allColumns.value,
 )
 
+// isUpstreamRow requires both the upstream phase and provider ownership for
+// classification.
 function isUpstreamRow(log: OpsErrorLog): boolean {
   const phase = String(log.phase || '').toLowerCase()
   const owner = String(log.error_owner || '').toLowerCase()
   return phase === 'upstream' && owner === 'provider'
 }
 
+// hasModelMapping reports whether both recorded model names are nonempty and
+// differ after trimming.
 function hasModelMapping(log: OpsErrorLog): boolean {
   const requested = String(log.requested_model || '').trim()
   const upstream = String(log.upstream_model || '').trim()
   return !!requested && !!upstream && requested !== upstream
 }
 
+// displayModel prefers the recorded upstream model, then the requested model,
+// then the legacy model. Each candidate is trimmed so empty snapshots can yield
+// to the next available identity.
 function displayModel(log: OpsErrorLog): string {
   const upstream = String(log.upstream_model || '').trim()
   if (upstream) return upstream
@@ -284,6 +300,9 @@ function displayModel(log: OpsErrorLog): string {
   return String(log.model || '').trim()
 }
 
+// formatRequestType translates the supported synchronous, streaming, WebSocket,
+// and cyber request codes. Missing or unknown codes return an empty label
+// because this table has no matching request-type classification.
 function formatRequestType(type: number | null | undefined): string {
   switch (type) {
     case 1:
@@ -299,8 +318,13 @@ function formatRequestType(type: number | null | undefined): string {
   }
 }
 
-// 徽章配色与用量明细保持一致。
-function getTypeBadge(log: OpsErrorLog): { label: string; className: string } {
+// getTypeBadge maps phase and owner combinations to a translated error-origin
+// badge. Provider authentication uses its phase directly; unmatched combinations
+// display the phase, then owner, then an unknown label.
+function getTypeBadge(log: OpsErrorLog): {
+  label: string // translated display label text
+  className: string // badge CSS class list
+} {
   const phase = String(log.phase || '').toLowerCase()
   const owner = String(log.error_owner || '').toLowerCase()
 
@@ -348,43 +372,75 @@ function getTypeBadge(log: OpsErrorLog): { label: string; className: string } {
   }
 }
 
+// Props supplies error rows and owner-controlled table display and pagination
+// settings.
 interface Props {
-  rows: OpsErrorLog[]
-  total: number
-  loading: boolean
-  page: number
-  pageSize: number
-  /** 用户邮箱可点击，仅在有弹窗承接的使用方开启。 */
+  rows: OpsErrorLog[] // current error page records
+  total: number // total matching record count
+  loading: boolean // parent request in progress
+  page: number // one-based current page number
+  pageSize: number // records per requested page
+  // userClickable enables caller navigation when the table owner handles
+  // userClick; omitted values leave user labels noninteractive.
   userClickable?: boolean
-  /** 列设置，仅显示这些 key 对应的列；未传时显示全部列。 */
+  // visibleColumnKeys filters columns in their standard order when supplied;
+  // omission shows all columns and an empty array shows none.
   visibleColumnKeys?: string[]
-  /** 嵌入统一卡片内使用：去掉自身卡片外观 */
+  // flat suppresses the table card appearance when an enclosing component
+  // already provides the surrounding surface and spacing.
   flat?: boolean
-  /** 页面已有独立批量地区按钮时关闭表格内部工具条。 */
+  // showIpGeoToolbar defaults to true; owners with a separate batch geolocation
+  // action disable this internal toolbar to avoid duplicate controls.
   showIpGeoToolbar?: boolean
 }
 
+// Emits forwards row navigation, sorting, pagination, and geolocation failures
+// to the owner.
 interface Emits {
+  // openErrorDetail forwards a persisted error identifier for single-record
+  // inspection.
   (e: 'openErrorDetail', id: number): void
+  // update:page selects the one-based result page for the owning list
+  // controller.
   (e: 'update:page', value: number): void
+  // update:pageSize requests a different row limit from the owning list
+  // controller.
   (e: 'update:pageSize', value: number): void
+  // ipGeoBatchFailed reports unsuccessful batch geolocation to the table owner.
   (e: 'ipGeoBatchFailed'): void
+  // sort publishes the mapped backend field and direction for the owning query.
   (e: 'sort', sortBy: string, sortOrder: 'asc' | 'desc'): void
+  // userClick identifies the recorded user and optional email for owner-provided
+  // navigation.
   (e: 'userClick', userId: number, email?: string): void
 }
 
+// Component bindings retain parent ownership of rows and expose the optional
+// batch geolocation toolbar by default.
 const props = withDefaults(defineProps<Props>(), {
   showIpGeoToolbar: true,
 })
 const emit = defineEmits<Emits>()
 const showIpGeoToolbar = computed(() => props.showIpGeoToolbar)
 
+// onSort maps a visible column key to the API sort field before emitting.
 function onSort(key: string, order: 'asc' | 'desc') {
   emit('sort', mapErrorSortKey(key), order)
 }
 
+// getStatusClass shares status badge styling with other request views through
+// the central status-code helper.
 const getStatusClass = statusCodeBadgeClass
 
+// formatSmartMessage extracts readable JSON message fields or summarizes a raw
+// diagnostic string. Malformed JSON continues through text handling, and
+// recognizable transport failures receive localized labels.
+//
+// JSON objects lacking message fields are serialized and bounded to 150
+// characters. Other raw text is bounded to 200 characters after the common-error
+// checks, while extracted message fields return directly. These display
+// transformations leave the supplied row payload available to the detail dialog
+// for inspection.
 function formatSmartMessage(msg: string): string {
   if (!msg) return ''
 
@@ -394,9 +450,11 @@ function formatSmartMessage(msg: string): string {
       if (obj?.error?.message) return String(obj.error.message)
       if (obj?.message) return String(obj.message)
       if (obj?.detail) return String(obj.detail)
+      // Bound serialized payload previews to keep error rows compact.
       if (typeof obj === 'object') return JSON.stringify(obj).substring(0, 150)
     } catch {
-      // JSON 解析失败时继续使用原始消息。
+      // Malformed JSON remains available as raw text so common transport-message
+      // handling and bounded display can still provide a description.
     }
   }
 
@@ -407,6 +465,8 @@ function formatSmartMessage(msg: string): string {
   if (msg.toLowerCase().includes('rate limit'))
     return t('admin.ops.errorLog.commonErrors.rateLimit')
 
+  // Mark truncated raw messages while keeping the full payload available in
+  // details.
   return msg.length > 200 ? msg.substring(0, 200) + '...' : msg
 }
 </script>

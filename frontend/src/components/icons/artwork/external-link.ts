@@ -1,7 +1,16 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/external-link.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// external-link.ts renders an outward arrow moving above a stationary open
+// square. The shaft and arrowhead share a group whose scale and diagonal
+// offsets return through keyframes, keeping the exit gesture separate from the
+// surrounding square outline.
+
+// ARROW_VARIANTS combines a slight contraction with outward diagonal motion,
+// using the upper-right origin and return keyframes for the complete arrow
+// group.
 const ARROW_VARIANTS: Variants = {
   normal: {
     scale: 1,
@@ -21,6 +30,8 @@ const ARROW_VARIANTS: Variants = {
   },
 }
 
+// icon binds the external-link SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'external-link',
   normal: 'normal',

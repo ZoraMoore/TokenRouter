@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/arrow-left.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// arrow-left.ts renders a left arrow with a retracting horizontal shaft and
+// moving arrowhead. The head moves right as the shaft shortens, and matching
+// durations give both strokes the same outward and return rhythm during
+// interaction.
+
+// PATH_VARIANTS translates the left arrowhead and SECOND_PATH_VARIANTS retracts
+// its horizontal shaft over matching transition durations.
 const PATH_VARIANTS: Variants = {
   normal: { d: 'm12 19-7-7 7-7', translateX: 0 },
   animate: {
@@ -23,6 +31,8 @@ const SECOND_PATH_VARIANTS: Variants = {
   },
 }
 
+// icon binds the arrow-left SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'arrow-left',
   normal: 'normal',

@@ -1,3 +1,8 @@
+// requests.ts supplies Simplified Chinese messages for request lookup and
+// execution details. The parent catalog places this dictionary under requests,
+// where status, timing, upstream attempts, and payload labels describe the
+// available evidence for a retained request identifier.
+
 export default {
   title: '请求查询',
   description: '通过请求 ID 查看执行过程和结果。',

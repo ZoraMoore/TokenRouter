@@ -1,7 +1,14 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/plus.tsx
 import type { IconDefinition } from '../types'
 
+// plus.ts renders a plus sign whose two strokes turn together. The horizontal
+// and vertical paths share an animated group that rotates through half a turn,
+// and the normal target brings the group back through the configured spring.
+
+// icon binds the plus SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'plus',
   normal: 'normal',

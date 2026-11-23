@@ -7,6 +7,15 @@ import {
   settingsSaveRegistryKey,
 } from '@/composables/useSettingsSaveRegistry'
 
+/**
+ * PreAggregationSettings.spec.ts exercises the aggregation card through mounted controls
+ * and the settings save registry. API and toast replacements expose saved configuration,
+ * dirty-state behavior during refresh, and backfill acceptance while the component uses
+ * its normal reactive draft and lifecycle loading.
+ */
+
+// Hoisted API and toast spies let mounted lifecycle requests and registered
+// save actions expose their effects without contacting the administrator service.
 const { getSettings, updateSettings, backfill, showError, showSuccess } = vi.hoisted(() => ({
   getSettings: vi.fn(),
   updateSettings: vi.fn(),
@@ -15,6 +24,8 @@ const { getSettings, updateSettings, backfill, showError, showSuccess } = vi.hoi
   showSuccess: vi.fn(),
 }))
 
+// The server fixture combines editable settings, deployment capabilities, and
+// observation timestamps so each test exercises the same complete response shape.
 const response = {
   settings: {
     usage: { enabled: true, interval_seconds: 60 },
@@ -65,7 +76,11 @@ describe('PreAggregationSettings', () => {
     backfill.mockResolvedValue({ status: 'accepted', days: 3 })
   })
 
-  // 组件把修改状态和保存函数登记到系统设置页的吸底保存条，测试里直接提供登记表。
+  /**
+   * mountWithSaveRegistry mounts the card with a real save registry injected through Vue.
+   * Tests receive both wrapper and registry so control edits can be saved through the same
+   * registered target used by the settings page.
+   */
   function mountWithSaveRegistry() {
     const saveRegistry = createSettingsSaveRegistry()
     const wrapper = mount(PreAggregationSettings, {
@@ -74,6 +89,11 @@ describe('PreAggregationSettings', () => {
     return { wrapper, saveRegistry }
   }
 
+  /**
+   * The mounted card loads server defaults before both switches and the interval are
+   * edited. Saving through the registry sends those values and clears the dirty indicator
+   * after the accepted response.
+   */
   it('加载并保存唯一的预聚合运行时配置', async () => {
     const { wrapper, saveRegistry } = mountWithSaveRegistry()
     await flushPromises()
@@ -99,6 +119,10 @@ describe('PreAggregationSettings', () => {
     expect(saveRegistry.dirty.value).toBe(false)
   })
 
+  /**
+   * The interval is edited before a status refresh begins. The returned server
+   * configuration must leave that unsaved input visible and keep the save registry dirty.
+   */
   it('刷新运行状态时保留未保存的修改', async () => {
     const { wrapper, saveRegistry } = mountWithSaveRegistry()
     await flushPromises()
@@ -114,6 +138,11 @@ describe('PreAggregationSettings', () => {
     expect(saveRegistry.dirty.value).toBe(true)
   })
 
+  /**
+   * The loaded card submits a three-day manual backfill through its action button.
+   * The request carries the selected count; acceptance displays success feedback and
+   * refreshes the latest settings observation.
+   */
   it('提交受限天数的异步历史回填', async () => {
     const wrapper = mount(PreAggregationSettings)
     await flushPromises()

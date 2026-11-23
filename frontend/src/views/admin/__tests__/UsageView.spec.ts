@@ -5,6 +5,13 @@ import * as XLSX from 'xlsx'
 
 import UsageView from '../UsageView.vue'
 
+// UsageView.spec.ts tests administrator usage queries, endpoint caching, route hydration,
+// and workbook export. API substitutes control response order and child controls expose
+// page actions, while spreadsheet assertions read serialized values and column preference
+// cases retain the real page storage operations.
+
+// Administrator API substitutes record list, summary, chart, user, and error queries;
+// routeQuery supplies mutable initial navigation filters for hydration cases.
 const { list, getStats, getSnapshotV2, getById, getModelStats, listErrorLogs, routeQuery } =
   vi.hoisted(() => {
     vi.stubGlobal('localStorage', {
@@ -24,6 +31,8 @@ const { list, getStats, getSnapshotV2, getById, getModelStats, listErrorLogs, ro
     }
   })
 
+// exportMocks records export page requests, worksheet headers, appended rows, and the
+// saved workbook so serialization assertions inspect the actual written result.
 const exportMocks = vi.hoisted(() => ({
   list: vi.fn(),
   headers: vi.fn(),
@@ -41,6 +50,8 @@ vi.mock('xlsx', async (importOriginal) => {
 })
 vi.mock('file-saver', () => ({ saveAs: exportMocks.save }))
 
+// messages supplies administrator chart, table, and export labels so tests locate
+// controls and compare spreadsheet columns against their headings.
 const messages: Record<string, string> = {
   'usage.tps': 'TPS',
   'usage.tpsExport': 'TPS (tok/s)',
@@ -58,6 +69,8 @@ const messages: Record<string, string> = {
   'common.no': 'No',
 }
 
+// formatLocalDate formats fixture dates using browser-local calendar components for
+// expected query values.
 const formatLocalDate = (date: Date): string => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -120,11 +133,19 @@ vi.mock('vue-router', () => ({
   }),
 }))
 
+// AppLayoutStub renders the administrator page slot so page-loading tests can inspect
+// sections independently of the surrounding application layout.
 const AppLayoutStub = { template: '<div><slot /></div>' }
+// UsageFiltersStub exposes search revision and label methods used by route hydration,
+// with a settings slot for column-control interactions.
 const UsageFiltersStub = defineComponent({
+  // setup exposes a mutable user label and revision-aware setter for route-hydration tests.
   setup(_, { expose }) {
     const userKeyword = ref('')
     let userSearchRevision = 0
+    // setUserKeyword advances the fixture search revision before publishing the requested
+    // label. This lets hydration tests simulate later typing even when the numeric user
+    // filter remains unchanged.
     const setUserKeyword = (email: string) => {
       userSearchRevision += 1
       userKeyword.value = email
@@ -139,19 +160,29 @@ const UsageFiltersStub = defineComponent({
   template:
     '<div><span data-test="user-filter-label">{{ userKeyword }}</span><slot name="after-reset" /></div>',
 })
+// UsageTableStub accepts visible column definitions so preference tests observe the
+// exact columns passed by the administrator page.
 const UsageTableStub = {
-  props: ['columns'],
+  props: [
+    'columns', // visible table column definitions
+  ],
   emits: ['userClick'],
   template:
     '<div data-test="usage-table"><button class="user-click" @click="$emit(\'userClick\', 2)">user</button></div>',
 }
+// UserTokenRankingStub exposes a row-selection event so the page can exercise lazy
+// mounting and ranking drill-down through the rendered button.
 const UserTokenRankingStub = {
   emits: ['select-user'],
   template:
     '<div data-test="ranking"><button class="pick-user" @click="$emit(\'select-user\', 5, \'rank@test.com\')">pick</button></div>',
 }
+// ModelDistributionChartStub exposes the selected metric and emits changes so tests
+// inspect independent model-chart display choices.
 const ModelDistributionChartStub = {
-  props: ['metric'],
+  props: [
+    'metric', // selected chart measurement key
+  ],
   emits: ['update:metric'],
   template: `
     <div data-test="model-chart">
@@ -160,8 +191,13 @@ const ModelDistributionChartStub = {
     </div>
   `,
 }
+// GroupDistributionChartStub exposes metric and chart type so tests compare group-chart
+// selection with the independent model chart.
 const GroupDistributionChartStub = {
-  props: ['metric', 'chartType'],
+  props: [
+    'metric', // selected chart measurement key
+    'chartType', // selected chart rendering mode
+  ],
   emits: ['update:metric'],
   template: `
     <div data-test="group-chart">
@@ -170,11 +206,18 @@ const GroupDistributionChartStub = {
     </div>
   `,
 }
+// EndpointDistributionChartStub accepts chart type so layout tests can verify the
+// endpoint distribution uses the configured bar presentation.
 const EndpointDistributionChartStub = {
-  props: ['chartType'],
+  props: [
+    'chartType', // selected chart rendering mode
+  ],
   template: '<div data-test="endpoint-chart" />',
 }
 
+// mountRouteFilteredUsageView renders the administrator page with controlled child
+// components and the route-label search stub. Tests retain the real page loaders while
+// recording query parameters and observing filter-label changes.
 const mountRouteFilteredUsageView = () =>
   mount(UsageView, {
     global: {
@@ -219,11 +262,16 @@ describe('admin UsageView 路由筛选', () => {
     getById.mockReset()
   })
 
+  // Clear the shared route query before restoring the clock so later page mounts cannot
+  // inherit another hydration scenario's user or date filters.
   afterEach(() => {
     Object.keys(routeQuery).forEach((key) => delete routeQuery[key])
     vi.useRealTimers()
   })
 
+  // Endpoint selection changes while an earlier raw-source request is pending. The test
+  // protects cancellation, source-specific queries, cache reuse, and rejection of a
+  // superseded chart result.
   it('端点图按需加载，切换时取消旧请求且复用已加载结果', async () => {
     const wrapper = mountRouteFilteredUsageView()
     await flushPromises()
@@ -254,6 +302,9 @@ describe('admin UsageView 路由筛选', () => {
     wrapper.unmount()
   })
 
+  // Filters change while a raw endpoint chart is selected. The test protects independent
+  // summary and raw-source loading and canceling the obsolete endpoint request during the
+  // refresh.
   it('筛选变更后重新加载当前端点图，摘要独立更新', async () => {
     const wrapper = mountRouteFilteredUsageView()
     await flushPromises()
@@ -281,6 +332,9 @@ describe('admin UsageView 路由筛选', () => {
     expect(rawCall[1].signal.aborted).toBe(true)
   })
 
+  // Exported rows include matching, different, and unknown upstream response models. The
+  // test protects the corresponding model cells, mismatch values, and each row matching the
+  // header width.
   it('导出上游响应模型并区分相同、不同和未知', async () => {
     exportMocks.list.mockResolvedValue({
       total: 3,
@@ -311,6 +365,9 @@ describe('admin UsageView 路由筛选', () => {
     wrapper.unmount()
   })
 
+  // Workbook export spans multiple pages containing numeric and missing TPS observations.
+  // The test protects numeric cell types, one-decimal display formats, empty missing
+  // values, and one final download.
   it('TPS 分页导出为数值并设置一位小数，服务端未返回估算时留空', async () => {
     const row = { model: 'test', output_tokens: 100, duration_ms: 5000, ttft_ms: 1000, tps: 25 }
     exportMocks.list
@@ -342,7 +399,8 @@ describe('admin UsageView 路由筛选', () => {
     const sheet = exportMocks.rows.mock.calls[1][0]
     const workbook = utils.book_new()
     utils.book_append_sheet(workbook, sheet, 'Usage')
-    // 读取序列化后的工作簿，检查分页末尾的值、单元格类型和显示格式。
+    // Read the serialized workbook so assertions inspect actual page-ending values,
+    // cell types, and number formats after writing.
     const restored = read(write(workbook, { type: 'array', bookType: 'xlsx' }), {
       type: 'array',
       cellNF: true,
@@ -376,6 +434,9 @@ describe('admin UsageView 路由筛选', () => {
     wrapper.unmount()
   })
 
+  // The route supplies a user identifier before the usage page mounts. The test protects
+  // using that predicate in list queries and resolving the corresponding readable filter
+  // label.
   it('应用 user_id 请求筛选时回显路由用户', async () => {
     routeQuery.user_id = '42'
     getById.mockResolvedValue({ id: 42, email: 'route-user@test.com' })
@@ -388,9 +449,15 @@ describe('admin UsageView 路由筛选', () => {
     expect(wrapper.find('[data-test="user-filter-label"]').text()).toBe('route-user@test.com')
   })
 
+  // The selected user changes before route-label retrieval completes. The test protects
+  // retaining the newer user label when the earlier user response eventually arrives
+  // successfully.
   it('user_id 已变化时忽略过期的路由用户标签', async () => {
     routeQuery.user_id = '42'
-    let resolveLookup!: (user: { id: number; email: string }) => void
+    let resolveLookup!: (user: {
+      id: number // record numeric identifier
+      email: string // user email display text
+    }) => void
     getById.mockReturnValue(
       new Promise((resolve) => {
         resolveLookup = resolve
@@ -408,9 +475,14 @@ describe('admin UsageView 路由筛选', () => {
     expect(wrapper.find('[data-test="user-filter-label"]').text()).toBe('current-user@test.com')
   })
 
+  // The user types a search after route-label retrieval starts for the same identifier. The
+  // test protects the newer typed label from a delayed successful hydration response.
   it('路由用户查询成功时不覆盖后续输入', async () => {
     routeQuery.user_id = '42'
-    let resolveLookup!: (user: { id: number; email: string }) => void
+    let resolveLookup!: (user: {
+      id: number // record numeric identifier
+      email: string // user email display text
+    }) => void
     getById.mockReturnValue(
       new Promise((resolve) => {
         resolveLookup = resolve
@@ -428,6 +500,8 @@ describe('admin UsageView 路由筛选', () => {
     expect(wrapper.find('[data-test="user-filter-label"]').text()).toBe('new-search@test.com')
   })
 
+  // The user types a search after route-label retrieval starts and that lookup fails. The
+  // test protects retaining the typed text instead of replacing it with numeric identity.
   it('路由用户查询失败时不覆盖后续输入', async () => {
     routeQuery.user_id = '42'
     let rejectLookup!: (error: Error) => void
@@ -448,6 +522,9 @@ describe('admin UsageView 路由筛选', () => {
     expect(wrapper.find('[data-test="user-filter-label"]').text()).toBe('new-search@test.com')
   })
 
+  // Route-label retrieval fails while its user selection remains current. The test protects
+  // keeping the user predicate and displaying the numeric identifier as the readable
+  // fallback.
   it('路由用户查询失败时回显用户 ID', async () => {
     routeQuery.user_id = '42'
     getById.mockRejectedValue(new Error('lookup failed'))
@@ -492,12 +569,17 @@ describe('admin UsageView distribution metric toggles', () => {
     getModelStats.mockResolvedValue({ models: [] })
   })
 
+  // Restore the real clock after each fake-timer scenario so later cases do not inherit
+  // its pending debounce or refresh schedule.
   afterEach(() => {
     vi.useRealTimers()
   })
 
+  // A model-statistics refresh remains pending after earlier rows were displayed. The test
+  // protects retaining those rows during refresh and replacing them when the new response
+  // arrives.
   it('keeps previous model stats visible during refresh until new data arrives', async () => {
-    // 首次加载返回 A
+    // The initial response supplies model A before the delayed refresh begins.
     getModelStats.mockResolvedValueOnce({ models: [{ model: 'A', total_tokens: 10 }] })
 
     const wrapper = mount(UsageView, {
@@ -527,7 +609,8 @@ describe('admin UsageView distribution metric toggles', () => {
     await flushPromises()
     expect((wrapper.vm as any).requestedModelStats).toEqual([{ model: 'A', total_tokens: 10 }])
 
-    // 刷新:让第二次 getModelStats 处于 pending,断言旧数据 A 仍在(不被清空成 [])
+    // resolveSecond supplies the replaceable resolver for a pending model-statistics
+    // refresh.
     let resolveSecond: (v: any) => void = () => {}
     getModelStats.mockReturnValueOnce(
       new Promise((res) => {
@@ -538,12 +621,14 @@ describe('admin UsageView distribution metric toggles', () => {
     await flushPromises()
     expect((wrapper.vm as any).requestedModelStats).toEqual([{ model: 'A', total_tokens: 10 }])
 
-    // 新数据到达后替换为 B
+    // The completed refresh replaces the displayed model with B.
     resolveSecond({ models: [{ model: 'B', total_tokens: 20 }] })
     await flushPromises()
     expect((wrapper.vm as any).requestedModelStats).toEqual([{ model: 'B', total_tokens: 20 }])
   })
 
+  // The usage page renders both filters and a records table. The test protects separate
+  // card sections so the filter container does not also own the table.
   it('renders filters and the usage table in separate sections', async () => {
     const wrapper = mount(UsageView, {
       global: {
@@ -577,6 +662,9 @@ describe('admin UsageView distribution metric toggles', () => {
     expect(tableSection.find('[data-test="usage-table"]').exists()).toBe(true)
   })
 
+  // Model and group charts change their display metric independently. The test protects
+  // their separate selections, bar-chart configuration, and using existing snapshot data
+  // without another fetch.
   it('keeps model and group metric toggles independent without refetching chart data', async () => {
     const wrapper = mount(UsageView, {
       global: {
@@ -659,10 +747,15 @@ describe('admin UsageView request ID column visibility', () => {
     getModelStats.mockReset().mockResolvedValue({ models: [] })
   })
 
+  // Restore the real clock after each fake-timer scenario so later cases do not inherit
+  // its pending debounce or refresh schedule.
   afterEach(() => {
     vi.useRealTimers()
   })
 
+  // mountColumnView renders administrator usage with the column-aware table stub. Storage
+  // substitutes and the real settings actions remain active so tests can compare visible
+  // definitions across preference changes.
   const mountColumnView = () =>
     mount(UsageView, {
       global: {
@@ -688,6 +781,9 @@ describe('admin UsageView request ID column visibility', () => {
       },
     })
 
+  // Old column preferences precede the TPS column and then explicitly hide it. The test
+  // protects its default placement, unsortable status, and retaining the hidden choice
+  // after remount.
   it('TPS 默认可见，旧偏好补入该列，隐藏后重新挂载仍隐藏', async () => {
     const saved = new Map([['usage-hidden-columns', JSON.stringify(['ip_address'])]])
     vi.mocked(localStorage.getItem).mockImplementation((key) => saved.get(key) ?? null)
@@ -697,8 +793,8 @@ describe('admin UsageView request ID column visibility', () => {
     const wrapper = mountColumnView()
     await flushPromises()
     const columns = wrapper.findComponent(UsageTableStub).props('columns') as Array<{
-      key: string
-      sortable?: boolean
+      key: string // table column identifier
+      sortable?: boolean // server sorting availability flag
     }>
     expect(columns.findIndex((column) => column.key === 'tps')).toBe(
       columns.findIndex((column) => column.key === 'latency') + 1,
@@ -717,11 +813,17 @@ describe('admin UsageView request ID column visibility', () => {
       restored
         .findComponent(UsageTableStub)
         .props('columns')
-        .map((column: { key: string }) => column.key),
+        .map(
+          (column: {
+            key: string // table column identifier
+          }) => column.key,
+        ),
     ).not.toContain('tps')
     restored.unmount()
   })
 
+  // The request-ID column is visible by default and then hidden through settings. The test
+  // protects removing it from the table and persisting that explicit preference.
   it('shows request ID by default and persists an explicit hide', async () => {
     const wrapper = mountColumnView()
     await wrapper.vm.$nextTick()
@@ -747,6 +849,8 @@ describe('admin UsageView request ID column visibility', () => {
     )
   })
 
+  // The upstream-ID column starts hidden and is enabled through settings. The test protects
+  // its default omission and adding its definition to the visible table columns.
   it('keeps upstream ID hidden by default and allows enabling it from column settings', async () => {
     const wrapper = mount(UsageView, {
       global: {
@@ -792,6 +896,9 @@ describe('admin UsageView request ID column visibility', () => {
     )
   })
 
+  // An old preference contains user-selected hidden columns before migration. The test
+  // protects retaining those choices while adding the upstream-ID default and writing the
+  // updated preference.
   it('migrates an old preference without replacing existing hidden columns', async () => {
     vi.mocked(localStorage.getItem).mockImplementation((key: string) => {
       if (key === 'usage-hidden-columns') return JSON.stringify(['ip_address'])
@@ -800,7 +907,9 @@ describe('admin UsageView request ID column visibility', () => {
 
     const wrapper = mountColumnView()
     await wrapper.vm.$nextTick()
-    const columns = wrapper.findComponent(UsageTableStub).props('columns') as Array<{ key: string }>
+    const columns = wrapper.findComponent(UsageTableStub).props('columns') as Array<{
+      key: string // table column identifier
+    }>
 
     expect(columns).not.toEqual(
       expect.arrayContaining([expect.objectContaining({ key: 'ip_address' })]),
@@ -814,6 +923,8 @@ describe('admin UsageView request ID column visibility', () => {
     )
   })
 
+  // The earlier request-ID preference version is stored with request ID enabled.
+  // The test protects that saved visible choice when the usage table mounts again.
   it('respects an enabled request ID after the migration version is stored', async () => {
     vi.mocked(localStorage.getItem).mockImplementation((key: string) => {
       if (key === 'usage-hidden-columns') return JSON.stringify(['ip_address'])
@@ -852,10 +963,14 @@ describe('admin UsageView handleUserClick', () => {
     getSnapshotV2.mockResolvedValue({ trend: [], models: [], groups: [] })
   })
 
+  // Restore the real clock after each fake-timer scenario so later cases do not inherit
+  // its pending debounce or refresh schedule.
   afterEach(() => {
     vi.useRealTimers()
   })
 
+  // A usage row refers to a user who may have been deleted. The test protects requesting
+  // the user with include_deleted when the row emits its navigation event.
   it('opens user via include_deleted when clicking a usage row user', async () => {
     getById.mockResolvedValue({ id: 2, email: 'd@test.com', deleted_at: '2026-05-28T00:00:00Z' })
 
@@ -918,10 +1033,15 @@ describe('admin UsageView errors tab filter forwarding', () => {
     listErrorLogs.mockResolvedValue({ items: [], total: 0, pages: 0 })
   })
 
+  // Restore the real clock after each fake-timer scenario so later cases do not inherit
+  // its pending debounce or refresh schedule.
   afterEach(() => {
     vi.useRealTimers()
   })
 
+  // Shared model, provider, and group filters are set before opening errors. The test
+  // protects forwarding those supported predicates to the administrator error-list query
+  // for that tab.
   it('forwards model/provider_id/group_id to listErrorLogs on the errors tab', async () => {
     const wrapper = mount(UsageView, {
       global: {
@@ -951,14 +1071,14 @@ describe('admin UsageView errors tab filter forwarding', () => {
     vi.advanceTimersByTime(120)
     await flushPromises()
 
-    // 模拟用户在过滤器里选择了模型/提供商/分组
+    // Set the model, provider, and group filters before opening the error tab.
     const vm = wrapper.vm as any
     vm.filters.model = 'gpt-5.3-codex'
     vm.filters.provider_id = 7
     vm.filters.group_id = 3
     await flushPromises()
 
-    // 切换到「错误请求」标签（第二个 tab 按钮）触发 loadAdminErrors
+    // Opening the second tab triggers its error loader using the current shared filter values.
     const tabs = wrapper.findAll('[data-testid="usage-detail-tab"]')
     await tabs[1].trigger('click')
     await flushPromises()
@@ -997,10 +1117,14 @@ describe('admin UsageView ranking tab', () => {
     getModelStats.mockResolvedValue({ models: [] })
   })
 
+  // Restore the real clock after each fake-timer scenario so later cases do not inherit
+  // its pending debounce or refresh schedule.
   afterEach(() => {
     vi.useRealTimers()
   })
 
+  // The ranking tab is unopened until the user selects it. The test protects lazy mounting
+  // and row drill-down updating user filters before returning to usage records.
   it('mounts ranking lazily and drill-down sets user filter then jumps back to usage tab', async () => {
     const wrapper = mount(UsageView, {
       global: {
@@ -1029,7 +1153,7 @@ describe('admin UsageView ranking tab', () => {
     vi.advanceTimersByTime(120)
     await flushPromises()
 
-    // 懒挂载:切到排行 tab 前不渲染
+    // The ranking component stays unmounted before the ranking tab is selected.
     expect(wrapper.find('[data-test="ranking"]').exists()).toBe(false)
 
     const tabs = wrapper.findAll('[data-testid="usage-detail-tab"]')
@@ -1038,7 +1162,7 @@ describe('admin UsageView ranking tab', () => {
     await flushPromises()
     expect(wrapper.find('[data-test="ranking"]').exists()).toBe(true)
 
-    // 下钻:设置 user_id、切回用量明细 tab 并按新筛选重新拉取列表
+    // Drill-down updates user identity, returns to usage records, and retrieves the newly filtered list.
     list.mockClear()
     await wrapper.find('[data-test="ranking"] .pick-user').trigger('click')
     await flushPromises()

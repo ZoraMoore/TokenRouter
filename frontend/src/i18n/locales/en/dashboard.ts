@@ -1,7 +1,8 @@
-// dashboard.ts supplies English labels for dashboard metrics, chart controls,
-// announcements, and account shortcuts. Compact comparison labels retain the
-// previous-period context on narrow cards, while wider cards display the full
-// comparison phrase beside the same values.
+// dashboard.ts supplies English messages for dashboards, API keys, usage,
+// profile settings, and shared table states. Metric labels and comparison
+// phrases support summary cards, while the other namespaces provide account
+// actions, validation messages, and list controls used throughout user pages.
+
 export default {
   dashboard: {
     title: 'Dashboard',
@@ -783,7 +784,7 @@ export default {
       loginTitle: 'Two-Factor Authentication',
       loginHint: 'Enter the 6-digit code from your authenticator app',
       loginFailed: 'Verification failed, please try again',
-      // New translations for email verification
+      // Email verification messages
       verifyEmailFirst: 'Please verify your email first',
       verifyPasswordFirst: 'Please verify your identity first',
       emailCode: 'Email Verification Code',

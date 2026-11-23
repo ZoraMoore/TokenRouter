@@ -58,26 +58,42 @@ import {
 import { externalTooltipHandler, hideExternalTooltip } from '@/utils/chartExternalTooltip'
 import type { TeamUsageSummary } from '@/api/team'
 
+// TeamMemberUsageCharts.vue compares team member spending over time and across members.
+// Parent summaries may contain different dates, so the line chart uses the sorted union
+// of supplied dates and inserts zero for a member missing a date. Both charts omit
+// members whose request count and total spending are nonpositive.
+//
+// Colors follow each member's position in the filtered series. The line and bar charts
+// share that order and palette, so they agree during a render; changing membership or
+// ordering can change a member's color. Theme colors govern labels and grids, and the
+// external tooltip uses the configured balance formatter.
 ChartJS.register(BarElement, CategoryScale, Legend, LinearScale, LineElement, PointElement, Tooltip)
 
+// Hide the body-level tooltip when this component unmounts so its last member label does
+// not outlive either chart.
 onBeforeUnmount(hideExternalTooltip)
 
+// MemberUsageSeries pairs a member identity with aggregated spending history.
 interface MemberUsageSeries {
-  userID: number
-  label: string
-  summary: TeamUsageSummary
+  userID: number // Account user identifier
+  label: string // Visible member label
+  summary: TeamUsageSummary // Member usage summary
 }
 
+// props provides ordered member summaries and the parent loading state, which switches
+// both cards between skeletons and computed chart content.
 const props = defineProps<{
-  series: MemberUsageSeries[]
-  loading?: boolean
+  series: MemberUsageSeries[] // Ordered member summaries
+  loading?: boolean // Parent loading state
 }>()
 
+// Translations and the balance formatter label chart headings and monetary values using
+// the application language and configured currency display.
 const { t } = useI18n()
 const { formatBalanceAmount } = useBalanceDisplay()
 
-// 颜色按成员分配，刷新日期后使用同一颜色。
-// 成员配色是固定业务语义(跨图表按成员稳定取色),不入分布图色板。
+// palette assigns matching colors by filtered member position in both charts; membership
+// or ordering changes can reassign a member's color.
 const palette = [
   '#2563eb',
   '#059669',
@@ -90,18 +106,32 @@ const palette = [
   '#475569',
   '#ea580c',
 ]
+// Theme text and grid colors update both chart presentations when the application theme
+// changes, independently of the member palette.
 const { colors: themeColors } = useChartTheme()
 const textColor = computed(() => themeColors.value.text)
 const gridColor = computed(() => themeColors.value.grid)
+// labels collects and sorts the union of supplied daily dates so every member dataset
+// uses the same horizontal axis positions.
 const labels = computed(() =>
   Array.from(
     new Set(props.series.flatMap((item) => item.summary.daily.map((point) => point.date))),
   ).sort(),
 )
+// seriesWithUsage retains members with positive requests or spending, providing the same
+// member order to the line and comparison chart datasets.
 const seriesWithUsage = computed(() =>
   props.series.filter((item) => item.summary.request_count > 0 || item.summary.actual_cost > 0),
 )
 
+// lineData aligns daily spending across the filtered members. Missing dates become zero,
+// and duplicate dates use the last supplied value because each member's daily points are
+// indexed by date. The chart is absent when dates or active members are empty.
+//
+// The sorted union includes dates from all supplied summaries, while datasets include
+// members with requests or spending. This lets values occupy matching date positions
+// across lines even when the summaries contain different daily coverage; color
+// assignment uses the same filtered order as the comparison chart.
 const lineData = computed(() => {
   if (labels.value.length === 0 || seriesWithUsage.value.length === 0) return null
   return {
@@ -111,6 +141,8 @@ const lineData = computed(() => {
       const color = palette[index % palette.length]
       return {
         label: item.label,
+        // Fill absent member dates with zero so later dates keep their shared positions
+        // and cannot slide into another date's column.
         data: labels.value.map((date) => daily.get(date) ?? 0),
         borderColor: color,
         backgroundColor: `${color}20`,
@@ -121,6 +153,8 @@ const lineData = computed(() => {
   }
 })
 
+// comparisonData displays total actual spending in the filtered member order and returns
+// null when there are no members with usage.
 const comparisonData = computed(() => {
   if (seriesWithUsage.value.length === 0) return null
   return {
@@ -135,6 +169,8 @@ const comparisonData = computed(() => {
   }
 })
 
+// legend supplies theme-aware member labels and shared font sizing for the line chart,
+// matching each dataset through its point color.
 const legend = computed(() => ({
   position: 'top' as const,
   labels: {
@@ -146,6 +182,8 @@ const legend = computed(() => ({
   },
 }))
 
+// lineOptions pairs shared date interactions with monetary axes and tooltips, using
+// finer tooltip precision than axis labels for small daily charges.
 const lineOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
@@ -178,6 +216,8 @@ const lineOptions = computed(() => ({
   },
 }))
 
+// comparisonOptions draws horizontal spending bars from zero and formats the value axis
+// as money, while member names remain on the category axis.
 const comparisonOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,

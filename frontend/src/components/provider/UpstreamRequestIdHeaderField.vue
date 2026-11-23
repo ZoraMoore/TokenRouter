@@ -3,21 +3,41 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 
+// UpstreamRequestIdHeaderField.vue edits the response header name used for upstream
+// request identification. It displays relay examples for API-key providers and
+// platform-specific examples when known, helping administrators choose a header while
+// leaving extraction rules and default selection to the backend.
+
+// props exposes caller-owned inputs used by the template and derived state in this
+// component.
 const props = defineProps<{
-  platform?: string
-  type?: string
+  platform?: string // Provider platform identifier.
+  type?: string // Provider authentication type.
 }>()
+// model holds the parent-owned editable value and sends replacement values through the
+// component model event.
 const model = defineModel<string>({ default: '' })
+// t resolves interface labels from the active component locale while reactive consumers
+// update their displayed text.
 const { t } = useI18n()
 
+// HeaderExample pairs a displayed header recommendation with an optional explanatory
+// note.
 interface HeaderExample {
-  label: string
-  header: string
-  note?: string
+  label: string // Displayed input label.
+  header: string // Response header name example.
+  note?: string // Optional translated example explanation.
 }
 
-// 各平台官方 API 在响应头中声明请求标识的头名。
-const OFFICIAL_REQUEST_ID_HEADERS: Record<string, { platform: string; header: string }> = {
+// OFFICIAL_REQUEST_ID_HEADERS supplies documented platform examples for the help list;
+// administrators may choose the actual response header their upstream returns.
+const OFFICIAL_REQUEST_ID_HEADERS: Record<
+  string,
+  {
+    platform: string // Provider platform identifier.
+    header: string // Response header name example.
+  }
+> = {
   openai: { platform: 'OpenAI', header: 'x-request-id' },
   anthropic: { platform: 'Anthropic', header: 'request-id' },
   gemini: { platform: 'Gemini', header: 'x-goog-request-id' },
@@ -25,7 +45,8 @@ const OFFICIAL_REQUEST_ID_HEADERS: Record<string, { platform: string; header: st
   grok: { platform: 'Grok', header: 'xai-request-id' },
 }
 
-// 只有 API Key 接入可能指向第三方中继；OAuth / Bedrock / Service Account 都直连官方。
+// examples includes relay suggestions for API-key credentials and a platform example when
+// known, without determining the actual destination of requests.
 const examples = computed<HeaderExample[]>(() => {
   const items: HeaderExample[] = []
   if (props.type === 'apikey') {
@@ -57,9 +78,9 @@ const examples = computed<HeaderExample[]>(() => {
       <HelpTooltip width-class="w-80">
         <p>{{ t('admin.providers.upstreamRequestIdHeaderHelp.intro') }}</p>
         <template v-if="examples.length">
-          <p class="mt-2 font-medium">{{
-            t('admin.providers.upstreamRequestIdHeaderHelp.examplesTitle')
-          }}</p>
+          <p class="mt-2 font-medium">
+            {{ t('admin.providers.upstreamRequestIdHeaderHelp.examplesTitle') }}
+          </p>
           <ul class="mt-1 space-y-1.5">
             <li v-for="item in examples" :key="item.label">
               <div class="flex items-center justify-between gap-3">

@@ -1,7 +1,7 @@
-// misc.ts provides Chinese labels for marketplace discovery and other console pages.
-// Marketplace protocol selectors and available-range explanations share these
-// translation keys so public visitors receive the same wording as authenticated
-// users inspecting model attributes.
+// misc.ts supplies Simplified Chinese text for marketplace discovery,
+// subscriptions, announcements, onboarding, and payments. These namespaces
+// combine public discovery labels with account purchase and guidance messages so
+// the root catalog exposes the paths used by their respective screens.
 
 export default {
   marketplace: {
@@ -116,7 +116,7 @@ export default {
       antigravity: 'Antigravity 格式',
     },
   },
-  // 用量排行
+  // Usage ranking
   usageRanking: {
     title: '用量排行',
     description: '看看这段时间谁用得最猛',
@@ -444,7 +444,7 @@ export default {
           '<div style="line-height: 1.7;"><p style="margin-bottom: 12px;">点击确认创建您的 API 密钥。</p><div style="padding: 8px 12px; background: var(--tour-danger-bg); border-left: 3px solid #ef4444; border-radius: 4px; font-size: 13px; margin-bottom: 12px;"><b>⚠️ 重要：</b><ul style="margin: 8px 0 0 16px;"><li>创建后请立即复制密钥（sk-xxx）</li><li>密钥只显示一次，丢失需重新生成</li></ul></div><p style="padding: 8px 12px; background: var(--tour-success-bg); border-left: 3px solid #10b981; border-radius: 4px; font-size: 13px;"><b>🚀 如何使用：</b><br/>将密钥配置到支持 OpenAI 接口的任何客户端（如 ChatBox、OpenCat 等），即可开始使用！</p><p style="margin-top: 12px; color: var(--tour-action-color); font-weight: 600;">👉 点击"创建"按钮</p></div>',
       },
     },
-    // 团队功能导览步骤
+    // Team onboarding steps
     team: {
       welcome: {
         title: '团队功能导览',

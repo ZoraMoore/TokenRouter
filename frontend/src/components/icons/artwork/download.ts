@@ -1,7 +1,16 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/download.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// download.ts renders a download arrow moving toward a stationary tray. The
+// shaft and arrowhead share one animated group and spring target, keeping them
+// connected while the normal variant restores their vertical position after the
+// interaction.
+
+// ARROW_VARIANTS moves the complete arrow downward through a spring, then
+// supplies zero vertical displacement when the controller requests the resting
+// target.
 const ARROW_VARIANTS: Variants = {
   normal: { y: 0 },
   animate: {
@@ -15,6 +24,8 @@ const ARROW_VARIANTS: Variants = {
   },
 }
 
+// icon binds the download SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'download',
   normal: 'normal',

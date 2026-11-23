@@ -1,7 +1,12 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import ProfileInfoCard from '@/components/user/profile/ProfileInfoCard.vue'
-import type { User } from '@/types'
+import type { User } from '@/api/identity.types'
+
+// ProfileInfoCard.spec.ts checks profile overview rendering with controlled account records
+// and provider provenance. The suite covers configured balance units, compatible email-
+// binding records, external source labels, and the account sections exposed by the two-
+// column profile shell.
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({
@@ -55,6 +60,9 @@ vi.mock('vue-i18n', async (importOriginal) => {
   }
 })
 
+// createUser supplies a complete ordinary account fixture with optional scenario overrides.
+// Callers replace binding, source, or balance fields while retaining profile fields required
+// by the mounted component.
 function createUser(overrides: Partial<User> = {}): User {
   return {
     id: 5,
@@ -76,6 +84,8 @@ function createUser(overrides: Partial<User> = {}): User {
 }
 
 describe('ProfileInfoCard', () => {
+  // An ordinary account record supplies username, email, and role to the overview. The test
+  // protects their display and the presence of basic-profile and binding sections.
   it('renders basic account information inside the new overview shell', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {
@@ -95,6 +105,8 @@ describe('ProfileInfoCard', () => {
     expect(wrapper.get('[data-testid="profile-auth-bindings-panel"]').exists()).toBe(true)
   })
 
+  // The configured balance formatter uses a non-dollar symbol for a numeric account balance.
+  // The test protects that configured output in the overview metric.
   it('uses the configured balance symbol in the account overview', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {
@@ -112,6 +124,8 @@ describe('ProfileInfoCard', () => {
     expect(balanceMetric.text()).not.toContain('$5229.18')
   })
 
+  // Avatar and username provenance both identify Linux DO in profile source records. The
+  // test protects distinct source hints for both displayed profile fields.
   it('renders third-party source hints from profile sources', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {
@@ -134,6 +148,8 @@ describe('ProfileInfoCard', () => {
     expect(wrapper.text()).toContain('Username synced from LinuxDo')
   })
 
+  // Username provenance identifies OIDC and the deployment supplies a custom provider name.
+  // The test protects use of that configured label in the source hint.
   it('uses the configured OIDC provider name in source hints', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {
@@ -154,6 +170,8 @@ describe('ProfileInfoCard', () => {
     expect(wrapper.text()).toContain('Username synced from ExampleID')
   })
 
+  // An OAuth-only account supplies a synthetic email and an explicit false email-binding
+  // flag. The test protects suppression of that placeholder contact address in the overview.
   it('does not display synthetic oauth-only emails as a real bound email', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {
@@ -175,6 +193,8 @@ describe('ProfileInfoCard', () => {
     expect(wrapper.text()).not.toContain('legacy-user@oidc-connect.invalid')
   })
 
+  // A synthetic email is marked unbound only through the legacy nested identity record. The
+  // test protects the same placeholder suppression when the direct flag is absent.
   it('does not display synthetic oauth-only emails when only legacy identity bindings mark email as unbound', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {
@@ -195,6 +215,8 @@ describe('ProfileInfoCard', () => {
     expect(wrapper.text()).not.toContain('legacy-user@wechat-connect.invalid')
   })
 
+  // The overview receives a complete ordinary account profile. The test protects the hero
+  // metrics and both content columns while excluding the obsolete summary-grid structure.
   it('renders the approved overview hero and two-column content shell', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {

@@ -1,12 +1,21 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/bell.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// bell.ts renders the bell outline and clapper inside one rotating group. The
+// group rocks in both directions and ends at its resting angle, keeping the two
+// static paths together while Icon.vue controls the outer SVG.
+
+// SVG_VARIANTS gives the bell group a resting angle and alternating rotations
+// that finish at the initial angle.
 const SVG_VARIANTS: Variants = {
   normal: { rotate: 0 },
   animate: { rotate: [0, -10, 10, -10, 0] },
 }
 
+// icon binds the bell SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'bell',
   normal: 'normal',

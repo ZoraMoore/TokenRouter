@@ -2,13 +2,15 @@ import { flushPromises, shallowMount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import OpsErrorDetailModal from '../OpsErrorDetailModal.vue'
 
-// OpsErrorDetailModal.spec.ts exercises evidence disclosure, local recovery,
-// and selection changes through the dialog's public properties and controls.
+// OpsErrorDetailModal.spec.ts exercises evidence disclosure, local recovery, and
+// selection changes through the dialog's public properties and controls.
 // Deferred API results reproduce the stale-record race independently for detail
-// and upstream queries, while clipboard assertions protect the exact stored text.
+// and upstream queries, while clipboard assertions protect the exact stored
+// text.
 
-// Mock API boundaries let each scenario independently control detail, pagination,
-// and clipboard completion while leaving presentation logic in the real component.
+// Mock API boundaries let each scenario independently control detail,
+// pagination, and clipboard completion while leaving presentation logic in the
+// real component.
 const mocks = vi.hoisted(() => ({
   getRequestErrorDetail: vi.fn(),
   getUpstreamErrorDetail: vi.fn(),
@@ -26,7 +28,10 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   useI18n: () => ({ t: (key: string) => key }),
 }))
 
-/** errorRecord builds a complete visible identity with overridable stored evidence. */
+// errorRecord builds a visible error identity with overridable response
+// evidence. The default identifier and fields support ordinary request details,
+// while overrides create upstream, stale-selection, and copied-payload
+// scenarios.
 function errorRecord(id = 1, fields: Record<string, unknown> = {}) {
   return {
     id,
@@ -48,10 +53,17 @@ function errorRecord(id = 1, fields: Record<string, unknown> = {}) {
   }
 }
 
-/** mountDialog exposes dialog slots and mounts response bodies only when disclosed. */
+// mountDialog mounts a visible request-error dialog with overridable public
+// props. Stubbed dialog slots stay accessible, while disclosure bodies mount
+// only after expansion so tests can inspect their initial absence.
 function mountDialog(props: Record<string, unknown> = {}) {
   return shallowMount(OpsErrorDetailModal, {
-    props: { show: true, errorId: 1, errorType: 'request', ...props },
+    props: {
+      show: true, // dialog fixture visibility flag
+      errorId: 1,
+      errorType: 'request',
+      ...props,
+    },
     global: {
       stubs: {
         BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' },
@@ -62,7 +74,9 @@ function mountDialog(props: Record<string, unknown> = {}) {
   })
 }
 
-/** deferred exposes one externally completed promise for controlled response ordering. */
+// deferred exposes a promise and its resolver for controlled response ordering.
+// Tests choose when to complete older requests so generation guards can be
+// observed after a newer selection loads.
 function deferred<T>() {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((complete) => {
@@ -80,8 +94,8 @@ describe('OpsErrorDetailModal', () => {
     mocks.copyToClipboard.mockResolvedValue(true)
   })
 
-  // Repeated response text is grouped but retains both provenance labels.
-  // The first screen shows one summary and copying returns exact original bytes.
+  // Repeated response text is grouped but retains both provenance labels. The
+  // first screen shows one summary and copying returns exact original bytes.
   it('starts with collapsed evidence, preserves provenance, and copies the original', async () => {
     const raw = '  {"error":"same"}\n'
     mocks.getRequestErrorDetail.mockResolvedValue(
@@ -108,7 +122,8 @@ describe('OpsErrorDetailModal', () => {
   })
 
   // HTML should never dominate the summary or create executable DOM content.
-  // Expanding its response section reveals the markup as escaped text for inspection.
+  // Expanding its response section reveals the markup as escaped text for
+  // inspection.
   it('keeps HTML out of the summary and renders it as text on expansion', async () => {
     const html = '<html><h1>Blocked</h1><script>danger()</script></html>'
     mocks.getRequestErrorDetail.mockResolvedValue(
@@ -128,8 +143,9 @@ describe('OpsErrorDetailModal', () => {
     wrapper.unmount()
   })
 
-  // The attempt query can fail after the main record loads successfully.
-  // Its local retry must preserve the summary and distinguish failure from emptiness.
+  // The attempt query can fail after the main record loads successfully. Its
+  // local retry must preserve the summary and distinguish failure from
+  // emptiness.
   it('shows and retries attempt failures without replacing the main detail', async () => {
     mocks.listRequestErrorUpstreamErrors.mockRejectedValueOnce(new Error('offline'))
     const wrapper = mountDialog()
@@ -146,7 +162,8 @@ describe('OpsErrorDetailModal', () => {
   })
 
   // A failed main-detail query leaves a recovery action in the same dialog.
-  // Retrying retrieves the selected record instead of presenting a missing-selection message.
+  // Retrying retrieves the selected record instead of presenting a
+  // missing-selection message.
   it('recovers from a detail failure inside the dialog', async () => {
     mocks.getRequestErrorDetail.mockRejectedValueOnce(new Error('offline'))
     const wrapper = mountDialog()
@@ -163,7 +180,10 @@ describe('OpsErrorDetailModal', () => {
   // Neither its detail nor its attempt list may replace the visible record.
   it('ignores late results after selecting a different error', async () => {
     const oldDetail = deferred<ReturnType<typeof errorRecord>>()
-    const oldAttempts = deferred<{ items: ReturnType<typeof errorRecord>[]; total: number }>()
+    const oldAttempts = deferred<{
+      items: ReturnType<typeof errorRecord>[] // resolved upstream attempt fixtures
+      total: number // total matching record count
+    }>()
     mocks.getRequestErrorDetail.mockReturnValueOnce(oldDetail.promise)
     mocks.listRequestErrorUpstreamErrors.mockReturnValueOnce(oldAttempts.promise)
     const wrapper = mountDialog()
@@ -187,7 +207,8 @@ describe('OpsErrorDetailModal', () => {
   })
 
   // Reusing one record ID across request and upstream categories changes APIs.
-  // Closing resets disclosures so reopening never inherits previously expanded payloads.
+  // Closing resets disclosures so reopening never inherits previously expanded
+  // payloads.
   it('reloads category changes and resets disclosures on reopen', async () => {
     const wrapper = mountDialog()
     await flushPromises()
@@ -201,8 +222,8 @@ describe('OpsErrorDetailModal', () => {
     wrapper.unmount()
   })
 
-  // A failed later page must leave already loaded attempts available.
-  // Retrying requests that same page in chronological order before appending results.
+  // A failed later page must leave already loaded attempts available. Retrying
+  // requests that same page in chronological order before appending results.
   it('retries a failed later page and keeps earlier attempts visible', async () => {
     mocks.listRequestErrorUpstreamErrors
       .mockResolvedValueOnce({
@@ -237,7 +258,8 @@ describe('OpsErrorDetailModal', () => {
   })
 
   // Detail expansion may omit rows that disappeared after the server counted
-  // them. Exhausted page metadata must stop pagination and explain the missing records.
+  // them. Exhausted page metadata must stop pagination and explain the missing
+  // records.
   it('stops at the final page when some attempt details are unavailable', async () => {
     mocks.listRequestErrorUpstreamErrors.mockResolvedValue({
       items: [],
@@ -255,7 +277,8 @@ describe('OpsErrorDetailModal', () => {
   })
 
   // Recovered attempts can have a successful client status and failed upstream
-  // status. The attempt badge must identify the upstream failure being inspected.
+  // status. The attempt badge must identify the upstream failure being
+  // inspected.
   it('shows the upstream status of recovered attempts', async () => {
     mocks.listRequestErrorUpstreamErrors.mockResolvedValue({
       items: [errorRecord(10, { status_code: 200, upstream_status_code: 429 })],

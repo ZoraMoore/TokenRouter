@@ -1,3 +1,8 @@
+// landing.ts supplies Simplified Chinese text for the public homepage, key usage
+// lookup, and setup wizard. Public navigation and introductory sections share
+// this dictionary with setup progress and usage details so these entry pages
+// resolve messages through the root catalog.
+
 export default {
   batchImageGuide: {
     title: '图片批量生成',
@@ -20,7 +25,7 @@ export default {
       searchModels: '搜索模型、服务商和能力',
       models: '模型',
     },
-    // 新增：面向用户的价值主张
+    // User benefits section
     heroBadge: '统一接入、智能路由、按量计费',
     heroTitle: '统一的大模型接口',
     heroSubtitle: '一个密钥，畅用多个 AI 模型',
@@ -30,7 +35,7 @@ export default {
       stickySession: '会话保持',
       realtimeBilling: '按量计费',
     },
-    // 用户痛点区块
+    // User problems section
     painPoints: {
       title: '你是否也遇到这些问题？',
       items: {
@@ -52,7 +57,7 @@ export default {
         },
       },
     },
-    // 解决方案区块
+    // Solutions section
     solutions: {
       title: '我们帮你解决',
       subtitle: '简单三步，开始省心使用 AI',
@@ -71,7 +76,7 @@ export default {
       viewUsage: '查看用量',
       usageChart: '用量趋势',
     },
-    // 优势对比
+    // Comparison section
     comparison: {
       title: '为什么选择我们？',
       headers: {
@@ -149,7 +154,7 @@ export default {
           '支持 OpenAI 兼容、OpenAI Responses 和 Anthropic 格式请求，按实际 Token 用量结算。',
       },
     },
-    // CTA 区块
+    // Call-to-action section
     cta: {
       title: '准备好开始了吗？',
       description: '注册即可获得免费试用额度，体验一站式 AI 服务',

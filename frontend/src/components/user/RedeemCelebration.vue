@@ -1,6 +1,6 @@
 <template>
   <div class="relative min-w-0">
-    <!-- 统计内容保留占位，成功提示退出后恢复显示。 -->
+    <!-- Keep summary space reserved while feedback is visible, then restore its contents after the message exits. -->
     <div :class="{ invisible: message !== null }" :aria-hidden="message !== null || undefined">
       <slot />
     </div>
@@ -42,9 +42,9 @@
           <Icon name="check" size="lg" :animate-on-hover="false" />
         </div>
         <div class="relative min-w-0">
-          <p class="truncate text-sm font-medium text-gray-600 dark:text-dark-300">{{
-            message.title
-          }}</p>
+          <p class="truncate text-sm font-medium text-gray-600 dark:text-dark-300">
+            {{ message.title }}
+          </p>
           <p
             class="truncate text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-400"
           >
@@ -62,23 +62,46 @@ import { usePreferredReducedMotion } from '@vueuse/core'
 import Icon from '@/components/icons/Icon.vue'
 import MotionTransition from '@/components/common/MotionTransition.vue'
 
+// RedeemCelebration.vue displays redemption success feedback with independently removable
+// icon and confetti effects. Each result carries a sequence identity, and the displayed
+// message is captured from props when that sequence changes so its content survives the exit
+// transition.
+//
+// A watcher-owned timer controls the feedback hold period and is cleaned up on replacement
+// or disposal. Animation events carry the sequence of their rendered element, allowing
+// completion handlers to ignore an older result after another redemption succeeds. Reduced-
+// motion changes immediately remove decoration while retaining readable success text, and
+// zero sequence cancels the active feedback.
+
+// The parent supplies a success sequence and its message; zero cancels feedback, while each
+// positive sequence identifies one independently completed redemption.
 const props = defineProps<{
-  sequence: number
-  title: string
-  detail: string
+  sequence: number // Success identity; zero cancels.
+  title: string // Success heading display text.
+  detail: string // Granted benefit display text.
 }>()
 
+// Motion preference and visibility flags control decoration separately from feedback text;
+// message retains the current result through its exit transition.
 const preference = usePreferredReducedMotion()
 const visible = ref(false)
 const confettiVisible = ref(false)
 const iconAnimating = ref(false)
 const announcement = ref('')
-const message = ref<{ sequence: number; title: string; detail: string } | null>(null)
+const message = ref<{
+  sequence: number // Captured redemption result identity.
+  title: string // Captured success heading text.
+  detail: string // Captured granted-benefit explanation text.
+} | null>(null)
 
-// 保留时长仅决定提示何时收起，CSS 动画通过完成事件自行清理。
+// FEEDBACK_HOLD_MS controls when success feedback begins hiding; animation-completion events
+// independently remove the confetti and icon decoration when their CSS effects finish.
 const FEEDBACK_HOLD_MS = 3000
+// colors cycles particle colors across fixed trajectories so each redemption has the same
+// decorative distribution around the summary area.
 const colors = ['bg-primary-400', 'bg-emerald-400', 'bg-amber-400', 'bg-sky-400']
-// 彩纸按固定轨迹在统计区附近散开。
+// particles assigns stable identities, colors, and deterministic movement variables to the
+// sixteen decorative pieces rendered around redemption success feedback.
 const particles = Array.from({ length: 16 }, (_, id) => ({
   id,
   color: colors[id % colors.length],
@@ -91,7 +114,9 @@ const particles = Array.from({ length: 16 }, (_, id) => ({
   },
 }))
 
-// 序号为零表示取消；文案快照保留到退出完成，旧动画不能清除新结果。
+// Every sequence replaces the current feedback and registers its timeout cleanup
+// with the watcher. Retain message text through exit so a leaving result keeps its
+// own content while completion handlers reject events from older sequences.
 watch(
   () => props.sequence,
   (sequence, _previous, onCleanup) => {
@@ -115,13 +140,20 @@ watch(
   { immediate: true },
 )
 
-// 偏好变化立即取消装饰，恢复普通模式时也不重播本次庆祝。
+// A reduced-motion change removes decoration immediately. Restoring motion does
+// not create another success sequence, so this result does not replay its effects.
 watch(preference, (value) => {
   if (value !== 'reduce') return
   confettiVisible.value = false
   iconAnimating.value = false
 })
 
+// finishConfetti removes confetti when its rendered element belongs to the retained
+// redemption message. The animation event supplies currentTarget, whose data-sequence
+// captures the result that created the element. Compare that identity with message before
+// clearing the flag because an earlier animation can finish after a new result becomes
+// visible. Matching completion changes decoration alone, leaving the message and its
+// separate feedback timer to control readable success text.
 function finishConfetti(event: AnimationEvent) {
   const element = event.currentTarget as HTMLElement
   if (Number(element.dataset.sequence) === message.value?.sequence) {
@@ -129,6 +161,12 @@ function finishConfetti(event: AnimationEvent) {
   }
 }
 
+// finishIcon stops the icon effect when its rendered element matches the retained
+// redemption message. The event currentTarget carries the sequence captured for that
+// element, while message may already refer to a later success. Comparing those identities
+// prevents an old completion from clearing the flag that animates the newly visible icon.
+// A matching event changes the icon flag independently of confetti and leaves the retained
+// text available through the feedback exit.
 function finishIcon(event: AnimationEvent) {
   const element = event.currentTarget as HTMLElement
   if (Number(element.dataset.sequence) === message.value?.sequence) {
@@ -136,6 +174,12 @@ function finishIcon(event: AnimationEvent) {
   }
 }
 
+// finishFeedback releases the retained message after its rendered result finishes leaving.
+// MotionTransition passes the leaving element, whose data-sequence identifies the message
+// captured when that element was rendered. A new result can become visible before an older
+// exit completes, so cleanup requires both hidden feedback and a matching retained sequence.
+// Visible feedback keeps its text even for a matching identity, and a different sequence
+// keeps the newer message after it has begun leaving.
 function finishFeedback(element: Element) {
   if (
     !visible.value &&

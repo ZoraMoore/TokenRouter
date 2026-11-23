@@ -1,6 +1,9 @@
 <template>
   <header class="site-header fixed inset-x-0 top-0 z-header border-b border-primary-900/10">
-    <!-- 水平内边距与主内容区保持同一条链，两侧边缘在所有断点对齐。 -->
+    <!--
+      Header padding follows the same breakpoint sequence as the main content so their
+      left and right edges stay aligned.
+    -->
     <div class="flex h-[var(--header-h)] items-center justify-between gap-3 px-4 md:px-6 lg:px-8">
       <!-- 品牌展示在全局顶栏。 -->
       <div class="flex min-w-0 items-center gap-2 sm:gap-4">
@@ -14,7 +17,7 @@
           <Icon name="menu" size="md" />
         </button>
 
-        <!-- 版本标签与首页链接分别渲染为独立控件。 -->
+        <!-- Version details and the homepage link remain separate controls. -->
         <div
           class="header-brand flex min-w-0 items-center gap-2.5 rounded-control px-1.5 py-1 transition-colors hover:bg-primary-100/70 dark:hover:bg-dark-700"
         >
@@ -40,7 +43,7 @@
           </span>
         </div>
 
-        <!-- 操作台的返回入口紧邻品牌右侧，与首页链接分开。 -->
+        <!-- The workspace dashboard return link sits beside the brand homepage link. -->
         <router-link
           v-if="isCreativeStudio"
           to="/dashboard"
@@ -52,7 +55,10 @@
         </router-link>
       </div>
 
-      <!-- 右侧分为工具区和账户区：工具区是同尺寸图标按钮，账户区是余额按钮和头像。 -->
+      <!--
+        Utility icons share one size; balance and avatar controls form the adjacent
+        account group.
+      -->
       <div class="header-status-actions">
         <div class="header-status-icon-group">
           <router-link
@@ -88,7 +94,10 @@
 
           <LocaleSwitcher variant="status" show-label />
 
-          <!-- 登录后主题切换收进用户菜单，未登录时仍在顶栏保留入口。 -->
+          <!--
+            Authenticated users select themes inside the account menu; guests retain a
+            header theme toggle.
+          -->
           <button
             v-if="!user"
             type="button"
@@ -98,7 +107,7 @@
             :title="isDark ? t('nav.lightMode') : t('nav.darkMode')"
             @click="toggleTheme"
           >
-            <!-- 太阳和月亮保留各自的颜色，让主题切换一眼可辨。 -->
+            <!-- Sun and moon colors distinguish the theme toggle states. -->
             <Icon
               :name="isDark ? 'sun' : 'moon'"
               size="md"
@@ -110,7 +119,10 @@
         <template v-if="user">
           <div class="header-status-divider hidden sm:block"></div>
 
-          <!-- 余额按钮右侧的状态点表示订阅用量，点击展开订阅详情；窄屏余额收进用户菜单。 -->
+          <!--
+            The balance control opens subscription details; narrow screens show the
+            balance inside the account menu.
+          -->
           <SubscriptionProgressMini variant="status" class="hidden md:block">
             <span class="text-primary-900/60 dark:text-dark-400">{{ balanceUnitSymbol }}</span>
             <span class="font-semibold tabular-nums text-primary-900 dark:text-dark-100">
@@ -126,7 +138,7 @@
           </SubscriptionProgressMini>
         </template>
 
-        <!-- 用户下拉菜单入口只保留头像，尺寸与图标按钮等高。 -->
+        <!-- The avatar opens the user menu and matches the utility button height. -->
         <div v-if="user" class="relative" ref="dropdownRef">
           <button
             @click="toggleDropdown"
@@ -141,14 +153,20 @@
             />
           </button>
 
-          <!-- 用户菜单：账户卡、导航、联系方式和退出登录分区排列，菜单项内缩并使用圆角悬停底色。 -->
+          <!--
+            Account details, navigation, administrator actions, logout, and theme
+            controls occupy separate inset menu sections.
+          -->
           <MotionTransition name="dropdown-fade">
             <div
               v-if="dropdownOpen"
               class="dropdown user-menu-panel right-0 z-50 mt-2 w-72 origin-top-right py-0"
             >
               <div class="menu-section">
-                <!-- 账户卡同时作为个人资料入口，右侧齿轮提示可进入设置。 -->
+                <!--
+                  The account card links to profile settings, indicated by its
+                  trailing gear icon.
+                -->
                 <router-link to="/profile" @click="closeDropdown" class="user-menu-card">
                   <UserAvatar
                     :avatar-url="avatarUrl"
@@ -173,7 +191,7 @@
                   />
                 </router-link>
 
-                <!-- 窄屏顶栏不显示余额，放在账户卡下方。 -->
+                <!-- Below sm, show the balance beneath the account card. -->
                 <div class="flex items-baseline justify-between gap-3 px-2.5 pb-1 pt-2 sm:hidden">
                   <span class="text-xs text-primary-900/60 dark:text-dark-400">{{
                     t('common.balance')
@@ -194,7 +212,10 @@
                 </div>
               </div>
 
-              <!-- 导航分组与侧栏条目、图标和功能开关保持一致。 -->
+              <!--
+                Account navigation uses the same destination icons and public feature
+                settings as the sidebar.
+              -->
               <div v-for="group in menuNavGroups" :key="group.key" class="menu-section">
                 <router-link
                   v-for="item in group.items"
@@ -208,7 +229,7 @@
                 </router-link>
               </div>
 
-              <!-- 管理员附加入口：项目仓库和新手引导。 -->
+              <!-- Administrator actions expose the repository and guide replay. -->
               <div v-if="authStore.isAdmin" class="menu-section">
                 <a
                   href="https://github.com/TokenFlux/TokenRouter"
@@ -245,7 +266,7 @@
                 </button>
               </div>
 
-              <!-- 主题三段式切换放在菜单底部，使用共用的分段样式，与顶部账户卡同一种灰底。 -->
+              <!-- Theme choices use the shared segmented control beneath the account menu. -->
               <div class="menu-section">
                 <div
                   v-segmented
@@ -293,21 +314,29 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import SubscriptionProgressMini from '@/components/common/SubscriptionProgressMini.vue'
-import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
+import AnnouncementBell from '@/components/announcements/AnnouncementBell.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import HeaderContactSupport from '@/components/layout/HeaderContactSupport.vue'
 import Icon from '@/components/icons/Icon.vue'
 import type { IconName } from '@/components/icons'
-import VersionBadge from '@/components/common/VersionBadge.vue'
+import VersionBadge from '@/components/admin/system/VersionBadge.vue'
 import { sanitizeUrl } from '@/utils/url'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 import { useTheme, type ThemeMode } from '@/composables/useTheme'
 
-// 公开页面复用品牌和账户区，只省略侧栏开关并补充访客入口。
-withDefaults(defineProps<{ publicPage?: boolean }>(), {
+// AppHeader.vue renders the shared brand, utility buttons, balance, and account menu.
+// Public pages add guest navigation, authenticated menus follow public feature settings,
+// and the creative workspace provides a dashboard return link beside the brand. Menu
+// listeners belong to the mounted header.
+
+// publicPage hides the sidebar toggle and enables marketplace and guest login links
+// while keeping the shared brand and account controls.
+withDefaults(defineProps<{ publicPage?: boolean /* Public page navigation */ }>(), {
   publicPage: false,
 })
 
+// Router, stores, translation, balance formatting, and theme state supply the shared
+// header actions and account display for this mounted component.
 const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
@@ -317,6 +346,8 @@ const onboardingStore = useOnboardingStore()
 const { formatBalanceAmount, balanceUnitSymbol } = useBalanceDisplay()
 const { isDark, themeMode, setThemeMode, toggleTheme } = useTheme()
 
+// User and site values drive branding and account controls; public settings gate the
+// logo, and dropdownOpen owns the local account-menu visibility.
 const user = computed(() => authStore.user)
 const isCreativeStudio = computed(() => route.path === '/creative')
 const homePath = '/home'
@@ -328,17 +359,22 @@ const siteVersion = computed(() => appStore.siteVersion)
 const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 const dropdownOpen = ref(false)
 
+// MenuNavItem describes a translated account-menu destination and its icon.
 interface MenuNavItem {
-  path: string
-  label: string
-  icon: IconName
+  path: string // Router destination path
+  label: string // Translated navigation label
+  icon: IconName // Navigation icon name
 }
 
-// 用户菜单导航分组：常用入口在前，账单相关在后；按功能开关过滤，与侧栏的显示条件一致。
+// menuNavGroups places workspace entries before billing actions and removes entries
+// disabled by the corresponding public feature settings.
 const menuNavGroups = computed(() => {
   const settings = appStore.cachedPublicSettings
   const paymentEnabled = settings?.payment_enabled === true
-  const groups: Array<{ key: string; items: Array<MenuNavItem | false> }> = [
+  const groups: Array<{
+    key: string /* Stable section identity */
+    items: Array<MenuNavItem | false> /* Entries before filtering */
+  }> = [
     {
       key: 'workspace',
       items: [
@@ -370,16 +406,28 @@ const menuNavGroups = computed(() => {
   }))
 })
 
-const themeOptions = computed<Array<{ mode: ThemeMode; icon: IconName; label: string }>>(() => [
+// themeOptions pairs each supported theme mode with its icon and translated accessible
+// label, keeping the segmented menu bound to shared theme state.
+const themeOptions = computed<
+  Array<{
+    mode: ThemeMode /* Requested theme mode */
+    icon: IconName /* Mode indicator icon */
+    label: string /* Translated accessible label */
+  }>
+>(() => [
   { mode: 'light', icon: 'sun', label: t('nav.lightMode') },
   { mode: 'dark', icon: 'moon', label: t('nav.darkMode') },
   { mode: 'system', icon: 'monitor', label: t('nav.systemTheme') },
 ])
+// dropdownRef identifies the account-menu root for outside clicks; sanitized links and
+// account balances below supply the menu's displayed account information.
 const dropdownRef = ref<HTMLElement | null>(null)
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
 const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
 const availableBalance = computed(() => Number(user.value?.balance || 0))
 const frozenBalance = computed(() => Number(user.value?.frozen_balance || 0))
+// balanceFrozenText uses a Chinese label when translation lookup returns the key; the
+// complete label combines that text with the formatted frozen amount.
 const balanceFrozenText = computed(() =>
   t('common.frozenBalance') === 'common.frozenBalance' ? '冻结金额' : t('common.frozenBalance'),
 )
@@ -387,51 +435,73 @@ const balanceFrozenLabel = computed(
   () => `${balanceFrozenText.value} ${formatHeaderMoney(frozenBalance.value)}`,
 )
 
-// 只向管理员显示新手引导按钮
+// showOnboardingButton exposes guide replay when the current account has the
+// administrator role, matching the surrounding administrator menu section.
 const showOnboardingButton = computed(() => {
   return user.value?.role === 'admin'
 })
 
+// displayName prefers the account username, then the email local part; missing user
+// identity produces an empty label for the avatar and account card.
 const displayName = computed(() => {
   if (!user.value) return ''
   return user.value.username || user.value.email?.split('@')[0] || ''
 })
 
+// toggleDropdown toggles the local account-menu visibility for the avatar button.
 function toggleDropdown() {
   dropdownOpen.value = !dropdownOpen.value
 }
 
+// closeDropdown closes the account menu after navigation or outside clicks.
 function closeDropdown() {
   dropdownOpen.value = false
 }
 
+// handleLogout closes the menu, attempts logout, and navigates to login.
+//
+// A logout rejection is logged and still followed by navigation; navigation failures
+// propagate to the event caller.
 async function handleLogout() {
   closeDropdown()
   try {
     await authStore.logout()
   } catch (error) {
-    // Ignore logout errors - still redirect to login
+    // Continue to login after logging a logout failure so a rejected logout request does
+    // not strand the account menu flow.
     console.error('Logout error:', error)
   }
   await router.push('/login')
 }
 
+// handleReplayGuide closes the menu before replaying the registered onboarding guide.
+// The store owns guide availability and execution; this handler releases the menu
+// so the guide can target page controls after it starts.
 function handleReplayGuide() {
   closeDropdown()
   onboardingStore.replay()
 }
 
-// withSymbol 为 false 时只返回数字，供顶栏余额按钮单独排版货币符号。
+// formatHeaderMoney formats finite balances with two fractional digits. Nonfinite input
+// becomes zero; withSymbol defaults to true, while the balance button passes false
+// because it lays out the currency symbol separately.
 function formatHeaderMoney(value: number, withSymbol = true) {
   return formatBalanceAmount(Number.isFinite(value) ? value : 0, { fractionDigits: 2, withSymbol })
 }
 
+// handleClickOutside closes the account menu when a document click lands outside its
+// root.
+//
+// A missing template reference leaves visibility unchanged, covering events before
+// mounting or after the menu root disappears.
 function handleClickOutside(event: MouseEvent) {
   if (dropdownRef.value && !dropdownRef.value.contains(event.target as Node)) {
     closeDropdown()
   }
 }
 
+// Register the document click listener for this mounted header and remove the same
+// callback before unmount so stale menus stop observing clicks.
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
 })
@@ -446,6 +516,10 @@ onBeforeUnmount(() => {
   @apply ml-auto flex min-w-0 shrink-0 items-center gap-2 sm:gap-5;
 }
 
+/*
+ * Limit branding relative to the viewport so utility and account controls retain
+ * room as the header becomes narrower.
+ */
 .header-brand {
   max-width: min(18rem, 42vw);
 }
@@ -459,17 +533,26 @@ onBeforeUnmount(() => {
 }
 
 .header-status-user-button {
-  /* 头像边线使用中性灰，悬停时与通用控件保持一致。 */
+  /*
+   * The avatar uses a neutral ring and follows shared control hover colors, keeping
+   * account identity separate from action emphasis.
+   */
   @apply flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-gray-200 transition-shadow hover:ring-black/20 dark:ring-dark-600 dark:hover:ring-dark-500;
 }
 
-/* 菜单较长时不超出视口，超出部分在面板内滚动。 */
+/*
+ * The menu reserves header height and one rem for its top gap and bottom clearance;
+ * excess content scrolls inside the panel.
+ */
 .user-menu-panel {
   max-height: calc(100dvh - var(--header-h) - 1rem);
   @apply overflow-y-auto;
 }
 
-/* 账户卡常驻浅灰底，与下方普通菜单项区分层级，底色与底部主题切换的轨道一致。 */
+/*
+ * The account card keeps a gray background matching the theme track, distinguishing
+ * the profile entry from ordinary menu links.
+ */
 .user-menu-card {
   @apply flex items-center gap-3 rounded-control bg-gray-50 px-2.5 py-2 transition-colors hover:bg-gray-100;
   @apply dark:bg-dark-800 dark:hover:bg-dark-700;

@@ -1,7 +1,7 @@
 <template>
-  <!-- 用量页"用户排行"tab 内容：无卡片外观，依赖父级统一卡片；筛选/时间范围复用页面级筛选栏 -->
+  <!-- The parent usage card supplies this ranking's surface and shared filters; this component owns its rows and limit selector. -->
   <div>
-    <!-- 排行说明与条数控制 -->
+    <!-- Ranking description and result limit -->
     <div
       class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 dark:border-dark-700/50 sm:px-6"
     >
@@ -18,7 +18,7 @@
       </div>
     </div>
 
-    <!-- 用户 Token 排行表 -->
+    <!-- User token ranking table -->
     <div class="overflow-x-auto">
       <table
         :aria-busy="loading"
@@ -132,23 +132,48 @@ import { useI18n } from 'vue-i18n'
 import { getUserBreakdown, type UserBreakdownParams } from '@/api/admin/dashboard'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 import { formatCompactNumber } from '@/utils/format'
-import type { UserBreakdownItem } from '@/types'
+import type { UserBreakdownItem } from '@/api/admin/dashboard.types'
 import Select from '@/components/common/Select.vue'
 
+// UserTokenRanking.vue loads administrator user rankings for shared usage filters and a
+// selected metric. User selections emit both identity and email so the usage page can
+// filter records and fill its search label. Displayed cost is the user charge in the
+// configured balance unit.
+//
+// Each load receives a monotonically increasing sequence. The newest started request alone
+// can replace rows, clear them after failure, or release the loading flag. Changing filters
+// or sort therefore keeps late responses from overwriting newer rankings, while existing
+// rows remain present beneath the loading presentation until that request finishes.
+
+// props supplies the date range and shared filters combined with this component's ranking
+// sort and limit.
 const props = defineProps<{
-  startDate: string
-  endDate: string
+  startDate: string // beginning calendar date
+  endDate: string // ending calendar date
+  // filters supplies shared query predicates; date, sort, limit, and a nonempty model prop
+  // override matching entries.
   filters: Record<string, unknown>
-  model?: string
+  model?: string // optional overriding model filter
 }>()
 
-defineEmits<{ (e: 'select-user', userId: number, email: string): void }>()
+defineEmits<{
+  // select-user publishes row identity and its readable email for parent filter selection.
+  (e: 'select-user', userId: number, email: string): void
+}>()
 
+// Translation and balance formatting keep ranking labels and user charge amounts consistent
+// with the surrounding usage page.
 const { t } = useI18n()
 const { formatBalanceAmount } = useBalanceDisplay()
 
+// SortKey selects a server-supported metric for descending user ranking.
 type SortKey = NonNullable<UserBreakdownParams['sort_by']>
-const sortableColumns: { key: SortKey; label: string }[] = [
+// sortableColumns maps ranking metrics to translated headers; each key is also accepted by
+// the breakdown API.
+const sortableColumns: {
+  key: SortKey // server ranking metric key
+  label: string // translated table header key
+}[] = [
   { key: 'requests', label: 'admin.usage.tokenRanking.columns.requests' },
   { key: 'input_tokens', label: 'admin.usage.tokenRanking.columns.inputTokens' },
   { key: 'output_tokens', label: 'admin.usage.tokenRanking.columns.outputTokens' },
@@ -157,6 +182,8 @@ const sortableColumns: { key: SortKey; label: string }[] = [
   { key: 'actual_cost', label: 'admin.usage.tokenRanking.columns.cost' },
 ]
 
+// limitOptions exposes the supported top-user counts chosen by the ranking limit selector
+// in this table.
 const limitOptions = [
   { value: 20, label: 'Top 20' },
   { value: 50, label: 'Top 50' },
@@ -164,30 +191,48 @@ const limitOptions = [
   { value: 200, label: 'Top 200' },
 ]
 
-// 前三名金/银/铜徽章
+// RANK_BADGE_CLASSES assigns gold, silver, and bronze styling to the first three displayed
+// rank positions.
 const RANK_BADGE_CLASSES = [
   'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400',
   'bg-gray-200 text-gray-600 dark:bg-gray-500/20 dark:text-gray-300',
   'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-400',
 ]
 
+// Ranking state holds displayed users, loading progress, the selected sort metric, and the
+// result limit for requests.
 const items = ref<UserBreakdownItem[]>([])
 const loading = ref(false)
 const sortBy = ref<SortKey>('total_tokens')
 const limit = ref(50)
+// reqSeq identifies the newest ranking load whose response may replace rows or finish
+// loading.
 let reqSeq = 0
 
+// fmtTokens formats ranking token counts with the shared compact number formatter.
 const fmtTokens = (v: number) => formatCompactNumber(v)
-// 排行里的消费是用户实际扣费，按站点配置的余额单位显示。
+// fmtCost formats actual user charges with four decimal places and the configured balance
+// unit.
 const fmtCost = (v: number) => formatBalanceAmount(v, { fractionDigits: 4 })
 
+// setSort reloads the ranking when a different metric is selected. Selecting the active
+// metric does nothing, keeping the current rows and avoiding a duplicate breakdown request.
 const setSort = (key: SortKey) => {
   if (sortBy.value === key) return
   sortBy.value = key
   load()
 }
 
+// load retrieves users using shared filters, selected dates, sort metric, and limit. A
+// nonempty model prop overrides a model already present in the shared filter object.
+//
+// The request sequence advances before fetching, and responses compare it before publishing
+// rows. The same comparison protects the error path and loading cleanup, so an older
+// failure cannot erase newer users or hide the newest loading indicator. A current failure
+// produces an empty ranking.
 const load = async () => {
+  // Capture ranking ownership before awaiting users so successful rows and
+  // loading cleanup belong to the latest requested ranking.
   const seq = ++reqSeq
   loading.value = true
   try {
@@ -203,6 +248,8 @@ const load = async () => {
     if (seq !== reqSeq) return
     items.value = res.users || []
   } catch {
+    // An obsolete rejection leaves current users untouched; a current failure clears rows
+    // so the ranking displays its existing empty state.
     if (seq !== reqSeq) return
     items.value = []
   } finally {
@@ -210,7 +257,7 @@ const load = async () => {
   }
 }
 
-// 共享筛选、日期范围或模型变化时重新加载排行。
+// Reload the ranking when shared filters, either date endpoint, or the selected model changes.
 watch(
   () => [props.startDate, props.endDate, props.model, JSON.stringify(props.filters)],
   () => load(),

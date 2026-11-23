@@ -1,15 +1,25 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/sun.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// sun.ts renders a fixed sun disk with rays that appear in sequence. The ray
+// array supplies one-based custom indices to the opacity variant, making the
+// first ray wait one interval before the remaining rays follow around the disk.
+
+// PATH_VARIANTS delays each ray's opacity transition by its custom order so the
+// radial sequence progresses while the center circle remains visible.
 const PATH_VARIANTS: Variants = {
   normal: { opacity: 1 },
+  // One-based ray indices space entrances by one tenth of a second.
   animate: (i: number) => ({
     opacity: [0, 1],
     transition: { delay: i * 0.1, duration: 0.3 },
   }),
 }
 
+// icon binds the sun SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'sun',
   normal: 'normal',

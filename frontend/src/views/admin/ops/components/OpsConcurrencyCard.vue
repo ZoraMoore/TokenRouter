@@ -10,12 +10,33 @@ import {
 import Icon from '@/components/icons/Icon.vue'
 import { vSegmented } from '@/directives/segmented'
 
+// OpsConcurrencyCard.vue combines concurrency and availability observations for
+// platform, group, and provider displays, with a separate user-concurrency
+// endpoint. Matching identifiers join the two observations even when one source
+// omits a row. Numeric gaps become zero so each display can render a consistent
+// row shape.
+//
+// Platform and group percentages use their corresponding provider and capacity
+// totals. Provider rows sort errors before rate limits and load, while user rows
+// sort active requests before load. Group filters are checked locally as well as
+// passed to the API. Parent refresh tokens reload the active data source when
+// its monitoring flags permit refresh.
+
+// Props supplies execution filters and the parent-owned refresh cadence token.
 interface Props {
+  // platformFilter supplies the execution-platform constraint; an empty or
+  // omitted value leaves platform selection unrestricted.
   platformFilter?: string
+  // groupIdFilter restricts requests to a positive persisted group ID; null or
+  // omission leaves groups unrestricted.
   groupIdFilter?: number | null
+  // refreshToken is a parent-owned change signal; observed changes request
+  // another read rather than encoding a timestamp or interval.
   refreshToken: number
 }
 
+// Component bindings read parent filters and translated labels used by all four
+// concurrency display dimensions.
 const props = withDefaults(defineProps<Props>(), {
   platformFilter: '',
   groupIdFilter: null,
@@ -23,15 +44,20 @@ const props = withDefaults(defineProps<Props>(), {
 
 const { t } = useI18n()
 
+// Loading state keeps separate API observations for provider concurrency,
+// provider availability, and the user-only dimension.
 const loading = ref(false)
 const errorMessage = ref('')
 const concurrency = ref<OpsConcurrencyStatsResponse | null>(null)
 const availability = ref<OpsProviderAvailabilityStatsResponse | null>(null)
 const userConcurrency = ref<OpsUserConcurrencyStatsResponse | null>(null)
 
+// ConcurrencyDimension chooses the row aggregation and API source displayed by
+// the card.
 type ConcurrencyDimension = 'platform' | 'group' | 'provider' | 'user'
 
-// 首次打开时沿用筛选条件对应的明细层级，之后允许用户自由切换维度。
+// displayDimension starts at provider detail for a group filter, group summary
+// for a platform filter, and platform summary otherwise.
 const displayDimension = ref<ConcurrencyDimension>(
   typeof props.groupIdFilter === 'number' && props.groupIdFilter > 0
     ? 'provider'
@@ -40,6 +66,8 @@ const displayDimension = ref<ConcurrencyDimension>(
       : 'platform',
 )
 
+// dimensionOptions pairs each supported aggregation with its translated
+// accessible label and identifying icon for the segmented control.
 const dimensionOptions = computed(() => [
   {
     value: 'platform' as const,
@@ -55,6 +83,8 @@ const dimensionOptions = computed(() => [
   { value: 'user' as const, icon: 'user' as const, label: t('admin.ops.concurrency.byUser') },
 ])
 
+// realtimeEnabled follows the active source flags, treating absent responses as
+// enabled so the first request can run.
 const realtimeEnabled = computed(() => {
   if (displayDimension.value === 'user') {
     return userConcurrency.value?.enabled ?? true
@@ -62,63 +92,74 @@ const realtimeEnabled = computed(() => {
   return (concurrency.value?.enabled ?? true) && (availability.value?.enabled ?? true)
 })
 
+// safeNumber returns finite numeric observations and replaces other values with
+// zero. It is used when API sources omit individual counters so joined summary
+// rows remain numerically renderable.
 function safeNumber(n: unknown): number {
   return typeof n === 'number' && Number.isFinite(n) ? n : 0
 }
 
-// 平台/分组汇总行数据
+// SummaryRow joins availability counts and concurrency totals for one platform
+// or group.
 interface SummaryRow {
-  key: string
-  name: string
-  platform?: string
-  // 提供商统计
-  total_providers: number
-  available_providers: number
-  rate_limited_providers: number
-  error_providers: number
-  // 并发统计
-  total_concurrency: number
-  used_concurrency: number
-  waiting_in_queue: number
-  // 计算字段
-  availability_percentage: number
-  concurrency_percentage: number
+  key: string // joined source record identity
+  name: string // preferred recorded display name
+  platform?: string // execution-provider platform identity
+  // Provider availability counts
+  total_providers: number // providers observed in scope
+  available_providers: number // providers available for routing
+  rate_limited_providers: number // providers reporting rate limits
+  error_providers: number // providers reporting error state
+  // Concurrent request counts
+  total_concurrency: number // maximum concurrent request capacity
+  used_concurrency: number // currently occupied request slots
+  waiting_in_queue: number // requests awaiting concurrency admission
+  // Derived percentage observations
+  // availability_percentage and concurrency_percentage divide their own available
+  // or occupied counts by the corresponding totals. A nonpositive total produces
+  // zero for its displayed percentage.
+  availability_percentage: number // available providers percentage
+  concurrency_percentage: number // occupied capacity percentage
 }
 
-// 提供商详细行数据
+// ProviderRow joins a provider capacity snapshot with its availability and
+// failure indicators.
 interface ProviderRow {
-  key: string
-  name: string
-  platform: string
-  group_name: string
-  // 并发
-  current_in_use: number
-  max_capacity: number
-  waiting_in_queue: number
-  load_percentage: number
-  // 状态
-  is_available: boolean
-  is_rate_limited: boolean
-  rate_limit_remaining_sec?: number
-  is_overloaded: boolean
-  overload_remaining_sec?: number
-  has_error: boolean
-  error_message?: string
+  key: string // joined source record identity
+  name: string // preferred recorded display name
+  platform: string // execution-provider platform identity
+  group_name: string // recorded group display name
+  // Concurrent request counts
+  current_in_use: number // currently occupied request slots
+  max_capacity: number // maximum concurrent request capacity
+  waiting_in_queue: number // requests awaiting concurrency admission
+  load_percentage: number // occupied capacity percentage
+  // Provider availability indicators
+  is_available: boolean // provider available for routing
+  is_rate_limited: boolean // active provider rate limit
+  rate_limit_remaining_sec?: number // seconds
+  is_overloaded: boolean // active provider overload state
+  overload_remaining_sec?: number // seconds
+  has_error: boolean // provider reporting error state
+  error_message?: string // optional provider error explanation
 }
 
-// 用户行数据
+// UserRow presents a user identity alongside active, queued, and maximum request
+// counts.
 interface UserRow {
-  key: string
-  user_id: number
-  user_email: string
-  username: string
-  current_in_use: number
-  max_capacity: number
-  waiting_in_queue: number
-  load_percentage: number
+  key: string // joined source record identity
+  user_id: number // persisted user identity number
+  user_email: string // recorded email display label
+  username: string // recorded user display name
+  current_in_use: number // currently occupied request slots
+  max_capacity: number // maximum concurrent request capacity
+  waiting_in_queue: number // requests awaiting concurrency admission
+  load_percentage: number // occupied capacity percentage
 }
 
-// 平台维度汇总
+// platformRows joins concurrency and availability maps by execution-platform
+// key. Missing counters become zero, percentages use their corresponding
+// positive totals, and results sort by decreasing capacity utilization.
 const platformRows = computed((): SummaryRow[] => {
   const concStats = concurrency.value?.platform || {}
   const availStats = availability.value?.platform || {}
@@ -146,6 +187,8 @@ const platformRows = computed((): SummaryRow[] => {
         total_concurrency: totalConcurrency,
         used_concurrency: usedConcurrency,
         waiting_in_queue: safeNumber(conc.waiting_in_queue),
+        // Round both ratios for summary labels; zero denominators display
+        // zero percent.
         availability_percentage:
           totalProviders > 0 ? Math.round((availableProviders / totalProviders) * 100) : 0,
         concurrency_percentage:
@@ -155,7 +198,9 @@ const platformRows = computed((): SummaryRow[] => {
     .sort((a, b) => b.concurrency_percentage - a.concurrency_percentage)
 })
 
-// 分组维度汇总
+// groupRows joins observed groups by identifier and applies the selected group
+// restriction. Concurrency names take precedence over availability names, and
+// missing totals produce zero percentages before descending utilization sorting.
 const groupRows = computed((): SummaryRow[] => {
   const concStats = concurrency.value?.group || {}
   const availStats = availability.value?.group || {}
@@ -167,7 +212,8 @@ const groupRows = computed((): SummaryRow[] => {
       const conc = concStats[gid] || {}
       const avail = availStats[gid] || {}
 
-      // 后端会按分组过滤；这里额外约束，兼容尚未升级的服务端响应。
+      // Apply the selected group locally as well as in the query so responses
+      // containing additional groups remain scoped.
       if (
         typeof props.groupIdFilter === 'number' &&
         props.groupIdFilter > 0 &&
@@ -193,6 +239,8 @@ const groupRows = computed((): SummaryRow[] => {
         total_concurrency: totalConcurrency,
         used_concurrency: usedConcurrency,
         waiting_in_queue: safeNumber(conc.waiting_in_queue),
+        // Round both ratios for summary labels; zero denominators display
+        // zero percent.
         availability_percentage:
           totalProviders > 0 ? Math.round((availableProviders / totalProviders) * 100) : 0,
         concurrency_percentage:
@@ -204,7 +252,9 @@ const groupRows = computed((): SummaryRow[] => {
   return rows.sort((a, b) => b.concurrency_percentage - a.concurrency_percentage)
 })
 
-// 提供商维度详细
+// providerRows joins provider identities across concurrency and availability
+// observations. A selected group accepts a match in either response, names
+// prefer concurrency data, and abnormal rows sort ahead of ordinary load.
 const providerRows = computed((): ProviderRow[] => {
   const concStats = concurrency.value?.provider || {}
   const availStats = availability.value?.provider || {}
@@ -216,7 +266,8 @@ const providerRows = computed((): ProviderRow[] => {
       const conc = concStats[aid] || {}
       const avail = availStats[aid] || {}
 
-      // 只显示匹配的分组
+      // A provider belongs to the selected display when either joined
+      // observation records that group, accommodating missing source entries.
       if (typeof props.groupIdFilter === 'number' && props.groupIdFilter > 0) {
         if (conc.group_id !== props.groupIdFilter && avail.group_id !== props.groupIdFilter) {
           return null
@@ -244,15 +295,18 @@ const providerRows = computed((): ProviderRow[] => {
     .filter((row): row is NonNullable<typeof row> => row !== null)
 
   return rows.sort((a, b) => {
-    // 优先显示异常提供商
+    // Order provider errors before rate limits, then compare load within
+    // matching states so abnormal providers remain visible first.
     if (a.has_error !== b.has_error) return a.has_error ? -1 : 1
     if (a.is_rate_limited !== b.is_rate_limited) return a.is_rate_limited ? -1 : 1
-    // 然后按负载排序
+    // Matching availability states use descending observed load.
     return b.load_percentage - a.load_percentage
   })
 })
 
-// 用户维度详细
+// userRows builds display identities from the user-concurrency snapshot and
+// supplies labels for missing email addresses. Rows sort by active requests,
+// then load percentage, after invalid numeric observations become zero.
 const userRows = computed((): UserRow[] => {
   const userStats = userConcurrency.value?.user || {}
 
@@ -273,7 +327,8 @@ const userRows = computed((): UserRow[] => {
     .sort((a, b) => b.current_in_use - a.current_in_use || b.load_percentage - a.load_percentage)
 })
 
-// 根据维度选择数据
+// The selected dimension chooses its prepared rows and translated heading
+// without changing the cached observations for other dimensions.
 const displayRows = computed(() => {
   if (displayDimension.value === 'user') return userRows.value
   if (displayDimension.value === 'provider') return providerRows.value
@@ -288,16 +343,22 @@ const displayTitle = computed(() => {
   return t('admin.ops.concurrency.byPlatform')
 })
 
+// loadData refreshes the API observations required by the selected dimension.
+// User mode requests user concurrency alone; other modes publish concurrency and
+// availability together after both requests succeed, retaining previous
+// observations on error.
 async function loadData() {
   loading.value = true
   errorMessage.value = ''
   try {
     if (displayDimension.value === 'user') {
-      // 用户视图模式只加载用户并发数据
+      // User mode reads its separate API because provider availability does not
+      // describe admission slots owned by users.
       const userData = await opsAPI.getUserConcurrencyStats()
       userConcurrency.value = userData
     } else {
-      // 常规模式加载提供商/平台/分组数据
+      // Publish the paired provider observations after both reads succeed so row
+      // builders can join their identifiers together.
       const [concData, availData] = await Promise.all([
         opsAPI.getConcurrencyStats(props.platformFilter, props.groupIdFilter),
         opsAPI.getProviderAvailabilityStats(props.platformFilter, props.groupIdFilter),
@@ -306,6 +367,9 @@ async function loadData() {
       availability.value = availData
     }
   } catch (err: any) {
+    // Retain the last observations when this refresh fails and expose the
+    // retrieval error separately, so displayed counters remain identifiable as
+    // earlier data.
     console.error('[OpsConcurrencyCard] Failed to load data', err)
     errorMessage.value = err?.response?.data?.detail || t('admin.ops.concurrency.loadFailed')
   } finally {
@@ -313,7 +377,8 @@ async function loadData() {
   }
 }
 
-// 刷新节奏由父组件统一控制（OpsDashboard Header 的刷新状态/倒计时）
+// Parent refresh tokens share the dashboard cadence; disabled source flags
+// suppress automatic reads for the active dimension.
 watch(
   () => props.refreshToken,
   () => {
@@ -322,7 +387,8 @@ watch(
   },
 )
 
-// 切换维度时加载对应的数据源。
+// Changing dimension requests that dimension source, including an explicit read
+// when the newly selected source was disabled previously.
 watch(
   () => displayDimension.value,
   () => {
@@ -330,7 +396,8 @@ watch(
   },
 )
 
-// 平台或分组变化后，常规维度需要重新获取匹配的数据。
+// Execution filters reload provider-based dimensions, while user concurrency
+// keeps its independent unfiltered API view when those props change.
 watch(
   () => [props.platformFilter, props.groupIdFilter] as const,
   () => {
@@ -340,26 +407,42 @@ watch(
   },
 )
 
+// getLoadBarClass assigns utilization colors at fifty, seventy, and ninety
+// percent. The highest reached band wins, and values below the first threshold
+// use the normal green palette.
 function getLoadBarClass(loadPct: number): string {
+  // Higher utilization bands give the load bar stronger warning colors.
   if (loadPct >= 90) return 'bg-red-500 dark:bg-red-600'
   if (loadPct >= 70) return 'bg-orange-500 dark:bg-orange-600'
   if (loadPct >= 50) return 'bg-yellow-500 dark:bg-yellow-600'
   return 'bg-green-500 dark:bg-green-600'
 }
 
+// getLoadBarStyle clamps the displayed utilization width between zero and one
+// hundred percent. The label can still show the source measurement while the bar
+// remains inside its track.
 function getLoadBarStyle(loadPct: number): string {
+  // Clamp visual width so excess load stays inside the track.
   return `width: ${Math.min(100, Math.max(0, loadPct))}%`
 }
 
+// getLoadTextClass assigns label colors using the same utilization bands as the
+// bar. Fifty, seventy, and ninety percent select successively stronger warning
+// colors for the displayed measurement.
 function getLoadTextClass(loadPct: number): string {
+  // Match label severity to the load bar warning bands.
   if (loadPct >= 90) return 'text-red-600 dark:text-red-400'
   if (loadPct >= 70) return 'text-orange-600 dark:text-orange-400'
   if (loadPct >= 50) return 'text-yellow-600 dark:text-yellow-400'
   return 'text-green-600 dark:text-green-400'
 }
 
+// formatDuration renders remaining seconds using seconds, minutes, or hours.
+// Nonpositive values display zero seconds; seconds round to the nearest integer
+// while larger units use complete elapsed units.
 function formatDuration(seconds: number): string {
   if (seconds <= 0) return '0s'
+  // Keep labels compact by rounding seconds and truncating larger units.
   if (seconds < 60) return `${Math.round(seconds)}s`
   const minutes = Math.floor(seconds / 60)
   if (minutes < 60) return `${minutes}m`
@@ -382,7 +465,7 @@ watch(
   <div
     class="flex h-full flex-col rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700"
   >
-    <!-- 头部 -->
+    <!-- Card heading -->
     <div class="mb-3 flex shrink-0 flex-col gap-2">
       <div class="flex items-center justify-between gap-3">
         <h3
@@ -391,7 +474,7 @@ watch(
           <Icon name="bolt" size="sm" class="h-4 w-4 text-blue-500" />
           {{ t('admin.ops.concurrency.title') }}
         </h3>
-        <!-- 刷新按钮 -->
+        <!-- Manual refresh action -->
         <button
           class="flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-gray-100 p-0 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-dark-950 dark:text-gray-300 dark:hover:bg-dark-800"
           :disabled="loading"
@@ -408,7 +491,7 @@ watch(
           />
         </button>
       </div>
-      <!-- 四种统计维度独占一行，窄列下标题也不会被挤压换行。 -->
+      <!-- The four dimension controls occupy their own row so narrow cards retain space for the heading. -->
       <div
         v-segmented
         class="segmented grid grid-cols-4 items-center"
@@ -432,7 +515,7 @@ watch(
       </div>
     </div>
 
-    <!-- 错误提示 -->
+    <!-- Retrieval failure message -->
     <div
       v-if="errorMessage"
       class="mb-3 shrink-0 rounded-surface bg-red-50 p-2.5 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400"
@@ -440,7 +523,7 @@ watch(
       {{ errorMessage }}
     </div>
 
-    <!-- 禁用状态 -->
+    <!-- Monitoring disabled state -->
     <div
       v-if="!realtimeEnabled"
       class="flex flex-1 items-center justify-center rounded-surface border border-dashed border-gray-200 text-sm text-gray-500 dark:border-dark-700 dark:text-gray-400"
@@ -448,12 +531,12 @@ watch(
       {{ t('admin.ops.concurrency.disabledHint') }}
     </div>
 
-    <!-- 数据展示区域 -->
+    <!-- Concurrency observations -->
     <div
       v-else
       class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-surface border border-gray-200 dark:border-dark-700"
     >
-      <!-- 维度标题栏 -->
+      <!-- Selected dimension heading -->
       <div
         class="flex shrink-0 items-center justify-between border-b border-gray-200 bg-gray-50 px-3 py-2 dark:border-dark-700 dark:bg-dark-950"
       >
@@ -465,7 +548,7 @@ watch(
         </span>
       </div>
 
-      <!-- 空状态 -->
+      <!-- No matching observations -->
       <div
         v-if="displayRows.length === 0"
         class="flex flex-1 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
@@ -473,7 +556,7 @@ watch(
         {{ t('admin.ops.concurrency.empty') }}
       </div>
 
-      <!-- 用户视图 -->
+      <!-- User concurrency rows -->
       <div
         v-else-if="displayDimension === 'user'"
         class="custom-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto p-3"
@@ -483,7 +566,7 @@ watch(
           :key="row.key"
           class="rounded-control bg-gray-50 p-2.5 dark:bg-dark-950"
         >
-          <!-- 用户信息和并发 -->
+          <!-- User identity and active slots -->
           <div class="mb-1.5 flex items-center justify-between gap-2">
             <div class="flex min-w-0 flex-1 items-center gap-1.5">
               <span
@@ -510,7 +593,7 @@ watch(
             </div>
           </div>
 
-          <!-- 进度条 -->
+          <!-- Capacity utilization bar -->
           <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
             <div
               class="h-full rounded-full transition-[width,background-color] duration-layout"
@@ -519,7 +602,7 @@ watch(
             ></div>
           </div>
 
-          <!-- 等待队列 -->
+          <!-- Requests awaiting admission -->
           <div v-if="row.waiting_in_queue > 0" class="mt-1.5 flex justify-end">
             <span
               class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
@@ -530,7 +613,7 @@ watch(
         </div>
       </div>
 
-      <!-- 汇总视图（平台/分组） -->
+      <!-- Platform and group summaries -->
       <div
         v-else-if="displayDimension === 'platform' || displayDimension === 'group'"
         class="custom-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto p-3"
@@ -540,7 +623,7 @@ watch(
           :key="row.key"
           class="rounded-control bg-gray-50 p-3 dark:bg-dark-950"
         >
-          <!-- 标题行 -->
+          <!-- Summary row heading -->
           <div class="mb-2 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <div
@@ -560,7 +643,7 @@ watch(
             </div>
           </div>
 
-          <!-- 进度条 -->
+          <!-- Capacity utilization bar -->
           <div class="mb-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
             <div
               class="h-full rounded-full transition-[width,background-color] duration-layout"
@@ -569,9 +652,9 @@ watch(
             ></div>
           </div>
 
-          <!-- 统计信息 -->
+          <!-- Availability and capacity counters -->
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <!-- 提供商统计 -->
+            <!-- Provider availability counts -->
             <div class="flex items-center gap-1">
               <Icon name="users" size="xs" class="h-3 w-3 text-gray-400" />
               <span class="text-gray-600 dark:text-gray-300">
@@ -585,7 +668,7 @@ watch(
               >
             </div>
 
-            <!-- 限流提供商 -->
+            <!-- Rate-limited provider count -->
             <span
               v-if="row.rate_limited_providers > 0"
               class="rounded-full bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
@@ -593,7 +676,7 @@ watch(
               {{ t('admin.ops.concurrency.rateLimited', { count: row.rate_limited_providers }) }}
             </span>
 
-            <!-- 异常提供商 -->
+            <!-- Provider error count -->
             <span
               v-if="row.error_providers > 0"
               class="rounded-full bg-red-100 px-1.5 py-0.5 font-semibold text-red-700 dark:bg-red-900/30 dark:text-red-400"
@@ -601,7 +684,7 @@ watch(
               {{ t('admin.ops.concurrency.errorProviders', { count: row.error_providers }) }}
             </span>
 
-            <!-- 等待队列 -->
+            <!-- Requests awaiting admission -->
             <span
               v-if="row.waiting_in_queue > 0"
               class="rounded-full bg-purple-100 px-1.5 py-0.5 font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
@@ -612,14 +695,14 @@ watch(
         </div>
       </div>
 
-      <!-- 提供商详细视图 -->
+      <!-- Individual provider observations -->
       <div v-else class="custom-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
         <div
           v-for="row in displayRows as ProviderRow[]"
           :key="row.key"
           class="rounded-control bg-gray-50 p-2.5 dark:bg-dark-950"
         >
-          <!-- 提供商名称和并发 -->
+          <!-- Provider identity and active slots -->
           <div class="mb-1.5 flex items-center justify-between gap-2">
             <div class="min-w-0 flex-1">
               <div
@@ -633,11 +716,11 @@ watch(
               </div>
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <!-- 并发使用 -->
+              <!-- Occupied concurrency slots -->
               <span class="font-mono text-xs font-bold text-gray-900 dark:text-white">
                 {{ row.current_in_use }}/{{ row.max_capacity }}
               </span>
-              <!-- 状态徽章 -->
+              <!-- Provider availability badges -->
               <span
                 v-if="row.is_available"
                 class="inline-flex items-center gap-1 rounded-compact bg-green-100 px-1.5 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400"
@@ -675,7 +758,7 @@ watch(
             </div>
           </div>
 
-          <!-- 进度条 -->
+          <!-- Capacity utilization bar -->
           <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
             <div
               class="h-full rounded-full transition-[width,background-color] duration-layout"
@@ -684,7 +767,7 @@ watch(
             ></div>
           </div>
 
-          <!-- 等待队列 -->
+          <!-- Requests awaiting admission -->
           <div v-if="row.waiting_in_queue > 0" class="mt-1.5 flex justify-end">
             <span
               class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
@@ -699,6 +782,7 @@ watch(
 </template>
 
 <style scoped>
+/* Keep the bounded concurrency list scrollable with a thin track in both standard and WebKit scrollbar implementations. */
 .custom-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(156, 163, 175, 0.3) transparent;

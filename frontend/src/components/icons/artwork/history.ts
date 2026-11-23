@@ -1,8 +1,17 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/history.tsx
 import type { Transition } from 'motion-v'
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// history.ts renders a history arrow around two clock hands that rotate
+// backward. The outer arrow uses a spring while the hands have separate timed
+// transitions and origins, allowing all three parts to respond to the same
+// controller target.
+
+// ARROW_TRANSITION and ARROW_VARIANTS turn the outer arrow; the HAND and
+// MINUTE_HAND pairs supply separate backward rotations and origins for the
+// clock hands.
 const ARROW_TRANSITION: Transition = {
   type: 'spring',
   stiffness: 250,
@@ -54,6 +63,8 @@ const MINUTE_HAND_VARIANTS: Variants = {
   },
 }
 
+// icon binds the history SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'history',
   normal: 'normal',

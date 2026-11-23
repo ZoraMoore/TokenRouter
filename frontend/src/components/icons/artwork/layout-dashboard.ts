@@ -1,6 +1,12 @@
-// 图形来自 Lucide；官方暂无对应动画，使用统一轻微缩放。
+// Artwork from Lucide, adapted with the shared scale pulse.
+// See ../README.md for the source license and pinned version.
 // https://github.com/lucide-icons/lucide/blob/66d8f9fc394b8530377e5f6112f0b8908ba01280/icons/layout-dashboard.svg
 import { createFallbackIcon } from '../createFallbackIcon'
+
+// layout-dashboard.ts supplies a dashboard tile grid to createFallbackIcon for
+// the shared, single scale pulse on interaction. Four rounded rectangles form
+// two columns with alternating heights, preserving the uneven tile arrangement
+// when the group scales during interaction.
 
 export default createFallbackIcon('layout-dashboard', [
   [

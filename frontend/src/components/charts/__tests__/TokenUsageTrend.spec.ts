@@ -4,6 +4,13 @@ import { mount } from '@vue/test-utils'
 import TokenUsageTrend from '../TokenUsageTrend.vue'
 import { setTheme } from '@/composables/useTheme'
 
+// TokenUsageTrend.spec.ts verifies cache-read percentages, date labels, tooltip costs,
+// and reactive chart colors. The Line substitute exposes data and options while invoking
+// tooltip callbacks, so the tests can inspect bucket calculations and displayed labels
+// together.
+
+// messages supplies stable English labels for rendered assertions, with unknown keys
+// passed through by the local translation substitute during each component test.
 const messages: Record<string, string> = {
   'admin.dashboard.tokenUsageTrend': 'Token Usage Trend',
   'admin.dashboard.noDataAvailable': 'No data available',
@@ -38,6 +45,9 @@ describe('TokenUsageTrend', () => {
     setTheme(false)
   })
 
+  // A bucket contains ordinary input and cache-read tokens. The cache percentage must
+  // use their combined prompt total, and the series must retain a solid line with an
+  // external tooltip.
   it('calculates cache hit rate against all prompt tokens', () => {
     const wrapper = mount(TokenUsageTrend, {
       props: {
@@ -66,12 +76,15 @@ describe('TokenUsageTrend', () => {
     expect(options.plugins.tooltip.enabled).toBe(false)
     expect(options.plugins.tooltip.external).toBeTypeOf('function')
     const hitRateDataset = chartData.datasets.find((ds: any) => ds.label === 'Cached Input %')
-    // 命中率 = 1500 / (500 + 1500 + 0) * 100 = 75%
+    // Cache reads occupy three quarters of the complete prompt total in this fixture.
     expect(hitRateDataset.data[0]).toBe(75)
-    // 缓存命中率曲线使用实线。
+    // The cache-rate series uses the chart's default solid stroke.
     expect(hitRateDataset.borderDash).toBeUndefined()
   })
 
+  // Every prompt token category is zero in an otherwise present bucket. The cache-read
+  // series must contain zero percent so empty usage never produces division-by-zero
+  // output.
   it('returns 0 hit rate when all prompt tokens are zero', () => {
     const wrapper = mount(TokenUsageTrend, {
       props: {
@@ -100,6 +113,9 @@ describe('TokenUsageTrend', () => {
     expect(hitRateDataset.data[0]).toBe(0)
   })
 
+  // A bucket includes cache creation alongside ordinary input and cache reads. The cache
+  // percentage must include all three prompt categories in its denominator and yield the
+  // expected half share.
   it('includes cache_creation_tokens in denominator for Anthropic models', () => {
     const wrapper = mount(TokenUsageTrend, {
       props: {
@@ -125,10 +141,13 @@ describe('TokenUsageTrend', () => {
 
     const chartData = JSON.parse(wrapper.find('.chart-data').text())
     const hitRateDataset = chartData.datasets.find((ds: any) => ds.label === 'Cached Input %')
-    // 命中率 = 500 / (200 + 500 + 300) * 100 = 50%
+    // Cache creation contributes to the prompt denominator, making these cache reads
+    // exactly half of all input-side tokens.
     expect(hitRateDataset.data[0]).toBe(50)
   })
 
+  // The component mounts in dark mode before the theme switches to light. Reactive
+  // legend and axis options must update to the light theme text color after Vue flushes.
   it('updates chart text colors after switching from dark to light mode', async () => {
     setTheme(true)
     const wrapper = mount(TokenUsageTrend, {
@@ -161,12 +180,15 @@ describe('TokenUsageTrend', () => {
     await wrapper.vm.$nextTick()
 
     const lightOptions = JSON.parse(wrapper.find('.chart-options').text())
-    // 浅色主题的图例和坐标轴使用深色文字。
+    // The light theme supplies dark text to both legend and axes after the reactive
+    // theme update.
     expect(lightOptions.plugins.legend.labels.color).toBe('#3F3F46')
     expect(lightOptions.scales.x.ticks.color).toBe('#3F3F46')
     expect(lightOptions.scales.y.ticks.color).toBe('#3F3F46')
   })
 
+  // Hourly data contains a full date and time string. The chart axis must display the
+  // compact hour while the tooltip title retains the complete source timestamp.
   it('uses compact hour labels while keeping the full date in the tooltip', () => {
     const wrapper = mount(TokenUsageTrend, {
       props: {
@@ -196,6 +218,8 @@ describe('TokenUsageTrend', () => {
     expect(wrapper.find('.tooltip-title').text()).toBe('2026-08-24 08:00')
   })
 
+  // Daily data contains a full year, month, and day. The axis must display month and day
+  // while the tooltip title retains the original complete date.
   it('uses month-day labels for daily granularity while keeping the full date in the tooltip', () => {
     const wrapper = mount(TokenUsageTrend, {
       props: {
@@ -225,6 +249,8 @@ describe('TokenUsageTrend', () => {
     expect(wrapper.find('.tooltip-title').text()).toBe('2026-08-24')
   })
 
+  // Standard-cost display is disabled for a bucket containing both charge amounts. The
+  // tooltip footer must retain actual spending and omit the standard-cost label.
   it('omits standard cost from the tooltip when disabled', () => {
     const wrapper = mount(TokenUsageTrend, {
       props: {

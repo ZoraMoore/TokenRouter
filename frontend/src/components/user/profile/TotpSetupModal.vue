@@ -173,29 +173,53 @@ import { ref, onMounted, onUnmounted, nextTick, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { totpAPI } from '@/api'
-import type { TotpSetupResponse } from '@/types'
+import type { TotpSetupResponse } from '@/api/totp.types'
 import QRCode from 'qrcode'
 
-withDefaults(defineProps<{ show?: boolean }>(), { show: true })
+// TotpSetupModal.vue enrolls account TOTP through identity verification, QR display, and
+// code confirmation. The server chooses the identity proof and returns a setup token tied to
+// the issued secret; confirmation submits that token with the six-digit code before
+// reporting success to the profile card.
+//
+// Confirmation input supports individual typing, clipboard paste, and password-manager
+// autofill into one cell. Whole-code replacements synchronize reactive values and visible
+// inputs while clearing unused trailing digits, preventing mixed attempts from being
+// submitted. Disposal clears the email resend interval already registered when the parent
+// releases the retained instance after its exit transition. A pending send can still
+// complete afterward and register a new countdown.
 
+// show controls the credential dialog shell; the parent waits for after-leave before
+// unmounting the retained dialog instance.
+withDefaults(defineProps<{ show?: boolean /* Dialog shell visibility. */ }>(), { show: true })
+
+// close requests dismissal, success lets the profile card refresh status, and after-leave
+// allows the parent to release the retained dialog instance.
 const emit = defineEmits<{
-  'after-leave': []
-  close: []
-  success: []
+  'after-leave': [] // Shell exit has completed.
+  close: [] // Parent dismissal request.
+  success: [] // TOTP operation completed.
 }>()
 
+// Localized messages and app notifications report identity-verification and TOTP operation
+// results for this dialog instance.
 const { t } = useI18n()
 const appStore = useAppStore()
 
-// 步骤：0 = 身份验证，1 = 显示二维码，2 = 校验 TOTP 验证码。
+// step selects identity verification, QR display, or six-digit TOTP confirmation;
+// verification request flags and cooldown state belong to this dialog instance.
 const step = ref(0)
 const methodLoading = ref(true)
 const verificationMethod = ref<'email' | 'password'>('password')
-const verifyForm = ref({ emailCode: '', password: '' })
+const verifyForm = ref({
+  emailCode: '', // Email verification digits.
+  password: '', // Current account password.
+})
 const sendingCode = ref(false)
 const codeCooldown = ref(0)
 const cooldownTimer = ref<ReturnType<typeof setInterval> | null>(null)
 
+// Setup request state retains the issued secret and token; code and inputRefs keep the six
+// visible confirmation cells synchronized with the submitted digits.
 const setupLoading = ref(false)
 const setupData = ref<TotpSetupResponse | null>(null)
 const verifying = ref(false)
@@ -203,6 +227,8 @@ const code = ref<string[]>(['', '', '', '', '', ''])
 const inputRefs = ref<(HTMLInputElement | null)[]>([])
 const qrCodeDataUrl = ref('')
 
+// stepDescription chooses the localized instruction for the current setup stage and server-
+// selected identity verification method before enrollment.
 const stepDescription = computed(() => {
   switch (step.value) {
     case 0:
@@ -218,6 +244,8 @@ const stepDescription = computed(() => {
   }
 })
 
+// canProceedFromVerify requires six email-code characters or a nonempty password before the
+// setup action becomes available to the user.
 const canProceedFromVerify = computed(() => {
   if (verificationMethod.value === 'email') {
     return verifyForm.value.emailCode.length === 6
@@ -225,7 +253,8 @@ const canProceedFromVerify = computed(() => {
   return verifyForm.value.password.length > 0
 })
 
-// setupData 变化时重新生成 Base64 二维码。
+// Encode the issued enrollment URI after setup data changes. QR generation errors
+// retain the prior image and log the cause while the textual secret stays available.
 watch(
   () => setupData.value?.qr_code_url,
   async (url) => {
@@ -247,15 +276,22 @@ watch(
   { immediate: true },
 )
 
+// setInputRef records a confirmation cell element for focus and visible-value updates.
 const setInputRef = (el: any, index: number) => {
   inputRefs.value[index] = el as HTMLInputElement | null
 }
 
+// handleCodeInput accepts digit input from one confirmation cell and synchronizes the six-
+// cell code. Password managers can place a complete code into a single cell, so multi-digit
+// input replaces the whole code through fillCodeDigits. Single digits update their own index
+// and advance focus after the DOM update. Filtering and truncation restrict either path to
+// six numeric characters, with final focus bounded to the last available cell.
 const handleCodeInput = (event: Event, index: number) => {
   const input = event.target as HTMLInputElement
   const digits = input.value.replace(/[^0-9]/g, '').slice(0, 6)
 
-  // 密码管理器可能把完整验证码一次写入当前分格，需要在这里拆回各格。
+  // Password-manager autofill can replace one DOM cell with all six digits, so
+  // distribute that value across the complete code before moving the next focus.
   if (digits.length > 1) {
     fillCodeDigits(digits.split(''))
     const focusIndex = Math.min(digits.length, 5)
@@ -274,6 +310,12 @@ const handleCodeInput = (event: Event, index: number) => {
   }
 }
 
+// fillCodeDigits replaces the entire six-cell confirmation code using at most six supplied
+// entries. The caller supplies digits already filtered from user input. Empty slots are
+// cleared so a shorter replacement cannot retain trailing digits from a previous code. Both
+// the reactive array and mounted input values update together because password-manager
+// writes can change a DOM input before Vue state receives the corresponding full-code
+// replacement.
 const fillCodeDigits = (digits: string[]) => {
   const nextCode = ['', '', '', '', '', '']
   const availableDigits = digits.slice(0, 6)
@@ -291,18 +333,26 @@ const fillCodeDigits = (digits: string[]) => {
   })
 }
 
+// handleKeydown moves focus to the prior cell when Backspace begins in an empty nonfirst
+// input. Other deletions use browser behavior and the input handler to update the reactive
+// code.
 const handleKeydown = (event: KeyboardEvent, index: number) => {
   if (event.key === 'Backspace') {
     const input = event.target as HTMLInputElement
-    // 当前格为空且不是首格时，退格回到上一格。
+    // An empty cell has nothing to delete, so Backspace moves to the prior cell
+    // and prevents the browser from applying an unrelated deletion to this input.
     if (!input.value && index > 0) {
       event.preventDefault()
       inputRefs.value[index - 1]?.focus()
     }
-    // 其他情况交给浏览器处理，input 事件会通过 handleCodeInput 同步状态。
+    // Native deletion reaches handleCodeInput through the following input event,
+    // which keeps the reactive code consistent with the remaining visible character.
   }
 }
 
+// handlePaste replaces confirmation cells with up to six numeric clipboard characters. It
+// prevents native paste, synchronizes the visible inputs, and focuses the next available
+// cell after Vue updates.
 const handlePaste = (event: ClipboardEvent) => {
   event.preventDefault()
   const pastedData = event.clipboardData?.getData('text') || ''
@@ -311,7 +361,8 @@ const handlePaste = (event: ClipboardEvent) => {
     .slice(0, 6)
     .split('')
 
-  // 同步响应式验证码和可见输入框。
+  // A paste replaces the complete code, including clearing unused trailing cells,
+  // so digits from a previous attempt cannot remain in the submitted value.
   fillCodeDigits(digits)
 
   const focusIndex = Math.min(digits.length, 5)
@@ -320,6 +371,9 @@ const handlePaste = (event: ClipboardEvent) => {
   })
 }
 
+// copySecret copies the issued setup secret when enrollment data exists. Clipboard rejection
+// reports a localized copy error, while successful copying leaves the enrollment state and
+// confirmation step unchanged.
 const copySecret = async () => {
   if (setupData.value) {
     try {
@@ -331,6 +385,9 @@ const copySecret = async () => {
   }
 }
 
+// loadVerificationMethod retrieves the identity check required before changing TOTP
+// settings. Failure reports the API message and requests dialog closure, preventing
+// submission with an assumed verification method.
 const loadVerificationMethod = async () => {
   methodLoading.value = true
   try {
@@ -344,12 +401,17 @@ const loadVerificationMethod = async () => {
   }
 }
 
+// handleSendCode requests an email verification code and starts a sixty-second resend
+// cooldown after success. It replaces any previous interval, reports request failures, and
+// resets its sending flag when the request settles. Disposal clears the currently registered
+// interval, but a pending send can succeed afterward and start another countdown.
 const handleSendCode = async () => {
   sendingCode.value = true
   try {
     await totpAPI.sendVerifyCode()
     appStore.showSuccess(t('profile.totp.codeSent'))
-    // Start cooldown
+    // Replace the previous countdown after a successful send so repeated requests
+    // cannot leave multiple intervals decrementing the same resend cooldown.
     codeCooldown.value = 60
     if (cooldownTimer.value) {
       clearInterval(cooldownTimer.value)
@@ -371,6 +433,9 @@ const handleSendCode = async () => {
   }
 }
 
+// handleVerifyAndSetup submits the server-selected identity proof and stores the resulting
+// enrollment secret and setup token. A successful response advances to QR display; failures
+// retain the verification step for correction.
 const handleVerifyAndSetup = async () => {
   setupLoading.value = true
 
@@ -389,6 +454,9 @@ const handleVerifyAndSetup = async () => {
   }
 }
 
+// handleVerify submits six confirmation digits together with the enrollment token. Missing
+// digits or setup data prevent submission; a rejected confirmation clears both reactive and
+// visible inputs and restores focus to the first cell.
 const handleVerify = async () => {
   const totpCode = code.value.join('')
   if (totpCode.length !== 6 || !setupData.value) return
@@ -404,6 +472,8 @@ const handleVerify = async () => {
     emit('success')
   } catch (err: any) {
     appStore.showError(err.response?.data?.message || t('profile.totp.verifyFailed'))
+    // A rejected confirmation should not retain the attempted code. Clear both reactive and
+    // browser-managed values before returning focus for the next attempt.
     code.value = ['', '', '', '', '', '']
     inputRefs.value.forEach((input) => {
       if (input) input.value = ''
@@ -420,6 +490,8 @@ onMounted(() => {
   loadVerificationMethod()
 })
 
+// Clear the resend interval currently registered when the retained dialog unmounts. A send
+// request that succeeds after disposal can still create another interval in its continuation.
 onUnmounted(() => {
   if (cooldownTimer.value) {
     clearInterval(cooldownTimer.value)

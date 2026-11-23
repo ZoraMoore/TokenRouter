@@ -11,6 +11,11 @@ import pelicanTests from './pelicanTests'
 import providerIQ from './providerIQ'
 import scheduledTasks from './scheduledTasks'
 
+// index.ts assembles the Simplified Chinese interface catalog from domain
+// dictionaries and shared legal and localization messages. Named request and
+// administrator namespaces coexist with root-level spreads, whose order
+// determines the value retained if domain modules define the same key.
+
 export default {
   providerIQ,
   pelicanTests,

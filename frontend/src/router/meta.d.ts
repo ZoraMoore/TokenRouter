@@ -1,35 +1,29 @@
-/**
- * Type definitions for Vue Router meta fields
- * Extends the RouteMeta interface with custom properties
- */
-
 import 'vue-router'
 
+// meta.d.ts declares route metadata consumed by navigation guards and shared layouts.
+// Authentication defaults to required when its flag is omitted, while feature and
+// administrator flags opt into additional checks; title and layout fields control the
+// surrounding page presentation.
+
 declare module 'vue-router' {
+  // RouteMeta extends Vue Router records with application access, title, and layout
+  // rules.
   interface RouteMeta {
-    /**
-     * Whether this route requires authentication
-     * @default true
-     */
-    requiresAuth?: boolean
+    // requiresAuth defaults to protected access when omitted; only an explicit false
+    // value permits the public-route branch.
+    requiresAuth?: boolean // Authentication requirement, defaulting to true.
 
-    /**
-     * Whether this route requires admin role
-     * @default false
-     */
-    requiresAdmin?: boolean
+    // requiresAdmin adds an administrator-role check when true, redirecting
+    // authenticated non-administrators to the user dashboard before feature checks.
+    requiresAdmin?: boolean // Administrator role requirement flag.
 
-    /**
-     * Page title for this route
-     */
-    title?: string
+    title?: string // Literal page title text.
 
-    /**
-     * Optional breadcrumb items for navigation
-     */
+    // breadcrumbs supplies optional navigation labels and destinations to breadcrumb
+    // consumers; each omitted destination leaves its item as a display label.
     breadcrumbs?: Array<{
-      label: string
-      to?: string
+      label: string // Visible breadcrumb label text.
+      to?: string // Optional breadcrumb navigation destination.
     }>
 
     /**

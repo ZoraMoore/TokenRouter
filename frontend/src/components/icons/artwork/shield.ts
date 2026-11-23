@@ -1,6 +1,12 @@
-// 图形来自 Lucide；官方暂无对应动画，使用统一轻微缩放。
+// Artwork from Lucide, adapted with the shared scale pulse.
+// See ../README.md for the source license and pinned version.
 // https://github.com/lucide-icons/lucide/blob/66d8f9fc394b8530377e5f6112f0b8908ba01280/icons/shield.svg
 import { createFallbackIcon } from '../createFallbackIcon'
+
+// shield.ts supplies a shield outline to createFallbackIcon for the shared,
+// single scale pulse on interaction. One continuous path defines the curved
+// sides and pointed base, with the enclosing SVG supplying the unfilled drawing
+// style and stroke.
 
 export default createFallbackIcon('shield', [
   [

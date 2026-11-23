@@ -1,3 +1,8 @@
+// modelAttributes.ts supplies English labels for model attribute configuration
+// and gateway defaults. The dictionary distinguishes inherited, supported,
+// unsupported, and unknown values so forms can describe capability choices and
+// model limits using the same named entries.
+
 export default {
   modelAttributes: {
     title: 'Model Attributes',

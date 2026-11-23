@@ -2,25 +2,26 @@
   <BaseDialog :show="show" :title="t('keys.useKeyModal.title')" width="wide" @close="emit('close')">
     <div class="space-y-4">
       <template v-if="compositeGroups?.length">
-        <p class="text-sm text-gray-600 dark:text-gray-400">{{
-          t('keys.useKeyModal.compositeDescription')
-        }}</p>
+        <p class="text-sm text-gray-600 dark:text-gray-400">
+          {{ t('keys.useKeyModal.compositeDescription') }}
+        </p>
         <div
           v-for="binding in compositeGroups"
           :key="binding.group_id"
           class="rounded-control border border-gray-200 p-3 dark:border-dark-600"
         >
-          <p class="text-sm font-medium">{{
-            binding.group?.display_name || binding.group?.name || `#${binding.group_id}`
-          }}</p>
+          <p class="text-sm font-medium">
+            {{ binding.group?.display_name || binding.group?.name || `#${binding.group_id}` }}
+          </p>
           <template v-if="binding.group?.models?.length">
             <code class="text-xs">{{ binding.prefix }}/{{ binding.group.models[0] }}</code>
             <button
               type="button"
               class="btn btn-secondary btn-sm ml-2"
               @click="copyContent(`${binding.prefix}/${binding.group.models[0]}`, binding.group_id)"
-              >{{ t('keys.useKeyModal.copy') }}</button
             >
+              {{ t('keys.useKeyModal.copy') }}
+            </button>
           </template>
           <p v-else class="input-hint">{{ t('keys.useKeyModal.noModels') }}</p>
         </div>
@@ -80,9 +81,9 @@
               searchable
               :placeholder="t('keys.useKeyModal.selectModel')"
             />
-            <p v-if="!modelOptions.length" class="input-hint">{{
-              t('keys.useKeyModal.noModels')
-            }}</p>
+            <p v-if="!modelOptions.length" class="input-hint">
+              {{ t('keys.useKeyModal.noModels') }}
+            </p>
           </div>
           <div v-if="activeClient !== 'opencode'">
             <label class="input-label">{{ t('keys.useKeyModal.shell') }}</label>
@@ -93,18 +94,18 @@
           <div class="flex items-center justify-between gap-4">
             <div>
               <p class="text-sm font-medium">{{ t('keys.useKeyModal.directAuth') }}</p>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{
-                t('keys.useKeyModal.directAuthDescription')
-              }}</p>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {{ t('keys.useKeyModal.directAuthDescription') }}
+              </p>
             </div>
             <Toggle v-model="directAuth" />
           </div>
           <div v-if="websocketAllowed" class="flex items-center justify-between gap-4">
             <div>
               <p class="text-sm font-medium">Responses WebSocket</p>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{
-                t('keys.useKeyModal.websocketDescription')
-              }}</p>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {{ t('keys.useKeyModal.websocketDescription') }}
+              </p>
             </div>
             <Toggle v-model="websocket" />
           </div>
@@ -122,10 +123,11 @@
               type="button"
               class="btn btn-secondary btn-sm"
               @click="copyContent(file.content, index)"
-              >{{
-                copiedIndex === index ? t('keys.useKeyModal.copied') : t('keys.useKeyModal.copy')
-              }}</button
             >
+              {{
+                copiedIndex === index ? t('keys.useKeyModal.copied') : t('keys.useKeyModal.copy')
+              }}
+            </button>
           </div>
           <pre
             class="overflow-x-auto whitespace-pre-wrap break-all p-4 text-xs"
@@ -139,7 +141,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { ApiKeyCompositeGroup, Group } from '@/types'
+import type { ApiKeyCompositeGroup } from '@/api/keys.types'
+import type { Group } from '@/api/groups.types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -158,16 +161,34 @@ import {
   type ConfigShell,
 } from '@/utils/clientConfig'
 
+// UseKeyModal.vue generates client setup instructions from a selected API key and its group
+// capabilities. Client and model choices follow the available protocols, and configuration
+// is produced only when the current model remains among the permitted options.
+//
+// Group-level websocket support is combined with model-specific protocol data before
+// enabling that optional mode. Reactive watchers repair client and model selections after
+// capability changes, while reopening resets shell and authentication switches. Generated
+// content uses the configured base URL or page origin, and successful copies display a per-
+// file confirmation whose timer belongs to this modal instance.
+
+// The parent supplies the selected key secret, API base, and group capabilities used to
+// build client setup files for the visible modal.
 const props = defineProps<{
-  show: boolean
-  apiKey: string
-  baseUrl: string
-  group?: Group | null
-  compositeGroups?: ApiKeyCompositeGroup[]
+  show: boolean // Setup modal visibility.
+  apiKey: string // Selected API-key secret.
+  baseUrl: string // Configured API base URL.
+  group?: Group | null // Selected group capability record.
+  compositeGroups?: ApiKeyCompositeGroup[] // Composite key group bindings.
 }>()
-const emit = defineEmits<{ close: [] }>()
+// emit requests modal dismissal; all client, model, shell, and copy selections remain local
+// to this setup view.
+const emit = defineEmits<{ close: [] /* Parent dismissal request. */ }>()
+// Translation and clipboard dependencies label generated files and report copying while
+// local selectors determine which client configuration is shown.
 const { t } = useI18n()
 const { copyToClipboard } = useClipboard()
+// Client, model, shell, authentication, and websocket selections drive generated files;
+// copiedIndex and copiedTimer own the latest per-file copy confirmation.
 const activeClient = ref<ClientKind>('claude')
 const selectedModel = ref('')
 const shell = ref<ConfigShell>('unix')
@@ -175,11 +196,15 @@ const directAuth = ref(false)
 const websocket = ref(false)
 const copiedIndex = ref<number | null>(null)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
+// shellOptions offers the supported command syntaxes used by clientConfig when generating
+// setup instructions for the selected client.
 const shellOptions = [
   { value: 'unix', label: 'macOS / Linux' },
   { value: 'powershell', label: 'Windows PowerShell' },
   { value: 'cmd', label: 'Windows CMD' },
 ]
+// Protocol and client choices derive from the group; model options retain actual permitted
+// model identifiers for the selected client protocol.
 const protocols = computed(() => props.group?.allowed_protocols ?? [])
 const clients = computed(() => availableClients(protocols.value))
 const protocol = computed(() => clientProtocol(activeClient.value, protocols.value))
@@ -191,12 +216,16 @@ const modelOptions = computed(() =>
       }))
     : [],
 )
+// websocketAllowed requires group websocket support and, when model mappings exist,
+// websocket support for the currently selected model as well.
 const websocketAllowed = computed(
   () =>
     protocols.value.includes('openai_responses_websocket') &&
     (!props.group?.model_protocols ||
       props.group.model_protocols[selectedModel.value]?.includes('openai_responses_websocket')),
 )
+// files builds configuration only for an available protocol and selected listed model, using
+// the current origin when the configured base URL is empty.
 const files = computed(() =>
   protocol.value && modelOptions.value.some((option) => option.value === selectedModel.value)
     ? buildClientConfig({
@@ -213,7 +242,8 @@ const files = computed(() =>
     : [],
 )
 
-// 换 Key 或协议后，只保留仍可用的客户端和真实模型。
+// Key capability changes can invalidate a client or model choice. Reconcile each
+// selection with its current options before generating configuration for the modal.
 watch(
   clients,
   (values) => {
@@ -239,6 +269,10 @@ watch(
     }
   },
 )
+// copyContent copies one generated file and marks its index after clipboard success. It
+// replaces the previous feedback timeout, and component disposal clears the handle already
+// registered. A clipboard completion after disposal can still update the marker and create
+// another timer because the continuation does not check component lifetime.
 async function copyContent(content: string, index: number) {
   if (!(await copyToClipboard(content))) return
   copiedIndex.value = index
@@ -247,5 +281,7 @@ async function copyContent(content: string, index: number) {
     copiedIndex.value = null
   }, COPY_FEEDBACK_MS)
 }
+// Clear the feedback timeout currently registered when the modal unmounts. A pending
+// clipboard continuation can still update the marker and create another timeout afterward.
 onBeforeUnmount(() => clearTimeout(copiedTimer))
 </script>

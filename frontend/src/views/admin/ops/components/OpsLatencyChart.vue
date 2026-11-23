@@ -18,52 +18,85 @@ import {
   normalizeLatencyBucketBoundaries,
 } from '../latencyBuckets'
 
+// OpsLatencyChart.vue renders the request-duration histogram and edits its five
+// millisecond bucket boundaries. Settings use a separate string draft; validated
+// boundaries are emitted to the dashboard, which owns persistence and histogram
+// reloads. Existing histogram data remains visible while a refresh is loading.
+
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend)
 
+// Hide the shared external tooltip when this chart leaves the page so its
+// detached overlay does not outlive the displayed dataset.
 onBeforeUnmount(hideExternalTooltip)
 
+// Props supplies measured history and display controls for this Ops chart.
 interface Props {
-  latencyData: OpsLatencyHistogramResponse | null
-  loading: boolean
+  latencyData: OpsLatencyHistogramResponse | null // nullable request-duration histogram response
+  loading: boolean // parent request in progress
+  // bucketBoundaries contains five ascending millisecond cutoffs; omission
+  // creates a fresh default array for the boundary editor.
   bucketBoundaries?: number[]
 }
 
+// Emits publishes validated histogram preferences to the dashboard that owns
+// fetching.
 interface Emits {
+  // update:bucketBoundaries publishes a copied, validated sequence of five
+  // ascending millisecond cutoffs.
   (e: 'update:bucketBoundaries', value: number[]): void
 }
 
+// Component bindings read dashboard-owned measurements and translate labels for
+// the rendered chart and its controls.
 const props = withDefaults(defineProps<Props>(), {
   bucketBoundaries: () => defaultLatencyBucketBoundaries(),
 })
 const emit = defineEmits<Emits>()
 const { t } = useI18n()
 
+// The settings dialog owns a string draft so incomplete edits remain separate
+// from applied millisecond boundaries.
 const showSettings = ref(false)
 const draftBoundaries = ref<string[]>(defaultLatencyBucketBoundaries().map(String))
 const normalizedDraftBoundaries = computed(() =>
   normalizeLatencyBucketBoundaries(draftBoundaries.value),
 )
 
+// Opening settings copies the current applied boundaries into the local draft,
+// discarding unfinished edits from an earlier dialog session.
 watch(showSettings, (show) => {
   if (show) {
     draftBoundaries.value = props.bucketBoundaries.map(String)
   }
 })
 
+// openSettings opens the boundary editor using its visibility watcher to copy
+// current values.
 function openSettings() {
   showSettings.value = true
 }
 
+// resetDraftBoundaries restores standard millisecond boundaries in the editor
+// draft. The applied dashboard preference remains unchanged until
+// applyBucketBoundaries emits a valid selection and the parent accepts that
+// event.
 function resetDraftBoundaries() {
   draftBoundaries.value = defaultLatencyBucketBoundaries().map(String)
 }
 
+// applyBucketBoundaries publishes a copy of the validated millisecond draft and
+// closes the editor. Invalid drafts leave the dialog open and emit nothing, so
+// incomplete input cannot reach histogram requests.
 function applyBucketBoundaries() {
   if (!normalizedDraftBoundaries.value) return
+  // Publish a fresh numeric array so the applied preference cannot share mutable
+  // draft storage with subsequent editor changes.
   emit('update:bucketBoundaries', [...normalizedDraftBoundaries.value])
   showSettings.value = false
 }
 
+// Theme colors provide reactive axis and label contrast while dataset colors
+// identify the metric series.
 const { colors: themeColors } = useChartTheme()
 const colors = computed(() => ({
   blue: '#3b82f6',
@@ -71,14 +104,20 @@ const colors = computed(() => ({
   text: themeColors.value.muted,
 }))
 
+// hasData reports whether the measured request total is positive before choosing
+// between the histogram, initial loading placeholder, and empty display.
 const hasData = computed(() => (props.latencyData?.total_requests ?? 0) > 0)
 
+// state prefers a populated chart during background refresh, then selects
+// loading or empty presentation.
 const state = computed<ChartState>(() => {
   if (hasData.value) return 'ready'
   if (props.loading) return 'loading'
   return 'empty'
 })
 
+// chartData combines the supplied bucket labels and values into datasets
+// consumed by the chart renderer.
 const chartData = computed(() => {
   if (!props.latencyData || !hasData.value) return null
   const c = colors.value
@@ -96,6 +135,8 @@ const chartData = computed(() => {
   }
 })
 
+// options configures responsive chart axes and the shared external tooltip used
+// for point inspection.
 const options = computed(() => {
   const c = colors.value
   return {
@@ -148,9 +189,9 @@ const options = computed(() => {
     <div class="min-h-0 flex-1">
       <Bar v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
       <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{
-          t('common.loading')
-        }}</div>
+        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">
+          {{ t('common.loading') }}
+        </div>
         <EmptyState
           v-else
           :title="t('common.noData')"

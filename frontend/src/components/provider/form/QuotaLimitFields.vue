@@ -71,25 +71,27 @@ import type { QuotaNotifyDim, QuotaNotifyDimState } from '@/composables/useQuota
 import QuotaLimitCard from '../QuotaLimitCard.vue'
 import type { QuotaLimitValues } from './quotaLimit'
 
-// QuotaLimitFields.vue connects shared quota controls to provider form drafts.
-// Create and edit dialogs supply the same limit and notification structures,
-// and field-specific events return changes to their owning drafts before either
-// dialog builds its administration API payload.
-
+// QuotaLimitFields.vue connects shared quota controls to provider form drafts and
+// notification settings. Create and edit dialogs supply the same value structures, and
+// keyed update events return individual changes to their owners before the dialog
+// constructs its API payload.
 defineProps<{
-  limits: QuotaLimitValues
-  notify: Record<QuotaNotifyDim, QuotaNotifyDimState>
-  notifyGlobalEnabled: boolean
-  hint?: string
+  limits: QuotaLimitValues // Parent-owned quota limit drafts.
+  notify: Record<QuotaNotifyDim, QuotaNotifyDimState> // Parent-owned dimension notification drafts.
+  notifyGlobalEnabled: boolean // Global notification feature switch.
+  hint?: string // Supplemental field help text.
 }>()
+// emit publishes typed draft changes and actions to the parent that owns this component.
 const emit = defineEmits<{
-  'update:limit': [key: keyof QuotaLimitValues, value: QuotaLimitValues[keyof QuotaLimitValues]]
+  'update:limit': [key: keyof QuotaLimitValues, value: QuotaLimitValues[keyof QuotaLimitValues]] // Replacement limit draft value.
   'update:notify': [
     dim: QuotaNotifyDim,
     field: keyof QuotaNotifyDimState,
     value: QuotaNotifyDimState[keyof QuotaNotifyDimState],
-  ]
+  ] // Replacement notify draft value.
 }>()
 
+// t resolves interface labels from the active component locale while reactive consumers
+// update their displayed text.
 const { t } = useI18n()
 </script>

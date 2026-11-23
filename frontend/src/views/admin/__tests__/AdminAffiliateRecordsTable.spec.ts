@@ -3,6 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AdminAffiliateRecordsTable from '../affiliates/AdminAffiliateRecordsTable.vue'
 
+// AdminAffiliateRecordsTable.spec.ts checks balance-unit and currency rendering across
+// affiliate record types and the user overview. Mocked endpoints provide invitation,
+// rebate, and transfer examples, while slot-rendering table stubs exercise the
+// production cell formatters and overview interaction.
+
+// Hoisted endpoint, formatter, and notification mocks let each test inspect production
+// rendering against predictable affiliate response fixtures.
 const {
   formatBalanceAmount,
   formatPaymentAmount,
@@ -41,7 +48,7 @@ vi.mock('@/composables/useBalanceDisplay', () => ({
   }),
 }))
 
-vi.mock('@/components/payment/currency', () => ({
+vi.mock('@/utils/payment/currency', () => ({
   formatPaymentAmount,
 }))
 
@@ -59,6 +66,7 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// paginated wraps fixture rows in a first-page response with matching total.
 const paginated = (items: Record<string, unknown>[]) => ({
   items,
   total: items.length,
@@ -66,7 +74,11 @@ const paginated = (items: Record<string, unknown>[]) => ({
   page_size: 20,
 })
 
+// DataTableStub renders production cell slots for each fixture row, retaining column
+// keys so assertions observe the selected record presentation.
 const DataTableStub = {
+  // columns names the production slots and data supplies their rows; the fixture
+  // exposes both so assertions exercise the parent cell renderers.
   props: ['columns', 'data'],
   template: `
     <div>
@@ -81,6 +93,9 @@ const DataTableStub = {
   `,
 }
 
+// mountTable mounts the selected affiliate record type with slot-rendering table and
+// dialog stubs. Endpoint and formatting mocks remain observable, so tests can inspect
+// production cell output and trigger the user overview.
 function mountTable(type: 'invites' | 'rebates' | 'transfers') {
   return mount(AdminAffiliateRecordsTable, {
     props: { type },
@@ -208,6 +223,9 @@ describe('AdminAffiliateRecordsTable', () => {
     })
   })
 
+  // Invitation and rebate fixtures contain both balance units and currency-denominated
+  // orders. Cells must use the configured balance formatter for credits and retain
+  // payment currencies for subscription prices and payments.
   it('uses the configured balance unit for invite and rebate records', async () => {
     const invites = mountTable('invites')
     await flushPromises()
@@ -226,6 +244,9 @@ describe('AdminAffiliateRecordsTable', () => {
     expect(formatPaymentAmount).toHaveBeenCalledWith(72, 'CNY')
   })
 
+  // A transfer fixture contains account and affiliate quota snapshots, then opens its
+  // user overview. Both surfaces must format balance amounts through the configured
+  // account-unit formatter.
   it('uses the configured balance unit for transfers and user overview', async () => {
     const wrapper = mountTable('transfers')
     await flushPromises()

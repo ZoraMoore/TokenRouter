@@ -1,3 +1,8 @@
+// landing.ts supplies English text for the public homepage, key usage lookup,
+// and setup wizard. Public navigation and introductory sections share this
+// dictionary with setup progress and usage details so these entry pages resolve
+// messages through the root catalog.
+
 export default {
   batchImageGuide: {
     title: 'Batch Image Generation',

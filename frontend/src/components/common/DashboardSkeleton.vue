@@ -3,11 +3,21 @@ import { useI18n } from 'vue-i18n'
 import Skeleton from './Skeleton.vue'
 import ChartSkeleton from './ChartSkeleton.vue'
 
+/**
+ * DashboardSkeleton.vue reserves the dashboard statistics, filter controls, and chart
+ * positions during initial loading. Repeated card shapes follow the responsive
+ * dashboard grid, while a single accessible status names the loading region and hides
+ * decorative elements from assistive technology.
+ */
+
+/**
+ * The i18n translator resolves this component's message keys using the current
+ * application locale and its configured translation catalog.
+ */
 const { t } = useI18n()
 </script>
 
 <template>
-  <!-- 首屏骨架为统计卡、筛选控件和图表预留位置。 -->
   <div
     class="space-y-4"
     role="status"

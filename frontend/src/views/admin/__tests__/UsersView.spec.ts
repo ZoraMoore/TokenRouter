@@ -1,9 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
-import type { AdminUser } from '@/types'
+import type { AdminUser } from '@/api/admin/users.types'
 import UsersView from '../UsersView.vue'
 
+// UsersView.spec.ts checks administrator user-table columns, saved preferences,
+// ordering, and bulk selection across pages. Mocked list and secondary-data endpoints
+// exercise the production view, while slot-rendering table stubs expose selected
+// identifiers and row order for assertions after asynchronous refreshes.
+
+// Hoisted primary and secondary endpoint mocks let tests control user pages, groups,
+// custom attributes, and asynchronously loaded usage values.
 const {
   listUsers,
   getAllGroups,
@@ -55,6 +62,9 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// createAdminUser builds an active user fixture and applies supplied field overrides.
+// Each call creates its own default arrays, letting tests vary identifiers, activity
+// dates, and email without sharing those defaults.
 const createAdminUser = (overrides: Partial<AdminUser> = {}): AdminUser => ({
   id: 42,
   username: 'scoped-user',
@@ -76,6 +86,9 @@ const createAdminUser = (overrides: Partial<AdminUser> = {}): AdminUser => ({
   ...overrides,
 })
 
+// mountUsersView mounts the user page with observable table and bulk-dialog stubs.
+// Other account dialogs are stubbed so the tests focus on listing, column preferences,
+// usage sorting, and selected identifiers.
 const mountUsersView = () =>
   mount(UsersView, {
     global: {
@@ -116,8 +129,15 @@ const mountUsersView = () =>
     },
   })
 
+// DataTableStub exposes visible columns, row order, and selected identifiers while
+// forwarding header, cell, sort, and selection interactions.
 const DataTableStub = {
+  // columns and data expose parent rendering, while selectedKeys supplies cross-page
+  // selection; emitted updates let tests observe the parent's retained identifier
+  // set.
   props: ['columns', 'data', 'selectedKeys'],
+  // sort carries column and direction, while update:selectedKeys replaces the
+  // selected identifiers held by the production page.
   emits: ['sort', 'update:selectedKeys'],
   template: `
     <div>
@@ -145,13 +165,23 @@ const DataTableStub = {
   `,
 }
 
+// PaginationStub emits a page-two request so bulk-selection tests can observe
+// identifiers surviving a change of visible rows.
 const PaginationStub = {
+  // update:page requests page two from the parent so the test can retain identifiers
+  // while the visible user changes.
   emits: ['update:page'],
   template: '<button data-test="next-page" @click="$emit(\'update:page\', 2)">next</button>',
 }
 
+// BulkEditUserModalStub exposes selected identifiers and emits success, allowing the
+// parent view refresh and selection cleanup to be asserted.
 const BulkEditUserModalStub = {
+  // show controls fixture visibility and selectedIds exposes the parent's retained
+  // selection so the bulk operation can be asserted across pages.
   props: ['show', 'selectedIds'],
+  // success reports the selected count to exercise the parent's refresh and selection
+  // clearing after a completed bulk operation.
   emits: ['close', 'success'],
   template: `
     <div v-if="show" data-test="bulk-modal">
@@ -189,6 +219,9 @@ describe('admin UsersView', () => {
     vi.useRealTimers()
   })
 
+  // The user page loads a fixture with active and used timestamps. Activity columns
+  // must appear in the expected order, and selecting last-used sorting must reach the
+  // server query.
   it('shows active, used, and created activity columns in order and requests last_used_at sort', async () => {
     const wrapper = mountUsersView()
 
@@ -213,6 +246,9 @@ describe('admin UsersView', () => {
     )
   })
 
+  // Browser storage contains an older hidden-column schema and an existing preference.
+  // Mounting must add the new platform usage columns to hidden settings and persist
+  // those migration additions.
   it('hides new platform usage columns for existing column settings schema', async () => {
     localStorage.setItem('user-hidden-columns', JSON.stringify(['notes']))
     localStorage.setItem('user-column-settings-version', '1')
@@ -237,6 +273,9 @@ describe('admin UsersView', () => {
     )
   })
 
+  // A platform usage column is visible with saved descending cost sorting. After
+  // deferred usage arrives, the current page must reorder by platform cost while
+  // retaining both loaded user identities.
   it('sorts current page by platform usage after enabling a platform column', async () => {
     const highUsageUser = createAdminUser()
     highUsageUser.id = 42
@@ -290,6 +329,8 @@ describe('admin UsersView', () => {
 
     const wrapper = mountUsersView()
     await flushPromises()
+    // Wait beyond the production fifty-millisecond secondary-data delay so row-order
+    // assertions observe the usage response rather than the initial primary list.
     await new Promise((resolve) => window.setTimeout(resolve, 60))
     await flushPromises()
 
@@ -300,6 +341,9 @@ describe('admin UsersView', () => {
     ])
   })
 
+  // Local usage sorting reorders a loaded page before a server sort is chosen.
+  // Selecting last-used sorting must clear the persisted usage preference and restore
+  // the returned server order.
   it('clears usage current-page sort when switching to last_used_at server sort', async () => {
     vi.useFakeTimers()
     localStorage.setItem('user-column-settings-version', '4')
@@ -373,6 +417,9 @@ describe('admin UsersView', () => {
     )
   })
 
+  // Two user pages contribute identifiers to one bulk selection. Successful bulk
+  // editing must reload the visible page, clear selected identifiers, and hide the
+  // bulk-action control.
   it('keeps selected user IDs across pages and clears them after a successful bulk update', async () => {
     let refreshed = false
     listUsers.mockImplementation(async (page: number) => {

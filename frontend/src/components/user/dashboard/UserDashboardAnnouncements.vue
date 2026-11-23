@@ -138,32 +138,46 @@ import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { useAnnouncementStore } from '@/stores/announcements'
 import { formatDate, formatDateTime } from '@/utils/format'
-import type { UserAnnouncement } from '@/types'
-import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
+import type { UserAnnouncement } from '@/api/announcements.types'
+import AnnouncementPopup from '@/components/announcements/AnnouncementPopup.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Skeleton from '@/components/common/Skeleton.vue'
 import Icon from '@/components/icons/Icon.vue'
 
-// UserDashboardAnnouncements.vue displays recent announcements in publication
-// order and opens their complete content in a detail dialog. List summaries
-// extract sanitized prose for quick scanning. Tables and code remain available
-// with their original structure in the dialog, where rows and formatting explain
-// how their individual values relate to each other.
+// UserDashboardAnnouncements.vue displays recent publications and opens full announcement
+// content in a detail popup. The shared store can prioritize unread entries, so the timeline
+// copies and sorts records by publication time, with IDs breaking ties, before selecting its
+// visible entries.
+//
+// Preview text is extracted from sanitized rendered content. Tables and code blocks are
+// omitted because flattened values lose the relationships carried by rows or formatting,
+// while the detail popup retains complete content. Read marking is requested when a
+// previously unread entry opens, and the store remains responsible for publishing that
+// status to other announcement consumers.
 
+// MAX_ANNOUNCEMENTS limits the dashboard timeline to the most recent publications after its
+// independent chronological sort.
 const MAX_ANNOUNCEMENTS = 5
 
+// The announcement store owns fetched entries and read status; this component retains the
+// selected detail record for its popup.
 const { t } = useI18n()
 const announcementStore = useAnnouncementStore()
 const { announcements, loading } = storeToRefs(announcementStore)
 const selectedAnnouncement = ref<UserAnnouncement | null>(null)
 const unreadCount = computed(() => announcementStore.unreadCount)
 
+// getCreatedTimestamp returns a publication timestamp, using zero when parsing fails. The
+// timeline therefore places invalid dates behind valid recent dates and breaks equal
+// timestamps by announcement ID.
 function getCreatedTimestamp(announcement: UserAnnouncement): number {
   const timestamp = Date.parse(announcement.created_at)
   return Number.isNaN(timestamp) ? 0 : timestamp
 }
 
-// 同年省略年份，跨年补充年份，并沿用当前界面语言的日期格式。
+// formatAnnouncementDate formats a publication date using the current locale. Dates in
+// another calendar year include the year, while invalid timestamps return an empty label for
+// the timeline.
 function formatAnnouncementDate(createdAt: string): string {
   const date = new Date(createdAt)
   if (Number.isNaN(date.getTime())) return ''
@@ -178,10 +192,12 @@ function formatAnnouncementDate(createdAt: string): string {
   return formatDate(date, options)
 }
 
-// createSummary extracts the first prose paragraph from sanitized Markdown or HTML.
-// Tables and code blocks remain in the detail dialog because their meaning
-// depends on layout. Content without paragraphs uses the remaining plain text;
-// content containing only structured blocks returns an empty summary.
+// createSummary extracts the first nonempty prose paragraph from sanitized Markdown or HTML.
+// Table and code blocks are removed from the summary because their values need their layout
+// to remain understandable. If no paragraph remains, body text supplies the summary;
+// structured-only content returns an empty string so the card can use its no-summary label.
+// Whitespace is collapsed for the constrained timeline preview while the popup receives the
+// complete announcement content.
 function createSummary(content: string): string {
   if (!content) return ''
 
@@ -194,7 +210,8 @@ function createSummary(content: string): string {
   return (paragraph?.textContent || parsed.body.textContent || '').replace(/\s+/g, ' ').trim()
 }
 
-// 服务端列表优先展示未读公告，时间线需要独立恢复为严格的发布时间倒序。
+// timelineItems copies the store entries before chronological sorting because the store
+// ordering prioritizes unread announcements for other consumers.
 const timelineItems = computed(() =>
   [...announcements.value]
     .sort((left, right) => {
@@ -208,6 +225,9 @@ const timelineItems = computed(() =>
     })),
 )
 
+// openAnnouncement opens the selected record and requests read marking when needed. The
+// popup appears immediately; the shared store owns the asynchronous update and error
+// handling for read status.
 function openAnnouncement(announcement: UserAnnouncement) {
   selectedAnnouncement.value = announcement
   if (!announcement.read_at) {

@@ -72,8 +72,9 @@ import MotionTransition from '@/components/common/MotionTransition.vue'
 import { onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
-import type { AdminGroupTableRow } from '@/types'
+import type { AdminGroupTableRow } from '@/api/groups.types'
 
+// props supplies parent-owned editor values and display controls consumed by the fields below.
 const props = defineProps<{
   show: boolean
   group: AdminGroupTableRow | null
@@ -81,24 +82,34 @@ const props = defineProps<{
   duplicating: boolean
 }>()
 
+// GroupAction identifies the group operations forwarded to the owning page.
 type GroupAction = 'duplicate' | 'rate-multipliers' | 'rpm-overrides' | 'delete'
+// emit forwards typed edits and actions to the parent that owns the displayed draft.
 const emit = defineEmits<{
+  // The close event asks the page to hide the menu. Action events carry the selected AdminGroup
+  // so the page can open its matching editor or confirmation.
   (event: 'close'): void
   (event: GroupAction, group: AdminGroupTableRow): void
 }>()
+// t resolves the current locale messages used by labels, validation, and action notifications.
 const { t } = useI18n()
 
-// 动作仍由页面处理；关闭浮层后不会遮挡后续设置弹窗或删除确认框。
+// emitAction forwards the selected group and closes the action menu. Missing groups and
+// duplicate requests already in progress produce no events; the page opens any subsequent
+// dialog.
 const emitAction = (event: GroupAction) => {
   if (!props.group || (event === 'duplicate' && props.duplicating)) return
   emit(event, props.group)
   emit('close')
 }
 
+// handleEscape closes a visible menu when the Escape key is pressed.
 const handleEscape = (event: KeyboardEvent) => {
   if (props.show && event.key === 'Escape') emit('close')
 }
 
+// Visibility owns the Escape listener: attach it while the menu is shown and remove it when
+// the menu closes.
 watch(
   () => props.show,
   (visible) => {
@@ -108,5 +119,7 @@ watch(
   { immediate: true },
 )
 
+// Unmount can occur while the menu is visible, so remove its Escape listener even if the
+// visibility watcher never observed closure.
 onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 </script>

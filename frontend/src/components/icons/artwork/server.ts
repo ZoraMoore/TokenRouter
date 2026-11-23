@@ -1,7 +1,16 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/server.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// server.ts renders two server units that exchange vertical positions and then
+// return. Each unit groups its chassis and indicator line, with opposite
+// offsets and matching keyframe times keeping the exchange synchronized through
+// the shared animation target.
+
+// TOP_RECT_VARIANTS and BOTTOM_RECT_VARIANTS apply opposite vertical offsets
+// with matching times so each server unit exchanges positions and returns as
+// one group.
 const TOP_RECT_VARIANTS: Variants = {
   normal: { y: 0 },
   animate: {
@@ -28,6 +37,8 @@ const BOTTOM_RECT_VARIANTS: Variants = {
   },
 }
 
+// icon binds the server SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'server',
   normal: 'normal',

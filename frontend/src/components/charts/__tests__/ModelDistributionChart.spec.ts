@@ -3,6 +3,13 @@ import { mount } from '@vue/test-utils'
 
 import ModelDistributionChart from '../ModelDistributionChart.vue'
 
+// ModelDistributionChart.spec.ts tests model metric ordering and the alternate user-
+// spending ranking. Mounted chart substitutes expose datasets and tooltip callbacks so
+// the tests can compare table identities, synthetic Others totals, and dedicated
+// remainder colors.
+
+// messages supplies stable English labels for rendered assertions, with unknown keys
+// passed through by the local translation substitute during each component test.
 const messages: Record<string, string> = {
   'admin.dashboard.modelDistribution': 'Model Distribution',
   'admin.dashboard.spendingRankingTitle': 'User Spending Ranking',
@@ -48,6 +55,8 @@ vi.mock('vue-chartjs', () => ({
 }))
 
 describe('ModelDistributionChart', () => {
+  // Shared aggregate fixtures give token and spending metrics different sort orders so
+  // each test can observe which metric controls the chart and table.
   const modelStats = [
     {
       model: 'model-a',
@@ -73,6 +82,9 @@ describe('ModelDistributionChart', () => {
     },
   ]
 
+  // Default props receive models with opposite token and spending order. Chart inputs,
+  // table rows, desktop alignment, and tooltip shares must follow descending token
+  // usage.
   it('uses total_tokens and token ordering by default', () => {
     const wrapper = mount(ModelDistributionChart, {
       props: {
@@ -106,6 +118,9 @@ describe('ModelDistributionChart', () => {
     expect(label).toBe('model-a: 1.00K (66.7%)')
   })
 
+  // Actual-cost mode receives model records with opposing token order. The table and
+  // chart must both reorder by spending, and the tooltip must report the spending
+  // percentage.
   it('uses actual_cost and reorders rows in actual cost mode', () => {
     const wrapper = mount(ModelDistributionChart, {
       props: {
@@ -135,6 +150,9 @@ describe('ModelDistributionChart', () => {
     expect(label).toBe('model-b: $1.40 (87.5%)')
   })
 
+  // User-facing model statistics disable provider-cost display while omitting provider
+  // charges. The table must hide that heading and keep header and data column counts
+  // consistent.
   it('can hide provider cost for user usage stats without provider_cost', () => {
     const wrapper = mount(ModelDistributionChart, {
       props: {
@@ -153,6 +171,9 @@ describe('ModelDistributionChart', () => {
     expect(wrapper.findAll('tbody tr')[0].findAll('td')).toHaveLength(5)
   })
 
+  // Ranking entries include usernames, blank identities, and totals exceeding the listed
+  // users. The selected ranking view must use readable identities and append a
+  // separately colored Others remainder to both chart and table.
   it('uses the dashboard user label policy and renders Others with a dedicated chart color', async () => {
     const wrapper = mount(ModelDistributionChart, {
       props: {

@@ -1,8 +1,17 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/cpu.tsx
 import type { Transition } from 'motion-v'
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// cpu.ts renders a processor outline with pulsing pins around a fixed center.
+// Horizontal and vertical pins receive different scale axes through separate
+// variants, while shared timing keeps the pin opacity and length pulses
+// together across the chip.
+
+// TRANSITION times all chip pins; Y_VARIANTS stretches vertical pins and
+// X_VARIANTS stretches horizontal pins, with matching opacity pulses for both
+// groups.
 const TRANSITION: Transition = {
   duration: 0.5,
   ease: 'easeInOut',
@@ -33,6 +42,8 @@ const X_VARIANTS: Variants = {
   },
 }
 
+// icon binds the cpu SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'cpu',
   normal: 'normal',

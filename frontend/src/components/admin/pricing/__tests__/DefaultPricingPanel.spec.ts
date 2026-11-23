@@ -3,6 +3,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import DefaultPricingPanel from '../DefaultPricingPanel.vue'
 import { listDefaultPricing, updateDefaultPricing } from '@/api/admin/pricing'
 
+// DefaultPricingPanel.spec.ts checks catalog price dimensions, paging cancellation, filtering,
+// and explicit catalog updates. Mounted components or pure helper calls exercise the real
+// owning implementation, while controlled API and display dependencies expose the observable
+// updates asserted by each scenario.
+
 vi.mock('@/api/admin/pricing', () => ({
   listDefaultPricing: vi.fn(),
   updateDefaultPricing: vi.fn(),
@@ -11,6 +16,8 @@ vi.mock('vue-i18n', async () => ({
   ...(await vi.importActual<typeof import('vue-i18n')>('vue-i18n')),
   useI18n: () => ({ t: (key: string) => key }),
 }))
+// stubs supplies the display and dialog replacements used by these mounted tests, leaving the
+// target component behavior active for assertions.
 const stubs = {
   TablePageLayout: {
     template: '<div><slot name="filters"/><slot name="table"/><slot name="pagination"/></div>',
@@ -31,6 +38,8 @@ const stubs = {
 
 describe('默认价格查询', () => {
   beforeEach(() => vi.resetAllMocks())
+  // Catalog prices include zero and an absent amount. The table distinguishes free pricing from
+  // unavailable pricing, and detail rows retain their reported price units.
   it('区分零价和未定价，详情保留价格单位', async () => {
     vi.mocked(listDefaultPricing).mockResolvedValue({
       total: 2,
@@ -65,6 +74,8 @@ describe('默认价格查询', () => {
     wrapper.unmount()
   })
 
+  // Context and service-tier controls are changed independently in the detail dialog. Displayed
+  // prices follow the selected standard, long-context, Fast, and combined key dimensions.
   it('详情弹窗的上下文与模式开关相互独立，切换后展示对应组合的单价', async () => {
     vi.mocked(listDefaultPricing).mockResolvedValue({
       total: 1,
@@ -99,18 +110,19 @@ describe('默认价格查询', () => {
     const dialog = wrapper.findComponent({ name: 'BaseDialog' })
     const contextSwitch = wrapper.get('[data-testid="pricing-context-switch"]')
     const tierSwitch = wrapper.get('[data-testid="pricing-tier-switch"]')
-    // 默认标准上下文 + 标准模式
+    // The initial detail selection uses standard context and the standard tier.
     expect(dialog.text()).toContain('2 USD/MTok')
     expect(dialog.text()).toContain('8 USD/MTok')
     expect(dialog.text()).not.toContain('16 USD/MTok')
-    // 切到 Fast 模式后展示 fast 单价。
+    // Selecting Fast changes the displayed quote to its Fast tier amount.
     await tierSwitch
       .findAll('button')
       .find((item) => item.text() === 'admin.pricing.defaults.tiers.fast')!
       .trigger('click')
     expect(dialog.text()).toContain('4 USD/MTok')
     expect(dialog.text()).toContain('16 USD/MTok')
-    // 再切到长上下文：两个开关叠加，展示 long_fast 组合单价
+    // Long context combines with Fast to select the long_fast quote rather than resetting the
+    // tier.
     expect(contextSwitch.text()).toContain('0-200k')
     await contextSwitch
       .findAll('button')
@@ -118,7 +130,7 @@ describe('默认价格查询', () => {
       .trigger('click')
     expect(dialog.text()).toContain('8 USD/MTok')
     expect(dialog.text()).toContain('24 USD/MTok')
-    // 模式切回标准：仅长上下文生效
+    // Returning to the standard tier retains the selected long-context dimension.
     await tierSwitch
       .findAll('button')
       .find((item) => item.text() === 'admin.pricing.defaults.tiers.standard')!
@@ -127,6 +139,8 @@ describe('默认价格查询', () => {
     wrapper.unmount()
   })
 
+  // A catalog model contains multiple context intervals and a free amount. The detail selector
+  // exposes each interval and retains zero when rendering the chosen interval price.
   it('展示 models.dev 的多个上下文阶梯并保留零价', async () => {
     vi.mocked(listDefaultPricing).mockResolvedValue({
       total: 1,
@@ -173,6 +187,8 @@ describe('默认价格查询', () => {
     wrapper.unmount()
   })
 
+  // Filters change while catalog requests are controlled by the test. The panel requests the
+  // selected page once and aborts its active read when unmounted.
   it('筛选变化发起一次分页查询，组件关闭时取消在途请求', async () => {
     vi.mocked(listDefaultPricing).mockResolvedValue({ total: 0, items: [], last_updated: '' })
     const wrapper = mount(DefaultPricingPanel, { global: { stubs } })
@@ -188,6 +204,8 @@ describe('默认价格查询', () => {
     expect(call[1]?.aborted).toBe(true)
   })
 
+  // The filter dropdown is opened, configured, reset, and dismissed from outside. Its badge
+  // count and queries follow the selected constraints, and dismissal closes the panel.
   it('筛选支持计数、重置和点击外部收起', async () => {
     vi.mocked(listDefaultPricing).mockResolvedValue({ total: 0, items: [], last_updated: '' })
     const wrapper = mount(DefaultPricingPanel, { attachTo: document.body, global: { stubs } })
@@ -218,6 +236,9 @@ describe('默认价格查询', () => {
     wrapper.unmount()
   })
 
+  // Read-only refresh and catalog update actions run against separate API mocks. Update
+  // completion reloads prices and repeated clicks during the pending update do not submit
+  // again.
   it('刷新只查询，手动更新完成后重新读取并阻止重复提交', async () => {
     vi.mocked(listDefaultPricing).mockResolvedValue({ total: 0, items: [], last_updated: '' })
     let finishUpdate!: () => void
@@ -248,6 +269,8 @@ describe('默认价格查询', () => {
     wrapper.unmount()
   })
 
+  // A catalog update fails after prices were already loaded. The panel displays the update
+  // error while keeping the current price rows available for inspection.
   it('更新失败显示错误并保留当前价格列表', async () => {
     vi.mocked(listDefaultPricing).mockResolvedValue({
       total: 1,
@@ -277,8 +300,9 @@ describe('默认价格查询', () => {
   })
 })
 
-// Custom video labels can resemble token service-tier prefixes. The detail view
-// keeps every resolution visible with its per-second unit and exposes no token switches.
+// Video dimensions contain custom names that resemble token modifier prefixes. Detail rendering
+// includes every resolution label intact instead of filtering them through token tier
+// selection.
 it('shows all custom video dimensions without interpreting token prefixes', async () => {
   vi.mocked(listDefaultPricing).mockResolvedValue({
     total: 1,

@@ -446,7 +446,7 @@ export default {
     setPrivacy: '设置隐私',
     subscriptionAbnormal: '异常',
     subscriptionExpires: '到期',
-    // 容量状态提示
+    // Capacity status tooltips
     capacity: {
       windowCost: {
         blocked: '5h窗口费用超限，提供商暂停调度',
@@ -1081,7 +1081,7 @@ export default {
     grok: {
       baseUrlHint: 'Grok OAuth 提供商会转发到官方 xAI API Base URL。',
       apiKeyHint: 'Grok 订阅支持使用 OAuth refresh token；API Key 提供商不在本次范围内。',
-      // 提供商连通性测试弹窗
+      // Provider connectivity test dialog
       testMode: '测试模式',
       testModeHint:
         '文本 / 图片 / 视频使用所选模型。网页搜索、TTS、STT、Realtime 走独立接口探测（不是对话里的 tools）。',
@@ -1254,7 +1254,7 @@ export default {
     autoPause5hDisabled: '禁用 5h 自动暂停',
     autoPause7dDisabled: '禁用 7d 自动暂停',
     autoPauseDisabledHint: '开启后该提供商永不进入自动暂停（即使全局默认阈值已配置）。',
-    // Quota control (Anthropic OAuth/SetupToken only)
+    // Cost windows, session limits, and client affinity controls
     quotaControl: {
       title: '配额控制',
       hint: '配置费用窗口、会话限制、客户端亲和等调度控制。',

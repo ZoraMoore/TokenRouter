@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/refresh-cw.tsx
 import type { IconDefinition } from '../types'
 
+// refresh-cw.ts renders paired refresh arrows that rotate together inside the
+// outer SVG. Their common group uses a spring to move between zero and fifty
+// degrees, leaving continuous loading rotation to the caller's separate SVG
+// classes and state.
+
+// icon binds the refresh-cw SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'refresh-cw',
   normal: 'normal',

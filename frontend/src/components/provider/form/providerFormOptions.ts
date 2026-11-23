@@ -1,14 +1,23 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { OpenAIOAuthClientPolicy } from '@/types'
+import type { OpenAIOAuthClientPolicy } from '@/api/admin/providers.types'
 import { RESPONSES_WS_POOLED, RESPONSES_WS_PER_SESSION } from '@/utils/responsesWsConnection'
 
+// providerFormOptions.ts provides shared option values and localized labels for provider
+// configuration controls. Composable factories run in component setup so labels follow
+// the active locale, while cache duration choices use fixed wire values shared by create,
+// edit, and bulk forms.
+
+// CodexFingerprintMode selects disabled, device, session, or combined fingerprint fields.
 export type CodexFingerprintMode = 'off' | 'device' | 'session' | 'full'
+// RpmStrategy selects tiered request limits or sticky-session exemption behavior.
 export type RpmStrategy = 'tiered' | 'sticky_exempt'
+// AnthropicAPIKeyAuthScheme selects the header used to forward the API credential.
 export type AnthropicAPIKeyAuthScheme = 'x_api_key' | 'authorization_bearer'
 
-// 以下选项在创建、编辑和批量编辑中含义一致，统一在这里维护文案与取值。
-
+// useCodexFingerprintModeOptions returns reactive localized choices for Codex fingerprint
+// scope. Call it during component setup so useI18n resolves the component context and
+// computed labels follow later locale changes.
 export function useCodexFingerprintModeOptions() {
   const { t } = useI18n()
   return computed(() => [
@@ -31,6 +40,9 @@ export function useCodexFingerprintModeOptions() {
   ])
 }
 
+// useResponsesWSConnectionModeOptions returns reactive localized choices for Responses
+// WebSocket connection ownership. Call it during component setup so useI18n resolves the
+// component context and computed labels follow later locale changes.
 export function useResponsesWSConnectionModeOptions() {
   const { t } = useI18n()
   return computed(() => [
@@ -39,6 +51,9 @@ export function useResponsesWSConnectionModeOptions() {
   ])
 }
 
+// useOpenAIOAuthClientPolicyOptions returns reactive localized choices for OpenAI OAuth
+// client admission. Call it during component setup so useI18n resolves the component
+// context and computed labels follow later locale changes.
 export function useOpenAIOAuthClientPolicyOptions() {
   const { t } = useI18n()
   return computed(() => [
@@ -54,6 +69,9 @@ export function useOpenAIOAuthClientPolicyOptions() {
   ])
 }
 
+// useUserMsgQueueModeOptions returns reactive localized choices for Anthropic
+// user-message queue handling. Call it during component setup so useI18n resolves the
+// component context and computed labels follow later locale changes.
 export function useUserMsgQueueModeOptions() {
   const { t } = useI18n()
   return computed(() => [
@@ -63,6 +81,9 @@ export function useUserMsgQueueModeOptions() {
   ])
 }
 
+// useWebSearchEmulationOptions returns reactive localized choices for Anthropic
+// web-search emulation. Call it during component setup so useI18n resolves the component
+// context and computed labels follow later locale changes.
 export function useWebSearchEmulationOptions() {
   const { t } = useI18n()
   return computed(() => [
@@ -72,6 +93,9 @@ export function useWebSearchEmulationOptions() {
   ])
 }
 
+// useAnthropicAPIKeyAuthSchemeOptions returns reactive localized choices for Anthropic
+// API-key header authentication. Call it during component setup so useI18n resolves the
+// component context and computed labels follow later locale changes.
 export function useAnthropicAPIKeyAuthSchemeOptions() {
   const { t } = useI18n()
   return computed(() => [
@@ -86,6 +110,8 @@ export function useAnthropicAPIKeyAuthSchemeOptions() {
   ])
 }
 
+// CACHE_TTL_OVERRIDE_TARGET_OPTIONS supplies the five-minute and one-hour wire durations
+// supported by the shared cache override selector.
 export const CACHE_TTL_OVERRIDE_TARGET_OPTIONS = [
   { value: '5m', label: '5m' },
   { value: '1h', label: '1h' },

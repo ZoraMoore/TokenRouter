@@ -1,7 +1,7 @@
-// pricing.ts supplies Chinese labels for administrator pricing forms and catalog views.
-// Video validation messages explain invalid or duplicate custom dimensions,
-// while price labels identify the per-second units used when these entries
-// are saved and applied to completed tasks.
+// pricing.ts supplies Simplified Chinese text for moderation, pricing, and
+// subscription administration. Moderation messages describe review and blocking
+// controls, while pricing entries identify billing sources, dimensions, and
+// units so forms can explain the configured rates and their validation failures.
 
 export default {
   riskControl: {
@@ -341,7 +341,7 @@ export default {
       error: '异常',
     },
   },
-  // 价格管理
+  // Pricing management
   pricing: {
     billingSettings: {
       title: '计费设置',
@@ -620,7 +620,7 @@ export default {
       unnamed: '未命名',
     },
   },
-  // 用户订阅
+  // User subscriptions
   subscriptions: {
     title: '用户订阅',
     description: '管理用户订阅和配额限制',

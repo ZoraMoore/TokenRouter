@@ -28,47 +28,47 @@
         >
           <Icon name="exclamationCircle" size="xl" class="text-red-500" />
         </div>
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{
-          t('payment.stripeLoadFailed')
-        }}</h3>
+        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+          {{ t('payment.stripeLoadFailed') }}
+        </h3>
         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ initError }}</p>
-        <button class="btn btn-primary mt-6" @click="router.push('/purchase')">{{
-          t('payment.result.backToRecharge')
-        }}</button>
+        <button class="btn btn-primary mt-6" @click="router.push('/purchase')">
+          {{ t('payment.result.backToRecharge') }}
+        </button>
       </div>
       <template v-else>
-        <!-- 金额头部 -->
+        <!-- Order amount heading. -->
         <div v-if="order" class="card overflow-hidden">
           <div class="bg-gradient-to-br from-[#635bff] to-[#4f46e5] px-6 py-6 text-center">
             <p class="text-sm font-medium text-indigo-200">{{ t('payment.actualPay') }}</p>
-            <p class="mt-1 text-3xl font-bold text-white">{{
-              formatGatewayAmount(order.pay_amount)
-            }}</p>
+            <p class="mt-1 text-3xl font-bold text-white">
+              {{ formatGatewayAmount(order.pay_amount) }}
+            </p>
           </div>
         </div>
 
-        <!-- 支付渠道处理中 -->
+        <!-- Gateway processing state. -->
         <template v-if="paymentProcessing">
           <div class="card p-6">
             <div class="flex flex-col items-center space-y-4 py-6 text-center">
               <div class="spinner h-10 w-10 text-cyan-500"></div>
-              <p class="text-lg font-semibold text-gray-900 dark:text-white">{{
-                t('payment.result.processing')
-              }}</p>
-              <p class="text-sm text-gray-500 dark:text-gray-400">{{
-                t('payment.result.processingHint')
-              }}</p>
+              <p class="text-lg font-semibold text-gray-900 dark:text-white">
+                {{ t('payment.result.processing') }}
+              </p>
+              <p class="text-sm text-gray-500 dark:text-gray-400">
+                {{ t('payment.result.processingHint') }}
+              </p>
             </div>
           </div>
         </template>
 
-        <!-- 微信二维码展示 -->
+        <!-- WeChat QR instructions. -->
         <template v-else-if="wechatQrUrl">
           <div class="card p-6">
             <div class="flex flex-col items-center space-y-4">
-              <p class="text-lg font-semibold text-gray-900 dark:text-white">{{
-                t('payment.qr.scanWxpay')
-              }}</p>
+              <p class="text-lg font-semibold text-gray-900 dark:text-white">
+                {{ t('payment.qr.scanWxpay') }}
+              </p>
               <div
                 class="relative rounded-control border-2 border-[#2BB741] bg-green-50 p-4 dark:border-[#2BB741]/70 dark:bg-green-950/20"
               >
@@ -83,31 +83,31 @@
                   </span>
                 </div>
               </div>
-              <p class="text-center text-sm text-gray-500 dark:text-gray-400">{{
-                t('payment.qr.scanWxpayHint')
-              }}</p>
+              <p class="text-center text-sm text-gray-500 dark:text-gray-400">
+                {{ t('payment.qr.scanWxpayHint') }}
+              </p>
             </div>
           </div>
           <div class="card p-4 text-center">
-            <p class="text-sm text-gray-500 dark:text-gray-400">{{
-              t('payment.qr.waitingPayment')
-            }}</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              {{ t('payment.qr.waitingPayment') }}
+            </p>
           </div>
         </template>
 
-        <!-- 支付宝跳转状态 -->
+        <!-- Alipay redirect state. -->
         <template v-else-if="redirecting">
           <div class="card p-6">
             <div class="flex flex-col items-center space-y-4 py-4">
               <div class="spinner h-10 w-10 text-[#00AEEF]"></div>
-              <p class="text-sm text-gray-500 dark:text-gray-400">{{
-                t('payment.qr.payInNewWindowHint')
-              }}</p>
+              <p class="text-sm text-gray-500 dark:text-gray-400">
+                {{ t('payment.qr.payInNewWindowHint') }}
+              </p>
             </div>
           </div>
         </template>
 
-        <!-- 成功状态 -->
+        <!-- Payment success state. -->
         <template v-else-if="stripeSuccess">
           <div class="card p-6 text-center">
             <div class="flex flex-col items-center gap-3 py-4">
@@ -116,23 +116,23 @@
               >
                 <Icon name="check" size="lg" class="text-green-500" :animate-on-hover="false" />
               </div>
-              <p class="text-lg font-bold text-gray-900 dark:text-white">{{
-                t('payment.result.success')
-              }}</p>
-              <p class="text-sm text-gray-500 dark:text-gray-400">{{
-                t('payment.stripeSuccessProcessing')
-              }}</p>
+              <p class="text-lg font-bold text-gray-900 dark:text-white">
+                {{ t('payment.result.success') }}
+              </p>
+              <p class="text-sm text-gray-500 dark:text-gray-400">
+                {{ t('payment.stripeSuccessProcessing') }}
+              </p>
             </div>
           </div>
         </template>
 
-        <!-- 无指定方式或未知方式时展示完整 Payment Element -->
+        <!-- An absent or unknown method uses the complete Payment Element. -->
         <template v-else-if="showPaymentElement">
           <div class="card p-6">
             <div id="stripe-payment-element" class="min-h-[200px]"></div>
-            <p v-if="stripeError" class="mt-4 text-sm text-red-600 dark:text-red-400">{{
-              stripeError
-            }}</p>
+            <p v-if="stripeError" class="mt-4 text-sm text-red-600 dark:text-red-400">
+              {{ stripeError }}
+            </p>
             <button
               class="btn btn-stripe mt-6 w-full py-0 text-base"
               :disabled="stripeSubmitting || !stripeReady"
@@ -146,18 +146,18 @@
             </button>
           </div>
           <div class="text-center">
-            <button class="btn btn-secondary" @click="router.push('/purchase')">{{
-              t('payment.result.backToRecharge')
-            }}</button>
+            <button class="btn btn-secondary" @click="router.push('/purchase')">
+              {{ t('payment.result.backToRecharge') }}
+            </button>
           </div>
         </template>
 
-        <!-- 错误状态 -->
+        <!-- Payment error state. -->
         <div v-if="stripeError && !showPaymentElement" class="card p-4">
           <p class="text-sm text-red-600 dark:text-red-400">{{ stripeError }}</p>
-          <button class="btn btn-secondary mt-3 w-full" @click="router.push('/purchase')">{{
-            t('payment.result.backToRecharge')
-          }}</button>
+          <button class="btn btn-secondary mt-3 w-full" @click="router.push('/purchase')">
+            {{ t('payment.result.backToRecharge') }}
+          </button>
         </div>
       </template>
     </div>
@@ -177,15 +177,29 @@ import { paymentAPI } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { isMobileDevice } from '@/utils/device'
 import { useTheme } from '@/composables/useTheme'
-import { formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
+import { formatPaymentAmount, normalizePaymentCurrency } from '@/utils/payment/currency'
 import {
   PAYMENT_RECOVERY_STORAGE_KEY,
   readPaymentRecoverySnapshot,
-} from '@/components/payment/paymentFlow'
-import type { PaymentOrder } from '@/types/payment'
+} from '@/utils/payment/paymentFlow'
+import type { PaymentOrder } from '@/api/payment.types'
 import type { Stripe, StripeElements } from '@stripe/stripe-js'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
+
+/**
+ * StripePaymentView.vue initializes Stripe checkout for an existing order and renders
+ * either a selected wallet flow or the full Payment Element. Order data supplies currency,
+ * while the configured publishable key initializes the SDK after recovery data has been
+ * checked for matching identity.
+ *
+ * Wallet routes can display a WeChat QR code or navigate through Alipay confirmation. QR
+ * status polling suppresses overlapping requests and switches to a slower interval for
+ * PROCESSING. The UI treats PAID and RECHARGING as payment success while result
+ * verification remains responsible for order fulfillment details. Component teardown stops
+ * polling and its pending close-or-result timer; the SDK page keeps this lifecycle
+ * separate from purchase-page recovery.
+ */
 
 const i18n = useI18n()
 const { t } = i18n
@@ -193,9 +207,12 @@ const route = useRoute()
 const router = useRouter()
 const paymentStore = usePaymentStore()
 
-// 弹窗模式：指定支付宝或微信方式时跳过 AppLayout
+// A method query selects the compact wallet checkout presentation and omits the surrounding
+// application layout.
 const isPopup = computed(() => !!route.query.method)
 
+// The page owns SDK initialization, submission, wallet QR, and success presentation; order
+// currency comes from matching recovery and the order API.
 const loading = ref(true)
 const initError = ref('')
 const stripeError = ref('')
@@ -209,17 +226,26 @@ const wechatQrUrl = ref('')
 const redirecting = ref(false)
 const showPaymentElement = ref(false)
 
+// Stripe and Elements instances remain available for later confirmation and theme updates
+// after initialization completes for this page.
 let stripeInstance: Stripe | null = null
 let elementsInstance: StripeElements | null = null
 
-// 主题切换时通过 elements.update 更新支付表单外观。
+// Theme changes update the retained Elements instance so the embedded payment form follows the
+// application appearance.
 const { isDark } = useTheme()
+/**
+ * stripeAppearance returns the Stripe Elements theme matching the current application
+ * theme.
+ */
 const stripeAppearance = () =>
   ({ theme: isDark.value ? 'night' : 'stripe', variables: { borderRadius: '8px' } }) as const
 
 watch(isDark, () => {
   elementsInstance?.update({ appearance: stripeAppearance() })
 })
+// The page retains its close-or-result timeout so component teardown can cancel that pending
+// navigation after a user leaves checkout.
 let redirectTimer: ReturnType<typeof setTimeout> | null = null
 
 onMounted(async () => {
@@ -268,13 +294,15 @@ onMounted(async () => {
     stripeInstance = stripe
     loading.value = false
 
-    // 指定方式直接确认，无需渲染完整 Payment Element
+    // Selected wallet routes invoke their Stripe confirmation directly, keeping the purchase
+    // method chosen on the preceding checkout page.
     if (method === 'alipay') {
       await confirmAlipay(stripe, clientSecret, orderId)
     } else if (method === 'wechat_pay') {
       await confirmWechatPay(stripe, clientSecret)
     } else {
-      // 未指定方式时渲染完整 Payment Element
+      // The full Payment Element lets Stripe offer payment methods when the checkout route did
+      // not preselect a wallet.
       showPaymentElement.value = true
       await nextTick()
       mountPaymentElement(stripe, clientSecret)
@@ -295,15 +323,29 @@ const localeCode = computed(() => {
   const raw = i18n.locale as unknown
   if (typeof raw === 'string') return raw
   if (raw && typeof raw === 'object' && 'value' in raw) {
-    return String((raw as { value?: string }).value || '')
+    return String(
+      (
+        raw as {
+          value?: string // reactive locale string value
+        }
+      ).value || '',
+    )
   }
   return undefined
 })
 
+/**
+ * formatGatewayAmount renders a charge using this order's currency and locale.
+ */
 function formatGatewayAmount(value: number): string {
   return formatPaymentAmount(value, currency.value, localeCode.value)
 }
 
+/**
+ * confirmAlipay requests Stripe's Alipay confirmation for the supplied client secret. The
+ * page enters redirecting state before the call; a returned error restores the page and
+ * displays its message.
+ */
 async function confirmAlipay(stripe: Stripe, clientSecret: string, orderId: number) {
   redirecting.value = true
   const returnUrl =
@@ -313,21 +355,43 @@ async function confirmAlipay(stripe: Stripe, clientSecret: string, orderId: numb
     redirecting.value = false
     stripeError.value = error.message || t('payment.result.failed')
   }
-  // 无错误时 Stripe 会自动跳转
+  // An accepted Alipay confirmation delegates navigation to Stripe, so the page keeps its
+  // redirecting presentation until that navigation occurs.
 }
 
+/**
+ * confirmWechatPay requests a wallet-specific Stripe confirmation using the current device
+ * class. A returned QR image becomes the page's payment instruction and starts order
+ * polling. An immediately succeeded intent marks success and schedules the close-or-result
+ * action; a gateway error or a reply containing neither QR nor success produces a visible
+ * failure. The caller provides an already initialized Stripe object and this order's
+ * client secret.
+ */
 async function confirmWechatPay(stripe: Stripe, clientSecret: string) {
   const { paymentIntent, error } = await (
     stripe as Stripe & {
+      /**
+       * confirmWechatPayPayment requests Stripe WeChat confirmation using this order's
+       * secret and client options. Its response can contain an error, a completed intent,
+       * or QR continuation data for the owning page.
+       */
       confirmWechatPayPayment: (
         cs: string,
         opts: Record<string, unknown>,
       ) => Promise<{
         paymentIntent?: {
-          status: string
-          next_action?: { wechat_pay_display_qr_code?: { image_data_url?: string } }
-        }
-        error?: { message?: string }
+          status: string // Stripe intent lifecycle status
+
+          next_action?: {
+            wechat_pay_display_qr_code?: {
+              image_data_url?: string // QR image data URL
+            } // WeChat QR display instruction
+          } // Stripe continuation instruction payload
+        } // Stripe confirmation result data
+
+        error?: {
+          message?: string // gateway response message text
+        } // Stripe confirmation failure details
       }>
     }
   ).confirmWechatPayPayment(clientSecret, {
@@ -339,11 +403,13 @@ async function confirmWechatPay(stripe: Stripe, clientSecret: string) {
     return
   }
 
-  // 从 next_action 中提取二维码
+  // The WeChat next_action carries the QR image used to guide payment while local order
+  // polling observes settlement.
   const qrData = paymentIntent?.next_action?.wechat_pay_display_qr_code?.image_data_url
   if (qrData) {
     wechatQrUrl.value = qrData
-    // 轮询支付完成状态
+    // The QR remains payable after confirmation returns, so polling observes the server order
+    // until its payment state changes.
     startPolling()
   } else if (paymentIntent?.status === 'succeeded') {
     stripeSuccess.value = true
@@ -353,6 +419,11 @@ async function confirmWechatPay(stripe: Stripe, clientSecret: string) {
   }
 }
 
+/**
+ * mountPaymentElement creates and mounts Stripe's full payment form after its host element
+ * exists. It retains the Elements instance for theme updates and submission, and enables
+ * the submit action after Stripe reports readiness.
+ */
 function mountPaymentElement(stripe: Stripe, clientSecret: string) {
   const elements = stripe.elements({
     clientSecret,
@@ -369,6 +440,11 @@ function mountPaymentElement(stripe: Stripe, clientSecret: string) {
   })
 }
 
+/**
+ * handleGenericPay confirms the mounted Payment Element while guarding duplicate
+ * submissions. Missing SDK resources leave state unchanged, errors populate the form
+ * message, and accepted confirmation schedules popup closing or result navigation.
+ */
 async function handleGenericPay() {
   if (!stripeInstance || !elementsInstance || stripeSubmitting.value) return
   stripeSubmitting.value = true
@@ -403,19 +479,36 @@ async function handleGenericPay() {
   }
 }
 
+// Wallet polling owns one interval and an in-flight guard, with the remembered cadence
+// allowing repeated processing observations to reuse the same timer.
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let pollIntervalMs = 0
 let pollInFlight = false
 
+// These millisecond intervals keep ordinary QR checks frequent and reduce request frequency
+// after the gateway reports asynchronous processing.
 const PENDING_POLL_INTERVAL_MS = 3000
 const PROCESSING_POLL_INTERVAL_MS = 15000
 
+/**
+ * stopPolling clears the current order polling interval and resets its remembered cadence.
+ * Callers use it on terminal statuses and component teardown; clearing an interval does
+ * not cancel an in-flight request.
+ */
 function stopPolling() {
   if (pollTimer) clearInterval(pollTimer)
   pollTimer = null
   pollIntervalMs = 0
 }
 
+/**
+ * pollOrderStatus refreshes the routed order while preventing overlapping requests.
+ * PROCESSING clears the QR instruction and selects the slower polling interval. COMPLETED,
+ * PAID, and RECHARGING stop polling and display payment success before scheduling result
+ * navigation or popup closing. Expired, cancelled, and failed orders stop polling and
+ * display the corresponding terminal message. The in-flight flag is released in finally,
+ * including when the request throws to its interval caller.
+ */
 async function pollOrderStatus() {
   const orderId = Number(route.query.order_id)
   if (!orderId || pollInFlight) return
@@ -445,6 +538,11 @@ async function pollOrderStatus() {
   }
 }
 
+/**
+ * startPolling installs a polling interval in milliseconds, replacing a different active
+ * cadence. Reusing the current interval leaves its timer unchanged; callers stop the timer
+ * on settlement or unmount.
+ */
 function startPolling(intervalMs = PENDING_POLL_INTERVAL_MS) {
   if (pollTimer && pollIntervalMs === intervalMs) return
   if (pollTimer) clearInterval(pollTimer)
@@ -452,6 +550,11 @@ function startPolling(intervalMs = PENDING_POLL_INTERVAL_MS) {
   pollTimer = setInterval(pollOrderStatus, intervalMs)
 }
 
+/**
+ * scheduleClose waits two seconds before closing a popup or opening the result route. The
+ * presence of window.opener chooses the destination, and component teardown clears the
+ * stored timeout handle.
+ */
 function scheduleClose() {
   if (window.opener) {
     redirectTimer = setTimeout(() => {
@@ -467,6 +570,8 @@ function scheduleClose() {
   }
 }
 
+// Leaving the SDK page cancels its pending close-or-result timeout and polling interval;
+// already-started SDK or network promises finish independently.
 onUnmounted(() => {
   if (redirectTimer) clearTimeout(redirectTimer)
   stopPolling()

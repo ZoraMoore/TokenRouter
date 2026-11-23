@@ -1,3 +1,8 @@
+// requests.ts supplies English messages for request lookup and execution
+// details. The parent catalog places this dictionary under requests, where
+// status, timing, upstream attempts, and payload labels describe the available
+// evidence for a retained request identifier.
+
 export default {
   title: 'Request lookup',
   description: 'Find a request by its ID and inspect its execution.',

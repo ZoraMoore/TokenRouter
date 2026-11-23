@@ -1,3 +1,8 @@
+// batchImage.ts supplies Simplified Chinese labels for batch image jobs and
+// their result downloads. Task states distinguish generation, result processing,
+// settlement, partial success, and deleted outputs so the workspace can present
+// the current job and local download state.
+
 export default {
   batchImage: {
     columns: {

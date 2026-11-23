@@ -3,24 +3,36 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 import OidcCallbackView from '../OidcCallbackView.vue'
 
-const replace = vi.fn()
-const showSuccess = vi.fn()
-const showError = vi.fn()
-const setToken = vi.fn()
-const setPendingAuthSession = vi.fn()
-const clearPendingAuthSession = vi.fn()
-const exchangePendingOAuthCompletion = vi.fn()
-const completeOIDCOAuthRegistration = vi.fn()
-const getPublicSettings = vi.fn()
-const login2FA = vi.fn()
-const apiClientPost = vi.fn()
-const sendVerifyCode = vi.fn()
-const sendPendingOAuthVerifyCode = vi.fn()
+// OidcCallbackView.spec.ts checks Oidc callback progression with controlled
+// authentication and pending-account responses. The mounted view exercises legacy
+// fragments, invitation completion, profile adoption, account creation and
+// binding, and TOTP transitions while assertions inspect persistence, requests,
+// and navigation.
+
+// These fixtures provide controllable dependencies and component handles for the
+// cases below. Each test configures the responses it needs and inspects calls or
+// rendered state at that boundary.
+const replace = vi.fn() // test-controlled replace fixture
+const showSuccess = vi.fn() // test-controlled show success fixture
+const showError = vi.fn() // test-controlled show error fixture
+const setToken = vi.fn() // test-controlled set token fixture
+const setPendingAuthSession = vi.fn() // test-controlled set pending auth session fixture
+const clearPendingAuthSession = vi.fn() // test-controlled clear pending auth session fixture
+const exchangePendingOAuthCompletion = vi.fn() // test-controlled exchange pending oauth completion fixture
+const completeOIDCOAuthRegistration = vi.fn() // test-controlled complete oidcoauth registration fixture
+const getPublicSettings = vi.fn() // test-controlled get public settings fixture
+const login2FA = vi.fn() // test-controlled login2fa fixture
+const apiClientPost = vi.fn() // test-controlled api client post fixture
+const sendVerifyCode = vi.fn() // test-controlled send verify code fixture
+const sendPendingOAuthVerifyCode = vi.fn() // test-controlled send pending oauth verify code fixture
 
 vi.mock('vue-router', () => ({
+  // useRoute supplies the callback query fixture read by the component.
   useRoute: () => ({
     query: {},
   }),
+  // useRouter supplies observable navigation handlers for the mounted
+  // authentication component.
   useRouter: () => ({
     replace,
   }),
@@ -30,7 +42,12 @@ vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
+    // useI18n supplies the translation fixture used by rendered authentication
+    // labels.
     useI18n: () => ({
+      // t resolves the translation keys needed by this test fixture. Unhandled
+      // keys remain visible as their identifiers so assertions can inspect copy
+      // selection without loading locale catalogs.
       t: (key: string, params?: Record<string, string>) => {
         if (key === 'auth.oauthFlow.totpHint') {
           return `verify ${params?.account ?? ''}`.trim()
@@ -45,11 +62,14 @@ vi.mock('vue-i18n', async () => {
 })
 
 vi.mock('@/stores', () => ({
+  // useAuthStore exposes the mocked session state and authentication actions
+  // consumed by the component.
   useAuthStore: () => ({
     setToken,
     setPendingAuthSession,
     clearPendingAuthSession,
   }),
+  // useAppStore exposes the toast and settings fixtures consumed by the component.
   useAppStore: () => ({
     showSuccess,
     showError,
@@ -58,6 +78,8 @@ vi.mock('@/stores', () => ({
 
 vi.mock('@/api/client', () => ({
   apiClient: {
+    // post records account-action paths and payloads through the configured API
+    // mock.
     post: (...args: any[]) => apiClientPost(...args),
   },
 }))
@@ -66,16 +88,32 @@ vi.mock('@/api/auth', async () => {
   const actual = await vi.importActual<typeof import('@/api/auth')>('@/api/auth')
   return {
     ...actual,
+    // exchangePendingOAuthCompletion records adoption choices and returns the
+    // configured continuation response.
     exchangePendingOAuthCompletion: (...args: any[]) => exchangePendingOAuthCompletion(...args),
+    // completeOIDCOAuthRegistration records provider invitation-completion
+    // arguments and returns the configured account response.
     completeOIDCOAuthRegistration: (...args: any[]) => completeOIDCOAuthRegistration(...args),
+    // getPublicSettings returns the configured public policy response for the
+    // current case.
     getPublicSettings: (...args: any[]) => getPublicSettings(...args),
+    // login2FA forwards the challenge credential and code to the verification
+    // mock.
     login2FA: (...args: any[]) => login2FA(...args),
+    // sendVerifyCode records ordinary signup email delivery requests and their
+    // proofs.
     sendVerifyCode: (...args: any[]) => sendVerifyCode(...args),
+    // sendPendingOAuthVerifyCode records email delivery requests for the pending
+    // provider session.
     sendPendingOAuthVerifyCode: (...args: any[]) => sendPendingOAuthVerifyCode(...args),
   }
 })
 
 describe('OidcCallbackView', () => {
+  // Reset the dependency fixtures before each case so request histories and
+  // configured responses belong to the scenario being asserted in that case. Clear
+  // stored authentication or registration values before seeding the next
+  // continuation.
   beforeEach(() => {
     replace.mockReset()
     showSuccess.mockReset()
@@ -99,6 +137,9 @@ describe('OidcCallbackView', () => {
     localStorage.clear()
   })
 
+  // The callback fragment contains legacy access and refresh credentials. The view
+  // must install that session and follow its destination without calling
+  // pending-session exchange first.
   it('accepts the legacy fragment token success callback without pending-session exchange', async () => {
     window.location.hash =
       '#access_token=legacy-access-token&refresh_token=legacy-refresh-token&expires_in=3600&token_type=Bearer&redirect=%2Flegacy-dashboard'
@@ -125,6 +166,9 @@ describe('OidcCallbackView', () => {
     expect(replace).toHaveBeenCalledWith('/legacy-dashboard')
   })
 
+  // The legacy fragment supplies an invitation requirement and explicit pending
+  // token. Submission must use that token at provider completion without an
+  // initial cookie-session exchange.
   it('accepts the legacy pending oauth invitation fragment without pending-session exchange', async () => {
     window.location.hash =
       '#error=invitation_required&pending_oauth_token=legacy-pending-token&redirect=%2Flegacy-invite'
@@ -166,6 +210,9 @@ describe('OidcCallbackView', () => {
     expect(replace).toHaveBeenCalledWith('/legacy-invite')
   })
 
+  // The callback begins with a cookie-backed pending session. Its first exchange
+  // must have no adoption argument so profile choices remain available for
+  // explicit user confirmation.
   it('does not send adoption decisions during the initial exchange', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       access_token: 'access-token',
@@ -193,6 +240,9 @@ describe('OidcCallbackView', () => {
     expect(exchangePendingOAuthCompletion).toHaveBeenCalledWith()
   })
 
+  // The initial response requires confirmation of suggested profile details. The
+  // view must defer token installation and navigation until the user submits
+  // explicit name and avatar choices.
   it('waits for explicit adoption confirmation before finishing a non-invitation login', async () => {
     exchangePendingOAuthCompletion
       .mockResolvedValueOnce({
@@ -242,6 +292,9 @@ describe('OidcCallbackView', () => {
     expect(replace).toHaveBeenCalledWith('/dashboard')
   })
 
+  // The user confirms profile adoption and the next response completes account
+  // binding. The view must show binding success and follow its profile redirect
+  // without installing another access token.
   it('supports bind completion after adoption confirmation', async () => {
     exchangePendingOAuthCompletion
       .mockResolvedValueOnce({
@@ -279,6 +332,9 @@ describe('OidcCallbackView', () => {
     expect(replace).toHaveBeenCalledWith('/profile')
   })
 
+  // Adoption confirmation returns another pending existing-account login step. The
+  // callback must show the supplied binding email and keep success notifications
+  // and final navigation uncalled.
   it('keeps rendering pending bind-login UI when adoption confirmation leads to another pending step', async () => {
     exchangePendingOAuthCompletion
       .mockResolvedValueOnce({
@@ -318,6 +374,9 @@ describe('OidcCallbackView', () => {
     ).toBe('existing@example.com')
   })
 
+  // The initial exchange requires creating an account before authentication can
+  // complete. The callback must record the provider, pending token representation,
+  // and redirect for that continuation.
   it('persists a pending auth session when the oauth flow still needs account creation', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'email_required',
@@ -345,6 +404,9 @@ describe('OidcCallbackView', () => {
     })
   })
 
+  // An invitation response includes suggested profile details. The callback must
+  // render both choices and send the user's selected adoption values when
+  // completing the provider registration.
   it('renders adoption choices for invitation flow and submits the selected values', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'invitation_required',
@@ -390,6 +452,9 @@ describe('OidcCallbackView', () => {
     )
   })
 
+  // Invitation completion succeeds at HTTP level but returns an account-choice
+  // step. The callback must render the remaining choices without installing a
+  // token or navigating away.
   it('keeps the oauth flow active when complete-registration returns another pending step', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'invitation_required',
@@ -438,6 +503,9 @@ describe('OidcCallbackView', () => {
     expect(wrapper.text()).toContain('auth.oauthFlow.createNewAccount')
   })
 
+  // The user completes a pending account draft and selects profile adoption
+  // values. The creation request must carry those fields, and its authenticated
+  // result must install a token before navigation.
   it('collects email, password, and verify code for pending oauth account creation and submits adoption decisions', async () => {
     getPublicSettings.mockResolvedValue({
       oidc_oauth_provider_name: 'ExampleID',
@@ -497,6 +565,9 @@ describe('OidcCallbackView', () => {
     expect(replace).toHaveBeenCalledWith('/welcome')
   })
 
+  // The creation endpoint reports that the submitted email already belongs to an
+  // account. The callback must reopen existing-account authentication with that
+  // email retained in its input.
   it('switches to bind-login when create-account returns EMAIL_EXISTS', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'email_required',
@@ -533,6 +604,9 @@ describe('OidcCallbackView', () => {
     ).toBe('existing@example.com')
   })
 
+  // The pending creation endpoint rejects the submitted account draft. The
+  // callback must report the failure through its toast path without duplicating
+  // the message inside the form content.
   it('shows create-account failures through toast without inline error text', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'email_required',
@@ -561,6 +635,9 @@ describe('OidcCallbackView', () => {
     expect(wrapper.text()).not.toContain('create failed')
   })
 
+  // The callback displays its shared pending-account form and the user requests
+  // verification. The pending email-code endpoint must receive the entered address
+  // and expected proof fields.
   it('sends a verify code for pending oauth account creation', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'email_required',
@@ -593,6 +670,9 @@ describe('OidcCallbackView', () => {
     })
   })
 
+  // The server requests password authentication for an existing account. The
+  // callback must submit credentials and selected profile choices, then install
+  // the returned session and follow its destination.
   it('shows bind-login form for existing account binding and submits credentials with adoption decisions', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'adopt_existing_user_by_email',
@@ -643,6 +723,9 @@ describe('OidcCallbackView', () => {
     expect(replace).toHaveBeenCalledWith('/profile/security')
   })
 
+  // Existing-account password authentication returns a masked-email second-factor
+  // challenge. The callback must wait for the code, send the temporary token with
+  // it, and navigate only after authentication succeeds.
   it('handles bind-login 2FA challenge before redirecting', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'adopt_existing_user_by_email',

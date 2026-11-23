@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+// showError records global notifications so each case can reset feedback
+// emitted by authorization failures.
 const showError = vi.fn()
 
 vi.mock('@/stores/app', () => ({
@@ -27,6 +29,14 @@ vi.mock('@/api/admin', () => ({
 import { adminAPI } from '@/api/admin'
 import { useQoderOAuth } from '@/composables/useQoderOAuth'
 
+// useQoderOAuth.spec.ts checks Qoder authorization state and credential
+// construction. Mock API responses exercise session submission, polling
+// completion, and supported account fields, while a deferred URL request
+// verifies that resetting the form rejects its late result.
+
+// createDeferred returns a promise and its externally controlled resolver for
+// delayed API responses. Tests resolve it after resetting the form to
+// reproduce a response arriving from an obsolete request.
 function createDeferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void
   const promise = new Promise<T>((resolvePromise) => {
@@ -43,6 +53,9 @@ beforeEach(() => {
 })
 
 describe('useQoderOAuth', () => {
+  // Authorization starts with a Chinese site selection and proxy. The
+  // generated URL, session, state, and polling interval become available
+  // after the API response succeeds.
   it('generates an authorization URL and stores session state', async () => {
     vi.mocked(adminAPI.qoder.generateAuthUrl).mockResolvedValueOnce({
       auth_url: 'https://qoder.com/device/selectAccounts?nonce=n',
@@ -63,13 +76,16 @@ describe('useQoderOAuth', () => {
     expect(oauth.pollInterval.value).toBe(2)
   })
 
+  // A URL request finishes after the authorization form is reset. The stale
+  // response returns false and leaves the cleared session and activity
+  // fields intact.
   it('does not restore a generated session after the flow is reset', async () => {
     const deferred = createDeferred<{
-      auth_url: string
-      session_id: string
-      state: string
-      expires_in: number
-      interval: number
+      auth_url: string // Browser authorization URL.
+      session_id: string // Backend session identifier.
+      state: string // Callback correlation state.
+      expires_in: number // Lifetime in seconds.
+      interval: number // Polling interval seconds.
     }>()
     vi.mocked(adminAPI.qoder.generateAuthUrl).mockReturnValueOnce(deferred.promise)
 
@@ -91,6 +107,9 @@ describe('useQoderOAuth', () => {
     expect(oauth.loading.value).toBe(false)
   })
 
+  // The administrator supplies a padded code and callback URL for an
+  // existing session. Exchange sends trimmed callback inputs beside the
+  // matching session and state.
   it('exchanges a pasted callback URL with session and state', async () => {
     vi.mocked(adminAPI.qoder.exchangeCode).mockResolvedValueOnce({
       security_oauth_token: 'access-token',
@@ -114,6 +133,9 @@ describe('useQoderOAuth', () => {
     })
   })
 
+  // Device authorization completes using an existing session without a
+  // pasted callback. Exchange submits the session and state and returns the
+  // machine credentials from the API.
   it('allows completing authorization without a pasted code for device polling', async () => {
     vi.mocked(adminAPI.qoder.exchangeCode).mockResolvedValueOnce({
       security_oauth_token: 'access-token',
@@ -133,6 +155,9 @@ describe('useQoderOAuth', () => {
     })
   })
 
+  // A device session reports completed authorization and machine
+  // credentials. A single poll returns that result and clears both activity
+  // flags after the request settles.
   it('polls the device authorization session', async () => {
     vi.mocked(adminAPI.qoder.poll).mockResolvedValueOnce({
       status: 'completed',
@@ -158,6 +183,9 @@ describe('useQoderOAuth', () => {
     expect(oauth.polling.value).toBe(false)
   })
 
+  // A Qoder token response contains machine, account, site, and refresh
+  // metadata. Credential construction retains each supported field in the
+  // record sent for provider storage.
   it('builds credentials compatible with Qoder token provider', () => {
     const oauth = useQoderOAuth()
     const credentials = oauth.buildCredentials({

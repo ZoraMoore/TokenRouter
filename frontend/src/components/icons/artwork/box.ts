@@ -1,7 +1,14 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/box.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// box.ts renders a cube whose outline and internal edges draw into view. All
+// three paths share opacity and path length variants, so the common controller
+// redraws the visible faces together and restores them to the full outline.
+
+// PATH_VARIANTS redraws all cube edges with common stroke-length and opacity
+// targets, including the transition used when restoring the visible outline.
 const PATH_VARIANTS: Variants = {
   normal: {
     opacity: 1,
@@ -21,6 +28,8 @@ const PATH_VARIANTS: Variants = {
   },
 }
 
+// icon binds the box SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'box',
   normal: 'normal',

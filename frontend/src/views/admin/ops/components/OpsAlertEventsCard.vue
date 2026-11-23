@@ -13,20 +13,40 @@ import { opsAPI, type AlertEventsQuery } from '@/api/admin/ops'
 import type { AlertEvent } from '../types'
 import { formatDateTime } from '../utils/opsFormatters'
 
+// OpsAlertEventsCard.vue lists alert events and opens their detail, history,
+// silence, and resolution actions. The first page follows the selected filters;
+// additional pages use the last event timestamp and ID as the server cursor.
+// Detail history is narrowed by rule and dimensions after fetching a limited
+// candidate set.
+//
+// List loading and append loading have separate flags so scrolling can keep
+// existing rows visible. A failed append stops further automatic loading until
+// the list is reloaded. Detail and history reads retain their own loading state,
+// and mutation actions serialize through a shared busy flag before refreshing
+// affected views.
+
+// Translation and application notifications supply labels and request feedback
+// throughout the event list and detail dialog.
 const { t } = useI18n()
 const appStore = useAppStore()
 
-// 告警事件在宽度小于 1024px 时使用卡片视图。
+// isDesktopViewport selects the shared desktop table layout; narrower viewports
+// render alert events as cards.
 const isDesktopViewport = useMediaQuery(TABLE_DESKTOP_MEDIA_QUERY)
 
+// PAGE_SIZE fixes the cursor page length used to infer whether more alert events
+// may remain.
 const PAGE_SIZE = 10
 
+// List state separates initial replacement from append progress so existing
+// alert rows remain visible during scrolling.
 const loading = ref(false)
 const loadingMore = ref(false)
 const events = ref<AlertEvent[]>([])
 const hasMore = ref(true)
 
-// Detail modal
+// Detail state tracks the selected alert, action progress, and separately loaded
+// history for the open dialog.
 const showDetail = ref(false)
 const selected = ref<AlertEvent | null>(null)
 const detailLoading = ref(false)
@@ -39,6 +59,8 @@ const historyRangeOptions = computed(() => [
   { value: '30d', label: t('admin.ops.timeRange.30d') },
 ])
 
+// Silence duration controls the future expiry sent by the action, with
+// translated choices used by its selector.
 const silenceDuration = ref('1h')
 const silenceDurationOptions = computed(() => [
   { value: '1h', label: t('admin.ops.timeRange.1h') },
@@ -46,7 +68,8 @@ const silenceDurationOptions = computed(() => [
   { value: '7d', label: t('admin.ops.timeRange.7d') },
 ])
 
-// Filters
+// Filter state supplies optional severity, status, and email predicates while
+// the time range bounds the initial cursor query.
 const timeRange = ref('24h')
 const timeRangeOptions = computed(() => [
   { value: '5m', label: t('admin.ops.timeRange.5m') },
@@ -82,6 +105,9 @@ const emailSentOptions = computed(() => [
   { value: 'false', label: t('admin.ops.alertEvents.table.emailIgnored') },
 ])
 
+// buildQuery combines active filters with caller-supplied cursor overrides.
+// Empty selectors omit their predicates; explicit true and false email choices
+// remain distinct, and overrides take precedence over generated fields.
 function buildQuery(overrides: Partial<AlertEventsQuery> = {}): AlertEventsQuery {
   const q: AlertEventsQuery = {
     limit: PAGE_SIZE,
@@ -94,6 +120,9 @@ function buildQuery(overrides: Partial<AlertEventsQuery> = {}): AlertEventsQuery
   return { ...q, ...overrides }
 }
 
+// loadFirstPage replaces visible alerts for the current filters and resets
+// continuation availability. Failures clear the rows and stop pagination after
+// showing a notification; a full page permits another cursor request.
 async function loadFirstPage() {
   loading.value = true
   try {
@@ -101,6 +130,8 @@ async function loadFirstPage() {
     events.value = data
     hasMore.value = data.length === PAGE_SIZE
   } catch (err: any) {
+    // Clear the failed initial page and its continuation flag so scrolling
+    // cannot reuse a cursor from an earlier filter selection.
     console.error('[OpsAlertEventsCard] Failed to load alert events', err)
     appStore.showError(err?.response?.data?.detail || t('admin.ops.alertEvents.loadFailed'))
     events.value = []
@@ -110,6 +141,14 @@ async function loadFirstPage() {
   }
 }
 
+// loadMore appends the next cursor page while retaining visible alert rows.
+// Initial loading, another append, exhausted history, or a missing last row
+// prevents a request.
+//
+// The last row contributes both its fired timestamp, falling back to creation
+// time, and its ID so pagination can distinguish events sharing timestamps.
+// Empty or short pages end scrolling. An append failure also disables further
+// automatic pages and leaves earlier rows available until a first-page reload.
 async function loadMore() {
   if (loadingMore.value || loading.value) return
   if (!hasMore.value) return
@@ -128,6 +167,8 @@ async function loadMore() {
     events.value = [...events.value, ...data]
     if (data.length < PAGE_SIZE) hasMore.value = false
   } catch (err: any) {
+    // Stop automatic append attempts after failure while retaining previously
+    // loaded events, allowing a later first-page reload to restart pagination.
     console.error('[OpsAlertEventsCard] Failed to load more alert events', err)
     hasMore.value = false
   } finally {
@@ -135,13 +176,20 @@ async function loadMore() {
   }
 }
 
+// onScroll requests another page as the event container approaches its bottom.
+// The 120-pixel margin starts loading before the user exhausts visible rows,
+// while loadMore enforces pagination guards.
 function onScroll(e: Event) {
   const el = e.target as HTMLElement | null
   if (!el) return
+  // Start cursor loading before the final visible row is reached.
   const nearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 120
   if (nearBottom) loadMore()
 }
 
+// getDimensionString returns a scalar dimension as text for filtering and
+// display. Missing values and objects produce an empty string, while numeric and
+// boolean values retain their string representation.
 function getDimensionString(event: AlertEvent | null | undefined, key: string): string {
   const v = event?.dimensions?.[key]
   if (v == null) return ''
@@ -150,7 +198,11 @@ function getDimensionString(event: AlertEvent | null | undefined, key: string): 
   return ''
 }
 
+// formatDurationMs renders elapsed milliseconds using the largest complete
+// supported unit. Negative durations clamp to zero, and seconds, minutes, hours,
+// or days are truncated for compact event labels.
 function formatDurationMs(ms: number): string {
+  // Clamp negative elapsed time before truncating compact duration units.
   const safe = Math.max(0, Math.floor(ms))
   const sec = Math.floor(safe / 1000)
   if (sec < 60) return `${sec}s`
@@ -162,6 +214,9 @@ function formatDurationMs(ms: number): string {
   return `${day}d`
 }
 
+// formatDurationLabel describes resolved duration or elapsed firing time for an
+// event. It prefers fired_at to created_at, returns a dash for an invalid start,
+// and uses the current time when resolution is absent or invalid.
 function formatDurationLabel(event: AlertEvent): string {
   const firedAt = new Date(event.fired_at || event.created_at)
   if (Number.isNaN(firedAt.getTime())) return '-'
@@ -187,6 +242,9 @@ function formatDurationLabel(event: AlertEvent): string {
   return `${t('admin.ops.alertEvents.status.firing')} ${formatDurationMs(ms)}`
 }
 
+// formatDimensionsSummary joins the recorded platform, group, and region for an
+// event. Missing dimensions are omitted, and an event with no displayed
+// dimensions receives a dash in the table.
 function formatDimensionsSummary(event: AlertEvent): string {
   const parts: string[] = []
   const platform = getDimensionString(event, 'platform')
@@ -198,12 +256,16 @@ function formatDimensionsSummary(event: AlertEvent): string {
   return parts.length ? parts.join(' ') : '-'
 }
 
+// closeDetail hides the event dialog and clears its selected row and history.
 function closeDetail() {
   showDetail.value = false
   selected.value = null
   history.value = []
 }
 
+// openDetail shows the selected row before retrieving its full record and
+// history. A detail failure keeps the supplied row visible and reports the
+// failure, then history loads for the current selection.
 async function openDetail(row: AlertEvent) {
   showDetail.value = true
   selected.value = row
@@ -214,6 +276,8 @@ async function openDetail(row: AlertEvent) {
     const detail = await opsAPI.getAlertEvent(row.id)
     selected.value = detail
   } catch (err: any) {
+    // Keep the clicked row available when detail retrieval fails so the dialog
+    // still identifies the event being investigated.
     console.error('[OpsAlertEventsCard] Failed to load alert detail', err)
     appStore.showError(err?.response?.data?.detail || t('admin.ops.alertEvents.detail.loadFailed'))
   } finally {
@@ -223,6 +287,9 @@ async function openDetail(row: AlertEvent) {
   await loadHistory()
 }
 
+// loadHistory fetches recent candidates for the selected event and narrows them
+// by rule and dimensions. A numeric group ID and nonempty platform constrain the
+// API query; missing selection or retrieval failure clears history.
 async function loadHistory() {
   const ev = selected.value
   if (!ev) {
@@ -245,7 +312,9 @@ async function loadHistory() {
       status: '',
     })
 
-    // Best-effort: narrow to same rule_id + dimensions
+    // Best-effort: narrow to same rule_id + dimensions The candidate query is
+    // broader than one rule, so keep matching rule, platform, and group
+    // identities before showing event history.
     history.value = items.filter((it) => {
       if (it.rule_id !== ev.rule_id) return false
       const p1 = getDimensionString(it, 'platform')
@@ -256,6 +325,8 @@ async function loadHistory() {
       return (g1 ?? null) === (g2 ?? null)
     })
   } catch (err: any) {
+    // History failure clears this optional section while leaving the selected
+    // alert detail available for inspection and later retry.
     console.error('[OpsAlertEventsCard] Failed to load alert history', err)
     history.value = []
   } finally {
@@ -263,14 +334,24 @@ async function loadHistory() {
   }
 }
 
+// durationToUntilRFC3339 adds a supported silence duration to the current
+// instant. It returns an ISO timestamp and treats unrecognized duration strings
+// as one hour when constructing the expiry.
 function durationToUntilRFC3339(duration: string): string {
   const now = Date.now()
+  // Convert each supported duration to milliseconds for an absolute silence
+  // expiry.
   if (duration === '1h') return new Date(now + 60 * 60 * 1000).toISOString()
   if (duration === '24h') return new Date(now + 24 * 60 * 60 * 1000).toISOString()
   if (duration === '7d') return new Date(now + 7 * 24 * 60 * 60 * 1000).toISOString()
+  // An unrecognized choice still receives a one-hour expiry, so the silence
+  // request carries a bounded end timestamp.
   return new Date(now + 60 * 60 * 1000).toISOString()
 }
 
+// silenceAlert creates a timed silence using the current event rule and
+// dimensions. It ignores missing selections and concurrent detail actions,
+// retains the open dialog, and reports API success or failure.
 async function silenceAlert() {
   const ev = selected.value
   if (!ev) return
@@ -302,6 +383,10 @@ async function silenceAlert() {
   }
 }
 
+// manualResolve marks the selected event manually resolved before refreshing
+// detail, list, and history. The shared action flag prevents another mutation
+// while this sequence runs; a later read failure leaves the completed server
+// mutation in place.
 async function manualResolve() {
   if (!selected.value) return
   if (detailActionLoading.value) return
@@ -325,20 +410,29 @@ async function manualResolve() {
   }
 }
 
+// Load the first event page on mount so the initial loading state represents the
+// current default filter selection.
 onMounted(() => {
   loadFirstPage()
 })
 
+// Changing list filters clears the previous cursor rows before requesting the
+// first page, keeping subsequent append cursors tied to the replacement list.
 watch([timeRange, severity, status, emailSent], () => {
   events.value = []
   hasMore.value = true
   loadFirstPage()
 })
 
+// Reload the selected event history when its time window changes and the detail
+// dialog is currently visible.
 watch(historyRange, () => {
   if (showDetail.value) loadHistory()
 })
 
+// severityBadgeClass maps priority codes and descriptive severity aliases to
+// badge colors. Unknown or missing values receive the neutral palette after
+// trimming and lowercasing the supplied severity text.
 function severityBadgeClass(severity: string | undefined): string {
   const s = String(severity || '')
     .trim()
@@ -353,6 +447,9 @@ function severityBadgeClass(severity: string | undefined): string {
   return 'bg-gray-100 text-gray-700 dark:bg-dark-950 dark:text-gray-300'
 }
 
+// statusBadgeClass selects a badge palette for firing or resolved events. Manual
+// resolution has its own neutral palette, and unrecognized statuses use the
+// generic neutral appearance for display.
 function statusBadgeClass(status: string | undefined): string {
   const s = String(status || '')
     .trim()
@@ -366,6 +463,9 @@ function statusBadgeClass(status: string | undefined): string {
   return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/30 dark:text-gray-300 dark:ring-gray-500/30'
 }
 
+// formatStatusLabel translates known event states and uppercases unknown state
+// text. Empty input returns a dash, allowing recorded future statuses to remain
+// visible without a matching translation key.
 function formatStatusLabel(status: string | undefined): string {
   const s = String(status || '')
     .trim()
@@ -377,6 +477,8 @@ function formatStatusLabel(status: string | undefined): string {
   return s.toUpperCase()
 }
 
+// empty shows the no-events message after initial loading completes with no
+// visible alert records.
 const empty = computed(() => events.value.length === 0 && !loading.value)
 </script>
 
@@ -445,7 +547,7 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
 
     <div v-else class="overflow-hidden rounded-surface border border-gray-200 dark:border-dark-700">
       <div class="max-h-[600px] overflow-y-auto" @scroll="onScroll">
-        <!-- check-ui-allow: 告警事件流局部高度 -->
+        <!-- check-ui-allow: Local alert-event stream height -->
         <div
           v-if="!isDesktopViewport"
           :aria-busy="loading || loadingMore"

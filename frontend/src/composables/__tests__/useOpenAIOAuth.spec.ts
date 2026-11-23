@@ -32,6 +32,11 @@ vi.mock('@/api/admin', () => ({
 import { useOpenAIOAuth } from '@/composables/useOpenAIOAuth'
 import { adminAPI } from '@/api/admin'
 
+// useOpenAIOAuth.spec.ts checks OpenAI credential metadata and authorization
+// request parameters. Mock API calls expose proxy and TLS router forwarding,
+// while structured errors verify the recovery text returned to the
+// authorization form.
+
 beforeEach(() => {
   vi.mocked(adminAPI.providers.generateAuthUrl).mockReset()
   vi.mocked(adminAPI.providers.exchangeCode).mockReset()
@@ -39,6 +44,9 @@ beforeEach(() => {
 })
 
 describe('useOpenAIOAuth.buildCredentials', () => {
+  // The token response identifies the OAuth client that issued its
+  // credentials. Credential construction carries that client identifier
+  // beside the access and refresh tokens.
   it('should keep client_id when token response contains it', () => {
     const oauth = useOpenAIOAuth()
     const creds = oauth.buildCredentials({
@@ -53,6 +61,9 @@ describe('useOpenAIOAuth.buildCredentials', () => {
     expect(creds.refresh_token).toBe('rt')
   })
 
+  // A token response lacks an OAuth client identifier. Credential
+  // construction omits that property while retaining both tokens, allowing
+  // responses with fewer metadata fields.
   it('should keep legacy behavior when client_id is missing', () => {
     const oauth = useOpenAIOAuth()
     const creds = oauth.buildCredentials({
@@ -66,6 +77,9 @@ describe('useOpenAIOAuth.buildCredentials', () => {
     expect(creds.refresh_token).toBe('rt')
   })
 
+  // A ChatGPT team token response contains subscription expiration metadata.
+  // Credential construction keeps the plan and expiration text available for
+  // the provider persistence request.
   it('should keep ChatGPT subscription expiration from token response', () => {
     const oauth = useOpenAIOAuth()
     const creds = oauth.buildCredentials({
@@ -82,6 +96,9 @@ describe('useOpenAIOAuth.buildCredentials', () => {
 })
 
 describe('useOpenAIOAuth.exchangeAuthCode', () => {
+  // Code exchange receives padded code and state plus proxy and TLS router
+  // selections. The API receives trimmed callback fields and both selected
+  // identifiers.
   it('passes selected TLS router id to token exchange', async () => {
     vi.mocked(adminAPI.providers.exchangeCode).mockResolvedValueOnce({
       access_token: 'at',
@@ -101,6 +118,9 @@ describe('useOpenAIOAuth.exchangeAuthCode', () => {
     })
   })
 
+  // Code exchange rejects with the structured proxy-required reason. The
+  // composable returns null and exposes a translated recovery message that
+  // asks the administrator to select a proxy.
   it('shows a clear proxy hint when code exchange fails without a proxy', async () => {
     vi.mocked(adminAPI.providers.exchangeCode).mockRejectedValueOnce({
       status: 502,
@@ -119,6 +139,9 @@ describe('useOpenAIOAuth.exchangeAuthCode', () => {
 })
 
 describe('useOpenAIOAuth.validateRefreshToken', () => {
+  // Refresh-token validation receives padded token text and selected client,
+  // proxy, and TLS router identifiers. The dedicated refresh endpoint
+  // receives those values with the token trimmed.
   it('passes selected TLS router id to refresh-token validation', async () => {
     vi.mocked(adminAPI.providers.refreshOpenAIToken).mockResolvedValueOnce({
       access_token: 'at',

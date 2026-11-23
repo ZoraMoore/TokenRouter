@@ -2,7 +2,11 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 import ReasoningEffortPolicyFields from '../ReasoningEffortPolicyFields.vue'
-import { createReasoningEffortMappingRow } from '@/views/admin/groupsReasoningEffort'
+import { createReasoningEffortMappingRow } from '@/components/admin/group/groupsReasoningEffort'
+
+// ReasoningEffortPolicyFields.spec.ts checks scoped reasoning controls with the real field
+// component and shared mapping helpers. Model scope inputs stay attached to each mapping group,
+// and new groups begin with an identified empty pair suitable for validation.
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
@@ -13,6 +17,8 @@ vi.mock('vue-i18n', async () => {
 })
 
 describe('ReasoningEffortPolicyFields', () => {
+  // A mapping group includes a matching mode, model, and effort pair. Rendering exposes its
+  // scope controls so edits can target that group independently from other mappings.
   it('renders model scope fields for each mapping', () => {
     const mapping = createReasoningEffortMappingRow({
       from: 'max',
@@ -53,6 +59,9 @@ describe('ReasoningEffortPolicyFields', () => {
     })
   })
 
+  // The add-group action starts from the current reasoning mapping list. Its update event
+  // appends one new group containing an empty pair with local identifiers for subsequent
+  // validation.
   it('emits a new mapping group with one empty pair', async () => {
     const wrapper = mount(ReasoningEffortPolicyFields, {
       props: {

@@ -21,10 +21,20 @@ import { useI18n } from 'vue-i18n'
 import type { PlatformUsage } from '@/api/admin/dashboard'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 
+// PlatformCostCell.vue renders a platform-specific cost summary inside a user table cell.
+// The optional usage record supplies today and lifetime charges; missing records render a
+// placeholder, and populated costs use the configured balance unit.
+
+// The parent supplies one optional platform cost record; the template keeps its missing-
+// record presentation separate from measured zero charges.
 defineProps<{
+  // usage supplies one platform's daily and lifetime costs; omission selects the empty cell
+  // presentation.
   usage?: PlatformUsage
 }>()
 
+// Translation and balance formatting supply the daily and lifetime charge labels and
+// amounts displayed inside the cell.
 const { t } = useI18n()
 const { formatBalanceAmount } = useBalanceDisplay()
 </script>

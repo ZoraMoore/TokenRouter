@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+/**
+ * { post } provide the controlled request fixtures used by
+ * admin.groups.duplicate tests to inspect their observable results.
+ */
 const { post } = vi.hoisted(() => ({
   post: vi.fn(),
 }))
@@ -9,6 +13,13 @@ vi.mock('@/api/client', () => ({
 }))
 
 import { duplicate } from '@/api/admin/groups'
+
+/**
+ * admin.groups.duplicate.spec.ts checks group-copy operation identity across
+ * failure, reload and administrator changes. Mocked requests expose idempotency
+ * headers and storage cleanup, including the uncached path when the current
+ * administrator cannot be parsed.
+ */
 
 describe('admin group duplicate API', () => {
   beforeEach(() => {
@@ -26,6 +37,11 @@ describe('admin group duplicate API', () => {
     vi.restoreAllMocks()
   })
 
+  /**
+   * A group copy starts with a known administrator and deterministic UUID. The
+   * request includes their scoped operation key, returns the copy and clears
+   * persisted retry state.
+   */
   it('sends a stable idempotency key with the duplicate request', async () => {
     const group = await duplicate(42)
 
@@ -38,6 +54,11 @@ describe('admin group duplicate API', () => {
     expect(sessionStorage.length).toBe(0)
   })
 
+  /**
+   * A group copy fails with an unknown server outcome before a retry succeeds.
+   * Both requests reuse one idempotency header and success removes the pending
+   * storage entry.
+   */
   it('reuses the operation key after an ambiguous failed request', async () => {
     post.mockRejectedValueOnce(new Error('network timeout'))
     await expect(duplicate(99)).rejects.toThrow('network timeout')
@@ -50,6 +71,10 @@ describe('admin group duplicate API', () => {
     expect(sessionStorage.length).toBe(0)
   })
 
+  /**
+   * A failed group copy is followed by a module reload. The next request
+   * recovers its operation key from sessionStorage and clears it after success.
+   */
   it('reuses the operation key after a page reload', async () => {
     post.mockRejectedValueOnce(new Error('network timeout'))
     await expect(duplicate(77)).rejects.toThrow('network timeout')
@@ -65,6 +90,11 @@ describe('admin group duplicate API', () => {
     expect(sessionStorage.length).toBe(0)
   })
 
+  /**
+   * The administrator changes after a group-copy request times out. The second
+   * request uses a different key while the first administrator's unresolved key
+   * remains stored separately.
+   */
   it('does not reuse an operation key across administrators for the same group', async () => {
     post.mockRejectedValueOnce(new Error('first admin timeout'))
     await expect(duplicate(55)).rejects.toThrow('first admin timeout')
@@ -87,6 +117,11 @@ describe('admin group duplicate API', () => {
     expect(sessionStorage.getItem('tokenrouter:admin:group-duplicate:8:55')).toBeNull()
   })
 
+  /**
+   * The stored administrator JSON is invalid during an ambiguous failure. A
+   * retry generates another key and leaves sessionStorage empty because
+   * identity-scoped reuse is unavailable.
+   */
   it('does not persist or reuse keys when the current user cannot be parsed', async () => {
     localStorage.setItem('auth_user', '{invalid json')
     post.mockRejectedValueOnce(new Error('network timeout'))

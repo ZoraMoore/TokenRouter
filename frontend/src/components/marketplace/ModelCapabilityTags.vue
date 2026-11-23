@@ -1,5 +1,5 @@
 <template>
-  <!-- 模型能力标识：输入模态图标 -> 输出模态图标，每个图标悬停显示模态名称。 -->
+  <!-- Keep input and output modalities on opposite sides of the arrow, with each icon naming its modality. -->
   <span
     class="inline-flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1"
     data-testid="model-capability-tags"
@@ -40,9 +40,17 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import ModalityIcon from '@/components/common/ModalityIcon.vue'
 import { resolveModelCapabilities, type ModelModality } from '@/utils/modelCapabilities'
-import type { MarketplaceModel } from '@/types'
+import type { MarketplaceModel } from '@/api/marketplace.types'
 
+// ModelCapabilityTags.vue presents the input and output modalities for one
+// marketplace model. Explicit attributes supply the current modality lists,
+// including empty lists; older records use the shared capability resolver and
+// retain the existing unknown-versus-none labels.
+
+// The model input supplies both explicit attributes and the legacy identifiers
+// needed by fallback inference when the server omits the attributes object.
 const props = defineProps<{
+  // Model metadata used for explicit modality display or legacy capability inference.
   model: Pick<
     MarketplaceModel,
     'id' | 'pricing' | 'input_modalities' | 'output_modalities' | 'attributes'
@@ -51,7 +59,9 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-// 模型包含 attributes 时读取其模态字段，缺少 attributes 的旧接口响应通过模型信息推断模态。
+// capabilities gives an existing attributes object precedence over legacy hints.
+// Missing modality fields inside that object become empty arrays, while the
+// template separately distinguishes omitted fields from explicitly empty ones.
 const capabilities = computed(() =>
   props.model.attributes
     ? {

@@ -1,8 +1,15 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ProfileAvatarCard from '@/components/user/profile/ProfileAvatarCard.vue'
-import type { User } from '@/types'
+import type { User } from '@/api/identity.types'
 
+// ProfileAvatarCard.spec.ts exercises avatar upload and deletion through the production card
+// with deterministic browser image services. Profile requests and notifications are mocked,
+// while file selection, compression dispatch, payload generation, and shared auth-profile
+// updates run in the component.
+
+// Hoisted request, notification, and auth-state mocks keep the production component and test
+// assertions attached to the same mutable account response.
 const { updateProfileMock, showSuccessMock, showErrorMock, authStoreState } = vi.hoisted(() => ({
   updateProfileMock: vi.fn(),
   showSuccessMock: vi.fn(),
@@ -63,6 +70,9 @@ vi.mock('vue-i18n', async (importOriginal) => {
   }
 })
 
+// createUser supplies a complete ordinary account fixture with optional scenario overrides.
+// Callers replace binding, source, or balance fields while retaining profile fields required
+// by the mounted component.
 function createUser(overrides: Partial<User> = {}): User {
   return {
     id: 5,
@@ -83,6 +93,9 @@ function createUser(overrides: Partial<User> = {}): User {
   }
 }
 
+// flushAsyncWork drains the promise chain used by the synchronous browser-image mocks. Its
+// fixed microtask turns let encoding, file reading, and profile update settle before
+// assertions inspect the final response.
 async function flushAsyncWork(): Promise<void> {
   await Promise.resolve()
   await Promise.resolve()
@@ -96,17 +109,27 @@ async function flushAsyncWork(): Promise<void> {
   await Promise.resolve()
 }
 
+// Original browser constructors and document creation are retained so each test can restore
+// the global image environment after installing compression substitutes.
 const originalFileReader = globalThis.FileReader
 const originalImage = globalThis.Image
 const originalCreateElement = document.createElement.bind(document)
 
+// installAvatarCompressionMocks replaces file reading, image decoding, and canvas encoding
+// with deterministic successful substitutes. The encoded blob size is configurable, and
+// afterEach restores browser globals and mocked document creation.
 function installAvatarCompressionMocks(blobSize = 8 * 1024) {
+  // MockFileReader synchronously produces recognizable image data URLs for avatar
+  // preparation tests.
   class MockFileReader {
-    result: string | ArrayBuffer | null = null
-    onload: ((this: FileReader, ev: ProgressEvent<FileReader>) => any) | null = null
-    onerror: ((this: FileReader, ev: ProgressEvent<FileReader>) => any) | null = null
-    error: DOMException | null = null
+    result: string | ArrayBuffer | null = null // Produced image data URL.
+    onload: ((this: FileReader, ev: ProgressEvent<FileReader>) => any) | null = null // Installed successful-read callback.
+    onerror: ((this: FileReader, ev: ProgressEvent<FileReader>) => any) | null = null // Installed failed-read callback.
+    error: DOMException | null = null // Optional browser read failure.
 
+    // readAsDataURL selects the fixture data URL from the encoded blob MIME type and invokes
+    // its load callback synchronously. The mock supports successful reads used by these
+    // upload scenarios.
     readAsDataURL(blob: Blob) {
       if (blob.type === 'image/webp') {
         this.result =
@@ -118,12 +141,15 @@ function installAvatarCompressionMocks(blobSize = 8 * 1024) {
     }
   }
 
+  // MockImage supplies fixed decoded dimensions and completes image loading synchronously.
   class MockImage {
-    naturalWidth = 1200
-    naturalHeight = 1200
-    onload: (() => void) | null = null
-    onerror: (() => void) | null = null
+    naturalWidth = 1200 // Decoded image width pixels.
+    naturalHeight = 1200 // Decoded image height pixels.
+    onload: (() => void) | null = null // Installed successful-read callback.
+    onerror: (() => void) | null = null // Installed failed-read callback.
 
+    // src accepts the requested image URL and immediately invokes the installed load
+    // callback.
     set src(_value: string) {
       this.onload?.()
     }
@@ -166,6 +192,8 @@ describe('ProfileAvatarCard', () => {
     vi.restoreAllMocks()
   })
 
+  // The profile avatar card mounts for an ordinary account record. The test protects the
+  // file-based editing flow by checking that no manual avatar URL field is rendered.
   it('does not render a manual avatar input field', () => {
     authStoreState.user = createUser()
 
@@ -183,6 +211,9 @@ describe('ProfileAvatarCard', () => {
     expect(wrapper.find('[data-testid="profile-avatar-input"]').exists()).toBe(false)
   })
 
+  // A selected PNG exceeds the upload byte target and browser encoding yields a fitting
+  // WebP. The test protects submission of the compressed data URL and publication of the
+  // returned profile.
   it('compresses an uploaded image that exceeds the 20KB target before uploading', async () => {
     installAvatarCompressionMocks()
     const updatedUser = createUser({
@@ -219,6 +250,9 @@ describe('ProfileAvatarCard', () => {
     expect(showErrorMock).not.toHaveBeenCalled()
   })
 
+  // The avatar editor is embedded within another profile section when a large image is
+  // selected. The test protects immediate compressed upload and shared-profile update in
+  // that presentation mode.
   it('uploads the selected avatar immediately in embedded mode', async () => {
     installAvatarCompressionMocks()
     const updatedUser = createUser({
@@ -255,6 +289,8 @@ describe('ProfileAvatarCard', () => {
     expect(showSuccessMock).toHaveBeenCalledWith('Avatar updated')
   })
 
+  // An account has an existing avatar and the user requests deletion. The test protects the
+  // empty-string clearing payload, returned null avatar, and successful removal feedback.
   it('deletes the current avatar', async () => {
     const updatedUser = createUser({ avatar_url: null })
     updateProfileMock.mockResolvedValue(updatedUser)

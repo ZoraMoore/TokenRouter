@@ -3,6 +3,14 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 import ModelWhitelistSelector from '../ModelWhitelistSelector.vue'
 
+// ModelWhitelistSelector.spec.ts tests model selection, clipboard actions, upstream
+// synchronization, and paginated catalog suggestions. Controlled promises and fake
+// timers reproduce changed searches while explicit candidate tests distinguish omitted
+// model data from a deliberately empty list.
+
+// The dependency mocks control catalog and upstream model results, clipboard writes,
+// and notification feedback. Each case resets their call history before scheduling its
+// request responses.
 const {
   catalogDefaults,
   syncUpstreamModels,
@@ -55,6 +63,9 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// mountSelector mounts the selector with default props and caller overrides for the
+// current case. Dependency mocks remain controlled by the test, and callers own
+// unmounting and any timer cleanup.
 function mountSelector(props: Record<string, unknown> = {}) {
   return mount(ModelWhitelistSelector, {
     props: {
@@ -73,6 +84,8 @@ function mountSelector(props: Record<string, unknown> = {}) {
 }
 
 describe('ModelWhitelistSelector', () => {
+  // Restore real timers after each catalog scenario so a failing assertion cannot leave
+  // later tests running under this case fake clock.
   afterEach(() => {
     vi.useRealTimers()
   })
@@ -87,6 +100,8 @@ describe('ModelWhitelistSelector', () => {
     copyToClipboard.mockResolvedValue(true)
   })
 
+  // A model suggestion exposes a dedicated copy action beside its selection control.
+  // Copying must pass the exact ID to the clipboard without emitting a selection update.
   it('复制模型 ID 时不会选中模型', async () => {
     const wrapper = mountSelector()
     await wrapper.get('div.cursor-pointer').trigger('click')
@@ -105,6 +120,9 @@ describe('ModelWhitelistSelector', () => {
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 
+  // The administrator activates a model suggestion through its selection control. The
+  // component must emit that selected ID and leave the clipboard action unused in this
+  // interaction.
   it('模型选择行为保持不变', async () => {
     const wrapper = mountSelector()
     await wrapper.get('div.cursor-pointer').trigger('click')
@@ -119,6 +137,9 @@ describe('ModelWhitelistSelector', () => {
     expect(copyToClipboard).not.toHaveBeenCalled()
   })
 
+  // A create form supplies preview credentials and the upstream response repeats a model
+  // ID. Synchronization must use the preview endpoint and emit a deduplicated selection
+  // with success feedback.
   it('创建提供商时使用临时凭证同步上游模型', async () => {
     syncUpstreamModelsPreview.mockResolvedValue({ models: ['gpt-5.1', 'o3', 'gpt-5.1'] })
     const syncCredentials = {
@@ -141,6 +162,9 @@ describe('ModelWhitelistSelector', () => {
     expect(showSuccess).toHaveBeenCalled()
   })
 
+  // An edit form supplies both a saved provider ID and preview credentials.
+  // Synchronization must prefer the saved-provider endpoint and merge its model result
+  // into the emitted selection.
   it('编辑提供商时仍使用提供商 ID 同步上游模型', async () => {
     syncUpstreamModels.mockResolvedValue({ models: ['claude-sonnet-4-5'] })
     const wrapper = mountSelector({
@@ -164,6 +188,8 @@ describe('ModelWhitelistSelector', () => {
     expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual(['claude-sonnet-4-5'])
   })
 
+  // The caller supplies a model unknown to the catalog and later supplies an empty list.
+  // Explicit candidates must display as supplied and must never trigger catalog loading.
   it('显式候选包含目录未知型号，空候选保持为空', async () => {
     const wrapper = mountSelector({ models: ['custom/unknown-model'] })
     await wrapper.get('div.cursor-pointer').trigger('click')
@@ -174,6 +200,9 @@ describe('ModelWhitelistSelector', () => {
     wrapper.unmount()
   })
 
+  // A search changes while the previous catalog request remains unresolved, then another
+  // page is loaded. Only current results may populate suggestions while the saved
+  // selected ID remains untouched.
   it('目录分页只加载候选，搜索以最新响应为准', async () => {
     vi.useFakeTimers()
     let resolveOld!: (value: unknown) => void
@@ -206,6 +235,8 @@ describe('ModelWhitelistSelector', () => {
     wrapper.unmount()
   })
 
+  // The first catalog lookup fails while a manual identifier is available to add. The
+  // editor must allow that addition and recover its suggestions when the retry succeeds.
   it('目录失败可以重试，仍可手动添加型号', async () => {
     vi.useFakeTimers()
     catalogDefaults.mockRejectedValueOnce(new Error('unavailable'))

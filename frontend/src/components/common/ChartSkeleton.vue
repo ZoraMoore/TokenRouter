@@ -2,10 +2,29 @@
 import { useI18n } from 'vue-i18n'
 import Skeleton from './Skeleton.vue'
 
-// 与常用图表的 192px 绘图区同高，数据到达后不改变卡片高度。
-withDefaults(defineProps<{ variant?: 'plot' | 'distribution'; height?: string }>(), {
-  variant: 'plot',
-})
+/**
+ * ChartSkeleton.vue reserves chart space while callers load plot or distribution data.
+ * The default frame matches the common twelve rem chart area, and a height override
+ * lets a containing card keep its intended dimensions during loading.
+ */
+
+/**
+ * The chart props choose plot or distribution placeholders and an optional CSS
+ * height override for the surrounding chart card.
+ */
+withDefaults(
+  defineProps<{
+    variant?: 'plot' | 'distribution' // chart placeholder shape
+    height?: string /* CSS height override */
+  }>(),
+  {
+    variant: 'plot',
+  },
+)
+/**
+ * The i18n translator resolves this component's message keys using the current
+ * application locale and its configured translation catalog.
+ */
 const { t } = useI18n()
 </script>
 

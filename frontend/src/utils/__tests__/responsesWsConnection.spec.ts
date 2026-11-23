@@ -4,7 +4,19 @@ import {
   clearLegacyResponsesWSSettings,
 } from '@/utils/responsesWsConnection'
 
+/**
+ * responsesWsConnection.spec.ts checks the current Responses connection
+ * setting and removal of retired overrides. The reader defaults unknown or
+ * absent current data to pooled reuse, and cleanup preserves the shared mode
+ * together with unrelated provider settings.
+ */
+
 describe('Responses WS connection settings', () => {
+  /**
+   * Current connection data is absent, explicitly per-session, or accompanied
+   * only by a legacy flag. The reader must select per-session only from the
+   * current recognized field.
+   */
   it('defaults to pooled connections and reads the shared field', () => {
     expect(readResponsesWSConnectionMode(undefined)).toBe('pooled')
     expect(readResponsesWSConnectionMode({ responses_ws_connection_mode: 'per_session' })).toBe(
@@ -12,6 +24,11 @@ describe('Responses WS connection settings', () => {
     )
     expect(readResponsesWSConnectionMode({ openai_ws_enabled: false })).toBe('pooled')
   })
+  /**
+   * A mutable extra object contains retired WebSocket settings and unrelated
+   * data. Cleanup must remove obsolete keys while preserving the current
+   * connection mode and unrelated value.
+   */
   it('removes retired fields without changing unrelated settings', () => {
     const extra = {
       responses_ws_connection_mode: 'per_session',

@@ -2,6 +2,11 @@ import { defineConfig } from 'vitest/config'
 import { resolve } from 'path'
 import vue from '@vitejs/plugin-vue'
 
+// vitest.config.ts configures component and utility tests for the frontend source
+// tree. Vue files compile through the application plugin, shared setup supplies
+// browser substitutes, and jsdom exposes DOM behavior while layout geometry is
+// verified separately in browser checks.
+
 export default defineConfig({
   plugins: [vue()],
   resolve: {

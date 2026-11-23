@@ -1,3 +1,8 @@
+// settings.ts supplies English messages for site and gateway configuration,
+// error handling, and TLS fingerprint settings. Form labels, effective-value
+// hints, validation failures, and save results describe the settings exposed by
+// administrator panels through stable translation paths.
+
 export default {
   // Settings
   settings: {
@@ -1768,7 +1773,7 @@ export default {
     failedToDelete: 'Failed to delete rule',
     failedToToggle: 'Failed to toggle status',
   },
-  // TLS 指纹路由器
+  // TLS fingerprint routing
   tlsFingerprintRouters: {
     title: 'TLS Routers',
     description:

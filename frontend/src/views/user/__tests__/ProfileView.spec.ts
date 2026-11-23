@@ -2,6 +2,13 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ProfileView from '@/views/user/ProfileView.vue'
 
+// ProfileView.spec.ts checks the profile page assembly using account and public-setting
+// responses with stubbed child sections. Slot-preserving children expose where the page
+// places its security controls, while mount still runs the production profile and settings
+// refreshes.
+
+// Hoisted settings and auth mocks share the account object observed by the page and capture
+// its independent mount refresh operations.
 const { fetchPublicSettingsMock, refreshUserMock, authState } = vi.hoisted(() => ({
   fetchPublicSettingsMock: vi.fn(),
   refreshUserMock: vi.fn(),
@@ -69,6 +76,8 @@ describe('ProfileView', () => {
     })
   })
 
+  // The profile page loads ordinary account and public settings data. The test protects
+  // placement of password and TOTP sections inside the profile card's companion column.
   it('renders the profile shell with security cards in the info card side column', async () => {
     const wrapper = mount(ProfileView, {
       global: {

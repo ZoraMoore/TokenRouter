@@ -1,3 +1,8 @@
+// overview.ts supplies Simplified Chinese labels for administrator dashboards,
+// users, and groups. These namespaces cover activity summaries, account changes,
+// group permissions, and form validation so related administration pages resolve
+// their labels through the assembled administrator catalog.
+
 export default {
   // Dashboard
   dashboard: {
@@ -483,7 +488,7 @@ export default {
     allowedGroupsUpdated: '允许分组更新成功',
     failedToLoadGroups: '加载分组列表失败',
     failedToUpdateAllowedGroups: '更新允许分组失败',
-    // 用户分组配置
+    // User group configuration
     groupConfig: '用户分组配置',
     groupConfigHint: '为用户 {email} 配置专属分组倍率（覆盖分组默认倍率）',
     exclusiveGroups: '专属分组',
@@ -521,11 +526,11 @@ export default {
     failedToDeposit: '充值失败',
     failedToWithdraw: '退款失败',
     useDepositWithdrawButtons: '请使用充值/退款按钮调整余额',
-    // 余额变动记录
+    // Balance history
     balanceHistory: '充值记录',
     balanceHistoryTip: '点击查看充值记录',
     columnAlwaysVisible: '该列固定显示，不可隐藏',
-    // 平台用量明细（悬浮显示）
+    // Per-platform usage tooltips
     platformBreakdown: '按平台拆分',
     platformBreakdownEmpty: '暂无平台明细',
     platformBreakdownHint: '悬浮查看各平台用量',

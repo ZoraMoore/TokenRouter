@@ -32,7 +32,15 @@ vi.mock('@/api/admin', () => ({
 import { useGrokOAuth } from '@/composables/useGrokOAuth'
 import { adminAPI } from '@/api/admin'
 
+// useGrokOAuth.spec.ts checks Grok exchange feedback and persisted credential
+// fields. Mocked API failures exercise translated recovery text, and
+// credential fixtures include one-time authentication inputs to verify the
+// record selected for provider storage.
+
 describe('useGrokOAuth.exchangeAuthCode', () => {
+  // Code exchange rejects a callback with a structured invalid-state reason.
+  // The composable returns null and exposes the translated hint to retry with
+  // a matching session.
   it('shows a state mismatch recovery hint from structured backend errors', async () => {
     vi.mocked(adminAPI.grok.exchangeCode).mockRejectedValueOnce({
       status: 400,
@@ -55,6 +63,9 @@ describe('useGrokOAuth.exchangeAuthCode', () => {
 })
 
 describe('useGrokOAuth.buildCredentials', () => {
+  // A token response includes account details and one-time password and SSO
+  // inputs. Stored credentials retain token metadata and exclude those inputs
+  // and an imposed host override.
   it('builds OAuth credentials without forcing base_url or leaking sso/password', () => {
     const oauth = useGrokOAuth()
 
@@ -73,7 +84,6 @@ describe('useGrokOAuth.buildCredentials', () => {
 
     expect(credentials.access_token).toBe('access-token')
     expect(credentials.email).toBe('grok@example.com')
-    // 系统或 CLI 模式会选择正确主机，不应固定公共 API 地址。
     expect(credentials.base_url).toBeUndefined()
     expect(credentials).not.toHaveProperty('password')
     expect(credentials).not.toHaveProperty('sso_token')

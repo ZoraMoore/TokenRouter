@@ -13,53 +13,100 @@ import { useAppStore } from '@/stores'
 import { opsAPI, type OpsRequestDetailsParams, type OpsRequestDetail } from '@/api/admin/ops'
 import { parseTimeRangeMinutes, formatDateTime } from '../utils/opsFormatters'
 
+// OpsRequestDetailsModal.vue lists request outcomes for dashboard presets and
+// opens individual error details. Request-ID searches omit time parameters,
+// while ordinary queries use explicit timestamps derived from the same
+// custom-range validity check as the displayed label. Missing custom bounds use
+// the one-hour relative range.
+//
+// The parent can reopen this dialog with resumeState to retain the current page
+// and search. Fresh openings reset pagination and request identity. Filter and
+// preset changes reset to the first page before fetching, while page changes
+// reuse the current constraints. Retrieval failures clear the displayed records
+// and report the API error through the application store.
+
+// OpsRequestDetailsPreset describes a dashboard drilldown and optional
+// request-selection constraints.
 export interface OpsRequestDetailsPreset {
-  title: string
+  title: string // drilldown dialog title text
+  // kind selects request outcomes; fetchData uses all when the preset omits this
+  // optional filter.
   kind?: OpsRequestDetailsParams['kind']
+  // sla_only adds the API SLA-only flag when true; false or omission leaves that
+  // request predicate absent.
   sla_only?: boolean
+  // sort selects the backend request order; omission uses created_at_desc when
+  // the request dialog builds its query.
   sort?: OpsRequestDetailsParams['sort']
-  min_duration_ms?: number
-  max_duration_ms?: number
+  min_duration_ms?: number // milliseconds
+  max_duration_ms?: number // milliseconds
 }
 
+// Props combines dialog visibility, dashboard filters, and the selected
+// drilldown preset.
 interface Props {
-  modelValue: boolean
-  timeRange: string
+  modelValue: boolean // owner-controlled dialog visibility
+  timeRange: string // selected history range token
+  // customStartTime supplies the explicit interval start when custom mode has
+  // both bounds; otherwise consumers use the one-hour range.
   customStartTime?: string | null
+  // customEndTime supplies the explicit interval end when custom mode has both
+  // bounds; otherwise consumers use the one-hour range.
   customEndTime?: string | null
-  preset: OpsRequestDetailsPreset
+  preset: OpsRequestDetailsPreset // parent-selected request drilldown settings
+  // platform filters by the recorded execution platform; an empty value leaves
+  // all platforms eligible for display.
   platform?: string
+  // groupId selects a positive persisted group identifier; null or omission
+  // leaves the query unfiltered by group.
   groupId?: number | null
+  // resumeState skips the fresh-opening reset when returning from a detail
+  // dialog, retaining the current filters and pagination.
   resumeState?: boolean
 }
 
+// Bindings publish visibility and error-navigation events while the component
+// owns its current request list and pagination.
 const props = defineProps<Props>()
 const emit = defineEmits<{
+  // update:modelValue asks the parent to change request-dialog visibility state.
   (e: 'update:modelValue', value: boolean): void
+  // openErrorDetail forwards a persisted error identifier for single-record
+  // inspection.
   (e: 'openErrorDetail', errorId: number): void
 }>()
 
+// Translation and application notifications provide request-list labels and
+// retrieval failure feedback for the open dialog.
 const { t } = useI18n()
 const appStore = useAppStore()
 
-// 宽度小于 1024px 时使用卡片视图，与 DataTable 的断点一致。
+// isDesktopViewport uses the shared table breakpoint to choose a desktop table
+// or narrow request cards.
 const isDesktopViewport = useMediaQuery(TABLE_DESKTOP_MEDIA_QUERY)
 
-// 已生效的请求 ID，非空时查询不带时间条件。
+// requestId stores the applied identity search; a nonempty value removes the
+// time interval from request queries.
 const requestId = ref('')
+// Request list state tracks retrieval progress, visible records, and one-based
+// pagination for the current drilldown.
 const loading = ref(false)
 const items = ref<OpsRequestDetail[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 
+// close asks the parent to hide the request details dialog.
 const close = () => emit('update:modelValue', false)
 
-// 自定义窗口的显示和查询使用相同边界；缺少任一边界时沿用统一的 1h 回退。
+// hasCustomRange requires both custom timestamps so the displayed window and
+// generated API parameters use the same interpretation.
 const hasCustomRange = computed(
   () => props.timeRange === 'custom' && Boolean(props.customStartTime && props.customEndTime),
 )
 
+// rangeLabel displays complete custom bounds or the parsed relative duration,
+// rounding durations of at least an hour for the label.
 const rangeLabel = computed(() => {
   if (hasCustomRange.value) {
     return t('admin.ops.requestDetails.rangeCustom', {
@@ -68,17 +115,23 @@ const rangeLabel = computed(() => {
     })
   }
   const minutes = parseTimeRangeMinutes(props.timeRange)
+  // Round longer ranges to hours for the dialog caption.
   if (minutes >= 60)
     return t('admin.ops.requestDetails.rangeHours', { n: Math.round(minutes / 60) })
   return t('admin.ops.requestDetails.rangeMinutes', { n: minutes })
 })
 
+// buildTimeParams returns custom bounds when both are available, otherwise a
+// relative interval ending now. Relative minutes become milliseconds before
+// generating ISO timestamps, with parseTimeRangeMinutes supplying the one-hour
+// default.
 function buildTimeParams(): Pick<OpsRequestDetailsParams, 'start_time' | 'end_time'> {
   if (hasCustomRange.value) {
     return { start_time: props.customStartTime!, end_time: props.customEndTime! }
   }
   const minutes = parseTimeRangeMinutes(props.timeRange)
   const endTime = new Date()
+  // Convert relative minutes to milliseconds for the request start timestamp.
   const startTime = new Date(endTime.getTime() - minutes * 60 * 1000)
   return {
     start_time: startTime.toISOString(),
@@ -86,6 +139,15 @@ function buildTimeParams(): Pick<OpsRequestDetailsParams, 'start_time' | 'end_ti
   }
 }
 
+// fetchData loads the visible request page using the dashboard preset and active
+// filters. Hidden dialogs return immediately, and errors clear rows and totals
+// while reporting a notification.
+//
+// A nonempty request ID suppresses time bounds; otherwise buildTimeParams
+// provides the displayed interval. Optional duration and SLA filters remain
+// independent of request identity, and kind and sort use preset defaults when
+// omitted. Reads publish on completion without cancellation or a generation
+// guard, so overlapping calls can finish in a different order.
 const fetchData = async () => {
   if (!props.modelValue) return
   loading.value = true
@@ -113,6 +175,8 @@ const fetchData = async () => {
     items.value = res.items || []
     total.value = res.total || 0
   } catch (e: any) {
+    // Clear the failed request page and total after reporting the error so prior
+    // interval records do not remain displayed as current matches.
     console.error('[OpsRequestDetailsModal] Failed to fetch request details', e)
     appStore.showError(e?.message || t('admin.ops.requestDetails.failedToLoad'))
     items.value = []
@@ -122,6 +186,8 @@ const fetchData = async () => {
   }
 }
 
+// A fresh opening resets identity search and pagination, while resumeState
+// preserves the list context captured before single-error navigation.
 watch(
   () => props.modelValue,
   (open) => {
@@ -155,27 +221,40 @@ watch(
   },
 )
 
+// searchRequests resets the selected page before requesting records for the
+// applied search. The delegated fetchData checks dialog visibility, so a hidden
+// dialog keeps the reset page without starting a request.
 function searchRequests() {
   page.value = 1
   void fetchData()
 }
 
+// handlePageChange stores the selected page before requesting its records with
+// the current filters. The delegated fetchData checks dialog visibility and
+// skips the network request while the dialog is hidden.
 function handlePageChange(next: number) {
   page.value = next
   fetchData()
 }
 
+// handlePageSizeChange updates the page length and returns to page one before
+// reloading. This keeps the next request aligned with the new offset implied by
+// its page size.
 function handlePageSizeChange(next: number) {
   pageSize.value = next
   page.value = 1
   fetchData()
 }
 
+// openErrorDetail forwards a recorded error identifier to the dashboard. Missing
+// or zero identifiers produce no event, allowing successful request rows to
+// share the same action handler safely.
 function openErrorDetail(errorId: number | null | undefined) {
   if (!errorId) return
   emit('openErrorDetail', errorId)
 }
 
+// kindBadgeClass marks error rows red and other request outcomes green.
 const kindBadgeClass = (kind: string) => {
   if (kind === 'error') return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
   return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
@@ -213,12 +292,12 @@ const kindBadgeClass = (kind: string) => {
             v-if="!loading && items.length === 0"
             class="rounded-surface border border-dashed border-gray-200 p-10 text-center dark:border-dark-700"
           >
-            <div class="text-sm font-medium text-gray-600 dark:text-gray-300">{{
-              t('admin.ops.requestDetails.empty')
-            }}</div>
-            <div class="mt-1 text-xs text-gray-400">{{
-              t('admin.ops.requestDetails.emptyHint')
-            }}</div>
+            <div class="text-sm font-medium text-gray-600 dark:text-gray-300">
+              {{ t('admin.ops.requestDetails.empty') }}
+            </div>
+            <div class="mt-1 text-xs text-gray-400">
+              {{ t('admin.ops.requestDetails.emptyHint') }}
+            </div>
           </div>
 
           <div
@@ -247,9 +326,9 @@ const kindBadgeClass = (kind: string) => {
                       formatDateTime(row.created_at)
                     }}</span>
                   </div>
-                  <div class="break-all text-xs text-gray-600 dark:text-gray-300">{{
-                    row.model || '-'
-                  }}</div>
+                  <div class="break-all text-xs text-gray-600 dark:text-gray-300">
+                    {{ row.model || '-' }}
+                  </div>
                   <div
                     class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-300"
                   >

@@ -26,6 +26,11 @@ import {
   CHART_LEGEND_FONT_SIZE,
 } from '@/composables/useChartTheme'
 
+// OpsSwitchRateTrendChart.vue plots provider switch counts divided by request
+// counts for each history bucket. Buckets with no requests use zero, and the
+// chart keeps the ratio in switches per request rather than converting it into a
+// percentage.
+
 ChartJS.register(
   Title,
   Tooltip,
@@ -37,19 +42,25 @@ ChartJS.register(
   Filler,
 )
 
+// Hide the shared external tooltip when this chart leaves the page so its
+// detached overlay does not outlive the displayed dataset.
 onBeforeUnmount(hideExternalTooltip)
 
+// Props supplies measured history and display controls for this Ops chart.
 interface Props {
-  points: OpsThroughputTrendPoint[]
-  loading: boolean
-  timeRange: string
-  fullscreen?: boolean
+  points: OpsThroughputTrendPoint[] // ordered API history buckets
+  loading: boolean // parent request in progress
+  timeRange: string // selected history range token
+  fullscreen?: boolean // expanded dashboard layout flag
 }
 
+// Component bindings read dashboard-owned measurements and translate labels for
+// the rendered chart and its controls.
 const props = defineProps<Props>()
 const { t } = useI18n()
 
-// 品牌调图表:网格/刻度用品牌色系(dark-200/primary-900 字面值),不归 zinc 档位。
+// The chart palette uses the current theme to select contrasting grid and label
+// colors.
 const { isDark } = useChartTheme()
 const colors = computed(() => ({
   primary: '#00D2FF',
@@ -58,8 +69,12 @@ const colors = computed(() => ({
   text: isDark.value ? '#D4D4D8' : '#2D4F68',
 }))
 
+// totalRequests sums finite request counts to suppress charts whose history
+// contains no observed traffic.
 const totalRequests = computed(() => sumNumbers(props.points.map((p) => p.request_count)))
 
+// chartData combines the supplied bucket labels and values into datasets
+// consumed by the chart renderer.
 const chartData = computed(() => {
   if (!props.points.length || totalRequests.value <= 0) return null
   return {
@@ -70,6 +85,7 @@ const chartData = computed(() => {
         data: props.points.map((p) => {
           const requests = p.request_count ?? 0
           const switches = p.switch_count ?? 0
+          // Buckets without requests use zero instead of dividing by zero.
           if (requests <= 0) return 0
           return switches / requests
         }),
@@ -84,12 +100,16 @@ const chartData = computed(() => {
   }
 })
 
+// state prefers a populated chart during background refresh, then selects
+// loading or empty presentation.
 const state = computed<ChartState>(() => {
   if (chartData.value) return 'ready'
   if (props.loading) return 'loading'
   return 'empty'
 })
 
+// options configures responsive chart axes and the shared external tooltip used
+// for point inspection.
 const options = computed(() => {
   const c = colors.value
   return {
@@ -161,9 +181,9 @@ const options = computed(() => {
     <div class="min-h-0 flex-1">
       <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
       <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{
-          t('common.loading')
-        }}</div>
+        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">
+          {{ t('common.loading') }}
+        </div>
         <EmptyState
           v-else
           :title="t('common.noData')"

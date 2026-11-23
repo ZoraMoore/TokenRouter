@@ -1,8 +1,15 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import OllamaCloudUsageSettings from '../OllamaCloudUsageSettings.vue'
-import type { Provider, OllamaCloudUsageState } from '@/types'
+import type { Provider, OllamaCloudUsageState } from '@/api/admin/providers.types'
 
+// OllamaCloudUsageSettings.spec.ts tests browser-session persistence and usage display
+// for a saved provider. Mocked endpoints supply encryption availability, snapshot
+// updates, and structured refresh errors so the cases can inspect emitted state and
+// secret-input clearing.
+
+// api supplies mocked Ollama usage and session endpoints whose responses each case
+// controls before inspecting component state or emitted updates.
 const api = vi.hoisted(() => ({
   getOllamaCloudUsage: vi.fn(),
   saveOllamaCloudUsageSession: vi.fn(),
@@ -10,6 +17,8 @@ const api = vi.hoisted(() => ({
   setOllamaCloudUsageAutoRefresh: vi.fn(),
   refreshOllamaCloudUsage: vi.fn(),
 }))
+// notifications captures success and error feedback so tests can inspect the user-
+// visible outcome of session mutations and manual usage refresh requests.
 const notifications = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }))
 
 vi.mock('@/api/admin', () => ({ adminAPI: { providers: api } }))
@@ -31,6 +40,9 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// state creates a default Ollama usage state with caller-supplied field replacements.
+// Each invocation returns a new outer object, while nested values supplied through
+// overrides retain their references.
 const state = (overrides: Partial<OllamaCloudUsageState> = {}): OllamaCloudUsageState => ({
   provider_id: 7,
   eligible: true,
@@ -40,6 +52,9 @@ const state = (overrides: Partial<OllamaCloudUsageState> = {}): OllamaCloudUsage
   ...overrides,
 })
 
+// detailedState creates a successful Ollama snapshot containing plan and usage-window
+// observations. The optional plan replaces the displayed plan name, allowing refresh
+// tests to distinguish the initial and updated snapshots.
 const detailedState = (plan = 'max'): OllamaCloudUsageState =>
   state({
     configured: true,
@@ -61,6 +76,9 @@ const detailedState = (plan = 'max'): OllamaCloudUsageState =>
     },
   })
 
+// provider creates the provider fixture with the supplied Ollama usage state. The default
+// creates a fresh base state, while callers may provide a detailed or
+// unavailable-encryption variant for the case.
 const provider = (usage: OllamaCloudUsageState = state()): Provider => ({
   id: 7,
   name: 'ollama',
@@ -95,6 +113,9 @@ describe('OllamaCloudUsageSettings', () => {
     notifications.showError.mockReset()
   })
 
+  // The provider already includes usage state before a browser session is saved. Mounting
+  // must avoid another read, and successful persistence must clear the visible secret and
+  // emit refreshed state.
   it('uses the existing provider state without an immediate duplicate GET', async () => {
     api.saveOllamaCloudUsageSession.mockResolvedValueOnce(state({ configured: true }))
     const wrapper = mount(OllamaCloudUsageSettings, { props: { provider: provider() } })
@@ -112,6 +133,9 @@ describe('OllamaCloudUsageSettings', () => {
     expect(wrapper.emitted('updated')?.at(-1)?.[0]).toMatchObject({ configured: true })
   })
 
+  // The server reports that its persistent encryption key is unavailable for session
+  // storage. Entering a secret must leave save disabled and must never invoke the session
+  // endpoint.
   it('fails closed when the persistent encryption key is unavailable', async () => {
     const wrapper = mount(OllamaCloudUsageSettings, {
       props: { provider: provider(state({ encryption_key_configured: false })) },
@@ -126,6 +150,9 @@ describe('OllamaCloudUsageSettings', () => {
     expect(api.saveOllamaCloudUsageSession).not.toHaveBeenCalled()
   })
 
+  // A configured provider changes its automatic refresh switch in the editor. The
+  // component must invoke the dedicated provider endpoint with the selected boolean value
+  // after that interaction.
   it('updates the provider-level automatic refresh switch through its dedicated endpoint', async () => {
     api.setOllamaCloudUsageAutoRefresh.mockResolvedValueOnce(
       state({ configured: true, auto_refresh_enabled: true }),
@@ -140,6 +167,9 @@ describe('OllamaCloudUsageSettings', () => {
     expect(api.setOllamaCloudUsageAutoRefresh).toHaveBeenCalledWith(7, true)
   })
 
+  // A detailed snapshot includes plan, balance, model counts, and refresh status. The
+  // editor must show those observations and replace the displayed plan after a successful
+  // manual refresh.
   it('keeps plan, balance, model, status, and manual refresh details in the edit settings', async () => {
     api.refreshOllamaCloudUsage.mockResolvedValueOnce(detailedState('pro'))
     const wrapper = mount(OllamaCloudUsageSettings, {
@@ -162,6 +192,9 @@ describe('OllamaCloudUsageSettings', () => {
     expect(notifications.showSuccess).toHaveBeenCalled()
   })
 
+  // A manual refresh fails with a structured rate-limit response from the server. The
+  // editor must display the translated retry interval supplied by that response in error
+  // feedback.
   it('shows the structured manual refresh limit from the edit settings', async () => {
     api.refreshOllamaCloudUsage.mockRejectedValueOnce({
       status: 429,

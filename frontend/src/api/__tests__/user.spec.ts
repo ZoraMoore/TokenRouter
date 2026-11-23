@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+/**
+ * user.spec.ts checks OAuth binding-start URLs against an absolute API base.
+ * LinuxDo and capability-approved WeChat cases protect the encoded return path,
+ * binding intent and selected browser mode included before navigation begins.
+ */
+
 describe('user api oauth binding urls', () => {
   beforeEach(() => {
     vi.resetModules()
@@ -10,6 +16,11 @@ describe('user api oauth binding urls', () => {
     vi.unstubAllEnvs()
   })
 
+  /**
+   * Binding URLs use an absolute API base, encoded return path and explicit
+   * binding intent. LinuxDo and capability-approved WeChat requests select their
+   * bind-start endpoints with the expected parameters.
+   */
   it('builds third-party bind urls against the bind start endpoint', async () => {
     const { buildOAuthBindingStartURL } = await import('@/api/user')
 

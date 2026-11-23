@@ -183,75 +183,127 @@ import {
 import { useOpenAIOAuth } from '@/composables/useOpenAIOAuth'
 import { useGeminiOAuth } from '@/composables/useGeminiOAuth'
 import { useAntigravityOAuth } from '@/composables/useAntigravityOAuth'
-import type { Provider } from '@/types'
+import type { Provider } from '@/api/admin/providers.types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import OAuthAuthorizationFlow from './OAuthAuthorizationFlow.vue'
 
-// Type for exposed OAuthAuthorizationFlow component
-// Note: defineExpose automatically unwraps refs, so we use the unwrapped types
+// ReAuthProviderModal.vue replaces credentials for the provider shown in the shared
+// reauthorization dialog. Platform-specific composables generate URLs and exchange codes,
+// and the embedded flow exposes input drafts to the dialog. Anthropic supports OAuth and
+// setup-token endpoints, while Gemini retains its selected OAuth variant.
+//
+// OpenAI and Anthropic apply credentials through the dedicated credential endpoint.
+// Gemini and Antigravity first update the provider and then clear its error in separate
+// requests, so the second step can fail after credentials are saved. Completion emits
+// success and closes the dialog; requests have no local identity generation guard.
+
+// OAuthFlowExposed describes the unwrapped draft values exposed by the mounted
+// authorization flow.
 interface OAuthFlowExposed {
-  authCode: string
-  oauthState: string
-  projectId: string
-  sessionKey: string
-  inputMethod: AuthInputMethod
+  authCode: string // Entered or extracted authorization code.
+  oauthState: string // Callback state retained for exchange.
+  projectId: string // Optional project identifier draft.
+  sessionKey: string // Cookie authorization input draft.
+  inputMethod: AuthInputMethod // Selected credential input method.
+  // reset clears the flow's credential and project drafts and callback state,
+  // restores its initialInputMethod prop, and closes help. The owning dialog
+  // decides when its authorization lifecycle should discard those entered values.
   reset: () => void
 }
 
+// Props identifies the current provider and parent-controlled visibility of this dialog.
 interface Props {
-  show: boolean
+  show: boolean // Parent-controlled dialog visibility.
+  // Current provider supplied by the caller; pending requests may still complete after
+  // replacement.
   provider: Provider | null
 }
 
+// props exposes caller-owned inputs used by the template and derived state in this
+// component.
 const props = defineProps<Props>()
+// emit publishes typed draft changes and actions to the parent that owns this component.
 const emit = defineEmits<{
-  close: []
+  close: [] // Parent dialog close notification.
+  // Successful reauthorization notification; some branches include the refreshed provider
+  // and others omit it.
   reauthorized: [provider?: Provider]
 }>()
 
+// appStore displays operation feedback through the shared notification area used by the
+// provider administration screens.
 const appStore = useAppStore()
+// t resolves interface labels from the active component locale while reactive consumers
+// update their displayed text.
 const { t } = useI18n()
 
-// OAuth composables
+// claudeOAuth owns Anthropic OAuth and setup-token session state used by this shared
+// reauthorization dialog and its cookie path.
 const claudeOAuth = useProviderOAuth()
+// openaiOAuth owns OpenAI URL generation, state, and credential conversion used when this
+// dialog receives an OpenAI provider.
 const openaiOAuth = useOpenAIOAuth()
+// geminiOAuth owns Gemini authorization state and token conversion while the dialog
+// retains the selected OAuth variant separately.
 const geminiOAuth = useGeminiOAuth()
+// antigravityOAuth owns Antigravity authorization state and token conversion for the
+// shared dialog provider update sequence described below.
 const antigravityOAuth = useAntigravityOAuth()
 
-// Refs
+// oauthFlowRef exposes unwrapped drafts from the mounted input flow; optional access
+// handles times when that child is absent.
 const oauthFlowRef = ref<OAuthFlowExposed | null>(null)
 
-// State
+// addMethod selects Anthropic OAuth or setup-token operations and resets to OAuth
+// whenever this dialog state is cleared.
 const addMethod = ref<AddMethod>('oauth')
+// geminiOAuthType restores the saved supported variant on opening and defaults unknown
+// variants to Code Assist for authorization.
 const geminiOAuthType = ref<'code_assist' | 'google_one' | 'ai_studio'>('code_assist')
 
-// Computed - check platform
+// isOpenAI selects the OpenAI branch from the current provider platform supplied by the
+// parent dialog owner.
 const isOpenAI = computed(() => props.provider?.platform === 'openai')
+// isOpenAILike currently mirrors isOpenAI and selects the same authorization branch
+// throughout this shared dialog implementation.
 const isOpenAILike = computed(() => isOpenAI.value)
+// isGemini selects the Gemini branch from the current provider platform supplied by the
+// parent dialog owner.
 const isGemini = computed(() => props.provider?.platform === 'gemini')
+// isAnthropic selects Anthropic-specific mode restoration and cookie controls from the
+// current provider platform supplied by the caller.
 const isAnthropic = computed(() => props.provider?.platform === 'anthropic')
+// isAntigravity selects the Antigravity authorization branch from the current provider
+// platform supplied by the parent dialog owner.
 const isAntigravity = computed(() => props.provider?.platform === 'antigravity')
 
-// Computed - current OAuth state based on platform
+// currentAuthUrl presents the selected platform composable URL, with the Anthropic flow
+// used for the remaining platform values.
 const currentAuthUrl = computed(() => {
   if (isOpenAILike.value) return openaiOAuth.authUrl.value
   if (isGemini.value) return geminiOAuth.authUrl.value
   if (isAntigravity.value) return antigravityOAuth.authUrl.value
   return claudeOAuth.authUrl.value
 })
+// currentSessionId presents the selected platform authorization session ID needed by the
+// code-exchange action and its enabled state.
 const currentSessionId = computed(() => {
   if (isOpenAILike.value) return openaiOAuth.sessionId.value
   if (isGemini.value) return geminiOAuth.sessionId.value
   if (isAntigravity.value) return antigravityOAuth.sessionId.value
   return claudeOAuth.sessionId.value
 })
+// currentLoading follows the selected platform composable so URL generation and exchange
+// can disable their corresponding dialog controls.
 const currentLoading = computed(() => {
   if (isOpenAILike.value) return openaiOAuth.loading.value
   if (isGemini.value) return geminiOAuth.loading.value
   if (isAntigravity.value) return antigravityOAuth.loading.value
   return claudeOAuth.loading.value
 })
+// currentError presents the selected platform composable failure text beside the shared
+// authorization controls in this dialog.
 const currentError = computed(() => {
   if (isOpenAILike.value) return openaiOAuth.error.value
   if (isGemini.value) return geminiOAuth.error.value
@@ -259,9 +311,9 @@ const currentError = computed(() => {
   return claudeOAuth.error.value
 })
 
-// Computed
+// isManualInputMethod selects code exchange for OpenAI, Gemini, and Antigravity, and
+// otherwise follows the child-selected manual method.
 const isManualInputMethod = computed(() => {
-  // OpenAI/Gemini/Antigravity always use manual input (no cookie auth option)
   return (
     isOpenAILike.value ||
     isGemini.value ||
@@ -270,6 +322,8 @@ const isManualInputMethod = computed(() => {
   )
 })
 
+// canExchangeCode requires nonblank code, an authorization session ID, and an idle
+// platform flow before enabling code exchange.
 const canExchangeCode = computed(() => {
   const authCode = oauthFlowRef.value?.authCode || ''
   const sessionId = currentSessionId.value
@@ -277,12 +331,10 @@ const canExchangeCode = computed(() => {
   return authCode.trim() && sessionId && !loading
 })
 
-// Watchers
 watch(
   () => props.show,
   (newVal) => {
     if (newVal && props.provider) {
-      // Initialize addMethod based on current provider type (Claude only)
       if (
         isAnthropic.value &&
         (props.provider.type === 'oauth' || props.provider.type === 'setup-token')
@@ -304,7 +356,9 @@ watch(
   },
 )
 
-// Methods
+// resetState resets the selected authorization modes and each platform composable draft.
+// It also resets the mounted input flow when present; pending platform requests follow
+// their composable lifecycle behavior.
 const resetState = () => {
   addMethod.value = 'oauth'
   geminiOAuthType.value = 'code_assist'
@@ -315,10 +369,14 @@ const resetState = () => {
   oauthFlowRef.value?.reset()
 }
 
+// handleClose asks the parent to close the shared reauthorization dialog.
 const handleClose = () => {
   emit('close')
 }
 
+// handleGenerateUrl generates an authorization URL using the current provider platform
+// and proxy. Gemini also supplies its OAuth variant, saved tier, and optional Code Assist
+// project draft before the parent displays the result.
 const handleGenerateUrl = async () => {
   if (!props.provider) return
 
@@ -342,6 +400,15 @@ const handleGenerateUrl = async () => {
   }
 }
 
+// handleExchangeCode exchanges the entered authorization code and persists credentials
+// for the current provider. OpenAI, Gemini, and Antigravity require session state, using
+// pasted callback state before the generated value. Anthropic chooses OAuth or
+// setup-token exchange from the draft mode.
+//
+// OpenAI and Anthropic use applyOAuthCredentials to return the updated provider. Gemini
+// and Antigravity perform update followed by clearError as separate requests, so a later
+// failure can leave credentials already saved. Success feedback and close happen after
+// each branch completes its required writes.
 const handleExchangeCode = async () => {
   if (!props.provider) return
 
@@ -349,10 +416,11 @@ const handleExchangeCode = async () => {
   if (!authCode.trim()) return
 
   if (isOpenAILike.value) {
-    // OpenAI OAuth flow
     const oauthClient = openaiOAuth
     const sessionId = oauthClient.sessionId.value
     if (!sessionId) return
+    // Pasted callback state takes precedence over generated state because the entered code
+    // must be exchanged with the state associated with its browser authorization.
     const stateToUse = (oauthFlowRef.value?.oauthState || oauthClient.oauthState.value || '').trim()
     if (!stateToUse) {
       oauthClient.error.value = t('admin.providers.oauth.authFailed')
@@ -369,11 +437,12 @@ const handleExchangeCode = async () => {
     )
     if (!tokenInfo) return
 
-    // 构建新的 OAuth 凭据和可增量合并的提供商 Extra。
     const credentials = oauthClient.buildCredentials(tokenInfo)
     const extra = oauthClient.buildExtraInfo(tokenInfo)
 
     try {
+      // The credential application endpoint receives the exchanged identity and Extra
+      // together before the parent is notified that reauthorization completed successfully.
       const updatedProvider = await adminAPI.providers.applyOAuthCredentials(props.provider.id, {
         type: 'oauth',
         credentials,
@@ -393,6 +462,8 @@ const handleExchangeCode = async () => {
     if (!sessionId) return
 
     const stateFromInput = oauthFlowRef.value?.oauthState || ''
+    // Use callback state when supplied and generated state otherwise, retaining the
+    // session proof needed by the Gemini exchange endpoint.
     const stateToUse = stateFromInput || geminiOAuth.state.value
     if (!stateToUse) return
 
@@ -412,6 +483,8 @@ const handleExchangeCode = async () => {
     const credentials = geminiOAuth.buildCredentials(tokenInfo)
 
     try {
+      // Credential update commits before error clearing in this branch; a failure in
+      // clearError can therefore leave the newly saved credentials in place.
       await adminAPI.providers.update(props.provider.id, {
         type: 'oauth',
         credentials,
@@ -426,11 +499,12 @@ const handleExchangeCode = async () => {
       appStore.showError(geminiOAuth.error.value)
     }
   } else if (isAntigravity.value) {
-    // Antigravity OAuth flow
     const sessionId = antigravityOAuth.sessionId.value
     if (!sessionId) return
 
     const stateFromInput = oauthFlowRef.value?.oauthState || ''
+    // Use callback state when supplied and generated state otherwise, retaining the
+    // session proof needed by the Antigravity exchange endpoint.
     const stateToUse = stateFromInput || antigravityOAuth.state.value
     if (!stateToUse) return
 
@@ -445,6 +519,8 @@ const handleExchangeCode = async () => {
     const credentials = antigravityOAuth.buildCredentials(tokenInfo)
 
     try {
+      // Credential update commits before error clearing in this branch; a failure in
+      // clearError can therefore leave the newly saved credentials in place.
       await adminAPI.providers.update(props.provider.id, {
         type: 'oauth',
         credentials,
@@ -459,7 +535,6 @@ const handleExchangeCode = async () => {
       appStore.showError(antigravityOAuth.error.value)
     }
   } else {
-    // Claude OAuth flow
     const sessionId = claudeOAuth.sessionId.value
     if (!sessionId) return
 
@@ -481,6 +556,8 @@ const handleExchangeCode = async () => {
 
       const extra = claudeOAuth.buildExtraInfo(tokenInfo)
 
+      // The credential application endpoint receives the exchanged identity and Extra
+      // together before the parent is notified that reauthorization completed successfully.
       const updatedProvider = await adminAPI.providers.applyOAuthCredentials(props.provider.id, {
         type: addMethod.value as 'oauth' | 'setup-token',
         credentials: tokenInfo as unknown as Record<string, unknown>,
@@ -500,6 +577,14 @@ const handleExchangeCode = async () => {
   }
 }
 
+// handleCookieAuth exchanges an Anthropic cookie draft and applies its credentials to the
+// current provider. Missing providers and OpenAI skip the request; other platform
+// eligibility is controlled by the template.
+//
+// The exchange endpoint follows the OAuth or setup-token draft mode. Credential
+// persistence follows successful exchange, then emits the updated provider and closes.
+// Errors remain in the Anthropic flow, and finally clears its loading flag even when a
+// write fails.
 const handleCookieAuth = async (sessionKey: string) => {
   if (!props.provider || isOpenAILike.value) return
 
@@ -521,6 +606,8 @@ const handleCookieAuth = async (sessionKey: string) => {
 
     const extra = claudeOAuth.buildExtraInfo(tokenInfo)
 
+    // The credential application endpoint receives the exchanged identity and Extra
+    // together before the parent is notified that reauthorization completed successfully.
     const updatedProvider = await adminAPI.providers.applyOAuthCredentials(props.provider.id, {
       type: addMethod.value as 'oauth' | 'setup-token',
       credentials: tokenInfo as unknown as Record<string, unknown>,

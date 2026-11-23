@@ -1,12 +1,15 @@
-/**
- * Admin TLS Fingerprint Profile API endpoints
- * Handles TLS fingerprint profile CRUD for administrators
- */
-
 import { apiClient } from '../client'
 
 /**
- * TLS fingerprint profile interface
+ * tlsFingerprintProfile.ts maintains administrator TLS profiles and operates the
+ * fingerprint collector. Profile records retain ordered handshake parameters,
+ * while collector sessions supply capture URLs and tokens used to retrieve
+ * captured client fingerprints from their session-specific endpoint.
+ */
+
+/**
+ * TLSFingerprintProfile stores ordered TLS handshake parameters and their
+ * administrator-facing profile identity.
  */
 export interface TLSFingerprintProfile {
   id: number
@@ -47,7 +50,8 @@ export interface CreateProfileRequest {
 }
 
 /**
- * Update profile request
+ * UpdateProfileRequest supplies selected edits to an existing TLS fingerprint
+ * profile's identity or handshake parameters.
  */
 export interface UpdateProfileRequest {
   name?: string
@@ -65,42 +69,58 @@ export interface UpdateProfileRequest {
   extensions?: number[]
 }
 
+/**
+ * TLSFingerprintCollectorStatus reports collector availability, certificate
+ * state and session retention limits for administrator controls.
+ */
 export interface TLSFingerprintCollectorStatus {
-  running: boolean
-  listen_address: string
-  public_base_url: string
-  using_generated_cert: boolean
-  ca_pem?: string
-  session_ttl_seconds: number
-  max_records_per_session: number
-  started_at?: string
-  last_error?: string
+  running: boolean // Worker running flag.
+  listen_address: string // Recorded listen address.
+  public_base_url: string // Public base URL.
+  using_generated_cert: boolean // Using generated cert.
+  ca_pem?: string // Recorded ca pem.
+  session_ttl_seconds: number // Session ttl seconds.
+  max_records_per_session: number // Max records per session.
+  started_at?: string // Operation start timestamp.
+  last_error?: string // Recorded last error.
 }
 
+/**
+ * TLSFingerprintCollectorSession pairs a temporary capture token and expiry with
+ * the URL used to collect a client fingerprint.
+ */
 export interface TLSFingerprintCollectorSession {
-  token: string
-  expires_at: string
-  capture_url: string
-  ca_pem?: string
+  token: string // Opaque operation token.
+  expires_at: string // Recorded expiration timestamp.
+  capture_url: string // Recorded capture url.
+  ca_pem?: string // Recorded ca pem.
 }
 
+/**
+ * TLSFingerprintCaptureRecord records observed client headers, protocol metadata
+ * and the captured TLS profile with YAML output.
+ */
 export interface TLSFingerprintCaptureRecord {
-  id: string
-  captured_at: string
-  client_kind: string
-  request_path: string
-  method: string
-  user_agent: string
-  ja3_raw: string
-  ja3_hash: string
-  negotiated_alpn: string
-  http_proto: string
-  profile: TLSFingerprintProfile
-  yaml: string
-  headers_summary: Record<string, string>
-  stainless_summary: Record<string, string>
+  id: string // Record identifier value.
+  captured_at: string // Recorded captured at.
+  client_kind: string // Recorded client kind.
+  request_path: string // Recorded request path.
+  method: string // HTTP request method.
+  user_agent: string // Recorded user agent.
+  ja3_raw: string // Recorded ja3 raw.
+  ja3_hash: string // Recorded ja3 hash.
+  negotiated_alpn: string // Recorded negotiated alpn.
+  http_proto: string // Recorded http proto.
+  profile: TLSFingerprintProfile // Captured TLS profile.
+  yaml: string // Captured profile YAML.
+  headers_summary: Record<string, string> // Recorded headers summary.
+  stainless_summary: Record<string, string> // Recorded stainless summary.
 }
 
+/**
+ * list retrieves administrator tls fingerprint profiles and returns the server
+ * response data.
+ */
 export async function list(): Promise<TLSFingerprintProfile[]> {
   const { data } = await apiClient.get<TLSFingerprintProfile[]>('/admin/tls-fingerprint-profiles')
   return data
@@ -121,6 +141,10 @@ export async function create(profileData: CreateProfileRequest): Promise<TLSFing
   return data
 }
 
+/**
+ * update updates administrator tls fingerprint profiles and returns the server
+ * response data.
+ */
 export async function update(
   id: number,
   updates: UpdateProfileRequest,
@@ -132,13 +156,22 @@ export async function update(
   return data
 }
 
-export async function deleteProfile(id: number): Promise<{ message: string }> {
-  const { data } = await apiClient.delete<{ message: string }>(
-    `/admin/tls-fingerprint-profiles/${id}`,
-  )
+/**
+ * deleteProfile removes profile and returns the server response data.
+ */
+export async function deleteProfile(id: number): Promise<{
+  message: string // Server-provided result message.
+}> {
+  const { data } = await apiClient.delete<{
+    message: string // Server-provided result message.
+  }>(`/admin/tls-fingerprint-profiles/${id}`)
   return data
 }
 
+/**
+ * collectorStatus retrieves collector status and returns the server response
+ * data.
+ */
 export async function collectorStatus(): Promise<TLSFingerprintCollectorStatus> {
   const { data } = await apiClient.get<TLSFingerprintCollectorStatus>(
     '/admin/tls-fingerprint-profiles/collector/status',
@@ -146,6 +179,9 @@ export async function collectorStatus(): Promise<TLSFingerprintCollectorStatus> 
   return data
 }
 
+/**
+ * startCollector submits start collector and returns the server response data.
+ */
 export async function startCollector(): Promise<TLSFingerprintCollectorStatus> {
   const { data } = await apiClient.post<TLSFingerprintCollectorStatus>(
     '/admin/tls-fingerprint-profiles/collector/start',
@@ -153,6 +189,9 @@ export async function startCollector(): Promise<TLSFingerprintCollectorStatus> {
   return data
 }
 
+/**
+ * stopCollector submits stop collector and returns the server response data.
+ */
 export async function stopCollector(): Promise<TLSFingerprintCollectorStatus> {
   const { data } = await apiClient.post<TLSFingerprintCollectorStatus>(
     '/admin/tls-fingerprint-profiles/collector/stop',
@@ -160,6 +199,10 @@ export async function stopCollector(): Promise<TLSFingerprintCollectorStatus> {
   return data
 }
 
+/**
+ * createCollectorSession submits collector session and returns the server
+ * response data.
+ */
 export async function createCollectorSession(): Promise<TLSFingerprintCollectorSession> {
   const { data } = await apiClient.post<TLSFingerprintCollectorSession>(
     '/admin/tls-fingerprint-profiles/collector/sessions',
@@ -167,6 +210,10 @@ export async function createCollectorSession(): Promise<TLSFingerprintCollectorS
   return data
 }
 
+/**
+ * listCollectorCaptures retrieves collector captures and returns the server
+ * response data.
+ */
 export async function listCollectorCaptures(token: string): Promise<TLSFingerprintCaptureRecord[]> {
   const { data } = await apiClient.get<TLSFingerprintCaptureRecord[]>(
     `/admin/tls-fingerprint-profiles/collector/sessions/${encodeURIComponent(token)}/captures`,
@@ -181,6 +228,10 @@ export async function deleteCollectorSession(token: string): Promise<{ deleted: 
   return data
 }
 
+/**
+ * tlsFingerprintProfileAPI groups TLS fingerprint profiles and collector
+ * sessions for callers using the module's named or default API object.
+ */
 export const tlsFingerprintProfileAPI = {
   list,
   getById,

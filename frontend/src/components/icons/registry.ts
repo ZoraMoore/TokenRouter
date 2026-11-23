@@ -128,7 +128,8 @@ import type { IconDefinition } from './types'
 // Pages and components render Icon.vue with one of these names, so changing the
 // artwork behind a name updates every caller that uses it.
 
-/** icons maps each semantic IconName to the artwork rendered by Icon.vue. */
+// icons maps application names to imported artwork definitions; multiple
+// semantic names can intentionally share one renderer.
 export const icons = {
   play: PlayIcon,
   refresh: RefreshCwIcon,

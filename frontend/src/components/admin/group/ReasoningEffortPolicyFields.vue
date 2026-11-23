@@ -113,7 +113,7 @@
             @remove="(index) => removePair(group.id, group.pairs[index].id)"
           >
             <template #header-extra>
-              <!-- 表头替代逐行标签，让删除按钮与选择框保持同一水平线。 -->
+              <!-- Shared column headings replace per-row labels so remove buttons remain horizontally aligned with their mapping selectors. -->
               <div
                 class="hidden gap-2 pr-11 text-sm font-medium text-primary-900 md:grid md:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)] dark:text-dark-50"
               >
@@ -200,22 +200,40 @@ import {
   validateReasoningEffortMappings,
   type ReasoningEffortMappingErrorCode,
   type ReasoningEffortMappingRow,
-} from '@/views/admin/groupsReasoningEffort'
+} from '@/components/admin/group/groupsReasoningEffort'
 
+// ReasoningEffortPolicyFields.vue edits a group's reasoning ceiling and scoped effort mappings.
+// Mapping groups and pairs retain identifiers used by validation errors, while parent-owned
+// arrays are replaced through update events. Removing a group's final pair also removes that
+// empty group.
+
+// props supplies parent-owned editor values and display controls consumed by the fields below.
 const props = defineProps<{
-  idPrefix: string
-  maxEffort: string
-  overLimit: string
-  mappings: ReasoningEffortMappingRow[]
+  idPrefix: string // field identifier prefix
+  // maxEffort and overLimit are parent-owned ceiling settings. An empty maxEffort means no
+  // ceiling and disables the overLimit selector; its action applies only with a nonempty ceiling.
+  maxEffort: string // configured reasoning ceiling
+  overLimit: string // ceiling excess action
+  mappings: ReasoningEffortMappingRow[] // editable reasoning mappings
 }>()
 
+// emit forwards typed edits and actions to the parent that owns the displayed draft.
 const emit = defineEmits<{
+  // The update events replace the selected ceiling, over-limit action, or complete mapping
+  // draft. The parent publishes those values back through props after accepting the field edit.
   (event: 'update:maxEffort', value: string): void
+  // The update events replace the selected ceiling, over-limit action, or complete mapping
+  // draft. The parent publishes those values back through props after accepting the field edit.
   (event: 'update:overLimit', value: string): void
+  // The update events replace the selected ceiling, over-limit action, or complete mapping
+  // draft. The parent publishes those values back through props after accepting the field edit.
   (event: 'update:mappings', value: ReasoningEffortMappingRow[]): void
 }>()
 
+// t resolves the current locale messages used by labels, validation, and action notifications.
 const { t } = useI18n()
+// showValidation controls error visibility, while the adjacent choice lists translate supported
+// ceiling, over-limit, and scope values.
 const showValidation = ref(false)
 const reasoningEffortOptions = computed(() => reasoningEffortOptionsForPlatform())
 const reasoningEffortMappingOptions = computed(() => reasoningEffortMappingOptionsForPlatform())
@@ -243,22 +261,33 @@ const matchTypeOptions = computed(() => [
     label: t('admin.groups.form.reasoningEffortMatchSuffix'),
   },
 ])
+// validationErrors indexes shared validator results by stable group and pair IDs used by the
+// corresponding mapping fields.
 const validationErrors = computed(() => validateReasoningEffortMappings(props.mappings))
 
+// asString converts selector values to text for the reasoning draft. Null becomes an empty
+// string so clearing a selector follows the same path as an empty textual input.
 const asString = (value: string | number | boolean | null): string =>
   value == null ? '' : String(value)
 
+// groupErrors returns validation messages keyed by the selected mapping group identifier.
 const groupErrors = (id: string) => validationErrors.value[id] ?? {}
+// pairErrors returns validation messages keyed by the selected mapping pair identifier.
 const pairErrors = (id: string) => validationErrors.value[id] ?? {}
 
+// updateMaxEffort emits the selected reasoning ceiling as a draft string.
 const updateMaxEffort = (value: string | number | boolean | null) => {
   emit('update:maxEffort', asString(value))
 }
 
+// updateOverLimit normalizes the over-limit action before emitting its selected value.
 const updateOverLimit = (value: string | number | boolean | null) => {
   emit('update:overLimit', normalizeReasoningEffortOverLimit(asString(value)))
 }
 
+// updateGroup replaces the matching group's model or matching mode. Matching modes pass through
+// the shared normalizer, and unaffected group objects retain their identity in the emitted
+// array.
 const updateGroup = (
   id: string,
   field: 'match_type' | 'model',
@@ -272,11 +301,13 @@ const updateGroup = (
   )
 }
 
+// onModelInput forwards the input value to the matching reasoning group draft.
 const onModelInput = (id: string, event: Event) => {
   const target = event.target as HTMLInputElement | null
   updateGroup(id, 'model', target?.value ?? '')
 }
 
+// updatePair replaces one source or destination effort in the matching group.
 const updatePair = (
   groupId: string,
   pairId: string,
@@ -298,10 +329,12 @@ const updatePair = (
   )
 }
 
+// addGroup emits the mapping list with a fresh blank group appended.
 const addGroup = () => {
   emit('update:mappings', [...props.mappings, createReasoningEffortMappingRow()])
 }
 
+// removeGroup emits the mapping list after excluding the identified group.
 const removeGroup = (id: string) => {
   emit(
     'update:mappings',
@@ -309,6 +342,7 @@ const removeGroup = (id: string) => {
   )
 }
 
+// addPair appends a fresh blank effort pair to the identified group.
 const addPair = (groupId: string) => {
   emit(
     'update:mappings',
@@ -320,6 +354,8 @@ const addPair = (groupId: string) => {
   )
 }
 
+// removePair excludes the identified pair from its mapping group. When that removal leaves the
+// group empty, the group is also omitted from the emitted parent-owned list.
 const removePair = (groupId: string, pairId: string) => {
   emit(
     'update:mappings',
@@ -331,14 +367,18 @@ const removePair = (groupId: string, pairId: string) => {
   )
 }
 
+// mappingErrorText resolves a mapping validation code to its translated message. Missing error
+// codes return empty text so unaffected fields render no validation message in the editor.
 const mappingErrorText = (code: ReasoningEffortMappingErrorCode | undefined): string =>
   code ? t(`admin.groups.form.${code}`) : ''
 
+// validate exposes mapping errors and reports whether the current draft is valid.
 const validate = (): boolean => {
   showValidation.value = true
   return Object.keys(validationErrors.value).length === 0
 }
 
+// resetValidation hides mapping errors until the next explicit validation attempt.
 const resetValidation = () => {
   showValidation.value = false
 }

@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+/**
+ * { get, post } provide the controlled request fixtures used by admin.providers
+ * tests to inspect their observable results.
+ */
 const { get, post } = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
@@ -23,6 +27,13 @@ import {
   queryUpstreamUsage,
   syncFromCrs,
 } from '@/api/admin/providers'
+
+/**
+ * admin.providers.spec.ts checks provider diagnostic, synchronization, reset and
+ * upstream-usage requests. Mocked methods expose submitted payloads and
+ * timeouts, allowing the cases to distinguish omitted optional selection from a
+ * chosen group or reset credit.
+ */
 
 describe('admin providers API', () => {
   beforeEach(() => {
@@ -77,6 +88,11 @@ describe('admin providers API', () => {
     })
   })
 
+  /**
+   * A scheduler score preview receives a prepared request scenario. The wrapper
+   * forwards that exact payload to the provider preview endpoint, protecting the
+   * client's request field selection.
+   */
   it('sends only the safe score-preview context fields', async () => {
     const payload = {
       group_id: 9,
@@ -94,6 +110,11 @@ describe('admin providers API', () => {
     )
   })
 
+  /**
+   * CRS synchronization receives selected provider IDs and connection settings.
+   * The request forwards them with a three-minute timeout and returns the batch
+   * outcome unchanged.
+   */
   it('uses a dedicated 180 second timeout for CRS synchronization', async () => {
     const payload = {
       base_url: 'https://crs.example.com',
@@ -148,6 +169,11 @@ describe('admin providers API', () => {
     expect(result).toEqual(response)
   })
 
+  /**
+   * A Codex reset call omits a selected credit identifier. The outgoing payload
+   * is empty, allowing the upstream selection path while retaining the returned
+   * reset result.
+   */
   it('Codex 重置没有明细选择时省略 credit_id', async () => {
     const response = {
       code: 'reset',
@@ -162,6 +188,11 @@ describe('admin providers API', () => {
     expect(result).toEqual(response)
   })
 
+  /**
+   * Single and batch upstream usage queries are exercised together. Their
+   * dedicated POST routes, provider-ID body and sixty-five-second request
+   * budgets match the expected requests.
+   */
   it('使用固定的 API Key 上游用量查询端点和批量请求体', async () => {
     const single = { provider_id: 42, adapter: 'sub2api', observed_at: '2026-08-20T00:00:00Z' }
     const batch = { usage: { '42': single }, errors: {} }

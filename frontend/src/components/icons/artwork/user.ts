@@ -1,7 +1,14 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/user.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// user.ts renders a user silhouette with separate head and shoulder drawing
+// effects. The head grows while its circle draws, and the shoulder path begins
+// after a short delay so the outline appears in two stages from one target.
+
+// PATH_VARIANT draws the shoulders with a changing path offset, while
+// CIRCLE_VARIANT grows the head as its circular stroke becomes fully drawn.
 const PATH_VARIANT: Variants = {
   normal: { pathLength: 1, opacity: 1, pathOffset: 0 },
   animate: {
@@ -24,6 +31,8 @@ const CIRCLE_VARIANT: Variants = {
   },
 }
 
+// icon binds the user SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'user',
   normal: 'normal',

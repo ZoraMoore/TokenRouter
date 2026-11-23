@@ -11,32 +11,47 @@ import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 import { formatDateTime, formatTokens } from '@/utils/format'
 import { formatTimingMs } from '@/utils/requestTiming'
 import type { IconName } from '@/components/icons/registry'
-import type { UsageLogTiming } from '@/types'
+import type { UsageLogTiming } from '@/api/usage.types'
 import type { RequestAlias, RequestDetail } from '@/api/requests'
 
-// RequestDetailCard.vue presents one request with its timing, attempts, usage,
-// errors and related identifiers. Timing lists the request's failure stages and
-// each usage row's performance as separate timelines on one scale, because
-// usage owns its performance while failure diagnostics belong to the request.
+// RequestDetailCard.vue presents one request with its failure timings, upstream attempts,
+// usage records, errors, and identifiers. Failure diagnostics and each usage performance
+// record retain separate timelines on the request scale because their observations belong
+// to different work.
 //
-// Each attempt shows the identifiers it owns: the upstream request ID with the
-// header it came from and any response ID recorded for the same provider and
-// attempt number. The related identifiers section lists only the remaining
-// aliases, so an ID appears once and an alias whose attempt is missing from
-// the attempt list keeps its provider and attempt ownership.
+// Identifier placement follows provider and attempt ownership. Classified response and
+// upstream-request aliases appear beneath their matching attempt, while unmatched aliases
+// retain their source and ownership in the related list. Historical unclassified upstream
+// aliases use a narrower value comparison when their attempt is absent. Equal identifier
+// strings from different providers or attempts remain distinct list identities.
 
+// props supplies the request detail record whose nested collections drive the card sections
+// and timing views.
 const props = defineProps<{
-  item: RequestDetail
+  item: RequestDetail // request detail response record
 }>()
+// emit asks the page to open the administrator error detail matching a clicked error
+// reference.
 const emit = defineEmits<{
+  // openError identifies the clicked error record for the page-owned administrator detail
+  // dialog.
   (event: 'openError', id: number): void
 }>()
 
+// Translation and balance formatting supply request labels and six-decimal user charge
+// amounts throughout this detail card.
 const { t } = useI18n()
 const { formatBalanceAmount } = useBalanceDisplay()
 
-// 请求状态和上游尝试结果共用一组徽章样式。
-const STATE_STYLES: Record<string, { badge: string; icon: IconName }> = {
+// STATE_STYLES shares status badge and icon choices between overall request state and
+// individual attempt outcomes.
+const STATE_STYLES: Record<
+  string,
+  {
+    badge: string // state badge CSS classes
+    icon: IconName // state icon registry name
+  }
+> = {
   completed: { badge: 'badge-success', icon: 'checkCircle' },
   usage_unknown: { badge: 'badge-warning', icon: 'questionCircle' },
   usage_recorded: { badge: 'badge-primary', icon: 'checkCircle' },
@@ -45,11 +60,17 @@ const STATE_STYLES: Record<string, { badge: string; icon: IconName }> = {
   running: { badge: 'badge-warning', icon: 'clock' },
 }
 
+// stateStyle selects the recorded state's badge and icon pair. Missing or unknown states
+// use a neutral question badge so incomplete historical records still have a visible status
+// indicator.
 const stateStyle = (state?: string) =>
   STATE_STYLES[state || ''] ?? { badge: 'badge-gray', icon: 'questionCircle' as IconName }
+// stateLabel translates a recorded state and uses its raw value when translation is
+// unavailable. An absent state renders a dash for requests that lack this observation.
 const stateLabel = (state?: string) => (state ? t(`requests.states.${state}`, state) : '-')
 
-// 状态码按 2xx、4xx、5xx 着色。
+// statusClass colors HTTP failures by server and client status families. Missing or zero
+// codes use gray, codes below 400 use green, and 400 or higher use warning or error colors.
 function statusClass(code?: number) {
   if (!code) return 'text-gray-500 dark:text-dark-300'
   if (code >= 500) return 'text-red-600 dark:text-red-400'
@@ -57,31 +78,46 @@ function statusClass(code?: number) {
   return 'text-emerald-600 dark:text-emerald-400'
 }
 
+// errorText translates the request error code, retains unknown codes verbatim, and returns
+// empty text when no code exists.
 const errorText = computed(() => {
   const code = props.item.error_code
   return code ? t(`requests.errorCodes.${code}`, code) : ''
 })
 
+// phaseLabel translates the failure phase for request error details. When the locale
+// has no matching entry, callers receive the recorded phase unchanged so the
+// detail label still identifies the observed failure stage.
 const phaseLabel = (phase: string) => t(`requests.errorPhases.${phase}`, phase)
+// aliasLabel translates an identifier category for the request alias list. When the
+// locale has no matching entry, callers receive the recorded kind unchanged so
+// the display still identifies that alias category.
 const aliasLabel = (kind: string) => t(`requests.aliasKinds.${kind}`, kind)
+// formatCost formats a request usage charge to six decimal places in balance units.
 const formatCost = (value: number) => formatBalanceAmount(value, { fractionDigits: 6 })
 
+// Optional request collections become empty display arrays so each section can consistently
+// render or hide its own rows.
 const usageRows = computed(() => props.item.usage ?? [])
 const errorRows = computed(() => props.item.errors ?? [])
 const aliasRows = computed(() => props.item.aliases ?? [])
 const attemptRows = computed(() => props.item.attempts ?? [])
 
-// Timeline pairs one timing record with the caption shown when several exist.
+// Timeline pairs one timing observation record with its stable identity and caption.
 interface Timeline {
-  key: string // Stable list key.
-  label: string // Failure timing title or the usage row's model and attempt.
-  timing: UsageLogTiming // Ingress-relative observations to draw.
+  key: string // stable timing row identity
+  label: string // failure or usage caption
+  timing: UsageLogTiming // ingress-relative timing observation map
 }
 
-// timelines collects the request's failure stages and every usage row's
-// performance. Captions appear only when a request carries more than one; a
-// lone failure timeline titles the section, while a lone usage timeline keeps
-// the generic title because its usage row already names the model and attempt.
+// timelines collects failure observations and each usage record into separately identified
+// timing rows. Missing failure maps and usage records without timings contribute no row,
+// while usage captions retain model and attempt attribution.
+//
+// Usage timing values are copied with their stream mode so the shared timeline can apply
+// the correct event visibility rules. Failure and performance observations remain distinct
+// even when they belong to one request, and section captions depend on how many resulting
+// timelines are present.
 const timelines = computed<Timeline[]>(() => {
   const list: Timeline[] = []
   const failure = props.item.failure_timings
@@ -101,20 +137,25 @@ const timelines = computed<Timeline[]>(() => {
   }
   return list
 })
-// timingTitle names the timing section after its only timeline when that is the failure record.
+// timingTitle uses the failure label for a lone failure timeline and the generic timing
+// heading for every other collection.
 const timingTitle = computed(() => {
   const [only] = timelines.value
   return timelines.value.length === 1 && only.key === 'failure' ? only.label : t('requests.timings')
 })
 
-// aliasKey retains separate rows when providers, attempts, or sources share an identifier.
+// aliasKey serializes kind, value, source, attempt, and provider into a list key. Equal
+// identifier text can therefore remain separately rendered when its ownership or provenance
+// differs.
 const aliasKey = (alias: RequestAlias) =>
   JSON.stringify([alias.kind, alias.value, alias.source, alias.attempt_number, alias.provider_id])
 
-// Attempt is one upstream attempt entry of the request detail.
+// Attempt represents one optional upstream attempt entry in the request detail.
 type Attempt = NonNullable<RequestDetail['attempts']>[number]
 
-// attemptResponses returns response-object identifiers with matching provider and attempt ownership.
+// attemptResponses selects response identifiers whose provider and attempt both match the
+// supplied attempt. This joint check keeps equal attempt numbers from assigning another
+// provider's response identifier to the row.
 const attemptResponses = (attempt: Attempt) =>
   aliasRows.value.filter(
     (alias) =>
@@ -123,9 +164,14 @@ const attemptResponses = (attempt: Attempt) =>
       alias.provider_id === attempt.provider_id,
   )
 
-// shownByAttempt reports whether an attempt row already displays the alias.
-// Classified identifiers match by provider and attempt number; historical
-// unclassified upstream aliases carry no owner and match by value instead.
+// shownByAttempt reports whether an alias already appears inside an upstream attempt.
+// Classified response and upstream-request aliases require matching provider and attempt
+// identities, and upstream-request aliases also match the displayed value.
+//
+// Historical upstream aliases have no classified ownership, so an alias with no attempt
+// number can match an attempt by its upstream request value. Other aliases remain in the
+// related list. This division keeps unmatched diagnostic identifiers visible while removing
+// rows already represented in an attempt section.
 function shownByAttempt(alias: RequestAlias) {
   return attemptRows.value.some((attempt) => {
     if (alias.kind === 'upstream')
@@ -138,13 +184,17 @@ function shownByAttempt(alias: RequestAlias) {
     )
   })
 }
-// listedAliases holds the identifiers left for the related identifiers section.
+// listedAliases retains aliases that no attempt section already represents, keeping
+// unmatched provenance visible in the related list.
 const listedAliases = computed(() => aliasRows.value.filter((alias) => !shownByAttempt(alias)))
 
-// Identifier kinds whose origin matters enough to say so when it is unknown.
+// SOURCE_KINDS identifies alias categories whose unknown origin receives an explicit
+// source-unrecorded label in the related list.
 const SOURCE_KINDS = new Set(['caller', 'upstream', 'upstream_request', 'response'])
 
-// aliasMeta describes where an identifier came from and which attempt owns it.
+// aliasMeta joins recorded source, provider, and attempt annotations for an identifier.
+// Source-sensitive kinds with no source receive an unknown-origin label, while missing
+// ownership fields contribute no text.
 function aliasMeta(alias: RequestAlias) {
   const parts: string[] = []
   if (alias.source) parts.push(t('requests.via', { source: alias.source }))
@@ -155,7 +205,8 @@ function aliasMeta(alias: RequestAlias) {
   return parts.join(' · ')
 }
 
-// attemptHasDetails reports whether an attempt needs the detail list under its summary line.
+// attemptHasDetails reports whether upstream identity, reason, stage, or matching response
+// aliases require an expanded attempt detail list.
 const attemptHasDetails = (attempt: Attempt) =>
   Boolean(
     attempt.upstream_request_id ||
@@ -167,7 +218,7 @@ const attemptHasDetails = (attempt: Attempt) =>
 
 <template>
   <article class="card overflow-hidden">
-    <!-- 头部：状态、端点和请求 ID -->
+    <!-- Request state, endpoint, and identifier -->
     <header class="space-y-4 border-b border-gray-100 px-6 py-4 dark:border-dark-700">
       <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div class="flex min-w-0 flex-wrap items-center gap-2">
@@ -198,7 +249,7 @@ const attemptHasDetails = (attempt: Attempt) =>
       </div>
     </header>
 
-    <!-- 概要：开始时间、耗时、状态码和模型 -->
+    <!-- Start time, duration, HTTP status, and model -->
     <dl class="grid grid-cols-2 gap-4 px-6 py-4 md:grid-cols-4">
       <div>
         <dt class="text-xs text-gray-500 dark:text-dark-400">{{
@@ -237,7 +288,7 @@ const attemptHasDetails = (attempt: Attempt) =>
     <div
       class="divide-y divide-gray-100 border-t border-gray-100 dark:divide-dark-700 dark:border-dark-700"
     >
-      <!-- 发起请求和平台 -->
+      <!-- Originating request and platform -->
       <div
         v-if="item.parent_request_id || item.platform"
         class="flex flex-wrap items-center gap-x-8 gap-y-2 px-6 py-3 text-sm"
@@ -451,7 +502,7 @@ const attemptHasDetails = (attempt: Attempt) =>
         </ul>
       </section>
 
-      <!-- 错误记录，点击打开错误详情 -->
+      <!-- Error references open the administrator detail view. -->
       <section v-if="errorRows.length" class="px-6 py-5">
         <h3 class="mb-3 text-sm font-semibold text-gray-900 dark:text-dark-50">{{
           t('requests.errors')

@@ -1,4 +1,3 @@
-// 检查创作台模型候选查询和管理员设置提交的请求格式。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AxiosInstance, InternalAxiosRequestConfig } from 'axios'
 
@@ -9,6 +8,18 @@ import {
   updateSettings,
 } from '@/api/admin/settings'
 
+/**
+ * settings.creativeModelSettings.spec.ts checks administrator Creative Studio
+ * configuration requests through an Axios adapter. Cases inspect model candidate
+ * capabilities, worker-pool snapshots and the group-model operation lists
+ * submitted in the settings update body.
+ * The save assertion inspects the serialized JSON body.
+ */
+
+/**
+ * jsonResponse wraps supplied data in a successful Axios adapter envelope for
+ * API tests.
+ */
 function jsonResponse(data: unknown) {
   return {
     status: 200,
@@ -31,6 +42,11 @@ describe('creative model settings API', () => {
     vi.restoreAllMocks()
   })
 
+  /**
+   * Administrator model candidates contain group, platform and operation
+   * capabilities. The candidate GET returns those fields unchanged for the
+   * settings selector to use.
+   */
   it('读取管理员候选并保留候选能力字段', async () => {
     const candidates = [
       {
@@ -49,6 +65,11 @@ describe('creative model settings API', () => {
     expect(config.url).toBe('/admin/settings/creative-model-candidates')
   })
 
+  /**
+   * The Creative Studio worker endpoint returns the pool's running state and
+   * total and busy worker counts. The wrapper uses the dedicated status GET and
+   * returns the snapshot intact.
+   */
   it('读取创作台 worker 池状态快照', async () => {
     const status = { running: true, worker_count: 128, busy_workers: 60 }
     adapter.mockResolvedValue(jsonResponse(status))
@@ -59,6 +80,11 @@ describe('creative model settings API', () => {
     expect(config.url).toBe('/admin/settings/creative-worker-status')
   })
 
+  /**
+   * Creative model settings include a group-model pair and its allowed
+   * operations. The shared client sends those fields in the settings PUT body
+   * and returns the response.
+   */
   it('保存创作台模型配置字段', async () => {
     const settings = {
       creative_model_settings: [

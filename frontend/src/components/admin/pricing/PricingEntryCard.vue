@@ -1,5 +1,5 @@
 <template>
-  <!-- 跨页校验定位价格字段时，先展开条目以便聚焦并显示错误。 -->
+  <!-- Reveal the card before field validation requests focus so the targeted price input and its error can be displayed. -->
   <div
     class="rounded-surface border border-gray-200 bg-gray-50 p-3 dark:border-dark-600 dark:bg-dark-800"
     @form-field-reveal="collapsed = false"
@@ -21,7 +21,7 @@
 
       <!-- Summary: model tags + billing badge -->
       <div v-if="collapsed" class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-        <!-- Compact model tags (show first 3) -->
+        <!-- Show three model tags and summarize remaining models by count to keep the collapsed card header compact. -->
         <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1">
           <span
             v-for="(m, i) in entry.models.slice(0, 3)"
@@ -105,12 +105,12 @@
         </span>
       </div>
 
-      <!-- Expanded: show the label "Pricing Entry" or similar -->
+      <!-- The expanded header displays the translated price-entry label. -->
       <div v-else class="flex-1 text-xs font-medium text-gray-500 dark:text-gray-400">
         {{ t('admin.pricing.form.pricingEntry', '定价配置') }}
       </div>
 
-      <!-- Remove button (always visible, stop propagation) -->
+      <!-- The removable card stops click propagation on deletion so the action does not also toggle its collapsed state. -->
       <button
         v-if="removable"
         type="button"
@@ -121,7 +121,7 @@
       </button>
     </div>
 
-    <!-- 折叠保留输入组件，校验定位可通过 form-field-reveal 立即展开。 -->
+    <!-- Collapsing retains mounted inputs, and form-field-reveal expands the card before validation attempts to focus an invalid field. -->
     <Collapse :open="!collapsed">
       <div>
         <!-- Header: Models + Billing Mode -->
@@ -355,7 +355,7 @@
             </div>
           </div>
 
-          <!-- 分组和共享价格配置使用相同的上下文区间编辑器。 -->
+          <!-- Group and shared price configurations use the same context interval editor. -->
           <RuleListEditor
             class="mt-3"
             :items="entry.intervals || []"
@@ -423,9 +423,9 @@
           </RuleListEditor>
         </div>
 
-        <!-- 图片或视频计费模式。 -->
+        <!-- Image and video pricing fields. -->
         <div v-else-if="entry.billing_mode === 'image' || entry.billing_mode === 'video'">
-          <!-- Default image price (per-request, same as per_request mode) -->
+          <!-- The default media amount uses USD per second for video and USD per image for image billing. -->
           <label class="mt-3 block text-xs font-medium text-gray-500 dark:text-gray-400">
             {{
               entry.billing_mode === 'video'
@@ -448,7 +448,7 @@
             />
           </div>
 
-          <!-- Image tiers -->
+          <!-- Resolution-based image and video tiers. -->
           <RuleListEditor
             class="mt-3"
             :items="entry.intervals || []"
@@ -491,17 +491,35 @@ import { perTokenToMTok, getPlatformTagClass } from './types'
 import type { BillingMode } from '@/api/admin/pricing'
 import pricingAPI from '@/api/admin/pricing'
 
+// PricingEntryCard.vue edits one model pricing entry and its optional intervals and schedules.
+// Parent-owned entries are published through update events, with card collapse state retained
+// locally. Clearing fields keeps null distinct from a configured free price, and service-tier
+// controls can display a legacy free Fast setting.
+//
+// Changing billing mode resets intervals and clears tier multipliers and scheduled periods
+// when leaving token billing. Interval edits retain row objects so input focus survives parent
+// updates. Adding models can fetch a default quote when the inspected token-price fields are
+// empty; the result fills converted prices and query failures leave manual editing available.
+
+// t resolves the current locale messages used by labels, validation, and action notifications.
 const { t } = useI18n()
 
+// props supplies parent-owned editor values and display controls consumed by the fields below.
 const props = withDefaults(
   defineProps<{
-    removable?: boolean
+    removable?: boolean // card removal enabled
+    // entry is the parent-owned card draft. Scalar updates emit a copied entry, while interval
+    // edits retain and mutate the existing row object.
     entry: PricingFormEntry
-    platform?: string
+    platform?: string // provider platform identifier
+    // showFastModeMultiplier exposes the legacy Fast field for token billing. The default is
+    // false when the parent omits this control option.
     showFastModeMultiplier?: boolean
+    // hideTokenIntervals suppresses the token interval editor when true. Existing interval data
+    // remains in the draft until another operation changes it.
     hideTokenIntervals?: boolean
-    enableTimePricing?: boolean
-    enableTierMultipliers?: boolean
+    enableTimePricing?: boolean // schedule editor enabled
+    enableTierMultipliers?: boolean // tier multiplier controls enabled
   }>(),
   {
     removable: true,
@@ -512,14 +530,20 @@ const props = withDefaults(
   },
 )
 
+// emit forwards typed edits and actions to the parent that owns the displayed draft.
 const emit = defineEmits<{
-  update: [entry: PricingFormEntry]
-  remove: []
+  update: [
+    entry: PricingFormEntry, // replacement price draft
+  ] // replacement edited row value
+  remove: [] // remove selected row
 }>()
 
-// Collapse state: entries with existing models default to collapsed
+// collapsed starts closed for entries with model tags and remains local so parent field updates
+// retain the card state.
 const collapsed = ref(props.entry.models.length > 0)
 
+// billingModeOptions and billingModeLabel describe the supported billing modes shown in the
+// selector and collapsed price-card header.
 const billingModeOptions = computed(() => [
   { value: 'token', label: 'Token' },
   { value: 'per_request', label: t('admin.pricing.billingMode.perRequest', '按次') },
@@ -532,13 +556,16 @@ const billingModeLabel = computed(() => {
   return opt ? opt.label : props.entry.billing_mode
 })
 
+// maxReasoningEffortMultiplierPlaceholder selects the Fable 5.1 default hint when any model
+// pattern matches that configured family expression.
 const maxReasoningEffortMultiplierPlaceholder = computed(() =>
   props.entry.models.some((model) => /fable(?:-5-1|-5\.1|5\.1|51)(?!\d)/i.test(model))
     ? t('admin.pricing.form.fable51DefaultMaxReasoningMultiplier', '默认 3')
     : t('admin.pricing.form.multiplierPlaceholder', '沿用默认'),
 )
 
-// 旧 Fast 倍率允许零值，未编辑时保留旧字段；用户修改后统一写新版正数倍率。
+// effectiveFastMultiplier prefers the current Fast field, while preservingLegacyFreeFast marks
+// a legacy zero that remains visible until edited.
 const effectiveFastMultiplier = computed(
   () => props.entry.fast_multiplier ?? props.entry.fast_mode_multiplier,
 )
@@ -546,6 +573,8 @@ const preservingLegacyFreeFast = computed(
   () => props.entry.fast_multiplier == null && props.entry.fast_mode_multiplier === 0,
 )
 
+// emitField updates one price input in a copied entry. Empty input becomes null, and editing
+// the current Fast multiplier clears the legacy Fast field so the new field takes precedence.
 function emitField(field: keyof PricingFormEntry, value: string) {
   emit('update', {
     ...props.entry,
@@ -554,7 +583,9 @@ function emitField(field: keyof PricingFormEntry, value: string) {
   })
 }
 
-// 服务层级倍率适用于 token 计费，切换模式时清除隐藏字段。
+// onBillingModeUpdate publishes the selected billing mode and resets its interval rows. Leaving
+// token mode also clears service-tier multipliers and schedule periods, because those hidden
+// fields apply to token billing.
 function onBillingModeUpdate(billingMode: BillingMode) {
   emit('update', {
     ...props.entry,
@@ -572,6 +603,7 @@ function onBillingModeUpdate(billingMode: BillingMode) {
   })
 }
 
+// addInterval appends an empty token or per-request row with its next sort position.
 function addInterval() {
   const intervals = [...(props.entry.intervals || [])]
   intervals.push({
@@ -593,6 +625,9 @@ function addInterval() {
   emit('update', { ...props.entry, intervals })
 }
 
+// addMediaTier appends a media interval with a suggested resolution label. Video and image
+// modes use separate label sequences; rows beyond the suggestions begin with an empty label for
+// manual entry.
 function addMediaTier() {
   const intervals = [...(props.entry.intervals || [])]
   const labels =
@@ -616,28 +651,46 @@ function addMediaTier() {
   emit('update', { ...props.entry, intervals })
 }
 
+// updateInterval applies edited fields to the parent-owned interval row and emits a copied
+// entry with a copied interval array. Callers supply an existing interval index and return the
+// emitted entry through props. Object.assign retains the edited child object, and the copied
+// array also retains the other interval objects. RuleListEditor uses these identities as display
+// keys, so the parent round trip keeps interval inputs mounted and preserves the active input
+// while its field values change.
 function updateInterval(idx: number, updated: IntervalFormEntry) {
   const intervals = [...(props.entry.intervals || [])]
-  // 原地更新行字段，输入框继续使用同一行对象。
+  // Keep the existing interval row object when publishing its copied list so the mounted input
+  // continues editing the same row.
   Object.assign(intervals[idx], updated)
   emit('update', { ...props.entry, intervals })
 }
 
+// removeInterval emits a copied interval list with the indexed row removed.
 function removeInterval(idx: number) {
   const intervals = [...(props.entry.intervals || [])]
   intervals.splice(idx, 1)
   emit('update', { ...props.entry, intervals })
 }
 
+// onModelsUpdate publishes model tags and optionally fills their first added model's default
+// token prices. Existing values in the five inspected token-price fields suppress lookup, and a
+// missing quote leaves the current entry available for manual editing. Quote amounts are
+// converted to the form's million-token units.
+//
+// The request is not canceled or checked against a later model edit. Its successful response
+// merges with the current entry and restores the model array passed to this invocation; lookup
+// failures are consumed.
 async function onModelsUpdate(newModels: string[]) {
   const oldModels = props.entry.models
   emit('update', { ...props.entry, models: newModels })
 
-  // 只在新增模型且当前无价格时自动填充
+  // A newly added model can supply initial prices when the card has no configured values in the
+  // inspected token fields.
   const addedModels = newModels.filter((m) => !oldModels.includes(m))
   if (addedModels.length === 0) return
 
-  // 检查是否所有价格字段都为空
+  // Inspect the five token amount fields that guard automatic catalog price filling for this
+  // card.
   const e = props.entry
   const hasPrice =
     e.input_price != null ||
@@ -647,7 +700,8 @@ async function onModelsUpdate(newModels: string[]) {
     e.cache_read_price != null
   if (hasPrice) return
 
-  // 查询第一个新增模型的默认价格
+  // Use the first newly added model as the catalog reference for the initial token price
+  // values.
   try {
     const result = await pricingAPI.getModelDefaultPricing(addedModels[0])
     if (result.found) {
@@ -663,7 +717,8 @@ async function onModelsUpdate(newModels: string[]) {
       })
     }
   } catch {
-    // 查询失败不影响用户操作
+    // Catalog lookup is optional; keeping the draft after failure lets administrators continue
+    // entering the model and prices manually.
   }
 }
 </script>

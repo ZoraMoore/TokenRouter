@@ -15,15 +15,37 @@ import Select from '@/components/common/Select.vue'
 import { useAppStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
+// OpsSystemLogTable.vue queries retained system logs, reports sink health, and
+// edits runtime logging settings. Log filters keep text inputs until request
+// construction converts dates and numeric identifiers. A request-ID list query
+// drops time limits so correlation can find retained records beyond the selected
+// window.
+//
+// Cleanup builds its own filter payload and waits for confirmation before
+// deleting matching records, then reloads the first page and sink health.
+// Runtime updates copy the server response back into the editable settings.
+// Reset uses the server startup configuration. Query, health, and configuration
+// failures have separate handling so an unavailable health read can retain its
+// last displayed counters.
+
+// Application notifications and translation provide feedback for log reads,
+// runtime configuration changes, and confirmed cleanup requests.
 const appStore = useAppStore()
 const { t } = useI18n()
 
-// 系统日志在宽度小于 1024px 时使用卡片视图。
+// isDesktopViewport applies the common table breakpoint to choose desktop log
+// rows or compact cards.
 const isDesktopViewport = useMediaQuery(TABLE_DESKTOP_MEDIA_QUERY)
 
+// props supplies an optional starting platform filter and the dashboard refresh
+// token observed by the log table.
 const props = withDefaults(
   defineProps<{
+    // platformFilter supplies the execution-platform constraint; an empty or
+    // omitted value leaves platform selection unrestricted.
     platformFilter?: string
+    // refreshToken is a parent-owned change signal; observed changes request
+    // another read rather than encoding a timestamp or interval.
     refreshToken?: number
   }>(),
   {
@@ -32,12 +54,16 @@ const props = withDefaults(
   },
 )
 
+// Log page state records retrieval progress, visible records, total matches, and
+// one-based pagination for the applied filters.
 const loading = ref(false)
 const logs = ref<OpsSystemLog[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
 
+// health retains the last sink counters so periodic health failures do not erase
+// the observed queue and write statistics.
 const health = ref<OpsSystemLogSinkHealth>({
   queue_depth: 0,
   queue_capacity: 0,
@@ -47,6 +73,8 @@ const health = ref<OpsSystemLogSinkHealth>({
   avg_write_delay_ms: 0,
 })
 
+// Runtime logging state separates retrieval and mutation progress from the
+// editable configuration returned by the Ops API.
 const runtimeLoading = ref(false)
 const runtimeSaving = ref(false)
 const runtimeConfig = reactive<OpsRuntimeLogConfig>({
@@ -59,6 +87,8 @@ const runtimeConfig = reactive<OpsRuntimeLogConfig>({
   retention_days: 30,
 })
 
+// filters keeps editable text values until query construction converts dates and
+// IDs; empty text omits optional predicates.
 const filters = reactive({
   time_range: '1h' as '5m' | '30m' | '1h' | '6h' | '24h' | '7d' | '30d',
   start_time: '',
@@ -75,6 +105,8 @@ const filters = reactive({
   q: '',
 })
 
+// Selector catalogs retain the supported logging levels, stacktrace modes, and
+// relative query windows sent to Ops endpoints.
 const runtimeLevelOptions = [
   { value: 'debug', label: 'debug' },
   { value: 'info', label: 'info' },
@@ -106,6 +138,9 @@ const filterLevelOptions = [
   { value: 'error', label: 'error' },
 ]
 
+// levelBadgeClass maps log severity names to display palettes after lowercasing.
+// Error and fatal share red, warning aliases share amber, and unrecognized
+// levels use the informational blue palette.
 const levelBadgeClass = (level: string) => {
   const v = String(level || '').toLowerCase()
   if (v === 'error' || v === 'fatal')
@@ -116,6 +151,9 @@ const levelBadgeClass = (level: string) => {
   return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
 }
 
+// formatTime renders valid log timestamps in the browser locale. Empty values
+// return a dash, while invalid dates retain their source text so malformed
+// recorded values remain inspectable.
 const formatTime = (value: string) => {
   if (!value) return '-'
   const d = new Date(value)
@@ -123,6 +161,9 @@ const formatTime = (value: string) => {
   return d.toLocaleString()
 }
 
+// getExtraString reads a scalar field from structured log extras. Strings are
+// trimmed, numbers and booleans become text, and missing or structured values
+// are omitted from compact detail output.
 const getExtraString = (extra: Record<string, any> | undefined, key: string) => {
   if (!extra) return ''
   const v = extra[key]
@@ -132,6 +173,15 @@ const getExtraString = (extra: Record<string, any> | undefined, key: string) => 
   return ''
 }
 
+// formatSystemLogDetail combines the message, access fields, correlation IDs,
+// and error extras for a compact log row. Missing values are omitted, and the
+// client request ID is repeated here only when the primary request link uses
+// request_id.
+//
+// The assembled text keeps labeled identifiers so users can distinguish caller,
+// key, and provider records during inspection. Space-separated groups let the
+// wrapping row use available width, and the errors field remains separate from
+// the err or error fallback.
 const formatSystemLogDetail = (row: OpsSystemLog) => {
   const parts: string[] = []
   const msg = String(row.message || '').trim()
@@ -154,7 +204,8 @@ const formatSystemLogDetail = (row: OpsSystemLog) => {
   if (protocol) accessParts.push(`proto=${protocol}`)
   if (accessParts.length > 0) parts.push(accessParts.join(' '))
 
-  // 日志行上方的链接显示 request_id（缺失时显示 client_request_id），两个都有时这里补上 client_request_id。
+  // The link uses request_id before client_request_id; include the client alias
+  // here when both exist so neither correlation identity disappears.
   const corrParts: string[] = []
   if (row.request_id && row.client_request_id) corrParts.push(`client_req=${row.client_request_id}`)
   if (row.user_id != null) corrParts.push(`user=${row.user_id}`)
@@ -169,10 +220,13 @@ const formatSystemLogDetail = (row: OpsSystemLog) => {
   const err = getExtraString(extra, 'err') || getExtraString(extra, 'error')
   if (err) parts.push(`error=${err}`)
 
-  // 用空格拼接，交给 CSS 自动换行，尽量“填满再换行”。
+  // Space-separated detail groups let the row wrap naturally.
   return parts.join('  ')
 }
 
+// toRFC3339 converts a valid date input to an ISO timestamp for API filters.
+// Empty or invalid values return undefined, allowing request serialization to
+// omit unavailable date bounds.
 const toRFC3339 = (value: string) => {
   if (!value) return undefined
   const d = new Date(value)
@@ -180,6 +234,15 @@ const toRFC3339 = (value: string) => {
   return d.toISOString()
 }
 
+// buildQuery converts the current log filters into pagination and API
+// predicates. Empty selectors are omitted, and identity strings become positive
+// integers before inclusion.
+//
+// A trimmed request ID removes time_range, start_time, and end_time after
+// ordinary filters are assembled, making correlation searches cover retained
+// history. Host, component, platform, model, and other predicates remain active.
+// This request-ID exception applies to listing; cleanup constructs its own
+// payload and retains supplied time bounds.
 const buildQuery = () => {
   const query: Record<string, any> = {
     page: page.value,
@@ -211,7 +274,8 @@ const buildQuery = () => {
   if (filters.platform.trim()) query.platform = filters.platform.trim()
   if (filters.model.trim()) query.model = filters.model.trim()
   if (filters.q.trim()) query.q = filters.q.trim()
-  // 按请求 ID 查询时去掉时间条件，保留期内的日志都能查到。
+  // Identity correlation removes time predicates so retained matching logs can
+  // be found even when they predate the selected dashboard window.
   if (filters.request_id.trim()) {
     delete query.time_range
     delete query.start_time
@@ -220,6 +284,9 @@ const buildQuery = () => {
   return query
 }
 
+// fetchLogs replaces the current log page after a successful API read. Errors
+// report a notification while retaining prior rows and totals, and the loading
+// flag resets when the read settles.
 const fetchLogs = async () => {
   loading.value = true
   try {
@@ -227,6 +294,8 @@ const fetchLogs = async () => {
     logs.value = res.items || []
     total.value = res.total || 0
   } catch (err: any) {
+    // Keep the previous log page on a failed query and report retrieval failure,
+    // allowing existing recorded details to remain inspectable.
     console.error('[OpsSystemLogTable] Failed to fetch logs', err)
     appStore.showError(err?.response?.data?.detail || '系统日志加载失败')
   } finally {
@@ -234,14 +303,21 @@ const fetchLogs = async () => {
   }
 }
 
+// fetchHealth refreshes the sink queue and persistence counters when available.
+// Errors are suppressed so log querying remains usable and the previous health
+// snapshot stays visible during a failed refresh.
 const fetchHealth = async () => {
   try {
     health.value = await opsAPI.getSystemLogSinkHealth()
   } catch {
-    // 忽略健康数据读取失败，不影响主流程。
+    // Retain the last health counters when this optional read fails so the log
+    // list can continue its independent query flow.
   }
 }
 
+// loadRuntimeConfig reads server logging settings into the editable runtime
+// draft. Failures are logged and retain the current draft, while runtimeLoading
+// resets after the request settles for the form.
 const loadRuntimeConfig = async () => {
   runtimeLoading.value = true
   try {
@@ -254,12 +330,17 @@ const loadRuntimeConfig = async () => {
     runtimeConfig.stacktrace_level = cfg.stacktrace_level
     runtimeConfig.retention_days = cfg.retention_days
   } catch (err: any) {
+    // Leave the editable runtime draft unchanged when its read fails so the form
+    // retains its current values for later reload.
     console.error('[OpsSystemLogTable] Failed to load runtime log config', err)
   } finally {
     runtimeLoading.value = false
   }
 }
 
+// saveRuntimeConfig persists a copied runtime draft and replaces local fields
+// with the accepted response. Errors retain the current draft and report server
+// detail, while mutation progress resets after completion.
 const saveRuntimeConfig = async () => {
   runtimeSaving.value = true
   try {
@@ -280,6 +361,9 @@ const saveRuntimeConfig = async () => {
   }
 }
 
+// resetRuntimeConfig asks for confirmation before restoring server startup
+// logging settings. Success replaces the local draft and refreshes sink health;
+// failure reports an error, and cancellation performs no request.
 const resetRuntimeConfig = async () => {
   const ok = window.confirm('确认回滚为启动配置（env/yaml）并立即生效？')
   if (!ok) return
@@ -304,6 +388,14 @@ const resetRuntimeConfig = async () => {
   }
 }
 
+// cleanupCurrentFilter confirms deletion before submitting the current cleanup
+// predicates. The payload omits empty text filters and converts supplied dates
+// and identity strings independently of list-query construction.
+//
+// After deletion succeeds, the first page and sink health are reloaded together
+// so the view can reflect removed records. Errors use the API error helper to
+// explain a missing-filter rejection. A later refresh failure does not undo
+// completed deletion, and request-ID cleanup retains any supplied date bounds.
 const cleanupCurrentFilter = async () => {
   const ok = window.confirm('确认按当前筛选条件清理系统日志？该操作不可撤销。')
   if (!ok) return
@@ -340,6 +432,9 @@ const cleanupCurrentFilter = async () => {
   }
 }
 
+// resetFilters restores the one-hour window, clears local predicates, and
+// reapplies the parent platform filter. Pagination returns to page one before
+// fetching the newly reset log query.
 const resetFilters = () => {
   filters.time_range = '1h'
   filters.start_time = ''
@@ -358,6 +453,8 @@ const resetFilters = () => {
   fetchLogs()
 }
 
+// A nonempty parent platform seeds an empty local platform filter; an administrator-
+// selected local filter remains in control of subsequent log queries.
 watch(
   () => props.platformFilter,
   (v) => {
@@ -377,24 +474,37 @@ watch(
   },
 )
 
+// onPageChange stores the requested page before loading system logs with the
+// current filters. The loader reads that updated page directly and starts a
+// request whenever this handler is invoked.
 const onPageChange = (next: number) => {
   page.value = next
   fetchLogs()
 }
 
+// onPageSizeChange stores a new page length and resets to page one before
+// loading. This prevents an old page offset from carrying into the next
+// differently sized result page.
 const onPageSizeChange = (next: number) => {
   pageSize.value = next
   page.value = 1
   fetchLogs()
 }
 
+// applyFilters resets the selected log page before loading records under the
+// current predicates. The loader reads the new page value, so filtering begins
+// at the first result page.
 const applyFilters = () => {
   page.value = 1
   fetchLogs()
 }
 
+// hasData chooses populated log presentation from the currently retained rows,
+// including rows kept after a failed reload.
 const hasData = computed(() => logs.value.length > 0)
 
+// Apply the parent platform before starting independent list, health, and
+// runtime- setting reads so the first log query uses that initial constraint.
 onMounted(async () => {
   if (props.platformFilter) {
     filters.platform = props.platformFilter

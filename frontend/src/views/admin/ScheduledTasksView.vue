@@ -178,7 +178,7 @@ import {
   runBadge,
   taskDraft,
 } from '@/components/admin/scheduledTasks/taskPresentation'
-import DataTable from '@/components/common/DataTable.vue'
+import DataTable from '@/components/common/table/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import SettingsNotice from '@/components/common/settings/SettingsNotice.vue'
 import Toggle from '@/components/common/Toggle.vue'

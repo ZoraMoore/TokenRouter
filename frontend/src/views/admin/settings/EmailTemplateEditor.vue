@@ -212,9 +212,32 @@ import { useSettingsSaveTarget } from '@/composables/useSettingsSaveRegistry'
 import { useAppStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
+/**
+ * EmailTemplateEditor.vue edits and previews one email template selected by
+ * event and locale. The server supplies available identities, template
+ * content, and supported placeholders; local metadata supplies translated
+ * event descriptions where known. Initial locale selection prefers the
+ * interface locale, then its language, then the first server option. Template
+ * subject and HTML have their own save-registry snapshot, separate from SMTP
+ * settings.
+ *
+ * Loading, saving, and restoring apply the returned template before requesting
+ * a preview. Initialization suppresses selection-triggered duplicate loads
+ * while the first template is fetched. Later selection and preview requests
+ * have no generation check, so responses apply when they complete. Template
+ * identity is the selected event and locale pair; this editor does not
+ * maintain localized-content source revisions.
+ */
+
+// Interface translations and application notifications serve both template
+// operations and the local event-description metadata shown beside the
+// editor.
 const { t, locale } = useI18n()
 const appStore = useAppStore()
 
+// fallbackPlaceholders supplies discoverable template tokens when the
+// selected server response does not advertise any event-specific
+// placeholders.
 const fallbackPlaceholders = [
   '{{site_name}}',
   '{{recipient_name}}',
@@ -287,32 +310,51 @@ const fallbackPlaceholders = [
   '{{report_html}}',
 ]
 
+// Request flags drive independent loading indicators; responses apply on
+// completion and these flags do not identify or cancel overlapping requests.
 const loadingList = ref(true)
 const loadingTemplate = ref(false)
 const previewing = ref(false)
 const restoring = ref(false)
+// Server choices and the selected event-locale pair determine which template
+// the editor loads, saves, previews, or restores.
 const eventOptions = ref<EmailTemplateOption[]>([])
 const localeOptions = ref<string[]>([])
 const selectedEvent = ref('')
 const selectedLocale = ref('')
+// Editable content and preview output have separate refs so server-rendered
+// preview HTML does not replace the administrator's template source.
 const subject = ref('')
 const html = ref('')
 const isCustomTemplate = ref(false)
 const placeholders = ref<string[]>([])
 const previewSubject = ref('')
 const previewHtml = ref('')
+// initializingSelection suppresses selection watchers while list
+// initialization performs its explicit first template load.
 const initializingSelection = ref(false)
 
+/**
+ * EventDisplayMeta holds localized explanatory text for a known email event.
+ */
 interface EventDisplayMeta {
-  label: string
-  timing: string
-  categoryLabel: string
+  label: string // Local event display name.
+  timing: string // Event delivery trigger explanation.
+  categoryLabel: string // Local event category name.
 }
 
+/**
+ * localText selects Chinese or English interface copy from a supplied pair.
+ * Any interface locale beginning with zh uses Chinese, while all remaining
+ * locale values use the English text argument.
+ */
 function localText(zh: string, en: string): string {
   return locale.value.toLowerCase().startsWith('zh') ? zh : en
 }
 
+// Chinese event metadata overrides server labels for recognized event IDs
+// while keeping account, billing, and operational notification meanings
+// distinct.
 const eventDisplayMeta: Record<string, EventDisplayMeta> = {
   'auth.verify_code': {
     label: '邮箱验证码',
@@ -394,6 +436,8 @@ const eventDisplayMeta: Record<string, EventDisplayMeta> = {
   },
 }
 
+// English event metadata supplies the same known event descriptions whenever
+// the interface locale does not begin with zh.
 const eventDisplayMetaEn: Record<string, EventDisplayMeta> = {
   'auth.verify_code': {
     label: 'Email Verification Code',
@@ -482,6 +526,12 @@ const eventDisplayMetaEn: Record<string, EventDisplayMeta> = {
   },
 }
 
+/**
+ * normalizeEventOption converts legacy string event identities into option
+ * objects for selectors. Existing object options are returned by reference,
+ * retaining their server-provided label, category, description, and optional
+ * status fields.
+ */
 function normalizeEventOption(option: EmailTemplateEventOption): EmailTemplateOption {
   if (typeof option === 'string') {
     return { value: option }
@@ -489,8 +539,22 @@ function normalizeEventOption(option: EmailTemplateEventOption): EmailTemplateOp
   return option
 }
 
+/**
+ * eventMetaFor combines local event descriptions with the server option
+ * selected for display. A missing option returns null, and the interface
+ * locale chooses the Chinese or English metadata table independently of the
+ * template locale being edited.
+ *
+ * For known events, nonempty local labels, timing descriptions, and category
+ * names take precedence over server fields. Unknown entries use server
+ * metadata and ultimately the event ID or formatted category. Optional status
+ * always follows the server option rather than the local description table.
+ */
 function eventMetaFor(option?: EmailTemplateOption | null) {
   if (!option) return null
+  // Interface language selects descriptive copy independently from the
+  // template locale, so an administrator can edit another language using
+  // familiar labels.
   const displayMeta = (
     locale.value.toLowerCase().startsWith('zh') ? eventDisplayMeta : eventDisplayMetaEn
   )[option.value]
@@ -505,16 +569,33 @@ function eventMetaFor(option?: EmailTemplateOption | null) {
   }
 }
 
+/**
+ * formatEventOptionLabel returns the localized display label for a server
+ * event option. If metadata cannot be produced, it uses the server label or
+ * event identity so the selector keeps an identifiable value.
+ */
 function formatEventOptionLabel(option: EmailTemplateOption): string {
   const meta = eventMetaFor(option)
   if (!meta) return option.label || option.value
   return meta.label
 }
 
+/**
+ * formatCategory translates recognized category names using the interface
+ * locale after trimming and lowercasing for lookup. Empty categories use
+ * Notification, while unknown nonempty categories retain the exact supplied
+ * text.
+ */
 function formatCategory(category: string): string {
   const normalized = category.trim().toLowerCase()
   if (!normalized) return localText('通知', 'Notification')
-  const labels: Record<string, { zh: string; en: string }> = {
+  const labels: Record<
+    string,
+    {
+      zh: string // Chinese category display text.
+      en: string // English category display text.
+    }
+  > = {
     auth: { zh: '认证安全', en: 'Auth' },
     team: { zh: '团队', en: 'Team' },
     subscription: { zh: '订阅', en: 'Subscription' },
@@ -527,6 +608,8 @@ function formatCategory(category: string): string {
   return item ? localText(item.zh, item.en) : category
 }
 
+// Selected event metadata and descriptions combine the server choice with
+// interface-language text for the editor's contextual guidance.
 const selectedEventOption = computed(() => {
   return eventOptions.value.find((option) => option.value === selectedEvent.value) || null
 })
@@ -537,7 +620,11 @@ const selectedEventDescription = computed(() => {
   return selectedEventOption.value?.description || ''
 })
 
+// Placeholder and selector lists adapt server data for template controls
+// while retaining the original event and locale values in selections.
 const placeholderList = computed(() => {
+  // Empty server placeholder lists use the shared token catalog so the editor
+  // still offers insertable values when event metadata is absent.
   const combined = placeholders.value.length ? placeholders.value : fallbackPlaceholders
   return Array.from(
     new Set(combined.map((item) => formatPlaceholder(item)).filter((item) => item.length > 0)),
@@ -558,6 +645,11 @@ const emailTemplateLocaleSelectOptions = computed(() =>
   })),
 )
 
+/**
+ * formatPlaceholder trims a placeholder and adds template delimiters when
+ * needed. Empty input returns an empty string for filtering, while a value
+ * already enclosed in double braces retains its existing spelling.
+ */
 function formatPlaceholder(placeholder: string): string {
   const trimmed = placeholder.trim()
   if (!trimmed) return ''
@@ -565,6 +657,8 @@ function formatPlaceholder(placeholder: string): string {
   return `{{${trimmed}}}`
 }
 
+// Save requires both nonblank content fields, while preview requires HTML and
+// selection because its subject may be supplied as empty text.
 const canSave = computed(
   () =>
     Boolean(selectedEvent.value && selectedLocale.value) &&
@@ -576,6 +670,11 @@ const canPreview = computed(
   () => Boolean(selectedEvent.value && selectedLocale.value) && html.value.trim().length > 0,
 )
 
+/**
+ * formatLocale labels Chinese and English language variants using translated
+ * interface names. Other language codes are returned unchanged, allowing
+ * locale options supplied by the server to remain selectable and identifiable.
+ */
 function formatLocale(locale: string): string {
   const lower = locale.toLowerCase()
   if (lower === 'zh' || lower.startsWith('zh-')) {
@@ -587,6 +686,12 @@ function formatLocale(locale: string): string {
   return locale
 }
 
+/**
+ * selectInitialLocale selects a server locale using case-insensitive exact
+ * matching, then matching language subtags. If neither matches the interface
+ * locale, it returns the first available value or an empty string for an empty
+ * list.
+ */
 function selectInitialLocale(locales: string[]): string {
   const currentLocale = locale.value.toLowerCase()
   const exactMatch = locales.find(
@@ -594,29 +699,50 @@ function selectInitialLocale(locales: string[]): string {
   )
   if (exactMatch) return exactMatch
 
+  // Match the language before choosing a different locale, allowing regional
+  // interface variants to select a supported template in that language.
   const currentLanguage = currentLocale.split('-')[0]
   const languageMatch = locales.find(
     (availableLocale) => availableLocale.toLowerCase().split('-')[0] === currentLanguage,
   )
   if (languageMatch) return languageMatch
 
+  // The server option order supplies the final default; an empty list leaves
+  // selection unset and prevents a template request.
   return locales[0] || ''
 }
 
+/**
+ * applyTemplate replaces editable subject, HTML, custom status, and
+ * placeholder fields from a server template. It records the replacement as
+ * clean immediately, making loaded, saved, and restored content the comparison
+ * point for the save registry.
+ */
 function applyTemplate(template: {
-  subject: string
-  html: string
+  subject: string // Stored template subject source.
+  html: string // Stored template HTML source.
+  // is_custom marks the response as customized only when true; omission
+  // displays the official-template status.
   is_custom?: boolean
+  // placeholders supplies event tokens; omission or an empty array lets the
+  // display use the shared token catalog.
   placeholders?: string[]
 }) {
   subject.value = template.subject
   html.value = template.html
   isCustomTemplate.value = template.is_custom === true
   placeholders.value = template.placeholders || []
-  // 模板内容和服务端一致，记录为未修改。
+  // This response supplies the current saved template, so update the
+  // comparison snapshot after assigning both editable content fields.
   markClean()
 }
 
+/**
+ * loadTemplate loads the currently selected event and locale, applies the
+ * response, and requests its preview. Missing selection returns immediately;
+ * overlapping loads apply when they finish, and errors are displayed while the
+ * loading flag is released.
+ */
 async function loadTemplate() {
   if (!selectedEvent.value || !selectedLocale.value) return
   loadingTemplate.value = true
@@ -634,6 +760,18 @@ async function loadTemplate() {
   }
 }
 
+/**
+ * loadTemplateList initializes event and locale choices from the server and
+ * fetches the first selected template. It normalizes legacy event options,
+ * chooses a locale compatible with the interface language, and sets
+ * initializingSelection before changing the two selected identities.
+ *
+ * That flag suppresses watcher-triggered loads during the initial explicit
+ * fetch. Both success and failure release initialization state, while the
+ * list-loading flag is released in finally. The nested template loader handles
+ * its own errors, leaving list options available when the first content
+ * request fails.
+ */
 async function loadTemplateList() {
   loadingList.value = true
   try {
@@ -641,6 +779,8 @@ async function loadTemplateList() {
     eventOptions.value = response.events.map(normalizeEventOption)
     localeOptions.value = response.locales
     placeholders.value = response.placeholders || []
+    // Set the watcher gate before changing either selection, preventing two
+    // selection updates from duplicating the explicit initial load.
     initializingSelection.value = true
     selectedEvent.value = eventOptions.value[0]?.value || ''
     selectedLocale.value = selectInitialLocale(response.locales)
@@ -654,7 +794,17 @@ async function loadTemplateList() {
   }
 }
 
-// saveTemplate 保存当前事件和语言的模板，返回是否保存成功；由吸底保存条统一调用。
+/**
+ * saveTemplate persists the selected event and locale with the current subject
+ * and HTML. Blank required fields return false with validation feedback,
+ * allowing the page save registry to retain the outstanding work.
+ *
+ * On success, the server response replaces the editor and establishes its
+ * clean snapshot before preview refresh. Preview errors are reported by
+ * refreshPreview and do not reverse the saved result or change this function
+ * to false. The function returns false for update failures and has no
+ * response-generation check for selection changes during the request.
+ */
 async function saveTemplate(): Promise<boolean> {
   if (!canSave.value) {
     appStore.showError(t('admin.settings.emailTemplates.validationRequired'))
@@ -678,6 +828,12 @@ async function saveTemplate(): Promise<boolean> {
   }
 }
 
+/**
+ * refreshPreview renders the current template draft through the server preview
+ * endpoint. Invalid preview input clears displayed preview fields; failures
+ * retain the previous preview, and overlapping successful requests publish in
+ * completion order.
+ */
 async function refreshPreview() {
   if (!canPreview.value) {
     previewSubject.value = ''
@@ -701,6 +857,18 @@ async function refreshPreview() {
   }
 }
 
+/**
+ * restoreOfficial resets the selected event and locale after browser
+ * confirmation and applies the returned official template. It then refreshes
+ * the preview and reports success while owning the restore indicator until the
+ * operation settles.
+ *
+ * Applying the response also marks the subject and HTML clean, so the save bar
+ * reflects the persisted reset immediately. Preview failure is handled
+ * separately and leaves the restore successful. Selection changes during the
+ * request have no generation check, and cancellation before submission leaves
+ * the editor unchanged.
+ */
 async function restoreOfficial() {
   if (!selectedEvent.value || !selectedLocale.value) return
   if (!window.confirm(t('admin.settings.emailTemplates.restoreConfirm'))) return
@@ -721,6 +889,12 @@ async function restoreOfficial() {
   }
 }
 
+/**
+ * copyPlaceholder writes the supplied placeholder text to the browser
+ * clipboard and reports success. Clipboard failures produce a generic error,
+ * allowing the editor to remain usable when browser permissions deny the
+ * write.
+ */
 async function copyPlaceholder(placeholder: string) {
   try {
     await navigator.clipboard.writeText(placeholder)
@@ -730,12 +904,15 @@ async function copyPlaceholder(placeholder: string) {
   }
 }
 
-// 吸底保存条比较当前模板的主题和 HTML 与上次载入或保存时的快照。
+// The template save target compares subject and HTML with the most recently
+// applied server template, independently of bulk SMTP settings.
 const { dirty, markClean } = useDirtyTracker({
   template: () => ({ subject: subject.value, html: html.value }),
 })
 useSettingsSaveTarget('emailTemplate', { dirty, save: saveTemplate, discard: loadTemplate })
 
+// Initial list setup owns its first load; later event or locale changes
+// request content immediately and apply responses when they complete.
 watch([selectedEvent, selectedLocale], ([eventValue, localeValue], [oldEvent, oldLocale]) => {
   if (initializingSelection.value) return
   if (!eventValue || !localeValue) return
@@ -743,6 +920,8 @@ watch([selectedEvent, selectedLocale], ([eventValue, localeValue], [oldEvent, ol
   void loadTemplate()
 })
 
+// Load available identities on mount; hiding the settings panel retains this
+// editor and its current draft instead of repeating initialization.
 onMounted(() => {
   void loadTemplateList()
 })

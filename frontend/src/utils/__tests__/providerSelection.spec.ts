@@ -2,7 +2,18 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { fetchAllProviderIds } from '../providerSelection'
 
+/**
+ * providerSelection.spec.ts tests asynchronous collection of all requested
+ * provider pages. Page fixtures check shared filters and lightweight flags,
+ * while duplicate identifiers and a later page failure exercise rejection of
+ * incomplete selection results.
+ */
+
 describe('fetchAllProviderIds', () => {
+  /**
+   * A filtered provider result spans three pages and 2,505 items. Selection requests
+   * every page with lightweight flags and returns IDs in the complete encounter order.
+   */
   it('loads every page with the same filter snapshot and returns unique provider IDs', async () => {
     const fetchPage = vi.fn(
       async (page: number, pageSize: number, _filters: Record<string, unknown>) => {
@@ -42,6 +53,11 @@ describe('fetchAllProviderIds', () => {
     })
   })
 
+  /**
+   * A result repeats one ID while claiming two matching providers. Deduplication
+   * exposes the missing unique provider and rejects the selection instead of returning
+   * an incomplete ID list.
+   */
   it('rejects an incomplete or duplicated result instead of returning a partial selection', async () => {
     const fetchPage = vi.fn().mockResolvedValue({
       items: [{ id: 1 }, { id: 1 }],
@@ -54,6 +70,11 @@ describe('fetchAllProviderIds', () => {
     await expect(fetchAllProviderIds(fetchPage, {})).rejects.toThrow('提供商列表结果不完整')
   })
 
+  /**
+   * The first page succeeds and the next required page rejects. The selection promise
+   * propagates that failure so callers can retain their previously established selected
+   * providers.
+   */
   it('propagates a later page failure', async () => {
     const fetchPage = vi
       .fn()

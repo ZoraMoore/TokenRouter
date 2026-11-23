@@ -2,11 +2,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import ModelAttributeDetails from '../ModelAttributeDetails.vue'
-import type { MarketplaceModel } from '@/types'
+import type { MarketplaceModel } from '@/api/marketplace.types'
+
+// ModelAttributeDetails.spec.ts checks protocol selection in mounted marketplace
+// attribute panels. Fixtures provide differing route capabilities, allowing the
+// tests to inspect union versus protocol views, unknown evidence, keyboard
+// dismissal, legacy responses, and independently initialized model panels.
 
 vi.mock('vue-i18n', async () => ({
   ...(await vi.importActual<typeof import('vue-i18n')>('vue-i18n')),
-  useI18n: () => ({ t: (key: string) => key }),
+  // useI18n replaces component translation while retaining the actual module exports.
+  useI18n: () => ({
+    // t exposes translation keys so assertions identify the requested labels.
+    t: (key: string) => key,
+  }),
 }))
 
 // model supplies a public alias with disjoint text and image protocol attributes.
@@ -164,8 +173,8 @@ describe('ModelAttributeDetails', () => {
     wrapper.unmount()
   })
 
-  // Two independently mounted models must own separate protocol selections.
-  // Updating or dismissing one model cannot switch another model's attribute data.
+  // The first model panel selects its image protocol before a second panel opens.
+  // The second panel must begin with its own all-protocol selection.
   it('isolates selection between model panels', async () => {
     const one = mount(ModelAttributeDetails, { props: { model: model() }, attachTo: document.body })
     const two = mount(ModelAttributeDetails, {

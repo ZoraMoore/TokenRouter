@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/circle-check.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// circle-check.ts renders a fixed circle around an animated check mark. The
+// check redraws using opacity and path length, while the outer circle remains a
+// plain SVG element so its enclosing outline stays visible throughout playback.
+
+// PATH_VARIANTS redraws the interior check with a brief opacity transition and
+// longer stroke transition, leaving the surrounding circle outside these
+// targets.
 const PATH_VARIANTS: Variants = {
   normal: {
     opacity: 1,
@@ -21,6 +29,8 @@ const PATH_VARIANTS: Variants = {
   },
 }
 
+// icon binds the circle-check SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'circle-check',
   normal: 'normal',

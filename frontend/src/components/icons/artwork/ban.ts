@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/ban.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// ban.ts renders a prohibition circle followed by its diagonal slash. The
+// definition supplies two ordered targets, so useIconAnimation waits for the
+// circle drawing to finish before starting the slash drawing on its separate
+// path.
+
+// CIRCLE_VARIANTS defines the first drawing target, while LINE_VARIANTS
+// responds to the later slash target and shares the visible resting state.
 const CIRCLE_VARIANTS: Variants = {
   normal: {
     opacity: 1,
@@ -40,6 +48,8 @@ const LINE_VARIANTS: Variants = {
   }),
 }
 
+// icon binds the ban SVG renderer to ['animate', 'slash'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'ban',
   normal: 'normal',

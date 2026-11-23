@@ -78,19 +78,36 @@
 </template>
 
 <script lang="ts">
+/**
+ * LocalizedFieldsEditor.vue edits several source fields that share one localized
+ * content revision. The first field opens the translation dialog for the complete
+ * object, and field edits replace one source property before delegating revision
+ * handling to updateSource.
+ */
+
+/**
+ * fieldsSequence supplies distinct input identifier prefixes for each group of
+ * localized fields mounted from this module.
+ */
 let fieldsSequence = 0
 
-// LocalizedField 描述一个文案字段。class 用于栅格跨列，inputClass 加在输入控件上。
+/**
+ * LocalizedField describes one source property and its form control presentation.
+ */
 export interface LocalizedField<T> {
-  key: keyof T & string
-  label: string
-  placeholder?: string
-  multiline?: boolean
+  key: keyof T & string /* source property identifier */
+  label: string /* visible field label */
+  placeholder?: string /* empty input hint */
+  multiline?: boolean /* textarea control choice */
+  /**
+   * rows controls multiline textarea height; missing or zero values use three rows in
+   * source and translation editors.
+   */
   rows?: number
-  url?: boolean
-  required?: boolean
-  class?: string
-  inputClass?: string
+  url?: boolean /* URL input choice */
+  required?: boolean /* native required validation */
+  class?: string /* caller supplied classes */
+  inputClass?: string /* input element classes */
 }
 </script>
 
@@ -101,29 +118,57 @@ import { getLocale } from '@/i18n'
 import { originalContent, type LocalizedUpdate } from '@/i18n/content'
 import { updateSource } from '@/i18n/contentEdit'
 
-// 一组字段共用一份内容和版本，表单里逐个编辑原文，翻译入口在第一个字段的标签行。
+/**
+ * props supplies shared localized content or its initial source plus the ordered field
+ * definitions used in both editor surfaces.
+ */
 const props = withDefaults(
   defineProps<{
+    /**
+     * modelValue takes precedence over source when provided; absent content is
+     * constructed from source and sourceLocale for the editor.
+     */
     modelValue?: LocalizedUpdate<T>
-    source: T
-    sourceLocale?: string | null
-    fields: LocalizedField<T>[]
-    /** 字段容器的布局类，表单和翻译弹窗里的每种语言共用。 */
-    layout?: string
-    /** 翻译弹窗标题里的名称，默认取第一个字段的标签。 */
-    dialogTitle?: string
+    source: T /* initial source object */
+    sourceLocale?: string | null /* initial source language */
+    fields: LocalizedField<T>[] /* ordered field definitions */
+    layout?: string /* field container classes */
+    dialogTitle?: string /* translation dialog heading */
   }>(),
   { layout: 'space-y-4' },
 )
-const emit = defineEmits<{ 'update:modelValue': [value: LocalizedUpdate<T>] }>()
+/**
+ * emit publishes the shared localized object after individual source fields change or
+ * the translation dialog returns completed edits.
+ */
+const emit = defineEmits<{
+  'update:modelValue': [value: LocalizedUpdate<T>] /* replacement parent controlled value */
+}>()
 
-// eslint-disable-next-line no-useless-assignment -- 不同字段编辑实例需要不同的输入 ID。
+/**
+ * The generated input identifier connects this editor instance to its label and keeps
+ * sibling fields separately addressable.
+ */
+// eslint-disable-next-line no-useless-assignment -- The generated identifier uses this counter before rendering input labels.
 const id = `localized-fields-${++fieldsSequence}`
+/**
+ * content uses the supplied localized value or constructs original content from the
+ * caller source and source locale.
+ */
 const content = computed(
   () => props.modelValue || originalContent(props.source, props.sourceLocale),
 )
+/**
+ * fallbackLocale chooses the caller supplied source language or current interface
+ * language for source updates with missing language metadata.
+ */
 const fallbackLocale = computed(() => props.sourceLocale || getLocale())
 
+/**
+ * updateField emits a localized content update for one source property. Spreading the
+ * source keeps the other field values together under the same revision before
+ * updateSource handles language and translation status.
+ */
 function updateField(key: keyof T & string, value: string): void {
   emit(
     'update:modelValue',

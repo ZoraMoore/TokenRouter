@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/trending-down.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// trending-down.ts renders a falling trend line with a delayed arrowhead
+// drawing. The enclosing group briefly moves down and right, while separate
+// line and arrow variants reveal the stroke segments using their own opacity
+// and path-offset timing.
+
+// SVG_VARIANTS nudges the whole symbol down and right; PATH_VARIANTS draws the
+// falling line before ARROW_VARIANTS reveals its delayed arrowhead.
 const SVG_VARIANTS: Variants = {
   animate: {
     x: 0,
@@ -56,6 +64,8 @@ const ARROW_VARIANTS: Variants = {
   },
 }
 
+// icon binds the trending-down SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'trending-down',
   normal: 'normal',

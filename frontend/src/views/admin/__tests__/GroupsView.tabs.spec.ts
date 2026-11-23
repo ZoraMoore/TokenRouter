@@ -10,8 +10,15 @@ import GroupAdvancedSchedulerOverridesModal from '@/components/admin/group/Group
 import GroupSettingsForm from '@/components/admin/group/GroupSettingsForm.vue'
 import GroupClientProtocolSelector from '@/components/admin/group/GroupClientProtocolSelector.vue'
 import { defaultRoutingPolicy } from '@/components/admin/group/routingPolicy'
-import type { AdminGroup } from '@/types'
+import type { AdminGroup } from '@/api/groups.types'
 
+// GroupsView.tabs.spec.ts checks group editor tab navigation, complete draft submission, and
+// asynchronous provider searches. Mounted components or pure helper calls exercise the real
+// owning implementation, while controlled API and display dependencies expose the observable
+// updates asserted by each scenario.
+
+// Hoisted group and provider mocks control asynchronous search and persistence outcomes, while
+// showError records the validation notifications asserted below.
 const { groups, providers, showError } = vi.hoisted(() => ({
   groups: {
     listTable: vi.fn(),
@@ -37,6 +44,8 @@ vi.mock('vue-i18n', async () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }))
 
+// Dialog, Page, Layout, and Table expose editor slots and row actions while allowing the real
+// group form and tab controls to mount.
 const Dialog = defineComponent({
   props: ['show'],
   template: '<div v-if="show"><slot /><slot name="footer" /></div>',
@@ -50,10 +59,14 @@ const Table = defineComponent({
   template:
     '<div><div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div></div>',
 })
+// wrappers retains mounted page instances so test teardown can unmount them and remove the DOM
+// used by tab and focus assertions.
 const wrappers: VueWrapper[] = []
 
+// group creates the saved group fixture used by tabbed editor integration tests.
 function group(): AdminGroup {
-  // 只提供界面依赖的存量字段，其他配置由编辑初始化逻辑使用默认值。
+  // The fixture supplies fields used by the rendered form; edit hydration supplies defaults for
+  // absent optional settings.
   return {
     id: 42,
     name: 'Existing',
@@ -111,6 +124,7 @@ async function open(
   return wrapper
 }
 
+// tab selects the named group settings tab and waits for pending view updates.
 async function tab(wrapper: VueWrapper, name: string) {
   await wrapper.get(`[data-settings-tab-button="${name}"]`).trigger('click')
   await flushPromises()
@@ -134,6 +148,8 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+// A historical disabled routing policy is opened for editing. Opening performs no update, while
+// saving emits an enabled policy together with the edited group settings.
 it('编辑历史停用策略后保存即应用，打开表单时不提前更新服务端', async () => {
   const policy = {
     ...defaultRoutingPolicy(),
@@ -159,6 +175,8 @@ it('编辑历史停用策略后保存即应用，打开表单时不提前更新�
 })
 
 describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
+  // Create and edit dialogs are opened through the page. Both arrange their settings into the
+  // same five responsibility tabs so navigation remains consistent across editing modes.
   it('创建与编辑均按五类职责排列页签', async () => {
     const wrapper = await open(mode, 'mixed')
     const keys = wrapper
@@ -183,6 +201,8 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
     expect(wrapper.find('[data-group-field="image-capabilities"]').exists()).toBe(false)
   })
 
+  // The form exposes model, scheduler, and request compatibility sections. Each setting has one
+  // editing entry point so duplicate controls cannot compete over the same draft values.
   it('模型、调度和兼容设置各自只有一个入口', async () => {
     const wrapper = await open(mode, 'mixed')
     const positions = {
@@ -207,6 +227,9 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
     }
   })
 
+  // Several mapping rows remain incomplete while another tab changes compatibility settings.
+  // The draft retains those rows and validation returns to the model tab instead of submitting
+  // an incomplete mapping.
   it('多个未完成映射跨页修改兼容功能后仍保留，校验会返回模型页', async () => {
     const wrapper = await open(mode, 'mixed', {
       routing_policy: {
@@ -256,6 +279,9 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
     }
   })
 
+  // Advanced scheduler overrides are edited in their nested dialog. Saving that dialog updates
+  // the main draft first, and the later group submission includes those values in its complete
+  // payload.
   it('高级调度参数先回写主草稿，再随整份表单保存', async () => {
     const wrapper = await open(mode, 'mixed')
     await tab(wrapper, 'scheduling')
@@ -302,6 +328,8 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
     expect(payload.model_routing).toEqual({ 'gpt-*': [19] })
   })
 
+  // A provider search remains pending when its rule is deleted. The late response is discarded
+  // and another rule retains its own selected provider, protecting stable rule ownership.
   it('删除规则后丢弃迟到搜索结果，其他规则仍保留自己的提供商', async () => {
     const wrapper = await open(mode, 'mixed')
     await tab(wrapper, 'models')
@@ -311,7 +339,12 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
     routing.vm.$emit('add')
     await flushPromises()
     const [removed, retained] = routing.props('rules')
-    let resolveOld!: (value: { items: { id: number; name: string }[] }) => void
+    let resolveOld!: (value: {
+      items: {
+        id: number // stable record identifier
+        name: string // record display name
+      }[] // returned provider search results
+    }) => void
     providers.list.mockReturnValueOnce(
       new Promise((resolve) => {
         resolveOld = resolve
@@ -339,6 +372,8 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
     expect(routing.props('rules')[0].providers).toEqual([{ id: 24, name: 'Current result' }])
   })
 
+  // Fields across tabs are edited before a single submission. The payload includes the base
+  // multiplier and Fast policy, and reopening starts navigation at the basic settings tab.
   it('跨页草稿一次提交，基础倍率与 Fast 路由策略保存，重新打开回到基本信息', async () => {
     const wrapper = await open(mode, 'openai')
     await tab(wrapper, 'models')
@@ -346,12 +381,13 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
     await tab(wrapper, 'request')
     const force = wrapper.get(`[data-testid="${mode}-openai-fast"]`).getComponent(Select)
     expect(force.props('modelValue')).toBe('follow_request')
-    expect(force.props('options').map((option: { value: string }) => option.value)).toEqual([
-      'follow_request',
-      'force_priority',
-      'force_ultrafast',
-      'force_off',
-    ])
+    expect(
+      force.props('options').map(
+        (option: {
+          value: string // stored selector value
+        }) => option.value,
+      ),
+    ).toEqual(['follow_request', 'force_priority', 'force_ultrafast', 'force_off'])
     force.vm.$emit('update:modelValue', 'force_ultrafast')
     await flushPromises()
     await tab(wrapper, 'protocol')
@@ -385,6 +421,8 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
     expect(wrapper.get('[data-settings-tab="general"]').isVisible()).toBe(true)
   })
 
+  // Invalid name, multiplier, and reasoning values exist on hidden tabs. Submission reveals the
+  // relevant field and remains blocked so tab visibility cannot bypass validation.
   it('隐藏页签的名称、倍率和推理错误均可定位且阻止提交', async () => {
     const wrapper = await open(mode, 'openai')
     await wrapper.get('[data-group-field="name"] input').setValue('   ')
@@ -408,6 +446,8 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
     expect(groups[mode === 'create' ? 'create' : 'update']).not.toHaveBeenCalled()
   })
 
+  // An enabled probe lacks its model or prompt during submission. Validation selects scheduling
+  // and focuses the corresponding missing field before any group update is sent.
   it('探测缺少模型或提示词时回到调度页并定位具体字段', async () => {
     const wrapper = await open(mode, 'openai')
     await tab(wrapper, 'scheduling')
@@ -431,6 +471,8 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
     expect(groups[mode === 'create' ? 'create' : 'update']).not.toHaveBeenCalled()
   })
 
+  // The custom model list is edited before submission. Selected display models remain in the
+  // payload and removed legacy group settings are excluded from the submitted API fields.
   it('模型列表保留展示选择结果，提交不包含已移除的分组设置', async () => {
     const wrapper = await open(mode, 'antigravity')
     await tab(wrapper, 'request')
@@ -456,6 +498,8 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
 
 useProtocolCatalogFixture()
 
+// The protocol catalog arrives after the create draft is established. Defaults initialize once,
+// and a later user-cleared selection stays empty when the group is submitted.
 it('首次加载目录后初始化创建默认值，清空后提交不恢复默认值', async () => {
   const { protocolCatalog } = await import('@/api/admin/protocolCapabilities')
   const { default: client } = await import('@/api/client')

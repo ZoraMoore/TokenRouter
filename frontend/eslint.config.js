@@ -3,7 +3,10 @@ import vue from 'eslint-plugin-vue'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
-// Vue 模板使用 Vue parser，脚本部分交给 TypeScript parser。
+// eslint.config.js applies JavaScript, TypeScript, and Vue syntax checks to the
+// frontend source and its build scripts. Vue templates use the Vue parser while
+// script blocks use the TypeScript parser. Formatting and ownership rules run
+// through their dedicated package commands so each diagnostic identifies its check.
 export default tseslint.config(
   {
     ignores: [
@@ -37,7 +40,8 @@ export default tseslint.config(
         'warn',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
       ],
-      // 类型规则允许空对象、Function 和装箱类型。
+      // Existing API declarations use empty objects, Function, and boxed types; these
+      // rules leave those representations available while syntax and usage checks remain active.
       '@typescript-eslint/no-empty-object-type': 'off',
       '@typescript-eslint/no-unsafe-function-type': 'off',
       '@typescript-eslint/no-wrapper-object-types': 'off',

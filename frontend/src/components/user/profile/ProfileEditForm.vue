@@ -36,20 +36,31 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { userAPI } from '@/api'
 
+// ProfileEditForm.vue edits the profile username and publishes the returned account record
+// to the auth store. Parent profile changes resynchronize the local draft, while submission
+// trims whitespace, rejects empty names, and keeps the form available after a request
+// failure.
+
+// The parent supplies the initial username and optionally owns card framing; subsequent
+// profile updates replace this form's local username draft.
 const props = withDefaults(
   defineProps<{
-    initialUsername: string
-    embedded?: boolean
+    initialUsername: string // Profile username to edit.
+    embedded?: boolean // Parent supplies card framing.
   }>(),
   {
     embedded: false,
   },
 )
 
+// Auth and app stores publish the saved profile and notify the user with the form's
+// localized result messages.
 const { t } = useI18n()
 const authStore = useAuthStore()
 const appStore = useAppStore()
 
+// username holds the editable display name, and loading disables the submit control until
+// its update request finishes.
 const username = ref(props.initialUsername)
 const loading = ref(false)
 
@@ -60,6 +71,9 @@ watch(
   },
 )
 
+// handleUpdateProfile trims and validates the username before requesting a profile update.
+// Empty names display a validation message; successful responses replace the auth profile,
+// and failures keep the draft available for correction.
 const handleUpdateProfile = async () => {
   const trimmedUsername = username.value.trim()
   if (!trimmedUsername) {

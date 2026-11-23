@@ -1,8 +1,17 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/moon.tsx
 import type { Transition } from 'motion-v'
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// moon.ts renders a crescent that rocks from side to side. The path stays
+// inside one animated group, whose diminishing rotation keyframes end at zero
+// while the shared transition supplies the duration and easing for the
+// movement.
+
+// SVG_VARIANTS supplies the crescent's alternating angles, while SVG_TRANSITION
+// times the complete diminishing rocking sequence from the initial pose back to
+// zero.
 const SVG_VARIANTS: Variants = {
   normal: {
     rotate: 0,
@@ -17,6 +26,8 @@ const SVG_TRANSITION: Transition = {
   ease: 'easeInOut',
 }
 
+// icon binds the moon SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'moon',
   normal: 'normal',

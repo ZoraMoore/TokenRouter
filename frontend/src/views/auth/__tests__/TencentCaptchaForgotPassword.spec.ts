@@ -3,20 +3,34 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ForgotPasswordView from '@/views/auth/ForgotPasswordView.vue'
 
-const getPublicSettingsMock = vi.fn()
-const forgotPasswordMock = vi.fn()
-const verifyActionMock = vi.fn()
-const captchaResetMock = vi.fn()
+// TencentCaptchaForgotPassword.spec.ts checks captcha configuration and proof
+// forwarding on password recovery. A challenge replacement exposes verification
+// and reset calls so the mounted form can prove that each submitted reset request
+// carries its newly acquired Tencent proof.
+
+// These fixtures provide controllable dependencies and component handles for the
+// cases below. Each test configures the responses it needs and inspects calls or
+// rendered state at that boundary.
+const getPublicSettingsMock = vi.fn() // test-controlled get public settings mock fixture
+const forgotPasswordMock = vi.fn() // test-controlled forgot password mock fixture
+const verifyActionMock = vi.fn() // test-controlled verify action mock fixture
+const captchaResetMock = vi.fn() // test-controlled captcha reset mock fixture
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key }),
+    // useI18n supplies the translation fixture used by rendered authentication
+    // labels.
+    useI18n: () => ({
+      // t returns translation keys directly for stable component text assertions.
+      t: (key: string) => key,
+    }),
   }
 })
 
 vi.mock('@/stores', () => ({
+  // useAppStore exposes the toast and settings fixtures consumed by the component.
   useAppStore: () => ({
     showError: vi.fn(),
     showSuccess: vi.fn(),
@@ -24,16 +38,26 @@ vi.mock('@/stores', () => ({
 }))
 
 vi.mock('@/api/auth', () => ({
+  // getPublicSettings returns the configured public policy response for the
+  // current case.
   getPublicSettings: (...args: unknown[]) => getPublicSettingsMock(...args),
+  // forgotPassword records the recovery email and proof submitted by the mounted
+  // form.
   forgotPassword: (...args: unknown[]) => forgotPasswordMock(...args),
 }))
 
+// These fixtures provide controllable dependencies and component handles for the
+// cases below. Each test configures the responses it needs and inspects calls or
+// rendered state at that boundary.
 const CaptchaChallengeStub = defineComponent({
   props: {
-    tencentEnabled: Boolean,
-    tencentAppId: String,
-    tencentRegion: String,
+    tencentEnabled: Boolean, // Parent Tencent challenge enablement.
+    tencentAppId: String, // Configured Tencent application identifier.
+    tencentRegion: String, // Configured Tencent SDK region.
   },
+  // setup exposes the fixture controls expected by the parent component. The
+  // rendered placeholder omits external SDK behavior, letting tests drive
+  // verification, cancellation, or reset through the configured mock functions.
   setup(_, { expose }) {
     expose({
       verifyAction: verifyActionMock,
@@ -41,8 +65,11 @@ const CaptchaChallengeStub = defineComponent({
     })
     return () => h('div', { 'data-testid': 'captcha-challenge' })
   },
-})
+}) // test-controlled captcha challenge stub fixture
 
+// mountForgotPassword renders password recovery with a controllable captcha
+// replacement. Callers await settings initialization before inspecting its props
+// or submitting a request that needs action proof.
 function mountForgotPassword() {
   return mount(ForgotPasswordView, {
     global: {
@@ -57,6 +84,8 @@ function mountForgotPassword() {
 }
 
 describe('忘记密码腾讯验证码门禁', () => {
+  // Reset the dependency fixtures before each case so request histories and
+  // configured responses belong to the scenario being asserted in that case.
   beforeEach(() => {
     getPublicSettingsMock.mockReset()
     forgotPasswordMock.mockReset()
@@ -74,6 +103,9 @@ describe('忘记密码腾讯验证码门禁', () => {
     forgotPasswordMock.mockResolvedValue({ message: 'ok' })
   })
 
+  // Password recovery loads Tencent captcha configuration from public settings.
+  // The mounted challenge must receive the enabled flag, application identifier,
+  // and configured region through its props.
   it('把公开设置中的站点传给验证码组件', async () => {
     const wrapper = mountForgotPassword()
     await flushPromises()
@@ -84,6 +116,9 @@ describe('忘记密码腾讯验证码门禁', () => {
     expect(captcha.props('tencentRegion')).toBe('intl')
   })
 
+  // The user submits a valid recovery email with Tencent captcha enabled. The
+  // request must carry the newly returned ticket and random string, followed by
+  // widget reset.
   it('提交前获取新票据并原样发送到忘记密码接口', async () => {
     const wrapper = mountForgotPassword()
     await flushPromises()

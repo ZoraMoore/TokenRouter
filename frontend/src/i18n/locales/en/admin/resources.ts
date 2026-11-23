@@ -1,3 +1,8 @@
+// resources.ts supplies English labels for scheduled tests, proxies, redeem
+// codes, announcements, promotions, and usage records. Each resource keeps its
+// own top-level namespace so administration screens resolve list actions, editor
+// fields, and result messages through the combined catalog.
+
 export default {
   // Scheduled Tests
   scheduledTests: {

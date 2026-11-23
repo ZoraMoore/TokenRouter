@@ -2,6 +2,11 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import UpstreamUsageConfigEditor from '../UpstreamUsageConfigEditor.vue'
 
+// UpstreamUsageConfigEditor.spec.ts tests adapter selection and dependent management-
+// query fields. A Select stub exposes model events so the cases can inspect New API
+// wallet controls, Derouter address guidance, and hiding the editor when queries are
+// disabled.
+
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
@@ -10,6 +15,8 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// SelectStub emits the New API value on click and displays the option count so tests
+// can inspect adapter wiring without mounting the full dropdown.
 const SelectStub = {
   props: ['modelValue', 'options'],
   emits: ['update:modelValue'],
@@ -18,6 +25,9 @@ const SelectStub = {
 }
 
 describe('UpstreamUsageConfigEditor', () => {
+  // The usage editor mounts with its default adapter and then receives disabled
+  // query state from its parent. It must use the shared Select component and retain the supplied
+  // configuration values.
   it('使用项目 Select 并保留默认配置与禁用状态', async () => {
     const wrapper = mount(UpstreamUsageConfigEditor, {
       props: { enabled: true, adapter: 'sub2api', baseUrl: '' },
@@ -45,8 +55,9 @@ describe('UpstreamUsageConfigEditor', () => {
     expect(wrapper.find('[data-testid="select"]').exists()).toBe(false)
   })
 
-  // Selecting derouter exposes its account endpoint guidance and independent URL input.
-  // The editor emits the registered adapter and query-address updates to its parent.
+  // The administrator chooses the Derouter usage adapter in the shared selector. The
+  // editor must emit that adapter value and display its account-management address
+  // guidance for the parent form.
   it('selects derouter and shows the account management default', async () => {
     const wrapper = mount(UpstreamUsageConfigEditor, {
       props: { enabled: true, adapter: 'sub2api', baseUrl: '' },

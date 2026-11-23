@@ -5,6 +5,13 @@ import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import SubscriptionsView from '../SubscriptionsView.vue'
 
+// SubscriptionsView.spec.ts checks plan-chain grouping and exhausted-subscription revocation
+// through the production page. Real stores and routing surround mocked subscription
+// requests, while a controllable confirmation shell verifies eligibility, required
+// confirmation, and duplicate-submit prevention.
+
+// Subscription request mocks independently control list retrieval, active-store refresh, and
+// the exhausted-subscription mutation used by confirmation scenarios.
 const mockGetMySubscriptions = vi.fn()
 const mockGetActiveSubscriptions = vi.fn()
 const mockRevokeExhaustedSubscription = vi.fn()
@@ -17,6 +24,9 @@ vi.mock('@/api/subscriptions', () => ({
   },
 }))
 
+// createTestI18n supplies the subscription and confirmation labels used by this page
+// fixture. Missing runtime compilation can leave keys visible, so assertions accept the
+// specific labels exercised by each case.
 function createTestI18n() {
   return createI18n({
     legacy: false,
@@ -71,6 +81,9 @@ function createTestI18n() {
   })
 }
 
+// mountView creates isolated stores, locale, and an initialized memory router before
+// mounting the production subscription page. The confirmation stub preserves visibility,
+// busy state, and emitted confirm or cancel actions.
 async function mountView() {
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -111,6 +124,8 @@ describe('SubscriptionsView', () => {
     mockRevokeExhaustedSubscription.mockReset()
   })
 
+  // Active and pending records share one plan while another plan has its own active record.
+  // The test protects one card per plan and the queued-pack indication.
   it('groups same-plan active and pending subscriptions into one chain card', async () => {
     mockGetMySubscriptions.mockResolvedValue([
       {
@@ -224,6 +239,9 @@ describe('SubscriptionsView', () => {
     expect(text).toMatch(/Queued 1|userSubscriptions\.queuedPacks/)
   })
 
+  // Lower quota windows are exhausted while the highest configured window still has
+  // capacity. The test protects revocation visibility only after that highest window also
+  // reaches its limit.
   it('shows revoke only when the highest configured quota is exhausted', async () => {
     const now = Date.now()
     const subscription = {
@@ -272,6 +290,9 @@ describe('SubscriptionsView', () => {
     expect(exhaustedWrapper.find('[data-testid="revoke-subscription"]').exists()).toBe(true)
   })
 
+  // A revocation request remains pending after user confirmation. The test protects the
+  // selected subscription identity, busy confirmation controls, and omission of duplicate
+  // mutation requests.
   it('requires confirmation and prevents duplicate revoke submissions', async () => {
     const now = Date.now()
     mockGetMySubscriptions.mockResolvedValue([
@@ -310,9 +331,11 @@ describe('SubscriptionsView', () => {
       },
     ])
     let resolveRevoke!: (value: {
-      revoked_subscription_id: number
-      replacement_subscription_id: number | null
-      rebound_api_key_count: number
+      revoked_subscription_id: number /* Revoked subscription record identity. */
+      replacement_subscription_id:
+        | number
+        | null /* Replacement record identity; null indicates that the server activated no queued subscription after revocation. */
+      rebound_api_key_count: number /* Number of rebound API keys. */
     }) => void
     mockRevokeExhaustedSubscription.mockReturnValue(
       new Promise((resolve) => {

@@ -1,3 +1,8 @@
+// settings.ts supplies Simplified Chinese messages for site and gateway
+// configuration, error handling, and TLS fingerprint settings. Form labels,
+// effective-value hints, validation failures, and save results describe the
+// settings exposed by administrator panels through stable translation paths.
+
 export default {
   // Settings
   settings: {
@@ -1653,7 +1658,7 @@ export default {
     failedToDelete: '删除规则失败',
     failedToToggle: '切换状态失败',
   },
-  // TLS 指纹路由器
+  // TLS fingerprint routing
   tlsFingerprintRouters: {
     title: 'TLS 路由器',
     description:
@@ -1734,7 +1739,7 @@ export default {
     toggleFailed: '切换 TLS 路由器状态失败',
     deleteFailed: '删除 TLS 路由器失败',
   },
-  // TLS 指纹模板
+  // TLS fingerprint profiles
   tlsFingerprintProfiles: {
     title: 'TLS 指纹模板',
     description: '管理 TLS 指纹模板，用于模拟特定客户端的 TLS 握手特征',

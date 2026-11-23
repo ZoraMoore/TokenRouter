@@ -8,7 +8,7 @@
     ]"
   >
     <div class="flex flex-1 flex-col p-6">
-      <!-- 多列并排时名称固定两行高度，保证同一行卡片的价格区对齐；单列时按内容高度排列。 -->
+      <!-- Parallel plan cards reserve two title lines so prices align across a row; a single-column layout follows the title content height. -->
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0 flex-1">
           <h3
@@ -39,7 +39,7 @@
         {{ plan.description }}
       </p>
 
-      <!-- 价格：原价与现价同行，有无原价的卡片高度一致，额度区保持对齐。 -->
+      <!-- Current and original prices share one row, keeping quota sections aligned even when a plan omits its original price. -->
       <div class="mt-5 flex flex-wrap items-baseline gap-x-1">
         <span class="text-xl font-semibold text-gray-900 dark:text-white">{{
           planCurrencySymbol
@@ -61,7 +61,7 @@
         </span>
       </div>
 
-      <!-- 额度：按周期排成统计块，未设置任何上限时显示无限制。 -->
+      <!-- Quota blocks show configured periods; plans with no positive limits display the unlimited state. -->
       <dl v-if="quotaItems.length > 0" :class="['mt-5 grid gap-2', quotaGridClass]">
         <div
           v-for="item in quotaItems"
@@ -71,8 +71,9 @@
           <dt class="truncate text-xs text-gray-500 dark:text-dark-400">{{ item.label }}</dt>
           <dd
             class="mt-1 truncate text-sm font-semibold tabular-nums text-gray-900 dark:text-dark-50"
-            >{{ item.value }}</dd
           >
+            {{ item.value }}
+          </dd>
         </div>
       </dl>
       <div
@@ -82,13 +83,13 @@
         <span class="text-xl leading-none text-primary-500" aria-hidden="true">∞</span>
         <div class="min-w-0">
           <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('payment.planCard.quota') }}</p>
-          <p class="text-sm font-semibold text-gray-900 dark:text-dark-50">{{
-            t('payment.planCard.unlimited')
-          }}</p>
+          <p class="text-sm font-semibold text-gray-900 dark:text-dark-50">
+            {{ t('payment.planCard.unlimited') }}
+          </p>
         </div>
       </div>
 
-      <!-- 模型系列 -->
+      <!-- Allowed model families. -->
       <div v-if="modelScopeLabels.length > 0" class="mt-4 flex flex-wrap items-center gap-1.5">
         <span class="mr-1 text-xs text-gray-500 dark:text-dark-400">{{
           t('payment.planCard.models')
@@ -102,7 +103,7 @@
         </span>
       </div>
 
-      <!-- 功能列表 -->
+      <!-- Plan feature list. -->
       <ul
         v-if="plan.features.length > 0"
         class="mt-5 space-y-2.5 border-t border-gray-100 pt-5 dark:border-dark-700"
@@ -134,18 +135,32 @@
 import Icon from '@/components/icons/Icon.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { SubscriptionPlan } from '@/types/payment'
-import type { UserSubscription } from '@/types'
+import type { SubscriptionPlan } from '@/api/payment.types'
+import type { UserSubscription } from '@/api/subscriptions.types'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
-import { currencySymbol } from '@/components/payment/currency'
-import { planValiditySuffix } from './validity'
+import { currencySymbol } from '@/utils/payment/currency'
+import { planValiditySuffix } from '@/utils/payment/validity'
 
-const props = defineProps<{ plan: SubscriptionPlan; activeSubscriptions?: UserSubscription[] }>()
-const emit = defineEmits<{ select: [plan: SubscriptionPlan] }>()
+/**
+ * SubscriptionPlanCard.vue presents a selectable subscription with price, duration, quota
+ * periods, and supported model families. Existing active subscriptions mark the card as a
+ * renewal, while plans without positive quota limits display the unlimited state in the
+ * shared card layout.
+ */
+
+const props = defineProps<{
+  plan: SubscriptionPlan // displayed subscription plan
+  activeSubscriptions?: UserSubscription[] // current user subscription records
+}>()
+const emit = defineEmits<{
+  select: [plan: SubscriptionPlan] // requested subscription plan selection
+}>()
 const { t } = useI18n()
 const { formatBalanceAmount } = useBalanceDisplay()
 const planCurrencySymbol = computed(() => currencySymbol(props.plan.currency || 'USD'))
 
+// Card presentation derives renewal, discount, quota, and duration from props; the parent owns
+// any selected plan and purchase side effects.
 const isRenewal = computed(
   () =>
     props.activeSubscriptions?.some((s) => s.plan_id === props.plan.id && s.status === 'active') ??
@@ -158,16 +173,24 @@ const discountText = computed(() => {
   return pct > 0 ? `-${pct}%` : ''
 })
 
+/**
+ * formatPlanQuota displays quota in the account balance unit with integer or two-decimal
+ * precision.
+ */
 function formatPlanQuota(value: number | null | undefined): string {
   const amount = Number(value)
   return formatBalanceAmount(value, { fractionDigits: Number.isInteger(amount) ? 0 : 2 })
 }
 
+/**
+ * hasPlanQuota reports whether a configured subscription quota is positive.
+ */
 function hasPlanQuota(value: number | null | undefined): boolean {
   return value != null && value > 0
 }
 
-// 只列出配置了正数上限的周期；列表为空时模板展示为无限制。
+// Only periods with positive quota limits enter this list; an empty list selects the unlimited
+// presentation in the template.
 const quotaItems = computed(() => {
   const windows = [
     { key: 'daily', label: t('payment.planCard.dailyLimit'), limit: props.plan.daily_limit_usd },
@@ -183,13 +206,16 @@ const quotaItems = computed(() => {
     .map((item) => ({ key: item.key, label: item.label, value: formatPlanQuota(item.limit) }))
 })
 
-// 统计块按配置的周期数量均分整行。
+// Quota blocks divide the row according to the number of configured periods, keeping each
+// available quota equally readable.
 const quotaGridClass = computed(() => {
   if (quotaItems.value.length === 1) return 'grid-cols-1'
   if (quotaItems.value.length === 2) return 'grid-cols-2'
   return 'grid-cols-3'
 })
 
+// Model scope labels turn configured family identifiers into readable names while unknown
+// identifiers remain visible on the plan card.
 const MODEL_SCOPE_LABELS: Record<string, string> = {
   claude: 'Claude',
   gemini_text: 'Gemini',
@@ -197,7 +223,8 @@ const MODEL_SCOPE_LABELS: Record<string, string> = {
 }
 
 const modelScopeLabels = computed(() => {
-  // 模型系列限制由分组策略提供，作用于相关提供商。
+  // Group policies supply these model-family restrictions, so the card keeps unknown scope
+  // codes visible when no label is configured.
   const scopes = props.plan.supported_model_scopes
   if (!scopes || scopes.length === 0) return []
   return scopes.map((s) => MODEL_SCOPE_LABELS[s] || s)

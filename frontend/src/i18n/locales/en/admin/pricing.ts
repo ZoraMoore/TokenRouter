@@ -1,7 +1,7 @@
-// pricing.ts supplies English labels for administrator pricing forms and catalog views.
-// Video validation messages explain invalid or duplicate custom dimensions,
-// while price labels identify the per-second units used when these entries
-// are saved and applied to completed tasks.
+// pricing.ts supplies English text for moderation, pricing, and subscription
+// administration. Moderation messages describe review and blocking controls,
+// while pricing entries identify billing sources, dimensions, and units so forms
+// can explain the configured rates and their validation failures.
 
 export default {
   riskControl: {
@@ -370,7 +370,7 @@ export default {
       error: 'Error',
     },
   },
-  // 价格管理
+  // Pricing management
   pricing: {
     billingSettings: {
       image_rate_independent: 'Use a separate image rate',
@@ -665,7 +665,7 @@ export default {
       unnamed: 'Unnamed',
     },
   },
-  // 用户订阅
+  // User subscriptions
   subscriptions: {
     title: 'User Subscriptions',
     description: 'Manage user subscriptions and quota limits',

@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/flame.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// flame.ts renders a flame outline that draws into view after a short delay.
+// The path combines opacity and stroke length transitions, with the normal
+// target restoring the complete outline through the same shared animation
+// controller used by Icon.vue.
+
+// PATH_VARIANTS delays the flame drawing briefly and uses a shorter opacity
+// transition than the stroke-length transition to reveal the outline.
 const PATH_VARIANTS: Variants = {
   normal: {
     pathLength: 1,
@@ -19,6 +27,8 @@ const PATH_VARIANTS: Variants = {
   },
 }
 
+// icon binds the flame SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'flame',
   normal: 'normal',

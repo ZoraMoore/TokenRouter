@@ -22,21 +22,21 @@
         >
           <Icon name="exclamationCircle" size="xl" class="text-red-500" />
         </div>
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{
-          t('payment.airwallexLoadFailed')
-        }}</h3>
+        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+          {{ t('payment.airwallexLoadFailed') }}
+        </h3>
         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ errorMessage }}</p>
-        <button class="btn btn-primary mt-6" @click="router.push('/purchase')">{{
-          t('payment.result.backToRecharge')
-        }}</button>
+        <button class="btn btn-primary mt-6" @click="router.push('/purchase')">
+          {{ t('payment.result.backToRecharge') }}
+        </button>
       </div>
 
       <div v-else class="card p-6">
         <div class="flex flex-col items-center space-y-4 py-4">
           <div class="spinner h-10 w-10 text-emerald-500"></div>
-          <p class="text-sm text-gray-500 dark:text-gray-400">{{
-            t('payment.qr.payInNewWindowHint')
-          }}</p>
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            {{ t('payment.qr.payInNewWindowHint') }}
+          </p>
         </div>
       </div>
     </div>
@@ -56,21 +56,45 @@ import {
   PAYMENT_RECOVERY_STORAGE_KEY,
   readPaymentRecoverySnapshot,
   type PaymentRecoverySnapshot,
-} from '@/components/payment/paymentFlow'
+} from '@/utils/payment/paymentFlow'
+
+/**
+ * AirwallexPaymentView.vue restores an Airwallex checkout intent and delegates its hosted
+ * checkout redirect to the Airwallex SDK. The route carries order identity while the
+ * stored recovery snapshot holds the client secret, intent identifier, currency, and
+ * environment.
+ *
+ * Restoration checks the visible method and every supplied order identity before using the
+ * snapshot. A missing or mismatched snapshot becomes a local error before SDK loading. The
+ * SDK receives a result URL built from route identifiers with snapshot values filling
+ * absent fields. SDK initialization and redirect errors remain visible on this page,
+ * allowing the user to return to purchase selection.
+ */
 
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
+// Loading and errors belong to the redirect page while the validated recovery snapshot
+// supplies the SDK intent and browser destination.
 const loading = ref(true)
 const errorMessage = ref('')
 
+/**
+ * queryString reads the first string value of a route query field. Missing or non-string
+ * values become empty strings so checkout identity checks can treat them as absent.
+ */
 function queryString(key: string): string {
   const value = route.query[key]
   if (Array.isArray(value)) return value[0] || ''
   return typeof value === 'string' ? value : ''
 }
 
+/**
+ * buildSuccessUrl constructs the absolute payment result destination for this checkout.
+ * Route values take precedence over snapshot values, and absent identifiers are omitted
+ * from the resulting query string.
+ */
 function buildSuccessUrl(snapshot: PaymentRecoverySnapshot): string {
   const url = new URL('/payment/result', window.location.origin)
   const orderId = queryString('order_id')
@@ -86,6 +110,14 @@ function buildSuccessUrl(snapshot: PaymentRecoverySnapshot): string {
   return url.toString()
 }
 
+/**
+ * restoreAirwallexSnapshot loads a valid Airwallex recovery entry for the current route. A
+ * supplied resume token is checked by the storage parser, followed by any supplied order
+ * ID or trade reference. Both intent ID and client secret are required before SDK
+ * initialization. Empty route identifiers impose no additional identity restriction, while
+ * malformed, expired, mismatched, or other-provider snapshots return null and produce the
+ * page's missing-parameters state.
+ */
 function restoreAirwallexSnapshot(): PaymentRecoverySnapshot | null {
   if (typeof window === 'undefined') {
     return null
@@ -114,6 +146,8 @@ function restoreAirwallexSnapshot(): PaymentRecoverySnapshot | null {
   return snapshot
 }
 
+// Read and validate recovery before importing the SDK so an unrelated or incomplete browser
+// snapshot cannot initialize an Airwallex checkout intent.
 onMounted(async () => {
   const snapshot = restoreAirwallexSnapshot()
   const checkoutLocale = vendorLocale('airwallex', locale.value)

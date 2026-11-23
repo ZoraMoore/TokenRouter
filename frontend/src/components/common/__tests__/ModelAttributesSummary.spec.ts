@@ -3,6 +3,13 @@ import { mount } from '@vue/test-utils'
 
 import ModelAttributesSummary from '../ModelAttributesSummary.vue'
 
+/**
+ * ModelAttributesSummary.spec.ts checks modality graphics, capability evidence, and
+ * linked control details in the summary. Fixtures distinguish absent, false,
+ * conditional, and empty values, and incompatible variants verify that their separate
+ * budgets and thinking restrictions remain visible.
+ */
+
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
@@ -14,6 +21,11 @@ vi.mock('vue-i18n', async () => {
 })
 
 describe('ModelAttributesSummary', () => {
+  /**
+   * The input list mixes text, PDF, and an unrecognized modality. Recognized
+   * modalities render their distinct glyphs in order and the unknown vocabulary entry
+   * adds no icon.
+   */
   it('模态用图标展示，PDF 与文字使用不同图形，未识别的模态不渲染', () => {
     const wrapper = mount(ModelAttributesSummary, {
       props: {
@@ -35,6 +47,11 @@ describe('ModelAttributesSummary', () => {
     ])
   })
 
+  /**
+   * Capabilities include true, false, and absent values in the same record. The
+   * summary keeps their supported, unsupported, and unknown states visible through
+   * distinct icons.
+   */
   it('能力项用对勾、叉号和横线区分支持、不支持与未知', () => {
     const wrapper = mount(ModelAttributesSummary, {
       props: {
@@ -42,6 +59,11 @@ describe('ModelAttributesSummary', () => {
       },
     })
 
+    /**
+     * state reads a capability chip state and its final status glyph.
+     * Callers supply a capability rendered by the mounted fixture; wrapper.get
+     * throws when the expected chip is missing.
+     */
     const state = (field: string) => {
       const item = wrapper.get(`[data-capability="${field}"]`)
       return [
@@ -53,6 +75,11 @@ describe('ModelAttributesSummary', () => {
     expect(state('temperature')).toEqual(['unsupported', 'x'])
     expect(state('tool_call')).toEqual(['unknown', 'minus'])
   })
+  /**
+   * A model has a conditional temperature capability and an empty reasoning controls
+   * list. The summary displays the restriction and nonadjustability while reasoning
+   * support remains positive.
+   */
   it('显示条件、推理开关与空的可调选项', () => {
     const wrapper = mount(ModelAttributesSummary, {
       props: {
@@ -73,9 +100,11 @@ describe('ModelAttributesSummary', () => {
   })
 })
 
-// Opposite thinking requirements and disjoint budgets describe separate usable
-// combinations. Rendering must show both original intervals and restrictions
-// rather than an invented continuous range or an unrestricted temperature badge.
+/**
+ * Two variants have opposite thinking requirements and disjoint reasoning budget
+ * intervals. The summary renders separate combinations with their original endpoints
+ * and keeps temperature marked conditional.
+ */
 it('keeps incompatible condition and budget combinations separate', () => {
   const wrapper = mount(ModelAttributesSummary, {
     props: {

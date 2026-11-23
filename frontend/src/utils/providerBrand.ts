@@ -1,3 +1,19 @@
+/**
+ * providerBrand.ts resolves provider names into shared brand labels, icon data
+ * references, and filter identities. The catalog includes localized labels and
+ * normalized aliases, while display helpers retain nonempty custom names that cannot be
+ * associated with a known brand. Missing names use the unknown brand's presentation.
+ *
+ * Resolution tries a normalized whole-name alias, then exact tokens, then eligible
+ * substring aliases in catalog order. Short Latin aliases require exact matching so
+ * common fragments do not claim unrelated names; Han-character aliases and @cf can use substring
+ * matching. Filter keys prefix recognized brands and custom names differently so
+ * normalized custom text remains a separate identity.
+ */
+
+/**
+ * ProviderBrandKey enumerates catalog identities, including the generic unknown brand.
+ */
 export type ProviderBrandKey =
   | 'anthropic'
   | 'deepseek'
@@ -30,21 +46,41 @@ export type ProviderBrandKey =
   | 'typesafe'
   | 'unknown'
 
+/**
+ * ProviderBrand holds the shared label, icon, and classes for one catalog identity.
+ */
 export interface ProviderBrand {
-  key: ProviderBrandKey
-  label: string
-  iconKey: string | null
-  iconColor: string
-  badgeClass: string
-  iconWrapClass: string
+  key: ProviderBrandKey // canonical brand identity
+  label: string // display brand label
+  /**
+   * iconKey names the modelIconData entry; null makes ProviderIcon display its
+   * fallback letter or question mark instead of icon data.
+   */
+  iconKey: string | null // icon lookup key
+  /**
+   * iconColor supplies ProviderIcon color after a nonempty color prop;
+   * currentColor inherits the surrounding foreground for monochrome brand marks.
+   */
+  iconColor: string // icon foreground color
+  badgeClass: string // brand badge classes
+  iconWrapClass: string // icon container classes
 }
 
+/**
+ * ProviderBrandOption carries a selectable brand value and label with optional extra
+ * data.
+ */
 export interface ProviderBrandOption {
-  value: string
-  label: string
-  [key: string]: unknown
+  value: string // selectable brand value
+  label: string // display brand label
+
+  [key: string]: unknown // additional option data
 }
 
+/**
+ * providerBrands owns shared brand presentation objects; currentColor marks inherit
+ * their consumer text color for light and dark themes.
+ */
 const providerBrands: Record<ProviderBrandKey, ProviderBrand> = {
   anthropic: {
     key: 'anthropic',
@@ -80,7 +116,7 @@ const providerBrands: Record<ProviderBrandKey, ProviderBrand> = {
     key: 'moonshot',
     label: 'Moonshot',
     iconKey: 'moonshot',
-    // Moonshot 是单色标识，继承徽标文字色以适配深浅主题。
+
     iconColor: 'currentColor',
     badgeClass:
       'bg-zinc-100 text-zinc-900 ring-zinc-200 dark:bg-zinc-500/20 dark:text-zinc-50 dark:ring-zinc-400/30',
@@ -91,7 +127,7 @@ const providerBrands: Record<ProviderBrandKey, ProviderBrand> = {
     key: 'openai',
     label: 'OpenAI',
     iconKey: 'openai',
-    // OpenAI 使用随主题切换的黑白单色标识。
+
     iconColor: 'currentColor',
     badgeClass:
       'bg-emerald-100 text-emerald-900 ring-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-50 dark:ring-emerald-400/30',
@@ -122,7 +158,7 @@ const providerBrands: Record<ProviderBrandKey, ProviderBrand> = {
     key: 'xai',
     label: 'xAI',
     iconKey: 'xai',
-    // xAI 是单色标识，继承徽标文字色以适配深浅主题。
+
     iconColor: 'currentColor',
     badgeClass:
       'bg-neutral-100 text-neutral-900 ring-neutral-200 dark:bg-neutral-500/20 dark:text-neutral-50 dark:ring-neutral-400/30',
@@ -351,6 +387,10 @@ const providerBrands: Record<ProviderBrandKey, ProviderBrand> = {
   },
 }
 
+/**
+ * defaultProviderBrandKeys fixes the order used to produce default brand selection
+ * options, including the unknown choice at the end.
+ */
 const defaultProviderBrandKeys: ProviderBrandKey[] = [
   'anthropic',
   'deepseek',
@@ -384,6 +424,10 @@ const defaultProviderBrandKeys: ProviderBrandKey[] = [
   'unknown',
 ]
 
+/**
+ * providerBrandAliases groups exact and potential fuzzy spellings by canonical brand;
+ * entry order breaks ties during substring-based brand resolution.
+ */
 const providerBrandAliases: Record<ProviderBrandKey, string[]> = {
   anthropic: ['anthropic', 'claude'],
   deepseek: ['deepseek', 'deep seek'],
@@ -399,7 +443,7 @@ const providerBrandAliases: Record<ProviderBrandKey, string[]> = {
   ],
   moonshot: ['moonshot', 'kimi'],
   openai: ['openai', 'open ai', 'chatgpt', 'gpt', 'dalle', 'sora'],
-  // Z.ai 和 GLM 共用智谱品牌名称与图标。
+
   zhipu: ['智谱', 'zhipu', 'zai', 'z.ai', 'glm', 'chatglm', 'cogview'],
   alibaba: [
     '阿里巴巴',
@@ -438,6 +482,10 @@ const providerBrandAliases: Record<ProviderBrandKey, string[]> = {
   unknown: ['未知供应商', '未知', 'unknown'],
 }
 
+/**
+ * providerBrandAliasEntries flattens normalized aliases in catalog order for
+ * exact-token and substring matching while retaining each canonical brand key.
+ */
 const providerBrandAliasEntries = Object.entries(providerBrandAliases).flatMap(([key, aliases]) =>
   aliases.map((alias) => ({
     key: key as ProviderBrandKey,
@@ -445,14 +493,32 @@ const providerBrandAliasEntries = Object.entries(providerBrandAliases).flatMap((
   })),
 )
 
+/**
+ * providerBrandAliasMap indexes normalized exact aliases for whole-name and token
+ * lookup; repeated normalized aliases take the later mapped key.
+ */
 const providerBrandAliasMap = new Map(
   providerBrandAliasEntries.map(({ alias, key }) => [alias, key]),
 )
 
+/**
+ * canUseProviderBrandFuzzyAlias selects aliases permitted for substring matching.
+ * Ordinary aliases need at least four UTF-16 code units; a Han character in the
+ * tested range or the exact @cf alias also permits fuzzy matching.
+ */
 function canUseProviderBrandFuzzyAlias(alias: string): boolean {
+  /**
+   * Require longer Latin substrings to reduce accidental matches from short aliases,
+   * while Han-character names and @cf retain substring lookup.
+   */
   return alias.length >= 4 || /[\u4e00-\u9fff]/.test(alias) || alias === '@cf'
 }
 
+/**
+ * providerBrandTokens splits a name at the configured separators, normalizes each
+ * token, and removes empty tokens. Tokens retain input order, which decides precedence
+ * when multiple exact aliases occur in one name.
+ */
 function providerBrandTokens(value: string): string[] {
   return value
     .toLocaleLowerCase()
@@ -461,6 +527,10 @@ function providerBrandTokens(value: string): string[] {
     .filter(Boolean)
 }
 
+/**
+ * defaultProviderBrandOptions exposes catalog labels as both option values and labels
+ * in the configured default brand order for selection controls.
+ */
 export const defaultProviderBrandOptions: ProviderBrandOption[] = defaultProviderBrandKeys.map(
   (key) => ({
     value: providerBrands[key].label,
@@ -468,6 +538,11 @@ export const defaultProviderBrandOptions: ProviderBrandOption[] = defaultProvide
   }),
 )
 
+/**
+ * normalizeProviderBrand trims a name, lowercases it using the host locale, and removes
+ * whitespace, underscores, and hyphens. Other punctuation remains significant for exact
+ * alias lookup and custom filter identity.
+ */
 export function normalizeProviderBrand(value: string): string {
   return value
     .trim()
@@ -475,6 +550,17 @@ export function normalizeProviderBrand(value: string): string {
     .replace(/[\s_-]+/g, '')
 }
 
+/**
+ * resolveProviderBrandKey resolves a supplied name to a known brand key or null. It
+ * normalizes the whole value first and returns an exact alias match before considering
+ * individual tokens.
+ *
+ * Tokens are checked in input order, giving a recognized token precedence over
+ * substring matches elsewhere in the name. The final pass permits sufficiently long,
+ * Han-character, or @cf aliases and uses catalog order for competing matches. Empty and unmatched
+ * values return null, leaving display helpers to choose unknown presentation or retain
+ * custom text.
+ */
 export function resolveProviderBrandKey(value?: string | null): ProviderBrandKey | null {
   const normalized = normalizeProviderBrand(value ?? '')
   if (!normalized) {
@@ -486,6 +572,10 @@ export function resolveProviderBrandKey(value?: string | null): ProviderBrandKey
     return exactKey
   }
 
+  /**
+   * Try exact tokens before fuzzy substrings so a named brand in a compound value wins
+   * over a broader incidental fragment.
+   */
   for (const token of providerBrandTokens(value ?? '')) {
     const tokenKey = providerBrandAliasMap.get(token)
     if (tokenKey) {
@@ -493,6 +583,10 @@ export function resolveProviderBrandKey(value?: string | null): ProviderBrandKey
     }
   }
 
+  /**
+   * After exact lookups fail, the ordered alias list supplies the first eligible
+   * substring match; ambiguous fuzzy names therefore follow catalog order.
+   */
   return (
     providerBrandAliasEntries.find(
       ({ alias }) => canUseProviderBrandFuzzyAlias(alias) && normalized.includes(alias),
@@ -500,11 +594,21 @@ export function resolveProviderBrandKey(value?: string | null): ProviderBrandKey
   )
 }
 
+/**
+ * resolveProviderBrand returns the shared catalog object for a recognized name, using
+ * unknown presentation for empty or unmatched input. Callers receive the catalog
+ * reference and should treat its properties as shared display data.
+ */
 export function resolveProviderBrand(value?: string | null): ProviderBrand {
   const key = resolveProviderBrandKey(value)
   return key ? providerBrands[key] : providerBrands.unknown
 }
 
+/**
+ * providerBrandDisplayName returns a known catalog label or the trimmed custom name.
+ * Empty input uses the unknown label; unrecognized nonempty text remains visible with
+ * its supplied case and punctuation.
+ */
 export function providerBrandDisplayName(value?: string | null): string {
   const source = value?.trim()
   if (!source) {
@@ -515,6 +619,17 @@ export function providerBrandDisplayName(value?: string | null): string {
   return key ? providerBrands[key].label : source
 }
 
+/**
+ * providerBrandFilterKey produces a stable filtering identity for known brands
+ * and custom names. Recognized aliases receive the brand prefix and canonical
+ * key, while missing names share the unknown brand identity.
+ *
+ * Unrecognized nonempty names receive a custom prefix followed by their
+ * normalized text. The separate prefix keeps a custom spelling from colliding
+ * with a catalog key merely because their final words match. Normalization
+ * removes case, spaces, underscores, and hyphens, so cosmetic variants of a
+ * custom name group together.
+ */
 export function providerBrandFilterKey(value?: string | null): string {
   const source = value?.trim()
   if (!source) {

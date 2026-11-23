@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import AdminPaymentDashboardView from '../AdminPaymentDashboardView.vue'
 
+// AdminPaymentDashboardView.spec.ts checks the dates sent when payment analytics first
+// load and when the date picker changes. A concrete picker event and captured dashboard
+// requests distinguish local-calendar default selection from subsequent administrator-
+// selected date ranges.
+
+// Hoisted request replacements are shared with imported module mocks so each test can
+// control API outcomes and inspect calls.
 const { mockGetDashboard } = vi.hoisted(() => {
   vi.stubGlobal('localStorage', {
     getItem: vi.fn(() => null),
@@ -39,6 +46,7 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// formatLocalDate formats local calendar fields as a zero-padded API date string.
 const formatLocalDate = (date: Date): string => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -46,6 +54,9 @@ const formatLocalDate = (date: Date): string => {
   return `${year}-${month}-${day}`
 }
 
+// mountView mounts the dashboard with isolated chart and layout components. Its date-
+// picker stub emits a concrete range so tests can observe the resulting API request
+// parameters.
 function mountView() {
   return mount(AdminPaymentDashboardView, {
     global: {
@@ -90,6 +101,8 @@ describe('AdminPaymentDashboardView', () => {
     })
   })
 
+  // The dashboard is mounted with no manually selected date range. Its initial API query
+  // must include today and the preceding twenty-nine local calendar dates.
   it('loads dashboard with last 30 days date range by default', async () => {
     mountView()
     await flushPromises()
@@ -104,6 +117,8 @@ describe('AdminPaymentDashboardView', () => {
     })
   })
 
+  // The date picker emits a new concrete start and end date. The dashboard must reload
+  // analytics using those values in its latest API request parameters.
   it('reloads dashboard when date range changes', async () => {
     const wrapper = mountView()
     await flushPromises()

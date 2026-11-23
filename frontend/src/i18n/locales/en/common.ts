@@ -1,3 +1,8 @@
+// common.ts supplies English messages shared by controls, navigation,
+// authentication, and sensitive-action verification. Common actions and
+// authentication states live in separate namespaces so interface components and
+// sign-in forms can reuse established translation paths across pages.
+
 export default {
   // Common
   common: {
@@ -422,7 +427,7 @@ export default {
     invalidOrExpiredToken:
       'The password reset link is invalid or has expired. Please request a new one.',
   },
-  // 敏感操作二次验证
+  // Step-up verification for sensitive actions
   stepUp: {
     title: 'Two-Factor Verification Required',
     hint: 'Enter the 6-digit code from your authenticator app to continue this sensitive operation.',

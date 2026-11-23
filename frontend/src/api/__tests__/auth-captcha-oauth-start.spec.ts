@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+/**
+ * post provides the controlled request fixtures used by auth-captcha-oauth-start
+ * tests to inspect their observable results.
+ */
 const post = vi.hoisted(() => vi.fn())
 
 vi.mock('@/api/client', () => ({
@@ -13,11 +17,23 @@ import {
   type OAuthLoginStart,
 } from '@/api/auth'
 
+/**
+ * auth-captcha-oauth-start.spec.ts checks captcha-protected OAuth start and
+ * Google One Tap exchange requests. Cases inspect proof placement, query
+ * encoding and credential context, including a nested return URL that must stay
+ * one redirect parameter.
+ */
+
 describe('OAuth captcha start API', () => {
   beforeEach(() => {
     post.mockReset()
   })
 
+  /**
+   * An OAuth start request combines Tencent captcha proof with redirect and
+   * affiliate parameters. The POST keeps proof in the body and OAuth parameters
+   * in the query.
+   */
   it('posts Tencent captcha proof and preserves OAuth query parameters', async () => {
     const request: OAuthLoginStart = {
       provider: 'github',
@@ -37,6 +53,11 @@ describe('OAuth captcha start API', () => {
     })
   })
 
+  /**
+   * A WeChat OAuth start URL includes a return path with its own query. URL
+   * encoding retains that nested path as one redirect parameter in the generated
+   * GET URL.
+   */
   it('builds the legacy GET start URL when Tencent captcha is disabled', () => {
     expect(
       buildOAuthLoginStartURL({
@@ -46,6 +67,11 @@ describe('OAuth captcha start API', () => {
     ).toBe('/api/v1/auth/oauth/wechat/start?mode=open&redirect=%2Fbilling%3Fplan%3Dpro')
   })
 
+  /**
+   * A Google One Tap credential includes redirect, affiliate and promotion data.
+   * The dedicated exchange endpoint receives every supplied field and returns
+   * the registration-required response.
+   */
   it('exchanges a Google One Tap credential through the dedicated endpoint', async () => {
     const response = {
       status: 'registration_required',

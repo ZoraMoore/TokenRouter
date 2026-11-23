@@ -1,5 +1,5 @@
 <template>
-  <!-- 放在页面标题行；窄屏时标题行换行，宽度按页面内边距封顶，控件在内部继续换行 -->
+  <!-- The heading toolbar wraps on narrow screens, with its width capped by page padding and controls wrapping internally. -->
   <div
     class="flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-2 md:max-w-[calc(100vw-3rem)]"
   >
@@ -88,10 +88,20 @@ import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { injectUsageChartState } from './usageChartState'
 
-// 刷新范围覆盖整个仪表盘，由页面统一处理。
-defineProps<{ refreshing?: boolean }>()
+// UserDashboardUsageToolbar.vue renders the dashboard date picker, usage filters, and
+// refresh action in the page heading. It consumes the state provided by DashboardView so
+// toolbar selection changes reach the trend and ranking while the page coordinates full
+// refreshes.
+
+// refreshing reflects the page-wide refresh operation and disables the toolbar refresh
+// control while its sections settle.
+defineProps<{ refreshing?: boolean /* Page refresh in progress. */ }>()
+// emit requests a dashboard-wide refresh; the parent coordinates account data and each
+// independently loaded dashboard section.
 const emit = defineEmits<{ (event: 'refresh'): void }>()
 
+// Translations and injected chart controls keep the heading picker and filters attached to
+// the page-owned usage selection.
 const { t } = useI18n()
 const { pickerStart, pickerEnd, filterState, applyFilters, resetFilters, selectCustomRange } =
   injectUsageChartState()

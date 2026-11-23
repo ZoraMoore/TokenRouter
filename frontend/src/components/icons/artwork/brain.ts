@@ -1,7 +1,16 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/brain.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// brain.ts renders a brain with separate stem and arc drawing effects. The
+// enclosing group scales the whole shape and derives its animated stroke widths
+// from the caller's strokeWidth, keeping custom line weights proportional
+// during the pulse.
+
+// BRAIN_STEM_VARIANTS, BRAIN_SIDE_VARIANTS, BRAIN_TOP_ARC_VARIANTS, and
+// BRAIN_LOWER_ARC_VARIANTS shorten different brain strokes by different amounts
+// while retaining common timing.
 const BRAIN_STEM_VARIANTS: Variants = {
   normal: { pathLength: 1, pathOffset: 0 },
   animate: {
@@ -58,6 +67,8 @@ const BRAIN_LOWER_ARC_VARIANTS: Variants = {
   },
 }
 
+// icon binds the brain SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'brain',
   normal: 'normal',
@@ -74,6 +85,8 @@ const icon: IconDefinition = {
           },
           animate: {
             scale: [1, 1.08, 1],
+            // The peak width follows the caller stroke so the pulse remains proportional at
+            // custom line weights.
             strokeWidth: [strokeWidth, strokeWidth * 1.125, strokeWidth],
             transition: {
               duration: 1.4,

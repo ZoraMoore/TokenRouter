@@ -14,20 +14,42 @@ import type { AlertRule, MetricType, Operator } from '../types'
 import type { OpsSeverity } from '@/api/admin/ops'
 import { formatDateTime } from '../utils/opsFormatters'
 
+// OpsAlertRulesCard.vue edits persisted Ops alert rules through a local draft
+// and validation messages. Metric definitions supply translated descriptions and
+// recommendations, while group-specific metrics require a positive group
+// identifier before submission. Existing rules are cloned for editing so changes
+// remain local until the save request.
+//
+// The group selector writes into the optional filters object and removes that
+// object when its last entry is cleared. Create, update, and delete operations
+// refresh the rule list after the server mutation succeeds. A failed refresh can
+// therefore show an empty list even though the preceding mutation completed
+// successfully.
+
+// Translation and application notifications provide rule editor labels and API
+// feedback for this component instance.
 const { t } = useI18n()
 const appStore = useAppStore()
 
-// 告警规则在宽度小于 1024px 时使用卡片视图。
+// isDesktopViewport uses the shared desktop breakpoint to choose rule tables or
+// compact cards for narrower screens.
 const isDesktopViewport = useMediaQuery(TABLE_DESKTOP_MEDIA_QUERY)
 
+// Rule list state keeps retrieval progress separate from the editor draft and
+// its mutation progress.
 const loading = ref(false)
 const rules = ref<AlertRule[]>([])
 
+// load retrieves persisted rules and replaces the visible list. Retrieval
+// failures report an application error and clear existing rows, while the
+// loading flag resets after either completion path.
 async function load() {
   loading.value = true
   try {
     rules.value = await opsAPI.listAlertRules()
   } catch (err: any) {
+    // Discard previous rules after retrieval failure; the error notification
+    // distinguishes this empty display from a successful query with no rules.
     console.error('[OpsAlertRulesCard] Failed to load rules', err)
     appStore.showError(err?.response?.data?.detail || t('admin.ops.alertRules.loadFailed'))
     rules.value = []
@@ -36,38 +58,56 @@ async function load() {
   }
 }
 
+// Load rules and group choices when the editor mounts; these independent reads
+// populate list content and group-filter choices separately.
 onMounted(() => {
   load()
   loadGroups()
 })
 
+// sortedRules presents newer identifiers first using a copied array so the API
+// response order remains untouched.
 const sortedRules = computed(() => {
   return [...rules.value].sort((a, b) => (b.id || 0) - (a.id || 0))
 })
 
+// Editor state distinguishes a new rule from a persisted identifier and owns the
+// mutable draft until save or dismissal.
 const showEditor = ref(false)
 const saving = ref(false)
 const editingId = ref<number | null>(null)
 const draft = ref<AlertRule | null>(null)
 
+// MetricGroup separates metric choices into system, group, and provider
+// sections.
 type MetricGroup = 'system' | 'group' | 'provider'
 
+// MetricDefinition describes a selectable metric and its recommended comparison
+// settings.
 interface MetricDefinition {
-  type: MetricType
-  group: MetricGroup
-  label: string
-  description: string
-  recommendedOperator: Operator
-  recommendedThreshold: number
-  unit?: string
+  type: MetricType // metric API identity code
+  group: MetricGroup // metric selector section identity
+  label: string // translated display label text
+  description: string // translated metric explanation text
+  // recommendedOperator and recommendedThreshold describe suggested comparison
+  // settings for this metric. The optional unit labels the threshold magnitude
+  // in the editor explanation.
+  recommendedOperator: Operator // suggested metric comparison operator
+  recommendedThreshold: number // suggested comparison threshold value
+  unit?: string // optional metric unit label
 }
 
+// groupMetricTypes identifies metrics whose evaluation requires a concrete group
+// ID in the rule filters.
 const groupMetricTypes = new Set<MetricType>([
   'group_available_providers',
   'group_available_ratio',
   'group_rate_limit_ratio',
 ])
 
+// parsePositiveInt accepts positive numeric values or parseable integer string
+// prefixes. Null, booleans, nonfinite numbers, and nonpositive values return
+// null for group-filter validation and selector normalization.
 function parsePositiveInt(value: unknown): number | null {
   if (value == null) return null
   if (typeof value === 'boolean') return null
@@ -75,27 +115,42 @@ function parsePositiveInt(value: unknown): number | null {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+// groupOptionsBase stores API group identities and labels before adding the
+// optional all-groups choice.
 const groupOptionsBase = ref<SelectOption[]>([])
 
+// loadGroups retrieves group identifiers and names for rule filtering. A
+// retrieval failure clears the available choices and logs the error; existing
+// draft filters remain available for later editing.
 async function loadGroups() {
   try {
     const list = await adminAPI.groups.getOptions()
     groupOptionsBase.value = list.map((g) => ({ value: g.id, label: g.name }))
   } catch (err) {
+    // Keep the editor usable with no fetched group choices when this independent
+    // read fails, retaining the current draft for later correction.
     console.error('[OpsAlertRulesCard] Failed to load groups', err)
     groupOptionsBase.value = []
   }
 }
 
+// Group metric selection governs whether an all-groups option is permitted and
+// how the draft filter is exposed.
 const isGroupMetricSelected = computed(() => {
   const metricType = draft.value?.metric_type
   return metricType ? groupMetricTypes.has(metricType) : false
 })
 
 const draftGroupId = computed<number | null>({
+  // get exposes the draft group filter as a normalized selector value. Missing
+  // drafts or nonpositive filter values return null through parsePositiveInt,
+  // allowing the group control to represent an unselected filter.
   get() {
     return parsePositiveInt(draft.value?.filters?.group_id)
   },
+  // set updates the draft group filter or removes it when cleared. Removing the
+  // final filter also removes the filters object, while a missing draft leaves
+  // the setter with nothing to update.
   set(value) {
     if (!draft.value) return
     if (value == null) {
@@ -119,6 +174,8 @@ const groupOptions = computed<SelectOption[]>(() => {
   ]
 })
 
+// Metric definitions pair backend metric codes with translated descriptions,
+// recommended comparisons, and display units for the editor.
 const metricDefinitions = computed(() => {
   return [
     // System-level metrics
@@ -250,13 +307,20 @@ const metricDefinitions = computed(() => {
   ] satisfies MetricDefinition[]
 })
 
+// selectedMetricDefinition resolves the draft metric description; missing or
+// unlisted metric codes leave the selection description unavailable.
 const selectedMetricDefinition = computed(() => {
   const metricType = draft.value?.metric_type
   if (!metricType) return null
   return metricDefinitions.value.find((m) => m.type === metricType) ?? null
 })
 
+// metricOptions renders translated group headings followed by selectable metric
+// entries in system, group, and provider order.
 const metricOptions = computed(() => {
+  // buildGroup builds one disabled heading followed by its selectable metrics.
+  // Groups without definitions return no options, so the selector never receives
+  // an empty section heading for display.
   const buildGroup = (group: MetricGroup): SelectOption[] => {
     const items = metricDefinitions.value.filter((m) => m.group === group)
     if (items.length === 0) return []
@@ -275,6 +339,8 @@ const metricOptions = computed(() => {
   return [...buildGroup('system'), ...buildGroup('group'), ...buildGroup('provider')]
 })
 
+// Comparison, severity, and evaluation-window choices use the exact values
+// accepted by the alert rule editor.
 const operatorOptions = computed(() => {
   const ops: Operator[] = ['>', '>=', '<', '<=', '==', '!=']
   return ops.map((o) => ({ value: o, label: o }))
@@ -290,6 +356,9 @@ const windowOptions = computed(() => {
   return windows.map((m) => ({ value: m, label: `${m}m` }))
 })
 
+// newRuleDraft creates an enabled error-rate rule with editor defaults.
+// Durations are in minutes, email notification starts enabled, and the caller
+// receives a fresh object for local edits.
 function newRuleDraft(): AlertRule {
   return {
     name: '',
@@ -306,18 +375,26 @@ function newRuleDraft(): AlertRule {
   }
 }
 
+// openCreate opens a fresh rule draft with no persisted editing identifier.
 function openCreate() {
   editingId.value = null
   draft.value = newRuleDraft()
   showEditor.value = true
 }
 
+// openEdit opens a JSON-cloned rule draft and remembers its persisted
+// identifier. The clone isolates nested filters during editing, and an absent
+// identifier causes save to use the create endpoint.
 function openEdit(rule: AlertRule) {
   editingId.value = rule.id ?? null
+  // Clone nested filter data before editing so changes in the dialog draft cannot
+  // mutate the fetched rule displayed in the list.
   draft.value = JSON.parse(JSON.stringify(rule))
   showEditor.value = true
 }
 
+// editorValidation checks required metric inputs and duration limits before
+// save, including the group requirement of group-specific metrics.
 const editorValidation = computed(() => {
   const errors: string[] = []
   const r = draft.value
@@ -356,6 +433,10 @@ const editorValidation = computed(() => {
   return { valid: errors.length === 0, errors }
 })
 
+// save validates and persists the current rule draft through create or update.
+// Success closes and clears the editor before refreshing the list; failure
+// reports an error and retains whichever local state the completed steps
+// produced.
 async function save() {
   if (!draft.value) return
   if (!editorValidation.value.valid) {
@@ -384,17 +465,26 @@ async function save() {
   }
 }
 
+// Deletion state retains the selected persisted rule until confirmation succeeds
+// or the user cancels the dialog.
 const showDeleteConfirm = ref(false)
 const pendingDelete = ref<AlertRule | null>(null)
 
+// requestDelete opens confirmation for the selected alert rule without modifying
+// it.
 function requestDelete(rule: AlertRule) {
   pendingDelete.value = rule
   showDeleteConfirm.value = true
 }
 
+// confirmDelete removes the pending persisted rule before reloading visible
+// rules. Missing identifiers make the action return; failure reports an error,
+// and completed server deletion is not rolled back by a later refresh.
 async function confirmDelete() {
   if (!pendingDelete.value?.id) return
   try {
+    // Wait for persisted deletion before clearing confirmation and refreshing rows,
+    // so a rejected mutation leaves the selected rule available for retry.
     await opsAPI.deleteAlertRule(pendingDelete.value.id)
     showDeleteConfirm.value = false
     pendingDelete.value = null
@@ -406,6 +496,8 @@ async function confirmDelete() {
   }
 }
 
+// cancelDelete closes deletion confirmation and releases the pending rule
+// selection.
 function cancelDelete() {
   showDeleteConfirm.value = false
   pendingDelete.value = null
@@ -418,12 +510,12 @@ function cancelDelete() {
   >
     <div class="mb-4 flex flex-wrap items-end justify-between gap-3 sm:gap-4">
       <div>
-        <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{
-          t('admin.ops.alertRules.title')
-        }}</h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{
-          t('admin.ops.alertRules.description')
-        }}</p>
+        <h3 class="text-sm font-bold text-gray-900 dark:text-white">
+          {{ t('admin.ops.alertRules.title') }}
+        </h3>
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          {{ t('admin.ops.alertRules.description') }}
+        </p>
       </div>
 
       <div class="flex items-center gap-2">
@@ -462,9 +554,9 @@ function cancelDelete() {
       v-else
       class="max-h-[520px] overflow-hidden rounded-surface border border-gray-200 dark:border-dark-700"
     >
-      <!-- check-ui-allow: 告警规则表局部高度 -->
+      <!-- check-ui-allow: Local alert-rule table height -->
       <div class="max-h-[520px] overflow-y-auto">
-        <!-- check-ui-allow: 告警规则表局部高度 -->
+        <!-- check-ui-allow: Local alert-rule table height -->
         <div v-if="!isDesktopViewport" class="divide-y divide-gray-100 dark:divide-dark-800">
           <div v-for="row in sortedRules" :key="row.id" class="space-y-2 p-4">
             <div class="flex items-start justify-between gap-2">
@@ -491,12 +583,12 @@ function cancelDelete() {
                 {{ row.enabled ? t('common.enabled') : t('common.disabled') }}
               </span>
               <div class="flex items-center gap-2">
-                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">{{
-                  t('common.edit')
-                }}</button>
-                <button class="btn btn-sm btn-danger" @click="requestDelete(row)">{{
-                  t('common.delete')
-                }}</button>
+                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">
+                  {{ t('common.edit') }}
+                </button>
+                <button class="btn btn-sm btn-danger" @click="requestDelete(row)">
+                  {{ t('common.delete') }}
+                </button>
               </div>
             </div>
             <div v-if="row.updated_at" class="text-xs text-gray-400">
@@ -566,12 +658,12 @@ function cancelDelete() {
                 {{ row.enabled ? t('common.enabled') : t('common.disabled') }}
               </td>
               <td class="whitespace-nowrap px-4 py-3 text-right text-xs">
-                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">{{
-                  t('common.edit')
-                }}</button>
-                <button class="ml-2 btn btn-sm btn-danger" @click="requestDelete(row)">{{
-                  t('common.delete')
-                }}</button>
+                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">
+                  {{ t('common.edit') }}
+                </button>
+                <button class="ml-2 btn btn-sm btn-danger" @click="requestDelete(row)">
+                  {{ t('common.delete') }}
+                </button>
               </td>
             </tr>
           </tbody>

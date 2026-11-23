@@ -111,10 +111,26 @@ import { sanitizeUrl } from '@/utils/url'
 import { useAppStore } from '@/stores/app'
 import { useI18n } from 'vue-i18n'
 import { apiClient } from '@/api/client'
-import type { LoginAgreementDocument } from '@/types'
+import type { LoginAgreementDocument } from '@/api/settings.types'
 
+// LegalDocumentView.vue loads the selected public legal document and renders its
+// Markdown with the site's current branding. Route identifiers and language
+// changes start a new request generation. Public settings are refreshed before
+// requesting document content, and only the newest generation can publish the
+// document, error state, or loading completion.
+//
+// Missing documents use the not-found presentation while other failures use the
+// load-error presentation. Markdown is sanitized before HTML injection, and
+// document-specific icons remain independent of content rendering. Generation
+// ownership suppresses older responses during navigation; it does not cancel
+// their HTTP requests or explicitly invalidate pending work when the component
+// unmounts. The page preserves the shared Markdown parser's configured options.
+
+// LegalDocumentIcon restricts the document heading to the supported semantic icons.
 type LegalDocumentIcon = 'document' | 'shield' | 'globe' | 'cog'
 
+// Route and locale services select content, while cached public settings supply
+// branding and initialize loading until the first document refresh begins.
 const { t, locale } = useI18n()
 const route = useRoute()
 const appStore = useAppStore()
@@ -122,11 +138,15 @@ const settings = computed(() => appStore.cachedPublicSettings)
 const loading = ref(!settings.value)
 const loadError = ref(false)
 
+// Keep line breaks and GitHub-style Markdown enabled for legal content; this
+// updates the imported parser's shared options before computed rendering uses it.
 marked.setOptions({
   breaks: true,
   gfm: true,
 })
 
+// Document identity and branding derive from the current route and refreshed
+// settings; the logo source is filtered before falling back to the built-in asset.
 const documentId = computed(() => String(route.params.documentId || ''))
 const siteName = computed(() => settings.value?.site_name || 'TokenRouter')
 const siteLogo = computed(() =>
@@ -137,8 +157,12 @@ const siteLogo = computed(() =>
 )
 const updatedAt = computed(() => settings.value?.login_agreement_updated_at || '')
 
+// The document reference belongs to the newest route-and-language generation;
+// older reads may finish but cannot replace its content or completion flags.
 const currentDocument = ref<LoginAgreementDocument | null>(null)
 let documentGeneration = 0
+// Refresh branding before document content, then gate every visible completion
+// by generation so overlapping locale or route changes retain their newest state.
 watch(
   [documentId, locale],
   async ([id]) => {
@@ -154,7 +178,13 @@ watch(
     } catch (error) {
       if (generation !== documentGeneration) return
       currentDocument.value = null
-      loadError.value = (error as { status?: number }).status !== 404
+      loadError.value =
+        (
+          error as {
+            // Optional HTTP status; only an explicit 404 selects the missing-document presentation.
+            status?: number
+          }
+        ).status !== 404
     } finally {
       if (generation === documentGeneration) loading.value = false
     }
@@ -162,6 +192,8 @@ watch(
   { immediate: true },
 )
 
+// Content display distinguishes an empty document from a missing document and
+// sanitizes generated HTML before the template inserts it into the article body.
 const hasContent = computed(() => Boolean(currentDocument.value?.content_md?.trim()))
 
 const renderedHtml = computed(() => {
@@ -173,6 +205,8 @@ const renderedHtml = computed(() => {
   return DOMPurify.sanitize(html)
 })
 
+// Known document identifiers choose a semantic heading icon; other configured
+// legal documents retain the general document symbol without requiring a new mapping.
 const documentIcon = computed<LegalDocumentIcon>(() => {
   const id = currentDocument.value?.id || ''
   if (id === 'usage-policy' || id === 'privacy') return 'shield'
@@ -183,6 +217,8 @@ const documentIcon = computed<LegalDocumentIcon>(() => {
 </script>
 
 <style scoped>
+/* Generated Markdown descendants need deep selectors to receive article styling
+   without changing typography in the surrounding page header and status regions. */
 .legal-document-content {
   line-height: 1.75;
   overflow-wrap: anywhere;

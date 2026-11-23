@@ -1,8 +1,16 @@
 <script setup lang="ts">
+// OpsDashboardSkeleton.vue renders placeholder cards while the Ops dashboard
+// obtains its initial data. The fullscreen input selects the corresponding
+// dashboard spacing and dimensions so loading content occupies the same layout
+// regions as the populated screen.
+
+// Props selects the dashboard layout represented by the loading placeholders.
 interface Props {
-  fullscreen?: boolean
+  fullscreen?: boolean // expanded dashboard layout flag
 }
 
+// props supplies fullscreen layout state used by the skeleton template during
+// initial loading.
 const props = withDefaults(defineProps<Props>(), {
   fullscreen: false,
 })

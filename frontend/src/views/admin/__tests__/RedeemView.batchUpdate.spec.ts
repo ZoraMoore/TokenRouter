@@ -4,6 +4,13 @@ import { setSwitch } from '@/__tests__/helpers/switches'
 
 import RedeemView from '../RedeemView.vue'
 
+// RedeemView.batchUpdate.spec.ts exercises redeem-code batch payloads and generation
+// validation through mounted form controls. Endpoint mocks expose submitted identifiers
+// and fields, while table and select stubs retain slot events and selected-value types
+// needed to test production form behavior.
+
+// Hoisted redeem endpoints and message spies expose form submissions and validation
+// feedback while plan loading uses predictable test responses.
 const {
   listRedeemCodes,
   generateRedeemCodes,
@@ -75,7 +82,11 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// DataTableStub renders production header and cell slots, allowing row selection and
+// batch form controls to run against mounted code rows.
 const DataTableStub = {
+  // columns names the production slots and data supplies their rows; the fixture
+  // exposes both so assertions exercise the parent cell renderers.
   props: ['columns', 'data'],
   template: `
     <table>
@@ -99,13 +110,35 @@ const DataTableStub = {
   `,
 }
 
+// SelectStub keeps option values typed when native change events emit model updates and
+// selection events to the production form.
 const SelectStub = {
+  // modelValue selects the current native option and options retains typed values;
+  // onChange restores the selected value before forwarding production-compatible
+  // events.
   props: ['modelValue', 'options'],
+  // Model updates replace the bound draft value, and change also supplies the
+  // matching option so parent handlers receive both selection outputs.
   emits: ['update:modelValue', 'change'],
+  // setup binds a select change handler that restores the selected option's value type.
+  // Both model update and change events are emitted so the production draft responds
+  // like it does to Select.
   setup(
-    props: { options: Array<{ value: unknown; label: string }> },
-    { emit }: { emit: (event: string, ...args: unknown[]) => void },
+    props: {
+      options: Array<{
+        value: unknown // selected option value
+        label: string // displayed option label
+      }> // available selection options
+    },
+    {
+      emit,
+    }: {
+      emit: (event: string, ...args: unknown[]) => void // selection event emitter
+    },
   ) {
+    // onChange resolves the native select's string back to its configured option value.
+    // It emits the restored value through model update and change, retaining numeric or
+    // boolean choices used by the forms.
     const onChange = (event: Event) => {
       const raw = (event.target as HTMLSelectElement).value
       const option = props.options.find((item) => String(item.value ?? '') === raw)
@@ -281,7 +314,9 @@ describe('admin RedeemView batch update', () => {
     expect(showSuccess).toHaveBeenCalledWith('admin.redeem.batchUpdateSuccess')
   })
 
-  // 生僻汉字按一个字符计数，超长输入在提交时提示并保留供用户修改。
+  // Custom code fixtures include common and supplementary Unicode characters around the
+  // length limit. Accepted values must submit trimmed text, while overlong values
+  // remain editable and never reach generation.
   it.each([
     { name: '32 个常用汉字', code: '兑'.repeat(32), tooLong: false },
     { name: '32 个生僻汉字', code: '𠮷'.repeat(32), tooLong: false },
@@ -334,13 +369,17 @@ describe('admin RedeemView batch update', () => {
       expect(showError).not.toHaveBeenCalled()
       expect(generateRedeemCodes).toHaveBeenCalledTimes(1)
       expect(generateRedeemCodes.mock.calls[0][6]).toBe(code.trim())
-      // jsdom 跳过 maxlength 的输入截断，需检查原生长度限制是否存在。
+      // jsdom does not apply native maxlength truncation, so inspect the attribute
+      // itself to protect supplementary characters from browser UTF-16 length limits.
       expect(input.attributes('maxlength')).toBeUndefined()
     } finally {
       wrapper.unmount()
     }
   })
 
+  // The generation form is submitted with each supported payment-condition flag. The
+  // endpoint must receive the selected boolean and requested maximum uses through the
+  // production form controls.
   it.each([false, true])('提交生成兑换码的付款条件：%s', async (requiresPayment) => {
     const wrapper = mount(RedeemView, {
       attachTo: document.body,

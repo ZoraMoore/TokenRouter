@@ -1,7 +1,16 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/circle-dollar-sign.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// circle-dollar-sign.ts renders a fixed circular outline around a dollar sign
+// that redraws in stages. The curved stroke begins first, and the delayed
+// vertical stroke uses its own offset and opacity timing within the same
+// animation target.
+
+// DOLLAR_MAIN_VARIANTS draws the curved stroke first; DOLLAR_SECONDARY_VARIANTS
+// delays the vertical stroke and animates its path offset into the finished
+// symbol.
 const DOLLAR_MAIN_VARIANTS: Variants = {
   normal: {
     opacity: 1,
@@ -44,6 +53,8 @@ const DOLLAR_SECONDARY_VARIANTS: Variants = {
   },
 }
 
+// icon binds the circle-dollar-sign SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'circle-dollar-sign',
   normal: 'normal',

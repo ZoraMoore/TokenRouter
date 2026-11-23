@@ -176,28 +176,73 @@ import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage, extractI18nErrorMessage } from '@/utils/apiError'
-import type { Provider, OllamaCloudUsageState, OllamaCloudUsageWindow } from '@/types'
+import type {
+  Provider,
+  OllamaCloudUsageState,
+  OllamaCloudUsageWindow,
+} from '@/api/admin/providers.types'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import SettingToggleRow from '@/components/common/settings/SettingToggleRow.vue'
 import Icon from '@/components/icons/Icon.vue'
 
-const props = defineProps<{ provider: Provider }>()
-const emit = defineEmits<{ updated: [state: OllamaCloudUsageState] }>()
+// OllamaCloudUsageSettings.vue edits a saved provider browser session and displays its
+// Ollama usage snapshot. The provider response seeds the display, and a missing snapshot
+// state triggers a read on mount or identity change. Each mutation publishes the server
+// response through updated.
+//
+// Session save and deletion clear the local secret draft after their endpoint succeeds.
+// Auto-refresh and manual refresh use separate endpoints and loading indicators. These
+// requests publish on completion and have no local generation check, so the owning dialog
+// must account for pending work when replacing its provider.
+
+// props exposes caller-owned inputs used by the template and derived state in this
+// component.
+const props = defineProps<{
+  // Current provider supplied by the caller; pending requests may still complete after
+  // replacement.
+  provider: Provider
+}>()
+// emit publishes typed draft changes and actions to the parent that owns this component.
+const emit = defineEmits<{
+  updated: [state: OllamaCloudUsageState] // Latest server usage state.
+}>()
+// t resolves interface labels from the active component locale while reactive consumers
+// update their displayed text.
 const { t } = useI18n()
+// appStore displays operation feedback through the shared notification area used by the
+// provider administration screens.
 const appStore = useAppStore()
+// state starts from the provider response and is replaced with successful usage or
+// session endpoint responses.
 const state = ref<OllamaCloudUsageState | null>(props.provider.ollama_cloud_usage ?? null)
+// session holds the pasted browser secret and is cleared after successful save, deletion,
+// or provider identity changes.
 const session = ref('')
+// loading tracks the pending read so the template can show its loading state while data
+// is requested.
 const loading = ref(false)
+// saving covers session mutations and automatic-refresh changes so their controls can
+// prevent another submission while work is pending.
 const saving = ref(false)
+// refreshing tracks manual upstream refresh separately from the state read and
+// browser-session persistence operations in this panel.
 const refreshing = ref(false)
+// showDeleteConfirm controls confirmation before deleting the browser session associated
+// with the currently supplied provider record.
 const showDeleteConfirm = ref(false)
+// snapshot exposes the latest server usage observation within state for the detailed
+// usage cards rendered below.
 const snapshot = computed(() => state.value?.snapshot)
+// statusLabel maps absent, unauthorized, failed, and successful snapshot observations to
+// the corresponding localized status text.
 const statusLabel = computed(() => {
   if (!snapshot.value) return t('admin.providers.ollamaCloud.notRefreshed')
   if (snapshot.value.status === 'unauthorized') return t('admin.providers.ollamaCloud.unauthorized')
   if (snapshot.value.status === 'failed') return t('admin.providers.ollamaCloud.failed')
   return t('admin.providers.ollamaCloud.ok')
 })
+// modelSummary labels each model observation with its five-hour or seven-day window and
+// displays the recorded request count.
 const modelSummary = computed(
   () =>
     snapshot.value?.data?.models
@@ -211,13 +256,22 @@ const modelSummary = computed(
       .join(', ') || '-',
 )
 
+// formatPercent formats a finite percentage with zero or one fractional digit. Missing or
+// non-finite values display a dash, and input is already percentage-scaled by the
+// upstream usage response.
 const formatPercent = (value?: number) =>
   typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(value % 1 ? 1 : 0)}%` : '-'
+// formatDate formats a supplied timestamp using the browser local date display. Missing
+// values display a dash, while unparseable strings remain visible as returned by the
+// upstream usage API.
 const formatDate = (value?: string) => {
   if (!value) return '-'
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
+// windowSummary combines the observed percentage with its available reset description. A
+// reset timestamp takes precedence over textual reset information, and an absent window
+// produces a dash for display.
 const windowSummary = (window?: OllamaCloudUsageWindow) => {
   if (!window) return '-'
   const reset = window.reset_at ? formatDate(window.reset_at) : window.reset_text
@@ -229,22 +283,33 @@ const windowSummary = (window?: OllamaCloudUsageWindow) => {
     : formatPercent(window.used_percent)
 }
 
+// applyState publishes an endpoint response locally and emits it to the parent. Callers
+// must supply the response they intend to display because this function performs no
+// provider-identity validation.
 const applyState = (next: OllamaCloudUsageState) => {
   state.value = next
   emit('updated', next)
 }
 
+// load reads the current provider usage state and publishes the successful response.
+// Errors retain the previous display and show feedback, while the loading flag clears
+// when the request settles.
 const load = async () => {
   loading.value = true
   try {
     applyState(await adminAPI.providers.getOllamaCloudUsage(props.provider.id))
   } catch (error) {
+    // A failed operation leaves the prior usage state visible and reports the API error, so
+    // existing observations are not replaced with an empty response.
     appStore.showError(extractApiErrorMessage(error, t('admin.providers.ollamaCloud.loadFailed')))
   } finally {
     loading.value = false
   }
 }
 
+// saveSession saves a nonblank browser-session draft for the currently selected provider.
+// The server response is published before the secret draft is cleared, so failed saves
+// retain the input for correction.
 const saveSession = async () => {
   if (!session.value.trim()) return
   saving.value = true
@@ -252,9 +317,13 @@ const saveSession = async () => {
     applyState(
       await adminAPI.providers.saveOllamaCloudUsageSession(props.provider.id, session.value),
     )
+    // Clear the secret draft after the successful endpoint response is published, keeping
+    // failed submissions available for correction or retry.
     session.value = ''
     appStore.showSuccess(t('admin.providers.ollamaCloud.sessionSaved'))
   } catch (error) {
+    // A failed operation leaves the prior usage state visible and reports the API error, so
+    // existing observations are not replaced with an empty response.
     appStore.showError(
       extractApiErrorMessage(error, t('admin.providers.ollamaCloud.sessionSaveFailed')),
     )
@@ -263,14 +332,21 @@ const saveSession = async () => {
   }
 }
 
+// deleteSession closes confirmation and deletes the saved provider browser session.
+// Success publishes the returned state and clears the local draft; failure shows feedback
+// and leaves existing state visible.
 const deleteSession = async () => {
   saving.value = true
   showDeleteConfirm.value = false
   try {
     applyState(await adminAPI.providers.deleteOllamaCloudUsageSession(props.provider.id))
+    // Clear the secret draft after the successful endpoint response is published, keeping
+    // failed submissions available for correction or retry.
     session.value = ''
     appStore.showSuccess(t('admin.providers.ollamaCloud.sessionDeleted'))
   } catch (error) {
+    // A failed operation leaves the prior usage state visible and reports the API error, so
+    // existing observations are not replaced with an empty response.
     appStore.showError(
       extractApiErrorMessage(error, t('admin.providers.ollamaCloud.sessionDeleteFailed')),
     )
@@ -279,11 +355,16 @@ const deleteSession = async () => {
   }
 }
 
+// setAutoRefresh persists the provider automatic-refresh switch through its dedicated
+// endpoint. Success replaces the displayed state with the response, and failure leaves
+// that state unchanged while showing API error feedback.
 const setAutoRefresh = async (enabled: boolean) => {
   saving.value = true
   try {
     applyState(await adminAPI.providers.setOllamaCloudUsageAutoRefresh(props.provider.id, enabled))
   } catch (error) {
+    // A failed operation leaves the prior usage state visible and reports the API error, so
+    // existing observations are not replaced with an empty response.
     appStore.showError(
       extractApiErrorMessage(error, t('admin.providers.ollamaCloud.autoRefreshFailed')),
     )
@@ -292,12 +373,17 @@ const setAutoRefresh = async (enabled: boolean) => {
   }
 }
 
+// refreshUsage requests a manual upstream usage refresh and publishes its successful
+// result. Failure uses structured localized error details, including retry information
+// when supplied, and always releases the refresh indicator.
 const refreshUsage = async () => {
   refreshing.value = true
   try {
     applyState(await adminAPI.providers.refreshOllamaCloudUsage(props.provider.id))
     appStore.showSuccess(t('admin.providers.ollamaCloud.refreshSuccess'))
   } catch (error) {
+    // A failed operation leaves the prior usage state visible and reports the API error, so
+    // existing observations are not replaced with an empty response.
     appStore.showError(
       extractI18nErrorMessage(
         error,
@@ -311,6 +397,8 @@ const refreshUsage = async () => {
   }
 }
 
+// Changing provider identity clears the local secret draft and seeds the next display from
+// its record before requesting missing usage state.
 watch(
   () => props.provider.id,
   () => {

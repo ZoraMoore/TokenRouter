@@ -3,7 +3,14 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import RequestsView from '../RequestsView.vue'
 
+// RequestsView.spec.ts tests administrator request lookup through actual router changes and
+// search controls. A substituted request API provides multiple matches and delayed
+// responses so assertions cover route synchronization, cancellation signals, and
+// stale-result rejection.
+
 enableAutoUnmount(afterEach)
+// findRequests records complete lookup identifiers and cancellation signals while tests
+// control matching records and delayed response settlement.
 const { findRequests } = vi.hoisted(() => ({ findRequests: vi.fn() }))
 vi.mock('@/api/requests', () => ({ findRequests }))
 vi.mock('vue-i18n', async (original) => ({
@@ -14,6 +21,9 @@ vi.mock('@/composables/useClipboard', () => ({
   useClipboard: () => ({ copyToClipboard: vi.fn().mockResolvedValue(true) }),
 }))
 
+// open mounts administrator lookup after preparing a memory router at the supplied path. It
+// waits for initial promises and returns both wrapper and router so tests can drive
+// subsequent navigation.
 async function open(path: string) {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -38,12 +48,18 @@ async function open(path: string) {
 describe('请求详情查询', () => {
   beforeEach(() => findRequests.mockReset().mockResolvedValue({ items: [], has_more: false }))
 
+  // The administrator route contains a complete legacy-prefixed request identifier. The
+  // test protects passing its full value and cancellation signal to lookup before showing
+  // an empty result.
   it('从链接加载完整 ID，并按管理员入口查询', async () => {
     const { wrapper } = await open('/admin/requests?request_id=client%3Aold-id')
     expect(findRequests).toHaveBeenCalledWith('client:old-id', expect.any(AbortSignal))
     expect(wrapper.text()).toContain('requests.notFound')
   })
 
+  // An external identifier matches multiple request records in the administrator lookup.
+  // The test protects rendering each match and issuing a new lookup after submitting
+  // another identifier.
   it('管理员查询显示多个同名外部 ID 的结果，并可再次搜索', async () => {
     findRequests.mockResolvedValue({
       items: [
@@ -93,6 +109,8 @@ describe('请求详情查询', () => {
     expect(findRequests).toHaveBeenLastCalledWith('next-id', expect.any(AbortSignal))
   })
 
+  // The search field starts with no route identifier and receives typed text. The test
+  // protects button submission updating the route and sending that value to lookup.
   it('点击搜索按钮时提交输入框里的 ID', async () => {
     const { wrapper, router } = await open('/admin/requests')
     expect(findRequests).not.toHaveBeenCalled()
@@ -103,7 +121,10 @@ describe('请求详情查询', () => {
     expect(findRequests).toHaveBeenLastCalledWith('typed-id', expect.any(AbortSignal))
   })
 
+  // A prior lookup resolves after the route has changed to another identifier. The test
+  // protects aborting its signal and ignoring its stale records in the current view.
   it('切换 ID 时取消旧查询，迟到结果不会覆盖当前请求', async () => {
+    // resolveOld supplies a replaceable settlement callback for the delayed earlier lookup.
     let resolveOld: (value: unknown) => void = () => {}
     findRequests.mockImplementationOnce(
       () =>

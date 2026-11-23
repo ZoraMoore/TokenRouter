@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PurchaseDistributionChart from '../PurchaseDistributionChart.vue'
 
+// PurchaseDistributionChart.spec.ts checks the rendered purchase distribution sections for
+// populated and empty data. Chart replacements expose doughnut instances through simple
+// elements, allowing the tests to count charts and inspect translated category labels
+// without canvas rendering.
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key: string) =>
@@ -36,6 +40,9 @@ vi.mock('chart.js', () => ({
 }))
 
 describe('PurchaseDistributionChart', () => {
+  // Purchase distribution contains balance and subscription entries with amounts and order
+  // counts. The component must render two doughnut charts and detail rows for both
+  // categories.
   it('renders amount and count doughnut charts with detail rows', () => {
     const wrapper = mount(PurchaseDistributionChart, {
       props: {
@@ -54,6 +61,9 @@ describe('PurchaseDistributionChart', () => {
     expect(wrapper.findAll('.doughnut-chart')).toHaveLength(2)
   })
 
+  // Purchase distribution receives an empty collection from the dashboard. The component
+  // must render its empty-state message and omit the doughnut charts until purchase data
+  // exists.
   it('renders empty state when there is no purchase data', () => {
     const wrapper = mount(PurchaseDistributionChart, {
       props: {

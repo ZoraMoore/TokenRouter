@@ -122,7 +122,8 @@ describe('统一图标入口', () => {
         name,
       ).toBe(true)
       expect(wrapper.html(), name).not.toContain('NaN')
-      // 动画库会给 SVG 子节点注册焦点事件，所有图形都必须显式退出 Tab 顺序。
+      // Motion focus handlers can make child shapes keyboard targets, so
+      // inspect every shape after mounting each registered renderer.
       for (const node of wrapper.findAll(
         'g, path, circle, rect, line, polyline, polygon, ellipse',
       )) {
@@ -133,6 +134,9 @@ describe('统一图标入口', () => {
     }
   })
 
+  // A caller supplies a size preset, stroke width, custom classes, styles,
+  // label, and click listener. The SVG must retain these inputs and expose the
+  // labeled image role.
   it('保留尺寸、描边、样式、事件及标签透传', async () => {
     const click = vi.fn()
     const wrapper = mount(Icon, {
@@ -154,6 +158,9 @@ describe('统一图标入口', () => {
     wrapper.unmount()
   })
 
+  // Brain and document artwork are rendered with a nondefault stroke width. Any
+  // stroke explicitly supplied by their internal nodes must agree with the
+  // wrapper's requested value.
   it.each(['brain', 'document'] as const)('内部图形也继承自定义描边：%s', (name) => {
     const wrapper = mount(Icon, { props: { name, strokeWidth: 1.5 } })
     for (const node of wrapper.element.querySelectorAll<SVGElement>('*')) {
@@ -163,6 +170,9 @@ describe('统一图标入口', () => {
     wrapper.unmount()
   })
 
+  // An unlabeled icon receives dimensions through caller utility classes. The
+  // wrapper must remain decorative and omit competing preset dimension classes
+  // while retaining its default stroke width.
   it('默认装饰图标不参与键盘焦点，调用点尺寸不会与默认类冲突', () => {
     const wrapper = mount(Icon, {
       props: { name: 'key' },
@@ -177,6 +187,9 @@ describe('统一图标入口', () => {
     wrapper.unmount()
   })
 
+  // The selected artwork changes from copy to check during a component update.
+  // Its root SVG must keep its identity and rotation while replacement paths
+  // remain outside sequential focus.
   it('切换业务状态只替换内部图形，保持根节点和外层旋转', async () => {
     const wrapper = mount(Icon, {
       props: { name: 'copy' },

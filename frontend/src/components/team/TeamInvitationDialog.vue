@@ -34,7 +34,7 @@
         </p>
       </div>
 
-      <!-- 使用定义列表呈现邀请来源，移动端标签和值会自然换行。 -->
+      <!-- A description list keeps invitation source labels with their values while allowing natural wrapping on narrow screens. -->
       <dl
         class="divide-y divide-gray-100 border-y border-gray-200 dark:divide-dark-700 dark:border-dark-700"
       >
@@ -63,9 +63,9 @@
           </dd>
         </div>
         <div class="grid gap-1 py-3 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
-          <dt class="text-sm text-gray-500 dark:text-gray-400">{{
-            t('team.invitationExpiresAt')
-          }}</dt>
+          <dt class="text-sm text-gray-500 dark:text-gray-400">
+            {{ t('team.invitationExpiresAt') }}
+          </dt>
           <dd
             class="min-w-0 break-words text-sm font-medium text-gray-900 sm:text-right dark:text-white"
           >
@@ -113,19 +113,28 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
 
+// TeamInvitationDialog.vue presents a team invitation preview and its acceptance or decline
+// actions. Loading, failure, and resolving state come from the parent, which receives the
+// chosen resolution and performs the server update before replacing the displayed state.
+
+// Props carries invitation loading, resolution progress, and the server preview shown by the
+// dialog.
 interface Props {
-  show: boolean
-  loading: boolean
-  resolving: boolean
-  preview: TeamInvitationPreview | null
-  error: string
+  show: boolean // Invitation dialog visibility.
+  loading: boolean // Preview request in progress.
+  resolving: boolean // Resolution request in progress.
+  preview: TeamInvitationPreview | null // Loaded invitation preview record.
+  error: string // Preview failure display text.
 }
 
+// Emits reports invitation acceptance or rejection to the page that owns persistence.
 interface Emits {
-  (event: 'close'): void
-  (event: 'resolve', resolution: 'accepted' | 'declined'): void
+  (event: 'close'): void // Parent dismissal request.
+  (event: 'resolve', resolution: 'accepted' | 'declined'): void // Requested invitation resolution.
 }
 
+// Props, resolution events, and translations keep the invitation shell presentational while
+// its page owns fetching and mutation requests.
 defineProps<Props>()
 const emit = defineEmits<Emits>()
 const { t } = useI18n()

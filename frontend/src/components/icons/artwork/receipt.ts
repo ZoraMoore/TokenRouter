@@ -1,7 +1,16 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/receipt.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// receipt.ts renders a receipt outline around a dollar sign with separate
+// drawing stages. The curved dollar stroke redraws first, while the vertical
+// stroke has a delayed offset and opacity transition; the surrounding receipt
+// remains a plain SVG path.
+
+// DOLLAR_MAIN_VARIANTS draws the curved dollar stroke, while
+// DOLLAR_SECONDARY_VARIANTS delays the vertical stroke and animates its offset
+// for the staged reveal.
 const DOLLAR_MAIN_VARIANTS: Variants = {
   normal: {
     opacity: 1,
@@ -44,6 +53,8 @@ const DOLLAR_SECONDARY_VARIANTS: Variants = {
   },
 }
 
+// icon binds the receipt SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'receipt',
   normal: 'normal',

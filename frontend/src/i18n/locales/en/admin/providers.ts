@@ -1026,7 +1026,7 @@ export default {
       baseUrlHint: 'Grok OAuth providers forward to the official xAI API base URL.',
       apiKeyHint:
         'Grok subscription support uses OAuth refresh tokens; API keys are out of scope for this provider type.',
-      // 提供商连通性测试弹窗。
+      // Provider connectivity test dialog
       testMode: 'Test mode',
       testModeHint:
         'Text / image / video use the selected model. Web search, TTS, STT and Realtime hit standalone endpoints (not free-form chat tools).',
@@ -1215,7 +1215,7 @@ export default {
     autoPause7dDisabled: 'Disable 7d auto-pause',
     autoPauseDisabledHint:
       'When enabled, this provider is never auto-paused (even if a global default threshold is configured).',
-    // Quota control (Anthropic OAuth/SetupToken only)
+    // Cost windows, session limits, and client affinity controls
     quotaControl: {
       title: 'Quota Control',
       hint: 'Configure cost window, session limits, client affinity and other scheduling controls.',

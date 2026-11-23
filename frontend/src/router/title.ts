@@ -1,11 +1,15 @@
 import { i18n } from '@/i18n'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
-import type { CustomMenuItem } from '@/types'
+import type { CustomMenuItem } from '@/api/settings.types'
 
-/**
- * 页面标题由此处统一生成并写入 document.title。
- * 优先使用 titleKey 通过 i18n 翻译，fallback 到静态 routeTitle。
- */
+// title.ts resolves browser tab titles from route metadata, translated keys, and
+// configured site branding. Custom pages can supply their menu label, while missing
+// translations fall back to the literal route title and empty titles use the normalized
+// site name alone.
+
+// resolveDocumentTitle combines a translated or literal route title with normalized site
+// branding. Missing translations use the literal title; blank site names use
+// TokenRouter, and missing titles return the site name alone.
 export function resolveDocumentTitle(
   routeTitle: unknown,
   siteName?: string,
@@ -21,6 +25,8 @@ export function resolveDocumentTitle(
     }
   }
 
+  // A missing or untranslated title key leaves the literal route title eligible, so a
+  // translation lookup never replaces it with the key text.
   if (typeof routeTitle === 'string' && routeTitle.trim()) {
     return `${routeTitle.trim()} - ${normalizedSiteName}`
   }
@@ -28,6 +34,9 @@ export function resolveDocumentTitle(
   return normalizedSiteName
 }
 
+// resolveRouteDocumentTitle resolves metadata and custom-menu labels into a browser tab
+// title. Matching custom pages use their nonempty menu label ahead of translated
+// metadata; absent matches follow the standard route-title rules.
 export function resolveRouteDocumentTitle(
   route: Pick<RouteLocationNormalizedLoaded, 'name' | 'params' | 'meta'>,
   siteName: string | undefined,

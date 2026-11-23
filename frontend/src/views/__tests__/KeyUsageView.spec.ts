@@ -6,8 +6,16 @@ import { createI18n } from 'vue-i18n'
 import KeyUsageView from '../KeyUsageView.vue'
 import { useAppStore } from '@/stores'
 
+// KeyUsageView.spec.ts tests public key lookup rendering and calendar query bounds.
+// Controlled fetch responses and an isolated application store exercise subscription
+// sentinels and daily history through the page input and its rendered result sections.
+
+// mockFetch replaces the gateway fetch and records the URL and bearer headers used
+// after entering an API key.
 const mockFetch = vi.fn()
 
+// createTestI18n creates English test translations with missing-key warnings disabled for
+// the mounted page.
 function createTestI18n() {
   return createI18n({
     legacy: false,
@@ -94,6 +102,9 @@ function createTestI18n() {
   })
 }
 
+// mountView renders the page with the suite's application and child-component substitutes.
+// Tests keep the page's own request and rendering logic active while controlling external
+// responses and inspecting visible results.
 async function mountView() {
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -147,6 +158,8 @@ describe('KeyUsageView', () => {
     })
   })
 
+  // Restore browser substitutes after allowing the delayed animation callback to run;
+  // subsequent cases need their own fetch and timing environment.
   afterEach(async () => {
     vi.useRealTimers()
     await new Promise((resolve) => setTimeout(resolve, 60))
@@ -154,6 +167,9 @@ describe('KeyUsageView', () => {
     vi.unstubAllGlobals()
   })
 
+  // A subscription-backed response reports remaining allowance using the negative-one
+  // sentinel. The test protects the translated unlimited label and its healthy color after
+  // a successful key query.
   it('renders unlimited remaining quota for subscription responses with -1 sentinel', async () => {
     mockFetch.mockResolvedValue({
       ok: true,
@@ -190,6 +206,9 @@ describe('KeyUsageView', () => {
     wrapper.unmount()
   })
 
+  // A successful key query returns daily request, token, cache, and cost observations. The
+  // test protects the daily-history request length and rendering the supplied dated row
+  // values.
   it('renders daily usage detail rows after a successful query', async () => {
     mockFetch.mockResolvedValue({
       ok: true,
@@ -271,6 +290,8 @@ describe('KeyUsageView', () => {
     wrapper.unmount()
   })
 
+  // The browser clock is near midnight where local and UTC dates differ. The test protects
+  // using the local calendar date for both query endpoints in today mode.
   it('queries the current local calendar date near midnight', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 6, 13, 0, 30))

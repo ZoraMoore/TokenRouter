@@ -4,6 +4,10 @@ import { nextTick } from 'vue'
 
 import Select from '../Select.vue'
 
+// Select.spec.ts tests horizontal placement of a teleported selection menu in a narrow
+// viewport. A mocked trigger rectangle near the right edge and a long option label
+// exercise viewport clamping while assertions inspect the resulting menu dimensions.
+
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
@@ -12,8 +16,12 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+// originalInnerWidth retains the test environment viewport width so teardown restores
+// it after the constrained-menu case.
 const originalInnerWidth = window.innerWidth
 
+// Release the resources retained by this case before the next one, keeping browser
+// state and component lifecycle observations isolated across assertions.
 afterEach(() => {
   document.body.innerHTML = ''
   Object.defineProperty(window, 'innerWidth', {
@@ -24,6 +32,9 @@ afterEach(() => {
 })
 
 describe('Select dropdown viewport constraints', () => {
+  // A narrow viewport contains a trigger near its right edge and a long option label.
+  // The teleported panel must clamp its horizontal offset and retain the expected
+  // minimum and maximum widths.
   it('repositions the teleported dropdown within the viewport', async () => {
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,

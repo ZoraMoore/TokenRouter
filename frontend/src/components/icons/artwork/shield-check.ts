@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/shield-check.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// shield-check.ts renders a fixed shield around a check mark that grows into
+// view. The check combines scale, opacity, and path length, while the shield
+// outline stays visible as a plain path throughout the drawing transition.
+
+// PATH_VARIANTS grows and draws the shield's interior check while quickly
+// restoring opacity, leaving the enclosing plain shield outline visible
+// throughout playback.
 const PATH_VARIANTS: Variants = {
   normal: {
     opacity: 1,
@@ -23,6 +31,8 @@ const PATH_VARIANTS: Variants = {
   },
 }
 
+// icon binds the shield-check SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'shield-check',
   normal: 'normal',

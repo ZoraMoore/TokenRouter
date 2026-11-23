@@ -1,7 +1,14 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/sparkles.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// sparkles.ts renders a large sparkle and two smaller blinking stars. The large
+// shape moves and fills first, while the small star strokes share a delayed
+// tween so all their opacity keyframes can play through the same controller.
+
+// SPARKLE_VARIANTS lifts and fills the large shape, while STAR_VARIANTS delays
+// the smaller stars and uses tween timing for their multiple opacity keyframes.
 const SPARKLE_VARIANTS: Variants = {
   normal: {
     y: 0,
@@ -36,6 +43,8 @@ const STAR_VARIANTS: Variants = {
   }),
 }
 
+// icon binds the sparkles SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'sparkles',
   normal: 'normal',

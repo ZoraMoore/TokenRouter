@@ -39,9 +39,9 @@
           </div>
           <!-- Current balance: prominent display on the right -->
           <div class="flex-shrink-0 text-right">
-            <p class="text-xs text-gray-500 dark:text-dark-400">{{
-              t('admin.users.currentBalance')
-            }}</p>
+            <p class="text-xs text-gray-500 dark:text-dark-400">
+              {{ t('admin.users.currentBalance') }}
+            </p>
             <p class="text-xl font-bold text-gray-900 dark:text-white">
               {{ formatBalanceAmount(user.balance || 0) }}
             </p>
@@ -125,7 +125,7 @@
                 <p class="text-sm font-medium text-gray-900 dark:text-white">
                   {{ getItemTitle(item) }}
                 </p>
-                <!-- Notes (admin adjustment reason) -->
+                <!-- Long notes show a shortened preview while the title retains the complete adjustment reason. -->
                 <p
                   v-if="item.notes"
                   class="mt-0.5 text-xs text-gray-500 dark:text-dark-400"
@@ -146,6 +146,7 @@
               <p v-if="isAdminType(item.type)" class="text-xs text-gray-400 dark:text-dark-500">
                 {{ t('redeem.adminAdjustment') }}
               </p>
+              <!-- Show eight code characters to keep history rows compact. -->
               <p v-else class="font-mono text-xs text-gray-400 dark:text-dark-500">
                 {{ item.code.slice(0, 8) }}...
               </p>
@@ -184,7 +185,7 @@ import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI, type BalanceHistoryItem } from '@/api/admin'
 import { formatDateTime } from '@/utils/format'
-import type { AdminUser } from '@/types'
+import type { AdminUser } from '@/api/admin/users.types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import BalanceIcon from '@/components/common/BalanceIcon.vue'
@@ -193,22 +194,54 @@ import Icon from '@/components/icons/Icon.vue'
 import { rechargeCouponLabel } from '@/components/payment/rechargeCoupon'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 
-const props = defineProps<{ show: boolean; user: AdminUser | null; hideActions?: boolean }>()
+// UserBalanceHistoryModal.vue displays paginated balance, concurrency, and subscription
+// history for a selected user. A type filter changes the server query, while local
+// helpers choose labels, icons, and formatted values for the returned entries. Deposit
+// and withdrawal events let the parent open the appropriate balance editor.
+//
+// History type and value sign jointly determine the monetary or concurrency colors and
+// the administrator action label. Subscription entries use their own badge and duration
+// representation. The monetary display formats an absolute magnitude with a plus prefix
+// for nonnegative values, while negative values currently receive no minus prefix. The
+// displayed recharge total comes from the history response rather than a sum of the
+// visible page.
+
+// props and emit connect the history subject, optional action visibility, and
+// parent-owned close, deposit, and withdrawal flows displayed by the modal.
+const props = defineProps<{
+  show: boolean // Parent-controlled dialog visibility.
+  // user supplies the selected account; null leaves identity-dependent operations waiting
+  // until the parent chooses an account.
+  user: AdminUser | null
+  // hideActions suppresses both deposit and withdrawal controls while leaving the
+  // history query and table available.
+  hideActions?: boolean
+}>()
 const emit = defineEmits(['close', 'deposit', 'withdraw'])
+// The translation and balance-display services provide history labels and monetary text
+// in the configured balance unit used by this modal.
 const { t } = useI18n()
 const { formatBalanceAmount } = useBalanceDisplay()
 
+// history, loading, currentPage, and total hold the displayed server page and its
+// pending state; totalRecharged separately displays the server's aggregate recharge
+// amount.
 const history = ref<BalanceHistoryItem[]>([])
 const loading = ref(false)
 const currentPage = ref(1)
 const total = ref(0)
 const totalRecharged = ref(0)
+// pageSize fixes the history request size, while typeFilter supplies an optional
+// server-side category for the next history page load.
 const pageSize = 15
 const typeFilter = ref('')
 
+// totalPages rounds the item count into history pages and keeps at least one page
+// available when the server returns no records.
 const totalPages = computed(() => Math.ceil(total.value / pageSize) || 1)
 
-// 筛选值与接口返回的记录类型一致。
+// typeOptions supplies the server history categories and an empty choice that removes
+// category filtering from subsequent history requests.
 const typeOptions = computed(() => [
   { value: '', label: t('admin.users.allTypes') },
   { value: 'balance', label: t('admin.users.typeBalance') },
@@ -220,7 +253,8 @@ const typeOptions = computed(() => [
   { value: 'subscription', label: t('admin.users.typeSubscription') },
 ])
 
-// Watch modal open
+// Opening clears the previous type filter and loads the first history page, keeping
+// navigation from the last viewed user out of the new query.
 watch(
   () => props.show,
   (v) => {
@@ -231,6 +265,9 @@ watch(
   },
 )
 
+// loadHistory requests one page for the selected user and optional type filter. Missing
+// items and totals become empty or zero values, while request errors are logged and
+// retain the previously displayed history.
 const loadHistory = async (page: number) => {
   if (!props.user) return
   loading.value = true
@@ -246,30 +283,42 @@ const loadHistory = async (page: number) => {
     total.value = res.total || 0
     totalRecharged.value = res.total_recharged || 0
   } catch (error) {
+    // History failures retain the last response and recharge total while recording the
+    // error; pending feedback still ends in the finally block.
     console.error('Failed to load balance history:', error)
   } finally {
     loading.value = false
   }
 }
 
-// Helper: check if admin type
+// isAdminType identifies administrator-issued balance or concurrency history entries
+// for their labels.
 const isAdminType = (type: string) => type === 'admin_balance' || type === 'admin_concurrency'
 
-// Helper: check if balance type (includes admin_balance)
+// isBalanceType identifies monetary history entries including affiliate transfers and
+// administrator adjustments.
 const isBalanceType = (type: string) =>
   type === 'balance' || type === 'admin_balance' || type === 'affiliate_balance'
 
-// Helper: check if subscription type
+// isSubscriptionType identifies subscription assignment entries for their plan-duration
+// display.
 const isSubscriptionType = (type: string) => type === 'subscription'
 
-// 根据记录类型选择图标。
+// getIconName selects the subscription badge or the concurrency bolt icon. Monetary
+// entries use their separate balance rendering path in the template, which determines
+// when this helper is called.
 const getIconName = (item: BalanceHistoryItem) => {
   if (item.type === 'coupon') return 'ticket'
   if (isSubscriptionType(item.type)) return 'badge'
   return 'bolt'
 }
 
-// 根据记录类型和金额变化设置图标底色。
+// getIconBg combines history type and amount sign to choose the icon background
+// classes. Balance entries use green for nonnegative values and red for deductions;
+// subscription entries use purple regardless of sign. Remaining concurrency entries use
+// blue or orange according to the amount. The returned classes contain both light and
+// dark variants so the same classification remains visible when the application theme
+// changes.
 const getIconBg = (item: BalanceHistoryItem) => {
   if (isBalanceType(item.type)) {
     return item.value >= 0
@@ -295,7 +344,12 @@ const getItemColor = (item: BalanceHistoryItem) => {
     : 'text-orange-600 dark:text-orange-400'
 }
 
-// 根据记录类型和增减方向显示变动名称。
+// getItemTitle resolves a translated action label from history type and the sign of
+// administrator adjustments. Redeemed balance, affiliate balance, concurrency, and
+// subscription records each have a fixed source label. Administrator balance and
+// concurrency records choose increase or decrease labels from their signed values.
+// Unknown types use the common unknown label so an unfamiliar server record still
+// receives a heading in the history list.
 const getItemTitle = (item: BalanceHistoryItem) => {
   switch (item.type) {
     case 'balance':
@@ -319,13 +373,17 @@ const getItemTitle = (item: BalanceHistoryItem) => {
   }
 }
 
-// 格式化记录右侧的金额或额度。
+// formatValue renders balance magnitudes, subscription days, or signed concurrency
+// values according to the entry type. Subscription duration uses validity_days when
+// truthy and otherwise rounds value; the balance path formats the absolute magnitude.
 const formatValue = (item: BalanceHistoryItem) => {
   if (isBalanceType(item.type)) {
     const sign = item.value >= 0 ? '+' : ''
     return `${sign}${formatBalanceAmount(Math.abs(item.value))}`
   }
   if (isSubscriptionType(item.type)) {
+    // Subscription history uses an explicit truthy validity period when present, then
+    // rounds the generic value into whole displayed days.
     const days = item.validity_days || Math.round(item.value)
     const groupName = item.group?.name || ''
     return groupName ? `${days}d - ${groupName}` : `${days}d`

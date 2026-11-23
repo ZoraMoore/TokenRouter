@@ -1,6 +1,12 @@
-// 图形来自 Lucide；官方暂无对应动画，使用统一轻微缩放。
+// Artwork from Lucide, adapted with the shared scale pulse.
+// See ../README.md for the source license and pinned version.
 // https://github.com/lucide-icons/lucide/blob/66d8f9fc394b8530377e5f6112f0b8908ba01280/icons/square-dashed.svg
 import { createFallbackIcon } from '../createFallbackIcon'
+
+// square-dashed.ts supplies a dashed selection square to createFallbackIcon for
+// the shared, single scale pulse on interaction. Individual paths form the
+// rounded corners and short edge marks, keeping the visible gaps fixed within
+// the group's geometry.
 
 export default createFallbackIcon('square-dashed', [
   [

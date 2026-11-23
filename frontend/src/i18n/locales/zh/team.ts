@@ -1,3 +1,8 @@
+// team.ts supplies Simplified Chinese labels for team membership, shared API
+// keys, limits, and usage. Owner and member actions share the team namespace so
+// management dialogs and usage views can display their roles, permissions, and
+// operation results consistently.
+
 export default {
   team: {
     title: '团队',

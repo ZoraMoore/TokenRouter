@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest'
 import en from '../locales/en'
 import zh from '../locales/zh'
 
+// openaiFastPolicyLocales.spec.ts checks OpenAI Fast and Flex policy labels in
+// both runtime catalogs. It verifies user selection hints, user-rule precedence
+// wording, and target-model terminology so the policy editor displays consistent
+// scope and action choices.
+
 describe('OpenAI Fast/Flex policy locale keys', () => {
+  // The Chinese runtime catalog exposes user-scoped Fast and Flex policy
+  // controls. Its labels and hints retain email search, empty-selection scope,
+  // and user-rule precedence for requests using selected users keys.
   it('exposes user scope copy at the runtime zh path', () => {
     expect(zh.admin.settings.openaiFastPolicy).toMatchObject({
       userIds: '指定用户',
@@ -17,6 +25,9 @@ describe('OpenAI Fast/Flex policy locale keys', () => {
     })
   })
 
+  // The English runtime catalog exposes user-scoped Fast and Flex policy
+  // controls. Its labels and hints retain email search, empty-selection scope,
+  // and user-rule precedence for requests using selected users keys.
   it('exposes user scope copy at the runtime en path', () => {
     expect(en.admin.settings.openaiFastPolicy).toMatchObject({
       userIds: 'Specific users',
@@ -30,6 +41,9 @@ describe('OpenAI Fast/Flex policy locale keys', () => {
     })
   })
 
+  // Policy controls distinguish target-model actions from actions for other
+  // models. Both languages retain empty-selection behavior and present target
+  // terminology in the tested labels and explanatory hints.
   it('describes target and other-model actions without whitelist terminology', () => {
     expect(zh.admin.settings.openaiFastPolicy).toMatchObject({
       tierAll: '全部 tier 值',

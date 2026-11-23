@@ -16,29 +16,53 @@ import type {
   OpsMetricThresholds,
 } from '../types'
 
+// OpsSettingsDialog.vue edits alert evaluation, email delivery, retention,
+// dashboard display, and metric threshold settings. Each settings family has its
+// own API response and update endpoint, while the dialog presents one validation
+// result and one save action. Missing status-code configuration receives the
+// standard ignored-code defaults when loaded.
+//
+// Save normalizes ignored codes and disables enabled email sections with no
+// recipients before issuing independent updates in parallel. A failed update
+// does not roll back successful sibling writes, and the dialog stays open with
+// an error message. Saved and close events are emitted after every requested
+// update succeeds so the dashboard can reload its presentation settings.
+
+// Translation and application notifications supply dialog labels, validation
+// feedback, and settings persistence results for this editor.
 const { t } = useI18n()
 const appStore = useAppStore()
 
+// props controls dialog visibility, while close and saved events tell the parent
+// when to hide or refresh it.
 const props = defineProps<{
-  show: boolean
+  show: boolean // owner-controlled dialog visibility
 }>()
 
+// emit publishes successful persistence and dismissal events after the
+// corresponding dialog action completes for the parent.
 const emit = defineEmits<{
-  close: []
-  saved: []
+  close: [] // dialog dismissal event payload
+  saved: [] // successful settings persistence event
 }>()
 
+// Loading and saving flags track request phases separately, while the
+// ignored-code input retains editable text until validation.
 const loading = ref(false)
 const saving = ref(false)
 const ignoredStatusCodesInput = ref('401, 403')
 
-// 运行时设置
+// runtimeSettings holds the loaded alert evaluator settings; null means that
+// settings family has not been populated.
 const runtimeSettings = ref<OpsAlertRuntimeSettings | null>(null)
-// 邮件通知配置
+// emailConfig owns editable alert and report recipient lists and enablement
+// flags before the combined save action.
 const emailConfig = ref<EmailNotificationConfig | null>(null)
-// 高级设置
+// advancedSettings holds retention and dashboard options, including the
+// normalized ignored status codes sent on save.
 const advancedSettings = ref<OpsAdvancedSettings | null>(null)
-// 指标阈值配置
+// metricThresholds begins with dashboard defaults and accepts individually
+// supplied server values when threshold settings load.
 const metricThresholds = ref<OpsMetricThresholds>({
   sla_percent_min: 99.5,
   ttft_p99_ms_max: 500,
@@ -46,8 +70,18 @@ const metricThresholds = ref<OpsMetricThresholds>({
   upstream_error_rate_percent_max: 5,
 })
 
-// 解析管理员输入的客户端侧忽略状态码；空输入表示不按状态码忽略。
-function parseIgnoredStatusCodes(raw: string): { valid: boolean; codes: number[]; error?: string } {
+// parseIgnoredStatusCodes validates comma- or whitespace-separated decimal HTTP
+// statuses. Empty text returns an empty accepted list; invalid tokens reject the
+// whole input, while valid codes are deduplicated and sorted numerically.
+function parseIgnoredStatusCodes(raw: string): {
+  // valid distinguishes an accepted empty list from rejected input; callers consult this flag
+  // before using codes.
+  valid: boolean // input acceptance flag
+  // codes contains sorted unique statuses when valid is true; rejected input returns
+  // an empty list alongside a validation error.
+  codes: number[] // normalized HTTP status list
+  error?: string // optional translated validation explanation
+} {
   const text = raw.trim()
   if (!text) return { valid: true, codes: [] }
   const parts = text
@@ -65,6 +99,8 @@ function parseIgnoredStatusCodes(raw: string): { valid: boolean; codes: number[]
       }
     }
     const code = Number.parseInt(part, 10)
+    // Reject statuses outside the HTTP response range before saving, so one
+    // malformed entry cannot enter the ignored-status configuration.
     if (!Number.isFinite(code) || code < 100 || code > 599) {
       return {
         valid: false,
@@ -81,13 +117,19 @@ function parseIgnoredStatusCodes(raw: string): { valid: boolean; codes: number[]
   return { valid: true, codes }
 }
 
+// formatIgnoredStatusCodes formats validated status codes as comma-separated
+// text for editing. Missing arrays use 401 and 403, and an invalid supplied list
+// also falls back to that displayed default.
 function formatIgnoredStatusCodes(codes: number[] | null | undefined): string {
   const fallback = Array.isArray(codes) ? codes : [401, 403]
   const parsed = parseIgnoredStatusCodes(fallback.join(', '))
   return parsed.valid ? parsed.codes.join(', ') : '401, 403'
 }
 
-// 加载所有配置
+// loadAllSettings retrieves four settings families together before publishing
+// their editable values. Missing ignored-code arrays and omitted threshold
+// fields receive defaults, while a failed request reports an error and leaves
+// previous drafts available.
 async function loadAllSettings() {
   loading.value = true
   try {
@@ -100,13 +142,16 @@ async function loadAllSettings() {
     runtimeSettings.value = runtime
     emailConfig.value = email
     advancedSettings.value = advanced
+    // Older or incomplete settings responses can omit the ignored-code array;
+    // seed the editable list so saving has a concrete status selection.
     if (!Array.isArray(advancedSettings.value.ignored_status_codes)) {
       advancedSettings.value.ignored_status_codes = [401, 403]
     }
     ignoredStatusCodesInput.value = formatIgnoredStatusCodes(
       advancedSettings.value.ignored_status_codes,
     )
-    // 如果后端返回了阈值，使用后端的值；否则保持默认值
+    // Apply supplied threshold fields individually so partially populated
+    // settings retain usable defaults for the remaining metric badges.
     if (thresholds && Object.keys(thresholds).length > 0) {
       metricThresholds.value = {
         sla_percent_min: thresholds.sla_percent_min ?? 99.5,
@@ -123,7 +168,8 @@ async function loadAllSettings() {
   }
 }
 
-// 监听弹窗打开
+// Opening the dialog reloads persisted settings into its drafts before the next
+// edit, while hidden state remains mounted.
 watch(
   () => props.show,
   (show) => {
@@ -133,24 +179,32 @@ watch(
   },
 )
 
-// 邮件输入
+// Recipient inputs remain separate from persisted lists until an add action
+// validates and appends a normalized email address.
 const alertRecipientInput = ref('')
 const reportRecipientInput = ref('')
 
-// 严重级别选项
-const severityOptions: Array<{ value: AlertSeverity | ''; label: string }> = [
+// severityOptions maps notification severity names to translated labels; its
+// empty value leaves email severity unrestricted.
+const severityOptions: Array<{
+  value: AlertSeverity | '' // notification severity selector value
+  label: string // translated display label text
+}> = [
   { value: '', label: t('admin.ops.email.minSeverityAll') },
   { value: 'critical', label: t('common.critical') },
   { value: 'warning', label: t('common.warning') },
   { value: 'info', label: t('common.info') },
 ]
 
-// 验证邮箱
+// isValidEmailAddress checks the editor email shape for whitespace and domain
+// separators.
 function isValidEmailAddress(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 }
 
-// 添加收件人
+// addRecipient validates the selected email input and appends a lowercase
+// address to its recipient list. Existing exact normalized addresses are not
+// duplicated, and accepted input is cleared after processing.
 function addRecipient(target: 'alert' | 'report') {
   if (!emailConfig.value) return
   const raw = (target === 'alert' ? alertRecipientInput.value : reportRecipientInput.value).trim()
@@ -161,6 +215,8 @@ function addRecipient(target: 'alert' | 'report') {
     return
   }
 
+  // Normalize newly entered addresses before comparing against the recipient list so
+  // repeated lowercase entries do not create duplicate destinations.
   const normalized = raw.toLowerCase()
   const list =
     target === 'alert' ? emailConfig.value.alert.recipients : emailConfig.value.report.recipients
@@ -171,7 +227,9 @@ function addRecipient(target: 'alert' | 'report') {
   else reportRecipientInput.value = ''
 }
 
-// 移除收件人
+// removeRecipient removes the first exact address match from the chosen
+// recipient list. An unloaded email configuration or an absent address leaves
+// the current lists unchanged for the caller.
 function removeRecipient(target: 'alert' | 'report', email: string) {
   if (!emailConfig.value) return
   const list =
@@ -180,11 +238,13 @@ function removeRecipient(target: 'alert' | 'report', email: string) {
   if (idx >= 0) list.splice(idx, 1)
 }
 
-// 验证
+// validation collects evaluator, retention, ignored-code, and metric errors
+// before saving; enabled email lists with no recipients are handled during
+// normalization.
 const validation = computed(() => {
   const errors: string[] = []
 
-  // 验证运行时设置
+  // Evaluation intervals range from one second to one day.
   if (runtimeSettings.value) {
     const evalSeconds = runtimeSettings.value.evaluation_interval_seconds
     if (!Number.isFinite(evalSeconds) || evalSeconds < 1 || evalSeconds > 86400) {
@@ -192,9 +252,12 @@ const validation = computed(() => {
     }
   }
 
-  // 邮件配置: 启用但无收件人时不阻断保存, 保存时会自动禁用
+  // Recipient-free email sections pass validation because saveAllSettings
+  // disables their delivery flags before sending the corresponding configuration
+  // updates.
 
-  // 验证高级设置
+  // Retention and cleanup inputs are checked against the supported day,
+  // batch-count, and pause-duration limits before requests are sent.
   if (advancedSettings.value) {
     const {
       error_log_retention_days,
@@ -229,7 +292,8 @@ const validation = computed(() => {
     )
   }
 
-  // 验证指标阈值
+  // Percentage thresholds use zero to one hundred, while first-token duration
+  // accepts nonnegative milliseconds when supplied by the editor.
   if (
     metricThresholds.value.sla_percent_min != null &&
     (metricThresholds.value.sla_percent_min < 0 || metricThresholds.value.sla_percent_min > 100)
@@ -260,7 +324,15 @@ const validation = computed(() => {
   return { valid: errors.length === 0, errors }
 })
 
-// 保存所有配置
+// saveAllSettings validates the dialog and persists each loaded settings family.
+// Email sections with no recipients are disabled, and ignored HTTP codes are
+// normalized before requests begin.
+//
+// The four update operations run independently in Promise.all, so one rejection
+// can leave other server updates completed and the local drafts already
+// normalized. Failure keeps the dialog open and reports available API detail.
+// Saved and close events follow complete success, and the saving flag resets on
+// either path.
 async function saveAllSettings() {
   if (!validation.value.valid) {
     appStore.showError(validation.value.errors[0])
@@ -269,7 +341,8 @@ async function saveAllSettings() {
 
   saving.value = true
   try {
-    // 无收件人时自动禁用邮件通知
+    // Disable delivery for empty recipient lists before persistence so enabled
+    // email sections do not request notifications with no destination.
     if (emailConfig.value) {
       if (emailConfig.value.alert.enabled && emailConfig.value.alert.recipients.length === 0) {
         emailConfig.value.alert.enabled = false
@@ -283,6 +356,9 @@ async function saveAllSettings() {
       advancedSettings.value.ignored_status_codes = ignoredStatusCodes.codes
       ignoredStatusCodesInput.value = ignoredStatusCodes.codes.join(', ')
     }
+    // These independent updates can partly succeed before another rejects; success
+    // events wait for all results, while failures leave drafts available for
+    // correction.
     await Promise.all([
       runtimeSettings.value
         ? opsAPI.updateAlertRuntimeSettings(runtimeSettings.value)
@@ -323,7 +399,7 @@ async function saveAllSettings() {
     </div>
 
     <div v-else-if="runtimeSettings && emailConfig && advancedSettings" class="space-y-6">
-      <!-- 验证错误 -->
+      <!-- Configuration validation errors -->
       <div
         v-if="!validation.valid"
         class="rounded-control border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-200"
@@ -334,7 +410,7 @@ async function saveAllSettings() {
         </ul>
       </div>
 
-      <!-- 数据采集频率 -->
+      <!-- Collection and evaluation frequency -->
       <div class="rounded-surface bg-gray-50 p-4 dark:bg-dark-950">
         <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{
           t('admin.ops.settings.dataCollection')
@@ -354,7 +430,7 @@ async function saveAllSettings() {
         </div>
       </div>
 
-      <!-- 预警配置 -->
+      <!-- Alert email configuration -->
       <div class="rounded-surface bg-gray-50 p-4 dark:bg-dark-950">
         <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{
           t('admin.ops.settings.alertConfig')
@@ -415,7 +491,7 @@ async function saveAllSettings() {
         </div>
       </div>
 
-      <!-- 评估报告配置 -->
+      <!-- Scheduled report configuration -->
       <div class="rounded-surface bg-gray-50 p-4 dark:bg-dark-950">
         <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{
           t('admin.ops.settings.reportConfig')
@@ -502,7 +578,7 @@ async function saveAllSettings() {
         </div>
       </div>
 
-      <!-- 指标阈值配置 -->
+      <!-- Metric threshold settings -->
       <div class="rounded-surface bg-gray-50 p-4 dark:bg-dark-950">
         <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{
           t('admin.ops.settings.metricThresholds')
@@ -575,7 +651,7 @@ async function saveAllSettings() {
         </div>
       </div>
 
-      <!-- 高级设置 -->
+      <!-- Advanced dashboard settings -->
       <Disclosure
         summary-class="cursor-pointer p-4 text-sm font-semibold text-gray-900 dark:text-white"
         class="rounded-surface bg-gray-50 dark:bg-dark-950"
@@ -584,7 +660,7 @@ async function saveAllSettings() {
           {{ t('admin.ops.settings.advancedSettings') }}
         </template>
         <div class="space-y-4 px-4 pb-4">
-          <!-- 数据保留策略 -->
+          <!-- Observation retention settings -->
           <div class="space-y-3">
             <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{
               t('admin.ops.settings.dataRetention')

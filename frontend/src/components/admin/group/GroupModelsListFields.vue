@@ -109,14 +109,23 @@ import Toggle from '@/components/common/Toggle.vue'
 import Icon from '@/components/icons/Icon.vue'
 import SettingToggleRow from '@/components/common/settings/SettingToggleRow.vue'
 import SettingsSection from '@/components/common/settings/SettingsSection.vue'
-import type { ModelsListState } from '@/views/admin/groupsModelsList'
-import type { ModelsListCandidatesStatus } from '@/views/admin/groupsModelsListCandidates'
+import type { ModelsListState } from '@/components/admin/group/groupsModelsList'
+import type { ModelsListCandidatesStatus } from '@/components/admin/group/groupsModelsListCandidates'
 
+// GroupModelsListFields.vue displays the group's custom model list, selection controls, and
+// ordering actions. The page owns candidate reconciliation and persistence, while this
+// component reads the supplied state and emits selection or movement requests for that draft.
+
+// props supplies parent-owned editor values and display controls consumed by the fields below.
 const props = defineProps<{
-  idPrefix: string
+  idPrefix: string // field identifier prefix
+  // state belongs to the page and contains saved, candidate, and editable model selections.
+  // Controls emit requests for the page to update it.
   state: ModelsListState
   status: ModelsListCandidatesStatus
 }>()
+
+// emit forwards typed edits and actions to the parent that owns the displayed draft.
 const emit = defineEmits<{
   enabled: [value: boolean]
   select: [id: string, value: boolean]
@@ -125,6 +134,7 @@ const emit = defineEmits<{
   move: [from: number, to: number]
   retry: []
 }>()
+// t resolves the current locale messages used by labels, validation, and action notifications.
 const { t } = useI18n()
 
 // 候选到达前显示已保存的型号。选中数和排序下标来自整份清单。

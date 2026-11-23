@@ -8,15 +8,15 @@
           :alt="user.email"
           size-class="h-10 w-10"
         />
-        <div
-          ><p class="font-medium text-gray-900 dark:text-white">{{ user.email }}</p
-          ><p class="text-sm text-gray-500 dark:text-dark-400">{{ user.username }}</p></div
-        >
+        <div>
+          <p class="font-medium text-gray-900 dark:text-white">{{ user.email }}</p>
+          <p class="text-sm text-gray-500 dark:text-dark-400">{{ user.username }}</p>
+        </div>
       </div>
       <ContentSkeleton v-if="loading" variant="list" :rows="3" class="py-4" />
-      <div v-else-if="apiKeys.length === 0" class="py-8 text-center"
-        ><p class="text-sm text-gray-500">{{ t('admin.users.noApiKeys') }}</p></div
-      >
+      <div v-else-if="apiKeys.length === 0" class="py-8 text-center">
+        <p class="text-sm text-gray-500">{{ t('admin.users.noApiKeys') }}</p>
+      </div>
       <div v-else class="max-h-96 space-y-3 overflow-y-auto" @scroll="closeGroupSelector">
         <div
           v-for="key in apiKeys"
@@ -25,23 +25,24 @@
         >
           <div class="flex items-start justify-between">
             <div class="min-w-0 flex-1">
-              <div class="mb-1 flex items-center gap-2"
-                ><span class="font-medium text-gray-900 dark:text-white">{{ key.name }}</span
+              <div class="mb-1 flex items-center gap-2">
+                <span class="font-medium text-gray-900 dark:text-white">{{ key.name }}</span
                 ><span
                   :class="[
                     'badge text-xs',
                     key.status === 'active' ? 'badge-success' : 'badge-danger',
                   ]"
                   >{{ key.status }}</span
-                ></div
-              >
-              <p class="truncate font-mono text-sm text-gray-500"
-                >{{ key.key.substring(0, 20) }}...{{ key.key.substring(key.key.length - 8) }}</p
-              >
+                >
+              </div>
+              <!-- Keep twenty leading and eight trailing characters in the credential preview. -->
+              <p class="truncate font-mono text-sm text-gray-500">
+                {{ key.key.substring(0, 20) }}...{{ key.key.substring(key.key.length - 8) }}
+              </p>
             </div>
           </div>
           <div class="mt-3 flex flex-wrap items-start gap-4 text-xs text-gray-500">
-            <!-- 复合 Key 没有单一 group_id，需要展示完整的前缀分组映射。 -->
+            <!-- Composite keys display each prefix-to-group mapping because their routing spans multiple groups. -->
             <div
               v-if="key.is_composite"
               data-testid="composite-group-mappings"
@@ -98,11 +99,11 @@
                 />
               </button>
             </div>
-            <div class="flex items-center gap-1"
-              ><span
+            <div class="flex items-center gap-1">
+              <span
                 >{{ t('admin.users.columns.created') }}: {{ formatDateTime(key.created_at) }}</span
-              ></div
-            >
+              >
+            </div>
           </div>
         </div>
       </div>
@@ -180,31 +181,62 @@ import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import { formatDateTime } from '@/utils/format'
 import { getFloatingPanelPosition } from '@/utils/floatingPanel'
-import type { AdminUser, AdminGroupOption, ApiKey } from '@/types'
+import type { AdminUser } from '@/api/admin/users.types'
+import type { AdminGroupOption } from '@/api/groups.types'
+import type { ApiKey } from '@/api/keys.types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 
-const props = defineProps<{ show: boolean; user: AdminUser | null }>()
+// UserApiKeysModal.vue lists a selected user's API keys and lets administrators change
+// a regular key's group. Composite keys display prefix mappings and skip the ordinary
+// group selector. Trigger elements position a teleported menu, and document listeners
+// close it on Escape or an outside click.
+
+// props and emit connect the selected user and modal visibility to the parent's close
+// handling for this API key list.
+const props = defineProps<{
+  show: boolean // Parent-controlled dialog visibility.
+  // user supplies the selected account; null leaves identity-dependent operations waiting
+  // until the parent chooses an account.
+  user: AdminUser | null
+}>()
 const emit = defineEmits(['close'])
+// The translation and notification services provide key labels and report whether
+// changing a group also granted the user access.
 const { t } = useI18n()
 const appStore = useAppStore()
 
+// apiKeys and allGroups hold separately loaded key rows and group choices used by the
+// selected user's regular-key group selector.
 const apiKeys = ref<ApiKey[]>([])
 const allGroups = ref<AdminGroupOption[]>([])
 const loading = ref(false)
 const updatingKeyIds = ref(new Set<number>())
+// groupSelectorKeyId and dropdownPosition identify the active regular-key menu; closing
+// clears both selection and viewport coordinates before another menu can open.
 const groupSelectorKeyId = ref<number | null>(null)
-const dropdownPosition = ref<{ top?: number; bottom?: number; left: number } | null>(null)
+const dropdownPosition = ref<{
+  top?: number // Viewport top offset in pixels.
+  bottom?: number // Viewport bottom offset in pixels.
+  left: number // Viewport left offset in pixels.
+} | null>(null)
+// dropdownRef and groupButtonRefs identify the panel and its trigger elements, allowing
+// outside-click handling to distinguish menu interactions from unrelated page clicks.
 const dropdownRef = ref<HTMLElement | null>(null)
 const groupButtonRefs = ref<Map<number, HTMLElement>>(new Map())
 
+// selectedKeyForGroup resolves the open menu's key against current rows, producing null
+// when the selection is cleared or absent from the list.
 const selectedKeyForGroup = computed(() => {
   if (groupSelectorKeyId.value === null) return null
   return apiKeys.value.find((k) => k.id === groupSelectorKeyId.value) || null
 })
 
+// setGroupButtonRef stores mounted HTMLElement triggers by key ID and deletes other
+// refs. Vue calls it as rows mount or unmount, so menu positioning uses currently
+// available elements.
 const setGroupButtonRef = (keyId: number, el: Element | ComponentPublicInstance | null) => {
   if (el instanceof HTMLElement) {
     groupButtonRefs.value.set(keyId, el)
@@ -213,6 +245,8 @@ const setGroupButtonRef = (keyId: number, el: Element | ComponentPublicInstance 
   }
 }
 
+// Opening starts independent key and catalog loads; hiding clears the floating
+// selection so a menu does not remain detached from its modal.
 watch(
   () => props.show,
   (v) => {
@@ -225,31 +259,47 @@ watch(
   },
 )
 
+// load fetches keys for the selected user and clears cached trigger elements first.
+// Missing response items become an empty list; errors are logged, and loading feedback
+// ends after the request settles.
 const load = async () => {
   if (!props.user) return
   loading.value = true
+  // Rows are about to be replaced by the key response, so discard cached trigger
+  // elements and let mounted refs register the current buttons.
   groupButtonRefs.value.clear()
   try {
     const res = await adminAPI.users.getUserApiKeys(props.user.id)
     apiKeys.value = res.items || []
   } catch (error) {
+    // Keep the last key rows when loading fails and record the error; the finally block
+    // still ends the modal's loading feedback.
     console.error('Failed to load API keys:', error)
   } finally {
     loading.value = false
   }
 }
 
+// loadGroups fetches the group catalog used by regular-key menus. Failed requests are
+// logged and retain the previous choices, allowing the key-list request to complete
+// independently of the catalog.
 const loadGroups = async () => {
   try {
     const groups = await adminAPI.groups.getOptions()
     allGroups.value = groups
   } catch (error) {
+    // Catalog loading is independent of the key list, so failure retains available
+    // choices and is logged without discarding displayed keys.
     console.error('Failed to load groups:', error)
   }
 }
 
+// openGroupSelector toggles the menu for a regular API key. Composite keys return
+// immediately because their groups are controlled by prefix mappings; mounted triggers
+// provide viewport coordinates for the teleported panel.
 const openGroupSelector = (key: ApiKey) => {
-  // 复合 Key 的分组由前缀映射维护，不能通过普通分组选择器修改。
+  // Composite groups are maintained through prefix mappings, so opening this
+  // single-group selector would expose an incompatible mutation path for that key.
   if (key.is_composite) return
   if (groupSelectorKeyId.value === key.id) {
     closeGroupSelector()
@@ -257,46 +307,57 @@ const openGroupSelector = (key: ApiKey) => {
     const buttonEl = groupButtonRefs.value.get(key.id)
     if (buttonEl) {
       const rect = buttonEl.getBoundingClientRect()
-      // 面板左缘对齐触发器;翻转阈值 = 列表 max-h-64(256px)+ 上下 padding(16px)。
+
+      // The comfortable panel height includes the list's 256 pixels plus sixteen pixels
+      // of padding, allowing the placement helper to flip when needed.
       const position = getFloatingPanelPosition(rect, window.innerWidth, window.innerHeight, {
-        align: 'left',
-        maxWidth: 256,
-        viewportPadding: 8,
-        gap: 4,
-        maxHeightRatio: 1,
-        minComfortableHeight: 256 + 16,
-        pinLeftOnMobile: false,
+        align: 'left', // Panel horizontal alignment.
+        maxWidth: 256, // Panel width in pixels.
+        viewportPadding: 8, // Viewport clearance in pixels.
+        gap: 4, // Trigger spacing in pixels.
+        maxHeightRatio: 1, // Allowed viewport-height fraction.
+        minComfortableHeight: 256 + 16, // Preferred height in pixels.
+        pinLeftOnMobile: false, // Mobile left-pinning flag.
       })
       dropdownPosition.value = {
-        top: position.top ?? undefined,
-        bottom: position.bottom ?? undefined,
-        left: position.left,
+        top: position.top ?? undefined, // Viewport top offset in pixels.
+        bottom: position.bottom ?? undefined, // Viewport bottom offset in pixels.
+        left: position.left, // Viewport left offset in pixels.
       }
     }
     groupSelectorKeyId.value = key.id
   }
 }
 
+// closeGroupSelector clears the selected key and its floating menu position.
 const closeGroupSelector = () => {
   groupSelectorKeyId.value = null
   dropdownPosition.value = null
 }
 
+// changeGroup closes the selector and submits a changed regular-key group assignment.
+// Equivalent assignments are skipped; accepted responses replace the matching key row
+// and report any automatically granted group access, then clear that key's pending
+// marker.
 const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
   closeGroupSelector()
   if (key.group_id === newGroupId || (!key.group_id && newGroupId === null)) return
 
   updatingKeyIds.value.add(key.id)
   try {
+    // Use the server's returned key after persistence, since changing the group can
+    // also grant user access that must be reflected in feedback.
     const result = await adminAPI.apiKeys.updateApiKeyGroup(key.id, newGroupId)
-    // Update local data
+
     const idx = apiKeys.value.findIndex((k) => k.id === key.id)
     if (idx !== -1) {
       apiKeys.value[idx] = result.api_key
     }
     if (result.auto_granted_group_access && result.granted_group_name) {
       appStore.showSuccess(
-        t('admin.users.groupChangedWithGrant', { group: result.granted_group_name }),
+        t('admin.users.groupChangedWithGrant', {
+          group: result.granted_group_name, // Displayed group name.
+        }),
       )
     } else {
       appStore.showSuccess(t('admin.users.groupChangedSuccess'))
@@ -308,6 +369,9 @@ const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
   }
 }
 
+// handleKeyDown closes an open group selector on Escape and stops propagation. The
+// document listener runs in capture mode so the selector handles Escape before the
+// surrounding modal can receive it.
 const handleKeyDown = (event: KeyboardEvent) => {
   if (event.key === 'Escape' && groupSelectorKeyId.value !== null) {
     event.stopPropagation()
@@ -315,10 +379,12 @@ const handleKeyDown = (event: KeyboardEvent) => {
   }
 }
 
+// handleClickOutside closes the selector when a click misses the panel and every group
+// trigger. Trigger clicks remain available to the toggle handler, which decides whether
+// to open or close a menu.
 const handleClickOutside = (event: MouseEvent) => {
   const target = event.target as HTMLElement
   if (dropdownRef.value && !dropdownRef.value.contains(target)) {
-    // Check if the click is on one of the group trigger buttons
     for (const el of groupButtonRefs.value.values()) {
       if (el.contains(target)) return
     }
@@ -326,16 +392,23 @@ const handleClickOutside = (event: MouseEvent) => {
   }
 }
 
+// handleClose clears the group selector before requesting that the parent close the
+// modal. Clearing the floating selection first prevents its viewport coordinates from
+// remaining attached to a hidden modal.
 const handleClose = () => {
   closeGroupSelector()
   emit('close')
 }
 
+// Install document listeners after mounting so outside clicks and capture-phase Escape
+// can dismiss the teleported group selector while the modal exists.
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
   document.addEventListener('keydown', handleKeyDown, true)
 })
 
+// Remove both document listeners with their original capture settings so a destroyed
+// modal cannot react to later clicks or key presses.
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside)
   document.removeEventListener('keydown', handleKeyDown, true)

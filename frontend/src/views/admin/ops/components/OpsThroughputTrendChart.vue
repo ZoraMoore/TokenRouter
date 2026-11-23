@@ -32,6 +32,11 @@ import {
   CHART_LEGEND_FONT_SIZE,
 } from '@/composables/useChartTheme'
 
+// OpsThroughputTrendChart.vue plots request throughput beside token throughput
+// for the selected history range. Token rates use thousands of tokens per second
+// on a separate axis, while platform and group summaries emit navigation
+// selections to the dashboard owner.
+
 ChartJS.register(
   Title,
   Tooltip,
@@ -43,26 +48,39 @@ ChartJS.register(
   Filler,
 )
 
+// Hide the shared external tooltip when this chart leaves the page so its
+// detached overlay does not outlive the displayed dataset.
 onBeforeUnmount(hideExternalTooltip)
 
+// Props supplies measured history and display controls for this Ops chart.
 interface Props {
-  points: OpsThroughputTrendPoint[]
-  loading: boolean
-  timeRange: string
-  byPlatform?: OpsThroughputPlatformBreakdownItem[]
-  topGroups?: OpsThroughputGroupBreakdownItem[]
-  fullscreen?: boolean
+  points: OpsThroughputTrendPoint[] // ordered API history buckets
+  loading: boolean // parent request in progress
+  timeRange: string // selected history range token
+  byPlatform?: OpsThroughputPlatformBreakdownItem[] // optional execution-platform throughput breakdown
+  topGroups?: OpsThroughputGroupBreakdownItem[] // optional group throughput ranking
+  fullscreen?: boolean // expanded dashboard layout flag
 }
 
+// Component bindings read dashboard-owned measurements and translate labels for
+// the rendered chart and its controls.
 const props = defineProps<Props>()
 const { t } = useI18n()
 const emit = defineEmits<{
+  // selectPlatform publishes a recorded execution-platform identity for
+  // dashboard filtering.
   (e: 'selectPlatform', platform: string): void
+  // selectGroup publishes a persisted group identifier for the dashboard filter.
   (e: 'selectGroup', groupId: number): void
+  // openDetails requests the parent-owned detail list for the displayed metric.
   (e: 'openDetails'): void
 }>()
 
+// throughputChartRef exposes the mounted chart for optional zoom reset and PNG
+// export actions.
 const throughputChartRef = ref<ChartComponentRef | null>(null)
+// Changing the time range schedules a zoom reset after chart updates; the
+// callback checks for a mounted chart and optional plugin method.
 watch(
   () => props.timeRange,
   () => {
@@ -75,6 +93,8 @@ watch(
   },
 )
 
+// Theme colors provide reactive axis and label contrast while dataset colors
+// identify the metric series.
 const { colors: themeColors } = useChartTheme()
 const colors = computed(() => ({
   blue: '#3b82f6',
@@ -85,8 +105,12 @@ const colors = computed(() => ({
   text: themeColors.value.muted,
 }))
 
+// totalRequests sums finite request counts to suppress charts whose history
+// contains no observed traffic.
 const totalRequests = computed(() => sumNumbers(props.points.map((p) => p.request_count)))
 
+// chartData combines the supplied bucket labels and values into datasets
+// consumed by the chart renderer.
 const chartData = computed(() => {
   if (!props.points.length || totalRequests.value <= 0) return null
   return {
@@ -104,6 +128,7 @@ const chartData = computed(() => {
       },
       {
         label: t('admin.ops.tpsK'),
+        // Scale tokens per second to thousands for the right-hand axis.
         data: props.points.map((p) => (p.tps ?? 0) / 1000),
         borderColor: colors.value.green,
         backgroundColor: colors.value.greenAlpha,
@@ -117,12 +142,16 @@ const chartData = computed(() => {
   }
 })
 
+// state prefers a populated chart during background refresh, then selects
+// loading or empty presentation.
 const state = computed<ChartState>(() => {
   if (chartData.value) return 'ready'
   if (props.loading) return 'loading'
   return 'empty'
 })
 
+// options configures responsive chart axes and the shared external tooltip used
+// for point inspection.
 const options = computed(() => {
   const c = colors.value
   return {
@@ -152,7 +181,8 @@ const options = computed(() => {
           },
         },
       },
-      // Optional: if chartjs-plugin-zoom is installed, these options will enable zoom/pan.
+      // Optional: if chartjs-plugin-zoom is installed, these options will enable
+      // zoom/pan.
       zoom: {
         pan: { enabled: true, mode: 'x' as const, modifierKey: 'ctrl' as const },
         zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' as const },
@@ -188,11 +218,17 @@ const options = computed(() => {
   }
 })
 
+// resetZoom invokes the chart zoom plugin when that method is available. An
+// unmounted chart or a chart without the plugin makes this action a no-op for
+// callers.
 function resetZoom() {
   const chart: any = throughputChartRef.value?.chart
   if (chart && typeof chart.resetZoom === 'function') chart.resetZoom()
 }
 
+// downloadChart exports the mounted chart as a timestamped PNG through a
+// temporary anchor. Missing chart instances or export methods make the action
+// return before creating a download link.
 function downloadChart() {
   const chart: any = throughputChartRef.value?.chart
   if (!chart || typeof chart.toBase64Image !== 'function') return
@@ -294,9 +330,9 @@ function downloadChart() {
         :options="options"
       />
       <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{
-          t('common.loading')
-        }}</div>
+        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">
+          {{ t('common.loading') }}
+        </div>
         <EmptyState
           v-else
           :title="t('common.noData')"

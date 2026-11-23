@@ -1,10 +1,12 @@
-// 图形来自 Lucide；官方暂无对应动画，使用统一轻微缩放。
+// Artwork from Lucide, adapted with the shared scale pulse.
+// See ../README.md for the source license and pinned version.
 // https://github.com/lucide-icons/lucide/blob/66d8f9fc394b8530377e5f6112f0b8908ba01280/icons/store.svg
 import { createFallbackIcon } from '../createFallbackIcon'
 
-// store.ts provides the Lucide storefront shape used for the model marketplace
-// entry in the sidebar and header. Lucide Animated has no store animation, so
-// createFallbackIcon supplies the shared single scale pulse on hover.
+// store.ts supplies a storefront for the model marketplace to
+// createFallbackIcon for the shared, single scale pulse on interaction. The
+// doorway, awning, and building outline are separate paths, keeping the shop
+// silhouette together during the shared single scale pulse.
 
 export default createFallbackIcon('store', [
   [

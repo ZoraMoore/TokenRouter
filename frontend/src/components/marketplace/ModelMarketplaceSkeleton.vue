@@ -2,6 +2,13 @@
 import { useI18n } from 'vue-i18n'
 import Skeleton from '@/components/common/Skeleton.vue'
 
+// ModelMarketplaceSkeleton.vue supplies loading placeholders for marketplace
+// groups and model cards. Its grid follows the loaded page's responsive
+// breakpoints, while one translated status label exposes loading to assistive
+// technology and decorative placeholder content remains hidden.
+
+// The localized status label names the whole loading region; its repeated
+// visual skeleton cards are decorative rather than independently announced content.
 const { t } = useI18n()
 </script>
 

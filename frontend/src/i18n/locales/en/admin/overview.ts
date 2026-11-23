@@ -1,3 +1,8 @@
+// overview.ts supplies English labels for administrator dashboards, users, and
+// groups. These namespaces cover activity summaries, account changes, group
+// permissions, and form validation so related administration pages resolve their
+// labels through the assembled administrator catalog.
+
 export default {
   // Dashboard
   dashboard: {
@@ -535,7 +540,7 @@ export default {
     balanceHistory: 'Recharge History',
     balanceHistoryTip: 'Click to open recharge history',
     columnAlwaysVisible: 'This column is always visible',
-    // 按平台拆分用量（悬浮提示）
+    // Per-platform usage tooltips
     platformBreakdown: 'Per-platform breakdown',
     platformBreakdownEmpty: 'No platform usage yet',
     platformBreakdownHint: 'Hover for per-platform usage',

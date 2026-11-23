@@ -10,10 +10,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { OrderStatus } from '@/types/payment'
+import type { OrderStatus } from '@/api/payment.types'
+
+/**
+ * OrderStatusBadge.vue renders a localized label and color for each payment order status.
+ * Its presentation distinguishes payment collection, fulfillment, and refund progress; an
+ * unknown runtime status remains visible as its supplied text with neutral styling.
+ */
 
 const props = defineProps<{
-  status: OrderStatus
+  status: OrderStatus // server payment order status
 }>()
 
 const { t } = useI18n()

@@ -1,22 +1,20 @@
 <template>
   <div :class="isTooltip ? 'space-y-3' : 'space-y-4 text-sm'">
-    <!-- 数值上限保留文字标签，数字右对齐并使用等宽数字方便比较。 -->
     <dl :class="isTooltip ? 'space-y-1.5' : 'space-y-2'">
       <div
         v-for="field in textFields"
         :key="field"
         class="flex items-baseline justify-between gap-4"
       >
-        <dt class="shrink-0" :class="labelClass">{{
-          t(`admin.modelAttributes.fields.${field}`)
-        }}</dt>
-        <dd class="min-w-0 break-words text-right tabular-nums" :class="valueClass">{{
-          formatValue(attributes[field])
-        }}</dd>
+        <dt class="shrink-0" :class="labelClass">
+          {{ t(`admin.modelAttributes.fields.${field}`) }}
+        </dt>
+        <dd class="min-w-0 break-words text-right tabular-nums" :class="valueClass">
+          {{ formatValue(attributes[field]) }}
+        </dd>
       </div>
     </dl>
 
-    <!-- 模态与模型卡片右上角一致：输入图标 -> 输出图标。 -->
     <div
       class="flex items-center justify-between gap-4 border-t pt-3"
       :class="dividerClass"
@@ -56,7 +54,6 @@
 
     <p v-if="hasUnknownModalities" :class="mutedClass">{{ t('admin.modelAttributes.unknown') }}</p>
 
-    <!-- 能力开关用「功能图标 + 名称 + 对勾/叉号」小标签按宽度换行，不支持和未知的项整体弱化。 -->
     <ul
       class="flex flex-wrap gap-1.5 border-t pt-3"
       :class="dividerClass"
@@ -92,7 +89,7 @@
         />
       </li>
     </ul>
-    <!-- 推理、参数条件和媒体参数只列出已知的项。 -->
+
     <dl
       v-if="detailRows.length"
       class="border-t pt-3"
@@ -105,9 +102,9 @@
         class="flex items-baseline justify-between gap-4"
       >
         <dt class="shrink-0" :class="labelClass">{{ row.label }}</dt>
-        <dd class="min-w-0 break-words text-right" :class="row.muted ? mutedClass : valueClass">{{
-          row.value
-        }}</dd>
+        <dd class="min-w-0 break-words text-right" :class="row.muted ? mutedClass : valueClass">
+          {{ row.value }}
+        </dd>
       </div>
     </dl>
     <div
@@ -121,11 +118,9 @@
         <dl class="space-y-1.5">
           <div v-for="row in rows" :key="row.key" class="flex items-baseline justify-between gap-4">
             <dt class="shrink-0" :class="labelClass">{{ row.label }}</dt>
-            <dd
-              class="min-w-0 break-words text-right"
-              :class="row.muted ? mutedClass : valueClass"
-              >{{ row.value }}</dd
-            >
+            <dd class="min-w-0 break-words text-right" :class="row.muted ? mutedClass : valueClass">
+              {{ row.value }}
+            </dd>
           </div>
         </dl>
       </section>
@@ -162,30 +157,43 @@ import {
   type ModelAttributePresentation,
   type ParameterCondition,
   type ReasoningOption,
-} from '@/types/modelAttributes'
+} from '@/api/modelAttributes.types'
 
-// ModelAttributesSummary.vue renders model limits, modalities, and capability
-// details in tooltips and administrative views. Unknown values remain distinct
-// from unsupported capabilities. Protocol selection supplies active attributes
-// alongside the model's overall modality baseline, keeping every advertised icon
-// in place while its selected-route state changes. Callers choose the explanation
-// for route differences according to their aggregation rules.
-//
-// Marketplace presentations can retain alternative attribute combinations when
-// request conditions or reasoning controls differ. Linked values are shown in
-// separate groups so opposite thinking requirements and disjoint budget ranges
-// remain readable as alternatives. Media lists and ceilings use their supplied
-// summary values, and administrative consumers omit these optional display inputs.
+/**
+ * ModelAttributesSummary.vue renders model limits, modality evidence, and linked
+ * capability details for ordinary panels and dark tooltips. A supplied modality
+ * baseline determines icon positions, while the selected attributes determine their
+ * support state. Missing evidence remains distinct from an empty supported set or an
+ * explicit false capability.
+ *
+ * Reasoning options and parameter conditions can describe incompatible alternatives.
+ * The component deduplicates those linked controls, then shows multiple combinations
+ * in separate groups instead of filling gaps between budgets or merging opposite
+ * thinking requirements. Aggregate media fields remain in the shared details area.
+ * Callers supply the route difference explanation appropriate to their own aggregation
+ * rules.
+ */
 
+/**
+ * props supplies active model evidence, an optional overall modality baseline, and
+ * presentation choices for panel or tooltip consumers.
+ */
 const props = withDefaults(
   defineProps<{
-    attributes: ModelAttributePresentation
-    // ModalityBaseline retains the overall icons while selected protocol attributes
-    // determine their support state. Omission renders the supplied attributes directly.
+    attributes: ModelAttributePresentation /* presented model attributes */
+
+    /**
+     * modalityBaseline supplies the overall icon list when provided; attributes still
+     * determines each icon support state for the active presentation.
+     */
     modalityBaseline?: ModelAttributes
-    // RouteDifferencesKey selects the explanation appropriate to the aggregation consumer.
-    routeDifferencesKey?: string
-    // tooltip 变体用于深色浮层：反色文字，并省略标题旁已展示的显示名。
+
+    routeDifferencesKey?: string /* route explanation translation key */
+
+    /**
+     * variant selects a dark compact tooltip presentation and omits display_name there
+     * because the surrounding tooltip already names the model.
+     */
     variant?: 'default' | 'tooltip'
   }>(),
   {
@@ -193,10 +201,23 @@ const props = withDefaults(
     routeDifferencesKey: 'admin.modelAttributes.routeDifferences',
   },
 )
+/**
+ * The i18n translator resolves this component's message keys using the current
+ * application locale and its configured translation catalog.
+ */
 const { t } = useI18n()
 
+/**
+ * CapabilityState represents capability evidence: supported is positive, unsupported
+ * is negative, unknown lacks evidence, and conditional requires particular request
+ * parameters.
+ */
 type CapabilityState = 'supported' | 'unsupported' | 'unknown' | 'conditional'
 
+/**
+ * CAPABILITY_ICONS maps boolean model features to the shared glyphs displayed beside
+ * their translated capability names.
+ */
 const CAPABILITY_ICONS: Record<(typeof attributeCapabilities)[number], IconName> = {
   reasoning: 'brain',
   tool_call: 'toolCall',
@@ -206,6 +227,10 @@ const CAPABILITY_ICONS: Record<(typeof attributeCapabilities)[number], IconName>
   attachment: 'attachment',
 }
 
+/**
+ * STATE_ICONS distinguishes supported, unsupported, unknown, and conditional evidence
+ * in each capability status indicator.
+ */
 const STATE_ICONS: Record<CapabilityState, IconName> = {
   supported: 'check',
   unsupported: 'x',
@@ -213,69 +238,144 @@ const STATE_ICONS: Record<CapabilityState, IconName> = {
   conditional: 'exclamationCircle',
 }
 
+/**
+ * isTooltip selects compact dark surface presentation and removes the display name
+ * already present beside the tooltip trigger.
+ */
 const isTooltip = computed(() => props.variant === 'tooltip')
+/**
+ * textFields includes the display name outside tooltips and then appends the model
+ * limit fields in catalog order.
+ */
 const textFields = computed(
   () => [...(isTooltip.value ? [] : (['display_name'] as const)), ...attributeLimits] as const,
 )
 
-// 提示浮层在两种主题下都是深底，只使用深色配色；默认变体跟随主题。
+/**
+ * labelClass selects secondary label text colors suitable for the current summary
+ * surface and application theme.
+ */
 const labelClass = computed(() =>
   isTooltip.value ? 'text-gray-400 dark:text-dark-400' : 'text-gray-500 dark:text-dark-400',
 )
+/**
+ * valueClass selects the primary value text color for ordinary panels or permanently
+ * dark tooltip backgrounds.
+ */
 const valueClass = computed(() =>
   isTooltip.value ? 'text-white dark:text-dark-100' : 'text-gray-900 dark:text-dark-50',
 )
+/**
+ * mutedClass supplies subdued text for absent support evidence and details marked as
+ * muted by their row formatter.
+ */
 const mutedClass = computed(() =>
   isTooltip.value ? 'text-gray-400 dark:text-dark-400' : 'text-gray-400 dark:text-dark-500',
 )
+/**
+ * dividerClass selects separators that remain visible between summary sections on
+ * ordinary or dark tooltip surfaces.
+ */
 const dividerClass = computed(() =>
   isTooltip.value ? 'border-white/10 dark:border-dark-600' : 'border-gray-100 dark:border-dark-700',
 )
+/**
+ * chipClass supplies a subtle background for capability chips according to the summary
+ * surface variant.
+ */
 const chipClass = computed(() =>
   isTooltip.value ? 'bg-white/5 dark:bg-dark-800' : 'bg-gray-50 dark:bg-dark-800',
 )
+/**
+ * checkClass selects the green supported state color for the current summary surface
+ * and theme.
+ */
 const checkClass = computed(() =>
   isTooltip.value ? 'text-emerald-400' : 'text-emerald-600 dark:text-emerald-400',
 )
+/**
+ * conditionalClass selects the amber request conditional state color for the current
+ * summary surface and theme.
+ */
 const conditionalClass = computed(() =>
   isTooltip.value ? 'text-amber-300' : 'text-amber-600 dark:text-amber-300',
 )
+/**
+ * modalityTone passes the tooltip surface choice to modality icons so their colors
+ * follow the containing panel.
+ */
 const modalityTone = computed(() => (isTooltip.value ? 'inverse' : 'auto'))
 
-// Modality lists use the overall baseline when present, retaining icon positions
-// while the selected attributes determine support, rejection, or missing evidence.
+/**
+ * inputModalities retains recognized baseline input icons when a baseline exists,
+ * otherwise using the active attributes input list.
+ */
 const inputModalities = computed(() =>
   knownModalities((props.modalityBaseline ?? props.attributes).input_modalities),
 )
+/**
+ * outputModalities retains recognized baseline output icons when a baseline exists,
+ * otherwise using the active attributes output list.
+ */
 const outputModalities = computed(() =>
   knownModalities((props.modalityBaseline ?? props.attributes).output_modalities),
 )
 
+/**
+ * knownModalities filters supplied values to the supported modality vocabulary.
+ * Missing lists produce no icons, while recognized values retain their input order for
+ * consistent display beside the direction arrow.
+ */
 function knownModalities(values: string[] | undefined): ModelModality[] {
+  /**
+   * Discard vocabulary entries that the modality icon registry cannot render, while
+   * recognized entries keep their supplied display order.
+   */
   return (values ?? []).filter((value): value is ModelModality =>
     (attributeModalities as readonly string[]).includes(value),
   )
 }
 
+/**
+ * formatValue renders numeric limits with the active locale or returns text unchanged.
+ * Missing and null values use the unknown label, keeping absent limits distinguishable
+ * from a numeric zero.
+ */
 function formatValue(value: string | number | undefined) {
   if (value === undefined || value === null) return t('admin.modelAttributes.unknown')
   return typeof value === 'number' ? value.toLocaleString(getLocale()) : value
 }
 
-// 未返回模态表示未知，显式空数组表示无。
+/**
+ * emptyModalityText distinguishes a missing modality list from a supplied list with no
+ * rendered icons. Undefined uses the unknown label; any supplied list uses the
+ * translated none label at this call site.
+ */
 function emptyModalityText(value: string[] | undefined) {
   return t(value === undefined ? 'admin.modelAttributes.unknown' : 'admin.modelAttributes.none')
 }
 
+/**
+ * CapabilityField names the boolean capability columns rendered in summary chips.
+ */
 type CapabilityField = (typeof attributeCapabilities)[number]
 
+/**
+ * isConditional reports whether a capability supports parameter dependent condition
+ * metadata.
+ */
 function isConditional(field: CapabilityField): field is ConditionalCapability {
   return (conditionalCapabilities as readonly string[]).includes(field)
 }
 
-// capabilityState keeps request-dependent support visible when a marketplace
-// union retains alternative restrictions. Missing evidence remains unknown, while
-// explicit false values retain the unsupported state used by administrative views.
+/**
+ * capabilityState combines a capability value with its retained condition evidence.
+ * Missing values are unknown, and false values are unsupported. A true conditional
+ * capability is marked conditional when the aggregate conditions or any enabled
+ * variant supplies a restriction, so a union display continues to warn that request
+ * parameters can affect availability. Other true capabilities use the ordinary
+ * supported state in the chip.
+ */
 function capabilityState(value: boolean | undefined, field: CapabilityField): CapabilityState {
   if (value === undefined || value === null) return 'unknown'
   if (
@@ -288,25 +388,47 @@ function capabilityState(value: boolean | undefined, field: CapabilityField): Ca
   return value ? 'supported' : 'unsupported'
 }
 
+/**
+ * capabilityText translates the evidence state derived for a capability field.
+ */
 function capabilityText(value: boolean | undefined, field: CapabilityField) {
   return t(`admin.modelAttributes.${capabilityState(value, field)}`)
 }
 
+/**
+ * stateClass gives supported and conditional states their dedicated colors.
+ * Unsupported and unknown states share muted text, while their different icons and
+ * translated labels keep the evidence distinction visible to readers.
+ */
 function stateClass(state: CapabilityState) {
   if (state === 'supported') return checkClass.value
   return state === 'conditional' ? conditionalClass.value : mutedClass.value
 }
 
+/**
+ * DetailRow pairs a stable row key with display labels and values.
+ */
 interface DetailRow {
-  key: string
-  label: string
-  value: string
-  muted?: boolean
+  key: string /* stable detail identifier */
+  label: string /* translated detail label */
+  value: string /* formatted detail text */
+  muted?: boolean /* subdued row text */
 }
 
-// linkedVariants retains distinct combinations of conditions and reasoning controls.
-// Variants differing only in modalities or ceilings do not duplicate detail sections.
+/**
+ * linkedVariants deduplicates variant records by their linked reasoning and condition
+ * controls. The serialized identity includes reasoning options, interleaved
+ * representation, conditions, and conditional capability booleans. Differences
+ * confined to media limits or modality lists therefore share one detail combination,
+ * while differing budgets or thinking requirements keep their own records. The first
+ * occurrence supplies the retained record and its original position in the
+ * alternatives list.
+ */
 const linkedVariants = computed(() => {
+  /**
+   * Deduplicate by linked control values so repeated media variants do not multiply
+   * identical reasoning and condition detail sections.
+   */
   const seen = new Set<string>()
   return (props.attributes.variants ?? []).filter((value) => {
     const key = JSON.stringify([
@@ -315,14 +437,20 @@ const linkedVariants = computed(() => {
       value.conditions,
       ...conditionalCapabilities.map((field) => value[field]),
     ])
+    /**
+     * Retain the first matching combination so detail ordering follows the supplied
+     * alternatives while duplicate linked controls share one section.
+     */
     if (seen.has(key)) return false
     seen.add(key)
     return true
   })
 })
 
-// detailRows separates aggregate media fields from linked route-specific controls.
-// Alternative groups take ownership of the reasoning and condition rows below.
+/**
+ * detailRows reserves reasoning and condition rows for separate alternatives when
+ * multiple linked combinations remain, while aggregate media details stay shared.
+ */
 const detailRows = computed<DetailRow[]>(() => [
   ...(linkedVariants.value.length > 1
     ? []
@@ -336,8 +464,11 @@ const detailRows = computed<DetailRow[]>(() => [
   ...mediaRows(props.attributes.media),
 ])
 
-// detailVariants displays exact linked controls rather than combining incompatible
-// thinking requirements or filling gaps between separate reasoning budget intervals.
+/**
+ * detailVariants formats each retained linked combination separately when several
+ * remain, including capability evidence beside its own conditions and reasoning
+ * controls.
+ */
 const detailVariants = computed(() =>
   linkedVariants.value.length > 1
     ? linkedVariants.value.map((value) => [
@@ -357,8 +488,14 @@ const detailVariants = computed(() =>
     : [],
 )
 
-// modalityState distinguishes unknown route evidence from an explicitly rejected
-// choice. Positive support in any retained variant makes that modality available.
+/**
+ * modalityState resolves one displayed modality against the active attributes and
+ * retained variants. Aggregate inclusion returns supported immediately. When the
+ * aggregate omits the modality, a missing list in any retained variant makes the
+ * result unknown; otherwise the result is unsupported. With no variants supplied, the
+ * active attributes themselves provide that evidence, keeping explicit empty lists
+ * distinct from absent lists in summary icons.
+ */
 function modalityState(
   modality: ModelModality,
   field: 'input_modalities' | 'output_modalities',
@@ -369,17 +506,21 @@ function modalityState(
   return variants.some((value) => value[field] === undefined) ? 'unknown' : 'unsupported'
 }
 
-// hasUnknownModalities adds a visible label when neutral icons represent missing
-// route evidence, complementing each icon's accessible state and dashed outline.
+/**
+ * hasUnknownModalities adds a visible unknown label when either displayed modality
+ * list contains an icon with missing support evidence.
+ */
 const hasUnknownModalities = computed(
   () =>
     inputModalities.value.some((value) => modalityState(value, 'input_modalities') === 'unknown') ||
     outputModalities.value.some((value) => modalityState(value, 'output_modalities') === 'unknown'),
 )
 
-// reasoningRows formats declared controls while preserving separate budget records.
-// Missing controls have no rows; an explicit empty list reports that controls
-// cannot be adjusted, keeping it distinct from unknown catalogue information.
+/**
+ * reasoningRows formats supplied reasoning controls as detail rows. Missing controls
+ * yield no rows, an empty list reports nonadjustability, and separate budget records
+ * retain their own endpoints rather than being combined.
+ */
 function reasoningRows(options: ReasoningOption[] | undefined): DetailRow[] {
   if (options === undefined) return []
   if (!options.length)
@@ -406,6 +547,10 @@ function reasoningRows(options: ReasoningOption[] | undefined): DetailRow[] {
       return {
         key,
         label: t('admin.modelAttributes.efforts'),
+        /**
+         * An effort control with no displayed choices still gets a row, so its
+         * declared presence remains distinct from missing reasoning metadata.
+         */
         value: values || t('admin.modelAttributes.none'),
       }
     }
@@ -417,6 +562,11 @@ function reasoningRows(options: ReasoningOption[] | undefined): DetailRow[] {
   })
 }
 
+/**
+ * interleavedRows formats declared interleaved reasoning support as one detail row.
+ * Missing metadata yields no row; true produces the supported label, while an object
+ * exposes its declared response field name.
+ */
 function interleavedRows(value: ModelAttributes['interleaved']): DetailRow[] {
   if (value === undefined) return []
   return [
@@ -428,6 +578,11 @@ function interleavedRows(value: ModelAttributes['interleaved']): DetailRow[] {
   ]
 }
 
+/**
+ * conditionRows formats effort and thinking restrictions for one conditional
+ * capability. Empty effort lists and absent thinking flags contribute no text, so a
+ * condition with neither displayed restriction produces no row.
+ */
 function conditionRows(
   field: ConditionalCapability,
   condition: ParameterCondition | undefined,
@@ -450,6 +605,11 @@ function conditionRows(
   ]
 }
 
+/**
+ * mediaRows formats known media lists, numeric ceilings, and input fidelity into
+ * detail rows. Empty lists are omitted, zero ceilings remain visible, and a supplied
+ * false fidelity value retains its unsupported label.
+ */
 function mediaRows(media: ModelAttributes['media']): DetailRow[] {
   if (!media) return []
   const rows: DetailRow[] = []

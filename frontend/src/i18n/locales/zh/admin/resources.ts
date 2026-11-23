@@ -1,3 +1,8 @@
+// resources.ts supplies Simplified Chinese labels for scheduled tests, proxies,
+// redeem codes, announcements, promotions, and usage records. Each resource
+// keeps its own top-level namespace so administration screens resolve list
+// actions, editor fields, and result messages through the combined catalog.
+
 export default {
   // Scheduled Tests
   scheduledTests: {
@@ -107,7 +112,7 @@ export default {
       status: '状态',
       allStatuses: '全部状态',
     },
-    // Additional keys used in ProxiesView
+    // Proxy actions and filter labels
     copyProxyUrl: '复制代理 URL',
     urlCopied: '代理 URL 已复制',
     allProtocols: '全部协议',
@@ -277,11 +282,11 @@ export default {
       invitation: '邀请码',
       coupon: '优惠卷',
       affiliate_balance: '邀请返利转余额',
-      // 管理员在用户管理页面调整余额/并发时产生的记录
+      // Records created by balance or concurrency adjustments in user administration
       admin_balance: '余额（管理员）',
       admin_concurrency: '并发数（管理员）',
     },
-    // 用于选择器和筛选器的直接键
+    // Direct labels for selectors and filters
     balance: '余额',
     concurrency: '并发数',
     subscription: '订阅',
@@ -506,7 +511,7 @@ export default {
       createdAt: '创建时间',
       actions: '操作',
     },
-    // 表单标签（扁平结构便于模板使用）
+    // Flat form labels used by templates
     code: '优惠码',
     autoGenerate: '留空自动生成',
     codePlaceholder: '输入优惠码或留空',
@@ -518,18 +523,18 @@ export default {
     notesPlaceholder: '可选备注信息',
     status: '状态',
     neverExpires: '永不过期',
-    // 状态标签
+    // Status labels
     statusActive: '启用',
     statusDisabled: '禁用',
     statusExpired: '已过期',
     statusMaxUsed: '已用完',
-    // 使用记录
+    // Usage records
     usageRecords: '使用记录',
     viewUsages: '查看使用记录',
     noUsages: '暂无使用记录',
     userPrefix: '用户 #{id}',
     copied: '已复制！',
-    // 消息
+    // Messages
     noCodesYet: '暂无优惠码',
     createFirstCode: '创建您的第一个优惠码，为新用户提供注册奖励。',
     codeCreated: '优惠码创建成功',

@@ -1,7 +1,8 @@
-// dashboard.ts supplies Simplified Chinese labels for metrics, chart controls,
-// announcements, and account shortcuts. Compact comparison labels retain the
-// previous-period context on narrow cards, while wider cards display the full
-// comparison phrase beside the same values.
+// dashboard.ts supplies Simplified Chinese messages for dashboards, API keys,
+// usage, profile settings, and shared table states. Metric labels and comparison
+// phrases support summary cards, while the other namespaces provide account
+// actions, validation messages, and list controls used throughout user pages.
+
 export default {
   dashboard: {
     title: '仪表盘',
@@ -363,7 +364,7 @@ export default {
       geminiCli: 'Gemini CLI',
       geminiCliDesc: '导入为 Gemini CLI 配置',
     },
-    // 配额和有效期
+    // Quota and expiration
     quotaLimit: '额度限制',
     quotaAmount: '额度金额',
     quotaAmountPlaceholder: '输入额度限制',
@@ -759,7 +760,7 @@ export default {
       loginTitle: '双因素认证',
       loginHint: '请输入您认证器应用显示的 6 位验证码',
       loginFailed: '验证失败，请重试',
-      // New translations for email verification
+      // Email verification messages
       verifyEmailFirst: '请先验证您的邮箱',
       verifyPasswordFirst: '请先验证您的身份',
       emailCode: '邮箱验证码',

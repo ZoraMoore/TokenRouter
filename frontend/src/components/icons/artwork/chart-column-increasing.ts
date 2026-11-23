@@ -1,15 +1,27 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/chart-column-increasing.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// chart-column-increasing.ts renders increasing chart bars beside a stationary
+// pair of axes. The definition first hides and then redraws the bars, using
+// each bar's custom index to stagger both phases while retaining the visible
+// resting state.
+
+// LINE_VARIANTS defines visible and hidden bar poses; the sequence functions
+// below supply staggered transitions using each rendered bar's custom index.
 const LINE_VARIANTS: Variants = {
   visible: { pathLength: 1, opacity: 1 },
   hidden: { pathLength: 0, opacity: 0 },
 }
 
+// icon binds the chart-column-increasing SVG renderer to the ordered target
+// functions for playback by useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'chart-column-increasing',
   normal: 'visible',
+  // Each zero-based column index adds one tenth of a second to both erase and
+  // redraw phases.
   animate: [
     (i) => ({
       pathLength: 0,

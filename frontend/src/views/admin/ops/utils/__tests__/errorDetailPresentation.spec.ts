@@ -8,9 +8,10 @@ import {
   summarizeErrorText,
 } from '../errorDetailPresentation'
 
-// errorDetailPresentation.spec.ts verifies that summaries remain readable while
-// the diagnostic inspector retains original response evidence. Cases cover HTML,
-// nested JSON messages, long text, source attribution, and empty placeholders.
+// errorDetailPresentation.spec.ts verifies readable summaries and exact retained
+// response evidence through direct helper calls. Cases cover HTML, nested JSON
+// messages, long text, source attribution, and empty placeholders while leaving
+// rendering and clipboard behavior to the component suite.
 
 /** makeDetail supplies stored text fields for focused presentation tests. */
 function makeDetail(fields: Partial<OpsErrorDetail>): OpsErrorDetail {
@@ -19,7 +20,8 @@ function makeDetail(fields: Partial<OpsErrorDetail>): OpsErrorDetail {
 
 describe('error detail presentation', () => {
   // An upstream HTML page takes precedence over a gateway wrapper. The summary
-  // identifies its format while the inspector retains the complete stored markup.
+  // identifies its format while the inspector retains the complete stored
+  // markup.
   it('labels HTML and preserves its original content and all source labels', () => {
     const html =
       '  <!DOCTYPE html><html><script>throw new Error("unsafe")</script><h1>Blocked</h1></html>\n'
@@ -39,7 +41,8 @@ describe('error detail presentation', () => {
   })
 
   // Provider JSON encodings vary across supported protocols. Each recognized
-  // message shape produces readable text without exposing the surrounding object.
+  // message shape produces readable text from the supported nested objects,
+  // quoted strings, and plain-text provider response fixtures.
   it.each([
     ['{"error":{"message":"Quota exceeded"}}', 'Quota exceeded'],
     ['{"error":"Quota exceeded"}', 'Quota exceeded'],
@@ -52,7 +55,8 @@ describe('error detail presentation', () => {
   })
 
   // Empty JSON placeholders should not displace a recorded gateway message.
-  // Unknown structured responses retain their JSON classification and raw evidence.
+  // Unknown structured responses retain their JSON classification and raw
+  // evidence.
   it('skips empty placeholders and handles unknown JSON without inventing a cause', () => {
     const detail = makeDetail({
       upstream_error_message: ' { } ',
@@ -73,7 +77,8 @@ describe('error detail presentation', () => {
   })
 
   // Long messages are shortened only in the summary. Copying or inspecting
-  // diagnostic evidence must still expose the full string including surrounding whitespace.
+  // diagnostic evidence must still expose the full string including surrounding
+  // whitespace.
   it('bounds summaries while retaining exact long payloads and JSON formatting', () => {
     const raw = `  ${'failure '.repeat(200)}\n`
     const detail = makeDetail({ message: raw })

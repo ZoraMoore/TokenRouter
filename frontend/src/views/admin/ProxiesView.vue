@@ -200,7 +200,7 @@
                   >
                     <Icon name="copy" size="sm" />
                   </button>
-                  <!-- 右键展开格式选择菜单 -->
+                  <!-- Right-click opens proxy copy format choices. -->
                   <MotionTransition name="dropdown-fade">
                     <div
                       v-if="copyMenuProxyId === row.id"
@@ -257,7 +257,7 @@
                   :alt="row.country || row.country_code"
                   class="h-4 w-6 rounded-compact"
                 />
-                <!-- 位置文字加 self-baseline，移动卡片的标签对齐文字。 -->
+                <!-- Location text establishes the baseline used by the label in the mobile table card. -->
                 <span
                   v-if="formatLocation(row)"
                   class="self-baseline text-sm text-gray-700 dark:text-gray-200"
@@ -432,7 +432,7 @@
       width="normal"
       @close="closeCreateModal"
     >
-      <!-- 添加方式 -->
+      <!-- Proxy creation mode. -->
       <div class="mb-6 flex border-b border-gray-200 dark:border-dark-600">
         <button
           type="button"
@@ -886,10 +886,11 @@
                   : '-'
               }}
             </div>
-            <div
-              >{{ t('admin.proxies.qualityCheckedAt') }}:
-              {{ new Date(qualityReport.checked_at * 1000).toLocaleString() }}</div
-            >
+            <div>
+              {{ t('admin.proxies.qualityCheckedAt') }}:
+              <!-- Convert report Unix seconds to browser milliseconds for localized display. -->
+              {{ new Date(qualityReport.checked_at * 1000).toLocaleString() }}
+            </div>
           </div>
         </div>
 
@@ -899,32 +900,32 @@
           <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-dark-700">
             <thead class="bg-gray-50 text-xs text-gray-500 dark:bg-dark-800 dark:text-dark-400">
               <tr>
-                <th class="whitespace-nowrap px-3 py-2 text-left">{{
-                  t('admin.proxies.qualityTableTarget')
-                }}</th>
-                <th class="whitespace-nowrap px-3 py-2 text-left">{{
-                  t('admin.proxies.qualityTableStatus')
-                }}</th>
+                <th class="whitespace-nowrap px-3 py-2 text-left">
+                  {{ t('admin.proxies.qualityTableTarget') }}
+                </th>
+                <th class="whitespace-nowrap px-3 py-2 text-left">
+                  {{ t('admin.proxies.qualityTableStatus') }}
+                </th>
                 <th class="whitespace-nowrap px-3 py-2 text-left">HTTP</th>
-                <th class="whitespace-nowrap px-3 py-2 text-left">{{
-                  t('admin.proxies.qualityTableLatency')
-                }}</th>
+                <th class="whitespace-nowrap px-3 py-2 text-left">
+                  {{ t('admin.proxies.qualityTableLatency') }}
+                </th>
                 <th class="px-3 py-2 text-left">{{ t('admin.proxies.qualityTableMessage') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900">
               <tr v-for="item in qualityReport.items" :key="item.target">
-                <td class="whitespace-nowrap px-3 py-2 text-gray-900 dark:text-white">{{
-                  qualityTargetLabel(item.target)
-                }}</td>
+                <td class="whitespace-nowrap px-3 py-2 text-gray-900 dark:text-white">
+                  {{ qualityTargetLabel(item.target) }}
+                </td>
                 <td class="whitespace-nowrap px-3 py-2">
                   <span class="badge whitespace-nowrap" :class="qualityStatusClass(item.status)">{{
                     qualityStatusLabel(item.status)
                   }}</span>
                 </td>
-                <td class="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-300">{{
-                  item.http_status ?? '-'
-                }}</td>
+                <td class="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-300">
+                  {{ item.http_status ?? '-' }}
+                </td>
                 <td class="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-300">
                   {{ typeof item.latency_ms === 'number' ? `${item.latency_ms}ms` : '-' }}
                 </td>
@@ -979,9 +980,9 @@
             class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900"
           >
             <tr v-for="provider in proxyProviders" :key="provider.id">
-              <td class="px-4 py-2 font-medium text-gray-900 dark:text-white">{{
-                provider.name
-              }}</td>
+              <td class="px-4 py-2 font-medium text-gray-900 dark:text-white">
+                {{ provider.name }}
+              </td>
               <td class="px-4 py-2">
                 <PlatformTypeBadge :platform="provider.platform" :type="provider.type" />
               </td>
@@ -1011,11 +1012,16 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
-import type { Proxy, ProxyProviderSummary, ProxyProtocol, ProxyQualityCheckResult } from '@/types'
-import type { Column } from '@/components/common/types'
+import type {
+  Proxy,
+  ProxyProviderSummary,
+  ProxyProtocol,
+  ProxyQualityCheckResult,
+} from '@/api/admin/proxies.types'
+import type { Column } from '@/components/common/table/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import DataTable from '@/components/common/DataTable.vue'
+import DataTable from '@/components/common/table/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -1040,11 +1046,31 @@ import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import { formatDateTime } from '@/utils/format'
 import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 
+// ProxiesView.vue manages proxy records, imports, exports, connection checks, and provider
+// associations. Create and edit drafts include authentication and expiry settings, while table
+// selection drives optional batch operations across pages. Password edits track whether the
+// administrator changed the field before including it in an update.
+//
+// List reads reject superseded responses using controller identity. Connection and quality
+// batches allocate work from shared indexes before awaiting requests, limiting concurrent
+// checks while preserving per-proxy progress. Expiry controls convert between local date text
+// and day counts, and payloads use Unix seconds. Exports run through step-up verification and
+// release their temporary Blob URL after the download click.
+
+// t resolves the current locale messages used by labels, validation, and action notifications.
 const { t } = useI18n()
+// appStore displays operation notifications after requests complete or validation prevents the
+// requested action.
 const appStore = useAppStore()
+// copyToClipboard publishes the chosen proxy representation through the shared clipboard helper
+// and supplies the corresponding success notification.
 const { copyToClipboard } = useClipboard()
+// proxyExportStepUp owns verification for credential-bearing exports and exposes dialog state
+// consumed by the mounted step-up confirmation component.
 const proxyExportStepUp = useStepUp()
 
+// columns defines the displayed table fields and their translated headings, ordering, and
+// sorting controls.
 const columns = computed<Column[]>(() => [
   { key: 'select', label: '', sortable: false },
   { key: 'name', label: t('admin.proxies.columns.name'), sortable: true },
@@ -1060,7 +1086,8 @@ const columns = computed<Column[]>(() => [
   { key: 'actions', label: t('admin.proxies.columns.actions'), sortable: false },
 ])
 
-// Filter options
+// Protocol and status filter choices include unrestricted values, while form selector options
+// restrict the values administrators may persist.
 const protocolOptions = computed(() => [
   { value: '', label: t('admin.proxies.allProtocols') },
   { value: 'http', label: 'HTTP' },
@@ -1069,6 +1096,8 @@ const protocolOptions = computed(() => [
   { value: 'socks5h', label: 'SOCKS5H' },
 ])
 
+// statusOptions supplies translated activation choices for filtering records, including the
+// empty choice that clears filtering.
 const statusOptions = computed(() => [
   { value: '', label: t('admin.proxies.allStatus') },
   { value: 'active', label: t('admin.providers.status.active') },
@@ -1076,7 +1105,8 @@ const statusOptions = computed(() => [
   { value: 'expired', label: t('admin.proxies.expired') },
 ])
 
-// Form options
+// protocolSelectOptions lists supported transports for create and edit controls,
+// using translated labels while retaining the API protocol values.
 const protocolSelectOptions = computed(() => [
   { value: 'http', label: t('admin.proxies.protocols.http') },
   { value: 'https', label: t('admin.proxies.protocols.https') },
@@ -1084,35 +1114,52 @@ const protocolSelectOptions = computed(() => [
   { value: 'socks5h', label: t('admin.proxies.protocols.socks5h') },
 ])
 
+// editStatusOptions supplies the activation values administrators may save through the current
+// record editor controls.
 const editStatusOptions = computed(() => [
   { value: 'active', label: t('admin.providers.status.active') },
   { value: 'inactive', label: t('admin.providers.status.inactive') },
 ])
 
+// proxies stores the current server page; visiblePasswordIds and copyMenuProxyId independently
+// control credential visibility and per-row copy options.
 const proxies = ref<Proxy[]>([])
 const visiblePasswordIds = reactive(new Set<number>())
 const copyMenuProxyId = ref<number | null>(null)
+// loading tracks the current list request so the table can present pending data to
+// administrators.
 const loading = ref(false)
+// searchQuery stores the editable query text used when the page requests its next filtered
+// list.
 const searchQuery = ref('')
+// filters stores the selected list constraints, while pagination and sortState supply the
+// requested page and ordering.
 const filters = reactive({
-  protocol: '',
-  status: '',
+  protocol: '', // empty selects all protocols
+  status: '', // empty selects all statuses
 })
+// showMoreActionsDropdown and its element reference coordinate the batch-action menu and keep
+// clicks inside that menu from dismissing it prematurely.
 const showMoreActionsDropdown = ref(false)
 const moreActionsDropdownRef = ref<HTMLElement | null>(null)
+// pagination stores the current page, page size, and server totals used by the table controls.
 const pagination = reactive({
-  page: 1,
-  page_size: getPersistedPageSize(),
-  total: 0,
-  pages: 0,
+  page: 1, // requested page number
+  page_size: getPersistedPageSize(), // requested row count
+  total: 0, // matching record count
+  pages: 0, // matching page count
 })
+// sortState stores the selected server ordering so filter and page changes reuse the same sort.
 const sortState = reactive({
-  sort_by: 'id',
-  sort_order: 'desc' as 'asc' | 'desc',
+  sort_by: 'id', // server sorting field
+  sort_order: 'desc' as 'asc' | 'desc', // server sorting direction
 })
 
+// activeFilterCount counts selected protocol and status constraints for the filter button,
+// separately from the current text search.
 const activeFilterCount = computed(() => [filters.protocol, filters.status].filter(Boolean).length)
 
+// resetProxyFilters clears protocol and status and reloads the first proxy page.
 const resetProxyFilters = () => {
   filters.protocol = ''
   filters.status = ''
@@ -1120,22 +1167,34 @@ const resetProxyFilters = () => {
   loadProxies()
 }
 
+// Create, edit, import, deletion, export, provider, and quality dialog flags retain their
+// visibility independently from selected records and form fields.
 const showCreateModal = ref(false)
 const createPasswordVisible = ref(false)
 const showEditModal = ref(false)
 const editPasswordVisible = ref(false)
+// editPasswordDirty includes the password only after user edits. A blank edited value
+// sends null, which the current backend treats as retaining the saved credential.
 const editPasswordDirty = ref(false)
 const showImportData = ref(false)
+// showDeleteDialog controls deletion confirmation, while the selected record identifies the
+// target used after confirmation.
 const showDeleteDialog = ref(false)
 const showBatchDeleteDialog = ref(false)
 const showExportDataDialog = ref(false)
 const showProvidersModal = ref(false)
+// submitting records an active form persistence attempt so submission controls can display
+// their busy state.
 const submitting = ref(false)
+// exportingData marks the credential export attempt, while per-proxy check sets and batch flags
+// drive independent connection and quality progress indicators.
 const exportingData = ref(false)
 const testingProxyIds = ref<Set<number>>(new Set())
 const qualityCheckingProxyIds = ref<Set<number>>(new Set())
 const batchTesting = ref(false)
 const batchQualityChecking = ref(false)
+// proxyTableRef attaches swipe selection to the rendered table, and the selection controller
+// retains chosen IDs independently from the current page rows.
 const proxyTableRef = ref<HTMLElement | null>(null)
 const {
   selectedSet: selectedProxyIds,
@@ -1158,76 +1217,118 @@ useSwipeSelect(proxyTableRef, {
   deselect,
   batchUpdate,
 })
+// providersProxy and proxyProviders identify the association dialog target and rows;
+// providersLoading marks its pending lookup for the visible panel.
 const providersProxy = ref<Proxy | null>(null)
 const proxyProviders = ref<ProxyProviderSummary[]>([])
 const providersLoading = ref(false)
+// editingProxy and deletingProxy hold operation targets, while the quality report target and
+// result identify the currently displayed diagnostic report.
 const editingProxy = ref<Proxy | null>(null)
 const deletingProxy = ref<Proxy | null>(null)
 const showQualityReportDialog = ref(false)
 const qualityReportProxy = ref<Proxy | null>(null)
 const qualityReport = ref<ProxyQualityCheckResult | null>(null)
 
-// Batch import state
+// createMode selects individual or batch entry; batchInput and batchParseResult retain raw
+// lines, accepted proxy fields, and invalid or duplicate counts.
 const createMode = ref<'standard' | 'batch'>('standard')
 const batchInput = ref('')
 const batchParseResult = reactive({
-  total: 0,
-  valid: 0,
-  invalid: 0,
-  duplicate: 0,
+  total: 0, // nonempty input count
+  valid: 0, // accepted unique count
+  invalid: 0, // invalid URL count
+  duplicate: 0, // repeated connection count
   proxies: [] as Array<{
-    protocol: ProxyProtocol
-    host: string
-    port: number
-    username: string
-    password: string
-  }>,
+    protocol: ProxyProtocol // proxy transport protocol
+    host: string // stored proxy host
+    port: number // proxy TCP port
+    username: string // proxy authentication username
+    password: string // proxy authentication password
+  }>, // accepted connection drafts
 })
 
+// createForm holds connection credentials, expiry date text, and replacement settings that are
+// normalized into a create request after validation.
+// expires_at sets the expiry date. After expiry, fallback_mode none retains provider
+// bindings, direct clears them, and proxy follows backup_proxy_id to a replacement.
 const createForm = reactive({
-  name: '',
-  protocol: 'http' as ProxyProtocol,
-  host: '',
-  port: 8080,
-  username: '',
-  password: '',
-  expires_at: '' as string,
-  fallback_mode: 'none' as 'none' | 'proxy' | 'direct',
-  backup_proxy_id: null as number | null,
-  expiry_warn_days: 7 as number,
+  name: '', // administrator display name
+  protocol: 'http' as ProxyProtocol, // proxy transport protocol
+  host: '', // proxy endpoint host
+  port: 8080, // proxy TCP port
+  // Whitespace is trimmed on creation; blank input sends null so the new proxy has
+  // no username.
+  username: '', // authentication username draft
+  // Whitespace is trimmed on creation; blank input sends null so the new proxy has
+  // no password.
+  password: '', // authentication password draft
+  // A populated date is converted from browser milliseconds to Unix seconds; blank
+  // input sends null for no expiry.
+  expires_at: '' as string, // date input text
+  fallback_mode: 'none' as 'none' | 'proxy' | 'direct', // expiry routing choice
+  // This selection is submitted only when fallback_mode is proxy; other modes send
+  // null for the replacement identifier.
+  backup_proxy_id: null as number | null, // replacement proxy identifier
+  expiry_warn_days: 7 as number, // expiry warning days
 })
 
+// editForm holds the selected proxy settings; password dirty tracking separately determines
+// whether its password field enters the update payload.
+// expires_at sets the expiry date. After expiry, fallback_mode none retains provider
+// bindings, direct clears them, and proxy follows backup_proxy_id to a replacement.
 const editForm = reactive({
-  name: '',
-  protocol: 'http' as ProxyProtocol,
-  host: '',
-  port: 8080,
-  username: '',
-  password: '',
-  status: 'active' as 'active' | 'inactive' | 'expired',
-  expires_at: '' as string,
-  fallback_mode: 'none' as 'none' | 'proxy' | 'direct',
-  backup_proxy_id: null as number | null,
-  expiry_warn_days: 7 as number,
+  name: '', // administrator display name
+  protocol: 'http' as ProxyProtocol, // proxy transport protocol
+  host: '', // proxy endpoint host
+  port: 8080, // proxy TCP port
+  // Whitespace is trimmed on update; blank input sends null and the current
+  // backend retains the saved username.
+  username: '', // authentication username draft
+  // Only a dirty password is submitted; blank edited text sends null and the
+  // current backend retains the saved secret.
+  password: '', // authentication password draft
+  status: 'active' as 'active' | 'inactive' | 'expired', // configured activation status
+  // A populated date is converted from browser milliseconds to Unix seconds; blank
+  // input sends null to clear expiry.
+  expires_at: '' as string, // date input text
+  fallback_mode: 'none' as 'none' | 'proxy' | 'direct', // expiry routing choice
+  // This selection is submitted only when fallback_mode is proxy; other modes send
+  // null for the replacement identifier.
+  backup_proxy_id: null as number | null, // replacement proxy identifier
+  expiry_warn_days: 7 as number, // expiry warning days
 })
 
+// allProxiesForBackup supplies cross-page replacement choices so backup selectors can reference
+// records absent from the current proxy table page.
 const allProxiesForBackup = ref<Proxy[]>([])
+// loadBackupProxyOptions fetches the complete proxy list used by backup selectors.
 const loadBackupProxyOptions = async () => {
   allProxiesForBackup.value = await adminAPI.proxies.getAllWithCount()
 }
+// backupProxyOptions returns labeled backup choices excluding an optional current proxy ID.
+// Labels include the proxy name and address so administrators can distinguish records sharing a
+// similar display name.
 const backupProxyOptions = (excludeId?: number) =>
   allProxiesForBackup.value
     .filter((p) => p.id !== excludeId)
     .map((p) => ({ label: `${p.name} (${p.host}:${p.port})`, value: p.id }))
 
+// abortController owns the active list read and lets the next query cancel work for the
+// previous selection.
 let abortController: AbortController | null = null
 
+// isAbortError recognizes browser and HTTP-client cancellation errors by their marker fields.
 const isAbortError = (error: unknown) => {
   if (!error || typeof error !== 'object') return false
-  const maybeError = error as { name?: string; code?: string }
+  const maybeError = error as {
+    name?: string // transport exception name
+    code?: string // HTTP-client error code
+  }
   return maybeError.name === 'AbortError' || maybeError.code === 'ERR_CANCELED'
 }
 
+// toggleSelectRow forwards the checkbox state into the table selection store.
 const toggleSelectRow = (id: number, event: Event) => {
   const target = event.target as HTMLInputElement
   if (target.checked) {
@@ -1237,20 +1338,31 @@ const toggleSelectRow = (id: number, event: Event) => {
   deselect(id)
 }
 
+// toggleSelectAllVisible applies the header checkbox state to the current visible rows.
 const toggleSelectAllVisible = (event: Event) => {
   const target = event.target as HTMLInputElement
   toggleVisible(target.checked)
 }
 
+// buildProxyQueryFilters constructs current proxy filters and ordering for API requests.
 const buildProxyQueryFilters = () => ({
-  protocol: filters.protocol || undefined,
-  status: (filters.status || undefined) as 'active' | 'inactive' | 'expired' | undefined,
-  search: searchQuery.value || undefined,
-  sort_by: sortState.sort_by,
-  sort_order: sortState.sort_order,
+  protocol: filters.protocol || undefined, // optional transport filter
+  status: (filters.status || undefined) as 'active' | 'inactive' | 'expired' | undefined, // optional activation filter
+  search: searchQuery.value || undefined, // optional text query
+  sort_by: sortState.sort_by, // server sorting field
+  sort_order: sortState.sort_order, // server sorting direction
 })
 
+// loadProxies fetches the selected proxy page and supersedes the previous list read. It aborts
+// the old controller, then accepts results only while the new controller remains current and
+// un-aborted. Accepted rows update page totals and page count together.
+//
+// Cancellation errors are consumed so query changes do not display failure notices. Finally
+// clears the loading flag and controller only when that request still owns them, keeping a
+// newer read's progress state intact.
 const loadProxies = async () => {
+  // Abort the previous table query before registering its replacement so a completed stale
+  // response cannot publish records for old filters.
   if (abortController) {
     abortController.abort()
   }
@@ -1271,6 +1383,8 @@ const loadProxies = async () => {
     pagination.total = response.total
     pagination.pages = response.pages
   } catch (error) {
+    // Superseded list reads are expected cancellations; consume them here so a
+    // new filter request does not also display an obsolete failure notification.
     if (isAbortError(error)) {
       return
     }
@@ -1284,8 +1398,15 @@ const loadProxies = async () => {
   }
 }
 
+// searchTimeout owns the pending search debounce timer, which a subsequent input clears before
+// scheduling another query.
 let searchTimeout: ReturnType<typeof setTimeout>
+// handleSearch debounces proxy text search and reloads from the first page. Each input clears
+// the previous timer, while loadProxies cancels older list requests when the latest timer
+// starts its query.
 const handleSearch = () => {
+  // Replace the pending delay on each input so only the latest search text
+  // schedules a first-page reload after typing pauses.
   clearTimeout(searchTimeout)
   searchTimeout = setTimeout(() => {
     pagination.page = 1
@@ -1293,17 +1414,24 @@ const handleSearch = () => {
   }, 300)
 }
 
+// handlePageChange selects the requested proxy page and reloads its records.
 const handlePageChange = (page: number) => {
   pagination.page = page
   loadProxies()
 }
 
+// handlePageSizeChange applies the selected row count and reloads from the first page.
+// Resetting the page before the request prevents a previous page offset from being
+// reused with the changed size.
 const handlePageSizeChange = (pageSize: number) => {
   pagination.page_size = pageSize
   pagination.page = 1
   loadProxies()
 }
 
+// handleSort stores the selected server field and direction before reloading the first
+// page. Starting from page one presents the beginning of the newly ordered result set
+// to the administrator.
 const handleSort = (key: string, order: 'asc' | 'desc') => {
   sortState.sort_by = key
   sortState.sort_order = order
@@ -1311,6 +1439,8 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
   loadProxies()
 }
 
+// closeCreateModal hides creation and restores proxy, password, and batch-import draft
+// defaults.
 const closeCreateModal = () => {
   showCreateModal.value = false
   createMode.value = 'standard'
@@ -1333,27 +1463,36 @@ const closeCreateModal = () => {
   batchParseResult.proxies = []
 }
 
+// handleDataImported closes the import dialog and reloads the proxy table.
 const handleDataImported = () => {
   showImportData.value = false
   loadProxies()
 }
 
-// 解析代理 URL：protocol://user:pass@host:port 或 protocol://host:port。
-// host 可以是域名、IPv4 或带方括号的 IPv6（例如 [2001:db8::1]）。
+// parseProxyUrl parses a supported proxy URL into connection fields or returns null. HTTP,
+// HTTPS, SOCKS5, and SOCKS5H URLs require a port within the valid TCP range, with optional
+// username-password credentials. The host can be a domain, IPv4 address, or bracketed IPv6
+// literal.
+//
+// The parser removes IPv6 brackets from the stored host and lowercases the protocol.
+// Credentials and host text are trimmed after matching. Invalid syntax and empty input return
+// null for the batch importer to count as invalid entries.
 const parseProxyUrl = (
   line: string,
 ): {
-  protocol: ProxyProtocol
-  host: string
-  port: number
-  username: string
-  password: string
+  protocol: ProxyProtocol // proxy transport protocol
+  host: string // stored proxy host
+  port: number // proxy TCP port
+  username: string // proxy authentication username
+  password: string // proxy authentication password
 } | null => {
   const trimmed = line.trim()
   if (!trimmed) return null
 
-  // 代理 URL 正则（支持 http、https、socks5、socks5h）。
-  // host 分为带方括号的 IPv6，或不含冒号的域名/IPv4；后者会在最后的 :port 前停止匹配。
+  // The accepted URL transports are HTTP, HTTPS, SOCKS5, and SOCKS5H, each followed by an
+  // explicit port.
+  // The host alternative separates bracketed IPv6 literals from domain and IPv4 text so the
+  // trailing colon identifies the port.
   const regex =
     /^(https?|socks5h?):\/\/(?:([^:@\[\]]+):([^@\[\]]+)@)?(\[[0-9a-f:.]+\]|[^:\[\]]+):(\d+)$/i
   const match = trimmed.match(regex)
@@ -1365,7 +1504,8 @@ const parseProxyUrl = (
 
   if (portNum < 1 || portNum > 65535) return null
 
-  // 去掉 IPv6 字面量的方括号；后端构造 URL 时会通过 net.JoinHostPort 重新补回。
+  // Stored hosts omit IPv6 brackets because address reconstruction adds the required host-port
+  // framing when building connection URLs downstream.
   const host = rawHost.replace(/^\[|\]$/g, '').trim()
 
   return {
@@ -1377,9 +1517,18 @@ const parseProxyUrl = (
   }
 }
 
+// parseBatchInput replaces the batch draft with accepted connections and counts from
+// nonempty pasted lines. Invalid URLs count separately from duplicates. Identity
+// combines host, port, username, and password, so differing protocol text alone does
+// not distinguish two accepted entries. The first valid occurrence supplies the
+// retained transport and credentials. All counts and accepted rows are published after
+// parsing completes, giving the import action a set whose size matches the accepted
+// count displayed in the preview.
 const parseBatchInput = () => {
   const lines = batchInput.value.split('\n').filter((l) => l.trim())
   const seen = new Set<string>()
+  // proxies accumulates accepted entries for this pasted batch before publishing the
+  // parsed draft and its counts together.
   const proxies: typeof batchParseResult.proxies = []
   let invalid = 0
   let duplicate = 0
@@ -1391,7 +1540,8 @@ const parseBatchInput = () => {
       continue
     }
 
-    // Check for duplicates (same host:port:username:password)
+    // Deduplicate by endpoint and credentials within this pasted batch so repeated connection
+    // entries count as duplicates even when their protocol spelling differs.
     const key = `${parsed.host}:${parsed.port}:${parsed.username}:${parsed.password}`
     if (seen.has(key)) {
       duplicate++
@@ -1408,11 +1558,16 @@ const parseBatchInput = () => {
   batchParseResult.proxies = proxies
 }
 
+// handleBatchCreate submits parsed proxies when at least one valid entry exists. It reports
+// created and skipped counts, closes the import draft after success, and retains the draft with
+// an error notification on failure.
 const handleBatchCreate = async () => {
   if (batchParseResult.valid === 0) return
 
   submitting.value = true
   try {
+    // Await batch persistence before closing the parsed draft and reloading rows,
+    // so failed requests retain the accepted input for an administrator retry.
     const result = await adminAPI.proxies.batchCreate(batchParseResult.proxies)
     const created = result.created || 0
     const skipped = result.skipped || 0
@@ -1433,6 +1588,9 @@ const handleBatchCreate = async () => {
   }
 }
 
+// handleCreateProxy validates the required proxy name, host, and port before creation. It
+// converts expiry dates to Unix seconds, clears empty credentials, and includes a backup ID
+// only for proxy fallback mode. Successful creation resets the dialog and reloads rows.
 const handleCreateProxy = async () => {
   if (!createForm.name.trim()) {
     appStore.showError(t('admin.proxies.nameRequired'))
@@ -1448,19 +1606,29 @@ const handleCreateProxy = async () => {
   }
   submitting.value = true
   try {
+    // Await creation before resetting the dialog and refreshing rows, so the
+    // submitted draft remains available if the server rejects this proxy.
     await adminAPI.proxies.create({
-      name: createForm.name.trim(),
-      protocol: createForm.protocol,
-      host: createForm.host.trim(),
-      port: createForm.port,
-      username: createForm.username.trim() || null,
-      password: createForm.password.trim() || null,
+      name: createForm.name.trim(), // trimmed display name
+      protocol: createForm.protocol, // proxy transport protocol
+      host: createForm.host.trim(), // trimmed endpoint host
+      port: createForm.port, // proxy TCP port
+      // Blank input sends null; the create endpoint stores the new proxy without
+      // an authentication username.
+      username: createForm.username.trim() || null, // nullable authentication username
+      // Blank input sends null; the create endpoint stores the new proxy without
+      // an authentication password.
+      password: createForm.password.trim() || null, // nullable authentication password
+      // Convert browser milliseconds to Unix seconds for the API; blank date text
+      // sends null for no expiry on this request.
       expires_at: createForm.expires_at
         ? Math.floor(new Date(createForm.expires_at).getTime() / 1000)
         : null,
-      fallback_mode: createForm.fallback_mode,
-      backup_proxy_id: createForm.fallback_mode === 'proxy' ? createForm.backup_proxy_id : null,
-      expiry_warn_days: createForm.expiry_warn_days,
+      fallback_mode: createForm.fallback_mode, // expiry routing choice
+      // Submit the selected replacement only for proxy fallback; all other modes
+      // send null for this identifier.
+      backup_proxy_id: createForm.fallback_mode === 'proxy' ? createForm.backup_proxy_id : null, // replacement proxy identifier
+      expiry_warn_days: createForm.expiry_warn_days, // expiry warning days
     })
     appStore.showSuccess(t('admin.proxies.proxyCreated'))
     closeCreateModal()
@@ -1473,6 +1641,9 @@ const handleCreateProxy = async () => {
   }
 }
 
+// handleEdit hydrates a proxy draft and resets password visibility and dirty tracking. Expired
+// records begin with inactive status, stored expiry becomes date text, and missing expiry
+// options receive their editing defaults.
 const handleEdit = (proxy: Proxy) => {
   editingProxy.value = proxy
   editForm.name = proxy.name
@@ -1491,6 +1662,7 @@ const handleEdit = (proxy: Proxy) => {
   showEditModal.value = true
 }
 
+// closeEditModal hides editing and clears selected proxy and password control state.
 const closeEditModal = () => {
   showEditModal.value = false
   editingProxy.value = null
@@ -1498,6 +1670,14 @@ const closeEditModal = () => {
   editPasswordDirty.value = false
 }
 
+// handleUpdateProxy validates and persists the current proxy draft. It converts optional expiry
+// and backup values for the API and includes password only when the user edited that field.
+// A blank edited password sends null, which the backend treats as retaining the saved
+// secret; untouched passwords are omitted. Empty usernames also retain saved values.
+//
+// After persistence succeeds, the editor closes and the list reloads. Missing selected proxy or
+// invalid required fields prevents submission, and API failures retain editing state while
+// displaying the server detail or translated error.
 const handleUpdateProxy = async () => {
   if (!editingProxy.value) return
   if (!editForm.name.trim()) {
@@ -1516,25 +1696,34 @@ const handleUpdateProxy = async () => {
   submitting.value = true
   try {
     const updateData: any = {
-      name: editForm.name.trim(),
-      protocol: editForm.protocol,
-      host: editForm.host.trim(),
-      port: editForm.port,
-      username: editForm.username.trim() || null,
-      status: editForm.status,
+      name: editForm.name.trim(), // trimmed display name
+      protocol: editForm.protocol, // proxy transport protocol
+      host: editForm.host.trim(), // trimmed endpoint host
+      port: editForm.port, // proxy TCP port
+      // Blank input sends null; the update endpoint retains the saved username for
+      // that empty decoded value.
+      username: editForm.username.trim() || null, // nullable authentication username
+      status: editForm.status, // configured activation status
+      // Convert browser milliseconds to Unix seconds for the API; blank date text
+      // sends null for expiry clearing on this request.
       expires_at: editForm.expires_at
         ? Math.floor(new Date(editForm.expires_at).getTime() / 1000)
         : null,
-      fallback_mode: editForm.fallback_mode,
-      backup_proxy_id: editForm.fallback_mode === 'proxy' ? editForm.backup_proxy_id : null,
-      expiry_warn_days: editForm.expiry_warn_days,
+      fallback_mode: editForm.fallback_mode, // expiry routing choice
+      // Submit the selected replacement only for proxy fallback; all other modes
+      // send null for this identifier.
+      backup_proxy_id: editForm.fallback_mode === 'proxy' ? editForm.backup_proxy_id : null, // replacement proxy identifier
+      expiry_warn_days: editForm.expiry_warn_days, // expiry warning days
     }
 
-    // Only include password if user actually modified the field
+    // Include a password only after an edit. Blank text sends null on the wire;
+    // the current backend retains its saved secret for that empty decoded value.
     if (editPasswordDirty.value) {
       updateData.password = editForm.password.trim() || null
     }
 
+    // Await the update before closing the editor and refreshing rows, so failed
+    // persistence leaves the selected record and edited values available for retry.
     await adminAPI.proxies.update(editingProxy.value.id, updateData)
     appStore.showSuccess(t('admin.proxies.proxyUpdated'))
     closeEditModal()
@@ -1547,17 +1736,20 @@ const handleUpdateProxy = async () => {
   }
 }
 
+// applyLatencyResult applies a connection result to a currently displayed proxy row. Success
+// updates latency and location, while failure clears previously displayed measurements and
+// location fields before storing the result message.
 const applyLatencyResult = (
   proxyId: number,
   result: {
-    success: boolean
-    latency_ms?: number
-    message?: string
-    ip_address?: string
-    country?: string
-    country_code?: string
-    region?: string
-    city?: string
+    success: boolean // connection check success flag
+    latency_ms?: number // connection latency milliseconds
+    message?: string // connection result message
+    ip_address?: string // observed exit address
+    country?: string // exit country name
+    country_code?: string // exit country code
+    region?: string // exit region name
+    city?: string // exit city name
   },
 ) => {
   const target = proxies.value.find((proxy) => proxy.id === proxyId)
@@ -1582,6 +1774,12 @@ const applyLatencyResult = (
   target.latency_message = result.message
 }
 
+// summarizeQualityStatus selects the displayed quality category from the report
+// counts. Challenge takes precedence over failure, and failure takes precedence over
+// warning, so a report with several kinds of adverse result receives the first
+// matching category. A report with none of those positive counts is classified as
+// healthy. applyQualityResult stores that category on the visible proxy row alongside
+// the score, grade, summary, and check timestamp from the same report.
 const summarizeQualityStatus = (result: ProxyQualityCheckResult): Proxy['quality_status'] => {
   if (result.challenge_count > 0) return 'challenge'
   if (result.failed_count > 0) return 'failed'
@@ -1589,6 +1787,7 @@ const summarizeQualityStatus = (result: ProxyQualityCheckResult): Proxy['quality
   return 'healthy'
 }
 
+// applyQualityResult updates the matching visible proxy with its latest quality summary.
 const applyQualityResult = (proxyId: number, result: ProxyQualityCheckResult) => {
   const target = proxies.value.find((proxy) => proxy.id === proxyId)
   if (!target) return
@@ -1599,33 +1798,42 @@ const applyQualityResult = (proxyId: number, result: ProxyQualityCheckResult) =>
   target.quality_checked = result.checked_at
 }
 
+// formatLocation joins the proxy country and city when those labels are present.
 const formatLocation = (proxy: Proxy) => {
   const parts = [proxy.country, proxy.city].filter(Boolean) as string[]
   return parts.join(' · ')
 }
 
+// flagUrl builds the country flag asset URL from a lowercase country code.
 const flagUrl = (code: string) => `https://unpkg.com/flag-icons/flags/4x3/${code.toLowerCase()}.svg`
 
+// startTestingProxy publishes a new progress set containing the proxy connection-check ID.
 const startTestingProxy = (proxyId: number) => {
   testingProxyIds.value = new Set([...testingProxyIds.value, proxyId])
 }
 
+// stopTestingProxy publishes a progress set with the completed connection-check ID removed.
 const stopTestingProxy = (proxyId: number) => {
   const next = new Set(testingProxyIds.value)
   next.delete(proxyId)
   testingProxyIds.value = next
 }
 
+// startQualityCheckingProxy publishes a progress set containing the proxy quality-check ID.
 const startQualityCheckingProxy = (proxyId: number) => {
   qualityCheckingProxyIds.value = new Set([...qualityCheckingProxyIds.value, proxyId])
 }
 
+// stopQualityCheckingProxy removes the completed proxy from the quality-check progress set.
 const stopQualityCheckingProxy = (proxyId: number) => {
   const next = new Set(qualityCheckingProxyIds.value)
   next.delete(proxyId)
   qualityCheckingProxyIds.value = next
 }
 
+// runProxyTest runs a connection check and updates its visible proxy measurements. The notify
+// flag controls per-proxy notifications, allowing batch callers to suppress them. API failures
+// publish a failed latency result and return null; finally clears the proxy's progress marker.
 const runProxyTest = async (proxyId: number, notify: boolean) => {
   startTestingProxy(proxyId)
   try {
@@ -1644,6 +1852,8 @@ const runProxyTest = async (proxyId: number, notify: boolean) => {
     return result
   } catch (error: any) {
     const message = error.response?.data?.detail || t('admin.proxies.failedToTest')
+    // A transport exception supplies no check result, so publish failure to clear measurements
+    // from an earlier successful check before returning the batch caller's null result.
     applyLatencyResult(proxyId, { success: false, message })
     if (notify) {
       appStore.showError(message)
@@ -1655,10 +1865,15 @@ const runProxyTest = async (proxyId: number, notify: boolean) => {
   }
 }
 
+// handleTestConnection runs the selected proxy check with individual result notifications
+// enabled.
 const handleTestConnection = async (proxy: Proxy) => {
   await runProxyTest(proxy.id, true)
 }
 
+// handleQualityCheck fetches and displays one proxy quality report. A passing base-connectivity
+// step updates latency and location, then overall quality updates the row. Errors produce a
+// notification, and finally clears the quality progress marker.
 const handleQualityCheck = async (proxy: Proxy) => {
   startQualityCheckingProxy(proxy.id)
   try {
@@ -1670,12 +1885,12 @@ const handleQualityCheck = async (proxy: Proxy) => {
     const baseStep = result.items.find((item) => item.target === 'base_connectivity')
     if (baseStep && baseStep.status === 'pass') {
       applyLatencyResult(proxy.id, {
-        success: true,
-        latency_ms: result.base_latency_ms,
-        message: result.summary,
-        ip_address: result.exit_ip,
-        country: result.country,
-        country_code: result.country_code,
+        success: true, // connection probe success
+        latency_ms: result.base_latency_ms, // connection latency milliseconds
+        message: result.summary, // displayed probe message
+        ip_address: result.exit_ip, // observed exit address
+        country: result.country, // exit country name
+        country_code: result.country_code, // exit country code
       })
     }
     applyQualityResult(proxy.id, result)
@@ -1692,9 +1907,18 @@ const handleQualityCheck = async (proxy: Proxy) => {
   }
 }
 
+// runBatchProxyQualityChecks checks the supplied IDs with at most three workers and returns
+// category counts. Each worker claims an index synchronously before awaiting its request, so
+// workers process distinct positions. Results update visible rows, while missing rows still
+// contribute to the aggregate counts.
+//
+// Challenge, failed, warning, and healthy categories are mutually selected in that order. A
+// rejected request increments failure, and finally clears each proxy's progress marker. The
+// returned summary waits for all workers; an empty input returns zero counts immediately.
 const runBatchProxyQualityChecks = async (ids: number[]) => {
   if (ids.length === 0) return { total: 0, healthy: 0, warn: 0, challenge: 0, failed: 0 }
 
+  // Limit simultaneous quality checks to three network requests.
   const concurrency = 3
   let index = 0
   let healthy = 0
@@ -1702,8 +1926,16 @@ const runBatchProxyQualityChecks = async (ids: number[]) => {
   let challenge = 0
   let failed = 0
 
+  // worker claims the next shared index before awaiting a quality request, giving
+  // concurrently progressing workers distinct input positions. It updates visible
+  // results when a matching proxy exists and counts each response using challenge,
+  // failure, warning, then healthy precedence. Rejected requests increase failure
+  // count while other workers continue. Each claimed proxy releases its busy marker
+  // in finally, and the worker continues claiming positions until the batch is exhausted.
   const worker = async () => {
     while (index < ids.length) {
+      // Claim the next index before awaiting network work so concurrently progressing workers
+      // each receive a distinct position in this batch.
       const current = ids[index]
       index++
       startQualityCheckingProxy(current)
@@ -1714,12 +1946,12 @@ const runBatchProxyQualityChecks = async (ids: number[]) => {
           const baseStep = result.items.find((item) => item.target === 'base_connectivity')
           if (baseStep && baseStep.status === 'pass') {
             applyLatencyResult(current, {
-              success: true,
-              latency_ms: result.base_latency_ms,
-              message: result.summary,
-              ip_address: result.exit_ip,
-              country: result.country,
-              country_code: result.country_code,
+              success: true, // connection probe success
+              latency_ms: result.base_latency_ms, // connection latency milliseconds
+              message: result.summary, // displayed probe message
+              ip_address: result.exit_ip, // observed exit address
+              country: result.country, // exit country name
+              country_code: result.country_code, // exit country code
             })
           }
         }
@@ -1733,6 +1965,8 @@ const runBatchProxyQualityChecks = async (ids: number[]) => {
         } else {
           healthy++
         }
+        // Count an individual rejected check as failed so other workers can continue and the
+        // final summary still accounts for that proxy.
       } catch {
         failed++
       } finally {
@@ -1744,20 +1978,24 @@ const runBatchProxyQualityChecks = async (ids: number[]) => {
   const workers = Array.from({ length: Math.min(concurrency, ids.length) }, () => worker())
   await Promise.all(workers)
   return {
-    total: ids.length,
-    healthy,
-    warn,
-    challenge,
-    failed,
+    total: ids.length, // requested check count
+    healthy, // healthy report count
+    warn, // warning report count
+    challenge, // challenge report count
+    failed, // failed check count
   }
 }
 
+// closeQualityReportDialog hides the report and clears its proxy and result references.
 const closeQualityReportDialog = () => {
   showQualityReportDialog.value = false
   qualityReportProxy.value = null
   qualityReport.value = null
 }
 
+// qualityStatusClass maps a check-step status to its badge color class. Passed steps use
+// success, warnings use warning, and challenge or unrecognized statuses use the danger class
+// for display.
 const qualityStatusClass = (status: string) => {
   if (status === 'pass') return 'badge-success'
   if (status === 'warn') return 'badge-warning'
@@ -1765,6 +2003,9 @@ const qualityStatusClass = (status: string) => {
   return 'badge-danger'
 }
 
+// qualityStatusLabel translates the displayed check-step status. Pass, warning, and challenge
+// use their matching labels, while every remaining value uses the failure label in the report
+// table.
 const qualityStatusLabel = (status: string) => {
   if (status === 'pass') return t('admin.proxies.qualityStatusPass')
   if (status === 'warn') return t('admin.proxies.qualityStatusWarn')
@@ -1772,21 +2013,29 @@ const qualityStatusLabel = (status: string) => {
   return t('admin.proxies.qualityStatusFail')
 }
 
-// 有效期「选天数」⇄ 日历联动:天数自 base 起算(创建=今天;编辑=代理创建日),本地日历日 round-trip 稳定;canonical 仍是 expires_at 日期串
+// Expiry presets count from today during creation and from the proxy creation date during
+// editing; expires_at date text remains the draft source.
 const EXPIRY_PRESETS = [7, 30, 90, 180]
+// toLocalDateStr formats a Date using its local calendar year, month, and day.
 const toLocalDateStr = (dt: Date): string => {
   const y = dt.getFullYear()
   const m = String(dt.getMonth() + 1).padStart(2, '0')
   const d = String(dt.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
 }
-// base 为空 → 今天本地 00:00;否则该日期本地 00:00
+
+// baseDateOrToday creates local midnight for a supplied calendar date or today. Empty text
+// chooses the current date, and resetting time components lets expiry controls add days from
+// their selected base.
 const baseDateOrToday = (baseDateStr: string): Date => {
   const base = baseDateStr ? new Date(`${baseDateStr}T00:00:00`) : new Date()
   base.setHours(0, 0, 0, 0)
   return base
 }
-// base + N 天 → 本地 YYYY-MM-DD;N≤0/空 → '' 表示永不过期
+
+// addDaysToBase returns a local calendar date after the requested positive day count. Empty,
+// zero, or negative counts return empty text for no expiry, while valid counts use calendar
+// date arithmetic.
 const addDaysToBase = (baseDateStr: string, n: number | null): string => {
   const days = Number(n)
   if (!days || days <= 0) return ''
@@ -1794,16 +2043,23 @@ const addDaysToBase = (baseDateStr: string, n: number | null): string => {
   dt.setDate(dt.getDate() + days)
   return toLocalDateStr(dt)
 }
-// 按本地日历计算 target 与 base 相差的整天数。
+
+// daysFromBase converts expiry date text into a rounded day count from local midnight. Missing
+// target dates return null, and rounding elapsed milliseconds accommodates the nearby hour
+// differences introduced by daylight-saving transitions.
 const daysFromBase = (baseDateStr: string, targetDateStr: string): number | null => {
   if (!targetDateStr) return null
   const target = new Date(`${targetDateStr}T00:00:00`)
+  // Round elapsed milliseconds to whole days across nearby daylight-saving hour shifts.
   return Math.round((target.getTime() - baseDateOrToday(baseDateStr).getTime()) / 86400000)
 }
-// 编辑时有效期自「代理创建日」起算;创建时无 created_at → base='' 用今天
+// Editing derives the base calendar date from created_at; an absent timestamp leaves the
+// day-count helper using today as its base.
 const editBaseDate = computed(() =>
   editingProxy.value?.created_at ? editingProxy.value.created_at.slice(0, 10) : '',
 )
+// createExpiresDays and editExpiresDays expose day-count controls backed by expires_at date
+// text, using today or the saved creation date as their base.
 const createExpiresDays = computed<number | null>({
   get: () => daysFromBase('', createForm.expires_at),
   set: (v) => {
@@ -1817,13 +2073,18 @@ const editExpiresDays = computed<number | null>({
   },
 })
 
+// expiryLabel translates the shared proxy expiry label and its optional parameters.
 const expiryLabel = (row: Proxy): string => {
   const { key, params } = proxyExpiryLabelKey(row.expires_at, row.status)
   return params ? t(key, params) : t(key)
 }
 
+// expiryBadgeClass delegates proxy expiry coloring to the shared expiry display helper.
 const expiryBadgeClass = (row: Proxy): string => proxyExpiryBadgeClass(row.expires_at, row.status)
 
+// qualityOverallClass selects a badge class for the proxy's aggregate quality status. Healthy
+// and warning have their own colors, while challenge, failed, and missing statuses use danger
+// styling.
 const qualityOverallClass = (status?: string) => {
   if (status === 'healthy') return 'badge-success'
   if (status === 'warn') return 'badge-warning'
@@ -1831,6 +2092,9 @@ const qualityOverallClass = (status?: string) => {
   return 'badge-danger'
 }
 
+// qualityOverallLabel translates the aggregate proxy quality state. Healthy, warning, and
+// challenge receive their matching labels, while missing or other states display the failure
+// label in the table.
 const qualityOverallLabel = (status?: string) => {
   if (status === 'healthy') return t('admin.proxies.qualityStatusHealthy')
   if (status === 'warn') return t('admin.proxies.qualityStatusWarn')
@@ -1838,6 +2102,9 @@ const qualityOverallLabel = (status?: string) => {
   return t('admin.proxies.qualityStatusFail')
 }
 
+// qualityTargetLabel translates base connectivity and labels known vendor check targets.
+// Unknown targets retain their raw value, allowing returned report items to remain visible when
+// they lack a local label.
 const qualityTargetLabel = (target: string) => {
   switch (target) {
     case 'base_connectivity':
@@ -1855,7 +2122,12 @@ const qualityTargetLabel = (target: string) => {
   }
 }
 
+// fetchAllProxiesForBatch reads matching proxies across pages of two hundred records. It
+// retains the current filters and ordering on each query, accumulates returned rows, and
+// propagates failures to the batch action.
 const fetchAllProxiesForBatch = async (): Promise<Proxy[]> => {
+  // Read two hundred records per background request for batch target collection;
+  // this size is independent of the visible table page size.
   const pageSize = 200
   const result: Proxy[] = []
   let page = 1
@@ -1863,11 +2135,11 @@ const fetchAllProxiesForBatch = async (): Promise<Proxy[]> => {
 
   while (page <= totalPages) {
     const response = await adminAPI.proxies.list(page, pageSize, {
-      protocol: filters.protocol || undefined,
-      status: filters.status as any,
-      search: searchQuery.value || undefined,
-      sort_by: sortState.sort_by,
-      sort_order: sortState.sort_order,
+      protocol: filters.protocol || undefined, // optional transport filter
+      status: filters.status as any, // optional activation filter
+      search: searchQuery.value || undefined, // optional text query
+      sort_by: sortState.sort_by, // server sorting field
+      sort_order: sortState.sort_order, // server sorting direction
     })
     result.push(...response.items)
     totalPages = response.pages || 1
@@ -1877,13 +2149,30 @@ const fetchAllProxiesForBatch = async (): Promise<Proxy[]> => {
   return result
 }
 
+// runBatchProxyTests runs connection checks with at most five concurrent workers. Each worker
+// claims a shared input index before awaiting runProxyTest, so the supplied positions are
+// processed once within this invocation. Individual notifications are disabled while each check
+// still updates visible row state.
+//
+// The batch waits for every worker to finish, and empty input returns immediately. Per-request
+// failures are handled by runProxyTest and therefore do not prevent remaining input IDs from
+// being processed.
 const runBatchProxyTests = async (ids: number[]) => {
   if (ids.length === 0) return
+  // Limit simultaneous connection tests to five network requests.
   const concurrency = 5
   let index = 0
 
+  // worker claims the next shared input position before awaiting runProxyTest, so
+  // other workers can progress during that request without claiming the same position.
+  // Each delegated check updates visible row feedback and manages its busy marker.
+  // Passing false suppresses individual notifications during the batch. runProxyTest
+  // handles request failures, letting this worker continue through remaining IDs until
+  // no positions remain; the enclosing Promise.all waits for every worker to finish.
   const worker = async () => {
     while (index < ids.length) {
+      // Claim the next index before awaiting network work so concurrently progressing workers
+      // each receive a distinct position in this batch.
       const current = ids[index]
       index++
       await runProxyTest(current, false)
@@ -1894,6 +2183,9 @@ const runBatchProxyTests = async (ids: number[]) => {
   await Promise.all(workers)
 }
 
+// handleBatchTest checks selected proxy IDs or all proxies matching the current filters. A
+// page-level busy flag suppresses repeated batch starts, empty selections report an
+// informational result, and completed work refreshes the list before the flag is released.
 const handleBatchTest = async () => {
   if (batchTesting.value) return
 
@@ -1923,6 +2215,9 @@ const handleBatchTest = async () => {
   }
 }
 
+// handleBatchQualityCheck checks selected IDs or every currently matching proxy and displays
+// aggregate categories. A pending batch suppresses repeated starts, an empty input reports an
+// informational message, and failures display an error while finally releases batch state.
 const handleBatchQualityCheck = async () => {
   if (batchQualityChecking.value) return
 
@@ -1960,12 +2255,22 @@ const handleBatchQualityCheck = async () => {
   }
 }
 
+// formatExportTimestamp returns a local timestamp used to name the downloaded proxy file.
 const formatExportTimestamp = () => {
   const now = new Date()
+  // pad2 formats a timestamp component with at least two decimal digits.
   const pad2 = (value: number) => String(value).padStart(2, '0')
   return `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`
 }
 
+// handleExportData exports selected proxies or the current query through step-up verification.
+// A pending export suppresses another start. Successful data becomes a JSON Blob whose
+// temporary URL is clicked as a named download and then revoked.
+//
+// User-canceled verification produces no error notification, while blocked verification and
+// other failures use their corresponding messages. Finally releases export state and closes
+// confirmation regardless of the outcome, leaving selection and filters available for a later
+// attempt.
 const handleExportData = async () => {
   if (exportingData.value) return
   exportingData.value = true
@@ -1982,6 +2287,8 @@ const handleExportData = async () => {
     const timestamp = formatExportTimestamp()
     const filename = `tokenrouter-proxy-${timestamp}.json`
     const blob = new Blob([JSON.stringify(dataPayload, null, 2)], { type: 'application/json' })
+    // The download needs a temporary browser URL; revoke it after the link click so the
+    // completed export does not retain the Blob reference.
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -1991,7 +2298,8 @@ const handleExportData = async () => {
     appStore.showSuccess(t('admin.proxies.dataExported'))
   } catch (error: any) {
     if (isStepUpCancelled(error)) {
-      // 用户主动取消二次验证，不显示错误提示。
+      // Canceling step-up verification is a user dismissal, so leave error notifications
+      // unchanged and let finally close the export confirmation.
     } else if (isStepUpBlocked(error)) {
       appStore.showError(
         stepUpBlockReason(error) === 'STEP_UP_ADMIN_API_KEY_FORBIDDEN'
@@ -2007,6 +2315,9 @@ const handleExportData = async () => {
   }
 }
 
+// handleDelete opens deletion confirmation for a proxy with no linked providers. A positive
+// provider count reports an in-use error and leaves the dialog closed, preventing that known
+// invalid deletion request.
 const handleDelete = (proxy: Proxy) => {
   if ((proxy.provider_count || 0) > 0) {
     appStore.showError(t('admin.proxies.deleteBlockedInUse'))
@@ -2016,6 +2327,9 @@ const handleDelete = (proxy: Proxy) => {
   showDeleteDialog.value = true
 }
 
+// openBatchDelete opens confirmation when at least one proxy is selected. Empty selection
+// leaves the dialog closed so confirmation cannot begin a batch request with no target
+// identifiers.
 const openBatchDelete = () => {
   if (selectedCount.value === 0) {
     return
@@ -2023,10 +2337,15 @@ const openBatchDelete = () => {
   showBatchDeleteDialog.value = true
 }
 
+// confirmDelete removes the selected proxy and clears its selection after success. It then
+// closes confirmation and reloads the table; missing selection skips work, while errors keep
+// the target available for retry.
 const confirmDelete = async () => {
   if (!deletingProxy.value) return
 
   try {
+    // Await deletion before removing selection and closing confirmation, so a
+    // failed request retains its target and the table can be refreshed after success.
     await adminAPI.proxies.delete(deletingProxy.value.id)
     appStore.showSuccess(t('admin.proxies.proxyDeleted'))
     showDeleteDialog.value = false
@@ -2039,6 +2358,9 @@ const confirmDelete = async () => {
   }
 }
 
+// confirmBatchDelete submits the current selected IDs and reports deleted or skipped counts.
+// Empty selection closes confirmation immediately. Successful responses clear selection and
+// reload the table, while failures retain the selection and display an error.
 const confirmBatchDelete = async () => {
   const ids = Array.from(selectedProxyIds.value)
   if (ids.length === 0) {
@@ -2047,6 +2369,8 @@ const confirmBatchDelete = async () => {
   }
 
   try {
+    // Wait for batch deletion before clearing selection and refreshing rows, so
+    // rejected requests leave the selected targets available for another attempt.
     const result = await adminAPI.proxies.batchDelete(ids)
     const deleted = result.deleted_ids?.length || 0
     const skipped = result.skipped?.length || 0
@@ -2066,6 +2390,9 @@ const confirmBatchDelete = async () => {
   }
 }
 
+// openProvidersModal displays the selected proxy and loads its provider associations. Previous
+// rows are cleared before the request, failures display an error, and the loading flag is
+// released after completion.
 const openProvidersModal = async (proxy: Proxy) => {
   providersProxy.value = proxy
   proxyProviders.value = []
@@ -2082,13 +2409,16 @@ const openProvidersModal = async (proxy: Proxy) => {
   }
 }
 
+// closeProvidersModal hides provider associations and clears their proxy and row references.
 const closeProvidersModal = () => {
   showProvidersModal.value = false
   providersProxy.value = null
   proxyProviders.value = []
 }
 
-// ── Proxy URL copy ──
+// buildAuthPart percent-encodes available proxy credentials for a copied URL. Username-only and
+// password-only records retain their respective URL user-info forms, while absent credentials
+// produce an empty authentication segment.
 function buildAuthPart(row: any): string {
   const user = row.username ? encodeURIComponent(row.username) : ''
   const pass = row.password ? encodeURIComponent(row.password) : ''
@@ -2098,10 +2428,14 @@ function buildAuthPart(row: any): string {
   return ''
 }
 
+// buildProxyUrl combines the proxy protocol, encoded credentials, stored host, and port.
 function buildProxyUrl(row: any): string {
   return `${row.protocol}://${buildAuthPart(row)}${row.host}:${row.port}`
 }
 
+// getCopyFormats returns the full URL and address copy choices for a proxy. Records with
+// credentials additionally offer the URL with its protocol removed, keeping the encoded
+// authentication segment available.
 function getCopyFormats(row: any) {
   const hasAuth = row.username || row.password
   const fullUrl = buildProxyUrl(row)
@@ -2114,24 +2448,30 @@ function getCopyFormats(row: any) {
   return formats
 }
 
+// copyProxyUrl copies the assembled proxy URL and closes its format menu.
 function copyProxyUrl(row: any) {
   copyToClipboard(buildProxyUrl(row), t('admin.proxies.urlCopied'))
   copyMenuProxyId.value = null
 }
 
+// toggleCopyMenu opens the requested proxy menu or closes it when already selected.
 function toggleCopyMenu(id: number) {
   copyMenuProxyId.value = copyMenuProxyId.value === id ? null : id
 }
 
+// copyFormat copies the chosen proxy representation and closes the format menu.
 function copyFormat(value: string) {
   copyToClipboard(value, t('admin.proxies.urlCopied'))
   copyMenuProxyId.value = null
 }
 
+// closeCopyMenu clears the proxy identifier controlling the open copy menu.
 function closeCopyMenu() {
   copyMenuProxyId.value = null
 }
 
+// handleProxyClickOutside closes copy menus and hides actions when clicked outside their
+// container.
 function handleProxyClickOutside(event: MouseEvent) {
   const target = event.target
   closeCopyMenu()
@@ -2145,6 +2485,8 @@ onMounted(() => {
   document.addEventListener('click', handleProxyClickOutside)
 })
 
+// Clear delayed searches, abort the current table request, and remove the document listener
+// so the page releases its list and menu work.
 onUnmounted(() => {
   clearTimeout(searchTimeout)
   abortController?.abort()

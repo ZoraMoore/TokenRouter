@@ -5,7 +5,14 @@ import {
   validateBillingSettings,
 } from '../billingSettings'
 
+// billingSettings.spec.ts checks clearable service prices, batch reservation ratios, and peak
+// billing periods through pure helper calls. Each case edits a default settings object and
+// asserts the resulting API values or validation code, keeping zero amounts distinct from
+// cleared inputs.
+
 describe('shared billing settings', () => {
+  // The billing draft contains default values, explicit zero, and a cleared service price.
+  // Conversion retains free prices and maps cleared amounts to null in the submitted settings.
   it('keeps defaults, explicit zero and cleared prices distinct', () => {
     const settings = defaultBillingSettings()
     expect(settings.long_context_pricing_enabled).toBe(true)
@@ -27,6 +34,9 @@ describe('shared billing settings', () => {
     })
   })
 
+  // Billing values combine reservation and settlement factors with an enabled peak period.
+  // Validation rejects an insufficient hold or invalid clock range and accepts a compatible
+  // configuration.
   it('validates the merged hold ratio and same-day peak window', () => {
     const settings = defaultBillingSettings()
     settings.batch_image_discount_multiplier = 0.7

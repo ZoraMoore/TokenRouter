@@ -1,7 +1,10 @@
 <template>
   <div v-if="mode === 'checkbox' && documents.length > 0" class="px-0.5">
     <div class="flex items-start gap-2">
-      <!-- 提示以复选框为锚点，条款文案独立换行。 -->
+      <!--
+        Anchor the missing-consent reminder to the checkbox so its focus target
+        stays distinct from the wrapping legal-document links beside it.
+      -->
       <HelpTooltip
         trigger="manual"
         :open="hintVisible && !accepted"
@@ -110,9 +113,9 @@
 
           <div class="max-h-[58vh] overflow-y-auto px-6 py-5">
             <div class="mb-3 flex items-center justify-between gap-3">
-              <p class="text-sm font-semibold text-gray-900 dark:text-white">{{
-                t('legal.documents')
-              }}</p>
+              <p class="text-sm font-semibold text-gray-900 dark:text-white">
+                {{ t('legal.documents') }}
+              </p>
             </div>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <RouterLink
@@ -167,48 +170,90 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
-import type { LoginAgreementDocument } from '@/types'
+import type { LoginAgreementDocument } from '@/api/settings.types'
 
+// LoginAgreementPrompt.vue renders checkbox or modal consent controls for
+// configured legal documents. The parent owns acceptance and persistence, while
+// this component filters blank titles, emits user decisions, and focuses the
+// checkbox when an action needs consent.
+
+// props supplies parent-owned configuration and draft input. emit reports
+// authentication actions back to that owner, which decides whether to submit or
+// navigate.
 const props = withDefaults(
   defineProps<{
-    accepted: boolean
-    documents: LoginAgreementDocument[]
-    mode: 'modal' | 'checkbox' | string
-    updatedAt?: string
-    visible: boolean
-    hintVisible?: boolean
+    // accepted is owned by the parent consent flow. This component emits decisions
+    // and waits for updated props rather than persisting acceptance itself.
+    accepted: boolean // parent consent decision
+
+    // documents supplies the legal entries owned by the parent. Entries with blank
+    // titles are filtered before rendering links or deciding whether the dialog
+    // can appear.
+    documents: LoginAgreementDocument[] // configured legal documents
+
+    // mode selects checkbox presentation only for the literal checkbox value.
+    // Other values normalize to modal presentation for the current document list.
+    mode: 'modal' | 'checkbox' | string // consent presentation mode
+
+    updatedAt?: string // displayed agreement update date
+
+    visible: boolean // parent dialog visibility
+
+    // hintVisible asks the component to focus and reveal the checkbox after
+    // rendering. The reminder is displayed only while consent remains unaccepted.
+    hintVisible?: boolean // checkbox reminder visibility
   }>(),
   {
     updatedAt: '',
   },
-)
+) // parent component inputs
 
 const emit = defineEmits<{
-  accept: []
-  reject: []
-  open: []
-  'update:hintVisible': [value: boolean]
-}>()
+  accept: [] // user accepted current agreement
 
-const { t } = useI18n()
-const checkboxRef = ref<HTMLInputElement | null>(null)
+  reject: [] // user rejected current agreement
+
+  open: [] // user requested agreement dialog
+
+  'update:hintVisible': [value: boolean] // updated checkbox reminder visibility
+}>() // parent component event dispatcher
+
+// t translates consent instructions and document actions for the active locale.
+// checkboxRef provides the separate focus target used when the reminder becomes
+// visible.
+const { t } = useI18n() // translated authentication message resolver
+// checkboxRef is the focus target when a blocked authentication action reveals the
+// consent hint. Its DOM handle can be absent until checkbox mode renders.
+const checkboxRef = ref<HTMLInputElement | null>(null) // consent reminder focus target
 watch(
   () => props.hintVisible,
   async (visible) => {
     if (!visible) return
     await nextTick()
-    // 快捷登录入口可能在较低位置，让提醒对应的复选框进入视野并支持键盘操作。
+    // Provider buttons may sit below the consent control. Bring the matching
+    // checkbox into view after rendering and focus it for keyboard acceptance.
     checkboxRef.value?.focus({ preventScroll: true })
     checkboxRef.value?.scrollIntoView?.({ block: 'nearest' })
   },
 )
 
-const dialogVisible = computed(() => props.visible && documents.value.length > 0)
-const documents = computed(() => props.documents.filter((doc) => doc.title.trim()))
-const updatedAt = computed(() => props.updatedAt || '')
-const accepted = computed(() => props.accepted)
-const mode = computed(() => (props.mode === 'checkbox' ? 'checkbox' : 'modal'))
+// dialogVisible requires both the parent visibility flag and a nonempty filtered
+// document list. A dialog without a legal document does not open.
+const dialogVisible = computed(() => props.visible && documents.value.length > 0) // document-backed agreement dialog visibility
+// documents removes entries with blank titles before consent links render.
+// updatedAt and accepted reflect the parent values used by the prompt copy and
+// visibility.
+const documents = computed(() => props.documents.filter((doc) => doc.title.trim())) // legal documents with nonblank titles
+const updatedAt = computed(() => props.updatedAt || '') // displayed agreement update date
+const accepted = computed(() => props.accepted) // parent-owned consent state
+// mode chooses checkbox presentation only for the corresponding literal value.
+// Other configured strings use the modal prompt so the template has two
+// presentation branches.
+const mode = computed(() => (props.mode === 'checkbox' ? 'checkbox' : 'modal')) // normalized consent presentation mode
 
+// documentRoute builds the legal-document route using its identifier or title
+// fallback. Documents without an identifier remain linkable by title, matching the
+// filtered document list shown by the consent prompt.
 function documentRoute(doc: LoginAgreementDocument) {
   return {
     name: 'LegalDocument',
@@ -218,6 +263,9 @@ function documentRoute(doc: LoginAgreementDocument) {
   }
 }
 
+// handleCheckboxChange emits acceptance or rejection from the checkbox DOM state.
+// The parent owns persistence and the accepted prop, so this handler reports user
+// intent without changing either locally.
 function handleCheckboxChange(event: Event): void {
   const checked = (event.target as HTMLInputElement).checked
   if (checked) {
@@ -227,6 +275,9 @@ function handleCheckboxChange(event: Event): void {
   }
 }
 
+// documentIcon selects a document symbol from title keywords and list position.
+// Privacy and policy titles take priority, region titles use a globe, and the
+// fourth remaining document uses a cog.
 function documentIcon(index: number, title: string): 'document' | 'shield' | 'globe' | 'cog' {
   if (title.includes('政策') || title.includes('隐私')) {
     return 'shield'

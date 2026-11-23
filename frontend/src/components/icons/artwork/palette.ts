@@ -1,7 +1,16 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/palette.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// palette.ts renders a palette whose outline draws before its colored wells
+// appear. The outline duration also delays the child circle animations, and
+// per-child staggering reveals the filled dots after the enclosing palette
+// shape has been drawn.
+
+// DASH_LENGTH sets the outline dash length in SVG units; DRAW_DURATION and
+// DOT_STAGGER express seconds for the outline and well entrances, with DOTS and
+// the variants connecting those phases.
 const DASH_LENGTH = 70
 
 const DRAW_DURATION = 0.45
@@ -53,6 +62,8 @@ const DOT_VARIANTS: Variants = {
   },
 }
 
+// icon binds the palette SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'palette',
   normal: 'normal',

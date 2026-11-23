@@ -1,7 +1,7 @@
-// misc.ts provides English labels for marketplace discovery and other console pages.
-// Marketplace protocol selectors and available-range explanations share these
-// translation keys so public visitors receive the same wording as authenticated
-// users inspecting model attributes.
+// misc.ts supplies English text for marketplace discovery, subscriptions,
+// announcements, onboarding, and payments. These namespaces combine public
+// discovery labels with account purchase and guidance messages so the root
+// catalog exposes the paths used by their respective screens.
 
 export default {
   marketplace: {
@@ -121,7 +121,7 @@ export default {
       antigravity: 'Antigravity API',
     },
   },
-  // 用量排行
+  // Usage ranking
   usageRanking: {
     title: 'Usage Ranking',
     description: 'See who has been using the most tokens lately',
@@ -456,7 +456,7 @@ export default {
           '<div style="line-height: 1.7;"><p style="margin-bottom: 12px;">Click to confirm and create your API key.</p><div style="padding: 8px 12px; background: var(--tour-danger-bg); border-left: 3px solid #ef4444; border-radius: 4px; font-size: 13px; margin-bottom: 12px;"><b>⚠️ Important:</b><ul style="margin: 8px 0 0 16px;"><li>Copy the key (sk-xxx) immediately after creation</li><li>Key is only shown once, need to regenerate if lost</li></ul></div><p style="padding: 8px 12px; background: var(--tour-success-bg); border-left: 3px solid #10b981; border-radius: 4px; font-size: 13px;"><b>🚀 How to Use:</b><br/>Configure the key in any OpenAI-compatible client (like ChatBox, OpenCat, etc.) and start using!</p><p style="margin-top: 12px; color: var(--tour-action-color); font-weight: 600;">👉 Click "Create" button</p></div>',
       },
     },
-    // 团队功能导览步骤
+    // Team onboarding steps
     team: {
       welcome: {
         title: 'Team feature guide',

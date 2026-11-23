@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/users.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// users.ts renders a pair of people with motion on the rear silhouette. The
+// front person's head and shoulders remain plain SVG shapes, while both rear
+// paths share the same delayed horizontal spring movement into their resting
+// positions.
+
+// PATH_VARIANTS moves both rear-person paths from a left offset into their
+// resting positions, using the same delayed spring for the head and shoulders.
 const PATH_VARIANTS: Variants = {
   normal: {
     translateX: 0,
@@ -22,6 +30,8 @@ const PATH_VARIANTS: Variants = {
   },
 }
 
+// icon binds the users SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'users',
   normal: 'normal',

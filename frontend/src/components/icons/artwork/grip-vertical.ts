@@ -1,7 +1,15 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/grip-vertical.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// grip-vertical.ts renders six grip dots with pulses staggered by their grid
+// positions. The column-major coordinate array supplies indices for row and
+// column delays, and the playback sequence returns to the normal target after
+// completing the pulse.
+
+// CIRCLES stores dot centers in column-major order, ROWS defines that indexing
+// scheme, and VARIANTS derives the pulse delay from each dot's position.
 const CIRCLES = [
   { cx: 9, cy: 5 },
   { cx: 9, cy: 12 },
@@ -19,7 +27,9 @@ const VARIANTS: Variants = {
     scale: 1,
     transition: { duration: 0.25, ease: 'easeOut' },
   },
-  animate: (data: { index: number }) => {
+  animate: (data: { index: number /* column-major dot index */ }) => {
+    // Column-major indices give each column three rows; convert the index before
+    // assigning stagger delays in seconds.
     const row = data.index % ROWS
     const col = Math.floor(data.index / ROWS)
     const delay = row * 0.15 + col * (ROWS * 0.15 - 0.2)
@@ -31,6 +41,8 @@ const VARIANTS: Variants = {
   },
 }
 
+// icon binds the grip-vertical SVG renderer to ['animate', 'normal'] for
+// playback by useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'grip-vertical',
   normal: 'normal',

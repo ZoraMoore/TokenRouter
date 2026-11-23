@@ -73,31 +73,72 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GroupBadge from './GroupBadge.vue'
 import Icon from '@/components/icons/Icon.vue'
-import type { AdminGroupOption } from '@/types'
+import type { AdminGroupOption } from '@/api/groups.types'
 
+/**
+ * GroupSelector.vue edits a parent owned list of group identifiers through checkboxes.
+ * Search filters names and descriptions when enabled, including inactive groups, while
+ * selection emits a replacement array so the owning form controls when group
+ * associations are saved.
+ */
+
+/**
+ * The i18n translator resolves this component's message keys using the current
+ * application locale and its configured translation catalog.
+ */
 const { t } = useI18n()
 
+/**
+ * Props describes the caller supplied values consumed by GroupSelector.
+ */
 interface Props {
+  /**
+   * modelValue belongs to the parent form; checkbox changes emit a replacement array
+   * rather than mutating the supplied selection.
+   */
   modelValue: number[]
   groups: AdminGroupOption[]
   searchable?: boolean | 'auto'
 }
 
+/**
+ * props pairs available group records with parent selected identifiers and an optional
+ * override for automatic search visibility.
+ */
 const props = withDefaults(defineProps<Props>(), {
   searchable: 'auto',
 })
+/**
+ * emit returns a replacement array of group identifiers after checkbox changes so the
+ * owning form can apply the selection.
+ */
 const emit = defineEmits<{
-  'update:modelValue': [value: number[]]
+  'update:modelValue': [value: number[]] /* replacement parent controlled value */
 }>()
 
+/**
+ * searchText belongs to this selector instance and filters displayed groups while
+ * leaving the parent selection unchanged.
+ */
 const searchText = ref('')
 
+/**
+ * isSearchable enables automatic search when more than five groups are supplied, or
+ * follows the caller boolean override.
+ */
 const isSearchable = computed(() => {
+  /**
+   * Automatic search appears after five choices to keep short group lists directly
+   * selectable in the compact grid.
+   */
   if (props.searchable === 'auto') return props.groups.length > 5
   return props.searchable
 })
 
-// 提供商可以关联任意分组，搜索仅按名称和描述过滤。
+/**
+ * filteredGroups searches names and descriptions case insensitively when search is
+ * enabled, retaining the supplied group order.
+ */
 const filteredGroups = computed(() => {
   let result: AdminGroupOption[] = props.groups
   if (isSearchable.value && searchText.value) {
@@ -109,6 +150,11 @@ const filteredGroups = computed(() => {
   return result
 })
 
+/**
+ * handleChange emits a replacement selection array after a checkbox change. Checking
+ * appends the identifier; unchecking removes matching identifiers, and the caller
+ * receives the update to save in its form.
+ */
 const handleChange = (groupId: number, checked: boolean) => {
   const newValue = checked
     ? [...props.modelValue, groupId]

@@ -1,6 +1,12 @@
-// 图形来自 Lucide；官方暂无对应动画，使用统一轻微缩放。
+// Artwork from Lucide, adapted with the shared scale pulse.
+// See ../README.md for the source license and pinned version.
 // https://github.com/lucide-icons/lucide/blob/66d8f9fc394b8530377e5f6112f0b8908ba01280/icons/tags.svg
 import { createFallbackIcon } from '../createFallbackIcon'
+
+// tags.ts supplies overlapping price tags to createFallbackIcon for the shared,
+// single scale pulse on interaction. The foreground tag contains a filled
+// circular hole, and a second path provides the rear tag edge behind the main
+// outline.
 
 export default createFallbackIcon('tags', [
   [

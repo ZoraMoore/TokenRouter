@@ -9,12 +9,12 @@
     <ContentSkeleton v-if="loading" variant="detail" :rows="6" />
 
     <div v-else-if="detailFailed" class="space-y-4 py-10 text-center" role="alert">
-      <p class="text-sm text-gray-600 dark:text-dark-300">{{
-        t('admin.ops.failedToLoadErrorDetail')
-      }}</p>
-      <button type="button" class="btn btn-secondary" @click="loadDetail">{{
-        t('common.retry')
-      }}</button>
+      <p class="text-sm text-gray-600 dark:text-dark-300">
+        {{ t('admin.ops.failedToLoadErrorDetail') }}
+      </p>
+      <button type="button" class="btn btn-secondary" @click="loadDetail">
+        {{ t('common.retry') }}
+      </button>
     </div>
     <p v-else-if="!detail" class="py-10 text-center text-sm text-gray-500 dark:text-dark-300">
       {{ t('admin.ops.errorDetail.noErrorSelected') }}
@@ -86,9 +86,9 @@
       </section>
 
       <section class="detail-section" :aria-labelledby="`${panelId}-request`">
-        <h4 :id="`${panelId}-request`" class="detail-heading">{{
-          t('admin.ops.errorDetail.requestInfo')
-        }}</h4>
+        <h4 :id="`${panelId}-request`" class="detail-heading">
+          {{ t('admin.ops.errorDetail.requestInfo') }}
+        </h4>
         <dl class="mt-4 grid min-w-0 grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
           <div class="detail-metadata sm:col-span-2">
             <dt class="detail-label">{{ t('admin.ops.errorDetail.requestId') }}</dt>
@@ -99,8 +99,9 @@
             <dd
               class="min-w-0 flex-1 break-all text-sm leading-6 text-gray-900 dark:text-dark-100"
               :class="{ 'font-mono': field.mono }"
-              >{{ field.value }}</dd
             >
+              {{ field.value }}
+            </dd>
           </div>
         </dl>
       </section>
@@ -112,9 +113,9 @@
         data-testid="upstream-attempts"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h4 :id="`${panelId}-attempts`" class="detail-heading">{{
-            t('admin.ops.errorDetail.upstreamAttempts')
-          }}</h4>
+          <h4 :id="`${panelId}-attempts`" class="detail-heading">
+            {{ t('admin.ops.errorDetail.upstreamAttempts') }}
+          </h4>
           <span
             v-if="upstreamErrors.length"
             class="text-xs tabular-nums text-gray-500 dark:text-dark-400"
@@ -170,8 +171,9 @@
             </div>
             <p
               class="mt-2 max-w-prose line-clamp-2 break-words text-sm leading-6 text-gray-700 dark:text-dark-200"
-              >{{ summaryText(attempt.summary) }}</p
             >
+              {{ summaryText(attempt.summary) }}
+            </p>
             <div class="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2">
               <RequestIdLink
                 :value="attempt.detail.request_id || attempt.detail.client_request_id"
@@ -238,12 +240,12 @@
           class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-control bg-gray-50 p-3 dark:bg-dark-950"
           role="alert"
         >
-          <p class="text-sm text-gray-600 dark:text-dark-300">{{
-            t('admin.ops.errorDetail.attemptsLoadFailed')
-          }}</p>
-          <button type="button" class="detail-action" @click="loadUpstreamErrors">{{
-            t('common.retry')
-          }}</button>
+          <p class="text-sm text-gray-600 dark:text-dark-300">
+            {{ t('admin.ops.errorDetail.attemptsLoadFailed') }}
+          </p>
+          <button type="button" class="detail-action" @click="loadUpstreamErrors">
+            {{ t('common.retry') }}
+          </button>
         </div>
         <button
           v-else-if="upstreamPage < upstreamPages"
@@ -272,12 +274,12 @@
         :aria-labelledby="`${panelId}-payloads`"
         data-testid="diagnostic-payloads"
       >
-        <h4 :id="`${panelId}-payloads`" class="detail-heading">{{
-          t('admin.ops.errorDetail.diagnosticPayloads')
-        }}</h4>
-        <p v-if="!payloads.length" class="mt-4 text-sm text-gray-500 dark:text-dark-300">{{
-          t('admin.ops.errorDetail.noPayloads')
-        }}</p>
+        <h4 :id="`${panelId}-payloads`" class="detail-heading">
+          {{ t('admin.ops.errorDetail.diagnosticPayloads') }}
+        </h4>
+        <p v-if="!payloads.length" class="mt-4 text-sm text-gray-500 dark:text-dark-300">
+          {{ t('admin.ops.errorDetail.noPayloads') }}
+        </p>
         <div
           v-else
           class="mt-4 divide-y divide-gray-200 border-y border-gray-200 dark:divide-dark-700 dark:border-dark-600"
@@ -335,8 +337,9 @@
         class="btn btn-secondary"
         data-testid="error-detail-back-to-list"
         @click="goBack"
-        >{{ t('admin.ops.errorDetail.backToList') }}</button
       >
+        {{ t('admin.ops.errorDetail.backToList') }}
+      </button>
     </template>
   </BaseDialog>
 </template>
@@ -375,22 +378,27 @@ import {
 
 /** Props identifies the selected error and its dialog navigation context. */
 interface Props {
-  show: boolean // current dialog visibility
-  errorId: number | null // selected error identifier
-  errorType?: 'request' | 'upstream' // detail API category
-  backToList?: boolean // list return availability
+  show: boolean // owner-controlled dialog visibility
+  // errorId selects the persisted error; null or a nonpositive value leaves the
+  // detail loaders idle after selection state has been reset.
+  errorId: number | null
+  // errorType defaults to request and selects the detail endpoint; changing it
+  // invalidates the current reads even when errorId remains the same.
+  errorType?: 'request' | 'upstream'
+  backToList?: boolean // list-return action availability
 }
 
 /** Emits returns visibility and list navigation events to the owning page. */
 interface Emits {
-  /** Updates the owning page when the dialog requests closing. */
+  // update:show asks the parent to change this dialog visibility state.
   (e: 'update:show', value: boolean): void
-  /** Returns navigation to the list that opened this dialog. */
+  // back requests the originating list after dialog visibility has been cleared.
   (e: 'back'): void
 }
 
-// Component bindings share translation, clipboard feedback, and stable disclosure
-// identifiers across the independently loaded sections of one dialog instance.
+// Component bindings share translation, clipboard feedback, and stable
+// disclosure identifiers across the independently loaded sections of one dialog
+// instance.
 const props = withDefaults(defineProps<Props>(), { errorType: 'request', backToList: false })
 const emit = defineEmits<Emits>()
 const { t } = useI18n()
@@ -405,21 +413,30 @@ const detailFailed = ref(false)
 const upstreamErrors = ref<OpsErrorDetail[]>([])
 const upstreamLoading = ref(false)
 const upstreamFailed = ref(false)
+// upstreamTotal records the server count, while upstreamPage advances only after
+// successful reads and upstreamPages determines whether another page is
+// available.
 const upstreamTotal = ref(0)
 const upstreamPage = ref(0)
 const upstreamPages = ref(0)
+// Disclosure sets use persisted attempt IDs and payload source keys, so
+// expansion stays attached to the corresponding evidence within this selection.
 const expandedAttempts = ref(new Set<number>())
 const expandedPayloads = ref(new Set<PayloadSource>())
 const copiedKey = ref('')
+// loadGeneration invalidates detail, attempt, and per-payload copy completions
+// when visibility, selected identity, category, or component lifetime changes.
 let loadGeneration = 0
 
-// Derived display values preserve the selected record's stored model mapping
-// and identity while placing optional metadata below the primary error message.
+// Derived display values preserve the selected record's stored model mapping and
+// identity while placing optional metadata below the primary error message.
 const title = computed(() =>
   props.errorId
     ? t('admin.ops.errorDetail.titleWithId', { id: String(props.errorId) })
     : t('admin.ops.errorDetail.title'),
 )
+// Prefer the internal request identifier for navigation, using the recorded
+// client alias when the internal identity is missing.
 const requestId = computed(() => detail.value?.request_id || detail.value?.client_request_id || '')
 const summary = computed(() => getErrorSummary(detail.value))
 const payloads = computed(() => getErrorPayloads(detail.value))
@@ -511,11 +528,18 @@ function togglePayload(key: PayloadSource): void {
   else expandedPayloads.value.add(key)
 }
 
-/** copyPayload copies stored evidence and associates feedback with its source.
- * Completion updates feedback only while the same selection remains active.
- * The shared clipboard helper supplies failure feedback and resets copied state.
- */
+// copyPayload copies the supplied stored evidence and associates success
+// feedback with its disclosure key. It captures the current selection generation
+// before waiting for the shared clipboard helper.
+//
+// If the dialog selection changes while copying, the completed operation cannot
+// replace the new selection feedback key. The clipboard helper still owns its
+// general copied state and failure feedback, while this function guards the
+// per-payload identity. Failed copies leave the local key unchanged for the
+// current dialog.
 async function copyPayload(key: string, value: string): Promise<void> {
+  // Capture selection ownership before waiting for the clipboard so its eventual
+  // feedback cannot attach to a different error payload.
   const generation = loadGeneration
   const succeeded = await copyToClipboard(value)
   if (succeeded && generation === loadGeneration) copiedKey.value = key
@@ -570,6 +594,8 @@ async function loadUpstreamErrors(): Promise<void> {
       { page, page_size: 100, view: 'all', sort_by: 'created_at', sort_order: 'asc' },
       { include_detail: true },
     )
+    // A page can arrive after selection changes; reject it before appending attempts
+    // or advancing the cursor for the newly selected error.
     if (generation !== loadGeneration) return
     upstreamErrors.value = [...upstreamErrors.value, ...(result.items || [])]
     upstreamTotal.value = result.total ?? upstreamErrors.value.length
@@ -578,8 +604,8 @@ async function loadUpstreamErrors(): Promise<void> {
     upstreamPages.value = result.pages ?? Math.ceil(upstreamTotal.value / (result.page_size || 100))
     upstreamPage.value = page
   } catch {
-    // Preserve loaded attempts when a later page fails, and expose a local
-    // retry action instead of treating a transport failure as an empty history.
+    // Preserve loaded attempts when a later page fails, and expose a local retry
+    // action instead of treating a transport failure as an empty history.
     if (generation === loadGeneration) upstreamFailed.value = true
   } finally {
     if (generation === loadGeneration) upstreamLoading.value = false
@@ -649,12 +675,14 @@ onBeforeUnmount(() => {
 .detail-metadata {
   @apply flex min-w-0 items-baseline gap-4;
 }
+/* Fixed metadata label width keeps adjacent values aligned while long endpoint and identity strings wrap within their available column. */
 .detail-metadata > dt {
   @apply w-20 shrink-0;
 }
 .detail-action {
   @apply inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-primary-800 transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-50 dark:text-primary-400 dark:hover:bg-dark-800 sm:min-h-9;
 }
+/* Payloads keep whitespace for diagnostic inspection and scroll within the panel limit so long stored bodies cannot expand the whole dialog. */
 .detail-payload {
   @apply max-h-panel min-w-0 overflow-auto whitespace-pre-wrap break-all bg-gray-50 p-4 font-mono text-sm leading-6 text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:bg-dark-950 dark:text-dark-200;
 }

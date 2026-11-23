@@ -69,38 +69,52 @@
 import { getLocale } from '@/i18n'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { PaymentOrder } from '@/types/payment'
-import type { Column } from '@/components/common/types'
-import DataTable from '@/components/common/DataTable.vue'
+import type { PaymentOrder } from '@/api/payment.types'
+import type { Column } from '@/components/common/table/types'
+import DataTable from '@/components/common/table/DataTable.vue'
 import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
-import { formatPaymentAmount } from '@/components/payment/currency'
+import { formatPaymentAmount } from '@/utils/payment/currency'
 import { formatRechargeCouponAmount } from '@/components/payment/rechargeCoupon'
+
+/**
+ * OrderTable.vue presents payment orders with currency-aware amounts, status badges, and
+ * caller-provided row actions. Balance purchase quantities use the account balance unit
+ * while gateway charges and subscription quantities use the currency stored on each order.
+ */
 
 const { t } = useI18n()
 const { formatBalanceAmount } = useBalanceDisplay()
 
 const props = defineProps<{
-  orders: PaymentOrder[]
-  loading: boolean
-  showUser?: boolean
+  orders: PaymentOrder[] // current page order records
+  loading: boolean // order retrieval loading state
+  showUser?: boolean // optional purchaser email column
 }>()
 
+/**
+ * formatDate renders the order creation timestamp in the active locale.
+ */
 function formatDate(dateStr: string) {
   return new Date(dateStr).toLocaleString(getLocale())
 }
 
-/** 余额到账金额使用用户配置的单位，套餐订单使用渠道币种。 */
+/** formatOrderAmount uses the configured balance unit for recharge quantities and the gateway currency for subscription purchase amounts. */
 function formatOrderAmount(amount: number, order: PaymentOrder): string {
   return order.order_type === 'balance'
     ? formatBalanceAmount(amount, { fractionDigits: 2 })
     : formatGatewayAmount(amount, order.currency)
 }
 
+/**
+ * formatGatewayAmount formats a gateway charge with the supplied order currency.
+ */
 function formatGatewayAmount(amount: number, currency?: string | null): string {
   return formatPaymentAmount(amount, currency)
 }
 
+// Localized column definitions follow the requested user-column visibility while the parent
+// supplies rows, loading, and per-order actions.
 const columns = computed((): Column[] => {
   const cols: Column[] = [
     { key: 'id', label: t('payment.orders.orderId') },

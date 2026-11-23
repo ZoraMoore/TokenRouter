@@ -5,6 +5,13 @@ import Icon from '../Icon.vue'
 import AnimatedIconArtwork from '../AnimatedIconArtwork'
 import type { IconName } from '../registry'
 
+// useIconAnimation.spec.ts tests interaction ownership and cancellation with
+// controllable motion promises. The host fixture supplies buttons, labels,
+// custom triggers, or standalone SVG nodes so pointer, focus, suppression,
+// programmatic activation, and unmount can be exercised through DOM events.
+
+// controls replaces the motion controller so tests can inspect targets and
+// pause individual animation steps.
 const controls = vi.hoisted(() => ({
   start: vi.fn().mockResolvedValue(undefined),
   stop: vi.fn(),
@@ -20,12 +27,15 @@ let media: MediaQueryList
 let change: (() => void) | undefined
 let wrapper: VueWrapper
 
+// host mounts an icon lifecycle inside the requested interaction container and
+// attaches it to the document. Tests retain the returned wrapper for prop
+// updates and unmount it during cleanup to release listeners.
 function host(
   options: {
-    standalone?: boolean
-    marked?: boolean
-    disabled?: boolean
-    label?: boolean
+    standalone?: boolean // render SVG alone
+    marked?: boolean // use marked div
+    disabled?: boolean // initial disabled state
+    label?: boolean // wrap associated input
   } = {},
 ) {
   return mount(
@@ -38,6 +48,9 @@ function host(
         inert: { default: false },
         spinning: { default: false },
       },
+      // setup connects a test SVG to useIconAnimation and renders the requested
+      // host. The SVG ref becomes available at mount, allowing the composable
+      // to find its trigger and register listeners.
       setup(props) {
         return () => {
           const icon = h(Icon, {
@@ -83,12 +96,17 @@ beforeEach(() => {
   vi.spyOn(window, 'matchMedia').mockReturnValue(media)
 })
 afterEach(() => {
+  // Unmount first to release lifecycle listeners before clearing the document
+  // and restoring shared browser mocks for the next case.
   wrapper?.unmount()
   document.body.innerHTML = ''
   vi.restoreAllMocks()
 })
 
 describe('图标交互', () => {
+  // Programmatic activity is toggled while hover handling is disabled. It must
+  // play one sequence per activation, ignore additional pointer entry, reset
+  // when cleared, and allow a later replay.
   it('业务状态独立于悬停触发一次，复位后可重播', async () => {
     wrapper = host()
     await wrapper.setProps({ enabled: false })
@@ -113,6 +131,9 @@ describe('图标交互', () => {
     ])
   })
 
+  // A programmatic request encounters disabled state and reduced motion before
+  // its first step is paused. Clearing activity must cancel the successor even
+  // when that first promise later resolves.
   it('业务触发仍遵守禁用和减少动态效果，关闭状态会取消旧序列', async () => {
     wrapper = host({ disabled: true })
     await wrapper.setProps({ enabled: false, animationActive: true })
@@ -120,6 +141,8 @@ describe('图标交互', () => {
     Object.assign(media, { matches: true })
     await wrapper.setProps({ disabled: false })
     expect(controls.start).not.toHaveBeenCalled()
+    // Hold the first completion promise so a later state change can invalidate
+    // its ownership before the next target is considered.
     let complete: (() => void) | undefined
     controls.start.mockImplementationOnce(
       () =>
@@ -138,6 +161,9 @@ describe('图标交互', () => {
     expect(wrapper.findComponent(AnimatedIconArtwork).exists()).toBe(false)
   })
 
+  // A label's associated input becomes disabled while the label is hovered.
+  // Attribute observation must apply the resting target immediately to stop
+  // decorative playback for that control.
   it('标签关联的表单控件在悬停中禁用时立即复位', async () => {
     wrapper = host({ label: true })
     await wrapper.trigger('pointerenter')
@@ -147,6 +173,9 @@ describe('图标交互', () => {
     expect(wrapper.findComponent(AnimatedIconArtwork).exists()).toBe(false)
   })
 
+  // A newly mounted trigger receives repeated pointer entry before leaving.
+  // Mounting must stay idle, entry must run one ordered sequence, and departure
+  // must request the resting target.
   it('初次挂载静止，悬停整个控件播放一次，停留不重复', async () => {
     const observe = vi.spyOn(MutationObserver.prototype, 'observe')
     wrapper = host()
@@ -224,6 +253,9 @@ describe('图标交互', () => {
     expect(wrapper.find('.icon-scale-feedback').exists()).toBe(false)
   })
 
+  // Pointer hover and keyboard focus overlap on the same trigger. Leaving with
+  // the pointer or moving focus inside the subtree must retain activity until
+  // focus leaves the trigger.
   it('聚焦后保持反馈，移出鼠标不覆盖键盘焦点', async () => {
     wrapper = host()
     await wrapper.trigger('pointerenter')
@@ -241,7 +273,8 @@ describe('图标交互', () => {
   it('SVG 获得点击焦点时将焦点交回按钮，键盘焦点继续保留在按钮上', async () => {
     wrapper = host()
     const svg = wrapper.find('svg').element
-    // 浏览器允许点击聚焦 tabindex=-1 的 SVG，不能只验证它是否退出 Tab 顺序。
+    // Browsers can focus an SVG with negative tabindex after a click, so
+    // reproduce direct focus in addition to navigation exclusion.
     svg.setAttribute('tabindex', '-1')
     svg.focus()
     expect(document.activeElement).toBe(wrapper.element)
@@ -252,6 +285,9 @@ describe('图标交互', () => {
     expect(document.activeElement).toBe(wrapper.element)
   })
 
+  // A decorative SVG inside a label receives focus directly. The associated
+  // form input must become the active element, keeping the decoration out of
+  // the control's focus position.
   it('label 内的 SVG 获得焦点时转交给关联控件', () => {
     wrapper = host({ label: true })
     const svg = wrapper.find('svg').element
@@ -260,6 +296,9 @@ describe('图标交互', () => {
     expect(document.activeElement).toBe(wrapper.find('input').element)
   })
 
+  // Standalone SVGs and triggers unable to accept focus receive direct SVG
+  // focus. The lifecycle must clear decorative focus and keep the animation
+  // idle for each host configuration.
   it.each([{ standalone: true }, { marked: true }, { label: true, disabled: true }])(
     '外层无法接收焦点时清除 SVG 焦点 %o',
     (options) => {
@@ -272,6 +311,9 @@ describe('图标交互', () => {
     },
   )
 
+  // An internal SVG shape gains focus while its custom container is hovered.
+  // Clearing that focus must retain hover feedback and click propagation until
+  // pointer departure requests a reset.
   it('清除内部图形的点击焦点后，仍能悬停、点击和正常复位', async () => {
     wrapper = host({ marked: true })
     const svg = wrapper.find('svg').element
@@ -293,6 +335,9 @@ describe('图标交互', () => {
     expect(controls.start).toHaveBeenLastCalledWith('normal')
   })
 
+  // A standalone SVG and an explicitly marked container each receive pointer
+  // entry. Both host forms must serve as valid triggers that start the
+  // artwork's first animation target.
   it.each([{ standalone: true }, { marked: true }])(
     '支持独立图标和显式触发容器 %o',
     async (options) => {
@@ -302,9 +347,13 @@ describe('图标交互', () => {
     },
   )
 
+  // A disabled trigger receives pointer entry before becoming enabled and then
+  // loading. Playback must begin when allowed, reset during loading, and remain
+  // reset when hover feedback is disabled.
   it('禁用、加载和关闭属性都立即停止动画', async () => {
     wrapper = host({ disabled: true })
-    // 测试工具会跳过禁用控件的 trigger；原生指针进入仍应记录悬停。
+    // The mount helper skips trigger dispatch on disabled controls; dispatch
+    // directly to reproduce pointer entry before the control becomes enabled.
     wrapper.element.dispatchEvent(new Event('pointerenter'))
     await nextTick()
     expect(controls.start).not.toHaveBeenCalled()
@@ -319,6 +368,9 @@ describe('图标交互', () => {
     expect(wrapper.findComponent(AnimatedIconArtwork).exists()).toBe(false)
   })
 
+  // The system motion preference changes during playback and again during a
+  // reset. Both transitions to reduced motion must apply the resting target
+  // immediately and suppress later pointer entry.
   it('减少动态效果在播放中或复位途中变化都立即生效', async () => {
     wrapper = host()
     await wrapper.trigger('pointerenter')
@@ -342,7 +394,12 @@ describe('图标交互', () => {
     expect(wrapper.findComponent(AnimatedIconArtwork).exists()).toBe(false)
   })
 
+  // The first animation step remains pending when the pointer leaves. Resolving
+  // that promise afterward must not start the second target, while departure
+  // still requests the resting target.
   it('快速移出后，旧异步序列不能继续播放下一段', async () => {
+    // Hold the first completion promise so a later state change can invalidate
+    // its ownership before the next target is considered.
     let complete: (() => void) | undefined
     controls.start.mockImplementationOnce(
       () =>
@@ -423,6 +480,8 @@ describe('图标交互', () => {
   })
 
   it('卸载后移除事件监听并取消旧序列', async () => {
+    // Hold the first completion promise so a later state change can invalidate
+    // its ownership before the next target is considered.
     let complete: (() => void) | undefined
     controls.start.mockImplementationOnce(
       () =>
@@ -447,6 +506,9 @@ describe('图标交互', () => {
     expect(media.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function))
   })
 
+  // A trigger receives pointer entry identified as a touch event. The lifecycle
+  // must leave the animation controller idle so a tap cannot create persistent
+  // hover feedback.
   it('触屏不留下模拟悬停动画', async () => {
     wrapper = host()
     await wrapper.trigger('pointerenter', { pointerType: 'touch' })

@@ -18,8 +18,9 @@
             : 'border-transparent text-gray-500 dark:text-dark-400'
         "
         @click="activeTab = tab"
-        >{{ t(`admin.modelAttributes.tabs.${tab}`) }}</button
       >
+        {{ t(`admin.modelAttributes.tabs.${tab}`) }}
+      </button>
     </div>
     <TablePageLayout>
       <template #filters>
@@ -73,16 +74,17 @@
                 :disabled="loading || updating"
                 :aria-label="t('common.refresh')"
                 @click="load"
-                ><Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''"
-              /></button>
-              <button v-if="activeTab === 'configs'" class="btn btn-primary" @click="edit()"
-                ><Icon name="plus" size="sm" class="mr-2" />{{
-                  t('admin.modelAttributes.create')
-                }}</button
               >
-              <button v-else class="btn btn-primary" :disabled="updating" @click="updateCatalog">{{
-                t(updating ? 'admin.pricing.defaults.updating' : 'admin.pricing.defaults.update')
-              }}</button>
+                <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
+              </button>
+              <button v-if="activeTab === 'configs'" class="btn btn-primary" @click="edit()">
+                <Icon name="plus" size="sm" class="mr-2" />{{ t('admin.modelAttributes.create') }}
+              </button>
+              <button v-else class="btn btn-primary" :disabled="updating" @click="updateCatalog">
+                {{
+                  t(updating ? 'admin.pricing.defaults.updating' : 'admin.pricing.defaults.update')
+                }}
+              </button>
             </div>
           </div>
           <ModelCatalogInfo
@@ -94,8 +96,9 @@
             v-if="error || (activeTab === 'defaults' && catalogError)"
             role="alert"
             class="text-sm text-red-600 dark:text-red-400"
-            >{{ error || catalogError }}</p
           >
+            {{ error || catalogError }}
+          </p>
         </div>
       </template>
       <template #table>
@@ -112,7 +115,7 @@
           <template #cell-groups="{ row }">{{ row.group_ids.length }}</template>
           <template #cell-rules="{ row }">{{ row.rules.length }}</template>
           <template #cell-actions="{ row }">
-            <!-- 行内操作和价格管理一致：图标在上、文字在下，删除悬停时变红。 -->
+            <!-- Row actions share the icon-above-label arrangement, with deletion using its danger hover color. -->
             <div class="flex items-center gap-1">
               <button
                 type="button"
@@ -197,9 +200,9 @@
         novalidate
         @submit.prevent="save"
       >
-        <p v-if="formError" role="alert" class="mb-4 text-sm text-red-600 dark:text-red-400">{{
-          formError
-        }}</p>
+        <p v-if="formError" role="alert" class="mb-4 text-sm text-red-600 dark:text-red-400">
+          {{ formError }}
+        </p>
         <SettingsTabs
           ref="tabsRef"
           id-prefix="model-attribute-editor"
@@ -213,13 +216,14 @@
                   ><span class="input-label">{{ t('common.name') }}</span
                   ><input v-model="form.name" required maxlength="100" class="input"
                 /></label>
-                <div
-                  ><label class="input-label">{{ t('common.status') }}</label
+                <div>
+                  <label class="input-label">{{ t('common.status') }}</label
                   ><Select
                     v-model="form.status"
                     :aria-label="t('common.status')"
                     :options="editStatusOptions"
-                /></div>
+                  />
+                </div>
                 <label class="sm:col-span-2"
                   ><span class="input-label">{{
                     t('admin.modelAttributes.configDescription')
@@ -234,16 +238,16 @@
                     ({{ t('admin.pricing.form.selectedCount', { count: form.group_ids.length }) }})
                   </span>
                 </label>
-                <!-- 分组选择和价格配置使用同样的徽章和选中底色。 -->
+                <!-- Group selection reuses price configuration badges and selected-row backgrounds. -->
                 <div
                   class="max-h-menu overflow-auto rounded-control border border-gray-200 p-3 dark:border-dark-600"
                 >
-                  <p v-if="groupsLoading" class="py-2 text-center text-xs text-gray-500">{{
-                    t('common.loading')
-                  }}</p>
-                  <p v-else-if="!groups.length" class="py-2 text-center text-xs text-gray-500">{{
-                    t('admin.pricing.form.noGroupsAvailable')
-                  }}</p>
+                  <p v-if="groupsLoading" class="py-2 text-center text-xs text-gray-500">
+                    {{ t('common.loading') }}
+                  </p>
+                  <p v-else-if="!groups.length" class="py-2 text-center text-xs text-gray-500">
+                    {{ t('admin.pricing.form.noGroupsAvailable') }}
+                  </p>
                   <div v-else class="flex flex-wrap gap-2">
                     <label
                       v-for="group in groups"
@@ -315,13 +319,14 @@
             <div class="space-y-4">
               <p class="input-hint">{{ t('admin.modelAttributes.previewHint') }}</p>
               <div class="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                <div
-                  ><label class="input-label">{{ t('admin.modelAttributes.groups') }}</label
+                <div>
+                  <label class="input-label">{{ t('admin.modelAttributes.groups') }}</label
                   ><Select
                     v-model="previewGroup"
                     :aria-label="t('admin.modelAttributes.groups')"
                     :options="previewGroups"
-                /></div>
+                  />
+                </div>
                 <label
                   ><span class="input-label">{{ t('admin.modelAttributes.previewModel') }}</span
                   ><input v-model="previewModel" class="input"
@@ -335,14 +340,15 @@
                   <Icon name="eye" size="sm" class="mr-2" />{{ t('admin.modelAttributes.preview') }}
                 </button>
               </div>
-              <p v-if="previewError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{
-                previewError
-              }}</p>
+              <p v-if="previewError" role="alert" class="text-sm text-red-600 dark:text-red-400">
+                {{ previewError }}
+              </p>
               <p
                 v-else-if="previewRoutes?.length === 0"
                 class="rounded-control border border-dashed border-gray-200 px-3 py-4 text-center text-sm text-gray-500 dark:border-dark-600 dark:text-dark-400"
-                >{{ t('admin.modelAttributes.previewEmpty') }}</p
               >
+                {{ t('admin.modelAttributes.previewEmpty') }}
+              </p>
               <div
                 v-for="(route, index) in previewRoutes ?? []"
                 :key="index"
@@ -368,9 +374,9 @@
                       :key="field"
                       class="flex flex-wrap justify-between gap-2"
                     >
-                      <dt class="text-gray-500 dark:text-dark-400">{{
-                        attributeFieldLabel(field)
-                      }}</dt>
+                      <dt class="text-gray-500 dark:text-dark-400">
+                        {{ attributeFieldLabel(field) }}
+                      </dt>
                       <dd class="text-gray-900 dark:text-dark-50">{{ sourceLabel(source) }}</dd>
                     </div>
                   </dl>
@@ -381,27 +387,27 @@
         </SettingsTabs>
       </form>
       <template #footer
-        ><div class="flex justify-end gap-2"
-          ><button class="btn btn-secondary" @click="showEditor = false">{{
-            t('common.cancel')
-          }}</button
+        ><div class="flex justify-end gap-2">
+          <button class="btn btn-secondary" @click="showEditor = false">
+            {{ t('common.cancel') }}</button
           ><button
             form="attribute-form"
             type="submit"
             class="btn btn-primary"
             :disabled="saving || groupsLoading"
-            >{{ t('common.save') }}</button
-          ></div
-        ></template
+          >
+            {{ t('common.save') }}
+          </button>
+        </div></template
       >
     </BaseDialog>
 
     <BaseDialog :show="!!detail" :title="detail?.model ?? ''" @close="detail = null">
       <div v-if="detail" class="space-y-4">
         <p class="text-sm text-gray-500">{{ detail.source }} · {{ detail.provider }}</p>
-        <p v-if="detail.canonical_model_id" class="break-all text-sm">{{
-          detail.canonical_model_id
-        }}</p>
+        <p v-if="detail.canonical_model_id" class="break-all text-sm">
+          {{ detail.canonical_model_id }}
+        </p>
         <ModelAttributesSummary :attributes="detail.attributes" />
       </div>
     </BaseDialog>
@@ -422,7 +428,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import DataTable from '@/components/common/DataTable.vue'
+import DataTable from '@/components/common/table/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -434,10 +440,10 @@ import GroupBadge from '@/components/common/GroupBadge.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import Icon from '@/components/icons/Icon.vue'
 import SettingsTabs from '@/components/common/settings/SettingsTabs.vue'
-import ModelAttributeDisclosure from '@/components/admin/ModelAttributeDisclosure.vue'
-import ModelAttributesFields from '@/components/admin/ModelAttributesFields.vue'
-import ModelAttributeRouteFields from '@/components/admin/ModelAttributeRouteFields.vue'
-import ModelCatalogInfo from '@/components/admin/ModelCatalogInfo.vue'
+import ModelAttributeDisclosure from '@/components/admin/model-attributes/ModelAttributeDisclosure.vue'
+import ModelAttributesFields from '@/components/admin/model-attributes/ModelAttributesFields.vue'
+import ModelAttributeRouteFields from '@/components/admin/model-attributes/ModelAttributeRouteFields.vue'
+import ModelCatalogInfo from '@/components/admin/model-attributes/ModelCatalogInfo.vue'
 import ModelTagInput from '@/components/admin/pricing/ModelTagInput.vue'
 import ModelAttributesSummary from '@/components/common/ModelAttributesSummary.vue'
 import {
@@ -448,23 +454,27 @@ import {
   type ResolvedAttributes,
 } from '@/api/admin/modelAttributes'
 import { adminAPI } from '@/api/admin'
-import type { AdminGroupOption } from '@/types'
-import { attributeCapabilities, type ModelAttributes } from '@/types/modelAttributes'
+import type { AdminGroupOption } from '@/api/groups.types'
+import { attributeCapabilities, type ModelAttributes } from '@/api/modelAttributes.types'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import { SEARCH_DEBOUNCE_MS } from '@/constants/ui'
 
-// Model attribute configurations apply ordered rules to selected groups, while
-// the defaults tab exposes catalog attributes for model lookup. The editor keeps
-// a separate draft for validation and route previews before saving the configuration.
+// ModelAttributesView.vue manages ordered attribute configurations and displays catalog
+// defaults. Editors keep a separate configuration draft, per-rule reference attributes, and
+// route preview results. Saved rules associate model patterns and optional route conditions
+// with groups, while the defaults tab provides catalog lookup.
 //
-// List requests share a sequence counter so a slow response cannot replace the
-// results of a newer tab or filter selection. Preview requests have their own
-// counter and are invalidated when the draft, group, or model changes. Reference
-// attributes are stored per rule and accepted only while the editor is open and
-// the selected reference model still matches the request.
+// List requests use sequence numbers so newer tab or filter selections supersede older
+// responses. Preview requests use a separate sequence invalidated by draft, group, and model
+// changes. Reference lookups are accepted while the editor remains open and the rule still
+// names the requested model. Each operation publishes errors through the corresponding page or
+// form state.
 
+// t resolves the current locale messages used by labels, validation, and action notifications.
 const { t, te } = useI18n()
+// activeTab selects configuration management or catalog defaults, and searchPlaceholder
+// describes the model or configuration search for that selection.
 const activeTab = ref<'configs' | 'defaults'>('configs')
 const searchPlaceholder = computed(() =>
   t(
@@ -473,10 +483,14 @@ const searchPlaceholder = computed(() =>
       : 'admin.modelAttributes.searchModels',
   ),
 )
+// search, status, provider, and capability supply independent query constraints; the active tab
+// determines which constraints the API receives.
 const search = ref(''),
   status = ref(''),
   provider = ref(''),
   capability = ref('')
+// activeFilterCount reports selected provider and capability filters on the defaults toolbar,
+// excluding text search and configuration status.
 const activeFilterCount = computed(() => Number(!!provider.value) + Number(!!capability.value))
 const page = ref(1),
   pageSize = ref(20),
@@ -505,6 +519,8 @@ const blank = (): AttributeConfig => ({
   rules: [],
 })
 const form = ref<AttributeConfig>(blank())
+// tabsRef exposes editor validation and selection, while editorTabs supplies the basic, rule,
+// and preview sections with translated labels.
 const tabsRef = ref<InstanceType<typeof SettingsTabs> | null>(null)
 const editorTabs = computed(() =>
   (['basic', 'rules', 'preview'] as const).map((key) => ({
@@ -512,24 +528,40 @@ const editorTabs = computed(() =>
     label: t(`admin.modelAttributes.editorTabs.${key}`),
   })),
 )
-// 每条规则按第一个非通配模型查询目录默认值，只用于占位提示和参考展示。
+// Each rule uses its first concrete model for catalog reference labels; those values provide
+// hints rather than draft overrides.
 const ruleDefaults = reactive(
-  new WeakMap<AttributeRule, { model: string; attributes?: ModelAttributes }>(),
+  new WeakMap<
+    AttributeRule,
+    {
+      model: string // reference model identifier
+      attributes?: ModelAttributes // loaded reference attributes
+    }
+  >(),
 )
+// Preview group, model, error, and loading state describe the current draft query independently
+// from the main configurations and catalog list.
 const previewGroup = ref(''),
   previewModel = ref(''),
   previewError = ref(''),
   previewLoading = ref(false)
-// null 表示还没有预览结果，空数组表示没有匹配的路线。
+// Null means no current preview result, while an empty array means the completed preview found
+// no matching routes.
 const previewRoutes = ref<ResolvedAttributes[] | null>(null)
+// previewGroups exposes group IDs as selector strings, and previewSequence invalidates prior
+// preview work when the draft or target changes.
 const previewGroups = computed(() =>
   groups.value.map((group) => ({ value: String(group.id), label: group.name })),
 )
 let previewSequence = 0
+// editStatusOptions supplies the activation values administrators may save through the current
+// record editor controls.
 const editStatusOptions = computed(() => [
   { value: 'active', label: t('common.active') },
   { value: 'disabled', label: t('common.disabled') },
 ])
+// statusOptions adds an unrestricted filter to the editor activation choices, while provider
+// and capability options derive from loaded catalog metadata.
 const statusOptions = computed(() => [
   { value: '', label: t('admin.modelAttributes.allStatuses') },
   ...editStatusOptions.value,
@@ -545,6 +577,8 @@ const capabilityOptions = computed(() => [
     label: t(`admin.modelAttributes.fields.${value}`),
   })),
 ])
+// configColumns and defaultColumns define the distinct table fields used by configuration
+// management and catalog attribute lookup.
 const configColumns = computed(() =>
   ['name', 'status', 'groups', 'rules', 'actions'].map((key) => ({
     key,
@@ -557,11 +591,22 @@ const defaultColumns = computed(() =>
     label: t(`admin.modelAttributes.columns.${key}`),
   })),
 )
+// sequence identifies the latest list request, while searchTimer owns the delayed text query
+// that unmount clears before leaving the page.
 let sequence = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
-// 请求编号阻止慢查询覆盖用户切换后的页签和筛选结果。
+// load fetches configurations or catalog defaults for the current tab and filters. Each call
+// increments the list sequence before starting, and results publish only when that sequence
+// still matches. The same check guards errors and completion so a superseded request cannot
+// reset the current loading indicator.
+//
+// Configuration and default responses populate separate row collections but share pagination.
+// Unmount increments the sequence, invalidating list work that completes after the page has
+// been removed.
 async function load() {
+  // Advance the list generation before dispatch so a later tab or filter query invalidates
+  // this response and its loading completion.
   const current = ++sequence
   loading.value = true
   error.value = ''
@@ -598,6 +643,9 @@ async function load() {
     if (current === sequence) loading.value = false
   }
 }
+// edit opens a copied configuration draft or a blank new configuration. It selects initial
+// preview values, requests reference attributes for existing rules, and loads group options;
+// group-loading failures remain visible in the editor.
 async function edit(config?: AttributeConfig) {
   form.value = config ? JSON.parse(JSON.stringify(config)) : blank()
   previewGroup.value = config?.group_ids[0] ? String(config.group_ids[0]) : ''
@@ -616,16 +664,25 @@ async function edit(config?: AttributeConfig) {
     groupsLoading.value = false
   }
 }
+// moveRule repositions an existing draft rule while retaining its object identity.
 function moveRule(from: number, to: number) {
   const item = form.value.rules.splice(from, 1)[0]
   if (item) form.value.rules.splice(to, 0, item)
 }
 
+// onModelsUpdate replaces a rule model list and refreshes its catalog reference.
 function onModelsUpdate(rule: AttributeRule, models: string[]) {
   rule.models = models
   void loadRuleDefaults(rule)
 }
 
+// loadRuleDefaults fetches reference attributes for a rule's first non-wildcard model. A
+// matching stored model skips repeat lookup, and a rule with no concrete model loses its
+// reference entry. The WeakMap entry records the requested model before awaiting the API.
+//
+// Results are accepted while the editor is open and that rule still points to the same model.
+// Failed lookup leaves manual editing available with no loaded reference attributes. The stored
+// model also prevents immediate automatic retries for that same reference.
 async function loadRuleDefaults(rule: AttributeRule) {
   const model = rule.models.find((item) => !item.includes('*'))
   if (model === ruleDefaults.get(rule)?.model) return
@@ -636,24 +693,42 @@ async function loadRuleDefaults(rule: AttributeRule) {
   ruleDefaults.set(rule, { model })
   try {
     const attributes = await modelAttributesAPI.getModelDefaultAttributes(model)
-    // 等待期间关闭弹窗或换了参考模型时，丢弃这次结果。
+    // The request may finish after closure or a model change, so accept attributes only while
+    // this rule still targets the requested reference.
     if (!showEditor.value || ruleDefaults.get(rule)?.model !== model) return
     ruleDefaults.set(rule, { model, attributes })
   } catch {
-    // 查询失败时没有参考值，字段仍可手动填写。
+    // Reference lookup failure leaves the draft editable; users can enter overrides even when
+    // the catalog provides no comparison values.
   }
 }
 
-// 草稿、分组或模型变化后，旧结果和进行中的请求都作废。
+// resetPreview invalidates pending route previews and clears their displayed routes, error,
+// and loading state. Draft and selection watchers call it when the current preview inputs
+// change, including replacement of the editor's draft. Advancing previewSequence makes
+// independently finishing requests fail their publication checks for results, errors,
+// and loading completion. The requests can continue in flight, while clearing the loading flag
+// permits a fresh preview. Null routes identify the reset state until a current request succeeds.
 function resetPreview() {
+  // Invalidate older completions before clearing visible state so their result, error, or
+  // finally handlers cannot overwrite a reset or a subsequent preview.
   previewSequence++
   previewRoutes.value = null
   previewError.value = ''
   previewLoading.value = false
 }
 
+// preview resolves the current draft for a selected group and nonempty model. Missing selection
+// or a pending preview skips the request. A new sequence identifies the invocation and guards
+// result, error, and loading updates when it completes.
+//
+// Draft or selection watchers call resetPreview, which advances that sequence and clears the
+// previous result. Null routes represent an unrequested or reset preview, while a returned
+// empty array represents a completed lookup with no matched routes.
 async function preview() {
   if (!previewGroup.value || !previewModel.value.trim() || previewLoading.value) return
+  // Capture this preview generation before starting the request so completion handlers can
+  // reject its result after a reset or a newer preview begins.
   const sequence = ++previewSequence
   previewLoading.value = true
   previewError.value = ''
@@ -672,6 +747,7 @@ async function preview() {
   }
 }
 
+// routeTags builds nonempty provider and protocol labels for one resolved route.
 function routeTags(route: ResolvedAttributes) {
   const {
     platform,
@@ -690,7 +766,9 @@ function routeTags(route: ResolvedAttributes) {
   )
 }
 
-// 来源字段名和表单字段共用文案，没有文案的字段直接显示字段名。
+// attributeFieldLabel translates an attribute source field using its matching field namespace.
+// Media fields use the media labels, and unknown fields remain visible under their raw property
+// name.
 function attributeFieldLabel(field: string) {
   const key = field.startsWith('media.')
     ? `admin.modelAttributes.mediaFields.${field.slice(6)}`
@@ -698,20 +776,32 @@ function attributeFieldLabel(field: string) {
   return te(key) ? t(key) : field
 }
 
+// sourceLabel translates a known attribute source identifier for the preview. Unknown
+// identifiers retain their raw name so newly returned source categories can still be displayed
+// by the page.
 function sourceLabel(source: string) {
   const key = `admin.modelAttributes.sources.${source}`
   return te(key) ? t(key) : source
 }
 
+// addRule appends an identified empty attribute rule to the active draft.
 function addRule() {
   form.value.rules.push({ id: newContentID(), models: [], attributes: {} })
 }
 
+// save validates the editor and persists its current attribute configuration. It rejects rules
+// without model tags after native field validation and selects the rules tab for that error.
+// Successful persistence closes the editor before reloading the list.
+//
+// The saving flag suppresses calls that begin during a pending save and is released in finally.
+// API failures retain the draft and publish a form error so the administrator can correct or
+// retry the configuration.
 async function save() {
   if (saving.value) return
   formError.value = ''
   if (tabsRef.value && !(await tabsRef.value.validate())) return
-  // 标签输入不参与原生校验，没有模型的规则在这里拦截。
+  // Tag controls do not participate in native input validation, so check their model lists
+  // before persisting attribute rules.
   if (form.value.rules.some((rule) => rule.models.length === 0)) {
     formError.value = t('admin.modelAttributes.modelsRequired')
     void tabsRef.value?.selectTab('rules')
@@ -719,6 +809,8 @@ async function save() {
   }
   saving.value = true
   try {
+    // Persist the validated draft before closing the editor and reloading configurations so
+    // the list reflects a completed save attempt.
     await modelAttributesAPI.save(form.value)
     showEditor.value = false
     await load()
@@ -728,6 +820,9 @@ async function save() {
     saving.value = false
   }
 }
+// toggleStatus saves the opposite active state for the selected configuration. After
+// persistence it reloads the page; failures display a page error while the existing
+// configuration list remains available.
 async function toggleStatus(config: AttributeConfig) {
   try {
     await modelAttributesAPI.save({
@@ -739,6 +834,9 @@ async function toggleStatus(config: AttributeConfig) {
     error.value = extractApiErrorMessage(cause, t('common.error'))
   }
 }
+// remove clears the pending delete selection and removes its saved configuration ID. Missing
+// identifiers skip deletion; successful removal reloads the list, and failures are displayed as
+// page errors.
 async function remove() {
   const id = deleting.value?.id
   deleting.value = null
@@ -750,6 +848,9 @@ async function remove() {
     error.value = extractApiErrorMessage(cause, t('common.error'))
   }
 }
+// updateCatalog requests a catalog refresh and then reloads the active tab. Repeated calls
+// during the update are ignored, and failures retain the displayed data while setting the page
+// error.
 async function updateCatalog() {
   if (updating.value) return
   updating.value = true
@@ -767,6 +868,8 @@ watch([activeTab, status, provider, capability], () => {
   page.value = 1
   load()
 })
+// Draft and preview-target changes invalidate pending resolution, preventing a completed
+// response from describing inputs that the administrator has already edited.
 watch([form, previewGroup, previewModel], resetPreview, { deep: true })
 watch(search, () => {
   clearTimeout(searchTimer)
@@ -776,6 +879,8 @@ watch(search, () => {
   }, SEARCH_DEBOUNCE_MS)
 })
 onMounted(load)
+// Invalidate list requests, close reference acceptance, and clear delayed search work when
+// the page leaves; preview generations are managed separately by draft watchers.
 onUnmounted(() => {
   sequence++
   showEditor.value = false

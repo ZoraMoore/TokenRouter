@@ -3,11 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import TimePricingSection from '../TimePricingSection.vue'
 import { createDefaultTimePricingForm } from '../types'
 
+// TimePricingSection.spec.ts checks daily schedule editing, input normalization, and stable row
+// controls through the mounted schedule editor. Local schedule objects and a selector stub
+// expose emitted updates, while the parent-update callback exercises input identity during
+// repeated edits and row removal.
+
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({ t: (key: string) => key }),
 }))
 
+// SelectStub forwards selection updates through a compact test control so assertions exercise
+// the owning component data flow.
 const SelectStub = {
   name: 'Select',
   props: ['modelValue', 'options'],
@@ -20,6 +27,8 @@ describe('TimePricingSection', () => {
     vi.clearAllMocks()
   })
 
+  // The schedule editor switches between daily and weekday-only scope. Emitted values retain
+  // the boolean distinction so the parent can serialize the requested recurring schedule.
   it('offers every-day and weekdays-only scopes', async () => {
     const value = createDefaultTimePricingForm()
     const wrapper = mount(TimePricingSection, {
@@ -42,6 +51,8 @@ describe('TimePricingSection', () => {
     })
   })
 
+  // A period is added to a supplied schedule object. The update contains a new period list
+  // while the original parent-provided list remains available with its previous contents.
   it('不可变地新增时段', async () => {
     const value = createDefaultTimePricingForm()
     const wrapper = mount(TimePricingSection, {
@@ -58,6 +69,9 @@ describe('TimePricingSection', () => {
     expect(value.periods).toHaveLength(0)
   })
 
+  // The editor renders period clocks and multiplier inputs. Their attributes require seconds
+  // precision and the supported multiplier bounds so browser validation matches the form's
+  // expected inputs.
   it('使用秒级时间输入与受限倍率输入', () => {
     const wrapper = mount(TimePricingSection, {
       props: {
@@ -79,6 +93,8 @@ describe('TimePricingSection', () => {
     expect(multiplier.attributes('step')).toBe('0.01')
   })
 
+  // Timezone and multiplier values are edited through the schedule controls. The update carries
+  // the selected timezone and formats an accepted multiplier to two decimal places.
   it('更新时区并格式化合法倍率', async () => {
     const value = {
       timezone: 'Asia/Shanghai',
@@ -101,6 +117,8 @@ describe('TimePricingSection', () => {
     })
   })
 
+  // The start-time input receives the 24:00:00 endpoint while editing an existing period. The
+  // emitted schedule replaces that value with 00:00:00 and retains the remaining period fields.
   it('将全角冒号和 24:00:00 归一化', async () => {
     const value = {
       timezone: 'Asia/Shanghai',
@@ -118,6 +136,8 @@ describe('TimePricingSection', () => {
     })
   })
 
+  // A period is edited and an earlier row is removed. Remaining inputs keep their row identity
+  // so the administrator's ongoing editing control remains attached to the same period.
   it('编辑和删除前一行后保留其余时段的输入框', async () => {
     const value = {
       timezone: 'Asia/Shanghai',

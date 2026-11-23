@@ -1,3 +1,8 @@
+// common.ts supplies Simplified Chinese messages shared by controls, navigation,
+// authentication, and sensitive-action verification. Common actions and
+// authentication states live in separate namespaces so interface components and
+// sign-in forms can reuse established translation paths across pages.
+
 export default {
   // Common
   common: {
@@ -368,7 +373,7 @@ export default {
       state: '状态',
       fullUrl: '完整URL',
     },
-    // 忘记密码
+    // Forgot password
     forgotPassword: '忘记密码？',
     forgotPasswordTitle: '重置密码',
     forgotPasswordHint: '输入您的邮箱地址，我们将向您发送密码重置链接。',
@@ -380,7 +385,7 @@ export default {
       '如果该邮箱已注册，您将很快收到密码重置链接。请检查您的收件箱和垃圾邮件文件夹。',
     backToLogin: '返回登录',
     rememberedPassword: '想起密码了？',
-    // 重置密码
+    // Reset password
     resetPasswordTitle: '设置新密码',
     resetPasswordHint: '请在下方输入您的新密码。',
     newPassword: '新密码',
@@ -399,7 +404,7 @@ export default {
     requestNewResetLink: '请求新的重置链接',
     invalidOrExpiredToken: '密码重置链接无效或已过期。请重新请求一个新链接。',
   },
-  // Step-up（敏感操作二次验证）
+  // Step-up verification for sensitive actions
   stepUp: {
     title: '需要二次验证',
     hint: '请输入身份验证器应用中的 6 位验证码以继续此敏感操作。',

@@ -1,5 +1,5 @@
-import { formatPaymentAmount, paymentCurrencyFractionDigits } from './currency'
-import type { RechargeCouponTerms } from '@/types/payment'
+import { formatPaymentAmount, paymentCurrencyFractionDigits } from '@/utils/payment/currency'
+import type { RechargeCouponTerms } from '@/api/payment.types'
 
 export interface RechargeCouponInput {
   currency: string

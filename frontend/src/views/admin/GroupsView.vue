@@ -3,7 +3,7 @@
     <TablePageLayout>
       <template #filters>
         <div class="flex flex-col justify-between gap-2 lg:flex-row lg:items-start">
-          <!-- 左侧：模糊搜索和筛选项，可自动换行。 -->
+          <!-- Search and filter controls wrap together on narrow layouts. -->
           <div class="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
             <div class="input-icon-wrap min-w-0 flex-1 sm:flex-none sm:w-64">
               <Icon name="search" size="md" class="input-icon text-gray-400 dark:text-gray-500" />
@@ -27,7 +27,7 @@
             </FilterDropdown>
           </div>
 
-          <!-- 右侧：刷新、排序和创建等操作。 -->
+          <!-- Refresh, ordering, and creation actions. -->
           <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-2 lg:w-auto">
             <button
               @click="loadGroups"
@@ -114,7 +114,7 @@
           <template #cell-display_brand="{ value }">
             <span v-if="value" :class="displayBrandBadgeClass(value)">
               <ProviderIcon :brand="String(value)" size="14px" />
-              <!-- 品牌名加 self-baseline，移动卡片的标签对齐品牌名。 -->
+              <!-- The brand text establishes the baseline used by the label in the mobile table card. -->
               <span class="self-baseline">{{ displayBrandLabel(value) }}</span>
             </span>
             <span v-else class="text-sm text-gray-700 dark:text-gray-300">-</span>
@@ -492,7 +492,7 @@
               <div class="font-medium text-gray-900 dark:text-white">
                 {{ group.name }}
               </div>
-              <div class="text-xs text-gray-500 dark:text-gray-400"> </div>
+              <div class="text-xs text-gray-500 dark:text-gray-400"></div>
             </div>
             <div class="text-sm text-gray-400">#{{ group.id }}</div>
           </div>
@@ -553,19 +553,12 @@ import { useOnboardingStore } from '@/stores/onboarding'
 import { adminAPI } from '@/api/admin'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 import { SEARCH_DEBOUNCE_MS } from '@/constants/ui'
-import type {
-  AdminGroup,
-  AdminGroupOption,
-  AdminGroupTableRow,
-  GroupAvailabilityProbeConfig,
-  ProtocolID,
-  GroupSchedulerType,
-  GroupAdvancedSchedulerOverrides,
-} from '@/types'
-import type { Column } from '@/components/common/types'
+import type { AdminGroup, AdminGroupOption, AdminGroupTableRow, GroupAvailabilityProbeConfig, GroupSchedulerType, GroupAdvancedSchedulerOverrides } from '@/api/groups.types'
+import type { ProtocolID } from '@/api/protocols.types'
+import type { Column } from '@/components/common/table/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import DataTable from '@/components/common/DataTable.vue'
+import DataTable from '@/components/common/table/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ContentSkeleton from '@/components/common/ContentSkeleton.vue'
@@ -611,13 +604,13 @@ import {
   setModelsListCandidates,
   setModelsListEnabled,
   toggleModelsListItem,
-} from './groupsModelsList'
+} from '../../components/admin/group/groupsModelsList'
 import {
   createModelsListCandidatesTracker,
   type ModelsListCandidatesMode,
   type ModelsListCandidatesStatus,
-} from './groupsModelsListCandidates'
-import { normalizeGroupOpenAIFastPolicy } from './groupsOpenAIFast'
+} from '../../components/admin/group/groupsModelsListCandidates'
+import { normalizeGroupOpenAIFastPolicy } from '../../components/admin/group/groupsOpenAIFast'
 import {
   normalizeReasoningEffortForPlatform,
   normalizeReasoningEffortOverLimit,
@@ -625,24 +618,47 @@ import {
   reasoningEffortMappingsToRows,
   reasoningEffortOverLimitDowngrade,
   type ReasoningEffortMappingRow,
-} from './groupsReasoningEffort'
+} from '../../components/admin/group/groupsReasoningEffort'
 
+// GroupsView.vue lists administrator groups and manages their creation, editing, ordering, and
+// per-user overrides. Separate create and edit drafts share the settings form, while page-owned
+// routing rules keep provider identities and candidate model selections. Payload construction
+// translates clearable group references and nested probe fields into API values.
+//
+// List requests cancel older reads, model-candidate queries track their latest request per
+// form, and provider searches use stable rule keys to keep asynchronous results attached to the
+// correct object. Column preferences are stored with a version so newly hidden defaults can be
+// added once. Optional usage and capacity summaries load when their columns are visible.
+
+// t resolves the current locale messages used by labels, validation, and action notifications.
 const { t } = useI18n()
+// appStore displays operation notifications after requests complete or validation prevents the
+// requested action.
 const appStore = useAppStore()
+// onboardingStore advances the matching guided creation step after a group is saved
+// successfully through this page.
 const onboardingStore = useOnboardingStore()
+// formatBalanceAmount applies the configured balance display mode to the usage values shown in
+// the group table.
 const { formatBalanceAmount } = useBalanceDisplay()
 
+// ALWAYS_VISIBLE_COLUMNS keeps identity and actions displayed, while default-hidden keys and
+// version metadata govern optional column preferences.
 const ALWAYS_VISIBLE_COLUMNS = new Set(['name', 'actions'])
-// 首次加载或列结构升级后默认隐藏的列。
+// Default-hidden columns apply to first-time preferences and versioned migrations that add new
+// hidden defaults.
 const DEFAULT_HIDDEN_COLUMNS = ['id']
 const HIDDEN_COLUMNS_KEY = 'group-hidden-columns'
-// 新增默认隐藏列时递增版本，让已有管理员只执行一次迁移。
+// Increment the preference version when introducing a new default-hidden column so existing
+// administrators receive that migration once.
 const COLUMN_SETTINGS_VERSION_KEY = 'group-column-settings-version'
 const COLUMN_SETTINGS_VERSION = 2
 const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
   2: ['id'],
 }
 
+// allColumns defines translated group table fields, and toggleableColumns excludes mandatory
+// identity and action columns from administrator visibility choices.
 const allColumns = computed<Column[]>(() => [
   { key: 'name', label: t('admin.groups.columns.name'), sortable: true },
   { key: 'id', label: t('admin.groups.columns.id'), sortable: true },
@@ -684,19 +700,33 @@ const allColumns = computed<Column[]>(() => [
 const toggleableColumns = computed(() =>
   allColumns.value.filter((col) => !ALWAYS_VISIBLE_COLUMNS.has(col.key)),
 )
+// hiddenColumns holds restored preferences, while the dropdown flag and element reference
+// support the column-settings menu and outside-click handling.
 const hiddenColumns = reactive<Set<string>>(new Set())
 const showColumnDropdown = ref(false)
 const columnDropdownRef = ref<HTMLElement | null>(null)
 
+// getValidHiddenColumnKeys returns the set of columns the administrator may hide.
 const getValidHiddenColumnKeys = () => new Set(toggleableColumns.value.map((col) => col.key))
 
+// activeFilterCount counts the active status constraint for the filter button, independently
+// from the free-text group search.
 const activeFilterCount = computed(() => [filters.status].filter(Boolean).length)
 
+// resetGroupFilters clears the status filter and reloads the current group page.
 const resetGroupFilters = () => {
   filters.status = ''
   loadGroups()
 }
 
+// loadSavedColumns restores valid hidden columns and applies pending preference migrations.
+// Saved keys are restricted to currently toggleable columns, while missing preferences begin
+// with default hidden columns. Invalid or absent version numbers are treated as the first
+// preference version.
+//
+// Each intervening version contributes newly hidden defaults before the updated keys and
+// version are persisted. Storage or parsing failures add the default hidden columns to the
+// in-memory selection and log the failure, allowing the group table to render.
 const loadSavedColumns = () => {
   hiddenColumns.clear()
   try {
@@ -711,7 +741,8 @@ const loadSavedColumns = () => {
           .forEach((key) => hiddenColumns.add(key))
       }
 
-      // 已有管理员自动隐藏本次升级新增的默认隐藏列。
+      // Apply each pending preference version before storing the current version so new
+      // default-hidden columns are added once to existing choices.
       const parsedVersion = Number(localStorage.getItem(COLUMN_SETTINGS_VERSION_KEY) ?? '1')
       const storedVersion =
         Number.isSafeInteger(parsedVersion) && parsedVersion >= 1 ? parsedVersion : 1
@@ -739,14 +770,24 @@ const loadSavedColumns = () => {
     }
   } catch (error) {
     console.error('Failed to load group column settings:', error)
+    // A storage or parse failure adds default hidden columns to any recovered state so the
+    // table retains its baseline visibility when saved preferences cannot be fully loaded.
     DEFAULT_HIDDEN_COLUMNS.forEach((key) => hiddenColumns.add(key))
   }
 }
 
+// saveColumnsToStorage persists the current hidden-column selection and then its preference
+// version. Callers update hiddenColumns before saving; unsupported keys are filtered from the
+// stored list while the in-memory set remains available to the page. The version write follows
+// the key write so a completed marker refers to this attempt's saved selection. These separate
+// browser writes can partially succeed: a version-write failure leaves the saved keys in place,
+// logs the error, and performs no rollback.
 const saveColumnsToStorage = () => {
   try {
     const validKeys = getValidHiddenColumnKeys()
     const keys = [...hiddenColumns].filter((key) => validKeys.has(key))
+    // Write the hidden-key list before its version marker so a completed version update
+    // refers to the preference values saved by this attempt.
     localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify(keys))
     localStorage.setItem(COLUMN_SETTINGS_VERSION_KEY, String(COLUMN_SETTINGS_VERSION))
   } catch (error) {
@@ -754,10 +795,16 @@ const saveColumnsToStorage = () => {
   }
 }
 
+// isColumnVisible reports whether the column is absent from the hidden-key set.
 const isColumnVisible = (key: string) => !hiddenColumns.has(key)
+// hasVisibleUsageColumn and hasVisibleCapacityColumn gate summary requests so hidden optional
+// columns do not trigger their API reads.
 const hasVisibleUsageColumn = computed(() => isColumnVisible('usage'))
 const hasVisibleCapacityColumn = computed(() => isColumnVisible('capacity'))
 
+// toggleColumn changes visibility for a recognized optional column and persists the selection.
+// Revealing usage or capacity also starts its summary query, while mandatory or unknown column
+// keys are ignored.
 const toggleColumn = (key: string) => {
   const validKeys = getValidHiddenColumnKeys()
   if (!validKeys.has(key)) return
@@ -778,6 +825,8 @@ const toggleColumn = (key: string) => {
   }
 }
 
+// columns defines the displayed table fields and their translated headings, ordering, and
+// sorting controls.
 const columns = computed<Column[]>(() =>
   allColumns.value.filter(
     (col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key),
@@ -788,17 +837,23 @@ if (typeof window !== 'undefined') {
   loadSavedColumns()
 }
 
-// Filter options
+// statusOptions supplies translated activation choices for filtering records, including the
+// empty choice that clears filtering.
 const statusOptions = computed(() => [
   { value: '', label: t('admin.groups.allStatus') },
   { value: 'active', label: t('admin.providers.status.active') },
   { value: 'inactive', label: t('admin.providers.status.inactive') },
 ])
 
+// cloneAdvancedSchedulerOverrides copies the optional scheduler override record for editing.
+// Missing input produces an empty object so the modal can represent complete inheritance with
+// its own draft object.
 const cloneAdvancedSchedulerOverrides = (
   value?: GroupAdvancedSchedulerOverrides,
 ): GroupAdvancedSchedulerOverrides => ({ ...(value || {}) })
 
+// openAdvancedSchedulerOverrides copies the selected form settings into the scheduler modal
+// draft.
 const openAdvancedSchedulerOverrides = (target: 'create' | 'edit') => {
   advancedSchedulerOverridesTarget.value = target
   advancedSchedulerOverridesDraft.value = cloneAdvancedSchedulerOverrides(
@@ -809,11 +864,13 @@ const openAdvancedSchedulerOverrides = (target: 'create' | 'edit') => {
   showAdvancedSchedulerOverridesModal.value = true
 }
 
+// closeAdvancedSchedulerOverrides hides the modal and clears its target form selection.
 const closeAdvancedSchedulerOverrides = () => {
   showAdvancedSchedulerOverridesModal.value = false
   advancedSchedulerOverridesTarget.value = null
 }
 
+// saveAdvancedSchedulerOverrides copies modal values into its selected form and closes it.
 const saveAdvancedSchedulerOverrides = (value: GroupAdvancedSchedulerOverrides) => {
   if (advancedSchedulerOverridesTarget.value === 'create') {
     createForm.advanced_scheduler_overrides = cloneAdvancedSchedulerOverrides(value)
@@ -823,11 +880,13 @@ const saveAdvancedSchedulerOverrides = (value: GroupAdvancedSchedulerOverrides) 
   closeAdvancedSchedulerOverrides()
 }
 
-// 降级分组选项（创建时）- 仅包含未启用 claude_code_only 的分组
+// Creation offers active client fallback groups that do not themselves require the restricted
+// Claude Code client.
 const fallbackGroupOptions = computed(() => {
-  const options: { value: number | null; label: string }[] = [
-    { value: null, label: t('admin.groups.claudeCode.noFallback') },
-  ]
+  const options: {
+    value: number | null // stored selector value
+    label: string // visible option label
+  }[] = [{ value: null, label: t('admin.groups.claudeCode.noFallback') }]
   const eligibleGroups = unavailableFallbackGroups.value.filter(
     (g) => !g.claude_code_only && g.status === 'active',
   )
@@ -837,11 +896,13 @@ const fallbackGroupOptions = computed(() => {
   return options
 })
 
-// 降级分组选项（编辑时）- 排除自身
+// Editing uses the same client fallback eligibility and excludes the group currently being
+// edited from its replacement choices.
 const fallbackGroupOptionsForEdit = computed(() => {
-  const options: { value: number | null; label: string }[] = [
-    { value: null, label: t('admin.groups.claudeCode.noFallback') },
-  ]
+  const options: {
+    value: number | null // stored selector value
+    label: string // visible option label
+  }[] = [{ value: null, label: t('admin.groups.claudeCode.noFallback') }]
   const currentId = editingGroup.value?.id
   const eligibleGroups = unavailableFallbackGroups.value.filter(
     (g) => !g.claude_code_only && g.status === 'active' && g.id !== currentId,
@@ -852,11 +913,13 @@ const fallbackGroupOptionsForEdit = computed(() => {
   return options
 })
 
-// 不可用回退分组选项（创建时）：仅允许启用中的分组。
+// Creation offers active groups as unavailable-group replacements, plus an empty choice that
+// clears the configured replacement.
 const unavailableFallbackGroupOptions = computed(() => {
-  const options: { value: number | null; label: string }[] = [
-    { value: null, label: t('admin.groups.unavailableFallback.noFallback') },
-  ]
+  const options: {
+    value: number | null // stored selector value
+    label: string // visible option label
+  }[] = [{ value: null, label: t('admin.groups.unavailableFallback.noFallback') }]
   const eligibleGroups = unavailableFallbackGroups.value.filter((g) => g.status === 'active')
   eligibleGroups.forEach((g) => {
     options.push({ value: g.id, label: g.name })
@@ -864,11 +927,13 @@ const unavailableFallbackGroupOptions = computed(() => {
   return options
 })
 
-// 编辑回退分组时从选项中排除当前分组。
+// Editing excludes the current group from active unavailable-group replacements so the selector
+// cannot point the group back to itself.
 const unavailableFallbackGroupOptionsForEdit = computed(() => {
-  const options: { value: number | null; label: string }[] = [
-    { value: null, label: t('admin.groups.unavailableFallback.noFallback') },
-  ]
+  const options: {
+    value: number | null // stored selector value
+    label: string // visible option label
+  }[] = [{ value: null, label: t('admin.groups.unavailableFallback.noFallback') }]
   const currentId = editingGroup.value?.id
   const eligibleGroups = unavailableFallbackGroups.value.filter(
     (g) => g.status === 'active' && g.id !== currentId,
@@ -879,11 +944,13 @@ const unavailableFallbackGroupOptionsForEdit = computed(() => {
   return options
 })
 
-// 无效请求兜底分组选项（创建时）- 仅包含未配置兜底的分组
+// Invalid-request recovery offers active groups with no existing invalid-request replacement,
+// keeping the selected recovery path one level deep.
 const invalidRequestFallbackOptions = computed(() => {
-  const options: { value: number | null; label: string }[] = [
-    { value: null, label: t('admin.groups.invalidRequestFallback.noFallback') },
-  ]
+  const options: {
+    value: number | null // stored selector value
+    label: string // visible option label
+  }[] = [{ value: null, label: t('admin.groups.invalidRequestFallback.noFallback') }]
   const eligibleGroups = unavailableFallbackGroups.value.filter(
     (g) => g.status === 'active' && g.fallback_group_id_on_invalid_request === null,
   )
@@ -893,11 +960,13 @@ const invalidRequestFallbackOptions = computed(() => {
   return options
 })
 
-// 无效请求兜底分组选项（编辑时）- 排除自身
+// Editing applies invalid-request recovery eligibility and excludes the current group from its
+// own possible replacement targets.
 const invalidRequestFallbackOptionsForEdit = computed(() => {
-  const options: { value: number | null; label: string }[] = [
-    { value: null, label: t('admin.groups.invalidRequestFallback.noFallback') },
-  ]
+  const options: {
+    value: number | null // stored selector value
+    label: string // visible option label
+  }[] = [{ value: null, label: t('admin.groups.invalidRequestFallback.noFallback') }]
   const currentId = editingGroup.value?.id
   const eligibleGroups = unavailableFallbackGroups.value.filter(
     (g) =>
@@ -911,7 +980,8 @@ const invalidRequestFallbackOptionsForEdit = computed(() => {
   return options
 })
 
-// 复制提供商的源分组选项（创建时）- 仅包含有提供商的分组
+// Provider copying offers source groups whose provider count is positive, with labels that
+// include the current count.
 const copyProvidersGroupOptions = computed(() => {
   const eligibleGroups = unavailableFallbackGroups.value.filter((g) => (g.provider_count || 0) > 0)
   return eligibleGroups.map((g) => ({
@@ -923,7 +993,8 @@ const copyProvidersGroupOptions = computed(() => {
   }))
 })
 
-// 复制提供商的源分组选项（编辑时）- 仅包含有提供商的分组，排除自身
+// Editing provider-copy choices excludes the current group and includes other groups with a
+// positive provider count.
 const copyProvidersGroupOptionsForEdit = computed(() => {
   const currentId = editingGroup.value?.id
   const eligibleGroups = unavailableFallbackGroups.value.filter(
@@ -950,38 +1021,55 @@ const capacityMap = ref<
   Map<
     number,
     {
-      concurrencyUsed: number
-      concurrencyMax: number
-      sessionsUsed: number
-      sessionsMax: number
-      rpmUsed: number
-      rpmMax: number
+      concurrencyUsed: number // occupied concurrent request slots
+      concurrencyMax: number // maximum concurrent request slots
+      sessionsUsed: number // occupied session slots
+      sessionsMax: number // maximum session slots
+      rpmUsed: number // current requests per minute
+      rpmMax: number // maximum requests per minute
     }
   >
 >(new Map())
+// searchQuery stores the editable query text used when the page requests its next filtered
+// list.
 const searchQuery = ref('')
+// filters stores the selected list constraints, while pagination and sortState supply the
+// requested page and ordering.
 const filters = reactive({
   status: '',
 })
+// pagination stores the current page, page size, and server totals used by the table controls.
 const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),
   total: 0,
   pages: 0,
 })
+// sortState stores the selected server ordering so filter and page changes reuse the same sort.
 const sortState = reactive({
   sort_by: 'sort_order',
   sort_order: 'asc' as 'asc' | 'desc',
 })
 
+// abortController owns the active list read and lets the next query cancel work for the
+// previous selection.
 let abortController: AbortController | null = null
 
+// showCreateModal and adjacent dialog flags control create, edit, delete, Live confirmation,
+// and ordering workflows independently of their draft values.
 const showCreateModal = ref(false)
 const showEditModal = ref(false)
+// showDeleteDialog controls deletion confirmation, while the selected record identifies the
+// target used after confirmation.
 const showDeleteDialog = ref(false)
+// pendingLiveForm identifies the draft awaiting a Live confirmation; liveCapability and its
+// shared pending promise supply the capability result.
 const pendingLiveForm = ref<'create' | 'edit' | null>(null)
 const showUnsupportedLiveConfirm = computed(() => pendingLiveForm.value !== null)
-const liveCapability = ref<{ supported: boolean; reason?: string } | null>(null)
+const liveCapability = ref<{
+  supported: boolean // Live support flag
+  reason?: string // support limitation explanation
+} | null>(null)
 let liveCapabilityRequest: Promise<{
   supported: boolean
   reason?: string
@@ -1009,7 +1097,8 @@ const openGroupActionMenu = (group: AdminGroupTableRow, event: MouseEvent) => {
   const target = event.currentTarget as HTMLElement | null
   if (!target) return
   const rect = target.getBoundingClientRect()
-  // 固定高菜单:下方放不下即整体上翻;窄屏保持右缘对齐触发器,不钉视口左缘。
+  // The fixed-height menu flips above a trigger near the bottom and keeps its right edge
+  // aligned on narrow screens.
   const position = getFloatingPanelPosition(rect, window.innerWidth, window.innerHeight, {
     maxWidth: 192,
     fixedHeight: 162,
@@ -1017,11 +1106,13 @@ const openGroupActionMenu = (group: AdminGroupTableRow, event: MouseEvent) => {
     gap: 4,
     pinLeftOnMobile: false,
   })
-  // fixedHeight 模式下 top 恒非空。
+  // The fixed-height positioning helper supplies a top coordinate for this menu; the default
+  // also keeps its stored position numeric.
   actionMenuPosition.value = { top: position.top ?? 8, left: position.left }
   actionMenuGroup.value = group
 }
 
+// closeGroupActionMenu clears the selected group and its floating menu coordinates.
 const closeGroupActionMenu = () => {
   actionMenuGroup.value = null
   actionMenuPosition.value = null
@@ -1061,9 +1152,15 @@ const editAvailabilityProbeModelOptions = computed(() =>
   ),
 )
 
+// createForm holds creation defaults, editable nested settings, and compatibility fields that
+// submission normalizes into the group API representation.
 const createForm = reactive({
   localization: undefined as
-    LocalizedUpdate<{ display_name: string; description: string }> | undefined,
+    | LocalizedUpdate<{
+        display_name: string // localized display name
+        description: string // administrator description text
+      }>
+    | undefined,
   name: '',
   description: '',
   display_brand: '',
@@ -1074,38 +1171,40 @@ const createForm = reactive({
   allowed_protocols: [] as ProtocolID[],
   rate_multiplier: 1.0,
   is_exclusive: false,
-  // 会话隔离开关
+  // Session isolation setting.
   session_isolation_enabled: false,
 
   routing_policy: defaultRoutingPolicy(),
-  // 图片生成权限
+  // Compatibility image permission fields.
   allow_image_generation: false,
   allow_batch_image_generation: false,
 
-  // Claude Code 客户端限制（仅 anthropic 平台使用）
+  // Restricted client and replacement settings.
   claude_code_only: false,
   fallback_group_id: null as number | null,
   fallback_group_id_on_invalid_request: null as number | null,
-  // 分组不可用时优先使用的指定回退分组。
+  // Selected replacement when this group is unavailable; null leaves the replacement
+  // unconfigured in the draft.
   unavailable_fallback_group_id: null as number | null,
-  // OpenAI Messages 模型映射（仅 openai 平台使用）
+  // Compatibility Live enablement field.
   allow_live: false,
-  // OpenAI 分组级 Fast 强制策略
+  // Group-level Fast routing policy.
   openai_fast_policy: 'follow_request',
 
-  // 提供商过滤控制（OpenAI/Antigravity 平台）
+  // OAuth and provider privacy requirements.
   require_oauth_only: false,
   require_privacy_set: false,
-  // 模型路由开关
+  // Model-to-provider routing enablement.
   model_routing_enabled: false,
-  // 从分组复制提供商
+  // Provider-copy source group identifiers.
   copy_providers_from_group_ids: [] as number[],
-  // 分组级 RPM 限制（每用户每分钟最大请求数；0 = 不限制）
+  // Per-user group requests per minute; zero represents an unlimited group RPM setting.
   rpm_limit: 0 as number,
   max_reasoning_effort: '',
   max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
   reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
-  // 分组主动可用性探测配置
+  // Active probe settings used to construct the nested availability-probe API configuration
+  // during submission.
   availability_probe_enabled: false,
   availability_probe_model_id: '',
   availability_probe_prompt: 'hi',
@@ -1115,40 +1214,52 @@ const createForm = reactive({
   availability_probe_user_agent: '',
 })
 
-// 创建表单的模型路由规则
+// Create-form routing rules own their selected provider objects and remain separate from the
+// edit-form rule list.
 const createModelRoutingRules = ref<ModelRoutingRule[]>([])
 
-// 编辑表单的模型路由规则
+// Edit-form routing rules retain object identity across provider search and selection events
+// for the selected existing group.
 const editModelRoutingRules = ref<ModelRoutingRule[]>([])
 
-// 规则对象稳定 key（避免使用 index 导致状态错位）
+// Stable object keys keep search results attached to the same rule when another rule is removed
+// or reordered.
 const resolveCreateRuleKey = createStableObjectKeyResolver<ModelRoutingRule>('create-rule')
 const resolveEditRuleKey = createStableObjectKeyResolver<ModelRoutingRule>('edit-rule')
 
+// getCreateRuleSearchKey returns the stable search identity for a create-form rule.
 const getCreateRuleSearchKey = (rule: ModelRoutingRule) => `create-${resolveCreateRuleKey(rule)}`
+// getEditRuleSearchKey returns the stable search identity for an edit-form rule.
 const getEditRuleSearchKey = (rule: ModelRoutingRule) => `edit-${resolveEditRuleKey(rule)}`
 
+// getRuleSearchKey selects the stable key resolver for the rule's form. The create form is the
+// default, and callers editing an existing group pass true to use the edit namespace.
 const getRuleSearchKey = (rule: ModelRoutingRule, isEdit: boolean = false) => {
   return isEdit ? getEditRuleSearchKey(rule) : getCreateRuleSearchKey(rule)
 }
 
-// 提供商搜索相关状态
+// Provider search maps store keywords, results, and dropdown visibility under the stable keys
+// assigned to individual routing rules.
 const providerSearchKeyword = ref<Record<string, string>>({})
 const providerSearchResults = ref<Record<string, SimpleProvider[]>>({})
 const showProviderDropdown = ref<Record<string, boolean>>({})
 
+// clearProviderSearchStateByKey removes keyword, results, and visibility for one rule search.
 const clearProviderSearchStateByKey = (key: string) => {
   delete providerSearchKeyword.value[key]
   delete providerSearchResults.value[key]
   delete showProviderDropdown.value[key]
 }
 
+// clearAllProviderSearchState replaces all provider search maps with empty page-owned records.
 const clearAllProviderSearchState = () => {
   providerSearchKeyword.value = {}
   providerSearchResults.value = {}
   showProviderDropdown.value = {}
 }
 
+// providerSearchRunner debounces queries by stable rule key, cancels superseded work, and
+// publishes provider suggestions into the matching keyed result map.
 const providerSearchRunner = useKeyedDebouncedSearch<SimpleProvider[]>({
   delay: SEARCH_DEBOUNCE_MS,
   search: async (keyword, { signal }) => {
@@ -1166,22 +1277,26 @@ const providerSearchRunner = useKeyedDebouncedSearch<SimpleProvider[]>({
     providerSearchResults.value[key] = result
   },
   onError: (key) => {
+    // A failed keyed lookup clears that rule's suggestions so earlier provider matches are not
+    // presented as results for the failed query.
     providerSearchResults.value[key] = []
   },
 })
 
-// 模型路由可指向分组内任意平台的提供商。
+// searchProviders schedules the keyed provider query using its current draft keyword.
 const searchProviders = (key: string) => {
   providerSearchRunner.trigger(key, providerSearchKeyword.value[key] || '')
 }
 
+// updateProviderSearch stores a rule keyword and triggers its stable-key provider search.
 const updateProviderSearch = (rule: ModelRoutingRule, keyword: string, isEdit: boolean = false) => {
   const key = getRuleSearchKey(rule, isEdit)
   providerSearchKeyword.value[key] = keyword
   searchProviders(key)
 }
 
-// 选择提供商
+// selectProvider appends a provider when its ID is absent from the rule. It then clears that
+// rule's search text and hides its suggestions while keeping the selected provider object.
 const selectProvider = (
   rule: ModelRoutingRule,
   provider: SimpleProvider,
@@ -1189,18 +1304,18 @@ const selectProvider = (
 ) => {
   if (!rule) return
 
-  // 检查是否已选择
+  // Keep each selected provider ID once within the rule.
   if (!rule.providers.some((a) => a.id === provider.id)) {
     rule.providers.push(provider)
   }
 
-  // 清空搜索
+  // Clear the completed selection query and hide its suggestions.
   const key = getRuleSearchKey(rule, isEdit)
   providerSearchKeyword.value[key] = ''
   showProviderDropdown.value[key] = false
 }
 
-// 移除已选提供商
+// removeSelectedProvider excludes the identified provider from the selected routing rule.
 const removeSelectedProvider = (
   rule: ModelRoutingRule,
   providerId: number,
@@ -1211,48 +1326,62 @@ const removeSelectedProvider = (
   rule.providers = rule.providers.filter((a) => a.id !== providerId)
 }
 
-// 处理提供商搜索输入框聚焦
+// onProviderSearchFocus opens suggestions for the focused rule's stable search key. An empty
+// result list triggers a search using its current keyword, while existing suggestions can be
+// shown immediately.
 const onProviderSearchFocus = (rule: ModelRoutingRule, isEdit: boolean = false) => {
   const key = getRuleSearchKey(rule, isEdit)
   showProviderDropdown.value[key] = true
-  // 如果没有搜索结果，触发一次搜索
+  // The focused rule has no suggestions, so request candidates using its existing keyword
+  // before the user makes a selection.
   if (!providerSearchResults.value[key]?.length) {
     searchProviders(key)
   }
 }
 
-// 添加创建表单的路由规则
+// addCreateRoutingRule appends an empty model pattern and provider list for creation.
 const addCreateRoutingRule = () => {
   createModelRoutingRules.value.push({ pattern: '', providers: [] })
 }
 
-// 删除创建表单的路由规则
+// removeCreateRoutingRule cancels keyed search work before removing a create-form rule. Unknown
+// rule objects are ignored, and the matching keyword, result, and dropdown state are cleared
+// before the list changes.
 const removeCreateRoutingRule = (rule: ModelRoutingRule) => {
   const index = createModelRoutingRules.value.indexOf(rule)
   if (index === -1) return
 
   const key = getCreateRuleSearchKey(rule)
+  // Invalidate pending work for the removed rule before clearing its maps so a late result
+  // cannot recreate suggestions for that deleted object.
   providerSearchRunner.clearKey(key)
   clearProviderSearchStateByKey(key)
   createModelRoutingRules.value.splice(index, 1)
 }
 
-// 添加编辑表单的路由规则
+// addEditRoutingRule appends an empty model pattern and provider list for editing.
 const addEditRoutingRule = () => {
   editModelRoutingRules.value.push({ pattern: '', providers: [] })
 }
 
-// 删除编辑表单的路由规则
+// removeEditRoutingRule cancels keyed search work before removing an edit-form rule. Unknown
+// rule objects are ignored, and its keyed search state is cleared before the rule leaves the
+// draft.
 const removeEditRoutingRule = (rule: ModelRoutingRule) => {
   const index = editModelRoutingRules.value.indexOf(rule)
   if (index === -1) return
 
   const key = getEditRuleSearchKey(rule)
+  // Invalidate pending work for the removed rule before clearing its maps so a late result
+  // cannot recreate suggestions for that deleted object.
   providerSearchRunner.clearKey(key)
   clearProviderSearchStateByKey(key)
   editModelRoutingRules.value.splice(index, 1)
 }
 
+// resetModelsListState replaces a reactive model draft's fields from optional saved
+// configuration. It keeps the reactive container itself while clearing candidate rows and
+// restoring normalized saved selection for the next hydration.
 const resetModelsListState = (
   state: typeof createModelsListState,
   config?: Parameters<typeof createInitialModelsListState>[0],
@@ -1299,6 +1428,9 @@ function buildAvailabilityProbeModelOptions(models: string[], selected: string) 
   return options.concat(models.map((model) => ({ value: model, label: model })))
 }
 
+// resetAvailabilityProbeFormState loads saved probe values or their editing defaults. Missing
+// settings disable the probe and initialize its prompt, period, timeout, retry count, and text
+// inputs for the form.
 const resetAvailabilityProbeFormState = (
   form: typeof createForm | typeof editForm,
   config?: GroupAvailabilityProbeConfig | null,
@@ -1312,6 +1444,14 @@ const resetAvailabilityProbeFormState = (
   form.availability_probe_user_agent = config?.user_agent ?? ''
 }
 
+// buildAvailabilityProbeConfig constructs the probe payload from the active group draft.
+// Disabled probes emit only enabled false; enabled probes require a trimmed model and prompt
+// and throw localized errors when either is missing. Falsy interval and timeout conversions use
+// thirty.
+//
+// Retry count is converted directly, retaining zero as an explicit no-retry setting. The
+// returned object groups these values under the API probe configuration, while submission
+// removes the separate browser draft fields from the surrounding request.
 const buildAvailabilityProbeConfig = (
   form: typeof createForm | typeof editForm,
 ): GroupAvailabilityProbeConfig => {
@@ -1334,13 +1474,16 @@ const buildAvailabilityProbeConfig = (
     prompt,
     interval_minutes: Number(form.availability_probe_interval_minutes) || 30,
     timeout_seconds: Number(form.availability_probe_timeout_seconds) || 30,
-    // Number("") 为 0，这里有意保留 0 次重试的显式配置。
+    // Converting the retry count directly retains zero, which represents an explicit probe with
+    // no additional retry attempts.
     max_retries: Number(form.availability_probe_max_retries),
     user_agent: form.availability_probe_user_agent.trim(),
   }
 }
 
-// 将 UI 格式的路由规则转换为 API 格式
+// convertRoutingRulesToApiFormat serializes nonempty model patterns with positive provider IDs.
+// Rules without a pattern or usable providers are skipped, duplicate patterns use the later
+// entry, and no usable rules returns null.
 const convertRoutingRulesToApiFormat = (
   rules: ModelRoutingRule[],
 ): Record<string, number[]> | null => {
@@ -1362,7 +1505,12 @@ const convertRoutingRulesToApiFormat = (
   return hasValidRules ? result : null
 }
 
-// 将 API 格式的路由规则转换为 UI 格式（需要加载提供商名称）
+// convertApiFormatToRoutingRules hydrates stored routing patterns with provider display names
+// for the editor. Null configuration returns an empty list; object-entry order and each stored
+// ID list determine the resulting rule and provider order. Successful lookups supply the
+// returned provider identity and name, while failed lookups retain the requested ID with a
+// numeric label so later serialization keeps that routing membership. Callers await all serial
+// lookups before assigning the draft; this function provides no cancellation or stale-edit guard.
 const convertApiFormatToRoutingRules = async (
   apiFormat: Record<string, number[]> | null,
   signal: AbortSignal,
@@ -1371,7 +1519,7 @@ const convertApiFormatToRoutingRules = async (
 
   const rules: ModelRoutingRule[] = []
   for (const [pattern, providerIds] of Object.entries(apiFormat)) {
-    // 加载提供商信息
+    // Resolve the stored provider IDs to their current display names.
     const providers: SimpleProvider[] = []
     for (const id of providerIds) {
       if (signal.aborted) return []
@@ -1379,7 +1527,8 @@ const convertApiFormatToRoutingRules = async (
         const provider = await adminAPI.providers.getById(id)
         providers.push({ id: provider.id, name: provider.name })
       } catch {
-        // 如果提供商不存在，仍然显示 ID
+        // When provider lookup fails, retain the stored ID with a numeric label so editing
+        // cannot silently erase its routing membership.
         providers.push({ id, name: `#${id}` })
       }
     }
@@ -1388,9 +1537,15 @@ const convertApiFormatToRoutingRules = async (
   return rules
 }
 
+// editForm holds the selected group draft, including activation state and compatibility values
+// used during hydration and normalized update submission.
 const editForm = reactive({
   localization: undefined as
-    LocalizedUpdate<{ display_name: string; description: string }> | undefined,
+    | LocalizedUpdate<{
+        display_name: string // localized display name
+        description: string // administrator description text
+      }>
+    | undefined,
   name: '',
   description: '',
   display_brand: '',
@@ -1401,40 +1556,42 @@ const editForm = reactive({
   allowed_protocols: [] as ProtocolID[],
   rate_multiplier: 1.0,
   is_exclusive: false,
-  // 会话隔离开关
+  // Session isolation setting.
   session_isolation_enabled: false,
   status: 'active' as 'active' | 'inactive',
 
   routing_policy: defaultRoutingPolicy(),
-  // 图片生成权限
+  // Compatibility image permission fields.
   allow_image_generation: false,
   allow_batch_image_generation: false,
 
-  // Claude Code 客户端限制（仅 anthropic 平台使用）
+  // Restricted client and replacement settings.
   claude_code_only: false,
   fallback_group_id: null as number | null,
   fallback_group_id_on_invalid_request: null as number | null,
-  // 分组不可用时优先使用的指定回退分组。
+  // Selected replacement when this group is unavailable; null leaves the replacement
+  // unconfigured in the draft.
   unavailable_fallback_group_id: null as number | null,
-  // OpenAI Messages 模型映射（仅 openai 平台使用）
+  // Compatibility Live enablement field.
   allow_live: false,
-  // OpenAI 分组级 Fast 强制策略
+  // Group-level Fast routing policy.
   openai_fast_policy: 'follow_request',
 
   default_mapped_model: '',
-  // 提供商过滤控制（OpenAI/Antigravity 平台）
+  // OAuth and provider privacy requirements.
   require_oauth_only: false,
   require_privacy_set: false,
-  // 模型路由开关
+  // Model-to-provider routing enablement.
   model_routing_enabled: false,
-  // 从分组复制提供商
+  // Provider-copy source group identifiers.
   copy_providers_from_group_ids: [] as number[],
-  // 分组级 RPM 限制（每用户每分钟最大请求数；0 = 不限制）
+  // Per-user group requests per minute; zero represents an unlimited group RPM setting.
   rpm_limit: 0 as number,
   max_reasoning_effort: '',
   max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
   reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
-  // 分组主动可用性探测配置
+  // Active probe settings used to construct the nested availability-probe API configuration
+  // during submission.
   availability_probe_enabled: false,
   availability_probe_model_id: '',
   availability_probe_prompt: 'hi',
@@ -1444,9 +1601,13 @@ const editForm = reactive({
   availability_probe_user_agent: '',
 })
 
-// 草稿默认值必须在目录就绪后建立；空集合是用户配置，不能作为“未初始化”的标记。
+// initializeGroupProtocolDefaults copies the catalog's group protocol defaults into a form. It
+// returns while the catalog is unavailable; callers invoke it at initialization or reset rather
+// than treating a user-cleared list as uninitialized.
 function initializeGroupProtocolDefaults(form: {
-  allowed_protocols: ProtocolID[]
+  allowed_protocols: ProtocolID[] // enabled client protocols
+  // protocol_fallbacks stores conversion targets by client protocol. Missing keys use automatic
+  // conversion, while empty arrays request native handling.
   protocol_fallbacks: Partial<Record<ProtocolID, ProtocolID[]>>
 }) {
   const profile = protocolCatalog.value?.groups[0]
@@ -1455,7 +1616,8 @@ function initializeGroupProtocolDefaults(form: {
   form.protocol_fallbacks = { ...profile.default_fallbacks }
 }
 
-// 编辑回显保留服务器配置；只有目录未就绪时的主动平台切换需要延后初始化。
+// The pending flag defers edit default initialization until the catalog arrives; loading an
+// existing group clears it to retain saved protocol choices.
 const editProtocolDefaultsPending = ref(false)
 watch(
   protocolCatalog,
@@ -1471,7 +1633,8 @@ watch(protocolCatalog, (catalog) => {
   }
 })
 
-// 根据分组类型返回不同的删除确认消息
+// deleteConfirmMessage names the selected record in the translated confirmation text presented
+// before the delete request.
 const deleteConfirmMessage = computed(() => {
   if (!deletingGroup.value) {
     return ''
@@ -1479,11 +1642,20 @@ const deleteConfirmMessage = computed(() => {
   return t('admin.groups.deleteConfirm', { name: deletingGroup.value.name })
 })
 
+// loadLiveCapability reuses the cached Live capability or its pending request. Simultaneous
+// callers await one shared promise, which is cleared when the request settles. API failure
+// resolves to unsupported so the page can retain its capability-dependent behavior.
+//
+// The completed value is cached for later calls, including the unsupported value returned after
+// failure. This function does not schedule a retry once that cache exists; its callers use the
+// recorded result for the current page lifetime.
 const loadLiveCapability = async () => {
   if (liveCapability.value) return liveCapability.value
   if (!liveCapabilityRequest) {
     liveCapabilityRequest = adminAPI.groups
       .getLiveCapability()
+      // Capability lookup failure is treated as unsupported, leaving the page on its
+      // conservative confirmation path rather than rejecting page initialization.
       .catch(() => ({ supported: false }))
       .finally(() => {
         liveCapabilityRequest = null
@@ -1493,17 +1665,29 @@ const loadLiveCapability = async () => {
   return liveCapability.value ?? { supported: false }
 }
 
+// confirmUnsupportedLive enables Live on the pending form and clears confirmation state.
 const confirmUnsupportedLive = () => {
   if (pendingLiveForm.value === 'create') createForm.allow_live = true
   if (pendingLiveForm.value === 'edit') editForm.allow_live = true
   pendingLiveForm.value = null
 }
 
+// cancelUnsupportedLive clears the pending form selection for the Live confirmation.
 const cancelUnsupportedLive = () => {
   pendingLiveForm.value = null
 }
 
+// loadGroups fetches the selected group page and supersedes the preceding list request. It
+// aborts the old controller before publishing the new controller, then ignores results from
+// aborted reads. Accepted rows update pagination and trigger the visible usage and capacity
+// summaries.
+//
+// Cancellation errors are consumed so filter changes do not display a failed-load notice. The
+// loading flag is cleared only by the currently stored, non-aborted controller, preventing
+// older request completion from hiding the active page load.
 const loadGroups = async () => {
+  // Supersede the preceding list request before setting the new loading owner so older
+  // responses cannot replace the current group page.
   if (abortController) {
     abortController.abort()
   }
@@ -1549,6 +1733,9 @@ const loadGroups = async () => {
   }
 }
 
+// loadUnavailableFallbackGroups loads the complete group option source independently of table
+// pagination. Failures are logged and retain the previous options, while each selector applies
+// its own eligibility filter afterward.
 const loadUnavailableFallbackGroups = async () => {
   try {
     unavailableFallbackGroups.value = await adminAPI.groups.getOptions()
@@ -1557,18 +1744,27 @@ const loadUnavailableFallbackGroups = async () => {
   }
 }
 
+// formatGroupBalance formats group costs through the shared two-decimal balance display.
 const formatGroupBalance = (cost: number | null | undefined): string =>
   formatBalanceAmount(cost, { fractionDigits: 2 })
 
+// normalizeDisplayBrand trims the brand input and limits it to fifty string positions.
+// Submission uses the normalized value for both create and update requests, matching the form's
+// constrained brand representation.
 const normalizeDisplayBrand = (value: string): string => value.trim().slice(0, 50)
 
+// displayBrandLabel resolves the configured brand value into its shared display name.
 const displayBrandLabel = (value: unknown): string => providerBrandDisplayName(String(value || ''))
 
+// displayBrandBadgeClass combines the badge layout with the resolved brand color classes.
 const displayBrandBadgeClass = (value: unknown): string => {
   const base = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium'
   return `${base} ${resolveProviderBrand(String(value || '')).badgeClass}`
 }
 
+// loadUsageSummary fetches group costs when the usage column is visible. Results replace the
+// ID-indexed cost map, and failures retain prior values while logging the error and releasing
+// the loading flag.
 const loadUsageSummary = async () => {
   if (!hasVisibleUsageColumn.value) {
     usageLoading.value = false
@@ -1579,7 +1775,11 @@ const loadUsageSummary = async () => {
     const data = await adminAPI.groups.getUsageSummary()
     const map = new Map<
       number,
-      { today_cost: number; yesterday_cost: number; total_cost: number }
+      {
+        today_cost: number // current day billed amount
+        yesterday_cost: number // previous day billed amount
+        total_cost: number // total billed amount
+      }
     >()
     for (const item of data) {
       map.set(item.group_id, {
@@ -1596,6 +1796,9 @@ const loadUsageSummary = async () => {
   }
 }
 
+// loadCapacitySummary fetches group capacity when its table column is visible. It replaces the
+// ID-indexed map after success, and failures retain prior capacity values while logging the
+// unsuccessful request.
 const loadCapacitySummary = async () => {
   if (!hasVisibleCapacityColumn.value) {
     return
@@ -1605,12 +1808,12 @@ const loadCapacitySummary = async () => {
     const map = new Map<
       number,
       {
-        concurrencyUsed: number
-        concurrencyMax: number
-        sessionsUsed: number
-        sessionsMax: number
-        rpmUsed: number
-        rpmMax: number
+        concurrencyUsed: number // occupied concurrent request slots
+        concurrencyMax: number // maximum concurrent request slots
+        sessionsUsed: number // occupied session slots
+        sessionsMax: number // maximum session slots
+        rpmUsed: number // current requests per minute
+        rpmMax: number // maximum requests per minute
       }
     >()
     for (const item of data) {
@@ -1629,7 +1832,12 @@ const loadCapacitySummary = async () => {
   }
 }
 
+// searchTimeout owns the pending search debounce timer, which a subsequent input clears before
+// scheduling another query.
 let searchTimeout: ReturnType<typeof setTimeout>
+// handleSearch debounces the group query and resets pagination before loading. A new keystroke
+// clears the pending timer, while dispatched list requests are superseded through loadGroups
+// when the timer fires.
 const handleSearch = () => {
   clearTimeout(searchTimeout)
   searchTimeout = setTimeout(() => {
@@ -1638,17 +1846,20 @@ const handleSearch = () => {
   }, 300)
 }
 
+// handlePageChange selects the requested group page and reloads its rows.
 const handlePageChange = (page: number) => {
   pagination.page = page
   loadGroups()
 }
 
+// handlePageSizeChange changes group page size and reloads from page one.
 const handlePageSizeChange = (pageSize: number) => {
   pagination.page_size = pageSize
   pagination.page = 1
   loadGroups()
 }
 
+// handleSort sets the group ordering and reloads from the first page.
 const handleSort = (key: string, order: 'asc' | 'desc') => {
   sortState.sort_by = key
   sortState.sort_order = order
@@ -1656,10 +1867,14 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
   loadGroups()
 }
 
+// openCreateModal shows the create editor and requests its model candidates.
 const openCreateModal = () => {
   showCreateModal.value = true
 }
 
+// closeCreateModal closes creation and restores its editable defaults. It clears each routing
+// rule's pending search before replacing rule state, resets nested policies and model lists,
+// and clears visible reasoning validation.
 const closeCreateModal = () => {
   showCreateModal.value = false
   resetModelsListRequest('create')
@@ -1703,8 +1918,12 @@ const closeCreateModal = () => {
   createModelRoutingRules.value = []
 }
 
-// 整份表单统一校验，业务校验失败也要定位到对应页签中的字段。
+// validateGroupForm checks the selected form and reveals the first failed business field. Child
+// validation runs first, then the group name and probe configuration are checked. Probe
+// exceptions choose the model or prompt field according to which value is missing.
 const validateGroupForm = async (target: 'create' | 'edit'): Promise<boolean> => {
+  // form owns editable fields for the open dialog, keeping pending changes separate from the
+  // displayed server records.
   const form = target === 'create' ? createForm : editForm
   const tabs = target === 'create' ? createSettingsRef.value : editSettingsRef.value
   if (tabs && !(await tabs.validate())) return false
@@ -1752,13 +1971,22 @@ const validateGroupForm = async (target: 'create' | 'edit'): Promise<boolean> =>
   return true
 }
 
+// handleCreateGroup validates and persists a group assembled from the create draft. Catalog
+// readiness and the shared submission flag gate the request, and form visibility is checked
+// again after asynchronous validation. Nested model, routing, reasoning, and probe values are
+// converted before API submission.
+//
+// Successful creation closes and resets the draft, refreshes both table and group options, and
+// advances an active matching onboarding step. Failures keep the draft available and display
+// the extracted API error; finally releases the submission flag.
 const handleCreateGroup = async () => {
   if (!protocolCatalog.value || submitting.value || !(await validateGroupForm('create'))) return
   if (submitting.value || !showCreateModal.value) return
   submitting.value = true
   try {
     const availabilityProbeConfig = buildAvailabilityProbeConfig(createForm)
-    // 构建请求数据，包含模型路由配置
+    // Build the API request from the draft and its separately maintained routing, model-list,
+    // reasoning, and probe state.
     const requestData = {
       ...createForm,
       allow_image_generation: undefined,
@@ -1793,14 +2021,14 @@ const handleCreateGroup = async () => {
     closeCreateModal()
     loadGroups()
     loadUnavailableFallbackGroups()
-    // Only advance tour if active, on submit step, and creation succeeded
+    // Creation has succeeded, so advance a matching submit tour step after the dialog closes
+    // and its refreshed group data has been requested.
     if (onboardingStore.isCurrentStep('[data-tour="group-form-submit"]')) {
       onboardingStore.nextStep(500)
     }
   } catch (error: any) {
     appStore.showError(extractApiErrorMessage(error, t('admin.groups.failedToCreate')))
     console.error('Error creating group:', error)
-    // Don't advance tour on error
   } finally {
     submitting.value = false
   }
@@ -1882,7 +2110,7 @@ const fillEditForm = (group: AdminGroup) => {
   editForm.require_oauth_only = group.require_oauth_only ?? false
   editForm.require_privacy_set = group.require_privacy_set ?? false
   editForm.model_routing_enabled = group.model_routing_enabled || false
-  editForm.copy_providers_from_group_ids = [] // 复制提供商字段每次编辑时重置为空
+  editForm.copy_providers_from_group_ids = [] // Provider copying starts empty for each edit session.
   editForm.rpm_limit = group.rpm_limit ?? 0
   editForm.max_reasoning_effort = normalizeReasoningEffortForPlatform(group.max_reasoning_effort)
   editForm.max_reasoning_effort_over_limit = normalizeReasoningEffortOverLimit(
@@ -1902,6 +2130,9 @@ const patchEditForm = (patch: Partial<GroupSettingsDraft>) => {
   Object.assign(editForm, patch)
 }
 
+// closeEditModal cancels rule searches, clears edit-only state, and closes the editor. It
+// resets nested routing, reasoning, scheduler, probe, and model-list drafts so a later edit
+// hydrates those fields from its selected group.
 const closeEditModal = () => {
   editDetailController?.abort()
   editDetailController = null
@@ -1936,6 +2167,14 @@ const closeEditModal = () => {
   resetModelsListState(editModelsListState)
 }
 
+// handleUpdateGroup validates and persists the current group edit. It checks group identity,
+// catalog readiness, submission state, and editor visibility around asynchronous validation.
+// Payload construction converts absent fallback group selections to zero, the API's
+// clear-reference value, and nests probe configuration.
+//
+// Successful persistence closes and resets editing before refreshing table and group options.
+// API errors keep the draft visible and report the extracted message. The shared submission
+// flag is released for both successful and failed attempts.
 const handleUpdateGroup = async () => {
   if (!editingGroup.value) return
   if (!protocolCatalog.value || submitting.value || !(await validateGroupForm('edit'))) return
@@ -2029,6 +2268,9 @@ const handleDelete = (group: AdminGroupTableRow) => {
   showDeleteDialog.value = true
 }
 
+// confirmDelete removes the selected group and refreshes rows and group options. Missing
+// selection skips the operation; failures keep confirmation state and display the server detail
+// or translated deletion error.
 const confirmDelete = async () => {
   if (!deletingGroup.value) return
 
@@ -2045,10 +2287,10 @@ const confirmDelete = async () => {
   }
 }
 
-// 点击外部关闭提供商搜索下拉框
+// handleClickOutside closes provider and column menus when their containers exclude the click.
 const handleClickOutside = (event: MouseEvent) => {
   const target = event.target as HTMLElement
-  // 检查是否点击在下拉框或输入框内
+  // Clicks inside provider search controls retain their open suggestions.
   if (!target.closest('.provider-search-container')) {
     Object.keys(showProviderDropdown.value).forEach((key) => {
       showProviderDropdown.value[key] = false
@@ -2059,7 +2301,8 @@ const handleClickOutside = (event: MouseEvent) => {
   }
 }
 
-// 打开排序弹窗
+// openSortModal loads all groups and orders a copied list by sort_order. It shows the sorting
+// dialog after success, while failures report an error and leave the dialog unopened.
 const openSortModal = async () => {
   try {
     // 获取所有分组（不分页）
@@ -2073,18 +2316,21 @@ const openSortModal = async () => {
   }
 }
 
-// 关闭排序弹窗
+// closeSortModal hides group ordering and clears its temporary sortable list.
 const closeSortModal = () => {
   showSortModal.value = false
   sortableGroups.value = []
 }
 
-// 保存排序
+// saveSortOrder persists the displayed group order as spaced numeric positions. After success
+// it closes the ordering dialog and refreshes rows and group options; failures retain the draft
+// for correction or retry.
 const saveSortOrder = async () => {
   sortSubmitting.value = true
   try {
     const updates = sortableGroups.value.map((g, index) => ({
       id: g.id,
+      // Space persisted positions by ten for the group ordering.
       sort_order: index * 10,
     }))
     await adminAPI.groups.updateSortOrder(updates)
@@ -2100,6 +2346,8 @@ const saveSortOrder = async () => {
   }
 }
 
+// Load the protocol catalog before the initial form defaults and list queries, then install
+// the document listener used by provider and column menus.
 onMounted(async () => {
   try {
     await loadProtocolCatalog()

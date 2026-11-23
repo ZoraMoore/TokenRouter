@@ -6,7 +6,19 @@ import {
   type UpdateSettingsRequest,
 } from '@/api/admin/settings'
 
+/**
+ * settings.authSourceDefaults.spec.ts checks conversion between flat settings
+ * and per-source editable defaults. Cases distinguish source-specific values,
+ * absent signup-grant flags and mutation of an existing update payload that
+ * already contains another settings field.
+ */
+
 describe('admin settings auth source defaults helpers', () => {
+  /**
+   * Flat settings contain different email and LinuxDo defaults with missing
+   * other sources. Conversion keeps each source's values together and supplies
+   * the expected defaults for absent entries.
+   */
   it('builds auth source defaults state from flat settings fields', () => {
     const state = buildAuthSourceDefaultsState({
       auth_source_default_email_balance: 9.5,
@@ -51,6 +63,11 @@ describe('admin settings auth source defaults helpers', () => {
     })
   })
 
+  /**
+   * Authentication-source settings are absent when form state is built.
+   * Signup-grant flags default false for the asserted sources, preventing
+   * missing configuration from enabling automatic grants.
+   */
   it('defaults grant-on-signup to disabled when settings are missing', () => {
     const state = buildAuthSourceDefaultsState({})
 
@@ -60,6 +77,11 @@ describe('admin settings auth source defaults helpers', () => {
     expect(state.wechat.grant_on_signup).toBe(false)
   })
 
+  /**
+   * A settings update already contains an unrelated site name before source
+   * defaults are appended. Mutation retains that field and writes each source's
+   * subscription and grant choices separately.
+   */
   it('appends auth source defaults back onto update payload', () => {
     const payload: UpdateSettingsRequest = {
       site_name: 'TokenRouter',

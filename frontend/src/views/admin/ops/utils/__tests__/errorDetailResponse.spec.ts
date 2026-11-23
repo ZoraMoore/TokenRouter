@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { OpsErrorDetail } from '@/api/admin/ops'
 import { resolvePrimaryResponseBody, resolveUpstreamPayload } from '../errorDetailResponse'
 
+// errorDetailResponse.spec.ts checks response selection from retained gateway
+// and upstream evidence using direct helper calls. Fixtures vary wrapper
+// specificity, source priority, and empty placeholders so the chosen body
+// reflects the selected request or upstream view.
+
+// makeDetail builds a complete request-error fixture with overridable response
+// evidence. Defaults provide identity and classification fields, while each test
+// replaces the specific bodies needed to exercise source selection.
 function makeDetail(overrides: Partial<OpsErrorDetail>): OpsErrorDetail {
   return {
     id: 1,
@@ -29,6 +37,9 @@ function makeDetail(overrides: Partial<OpsErrorDetail>): OpsErrorDetail {
 }
 
 describe('errorDetailResponse', () => {
+  // A request error contains a known generic gateway wrapper and a detailed
+  // upstream body. The primary response must select the upstream evidence for
+  // this recognized wrapper.
   it('prefers upstream payload for request modal when error_body is generic gateway wrapper', () => {
     const detail = makeDetail({
       error_body: JSON.stringify({
@@ -46,6 +57,9 @@ describe('errorDetailResponse', () => {
     )
   })
 
+  // A request body contains a specific authentication explanation alongside
+  // upstream evidence. The primary response must retain that client-visible body
+  // because its message is not a generic wrapper.
   it('keeps error_body for request modal when body is not generic wrapper', () => {
     const detail = makeDetail({
       error_body: JSON.stringify({
@@ -61,6 +75,9 @@ describe('errorDetailResponse', () => {
     expect(resolvePrimaryResponseBody(detail, 'request')).toBe(detail.error_body)
   })
 
+  // An upstream detail view contains both a gateway body and an upstream
+  // message. The primary response must select the upstream evidence for that
+  // view category.
   it('uses upstream payload first in upstream modal', () => {
     const detail = makeDetail({
       phase: 'upstream',
@@ -72,6 +89,9 @@ describe('errorDetailResponse', () => {
     expect(resolvePrimaryResponseBody(detail, 'upstream')).toBe('provider 503 overloaded')
   })
 
+  // A request detail has no client response body but retains an upstream
+  // message. The primary response must use the available upstream evidence as
+  // its body.
   it('falls back to upstream payload when request error_body is empty', () => {
     const detail = makeDetail({
       error_body: '',
@@ -81,6 +101,9 @@ describe('errorDetailResponse', () => {
     expect(resolvePrimaryResponseBody(detail, 'request')).toBe('dial tcp timeout')
   })
 
+  // Upstream detail, event, and message fields are progressively removed from
+  // fixtures. Selection must follow their defined priority and return the first
+  // remaining nonempty candidate.
   it('resolves upstream payload by detail -> events -> message priority', () => {
     expect(
       resolveUpstreamPayload(
@@ -113,6 +136,9 @@ describe('errorDetailResponse', () => {
     ).toBe('message payload')
   })
 
+  // Upstream fields contain serialized empty arrays, objects, or null
+  // placeholders. Each fixture must resolve to empty evidence when no later
+  // field contains useful text.
   it('treats empty JSON placeholders in upstream payload as empty', () => {
     expect(
       resolveUpstreamPayload(
@@ -145,6 +171,9 @@ describe('errorDetailResponse', () => {
     ).toBe('')
   })
 
+  // A higher-priority upstream field contains an empty serialized placeholder.
+  // Selection must continue to the later message field and return its available
+  // diagnostic content.
   it('skips placeholder candidates and falls back to the next upstream field', () => {
     expect(
       resolveUpstreamPayload(

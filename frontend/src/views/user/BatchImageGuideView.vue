@@ -1132,7 +1132,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import DataTable from '@/components/common/DataTable.vue'
+import DataTable from '@/components/common/table/DataTable.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
@@ -1160,9 +1160,31 @@ import {
   type BatchImageStatus,
   type BatchImageSubmitItem,
 } from '@/api/batchImage'
-import type { ApiKey } from '@/types'
-import type { Column } from '@/components/common/types'
+import type { ApiKey } from '@/api/keys.types'
+import type { Column } from '@/components/common/table/types'
+import {
+  createPreviewCache,
+  previewCacheKey,
+  previewCacheSupported,
+} from './batch-image/previewCache'
+import { createPreviewUrls, createThumbnailBlob } from './batch-image/previewImages'
 
+// BatchImageGuideView.vue manages batch image creation, job browsing, retry
+// details, and on-demand image previews. Eligible API keys determine model
+// discovery and authenticate each job operation. The page retains separate
+// creation and selected-detail key identities so table actions and open
+// details can resolve the credential attached to a listed job.
+//
+// Root jobs combine their visible retry children for displayed counts and
+// costs, while item records retain their source batch identifiers for
+// downloads and cache keys. Page-local modules own thumbnail encoding,
+// persistent retention, and published browser URLs. The page coordinates
+// requests, polling, draft state, and resource cleanup; asynchronous job and
+// preview completions retain the completion ordering of their individual
+// handlers.
+
+// BatchImageJobRow combines server job fields with table credential and retry
+// metadata.
 type BatchImageJobRow = Pick<
   BatchImageJob,
   | 'id'
@@ -1180,48 +1202,50 @@ type BatchImageJobRow = Pick<
   | 'created_at'
   | 'downloaded_at'
 > & {
-  api_key_id: number
-  api_key_name: string
-  child_count: number
+  // api_key_id and api_key_name identify the key used to fetch this row.
+  // Job actions resolve that identity against currently eligible keys before sending requests.
+  api_key_id: number // owning API key identifier
+  api_key_name: string // owning API key label
+  child_count: number // listed retry child count
+  // is_child is set when flattening expanded parents, allowing table rendering
+  // to indent children while stored job rows retain their server identities.
   is_child?: boolean
 }
 
+// BatchImageDetailItem attaches its source job identity and label to API
+// items.
 type BatchImageDetailItem = BatchImageItem & {
-  batch_id: string
-  source_task_name: string
+  // batch_id and source_task_name are attached from the job whose items were
+  // loaded, keeping combined parent and retry details attributable to their source.
+  batch_id: string // owning job identifier
+  source_task_name: string // localized source task label
 }
 
+// PromptRow holds one queued prompt and its prepared submission attachments.
 type PromptRow = {
-  localId: string
+  localId: string // local rendering row identity
+  // custom_id is sanitized and deduplicated again during payload construction,
+  // giving the collected submission rows normalized, unique identifiers within one batch.
   custom_id: string
-  prompt: string
+  prompt: string // complete user prompt text
+  // output_count is normalized when the row is added and when submission
+  // items are built, limiting each prompt's requested repetitions to one through four.
   output_count: number
+  // reference_images retains API attachments copied from the editor when a row
+  // is added, independently of the editor drafts cleared immediately after insertion.
   reference_images: BatchImageReferenceImage[]
 }
 
+// ReferenceImageDraft adds browser file metadata to a prepared API reference
+// image.
 type ReferenceImageDraft = BatchImageReferenceImage & {
-  name: string
-  size: number
+  name: string // uploaded browser file name
+  size: number // bytes
 }
 
-type PreviewCacheRecord = {
-  key: string
-  blob: Blob
-  size: number
-  createdAt: number
-  lastAccessedAt: number
-}
-
-type PreviewImageSource = ImageBitmap | HTMLImageElement
-
+// Terminal statuses control polling and available job actions, while output
+// and page size limits constrain the creation and list controls.
 const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled', 'output_deleted'])
-const PREVIEW_CACHE_DB_NAME = 'tokenrouter-batch-image-preview-cache'
-const PREVIEW_CACHE_STORE_NAME = 'thumbnails'
-const PREVIEW_THUMBNAIL_MAX_EDGE = 360
-const PREVIEW_THUMBNAIL_QUALITY = 0.72
-const PREVIEW_CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000
-const PREVIEW_CACHE_MAX_ENTRIES = 120
-const PREVIEW_CACHE_MAX_BYTES = 48 * 1024 * 1024
 const BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM = 4
 const BATCH_IMAGE_MAX_OUTPUTS_PER_JOB = 200
 const outputCountOptions = Array.from(
@@ -1238,10 +1262,14 @@ const batchPageSizeOptions: SelectOption[] = [20, 50, 100].map((size) => ({
   label: String(size),
 }))
 
+// Shared app, clipboard, balance, and translation services supply page
+// notifications, localized display values, and browser copy operations.
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 const { formatBalanceAmount } = useBalanceDisplay()
 const { t, locale } = useI18n()
+// Localized output options, table columns, and status filters recompute their
+// display labels when the interface language changes.
 const outputCountSelectOptions = computed<SelectOption[]>(() =>
   outputCountOptions.map((count) => ({
     value: count,
@@ -1304,26 +1332,38 @@ const downloadFilterOptions = computed<SelectOption[]>(() => [
   { value: 'false', label: t('batchImage.filters.notDownloaded') },
 ])
 
+// Creation fields retain the selected credential and model across dialog
+// resets, while task and output format values belong to the submitted draft.
 const form = reactive({
-  apiKeyId: 0,
-  taskName: '',
-  model: '',
-  responseMimeType: 'image/png',
+  // apiKeyId selects model discovery and submission credentials, while model
+  // is cleared before each catalog request and filled from its first valid result.
+  apiKeyId: 0, // selected API key identifier
+  taskName: '', // optional submitted task label
+  model: '', // selected catalog model identifier
+  responseMimeType: 'image/png', // requested output MIME type
 })
 
+// List filters apply independently of the creation form and become query
+// options or eligible key selections when the list reloads.
 const filters = reactive({
-  taskName: '',
-  apiKeyId: '',
-  status: '',
-  downloaded: '',
+  taskName: '', // task name search text
+  apiKeyId: '', // optional API key filter
+  status: '', // optional server status filter
+  downloaded: '', // optional download state filter
 })
 
+// Pagination combines a local page number and saved page size with the server
+// indication that another page exists.
 const pagination = reactive({
-  page: 1,
+  page: 1, // one-based visible page number
+  // page_size starts from the shared preference capped to this endpoint's
+  // limit, and later selection changes persist the normalized preference for other tables.
   page_size: Math.min(getPersistedPageSize(20), 100),
-  has_more: false,
+  has_more: false, // another server page exists
 })
 
+// Loaded credentials and operation flags belong to this page instance and
+// drive loading indicators, row action availability, and request suppression.
 const apiKeys = ref<ApiKey[]>([])
 const loadingKeys = ref(false)
 const loadingJobs = ref(false)
@@ -1338,41 +1378,67 @@ const bulkDeleting = ref(false)
 const deletingBatchId = ref('')
 const loadingItems = ref(false)
 const loadingModels = ref(false)
+// Dialog visibility and selected detail state drive page overlays, while
+// selectedBatchApiKeyId retains the credential attached to the opened job.
 const showCreateModal = ref(false)
 const showGuideModal = ref(false)
 const currentJob = ref<BatchImageJob | null>(null)
 const selectedBatchId = ref('')
 const selectedBatchApiKeyId = ref(0)
+// Detail items and listed jobs retain server identities; selection and parent
+// expansion sets determine bulk actions and visible child rows.
 const items = ref<BatchImageDetailItem[]>([])
 const batchJobs = ref<BatchImageJobRow[]>([])
 const selectedJobIds = ref(new Set<string>())
 const expandedParentIds = ref(new Set<string>())
+// Prompt rows hold committed creation entries, while the adjacent editor
+// fields hold the next prompt and its reference attachments.
 const promptRows = ref<PromptRow[]>([])
 const promptDraft = ref('')
 const customIdDraft = ref('')
 const outputCountDraft = ref(1)
 const referenceImageDrafts = ref<ReferenceImageDraft[]>([])
-const itemPreviewUrls = reactive<Record<string, string>>({})
+// Preview URL resources and cache operations are page-local instances;
+// template URLs share the resource collection, and storage persists across
+// page visits.
+const previewUrls = createPreviewUrls()
+const itemPreviewUrls = previewUrls.urls
+const { getCachedPreviewBlob, putCachedPreviewBlob, cleanupPreviewCache } = createPreviewCache()
+// Preview loading and error sets use encoded batch item identities, while
+// previewImageItem controls which available image opens in the modal.
 const previewLoadingIds = ref(new Set<string>())
 const previewErrorIds = ref(new Set<string>())
 const previewImageItem = ref<BatchImageItem | null>(null)
-const availableBatchImageModels = ref<Array<{ value: string; label: string }>>([])
+// The current model catalog and load error follow the selected creation key,
+// and row menu state controls one floating action menu.
+const availableBatchImageModels = ref<
+  Array<{
+    value: string // requested model identifier
+    label: string // displayed model identifier
+  }>
+>([])
 const modelLoadError = ref('')
 const openMoreJobId = ref('')
 const moreMenuStyle = ref<Record<string, string>>({})
+// The prompt popover combines visibility, displayed text, and viewport
+// position for the currently active table prompt trigger.
 const promptPopover = reactive({
-  visible: false,
-  text: '',
-  style: {} as Record<string, string>,
+  visible: false, // prompt popover display state
+  text: '', // complete displayed prompt text
+  style: {} as Record<string, string>, // fixed viewport position styles
 })
+// Model request generations reject stale catalog responses; interval and
+// popover handles retain resources until their owning cleanup operation runs.
 let modelRequestSeq = 0
 let pollTimer: ReturnType<typeof setInterval> | null = null
-let previewCacheDBPromise: Promise<IDBDatabase | null> | null = null
 let previewCacheCleanupTimer: ReturnType<typeof setInterval> | null = null
 let promptPopoverCloseTimer: ReturnType<typeof setTimeout> | null = null
 let promptPopoverOpenTimer: ReturnType<typeof setTimeout> | null = null
 let activePromptPopoverTarget: HTMLElement | null = null
 
+// Batch-capable keys require active status and the image_batches group
+// protocol, and option lists expose those eligible credentials to page
+// controls.
 const geminiApiKeys = computed(() =>
   apiKeys.value.filter(
     (key) =>
@@ -1394,6 +1460,8 @@ const createApiKeyOptions = computed<SelectOption[]>(() => [
   })),
 ])
 
+// Model selector options display a disabled loading or empty entry until the
+// selected key has returned a usable catalog.
 const createModelOptions = computed<SelectOption[]>(() => {
   if (loadingModels.value) {
     return [{ value: '', label: batchImageText('loadingModels'), disabled: true }]
@@ -1404,6 +1472,9 @@ const createModelOptions = computed<SelectOption[]>(() => {
   return availableBatchImageModels.value
 })
 
+// Creation and list key selections resolve independently against eligible
+// credentials, keeping list filtering separate from the key used for new
+// submissions.
 const selectedApiKey = computed(
   () => geminiApiKeys.value.find((key) => key.id === Number(form.apiKeyId)) || null,
 )
@@ -1414,6 +1485,8 @@ const filteredApiKeys = computed(() => {
   return geminiApiKeys.value.filter((key) => key.id === selectedFilterID)
 })
 
+// The key filter includes an unrestricted option and names each eligible
+// credential for selecting one key's job list.
 const apiKeyFilterOptions = computed<SelectOption[]>(() => [
   { value: '', label: t('batchImage.filters.allApiKeys') },
   ...geminiApiKeys.value.map((key) => ({
@@ -1422,10 +1495,14 @@ const apiKeyFilterOptions = computed<SelectOption[]>(() => [
   })),
 ])
 
+// Selected rows resolve stored identifiers against the loaded jobs, so bulk
+// operations use the current server metadata for each selected job.
 const selectedRows = computed(() =>
   batchJobs.value.filter((job) => selectedJobIds.value.has(job.id)),
 )
 
+// Retry children are grouped by their root parent and sorted oldest first;
+// expanded parents flatten these groups into the visible table rows.
 const childrenByParent = computed(() => {
   const groups = new Map<string, BatchImageJobRow[]>()
   for (const job of batchJobs.value) {
@@ -1456,6 +1533,9 @@ const visibleBatchJobs = computed(() => {
   return rows
 })
 
+// Bulk download candidates and checkbox states derive from the currently
+// selected and visible rows, respecting job eligibility and collapsed parent
+// groups.
 const selectedDownloadableRows = computed(() =>
   selectedRows.value.filter((job) => canDownload(job)),
 )
@@ -1472,12 +1552,17 @@ const someVisibleSelected = computed(
     !allVisibleSelected.value,
 )
 
+// The enlarged image modal resolves its current item through the same encoded
+// identity used by thumbnail storage and resource ownership.
 const previewImageUrl = computed(() => {
   const item = previewImageItem.value
   if (!item) return ''
   return itemPreviewUrls[itemPreviewKey(item)] || ''
 })
 
+// Successful child items contribute their source custom identifiers to
+// recovery display, allowing failed root entries to be marked as recovered by
+// retries.
 const recoveredOriginalCustomIds = computed(() => {
   const rootBatchId = detailRootBatchId()
   if (!rootBatchId) return new Set<string>()
@@ -1490,11 +1575,15 @@ const recoveredOriginalCustomIds = computed(() => {
   return ids
 })
 
+// The open detail uses the same root and child count aggregation as table
+// rows, keeping displayed costs and retry outcomes consistent.
 const currentDisplayJob = computed(() => {
   if (!currentJob.value) return null
   return displayJob(currentJob.value)
 })
 
+// Agent instructions prefer the configured API endpoint, then browser origin,
+// and finally a localized placeholder when rendered without a browser.
 const endpointBase = computed(() => {
   const configured = appStore.apiBaseUrl?.trim()
   if (configured) return configured.replace(/\/+$/, '')
@@ -1502,12 +1591,17 @@ const endpointBase = computed(() => {
   return isZhLocale() ? '<你的 TokenRouter API 端点>' : '<Your TokenRouter API endpoint>'
 })
 
+// Creation validation derives attachment limits from the selected model and
+// sums normalized repetition counts across all committed prompt rows.
 const selectedModelReferenceLimit = computed(() => referenceImageLimitForModel(form.model))
 
 const estimatedOutputCount = computed(() =>
   promptRows.value.reduce((sum, row) => sum + normalizeOutputCount(row.output_count), 0),
 )
 
+// Submission items sanitize and deduplicate custom identifiers in row order,
+// omit default repetition counts, and retain each row's prepared reference
+// attachments.
 const parsedItems = computed<BatchImageSubmitItem[]>(() => {
   const used = new Set<string>()
   return promptRows.value
@@ -1530,14 +1624,20 @@ const parsedItems = computed<BatchImageSubmitItem[]>(() => {
     .filter((item) => item.prompt)
 })
 
+// referenceImageLimitForModel returns the supported attachment count for the
+// selected model name. Pro image models accept fourteen references, flash
+// image models accept three, and unrecognized names disable reference
+// attachments in the form.
 function referenceImageLimitForModel(model: string) {
   const normalized = String(model || '').toLowerCase()
+  // Recognized image families define the editor's permitted attachment counts.
   if (normalized.includes('pro-image')) return 14
   if (normalized.includes('flash-image')) return 3
   return 0
 }
 
-// 下载的操作说明按界面语言生成，接口字段保持机器可读格式。
+// Agent instructions select the active interface language while keeping
+// endpoint paths, request fields, and example payloads suitable for copying.
 const agentInstruction = computed(() =>
   !isZhLocale()
     ? `---
@@ -1661,11 +1761,22 @@ API 调用规范：
 - 图片预览按需加载；不要为了查看列表自动批量加载图片内容。`,
 )
 
+// joinEndpointPath joins an endpoint and route with one separating slash.
 function joinEndpointPath(base: string, path: string): string {
   return `${base.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`
 }
 
+// uniqueCustomID sanitizes an item identifier and reserves a unique value in
+// the supplied set. Empty sanitized names use the one-based padded item index,
+// and collisions append increasing numeric suffixes beginning at two.
+//
+// Callers share the set across rows in submission order because different
+// user labels can normalize to the same base. Each result is registered before
+// returning, including suffixed values that might collide with a later row's
+// requested label. The row's rendering identity remains independent.
 function uniqueCustomID(raw: string, used: Set<string>, index: number): string {
+  // Normalization can collapse distinct user labels to the same value; reserve
+  // each chosen suffix in this batch so later rows cannot reuse it.
   const base =
     raw.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') ||
     `img_${String(index + 1).padStart(3, '0')}`
@@ -1679,12 +1790,24 @@ function uniqueCustomID(raw: string, used: Set<string>, index: number): string {
   return candidate
 }
 
+// normalizeOutputCount converts a draft repetition count into an integer
+// between one and four. Empty and nonfinite values select one, and finite
+// values are floored before applying the form's permitted range.
 function normalizeOutputCount(value: unknown): number {
+  // Fractional repetitions become whole image counts before enforcing limits.
   const parsed = Math.floor(Number(value || 1))
   if (!Number.isFinite(parsed)) return 1
   return Math.min(BATCH_IMAGE_MAX_OUTPUTS_PER_ITEM, Math.max(1, parsed))
 }
 
+// addPromptRow commits the current prompt editor into the page's submission
+// rows. Empty prompts do nothing; accepted rows receive a unique custom
+// identifier and normalized repetition count before editor fields are cleared.
+//
+// Reference attachments are copied without their browser filename and size
+// display fields, retaining the API payload attached to this prompt. The row
+// keeps a separate local identity for rendering, so removing rows does not
+// require using the submitted custom identifier as the component key.
 function addPromptRow() {
   const prompt = promptDraft.value.trim()
   if (!prompt) return
@@ -1713,16 +1836,28 @@ function addPromptRow() {
   referenceImageDrafts.value = []
 }
 
+// removePromptRow removes the prompt row at the supplied editor index.
 function removePromptRow(index: number) {
   promptRows.value = promptRows.value.filter((_, currentIndex) => currentIndex !== index)
 }
 
+// removeReferenceImageDraft removes the reference attachment at the supplied
+// draft index.
 function removeReferenceImageDraft(index: number) {
   referenceImageDrafts.value = referenceImageDrafts.value.filter(
     (_, currentIndex) => currentIndex !== index,
   )
 }
 
+// handleReferenceImageFiles reads supported uploaded images into the current
+// prompt's reference drafts. The selected model limits accepted slots before
+// MIME type and ten MiB checks; rejected files produce a localized error and
+// remaining accepted files continue.
+//
+// The file input is cleared immediately so users can select the same file
+// again. Reads run sequentially and append their completed drafts together,
+// retaining each filename and byte size for display alongside the API
+// attachment bytes.
 async function handleReferenceImageFiles(event: Event) {
   const input = event.target as HTMLInputElement
   const files = Array.from(input.files || [])
@@ -1738,6 +1873,8 @@ async function handleReferenceImageFiles(event: Event) {
     appStore.showError(t('batchImage.create.refLimitReached', { limit }))
     return
   }
+  // Reserve the model's remaining attachment slots before reading image bytes,
+  // so excess selections never enter this prompt's encoded reference payload.
   const accepted = files.slice(0, slots)
   if (accepted.length < files.length) {
     appStore.showError(t('batchImage.create.refLimitExceededIgnored', { limit }))
@@ -1748,6 +1885,7 @@ async function handleReferenceImageFiles(event: Event) {
       appStore.showError(t('batchImage.create.refFormatUnsupported'))
       continue
     }
+    // Reject oversized attachments before allocating their base64 representation.
     if (file.size > 10 * 1024 * 1024) {
       appStore.showError(t('batchImage.create.refFileTooLarge', { name: file.name }))
       continue
@@ -1765,12 +1903,17 @@ async function handleReferenceImageFiles(event: Event) {
   referenceImageDrafts.value = [...referenceImageDrafts.value, ...next]
 }
 
+// readFileAsBase64 reads a selected file and returns its encoded payload
+// without a data URL prefix. FileReader errors reject the promise, and a
+// result without a comma is returned directly as text.
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onerror = () => reject(reader.error || new Error('Failed to read file'))
     reader.onload = () => {
       const result = String(reader.result || '')
+      // The API accepts raw base64 bytes, so strip FileReader's data URL
+      // header while retaining results that already contain an unprefixed payload.
       resolve(result.includes(',') ? result.slice(result.indexOf(',') + 1) : result)
     }
     reader.readAsDataURL(file)
@@ -1779,6 +1922,10 @@ function readFileAsBase64(file: File): Promise<string> {
 
 useLocaleRefresh(loadApiKeys)
 
+// loadApiKeys loads the first hundred active keys and reconciles the page's
+// selected creation key. It selects the first batch-capable key when the
+// existing choice is unavailable, clears invalid key filters, and reports API
+// failures through the page notification store.
 async function loadApiKeys() {
   loadingKeys.value = true
   try {
@@ -1788,6 +1935,8 @@ async function loadApiKeys() {
       sort_order: 'desc',
     })
     apiKeys.value = response.items || []
+    // A removed or newly ineligible selection needs a usable creation key;
+    // choose the first eligible result in the API's existing response order.
     if (!selectedApiKey.value && geminiApiKeys.value.length > 0) {
       form.apiKeyId = geminiApiKeys.value[0].id
     }
@@ -1808,8 +1957,20 @@ async function loadApiKeys() {
   }
 }
 
+// loadAvailableModels loads batch image models for the currently selected
+// creation key. Each invocation clears the prior model selection and advances
+// a request sequence before reading the catalog, including invocations with no
+// available key.
+//
+// Only the newest sequence publishes catalog results, an error message, or the
+// final loading state. Returned identifiers are trimmed and deduplicated in
+// server order, then the first surviving identifier becomes the form
+// selection. Sequence checks apply to model loading independently of job and
+// thumbnail requests.
 async function loadAvailableModels() {
   const key = selectedApiKey.value
+  // Advance before the empty-key return so changing to no credential also
+  // invalidates a catalog request still completing for the previous selection.
   const requestID = ++modelRequestSeq
   modelLoadError.value = ''
   availableBatchImageModels.value = []
@@ -1819,6 +1980,8 @@ async function loadAvailableModels() {
   loadingModels.value = true
   try {
     const result = await listBatchImageModels(key.key)
+    // A newer key selection owns the catalog; discard this completion before
+    // it can replace either the model options or the newer request's error.
     if (requestID !== modelRequestSeq) return
     const seen = new Set<string>()
     availableBatchImageModels.value = (result.data || [])
@@ -1831,26 +1994,39 @@ async function loadAvailableModels() {
       .map((model) => ({ value: model, label: model }))
     form.model = availableBatchImageModels.value[0]?.value || ''
   } catch (error: any) {
+    // A newer key selection owns the catalog; discard this completion before
+    // it can replace either the model options or the newer request's error.
     if (requestID !== modelRequestSeq) return
     modelLoadError.value = batchImageErrorMessage(error, batchImageText('loadModelsFailed'))
   } finally {
+    // Only the current catalog request may clear its loading indicator; an
+    // older completion must leave the newer request's pending state visible.
     if (requestID === modelRequestSeq) {
       loadingModels.value = false
     }
   }
 }
 
+// refreshPage refreshes usable keys before requesting the filtered job list.
+// Key refresh handles its own errors, so job loading still runs using
+// whichever eligible keys remain available in page state.
 async function refreshPage() {
   await loadApiKeys()
   await loadBatchJobs()
 }
 
+// applyFilters restarts the job list at its first page and clears row
+// selection. Loading proceeds asynchronously using the current filters, so
+// callers can update several filter fields before invoking this operation.
 function applyFilters() {
   pagination.page = 1
   selectedJobIds.value = new Set()
   void loadBatchJobs()
 }
 
+// resetFilters clears all job list filters and reloads the first page. The
+// selected creation key and draft prompts remain independent of these list
+// controls and are retained by the page.
 function resetFilters() {
   filters.taskName = ''
   filters.apiKeyId = ''
@@ -1859,6 +2035,9 @@ function resetFilters() {
   applyFilters()
 }
 
+// listOptions builds list query options from pagination and the current
+// filters. Page numbers become offset cursor strings, blank optional filters
+// are omitted, and task names are trimmed before transmission.
 function listOptions(): BatchImageJobsListOptions {
   const options: BatchImageJobsListOptions = {
     limit: pagination.page_size,
@@ -1870,6 +2049,9 @@ function listOptions(): BatchImageJobsListOptions {
   return options
 }
 
+// toJobRow copies an API job into the table's display and credential metadata.
+// Missing task names use the creation timestamp, and the optional key defaults
+// to the page's selected creation key.
 function toJobRow(job: BatchImageJob, key = selectedApiKey.value): BatchImageJobRow {
   return {
     id: job.id,
@@ -1892,6 +2074,8 @@ function toJobRow(job: BatchImageJob, key = selectedApiKey.value): BatchImageJob
   }
 }
 
+// applyChildCounts returns job rows annotated with their visible retry child
+// counts.
 function applyChildCounts(rows: BatchImageJobRow[]) {
   const counts = new Map<string, number>()
   for (const row of rows) {
@@ -1901,6 +2085,15 @@ function applyChildCounts(rows: BatchImageJobRow[]) {
   return rows.map((row) => ({ ...row, child_count: counts.get(row.id) || 0 }))
 }
 
+// displayJob combines a root job with its listed retry children for table and
+// detail display. Child rows pass through unchanged, and roots without listed
+// children retain their server fields.
+//
+// Successful outputs are capped at the root item count, with remaining items
+// displayed as failures. Estimates, holds, and known actual costs include the
+// children; unknown child costs keep an unknown root cost unresolved. A
+// terminal root whose aggregate failures reach zero displays as completed,
+// while retry operations retain each stored job's identity.
 function displayJob<
   T extends Pick<
     BatchImageJob,
@@ -1924,8 +2117,12 @@ function displayJob<
   const childHold = children.reduce((sum, child) => sum + child.hold_amount, 0)
   const childActual = children.reduce((sum, child) => sum + (child.actual_cost || 0), 0)
   const childActualReady = children.every((child) => child.actual_cost !== null)
+  // Retry successes describe recovery of root items, so cap the combined
+  // count at the root total before calculating outstanding failures and displayed status.
   const successCount = Math.min(job.item_count, job.success_count + childSuccess)
   const failCount = Math.max(0, job.item_count - successCount)
+  // Unknown root settlement can display child totals only when every child
+  // has settled; an existing root amount accumulates the child amounts already known.
   const actualCost =
     job.actual_cost === null
       ? childActualReady
@@ -1944,10 +2141,12 @@ function displayJob<
   }
 }
 
+// hasChildJobs reports whether the loaded list contains children for this job.
 function hasChildJobs(batchId: string) {
   return (childrenByParent.value.get(batchId) || []).length > 0
 }
 
+// toggleChildRows toggles the expanded state of one parent job row.
 function toggleChildRows(batchId: string) {
   const next = new Set(expandedParentIds.value)
   if (next.has(batchId)) next.delete(batchId)
@@ -1955,10 +2154,14 @@ function toggleChildRows(batchId: string) {
   expandedParentIds.value = next
 }
 
+// closeMoreMenu clears the identity of the currently open row menu.
 function closeMoreMenu() {
   openMoreJobId.value = ''
 }
 
+// toggleMoreMenu opens the selected row's action menu beside its button.
+// Selecting the already open row closes it; other rows require a measurable
+// trigger and clamp the floating position to the viewport.
 function toggleMoreMenu(job: BatchImageJobRow, event: MouseEvent) {
   if (openMoreJobId.value === job.id) {
     closeMoreMenu()
@@ -1967,6 +2170,7 @@ function toggleMoreMenu(job: BatchImageJobRow, event: MouseEvent) {
   const trigger = event.currentTarget as HTMLElement | null
   const rect = trigger?.getBoundingClientRect()
   if (!rect) return
+  // Reserve room for both menu actions within the viewport.
   const menuWidth = 176
   const margin = 8
   const left = Math.max(
@@ -1981,18 +2185,31 @@ function toggleMoreMenu(job: BatchImageJobRow, event: MouseEvent) {
   openMoreJobId.value = job.id
 }
 
+// cancelPromptPopoverClose cancels the scheduled prompt popover dismissal and
+// clears its timer handle. Calling it when no dismissal is pending does
+// nothing, allowing pointer entry and immediate opening to share cleanup.
 function cancelPromptPopoverClose() {
   if (!promptPopoverCloseTimer) return
+  // Clearing the retained handle prevents a previous pointer-leave timer from
+  // dismissing content after the user has moved into the current popover.
   clearTimeout(promptPopoverCloseTimer)
   promptPopoverCloseTimer = null
 }
 
+// cancelPromptPopoverOpen cancels the scheduled prompt popover opening and
+// clears its timer handle. Calling it when no opening is pending does nothing,
+// allowing focus changes and detail cleanup to share cancellation.
 function cancelPromptPopoverOpen() {
   if (!promptPopoverOpenTimer) return
+  // Cancel the earlier hover delay before changing targets or closing details,
+  // so that timer cannot display a prompt after ownership has moved.
   clearTimeout(promptPopoverOpenTimer)
   promptPopoverOpenTimer = null
 }
 
+// closePromptPopover cancels pending popover timers and clears the displayed
+// prompt content. It also removes the active trigger identity so delayed hover
+// callbacks cannot reopen a popover for the dismissed target.
 function closePromptPopover() {
   cancelPromptPopoverOpen()
   cancelPromptPopoverClose()
@@ -2002,14 +2219,28 @@ function closePromptPopover() {
   activePromptPopoverTarget = null
 }
 
+// schedulePromptPopoverClose schedules popover dismissal after the pointer
+// leaves its active area. Existing opening and closing timers are cancelled
+// first, letting entry into the floating content cancel this pending
+// dismissal.
 function schedulePromptPopoverClose() {
   cancelPromptPopoverOpen()
   cancelPromptPopoverClose()
+  // Delay dismissal briefly to permit crossing from the row trigger into
+  // the floating content, where pointer entry can cancel this pending timer.
   promptPopoverCloseTimer = setTimeout(() => {
     closePromptPopover()
   }, 180)
 }
 
+// schedulePromptPopoverOpen schedules a prompt popover after a sustained hover
+// over a usable trigger. Blank prompts and placeholder dashes do not open a
+// popover; scheduling replaces pending open and close timers.
+//
+// The callback captures the trigger and text, then verifies that the trigger
+// is still the active target and remains attached to the document. These
+// checks prevent a delayed hover callback from opening content after row
+// replacement or a newer trigger takes ownership.
 function schedulePromptPopoverOpen(event: MouseEvent | PointerEvent, text: string) {
   const target = event.currentTarget as HTMLElement | null
   if (!target) return
@@ -2018,12 +2249,17 @@ function schedulePromptPopoverOpen(event: MouseEvent | PointerEvent, text: strin
   activePromptPopoverTarget = target
   cancelPromptPopoverOpen()
   cancelPromptPopoverClose()
+  // Delay hover opening to reduce accidental popovers while moving through
+  // rows, then verify the captured trigger still owns this request and exists.
   promptPopoverOpenTimer = setTimeout(() => {
     if (activePromptPopoverTarget !== target || !document.body.contains(target)) return
     openPromptPopover(target, value)
   }, 520)
 }
 
+// showPromptPopover opens usable prompt text immediately for the event's
+// current target. It cancels both delayed hover timers first and ignores blank
+// values, placeholder dashes, and events without a usable target.
 function showPromptPopover(event: MouseEvent | FocusEvent, text: string) {
   const value = String(text || '').trim()
   if (!value || value === '-') return
@@ -2035,9 +2271,14 @@ function showPromptPopover(event: MouseEvent | FocusEvent, text: string) {
   openPromptPopover(target, value)
 }
 
+// openPromptPopover positions and displays prompt text near its current
+// trigger element. The width and horizontal position are constrained by the
+// viewport, and a fixed height estimate chooses placement above when space
+// below is insufficient.
 function openPromptPopover(target: HTMLElement, value: string) {
   const rect = target.getBoundingClientRect()
   if (!rect) return
+  // Position estimates constrain the floating prompt to the current viewport.
   const viewportWidth = window.innerWidth || 1280
   const viewportHeight = window.innerHeight || 720
   const width = Math.min(440, Math.max(320, viewportWidth - 32))
@@ -2057,11 +2298,21 @@ function openPromptPopover(target: HTMLElement, value: string) {
   promptPopover.visible = true
 }
 
+// copyPromptPopover copies the visible prompt text with a localized success
+// message.
 function copyPromptPopover() {
   if (!promptPopover.text) return
   void copyToClipboard(promptPopover.text, t('batchImage.promptPopover.copied'))
 }
 
+// loadBatchJobs loads jobs for all keys admitted by the current key filter.
+// Responses are combined, sorted newest first, and truncated to the selected
+// page size before retry child counts and visible selections are reconciled.
+//
+// Each key receives the same offset cursor and filter options, and any
+// response indicating more rows enables the next page. A failed request leaves
+// the previously displayed jobs intact and reports an error. Calls share page
+// state and publish on completion without a request generation guard.
 async function loadBatchJobs() {
   const keys = filteredApiKeys.value
   if (!keys.length) {
@@ -2082,6 +2333,8 @@ async function loadBatchJobs() {
         }
       }),
     )
+    // Combine independently fetched key pages before sorting and truncating,
+    // then derive child counts from the rows that remain visible in this page.
     batchJobs.value = applyChildCounts(
       results
         .flatMap((result) => result.rows)
@@ -2089,6 +2342,8 @@ async function loadBatchJobs() {
         .slice(0, pagination.page_size),
     )
     pagination.has_more = results.some((result) => result.hasMore)
+    // Retain selections only for currently visible rows after refreshing, so
+    // bulk actions cannot include jobs omitted by filtering or collapsed retry groups.
     selectedJobIds.value = new Set(
       [...selectedJobIds.value].filter((id) => visibleBatchJobs.value.some((job) => job.id === id)),
     )
@@ -2099,6 +2354,9 @@ async function loadBatchJobs() {
   }
 }
 
+// upsertJob updates a listed job or prepends a newly observed job. Existing
+// child display markers survive replacement, while inserted rows are capped to
+// the page size before child counts are recalculated.
 function upsertJob(job: BatchImageJob) {
   const next = toJobRow(job)
   const index = batchJobs.value.findIndex((item) => item.id === job.id)
@@ -2111,6 +2369,9 @@ function upsertJob(job: BatchImageJob) {
   batchJobs.value = applyChildCounts([next, ...batchJobs.value].slice(0, pagination.page_size))
 }
 
+// handlePageChange loads a different positive page and clears selected job
+// identities. Repeating the current page or requesting a number below one does
+// nothing, keeping list navigation tied to valid page changes.
 function handlePageChange(page: number) {
   if (page < 1 || page === pagination.page) return
   pagination.page = page
@@ -2118,16 +2379,25 @@ function handlePageChange(page: number) {
   void loadBatchJobs()
 }
 
+// handlePageSizeChange stores a normalized page size and reloads from the
+// first page. Null and boolean inputs are ignored; numeric sizes are
+// constrained to one through one hundred and row selections are cleared.
 function handlePageSizeChange(value: string | number | boolean | null) {
   if (value === null || typeof value === 'boolean') return
+  // Normalize selection values to this endpoint's permitted page sizes.
   const nextSize = Math.min(Math.max(Number(value) || 20, 1), 100)
   pagination.page_size = nextSize
   pagination.page = 1
+  // Persist the normalized preference before reloading rows so this page
+  // and subsequent tables share the size the user actually selected.
   setPersistedPageSize(nextSize)
   selectedJobIds.value = new Set()
   void loadBatchJobs()
 }
 
+// openCreateModal opens the creation dialog and starts loading keys when none
+// are available. Existing key state and draft fields remain available,
+// allowing a previously opened form to retain its selected model.
 function openCreateModal() {
   showCreateModal.value = true
   if (!apiKeys.value.length) {
@@ -2135,12 +2405,18 @@ function openCreateModal() {
   }
 }
 
+// closeCreateModal closes the creation dialog and clears its draft when
+// submission is idle. An in-flight submission keeps the dialog state intact
+// until the submission handler publishes its result or error.
 function closeCreateModal() {
   if (submitting.value) return
   showCreateModal.value = false
   resetCreateDraft()
 }
 
+// resetCreateDraft clears task and prompt editor drafts while retaining key
+// and model selections. The response MIME type returns to PNG, and all queued
+// prompts and reference image attachments are removed.
 function resetCreateDraft() {
   form.taskName = ''
   form.responseMimeType = 'image/png'
@@ -2151,6 +2427,10 @@ function resetCreateDraft() {
   referenceImageDrafts.value = []
 }
 
+// closeDetail clears the selected job, item rows, and current thumbnail
+// resources. Popover timers and preview state are released through the page
+// cleanup operations; independently pending requests retain their existing
+// completion behavior.
 function closeDetail() {
   closePromptPopover()
   currentJob.value = null
@@ -2160,6 +2440,9 @@ function closeDetail() {
   clearItemPreviews()
 }
 
+// keyForSelectedBatch resolves the retained detail key before the current
+// creation key. If the retained key is no longer eligible, the page uses its
+// selected creation key, which may itself be null.
 function keyForSelectedBatch(): ApiKey | null {
   if (selectedBatchApiKeyId.value) {
     const key = geminiApiKeys.value.find((item) => item.id === selectedBatchApiKeyId.value)
@@ -2168,6 +2451,9 @@ function keyForSelectedBatch(): ApiKey | null {
   return selectedApiKey.value
 }
 
+// requireApiKey returns the selected creation key or reports that a key is
+// required. Callers stop their operation on null so API calls are not made
+// with an absent credential.
 function requireApiKey(): ApiKey | null {
   if (!selectedApiKey.value) {
     appStore.showError(batchImageText('selectApiKey'))
@@ -2176,6 +2462,9 @@ function requireApiKey(): ApiKey | null {
   return selectedApiKey.value
 }
 
+// validateForm reports the first creation error and returns whether submission
+// may proceed. Validation requires a key, model, prompt rows, permitted total
+// output count, and reference counts supported by the selected model.
 function validateForm(): boolean {
   if (!requireApiKey()) return false
   if (!form.model) {
@@ -2202,6 +2491,14 @@ function validateForm(): boolean {
   return true
 }
 
+// submitJob submits validated prompt rows and opens the returned job as the
+// selected detail. A nonempty editor prompt is first committed into the row
+// list, and the submitting flag prevents overlapping form submissions.
+//
+// The request uses the selected key, current output parameters, and a
+// generated idempotency key. Success records the returned job and credential
+// identity before clearing the creation draft, loading its items, and starting
+// polling. Failure keeps the draft available and reports the server error.
 async function submitJob() {
   if (submitting.value) return
   if (promptDraft.value.trim()) addPromptRow()
@@ -2221,6 +2518,8 @@ async function submitJob() {
       },
       `tokenrouter-ui-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
     )
+    // Publish the returned job and its credential before loading details,
+    // because those requests resolve their batch and key from selected page state.
     currentJob.value = job
     selectedBatchId.value = job.id
     selectedBatchApiKeyId.value = key.id
@@ -2238,6 +2537,9 @@ async function submitJob() {
   }
 }
 
+// refreshSelected fetches the selected job with its retained detail key and
+// updates its listed row. Terminal responses stop polling, and failures report
+// an error while retaining the currently displayed job state.
 async function refreshSelected() {
   if (!selectedBatchId.value) return
   const key = keyForSelectedBatch() || requireApiKey()
@@ -2255,10 +2557,17 @@ async function refreshSelected() {
   }
 }
 
+// refreshDetail refreshes the selected job metadata and its item list
+// concurrently. Each operation owns its own loading indicator and error
+// reporting, so one failure does not discard the other operation's result.
 async function refreshDetail() {
   await Promise.all([refreshSelected(), loadItems()])
 }
 
+// selectJob opens a listed batch and starts metadata and item requests. A
+// still-eligible row key becomes both the creation selection and retained
+// detail credential; otherwise detail credential lookup follows the current
+// selection.
 function selectJob(batchId: string) {
   const row = batchJobs.value.find((job) => job.id === batchId)
   if (row?.api_key_id && geminiApiKeys.value.some((key) => key.id === row.api_key_id)) {
@@ -2274,8 +2583,14 @@ function selectJob(batchId: string) {
   void loadItems()
 }
 
+// startPolling replaces the current polling interval with an eight second
+// metadata refresh. Each tick stops when the selected job is absent or
+// terminal, while active jobs reuse refreshSelected for requests and error
+// reporting.
 function startPolling() {
   stopPolling()
+  // Replacing the interval keeps one scheduled polling source for this page;
+  // the request handler independently stops it when a terminal response arrives.
   pollTimer = setInterval(() => {
     if (!currentJob.value || TERMINAL_STATUSES.has(currentJob.value.status)) {
       stopPolling()
@@ -2285,30 +2600,46 @@ function startPolling() {
   }, 8000)
 }
 
+// stopPolling clears the page's active polling interval and releases its timer
+// handle. An already running metadata request continues independently;
+// repeated calls with no timer have no additional effect.
 function stopPolling() {
   if (pollTimer) {
+    // Clear future ticks when the job is terminal or the page unmounts;
+    // metadata requests already started by earlier ticks continue to settle independently.
     clearInterval(pollTimer)
     pollTimer = null
   }
 }
 
+// canCancel reports whether the job has a nonterminal server status.
 function canCancel(job: Pick<BatchImageJob, 'status'>) {
   return !TERMINAL_STATUSES.has(job.status)
 }
 
+// canDownload reports whether a completed job contains any successful image
+// outputs.
 function canDownload(job: Pick<BatchImageJob, 'status' | 'success_count'>) {
   return job.status === 'completed' && job.success_count > 0
 }
 
+// canRetry reports whether a terminal displayed job still contains failed
+// items. Identified jobs first include visible child retry results, allowing
+// completed recoveries to remove the retry action from the parent display.
 function canRetry(job: Pick<BatchImageJob, 'status' | 'fail_count'>) {
   const display = 'id' in job ? displayJob(job as BatchImageJob) : job
   return TERMINAL_STATUSES.has(display.status) && display.fail_count > 0
 }
 
+// isDownloadingJob reports whether the active ZIP download belongs to this
+// batch.
 function isDownloadingJob(batchId: string) {
   return downloading.value && downloadingBatchId.value === batchId
 }
 
+// applyJobApiKey selects a row's key when that key remains batch-capable. Jobs
+// without stored key metadata and rows whose key is unavailable leave the
+// current creation selection unchanged.
 function applyJobApiKey(job: BatchImageJobRow | Pick<BatchImageJob, 'id'>) {
   if (
     'api_key_id' in job &&
@@ -2319,6 +2650,9 @@ function applyJobApiKey(job: BatchImageJobRow | Pick<BatchImageJob, 'id'>) {
   }
 }
 
+// apiKeyForJob resolves a row's stored key or the current creation key. A row
+// with a stored but unavailable key returns null, letting the calling action
+// decide whether to stop or try another selection.
 function apiKeyForJob(job: BatchImageJobRow | Pick<BatchImageJob, 'id'>): ApiKey | null {
   if ('api_key_id' in job && job.api_key_id) {
     return geminiApiKeys.value.find((key) => key.id === job.api_key_id) || null
@@ -2326,6 +2660,8 @@ function apiKeyForJob(job: BatchImageJobRow | Pick<BatchImageJob, 'id'>): ApiKey
   return selectedApiKey.value
 }
 
+// toggleJobSelection adds or removes one batch identifier from the selected
+// set.
 function toggleJobSelection(batchId: string, checked: boolean) {
   const next = new Set(selectedJobIds.value)
   if (checked) next.add(batchId)
@@ -2333,6 +2669,8 @@ function toggleJobSelection(batchId: string, checked: boolean) {
   selectedJobIds.value = next
 }
 
+// toggleAllVisible updates selection membership for every currently visible
+// parent and child row.
 function toggleAllVisible(checked: boolean) {
   const next = new Set(selectedJobIds.value)
   for (const job of visibleBatchJobs.value) {
@@ -2342,10 +2680,16 @@ function toggleAllVisible(checked: boolean) {
   selectedJobIds.value = next
 }
 
+// canDeleteRecord reports whether a job has reached a deletable terminal
+// status.
 function canDeleteRecord(job: Pick<BatchImageJob, 'status'>) {
   return TERMINAL_STATUSES.has(job.status)
 }
 
+// cancelSelected requests cancellation of the current job after user
+// confirmation. It resolves the detail credential first, updates the returned
+// job and table row on success, and reports failures through the page
+// notification store.
 async function cancelSelected() {
   if (!currentJob.value) return
   const key = keyForSelectedBatch() || requireApiKey()
@@ -2364,16 +2708,33 @@ async function cancelSelected() {
   }
 }
 
+// downloadSelected downloads the current detail job when one is selected. The
+// shared download operation owns credential resolution, concurrent download
+// suppression, browser file saving, and the resulting downloaded timestamp
+// update.
 async function downloadSelected() {
   if (!currentJob.value) return
   await downloadJob(currentJob.value)
 }
 
+// retrySelected retries failed items from the current detail job when one
+// exists. Retry eligibility, credential resolution, prompt recovery, and
+// submission state remain owned by the shared retry operation.
 async function retrySelected() {
   if (!currentJob.value) return
   await retryFailedJob(currentJob.value)
 }
 
+// retryFailedJob creates a child job from failed items whose prompt previews
+// remain available. The active retry identity prevents overlapping retries,
+// and eligible source rows resolve their stored key before using the current
+// detail or creation key.
+//
+// Retry custom identifiers retain the source identifier as a prefix, and
+// parent_batch_id points to the original root even when retrying a child.
+// Success selects the child, expands its listed parent, and starts detail
+// loading and polling. Missing usable prompts report an error instead of
+// submitting an empty retry.
 async function retryFailedJob(job: BatchImageJobRow | BatchImageJob) {
   if (!canRetry(job) || retryingBatchId.value) return
   closeMoreMenu()
@@ -2382,6 +2743,8 @@ async function retryFailedJob(job: BatchImageJobRow | BatchImageJob) {
   retryingBatchId.value = job.id
   try {
     const sourceItems = await ensureItemsForRetry(key.key, job.id)
+    // Recovery submits failed items with available prompts, retaining source
+    // identifiers in retry suffixes so later detail aggregation can identify recovered roots.
     const failedItems = sourceItems
       .filter((item) => item.status === 'failed')
       .map((item) => ({
@@ -2406,6 +2769,8 @@ async function retryFailedJob(job: BatchImageJobRow | BatchImageJob) {
       },
       `tokenrouter-ui-retry-${job.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
     )
+    // Select the child together with its request credential before starting
+    // item loading and polling, which read their targets from current detail state.
     currentJob.value = retryJob
     selectedBatchId.value = retryJob.id
     selectedBatchApiKeyId.value = key.id
@@ -2424,6 +2789,9 @@ async function retryFailedJob(job: BatchImageJobRow | BatchImageJob) {
   }
 }
 
+// ensureItemsForRetry returns loaded detail items when they match the
+// requested selected batch. Otherwise it fetches that batch's items with the
+// supplied key, allowing retries initiated directly from a table row.
 async function ensureItemsForRetry(apiKey: string, batchId: string) {
   if (selectedBatchId.value === batchId && items.value.length > 0) {
     return items.value
@@ -2432,6 +2800,10 @@ async function ensureItemsForRetry(apiKey: string, batchId: string) {
   return result.data || []
 }
 
+// retryCustomID appends a timestamp suffix to a sanitized source item
+// identifier. Empty identifiers use item as their base, and repeated retry
+// suffixes remain recognizable by the recovery display's source identifier
+// parser.
 function retryCustomID(customID: string) {
   const base =
     String(customID || 'item')
@@ -2440,10 +2812,15 @@ function retryCustomID(customID: string) {
   return `${base}_retry_${Date.now().toString(36)}`
 }
 
+// rootBatchIdForRetry returns the existing root parent or the supplied job
+// identifier.
 function rootBatchIdForRetry(job: BatchImageJobRow | BatchImageJob) {
   return job.parent_batch_id || job.id
 }
 
+// downloadJob downloads one job's ZIP and marks its local row as downloaded. A
+// page-wide download flag prevents overlapping single downloads, and the
+// chosen row key is applied before requesting its archive.
 async function downloadJob(job: BatchImageJobRow | Pick<BatchImageJob, 'id'>) {
   if (downloading.value) return
   closeMoreMenu()
@@ -2464,6 +2841,10 @@ async function downloadJob(job: BatchImageJobRow | Pick<BatchImageJob, 'id'>) {
   }
 }
 
+// downloadSelectedJobs downloads selected eligible jobs sequentially with
+// their individual stored keys. Rows lacking a usable key are skipped, while a
+// request failure stops the remaining sequence and reports an error after
+// retaining prior downloaded markers.
 async function downloadSelectedJobs() {
   if (bulkDownloading.value || selectedDownloadableRows.value.length === 0) return
   bulkDownloading.value = true
@@ -2487,6 +2868,9 @@ async function downloadSelectedJobs() {
   }
 }
 
+// deleteJob deletes a terminal job record after user confirmation and removes
+// its local row. A page-wide deletion identity prevents simultaneous single
+// deletions, and the stored row key is required before sending the request.
 async function deleteJob(job: BatchImageJobRow) {
   if (!canDeleteRecord(job) || deletingBatchId.value) return
   closeMoreMenu()
@@ -2505,6 +2889,10 @@ async function deleteJob(job: BatchImageJobRow) {
   }
 }
 
+// deleteSelectedJobs deletes selected terminal job records sequentially after
+// one confirmation. Rows without usable keys are skipped; successful deletions
+// disappear immediately, and a later failure leaves those prior removals in
+// place.
 async function deleteSelectedJobs() {
   const rows = selectedRows.value.filter((job) => canDeleteRecord(job))
   if (bulkDeleting.value || rows.length === 0) return
@@ -2527,7 +2915,11 @@ async function deleteSelectedJobs() {
   }
 }
 
+// markJobDownloaded records the first observed download time in epoch seconds
+// for matching rows. Existing downloaded timestamps remain intact, and the
+// selected detail receives the same timestamp when it belongs to this batch.
 function markJobDownloaded(batchId: string) {
+  // Server job timestamps use whole seconds rather than milliseconds.
   const downloadedAt = Math.floor(Date.now() / 1000)
   batchJobs.value = batchJobs.value.map((job) =>
     job.id === batchId ? { ...job, downloaded_at: job.downloaded_at || downloadedAt } : job,
@@ -2537,33 +2929,63 @@ function markJobDownloaded(batchId: string) {
   }
 }
 
+// removeJobFromList removes a job from the table and its selection set. If the
+// current detail belongs to that job, it also closes the detail and releases
+// its published preview resources.
 function removeJobFromList(batchId: string) {
   batchJobs.value = batchJobs.value.filter((job) => job.id !== batchId)
   toggleJobSelection(batchId, false)
   if (currentJob.value?.id === batchId) closeDetail()
 }
 
+// canLoadItemPreview reports whether an item has successful status and image
+// outputs.
 function canLoadItemPreview(item: BatchImageItem) {
+  // Item responses accept both successful status spellings, but preview and
+  // recovery eligibility also require an actual image count before exposing image actions.
   return (item.status === 'succeeded' || item.status === 'success') && item.image_count > 0
 }
 
+// isSuccessfulImageItem reports whether an item contains a successfully
+// produced image output.
 function isSuccessfulImageItem(item: Pick<BatchImageItem, 'status' | 'image_count'>) {
+  // Item responses accept both successful status spellings, but preview and
+  // recovery eligibility also require an actual image count before exposing image actions.
   return (item.status === 'succeeded' || item.status === 'success') && item.image_count > 0
 }
 
+// detailRootBatchId returns the current job's parent before the selected batch
+// or current job identifier. Empty detail state returns an empty string so
+// retry recovery classification can treat the root as unavailable.
 function detailRootBatchId() {
   return currentJob.value?.parent_batch_id || selectedBatchId.value || currentJob.value?.id || ''
 }
 
+// isChildDetailItem reports whether an item belongs to a different batch than
+// the detail root. Missing root or item batch identifiers yield false, keeping
+// incomplete item metadata out of retry child classification.
 function isChildDetailItem(item: Pick<BatchImageDetailItem, 'batch_id'>) {
   const rootBatchId = detailRootBatchId()
   return Boolean(rootBatchId && item.batch_id && item.batch_id !== rootBatchId)
 }
 
+// retrySourceCustomID removes trailing retry timestamps to recover the
+// original custom identifier. Consecutive retry suffixes are removed together,
+// allowing a successful retry of a child to match its root item's identifier.
 function retrySourceCustomID(customID: string) {
+  // Repeated child retries append more timestamp suffixes, so strip the
+  // entire trailing suffix sequence before comparing a success with the root identifier.
   return String(customID || '').replace(/(?:_retry_[a-z0-9]+)+$/i, '')
 }
 
+// isRecoveredOriginalFailure reports whether a failed root item has a
+// successful retry child. The current detail must resolve a root identity,
+// and the item must belong to that root rather than one of its child jobs.
+//
+// Recovery membership comes from successful child items after their retry
+// suffixes are removed. Matching the original custom identifier lets the detail
+// mute a failed root entry while retaining that entry's server error and status
+// for other readers of the item record.
 function isRecoveredOriginalFailure(item: BatchImageDetailItem) {
   const rootBatchId = detailRootBatchId()
   return Boolean(
@@ -2574,6 +2996,8 @@ function isRecoveredOriginalFailure(item: BatchImageDetailItem) {
   )
 }
 
+// detailItemRowClass returns muted row styling for failures recovered by a
+// retry.
 function detailItemRowClass(item: BatchImageDetailItem) {
   if (isRecoveredOriginalFailure(item)) {
     return 'bg-gray-50/80 text-gray-400 hover:bg-gray-100/80 dark:bg-dark-900/60 dark:text-gray-500 dark:hover:bg-dark-800/70'
@@ -2581,14 +3005,9 @@ function detailItemRowClass(item: BatchImageDetailItem) {
   return 'hover:bg-gray-50/70 dark:hover:bg-dark-800/60'
 }
 
-function previewCacheSupported() {
-  return typeof window !== 'undefined' && 'indexedDB' in window
-}
-
-function previewCacheKey(batchId: string, customID: string, imageIndex = 0) {
-  return [batchId, customID, imageIndex].map((part) => encodeURIComponent(String(part))).join(':')
-}
-
+// itemPreviewKey resolves an item's batch identity and encodes its first image
+// cache key. Item metadata takes precedence over the selected batch and
+// current job, keeping child job previews distinct in combined details.
 function itemPreviewKey(item: Pick<BatchImageItem, 'batch_id' | 'custom_id'>) {
   return previewCacheKey(
     item.batch_id || selectedBatchId.value || currentJob.value?.id || '',
@@ -2597,53 +3016,16 @@ function itemPreviewKey(item: Pick<BatchImageItem, 'batch_id' | 'custom_id'>) {
   )
 }
 
-function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
-}
-
-function openPreviewCacheDB(): Promise<IDBDatabase | null> {
-  if (!previewCacheSupported()) return Promise.resolve(null)
-  if (previewCacheDBPromise) return previewCacheDBPromise
-
-  previewCacheDBPromise = new Promise((resolve) => {
-    const request = window.indexedDB.open(PREVIEW_CACHE_DB_NAME, 1)
-    request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains(PREVIEW_CACHE_STORE_NAME)) {
-        const store = db.createObjectStore(PREVIEW_CACHE_STORE_NAME, { keyPath: 'key' })
-        store.createIndex('lastAccessedAt', 'lastAccessedAt', { unique: false })
-      }
-    }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => resolve(null)
-    request.onblocked = () => resolve(null)
-  })
-  return previewCacheDBPromise
-}
-
-async function getCachedPreviewBlob(cacheKey: string): Promise<Blob | null> {
-  const db = await openPreviewCacheDB()
-  if (!db) return null
-  const record = await idbRequest<PreviewCacheRecord | undefined>(
-    db
-      .transaction(PREVIEW_CACHE_STORE_NAME, 'readonly')
-      .objectStore(PREVIEW_CACHE_STORE_NAME)
-      .get(cacheKey),
-  ).catch(() => undefined)
-  if (!record?.blob) return null
-
-  const now = Date.now()
-  if (now - record.createdAt > PREVIEW_CACHE_MAX_AGE_MS) {
-    void deleteCachedPreview(cacheKey)
-    return null
-  }
-  void touchCachedPreview(cacheKey, now)
-  return record.blob
-}
-
+// hydrateCachedItemPreviews publishes cached thumbnails for successful items
+// in a newly loaded detail. Unsupported browser storage, existing URLs, and
+// recorded preview failures skip work; individual cache errors behave as
+// misses.
+//
+// Each lookup captures its batch and preview identity before awaiting storage.
+// Publication rechecks whether another path has already filled that identity,
+// so a completed cache hydration does not overwrite that URL. Detail resets do
+// not cancel pending lookups, and their later completion can still publish
+// into the page collection.
 async function hydrateCachedItemPreviews(detailItems: BatchImageDetailItem[]) {
   const previewableItems = detailItems.filter((item) => canLoadItemPreview(item))
   if (!previewableItems.length || !previewCacheSupported()) return
@@ -2653,167 +3035,29 @@ async function hydrateCachedItemPreviews(detailItems: BatchImageDetailItem[]) {
       const batchId = item.batch_id || selectedBatchId.value || currentJob.value?.id || ''
       const previewKey = itemPreviewKey(item)
       if (!batchId || itemPreviewUrls[previewKey] || previewErrorIds.value.has(previewKey)) return
+      // Browser storage failure behaves like a missing thumbnail during
+      // passive hydration; authenticated image downloads remain available through the preview button.
       const cached = await getCachedPreviewBlob(previewCacheKey(batchId, item.custom_id, 0)).catch(
         () => null,
       )
+      // Another preview path may have published while storage was pending;
+      // keep that existing URL instead of allocating a duplicate for this identity.
       if (!cached || itemPreviewUrls[previewKey]) return
-      itemPreviewUrls[previewKey] = URL.createObjectURL(cached)
+      previewUrls.publish(previewKey, cached)
     }),
   )
 }
 
-async function putCachedPreviewBlob(cacheKey: string, blob: Blob) {
-  const db = await openPreviewCacheDB()
-  if (!db) return
-  const now = Date.now()
-  const record: PreviewCacheRecord = {
-    key: cacheKey,
-    blob,
-    size: blob.size,
-    createdAt: now,
-    lastAccessedAt: now,
-  }
-  await idbRequest(
-    db
-      .transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite')
-      .objectStore(PREVIEW_CACHE_STORE_NAME)
-      .put(record),
-  ).catch(() => null)
-  void cleanupPreviewCache()
-}
-
-async function touchCachedPreview(cacheKey: string, lastAccessedAt: number) {
-  const db = await openPreviewCacheDB()
-  if (!db) return
-  const record = await idbRequest<PreviewCacheRecord | undefined>(
-    db
-      .transaction(PREVIEW_CACHE_STORE_NAME, 'readonly')
-      .objectStore(PREVIEW_CACHE_STORE_NAME)
-      .get(cacheKey),
-  ).catch(() => undefined)
-  if (!record) return
-  record.lastAccessedAt = lastAccessedAt
-  await idbRequest(
-    db
-      .transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite')
-      .objectStore(PREVIEW_CACHE_STORE_NAME)
-      .put(record),
-  ).catch(() => null)
-}
-
-async function deleteCachedPreview(cacheKey: string) {
-  const db = await openPreviewCacheDB()
-  if (!db) return
-  await idbRequest(
-    db
-      .transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite')
-      .objectStore(PREVIEW_CACHE_STORE_NAME)
-      .delete(cacheKey),
-  ).catch(() => null)
-}
-
-async function cleanupPreviewCache() {
-  const db = await openPreviewCacheDB()
-  if (!db) return
-  const records = await idbRequest<PreviewCacheRecord[]>(
-    db
-      .transaction(PREVIEW_CACHE_STORE_NAME, 'readonly')
-      .objectStore(PREVIEW_CACHE_STORE_NAME)
-      .getAll(),
-  ).catch(() => [])
-  if (!records.length) return
-
-  const now = Date.now()
-  const sorted = [...records].sort((a, b) => a.lastAccessedAt - b.lastAccessedAt)
-  const deleteKeys = new Set<string>()
-  let totalBytes = 0
-  let keptCount = 0
-
-  for (const record of sorted) {
-    if (now - record.createdAt > PREVIEW_CACHE_MAX_AGE_MS) {
-      deleteKeys.add(record.key)
-      continue
-    }
-    totalBytes += record.size || record.blob?.size || 0
-    keptCount += 1
-  }
-
-  for (const record of sorted) {
-    if (deleteKeys.has(record.key)) continue
-    if (keptCount <= PREVIEW_CACHE_MAX_ENTRIES && totalBytes <= PREVIEW_CACHE_MAX_BYTES) break
-    deleteKeys.add(record.key)
-    totalBytes -= record.size || record.blob?.size || 0
-    keptCount -= 1
-  }
-
-  if (!deleteKeys.size) return
-  const store = db
-    .transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite')
-    .objectStore(PREVIEW_CACHE_STORE_NAME)
-  for (const key of deleteKeys) {
-    store.delete(key)
-  }
-}
-
-async function createThumbnailBlob(blob: Blob): Promise<Blob> {
-  const source = await loadPreviewImageSource(blob)
-  const width = source.width
-  const height = source.height
-  const scale = Math.min(1, PREVIEW_THUMBNAIL_MAX_EDGE / Math.max(width, height))
-  const targetWidth = Math.max(1, Math.round(width * scale))
-  const targetHeight = Math.max(1, Math.round(height * scale))
-  const canvas = document.createElement('canvas')
-  canvas.width = targetWidth
-  canvas.height = targetHeight
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('canvas unavailable')
-  ctx.drawImage(source.image, 0, 0, targetWidth, targetHeight)
-  source.close()
-  return await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (thumbnail) => {
-        if (thumbnail) resolve(thumbnail)
-        else reject(new Error('thumbnail unavailable'))
-      },
-      'image/webp',
-      PREVIEW_THUMBNAIL_QUALITY,
-    )
-  })
-}
-
-async function loadPreviewImageSource(
-  blob: Blob,
-): Promise<{ image: PreviewImageSource; width: number; height: number; close: () => void }> {
-  if ('createImageBitmap' in window) {
-    const bitmap = await window.createImageBitmap(blob)
-    return {
-      image: bitmap,
-      width: bitmap.width,
-      height: bitmap.height,
-      close: () => bitmap.close(),
-    }
-  }
-
-  const url = URL.createObjectURL(blob)
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = () => reject(new Error('image unavailable'))
-      img.src = url
-    })
-    return {
-      image,
-      width: image.naturalWidth || image.width,
-      height: image.naturalHeight || image.height,
-      close: () => URL.revokeObjectURL(url),
-    }
-  } catch (error) {
-    URL.revokeObjectURL(url)
-    throw error
-  }
-}
-
+// loadItems loads the selected batch's items together with its listed retry
+// children. It clears existing previews before requesting item lists and
+// attaches each source job identity and display name before publishing the
+// combined detail rows.
+//
+// Cached previews hydrate asynchronously after the item rows become available,
+// leaving image content downloads on demand. Failures retain any previously
+// stored item rows and report an error. Overlapping detail loads share state
+// and publish their results on completion without request generation
+// cancellation.
 async function loadItems() {
   const batchId = selectedBatchId.value || currentJob.value?.id || ''
   if (!batchId) return
@@ -2821,6 +3065,8 @@ async function loadItems() {
   if (!key) return
   loadingItems.value = true
   try {
+    // Release displayed resources before reading the next detail set; source
+    // job identifiers are attached below before cached thumbnails are hydrated again.
     clearItemPreviews()
     const jobs = detailJobsForBatch(batchId)
     const results = await Promise.all(
@@ -2843,6 +3089,10 @@ async function loadItems() {
   }
 }
 
+// detailJobsForBatch selects the jobs contributing items to the requested
+// detail. Listed rows take precedence over the current job; root details
+// include loaded children, child details include themselves, and unresolved
+// identities return no jobs.
 function detailJobsForBatch(batchId: string): BatchImageJobRow[] {
   const row = batchJobs.value.find((job) => job.id === batchId)
   const base =
@@ -2855,6 +3105,7 @@ function detailJobsForBatch(batchId: string): BatchImageJobRow[] {
   return [base, ...(childrenByParent.value.get(base.id) || [])]
 }
 
+// detailSourceName labels an item source as the main task or a retry child.
 function detailSourceName(
   job: Pick<BatchImageJobRow, 'id' | 'task_name' | 'parent_batch_id'>,
   rootBatchId: string,
@@ -2864,6 +3115,17 @@ function detailSourceName(
   return t('batchImage.detail.childTask', { name })
 }
 
+// loadItemPreview loads the first successful image for a detail item and
+// publishes its preview URL. The encoded batch and custom identifier separate
+// same-named items across jobs, while existing healthy URLs skip duplicate
+// work.
+//
+// A failed displayed URL is removed before cache lookup. Cache hits display
+// directly; misses download authenticated content, attempt thumbnail encoding,
+// and display original bytes when encoding fails. Encoded thumbnails and
+// originals up to one MiB are persisted asynchronously. Loading and error sets
+// track that identity, while pending requests continue through detail resets
+// and unmount.
 async function loadItemPreview(item: BatchImageItem) {
   const batchId = item.batch_id || selectedBatchId.value || currentJob.value?.id || ''
   const previewKey = itemPreviewKey(item)
@@ -2879,18 +3141,21 @@ async function loadItemPreview(item: BatchImageItem) {
   previewLoadingIds.value = new Set([...previewLoadingIds.value, previewKey])
   try {
     previewErrorIds.value = new Set([...previewErrorIds.value].filter((id) => id !== previewKey))
-    if (itemPreviewUrls[previewKey]) {
-      URL.revokeObjectURL(itemPreviewUrls[previewKey])
-      delete itemPreviewUrls[previewKey]
-    }
+    // A displayed image error permits retrying this identity; revoke its
+    // previous URL before attempting cache lookup or fetching replacement image bytes.
+    previewUrls.remove(previewKey)
     const cached = await getCachedPreviewBlob(cacheKey)
     if (cached) {
-      itemPreviewUrls[previewKey] = URL.createObjectURL(cached)
+      previewUrls.publish(previewKey, cached)
       return
     }
     const blob = await getBatchImageItemContent(key.key, batchId, item.custom_id, 0)
+    // Decoding and canvas support vary by browser, so failed thumbnail
+    // creation still displays the downloaded original instead of failing the preview.
     const thumbnail = await createThumbnailBlob(blob).catch(() => blob)
-    itemPreviewUrls[previewKey] = URL.createObjectURL(thumbnail)
+    previewUrls.publish(previewKey, thumbnail)
+    // Encoded thumbnails enter persistent storage, while original image bytes
+    // qualify only below the small-image limit to constrain failed-encoding cache pressure.
     if (thumbnail !== blob || thumbnail.size <= 1024 * 1024) {
       void putCachedPreviewBlob(cacheKey, thumbnail)
     }
@@ -2904,41 +3169,52 @@ async function loadItemPreview(item: BatchImageItem) {
   }
 }
 
+// openImagePreview opens an item whose preview URL exists and has no display
+// error. Missing URLs and failed image displays leave the currently opened
+// preview unchanged so the modal receives usable image content.
 function openImagePreview(item: BatchImageItem) {
   const previewKey = itemPreviewKey(item)
   if (!itemPreviewUrls[previewKey] || previewErrorIds.value.has(previewKey)) return
   previewImageItem.value = item
 }
 
+// closeImagePreview clears the item currently shown by the enlarged preview
+// modal.
 function closeImagePreview() {
   previewImageItem.value = null
 }
 
+// handlePreviewError removes the failed preview URL and marks its encoded
+// identity as errored. The next manual preview load can retry that image,
+// while passive cache hydration skips identities with recorded display errors.
 function handlePreviewError(customID: string) {
-  if (itemPreviewUrls[customID]) {
-    URL.revokeObjectURL(itemPreviewUrls[customID])
-    delete itemPreviewUrls[customID]
-  }
+  previewUrls.remove(customID)
   previewErrorIds.value = new Set([...previewErrorIds.value, customID])
 }
 
+// clearItemPreviews releases all currently published preview URLs and clears
+// detail preview indicators. It also closes the prompt popover and enlarged
+// image modal; pending cache or download operations are owned by their
+// original callers.
 function clearItemPreviews() {
   closePromptPopover()
-  for (const url of Object.values(itemPreviewUrls)) {
-    if (url) URL.revokeObjectURL(url)
-  }
-  for (const key of Object.keys(itemPreviewUrls)) {
-    delete itemPreviewUrls[key]
-  }
+  // Revoke the URLs already published before clearing display indicators,
+  // so closing details or unmounting releases the browser resources currently shown.
+  previewUrls.clear()
   previewLoadingIds.value = new Set()
   previewErrorIds.value = new Set()
   previewImageItem.value = null
 }
 
+// copyInstruction copies the current localized agent instructions with a
+// success notification.
 function copyInstruction() {
   void copyToClipboard(agentInstruction.value, batchImageText('copiedInstruction'))
 }
 
+// statusLabel returns the localized job status, distinguishing partial success
+// and all failures for completed job records. Raw status strings use their
+// direct label, and unrecognized values are returned unchanged for display.
 function statusLabel(
   jobOrStatus: BatchImageStatus | Pick<BatchImageJob, 'status' | 'success_count' | 'fail_count'>,
 ) {
@@ -2950,6 +3226,8 @@ function statusLabel(
   const statusKeys: Record<string, string> = {
     queued: 'queued',
     running: 'running',
+    // Legacy indexing and current processing_results both describe result assembly,
+    // so their status labels share the same localized processing-results translation key.
     indexing: 'processingResults',
     processing_results: 'processingResults',
     settling: 'settling',
@@ -2962,6 +3240,10 @@ function statusLabel(
   return key ? t(`batchImage.status.${key}`) : status
 }
 
+// statusBadgeClass selects job badge styling from status and available
+// completion counts. Completed records with failures distinguish partial
+// success from all failures, while status-only callers receive the base status
+// color.
 function statusBadgeClass(
   jobOrStatus: BatchImageStatus | Pick<BatchImageJob, 'status' | 'success_count' | 'fail_count'>,
 ) {
@@ -2976,6 +3258,9 @@ function statusBadgeClass(
   return 'badge-primary'
 }
 
+// itemStatusLabel returns the localized label for known image item statuses.
+// Both success spellings share a label, and unknown server values pass through
+// unchanged so the detail can still display them.
 function itemStatusLabel(status: string) {
   const statusKeys: Record<string, string> = {
     pending: 'pending',
@@ -2988,22 +3273,31 @@ function itemStatusLabel(status: string) {
   return key ? t(`batchImage.itemStatus.${key}`) : status
 }
 
+// itemDisplayStatusLabel labels recovered root failures before using the
+// item's server status.
 function itemDisplayStatusLabel(item: BatchImageDetailItem) {
   if (isRecoveredOriginalFailure(item)) return t('batchImage.itemStatus.recovered')
   return itemStatusLabel(item.status)
 }
 
+// itemStatusBadgeClass returns the badge class for an image item's status.
 function itemStatusBadgeClass(status: string) {
   if (status === 'succeeded' || status === 'success') return 'badge-success'
   if (status === 'failed' || status === 'cancelled') return 'badge-danger'
   return 'badge-primary'
 }
 
+// itemDisplayStatusBadgeClass mutes recovered failures and otherwise uses the
+// item status badge.
 function itemDisplayStatusBadgeClass(item: BatchImageDetailItem) {
   if (isRecoveredOriginalFailure(item)) return 'badge-gray'
   return itemStatusBadgeClass(item.status)
 }
 
+// itemResultLabel describes the item result using recovery, error, and preview
+// availability. Recovered failures take precedence over their original error,
+// while successful items distinguish a loaded preview from an available
+// download.
 function itemResultLabel(item: BatchImageDetailItem) {
   if (isRecoveredOriginalFailure(item)) return t('batchImage.itemResult.recoveredByRetry')
   if (item.error) return friendlyItemError(item.error)
@@ -3017,6 +3311,8 @@ function itemResultLabel(item: BatchImageDetailItem) {
   return t('batchImage.itemResult.waiting')
 }
 
+// itemResultClass returns result cell styling for recovered, failed,
+// successful, or pending items.
 function itemResultClass(item: BatchImageDetailItem) {
   if (isRecoveredOriginalFailure(item))
     return 'bg-gray-100 text-gray-500 ring-gray-200 dark:bg-dark-800 dark:text-gray-400 dark:ring-dark-700'
@@ -3027,6 +3323,9 @@ function itemResultClass(item: BatchImageDetailItem) {
   return 'bg-gray-50 text-gray-500 ring-gray-200 dark:bg-dark-800 dark:text-gray-400 dark:ring-dark-700'
 }
 
+// friendlyItemError returns a localized explanation for known empty-output and
+// provider item failures. Other errors use their message or code, and absent
+// error information displays the page's dash placeholder.
 function friendlyItemError(error: BatchImageItem['error']) {
   if (!error) return '-'
   if (error.code === 'EMPTY_IMAGE_OUTPUT') return t('batchImage.itemResult.emptyImageOutput')
@@ -3034,21 +3333,28 @@ function friendlyItemError(error: BatchImageItem['error']) {
   return error.message || error.code || '-'
 }
 
-// formatMoney 按站点配置的余额单位显示任务的冻结和实际扣费金额。
+// formatMoney formats job costs with the site balance unit and two decimals.
 function formatMoney(value: number | null | undefined) {
   return formatBalanceAmount(value, { fractionDigits: 2 })
 }
 
+// terminalZeroCost reports whether a failed or cancelled job has no settled
+// cost.
 function terminalZeroCost(job: Pick<BatchImageJob, 'status' | 'actual_cost'>) {
   return job.actual_cost === null && (job.status === 'failed' || job.status === 'cancelled')
 }
 
+// costLabel formats settled cost, terminal zero cost, or the current held
+// amount. A known actual cost takes precedence, and an unresolved nonterminal
+// cost is presented as a hold using the site balance format.
 function costLabel(job: Pick<BatchImageJob, 'status' | 'hold_amount' | 'actual_cost'>) {
   if (job.actual_cost !== null) return formatMoney(job.actual_cost)
   if (terminalZeroCost(job)) return formatMoney(0)
   return t('batchImage.detail.holdCost', { amount: formatMoney(job.hold_amount) })
 }
 
+// BatchImageTextKey enumerates localized operation messages available to batch
+// image handlers.
 type BatchImageTextKey =
   | 'loadKeysFailed'
   | 'loadModelsFailed'
@@ -3109,16 +3415,23 @@ type BatchImageTextKey =
   | 'adminReference'
   | 'errorReference'
 
+// isZhLocale reports whether the active interface locale uses a Chinese
+// prefix.
 function isZhLocale() {
   return String(locale.value || '')
     .toLowerCase()
     .startsWith('zh')
 }
 
+// batchImageText looks up a supported batch image operation message key.
 function batchImageText(key: BatchImageTextKey) {
   return t(`batchImage.messages.${key}`)
 }
 
+// batchImageErrorReference formats available error code, request identifier,
+// and HTTP status references. A code suppresses the redundant status field,
+// and localized separators follow the active interface language when multiple
+// references are present.
 function batchImageErrorReference(error: any) {
   const parts: string[] = []
   const code = String(error?.code || '').trim()
@@ -3130,18 +3443,34 @@ function batchImageErrorReference(error: any) {
   return parts.length ? `（${parts.join(isZhLocale() ? '，' : ', ')}）` : ''
 }
 
+// batchImageAdminError combines an operation explanation with diagnostics and
+// the administrator contact hint.
 function batchImageAdminError(base: string, error: any) {
   const reference = batchImageErrorReference(error)
   return `${base}${reference ? ` ${reference}` : ''} ${batchImageText('adminReference')}`
 }
 
+// batchImagePlainError returns the supplied user-facing explanation as its
+// display text.
 function batchImagePlainError(base: string) {
   return base
 }
 
+// batchImageErrorMessage selects a localized explanation for batch image API
+// failures. Known authentication, validation, resource, and operation codes
+// receive dedicated messages; provider and infrastructure failures include
+// diagnostics and an administrator hint.
+//
+// Compatibility message patterns recognize provider failures even when a
+// specific code is absent. Unrecognized Chinese-language errors append the
+// server message or administrator hint to the operation context, while other
+// locales prefer the server message and use the supplied context when it is
+// empty. The formatter retains request references for troubleshooting.
 function batchImageErrorMessage(error: any, fallback: string) {
   const code = String(error?.code || '').trim()
   const message = String(error?.message || '').trim()
+  // HTTP-style code strings and named batch errors share user actions,
+  // allowing normalized API failures to choose the same localized authentication explanation.
   if (code === 'API_KEY_REQUIRED' || code === '401') {
     return batchImagePlainError(batchImageText('authRequired'))
   }
@@ -3249,23 +3578,37 @@ function batchImageErrorMessage(error: any, fallback: string) {
       : batchImageText('adminReference')
     return `${fallback}。${detail} ${batchImageErrorReference(error)}`
   }
+  // Unmapped non-Chinese failures prefer the server detail so actionable
+  // messages remain visible; absent details use the operation-specific localized failure text.
   return message || fallback
 }
 
+// formatDate formats a server epoch-second timestamp in the active locale. A
+// zero timestamp returns an empty string, allowing table cells to distinguish
+// missing server dates from the Unix epoch.
 function formatDate(timestamp: number) {
   if (!timestamp) return ''
+  // API timestamps are seconds; browser dates require milliseconds.
   return new Date(timestamp * 1000).toLocaleString(getLocale())
 }
 
+// defaultTaskName creates a localized task name from a server timestamp or the
+// current time. A provided truthy timestamp is measured in seconds, while
+// omitted or zero values use a newly sampled browser date.
 function defaultTaskName(timestamp?: number) {
+  // Convert server seconds before creating locale-aware task labels.
   const date = timestamp ? new Date(timestamp * 1000) : new Date()
   return date.toLocaleString(getLocale())
 }
 
+// Mount starts page data loading and periodic cache maintenance, then installs
+// overlay dismissal listeners that the unmount hook releases with the page resources.
 onMounted(() => {
   void appStore.fetchPublicSettings()
   void refreshPage()
   void cleanupPreviewCache()
+  // Hourly maintenance expires thumbnails even when the user leaves this
+  // page open without downloading additional images that would trigger a cache write.
   previewCacheCleanupTimer = setInterval(
     () => {
       void cleanupPreviewCache()
@@ -3291,15 +3634,21 @@ watch(
   () => {
     const limit = selectedModelReferenceLimit.value
     if (limit <= 0) {
+      // A model without reference support discards the current editor attachments,
+      // keeping the next added prompt consistent with the new selection's capabilities.
       referenceImageDrafts.value = []
       return
     }
     if (referenceImageDrafts.value.length > limit) {
+      // Changing to a smaller model attachment allowance keeps the earliest
+      // editor references and removes excess drafts before another prompt is committed.
       referenceImageDrafts.value = referenceImageDrafts.value.slice(0, limit)
     }
   },
 )
 
+// Unmount stops future polling and maintenance ticks before releasing currently
+// published previews and listeners; already pending API and cache requests continue independently.
 onBeforeUnmount(() => {
   stopPolling()
   if (previewCacheCleanupTimer) {
@@ -3316,6 +3665,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* Row action buttons stack their icon and label within the table action cell. */
 .batch-row-action {
   display: flex !important;
   flex-direction: column !important;
@@ -3326,23 +3676,28 @@ onBeforeUnmount(() => {
   outline: none;
 }
 
+/* Action focus keeps the shared control presentation with its local outline disabled. */
 .batch-row-action:focus {
   outline: none;
 }
 
+/* Stacked icons discard the horizontal margin used by inline icon buttons. */
 .batch-row-action :deep(svg) {
   margin-right: 0 !important;
 }
 
+/* Prompt triggers keep their table text presentation while the popover is focused. */
 .batch-prompt-trigger:focus {
   outline: none;
   box-shadow: none;
 }
 
+/* Prompt text remains selectable for copying from the floating detail surface. */
 .batch-prompt-popover {
   user-select: text;
 }
 
+/* Long prompts use a narrow scrollbar within the bounded popover content. */
 .batch-prompt-popover p {
   scrollbar-width: thin;
 }

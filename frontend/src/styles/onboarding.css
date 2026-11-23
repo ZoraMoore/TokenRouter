@@ -1,14 +1,25 @@
-/* TokenRouter 交互导览样式 */
-
+/*
+ * onboarding.css styles driver.js tours with application surfaces and responsive
+ * popover content. Driver elements use inline styles and their own stacking levels,
+ * so scoped class combinations and important declarations supply the tour appearance
+ * while retaining the library's placement.
+ *
+ * The overlay paints the surrounding dim region while pointer events pass through to
+ * page controls, including teleported selectors. The popover remains a bounded flex
+ * column: its title and footer stay visible while the description can scroll. Theme
+ * variables color tour content shared by translated HTML, and small screens reduce
+ * outer clearance and padding.
+ */
 /* 1. Overlay & Highlight */
 .driver-overlay {
   position: fixed !important;
   inset: 0 !important;
-  z-index: 99999998 !important; /* check-ui-allow: driver.js 第三方覆盖,层级受外部约束 */
+  z-index: 99999998 !important; /* check-ui-allow: driver.js external stacking requirement */
   background-color: transparent !important;
   /*
-   * 遮罩让点击穿透至 Select 下拉菜单等高亮区域外的控件。
-   * allowClose: false 让引导保持打开，SVG 继续绘制遮罩。
+   * The overlay passes clicks through to controls outside the highlighted element,
+   * including Select dropdowns; allowClose is disabled by the tour controller while
+   * SVG painting remains visible.
    */
   pointer-events: none !important;
 }
@@ -19,15 +30,22 @@
 
 .driver-active-element {
   position: relative !important;
-  z-index: 99999999 !important; /* check-ui-allow: driver.js 第三方覆盖,层级受外部约束 */
+  z-index: 99999999 !important; /* check-ui-allow: driver.js external stacking requirement */
   outline: 4px solid rgba(0, 210, 255, 0.24) !important;
   border-radius: var(--radius-compact) !important;
 }
 
 /* 2. Popover Container */
-/* 宽度 440px 与内边距均落在 4px 网格上;!important 用于覆盖 driver.js 的内联默认样式,属合法例外。 */
+/*
+ * The popover width and padding follow the spacing grid; important declarations
+ * override driver.js inline defaults so its content fits within the viewport
+ * clearance.
+ */
 .driver-popover.theme-tour-popover {
-  /* 中英文引导 HTML 共用这些颜色，提示框随弹窗主题切换。 */
+  /*
+   * Translated tour HTML reads these semantic colors; dark theme overrides update
+   * its status boxes and action text together with the surrounding popover.
+   */
   --tour-success-bg: theme('colors.green.50');
   --tour-info-bg: theme('colors.blue.50');
   --tour-warning-bg: theme('colors.amber.100');
@@ -35,7 +53,7 @@
   --tour-action-color: theme('colors.primary.700');
   --tour-muted-color: theme('colors.gray.500');
   position: fixed !important;
-  z-index: 100000000 !important; /* check-ui-allow: driver.js 第三方覆盖,层级受外部约束 */
+  z-index: 100000000 !important; /* check-ui-allow: driver.js external stacking requirement */
   box-sizing: border-box !important;
   display: flex !important;
   flex-direction: column !important;
@@ -100,7 +118,7 @@
   color: #9ca3af !important;
   background-color: transparent !important;
   border: none !important;
-  z-index: 20 !important; /* check-ui-allow: driver.js 第三方覆盖,层级受外部约束 */
+  z-index: 20 !important; /* check-ui-allow: driver.js external stacking requirement */
   border-radius: var(--radius-compact) !important;
   display: flex !important;
   align-items: center !important;
@@ -136,7 +154,10 @@
   color: var(--tour-muted-color);
 }
 
-/* 5. 底部展示页码和操作按钮。 */
+/*
+ * The footer keeps progress and navigation visible below the scrolling description,
+ * and allows actions to wrap when their labels need more width.
+ */
 .theme-tour-popover .driver-popover-footer {
   display: flex !important;
   flex: 0 0 auto !important;
@@ -231,6 +252,10 @@
   color: #dee0e2 !important;
 }
 
+/*
+ * Narrow screens reduce outer clearance and interior padding so the fixed popover
+ * leaves room around its edges while its description can still scroll.
+ */
 @media (max-width: 480px) {
   .driver-popover.theme-tour-popover {
     width: calc(100vw - 16px) !important;
@@ -258,7 +283,7 @@
 /* Arrows */
 .driver-popover-arrow {
   z-index: 100000001 !important;
-} /* check-ui-allow: driver.js 第三方覆盖,层级受外部约束 */
+} /* check-ui-allow: driver.js external stacking requirement */
 .driver-popover-arrow-side-left.driver-popover-arrow {
   border-left-color: #ffffff !important;
 }

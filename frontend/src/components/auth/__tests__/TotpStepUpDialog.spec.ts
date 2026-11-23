@@ -3,38 +3,57 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStepUp } from '@/composables/useStepUp'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 
+// TotpStepUpDialog.spec.ts checks a complete autofilled OTP delivered to the first
+// visible cell. A deferred step-up endpoint keeps verification pending long enough
+// to inspect digit distribution before success closes the supplied controller.
+
+// These fixtures provide controllable dependencies and component handles for the
+// cases below. Each test configures the responses it needs and inspects calls or
+// rendered state at that boundary.
 const mocks = vi.hoisted(() => ({
   stepUp: vi.fn(),
   showError: vi.fn(),
-}))
+})) // hoisted dependency and routing fixtures
 
 vi.mock('vue-i18n', () => ({
+  // useI18n supplies the translation fixture used by rendered authentication
+  // labels.
   useI18n: () => ({
+    // t returns translation keys directly for stable component text assertions.
     t: (key: string) => key,
   }),
 }))
 
 vi.mock('@/stores', () => ({
+  // useAppStore exposes the toast and settings fixtures consumed by the component.
   useAppStore: () => ({
+    // showError records failure feedback delivered through the app toast service.
     showError: (...args: unknown[]) => mocks.showError(...args),
   }),
 }))
 
 vi.mock('@/api', () => ({
   totpAPI: {
+    // stepUp forwards the completed OTP to the deferred verification mock.
     stepUp: (...args: unknown[]) => mocks.stepUp(...args),
   },
 }))
 
 describe('TotpStepUpDialog', () => {
+  // Reset the dependency fixtures before each case so request histories and
+  // configured responses belong to the scenario being asserted in that case.
   beforeEach(() => {
     mocks.stepUp.mockReset()
     mocks.showError.mockReset()
     mocks.stepUp.mockResolvedValue({ success: true })
   })
 
+  // A full OTP arrives in the first step-up cell while verification stays pending.
+  // The test checks digit distribution before settling the request and closing the
+  // controller.
   it('splits a complete autofilled code in the visible first cell', async () => {
-    // 保持请求未完成，先断言验证码已拆分到六个输入格。
+    // Keep verification pending while inspecting the cells, because successful
+    // completion clears the OTP draft before the controller closes its dialog.
     let resolveStepUp: (() => void) | undefined
     mocks.stepUp.mockImplementation(
       () =>

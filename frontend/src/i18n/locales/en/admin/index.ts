@@ -7,6 +7,11 @@ import ops from './ops'
 import settings from './settings'
 import audit from './audit'
 
+// index.ts assembles the English administrator catalog and defines protocol-
+// control messages. Imported domain dictionaries contribute their top-level
+// namespaces in spread order, while protocol text describes native support,
+// conversion choices, and image-tool policies used by configuration forms.
+
 export default {
   protocols: {
     responsesWebSocketHTTPHint:

@@ -1,7 +1,14 @@
-// 图形与逐元素动效移植自 Lucide Animated；许可与版本见 ../README.md。
+// Artwork and element animations adapted from Lucide Animated.
+// See ../README.md for the license and pinned version.
 // https://github.com/pqoqubbw/icons/blob/072c38b1b04ea738d90a084485ccaad4b890ddca/icons/credit-card.tsx
 import type { IconDefinition, IconVariants as Variants } from '../types'
 
+// credit-card.ts renders a payment card that slides horizontally and settles at
+// its resting position. The card outline and stripe live in one motion group,
+// so their relative placement stays fixed during the overshoot and return.
+
+// CARD_VARIANTS gives the card group timed horizontal overshoot keyframes for
+// playback and a spring transition when returning to the resting target.
 const CARD_VARIANTS: Variants = {
   normal: {
     x: 0,
@@ -21,6 +28,8 @@ const CARD_VARIANTS: Variants = {
   },
 }
 
+// icon binds the credit-card SVG renderer to ['animate'] for playback by
+// useIconAnimation through the shared controls.
 const icon: IconDefinition = {
   name: 'credit-card',
   normal: 'normal',

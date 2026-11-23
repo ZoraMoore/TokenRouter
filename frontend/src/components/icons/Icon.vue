@@ -5,8 +5,16 @@ import { icons, type IconName } from './registry'
 import { artworkFocusAttrs, renderStaticIconNode } from './renderIconNode'
 import { useIconAnimation } from './useIconAnimation'
 
+// Icon.vue renders registered artwork inside a stable SVG root with shared size
+// and accessibility defaults. The keyed Artwork child remounts when the
+// semantic name changes, while root attributes, caller events, and outer CSS
+// transforms remain on the wrapper.
+
+// IconSize selects square dimensions: xs is 12px, sm 16px, md 18px, lg
+// 24px, and xl 32px before caller dimensions override either axis.
 type IconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
-// 导航使用 18px，普通按钮使用 16px，展示图标按场景选择更大档位。
+// SIZE_CLASSES maps the five size presets to height and width utilities applied
+// when callers omit those dimensions.
 const SIZE_CLASSES: Record<IconSize, [string, string]> = {
   xs: ['h-3', 'w-3'],
   sm: ['h-4', 'w-4'],
@@ -19,13 +27,26 @@ export default defineComponent({
   name: 'Icon',
   inheritAttrs: false,
   props: {
+    // name selects a registry entry and also keys the inner artwork component
+    // for replacement.
     name: { type: String as PropType<IconName>, required: true },
+    // size supplies default dimensions; caller height, width, or matching
+    // utility classes take precedence independently.
     size: { type: String as PropType<IconSize>, default: 'md' },
-    strokeWidth: { type: Number, default: 1.75 },
+    strokeWidth: { type: Number, default: 1.75 }, // SVG stroke width
+    // animateOnHover enables pointer and focus feedback; animationActive can
+    // still request playback when this is false.
     animateOnHover: { type: Boolean, default: true },
+    // animationActive requests playback independently of hover, while disabled
+    // and reduced-motion conditions still suppress animation.
     animationActive: { type: Boolean, default: false },
   },
+  // setup connects the root SVG to its animation controller and returns the
+  // root renderer. Mounted and updated hooks remove internal artwork nodes from
+  // sequential focus after their motion handlers attach.
   setup(props, { attrs, slots }) {
+    // svgRef and controls belong to this mounted wrapper; definition reads the
+    // current registry entry for rendering and target resets.
     const svgRef = ref<SVGSVGElement | null>(null)
     const animatedArtwork = shallowRef<InstanceType<typeof AnimatedIconArtwork> | null>(null)
     const { phase, finishReset } = useIconAnimation(

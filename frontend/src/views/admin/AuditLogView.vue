@@ -1,7 +1,6 @@
 <template>
   <AppLayout>
     <TablePageLayout>
-      <!-- 关键字搜索与筛选条件 -->
       <template #filters>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex min-w-0 w-full items-center gap-2 sm:w-auto">
@@ -116,7 +115,6 @@
         </div>
       </template>
 
-      <!-- 日志表格 -->
       <template #table>
         <DataTable
           column-order-storage-key="admin-audit-logs-column-order"
@@ -169,7 +167,8 @@
                 class="h-1.5 w-1.5 rounded-full"
                 :class="statusDotClass(row.status_code)"
               ></span>
-              <!-- 状态码加 self-baseline，移动卡片的标签对齐状态码。 -->
+
+              <!-- Align the mobile-card label with the status-code baseline rather than the enclosing badge icon. -->
               <span class="self-baseline">{{ row.status_code }}</span>
             </span>
           </template>
@@ -202,15 +201,14 @@
                 size="xl"
                 class="mb-4 h-12 w-12 text-gray-300 dark:text-dark-600"
               />
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">{{
-                t('admin.audit.empty')
-              }}</p>
+              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">
+                {{ t('admin.audit.empty') }}
+              </p>
             </div>
           </template>
         </DataTable>
       </template>
 
-      <!-- 分页 -->
       <template #pagination>
         <Pagination
           v-if="total > 0"
@@ -223,7 +221,6 @@
       </template>
     </TablePageLayout>
 
-    <!-- 详情对话框 -->
     <BaseDialog
       :show="detailVisible"
       :title="t('admin.audit.detail.title')"
@@ -234,7 +231,6 @@
       <ContentSkeleton v-if="detailLoading" variant="detail" :rows="8" class="py-4" />
 
       <div v-else-if="detail" class="space-y-5 py-2">
-        <!-- 操作与结果概览 -->
         <div
           class="rounded-surface border border-gray-200 bg-gray-50/60 p-5 dark:border-dark-700 dark:bg-dark-900/60"
         >
@@ -276,7 +272,6 @@
           </div>
         </div>
 
-        <!-- 操作者、认证方式与来源 -->
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div class="rounded-control bg-gray-50 p-4 dark:bg-dark-900">
             <div class="text-xs font-bold uppercase tracking-wider text-gray-400">
@@ -313,7 +308,6 @@
           </div>
         </div>
 
-        <!-- 用户代理 -->
         <section>
           <h4 class="mb-1.5 text-xs font-bold uppercase tracking-wider text-gray-400">
             {{ t('admin.audit.detail.userAgent') }}
@@ -325,7 +319,6 @@
           </div>
         </section>
 
-        <!-- 已脱敏的请求体 -->
         <section v-if="detail.request_body">
           <h4 class="mb-1.5 text-xs font-bold uppercase tracking-wider text-gray-400">
             {{ t('admin.audit.detail.requestBody') }}
@@ -335,7 +328,6 @@
             >{{ prettyBody(detail.request_body) }}</pre>
         </section>
 
-        <!-- 附加信息 -->
         <section v-if="detail.extra && Object.keys(detail.extra).length">
           <h4 class="mb-1.5 text-xs font-bold uppercase tracking-wider text-gray-400">
             {{ t('admin.audit.detail.extra') }}
@@ -347,7 +339,6 @@
       </div>
     </BaseDialog>
 
-    <!-- 自定义时间范围对话框：与 /admin/ops 一致并支持时分 -->
     <BaseDialog
       :show="showCustomTimeRangeDialog"
       :title="t('admin.ops.timeRange.custom')"
@@ -379,7 +370,6 @@
       </template>
     </BaseDialog>
 
-    <!-- 清空确认后现场校验 TOTP -->
     <ConfirmDialog
       :show="clearConfirmVisible"
       :title="t('admin.audit.clearConfirm.title')"
@@ -391,7 +381,6 @@
       @cancel="clearConfirmVisible = false"
     />
 
-    <!-- 清空操作专用的 TOTP 输入框 -->
     <BaseDialog
       :show="clearTotpVisible"
       :title="t('admin.audit.clearConfirm.totpTitle')"
@@ -400,9 +389,9 @@
       @close="cancelClearTotp"
     >
       <div class="py-2">
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{
-          t('admin.audit.clearConfirm.totpHint')
-        }}</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+          {{ t('admin.audit.clearConfirm.totpHint') }}
+        </p>
         <input
           v-model.trim="clearTotpCode"
           type="text"
@@ -444,8 +433,8 @@ import { adminAPI, type AuditLog } from '@/api/admin'
 import { totpAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import DataTable from '@/components/common/DataTable.vue'
-import type { Column } from '@/components/common/types'
+import DataTable from '@/components/common/table/DataTable.vue'
+import type { Column } from '@/components/common/table/types'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
 import FilterDropdown from '@/components/common/FilterDropdown.vue'
@@ -455,33 +444,51 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useAppStore } from '@/stores'
 
+// AuditLogView.vue lists administrative audit records and opens their request details.
+// Text filters and optional time windows become server query parameters, while the
+// toolbar keyword remains separate from the filter panel's active-condition count.
+//
+// Clearing records requires a loaded TOTP-enabled status, a destructive-action
+// confirmation, and a six-character code submission. These are separate dialogs so
+// cancelling the code entry does not submit deletion. Detail and list requests maintain
+// their own loading flags, and failed list requests leave the displayed rows available.
+// Custom time inputs stay in a draft until the user confirms them.
+
+// Translations and application notifications supply labels and request feedback for the
+// audit page controls.
 const { t } = useI18n()
 const appStore = useAppStore()
 
+// List loading, rows, total, page, and page size describe the current audit table
+// request and pagination.
 const loading = ref(false)
 const logs = ref<AuditLog[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
 
+// Text filters remain editable between requests; empty strings are omitted when
+// building endpoint query parameters.
 const filters = reactive({
-  request_id: '',
-  q: '',
-  actor_email: '',
-  action: '',
-  client_ip: '',
-  method: '',
-  auth_method: '',
-  success: '',
+  request_id: '', // exact request identifier
+  q: '', // toolbar search keyword
+  actor_email: '', // actor email condition
+  action: '', // audit action condition
+  client_ip: '', // client address condition
+  method: '', // HTTP method condition
+  auth_method: '', // authentication method condition
+  success: '', // result success condition
 })
-// 关键字独立展示，筛选角标只统计面板内的条件。
+// activeFilterCount counts populated panel filters and a selected time range while
+// excluding the separate keyword input.
 const activeFilterCount = computed(
   () =>
     Object.entries(filters).filter(([key, value]) => key !== 'q' && value.trim() !== '').length +
     (timeRange.value ? 1 : 0),
 )
 
-// 时间范围：预设窗口（同 /admin/ops 时间下拉）+ 自定义起止（datetime-local，支持时分）
+// The active preset and confirmed custom dates remain separate from dialog drafts until
+// custom-range confirmation succeeds.
 const timeRange = ref('')
 const customStartTime = ref('')
 const customEndTime = ref('')
@@ -489,6 +496,8 @@ const showCustomTimeRangeDialog = ref(false)
 const customStartTimeInput = ref('')
 const customEndTimeInput = ref('')
 
+// TIME_RANGE_MINUTES maps the supported rolling-window keys to minute durations used to
+// calculate query start timestamps.
 const TIME_RANGE_MINUTES: Record<string, number> = {
   '30m': 30,
   '1h': 60,
@@ -498,6 +507,8 @@ const TIME_RANGE_MINUTES: Record<string, number> = {
   '30d': 30 * 24 * 60,
 }
 
+// Time-range choices include a custom label derived from the confirmed local start and
+// end inputs.
 const timeRangeOptions = computed(() => [
   { value: '', label: t('admin.audit.filters.all') },
   { value: '30m', label: t('admin.ops.timeRange.30m') },
@@ -515,26 +526,41 @@ const timeRangeOptions = computed(() => [
   },
 ])
 
+// formatCustomTimeRangeLabel formats two local dates for the selected range label.
+// Invalid date strings are displayed verbatim so the label retains the input that could
+// not be parsed.
 function formatCustomTimeRangeLabel(startTime: string, endTime: string): string {
+  // fmt formats a local date with month, day, hour, and minute. Invalid input is
+  // returned unchanged, retaining the original text in the custom time-range label when
+  // parsing fails.
   const fmt = (raw: string) => {
     const d = new Date(raw)
+    // Keep an invalid local input visible in the range label so formatting failure
+    // does not conceal the supplied text.
     if (Number.isNaN(d.getTime())) return raw
+    // pad returns a two-character decimal segment for local date formatting.
     const pad = (n: number) => String(n).padStart(2, '0')
     return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
   }
   return `${fmt(startTime)} ~ ${fmt(endTime)}`
 }
 
+// toDatetimeLocal formats a Date as a minute-resolution local input value.
 function toDatetimeLocal(d: Date): string {
+  // pad returns a two-character decimal segment for local date formatting.
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+// handleTimeRangeChange applies a preset or opens the custom-range draft dialog.
+// Existing custom values are reused; otherwise the inputs start with the previous local
+// hour and current time before confirmation.
 function handleTimeRangeChange(val: string | number | boolean | null) {
   const value = String(val ?? '')
   if (value === 'custom') {
-    // 预填：已有自定义值沿用，否则默认最近1小时（本地时区）
     const now = new Date()
+    // Reuse confirmed dates when reopening the editor; otherwise start with the
+    // previous local hour so confirmation has populated draft bounds.
     customStartTimeInput.value =
       customStartTime.value || toDatetimeLocal(new Date(now.getTime() - 60 * 60 * 1000))
     customEndTimeInput.value = customEndTime.value || toDatetimeLocal(now)
@@ -545,6 +571,9 @@ function handleTimeRangeChange(val: string | number | boolean | null) {
   search()
 }
 
+// handleCustomTimeRangeConfirm applies populated custom inputs and reloads the first
+// page. Both inputs must be nonempty; accepted values become the active custom range
+// before the dialog closes and searching begins.
 function handleCustomTimeRangeConfirm() {
   if (!customStartTimeInput.value || !customEndTimeInput.value) return
   customStartTime.value = customStartTimeInput.value
@@ -554,13 +583,15 @@ function handleCustomTimeRangeConfirm() {
   search()
 }
 
-// 移除单个文本条件后立即重新查询。
+// clearAuditFilter removes one supported text condition and searches page one.
 function clearAuditFilter(key: 'request_id' | 'actor_email' | 'action' | 'client_ip') {
   filters[key] = ''
   search()
 }
 
-// 重置面板内的条件和时间范围，保留工具栏中的关键字。
+// resetAuditFilters clears the panel conditions and custom dates before searching
+// again. The independent keyword remains in filters.q, so resetting the panel continues
+// to constrain results by the toolbar text.
 function resetAuditFilters() {
   for (const key of Object.keys(filters) as Array<keyof typeof filters>) {
     if (key !== 'q') filters[key] = ''
@@ -571,11 +602,14 @@ function resetAuditFilters() {
   search()
 }
 
+// handleCustomTimeRangeCancel hides the custom-date dialog while retaining the active
+// selection.
 function handleCustomTimeRangeCancel() {
-  // 未确认不改变当前时间范围；Select 是受控组件，展示值保持不变。
   showCustomTimeRangeDialog.value = false
 }
 
+// Audit table columns and method, authentication, and result selectors use labels from
+// the current translation context.
 const columns = computed<Column[]>(() => [
   { key: 'created_at', label: t('admin.audit.columns.time') },
   { key: 'actor', label: t('admin.audit.columns.actor') },
@@ -607,19 +641,33 @@ const resultOptions = computed(() => [
   { value: 'false', label: t('admin.audit.filters.resultFailure') },
 ])
 
+// authMethodLabel returns a configured authentication label or the raw method. Empty
+// and unknown methods retain their incoming text, allowing the detail dialog to display
+// values outside the select options.
 function authMethodLabel(method: string): string {
   const found = authMethodOptions.value.find((o) => o.value === method)
   return found && found.value ? found.label : method
 }
 
+// toRFC3339 converts a valid local input into an ISO timestamp. Empty or invalid inputs
+// return undefined so callers can omit those query bounds when building the audit
+// request.
 function toRFC3339(local: string): string | undefined {
   if (!local) return undefined
   const d = new Date(local)
+  // Omit invalid query bounds because the audit endpoint expects timestamps; a failed
+  // conversion must not submit an invalid date string.
   if (Number.isNaN(d.getTime())) return undefined
   return d.toISOString()
 }
 
-function buildTimeRangeQuery(): { start_time?: string; end_time?: string } {
+// buildTimeRangeQuery returns custom timestamp bounds or a rolling preset start.
+// Unknown or empty presets produce no bounds; custom inputs are converted independently
+// and invalid bounds remain undefined in the result.
+function buildTimeRangeQuery(): {
+  start_time?: string // inclusive query start
+  end_time?: string // inclusive query end
+} {
   if (timeRange.value === 'custom') {
     return {
       start_time: toRFC3339(customStartTime.value),
@@ -628,9 +676,14 @@ function buildTimeRangeQuery(): { start_time?: string; end_time?: string } {
   }
   const minutes = TIME_RANGE_MINUTES[timeRange.value]
   if (!minutes) return {}
+  // Convert preset minutes to milliseconds before subtracting from the current clock
+  // to produce the rolling-window start timestamp.
   return { start_time: new Date(Date.now() - minutes * 60 * 1000).toISOString() }
 }
 
+// buildQuery assembles pagination, nonempty filters, and the selected time bounds.
+// Empty filter strings become undefined so the endpoint receives optional conditions
+// rather than empty matching values for those fields.
 function buildQuery() {
   return {
     page: page.value,
@@ -647,6 +700,9 @@ function buildQuery() {
   }
 }
 
+// fetchLogs replaces audit rows and total after the current query succeeds. It reports
+// failures through the application store, retains previous rows on failure, and
+// releases the loading flag when the request settles.
 async function fetchLogs() {
   loading.value = true
   try {
@@ -660,27 +716,34 @@ async function fetchLogs() {
   }
 }
 
+// search resets pagination and requests matching audit records from page one.
 function search() {
   page.value = 1
   fetchLogs()
 }
 
+// onPageChange selects the requested audit page and starts its load.
 function onPageChange(p: number) {
   page.value = p
   fetchLogs()
 }
 
+// onPageSizeChange applies a new size and reloads audit page one.
 function onPageSizeChange(ps: number) {
   pageSize.value = ps
   page.value = 1
   fetchLogs()
 }
 
-// 详情对话框
+// The detail dialog owns its visibility, request loading flag, and loaded record
+// independently of list pagination.
 const detailVisible = ref(false)
 const detailLoading = ref(false)
 const detail = ref<AuditLog | null>(null)
 
+// openDetail opens an empty detail dialog and fetches one audit record. Failure closes
+// the dialog and reports the request error; the detail loading flag is released when
+// the request settles.
 async function openDetail(id: number) {
   detailVisible.value = true
   detailLoading.value = true
@@ -695,22 +758,30 @@ async function openDetail(id: number) {
   }
 }
 
+// prettyBody indents valid JSON for inspection and returns other bodies verbatim.
+// Parsing failures are suppressed because recorded request bodies may contain plain
+// text that still needs to be displayed.
 function prettyBody(body: string): string {
   try {
     return JSON.stringify(JSON.parse(body), null, 2)
   } catch {
+    // Recorded request bodies may be plain text, so failed JSON parsing keeps the
+    // captured body available for detail inspection.
     return body
   }
 }
 
-// 全量清空流程：确认、TOTP 校验、清空。
+// Clear confirmation, TOTP entry, and submission flags separate setup checks from the
+// destructive request and its retry state.
 const clearConfirmVisible = ref(false)
 const clearTotpVisible = ref(false)
 const clearTotpCode = ref('')
 const clearing = ref(false)
 const checkingTotpStatus = ref(false)
 
-// 未启用 2FA 时提示用户去个人资料启用 TOTP，后端会以 TOTP_NOT_SETUP 拒绝未配置 TOTP 的请求。
+// openClearDialog checks TOTP setup before opening the destructive-action confirmation.
+// Concurrent status checks are ignored, and disabled TOTP or lookup failure produces an
+// error while leaving the confirmation closed.
 async function openClearDialog() {
   if (checkingTotpStatus.value) return
   checkingTotpStatus.value = true
@@ -729,17 +800,26 @@ async function openClearDialog() {
   clearConfirmVisible.value = true
 }
 
+// onClearConfirmed replaces destructive confirmation with an empty TOTP code dialog.
 function onClearConfirmed() {
+  // Confirmation advances to a fresh TOTP entry so a code from an earlier clear
+  // attempt is not reused.
   clearConfirmVisible.value = false
   clearTotpCode.value = ''
   clearTotpVisible.value = true
 }
 
+// cancelClearTotp closes code entry unless a clear request is running. Keeping the
+// dialog open during submission preserves the visible operation state until the request
+// succeeds or reports an error.
 function cancelClearTotp() {
   if (clearing.value) return
   clearTotpVisible.value = false
 }
 
+// submitClear submits a six-character TOTP code to clear all audit records. Success
+// closes code entry and reloads page one; failure clears the rejected code and leaves
+// the dialog available for retry.
 async function submitClear() {
   if (clearTotpCode.value.length !== 6) return
   clearing.value = true
@@ -750,39 +830,54 @@ async function submitClear() {
     search()
   } catch (err: any) {
     appStore.showError(err?.message || t('admin.audit.clearConfirm.failed'))
+    // Clear a rejected code while keeping the dialog open so the next attempt asks
+    // for a freshly entered authenticator value.
     clearTotpCode.value = ''
   } finally {
     clearing.value = false
   }
 }
 
-// 辅助函数
+// formatTime renders a valid timestamp using the browser's local date format. Invalid
+// timestamps remain unchanged so the detail display retains the server value when Date
+// cannot parse it.
 function formatTime(iso: string): string {
   const d = new Date(iso)
+  // Retain the recorded timestamp text when browser parsing fails so the detail view
+  // still exposes the server-supplied value.
   if (Number.isNaN(d.getTime())) return iso
   return d.toLocaleString()
 }
 
+// statusText classifies HTTP status codes below 400 as successful audit results.
 function statusText(status: number): string {
+  // HTTP statuses below 400 use the successful-result label.
   return status < 400
     ? t('admin.audit.filters.resultSuccess')
     : t('admin.audit.filters.resultFailure')
 }
 
+// statusBadgeClass returns badge styling for successful, client-error, and server-error
+// responses.
 function statusBadgeClass(status: number): string {
   const base = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold '
+  // Server errors use red indicators; client errors begin at 400 and use amber.
   if (status >= 500) return base + 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
   if (status >= 400)
     return base + 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
   return base + 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
 }
 
+// statusDotClass returns a matching indicator color for the HTTP status class.
 function statusDotClass(status: number): string {
+  // Server errors use red indicators; client errors begin at 400 and use amber.
   if (status >= 500) return 'bg-red-500'
   if (status >= 400) return 'bg-amber-500'
   return 'bg-green-500'
 }
 
+// Fetch the first audit page after mounting so the initial controls and application
+// store are ready to receive results.
 onMounted(() => {
   fetchLogs()
 })

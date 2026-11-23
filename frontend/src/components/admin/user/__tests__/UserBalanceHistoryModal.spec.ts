@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AdminUser } from '@/types'
+import type { AdminUser } from '@/api/admin/users.types'
 import UserBalanceHistoryModal from '../UserBalanceHistoryModal.vue'
 
 const { getUserBalanceHistory } = vi.hoisted(() => ({
