@@ -36,13 +36,21 @@ var responsesToolCallItemIDPrefixes = []string{"fc_", "ctc_", "tsc_"}
 // conversion reads them.
 type ResponsesClientToolMapping struct {
 	// CustomTools, ToolSearch, and NamespaceTools describe the successful
-	// lowering decision. A restorer copies the struct and shares both maps, so
+	// lowering decision. A restorer copies the struct and shares its maps, so
 	// their contents remain stable while that stream reads identities. Custom
 	// membership wins over search classification; namespace restoration applies
 	// to calls that remain ordinary functions after client-kind restoration.
 	CustomTools    map[string]bool                   // custom client names enabled
 	ToolSearch     bool                              // client discovery proxy enabled
 	NamespaceTools map[string]ResponsesNamespaceName // flat-name namespace identity pairs
+	// CallNames and FunctionTools describe the same accepted declarations as the
+	// reverse map. Published maps stay immutable while later turns or response
+	// readers retain them; history-only identities do not activate declarations.
+	CallNames     map[NamespacedToolName]string // client identity upstream spelling
+	FunctionTools map[string]bool               // ordinary function name membership
+	// DeclaredNamespaces includes empty groups, allowing explicit group selectors
+	// to be checked before a platform filters declarations without executable members.
+	DeclaredNamespaces map[string]bool // supplied namespace group names
 }
 
 // ResponsesClientToolStreamRestorer owns one stream's argument buffers,
@@ -91,10 +99,11 @@ type responsesClientToolStreamCall struct {
 }
 
 // AdaptResponsesClientTools lowers decoded custom, search, and namespace
-// declarations and their history/choice in place. Nil requests or tools that
-// are not a nonempty []any return an empty mapping with no change. Named
-// collisions and missing search-output IDs return errors; the request can
-// already contain earlier mutations when an error is returned.
+// declarations and their history/choice in place. Nil requests remain
+// unchanged. Without active declarations, historical function identities can
+// still be converted, while the returned future mapping stays empty.
+// Declaration collisions and invalid identities return errors; failed
+// candidates can contain earlier mutations and are discarded by the caller.
 //
 // Promotion registers effective discoveries before flattening. Custom input
 // uses a fixed string wrapper, search uses a named function proxy, and
@@ -103,12 +112,46 @@ type responsesClientToolStreamCall struct {
 // history/schema validation is performed. Callers discard failed mutable
 // request candidates and keep the mapping with the successful request.
 func AdaptResponsesClientTools(req map[string]any) (ResponsesClientToolMapping, bool, error) {
+	return adaptResponsesClientTools(req, ResponsesClientToolMapping{})
+}
+
+// adaptResponsesClientTools prepares one effective declaration set while
+// retaining verified plain-function aliases from an omitted-tool continuation.
+// Explicit replacement declarations use an empty inherited mapping. Errors
+// leave the mutable candidate disposable and prevent publication to readers.
+//
+// Effective declarations precede alias creation and history conversion, keeping
+// executable names paired with their response identities. An inherited plain
+// function can retain a discovery namespace only while that same bare function
+// remains declared. Explicit tool replacement does not acquire those inherited
+// aliases, so a reset or a new definition set starts its own conversion state.
+func adaptResponsesClientTools(req map[string]any, inherited ResponsesClientToolMapping) (ResponsesClientToolMapping, bool, error) {
 	if req == nil {
 		return ResponsesClientToolMapping{}, false, nil
 	}
+	inputJSON, err := json.Marshal(req["input"])
+	if err != nil {
+		return ResponsesClientToolMapping{}, false, err
+	}
+	additional, err := promoteResponsesAdditionalTools(req)
+	if err != nil {
+		return ResponsesClientToolMapping{}, false, err
+	}
 	tools, ok := req["tools"].([]any)
 	if !ok || len(tools) == 0 {
-		return ResponsesClientToolMapping{}, false, nil
+		history, err := responsesToolIdentityMapping(nil, inputJSON)
+		if err != nil {
+			return ResponsesClientToolMapping{}, false, err
+		}
+		// Resolve executed calls independently of future tools, including calls
+		// whose declarations disappeared during compaction or replacement of the
+		// active list.
+		changed, err := rewriteResponsesFunctionCalls(req["input"], &history)
+		if err != nil {
+			return ResponsesClientToolMapping{}, false, err
+		}
+		choiceChanged, err := rewriteResponsesToolChoice(req, &history)
+		return ResponsesClientToolMapping{}, additional || changed || choiceChanged, err
 	}
 	discovered, err := promoteResponsesToolSearchDiscoveries(req)
 	if err != nil {
@@ -117,8 +160,33 @@ func AdaptResponsesClientTools(req map[string]any) (ResponsesClientToolMapping, 
 	if discovered {
 		tools, _ = req["tools"].([]any)
 	}
+	toolsJSON, err := json.Marshal(tools)
+	if err != nil {
+		return ResponsesClientToolMapping{}, false, err
+	}
+	var identityTools []ResponsesTool
+	if err := json.Unmarshal(toolsJSON, &identityTools); err != nil {
+		return ResponsesClientToolMapping{}, false, err
+	}
+	identities, err := responsesToolIdentityMapping(identityTools, inputJSON)
+	if err != nil {
+		return ResponsesClientToolMapping{}, false, err
+	}
+	// Restored plain functions retain their discovery identity through omitted-tool
+	// turns; an explicit replacement enters with no inherited aliases to revive.
+	for upstream, identity := range inherited.NamespaceTools {
+		if inherited.FunctionTools[upstream] && identities.FunctionTools[upstream] &&
+			identity.Namespace == identity.Name && identity.Name == upstream {
+			if current, exists := identities.CallNames[identity]; exists && current != upstream {
+				return ResponsesClientToolMapping{}, false, fmt.Errorf("inherited discovered function conflicts with a current namespace tool")
+			}
+			identities.NamespaceTools[upstream] = identity
+			identities.CallNames[identity] = upstream
+		}
+	}
 
-	adapter := ResponsesClientToolMapping{CustomTools: make(map[string]bool)}
+	adapter := identities
+	adapter.CustomTools = make(map[string]bool)
 	functionNames := make(map[string]bool)
 	customNames := make(map[string]bool)
 	for _, raw := range tools {
@@ -148,6 +216,12 @@ func AdaptResponsesClientTools(req map[string]any) (ResponsesClientToolMapping, 
 	if adapter.ToolSearch && (functionNames[toolSearchProxyName] || customNames[toolSearchProxyName]) {
 		return ResponsesClientToolMapping{}, false, fmt.Errorf("built-in tool_search conflicts with a declared tool named %q; this upstream cannot disambiguate them, rename the tool", toolSearchProxyName)
 	}
+	// Validate the supplied selector before flattening can replace a namespace
+	// group with auto, keeping an undeclared group from acquiring that downgrade.
+	choiceChanged, err := rewriteResponsesToolChoice(req, &adapter)
+	if err != nil {
+		return ResponsesClientToolMapping{}, false, err
+	}
 
 	// Derive namespace names before client lowering so declarations, replayed
 	// function calls, and choices use the same names for response restoration.
@@ -155,7 +229,6 @@ func AdaptResponsesClientTools(req map[string]any) (ResponsesClientToolMapping, 
 	if err != nil {
 		return ResponsesClientToolMapping{}, false, err
 	}
-	adapter.NamespaceTools = names
 	if adapter.ToolSearch {
 		if _, exists := names[toolSearchProxyName]; exists {
 			return ResponsesClientToolMapping{}, false, fmt.Errorf("built-in tool_search conflicts with namespace tool flattened as %q; this upstream cannot disambiguate them, rename the tool", toolSearchProxyName)
@@ -164,7 +237,7 @@ func AdaptResponsesClientTools(req map[string]any) (ResponsesClientToolMapping, 
 
 	tools, _ = req["tools"].([]any)
 	lowered := make([]any, 0, len(tools))
-	changed := discovered || flattened
+	changed := additional || discovered || flattened || choiceChanged
 	seenSearch := false
 	for _, raw := range tools {
 		tool, ok := raw.(map[string]any)
@@ -215,6 +288,14 @@ func AdaptResponsesClientTools(req map[string]any) (ResponsesClientToolMapping, 
 	if changed {
 		req["tools"] = lowered
 	}
+	// Flattening handles explicit groups first. Resolve the remaining supplied
+	// identities against discovery evidence before history conversion removes their
+	// original representation or a response reader captures its reverse mapping.
+	identityChanged, err := rewriteResponsesFunctionCalls(req["input"], &adapter)
+	if err != nil {
+		return ResponsesClientToolMapping{}, false, err
+	}
+	changed = changed || identityChanged
 	historyChanged, err := rewriteClientToolHistory(req["input"], &adapter)
 	if err != nil {
 		return ResponsesClientToolMapping{}, false, err
@@ -260,9 +341,10 @@ func stripResponsesDeferredToolFlags(tools []any) bool {
 
 // AdaptResponsesClientToolsWithInheritedMapping adapts decoded follow-up
 // history using inherited identities when tools is absent. Any present tools
-// value selects fresh adaptation, including empty or invalid values. A
-// nonempty first optional lowered slice restores effective client declarations
-// before that fresh pass; later optional slices are ignored.
+// value selects fresh adaptation, including empty or invalid values. With no
+// inherited identities, normal adaptation still resolves additional_tools
+// and prepares qualified history. A nonempty first optional lowered slice
+// restores effective client declarations; later optional slices are ignored.
 //
 // Without restored declarations, inherited maps remain shared while history
 // and choice change in place. Namespace rewriting has no change result, so a
@@ -279,14 +361,42 @@ func AdaptResponsesClientToolsWithInheritedMapping(
 		return ResponsesClientToolMapping{}, false, nil
 	}
 	if _, toolsPresent := req["tools"]; toolsPresent {
+		tools, valid := req["tools"].([]any)
+		if !valid || len(tools) == 0 {
+			input, err := json.Marshal(req["input"])
+			if err != nil {
+				return ResponsesClientToolMapping{}, false, err
+			}
+			history, err := responsesToolIdentityMapping(nil, input)
+			if err != nil {
+				return ResponsesClientToolMapping{}, false, err
+			}
+			for identity, upstream := range inherited.CallNames {
+				if current, exists := history.CallNames[identity]; exists && current != upstream {
+					return ResponsesClientToolMapping{}, false, fmt.Errorf("historical tool identity conflicts with its inherited mapping")
+				}
+				history.CallNames[identity] = upstream
+			}
+			for upstream, identity := range inherited.NamespaceTools {
+				if current, exists := history.NamespaceTools[upstream]; exists && current != identity {
+					return ResponsesClientToolMapping{}, false, fmt.Errorf("historical upstream tool name conflicts with its inherited mapping")
+				}
+				history.NamespaceTools[upstream] = identity
+			}
+			// A reset removes future declarations, while executed historical calls
+			// still need their known names. Return empty state after that rewrite so
+			// subsequent turns cannot reactivate a cleared tool through inheritance.
+			changed, err := rewriteResponsesFunctionCalls(req["input"], &history)
+			return ResponsesClientToolMapping{}, changed, err
+		}
 		return AdaptResponsesClientTools(req)
 	}
 	if len(inherited.CustomTools) == 0 && !inherited.ToolSearch && len(inherited.NamespaceTools) == 0 {
-		return ResponsesClientToolMapping{}, false, nil
+		return AdaptResponsesClientTools(req)
 	}
 	if len(inheritedLoweredTools) > 0 && len(inheritedLoweredTools[0]) > 0 {
 		req["tools"] = restoreInheritedResponsesClientToolDeclarations(inheritedLoweredTools[0], inherited)
-		return AdaptResponsesClientTools(req)
+		return adaptResponsesClientTools(req, inherited)
 	}
 
 	// 先恢复平名，custom 历史才能命中继承映射中的完整身份。
@@ -299,12 +409,21 @@ func AdaptResponsesClientToolsWithInheritedMapping(
 			changed = rewriteNamespaceQualifiedCall(choice, inherited.NamespaceTools) || changed
 		}
 	}
+	identityChanged, err := rewriteResponsesFunctionCalls(req["input"], &inherited)
+	if err != nil {
+		return ResponsesClientToolMapping{}, false, err
+	}
+	changed = changed || identityChanged
 	historyChanged, err := rewriteClientToolHistory(req["input"], &inherited)
 	if err != nil {
 		return ResponsesClientToolMapping{}, false, err
 	}
 	changed = changed || historyChanged
-
+	choiceChanged, err := rewriteResponsesToolChoice(req, &inherited)
+	if err != nil {
+		return ResponsesClientToolMapping{}, false, err
+	}
+	changed = changed || choiceChanged
 	if rewriteClientToolChoice(req, &inherited) {
 		changed = true
 	}

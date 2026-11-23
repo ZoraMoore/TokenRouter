@@ -187,31 +187,23 @@ func ResponsesViaRawChat(ctx context.Context, body []byte, p RawFallbackPorts) (
 	}
 
 	clientStream := responsesReq.Stream
-	// custom 工具（如 codex 的 exec）降级为 function 工具转发，回程需按名字还原为
-	// custom_tool_call 项，先记下名字集合；tool_search 工具同理，回程还原为
-	// tool_search_call 项；namespace 子工具（如 MCP 工具）摊平转发，回程按映射还原
-	// 为带 namespace 字段的 function_call 项。
-	effectiveTools, err := bridge.EffectiveResponsesTools(&responsesReq)
-	if err != nil {
-		p.Error(http.StatusBadRequest, "invalid_request_error", err.Error())
-		return nil, fmt.Errorf("resolve responses tools: %w", err)
-	}
-	customTools := bridge.CustomToolNames(effectiveTools)
-	functionTools := bridge.FunctionToolNames(effectiveTools)
-	toolSearch := bridge.HasToolSearchTool(effectiveTools)
-	namespaceTools := bridge.NamespaceToolNames(effectiveTools)
-
 	// Cache plaintext summaries before resolving the converted history so
 	// encrypted-only copies with the same item identity can obtain the
 	// corresponding reasoning content.
 	p.RecacheInput(responsesReq.Input)
-	chatReq, err := bridge.ResponsesToChatCompletionsRequestWithOptions(&responsesReq, &bridge.ResponsesToChatOptions{
+	chatReq, mapping, err := bridge.ResponsesToChatCompletionsRequestWithMapping(&responsesReq, &bridge.ResponsesToChatOptions{
 		ReasoningContentByID: p.ReasoningContent,
 	})
 	if err != nil {
 		p.Error(http.StatusBadRequest, "invalid_request_error", err.Error())
 		return nil, fmt.Errorf("convert responses to chat completions: %w", err)
 	}
+	// Response readers receive the exact mapping produced with this Chat request,
+	// keeping discovery aliases and default namespaces consistent across the round trip.
+	customTools := mapping.CustomTools
+	functionTools := mapping.FunctionTools
+	toolSearch := mapping.ToolSearch
+	namespaceTools := mapping.NamespaceTools
 
 	billingModel := p.BillingModel(originalModel, "")
 	upstreamModel := p.UpstreamModel(billingModel)

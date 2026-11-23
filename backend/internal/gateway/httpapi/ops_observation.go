@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/timing"
 	"github.com/TokenFlux/TokenRouter/internal/ops"
@@ -489,13 +490,18 @@ func SetOpsUpstreamError(c *gin.Context, upstreamStatusCode int, upstreamMessage
 // Message receives query sanitization. Detail, URL and response body remain for
 // later queue preparation.
 //
-// Request telemetry retains bounded attempt metadata and the upstream alias
-// before the event pointer is published in Gin. A usage_invalid event reports
+// Request telemetry retains bounded attempt outcome and provider evidence
+// before the event pointer is published in Gin. Header observers own identifiers;
+// errors never replace them with their separately collected Ops values.
+// The first optional dispatch reference identifies an HTTP response or captured
+// result even after another attempt starts; a conflicting provider is rejected.
+// Authentication failures without an upstream status remain unnumbered beside
+// earlier exchanges. A usage_invalid event reports
 // unknown usage rather than failed inference. Rule matching then updates that
 // published event's suppression flag, so callers serialize observation until
 // this function returns and keep retained event values immutable for later
 // snapshots.
-func AppendOpsUpstreamError(c *gin.Context, ev ops.OpsUpstreamErrorEvent) {
+func AppendOpsUpstreamError(c *gin.Context, ev ops.OpsUpstreamErrorEvent, dispatch ...telemetry.RequestAttemptRef) {
 	if c == nil {
 		return
 	}
@@ -524,35 +530,50 @@ func AppendOpsUpstreamError(c *gin.Context, ev ops.OpsUpstreamErrorEvent) {
 	}
 
 	if c.Request != nil {
-		telemetry.UpdateRequest(c.Request.Context(), func(record *telemetry.RequestRecord) {
-			// Cap request-attempt metadata while continuing to append Ops evidence and
-			// correlation aliases, so request indexing does not grow indefinitely during
-			// repeated failures.
-			number := 0
-			if stages := timing.StagesFromContext(c.Request.Context()); stages != nil {
+		number := 0
+		beforeDispatch := ev.Stage == string(forward.GatewayFailureStageProviderAuth) && ev.UpstreamStatusCode == 0
+		bound := len(dispatch) > 0 && dispatch[0].Number > 0
+		if !beforeDispatch {
+			if bound {
+				number = dispatch[0].Number
+			} else if stages := timing.StagesFromContext(c.Request.Context()); stages != nil {
 				number = int(stages.Attempt())
+			} else {
+				number = telemetry.FindRequestAttempt(c.Request.Context(), 0, ev.ProviderID).Number
 			}
+		}
+		telemetry.UpdateRequest(c.Request.Context(), func(record *telemetry.RequestRecord) {
+			// A response-owned reference takes precedence over mutable timing state.
+			// Reject provider conflicts instead of attributing this event to a different exchange.
+			if bound && dispatch[0].ProviderID != ev.ProviderID {
+				return
+			}
+			// Match provider and ordinal before updating diagnostic outcome. An
+			// unattributed error remains in Ops instead of creating a conflicting attempt.
 			outcome := "failed"
 			if ev.Kind == "usage_invalid" {
 				outcome = "usage_unknown"
 			}
 			matched := false
+			providerObserved := false
 			for i := range record.Attempts {
 				attempt := &record.Attempts[i]
-				if attempt.Number == number && (number > 0 || attempt.ProviderID == ev.ProviderID && attempt.RequestID == ev.UpstreamRequestID) {
-					attempt.Outcome, attempt.Status, attempt.RequestID = outcome, ev.UpstreamStatusCode, ev.UpstreamRequestID
+				providerObserved = providerObserved || attempt.ProviderID == ev.ProviderID
+				if attempt.Number == number && attempt.ProviderID == ev.ProviderID && (number > 0 || attempt.RequestID == ev.UpstreamRequestID) {
+					// Headers already selected the diagnostic ID before this error event.
+					// Ops may carry another upstream header, so it cannot overwrite that identity.
+					attempt.Outcome, attempt.Status = outcome, ev.UpstreamStatusCode
 					attempt.Stage, attempt.Reason = ev.Stage, ev.Reason
 					matched = true
 					break
 				}
 			}
-			if !matched && len(record.Attempts) < 256 {
-				// Failures before an observed exchange retain their provider evidence;
-				// zero ordinal denotes an unstarted or unobserved transport attempt.
-				record.Attempts = append(record.Attempts, telemetry.RequestAttempt{Number: number, ProviderID: ev.ProviderID, RequestID: ev.UpstreamRequestID, Status: ev.UpstreamStatusCode, Outcome: outcome, Stage: ev.Stage, Reason: ev.Reason})
+			if !matched && len(record.Attempts) < 256 && (beforeDispatch || !providerObserved) {
+				// Credential failures have no dispatch ordinal. Keep their provider evidence
+				// beside earlier exchanges, while late errors for observed providers remain in Ops.
+				record.Attempts = append(record.Attempts, telemetry.RequestAttempt{Number: 0, ProviderID: ev.ProviderID, Status: ev.UpstreamStatusCode, Outcome: outcome, Stage: ev.Stage, Reason: ev.Reason})
 			}
 		})
-		telemetry.AddRequestAlias(c.Request.Context(), "upstream", ev.UpstreamRequestID)
 	}
 	evCopy := ev
 	existing = append(existing, &evCopy)

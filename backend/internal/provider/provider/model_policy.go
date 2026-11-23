@@ -1,8 +1,9 @@
 package provider
 
 import (
+	"strings"
+
 	"github.com/TokenFlux/TokenRouter/internal/provider"
-	"github.com/TokenFlux/TokenRouter/internal/upstream"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/antigravity"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/qoder"
@@ -31,8 +32,9 @@ func ModelRules(value *provider.Record) provider.ModelPlatformRules {
 	return provider.ModelPlatformRules{
 		NormalizeQoder: qoder.NormalizeModelForWhitelist,
 		OpenAIOAuthServable: func(model string, global provider.OpenAIOAuthModelPolicy) bool {
-			// Codex 通过 Responses 的文字模型调用图片工具。
-			if global.Configured() && upstream.IsGPTImageGenerationModel(model) && !value.AllowsOpenAIOAuthTarget(global, openai.ImagesResponsesMainModel, ModelDefaults()) {
+			// Codex calls the image tool through a Responses text model, so GPT image
+			// names follow the same OAuth target policy as that main model.
+			if global.Configured() && strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), "gpt-image-") && !value.AllowsOpenAIOAuthTarget(global, openai.ImagesResponsesMainModel, ModelDefaults()) {
 				return false
 			}
 			return provider.IsOpenAIOAuthServableModel(model)

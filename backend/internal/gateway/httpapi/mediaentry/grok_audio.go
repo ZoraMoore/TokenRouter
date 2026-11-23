@@ -17,6 +17,7 @@ import (
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
 	gatewaymedia "github.com/TokenFlux/TokenRouter/internal/gateway/media"
 	gatewaycapture "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
@@ -244,10 +245,19 @@ func (p *grokVoiceAdapter) AcquireVoice(_ context.Context, _ providercore.Provid
 // from the Voice request. Any returned result clones headers and AudioUsage
 // for the outcome; typed failover errors separately supply retry eligibility.
 func (p *grokVoiceAdapter) ForwardVoice(ctx context.Context, _ providercore.ProviderSnapshot, request gatewaymedia.VoiceRequest) gatewaymedia.VoiceOutcome {
+	ctx = telemetry.WithRequestProvider(ctx, p.selection.Provider.Record.ID, providercore.UpstreamRequestIDHeaderName(p.selection.Provider.View()))
 	result, err := p.h.bindings.Platform.Voice(ctx, p.c, p.selection.Provider, request.Endpoint, request.Body, request.ContentType)
 	outcome := gatewaymedia.VoiceOutcome{Err: err}
 	if result != nil {
-		outcome.Result = &gatewaymedia.VoiceResult{RequestID: result.RequestID, Headers: http.Header(result.UpstreamHeaders).Clone(), Model: result.Model, UpstreamModel: result.UpstreamModel, Duration: result.Duration, AudioUsage: cloneGrokAudioUsage(result.AudioUsage)}
+		outcome.Result = &gatewaymedia.VoiceResult{
+			RequestAttempt: result.RequestAttempt,
+			RequestID:      result.RequestID,
+			Headers:        http.Header(result.UpstreamHeaders).Clone(),
+			Model:          result.Model,
+			UpstreamModel:  result.UpstreamModel,
+			Duration:       result.Duration,
+			AudioUsage:     cloneGrokAudioUsage(result.AudioUsage),
+		}
 	}
 	if failure, ok := errors.AsType[*forwardcore.UpstreamFailoverError](err); ok {
 		outcome.RetryNext = failure.ShouldRetryNextProvider()
@@ -263,7 +273,15 @@ func (p *grokVoiceAdapter) CompleteVoice(_ context.Context, _ providercore.Provi
 	if result == nil {
 		return
 	}
-	value := &forwardcore.OpenAIResult{RequestID: result.RequestID, UpstreamHeaders: http.Header(result.Headers).Clone(), Model: result.Model, UpstreamModel: result.UpstreamModel, Duration: result.Duration, AudioUsage: cloneGrokAudioUsage(result.AudioUsage)}
+	value := &forwardcore.OpenAIResult{
+		RequestAttempt:  result.RequestAttempt,
+		RequestID:       result.RequestID,
+		UpstreamHeaders: http.Header(result.Headers).Clone(),
+		Model:           result.Model,
+		UpstreamModel:   result.UpstreamModel,
+		Duration:        result.Duration,
+		AudioUsage:      cloneGrokAudioUsage(result.AudioUsage),
+	}
 	p.h.recordGrokVoiceUsage(p.c, p.apiKey, p.selection.Provider, p.subscription, request.Endpoint, request.Body, value)
 }
 

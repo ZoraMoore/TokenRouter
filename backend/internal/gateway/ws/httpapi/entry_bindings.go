@@ -527,7 +527,7 @@ func (p *openAIWSEntryAdapter) Select(ctx context.Context, previous, hash, model
 	out := &gatewayws.EntrySelection{Acquired: selection.Acquired, ReleaseFunc: selection.ReleaseFunc, WaitPlan: selection.WaitPlan}
 	if a := selection.Provider; a != nil {
 		out.Provider = &gatewayws.EntryProvider{
-			ProviderSnapshot: provider.ProviderSnapshot{ID: a.Record.ID, Platform: a.Record.Platform, Type: a.Record.Type, Concurrency: a.Record.Concurrency},
+			ProviderSnapshot: provider.ProviderSnapshot{ID: a.Record.ID, Platform: a.Record.Platform, Type: a.Record.Type, Concurrency: a.Record.Concurrency, RequestIDHeader: provider.UpstreamRequestIDHeaderName(a.View())},
 			Name:             a.Record.Name,
 			Shadow:           a.View().IsShadow(),
 		}
@@ -624,11 +624,11 @@ func (p *openAIWSEntryAdapter) RemovePrevious(body []byte) []byte {
 	return openai.RemovePreviousResponseIDFromBody(body)
 }
 
-// LocalPolicyError recognizes a reasoning-effort ceiling violation in the
-// supplied error chain.
+// LocalPolicyError recognizes reasoning ceiling and model capability rejections
+// in the supplied error chain, including failures returned before upstream execution.
 func (p *openAIWSEntryAdapter) LocalPolicyError(err error) bool {
 	var policy *routing.ReasoningEffortOverLimitError
-	return errors.As(err, &policy)
+	return routing.IsModelAttributeError(err) || errors.As(err, &policy)
 }
 
 // ReportFailure reports whether gateway entry treats the error as provider

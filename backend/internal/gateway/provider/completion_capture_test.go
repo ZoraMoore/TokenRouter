@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,10 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 )
+
+// videoDiagnosticUsageWriter accepts rows while retaining the real completion
+// writer's diagnostic behavior for a derived video request record.
+type videoDiagnosticUsageWriter struct{}
 
 // TestCompletionCaptureKeepsTurnTimeAndIndependentInputs captures a WS pricing
 // time with mutable payer, Key, multiplier, image metadata, and request bytes.
@@ -175,4 +180,130 @@ func TestResolveUsageBillingRequestID_ForcedGrokAudioBeatsClientID(t *testing.T)
 	ctx := context.WithValue(context.Background(), telemetry.ClientRequestID, "client-shared-id")
 	got := CompletionBillingKey(ctx, StableAudioBillingRequestID("up-9"))
 	require.Equal(t, "grok_audio:up-9", got)
+}
+
+// TestCompletionIdentifiersUseSelectedHeader exercises both completion adapters
+// with competing response headers. Request diagnostics and usage select the
+// same default or custom header, and missing custom headers leave both empty.
+func TestCompletionIdentifiersUseSelectedHeader(t *testing.T) {
+	for _, header := range []string{"", "X-Client-Request-ID", "X-Missing"} {
+		for _, messages := range []bool{false, true} {
+			var saved telemetry.RequestRecord
+			ctx := telemetry.WithRequestCapture(t.Context(), telemetry.RequestRecord{RequestID: "local"}, func(r telemetry.RequestRecord) { saved = r })
+			ctx = telemetry.WithRequestProvider(ctx, 7, header)
+			ctx = telemetry.BeginRequestAttempt(ctx, 1)
+			headers := http.Header{"X-Request-Id": {"standard"}, "X-Client-Request-Id": {"custom"}}
+			telemetry.ObserveRequestHeaders(ctx, telemetry.RequestAttemptFromContext(ctx), headers, 200)
+			ctx = context.WithValue(ctx, telemetry.RequestID, "local")
+			target := &providercore.Record{ID: 7, Extra: map[string]any{providercore.ProviderExtraUpstreamRequestIDHeader: header}}
+			var actual *string
+			if messages {
+				out := CaptureMessages(ctx, &MessagesCapture{Provider: target, Result: &forward.MessagesResult{RequestID: "unselected", Model: "model", UpstreamHeaders: headers}})
+				actual = out.Result.UpstreamRequestID
+			} else {
+				out := CaptureOpenAI(ctx, &OpenAICapture{Provider: target, Result: &forward.OpenAIResult{RequestID: "unselected", ResponseID: "resp_result", Model: "model", UpstreamHeaders: headers}})
+				actual = out.Result.UpstreamRequestID
+				require.Contains(t, saved.Aliases, telemetry.RequestAlias{Kind: "response", Value: "resp_result", Source: "response.id", AttemptNumber: 1, ProviderID: 7})
+			}
+			switch header {
+			case "X-Client-Request-ID":
+				require.NotNil(t, actual)
+				require.Equal(t, "custom", *actual)
+				require.Equal(t, "custom", saved.Attempts[0].RequestID)
+			case "":
+				require.NotNil(t, actual)
+				require.Equal(t, "standard", *actual)
+				require.Equal(t, "standard", saved.Attempts[0].RequestID)
+			default:
+				require.Nil(t, actual)
+				require.Empty(t, saved.Attempts[0].RequestID)
+			}
+			for _, alias := range saved.Aliases {
+				require.NotEqual(t, "unselected", alias.Value)
+				if header != "" {
+					require.NotEqual(t, "standard", alias.Value)
+				}
+			}
+		}
+	}
+}
+
+// TestCompletionMediaRetriesUseCapturedDispatch completes a media retry whose
+// selected header is missing or reused. Its frozen dispatch reference chooses
+// the successful attempt while usage keeps its existing configured-header value.
+func TestCompletionMediaRetriesUseCapturedDispatch(t *testing.T) {
+	for _, id := range []string{"", "reused"} {
+		for _, video := range []bool{false, true} {
+			var saved telemetry.RequestRecord
+			root := context.WithValue(t.Context(), telemetry.RequestID, "local")
+			root = telemetry.WithRequestCapture(root, telemetry.RequestRecord{RequestID: "local"}, func(r telemetry.RequestRecord) { saved = r })
+			root = telemetry.WithRequestProvider(root, 7, "X-Custom")
+			headers := http.Header{"X-Custom": {id}}
+			first := telemetry.BeginRequestAttempt(root, 0)
+			telemetry.ObserveRequestHeaders(first, telemetry.RequestAttemptFromContext(first), headers, 503)
+			telemetry.UpdateRequest(root, func(r *telemetry.RequestRecord) { r.Attempts[0].Outcome = "failed" })
+			second := telemetry.BeginRequestAttempt(root, 0)
+			telemetry.ObserveRequestHeaders(second, telemetry.RequestAttemptFromContext(second), headers, 200)
+			result := &forward.OpenAIResult{RequestAttempt: telemetry.RequestAttemptFromContext(second), ResponseID: "resp_media", Model: "embedding", UpstreamHeaders: headers}
+			if video {
+				result.VideoCount = 1
+			}
+			// A newer dispatch begins before delayed capture, proving that result ownership
+			// remains fixed even when both provider identity and header values are repeated.
+			third := telemetry.BeginRequestAttempt(root, 0)
+			telemetry.ObserveRequestHeaders(third, telemetry.RequestAttemptFromContext(third), headers, 200)
+			target := &providercore.Record{ID: 7, Extra: map[string]any{providercore.ProviderExtraUpstreamRequestIDHeader: "X-Custom"}}
+			out := CaptureOpenAI(root, &OpenAICapture{Provider: target, Result: result})
+			require.Nil(t, out.Result.Timings)
+			if !video {
+				require.Equal(t, "client:local", out.BillingKey)
+			}
+			require.Equal(t, "failed", saved.Attempts[0].Outcome)
+			require.Equal(t, "completed", saved.Attempts[1].Outcome)
+			require.Equal(t, "running", saved.Attempts[2].Outcome)
+			if !video {
+				require.Contains(t, saved.Aliases, telemetry.RequestAlias{Kind: "response", Value: "resp_media", Source: "response.id", ProviderID: 7, AttemptNumber: 2})
+			}
+			if id == "" {
+				require.Nil(t, out.Result.UpstreamRequestID)
+			} else {
+				require.Equal(t, id, *out.Result.UpstreamRequestID)
+			}
+		}
+	}
+}
+
+// Create acknowledges fixture rows without changing their configured upstream ID.
+func (videoDiagnosticUsageWriter) Create(context.Context, *completion.UsageLog) (bool, error) {
+	return true, nil
+}
+
+// TestVideoUsageKeepsOneDiagnosticID sends a captured video completion
+// through the real usage writer. Its truncated usage value must not become a
+// second unclassified diagnostic alias beside the full selected response header.
+func TestVideoUsageKeepsOneDiagnosticID(t *testing.T) {
+	records := make(map[string]telemetry.RequestRecord)
+	observe := func(r telemetry.RequestRecord) {
+		if previous, ok := records[r.RequestID]; ok {
+			r = telemetry.MergeRequestRecord(previous, r)
+		}
+		records[r.RequestID] = r
+	}
+	ctx := context.WithValue(t.Context(), telemetry.RequestID, "poll")
+	ctx = telemetry.WithRequestCapture(ctx, telemetry.RequestRecord{RequestID: "poll", StartedAt: time.Now()}, observe)
+	ctx = telemetry.WithRequestProvider(ctx, 7, "X-Custom")
+	exchange := telemetry.BeginRequestAttempt(ctx, 0)
+	full := strings.Repeat("a", 200)
+	headers := http.Header{"X-Custom": {full}}
+	telemetry.ObserveRequestHeaders(exchange, telemetry.RequestAttemptFromContext(exchange), headers, 200)
+	target := &providercore.Record{ID: 7, Extra: map[string]any{providercore.ProviderExtraUpstreamRequestIDHeader: "X-Custom"}}
+	input := CaptureOpenAI(ctx, &OpenAICapture{Provider: target, Result: &forward.OpenAIResult{RequestAttempt: telemetry.RequestAttemptFromContext(exchange), RequestID: "grok-video:task", ResponseID: "task", Model: "video", VideoCount: 1, UpstreamHeaders: headers}})
+	recorder := completion.NewRecorder(completion.Dependencies{Logs: videoDiagnosticUsageWriter{}, RequestRecords: observe}, completion.RecorderOptions{})
+	row := &completion.UsageLog{RequestID: input.RequestID, BillingKey: input.BillingKey, ProviderID: 7, UpstreamRequestID: input.Result.UpstreamRequestID}
+	completion.WrapTaskContext(ctx, func(worker context.Context) { recorder.WriteUsage(worker, row, "review") })(t.Context())
+	t.Logf("video aliases: %+v", records[input.RequestID].Aliases)
+	require.Equal(t, full[:128], *row.UpstreamRequestID)
+	for _, alias := range records[input.RequestID].Aliases {
+		require.NotEqual(t, "upstream", alias.Kind, "usage must not add an unclassified truncated alias")
+	}
 }

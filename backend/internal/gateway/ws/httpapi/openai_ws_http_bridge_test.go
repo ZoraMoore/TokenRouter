@@ -25,6 +25,9 @@ import (
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	sessiontestkit "github.com/TokenFlux/TokenRouter/internal/gateway/session/testkit"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/ws"
+	"github.com/TokenFlux/TokenRouter/internal/infra/httpclient"
+	"github.com/TokenFlux/TokenRouter/internal/infra/httpclient/tlsfingerprint"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/modelcatalog"
 	"github.com/TokenFlux/TokenRouter/internal/modelcatalog/testkit"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/requestcontext"
@@ -34,6 +37,24 @@ import (
 	xai "github.com/TokenFlux/TokenRouter/internal/upstream/grok"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
 )
+
+// bridgeDiagnosticRoundTrip replaces the wire response while preserving the production
+// upstream pool's dispatch observation and response ownership behavior.
+type bridgeDiagnosticRoundTrip func(*http.Request) (*http.Response, error)
+
+// bridgeDiagnosticTransport serves bridge response fixtures through the real pool.
+type bridgeDiagnosticTransport struct {
+	pool      *httpclient.UpstreamPool // production HTTP pool
+	responses []*http.Response         // ordered fixture responses
+}
+
+// bridgeRetryDelayBody holds one rejected response read before retry can start.
+// The independent delay distinguishes the rejected exchange from accepted timing.
+type bridgeRetryDelayBody struct {
+	reader   io.Reader // rejected response body
+	delayed  bool      // first delay consumed
+	released time.Time // injected wait completion
+}
 
 // A WS continuation executed over HTTP removes previous_response_id after
 // ingress reconstructs its retained input. Function-only upstream requests
@@ -317,6 +338,42 @@ func TestProxyOpenAIWSHTTPBridgeTurnAPIKeyAdaptsClientTools(t *testing.T) {
 	require.Equal(t, "pwd", gjson.GetBytes(replayInput[0], "input").String())
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnAPIKeyKeepsDiscoveredFunctionNamespace sends
+// a discovered plain function through an API-key HTTP bridge. Upstream history
+// uses its bare declaration name, while client completion and replay recover
+// the original namespace and call correlation.
+func TestProxyOpenAIWSHTTPBridgeTurnAPIKeyKeepsDiscoveredFunctionNamespace(t *testing.T) {
+	sse := "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_js\",\"status\":\"completed\",\"output\":[{\"type\":\"function_call\",\"id\":\"fc_2\",\"call_id\":\"call_2\",\"name\":\"js\",\"arguments\":\"{}\",\"status\":\"completed\"}],\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"
+	upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+		Body:       io.NopCloser(strings.NewReader(sse)),
+	}}
+	svc := newWSFixture(wsFixtureInputs{options: &wsFixtureOptions{}, transport: upstream})
+	provider := &gatewayprovider.ExecutionProvider{Record: providercore.Record{LoadLocation: time.LoadLocation, ID: 5659, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey, Concurrency: 1}}
+	payload := []byte(`{"type":"response.create","model":"gpt-5.6-sol","tools":[{"type":"tool_search"}],"input":[{"type":"tool_search_call","call_id":"search_1","arguments":{"query":"js"}},{"type":"tool_search_output","call_id":"search_1","tools":[{"type":"function","name":"js","parameters":{"type":"object"}}]},{"type":"function_call","call_id":"call_1","name":"js","namespace":"js","arguments":"{}"},{"type":"function_call_output","call_id":"call_1","output":"ok"}]}`)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodGet, "/v1/responses", nil)
+	var events [][]byte
+	result, err := svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, provider, "test-token", payload, len(payload), "gpt-5.6-sol", "", "", "", "", "", 1,
+		func(message []byte) error {
+			events = append(events, append([]byte(nil), message...))
+			return nil
+		},
+	)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "js", gjson.GetBytes(upstream.lastBody, "input.2.name").String())
+	require.False(t, gjson.GetBytes(upstream.lastBody, "input.2.namespace").Exists())
+	require.Len(t, events, 1)
+	require.Equal(t, "js", gjson.GetBytes(events[0], "response.output.0.namespace").String())
+	require.Equal(t, "call_2", gjson.GetBytes(events[0], "response.output.0.call_id").String())
+	replay, exists := result.WSReplayInput()
+	require.True(t, exists)
+	require.Len(t, replay, 1)
+	require.Equal(t, "js", gjson.GetBytes(replay[0], "namespace").String())
+}
+
 // TestProxyOpenAIWSHTTPBridgeTurnAPIKeyRestoresClientToolsInResponseDone ends
 // a lowered custom-tool stream with response.done. Four returned events
 // include a resequenced terminal with restored custom call input and no
@@ -500,9 +557,9 @@ func TestProxyOpenAIWSHTTPBridgeTurnGrokInheritsToolSearchAndPromotesFollowupDis
 }
 
 // TestOpenAIWSHTTPBridgeAPIKeyReusesClientToolMappingWhenFollowupOmitsTools
-// declares a custom tool before a later output-only request. Both HTTP bodies
-// contain the lowered function, and the followup output becomes
-// function_call_output with its client item ID removed.
+// declares a custom tool before a followup with its result and undeclared
+// namespace history. Both HTTP bodies contain the callable custom function,
+// while historical replay names stay out of saved mappings and declarations.
 func TestOpenAIWSHTTPBridgeAPIKeyReusesClientToolMappingWhenFollowupOmitsTools(t *testing.T) {
 	response := func(id string) *http.Response {
 		body := `data: {"type":"response.completed","response":{"id":"` + id + `","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\n" // scripted successful terminal SSE bytes
@@ -530,7 +587,7 @@ func TestOpenAIWSHTTPBridgeAPIKeyReusesClientToolMappingWhenFollowupOmitsTools(t
 	)
 	require.NoError(t, err)
 
-	secondPayload := []byte(`{"type":"response.create","model":"gpt-5.6","stream":true,"previous_response_id":"resp_custom_first","input":[{"type":"custom_tool_call_output","id":"ctco_client_output_1","call_id":"call_custom_1","output":"ok"}]}`)
+	secondPayload := []byte(`{"type":"response.create","model":"gpt-5.6","stream":true,"previous_response_id":"resp_custom_first","input":[{"type":"custom_tool_call_output","id":"ctco_client_output_1","call_id":"call_custom_1","output":"ok"},{"type":"function_call","namespace":"mcp__cua_proxy","name":"js","call_id":"old_call","arguments":"{}"},{"type":"function_call_output","call_id":"old_call","output":"old result"}]}`)
 	_, err = svc.proxyOpenAIWSHTTPBridgeTurn(
 		context.Background(), c, provider, "test-token", secondPayload, len(secondPayload),
 		"gpt-5.6", "", "", "", "", "", 2, write,
@@ -544,6 +601,12 @@ func TestOpenAIWSHTTPBridgeAPIKeyReusesClientToolMappingWhenFollowupOmitsTools(t
 	require.Equal(t, "exec", gjson.GetBytes(upstream.bodies[1], "tools.0.name").String())
 	require.Equal(t, "function_call_output", gjson.GetBytes(upstream.bodies[1], "input.0.type").String())
 	require.False(t, gjson.GetBytes(upstream.bodies[1], "input.0.id").Exists())
+	require.Equal(t, "mcp__cua_proxy__js", gjson.GetBytes(upstream.bodies[1], "input.1.name").String())
+	require.Equal(t, "old_call", gjson.GetBytes(upstream.bodies[1], "input.2.call_id").String())
+	require.Equal(t, int64(1), gjson.GetBytes(upstream.bodies[1], "tools.#").Int())
+	state, present := gatewayhttp.OpenAIWSHTTPBridgeToolStateFromContext(c)
+	require.True(t, present)
+	require.NotContains(t, state.ClientMapping.NamespaceTools, "mcp__cua_proxy__js")
 }
 
 // TestOpenAIWSHTTPBridgeFullCustomToolHistoryWithoutPreviousResponseIDDoesNotReplay
@@ -2775,4 +2838,126 @@ func TestProxyOpenAIWSHTTPBridgeGrokReasoningOptions(t *testing.T) {
 			require.Equal(t, tc.want, gjson.GetBytes(upstream.lastBody, "reasoning.effort").String())
 		})
 	}
+}
+
+// RoundTrip delegates one local response fixture to its configured handler.
+func (f bridgeDiagnosticRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// Do sends one fixture exchange through production attempt and header observation.
+func (p *bridgeDiagnosticTransport) Do(req *http.Request, _ string, id int64, _ int) (*http.Response, error) {
+	return p.pool.Do(req, httpclient.UpstreamRequestOptions{ProviderID: id, PrepareClient: func(c *http.Client) *http.Client {
+		c.Transport = bridgeDiagnosticRoundTrip(func(r *http.Request) (*http.Response, error) {
+			response := p.responses[0]
+			p.responses = p.responses[1:]
+			response.Request = r
+			return response, nil
+		})
+		return c
+	}})
+}
+
+// DoWithTLS reuses fixture dispatch while leaving fingerprint behavior outside this probe.
+func (p *bridgeDiagnosticTransport) DoWithTLS(req *http.Request, proxy string, id int64, n int, _ *tlsfingerprint.Profile) (*http.Response, error) {
+	return p.Do(req, proxy, id, n)
+}
+
+// TestHTTPBridgeUsesTransportAttemptForDiagnostics runs the real bridge and HTTP
+// pool through success, rejection, and rejected-field retry. Header provenance,
+// response identity, and completion must agree on the transport's dispatch number.
+func TestHTTPBridgeUsesTransportAttemptForDiagnostics(t *testing.T) {
+	for _, mode := range []string{"success", "retry", "failure", "interrupted"} {
+		t.Run(mode, func(t *testing.T) {
+			var saved telemetry.RequestRecord
+			ctx := context.WithValue(t.Context(), telemetry.RequestID, "turn")
+			ctx = telemetry.WithRequestCapture(ctx, telemetry.RequestRecord{RequestID: "turn", StartedAt: time.Now()}, func(r telemetry.RequestRecord) { saved = r })
+			ctx = telemetry.WithRequestProvider(ctx, 7, "X-Custom")
+			target := &gatewayprovider.ExecutionProvider{Record: providercore.Record{LoadLocation: time.LoadLocation, ID: 7, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey, Concurrency: 1, Extra: map[string]any{providercore.ProviderExtraUpstreamRequestIDHeader: "X-Custom"}}}
+			responses := []*http.Response{}
+			if mode == "retry" {
+				responses = append(responses, &http.Response{StatusCode: 400, Header: http.Header{"X-Custom": {"rejected"}}, Body: io.NopCloser(strings.NewReader(`{"error":{"type":"invalid_request_error","code":"invalid_parameter","param":"truncation","message":"Unsupported parameter: truncation"}}`))})
+			}
+			status := 200
+			body := "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_bridge\",\"status\":\"completed\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"
+			if mode == "failure" {
+				status = 503
+				body = `{"error":{"message":"unavailable"}}`
+			}
+			if mode == "interrupted" {
+				body = "data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_bridge\"}}\n\n"
+			}
+			responses = append(responses, &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"text/event-stream"}, "X-Custom": {"selected"}, "X-Request-Id": {"unselected"}}, Body: io.NopCloser(strings.NewReader(body))})
+			count := len(responses)
+			transport := &bridgeDiagnosticTransport{pool: httpclient.NewUpstreamPool(), responses: responses}
+			svc := newWSFixture(wsFixtureInputs{options: &wsFixtureOptions{}, transport: transport})
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodGet, "/v1/responses", nil).WithContext(ctx)
+			payload := []byte(`{"type":"response.create","model":"gpt-5","input":"hi","truncation":"auto"}`)
+			result, err := svc.proxyOpenAIWSHTTPBridgeTurn(ctx, c, target, "sk-test", payload, len(payload), "gpt-5", "", "", "", "", 1, func([]byte) error { return nil })
+			require.Len(t, saved.Attempts, count)
+			require.Equal(t, "selected", saved.Attempts[count-1].RequestID)
+			if mode == "failure" {
+				require.Error(t, err)
+				require.Equal(t, "failed", saved.Attempts[0].Outcome)
+				return
+			}
+			if mode == "interrupted" {
+				require.Error(t, err)
+				require.Contains(t, saved.Aliases, telemetry.RequestAlias{Kind: "response", Value: "resp_bridge", Source: "response.id", AttemptNumber: count, ProviderID: 7})
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			require.Equal(t, count, result.RequestAttempt.Number)
+			require.Equal(t, int64(count), result.Timings.Values["attempt_number"])
+			input := gatewayprovider.CaptureOpenAI(ctx, &gatewayprovider.OpenAICapture{Result: result, Provider: target.View()})
+			require.Nil(t, input.Result.UpstreamRequestID)
+			require.Equal(t, "completed", saved.Attempts[count-1].Outcome)
+			if mode == "retry" {
+				require.Equal(t, "failed", saved.Attempts[0].Outcome)
+			}
+			require.Contains(t, saved.Aliases, telemetry.RequestAlias{Kind: "response", Value: "resp_bridge", Source: "response.id", AttemptNumber: count, ProviderID: 7})
+			for _, alias := range saved.Aliases {
+				require.NotEqual(t, "unselected", alias.Value)
+			}
+		})
+	}
+}
+
+// Read delays the first fixture read before delegating to its stored reader.
+func (r *bridgeRetryDelayBody) Read(p []byte) (int, error) {
+	if !r.delayed {
+		r.delayed = true
+		time.Sleep(50 * time.Millisecond)
+		r.released = time.Now()
+	}
+	return r.reader.Read(p)
+}
+
+// TestHTTPBridgeRetryTimingBelongsToAcceptedDispatch retries a rejected field
+// after a measurable first-attempt delay. The performance labeled with the second
+// dispatch must start at that dispatch rather than include its rejected predecessor.
+func TestHTTPBridgeRetryTimingBelongsToAcceptedDispatch(t *testing.T) {
+	var saved telemetry.RequestRecord
+	origin := time.Now()
+	ctx := context.WithValue(t.Context(), telemetry.RequestID, "turn")
+	ctx = telemetry.WithRequestCapture(ctx, telemetry.RequestRecord{RequestID: "turn", StartedAt: origin}, func(r telemetry.RequestRecord) { saved = r })
+	ctx = telemetry.WithRequestProvider(ctx, 7, "X-Custom")
+	target := &gatewayprovider.ExecutionProvider{Record: providercore.Record{LoadLocation: time.LoadLocation, ID: 7, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey, Concurrency: 1}}
+	delayed := &bridgeRetryDelayBody{reader: strings.NewReader(`{"error":{"type":"invalid_request_error","code":"invalid_parameter","param":"truncation","message":"Unsupported parameter: truncation"}}`)}
+	transport := &bridgeDiagnosticTransport{pool: httpclient.NewUpstreamPool(), responses: []*http.Response{
+		{StatusCode: 400, Header: http.Header{}, Body: io.NopCloser(delayed)},
+		{StatusCode: 200, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_ok\",\"status\":\"completed\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"))},
+	}}
+	svc := newWSFixture(wsFixtureInputs{options: &wsFixtureOptions{}, transport: transport})
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodGet, "/v1/responses", nil).WithContext(ctx)
+	payload := []byte(`{"type":"response.create","model":"gpt-5","input":"hi","truncation":"auto"}`)
+	result, err := svc.proxyOpenAIWSHTTPBridgeTurn(ctx, c, target, "sk-test", payload, len(payload), "gpt-5", "", "", "", "", 1, func([]byte) error { return nil })
+	require.NoError(t, err)
+	require.Len(t, saved.Attempts, 2)
+	require.Equal(t, int64(2), result.Timings.Values["attempt_number"])
+	secondStart := saved.Attempts[1].StartedAt.Sub(origin).Milliseconds()
+	t.Logf("accepted attempt starts at %d ms; attributed performance=%+v", secondStart, result.Timings.Values)
+	require.GreaterOrEqual(t, result.Timings.Values["upstream_started_ms"], delayed.released.Sub(origin).Milliseconds())
+	require.GreaterOrEqual(t, result.Duration.Milliseconds()-int64(*result.Timings.DurationMs()), int64(49))
 }

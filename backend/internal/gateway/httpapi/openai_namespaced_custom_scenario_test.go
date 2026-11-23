@@ -30,13 +30,13 @@ func TestOpenAIAPIKeyNamespacedCustomForward(t *testing.T) {
 			name = "sse"
 		}
 		t.Run(name, func(t *testing.T) {
-			body := []byte(`{"model":"gpt-6-astra","stream":` + strconv.FormatBool(stream) + `,"tools":[{"type":"namespace","name":"functions","tools":[{"type":"custom","name":"exec"},{"type":"function","name":"wait","parameters":{"type":"object"}}]}],"input":[{"type":"custom_tool_call","name":"exec","namespace":"functions","call_id":"previous","input":"return 1"},{"type":"custom_tool_call_output","call_id":"previous","output":"1"}]}`)
-			item := `{"type":"function_call","id":"fc_new","call_id":"next","name":"functions__exec","arguments":"{\"input\":\"return 42\"}","status":"completed"}`
+			body := []byte(`{"model":"gpt-6-astra","stream":` + strconv.FormatBool(stream) + `,"tools":[{"type":"namespace","name":"team","tools":[{"type":"custom","name":"exec"},{"type":"function","name":"wait","parameters":{"type":"object"}}]}],"input":[{"type":"custom_tool_call","name":"exec","namespace":"team","call_id":"previous","input":"return 1"},{"type":"custom_tool_call_output","call_id":"previous","output":"1"}]}`)
+			item := `{"type":"function_call","id":"fc_new","call_id":"next","name":"team__exec","arguments":"{\"input\":\"return 42\"}","status":"completed"}`
 			response := `{"id":"resp_namespace","status":"completed","output":[` + item + `],"usage":{"input_tokens":1,"output_tokens":1}}`
 			contentType := "application/json"
 			if stream {
 				contentType = "text/event-stream"
-				response = "data: " + `{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_new","call_id":"next","name":"functions__exec","arguments":"","status":"in_progress"}}` + "\n\n" +
+				response = "data: " + `{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_new","call_id":"next","name":"team__exec","arguments":"","status":"in_progress"}}` + "\n\n" +
 					"data: " + `{"type":"response.function_call_arguments.done","output_index":0,"item_id":"fc_new","arguments":"{\"input\":\"return 42\"}"}` + "\n\n" +
 					"data: " + `{"type":"response.output_item.done","output_index":0,"item":` + item + `}` + "\n\n" +
 					"data: " + `{"type":"response.completed","response":` + response + `}` + "\n\n"
@@ -49,22 +49,23 @@ func TestOpenAIAPIKeyNamespacedCustomForward(t *testing.T) {
 			result, err := openAIClientToolsTestService(upstream).Forward(context.Background(), c, account, body)
 			require.NoError(t, err)
 			require.NotNil(t, result)
-			require.Equal(t, "functions__exec", gjson.GetBytes(upstream.lastBody, "tools.0.name").String())
+			require.Equal(t, "team__exec", gjson.GetBytes(upstream.lastBody, "tools.0.name").String())
 			require.Equal(t, "function", gjson.GetBytes(upstream.lastBody, "tools.0.type").String())
-			require.Equal(t, "functions__exec", gjson.GetBytes(upstream.lastBody, "input.0.name").String())
+			require.Equal(t, "team__exec", gjson.GetBytes(upstream.lastBody, "input.0.name").String())
 			require.Equal(t, "function_call", gjson.GetBytes(upstream.lastBody, "input.0.type").String())
 			output := recorder.Body.String()
-			require.Contains(t, output, `"namespace":"functions"`)
+			require.Contains(t, output, `"namespace":"team"`)
 			require.Contains(t, output, `"name":"exec"`)
 			require.Contains(t, output, `"type":"custom_tool_call"`)
 			require.Contains(t, output, `"input":"return 42"`)
-			require.NotContains(t, output, "functions__exec")
+			require.NotContains(t, output, "team__exec")
 		})
 	}
 }
 
-// Codex Desktop 的 Responses Lite 请求把 namespace 目录放在 input.additional_tools；
-// Excel sidecar 还原后的 custom 调用必须由 API Key 透传路径原样交还客户端。
+// Codex Desktop Responses Lite requests carry namespace declarations in
+// input.additional_tools. API Key passthrough lifts them into tools and returns
+// the relay custom call to the client unchanged.
 func TestOpenAIAPIKeyResponsesLiteAdditionalToolsForward(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	body := []byte(`{
@@ -116,9 +117,11 @@ func TestOpenAIAPIKeyResponsesLiteAdditionalToolsForward(t *testing.T) {
 
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.Equal(t, "additional_tools", gjson.GetBytes(upstream.lastBody, "input.0.type").String())
-	require.Equal(t, "functions", gjson.GetBytes(upstream.lastBody, "input.0.tools.0.name").String())
-	require.False(t, gjson.GetBytes(upstream.lastBody, "tools").Exists())
+	// API Key passthrough lifts additional_tools into declarations and lowers the
+	// default-scope custom tool to a bare function name.
+	require.Equal(t, "message", gjson.GetBytes(upstream.lastBody, "input.0.type").String())
+	require.Equal(t, "function", gjson.GetBytes(upstream.lastBody, "tools.0.type").String())
+	require.Equal(t, "exec", gjson.GetBytes(upstream.lastBody, "tools.0.name").String())
 	require.Equal(t, false, gjson.GetBytes(upstream.lastBody, "parallel_tool_calls").Bool())
 	output := recorder.Body.String()
 	require.Contains(t, output, `"type":"custom_tool_call"`)

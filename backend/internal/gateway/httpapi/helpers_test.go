@@ -376,6 +376,10 @@ type auxiliaryHTTPRecorder struct {
 	// sequences use resp as the default.
 	responses []*http.Response
 	err       error // configured transport failure result
+	// onRequest optionally runs after recording and configured error selection.
+	// It lets local header-wait fixtures control response timing without sharing
+	// mutable recorder state with the downstream heartbeat goroutine.
+	onRequest func(*http.Request) (*http.Response, error)
 
 	lastTLSProfile *tlsfingerprint.Profile // last retained TLS profile
 }
@@ -651,6 +655,16 @@ type geminiPrefaceBackend struct {
 // unifiedRecordFunds reports successful settlement for usage tests through the
 // completion flow.
 type unifiedRecordFunds struct{}
+
+// diagnosticRoundTrip replaces the wire response while preserving the production
+// upstream pool's dispatch observation and response ownership behavior.
+type diagnosticRoundTrip func(*http.Request) (*http.Response, error)
+
+// diagnosticHTTPTransport serves controlled upstream fixtures through the real pool.
+type diagnosticHTTPTransport struct {
+	pool      *httpclient.UpstreamPool // production HTTP pool
+	responses []*http.Response         // ordered fixture responses
+}
 
 // init leaves shared HTTP fixture setup with each owning test.
 func init() {}
@@ -1360,6 +1374,9 @@ func wsFixturePoolOptions(options *wsFixtureOptions) *openaiws.WSPoolOptions {
 // setting callbacks remain live, while supplied option structs are copied into
 // the request/output configuration used by these executors.
 func newWSFixture(v wsFixtureInputs) *wsExecutionFixture {
+	if v.readers == nil {
+		v.readers = gatewaytestkit.RuntimeReaders(nil)
+	}
 	aux := newAuxiliaryFixture(auxiliaryFixtureInputs{transport: v.transport, store: v.providers, observer: v.health})
 	requests, output := aux.Requests, aux.Output
 	requests.Readers = v.readers
@@ -1411,7 +1428,7 @@ func newWSFixture(v wsFixtureInputs) *wsExecutionFixture {
 	requests.GrokRoutes = routes
 	fast := &gatewayprovider.ExecutionFastPolicy{Readers: v.readers}
 	connections := openaiws.NewOpenAIWSConnections(wsFixturePoolOptions(v.options), v.dialer, v.pool)
-	grokExecutor := &GrokExecutor{Credentials: credentials, Transport: v.transport, Output: output, Health: output.GrokHealth, Routes: routes, Dialer: connections.Dialer(), FastPolicy: fast, Failure: requests.Failure}
+	grokExecutor := &GrokExecutor{Attributes: requests.Readers.Attributes, Credentials: credentials, Transport: v.transport, Output: output, Health: output.GrokHealth, Routes: routes, Dialer: connections.Dialer(), FastPolicy: fast, Failure: requests.Failure}
 	text := &OpenAITextExecutor{Requests: requests, Output: output, Grok: grokExecutor, Credentials: credentials, FastPolicy: fast, Continuation: &gatewaysession.CompatResponses{TTL: choices.OpenAIHTTPResponseStickyTTL}, PromptCache: gatewaysession.NewAnthropicPromptCache(time.Now), CodexUsage: aux.CodexUsage, ResponseTTL: choices.OpenAIHTTPResponseStickyTTL, Compact: &CompactExecutor{}}
 	lineage := &OpenAIEncryptedLineage{Store: state, TTL: choices.SessionStickyTTL}
 	imagePolicy := &gatewayprovider.ResponseImagePolicy{}
@@ -1682,9 +1699,9 @@ func newAuxiliaryFixture(v auxiliaryFixtureInputs) *OpenAIAuxiliary {
 //
 // Body read errors are discarded and any bytes returned remain recorded. The
 // original body is closed and replaced with a reader over that captured
-// content, allowing later fixture inspection to reread it. Responses are
-// consumed in order after body capture, so error injection and request evidence
-// stay independently observable. Tests serialize this mutable fixture with
+// content, allowing later fixture inspection to reread it. The optional request
+// callback precedes the configured response sequence, while configured errors
+// still win. Tests serialize this mutable fixture with
 // forwarding and later inspection.
 func (u *auxiliaryHTTPRecorder) Do(req *http.Request, proxyURL string, providerID int64, providerConcurrency int) (*http.Response, error) {
 	if u.checkContext && req.Context().Err() != nil {
@@ -1708,6 +1725,9 @@ func (u *auxiliaryHTTPRecorder) Do(req *http.Request, proxyURL string, providerI
 	u.requests = append(u.requests, req)
 	if u.err != nil {
 		return nil, u.err
+	}
+	if u.onRequest != nil {
+		return u.onRequest(req)
 	}
 	if len(u.responses) > 0 {
 		resp := u.responses[0]
@@ -1796,7 +1816,7 @@ func newGrokCacheTestContext(apiKeyID int64) *gin.Context {
 	c, _ := gin.CreateTestContext(recorder)
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
 	if apiKeyID > 0 {
-		SetOpsSelectedProvider(c, 1, capability.PlatformGrok)
+		SetOpsSelectedProvider(c, providercore.ProviderSnapshot{ID: 1, Platform: capability.PlatformGrok})
 		c.Set("api_key", &apikey.APIKey{ID: apiKeyID, Group: &routing.Group{}})
 	}
 	return c
@@ -2456,7 +2476,7 @@ func newResponsesFixture(v responsesFixtureInputs) *OpenAIResponsesExecutor {
 	credentials := gatewaytestkit.RequestCredentials(v.providers, aux.Requests.Credentials, v.grokTokens, aux.Output.Health.Runtime)
 	routes := gatewayprovider.GrokRoutes{Validate: options.Request.URLPolicy.Validate}
 	requests.GrokRoutes = routes
-	grok := &GrokExecutor{Credentials: credentials, Transport: v.transport, Output: aux.Output, Health: aux.Output.GrokHealth, Routes: routes, Failure: requests.Failure}
+	grok := &GrokExecutor{Attributes: requests.Readers.Attributes, Credentials: credentials, Transport: v.transport, Output: aux.Output, Health: aux.Output.GrokHealth, Routes: routes, Failure: requests.Failure}
 	text := &OpenAITextExecutor{ForcedTemplate: options.ForcedTemplate, Requests: requests, Output: aux.Output, Grok: grok, Credentials: credentials, FastPolicy: &gatewayprovider.ExecutionFastPolicy{Readers: v.readers}, Continuation: &gatewaysession.CompatResponses{TTL: aux.Output.ResponseTTL}, PromptCache: gatewaysession.NewAnthropicPromptCache(time.Now), CodexUsage: aux.CodexUsage, ResponseTTL: aux.Output.ResponseTTL, Compact: &CompactExecutor{Models: gatewayprovider.CompactModels{Default: v.compactModel}}}
 	return &OpenAIResponsesExecutor{Requests: requests, Output: aux.Output, Text: text, Grok: grok, Lineage: &OpenAIEncryptedLineage{Store: store, TTL: aux.Output.ResponseTTL}, ImageBridge: &gatewayprovider.ResponseImagePolicy{DefaultEnabled: options.ImageBridge}}
 }
@@ -3520,4 +3540,25 @@ func (unifiedRecordFunds) Apply(_ context.Context, command *billing.UsageBilling
 // tlsProfileFixture 提供指定 ID 和名称的路由模板。
 func tlsProfileFixture(id int64, name string) *egress.TLSFingerprintProfile {
 	return &egress.TLSFingerprintProfile{ID: id, Name: name}
+}
+
+// RoundTrip delegates one local response fixture to its configured handler.
+func (f diagnosticRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// Do sends one fixture exchange through production attempt and header observation.
+func (p *diagnosticHTTPTransport) Do(req *http.Request, _ string, id int64, _ int) (*http.Response, error) {
+	return p.pool.Do(req, httpclient.UpstreamRequestOptions{ProviderID: id, PrepareClient: func(c *http.Client) *http.Client {
+		c.Transport = diagnosticRoundTrip(func(r *http.Request) (*http.Response, error) {
+			response := p.responses[0]
+			p.responses = p.responses[1:]
+			response.Request = r
+			return response, nil
+		})
+		return c
+	}})
+}
+
+// DoWithTLS reuses fixture dispatch while leaving fingerprint behavior outside this probe.
+func (p *diagnosticHTTPTransport) DoWithTLS(req *http.Request, proxy string, id int64, n int, _ *tlsfingerprint.Profile) (*http.Response, error) {
+	return p.Do(req, proxy, id, n)
 }

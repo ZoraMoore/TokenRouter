@@ -209,31 +209,11 @@
                   <div class="flex min-w-0 flex-1 basis-32 items-center">
                     <h3 class="min-w-0 truncate text-base font-semibold text-gray-950 dark:text-white">{{ model.display_name }}</h3>
                     <!-- 模型属性和可用协议收进标题旁的信息图标，悬停或点击后以浮层展示，不占用卡片高度。 -->
-                    <HelpTooltip
+                    <ModelAttributeDetails
                       v-if="model.attributes || marketplaceProtocols(model.protocols).length > 0"
-                      trigger="both"
-                      width-class="w-72"
-                      :closable="false"
+                      :model="model"
                       class="shrink-0"
-                    >
-                      <template #trigger>
-                        <button
-                          type="button"
-                          data-testid="model-attributes-trigger"
-                          class="inline-flex h-5 w-5 items-center justify-center rounded-full text-gray-400 transition-colors hover:text-gray-700 dark:text-dark-500 dark:hover:text-dark-200"
-                          :aria-label="t('admin.modelAttributes.details')"
-                        >
-                          <Icon name="infoCircle" size="sm" class="h-4 w-4" />
-                        </button>
-                      </template>
-                      <ModelAttributesSummary v-if="model.attributes" :attributes="model.attributes" variant="tooltip" />
-                      <!-- 有属性时，协议段用和属性浮层相同的分隔线隔开。 -->
-                      <ModelProtocolChips
-                        :protocols="model.protocols"
-                        :native-protocols="model.native_protocols"
-                        :class="model.attributes ? 'mt-3 border-t border-white/10 pt-3 dark:border-dark-700' : ''"
-                      />
-                    </HelpTooltip>
+                    />
                   </div>
                   <ModelCapabilityTags :model="model" />
                 </div>
@@ -294,9 +274,8 @@ import ModelMarketplaceSkeleton from '@/components/marketplace/ModelMarketplaceS
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import GroupAvailabilityBar from '@/components/marketplace/GroupAvailabilityBar.vue'
 import ModelCapabilityTags from '@/components/marketplace/ModelCapabilityTags.vue'
-import ModelAttributesSummary from '@/components/common/ModelAttributesSummary.vue'
+import ModelAttributeDetails from '@/components/marketplace/ModelAttributeDetails.vue'
 import ModelPricingPanel from '@/components/marketplace/ModelPricingPanel.vue'
-import ModelProtocolChips from '@/components/marketplace/ModelProtocolChips.vue'
 import ProviderIcon from '@/components/common/ProviderIcon.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -310,13 +289,21 @@ import { initTheme, useTheme } from '@/composables/useTheme'
 import { getMarketplaceModels } from '@/api/marketplace'
 import { providerBrandDisplayName, providerBrandFilterKey, resolveProviderBrand } from '@/utils/providerBrand'
 import { formatCompactTokenRange } from '@/utils/formatters'
-import { formatPriceNumber, pricingKind } from '@/utils/marketplacePricing'
+import { formatPriceNumber, pricingKind, videoPricingEntries } from '@/utils/marketplacePricing'
 import { marketplaceProtocols } from '@/utils/marketplaceProtocols'
 import { sanitizeUrl } from '@/utils/url'
 import type { MarketplaceGroup, MarketplaceModelPricing, MarketplacePricingInterval } from '@/types'
+
 import { useAppStore, useAuthStore } from '@/stores'
 
-type PricingFilter = 'all' | 'token' | 'image' | 'unpriced'
+// ModelMarketplaceView.vue displays public model groups with searchable pricing
+// and capability details. Authenticated visitors use the application layout,
+// while guests receive the public page. Model tooltips combine attributes and
+// protocols, with route differences shown after both sections. Video summaries
+// show the backend's group-scaled per-second quotes and retain free dimensions.
+
+// PricingFilter selects the public quote category shown in marketplace results.
+type PricingFilter = 'all' | 'token' | 'image' | 'video' | 'unpriced'
 
 interface PricingRow {
   key: string
@@ -383,10 +370,12 @@ const brandSelectOptions = computed(() => [
   })),
 ])
 
+// pricingSelectOptions lists the billing units available in marketplace filters.
 const pricingSelectOptions = computed(() => [
   { value: 'all', label: t('marketplace.allTypes') },
   { value: 'token', label: t('marketplace.tokenPricing') },
   { value: 'image', label: t('marketplace.imagePricing') },
+  { value: 'video', label: t('marketplace.videoPricing') },
   { value: 'unpriced', label: t('marketplace.unpriced') },
 ])
 
@@ -606,6 +595,11 @@ function compactIntervalTokenPricingRows(pricing: MarketplacePricingInterval): P
     .slice(0, 2)
 }
 
+/**
+ * compactPricingRows selects summary rows with units matching the public quote.
+ * Unpriced models return no rows. Token context ranges use compact summaries,
+ * while image and video models expose their available unit prices.
+ */
 function compactPricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
   const kind = pricingKind(pricing)
   if (kind === 'token' && hasContextIntervalPricing(pricing)) {
@@ -617,7 +611,23 @@ function compactPricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
   if (kind === 'image') {
     return imagePricingRows(pricing)
   }
+  if (kind === 'video') {
+    return videoPricingRows(pricing)
+  }
   return []
+}
+
+/**
+ * videoPricingRows formats video dimensions using the displayed balance unit.
+ * Named dimensions use their supplied labels; the explicit default uses a
+ * translated label, and every row retains the per-second billing unit.
+ */
+function videoPricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
+  return videoPricingEntries(pricing).map(item => ({
+    key: item.key,
+    label: item.resolution ?? t('marketplace.defaultVideoPrice'),
+    value: `${formatPrice(item.price)} ${t('marketplace.perSecond')}`,
+  }))
 }
 
 function imagePricingRows(pricing: MarketplaceModelPricing): PricingRow[] {

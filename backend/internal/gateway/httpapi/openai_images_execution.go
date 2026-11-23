@@ -14,6 +14,7 @@ import (
 	gatewaymedia "github.com/TokenFlux/TokenRouter/internal/gateway/media"
 	mediaprovider "github.com/TokenFlux/TokenRouter/internal/gateway/media/provider"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	"github.com/TokenFlux/TokenRouter/internal/ops"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/logredact"
@@ -39,6 +40,8 @@ import (
 // while failed retention requires positive streaming image evidence. URL
 // backfill occurs after response usage and dimensions are observed, keeping
 // downloaded delivery bytes from redefining those measurements.
+// Streaming attempts share the HTTP SSE controller through header waits and
+// buffered JSON reads; response writers take over after those heartbeats stop.
 
 const (
 	// openAIImagesGenerationsURL and openAIImagesEditsURL identify default Images
@@ -229,7 +232,7 @@ func (s *OpenAIImagesExecutor) forwardOpenAIImagesAPIKey(
 						Kind: "failover",
 
 						Message: upstreamMsg,
-					})
+					}, telemetry.RequestAttemptFromResponse(resp))
 				},
 				ApplyPolicy: func() bool {
 					shouldDisable = s.Output.ApplyHTTPFailure(upstreamCtx, resp, provider, respBody, upstreamModel).StopScheduling

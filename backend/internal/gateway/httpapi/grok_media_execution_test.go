@@ -26,8 +26,12 @@ import (
 	gatewaytestkit "github.com/TokenFlux/TokenRouter/internal/gateway/testkit"
 	"github.com/TokenFlux/TokenRouter/internal/infra/httpclient"
 	"github.com/TokenFlux/TokenRouter/internal/infra/httpclient/tlsfingerprint"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
+	"github.com/TokenFlux/TokenRouter/internal/modelcatalog"
+	"github.com/TokenFlux/TokenRouter/internal/modelcatalog/testkit"
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 	provideradapter "github.com/TokenFlux/TokenRouter/internal/provider/provider"
+	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	upstreamcore "github.com/TokenFlux/TokenRouter/internal/upstream"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/grok"
@@ -76,7 +80,7 @@ type grokPoolPolicyProviderRepo struct {
 // usable API credentials.
 func grokMediaFixture(transport httpclient.UpstreamTransport) *GrokExecutor {
 	// Use the shared 128 MiB bounded-read cap for scripted media response bodies.
-	return &GrokExecutor{Credentials: gatewaytestkit.RequestCredentials(nil, nil, nil, nil), Transport: transport, Output: &OpenAIResponseOutput{Options: OpenAIResponseOptions{ReadLimit: 128 * 1024 * 1024}}, Health: &provideradapter.GrokHealth{}, Routes: gatewayprovider.GrokRoutes{Validate: (egress.OperatorURLPolicy{}).Validate}, Failure: &UpstreamTransportFailure{}}
+	return &GrokExecutor{Attributes: grokMediaFixtureAttributes(), Credentials: gatewaytestkit.RequestCredentials(nil, nil, nil, nil), Transport: transport, Output: &OpenAIResponseOutput{Options: OpenAIResponseOptions{ReadLimit: 128 * 1024 * 1024}}, Health: &provideradapter.GrokHealth{}, Routes: gatewayprovider.GrokRoutes{Validate: (egress.OperatorURLPolicy{}).Validate}, Failure: &UpstreamTransportFailure{}}
 }
 
 // Do retains the submitted request pointer, then consumes the first queued
@@ -462,6 +466,8 @@ func TestRewriteGrokMediaVideoContentURLsRewritesSignedVideoURL(t *testing.T) {
 // objects for this serial call.
 func mediaErrorResponseFixture(executor *GrokExecutor, ctx context.Context, resp *http.Response, c *gin.Context, target *gatewayprovider.ExecutionProvider, requestID, model string) (*forwardcore.OpenAIResult, error) {
 	local := *executor
+	image := []string{"image"}
+	local.Attributes = &routing.ModelAttributeService{Catalog: routing.ModelAttributeCatalog{Lookup: func(string) modelcatalog.Attributes { return modelcatalog.Attributes{OutputModalities: &image} }}}
 	local.Transport = &auxiliaryHTTPRecorder{resp: resp}
 	local.Credentials = gatewaytestkit.RequestCredentials(nil, &providercore.OpenAIExecutionCredentials{Grok: func(context.Context, *providercore.Record) (string, error) { return "fixture-token", nil }}, nil, nil)
 	local.Credentials.HasGrokTokenSource = true
@@ -517,17 +523,17 @@ func TestSanitizeGrokMediaForwardBodyConvertsImageSize(t *testing.T) {
 	require.Equal(t, "1:1", gjson.GetBytes(out, "aspect_ratio").String())
 }
 
-// TestParseGrokMediaRequestKeepsImageResolutionOutOfVideoNormalize parses a 2K
+// TestParseGrokMediaRequestRetainsBothResolutionInterpretations parses a 2K
 // image request with aspect ratio. It checks image resolution is normalized
-// independently while the video-resolution field keeps its ordinary 480p
-// default.
-func TestParseGrokMediaRequestKeepsImageResolutionOutOfVideoNormalize(t *testing.T) {
+// independently while the video-resolution field retains the same custom label
+// for video endpoints sharing this parser.
+func TestParseGrokMediaRequestRetainsBothResolutionInterpretations(t *testing.T) {
 	t.Parallel()
 
 	info := gatewayprovider.GrokMediaCodec().ParseGrokMediaRequest("application/json", []byte(`{"model":"grok-imagine-image-2.0","resolution":"2K","aspect_ratio":"16:9"}`))
 	require.Equal(t, "2k", info.ImageResolution)
 	require.Equal(t, "16:9", info.AspectRatio)
-	require.Equal(t, pricing.VideoBillingResolution480P, info.Resolution)
+	require.Equal(t, "2k", info.Resolution)
 }
 
 // TestGrokImagineAspectRatioFromSize supplies square, portrait, landscape and
@@ -778,6 +784,7 @@ func TestForwardGrokMediaImagesGenerationNormalizesImagineAlias(t *testing.T) {
 		Body: io.NopCloser(strings.NewReader(`{"data":[{"url":"https://images.test/cat.png"}]}`)),
 	}}
 	svc := newResponsesFixture(responsesFixtureInputs{transport: upstream})
+	svc.Grok.Attributes = grokMediaFixtureAttributes()
 
 	result, err := svc.Grok.ForwardGrokMedia(context.Background(), c, provider, grok.GrokMediaEndpointImagesGenerations, "", body, "application/json")
 	require.NoError(t, err)
@@ -828,6 +835,7 @@ func TestForwardGrokMediaImagesGenerationRejectsEmptySuccessfulResponse(t *testi
 		Body:       io.NopCloser(strings.NewReader(`{"data":[]}`)),
 	}}
 	svc := newResponsesFixture(responsesFixtureInputs{transport: upstream})
+	svc.Grok.Attributes = grokMediaFixtureAttributes()
 
 	result, err := svc.Grok.ForwardGrokMedia(context.Background(), c, provider, grok.GrokMediaEndpointImagesGenerations, "", body, "application/json")
 	require.Nil(t, result)
@@ -958,6 +966,7 @@ func TestForwardGrokMediaAppliesProviderModelMappingAfterEndpointNormalization(t
 				Body:       io.NopCloser(strings.NewReader(tt.responseBody)),
 			}}
 			svc := newResponsesFixture(responsesFixtureInputs{transport: upstream})
+			svc.Grok.Attributes = grokMediaFixtureAttributes()
 
 			result, err := svc.Grok.ForwardGrokMedia(context.Background(), c, provider, tt.endpoint, "", []byte(tt.body), "application/json")
 
@@ -1005,6 +1014,7 @@ func TestForwardGrokMediaImagesGenerationStripsUnsupportedSize(t *testing.T) {
 		Body: io.NopCloser(strings.NewReader(`{"data":[{"url":"https://images.test/cat.png"}]}`)),
 	}}
 	svc := newResponsesFixture(responsesFixtureInputs{transport: upstream})
+	svc.Grok.Attributes = grokMediaFixtureAttributes()
 
 	result, err := svc.Grok.ForwardGrokMedia(context.Background(), c, provider, grok.GrokMediaEndpointImagesGenerations, "", body, "application/json")
 	require.NoError(t, err)
@@ -1061,6 +1071,7 @@ func TestForwardGrokMediaImagesEditMultipartConvertsToJSON(t *testing.T) {
 		Body: io.NopCloser(strings.NewReader(`{"data":[{"url":"https://images.test/edited.png"}]}`)),
 	}}
 	svc := newResponsesFixture(responsesFixtureInputs{transport: upstream})
+	svc.Grok.Attributes = grokMediaFixtureAttributes()
 
 	result, err := svc.Grok.ForwardGrokMedia(context.Background(), c, provider, grok.GrokMediaEndpointImagesEdits, "", buf.Bytes(), writer.FormDataContentType())
 	require.NoError(t, err)
@@ -1110,6 +1121,7 @@ func TestForwardGrokMediaVideoGenerationReturnsUsageAndResponseID(t *testing.T) 
 		Body: io.NopCloser(strings.NewReader(`{"request_id":"video-request-123","usage":{"prompt_tokens":3,"completion_tokens":4}}`)),
 	}}
 	svc := newResponsesFixture(responsesFixtureInputs{transport: upstream})
+	svc.Grok.Attributes = grokMediaFixtureAttributes()
 
 	result, err := svc.Grok.ForwardGrokMedia(context.Background(), c, provider, grok.GrokMediaEndpointVideosGenerations, "", body, "application/json")
 	require.NoError(t, err)
@@ -1159,6 +1171,7 @@ func TestForwardGrokMediaVideoGenerationReturnsTaskIDAsResponseID(t *testing.T) 
 		Body:       io.NopCloser(strings.NewReader(`{"task_id":"video-task-123"}`)),
 	}}
 	svc := newResponsesFixture(responsesFixtureInputs{transport: upstream})
+	svc.Grok.Attributes = grokMediaFixtureAttributes()
 
 	result, err := svc.Grok.ForwardGrokMedia(context.Background(), c, provider, grok.GrokMediaEndpointVideosGenerations, "", body, "application/json")
 	require.NoError(t, err)
@@ -1199,6 +1212,7 @@ func TestForwardGrokMediaVideoGenerationPreservesImageToVideoModel(t *testing.T)
 		Body: io.NopCloser(strings.NewReader(`{"request_id":"video-request-456"}`)),
 	}}
 	svc := newResponsesFixture(responsesFixtureInputs{transport: upstream})
+	svc.Grok.Attributes = grokMediaFixtureAttributes()
 
 	result, err := svc.Grok.ForwardGrokMedia(context.Background(), c, provider, grok.GrokMediaEndpointVideosGenerations, "", body, "application/json")
 	require.NoError(t, err)
@@ -1247,6 +1261,7 @@ func TestForwardGrokMediaOAuthImageToVideoUsesOfficialAPIForLargeBody(t *testing
 		Body: io.NopCloser(strings.NewReader(`{"request_id":"video-request-oauth"}`)),
 	}}
 	svc := newResponsesFixture(responsesFixtureInputs{grokTokens: newHTTPGrokTokenFixture(nil, nil), transport: upstream})
+	svc.Grok.Attributes = grokMediaFixtureAttributes()
 
 	_, err := svc.Grok.ForwardGrokMedia(context.Background(), c, provider, grok.GrokMediaEndpointVideosGenerations, "", body, "application/json")
 	require.NoError(t, err)
@@ -1289,6 +1304,7 @@ func TestForwardGrokMediaVideoStatusUsesGETWithoutBody(t *testing.T) {
 		Body: io.NopCloser(strings.NewReader(`{"id":"request-123","status":"completed"}`)),
 	}}
 	svc := newResponsesFixture(responsesFixtureInputs{transport: upstream})
+	svc.Grok.Attributes = grokMediaFixtureAttributes()
 
 	result, err := svc.Grok.ForwardGrokMedia(context.Background(), c, provider, grok.GrokMediaEndpointVideoStatus, "request-123", nil, "")
 	require.NoError(t, err)
@@ -1342,6 +1358,7 @@ func TestForwardGrokMediaVideoMutationEndpoints(t *testing.T) {
 				Body:       io.NopCloser(strings.NewReader(`{"request_id":"video-mutation-123"}`)),
 			}}
 			svc := newResponsesFixture(responsesFixtureInputs{transport: upstream})
+			svc.Grok.Attributes = grokMediaFixtureAttributes()
 
 			result, err := svc.Grok.ForwardGrokMedia(context.Background(), c, provider, tt.endpoint, "", body, "application/json")
 			require.NoError(t, err)
@@ -1396,6 +1413,7 @@ func TestForwardGrokMedia429ReconcilesRateLimitBeforeCustomErrorBypass(t *testin
 	}}
 	repo := &grokQuotaProviderRepo{}
 	svc := newResponsesFixture(responsesFixtureInputs{transport: upstream, providers: repo})
+	svc.Grok.Attributes = grokMediaFixtureAttributes()
 
 	result, err := svc.Grok.ForwardGrokMedia(context.Background(), c, provider, grok.GrokMediaEndpointImagesGenerations, "", body, "application/json")
 	require.Error(t, err)
@@ -1428,6 +1446,7 @@ func TestGrokMedia429FailoverPreservesRetryAfter(t *testing.T) {
 	}
 	repo := &grokQuotaProviderRepo{}
 	svc := newResponsesFixture(responsesFixtureInputs{providers: repo})
+	svc.Grok.Attributes = grokMediaFixtureAttributes()
 	resp := &http.Response{
 		StatusCode: http.StatusTooManyRequests,
 		Header:     http.Header{"Retry-After": []string{"45"}},
@@ -1487,6 +1506,7 @@ func newGrokPoolPolicyGateway(provider *gatewayprovider.ExecutionProvider) (*Ope
 	}}, nil)
 
 	svc = newResponsesFixture(responsesFixtureInputs{providers: repo, health: healthObserver, options: cfg})
+	svc.Grok.Attributes = grokMediaFixtureAttributes()
 	healthObserver.Limits.RetryOpenAI = func(v *providercore.Record, h http.Header, body []byte) bool {
 		return provideradapter.CanRetryOpenAI429(svc.Output.Health.Runtime, v, h, body)
 	}
@@ -1608,4 +1628,77 @@ func TestGrokMediaPoolModeRetryFlagFollowsExplicitPolicies(t *testing.T) {
 		require.Equal(t, "vendor-image-model", repo.lastModelRateLimitScope)
 		require.Equal(t, "vendor-image-model", gjson.GetBytes(upstream.lastBody, "model").String())
 	})
+}
+
+// TestVideoContentKeepsDispatchAndTerminalOutcomes reads status and downloaded
+// content through real pool observation. Success, body failures, and redirects
+// must close only their own attempts and retain the producing download reference.
+func TestVideoContentKeepsDispatchAndTerminalOutcomes(t *testing.T) {
+	for _, mode := range []string{"success", "billable", "status_read_failure", "status_redirect", "content_read_failure", "content_redirect"} {
+		t.Run(mode, func(t *testing.T) {
+			var saved telemetry.RequestRecord
+			ctx := context.WithValue(t.Context(), telemetry.RequestID, "poll")
+			ctx = telemetry.WithRequestCapture(ctx, telemetry.RequestRecord{RequestID: "poll", StartedAt: time.Now()}, func(r telemetry.RequestRecord) { saved = r })
+			target := grokMediaContentTestProvider()
+			target.Record.ID = 7
+			ctx = telemetry.WithRequestProvider(ctx, 7, "")
+			status := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}, "X-Request-Id": {"status-id"}}, Body: io.NopCloser(strings.NewReader(`{"status":"completed"}`))}
+			content := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"video/mp4"}, "X-Request-Id": {"content-id"}}, Body: io.NopCloser(strings.NewReader("video-payload"))}
+			switch mode {
+			case "billable":
+				status.Body = io.NopCloser(strings.NewReader(`{"status":"done","model":"grok-imagine-video-1.5","video":{"url":"https://vidgen.x.ai/a.mp4","duration":9}}`))
+			case "status_read_failure":
+				status.Body = &openAIImagesReadErrorBody{err: io.ErrUnexpectedEOF}
+			case "status_redirect":
+				status.StatusCode = 302
+			case "content_read_failure":
+				content.Body = &openAIImagesReadErrorBody{err: io.ErrUnexpectedEOF}
+			case "content_redirect":
+				content.StatusCode = 302
+			}
+			transport := &diagnosticHTTPTransport{pool: httpclient.NewUpstreamPool(), responses: []*http.Response{status, content}}
+			c, _ := grokMediaContentTestContext(http.MethodGet, "https://api.example/v1/videos/task-1/content", nil)
+			c.Request = c.Request.WithContext(ctx)
+			result, err := grokMediaFixture(transport).ForwardGrokMedia(ctx, c, target, grok.GrokMediaEndpointVideoContent, "task-1", nil, "")
+			if strings.HasPrefix(mode, "status_") {
+				require.Error(t, err)
+				require.Len(t, saved.Attempts, 1)
+				require.Equal(t, "failed", saved.Attempts[0].Outcome)
+			} else {
+				require.Len(t, saved.Attempts, 2)
+				require.Equal(t, "completed", saved.Attempts[0].Outcome)
+				require.Equal(t, "content-id", saved.Attempts[1].RequestID)
+				if mode == "success" || mode == "billable" {
+					require.NoError(t, err)
+					require.NotNil(t, result)
+					require.Equal(t, 2, result.RequestAttempt.Number)
+					require.Equal(t, "completed", saved.Attempts[1].Outcome)
+					if mode == "billable" {
+						require.Equal(t, 1, result.VideoCount)
+						gatewayprovider.CaptureOpenAI(ctx, &gatewayprovider.OpenAICapture{Result: result, Provider: target.View()})
+						require.Equal(t, "completed", saved.Attempts[1].Outcome)
+					}
+				} else {
+					require.Error(t, err)
+					require.Equal(t, "failed", saved.Attempts[1].Outcome)
+				}
+			}
+			require.Equal(t, "status-id", saved.Attempts[0].RequestID)
+		})
+	}
+}
+
+// grokMediaFixtureAttributes declares private image targets used by the media
+// transport scenarios. Other identities use the embedded catalog, keeping text
+// and video capability data separate from these explicitly configured deployments.
+func grokMediaFixtureAttributes() *routing.ModelAttributeService {
+	return &routing.ModelAttributeService{Catalog: routing.ModelAttributeCatalog{Lookup: func(model string) modelcatalog.Attributes {
+		switch model {
+		case "grok-imagine", "grok-imagine-edit", "vendor-image-model", "vendor-image-edit", "grok-imagine-image-quality", "grok-build", "image-alias":
+			image := []string{"image"}
+			return modelcatalog.Attributes{OutputModalities: &image}
+		default:
+			return testkit.OfflineView().Resolve(modelcatalog.Target{Platform: "grok", Model: model}, modelcatalog.Attributes{}).Attributes
+		}
+	}}}
 }

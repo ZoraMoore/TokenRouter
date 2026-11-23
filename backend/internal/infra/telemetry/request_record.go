@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +28,8 @@ import (
 // maps, while the FinishedAt pointer remains shared. Related-record
 // publication occurs outside the parent lock before adding the parent alias,
 // and normalization prepares bounded diagnostic text for PostgreSQL storage.
+// Auxiliary delivery work can mask the shared recorder while retaining the
+// request's cancellation and policy values for its outbound transport.
 
 // requestCaptureKey names the context slot for a shared logical recorder,
 // allowing detached completion work to update the same request snapshot.
@@ -36,7 +37,10 @@ const requestCaptureKey ContextKey = "request_capture"
 
 // RequestAlias labels an external identifier, billing key, or related request ID.
 type RequestAlias struct {
-	Kind string `json:"kind"` // alias category text
+	Kind          string `json:"kind"`                     // alias category text
+	Source        string `json:"source,omitempty"`         // observed header or response field
+	AttemptNumber int    `json:"attempt_number,omitempty"` // owning upstream attempt number
+	ProviderID    int64  `json:"provider_id,omitempty"`    // owning upstream provider identifier
 	// Value is trimmed during normalization; values above 255 bytes or containing
 	// CR, LF, or NUL are rejected before aliases enter diagnostic storage.
 	Value string `json:"value"` // external or related identifier
@@ -53,12 +57,13 @@ type RequestAttempt struct {
 	// unsuccessful exchange. A usage-producing attempt stores its performance on usage.
 	FailureTimings map[string]int64 `json:"failure_timings,omitempty"`
 
-	Number     int    `json:"number"`                        // upstream attempt ordinal
-	ProviderID int64  `json:"provider_id,omitempty"`         // attempted provider database ID
-	RequestID  string `json:"upstream_request_id,omitempty"` // external upstream request ID
-	Status     int    `json:"status_code,omitempty"`         // observed HTTP status code
-	DurationMs *int64 `json:"duration_ms,omitempty"`         // attempt duration in milliseconds
-	Outcome    string `json:"outcome,omitempty"`             // observed attempt outcome text
+	Number          int    `json:"number"`                               // upstream attempt ordinal
+	ProviderID      int64  `json:"provider_id,omitempty"`                // attempted provider database ID
+	RequestID       string `json:"upstream_request_id,omitempty"`        // external upstream request ID
+	RequestIDHeader string `json:"upstream_request_id_header,omitempty"` // selected upstream response header
+	Status          int    `json:"status_code,omitempty"`                // observed HTTP status code
+	DurationMs      *int64 `json:"duration_ms,omitempty"`                // attempt duration in milliseconds
+	Outcome         string `json:"outcome,omitempty"`                    // observed attempt outcome text
 }
 
 // RequestRecord summarizes a request independently of monitoring sampling.
@@ -173,6 +178,17 @@ func WithRequestCapture(ctx context.Context, record RequestRecord, observe func(
 	return ctx
 }
 
+// WithoutRequestCapture excludes auxiliary work from the inherited request recorder.
+// Cancellation, deadlines, identity values, and other observers remain available.
+// Use the returned context for downloads that deliver generated output rather
+// than representing another provider generation attempt; a nil input uses background.
+func WithoutRequestCapture(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, requestCaptureKey, (*RequestCapture)(nil))
+}
+
 // UpdateRequest invokes a mutation under the capture mutex and publishes a
 // changed snapshot before unlocking. Nil contexts or absent captures are
 // ignored. A non-nil update and any observer run under the same lock and must
@@ -230,21 +246,7 @@ func UpdateRequestForID(ctx context.Context, id string, update func(*RequestReco
 // ignored; duplicate pairs and aliases past the 128-entry cap add no record
 // change. kind is normalized later during storage preparation.
 func AddRequestAlias(ctx context.Context, kind, value string) {
-	value = strings.TrimSpace(value)
-	if value == "" || len(value) > 255 || strings.ContainsAny(value, "\r\n\x00") {
-		return
-	}
-	UpdateRequest(ctx, func(record *RequestRecord) {
-		alias := RequestAlias{Kind: kind, Value: value}
-		if slices.Contains(record.Aliases, alias) {
-			return
-		}
-		// Retain a bounded alias history so repeated upstream attempts cannot
-		// grow one diagnostic request without limit; valid existing aliases stay available.
-		if len(record.Aliases) < 128 {
-			record.Aliases = append(record.Aliases, alias)
-		}
-	})
+	AddRequestAliasWithSource(ctx, RequestAlias{Kind: kind, Value: value})
 }
 
 // CopyRequestCapture attaches source's shared recorder to destination when
@@ -499,6 +501,7 @@ func NormalizeRequestRecord(record RequestRecord) RequestRecord {
 	for _, alias := range aliases {
 		alias.Value = strings.TrimSpace(alias.Value)
 		alias.Kind = requestText(alias.Kind, 32)
+		alias.Source = requestText(alias.Source, 128)
 		if alias.Value == "" || len(alias.Value) > 255 || strings.ContainsAny(alias.Value, "\r\n\x00") || seen[alias] {
 			continue
 		}
@@ -517,6 +520,7 @@ func NormalizeRequestRecord(record RequestRecord) RequestRecord {
 		record.Attempts[i].Outcome = requestText(record.Attempts[i].Outcome, 32)
 		record.Attempts[i].Stage = requestText(record.Attempts[i].Stage, 64)
 		record.Attempts[i].Reason = requestText(record.Attempts[i].Reason, 512)
+		record.Attempts[i].RequestIDHeader = requestText(record.Attempts[i].RequestIDHeader, 64)
 		if len(record.Attempts[i].RequestID) > 255 || strings.ContainsAny(record.Attempts[i].RequestID, "\r\n\x00") {
 			record.Attempts[i].RequestID = ""
 		}

@@ -1,5 +1,5 @@
 import type { LocalizedUpdate } from '@/i18n/content'
-import type { ModelAttributes } from './modelAttributes'
+import type { ModelAttributes, ModelAttributePresentation } from './modelAttributes'
 import type { SubscriptionPlan } from './payment'
 
 // index.ts defines shared frontend API records and their optional observations.
@@ -491,7 +491,8 @@ export type ProtocolID =
   | 'qoder_chat'
   | 'gemini_batch_generate_content'
   | 'vertex_batch_prediction'
-export type MarketplacePricingMode = 'token' | 'image' | 'unknown'
+// MarketplacePricingMode identifies the unit selected for a public model quote.
+export type MarketplacePricingMode = 'token' | 'image' | 'video' | 'unknown'
 export type MarketplacePriceStatus = 'priced' | 'unpriced'
 
 export interface MarketplacePricingInterval {
@@ -524,7 +525,14 @@ export interface MarketplaceTimePricing {
   }>
 }
 
+// MarketplaceModelPricing carries available group-scaled prices and optional token modifiers.
 export interface MarketplaceModelPricing {
+  // video_prices includes quoted resolutions only; zero declares free video seconds.
+  // Each amount already includes the group multiplier used by this public quote.
+  video_prices?: Record<string, number>
+  // video_price_per_second is the explicit default for unlisted resolutions;
+  // absence means unavailable and zero remains a valid free default.
+  video_price_per_second?: number
   pricing_mode: MarketplacePricingMode
   price_status: MarketplacePriceStatus
   input_price_per_token?: number
@@ -555,7 +563,10 @@ export interface MarketplaceModelPricing {
 export type ModelModality = 'text' | 'image' | 'audio' | 'video' | 'pdf'
 
 export interface MarketplaceModel {
-  attributes?: ModelAttributes
+  // Attributes describe the available range across all locally eligible routes.
+  attributes?: ModelAttributePresentation
+  // Protocol attributes reuse those resolved routes for each client protocol.
+  protocol_attributes?: Partial<Record<ProtocolID, ModelAttributePresentation>>
   id: string
   display_name: string
   pricing: MarketplaceModelPricing
@@ -1263,17 +1274,23 @@ export interface Provider {
   quota_daily_limit?: number | null
   quota_daily_used?: number | null
   quota_weekly_limit?: number | null
+  quota_monthly_limit?: number | null // monthly spending ceiling in USD
   quota_weekly_used?: number | null
+  quota_monthly_used?: number | null // effective monthly usage in USD
 
   // 配额固定时间重置配置
   quota_daily_reset_mode?: 'rolling' | 'fixed' | null
   quota_daily_reset_hour?: number | null
   quota_weekly_reset_mode?: 'rolling' | 'fixed' | null
+  quota_monthly_reset_mode?: 'rolling' | 'fixed' | null // monthly reset policy selector
   quota_weekly_reset_day?: number | null
+  quota_monthly_reset_day?: number | null // monthly reset calendar date
   quota_weekly_reset_hour?: number | null
+  quota_monthly_reset_hour?: number | null // monthly local reset hour
   quota_reset_timezone?: string | null
   quota_daily_reset_at?: string | null
   quota_weekly_reset_at?: string | null
+  quota_monthly_reset_at?: string | null // next fixed reset timestamp
 
   // 运行时状态（仅当启用对应限制时返回）
   current_window_cost?: number | null // 当前窗口费用

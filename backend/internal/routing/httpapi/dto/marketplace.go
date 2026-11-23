@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/billing/pricing"
+	"github.com/TokenFlux/TokenRouter/internal/modelcatalog"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/locale"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
@@ -32,10 +33,16 @@ type ModelMarketplaceStats struct {
 	ShowSupportedModels bool   `json:"show_supported_models,omitempty"`
 }
 
-// ModelMarketplacePricing exposes a quote's billing mode, token amounts, and
-// optional modifiers.
+// ModelMarketplacePricing exposes token and media unit amounts with optional
+// pricing modifiers for a public group quote.
 type ModelMarketplacePricing struct {
-	PricingMode string `json:"pricing_mode"` // quoted billing mode
+	// VideoPrices carries the available per-resolution amounts, including zero.
+	// The billing quote already applies the group multiplier to each value.
+	VideoPrices map[string]float64 `json:"video_prices,omitempty"`
+	// VideoPricePerSecond supplies the explicit default for unlisted resolutions.
+	// A nil pointer is absent; zero remains an encoded free price.
+	VideoPricePerSecond *float64 `json:"video_price_per_second,omitempty"`
+	PricingMode         string   `json:"pricing_mode"` // quoted billing mode
 	// PriceStatus identifies whether a quote is priced; zero-valued token fields
 	// may be omitted from JSON even when the quote is free.
 	PriceStatus string `json:"price_status"` // priced or unpriced status
@@ -128,6 +135,9 @@ type ModelMarketplaceTimePricingPeriod struct {
 // ModelMarketplaceModel combines a requestable ID with display attributes and
 // a public quote.
 type ModelMarketplaceModel struct {
+	// ProtocolAttributes exposes display ranges keyed by requestable client protocol.
+	// Missing data leaves protocol labels available while their attributes remain unknown.
+	ProtocolAttributes map[protocol.ProtocolID]modelcatalog.Presentation `json:"protocol_attributes,omitempty"`
 	// Attributes contains route-aware display information when the attribute
 	// query succeeds; nil leaves capability details unknown while the model and
 	// quote remain available.
@@ -219,7 +229,8 @@ type ModelMarketplaceGroup struct {
 // ModelMarketplaceGroupsFromRouting returns public group DTOs in the supplied
 // order, including an empty nonnil slice for empty input. It allocates group
 // and model records, while attribute pointers, model modality/protocol
-// slices, search texts, and optional scalar pointers can retain routing
+// slices, protocol attribute maps, search texts, and optional scalar pointers
+// can retain routing
 // storage; treat them as read-only during encoding.
 func ModelMarketplaceGroupsFromRouting(groups []routing.ModelMarketplaceGroup) []ModelMarketplaceGroup {
 	out := make([]ModelMarketplaceGroup, 0, len(groups))
@@ -227,14 +238,15 @@ func ModelMarketplaceGroupsFromRouting(groups []routing.ModelMarketplaceGroup) [
 		models := make([]ModelMarketplaceModel, 0, len(group.Models))
 		for _, model := range group.Models {
 			models = append(models, ModelMarketplaceModel{
-				ID:               model.ID,
-				DisplayName:      model.DisplayName,
-				Pricing:          modelMarketplacePricingFromRouting(model.Pricing),
-				InputModalities:  model.InputModalities,
-				Attributes:       model.Attributes,
-				OutputModalities: model.OutputModalities,
-				Protocols:        model.Protocols,
-				NativeProtocols:  model.NativeProtocols,
+				ID:                 model.ID,
+				DisplayName:        model.DisplayName,
+				Pricing:            modelMarketplacePricingFromRouting(model.Pricing),
+				InputModalities:    model.InputModalities,
+				Attributes:         model.Attributes,
+				ProtocolAttributes: model.ProtocolAttributes,
+				OutputModalities:   model.OutputModalities,
+				Protocols:          model.Protocols,
+				NativeProtocols:    model.NativeProtocols,
 			})
 		}
 
@@ -307,9 +319,11 @@ func modelMarketplaceCapacityFromRouting(capacity *routing.GroupCapacitySummary)
 
 // modelMarketplacePricingFromRouting maps an already resolved display quote
 // without recalculating its amounts. It allocates interval records and daily
-// schedule records, retains existing bound and modifier pointers, and derives
-// optional image prices from size-presence metadata so declared free sizes
-// remain encoded.
+// schedule records, retains video maps and optional scalar pointers as read-only
+// quote data, and derives optional image prices from size-presence metadata so
+// declared free sizes remain encoded. A free video default retains its nonnil
+// pointer, while an unavailable default remains absent. Video dimension keys
+// pass through using the canonical labels supplied by the billing quote.
 func modelMarketplacePricingFromRouting(pricing pricing.ModelDisplayPricing) ModelMarketplacePricing {
 	intervals := make([]ModelMarketplacePricingInterval, 0, len(pricing.ContextIntervals))
 	for _, interval := range pricing.ContextIntervals {
@@ -334,6 +348,8 @@ func modelMarketplacePricingFromRouting(pricing pricing.ModelDisplayPricing) Mod
 	}
 
 	return ModelMarketplacePricing{
+		VideoPrices:                   pricing.VideoPrices,
+		VideoPricePerSecond:           pricing.VideoPricePerSecond,
 		PricingMode:                   pricing.PricingMode,
 		PriceStatus:                   pricing.PriceStatus,
 		InputPricePerToken:            pricing.InputPricePerToken,

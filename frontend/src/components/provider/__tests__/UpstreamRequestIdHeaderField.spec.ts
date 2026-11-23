@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import UpstreamRequestIdHeaderField from '../UpstreamRequestIdHeaderField.vue'
+import zh from '@/i18n/locales/zh/admin/providers'
+import en from '@/i18n/locales/en/admin/providers'
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
@@ -53,6 +55,21 @@ describe('UpstreamRequestIdHeaderField', () => {
     expect(text).toContain('admin.providers.upstreamRequestIdHeaderHelp.intro')
     expect(text).not.toContain('admin.providers.upstreamRequestIdHeaderHelp.examplesTitle')
     expect(wrapper.findAll('code')).toHaveLength(0)
+  })
+
+  // Request lookup and usage recording share the default when configuration is
+  // blank. Both translations describe custom header precedence and missing values.
+  it('explains the shared default and configured header selection', () => {
+    expect(zh.providers.upstreamRequestIdHeaderHelp.intro).toContain('请求查询和使用记录使用相同规则')
+    expect(zh.providers.upstreamRequestIdHeaderHelp.intro).toContain('留空时默认读取上游响应头 X-Request-ID')
+    expect(zh.providers.upstreamRequestIdHeaderHelp.intro).toContain('填写后只读取指定头')
+    expect(zh.providers.upstreamRequestIdHeaderHelp.intro).toContain('未返回或为空时不记录')
+    expect(en.providers.upstreamRequestIdHeaderHelp.intro).toContain('Request lookup and usage records use the same rule')
+    expect(en.providers.upstreamRequestIdHeaderHelp.intro).toContain('an empty setting reads the upstream X-Request-ID response header')
+    expect(en.providers.upstreamRequestIdHeaderHelp.intro).toContain('a configured setting reads only the selected header')
+    expect(en.providers.upstreamRequestIdHeaderHelp.intro).toContain('A missing or empty selected header records no ID')
+    expect(zh.providers.upstreamRequestIdHeaderPlaceholder).toContain('X-Request-ID')
+    expect(en.providers.upstreamRequestIdHeaderPlaceholder).toContain('X-Request-ID')
   })
 
   it('binds the header name through v-model', async () => {

@@ -2,22 +2,27 @@ package selection
 
 import (
 	"context"
+	"slices"
+	"sync"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
 	gatewayadapter "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
+	"github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 )
 
 // candidate_policy.go evaluates compatible provider candidates against request
-// policy and platform quota constraints.
+// policy, final-route output capabilities, and platform quota constraints.
 // Compatible candidates need both their protocol route and the request's
 // admitted group to remain eligible. The candidate context records a sticky
 // provider so Anthropic window-cost and RPM checks can apply their sticky
 // allowances consistently during fresh and database rechecks. Image requests
-// inspect the provider-mapped upstream name, including aliases admitted by
-// wildcard scopes.
+// resolve provider mapping and protocol before checking output. Responses tool
+// identities travel with the request and are checked for each candidate in both
+// compatible and generic scheduling.
 //
 // Group model-routing preferences temporarily narrow the candidate pool within
 // the same group. Generic quota, scheduling thresholds, and Gemini local quota
@@ -25,6 +30,21 @@ import (
 // captured selection request lets hydration validate the group and model
 // against the later full record, keeping lightweight candidate state from
 // deciding execution eligibility by itself.
+
+// capabilitySelectionState retains capability outcomes across candidate attempts.
+// Its mutex protects diagnostics when the scheduler evaluates candidates
+// concurrently; any supported route keeps transient selection errors authoritative.
+type capabilitySelectionState struct {
+	// mu protects supported and err across concurrent candidate checks. A
+	// successful declaration makes scheduler availability authoritative; otherwise
+	// err retains the most informative local capability failure for presentation.
+	mu        sync.Mutex // candidate observation lock
+	supported bool       // observed capability-qualified route
+	err       error      // retained local capability failure
+}
+
+// capabilitySelectionKey identifies observations shared by one scheduler call.
+type capabilitySelectionKey struct{}
 
 type (
 	// candidatePolicyKey separates compatible eligibility state from other request
@@ -64,6 +84,37 @@ type (
 	}
 )
 
+// observe records one candidate's capability outcome for the current selection.
+// A successful declaration records that the pool contains a capability-qualified
+// route, allowing the scheduler to report capacity or later eligibility failure.
+// Other candidates can continue recording errors without clearing that evidence.
+//
+// Configuration-read failures outrank unknown declarations, which outrank known
+// rejection. The mutex preserves that priority when candidate checks complete
+// concurrently, and the state belongs to one selection including its native-to-
+// basic protocol retry.
+func (s *capabilitySelectionState) observe(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err == nil {
+		s.supported = true
+	} else if s.err == nil || apperror.Reason(err) == "MODEL_ATTRIBUTES_UNAVAILABLE" || apperror.Reason(s.err) == "MODEL_CAPABILITY_UNSUPPORTED" {
+		s.err = err
+	}
+}
+
+// failure returns a local error when no inspected route satisfies the capabilities.
+// A supported route leaves capacity, authentication, and protocol diagnostics
+// to the scheduler even if other candidates lacked model attributes.
+func (s *capabilitySelectionState) failure() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.supported {
+		return nil
+	}
+	return s.err
+}
+
 // withCandidatePolicy captures group membership and the existing sticky
 // provider for eligibility rechecks. The sticky reader's returned ID supplies
 // window-cost and RPM reserve eligibility even when the read also reports an
@@ -81,8 +132,8 @@ func (s *Compatible) withCandidatePolicy(ctx context.Context, groupID *int64, se
 
 // candidateEligibilityReason returns the first compatible candidate rejection,
 // or an empty string when its checks pass. Protocol and model eligibility run
-// first, followed by image identity, preferred-provider membership, admitted
-// group membership, and OAuth requirements.
+// first, followed by preferred-provider membership, admitted group membership,
+// OAuth requirements, and final-route output capabilities.
 //
 // The captured sticky provider controls Anthropic window-cost and RPM reserve
 // eligibility. Generic quota and scheduling thresholds apply before Gemini's
@@ -92,9 +143,6 @@ func (s *Compatible) withCandidatePolicy(ctx context.Context, groupID *int64, se
 func (s *Compatible) candidateEligibilityReason(ctx context.Context, value *gatewayadapter.ExecutionProvider, platform, model string, compact bool, required provider.OpenAIEndpointCapability) string {
 	if reason := gatewayadapter.CompatibleEligibilityReason(ctx, value, platform, model, compact, required, gatewayadapter.CompactModels{Default: s.options.OpenAICompactModel}); reason != "" {
 		return reason
-	}
-	if required, _ := ctx.Value(imageModelRequiredKey{}).(bool); required && !media.IsImageGenerationModel(gatewayadapter.ExecutionModelPolicy(value).UpstreamModel(ctx, model)) {
-		return "image_model_required"
 	}
 	if preferred, configured := ctx.Value(preferredProvidersKey{}).(map[int64]struct{}); configured {
 		if _, found := preferred[value.Record.ID]; !found {
@@ -108,6 +156,9 @@ func (s *Compatible) candidateEligibilityReason(ctx context.Context, value *gate
 	group, _ := requeststate.GroupFromContext(ctx)
 	if group != nil && group.RequireOAuthOnly && !value.View().IsOAuth() {
 		return "oauth_required"
+	}
+	if reason := candidateOutputEligibility(ctx, value, model); reason != "" {
+		return reason
 	}
 	if s.generic != nil {
 		if !s.generic.isProviderSchedulableForQuota(value) {
@@ -134,4 +185,76 @@ func (s *Compatible) candidateEligibilityReason(ctx context.Context, value *gate
 // callers provide a nonnil context and retain stable input identities.
 func withSelectionRequest(ctx context.Context, groupID *int64, model string) context.Context {
 	return context.WithValue(ctx, selectionRequestKey{}, selectionRequest{groupID: groupID, model: model})
+}
+
+// withCapabilitySelection retains capability diagnostics for one scheduler call.
+// Nested preference and protocol retries share the same observations. Independent
+// calls start a fresh state so an earlier selection cannot hide later failures.
+func withCapabilitySelection(ctx context.Context) (context.Context, *capabilitySelectionState) {
+	if state, ok := ctx.Value(capabilitySelectionKey{}).(*capabilitySelectionState); ok {
+		return ctx, state
+	}
+	state := &capabilitySelectionState{}
+	return context.WithValue(ctx, capabilitySelectionKey{}, state), state
+}
+
+// candidateOutputEligibility validates output after resolving the actual protocol.
+// The supplied model is already group-mapped; provider mapping uses the resolved
+// attempt copy. Shared scheduler observations retain typed local errors until
+// the pool has been inspected, allowing another provider to satisfy the request.
+//
+// Image endpoints require image output from the main model. Responses tools
+// validate their own identities unless preparation removes those tools. Chat
+// and Messages reject image-only output while mixed output remains eligible.
+func candidateOutputEligibility(ctx context.Context, value *gatewayadapter.ExecutionProvider, model string) string {
+	imageRequired, _ := ctx.Value(imageModelRequiredKey{}).(bool)
+	tools := media.ResponsesImageSelectionFromContext(ctx)
+	source, _ := requeststate.ClientProtocolFromContext(ctx)
+	textOnly := source == capability.ProtocolOpenAIChatCompletions || source == capability.ProtocolAnthropicMessages
+	if !imageRequired && !textOnly && len(tools.Models) == 0 {
+		return ""
+	}
+	target, err := gatewayadapter.ProviderForProtocolAttempt(ctx, value)
+	if err != nil {
+		return "protocol_unavailable"
+	}
+	model = gatewayadapter.ExecutionModelPolicy(target).UpstreamModel(ctx, model)
+	resolution, err := gatewayadapter.ResolveModelAttributes(ctx, target, model, nil)
+	if err == nil {
+		if imageRequired {
+			err = routing.RequireImageOutput(resolution.Attributes)
+		} else if textOnly && resolution.Attributes.OutputOnly("image") {
+			err = apperror.BadRequest("MODEL_CAPABILITY_UNSUPPORTED", "the selected model route produces only images")
+		}
+	}
+	if err == nil && len(tools.Models) > 0 {
+		group, _ := requeststate.GroupFromContext(ctx)
+		explicit := provider.CodexImagePolicyAllow
+		if tools.Codex {
+			explicit = value.View().CodexImageGenerationExplicitToolPolicy()
+		}
+		explicit = gatewayadapter.GroupResponsesExplicitToolPolicy(gatewayadapter.ResponsesPolicyGroup(ctx, group), explicit)
+		protocol := target.Route.Protocol()
+		// Grok and non-Responses converters remove hosted image tools. Provider or
+		// group stripping and model execution rules likewise remove the declared operation.
+		retained := target.Record.Platform != capability.PlatformGrok && (protocol == "" || protocol == capability.ProtocolOpenAIResponses || protocol == capability.ProtocolResponsesWebSocket)
+		disabled := resolution.Rules.ImageGenerationTool != nil && !*resolution.Rules.ImageGenerationTool
+		if retained && explicit != provider.CodexImagePolicyStrip && !disabled {
+			models := tools.Models
+			// Managed HTTP conversion moves an image-only main model into the first
+			// unspecified tool before applying the hosted default to any remaining tools.
+			if source == capability.ProtocolOpenAIResponses && !target.View().IsOpenAIPassthroughEnabled() && resolution.Attributes.OutputOnly("image") && models[0] == "" {
+				models = slices.Clone(models)
+				models[0] = model
+			}
+			err = gatewayadapter.ValidateResponsesImageModels(ctx, target, models, nil)
+		}
+	}
+	if state, ok := ctx.Value(capabilitySelectionKey{}).(*capabilitySelectionState); ok {
+		state.observe(err)
+	}
+	if err != nil {
+		return apperror.Reason(err)
+	}
+	return ""
 }

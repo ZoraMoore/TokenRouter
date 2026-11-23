@@ -15,6 +15,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	"github.com/TokenFlux/TokenRouter/internal/billing"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/execution"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/session"
 	"github.com/TokenFlux/TokenRouter/internal/identity/httpapi/authctx"
@@ -24,6 +25,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/server/clientip"
+	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
 )
 
 // compatible_text.go prepares generic Responses and Chat requests for
@@ -91,8 +93,6 @@ type CompatibleTextBackend interface {
 	// Preparation can derive it before user-slot waiting, then carries the acquired
 	// request lease into that context before the executor uses it.
 	ImageContext(context.Context) context.Context
-	// ChatImageModel identifies mapped image-generation models rejected by the Chat endpoint.
-	ChatImageModel(string, routing.GroupMappingResult) bool
 	// Moderate evaluates the prepared body using the entry's declared content protocol.
 	// A nil decision allows preparation to continue. A blocked decision provides
 	// the message and status classification for a local terminal response.
@@ -274,7 +274,7 @@ func (h *CompatibleTextHandler) Responses(c *gin.Context) {
 	groupMapping := groupMappingRoutePlan.Mapping()
 	h.backend.BindPlan(c, groupMappingRoutePlan)
 	forwardBody, imageIntent := h.backend.ImageIntent(apiKey, reqModel, body, groupMapping)
-	requestCtx := c.Request.Context()
+	requestCtx := media.WithResponsesImageSelection(c.Request.Context(), forwardBody, openai.IsCodexOfficialClientByHeaders(c.GetHeader("User-Agent"), c.GetHeader("originator")) || h.options.ForceCodexCLI)
 	if imageIntent {
 		requestCtx = h.backend.ImageContext(requestCtx)
 	}
@@ -462,10 +462,6 @@ func (h *CompatibleTextHandler) ChatCompletions(c *gin.Context) {
 	groupMappingRoutePlan := h.backend.Plan(c.Request.Context(), apiKey, reqModel)
 	groupMapping := groupMappingRoutePlan.Mapping()
 	h.backend.BindPlan(c, groupMappingRoutePlan)
-	if h.backend.ChatImageModel(reqModel, groupMapping) {
-		h.chatCompletionsErrorResponse(c, http.StatusBadRequest, "invalid_request_error", "This model is not supported on the Chat Completions endpoint")
-		return
-	}
 	reqLog = reqLog.With(zap.String("model", reqModel), zap.Bool("stream", reqStream))
 
 	h.backend.ObserveRequest(c, reqModel, reqStream)

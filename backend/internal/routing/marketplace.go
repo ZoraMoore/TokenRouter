@@ -80,7 +80,10 @@ type ModelMarketplaceModel struct {
 	// nested pointers and slices follow that supplied storage, so public consumers
 	// treat the presentation as read-only.
 	Attributes *EffectiveModelAttributes // optional resolved route attribute value
-	ID         string                    // public request model ID
+	// ProtocolAttributes contains available ranges by client protocol. The values
+	// borrow callback storage and remain read-only while the response is encoded.
+	ProtocolAttributes map[capability.ProtocolID]modelcatalog.Presentation // per-protocol display attribute ranges
+	ID                 string                                              // public request model ID
 	// DisplayName uses the resolved attribute's non-nil display-name value,
 	// including an explicitly empty string. Otherwise public assembly retains the
 	// label supplied in the model definition.
@@ -217,7 +220,7 @@ type MarketplaceOptions struct {
 	// target and upstream-model slices. Its presence selects authoritative
 	// attribute modalities, even when an error leaves results unknown.
 	// optional batched route attribute reader
-	Attributes func(context.Context, map[int64][]RequestableModel) (map[int64]map[string]EffectiveModelAttributes, error)
+	Attributes func(context.Context, map[int64][]RequestableModel) (map[int64]map[string]MarketplaceModelAttributes, error)
 	// Timezone is trimmed before probe-summary queries and defaults to UTC when
 	// blank. The history reader decides its response to an invalid nonblank
 	// timezone.
@@ -260,12 +263,16 @@ func NewMarketplace(groups MarketplaceGroups, settings MarketplaceSettings, mode
 //
 // Providers are prefetched once when available, then visible models are
 // assembled before a single attribute batch and optional observation queries.
-// Attribute, capacity, availability, and currency-setting failures leave models
-// and quotes available with missing auxiliary values. Probe history is limited
+// Capability resolution failures stop the query. Optional display enrichment,
+// capacity, availability, and currency failures retain models with missing
+// auxiliary values; capability filtering and display share one catalog view. Probe history is limited
 // to visible probe-enabled groups, and capacity is skipped when IncludeCapacity
 // is false. A failed active-group read returns an error before assembly.
 // @project-doc docs/interfaces/model_catalog_and_marketplace.md#model_catalog_resolution
 func (s *Marketplace) ListPublic(ctx context.Context, options MarketplaceListOptions) ([]ModelMarketplaceGroup, error) {
+	if s.requestable.Attributes != nil && ModelAttributesFromContext(ctx) == nil {
+		ctx = WithModelAttributes(ctx, s.requestable.Attributes)
+	}
 	finishGroups := timing.Observe(ctx, "marketplace_groups")
 	groups, err := s.groups.ListMarketplaceGroups(ctx)
 	finishGroups()
@@ -286,10 +293,14 @@ func (s *Marketplace) ListPublic(ctx context.Context, options MarketplaceListOpt
 		}
 
 		var models []MarketplaceModelDef
+		var resolveErr error
 		if providersPrefetched {
-			models = s.resolveGroupModelsWithProviders(ctx, group, providersByGroup[group.ID])
+			models, resolveErr = s.resolveGroupModelsWithProviders(ctx, group, providersByGroup[group.ID])
 		} else {
-			models = s.resolveGroupModels(ctx, group)
+			models, resolveErr = s.resolveGroupModels(ctx, group)
+		}
+		if resolveErr != nil {
+			return nil, resolveErr
 		}
 		if len(models) == 0 {
 			continue
@@ -644,7 +655,14 @@ func parsePositiveMarketplaceSettingFloat(raw string) (float64, bool) {
 // resolutions yield nil, following the resolver's configured model eligibility
 // rules.
 func (s *Marketplace) ModelsForGroup(ctx context.Context, group *Group) []ModelMarketplaceModel {
-	return s.BuildPublicModels(ctx, group, s.resolveGroupModels(ctx, group))
+	if s.requestable.Attributes != nil && ModelAttributesFromContext(ctx) == nil {
+		ctx = WithModelAttributes(ctx, s.requestable.Attributes)
+	}
+	models, err := s.resolveGroupModels(ctx, group)
+	if err != nil {
+		return nil
+	}
+	return s.BuildPublicModels(ctx, group, models)
 }
 
 // BuildPublicModels resolves display attributes and prices for supplied group
@@ -669,7 +687,7 @@ func (s *Marketplace) BuildPublicModels(ctx context.Context, group *Group, model
 // provider route. The newly allocated input lists borrow those nested slices;
 // callbacks keep them read-only. Price identities are not substituted for those
 // route targets when assembling attribute input.
-func (s *Marketplace) readAttributes(ctx context.Context, definitions map[int64][]MarketplaceModelDef) map[int64]map[string]EffectiveModelAttributes {
+func (s *Marketplace) readAttributes(ctx context.Context, definitions map[int64][]MarketplaceModelDef) map[int64]map[string]MarketplaceModelAttributes {
 	if s.options.Attributes == nil || len(definitions) == 0 {
 		return nil
 	}
@@ -700,9 +718,9 @@ func (s *Marketplace) readAttributes(ctx context.Context, definitions map[int64]
 // An installed attribute reader makes its data authoritative for modalities. A
 // missing or failed result from that reader leaves fields unknown; legacy
 // pricing metadata is consulted only when no attribute reader is installed.
-// Protocol slices and nested attribute storage are passed through rather than
-// cloned, so the returned presentation remains read-only.
-func (s *Marketplace) buildPublicModels(ctx context.Context, group *Group, modelDefs []MarketplaceModelDef, attributes map[string]EffectiveModelAttributes) []ModelMarketplaceModel {
+// Protocol slices, per-protocol attribute maps, and nested attribute storage
+// retain their source allocations. The returned presentation remains read-only.
+func (s *Marketplace) buildPublicModels(ctx context.Context, group *Group, modelDefs []MarketplaceModelDef, attributes map[string]MarketplaceModelAttributes) []ModelMarketplaceModel {
 	models := make([]ModelMarketplaceModel, 0, len(modelDefs))
 	for _, modelDef := range modelDefs {
 		pricing := pricing.UnknownDisplayPricing()
@@ -711,17 +729,20 @@ func (s *Marketplace) buildPublicModels(ctx context.Context, group *Group, model
 		}
 		var inputModalities, outputModalities []string
 		var presentation *EffectiveModelAttributes
+		var protocolAttributes map[capability.ProtocolID]modelcatalog.Presentation
 		if s.options.Attributes != nil {
 			if value, ok := attributes[modelDef.ID]; ok {
-				presentation = &value
-				if value.DisplayName != nil {
-					modelDef.DisplayName = *value.DisplayName
+				presentation = &value.Presentation
+				protocolAttributes = value.Protocols
+				attrs := value.Presentation
+				if attrs.DisplayName != nil {
+					modelDef.DisplayName = *attrs.DisplayName
 				}
-				if value.InputModalities != nil {
-					inputModalities = *value.InputModalities
+				if attrs.InputModalities != nil {
+					inputModalities = *attrs.InputModalities
 				}
-				if value.OutputModalities != nil {
-					outputModalities = *value.OutputModalities
+				if attrs.OutputModalities != nil {
+					outputModalities = *attrs.OutputModalities
 				}
 			}
 		} else {
@@ -732,14 +753,15 @@ func (s *Marketplace) buildPublicModels(ctx context.Context, group *Group, model
 		}
 
 		models = append(models, ModelMarketplaceModel{
-			ID:               modelDef.ID,
-			Attributes:       presentation,
-			DisplayName:      modelDef.DisplayName,
-			Pricing:          pricing,
-			InputModalities:  inputModalities,
-			OutputModalities: outputModalities,
-			Protocols:        modelDef.Protocols,
-			NativeProtocols:  modelDef.NativeProtocols,
+			ID:                 modelDef.ID,
+			Attributes:         presentation,
+			ProtocolAttributes: protocolAttributes,
+			DisplayName:        modelDef.DisplayName,
+			Pricing:            pricing,
+			InputModalities:    inputModalities,
+			OutputModalities:   outputModalities,
+			Protocols:          modelDef.Protocols,
+			NativeProtocols:    modelDef.NativeProtocols,
 		})
 	}
 
@@ -788,12 +810,15 @@ func (s *Marketplace) PublicModelPricing(ctx context.Context, group *Group, mode
 // requestable resolver. Missing group or model reader and an empty resolved
 // catalog yield nil, keeping public listings empty when no eligible configured
 // candidates are available.
-func (s *Marketplace) resolveGroupModels(ctx context.Context, group *Group) []MarketplaceModelDef {
+func (s *Marketplace) resolveGroupModels(ctx context.Context, group *Group) ([]MarketplaceModelDef, error) {
 	if s.models == nil || group == nil {
-		return nil
+		return nil, nil
 	}
 	resolution := s.models.ResolveMarketplaceGroup(ctx, group)
-	return buildMarketplaceModelDefsFromRequestable(resolution.Models)
+	if resolution.Err != nil {
+		return nil, resolution.Err
+	}
+	return buildMarketplaceModelDefsFromRequestable(resolution.Models), nil
 }
 
 // resolveGroupModelsWithProviders resolves one group using the supplied
@@ -801,12 +826,15 @@ func (s *Marketplace) resolveGroupModels(ctx context.Context, group *Group) []Ma
 // an empty resolution stays empty so prefetch cannot introduce platform-default
 // candidates. Resolver policy failures and cancellation observed during its
 // checks also yield no definitions.
-func (s *Marketplace) resolveGroupModelsWithProviders(ctx context.Context, group *Group, providers []CatalogueProvider) []MarketplaceModelDef {
+func (s *Marketplace) resolveGroupModelsWithProviders(ctx context.Context, group *Group, providers []CatalogueProvider) ([]MarketplaceModelDef, error) {
 	if s == nil || s.models == nil || group == nil {
-		return nil
+		return nil, nil
 	}
 	resolution := s.requestable.resolveWithGroup(ctx, group, providers)
-	return buildMarketplaceModelDefsFromRequestable(resolution.Models)
+	if resolution.Err != nil {
+		return nil, resolution.Err
+	}
+	return buildMarketplaceModelDefsFromRequestable(resolution.Models), nil
 }
 
 // buildMarketplaceModelDefsFromRequestable converts requestable model results

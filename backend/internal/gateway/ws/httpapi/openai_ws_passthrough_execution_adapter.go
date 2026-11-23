@@ -45,20 +45,29 @@ import (
 
 // wsPassthroughAdapter holds platform credentials, handshake parameters, and execution operations.
 type wsPassthroughAdapter struct {
-	gatewayws.RequestUsageDecoder
-	service      *OpenAIWebSocketExecutor
-	request      *gin.Context
-	provider     *gatewayprovider.ExecutionProvider
-	token        string
-	hooks        *gatewayws.OpenAIIngressHooks
-	decision     egress.OpenAIWSProtocolDecision
-	router       egress.TLSFingerprintRouterMatchResult
-	headers      http.Header
-	wsURL        string
-	proxyURL     string
+	attributeContext              context.Context                        // current turn attribute snapshot context
+	gatewayws.RequestUsageDecoder                                        // shared request metadata extraction rules
+	service                       *OpenAIWebSocketExecutor               // shared WS execution dependencies
+	request                       *gin.Context                           // upgraded Gin request context
+	provider                      *gatewayprovider.ExecutionProvider     // selected provider execution target
+	token                         string                                 // resolved bearer request credential
+	hooks                         *gatewayws.OpenAIIngressHooks          // optional turn lifecycle callbacks
+	decision                      egress.OpenAIWSProtocolDecision        // resolved upstream transport decision
+	router                        egress.TLSFingerprintRouterMatchResult // captured TLS fingerprint router match
+	// headers, wsURL and proxyURL are published together by successful PrepareDial
+	// before DialOnce. Each attempt refreshes headers for authentication; endpoint
+	// and proxy remain the prepared selection for that dedicated session.
+	headers  http.Header // prepared upstream handshake header values
+	wsURL    string      // prepared upstream WebSocket endpoint
+	proxyURL string      // prepared upstream proxy endpoint
+	// modelSession carries the OpenAI model session resolved for this connection.
 	modelSession gatewayprovider.OpenAIModelSession
 }
 
+// ModelAttributes prepares request parameters for the resolved upstream model
+// and logical turn context. ContextForTurn takes precedence when present;
+// absent request readers leave the attribute service nil, and the provider
+// helper reports any model-parameter rejection.
 func (p *wsPassthroughAdapter) ModelAttributes(ctx context.Context, turn int, model string, body []byte) ([]byte, error) {
 	if p.hooks != nil && p.hooks.ContextForTurn != nil {
 		ctx = p.hooks.ContextForTurn(turn)
@@ -67,6 +76,10 @@ func (p *wsPassthroughAdapter) ModelAttributes(ctx context.Context, turn int, mo
 	if p.service.Requests != nil && p.service.Requests.Readers != nil {
 		service = p.service.Requests.Readers.Attributes
 	}
+	if routing.ModelAttributesFromContext(ctx) == nil {
+		ctx = routing.WithModelAttributes(ctx, service)
+	}
+	p.attributeContext = ctx
 	return gatewayprovider.PrepareModelAttributeParameters(ctx, p.provider, model, body, service)
 }
 

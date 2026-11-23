@@ -12,6 +12,7 @@ import (
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
 	gatewaycapture "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	textflow "github.com/TokenFlux/TokenRouter/internal/gateway/text"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
@@ -24,8 +25,9 @@ import (
 // Generic Responses dispatch receives the prepared forwarding bytes and
 // selection context retained when its bridge opens. Selection and platform
 // callbacks use that retained context, while capacity acquisition reads the
-// current Gin request context; later Gin context changes therefore do not
-// replace the argument passed to these platform callbacks.
+// current Gin request context. Selection copies the provider's diagnostic header
+// policy into the retained context before each dispatch, while other Gin context
+// changes leave the execution argument's cancellation and request values intact.
 //
 // An exchange records HTTP commitment separately from a writer-size change.
 // Any size change closes its retry window, including Gin's -1-to-zero first
@@ -55,7 +57,11 @@ func (b *genericResponsesAttemptBridge) Select(excluded map[int64]struct{}) (tex
 		return textflow.Selection{}, err
 	}
 	b.provider = b.selection.Provider
-	gatewayhttp.SetOpsSelectedProvider(b.c, b.provider.Record.ID, b.provider.Record.Platform)
+	gatewayhttp.SetOpsSelectedProvider(b.c, b.provider.Record.RoutingSnapshot())
+	// Forward retains the selection context independently of Gin. Copy the chosen
+	// diagnostic policy into that context before its upstream callbacks dispatch.
+	selected := telemetry.RequestProvider(b.c.Request.Context())
+	b.requestCtx = telemetry.WithRequestProvider(b.requestCtx, selected.ProviderID, selected.Header)
 	return gatewaycapture.CaptureTextSelection(b.provider), nil
 }
 
@@ -65,6 +71,9 @@ func (b *genericResponsesAttemptBridge) Select(excluded map[int64]struct{}) (tex
 // routing capacity limitation. Concrete rate evidence refines the diagnosed
 // fallback.
 func (b *genericResponsesAttemptBridge) FirstSelectionFailure(err error, _ bool) {
+	if gatewayhttp.WriteOpenAIModelAttributeError(b.c, err, *b.streamStarted) {
+		return
+	}
 	cls := classifyNoProviderErrorFromGin(b.c, b.binding().diagnoser, b.apiKey, b.reqModel, b.reqModel, gatewayhttp.EffectiveAPIKeyPlatform(b.c, b.apiKey))
 	cls = gatewayhttp.RefineSelectionError(err, cls)
 	if !cls.ModelNotFound {
@@ -165,7 +174,11 @@ func (b *genericResponsesAttemptBridge) Forward(_ textflow.AttemptState) textflo
 	if b.providerReleaseFunc != nil {
 		b.providerReleaseFunc()
 	}
-	b.binding().reportSchedule(b.selection, b.provider.Record.ID, err == nil, b.result)
+	// Attribute validation can stop this attempt before dispatch, so these
+	// errors carry no provider outcome to record in scheduling feedback.
+	if !routing.IsModelAttributeError(err) {
+		b.binding().reportSchedule(b.selection, b.provider.Record.ID, err == nil, b.result)
+	}
 
 	out := textflow.Outcome{Attempt: messageObservedAttempt(b.result, err), Err: err, HasResult: b.result != nil, OutputChanged: b.c.Writer.Size() != b.writerSizeBeforeForward}
 	out.Attempt.HTTPCommitted = b.c.Writer.Written()
@@ -186,6 +199,9 @@ func (b *genericResponsesAttemptBridge) Forward(_ textflow.AttemptState) textflo
 // duplicate client output; otherwise the shared error helper decides whether a
 // final envelope can be written.
 func (b *genericResponsesAttemptBridge) OtherFailure(err error) {
+	if gatewayhttp.WriteOpenAIModelAttributeError(b.c, err, *b.streamStarted) {
+		return
+	}
 	upstreamErrorAlreadyCommunicated := gatewayhttp.ForwardErrorAlreadyCommunicated(b.c, b.writerSizeBeforeForward, err)
 	wroteFallback := false
 	// Fill an error only when the platform did not communicate this failure,

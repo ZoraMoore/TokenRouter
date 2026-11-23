@@ -18,8 +18,8 @@ import (
 // Image response readers need HTTP-specific body limits, error presentation
 // and output observations while parsing stays in the native image
 // implementation. Bound callbacks retain this request's writer and context,
-// including separate heartbeat-adjusted and physical byte counts used to
-// decide response commitment and safe retry.
+// including heartbeat-adjusted byte observations used to decide response
+// commitment and safe retry across header waits and response reading.
 
 // ImageOptions binds image readers to a usable HTTP request and
 // response-output instance. Callbacks retain Gin and its writer, so callers
@@ -37,12 +37,22 @@ import (
 // diagnostic summaries remain bound to their shared output services.
 func (p *OpenAIResponseOutput) ImageOptions(c *gin.Context) upstreamopenai.ImageResponseOptions {
 	return upstreamopenai.ImageResponseOptions{
+		StartKeepalive: func() func() { return StartOpenAISSEKeepalive(c, p.ImageKeepaliveInterval()) },
+
 		PreserveContentType: p.Options.Configured && !p.Options.ResponseHeadersEnabled,
 
 		ReadLimit: func() int64 { return p.Options.ReadLimit },
 
 		ReadBody: func(r io.Reader) ([]byte, error) {
-			return ReadUpstreamResponseBody(r, p.Options.ReadLimit, c, OpenAIResponseTooLarge)
+			// Buffered image overflow can follow an SSE heartbeat. Use image-aware
+			// presentation so the size-limit failure ends the already selected format.
+			return ReadUpstreamResponseBody(r, p.Options.ReadLimit, c, func(c *gin.Context) {
+				WriteOpenAIImagesUpstreamErrorResponse(c, &upstreamopenai.OpenAIImagesUpstreamError{
+					StatusCode: http.StatusBadGateway,
+					ErrorType:  "upstream_error",
+					Message:    "Upstream response too large",
+				})
+			})
 		},
 
 		ClassifyReadError: func(err error) error {
@@ -69,9 +79,9 @@ func (p *OpenAIResponseOutput) ImageOptions(c *gin.Context) upstreamopenai.Image
 
 		Summary: p.ImageNoOutputSummary,
 
-		AdjustedWrittenSize: func() int { return OpenAIImagesJSONKeepaliveAdjustedWrittenSize(c) },
+		AdjustedWrittenSize: func() int { return OpenAIImagesAdjustedWrittenSize(c) },
 
-		WrittenSize: c.Writer.Size,
+		RecordKeepalive: func(n int) { RecordOpenAIStreamKeepaliveBytes(c, n) },
 
 		StreamInterval: p.ImageStreamInterval,
 

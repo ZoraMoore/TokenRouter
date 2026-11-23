@@ -42,27 +42,28 @@
       </div>
     </template>
 
-    <!-- 按次、图片和视频计费共用层级、上下文范围与价格字段。 -->
+    <!-- Video tiers select per-second prices by resolution. The completed output
+         duration determines the total charge for that selected video price. -->
     <template v-else>
       <div class="min-w-0">
         <label class="text-xs text-gray-400">
           {{ mode === 'image' || mode === 'video' ? t('admin.pricing.form.resolution', '分辨率') : t('admin.pricing.form.tierLabel', '层级') }}
         </label>
         <input :value="interval.tier_label" @input="emitField('tier_label', ($event.target as HTMLInputElement).value)"
-          type="text" class="input mt-1 text-xs" :placeholder="mode === 'video' ? '480p / 720p / 1080p' : mode === 'image' ? '1K / 2K / 4K' : ''" />
+          type="text" class="input mt-1 text-xs" :maxlength="mode === 'video' ? 50 : undefined" :placeholder="mode === 'video' ? '480p / 720p / 768p / 1080p / 2K' : mode === 'image' ? '1K / 2K / 4K' : ''" />
       </div>
-      <div class="min-w-0">
+      <div v-if="mode !== 'video'" class="min-w-0">
         <label class="text-xs text-gray-400">Min</label>
         <input :value="interval.min_tokens" @input="emitField('min_tokens', toInt(($event.target as HTMLInputElement).value))"
           type="number" min="0" class="input mt-1 text-xs" />
       </div>
-      <div class="min-w-0">
+      <div v-if="mode !== 'video'" class="min-w-0">
         <label class="text-xs text-gray-400">Max <span class="text-gray-300">(含)</span></label>
         <input :value="interval.max_tokens ?? ''" @input="emitField('max_tokens', toIntOrNull(($event.target as HTMLInputElement).value))"
           type="number" min="0" class="input mt-1 text-xs" :placeholder="'∞'" />
       </div>
       <div class="min-w-0">
-        <label class="text-xs text-gray-400">{{ mode === 'video' ? t('admin.pricing.form.videoUnitPrice') : mode === 'image' ? t('admin.pricing.form.imageUnitPrice') : t('admin.pricing.form.perRequestPrice', '单次价格') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-gray-300">$</span></label>
+        <label class="text-xs text-gray-400">{{ mode === 'video' ? t('admin.pricing.form.videoUnitPrice') : mode === 'image' ? t('admin.pricing.form.imageUnitPrice') : t('admin.pricing.form.perRequestPrice', '单次价格') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-gray-300">{{ mode === 'video' ? '$/s' : '$' }}</span></label>
         <input :value="interval.per_request_price" @input="emitField('per_request_price', ($event.target as HTMLInputElement).value)"
           type="number" step="any" min="0" class="input mt-1 text-xs" />
       </div>
@@ -75,6 +76,12 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { IntervalFormEntry } from './types'
 import type { BillingMode } from '@/api/admin/pricing'
+
+// IntervalRow.vue edits one labeled or context-based pricing interval.
+// Video rows edit resolution labels and per-second prices because their cost
+// uses the selected resolution's unit price and output seconds. The parent
+// validates aliases and amounts before saving. Empty amounts remain distinct
+// from explicit free prices throughout editing.
 
 const { t } = useI18n()
 

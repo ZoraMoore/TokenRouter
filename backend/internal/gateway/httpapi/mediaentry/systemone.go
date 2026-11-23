@@ -17,6 +17,7 @@ import (
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/systemone"
 	"github.com/TokenFlux/TokenRouter/internal/identity/httpapi/authctx"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/moderation"
 	"github.com/TokenFlux/TokenRouter/internal/ops"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/openai"
@@ -93,7 +94,7 @@ func (p *systemOneRun) Select(ctx context.Context, excluded map[int64]struct{}) 
 		return provider.ProviderSnapshot{}, err
 	}
 	value := gatewayprovider.ExecutionSnapshot(selection.Provider)
-	gatewayhttp.SetOpsSelectedProvider(p.c, value.ID, value.Platform)
+	gatewayhttp.SetOpsSelectedProvider(p.c, value)
 	return value, err
 }
 
@@ -110,6 +111,8 @@ func (p *systemOneRun) Acquire(_ context.Context) (func(), bool) {
 // model field; a typed failover error supplies retry metadata and the
 // provider's pool retry budget.
 func (p *systemOneRun) Forward(ctx context.Context) systemone.Outcome {
+	selected := telemetry.RequestProvider(p.c.Request.Context())
+	ctx = telemetry.WithRequestProvider(ctx, selected.ProviderID, selected.Header)
 	// Funds can change during a slot wait or earlier pool exchange; recheck
 	// each attempt with RPM skipped so retries share the initial admission count.
 	if failure := (mediaHTTPAdapter{p.h}).checkFunding(p.c, true); failure != nil {
@@ -164,7 +167,19 @@ func (p *systemOneRun) Report(ctx context.Context, outcome systemone.Outcome) {
 // its provider lease is still held, and the queued recorder uses the captured
 // values after release.
 func (p *systemOneRun) Complete(ctx context.Context, result upstream.AttemptResult) {
-	value := &forward.OpenAIResult{RequestID: result.RequestID, Model: p.input.Mapping.MappedModel, UpstreamModel: result.UpstreamModel, UpstreamResponseModel: result.UpstreamResponseModel, UpstreamHeaders: result.UpstreamHeaders, Usage: openai.ForwardUsage{InputTokens: result.Usage.InputTokens, OutputTokens: result.Usage.OutputTokens}, Duration: result.Duration}
+	value := &forward.OpenAIResult{
+		RequestAttempt:        result.RequestAttempt,
+		RequestID:             result.RequestID,
+		Model:                 p.input.Mapping.MappedModel,
+		UpstreamModel:         result.UpstreamModel,
+		UpstreamResponseModel: result.UpstreamResponseModel,
+		UpstreamHeaders:       result.UpstreamHeaders,
+		Usage: openai.ForwardUsage{
+			InputTokens:  result.Usage.InputTokens,
+			OutputTokens: result.Usage.OutputTokens,
+		},
+		Duration: result.Duration,
+	}
 	if value.Model == "" {
 		value.Model = p.input.Model
 	}
@@ -186,7 +201,15 @@ func (p *systemOneRun) Complete(ctx context.Context, result upstream.AttemptResu
 func (p *systemOneRun) MissingUsage(_ context.Context, result upstream.AttemptResult) {
 	value := p.selection.Provider.Record
 	p.log.Warn("systemone.usage_invalid", zap.Int64("provider_id", value.ID), zap.String("upstream_request_id", result.RequestID))
-	gatewayhttp.AppendOpsUpstreamError(p.c, ops.OpsUpstreamErrorEvent{Platform: provider.PlatformJev, ProviderID: value.ID, ProviderName: value.Name, UpstreamStatusCode: http.StatusOK, UpstreamRequestID: result.RequestID, Kind: "usage_invalid", Message: "SystemOne usage is missing or invalid; billing skipped"})
+	gatewayhttp.AppendOpsUpstreamError(p.c, ops.OpsUpstreamErrorEvent{
+		Platform:           provider.PlatformJev,
+		ProviderID:         value.ID,
+		ProviderName:       value.Name,
+		UpstreamStatusCode: http.StatusOK,
+		UpstreamRequestID:  result.RequestID,
+		Kind:               "usage_invalid",
+		Message:            "SystemOne usage is missing or invalid; billing skipped",
+	}, result.RequestAttempt)
 }
 
 // Switch records a permitted provider replacement for the current decision

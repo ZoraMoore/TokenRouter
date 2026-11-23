@@ -1,9 +1,14 @@
+// misc.ts provides Chinese labels for marketplace discovery and other console pages.
+// Marketplace protocol selectors and available-range explanations share these
+// translation keys so public visitors receive the same wording as authenticated
+// users inspecting model attributes.
+
 export default {
 marketplace: {
     title: '模型广场',
     subtitle: '按分组查看可用模型和价格',
     backHome: '返回首页',
-    actualPricingNote: '价格已按价格文件记录的基础价乘以分组倍率计算；生图独立倍率开启时，图片价格会改用生图倍率，单位为 {unitName}',
+    actualPricingNote: '价格按模型单价和分组倍率计算。单位：{unitName}',
     tokenPricing: 'Token 计费',
     contextIntervalPricing: '按上下文区间定价',
     pricingDetail: '完整定价信息',
@@ -13,6 +18,9 @@ marketplace: {
     pricingStandard: '标准',
     pricingFast: 'Fast',
     imagePricing: '图片计费',
+    videoPricing: '视频计费',
+    perSecond: '/ 秒',
+    defaultVideoPrice: '其他分辨率',
     perImage: '/ 张',
     searchPlaceholder: '搜索品牌、分组名称、模型 ID 或显示名称',
     allBrands: '全部品牌',
@@ -37,6 +45,9 @@ marketplace: {
     rateMultiplier: '分组倍率',
     rateMultiplierValue: '分组倍率{multiplier}',
     maxDiscountHint: '指相比官方 API 定价，通过本站调用该分组模型可获得的最高优惠',
+    allProtocols: '全部协议',
+    attributeVariant: '组合 {index}',
+    attributeRouteDifferences: '各路线属性有差异，上限显示已知最大值。',
     protocols: '协议',
     protocolNative: '原生支持',
     protocolNativeHint: '原生支持，每个上游都直接处理这个协议',

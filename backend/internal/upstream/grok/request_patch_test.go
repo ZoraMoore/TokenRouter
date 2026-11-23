@@ -71,10 +71,10 @@ func TestPatchGrokResponsesBodyPreservesGrok105StructuredFunctionOutputImages(t 
 	require.Equal(t, "data:image/png;base64,QUE=", gjson.GetBytes(patched, "input.2.content.1.image_url").String())
 }
 
-// TestPatchGrokResponsesBodyFlattensNamespaceTools combines a namespace function
-// with flat function and shell tools. Patching must retain three supported
-// tools, qualify the namespace function and its choice consistently, and apply
-// the selected upstream model.
+// TestPatchGrokResponsesBodyFlattensNamespaceTools combines a default-scope
+// function with flat function and shell tools. Patching keeps its declaration
+// and choice bare, records default-scope restoration, and applies the selected
+// upstream model while retaining all three supported tools.
 func TestPatchGrokResponsesBodyFlattensNamespaceTools(t *testing.T) {
 	t.Parallel()
 
@@ -89,7 +89,7 @@ func TestPatchGrokResponsesBodyFlattensNamespaceTools(t *testing.T) {
 		"tool_choice": {"type": "function", "namespace": "functions", "name": "inner"}
 	}`)
 
-	patched, _, err := (BodyCodec{NewID: uuid.NewString}).PatchGrokResponsesBodyWithClientTools(body, "grok-4.3")
+	patched, mapping, err := (BodyCodec{NewID: uuid.NewString}).PatchGrokResponsesBodyWithClientTools(body, "grok-4.3")
 	require.NoError(t, err)
 	require.True(t, json.Valid(patched))
 	require.Equal(t, "grok-4.3", gjson.GetBytes(patched, "model").String())
@@ -97,9 +97,10 @@ func TestPatchGrokResponsesBodyFlattensNamespaceTools(t *testing.T) {
 	require.False(t, gjson.GetBytes(patched, `tools.#(type=="namespace")`).Exists())
 	require.True(t, gjson.GetBytes(patched, `tools.#(type=="function")`).Exists())
 	require.True(t, gjson.GetBytes(patched, `tools.#(type=="shell")`).Exists())
-	require.Equal(t, "functions__inner", gjson.GetBytes(patched, "tools.0.name").String())
-	require.Equal(t, "functions__inner", gjson.GetBytes(patched, "tool_choice.name").String())
+	require.Equal(t, "inner", gjson.GetBytes(patched, "tools.0.name").String())
+	require.Equal(t, "inner", gjson.GetBytes(patched, "tool_choice.name").String())
 	require.False(t, gjson.GetBytes(patched, "tool_choice.namespace").Exists())
+	require.Equal(t, bridge.ResponsesNamespaceName{Name: "inner"}, mapping.NamespaceTools["inner"])
 }
 
 // TestSanitizeGrokResponsesToolsRemovesDeferredFlagsWithToolSearch supplies an
@@ -304,6 +305,21 @@ func TestPatchGrokResponsesBodyPromotesCodexAdditionalTools(t *testing.T) {
 	require.Equal(t, "system prompt", gjson.GetBytes(patched, "input.0.content.0.text").String())
 	require.Equal(t, "user", gjson.GetBytes(patched, "input.1.role").String())
 	require.Equal(t, "hello", gjson.GetBytes(patched, "input.1.content.0.text").String())
+}
+
+// TestPatchGrokResponsesBodyWithClientToolsReplaysUndeclaredHistory supplies
+// retained MCP history after its declaration disappears. Grok preparation keeps
+// the call and result paired without adding that historical tool to callable state.
+func TestPatchGrokResponsesBodyWithClientToolsReplaysUndeclaredHistory(t *testing.T) {
+	body := []byte(`{"model":"grok","input":[{"type":"function_call","namespace":"mcp__cua_proxy","name":"js","call_id":"old","arguments":"{}"},{"type":"function_call_output","call_id":"old","output":"ok"}],"tools":[{"type":"tool_search"}]}`)
+	patched, mapping, err := (BodyCodec{NewID: uuid.NewString}).PatchGrokResponsesBodyWithClientTools(body, "grok-4.6")
+	require.NoError(t, err)
+	require.Equal(t, "mcp__cua_proxy__js", gjson.GetBytes(patched, "input.0.name").String())
+	require.False(t, gjson.GetBytes(patched, "input.0.namespace").Exists())
+	require.Equal(t, "old", gjson.GetBytes(patched, "input.1.call_id").String())
+	require.Equal(t, int64(1), gjson.GetBytes(patched, "tools.#").Int())
+	require.True(t, mapping.ToolSearch)
+	require.NotContains(t, mapping.NamespaceTools, "mcp__cua_proxy__js")
 }
 
 // TestPatchGrokResponsesBodyWithClientToolsLowersCodexProtocol uses the shared

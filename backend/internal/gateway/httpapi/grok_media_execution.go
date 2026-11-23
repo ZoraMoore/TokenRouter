@@ -17,11 +17,13 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/gateway/modeltrace"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/ops"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/logredact"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	provideradapter "github.com/TokenFlux/TokenRouter/internal/provider/provider"
+	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/grok"
@@ -147,6 +149,11 @@ func (s *GrokExecutor) ForwardGrokMedia(
 		if err != nil {
 			return nil, err
 		}
+		if endpoint == grok.GrokMediaEndpointImagesGenerations || endpoint == grok.GrokMediaEndpointImagesEdits {
+			if err := routing.RequireImageOutput(resolved.Attributes); err != nil {
+				return nil, err
+			}
+		}
 		provider.Capabilities = &resolved
 		modeltrace.RegisterStage(ctx, upstreamModel)
 	}
@@ -254,7 +261,8 @@ func (s *GrokExecutor) ForwardGrokMedia(
 		}
 	}
 	return &forwardcore.OpenAIResult{
-		RequestID: result.RequestID,
+		RequestAttempt: result.RequestAttempt,
+		RequestID:      result.RequestID,
 
 		UpstreamHeaders: result.UpstreamHeaders,
 
@@ -298,14 +306,17 @@ func (s *GrokExecutor) ForwardGrokMedia(
 // distinguishes authenticated relay paths from signed vendor URLs. A completed
 // status can also supply video units even when this call was for download. The
 // returned result carries those observations; saved creation metadata and
-// settlement claiming remain in the media completion owner.
+// settlement claiming remain in the media completion owner. The status and
+// download exchanges retain separate dispatch references. Opening the download
+// completes status processing; the final return records the download outcome,
+// including body-read and downstream-write failures after successful headers.
 func (s *GrokExecutor) forwardGrokMediaVideoContent(
 	ctx context.Context,
 	c *gin.Context,
 	provider *gatewayprovider.ExecutionProvider,
 	token, requestID string,
 	startTime time.Time,
-) (*forwardcore.OpenAIResult, error) {
+) (result *forwardcore.OpenAIResult, failure error) {
 	statusURL, err := s.Routes.Media(provider, grok.GrokMediaEndpointVideoStatus, requestID)
 	if err != nil {
 		return nil, err
@@ -325,6 +336,8 @@ func (s *GrokExecutor) forwardGrokMediaVideoContent(
 	}
 	handled := false
 	var handledResult *forwardcore.OpenAIResult
+	var dispatch telemetry.RequestAttemptRef
+	defer func() { telemetry.ObserveRequestResult(ctx, dispatch, failure) }()
 	resource, err := mediaprovider.OpenVideoContent(upstreamCtx, mediaprovider.VideoContentOptions{
 		StatusURL: statusURL,
 		RequestID: requestID,
@@ -341,7 +354,12 @@ func (s *GrokExecutor) forwardGrokMediaVideoContent(
 			provideradapter.ApplyProviderHeaderOverrides(gatewayprovider.ExecutionProtocolRecord(provider), headers)
 		},
 		Do: func(req *http.Request) (*http.Response, error) {
-			return s.Transport.Do(req, proxyURL, provider.Record.ID, provider.Record.Concurrency)
+			// A second exchange starts only after status reading and URL validation
+			// succeed. Finish that status dispatch before observing the content response.
+			telemetry.ObserveRequestResult(ctx, dispatch, nil)
+			resp, err := s.Transport.Do(req, proxyURL, provider.Record.ID, provider.Record.Concurrency)
+			dispatch = telemetry.RequestAttemptFromResponse(resp)
+			return resp, err
 		},
 		ReadStatus: func(reader io.Reader) ([]byte, error) {
 			return ReadUpstreamResponseBody(reader, s.Output.Options.ReadLimit, c, OpenAIResponseTooLarge)
@@ -378,9 +396,10 @@ func (s *GrokExecutor) forwardGrokMediaVideoContent(
 	}
 	// Content download also observes completion: done with video.url yields billing units.
 	// The handler merges pending billing data and claims settlement as it does for status polling.
-	result := &forwardcore.OpenAIResult{
-		RequestID:  contentRequestID,
-		VideoState: gatewaymedia.GrokVideoRequestState(statusBody),
+	result = &forwardcore.OpenAIResult{
+		RequestAttempt: dispatch,
+		RequestID:      contentRequestID,
+		VideoState:     gatewaymedia.GrokVideoRequestState(statusBody),
 
 		UpstreamHeaders: contentResp.Header,
 
@@ -527,7 +546,16 @@ func (s *GrokExecutor) handleGrokMediaErrorResponse(
 			return gatewaymedia.GrokRetry{Retryable: retryable, PolicyRetryable: decision.RetryableOnSameProvider(gatewayprovider.ExecutionErrorPolicy(provider), resp.StatusCode), Delay: delay, Deadline: deadline, Maximum: maximum}
 		},
 		Observe: func(kind, message string) {
-			AppendOpsUpstreamError(c, ops.OpsUpstreamErrorEvent{Platform: provider.Record.Platform, ProviderID: provider.Record.ID, ProviderName: provider.Record.Name, UpstreamStatusCode: resp.StatusCode, UpstreamRequestID: requestIDHeader, Kind: kind, Message: message, Detail: upstreamDetail})
+			AppendOpsUpstreamError(c, ops.OpsUpstreamErrorEvent{
+				Platform:           provider.Record.Platform,
+				ProviderID:         provider.Record.ID,
+				ProviderName:       provider.Record.Name,
+				UpstreamStatusCode: resp.StatusCode,
+				UpstreamRequestID:  requestIDHeader,
+				Kind:               kind,
+				Message:            message,
+				Detail:             upstreamDetail,
+			}, telemetry.RequestAttemptFromResponse(resp))
 		},
 		Rewrite: func() (gatewaymedia.ErrorResponse, bool) {
 			status, typ, message, matched := ApplyErrorPassthroughRule(c, provider.Record.Platform, resp.StatusCode, body, http.StatusBadGateway, "upstream_error", "Upstream request failed")

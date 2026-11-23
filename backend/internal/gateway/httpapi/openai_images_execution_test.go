@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/base64"
@@ -17,7 +18,9 @@ import (
 	"net/http/httptest"
 	"net/textproto"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -30,6 +33,7 @@ import (
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	gatewaytestkit "github.com/TokenFlux/TokenRouter/internal/gateway/testkit"
 	"github.com/TokenFlux/TokenRouter/internal/infra/httpclient"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/moderation"
 	"github.com/TokenFlux/TokenRouter/internal/ops"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/openai"
@@ -72,6 +76,491 @@ type openAIImageTestSSEEvent struct {
 	// reconstruction to the native response reader under test.
 	Name string // captured SSE event label
 	Data string // captured final data line
+}
+
+// TestForwardImagesHeartbeatBeforeResponseHeaders blocks a real local TLS
+// upstream until the client receives a heartbeat. API-key and OAuth generation
+// and editing paths then deliver one image with its usage after headers arrive.
+func TestForwardImagesHeartbeatBeforeResponseHeaders(t *testing.T) {
+	for _, kind := range []string{capability.ProviderTypeAPIKey, capability.ProviderTypeOAuth} {
+		for _, operation := range []string{"generations", "edits"} {
+			t.Run(kind+"/"+operation, func(t *testing.T) {
+				endpoint := "/v1/images/" + operation
+				body := []byte(`{"model":"gpt-image-2","prompt":"draw jewelry","stream":true}`)
+				if operation == "edits" {
+					body = []byte(`{"model":"gpt-image-2","prompt":"edit jewelry","stream":true,"images":[{"image_url":"https://example.invalid/reference.png"}]}`)
+				}
+				parsed, err := media.ParseImageRequest(endpoint, "application/json", body, true)
+				require.NoError(t, err)
+				releaseHeaders := make(chan struct{})
+				var releaseOnce sync.Once
+				release := func() {
+					releaseOnce.Do(func() { close(releaseHeaders) })
+				}
+				upstreamEntered := make(chan struct{})
+				upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					close(upstreamEntered)
+					<-releaseHeaders
+					w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+					if kind == capability.ProviderTypeOAuth {
+						_, _ = io.WriteString(w, "data: {\"type\":\"response.completed\",\"response\":{\"output\":[{\"type\":\"image_generation_call\",\"result\":\"aW1hZ2U=\"}],\"usage\":{\"input_tokens\":5,\"output_tokens\":7}}}\n\n")
+						return
+					}
+					family := "image_generation"
+					if operation == "edits" {
+						family = "image_edit"
+					}
+					_, _ = fmt.Fprintf(w, "data: {\"type\":%q,\"b64_json\":\"aW1hZ2U=\",\"usage\":{\"input_tokens\":5,\"output_tokens\":7}}\n\n", family+".completed")
+				}))
+				transport := &auxiliaryHTTPRecorder{onRequest: func(req *http.Request) (*http.Response, error) {
+					local := req.Clone(req.Context())
+					local.URL.Scheme = "https"
+					local.URL.Host = upstream.Listener.Addr().String()
+					return upstream.Client().Do(local)
+				}}
+				svc := newImagesFixture(imagesFixtureInputs{transport: transport, ImageStreamKeepaliveInterval: 1})
+				provider := newOpenAIImagesAPIKeyProvider()
+				provider.Record.Type = kind
+				provider.Record.Credentials["access_token"] = "fixture-access-token"
+				var result *forwardcore.OpenAIResult
+				var forwardErr error
+				finished := make(chan struct{})
+				router := gin.New()
+				router.POST(endpoint, func(c *gin.Context) {
+					result, forwardErr = svc.ForwardImages(c.Request.Context(), c, provider, body, parsed, "")
+					close(finished)
+				})
+				downstream := httptest.NewServer(router)
+				// Release the paused upstream before closing either server, including
+				// assertion failures that leave the detached image request in progress.
+				t.Cleanup(func() {
+					release()
+					downstream.Close()
+					upstream.Close()
+				})
+				ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+				defer cancel()
+				req, err := http.NewRequestWithContext(ctx, http.MethodPost, downstream.URL+endpoint, bytes.NewReader(body))
+				require.NoError(t, err)
+				req.Header.Set("Content-Type", "application/json")
+				response, err := downstream.Client().Do(req)
+				require.NoError(t, err)
+				t.Cleanup(func() { require.NoError(t, response.Body.Close()) })
+				reader := bufio.NewReader(response.Body)
+				firstLine, err := reader.ReadString('\n')
+				require.NoError(t, err)
+				require.Equal(t, ": keepalive\n", firstLine)
+				select {
+				case <-upstreamEntered:
+				case <-ctx.Done():
+					t.Fatal("upstream did not enter its paused response-header handler")
+				}
+				release()
+				tail, err := io.ReadAll(reader)
+				require.NoError(t, err)
+				<-finished
+				require.NoError(t, forwardErr)
+				require.NotNil(t, result)
+				require.Equal(t, 1, result.ImageCount)
+				require.Equal(t, 5, result.Usage.InputTokens)
+				require.Equal(t, 7, result.Usage.OutputTokens)
+				require.Contains(t, string(tail), "aW1hZ2U=")
+				require.Len(t, transport.requests, 1)
+				require.Equal(t, http.StatusOK, response.StatusCode)
+			})
+		}
+	}
+}
+
+// TestForwardImagesJSONBodyKeepalive holds headers and then a partial JSON body
+// behind independent gates. Heartbeats flush throughout both waits, while
+// complete success/error bodies determine final framing and accounting once.
+func TestForwardImagesJSONBodyKeepalive(t *testing.T) {
+	for _, kind := range []string{capability.ProviderTypeAPIKey, capability.ProviderTypeOAuth} {
+		for _, interval := range []int{0, 1} {
+			for _, outcome := range []string{"success", "error", "http_error", "read_error", "too_large", "canceled"} {
+				t.Run(fmt.Sprintf("%s/interval_%d/%s", kind, interval, outcome), func(t *testing.T) {
+					synctest.Test(t, func(t *testing.T) {
+						body := []byte(`{"model":"gpt-image-2","prompt":"edit jewelry","stream":true,"n":3,"images":[{"image_url":"https://example.invalid/reference.png"}]}`)
+						rec := httptest.NewRecorder()
+						c, _ := gin.CreateTestContext(rec)
+						ctx, cancel := context.WithCancel(t.Context())
+						defer cancel()
+						c.Request = httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/images/edits", bytes.NewReader(body))
+						c.Request.Header.Set("Content-Type", "application/json")
+						parsed, err := media.ParseImageRequest(c.Request.URL.Path, "application/json", body, true)
+						require.NoError(t, err)
+						reader, writer := io.Pipe()
+						releaseHeaders := make(chan struct{})
+						var releaseOnce sync.Once
+						// Failed assertions still release both upstream gates so detached work
+						// can finish and stop its heartbeat before the test bubble exits.
+						defer func() {
+							releaseOnce.Do(func() { close(releaseHeaders) })
+							_ = writer.Close()
+							_ = reader.Close()
+						}()
+						transport := &auxiliaryHTTPRecorder{onRequest: func(*http.Request) (*http.Response, error) {
+							<-releaseHeaders
+							status := http.StatusOK
+							if outcome == "http_error" {
+								status = http.StatusUnavailableForLegalReasons
+							}
+							return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: reader}, nil
+						}}
+						svc := newImagesFixture(imagesFixtureInputs{transport: transport, ImageStreamKeepaliveInterval: interval})
+						if outcome == "too_large" {
+							// Keep the first fragment below the bound so overflow occurs only
+							// after the reader has waited through another heartbeat interval.
+							svc.Output.Options.ReadLimit = 128
+						}
+						provider := newOpenAIImagesAPIKeyProvider()
+						provider.Record.Type = kind
+						provider.Record.Credentials["access_token"] = "fixture-access-token"
+						var result *forwardcore.OpenAIResult
+						var forwardErr error
+						finished := make(chan struct{})
+						// Snapshots share the heartbeat mutex so both earlier and later ticks
+						// are ordered with recorder reads, including across pipe-gate releases.
+						snapshot := func() (string, bool) {
+							value, _ := c.Get(openAICompactSSEKeepaliveKey)
+							if keepalive, ok := value.(*openAICompactSSEKeepalive); ok && keepalive != nil {
+								keepalive.mu.Lock()
+								defer keepalive.mu.Unlock()
+							}
+							return rec.Body.String(), rec.Flushed
+						}
+						go func() {
+							result, forwardErr = svc.ForwardImages(ctx, c, provider, body, parsed, "")
+							close(finished)
+						}()
+						// Advance beyond a heartbeat interval while headers remain blocked.
+						// Quiescence lets the timer reach its waiting state before inspection.
+						time.Sleep(2 * time.Second)
+						synctest.Wait()
+						headerBody, flushed := snapshot()
+						headerBytes := len(headerBody)
+						if interval > 0 {
+							require.Positive(t, headerBytes)
+							require.True(t, flushed)
+						} else {
+							require.Zero(t, headerBytes)
+						}
+						releaseOnce.Do(func() { close(releaseHeaders) })
+						responseBody := `{"created":1710000000,"data":[{"url":"https://example.invalid/a.png","size":"512x512"},{"b64_json":"second","size":"1024x1024"}],"usage":{"input_tokens":3,"output_tokens":4}}`
+						if outcome == "error" || outcome == "http_error" {
+							responseBody = `{"error":{"type":"invalid_request_error","code":"content_policy_violation","param":"prompt","message":"fixture policy"}}`
+						}
+						_, err = io.WriteString(writer, responseBody[:len(responseBody)/2])
+						require.NoError(t, err)
+						// Leave JSON incomplete for another timer period, proving raw image
+						// data cannot reach the client before the whole document is validated.
+						time.Sleep(2 * time.Second)
+						synctest.Wait()
+						partialBody, _ := snapshot()
+						if interval > 0 {
+							require.Greater(t, len(partialBody), headerBytes)
+						} else {
+							require.Empty(t, partialBody)
+						}
+						require.NotContains(t, partialBody, "completed")
+						if outcome == "canceled" {
+							cancel()
+							synctest.Wait()
+							beforeCancel, _ := snapshot()
+							time.Sleep(3 * time.Second)
+							synctest.Wait()
+							afterCancel, _ := snapshot()
+							require.Equal(t, beforeCancel, afterCancel, "cancellation stops waiting heartbeats while JSON still drains")
+						}
+						if outcome == "read_error" {
+							require.NoError(t, writer.CloseWithError(errors.New("fixture truncated JSON body")))
+						} else {
+							_, err = io.WriteString(writer, responseBody[len(responseBody)/2:])
+							if outcome == "too_large" {
+								require.ErrorIs(t, err, io.ErrClosedPipe)
+							} else {
+								require.NoError(t, err)
+							}
+							require.NoError(t, writer.Close())
+						}
+						<-finished
+						synctest.Wait()
+						require.Len(t, transport.requests, 1)
+						if outcome == "success" || outcome == "canceled" {
+							require.NoError(t, forwardErr)
+							require.Equal(t, 2, result.ImageCount)
+							require.Equal(t, 3, result.Usage.InputTokens)
+							require.Equal(t, 4, result.Usage.OutputTokens)
+							require.Equal(t, []string{"512x512", "1024x1024"}, result.ImageOutputSizes)
+							require.Equal(t, 2, strings.Count(rec.Body.String(), "event: image_edit.completed\n"))
+							require.Equal(t, 1, strings.Count(rec.Body.String(), `"usage":`))
+						} else {
+							require.Error(t, forwardErr)
+							require.Nil(t, result)
+							require.NotContains(t, rec.Body.String(), ".completed")
+							if interval > 0 {
+								require.Equal(t, 1, strings.Count(rec.Body.String(), "event: error\n"))
+							} else {
+								require.GreaterOrEqual(t, rec.Code, http.StatusBadRequest)
+								require.True(t, gjson.Get(rec.Body.String(), "error").Exists())
+							}
+						}
+						size := rec.Body.Len()
+						time.Sleep(3 * time.Second)
+						synctest.Wait()
+						require.Equal(t, size, rec.Body.Len())
+					})
+				})
+			}
+		}
+	}
+}
+
+// TestForwardImagesHeaderErrorsPreserveFraming delays policy, protocol and
+// transport failures before response headers. Fast failures keep HTTP errors;
+// delayed failures deliver one SSE error without retaining a billable image.
+func TestForwardImagesHeaderErrorsPreserveFraming(t *testing.T) {
+	for _, kind := range []string{capability.ProviderTypeAPIKey, capability.ProviderTypeOAuth} {
+		for _, delayed := range []bool{false, true} {
+			for _, failure := range []string{"policy", "protocol", "network"} {
+				t.Run(fmt.Sprintf("%s/delayed=%t/%s", kind, delayed, failure), func(t *testing.T) {
+					synctest.Test(t, func(t *testing.T) {
+						body := []byte(`{"model":"gpt-image-2","prompt":"draw jewelry","stream":true}`)
+						rec := httptest.NewRecorder()
+						c, _ := gin.CreateTestContext(rec)
+						c.Request = httptest.NewRequest(http.MethodPost, "/v1/images/generations", bytes.NewReader(body))
+						c.Request.Header.Set("Content-Type", "application/json")
+						parsed, err := media.ParseImageRequest(c.Request.URL.Path, "application/json", body, true)
+						require.NoError(t, err)
+						status := http.StatusBadGateway
+						if failure == "policy" {
+							status = http.StatusUnavailableForLegalReasons
+						}
+						transport := &auxiliaryHTTPRecorder{onRequest: func(*http.Request) (*http.Response, error) {
+							if delayed {
+								time.Sleep(2 * time.Second)
+							}
+							if failure == "network" {
+								return nil, errors.New("fixture connection failed")
+							}
+							responseStatus := status
+							responseBody := `{"error":{"type":"bad_response_status_code","code":"policy_rejected","param":"prompt","message":"policy rejected"}}`
+							if failure == "protocol" {
+								responseStatus = http.StatusOK
+								responseBody = `{"data":{"b64_json":"must-not-be-delivered"}}`
+							}
+							return &http.Response{StatusCode: responseStatus, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(responseBody))}, nil
+						}}
+						svc := newImagesFixture(imagesFixtureInputs{transport: transport, ImageStreamKeepaliveInterval: 1})
+						provider := newOpenAIImagesAPIKeyProvider()
+						provider.Record.Type = kind
+						provider.Record.Credentials["access_token"] = "fixture-access-token"
+						result, err := svc.ForwardImages(c.Request.Context(), c, provider, body, parsed, "")
+						require.Error(t, err)
+						require.Nil(t, result)
+						if failure == "network" {
+							require.True(t, DefaultOpenAIErrorOutput().EnsureResponse(c, false, err))
+						} else {
+							var imageErr *upstreamopenai.OpenAIImagesUpstreamError
+							require.ErrorAs(t, err, &imageErr)
+							var retry *forwardcore.UpstreamFailoverError
+							require.False(t, errors.As(err, &retry))
+						}
+						if delayed {
+							require.Equal(t, http.StatusOK, rec.Code)
+							require.Contains(t, rec.Body.String(), ": keepalive\n\n")
+							require.Equal(t, 1, strings.Count(rec.Body.String(), "event: error\n"))
+							streamErr, ok := GetOpsStreamError(c)
+							require.True(t, ok)
+							require.Equal(t, status, streamErr.IntendedStatus)
+							if failure != "network" {
+								upstreamStatus := http.StatusOK
+								if failure == "policy" {
+									upstreamStatus = status
+								}
+								require.Equal(t, upstreamStatus, streamErr.UpstreamStatus)
+								require.True(t, streamErr.CountTowardsSLA)
+							}
+						} else {
+							require.Equal(t, status, rec.Code)
+							require.NotContains(t, rec.Body.String(), "event:")
+						}
+						if failure == "policy" {
+							require.Contains(t, rec.Body.String(), `"param":"prompt"`)
+							require.Contains(t, rec.Body.String(), `"code":"policy_rejected"`)
+						}
+						require.NotContains(t, rec.Body.String(), "must-not-be-delivered")
+						require.Len(t, transport.requests, 1)
+						size := rec.Body.Len()
+						time.Sleep(3 * time.Second)
+						synctest.Wait()
+						require.Equal(t, size, rec.Body.Len())
+					})
+				})
+			}
+		}
+	}
+}
+
+// TestForwardImagesAdmissionHeartbeatPreservesErrorFraming writes an admission
+// heartbeat before forwarding begins. Policy and protocol failures still deliver
+// exactly one SSE error, and queue comments remain excluded from image output.
+func TestForwardImagesAdmissionHeartbeatPreservesErrorFraming(t *testing.T) {
+	for _, oauth := range []bool{false, true} {
+		for _, failure := range []string{"policy", "protocol"} {
+			t.Run(fmt.Sprintf("oauth_%t/%s", oauth, failure), func(t *testing.T) {
+				body := []byte(`{"model":"gpt-image-2","prompt":"draw jewelry","stream":true}`)
+				rec := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(rec)
+				c.Request = httptest.NewRequest(http.MethodPost, "/v1/images/generations", bytes.NewReader(body))
+				parsed, err := media.ParseImageRequest(c.Request.URL.Path, "application/json", body, true)
+				require.NoError(t, err)
+				started := false
+				observer := WaitObserver(c, SSEPingFormatComment, time.Second, true, &started, true)
+				require.NoError(t, observer.Begin())
+				require.NoError(t, observer.Heartbeat())
+				before := OpenAIImagesAdjustedWrittenSize(c)
+				status := http.StatusOK
+				responseBody := `{"data":{"b64_json":"must-not-be-delivered"}}`
+				if failure == "policy" {
+					status = http.StatusUnavailableForLegalReasons
+					responseBody = `{"error":{"type":"invalid_request_error","code":"policy_rejected","param":"prompt","message":"fixture policy"}}`
+				}
+				transport := &auxiliaryHTTPRecorder{resp: &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(responseBody))}}
+				svc := newImagesFixture(imagesFixtureInputs{transport: transport, ImageStreamKeepaliveInterval: 10})
+				provider := newOpenAIImagesAPIKeyProvider()
+				if oauth {
+					provider.Record.Type = capability.ProviderTypeOAuth
+					provider.Record.Credentials["access_token"] = "fixture-access-token"
+				}
+				result, err := svc.ForwardImages(c.Request.Context(), c, provider, body, parsed, "")
+				require.Nil(t, result)
+				var imageErr *upstreamopenai.OpenAIImagesUpstreamError
+				require.ErrorAs(t, err, &imageErr)
+				require.Equal(t, http.StatusOK, rec.Code)
+				require.Equal(t, "text/event-stream", rec.Header().Get("Content-Type"))
+				require.Equal(t, 1, strings.Count(rec.Body.String(), "event: error\n"))
+				require.Equal(t, -1, before)
+				require.NotContains(t, rec.Body.String(), "must-not-be-delivered")
+				require.Len(t, transport.requests, 1)
+				require.False(t, DefaultOpenAIErrorOutput().EnsureResponse(c, started, err))
+			})
+		}
+	}
+}
+
+// TestForwardImagesFastResponseAndDisabledKeepalive completes streamed images
+// before any header-wait heartbeat. Both disabled and enabled settings deliver
+// the image without committing a comment or leaving a later timer write.
+func TestForwardImagesFastResponseAndDisabledKeepalive(t *testing.T) {
+	for _, interval := range []int{0, 10} {
+		t.Run(fmt.Sprint(interval), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				body := []byte(`{"model":"gpt-image-2","prompt":"draw jewelry","stream":true}`)
+				rec := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(rec)
+				c.Request = httptest.NewRequest(http.MethodPost, "/v1/images/generations", bytes.NewReader(body))
+				c.Request.Header.Set("Content-Type", "application/json")
+				parsed, err := media.ParseImageRequest(c.Request.URL.Path, "application/json", body, true)
+				require.NoError(t, err)
+				transport := &auxiliaryHTTPRecorder{resp: &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("data: {\"type\":\"image_generation.completed\",\"b64_json\":\"image\"}\n\n"))}}
+				svc := newImagesFixture(imagesFixtureInputs{transport: transport, ImageStreamKeepaliveInterval: interval})
+				result, err := svc.ForwardImages(c.Request.Context(), c, newOpenAIImagesAPIKeyProvider(), body, parsed, "")
+				require.NoError(t, err)
+				require.Equal(t, 1, result.ImageCount)
+				require.NotContains(t, rec.Body.String(), ": keepalive")
+				size := rec.Body.Len()
+				time.Sleep(20 * time.Second)
+				synctest.Wait()
+				require.Equal(t, size, rec.Body.Len())
+			})
+		})
+	}
+}
+
+// TestForwardImagesHeartbeatOnlyRetryKeepsOutputUnstarted returns a retryable
+// OAuth failure after body heartbeats, optionally preceded by admission or
+// header heartbeats. The next attempt retains SSE framing for a completed image or one
+// terminal policy/protocol error, including when its headers arrive immediately.
+func TestForwardImagesHeartbeatOnlyRetryKeepsOutputUnstarted(t *testing.T) {
+	for _, heartbeat := range []string{"body", "headers", "admission"} {
+		for _, terminal := range []string{"success", "policy", "protocol"} {
+			t.Run(fmt.Sprintf("%s/%s", heartbeat, terminal), func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					body := []byte(`{"model":"gpt-image-2","prompt":"draw jewelry","stream":true}`)
+					rec := httptest.NewRecorder()
+					c, _ := gin.CreateTestContext(rec)
+					c.Request = httptest.NewRequest(http.MethodPost, "/v1/images/generations", bytes.NewReader(body))
+					c.Request.Header.Set("Content-Type", "application/json")
+					parsed, err := media.ParseImageRequest(c.Request.URL.Path, "application/json", body, true)
+					require.NoError(t, err)
+					if heartbeat == "admission" {
+						started := false
+						observer := WaitObserver(c, SSEPingFormatComment, time.Second, true, &started, true)
+						require.NoError(t, observer.Begin())
+						require.NoError(t, observer.Heartbeat())
+					}
+					transport := &auxiliaryHTTPRecorder{}
+					transport.onRequest = func(*http.Request) (*http.Response, error) {
+						if len(transport.requests) == 1 {
+							if heartbeat == "headers" {
+								time.Sleep(2 * time.Second)
+							}
+							reader, writer := io.Pipe()
+							// Delay the error body after headers so the response reader contributes
+							// its own comments even when the headers arrive before any waiting beat.
+							go func() {
+								time.Sleep(2 * time.Second)
+								_, _ = io.WriteString(writer, "data: {\"type\":\"error\",\"error\":{\"type\":\"server_error\",\"code\":\"server_error\",\"message\":\"fixture busy\"}}\n\n")
+								_ = writer.Close()
+							}()
+							return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: reader}, nil
+						}
+						if terminal == "policy" {
+							return &http.Response{StatusCode: http.StatusUnavailableForLegalReasons, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"error":{"type":"invalid_request_error","code":"policy_rejected","param":"prompt","message":"fixture policy"}}`))}, nil
+						}
+						if terminal == "protocol" {
+							return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"data":{"b64_json":"must-not-be-delivered"}}`))}, nil
+						}
+						return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("data: {\"type\":\"response.completed\",\"response\":{\"output\":[{\"type\":\"image_generation_call\",\"result\":\"final-image\"}]}}\n\n"))}, nil
+					}
+					svc := newImagesFixture(imagesFixtureInputs{transport: transport, ImageStreamKeepaliveInterval: 1})
+					provider := newOpenAIImagesAPIKeyProvider()
+					provider.Record.Type = capability.ProviderTypeOAuth
+					provider.Record.Credentials["access_token"] = "fixture-access-token"
+					result, err := svc.ForwardImages(c.Request.Context(), c, provider, body, parsed, "")
+					require.Nil(t, result)
+					var retry *forwardcore.UpstreamFailoverError
+					require.ErrorAs(t, err, &retry)
+					require.Equal(t, -1, OpenAIImagesAdjustedWrittenSize(c))
+					require.NotContains(t, rec.Body.String(), "event: error")
+					if heartbeat == "headers" {
+						require.Contains(t, rec.Body.String(), ": keepalive")
+					}
+					require.Contains(t, rec.Body.String(), ":\n\n")
+					result, err = svc.ForwardImages(c.Request.Context(), c, provider, body, parsed, "")
+					if terminal == "success" {
+						require.NoError(t, err)
+						require.Equal(t, 1, result.ImageCount)
+						require.Contains(t, rec.Body.String(), "final-image")
+					} else {
+						require.Nil(t, result)
+						var imageErr *upstreamopenai.OpenAIImagesUpstreamError
+						require.ErrorAs(t, err, &imageErr)
+						require.Equal(t, 1, strings.Count(rec.Body.String(), "event: error\n"))
+						require.Contains(t, rec.Body.String(), "data: {\"error\":")
+						require.NotContains(t, rec.Body.String(), "must-not-be-delivered")
+						require.False(t, DefaultOpenAIErrorOutput().EnsureResponse(c, false, err))
+					}
+					require.Len(t, transport.requests, 2)
+					require.Equal(t, http.StatusOK, rec.Code)
+					require.Equal(t, "text/event-stream", rec.Header().Get("Content-Type"))
+					require.NotContains(t, rec.Body.String(), "fixture busy")
+				})
+			})
+		}
+	}
 }
 
 // TestOpenAIImagesJSONKeepalive_HeartbeatBeforeForwardStillFailsOver commits
@@ -1036,11 +1525,10 @@ func TestOpenAIGatewayServiceParseOpenAIImagesRequest_ExplicitSizeRequiresNative
 	require.Equal(t, providerimages.OpenAIImagesCapabilityNative, parsed.RequiredCapability)
 }
 
-// TestOpenAIGatewayServiceParseOpenAIImagesRequest_RejectsNonImageModel
-// parses a text-model request with image validation enabled. The parser
-// returns no request and includes the rejected model in its tested
-// image-family error.
-func TestOpenAIGatewayServiceParseOpenAIImagesRequest_RejectsNonImageModel(t *testing.T) {
+// TestOpenAIGatewayServiceParseOpenAIImagesRequest_DefersCapabilityValidation
+// parses a text-named request before provider selection. Parsing retains the
+// supplied identity so the final-route attribute gate can validate its output.
+func TestOpenAIGatewayServiceParseOpenAIImagesRequest_DefersCapabilityValidation(t *testing.T) {
 	body := []byte(`{"model":"gpt-5.4","prompt":"draw a cat"}`)
 
 	req := httptest.NewRequest(http.MethodPost, "/v1/images/generations", bytes.NewReader(body))
@@ -1050,14 +1538,14 @@ func TestOpenAIGatewayServiceParseOpenAIImagesRequest_RejectsNonImageModel(t *te
 	c.Request = req
 
 	parsed, err := media.ParseImageRequest(c.Request.URL.Path, c.GetHeader("Content-Type"), body, true)
-	require.Nil(t, parsed)
-	require.ErrorContains(t, err, `images endpoint requires an image model, got "gpt-5.4"`)
+	require.NotNil(t, parsed)
+	require.NoError(t, err)
 }
 
 // TestOpenAIGatewayServiceParseOpenAIImagesRequestForRouting parses an
-// unresolved image alias before group routing validation. A valid mapped
-// image model updates capability, while a mapped text model returns the
-// tested family error.
+// unresolved image alias before provider selection. Nonempty mapped names
+// retain their identity and request-shape capability; the selected provider's
+// attribute pass separately validates image output before transport.
 func TestOpenAIGatewayServiceParseOpenAIImagesRequestForRouting(t *testing.T) {
 	body := []byte(`{"model":"draw-alias","prompt":"draw a cat"}`)
 	req := httptest.NewRequest(http.MethodPost, "/v1/images/generations", bytes.NewReader(body))
@@ -1072,7 +1560,7 @@ func TestOpenAIGatewayServiceParseOpenAIImagesRequestForRouting(t *testing.T) {
 	require.Equal(t, "draw-alias", parsed.Model)
 	require.NoError(t, parsed.ValidateRoutingModel("gpt-image-1"))
 	require.Equal(t, providerimages.OpenAIImagesCapabilityNative, parsed.RequiredCapability)
-	require.ErrorContains(t, parsed.ValidateRoutingModel("gpt-5.4"), `images endpoint requires an image model, got "gpt-5.4"`)
+	require.NoError(t, parsed.ValidateRoutingModel("gpt-5.4"))
 }
 
 // TestOpenAIGatewayServiceParseOpenAIImagesRequest_AllowsGrokImageModels
@@ -1711,11 +2199,10 @@ func TestOpenAIGatewayServiceForwardImages_APIKeyAccessStateUsesTypedFailover(t 
 	require.False(t, c.Writer.Written())
 }
 
-// TestOpenAIGatewayServiceForwardImages_APIKeyStreamJSONResponseBillsImage
-// requests streaming but receives ordinary JSON image data. The result
-// retains streaming intent, observed image and token usage, while the client
-// gets the supplied image document.
-func TestOpenAIGatewayServiceForwardImages_APIKeyStreamJSONResponseBillsImage(t *testing.T) {
+// TestOpenAIGatewayServiceForwardImages_APIKeyStreamConvertsJSON requests
+// streaming but receives ordinary JSON image data. One completion event carries
+// the image and usage, while accounting retains the original JSON observation.
+func TestOpenAIGatewayServiceForwardImages_APIKeyStreamConvertsJSON(t *testing.T) {
 	body := []byte(`{"model":"gpt-image-2","prompt":"draw a cat","stream":true,"response_format":"b64_json"}`)
 
 	req := httptest.NewRequest(http.MethodPost, "/v1/images/generations", bytes.NewReader(body))
@@ -1753,13 +2240,15 @@ func TestOpenAIGatewayServiceForwardImages_APIKeyStreamJSONResponseBillsImage(t 
 	result, err := svc.ForwardImages(context.Background(), c, provider, body, parsed, "")
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.True(t, result.Stream)
 	require.Equal(t, 1, result.ImageCount)
 	require.Equal(t, 12, result.Usage.InputTokens)
 	require.Equal(t, 21, result.Usage.OutputTokens)
 	require.Equal(t, 9, result.Usage.ImageOutputTokens)
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.Equal(t, "aGVsbG8=", gjson.Get(rec.Body.String(), "data.0.b64_json").String())
+	require.Equal(t, "text/event-stream", rec.Header().Get("Content-Type"))
+	require.Equal(t, 1, strings.Count(rec.Body.String(), "event: image_generation.completed\n"))
+	require.Contains(t, rec.Body.String(), `"b64_json":"aGVsbG8="`)
+	require.Contains(t, rec.Body.String(), `"revised_prompt":"draw a cat"`)
 }
 
 // TestOpenAIGatewayServiceForwardImages_APIKeyStreamRawJSONEventStreamFallbackBillsImage
@@ -2745,4 +3234,93 @@ func TestDetachUpstreamContextSemantics(t *testing.T) {
 		defer release()
 		require.NoError(t, detached.Err())
 	})
+}
+
+// TestImageBackfillFinishesObservedAttempts exercises a successful image
+// generation followed by its optional CDN download. Completion must not leave
+// an unfinished provider attempt after all upstream work and image delivery finish.
+func TestImageBackfillFinishesObservedAttempts(t *testing.T) {
+	var saved telemetry.RequestRecord
+	ctx := context.WithValue(t.Context(), telemetry.RequestID, "local")
+	ctx = telemetry.WithRequestCapture(ctx, telemetry.RequestRecord{RequestID: "local", StartedAt: time.Now()}, func(r telemetry.RequestRecord) { saved = r })
+	ctx = telemetry.WithRequestProvider(ctx, 7, "")
+	body := []byte(`{"model":"gpt-image-2","prompt":"draw a cat","size":"1024x1024"}`)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/images/generations", bytes.NewReader(body)).WithContext(ctx)
+	c.Request.Header.Set("Content-Type", "application/json")
+	c.Set("api_key", &apikey.APIKey{ID: 42})
+	svc := newImagesFixture(imagesFixtureInputs{})
+	parsed, err := media.ParseImageRequest(c.Request.URL.Path, c.GetHeader("Content-Type"), body, true)
+	require.NoError(t, err)
+	svc.Requests.Transport = &diagnosticHTTPTransport{pool: httpclient.NewUpstreamPool(), responses: []*http.Response{
+		{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}, "X-Request-Id": {"generation-id"}}, Body: io.NopCloser(strings.NewReader(`{"data":[{"url":"https://cdn.example.com/cat.png"}],"usage":{"input_tokens":10,"output_tokens":20}}`))},
+		b64BackfillImageResponse(http.StatusOK, "image/png", b64BackfillPNGBytes),
+	}}
+	target := b64BackfillProvider(true)
+	result, err := svc.ForwardImages(ctx, c, target, body, parsed, "")
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	gatewayprovider.CaptureOpenAI(ctx, &gatewayprovider.OpenAICapture{Result: result, Provider: target.View()})
+	t.Logf("attempts: %+v", saved.Attempts)
+	require.Len(t, saved.Attempts, 1)
+	for _, attempt := range saved.Attempts {
+		require.NotEqual(t, "running", attempt.Outcome, "completed request contains an unfinished HTTP exchange")
+	}
+}
+
+// TestBodyFailureFinishesMediaAttempt reads an API-key image response that
+// fails after successful headers. The failed exchange must retain its selected
+// identifier and a terminal outcome when forwarding returns no completion result.
+func TestBodyFailureFinishesMediaAttempt(t *testing.T) {
+	var saved telemetry.RequestRecord
+	ctx := context.WithValue(t.Context(), telemetry.RequestID, "request")
+	ctx = telemetry.WithRequestCapture(ctx, telemetry.RequestRecord{RequestID: "request", StartedAt: time.Now()}, func(r telemetry.RequestRecord) { saved = r })
+	ctx = telemetry.WithRequestProvider(ctx, 7, "")
+	body := []byte(`{"model":"gpt-image-2","prompt":"test"}`)
+	c, _ := newOpenAIImagesTestContext(t, body)
+	c.Request = c.Request.WithContext(ctx)
+	parsed, err := media.ParseImageRequest(c.Request.URL.Path, c.GetHeader("Content-Type"), body, true)
+	require.NoError(t, err)
+	transport := &diagnosticHTTPTransport{pool: httpclient.NewUpstreamPool(), responses: []*http.Response{{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}, "X-Request-Id": {"known"}}, Body: &openAIImagesReadErrorBody{err: io.ErrUnexpectedEOF}}}}
+	svc := newOpenAIImagesTestService(transport)
+	target := newOpenAIImagesAPIKeyProvider()
+	target.Record.ID = 7
+	result, err := svc.ForwardImages(ctx, c, target, body, parsed, "")
+	require.Error(t, err)
+	require.Nil(t, result)
+	require.Len(t, saved.Attempts, 1)
+	require.Equal(t, "known", saved.Attempts[0].RequestID)
+	t.Logf("failure=%v attempt=%+v", err, saved.Attempts[0])
+	require.Equal(t, "failed", saved.Attempts[0].Outcome)
+}
+
+// TestImagesRejectUnknownCapabilityBeforeTransport attempts API-key image
+// execution with an unknown target and a known text target. Both failures must
+// remain local and prevent the transport from receiving any upstream request.
+func TestImagesRejectUnknownCapabilityBeforeTransport(t *testing.T) {
+	for _, tc := range []struct {
+		model  string // selected complete model identity
+		reason string // expected local capability failure
+	}{{"gpt-image-private-unknown", "MODEL_CAPABILITY_UNKNOWN"}, {"gpt-4o", "MODEL_CAPABILITY_UNSUPPORTED"}} {
+		t.Run(tc.model, func(t *testing.T) {
+			transport := &auxiliaryHTTPRecorder{onRequest: func(*http.Request) (*http.Response, error) {
+				t.Fatal("capability rejection reached upstream transport")
+				return nil, errors.New("unexpected transport")
+			}}
+			svc := newImagesFixture(imagesFixtureInputs{transport: transport})
+			body := []byte(fmt.Sprintf(`{"model":%q,"prompt":"draw"}`, tc.model))
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/images/generations", bytes.NewReader(body))
+			parsed, err := media.ParseImageRequest(c.Request.URL.Path, "application/json", body, false)
+			require.NoError(t, err)
+			provider := &gatewayprovider.ExecutionProvider{Record: providerimages.Record{Platform: "openai", Type: "apikey", Credentials: map[string]any{"api_key": "fixture"}}}
+			_, err = svc.ForwardImages(context.Background(), c, provider, body, parsed, tc.model)
+			require.ErrorContains(t, err, tc.reason)
+			require.Empty(t, transport.requests)
+			require.True(t, WriteOpenAIModelAttributeError(c, err, false))
+			require.Equal(t, http.StatusBadRequest, recorder.Code)
+			require.Equal(t, tc.reason, gjson.GetBytes(recorder.Body.Bytes(), "error.code").String())
+		})
+	}
 }

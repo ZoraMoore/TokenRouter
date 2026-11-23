@@ -1,9 +1,14 @@
+// misc.ts provides English labels for marketplace discovery and other console pages.
+// Marketplace protocol selectors and available-range explanations share these
+// translation keys so public visitors receive the same wording as authenticated
+// users inspecting model attributes.
+
 export default {
 marketplace: {
     title: 'Model Marketplace',
     subtitle: 'Browse models and pricing by group',
     backHome: 'Back Home',
-    actualPricingNote: 'Prices are calculated from pricing file base rates multiplied by the group multiplier. When independent image pricing is enabled, image prices use the image multiplier instead. Unit: {unitName}',
+    actualPricingNote: 'Prices use the configured model rates and group multiplier. Unit: {unitName}',
     tokenPricing: 'Token Pricing',
     contextIntervalPricing: 'Context Interval Pricing',
     pricingDetail: 'Full Pricing Details',
@@ -13,6 +18,9 @@ marketplace: {
     pricingStandard: 'Standard',
     pricingFast: 'Fast',
     imagePricing: 'Image Pricing',
+    videoPricing: 'Video Pricing',
+    perSecond: '/ second',
+    defaultVideoPrice: 'Other resolutions',
     perImage: '/ image',
     searchPlaceholder: 'Search brands, groups, model IDs, or display names',
     allBrands: 'All Brands',
@@ -37,6 +45,9 @@ marketplace: {
     rateMultiplier: 'Group Multiplier',
     rateMultiplierValue: 'Group Multiplier {multiplier}',
     maxDiscountHint: 'The maximum discount versus official API pricing when calling this group via this site',
+    allProtocols: 'All protocols',
+    attributeVariant: 'Combination {index}',
+    attributeRouteDifferences: 'Available attributes vary by route; limits show the largest known values.',
     protocols: 'Protocols',
     protocolNative: 'Native',
     protocolNativeHint: 'Native: every upstream handles this protocol directly',
