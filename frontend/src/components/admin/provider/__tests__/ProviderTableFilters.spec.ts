@@ -9,8 +9,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -24,7 +24,7 @@ const SelectStub = {
         {{ option.label }}
       </span>
     </div>
-  `
+  `,
 }
 
 function group(overrides: Partial<AdminGroup>): AdminGroup {
@@ -50,7 +50,7 @@ function group(overrides: Partial<AdminGroup>): AdminGroup {
     model_routing_enabled: false,
     mcp_xml_inject: false,
     sort_order: 0,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -64,29 +64,34 @@ describe('ProviderTableFilters', () => {
           type: '',
           status: '',
           privacy_mode: '',
-          group: ''
+          group: '',
         },
         groups: [
           group({ id: 10, name: 'Active Pool', status: 'active' }),
-          group({ id: 11, name: 'Disabled Pool', status: 'inactive' })
-        ]
+          group({ id: 11, name: 'Disabled Pool', status: 'inactive' }),
+        ],
       },
       global: {
         stubs: {
           Select: SelectStub,
-          SearchInput: true
-        }
-      }
+          SearchInput: true,
+        },
+      },
     })
 
     await wrapper.get('button[aria-label="common.filter"]').trigger('click')
 
     const selectComponents = wrapper.findAllComponents(SelectStub)
-    const groupOptions = selectComponents.at(4)?.props('options') as Array<{ value: string; label: string }>
+    const groupOptions = selectComponents.at(4)?.props('options') as Array<{
+      value: string
+      label: string
+    }>
 
-    expect(groupOptions).toEqual(expect.arrayContaining([
-      { value: '10', label: 'Active Pool' },
-      { value: '11', label: 'Disabled Pool (common.inactive)' }
-    ]))
+    expect(groupOptions).toEqual(
+      expect.arrayContaining([
+        { value: '10', label: 'Active Pool' },
+        { value: '11', label: 'Disabled Pool (common.inactive)' },
+      ]),
+    )
   })
 })

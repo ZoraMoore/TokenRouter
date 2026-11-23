@@ -2,7 +2,15 @@
   <span
     v-if="iconInfo?.maskUrl"
     class="inline-block shrink-0"
-    :style="{ width: size, height: size, backgroundColor: iconInfo.color, maskImage: `url(${iconInfo.maskUrl})`, maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' }"
+    :style="{
+      width: size,
+      height: size,
+      backgroundColor: iconInfo.color,
+      maskImage: `url(${iconInfo.maskUrl})`,
+      maskSize: 'contain',
+      maskRepeat: 'no-repeat',
+      maskPosition: 'center',
+    }"
     aria-hidden="true"
   />
   <svg
@@ -18,7 +26,11 @@
   >
     <path v-for="(p, idx) in iconInfo.paths" :key="idx" :d="p" :fill="iconInfo.color" />
   </svg>
-  <span v-else class="model-icon-fallback" :style="{ width: size, height: size, fontSize: `calc(${size} * 0.5)` }">
+  <span
+    v-else
+    class="model-icon-fallback"
+    :style="{ width: size, height: size, fontSize: `calc(${size} * 0.5)` }"
+  >
     {{ fallbackText }}
   </span>
 </template>
@@ -28,12 +40,15 @@ import { computed } from 'vue'
 import { resolveProviderBrandKey } from '@/utils/providerBrand'
 import { modelIconData } from '@/utils/modelIconData'
 
-const props = withDefaults(defineProps<{
-  model: string
-  size?: string
-}>(), {
-  size: '18px'
-})
+const props = withDefaults(
+  defineProps<{
+    model: string
+    size?: string
+  }>(),
+  {
+    size: '18px',
+  },
+)
 
 const fallbackText = computed(() => props.model.charAt(0).toUpperCase())
 
@@ -42,26 +57,47 @@ const iconKey = computed(() => {
   if (resolveProviderBrandKey(props.model) === 'typesafe') return 'typesafe'
 
   // OpenAI 模型
-  if (modelLower.startsWith('gpt') || modelLower.startsWith('codex') ||
-      modelLower.startsWith('o1') ||
-      modelLower.startsWith('o3') || modelLower.startsWith('o4') ||
-      modelLower.includes('chatgpt') || modelLower.includes('dall-e') ||
-      modelLower.includes('whisper') || modelLower.includes('tts-1') ||
-      modelLower.includes('text-embedding-3') || modelLower.includes('text-moderation') ||
-      modelLower.includes('babbage') || modelLower.includes('davinci') ||
-      modelLower.includes('curie') || modelLower.includes('ada')) return 'openai'
+  if (
+    modelLower.startsWith('gpt') ||
+    modelLower.startsWith('codex') ||
+    modelLower.startsWith('o1') ||
+    modelLower.startsWith('o3') ||
+    modelLower.startsWith('o4') ||
+    modelLower.includes('chatgpt') ||
+    modelLower.includes('dall-e') ||
+    modelLower.includes('whisper') ||
+    modelLower.includes('tts-1') ||
+    modelLower.includes('text-embedding-3') ||
+    modelLower.includes('text-moderation') ||
+    modelLower.includes('babbage') ||
+    modelLower.includes('davinci') ||
+    modelLower.includes('curie') ||
+    modelLower.includes('ada')
+  )
+    return 'openai'
 
   // Anthropic Claude 模型
   if (modelLower.includes('claude')) return 'claude'
 
   // Google Gemini 模型
-  if (modelLower.includes('gemini') || modelLower.includes('gemma') ||
-      modelLower.includes('learnlm') || modelLower.includes('imagen-') ||
-      modelLower.includes('veo-') || modelLower.includes('nano-banana')) return 'gemini'
+  if (
+    modelLower.includes('gemini') ||
+    modelLower.includes('gemma') ||
+    modelLower.includes('learnlm') ||
+    modelLower.includes('imagen-') ||
+    modelLower.includes('veo-') ||
+    modelLower.includes('nano-banana')
+  )
+    return 'gemini'
 
   // 智谱 GLM 模型
-  if (modelLower.includes('glm') || modelLower.includes('chatglm') ||
-      modelLower.includes('cogview') || modelLower.includes('cogvideo')) return 'zhipu'
+  if (
+    modelLower.includes('glm') ||
+    modelLower.includes('chatglm') ||
+    modelLower.includes('cogview') ||
+    modelLower.includes('cogvideo')
+  )
+    return 'zhipu'
 
   // 阿里 Qwen 模型
   if (modelLower.includes('qwen') || modelLower.includes('qwq')) return 'qwen'
@@ -70,16 +106,26 @@ const iconKey = computed(() => {
   if (modelLower.includes('deepseek')) return 'deepseek'
 
   // Mistral 模型
-  if (modelLower.includes('mistral') || modelLower.includes('mixtral') ||
-      modelLower.includes('codestral') || modelLower.includes('pixtral') ||
-      modelLower.includes('voxtral') || modelLower.includes('magistral')) return 'mistral'
+  if (
+    modelLower.includes('mistral') ||
+    modelLower.includes('mixtral') ||
+    modelLower.includes('codestral') ||
+    modelLower.includes('pixtral') ||
+    modelLower.includes('voxtral') ||
+    modelLower.includes('magistral')
+  )
+    return 'mistral'
 
   // Meta Llama 模型
   if (modelLower.includes('llama')) return 'meta'
 
   // Cohere 模型
-  if (modelLower.includes('command') || modelLower.includes('c4ai-') ||
-      modelLower.includes('embed-')) return 'cohere'
+  if (
+    modelLower.includes('command') ||
+    modelLower.includes('c4ai-') ||
+    modelLower.includes('embed-')
+  )
+    return 'cohere'
 
   // 零一万物 Yi 模型
   if (modelLower.startsWith('yi-') || modelLower.startsWith('yi ')) return 'yi'
@@ -138,7 +184,7 @@ const iconKey = computed(() => {
   return null
 })
 
-const iconInfo = computed(() => iconKey.value ? modelIconData[iconKey.value] : null)
+const iconInfo = computed(() => (iconKey.value ? modelIconData[iconKey.value] : null))
 </script>
 
 <style scoped>

@@ -79,13 +79,13 @@ const modeOptions = computed(() => [
     value: 'whitelist' as const,
     label: t('admin.providers.modelWhitelist'),
     icon: 'checkCircle' as const,
-    testid: 'model-restriction-mode-whitelist'
+    testid: 'model-restriction-mode-whitelist',
   },
   {
     value: 'mapping' as const,
     label: t('admin.providers.modelMapping'),
     icon: 'swap' as const,
-    testid: 'model-restriction-mode-mapping'
-  }
+    testid: 'model-restriction-mode-mapping',
+  },
 ])
 </script>

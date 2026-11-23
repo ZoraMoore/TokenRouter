@@ -19,17 +19,18 @@
           :style="{ width: `${normalizedProgress}%` }"
         ></div>
       </div>
-      <div v-if="estimatedTime" class="text-xs text-gray-500 dark:text-gray-400" aria-live="polite" aria-atomic="true">
+      <div
+        v-if="estimatedTime"
+        class="text-xs text-gray-500 dark:text-gray-400"
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {{ t('usage.estimatedTime', { time: estimatedTime }) }}
       </div>
     </div>
 
     <template #footer>
-      <button
-        @click="handleCancel"
-        type="button"
-        class="btn btn-secondary"
-      >
+      <button @click="handleCancel" type="button" class="btn btn-secondary">
         {{ t('usage.cancelExport') }}
       </button>
     </template>

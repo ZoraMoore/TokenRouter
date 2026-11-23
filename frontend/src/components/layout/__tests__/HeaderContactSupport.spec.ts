@@ -2,9 +2,15 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import HeaderContactSupport from '../HeaderContactSupport.vue'
 
-vi.mock('@/stores', () => ({ useAppStore: () => ({ contactInfo: '客服：https://example.com/support' }) }))
-vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard: vi.fn() }) }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key === 'common.contactSupport' ? '联系客服' : key }) }))
+vi.mock('@/stores', () => ({
+  useAppStore: () => ({ contactInfo: '客服：https://example.com/support' }),
+}))
+vi.mock('@/composables/useClipboard', () => ({
+  useClipboard: () => ({ copyToClipboard: vi.fn() }),
+}))
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: (key: string) => (key === 'common.contactSupport' ? '联系客服' : key) }),
+}))
 
 describe('顶栏客服文字', () => {
   it('展示文字并保留联系方式弹层', async () => {

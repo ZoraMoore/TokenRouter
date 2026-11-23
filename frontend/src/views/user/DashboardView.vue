@@ -19,7 +19,11 @@
       <div class="dash-rise-item" :style="{ '--rise-i': 2 }">
         <UserDashboardHeatmap ref="heatmapRef" @select-day="revealChart" />
       </div>
-      <div class="dash-rise-item grid grid-cols-1 gap-4 lg:grid-cols-3" :style="{ '--rise-i': 3 }" data-rise-last="true">
+      <div
+        class="dash-rise-item grid grid-cols-1 gap-4 lg:grid-cols-3"
+        :style="{ '--rise-i': 3 }"
+        data-rise-last="true"
+      >
         <div class="lg:order-2 lg:col-span-1"><UserDashboardQuickActions /></div>
         <div class="lg:order-1 lg:col-span-2"><UserDashboardAnnouncements /></div>
       </div>
@@ -98,7 +102,9 @@ useLocaleRefresh(() => Promise.all([usageState.loadFilterOptions(), usageState.l
 const revealChart = () => {
   const card = usageChartRef.value?.chartCardRef
   if (!card) return
-  const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
   card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
 }
 

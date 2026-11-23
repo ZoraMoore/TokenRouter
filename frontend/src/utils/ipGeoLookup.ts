@@ -35,8 +35,14 @@ interface StoredEntry {
 
 const cache = reactive(new Map<string, IpGeoEntry>())
 
-function isFreshSuccess(entry: IpGeoEntry | undefined): entry is IpGeoEntry & { status: 'success'; fetchedAt: number } {
-  return entry?.status === 'success' && typeof entry.fetchedAt === 'number' && Date.now() - entry.fetchedAt <= CACHE_TTL_MS
+function isFreshSuccess(
+  entry: IpGeoEntry | undefined,
+): entry is IpGeoEntry & { status: 'success'; fetchedAt: number } {
+  return (
+    entry?.status === 'success' &&
+    typeof entry.fetchedAt === 'number' &&
+    Date.now() - entry.fetchedAt <= CACHE_TTL_MS
+  )
 }
 
 function getFreshEntry(ip: string): IpGeoEntry | undefined {
@@ -78,7 +84,12 @@ function loadFromStorage(): void {
     for (const [ip, stored] of Object.entries(parsed)) {
       if (!stored || typeof stored.fetchedAt !== 'number') continue
       if (now - stored.fetchedAt > CACHE_TTL_MS) continue
-      cache.set(ip, { status: 'success', label: stored.label, detail: stored.detail, fetchedAt: stored.fetchedAt })
+      cache.set(ip, {
+        status: 'success',
+        label: stored.label,
+        detail: stored.detail,
+        fetchedAt: stored.fetchedAt,
+      })
     }
   } catch {
     // 忽略损坏的本地缓存
@@ -106,8 +117,8 @@ export function getEntry(ip: string): IpGeoEntry {
 }
 
 export function formatGeoLabel(detail: IpGeoDetail): string {
-  const parts = [detail.countryCode, detail.region, detail.city].filter(
-    (part): part is string => Boolean(part && part.trim())
+  const parts = [detail.countryCode, detail.region, detail.city].filter((part): part is string =>
+    Boolean(part && part.trim()),
   )
   return parts.join(' · ')
 }

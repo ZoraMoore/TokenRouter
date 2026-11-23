@@ -8,10 +8,16 @@ import {
 describe('creativeDrag', () => {
   it('识别支持的图片 MIME 与无 MIME 文件扩展名', () => {
     expect(isSupportedCreativeImageFile(new File(['x'], 'a.png', { type: 'image/png' }))).toBe(true)
-    expect(isSupportedCreativeImageFile(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))).toBe(true)
+    expect(isSupportedCreativeImageFile(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))).toBe(
+      true,
+    )
     expect(isSupportedCreativeImageFile(new File(['x'], 'a.webp', { type: '' }))).toBe(true)
-    expect(isSupportedCreativeImageFile(new File(['x'], 'a.gif', { type: 'image/gif' }))).toBe(false)
-    expect(isSupportedCreativeImageFile(new File(['x'], 'a.png', { type: 'text/plain' }))).toBe(false)
+    expect(isSupportedCreativeImageFile(new File(['x'], 'a.gif', { type: 'image/gif' }))).toBe(
+      false,
+    )
+    expect(isSupportedCreativeImageFile(new File(['x'], 'a.png', { type: 'text/plain' }))).toBe(
+      false,
+    )
   })
 
   it('往返序列化历史输出拖放载荷', () => {

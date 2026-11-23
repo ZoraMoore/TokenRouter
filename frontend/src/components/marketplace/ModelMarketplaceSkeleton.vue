@@ -40,7 +40,11 @@ const { t } = useI18n()
         <Skeleton :width="36" :height="36" />
       </div>
       <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4 p-4 md:px-5">
-        <div v-for="model in 3" :key="model" class="min-w-0 rounded-surface border border-gray-200 p-4 dark:border-dark-600">
+        <div
+          v-for="model in 3"
+          :key="model"
+          class="min-w-0 rounded-surface border border-gray-200 p-4 dark:border-dark-600"
+        >
           <Skeleton width="65%" :height="20" />
           <div class="mt-3 space-y-4">
             <Skeleton width="40%" :height="12" />

@@ -4,16 +4,17 @@ import GroupActionMenu from '../GroupActionMenu.vue'
 import type { AdminGroup } from '@/types'
 
 vi.mock('vue-i18n', async () => ({
-  ...await vi.importActual('vue-i18n'),
+  ...(await vi.importActual('vue-i18n')),
   useI18n: () => ({ t: (key: string) => key }),
 }))
 
 // 菜单只透传分组对象，业务字段由页面和对应弹窗负责。
 const group = { id: 42, name: 'Primary' } as AdminGroup
-const mountMenu = (duplicating = false) => mount(GroupActionMenu, {
-  props: { show: true, group, position: { top: 80, left: 8 }, duplicating },
-  global: { stubs: { Teleport: true } },
-})
+const mountMenu = (duplicating = false) =>
+  mount(GroupActionMenu, {
+    props: { show: true, group, position: { top: 80, left: 8 }, duplicating },
+    global: { stubs: { Teleport: true } },
+  })
 
 describe('GroupActionMenu', () => {
   it.each([
@@ -24,7 +25,7 @@ describe('GroupActionMenu', () => {
   ])('%s 传递所选分组并关闭菜单', async (label, event) => {
     const wrapper = mountMenu()
     expect(wrapper.findAll('[role="menuitem"]')).toHaveLength(4)
-    const button = wrapper.findAll('button').find(item => item.text() === label)!
+    const button = wrapper.findAll('button').find((item) => item.text() === label)!
     await button.trigger('click')
     expect(wrapper.emitted(event)?.[0]).toEqual([group])
     expect(wrapper.emitted('close')).toHaveLength(1)

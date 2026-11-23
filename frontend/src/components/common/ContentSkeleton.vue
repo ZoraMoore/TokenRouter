@@ -4,13 +4,16 @@ import Skeleton from './Skeleton.vue'
 
 // @project-doc docs/architecture/frontend_ui_conventions.md#loading_feedback
 // 组件展示内容占位，请求状态和外层卡片由调用方维护。
-withDefaults(defineProps<{
-  variant?: 'list' | 'form' | 'detail' | 'article'
-  rows?: number
-}>(), {
-  variant: 'list',
-  rows: 3
-})
+withDefaults(
+  defineProps<{
+    variant?: 'list' | 'form' | 'detail' | 'article'
+    rows?: number
+  }>(),
+  {
+    variant: 'list',
+    rows: 3,
+  },
+)
 
 const { t } = useI18n()
 </script>
@@ -23,7 +26,11 @@ const { t } = useI18n()
         <Skeleton :height="36" class="sm:col-span-2" />
       </div>
     </div>
-    <div v-else-if="variant === 'detail'" class="grid gap-x-6 gap-y-5 sm:grid-cols-2" aria-hidden="true">
+    <div
+      v-else-if="variant === 'detail'"
+      class="grid gap-x-6 gap-y-5 sm:grid-cols-2"
+      aria-hidden="true"
+    >
       <div v-for="row in rows" :key="row" class="min-w-0 space-y-3">
         <Skeleton width="40%" :height="12" />
         <Skeleton width="75%" :height="20" />

@@ -20,7 +20,9 @@
           <RequestIdLink :value="row.request_id" />
         </template>
         <template #cell-model="{ row }">
-          <span v-if="row.model" class="text-sm font-medium text-gray-900 dark:text-white">{{ row.model }}</span>
+          <span v-if="row.model" class="text-sm font-medium text-gray-900 dark:text-white">{{
+            row.model
+          }}</span>
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
 
@@ -30,27 +32,35 @@
             <span
               v-if="row.key_deleted"
               class="ml-1 inline-flex items-center rounded-compact px-1 py-px text-xs font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30"
-            >{{ t('usage.errors.keyDeleted') }}</span>
+              >{{ t('usage.errors.keyDeleted') }}</span
+            >
           </div>
         </template>
 
         <template #cell-endpoint="{ row }">
           <div class="max-w-[320px] text-xs">
             <div class="break-all text-gray-700 dark:text-gray-300">
-              <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.inbound') }}:</span>
+              <span class="font-medium text-gray-500 dark:text-gray-400"
+                >{{ t('usage.inbound') }}:</span
+              >
               <span class="ml-1">{{ row.inbound_endpoint?.trim() || '-' }}</span>
             </div>
           </div>
         </template>
 
         <template #cell-status="{ row }">
-          <span class="inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium" :class="statusClass(row.status_code)">
+          <span
+            class="inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium"
+            :class="statusClass(row.status_code)"
+          >
             {{ row.status_code || '-' }}
           </span>
         </template>
 
         <template #cell-category="{ row }">
-          <span class="text-sm text-gray-900 dark:text-white">{{ t('usage.errors.categories.' + row.category) }}</span>
+          <span class="text-sm text-gray-900 dark:text-white">{{
+            t('usage.errors.categories.' + row.category)
+          }}</span>
         </template>
 
         <template #cell-message="{ row }">
@@ -58,7 +68,8 @@
             v-if="row.message"
             class="block max-w-[280px] truncate text-sm text-gray-600 dark:text-gray-400"
             :title="row.message"
-          >{{ row.message }}</span>
+            >{{ row.message }}</span
+          >
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
 
@@ -66,7 +77,8 @@
           <span
             v-if="row.group_name"
             class="inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200"
-          >{{ row.group_name }}</span>
+            >{{ row.group_name }}</span
+          >
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
 
@@ -75,7 +87,8 @@
             v-if="requestTypeBadge(row)"
             class="inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium"
             :class="requestTypeBadge(row)!.className"
-          >{{ requestTypeBadge(row)!.label }}</span>
+            >{{ requestTypeBadge(row)!.label }}</span
+          >
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
 
@@ -86,7 +99,9 @@
         <template #cell-client_ip="{ row }">
           <div @click.stop>
             <div v-if="row.client_ip">
-              <span class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ row.client_ip }}</span>
+              <span class="text-sm font-mono text-gray-600 dark:text-gray-400">{{
+                row.client_ip
+              }}</span>
               <IpGeoCell :ip="row.client_ip" />
             </div>
             <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
@@ -94,7 +109,9 @@
         </template>
 
         <template #cell-created_at="{ row }">
-          <span class="text-sm text-gray-600 dark:text-gray-400">{{ formatDateTime(row.created_at) }}</span>
+          <span class="text-sm text-gray-600 dark:text-gray-400">{{
+            formatDateTime(row.created_at)
+          }}</span>
         </template>
 
         <template #cell-user_agent="{ row }">
@@ -102,7 +119,8 @@
             v-if="row.user_agent"
             class="block max-w-[320px] truncate text-sm text-gray-600 dark:text-gray-400"
             :title="row.user_agent"
-          >{{ row.user_agent }}</span>
+            >{{ row.user_agent }}</span
+          >
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
 
@@ -188,7 +206,7 @@ const allColumns = computed<Column[]>(() => [
 const columns = computed<Column[]>(() =>
   props.visibleColumnKeys
     ? allColumns.value.filter((c) => props.visibleColumnKeys!.includes(c.key))
-    : allColumns.value
+    : allColumns.value,
 )
 
 function requestTypeBadge(row: UserErrorRequest): { label: string; className: string } | null {

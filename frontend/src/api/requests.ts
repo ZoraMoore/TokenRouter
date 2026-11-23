@@ -34,17 +34,43 @@ export interface RequestDetail {
   usage_write_error?: string // Bounded persistence failure diagnostic.
   aliases?: RequestAlias[]
   failure_timings?: Record<string, number> // Failed request stage observations.
-  attempts?: { number: number; provider_id?: number; upstream_request_id?: string; upstream_request_id_header?: string; status_code?: number; duration_ms?: number | null; outcome?: string; stage?: string; reason?: string; failure_timings?: Record<string, number> }[]
-  usage: { id: number; model: string; input_tokens: number; output_tokens: number; actual_cost: number; duration_ms?: number | null; ttft_ms?: number | null; tps?: number | null; timings?: { ttft_mode: string; upstream_stream: boolean; values: Record<string, number> } }[] | null
+  attempts?: {
+    number: number
+    provider_id?: number
+    upstream_request_id?: string
+    upstream_request_id_header?: string
+    status_code?: number
+    duration_ms?: number | null
+    outcome?: string
+    stage?: string
+    reason?: string
+    failure_timings?: Record<string, number>
+  }[]
+  usage:
+    | {
+        id: number
+        model: string
+        input_tokens: number
+        output_tokens: number
+        actual_cost: number
+        duration_ms?: number | null
+        ttft_ms?: number | null
+        tps?: number | null
+        timings?: { ttft_mode: string; upstream_stream: boolean; values: Record<string, number> }
+      }[]
+    | null
   errors: { id: number; status_code: number; phase: string }[] | null
   audit_ids?: number[]
 }
 
 // findRequests 调用管理员接口查询请求诊断记录。
 export async function findRequests(requestId: string, signal?: AbortSignal) {
-  const { data } = await apiClient.get<{ items: RequestDetail[]; has_more: boolean }>('/admin/requests', {
-    params: { request_id: requestId },
-    signal,
-  })
+  const { data } = await apiClient.get<{ items: RequestDetail[]; has_more: boolean }>(
+    '/admin/requests',
+    {
+      params: { request_id: requestId },
+      signal,
+    },
+  )
   return data
 }

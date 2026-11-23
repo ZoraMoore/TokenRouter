@@ -16,7 +16,8 @@
 
     <MotionTransition name="dropdown-fade">
       <div
-        v-if="open" :inert="!(open) || undefined"
+        v-if="open"
+        :inert="!open || undefined"
         class="dropdown right-0 top-full z-50 mt-2 w-48 p-2"
         role="menu"
         data-test="scope-dropdown-menu"
@@ -72,7 +73,9 @@ const options = computed(() => [
   { value: 'personal' as const, label: t('team.personalKeys'), icon: 'user' as const },
   { value: 'team' as const, label: t('team.teamKeys'), icon: 'users' as const },
 ])
-const currentLabel = computed(() => options.value.find((option) => option.value === scope.value)?.label || '')
+const currentLabel = computed(
+  () => options.value.find((option) => option.value === scope.value)?.label || '',
+)
 
 // 作用域写入 URL，刷新页面后仍能恢复当前密钥列表。
 const setScope = async (value: DataScope) => {

@@ -1,5 +1,8 @@
 <template>
-  <component :is="isFullscreen ? 'div' : AppLayout" :class="isFullscreen ? 'ba-theme-shell flex min-h-screen flex-col justify-center' : ''">
+  <component
+    :is="isFullscreen ? 'div' : AppLayout"
+    :class="isFullscreen ? 'ba-theme-shell flex min-h-screen flex-col justify-center' : ''"
+  >
     <div v-if="isFullscreen" class="ba-theme-backdrop pointer-events-none fixed inset-0"></div>
 
     <div :class="[isFullscreen ? 'relative z-10 p-4 md:p-6' : '', 'space-y-4 pb-12']">
@@ -41,9 +44,16 @@
       />
 
       <!-- Row: Concurrency + Throughput -->
-      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="grid grid-cols-1 gap-4 lg:grid-cols-4">
+      <div
+        v-if="opsEnabled && !(loading && !hasLoadedOnce)"
+        class="grid grid-cols-1 gap-4 lg:grid-cols-4"
+      >
         <div class="h-[360px] lg:col-span-1">
-          <OpsConcurrencyCard :platform-filter="platform" :group-id-filter="groupId" :refresh-token="dashboardRefreshToken" />
+          <OpsConcurrencyCard
+            :platform-filter="platform"
+            :group-id-filter="groupId"
+            :refresh-token="dashboardRefreshToken"
+          />
         </div>
         <div class="lg:col-span-1 h-[360px]">
           <OpsSwitchRateTrendChart
@@ -69,7 +79,10 @@
       </div>
 
       <!-- Row: Visual Analysis (baseline 3-up grid) -->
-      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div
+        v-if="opsEnabled && !(loading && !hasLoadedOnce)"
+        class="grid grid-cols-1 gap-4 md:grid-cols-3"
+      >
         <OpsLatencyChart
           :latency-data="latencyHistogram"
           :loading="loadingLatency"
@@ -112,9 +125,18 @@
 
       <!-- Settings Dialog (hidden in fullscreen mode) -->
       <template v-if="!isFullscreen">
-        <OpsSettingsDialog :show="showSettingsDialog" @close="showSettingsDialog = false" @saved="onSettingsSaved" />
+        <OpsSettingsDialog
+          :show="showSettingsDialog"
+          @close="showSettingsDialog = false"
+          @saved="onSettingsSaved"
+        />
 
-        <BaseDialog :show="showAlertRulesCard" :title="t('admin.ops.alertRules.title')" width="extra-wide" @close="showAlertRulesCard = false">
+        <BaseDialog
+          :show="showAlertRulesCard"
+          :title="t('admin.ops.alertRules.title')"
+          width="extra-wide"
+          @close="showAlertRulesCard = false"
+        >
           <OpsAlertRulesCard />
         </BaseDialog>
 
@@ -131,7 +153,13 @@
           @openErrorDetail="openError"
         />
 
-        <OpsErrorDetailModal v-model:show="showErrorModal" :error-id="selectedErrorId" :error-type="errorDetailsType" :back-to-list="detailReturnTarget !== null" @back="handleBackToList" />
+        <OpsErrorDetailModal
+          v-model:show="showErrorModal"
+          :error-id="selectedErrorId"
+          :error-type="errorDetailsType"
+          :back-to-list="detailReturnTarget !== null"
+          @back="handleBackToList"
+        />
 
         <OpsRequestDetailsModal
           v-model="showRequestDetails"
@@ -164,7 +192,7 @@ import {
   type OpsErrorTrendResponse,
   type OpsLatencyHistogramResponse,
   type OpsThroughputTrendResponse,
-  type OpsMetricThresholds
+  type OpsMetricThresholds,
 } from '@/api/admin/ops'
 import { useAdminSettingsStore, useAppStore } from '@/stores'
 import OpsDashboardHeader from './components/OpsDashboardHeader.vue'
@@ -180,7 +208,9 @@ import OpsSwitchRateTrendChart from './components/OpsSwitchRateTrendChart.vue'
 import OpsAlertEventsCard from './components/OpsAlertEventsCard.vue'
 import OpsTokenStatsCard from './components/OpsTokenStatsCard.vue'
 import OpsSystemLogTable from './components/OpsSystemLogTable.vue'
-import OpsRequestDetailsModal, { type OpsRequestDetailsPreset } from './components/OpsRequestDetailsModal.vue'
+import OpsRequestDetailsModal, {
+  type OpsRequestDetailsPreset,
+} from './components/OpsRequestDetailsModal.vue'
 import OpsSettingsDialog from './components/OpsSettingsDialog.vue'
 import OpsAlertRulesCard from './components/OpsAlertRulesCard.vue'
 import {
@@ -190,7 +220,7 @@ import {
   normalizeLatencyBucketBoundaries,
   parseLatencyBucketBoundaries,
   serializeLatencyBucketBoundaries,
-  LATENCY_BUCKET_STORAGE_KEY
+  LATENCY_BUCKET_STORAGE_KEY,
 } from './latencyBuckets'
 
 const route = useRoute()
@@ -232,7 +262,7 @@ const QUERY_KEYS = {
   openErrorDetails: 'open_error_details',
   errorType: 'error_type',
   alertRuleId: 'alert_rule_id',
-  openAlertRules: 'open_alert_rules'
+  openAlertRules: 'open_alert_rules',
 } as const
 
 const isApplyingRouteQuery = ref(false)
@@ -323,7 +353,10 @@ function persistLatencyBucketBoundaries(boundaries: readonly number[]) {
       window.localStorage.removeItem(LATENCY_BUCKET_STORAGE_KEY)
       return
     }
-    window.localStorage.setItem(LATENCY_BUCKET_STORAGE_KEY, serializeLatencyBucketBoundaries(boundaries))
+    window.localStorage.setItem(
+      LATENCY_BUCKET_STORAGE_KEY,
+      serializeLatencyBucketBoundaries(boundaries),
+    )
   } catch {
     // 本地存储不可用时仍保留当前页面内的设置。
   }
@@ -343,7 +376,10 @@ const applyRouteQueryToState = () => {
   const rawLatencyBounds = readQueryString(QUERY_KEYS.latencyBounds)
   const parsedLatencyBounds = parseLatencyBucketBoundaries(rawLatencyBounds)
   invalidLatencyBoundsQuery.value = rawLatencyBounds !== '' && parsedLatencyBounds === null
-  latencyBucketBoundaries.value = parsedLatencyBounds ?? readPersistedLatencyBucketBoundaries() ?? defaultLatencyBucketBoundaries()
+  latencyBucketBoundaries.value =
+    parsedLatencyBounds ??
+    readPersistedLatencyBucketBoundaries() ??
+    defaultLatencyBucketBoundaries()
 
   // Deep links
   const openRules = readQueryString(QUERY_KEYS.openAlertRules)
@@ -373,7 +409,8 @@ const buildQueryFromState = () => {
 
   if (timeRange.value !== '1h') next[QUERY_KEYS.timeRange] = timeRange.value
   if (platform.value) next[QUERY_KEYS.platform] = platform.value
-  if (typeof groupId.value === 'number' && groupId.value > 0) next[QUERY_KEYS.groupId] = String(groupId.value)
+  if (typeof groupId.value === 'number' && groupId.value > 0)
+    next[QUERY_KEYS.groupId] = String(groupId.value)
   if (!areDefaultLatencyBucketBoundaries(latencyBucketBoundaries.value)) {
     next[QUERY_KEYS.latencyBounds] = serializeLatencyBucketBoundaries(latencyBucketBoundaries.value)
   }
@@ -391,7 +428,8 @@ const syncQueryToRoute = useDebounceFn(async () => {
   const nextKeys = Object.keys(nextQuery)
   const currKeys = Object.keys(curr)
   const sameLength = nextKeys.length === currKeys.length
-  const sameValues = sameLength && nextKeys.every((k) => String(curr[k] ?? '') === String(nextQuery[k] ?? ''))
+  const sameValues =
+    sameLength && nextKeys.every((k) => String(curr[k] ?? '') === String(nextQuery[k] ?? ''))
   if (sameValues) return
 
   try {
@@ -430,7 +468,7 @@ const showRequestDetails = ref(false)
 const requestDetailsPreset = ref<OpsRequestDetailsPreset>({
   title: '',
   kind: 'all',
-  sort: 'created_at_desc'
+  sort: 'created_at_desc',
 })
 
 // 记录单条错误详情来自哪个列表，便于"返回列表"时重新打开对应弹窗并保留状态。
@@ -474,7 +512,7 @@ const { pause: pauseCountdown, resume: resumeCountdown } = useIntervalFn(
     autoRefreshCountdown.value -= 1
   },
   1000,
-  { immediate: false }
+  { immediate: false },
 )
 
 // Load ops dashboard presentation settings from backend.
@@ -518,7 +556,7 @@ function handleOpenRequestDetails(preset?: OpsRequestDetailsPreset) {
   const basePreset: OpsRequestDetailsPreset = {
     title: t('admin.ops.requestDetails.title'),
     kind: 'all',
-    sort: 'created_at_desc'
+    sort: 'created_at_desc',
   }
 
   requestDetailsPreset.value = { ...basePreset, ...(preset ?? {}) }
@@ -557,7 +595,6 @@ async function onSettingsSaved() {
 function onPlatformChange(v: string | number | boolean | null) {
   const nextPlatform = typeof v === 'string' ? v : ''
   platform.value = nextPlatform
-
 }
 
 function onGroupChange(v: string | number | boolean | null) {
@@ -577,7 +614,8 @@ function onGroupChange(v: string | number | boolean | null) {
 
 function onLatencyBucketBoundariesChange(values: number[]) {
   const normalized = normalizeLatencyBucketBoundaries(values)
-  if (!normalized || areLatencyBucketBoundariesEqual(normalized, latencyBucketBoundaries.value)) return
+  if (!normalized || areLatencyBucketBoundariesEqual(normalized, latencyBucketBoundaries.value))
+    return
 
   latencyBucketBoundaries.value = normalized
   persistLatencyBucketBoundaries(normalized)
@@ -590,7 +628,11 @@ function onLatencyBucketBoundariesChange(values: number[]) {
 function openError(id: number) {
   selectedErrorId.value = id
   // 记录来源列表，便于详情页"返回列表"。
-  detailReturnTarget.value = showRequestDetails.value ? 'requestList' : showErrorDetails.value ? 'errorList' : null
+  detailReturnTarget.value = showRequestDetails.value
+    ? 'requestList'
+    : showErrorDetails.value
+      ? 'errorList'
+      : null
   // Ensure only one modal visible at a time.
   showErrorDetails.value = false
   showRequestDetails.value = false
@@ -620,7 +662,7 @@ function handleBackToList() {
 function buildApiParams() {
   const params: any = {
     platform: platform.value || undefined,
-    group_id: groupId.value ?? undefined
+    group_id: groupId.value ?? undefined,
   }
 
   if (timeRange.value === 'custom') {
@@ -641,7 +683,7 @@ function buildApiParams() {
 function buildSwitchTrendParams() {
   const params: any = {
     platform: platform.value || undefined,
-    group_id: groupId.value ?? undefined
+    group_id: groupId.value ?? undefined,
   }
   const endTime = new Date()
   const startTime = new Date(endTime.getTime() - switchTrendWindowMs)
@@ -715,7 +757,7 @@ async function refreshCoreSnapshotWithCancel(fetchSeq: number, signal: AbortSign
     await Promise.all([
       refreshOverviewWithCancel(fetchSeq, signal),
       refreshThroughputTrendWithCancel(fetchSeq, signal),
-      refreshErrorTrendWithCancel(fetchSeq, signal)
+      refreshErrorTrendWithCancel(fetchSeq, signal),
     ])
   } finally {
     if (fetchSeq === dashboardFetchSeq) {
@@ -734,10 +776,13 @@ async function refreshLatencyHistogram() {
   latencyFetchController = new AbortController()
   loadingLatency.value = true
   try {
-    const data = await opsAPI.getLatencyHistogram({
-      ...buildApiParams(),
-      bucket_boundaries_ms: [...latencyBucketBoundaries.value]
-    }, { signal: latencyFetchController.signal })
+    const data = await opsAPI.getLatencyHistogram(
+      {
+        ...buildApiParams(),
+        bucket_boundaries_ms: [...latencyBucketBoundaries.value],
+      },
+      { signal: latencyFetchController.signal },
+    )
     if (fetchSeq !== latencyFetchSeq) return
     latencyHistogram.value = data
   } catch (err: any) {
@@ -792,7 +837,7 @@ async function refreshDeferredPanels(fetchSeq: number, signal: AbortSignal) {
   if (!opsEnabled.value) return
   await Promise.all([
     refreshLatencyHistogram(),
-    refreshErrorDistributionWithCancel(fetchSeq, signal)
+    refreshErrorDistributionWithCancel(fetchSeq, signal),
   ])
 }
 
@@ -850,14 +895,21 @@ async function fetchData() {
 
 watch(
   // 已处于 custom 时再次调整起止时间，也要刷新概览和图表。
-  () => [timeRange.value, customStartTime.value, customEndTime.value, platform.value, groupId.value] as const,
+  () =>
+    [
+      timeRange.value,
+      customStartTime.value,
+      customEndTime.value,
+      platform.value,
+      groupId.value,
+    ] as const,
   () => {
     if (isApplyingRouteQuery.value) return
     if (opsEnabled.value) {
       fetchData()
     }
     syncQueryToRoute()
-  }
+  },
 )
 
 watch(
@@ -878,7 +930,10 @@ watch(
       prevTimeRange !== timeRange.value ||
       prevPlatform !== platform.value ||
       prevGroupId !== groupId.value
-    const latencyBoundsChanged = !areLatencyBucketBoundariesEqual(prevLatencyBounds, latencyBucketBoundaries.value)
+    const latencyBoundsChanged = !areLatencyBucketBoundariesEqual(
+      prevLatencyBounds,
+      latencyBucketBoundaries.value,
+    )
     if (dashboardFiltersChanged) {
       if (opsEnabled.value) {
         fetchData()
@@ -889,7 +944,7 @@ watch(
     if (invalidLatencyBoundsQuery.value) {
       syncQueryToRoute()
     }
-  }
+  },
 )
 
 onMounted(async () => {

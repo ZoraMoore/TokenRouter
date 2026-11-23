@@ -1,7 +1,13 @@
 <template>
   <div>
     <!-- 容器与 .input 同底色和描边；标签允许长模型名换行，删除按钮保持可见。 -->
-    <TransitionGroup name="motion-list" @before-leave="prepareListLeave" @before-enter="restoreEnteringElement" tag="div" class="relative flex min-h-9 flex-wrap gap-2 rounded-control border border-primary-900/10 bg-white p-2 transition duration-fast focus-within:ring-2 focus-within:ring-black/10 dark:border-dark-600 dark:bg-dark-950 dark:focus-within:border-dark-400 dark:focus-within:ring-white/6">
+    <TransitionGroup
+      name="motion-list"
+      @before-leave="prepareListLeave"
+      @before-enter="restoreEnteringElement"
+      tag="div"
+      class="relative flex min-h-9 flex-wrap gap-2 rounded-control border border-primary-900/10 bg-white p-2 transition duration-fast focus-within:ring-2 focus-within:ring-black/10 dark:border-dark-600 dark:bg-dark-950 dark:focus-within:border-dark-400 dark:focus-within:ring-white/6"
+    >
       <span
         v-for="(model, idx) in models"
         :key="model"
@@ -32,7 +38,12 @@
       />
     </TransitionGroup>
     <p class="mt-1 text-xs text-gray-400">
-      {{ t('admin.pricing.form.modelInputHint', 'Press Enter to add, supports paste for batch import.') }}
+      {{
+        t(
+          'admin.pricing.form.modelInputHint',
+          'Press Enter to add, supports paste for batch import.',
+        )
+      }}
     </p>
   </div>
 </template>
@@ -83,7 +94,10 @@ function handleBackspace() {
 function handlePaste(e: ClipboardEvent) {
   e.preventDefault()
   const text = e.clipboardData?.getData('text') || ''
-  const items = text.split(/[,\n;]+/).map(s => s.trim()).filter(Boolean)
+  const items = text
+    .split(/[,\n;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
   if (items.length === 0) return
   const unique = [...new Set([...props.models, ...items])]
   emit('update:models', unique)

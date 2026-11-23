@@ -10,7 +10,7 @@ import { getLocale, i18n } from '@/i18n'
 import {
   checkUpdates as checkUpdatesAPI,
   type VersionInfo,
-  type ReleaseInfo
+  type ReleaseInfo,
 } from '@/api/admin/system'
 import { getPublicSettings as fetchPublicSettingsAPI } from '@/api/auth'
 
@@ -50,8 +50,12 @@ export const useAppStore = defineStore('app', () => {
   // ==================== Computed ====================
 
   const hasActiveToasts = computed(() => toasts.value.length > 0)
-  const backendModeEnabled = computed(() => cachedPublicSettings.value?.backend_mode_enabled ?? false)
-  const siteName = computed(() => cachedPublicSettings.value?.site_name || defaultSiteName.value || 'TokenRouter')
+  const backendModeEnabled = computed(
+    () => cachedPublicSettings.value?.backend_mode_enabled ?? false,
+  )
+  const siteName = computed(
+    () => cachedPublicSettings.value?.site_name || defaultSiteName.value || 'TokenRouter',
+  )
 
   const loadingCount = ref<number>(0)
 
@@ -113,7 +117,7 @@ export const useAppStore = defineStore('app', () => {
       id,
       type,
       message,
-      duration
+      duration,
     }
 
     toasts.value.push(toast)
@@ -206,7 +210,7 @@ export const useAppStore = defineStore('app', () => {
    */
   async function withLoadingAndError<T>(
     operation: () => Promise<T>,
-    errorMessage?: string
+    errorMessage?: string,
   ): Promise<T | null> {
     setLoading(true)
     try {
@@ -249,7 +253,7 @@ export const useAppStore = defineStore('app', () => {
         has_update: hasUpdate.value,
         build_type: buildType.value,
         release_info: releaseInfo.value || undefined,
-        cached: true
+        cached: true,
       }
     }
 
@@ -427,6 +431,6 @@ export const useAppStore = defineStore('app', () => {
     // Public settings actions
     fetchPublicSettings,
     clearPublicSettingsCache,
-    initFromInjectedConfig
+    initFromInjectedConfig,
   }
 })

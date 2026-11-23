@@ -5,7 +5,12 @@ import { useAuthStore as useUserStore } from '@/stores/auth'
 import { useOnboardingStore, type TeamGuideOptions } from '@/stores/onboarding'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { getAdminSteps, getTeamSteps, getUserSteps, type RoutedDriveStep } from '@/components/Guide/steps'
+import {
+  getAdminSteps,
+  getTeamSteps,
+  getUserSteps,
+  type RoutedDriveStep,
+} from '@/components/Guide/steps'
 
 export interface OnboardingOptions {
   storageKey?: string
@@ -22,15 +27,14 @@ export function useOnboardingTour(options: OnboardingOptions) {
 
   // Timing constants for better maintainability
   const TIMING = {
-    INTERACTIVE_WAIT_MS: 800,        // Default wait time for interactive steps
-    ELEMENT_TIMEOUT_MS: 8000,        // Timeout for element detection
-    AUTO_START_DELAY_MS: 1000        // Delay before auto-starting tour
+    INTERACTIVE_WAIT_MS: 800, // Default wait time for interactive steps
+    ELEMENT_TIMEOUT_MS: 8000, // Timeout for element detection
+    AUTO_START_DELAY_MS: 1000, // Delay before auto-starting tour
   } as const
 
   // Helper: Check if a step is interactive (only close button shown)
   const isInteractiveStep = (step: DriveStep): boolean => {
-    return step.popover?.showButtons?.length === 1 &&
-           step.popover.showButtons[0] === 'close'
+    return step.popover?.showButtons?.length === 1 && step.popover.showButtons[0] === 'close'
   }
 
   // Helper: Clean up click listener
@@ -38,7 +42,7 @@ export function useOnboardingTour(options: OnboardingOptions) {
     if (!currentClickListener) return
     const { element: el, handler, keyHandler, originalTabIndex, eventTypes } = currentClickListener
     if (eventTypes) {
-      eventTypes.forEach(type => el.removeEventListener(type, handler))
+      eventTypes.forEach((type) => el.removeEventListener(type, handler))
     }
     if (keyHandler) el.removeEventListener('keydown', keyHandler)
     if (originalTabIndex !== undefined) {
@@ -99,12 +103,19 @@ export function useOnboardingTour(options: OnboardingOptions) {
     return false
   }
 
-  const startTour = async (startIndex = 0, flow: 'default' | 'team' = 'default', teamOptions?: TeamGuideOptions) => {
+  const startTour = async (
+    startIndex = 0,
+    flow: 'default' | 'team' = 'default',
+    teamOptions?: TeamGuideOptions,
+  ) => {
     // 动态获取当前用户角色和步骤
     const isAdmin = userStore.user?.role === 'admin'
-    const steps: RoutedDriveStep[] = flow === 'team'
-      ? getTeamSteps(t, teamOptions?.isOwner ?? false, teamOptions?.hasTeam ?? false)
-      : (isAdmin ? getAdminSteps(t) : getUserSteps(t))
+    const steps: RoutedDriveStep[] =
+      flow === 'team'
+        ? getTeamSteps(t, teamOptions?.isOwner ?? false, teamOptions?.hasTeam ?? false)
+        : isAdmin
+          ? getAdminSteps(t)
+          : getUserSteps(t)
     const driverSteps = steps.map(({ route: _route, ...step }) => step)
     const markCurrentTourAsSeen = flow === 'team' ? markTeamGuideAsSeen : markAsSeen
 
@@ -146,9 +157,10 @@ export function useOnboardingTour(options: OnboardingOptions) {
           const currentStep = steps[currentIndex]
 
           if (currentStep && isInteractiveStep(currentStep) && currentStep.element) {
-            const targetElement = typeof currentStep.element === 'string'
-              ? document.querySelector(currentStep.element) as HTMLElement
-              : currentStep.element as HTMLElement
+            const targetElement =
+              typeof currentStep.element === 'string'
+                ? (document.querySelector(currentStep.element) as HTMLElement)
+                : (currentStep.element as HTMLElement)
 
             if (targetElement) {
               const isClickable = !['INPUT', 'TEXTAREA', 'SELECT'].includes(targetElement.tagName)
@@ -205,12 +217,12 @@ export function useOnboardingTour(options: OnboardingOptions) {
 
         // 尝试等待元素
         if (!element && step.element && typeof step.element === 'string') {
-           const exists = await ensureElement(step.element, 8000)
-           if (!exists) {
-             console.warn(`Tour element not found after 8s: ${step.element}`)
-             return
-           }
-           element = document.querySelector(step.element) as HTMLElement
+          const exists = await ensureElement(step.element, 8000)
+          if (!exists) {
+            console.warn(`Tour element not found after 8s: ${step.element}`)
+            return
+          }
+          element = document.querySelector(step.element) as HTMLElement
         }
 
         // 折叠或分页的表单先展开目标所在区域，再刷新引导定位。
@@ -225,8 +237,9 @@ export function useOnboardingTour(options: OnboardingOptions) {
 
           // Check if this is a submit button - if so, don't bind auto-advance listeners
           // Let business code (e.g., handleCreateGroup) manually call nextStep after success
-          const isSubmitButton = htmlElement.getAttribute('type') === 'submit' ||
-                                (htmlElement.tagName === 'BUTTON' && htmlElement.closest('form'))
+          const isSubmitButton =
+            htmlElement.getAttribute('type') === 'submit' ||
+            (htmlElement.tagName === 'BUTTON' && htmlElement.closest('form'))
 
           if (isSubmitButton) {
             return // Don't bind any click listeners for submit buttons
@@ -234,12 +247,13 @@ export function useOnboardingTour(options: OnboardingOptions) {
 
           const originalTabIndex = htmlElement.getAttribute('tabindex')
           if (!htmlElement.isContentEditable && htmlElement.tabIndex === -1) {
-             htmlElement.setAttribute('tabindex', '0')
+            htmlElement.setAttribute('tabindex', '0')
           }
 
           // Enhanced Select component detection - check both children and self
-          const isSelectComponent = htmlElement.querySelector('.select-trigger') !== null ||
-                                    htmlElement.classList.contains('select-trigger')
+          const isSelectComponent =
+            htmlElement.querySelector('.select-trigger') !== null ||
+            htmlElement.classList.contains('select-trigger')
 
           // Select dropdowns are teleported to <body>, so click events on options
           // won't bubble through this element. Skip auto-advance for Select components.
@@ -262,7 +276,7 @@ export function useOnboardingTour(options: OnboardingOptions) {
             hasExecuted = true
 
             // Wait before advancing to allow user to see the result of their action
-            await new Promise(resolve => setTimeout(resolve, TIMING.INTERACTIVE_WAIT_MS))
+            await new Promise((resolve) => setTimeout(resolve, TIMING.INTERACTIVE_WAIT_MS))
 
             // Verify driver is still active and not destroyed
             if (!driverInstance || !driverInstance.isActive()) {
@@ -299,14 +313,14 @@ export function useOnboardingTour(options: OnboardingOptions) {
               element: htmlElement,
               handler: inputHandler,
               originalTabIndex,
-              eventTypes: ['input', 'change']
+              eventTypes: ['input', 'change'],
             }
           } else {
             const keyHandler = (e: KeyboardEvent) => {
-               if (['Enter', ' '].includes(e.key)) {
-                  e.preventDefault()
-                  clickHandler()
-               }
+              if (['Enter', ' '].includes(e.key)) {
+                e.preventDefault()
+                clickHandler()
+              }
             }
 
             htmlElement.addEventListener('click', clickHandler, { once: true })
@@ -317,7 +331,7 @@ export function useOnboardingTour(options: OnboardingOptions) {
               handler: clickHandler as () => void,
               keyHandler,
               originalTabIndex,
-              eventTypes: ['click']
+              eventTypes: ['click'],
             }
           }
         }
@@ -331,7 +345,7 @@ export function useOnboardingTour(options: OnboardingOptions) {
           globalKeyboardHandler = null
         }
         onboardingStore.setDriverInstance(null)
-      }
+      },
     })
 
     onboardingStore.setDriverInstance(driverInstance)
@@ -353,7 +367,7 @@ export function useOnboardingTour(options: OnboardingOptions) {
         const target = e.target as HTMLElement
         // 允许在输入框中使用方向键
         if (['INPUT', 'TEXTAREA'].includes(target?.tagName)) {
-           return
+          return
         }
 
         e.preventDefault()
@@ -364,9 +378,10 @@ export function useOnboardingTour(options: OnboardingOptions) {
         const currentStep = steps[currentIndex]
 
         if (currentStep && isInteractiveStep(currentStep) && currentStep.element) {
-          const targetElement = typeof currentStep.element === 'string'
-            ? document.querySelector(currentStep.element) as HTMLElement
-            : currentStep.element as HTMLElement
+          const targetElement =
+            typeof currentStep.element === 'string'
+              ? (document.querySelector(currentStep.element) as HTMLElement)
+              : (currentStep.element as HTMLElement)
 
           if (targetElement) {
             // 对于非输入类元素，提示用户需要点击或按Enter
@@ -380,12 +395,11 @@ export function useOnboardingTour(options: OnboardingOptions) {
 
         // 非交互式步骤才允许箭头键翻页
         void moveToStep((driverInstance!.getActiveIndex() ?? 0) + 1)
-      }
-      else if (e.key === 'Enter') {
+      } else if (e.key === 'Enter') {
         const target = e.target as HTMLElement
         // 允许在输入框中使用回车
         if (['INPUT', 'TEXTAREA'].includes(target?.tagName)) {
-           return
+          return
         }
 
         e.preventDefault()
@@ -396,9 +410,10 @@ export function useOnboardingTour(options: OnboardingOptions) {
         const currentStep = steps[currentIndex]
 
         if (currentStep && isInteractiveStep(currentStep) && currentStep.element) {
-          const targetElement = typeof currentStep.element === 'string'
-            ? document.querySelector(currentStep.element) as HTMLElement
-            : currentStep.element as HTMLElement
+          const targetElement =
+            typeof currentStep.element === 'string'
+              ? (document.querySelector(currentStep.element) as HTMLElement)
+              : (currentStep.element as HTMLElement)
 
           if (targetElement) {
             const isClickable = !['INPUT', 'TEXTAREA', 'SELECT'].includes(targetElement.tagName)
@@ -409,12 +424,14 @@ export function useOnboardingTour(options: OnboardingOptions) {
           }
         }
         void moveToStep((driverInstance!.getActiveIndex() ?? 0) + 1)
-      }
-      else if (e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft') {
         const target = e.target as HTMLElement
         // 允许在输入框中使用方向键
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName) || target?.isContentEditable) {
-           return
+        if (
+          ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName) ||
+          target?.isContentEditable
+        ) {
+          return
         }
 
         e.preventDefault()
@@ -456,7 +473,7 @@ export function useOnboardingTour(options: OnboardingOptions) {
   const nextStep = async (delay = 300) => {
     if (!driverInstance?.isActive()) return
     if (delay > 0) {
-      await new Promise(resolve => setTimeout(resolve, delay))
+      await new Promise((resolve) => setTimeout(resolve, delay))
     }
     driverInstance.moveNext()
   }
@@ -479,7 +496,7 @@ export function useOnboardingTour(options: OnboardingOptions) {
   onMounted(async () => {
     onboardingStore.setControlMethods({
       nextStep,
-      isCurrentStep
+      isCurrentStep,
     })
 
     if (onboardingStore.isDriverActive()) {
@@ -516,6 +533,6 @@ export function useOnboardingTour(options: OnboardingOptions) {
     isCurrentStep,
     hasSeen,
     markAsSeen,
-    clearSeen
+    clearSeen,
   }
 }

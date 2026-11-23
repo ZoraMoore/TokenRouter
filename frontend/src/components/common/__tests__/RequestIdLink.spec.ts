@@ -7,7 +7,10 @@ import type { User } from '@/types'
 import RequestIdLink from '../RequestIdLink.vue'
 
 const { copyToClipboard } = vi.hoisted(() => ({ copyToClipboard: vi.fn() }))
-vi.mock('vue-i18n', async (original) => ({ ...await original<typeof import('vue-i18n')>(), useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (original) => ({
+  ...(await original<typeof import('vue-i18n')>()),
+  useI18n: () => ({ t: (key: string) => key }),
+}))
 vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard }) }))
 enableAutoUnmount(afterEach)
 afterEach(() => setActivePinia(undefined))
@@ -17,7 +20,10 @@ async function render(role: 'admin' | 'user', link = true) {
   setActivePinia(pinia)
   const auth = useAuthStore()
   auth.user = { id: 1, role } as User
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }] })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }],
+  })
   await router.push('/usage')
   await router.isReady()
   const wrapper = mount(RequestIdLink, {

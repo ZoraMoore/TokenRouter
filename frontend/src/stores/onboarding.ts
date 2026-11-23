@@ -35,7 +35,7 @@ export const useOnboardingStore = defineStore('onboarding', () => {
   }
 
   function setControlMethods(methods: {
-    nextStep: NextStepCallback,
+    nextStep: NextStepCallback
     isCurrentStep: IsCurrentStepCallback
   }): void {
     nextStepCallback.value = methods.nextStep
@@ -103,6 +103,6 @@ export const useOnboardingStore = defineStore('onboarding', () => {
     replay,
     startTeamGuide,
     nextStep,
-    isCurrentStep
+    isCurrentStep,
   }
 })

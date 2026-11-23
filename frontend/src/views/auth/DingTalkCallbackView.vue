@@ -6,7 +6,9 @@
           {{ t('auth.dingtalk.callbackTitle') }}
         </h2>
         <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-          {{ isProcessing ? t('auth.dingtalk.callbackProcessing') : t('auth.dingtalk.callbackHint') }}
+          {{
+            isProcessing ? t('auth.dingtalk.callbackProcessing') : t('auth.dingtalk.callbackHint')
+          }}
         </p>
       </div>
 
@@ -92,7 +94,11 @@
               :disabled="isSubmitting || !invitationCode.trim()"
               @click="handleSubmitInvitation"
             >
-              {{ isSubmitting ? t('auth.dingtalk.completing') : t('auth.dingtalk.completeRegistration') }}
+              {{
+                isSubmitting
+                  ? t('auth.dingtalk.completing')
+                  : t('auth.dingtalk.completeRegistration')
+              }}
             </button>
           </template>
 
@@ -100,13 +106,19 @@
             <p class="text-sm text-gray-700 dark:text-gray-300">
               {{ t('auth.oauthFlow.reviewProfileBeforeContinue', { providerName }) }}
             </p>
-            <button class="btn btn-primary w-full" :disabled="isSubmitting" @click="handleContinueLogin">
+            <button
+              class="btn btn-primary w-full"
+              :disabled="isSubmitting"
+              @click="handleContinueLogin"
+            >
               {{ isSubmitting ? t('common.processing') : t('auth.continue') }}
             </button>
           </template>
 
           <template v-else-if="needsChooser">
-            <div class="rounded-surface border border-gray-200 bg-gray-50 p-4 dark:border-dark-600 dark:bg-dark-800/60">
+            <div
+              class="rounded-surface border border-gray-200 bg-gray-50 p-4 dark:border-dark-600 dark:bg-dark-800/60"
+            >
               <div class="space-y-4">
                 <div class="space-y-1">
                   <p class="text-sm font-medium text-gray-900 dark:text-white">
@@ -202,7 +214,7 @@
               {{
                 t('auth.oauthFlow.totpHint', {
                   providerName,
-                  account: totpUserEmailMasked || t('auth.oauthFlow.yourAccount')
+                  account: totpUserEmailMasked || t('auth.oauthFlow.yourAccount'),
                 })
               }}
             </p>
@@ -242,7 +254,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
 import PendingOAuthCreateAccountForm, {
-  type PendingOAuthCreateAccountPayload
+  type PendingOAuthCreateAccountPayload,
 } from '@/components/auth/PendingOAuthCreateAccountForm.vue'
 import { apiClient } from '@/api/client'
 import { useAuthStore, useAppStore } from '@/stores'
@@ -254,12 +266,12 @@ import {
   persistOAuthTokenContext,
   type OAuthAdoptionDecision,
   type OAuthTokenResponse,
-  type PendingOAuthExchangeResponse
+  type PendingOAuthExchangeResponse,
 } from '@/api/auth'
 import {
   clearAllAffiliateCodes,
   loadOAuthAffiliateCode,
-  oauthAffiliatePayload
+  oauthAffiliatePayload,
 } from '@/utils/oauthAffiliate'
 
 const route = useRoute()
@@ -284,7 +296,9 @@ const suggestedAvatarUrl = ref('')
 const adoptDisplayName = ref(true)
 const adoptAvatar = ref(true)
 const needsAdoptionConfirmation = ref(false)
-const pendingAccountAction = ref<'none' | 'choose_account_action' | 'create_account' | 'bind_login'>('none')
+const pendingAccountAction = ref<
+  'none' | 'choose_account_action' | 'create_account' | 'bind_login'
+>('none')
 const pendingAccountEmail = ref('')
 const bindLoginEmail = ref('')
 const bindLoginPassword = ref('')
@@ -303,25 +317,25 @@ const needsCreateAccount = computed(() => pendingAccountAction.value === 'create
 const needsChooser = computed(() => pendingAccountAction.value === 'choose_account_action')
 const needsBindLogin = computed(() => pendingAccountAction.value === 'bind_login')
 
-watch(invitationError, value => {
+watch(invitationError, (value) => {
   if (value) {
     appStore.showError(value)
   }
 })
 
-watch(accountActionError, value => {
+watch(accountActionError, (value) => {
   if (value) {
     appStore.showError(value)
   }
 })
 
-watch(totpError, value => {
+watch(totpError, (value) => {
   if (value) {
     appStore.showError(value)
   }
 })
 
-watch(errorMessage, value => {
+watch(errorMessage, (value) => {
   if (value) {
     appStore.showError(value)
   }
@@ -342,7 +356,7 @@ function persistPendingAuthSession(redirect?: string) {
     token: '',
     token_field: 'pending_oauth_token',
     provider: 'dingtalk',
-    redirect: sanitizeRedirectPath(redirect || redirectTo.value)
+    redirect: sanitizeRedirectPath(redirect || redirectTo.value),
   })
 }
 
@@ -363,7 +377,7 @@ function readLegacyFragmentLogin(params: URLSearchParams): OAuthTokenResponse | 
   }
 
   const completion: OAuthTokenResponse = {
-    access_token: accessToken
+    access_token: accessToken,
   }
   const refreshToken = params.get('refresh_token')?.trim() || ''
   if (refreshToken) {
@@ -392,7 +406,7 @@ function sanitizeRedirectPath(path: string | null | undefined): string {
 function currentAdoptionDecision(): OAuthAdoptionDecision {
   return {
     adoptDisplayName: adoptDisplayName.value,
-    adoptAvatar: adoptAvatar.value
+    adoptAvatar: adoptAvatar.value,
   }
 }
 
@@ -447,7 +461,7 @@ function extractPendingAccountEmail(completion: DingTalkPendingActionResponse): 
 }
 
 function resolvePendingAccountAction(
-  completion: DingTalkPendingActionResponse
+  completion: DingTalkPendingActionResponse,
 ): 'none' | 'choose_account_action' | 'create_account' | 'bind_login' {
   const raw = normalizedPendingState(completion.step || completion.error || completion.intent)
   if (
@@ -529,7 +543,8 @@ function applyTotpChallenge(completion: DingTalkPendingActionResponse): boolean 
 
 function switchToBindLoginMode(nextEmail?: string) {
   pendingAccountAction.value = 'bind_login'
-  bindLoginEmail.value = bindLoginEmail.value.trim() || nextEmail?.trim() || pendingAccountEmail.value.trim()
+  bindLoginEmail.value =
+    bindLoginEmail.value.trim() || nextEmail?.trim() || pendingAccountEmail.value.trim()
   bindLoginPassword.value = ''
   accountActionError.value = ''
   canReturnToCreateAccount.value = true
@@ -542,32 +557,39 @@ function switchToCreateAccountMode() {
 }
 
 function getRequestErrorMessage(error: unknown, fallback: string): string {
-  const err = error as { message?: string; response?: { data?: { detail?: string; message?: string } } }
+  const err = error as {
+    message?: string
+    response?: { data?: { detail?: string; message?: string } }
+  }
   return err.response?.data?.detail || err.response?.data?.message || err.message || fallback
 }
 
 function isCreateAccountRecoveryError(error: unknown): boolean {
-  const data = (error as {
-    response?: {
-      data?: {
-        reason?: string
-        error?: string
-        code?: string
-        step?: string
-        intent?: string
+  const data = (
+    error as {
+      response?: {
+        data?: {
+          reason?: string
+          error?: string
+          code?: string
+          step?: string
+          intent?: string
+        }
       }
     }
-  }).response?.data
+  ).response?.data
   const states = [data?.reason, data?.error, data?.code, data?.step, data?.intent]
-    .map(value => value?.trim().toLowerCase())
+    .map((value) => value?.trim().toLowerCase())
     .filter((value): value is string => Boolean(value))
 
-  return states.includes('email_exists') ||
+  return (
+    states.includes('email_exists') ||
     states.includes('bind_login_required') ||
     states.includes('bind_login') ||
     states.includes('adopt_existing_user_by_email') ||
     states.includes('existing_account_required') ||
     states.includes('existing_account_binding_required')
+  )
 }
 
 async function finalizeCompletion(completion: PendingOAuthExchangeResponse, redirect: string) {
@@ -596,7 +618,10 @@ async function finalizePendingAccountResponse(completion: DingTalkPendingActionR
   const redirect = sanitizeRedirectPath(completion.redirect || redirectTo.value)
 
   // step=email_completion: 用户无邮箱，需要跳到补邮箱页面
-  if (completion.step === 'email_completion' || (completion as Record<string, unknown>)['requires_email_completion'] === true) {
+  if (
+    completion.step === 'email_completion' ||
+    (completion as Record<string, unknown>)['requires_email_completion'] === true
+  ) {
     await router.replace('/auth/dingtalk/email-completion?redirect=' + encodeURIComponent(redirect))
     return
   }
@@ -649,8 +674,8 @@ async function handleSubmitInvitation() {
         pending_oauth_token: legacyPendingOAuthToken.value || undefined,
         invitation_code: invitationCode.value.trim(),
         ...oauthAffiliatePayload(affCode),
-        ...serializeAdoptionDecision(decision)
-      }
+        ...serializeAdoptionDecision(decision),
+      },
     )
     await finalizePendingAccountResponse(completion)
   } catch (e: unknown) {
@@ -665,7 +690,9 @@ async function handleSubmitInvitation() {
 async function handleContinueLogin() {
   isSubmitting.value = true
   try {
-    const completion = await exchangePendingOAuthCompletion(currentAdoptionDecision()) as DingTalkPendingActionResponse
+    const completion = (await exchangePendingOAuthCompletion(
+      currentAdoptionDecision(),
+    )) as DingTalkPendingActionResponse
     await finalizePendingAccountResponse(completion)
   } catch (e: unknown) {
     errorMessage.value = getRequestErrorMessage(e, t('auth.loginFailed'))
@@ -681,21 +708,24 @@ async function handleCreateAccount(payload: PendingOAuthCreateAccountPayload) {
 
   isSubmitting.value = true
   try {
-    const { data } = await apiClient.post<DingTalkPendingActionResponse>('/auth/oauth/pending/create-account', {
-      email: payload.email,
-      password: payload.password,
-      verify_code: payload.verifyCode || undefined,
-      ...(payload.turnstileToken ? { turnstile_token: payload.turnstileToken } : {}),
-      ...(payload.tencentCaptchaTicket
-        ? {
-            tencent_captcha_ticket: payload.tencentCaptchaTicket,
-            tencent_captcha_randstr: payload.tencentCaptchaRandstr
-        }
-        : {}),
-      invitation_code: payload.invitationCode || undefined,
-      ...oauthAffiliatePayload(loadOAuthAffiliateCode()),
-      ...serializeAdoptionDecision(currentAdoptionDecision())
-    })
+    const { data } = await apiClient.post<DingTalkPendingActionResponse>(
+      '/auth/oauth/pending/create-account',
+      {
+        email: payload.email,
+        password: payload.password,
+        verify_code: payload.verifyCode || undefined,
+        ...(payload.turnstileToken ? { turnstile_token: payload.turnstileToken } : {}),
+        ...(payload.tencentCaptchaTicket
+          ? {
+              tencent_captcha_ticket: payload.tencentCaptchaTicket,
+              tencent_captcha_randstr: payload.tencentCaptchaRandstr,
+            }
+          : {}),
+        invitation_code: payload.invitationCode || undefined,
+        ...oauthAffiliatePayload(loadOAuthAffiliateCode()),
+        ...serializeAdoptionDecision(currentAdoptionDecision()),
+      },
+    )
     await finalizePendingAccountResponse(data)
   } catch (e: unknown) {
     if (isCreateAccountRecoveryError(e)) {
@@ -716,11 +746,14 @@ async function handleBindLogin() {
 
   isSubmitting.value = true
   try {
-    const { data } = await apiClient.post<DingTalkPendingActionResponse>('/auth/oauth/pending/bind-login', {
-      email,
-      password,
-      ...serializeAdoptionDecision(currentAdoptionDecision())
-    })
+    const { data } = await apiClient.post<DingTalkPendingActionResponse>(
+      '/auth/oauth/pending/bind-login',
+      {
+        email,
+        password,
+        ...serializeAdoptionDecision(currentAdoptionDecision()),
+      },
+    )
     await finalizePendingAccountResponse(data)
   } catch (e: unknown) {
     accountActionError.value = getRequestErrorMessage(e, t('auth.loginFailed'))
@@ -738,7 +771,7 @@ async function handleSubmitTotpChallenge() {
   try {
     const completion = await login2FA({
       temp_token: totpTempToken.value,
-      totp_code: code
+      totp_code: code,
     })
     await authStore.setToken(completion.access_token)
     clearAllAffiliateCodes()
@@ -758,7 +791,7 @@ onMounted(async () => {
   const error = params.get('error')
   const errorDesc = params.get('error_description') || params.get('error_message') || ''
   const redirect = sanitizeRedirectPath(
-    params.get('redirect') || (route.query.redirect as string | undefined) || '/dashboard'
+    params.get('redirect') || (route.query.redirect as string | undefined) || '/dashboard',
   )
 
   try {
@@ -781,14 +814,14 @@ onMounted(async () => {
 
     if (error) {
       const i18nKey = `auth.dingtalk.error.${error}`
-      errorMessage.value = te(i18nKey) ? t(i18nKey) : (errorDesc || error)
+      errorMessage.value = te(i18nKey) ? t(i18nKey) : errorDesc || error
       isProcessing.value = false
       return
     }
 
     const completion = await exchangePendingOAuthCompletion()
     const completionRedirect = sanitizeRedirectPath(
-      completion.redirect || (route.query.redirect as string | undefined) || '/dashboard'
+      completion.redirect || (route.query.redirect as string | undefined) || '/dashboard',
     )
     applyAdoptionSuggestionState(completion)
     redirectTo.value = completionRedirect
@@ -798,7 +831,10 @@ onMounted(async () => {
     // 直接进入 bind_login 输入密码绑定已有账户。
     const wantsBindExisting = (route.query.bind as string | undefined) === '1'
     const presetEmail = ((route.query.email as string | undefined) || '').trim()
-    if (completionData.step === 'email_completion' || (completionData as unknown as Record<string, unknown>)['requires_email_completion'] === true) {
+    if (
+      completionData.step === 'email_completion' ||
+      (completionData as unknown as Record<string, unknown>)['requires_email_completion'] === true
+    ) {
       if (wantsBindExisting) {
         pendingAccountAction.value = 'bind_login'
         bindLoginEmail.value = presetEmail
@@ -808,7 +844,9 @@ onMounted(async () => {
         persistPendingAuthSession(completionRedirect)
         return
       }
-      await router.replace('/auth/dingtalk/email-completion?redirect=' + encodeURIComponent(completionRedirect))
+      await router.replace(
+        '/auth/dingtalk/email-completion?redirect=' + encodeURIComponent(completionRedirect),
+      )
       return
     }
 
@@ -847,5 +885,4 @@ onMounted(async () => {
 })
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

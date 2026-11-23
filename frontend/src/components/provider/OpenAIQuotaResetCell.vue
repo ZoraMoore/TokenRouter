@@ -11,23 +11,29 @@
         :title="countButtonTitle"
         @click="handleQuery()"
       >
-        <Icon
-          name="refresh"
-          size="xs"
-          :class="{ 'animate-spin': loading }"
-          :stroke-width="2"
-        />
+        <Icon name="refresh" size="xs" :class="{ 'animate-spin': loading }" :stroke-width="2" />
         <span>{{ t('admin.providers.openaiQuotaReset.count') }}</span>
         <span v-if="data">{{ availableResetCount }}</span>
       </button>
 
       <template v-if="!isShadow">
-        <button type="button" data-testid="quota-reset" class="inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-400 dark:hover:bg-amber-900/20"
-          :disabled="!canReset" :title="resetTitle" @click="confirming = true">
+        <button
+          type="button"
+          data-testid="quota-reset"
+          class="inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-400 dark:hover:bg-amber-900/20"
+          :disabled="!canReset"
+          :title="resetTitle"
+          @click="confirming = true"
+        >
           {{ t('common.reset') }}
         </button>
-        <button type="button" data-testid="quota-invite" class="inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5 text-xs font-medium text-primary-600 hover:bg-primary-50 disabled:opacity-50 dark:text-primary-500 dark:hover:bg-primary-500/8"
-          :disabled="resetting" @click="emit('invite-reset', provider)">
+        <button
+          type="button"
+          data-testid="quota-invite"
+          class="inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5 text-xs font-medium text-primary-600 hover:bg-primary-50 disabled:opacity-50 dark:text-primary-500 dark:hover:bg-primary-500/8"
+          :disabled="resetting"
+          @click="emit('invite-reset', provider)"
+        >
           {{ t('admin.providers.openaiQuotaReset.invite') }}
         </button>
       </template>
@@ -38,9 +44,17 @@
       <div class="flex flex-wrap items-center gap-1">
         <span
           class="inline-flex max-w-full items-center rounded-compact bg-gray-100 px-1.5 py-0.5 text-xs leading-4 text-gray-600 tabular-nums dark:bg-dark-800 dark:text-gray-300"
-          :title="t('admin.providers.openaiQuotaReset.expiresAtFull', { time: formatResetCreditExpiry(primaryResetCreditExpiry, 'full') })"
+          :title="
+            t('admin.providers.openaiQuotaReset.expiresAtFull', {
+              time: formatResetCreditExpiry(primaryResetCreditExpiry, 'full'),
+            })
+          "
         >
-          {{ t('admin.providers.openaiQuotaReset.expiresAt', { time: formatResetCreditExpiry(primaryResetCreditExpiry, 'short') }) }}
+          {{
+            t('admin.providers.openaiQuotaReset.expiresAt', {
+              time: formatResetCreditExpiry(primaryResetCreditExpiry, 'short'),
+            })
+          }}
         </span>
         <button
           v-if="hiddenResetCreditCount > 0"
@@ -66,7 +80,11 @@
           v-for="(expiresAt, index) in resetCreditExpirations"
           :key="`${expiresAt}-${index}`"
           class="flex min-w-0 items-center gap-1 tabular-nums"
-          :title="t('admin.providers.openaiQuotaReset.expiresAtFull', { time: formatResetCreditExpiry(expiresAt, 'full') })"
+          :title="
+            t('admin.providers.openaiQuotaReset.expiresAtFull', {
+              time: formatResetCreditExpiry(expiresAt, 'full'),
+            })
+          "
         >
           <span class="h-1 w-1 shrink-0 rounded-full bg-gray-400 dark:bg-dark-500" />
           <span class="truncate">{{ formatResetCreditExpiry(expiresAt, 'short') }}</span>
@@ -81,16 +99,23 @@
     >
       {{ truncatedError }}
     </div>
-    <div
-      v-else-if="warning"
-      class="max-w-[220px] text-xs text-amber-600 dark:text-amber-400"
-    >
+    <div v-else-if="warning" class="max-w-[220px] text-xs text-amber-600 dark:text-amber-400">
       {{ warning }}
     </div>
-    <div v-if="message" class="text-xs text-emerald-700 dark:text-emerald-400" role="status">{{ message }}</div>
-    <ConfirmDialog v-if="confirming" :show="confirming" :title="t('admin.providers.openaiQuotaReset.confirmTitle')"
-      :message="t('admin.providers.openaiQuotaReset.confirmMessage', { count: availableResetCount })"
-      :loading="resetting" @cancel="confirming = false" @confirm="handleReset" />
+    <div v-if="message" class="text-xs text-emerald-700 dark:text-emerald-400" role="status">{{
+      message
+    }}</div>
+    <ConfirmDialog
+      v-if="confirming"
+      :show="confirming"
+      :title="t('admin.providers.openaiQuotaReset.confirmTitle')"
+      :message="
+        t('admin.providers.openaiQuotaReset.confirmMessage', { count: availableResetCount })
+      "
+      :loading="resetting"
+      @cancel="confirming = false"
+      @confirm="handleReset"
+    />
   </div>
 </template>
 
@@ -98,11 +123,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Provider } from '@/types'
-import {
-  refreshOpenAIQuota,
-  resetOpenAIQuota,
-  type OpenAIQuotaUsage
-} from '@/api/admin/providers'
+import { refreshOpenAIQuota, resetOpenAIQuota, type OpenAIQuotaUsage } from '@/api/admin/providers'
 import Icon from '@/components/icons/Icon.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 
@@ -118,7 +139,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const visible = computed(() => props.provider.platform === 'openai' && props.provider.type === 'oauth')
+const visible = computed(
+  () => props.provider.platform === 'openai' && props.provider.type === 'oauth',
+)
 const loading = ref(false)
 const resetting = ref(false)
 const confirming = ref(false)
@@ -161,21 +184,34 @@ const readCachedResetCredits = (provider: Provider): OpenAIQuotaUsage | null => 
     fetched_at: 0,
     rate_limit_reset_credits: {
       available_count: availableCount,
-      credits
-    }
+      credits,
+    },
   }
 }
 
 data.value = readCachedResetCredits(props.provider)
 
-const availableResetCount = computed(() => data.value?.rate_limit_reset_credits?.available_count ?? 0)
-const canReset = computed(() => visible.value && !isShadow.value && !loading.value && !resetting.value && availableResetCount.value > 0)
-const resetTitle = computed(() => t(`admin.providers.openaiQuotaReset.${!data.value ? 'resetTooltipNeedQuery' : availableResetCount.value > 0 ? 'resetTooltipReady' : 'resetTooltipNoCredits'}`))
+const availableResetCount = computed(
+  () => data.value?.rate_limit_reset_credits?.available_count ?? 0,
+)
+const canReset = computed(
+  () =>
+    visible.value &&
+    !isShadow.value &&
+    !loading.value &&
+    !resetting.value &&
+    availableResetCount.value > 0,
+)
+const resetTitle = computed(() =>
+  t(
+    `admin.providers.openaiQuotaReset.${!data.value ? 'resetTooltipNeedQuery' : availableResetCount.value > 0 ? 'resetTooltipReady' : 'resetTooltipNoCredits'}`,
+  ),
+)
 const resetCreditExpirations = computed(() =>
   (data.value?.rate_limit_reset_credits?.credits ?? [])
     .map((credit) => credit.expires_at?.trim() ?? '')
     .filter((expiresAt) => expiresAt.length > 0)
-    .sort(compareResetCreditExpiry)
+    .sort(compareResetCreditExpiry),
 )
 const primaryResetCreditExpiry = computed(() => resetCreditExpirations.value[0] ?? '')
 const hiddenResetCreditCount = computed(() => Math.max(resetCreditExpirations.value.length - 1, 0))
@@ -188,14 +224,16 @@ const countButtonTitle = computed(() => {
 const resetCreditDetailsTitle = computed(() =>
   resetCreditExpirations.value
     .map((expiresAt) => formatResetCreditExpiry(expiresAt, 'full'))
-    .join('\n')
+    .join('\n'),
 )
 
 const resetCreditDetailsToggleLabel = computed(() => {
   if (showResetCreditDetails.value) {
     return t('admin.providers.openaiQuotaReset.collapseExpirations')
   }
-  return t('admin.providers.openaiQuotaReset.expandExpirations', { count: hiddenResetCreditCount.value })
+  return t('admin.providers.openaiQuotaReset.expandExpirations', {
+    count: hiddenResetCreditCount.value,
+  })
 })
 
 const truncatedError = computed(() => {
@@ -222,7 +260,7 @@ const formatResetCreditExpiry = (value: string, style: 'short' | 'full'): string
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
   }
   if (style === 'full') options.year = 'numeric'
   return new Intl.DateTimeFormat(undefined, options).format(date)
@@ -284,13 +322,24 @@ const handleReset = async () => {
     data.value = result.quota ?? null
     if (result.provider) emit('provider-updated', result.provider)
     if (result.quota) emit('quota-updated', result.quota)
-    if (result.code === 'reset' || result.code === 'success' || ((!result.code || result.code === 'ok') && result.windows_reset > 0)) {
-      message.value = t('admin.providers.openaiQuotaReset.resetSuccess', { windows: result.windows_reset })
+    if (
+      result.code === 'reset' ||
+      result.code === 'success' ||
+      ((!result.code || result.code === 'ok') && result.windows_reset > 0)
+    ) {
+      message.value = t('admin.providers.openaiQuotaReset.resetSuccess', {
+        windows: result.windows_reset,
+      })
     } else {
-      const outcomes: Record<string, string> = { nothing_to_reset: 'inviteResetNothingToReset', already_redeemed: 'inviteResetAlreadyRedeemed', no_credit: 'inviteResetNoCredit' }
+      const outcomes: Record<string, string> = {
+        nothing_to_reset: 'inviteResetNothingToReset',
+        already_redeemed: 'inviteResetAlreadyRedeemed',
+        no_credit: 'inviteResetNoCredit',
+      }
       message.value = t(`admin.providers.${outcomes[result.code] ?? 'inviteResetConsumeUnknown'}`)
     }
-    if (result.warning_code) warning.value = t('admin.providers.openaiQuotaReset.resetRefreshWarning')
+    if (result.warning_code)
+      warning.value = t('admin.providers.openaiQuotaReset.resetRefreshWarning')
   } catch (e) {
     if (request === generation) {
       data.value = null
@@ -317,11 +366,18 @@ watch(
     loading.value = false
     showResetCreditDetails.value = false
   },
-  { flush: 'sync' }
+  { flush: 'sync' },
 )
 
-watch(() => props.refreshToken, (token) => { if (token) void handleQuery(true) })
-onBeforeUnmount(() => { generation++ })
+watch(
+  () => props.refreshToken,
+  (token) => {
+    if (token) void handleQuery(true)
+  },
+)
+onBeforeUnmount(() => {
+  generation++
+})
 
 watch(resetCreditExpirations, () => {
   if (hiddenResetCreditCount.value <= 0) {

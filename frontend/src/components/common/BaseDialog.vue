@@ -106,7 +106,7 @@ const props = withDefaults(defineProps<Props>(), {
   flush: false,
   closeOnEscape: true,
   closeOnClickOutside: false,
-  zIndex: Z_INDEX.MODAL
+  zIndex: Z_INDEX.MODAL,
 })
 
 const emit = defineEmits<Emits>()
@@ -123,7 +123,7 @@ const widthClasses = computed(() => {
     normal: 'max-w-[calc(100vw-1rem)] sm:max-w-lg',
     wide: 'max-w-[calc(100vw-1rem)] sm:max-w-2xl md:max-w-3xl lg:max-w-4xl',
     'extra-wide': 'max-w-[calc(100vw-1rem)] sm:max-w-3xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl',
-    full: 'max-w-[calc(100vw-1rem)] sm:max-w-4xl md:max-w-5xl lg:max-w-6xl xl:max-w-7xl'
+    full: 'max-w-[calc(100vw-1rem)] sm:max-w-4xl md:max-w-5xl lg:max-w-6xl xl:max-w-7xl',
   }
   return widths[props.width]
 })
@@ -148,11 +148,15 @@ function handleAfterLeave() {
 }
 
 // 重新打开默认内容区时回顶，分页表单继续自行管理内部滚动。
-watch(() => props.show, async (open) => {
-  if (!open) return
-  await nextTick()
-  if (props.show && modalBodyRef.value) modalBodyRef.value.scrollTop = 0
-}, { immediate: true })
+watch(
+  () => props.show,
+  async (open) => {
+    if (!open) return
+    await nextTick()
+    if (props.show && modalBodyRef.value) modalBodyRef.value.scrollTop = 0
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   document.addEventListener('keydown', handleEscape)

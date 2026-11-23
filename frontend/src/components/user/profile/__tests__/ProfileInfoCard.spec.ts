@@ -5,27 +5,27 @@ import type { User } from '@/types'
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({
-    fullPath: '/profile'
-  })
+    fullPath: '/profile',
+  }),
 }))
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
-    user: null
-  })
+    user: null,
+  }),
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError: vi.fn(),
-    showSuccess: vi.fn()
-  })
+    showSuccess: vi.fn(),
+  }),
 }))
 
 vi.mock('@/composables/useBalanceDisplay', () => ({
   useBalanceDisplay: () => ({
-    formatBalanceAmount: (value: number | null | undefined) => `🍥${Number(value ?? 0).toFixed(2)}`
-  })
+    formatBalanceAmount: (value: number | null | undefined) => `🍥${Number(value ?? 0).toFixed(2)}`,
+  }),
 }))
 
 vi.mock('vue-i18n', async (importOriginal) => {
@@ -50,8 +50,8 @@ vi.mock('vue-i18n', async (importOriginal) => {
           return `Username synced from ${params?.providerName || 'provider'}`
         }
         return key
-      }
-    })
+      },
+    }),
   }
 })
 
@@ -71,7 +71,7 @@ function createUser(overrides: Partial<User> = {}): User {
     balance_notify_extra_emails: [],
     created_at: '2026-04-20T00:00:00Z',
     updated_at: '2026-04-20T00:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -79,13 +79,13 @@ describe('ProfileInfoCard', () => {
   it('renders basic account information inside the new overview shell', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {
-        user: createUser()
+        user: createUser(),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).toContain('alice@example.com')
@@ -98,13 +98,13 @@ describe('ProfileInfoCard', () => {
   it('uses the configured balance symbol in the account overview', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {
-        user: createUser({ balance: 5229.18 })
+        user: createUser({ balance: 5229.18 }),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     const balanceMetric = wrapper.get('[data-testid="profile-overview-metric-balance"]')
@@ -119,15 +119,15 @@ describe('ProfileInfoCard', () => {
           avatar_url: 'https://cdn.example.com/linuxdo.png',
           profile_sources: {
             avatar: { provider: 'linuxdo', source: 'linuxdo' },
-            username: { provider: 'linuxdo', source: 'linuxdo' }
-          }
-        })
+            username: { provider: 'linuxdo', source: 'linuxdo' },
+          },
+        }),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).toContain('Avatar synced from LinuxDo')
@@ -139,16 +139,16 @@ describe('ProfileInfoCard', () => {
       props: {
         user: createUser({
           profile_sources: {
-            username: { provider: 'oidc', source: 'oidc' }
-          }
+            username: { provider: 'oidc', source: 'oidc' },
+          },
         }),
-        oidcProviderName: 'ExampleID'
+        oidcProviderName: 'ExampleID',
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).toContain('Username synced from ExampleID')
@@ -161,15 +161,15 @@ describe('ProfileInfoCard', () => {
           email: 'legacy-user@oidc-connect.invalid',
           email_bound: false,
           auth_bindings: {
-            email: { bound: false }
-          }
-        })
+            email: { bound: false },
+          },
+        }),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).not.toContain('legacy-user@oidc-connect.invalid')
@@ -181,15 +181,15 @@ describe('ProfileInfoCard', () => {
         user: createUser({
           email: 'legacy-user@wechat-connect.invalid',
           identity_bindings: {
-            email: { bound: false }
-          }
-        })
+            email: { bound: false },
+          },
+        }),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).not.toContain('legacy-user@wechat-connect.invalid')
@@ -198,19 +198,27 @@ describe('ProfileInfoCard', () => {
   it('renders the approved overview hero and two-column content shell', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {
-        user: createUser()
+        user: createUser(),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
-    expect(wrapper.get('[data-testid="profile-overview-hero"]').text()).toContain('alice@example.com')
-    expect(wrapper.get('[data-testid="profile-overview-metric-balance"]').text()).toContain('Account Balance')
-    expect(wrapper.get('[data-testid="profile-overview-metric-concurrency"]').text()).toContain('Concurrency Limit')
-    expect(wrapper.get('[data-testid="profile-overview-metric-member-since"]').text()).toContain('Member Since')
+    expect(wrapper.get('[data-testid="profile-overview-hero"]').text()).toContain(
+      'alice@example.com',
+    )
+    expect(wrapper.get('[data-testid="profile-overview-metric-balance"]').text()).toContain(
+      'Account Balance',
+    )
+    expect(wrapper.get('[data-testid="profile-overview-metric-concurrency"]').text()).toContain(
+      'Concurrency Limit',
+    )
+    expect(wrapper.get('[data-testid="profile-overview-metric-member-since"]').text()).toContain(
+      'Member Since',
+    )
     expect(wrapper.find('[data-testid="profile-info-summary-grid"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="profile-main-column"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="profile-side-column"]').exists()).toBe(true)

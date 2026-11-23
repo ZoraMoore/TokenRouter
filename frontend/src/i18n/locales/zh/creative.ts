@@ -38,7 +38,8 @@ export default {
       examples: {
         poster: {
           label: '复古旅行海报',
-          prompt: '一张 1970 年代风格的复古旅行海报，海边小镇，暖橙色夕阳，颗粒纸张质感，大号无衬线标题字',
+          prompt:
+            '一张 1970 年代风格的复古旅行海报，海边小镇，暖橙色夕阳，颗粒纸张质感，大号无衬线标题字',
         },
         product: {
           label: '产品棚拍图',
@@ -112,7 +113,7 @@ export default {
       missing: '素材缺失',
     },
     history: {
-      noOutputs: "没有输出图片",
+      noOutputs: '没有输出图片',
       title: '历史记录',
       elapsed: '已用时 {time}',
       toggle: '展开 / 收起历史记录',

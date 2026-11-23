@@ -19,9 +19,7 @@
               required
               class="input"
               :placeholder="t('admin.groups.enterGroupName')"
-              :data-tour="
-                mode === 'create' ? 'group-form-name' : 'edit-group-form-name'
-              "
+              :data-tour="mode === 'create' ? 'group-form-name' : 'edit-group-form-name'"
             />
           </div>
           <div>
@@ -43,13 +41,21 @@
           <div class="md:col-span-2">
             <LocalizedFieldsEditor
               :model-value="form.localization"
-              :source-locale="mode === 'create' ? (locale || 'en') : null"
+              :source-locale="mode === 'create' ? locale || 'en' : null"
               :source="{ display_name: form.name, description: form.description }"
               :fields="[
                 { key: 'display_name', label: t('localization.displayName') },
-                { key: 'description', label: t('admin.groups.form.description'), placeholder: t('admin.groups.optionalDescription'), multiline: true },
+                {
+                  key: 'description',
+                  label: t('admin.groups.form.description'),
+                  placeholder: t('admin.groups.optionalDescription'),
+                  multiline: true,
+                },
               ]"
-              @update:model-value="form.localization = $event; form.description = $event.source.description"
+              @update:model-value="
+                form.localization = $event;
+                form.description = $event.source.description;
+              "
             />
           </div>
         </div>
@@ -88,13 +94,7 @@
           :id="`${idPrefix}-exclusive`"
           v-model="form.is_exclusive"
           :label="t('admin.groups.form.exclusive')"
-          :hint="
-            t(
-              form.is_exclusive
-                ? 'admin.groups.exclusive'
-                : 'admin.groups.public',
-            )
-          "
+          :hint="t(form.is_exclusive ? 'admin.groups.exclusive' : 'admin.groups.public')"
           :help="`${t('admin.groups.exclusiveTooltip.description')} ${t('admin.groups.exclusiveTooltip.exampleContent')}`"
           setting="is_exclusive"
           data-tour="group-form-exclusive"
@@ -103,10 +103,7 @@
     </template>
 
     <template #models>
-      <GroupRoutingPolicyFields
-        :id-prefix="idPrefix"
-        v-model="form.routing_policy"
-      />
+      <GroupRoutingPolicyFields :id-prefix="idPrefix" v-model="form.routing_policy" />
       <GroupModelRoutingFields
         :id-prefix="idPrefix"
         :enabled="form.model_routing_enabled"
@@ -119,9 +116,7 @@
         @pattern="(rule, value) => emit('rulePattern', rule, value)"
         @search="(rule, keyword) => emit('searchProviders', rule, keyword)"
         @focus="emit('focusProviders', $event)"
-        @select-provider="
-          (rule, provider) => emit('selectProvider', rule, provider)
-        "
+        @select-provider="(rule, provider) => emit('selectProvider', rule, provider)"
         @remove-provider="(rule, id) => emit('removeProvider', rule, id)"
       />
       <GroupModelsListFields
@@ -141,11 +136,9 @@
       <SettingsSection :title="t('admin.groups.settings.providerSelection')">
         <div v-if="options.copyProviders.length">
           <div class="mb-2 flex items-center gap-2">
-            <label
-              :for="`${idPrefix}-copy-providers`"
-              class="input-label mb-0"
-              >{{ t('admin.groups.copyProviders.title') }}</label
-            >
+            <label :for="`${idPrefix}-copy-providers`" class="input-label mb-0">{{
+              t('admin.groups.copyProviders.title')
+            }}</label>
             <HelpTooltip
               :content="t('admin.groups.copyProviders.tooltip')"
               :tooltip-id="`${idPrefix}-copy-help`"
@@ -164,18 +157,13 @@
               </template>
             </HelpTooltip>
           </div>
-          <div
-            v-if="form.copy_providers_from_group_ids.length"
-            class="mb-2 flex flex-wrap gap-2"
-          >
+          <div v-if="form.copy_providers_from_group_ids.length" class="mb-2 flex flex-wrap gap-2">
             <span
               v-for="groupId in form.copy_providers_from_group_ids"
               :key="groupId"
               class="inline-flex max-w-full items-center gap-2 rounded-compact bg-primary-100 px-2 py-1 text-xs text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
             >
-              <span class="min-w-0 break-all">{{
-                copyGroupLabel(groupId)
-              }}</span>
+              <span class="min-w-0 break-all">{{ copyGroupLabel(groupId) }}</span>
               <button
                 type="button"
                 class="shrink-0 rounded-compact focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
@@ -185,10 +173,9 @@
                   })
                 "
                 @click="
-                  form.copy_providers_from_group_ids =
-                    form.copy_providers_from_group_ids.filter(
-                      (id) => id !== groupId,
-                    )
+                  form.copy_providers_from_group_ids = form.copy_providers_from_group_ids.filter(
+                    (id) => id !== groupId,
+                  )
                 "
               >
                 <Icon name="x" size="sm" />
@@ -237,17 +224,12 @@
             class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-surface border border-gray-200 bg-gray-50/50 p-4 dark:border-dark-600 dark:bg-dark-800/40"
           >
             <div class="min-w-0">
-              <span
-                class="text-sm font-medium text-primary-900 dark:text-dark-50"
-                >{{ t('admin.groups.advancedSchedulerOverrides.label') }}</span
-              >
+              <span class="text-sm font-medium text-primary-900 dark:text-dark-50">{{
+                t('admin.groups.advancedSchedulerOverrides.label')
+              }}</span>
               <p class="input-hint">{{ advancedSummary }}</p>
             </div>
-            <button
-              type="button"
-              class="btn btn-secondary"
-              @click="emit('configureScheduler')"
-            >
+            <button type="button" class="btn btn-secondary" @click="emit('configureScheduler')">
               <Icon name="cog" size="sm" />{{
                 t('admin.groups.advancedSchedulerOverrides.configure')
               }}
@@ -265,11 +247,9 @@
       <SettingsSection :title="t('admin.groups.settings.fallbacks')">
         <div class="grid gap-4 md:grid-cols-2">
           <div>
-            <label
-              :for="`${idPrefix}-unavailable-fallback`"
-              class="input-label"
-              >{{ t('admin.groups.unavailableFallback.title') }}</label
-            >
+            <label :for="`${idPrefix}-unavailable-fallback`" class="input-label">{{
+              t('admin.groups.unavailableFallback.title')
+            }}</label>
             <Select
               :aria-label="t('admin.groups.form.schedulerType')"
               :id="`${idPrefix}-unavailable-fallback`"
@@ -383,9 +363,7 @@
               type="text"
               maxlength="512"
               class="input"
-              :placeholder="
-                t('admin.groups.availabilityProbe.userAgentPlaceholder')
-              "
+              :placeholder="t('admin.groups.availabilityProbe.userAgentPlaceholder')"
             />
           </div>
           <div class="md:col-span-2">
@@ -398,9 +376,7 @@
               data-group-field="probe-prompt"
               rows="3"
               class="input"
-              :placeholder="
-                t('admin.groups.availabilityProbe.promptPlaceholder')
-              "
+              :placeholder="t('admin.groups.availabilityProbe.promptPlaceholder')"
             />
           </div>
         </div>
@@ -470,10 +446,7 @@
           v-model:mappings="form.reasoning_effort_mappings"
         />
       </SettingsSection>
-      <GroupRequestCompatibilityFields
-        :id-prefix="idPrefix"
-        v-model="form.routing_policy"
-      />
+      <GroupRequestCompatibilityFields :id-prefix="idPrefix" v-model="form.routing_policy" />
     </template>
   </SettingsTabs>
 </template>
@@ -536,19 +509,19 @@ const { t, locale } = useI18n()
 const idPrefix = computed(() => `${props.mode}-group`)
 // 所有平台共用同一组页签，平台差异体现在页内字段。
 const tabs = computed(() =>
-  (['general', 'models', 'scheduling', 'protocol', 'request'] as const).map(
-    (key) => ({ key, label: t(`admin.groups.tabs.${key}`) }),
-  ),
+  (['general', 'models', 'scheduling', 'protocol', 'request'] as const).map((key) => ({
+    key,
+    label: t(`admin.groups.tabs.${key}`),
+  })),
 )
 const tabsRef = ref<InstanceType<typeof SettingsTabs> | null>(null)
-const reasoningRef = ref<InstanceType<
-  typeof ReasoningEffortPolicyFields
-> | null>(null)
+const reasoningRef = ref<InstanceType<typeof ReasoningEffortPolicyFields> | null>(null)
 
 // 候选在对应页签可见且设置开启时读取。
 watch(
-  () => (tabsRef.value?.activeTab === 'models' && props.modelsList.enabled)
-    || (tabsRef.value?.activeTab === 'scheduling' && props.modelValue.availability_probe_enabled),
+  () =>
+    (tabsRef.value?.activeTab === 'models' && props.modelsList.enabled) ||
+    (tabsRef.value?.activeTab === 'scheduling' && props.modelValue.availability_probe_enabled),
   (needsModels) => {
     if (needsModels) emit('loadModels')
   },
@@ -590,9 +563,7 @@ const fastOptions = computed(() => [
   { value: 'force_off', label: t('admin.groups.openaiFast.forceOff') },
 ])
 const advancedSummary = computed(() => {
-  const count = Object.keys(
-    props.modelValue.advanced_scheduler_overrides,
-  ).length
+  const count = Object.keys(props.modelValue.advanced_scheduler_overrides).length
   return count
     ? t('admin.groups.advancedSchedulerOverrides.overriddenCount', { count })
     : t('admin.groups.advancedSchedulerOverrides.allInherited')
@@ -600,24 +571,16 @@ const advancedSummary = computed(() => {
 const copyOptions = computed(() =>
   props.options.copyProviders.map((option) => ({
     ...option,
-    disabled: props.modelValue.copy_providers_from_group_ids.includes(
-      Number(option.value),
-    ),
+    disabled: props.modelValue.copy_providers_from_group_ids.includes(Number(option.value)),
   })),
 )
 function copyGroupLabel(id: number) {
-  return (
-    props.options.copyProviders.find((option) => option.value === id)?.label ??
-    `#${id}`
-  )
+  return props.options.copyProviders.find((option) => option.value === id)?.label ?? `#${id}`
 }
 function addCopyGroup(value: string | number | boolean | null) {
   const id = Number(value)
   if (id && !form.value.copy_providers_from_group_ids.includes(id)) {
-    form.value.copy_providers_from_group_ids = [
-      ...form.value.copy_providers_from_group_ids,
-      id,
-    ]
+    form.value.copy_providers_from_group_ids = [...form.value.copy_providers_from_group_ids, id]
   }
 }
 
@@ -625,9 +588,7 @@ async function validate() {
   if (tabsRef.value && !(await tabsRef.value.validate())) return false
   if (reasoningRef.value && !reasoningRef.value.validate()) {
     await nextTick()
-    await tabsRef.value?.revealField(
-      '[data-group-field="reasoning"] [role="alert"]',
-    )
+    await tabsRef.value?.revealField('[data-group-field="reasoning"] [role="alert"]')
     return false
   }
   return true

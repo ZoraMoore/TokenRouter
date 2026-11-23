@@ -8,7 +8,8 @@
         :title="chip.hint"
         class="whitespace-nowrap rounded-compact bg-gray-100 px-1.5 py-0.5 dark:bg-dark-700"
       >
-        <span class="text-gray-400 dark:text-gray-500">{{ chip.label }}</span> <span class="tabular-nums text-gray-600 dark:text-gray-300">{{ chip.value }}</span>
+        <span class="text-gray-400 dark:text-gray-500">{{ chip.label }}</span>
+        <span class="tabular-nums text-gray-600 dark:text-gray-300">{{ chip.value }}</span>
       </span>
     </div>
   </div>
@@ -42,20 +43,20 @@ const chips = computed(() => {
       key: 'requests',
       label: t('admin.providers.usageStats.requests'),
       value: formatCompactNumber(props.stats.requests, { allowBillions: false }),
-      hint: hint('requests')
+      hint: hint('requests'),
     },
     {
       key: 'tokens',
       label: t('admin.providers.usageStats.tokens'),
       value: formatCompactNumber(props.stats.tokens),
-      hint: hint('tokens')
+      hint: hint('tokens'),
     },
     {
       key: 'cost',
       label: t('admin.providers.usageStats.cost'),
       value: formatUsdAmount(props.stats.cost, { fractionDigits: 2 }),
-      hint: hint('cost')
-    }
+      hint: hint('cost'),
+    },
   ]
   // 数据包含 user_cost 时展示用户扣费，旧数据可能缺少该字段。
   if (props.stats.user_cost != null) {
@@ -63,7 +64,7 @@ const chips = computed(() => {
       key: 'userCost',
       label: t('admin.providers.usageStats.userCost'),
       value: formatBalanceAmount(props.stats.user_cost, { fractionDigits: 2 }),
-      hint: hint('userCost')
+      hint: hint('userCost'),
     })
   }
   return items

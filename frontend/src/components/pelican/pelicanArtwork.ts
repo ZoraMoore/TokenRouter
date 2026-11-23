@@ -1,11 +1,24 @@
-import { isPelicanArtwork, pelicanEfforts, type PelicanCandyAnswer, type PelicanGroup, type PelicanModel, type PelicanPlanKind, type PelicanResult, type PelicanResultDetail } from '@/api/pelicanTests'
+import {
+  isPelicanArtwork,
+  pelicanEfforts,
+  type PelicanCandyAnswer,
+  type PelicanGroup,
+  type PelicanModel,
+  type PelicanPlanKind,
+  type PelicanResult,
+  type PelicanResultDetail,
+} from '@/api/pelicanTests'
 import { overriddenQuestionName } from '@/i18n/pelicanQuestionNames'
 import { extractPelicanMarkup } from './pelicanMarkup'
 
 export type PelicanArtworkBody = { html: string; image?: never } | { image: string; html?: never }
 
 // 卡片和详情共用原文。早期记录只保存了可以独立显示的 SVG。
-export function pelicanArtworkBody(sample: Pick<PelicanResultDetail, 'question_kind' | 'status' | 'raw_answer'> & { answer?: string }): PelicanArtworkBody | null {
+export function pelicanArtworkBody(
+  sample: Pick<PelicanResultDetail, 'question_kind' | 'status' | 'raw_answer'> & {
+    answer?: string
+  },
+): PelicanArtworkBody | null {
   if (!isPelicanArtwork(sample.question_kind) || sample.status === 'inconclusive') return null
   if (sample.raw_answer) {
     const html = extractPelicanMarkup(sample.raw_answer)
@@ -24,7 +37,8 @@ export function pelicanImageSource(answer: string): string {
   if (!closing) return ''
   let svg = answer.slice(start, end + closing[0].length)
   const opening = svg.slice(0, svg.indexOf('>') + 1)
-  if (!/\sxmlns\s*=/.test(opening)) svg = svg.replace(/^<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"')
+  if (!/\sxmlns\s*=/.test(opening))
+    svg = svg.replace(/^<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"')
   try {
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
   } catch {
@@ -39,7 +53,10 @@ export function effortLabel(effort: PelicanResult['reasoning_effort']): string {
 }
 
 // 短于 0.1 秒的采样显示原始毫秒数，其余耗时保留一位小数。
-export function durationLabel(t: (key: string, params: Record<string, unknown>) => string, ms: number): string {
+export function durationLabel(
+  t: (key: string, params: Record<string, unknown>) => string,
+  ms: number,
+): string {
   if (ms < 100) return t('pelicanTests.durationMillis', { ms })
   return t('pelicanTests.durationSeconds', { seconds: (ms / 1000).toFixed(1) })
 }
@@ -87,7 +104,8 @@ export function pelicanQuestionSections(groups: PelicanGroup[]): QuestionSection
       }
       // 清单省略作品集时，使用最近一次可预览的绘图作答。
       const latest = model.latest
-      const artworks = model.artworks ?? (latest && latest.status !== 'inconclusive' ? [latest] : [])
+      const artworks =
+        model.artworks ?? (latest && latest.status !== 'inconclusive' ? [latest] : [])
       for (const artwork of artworks) {
         if (isPelicanArtwork(artwork.question_kind)) rowFor(artwork).samples.push(artwork)
       }

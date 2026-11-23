@@ -19,11 +19,11 @@ const sendPendingOAuthVerifyCode = vi.fn()
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({
-    query: {}
+    query: {},
   }),
   useRouter: () => ({
-    replace
-  })
+    replace,
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -39,8 +39,8 @@ vi.mock('vue-i18n', async () => {
           return key
         }
         return `${key}:${params.providerName}`
-      }
-    })
+      },
+    }),
   }
 })
 
@@ -48,18 +48,18 @@ vi.mock('@/stores', () => ({
   useAuthStore: () => ({
     setToken,
     setPendingAuthSession,
-    clearPendingAuthSession
+    clearPendingAuthSession,
   }),
   useAppStore: () => ({
     showSuccess,
-    showError
-  })
+    showError,
+  }),
 }))
 
 vi.mock('@/api/client', () => ({
   apiClient: {
-    post: (...args: any[]) => apiClientPost(...args)
-  }
+    post: (...args: any[]) => apiClientPost(...args),
+  },
 }))
 
 vi.mock('@/api/auth', async () => {
@@ -71,7 +71,7 @@ vi.mock('@/api/auth', async () => {
     getPublicSettings: (...args: any[]) => getPublicSettings(...args),
     login2FA: (...args: any[]) => login2FA(...args),
     sendVerifyCode: (...args: any[]) => sendVerifyCode(...args),
-    sendPendingOAuthVerifyCode: (...args: any[]) => sendPendingOAuthVerifyCode(...args)
+    sendPendingOAuthVerifyCode: (...args: any[]) => sendPendingOAuthVerifyCode(...args),
   }
 })
 
@@ -93,7 +93,7 @@ describe('OidcCallbackView', () => {
     getPublicSettings.mockResolvedValue({
       oidc_oauth_provider_name: 'ExampleID',
       turnstile_enabled: false,
-      turnstile_site_key: ''
+      turnstile_site_key: '',
     })
     window.location.hash = ''
     localStorage.clear()
@@ -110,9 +110,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -126,14 +126,15 @@ describe('OidcCallbackView', () => {
   })
 
   it('accepts the legacy pending oauth invitation fragment without pending-session exchange', async () => {
-    window.location.hash = '#error=invitation_required&pending_oauth_token=legacy-pending-token&redirect=%2Flegacy-invite'
+    window.location.hash =
+      '#error=invitation_required&pending_oauth_token=legacy-pending-token&redirect=%2Flegacy-invite'
     apiClientPost.mockResolvedValue({
       data: {
         access_token: 'legacy-access-token',
         refresh_token: 'legacy-refresh-token',
         expires_in: 3600,
-        token_type: 'Bearer'
-      }
+        token_type: 'Bearer',
+      },
     })
     setToken.mockResolvedValue({})
 
@@ -143,9 +144,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -159,7 +160,7 @@ describe('OidcCallbackView', () => {
       adopt_display_name: true,
       adopt_avatar: true,
       pending_oauth_token: 'legacy-pending-token',
-      invitation_code: 'invite-code'
+      invitation_code: 'invite-code',
     })
     expect(setToken).toHaveBeenCalledWith('legacy-access-token')
     expect(replace).toHaveBeenCalledWith('/legacy-invite')
@@ -171,7 +172,7 @@ describe('OidcCallbackView', () => {
       refresh_token: 'refresh-token',
       expires_in: 3600,
       redirect: '/dashboard',
-      adoption_required: true
+      adoption_required: true,
     })
     setToken.mockResolvedValue({})
 
@@ -181,9 +182,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -198,13 +199,13 @@ describe('OidcCallbackView', () => {
         redirect: '/dashboard',
         adoption_required: true,
         suggested_display_name: 'OIDC Nick',
-        suggested_avatar_url: 'https://cdn.example/oidc.png'
+        suggested_avatar_url: 'https://cdn.example/oidc.png',
       })
       .mockResolvedValueOnce({
         access_token: 'access-token',
         refresh_token: 'refresh-token',
         expires_in: 3600,
-        redirect: '/dashboard'
+        redirect: '/dashboard',
       })
     setToken.mockResolvedValue({})
 
@@ -214,9 +215,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -235,7 +236,7 @@ describe('OidcCallbackView', () => {
     expect(exchangePendingOAuthCompletion).toHaveBeenNthCalledWith(1)
     expect(exchangePendingOAuthCompletion).toHaveBeenNthCalledWith(2, {
       adoptDisplayName: false,
-      adoptAvatar: true
+      adoptAvatar: true,
     })
     expect(setToken).toHaveBeenCalledWith('access-token')
     expect(replace).toHaveBeenCalledWith('/dashboard')
@@ -247,10 +248,10 @@ describe('OidcCallbackView', () => {
         redirect: '/dashboard',
         adoption_required: true,
         suggested_display_name: 'OIDC Nick',
-        suggested_avatar_url: 'https://cdn.example/oidc.png'
+        suggested_avatar_url: 'https://cdn.example/oidc.png',
       })
       .mockResolvedValueOnce({
-        redirect: '/profile'
+        redirect: '/profile',
       })
 
     const wrapper = mount(OidcCallbackView, {
@@ -259,9 +260,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -271,7 +272,7 @@ describe('OidcCallbackView', () => {
 
     expect(exchangePendingOAuthCompletion).toHaveBeenNthCalledWith(2, {
       adoptDisplayName: true,
-      adoptAvatar: true
+      adoptAvatar: true,
     })
     expect(setToken).not.toHaveBeenCalled()
     expect(showSuccess).toHaveBeenCalledWith('profile.authBindings.bindSuccess')
@@ -284,7 +285,7 @@ describe('OidcCallbackView', () => {
         redirect: '/profile',
         adoption_required: true,
         suggested_display_name: 'OIDC Nick',
-        suggested_avatar_url: 'https://cdn.example/oidc.png'
+        suggested_avatar_url: 'https://cdn.example/oidc.png',
       })
       .mockResolvedValueOnce({
         step: 'bind_login_required',
@@ -292,7 +293,7 @@ describe('OidcCallbackView', () => {
         email: 'existing@example.com',
         adoption_required: true,
         suggested_display_name: 'OIDC Nick',
-        suggested_avatar_url: 'https://cdn.example/oidc.png'
+        suggested_avatar_url: 'https://cdn.example/oidc.png',
       })
 
     const wrapper = mount(OidcCallbackView, {
@@ -301,9 +302,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -312,15 +313,15 @@ describe('OidcCallbackView', () => {
 
     expect(showSuccess).not.toHaveBeenCalled()
     expect(replace).not.toHaveBeenCalled()
-    expect((wrapper.get('[data-testid="oidc-bind-login-email"]').element as HTMLInputElement).value).toBe(
-      'existing@example.com'
-    )
+    expect(
+      (wrapper.get('[data-testid="oidc-bind-login-email"]').element as HTMLInputElement).value,
+    ).toBe('existing@example.com')
   })
 
   it('persists a pending auth session when the oauth flow still needs account creation', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'email_required',
-      redirect: '/welcome'
+      redirect: '/welcome',
     })
 
     mount(OidcCallbackView, {
@@ -329,9 +330,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -340,7 +341,7 @@ describe('OidcCallbackView', () => {
       token: '',
       token_field: 'pending_oauth_token',
       provider: 'oidc',
-      redirect: '/welcome'
+      redirect: '/welcome',
     })
   })
 
@@ -350,13 +351,13 @@ describe('OidcCallbackView', () => {
       redirect: '/dashboard',
       adoption_required: true,
       suggested_display_name: 'OIDC Nick',
-      suggested_avatar_url: 'https://cdn.example/oidc.png'
+      suggested_avatar_url: 'https://cdn.example/oidc.png',
     })
     completeOIDCOAuthRegistration.mockResolvedValue({
       access_token: 'access-token',
       refresh_token: 'refresh-token',
       expires_in: 3600,
-      token_type: 'Bearer'
+      token_type: 'Bearer',
     })
     setToken.mockResolvedValue({})
 
@@ -366,9 +367,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -379,10 +380,14 @@ describe('OidcCallbackView', () => {
     await wrapper.find('input[type="text"]').setValue('invite-code')
     await wrapper.find('button').trigger('click')
 
-    expect(completeOIDCOAuthRegistration).toHaveBeenCalledWith('invite-code', {
-      adoptDisplayName: true,
-      adoptAvatar: false
-    }, undefined)
+    expect(completeOIDCOAuthRegistration).toHaveBeenCalledWith(
+      'invite-code',
+      {
+        adoptDisplayName: true,
+        adoptAvatar: false,
+      },
+      undefined,
+    )
   })
 
   it('keeps the oauth flow active when complete-registration returns another pending step', async () => {
@@ -391,7 +396,7 @@ describe('OidcCallbackView', () => {
       redirect: '/dashboard',
       adoption_required: true,
       suggested_display_name: 'OIDC Nick',
-      suggested_avatar_url: 'https://cdn.example/oidc.png'
+      suggested_avatar_url: 'https://cdn.example/oidc.png',
     })
     completeOIDCOAuthRegistration.mockResolvedValue({
       auth_result: 'pending_session',
@@ -400,7 +405,7 @@ describe('OidcCallbackView', () => {
       email: 'fresh@example.com',
       resolved_email: 'fresh@example.com',
       force_email_on_signup: true,
-      adoption_required: true
+      adoption_required: true,
     })
 
     const wrapper = mount(OidcCallbackView, {
@@ -409,9 +414,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -419,10 +424,14 @@ describe('OidcCallbackView', () => {
     await wrapper.find('button').trigger('click')
     await flushPromises()
 
-    expect(completeOIDCOAuthRegistration).toHaveBeenCalledWith('invite-code', {
-      adoptDisplayName: true,
-      adoptAvatar: true
-    }, undefined)
+    expect(completeOIDCOAuthRegistration).toHaveBeenCalledWith(
+      'invite-code',
+      {
+        adoptDisplayName: true,
+        adoptAvatar: true,
+      },
+      undefined,
+    )
     expect(setToken).not.toHaveBeenCalled()
     expect(replace).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('auth.oauthFlow.bindExistingAccount')
@@ -434,22 +443,22 @@ describe('OidcCallbackView', () => {
       oidc_oauth_provider_name: 'ExampleID',
       invitation_code_enabled: true,
       turnstile_enabled: false,
-      turnstile_site_key: ''
+      turnstile_site_key: '',
     })
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'email_required',
       redirect: '/welcome',
       adoption_required: true,
       suggested_display_name: 'OIDC Nick',
-      suggested_avatar_url: 'https://cdn.example/oidc.png'
+      suggested_avatar_url: 'https://cdn.example/oidc.png',
     })
     apiClientPost.mockResolvedValue({
       data: {
         access_token: 'new-access-token',
         refresh_token: 'new-refresh-token',
         expires_in: 3600,
-        token_type: 'Bearer'
-      }
+        token_type: 'Bearer',
+      },
     })
     setToken.mockResolvedValue({})
 
@@ -459,9 +468,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -482,7 +491,7 @@ describe('OidcCallbackView', () => {
       verify_code: '246810',
       invitation_code: 'INVITE123',
       adopt_display_name: true,
-      adopt_avatar: false
+      adopt_avatar: false,
     })
     expect(setToken).toHaveBeenCalledWith('new-access-token')
     expect(replace).toHaveBeenCalledWith('/welcome')
@@ -491,15 +500,15 @@ describe('OidcCallbackView', () => {
   it('switches to bind-login when create-account returns EMAIL_EXISTS', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'email_required',
-      redirect: '/welcome'
+      redirect: '/welcome',
     })
     apiClientPost.mockRejectedValue({
       response: {
         data: {
           reason: 'EMAIL_EXISTS',
-          message: 'email already exists'
-        }
-      }
+          message: 'email already exists',
+        },
+      },
     })
 
     const wrapper = mount(OidcCallbackView, {
@@ -508,9 +517,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -519,15 +528,15 @@ describe('OidcCallbackView', () => {
     await wrapper.get('[data-testid="oidc-create-account-submit"]').trigger('click')
     await flushPromises()
 
-    expect((wrapper.get('[data-testid="oidc-bind-login-email"]').element as HTMLInputElement).value).toBe(
-      'existing@example.com'
-    )
+    expect(
+      (wrapper.get('[data-testid="oidc-bind-login-email"]').element as HTMLInputElement).value,
+    ).toBe('existing@example.com')
   })
 
   it('shows create-account failures through toast without inline error text', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'email_required',
-      redirect: '/welcome'
+      redirect: '/welcome',
     })
     apiClientPost.mockRejectedValue(new Error('create failed'))
 
@@ -537,9 +546,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -555,11 +564,11 @@ describe('OidcCallbackView', () => {
   it('sends a verify code for pending oauth account creation', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'email_required',
-      redirect: '/welcome'
+      redirect: '/welcome',
     })
     sendPendingOAuthVerifyCode.mockResolvedValue({
       message: 'sent',
-      countdown: 60
+      countdown: 60,
     })
 
     const wrapper = mount(OidcCallbackView, {
@@ -568,9 +577,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -580,7 +589,7 @@ describe('OidcCallbackView', () => {
     await flushPromises()
 
     expect(sendPendingOAuthVerifyCode).toHaveBeenCalledWith({
-      email: 'new@example.com'
+      email: 'new@example.com',
     })
   })
 
@@ -591,15 +600,15 @@ describe('OidcCallbackView', () => {
       email: 'existing@example.com',
       adoption_required: true,
       suggested_display_name: 'OIDC Nick',
-      suggested_avatar_url: 'https://cdn.example/oidc.png'
+      suggested_avatar_url: 'https://cdn.example/oidc.png',
     })
     apiClientPost.mockResolvedValue({
       data: {
         access_token: 'bind-access-token',
         refresh_token: 'bind-refresh-token',
         expires_in: 3600,
-        token_type: 'Bearer'
-      }
+        token_type: 'Bearer',
+      },
     })
     setToken.mockResolvedValue({})
 
@@ -609,9 +618,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -628,7 +637,7 @@ describe('OidcCallbackView', () => {
       email: 'existing@example.com',
       password: 'secret-password',
       adopt_display_name: false,
-      adopt_avatar: true
+      adopt_avatar: true,
     })
     expect(setToken).toHaveBeenCalledWith('bind-access-token')
     expect(replace).toHaveBeenCalledWith('/profile/security')
@@ -641,17 +650,17 @@ describe('OidcCallbackView', () => {
       email: 'existing@example.com',
       adoption_required: true,
       suggested_display_name: 'OIDC Nick',
-      suggested_avatar_url: 'https://cdn.example/oidc.png'
+      suggested_avatar_url: 'https://cdn.example/oidc.png',
     })
     apiClientPost.mockResolvedValue({
       data: {
         requires_2fa: true,
         temp_token: 'temp-123',
-        user_email_masked: 'o***g@example.com'
-      }
+        user_email_masked: 'o***g@example.com',
+      },
     })
     login2FA.mockResolvedValue({
-      access_token: '2fa-access-token'
+      access_token: '2fa-access-token',
     })
     setToken.mockResolvedValue({})
 
@@ -661,9 +670,9 @@ describe('OidcCallbackView', () => {
           AuthLayout: { template: '<div><slot /></div>' },
           Icon: true,
           RouterLink: { template: '<a><slot /></a>' },
-          transition: false
-        }
-      }
+          transition: false,
+        },
+      },
     })
 
     await flushPromises()
@@ -681,7 +690,7 @@ describe('OidcCallbackView', () => {
 
     expect(login2FA).toHaveBeenCalledWith({
       temp_token: 'temp-123',
-      totp_code: '123456'
+      totp_code: '123456',
     })
     expect(setToken).toHaveBeenCalledWith('2fa-access-token')
     expect(replace).toHaveBeenCalledWith('/profile')

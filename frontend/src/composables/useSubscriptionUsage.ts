@@ -23,20 +23,20 @@ export function useSubscriptionUsage() {
         key: 'daily',
         label: t('subscriptionProgress.daily'),
         used: subscription.daily_usage_usd || 0,
-        limit: subscription.daily_limit_usd
+        limit: subscription.daily_limit_usd,
       },
       {
         key: 'weekly',
         label: t('subscriptionProgress.weekly'),
         used: subscription.weekly_usage_usd || 0,
-        limit: subscription.weekly_limit_usd
+        limit: subscription.weekly_limit_usd,
       },
       {
         key: 'monthly',
         label: t('subscriptionProgress.monthly'),
         used: subscription.monthly_usage_usd || 0,
-        limit: subscription.monthly_limit_usd
-      }
+        limit: subscription.monthly_limit_usd,
+      },
     ]
     return windows.filter((window) => window.limit != null && window.limit > 0)
   }
@@ -105,6 +105,6 @@ export function useSubscriptionUsage() {
     getProgressWidth,
     formatUsage,
     formatExpiration,
-    getDaysRemainingClass
+    getDaysRemainingClass,
   }
 }

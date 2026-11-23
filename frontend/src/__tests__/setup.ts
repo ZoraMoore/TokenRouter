@@ -26,21 +26,24 @@ function createMemoryStorage(): Storage {
     },
     setItem(key: string, value: string) {
       values.set(key, String(value))
-    }
+    },
   }
 }
 
-if (typeof globalThis.localStorage === 'undefined' || typeof globalThis.localStorage.getItem !== 'function') {
+if (
+  typeof globalThis.localStorage === 'undefined' ||
+  typeof globalThis.localStorage.getItem !== 'function'
+) {
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
-    value: createMemoryStorage()
+    value: createMemoryStorage(),
   })
 }
 
 if (typeof window !== 'undefined' && typeof window.localStorage.getItem !== 'function') {
   Object.defineProperty(window, 'localStorage', {
     configurable: true,
-    value: globalThis.localStorage
+    value: globalThis.localStorage,
   })
 }
 

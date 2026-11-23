@@ -6,7 +6,7 @@ export default createFallbackIcon('minus', [
   [
     'path',
     {
-      d: 'M5 12h14'
-    }
-  ]
+      d: 'M5 12h14',
+    },
+  ],
 ])

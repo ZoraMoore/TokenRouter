@@ -12,14 +12,18 @@ function mountEditor(value: AnnouncementTargeting) {
     props: {
       modelValue: value,
       plans: [],
-      'onUpdate:modelValue': updated => { void wrapper.setProps({ modelValue: updated }) },
+      'onUpdate:modelValue': (updated) => {
+        void wrapper.setProps({ modelValue: updated })
+      },
     },
     global: { stubs: { Select: true, Icon: true, 'transition-group': true } },
   })
   return wrapper
 }
 
-const balanceGroup = (value: number) => ({ all_of: [{ type: 'balance' as const, operator: 'gte' as const, value }] })
+const balanceGroup = (value: number) => ({
+  all_of: [{ type: 'balance' as const, operator: 'gte' as const, value }],
+})
 
 describe('AnnouncementTargetingEditor', () => {
   it('克隆更新保留焦点和行身份，提交数据不包含展示 key', async () => {
@@ -41,7 +45,9 @@ describe('AnnouncementTargetingEditor', () => {
   })
 
   it('删除 AND 条件后保留剩余输入，并沿用空组校验', async () => {
-    const wrapper = mountEditor({ any_of: [{ all_of: [...balanceGroup(1).all_of, ...balanceGroup(2).all_of] }] })
+    const wrapper = mountEditor({
+      any_of: [{ all_of: [...balanceGroup(1).all_of, ...balanceGroup(2).all_of] }],
+    })
     const second = wrapper.findAll('input[type="number"]')[1].element
     await wrapper.get('[data-testid="announcement-conditions-0-remove-0"]').trigger('click')
     await flushPromises()
@@ -53,9 +59,19 @@ describe('AnnouncementTargetingEditor', () => {
   })
 
   it('OR 和 AND 条目达到 50 时禁用各自的添加按钮', () => {
-    const wrapper = mountEditor({ any_of: Array.from({ length: 50 }, (_, index) => index === 0 ? { all_of: Array.from({ length: 50 }, () => balanceGroup(1).all_of[0]) } : balanceGroup(1)) })
-    expect(wrapper.get('[data-testid="announcement-groups-add"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('[data-testid="announcement-conditions-0-add"]').attributes('disabled')).toBeDefined()
+    const wrapper = mountEditor({
+      any_of: Array.from({ length: 50 }, (_, index) =>
+        index === 0
+          ? { all_of: Array.from({ length: 50 }, () => balanceGroup(1).all_of[0]) }
+          : balanceGroup(1),
+      ),
+    })
+    expect(
+      wrapper.get('[data-testid="announcement-groups-add"]').attributes('disabled'),
+    ).toBeDefined()
+    expect(
+      wrapper.get('[data-testid="announcement-conditions-0-add"]').attributes('disabled'),
+    ).toBeDefined()
     wrapper.unmount()
   })
 })

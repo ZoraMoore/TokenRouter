@@ -1,10 +1,20 @@
 <template>
-  <BaseDialog :show="show" :title="title" width="extra-wide" :close-on-click-outside="true" @close="close">
+  <BaseDialog
+    :show="show"
+    :title="title"
+    width="extra-wide"
+    :close-on-click-outside="true"
+    @close="close"
+  >
     <ContentSkeleton v-if="loading" variant="detail" :rows="6" />
 
     <div v-else-if="detailFailed" class="space-y-4 py-10 text-center" role="alert">
-      <p class="text-sm text-gray-600 dark:text-dark-300">{{ t('admin.ops.failedToLoadErrorDetail') }}</p>
-      <button type="button" class="btn btn-secondary" @click="loadDetail">{{ t('common.retry') }}</button>
+      <p class="text-sm text-gray-600 dark:text-dark-300">{{
+        t('admin.ops.failedToLoadErrorDetail')
+      }}</p>
+      <button type="button" class="btn btn-secondary" @click="loadDetail">{{
+        t('common.retry')
+      }}</button>
     </div>
     <p v-else-if="!detail" class="py-10 text-center text-sm text-gray-500 dark:text-dark-300">
       {{ t('admin.ops.errorDetail.noErrorSelected') }}
@@ -13,27 +23,46 @@
     <div v-else class="error-detail min-w-0 space-y-6">
       <section :aria-labelledby="`${panelId}-summary`" class="min-w-0" data-testid="error-summary">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h4 :id="`${panelId}-summary`" class="text-sm font-semibold text-gray-900 dark:text-dark-100">
+          <h4
+            :id="`${panelId}-summary`"
+            class="text-sm font-semibold text-gray-900 dark:text-dark-100"
+          >
             {{ t('admin.ops.errorDetail.summary') }}
           </h4>
           <span v-if="summary.source" class="text-xs text-gray-500 dark:text-dark-400">
             {{ t('admin.ops.errorDetail.summarySource', { source: payloadLabel(summary.source) }) }}
           </span>
         </div>
-        <p class="mt-3 max-w-prose line-clamp-4 break-words text-base font-semibold leading-6 text-gray-900 dark:text-dark-100">
+        <p
+          class="mt-3 max-w-prose line-clamp-4 break-words text-base font-semibold leading-6 text-gray-900 dark:text-dark-100"
+        >
           {{ summaryText(summary) }}
         </p>
         <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
           <div class="flex items-center gap-2">
-            <span class="text-gray-500 dark:text-dark-400">{{ t('admin.ops.errorDetail.status') }}</span>
-            <span class="rounded-compact px-2 py-1 font-mono font-semibold" :class="statusBadgeClass(detail.status_code)">{{ detail.status_code }}</span>
+            <span class="text-gray-500 dark:text-dark-400">{{
+              t('admin.ops.errorDetail.status')
+            }}</span>
+            <span
+              class="rounded-compact px-2 py-1 font-mono font-semibold"
+              :class="statusBadgeClass(detail.status_code)"
+              >{{ detail.status_code }}</span
+            >
           </div>
           <div class="flex items-center gap-2">
-            <span class="text-gray-500 dark:text-dark-400">{{ t('admin.ops.errorDetail.upstreamStatus') }}</span>
-            <span class="rounded-compact px-2 py-1 font-mono font-semibold" :class="statusBadgeClass(detail.upstream_status_code)">{{ detail.upstream_status_code ?? '—' }}</span>
+            <span class="text-gray-500 dark:text-dark-400">{{
+              t('admin.ops.errorDetail.upstreamStatus')
+            }}</span>
+            <span
+              class="rounded-compact px-2 py-1 font-mono font-semibold"
+              :class="statusBadgeClass(detail.upstream_status_code)"
+              >{{ detail.upstream_status_code ?? '—' }}</span
+            >
           </div>
         </div>
-        <dl class="mt-4 grid min-w-0 grid-cols-1 gap-4 rounded-surface bg-gray-50 p-4 dark:bg-dark-950 sm:grid-cols-2">
+        <dl
+          class="mt-4 grid min-w-0 grid-cols-1 gap-4 rounded-surface bg-gray-50 p-4 dark:bg-dark-950 sm:grid-cols-2"
+        >
           <div class="min-w-0">
             <dt class="detail-label">{{ t('admin.ops.errorDetail.provider') }}</dt>
             <dd class="detail-value">{{ detail.provider_name || detail.provider_id || '—' }}</dd>
@@ -48,14 +77,18 @@
                 <span class="sr-only">{{ t('admin.ops.errorDetail.upstreamModel') }}: </span>
                 <span>{{ detail.upstream_model }}</span>
               </template>
-              <template v-else>{{ detail.upstream_model || detail.requested_model || detail.model || '—' }}</template>
+              <template v-else>{{
+                detail.upstream_model || detail.requested_model || detail.model || '—'
+              }}</template>
             </dd>
           </div>
         </dl>
       </section>
 
       <section class="detail-section" :aria-labelledby="`${panelId}-request`">
-        <h4 :id="`${panelId}-request`" class="detail-heading">{{ t('admin.ops.errorDetail.requestInfo') }}</h4>
+        <h4 :id="`${panelId}-request`" class="detail-heading">{{
+          t('admin.ops.errorDetail.requestInfo')
+        }}</h4>
         <dl class="mt-4 grid min-w-0 grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
           <div class="detail-metadata sm:col-span-2">
             <dt class="detail-label">{{ t('admin.ops.errorDetail.requestId') }}</dt>
@@ -63,7 +96,11 @@
           </div>
           <div v-for="field in requestFields" :key="field.key" class="detail-metadata">
             <dt class="detail-label">{{ t(`admin.ops.errorDetail.${field.key}`) }}</dt>
-            <dd class="min-w-0 flex-1 break-all text-sm leading-6 text-gray-900 dark:text-dark-100" :class="{ 'font-mono': field.mono }">{{ field.value }}</dd>
+            <dd
+              class="min-w-0 flex-1 break-all text-sm leading-6 text-gray-900 dark:text-dark-100"
+              :class="{ 'font-mono': field.mono }"
+              >{{ field.value }}</dd
+            >
           </div>
         </dl>
       </section>
@@ -75,26 +112,71 @@
         data-testid="upstream-attempts"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h4 :id="`${panelId}-attempts`" class="detail-heading">{{ t('admin.ops.errorDetail.upstreamAttempts') }}</h4>
-          <span v-if="upstreamErrors.length" class="text-xs tabular-nums text-gray-500 dark:text-dark-400">
-            {{ t('admin.ops.errorDetail.attemptCount', { count: upstreamErrors.length, total: upstreamTotal }) }}
+          <h4 :id="`${panelId}-attempts`" class="detail-heading">{{
+            t('admin.ops.errorDetail.upstreamAttempts')
+          }}</h4>
+          <span
+            v-if="upstreamErrors.length"
+            class="text-xs tabular-nums text-gray-500 dark:text-dark-400"
+          >
+            {{
+              t('admin.ops.errorDetail.attemptCount', {
+                count: upstreamErrors.length,
+                total: upstreamTotal,
+              })
+            }}
           </span>
         </div>
-        <ContentSkeleton v-if="upstreamLoading && !upstreamErrors.length" variant="list" :rows="2" class="mt-4" />
-        <p v-else-if="!upstreamFailed && !upstreamErrors.length && upstreamTotal === 0" class="mt-4 text-sm text-gray-500 dark:text-dark-300">
+        <ContentSkeleton
+          v-if="upstreamLoading && !upstreamErrors.length"
+          variant="list"
+          :rows="2"
+          class="mt-4"
+        />
+        <p
+          v-else-if="!upstreamFailed && !upstreamErrors.length && upstreamTotal === 0"
+          class="mt-4 text-sm text-gray-500 dark:text-dark-300"
+        >
           {{ t('admin.ops.errorDetail.noUpstreamAttempts') }}
         </p>
         <ol v-if="upstreamErrors.length" class="mt-4 divide-y divide-gray-200 dark:divide-dark-700">
-          <li v-for="(attempt, index) in upstreamAttempts" :key="attempt.detail.id" class="min-w-0 py-4 first:pt-0 last:pb-0">
+          <li
+            v-for="(attempt, index) in upstreamAttempts"
+            :key="attempt.detail.id"
+            class="min-w-0 py-4 first:pt-0 last:pb-0"
+          >
             <div class="flex min-w-0 flex-wrap items-center gap-2">
-              <span class="text-xs tabular-nums text-gray-500 dark:text-dark-400">#{{ index + 1 }}</span>
-              <span class="min-w-0 max-w-prose break-all text-sm font-medium text-gray-900 dark:text-dark-100">{{ attempt.detail.provider_name || attempt.detail.provider_id || '—' }}</span>
-              <span class="rounded-compact px-2 py-1 font-mono text-xs font-semibold" :class="statusBadgeClass(attempt.detail.upstream_status_code ?? attempt.detail.status_code)">{{ attempt.detail.upstream_status_code ?? attempt.detail.status_code ?? '—' }}</span>
-              <time class="text-xs text-gray-500 dark:text-dark-400 sm:ml-auto">{{ formatDateTime(attempt.detail.created_at) }}</time>
+              <span class="text-xs tabular-nums text-gray-500 dark:text-dark-400"
+                >#{{ index + 1 }}</span
+              >
+              <span
+                class="min-w-0 max-w-prose break-all text-sm font-medium text-gray-900 dark:text-dark-100"
+                >{{ attempt.detail.provider_name || attempt.detail.provider_id || '—' }}</span
+              >
+              <span
+                class="rounded-compact px-2 py-1 font-mono text-xs font-semibold"
+                :class="
+                  statusBadgeClass(
+                    attempt.detail.upstream_status_code ?? attempt.detail.status_code,
+                  )
+                "
+                >{{
+                  attempt.detail.upstream_status_code ?? attempt.detail.status_code ?? '—'
+                }}</span
+              >
+              <time class="text-xs text-gray-500 dark:text-dark-400 sm:ml-auto">{{
+                formatDateTime(attempt.detail.created_at)
+              }}</time>
             </div>
-            <p class="mt-2 max-w-prose line-clamp-2 break-words text-sm leading-6 text-gray-700 dark:text-dark-200">{{ summaryText(attempt.summary) }}</p>
+            <p
+              class="mt-2 max-w-prose line-clamp-2 break-words text-sm leading-6 text-gray-700 dark:text-dark-200"
+              >{{ summaryText(attempt.summary) }}</p
+            >
             <div class="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2">
-              <RequestIdLink :value="attempt.detail.request_id || attempt.detail.client_request_id" full />
+              <RequestIdLink
+                :value="attempt.detail.request_id || attempt.detail.client_request_id"
+                full
+              />
               <button
                 v-if="attempt.payload"
                 type="button"
@@ -109,22 +191,44 @@
                   class="transition-transform duration-normal"
                   :class="{ 'rotate-90': expandedAttempts.has(attempt.detail.id) }"
                 />
-                {{ expandedAttempts.has(attempt.detail.id) ? t('admin.ops.errorDetail.hideResponse') : t('admin.ops.errorDetail.viewResponse') }}
+                {{
+                  expandedAttempts.has(attempt.detail.id)
+                    ? t('admin.ops.errorDetail.hideResponse')
+                    : t('admin.ops.errorDetail.viewResponse')
+                }}
               </button>
             </div>
             <Collapse :open="expandedAttempts.has(attempt.detail.id)" unmount-on-hide>
-              <div :id="`${panelId}-attempt-${attempt.detail.id}`" class="mt-2 min-w-0 rounded-control border border-gray-200 dark:border-dark-600">
-                <div class="flex justify-end border-b border-gray-200 px-3 py-1 dark:border-dark-600">
+              <div
+                :id="`${panelId}-attempt-${attempt.detail.id}`"
+                class="mt-2 min-w-0 rounded-control border border-gray-200 dark:border-dark-600"
+              >
+                <div
+                  class="flex justify-end border-b border-gray-200 px-3 py-1 dark:border-dark-600"
+                >
                   <button
                     type="button"
                     class="detail-action"
                     @click="copyPayload(`attempt-${attempt.detail.id}`, attempt.payload)"
                   >
-                    <Icon :name="copied && copiedKey === `attempt-${attempt.detail.id}` ? 'check' : 'copy'" size="sm" />
-                    {{ copied && copiedKey === `attempt-${attempt.detail.id}` ? t('common.copied') : t('common.copy') }}
+                    <Icon
+                      :name="
+                        copied && copiedKey === `attempt-${attempt.detail.id}` ? 'check' : 'copy'
+                      "
+                      size="sm"
+                    />
+                    {{
+                      copied && copiedKey === `attempt-${attempt.detail.id}`
+                        ? t('common.copied')
+                        : t('common.copy')
+                    }}
                   </button>
                 </div>
-                <pre class="detail-payload" tabindex="0" :aria-label="t('admin.ops.errorDetail.viewResponse')"><code>{{ formatErrorPayload(attempt.payload) }}</code></pre>
+                <pre
+                  class="detail-payload"
+                  tabindex="0"
+                  :aria-label="t('admin.ops.errorDetail.viewResponse')"
+                ><code>{{ formatErrorPayload(attempt.payload) }}</code></pre>
               </div>
             </Collapse>
           </li>
@@ -134,8 +238,12 @@
           class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-control bg-gray-50 p-3 dark:bg-dark-950"
           role="alert"
         >
-          <p class="text-sm text-gray-600 dark:text-dark-300">{{ t('admin.ops.errorDetail.attemptsLoadFailed') }}</p>
-          <button type="button" class="detail-action" @click="loadUpstreamErrors">{{ t('common.retry') }}</button>
+          <p class="text-sm text-gray-600 dark:text-dark-300">{{
+            t('admin.ops.errorDetail.attemptsLoadFailed')
+          }}</p>
+          <button type="button" class="detail-action" @click="loadUpstreamErrors">{{
+            t('common.retry')
+          }}</button>
         </div>
         <button
           v-else-if="upstreamPage < upstreamPages"
@@ -146,15 +254,34 @@
         >
           {{ upstreamLoading ? t('common.loading') : t('admin.ops.errorDetail.loadMoreAttempts') }}
         </button>
-        <p v-if="!upstreamLoading && !upstreamFailed && upstreamPage >= upstreamPages && upstreamErrors.length < upstreamTotal" class="mt-3 text-sm text-gray-500 dark:text-dark-300">
+        <p
+          v-if="
+            !upstreamLoading &&
+            !upstreamFailed &&
+            upstreamPage >= upstreamPages &&
+            upstreamErrors.length < upstreamTotal
+          "
+          class="mt-3 text-sm text-gray-500 dark:text-dark-300"
+        >
           {{ t('admin.ops.errorDetail.incompleteAttempts') }}
         </p>
       </section>
 
-      <section class="detail-section" :aria-labelledby="`${panelId}-payloads`" data-testid="diagnostic-payloads">
-        <h4 :id="`${panelId}-payloads`" class="detail-heading">{{ t('admin.ops.errorDetail.diagnosticPayloads') }}</h4>
-        <p v-if="!payloads.length" class="mt-4 text-sm text-gray-500 dark:text-dark-300">{{ t('admin.ops.errorDetail.noPayloads') }}</p>
-        <div v-else class="mt-4 divide-y divide-gray-200 border-y border-gray-200 dark:divide-dark-700 dark:border-dark-600">
+      <section
+        class="detail-section"
+        :aria-labelledby="`${panelId}-payloads`"
+        data-testid="diagnostic-payloads"
+      >
+        <h4 :id="`${panelId}-payloads`" class="detail-heading">{{
+          t('admin.ops.errorDetail.diagnosticPayloads')
+        }}</h4>
+        <p v-if="!payloads.length" class="mt-4 text-sm text-gray-500 dark:text-dark-300">{{
+          t('admin.ops.errorDetail.noPayloads')
+        }}</p>
+        <div
+          v-else
+          class="mt-4 divide-y divide-gray-200 border-y border-gray-200 dark:divide-dark-700 dark:border-dark-600"
+        >
           <div v-for="payload in payloads" :key="payload.key" class="min-w-0">
             <div class="flex min-w-0 items-center gap-2">
               <button
@@ -170,16 +297,24 @@
                   class="shrink-0 transition-transform duration-normal"
                   :class="{ 'rotate-90': expandedPayloads.has(payload.key) }"
                 />
-                <span class="min-w-0 break-words">{{ payload.sources.map(payloadLabel).join(' · ') }}</span>
+                <span class="min-w-0 break-words">{{
+                  payload.sources.map(payloadLabel).join(' · ')
+                }}</span>
               </button>
               <button
                 type="button"
                 class="detail-action shrink-0"
-                :aria-label="t('admin.ops.errorDetail.copyPayload', { source: payload.sources.map(payloadLabel).join(' · ') })"
+                :aria-label="
+                  t('admin.ops.errorDetail.copyPayload', {
+                    source: payload.sources.map(payloadLabel).join(' · '),
+                  })
+                "
                 @click="copyPayload(payload.key, payload.value)"
               >
                 <Icon :name="copied && copiedKey === payload.key ? 'check' : 'copy'" size="sm" />
-                <span>{{ copied && copiedKey === payload.key ? t('common.copied') : t('common.copy') }}</span>
+                <span>{{
+                  copied && copiedKey === payload.key ? t('common.copied') : t('common.copy')
+                }}</span>
               </button>
             </div>
             <Collapse :open="expandedPayloads.has(payload.key)" unmount-on-hide>
@@ -195,7 +330,13 @@
       </section>
     </div>
     <template v-if="backToList" #footer>
-      <button type="button" class="btn btn-secondary" data-testid="error-detail-back-to-list" @click="goBack">{{ t('admin.ops.errorDetail.backToList') }}</button>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        data-testid="error-detail-back-to-list"
+        @click="goBack"
+        >{{ t('admin.ops.errorDetail.backToList') }}</button
+      >
     </template>
   </BaseDialog>
 </template>
@@ -217,7 +358,7 @@ import {
   getErrorPayloads,
   getErrorSummary,
   type ErrorSummary,
-  type PayloadSource
+  type PayloadSource,
 } from '../utils/errorDetailPresentation'
 
 // OpsErrorDetailModal.vue presents an error summary, request context, upstream
@@ -274,17 +415,21 @@ let loadGeneration = 0
 
 // Derived display values preserve the selected record's stored model mapping
 // and identity while placing optional metadata below the primary error message.
-const title = computed(() => props.errorId
-  ? t('admin.ops.errorDetail.titleWithId', { id: String(props.errorId) })
-  : t('admin.ops.errorDetail.title'))
+const title = computed(() =>
+  props.errorId
+    ? t('admin.ops.errorDetail.titleWithId', { id: String(props.errorId) })
+    : t('admin.ops.errorDetail.title'),
+)
 const requestId = computed(() => detail.value?.request_id || detail.value?.client_request_id || '')
 const summary = computed(() => getErrorSummary(detail.value))
 const payloads = computed(() => getErrorPayloads(detail.value))
-const hasModelMapping = computed(() => Boolean(
-  detail.value?.requested_model
-  && detail.value?.upstream_model
-  && detail.value.requested_model !== detail.value.upstream_model
-))
+const hasModelMapping = computed(() =>
+  Boolean(
+    detail.value?.requested_model &&
+    detail.value?.upstream_model &&
+    detail.value.requested_model !== detail.value.upstream_model,
+  ),
+)
 const requestFields = computed(() => {
   const current = detail.value
   if (!current) return []
@@ -295,16 +440,19 @@ const requestFields = computed(() => {
     { key: 'group', value: current.group_name || current.group_id || '—' },
     { key: 'inboundEndpoint', value: current.inbound_endpoint || '—', mono: true },
     { key: 'upstreamEndpoint', value: current.upstream_endpoint || '—', mono: true },
-    { key: 'user', value: current.user_email || current.user_id || '—' }
+    { key: 'user', value: current.user_email || current.user_id || '—' },
   ]
-  if (current.api_key_prefix) fields.push({ key: 'apiKeyPrefix', value: current.api_key_prefix, mono: true })
+  if (current.api_key_prefix)
+    fields.push({ key: 'apiKeyPrefix', value: current.api_key_prefix, mono: true })
   return fields
 })
-const upstreamAttempts = computed(() => upstreamErrors.value.map(current => ({
-  detail: current,
-  summary: getErrorSummary(current),
-  payload: getAttemptPayload(current)
-})))
+const upstreamAttempts = computed(() =>
+  upstreamErrors.value.map((current) => ({
+    detail: current,
+    summary: getErrorSummary(current),
+    payload: getAttemptPayload(current),
+  })),
+)
 
 /** payloadLabel names the stored field behind a diagnostic section. */
 function payloadLabel(key: PayloadSource): string {
@@ -326,11 +474,16 @@ function summaryText(value: ErrorSummary): string {
  */
 function formatRequestType(value: number | null | undefined): string {
   switch (value) {
-    case 1: return t('admin.ops.errorDetail.requestTypeSync')
-    case 2: return t('admin.ops.errorDetail.requestTypeStream')
-    case 3: return t('admin.ops.errorDetail.requestTypeWs')
-    case 4: return t('admin.ops.errorDetail.requestTypeCyber')
-    default: return t('admin.ops.errorDetail.requestTypeUnknown')
+    case 1:
+      return t('admin.ops.errorDetail.requestTypeSync')
+    case 2:
+      return t('admin.ops.errorDetail.requestTypeStream')
+    case 3:
+      return t('admin.ops.errorDetail.requestTypeWs')
+    case 4:
+      return t('admin.ops.errorDetail.requestTypeCyber')
+    default:
+      return t('admin.ops.errorDetail.requestTypeUnknown')
   }
 }
 
@@ -341,7 +494,8 @@ function formatRequestType(value: number | null | undefined): string {
 function statusBadgeClass(code: number | null | undefined): string {
   if (code && code >= 500) return 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300'
   if (code === 429) return 'bg-purple-50 text-purple-700 dark:bg-purple-500/10 dark:text-purple-300'
-  if (code && code >= 400) return 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200'
+  if (code && code >= 400)
+    return 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200'
   return 'bg-gray-100 text-gray-600 dark:bg-dark-950 dark:text-dark-300'
 }
 
@@ -382,9 +536,10 @@ async function loadDetail(): Promise<void> {
   loading.value = true
   detailFailed.value = false
   try {
-    const result = kind === 'upstream'
-      ? await opsAPI.getUpstreamErrorDetail(id)
-      : await opsAPI.getRequestErrorDetail(id)
+    const result =
+      kind === 'upstream'
+        ? await opsAPI.getUpstreamErrorDetail(id)
+        : await opsAPI.getRequestErrorDetail(id)
     if (generation === loadGeneration) detail.value = result
   } catch {
     // Keep retrieval failures in the dialog so retry preserves the selected
@@ -410,9 +565,11 @@ async function loadUpstreamErrors(): Promise<void> {
   upstreamLoading.value = true
   upstreamFailed.value = false
   try {
-    const result = await opsAPI.listRequestErrorUpstreamErrors(id,
+    const result = await opsAPI.listRequestErrorUpstreamErrors(
+      id,
       { page, page_size: 100, view: 'all', sort_by: 'created_at', sort_order: 'asc' },
-      { include_detail: true })
+      { include_detail: true },
+    )
     if (generation !== loadGeneration) return
     upstreamErrors.value = [...upstreamErrors.value, ...(result.items || [])]
     upstreamTotal.value = result.total ?? upstreamErrors.value.length
@@ -443,31 +600,37 @@ function goBack(): void {
   emit('back')
 }
 
-watch(() => [props.show, props.errorId, props.errorType] as const, ([show, id]) => {
-  // Invalidate in-flight reads before resetting local state so a later
-  // completion cannot publish data belonging to a previously selected error.
-  loadGeneration += 1
-  detail.value = null
-  detailFailed.value = false
-  loading.value = false
-  upstreamErrors.value = []
-  upstreamFailed.value = false
-  upstreamLoading.value = false
-  upstreamTotal.value = 0
-  upstreamPage.value = 0
-  upstreamPages.value = 0
-  expandedAttempts.value = new Set()
-  expandedPayloads.value = new Set()
-  copiedKey.value = ''
-  if (show && typeof id === 'number' && id > 0) {
-    void loadDetail()
-    void loadUpstreamErrors()
-  }
-}, { immediate: true })
+watch(
+  () => [props.show, props.errorId, props.errorType] as const,
+  ([show, id]) => {
+    // Invalidate in-flight reads before resetting local state so a later
+    // completion cannot publish data belonging to a previously selected error.
+    loadGeneration += 1
+    detail.value = null
+    detailFailed.value = false
+    loading.value = false
+    upstreamErrors.value = []
+    upstreamFailed.value = false
+    upstreamLoading.value = false
+    upstreamTotal.value = 0
+    upstreamPage.value = 0
+    upstreamPages.value = 0
+    expandedAttempts.value = new Set()
+    expandedPayloads.value = new Set()
+    copiedKey.value = ''
+    if (show && typeof id === 'number' && id > 0) {
+      void loadDetail()
+      void loadUpstreamErrors()
+    }
+  },
+  { immediate: true },
+)
 
 // Invalidate both query streams when the owner removes the dialog, even if
 // visibility was never changed before the component's lifecycle ended.
-onBeforeUnmount(() => { loadGeneration += 1 })
+onBeforeUnmount(() => {
+  loadGeneration += 1
+})
 </script>
 
 <style scoped>

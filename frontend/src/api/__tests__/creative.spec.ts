@@ -48,9 +48,7 @@ describe('creative API', () => {
 
   describe('createCreativeRun', () => {
     it('以 multipart 发送 FormData（不被 JSON 化）且带幂等键', async () => {
-      adapter.mockResolvedValue(
-        jsonResponse({ id: 'run-1', status: 'queued' }),
-      )
+      adapter.mockResolvedValue(jsonResponse({ id: 'run-1', status: 'queued' }))
 
       const form = new FormData()
       form.append('prompt', 'hello')
@@ -105,7 +103,13 @@ describe('creative API', () => {
   describe('getCreativeRunOutputContent', () => {
     it('使用 responseType blob 并原样返回二进制', async () => {
       const blob = new Blob(['png-bytes'], { type: 'image/png' })
-      adapter.mockResolvedValue({ status: 200, data: blob, headers: {}, config: {}, statusText: 'OK' })
+      adapter.mockResolvedValue({
+        status: 200,
+        data: blob,
+        headers: {},
+        config: {},
+        statusText: 'OK',
+      })
 
       const result = await getCreativeRunOutputContent('run-9', 2, WORKSPACE_ID)
 
@@ -132,10 +136,16 @@ describe('creative API', () => {
 
     it('列表接口兼容 {items,total} 与数组两种返回', async () => {
       adapter.mockResolvedValueOnce(jsonResponse({ items: [{ id: 'r1' }], total: 5 }))
-      expect(await getCreativeRuns(WORKSPACE_ID, 1, 20)).toEqual({ items: [{ id: 'r1' }], total: 5 })
+      expect(await getCreativeRuns(WORKSPACE_ID, 1, 20)).toEqual({
+        items: [{ id: 'r1' }],
+        total: 5,
+      })
 
       adapter.mockResolvedValueOnce(jsonResponse([{ id: 'r2' }]))
-      expect(await getCreativeRuns(WORKSPACE_ID, 1, 20)).toEqual({ items: [{ id: 'r2' }], total: 1 })
+      expect(await getCreativeRuns(WORKSPACE_ID, 1, 20)).toEqual({
+        items: [{ id: 'r2' }],
+        total: 1,
+      })
 
       const config = adapter.mock.calls[0][0] as InternalAxiosRequestConfig
       expect(config.params.limit).toBe(20)
@@ -145,13 +155,15 @@ describe('creative API', () => {
     })
 
     it('读取服务端能力和 active runs 游标', async () => {
-      adapter.mockResolvedValueOnce(jsonResponse({
-        max_prompt_chars: 9000,
-        max_asset_bytes: 12,
-        max_total_input_bytes: 20,
-        max_mask_bytes: 8,
-        allowed_mime_types: ['image/png'],
-      }))
+      adapter.mockResolvedValueOnce(
+        jsonResponse({
+          max_prompt_chars: 9000,
+          max_asset_bytes: 12,
+          max_total_input_bytes: 20,
+          max_mask_bytes: 8,
+          allowed_mime_types: ['image/png'],
+        }),
+      )
       expect(await getCreativeCapabilities()).toEqual({
         max_prompt_chars: 9000,
         max_asset_bytes: 12,
@@ -159,7 +171,9 @@ describe('creative API', () => {
         max_mask_bytes: 8,
         allowed_mime_types: ['image/png'],
       })
-      adapter.mockResolvedValueOnce(jsonResponse({ items: [{ id: 'r1' }], next_cursor: 'abc', has_more: true }))
+      adapter.mockResolvedValueOnce(
+        jsonResponse({ items: [{ id: 'r1' }], next_cursor: 'abc', has_more: true }),
+      )
       expect(await getCreativeActiveRuns(WORKSPACE_ID, 'prev', 100)).toEqual({
         items: [{ id: 'r1' }],
         next_cursor: 'abc',
@@ -195,6 +209,5 @@ describe('creative API', () => {
       expect(config.url).toBe('/creative/runs/run-4/outputs/1/ack')
       expect(config.headers.get('X-Creative-Workspace-ID')).toBe(WORKSPACE_ID)
     })
-
   })
 })

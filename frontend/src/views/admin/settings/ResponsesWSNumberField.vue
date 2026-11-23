@@ -1,7 +1,9 @@
 <template>
   <div>
     <div class="mb-1.5 flex items-center justify-between gap-2">
-      <label :for="inputId" class="text-sm font-medium text-primary-900 dark:text-dark-50">{{ label }}</label>
+      <label :for="inputId" class="text-sm font-medium text-primary-900 dark:text-dark-50">{{
+        label
+      }}</label>
       <!-- 设置了覆盖值的字段显示恢复按钮，点击后这一项改用部署默认值。 -->
       <button
         v-if="overridden"
@@ -35,9 +37,12 @@
       <span
         v-if="field.unit"
         class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-gray-400 dark:text-dark-400"
-      >{{ t(`admin.settings.responsesWS.units.${field.unit}`) }}</span>
+        >{{ t(`admin.settings.responsesWS.units.${field.unit}`) }}</span
+      >
     </div>
-    <p v-if="field.hint" :id="`${inputId}-hint`" class="input-hint">{{ t(`admin.settings.responsesWS.hints.${field.key}`) }}</p>
+    <p v-if="field.hint" :id="`${inputId}-hint`" class="input-hint">{{
+      t(`admin.settings.responsesWS.hints.${field.key}`)
+    }}</p>
   </div>
 </template>
 

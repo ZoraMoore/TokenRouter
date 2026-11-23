@@ -8,7 +8,7 @@
         'input input-trigger',
         'text-gray-900 dark:text-gray-100',
         isOpen && 'select-trigger-open',
-        disabled && 'select-trigger-disabled'
+        disabled && 'select-trigger-disabled',
       ]"
     >
       <span class="select-value">
@@ -61,7 +61,8 @@
         <!-- Options list -->
         <div class="select-options">
           <!-- No Proxy option -->
-          <div data-icon-trigger
+          <div
+            data-icon-trigger
             @click="selectOption(null)"
             :class="['select-option', modelValue === null && 'select-option-selected']"
           >
@@ -76,7 +77,8 @@
           </div>
 
           <!-- Proxy options -->
-          <div data-icon-trigger
+          <div
+            data-icon-trigger
             v-for="proxy in filteredProxies"
             :key="proxy.id"
             @click="selectOption(proxy.id)"
@@ -182,7 +184,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  disabled: false
+  disabled: false,
 })
 
 const emit = defineEmits<{
@@ -250,7 +252,7 @@ const handleTestProxy = async (proxy: Proxy) => {
   } catch (error: any) {
     testResults[proxy.id] = {
       success: false,
-      message: error.response?.data?.detail || 'Test failed'
+      message: error.response?.data?.detail || 'Test failed',
     }
   } finally {
     testingProxyIds.delete(proxy.id)
@@ -271,7 +273,7 @@ const handleBatchTest = async () => {
     } catch (error: any) {
       testResults[proxy.id] = {
         success: false,
-        message: error.response?.data?.detail || 'Test failed'
+        message: error.response?.data?.detail || 'Test failed',
       }
     } finally {
       testingProxyIds.delete(proxy.id)
@@ -391,5 +393,4 @@ onUnmounted(() => {
   @apply hover:bg-emerald-50 dark:hover:bg-emerald-900/20;
   @apply transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
-
 </style>

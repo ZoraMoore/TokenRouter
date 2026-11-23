@@ -23,16 +23,19 @@ import type { ModelModality } from '@/utils/modelCapabilities'
 // summaries. Supported modalities use their category colors; unavailable and
 // unknown choices use distinct neutral states with translated accessible labels.
 
-const props = withDefaults(defineProps<{
-  modality: ModelModality
-  // inverse 用于始终深底的提示浮层，浅色主题下也使用深色配色。
-  tone?: 'auto' | 'inverse'
-  // State distinguishes absent support evidence from an explicitly unavailable modality.
-  state?: 'supported' | 'unsupported' | 'unknown'
-}>(), {
-  tone: 'auto',
-  state: 'supported',
-})
+const props = withDefaults(
+  defineProps<{
+    modality: ModelModality
+    // inverse 用于始终深底的提示浮层，浅色主题下也使用深色配色。
+    tone?: 'auto' | 'inverse'
+    // State distinguishes absent support evidence from an explicitly unavailable modality.
+    state?: 'supported' | 'unsupported' | 'unknown'
+  }>(),
+  {
+    tone: 'auto',
+    state: 'supported',
+  },
+)
 
 const { t } = useI18n()
 
@@ -64,12 +67,18 @@ const INVERSE_CLASSES: Record<ModelModality, string> = {
 // Icon appearance follows category colors for supported choices and neutral
 // states for missing or negative evidence, with the same translated accessible label.
 const iconName = computed(() => ICONS[props.modality])
-const toneClass = computed(() => props.state === 'supported' ? (props.tone === 'inverse' ? INVERSE_CLASSES : AUTO_CLASSES)[props.modality] : [
-  'bg-gray-500/10 text-gray-500 dark:text-dark-400',
-  props.state === 'unsupported' ? 'opacity-40' : 'border border-dashed border-gray-500',
-])
+const toneClass = computed(() =>
+  props.state === 'supported'
+    ? (props.tone === 'inverse' ? INVERSE_CLASSES : AUTO_CLASSES)[props.modality]
+    : [
+        'bg-gray-500/10 text-gray-500 dark:text-dark-400',
+        props.state === 'unsupported' ? 'opacity-40' : 'border border-dashed border-gray-500',
+      ],
+)
 const label = computed(() => {
   const name = t(`admin.modelAttributes.modalities.${props.modality}`)
-  return props.state === 'supported' ? name : `${name} · ${t(`admin.modelAttributes.${props.state}`)}`
+  return props.state === 'supported'
+    ? name
+    : `${name} · ${t(`admin.modelAttributes.${props.state}`)}`
 })
 </script>

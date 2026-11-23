@@ -10,7 +10,7 @@ import type {
   PaymentChannel,
   SubscriptionPlan,
   ProviderInstance,
-  PaymentDocument
+  PaymentDocument,
 } from '@/types/payment'
 import type { BasePaginationResponse } from '@/types'
 
@@ -95,7 +95,7 @@ export const adminPaymentAPI = {
   getDashboard(params?: number | { start_date?: string; end_date?: string; days?: number }) {
     const queryParams = typeof params === 'number' ? { days: params } : params
     return apiClient.get<DashboardStats>('/admin/payment/dashboard', {
-      params: queryParams
+      params: queryParams,
     })
   },
 
@@ -142,7 +142,10 @@ export const adminPaymentAPI = {
   },
 
   /** 执行管理员退款 */
-  refundOrder(id: number, data: { amount: number; reason: string; deduct_balance?: boolean; force?: boolean }) {
+  refundOrder(
+    id: number,
+    data: { amount: number; reason: string; deduct_balance?: boolean; force?: boolean },
+  ) {
     return apiClient.post<RefundResult>(`/admin/payment/orders/${id}/refund`, data)
   },
 
@@ -220,7 +223,7 @@ export const adminPaymentAPI = {
   /** 测试未保存的 EasyPay 服务商草稿，不写入持久化配置。 */
   testProviderDraft(data: ProviderDraftTestRequest) {
     return apiClient.post<ProviderDraftTestResult>('/admin/payment/providers/test', data)
-  }
+  },
 }
 
 export default adminPaymentAPI

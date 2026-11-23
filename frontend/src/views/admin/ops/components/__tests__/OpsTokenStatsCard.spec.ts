@@ -103,7 +103,7 @@ describe('OpsTokenStatsCard', () => {
         platform: 'anthropic',
         group_id: 7,
         top_n: 20,
-      })
+      }),
     )
 
     const selects = wrapper.findAllComponents(SelectStub)
@@ -115,7 +115,7 @@ describe('OpsTokenStatsCard', () => {
         time_range: '1h',
         platform: 'anthropic',
         group_id: 7,
-      })
+      }),
     )
   })
 
@@ -147,7 +147,7 @@ describe('OpsTokenStatsCard', () => {
       expect.objectContaining({
         page: 1,
         page_size: 20,
-      })
+      }),
     )
 
     const buttons = wrapper.findAll('button')
@@ -159,7 +159,7 @@ describe('OpsTokenStatsCard', () => {
       expect.objectContaining({
         page: 2,
         page_size: 20,
-      })
+      }),
     )
 
     selects = wrapper.findAllComponents(SelectStub)
@@ -172,7 +172,7 @@ describe('OpsTokenStatsCard', () => {
     expect(mockGetTokenStats).toHaveBeenCalledWith(
       expect.objectContaining({
         top_n: 50,
-      })
+      }),
     )
   })
 

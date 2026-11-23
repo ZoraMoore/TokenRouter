@@ -5,7 +5,7 @@ import type { IconDefinition, IconVariants as Variants } from '../types'
 const ICON_VARIANTS: Variants = {
   normal: {
     scale: 1,
-    rotate: 0
+    rotate: 0,
   },
   animate: {
     scale: 1.05,
@@ -13,15 +13,15 @@ const ICON_VARIANTS: Variants = {
     transition: {
       rotate: {
         duration: 0.5,
-        ease: 'easeInOut'
+        ease: 'easeInOut',
       },
       scale: {
         type: 'spring',
         stiffness: 400,
-        damping: 10
-      }
-    }
-  }
+        damping: 10,
+      },
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -34,18 +34,18 @@ const icon: IconDefinition = {
       {
         animate: true,
         variants: ICON_VARIANTS,
-        initial: 'normal'
+        initial: 'normal',
       },
       () => [
         node(
           'path',
           {
-            d: 'M7.9 20A9 9 0 1 0 4 16.1L2 22Z'
+            d: 'M7.9 20A9 9 0 1 0 4 16.1L2 22Z',
           },
-          []
-        )
-      ]
-    )
+          [],
+        ),
+      ],
+    ),
 }
 
 export default icon

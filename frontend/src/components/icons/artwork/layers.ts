@@ -7,7 +7,7 @@ const DEFAULT_TRANSITION: Transition = {
   type: 'spring',
   stiffness: 100,
   damping: 14,
-  mass: 1
+  mass: 1,
 }
 
 const icon: IconDefinition = {
@@ -19,9 +19,9 @@ const icon: IconDefinition = {
       node(
         'path',
         {
-          d: 'm12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z'
+          d: 'm12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z',
         },
-        []
+        [],
       ),
       node(
         'path',
@@ -32,11 +32,11 @@ const icon: IconDefinition = {
           variants: {
             normal: { y: 0 },
             firstState: { y: -9 },
-            secondState: { y: 0 }
+            secondState: { y: 0 },
           },
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -47,13 +47,13 @@ const icon: IconDefinition = {
           variants: {
             normal: { y: 0 },
             firstState: { y: -5 },
-            secondState: { y: 0 }
+            secondState: { y: 0 },
           },
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

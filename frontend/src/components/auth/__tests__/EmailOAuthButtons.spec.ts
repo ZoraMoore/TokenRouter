@@ -45,12 +45,14 @@ describe('EmailOAuthButtons', () => {
 
     await wrapper.get('button').trigger('click')
 
-    expect(wrapper.emitted('start')).toEqual([[
-      {
-        provider: 'github',
-        params: { redirect: '/billing?plan=pro', aff_code: 'REF123', promo_code: 'PROMO123' }
-      }
-    ]])
+    expect(wrapper.emitted('start')).toEqual([
+      [
+        {
+          provider: 'github',
+          params: { redirect: '/billing?plan=pro', aff_code: 'REF123', promo_code: 'PROMO123' },
+        },
+      ],
+    ])
     expect(window.sessionStorage.getItem('oauth_aff_code')).toBe('REF123')
     expect(window.sessionStorage.getItem('email_oauth_pending_provider')).toBe('github')
   })
@@ -75,7 +77,7 @@ describe('EmailOAuthButtons', () => {
 
     expect(wrapper.emitted('start')?.[0]?.[0]).toEqual({
       provider: 'google',
-      params: { redirect: '/billing?plan=pro', aff_code: 'REF123', promo_code: 'PROMO456' }
+      params: { redirect: '/billing?plan=pro', aff_code: 'REF123', promo_code: 'PROMO456' },
     })
     expect(window.location.href).toBe(originalHref)
   })

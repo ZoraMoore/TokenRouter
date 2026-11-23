@@ -1,8 +1,5 @@
 <template>
-  <div
-    class="settings-section space-y-6"
-    data-group-field="routing-policy"
-  >
+  <div class="settings-section space-y-6" data-group-field="routing-policy">
     <SettingsSection>
       <ModelMappingEditor
         :model-value="mappingRows"
@@ -81,10 +78,9 @@ import {
   type ModelMappingRow,
 } from '@/utils/modelMappingRules'
 
-const props = withDefaults(
-  defineProps<{ modelValue?: GroupRoutingPolicy; idPrefix?: string }>(),
-  { idPrefix: 'group-model-policy' },
-)
+const props = withDefaults(defineProps<{ modelValue?: GroupRoutingPolicy; idPrefix?: string }>(), {
+  idPrefix: 'group-model-policy',
+})
 const emit = defineEmits<{ 'update:modelValue': [value: GroupRoutingPolicy] }>()
 const { t } = useI18n()
 const value = computed(() => cloneRoutingPolicy(props.modelValue))
@@ -109,14 +105,9 @@ watch(
 )
 const mappingError = computed(() => {
   const sources = mappingRows.value.map((row) => row.from.trim())
-  if (
-    sources.some((source) => !source) ||
-    mappingRows.value.some((row) => !row.to.trim())
-  )
+  if (sources.some((source) => !source) || mappingRows.value.some((row) => !row.to.trim()))
     return t('admin.groups.routingPolicy.incompleteMapping')
-  return findModelConflict(sources)
-    ? t('admin.groups.routingPolicy.conflict')
-    : ''
+  return findModelConflict(sources) ? t('admin.groups.routingPolicy.conflict') : ''
 })
 function update(patch: Partial<GroupRoutingPolicy>) {
   emit('update:modelValue', { ...value.value, ...patch })

@@ -6,17 +6,17 @@ import type { IconDefinition, IconVariants as Variants } from '../types'
 const TRANSITION: Transition = {
   type: 'spring',
   stiffness: 300,
-  damping: 20
+  damping: 20,
 }
 
 const LEFT_VARIANTS: Variants = {
   normal: { x: 0 },
-  animate: { x: -3 }
+  animate: { x: -3 },
 }
 
 const RIGHT_VARIANTS: Variants = {
   normal: { x: 0, rotate: 0 },
-  animate: { x: 3, rotate: 4 }
+  animate: { x: 3, rotate: 4 },
 }
 
 const icon: IconDefinition = {
@@ -31,38 +31,38 @@ const icon: IconDefinition = {
           animate: true,
           initial: 'normal',
           transition: TRANSITION,
-          variants: LEFT_VARIANTS
+          variants: LEFT_VARIANTS,
         },
         () => [
           node(
             'path',
             {
-              d: 'M13 5H4a2 2 0 0 0-2 2v2a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h9'
+              d: 'M13 5H4a2 2 0 0 0-2 2v2a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h9',
             },
-            []
+            [],
           ),
           node(
             'path',
             {
-              d: 'M13 5v2'
+              d: 'M13 5v2',
             },
-            []
+            [],
           ),
           node(
             'path',
             {
-              d: 'M13 11v2'
+              d: 'M13 11v2',
             },
-            []
+            [],
           ),
           node(
             'path',
             {
-              d: 'M13 17v2'
+              d: 'M13 17v2',
             },
-            []
-          )
-        ]
+            [],
+          ),
+        ],
       ),
       node(
         'path',
@@ -72,11 +72,11 @@ const icon: IconDefinition = {
           initial: 'normal',
           style: { transformOrigin: '13px 12px' },
           transition: TRANSITION,
-          variants: RIGHT_VARIANTS
+          variants: RIGHT_VARIANTS,
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

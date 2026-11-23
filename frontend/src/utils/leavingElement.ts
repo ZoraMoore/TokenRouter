@@ -9,17 +9,22 @@ const disabledControls = new WeakMap<Element, FormControl[]>()
 export function isolateLeavingElement(element: Element) {
   element.setAttribute('inert', '')
   if (disabledControls.has(element)) return
-  const controls = Array.from(element.querySelectorAll<FormControl>('input, textarea, select, button'))
-    .filter(control => !control.disabled && !control.validity.valid)
+  const controls = Array.from(
+    element.querySelectorAll<FormControl>('input, textarea, select, button'),
+  ).filter((control) => !control.disabled && !control.validity.valid)
   disabledControls.set(element, controls)
-  controls.forEach(control => { control.disabled = true })
+  controls.forEach((control) => {
+    control.disabled = true
+  })
 }
 
 /** 退出被新一次展开取消时，只恢复由动效暂时禁用的控件。 */
 export function restoreEnteringElement(element: Element) {
   element.removeAttribute('inert')
   if (element instanceof HTMLElement) element.style.removeProperty('--motion-list-width')
-  disabledControls.get(element)?.forEach(control => { control.disabled = false })
+  disabledControls.get(element)?.forEach((control) => {
+    control.disabled = false
+  })
   disabledControls.delete(element)
 }
 

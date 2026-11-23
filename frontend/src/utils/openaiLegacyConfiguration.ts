@@ -8,14 +8,21 @@ export function normalizeOpenAICompactMode(value: unknown): OpenAICompactMode {
 }
 
 // 旧服务或导入文件的探测字段不能通过编辑器和高级 JSON 再次提交。
-export function normalizeLegacyOpenAIExtra(extra: Record<string, unknown>): Record<string, unknown> {
+export function normalizeLegacyOpenAIExtra(
+  extra: Record<string, unknown>,
+): Record<string, unknown> {
   const normalized = { ...extra }
   for (const key of [
-    'openai_responses_probe_status', 'openai_responses_supported',
-    'openai_compact_supported', 'openai_compact_checked_at',
-    'openai_compact_last_status', 'openai_compact_last_error',
-    'openai_native_compaction_v2_supported', 'openai_native_compaction_v2_checked_at',
-    'openai_native_compaction_v2_last_status', 'openai_native_compaction_v2_last_error'
+    'openai_responses_probe_status',
+    'openai_responses_supported',
+    'openai_compact_supported',
+    'openai_compact_checked_at',
+    'openai_compact_last_status',
+    'openai_compact_last_error',
+    'openai_native_compaction_v2_supported',
+    'openai_native_compaction_v2_checked_at',
+    'openai_native_compaction_v2_last_status',
+    'openai_native_compaction_v2_last_error',
   ]) {
     delete normalized[key]
   }

@@ -19,68 +19,74 @@
     <TablePageLayout>
       <template #table>
         <!-- 套餐表格复用 API Keys 与订单页相同的滚动卡片容器，字段和操作列保持套餐专属逻辑。 -->
-        <DataTable column-order-storage-key="admin-payment-plans-column-order" :columns="planColumns" :data="plans" :loading="plansLoading">
-        <template #cell-price="{ value, row }">
-          <div class="text-sm">
-            <span class="font-medium text-gray-900 dark:text-white">{{ planCurrencySymbol(row.currency) }}{{ (value ?? 0).toFixed(2) }}</span>
-            <span v-if="row.currency" class="ml-1 text-xs text-gray-400">{{ row.currency }}</span>
-            <span
-              v-if="row.original_price"
-              class="ml-1 text-xs text-gray-400 line-through"
-            >
-              {{ planCurrencySymbol(row.currency) }}{{ row.original_price.toFixed(2) }}
-            </span>
-          </div>
-        </template>
-
-        <template #cell-validity_days="{ value, row }">
-          <span class="text-sm">{{ value }} {{ formatValidityUnit(row.validity_unit) }}</span>
-        </template>
-
-        <template #cell-quota="{ row }">
-          <div class="space-y-1 text-xs text-gray-600 dark:text-gray-300">
-            <div v-if="row.daily_limit_usd != null && row.daily_limit_usd > 0">{{ t('payment.admin.dailyLimit') }}: {{ row.daily_limit_usd }}</div>
-            <div v-if="row.weekly_limit_usd != null && row.weekly_limit_usd > 0">{{ t('payment.admin.weeklyLimit') }}: {{ row.weekly_limit_usd }}</div>
-            <div v-if="row.monthly_limit_usd != null && row.monthly_limit_usd > 0">{{ t('payment.admin.monthlyLimit') }}: {{ row.monthly_limit_usd }}</div>
-            <div
-              v-if="
-                !(row.daily_limit_usd != null && row.daily_limit_usd > 0) &&
-                !(row.weekly_limit_usd != null && row.weekly_limit_usd > 0) &&
-                !(row.monthly_limit_usd != null && row.monthly_limit_usd > 0)
-              "
-            >
-              {{ t('payment.admin.unlimited') }}
+        <DataTable
+          column-order-storage-key="admin-payment-plans-column-order"
+          :columns="planColumns"
+          :data="plans"
+          :loading="plansLoading"
+        >
+          <template #cell-price="{ value, row }">
+            <div class="text-sm">
+              <span class="font-medium text-gray-900 dark:text-white"
+                >{{ planCurrencySymbol(row.currency) }}{{ (value ?? 0).toFixed(2) }}</span
+              >
+              <span v-if="row.currency" class="ml-1 text-xs text-gray-400">{{ row.currency }}</span>
+              <span v-if="row.original_price" class="ml-1 text-xs text-gray-400 line-through">
+                {{ planCurrencySymbol(row.currency) }}{{ row.original_price.toFixed(2) }}
+              </span>
             </div>
-          </div>
-        </template>
+          </template>
 
-        <template #cell-for_sale="{ value, row }">
-          <!-- 异步保存,值由 toggleForSale 写回 row,这里只做受控展示。 -->
-          <Toggle
-            :model-value="!!value"
-            size="sm"
-            @update:model-value="toggleForSale(row)"
-          />
-        </template>
+          <template #cell-validity_days="{ value, row }">
+            <span class="text-sm">{{ value }} {{ formatValidityUnit(row.validity_unit) }}</span>
+          </template>
 
-        <template #cell-actions="{ row }">
-          <div class="flex items-center gap-2">
-            <button
-              class="flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-primary-500/8 dark:hover:text-primary-500"
-              @click="openPlanEdit(row)"
-            >
-              <Icon name="edit" size="sm" />
-              <span class="text-xs">{{ t('common.edit') }}</span>
-            </button>
-            <button
-              class="flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              @click="confirmDeletePlan(row)"
-            >
-              <Icon name="trash" size="sm" />
-              <span class="text-xs">{{ t('common.delete') }}</span>
-            </button>
-          </div>
-        </template>
+          <template #cell-quota="{ row }">
+            <div class="space-y-1 text-xs text-gray-600 dark:text-gray-300">
+              <div v-if="row.daily_limit_usd != null && row.daily_limit_usd > 0"
+                >{{ t('payment.admin.dailyLimit') }}: {{ row.daily_limit_usd }}</div
+              >
+              <div v-if="row.weekly_limit_usd != null && row.weekly_limit_usd > 0"
+                >{{ t('payment.admin.weeklyLimit') }}: {{ row.weekly_limit_usd }}</div
+              >
+              <div v-if="row.monthly_limit_usd != null && row.monthly_limit_usd > 0"
+                >{{ t('payment.admin.monthlyLimit') }}: {{ row.monthly_limit_usd }}</div
+              >
+              <div
+                v-if="
+                  !(row.daily_limit_usd != null && row.daily_limit_usd > 0) &&
+                  !(row.weekly_limit_usd != null && row.weekly_limit_usd > 0) &&
+                  !(row.monthly_limit_usd != null && row.monthly_limit_usd > 0)
+                "
+              >
+                {{ t('payment.admin.unlimited') }}
+              </div>
+            </div>
+          </template>
+
+          <template #cell-for_sale="{ value, row }">
+            <!-- 异步保存,值由 toggleForSale 写回 row,这里只做受控展示。 -->
+            <Toggle :model-value="!!value" size="sm" @update:model-value="toggleForSale(row)" />
+          </template>
+
+          <template #cell-actions="{ row }">
+            <div class="flex items-center gap-2">
+              <button
+                class="flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-primary-500/8 dark:hover:text-primary-500"
+                @click="openPlanEdit(row)"
+              >
+                <Icon name="edit" size="sm" />
+                <span class="text-xs">{{ t('common.edit') }}</span>
+              </button>
+              <button
+                class="flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                @click="confirmDeletePlan(row)"
+              >
+                <Icon name="trash" size="sm" />
+                <span class="text-xs">{{ t('common.delete') }}</span>
+              </button>
+            </div>
+          </template>
         </DataTable>
       </template>
     </TablePageLayout>
@@ -155,10 +161,12 @@ const planColumns = computed((): Column[] => [
   { key: 'quota', label: t('payment.admin.quota') },
   { key: 'for_sale', label: t('payment.admin.forSale') },
   { key: 'sort_order', label: t('payment.admin.sortOrder') },
-  { key: 'actions', label: t('common.actions') }
+  { key: 'actions', label: t('common.actions') },
 ])
 
-function parsePlanFeatures(plan: Omit<SubscriptionPlan, 'features'> & { features: string | string[] }): SubscriptionPlan {
+function parsePlanFeatures(
+  plan: Omit<SubscriptionPlan, 'features'> & { features: string | string[] },
+): SubscriptionPlan {
   return {
     ...plan,
     features:
@@ -167,7 +175,7 @@ function parsePlanFeatures(plan: Omit<SubscriptionPlan, 'features'> & { features
             .split('\n')
             .map((feature) => feature.trim())
             .filter(Boolean)
-        : plan.features || []
+        : plan.features || [],
   }
 }
 
@@ -183,7 +191,9 @@ async function loadPlans() {
   try {
     const response = await adminPaymentAPI.getPlans()
     plans.value = (response.data || []).map((plan) =>
-      parsePlanFeatures(plan as Omit<SubscriptionPlan, 'features'> & { features: string | string[] })
+      parsePlanFeatures(
+        plan as Omit<SubscriptionPlan, 'features'> & { features: string | string[] },
+      ),
     )
   } catch (error: unknown) {
     appStore.showError(extractI18nErrorMessage(error, t, 'payment.errors', t('common.error')))

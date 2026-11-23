@@ -50,7 +50,14 @@ export const PROVIDER_SUPPORTED_TYPES: Record<string, string[]> = {
 }
 
 /** Fixed display order for user-facing payment methods */
-export const METHOD_ORDER = ['alipay', 'alipay_direct', 'wxpay', 'wxpay_direct', 'stripe', 'airwallex'] as const
+export const METHOD_ORDER = [
+  'alipay',
+  'alipay_direct',
+  'wxpay',
+  'wxpay_direct',
+  'stripe',
+  'airwallex',
+] as const
 
 /** 判断支付类型是否为内置支付宝方式。 */
 export function isBuiltInAlipayMethod(type: string): boolean {
@@ -150,16 +157,43 @@ export const PROVIDER_CONFIG_FIELDS: Record<string, ConfigFieldDef[]> = {
     { key: 'secretKey', label: '', sensitive: true },
     { key: 'publishableKey', label: '', sensitive: false },
     { key: 'webhookSecret', label: '', sensitive: true },
-    { key: 'currency', label: '', sensitive: false, defaultValue: 'CNY', hintKey: 'admin.settings.payment.field_paymentCurrencyHint', options: PAYMENT_CURRENCY_OPTIONS },
+    {
+      key: 'currency',
+      label: '',
+      sensitive: false,
+      defaultValue: 'CNY',
+      hintKey: 'admin.settings.payment.field_paymentCurrencyHint',
+      options: PAYMENT_CURRENCY_OPTIONS,
+    },
   ],
   airwallex: [
     { key: 'clientId', label: '', sensitive: false },
     { key: 'apiKey', label: '', sensitive: true },
     { key: 'webhookSecret', label: '', sensitive: true },
-    { key: 'apiBase', label: '', sensitive: false, defaultValue: 'https://api.airwallex.com/api/v1', hintKey: 'admin.settings.payment.field_airwallexApiBaseHint' },
+    {
+      key: 'apiBase',
+      label: '',
+      sensitive: false,
+      defaultValue: 'https://api.airwallex.com/api/v1',
+      hintKey: 'admin.settings.payment.field_airwallexApiBaseHint',
+    },
     { key: 'countryCode', label: '', sensitive: false, defaultValue: 'CN' },
-    { key: 'currency', label: '', sensitive: false, defaultValue: 'CNY', hintKey: 'admin.settings.payment.field_paymentCurrencyHint', options: PAYMENT_CURRENCY_OPTIONS },
-    { key: 'accountId', label: '', sensitive: false, optional: true, clearable: true, hintKey: 'admin.settings.payment.field_accountIdHint' },
+    {
+      key: 'currency',
+      label: '',
+      sensitive: false,
+      defaultValue: 'CNY',
+      hintKey: 'admin.settings.payment.field_paymentCurrencyHint',
+      options: PAYMENT_CURRENCY_OPTIONS,
+    },
+    {
+      key: 'accountId',
+      label: '',
+      sensitive: false,
+      optional: true,
+      clearable: true,
+      hintKey: 'admin.settings.payment.field_accountIdHint',
+    },
   ],
 }
 
@@ -172,7 +206,7 @@ export function resolveTypeLabel(
   allTypes: TypeOption[],
   _redirectLabel: string,
 ): TypeOption {
-  return allTypes.find(pt => pt.value === typeVal) || { value: typeVal, label: typeVal }
+  return allTypes.find((pt) => pt.value === typeVal) || { value: typeVal, label: typeVal }
 }
 
 /** Get available type options for a provider key. */
@@ -182,7 +216,7 @@ export function getAvailableTypes(
   redirectLabel: string,
 ): TypeOption[] {
   const types = PROVIDER_SUPPORTED_TYPES[providerKey] || []
-  return types.map(t => resolveTypeLabel(t, providerKey, allTypes, redirectLabel))
+  return types.map((t) => resolveTypeLabel(t, providerKey, allTypes, redirectLabel))
 }
 
 /** 解析 EasyPay 实例中保存的自定义方法配置。 */
@@ -192,14 +226,14 @@ export function parseEasyPayCustomMethods(raw: string | undefined): EasyPayCusto
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
     return parsed
-      .map(item => ({
+      .map((item) => ({
         id: String(item?.id || item?.type || ''),
         displayNameLocalization: item?.displayNameLocalization,
         type: String(item?.type || '').trim(),
         upstreamType: String(item?.upstreamType || '').trim(),
         displayName: String(item?.displayName || '').trim(),
       }))
-      .filter(item => item.type && item.upstreamType)
+      .filter((item) => item.type && item.upstreamType)
   } catch {
     return []
   }
@@ -208,14 +242,14 @@ export function parseEasyPayCustomMethods(raw: string | undefined): EasyPayCusto
 /** 清理并序列化 EasyPay 自定义方法配置。 */
 export function serializeEasyPayCustomMethods(methods: EasyPayCustomMethod[]): string {
   const clean = methods
-    .map(method => ({
+    .map((method) => ({
       id: method.id,
       displayNameLocalization: method.displayNameLocalization,
       type: method.type.trim(),
       upstreamType: method.upstreamType.trim(),
       displayName: method.displayName.trim(),
     }))
-    .filter(method => method.type && method.upstreamType)
+    .filter((method) => method.type && method.upstreamType)
   return clean.length ? JSON.stringify(clean) : ''
 }
 
@@ -224,5 +258,9 @@ export function extractBaseUrl(fullUrl: string, path: string): string {
   if (!fullUrl) return ''
   if (fullUrl.endsWith(path)) return fullUrl.slice(0, -path.length)
   // Fallback: try to extract origin
-  try { return new URL(fullUrl).origin } catch { return fullUrl }
+  try {
+    return new URL(fullUrl).origin
+  } catch {
+    return fullUrl
+  }
 }

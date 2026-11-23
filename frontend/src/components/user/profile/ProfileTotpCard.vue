@@ -28,11 +28,7 @@
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          class="btn btn-outline-danger"
-          @click="showDisableDialog = true"
-        >
+        <button type="button" class="btn btn-outline-danger" @click="showDisableDialog = true">
           {{ t('profile.totp.disable') }}
         </button>
       </div>
@@ -52,11 +48,7 @@
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          class="btn btn-primary"
-          @click="showSetupModal = true"
-        >
+        <button type="button" class="btn btn-primary" @click="showSetupModal = true">
           {{ t('profile.totp.enable') }}
         </button>
       </div>
@@ -65,8 +57,8 @@
     <!-- Setup Modal -->
     <TotpSetupModal
       v-if="setupPresent"
-    :show="showSetupModal"
-    @after-leave="setupAfterLeave"
+      :show="showSetupModal"
+      @after-leave="setupAfterLeave"
       @close="showSetupModal = false"
       @success="handleSetupSuccess"
     />
@@ -74,8 +66,8 @@
     <!-- Disable Dialog -->
     <TotpDisableDialog
       v-if="disablePresent"
-    :show="showDisableDialog"
-    @after-leave="disableAfterLeave"
+      :show="showDisableDialog"
+      @after-leave="disableAfterLeave"
       @close="showDisableDialog = false"
       @success="handleDisableSuccess"
     />
@@ -98,9 +90,13 @@ const { t } = useI18n()
 const loading = ref(true)
 const status = ref<TotpStatus | null>(null)
 const showSetupModal = ref(false)
-const { present: setupPresent, afterLeave: setupAfterLeave } = useLeavingPresence(() => showSetupModal.value)
+const { present: setupPresent, afterLeave: setupAfterLeave } = useLeavingPresence(
+  () => showSetupModal.value,
+)
 const showDisableDialog = ref(false)
-const { present: disablePresent, afterLeave: disableAfterLeave } = useLeavingPresence(() => showDisableDialog.value)
+const { present: disablePresent, afterLeave: disableAfterLeave } = useLeavingPresence(
+  () => showDisableDialog.value,
+)
 
 const loadStatus = async () => {
   loading.value = true
@@ -131,7 +127,7 @@ const formatDate = (timestamp: number) => {
     month: 'long',
     day: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
   })
 }
 

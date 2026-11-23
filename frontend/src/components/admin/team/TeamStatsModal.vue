@@ -13,7 +13,8 @@
         <div class="min-w-0">
           <p class="truncate font-semibold text-gray-900 dark:text-white">{{ team.name }}</p>
           <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            {{ t('team.last30DaysStatistics') }} · {{ t('team.memberCount', { count: team.member_count }) }}
+            {{ t('team.last30DaysStatistics') }} ·
+            {{ t('team.memberCount', { count: team.member_count }) }}
           </p>
         </div>
         <span :class="['badge', team.status === 'active' ? 'badge-success' : 'badge-danger']">
@@ -21,7 +22,14 @@
         </span>
       </div>
 
-      <div v-if="loading && !summary" class="space-y-6" role="status" :aria-label="t('common.loading')" aria-busy="true" data-loading-skeleton>
+      <div
+        v-if="loading && !summary"
+        class="space-y-6"
+        role="status"
+        :aria-label="t('common.loading')"
+        aria-busy="true"
+        data-loading-skeleton
+      >
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" aria-hidden="true">
           <div v-for="card in 4" :key="card" class="card min-w-0 space-y-3 p-4">
             <Skeleton width="55%" :height="12" />
@@ -36,7 +44,12 @@
         <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <div class="metric-card">
             <p class="metric-label">{{ t('team.totalCost') }}</p>
-            <BalanceAmount :amount="summary?.actual_cost || 0" :fraction-digits="4" icon-size="md" class="mt-2 text-xl font-semibold" />
+            <BalanceAmount
+              :amount="summary?.actual_cost || 0"
+              :fraction-digits="4"
+              icon-size="md"
+              class="mt-2 text-xl font-semibold"
+            />
           </div>
           <div class="metric-card">
             <p class="metric-label">{{ t('team.requests') }}</p>

@@ -1,8 +1,5 @@
 <template>
-  <div
-    class="ba-theme-shell"
-    :class="shellClass"
-  >
+  <div class="ba-theme-shell" :class="shellClass">
     <!-- Background Decoration -->
     <div class="ba-theme-backdrop pointer-events-none fixed inset-0"></div>
 
@@ -24,12 +21,16 @@
       ]"
     >
       <!-- 主内容区：布局组件为子页面分配可用空间。 -->
-      <main v-content-reveal="route.path"
+      <main
+        v-content-reveal="route.path"
         class="app-main flex min-w-0 flex-1 flex-col"
         :class="mainClass"
       >
         <!-- 操作区与标题说明块底部对齐；窄屏放不下时由 flex-wrap 换行。 -->
-        <div v-if="pageTitle && !hidePageHeading" class="page-heading mb-4 flex flex-shrink-0 flex-wrap items-end justify-between gap-3">
+        <div
+          v-if="pageTitle && !hidePageHeading"
+          class="page-heading mb-4 flex flex-shrink-0 flex-wrap items-end justify-between gap-3"
+        >
           <div>
             <h1 class="page-title">{{ pageTitle }}</h1>
             <p v-if="pageDescription" class="page-description">{{ pageDescription }}</p>
@@ -133,7 +134,7 @@ function restoreDocumentScroll(): void {
 
 const { replayTour, startTeamTour } = useOnboardingTour({
   storageKey: isAdmin.value ? 'admin_guide' : 'user_guide',
-  autoStart: true
+  autoStart: true,
 })
 
 const onboardingStore = useOnboardingStore()

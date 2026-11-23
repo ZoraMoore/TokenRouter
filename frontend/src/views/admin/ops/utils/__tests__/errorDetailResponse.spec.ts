@@ -24,7 +24,7 @@ function makeDetail(overrides: Partial<OpsErrorDetail>): OpsErrorDetail {
     error_body: '',
     user_agent: '',
     is_business_limited: false,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -35,13 +35,15 @@ describe('errorDetailResponse', () => {
         type: 'error',
         error: {
           type: 'upstream_error',
-          message: 'Upstream request failed'
-        }
+          message: 'Upstream request failed',
+        },
       }),
-      upstream_error_detail: '{"provider_message":"real upstream detail"}'
+      upstream_error_detail: '{"provider_message":"real upstream detail"}',
     })
 
-    expect(resolvePrimaryResponseBody(detail, 'request')).toBe('{"provider_message":"real upstream detail"}')
+    expect(resolvePrimaryResponseBody(detail, 'request')).toBe(
+      '{"provider_message":"real upstream detail"}',
+    )
   })
 
   it('keeps error_body for request modal when body is not generic wrapper', () => {
@@ -50,10 +52,10 @@ describe('errorDetailResponse', () => {
         type: 'error',
         error: {
           type: 'upstream_error',
-          message: 'Upstream authentication failed, please contact administrator'
-        }
+          message: 'Upstream authentication failed, please contact administrator',
+        },
       }),
-      upstream_error_detail: '{"provider_message":"real upstream detail"}'
+      upstream_error_detail: '{"provider_message":"real upstream detail"}',
     })
 
     expect(resolvePrimaryResponseBody(detail, 'request')).toBe(detail.error_body)
@@ -63,7 +65,8 @@ describe('errorDetailResponse', () => {
     const detail = makeDetail({
       phase: 'upstream',
       upstream_error_message: 'provider 503 overloaded',
-      error_body: '{"type":"error","error":{"type":"upstream_error","message":"Upstream request failed"}}'
+      error_body:
+        '{"type":"error","error":{"type":"upstream_error","message":"Upstream request failed"}}',
     })
 
     expect(resolvePrimaryResponseBody(detail, 'upstream')).toBe('provider 503 overloaded')
@@ -72,63 +75,95 @@ describe('errorDetailResponse', () => {
   it('falls back to upstream payload when request error_body is empty', () => {
     const detail = makeDetail({
       error_body: '',
-      upstream_error_message: 'dial tcp timeout'
+      upstream_error_message: 'dial tcp timeout',
     })
 
     expect(resolvePrimaryResponseBody(detail, 'request')).toBe('dial tcp timeout')
   })
 
   it('resolves upstream payload by detail -> events -> message priority', () => {
-    expect(resolveUpstreamPayload(makeDetail({
-      upstream_error_detail: 'detail payload',
-      upstream_errors: '[{"message":"event payload"}]',
-      upstream_error_message: 'message payload'
-    }))).toBe('detail payload')
+    expect(
+      resolveUpstreamPayload(
+        makeDetail({
+          upstream_error_detail: 'detail payload',
+          upstream_errors: '[{"message":"event payload"}]',
+          upstream_error_message: 'message payload',
+        }),
+      ),
+    ).toBe('detail payload')
 
-    expect(resolveUpstreamPayload(makeDetail({
-      upstream_error_detail: '',
-      upstream_errors: '[{"message":"event payload"}]',
-      upstream_error_message: 'message payload'
-    }))).toBe('[{"message":"event payload"}]')
+    expect(
+      resolveUpstreamPayload(
+        makeDetail({
+          upstream_error_detail: '',
+          upstream_errors: '[{"message":"event payload"}]',
+          upstream_error_message: 'message payload',
+        }),
+      ),
+    ).toBe('[{"message":"event payload"}]')
 
-    expect(resolveUpstreamPayload(makeDetail({
-      upstream_error_detail: '',
-      upstream_errors: '',
-      upstream_error_message: 'message payload'
-    }))).toBe('message payload')
+    expect(
+      resolveUpstreamPayload(
+        makeDetail({
+          upstream_error_detail: '',
+          upstream_errors: '',
+          upstream_error_message: 'message payload',
+        }),
+      ),
+    ).toBe('message payload')
   })
 
   it('treats empty JSON placeholders in upstream payload as empty', () => {
-    expect(resolveUpstreamPayload(makeDetail({
-      upstream_error_detail: '',
-      upstream_errors: '[]',
-      upstream_error_message: ''
-    }))).toBe('')
+    expect(
+      resolveUpstreamPayload(
+        makeDetail({
+          upstream_error_detail: '',
+          upstream_errors: '[]',
+          upstream_error_message: '',
+        }),
+      ),
+    ).toBe('')
 
-    expect(resolveUpstreamPayload(makeDetail({
-      upstream_error_detail: '',
-      upstream_errors: '{}',
-      upstream_error_message: ''
-    }))).toBe('')
+    expect(
+      resolveUpstreamPayload(
+        makeDetail({
+          upstream_error_detail: '',
+          upstream_errors: '{}',
+          upstream_error_message: '',
+        }),
+      ),
+    ).toBe('')
 
-    expect(resolveUpstreamPayload(makeDetail({
-      upstream_error_detail: '',
-      upstream_errors: 'null',
-      upstream_error_message: ''
-    }))).toBe('')
+    expect(
+      resolveUpstreamPayload(
+        makeDetail({
+          upstream_error_detail: '',
+          upstream_errors: 'null',
+          upstream_error_message: '',
+        }),
+      ),
+    ).toBe('')
   })
 
   it('skips placeholder candidates and falls back to the next upstream field', () => {
-    expect(resolveUpstreamPayload(makeDetail({
-      upstream_error_detail: '',
-      upstream_errors: '[]',
-      upstream_error_message: 'fallback message'
-    }))).toBe('fallback message')
+    expect(
+      resolveUpstreamPayload(
+        makeDetail({
+          upstream_error_detail: '',
+          upstream_errors: '[]',
+          upstream_error_message: 'fallback message',
+        }),
+      ),
+    ).toBe('fallback message')
 
-    expect(resolveUpstreamPayload(makeDetail({
-      upstream_error_detail: 'null',
-      upstream_errors: '',
-      upstream_error_message: 'fallback message'
-    }))).toBe('fallback message')
+    expect(
+      resolveUpstreamPayload(
+        makeDetail({
+          upstream_error_detail: 'null',
+          upstream_errors: '',
+          upstream_error_message: 'fallback message',
+        }),
+      ),
+    ).toBe('fallback message')
   })
 })

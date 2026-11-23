@@ -13,7 +13,14 @@ describe('request timeline', () => {
   // The request duration adds the closing total row and sets the bar scale.
   it('orders recorded offsets and closes with the request total', () => {
     const wrapper = mount(RequestTimeline, {
-      props: { timing: { upstream_first_response_byte_ms: 900, upstream_started_ms: 100, timing_stream: 1 }, duration: 1800 },
+      props: {
+        timing: {
+          upstream_first_response_byte_ms: 900,
+          upstream_started_ms: 100,
+          timing_stream: 1,
+        },
+        duration: 1800,
+      },
     })
     const rows = wrapper.findAll('li').map((row) => row.text())
     expect(rows).toEqual([
@@ -28,7 +35,15 @@ describe('request timeline', () => {
   // A failed admission titles the duration sum as running until the request ended.
   it('omits the total row and names a failed admission', () => {
     const wrapper = mount(RequestTimeline, {
-      props: { timing: { timing_admitted: 0, request_body_read_ms: 3, preprocess_ms: 4, user_slot_wait_ms: 0, provider_slot_wait_ms: 30 } },
+      props: {
+        timing: {
+          timing_admitted: 0,
+          request_body_read_ms: 3,
+          preprocess_ms: 4,
+          user_slot_wait_ms: 0,
+          provider_slot_wait_ms: 30,
+        },
+      },
     })
     expect(wrapper.text()).toContain('requests.timing.untilEnd')
     expect(wrapper.text()).toContain('37ms')

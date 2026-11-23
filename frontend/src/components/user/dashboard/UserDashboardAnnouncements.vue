@@ -1,6 +1,8 @@
 <template>
   <div class="card overflow-hidden">
-    <div class="flex min-h-[61px] items-center justify-between gap-3 border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+    <div
+      class="flex min-h-[61px] items-center justify-between gap-3 border-b border-gray-100 px-6 py-4 dark:border-dark-700"
+    >
       <div class="flex min-w-0 items-center gap-2.5">
         <Icon name="bell" size="md" class="shrink-0 text-primary-600 dark:text-primary-400" />
         <h2 class="truncate text-lg font-semibold text-gray-900 dark:text-white">
@@ -9,15 +11,17 @@
       </div>
       <span
         data-testid="announcement-unread-count"
-        :class="unreadCount > 0
-          ? 'bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-300'
-          : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-300'"
+        :class="
+          unreadCount > 0
+            ? 'bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-300'
+            : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-300'
+        "
         class="inline-flex shrink-0 items-center gap-1.5 rounded-compact px-2 py-1 text-xs font-medium"
       >
         <span
-          :class="unreadCount > 0
-            ? 'bg-primary-500 dark:bg-primary-400'
-            : 'bg-gray-400 dark:bg-dark-400'"
+          :class="
+            unreadCount > 0 ? 'bg-primary-500 dark:bg-primary-400' : 'bg-gray-400 dark:bg-dark-400'
+          "
           class="h-1.5 w-1.5 rounded-full"
         ></span>
         {{ t('dashboard.unreadAnnouncements', { count: unreadCount }) }}
@@ -72,9 +76,11 @@
             data-testid="announcement-timeline-node"
             :data-unread="!item.announcement.read_at"
             aria-hidden="true"
-            :class="item.announcement.read_at
-              ? 'border-gray-200 bg-gray-400 dark:border-dark-700 dark:bg-dark-500'
-              : 'border-primary-100 bg-primary-500 dark:border-dark-900 dark:bg-primary-400'"
+            :class="
+              item.announcement.read_at
+                ? 'border-gray-200 bg-gray-400 dark:border-dark-700 dark:bg-dark-500'
+                : 'border-primary-100 bg-primary-500 dark:border-dark-900 dark:bg-primary-400'
+            "
             class="absolute left-0 top-4 z-10 h-3 w-3 rounded-full border-[3px]"
           ></span>
 
@@ -182,12 +188,14 @@ function createSummary(content: string): string {
   const html = DOMPurify.sanitize(marked.parse(content, { breaks: true, gfm: true }) as string)
   const parsed = new DOMParser().parseFromString(html, 'text/html')
   parsed.body.querySelectorAll('table, pre').forEach((element) => element.replaceWith(' '))
-  const paragraph = [...parsed.body.querySelectorAll('p')].find((element) => element.textContent?.trim())
+  const paragraph = [...parsed.body.querySelectorAll('p')].find((element) =>
+    element.textContent?.trim(),
+  )
   return (paragraph?.textContent || parsed.body.textContent || '').replace(/\s+/g, ' ').trim()
 }
 
 // 服务端列表优先展示未读公告，时间线需要独立恢复为严格的发布时间倒序。
-const timelineItems = computed(() => (
+const timelineItems = computed(() =>
   [...announcements.value]
     .sort((left, right) => {
       const timestampDifference = getCreatedTimestamp(right) - getCreatedTimestamp(left)
@@ -197,8 +205,8 @@ const timelineItems = computed(() => (
     .map((announcement) => ({
       announcement,
       summary: createSummary(announcement.content),
-    }))
-))
+    })),
+)
 
 function openAnnouncement(announcement: UserAnnouncement) {
   selectedAnnouncement.value = announcement

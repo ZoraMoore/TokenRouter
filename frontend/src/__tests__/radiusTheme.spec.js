@@ -8,7 +8,7 @@ import tailwindConfig from '../../tailwind.config.js'
 // 圆角工具类通过 var() 引用 :root 变量，数值在 style.css 中维护。
 const styleCss = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), '../style.css'),
-  'utf8'
+  'utf8',
 )
 
 describe('OpenRouter 圆角主题', () => {
@@ -19,7 +19,7 @@ describe('OpenRouter 圆角主题', () => {
       compact: 'var(--radius-compact)',
       control: 'var(--radius-control)',
       surface: 'var(--radius-surface)',
-      dialog: 'var(--radius-dialog)'
+      dialog: 'var(--radius-dialog)',
     })
   })
 

@@ -12,14 +12,14 @@ describe('gateway settings locale copy', () => {
       'openai',
       'grok',
       'antigravity',
-      'ollamaCloud'
+      'ollamaCloud',
     ]
 
     expect(Object.keys(zh.admin.settings.gatewaySections).filter((key) => key !== 'label')).toEqual(
-      expectedSections
+      expectedSections,
     )
     expect(Object.keys(en.admin.settings.gatewaySections).filter((key) => key !== 'label')).toEqual(
-      expectedSections
+      expectedSections,
     )
   })
 
@@ -31,12 +31,14 @@ describe('gateway settings locale copy', () => {
     expect(zh.admin.settings.userPromptReplacement.description).toContain('全局')
     expect(zh.admin.settings.userPromptReplacement.description).toContain('受支持的网关入站请求')
     expect(en.admin.settings.userPromptReplacement.description).toContain('Globally')
-    expect(en.admin.settings.userPromptReplacement.description).toContain('supported gateway requests')
+    expect(en.admin.settings.userPromptReplacement.description).toContain(
+      'supported gateway requests',
+    )
     expect(zh.admin.settings.userPromptReplacement.description).toContain(
-      'OpenAI Responses WebSocket'
+      'OpenAI Responses WebSocket',
     )
     expect(en.admin.settings.userPromptReplacement.description).toContain(
-      'OpenAI Responses WebSocket'
+      'OpenAI Responses WebSocket',
     )
   })
 

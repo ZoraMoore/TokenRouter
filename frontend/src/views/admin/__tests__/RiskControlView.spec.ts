@@ -4,7 +4,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
 
 import RiskControlView from '../RiskControlView.vue'
-import type { ContentModerationConfig, ContentModerationCyberWarning, ContentModerationLog, UpdateContentModerationConfig } from '@/api/admin/riskControl'
+import type {
+  ContentModerationConfig,
+  ContentModerationCyberWarning,
+  ContentModerationLog,
+  UpdateContentModerationConfig,
+} from '@/api/admin/riskControl'
 
 const {
   getConfig,
@@ -196,7 +201,7 @@ const ModelWhitelistSelectorStub = defineComponent({
         value
           .split(/[,\n]/)
           .map((item) => item.trim())
-          .filter(Boolean)
+          .filter(Boolean),
       )
     }
     return () =>
@@ -209,7 +214,9 @@ const ModelWhitelistSelectorStub = defineComponent({
 })
 
 function findButtonByText(wrapper: VueWrapper, text: string): DOMWrapper<HTMLButtonElement> {
-  const button = wrapper.findAll<HTMLButtonElement>('button').find((item) => item.text().includes(text))
+  const button = wrapper
+    .findAll<HTMLButtonElement>('button')
+    .find((item) => item.text().includes(text))
   if (!button) {
     throw new Error(`button not found: ${text}`)
   }
@@ -350,7 +357,9 @@ describe('admin RiskControlView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('admin.riskControl.matchedKeyword: secret-token')
-    expect(wrapper.get('[data-test="moderation-team-attribution"]').text()).toBe('团队 8001 · 付款 UID 9001')
+    expect(wrapper.get('[data-test="moderation-team-attribution"]').text()).toBe(
+      '团队 8001 · 付款 UID 9001',
+    )
   })
 
   it('renders cyber team attribution in the list and detail dialog', async () => {
@@ -378,7 +387,13 @@ describe('admin RiskControlView', () => {
       user_status: 'active',
       created_at: '2026-01-02T03:04:05Z',
     }
-    listCyberWarnings.mockResolvedValue({ items: [warning], total: 1, page: 1, page_size: 20, pages: 1 })
+    listCyberWarnings.mockResolvedValue({
+      items: [warning],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
     getCyberWarning.mockResolvedValue({
       ...warning,
       billing_user_id: 9202,
@@ -408,13 +423,17 @@ describe('admin RiskControlView', () => {
     await findButtonByText(wrapper, 'admin.riskControl.recordTabs.cyber').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('[data-test="cyber-team-attribution"]').text()).toBe('团队 8101 · 付款 UID 9101')
+    expect(wrapper.get('[data-test="cyber-team-attribution"]').text()).toBe(
+      '团队 8101 · 付款 UID 9101',
+    )
 
     await wrapper.get('[data-test="cyber-detail-button"]').trigger('click')
     await flushPromises()
 
     expect(getCyberWarning).toHaveBeenCalledWith(11)
-    expect(wrapper.get('[data-test="cyber-detail-team-attribution"]').text()).toBe('团队 8202 · 付款 UID 9202')
+    expect(wrapper.get('[data-test="cyber-detail-team-attribution"]').text()).toBe(
+      '团队 8202 · 付款 UID 9202',
+    )
   })
 
   it('renders hash blocks with a red blocked badge instead of a hit badge', async () => {
@@ -467,9 +486,9 @@ describe('admin RiskControlView', () => {
 
     await flushPromises()
 
-    const badge = wrapper.findAll('span').find((node) =>
-      node.text() === 'admin.riskControl.action.hashBlock'
-    )
+    const badge = wrapper
+      .findAll('span')
+      .find((node) => node.text() === 'admin.riskControl.action.hashBlock')
     expect(badge).toBeDefined()
     expect(badge?.classes()).toEqual(expect.arrayContaining(['bg-red-100', 'text-red-700']))
     expect(wrapper.text()).not.toContain('admin.riskControl.result.hit')
@@ -512,19 +531,23 @@ describe('admin RiskControlView', () => {
       ...log,
       content_complete: true,
       audit_complete: true,
-      input_items: [{ index: 0, source: 'tool', type: 'text', text: 'complete tool output with secret' }],
-      media: [{
-        id: 77,
-        source_index: 1,
-        source: 'tool',
-        mime_type: 'image/png',
-        sha256: 'a'.repeat(64),
-        byte_size: 5,
-        original_ref: 'data:image/png;base64,aW1hZ2U=',
-        snapshot_status: 'ready',
-        snapshot_error: '',
-        created_at: '2026-01-02T03:04:05Z',
-      }],
+      input_items: [
+        { index: 0, source: 'tool', type: 'text', text: 'complete tool output with secret' },
+      ],
+      media: [
+        {
+          id: 77,
+          source_index: 1,
+          source: 'tool',
+          mime_type: 'image/png',
+          sha256: 'a'.repeat(64),
+          byte_size: 5,
+          original_ref: 'data:image/png;base64,aW1hZ2U=',
+          snapshot_status: 'ready',
+          snapshot_error: '',
+          created_at: '2026-01-02T03:04:05Z',
+        },
+      ],
     }
     listLogs.mockResolvedValue({ items: [log], total: 1, page: 1, page_size: 20, pages: 1 })
     getLog.mockResolvedValue(detail)
@@ -555,7 +578,9 @@ describe('admin RiskControlView', () => {
     expect(getLog).toHaveBeenCalledWith(9)
     expect(getMediaContent).toHaveBeenCalledWith(77)
     expect(wrapper.text()).toContain('complete tool output with secret')
-    expect(wrapper.get('[data-test="moderation-detail-team-attribution"]').text()).toBe('团队 8001 · 付款 UID 9001')
+    expect(wrapper.get('[data-test="moderation-detail-team-attribution"]').text()).toBe(
+      '团队 8001 · 付款 UID 9001',
+    )
     expect(wrapper.get('img').attributes('src')).toBe('blob:review-image')
 
     await findButtonByText(wrapper, 'common.close').trigger('click')
@@ -587,13 +612,15 @@ describe('admin RiskControlView', () => {
     await findButtonByText(wrapper, 'admin.riskControl.saveConfig').trigger('click')
     await flushPromises()
 
-    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
-      proxy_id: 0,
-      model_filter: {
-        type: 'include',
-        models: ['gpt-5.5', 'gpt-5.4'],
-      },
-    }))
+    expect(updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({
+        proxy_id: 0,
+        model_filter: {
+          type: 'include',
+          models: ['gpt-5.5', 'gpt-5.4'],
+        },
+      }),
+    )
     expect(getProxies).toHaveBeenCalledTimes(1)
     expect(showError).not.toHaveBeenCalled()
   })
@@ -618,18 +645,22 @@ describe('admin RiskControlView', () => {
     await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
     await findButtonByText(wrapper, 'admin.riskControl.tabs.scope').trigger('click')
 
-    expect(wrapper.get('[data-test="audit-content-scope"]').text()).toContain('admin.riskControl.auditContentScope')
+    expect(wrapper.get('[data-test="audit-content-scope"]').text()).toContain(
+      'admin.riskControl.auditContentScope',
+    )
     await wrapper.get('[data-test="audit-user-text-max-chars"]').setValue('8000')
     await wrapper.get('[data-test="audit-tool-output-max-chars"]').setValue('2000')
     await findButtonByText(wrapper, 'admin.riskControl.saveConfig').trigger('click')
     await flushPromises()
 
-    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
-      audit_user_text_max_chars: 8000,
-      audit_images: true,
-      audit_tool_outputs: true,
-      audit_tool_output_max_chars: 2000,
-    }))
+    expect(updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({
+        audit_user_text_max_chars: 8000,
+        audit_images: true,
+        audit_tool_outputs: true,
+        audit_tool_output_max_chars: 2000,
+      }),
+    )
   })
 
   it('saves priority and note edits for a stored moderation key', async () => {
@@ -682,9 +713,11 @@ describe('admin RiskControlView', () => {
     await findButtonByText(wrapper, 'admin.riskControl.saveConfig').trigger('click')
     await flushPromises()
 
-    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
-      api_key_updates: [{ key_hash: keyHash, priority: 20, note: 'Tier 1 backup' }],
-    }))
+    expect(updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({
+        api_key_updates: [{ key_hash: keyHash, priority: 20, note: 'Tier 1 backup' }],
+      }),
+    )
   })
 
   it('submits edited risk control thresholds when saving moderation config', async () => {
@@ -712,12 +745,14 @@ describe('admin RiskControlView', () => {
     await findButtonByText(wrapper, 'admin.riskControl.saveConfig').trigger('click')
     await flushPromises()
 
-    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
-      thresholds: expect.objectContaining({
-        sexual: 0.72,
-        harassment: 0.99,
+    expect(updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({
+        thresholds: expect.objectContaining({
+          sexual: 0.72,
+          harassment: 0.99,
+        }),
       }),
-    }))
+    )
     expect(showError).not.toHaveBeenCalled()
   })
 
@@ -833,11 +868,13 @@ describe('admin RiskControlView', () => {
     const syncCard = wrapper.get('[data-test="pre-block-sync-card"]')
     const apiKeyLoadCard = wrapper.get('[data-test="pre-block-api-key-load-card"]')
 
-    expect(runtimeCards.classes()).toEqual(expect.arrayContaining([
-      'grid',
-      'grid-cols-1',
-      'xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]',
-    ]))
+    expect(runtimeCards.classes()).toEqual(
+      expect.arrayContaining([
+        'grid',
+        'grid-cols-1',
+        'xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]',
+      ]),
+    )
     expect(syncCard.element.parentElement).toBe(runtimeCards.element)
     expect(apiKeyLoadCard.element.parentElement).toBe(runtimeCards.element)
     expect(syncCard.classes()).toContain('card')
@@ -846,9 +883,11 @@ describe('admin RiskControlView', () => {
     expect(syncCard.text()).toContain('admin.riskControl.preBlockSyncHint')
     expect(apiKeyLoadCard.get('h2').text()).toBe('admin.riskControl.preBlockAPIKeyLoad')
     expect(apiKeyLoadCard.text()).toContain('admin.riskControl.preBlockAPIKeyLoadHint')
-    expect(wrapper.get('[data-test="pre-block-api-key-load-list"]').classes()).toEqual(expect.arrayContaining([
-      'max-h-[280px]', // check-ui-allow: 规则列表局部高度属登记例外,与源文件豁免一致
-      'overflow-y-auto',
-    ]))
+    expect(wrapper.get('[data-test="pre-block-api-key-load-list"]').classes()).toEqual(
+      expect.arrayContaining([
+        'max-h-[280px]', // check-ui-allow: 规则列表局部高度属登记例外,与源文件豁免一致
+        'overflow-y-auto',
+      ]),
+    )
   })
 })

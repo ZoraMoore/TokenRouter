@@ -8,17 +8,17 @@ const DOLLAR_MAIN_VARIANTS: Variants = {
     pathLength: 1,
     transition: {
       duration: 0.4,
-      opacity: { duration: 0.1 }
-    }
+      opacity: { duration: 0.1 },
+    },
   },
   animate: {
     opacity: [0, 1],
     pathLength: [0, 1],
     transition: {
       duration: 0.6,
-      opacity: { duration: 0.1 }
-    }
-  }
+      opacity: { duration: 0.1 },
+    },
+  },
 }
 
 const DOLLAR_SECONDARY_VARIANTS: Variants = {
@@ -29,8 +29,8 @@ const DOLLAR_SECONDARY_VARIANTS: Variants = {
     transition: {
       delay: 0.3,
       duration: 0.3,
-      opacity: { duration: 0.1, delay: 0.3 }
-    }
+      opacity: { duration: 0.1, delay: 0.3 },
+    },
   },
   animate: {
     opacity: [0, 1],
@@ -39,9 +39,9 @@ const DOLLAR_SECONDARY_VARIANTS: Variants = {
     transition: {
       delay: 0.5,
       duration: 0.4,
-      opacity: { duration: 0.1, delay: 0.5 }
-    }
-  }
+      opacity: { duration: 0.1, delay: 0.5 },
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -55,9 +55,9 @@ const icon: IconDefinition = {
         {
           cx: '12',
           cy: '12',
-          r: '10'
+          r: '10',
         },
-        []
+        [],
       ),
       node(
         'path',
@@ -65,9 +65,9 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8',
           initial: 'normal',
-          variants: DOLLAR_MAIN_VARIANTS
+          variants: DOLLAR_MAIN_VARIANTS,
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -75,11 +75,11 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M12 18V6',
           initial: 'normal',
-          variants: DOLLAR_SECONDARY_VARIANTS
+          variants: DOLLAR_SECONDARY_VARIANTS,
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

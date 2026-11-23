@@ -163,7 +163,11 @@ describe('TfCliImportDialog', () => {
   it('aborts the browser wait when dismissed during terminal confirmation', async () => {
     let finishImport: ((value: { ok: true; status: 202 }) => void) | undefined
     protocol.findTfCli.mockResolvedValue({ port: 43110, verified: true })
-    protocol.importKeyToTf.mockReturnValue(new Promise((resolve) => { finishImport = resolve }))
+    protocol.importKeyToTf.mockReturnValue(
+      new Promise((resolve) => {
+        finishImport = resolve
+      }),
+    )
     const wrapper = mountDialog()
     await flushPromises()
 

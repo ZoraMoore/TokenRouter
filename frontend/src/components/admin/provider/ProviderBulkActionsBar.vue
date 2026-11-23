@@ -14,11 +14,7 @@
         </template>
       </span>
       <span class="h-4 w-px bg-gray-200 dark:bg-dark-600" aria-hidden="true"></span>
-      <button
-        type="button"
-        class="bulk-bar-link"
-        @click="$emit('select-page')"
-      >
+      <button type="button" class="bulk-bar-link" @click="$emit('select-page')">
         {{ t('admin.providers.bulkActions.selectCurrentPage') }}
       </button>
       <button
@@ -34,11 +30,7 @@
             : t('admin.providers.bulkActions.selectAllResults', { count: totalResults })
         }}
       </button>
-      <button
-        type="button"
-        class="bulk-bar-link"
-        @click="$emit('clear')"
-      >
+      <button type="button" class="bulk-bar-link" @click="$emit('clear')">
         {{ t('admin.providers.bulkActions.clear') }}
       </button>
     </div>
@@ -49,11 +41,19 @@
         <Icon name="login" size="sm" />
         {{ t('admin.providers.operations.relogin') }}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" @click="$emit('toggle-schedulable', true)">
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        @click="$emit('toggle-schedulable', true)"
+      >
         <Icon name="play" size="sm" />
         {{ t('admin.providers.bulkActions.enableScheduling') }}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" @click="$emit('toggle-schedulable', false)">
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        @click="$emit('toggle-schedulable', false)"
+      >
         <Icon name="ban" size="sm" />
         {{ t('admin.providers.bulkActions.disableScheduling') }}
       </button>
@@ -80,14 +80,28 @@
         <div
           class="dropdown fixed z-action-menu py-0"
           role="menu"
-          :style="{ top: `${menuPosition.top}px`, left: `${menuPosition.left}px`, width: `${menuPosition.width}px` }"
+          :style="{
+            top: `${menuPosition.top}px`,
+            left: `${menuPosition.left}px`,
+            width: `${menuPosition.width}px`,
+          }"
         >
           <div class="menu-section">
-            <button type="button" role="menuitem" class="menu-item" @click="runMenuAction('reset-status')">
+            <button
+              type="button"
+              role="menuitem"
+              class="menu-item"
+              @click="runMenuAction('reset-status')"
+            >
               <Icon name="undo" size="sm" />
               {{ t('admin.providers.bulkActions.resetStatus') }}
             </button>
-            <button type="button" role="menuitem" class="menu-item" @click="runMenuAction('refresh-token')">
+            <button
+              type="button"
+              role="menuitem"
+              class="menu-item"
+              @click="runMenuAction('refresh-token')"
+            >
               <Icon name="key" size="sm" />
               {{ t('admin.providers.bulkActions.refreshToken') }}
             </button>
@@ -123,7 +137,12 @@
             </button>
           </div>
           <div class="menu-section">
-            <button type="button" role="menuitem" class="menu-item menu-item-danger" @click="runMenuAction('delete')">
+            <button
+              type="button"
+              role="menuitem"
+              class="menu-item menu-item-danger"
+              @click="runMenuAction('delete')"
+            >
               <Icon name="trash" size="sm" />
               {{ t('admin.providers.bulkActions.delete') }}
             </button>
@@ -140,7 +159,13 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { getFloatingPanelPosition, type FloatingPanelPosition } from '@/utils/floatingPanel'
 
-type MenuAction = 'reset-status' | 'refresh-token' | 'query-usage' | 'query-upstream-usage' | 'run-bulk-probe' | 'delete'
+type MenuAction =
+  | 'reset-status'
+  | 'refresh-token'
+  | 'query-usage'
+  | 'query-upstream-usage'
+  | 'run-bulk-probe'
+  | 'delete'
 
 // 「更多」菜单宽度与预估高度，供浮层定位判断是否需要向上翻转。
 const MORE_MENU_WIDTH = 208
@@ -192,7 +217,7 @@ const toggleMoreMenu = () => {
     moreButtonRef.value.getBoundingClientRect(),
     window.innerWidth,
     window.innerHeight,
-    { maxWidth: MORE_MENU_WIDTH, fixedHeight: MORE_MENU_HEIGHT, pinLeftOnMobile: false }
+    { maxWidth: MORE_MENU_WIDTH, fixedHeight: MORE_MENU_HEIGHT, pinLeftOnMobile: false },
   )
   moreMenuOpen.value = true
 }

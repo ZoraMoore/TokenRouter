@@ -28,7 +28,9 @@ vi.mock('@/api/admin', () => ({
   adminAPI: {
     providers: {
       create: createProviderMock,
-      refreshOpenAIToken: vi.fn().mockResolvedValue({ access_token: 'fixture-access', expires_at: 2000000000 }),
+      refreshOpenAIToken: vi
+        .fn()
+        .mockResolvedValue({ access_token: 'fixture-access', expires_at: 2000000000 }),
       checkMixedChannelRisk: vi.fn().mockResolvedValue({ has_risk: false }),
       importCodexSession: importCodexSessionMock,
       createOpenAICodexPAT: createOpenAICodexPATMock,
@@ -175,7 +177,10 @@ async function selectButtonByText(wrapper: ReturnType<typeof mountModal>, text: 
 
 async function submitApiKeyProvider(platform: 'openai' | 'anthropic') {
   const wrapper = mountModal()
-  await selectButtonByText(wrapper, platform === 'openai' ? 'OpenAI' : 'admin.providers.claudeConsole')
+  await selectButtonByText(
+    wrapper,
+    platform === 'openai' ? 'OpenAI' : 'admin.providers.claudeConsole',
+  )
   if (platform === 'openai') {
     await selectButtonByText(wrapper, 'API Key')
   }
@@ -196,7 +201,9 @@ async function openCodexImportStep() {
 
 describe('CreateProviderModal OpenAI provider options', () => {
   beforeEach(() => {
-    getOpenAIOAuthModelWhitelist.mockReset().mockResolvedValue({ models: ['gpt-lab', 'codex-custom'], configured: true })
+    getOpenAIOAuthModelWhitelist
+      .mockReset()
+      .mockResolvedValue({ models: ['gpt-lab', 'codex-custom'], configured: true })
     createProviderMock.mockReset().mockResolvedValue({ id: 42, platform: 'openai', type: 'apikey' })
     importCodexSessionMock.mockReset().mockResolvedValue({
       created: 1,
@@ -230,14 +237,19 @@ describe('CreateProviderModal OpenAI provider options', () => {
     card.vm.$emit('update:quotaNotifyMonthlyThreshold', 10)
     await wrapper.get('form#create-provider-form').trigger('submit.prevent')
     await flushPromises()
-    expect(createProviderMock).toHaveBeenCalledWith(expect.objectContaining({
-      extra: expect.objectContaining({
-        quota_monthly_limit: 100, quota_monthly_reset_mode: 'fixed',
-        quota_monthly_reset_day: 31, quota_monthly_reset_hour: 9,
-        quota_reset_timezone: 'Asia/Shanghai', quota_notify_monthly_enabled: true,
-        quota_notify_monthly_threshold: 10,
+    expect(createProviderMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        extra: expect.objectContaining({
+          quota_monthly_limit: 100,
+          quota_monthly_reset_mode: 'fixed',
+          quota_monthly_reset_day: 31,
+          quota_monthly_reset_hour: 9,
+          quota_reset_timezone: 'Asia/Shanghai',
+          quota_notify_monthly_enabled: true,
+          quota_notify_monthly_threshold: 10,
+        }),
       }),
-    }))
+    )
     wrapper.unmount()
   })
 
@@ -250,7 +262,9 @@ describe('CreateProviderModal OpenAI provider options', () => {
     expect(wrapper.find('#create-antigravity-project-id').exists()).toBe(true)
     expect(wrapper.find('#create-upstream-base-url').exists()).toBe(false)
     expect(wrapper.find('#create-upstream-api-key').exists()).toBe(false)
-    expect(wrapper.findAll('button').some(button => button.text().trim() === 'API Key')).toBe(false)
+    expect(wrapper.findAll('button').some((button) => button.text().trim() === 'API Key')).toBe(
+      false,
+    )
     await wrapper.get('form#create-provider-form input[type="text"]').setValue('Antigravity OAuth')
     await wrapper.get('form#create-provider-form').trigger('submit.prevent')
     await flushPromises()
@@ -263,7 +277,16 @@ describe('CreateProviderModal OpenAI provider options', () => {
 
     expect(createProviderMock).toHaveBeenCalledTimes(1)
     const payload = createProviderMock.mock.calls[0]?.[0]
-    expect(payload?.credentials?.upstream_protocols).toEqual(['openai_responses','openai_chat_completions','openai_embeddings','openai_images_generations','openai_images_edits','openai_responses_websocket','openai_responses_compact','openai_alpha_search'])
+    expect(payload?.credentials?.upstream_protocols).toEqual([
+      'openai_responses',
+      'openai_chat_completions',
+      'openai_embeddings',
+      'openai_images_generations',
+      'openai_images_edits',
+      'openai_responses_websocket',
+      'openai_responses_compact',
+      'openai_alpha_search',
+    ])
     expect(payload?.credentials).not.toHaveProperty('openai_capabilities')
     expect(payload?.extra?.openai_text_route_mode).toBeUndefined()
     expect(payload?.extra?.openai_responses_probe_status).toBeUndefined()
@@ -277,7 +300,9 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await submitApiKeyProvider('openai')
 
     expect(createProviderMock).toHaveBeenCalledTimes(1)
-    expect(createProviderMock.mock.calls[0]?.[0]?.extra).not.toHaveProperty('upstream_request_id_header')
+    expect(createProviderMock.mock.calls[0]?.[0]?.extra).not.toHaveProperty(
+      'upstream_request_id_header',
+    )
   })
 
   it('sends the trimmed upstream request id header in extra when filled', async () => {
@@ -286,12 +311,16 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-provider-form input[type="text"]').setValue('openai provider')
     await wrapper.get('form#create-provider-form input[type="password"]').setValue('test-api-key')
-    await wrapper.get('[data-testid="upstream-request-id-header"]').setValue('  X-Oneapi-Request-Id  ')
+    await wrapper
+      .get('[data-testid="upstream-request-id-header"]')
+      .setValue('  X-Oneapi-Request-Id  ')
     await wrapper.get('form#create-provider-form').trigger('submit.prevent')
     await flushPromises()
 
     expect(createProviderMock).toHaveBeenCalledTimes(1)
-    expect(createProviderMock.mock.calls[0]?.[0]?.extra?.upstream_request_id_header).toBe('X-Oneapi-Request-Id')
+    expect(createProviderMock.mock.calls[0]?.[0]?.extra?.upstream_request_id_header).toBe(
+      'X-Oneapi-Request-Id',
+    )
   })
 
   // An API-key provider created with reminders on sends the full policy in Extra,
@@ -313,7 +342,7 @@ describe('CreateProviderModal OpenAI provider options', () => {
       enabled: true,
       threshold: 25.5,
       interval_minutes: 30,
-      recipient_email: 'ops@example.com'
+      recipient_email: 'ops@example.com',
     })
   })
 
@@ -321,7 +350,9 @@ describe('CreateProviderModal OpenAI provider options', () => {
   it('omits the balance reminder when it stays off', async () => {
     await submitApiKeyProvider('openai')
 
-    expect(createProviderMock.mock.calls[0]?.[0]?.extra).not.toHaveProperty('upstream_balance_alert')
+    expect(createProviderMock.mock.calls[0]?.[0]?.extra).not.toHaveProperty(
+      'upstream_balance_alert',
+    )
   })
 
   // Creating an API Key provider selects derouter through the shared editor.
@@ -336,7 +367,10 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await wrapper.get('form#create-provider-form').trigger('submit.prevent')
     await flushPromises()
     expect(createProviderMock).toHaveBeenCalledTimes(1)
-    expect(createProviderMock.mock.calls[0][0].extra.upstream_usage_query).toEqual({ enabled: true, adapter: 'derouter' })
+    expect(createProviderMock.mock.calls[0][0].extra.upstream_usage_query).toEqual({
+      enabled: true,
+      adapter: 'derouter',
+    })
     wrapper.unmount()
   })
 
@@ -346,10 +380,14 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await selectButtonByText(wrapper, 'API Key')
 
     await wrapper.get('[data-testid="upstream-usage-adapter"]').setValue('new_api')
-    await wrapper.get('[data-testid="upstream-usage-base-url"]').setValue('https://usage.example.test')
+    await wrapper
+      .get('[data-testid="upstream-usage-base-url"]')
+      .setValue('https://usage.example.test')
     await wrapper.get('[data-testid="upstream-usage-wallet-access-token"]').setValue('wallet-pat')
     await wrapper.get('[data-testid="upstream-usage-wallet-user-id"]').setValue('42')
-    await wrapper.get('form#create-provider-form input[type="text"]').setValue('OpenAI wallet provider')
+    await wrapper
+      .get('form#create-provider-form input[type="text"]')
+      .setValue('OpenAI wallet provider')
     await wrapper.get('form#create-provider-form input[type="password"]').setValue('relay-api-key')
     // 上面的选择器命中 API Key 输入框；钱包 PAT 单独使用 data-testid 覆盖其值。
     await wrapper.get('[data-testid="upstream-usage-wallet-access-token"]').setValue('wallet-pat')
@@ -362,7 +400,7 @@ describe('CreateProviderModal OpenAI provider options', () => {
     expect(payload?.extra?.upstream_usage_query).toEqual({
       enabled: true,
       adapter: 'new_api',
-      base_url: 'https://usage.example.test'
+      base_url: 'https://usage.example.test',
     })
     expect(payload?.extra?.upstream_usage_query?.new_api_user_access_token).toBeUndefined()
   })
@@ -376,7 +414,9 @@ describe('CreateProviderModal OpenAI provider options', () => {
     expect(wrapper.find('[data-native-protocol="anthropic_messages"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('admin.providers.openai.responsesContinuationSupported')
     expect(wrapper.text()).not.toContain('admin.providers.openai.responsesProbeStatus')
-    expect(wrapper.get('[data-testid="create-openai-continuation-supported"]').attributes('role')).toBe('switch')
+    expect(
+      wrapper.get('[data-testid="create-openai-continuation-supported"]').attributes('role'),
+    ).toBe('switch')
   })
 
   // 管理员启用开关后，创建请求将其保存为布尔值。
@@ -410,11 +450,13 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await wrapper.get('#create-provider-form input[type="password"]').setValue('test-api-key')
     await wrapper.get('#create-provider-form').trigger('submit.prevent')
     await flushPromises()
-    expect(createProviderMock).toHaveBeenCalledWith(expect.objectContaining({
-      platform: 'openai',
-      type: 'apikey',
-      extra: expect.objectContaining({ openai_response_tier_billing_enabled: true })
-    }))
+    expect(createProviderMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        platform: 'openai',
+        type: 'apikey',
+        extra: expect.objectContaining({ openai_response_tier_billing_enabled: true }),
+      }),
+    )
   })
 
   it('allows an explicitly empty native protocol set', async () => {
@@ -434,7 +476,9 @@ describe('CreateProviderModal OpenAI provider options', () => {
 
     expect(wrapper.find('[data-testid="openai-long-context-billing-toggle"]').exists()).toBe(false)
     expect(createProviderMock).toHaveBeenCalledTimes(1)
-    expect(createProviderMock.mock.calls[0]?.[0]?.extra?.openai_long_context_billing_enabled).toBeUndefined()
+    expect(
+      createProviderMock.mock.calls[0]?.[0]?.extra?.openai_long_context_billing_enabled,
+    ).toBeUndefined()
   })
 
   it('does not render or submit the removed upstream billing probe setting', async () => {
@@ -449,45 +493,79 @@ describe('CreateProviderModal OpenAI provider options', () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')
 
-    expect(wrapper.find('[data-testid="create-openai-flatten-namespaces-toggle"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="create-openai-flatten-namespaces-toggle"]').exists()).toBe(
+      true,
+    )
 
     await selectButtonByText(wrapper, 'API Key')
-    expect(wrapper.find('[data-testid="create-openai-flatten-namespaces-toggle"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="create-openai-flatten-namespaces-toggle"]').exists()).toBe(
+      false,
+    )
   })
 
   // 默认提交协议须与后端保存矩阵一致，三个平台都不能漏测。
   it.each([
-    { label: 'Kimi', platform: 'kimi', base: 'https://api.moonshot.cn/v1', anthropic: 'https://api.moonshot.cn/anthropic', responses: 'https://api.moonshot.cn/v1' },
-    { label: 'GLM', platform: 'zhipu', base: 'https://open.bigmodel.cn/api/paas/v4', anthropic: 'https://open.bigmodel.cn/api/anthropic', responses: undefined },
-    { label: 'DeepSeek', platform: 'deepseek', base: 'https://api.deepseek.com', anthropic: 'https://api.deepseek.com/anthropic', responses: 'https://api.deepseek.com' }
-  ])('$label 默认提交完整 adaptive 端点', async ({ label, platform, base, anthropic, responses }) => {
-    const wrapper = mountModal()
-    await selectButtonByText(wrapper, label)
-    await wrapper.get('form#create-provider-form input[type="text"]').setValue(`${label} adaptive`)
-    await wrapper.get('form#create-provider-form input[type="password"]').setValue('sk-cn')
+    {
+      label: 'Kimi',
+      platform: 'kimi',
+      base: 'https://api.moonshot.cn/v1',
+      anthropic: 'https://api.moonshot.cn/anthropic',
+      responses: 'https://api.moonshot.cn/v1',
+    },
+    {
+      label: 'GLM',
+      platform: 'zhipu',
+      base: 'https://open.bigmodel.cn/api/paas/v4',
+      anthropic: 'https://open.bigmodel.cn/api/anthropic',
+      responses: undefined,
+    },
+    {
+      label: 'DeepSeek',
+      platform: 'deepseek',
+      base: 'https://api.deepseek.com',
+      anthropic: 'https://api.deepseek.com/anthropic',
+      responses: 'https://api.deepseek.com',
+    },
+  ])(
+    '$label 默认提交完整 adaptive 端点',
+    async ({ label, platform, base, anthropic, responses }) => {
+      const wrapper = mountModal()
+      await selectButtonByText(wrapper, label)
+      await wrapper
+        .get('form#create-provider-form input[type="text"]')
+        .setValue(`${label} adaptive`)
+      await wrapper.get('form#create-provider-form input[type="password"]').setValue('sk-cn')
 
-    await wrapper.get('form#create-provider-form').trigger('submit.prevent')
-    await flushPromises()
+      await wrapper.get('form#create-provider-form').trigger('submit.prevent')
+      await flushPromises()
 
-    expect(createProviderMock).toHaveBeenCalledTimes(1)
-    expect(createProviderMock.mock.calls[0]?.[0]).toMatchObject({ platform, type: 'apikey' })
-    expect(createProviderMock.mock.calls[0]?.[0]?.credentials).toMatchObject({
-      provider_mode: 'payg',
-      upstream_protocols: expect.arrayContaining(['anthropic_messages', 'openai_chat_completions']),
-      base_url: base
-    })
-    expect(createProviderMock.mock.calls[0]?.[0]?.credentials.api_base_urls).toEqual({
-      chat_completions: base,
-      anthropic,
-      ...(responses ? { responses } : {})
-    })
-  })
+      expect(createProviderMock).toHaveBeenCalledTimes(1)
+      expect(createProviderMock.mock.calls[0]?.[0]).toMatchObject({ platform, type: 'apikey' })
+      expect(createProviderMock.mock.calls[0]?.[0]?.credentials).toMatchObject({
+        provider_mode: 'payg',
+        upstream_protocols: expect.arrayContaining([
+          'anthropic_messages',
+          'openai_chat_completions',
+        ]),
+        base_url: base,
+      })
+      expect(createProviderMock.mock.calls[0]?.[0]?.credentials.api_base_urls).toEqual({
+        chat_completions: base,
+        anthropic,
+        ...(responses ? { responses } : {}),
+      })
+    },
+  )
 
-  it.each(['payg', 'coding'])('Kimi %s 可选择并提交原生 Responses', async mode => {
+  it.each(['payg', 'coding'])('Kimi %s 可选择并提交原生 Responses', async (mode) => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'Kimi')
-    if (mode === 'coding') await selectButtonByText(wrapper, 'admin.providers.cnProviders.providerMode.coding')
-    for (const toggle of wrapper.findAll('[data-native-protocol]')) { if (toggle.attributes('data-native-protocol') !== 'openai_responses') await setSwitch(toggle, false) }
+    if (mode === 'coding')
+      await selectButtonByText(wrapper, 'admin.providers.cnProviders.providerMode.coding')
+    for (const toggle of wrapper.findAll('[data-native-protocol]')) {
+      if (toggle.attributes('data-native-protocol') !== 'openai_responses')
+        await setSwitch(toggle, false)
+    }
     await wrapper.get('form#create-provider-form input[type="text"]').setValue('Kimi Responses')
     await wrapper.get('form#create-provider-form input[type="password"]').setValue('sk-cn')
     await wrapper.get('form#create-provider-form').trigger('submit.prevent')
@@ -496,7 +574,7 @@ describe('CreateProviderModal OpenAI provider options', () => {
     expect(createProviderMock.mock.calls[0]?.[0]?.credentials).toMatchObject({
       provider_mode: mode,
       upstream_protocols: ['openai_responses'],
-      base_url: mode === 'coding' ? 'https://api.kimi.com/coding/v1' : 'https://api.moonshot.cn/v1'
+      base_url: mode === 'coding' ? 'https://api.kimi.com/coding/v1' : 'https://api.moonshot.cn/v1',
     })
     expect(createProviderMock.mock.calls[0]?.[0]?.credentials).toHaveProperty('api_base_urls')
   })
@@ -519,8 +597,8 @@ describe('CreateProviderModal OpenAI provider options', () => {
       api_base_urls: {
         chat_completions: 'https://api.kimi.com/coding/v1',
         anthropic: 'https://api.kimi.com/coding',
-        responses: 'https://api.kimi.com/coding/v1'
-      }
+        responses: 'https://api.kimi.com/coding/v1',
+      },
     })
   })
 
@@ -532,12 +610,14 @@ describe('CreateProviderModal OpenAI provider options', () => {
       .setValue('https://relay.example.com/v1')
     await wrapper.get('form#create-provider-form input[type="password"]').setValue('sk-relay')
 
-    expect(wrapper.getComponent(ModelWhitelistSelectorStub).props('syncCredentials')).toMatchObject({
-      platform: 'kimi',
-      type: 'apikey',
-      base_url: 'https://relay.example.com/v1',
-      api_key: 'sk-relay'
-    })
+    expect(wrapper.getComponent(ModelWhitelistSelectorStub).props('syncCredentials')).toMatchObject(
+      {
+        platform: 'kimi',
+        type: 'apikey',
+        base_url: 'https://relay.example.com/v1',
+        api_key: 'sk-relay',
+      },
+    )
   })
 
   it('exposes Agent Identity in the OpenAI authorization methods', async () => {
@@ -572,7 +652,9 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await submitApiKeyProvider('anthropic')
 
     expect(createProviderMock).toHaveBeenCalledTimes(1)
-    expect(createProviderMock.mock.calls[0]?.[0]?.extra?.openai_long_context_billing_enabled).toBeUndefined()
+    expect(
+      createProviderMock.mock.calls[0]?.[0]?.extra?.openai_long_context_billing_enabled,
+    ).toBeUndefined()
   })
 
   it('saves UltraFast response-tier billing for an OAuth import', async () => {
@@ -583,7 +665,9 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await wrapper.get('#create-provider-form').trigger('submit.prevent')
     await wrapper.get('[data-testid="import-codex-session"]').trigger('click')
     await flushPromises()
-    expect(importCodexSessionMock.mock.calls[0][0].extra.openai_response_tier_billing_enabled).toBe(true)
+    expect(importCodexSessionMock.mock.calls[0][0].extra.openai_response_tier_billing_enabled).toBe(
+      true,
+    )
   })
 
   it('leaves Codex session import billing ownership to the backend', async () => {
@@ -592,7 +676,9 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await flushPromises()
 
     expect(importCodexSessionMock).toHaveBeenCalledTimes(1)
-    expect(importCodexSessionMock.mock.calls[0]?.[0]?.extra?.openai_long_context_billing_enabled).toBeUndefined()
+    expect(
+      importCodexSessionMock.mock.calls[0]?.[0]?.extra?.openai_long_context_billing_enabled,
+    ).toBeUndefined()
   })
 
   it('leaves Codex PAT import billing ownership to the backend', async () => {
@@ -601,7 +687,9 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await flushPromises()
 
     expect(createOpenAICodexPATMock).toHaveBeenCalledTimes(1)
-    expect(createOpenAICodexPATMock.mock.calls[0]?.[0]?.extra?.openai_long_context_billing_enabled).toBeUndefined()
+    expect(
+      createOpenAICodexPATMock.mock.calls[0]?.[0]?.extra?.openai_long_context_billing_enabled,
+    ).toBeUndefined()
   })
 
   it('新建 OpenAI OAuth 账号预填后台名单，Session 未修改白名单时由服务器决定', async () => {
@@ -609,18 +697,28 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await selectButtonByText(wrapper, 'OpenAI')
     await flushPromises()
     expect(getOpenAIOAuthModelWhitelist).toHaveBeenCalledOnce()
-    expect(wrapper.findComponent(ModelWhitelistSelectorStub).props('modelValue')).toEqual(['gpt-lab', 'codex-custom'])
+    expect(wrapper.findComponent(ModelWhitelistSelectorStub).props('modelValue')).toEqual([
+      'gpt-lab',
+      'codex-custom',
+    ])
     await wrapper.get('form#create-provider-form input[type="text"]').setValue('Codex import')
     await wrapper.get('form#create-provider-form').trigger('submit.prevent')
     await wrapper.get('[data-testid="import-codex-session"]').trigger('click')
     await flushPromises()
-    expect(importCodexSessionMock.mock.calls[0]?.[0]?.credential_extras).not.toHaveProperty('model_whitelist')
+    expect(importCodexSessionMock.mock.calls[0]?.[0]?.credential_extras).not.toHaveProperty(
+      'model_whitelist',
+    )
     wrapper.unmount()
   })
 
   it('切回 OpenAI OAuth 时重读全局名单，较早的响应不能覆盖已编辑的账号', async () => {
     let finish!: (settings: { models: string[]; configured: boolean }) => void
-    getOpenAIOAuthModelWhitelist.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    getOpenAIOAuthModelWhitelist.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
@@ -628,12 +726,19 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await flushPromises()
     expect(wrapper.getComponent(ModelWhitelistSelectorStub).props('modelValue')).toEqual([])
 
-    getOpenAIOAuthModelWhitelist.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    getOpenAIOAuthModelWhitelist.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
     await selectButtonByText(wrapper, 'admin.providers.types.chatgptOauth')
     await wrapper.get('[data-testid="set-openai-model-whitelist"]').trigger('click')
     finish({ models: ['gpt-current'], configured: true })
     await flushPromises()
-    expect(wrapper.getComponent(ModelWhitelistSelectorStub).props('modelValue')).toEqual(['gpt-5.4'])
+    expect(wrapper.getComponent(ModelWhitelistSelectorStub).props('modelValue')).toEqual([
+      'gpt-5.4',
+    ])
     wrapper.unmount()
   })
 
@@ -643,13 +748,17 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await wrapper.get('[data-testid="import-codex-pat"]').trigger('click')
     await flushPromises()
     expect(createOpenAICodexPATMock).toHaveBeenCalledOnce()
-    expect(createOpenAICodexPATMock.mock.calls[0][0].credential_extras ?? {}).not.toHaveProperty('model_whitelist')
+    expect(createOpenAICodexPATMock.mock.calls[0][0].credential_extras ?? {}).not.toHaveProperty(
+      'model_whitelist',
+    )
     wrapper.unmount()
   })
 
   it('刷新令牌创建 OAuth 账号时将默认名单交给服务器', async () => {
     const wrapper = await openCodexImportStep()
-    wrapper.getComponent(OAuthAuthorizationFlowStub).vm.$emit('validate-refresh-token', 'fixture-refresh')
+    wrapper
+      .getComponent(OAuthAuthorizationFlowStub)
+      .vm.$emit('validate-refresh-token', 'fixture-refresh')
     await flushPromises()
     expect(createProviderMock).toHaveBeenCalledOnce()
     expect(createProviderMock.mock.calls[0][0].credentials).not.toHaveProperty('model_whitelist')
@@ -687,7 +796,9 @@ describe('CreateProviderModal OpenAI provider options', () => {
     expect(importCodexSessionMock.mock.calls[0]?.[0]?.credential_extras).toMatchObject({
       model_whitelist: [],
     })
-    expect(importCodexSessionMock.mock.calls[0]?.[0]?.credential_extras).not.toHaveProperty('model_mapping')
+    expect(importCodexSessionMock.mock.calls[0]?.[0]?.credential_extras).not.toHaveProperty(
+      'model_mapping',
+    )
   })
 
   it('defaults Codex fingerprint convergence to off for OAuth imports', async () => {
@@ -695,7 +806,7 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await selectButtonByText(wrapper, 'OpenAI')
 
     const modeSelect = wrapper.get<HTMLSelectElement>(
-      '[data-testid="create-codex-fingerprint-mode-select"]'
+      '[data-testid="create-codex-fingerprint-mode-select"]',
     )
     expect(modeSelect.element.value).toBe('off')
 
@@ -704,14 +815,18 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await wrapper.get('[data-testid="import-codex-session"]').trigger('click')
     await flushPromises()
 
-    expect(importCodexSessionMock.mock.calls[0]?.[0]?.extra).not.toHaveProperty('codex_fingerprint_mode')
+    expect(importCodexSessionMock.mock.calls[0]?.[0]?.extra).not.toHaveProperty(
+      'codex_fingerprint_mode',
+    )
   })
 
   it('persists an explicit Codex fingerprint convergence mode for OAuth imports', async () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')
 
-    await wrapper.get<HTMLSelectElement>('[data-testid="create-codex-fingerprint-mode-select"]').setValue('session')
+    await wrapper
+      .get<HTMLSelectElement>('[data-testid="create-codex-fingerprint-mode-select"]')
+      .setValue('session')
     await wrapper.get('form#create-provider-form input[type="text"]').setValue('Codex import')
     await wrapper.get('form#create-provider-form').trigger('submit.prevent')
     await wrapper.get('[data-testid="import-codex-session"]').trigger('click')
@@ -720,10 +835,11 @@ describe('CreateProviderModal OpenAI provider options', () => {
     expect(importCodexSessionMock.mock.calls[0]?.[0]?.extra?.codex_fingerprint_mode).toBe('session')
   })
 
-
   it('按平台与类型隐藏没有内容的页签', async () => {
     const tabKeys = (wrapper: ReturnType<typeof mountModal>) =>
-      wrapper.findAll('[data-settings-tab-button]').map(tab => tab.attributes('data-settings-tab-button'))
+      wrapper
+        .findAll('[data-settings-tab-button]')
+        .map((tab) => tab.attributes('data-settings-tab-button'))
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')
     expect(tabKeys(wrapper)).toEqual(['basic', 'models', 'scheduling', 'request'])
@@ -744,7 +860,9 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await flushPromises()
 
     expect(wrapper.find('form#create-provider-form').exists()).toBe(true)
-    expect(wrapper.get('[data-settings-tab-button="scheduling"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('[data-settings-tab-button="scheduling"]').attributes('aria-selected')).toBe(
+      'true',
+    )
     wrapper.unmount()
   })
 })
@@ -761,7 +879,9 @@ describe('CreateProviderModal Gemini API Key provider source', () => {
 
     expect(wrapper.findAll('[data-testid="create-gemini-tier"]').length).toBe(1)
 
-    await wrapper.get<HTMLSelectElement>('[data-testid="create-gemini-provider-type"]').setValue('third_party')
+    await wrapper
+      .get<HTMLSelectElement>('[data-testid="create-gemini-provider-type"]')
+      .setValue('third_party')
     expect(wrapper.find('[data-testid="create-gemini-tier"]').exists()).toBe(false)
 
     await wrapper.get('form#create-provider-form input[type="text"]').setValue('Third-party Gemini')
@@ -771,7 +891,9 @@ describe('CreateProviderModal Gemini API Key provider source', () => {
 
     expect(createProviderMock).not.toHaveBeenCalled()
 
-    await wrapper.get<HTMLInputElement>('[data-testid="create-provider-base-url"]').setValue('https://provider.example.test')
+    await wrapper
+      .get<HTMLInputElement>('[data-testid="create-provider-base-url"]')
+      .setValue('https://provider.example.test')
     await wrapper.get('form#create-provider-form').trigger('submit.prevent')
     await flushPromises()
 
@@ -779,14 +901,13 @@ describe('CreateProviderModal Gemini API Key provider source', () => {
     expect(createProviderMock.mock.calls[0]?.[0]?.credentials).toMatchObject({
       provider_type: 'third_party',
       base_url: 'https://provider.example.test',
-      api_key: 'provider-key'
+      api_key: 'provider-key',
     })
     expect(createProviderMock.mock.calls[0]?.[0]?.credentials).not.toHaveProperty('tier_id')
   })
 })
 
 useProtocolCatalogFixture()
-
 
 describe('Jev 提供商', () => {
   beforeEach(() => {
@@ -803,11 +924,20 @@ describe('Jev 提供商', () => {
     await wrapper.get('form#create-provider-form input[type="password"]').setValue('test-key')
     await wrapper.get('form#create-provider-form').trigger('submit.prevent')
     await flushPromises()
-    expect(createProviderMock).toHaveBeenCalledWith(expect.objectContaining({
-      platform: 'jev', type: 'apikey',
-      credentials: expect.objectContaining({ api_key: 'test-key', base_url: 'https://api.typesafe.ai', upstream_protocols: ['systemone'] }),
-      extra: expect.objectContaining({ upstream_usage_query: expect.objectContaining({ enabled: false }) }),
-    }))
+    expect(createProviderMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        platform: 'jev',
+        type: 'apikey',
+        credentials: expect.objectContaining({
+          api_key: 'test-key',
+          base_url: 'https://api.typesafe.ai',
+          upstream_protocols: ['systemone'],
+        }),
+        extra: expect.objectContaining({
+          upstream_usage_query: expect.objectContaining({ enabled: false }),
+        }),
+      }),
+    )
     wrapper.unmount()
   })
 })

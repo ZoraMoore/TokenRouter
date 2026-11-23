@@ -8,24 +8,45 @@
         <canvas ref="qrCanvas" class="mx-auto"></canvas>
       </div>
       <!-- Scan prompt for QR code -->
-      <p v-if="qrUrl && !expired && scanHint" class="text-center text-sm text-gray-500 dark:text-gray-400">
+      <p
+        v-if="qrUrl && !expired && scanHint"
+        class="text-center text-sm text-gray-500 dark:text-gray-400"
+      >
         {{ scanHint }}
       </p>
       <div v-if="expired" class="text-center">
         <p class="text-lg font-medium text-red-500">{{ t('payment.qr.expired') }}</p>
-        <button class="btn btn-primary mt-4" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
+        <button class="btn btn-primary mt-4" @click="router.push('/purchase')">{{
+          t('payment.result.backToRecharge')
+        }}</button>
       </div>
       <div v-else class="text-center">
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{ qrUrl ? t('payment.qr.expiresIn') : t('payment.qr.payInNewWindowHint') }}</p>
-        <p class="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{{ countdownDisplay }}</p>
-        <p class="mt-2 text-sm text-gray-400 dark:text-gray-500">{{ t('payment.qr.waitingPayment') }}</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{
+          qrUrl ? t('payment.qr.expiresIn') : t('payment.qr.payInNewWindowHint')
+        }}</p>
+        <p class="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{{
+          countdownDisplay
+        }}</p>
+        <p class="mt-2 text-sm text-gray-400 dark:text-gray-500">{{
+          t('payment.qr.waitingPayment')
+        }}</p>
       </div>
-      <a v-if="payUrl && !qrUrl && !expired" :href="payUrl" target="_blank" rel="noopener noreferrer"
-        class="btn btn-primary w-full py-0">
+      <a
+        v-if="payUrl && !qrUrl && !expired"
+        :href="payUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn btn-primary w-full py-0"
+      >
         {{ t('payment.qr.openPayWindow') }}
       </a>
       <!-- Cancel button -->
-      <button v-if="!expired && orderId" class="btn btn-secondary w-full" :disabled="cancelling" @click="handleCancel">
+      <button
+        v-if="!expired && orderId"
+        class="btn btn-secondary w-full"
+        :disabled="cancelling"
+        @click="handleCancel"
+      >
         {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
       </button>
     </div>
@@ -145,8 +166,15 @@ async function pollStatus() {
     if (!pollTimer) return
     if (order.status === 'COMPLETED' || order.status === 'PAID') {
       cleanup()
-      router.push({ path: '/payment/result', query: { order_id: String(orderId.value), status: 'success' } })
-    } else if (order.status === 'EXPIRED' || order.status === 'CANCELLED' || order.status === 'FAILED') {
+      router.push({
+        path: '/payment/result',
+        query: { order_id: String(orderId.value), status: 'success' },
+      })
+    } else if (
+      order.status === 'EXPIRED' ||
+      order.status === 'CANCELLED' ||
+      order.status === 'FAILED'
+    ) {
       cleanup()
       expired.value = true
     }
@@ -185,8 +213,14 @@ async function handleCancel() {
 }
 
 function cleanup() {
-  if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
-  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null }
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+  if (countdownTimer) {
+    clearInterval(countdownTimer)
+    countdownTimer = null
+  }
 }
 
 watch(qrUrl, () => renderQR())

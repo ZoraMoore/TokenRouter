@@ -35,12 +35,15 @@ import RetainedContent from './RetainedContent'
 import { isolateLeavingElement, restoreEnteringElement } from '@/utils/leavingElement'
 
 // @project-doc docs/architecture/frontend_ui_conventions.md#ui_motion
-const props = withDefaults(defineProps<{
-  open: boolean
-  unmountOnHide?: boolean
-  animate?: boolean
-  appear?: boolean
-}>(), { unmountOnHide: false, animate: true, appear: false })
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    unmountOnHide?: boolean
+    animate?: boolean
+    appear?: boolean
+  }>(),
+  { unmountOnHide: false, animate: true, appear: false },
+)
 
 const emit = defineEmits<{
   'after-enter': []
@@ -52,10 +55,14 @@ const moving = ref(false)
 const skipAnimation = ref(false)
 const renderContent = ref(!props.unmountOnHide || props.open)
 
-watch(() => [props.open, props.unmountOnHide], () => {
-  // 先恢复内容再计算展开高度，退出完成前保留组件及其表单状态。
-  if (props.open || !props.unmountOnHide) renderContent.value = true
-}, { flush: 'sync' })
+watch(
+  () => [props.open, props.unmountOnHide],
+  () => {
+    // 先恢复内容再计算展开高度，退出完成前保留组件及其表单状态。
+    if (props.open || !props.unmountOnHide) renderContent.value = true
+  },
+  { flush: 'sync' },
+)
 
 function beforeEnter(element: Element) {
   restoreEnteringElement(element)
@@ -83,6 +90,8 @@ function finishLeave() {
 function revealImmediately() {
   // 校验和引导在 nextTick 后就要定位字段，因此此次展开不等待动画。
   skipAnimation.value = true
-  void nextTick(() => { skipAnimation.value = false })
+  void nextTick(() => {
+    skipAnimation.value = false
+  })
 }
 </script>

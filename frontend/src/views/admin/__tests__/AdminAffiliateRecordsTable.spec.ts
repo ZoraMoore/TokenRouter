@@ -88,7 +88,8 @@ function mountTable(type: 'invites' | 'rebates' | 'transfers') {
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
         TablePageLayout: {
-          template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
+          template:
+            '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
         },
         DataTable: DataTableStub,
         Pagination: true,
@@ -117,69 +118,83 @@ describe('AdminAffiliateRecordsTable', () => {
       (value: number | null | undefined) => `积分${Number(value ?? 0).toFixed(2)}`,
     )
     formatPaymentAmount.mockImplementation(
-      (value: number, currency?: string | null) => `${currency || 'CNY'} ${Number(value).toFixed(2)}`,
+      (value: number, currency?: string | null) =>
+        `${currency || 'CNY'} ${Number(value).toFixed(2)}`,
     )
-    listInviteRecords.mockResolvedValue(paginated([{
-      inviter_id: 1,
-      inviter_email: 'inviter@example.com',
-      inviter_username: 'inviter',
-      invitee_id: 2,
-      invitee_email: 'invitee@example.com',
-      invitee_username: 'invitee',
-      aff_code: 'AFF123',
-      total_rebate: 120,
-      created_at: '2026-07-20T03:00:00Z',
-    }]))
-    listRebateRecords.mockResolvedValue(paginated([{
-      order_id: 10,
-      out_trade_no: 'ORDER-10',
-      inviter_id: 1,
-      inviter_email: 'inviter@example.com',
-      inviter_username: 'inviter',
-      invitee_id: 2,
-      invitee_email: 'invitee@example.com',
-      invitee_username: 'invitee',
-      order_amount: 1000,
-      pay_amount: 100,
-      order_type: 'balance',
-      order_currency: '',
-      pay_currency: 'CNY',
-      rebate_amount: 200,
-      payment_type: 'alipay',
-      order_status: 'completed',
-      created_at: '2026-07-20T03:00:00Z',
-    }, {
-      order_id: 11,
-      out_trade_no: 'ORDER-11',
-      inviter_id: 1,
-      inviter_email: 'inviter@example.com',
-      inviter_username: 'inviter',
-      invitee_id: 2,
-      invitee_email: 'invitee@example.com',
-      invitee_username: 'invitee',
-      order_amount: 10,
-      pay_amount: 72,
-      order_type: 'subscription',
-      order_currency: 'USD',
-      pay_currency: 'CNY',
-      rebate_amount: 200,
-      payment_type: 'stripe',
-      order_status: 'completed',
-      created_at: '2026-07-20T03:00:00Z',
-    }]))
-    listTransferRecords.mockResolvedValue(paginated([{
-      ledger_id: 20,
-      user_id: 1,
-      user_email: 'inviter@example.com',
-      username: 'inviter',
-      amount: 80,
-      balance_after: 580,
-      available_quota_after: 20,
-      frozen_quota_after: 5,
-      history_quota_after: 300,
-      snapshot_available: true,
-      created_at: '2026-07-20T03:00:00Z',
-    }]))
+    listInviteRecords.mockResolvedValue(
+      paginated([
+        {
+          inviter_id: 1,
+          inviter_email: 'inviter@example.com',
+          inviter_username: 'inviter',
+          invitee_id: 2,
+          invitee_email: 'invitee@example.com',
+          invitee_username: 'invitee',
+          aff_code: 'AFF123',
+          total_rebate: 120,
+          created_at: '2026-07-20T03:00:00Z',
+        },
+      ]),
+    )
+    listRebateRecords.mockResolvedValue(
+      paginated([
+        {
+          order_id: 10,
+          out_trade_no: 'ORDER-10',
+          inviter_id: 1,
+          inviter_email: 'inviter@example.com',
+          inviter_username: 'inviter',
+          invitee_id: 2,
+          invitee_email: 'invitee@example.com',
+          invitee_username: 'invitee',
+          order_amount: 1000,
+          pay_amount: 100,
+          order_type: 'balance',
+          order_currency: '',
+          pay_currency: 'CNY',
+          rebate_amount: 200,
+          payment_type: 'alipay',
+          order_status: 'completed',
+          created_at: '2026-07-20T03:00:00Z',
+        },
+        {
+          order_id: 11,
+          out_trade_no: 'ORDER-11',
+          inviter_id: 1,
+          inviter_email: 'inviter@example.com',
+          inviter_username: 'inviter',
+          invitee_id: 2,
+          invitee_email: 'invitee@example.com',
+          invitee_username: 'invitee',
+          order_amount: 10,
+          pay_amount: 72,
+          order_type: 'subscription',
+          order_currency: 'USD',
+          pay_currency: 'CNY',
+          rebate_amount: 200,
+          payment_type: 'stripe',
+          order_status: 'completed',
+          created_at: '2026-07-20T03:00:00Z',
+        },
+      ]),
+    )
+    listTransferRecords.mockResolvedValue(
+      paginated([
+        {
+          ledger_id: 20,
+          user_id: 1,
+          user_email: 'inviter@example.com',
+          username: 'inviter',
+          amount: 80,
+          balance_after: 580,
+          available_quota_after: 20,
+          frozen_quota_after: 5,
+          history_quota_after: 300,
+          snapshot_available: true,
+          created_at: '2026-07-20T03:00:00Z',
+        },
+      ]),
+    )
     getUserOverview.mockResolvedValue({
       user_id: 1,
       email: 'inviter@example.com',
@@ -220,7 +235,9 @@ describe('AdminAffiliateRecordsTable', () => {
       expect(formatBalanceAmount).toHaveBeenCalledWith(amount)
     }
 
-    const userButton = wrapper.findAll('button').find((button) => button.text().includes('inviter@example.com'))
+    const userButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('inviter@example.com'))
     expect(userButton).toBeDefined()
     await userButton!.trigger('click')
     await flushPromises()

@@ -11,7 +11,9 @@
     <Collapse :open="hideToggle || enabled" unmount-on-hide>
       <SettingsSubpanel>
         <div>
-          <label :for="`${uid}-profile`" class="input-label">{{ t('admin.providers.quotaControl.tlsFingerprint.profile') }}</label>
+          <label :for="`${uid}-profile`" class="input-label">{{
+            t('admin.providers.quotaControl.tlsFingerprint.profile')
+          }}</label>
           <Select
             :id="`${uid}-profile`"
             v-model="profileId"
@@ -20,14 +22,18 @@
           />
         </div>
         <div v-if="routerOptions">
-          <label :for="`${uid}-router`" class="input-label">{{ t('admin.providers.quotaControl.tlsFingerprint.router') }}</label>
+          <label :for="`${uid}-router`" class="input-label">{{
+            t('admin.providers.quotaControl.tlsFingerprint.router')
+          }}</label>
           <Select
             :id="`${uid}-router`"
             v-model="routerId"
             :data-testid="testIdPrefix && `${testIdPrefix}-router`"
             :options="routerOptions"
           />
-          <p class="input-hint">{{ t('admin.providers.quotaControl.tlsFingerprint.routerHint') }}</p>
+          <p class="input-hint">{{
+            t('admin.providers.quotaControl.tlsFingerprint.routerHint')
+          }}</p>
         </div>
       </SettingsSubpanel>
     </Collapse>

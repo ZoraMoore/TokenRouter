@@ -2,29 +2,31 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CodexInviteResetModal from '../CodexInviteResetModal.vue'
 
-const { getStatusMock, sendInviteMock, consumeMock, showSuccessMock, showErrorMock } = vi.hoisted(() => ({
-  getStatusMock: vi.fn(),
-  sendInviteMock: vi.fn(),
-  consumeMock: vi.fn(),
-  showSuccessMock: vi.fn(),
-  showErrorMock: vi.fn()
-}))
+const { getStatusMock, sendInviteMock, consumeMock, showSuccessMock, showErrorMock } = vi.hoisted(
+  () => ({
+    getStatusMock: vi.fn(),
+    sendInviteMock: vi.fn(),
+    consumeMock: vi.fn(),
+    showSuccessMock: vi.fn(),
+    showErrorMock: vi.fn(),
+  }),
+)
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     providers: {
       getCodexInviteResetStatus: getStatusMock,
       sendCodexInviteResetInvite: sendInviteMock,
-      consumeCodexInviteReset: consumeMock
-    }
-  }
+      consumeCodexInviteReset: consumeMock,
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showSuccess: showSuccessMock,
-    showError: showErrorMock
-  })
+    showError: showErrorMock,
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -36,8 +38,8 @@ vi.mock('vue-i18n', async () => {
         if (key === 'admin.providers.inviteResetEmailHint') return `max-${params?.max}`
         if (params?.time) return `${key}:${params.time}`
         return key
-      }
-    })
+      },
+    }),
   }
 })
 
@@ -46,29 +48,29 @@ const provider = {
   name: 'OpenAI OAuth',
   platform: 'openai',
   type: 'oauth',
-  status: 'active'
+  status: 'active',
 }
 
 function mountModal() {
   return mount(CodexInviteResetModal, {
     props: {
       show: false,
-      provider: provider as any
+      provider: provider as any,
     },
     global: {
       stubs: {
         BaseDialog: {
           props: ['show'],
-          template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+          template: '<div v-if="show"><slot /><slot name="footer" /></div>',
         },
         Select: {
           props: ['modelValue', 'options'],
           emits: ['update:modelValue'],
-          template: '<div class="select-stub">{{ options?.[0]?.label }}</div>'
+          template: '<div class="select-stub">{{ options?.[0]?.label }}</div>',
         },
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 }
 
@@ -83,18 +85,32 @@ describe('CodexInviteResetModal', () => {
 
   it('按收件人数检查名额，把管理员的明确同意传给当前活动，每次只提交一次', async () => {
     const eligibility = {
-      referral_key: 'codex_referral_workspace', invite_available: true, requires_consent: true,
-      available_invites: 1, available_count: 0, credits: []
+      referral_key: 'codex_referral_workspace',
+      invite_available: true,
+      requires_consent: true,
+      available_invites: 1,
+      available_count: 0,
+      credits: [],
     }
-    getStatusMock.mockResolvedValueOnce(eligibility).mockResolvedValueOnce({ ...eligibility, available_invites: 0, invite_available: false })
+    getStatusMock
+      .mockResolvedValueOnce(eligibility)
+      .mockResolvedValueOnce({ ...eligibility, available_invites: 0, invite_available: false })
     let finish!: (value: { sent_count: number }) => void
-    sendInviteMock.mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    sendInviteMock.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
     const wrapper = mountModal()
     await wrapper.setProps({ show: true })
     await flushPromises()
 
-    const send = wrapper.findAll('button').find((button) => button.text().includes('inviteResetSendInvite'))!
-    const consume = wrapper.findAll('button').find((button) => button.text().includes('inviteResetUseReset'))!
+    const send = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('inviteResetSendInvite'))!
+    const consume = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('inviteResetUseReset'))!
     expect(consume.attributes('disabled')).toBeDefined()
     await wrapper.get('textarea').setValue('one@example.com')
     expect(send.attributes('disabled')).toBeDefined()
@@ -106,7 +122,12 @@ describe('CodexInviteResetModal', () => {
     await wrapper.get('input[type=checkbox]').setValue(true)
     await Promise.all([send.trigger('click'), send.trigger('click')])
     expect(sendInviteMock).toHaveBeenCalledTimes(1)
-    expect(sendInviteMock).toHaveBeenCalledWith(42, ['one@example.com'], 'codex_referral_workspace', true)
+    expect(sendInviteMock).toHaveBeenCalledWith(
+      42,
+      ['one@example.com'],
+      'codex_referral_workspace',
+      true,
+    )
     finish({ sent_count: 1 })
     await flushPromises()
     expect(getStatusMock).toHaveBeenCalledTimes(2)
@@ -116,15 +137,21 @@ describe('CodexInviteResetModal', () => {
 
   it('提交结果不明时保留邮箱并清除发送资格，手动刷新前不允许再发', async () => {
     getStatusMock.mockResolvedValue({
-      referral_key: 'codex_referral_consumer', invite_available: true, requires_consent: false,
-      available_invites: 1, available_count: 0, credits: []
+      referral_key: 'codex_referral_consumer',
+      invite_available: true,
+      requires_consent: false,
+      available_invites: 1,
+      available_count: 0,
+      credits: [],
     })
     sendInviteMock.mockRejectedValue({ message: '请先核对发送记录' })
     const wrapper = mountModal()
     await wrapper.setProps({ show: true })
     await flushPromises()
     await wrapper.get('textarea').setValue('one@example.com')
-    const send = wrapper.findAll('button').find((button) => button.text().includes('inviteResetSendInvite'))!
+    const send = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('inviteResetSendInvite'))!
     await send.trigger('click')
     await flushPromises()
     expect(showSuccessMock).not.toHaveBeenCalled()
@@ -155,9 +182,9 @@ describe('CodexInviteResetModal', () => {
           id: 'credit-1',
           status: 'available',
           title: 'Reset',
-          expires_at: '2026-07-03T04:05:06Z'
-        }
-      ]
+          expires_at: '2026-07-03T04:05:06Z',
+        },
+      ],
     })
 
     const wrapper = mountModal()
@@ -167,8 +194,12 @@ describe('CodexInviteResetModal', () => {
     expect(wrapper.text()).toContain('当前 Codex 推荐邀请入口暂不可用，但已有重置次数仍可使用')
 
     const buttons = wrapper.findAll('button')
-    const consumeButton = buttons.find((button) => button.text().includes('admin.providers.inviteResetUseReset'))
-    const sendButton = buttons.find((button) => button.text().includes('admin.providers.inviteResetSendInvite'))
+    const consumeButton = buttons.find((button) =>
+      button.text().includes('admin.providers.inviteResetUseReset'),
+    )
+    const sendButton = buttons.find((button) =>
+      button.text().includes('admin.providers.inviteResetSendInvite'),
+    )
 
     expect(consumeButton?.attributes('disabled')).toBeUndefined()
     expect(sendButton?.attributes('disabled')).toBeDefined()
@@ -187,7 +218,7 @@ describe('CodexInviteResetModal', () => {
       has_rewards: false,
       grant_type: 'none',
       available_count: 0,
-      credits: []
+      credits: [],
     })
 
     const wrapper = mountModal()
@@ -206,13 +237,13 @@ describe('CodexInviteResetModal', () => {
       available_count: 2,
       credits: [
         { id: 'credit-late', status: 'available', expires_at: '2026-07-05T04:05:06Z' },
-        { id: 'credit-early', status: 'available', expires_at: '2026-07-03T04:05:06Z' }
-      ]
+        { id: 'credit-early', status: 'available', expires_at: '2026-07-03T04:05:06Z' },
+      ],
     })
     consumeMock.mockResolvedValue({
       code: 'reset',
       redeem_request_id: 'redeem-1',
-      windows_reset: 1
+      windows_reset: 1,
     })
 
     const wrapper = mountModal()
@@ -235,12 +266,12 @@ describe('CodexInviteResetModal', () => {
       invite_unavailable_message: '邀请暂不可用',
       requires_consent: true,
       available_count: 1,
-      credits: []
+      credits: [],
     })
     consumeMock.mockResolvedValue({
       code: 'reset',
       redeem_request_id: 'redeem-2',
-      windows_reset: 1
+      windows_reset: 1,
     })
 
     const wrapper = mountModal()

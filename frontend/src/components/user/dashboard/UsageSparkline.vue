@@ -2,7 +2,12 @@
   <div class="usage-sparkline relative" aria-hidden="true">
     <!-- 数据变化时按路径重建，从左到右重新描一遍；裁剪放在外层，SVG 上的百分比会按 viewBox 换算 -->
     <div :key="path" class="sparkline-wipe h-full w-full">
-      <svg class="h-full w-full overflow-visible" viewBox="0 0 100 32" preserveAspectRatio="none" focusable="false">
+      <svg
+        class="h-full w-full overflow-visible"
+        viewBox="0 0 100 32"
+        preserveAspectRatio="none"
+        focusable="false"
+      >
         <path
           v-if="path"
           :d="path"
@@ -81,7 +86,8 @@ const endPoint = computed(() => {
 
 .sparkline-end {
   transform: translate(-50%, -50%);
-  animation: sparkline-end var(--motion-normal) var(--motion-ease) var(--dash-sparkline-ms, 700ms) both;
+  animation: sparkline-end var(--motion-normal) var(--motion-ease) var(--dash-sparkline-ms, 700ms)
+    both;
 }
 
 @keyframes sparkline-wipe {

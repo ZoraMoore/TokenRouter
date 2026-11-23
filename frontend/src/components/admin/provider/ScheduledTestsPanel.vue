@@ -23,7 +23,6 @@
       <!-- Add Plan Form -->
       <Collapse :open="showAddForm" unmount-on-hide>
         <div
-
           class="rounded-surface border border-primary-200 bg-primary-50/50 p-4 dark:border-primary-800 dark:bg-primary-900/20"
         >
           <div class="mb-3 text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -42,7 +41,9 @@
               />
             </div>
             <div>
-              <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+              <label
+                class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400"
+              >
                 {{ t('admin.scheduledTests.cronExpression') }}
                 <HelpTooltip>
                   <div class="space-y-1.5">
@@ -63,11 +64,15 @@
               />
             </div>
             <div>
-              <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+              <label
+                class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400"
+              >
                 {{ t('admin.scheduledTests.maxResults') }}
                 <HelpTooltip>
                   <div class="space-y-1.5">
-                    <p class="font-medium">{{ t('admin.scheduledTests.maxResultsTooltipTitle') }}</p>
+                    <p class="font-medium">{{
+                      t('admin.scheduledTests.maxResultsTooltipTitle')
+                    }}</p>
                     <p>{{ t('admin.scheduledTests.maxResultsTooltipMeaning') }}</p>
                     <p>{{ t('admin.scheduledTests.maxResultsTooltipBody') }}</p>
                     <p>{{ t('admin.scheduledTests.maxResultsTooltipExample') }}</p>
@@ -75,11 +80,7 @@
                   </div>
                 </HelpTooltip>
               </label>
-              <Input
-                v-model="newPlan.max_results"
-                type="number"
-                placeholder="100"
-              />
+              <Input v-model="newPlan.max_results" type="number" placeholder="100" />
             </div>
             <div class="flex items-end">
               <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -101,7 +102,10 @@
           </div>
           <div class="mt-3 flex justify-end gap-2">
             <button
-              @click="showAddForm = false; resetNewPlan()"
+              @click="
+                showAddForm = false;
+                resetNewPlan();
+              "
               class="btn btn-secondary"
             >
               {{ t('common.cancel') }}
@@ -147,7 +151,8 @@
           class="rounded-surface border border-gray-200 bg-white transition dark:border-dark-600 dark:bg-dark-800"
         >
           <!-- Plan Header -->
-          <div data-icon-trigger
+          <div
+            data-icon-trigger
             class="flex cursor-pointer items-center justify-between px-4 py-3"
             @click="toggleExpand(plan.id)"
           >
@@ -184,13 +189,19 @@
 
             <div class="flex items-center gap-3">
               <!-- Last Run -->
-              <div v-if="plan.last_run_at" class="hidden text-right text-xs text-gray-500 dark:text-gray-400 sm:block">
+              <div
+                v-if="plan.last_run_at"
+                class="hidden text-right text-xs text-gray-500 dark:text-gray-400 sm:block"
+              >
                 <div>{{ t('admin.scheduledTests.lastRun') }}</div>
                 <div>{{ formatDateTime(plan.last_run_at) }}</div>
               </div>
 
               <!-- Next Run -->
-              <div v-if="plan.next_run_at" class="hidden text-right text-xs text-gray-500 dark:text-gray-400 sm:block">
+              <div
+                v-if="plan.next_run_at"
+                class="hidden text-right text-xs text-gray-500 dark:text-gray-400 sm:block"
+              >
                 <div>{{ t('admin.scheduledTests.nextRun') }}</div>
                 <div>{{ formatDateTime(plan.next_run_at) }}</div>
               </div>
@@ -219,7 +230,7 @@
                 size="sm"
                 :class="[
                   'text-gray-400 transition-transform duration-normal',
-                  expandedPlanId === plan.id ? 'rotate-180' : ''
+                  expandedPlanId === plan.id ? 'rotate-180' : '',
                 ]"
                 :animate-on-hover="false"
               />
@@ -248,7 +259,9 @@
                 />
               </div>
               <div>
-                <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+                <label
+                  class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400"
+                >
                   {{ t('admin.scheduledTests.cronExpression') }}
                   <HelpTooltip>
                     <div class="space-y-1.5">
@@ -269,11 +282,15 @@
                 />
               </div>
               <div>
-                <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+                <label
+                  class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400"
+                >
                   {{ t('admin.scheduledTests.maxResults') }}
                   <HelpTooltip>
                     <div class="space-y-1.5">
-                      <p class="font-medium">{{ t('admin.scheduledTests.maxResultsTooltipTitle') }}</p>
+                      <p class="font-medium">{{
+                        t('admin.scheduledTests.maxResultsTooltipTitle')
+                      }}</p>
                       <p>{{ t('admin.scheduledTests.maxResultsTooltipMeaning') }}</p>
                       <p>{{ t('admin.scheduledTests.maxResultsTooltipBody') }}</p>
                       <p>{{ t('admin.scheduledTests.maxResultsTooltipExample') }}</p>
@@ -281,11 +298,7 @@
                     </div>
                   </HelpTooltip>
                 </label>
-                <Input
-                  v-model="editForm.max_results"
-                  type="number"
-                  placeholder="100"
-                />
+                <Input v-model="editForm.max_results" type="number" placeholder="100" />
               </div>
               <div class="flex items-end">
                 <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -306,10 +319,7 @@
               </div>
             </div>
             <div class="mt-3 flex justify-end gap-2">
-              <button
-                @click="cancelEdit"
-                class="btn btn-secondary"
-              >
+              <button @click="cancelEdit" class="btn btn-secondary">
                 {{ t('common.cancel') }}
               </button>
               <button
@@ -332,10 +342,7 @@
 
           <!-- Expanded Results Section -->
           <Collapse :open="expandedPlanId === plan.id" unmount-on-hide>
-            <div
-
-              class="border-t border-gray-100 px-4 py-3 dark:border-dark-700"
-            >
+            <div class="border-t border-gray-100 px-4 py-3 dark:border-dark-700">
               <div class="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">
                 {{ t('admin.scheduledTests.results') }}
               </div>
@@ -368,7 +375,7 @@
                             ? 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
                             : result.status === 'running'
                               ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400'
-                              : 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400'
+                              : 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400',
                         ]"
                       >
                         {{
@@ -381,7 +388,10 @@
                       </span>
 
                       <!-- Latency -->
-                      <span v-if="result.latency_ms > 0" class="text-xs text-gray-500 dark:text-gray-400">
+                      <span
+                        v-if="result.latency_ms > 0"
+                        class="text-xs text-gray-500 dark:text-gray-400"
+                      >
                         {{ result.latency_ms }}ms
                       </span>
                     </div>
@@ -394,7 +404,8 @@
 
                   <!-- Response / Error (collapsible) -->
                   <div v-if="result.error_message" class="mt-2">
-                    <div data-icon-trigger
+                    <div
+                      data-icon-trigger
                       class="cursor-pointer text-xs font-medium text-red-600 dark:text-red-400"
                       @click="toggleResultDetail(result.id)"
                     >
@@ -404,20 +415,20 @@
                         size="sm"
                         :class="[
                           'inline transition-transform duration-normal',
-                          expandedResultIds.has(result.id) ? 'rotate-180' : ''
+                          expandedResultIds.has(result.id) ? 'rotate-180' : '',
                         ]"
                         :animate-on-hover="false"
                       />
                     </div>
                     <Collapse :open="expandedResultIds.has(result.id)" unmount-on-hide>
                       <pre
-
                         class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded-compact bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300"
-                      >{{ result.error_message }}</pre>
+                        >{{ result.error_message }}</pre>
                     </Collapse>
                   </div>
                   <div v-else-if="result.response_text" class="mt-2">
-                    <div data-icon-trigger
+                    <div
+                      data-icon-trigger
                       class="cursor-pointer text-xs font-medium text-gray-600 dark:text-gray-400"
                       @click="toggleResultDetail(result.id)"
                     >
@@ -427,16 +438,15 @@
                         size="sm"
                         :class="[
                           'inline transition-transform duration-normal',
-                          expandedResultIds.has(result.id) ? 'rotate-180' : ''
+                          expandedResultIds.has(result.id) ? 'rotate-180' : '',
                         ]"
                         :animate-on-hover="false"
                       />
                     </div>
                     <Collapse :open="expandedResultIds.has(result.id)" unmount-on-hide>
                       <pre
-
                         class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded-compact bg-gray-100 p-2 text-xs text-gray-700 dark:bg-dark-800 dark:text-gray-300"
-                      >{{ result.response_text }}</pre>
+                        >{{ result.response_text }}</pre>
                     </Collapse>
                   </div>
                 </div>
@@ -510,7 +520,7 @@ const editForm = reactive({
   cron_expression: '' as string,
   max_results: '100' as string,
   enabled: true,
-  auto_recover: false
+  auto_recover: false,
 })
 
 const newPlan = reactive({
@@ -518,7 +528,7 @@ const newPlan = reactive({
   cron_expression: '' as string,
   max_results: '100' as string,
   enabled: true,
-  auto_recover: false
+  auto_recover: false,
 })
 
 const resetNewPlan = () => {
@@ -543,7 +553,7 @@ watch(
       showAddForm.value = false
       showDeleteConfirm.value = false
     }
-  }
+  },
 )
 
 const loadPlans = async () => {
@@ -569,7 +579,7 @@ const handleCreate = async () => {
       cron_expression: newPlan.cron_expression,
       enabled: newPlan.enabled,
       max_results: maxResults,
-      auto_recover: newPlan.auto_recover
+      auto_recover: newPlan.auto_recover,
     })
     appStore.showSuccess(t('admin.scheduledTests.createSuccess'))
     showAddForm.value = false
@@ -617,7 +627,7 @@ const handleEdit = async () => {
       cron_expression: editForm.cron_expression,
       max_results: Number(editForm.max_results) || 100,
       enabled: editForm.enabled,
-      auto_recover: editForm.auto_recover
+      auto_recover: editForm.auto_recover,
     })
     const index = plans.value.findIndex((p) => p.id === editingPlanId.value)
     if (index !== -1) {

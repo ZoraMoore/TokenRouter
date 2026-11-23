@@ -47,7 +47,7 @@ export function useProviderOAuth() {
   // Generate auth URL
   const generateAuthUrl = async (
     addMethod: AddMethod,
-    proxyId?: number | null
+    proxyId?: number | null,
   ): Promise<boolean> => {
     loading.value = true
     authUrl.value = ''
@@ -77,7 +77,7 @@ export function useProviderOAuth() {
   // Exchange auth code for tokens
   const exchangeAuthCode = async (
     addMethod: AddMethod,
-    proxyId?: number | null
+    proxyId?: number | null,
   ): Promise<TokenInfo | null> => {
     if (!authCode.value.trim() || !sessionId.value) {
       error.value = 'Missing auth code or session ID'
@@ -97,7 +97,7 @@ export function useProviderOAuth() {
       const tokenInfo = await adminAPI.providers.exchangeCode(endpoint, {
         session_id: sessionId.value,
         code: authCode.value.trim(),
-        ...proxyConfig
+        ...proxyConfig,
       })
 
       return tokenInfo as TokenInfo
@@ -114,7 +114,7 @@ export function useProviderOAuth() {
   const cookieAuth = async (
     addMethod: AddMethod,
     sessionKeyValue: string,
-    proxyId?: number | null
+    proxyId?: number | null,
   ): Promise<TokenInfo | null> => {
     if (!sessionKeyValue.trim()) {
       error.value = 'Please enter sessionKey'
@@ -134,7 +134,7 @@ export function useProviderOAuth() {
       const tokenInfo = await adminAPI.providers.exchangeCode(endpoint, {
         session_id: '',
         code: sessionKeyValue.trim(),
-        ...proxyConfig
+        ...proxyConfig,
       })
 
       return tokenInfo as TokenInfo
@@ -183,6 +183,6 @@ export function useProviderOAuth() {
     exchangeAuthCode,
     cookieAuth,
     parseSessionKeys,
-    buildExtraInfo
+    buildExtraInfo,
   }
 }

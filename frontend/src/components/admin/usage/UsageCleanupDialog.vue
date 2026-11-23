@@ -1,5 +1,10 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.usage.cleanup.title')" width="wide" @close="handleClose">
+  <BaseDialog
+    :show="show"
+    :title="t('admin.usage.cleanup.title')"
+    width="wide"
+    @close="handleClose"
+  >
     <div class="space-y-4">
       <UsageFilters
         v-model="localFilters"
@@ -10,7 +15,9 @@
         @change="noop"
       />
 
-      <div class="rounded-surface border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+      <div
+        class="rounded-surface border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+      >
         {{ t('admin.usage.cleanup.warning') }}
       </div>
 
@@ -39,7 +46,10 @@
             >
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
-                  <span :class="statusClass(task.status)" class="rounded-full px-2 py-0.5 text-xs font-semibold">
+                  <span
+                    :class="statusClass(task.status)"
+                    class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                  >
                     {{ statusLabel(task.status) }}
                   </span>
                   <span class="text-xs text-gray-400">#{{ task.id }}</span>
@@ -56,9 +66,14 @@
                   {{ formatDateTime(task.created_at) }}
                 </div>
               </div>
-              <div class="flex flex-wrap items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
+              <div
+                class="flex flex-wrap items-center gap-4 text-xs text-gray-500 dark:text-gray-400"
+              >
                 <span>{{ t('admin.usage.cleanup.range') }}: {{ formatRange(task) }}</span>
-                <span>{{ t('admin.usage.cleanup.deletedRows') }}: {{ task.deleted_rows.toLocaleString() }}</span>
+                <span
+                  >{{ t('admin.usage.cleanup.deletedRows') }}:
+                  {{ task.deleted_rows.toLocaleString() }}</span
+                >
               </div>
               <div v-if="task.error_message" class="text-xs text-rose-500">
                 {{ task.error_message }}
@@ -124,7 +139,11 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
 import { adminUsageAPI } from '@/api/admin/usage'
-import type { AdminUsageQueryParams, UsageCleanupTask, CreateUsageCleanupTaskRequest } from '@/api/admin/usage'
+import type {
+  AdminUsageQueryParams,
+  UsageCleanupTask,
+  CreateUsageCleanupTaskRequest,
+} from '@/api/admin/usage'
 import { requestTypeToLegacyStream } from '@/utils/usageRequestType'
 
 interface Props {
@@ -198,7 +217,7 @@ const statusLabel = (status: string) => {
     running: t('admin.usage.cleanup.status.running'),
     succeeded: t('admin.usage.cleanup.status.succeeded'),
     failed: t('admin.usage.cleanup.status.failed'),
-    canceled: t('admin.usage.cleanup.status.canceled')
+    canceled: t('admin.usage.cleanup.status.canceled'),
   }
   return map[status] || status
 }
@@ -209,7 +228,7 @@ const statusClass = (status: string) => {
     running: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-200',
     succeeded: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200',
     failed: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200',
-    canceled: 'bg-gray-200 text-gray-600 dark:bg-dark-600 dark:text-gray-300'
+    canceled: 'bg-gray-200 text-gray-600 dark:bg-dark-600 dark:text-gray-300',
   }
   return map[status] || 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-dark-300'
 }
@@ -241,7 +260,7 @@ const loadTasks = async () => {
   try {
     const res = await adminUsageAPI.listCleanupTasks({
       page: tasksPage.value,
-      page_size: tasksPageSize.value
+      page_size: tasksPageSize.value,
     })
     tasks.value = res.items || []
     tasksTotal.value = res.total || 0
@@ -293,7 +312,7 @@ const buildPayload = (): CreateUsageCleanupTaskRequest | null => {
   const payload: CreateUsageCleanupTaskRequest = {
     start_date: localStartDate.value,
     end_date: localEndDate.value,
-    timezone: getUserTimezone()
+    timezone: getUserTimezone(),
   }
 
   if (localFilters.value.user_id && localFilters.value.user_id > 0) {
@@ -381,7 +400,7 @@ watch(
     } else {
       stopPolling()
     }
-  }
+  },
 )
 
 onUnmounted(() => {

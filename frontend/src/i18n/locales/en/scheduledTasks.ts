@@ -10,7 +10,8 @@ export default {
     iq: 'Account IQ check',
   },
   kindHelp: {
-    relogin: 'If the account still returns 401 with its current credentials, eligible accounts relogin automatically.',
+    relogin:
+      'If the account still returns 401 with its current credentials, eligible accounts relogin automatically.',
     iq: 'Stable continuation ends the check. If the state changes, the account answers the original candy puzzle. A complete, clearly incorrect answer disables scheduling across all groups and models.',
   },
   scope: { all: 'All accounts', groups: 'By group', providers: 'Selected accounts' },
@@ -32,7 +33,8 @@ export default {
   neverRun: 'Never run',
   customCron: 'Five-field cron expression',
   modelPlaceholder: 'Choose or enter a model ID',
-  groupOrder: 'Accounts in multiple groups run once per round, in the first selected group that allows the model.',
+  groupOrder:
+    'Accounts in multiple groups run once per round, in the first selected group that allows the model.',
   providerSearch: 'Search account names',
   selectedProviders: 'Selected accounts',
   removeProvider: 'Remove {name}',
@@ -99,8 +101,18 @@ export default {
     failed: 'Failed',
     cancelled: 'Cancelled',
   },
-  stage: { auth: 'Rechecking 401', relogin: 'Relogin in progress', verify: 'Verifying replacement account', probe: 'Running Codex probe', candy: 'Running candy puzzle' },
-  probe: { healthy: 'Continuation state stable', degraded: 'Continuation state changed', inconclusive: 'Continuation state inconclusive' },
+  stage: {
+    auth: 'Rechecking 401',
+    relogin: 'Relogin in progress',
+    verify: 'Verifying replacement account',
+    probe: 'Running Codex probe',
+    candy: 'Running candy puzzle',
+  },
+  probe: {
+    healthy: 'Continuation state stable',
+    degraded: 'Continuation state changed',
+    inconclusive: 'Continuation state inconclusive',
+  },
   reason: {
     already_disabled: 'Scheduling was already disabled for this account.',
     unsupported: 'This account does not support this task.',
@@ -120,7 +132,8 @@ export default {
     operation_missing: 'The relogin operation could not be found.',
     revive_unavailable: 'ReviveToken relogin is unavailable in this environment.',
     relogin_failed: 'The relogin operation failed.',
-    previous_relogin_failed: 'A previous relogin failed for this incident. Run the plan manually to recheck.',
+    previous_relogin_failed:
+      'A previous relogin failed for this incident. Run the plan manually to recheck.',
     refresh_wait: 'Waiting for the automatic credential refresh.',
     operation_wait: 'Waiting for another operation on this account.',
     upstream_forbidden: 'The upstream returned HTTP 403.',

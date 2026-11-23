@@ -6,7 +6,7 @@ import type { Provider } from '@/types'
 function makeProvider(
   platform: string,
   type: string = 'oauth',
-  proxy?: { host: string; port: number; username?: string | null } | null
+  proxy?: { host: string; port: number; username?: string | null } | null,
 ): Provider {
   return {
     id: Math.floor(Math.random() * 10000),
@@ -16,11 +16,21 @@ function makeProvider(
     status: 'active',
     proxy_id: proxy ? 1 : null,
     proxy: proxy
-      ? { id: 1, name: 'p', protocol: 'http', host: proxy.host, port: proxy.port, username: proxy.username ?? null, status: 'active', created_at: '', updated_at: '' }
+      ? {
+          id: 1,
+          name: 'p',
+          protocol: 'http',
+          host: proxy.host,
+          port: proxy.port,
+          username: proxy.username ?? null,
+          status: 'active',
+          created_at: '',
+          updated_at: '',
+        }
       : undefined,
     credentials: {},
     created_at: '',
-    updated_at: ''
+    updated_at: '',
   } as unknown as Provider
 }
 
@@ -75,8 +85,16 @@ describe('usageLoadQueue', () => {
       return 'ok'
     }
 
-    const acc1 = makeProvider('anthropic', 'oauth', { host: '10.0.0.1', port: 3128, username: 'admin' })
-    const acc2 = makeProvider('anthropic', 'setup-token', { host: '10.0.0.1', port: 3128, username: 'admin' })
+    const acc1 = makeProvider('anthropic', 'oauth', {
+      host: '10.0.0.1',
+      port: 3128,
+      username: 'admin',
+    })
+    const acc2 = makeProvider('anthropic', 'setup-token', {
+      host: '10.0.0.1',
+      port: 3128,
+      username: 'admin',
+    })
 
     const p1 = enqueueUsageRequest(acc1, makeFn())
     const p2 = enqueueUsageRequest(acc2, makeFn())

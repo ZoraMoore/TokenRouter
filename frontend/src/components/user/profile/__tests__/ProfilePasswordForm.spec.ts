@@ -5,20 +5,20 @@ import ProfilePasswordForm from '@/components/user/profile/ProfilePasswordForm.v
 const { changePasswordMock, showSuccessMock, showErrorMock } = vi.hoisted(() => ({
   changePasswordMock: vi.fn(),
   showSuccessMock: vi.fn(),
-  showErrorMock: vi.fn()
+  showErrorMock: vi.fn(),
 }))
 
 vi.mock('@/api', () => ({
   userAPI: {
-    changePassword: changePasswordMock
-  }
+    changePassword: changePasswordMock,
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showSuccess: showSuccessMock,
-    showError: showErrorMock
-  })
+    showError: showErrorMock,
+  }),
 }))
 
 vi.mock('vue-i18n', async (importOriginal) => {
@@ -38,11 +38,11 @@ vi.mock('vue-i18n', async (importOriginal) => {
           'profile.passwordsNotMatch': 'New passwords do not match',
           'profile.passwordTooShort': 'Password must be at least 8 characters long',
           'profile.passwordChangeSuccess': 'Password changed successfully',
-          'profile.passwordChangeFailed': 'Failed to change password'
+          'profile.passwordChangeFailed': 'Failed to change password',
         }
         return translations[key] ?? key
-      }
-    })
+      },
+    }),
   }
 })
 
@@ -62,7 +62,7 @@ describe('ProfilePasswordForm', () => {
 
   it('shows API failures as toast messages', async () => {
     changePasswordMock.mockRejectedValue({
-      response: { data: { detail: 'backend failure' } }
+      response: { data: { detail: 'backend failure' } },
     })
 
     const wrapper = mount(ProfilePasswordForm)

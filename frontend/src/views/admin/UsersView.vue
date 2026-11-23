@@ -11,11 +11,7 @@
           <div class="flex min-w-0 w-full flex-1 flex-wrap items-center gap-2 sm:w-auto">
             <!-- Search Box -->
             <div class="input-icon-wrap min-w-0 flex-1 sm:flex-none sm:w-64">
-              <Icon
-                name="search"
-                size="md"
-                class="input-icon text-gray-400"
-              />
+              <Icon name="search" size="md" class="input-icon text-gray-400" />
               <input
                 v-model="searchQuery"
                 type="text"
@@ -38,7 +34,8 @@
               </button>
               <MotionTransition name="dropdown-fade">
                 <div
-                  v-if="showFilterDropdown" :inert="!(showFilterDropdown) || undefined"
+                  v-if="showFilterDropdown"
+                  :inert="!showFilterDropdown || undefined"
                   class="dropdown left-auto right-0 top-full z-50 mt-1 w-48 sm:left-0 sm:right-auto"
                   @click.stop
                 >
@@ -58,7 +55,10 @@
                       :animate-on-hover="false"
                     />
                   </button>
-                  <div v-if="filterableAttributes.length > 0" class="my-1 border-t border-gray-100 dark:border-dark-700"></div>
+                  <div
+                    v-if="filterableAttributes.length > 0"
+                    class="my-1 border-t border-gray-100 dark:border-dark-700"
+                  ></div>
                   <button
                     v-for="attr in filterableAttributes"
                     :key="attr.id"
@@ -86,7 +86,7 @@
                 :options="[
                   { value: '', label: t('admin.users.allRoles') },
                   { value: 'admin', label: t('admin.users.admin') },
-                  { value: 'user', label: t('admin.users.user') }
+                  { value: 'user', label: t('admin.users.user') },
                 ]"
                 @change="applyFilter"
               />
@@ -99,7 +99,7 @@
                 :options="[
                   { value: '', label: t('admin.users.allStatus') },
                   { value: 'active', label: t('common.active') },
-                  { value: 'disabled', label: t('admin.users.disabled') }
+                  { value: 'disabled', label: t('admin.users.disabled') },
                 ]"
                 @change="applyFilter"
               />
@@ -131,15 +131,19 @@
 
             <!-- Dynamic Attribute Filters -->
             <template v-for="(value, attrId) in activeAttributeFilters" :key="attrId">
-              <div
-                v-if="visibleFilters.has(`attr_${attrId}`)"
-                class="relative w-full sm:w-36"
-              >
+              <div v-if="visibleFilters.has(`attr_${attrId}`)" class="relative w-full sm:w-36">
                 <!-- Text/Email/URL/Textarea/Date type: styled input -->
                 <input
-                  v-if="['text', 'textarea', 'email', 'url', 'date'].includes(getAttributeDefinition(Number(attrId))?.type || 'text')"
+                  v-if="
+                    ['text', 'textarea', 'email', 'url', 'date'].includes(
+                      getAttributeDefinition(Number(attrId))?.type || 'text',
+                    )
+                  "
                   :value="value"
-                  @input="(e) => updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)"
+                  @input="
+                    (e) =>
+                      updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)
+                  "
                   @keyup.enter="applyFilter"
                   :placeholder="getAttributeDefinitionName(Number(attrId))"
                   class="input w-full"
@@ -149,21 +153,35 @@
                   v-else-if="getAttributeDefinition(Number(attrId))?.type === 'number'"
                   :value="value"
                   type="number"
-                  @input="(e) => updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)"
+                  @input="
+                    (e) =>
+                      updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)
+                  "
                   @keyup.enter="applyFilter"
                   :placeholder="getAttributeDefinitionName(Number(attrId))"
                   class="input w-full"
                 />
                 <!-- Select/Multi-select type -->
-                <template v-else-if="['select', 'multi_select'].includes(getAttributeDefinition(Number(attrId))?.type || '')">
+                <template
+                  v-else-if="
+                    ['select', 'multi_select'].includes(
+                      getAttributeDefinition(Number(attrId))?.type || '',
+                    )
+                  "
+                >
                   <div class="w-full">
                     <Select
                       :model-value="value"
                       :options="[
                         { value: '', label: getAttributeDefinitionName(Number(attrId)) },
-                        ...(getAttributeDefinition(Number(attrId))?.options || [])
+                        ...(getAttributeDefinition(Number(attrId))?.options || []),
                       ]"
-                      @update:model-value="(val) => { updateAttributeFilter(Number(attrId), String(val ?? '')); applyFilter() }"
+                      @update:model-value="
+                        (val) => {
+                          updateAttributeFilter(Number(attrId), String(val ?? ''))
+                          applyFilter()
+                        }
+                      "
                     />
                   </div>
                 </template>
@@ -171,7 +189,10 @@
                 <input
                   v-else
                   :value="value"
-                  @input="(e) => updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)"
+                  @input="
+                    (e) =>
+                      updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)
+                  "
                   @keyup.enter="applyFilter"
                   :placeholder="getAttributeDefinitionName(Number(attrId))"
                   class="input w-full"
@@ -206,7 +227,8 @@
                 <!-- Dropdown menu -->
                 <MotionTransition name="dropdown-fade">
                   <div
-                    v-if="showColumnDropdown" :inert="!(showColumnDropdown) || undefined"
+                    v-if="showColumnDropdown"
+                    :inert="!showColumnDropdown || undefined"
                     class="dropdown right-0 top-full z-50 mt-1 max-h-menu w-48 overflow-y-auto"
                   >
                     <button
@@ -218,16 +240,22 @@
                         'dropdown-item justify-between',
                         isForcedVisibleColumn(col.key)
                           ? 'cursor-not-allowed text-gray-400 hover:bg-transparent dark:text-gray-500 dark:hover:bg-transparent'
-                          : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700'
+                          : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700',
                       ]"
-                      :title="isForcedVisibleColumn(col.key) ? t('admin.users.columnAlwaysVisible') : ''"
+                      :title="
+                        isForcedVisibleColumn(col.key) ? t('admin.users.columnAlwaysVisible') : ''
+                      "
                     >
                       <span>{{ col.label }}</span>
                       <Icon
                         v-if="isColumnVisible(col.key)"
                         name="check"
                         size="sm"
-                        :class="isForcedVisibleColumn(col.key) ? 'text-gray-400 dark:text-gray-500' : 'text-primary-500'"
+                        :class="
+                          isForcedVisibleColumn(col.key)
+                            ? 'text-gray-400 dark:text-gray-500'
+                            : 'text-primary-500'
+                        "
                         :stroke-width="2"
                         :animate-on-hover="false"
                       />
@@ -257,7 +285,10 @@
             </button>
 
             <!-- Create User Button (full width on mobile, auto width on desktop) -->
-            <button @click="showCreateModal = true" class="btn btn-primary flex-none whitespace-nowrap px-3 md:flex-initial">
+            <button
+              @click="showCreateModal = true"
+              class="btn btn-primary flex-none whitespace-nowrap px-3 md:flex-initial"
+            >
               <Icon name="plus" size="sm" class="mr-2" />
               {{ t('admin.users.createUser') }}
             </button>
@@ -293,7 +324,9 @@
                 size-class="h-8 w-8"
               />
               <!-- 邮箱按基线对齐，移动卡片的标签对齐邮箱。行高 32px 和头像等高，邮箱仍在头像中线上。 -->
-              <span class="self-baseline font-medium leading-8 text-gray-900 dark:text-white">{{ value }}</span>
+              <span class="self-baseline font-medium leading-8 text-gray-900 dark:text-white">{{
+                value
+              }}</span>
             </div>
           </template>
 
@@ -316,7 +349,7 @@
 
           <!-- Dynamic attribute columns -->
           <template
-            v-for="def in attributeDefinitions.filter(d => d.enabled)"
+            v-for="def in attributeDefinitions.filter((d) => d.enabled)"
             :key="def.id"
             #[`cell-attr_${def.id}`]="{ row }"
           >
@@ -339,15 +372,24 @@
           <template #cell-groups="{ row }">
             <div v-if="allGroups.length > 0" class="flex flex-col gap-1">
               <!-- 专属分组行 -->
-              <span data-icon-trigger
+              <span
+                data-icon-trigger
                 v-if="getUserGroups(row).exclusive.length > 0"
                 class="group/ex relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs"
                 @click.stop="toggleExpandedGroup(row.id)"
               >
-                <Icon name="shield" size="xs" class="h-3.5 w-3.5 text-purple-500 dark:text-purple-400" />
+                <Icon
+                  name="shield"
+                  size="xs"
+                  class="h-3.5 w-3.5 text-purple-500 dark:text-purple-400"
+                />
                 <!-- 数量和文字加 self-baseline，移动卡片的标签对齐这行文字。 -->
-                <span class="self-baseline font-medium text-purple-600 dark:text-purple-400">{{ getUserGroups(row).exclusive.length }}</span>
-                <span class="self-baseline text-gray-500 dark:text-dark-400">{{ t('admin.users.exclusiveLabel') }}</span>
+                <span class="self-baseline font-medium text-purple-600 dark:text-purple-400">{{
+                  getUserGroups(row).exclusive.length
+                }}</span>
+                <span class="self-baseline text-gray-500 dark:text-dark-400">{{
+                  t('admin.users.exclusiveLabel')
+                }}</span>
                 <!-- Hover tooltip（操作菜单未打开时显示） -->
                 <div
                   v-if="expandedGroupUserId !== row.id"
@@ -363,10 +405,13 @@
                   v-if="expandedGroupUserId === row.id"
                   class="dropdown left-0 top-full z-50 mt-1.5 min-w-[160px] overflow-hidden text-xs"
                 >
-                  <div class="border-b border-gray-100 px-3 py-1.5 text-xs font-medium uppercase tracking-wider text-gray-400 dark:border-dark-600 dark:text-dark-400">
+                  <div
+                    class="border-b border-gray-100 px-3 py-1.5 text-xs font-medium uppercase tracking-wider text-gray-400 dark:border-dark-600 dark:text-dark-400"
+                  >
                     {{ t('admin.users.clickToReplace') }}
                   </div>
-                  <div data-icon-trigger
+                  <div
+                    data-icon-trigger
                     v-for="g in getUserGroups(row).exclusive"
                     :key="g.id"
                     class="dropdown-item-sm hover:bg-primary-50 hover:text-primary-600 dark:text-dark-200 dark:hover:bg-primary-900/30 dark:hover:text-primary-400"
@@ -383,21 +428,33 @@
                 class="group/pub relative inline-flex cursor-default items-center gap-1 whitespace-nowrap text-xs"
               >
                 <Icon name="globe" size="xs" class="h-3.5 w-3.5 text-gray-400 dark:text-dark-500" />
-                <span class="self-baseline font-medium text-gray-600 dark:text-dark-300">{{ getUserGroups(row).publicGroups.length }}</span>
-                <span class="self-baseline text-gray-400 dark:text-dark-500">{{ t('admin.users.publicLabel') }}</span>
+                <span class="self-baseline font-medium text-gray-600 dark:text-dark-300">{{
+                  getUserGroups(row).publicGroups.length
+                }}</span>
+                <span class="self-baseline text-gray-400 dark:text-dark-500">{{
+                  t('admin.users.publicLabel')
+                }}</span>
                 <!-- Tooltip: 向下弹出 -->
-                <div class="pointer-events-none absolute left-0 top-full z-50 mt-1.5 tooltip-panel rounded-compact px-2.5 py-1.5 text-xs opacity-0 shadow-lg transition-opacity duration-fast group-hover/pub:opacity-100">
+                <div
+                  class="pointer-events-none absolute left-0 top-full z-50 mt-1.5 tooltip-panel rounded-compact px-2.5 py-1.5 text-xs opacity-0 shadow-lg transition-opacity duration-fast group-hover/pub:opacity-100"
+                >
                   <div class="tooltip-caret -top-1 left-4 border-l border-t"></div>
                   <div class="flex flex-col gap-0.5 whitespace-nowrap">
-                    <span v-for="g in getUserGroups(row).publicGroups" :key="g.id">{{ g.name }}</span>
+                    <span v-for="g in getUserGroups(row).publicGroups" :key="g.id">{{
+                      g.name
+                    }}</span>
                   </div>
                 </div>
               </span>
               <!-- 都没有 -->
               <span
-                v-if="getUserGroups(row).exclusive.length === 0 && getUserGroups(row).publicGroups.length === 0"
+                v-if="
+                  getUserGroups(row).exclusive.length === 0 &&
+                  getUserGroups(row).publicGroups.length === 0
+                "
                 class="text-xs text-gray-400 dark:text-dark-500"
-              >-</span>
+                >-</span
+              >
             </div>
             <span v-else class="text-xs text-gray-400 dark:text-dark-500">-</span>
           </template>
@@ -434,9 +491,13 @@
                   {{ formatBalanceAmount(value) }}
                 </button>
                 <!-- Instant tooltip -->
-                <div class="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 -translate-x-1/2 whitespace-nowrap tooltip-panel rounded-compact px-2 py-1 text-xs opacity-0 shadow-lg transition-opacity duration-fast group-hover:opacity-100">
+                <div
+                  class="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 -translate-x-1/2 whitespace-nowrap tooltip-panel rounded-compact px-2 py-1 text-xs opacity-0 shadow-lg transition-opacity duration-fast group-hover:opacity-100"
+                >
                   {{ t('admin.users.balanceHistoryTip') }}
-                  <div class="tooltip-caret -bottom-1 left-1/2 -translate-x-1/2 border-b border-r"></div>
+                  <div
+                    class="tooltip-caret -bottom-1 left-1/2 -translate-x-1/2 border-b border-r"
+                  ></div>
                 </div>
               </div>
               <button
@@ -448,8 +509,6 @@
               </button>
             </div>
           </template>
-
-
 
           <!-- 用量列自定义表头：列名 + 单个排序图标按钮，点击展开"今日/近30天"菜单。
                column.sortable=false，DataTable 内置点击逻辑不会触发；
@@ -465,9 +524,11 @@
                 <button
                   type="button"
                   class="flex items-center gap-1 rounded-compact px-1 py-0.5 transition-colors hover:bg-gray-200 dark:hover:bg-dark-700"
-                  :class="usageSort && usageSort.key === usageKey
-                    ? 'text-primary-600 dark:text-primary-400'
-                    : 'text-gray-400 dark:text-dark-500'"
+                  :class="
+                    usageSort && usageSort.key === usageKey
+                      ? 'text-primary-600 dark:text-primary-400'
+                      : 'text-gray-400 dark:text-dark-500'
+                  "
                   :title="t('admin.users.sortBy')"
                   :data-test="`usage-sort-trigger-${usageKey}`"
                   @click.stop="toggleUsageSortMenu(usageKey)"
@@ -475,7 +536,10 @@
                   <span
                     v-if="usageSort && usageSort.key === usageKey"
                     class="text-xs normal-case font-medium tracking-normal"
-                  >{{ usageSort.metric === 'today' ? t('admin.users.today') : t('admin.users.total') }}</span>
+                    >{{
+                      usageSort.metric === 'today' ? t('admin.users.today') : t('admin.users.total')
+                    }}</span
+                  >
                   <Icon
                     v-if="usageSort && usageSort.key === usageKey"
                     name="chevronUp"
@@ -489,21 +553,26 @@
                 <!-- 弹出菜单：今日 / 近30天，点击进行三态循环切换。 -->
                 <MotionTransition name="dropdown-fade">
                   <div
-                    v-if="openUsageSortMenu === usageKey" :inert="!(openUsageSortMenu === usageKey) || undefined"
+                    v-if="openUsageSortMenu === usageKey"
+                    :inert="!(openUsageSortMenu === usageKey) || undefined"
                     class="dropdown right-0 top-full z-50 mt-1 min-w-[120px]"
                   >
                     <button
-                      v-for="metric in (['today', 'total'] as const)"
+                      v-for="metric in ['today', 'total'] as const"
                       :key="metric"
                       type="button"
                       class="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-xs normal-case tracking-normal hover:bg-gray-100 dark:hover:bg-dark-700"
-                      :class="isUsageSortActive(usageKey, metric)
-                        ? 'font-medium text-primary-600 dark:text-primary-400'
-                        : 'text-gray-700 dark:text-gray-300'"
+                      :class="
+                        isUsageSortActive(usageKey, metric)
+                          ? 'font-medium text-primary-600 dark:text-primary-400'
+                          : 'text-gray-700 dark:text-gray-300'
+                      "
                       :data-test="`usage-sort-${usageKey}-${metric}`"
                       @click.stop="toggleUsageSort(usageKey, metric)"
                     >
-                      <span>{{ metric === 'today' ? t('admin.users.today') : t('admin.users.total') }}</span>
+                      <span>{{
+                        metric === 'today' ? t('admin.users.today') : t('admin.users.total')
+                      }}</span>
                       <Icon
                         v-if="getUsageSortOrder(usageKey, metric)"
                         name="chevronUp"
@@ -513,7 +582,9 @@
                         :animate-on-hover="false"
                       />
                     </button>
-                    <div class="mt-1 border-t border-gray-100 px-3 py-1 text-xs normal-case tracking-normal text-gray-400 dark:border-dark-700 dark:text-dark-500">
+                    <div
+                      class="mt-1 border-t border-gray-100 px-3 py-1 text-xs normal-case tracking-normal text-gray-400 dark:border-dark-700 dark:text-dark-500"
+                    >
                       {{ t('admin.users.sortCurrentPageOnly') }}
                     </div>
                   </div>
@@ -551,10 +622,7 @@
           </template>
 
           <template #cell-concurrency="{ row }">
-            <UserConcurrencyCell
-              :current="row.current_concurrency ?? 0"
-              :max="row.concurrency"
-            />
+            <UserConcurrencyCell :current="row.current_concurrency ?? 0" :max="row.concurrency" />
           </template>
 
           <template #cell-status="{ value }">
@@ -562,7 +630,7 @@
               <span
                 :class="[
                   'inline-block h-2 w-2 rounded-full',
-                  value === 'active' ? 'bg-green-500' : 'bg-red-500'
+                  value === 'active' ? 'bg-green-500' : 'bg-red-500',
                 ]"
               ></span>
               <!-- 状态文字加 self-baseline，移动卡片的标签对齐文字。 -->
@@ -573,7 +641,9 @@
           </template>
 
           <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
+            <span class="text-sm text-gray-500 dark:text-dark-400">{{
+              formatDateTime(value)
+            }}</span>
           </template>
 
           <template #cell-last_used_at="{ value }">
@@ -607,19 +677,24 @@
                   'flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors',
                   row.status === 'active'
                     ? 'hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-900/20 dark:hover:text-orange-400'
-                    : 'hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400'
+                    : 'hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400',
                 ]"
               >
                 <Icon v-if="row.status === 'active'" name="ban" size="sm" />
                 <Icon v-else name="checkCircle" size="sm" :animate-on-hover="false" />
-                <span class="text-xs">{{ row.status === 'active' ? t('admin.users.disable') : t('admin.users.enable') }}</span>
+                <span class="text-xs">{{
+                  row.status === 'active' ? t('admin.users.disable') : t('admin.users.enable')
+                }}</span>
               </button>
 
               <!-- More Actions Menu Trigger -->
               <button
                 @click="openActionMenu(row, $event)"
                 class="action-menu-trigger flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-dark-700 dark:hover:text-white"
-                :class="{ 'bg-gray-100 text-gray-900 dark:bg-dark-700 dark:text-white': activeMenuId === row.id }"
+                :class="{
+                  'bg-gray-100 text-gray-900 dark:bg-dark-700 dark:text-white':
+                    activeMenuId === row.id,
+                }"
               >
                 <Icon name="more" size="sm" />
                 <span class="text-xs">{{ t('common.more') }}</span>
@@ -640,14 +715,14 @@
 
       <!-- Pagination -->
       <template #pagination>
-      <Pagination
-        v-if="pagination.total > 0"
-        :page="pagination.page"
-        :total="pagination.total"
-        :page-size="pagination.page_size"
-        @update:page="handlePageChange"
-        @update:pageSize="handlePageSizeChange"
-      />
+        <Pagination
+          v-if="pagination.total > 0"
+          :page="pagination.page"
+          :total="pagination.total"
+          :page-size="pagination.page_size"
+          @update:page="handlePageChange"
+          @update:pageSize="handlePageSizeChange"
+        />
       </template>
     </TablePageLayout>
 
@@ -664,7 +739,10 @@
               <template v-if="user.id === activeMenuId">
                 <!-- View API Keys -->
                 <button
-                  @click="handleViewApiKeys(user); closeActionMenu()"
+                  @click="
+                    handleViewApiKeys(user);
+                    closeActionMenu();
+                  "
                   class="dropdown-item"
                 >
                   <Icon name="key" size="sm" class="text-gray-400" :stroke-width="2" />
@@ -673,7 +751,10 @@
 
                 <!-- Allowed Groups -->
                 <button
-                  @click="handleAllowedGroups(user); closeActionMenu()"
+                  @click="
+                    handleAllowedGroups(user);
+                    closeActionMenu();
+                  "
                   class="dropdown-item"
                 >
                   <Icon name="users" size="sm" class="text-gray-400" :stroke-width="2" />
@@ -684,7 +765,10 @@
 
                 <!-- Deposit -->
                 <button
-                  @click="handleDeposit(user); closeActionMenu()"
+                  @click="
+                    handleDeposit(user);
+                    closeActionMenu();
+                  "
                   class="dropdown-item"
                 >
                   <Icon name="plus" size="sm" class="text-emerald-500" :stroke-width="2" />
@@ -693,7 +777,10 @@
 
                 <!-- Withdraw -->
                 <button
-                  @click="handleWithdraw(user); closeActionMenu()"
+                  @click="
+                    handleWithdraw(user);
+                    closeActionMenu();
+                  "
                   class="dropdown-item"
                 >
                   <Icon name="minus" size="sm" class="h-4 w-4 text-amber-500" />
@@ -702,10 +789,12 @@
 
                 <!-- Platform Quotas -->
 
-
                 <!-- Balance History -->
                 <button
-                  @click="handleBalanceHistory(user); closeActionMenu()"
+                  @click="
+                    handleBalanceHistory(user);
+                    closeActionMenu();
+                  "
                   class="dropdown-item"
                 >
                   <BalanceIcon size="sm" class="text-gray-400" />
@@ -717,7 +806,10 @@
                 <!-- Delete (not for admin) -->
                 <button
                   v-if="user.role !== 'admin'"
-                  @click="handleDelete(user); closeActionMenu()"
+                  @click="
+                    handleDelete(user);
+                    closeActionMenu();
+                  "
                   class="dropdown-item text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
                 >
                   <Icon name="trash" size="sm" :stroke-width="2" />
@@ -730,9 +822,25 @@
       </MotionTransition>
     </Teleport>
 
-    <ConfirmDialog :show="showDeleteDialog" :title="t('admin.users.deleteUser')" :message="t('admin.users.deleteConfirm', { email: deletingUser?.email })" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
-    <UserCreateModal :show="showCreateModal" @close="showCreateModal = false" @success="loadUsers" />
-    <UserEditModal :show="showEditModal" :user="editingUser" @close="closeEditModal" @success="loadUsers" />
+    <ConfirmDialog
+      :show="showDeleteDialog"
+      :title="t('admin.users.deleteUser')"
+      :message="t('admin.users.deleteConfirm', { email: deletingUser?.email })"
+      :danger="true"
+      @confirm="confirmDelete"
+      @cancel="showDeleteDialog = false"
+    />
+    <UserCreateModal
+      :show="showCreateModal"
+      @close="showCreateModal = false"
+      @success="loadUsers"
+    />
+    <UserEditModal
+      :show="showEditModal"
+      :user="editingUser"
+      @close="closeEditModal"
+      @success="loadUsers"
+    />
     <BulkEditUserModal
       :show="showBulkEditModal"
       :selected-ids="selectedIds"
@@ -741,10 +849,34 @@
     />
 
     <UserApiKeysModal :show="showApiKeysModal" :user="viewingUser" @close="closeApiKeysModal" />
-    <UserAllowedGroupsModal :show="showAllowedGroupsModal" :user="allowedGroupsUser" @close="closeAllowedGroupsModal" @success="loadUsers" />
-    <UserBalanceModal :show="showBalanceModal" :user="balanceUser" :operation="balanceOperation" @close="closeBalanceModal" @success="loadUsers" />
-    <UserBalanceHistoryModal :show="showBalanceHistoryModal" :user="balanceHistoryUser" @close="closeBalanceHistoryModal" @deposit="handleDepositFromHistory" @withdraw="handleWithdrawFromHistory" />
-    <GroupReplaceModal :show="showGroupReplaceModal" :user="groupReplaceUser" :old-group="groupReplaceOldGroup" :all-groups="allGroups" @close="closeGroupReplaceModal" @success="loadUsers" />
+    <UserAllowedGroupsModal
+      :show="showAllowedGroupsModal"
+      :user="allowedGroupsUser"
+      @close="closeAllowedGroupsModal"
+      @success="loadUsers"
+    />
+    <UserBalanceModal
+      :show="showBalanceModal"
+      :user="balanceUser"
+      :operation="balanceOperation"
+      @close="closeBalanceModal"
+      @success="loadUsers"
+    />
+    <UserBalanceHistoryModal
+      :show="showBalanceHistoryModal"
+      :user="balanceHistoryUser"
+      @close="closeBalanceHistoryModal"
+      @deposit="handleDepositFromHistory"
+      @withdraw="handleWithdrawFromHistory"
+    />
+    <GroupReplaceModal
+      :show="showGroupReplaceModal"
+      :user="groupReplaceUser"
+      :old-group="groupReplaceOldGroup"
+      :all-groups="allGroups"
+      @close="closeGroupReplaceModal"
+      @success="loadUsers"
+    />
     <UserAttributesConfigModal :show="showAttributesModal" @close="handleAttributesModalClose" />
   </AppLayout>
 </template>
@@ -797,12 +929,12 @@ const { formatBalanceAmount } = useBalanceDisplay()
 // Generate dynamic attribute columns from enabled definitions
 const attributeColumns = computed<Column[]>(() =>
   attributeDefinitions.value
-    .filter(def => def.enabled)
-    .map(def => ({
+    .filter((def) => def.enabled)
+    .map((def) => ({
       key: `attr_${def.id}`,
       label: def.name,
-      sortable: false
-    }))
+      sortable: false,
+    })),
 )
 
 // Get formatted attribute value for display in table
@@ -813,7 +945,7 @@ const getAttributeValue = (userId: number, attrId: number): string => {
   if (!value) return '-'
 
   // Find definition for this attribute
-  const def = attributeDefinitions.value.find(d => d.id === attrId)
+  const def = attributeDefinitions.value.find((d) => d.id === attrId)
   if (!def) return value
 
   // Format based on type
@@ -822,10 +954,12 @@ const getAttributeValue = (userId: number, attrId: number): string => {
       const arr = JSON.parse(value)
       if (Array.isArray(arr)) {
         // Map values to labels
-        return arr.map(v => {
-          const opt = def.options?.find(o => o.value === v)
-          return opt?.label || v
-        }).join(', ')
+        return arr
+          .map((v) => {
+            const opt = def.options?.find((o) => o.value === v)
+            return opt?.label || v
+          })
+          .join(', ')
       }
     } catch {
       return value
@@ -833,7 +967,7 @@ const getAttributeValue = (userId: number, attrId: number): string => {
   }
 
   if (def.type === 'select' && value && def.options) {
-    const opt = def.options.find(o => o.value === value)
+    const opt = def.options.find((o) => o.value === value)
     return opt?.label || value
   }
 
@@ -863,12 +997,12 @@ const allColumns = computed<Column[]>(() => [
   { key: 'last_active_at', label: t('admin.users.columns.lastActive'), sortable: true },
   { key: 'last_used_at', label: t('admin.users.columns.lastUsed'), sortable: true },
   { key: 'created_at', label: t('admin.users.columns.created'), sortable: true },
-  { key: 'actions', label: t('admin.users.columns.actions'), sortable: false }
+  { key: 'actions', label: t('admin.users.columns.actions'), sortable: false },
 ])
 
 // Columns that can be toggled (exclude email and actions which are always visible)
 const toggleableColumns = computed(() =>
-  allColumns.value.filter(col => col.key !== 'email' && col.key !== 'actions')
+  allColumns.value.filter((col) => col.key !== 'email' && col.key !== 'actions'),
 )
 
 // Hidden columns (stored in Set - columns NOT in this set are visible)
@@ -877,8 +1011,16 @@ const hiddenColumns = reactive<Set<string>>(new Set())
 
 // Default hidden columns (columns hidden by default on first load)
 const DEFAULT_HIDDEN_COLUMNS = [
-  'notes', 'groups', 'subscriptions', 'usage', 'concurrency',
-  'usage_anthropic', 'usage_openai', 'usage_gemini', 'usage_antigravity', 'usage_qoder',
+  'notes',
+  'groups',
+  'subscriptions',
+  'usage',
+  'concurrency',
+  'usage_anthropic',
+  'usage_openai',
+  'usage_gemini',
+  'usage_antigravity',
+  'usage_qoder',
 ]
 const REMOVED_COLUMNS = new Set(['last_login_at'])
 // 强制可见列：加载时会被强制移出 hiddenColumns，并在列设置 UI 上 disabled。
@@ -894,7 +1036,7 @@ const COLUMN_SETTINGS_VERSION_KEY = 'user-column-settings-version'
 const COLUMN_SETTINGS_VERSION = 4
 const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
   2: ['usage_anthropic', 'usage_openai', 'usage_gemini', 'usage_antigravity'],
-  4: ['usage_qoder']
+  4: ['usage_qoder'],
 }
 
 // 加载已保存的列设置。
@@ -904,8 +1046,8 @@ const loadSavedColumns = () => {
     if (saved) {
       const parsed = JSON.parse(saved) as string[]
       parsed
-        .filter(key => !REMOVED_COLUMNS.has(key) && !FORCED_VISIBLE_COLUMNS.has(key))
-        .forEach(key => hiddenColumns.add(key))
+        .filter((key) => !REMOVED_COLUMNS.has(key) && !FORCED_VISIBLE_COLUMNS.has(key))
+        .forEach((key) => hiddenColumns.add(key))
 
       // 老用户升级：把每个未应用过的版本里新增的默认隐藏列自动追加到 hiddenColumns。
       const storedVersion = Number(localStorage.getItem(COLUMN_SETTINGS_VERSION_KEY) ?? '1')
@@ -925,12 +1067,12 @@ const loadSavedColumns = () => {
       }
     } else {
       // 首次加载时使用默认隐藏列。
-      DEFAULT_HIDDEN_COLUMNS.forEach(key => hiddenColumns.add(key))
+      DEFAULT_HIDDEN_COLUMNS.forEach((key) => hiddenColumns.add(key))
       localStorage.setItem(COLUMN_SETTINGS_VERSION_KEY, String(COLUMN_SETTINGS_VERSION))
     }
   } catch (e) {
     console.error('Failed to load saved columns:', e)
-    DEFAULT_HIDDEN_COLUMNS.forEach(key => hiddenColumns.add(key))
+    DEFAULT_HIDDEN_COLUMNS.forEach((key) => hiddenColumns.add(key))
   }
 }
 
@@ -974,29 +1116,36 @@ const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 // 列 key → 平台名（'usage' 主列汇总所有平台时为 null）
 // 数组顺序决定列头排序按钮的渲染顺序。
 // 不会因 JS 引擎差异或 USAGE_COLUMN_PLATFORMS 属性顺序调整而静默变化。
-const USAGE_COLUMN_KEYS: readonly string[] = ['usage', 'usage_anthropic', 'usage_openai', 'usage_gemini', 'usage_antigravity', 'usage_qoder']
+const USAGE_COLUMN_KEYS: readonly string[] = [
+  'usage',
+  'usage_anthropic',
+  'usage_openai',
+  'usage_gemini',
+  'usage_antigravity',
+  'usage_qoder',
+]
 const USAGE_COLUMN_PLATFORMS: Record<string, string | null> = {
   usage: null,
   usage_anthropic: 'anthropic',
   usage_openai: 'openai',
   usage_gemini: 'gemini',
   usage_antigravity: 'antigravity',
-  usage_qoder: 'qoder'
+  usage_qoder: 'qoder',
 }
 const PLATFORM_USAGE_COLUMNS = USAGE_COLUMN_KEYS.filter((k) => k !== 'usage')
 const hasVisibleUsageColumn = computed(
-  () => !hiddenColumns.has('usage') || PLATFORM_USAGE_COLUMNS.some((k) => !hiddenColumns.has(k))
+  () => !hiddenColumns.has('usage') || PLATFORM_USAGE_COLUMNS.some((k) => !hiddenColumns.has(k)),
 )
 const hasVisibleGroupsColumn = computed(() => !hiddenColumns.has('groups'))
 const hasVisibleAttributeColumns = computed(() =>
-  attributeDefinitions.value.some((def) => def.enabled && !hiddenColumns.has(`attr_${def.id}`))
+  attributeDefinitions.value.some((def) => def.enabled && !hiddenColumns.has(`attr_${def.id}`)),
 )
 
 // Filtered columns based on visibility
 const columns = computed<Column[]>(() =>
-  allColumns.value.filter(col =>
-    col.key === 'email' || col.key === 'actions' || !hiddenColumns.has(col.key)
-  )
+  allColumns.value.filter(
+    (col) => col.key === 'email' || col.key === 'actions' || !hiddenColumns.has(col.key),
+  ),
 )
 
 const users = ref<AdminUser[]>([])
@@ -1005,7 +1154,18 @@ const searchQuery = ref('')
 const USER_SORT_STORAGE_KEY = 'admin-users-table-sort'
 const loadInitialSortState = (): { sort_by: string; sort_order: 'asc' | 'desc' } => {
   const fallback = { sort_by: 'created_at', sort_order: 'desc' as 'asc' | 'desc' }
-  const sortable = new Set(['email', 'id', 'username', 'role', 'balance', 'concurrency', 'status', 'last_used_at', 'last_active_at', 'created_at'])
+  const sortable = new Set([
+    'email',
+    'id',
+    'username',
+    'role',
+    'balance',
+    'concurrency',
+    'status',
+    'last_used_at',
+    'last_active_at',
+    'created_at',
+  ])
   try {
     const raw = localStorage.getItem(USER_SORT_STORAGE_KEY)
     if (!raw) return fallback
@@ -1014,7 +1174,7 @@ const loadInitialSortState = (): { sort_by: string; sort_order: 'asc' | 'desc' }
     if (!sortable.has(key)) return fallback
     return {
       sort_by: key,
-      sort_order: parsed.order === 'asc' ? 'asc' : 'desc'
+      sort_order: parsed.order === 'asc' ? 'asc' : 'desc',
     }
   } catch {
     return fallback
@@ -1064,7 +1224,7 @@ const getUserGroups = (user: AdminUser) => {
 // 授权分组筛选项：“全部” + 启用的专属分组；value 使用分组名做模糊匹配。
 const groupFilterOptions = computed(() => {
   const options: { value: string; label: string }[] = [
-    { value: '', label: t('admin.users.allAuthorizedGroups') }
+    { value: '', label: t('admin.users.allAuthorizedGroups') },
   ]
   for (const g of allGroups.value) {
     if (g.status !== 'active' || !g.is_exclusive) continue
@@ -1076,21 +1236,22 @@ const groupFilterOptions = computed(() => {
 // API Key 分组筛选项：“全部” + 按类型分区的分组；value 使用分组 ID。
 // 订阅套餐与 group_id 独立，分组选项分为专属、公开和已禁用三类。
 // 使用包含禁用分组的 allGroupsForApiKeyFilter。
-const apiKeyGroupFilterOptions = computed(() =>
-  buildApiKeyGroupFilterOptions(allGroupsForApiKeyFilter.value, {
-    all: t('admin.users.allApiKeyGroups'),
-    exclusive: t('admin.users.apiKeyGroupExclusive'),
-    public: t('admin.users.apiKeyGroupPublic'),
-    disabled: t('admin.users.apiKeyGroupDisabled'),
-  }) as SelectOption[]
+const apiKeyGroupFilterOptions = computed(
+  () =>
+    buildApiKeyGroupFilterOptions(allGroupsForApiKeyFilter.value, {
+      all: t('admin.users.allApiKeyGroups'),
+      exclusive: t('admin.users.apiKeyGroupExclusive'),
+      public: t('admin.users.apiKeyGroupPublic'),
+      disabled: t('admin.users.apiKeyGroupDisabled'),
+    }) as SelectOption[],
 )
 
 // 筛选值（角色、状态、分组和自定义属性）。
 const filters = reactive({
   role: '',
   status: '',
-  group: '',  // 分组名用于模糊匹配，空字符串表示全部
-  apiKeyGroup: null as number | null  // 用户 API Key 绑定的分组 ID，null 表示全部
+  group: '', // 分组名用于模糊匹配，空字符串表示全部
+  apiKeyGroup: null as number | null, // 用户 API Key 绑定的分组 ID，null 表示全部
 })
 const activeAttributeFilters = reactive<Record<number, string>>({})
 
@@ -1111,16 +1272,14 @@ const FILTER_VALUES_KEY = 'user-filter-values'
 const VISIBLE_FILTERS_KEY = 'user-visible-filters'
 
 // 所有可筛选的启用属性定义。
-const filterableAttributes = computed(() =>
-  attributeDefinitions.value.filter(def => def.enabled)
-)
+const filterableAttributes = computed(() => attributeDefinitions.value.filter((def) => def.enabled))
 
 // Built-in filter definitions
 const builtInFilters = computed(() => [
   { key: 'role', name: t('admin.users.columns.role'), type: 'select' as const },
   { key: 'status', name: t('admin.users.columns.status'), type: 'select' as const },
   { key: 'group', name: t('admin.users.authorizedGroupFilter'), type: 'select' as const },
-  { key: 'apiKeyGroup', name: t('admin.users.apiKeyGroupFilter'), type: 'select' as const }
+  { key: 'apiKeyGroup', name: t('admin.users.apiKeyGroupFilter'), type: 'select' as const },
 ])
 
 // Load saved filters from localStorage
@@ -1130,7 +1289,7 @@ const loadSavedFilters = () => {
     const savedVisible = localStorage.getItem(VISIBLE_FILTERS_KEY)
     if (savedVisible) {
       const parsed = JSON.parse(savedVisible) as string[]
-      parsed.forEach(key => visibleFilters.add(key))
+      parsed.forEach((key) => visibleFilters.add(key))
     }
     // Load filter values
     const savedValues = localStorage.getItem(FILTER_VALUES_KEY)
@@ -1160,7 +1319,7 @@ const saveFiltersToStorage = () => {
       status: filters.status,
       group: filters.group,
       apiKeyGroup: filters.apiKeyGroup,
-      attributes: activeAttributeFilters
+      attributes: activeAttributeFilters,
     }
     localStorage.setItem(FILTER_VALUES_KEY, JSON.stringify(values))
   } catch (e) {
@@ -1170,7 +1329,7 @@ const saveFiltersToStorage = () => {
 
 // Get attribute definition by ID
 const getAttributeDefinition = (attrId: number): UserAttributeDefinition | undefined => {
-  return attributeDefinitions.value.find(d => d.id === attrId)
+  return attributeDefinitions.value.find((d) => d.id === attrId)
 }
 const usageStats = ref<Record<string, BatchUserUsageStats>>({})
 
@@ -1248,11 +1407,11 @@ const getUsageValue = (userId: number, key: string, metric: UsageMetric): number
   if (!stats) return 0
   const platform = USAGE_COLUMN_PLATFORMS[key]
   if (platform === null) {
-    return metric === 'today' ? stats.today_actual_cost ?? 0 : stats.total_actual_cost ?? 0
+    return metric === 'today' ? (stats.today_actual_cost ?? 0) : (stats.total_actual_cost ?? 0)
   }
   const p = stats.by_platform?.find((x) => x.platform === platform)
   if (!p) return 0
-  return metric === 'today' ? p.today_actual_cost ?? 0 : p.total_actual_cost ?? 0
+  return metric === 'today' ? (p.today_actual_cost ?? 0) : (p.total_actual_cost ?? 0)
 }
 
 // 在 server-side 排序结果之上叠加用量列的本地排序；无 usageSort 时直接透传原数组。
@@ -1275,10 +1434,10 @@ const {
   selectedIds,
   selectedCount,
   setSelectedIds,
-  clear: clearSelection
+  clear: clearSelection,
 } = useTableSelection<AdminUser>({
   rows: sortedUsers,
-  getId: (user) => user.id
+  getId: (user) => user.id,
 })
 
 const handleSelectedKeysUpdate = (keys: Array<string | number>) => {
@@ -1295,7 +1454,7 @@ const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),
   total: 0,
-  pages: 0
+  pages: 0,
 })
 
 const showCreateModal = ref(false)
@@ -1308,14 +1467,13 @@ const editingUser = ref<AdminUser | null>(null)
 const deletingUser = ref<AdminUser | null>(null)
 const viewingUser = ref<AdminUser | null>(null)
 
-
 let abortController: AbortController | null = null
 let secondaryDataSeq = 0
 
 const loadUsersSecondaryData = async (
   userIds: number[],
   signal?: AbortSignal,
-  expectedSeq?: number
+  expectedSeq?: number,
 ) => {
   if (userIds.length === 0) return
 
@@ -1333,7 +1491,7 @@ const loadUsersSecondaryData = async (
           if (signal?.aborted) return
           console.error('Failed to load usage stats:', e)
         }
-      })()
+      })(),
     )
   }
 
@@ -1349,7 +1507,7 @@ const loadUsersSecondaryData = async (
           if (signal?.aborted) return
           console.error('Failed to load user attribute values:', e)
         }
-      })()
+      })(),
     )
   }
 
@@ -1390,10 +1548,10 @@ const openActionMenu = (user: AdminUser, e: MouseEvent) => {
 
     if (viewportWidth < 768) {
       // 居中显示,水平位置
-      left = Math.max(padding, Math.min(
-        rect.left + rect.width / 2 - menuWidth / 2,
-        viewportWidth - menuWidth - padding
-      ))
+      left = Math.max(
+        padding,
+        Math.min(rect.left + rect.width / 2 - menuWidth / 2, viewportWidth - menuWidth - padding),
+      )
 
       // 优先显示在按钮下方
       top = rect.bottom + 4
@@ -1407,10 +1565,7 @@ const openActionMenu = (user: AdminUser, e: MouseEvent) => {
         }
       }
     } else {
-      left = Math.max(padding, Math.min(
-        e.clientX - menuWidth,
-        viewportWidth - menuWidth - padding
-      ))
+      left = Math.max(padding, Math.min(e.clientX - menuWidth, viewportWidth - menuWidth - padding))
       top = e.clientY
       if (top + menuHeight > viewportHeight - padding) {
         top = viewportHeight - menuHeight - padding
@@ -1525,9 +1680,9 @@ const loadUsers = async () => {
         attributes: Object.keys(attrFilters).length > 0 ? attrFilters : undefined,
         include_subscriptions: true,
         sort_by: sortState.sort_by,
-        sort_order: sortState.sort_order
+        sort_order: sortState.sort_order,
       },
-      { signal }
+      { signal },
     )
     if (signal.aborted) {
       return
@@ -1549,7 +1704,11 @@ const loadUsers = async () => {
     }
   } catch (error: any) {
     const errorInfo = error as { name?: string; code?: string }
-    if (errorInfo?.name === 'AbortError' || errorInfo?.name === 'CanceledError' || errorInfo?.code === 'ERR_CANCELED') {
+    if (
+      errorInfo?.name === 'AbortError' ||
+      errorInfo?.name === 'CanceledError' ||
+      errorInfo?.code === 'ERR_CANCELED'
+    ) {
       return
     }
     const message = error.response?.data?.detail || error.message || t('admin.users.failedToLoad')
@@ -1599,7 +1758,7 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
 
 // Filter helpers
 const getAttributeDefinitionName = (attrId: number): string => {
-  const def = attributeDefinitions.value.find(d => d.id === attrId)
+  const def = attributeDefinitions.value.find((d) => d.id === attrId)
   return def?.name || String(attrId)
 }
 
@@ -1661,7 +1820,7 @@ const handleToggleStatus = async (user: AdminUser) => {
   try {
     await adminAPI.users.toggleStatus(user.id, newStatus)
     appStore.showSuccess(
-      newStatus === 'active' ? t('admin.users.userEnabled') : t('admin.users.userDisabled')
+      newStatus === 'active' ? t('admin.users.userEnabled') : t('admin.users.userDisabled'),
     )
     loadUsers()
   } catch (error: any) {

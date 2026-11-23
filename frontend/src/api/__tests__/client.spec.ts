@@ -39,7 +39,7 @@ describe('API Client', () => {
 
       expect(mod.apiClient.defaults.baseURL).toBe('/api/v1')
       expect(mod.buildApiUrl('/auth/oauth/github/callback?code=abc')).toBe(
-        '/api/v1/auth/oauth/github/callback?code=abc'
+        '/api/v1/auth/oauth/github/callback?code=abc',
       )
     })
 
@@ -273,7 +273,7 @@ describe('API Client', () => {
         expect.objectContaining({
           code: 1001,
           message: '参数错误',
-        })
+        }),
       )
     })
   })
@@ -344,7 +344,7 @@ describe('API Client', () => {
 
       try {
         await expect(
-          apiClient.post('/auth/oauth/google/one-tap', { credential: 'invalid' })
+          apiClient.post('/auth/oauth/google/one-tap', { credential: 'invalid' }),
         ).rejects.toMatchObject({ reason: 'GOOGLE_ONE_TAP_INVALID_CREDENTIAL' })
         expect(refreshSpy).not.toHaveBeenCalled()
         expect(window.location.href).toBe('/home')
@@ -362,7 +362,8 @@ describe('API Client', () => {
       localStorage.setItem('token_expires_at', String(Date.now() - 1))
       localStorage.setItem('auth_user', JSON.stringify({ id: 7 }))
 
-      const adapter = vi.fn()
+      const adapter = vi
+        .fn()
         .mockRejectedValueOnce({
           response: {
             status: 401,
@@ -423,9 +424,10 @@ describe('API Client', () => {
 
       let rejectRefresh!: (reason: Error) => void
       vi.spyOn(axios, 'post').mockImplementationOnce(
-        () => new Promise((_resolve, reject) => {
-          rejectRefresh = reject
-        })
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectRefresh = reject
+          }),
       )
 
       const staleRequest = apiClient.get('/test')
@@ -461,7 +463,7 @@ describe('API Client', () => {
         expect.objectContaining({
           status: 0,
           message: '网络连接失败，请检查网络后重试。',
-        })
+        }),
       )
     })
   })
@@ -472,14 +474,10 @@ describe('API Client', () => {
     it('取消的请求保持原始取消错误', async () => {
       const source = axios.CancelToken.source()
 
-      const adapter = vi.fn().mockRejectedValue(
-        new axios.Cancel('Operation canceled')
-      )
+      const adapter = vi.fn().mockRejectedValue(new axios.Cancel('Operation canceled'))
       apiClient.defaults.adapter = adapter
 
-      await expect(
-        apiClient.get('/test', { cancelToken: source.token })
-      ).rejects.toBeDefined()
+      await expect(apiClient.get('/test', { cancelToken: source.token })).rejects.toBeDefined()
     })
   })
 })

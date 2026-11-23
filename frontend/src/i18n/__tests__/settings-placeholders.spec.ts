@@ -7,18 +7,18 @@ import zhMessages from '../locales/zh'
 describe('settings i18n placeholders', () => {
   it.each([
     ['zh', zhMessages],
-    ['en', enMessages]
+    ['en', enMessages],
   ])('renders Claude OAuth blocks placeholder as literal JSON for %s', (locale, messages) => {
     const i18n = createI18n({
       legacy: false,
       locale,
       messages: {
-        [locale]: messages
-      }
+        [locale]: messages,
+      },
     })
 
     const placeholder = i18n.global.t(
-      'admin.settings.gatewayForwarding.claudeOAuthSystemPromptBlocksPlaceholder'
+      'admin.settings.gatewayForwarding.claudeOAuthSystemPromptBlocksPlaceholder',
     )
 
     expect(() => JSON.parse(placeholder)).not.toThrow()

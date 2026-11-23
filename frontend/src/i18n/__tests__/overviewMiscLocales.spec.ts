@@ -10,7 +10,7 @@ describe('overview and payment locale keys', () => {
       ok: '正常',
       err: '错误',
       create: '创建',
-      userUsageTrend: '用户使用趋势（Top 12）'
+      userUsageTrend: '用户使用趋势（Top 12）',
     })
   })
 
@@ -18,7 +18,7 @@ describe('overview and payment locale keys', () => {
     expect(zh.admin.groups.claudeMaxSimulation).toMatchObject({
       title: 'Claude Max 用量模拟',
       enabled: '已启用（模拟 1h 缓存）',
-      disabled: '已禁用'
+      disabled: '已禁用',
     })
     expect(zh.admin.groups.modelRouting).not.toHaveProperty('claudeMaxSimulation')
   })

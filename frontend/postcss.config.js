@@ -21,7 +21,9 @@ const parseUnicodeRange = (value) =>
 // formatUnicodeRange 把 [起点, 终点] 列表写回 unicode-range 的格式。
 const formatUnicodeRange = (ranges) =>
   ranges
-    .map(([start, end]) => (start === end ? `U+${start.toString(16)}` : `U+${start.toString(16)}-${end.toString(16)}`))
+    .map(([start, end]) =>
+      start === end ? `U+${start.toString(16)}` : `U+${start.toString(16)}-${end.toString(16)}`,
+    )
     .join(',')
 
 // removeEmojiCodePoints 从码位区间里去掉 emoji 字符，剩下的码位重新合并成连续区间。
@@ -65,11 +67,11 @@ const adjustNotoSansScFontFace = () => ({
         }
         decl.value = formatUnicodeRange(ranges)
       })
-    }
-  }
+    },
+  },
 })
 adjustNotoSansScFontFace.postcss = true
 
 export default {
-  plugins: [adjustNotoSansScFontFace(), tailwindcss(), autoprefixer()]
+  plugins: [adjustNotoSansScFontFace(), tailwindcss(), autoprefixer()],
 }

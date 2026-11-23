@@ -62,10 +62,18 @@ describe('SubscriptionPlanCard', () => {
 
   // 卡片必须同时兼容历史单数单位和管理端曾写入的复数单位。
   it('renders plural validity units instead of mislabeled days', () => {
-    expect(mountPlanCard('openai', '', undefined, { validity_days: 1, validity_unit: 'months' }).text()).toContain('/ payment.perMonth')
-    expect(mountPlanCard('openai', '', undefined, { validity_days: 3, validity_unit: 'months' }).text()).toContain('/ 3payment.months')
-    expect(mountPlanCard('openai', '', undefined, { validity_days: 2, validity_unit: 'weeks' }).text()).toContain('/ 2payment.weeks')
-    expect(mountPlanCard('openai', '', undefined, { validity_days: 30, validity_unit: 'day' }).text()).toContain('/ 30payment.days')
+    expect(
+      mountPlanCard('openai', '', undefined, { validity_days: 1, validity_unit: 'months' }).text(),
+    ).toContain('/ payment.perMonth')
+    expect(
+      mountPlanCard('openai', '', undefined, { validity_days: 3, validity_unit: 'months' }).text(),
+    ).toContain('/ 3payment.months')
+    expect(
+      mountPlanCard('openai', '', undefined, { validity_days: 2, validity_unit: 'weeks' }).text(),
+    ).toContain('/ 2payment.weeks')
+    expect(
+      mountPlanCard('openai', '', undefined, { validity_days: 30, validity_unit: 'day' }).text(),
+    ).toContain('/ 30payment.days')
   })
 
   it('uses the configured currency symbol on current and original prices', () => {
@@ -87,13 +95,15 @@ describe('SubscriptionPlanCard', () => {
 
     expect(title.text()).toBe(name)
     expect(title.attributes('title')).toBe(name)
-    expect(title.classes()).toEqual(expect.arrayContaining([
-      'min-w-0',
-      'sm:h-12',
-      'break-words',
-      'line-clamp-2',
-      '[overflow-wrap:anywhere]',
-    ]))
+    expect(title.classes()).toEqual(
+      expect.arrayContaining([
+        'min-w-0',
+        'sm:h-12',
+        'break-words',
+        'line-clamp-2',
+        '[overflow-wrap:anywhere]',
+      ]),
+    )
     expect(title.classes()).not.toContain('truncate')
   })
 
@@ -104,7 +114,7 @@ describe('SubscriptionPlanCard', () => {
       description: 'Includes advanced models and priority support.',
     })
     const title = wrapper.get('h3')
-    const price = wrapper.findAll('span').find(node => node.text() === '123.45')
+    const price = wrapper.findAll('span').find((node) => node.text() === '123.45')
 
     expect(title.element.parentElement?.classList).toContain('min-w-0')
     expect(title.element.parentElement?.classList).toContain('flex-1')
@@ -121,6 +131,8 @@ describe('SubscriptionPlanCard', () => {
 
     expect(title.text()).toBe('Pro')
     expect(title.attributes('title')).toBe('Pro')
-    expect(title.classes()).toEqual(expect.arrayContaining(['text-base', 'font-semibold', 'sm:h-12']))
+    expect(title.classes()).toEqual(
+      expect.arrayContaining(['text-base', 'font-semibold', 'sm:h-12']),
+    )
   })
 })

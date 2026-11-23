@@ -98,7 +98,12 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { observeElementRect, useVirtualizer, type Rect, type Virtualizer } from '@tanstack/vue-virtual'
+import {
+  observeElementRect,
+  useVirtualizer,
+  type Rect,
+  type Virtualizer,
+} from '@tanstack/vue-virtual'
 import { useI18n } from 'vue-i18n'
 import Toggle from '@/components/common/Toggle.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -126,28 +131,33 @@ const { t } = useI18n()
 const items = computed(() => {
   if (!props.state.enabled) return []
   if (props.status === 'ready') return props.state.items
-  return props.state.savedModels.map(id => ({ id, selected: true }))
+  return props.state.savedModels.map((id) => ({ id, selected: true }))
 })
-const selectedCount = computed(() => items.value.filter(item => item.selected).length)
+const selectedCount = computed(() => items.value.filter((item) => item.selected).length)
 const listRef = ref<HTMLElement | null>(null)
 const estimatedRowHeight = 61
-const listVirtualizer = useVirtualizer<HTMLElement, HTMLElement>(computed(() => {
-  const rows = items.value
-  return {
-    count: rows.length,
-    getScrollElement: () => listRef.value,
-    getItemKey: (index: number) => rows[index].id,
-    estimateSize: () => estimatedRowHeight,
-    initialRect: { width: 0, height: 256 },
-    observeElementRect: observeListSize,
-    overscan: 4,
-  }
-}))
+const listVirtualizer = useVirtualizer<HTMLElement, HTMLElement>(
+  computed(() => {
+    const rows = items.value
+    return {
+      count: rows.length,
+      getScrollElement: () => listRef.value,
+      getItemKey: (index: number) => rows[index].id,
+      estimateSize: () => estimatedRowHeight,
+      initialRect: { width: 0, height: 256 },
+      observeElementRect: observeListSize,
+      overscan: 4,
+    }
+  }),
+)
 const visibleRows = computed(() => listVirtualizer.value.getVirtualItems())
 
 // 隐藏页签会报告零高，列表等到下一次可见布局再更新视窗。
-function observeListSize(instance: Virtualizer<HTMLElement, HTMLElement>, callback: (size: Rect) => void) {
-  return observeElementRect(instance, size => {
+function observeListSize(
+  instance: Virtualizer<HTMLElement, HTMLElement>,
+  callback: (size: Rect) => void,
+) {
+  return observeElementRect(instance, (size) => {
     if (size.height > 0) callback(size)
   })
 }
@@ -163,8 +173,10 @@ function restoreRowFocus() {
   if (!pendingFocus) return
   const row = listRef.value?.querySelector(`[data-index="${pendingFocus.index}"]`)
   if (!row) return
-  const control = row.querySelector<HTMLElement>(`[data-model-focus="${pendingFocus.control}"]:not([disabled])`)
-    ?? row.querySelector<HTMLElement>('[data-model-focus="toggle"]:not([disabled])')
+  const control =
+    row.querySelector<HTMLElement>(
+      `[data-model-focus="${pendingFocus.control}"]:not([disabled])`,
+    ) ?? row.querySelector<HTMLElement>('[data-model-focus="toggle"]:not([disabled])')
   control?.focus()
   pendingFocus = undefined
 }
@@ -178,7 +190,8 @@ function focusRow(index: number, control: string) {
 }
 
 function onRowKeydown(event: KeyboardEvent, index: number) {
-  if (event.key !== 'Tab' || props.status !== 'ready' || !(event.target instanceof HTMLElement)) return
+  if (event.key !== 'Tab' || props.status !== 'ready' || !(event.target instanceof HTMLElement))
+    return
   const backward = event.shiftKey
   const control = event.target.dataset.modelFocus
   if (control !== (backward ? 'toggle' : 'down')) return

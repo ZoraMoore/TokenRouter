@@ -1,8 +1,5 @@
 <template>
-  <div
-    v-if="mode === 'checkbox' && documents.length > 0"
-    class="px-0.5"
-  >
+  <div v-if="mode === 'checkbox' && documents.length > 0" class="px-0.5">
     <div class="flex items-start gap-2">
       <!-- 提示以复选框为锚点，条款文案独立换行。 -->
       <HelpTooltip
@@ -57,18 +54,18 @@
     class="rounded-surface border border-primary-100 bg-primary-50/70 p-3 text-sm text-primary-900 dark:border-primary-500/20 dark:bg-primary-500/10 dark:text-primary-100"
   >
     <div class="flex items-start gap-3">
-      <Icon name="shield" size="sm" class="mt-0.5 flex-shrink-0 text-primary-600 dark:text-primary-300" />
+      <Icon
+        name="shield"
+        size="sm"
+        class="mt-0.5 flex-shrink-0 text-primary-600 dark:text-primary-300"
+      />
       <div class="min-w-0 flex-1">
         <p class="font-medium">{{ t('legal.consentRequired') }}</p>
         <p class="mt-1 text-primary-700 dark:text-primary-200/80">
           {{ t('legal.disabledUntilAccepted') }}
         </p>
       </div>
-      <button
-        type="button"
-        class="btn btn-primary btn-sm shrink-0"
-        @click="emit('open')"
-      >
+      <button type="button" class="btn btn-primary btn-sm shrink-0" @click="emit('open')">
         {{ t('legal.viewTerms') }}
       </button>
     </div>
@@ -80,10 +77,16 @@
         v-if="dialogVisible"
         class="fixed inset-0 z-announcement-top flex items-center justify-center overflow-y-auto bg-gray-950/60 p-4 backdrop-blur-sm"
       >
-        <div class="w-full max-w-[600px] overflow-hidden rounded-surface bg-white shadow-2xl ring-1 ring-black/10 dark:bg-dark-900 dark:ring-white/10 sm:rounded-dialog">
-          <div class="border-b border-gray-100 bg-white px-6 py-6 dark:border-dark-800 dark:bg-dark-900">
+        <div
+          class="w-full max-w-[600px] overflow-hidden rounded-surface bg-white shadow-2xl ring-1 ring-black/10 dark:bg-dark-900 dark:ring-white/10 sm:rounded-dialog"
+        >
+          <div
+            class="border-b border-gray-100 bg-white px-6 py-6 dark:border-dark-800 dark:bg-dark-900"
+          >
             <div class="flex items-start gap-4">
-              <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20">
+              <span
+                class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700 ring-1 ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20"
+              >
                 <Icon name="shield" size="md" />
               </span>
               <div class="min-w-0 flex-1">
@@ -107,7 +110,9 @@
 
           <div class="max-h-[58vh] overflow-y-auto px-6 py-5">
             <div class="mb-3 flex items-center justify-between gap-3">
-              <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('legal.documents') }}</p>
+              <p class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                t('legal.documents')
+              }}</p>
             </div>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <RouterLink
@@ -118,33 +123,34 @@
                 rel="noopener noreferrer"
                 class="group flex min-h-[72px] w-full items-center gap-3 rounded-surface border border-gray-200 bg-gray-50/70 px-4 py-3 text-left transition hover:-translate-y-0.5 hover:border-black/20 hover:bg-white hover:shadow-sm dark:border-dark-700 dark:bg-dark-800/70 dark:hover:border-primary-500/30 dark:hover:bg-dark-800"
               >
-                <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-control bg-white text-gray-700 ring-1 ring-gray-200 transition group-hover:bg-primary-50 group-hover:text-primary-700 group-hover:ring-primary-100 dark:bg-dark-900 dark:text-dark-200 dark:ring-dark-700 dark:group-hover:bg-primary-500/10 dark:group-hover:text-primary-200 dark:group-hover:ring-primary-500/20">
+                <span
+                  class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-control bg-white text-gray-700 ring-1 ring-gray-200 transition group-hover:bg-primary-50 group-hover:text-primary-700 group-hover:ring-primary-100 dark:bg-dark-900 dark:text-dark-200 dark:ring-dark-700 dark:group-hover:bg-primary-500/10 dark:group-hover:text-primary-200 dark:group-hover:ring-primary-500/20"
+                >
                   <Icon :name="documentIcon(index, doc.title)" size="sm" />
                 </span>
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate text-sm font-semibold text-gray-950 dark:text-white">{{ doc.title }}</span>
+                  <span
+                    class="block truncate text-sm font-semibold text-gray-950 dark:text-white"
+                    >{{ doc.title }}</span
+                  >
                 </span>
-                <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-gray-400 transition group-hover:bg-primary-50 group-hover:text-primary-600 dark:group-hover:bg-primary-500/10 dark:group-hover:text-primary-300">
+                <span
+                  class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-gray-400 transition group-hover:bg-primary-50 group-hover:text-primary-600 dark:group-hover:bg-primary-500/10 dark:group-hover:text-primary-300"
+                >
                   <Icon name="externalLink" size="sm" />
                 </span>
               </RouterLink>
             </div>
           </div>
 
-          <div class="border-t border-gray-100 bg-gray-50/80 px-6 py-4 dark:border-dark-800 dark:bg-dark-950/60">
+          <div
+            class="border-t border-gray-100 bg-gray-50/80 px-6 py-4 dark:border-dark-800 dark:bg-dark-950/60"
+          >
             <div class="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                class="btn btn-secondary"
-                @click="emit('reject')"
-              >
+              <button type="button" class="btn btn-secondary" @click="emit('reject')">
                 {{ t('legal.reject') }}
               </button>
-              <button
-                type="button"
-                class="btn btn-primary"
-                @click="emit('accept')"
-              >
+              <button type="button" class="btn btn-primary" @click="emit('accept')">
                 {{ t('legal.accept') }}
               </button>
             </div>
@@ -163,16 +169,19 @@ import Icon from '@/components/icons/Icon.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import type { LoginAgreementDocument } from '@/types'
 
-const props = withDefaults(defineProps<{
-  accepted: boolean
-  documents: LoginAgreementDocument[]
-  mode: 'modal' | 'checkbox' | string
-  updatedAt?: string
-  visible: boolean
-  hintVisible?: boolean
-}>(), {
-  updatedAt: ''
-})
+const props = withDefaults(
+  defineProps<{
+    accepted: boolean
+    documents: LoginAgreementDocument[]
+    mode: 'modal' | 'checkbox' | string
+    updatedAt?: string
+    visible: boolean
+    hintVisible?: boolean
+  }>(),
+  {
+    updatedAt: '',
+  },
+)
 
 const emit = defineEmits<{
   accept: []
@@ -183,19 +192,22 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const checkboxRef = ref<HTMLInputElement | null>(null)
-watch(() => props.hintVisible, async (visible) => {
-  if (!visible) return
-  await nextTick()
-  // 快捷登录入口可能在较低位置，让提醒对应的复选框进入视野并支持键盘操作。
-  checkboxRef.value?.focus({ preventScroll: true })
-  checkboxRef.value?.scrollIntoView?.({ block: 'nearest' })
-})
+watch(
+  () => props.hintVisible,
+  async (visible) => {
+    if (!visible) return
+    await nextTick()
+    // 快捷登录入口可能在较低位置，让提醒对应的复选框进入视野并支持键盘操作。
+    checkboxRef.value?.focus({ preventScroll: true })
+    checkboxRef.value?.scrollIntoView?.({ block: 'nearest' })
+  },
+)
 
 const dialogVisible = computed(() => props.visible && documents.value.length > 0)
 const documents = computed(() => props.documents.filter((doc) => doc.title.trim()))
 const updatedAt = computed(() => props.updatedAt || '')
 const accepted = computed(() => props.accepted)
-const mode = computed(() => props.mode === 'checkbox' ? 'checkbox' : 'modal')
+const mode = computed(() => (props.mode === 'checkbox' ? 'checkbox' : 'modal'))
 
 function documentRoute(doc: LoginAgreementDocument) {
   return {
@@ -242,7 +254,9 @@ function documentIcon(index: number, title: string): 'document' | 'shield' | 'gl
 
 .agreement-fade-enter-active > div,
 .agreement-fade-leave-active > div {
-  transition: transform var(--motion-fast) var(--motion-ease), opacity var(--motion-fast) var(--motion-ease);
+  transition:
+    transform var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease);
 }
 
 .agreement-fade-enter-from > div,

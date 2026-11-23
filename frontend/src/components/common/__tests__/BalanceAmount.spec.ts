@@ -14,12 +14,12 @@ describe('BalanceAmount', () => {
     window.__APP_CONFIG__ = {
       ...originalConfig,
       balance_unit_symbol: '🍥',
-      balance_icon_svg: ''
+      balance_icon_svg: '',
     }
 
     const wrapper = mount(BalanceAmount, {
       props: { amount: 1.2345, fractionDigits: 4 },
-      global: { plugins: [createPinia()] }
+      global: { plugins: [createPinia()] },
     })
 
     expect(wrapper.text()).toBe('🍥1.2345')
@@ -30,12 +30,12 @@ describe('BalanceAmount', () => {
     window.__APP_CONFIG__ = {
       ...originalConfig,
       balance_unit_symbol: '🍥',
-      balance_icon_svg: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /></svg>'
+      balance_icon_svg: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /></svg>',
     }
 
     const wrapper = mount(BalanceAmount, {
       props: { amount: 2.5, fractionDigits: 2 },
-      global: { plugins: [createPinia()] }
+      global: { plugins: [createPinia()] },
     })
 
     expect(wrapper.text()).toBe('2.50')

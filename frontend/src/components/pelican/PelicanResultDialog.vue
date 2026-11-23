@@ -13,39 +13,82 @@
       {{ t('pelicanTests.sampleLoadFailed') }}
       <button type="button" class="ml-2 underline" @click="refresh">{{ t('common.retry') }}</button>
     </SettingsNotice>
-    <div v-if="sample" :class="galleryArtwork ? 'flex h-[90dvh] min-h-0 flex-col gap-3 overflow-y-auto' : 'space-y-4'">
+    <div
+      v-if="sample"
+      :class="
+        galleryArtwork ? 'flex h-[90dvh] min-h-0 flex-col gap-3 overflow-y-auto' : 'space-y-4'
+      "
+    >
       <div class="flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-dark-300">
         <PelicanStatus :status="missingArtwork ? 'inconclusive' : sample.status" :probe="isProbe" />
-        <span>{{ overriddenQuestionName(sample) || t(`pelicanTests.kind.${sample.question_kind}`) }}</span>
-        <span v-if="!isProbe">{{ t('pelicanTests.reasoningEffort') }} {{ t(effortLabel(sample.reasoning_effort)) }}</span>
+        <span>{{
+          overriddenQuestionName(sample) || t(`pelicanTests.kind.${sample.question_kind}`)
+        }}</span>
+        <span v-if="!isProbe"
+          >{{ t('pelicanTests.reasoningEffort') }}
+          {{ t(effortLabel(sample.reasoning_effort)) }}</span
+        >
         <time :datetime="sample.tested_at">{{ formatDateTime(sample.tested_at) }}</time>
         <span class="tabular-nums">{{ t('pelicanTests.latency', { ms: sample.latency_ms }) }}</span>
         <span v-if="review && (sample.provider_name || sample.provider_id)">
-          {{ t('pelicanTests.usedProvider', { name: sample.provider_name || '#' + sample.provider_id }) }}
+          {{
+            t('pelicanTests.usedProvider', {
+              name: sample.provider_name || '#' + sample.provider_id,
+            })
+          }}
         </span>
       </div>
       <SettingsNotice v-if="reason">{{ reason }}</SettingsNotice>
-      <SettingsNotice v-if="sample.schedule_action">{{ t(`pelicanTests.candySuspension.${sample.schedule_action}`) }}</SettingsNotice>
+      <SettingsNotice v-if="sample.schedule_action">{{
+        t(`pelicanTests.candySuspension.${sample.schedule_action}`)
+      }}</SettingsNotice>
 
       <PelicanSamplePrompt v-if="!galleryArtwork" :sample="sample" />
       <section :class="{ 'flex min-h-[35dvh] flex-1 flex-col': galleryArtwork }">
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-sm font-semibold text-gray-900 dark:text-dark-50">
-            {{ t(isProbe ? 'pelicanTests.probe.observation' : isPelicanArtwork(sample.question_kind) ? 'pelicanTests.artwork' : 'pelicanTests.answer') }}
+            {{
+              t(
+                isProbe
+                  ? 'pelicanTests.probe.observation'
+                  : isPelicanArtwork(sample.question_kind)
+                    ? 'pelicanTests.artwork'
+                    : 'pelicanTests.answer',
+              )
+            }}
           </h3>
           <div
-            v-if="artwork && !imageFailed" v-segmented class="segmented"
-            role="group" :aria-label="t('pelicanTests.showcase.previewSizing')"
+            v-if="artwork && !imageFailed"
+            v-segmented
+            class="segmented"
+            role="group"
+            :aria-label="t('pelicanTests.showcase.previewSizing')"
           >
             <button
-              v-for="mode in previewModes" :key="mode" type="button" class="segmented-item px-3 py-1.5 text-sm"
-              :class="{ 'segmented-item-active': previewMode === mode }" :aria-pressed="previewMode === mode"
-              :data-testid="`showcase-preview-${mode}`" @click="previewMode = mode"
-            >{{ t(mode === 'fit' ? 'pelicanTests.showcase.fitArtwork' : 'pelicanTests.showcase.actualSize') }}</button>
+              v-for="mode in previewModes"
+              :key="mode"
+              type="button"
+              class="segmented-item px-3 py-1.5 text-sm"
+              :class="{ 'segmented-item-active': previewMode === mode }"
+              :aria-pressed="previewMode === mode"
+              :data-testid="`showcase-preview-${mode}`"
+              @click="previewMode = mode"
+              >{{
+                t(
+                  mode === 'fit'
+                    ? 'pelicanTests.showcase.fitArtwork'
+                    : 'pelicanTests.showcase.actualSize',
+                )
+              }}</button
+            >
           </div>
         </div>
         <PelicanArtworkPreview
-          v-if="artwork && !imageFailed" :key="sample.id" :artwork="artwork" :mode="previewMode" interactive
+          v-if="artwork && !imageFailed"
+          :key="sample.id"
+          :artwork="artwork"
+          :mode="previewMode"
+          interactive
           :alt="t('pelicanTests.artworkAlt', { model: sample.model_id })"
           class="rounded-surface border border-gray-200 dark:border-dark-700"
           :class="galleryArtwork ? 'min-h-0 flex-1' : 'h-[60dvh]'"
@@ -54,45 +97,85 @@
         <p
           v-else-if="!isPelicanArtwork(sample.question_kind) && sample.answer"
           class="whitespace-pre-wrap break-words rounded-surface bg-gray-50 p-4 font-mono text-sm dark:bg-dark-800"
-        >{{ sample.answer }}</p>
-        <p v-else class="text-sm text-gray-500 dark:text-dark-400">{{ t(isProbe ? 'pelicanTests.probe.noObservation' : 'pelicanTests.noAnswer') }}</p>
+          >{{ sample.answer }}</p
+        >
+        <p v-else class="text-sm text-gray-500 dark:text-dark-400">{{
+          t(isProbe ? 'pelicanTests.probe.noObservation' : 'pelicanTests.noAnswer')
+        }}</p>
       </section>
       <PelicanSamplePrompt v-if="galleryArtwork" :sample="sample" collapsible />
-      <section v-if="isPelicanArtwork(sample.question_kind) && sample.raw_answer" class="shrink-0 space-y-2">
+      <section
+        v-if="isPelicanArtwork(sample.question_kind) && sample.raw_answer"
+        class="shrink-0 space-y-2"
+      >
         <div class="flex flex-wrap gap-2">
           <button
-            type="button" class="btn btn-secondary btn-sm" data-testid="pelican-show-source"
-            :aria-expanded="showSource" @click="showSource = !showSource"
-          >{{ t(showSource ? 'pelicanTests.hideSource' : 'pelicanTests.showSource') }}</button>
+            type="button"
+            class="btn btn-secondary btn-sm"
+            data-testid="pelican-show-source"
+            :aria-expanded="showSource"
+            @click="showSource = !showSource"
+            >{{ t(showSource ? 'pelicanTests.hideSource' : 'pelicanTests.showSource') }}</button
+          >
           <a
-            :href="sourceDownload" :download="`pelican-${sample.id}.html`"
-            class="btn btn-secondary btn-sm" data-testid="pelican-download-source"
-          >{{ t('pelicanTests.downloadSource') }}</a>
+            :href="sourceDownload"
+            :download="`pelican-${sample.id}.html`"
+            class="btn btn-secondary btn-sm"
+            data-testid="pelican-download-source"
+            >{{ t('pelicanTests.downloadSource') }}</a
+          >
         </div>
         <pre
-          v-if="showSource" data-testid="pelican-original-source"
+          v-if="showSource"
+          data-testid="pelican-original-source"
           class="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-surface bg-gray-50 p-4 font-mono text-sm text-gray-700 dark:bg-dark-800 dark:text-dark-200"
-        >{{ sample.raw_answer }}</pre>
+          >{{ sample.raw_answer }}</pre>
       </section>
-      <SettingsNotice v-if="reviewFailed" tone="error">{{ t('pelicanTests.reviewFailed') }}</SettingsNotice>
+      <SettingsNotice v-if="reviewFailed" tone="error">{{
+        t('pelicanTests.reviewFailed')
+      }}</SettingsNotice>
     </div>
 
     <template #footer>
       <div class="flex flex-wrap justify-end gap-2">
         <button
-          v-if="review && sample?.recheck_run_id" type="button" class="btn btn-primary" data-testid="open-recheck"
+          v-if="review && sample?.recheck_run_id"
+          type="button"
+          class="btn btn-primary"
+          data-testid="open-recheck"
           @click="emit('recheck', sample.recheck_run_id)"
-        >{{ t('pelicanTests.candySuspension.openRecheck') }}</button>
-        <button type="button" class="btn btn-secondary" :disabled="!!reviewing" @click="close">{{ t('common.close') }}</button>
-        <template v-if="review && sample && artwork && isPelicanArtwork(sample.question_kind) && sample.status === 'pending_review'">
+          >{{ t('pelicanTests.candySuspension.openRecheck') }}</button
+        >
+        <button type="button" class="btn btn-secondary" :disabled="!!reviewing" @click="close">{{
+          t('common.close')
+        }}</button>
+        <template
+          v-if="
+            review &&
+            sample &&
+            artwork &&
+            isPelicanArtwork(sample.question_kind) &&
+            sample.status === 'pending_review'
+          "
+        >
           <button
-            type="button" class="btn btn-secondary" data-testid="review-suspected"
-            :disabled="!!reviewing || loading" @click="submitReview('suspected')"
-          >{{ t(reviewing === 'suspected' ? 'common.saving' : 'pelicanTests.markSuspected') }}</button>
+            type="button"
+            class="btn btn-secondary"
+            data-testid="review-suspected"
+            :disabled="!!reviewing || loading"
+            @click="submitReview('suspected')"
+            >{{
+              t(reviewing === 'suspected' ? 'common.saving' : 'pelicanTests.markSuspected')
+            }}</button
+          >
           <button
-            type="button" class="btn btn-primary" data-testid="review-passed"
-            :disabled="!!reviewing || loading" @click="submitReview('passed')"
-          >{{ t(reviewing === 'passed' ? 'common.saving' : 'pelicanTests.markPassed') }}</button>
+            type="button"
+            class="btn btn-primary"
+            data-testid="review-passed"
+            :disabled="!!reviewing || loading"
+            @click="submitReview('passed')"
+            >{{ t(reviewing === 'passed' ? 'common.saving' : 'pelicanTests.markPassed') }}</button
+          >
         </template>
       </div>
     </template>
@@ -122,49 +205,91 @@ const props = defineProps<{
   loadResult: (id: number, signal: AbortSignal) => Promise<AdminPelicanResultDetail>
   review?: (id: number, status: PelicanReviewStatus) => Promise<void>
 }>()
-const emit = defineEmits<{ close: []; recheck: [runId: number]; reviewed: [id: number, status: PelicanReviewStatus] }>()
+const emit = defineEmits<{
+  close: []
+  recheck: [runId: number]
+  reviewed: [id: number, status: PelicanReviewStatus]
+}>()
 const { t } = useI18n()
 // 用户打开的作品可能已移入历史记录，按样本编号读取管理员给出的结论。
-const { data: sample, loading, failed, refresh } = usePelicanResource(
+const {
+  data: sample,
+  loading,
+  failed,
+  refresh,
+} = usePelicanResource(
   () => props.resultId,
   props.loadResult,
-  result => !props.review && result.status === 'pending_review' ? PELICAN_SLOW_POLL_MS : undefined,
+  (result) =>
+    !props.review && result.status === 'pending_review' ? PELICAN_SLOW_POLL_MS : undefined,
 )
 const reviewing = ref<PelicanReviewStatus | null>(null)
 const reviewFailed = ref(false)
 const imageFailed = ref(false)
 const showSource = ref(false)
 const previewModes = ['fit', 'actual'] as const
-const previewMode = ref<typeof previewModes[number]>('fit')
+const previewMode = ref<(typeof previewModes)[number]>('fit')
 const isProbe = computed(() => sample.value?.question_kind === 'state_probe')
 
 const probeReasons = new Set([
-  'state_changed', 'account_error', 'rate_limited', 'model_unsupported', 'network_error', 'stream_error',
-  'no_ticket', 'timeout', 'output_limit', 'invalid_state', 'incomplete', 'upstream_error', 'no_provider',
+  'state_changed',
+  'account_error',
+  'rate_limited',
+  'model_unsupported',
+  'network_error',
+  'stream_error',
+  'no_ticket',
+  'timeout',
+  'output_limit',
+  'invalid_state',
+  'incomplete',
+  'upstream_error',
+  'no_provider',
 ])
 const knownReasons = new Set([
-  'no_provider', 'upstream_error', 'incomplete', 'empty_output', 'output_limit', 'invalid_artwork', 'answer_mismatch', 'unsupported_effort',
-  'candy_exhausted', 'candy_busy', 'model_changed', 'rate_limited',
+  'no_provider',
+  'upstream_error',
+  'incomplete',
+  'empty_output',
+  'output_limit',
+  'invalid_artwork',
+  'answer_mismatch',
+  'unsupported_effort',
+  'candy_exhausted',
+  'candy_busy',
+  'model_changed',
+  'rate_limited',
 ])
 const reason = computed(() => {
   if (missingArtwork.value) return t('pelicanTests.reason.incomplete')
   const code = sample.value?.detail_code
-  if (isProbe.value) return code && probeReasons.has(code) ? t(`pelicanTests.probe.reason.${code}`) : ''
+  if (isProbe.value)
+    return code && probeReasons.has(code) ? t(`pelicanTests.probe.reason.${code}`) : ''
   return code && knownReasons.has(code) ? t(`pelicanTests.reason.${code}`) : ''
 })
 
 const artwork = computed(() => sample.value && pelicanArtworkBody(sample.value))
 const galleryArtwork = computed(() => !!artwork.value && !props.review)
-const missingArtwork = computed(() => !!sample.value?.raw_answer && sample.value.status !== 'inconclusive' &&
-  isPelicanArtwork(sample.value.question_kind) && !artwork.value)
-const sourceDownload = computed(() => 'data:text/plain;charset=utf-8,' + encodeURIComponent(sample.value?.raw_answer || ''))
+const missingArtwork = computed(
+  () =>
+    !!sample.value?.raw_answer &&
+    sample.value.status !== 'inconclusive' &&
+    isPelicanArtwork(sample.value.question_kind) &&
+    !artwork.value,
+)
+const sourceDownload = computed(
+  () => 'data:text/plain;charset=utf-8,' + encodeURIComponent(sample.value?.raw_answer || ''),
+)
 
-watch(() => props.resultId, () => {
-  previewMode.value = 'fit'
-  imageFailed.value = false
-  reviewFailed.value = false
-  showSource.value = false
-})
+watch(
+  () => props.resultId,
+  () => {
+    previewMode.value = 'fit'
+    imageFailed.value = false
+    reviewFailed.value = false
+    showSource.value = false
+  },
+)
 
 function close() {
   if (!reviewing.value) emit('close')
@@ -172,7 +297,14 @@ function close() {
 
 async function submitReview(status: PelicanReviewStatus) {
   const current = sample.value
-  if (!props.review || !current || !isPelicanArtwork(current.question_kind) || current.status !== 'pending_review' || reviewing.value) return
+  if (
+    !props.review ||
+    !current ||
+    !isPelicanArtwork(current.question_kind) ||
+    current.status !== 'pending_review' ||
+    reviewing.value
+  )
+    return
   reviewing.value = status
   reviewFailed.value = false
   try {

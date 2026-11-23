@@ -1,11 +1,5 @@
 <template>
-  <SettingRow
-    :id="id"
-    :label="label"
-    :hint="hint"
-    :help="help"
-    :setting="setting"
-  >
+  <SettingRow :id="id" :label="label" :hint="hint" :help="help" :setting="setting">
     <template v-if="$slots.hint" #hint>
       <slot name="hint" />
     </template>

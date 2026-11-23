@@ -5,7 +5,13 @@
     :close-on-escape="!saving"
     @close="close"
   >
-    <form v-if="settings" id="redeem-claim-limit-form" class="space-y-4" novalidate @submit.prevent="save">
+    <form
+      v-if="settings"
+      id="redeem-claim-limit-form"
+      class="space-y-4"
+      novalidate
+      @submit.prevent="save"
+    >
       <SettingToggleRow
         id="redeem-claim-limit-enabled"
         v-model="form.enabled"
@@ -16,7 +22,9 @@
       />
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="min-w-0">
-          <label for="redeem-claim-limit-starts-at" class="input-label">{{ t('admin.redeem.claimLimit.startsAt') }}</label>
+          <label for="redeem-claim-limit-starts-at" class="input-label">{{
+            t('admin.redeem.claimLimit.startsAt')
+          }}</label>
           <input
             id="redeem-claim-limit-starts-at"
             v-model="form.startsAt"
@@ -28,7 +36,9 @@
           />
         </div>
         <div class="min-w-0">
-          <label for="redeem-claim-limit-ends-at" class="input-label">{{ t('admin.redeem.claimLimit.endsAt') }}</label>
+          <label for="redeem-claim-limit-ends-at" class="input-label">{{
+            t('admin.redeem.claimLimit.endsAt')
+          }}</label>
           <input
             id="redeem-claim-limit-ends-at"
             v-model="form.endsAt"
@@ -42,7 +52,11 @@
       </div>
       <p class="input-hint">{{ t('admin.redeem.claimLimit.timeZone', { timeZone }) }}</p>
       <SettingsNotice v-if="startsBeforeTracking" tone="info">
-        {{ t('admin.redeem.claimLimit.trackingSince', { time: formatDateTime(new Date(settings.tracking_since * 1000)) }) }}
+        {{
+          t('admin.redeem.claimLimit.trackingSince', {
+            time: formatDateTime(new Date(settings.tracking_since * 1000)),
+          })
+        }}
       </SettingsNotice>
       <SettingsNotice v-if="error" tone="error">{{ error }}</SettingsNotice>
     </form>
@@ -51,7 +65,9 @@
     </p>
     <SettingsNotice v-else tone="error">
       <p>{{ t('admin.redeem.claimLimit.loadFailed') }}</p>
-      <button type="button" class="btn btn-secondary btn-sm" @click="load">{{ t('common.retry') }}</button>
+      <button type="button" class="btn btn-secondary btn-sm" @click="load">{{
+        t('common.retry')
+      }}</button>
     </SettingsNotice>
 
     <template #footer>
@@ -59,7 +75,12 @@
         <button type="button" class="btn btn-secondary" :disabled="saving" @click="close">
           {{ t('common.cancel') }}
         </button>
-        <button type="submit" form="redeem-claim-limit-form" class="btn btn-primary" :disabled="!settings || saving">
+        <button
+          type="submit"
+          form="redeem-claim-limit-form"
+          class="btn btn-primary"
+          :disabled="!settings || saving"
+        >
           {{ saving ? t('common.saving') : t('common.save') }}
         </button>
       </div>
@@ -134,7 +155,11 @@ async function save() {
   error.value = ''
   saving.value = true
   try {
-    await adminAPI.redeem.setClaimLimit({ enabled: form.enabled, starts_at: startsAt, ends_at: endsAt })
+    await adminAPI.redeem.setClaimLimit({
+      enabled: form.enabled,
+      starts_at: startsAt,
+      ends_at: endsAt,
+    })
     if (abort.signal.aborted) return
     appStore.showSuccess(t('admin.redeem.claimLimit.saved'))
     emit('close')

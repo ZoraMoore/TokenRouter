@@ -72,10 +72,14 @@ function openError(id: number) {
   showError.value = true
 }
 
-watch(() => [route.path, route.query.request_id], () => {
-  requestId.value = typeof route.query.request_id === 'string' ? route.query.request_id : ''
-  void load()
-}, { immediate: true })
+watch(
+  () => [route.path, route.query.request_id],
+  () => {
+    requestId.value = typeof route.query.request_id === 'string' ? route.query.request_id : ''
+    void load()
+  },
+  { immediate: true },
+)
 onBeforeUnmount(() => controller?.abort())
 </script>
 
@@ -84,15 +88,32 @@ onBeforeUnmount(() => controller?.abort())
     <div class="space-y-4">
       <!-- 搜索栏 -->
       <div class="flex flex-wrap items-center gap-2">
-        <RequestIdSearch ref="searchInput" v-model="requestId" class="flex-1 sm:w-64 sm:flex-none" @search="search" />
-        <button type="button" class="btn btn-primary" :disabled="loading" @click="searchInput?.apply()">
+        <RequestIdSearch
+          ref="searchInput"
+          v-model="requestId"
+          class="flex-1 sm:w-64 sm:flex-none"
+          @search="search"
+        />
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="loading"
+          @click="searchInput?.apply()"
+        >
           {{ t('common.search') }}
         </button>
       </div>
 
       <!-- 加载中：按详情卡片的结构占位 -->
-      <div v-if="loading" class="card overflow-hidden" aria-busy="true" :aria-label="t('common.loading')">
-        <div class="flex items-center gap-2 border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+      <div
+        v-if="loading"
+        class="card overflow-hidden"
+        aria-busy="true"
+        :aria-label="t('common.loading')"
+      >
+        <div
+          class="flex items-center gap-2 border-b border-gray-100 px-6 py-4 dark:border-dark-700"
+        >
           <Skeleton width="4rem" height="1.25rem" />
           <Skeleton width="16rem" height="1.25rem" />
         </div>
@@ -114,7 +135,9 @@ onBeforeUnmount(() => controller?.abort())
             <Icon name="exclamationTriangle" class="empty-state-icon h-10 w-10" />
           </template>
           <template #action>
-            <button type="button" class="btn btn-secondary" @click="load">{{ t('common.retry') }}</button>
+            <button type="button" class="btn btn-secondary" @click="load">{{
+              t('common.retry')
+            }}</button>
           </template>
         </EmptyState>
       </div>

@@ -59,18 +59,31 @@ export async function list(): Promise<TLSFingerprintRouter[]> {
   return data
 }
 
-export async function create(payload: CreateTLSFingerprintRouterRequest): Promise<TLSFingerprintRouter> {
-  const { data } = await apiClient.post<TLSFingerprintRouter>('/admin/tls-fingerprint-routers', payload)
+export async function create(
+  payload: CreateTLSFingerprintRouterRequest,
+): Promise<TLSFingerprintRouter> {
+  const { data } = await apiClient.post<TLSFingerprintRouter>(
+    '/admin/tls-fingerprint-routers',
+    payload,
+  )
   return data
 }
 
-export async function update(id: number, payload: UpdateTLSFingerprintRouterRequest): Promise<TLSFingerprintRouter> {
-  const { data } = await apiClient.put<TLSFingerprintRouter>(`/admin/tls-fingerprint-routers/${id}`, payload)
+export async function update(
+  id: number,
+  payload: UpdateTLSFingerprintRouterRequest,
+): Promise<TLSFingerprintRouter> {
+  const { data } = await apiClient.put<TLSFingerprintRouter>(
+    `/admin/tls-fingerprint-routers/${id}`,
+    payload,
+  )
   return data
 }
 
 export async function deleteRouter(id: number): Promise<{ message: string }> {
-  const { data } = await apiClient.delete<{ message: string }>(`/admin/tls-fingerprint-routers/${id}`)
+  const { data } = await apiClient.delete<{ message: string }>(
+    `/admin/tls-fingerprint-routers/${id}`,
+  )
   return data
 }
 
@@ -78,7 +91,7 @@ export const tlsFingerprintRouterAPI = {
   list,
   create,
   update,
-  delete: deleteRouter
+  delete: deleteRouter,
 }
 
 export default tlsFingerprintRouterAPI

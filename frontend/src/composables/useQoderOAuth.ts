@@ -44,7 +44,7 @@ export function useQoderOAuth() {
 
   const generateAuthUrl = async (
     proxyId: number | null | undefined,
-    site: QoderSite = 'global'
+    site: QoderSite = 'global',
   ): Promise<boolean> => {
     const generation = beginRequest()
     loading.value = true
@@ -97,7 +97,7 @@ export function useQoderOAuth() {
     try {
       const payload: Record<string, unknown> = {
         session_id: params.sessionId,
-        state: params.state
+        state: params.state,
       }
       const code = params.code?.trim()
       const callbackUrl = params.callbackUrl?.trim()
@@ -139,7 +139,7 @@ export function useQoderOAuth() {
     try {
       const payload: Record<string, unknown> = {
         session_id: params.sessionId,
-        state: params.state
+        state: params.state,
       }
 
       const result = await adminAPI.qoder.poll(payload as any)
@@ -175,7 +175,7 @@ export function useQoderOAuth() {
     site: tokenInfo.site,
     refresh_mode: tokenInfo.refresh_mode,
     expires_at: tokenInfo.expires_at,
-    extra: tokenInfo.extra
+    extra: tokenInfo.extra,
   })
 
   return {
@@ -191,6 +191,6 @@ export function useQoderOAuth() {
     generateAuthUrl,
     exchangeAuthCode,
     pollAuthorization,
-    buildCredentials
+    buildCredentials,
   }
 }

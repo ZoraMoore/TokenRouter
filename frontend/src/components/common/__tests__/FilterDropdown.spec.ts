@@ -23,7 +23,13 @@ const openAt = async (left: number, columns: 1 | 2 | 3) => {
     props: { activeCount: 0, columns },
     global: { stubs },
   })
-  vi.spyOn(wrapper.element, 'getBoundingClientRect').mockReturnValue({ left, right: left + 36, top: 0, bottom: 36, width: 36 } as DOMRect)
+  vi.spyOn(wrapper.element, 'getBoundingClientRect').mockReturnValue({
+    left,
+    right: left + 36,
+    top: 0,
+    bottom: 36,
+    width: 36,
+  } as DOMRect)
   await wrapper.get('button').trigger('click')
   return wrapper.get('.filter-panel')
 }
@@ -50,7 +56,9 @@ describe('FilterDropdown', () => {
   it('按 columns 切换栅格列数', async () => {
     window.innerWidth = BREAKPOINT_LG
     const panel = await openAt(100, 3)
-    expect(panel.get('.filter-panel-body').classes()).toEqual(expect.arrayContaining(['lg:grid-cols-3']))
+    expect(panel.get('.filter-panel-body').classes()).toEqual(
+      expect.arrayContaining(['lg:grid-cols-3']),
+    )
   })
 
   it('没有生效条件时禁用重置，有条件时触发 reset', async () => {
@@ -72,8 +80,14 @@ describe('FilterDropdown', () => {
         const status = ref('')
         const keyword = ref('gpt')
         const range = ref('6h')
-        const options = [{ value: '', label: '全部' }, { value: 'openai', label: 'OpenAI' }]
-        const rangeOptions = [{ value: '1h', label: '1 小时' }, { value: '6h', label: '6 小时' }]
+        const options = [
+          { value: '', label: '全部' },
+          { value: 'openai', label: 'OpenAI' },
+        ]
+        const rangeOptions = [
+          { value: '1h', label: '1 小时' },
+          { value: '6h', label: '6 小时' },
+        ]
         return { brand, status, keyword, range, options, rangeOptions }
       },
       template: `

@@ -18,14 +18,17 @@ import { useDebounceFn } from '@vueuse/core'
 import { SEARCH_DEBOUNCE_MS } from '@/constants/ui'
 import Icon from '@/components/icons/Icon.vue'
 
-const props = withDefaults(defineProps<{
-  modelValue: string
-  placeholder?: string
-  debounceMs?: number
-}>(), {
-  placeholder: 'Search...',
-  debounceMs: SEARCH_DEBOUNCE_MS
-})
+const props = withDefaults(
+  defineProps<{
+    modelValue: string
+    placeholder?: string
+    debounceMs?: number
+  }>(),
+  {
+    placeholder: 'Search...',
+    debounceMs: SEARCH_DEBOUNCE_MS,
+  },
+)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void

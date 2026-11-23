@@ -62,8 +62,9 @@ describe('validateModelMappingRows', () => {
 
   it('允许单独的末尾通配符', () => {
     expect(validateModelMappingRows([{ from: '*', to: 'x' }], KEY_REDIRECT_RULES)).toEqual([{}])
-    expect(validateModelMappingRows([{ from: 'gpt-**', to: 'x' }], KEY_REDIRECT_RULES)[0].from)
-      .toBe('sourceWildcardInvalid')
+    expect(
+      validateModelMappingRows([{ from: 'gpt-**', to: 'x' }], KEY_REDIRECT_RULES)[0].from,
+    ).toBe('sourceWildcardInvalid')
   })
 
   it('仅通配符规则可以同时报告来源和目标', () => {
@@ -76,8 +77,9 @@ describe('validateModelMappingRows', () => {
 
 describe('firstModelMappingIssue', () => {
   it('按行序返回第一个问题并优先报告来源', () => {
-    expect(firstModelMappingIssue([{}, { to: 'selfMapping', from: 'duplicateSource' }]))
-      .toBe('duplicateSource')
+    expect(firstModelMappingIssue([{}, { to: 'selfMapping', from: 'duplicateSource' }])).toBe(
+      'duplicateSource',
+    )
     expect(firstModelMappingIssue([{}, {}])).toBeNull()
   })
 })

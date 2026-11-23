@@ -12,26 +12,67 @@ vi.mock('vue-i18n', () => import('../../../node_modules/vue-i18n/dist/vue-i18n.m
 
 const base = '/admin/scheduled-tasks'
 const plan = {
-  id: 4, name: '授权巡检', kind: 'relogin', scope: 'all', group_ids: [], provider_ids: [],
-  model: '', cron_expression: '*/15 * * * *', enabled: false,
+  id: 4,
+  name: '授权巡检',
+  kind: 'relogin',
+  scope: 'all',
+  group_ids: [],
+  provider_ids: [],
+  model: '',
+  cron_expression: '*/15 * * * *',
+  enabled: false,
 }
 const run = {
-  id: 27, plan_id: 4, status: 'running', trigger: 'manual', scheduled_at: '2026-11-21T00:00:00Z',
-  total: 3, completed: 1, running: 1, remaining: 1,
+  id: 27,
+  plan_id: 4,
+  status: 'running',
+  trigger: 'manual',
+  scheduled_at: '2026-11-21T00:00:00Z',
+  total: 3,
+  completed: 1,
+  running: 1,
+  remaining: 1,
 }
 
 function mountView() {
   return mount(ScheduledTasksView, {
     global: {
-      plugins: [createI18n({
-        legacy: false, locale: 'zh', messages: { zh: { pelicanTests, scheduledTasks, common: {
-          save: '保存', cancel: '取消', close: '关闭', retry: '重试', edit: '编辑', preview: '预览',
-          refresh: '刷新', search: '搜索', processing: '处理中', selectedCount: '已选 {count} 项',
-        } } }, missingWarn: false, fallbackWarn: false,
-      })],
+      plugins: [
+        createI18n({
+          legacy: false,
+          locale: 'zh',
+          messages: {
+            zh: {
+              pelicanTests,
+              scheduledTasks,
+              common: {
+                save: '保存',
+                cancel: '取消',
+                close: '关闭',
+                retry: '重试',
+                edit: '编辑',
+                preview: '预览',
+                refresh: '刷新',
+                search: '搜索',
+                processing: '处理中',
+                selectedCount: '已选 {count} 项',
+              },
+            },
+          },
+          missingWarn: false,
+          fallbackWarn: false,
+        }),
+      ],
       stubs: {
-        AppLayout: { template: '<main><slot name="page-heading-meta"/><slot name="page-heading-actions"/><slot/></main>' },
-        BaseDialog: { props: ['show', 'title'], template: '<section v-if="show" role="dialog"><h2>{{ title }}</h2><slot/><slot name="footer"/></section>' },
+        AppLayout: {
+          template:
+            '<main><slot name="page-heading-meta"/><slot name="page-heading-actions"/><slot/></main>',
+        },
+        BaseDialog: {
+          props: ['show', 'title'],
+          template:
+            '<section v-if="show" role="dialog"><h2>{{ title }}</h2><slot/><slot name="footer"/></section>',
+        },
         Icon: true,
         Select: {
           props: ['modelValue', 'options', 'id', 'disabled'],
@@ -40,7 +81,8 @@ function mountView() {
         },
         Pagination: {
           props: ['page'],
-          template: '<button data-testid="next-provider-page" @click="$emit(\'update:page\', page + 1)">Next</button>',
+          template:
+            '<button data-testid="next-provider-page" @click="$emit(\'update:page\', page + 1)">Next</button>',
         },
       },
     },
@@ -70,11 +112,19 @@ describe('智能运维定时任务', () => {
       throw new Error(path)
     })
     http.post.mockImplementation(async (path: string, draft: object) => {
-      if (path === `${base}/preview`) return { data: {
-        total: 2,
-        eligible: 2,
-        items: [101, 202].map(id => ({ provider_id: id, provider_name: `账号 ${id}`, model: 'gpt-6-astra', actual_model: 'gpt-6-astra-upstream' })),
-      } }
+      if (path === `${base}/preview`)
+        return {
+          data: {
+            total: 2,
+            eligible: 2,
+            items: [101, 202].map((id) => ({
+              provider_id: id,
+              provider_name: `账号 ${id}`,
+              model: 'gpt-6-astra',
+              actual_model: 'gpt-6-astra-upstream',
+            })),
+          },
+        }
       if (path === `${base}/plans`) return { data: { ...draft, id: 12 } }
       throw new Error(path)
     })
@@ -100,8 +150,14 @@ describe('智能运维定时任务', () => {
 
     await view.get('#scheduled-plan-form').trigger('submit')
     expect(http.post.mock.calls.find(([path]) => path === `${base}/plans`)?.[1]).toEqual({
-      name: '每日测智', kind: 'iq', scope: 'providers', provider_ids: [101, 202], group_ids: [],
-      model: 'gpt-6-astra', cron_expression: '0 */6 * * *', enabled: false,
+      name: '每日测智',
+      kind: 'iq',
+      scope: 'providers',
+      provider_ids: [101, 202],
+      group_ids: [],
+      model: 'gpt-6-astra',
+      cron_expression: '0 */6 * * *',
+      enabled: false,
     })
     await flushPromises()
   })
@@ -112,18 +168,60 @@ describe('智能运维定时任务', () => {
     http.get.mockImplementation(async (path: string) => {
       if (path === `${base}/plans`) return { data: { items: [plan], timezone: 'Asia/Shanghai' } }
       if (path === `${base}/plans/4/runs`) return { data: { items: [run] } }
-      if (path === `${base}/runs/27` && finished) return { data: {
-        ...run, status: 'finished', completed: 3, running: 0, remaining: 0, items: [
-          { provider_id: 1, provider_name: '账号 A', state: 'finished', outcome: 'auth_recovered' },
-          { provider_id: 2, provider_name: '账号 B', state: 'finished', outcome: 'relogin_succeeded', replacement_id: 20 },
-          { provider_id: 3, provider_name: '账号 C', state: 'finished', outcome: 'needs_action', detail: 'replacement_401' },
-        ],
-      } }
-      if (path === `${base}/runs/27`) return { data: { ...run, items: [
-        { provider_id: 1, provider_name: '账号 A', state: 'finished', outcome: 'auth_recovered' },
-        { provider_id: 2, provider_name: '账号 B', state: 'queued', stage: 'relogin', operation_id: 'rev-27' },
-        { provider_id: 3, provider_name: '账号 C', state: 'queued' },
-      ] } }
+      if (path === `${base}/runs/27` && finished)
+        return {
+          data: {
+            ...run,
+            status: 'finished',
+            completed: 3,
+            running: 0,
+            remaining: 0,
+            items: [
+              {
+                provider_id: 1,
+                provider_name: '账号 A',
+                state: 'finished',
+                outcome: 'auth_recovered',
+              },
+              {
+                provider_id: 2,
+                provider_name: '账号 B',
+                state: 'finished',
+                outcome: 'relogin_succeeded',
+                replacement_id: 20,
+              },
+              {
+                provider_id: 3,
+                provider_name: '账号 C',
+                state: 'finished',
+                outcome: 'needs_action',
+                detail: 'replacement_401',
+              },
+            ],
+          },
+        }
+      if (path === `${base}/runs/27`)
+        return {
+          data: {
+            ...run,
+            items: [
+              {
+                provider_id: 1,
+                provider_name: '账号 A',
+                state: 'finished',
+                outcome: 'auth_recovered',
+              },
+              {
+                provider_id: 2,
+                provider_name: '账号 B',
+                state: 'queued',
+                stage: 'relogin',
+                operation_id: 'rev-27',
+              },
+              { provider_id: 3, provider_name: '账号 C', state: 'queued' },
+            ],
+          },
+        }
       throw new Error(path)
     })
     http.post.mockResolvedValue({ data: { run_id: 27 } })
@@ -155,15 +253,42 @@ describe('智能运维定时任务', () => {
   })
 
   it('在运行详情中分别显示探针和糖果复测的 HTTP 状态', async () => {
-    const iqPlan = { ...plan, kind: 'iq', name: '逐账号测智', last_run_id: 27, last_run_status: 'finished' }
-    const finished = { ...run, status: 'finished', total: 1, completed: 1, running: 0, remaining: 0 }
+    const iqPlan = {
+      ...plan,
+      kind: 'iq',
+      name: '逐账号测智',
+      last_run_id: 27,
+      last_run_status: 'finished',
+    }
+    const finished = {
+      ...run,
+      status: 'finished',
+      total: 1,
+      completed: 1,
+      running: 0,
+      remaining: 0,
+    }
     http.get.mockImplementation(async (path: string) => {
       if (path === `${base}/plans`) return { data: { items: [iqPlan], timezone: 'Asia/Shanghai' } }
       if (path === `${base}/plans/4/runs`) return { data: { items: [finished] } }
-      if (path === `${base}/runs/27`) return { data: { ...finished, items: [{
-        provider_id: 8, provider_name: '待复测账号', state: 'finished', stage: 'candy', outcome: 'suspended',
-        answer: '18', http_status: 200, probe: { verdict: 'degraded', mint_status: 200, continue_status: 200 },
-      }] } }
+      if (path === `${base}/runs/27`)
+        return {
+          data: {
+            ...finished,
+            items: [
+              {
+                provider_id: 8,
+                provider_name: '待复测账号',
+                state: 'finished',
+                stage: 'candy',
+                outcome: 'suspended',
+                answer: '18',
+                http_status: 200,
+                probe: { verdict: 'degraded', mint_status: 200, continue_status: 200 },
+              },
+            ],
+          },
+        }
       throw new Error(path)
     })
     const view = mountView()

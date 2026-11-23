@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { formatRequestTimingForExport, formatTimingMs, timingBreakdown, timingValue } from './requestTiming'
+import {
+  formatRequestTimingForExport,
+  formatTimingMs,
+  timingBreakdown,
+  timingValue,
+} from './requestTiming'
 
 // requestTiming.test.ts covers the shared timing rules behind the usage tooltip,
 // request lookup and export. It checks that zero stays measurable, historical
@@ -18,11 +23,20 @@ describe('request timing breakdown', () => {
   it('selects duration and event rows from the recorded fields', () => {
     expect(timingBreakdown({ provider_slot_acquired_ms: 118235 }).durations).toEqual([])
     expect(timingBreakdown({ user_slot_wait_ms: 0 }).durations.map((row) => row.key)).toEqual([
-      'request_body_read_ms', 'preprocess_ms', 'user_slot_wait_ms', 'provider_slot_wait_ms',
+      'request_body_read_ms',
+      'preprocess_ms',
+      'user_slot_wait_ms',
+      'provider_slot_wait_ms',
     ])
-    expect(timingBreakdown({ user_slot_wait_ms: 0, retry_provider_slot_wait_ms: 0 }).retryWait).toBeNull()
-    expect(timingBreakdown({ user_slot_wait_ms: 0, retry_provider_slot_wait_ms: 9 }).retryWait?.value).toBe(9)
-    expect(timingBreakdown({ user_slot_wait_ms: 0, retry_provider_slot_wait_ms: 9 }).durations).toHaveLength(4)
+    expect(
+      timingBreakdown({ user_slot_wait_ms: 0, retry_provider_slot_wait_ms: 0 }).retryWait,
+    ).toBeNull()
+    expect(
+      timingBreakdown({ user_slot_wait_ms: 0, retry_provider_slot_wait_ms: 9 }).retryWait?.value,
+    ).toBe(9)
+    expect(
+      timingBreakdown({ user_slot_wait_ms: 0, retry_provider_slot_wait_ms: 9 }).durations,
+    ).toHaveLength(4)
     expect(timingBreakdown({ upstream_stream: false }, false).events).toHaveLength(7)
     expect(timingBreakdown({ timing_stream: 1 }, false).events).toHaveLength(13)
     expect(timingBreakdown({}).events).toHaveLength(13)
@@ -32,7 +46,13 @@ describe('request timing breakdown', () => {
 
   // The four durations add up to the slot offset; a gap leaves the total unknown.
   it('sums complete admission durations to the slot offset', () => {
-    const timing = { request_body_read_ms: 12, preprocess_ms: 4, user_slot_wait_ms: 0, provider_slot_wait_ms: 104, provider_slot_acquired_ms: 120 }
+    const timing = {
+      request_body_read_ms: 12,
+      preprocess_ms: 4,
+      user_slot_wait_ms: 0,
+      provider_slot_wait_ms: 104,
+      provider_slot_acquired_ms: 120,
+    }
     expect(timingBreakdown(timing).admissionTotal).toBe(timing.provider_slot_acquired_ms)
     expect(timingBreakdown({ user_slot_wait_ms: 0 }).admissionTotal).toBeNull()
     expect(timingBreakdown({}).admissionTotal).toBeNull()
@@ -48,7 +68,9 @@ describe('request timing breakdown', () => {
 
   // Export keeps raw field names so spreadsheets can tell durations from offsets.
   it('exports available raw metrics without inventing durations', () => {
-    expect(formatRequestTimingForExport({ user_slot_wait_ms: 0, provider_slot_acquired_ms: 118235 })).toBe('user_slot_wait_ms=0ms; provider_slot_acquired_ms=118235ms')
+    expect(
+      formatRequestTimingForExport({ user_slot_wait_ms: 0, provider_slot_acquired_ms: 118235 }),
+    ).toBe('user_slot_wait_ms=0ms; provider_slot_acquired_ms=118235ms')
     expect(formatRequestTimingForExport()).toBe('')
   })
 })

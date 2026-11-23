@@ -19,6 +19,7 @@ const { t } = useI18n()
 
 const label = computed(() => t(`admin.groups.platforms.${props.platform}`, props.platform))
 const badgeClass = computed(
-  () => `inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${resolveProviderBrand(props.platform).badgeClass}`
+  () =>
+    `inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${resolveProviderBrand(props.platform).badgeClass}`,
 )
 </script>

@@ -26,7 +26,7 @@
                     ? 'bg-primary-500 text-white'
                     : currentStep === index
                       ? 'bg-primary-500 text-white ring-4 ring-primary-100 dark:ring-primary-900'
-                      : 'bg-gray-200 text-gray-500 dark:bg-dark-700 dark:text-dark-400'
+                      : 'bg-gray-200 text-gray-500 dark:bg-dark-700 dark:text-dark-400',
                 ]"
               >
                 <Icon
@@ -92,13 +92,15 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-between rounded-surface border border-gray-200 p-3 dark:border-dark-700">
+          <div
+            class="flex items-center justify-between rounded-surface border border-gray-200 p-3 dark:border-dark-700"
+          >
             <div>
               <p class="text-sm font-medium text-gray-900 dark:text-white">
-                {{ t("setup.redis.enableTls") }}
+                {{ t('setup.redis.enableTls') }}
               </p>
               <p class="text-xs text-gray-500 dark:text-dark-400">
-                {{ t("setup.redis.enableTlsHint") }}
+                {{ t('setup.redis.enableTlsHint') }}
               </p>
             </div>
             <Toggle v-model="formData.redis.enable_tls" />
@@ -143,7 +145,7 @@
                   { value: 'disable', label: t('setup.database.ssl.disable') },
                   { value: 'require', label: t('setup.database.ssl.require') },
                   { value: 'verify-ca', label: t('setup.database.ssl.verifyCa') },
-                  { value: 'verify-full', label: t('setup.database.ssl.verifyFull') }
+                  { value: 'verify-full', label: t('setup.database.ssl.verifyFull') },
                 ]"
               />
             </div>
@@ -241,13 +243,15 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-between rounded-surface border border-gray-200 p-3 dark:border-dark-700">
+          <div
+            class="flex items-center justify-between rounded-surface border border-gray-200 p-3 dark:border-dark-700"
+          >
             <div>
               <p class="text-sm font-medium text-gray-900 dark:text-white">
-                {{ t("setup.redis.enableTls") }}
+                {{ t('setup.redis.enableTls') }}
               </p>
               <p class="text-xs text-gray-500 dark:text-dark-400">
-                {{ t("setup.redis.enableTlsHint") }}
+                {{ t('setup.redis.enableTlsHint') }}
               </p>
             </div>
             <Toggle v-model="formData.redis.enable_tls" />
@@ -408,11 +412,7 @@
                 {{ t('setup.status.completed') }}
               </p>
               <p class="mt-1 text-sm text-green-600 dark:text-green-500">
-                {{
-                  serviceReady
-                    ? t('setup.status.redirecting')
-                    : t('setup.status.restarting')
-                }}
+                {{ serviceReady ? t('setup.status.redirecting') : t('setup.status.restarting') }}
               </p>
             </div>
           </div>
@@ -425,7 +425,13 @@
             @click="currentStep--"
             class="btn btn-secondary"
           >
-            <Icon name="chevronLeft" size="sm" class="mr-2" :stroke-width="2" :animate-on-hover="false" />
+            <Icon
+              name="chevronLeft"
+              size="sm"
+              class="mr-2"
+              :stroke-width="2"
+              :animate-on-hover="false"
+            />
             {{ t('common.back') }}
           </button>
           <div v-else></div>
@@ -437,7 +443,13 @@
             class="btn btn-primary"
           >
             {{ t('common.next') }}
-            <Icon name="chevronRight" size="sm" class="ml-2" :stroke-width="2" :animate-on-hover="false" />
+            <Icon
+              name="chevronRight"
+              size="sm"
+              class="ml-2"
+              :stroke-width="2"
+              :animate-on-hover="false"
+            />
           </button>
 
           <button
@@ -466,7 +478,6 @@ import { vContentReveal } from '@/directives/contentReveal'
 import { useRoute as useMotionRoute } from 'vue-router'
 const motionRoute = useMotionRoute()
 
-
 import { ref, reactive, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { testDatabase, testRedis, install, type InstallRequest } from '@/api/setup'
@@ -481,7 +492,7 @@ const steps = computed(() => [
   { id: 'database', title: t('setup.database.title') },
   { id: 'redis', title: t('setup.redis.title') },
   { id: 'admin', title: t('setup.admin.title') },
-  { id: 'complete', title: t('setup.ready.title') }
+  { id: 'complete', title: t('setup.ready.title') },
 ])
 
 const currentStep = ref(0)
@@ -514,7 +525,7 @@ const formData = reactive<InstallRequest>({
     user: 'postgres',
     password: '',
     dbname: 'tokenrouter',
-    sslmode: 'disable'
+    sslmode: 'disable',
   },
   redis: {
     host: 'localhost',
@@ -522,17 +533,17 @@ const formData = reactive<InstallRequest>({
     username: '',
     password: '',
     db: 0,
-    enable_tls: false
+    enable_tls: false,
   },
   admin: {
     email: '',
-    password: ''
+    password: '',
   },
   server: {
     host: '0.0.0.0',
     port: getCurrentPort(), // Use current port from browser
-    mode: 'release'
-  }
+    mode: 'release',
+  },
 })
 
 const canProceed = computed(() => {
@@ -561,9 +572,15 @@ async function testDatabaseConnection() {
     await testDatabase(formData.database)
     dbConnected.value = true
   } catch (error: unknown) {
-    const err = error as { response?: { data?: { detail?: string; message?: string } }; message?: string }
+    const err = error as {
+      response?: { data?: { detail?: string; message?: string } }
+      message?: string
+    }
     errorMessage.value =
-      err.response?.data?.detail || err.response?.data?.message || err.message || 'Connection failed'
+      err.response?.data?.detail ||
+      err.response?.data?.message ||
+      err.message ||
+      'Connection failed'
   } finally {
     testingDb.value = false
   }
@@ -578,9 +595,15 @@ async function testRedisConnection() {
     await testRedis(formData.redis)
     redisConnected.value = true
   } catch (error: unknown) {
-    const err = error as { response?: { data?: { detail?: string; message?: string } }; message?: string }
+    const err = error as {
+      response?: { data?: { detail?: string; message?: string } }
+      message?: string
+    }
     errorMessage.value =
-      err.response?.data?.detail || err.response?.data?.message || err.message || 'Connection failed'
+      err.response?.data?.detail ||
+      err.response?.data?.message ||
+      err.message ||
+      'Connection failed'
   } finally {
     testingRedis.value = false
   }
@@ -603,9 +626,15 @@ async function performInstall() {
     // Start polling for service restart
     waitForServiceRestart()
   } catch (error: unknown) {
-    const err = error as { response?: { data?: { detail?: string; message?: string } }; message?: string }
+    const err = error as {
+      response?: { data?: { detail?: string; message?: string } }
+      message?: string
+    }
     errorMessage.value =
-      err.response?.data?.detail || err.response?.data?.message || err.message || 'Installation failed'
+      err.response?.data?.detail ||
+      err.response?.data?.message ||
+      err.message ||
+      'Installation failed'
   } finally {
     installing.value = false
   }
@@ -625,7 +654,7 @@ async function waitForServiceRestart() {
       // Service might return 404 or connection refused while restarting
       const response = await fetch(buildGatewayUrl('/setup/status'), {
         method: 'GET',
-        cache: 'no-store'
+        cache: 'no-store',
       })
 
       if (response.ok) {

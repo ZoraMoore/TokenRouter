@@ -1,7 +1,12 @@
 export default {
   title: 'IQ test',
   modeLabel: 'Test mode',
-  modes: { question: 'Question test', probe: 'State probe', quality: 'Quality check', modeltrace: 'ModelTrace fingerprint' },
+  modes: {
+    question: 'Question test',
+    probe: 'State probe',
+    quality: 'Quality check',
+    modeltrace: 'ModelTrace fingerprint',
+  },
   model: 'Requested model',
   modelHint: 'Choose a model from this account or enter a model ID.',
   useModel: 'Use model',
@@ -11,14 +16,19 @@ export default {
   defaultPrompt: 'Leave empty to use a built-in question',
   optionalReference: 'Optional. Leave empty to review the answer yourself.',
   defaultReference: 'Leave empty to use the built-in answer',
-  qualityHint: 'Run reasoning questions on this account and check each response against its reference answer.',
+  qualityHint:
+    'Run reasoning questions on this account and check each response against its reference answer.',
   probe: {
     hint: 'The probe observes the protocol state across two requests on this account. To assess a possible drop in answer quality, review the responses in the quality check.',
-    unsupported: 'The probe needs a primary OpenAI account with standard OAuth credentials and Responses enabled.',
-    textOnly: 'Choose a text generation model. This model or its mapped target does not support the probe.',
+    unsupported:
+      'The probe needs a primary OpenAI account with standard OAuth credentials and Responses enabled.',
+    textOnly:
+      'Choose a text generation model. This model or its mapped target does not support the probe.',
     modelHint: 'Choose or enter a model ID. Leave empty to use {model}.',
-    modelFormat: 'Enter a model ID of up to 255 characters. Start with an ASCII letter or digit. Periods, underscores, colons, slashes and hyphens are allowed. URLs are invalid.',
-    longScheduleModel: 'You can run this probe manually. Scheduled plans support model IDs of up to 128 characters.',
+    modelFormat:
+      'Enter a model ID of up to 255 characters. Start with an ASCII letter or digit. Periods, underscores, colons, slashes and hyphens are allowed. URLs are invalid.',
+    longScheduleModel:
+      'You can run this probe manually. Scheduled plans support model IDs of up to 128 characters.',
     start: 'Run probe',
     running: 'Checking protocol state',
     busy: 'A probe is running on this account. Try again later.',
@@ -43,8 +53,10 @@ export default {
     failureLabel: 'Failure reason',
     unknownFailure: 'The probe could not finish. The cause is unknown.',
   },
-  traceHint: 'ModelTrace compares three sets of number choices with a reference bank. Reasoning effort, upstream prompts and model versions can affect the match.',
-  traceUnsupported: 'Fingerprinting supports primary OpenAI and Anthropic accounts with an API key or standard OAuth credentials. Anthropic also supports setup tokens.',
+  traceHint:
+    'ModelTrace compares three sets of number choices with a reference bank. Reasoning effort, upstream prompts and model versions can affect the match.',
+  traceUnsupported:
+    'Fingerprinting supports primary OpenAI and Anthropic accounts with an API key or standard OAuth credentials. Anthropic also supports setup tokens.',
   traceTextOnly: 'Choose a text generation model for fingerprint sampling.',
   traceProtocol: 'This account has no text generation protocol enabled for fingerprint sampling.',
   downloadAnswer: 'Download answer',
@@ -64,19 +76,33 @@ export default {
   running: 'Test in progress',
   schedule: 'Scheduled plans',
   sample: 'Sample {index}',
-  slot: { running: 'Waiting for an answer', cancelled: 'Cancelled', failed: 'Request failed', complete: 'Complete' },
+  slot: {
+    running: 'Waiting for an answer',
+    cancelled: 'Cancelled',
+    failed: 'Request failed',
+    complete: 'Complete',
+  },
   actualModel: 'Mapped model {model}',
   questionAndCriteria: 'Question and scoring criteria',
   busy: 'This account has reached its test concurrency limit. Try again later.',
-  rejected: 'This account could not run the selected configuration. Check the model and reasoning effort.',
+  rejected:
+    'This account could not run the selected configuration. Check the model and reasoning effort.',
   unsupported: 'This account or model does not support the selected test.',
   timeout: 'The account timed out while answering. Try again later.',
   unavailable: 'This account is unavailable or the session has expired.',
   failed: 'The request did not finish. Try again.',
-  qualityVerdict: { passed: 'All answers matched', mismatch: 'Answers differed', inconclusive: 'Inconclusive' },
+  qualityVerdict: {
+    passed: 'All answers matched',
+    mismatch: 'Answers differed',
+    inconclusive: 'Inconclusive',
+  },
   qualityScore: '{passed} of {total} answers matched',
   traceConclusion: 'Fingerprint match',
-  traceStatus: { complete: 'Sampling complete', partial: 'Partial samples', insufficient: 'Insufficient samples' },
+  traceStatus: {
+    complete: 'Sampling complete',
+    partial: 'Partial samples',
+    insufficient: 'Insufficient samples',
+  },
   traceUsed: 'The match used {count} responses.',
   traceFamilies: 'Model family probabilities',
   traceTooFew: 'This sample has too few numbers for a match.',

@@ -4,7 +4,7 @@ const GENERIC_UPSTREAM_MESSAGES = new Set([
   'upstream request failed',
   'upstream request failed after retries',
   'upstream gateway error',
-  'upstream service temporarily unavailable'
+  'upstream service temporarily unavailable',
 ])
 
 type ParsedGatewayError = {
@@ -39,14 +39,17 @@ function isGenericGatewayUpstreamError(raw: string): boolean {
 }
 
 export function resolveUpstreamPayload(
-  detail: Pick<OpsErrorDetail, 'upstream_error_detail' | 'upstream_errors' | 'upstream_error_message'> | null | undefined
+  detail:
+    | Pick<OpsErrorDetail, 'upstream_error_detail' | 'upstream_errors' | 'upstream_error_message'>
+    | null
+    | undefined,
 ): string {
   if (!detail) return ''
 
   const candidates = [
     detail.upstream_error_detail,
     detail.upstream_errors,
-    detail.upstream_error_message
+    detail.upstream_error_message,
   ]
 
   for (const candidate of candidates) {
@@ -66,7 +69,7 @@ export function resolveUpstreamPayload(
 
 export function resolvePrimaryResponseBody(
   detail: OpsErrorDetail | null,
-  errorType?: 'request' | 'upstream'
+  errorType?: 'request' | 'upstream',
 ): string {
   if (!detail) return ''
 

@@ -4,12 +4,24 @@
       <!-- 筛选工具栏与其他列表页保持一致，不使用额外的卡片外框。 -->
       <template #filters>
         <div class="flex flex-wrap items-center gap-2">
-          <Select v-model="currentFilter" :options="statusFilters" class="w-36" @change="fetchOrders" />
+          <Select
+            v-model="currentFilter"
+            :options="statusFilters"
+            class="w-36"
+            @change="fetchOrders"
+          />
           <div class="flex flex-1 items-center justify-end gap-2">
-            <button @click="fetchOrders" :disabled="loading" class="btn btn-secondary shrink-0 btn-icon" :title="t('common.refresh')">
+            <button
+              @click="fetchOrders"
+              :disabled="loading"
+              class="btn btn-secondary shrink-0 btn-icon"
+              :title="t('common.refresh')"
+            >
               <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
             </button>
-            <button class="btn btn-primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
+            <button class="btn btn-primary" @click="router.push('/purchase')">{{
+              t('payment.result.backToRecharge')
+            }}</button>
           </div>
         </div>
       </template>
@@ -25,15 +37,27 @@
               >
                 {{ t('payment.orders.viewDetail') }}
               </router-link>
-              <button v-if="row.status === 'PENDING'" @click="handleCancel(row.id)" class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-yellow-600 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-900/20">
+              <button
+                v-if="row.status === 'PENDING'"
+                @click="handleCancel(row.id)"
+                class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-yellow-600 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-900/20"
+              >
                 <Icon name="x" size="sm" />
                 <span>{{ t('payment.orders.cancel') }}</span>
               </button>
-              <button v-if="canRequestRefund(row)" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20">
+              <button
+                v-if="canRequestRefund(row)"
+                @click="openRefundDialog(row)"
+                class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20"
+              >
                 <Icon name="dollar" size="sm" />
                 <span>{{ t('payment.orders.requestRefund') }}</span>
               </button>
-              <button v-if="canOpenInvoice(row)" @click="openInvoice(row)" class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-500 dark:hover:bg-primary-500/8">
+              <button
+                v-if="canOpenInvoice(row)"
+                @click="openInvoice(row)"
+                class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-500 dark:hover:bg-primary-500/8"
+              >
                 <Icon name="document" size="sm" />
                 <span>{{ t('payment.orders.invoice') }}</span>
               </button>
@@ -55,18 +79,31 @@
     </TablePageLayout>
 
     <!-- 取消订单确认框 -->
-    <BaseDialog :show="!!cancelTargetId" :title="t('payment.orders.cancel')" width="narrow" @close="cancelTargetId = null">
+    <BaseDialog
+      :show="!!cancelTargetId"
+      :title="t('payment.orders.cancel')"
+      width="narrow"
+      @close="cancelTargetId = null"
+    >
       <p class="text-sm text-gray-600 dark:text-gray-300">{{ t('payment.confirmCancel') }}</p>
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button class="btn btn-secondary" @click="cancelTargetId = null">{{ t('common.cancel') }}</button>
-          <button class="btn btn-danger" :disabled="actionLoading" @click="confirmCancel">{{ actionLoading ? t('common.processing') : t('payment.orders.cancel') }}</button>
+          <button class="btn btn-secondary" @click="cancelTargetId = null">{{
+            t('common.cancel')
+          }}</button>
+          <button class="btn btn-danger" :disabled="actionLoading" @click="confirmCancel">{{
+            actionLoading ? t('common.processing') : t('payment.orders.cancel')
+          }}</button>
         </div>
       </template>
     </BaseDialog>
 
     <!-- 退款申请框 -->
-    <BaseDialog :show="!!refundTarget" :title="t('payment.orders.requestRefund')" @close="refundTarget = null">
+    <BaseDialog
+      :show="!!refundTarget"
+      :title="t('payment.orders.requestRefund')"
+      @close="refundTarget = null"
+    >
       <div v-if="refundTarget" class="space-y-4">
         <div class="rounded-surface bg-gray-50 p-4 dark:bg-dark-800">
           <div class="flex justify-between text-sm">
@@ -75,18 +112,34 @@
           </div>
           <div class="mt-2 flex justify-between text-sm">
             <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.amount') }}</span>
-            <span class="text-gray-900 dark:text-white">{{ formatOrderAmount(refundTarget.amount, refundTarget) }}</span>
+            <span class="text-gray-900 dark:text-white">{{
+              formatOrderAmount(refundTarget.amount, refundTarget)
+            }}</span>
           </div>
         </div>
         <div>
           <label class="input-label">{{ t('payment.refundReason') }}</label>
-          <textarea v-model="refundReason" rows="3" class="input mt-1 w-full" :placeholder="t('payment.refundReasonPlaceholder')" />
+          <textarea
+            v-model="refundReason"
+            rows="3"
+            class="input mt-1 w-full"
+            :placeholder="t('payment.refundReasonPlaceholder')"
+          />
         </div>
       </div>
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button class="btn btn-secondary" @click="refundTarget = null">{{ t('common.cancel') }}</button>
-          <button class="btn btn-primary" :disabled="actionLoading || !refundReason.trim()" @click="confirmRefund">{{ actionLoading ? t('common.processing') : t('payment.orders.requestRefund') }}</button>
+          <button class="btn btn-secondary" @click="refundTarget = null">{{
+            t('common.cancel')
+          }}</button>
+          <button
+            class="btn btn-primary"
+            :disabled="actionLoading || !refundReason.trim()"
+            @click="confirmRefund"
+            >{{
+              actionLoading ? t('common.processing') : t('payment.orders.requestRefund')
+            }}</button
+          >
         </div>
       </template>
     </BaseDialog>
@@ -153,10 +206,19 @@ async function fetchOrders() {
   }
 }
 
-function handlePageChange(page: number) { pagination.page = page; fetchOrders() }
-function handlePageSizeChange(size: number) { pagination.page_size = size; pagination.page = 1; fetchOrders() }
+function handlePageChange(page: number) {
+  pagination.page = page
+  fetchOrders()
+}
+function handlePageSizeChange(size: number) {
+  pagination.page_size = size
+  pagination.page = 1
+  fetchOrders()
+}
 
-function handleCancel(orderId: number) { cancelTargetId.value = orderId }
+function handleCancel(orderId: number) {
+  cancelTargetId.value = orderId
+}
 
 async function confirmCancel() {
   if (!cancelTargetId.value) return
@@ -173,10 +235,15 @@ async function confirmCancel() {
   }
 }
 
-function openRefundDialog(order: PaymentOrder) { refundTarget.value = order; refundReason.value = '' }
+function openRefundDialog(order: PaymentOrder) {
+  refundTarget.value = order
+  refundReason.value = ''
+}
 
 function formatOrderAmount(amount: number, order: PaymentOrder): string {
-  return order.order_type === 'balance' ? formatBalanceAmount(amount, { fractionDigits: 2 }) : formatGatewayAmount(amount, order.currency)
+  return order.order_type === 'balance'
+    ? formatBalanceAmount(amount, { fractionDigits: 2 })
+    : formatGatewayAmount(amount, order.currency)
 }
 
 function formatGatewayAmount(amount: number, currency?: string | null): string {
@@ -207,7 +274,9 @@ function canRequestRefund(order: PaymentOrder): boolean {
 
 function canOpenInvoice(order: PaymentOrder): boolean {
   if ((order.payment_type || '').trim() !== 'stripe') return false
-  return ['PAID', 'RECHARGING', 'COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(order.status)
+  return ['PAID', 'RECHARGING', 'COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(
+    order.status,
+  )
 }
 
 async function openInvoice(order: PaymentOrder) {
@@ -232,8 +301,13 @@ async function loadRefundEligibility() {
   try {
     const res = await paymentAPI.getRefundEligibleProviders()
     refundEligibleProviders.value = new Set(res.data.provider_instance_ids || [])
-  } catch { /* ignore — default to hiding refund button */ }
+  } catch {
+    /* ignore — default to hiding refund button */
+  }
 }
 
-onMounted(() => { fetchOrders(); loadRefundEligibility() })
+onMounted(() => {
+  fetchOrders()
+  loadRefundEligibility()
+})
 </script>

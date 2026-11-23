@@ -13,7 +13,7 @@ function isFiniteNumber(value: unknown): value is number {
 
 export function calculateTokenUnitPrice(
   cost: number | null | undefined,
-  tokens: number | null | undefined
+  tokens: number | null | undefined,
 ): number | null {
   if (!isFiniteNumber(cost) || !isFiniteNumber(tokens) || tokens <= 0) {
     return null
@@ -24,7 +24,7 @@ export function calculateTokenUnitPrice(
 
 export function calculateTokenPricePerMillion(
   cost: number | null | undefined,
-  tokens: number | null | undefined
+  tokens: number | null | undefined,
 ): number | null {
   const unitPrice = calculateTokenUnitPrice(cost, tokens)
   if (unitPrice == null) {
@@ -37,7 +37,7 @@ export function calculateTokenPricePerMillion(
 export function formatTokenPricePerMillion(
   cost: number | null | undefined,
   tokens: number | null | undefined,
-  options: TokenPriceFormatOptions = {}
+  options: TokenPriceFormatOptions = {},
 ): string {
   const pricePerMillion = calculateTokenPricePerMillion(cost, tokens)
   if (pricePerMillion == null) {

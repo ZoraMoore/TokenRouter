@@ -75,40 +75,61 @@ const TWO_DECIMAL_MULTIPLIER = /^\d+(?:\.\d{1,2})?$/
 export function isValidTimePricingMultiplier(value: number | string): boolean {
   const multiplier = String(value)
   const numericValue = Number(multiplier)
-  return TWO_DECIMAL_MULTIPLIER.test(multiplier) &&
-    Number.isFinite(numericValue) && numericValue >= 0.01
+  return (
+    TWO_DECIMAL_MULTIPLIER.test(multiplier) && Number.isFinite(numericValue) && numericValue >= 0.01
+  )
 }
 
 export const COMMON_TIMEZONES = [
-  'UTC', 'Asia/Shanghai', 'Asia/Tokyo', 'Asia/Seoul', 'Asia/Singapore', 'Asia/Kolkata',
-  'Australia/Sydney', 'Europe/London', 'Europe/Paris', 'Europe/Berlin',
-  'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
-  'America/Toronto', 'America/Sao_Paulo', 'Pacific/Auckland', 'Pacific/Honolulu',
+  'UTC',
+  'Asia/Shanghai',
+  'Asia/Tokyo',
+  'Asia/Seoul',
+  'Asia/Singapore',
+  'Asia/Kolkata',
+  'Australia/Sydney',
+  'Europe/London',
+  'Europe/Paris',
+  'Europe/Berlin',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'America/Toronto',
+  'America/Sao_Paulo',
+  'Pacific/Auckland',
+  'Pacific/Honolulu',
 ]
 
 export function createDefaultTimePricingForm(): TimePricingFormEntry {
   return { timezone: DEFAULT_TIME_PRICING_TIMEZONE, weekdays_only: false, periods: [] }
 }
 
-export function apiTimePricingToForm(value: TimePricingConfig | null | undefined): TimePricingFormEntry {
+export function apiTimePricingToForm(
+  value: TimePricingConfig | null | undefined,
+): TimePricingFormEntry {
   if (!value) return createDefaultTimePricingForm()
   return {
     timezone: value.timezone || DEFAULT_TIME_PRICING_TIMEZONE,
     weekdays_only: value.weekdays_only === true,
-    periods: (value.periods || []).map(period => ({
-      start_time: LEGACY_CLOCK_TIME.test(period.start_time) ? `${period.start_time}:00` : period.start_time,
+    periods: (value.periods || []).map((period) => ({
+      start_time: LEGACY_CLOCK_TIME.test(period.start_time)
+        ? `${period.start_time}:00`
+        : period.start_time,
       end_time: LEGACY_CLOCK_TIME.test(period.end_time) ? `${period.end_time}:00` : period.end_time,
       multiplier: Number(period.multiplier).toFixed(2),
     })),
   }
 }
 
-export function formTimePricingToAPI(value: TimePricingFormEntry | null | undefined): TimePricingConfig | null {
+export function formTimePricingToAPI(
+  value: TimePricingFormEntry | null | undefined,
+): TimePricingConfig | null {
   if (!value?.periods?.length) return null
   return {
     timezone: typeof value.timezone === 'string' ? value.timezone.trim() : '',
     weekdays_only: value.weekdays_only === true,
-    periods: value.periods.map(period => ({
+    periods: value.periods.map((period) => ({
       start_time: period.start_time,
       end_time: period.end_time,
       multiplier: Number(period.multiplier),
@@ -137,7 +158,7 @@ export function validateTimePricing(value: TimePricingFormEntry, t: TranslateFn)
     return timePricingValidationMessage(t, 'timezone')
   }
 
-  const periods: { start: number, end: number }[] = []
+  const periods: { start: number; end: number }[] = []
   for (const period of value.periods) {
     if (!CLOCK_TIME.test(period.start_time) || !CLOCK_TIME.test(period.end_time)) {
       return timePricingValidationMessage(t, 'format')
@@ -168,7 +189,9 @@ export function formatTimezoneOffset(timezone: string, at = new Date()): string 
     const part = new Intl.DateTimeFormat('en-US', {
       timeZone: timezone,
       timeZoneName: 'shortOffset',
-    }).formatToParts(at).find(item => item.type === 'timeZoneName')?.value
+    })
+      .formatToParts(at)
+      .find((item) => item.type === 'timeZoneName')?.value
     if (!part || part === 'GMT') return 'UTC+00:00'
     const match = /^GMT([+-])(\d{1,2})(?::(\d{2}))?$/.exec(part)
     if (!match) return ''
@@ -213,38 +236,48 @@ function hasConfiguredPrice(val: number | string | null | undefined): boolean {
 
 /** 判断当前计费模式是否至少配置了一项实际参与计费的价格。 */
 export function hasExplicitPricing(entry: PricingFormEntry): boolean {
-  if (entry.billing_mode === 'per_request' || entry.billing_mode === 'image' || entry.billing_mode === 'video') {
-    return hasConfiguredPrice(entry.per_request_price) ||
-      entry.intervals.some(iv => hasConfiguredPrice(iv.per_request_price))
+  if (
+    entry.billing_mode === 'per_request' ||
+    entry.billing_mode === 'image' ||
+    entry.billing_mode === 'video'
+  ) {
+    return (
+      hasConfiguredPrice(entry.per_request_price) ||
+      entry.intervals.some((iv) => hasConfiguredPrice(iv.per_request_price))
+    )
   }
 
-  if ([
-    entry.input_price,
-    entry.output_price,
-    entry.cache_write_price,
-    entry.cache_write_1h_price,
-    entry.cache_read_price,
-    entry.image_input_price,
-    entry.image_output_price,
-  ].some(hasConfiguredPrice)) {
+  if (
+    [
+      entry.input_price,
+      entry.output_price,
+      entry.cache_write_price,
+      entry.cache_write_1h_price,
+      entry.cache_read_price,
+      entry.image_input_price,
+      entry.image_output_price,
+    ].some(hasConfiguredPrice)
+  ) {
     return true
   }
 
-  return entry.intervals.some(iv => [
-    iv.input_price,
-    iv.output_price,
-    iv.cache_write_price,
-    iv.cache_write_1h_price,
-    iv.cache_read_price,
-    iv.input_multiplier,
-    iv.output_multiplier,
-    iv.cache_write_multiplier,
-    iv.cache_read_multiplier,
-  ].some(hasConfiguredPrice))
+  return entry.intervals.some((iv) =>
+    [
+      iv.input_price,
+      iv.output_price,
+      iv.cache_write_price,
+      iv.cache_write_1h_price,
+      iv.cache_read_price,
+      iv.input_multiplier,
+      iv.output_multiplier,
+      iv.cache_write_multiplier,
+      iv.cache_read_multiplier,
+    ].some(hasConfiguredPrice),
+  )
 }
 
 export function apiIntervalsToForm(intervals: PricingInterval[]): IntervalFormEntry[] {
-  return (intervals || []).map(iv => ({
+  return (intervals || []).map((iv) => ({
     min_tokens: iv.min_tokens,
     max_tokens: iv.max_tokens,
     tier_label: iv.tier_label || '',
@@ -258,12 +291,12 @@ export function apiIntervalsToForm(intervals: PricingInterval[]): IntervalFormEn
     cache_write_multiplier: iv.cache_write_multiplier,
     cache_read_multiplier: iv.cache_read_multiplier,
     per_request_price: iv.per_request_price,
-    sort_order: iv.sort_order
+    sort_order: iv.sort_order,
   }))
 }
 
 export function formIntervalsToAPI(intervals: IntervalFormEntry[]): PricingInterval[] {
-  return (intervals || []).map(iv => ({
+  return (intervals || []).map((iv) => ({
     min_tokens: iv.min_tokens,
     max_tokens: iv.max_tokens,
     tier_label: iv.tier_label,
@@ -277,7 +310,7 @@ export function formIntervalsToAPI(intervals: IntervalFormEntry[]): PricingInter
     cache_write_multiplier: toNullableNumber(iv.cache_write_multiplier),
     cache_read_multiplier: toNullableNumber(iv.cache_read_multiplier),
     per_request_price: toNullableNumber(iv.per_request_price),
-    sort_order: iv.sort_order
+    sort_order: iv.sort_order,
   }))
 }
 
@@ -285,7 +318,7 @@ export function formIntervalsToAPI(intervals: IntervalFormEntry[]): PricingInter
 
 interface ModelPattern {
   pattern: string
-  prefix: string  // lowercase, 通配符去掉尾部 *
+  prefix: string // lowercase, 通配符去掉尾部 *
   wildcard: boolean
 }
 
@@ -343,7 +376,8 @@ export function validateIntervals(
       if ([...label].length > 50 || /\p{Cc}/u.test(label)) {
         return t('admin.pricing.intervalValidation.invalidVideoResolution')
       }
-      if (seen.has(label)) return t('admin.pricing.intervalValidation.duplicateVideoResolution', { resolution: label })
+      if (seen.has(label))
+        return t('admin.pricing.intervalValidation.duplicateVideoResolution', { resolution: label })
       seen.add(label)
     }
   }
@@ -389,26 +423,18 @@ function intervalPriceLabel(t: TranslateFn, key: string): string {
 function validateSingleInterval(iv: IntervalFormEntry, idx: number, t: TranslateFn): string | null {
   const index = idx + 1
   if (iv.min_tokens < 0) {
-    return intervalValidationMessage(
-      t,
-      'negativeMin',
-      { index, value: iv.min_tokens },
-    )
+    return intervalValidationMessage(t, 'negativeMin', { index, value: iv.min_tokens })
   }
   if (iv.max_tokens != null) {
     if (iv.max_tokens <= 0) {
-      return intervalValidationMessage(
-        t,
-        'maxPositive',
-        { index, value: iv.max_tokens },
-      )
+      return intervalValidationMessage(t, 'maxPositive', { index, value: iv.max_tokens })
     }
     if (iv.max_tokens <= iv.min_tokens) {
-      return intervalValidationMessage(
-        t,
-        'maxGreaterThanMin',
-        { index, max: iv.max_tokens, min: iv.min_tokens },
-      )
+      return intervalValidationMessage(t, 'maxGreaterThanMin', {
+        index,
+        max: iv.max_tokens,
+        min: iv.min_tokens,
+      })
     }
   }
   return validateIntervalPrices(iv, idx, t)
@@ -427,11 +453,7 @@ function validateIntervalPrices(iv: IntervalFormEntry, idx: number, t: Translate
   for (const [key, val] of prices) {
     if (val != null && val !== '' && (!Number.isFinite(Number(val)) || Number(val) < 0)) {
       const field = intervalPriceLabel(t, key)
-      return intervalValidationMessage(
-        t,
-        'negativePrice',
-        { index, field },
-      )
+      return intervalValidationMessage(t, 'negativePrice', { index, field })
     }
   }
   const multipliers: [string, number | string | null][] = [
@@ -455,22 +477,19 @@ function checkIntervalOverlap(sorted: IntervalFormEntry[], t: TranslateFn): stri
   for (let i = 0; i < sorted.length; i++) {
     // 无上限区间必须是最后一个
     if (sorted[i].max_tokens == null && i < sorted.length - 1) {
-      return intervalValidationMessage(
-        t,
-        'unboundedLast',
-        { index: i + 1 },
-      )
+      return intervalValidationMessage(t, 'unboundedLast', { index: i + 1 })
     }
     if (i === 0) continue
     const prev = sorted[i - 1]
     // (min, max] 语义：前一个区间上界 > 当前区间下界则重叠
     if (prev.max_tokens == null || prev.max_tokens > sorted[i].min_tokens) {
       const prevMax = prev.max_tokens == null ? '∞' : String(prev.max_tokens)
-      return intervalValidationMessage(
-        t,
-        'overlap',
-        { previousIndex: i, currentIndex: i + 1, previousMax: prevMax, currentMin: sorted[i].min_tokens },
-      )
+      return intervalValidationMessage(t, 'overlap', {
+        previousIndex: i,
+        currentIndex: i + 1,
+        previousMax: prevMax,
+        currentMin: sorted[i].min_tokens,
+      })
     }
   }
   return null
@@ -479,14 +498,23 @@ function checkIntervalOverlap(sorted: IntervalFormEntry[], t: TranslateFn): stri
 /** 平台对应的模型 tag 样式（背景+文字） */
 export function getPlatformTagClass(platform: string): string {
   switch (platform) {
-    case 'anthropic': return 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
-    case 'openai': return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-    case 'gemini': return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
-    case 'antigravity': return 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-    case 'grok': return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-    case 'kimi': return 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-400'
-    case 'zhipu': return 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400'
-    case 'deepseek': return 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400'
-    default: return 'bg-gray-200/80 text-gray-800 dark:bg-dark-700 dark:text-dark-100'
+    case 'anthropic':
+      return 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
+    case 'openai':
+      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
+    case 'gemini':
+      return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
+    case 'antigravity':
+      return 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
+    case 'grok':
+      return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+    case 'kimi':
+      return 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-400'
+    case 'zhipu':
+      return 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400'
+    case 'deepseek':
+      return 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400'
+    default:
+      return 'bg-gray-200/80 text-gray-800 dark:bg-dark-700 dark:text-dark-100'
   }
 }

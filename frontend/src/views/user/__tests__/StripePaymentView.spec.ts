@@ -108,9 +108,11 @@ describe('StripePaymentView', () => {
     loadStripe.mockReset().mockResolvedValue(stripeInstance)
     stripeElements.create.mockReset().mockReturnValue(stripePaymentElement)
     stripePaymentElement.mount.mockReset()
-    stripePaymentElement.on.mockReset().mockImplementation((event: string, callback: () => void) => {
-      if (event === 'ready') callback()
-    })
+    stripePaymentElement.on
+      .mockReset()
+      .mockImplementation((event: string, callback: () => void) => {
+        if (event === 'ready') callback()
+      })
     stripeInstance.elements.mockReset().mockReturnValue(stripeElements)
     stripeInstance.confirmPayment.mockReset()
     stripeInstance.confirmAlipayPayment.mockReset()
@@ -138,7 +140,11 @@ describe('StripePaymentView', () => {
 
   it('订单读取期间显示骨架，数据就绪后只挂载一次支付表单', async () => {
     let finish!: (value: { data: PaymentOrder }) => void
-    getOrder.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    getOrder.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
     const wrapper = mountView()
     await flushPromises()
 

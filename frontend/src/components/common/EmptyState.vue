@@ -58,7 +58,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   description: '',
-  actionIcon: true
+  actionIcon: true,
 })
 
 const displayTitle = computed(() => props.title || t('common.noData'))

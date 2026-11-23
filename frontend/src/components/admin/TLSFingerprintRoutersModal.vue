@@ -12,7 +12,12 @@
           {{ t('admin.tlsFingerprintRouters.description') }}
         </p>
         <div class="flex items-center gap-2">
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="loadRouters">
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            :disabled="loading"
+            @click="loadRouters"
+          >
             <Icon name="refresh" size="sm" :class="['mr-1', loading ? 'animate-spin' : '']" />
             {{ t('common.refresh') }}
           </button>
@@ -33,8 +38,14 @@
         </template>
       </EmptyState>
 
-      <div v-else class="max-h-96 overflow-auto rounded-control border border-gray-200 dark:border-dark-600">
-        <table :aria-busy="loading" class="min-w-full divide-y divide-gray-200 dark:divide-dark-700">
+      <div
+        v-else
+        class="max-h-96 overflow-auto rounded-control border border-gray-200 dark:border-dark-600"
+      >
+        <table
+          :aria-busy="loading"
+          class="min-w-full divide-y divide-gray-200 dark:divide-dark-700"
+        >
           <thead class="sticky top-0 bg-gray-50 dark:bg-dark-700">
             <tr>
               <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -55,13 +66,25 @@
             </tr>
           </thead>
           <TableSkeletonBody v-if="loading" :columns="5" cell-class="px-3 py-2" />
-          <tbody v-else class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-800">
-            <tr v-for="router in routers" :key="router.id" class="hover:bg-gray-50 dark:hover:bg-dark-700">
+          <tbody
+            v-else
+            class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-800"
+          >
+            <tr
+              v-for="router in routers"
+              :key="router.id"
+              class="hover:bg-gray-50 dark:hover:bg-dark-700"
+            >
               <td class="px-3 py-2">
-                <div class="font-medium text-gray-900 dark:text-white text-sm">{{ router.name }}</div>
+                <div class="font-medium text-gray-900 dark:text-white text-sm">{{
+                  router.name
+                }}</div>
               </td>
               <td class="px-3 py-2">
-                <div v-if="router.description" class="max-w-xs truncate text-sm text-gray-500 dark:text-gray-400">
+                <div
+                  v-if="router.description"
+                  class="max-w-xs truncate text-sm text-gray-500 dark:text-gray-400"
+                >
                   {{ router.description }}
                 </div>
                 <div v-else class="text-xs text-gray-400 dark:text-gray-600">-</div>
@@ -76,7 +99,7 @@
                     'rounded-full px-2 py-0.5 text-xs font-medium',
                     router.enabled
                       ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
-                      : 'bg-gray-200 text-gray-600 dark:bg-dark-600 dark:text-gray-300'
+                      : 'bg-gray-200 text-gray-600 dark:bg-dark-600 dark:text-gray-300',
                   ]"
                   @click="toggleRouter(router)"
                 >
@@ -128,7 +151,11 @@
 
     <BaseDialog
       :show="showCreateModal || showEditModal"
-      :title="showEditModal ? t('admin.tlsFingerprintRouters.editRouter') : t('admin.tlsFingerprintRouters.createRouter')"
+      :title="
+        showEditModal
+          ? t('admin.tlsFingerprintRouters.editRouter')
+          : t('admin.tlsFingerprintRouters.createRouter')
+      "
       width="wide"
       :z-index="60"
       @close="closeFormModal"
@@ -162,72 +189,104 @@
             <input v-model="form.name" type="text" required class="input" />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.tlsFingerprintRouters.form.description') }}</label>
+            <label class="input-label">{{
+              t('admin.tlsFingerprintRouters.form.description')
+            }}</label>
             <input v-model="form.description" type="text" class="input" />
           </div>
         </div>
 
-        <div class="flex items-center justify-between rounded-control border border-gray-200 p-3 dark:border-dark-600">
+        <div
+          class="flex items-center justify-between rounded-control border border-gray-200 p-3 dark:border-dark-600"
+        >
           <div>
-            <label class="input-label mb-0">{{ t('admin.tlsFingerprintRouters.form.enabled') }}</label>
+            <label class="input-label mb-0">{{
+              t('admin.tlsFingerprintRouters.form.enabled')
+            }}</label>
           </div>
           <Toggle v-model="form.enabled" variant="flush" off-tone="soft" />
         </div>
 
         <div class="space-y-3 rounded-control border border-gray-200 p-3 dark:border-dark-600">
           <div>
-            <label class="input-label mb-0">{{ t('admin.tlsFingerprintRouters.form.chatgptOAuthTokenSettings') }}</label>
+            <label class="input-label mb-0">{{
+              t('admin.tlsFingerprintRouters.form.chatgptOAuthTokenSettings')
+            }}</label>
             <p class="input-hint">
               {{ t('admin.tlsFingerprintRouters.form.chatgptOAuthTokenSettingsHint') }}
             </p>
           </div>
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div>
-              <label class="input-label text-xs">{{ t('admin.tlsFingerprintRouters.form.chatgptOAuthTokenUserAgent') }}</label>
+              <label class="input-label text-xs">{{
+                t('admin.tlsFingerprintRouters.form.chatgptOAuthTokenUserAgent')
+              }}</label>
               <input
                 v-model="form.chatgpt_oauth_token_user_agent"
                 type="text"
                 class="input font-mono text-sm"
               />
-              <p class="input-hint">{{ t('admin.tlsFingerprintRouters.form.chatgptOAuthTokenUserAgentHint') }}</p>
+              <p class="input-hint">{{
+                t('admin.tlsFingerprintRouters.form.chatgptOAuthTokenUserAgentHint')
+              }}</p>
             </div>
             <div>
-              <label class="input-label text-xs">{{ t('admin.tlsFingerprintRouters.form.chatgptOAuthTokenProfile') }}</label>
+              <label class="input-label text-xs">{{
+                t('admin.tlsFingerprintRouters.form.chatgptOAuthTokenProfile')
+              }}</label>
               <Select
                 :model-value="form.chatgpt_oauth_token_tls_fingerprint_profile_id"
                 :options="tokenTLSProfileOptions"
-                @change="form.chatgpt_oauth_token_tls_fingerprint_profile_id = normalizeTokenTLSProfileId($event)"
+                @change="
+                  form.chatgpt_oauth_token_tls_fingerprint_profile_id =
+                    normalizeTokenTLSProfileId($event)
+                "
               />
-              <p class="input-hint">{{ t('admin.tlsFingerprintRouters.form.chatgptOAuthTokenProfileHint') }}</p>
+              <p class="input-hint">{{
+                t('admin.tlsFingerprintRouters.form.chatgptOAuthTokenProfileHint')
+              }}</p>
             </div>
           </div>
         </div>
 
         <div class="space-y-3 rounded-control border border-gray-200 p-3 dark:border-dark-600">
           <div>
-            <label class="input-label mb-0">{{ t('admin.tlsFingerprintRouters.form.codexInviteResetSettings') }}</label>
+            <label class="input-label mb-0">{{
+              t('admin.tlsFingerprintRouters.form.codexInviteResetSettings')
+            }}</label>
             <p class="input-hint">
               {{ t('admin.tlsFingerprintRouters.form.codexInviteResetSettingsHint') }}
             </p>
           </div>
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div>
-              <label class="input-label text-xs">{{ t('admin.tlsFingerprintRouters.form.codexInviteResetUserAgent') }}</label>
+              <label class="input-label text-xs">{{
+                t('admin.tlsFingerprintRouters.form.codexInviteResetUserAgent')
+              }}</label>
               <input
                 v-model="form.codex_invite_reset_user_agent"
                 type="text"
                 class="input font-mono text-sm"
               />
-              <p class="input-hint">{{ t('admin.tlsFingerprintRouters.form.codexInviteResetUserAgentHint') }}</p>
+              <p class="input-hint">{{
+                t('admin.tlsFingerprintRouters.form.codexInviteResetUserAgentHint')
+              }}</p>
             </div>
             <div>
-              <label class="input-label text-xs">{{ t('admin.tlsFingerprintRouters.form.codexInviteResetProfile') }}</label>
+              <label class="input-label text-xs">{{
+                t('admin.tlsFingerprintRouters.form.codexInviteResetProfile')
+              }}</label>
               <Select
                 :model-value="form.codex_invite_reset_tls_fingerprint_profile_id"
                 :options="codexInviteResetTLSProfileOptions"
-                @change="form.codex_invite_reset_tls_fingerprint_profile_id = normalizeTokenTLSProfileId($event)"
+                @change="
+                  form.codex_invite_reset_tls_fingerprint_profile_id =
+                    normalizeTokenTLSProfileId($event)
+                "
               />
-              <p class="input-hint">{{ t('admin.tlsFingerprintRouters.form.codexInviteResetProfileHint') }}</p>
+              <p class="input-hint">{{
+                t('admin.tlsFingerprintRouters.form.codexInviteResetProfileHint')
+              }}</p>
             </div>
           </div>
         </div>
@@ -238,7 +297,9 @@
           :add-label="t('admin.tlsFingerprintRouters.form.addRule')"
           :empty-text="t('admin.tlsFingerprintRouters.form.noRules')"
           variant="card"
-          :item-label="(index) => t('admin.tlsFingerprintRouters.form.ruleTitle', { index: index + 1 })"
+          :item-label="
+            (index) => t('admin.tlsFingerprintRouters.form.ruleTitle', { index: index + 1 })
+          "
           reorderable
           @add="addRule"
           @remove="removeRule"
@@ -248,11 +309,15 @@
             <div class="space-y-3">
               <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div>
-                  <label class="input-label text-xs">{{ t('admin.tlsFingerprintRouters.form.ruleName') }}</label>
+                  <label class="input-label text-xs">{{
+                    t('admin.tlsFingerprintRouters.form.ruleName')
+                  }}</label>
                   <input v-model="rule.name" type="text" class="input" />
                 </div>
                 <div>
-                  <label class="input-label text-xs">{{ t('admin.tlsFingerprintRouters.form.profile') }}</label>
+                  <label class="input-label text-xs">{{
+                    t('admin.tlsFingerprintRouters.form.profile')
+                  }}</label>
                   <Select
                     :model-value="rule.tls_fingerprint_profile_id"
                     :options="profileOptions"
@@ -260,7 +325,9 @@
                   />
                 </div>
                 <div>
-                  <label class="input-label text-xs">{{ t('admin.tlsFingerprintRouters.form.matchType') }}</label>
+                  <label class="input-label text-xs">{{
+                    t('admin.tlsFingerprintRouters.form.matchType')
+                  }}</label>
                   <Select
                     :model-value="rule.match_type"
                     :options="matchTypeOptions"
@@ -268,28 +335,61 @@
                   />
                 </div>
                 <div>
-                  <label class="input-label text-xs">{{ t('admin.tlsFingerprintRouters.form.pattern') }}</label>
-                  <input v-model="rule.pattern" type="text" required class="input font-mono text-sm" />
+                  <label class="input-label text-xs">{{
+                    t('admin.tlsFingerprintRouters.form.pattern')
+                  }}</label>
+                  <input
+                    v-model="rule.pattern"
+                    type="text"
+                    required
+                    class="input font-mono text-sm"
+                  />
                 </div>
                 <div>
-                  <label class="input-label text-xs">{{ t('admin.tlsFingerprintRouters.form.upstreamUserAgent') }}</label>
-                  <input v-model="rule.upstream_user_agent" type="text" class="input font-mono text-sm" />
-                  <p class="input-hint">{{ t('admin.tlsFingerprintRouters.form.upstreamUserAgentHint') }}</p>
+                  <label class="input-label text-xs">{{
+                    t('admin.tlsFingerprintRouters.form.upstreamUserAgent')
+                  }}</label>
+                  <input
+                    v-model="rule.upstream_user_agent"
+                    type="text"
+                    class="input font-mono text-sm"
+                  />
+                  <p class="input-hint">{{
+                    t('admin.tlsFingerprintRouters.form.upstreamUserAgentHint')
+                  }}</p>
                 </div>
                 <div>
-                  <label class="input-label text-xs">{{ t('admin.tlsFingerprintRouters.form.upstreamOriginator') }}</label>
-                  <input v-model="rule.upstream_originator" type="text" class="input font-mono text-sm" />
-                  <p class="input-hint">{{ t('admin.tlsFingerprintRouters.form.upstreamOriginatorHint') }}</p>
+                  <label class="input-label text-xs">{{
+                    t('admin.tlsFingerprintRouters.form.upstreamOriginator')
+                  }}</label>
+                  <input
+                    v-model="rule.upstream_originator"
+                    type="text"
+                    class="input font-mono text-sm"
+                  />
+                  <p class="input-hint">{{
+                    t('admin.tlsFingerprintRouters.form.upstreamOriginatorHint')
+                  }}</p>
                 </div>
               </div>
 
-              <div class="flex flex-wrap items-center gap-4 text-sm text-gray-700 dark:text-gray-300">
+              <div
+                class="flex flex-wrap items-center gap-4 text-sm text-gray-700 dark:text-gray-300"
+              >
                 <label class="inline-flex items-center gap-2">
-                  <input v-model="rule.enabled" type="checkbox" class="rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500" />
+                  <input
+                    v-model="rule.enabled"
+                    type="checkbox"
+                    class="rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500"
+                  />
                   <span>{{ t('admin.tlsFingerprintRouters.form.ruleEnabled') }}</span>
                 </label>
                 <label class="inline-flex items-center gap-2">
-                  <input v-model="rule.case_sensitive" type="checkbox" class="rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500" />
+                  <input
+                    v-model="rule.case_sensitive"
+                    type="checkbox"
+                    class="rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500"
+                  />
                   <span>{{ t('admin.tlsFingerprintRouters.form.caseSensitive') }}</span>
                 </label>
               </div>
@@ -303,7 +403,12 @@
           <button type="button" class="btn btn-secondary" @click="closeFormModal">
             {{ t('common.cancel') }}
           </button>
-          <button type="button" class="btn btn-primary" :disabled="submitting" @click="handleSubmit">
+          <button
+            type="button"
+            class="btn btn-primary"
+            :disabled="submitting"
+            @click="handleSubmit"
+          >
             <Icon
               v-if="submitting"
               name="refresh"
@@ -320,7 +425,9 @@
     <ConfirmDialog
       :show="showDeleteDialog"
       :title="t('admin.tlsFingerprintRouters.deleteRouter')"
-      :message="t('admin.tlsFingerprintRouters.deleteConfirmMessage', { name: deletingRouter?.name })"
+      :message="
+        t('admin.tlsFingerprintRouters.deleteConfirmMessage', { name: deletingRouter?.name })
+      "
       :confirm-text="t('common.delete')"
       :cancel-text="t('common.cancel')"
       :danger="true"
@@ -342,7 +449,7 @@ import type { TLSFingerprintProfile } from '@/api/admin/tlsFingerprintProfile'
 import type {
   TLSFingerprintRouter,
   TLSFingerprintRouterMatchType,
-  TLSFingerprintRouterRule
+  TLSFingerprintRouterRule,
 } from '@/api/admin/tlsFingerprintRouter'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -384,7 +491,7 @@ const form = reactive({
   chatgpt_oauth_token_tls_fingerprint_profile_id: null as number | null,
   codex_invite_reset_user_agent: '',
   codex_invite_reset_tls_fingerprint_profile_id: null as number | null,
-  rules: [] as TLSFingerprintRouterRule[]
+  rules: [] as TLSFingerprintRouterRule[],
 })
 
 const profileOptions = computed<SelectOption[]>(() => [
@@ -392,35 +499,39 @@ const profileOptions = computed<SelectOption[]>(() => [
   ...(profiles.value.length > 0
     ? [{ value: -1, label: t('admin.providers.quotaControl.tlsFingerprint.randomProfile') }]
     : []),
-  ...profiles.value.map((profile) => ({ value: profile.id, label: profile.name }))
+  ...profiles.value.map((profile) => ({ value: profile.id, label: profile.name })),
 ])
 
 const tokenTLSProfileOptions = computed<SelectOption[]>(() => [
   { value: null, label: t('admin.tlsFingerprintRouters.form.chatgptOAuthTokenProfileDisabled') },
-  ...profileOptions.value
+  ...profileOptions.value,
 ])
 
 const codexInviteResetTLSProfileOptions = computed<SelectOption[]>(() => [
   { value: null, label: t('admin.tlsFingerprintRouters.form.codexInviteResetProfileDisabled') },
-  ...profileOptions.value
+  ...profileOptions.value,
 ])
 
 const matchTypeOptions = computed<SelectOption[]>(() => [
   { value: 'contains', label: t('admin.tlsFingerprintRouters.matchTypes.contains') },
   { value: 'prefix', label: t('admin.tlsFingerprintRouters.matchTypes.prefix') },
   { value: 'exact', label: t('admin.tlsFingerprintRouters.matchTypes.exact') },
-  { value: 'regex', label: t('admin.tlsFingerprintRouters.matchTypes.regex') }
+  { value: 'regex', label: t('admin.tlsFingerprintRouters.matchTypes.regex') },
 ])
 
-watch(() => props.show, (visible) => {
-  if (visible) {
-    void loadRouters()
-    void loadProfiles()
-  }
-}, { immediate: true })
+watch(
+  () => props.show,
+  (visible) => {
+    if (visible) {
+      void loadRouters()
+      void loadProfiles()
+    }
+  },
+  { immediate: true },
+)
 
 function normalizeRules(rules: TLSFingerprintRouterRule[] | undefined): TLSFingerprintRouterRule[] {
-  return (rules || []).map(rule => ({
+  return (rules || []).map((rule) => ({
     name: rule.name || '',
     enabled: rule.enabled !== false,
     match_type: normalizeMatchType(rule.match_type),
@@ -428,7 +539,7 @@ function normalizeRules(rules: TLSFingerprintRouterRule[] | undefined): TLSFinge
     case_sensitive: rule.case_sensitive === true,
     tls_fingerprint_profile_id: Number(rule.tls_fingerprint_profile_id ?? 0),
     upstream_user_agent: rule.upstream_user_agent?.trim() || '',
-    upstream_originator: rule.upstream_originator?.trim() || ''
+    upstream_originator: rule.upstream_originator?.trim() || '',
   }))
 }
 
@@ -487,11 +598,11 @@ function handleEdit(router: TLSFingerprintRouter) {
   form.enabled = router.enabled
   form.chatgpt_oauth_token_user_agent = router.chatgpt_oauth_token_user_agent?.trim() || ''
   form.chatgpt_oauth_token_tls_fingerprint_profile_id = normalizeTokenTLSProfileId(
-    router.chatgpt_oauth_token_tls_fingerprint_profile_id ?? null
+    router.chatgpt_oauth_token_tls_fingerprint_profile_id ?? null,
   )
   form.codex_invite_reset_user_agent = router.codex_invite_reset_user_agent?.trim() || ''
   form.codex_invite_reset_tls_fingerprint_profile_id = normalizeTokenTLSProfileId(
-    router.codex_invite_reset_tls_fingerprint_profile_id ?? null
+    router.codex_invite_reset_tls_fingerprint_profile_id ?? null,
   )
   form.rules = normalizeRules(router.rules)
   yamlInput.value = ''
@@ -568,7 +679,7 @@ function createEmptyRule(): TLSFingerprintRouterRule {
     case_sensitive: false,
     tls_fingerprint_profile_id: 0,
     upstream_user_agent: '',
-    upstream_originator: ''
+    upstream_originator: '',
   }
 }
 
@@ -599,10 +710,12 @@ async function handleSubmit() {
       description: form.description.trim() || null,
       enabled: form.enabled,
       chatgpt_oauth_token_user_agent: form.chatgpt_oauth_token_user_agent.trim(),
-      chatgpt_oauth_token_tls_fingerprint_profile_id: form.chatgpt_oauth_token_tls_fingerprint_profile_id,
+      chatgpt_oauth_token_tls_fingerprint_profile_id:
+        form.chatgpt_oauth_token_tls_fingerprint_profile_id,
       codex_invite_reset_user_agent: form.codex_invite_reset_user_agent.trim(),
-      codex_invite_reset_tls_fingerprint_profile_id: form.codex_invite_reset_tls_fingerprint_profile_id,
-      rules: normalizeRules(form.rules)
+      codex_invite_reset_tls_fingerprint_profile_id:
+        form.codex_invite_reset_tls_fingerprint_profile_id,
+      rules: normalizeRules(form.rules),
     }
     if (editingRouter.value) {
       await adminAPI.tlsFingerprintRouters.update(editingRouter.value.id, payload)
@@ -704,9 +817,11 @@ function parseYamlInput() {
     description: form.description,
     enabled: form.enabled,
     chatgpt_oauth_token_user_agent: form.chatgpt_oauth_token_user_agent,
-    chatgpt_oauth_token_tls_fingerprint_profile_id: form.chatgpt_oauth_token_tls_fingerprint_profile_id,
+    chatgpt_oauth_token_tls_fingerprint_profile_id:
+      form.chatgpt_oauth_token_tls_fingerprint_profile_id,
     codex_invite_reset_user_agent: form.codex_invite_reset_user_agent,
-    codex_invite_reset_tls_fingerprint_profile_id: form.codex_invite_reset_tls_fingerprint_profile_id
+    codex_invite_reset_tls_fingerprint_profile_id:
+      form.codex_invite_reset_tls_fingerprint_profile_id,
   }
   const lines = text.split('\n')
   let currentRule: TLSFingerprintRouterRule | null = null
@@ -719,7 +834,12 @@ function parseYamlInput() {
     const trimmed = line.trim()
 
     // 跳过空行、注释和根节点名称。
-    if (!trimmed || trimmed.startsWith('#') || trimmed === 'tls_fingerprint_router:' || trimmed === 'router:') {
+    if (
+      !trimmed ||
+      trimmed.startsWith('#') ||
+      trimmed === 'tls_fingerprint_router:' ||
+      trimmed === 'router:'
+    ) {
       continue
     }
 
@@ -764,9 +884,11 @@ function parseYamlInput() {
     form.description = draft.description
     form.enabled = draft.enabled
     form.chatgpt_oauth_token_user_agent = draft.chatgpt_oauth_token_user_agent
-    form.chatgpt_oauth_token_tls_fingerprint_profile_id = draft.chatgpt_oauth_token_tls_fingerprint_profile_id
+    form.chatgpt_oauth_token_tls_fingerprint_profile_id =
+      draft.chatgpt_oauth_token_tls_fingerprint_profile_id
     form.codex_invite_reset_user_agent = draft.codex_invite_reset_user_agent
-    form.codex_invite_reset_tls_fingerprint_profile_id = draft.codex_invite_reset_tls_fingerprint_profile_id
+    form.codex_invite_reset_tls_fingerprint_profile_id =
+      draft.codex_invite_reset_tls_fingerprint_profile_id
     form.rules = normalizeRules(nextRules)
     appStore.showSuccess(t('admin.tlsFingerprintRouters.form.yamlParsed'))
   } else {
@@ -800,7 +922,7 @@ function buildRouterYaml(router: TLSFingerprintRouter): string {
     `  chatgpt_oauth_token_tls_fingerprint_profile_id: ${formatYamlNullableNumber(router.chatgpt_oauth_token_tls_fingerprint_profile_id)}`,
     `  codex_invite_reset_user_agent: ${formatYamlString(router.codex_invite_reset_user_agent || '')}`,
     `  codex_invite_reset_tls_fingerprint_profile_id: ${formatYamlNullableNumber(router.codex_invite_reset_tls_fingerprint_profile_id)}`,
-    '  rules:'
+    '  rules:',
   ]
 
   for (const rule of normalizeRules(router.rules)) {
@@ -812,7 +934,7 @@ function buildRouterYaml(router: TLSFingerprintRouter): string {
       `      case_sensitive: ${rule.case_sensitive ? 'true' : 'false'}`,
       `      tls_fingerprint_profile_id: ${rule.tls_fingerprint_profile_id}`,
       `      upstream_user_agent: ${formatYamlString(rule.upstream_user_agent || '')}`,
-      `      upstream_originator: ${formatYamlString(rule.upstream_originator || '')}`
+      `      upstream_originator: ${formatYamlString(rule.upstream_originator || '')}`,
     )
   }
 

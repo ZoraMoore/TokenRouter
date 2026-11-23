@@ -15,7 +15,7 @@ const {
   getAllProxies,
   getAllGroups,
   showError,
-  showSuccess
+  showSuccess,
 } = vi.hoisted(() => ({
   listProviders: vi.fn(),
   listWithEtag: vi.fn(),
@@ -26,7 +26,7 @@ const {
   getAllProxies: vi.fn(),
   getAllGroups: vi.fn(),
   showError: vi.fn(),
-  showSuccess: vi.fn()
+  showSuccess: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -41,11 +41,11 @@ vi.mock('@/api/admin', () => ({
       delete: vi.fn(),
       batchClearError: vi.fn(),
       batchRefresh: vi.fn(),
-      toggleSchedulable: vi.fn()
+      toggleSchedulable: vi.fn(),
     },
     proxies: { getAll: getAllProxies },
-    groups: { getOptions: getAllGroups }
-  }
+    groups: { getOptions: getAllGroups },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
@@ -53,15 +53,15 @@ vi.mock('@/stores/app', () => ({
     showError,
     showSuccess,
     showInfo: vi.fn(),
-    showWarning: vi.fn()
-  })
+    showWarning: vi.fn(),
+  }),
 }))
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
     token: 'test-token',
-    user: { id: 42 }
-  })
+    user: { id: 42 },
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -69,8 +69,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -83,11 +83,17 @@ const DataTableStub = {
         <slot name="cell-usage" :row="row" />
       </div>
     </div>
-  `
+  `,
 }
 
 const ProviderUsageCellStub = defineComponent({
-  props: ['provider', 'upstreamUsage', 'upstreamUsageError', 'upstreamUsageLoading', 'requestUpstreamUsage'],
+  props: [
+    'provider',
+    'upstreamUsage',
+    'upstreamUsageError',
+    'upstreamUsageLoading',
+    'requestUpstreamUsage',
+  ],
   emits: ['provider-updated'],
   template: `
     <div :data-usage-provider="provider.id">
@@ -95,13 +101,14 @@ const ProviderUsageCellStub = defineComponent({
       <button data-test="query-upstream" @click="requestUpstreamUsage(provider, { force: true })">query</button>
       <button data-test="provider-updated" @click="$emit('provider-updated', provider)">updated</button>
     </div>
-  `
+  `,
 })
 
 const ProviderBulkActionsBarStub = {
   props: ['selectedIds', 'upstreamUsageLoading'],
   emits: ['query-upstream-usage'],
-  template: '<button data-test="query-upstream-batch" :disabled="upstreamUsageLoading" @click="$emit(\'query-upstream-usage\')">batch</button>'
+  template:
+    '<button data-test="query-upstream-batch" :disabled="upstreamUsageLoading" @click="$emit(\'query-upstream-usage\')">batch</button>',
 }
 
 const provider = (id: number, type: 'apikey' | 'oauth' = 'apikey') => ({
@@ -117,7 +124,7 @@ const provider = (id: number, type: 'apikey' | 'oauth' = 'apikey') => ({
   status: 'active',
   schedulable: true,
   created_at: '2026-08-20T00:00:00Z',
-  updated_at: '2026-08-20T00:00:00Z'
+  updated_at: '2026-08-20T00:00:00Z',
 })
 
 const result = (id: number) => ({
@@ -127,45 +134,51 @@ const result = (id: number) => ({
   provider: 'sub2api',
   mode: 'balance',
   unit: 'USD',
-  balance: { remaining: 12.5 }
+  balance: { remaining: 12.5 },
 })
 
-const mountView = () => mount(ProvidersView, {
-  global: {
-    stubs: {
-      AppLayout: { template: '<div><slot /></div>' },
-      TablePageLayout: { template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>' },
-      DataTable: DataTableStub,
-      Pagination: true,
-      ConfirmDialog: true,
-      ProviderTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
-      ProviderTableFilters: true,
-      ProviderBulkActionsBar: ProviderBulkActionsBarStub,
-      ProviderActionMenu: true,
-      ImportDataModal: true,
-      ReAuthProviderModal: true,
-      ProviderTestModal: true,
-      ProviderStatsModal: true,
-      ScheduledTestsPanel: true,
-      SyncFromCrsModal: true,
-      TempUnschedStatusModal: true,
-      ErrorPassthroughRulesModal: true,
-      TLSFingerprintProfilesModal: true,
-      TLSFingerprintRoutersModal: true,
-      CreateProviderModal: true,
-      EditProviderModal: true,
-      BulkEditProviderModal: true,
-      PlatformTypeBadge: true,
-      ProviderCapacityCell: true,
-      ProviderStatusIndicator: true,
-      ProviderTodayStatsCell: true,
-      ProviderGroupsCell: true,
-      ProviderUsageCell: ProviderUsageCellStub,
-      HelpTooltip: true,
-      Icon: true
-    }
-  }
-})
+const mountView = () =>
+  mount(ProvidersView, {
+    global: {
+      stubs: {
+        AppLayout: { template: '<div><slot /></div>' },
+        TablePageLayout: {
+          template:
+            '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
+        },
+        DataTable: DataTableStub,
+        Pagination: true,
+        ConfirmDialog: true,
+        ProviderTableActions: {
+          template: '<div><slot name="beforeCreate" /><slot name="after" /></div>',
+        },
+        ProviderTableFilters: true,
+        ProviderBulkActionsBar: ProviderBulkActionsBarStub,
+        ProviderActionMenu: true,
+        ImportDataModal: true,
+        ReAuthProviderModal: true,
+        ProviderTestModal: true,
+        ProviderStatsModal: true,
+        ScheduledTestsPanel: true,
+        SyncFromCrsModal: true,
+        TempUnschedStatusModal: true,
+        ErrorPassthroughRulesModal: true,
+        TLSFingerprintProfilesModal: true,
+        TLSFingerprintRoutersModal: true,
+        CreateProviderModal: true,
+        EditProviderModal: true,
+        BulkEditProviderModal: true,
+        PlatformTypeBadge: true,
+        ProviderCapacityCell: true,
+        ProviderStatusIndicator: true,
+        ProviderTodayStatsCell: true,
+        ProviderGroupsCell: true,
+        ProviderUsageCell: ProviderUsageCellStub,
+        HelpTooltip: true,
+        Icon: true,
+      },
+    },
+  })
 
 describe('admin ProvidersView upstream usage', () => {
   beforeEach(() => {
@@ -185,7 +198,12 @@ describe('admin ProvidersView upstream usage', () => {
     const item = provider(1)
     item.extra = { upstream_usage_query: { enabled: true, adapter: 'derouter' } }
     listProviders.mockResolvedValue({ items: [item], total: 1, page: 1, page_size: 20, pages: 1 })
-    queryUpstreamUsage.mockResolvedValue({ ...result(1), adapter: 'derouter', provider: 'derouter', balance: { remaining: 80 } })
+    queryUpstreamUsage.mockResolvedValue({
+      ...result(1),
+      adapter: 'derouter',
+      provider: 'derouter',
+      balance: { remaining: 80 },
+    })
     const first = mountView()
     await flushPromises()
     await first.get('[data-test="query-upstream"]').trigger('click')
@@ -201,7 +219,13 @@ describe('admin ProvidersView upstream usage', () => {
   })
 
   it('只在手动查询时访问上游，并在五分钟会话缓存中恢复成功结果', async () => {
-    listProviders.mockResolvedValue({ items: [provider(1)], total: 1, page: 1, page_size: 20, pages: 1 })
+    listProviders.mockResolvedValue({
+      items: [provider(1)],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
     queryUpstreamUsage.mockResolvedValue(result(1))
 
     const first = mountView()
@@ -232,7 +256,13 @@ describe('admin ProvidersView upstream usage', () => {
   })
 
   it('混合批量选择只查询 API Key 提供商，不把 OAuth 提供商计为失败', async () => {
-    listProviders.mockResolvedValue({ items: [provider(1), provider(2, 'oauth')], total: 2, page: 1, page_size: 20, pages: 1 })
+    listProviders.mockResolvedValue({
+      items: [provider(1), provider(2, 'oauth')],
+      total: 2,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
     queryBatchUpstreamUsage.mockResolvedValue({ usage: { '1': result(1) }, errors: {} })
 
     const wrapper = mountView()
@@ -250,7 +280,13 @@ describe('admin ProvidersView upstream usage', () => {
   })
 
   it('清除超过五分钟的成功缓存，不因列表加载自动补查上游', async () => {
-    listProviders.mockResolvedValue({ items: [provider(1)], total: 1, page: 1, page_size: 20, pages: 1 })
+    listProviders.mockResolvedValue({
+      items: [provider(1)],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
     queryUpstreamUsage.mockResolvedValue(result(1))
 
     const first = mountView()
@@ -259,10 +295,13 @@ describe('admin ProvidersView upstream usage', () => {
     await flushPromises()
     const cacheKey = sessionStorage.key(0)
     expect(cacheKey).toBeTruthy()
-    sessionStorage.setItem(cacheKey!, JSON.stringify({
-      data: result(1),
-      ts: Date.now() - 5 * 60 * 1000 - 1
-    }))
+    sessionStorage.setItem(
+      cacheKey!,
+      JSON.stringify({
+        data: result(1),
+        ts: Date.now() - 5 * 60 * 1000 - 1,
+      }),
+    )
     first.unmount()
 
     const second = mountView()
@@ -281,15 +320,24 @@ describe('admin ProvidersView upstream usage', () => {
       provider(4, 'oauth'),
       { ...provider(5), platform: 'zhipu', credentials: { provider_mode: 'coding' }, extra: {} },
       { ...provider(6), platform: 'deepseek', credentials: { provider_mode: 'payg' }, extra: {} },
-      { ...provider(7), platform: 'kimi', credentials: { provider_mode: 'coding' }, extra: {} }
+      { ...provider(7), platform: 'kimi', credentials: { provider_mode: 'coding' }, extra: {} },
     ]
-    listProviders.mockResolvedValue({ items: providers, total: providers.length, page: 1, page_size: 20, pages: 1 })
-    queryBatchUpstreamUsage.mockResolvedValue({ usage: {
-      '1': result(1),
-      '5': { ...result(5), provider: 'zhipu', adapter: 'zhipu_coding' },
-      '6': { ...result(6), provider: 'deepseek', adapter: 'deepseek_balance' },
-      '7': { ...result(7), provider: 'kimi', adapter: 'kimi_coding' }
-    }, errors: {} })
+    listProviders.mockResolvedValue({
+      items: providers,
+      total: providers.length,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
+    queryBatchUpstreamUsage.mockResolvedValue({
+      usage: {
+        '1': result(1),
+        '5': { ...result(5), provider: 'zhipu', adapter: 'zhipu_coding' },
+        '6': { ...result(6), provider: 'deepseek', adapter: 'deepseek_balance' },
+        '7': { ...result(7), provider: 'kimi', adapter: 'kimi_coding' },
+      },
+      errors: {},
+    })
     const wrapper = mountView()
     await flushPromises()
     for (const checkbox of wrapper.findAll('input[type="checkbox"]')) await checkbox.setValue(true)
@@ -305,9 +353,15 @@ describe('admin ProvidersView upstream usage', () => {
   it.each([
     { ...provider(2), extra: { upstream_usage_query: { enabled: false } } },
     { ...provider(3), platform: 'zhipu', credentials: { provider_mode: 'payg' } },
-    provider(4, 'oauth')
-  ])('单次查询入口也拒绝无资格提供商 $id', async blocked => {
-    listProviders.mockResolvedValue({ items: [blocked], total: 1, page: 1, page_size: 20, pages: 1 })
+    provider(4, 'oauth'),
+  ])('单次查询入口也拒绝无资格提供商 $id', async (blocked) => {
+    listProviders.mockResolvedValue({
+      items: [blocked],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
     const wrapper = mountView()
     await flushPromises()
     // 测试桩直接调用父级回调，确认守卫不只依赖按钮是否显示。
@@ -323,30 +377,49 @@ describe('admin ProvidersView upstream usage', () => {
   // dispatch independently of how long selection rendering takes.
   it('把 API Key 批量请求按 100 个提供商分块并并发执行', async () => {
     const providers = Array.from({ length: 205 }, (_, index) => provider(index + 1))
-    listProviders.mockResolvedValue({ items: providers, total: 205, page: 1, page_size: 500, pages: 1 })
+    listProviders.mockResolvedValue({
+      items: providers,
+      total: 205,
+      page: 1,
+      page_size: 500,
+      pages: 1,
+    })
     const releases: Array<() => void> = []
-    queryBatchUpstreamUsage.mockImplementation((ids: number[]) => new Promise((resolve) => {
-      releases.push(() => resolve({
-        usage: Object.fromEntries(ids.map(id => [String(id), result(id)])),
-        errors: {}
-      }))
-    }))
+    queryBatchUpstreamUsage.mockImplementation(
+      (ids: number[]) =>
+        new Promise((resolve) => {
+          releases.push(() =>
+            resolve({
+              usage: Object.fromEntries(ids.map((id) => [String(id), result(id)])),
+              errors: {},
+            }),
+          )
+        }),
+    )
 
     const wrapper = mountView()
     await flushPromises()
     // Dispatch all selection events before Vue flushes, preventing 205 complete
     // table renders from dominating this request-batching regression under load.
-    await Promise.all(wrapper.findAll('input[type="checkbox"]').map(checkbox => checkbox.setValue(true)))
+    await Promise.all(
+      wrapper.findAll('input[type="checkbox"]').map((checkbox) => checkbox.setValue(true)),
+    )
     await wrapper.get('[data-test="query-upstream-batch"]').trigger('click')
     await flushPromises()
 
     // All batches must start while every result remains pending; resolving one
     // early would allow a serial implementation to satisfy the request counts.
     expect(queryBatchUpstreamUsage).toHaveBeenCalledTimes(3)
-    expect(queryBatchUpstreamUsage).toHaveBeenNthCalledWith(1, Array.from({ length: 100 }, (_, index) => index + 1))
-    expect(queryBatchUpstreamUsage).toHaveBeenNthCalledWith(2, Array.from({ length: 100 }, (_, index) => index + 101))
+    expect(queryBatchUpstreamUsage).toHaveBeenNthCalledWith(
+      1,
+      Array.from({ length: 100 }, (_, index) => index + 1),
+    )
+    expect(queryBatchUpstreamUsage).toHaveBeenNthCalledWith(
+      2,
+      Array.from({ length: 100 }, (_, index) => index + 101),
+    )
     expect(queryBatchUpstreamUsage).toHaveBeenNthCalledWith(3, [201, 202, 203, 204, 205])
-    releases.forEach(release => release())
+    releases.forEach((release) => release())
     await flushPromises()
     wrapper.unmount()
   })

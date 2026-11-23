@@ -36,7 +36,7 @@ export const getFloatingPanelPosition = (
   triggerRect: Pick<DOMRect, 'top' | 'right' | 'bottom'> & { width?: number; left?: number },
   viewportWidth: number,
   viewportHeight: number,
-  options: FloatingPanelOptions = {}
+  options: FloatingPanelOptions = {},
 ): FloatingPanelPosition => {
   const viewportPadding = options.viewportPadding ?? 16
   const gap = options.gap ?? 8
@@ -46,9 +46,10 @@ export const getFloatingPanelPosition = (
   const minComfortableHeight = options.minComfortableHeight ?? MIN_COMFORTABLE_PANEL_HEIGHT
 
   const availableWidth = Math.max(0, viewportWidth - viewportPadding * 2)
-  const width = options.matchTriggerWidth && triggerRect.width
-    ? Math.min(triggerRect.width, availableWidth)
-    : Math.min(maxWidth, availableWidth)
+  const width =
+    options.matchTriggerWidth && triggerRect.width
+      ? Math.min(triggerRect.width, availableWidth)
+      : Math.min(maxWidth, availableWidth)
   // 左对齐(面板左缘贴触发器左缘)与右对齐(面板右缘贴触发器右缘)都夹取在视口内。
   const leftAligned = (options.matchTriggerWidth && triggerRect.width) || options.align === 'left'
   const rawLeft = leftAligned ? (triggerRect.left ?? viewportPadding) : triggerRect.right - width
@@ -63,18 +64,21 @@ export const getFloatingPanelPosition = (
     const spaceBelowFixed = viewportHeight - triggerRect.bottom - gap - viewportPadding
     const fitsBelow = spaceBelowFixed >= fixedHeight
     return {
-      top: fitsBelow ? triggerRect.bottom + gap : Math.max(viewportPadding, triggerRect.top - fixedHeight - gap),
+      top: fitsBelow
+        ? triggerRect.bottom + gap
+        : Math.max(viewportPadding, triggerRect.top - fixedHeight - gap),
       bottom: null,
       left,
       width,
-      maxHeight: fixedHeight
+      maxHeight: fixedHeight,
     }
   }
 
   const preferredMaxHeight = Math.max(0, Math.floor(viewportHeight * maxHeightRatio))
   const spaceBelow = Math.max(0, viewportHeight - triggerRect.bottom - gap - viewportPadding)
   const spaceAbove = Math.max(0, triggerRect.top - gap - viewportPadding)
-  const openAbove = spaceBelow < Math.min(minComfortableHeight, preferredMaxHeight) && spaceAbove > spaceBelow
+  const openAbove =
+    spaceBelow < Math.min(minComfortableHeight, preferredMaxHeight) && spaceAbove > spaceBelow
   const maxHeight = Math.min(preferredMaxHeight, openAbove ? spaceAbove : spaceBelow)
 
   return {
@@ -82,6 +86,6 @@ export const getFloatingPanelPosition = (
     bottom: openAbove ? viewportHeight - triggerRect.top + gap : null,
     left,
     width,
-    maxHeight
+    maxHeight,
   }
 }

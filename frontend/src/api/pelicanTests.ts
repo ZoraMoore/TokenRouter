@@ -1,12 +1,12 @@
 import { apiClient } from './client'
 
 export const pelicanQuestionKinds = ['pelican', 'candy', 'custom_svg', 'custom_text'] as const
-export type PelicanQuestionKind = typeof pelicanQuestionKinds[number]
+export type PelicanQuestionKind = (typeof pelicanQuestionKinds)[number]
 // 协议探针可单独排期，答题弹窗只使用上面的四种题型。
 export const pelicanPlanKinds = [...pelicanQuestionKinds, 'state_probe'] as const
-export type PelicanPlanKind = typeof pelicanPlanKinds[number]
+export type PelicanPlanKind = (typeof pelicanPlanKinds)[number]
 export const pelicanEfforts = ['low', 'medium', 'high', 'xhigh'] as const
-export type PelicanEffort = typeof pelicanEfforts[number]
+export type PelicanEffort = (typeof pelicanEfforts)[number]
 export type PelicanReviewStatus = 'passed' | 'suspected'
 export type PelicanStatus = 'pending_review' | PelicanReviewStatus | 'inconclusive'
 export type PelicanRunState = 'idle' | 'queued' | 'running'
@@ -71,7 +71,12 @@ export async function listPelicanGroups(signal: AbortSignal): Promise<PelicanGro
   return data
 }
 
-export async function getPelicanResult(id: number, signal: AbortSignal): Promise<PelicanResultDetail> {
-  const { data } = await apiClient.get<PelicanResultDetail>(`/pelican-tests/results/${id}`, { signal })
+export async function getPelicanResult(
+  id: number,
+  signal: AbortSignal,
+): Promise<PelicanResultDetail> {
+  const { data } = await apiClient.get<PelicanResultDetail>(`/pelican-tests/results/${id}`, {
+    signal,
+  })
   return data
 }

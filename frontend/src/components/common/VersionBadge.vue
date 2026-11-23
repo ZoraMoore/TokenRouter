@@ -8,7 +8,7 @@
         :class="[
           hasUpdate
             ? 'bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:hover:bg-amber-900/50'
-            : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-800 dark:text-dark-400 dark:hover:bg-dark-700'
+            : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-800 dark:text-dark-400 dark:hover:bg-dark-700',
         ]"
         :title="hasUpdate ? t('version.updateAvailable') : t('version.upToDate')"
       >
@@ -135,11 +135,7 @@
                 </div>
 
                 <!-- Retry button -->
-                <button
-                  @click="handleUpdate"
-                  :disabled="updating"
-                  class="btn btn-danger w-full"
-                >
+                <button @click="handleUpdate" :disabled="updating" class="btn btn-danger w-full">
                   {{ t('version.retry') }}
                 </button>
               </div>
@@ -252,16 +248,16 @@
                 <div
                   class="flex items-center gap-3 rounded-control border border-amber-200 bg-amber-50 p-3 dark:border-amber-800/50 dark:bg-amber-900/20"
                 >
-                <div
-                  class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/50"
-                >
-                  <Icon
-                    name="download"
-                    size="sm"
-                    :stroke-width="2"
-                    class="text-amber-600 dark:text-amber-400"
-                  />
-                </div>
+                  <div
+                    class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/50"
+                  >
+                    <Icon
+                      name="download"
+                      size="sm"
+                      :stroke-width="2"
+                      class="text-amber-600 dark:text-amber-400"
+                    />
+                  </div>
                   <div class="min-w-0 flex-1">
                     <p class="text-sm font-medium text-amber-700 dark:text-amber-300">
                       {{ t('version.updateAvailable') }}
@@ -273,11 +269,7 @@
                 </div>
 
                 <!-- 更新按钮用全站主按钮样式，颜色和其他主按钮一致。 -->
-                <button
-                  @click="handleUpdate"
-                  :disabled="updating"
-                  class="btn btn-primary w-full"
-                >
+                <button @click="handleUpdate" :disabled="updating" class="btn btn-primary w-full">
                   <Icon
                     name="loader"
                     size="sm"
@@ -353,13 +345,20 @@
                           size="xs"
                           class="h-3.5 w-3.5 flex-shrink-0 text-blue-500 dark:text-blue-400"
                         />
-                        <p class="min-w-0 flex-1 text-xs leading-4 text-blue-600 dark:text-blue-400">
+                        <p
+                          class="min-w-0 flex-1 text-xs leading-4 text-blue-600 dark:text-blue-400"
+                        >
                           {{ t('version.rollbackSourceHint') }}
                         </p>
                       </div>
 
                       <!-- 正在加载历史版本 -->
-                      <ContentSkeleton v-else-if="rollbackVersionsLoading" variant="list" :rows="3" class="py-4" />
+                      <ContentSkeleton
+                        v-else-if="rollbackVersionsLoading"
+                        variant="list"
+                        :rows="3"
+                        class="py-4"
+                      />
 
                       <!-- 加载失败与重试 -->
                       <div v-else-if="rollbackVersionsError" class="space-y-2">
@@ -512,7 +511,7 @@
                                 rollingBack
                                   ? t('version.rollingBack')
                                   : t('version.rollbackConfirm', {
-                                      version: 'v' + selectedRollbackVersion
+                                      version: 'v' + selectedRollbackVersion,
                                     })
                               }}</span>
                             </button>
@@ -545,7 +544,7 @@ import {
   restartService,
   getRollbackVersions,
   rollback as rollbackAPI,
-  type RollbackVersionInfo
+  type RollbackVersionInfo,
 } from '@/api/admin/system'
 import { useClipboard } from '@/composables/useClipboard'
 import Icon from '@/components/icons/Icon.vue'
@@ -603,7 +602,7 @@ const manualTab = ref<'script' | 'docker'>('script')
 
 const manualTabs = computed(() => [
   { key: 'script' as const, label: t('version.deployScript') },
-  { key: 'docker' as const, label: t('version.deployDocker') }
+  { key: 'docker' as const, label: t('version.deployDocker') },
 ])
 
 const scriptRollbackCommand = computed(() => {
@@ -619,12 +618,12 @@ const dockerRollbackCommand = computed(() => {
     `image: ${DOCKER_IMAGE}:${selectedRollbackVersion.value}`,
     '',
     `# ${t('version.dockerRecreate')}`,
-    'docker compose up -d'
+    'docker compose up -d',
   ].join('\n')
 })
 
 const activeManualCommand = computed(() =>
-  manualTab.value === 'docker' ? dockerRollbackCommand.value : scriptRollbackCommand.value
+  manualTab.value === 'docker' ? dockerRollbackCommand.value : scriptRollbackCommand.value,
 )
 
 // Only show update check for release builds (binary/docker deployment)
@@ -780,7 +779,7 @@ async function checkServiceAndReload() {
     try {
       const response = await fetch('/health', {
         method: 'GET',
-        cache: 'no-cache'
+        cache: 'no-cache',
       })
       if (response.ok) {
         // Service is back, reload page
@@ -822,7 +821,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-
 .line-clamp-3 {
   display: -webkit-box;
   -webkit-line-clamp: 3;

@@ -32,7 +32,8 @@ vi.mock('vue-i18n', () => ({
       if (key === 'auth.wechatPayment.callbackTitle') return '正在恢复微信支付'
       if (key === 'auth.wechatPayment.callbackProcessing') return '正在恢复微信支付...'
       if (key === 'auth.wechatPayment.backToPayment') return '返回支付页'
-      if (key === 'auth.wechatPayment.callbackMissingResumeToken') return '微信支付回调缺少恢复令牌。'
+      if (key === 'auth.wechatPayment.callbackMissingResumeToken')
+        return '微信支付回调缺少恢复令牌。'
       return key
     },
     locale: { value: 'zh-CN' },
@@ -64,7 +65,8 @@ describe('WechatPaymentCallbackView', () => {
   })
 
   it('redirects back to purchase with an opaque resume token from hash fragment', async () => {
-    locationState.current.hash = '#wechat_resume_token=resume-token-123&redirect=%2Fpurchase%3Ffrom%3Dwechat'
+    locationState.current.hash =
+      '#wechat_resume_token=resume-token-123&redirect=%2Fpurchase%3Ffrom%3Dwechat'
 
     mount(WechatPaymentCallbackView)
     await flushPromises()

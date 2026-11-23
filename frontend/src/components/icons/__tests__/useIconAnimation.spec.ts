@@ -8,7 +8,7 @@ import type { IconName } from '../registry'
 const controls = vi.hoisted(() => ({
   start: vi.fn().mockResolvedValue(undefined),
   stop: vi.fn(),
-  subscribe: vi.fn(() => () => {})
+  subscribe: vi.fn(() => () => {}),
 }))
 const createControls = vi.hoisted(() => vi.fn(() => controls))
 vi.mock('motion-v', async (importOriginal) => {
@@ -26,7 +26,7 @@ function host(
     marked?: boolean
     disabled?: boolean
     label?: boolean
-  } = {}
+  } = {},
 ) {
   return mount(
     defineComponent({
@@ -36,7 +36,7 @@ function host(
         disabled: { default: false },
         name: { default: 'layers' },
         inert: { default: false },
-        spinning: { default: false }
+        spinning: { default: false },
       },
       setup(props) {
         return () => {
@@ -44,7 +44,7 @@ function host(
             name: props.name as IconName,
             animateOnHover: props.enabled,
             animationActive: props.animationActive,
-            class: props.spinning ? 'animate-spin' : ''
+            class: props.spinning ? 'animate-spin' : '',
           })
           if (options.label) {
             return h('label', [h('input', { disabled: props.disabled }), icon])
@@ -56,14 +56,14 @@ function host(
                 {
                   disabled: props.disabled,
                   inert: props.inert || undefined,
-                  'data-icon-trigger': options.marked ? '' : undefined
+                  'data-icon-trigger': options.marked ? '' : undefined,
                 },
-                [icon, h('span', '操作')]
+                [icon, h('span', '操作')],
               )
         }
-      }
+      },
     }),
-    { props: { disabled: options.disabled }, attachTo: document.body }
+    { props: { disabled: options.disabled }, attachTo: document.body },
   )
 }
 
@@ -78,7 +78,7 @@ beforeEach(() => {
     addEventListener: vi.fn((_event, listener) => {
       change = listener
     }),
-    removeEventListener: vi.fn()
+    removeEventListener: vi.fn(),
   } as unknown as MediaQueryList
   vi.spyOn(window, 'matchMedia').mockReturnValue(media)
 })
@@ -96,7 +96,10 @@ describe('图标交互', () => {
     expect(controls.start).not.toHaveBeenCalled()
     await wrapper.setProps({ animationActive: true })
     await nextTick()
-    expect(controls.start.mock.calls.map(([target]) => target)).toEqual(['firstState', 'secondState'])
+    expect(controls.start.mock.calls.map(([target]) => target)).toEqual([
+      'firstState',
+      'secondState',
+    ])
     await wrapper.trigger('pointerenter')
     expect(controls.start).toHaveBeenCalledTimes(2)
     await wrapper.setProps({ animationActive: false })
@@ -104,7 +107,10 @@ describe('图标交互', () => {
     controls.start.mockClear()
     await wrapper.setProps({ animationActive: true })
     await nextTick()
-    expect(controls.start.mock.calls.map(([target]) => target)).toEqual(['firstState', 'secondState'])
+    expect(controls.start.mock.calls.map(([target]) => target)).toEqual([
+      'firstState',
+      'secondState',
+    ])
   })
 
   it('业务触发仍遵守禁用和减少动态效果，关闭状态会取消旧序列', async () => {
@@ -115,9 +121,12 @@ describe('图标交互', () => {
     await wrapper.setProps({ disabled: false })
     expect(controls.start).not.toHaveBeenCalled()
     let complete: (() => void) | undefined
-    controls.start.mockImplementationOnce(() => new Promise<void>((resolve) => {
-      complete = resolve
-    }))
+    controls.start.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          complete = resolve
+        }),
+    )
     Object.assign(media, { matches: false })
     change?.()
     await nextTick()
@@ -152,7 +161,7 @@ describe('图标交互', () => {
     expect(createControls).toHaveBeenCalledOnce()
     expect(controls.start.mock.calls.map(([target]) => target)).toEqual([
       'firstState',
-      'secondState'
+      'secondState',
     ])
     await wrapper.trigger('pointerenter')
     expect(controls.start).toHaveBeenCalledTimes(2)
@@ -168,7 +177,10 @@ describe('图标交互', () => {
     const svg = wrapper.find('svg').element
     wrapper.element.focus()
     await nextTick()
-    expect(controls.start.mock.calls.map(([target]) => target)).toEqual(['firstState', 'secondState'])
+    expect(controls.start.mock.calls.map(([target]) => target)).toEqual([
+      'firstState',
+      'secondState',
+    ])
     expect(wrapper.find('svg').element).toBe(svg)
     expect(document.activeElement).toBe(wrapper.element)
   })
@@ -179,15 +191,26 @@ describe('图标交互', () => {
       wrapper = host()
       await wrapper.setProps({ name })
       const svg = wrapper.find('svg').element
-      const shape = () => Array.from(svg.querySelectorAll('g, path, circle, line, rect'), (node) =>
-        [node.tagName, ...['d', 'fill', 'stroke-width', 'x1', 'x2', 'cx', 'cy', 'pathLength', 'stroke-dasharray']
-          .map((attr) => node.getAttribute(attr))]
-      )
+      const shape = () =>
+        Array.from(svg.querySelectorAll('g, path, circle, line, rect'), (node) => [
+          node.tagName,
+          ...[
+            'd',
+            'fill',
+            'stroke-width',
+            'x1',
+            'x2',
+            'cx',
+            'cy',
+            'pathLength',
+            'stroke-dasharray',
+          ].map((attr) => node.getAttribute(attr)),
+        ])
       const resting = shape()
       await wrapper.trigger('pointerenter')
       expect(shape()).toEqual(resting)
       expect(wrapper.findComponent(AnimatedIconArtwork).exists()).toBe(true)
-    }
+    },
   )
 
   it('缩放图标在悬停时使用 CSS 动画', async () => {
@@ -208,7 +231,7 @@ describe('图标交互', () => {
     await wrapper.trigger('pointerleave')
     expect(controls.start).not.toHaveBeenCalledWith('normal')
     await wrapper.trigger('focusout', {
-      relatedTarget: wrapper.find('span').element
+      relatedTarget: wrapper.find('span').element,
     })
     expect(controls.start).not.toHaveBeenCalledWith('normal')
     await wrapper.trigger('focusout', { relatedTarget: null })
@@ -246,7 +269,7 @@ describe('图标交互', () => {
       svg.focus()
       expect(document.activeElement).toBe(document.body)
       expect(controls.start).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('清除内部图形的点击焦点后，仍能悬停、点击和正常复位', async () => {
@@ -276,7 +299,7 @@ describe('图标交互', () => {
       wrapper = host(options)
       await wrapper.trigger('pointerenter')
       expect(controls.start).toHaveBeenCalledWith('firstState')
-    }
+    },
   )
 
   it('禁用、加载和关闭属性都立即停止动画', async () => {
@@ -325,17 +348,14 @@ describe('图标交互', () => {
       () =>
         new Promise<void>((resolve) => {
           complete = resolve
-        })
+        }),
     )
     wrapper = host()
     await wrapper.trigger('pointerenter')
     await wrapper.trigger('pointerleave')
     complete?.()
     await nextTick()
-    expect(controls.start.mock.calls.map(([target]) => target)).toEqual([
-      'firstState',
-      'normal'
-    ])
+    expect(controls.start.mock.calls.map(([target]) => target)).toEqual(['firstState', 'normal'])
   })
 
   it('第一次悬停在挂载前结束时继续显示静态图形', async () => {
@@ -349,9 +369,12 @@ describe('图标交互', () => {
 
   it('同一轮事件内移出再进入会重播，先前的序列随即结束', async () => {
     let complete: (() => void) | undefined
-    controls.start.mockImplementationOnce(() => new Promise<void>((resolve) => {
-      complete = resolve
-    }))
+    controls.start.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          complete = resolve
+        }),
+    )
     wrapper = host()
     await wrapper.trigger('pointerenter')
     wrapper.element.dispatchEvent(new Event('pointerleave'))
@@ -359,15 +382,21 @@ describe('图标交互', () => {
     complete?.()
     await nextTick()
     expect(controls.start.mock.calls.map(([target]) => target)).toEqual([
-      'firstState', 'normal', 'firstState', 'secondState'
+      'firstState',
+      'normal',
+      'firstState',
+      'secondState',
     ])
   })
 
   it('悬停中换图会取消进行中的序列并播放当前图形', async () => {
     let complete: (() => void) | undefined
-    controls.start.mockImplementationOnce(() => new Promise<void>((resolve) => {
-      complete = resolve
-    }))
+    controls.start.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          complete = resolve
+        }),
+    )
     wrapper = host()
     const svg = wrapper.find('svg').element
     await wrapper.trigger('pointerenter')
@@ -399,7 +428,7 @@ describe('图标交互', () => {
       () =>
         new Promise<void>((resolve) => {
           complete = resolve
-        })
+        }),
     )
     wrapper = host()
     const button = wrapper.element
@@ -415,10 +444,7 @@ describe('图标交互', () => {
     expect(controls.stop).toHaveBeenCalled()
     expect(removeListener).toHaveBeenCalledWith('pointerenter', expect.any(Function))
     expect(removeListener).toHaveBeenCalledWith('focusin', expect.any(Function))
-    expect(media.removeEventListener).toHaveBeenCalledWith(
-      'change',
-      expect.any(Function)
-    )
+    expect(media.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function))
   })
 
   it('触屏不留下模拟悬停动画', async () => {

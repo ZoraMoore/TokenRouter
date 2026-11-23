@@ -17,7 +17,7 @@ const {
   showError,
   showSuccess,
   showInfo,
-  showWarning
+  showWarning,
 } = vi.hoisted(() => ({
   listProviders: vi.fn(),
   listWithEtag: vi.fn(),
@@ -31,7 +31,7 @@ const {
   showError: vi.fn(),
   showSuccess: vi.fn(),
   showInfo: vi.fn(),
-  showWarning: vi.fn()
+  showWarning: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -47,15 +47,15 @@ vi.mock('@/api/admin', () => ({
       delete: vi.fn(),
       batchClearError: vi.fn(),
       batchRefresh: vi.fn(),
-      toggleSchedulable: vi.fn()
+      toggleSchedulable: vi.fn(),
     },
     proxies: {
-      getAll: getAllProxies
+      getAll: getAllProxies,
     },
     groups: {
-      getOptions: getAllGroupsIncludingInactive
-    }
-  }
+      getOptions: getAllGroupsIncludingInactive,
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
@@ -63,14 +63,14 @@ vi.mock('@/stores/app', () => ({
     showError,
     showSuccess,
     showInfo,
-    showWarning
-  })
+    showWarning,
+  }),
 }))
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
-    token: 'test-token'
-  })
+    token: 'test-token',
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -78,8 +78,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -95,7 +95,7 @@ const DataTableStub = {
         <slot name="cell-actions" :row="row" />
       </div>
     </div>
-  `
+  `,
 }
 
 const ProviderBulkActionsBarStub = {
@@ -105,30 +105,36 @@ const ProviderBulkActionsBarStub = {
     <div>
       <button data-test="query-usage" :disabled="usageLoading" @click="$emit('query-usage')">query usage</button>
     </div>
-  `
+  `,
 }
 
 // 「批量编辑筛选结果」位于工具菜单中，菜单通过 Teleport 挂载到 body。
 // 前面用例未卸载的页面可能在 body 里留下菜单，取最后挂载的那一个。
 const openFilteredBulkEditFromMenu = async (wrapper: VueWrapper) => {
-  const toolsButton = wrapper.findAll('button').find((button) => button.attributes('title') === 'admin.providers.moreActions')
+  const toolsButton = wrapper
+    .findAll('button')
+    .find((button) => button.attributes('title') === 'admin.providers.moreActions')
   expect(toolsButton).toBeDefined()
   await toolsButton!.trigger('click')
   await flushPromises()
-  const menuItems = document.body.querySelectorAll<HTMLButtonElement>('[data-test="bulk-edit-filtered"]')
+  const menuItems = document.body.querySelectorAll<HTMLButtonElement>(
+    '[data-test="bulk-edit-filtered"]',
+  )
   expect(menuItems.length).toBeGreaterThan(0)
   menuItems[menuItems.length - 1].click()
 }
 
 const BulkEditProviderModalStub = {
   props: ['show', 'target'],
-  template: '<div data-test="bulk-edit-modal" :data-show="String(show)" :data-target-mode="target?.mode ?? \'\'" :data-preview-count="String(target?.previewCount ?? \'\')" :data-platforms="(target?.selectedPlatforms ?? []).join(\',\')" :data-types="(target?.selectedTypes ?? []).join(\',\')"></div>'
+  template:
+    '<div data-test="bulk-edit-modal" :data-show="String(show)" :data-target-mode="target?.mode ?? \'\'" :data-preview-count="String(target?.previewCount ?? \'\')" :data-platforms="(target?.selectedPlatforms ?? []).join(\',\')" :data-types="(target?.selectedTypes ?? []).join(\',\')"></div>',
 }
 
 const ProviderActionMenuStub = {
   props: ['show', 'provider'],
   emits: ['set-privacy'],
-  template: '<button v-if="show" data-test="set-privacy" @click="$emit(\'set-privacy\', provider)">set privacy</button>'
+  template:
+    '<button v-if="show" data-test="set-privacy" @click="$emit(\'set-privacy\', provider)">set privacy</button>',
 }
 
 describe('admin ProvidersView bulk edit scope', () => {
@@ -154,17 +160,22 @@ describe('admin ProvidersView bulk edit scope', () => {
       total: 0,
       page: 1,
       page_size: 20,
-      pages: 0
+      pages: 0,
     })
     listWithEtag.mockResolvedValue({
       notModified: true,
       etag: null,
-      data: null
+      data: null,
     })
     getBatchTodayStats.mockResolvedValue({ stats: {} })
     getBatchUsage.mockResolvedValue({ usage: {}, errors: {} })
     getById.mockRejectedValue(new Error('unexpected getById call'))
-    getUsage.mockResolvedValue({ updated_at: null, five_hour: null, seven_day: null, seven_day_sonnet: null })
+    getUsage.mockResolvedValue({
+      updated_at: null,
+      five_hour: null,
+      seven_day: null,
+      seven_day_sonnet: null,
+    })
     setPrivacy.mockRejectedValue(new Error('unexpected setPrivacy call'))
     getAllProxies.mockResolvedValue([])
     getAllGroupsIncludingInactive.mockResolvedValue([])
@@ -179,11 +190,25 @@ describe('admin ProvidersView bulk edit scope', () => {
       removeEventListener: vi.fn(),
     }))
     listProviders.mockResolvedValue({
-      items: [1, 2].map(id => ({ id, name: String(id), platform: 'openai', type: 'oauth', status: 'active' })),
-      total: 2, page: 1, page_size: 20, pages: 1
+      items: [1, 2].map((id) => ({
+        id,
+        name: String(id),
+        platform: 'openai',
+        type: 'oauth',
+        status: 'active',
+      })),
+      total: 2,
+      page: 1,
+      page_size: 20,
+      pages: 1,
     })
     let finishBatch: ((value: { usage: object; errors: object }) => void) | undefined
-    getBatchUsage.mockImplementationOnce(() => new Promise(resolve => { finishBatch = resolve }))
+    getBatchUsage.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishBatch = resolve
+        }),
+    )
     const wrapper = shallowMount(ProvidersView, {
       global: {
         stubs: {
@@ -191,26 +216,29 @@ describe('admin ProvidersView bulk edit scope', () => {
           TablePageLayout: { template: '<div><slot name="table" /></div>' },
           DataTable: {
             props: ['data'],
-            template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-usage" :row="row" /></div></div>'
+            template:
+              '<div><div v-for="row in data" :key="row.id"><slot name="cell-usage" :row="row" /></div></div>',
           },
           ProviderUsageCell: {
             props: ['provider', 'requestBatchedUsage'],
-            template: '<button @click="requestBatchedUsage(provider, { force: provider.id === 2 })">{{ provider.id }}</button>'
-          }
-        }
-      }
+            template:
+              '<button @click="requestBatchedUsage(provider, { force: provider.id === 2 })">{{ provider.id }}</button>',
+          },
+        },
+      },
     })
     try {
       await flushPromises()
-      const row = (id: number) => wrapper.findAll('button').find(button => button.text() === String(id))!
+      const row = (id: number) =>
+        wrapper.findAll('button').find((button) => button.text() === String(id))!
       row(1).element.click()
       row(2).element.click()
       await vi.waitFor(() => expect(getBatchUsage).toHaveBeenCalledTimes(2))
-      const calls = getBatchUsage.mock.calls.map(args => args.slice(0, 2))
+      const calls = getBatchUsage.mock.calls.map((args) => args.slice(0, 2))
       expect(calls).toContainEqual([[1], false])
       expect(calls).toContainEqual([[2], true])
       await row(1).trigger('click')
-      await new Promise(resolve => setTimeout(resolve, 20))
+      await new Promise((resolve) => setTimeout(resolve, 20))
       expect(getBatchUsage).toHaveBeenCalledTimes(2)
     } finally {
       finishBatch?.({ usage: {}, errors: {} })
@@ -225,12 +253,15 @@ describe('admin ProvidersView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
-            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+            template:
+              '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
           },
           DataTable: DataTableStub,
           Pagination: true,
           ConfirmDialog: true,
-          ProviderTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
+          ProviderTableActions: {
+            template: '<div><slot name="beforeCreate" /><slot name="after" /></div>',
+          },
           ProviderTableFilters: { template: '<div></div>' },
           ProviderBulkActionsBar: ProviderBulkActionsBarStub,
           ProviderActionMenu: true,
@@ -252,9 +283,9 @@ describe('admin ProvidersView bulk edit scope', () => {
           ProviderTodayStatsCell: true,
           ProviderGroupsCell: true,
           ProviderUsageCell: true,
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -262,7 +293,9 @@ describe('admin ProvidersView bulk edit scope', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-test="bulk-edit-modal"]').attributes('data-show')).toBe('true')
-    expect(wrapper.get('[data-test="bulk-edit-modal"]').attributes('data-target-mode')).toBe('filtered')
+    expect(wrapper.get('[data-test="bulk-edit-modal"]').attributes('data-target-mode')).toBe(
+      'filtered',
+    )
   })
 
   it('loads all filtered pages for bulk edit metadata using lite requests', async () => {
@@ -271,12 +304,15 @@ describe('admin ProvidersView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
-            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+            template:
+              '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
           },
           DataTable: DataTableStub,
           Pagination: true,
           ConfirmDialog: true,
-          ProviderTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
+          ProviderTableActions: {
+            template: '<div><slot name="beforeCreate" /><slot name="after" /></div>',
+          },
           ProviderTableFilters: { template: '<div></div>' },
           ProviderBulkActionsBar: ProviderBulkActionsBarStub,
           ProviderActionMenu: true,
@@ -298,9 +334,9 @@ describe('admin ProvidersView bulk edit scope', () => {
           ProviderTodayStatsCell: true,
           ProviderGroupsCell: true,
           ProviderUsageCell: true,
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -309,21 +345,19 @@ describe('admin ProvidersView bulk edit scope', () => {
       .mockResolvedValueOnce({
         items: [
           { id: 1, platform: 'openai', type: 'apikey' },
-          { id: 2, platform: 'anthropic', type: 'oauth' }
+          { id: 2, platform: 'anthropic', type: 'oauth' },
         ],
         total: 3,
         page: 1,
         page_size: 500,
-        pages: 2
+        pages: 2,
       })
       .mockResolvedValueOnce({
-        items: [
-          { id: 3, platform: 'openai', type: 'service_account' }
-        ],
+        items: [{ id: 3, platform: 'openai', type: 'service_account' }],
         total: 3,
         page: 2,
         page_size: 500,
-        pages: 2
+        pages: 2,
       })
 
     await openFilteredBulkEditFromMenu(wrapper)
@@ -348,13 +382,13 @@ describe('admin ProvidersView bulk edit scope', () => {
           status: 'active',
           schedulable: true,
           created_at: '2026-03-07T10:00:00Z',
-          updated_at: '2026-03-07T10:00:00Z'
-        }
+          updated_at: '2026-03-07T10:00:00Z',
+        },
       ],
       total: 1,
       page: 1,
       page_size: 20,
-      pages: 1
+      pages: 1,
     })
 
     const wrapper = mount(ProvidersView, {
@@ -362,12 +396,15 @@ describe('admin ProvidersView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
-            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+            template:
+              '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
           },
           DataTable: DataTableStub,
           Pagination: true,
           ConfirmDialog: true,
-          ProviderTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
+          ProviderTableActions: {
+            template: '<div><slot name="beforeCreate" /><slot name="after" /></div>',
+          },
           ProviderTableFilters: { template: '<div></div>' },
           ProviderBulkActionsBar: ProviderBulkActionsBarStub,
           ProviderActionMenu: true,
@@ -389,19 +426,23 @@ describe('admin ProvidersView bulk edit scope', () => {
           ProviderTodayStatsCell: true,
           ProviderGroupsCell: true,
           ProviderUsageCell: true,
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     await flushPromises()
 
-    const columnKeys = wrapper.findAll('[data-test="column-key"]').map(node => node.text())
+    const columnKeys = wrapper.findAll('[data-test="column-key"]').map((node) => node.text())
     expect(columnKeys).toContain('created_at')
-    const columns = wrapper.getComponent(DataTableStub).props('columns') as Array<{ key: string; label: string; sortable: boolean }>
-    expect(columns.find(column => column.key === 'created_at')).toMatchObject({
+    const columns = wrapper.getComponent(DataTableStub).props('columns') as Array<{
+      key: string
+      label: string
+      sortable: boolean
+    }>
+    expect(columns.find((column) => column.key === 'created_at')).toMatchObject({
       label: 'admin.providers.columns.createdAt',
-      sortable: true
+      sortable: true,
     })
   })
 
@@ -417,13 +458,13 @@ describe('admin ProvidersView bulk edit scope', () => {
           schedulable: true,
           extra: {},
           created_at: '2026-03-07T10:00:00Z',
-          updated_at: '2026-03-07T10:00:00Z'
-        }
+          updated_at: '2026-03-07T10:00:00Z',
+        },
       ],
       total: 1,
       page: 1,
       page_size: 20,
-      pages: 1
+      pages: 1,
     })
     setPrivacy
       .mockResolvedValueOnce({
@@ -435,7 +476,7 @@ describe('admin ProvidersView bulk edit scope', () => {
         schedulable: true,
         extra: { privacy_mode: 'training_off' },
         created_at: '2026-03-07T10:00:00Z',
-        updated_at: '2026-03-07T10:00:00Z'
+        updated_at: '2026-03-07T10:00:00Z',
       })
       .mockResolvedValueOnce({
         id: 1,
@@ -446,7 +487,7 @@ describe('admin ProvidersView bulk edit scope', () => {
         schedulable: true,
         extra: { privacy_mode: 'training_set_cf_blocked' },
         created_at: '2026-03-07T10:00:00Z',
-        updated_at: '2026-03-07T10:00:00Z'
+        updated_at: '2026-03-07T10:00:00Z',
       })
 
     const wrapper = mount(ProvidersView, {
@@ -454,12 +495,15 @@ describe('admin ProvidersView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
-            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+            template:
+              '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
           },
           DataTable: DataTableStub,
           Pagination: true,
           ConfirmDialog: true,
-          ProviderTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
+          ProviderTableActions: {
+            template: '<div><slot name="beforeCreate" /><slot name="after" /></div>',
+          },
           ProviderTableFilters: { template: '<div></div>' },
           ProviderBulkActionsBar: ProviderBulkActionsBarStub,
           ProviderActionMenu: ProviderActionMenuStub,
@@ -481,13 +525,15 @@ describe('admin ProvidersView bulk edit scope', () => {
           ProviderTodayStatsCell: true,
           ProviderGroupsCell: true,
           ProviderUsageCell: true,
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     await flushPromises()
-    const moreButton = wrapper.findAll('button').find(button => button.text().includes('common.more'))
+    const moreButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('common.more'))
     expect(moreButton).toBeTruthy()
     await moreButton!.trigger('click')
     await wrapper.get('[data-test="set-privacy"]').trigger('click')
@@ -515,7 +561,7 @@ describe('admin ProvidersView bulk edit scope', () => {
           status: 'active',
           schedulable: true,
           created_at: '2026-03-07T10:00:00Z',
-          updated_at: '2026-03-07T10:00:00Z'
+          updated_at: '2026-03-07T10:00:00Z',
         },
         {
           id: 2,
@@ -525,7 +571,7 @@ describe('admin ProvidersView bulk edit scope', () => {
           status: 'active',
           schedulable: true,
           created_at: '2026-03-07T10:00:00Z',
-          updated_at: '2026-03-07T10:00:00Z'
+          updated_at: '2026-03-07T10:00:00Z',
         },
         {
           id: 3,
@@ -535,7 +581,7 @@ describe('admin ProvidersView bulk edit scope', () => {
           status: 'active',
           schedulable: true,
           created_at: '2026-03-07T10:00:00Z',
-          updated_at: '2026-03-07T10:00:00Z'
+          updated_at: '2026-03-07T10:00:00Z',
         },
         {
           id: 4,
@@ -545,13 +591,13 @@ describe('admin ProvidersView bulk edit scope', () => {
           status: 'active',
           schedulable: true,
           created_at: '2026-03-07T10:00:00Z',
-          updated_at: '2026-03-07T10:00:00Z'
-        }
+          updated_at: '2026-03-07T10:00:00Z',
+        },
       ],
       total: 4,
       page: 1,
       page_size: 20,
-      pages: 1
+      pages: 1,
     })
 
     const wrapper = mount(ProvidersView, {
@@ -559,12 +605,15 @@ describe('admin ProvidersView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
-            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+            template:
+              '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
           },
           DataTable: DataTableStub,
           Pagination: true,
           ConfirmDialog: true,
-          ProviderTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
+          ProviderTableActions: {
+            template: '<div><slot name="beforeCreate" /><slot name="after" /></div>',
+          },
           ProviderTableFilters: { template: '<div></div>' },
           ProviderBulkActionsBar: ProviderBulkActionsBarStub,
           ProviderActionMenu: true,
@@ -586,9 +635,9 @@ describe('admin ProvidersView bulk edit scope', () => {
           ProviderTodayStatsCell: true,
           ProviderGroupsCell: true,
           ProviderUsageCell: true,
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -622,13 +671,13 @@ describe('admin ProvidersView bulk edit scope', () => {
           status: 'active',
           schedulable: true,
           created_at: '2026-03-07T10:00:00Z',
-          updated_at: '2026-03-07T10:00:00Z'
-        }
+          updated_at: '2026-03-07T10:00:00Z',
+        },
       ],
       total: 2,
       page: 1,
       page_size: 1,
-      pages: 2
+      pages: 2,
     })
     getById.mockResolvedValue({
       id: 99,
@@ -638,7 +687,7 @@ describe('admin ProvidersView bulk edit scope', () => {
       status: 'active',
       schedulable: true,
       created_at: '2026-03-07T10:00:00Z',
-      updated_at: '2026-03-07T10:00:00Z'
+      updated_at: '2026-03-07T10:00:00Z',
     })
 
     const wrapper = mount(ProvidersView, {
@@ -646,12 +695,15 @@ describe('admin ProvidersView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
-            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+            template:
+              '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
           },
           DataTable: DataTableStub,
           Pagination: true,
           ConfirmDialog: true,
-          ProviderTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
+          ProviderTableActions: {
+            template: '<div><slot name="beforeCreate" /><slot name="after" /></div>',
+          },
           ProviderTableFilters: { template: '<div></div>' },
           ProviderBulkActionsBar: ProviderBulkActionsBarStub,
           ProviderActionMenu: true,
@@ -673,9 +725,9 @@ describe('admin ProvidersView bulk edit scope', () => {
           ProviderTodayStatsCell: true,
           ProviderGroupsCell: true,
           ProviderUsageCell: true,
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -697,7 +749,10 @@ describe('admin ProvidersView bulk edit scope', () => {
   })
 
   it('falls back to name sorting for the removed upstream billing sort key', async () => {
-    localStorage.setItem('provider-table-sort', JSON.stringify({ key: 'upstream_billing_rate', order: 'asc' }))
+    localStorage.setItem(
+      'provider-table-sort',
+      JSON.stringify({ key: 'upstream_billing_rate', order: 'asc' }),
+    )
 
     const wrapper = mount(ProvidersView, {
       global: {
@@ -729,17 +784,19 @@ describe('admin ProvidersView bulk edit scope', () => {
           ProviderTodayStatsCell: true,
           ProviderGroupsCell: true,
           ProviderUsageCell: true,
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     await flushPromises()
 
-    expect(listProviders.mock.calls[0]?.[2]).toEqual(expect.objectContaining({
-      sort_by: 'name',
-      sort_order: 'asc'
-    }))
+    expect(listProviders.mock.calls[0]?.[2]).toEqual(
+      expect.objectContaining({
+        sort_by: 'name',
+        sort_order: 'asc',
+      }),
+    )
     expect(wrapper.find('[data-test="probe-upstream-billing"]').exists()).toBe(false)
   })
 })

@@ -2,17 +2,42 @@
   <BaseDialog :show="show" :title="t('admin.users.userApiKeys')" width="wide" @close="handleClose">
     <div v-if="user" class="space-y-4">
       <div class="flex items-center gap-3 rounded-surface bg-gray-50 p-4 dark:bg-dark-700">
-        <UserAvatar :avatar-url="user.avatar_url || ''" :user-id="user.id" :alt="user.email" size-class="h-10 w-10" />
-        <div><p class="font-medium text-gray-900 dark:text-white">{{ user.email }}</p><p class="text-sm text-gray-500 dark:text-dark-400">{{ user.username }}</p></div>
+        <UserAvatar
+          :avatar-url="user.avatar_url || ''"
+          :user-id="user.id"
+          :alt="user.email"
+          size-class="h-10 w-10"
+        />
+        <div
+          ><p class="font-medium text-gray-900 dark:text-white">{{ user.email }}</p
+          ><p class="text-sm text-gray-500 dark:text-dark-400">{{ user.username }}</p></div
+        >
       </div>
       <ContentSkeleton v-if="loading" variant="list" :rows="3" class="py-4" />
-      <div v-else-if="apiKeys.length === 0" class="py-8 text-center"><p class="text-sm text-gray-500">{{ t('admin.users.noApiKeys') }}</p></div>
+      <div v-else-if="apiKeys.length === 0" class="py-8 text-center"
+        ><p class="text-sm text-gray-500">{{ t('admin.users.noApiKeys') }}</p></div
+      >
       <div v-else class="max-h-96 space-y-3 overflow-y-auto" @scroll="closeGroupSelector">
-        <div v-for="key in apiKeys" :key="key.id" class="rounded-surface border border-gray-200 bg-white p-4 dark:border-dark-600 dark:bg-dark-800">
+        <div
+          v-for="key in apiKeys"
+          :key="key.id"
+          class="rounded-surface border border-gray-200 bg-white p-4 dark:border-dark-600 dark:bg-dark-800"
+        >
           <div class="flex items-start justify-between">
             <div class="min-w-0 flex-1">
-              <div class="mb-1 flex items-center gap-2"><span class="font-medium text-gray-900 dark:text-white">{{ key.name }}</span><span :class="['badge text-xs', key.status === 'active' ? 'badge-success' : 'badge-danger']">{{ key.status }}</span></div>
-              <p class="truncate font-mono text-sm text-gray-500">{{ key.key.substring(0, 20) }}...{{ key.key.substring(key.key.length - 8) }}</p>
+              <div class="mb-1 flex items-center gap-2"
+                ><span class="font-medium text-gray-900 dark:text-white">{{ key.name }}</span
+                ><span
+                  :class="[
+                    'badge text-xs',
+                    key.status === 'active' ? 'badge-success' : 'badge-danger',
+                  ]"
+                  >{{ key.status }}</span
+                ></div
+              >
+              <p class="truncate font-mono text-sm text-gray-500"
+                >{{ key.key.substring(0, 20) }}...{{ key.key.substring(key.key.length - 8) }}</p
+              >
             </div>
           </div>
           <div class="mt-3 flex flex-wrap items-start gap-4 text-xs text-gray-500">
@@ -29,9 +54,14 @@
                   :key="`${key.id}-${binding.group_id}-${binding.prefix}`"
                   class="inline-flex max-w-full min-w-0 items-center gap-1 rounded-compact border border-gray-200 bg-gray-50 px-1.5 py-1 dark:border-dark-600 dark:bg-dark-700"
                 >
-                  <span class="max-w-24 truncate font-mono font-semibold text-primary-700 dark:text-primary-300">{{ binding.prefix }}</span>
+                  <span
+                    class="max-w-24 truncate font-mono font-semibold text-primary-700 dark:text-primary-300"
+                    >{{ binding.prefix }}</span
+                  >
                   <span class="text-gray-300 dark:text-dark-500">/</span>
-                  <span class="max-w-36 truncate text-gray-600 dark:text-dark-300">{{ binding.group?.name || `#${binding.group_id}` }}</span>
+                  <span class="max-w-36 truncate text-gray-600 dark:text-dark-300">{{
+                    binding.group?.name || `#${binding.group_id}`
+                  }}</span>
                 </span>
               </div>
               <span v-else class="py-1 text-gray-400 italic">{{ t('admin.users.none') }}</span>
@@ -59,10 +89,20 @@
                   v-if="updatingKeyIds.has(key.id)"
                   class="h-3 w-3 animate-spin text-primary-500"
                 />
-                <Icon name="sort" size="xs" :animate-on-hover="false" v-else class="h-3 w-3 text-gray-400" />
+                <Icon
+                  name="sort"
+                  size="xs"
+                  :animate-on-hover="false"
+                  v-else
+                  class="h-3 w-3 text-gray-400"
+                />
               </button>
             </div>
-            <div class="flex items-center gap-1"><span>{{ t('admin.users.columns.created') }}: {{ formatDateTime(key.created_at) }}</span></div>
+            <div class="flex items-center gap-1"
+              ><span
+                >{{ t('admin.users.columns.created') }}: {{ formatDateTime(key.created_at) }}</span
+              ></div
+            >
           </div>
         </div>
       </div>
@@ -73,13 +113,15 @@
   <Teleport to="body">
     <MotionTransition name="dropdown-fade">
       <div
-        v-if="groupSelectorKeyId !== null && dropdownPosition" :inert="!(groupSelectorKeyId !== null && dropdownPosition) || undefined"
+        v-if="groupSelectorKeyId !== null && dropdownPosition"
+        :inert="!(groupSelectorKeyId !== null && dropdownPosition) || undefined"
         ref="dropdownRef"
         class="dropdown animate-in fade-in slide-in-from-top-2 fixed z-teleport-dropdown w-64 overflow-hidden duration-normal py-0"
         :style="{
           top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
-          bottom: dropdownPosition.bottom !== undefined ? dropdownPosition.bottom + 'px' : undefined,
-          left: dropdownPosition.left + 'px'
+          bottom:
+            dropdownPosition.bottom !== undefined ? dropdownPosition.bottom + 'px' : undefined,
+          left: dropdownPosition.left + 'px',
         }"
       >
         <div class="max-h-64 overflow-y-auto p-1.5">
@@ -90,7 +132,7 @@
               'flex w-full items-center rounded-control px-3 py-2 text-sm transition-colors',
               !selectedKeyForGroup?.group_id
                 ? 'bg-primary-50 dark:bg-primary-500/8 dark:text-primary-500'
-                : 'hover:bg-gray-100 dark:hover:bg-dark-700'
+                : 'hover:bg-gray-100 dark:hover:bg-dark-700',
             ]"
           >
             <span class="text-gray-500 italic">{{ t('admin.users.none') }}</span>
@@ -111,7 +153,7 @@
               'flex w-full items-center justify-between rounded-control px-3 py-2 text-sm transition-colors',
               selectedKeyForGroup?.group_id === group.id
                 ? 'bg-primary-50 dark:bg-primary-500/8 dark:text-primary-500'
-                : 'hover:bg-gray-100 dark:hover:bg-dark-700'
+                : 'hover:bg-gray-100 dark:hover:bg-dark-700',
             ]"
           >
             <GroupOptionItem
@@ -171,14 +213,17 @@ const setGroupButtonRef = (keyId: number, el: Element | ComponentPublicInstance 
   }
 }
 
-watch(() => props.show, (v) => {
-  if (v && props.user) {
-    load()
-    loadGroups()
-  } else {
-    closeGroupSelector()
-  }
-})
+watch(
+  () => props.show,
+  (v) => {
+    if (v && props.user) {
+      load()
+      loadGroups()
+    } else {
+      closeGroupSelector()
+    }
+  },
+)
 
 const load = async () => {
   if (!props.user) return
@@ -220,12 +265,12 @@ const openGroupSelector = (key: ApiKey) => {
         gap: 4,
         maxHeightRatio: 1,
         minComfortableHeight: 256 + 16,
-        pinLeftOnMobile: false
+        pinLeftOnMobile: false,
       })
       dropdownPosition.value = {
         top: position.top ?? undefined,
         bottom: position.bottom ?? undefined,
-        left: position.left
+        left: position.left,
       }
     }
     groupSelectorKeyId.value = key.id
@@ -250,7 +295,9 @@ const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
       apiKeys.value[idx] = result.api_key
     }
     if (result.auto_granted_group_access && result.granted_group_name) {
-      appStore.showSuccess(t('admin.users.groupChangedWithGrant', { group: result.granted_group_name }))
+      appStore.showSuccess(
+        t('admin.users.groupChangedWithGrant', { group: result.granted_group_name }),
+      )
     } else {
       appStore.showSuccess(t('admin.users.groupChangedSuccess'))
     }

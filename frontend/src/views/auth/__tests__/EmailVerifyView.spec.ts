@@ -43,7 +43,7 @@ const {
       adoption_required?: boolean
       suggested_display_name?: string
       suggested_avatar_url?: string
-    }
+    },
   },
 }))
 
@@ -152,7 +152,7 @@ describe('EmailVerifyView', () => {
         password: 'secret-123',
         tencent_captcha_ticket: 'initial-ticket',
         tencent_captcha_randstr: '@initial-rand',
-      })
+      }),
     )
 
     const CaptchaChallengeStub = defineComponent({
@@ -173,9 +173,8 @@ describe('EmailVerifyView', () => {
     })
 
     await flushPromises()
-    const resendButton = () => wrapper.findAll('button').find((button) =>
-      button.text().includes('auth.clickToResend')
-    )!
+    const resendButton = () =>
+      wrapper.findAll('button').find((button) => button.text().includes('auth.clickToResend'))!
 
     await resendButton().trigger('click')
     await flushPromises()
@@ -183,14 +182,20 @@ describe('EmailVerifyView', () => {
     await flushPromises()
 
     expect(verifyActionMock).toHaveBeenCalledTimes(2)
-    expect(sendVerifyCodeMock).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      tencent_captcha_ticket: 'ticket-1',
-      tencent_captcha_randstr: '@rand-1',
-    }))
-    expect(sendVerifyCodeMock).toHaveBeenNthCalledWith(3, expect.objectContaining({
-      tencent_captcha_ticket: 'ticket-2',
-      tencent_captcha_randstr: '@rand-2',
-    }))
+    expect(sendVerifyCodeMock).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        tencent_captcha_ticket: 'ticket-1',
+        tencent_captcha_randstr: '@rand-1',
+      }),
+    )
+    expect(sendVerifyCodeMock).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({
+        tencent_captcha_ticket: 'ticket-2',
+        tencent_captcha_randstr: '@rand-2',
+      }),
+    )
   })
 
   it('uses the pending oauth verify-code endpoint when register data carries a pending auth session', async () => {
@@ -205,7 +210,7 @@ describe('EmailVerifyView', () => {
       JSON.stringify({
         email: 'fresh@example.com',
         password: 'secret-123',
-      })
+      }),
     )
 
     mount(EmailVerifyView, {
@@ -242,7 +247,7 @@ describe('EmailVerifyView', () => {
         email: 'fresh@example.com',
         password: 'secret-123',
         turnstile_token: 'initial-proof',
-      })
+      }),
     )
 
     const wrapper = mount(EmailVerifyView, {
@@ -251,7 +256,8 @@ describe('EmailVerifyView', () => {
           AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
           Icon: true,
           TurnstileWidget: {
-            template: '<button data-testid="resend-captcha" @click="$emit(\'verify\', \'fresh-proof\')">verify</button>',
+            template:
+              '<button data-testid="resend-captcha" @click="$emit(\'verify\', \'fresh-proof\')">verify</button>',
           },
           transition: false,
         },
@@ -260,9 +266,11 @@ describe('EmailVerifyView', () => {
 
     await flushPromises()
 
-    expect(sendVerifyCodeMock).toHaveBeenCalledWith(expect.objectContaining({
-      turnstile_token: 'initial-proof',
-    }))
+    expect(sendVerifyCodeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        turnstile_token: 'initial-proof',
+      }),
+    )
     expect(wrapper.find('[data-testid="resend-captcha"]').exists()).toBe(true)
   })
 
@@ -284,7 +292,7 @@ describe('EmailVerifyView', () => {
       JSON.stringify({
         email: 'fresh@example.com',
         password: 'secret-123',
-      })
+      }),
     )
 
     mount(EmailVerifyView, {
@@ -325,7 +333,7 @@ describe('EmailVerifyView', () => {
       JSON.stringify({
         email: 'fresh@example.com',
         password: 'secret-123',
-      })
+      }),
     )
 
     mount(EmailVerifyView, {
@@ -372,7 +380,7 @@ describe('EmailVerifyView', () => {
       JSON.stringify({
         email: 'fresh@example.com',
         password: 'secret-123',
-      })
+      }),
     )
 
     mount(EmailVerifyView, {
@@ -411,7 +419,7 @@ describe('EmailVerifyView', () => {
         email: 'fresh@example.com',
         password: 'secret-123',
         aff_code: 'AFF123',
-      })
+      }),
     )
     apiClientPostMock.mockResolvedValue({
       data: {
@@ -475,7 +483,7 @@ describe('EmailVerifyView', () => {
         email: 'fresh@example.com',
         password: 'secret-123',
         turnstile_token: 'send-code-token',
-      })
+      }),
     )
     apiClientPostMock.mockResolvedValue({
       data: {
@@ -492,7 +500,8 @@ describe('EmailVerifyView', () => {
           AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
           Icon: true,
           TurnstileWidget: {
-            template: '<button data-testid="create-turnstile" @click="$emit(\'verify\', \'create-token\')">verify</button>',
+            template:
+              '<button data-testid="create-turnstile" @click="$emit(\'verify\', \'create-token\')">verify</button>',
             methods: {
               reset: createTurnstileResetMock,
             },
@@ -547,7 +556,7 @@ describe('EmailVerifyView', () => {
         email: 'fresh@example.com',
         password: 'secret-123',
         turnstile_token: 'send-code-token',
-      })
+      }),
     )
     apiClientPostMock.mockRejectedValue(new Error('invalid verify code'))
 
@@ -557,7 +566,8 @@ describe('EmailVerifyView', () => {
           AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
           Icon: true,
           TurnstileWidget: {
-            template: '<button data-testid="create-turnstile" @click="$emit(\'verify\', \'create-token\')">verify</button>',
+            template:
+              '<button data-testid="create-turnstile" @click="$emit(\'verify\', \'create-token\')">verify</button>',
             methods: {
               reset: createTurnstileResetMock,
             },
@@ -603,7 +613,7 @@ describe('EmailVerifyView', () => {
       JSON.stringify({
         email: 'fresh@example.com',
         password: 'secret-123',
-      })
+      }),
     )
     apiClientPostMock.mockResolvedValue({
       data: {
@@ -652,7 +662,7 @@ describe('EmailVerifyView', () => {
   it('keeps the normal email registration flow unchanged', async () => {
     localStorage.setItem(
       'affiliate_aff_code',
-      JSON.stringify({ code: 'AFF-OLD', expiresAt: Date.now() + 60000 })
+      JSON.stringify({ code: 'AFF-OLD', expiresAt: Date.now() + 60000 }),
     )
     sessionStorage.setItem('oauth_aff_code', 'AFF-OLD')
     sessionStorage.setItem(
@@ -662,7 +672,7 @@ describe('EmailVerifyView', () => {
         password: 'secret-456',
         promo_code: 'PROMO',
         invitation_code: 'INVITE',
-      })
+      }),
     )
     registerMock.mockResolvedValue({})
 
@@ -715,7 +725,7 @@ describe('EmailVerifyView', () => {
         password: 'secret-456',
         tencent_captcha_ticket: 'send-code-ticket',
         tencent_captcha_randstr: '@send-code-rand',
-      })
+      }),
     )
     registerMock.mockResolvedValue({})
 
@@ -736,10 +746,12 @@ describe('EmailVerifyView', () => {
     })
 
     await flushPromises()
-    expect(sendVerifyCodeMock).toHaveBeenCalledWith(expect.objectContaining({
-      tencent_captcha_ticket: 'send-code-ticket',
-      tencent_captcha_randstr: '@send-code-rand',
-    }))
+    expect(sendVerifyCodeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tencent_captcha_ticket: 'send-code-ticket',
+        tencent_captcha_randstr: '@send-code-rand',
+      }),
+    )
     expect(JSON.parse(sessionStorage.getItem('register_data') || '{}')).toEqual({
       email: 'normal@example.com',
       password: 'secret-456',
@@ -749,12 +761,14 @@ describe('EmailVerifyView', () => {
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
-    expect(registerMock).toHaveBeenCalledWith(expect.objectContaining({
-      email: 'normal@example.com',
-      verify_code: '654321',
-      tencent_captcha_ticket: undefined,
-      tencent_captcha_randstr: undefined,
-    }))
+    expect(registerMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: 'normal@example.com',
+        verify_code: '654321',
+        tencent_captcha_ticket: undefined,
+        tencent_captcha_randstr: undefined,
+      }),
+    )
   })
 
   it('submits a non-whitelist domain and localizes a send-code quota error', async () => {

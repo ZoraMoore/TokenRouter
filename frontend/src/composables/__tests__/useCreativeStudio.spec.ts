@@ -121,11 +121,17 @@ describe('useCreativeStudio', () => {
       max_mask_bytes: 4194304,
       allowed_mime_types: ['image/png', 'image/jpeg', 'image/webp'],
     })
-    mockedApi.getCreativeActiveRuns.mockResolvedValue({ items: [], next_cursor: '', has_more: false })
+    mockedApi.getCreativeActiveRuns.mockResolvedValue({
+      items: [],
+      next_cursor: '',
+      has_more: false,
+    })
     mockedApi.createCreativeRun.mockResolvedValue(makeRun({ id: 'run-1', status: 'queued' }))
     mockedApi.getCreativeRuns.mockResolvedValue({ items: [], total: 0 })
     mockedApi.getCreativeRun.mockResolvedValue(makeRun({ id: 'run-1', status: 'succeeded' }))
-    mockedApi.getCreativeRunOutputContent.mockResolvedValue(new Blob(['img'], { type: 'image/png' }))
+    mockedApi.getCreativeRunOutputContent.mockResolvedValue(
+      new Blob(['img'], { type: 'image/png' }),
+    )
     mockedApi.ackCreativeRunOutput.mockResolvedValue(undefined)
     mockedStore.saveAsset.mockResolvedValue({} as localStore.LocalAsset)
     mockedStore.deleteAsset.mockResolvedValue(undefined)
@@ -282,21 +288,21 @@ describe('useCreativeStudio', () => {
       expect(studio.estimatedCost.value).toBe(3)
       studio.imageSize.value = '4K'
       expect(studio.estimatedCost.value).toBe(4)
-		studio.imageSize.value = '512'
-		expect(studio.estimatedCost.value).toBe(1.5)
+      studio.imageSize.value = '512'
+      expect(studio.estimatedCost.value).toBe(1.5)
 
-		studio.imageSize.value = '2K'
-		expect(studio.estimatedCost.value).toBe(3)
+      studio.imageSize.value = '2K'
+      expect(studio.estimatedCost.value).toBe(3)
     })
   })
 
   describe('createRun 提交', () => {
     it('成功路径：FormData 字段齐全并启动轮询', async () => {
       const { studio } = await setupStudio()
-		studio.prompt.value = '一只猫'
-		studio.quality.value = 'high'
-		studio.background.value = 'opaque'
-		await Promise.resolve()
+      studio.prompt.value = '一只猫'
+      studio.quality.value = 'high'
+      studio.background.value = 'opaque'
+      await Promise.resolve()
       const sourceBlob = new Blob(['src'], { type: 'image/png' })
       mockedApi.createCreativeRun.mockResolvedValue(makeRun({ id: 'run-9', status: 'queued' }))
       mockedApi.getCreativeRuns.mockResolvedValue({
@@ -315,14 +321,14 @@ describe('useCreativeStudio', () => {
       expect(form.get('model')).toBe('model-x')
       expect(form.get('operation')).toBe('generate')
       expect(form.get('prompt')).toBe('一只猫')
-			expect(form.get('image_size')).toBe('1K')
-			expect(form.get('aspect_ratio')).toBe('auto')
-			expect(form.get('quality')).toBe('high')
-			expect(form.get('output_format')).toBeNull()
-			expect(form.get('output_compression')).toBeNull()
-			expect(form.get('background')).toBe('opaque')
-			expect(form.get('thinking_level')).toBe('minimal')
-			expect(form.get('response_mime_type')).toBeNull()
+      expect(form.get('image_size')).toBe('1K')
+      expect(form.get('aspect_ratio')).toBe('auto')
+      expect(form.get('quality')).toBe('high')
+      expect(form.get('output_format')).toBeNull()
+      expect(form.get('output_compression')).toBeNull()
+      expect(form.get('background')).toBe('opaque')
+      expect(form.get('thinking_level')).toBe('minimal')
+      expect(form.get('response_mime_type')).toBeNull()
       expect(form.getAll('source_images[]')).toHaveLength(1)
 
       // 进入轮询：前进 3s 后发出第一次批量列表查询
@@ -338,7 +344,11 @@ describe('useCreativeStudio', () => {
       studio.quality.value = 'high'
       await Promise.resolve()
       let resolveRun!: (run: CreativeRun) => void
-      mockedApi.createCreativeRun.mockReturnValue(new Promise((resolve) => { resolveRun = resolve }))
+      mockedApi.createCreativeRun.mockReturnValue(
+        new Promise((resolve) => {
+          resolveRun = resolve
+        }),
+      )
 
       const pending = studio.createRun({ sourceBlobs: [], maskBlob: null })
       studio.prompt.value = '提交后继续编辑'
@@ -378,22 +388,27 @@ describe('useCreativeStudio', () => {
     })
 
     it('applyRunParams 把历史参数和提示词填回输入框，超出模型能力的参数回到默认值', async () => {
-      mockedStore.loadRunParamsMap.mockResolvedValue(new Map([
-        ['run-3', {
-          runId: 'run-3',
-          optionKey: creativeOptionKey(MODEL),
-          groupName: 'Group A',
-          operation: 'edit',
-          prompt: '历史提示词',
-          imageSize: '4K',
-          aspectRatio: '16:9',
-          quality: 'low',
-          background: 'transparent',
-          thinkingLevel: 'high',
-          referenceCount: 2,
-          createdAt: 1,
-        }],
-      ]))
+      mockedStore.loadRunParamsMap.mockResolvedValue(
+        new Map([
+          [
+            'run-3',
+            {
+              runId: 'run-3',
+              optionKey: creativeOptionKey(MODEL),
+              groupName: 'Group A',
+              operation: 'edit',
+              prompt: '历史提示词',
+              imageSize: '4K',
+              aspectRatio: '16:9',
+              quality: 'low',
+              background: 'transparent',
+              thinkingLevel: 'high',
+              referenceCount: 2,
+              createdAt: 1,
+            },
+          ],
+        ]),
+      )
       const { studio } = await setupStudio()
       await studio.refreshHistory()
 
@@ -411,8 +426,13 @@ describe('useCreativeStudio', () => {
     })
 
     it('任务参数读取失败时历史照常刷新', async () => {
-      mockedStore.loadRunParamsMap.mockRejectedValue(new localStore.LocalStoreError('unavailable', 'blocked'))
-      mockedApi.getCreativeRuns.mockResolvedValue({ items: [makeRun({ id: 'run-5', status: 'failed' })], total: 1 })
+      mockedStore.loadRunParamsMap.mockRejectedValue(
+        new localStore.LocalStoreError('unavailable', 'blocked'),
+      )
+      mockedApi.getCreativeRuns.mockResolvedValue({
+        items: [makeRun({ id: 'run-5', status: 'failed' })],
+        total: 1,
+      })
       vi.spyOn(console, 'error').mockImplementation(() => undefined)
       const { studio } = await setupStudio()
 
@@ -482,14 +502,13 @@ describe('useCreativeStudio', () => {
         status: 'queued',
         outputs: [{ output_index: 0, status: 'succeeded' }],
       })
-      mockedApi.createCreativeRun
-        .mockResolvedValueOnce(run1)
-        .mockResolvedValueOnce(run2)
+      mockedApi.createCreativeRun.mockResolvedValueOnce(run1).mockResolvedValueOnce(run2)
       let pollCount = 0
       mockedApi.getCreativeRuns.mockImplementation(() => {
         pollCount += 1
         const status = pollCount === 1 ? 'running' : 'succeeded'
-        const outputs = status === 'succeeded' ? [{ output_index: 0, status: 'succeeded' as const }] : []
+        const outputs =
+          status === 'succeeded' ? [{ output_index: 0, status: 'succeeded' as const }] : []
         return Promise.resolve({
           items: [
             makeRun({ id: 'run-2', status, outputs }),
@@ -639,8 +658,18 @@ describe('useCreativeStudio', () => {
       await vi.advanceTimersByTimeAsync(3000)
 
       expect(mockedApi.getCreativeRunOutputContent).toHaveBeenCalledTimes(2)
-      expect(mockedApi.getCreativeRunOutputContent).toHaveBeenNthCalledWith(1, 'run-1', 0, currentWorkspaceId())
-      expect(mockedApi.getCreativeRunOutputContent).toHaveBeenNthCalledWith(2, 'run-1', 1, currentWorkspaceId())
+      expect(mockedApi.getCreativeRunOutputContent).toHaveBeenNthCalledWith(
+        1,
+        'run-1',
+        0,
+        currentWorkspaceId(),
+      )
+      expect(mockedApi.getCreativeRunOutputContent).toHaveBeenNthCalledWith(
+        2,
+        'run-1',
+        1,
+        currentWorkspaceId(),
+      )
 
       expect(mockedStore.saveAsset).toHaveBeenCalledTimes(2)
       const savedKeys = mockedStore.saveAsset.mock.calls.map(([asset]) => asset.key)
@@ -651,8 +680,18 @@ describe('useCreativeStudio', () => {
       }
 
       expect(mockedApi.ackCreativeRunOutput).toHaveBeenCalledTimes(2)
-      expect(mockedApi.ackCreativeRunOutput).toHaveBeenNthCalledWith(1, 'run-1', 0, currentWorkspaceId())
-      expect(mockedApi.ackCreativeRunOutput).toHaveBeenNthCalledWith(2, 'run-1', 1, currentWorkspaceId())
+      expect(mockedApi.ackCreativeRunOutput).toHaveBeenNthCalledWith(
+        1,
+        'run-1',
+        0,
+        currentWorkspaceId(),
+      )
+      expect(mockedApi.ackCreativeRunOutput).toHaveBeenNthCalledWith(
+        2,
+        'run-1',
+        1,
+        currentWorkspaceId(),
+      )
       expect(studio.missingOutputKeys.value.size).toBe(0)
     })
 
@@ -700,11 +739,13 @@ describe('useCreativeStudio', () => {
     it('已 ack 的输出跳过取回', async () => {
       const { studio } = await setupStudio()
       mockedApi.getCreativeRuns.mockResolvedValue({
-        items: [makeRun({
-          id: 'run-1',
-          status: 'succeeded',
-          outputs: [{ output_index: 0, status: 'succeeded', acked_at: 1725000000 }],
-        })],
+        items: [
+          makeRun({
+            id: 'run-1',
+            status: 'succeeded',
+            outputs: [{ output_index: 0, status: 'succeeded', acked_at: 1725000000 }],
+          }),
+        ],
         total: 1,
       })
 
@@ -732,7 +773,10 @@ describe('useCreativeStudio', () => {
       const { studio } = await setupStudio()
       const blob0 = new Blob(['img-0'], { type: 'image/png' })
       const blob1 = new Blob(['img-1'], { type: 'image/png' })
-      mockedApi.getCreativeRuns.mockResolvedValue({ items: [succeededRunWithTwoOutputs()], total: 1 })
+      mockedApi.getCreativeRuns.mockResolvedValue({
+        items: [succeededRunWithTwoOutputs()],
+        total: 1,
+      })
       mockedApi.getCreativeRunOutputContent.mockImplementation((_runId: string, index: number) =>
         Promise.resolve(index === 0 ? blob0 : blob1),
       )
@@ -745,14 +789,25 @@ describe('useCreativeStudio', () => {
       // 先 save + ack，再上板
       expect(mockedApi.ackCreativeRunOutput).toHaveBeenCalledTimes(2)
       expect(bridge.placeOutput).toHaveBeenCalledTimes(2)
-      expect(bridge.placeOutput).toHaveBeenNthCalledWith(1, { blob: blob0, runId: 'run-1', outputIndex: 0 })
-      expect(bridge.placeOutput).toHaveBeenNthCalledWith(2, { blob: blob1, runId: 'run-1', outputIndex: 1 })
+      expect(bridge.placeOutput).toHaveBeenNthCalledWith(1, {
+        blob: blob0,
+        runId: 'run-1',
+        outputIndex: 0,
+      })
+      expect(bridge.placeOutput).toHaveBeenNthCalledWith(2, {
+        blob: blob1,
+        runId: 'run-1',
+        outputIndex: 1,
+      })
       expect(studio.missingOutputKeys.value.size).toBe(0)
     })
 
     it('多输出上板按顺序等待前一张完成，避免并发覆盖画布状态', async () => {
       const { studio } = await setupStudio()
-      mockedApi.getCreativeRuns.mockResolvedValue({ items: [succeededRunWithTwoOutputs()], total: 1 })
+      mockedApi.getCreativeRuns.mockResolvedValue({
+        items: [succeededRunWithTwoOutputs()],
+        total: 1,
+      })
 
       let resolveFirst!: () => void
       const firstPlacementDone = new Promise<void>((resolve) => {
@@ -781,7 +836,10 @@ describe('useCreativeStudio', () => {
 
     it('桥接 placeOutput 抛异常不影响收割与 ack', async () => {
       const { studio } = await setupStudio()
-      mockedApi.getCreativeRuns.mockResolvedValue({ items: [succeededRunWithTwoOutputs()], total: 1 })
+      mockedApi.getCreativeRuns.mockResolvedValue({
+        items: [succeededRunWithTwoOutputs()],
+        total: 1,
+      })
       const bridge = {
         placeOutput: vi.fn(() => {
           throw new Error('canvas not ready')
@@ -808,7 +866,9 @@ describe('useCreativeStudio', () => {
 
       // 本地有素材：委托桥接导入
       const blob = new Blob(['img'], { type: 'image/png' })
-      studio.outputAssetMap.value = new Map([['output:run-9:0', { key: 'output:run-9:0', kind: 'output', blob, createdAt: 1 }]])
+      studio.outputAssetMap.value = new Map([
+        ['output:run-9:0', { key: 'output:run-9:0', kind: 'output', blob, createdAt: 1 }],
+      ])
       expect(studio.importOutputToCanvas('run-9', 0)).toBe(true)
       expect(bridge.importToCanvas).toHaveBeenCalledWith(blob, 'run-9', 0)
 
@@ -923,14 +983,16 @@ describe('useCreativeStudio', () => {
       async (status) => {
         const { studio, wrapper } = await setupStudio()
         mockedApi.getCreativeRuns.mockResolvedValue({
-          items: [makeRun({ id: 'balance-run', status: 'running' })], total: 1,
+          items: [makeRun({ id: 'balance-run', status: 'running' })],
+          total: 1,
         })
         await studio.refreshHistory()
         await flushPromises()
         refreshUser.mockClear()
 
         mockedApi.getCreativeRuns.mockResolvedValue({
-          items: [makeRun({ id: 'balance-run', status })], total: 1,
+          items: [makeRun({ id: 'balance-run', status })],
+          total: 1,
         })
         await studio.refreshHistory()
         await flushPromises()
@@ -969,14 +1031,18 @@ describe('useCreativeStudio', () => {
     it('serializes a settlement refresh behind a pending reservation refresh', async () => {
       const { studio, wrapper } = await setupStudio()
       let resolveReservation!: () => void
-      refreshUser.mockImplementationOnce(() => new Promise<void>((resolve) => {
-        resolveReservation = resolve
-      }))
+      refreshUser.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveReservation = resolve
+          }),
+      )
       studio.prompt.value = 'An illustrated city'
       await studio.createRun({ sourceBlobs: [], maskBlob: null })
       await flushPromises()
       mockedApi.getCreativeRuns.mockResolvedValue({
-        items: [makeRun({ id: 'run-1', status: 'succeeded' })], total: 1,
+        items: [makeRun({ id: 'run-1', status: 'succeeded' })],
+        total: 1,
       })
 
       await studio.refreshHistory()
@@ -994,14 +1060,20 @@ describe('useCreativeStudio', () => {
     it('refreshes settled funds before the output download completes', async () => {
       const { studio, wrapper } = await setupStudio()
       let resolveOutput!: (blob: Blob) => void
-      mockedApi.getCreativeRunOutputContent.mockImplementationOnce(() => new Promise<Blob>((resolve) => {
-        resolveOutput = resolve
-      }))
+      mockedApi.getCreativeRunOutputContent.mockImplementationOnce(
+        () =>
+          new Promise<Blob>((resolve) => {
+            resolveOutput = resolve
+          }),
+      )
       mockedApi.getCreativeRuns.mockResolvedValue({
-        items: [makeRun({
-          id: 'download-run', status: 'succeeded',
-          outputs: [{ output_index: 0, status: 'succeeded' }],
-        })],
+        items: [
+          makeRun({
+            id: 'download-run',
+            status: 'succeeded',
+            outputs: [{ output_index: 0, status: 'succeeded' }],
+          }),
+        ],
         total: 1,
       })
 
@@ -1027,10 +1099,14 @@ describe('useCreativeStudio', () => {
       expect(await studio.createRun({ sourceBlobs: [], maskBlob: null })).toBe(true)
       await flushPromises()
       expect(studio.error.value).toBe('')
-      expect(consoleError).toHaveBeenCalledWith('Failed to refresh creative balance:', expect.any(Error))
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to refresh creative balance:',
+        expect.any(Error),
+      )
 
       mockedApi.getCreativeRuns.mockResolvedValue({
-        items: [makeRun({ id: 'run-1', status: 'failed' })], total: 1,
+        items: [makeRun({ id: 'run-1', status: 'failed' })],
+        total: 1,
       })
       await studio.refreshHistory()
       await flushPromises()
@@ -1055,8 +1131,18 @@ describe('useCreativeStudio', () => {
 
       expect(studio.runHistory.value.map((run) => run.id)).toEqual(['recent-run', 'older-active'])
       expect(studio.polling.value).toBe(true)
-      expect(mockedApi.getCreativeActiveRuns).toHaveBeenNthCalledWith(1, currentWorkspaceId(), undefined, 100)
-      expect(mockedApi.getCreativeActiveRuns).toHaveBeenNthCalledWith(2, currentWorkspaceId(), 'next', 100)
+      expect(mockedApi.getCreativeActiveRuns).toHaveBeenNthCalledWith(
+        1,
+        currentWorkspaceId(),
+        undefined,
+        100,
+      )
+      expect(mockedApi.getCreativeActiveRuns).toHaveBeenNthCalledWith(
+        2,
+        currentWorkspaceId(),
+        'next',
+        100,
+      )
     })
 
     it('工作区本地存储不可用时不回退到共享历史', async () => {
@@ -1119,7 +1205,11 @@ describe('useCreativeStudio', () => {
       expect(studio.outputAssetMap.value.has('output:run-7:1')).toBe(true)
       expect(studio.missingOutputKeys.value.has('output:run-7:1')).toBe(false)
       expect(studio.missingOutputKeys.value.has('output:run-7:0')).toBe(false)
-      expect(mockedApi.getCreativeRunOutputContent).toHaveBeenCalledWith('run-7', 1, currentWorkspaceId())
+      expect(mockedApi.getCreativeRunOutputContent).toHaveBeenCalledWith(
+        'run-7',
+        1,
+        currentWorkspaceId(),
+      )
       expect(mockedApi.ackCreativeRunOutput).toHaveBeenCalledWith('run-7', 1, currentWorkspaceId())
     })
 
@@ -1136,7 +1226,11 @@ describe('useCreativeStudio', () => {
 
       await studio.refreshHistory()
 
-      expect(mockedApi.getCreativeRunOutputContent).toHaveBeenCalledWith('run-history-recover', 0, currentWorkspaceId())
+      expect(mockedApi.getCreativeRunOutputContent).toHaveBeenCalledWith(
+        'run-history-recover',
+        0,
+        currentWorkspaceId(),
+      )
       expect(mockedStore.saveAsset).toHaveBeenCalledWith(
         expect.objectContaining({
           key: 'output:run-history-recover:0',
@@ -1144,7 +1238,11 @@ describe('useCreativeStudio', () => {
           blob,
         }),
       )
-      expect(mockedApi.ackCreativeRunOutput).toHaveBeenCalledWith('run-history-recover', 0, currentWorkspaceId())
+      expect(mockedApi.ackCreativeRunOutput).toHaveBeenCalledWith(
+        'run-history-recover',
+        0,
+        currentWorkspaceId(),
+      )
       expect(studio.outputAssetMap.value.get('output:run-history-recover:0')?.blob).toBe(blob)
       expect(studio.missingOutputKeys.value.has('output:run-history-recover:0')).toBe(false)
     })
@@ -1172,7 +1270,11 @@ describe('useCreativeStudio', () => {
       await studio.refreshHistory()
 
       expect(mockedApi.getCreativeRunOutputContent).not.toHaveBeenCalled()
-      expect(mockedApi.ackCreativeRunOutput).toHaveBeenCalledWith('run-local-recover', 0, currentWorkspaceId())
+      expect(mockedApi.ackCreativeRunOutput).toHaveBeenCalledWith(
+        'run-local-recover',
+        0,
+        currentWorkspaceId(),
+      )
       expect(studio.outputAssetMap.value.get(localOutput.key)).toEqual(localOutput)
       expect(studio.missingOutputKeys.value.has(localOutput.key)).toBe(false)
     })

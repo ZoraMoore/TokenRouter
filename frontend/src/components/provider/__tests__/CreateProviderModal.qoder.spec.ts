@@ -11,7 +11,7 @@ const {
   getSettingsMock,
   getWebSearchEmulationConfigMock,
   listTLSProfilesMock,
-  listTLSRoutersMock
+  listTLSRoutersMock,
 } = vi.hoisted(() => ({
   createProviderMock: vi.fn(),
   generateQoderAuthUrlMock: vi.fn(),
@@ -20,31 +20,31 @@ const {
   getSettingsMock: vi.fn(),
   getWebSearchEmulationConfigMock: vi.fn(),
   listTLSProfilesMock: vi.fn(),
-  listTLSRoutersMock: vi.fn()
+  listTLSRoutersMock: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     providers: {
       create: createProviderMock,
-      checkMixedChannelRisk: vi.fn()
+      checkMixedChannelRisk: vi.fn(),
     },
     settings: {
       getSettings: getSettingsMock,
       getWebSearchEmulationConfig: getWebSearchEmulationConfigMock,
     },
     tlsFingerprintProfiles: {
-      list: listTLSProfilesMock
+      list: listTLSProfilesMock,
     },
     tlsFingerprintRouters: {
-      list: listTLSRoutersMock
+      list: listTLSRoutersMock,
     },
     qoder: {
       generateAuthUrl: generateQoderAuthUrlMock,
       exchangeCode: exchangeQoderCodeMock,
-      poll: pollQoderAuthMock
-    }
-  }
+      poll: pollQoderAuthMock,
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
@@ -52,8 +52,8 @@ vi.mock('@/stores/app', () => ({
     showError: vi.fn(),
     showSuccess: vi.fn(),
     showInfo: vi.fn(),
-    showWarning: vi.fn()
-  })
+    showWarning: vi.fn(),
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -61,8 +61,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -73,11 +73,11 @@ const BaseDialogStub = defineComponent({
   props: {
     show: {
       type: Boolean,
-      default: false
-    }
+      default: false,
+    },
   },
   emits: ['close'],
-  template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+  template: '<div v-if="show"><slot /><slot name="footer" /></div>',
 })
 
 const ModelWhitelistSelectorStub = defineComponent({
@@ -85,12 +85,12 @@ const ModelWhitelistSelectorStub = defineComponent({
   props: {
     modelValue: {
       type: Array,
-      default: () => []
+      default: () => [],
     },
     models: {
       type: Array,
-      default: () => []
-    }
+      default: () => [],
+    },
   },
   emits: ['update:modelValue'],
   template: `
@@ -106,7 +106,7 @@ const ModelWhitelistSelectorStub = defineComponent({
         {{ Array.isArray(modelValue) ? modelValue.join(',') : '' }}
       </span>
     </div>
-  `
+  `,
 })
 
 const OAuthAuthorizationFlowStub = defineComponent({
@@ -114,20 +114,20 @@ const OAuthAuthorizationFlowStub = defineComponent({
   props: {
     authUrl: { type: String, default: '' },
     sessionId: { type: String, default: '' },
-    loading: { type: Boolean, default: false }
+    loading: { type: Boolean, default: false },
   },
   emits: ['generate-url'],
   data: () => ({
     authCode: 'http://localhost:1455/callback?code=code&state=state-value',
     oauthState: '',
-    inputMethod: 'manual'
+    inputMethod: 'manual',
   }),
   methods: {
     reset() {
       this.authCode = ''
       this.oauthState = ''
       this.inputMethod = 'manual'
-    }
+    },
   },
   template: `
     <div>
@@ -136,7 +136,7 @@ const OAuthAuthorizationFlowStub = defineComponent({
       </button>
       <span data-testid="qoder-oauth-session">{{ sessionId }}</span>
     </div>
-  `
+  `,
 })
 
 function mountModal() {
@@ -144,7 +144,7 @@ function mountModal() {
     props: {
       show: true,
       proxies: [],
-      groups: []
+      groups: [],
     },
     global: {
       stubs: {
@@ -156,9 +156,9 @@ function mountModal() {
         GroupSelector: true,
         OAuthAuthorizationFlow: OAuthAuthorizationFlowStub,
         QuotaLimitCard: true,
-        ModelWhitelistSelector: ModelWhitelistSelectorStub
-      }
-    }
+        ModelWhitelistSelector: ModelWhitelistSelectorStub,
+      },
+    },
   })
 }
 
@@ -176,7 +176,9 @@ async function openQoderOAuthStep(wrapper: ReturnType<typeof mountModal>) {
 
   const nameInput = wrapper
     .findAll('input')
-    .find((input) => input.attributes('type') === 'text' && input.attributes('required') !== undefined)
+    .find(
+      (input) => input.attributes('type') === 'text' && input.attributes('required') !== undefined,
+    )
   expect(nameInput).toBeTruthy()
   await nameInput!.setValue('Qoder OAuth')
   await wrapper.get('form#create-provider-form').trigger('submit.prevent')
@@ -194,7 +196,9 @@ async function fillQoderManualForm(wrapper: ReturnType<typeof mountModal>) {
   await flushPromises()
 
   const inputs = wrapper.findAll('input')
-  const nameInput = inputs.find((input) => input.attributes('type') === 'text' && input.attributes('required') !== undefined)
+  const nameInput = inputs.find(
+    (input) => input.attributes('type') === 'text' && input.attributes('required') !== undefined,
+  )
   expect(nameInput).toBeTruthy()
   await nameInput!.setValue('Qoder COSY')
 
@@ -206,9 +210,15 @@ async function fillQoderManualForm(wrapper: ReturnType<typeof mountModal>) {
   await flushPromises()
 
   const visibleInputs = wrapper.findAll('input')
-  await visibleInputs.find((input) => input.attributes('placeholder') === 'dt-...')!.setValue('token')
-  await visibleInputs.find((input) => input.attributes('placeholder') === 'machine_id')!.setValue('machine')
-  await visibleInputs.find((input) => input.attributes('placeholder') === 'uid or aid')!.setValue('uid')
+  await visibleInputs
+    .find((input) => input.attributes('placeholder') === 'dt-...')!
+    .setValue('token')
+  await visibleInputs
+    .find((input) => input.attributes('placeholder') === 'machine_id')!
+    .setValue('machine')
+  await visibleInputs
+    .find((input) => input.attributes('placeholder') === 'uid or aid')!
+    .setValue('uid')
 }
 
 describe('CreateProviderModal Qoder model restriction', () => {
@@ -258,7 +268,9 @@ describe('CreateProviderModal Qoder model restriction', () => {
     await flushPromises()
 
     const inputs = wrapper.findAll('input')
-    const nameInput = inputs.find((input) => input.attributes('type') === 'text' && input.attributes('required') !== undefined)
+    const nameInput = inputs.find(
+      (input) => input.attributes('type') === 'text' && input.attributes('required') !== undefined,
+    )
     expect(nameInput).toBeTruthy()
     await nameInput!.setValue('Qoder PAT')
 
@@ -269,7 +281,9 @@ describe('CreateProviderModal Qoder model restriction', () => {
     await manualButton!.trigger('click')
     await flushPromises()
 
-    const patInput = wrapper.findAll('input').find((input) => input.attributes('placeholder') === 'pat-...')
+    const patInput = wrapper
+      .findAll('input')
+      .find((input) => input.attributes('placeholder') === 'pat-...')
     expect(patInput).toBeTruthy()
     await patInput!.setValue('pat-123')
 
@@ -299,7 +313,7 @@ describe('CreateProviderModal Qoder model restriction', () => {
       site: 'cn',
       refresh_mode: 'cosy',
       security_oauth_token: 'token',
-      machine_id: 'machine'
+      machine_id: 'machine',
     })
   })
 
@@ -336,7 +350,7 @@ describe('CreateProviderModal Qoder model restriction', () => {
     expect(createProviderMock).toHaveBeenCalledTimes(1)
     const payload = createProviderMock.mock.calls[0]?.[0]
     expect(payload.extra).toEqual({
-      enable_tls_fingerprint: true
+      enable_tls_fingerprint: true,
     })
   })
 
@@ -344,12 +358,18 @@ describe('CreateProviderModal Qoder model restriction', () => {
     const wrapper = mountModal()
     await fillQoderManualForm(wrapper)
 
-    const addMappingButton = wrapper.findAll('button').find(button => button.text().includes('admin.providers.addMapping'))
+    const addMappingButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.providers.addMapping'))
     expect(addMappingButton).toBeTruthy()
     await addMappingButton!.trigger('click')
 
-    const requestInput = wrapper.findAll('input').find(input => input.attributes('placeholder') === 'admin.providers.requestModel')
-    const targetInput = wrapper.findAll('input').find(input => input.attributes('placeholder') === 'admin.providers.actualModel')
+    const requestInput = wrapper
+      .findAll('input')
+      .find((input) => input.attributes('placeholder') === 'admin.providers.requestModel')
+    const targetInput = wrapper
+      .findAll('input')
+      .find((input) => input.attributes('placeholder') === 'admin.providers.actualModel')
     expect(requestInput).toBeTruthy()
     expect(targetInput).toBeTruthy()
     await requestInput!.setValue('glm-5.2')
@@ -386,7 +406,7 @@ describe('CreateProviderModal Qoder model restriction', () => {
       session_id: 'old-session',
       state: 'old-state',
       expires_in: 600,
-      interval: 2
+      interval: 2,
     })
     await flushPromises()
 
@@ -401,7 +421,7 @@ describe('CreateProviderModal Qoder model restriction', () => {
       session_id: 'global-session',
       state: 'state-value',
       expires_in: 600,
-      interval: 2
+      interval: 2,
     })
     const deferred = createDeferred<{
       security_oauth_token: string
@@ -422,7 +442,7 @@ describe('CreateProviderModal Qoder model restriction', () => {
     deferred.resolve({
       security_oauth_token: 'old-global-token',
       machine_id: 'old-machine',
-      site: 'global'
+      site: 'global',
     })
     await flushPromises()
 
@@ -436,12 +456,12 @@ describe('CreateProviderModal Qoder model restriction', () => {
       session_id: 'global-session',
       state: 'state-value',
       expires_in: 600,
-      interval: 2
+      interval: 2,
     })
     exchangeQoderCodeMock.mockResolvedValue({
       security_oauth_token: 'global-token',
       machine_id: 'global-machine',
-      site: 'global'
+      site: 'global',
     })
     const createDeferredRequest = createDeferred<Record<string, never>>()
     createProviderMock.mockReturnValueOnce(createDeferredRequest.promise)
@@ -476,12 +496,12 @@ describe('CreateProviderModal Qoder model restriction', () => {
       session_id: 'global-session',
       state: 'state-value',
       expires_in: 600,
-      interval: 2
+      interval: 2,
     })
     exchangeQoderCodeMock.mockResolvedValueOnce({
       security_oauth_token: 'global-token',
       machine_id: 'global-machine',
-      site: 'global'
+      site: 'global',
     })
     const createDeferredRequest = createDeferred<Record<string, never>>()
     createProviderMock.mockReturnValueOnce(createDeferredRequest.promise)
@@ -516,16 +536,14 @@ describe('CreateProviderModal Qoder model restriction', () => {
       session_id: 'global-session',
       state: 'state-value',
       expires_in: 600,
-      interval: 2
+      interval: 2,
     })
     exchangeQoderCodeMock.mockResolvedValue({
       security_oauth_token: 'global-token',
       machine_id: 'global-machine',
-      site: 'global'
+      site: 'global',
     })
-    createProviderMock
-      .mockRejectedValueOnce(new Error('create failed'))
-      .mockResolvedValueOnce({})
+    createProviderMock.mockRejectedValueOnce(new Error('create failed')).mockResolvedValueOnce({})
 
     const wrapper = mountModal()
     await openQoderOAuthStep(wrapper)
@@ -552,12 +570,12 @@ describe('CreateProviderModal Qoder model restriction', () => {
       session_id: 'global-session',
       state: 'state-value',
       expires_in: 600,
-      interval: 2
+      interval: 2,
     })
     exchangeQoderCodeMock.mockResolvedValue({
       security_oauth_token: 'global-token',
       machine_id: 'global-machine',
-      site: 'global'
+      site: 'global',
     })
 
     const wrapper = mountModal()
@@ -613,12 +631,12 @@ describe('CreateProviderModal Qoder model restriction', () => {
     const reusedPopup = {
       close: vi.fn(),
       focus: vi.fn(),
-      location: { href: 'about:blank' }
+      location: { href: 'about:blank' },
     }
     const replacementPopup = {
       close: vi.fn(),
       focus: vi.fn(),
-      location: { href: 'about:blank' }
+      location: { href: 'about:blank' },
     }
     vi.mocked(window.open)
       .mockReturnValueOnce(reusedPopup as unknown as Window)
@@ -638,7 +656,7 @@ describe('CreateProviderModal Qoder model restriction', () => {
       session_id: 'old-session',
       state: 'old-state',
       expires_in: 600,
-      interval: 2
+      interval: 2,
     })
     await flushPromises()
     expect(reusedPopup.close).toHaveBeenCalledTimes(1)
@@ -648,7 +666,7 @@ describe('CreateProviderModal Qoder model restriction', () => {
       session_id: 'current-session',
       state: 'current-state',
       expires_in: 600,
-      interval: 2
+      interval: 2,
     })
     await flushPromises()
     expect(reusedPopup.location.href).toBe('https://qoder.com/current-device')
@@ -660,7 +678,7 @@ describe('CreateProviderModal Qoder model restriction', () => {
       session_id: 'replacement-session',
       state: 'replacement-state',
       expires_in: 600,
-      interval: 2
+      interval: 2,
     })
     await flushPromises()
     expect(replacementPopup.location.href).toBe('https://qoder.com/replacement-device')

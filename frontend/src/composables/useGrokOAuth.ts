@@ -67,7 +67,7 @@ export function useGrokOAuth() {
       const payload: Record<string, unknown> = {
         session_id: params.sessionId,
         state: params.state,
-        code
+        code,
       }
       if (params.proxyId) payload.proxy_id = params.proxyId
 
@@ -77,7 +77,7 @@ export function useGrokOAuth() {
         err,
         t,
         'admin.providers.oauth.grok.errors',
-        t('admin.providers.oauth.grok.failedToExchangeCode')
+        t('admin.providers.oauth.grok.failedToExchangeCode'),
       )
       appStore.showError(error.value)
       return null
@@ -88,7 +88,7 @@ export function useGrokOAuth() {
 
   const validateRefreshToken = async (
     refreshToken: string,
-    proxyId?: number | null
+    proxyId?: number | null,
   ): Promise<GrokTokenInfo | null> => {
     if (!refreshToken.trim()) {
       error.value = t('admin.providers.oauth.grok.pleaseEnterRefreshToken')
@@ -105,7 +105,7 @@ export function useGrokOAuth() {
         err,
         t,
         'admin.providers.oauth.grok.errors',
-        t('admin.providers.oauth.grok.failedToValidateRT')
+        t('admin.providers.oauth.grok.failedToValidateRT'),
       )
       return null
     } finally {
@@ -134,8 +134,8 @@ export function useGrokOAuth() {
     const blocked = new Set(['sso_token', 'password', 'sso', 'sso-rw'])
     return Object.fromEntries(
       Object.entries(credentials).filter(
-        ([key, value]) => !blocked.has(key) && value !== undefined && value !== ''
-      )
+        ([key, value]) => !blocked.has(key) && value !== undefined && value !== '',
+      ),
     )
   }
 
@@ -149,7 +149,7 @@ export function useGrokOAuth() {
 
   const validateSSOToken = async (
     ssoToken: string,
-    proxyId?: number | null
+    proxyId?: number | null,
   ): Promise<GrokTokenInfo | null> => {
     if (!ssoToken.trim()) {
       error.value = t('admin.providers.oauth.grok.pleaseEnterSSOToken', 'Please enter an SSO token')
@@ -164,7 +164,7 @@ export function useGrokOAuth() {
         err,
         t,
         'admin.providers.oauth.grok.errors',
-        t('admin.providers.oauth.grok.failedToValidateSSO', 'Failed to validate SSO token')
+        t('admin.providers.oauth.grok.failedToValidateSSO', 'Failed to validate SSO token'),
       )
       appStore.showError(error.value)
       return null
@@ -175,10 +175,13 @@ export function useGrokOAuth() {
 
   const authorizePassword = async (
     emailAndPassword: string,
-    proxyId?: number | null
+    proxyId?: number | null,
   ): Promise<GrokTokenInfo | null> => {
     if (!emailAndPassword.trim()) {
-      error.value = t('admin.providers.oauth.grok.pleaseEnterPassword', 'Please enter email----password')
+      error.value = t(
+        'admin.providers.oauth.grok.pleaseEnterPassword',
+        'Please enter email----password',
+      )
       return null
     }
     loading.value = true
@@ -190,7 +193,7 @@ export function useGrokOAuth() {
         err,
         t,
         'admin.providers.oauth.grok.errors',
-        t('admin.providers.oauth.grok.failedToAuthorizePassword', 'Password authorization failed')
+        t('admin.providers.oauth.grok.failedToAuthorizePassword', 'Password authorization failed'),
       )
       appStore.showError(error.value)
       return null
@@ -212,6 +215,6 @@ export function useGrokOAuth() {
     validateSSOToken,
     authorizePassword,
     buildCredentials,
-    buildExtraInfo
+    buildExtraInfo,
   }
 }

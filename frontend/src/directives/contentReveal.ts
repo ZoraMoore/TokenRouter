@@ -22,9 +22,12 @@ function reveal(element: HTMLElement) {
   })
   state.animation = animation
   // 完成后释放动画，让后续主题和显隐样式控制元素。
-  void animation.finished.then(() => {
-    if (state.animation === animation) state.animation = undefined
-  }, () => {})
+  void animation.finished.then(
+    () => {
+      if (state.animation === animation) state.animation = undefined
+    },
+    () => {},
+  )
 }
 
 // @project-doc docs/architecture/frontend_ui_conventions.md#ui_motion

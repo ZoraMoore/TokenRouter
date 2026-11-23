@@ -12,7 +12,13 @@
         <Icon name="eye" size="sm" />
         {{ expanded ? t('marketplace.collapsePricing') : t('marketplace.viewPricing') }}
       </span>
-      <Icon name="chevronDown" class="transition-transform duration-normal" :class="{ 'rotate-180': expanded }" size="sm" :animate-on-hover="false" />
+      <Icon
+        name="chevronDown"
+        class="transition-transform duration-normal"
+        :class="{ 'rotate-180': expanded }"
+        size="sm"
+        :animate-on-hover="false"
+      />
     </button>
 
     <!-- 收起后保留上下文区间和 fast mode，退出期间同步折叠高度。 -->
@@ -20,7 +26,12 @@
       <div class="pt-3">
         <!-- 右上角：上下文区间、fast mode、推理档位和分时切换，定价行随选择联动。 -->
         <div
-          v-if="selectableIntervals.length > 0 || hasFastPricing || hasMaxEffortPricing || timeOptions.length > 0"
+          v-if="
+            selectableIntervals.length > 0 ||
+            hasFastPricing ||
+            hasMaxEffortPricing ||
+            timeOptions.length > 0
+          "
           class="mb-3 flex flex-wrap items-center justify-end gap-2"
         >
           <div
@@ -113,8 +124,14 @@
             :key="row.key"
             class="flex items-baseline justify-between gap-3 border-b border-gray-100 pb-2 text-sm dark:border-dark-700"
           >
-            <span class="min-w-0 max-w-[45%] shrink-0 break-words text-gray-500 dark:text-dark-400">{{ row.label }}</span>
-            <span class="min-w-0 break-words text-right font-medium [overflow-wrap:anywhere] tabular-nums text-gray-900 dark:text-white">{{ row.value }}</span>
+            <span
+              class="min-w-0 max-w-[45%] shrink-0 break-words text-gray-500 dark:text-dark-400"
+              >{{ row.label }}</span
+            >
+            <span
+              class="min-w-0 break-words text-right font-medium [overflow-wrap:anywhere] tabular-nums text-gray-900 dark:text-white"
+              >{{ row.value }}</span
+            >
           </div>
         </div>
         <p v-else class="text-sm text-gray-400 dark:text-dark-500">
@@ -163,7 +180,6 @@ const fastMode = ref(false)
 const maxEffortMode = ref(false)
 const selectedIntervalIndex = ref(0)
 
-
 interface PricingRow {
   key: string
   label: string
@@ -189,58 +205,118 @@ function formatPerImage(value: number): string {
 
 // 构建定价行。
 
-function tokenPricingRowsFromValues(pricing: MarketplaceModelPricing | MarketplacePricingInterval): PricingRow[] {
+function tokenPricingRowsFromValues(
+  pricing: MarketplaceModelPricing | MarketplacePricingInterval,
+): PricingRow[] {
   const rows: PricingRow[] = []
 
   if (hasPositiveValue(pricing.input_price_per_token)) {
-    rows.push({ key: 'input', label: t('marketplace.input'), value: formatPerMillion(pricing.input_price_per_token) })
+    rows.push({
+      key: 'input',
+      label: t('marketplace.input'),
+      value: formatPerMillion(pricing.input_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.image_input_price_per_token)) {
-    rows.push({ key: 'image_input', label: t('marketplace.imageInput'), value: formatPerMillion(pricing.image_input_price_per_token) })
+    rows.push({
+      key: 'image_input',
+      label: t('marketplace.imageInput'),
+      value: formatPerMillion(pricing.image_input_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.output_price_per_token)) {
-    rows.push({ key: 'output', label: t('marketplace.output'), value: formatPerMillion(pricing.output_price_per_token) })
+    rows.push({
+      key: 'output',
+      label: t('marketplace.output'),
+      value: formatPerMillion(pricing.output_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.cache_write_price_per_token)) {
-    rows.push({ key: 'cache_write', label: t('marketplace.cacheWrite'), value: formatPerMillion(pricing.cache_write_price_per_token) })
+    rows.push({
+      key: 'cache_write',
+      label: t('marketplace.cacheWrite'),
+      value: formatPerMillion(pricing.cache_write_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.cache_write_1h_price_per_token)) {
-    rows.push({ key: 'cache_write_1h', label: t('marketplace.cacheWrite1h'), value: formatPerMillion(pricing.cache_write_1h_price_per_token) })
+    rows.push({
+      key: 'cache_write_1h',
+      label: t('marketplace.cacheWrite1h'),
+      value: formatPerMillion(pricing.cache_write_1h_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.cache_read_price_per_token)) {
-    rows.push({ key: 'cache_read', label: t('marketplace.cacheRead'), value: formatPerMillion(pricing.cache_read_price_per_token) })
+    rows.push({
+      key: 'cache_read',
+      label: t('marketplace.cacheRead'),
+      value: formatPerMillion(pricing.cache_read_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.image_output_price_per_token)) {
-    rows.push({ key: 'image_output', label: t('marketplace.imageOutput'), value: formatPerMillion(pricing.image_output_price_per_token) })
+    rows.push({
+      key: 'image_output',
+      label: t('marketplace.imageOutput'),
+      value: formatPerMillion(pricing.image_output_price_per_token),
+    })
   }
 
   return rows
 }
 
 // fast mode 价格行：只取 fast_* 字段，没有 fast 定价时返回空列表。
-function fastTokenPricingRows(pricing: MarketplaceModelPricing | MarketplacePricingInterval): PricingRow[] {
+function fastTokenPricingRows(
+  pricing: MarketplaceModelPricing | MarketplacePricingInterval,
+): PricingRow[] {
   const rows: PricingRow[] = []
 
   if (hasPositiveValue(pricing.fast_input_price_per_token)) {
-    rows.push({ key: 'fast_input', label: t('marketplace.fastInput'), value: formatPerMillion(pricing.fast_input_price_per_token) })
+    rows.push({
+      key: 'fast_input',
+      label: t('marketplace.fastInput'),
+      value: formatPerMillion(pricing.fast_input_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_image_input_price_per_token)) {
-    rows.push({ key: 'fast_image_input', label: t('marketplace.fastImageInput'), value: formatPerMillion(pricing.fast_image_input_price_per_token) })
+    rows.push({
+      key: 'fast_image_input',
+      label: t('marketplace.fastImageInput'),
+      value: formatPerMillion(pricing.fast_image_input_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_output_price_per_token)) {
-    rows.push({ key: 'fast_output', label: t('marketplace.fastOutput'), value: formatPerMillion(pricing.fast_output_price_per_token) })
+    rows.push({
+      key: 'fast_output',
+      label: t('marketplace.fastOutput'),
+      value: formatPerMillion(pricing.fast_output_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_cache_write_price_per_token)) {
-    rows.push({ key: 'fast_cache_write', label: t('marketplace.fastCacheWrite'), value: formatPerMillion(pricing.fast_cache_write_price_per_token) })
+    rows.push({
+      key: 'fast_cache_write',
+      label: t('marketplace.fastCacheWrite'),
+      value: formatPerMillion(pricing.fast_cache_write_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_cache_write_1h_price_per_token)) {
-    rows.push({ key: 'fast_cache_write_1h', label: t('marketplace.fastCacheWrite1h'), value: formatPerMillion(pricing.fast_cache_write_1h_price_per_token) })
+    rows.push({
+      key: 'fast_cache_write_1h',
+      label: t('marketplace.fastCacheWrite1h'),
+      value: formatPerMillion(pricing.fast_cache_write_1h_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_cache_read_price_per_token)) {
-    rows.push({ key: 'fast_cache_read', label: t('marketplace.fastCacheRead'), value: formatPerMillion(pricing.fast_cache_read_price_per_token) })
+    rows.push({
+      key: 'fast_cache_read',
+      label: t('marketplace.fastCacheRead'),
+      value: formatPerMillion(pricing.fast_cache_read_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_image_output_price_per_token)) {
-    rows.push({ key: 'fast_image_output', label: t('marketplace.fastImageOutput'), value: formatPerMillion(pricing.fast_image_output_price_per_token) })
+    rows.push({
+      key: 'fast_image_output',
+      label: t('marketplace.fastImageOutput'),
+      value: formatPerMillion(pricing.fast_image_output_price_per_token),
+    })
   }
 
   return rows
@@ -260,7 +336,7 @@ function zeroTokenPricingRows(): PricingRow[] {
  * translated label, and every row retains the per-second billing unit.
  */
 function videoPricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
-  return videoPricingEntries(pricing).map(item => ({
+  return videoPricingEntries(pricing).map((item) => ({
     key: item.key,
     label: item.resolution ?? t('marketplace.defaultVideoPrice'),
     value: `${formatPrice(item.price)} ${t('marketplace.perSecond')}`,
@@ -279,11 +355,13 @@ function imagePricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
       return []
     }
 
-    return [{
-      key: item.key,
-      label: item.label,
-      value: formatPerImage(item.price),
-    }]
+    return [
+      {
+        key: item.key,
+        label: item.label,
+        value: formatPerImage(item.price),
+      },
+    ]
   })
 }
 
@@ -291,17 +369,19 @@ const hasDisplayPricing = computed(() => pricingKind(props.model.pricing) !== 'u
 
 // 后端返回有定价的区间，JSON 省略的零价字段仍表示免费区间。
 const selectableIntervals = computed(() =>
-  (props.model.pricing.context_intervals ?? [])
-    .map((interval, index) => ({ interval, key: `${interval.min_tokens}-${interval.max_tokens ?? 'up'}-${index}` }))
+  (props.model.pricing.context_intervals ?? []).map((interval, index) => ({
+    interval,
+    key: `${interval.min_tokens}-${interval.max_tokens ?? 'up'}-${index}`,
+  })),
 )
 
 const activeIntervalIndex = computed(() =>
-  Math.min(selectedIntervalIndex.value, Math.max(0, selectableIntervals.value.length - 1))
+  Math.min(selectedIntervalIndex.value, Math.max(0, selectableIntervals.value.length - 1)),
 )
 
 // 定价数据来源：选中区间优先，否则用模型顶层价格。
-const activeSource = computed<MarketplaceModelPricing | MarketplacePricingInterval>(() =>
-  selectableIntervals.value[activeIntervalIndex.value]?.interval ?? props.model.pricing
+const activeSource = computed<MarketplaceModelPricing | MarketplacePricingInterval>(
+  () => selectableIntervals.value[activeIntervalIndex.value]?.interval ?? props.model.pricing,
 )
 
 // standardRows selects video, image, or token rows for the expanded quote.
@@ -323,7 +403,9 @@ const standardRows = computed<PricingRow[]>(() => {
 const fastRows = computed(() => fastTokenPricingRows(activeSource.value))
 
 // 当前定价来源存在 fast mode 加价时才展示切换。
-const hasFastPricing = computed(() => pricingKind(props.model.pricing) === 'token' && fastRows.value.length > 0)
+const hasFastPricing = computed(
+  () => pricingKind(props.model.pricing) === 'token' && fastRows.value.length > 0,
+)
 
 // 分时切换项：multiplier 是该时段乘到 token 单价上的倍率，其他时段为 1。
 interface TimeOption {
@@ -371,13 +453,19 @@ function currentZonedTime(timezone: string): { weekend: boolean; second: number 
 }
 
 // Max 推理档位有独立倍率时才展示档位切换。
-const hasMaxEffortPricing = computed(() =>
-  pricingKind(props.model.pricing) === 'token' && hasPositiveValue(props.model.pricing.max_reasoning_effort_multiplier)
+const hasMaxEffortPricing = computed(
+  () =>
+    pricingKind(props.model.pricing) === 'token' &&
+    hasPositiveValue(props.model.pricing.max_reasoning_effort_multiplier),
 )
 
 const timeOptions = computed<TimeOption[]>(() => {
   const timePricing = props.model.pricing.time_pricing
-  if (pricingKind(props.model.pricing) !== 'token' || !timePricing || timePricing.periods.length === 0) {
+  if (
+    pricingKind(props.model.pricing) !== 'token' ||
+    !timePricing ||
+    timePricing.periods.length === 0
+  ) {
     return []
   }
   const periods = timePricing.periods
@@ -392,7 +480,16 @@ const timeOptions = computed<TimeOption[]>(() => {
   const coveredSeconds = periods.reduce((sum, period) => sum + period.end - period.start, 0)
   // 时段之外按 1x 计费；仅工作日生效时周末也属于其他时段。
   if (timePricing.weekdays_only || coveredSeconds < SECONDS_PER_DAY) {
-    return [{ key: 'other', label: t('marketplace.timePricingOtherHours'), multiplier: 1, start: 0, end: 0 }, ...periods]
+    return [
+      {
+        key: 'other',
+        label: t('marketplace.timePricingOtherHours'),
+        multiplier: 1,
+        start: 0,
+        end: 0,
+      },
+      ...periods,
+    ]
   }
   return periods
 })
@@ -406,19 +503,25 @@ const currentTimeIndex = computed(() => {
   if (!timePricing || !now || (timePricing.weekdays_only && now.weekend)) {
     return 0
   }
-  const index = timeOptions.value.findIndex((option) => option.key !== 'other' && now.second >= option.start && now.second < option.end)
+  const index = timeOptions.value.findIndex(
+    (option) => option.key !== 'other' && now.second >= option.start && now.second < option.end,
+  )
   return Math.max(index, 0)
 })
 
 const activeTimeIndex = computed(() =>
-  Math.min(selectedTimeIndex.value ?? currentTimeIndex.value, Math.max(0, timeOptions.value.length - 1))
+  Math.min(
+    selectedTimeIndex.value ?? currentTimeIndex.value,
+    Math.max(0, timeOptions.value.length - 1),
+  ),
 )
 
 const tokenPriceFactor = computed(() => {
   const timeMultiplier = timeOptions.value[activeTimeIndex.value]?.multiplier ?? 1
-  const effortMultiplier = maxEffortMode.value && hasMaxEffortPricing.value
-    ? props.model.pricing.max_reasoning_effort_multiplier ?? 1
-    : 1
+  const effortMultiplier =
+    maxEffortMode.value && hasMaxEffortPricing.value
+      ? (props.model.pricing.max_reasoning_effort_multiplier ?? 1)
+      : 1
   return timeMultiplier * effortMultiplier
 })
 
@@ -427,7 +530,9 @@ const timePricingNote = computed(() => {
   if (timeOptions.value.length === 0 || !timePricing) {
     return ''
   }
-  const key = timePricing.weekdays_only ? 'marketplace.timePricingNoteWeekdays' : 'marketplace.timePricingNoteEveryDay'
+  const key = timePricing.weekdays_only
+    ? 'marketplace.timePricingNoteWeekdays'
+    : 'marketplace.timePricingNoteEveryDay'
   return t(key, { timezone: timePricing.timezone })
 })
 

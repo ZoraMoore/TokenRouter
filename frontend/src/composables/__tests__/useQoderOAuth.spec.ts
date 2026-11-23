@@ -4,14 +4,14 @@ const showError = vi.fn()
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
-    showError
-  })
+    showError,
+  }),
 }))
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => key
-  })
+    t: (key: string) => key,
+  }),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -19,9 +19,9 @@ vi.mock('@/api/admin', () => ({
     qoder: {
       generateAuthUrl: vi.fn(),
       exchangeCode: vi.fn(),
-      poll: vi.fn()
-    }
-  }
+      poll: vi.fn(),
+    },
+  },
 }))
 
 import { adminAPI } from '@/api/admin'
@@ -49,7 +49,7 @@ describe('useQoderOAuth', () => {
       session_id: 'session-id',
       state: 'state-value',
       expires_in: 600,
-      interval: 2
+      interval: 2,
     })
 
     const oauth = useQoderOAuth()
@@ -81,7 +81,7 @@ describe('useQoderOAuth', () => {
       session_id: 'old-session',
       state: 'old-state',
       expires_in: 600,
-      interval: 2
+      interval: 2,
     })
 
     expect(await pending).toBe(false)
@@ -94,7 +94,7 @@ describe('useQoderOAuth', () => {
   it('exchanges a pasted callback URL with session and state', async () => {
     vi.mocked(adminAPI.qoder.exchangeCode).mockResolvedValueOnce({
       security_oauth_token: 'access-token',
-      machine_id: 'machine-id'
+      machine_id: 'machine-id',
     })
 
     const oauth = useQoderOAuth()
@@ -102,7 +102,7 @@ describe('useQoderOAuth', () => {
       code: ' code ',
       callbackUrl: ' http://localhost:1455/callback?code=code&state=state-value ',
       sessionId: 'session-id',
-      state: 'state-value'
+      state: 'state-value',
     })
 
     expect(tokenInfo?.security_oauth_token).toBe('access-token')
@@ -110,26 +110,26 @@ describe('useQoderOAuth', () => {
       session_id: 'session-id',
       state: 'state-value',
       code: 'code',
-      callback_url: 'http://localhost:1455/callback?code=code&state=state-value'
+      callback_url: 'http://localhost:1455/callback?code=code&state=state-value',
     })
   })
 
   it('allows completing authorization without a pasted code for device polling', async () => {
     vi.mocked(adminAPI.qoder.exchangeCode).mockResolvedValueOnce({
       security_oauth_token: 'access-token',
-      machine_id: 'machine-id'
+      machine_id: 'machine-id',
     })
 
     const oauth = useQoderOAuth()
     const tokenInfo = await oauth.exchangeAuthCode({
       sessionId: 'session-id',
-      state: 'state-value'
+      state: 'state-value',
     })
 
     expect(tokenInfo?.machine_id).toBe('machine-id')
     expect(adminAPI.qoder.exchangeCode).toHaveBeenCalledWith({
       session_id: 'session-id',
-      state: 'state-value'
+      state: 'state-value',
     })
   })
 
@@ -138,21 +138,21 @@ describe('useQoderOAuth', () => {
       status: 'completed',
       token_info: {
         security_oauth_token: 'access-token',
-        machine_id: 'machine-id'
-      }
+        machine_id: 'machine-id',
+      },
     })
 
     const oauth = useQoderOAuth()
     const result = await oauth.pollAuthorization({
       sessionId: 'session-id',
-      state: 'state-value'
+      state: 'state-value',
     })
 
     expect(result?.status).toBe('completed')
     expect(result?.token_info?.machine_id).toBe('machine-id')
     expect(adminAPI.qoder.poll).toHaveBeenCalledWith({
       session_id: 'session-id',
-      state: 'state-value'
+      state: 'state-value',
     })
     expect(oauth.loading.value).toBe(false)
     expect(oauth.polling.value).toBe(false)
@@ -175,7 +175,7 @@ describe('useQoderOAuth', () => {
       site: 'cn',
       refresh_mode: 'qodercn20',
       expires_at: '2026-07-20T12:00:00Z',
-      extra: { email: 'user@example.com' }
+      extra: { email: 'user@example.com' },
     })
 
     expect(credentials).toEqual({
@@ -193,7 +193,7 @@ describe('useQoderOAuth', () => {
       site: 'cn',
       refresh_mode: 'qodercn20',
       expires_at: '2026-07-20T12:00:00Z',
-      extra: { email: 'user@example.com' }
+      extra: { email: 'user@example.com' },
     })
   })
 })

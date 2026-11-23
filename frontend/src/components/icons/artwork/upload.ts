@@ -10,9 +10,9 @@ const ARROW_VARIANTS: Variants = {
       type: 'spring',
       stiffness: 200,
       damping: 10,
-      mass: 1
-    }
-  }
+      mass: 1,
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -24,24 +24,24 @@ const icon: IconDefinition = {
       node(
         'path',
         {
-          d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'
+          d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4',
         },
-        []
+        [],
       ),
       node(
         'g',
         {
           animate: true,
           variants: ARROW_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
         () => [
           node(
             'polyline',
             {
-              points: '17 8 12 3 7 8'
+              points: '17 8 12 3 7 8',
             },
-            []
+            [],
           ),
           node(
             'line',
@@ -49,13 +49,13 @@ const icon: IconDefinition = {
               x1: '12',
               x2: '12',
               y1: '3',
-              y2: '15'
+              y2: '15',
             },
-            []
-          )
-        ]
-      )
-    ])
+            [],
+          ),
+        ],
+      ),
+    ]),
 }
 
 export default icon

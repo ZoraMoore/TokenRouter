@@ -3,7 +3,11 @@
     :title="hideTitle ? undefined : t('admin.protocols.nativeTitle')"
     :hint="t('admin.protocols.nativeHint')"
   >
-    <div v-if="protocolCatalogError" class="flex items-center gap-2 text-sm text-red-500" role="alert">
+    <div
+      v-if="protocolCatalogError"
+      class="flex items-center gap-2 text-sm text-red-500"
+      role="alert"
+    >
       <span>{{ t('admin.protocols.loadError') }}</span>
       <button
         type="button"
@@ -22,12 +26,18 @@
         <div class="flex min-w-0 flex-1 items-baseline gap-x-2">
           <span
             class="shrink-0 text-sm font-medium"
-            :class="modelValue?.includes(id) ? 'text-primary-900 dark:text-dark-50' : 'text-gray-400 dark:text-dark-400'"
-          >{{ protocolName(id) }}</span>
+            :class="
+              modelValue?.includes(id)
+                ? 'text-primary-900 dark:text-dark-50'
+                : 'text-gray-400 dark:text-dark-400'
+            "
+            >{{ protocolName(id) }}</span
+          >
           <code
             v-if="protocolEndpoint(id)"
             class="hidden min-w-0 truncate text-xs text-gray-400 dark:text-dark-500 sm:inline"
-          >{{ protocolEndpoint(id) }}</code>
+            >{{ protocolEndpoint(id) }}</code
+          >
         </div>
         <Toggle
           size="sm"
@@ -47,32 +57,57 @@ import { useI18n } from 'vue-i18n'
 import type { ProtocolID } from '@/types'
 import Toggle from '@/components/common/Toggle.vue'
 import SettingsSection from '@/components/common/settings/SettingsSection.vue'
-import { loadProtocolCatalog, nativeProtocolOptions, protocolCatalog, protocolCatalogError, protocolCatalogLoading } from '@/api/admin/protocolCapabilities'
+import {
+  loadProtocolCatalog,
+  nativeProtocolOptions,
+  protocolCatalog,
+  protocolCatalogError,
+  protocolCatalogLoading,
+} from '@/api/admin/protocolCapabilities'
 // hideTitle 供批量编辑使用，标题由外层的应用开关行展示。
-const props = defineProps<{ modelValue?: ProtocolID[]; platform: string; type: string; authMode?: string; hideTitle?: boolean }>()
+const props = defineProps<{
+  modelValue?: ProtocolID[]
+  platform: string
+  type: string
+  authMode?: string
+  hideTitle?: boolean
+}>()
 const emit = defineEmits<{ 'update:modelValue': [value: ProtocolID[]] }>()
 const { t } = useI18n()
 const options = computed(() => nativeProtocolOptions(props.platform, props.type, props.authMode))
 // 所有表单共享加载状态；任一入口重试成功后同时恢复。
-function retryCatalog() { void loadProtocolCatalog().catch(() => {}) }
+function retryCatalog() {
+  void loadProtocolCatalog().catch(() => {})
+}
 retryCatalog()
 // 提供商类型/认证方式切换时使用新原生集合；显式空集合在普通回显时保留。
-watch(() => [props.platform, props.type, props.authMode, protocolCatalog.value], (_, previous) => {
-  if (!protocolCatalog.value) return
-  const changed = previous && (previous[0] !== props.platform || previous[1] !== props.type || previous[2] !== props.authMode)
-  if (props.modelValue === undefined || changed) emit('update:modelValue', [...options.value])
-}, { immediate: true })
+watch(
+  () => [props.platform, props.type, props.authMode, protocolCatalog.value],
+  (_, previous) => {
+    if (!protocolCatalog.value) return
+    const changed =
+      previous &&
+      (previous[0] !== props.platform ||
+        previous[1] !== props.type ||
+        previous[2] !== props.authMode)
+    if (props.modelValue === undefined || changed) emit('update:modelValue', [...options.value])
+  },
+  { immediate: true },
+)
 function protocolName(id: ProtocolID) {
   if (id === 'openai_responses_websocket') return t('admin.protocols.responsesWebSocket')
-  return protocolCatalog.value?.protocols.find(item => item.id === id)?.name ?? id
+  return protocolCatalog.value?.protocols.find((item) => item.id === id)?.name ?? id
 }
 function protocolEndpoint(id: ProtocolID) {
-  return protocolCatalog.value?.protocols.find(item => item.id === id)?.endpoint
+  return protocolCatalog.value?.protocols.find((item) => item.id === id)?.endpoint
 }
 function toggle(id: ProtocolID) {
   const selected = new Set(props.modelValue ?? [])
   if (selected.has(id)) selected.delete(id)
   else selected.add(id)
-  emit('update:modelValue', options.value.filter(item => selected.has(item)))
+  emit(
+    'update:modelValue',
+    options.value.filter((item) => selected.has(item)),
+  )
 }
 </script>

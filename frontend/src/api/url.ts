@@ -8,7 +8,10 @@ function normalizePath(path: string): string {
 function normalizeAPIBaseURL(value: unknown): string {
   const raw = String(value || DEFAULT_API_BASE_URL).trim() || DEFAULT_API_BASE_URL
   const withoutTrailingSlash = raw.replace(/\/+$/, '')
-  if (/^[a-z][a-z\d+.-]*:\/\//i.test(withoutTrailingSlash) || withoutTrailingSlash.startsWith('//')) {
+  if (
+    /^[a-z][a-z\d+.-]*:\/\//i.test(withoutTrailingSlash) ||
+    withoutTrailingSlash.startsWith('//')
+  ) {
     return withoutTrailingSlash
   }
   return normalizePath(withoutTrailingSlash)

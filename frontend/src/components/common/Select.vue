@@ -16,7 +16,7 @@
         'text-gray-900 dark:text-gray-100',
         isOpen && 'select-trigger-open',
         error && 'select-trigger-error',
-        disabled && 'select-trigger-disabled'
+        disabled && 'select-trigger-disabled',
       ]"
       @keydown.down.prevent="onTriggerKeyDown"
       @keydown.up.prevent="onTriggerKeyDown"
@@ -90,8 +90,10 @@
                 'select-option',
                 isGroupHeaderOption(option) && 'select-option-group',
                 isSelected(option) && 'select-option-selected',
-                isOptionDisabled(option) && !isGroupHeaderOption(option) && 'select-option-disabled',
-                focusedIndex === index && !isGroupHeaderOption(option) && 'select-option-focused'
+                isOptionDisabled(option) &&
+                  !isGroupHeaderOption(option) &&
+                  'select-option-disabled',
+                focusedIndex === index && !isGroupHeaderOption(option) && 'select-option-focused',
               ]"
             >
               <slot name="option" :option="option" :selected="isSelected(option)">
@@ -101,7 +103,11 @@
                   size="sm"
                   class="flex-shrink-0 text-gray-400"
                 />
-                <span class="select-option-label" :class="option._creatable && 'italic text-gray-500 dark:text-dark-300'">{{ getOptionLabel(option) }}</span>
+                <span
+                  class="select-option-label"
+                  :class="option._creatable && 'italic text-gray-500 dark:text-dark-300'"
+                  >{{ getOptionLabel(option) }}</span
+                >
                 <Icon
                   v-if="isSelected(option)"
                   name="check"
@@ -177,7 +183,7 @@ const props = withDefaults(defineProps<Props>(), {
   creatablePrefix: '',
   clearable: false,
   valueKey: 'value',
-  labelKey: 'label'
+  labelKey: 'label',
 })
 
 const emit = defineEmits<Emits>()
@@ -196,7 +202,9 @@ const dropdownLeft = ref<number | null>(null)
 
 // i18n placeholders
 const placeholderText = computed(() => props.placeholder ?? t('common.selectOption'))
-const searchPlaceholderText = computed(() => props.searchPlaceholder ?? t('common.searchPlaceholder'))
+const searchPlaceholderText = computed(
+  () => props.searchPlaceholder ?? t('common.searchPlaceholder'),
+)
 const emptyTextDisplay = computed(() => props.emptyText ?? t('common.noOptionsFound'))
 
 const isSearchable = computed(() => {
@@ -214,12 +222,13 @@ const dropdownStyle = computed(() => {
   const estimatedWidth = Math.min(Math.max(rect.width, 200), maxDropdownWidth)
   const fallbackLeft = clampDropdownLeft(rect.left, estimatedWidth)
   const style: Record<string, string> = {
-    '--dropdown-shift': dropdownPosition.value === 'top' ? 'var(--motion-shift)' : 'calc(-1 * var(--motion-shift))',
+    '--dropdown-shift':
+      dropdownPosition.value === 'top' ? 'var(--motion-shift)' : 'calc(-1 * var(--motion-shift))',
     position: 'fixed',
     left: `${dropdownLeft.value ?? fallbackLeft}px`,
     minWidth: `${rect.width}px`,
     maxWidth: `${maxDropdownWidth}px`,
-    zIndex: String(Z_INDEX.TELEPORT_DROPDOWN)
+    zIndex: String(Z_INDEX.TELEPORT_DROPDOWN),
   }
 
   if (dropdownPosition.value === 'top') {
@@ -235,7 +244,7 @@ const clampDropdownLeft = (left: number, width: number) => {
   const viewportMargin = 16
   return Math.min(
     Math.max(left, viewportMargin),
-    Math.max(viewportMargin, window.innerWidth - width - viewportMargin)
+    Math.max(viewportMargin, window.innerWidth - width - viewportMargin),
   )
 }
 
@@ -283,7 +292,7 @@ const selectedLabel = computed(() => {
 })
 
 const hasValue = computed(
-  () => props.modelValue !== null && props.modelValue !== undefined && props.modelValue !== ''
+  () => props.modelValue !== null && props.modelValue !== undefined && props.modelValue !== '',
 )
 
 const filteredOptions = computed(() => {
@@ -292,7 +301,11 @@ const filteredOptions = computed(() => {
     const query = searchQuery.value.toLowerCase()
     opts = opts.filter((opt) => {
       // 名称与有效译文共用一次过滤，结果按业务条目去重。
-      if (Array.isArray(opt.search_terms) && opt.search_terms.some((text: string) => text.toLowerCase().includes(query))) return true
+      if (
+        Array.isArray(opt.search_terms) &&
+        opt.search_terms.some((text: string) => text.toLowerCase().includes(query))
+      )
+        return true
       // Match label
       if (getOptionLabel(opt).toLowerCase().includes(query)) return true
       // Also match description if present
@@ -305,7 +318,10 @@ const filteredOptions = computed(() => {
     if (props.creatable && searchQuery.value.trim()) {
       const trimmed = searchQuery.value.trim()
       const prefix = props.creatablePrefix || t('common.search')
-      opts = [{ [props.valueKey]: trimmed, [props.labelKey]: `${prefix} "${trimmed}"`, _creatable: true }, ...opts]
+      opts = [
+        { [props.valueKey]: trimmed, [props.labelKey]: `${prefix} "${trimmed}"`, _creatable: true },
+        ...opts,
+      ]
     }
   }
   return opts
@@ -350,8 +366,9 @@ const updateTriggerRect = () => {
 
 const updateDropdownLeft = () => {
   if (!triggerRect.value) return
-  const dropdownWidth = dropdownRef.value?.offsetWidth
-    || Math.min(Math.max(triggerRect.value.width, 200), Math.max(200, window.innerWidth - 32))
+  const dropdownWidth =
+    dropdownRef.value?.offsetWidth ||
+    Math.min(Math.max(triggerRect.value.width, 200), Math.max(200, window.innerWidth - 32))
   // 根据菜单实际宽度调整横坐标，使菜单位于视口内。
   dropdownLeft.value = clampDropdownLeft(triggerRect.value.left, dropdownWidth)
 }
@@ -410,7 +427,14 @@ watch(isOpen, (open) => {
 })
 
 // 折叠父区退出时关闭 portal，展开过程中让定位跟随触发按钮。
-useFloatingMotion(containerRef, () => isOpen.value, () => { isOpen.value = false }, updateTriggerRect)
+useFloatingMotion(
+  containerRef,
+  () => isOpen.value,
+  () => {
+    isOpen.value = false
+  },
+  updateTriggerRect,
+)
 
 const selectOption = (option: any) => {
   const value = getOptionValue(option) ?? null
@@ -434,16 +458,18 @@ if (filterField) {
     if (explicit !== undefined) return explicit
     return resolveEmptyValue(props.options.length ? getOptionValue(props.options[0]) : null)
   })
-  filterField.bindControl(computed(() => ({
-    active: !isSameFilterValue(props.modelValue, emptyValue.value),
-    text: selectedLabel.value,
-    clear: () => {
-      const value = (emptyValue.value ?? null) as SelectOption['value']
-      const option = props.options.find((opt) => getOptionValue(opt) === value) ?? null
-      emit('update:modelValue', value)
-      emit('change', value, option as SelectOption | null)
-    },
-  })))
+  filterField.bindControl(
+    computed(() => ({
+      active: !isSameFilterValue(props.modelValue, emptyValue.value),
+      text: selectedLabel.value,
+      clear: () => {
+        const value = (emptyValue.value ?? null) as SelectOption['value']
+        const option = props.options.find((opt) => getOptionValue(opt) === value) ?? null
+        emit('update:modelValue', value)
+        emit('change', value, option as SelectOption | null)
+      },
+    })),
+  )
 }
 
 // Keyboards
@@ -626,5 +652,4 @@ onUnmounted(() => {
   @apply px-4 py-8 text-center text-sm;
   @apply text-primary-900/90 dark:text-dark-400;
 }
-
 </style>

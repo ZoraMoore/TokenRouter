@@ -24,7 +24,7 @@ type ViewMode = 'topn' | 'pagination'
 const props = withDefaults(defineProps<Props>(), {
   platformFilter: '',
   groupIdFilter: null,
-  groups: () => []
+  groups: () => [],
 })
 const emit = defineEmits<Emits>()
 
@@ -56,34 +56,34 @@ const timeRangeOptions = computed(() => [
   { value: '1h', label: t('admin.ops.timeRange.1h') },
   { value: '1d', label: t('admin.ops.timeRange.1d') },
   { value: '15d', label: t('admin.ops.timeRange.15d') },
-  { value: '30d', label: t('admin.ops.timeRange.30d') }
+  { value: '30d', label: t('admin.ops.timeRange.30d') },
 ])
 
 const groupOptions = computed(() => {
   const filtered = props.groups
   return [
     { value: null, label: t('common.all') },
-    ...filtered.map((group) => ({ value: group.id, label: group.name }))
+    ...filtered.map((group) => ({ value: group.id, label: group.name })),
   ]
 })
 
 const viewModeOptions = computed(() => [
   { value: 'topn', label: t('admin.ops.tokenStats.viewModeTopN') },
-  { value: 'pagination', label: t('admin.ops.tokenStats.viewModePagination') }
+  { value: 'pagination', label: t('admin.ops.tokenStats.viewModePagination') },
 ])
 
 const topNOptions = computed(() => [
   { value: 10, label: 'Top 10' },
   { value: 20, label: 'Top 20' },
   { value: 50, label: 'Top 50' },
-  { value: 100, label: 'Top 100' }
+  { value: 100, label: 'Top 100' },
 ])
 
 const pageSizeOptions = computed(() => [
   { value: 10, label: '10' },
   { value: 20, label: '20' },
   { value: 50, label: '50' },
-  { value: 100, label: '100' }
+  { value: 100, label: '100' },
 ])
 
 function formatRate(v?: number | null): string {
@@ -109,7 +109,10 @@ function buildParams() {
   const params: Record<string, any> = {
     time_range: timeRange.value,
     platform: props.platformFilter || undefined,
-    group_id: typeof props.groupIdFilter === 'number' && props.groupIdFilter > 0 ? props.groupIdFilter : undefined
+    group_id:
+      typeof props.groupIdFilter === 'number' && props.groupIdFilter > 0
+        ? props.groupIdFilter
+        : undefined,
   }
 
   if (viewMode.value === 'topn') {
@@ -148,12 +151,13 @@ watch(
     page: page.value,
     pageSize: pageSize.value,
     platform: props.platformFilter,
-    groupId: props.groupIdFilter
+    groupId: props.groupIdFilter,
   }),
   (next, prev) => {
     // 避免“筛选变化 -> 重置页码 -> 触发两次请求”：
     // 先只重置页码，等待下一次 watch（仅 page 变化）再发起请求。
-    const filtersChanged = !prev ||
+    const filtersChanged =
+      !prev ||
       next.timeRange !== prev.timeRange ||
       next.viewMode !== prev.viewMode ||
       next.pageSize !== prev.pageSize ||
@@ -167,7 +171,7 @@ watch(
 
     void loadData()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function onPrevPage() {
@@ -241,7 +245,10 @@ function onNextPage() {
       </div>
     </div>
 
-    <div v-if="errorMessage" class="mb-4 rounded-control bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400">
+    <div
+      v-if="errorMessage"
+      class="mb-4 rounded-control bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400"
+    >
       {{ errorMessage }}
     </div>
 
@@ -260,45 +267,85 @@ function onNextPage() {
         <div class="max-h-panel overflow-auto">
           <div v-if="!isDesktopViewport" class="divide-y divide-gray-100 dark:divide-dark-800">
             <div v-for="row in items" :key="row.model" class="space-y-2 p-3">
-              <div class="break-all text-xs font-medium text-gray-900 dark:text-gray-100">{{ row.model }}</div>
+              <div class="break-all text-xs font-medium text-gray-900 dark:text-gray-100">{{
+                row.model
+              }}</div>
               <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                 <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('admin.ops.tokenStats.table.requestCount') }}</span>
-                  <span class="text-gray-700 dark:text-gray-200">{{ formatInt(row.request_count) }}</span>
+                  <span class="text-gray-500 dark:text-gray-400">{{
+                    t('admin.ops.tokenStats.table.requestCount')
+                  }}</span>
+                  <span class="text-gray-700 dark:text-gray-200">{{
+                    formatInt(row.request_count)
+                  }}</span>
                 </div>
                 <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('admin.ops.tokenStats.table.avgTokensPerSec') }}</span>
-                  <span class="text-gray-700 dark:text-gray-200">{{ formatRate(row.avg_tokens_per_sec) }}</span>
+                  <span class="text-gray-500 dark:text-gray-400">{{
+                    t('admin.ops.tokenStats.table.avgTokensPerSec')
+                  }}</span>
+                  <span class="text-gray-700 dark:text-gray-200">{{
+                    formatRate(row.avg_tokens_per_sec)
+                  }}</span>
                 </div>
                 <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('admin.ops.tokenStats.table.avgTTFTMs') }}</span>
-                  <span class="text-gray-700 dark:text-gray-200">{{ formatRate(row.avg_ttft_ms) }}</span>
+                  <span class="text-gray-500 dark:text-gray-400">{{
+                    t('admin.ops.tokenStats.table.avgTTFTMs')
+                  }}</span>
+                  <span class="text-gray-700 dark:text-gray-200">{{
+                    formatRate(row.avg_ttft_ms)
+                  }}</span>
                 </div>
                 <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('admin.ops.tokenStats.table.totalOutputTokens') }}</span>
-                  <span class="text-gray-700 dark:text-gray-200">{{ formatInt(row.total_output_tokens) }}</span>
+                  <span class="text-gray-500 dark:text-gray-400">{{
+                    t('admin.ops.tokenStats.table.totalOutputTokens')
+                  }}</span>
+                  <span class="text-gray-700 dark:text-gray-200">{{
+                    formatInt(row.total_output_tokens)
+                  }}</span>
                 </div>
                 <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('admin.ops.tokenStats.table.avgDurationMs') }}</span>
-                  <span class="text-gray-700 dark:text-gray-200">{{ formatInt(row.avg_duration_ms) }}</span>
+                  <span class="text-gray-500 dark:text-gray-400">{{
+                    t('admin.ops.tokenStats.table.avgDurationMs')
+                  }}</span>
+                  <span class="text-gray-700 dark:text-gray-200">{{
+                    formatInt(row.avg_duration_ms)
+                  }}</span>
                 </div>
                 <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('admin.ops.tokenStats.table.requestsWithFirstToken') }}</span>
-                  <span class="text-gray-700 dark:text-gray-200">{{ formatInt(row.requests_with_first_token) }}</span>
+                  <span class="text-gray-500 dark:text-gray-400">{{
+                    t('admin.ops.tokenStats.table.requestsWithFirstToken')
+                  }}</span>
+                  <span class="text-gray-700 dark:text-gray-200">{{
+                    formatInt(row.requests_with_first_token)
+                  }}</span>
                 </div>
               </div>
             </div>
           </div>
           <table v-else class="min-w-full text-left text-xs md:text-sm">
             <thead class="sticky top-0 z-10 bg-white dark:bg-dark-900">
-              <tr class="border-b border-gray-200 text-gray-500 dark:border-dark-700 dark:text-gray-400">
+              <tr
+                class="border-b border-gray-200 text-gray-500 dark:border-dark-700 dark:text-gray-400"
+              >
                 <th class="px-2 py-2 font-semibold">{{ t('admin.ops.tokenStats.table.model') }}</th>
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.tokenStats.table.requestCount') }}</th>
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.tokenStats.table.avgTokensPerSec') }}</th>
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.tokenStats.table.avgTTFTMs') }}</th>
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.tokenStats.table.totalOutputTokens') }}</th>
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.tokenStats.table.avgDurationMs') }}</th>
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.tokenStats.table.requestsWithFirstToken') }}</th>
+                <th class="px-2 py-2 font-semibold">{{
+                  t('admin.ops.tokenStats.table.requestCount')
+                }}</th>
+                <th class="px-2 py-2 font-semibold">{{
+                  t('admin.ops.tokenStats.table.avgTokensPerSec')
+                }}</th>
+                <th class="px-2 py-2 font-semibold">{{
+                  t('admin.ops.tokenStats.table.avgTTFTMs')
+                }}</th>
+                <th class="px-2 py-2 font-semibold">{{
+                  t('admin.ops.tokenStats.table.totalOutputTokens')
+                }}</th>
+                <th class="px-2 py-2 font-semibold">{{
+                  t('admin.ops.tokenStats.table.avgDurationMs')
+                }}</th>
+                <th class="px-2 py-2 font-semibold">{{
+                  t('admin.ops.tokenStats.table.requestsWithFirstToken')
+                }}</th>
               </tr>
             </thead>
             <tbody>

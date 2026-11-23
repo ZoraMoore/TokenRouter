@@ -6,7 +6,7 @@ import { loadTencentCaptcha, resetTencentCaptchaLoaderForTest } from '@/utils/te
 const locale = { value: 'zh' }
 
 vi.mock('vue-i18n', () => ({
-  useI18n: () => ({ locale })
+  useI18n: () => ({ locale }),
 }))
 
 type CaptchaResult = {
@@ -131,7 +131,7 @@ describe('TencentCaptchaGate', () => {
       destroy = vi.fn()
     } as unknown as typeof window.TencentCaptcha
     const wrapper = mount(TencentCaptchaGate, {
-      props: { appId: '123456789', region: 'intl' }
+      props: { appId: '123456789', region: 'intl' },
     })
 
     const verification = wrapper.vm.verify()
@@ -149,7 +149,7 @@ describe('TencentCaptchaGate', () => {
     callback?.({ ret: 0, ticket: 'ticket-value', randstr: 'rand-value' })
     await expect(verification).resolves.toEqual({
       ticket: 'ticket-value',
-      randstr: 'rand-value'
+      randstr: 'rand-value',
     })
     expect(container.classes()).not.toContain('scale-[0.01]')
   })
@@ -162,7 +162,7 @@ describe('TencentCaptchaGate', () => {
       destroy = vi.fn()
     } as unknown as typeof window.TencentCaptcha
     const wrapper = mount(TencentCaptchaGate, {
-      props: { appId: '123456789', region: 'intl' }
+      props: { appId: '123456789', region: 'intl' },
     })
 
     const container = wrapper.get('[data-testid="tencent-captcha-international-container"]')
@@ -181,7 +181,7 @@ describe('TencentCaptchaGate', () => {
       destroy = vi.fn()
     } as unknown as typeof window.TencentCaptcha
     const wrapper = mount(TencentCaptchaGate, {
-      props: { appId: '123456789', region: 'intl' }
+      props: { appId: '123456789', region: 'intl' },
     })
 
     await flushPromises()
@@ -190,11 +190,11 @@ describe('TencentCaptchaGate', () => {
 
     await expect(wrapper.vm.verify()).resolves.toEqual({
       ticket: 'preloaded-ticket',
-      randstr: 'preloaded-rand'
+      randstr: 'preloaded-rand',
     })
-    expect(wrapper.get('[data-testid="tencent-captcha-international-container"]').classes()).not.toContain(
-      'scale-[0.01]'
-    )
+    expect(
+      wrapper.get('[data-testid="tencent-captcha-international-container"]').classes(),
+    ).not.toContain('scale-[0.01]')
   })
 
   it('refreshes a preloaded proof before the provider ticket expires', async () => {
@@ -212,7 +212,7 @@ describe('TencentCaptchaGate', () => {
         destroy = vi.fn()
       } as unknown as typeof window.TencentCaptcha
       const wrapper = mount(TencentCaptchaGate, {
-        props: { appId: '123456789', region: 'intl' }
+        props: { appId: '123456789', region: 'intl' },
       })
 
       await flushPromises()
@@ -227,7 +227,7 @@ describe('TencentCaptchaGate', () => {
       callback?.({ ret: 0, ticket: 'fresh-ticket', randstr: 'fresh-rand' })
       await expect(verification).resolves.toEqual({
         ticket: 'fresh-ticket',
-        randstr: 'fresh-rand'
+        randstr: 'fresh-rand',
       })
     } finally {
       vi.useRealTimers()
@@ -254,13 +254,13 @@ describe('TencentCaptchaGate', () => {
 
   it('loads the international SDK script for the international site', async () => {
     const wrapper = mount(TencentCaptchaGate, {
-      props: { appId: '123456789', region: 'intl' }
+      props: { appId: '123456789', region: 'intl' },
     })
     void wrapper.vm.verify()
     await flushPromises()
 
     const script = document.head.querySelector<HTMLScriptElement>(
-      'script[src*="TJNCaptcha-global.js"]'
+      'script[src*="TJNCaptcha-global.js"]',
     )
     expect(script?.src).toBe('https://ca.turing.captcha.qcloud.com/TJNCaptcha-global.js')
   })
@@ -275,14 +275,12 @@ describe('TencentCaptchaGate', () => {
     } as unknown as typeof window.TencentCaptcha
 
     const wrapper = mount(TencentCaptchaGate, {
-      props: { appId: '123456789', region: 'intl' }
+      props: { appId: '123456789', region: 'intl' },
     })
     void wrapper.vm.verify()
     await flushPromises()
 
-    expect(
-      document.head.querySelector('script[src*="TJNCaptcha-global.js"]')
-    ).not.toBeNull()
+    expect(document.head.querySelector('script[src*="TJNCaptcha-global.js"]')).not.toBeNull()
   })
 
   it('does not inject a second SDK when the region changes in one page', async () => {
@@ -293,14 +291,16 @@ describe('TencentCaptchaGate', () => {
     } as unknown as typeof window.TencentCaptcha
 
     const firstLoad = loadTencentCaptcha('cn')
-    const firstScript = document.head.querySelector<HTMLScriptElement>('script[src*="TJCaptcha.js"]')
+    const firstScript = document.head.querySelector<HTMLScriptElement>(
+      'script[src*="TJCaptcha.js"]',
+    )
     expect(firstScript).not.toBeNull()
     window.TencentCaptcha = constructor
     firstScript?.dispatchEvent(new Event('load'))
     await expect(firstLoad).resolves.toBe(constructor)
 
     await expect(loadTencentCaptcha('intl')).rejects.toThrow(
-      'Tencent Captcha region changed; reload the page to apply it'
+      'Tencent Captcha region changed; reload the page to apply it',
     )
     expect(document.head.querySelector('script[src*="TJNCaptcha-global.js"]')).toBeNull()
   })
@@ -334,7 +334,7 @@ describe('TencentCaptchaGate', () => {
       destroy = destroy
     } as unknown as typeof window.TencentCaptcha
     const wrapper = mount(TencentCaptchaGate, {
-      props: { appId: '123456789', region: 'intl' }
+      props: { appId: '123456789', region: 'intl' },
     })
 
     await flushPromises()
@@ -345,7 +345,7 @@ describe('TencentCaptchaGate', () => {
     expect(destroy).toHaveBeenCalledOnce()
     expect(constructorCount).toBe(2)
     expect(
-      wrapper.get('[data-testid="tencent-captcha-international-container"]').classes()
+      wrapper.get('[data-testid="tencent-captcha-international-container"]').classes(),
     ).not.toContain('scale-[0.01]')
   })
 })

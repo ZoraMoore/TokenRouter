@@ -5,7 +5,13 @@
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div class="input-icon-wrap min-w-0 w-full flex-1 sm:w-64 sm:flex-none sm:max-w-none">
             <Icon name="search" size="md" class="input-icon text-gray-400" />
-            <input v-model="filters.search" type="text" class="input input-has-icon" :placeholder="t('admin.affiliates.records.searchPlaceholder')" @input="debounceLoad" />
+            <input
+              v-model="filters.search"
+              type="text"
+              class="input input-has-icon"
+              :placeholder="t('admin.affiliates.records.searchPlaceholder')"
+              @input="debounceLoad"
+            />
           </div>
           <div class="flex shrink-0 items-center gap-2">
             <DateRangePicker
@@ -13,7 +19,12 @@
               v-model:end-date="dateRangeEnd"
               @change="handleDateRangeChange"
             />
-            <button class="btn btn-secondary shrink-0 btn-icon" :disabled="loading" :title="t('common.refresh')" @click="loadRecords">
+            <button
+              class="btn btn-secondary shrink-0 btn-icon"
+              :disabled="loading"
+              :title="t('common.refresh')"
+              @click="loadRecords"
+            >
               <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
             </button>
           </div>
@@ -60,12 +71,16 @@
             />
           </template>
           <template #cell-aff_code="{ row }">
-            <span class="font-mono text-sm text-gray-700 dark:text-gray-300">{{ row.aff_code || '-' }}</span>
+            <span class="font-mono text-sm text-gray-700 dark:text-gray-300">{{
+              row.aff_code || '-'
+            }}</span>
           </template>
           <template #cell-order="{ row }">
             <div class="space-y-0.5">
               <div class="font-mono text-sm text-gray-900 dark:text-white">#{{ row.order_id }}</div>
-              <div class="max-w-56 truncate text-sm text-gray-500 dark:text-dark-400">{{ row.out_trade_no }}</div>
+              <div class="max-w-56 truncate text-sm text-gray-500 dark:text-dark-400">{{
+                row.out_trade_no
+              }}</div>
             </div>
           </template>
           <template #cell-payment_type="{ row }">
@@ -78,10 +93,14 @@
             <AmountText :value="row.total_rebate" />
           </template>
           <template #cell-order_amount="{ row }">
-            <span class="text-sm text-gray-900 dark:text-white">{{ formatAffiliateOrderAmount(row) }}</span>
+            <span class="text-sm text-gray-900 dark:text-white">{{
+              formatAffiliateOrderAmount(row)
+            }}</span>
           </template>
           <template #cell-pay_amount="{ row }">
-            <span class="text-sm text-gray-900 dark:text-white">{{ formatPaymentAmount(row.pay_amount, row.pay_currency) }}</span>
+            <span class="text-sm text-gray-900 dark:text-white">{{
+              formatPaymentAmount(row.pay_amount, row.pay_currency)
+            }}</span>
           </template>
           <template #cell-rebate_amount="{ row }">
             <AmountText :value="row.rebate_amount" strong />
@@ -102,7 +121,9 @@
             <NullableAmountText :value="row.history_quota_after" />
           </template>
           <template #cell-created_at="{ row }">
-            <span class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(row.created_at) }}</span>
+            <span class="text-sm text-gray-700 dark:text-gray-300">{{
+              formatDateTime(row.created_at)
+            }}</span>
           </template>
         </DataTable>
       </template>
@@ -127,18 +148,45 @@
     >
       <ContentSkeleton v-if="overviewLoading" variant="detail" :rows="6" class="py-4" />
       <div v-else-if="selectedOverview" class="space-y-4">
-        <div class="rounded-surface border border-gray-100 bg-gray-50 p-4 dark:border-dark-700 dark:bg-dark-800">
-          <div class="font-mono text-sm text-gray-900 dark:text-white">#{{ selectedOverview.user_id }}</div>
-          <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">{{ selectedOverview.email || '-' }}</div>
-          <div class="mt-0.5 text-sm text-gray-500 dark:text-dark-400">{{ selectedOverview.username || '-' }}</div>
+        <div
+          class="rounded-surface border border-gray-100 bg-gray-50 p-4 dark:border-dark-700 dark:bg-dark-800"
+        >
+          <div class="font-mono text-sm text-gray-900 dark:text-white"
+            >#{{ selectedOverview.user_id }}</div
+          >
+          <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">{{
+            selectedOverview.email || '-'
+          }}</div>
+          <div class="mt-0.5 text-sm text-gray-500 dark:text-dark-400">{{
+            selectedOverview.username || '-'
+          }}</div>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
-          <OverviewStat :label="t('admin.affiliates.overview.affCode')" :value="selectedOverview.aff_code || '-'" mono />
-          <OverviewStat :label="t('admin.affiliates.overview.rebateRate')" :value="formatPercent(selectedOverview.rebate_rate_percent)" />
-          <OverviewStat :label="t('admin.affiliates.overview.invitedCount')" :value="String(selectedOverview.invited_count)" />
-          <OverviewStat :label="t('admin.affiliates.overview.rebatedInviteeCount')" :value="String(selectedOverview.rebated_invitee_count)" />
-          <OverviewStat :label="t('admin.affiliates.overview.availableQuota', { unitName: balanceUnitName })" :value="formatAffiliateAmount(selectedOverview.available_quota)" />
-          <OverviewStat :label="t('admin.affiliates.overview.historyQuota', { unitName: balanceUnitName })" :value="formatAffiliateAmount(selectedOverview.history_quota)" />
+          <OverviewStat
+            :label="t('admin.affiliates.overview.affCode')"
+            :value="selectedOverview.aff_code || '-'"
+            mono
+          />
+          <OverviewStat
+            :label="t('admin.affiliates.overview.rebateRate')"
+            :value="formatPercent(selectedOverview.rebate_rate_percent)"
+          />
+          <OverviewStat
+            :label="t('admin.affiliates.overview.invitedCount')"
+            :value="String(selectedOverview.invited_count)"
+          />
+          <OverviewStat
+            :label="t('admin.affiliates.overview.rebatedInviteeCount')"
+            :value="String(selectedOverview.rebated_invitee_count)"
+          />
+          <OverviewStat
+            :label="t('admin.affiliates.overview.availableQuota', { unitName: balanceUnitName })"
+            :value="formatAffiliateAmount(selectedOverview.available_quota)"
+          />
+          <OverviewStat
+            :label="t('admin.affiliates.overview.historyQuota', { unitName: balanceUnitName })"
+            :value="formatAffiliateAmount(selectedOverview.history_quota)"
+          />
         </div>
       </div>
     </BaseDialog>
@@ -159,7 +207,14 @@ import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
 import type { Column } from '@/components/common/types'
 import { useAppStore } from '@/stores/app'
-import { affiliatesAPI, type AffiliateInviteRecord, type AffiliateRebateRecord, type AffiliateTransferRecord, type AffiliateUserOverview, type ListAffiliateRecordsParams } from '@/api/admin/affiliates'
+import {
+  affiliatesAPI,
+  type AffiliateInviteRecord,
+  type AffiliateRebateRecord,
+  type AffiliateTransferRecord,
+  type AffiliateUserOverview,
+  type ListAffiliateRecordsParams,
+} from '@/api/admin/affiliates'
 import type { PaginatedResponse } from '@/types'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 import { formatPaymentAmount } from '@/components/payment/currency'
@@ -193,7 +248,11 @@ const columns = computed<Column[]>(() => {
       { key: 'inviter', label: t('admin.affiliates.records.inviter'), sortable: true },
       { key: 'invitee', label: t('admin.affiliates.records.invitee'), sortable: true },
       { key: 'aff_code', label: t('admin.affiliates.records.affCode'), sortable: true },
-      { key: 'total_rebate', label: t('admin.affiliates.records.totalRebate', { unitName: balanceUnitName.value }), sortable: true },
+      {
+        key: 'total_rebate',
+        label: t('admin.affiliates.records.totalRebate', { unitName: balanceUnitName.value }),
+        sortable: true,
+      },
       { key: 'created_at', label: t('admin.affiliates.records.invitedAt'), sortable: true },
     ]
   }
@@ -204,7 +263,10 @@ const columns = computed<Column[]>(() => {
       { key: 'invitee', label: t('admin.affiliates.records.invitee'), sortable: true },
       { key: 'order_amount', label: t('admin.affiliates.records.orderAmount'), sortable: true },
       { key: 'pay_amount', label: t('admin.affiliates.records.payAmount'), sortable: true },
-      { key: 'rebate_amount', label: t('admin.affiliates.records.rebateAmount', { unitName: balanceUnitName.value }) },
+      {
+        key: 'rebate_amount',
+        label: t('admin.affiliates.records.rebateAmount', { unitName: balanceUnitName.value }),
+      },
       { key: 'payment_type', label: t('admin.affiliates.records.paymentType'), sortable: true },
       { key: 'order_status', label: t('admin.affiliates.records.orderStatus'), sortable: true },
       { key: 'created_at', label: t('admin.affiliates.records.rebatedAt'), sortable: true },
@@ -212,11 +274,31 @@ const columns = computed<Column[]>(() => {
   }
   return [
     { key: 'user', label: t('admin.affiliates.records.user'), sortable: true },
-    { key: 'amount', label: t('admin.affiliates.records.transferAmount', { unitName: balanceUnitName.value }), sortable: true },
-    { key: 'balance_after', label: t('admin.affiliates.records.balanceAfter', { unitName: balanceUnitName.value }), sortable: true },
-    { key: 'available_quota_after', label: t('admin.affiliates.records.availableQuotaAfter', { unitName: balanceUnitName.value }), sortable: true },
-    { key: 'frozen_quota_after', label: t('admin.affiliates.records.frozenQuotaAfter', { unitName: balanceUnitName.value }), sortable: true },
-    { key: 'history_quota_after', label: t('admin.affiliates.records.historyQuotaAfter', { unitName: balanceUnitName.value }), sortable: true },
+    {
+      key: 'amount',
+      label: t('admin.affiliates.records.transferAmount', { unitName: balanceUnitName.value }),
+      sortable: true,
+    },
+    {
+      key: 'balance_after',
+      label: t('admin.affiliates.records.balanceAfter', { unitName: balanceUnitName.value }),
+      sortable: true,
+    },
+    {
+      key: 'available_quota_after',
+      label: t('admin.affiliates.records.availableQuotaAfter', { unitName: balanceUnitName.value }),
+      sortable: true,
+    },
+    {
+      key: 'frozen_quota_after',
+      label: t('admin.affiliates.records.frozenQuotaAfter', { unitName: balanceUnitName.value }),
+      sortable: true,
+    },
+    {
+      key: 'history_quota_after',
+      label: t('admin.affiliates.records.historyQuotaAfter', { unitName: balanceUnitName.value }),
+      sortable: true,
+    },
     { key: 'created_at', label: t('admin.affiliates.records.transferredAt'), sortable: true },
   ]
 })
@@ -263,7 +345,9 @@ function buildParams(): ListAffiliateRecordsParams {
   }
 }
 
-async function fetchRecords(params: ListAffiliateRecordsParams): Promise<PaginatedResponse<AffiliateRecord>> {
+async function fetchRecords(
+  params: ListAffiliateRecordsParams,
+): Promise<PaginatedResponse<AffiliateRecord>> {
   if (props.type === 'invites') {
     return affiliatesAPI.listInviteRecords(params)
   }
@@ -280,7 +364,9 @@ async function loadRecords() {
     records.value = res.items || []
     pagination.total = res.total || 0
   } catch (error) {
-    appStore.showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')))
+    appStore.showError(
+      extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')),
+    )
   } finally {
     loading.value = false
   }
@@ -291,7 +377,11 @@ function debounceLoad() {
   debounceTimer = setTimeout(() => reloadFromFirstPage(), 300)
 }
 
-function handleDateRangeChange(range: { startDate: string; endDate: string; preset: string | null }) {
+function handleDateRangeChange(range: {
+  startDate: string
+  endDate: string
+  preset: string | null
+}) {
   filters.start_at = range.startDate
   filters.end_at = range.endDate
   reloadFromFirstPage()
@@ -351,7 +441,9 @@ async function openUserOverview(userId: number) {
     selectedOverview.value = await affiliatesAPI.getUserOverview(userId)
   } catch (error) {
     overviewDialog.value = false
-    appStore.showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')))
+    appStore.showError(
+      extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')),
+    )
   } finally {
     overviewLoading.value = false
   }
@@ -366,17 +458,26 @@ const UserCell = defineComponent({
   },
   emits: ['open'],
   setup(cellProps, { emit }) {
-    return () => h('div', { class: 'space-y-0.5' }, [
-      h('div', { class: 'font-mono text-sm text-gray-900 dark:text-white' }, `#${cellProps.id}`),
-      h(cellProps.clickable ? 'button' : 'div', {
-        class: cellProps.clickable
-          ? 'max-w-56 truncate text-left text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline dark:text-primary-400 dark:hover:text-primary-300'
-          : 'max-w-56 truncate text-sm text-gray-700 dark:text-gray-300',
-        type: cellProps.clickable ? 'button' : undefined,
-        onClick: cellProps.clickable ? () => emit('open', cellProps.id) : undefined,
-      }, cellProps.email || '-'),
-      h('div', { class: 'max-w-56 truncate text-sm text-gray-500 dark:text-dark-400' }, cellProps.username || '-'),
-    ])
+    return () =>
+      h('div', { class: 'space-y-0.5' }, [
+        h('div', { class: 'font-mono text-sm text-gray-900 dark:text-white' }, `#${cellProps.id}`),
+        h(
+          cellProps.clickable ? 'button' : 'div',
+          {
+            class: cellProps.clickable
+              ? 'max-w-56 truncate text-left text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline dark:text-primary-400 dark:hover:text-primary-300'
+              : 'max-w-56 truncate text-sm text-gray-700 dark:text-gray-300',
+            type: cellProps.clickable ? 'button' : undefined,
+            onClick: cellProps.clickable ? () => emit('open', cellProps.id) : undefined,
+          },
+          cellProps.email || '-',
+        ),
+        h(
+          'div',
+          { class: 'max-w-56 truncate text-sm text-gray-500 dark:text-dark-400' },
+          cellProps.username || '-',
+        ),
+      ])
   },
 })
 
@@ -386,11 +487,16 @@ const AmountText = defineComponent({
     strong: { type: Boolean, default: false },
   },
   setup(amountProps) {
-    return () => h('span', {
-      class: amountProps.strong
-        ? 'text-sm font-semibold text-emerald-600 dark:text-emerald-400'
-        : 'text-sm text-gray-900 dark:text-white',
-    }, formatAffiliateAmount(amountProps.value))
+    return () =>
+      h(
+        'span',
+        {
+          class: amountProps.strong
+            ? 'text-sm font-semibold text-emerald-600 dark:text-emerald-400'
+            : 'text-sm text-gray-900 dark:text-white',
+        },
+        formatAffiliateAmount(amountProps.value),
+      )
   },
 })
 
@@ -416,14 +522,26 @@ const OverviewStat = defineComponent({
     mono: { type: Boolean, default: false },
   },
   setup(statProps) {
-    return () => h('div', { class: 'rounded-surface border border-gray-100 bg-white p-3 dark:border-dark-700 dark:bg-dark-900' }, [
-      h('div', { class: 'text-sm text-gray-500 dark:text-dark-400' }, statProps.label),
-      h('div', {
-        class: statProps.mono
-          ? 'mt-1 font-mono text-base font-semibold text-gray-900 dark:text-white'
-          : 'mt-1 text-base font-semibold text-gray-900 dark:text-white',
-      }, statProps.value),
-    ])
+    return () =>
+      h(
+        'div',
+        {
+          class:
+            'rounded-surface border border-gray-100 bg-white p-3 dark:border-dark-700 dark:bg-dark-900',
+        },
+        [
+          h('div', { class: 'text-sm text-gray-500 dark:text-dark-400' }, statProps.label),
+          h(
+            'div',
+            {
+              class: statProps.mono
+                ? 'mt-1 font-mono text-base font-semibold text-gray-900 dark:text-white'
+                : 'mt-1 text-base font-semibold text-gray-900 dark:text-white',
+            },
+            statProps.value,
+          ),
+        ],
+      )
   },
 })
 

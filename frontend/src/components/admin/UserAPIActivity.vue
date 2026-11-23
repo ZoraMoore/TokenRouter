@@ -18,7 +18,8 @@ async function refresh() {
   controller = new AbortController()
   try {
     const data = await getAPIActivity({ signal: controller.signal })
-    if (!Number.isInteger(data.active_users) || data.active_users < 0) throw new Error('Invalid activity count')
+    if (!Number.isInteger(data.active_users) || data.active_users < 0)
+      throw new Error('Invalid activity count')
     if (!disposed) {
       stats.value = data
       unavailable.value = false
@@ -51,14 +52,27 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-dark-300" role="status" aria-live="polite" :title="t('admin.users.activityDefinition')">
+  <div
+    class="flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-dark-300"
+    role="status"
+    aria-live="polite"
+    :title="t('admin.users.activityDefinition')"
+  >
     <span>{{ t('admin.users.recentAPIUsers') }}</span>
-    <span v-if="unavailable" class="text-amber-700 dark:text-amber-400">{{ t('admin.users.activityUnavailable') }}</span>
+    <span v-if="unavailable" class="text-amber-700 dark:text-amber-400">{{
+      t('admin.users.activityUnavailable')
+    }}</span>
     <template v-else-if="stats">
       <span v-if="!stats.complete">{{ t('admin.users.activityApproximate') }}</span>
-      <strong class="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400" data-testid="api-active-user-count">{{ stats.active_users }}</strong>
+      <strong
+        class="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400"
+        data-testid="api-active-user-count"
+        >{{ stats.active_users }}</strong
+      >
       <span>{{ t('admin.users.activityPeople') }}</span>
-      <span v-if="!stats.complete" class="text-xs text-gray-500 dark:text-dark-400">{{ t('admin.users.activitySyncing') }}</span>
+      <span v-if="!stats.complete" class="text-xs text-gray-500 dark:text-dark-400">{{
+        t('admin.users.activitySyncing')
+      }}</span>
     </template>
     <span v-else>{{ t('common.loading') }}</span>
   </div>

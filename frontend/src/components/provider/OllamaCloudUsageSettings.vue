@@ -1,5 +1,9 @@
 <template>
-  <section v-if="state?.eligible" class="settings-section space-y-4" data-testid="ollama-cloud-usage-settings">
+  <section
+    v-if="state?.eligible"
+    class="settings-section space-y-4"
+    data-testid="ollama-cloud-usage-settings"
+  >
     <div class="flex items-start justify-between gap-4">
       <div class="min-w-0">
         <h4 class="text-sm font-semibold text-primary-900 dark:text-dark-50">
@@ -11,11 +15,17 @@
       </div>
       <span
         class="whitespace-nowrap rounded-compact px-2 py-1 text-xs font-medium"
-        :class="state.configured
-          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-          : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'"
+        :class="
+          state.configured
+            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+            : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'
+        "
       >
-        {{ state.configured ? t('admin.providers.ollamaCloud.configured') : t('admin.providers.ollamaCloud.notConfigured') }}
+        {{
+          state.configured
+            ? t('admin.providers.ollamaCloud.configured')
+            : t('admin.providers.ollamaCloud.notConfigured')
+        }}
       </span>
     </div>
 
@@ -31,28 +41,59 @@
         data-testid="ollama-cloud-usage-details"
       >
         <div class="grid grid-cols-[minmax(4rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
-          <span class="text-gray-500 dark:text-gray-400">{{ t('admin.providers.ollamaCloud.plan') }}</span>
-          <span class="break-words text-gray-900 dark:text-white">{{ snapshot.data?.plan || '-' }}</span>
-          <span class="text-gray-500 dark:text-gray-400">{{ t('admin.providers.ollamaCloud.fiveHour') }}</span>
-          <span class="break-words text-gray-900 dark:text-white">{{ windowSummary(snapshot.data?.five_hour) }}</span>
-          <span class="text-gray-500 dark:text-gray-400">{{ t('admin.providers.ollamaCloud.sevenDay') }}</span>
-          <span class="break-words text-gray-900 dark:text-white">{{ windowSummary(snapshot.data?.seven_day) }}</span>
-          <span class="text-gray-500 dark:text-gray-400">{{ t('admin.providers.ollamaCloud.balance') }}</span>
-          <span class="break-words text-gray-900 dark:text-white">{{ snapshot.data?.balance || '-' }}</span>
-          <span class="text-gray-500 dark:text-gray-400">{{ t('admin.providers.ollamaCloud.models') }}</span>
+          <span class="text-gray-500 dark:text-gray-400">{{
+            t('admin.providers.ollamaCloud.plan')
+          }}</span>
+          <span class="break-words text-gray-900 dark:text-white">{{
+            snapshot.data?.plan || '-'
+          }}</span>
+          <span class="text-gray-500 dark:text-gray-400">{{
+            t('admin.providers.ollamaCloud.fiveHour')
+          }}</span>
+          <span class="break-words text-gray-900 dark:text-white">{{
+            windowSummary(snapshot.data?.five_hour)
+          }}</span>
+          <span class="text-gray-500 dark:text-gray-400">{{
+            t('admin.providers.ollamaCloud.sevenDay')
+          }}</span>
+          <span class="break-words text-gray-900 dark:text-white">{{
+            windowSummary(snapshot.data?.seven_day)
+          }}</span>
+          <span class="text-gray-500 dark:text-gray-400">{{
+            t('admin.providers.ollamaCloud.balance')
+          }}</span>
+          <span class="break-words text-gray-900 dark:text-white">{{
+            snapshot.data?.balance || '-'
+          }}</span>
+          <span class="text-gray-500 dark:text-gray-400">{{
+            t('admin.providers.ollamaCloud.models')
+          }}</span>
           <span class="break-words text-gray-900 dark:text-white">{{ modelSummary }}</span>
-          <span class="text-gray-500 dark:text-gray-400">{{ t('admin.providers.ollamaCloud.status') }}</span>
-          <span class="break-words font-medium text-gray-900 dark:text-white">{{ statusLabel }}</span>
-          <span class="text-gray-500 dark:text-gray-400">{{ t('admin.providers.ollamaCloud.updatedAt') }}</span>
-          <span class="break-words text-gray-900 dark:text-white">{{ formatDate(snapshot.fetched_at || snapshot.last_attempt_at) }}</span>
+          <span class="text-gray-500 dark:text-gray-400">{{
+            t('admin.providers.ollamaCloud.status')
+          }}</span>
+          <span class="break-words font-medium text-gray-900 dark:text-white">{{
+            statusLabel
+          }}</span>
+          <span class="text-gray-500 dark:text-gray-400">{{
+            t('admin.providers.ollamaCloud.updatedAt')
+          }}</span>
+          <span class="break-words text-gray-900 dark:text-white">{{
+            formatDate(snapshot.fetched_at || snapshot.last_attempt_at)
+          }}</span>
         </div>
-        <p v-if="snapshot.last_error" class="mt-2 break-words border-t border-gray-100 pt-2 text-xs text-amber-700 dark:border-dark-700 dark:text-amber-300">
+        <p
+          v-if="snapshot.last_error"
+          class="mt-2 break-words border-t border-gray-100 pt-2 text-xs text-amber-700 dark:border-dark-700 dark:text-amber-300"
+        >
           {{ t(`admin.providers.ollamaCloud.errors.${snapshot.last_error}`, snapshot.last_error) }}
         </p>
       </div>
 
       <div>
-        <label class="input-label" for="ollama-cloud-session">{{ t('admin.providers.ollamaCloud.sessionLabel') }}</label>
+        <label class="input-label" for="ollama-cloud-session">{{
+          t('admin.providers.ollamaCloud.sessionLabel')
+        }}</label>
         <textarea
           id="ollama-cloud-session"
           v-model="session"
@@ -157,16 +198,21 @@ const statusLabel = computed(() => {
   if (snapshot.value.status === 'failed') return t('admin.providers.ollamaCloud.failed')
   return t('admin.providers.ollamaCloud.ok')
 })
-const modelSummary = computed(() => snapshot.value?.data?.models?.map(model => {
-  const window = model.window === 'five_hour'
-    ? t('admin.providers.ollamaCloud.fiveHourShort')
-    : t('admin.providers.ollamaCloud.sevenDayShort')
-  return `${window} ${model.model}: ${model.requests}`
-}).join(', ') || '-')
+const modelSummary = computed(
+  () =>
+    snapshot.value?.data?.models
+      ?.map((model) => {
+        const window =
+          model.window === 'five_hour'
+            ? t('admin.providers.ollamaCloud.fiveHourShort')
+            : t('admin.providers.ollamaCloud.sevenDayShort')
+        return `${window} ${model.model}: ${model.requests}`
+      })
+      .join(', ') || '-',
+)
 
-const formatPercent = (value?: number) => typeof value === 'number' && Number.isFinite(value)
-  ? `${value.toFixed(value % 1 ? 1 : 0)}%`
-  : '-'
+const formatPercent = (value?: number) =>
+  typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(value % 1 ? 1 : 0)}%` : '-'
 const formatDate = (value?: string) => {
   if (!value) return '-'
   const date = new Date(value)
@@ -176,7 +222,10 @@ const windowSummary = (window?: OllamaCloudUsageWindow) => {
   if (!window) return '-'
   const reset = window.reset_at ? formatDate(window.reset_at) : window.reset_text
   return reset
-    ? t('admin.providers.ollamaCloud.windowWithReset', { percent: formatPercent(window.used_percent), reset })
+    ? t('admin.providers.ollamaCloud.windowWithReset', {
+        percent: formatPercent(window.used_percent),
+        reset,
+      })
     : formatPercent(window.used_percent)
 }
 
@@ -200,11 +249,15 @@ const saveSession = async () => {
   if (!session.value.trim()) return
   saving.value = true
   try {
-    applyState(await adminAPI.providers.saveOllamaCloudUsageSession(props.provider.id, session.value))
+    applyState(
+      await adminAPI.providers.saveOllamaCloudUsageSession(props.provider.id, session.value),
+    )
     session.value = ''
     appStore.showSuccess(t('admin.providers.ollamaCloud.sessionSaved'))
   } catch (error) {
-    appStore.showError(extractApiErrorMessage(error, t('admin.providers.ollamaCloud.sessionSaveFailed')))
+    appStore.showError(
+      extractApiErrorMessage(error, t('admin.providers.ollamaCloud.sessionSaveFailed')),
+    )
   } finally {
     saving.value = false
   }
@@ -218,7 +271,9 @@ const deleteSession = async () => {
     session.value = ''
     appStore.showSuccess(t('admin.providers.ollamaCloud.sessionDeleted'))
   } catch (error) {
-    appStore.showError(extractApiErrorMessage(error, t('admin.providers.ollamaCloud.sessionDeleteFailed')))
+    appStore.showError(
+      extractApiErrorMessage(error, t('admin.providers.ollamaCloud.sessionDeleteFailed')),
+    )
   } finally {
     saving.value = false
   }
@@ -229,7 +284,9 @@ const setAutoRefresh = async (enabled: boolean) => {
   try {
     applyState(await adminAPI.providers.setOllamaCloudUsageAutoRefresh(props.provider.id, enabled))
   } catch (error) {
-    appStore.showError(extractApiErrorMessage(error, t('admin.providers.ollamaCloud.autoRefreshFailed')))
+    appStore.showError(
+      extractApiErrorMessage(error, t('admin.providers.ollamaCloud.autoRefreshFailed')),
+    )
   } finally {
     saving.value = false
   }
@@ -241,22 +298,27 @@ const refreshUsage = async () => {
     applyState(await adminAPI.providers.refreshOllamaCloudUsage(props.provider.id))
     appStore.showSuccess(t('admin.providers.ollamaCloud.refreshSuccess'))
   } catch (error) {
-    appStore.showError(extractI18nErrorMessage(
-      error,
-      t,
-      'admin.providers.ollamaCloud.errors',
-      t('admin.providers.ollamaCloud.refreshFailed')
-    ))
+    appStore.showError(
+      extractI18nErrorMessage(
+        error,
+        t,
+        'admin.providers.ollamaCloud.errors',
+        t('admin.providers.ollamaCloud.refreshFailed'),
+      ),
+    )
   } finally {
     refreshing.value = false
   }
 }
 
-watch(() => props.provider.id, () => {
-  state.value = props.provider.ollama_cloud_usage ?? null
-  session.value = ''
-  if (!state.value) void load()
-})
+watch(
+  () => props.provider.id,
+  () => {
+    state.value = props.provider.ollama_cloud_usage ?? null
+    session.value = ''
+    if (!state.value) void load()
+  },
+)
 
 onMounted(() => {
   if (!state.value) void load()

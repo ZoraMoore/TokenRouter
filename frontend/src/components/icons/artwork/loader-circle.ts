@@ -10,15 +10,15 @@ const G_VARIANTS: Variants = {
     transition: {
       repeat: 0,
       duration: 0.8,
-      ease: 'linear'
-    }
-  }
+      ease: 'linear',
+    },
+  },
 }
 
 const DEFAULT_TRANSITION: Transition = {
   type: 'spring',
   stiffness: 50,
-  damping: 10
+  damping: 10,
 }
 
 const icon: IconDefinition = {
@@ -35,11 +35,11 @@ const icon: IconDefinition = {
           style: { transformOrigin: '12px 12px' },
           transition: DEFAULT_TRANSITION,
           variants: G_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

@@ -37,9 +37,7 @@ function needsThrottle(provider: Provider): boolean {
 /** Build a queue key from proxy connection details. */
 function buildGroupKey(provider: Provider): string {
   const proxy = provider.proxy
-  const proxyIdentity = proxy
-    ? `${proxy.host}:${proxy.port}:${proxy.username || ''}`
-    : 'direct'
+  const proxyIdentity = proxy ? `${proxy.host}:${proxy.port}:${proxy.username || ''}` : 'direct'
   return `anthropic:${proxyIdentity}`
 }
 
@@ -70,10 +68,7 @@ async function drain(groupKey: string) {
  * Schedule a usage fetch. Anthropic providers are queued by proxy exit;
  * all other platforms execute immediately.
  */
-export function enqueueUsageRequest<T>(
-  provider: Provider,
-  fn: () => Promise<T>
-): Promise<T> {
+export function enqueueUsageRequest<T>(provider: Provider, fn: () => Promise<T>): Promise<T> {
   if (!needsThrottle(provider)) {
     return fn()
   }

@@ -45,7 +45,8 @@ const STATE_STYLES: Record<string, { badge: string; icon: IconName }> = {
   running: { badge: 'badge-warning', icon: 'clock' },
 }
 
-const stateStyle = (state?: string) => STATE_STYLES[state || ''] ?? { badge: 'badge-gray', icon: 'questionCircle' as IconName }
+const stateStyle = (state?: string) =>
+  STATE_STYLES[state || ''] ?? { badge: 'badge-gray', icon: 'questionCircle' as IconName }
 const stateLabel = (state?: string) => (state ? t(`requests.states.${state}`, state) : '-')
 
 // 状态码按 2xx、4xx、5xx 着色。
@@ -92,7 +93,9 @@ const timelines = computed<Timeline[]>(() => {
     const attempt = usage.timings.values.attempt_number
     list.push({
       key: `usage:${usage.id}`,
-      label: attempt ? `${usage.model} · ${t('requests.attemptNumber', { number: attempt })}` : usage.model,
+      label: attempt
+        ? `${usage.model} · ${t('requests.attemptNumber', { number: attempt })}`
+        : usage.model,
       timing: { ...usage.timings.values, upstream_stream: usage.timings.upstream_stream },
     })
   }
@@ -113,19 +116,26 @@ type Attempt = NonNullable<RequestDetail['attempts']>[number]
 
 // attemptResponses returns response-object identifiers with matching provider and attempt ownership.
 const attemptResponses = (attempt: Attempt) =>
-  aliasRows.value.filter((alias) =>
-    alias.kind === 'response'
-    && alias.attempt_number === attempt.number
-    && alias.provider_id === attempt.provider_id)
+  aliasRows.value.filter(
+    (alias) =>
+      alias.kind === 'response' &&
+      alias.attempt_number === attempt.number &&
+      alias.provider_id === attempt.provider_id,
+  )
 
 // shownByAttempt reports whether an attempt row already displays the alias.
 // Classified identifiers match by provider and attempt number; historical
 // unclassified upstream aliases carry no owner and match by value instead.
 function shownByAttempt(alias: RequestAlias) {
   return attemptRows.value.some((attempt) => {
-    if (alias.kind === 'upstream') return !alias.attempt_number && attempt.upstream_request_id === alias.value
-    if (alias.attempt_number !== attempt.number || alias.provider_id !== attempt.provider_id) return false
-    return alias.kind === 'response' || (alias.kind === 'upstream_request' && alias.value === attempt.upstream_request_id)
+    if (alias.kind === 'upstream')
+      return !alias.attempt_number && attempt.upstream_request_id === alias.value
+    if (alias.attempt_number !== attempt.number || alias.provider_id !== attempt.provider_id)
+      return false
+    return (
+      alias.kind === 'response' ||
+      (alias.kind === 'upstream_request' && alias.value === attempt.upstream_request_id)
+    )
   })
 }
 // listedAliases holds the identifiers left for the related identifiers section.
@@ -140,13 +150,19 @@ function aliasMeta(alias: RequestAlias) {
   if (alias.source) parts.push(t('requests.via', { source: alias.source }))
   else if (SOURCE_KINDS.has(alias.kind)) parts.push(t('requests.sourceUnrecorded'))
   if (alias.provider_id) parts.push(`${t('requests.provider')} #${alias.provider_id}`)
-  if (alias.attempt_number) parts.push(t('requests.attemptNumber', { number: alias.attempt_number }))
+  if (alias.attempt_number)
+    parts.push(t('requests.attemptNumber', { number: alias.attempt_number }))
   return parts.join(' · ')
 }
 
 // attemptHasDetails reports whether an attempt needs the detail list under its summary line.
 const attemptHasDetails = (attempt: Attempt) =>
-  Boolean(attempt.upstream_request_id || attempt.reason || attempt.stage || attemptResponses(attempt).length)
+  Boolean(
+    attempt.upstream_request_id ||
+    attempt.reason ||
+    attempt.stage ||
+    attemptResponses(attempt).length,
+  )
 </script>
 
 <template>
@@ -159,8 +175,14 @@ const attemptHasDetails = (attempt: Attempt) =>
             <Icon :name="stateStyle(item.state).icon" size="xs" :animate-on-hover="false" />
             {{ stateLabel(item.state) }}
           </span>
-          <span v-if="item.method" class="rounded-compact bg-gray-100 px-1.5 py-0.5 font-mono text-xs font-medium text-gray-600 dark:bg-dark-700 dark:text-dark-200">{{ item.method }}</span>
-          <span class="min-w-0 break-all font-mono text-sm text-gray-900 dark:text-dark-50">{{ item.path || '-' }}</span>
+          <span
+            v-if="item.method"
+            class="rounded-compact bg-gray-100 px-1.5 py-0.5 font-mono text-xs font-medium text-gray-600 dark:bg-dark-700 dark:text-dark-200"
+            >{{ item.method }}</span
+          >
+          <span class="min-w-0 break-all font-mono text-sm text-gray-900 dark:text-dark-50">{{
+            item.path || '-'
+          }}</span>
         </div>
         <RequestIdLink :value="item.request_id" :link="false" full class="shrink-0" />
       </div>
@@ -170,27 +192,39 @@ const attemptHasDetails = (attempt: Attempt) =>
       </p>
       <div v-if="item.pending || item.legacy" class="space-y-2">
         <SettingsNotice v-if="item.pending">{{ t('requests.pending') }}</SettingsNotice>
-        <SettingsNotice v-if="item.legacy" tone="warning">{{ t('requests.legacy') }}</SettingsNotice>
+        <SettingsNotice v-if="item.legacy" tone="warning">{{
+          t('requests.legacy')
+        }}</SettingsNotice>
       </div>
     </header>
 
     <!-- 概要：开始时间、耗时、状态码和模型 -->
     <dl class="grid grid-cols-2 gap-4 px-6 py-4 md:grid-cols-4">
       <div>
-        <dt class="text-xs text-gray-500 dark:text-dark-400">{{ t(item.legacy ? 'requests.usageCreatedAt' : 'requests.startedAt') }}</dt>
-        <dd class="mt-1 text-sm font-medium tabular-nums text-gray-900 dark:text-dark-50">{{ formatDateTime(item.started_at) }}</dd>
+        <dt class="text-xs text-gray-500 dark:text-dark-400">{{
+          t(item.legacy ? 'requests.usageCreatedAt' : 'requests.startedAt')
+        }}</dt>
+        <dd class="mt-1 text-sm font-medium tabular-nums text-gray-900 dark:text-dark-50">{{
+          formatDateTime(item.started_at)
+        }}</dd>
       </div>
       <div>
         <dt class="text-xs text-gray-500 dark:text-dark-400">{{ t('requests.duration') }}</dt>
-        <dd class="mt-1 text-sm font-medium tabular-nums text-gray-900 dark:text-dark-50">{{ formatTimingMs(item.duration_ms) }}</dd>
+        <dd class="mt-1 text-sm font-medium tabular-nums text-gray-900 dark:text-dark-50">{{
+          formatTimingMs(item.duration_ms)
+        }}</dd>
       </div>
       <div>
         <dt class="text-xs text-gray-500 dark:text-dark-400">{{ t('requests.statusCode') }}</dt>
-        <dd class="mt-1 font-mono text-sm font-medium" :class="statusClass(item.status_code)">{{ item.status_code ?? '-' }}</dd>
+        <dd class="mt-1 font-mono text-sm font-medium" :class="statusClass(item.status_code)">{{
+          item.status_code ?? '-'
+        }}</dd>
       </div>
       <div class="min-w-0">
         <dt class="text-xs text-gray-500 dark:text-dark-400">{{ t('requests.model') }}</dt>
-        <dd class="mt-1 flex min-w-0 items-center gap-1.5 text-sm font-medium text-gray-900 dark:text-dark-50">
+        <dd
+          class="mt-1 flex min-w-0 items-center gap-1.5 text-sm font-medium text-gray-900 dark:text-dark-50"
+        >
           <template v-if="item.model">
             <ModelIcon :model="item.model" size="16px" class="shrink-0" />
             <span class="truncate" :title="item.model">{{ item.model }}</span>
@@ -200,11 +234,18 @@ const attemptHasDetails = (attempt: Attempt) =>
       </div>
     </dl>
 
-    <div class="divide-y divide-gray-100 border-t border-gray-100 dark:divide-dark-700 dark:border-dark-700">
+    <div
+      class="divide-y divide-gray-100 border-t border-gray-100 dark:divide-dark-700 dark:border-dark-700"
+    >
       <!-- 发起请求和平台 -->
-      <div v-if="item.parent_request_id || item.platform" class="flex flex-wrap items-center gap-x-8 gap-y-2 px-6 py-3 text-sm">
+      <div
+        v-if="item.parent_request_id || item.platform"
+        class="flex flex-wrap items-center gap-x-8 gap-y-2 px-6 py-3 text-sm"
+      >
         <div v-if="item.parent_request_id" class="flex min-w-0 items-center gap-2">
-          <span class="shrink-0 text-xs text-gray-500 dark:text-dark-400">{{ t('requests.parent') }}</span>
+          <span class="shrink-0 text-xs text-gray-500 dark:text-dark-400">{{
+            t('requests.parent')
+          }}</span>
           <RequestIdLink :value="item.parent_request_id" full />
         </div>
         <div v-if="item.platform" class="flex items-center gap-2">
@@ -215,10 +256,16 @@ const attemptHasDetails = (attempt: Attempt) =>
 
       <!-- Timing: one timeline per failure record or usage row, all scaled to the request duration. -->
       <section v-if="timelines.length" class="px-6 py-5">
-        <h3 class="mb-3 text-sm font-semibold text-gray-900 dark:text-dark-50">{{ timingTitle }}</h3>
+        <h3 class="mb-3 text-sm font-semibold text-gray-900 dark:text-dark-50">{{
+          timingTitle
+        }}</h3>
         <div class="space-y-5">
           <div v-for="timeline in timelines" :key="timeline.key">
-            <p v-if="timelines.length > 1" class="mb-2 text-xs font-medium text-gray-700 dark:text-dark-200">{{ timeline.label }}</p>
+            <p
+              v-if="timelines.length > 1"
+              class="mb-2 text-xs font-medium text-gray-700 dark:text-dark-200"
+              >{{ timeline.label }}</p
+            >
             <RequestTimeline :timing="timeline.timing" :duration="item.duration_ms" />
           </div>
         </div>
@@ -228,10 +275,18 @@ const attemptHasDetails = (attempt: Attempt) =>
       <section v-if="attemptRows.length" class="px-6 py-5">
         <h3 class="mb-3 text-sm font-semibold text-gray-900 dark:text-dark-50">
           {{ t('requests.attempts') }}
-          <span class="ml-1 font-normal text-gray-400 dark:text-dark-400">{{ attemptRows.length }}</span>
+          <span class="ml-1 font-normal text-gray-400 dark:text-dark-400">{{
+            attemptRows.length
+          }}</span>
         </h3>
-        <ol class="divide-y divide-gray-100 rounded-control border border-gray-200 dark:divide-dark-700 dark:border-dark-600">
-          <li v-for="(attempt, attemptIndex) in attemptRows" :key="`${attempt.number}:${attempt.provider_id}:${attemptIndex}`" class="px-4 py-3">
+        <ol
+          class="divide-y divide-gray-100 rounded-control border border-gray-200 dark:divide-dark-700 dark:border-dark-600"
+        >
+          <li
+            v-for="(attempt, attemptIndex) in attemptRows"
+            :key="`${attempt.number}:${attempt.provider_id}:${attemptIndex}`"
+            class="px-4 py-3"
+          >
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap text-sm">
               <span class="w-6 shrink-0 font-mono text-xs text-gray-400 dark:text-dark-400">
                 <template v-if="attempt.number > 0">#{{ attempt.number }}</template>
@@ -240,38 +295,83 @@ const attemptHasDetails = (attempt: Attempt) =>
                   <span class="sr-only">{{ t('requests.unassignedAttempt') }}</span>
                 </template>
               </span>
-              <span class="badge" :class="stateStyle(attempt.outcome).badge">{{ stateLabel(attempt.outcome) }}</span>
-              <span v-if="attempt.status_code" class="font-mono text-xs" :class="statusClass(attempt.status_code)">HTTP {{ attempt.status_code }}</span>
-              <span v-if="attempt.provider_id" class="text-xs text-gray-500 dark:text-dark-300">{{ t('requests.provider') }} #{{ attempt.provider_id }}</span>
-              <span v-if="attempt.duration_ms != null" class="ml-auto font-mono text-xs tabular-nums text-gray-600 dark:text-dark-200">{{ formatTimingMs(attempt.duration_ms) }}</span>
+              <span class="badge" :class="stateStyle(attempt.outcome).badge">{{
+                stateLabel(attempt.outcome)
+              }}</span>
+              <span
+                v-if="attempt.status_code"
+                class="font-mono text-xs"
+                :class="statusClass(attempt.status_code)"
+                >HTTP {{ attempt.status_code }}</span
+              >
+              <span v-if="attempt.provider_id" class="text-xs text-gray-500 dark:text-dark-300"
+                >{{ t('requests.provider') }} #{{ attempt.provider_id }}</span
+              >
+              <span
+                v-if="attempt.duration_ms != null"
+                class="ml-auto font-mono text-xs tabular-nums text-gray-600 dark:text-dark-200"
+                >{{ formatTimingMs(attempt.duration_ms) }}</span
+              >
             </div>
-            <dl v-if="attemptHasDetails(attempt)" class="mt-2 grid grid-cols-1 items-baseline gap-x-3 gap-y-1 text-xs sm:ml-9 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-y-1.5">
+            <dl
+              v-if="attemptHasDetails(attempt)"
+              class="mt-2 grid grid-cols-1 items-baseline gap-x-3 gap-y-1 text-xs sm:ml-9 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-y-1.5"
+            >
               <template v-if="attempt.upstream_request_id">
-                <dt class="mt-1 text-gray-500 first:mt-0 dark:text-dark-400 sm:mt-0">{{ aliasLabel(attempt.upstream_request_id_header ? 'upstream_request' : 'upstream') }}</dt>
+                <dt class="mt-1 text-gray-500 first:mt-0 dark:text-dark-400 sm:mt-0">{{
+                  aliasLabel(attempt.upstream_request_id_header ? 'upstream_request' : 'upstream')
+                }}</dt>
                 <dd class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                   <RequestIdLink :value="attempt.upstream_request_id" :link="false" full />
-                  <span class="text-gray-400 dark:text-dark-500">{{ attempt.upstream_request_id_header ? t('requests.via', { source: attempt.upstream_request_id_header }) : t('requests.sourceUnrecorded') }}</span>
+                  <span class="text-gray-400 dark:text-dark-500">{{
+                    attempt.upstream_request_id_header
+                      ? t('requests.via', { source: attempt.upstream_request_id_header })
+                      : t('requests.sourceUnrecorded')
+                  }}</span>
                 </dd>
               </template>
               <template v-for="alias in attemptResponses(attempt)" :key="aliasKey(alias)">
-                <dt class="mt-1 text-gray-500 first:mt-0 dark:text-dark-400 sm:mt-0">{{ aliasLabel('response') }}</dt>
+                <dt class="mt-1 text-gray-500 first:mt-0 dark:text-dark-400 sm:mt-0">{{
+                  aliasLabel('response')
+                }}</dt>
                 <dd class="min-w-0"><RequestIdLink :value="alias.value" :link="false" full /></dd>
               </template>
               <template v-if="attempt.reason || attempt.stage">
-                <dt class="mt-1 text-gray-500 first:mt-0 dark:text-dark-400 sm:mt-0">{{ t('requests.reason') }}</dt>
+                <dt class="mt-1 text-gray-500 first:mt-0 dark:text-dark-400 sm:mt-0">{{
+                  t('requests.reason')
+                }}</dt>
                 <dd class="min-w-0 break-words text-gray-700 dark:text-dark-100">
-                  <span v-if="attempt.stage" class="font-medium">{{ phaseLabel(attempt.stage) }}</span>
-                  <span v-if="attempt.stage && attempt.reason" class="text-gray-400 dark:text-dark-500"> · </span>
+                  <span v-if="attempt.stage" class="font-medium">{{
+                    phaseLabel(attempt.stage)
+                  }}</span>
+                  <span
+                    v-if="attempt.stage && attempt.reason"
+                    class="text-gray-400 dark:text-dark-500"
+                  >
+                    ·
+                  </span>
                   <span v-if="attempt.reason">{{ attempt.reason }}</span>
                 </dd>
               </template>
             </dl>
-            <RequestTimeline v-if="attempt.failure_timings" class="mt-3 sm:ml-9" :timing="attempt.failure_timings" />
+            <RequestTimeline
+              v-if="attempt.failure_timings"
+              class="mt-3 sm:ml-9"
+              :timing="attempt.failure_timings"
+            />
           </li>
         </ol>
       </section>
 
-      <section v-if="item.usage_write_error || (item.usage_write_state && item.usage_write_state !== 'persisted' && (item.usage_write_state !== 'pending' || !usageRows.length))" class="px-6 py-5">
+      <section
+        v-if="
+          item.usage_write_error ||
+          (item.usage_write_state &&
+            item.usage_write_state !== 'persisted' &&
+            (item.usage_write_state !== 'pending' || !usageRows.length))
+        "
+        class="px-6 py-5"
+      >
         <SettingsNotice tone="warning">
           {{ t(`requests.usageWriteStates.${item.usage_write_state}`) }}
           <span v-if="item.usage_write_error" class="ml-1">{{ item.usage_write_error }}</span>
@@ -280,38 +380,71 @@ const attemptHasDetails = (attempt: Attempt) =>
 
       <!-- Usage: model, tokens and cost, then the performance of the producing attempt. -->
       <section v-if="usageRows.length" class="px-6 py-5">
-        <h3 class="mb-3 text-sm font-semibold text-gray-900 dark:text-dark-50">{{ t('requests.usage') }}</h3>
-        <ul class="divide-y divide-gray-100 rounded-control border border-gray-200 dark:divide-dark-700 dark:border-dark-600">
+        <h3 class="mb-3 text-sm font-semibold text-gray-900 dark:text-dark-50">{{
+          t('requests.usage')
+        }}</h3>
+        <ul
+          class="divide-y divide-gray-100 rounded-control border border-gray-200 dark:divide-dark-700 dark:border-dark-600"
+        >
           <li v-for="usage in usageRows" :key="usage.id" class="px-4 py-3">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-              <span class="flex min-w-0 items-center gap-1.5 font-medium text-gray-900 dark:text-dark-50">
+              <span
+                class="flex min-w-0 items-center gap-1.5 font-medium text-gray-900 dark:text-dark-50"
+              >
                 <ModelIcon :model="usage.model" size="16px" class="shrink-0" />
                 <span class="truncate">{{ usage.model }}</span>
               </span>
               <span class="text-xs tabular-nums text-gray-500 dark:text-dark-300">
-                {{ t('requests.tokens', { input: formatTokens(usage.input_tokens), output: formatTokens(usage.output_tokens) }) }}
+                {{
+                  t('requests.tokens', {
+                    input: formatTokens(usage.input_tokens),
+                    output: formatTokens(usage.output_tokens),
+                  })
+                }}
               </span>
-              <span class="ml-auto text-sm font-medium tabular-nums text-emerald-600 dark:text-emerald-400">{{ formatCost(usage.actual_cost) }}</span>
+              <span
+                class="ml-auto text-sm font-medium tabular-nums text-emerald-600 dark:text-emerald-400"
+                >{{ formatCost(usage.actual_cost) }}</span
+              >
             </div>
             <dl
-              v-if="usage.timings?.values.attempt_number || usage.duration_ms != null || usage.ttft_ms != null || usage.tps != null"
+              v-if="
+                usage.timings?.values.attempt_number ||
+                usage.duration_ms != null ||
+                usage.ttft_ms != null ||
+                usage.tps != null
+              "
               class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs"
             >
               <div v-if="usage.timings?.values.attempt_number" class="flex gap-1.5">
                 <dt class="text-gray-500 dark:text-dark-400">{{ t('requests.producedBy') }}</dt>
-                <dd class="font-mono text-gray-900 dark:text-dark-100">#{{ usage.timings.values.attempt_number }}</dd>
+                <dd class="font-mono text-gray-900 dark:text-dark-100"
+                  >#{{ usage.timings.values.attempt_number }}</dd
+                >
               </div>
               <div v-if="usage.duration_ms != null" class="flex gap-1.5">
-                <dt class="text-gray-500 dark:text-dark-400">{{ t('requests.upstreamDuration') }}</dt>
-                <dd class="font-mono tabular-nums text-gray-900 dark:text-dark-100">{{ formatTimingMs(usage.duration_ms) }}</dd>
+                <dt class="text-gray-500 dark:text-dark-400">{{
+                  t('requests.upstreamDuration')
+                }}</dt>
+                <dd class="font-mono tabular-nums text-gray-900 dark:text-dark-100">{{
+                  formatTimingMs(usage.duration_ms)
+                }}</dd>
               </div>
               <div v-if="usage.ttft_ms != null" class="flex gap-1.5">
-                <dt class="text-gray-500 dark:text-dark-400">{{ usage.timings?.ttft_mode === 'first_event' ? t('usage.latencyFirstEvent') : t('usage.latencyFirstToken') }}</dt>
-                <dd class="font-mono tabular-nums text-gray-900 dark:text-dark-100">{{ formatTimingMs(usage.ttft_ms) }}</dd>
+                <dt class="text-gray-500 dark:text-dark-400">{{
+                  usage.timings?.ttft_mode === 'first_event'
+                    ? t('usage.latencyFirstEvent')
+                    : t('usage.latencyFirstToken')
+                }}</dt>
+                <dd class="font-mono tabular-nums text-gray-900 dark:text-dark-100">{{
+                  formatTimingMs(usage.ttft_ms)
+                }}</dd>
               </div>
               <div v-if="usage.tps != null" class="flex gap-1.5">
                 <dt class="text-gray-500 dark:text-dark-400">TPS</dt>
-                <dd class="font-mono tabular-nums text-gray-900 dark:text-dark-100">{{ usage.tps.toFixed(1) }}</dd>
+                <dd class="font-mono tabular-nums text-gray-900 dark:text-dark-100">{{
+                  usage.tps.toFixed(1)
+                }}</dd>
               </div>
             </dl>
           </li>
@@ -320,18 +453,30 @@ const attemptHasDetails = (attempt: Attempt) =>
 
       <!-- 错误记录，点击打开错误详情 -->
       <section v-if="errorRows.length" class="px-6 py-5">
-        <h3 class="mb-3 text-sm font-semibold text-gray-900 dark:text-dark-50">{{ t('requests.errors') }}</h3>
-        <ul class="divide-y divide-gray-100 overflow-hidden rounded-control border border-gray-200 dark:divide-dark-700 dark:border-dark-600">
+        <h3 class="mb-3 text-sm font-semibold text-gray-900 dark:text-dark-50">{{
+          t('requests.errors')
+        }}</h3>
+        <ul
+          class="divide-y divide-gray-100 overflow-hidden rounded-control border border-gray-200 dark:divide-dark-700 dark:border-dark-600"
+        >
           <li v-for="failure in errorRows" :key="failure.id">
             <button
               type="button"
               class="flex w-full items-center gap-4 px-4 py-3 text-left text-sm transition-colors hover:bg-gray-50 dark:hover:bg-dark-800"
               @click="emit('openError', failure.id)"
             >
-              <span class="font-mono text-xs font-medium" :class="statusClass(failure.status_code)">HTTP {{ failure.status_code }}</span>
+              <span class="font-mono text-xs font-medium" :class="statusClass(failure.status_code)"
+                >HTTP {{ failure.status_code }}</span
+              >
               <span class="text-gray-700 dark:text-dark-100">{{ phaseLabel(failure.phase) }}</span>
-              <span class="font-mono text-xs text-gray-400 dark:text-dark-400">#{{ failure.id }}</span>
-              <Icon name="chevronRight" size="sm" class="ml-auto text-gray-400 dark:text-dark-400" />
+              <span class="font-mono text-xs text-gray-400 dark:text-dark-400"
+                >#{{ failure.id }}</span
+              >
+              <Icon
+                name="chevronRight"
+                size="sm"
+                class="ml-auto text-gray-400 dark:text-dark-400"
+              />
             </button>
           </li>
         </ul>
@@ -339,13 +484,21 @@ const attemptHasDetails = (attempt: Attempt) =>
 
       <!-- Related identifiers left after attempts show their own IDs; administrators only. -->
       <section v-if="listedAliases.length" class="px-6 py-5">
-        <h3 class="mb-3 text-sm font-semibold text-gray-900 dark:text-dark-50">{{ t('requests.aliases') }}</h3>
-        <dl class="grid grid-cols-1 items-baseline gap-x-3 gap-y-1 text-xs sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-y-2">
+        <h3 class="mb-3 text-sm font-semibold text-gray-900 dark:text-dark-50">{{
+          t('requests.aliases')
+        }}</h3>
+        <dl
+          class="grid grid-cols-1 items-baseline gap-x-3 gap-y-1 text-xs sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-y-2"
+        >
           <template v-for="alias in listedAliases" :key="aliasKey(alias)">
-            <dt class="mt-1 text-gray-500 first:mt-0 dark:text-dark-400 sm:mt-0">{{ aliasLabel(alias.kind) }}</dt>
+            <dt class="mt-1 text-gray-500 first:mt-0 dark:text-dark-400 sm:mt-0">{{
+              aliasLabel(alias.kind)
+            }}</dt>
             <dd class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <RequestIdLink :value="alias.value" :link="false" full />
-              <span v-if="aliasMeta(alias)" class="text-gray-400 dark:text-dark-500">{{ aliasMeta(alias) }}</span>
+              <span v-if="aliasMeta(alias)" class="text-gray-400 dark:text-dark-500">{{
+                aliasMeta(alias)
+              }}</span>
             </dd>
           </template>
         </dl>

@@ -9,36 +9,36 @@ const { updateUser, updateUserAttributes, showError, showSuccess, runStepUp } = 
   updateUserAttributes: vi.fn(),
   showError: vi.fn(),
   showSuccess: vi.fn(),
-  runStepUp: vi.fn()
+  runStepUp: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     users: { update: updateUser },
-    userAttributes: { updateUserAttributeValues: updateUserAttributes }
-  }
+    userAttributes: { updateUserAttributeValues: updateUserAttributes },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
-  useAppStore: () => ({ showError, showSuccess })
+  useAppStore: () => ({ showError, showSuccess }),
 }))
 
 vi.mock('@/composables/useClipboard', () => ({
-  useClipboard: () => ({ copyToClipboard: vi.fn() })
+  useClipboard: () => ({ copyToClipboard: vi.fn() }),
 }))
 
 vi.mock('@/composables/useStepUp', () => ({
   useStepUp: () => ({ run: runStepUp }),
   isStepUpBlocked: () => false,
   isStepUpCancelled: () => false,
-  stepUpBlockReason: () => ''
+  stepUpBlockReason: () => '',
 }))
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key })
+    useI18n: () => ({ t: (key: string) => key }),
   }
 })
 
@@ -47,7 +47,7 @@ import UserEditModal from '../UserEditModal.vue'
 const BaseDialogStub = defineComponent({
   name: 'BaseDialog',
   props: { show: Boolean },
-  template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+  template: '<div v-if="show"><slot /><slot name="footer" /></div>',
 })
 
 const user: AdminUser = {
@@ -67,7 +67,7 @@ const user: AdminUser = {
   balance_notify_threshold: null,
   balance_notify_extra_emails: [],
   created_at: '2026-07-23T00:00:00Z',
-  updated_at: '2026-07-23T00:00:00Z'
+  updated_at: '2026-07-23T00:00:00Z',
 }
 
 function mountModal(concurrency = user.concurrency) {
@@ -79,9 +79,9 @@ function mountModal(concurrency = user.concurrency) {
         Select: true,
         UserAttributeForm: true,
         Icon: true,
-        TotpStepUpDialog: true
-      }
-    }
+        TotpStepUpDialog: true,
+      },
+    },
   })
 }
 

@@ -5,7 +5,11 @@
       :model-value="active"
       :disabled="!supported"
       :label="t('admin.providers.balanceAlert.title')"
-      :hint="supported ? t('admin.providers.balanceAlert.hint') : t('admin.providers.balanceAlert.unsupported')"
+      :hint="
+        supported
+          ? t('admin.providers.balanceAlert.hint')
+          : t('admin.providers.balanceAlert.unsupported')
+      "
       testid="balance-alert-enabled"
       @update:model-value="update({ enabled: $event })"
     />
@@ -18,7 +22,9 @@
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label :for="`${uid}-threshold`" class="input-label">{{ t('admin.providers.balanceAlert.threshold') }}</label>
+            <label :for="`${uid}-threshold`" class="input-label">{{
+              t('admin.providers.balanceAlert.threshold')
+            }}</label>
             <input
               :id="`${uid}-threshold`"
               v-model.number="threshold"
@@ -32,7 +38,9 @@
             <p class="input-hint">{{ t('admin.providers.balanceAlert.thresholdHint') }}</p>
           </div>
           <div>
-            <label :for="`${uid}-interval`" class="input-label">{{ t('admin.providers.balanceAlert.interval') }}</label>
+            <label :for="`${uid}-interval`" class="input-label">{{
+              t('admin.providers.balanceAlert.interval')
+            }}</label>
             <div class="input-icon-wrap">
               <input
                 :id="`${uid}-interval`"
@@ -45,14 +53,18 @@
                 class="input pr-16"
                 data-testid="balance-alert-interval"
               />
-              <span class="input-icon-right text-sm text-gray-500 dark:text-gray-400">{{ t('common.minutes') }}</span>
+              <span class="input-icon-right text-sm text-gray-500 dark:text-gray-400">{{
+                t('common.minutes')
+              }}</span>
             </div>
             <p class="input-hint">{{ t('admin.providers.balanceAlert.intervalHint') }}</p>
           </div>
         </div>
 
         <div>
-          <label :for="`${uid}-email`" class="input-label">{{ t('admin.providers.balanceAlert.email') }}</label>
+          <label :for="`${uid}-email`" class="input-label">{{
+            t('admin.providers.balanceAlert.email')
+          }}</label>
           <input
             :id="`${uid}-email`"
             v-model="recipientEmail"
@@ -96,16 +108,34 @@
           </p>
           <template v-else>
             <div class="grid grid-cols-[minmax(4rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('admin.providers.balanceAlert.checkedAt') }}</span>
-              <span class="break-words text-gray-900 dark:text-white">{{ formatTime(status.last_checked_at) }}</span>
-              <span class="text-gray-500 dark:text-gray-400">{{ t('admin.providers.balanceAlert.balance') }}</span>
-              <span class="break-words tabular-nums text-gray-900 dark:text-white">{{ balanceLabel }}</span>
-              <span class="text-gray-500 dark:text-gray-400">{{ t('admin.providers.balanceAlert.sentAt') }}</span>
+              <span class="text-gray-500 dark:text-gray-400">{{
+                t('admin.providers.balanceAlert.checkedAt')
+              }}</span>
+              <span class="break-words text-gray-900 dark:text-white">{{
+                formatTime(status.last_checked_at)
+              }}</span>
+              <span class="text-gray-500 dark:text-gray-400">{{
+                t('admin.providers.balanceAlert.balance')
+              }}</span>
+              <span class="break-words tabular-nums text-gray-900 dark:text-white">{{
+                balanceLabel
+              }}</span>
+              <span class="text-gray-500 dark:text-gray-400">{{
+                t('admin.providers.balanceAlert.sentAt')
+              }}</span>
               <span class="break-words text-gray-900 dark:text-white">
-                {{ status.sent_at ? formatTime(status.sent_at) : t('admin.providers.balanceAlert.notSent') }}
+                {{
+                  status.sent_at
+                    ? formatTime(status.sent_at)
+                    : t('admin.providers.balanceAlert.notSent')
+                }}
               </span>
-              <span class="text-gray-500 dark:text-gray-400">{{ t('admin.providers.balanceAlert.nextCheckAt') }}</span>
-              <span class="break-words text-gray-900 dark:text-white">{{ formatTime(status.next_check_at) }}</span>
+              <span class="text-gray-500 dark:text-gray-400">{{
+                t('admin.providers.balanceAlert.nextCheckAt')
+              }}</span>
+              <span class="break-words text-gray-900 dark:text-white">{{
+                formatTime(status.next_check_at)
+              }}</span>
             </div>
             <p
               v-if="status.error_code"
@@ -136,7 +166,7 @@ import type { UpstreamBalanceAlertConfig, UpstreamBalanceAlertStatus } from '@/t
 import { formatDateTime } from '@/utils/format'
 import {
   BALANCE_ALERT_MAX_INTERVAL,
-  BALANCE_ALERT_MIN_INTERVAL
+  BALANCE_ALERT_MIN_INTERVAL,
 } from '@/utils/upstreamBalanceAlert'
 
 // UpstreamBalanceAlertEditor.vue edits one API-key provider's balance reminder
@@ -160,7 +190,10 @@ const { t } = useI18n()
 const uid = useId()
 
 // Backend reasons owned by the reminder; other codes come from the shared usage query.
-const REMINDER_ERROR_CODES = new Set(['UPSTREAM_BALANCE_ALERT_HOST_DENIED', 'UPSTREAM_BALANCE_ALERT_EMAIL_FAILED'])
+const REMINDER_ERROR_CODES = new Set([
+  'UPSTREAM_BALANCE_ALERT_HOST_DENIED',
+  'UPSTREAM_BALANCE_ALERT_EMAIL_FAILED',
+])
 
 // status, loading, and loadFailed describe the latest status read. Only the read
 // whose number still equals loadSequence may change them.
@@ -175,17 +208,17 @@ const active = computed(() => model.value.enabled && props.supported)
 // Field models for the inputs; each write replaces the whole policy through update.
 const threshold = computed({
   get: () => model.value.threshold,
-  set: (value: number) => update({ threshold: value })
+  set: (value: number) => update({ threshold: value }),
 })
 
 const interval = computed({
   get: () => model.value.interval_minutes,
-  set: (value: number) => update({ interval_minutes: value })
+  set: (value: number) => update({ interval_minutes: value }),
 })
 
 const recipientEmail = computed({
   get: () => model.value.recipient_email,
-  set: (value: string) => update({ recipient_email: value })
+  set: (value: string) => update({ recipient_email: value }),
 })
 
 // balanceLabel shows the observed balance with up to four decimals and its upstream unit.
@@ -253,7 +286,7 @@ watch(
     loadFailed.value = false
     if (active.value) void loadStatus()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 onBeforeUnmount(() => {

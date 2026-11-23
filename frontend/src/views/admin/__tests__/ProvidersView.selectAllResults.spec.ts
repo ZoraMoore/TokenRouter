@@ -18,7 +18,7 @@ const {
   listOperations,
   showWarning,
   showError,
-  runIQStateProbe
+  runIQStateProbe,
 } = vi.hoisted(() => ({
   listProviders: vi.fn(),
   listWithEtag: vi.fn(),
@@ -32,12 +32,12 @@ const {
   listOperations: vi.fn(),
   showWarning: vi.fn(),
   showError: vi.fn(),
-  runIQStateProbe: vi.fn()
+  runIQStateProbe: vi.fn(),
 }))
 
-vi.mock('@/api/admin/providerIQ', async original => ({
-  ...await original<typeof import('@/api/admin/providerIQ')>(),
-  runIQStateProbe
+vi.mock('@/api/admin/providerIQ', async (original) => ({
+  ...(await original<typeof import('@/api/admin/providerIQ')>()),
+  runIQStateProbe,
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -54,15 +54,15 @@ vi.mock('@/api/admin', () => ({
       startRelogin,
       getOperation,
       listOperations,
-      bulkUpdate: vi.fn()
+      bulkUpdate: vi.fn(),
     },
     proxies: {
-      getAll: getAllProxies
+      getAll: getAllProxies,
     },
     groups: {
-      getOptions: getAllGroups
-    }
-  }
+      getOptions: getAllGroups,
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
@@ -70,14 +70,14 @@ vi.mock('@/stores/app', () => ({
     showError,
     showWarning,
     showSuccess: vi.fn(),
-    showInfo: vi.fn()
-  })
+    showInfo: vi.fn(),
+  }),
 }))
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
-    token: 'test-token'
-  })
+    token: 'test-token',
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -85,21 +85,22 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
-const makeProviders = (count: number) => Array.from({ length: count }, (_, index) => ({
-  id: index + 1,
-  name: `provider-${index + 1}`,
-  platform: 'grok',
-  type: 'oauth',
-  status: 'active',
-  schedulable: true,
-  created_at: '2026-07-23T00:00:00Z',
-  updated_at: '2026-07-23T00:00:00Z'
-}))
+const makeProviders = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    id: index + 1,
+    name: `provider-${index + 1}`,
+    platform: 'grok',
+    type: 'oauth',
+    status: 'active',
+    schedulable: true,
+    created_at: '2026-07-23T00:00:00Z',
+    updated_at: '2026-07-23T00:00:00Z',
+  }))
 
 const ProviderBulkActionsBarStub = {
   props: ['selectedIds', 'totalResults', 'selectingAll', 'allResultsSelected'],
@@ -115,55 +116,65 @@ const ProviderBulkActionsBarStub = {
       <button data-test="run-bulk-probe" @click="$emit('run-bulk-probe')">run probe</button>
       <button data-test="relogin" @click="$emit('relogin')">relogin</button>
     </div>
-  `
+  `,
 }
 
 const ProviderTableFiltersStub = {
   emits: ['change'],
-  template: '<button data-test="change-filter" @click="$emit(\'change\')">change filter</button>'
+  template: '<button data-test="change-filter" @click="$emit(\'change\')">change filter</button>',
 }
 
-const mountView = () => mount(ProvidersView, {
-  global: {
-    stubs: {
-      AppLayout: { template: '<div><slot /></div>' },
-      TablePageLayout: {
-        template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+const mountView = () =>
+  mount(ProvidersView, {
+    global: {
+      stubs: {
+        AppLayout: { template: '<div><slot /></div>' },
+        TablePageLayout: {
+          template:
+            '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
+        },
+        DataTable: { props: ['data'], template: '<div data-test="data-table"></div>' },
+        Pagination: true,
+        ConfirmDialog: true,
+        BaseDialog: {
+          props: ['show'],
+          template: '<section v-if="show !== false"><slot /><slot name="footer" /></section>',
+        },
+        TotpStepUpDialog: true,
+        ProviderTableActions: {
+          template: '<div><slot name="beforeCreate" /><slot name="after" /></div>',
+        },
+        ProviderTableFilters: ProviderTableFiltersStub,
+        ProviderBulkActionsBar: ProviderBulkActionsBarStub,
+        ProviderActionMenu: true,
+        ImportDataModal: true,
+        ReAuthProviderModal: true,
+        ProviderTestModal: true,
+        ProviderStatsModal: true,
+        ScheduledTestsPanel: true,
+        SyncFromCrsModal: true,
+        TempUnschedStatusModal: true,
+        ErrorPassthroughRulesModal: true,
+        TLSFingerprintProfilesModal: true,
+        TLSFingerprintRoutersModal: true,
+        CreateProviderModal: true,
+        EditProviderModal: true,
+        BulkEditProviderModal: true,
+        PlatformTypeBadge: true,
+        ProviderCapacityCell: true,
+        ProviderStatusIndicator: true,
+        ProviderTodayStatsCell: true,
+        ProviderGroupsCell: true,
+        ProviderUsageCell: true,
+        Icon: true,
       },
-      DataTable: { props: ['data'], template: '<div data-test="data-table"></div>' },
-      Pagination: true,
-      ConfirmDialog: true,
-      BaseDialog: { props: ['show'], template: '<section v-if="show !== false"><slot /><slot name="footer" /></section>' },
-      TotpStepUpDialog: true,
-      ProviderTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
-      ProviderTableFilters: ProviderTableFiltersStub,
-      ProviderBulkActionsBar: ProviderBulkActionsBarStub,
-      ProviderActionMenu: true,
-      ImportDataModal: true,
-      ReAuthProviderModal: true,
-      ProviderTestModal: true,
-      ProviderStatsModal: true,
-      ScheduledTestsPanel: true,
-      SyncFromCrsModal: true,
-      TempUnschedStatusModal: true,
-      ErrorPassthroughRulesModal: true,
-      TLSFingerprintProfilesModal: true,
-      TLSFingerprintRoutersModal: true,
-      CreateProviderModal: true,
-      EditProviderModal: true,
-      BulkEditProviderModal: true,
-      PlatformTypeBadge: true,
-      ProviderCapacityCell: true,
-      ProviderStatusIndicator: true,
-      ProviderTodayStatsCell: true,
-      ProviderGroupsCell: true,
-      ProviderUsageCell: true,
-      Icon: true
-    }
-  }
-})
+    },
+  })
 
-function probeResult(id: number, verdict: IQStateProbeResult['verdict'] = 'healthy'): IQStateProbeResult {
+function probeResult(
+  id: number,
+  verdict: IQStateProbeResult['verdict'] = 'healthy',
+): IQStateProbeResult {
   return {
     account_id: id,
     requested_model: 'gpt-6-astra',
@@ -177,13 +188,15 @@ function probeResult(id: number, verdict: IQStateProbeResult['verdict'] = 'healt
     continue_latency_ms: 24,
     new_ticket: verdict === 'degraded',
     finished_at: '2026-11-19T00:00:00Z',
-    latency_ms: 42
+    latency_ms: 42,
   }
 }
 
 function pendingProbe() {
   let resolve!: (result: IQStateProbeResult) => void
-  const promise = new Promise<IQStateProbeResult>(done => { resolve = done })
+  const promise = new Promise<IQStateProbeResult>((done) => {
+    resolve = done
+  })
   return { promise, resolve }
 }
 
@@ -208,7 +221,7 @@ describe('admin ProvidersView select all filtered results', () => {
     listWithEtag.mockResolvedValue({
       notModified: true,
       etag: null,
-      data: null
+      data: null,
     })
     getBatchTodayStats.mockResolvedValue({ stats: {} })
     getAllProxies.mockResolvedValue([])
@@ -225,22 +238,32 @@ describe('admin ProvidersView select all filtered results', () => {
     listProviders.mockResolvedValue({ items: rows, total: 2, page: 1, page_size: 20, pages: 1 })
     const accounts = [
       { name: 'fixture OAuth', type: 'oauth' },
-      { name: 'fixture Qoder', type: 'cosy' }
+      { name: 'fixture Qoder', type: 'cosy' },
     ]
-    const archive = { exported_at: '2026-11-19T00:00:00Z', accounts, proxies: [], ...(selected ? {} : { skipped_shadows: 1 }) }
+    const archive = {
+      exported_at: '2026-11-19T00:00:00Z',
+      accounts,
+      proxies: [],
+      ...(selected ? {} : { skipped_shadows: 1 }),
+    }
     exportData.mockRejectedValueOnce({ reason: 'STEP_UP_REQUIRED' }).mockResolvedValueOnce(archive)
     const createURL = vi.fn((_blob: Blob) => 'blob:fixture')
     const revokeURL = vi.fn()
-    vi.stubGlobal('URL', class extends URL {
-      static createObjectURL = createURL
-      static revokeObjectURL = revokeURL
-    })
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL = createURL
+        static revokeObjectURL = revokeURL
+      },
+    )
     const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     const wrapper = mountView()
     await flushPromises()
     if (selected) await wrapper.get('[data-test="select-page"]').trigger('click')
 
-    const dialog = wrapper.findAllComponents({ name: 'ConfirmDialog' }).find((item) => item.props('title') === 'admin.providers.dataExport')!
+    const dialog = wrapper
+      .findAllComponents({ name: 'ConfirmDialog' })
+      .find((item) => item.props('title') === 'admin.providers.dataExport')!
     dialog.vm.$emit('confirm')
     await flushPromises()
     expect(download).not.toHaveBeenCalled()
@@ -248,27 +271,44 @@ describe('admin ProvidersView select all filtered results', () => {
     controller.onVerified()
     await flushPromises()
 
-    const scope = selected ? { ids: [1, 2] } : { filters: expect.objectContaining({ sort_by: expect.any(String) }) }
-    expect(exportData).toHaveBeenLastCalledWith({ format: 'sub2api', includeProxies: true, ...scope })
+    const scope = selected
+      ? { ids: [1, 2] }
+      : { filters: expect.objectContaining({ sort_by: expect.any(String) }) }
+    expect(exportData).toHaveBeenLastCalledWith({
+      format: 'sub2api',
+      includeProxies: true,
+      ...scope,
+    })
     expect(download).toHaveBeenCalledTimes(1)
     expect(download.mock.contexts[0].download).toMatch(/^sub2api-account-\d{14}\.json$/)
     const reader = new FileReader()
-    const content = new Promise((resolve) => { reader.onload = () => resolve(reader.result) })
+    const content = new Promise((resolve) => {
+      reader.onload = () => resolve(reader.result)
+    })
     reader.readAsText(createURL.mock.calls[0][0])
     expect(JSON.parse(String(await content))).toEqual(archive)
     expect(revokeURL).toHaveBeenCalledWith('blob:fixture')
-    const warning = selected ? 'admin.providers.dataExportedUnsupportedTypes' : 'admin.providers.dataExportedSkippedShadows admin.providers.dataExportedUnsupportedTypes'
+    const warning = selected
+      ? 'admin.providers.dataExportedUnsupportedTypes'
+      : 'admin.providers.dataExportedSkippedShadows admin.providers.dataExportedUnsupportedTypes'
     expect(showWarning).toHaveBeenCalledWith(warning)
     wrapper.unmount()
   })
 
   it('服务器返回 TokenRouter 文件时提示格式错误并取消下载', async () => {
     listProviders.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 1 })
-    exportData.mockResolvedValue({ type: 'tokenrouter-data', version: 2, providers: [], proxies: [] })
+    exportData.mockResolvedValue({
+      type: 'tokenrouter-data',
+      version: 2,
+      providers: [],
+      proxies: [],
+    })
     const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     const wrapper = mountView()
     await flushPromises()
-    const dialog = wrapper.findAllComponents({ name: 'ConfirmDialog' }).find((item) => item.props('title') === 'admin.providers.dataExport')!
+    const dialog = wrapper
+      .findAllComponents({ name: 'ConfirmDialog' })
+      .find((item) => item.props('title') === 'admin.providers.dataExport')!
     dialog.vm.$emit('confirm')
     await flushPromises()
     expect(showError).toHaveBeenCalledWith('admin.providers.dataExportUnexpectedFormat')
@@ -285,7 +325,7 @@ describe('admin ProvidersView select all filtered results', () => {
           total: 45,
           page: 1,
           page_size: 1000,
-          pages: 1
+          pages: 1,
         }
       }
       return {
@@ -293,7 +333,7 @@ describe('admin ProvidersView select all filtered results', () => {
         total: 45,
         page: 1,
         page_size: 20,
-        pages: 3
+        pages: 3,
       }
     })
 
@@ -306,10 +346,14 @@ describe('admin ProvidersView select all filtered results', () => {
     expect(wrapper.get('[data-test="selected-count"]').text()).toBe('45')
     expect(wrapper.get('[data-test="total-results"]').text()).toBe('45')
     expect(wrapper.get('[data-test="all-results-selected"]').text()).toBe('true')
-    expect(listProviders).toHaveBeenCalledWith(1, 1000, expect.objectContaining({
-      lite: '1',
-      include_scheduler_score: '0'
-    }))
+    expect(listProviders).toHaveBeenCalledWith(
+      1,
+      1000,
+      expect.objectContaining({
+        lite: '1',
+        include_scheduler_score: '0',
+      }),
+    )
 
     const vm = wrapper.vm as unknown as { pagination: { total: number } }
     vm.pagination.total = 46
@@ -333,7 +377,7 @@ describe('admin ProvidersView select all filtered results', () => {
         total: 45,
         page: 1,
         page_size: 20,
-        pages: 3
+        pages: 3,
       }
     })
 
@@ -354,7 +398,8 @@ describe('admin ProvidersView select all filtered results', () => {
   it('批量探针使用跨页选择快照，按三个并发处理每个账号并显示各自结果', async () => {
     const allProviders = makeProviders(7)
     listProviders.mockImplementation(async (_page: number, pageSize: number) => ({
-      items: pageSize === 1000 ? allProviders : allProviders.slice(0, 3), total: 7
+      items: pageSize === 1000 ? allProviders : allProviders.slice(0, 3),
+      total: 7,
     }))
     const pending = allProviders.slice(0, 3).map(pendingProbe)
     runIQStateProbe
@@ -371,7 +416,11 @@ describe('admin ProvidersView select all filtered results', () => {
     await flushPromises()
     await wrapper.get('[data-test="run-bulk-probe"]').trigger('click')
     expect(runIQStateProbe).toHaveBeenCalledTimes(3)
-    expect(runIQStateProbe).toHaveBeenLastCalledWith(3, { model_id: 'gpt-6-astra' }, expect.any(AbortSignal))
+    expect(runIQStateProbe).toHaveBeenLastCalledWith(
+      3,
+      { model_id: 'gpt-6-astra' },
+      expect.any(AbortSignal),
+    )
 
     await wrapper.get('[data-test="run-bulk-probe"]').trigger('click')
     await wrapper.get('[data-test="clear"]').trigger('click')
@@ -395,7 +444,7 @@ describe('admin ProvidersView select all filtered results', () => {
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('7')
     await row(2).get('button').trigger('click')
     expect(row(2).get('[data-testid="iq-probe-next-status"]').text()).toBe('200')
-    expect(allProviders.every(provider => provider.schedulable)).toBe(true)
+    expect(allProviders.every((provider) => provider.schedulable)).toBe(true)
     wrapper.unmount()
   })
 
@@ -415,9 +464,13 @@ describe('admin ProvidersView select all filtered results', () => {
     pending.resolve(probeResult(2, 'degraded'))
     await flushPromises()
     expect(runIQStateProbe).toHaveBeenCalledTimes(4)
-    expect(wrapper.get('[data-testid="provider-bulk-probe-row-1"]').text()).toContain('pelicanTests.probe.status.passed')
+    expect(wrapper.get('[data-testid="provider-bulk-probe-row-1"]').text()).toContain(
+      'pelicanTests.probe.status.passed',
+    )
     for (const id of [2, 3, 4, 5]) {
-      expect(wrapper.get(`[data-testid="provider-bulk-probe-row-${id}"]`).text()).toContain('admin.providers.bulkProbe.state.cancelled')
+      expect(wrapper.get(`[data-testid="provider-bulk-probe-row-${id}"]`).text()).toContain(
+        'admin.providers.bulkProbe.state.cancelled',
+      )
     }
     wrapper.unmount()
   })
@@ -434,7 +487,9 @@ describe('admin ProvidersView select all filtered results', () => {
     expect(runIQStateProbe.mock.calls.map(([id]) => id)).toEqual([1, 2, 3, 4])
     const rows = wrapper.findAll('[data-testid^="provider-bulk-probe-row-"]')
     expect(rows).toHaveLength(4)
-    expect(rows.every(row => row.text().includes('admin.providers.bulkProbe.state.unsupported'))).toBe(true)
+    expect(
+      rows.every((row) => row.text().includes('admin.providers.bulkProbe.state.unsupported')),
+    ).toBe(true)
     expect(wrapper.find('[data-testid="provider-bulk-probe-stop"]').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -459,17 +514,33 @@ describe('admin ProvidersView select all filtered results', () => {
   it('previews relogin for the full selection and tracks eligible accounts after confirmation', async () => {
     const rows = makeProviders(45)
     listProviders.mockImplementation(async (_page: number, pageSize: number) => ({
-      items: rows.slice(0, pageSize), total: rows.length, page: 1, page_size: pageSize, pages: 3
+      items: rows.slice(0, pageSize),
+      total: rows.length,
+      page: 1,
+      page_size: pageSize,
+      pages: 3,
     }))
-    previewRelogin.mockResolvedValue({ items: rows.map(row => ({
-      provider_id: row.id,
-      name: row.name,
-      eligible: row.id === 45,
-      reason: row.id === 45 ? undefined : 'Account requires manual authorization'
-    })) })
-    const operation = { id: 'relogin-45', provider_id: 45, provider_name: 'provider-45', kind: 'relogin', state: 'queued' }
+    previewRelogin.mockResolvedValue({
+      items: rows.map((row) => ({
+        provider_id: row.id,
+        name: row.name,
+        eligible: row.id === 45,
+        reason: row.id === 45 ? undefined : 'Account requires manual authorization',
+      })),
+    })
+    const operation = {
+      id: 'relogin-45',
+      provider_id: 45,
+      provider_name: 'provider-45',
+      kind: 'relogin',
+      state: 'queued',
+    }
     startRelogin.mockResolvedValue({ operations: [operation] })
-    getOperation.mockResolvedValue({ ...operation, state: 'needs_action', message: 'Open the authorization dialog' })
+    getOperation.mockResolvedValue({
+      ...operation,
+      state: 'needs_action',
+      message: 'Open the authorization dialog',
+    })
     const wrapper = mountView()
     await flushPromises()
     await wrapper.get('[data-test="select-all-results"]').trigger('click')
@@ -477,7 +548,7 @@ describe('admin ProvidersView select all filtered results', () => {
 
     await wrapper.get('[data-test="relogin"]').trigger('click')
     await flushPromises()
-    expect(previewRelogin.mock.calls[0][0]).toEqual(rows.map(row => row.id))
+    expect(previewRelogin.mock.calls[0][0]).toEqual(rows.map((row) => row.id))
     expect(wrapper.text()).toContain('provider-45')
     expect(wrapper.text()).toContain('Account requires manual authorization')
     expect(startRelogin).not.toHaveBeenCalled()
@@ -489,11 +560,15 @@ describe('admin ProvidersView select all filtered results', () => {
     expect(wrapper.text()).toContain('admin.providers.operations.states.needs_action')
     expect(wrapper.text()).toContain('Open the authorization dialog')
 
-    const close = wrapper.findAll('button').find(button => button.text() === 'common.close')
+    const close = wrapper.findAll('button').find((button) => button.text() === 'common.close')
     await close!.trigger('click')
-    listOperations.mockResolvedValue({ operations: [{ ...operation, state: 'succeeded', result: { provider_id: 451 } }] })
+    listOperations.mockResolvedValue({
+      operations: [{ ...operation, state: 'succeeded', result: { provider_id: 451 } }],
+    })
     await wrapper.get('[title="admin.providers.moreActions"]').trigger('click')
-    const history = Array.from(document.body.querySelectorAll('button')).find(button => button.textContent?.trim() === 'admin.providers.operations.history')
+    const history = Array.from(document.body.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'admin.providers.operations.history',
+    )
     expect(history).toBeDefined()
     history!.click()
     await flushPromises()

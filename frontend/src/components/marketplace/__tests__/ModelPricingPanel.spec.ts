@@ -15,7 +15,8 @@ vi.mock('vue-i18n', async () => {
     ...actual,
     useI18n: () => ({
       // 带参数时把参数拼进结果，便于断言倍率和时区。
-      t: (key: string, params?: Record<string, unknown>) => (params ? `${key}:${JSON.stringify(params)}` : key),
+      t: (key: string, params?: Record<string, unknown>) =>
+        params ? `${key}:${JSON.stringify(params)}` : key,
     }),
   }
 })
@@ -123,7 +124,12 @@ describe('ModelPricingPanel', () => {
 
     await toggle.trigger('click')
     expect(toggle.attributes('aria-expanded')).toBe('false')
-    expect(wrapper.get('[data-testid="model-pricing-toggle"]').get('.icon-stub[data-icon="chevronDown"]').exists()).toBe(true)
+    expect(
+      wrapper
+        .get('[data-testid="model-pricing-toggle"]')
+        .get('.icon-stub[data-icon="chevronDown"]')
+        .exists(),
+    ).toBe(true)
   })
 
   it('完整定价单列展示，窄屏允许标签和价格换行', async () => {
@@ -142,20 +148,28 @@ describe('ModelPricingPanel', () => {
 
     await wrapper.get('[data-testid="model-pricing-toggle"]').trigger('click')
 
-    const labels = wrapper.get('[data-testid="pricing-rows"]').findAll('span:first-child').map((el) => el.text())
+    const labels = wrapper
+      .get('[data-testid="pricing-rows"]')
+      .findAll('span:first-child')
+      .map((el) => el.text())
     expect(labels).toEqual(['marketplace.input', 'marketplace.output'])
   })
 
   it('展示独立的 1h 缓存写入价格', async () => {
-    const wrapper = mountPanel(marketplaceModel('m1', {
-      ...tokenPricing,
-      cache_write_price_per_token: 0.000003,
-      cache_write_1h_price_per_token: 0.000006,
-    }))
+    const wrapper = mountPanel(
+      marketplaceModel('m1', {
+        ...tokenPricing,
+        cache_write_price_per_token: 0.000003,
+        cache_write_1h_price_per_token: 0.000006,
+      }),
+    )
 
     await wrapper.get('[data-testid="model-pricing-toggle"]').trigger('click')
 
-    const labels = wrapper.get('[data-testid="pricing-rows"]').findAll('span:first-child').map((el) => el.text())
+    const labels = wrapper
+      .get('[data-testid="pricing-rows"]')
+      .findAll('span:first-child')
+      .map((el) => el.text())
     expect(labels).toContain('marketplace.cacheWrite1h')
     expect(wrapper.text()).toContain('6.00')
   })
@@ -169,7 +183,10 @@ describe('ModelPricingPanel', () => {
     const fastSwitch = wrapper.get('[data-testid="pricing-fast-switch"]')
     await fastSwitch.findAll('button')[1].trigger('click')
 
-    const labels = wrapper.get('[data-testid="pricing-rows"]').findAll('span:first-child').map((el) => el.text())
+    const labels = wrapper
+      .get('[data-testid="pricing-rows"]')
+      .findAll('span:first-child')
+      .map((el) => el.text())
     expect(labels).toEqual(['marketplace.fastInput', 'marketplace.fastOutput'])
   })
 
@@ -192,12 +209,16 @@ describe('ModelPricingPanel', () => {
   })
 
   it('保留省略零价格字段的免费默认区间，并允许切换到收费区间', async () => {
-    const wrapper = mountPanel(marketplaceModel('free-range', {
-      pricing_mode: 'token', price_status: 'priced', context_intervals: [
-        { min_tokens: 0, max_tokens: 100 },
-        { min_tokens: 100, max_tokens: null, input_price_per_token: 0.000002 },
-      ],
-    }))
+    const wrapper = mountPanel(
+      marketplaceModel('free-range', {
+        pricing_mode: 'token',
+        price_status: 'priced',
+        context_intervals: [
+          { min_tokens: 0, max_tokens: 100 },
+          { min_tokens: 100, max_tokens: null, input_price_per_token: 0.000002 },
+        ],
+      }),
+    )
     await wrapper.get('[data-testid="model-pricing-toggle"]').trigger('click')
     const buttons = wrapper.get('[data-testid="pricing-interval-switch"]').findAll('button')
     expect(buttons).toHaveLength(2)
@@ -209,11 +230,16 @@ describe('ModelPricingPanel', () => {
   })
 
   it('Max 推理档位切换后全部 token 价格乘以倍率，Fast 价格同样适用', async () => {
-    const wrapper = mountPanel(marketplaceModel('m1', { ...fastPricing, max_reasoning_effort_multiplier: 1.5 }))
+    const wrapper = mountPanel(
+      marketplaceModel('m1', { ...fastPricing, max_reasoning_effort_multiplier: 1.5 }),
+    )
 
     await wrapper.get('[data-testid="model-pricing-toggle"]').trigger('click')
     const effortButtons = wrapper.get('[data-testid="pricing-effort-switch"]').findAll('button')
-    expect(effortButtons.map((button) => button.text())).toEqual(['marketplace.pricingDefaultEffort', 'marketplace.pricingMaxEffort'])
+    expect(effortButtons.map((button) => button.text())).toEqual([
+      'marketplace.pricingDefaultEffort',
+      'marketplace.pricingMaxEffort',
+    ])
     expect(wrapper.get('[data-testid="pricing-rows"]').text()).toContain('1.00')
 
     await effortButtons[1].trigger('click')
@@ -230,23 +256,31 @@ describe('ModelPricingPanel', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     // 上海时间 08:00，不在任何时段内，默认停在其他时段。
     vi.setSystemTime(new Date('2026-10-05T00:00:00Z'))
-    const wrapper = mountPanel(marketplaceModel('m1', {
-      ...tokenPricing,
-      time_pricing: {
-        timezone: 'Asia/Shanghai',
-        weekdays_only: false,
-        periods: [
-          { start_time: '20:00:00', end_time: '00:00', multiplier: 0.5 },
-          { start_time: '09:00', end_time: '12:00', multiplier: 2 },
-        ],
-      },
-    }))
+    const wrapper = mountPanel(
+      marketplaceModel('m1', {
+        ...tokenPricing,
+        time_pricing: {
+          timezone: 'Asia/Shanghai',
+          weekdays_only: false,
+          periods: [
+            { start_time: '20:00:00', end_time: '00:00', multiplier: 0.5 },
+            { start_time: '09:00', end_time: '12:00', multiplier: 2 },
+          ],
+        },
+      }),
+    )
 
     await wrapper.get('[data-testid="model-pricing-toggle"]').trigger('click')
     const buttons = wrapper.get('[data-testid="pricing-time-switch"]').findAll('button')
-    expect(buttons.map((button) => button.text())).toEqual(['marketplace.timePricingOtherHours', '09:00-12:00', '20:00-24:00'])
+    expect(buttons.map((button) => button.text())).toEqual([
+      'marketplace.timePricingOtherHours',
+      '09:00-12:00',
+      '20:00-24:00',
+    ])
     expect(buttons[0].classes()).toContain('segmented-item-active')
-    expect(wrapper.get('[data-testid="pricing-time-note"]').text()).toBe('marketplace.timePricingNoteEveryDay:{"timezone":"Asia/Shanghai"}')
+    expect(wrapper.get('[data-testid="pricing-time-note"]').text()).toBe(
+      'marketplace.timePricingNoteEveryDay:{"timezone":"Asia/Shanghai"}',
+    )
 
     await buttons[1].trigger('click')
     // 输入 1.00 乘以 2。
@@ -258,14 +292,16 @@ describe('ModelPricingPanel', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     // 上海时间 22:00，落在 20:00-24:00。
     vi.setSystemTime(new Date('2026-10-05T14:00:00Z'))
-    const wrapper = mountPanel(marketplaceModel('m1', {
-      ...tokenPricing,
-      time_pricing: {
-        timezone: 'Asia/Shanghai',
-        weekdays_only: false,
-        periods: [{ start_time: '20:00', end_time: '00:00', multiplier: 0.5 }],
-      },
-    }))
+    const wrapper = mountPanel(
+      marketplaceModel('m1', {
+        ...tokenPricing,
+        time_pricing: {
+          timezone: 'Asia/Shanghai',
+          weekdays_only: false,
+          periods: [{ start_time: '20:00', end_time: '00:00', multiplier: 0.5 }],
+        },
+      }),
+    )
 
     await wrapper.get('[data-testid="model-pricing-toggle"]').trigger('click')
 
@@ -276,21 +312,26 @@ describe('ModelPricingPanel', () => {
   })
 
   it('分时规则覆盖全天且每天生效时省略其他时段', async () => {
-    const wrapper = mountPanel(marketplaceModel('m1', {
-      ...tokenPricing,
-      time_pricing: {
-        timezone: 'UTC',
-        weekdays_only: false,
-        periods: [
-          { start_time: '00:00', end_time: '12:00', multiplier: 0.8 },
-          { start_time: '12:00', end_time: '00:00', multiplier: 1.2 },
-        ],
-      },
-    }))
+    const wrapper = mountPanel(
+      marketplaceModel('m1', {
+        ...tokenPricing,
+        time_pricing: {
+          timezone: 'UTC',
+          weekdays_only: false,
+          periods: [
+            { start_time: '00:00', end_time: '12:00', multiplier: 0.8 },
+            { start_time: '12:00', end_time: '00:00', multiplier: 1.2 },
+          ],
+        },
+      }),
+    )
 
     await wrapper.get('[data-testid="model-pricing-toggle"]').trigger('click')
 
-    const labels = wrapper.get('[data-testid="pricing-time-switch"]').findAll('button').map((button) => button.text())
+    const labels = wrapper
+      .get('[data-testid="pricing-time-switch"]')
+      .findAll('button')
+      .map((button) => button.text())
     expect(labels).toEqual(['00:00-12:00', '12:00-24:00'])
   })
 
@@ -298,21 +339,28 @@ describe('ModelPricingPanel', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     // 2026-10-04 是周日。
     vi.setSystemTime(new Date('2026-10-04T12:00:00Z'))
-    const wrapper = mountPanel(marketplaceModel('m1', {
-      ...tokenPricing,
-      time_pricing: {
-        timezone: 'UTC',
-        weekdays_only: true,
-        periods: [{ start_time: '00:00', end_time: '00:00', multiplier: 0.8 }],
-      },
-    }))
+    const wrapper = mountPanel(
+      marketplaceModel('m1', {
+        ...tokenPricing,
+        time_pricing: {
+          timezone: 'UTC',
+          weekdays_only: true,
+          periods: [{ start_time: '00:00', end_time: '00:00', multiplier: 0.8 }],
+        },
+      }),
+    )
 
     await wrapper.get('[data-testid="model-pricing-toggle"]').trigger('click')
 
     const buttons = wrapper.get('[data-testid="pricing-time-switch"]').findAll('button')
-    expect(buttons.map((button) => button.text())).toEqual(['marketplace.timePricingOtherHours', '00:00-24:00'])
+    expect(buttons.map((button) => button.text())).toEqual([
+      'marketplace.timePricingOtherHours',
+      '00:00-24:00',
+    ])
     expect(buttons[0].classes()).toContain('segmented-item-active')
-    expect(wrapper.get('[data-testid="pricing-time-note"]').text()).toContain('marketplace.timePricingNoteWeekdays')
+    expect(wrapper.get('[data-testid="pricing-time-note"]').text()).toContain(
+      'marketplace.timePricingNoteWeekdays',
+    )
   })
 
   it('没有倍率的模型不展示档位和分时切换', async () => {
@@ -337,11 +385,13 @@ describe('ModelPricingPanel', () => {
 })
 
 it('显示明确免费的图片尺寸，省略未定价尺寸', () => {
-  const wrapper = mountPanel(marketplaceModel('free-image-size', {
-    pricing_mode: 'image',
-    price_status: 'priced',
-    image_price_1k: 0,
-  }))
+  const wrapper = mountPanel(
+    marketplaceModel('free-image-size', {
+      pricing_mode: 'image',
+      price_status: 'priced',
+      image_price_1k: 0,
+    }),
+  )
   expect(wrapper.text()).toContain('1K')
   expect(wrapper.text()).not.toContain('2K')
   expect(wrapper.text()).not.toContain('4K')
@@ -351,7 +401,14 @@ it('显示明确免费的图片尺寸，省略未定价尺寸', () => {
 // Video rows retain their declared units, including free custom dimensions.
 // Token mode controls must remain absent from this per-second price view.
 it('shows custom video resolutions and the explicit default per second', async () => {
-  const wrapper = mountPanel(marketplaceModel('video', { pricing_mode: 'video', price_status: 'priced', video_prices: { '768p': 0.12, '2k': 0 }, video_price_per_second: 0.3 }))
+  const wrapper = mountPanel(
+    marketplaceModel('video', {
+      pricing_mode: 'video',
+      price_status: 'priced',
+      video_prices: { '768p': 0.12, '2k': 0 },
+      video_price_per_second: 0.3,
+    }),
+  )
   await wrapper.get('[data-testid="model-pricing-toggle"]').trigger('click')
   const rows = wrapper.get('[data-testid="pricing-rows"]')
   expect(rows.text()).toContain('768p')
@@ -365,7 +422,13 @@ it('shows custom video resolutions and the explicit default per second', async (
 // An explicit free default alone is enough to display a video quote.
 // The expanded panel must not substitute zero-token rows for this valid quote.
 it('shows a free default-only video quote', async () => {
-  const wrapper = mountPanel(marketplaceModel('video', { pricing_mode: 'video', price_status: 'priced', video_price_per_second: 0 }))
+  const wrapper = mountPanel(
+    marketplaceModel('video', {
+      pricing_mode: 'video',
+      price_status: 'priced',
+      video_price_per_second: 0,
+    }),
+  )
   await wrapper.get('[data-testid="model-pricing-toggle"]').trigger('click')
   expect(wrapper.text()).toContain('marketplace.defaultVideoPrice')
   expect(wrapper.text()).toContain('marketplace.perSecond')

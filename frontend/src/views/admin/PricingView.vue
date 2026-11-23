@@ -1,7 +1,24 @@
 <template>
   <AppLayout>
-    <div class="mb-4 flex gap-2 border-b border-gray-200 dark:border-dark-700" role="tablist" :aria-label="t('admin.pricing.title')">
-      <button v-for="tab in ['configs', 'defaults'] as const" :key="tab" class="px-4 py-3 text-sm font-medium border-b-2" :class="pageTab === tab ? 'border-primary-500 text-primary-700 dark:text-primary-300' : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'" role="tab" :aria-selected="pageTab === tab" @click="pageTab = tab">{{ t(`admin.pricing.tabs.${tab}`) }}</button>
+    <div
+      class="mb-4 flex gap-2 border-b border-gray-200 dark:border-dark-700"
+      role="tablist"
+      :aria-label="t('admin.pricing.title')"
+    >
+      <button
+        v-for="tab in ['configs', 'defaults'] as const"
+        :key="tab"
+        class="px-4 py-3 text-sm font-medium border-b-2"
+        :class="
+          pageTab === tab
+            ? 'border-primary-500 text-primary-700 dark:text-primary-300'
+            : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+        "
+        role="tab"
+        :aria-selected="pageTab === tab"
+        @click="pageTab = tab"
+        >{{ t(`admin.pricing.tabs.${tab}`) }}</button
+      >
     </div>
     <DefaultPricingPanel v-if="pageTab === 'defaults'" />
     <TablePageLayout v-show="pageTab === 'configs'">
@@ -10,15 +27,13 @@
           <!-- Left: Search + Filters -->
           <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <div class="input-icon-wrap min-w-0 flex-1 sm:flex-none sm:w-64">
-              <Icon
-                name="search"
-                size="md"
-                class="input-icon text-gray-400 dark:text-gray-500"
-              />
+              <Icon name="search" size="md" class="input-icon text-gray-400 dark:text-gray-500" />
               <input
                 v-model="searchQuery"
                 type="text"
-                :placeholder="t('admin.pricing.searchPricingConfigs', 'Search price configurations...')"
+                :placeholder="
+                  t('admin.pricing.searchPricingConfigs', 'Search price configurations...')
+                "
                 class="input input-has-icon"
                 @input="handleSearch"
               />
@@ -43,7 +58,10 @@
             >
               <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
             </button>
-            <button @click="openCreateDialog" class="btn btn-primary whitespace-nowrap px-3 sm:px-4">
+            <button
+              @click="openCreateDialog"
+              class="btn btn-primary whitespace-nowrap px-3 sm:px-4"
+            >
               <Icon name="plus" size="sm" class="mr-2" />
               {{ t('admin.pricing.createPricingConfig', 'Create price configuration') }}
             </button>
@@ -123,7 +141,12 @@
           <template #empty>
             <EmptyState
               :title="t('admin.pricing.noPricingConfigsYet', 'No price configurations yet')"
-              :description="t('admin.pricing.createFirstPricingConfig', 'Create your first price configuration to manage model pricing')"
+              :description="
+                t(
+                  'admin.pricing.createFirstPricingConfig',
+                  'Create your first price configuration to manage model pricing',
+                )
+              "
               :action-text="t('admin.pricing.createPricingConfig', 'Create price configuration')"
               @action="openCreateDialog"
             />
@@ -146,48 +169,94 @@
     <!-- Create/Edit Dialog -->
     <BaseDialog
       :show="showDialog"
-      :title="editingPricingConfig ? t('admin.pricing.editPricingConfig', 'Edit price configuration') : t('admin.pricing.createPricingConfig', 'Create price configuration')"
+      :title="
+        editingPricingConfig
+          ? t('admin.pricing.editPricingConfig', 'Edit price configuration')
+          : t('admin.pricing.createPricingConfig', 'Create price configuration')
+      "
       width="extra-wide"
       @close="closeDialog"
     >
       <div class="pricing-dialog-body">
-        <div role="tablist" :aria-label="t('admin.pricing.editPricingConfig')" class="flex shrink-0 items-center overflow-x-auto border-b border-gray-200 dark:border-dark-700">
+        <div
+          role="tablist"
+          :aria-label="t('admin.pricing.editPricingConfig')"
+          class="flex shrink-0 items-center overflow-x-auto border-b border-gray-200 dark:border-dark-700"
+        >
           <button
-            v-for="tab in dialogTabs" :id="`pricing-tab-${tab.key}`" :key="tab.key"
-            type="button" role="tab" :aria-selected="activeTab === tab.key"
-            :aria-controls="`pricing-panel-${tab.key}`" :tabindex="activeTab === tab.key ? 0 : -1"
-            class="pricing-tab" :class="activeTab === tab.key ? 'pricing-tab-active' : 'pricing-tab-inactive'"
-            @click="activeTab = tab.key" @keydown="onDialogTabKeydown($event, tab.key)"
-          >{{ t(tab.label) }}</button>
+            v-for="tab in dialogTabs"
+            :id="`pricing-tab-${tab.key}`"
+            :key="tab.key"
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === tab.key"
+            :aria-controls="`pricing-panel-${tab.key}`"
+            :tabindex="activeTab === tab.key ? 0 : -1"
+            class="pricing-tab"
+            :class="activeTab === tab.key ? 'pricing-tab-active' : 'pricing-tab-inactive'"
+            @click="activeTab = tab.key"
+            @keydown="onDialogTabKeydown($event, tab.key)"
+            >{{ t(tab.label) }}</button
+          >
         </div>
 
         <!-- Tab Content -->
-        <form ref="dialogForm" novalidate id="pricing-form" @submit.prevent="handleSubmit" class="flex-1 overflow-y-auto pt-4">
-          <section id="pricing-panel-billing" v-show="activeTab === 'billing'" v-content-reveal="activeTab === 'billing'" role="tabpanel" aria-labelledby="pricing-tab-billing" data-pricing-panel="billing">
+        <form
+          ref="dialogForm"
+          novalidate
+          id="pricing-form"
+          @submit.prevent="handleSubmit"
+          class="flex-1 overflow-y-auto pt-4"
+        >
+          <section
+            id="pricing-panel-billing"
+            v-show="activeTab === 'billing'"
+            v-content-reveal="activeTab === 'billing'"
+            role="tabpanel"
+            aria-labelledby="pricing-tab-billing"
+            data-pricing-panel="billing"
+          >
             <BillingSettingsPanel v-model="form.billing_settings" />
           </section>
           <!-- Basic Settings Tab -->
-          <div id="pricing-panel-basic" v-show="activeTab === 'basic'" v-content-reveal="activeTab === 'basic'" role="tabpanel" aria-labelledby="pricing-tab-basic" data-pricing-panel="basic" class="space-y-5">
+          <div
+            id="pricing-panel-basic"
+            v-show="activeTab === 'basic'"
+            v-content-reveal="activeTab === 'basic'"
+            role="tabpanel"
+            aria-labelledby="pricing-tab-basic"
+            data-pricing-panel="basic"
+            class="space-y-5"
+          >
             <!-- Name -->
             <div>
-              <label class="input-label">{{ t('admin.pricing.form.name', 'Name') }} <span class="text-red-500">*</span></label>
+              <label class="input-label"
+                >{{ t('admin.pricing.form.name', 'Name') }}
+                <span class="text-red-500">*</span></label
+              >
               <input
                 v-model="form.name"
                 type="text"
                 required
                 class="input"
-                :placeholder="t('admin.pricing.form.namePlaceholder', 'Enter price configuration name')"
+                :placeholder="
+                  t('admin.pricing.form.namePlaceholder', 'Enter price configuration name')
+                "
               />
             </div>
 
             <!-- Description -->
             <div>
-              <label class="input-label">{{ t('admin.pricing.form.description', 'Description') }}</label>
+              <label class="input-label">{{
+                t('admin.pricing.form.description', 'Description')
+              }}</label>
               <textarea
                 v-model="form.description"
                 rows="2"
                 class="input"
-                :placeholder="t('admin.pricing.form.descriptionPlaceholder', 'Optional description')"
+                :placeholder="
+                  t('admin.pricing.form.descriptionPlaceholder', 'Optional description')
+                "
               ></textarea>
             </div>
 
@@ -199,13 +268,14 @@
 
             <!-- Billing Basis -->
             <div>
-              <label class="input-label">{{ t('admin.pricing.form.billingModelSource', 'User billing model source') }}</label>
+              <label class="input-label">{{
+                t('admin.pricing.form.billingModelSource', 'User billing model source')
+              }}</label>
               <Select v-model="form.billing_model_source" :options="billingModelSourceOptions" />
               <p class="mt-1 text-xs text-gray-400" data-testid="billing-model-source-hint">
                 {{ billingModelSourceHint }}
               </p>
             </div>
-
           </div>
 
           <!-- 统一模型价格与提供商成本规则。 -->
@@ -213,23 +283,39 @@
           <div
             v-for="(section, sIdx) in form.sections"
             :key="sIdx"
-            id="pricing-panel-pricing" role="tabpanel" aria-labelledby="pricing-tab-pricing" data-pricing-panel="pricing"
-            v-show="activeTab === 'pricing'" v-content-reveal="activeTab === 'pricing'"
+            id="pricing-panel-pricing"
+            role="tabpanel"
+            aria-labelledby="pricing-tab-pricing"
+            data-pricing-panel="pricing"
+            v-show="activeTab === 'pricing'"
+            v-content-reveal="activeTab === 'pricing'"
             class="space-y-4"
           >
             <!-- Groups -->
             <div>
               <label class="input-label text-xs">
-                {{ t('admin.pricing.form.groups', 'Associated Groups') }} <span class="text-red-500">*</span>
+                {{ t('admin.pricing.form.groups', 'Associated Groups') }}
+                <span class="text-red-500">*</span>
                 <span v-if="section.group_ids.length > 0" class="ml-1 font-normal text-gray-400">
-                  ({{ t('admin.pricing.form.selectedCount', { count: section.group_ids.length }, `已选 ${section.group_ids.length} 个`) }})
+                  ({{
+                    t(
+                      'admin.pricing.form.selectedCount',
+                      { count: section.group_ids.length },
+                      `已选 ${section.group_ids.length} 个`,
+                    )
+                  }})
                 </span>
               </label>
-              <div class="max-h-40 overflow-auto rounded-control border border-gray-200 p-3 dark:border-dark-600">
+              <div
+                class="max-h-40 overflow-auto rounded-control border border-gray-200 p-3 dark:border-dark-600"
+              >
                 <div v-if="groupsLoading" class="py-2 text-center text-xs text-gray-500">
                   {{ t('common.loading', 'Loading...') }}
                 </div>
-                <div v-else-if="allGroups.length === 0" class="py-2 text-center text-xs text-gray-500">
+                <div
+                  v-else-if="allGroups.length === 0"
+                  class="py-2 text-center text-xs text-gray-500"
+                >
                   {{ t('admin.pricing.form.noGroupsAvailable', 'No groups available') }}
                 </div>
                 <div v-else class="flex flex-wrap gap-2">
@@ -238,8 +324,10 @@
                     :key="group.id"
                     class="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-control p-1.5 transition-colors hover:bg-gray-50 dark:hover:bg-dark-700"
                     :class="[
-                      section.group_ids.includes(group.id) ? 'bg-primary-50 dark:bg-primary-500/8 dark:text-primary-500' : '',
-                      isGroupInOtherPricingConfig(group.id) ? 'cursor-not-allowed opacity-40' : ''
+                      section.group_ids.includes(group.id)
+                        ? 'bg-primary-50 dark:bg-primary-500/8 dark:text-primary-500'
+                        : '',
+                      isGroupInOtherPricingConfig(group.id) ? 'cursor-not-allowed opacity-40' : '',
                     ]"
                   >
                     <input
@@ -258,7 +346,8 @@
                     <span
                       v-if="isGroupInOtherPricingConfig(group.id)"
                       class="text-xs text-gray-400"
-                    >{{ getGroupInOtherPricingConfigLabel(group.id) }}</span>
+                      >{{ getGroupInOtherPricingConfigLabel(group.id) }}</span
+                    >
                   </label>
                 </div>
               </div>
@@ -276,7 +365,7 @@
               <template #row="{ item: entry, index: idx }">
                 <PricingEntryCard
                   :entry="entry"
-                :removable="false"
+                  :removable="false"
                   enable-time-pricing
                   enable-tier-multipliers
                   @update="updatePricingEntry(sIdx, idx, $event)"
@@ -307,18 +396,33 @@
                     />
                   </div>
                   <div>
-                    <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.pricing.form.ruleGroups') }}</label>
+                    <label class="text-xs text-gray-500 dark:text-gray-400">{{
+                      t('admin.pricing.form.ruleGroups')
+                    }}</label>
                     <div class="mt-1 flex flex-wrap gap-1">
                       <label
                         v-for="gid in section.group_ids"
                         :key="gid"
                         class="inline-flex cursor-pointer items-center gap-1 rounded-compact border px-2 py-1 text-xs transition-colors"
-                        :class="rule.group_ids.includes(gid)
-                          ? 'border-primary-300 bg-primary-50 dark:border-primary-500/15 dark:bg-primary-500/8 dark:text-primary-500'
-                          : 'border-gray-200 hover:bg-gray-50 dark:border-dark-600 dark:hover:bg-dark-700'"
+                        :class="
+                          rule.group_ids.includes(gid)
+                            ? 'border-primary-300 bg-primary-50 dark:border-primary-500/15 dark:bg-primary-500/8 dark:text-primary-500'
+                            : 'border-gray-200 hover:bg-gray-50 dark:border-dark-600 dark:hover:bg-dark-700'
+                        "
                       >
-                        <input type="checkbox" :checked="rule.group_ids.includes(gid)" class="h-3 w-3 rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500" @change="rule.group_ids.includes(gid) ? rule.group_ids.splice(rule.group_ids.indexOf(gid), 1) : rule.group_ids.push(gid)" />
-                        <span :class="['font-medium', 'text-gray-900 dark:text-gray-100']">{{ getGroupNameById(gid) }}</span>
+                        <input
+                          type="checkbox"
+                          :checked="rule.group_ids.includes(gid)"
+                          class="h-3 w-3 rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500"
+                          @change="
+                            rule.group_ids.includes(gid)
+                              ? rule.group_ids.splice(rule.group_ids.indexOf(gid), 1)
+                              : rule.group_ids.push(gid)
+                          "
+                        />
+                        <span :class="['font-medium', 'text-gray-900 dark:text-gray-100']">{{
+                          getGroupNameById(gid)
+                        }}</span>
                       </label>
                     </div>
                     <p v-if="section.group_ids.length === 0" class="mt-1 text-xs text-gray-400">
@@ -326,7 +430,9 @@
                     </p>
                   </div>
                   <div>
-                    <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.pricing.form.ruleProviders') }}</label>
+                    <label class="text-xs text-gray-500 dark:text-gray-400">{{
+                      t('admin.pricing.form.ruleProviders')
+                    }}</label>
                     <!-- Selected provider chips -->
                     <div class="mt-1 flex flex-wrap gap-1">
                       <span
@@ -334,8 +440,14 @@
                         :key="providerId"
                         class="inline-flex items-center gap-1 rounded-compact border border-primary-300 bg-primary-50 px-2 py-0.5 text-xs dark:border-primary-700 dark:bg-primary-900/20"
                       >
-                        <span :class="['font-medium', 'text-gray-900 dark:text-gray-100']">{{ getRuleProviderLabel(providerId) }}</span>
-                        <button type="button" @click="removeRuleProvider(rule, providerId)" class="text-gray-400 hover:text-red-500">
+                        <span :class="['font-medium', 'text-gray-900 dark:text-gray-100']">{{
+                          getRuleProviderLabel(providerId)
+                        }}</span>
+                        <button
+                          type="button"
+                          @click="removeRuleProvider(rule, providerId)"
+                          class="text-gray-400 hover:text-red-500"
+                        >
                           <Icon name="x" size="xs" />
                         </button>
                       </span>
@@ -353,11 +465,24 @@
                       <!-- Search results dropdown -->
                       <MotionTransition name="dropdown-fade">
                         <div
-                          v-if="showRuleProviderDropdown[`${'pricing'}-${ruleIndex}`] && (ruleProviderSearchResults[`${'pricing'}-${ruleIndex}`]?.length ?? 0) > 0" :inert="!(showRuleProviderDropdown[`${'pricing'}-${ruleIndex}`] && (ruleProviderSearchResults[`${'pricing'}-${ruleIndex}`]?.length ?? 0) > 0) || undefined"
+                          v-if="
+                            showRuleProviderDropdown[`${'pricing'}-${ruleIndex}`] &&
+                            (ruleProviderSearchResults[`${'pricing'}-${ruleIndex}`]?.length ?? 0) >
+                              0
+                          "
+                          :inert="
+                            !(
+                              showRuleProviderDropdown[`${'pricing'}-${ruleIndex}`] &&
+                              (ruleProviderSearchResults[`${'pricing'}-${ruleIndex}`]?.length ??
+                                0) > 0
+                            ) || undefined
+                          "
                           class="dropdown z-50 mt-1 max-h-48 w-full overflow-auto py-0"
                         >
                           <button
-                            v-for="provider in ruleProviderSearchResults[`${'pricing'}-${ruleIndex}`]"
+                            v-for="provider in ruleProviderSearchResults[
+                              `${'pricing'}-${ruleIndex}`
+                            ]"
                             :key="provider.id"
                             type="button"
                             @click="selectRuleProvider(rule, provider, 'pricing', ruleIndex)"
@@ -365,7 +490,9 @@
                             :class="{ 'opacity-50': rule.provider_ids.includes(provider.id) }"
                             :disabled="rule.provider_ids.includes(provider.id)"
                           >
-                            <span :class="platformTextClass(provider.platform)">{{ provider.name }}</span>
+                            <span :class="platformTextClass(provider.platform)">{{
+                              provider.name
+                            }}</span>
                             <span class="text-xs text-gray-400">#{{ provider.id }}</span>
                           </button>
                         </div>
@@ -386,7 +513,7 @@
                     <template #row="{ item: entry }">
                       <PricingEntryCard
                         :entry="entry"
-                      :removable="false"
+                        :removable="false"
                         @update="Object.assign(entry, $event)"
                       />
                     </template>
@@ -403,17 +530,13 @@
           <button @click="closeDialog" type="button" class="btn btn-secondary">
             {{ t('common.cancel', 'Cancel') }}
           </button>
-          <button
-            type="submit"
-            form="pricing-form"
-            :disabled="submitting"
-            class="btn btn-primary"
-          >
-            {{ submitting
-              ? t('common.submitting', 'Submitting...')
-              : editingPricingConfig
-                ? t('common.update', 'Update')
-                : t('common.create', 'Create')
+          <button type="submit" form="pricing-form" :disabled="submitting" class="btn btn-primary">
+            {{
+              submitting
+                ? t('common.submitting', 'Submitting...')
+                : editingPricingConfig
+                  ? t('common.update', 'Update')
+                  : t('common.create', 'Create')
             }}
           </button>
         </div>
@@ -445,10 +568,24 @@ import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { SEARCH_DEBOUNCE_MS } from '@/constants/ui'
 import { adminAPI } from '@/api/admin'
-import type { PricingConfig, ModelPricingEntry, CreatePricingConfigRequest, UpdatePricingConfigRequest, ProviderStatsPricingRule } from '@/api/admin/pricing'
+import type {
+  PricingConfig,
+  ModelPricingEntry,
+  CreatePricingConfigRequest,
+  UpdatePricingConfigRequest,
+  ProviderStatsPricingRule,
+} from '@/api/admin/pricing'
 import type { PricingFormEntry } from '@/components/admin/pricing/types'
-import { pricingEntryFromAPI, pricingEntryToAPI, validatePricingForm } from '@/components/admin/pricing/pricingForm'
-import { createDefaultTimePricingForm, hasExplicitPricing, toNullableNumber } from '@/components/admin/pricing/types'
+import {
+  pricingEntryFromAPI,
+  pricingEntryToAPI,
+  validatePricingForm,
+} from '@/components/admin/pricing/pricingForm'
+import {
+  createDefaultTimePricingForm,
+  hasExplicitPricing,
+  toNullableNumber,
+} from '@/components/admin/pricing/types'
 import type { AdminGroupOption } from '@/types'
 import type { Column } from '@/components/common/types'
 import { platformTextClass } from '@/utils/platformColors'
@@ -464,7 +601,11 @@ import Icon from '@/components/icons/Icon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import BillingSettingsPanel from '@/components/admin/pricing/BillingSettingsPanel.vue'
-import { defaultBillingSettings, billingSettingsToAPI, validateBillingSettings } from '@/components/admin/pricing/billingSettings'
+import {
+  defaultBillingSettings,
+  billingSettingsToAPI,
+  validateBillingSettings,
+} from '@/components/admin/pricing/billingSettings'
 import DefaultPricingPanel from '@/components/admin/pricing/DefaultPricingPanel.vue'
 import PricingEntryCard from '@/components/admin/pricing/PricingEntryCard.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -496,29 +637,42 @@ interface PricingSection {
 // ── Table columns ──
 const columns = computed<Column[]>(() => [
   { key: 'name', label: t('admin.pricing.columns.name', 'Name'), sortable: true },
-  { key: 'description', label: t('admin.pricing.columns.description', 'Description'), sortable: false },
+  {
+    key: 'description',
+    label: t('admin.pricing.columns.description', 'Description'),
+    sortable: false,
+  },
   { key: 'status', label: t('admin.pricing.columns.status', 'Status'), sortable: true },
   { key: 'group_count', label: t('admin.pricing.columns.groups', 'Groups'), sortable: false },
   { key: 'pricing_count', label: t('admin.pricing.columns.pricing', 'Pricing'), sortable: false },
   { key: 'created_at', label: t('admin.pricing.columns.createdAt', 'Created'), sortable: true },
-  { key: 'actions', label: t('admin.pricing.columns.actions', 'Actions'), sortable: false }
+  { key: 'actions', label: t('admin.pricing.columns.actions', 'Actions'), sortable: false },
 ])
 
 const statusFilterOptions = computed(() => [
   { value: '', label: t('admin.pricing.allStatus', 'All Status') },
   { value: 'active', label: t('admin.pricing.statusActive', 'Active') },
-  { value: 'disabled', label: t('admin.pricing.statusDisabled', 'Disabled') }
+  { value: 'disabled', label: t('admin.pricing.statusDisabled', 'Disabled') },
 ])
 
 const statusEditOptions = computed(() => [
   { value: 'active', label: t('admin.pricing.statusActive', 'Active') },
-  { value: 'disabled', label: t('admin.pricing.statusDisabled', 'Disabled') }
+  { value: 'disabled', label: t('admin.pricing.statusDisabled', 'Disabled') },
 ])
 
 const billingModelSourceOptions = computed(() => [
-  { value: 'group_mapped', label: t('admin.pricing.form.billingModelSourceGroupMapped', 'Group-mapped model (default)') },
-  { value: 'requested', label: t('admin.pricing.form.billingModelSourceRequested', 'Client request model') },
-  { value: 'upstream', label: t('admin.pricing.form.billingModelSourceUpstream', 'Provider final upstream model') }
+  {
+    value: 'group_mapped',
+    label: t('admin.pricing.form.billingModelSourceGroupMapped', 'Group-mapped model (default)'),
+  },
+  {
+    value: 'requested',
+    label: t('admin.pricing.form.billingModelSourceRequested', 'Client request model'),
+  },
+  {
+    value: 'upstream',
+    label: t('admin.pricing.form.billingModelSourceUpstream', 'Provider final upstream model'),
+  },
 ])
 
 // ── State ──
@@ -529,11 +683,11 @@ const filters = reactive({ status: '' })
 const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),
-  total: 0
+  total: 0,
 })
 const sortState = reactive({
   sort_by: 'created_at',
-  sort_order: 'desc' as 'asc' | 'desc'
+  sort_order: 'desc' as 'asc' | 'desc',
 })
 
 // Dialog state
@@ -552,7 +706,7 @@ const dialogTabs = [
 
 // 键盘切换与鼠标使用同一页签状态，保持草稿和焦点顺序。
 function onDialogTabKeydown(event: KeyboardEvent, key: string) {
-  const index = dialogTabs.findIndex(tab => tab.key === key)
+  const index = dialogTabs.findIndex((tab) => tab.key === key)
   let next: number
   if (event.key === 'ArrowRight') next = (index + 1) % dialogTabs.length
   else if (event.key === 'ArrowLeft') next = (index + dialogTabs.length - 1) % dialogTabs.length
@@ -637,7 +791,7 @@ const deleteConfirmMessage = computed(() => {
   return t(
     'admin.pricing.deleteConfirm',
     { name },
-    `Are you sure you want to delete price configuration "${name}"? This action cannot be undone.`
+    `Are you sure you want to delete price configuration "${name}"? This action cannot be undone.`,
   )
 })
 
@@ -670,7 +824,7 @@ function addPricingEntry(sectionIdx: number) {
     image_output_price: null,
     per_request_price: null,
     intervals: [],
-    time_pricing: createDefaultTimePricingForm()
+    time_pricing: createDefaultTimePricingForm(),
   })
 }
 
@@ -689,7 +843,7 @@ function addProviderStatsRule(sectionIdx: number) {
     name: '',
     group_ids: [],
     provider_ids: [],
-    pricing: []
+    pricing: [],
   })
 }
 
@@ -711,7 +865,7 @@ function addRulePricingEntry(sectionIdx: number, ruleIndex: number) {
     image_output_price: null,
     per_request_price: null,
     intervals: [],
-    time_pricing: createDefaultTimePricingForm()
+    time_pricing: createDefaultTimePricingForm(),
   })
 }
 
@@ -727,12 +881,16 @@ function removeRulePricingEntry(sectionIdx: number, ruleIndex: number, pricingIn
 }
 
 function getGroupNameById(groupId: number): string {
-  const group = allGroups.value.find(g => g.id === groupId)
+  const group = allGroups.value.find((g) => g.id === groupId)
   return group ? group.name : `#${groupId}`
 }
 
 // ── Provider search for pricing rules ──
-interface SimpleProvider { id: number; name: string; platform: string }
+interface SimpleProvider {
+  id: number
+  name: string
+  platform: string
+}
 
 const ruleProviderSearchKeyword = ref<Record<string, string>>({})
 const ruleProviderSearchResults = ref<Record<string, SimpleProvider[]>>({})
@@ -744,10 +902,14 @@ const ruleProviderSearchRunner = useKeyedDebouncedSearch<SimpleProvider[]>({
   delay: SEARCH_DEBOUNCE_MS,
   search: async (keyword, { signal }) => {
     const res = await adminAPI.providers.list(1, 20, { search: keyword }, { signal })
-    return res.items.map(a => ({ id: a.id, name: a.name, platform: a.platform }))
+    return res.items.map((a) => ({ id: a.id, name: a.name, platform: a.platform }))
   },
-  onSuccess: (key, result) => { ruleProviderSearchResults.value[key] = result },
-  onError: (key) => { ruleProviderSearchResults.value[key] = [] },
+  onSuccess: (key, result) => {
+    ruleProviderSearchResults.value[key] = result
+  },
+  onError: (key) => {
+    ruleProviderSearchResults.value[key] = []
+  },
 })
 
 function onRuleProviderSearchInput(scope: string, ruleIndex: number) {
@@ -792,7 +954,7 @@ function getRuleProviderLabel(providerId: number): string {
 function handleRuleProviderClickOutside(event: MouseEvent) {
   const target = event.target as HTMLElement
   if (!target.closest('.rule-provider-search-container')) {
-    Object.keys(showRuleProviderDropdown.value).forEach(key => {
+    Object.keys(showRuleProviderDropdown.value).forEach((key) => {
       showRuleProviderDropdown.value[key] = false
     })
   }
@@ -805,16 +967,18 @@ function clearAllRuleProviderSearchState() {
 }
 
 function providerStatsRulesToAPI(): ProviderStatsPricingRule[] {
-  return form.sections.flatMap(section => section.provider_stats_pricing_rules.map(rule => ({
-    name: rule.name,
-    group_ids: [...rule.group_ids],
-    provider_ids: [...rule.provider_ids],
-    pricing: rule.pricing.filter(entry => entry.models.length > 0).map(pricingEntryToAPI),
-  })))
+  return form.sections.flatMap((section) =>
+    section.provider_stats_pricing_rules.map((rule) => ({
+      name: rule.name,
+      group_ids: [...rule.group_ids],
+      provider_ids: [...rule.provider_ids],
+      pricing: rule.pricing.filter((entry) => entry.models.length > 0).map(pricingEntryToAPI),
+    })),
+  )
 }
 
 // ── Form ↔ API conversion ──
-function formToAPI(): { group_ids: number[], model_pricing: ModelPricingEntry[] } {
+function formToAPI(): { group_ids: number[]; model_pricing: ModelPricingEntry[] } {
   const group_ids: number[] = []
   const model_pricing: ModelPricingEntry[] = []
   for (const section of form.sections) {
@@ -827,16 +991,20 @@ function formToAPI(): { group_ids: number[], model_pricing: ModelPricingEntry[] 
 }
 
 function apiToForm(pricingConfig: PricingConfig): PricingSection[] {
-  return [{
-    group_ids: [...(pricingConfig.group_ids ?? [])],
-    model_pricing: (pricingConfig.model_pricing ?? []).map(pricingEntryFromAPI),
-    provider_stats_pricing_rules: (pricingConfig.provider_stats_pricing_rules ?? []).map(rule => ({
-      name: rule.name,
-      group_ids: [...rule.group_ids],
-      provider_ids: [...rule.provider_ids],
-      pricing: rule.pricing.map(pricingEntryFromAPI),
-    })),
-  }]
+  return [
+    {
+      group_ids: [...(pricingConfig.group_ids ?? [])],
+      model_pricing: (pricingConfig.model_pricing ?? []).map(pricingEntryFromAPI),
+      provider_stats_pricing_rules: (pricingConfig.provider_stats_pricing_rules ?? []).map(
+        (rule) => ({
+          name: rule.name,
+          group_ids: [...rule.group_ids],
+          provider_ids: [...rule.provider_ids],
+          pricing: rule.pricing.map(pricingEntryFromAPI),
+        }),
+      ),
+    },
+  ]
 }
 
 // ── Load data ──
@@ -847,12 +1015,17 @@ async function loadPricingConfigs() {
   loading.value = true
 
   try {
-    const response = await adminAPI.pricing.list(pagination.page, pagination.page_size, {
-      status: filters.status || undefined,
-      search: searchQuery.value || undefined,
-      sort_by: sortState.sort_by,
-      sort_order: sortState.sort_order
-    }, { signal: ctrl.signal })
+    const response = await adminAPI.pricing.list(
+      pagination.page,
+      pagination.page_size,
+      {
+        status: filters.status || undefined,
+        search: searchQuery.value || undefined,
+        sort_by: sortState.sort_by,
+        sort_order: sortState.sort_order,
+      },
+      { signal: ctrl.signal },
+    )
 
     if (ctrl.signal.aborted || abortController !== ctrl) return
     pricingConfigs.value = response.items || []
@@ -860,7 +1033,12 @@ async function loadPricingConfigs() {
   } catch (error: unknown) {
     const e = error as { name?: string; code?: string }
     if (e?.name === 'AbortError' || e?.code === 'ERR_CANCELED') return
-    appStore.showError(extractApiErrorMessage(error, t('admin.pricing.loadError', 'Failed to load price configurations')))
+    appStore.showError(
+      extractApiErrorMessage(
+        error,
+        t('admin.pricing.loadError', 'Failed to load price configurations'),
+      ),
+    )
   } finally {
     if (abortController === ctrl) {
       loading.value = false
@@ -945,7 +1123,12 @@ async function openEditDialog(pricingConfig: PricingConfig) {
   form.description = pricingConfig.description || ''
   form.status = pricingConfig.status
 
-  form.billing_settings = Object.fromEntries(Object.entries(defaultBillingSettings()).map(([key, fallback]) => [key, pricingConfig[key as keyof PricingConfig] ?? fallback])) as typeof form.billing_settings
+  form.billing_settings = Object.fromEntries(
+    Object.entries(defaultBillingSettings()).map(([key, fallback]) => [
+      key,
+      pricingConfig[key as keyof PricingConfig] ?? fallback,
+    ]),
+  ) as typeof form.billing_settings
   form.billing_model_source = pricingConfig.billing_model_source || 'group_mapped'
   await Promise.all([loadGroups(), loadAllPricingConfigsForConflict()])
   form.sections = apiToForm(pricingConfig)
@@ -970,9 +1153,7 @@ async function populateRuleProviderNameCache() {
 
   // Fetch provider details in parallel (batch of individual getById calls)
   const ids = [...allProviderIds]
-  const results = await Promise.allSettled(
-    ids.map(id => adminAPI.providers.getById(id))
-  )
+  const results = await Promise.allSettled(ids.map((id) => adminAPI.providers.getById(id)))
   for (let i = 0; i < ids.length; i++) {
     const result = results[i]
     if (result.status === 'fulfilled') {
@@ -990,10 +1171,12 @@ function closeDialog() {
 
 async function handleSubmit() {
   if (submitting.value) return
-  const invalid = Array.from(dialogForm.value?.querySelectorAll<HTMLInputElement>('input') ?? [])
-    .find(field => field.willValidate && !field.validity.valid)
+  const invalid = Array.from(
+    dialogForm.value?.querySelectorAll<HTMLInputElement>('input') ?? [],
+  ).find((field) => field.willValidate && !field.validity.valid)
   if (invalid) {
-    activeTab.value = invalid.closest<HTMLElement>('[data-pricing-panel]')?.dataset.pricingPanel ?? 'basic'
+    activeTab.value =
+      invalid.closest<HTMLElement>('[data-pricing-panel]')?.dataset.pricingPanel ?? 'basic'
     await nextTick()
     invalid.focus()
     invalid.reportValidity()
@@ -1021,7 +1204,7 @@ async function handleSubmit() {
     }
     for (const entry of section.model_pricing) {
       if (entry.models.length === 0) {
-          appStore.showError(t('admin.pricing.emptyModelsInPricing'))
+        appStore.showError(t('admin.pricing.emptyModelsInPricing'))
         activeTab.value = 'pricing'
         return
       }
@@ -1040,18 +1223,18 @@ async function handleSubmit() {
 
   // 配置倍率时需要至少填写一项价格。
   for (const section of form.sections) {
-    const entries = [
-      ...section.provider_stats_pricing_rules.flatMap(rule => rule.pricing),
-    ]
+    const entries = [...section.provider_stats_pricing_rules.flatMap((rule) => rule.pricing)]
     for (const entry of entries) {
       if (entry.models.length === 0 || toNullableNumber(entry.price_multiplier) === null) continue
       if (!hasExplicitPricing(entry)) {
         const models = entry.models.join(', ')
-        appStore.showError(t(
-          'admin.pricing.form.priceMultiplierRequiresPrice',
-          { models },
-          `模型 ${models} 配置定价倍率时，必须至少填写一项价格`,
-        ))
+        appStore.showError(
+          t(
+            'admin.pricing.form.priceMultiplierRequiresPrice',
+            { models },
+            `模型 ${models} 配置定价倍率时，必须至少填写一项价格`,
+          ),
+        )
         activeTab.value = 'pricing'
         return
       }
@@ -1073,7 +1256,7 @@ async function handleSubmit() {
         billing_model_source: form.billing_model_source,
         ...billingSettingsToAPI(form.billing_settings),
 
-        provider_stats_pricing_rules: providerStatsRulesToAPI()
+        provider_stats_pricing_rules: providerStatsRulesToAPI(),
       }
       await adminAPI.pricing.update(editingPricingConfig.value.id, req)
       appStore.showSuccess(t('admin.pricing.updateSuccess', 'PricingConfig updated'))
@@ -1087,7 +1270,7 @@ async function handleSubmit() {
         billing_model_source: form.billing_model_source,
         ...billingSettingsToAPI(form.billing_settings),
 
-        provider_stats_pricing_rules: providerStatsRulesToAPI()
+        provider_stats_pricing_rules: providerStatsRulesToAPI(),
       }
       await adminAPI.pricing.create(req)
       appStore.showSuccess(t('admin.pricing.createSuccess', 'PricingConfig created'))
@@ -1095,9 +1278,14 @@ async function handleSubmit() {
     closeDialog()
     loadPricingConfigs()
   } catch (error: unknown) {
-    appStore.showError(extractApiErrorMessage(error, editingPricingConfig.value
-      ? t('admin.pricing.updateError', 'Failed to update price configuration')
-      : t('admin.pricing.createError', 'Failed to create price configuration')))
+    appStore.showError(
+      extractApiErrorMessage(
+        error,
+        editingPricingConfig.value
+          ? t('admin.pricing.updateError', 'Failed to update price configuration')
+          : t('admin.pricing.createError', 'Failed to create price configuration'),
+      ),
+    )
   } finally {
     submitting.value = false
   }
@@ -1136,7 +1324,12 @@ async function confirmDelete() {
     deletingPricingConfig.value = null
     loadPricingConfigs()
   } catch (error: unknown) {
-    appStore.showError(extractApiErrorMessage(error, t('admin.pricing.deleteError', 'Failed to delete price configuration')))
+    appStore.showError(
+      extractApiErrorMessage(
+        error,
+        t('admin.pricing.deleteError', 'Failed to delete price configuration'),
+      ),
+    )
   }
 }
 

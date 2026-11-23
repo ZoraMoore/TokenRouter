@@ -31,30 +31,32 @@ const BaseDialogStub = defineComponent({
     title: String,
   },
   emits: ['close'],
-  template: '<div v-if="show" data-testid="dialog"><h2>{{ title }}</h2><slot /><slot name="footer" /></div>',
+  template:
+    '<div v-if="show" data-testid="dialog"><h2>{{ title }}</h2><slot /><slot name="footer" /></div>',
 })
 
-const mountDialog = (overrides: Record<string, unknown> = {}) => mount(TeamInvitationDialog, {
-  props: {
-    show: true,
-    loading: false,
-    resolving: false,
-    error: '',
-    preview: {
-      team_name: '词元流动',
-      inviter_name: '喵窝',
-      inviter_email: 'owner@example.com',
-      expires_at: '2026-08-04T00:22:40+08:00',
+const mountDialog = (overrides: Record<string, unknown> = {}) =>
+  mount(TeamInvitationDialog, {
+    props: {
+      show: true,
+      loading: false,
+      resolving: false,
+      error: '',
+      preview: {
+        team_name: '词元流动',
+        inviter_name: '喵窝',
+        inviter_email: 'owner@example.com',
+        expires_at: '2026-08-04T00:22:40+08:00',
+      },
+      ...overrides,
     },
-    ...overrides,
-  },
-  global: {
-    stubs: {
-      BaseDialog: BaseDialogStub,
-      Icon: true,
+    global: {
+      stubs: {
+        BaseDialog: BaseDialogStub,
+        Icon: true,
+      },
     },
-  },
-})
+  })
 
 describe('TeamInvitationDialog', () => {
   it('展示团队、邀请人、邀请邮箱和有效期', () => {

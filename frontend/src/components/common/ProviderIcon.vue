@@ -2,7 +2,15 @@
   <span
     v-if="iconInfo?.maskUrl"
     class="inline-block shrink-0"
-    :style="{ width: size, height: size, backgroundColor: iconColor, maskImage: `url(${iconInfo.maskUrl})`, maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' }"
+    :style="{
+      width: size,
+      height: size,
+      backgroundColor: iconColor,
+      maskImage: `url(${iconInfo.maskUrl})`,
+      maskSize: 'contain',
+      maskRepeat: 'no-repeat',
+      maskPosition: 'center',
+    }"
     aria-hidden="true"
   />
   <svg
@@ -34,23 +42,30 @@ import { computed } from 'vue'
 import { modelIconData } from '@/utils/modelIconData'
 import { providerBrandDisplayName, resolveProviderBrand } from '@/utils/providerBrand'
 
-const props = withDefaults(defineProps<{
-  brand: string
-  size?: string
-  color?: string
-}>(), {
-  size: '18px',
-  color: '',
-})
+const props = withDefaults(
+  defineProps<{
+    brand: string
+    size?: string
+    color?: string
+  }>(),
+  {
+    size: '18px',
+    color: '',
+  },
+)
 
 const brandInfo = computed(() => resolveProviderBrand(props.brand))
 const iconInfo = computed(() => {
   const iconKey = brandInfo.value.iconKey
   return iconKey ? modelIconData[iconKey] : null
 })
-const iconColor = computed(() => props.color || brandInfo.value.iconColor || iconInfo.value?.color || 'currentColor')
+const iconColor = computed(
+  () => props.color || brandInfo.value.iconColor || iconInfo.value?.color || 'currentColor',
+)
 const displayName = computed(() => providerBrandDisplayName(props.brand))
-const fallbackText = computed(() => (displayName.value === '未知供应商' ? '?' : displayName.value.charAt(0).toUpperCase()))
+const fallbackText = computed(() =>
+  displayName.value === '未知供应商' ? '?' : displayName.value.charAt(0).toUpperCase(),
+)
 </script>
 
 <style scoped>

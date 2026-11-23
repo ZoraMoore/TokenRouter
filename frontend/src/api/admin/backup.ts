@@ -21,10 +21,10 @@ export interface BackupStorageConfig {
 
 export interface BackupContentConfig {
   include_usage_records: boolean
-	include_ops_logs: boolean
-	include_audit_logs: boolean
-	include_runtime_data: boolean
-	excluded_table_data?: string[]
+  include_ops_logs: boolean
+  include_audit_logs: boolean
+  include_runtime_data: boolean
+  excluded_table_data?: string[]
 }
 
 export interface BackupScheduleConfig {
@@ -89,13 +89,18 @@ export async function getStorageConfig(): Promise<BackupStorageConfig> {
   return data
 }
 
-export async function updateStorageConfig(config: BackupStorageConfig): Promise<BackupStorageConfig> {
+export async function updateStorageConfig(
+  config: BackupStorageConfig,
+): Promise<BackupStorageConfig> {
   const { data } = await apiClient.put<BackupStorageConfig>('/admin/backups/storage-config', config)
   return data
 }
 
 export async function testStorageConnection(config: BackupStorageConfig): Promise<TestS3Response> {
-  const { data } = await apiClient.post<TestS3Response>('/admin/backups/storage-config/test', config)
+  const { data } = await apiClient.post<TestS3Response>(
+    '/admin/backups/storage-config/test',
+    config,
+  )
   return data
 }
 
@@ -105,7 +110,9 @@ export async function getContentConfig(): Promise<BackupContentConfig> {
   return data
 }
 
-export async function updateContentConfig(config: BackupContentConfig): Promise<BackupContentConfig> {
+export async function updateContentConfig(
+  config: BackupContentConfig,
+): Promise<BackupContentConfig> {
   const { data } = await apiClient.put<BackupContentConfig>('/admin/backups/content-config', config)
   return data
 }

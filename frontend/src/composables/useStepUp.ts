@@ -108,6 +108,6 @@ export function useStepUp() {
     prompt,
     onVerified,
     onCancel,
-    run
+    run,
   }
 }

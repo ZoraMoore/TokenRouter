@@ -41,7 +41,13 @@ describe('usageChartData', () => {
     const range = resolvePresetRange('7d', now)
     expect(range.granularity).toBe('day')
     expect(bucketKeys(range, now)).toEqual([
-      '2026-09-24', '2026-09-25', '2026-09-26', '2026-09-27', '2026-09-28', '2026-09-29', '2026-09-30',
+      '2026-09-24',
+      '2026-09-25',
+      '2026-09-26',
+      '2026-09-27',
+      '2026-09-28',
+      '2026-09-29',
+      '2026-09-30',
     ])
     const prev = previousRange(range)
     expect(prev.startAt).toEqual(new Date(2026, 8, 17))
@@ -60,8 +66,21 @@ describe('usageChartData', () => {
   it('补齐后端省略的空时段并汇总指标', () => {
     const filled = fillTrendBuckets(
       [
-        point('2026-09-28', { requests: 2, input_tokens: 100, cache_read_tokens: 300, total_tokens: 420, output_tokens: 20, actual_cost: 1.5 }),
-        point('2026-09-30', { requests: 1, input_tokens: 100, total_tokens: 110, output_tokens: 10, actual_cost: 0.5 }),
+        point('2026-09-28', {
+          requests: 2,
+          input_tokens: 100,
+          cache_read_tokens: 300,
+          total_tokens: 420,
+          output_tokens: 20,
+          actual_cost: 1.5,
+        }),
+        point('2026-09-30', {
+          requests: 1,
+          input_tokens: 100,
+          total_tokens: 110,
+          output_tokens: 10,
+          actual_cost: 0.5,
+        }),
       ],
       ['2026-09-28', '2026-09-29', '2026-09-30'],
     )

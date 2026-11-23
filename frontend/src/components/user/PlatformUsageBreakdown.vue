@@ -2,7 +2,9 @@
   <div class="group/usage relative text-sm">
     <div class="flex items-center gap-1.5">
       <span class="text-gray-500 dark:text-gray-400">{{ t('admin.users.today') }}:</span>
-      <span class="font-medium text-gray-900 dark:text-white">{{ formatBalanceAmount(today, { fractionDigits: 4 }) }}</span>
+      <span class="font-medium text-gray-900 dark:text-white">{{
+        formatBalanceAmount(today, { fractionDigits: 4 })
+      }}</span>
       <Icon
         v-if="hasBreakdown"
         name="infoCircle"
@@ -12,14 +14,18 @@
     </div>
     <div class="mt-0.5 flex items-center gap-1.5">
       <span class="text-gray-500 dark:text-gray-400">{{ t('admin.users.total') }}:</span>
-      <span class="font-medium text-gray-900 dark:text-white">{{ formatBalanceAmount(total, { fractionDigits: 4 }) }}</span>
+      <span class="font-medium text-gray-900 dark:text-white">{{
+        formatBalanceAmount(total, { fractionDigits: 4 })
+      }}</span>
     </div>
 
     <div
       v-if="hasBreakdown"
       class="pointer-events-none absolute left-full top-0 z-50 ml-2 min-w-[220px] whitespace-nowrap tooltip-panel rounded-control px-3 py-2 text-xs opacity-0 shadow-xl transition-opacity duration-fast group-hover/usage:opacity-100"
     >
-      <div class="mb-1.5 flex items-center justify-between gap-3 border-b border-white/10 pb-1 text-xs opacity-80">
+      <div
+        class="mb-1.5 flex items-center justify-between gap-3 border-b border-white/10 pb-1 text-xs opacity-80"
+      >
         <span>{{ t('admin.users.platformBreakdown') }}</span>
         <span class="font-mono">{{ t('admin.users.today') }} / {{ t('admin.users.total') }}</span>
       </div>
@@ -85,12 +91,11 @@ const sortedBreakdown = computed<BreakdownRow[]>(() => {
       platform: '__other__',
       today_actual_cost: diffToday,
       total_actual_cost: diffTotal,
-      isOther: true
+      isOther: true,
     })
   }
   return rows
 })
 
 const hasBreakdown = computed(() => sortedBreakdown.value.length > 0)
-
 </script>

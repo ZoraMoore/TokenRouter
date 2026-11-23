@@ -8,17 +8,17 @@ const CIRCLE_VARIANTS: Variants = {
     pathLength: 1,
     transition: {
       duration: 0.3,
-      opacity: { duration: 0.1 }
-    }
+      opacity: { duration: 0.1 },
+    },
   },
   animate: {
     opacity: [0, 1],
     pathLength: [0, 1],
     transition: {
       duration: 0.4,
-      opacity: { duration: 0.1 }
-    }
-  }
+      opacity: { duration: 0.1 },
+    },
+  },
 }
 
 const LINE_VARIANTS: Variants = {
@@ -27,17 +27,17 @@ const LINE_VARIANTS: Variants = {
     pathLength: 1,
     transition: {
       duration: 0.3,
-      opacity: { duration: 0.1 }
-    }
+      opacity: { duration: 0.1 },
+    },
   },
   slash: () => ({
     opacity: [0, 1],
     pathLength: [0, 1],
     transition: {
       duration: 0.4,
-      opacity: { duration: 0.1 }
-    }
-  })
+      opacity: { duration: 0.1 },
+    },
+  }),
 }
 
 const icon: IconDefinition = {
@@ -54,9 +54,9 @@ const icon: IconDefinition = {
           cy: '12',
           initial: 'normal',
           r: '10',
-          variants: CIRCLE_VARIANTS
+          variants: CIRCLE_VARIANTS,
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -64,11 +64,11 @@ const icon: IconDefinition = {
           animate: true,
           d: 'm4.9 4.9 14.2 14.2',
           initial: 'normal',
-          variants: LINE_VARIANTS
+          variants: LINE_VARIANTS,
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

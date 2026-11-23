@@ -11,9 +11,9 @@ const BRAIN_STEM_VARIANTS: Variants = {
       duration: 1.4,
       repeat: 0,
       repeatType: 'mirror',
-      ease: 'easeInOut'
-    }
-  }
+      ease: 'easeInOut',
+    },
+  },
 }
 
 const BRAIN_SIDE_VARIANTS: Variants = {
@@ -25,9 +25,9 @@ const BRAIN_SIDE_VARIANTS: Variants = {
       duration: 1.4,
       repeat: 0,
       repeatType: 'mirror',
-      ease: 'easeInOut'
-    }
-  }
+      ease: 'easeInOut',
+    },
+  },
 }
 
 const BRAIN_TOP_ARC_VARIANTS: Variants = {
@@ -39,9 +39,9 @@ const BRAIN_TOP_ARC_VARIANTS: Variants = {
       duration: 1.4,
       repeat: 0,
       repeatType: 'mirror',
-      ease: 'easeInOut'
-    }
-  }
+      ease: 'easeInOut',
+    },
+  },
 }
 
 const BRAIN_LOWER_ARC_VARIANTS: Variants = {
@@ -53,9 +53,9 @@ const BRAIN_LOWER_ARC_VARIANTS: Variants = {
       duration: 1.4,
       repeat: 0,
       repeatType: 'mirror',
-      ease: 'easeInOut'
-    }
-  }
+      ease: 'easeInOut',
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -70,7 +70,7 @@ const icon: IconDefinition = {
         variants: {
           normal: {
             scale: 1,
-            strokeWidth
+            strokeWidth,
           },
           animate: {
             scale: [1, 1.08, 1],
@@ -79,11 +79,11 @@ const icon: IconDefinition = {
               duration: 1.4,
               repeat: 0,
               repeatType: 'mirror',
-              ease: 'easeInOut'
-            }
-          }
+              ease: 'easeInOut',
+            },
+          },
         },
-        initial: 'normal'
+        initial: 'normal',
       },
       () => [
         node(
@@ -92,9 +92,9 @@ const icon: IconDefinition = {
             animate: true,
             d: 'M12 18V5',
             variants: BRAIN_STEM_VARIANTS,
-            initial: 'normal'
+            initial: 'normal',
           },
-          () => []
+          () => [],
         ),
         node(
           'path',
@@ -102,9 +102,9 @@ const icon: IconDefinition = {
             animate: true,
             d: 'M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4',
             variants: BRAIN_SIDE_VARIANTS,
-            initial: 'normal'
+            initial: 'normal',
           },
-          () => []
+          () => [],
         ),
         node(
           'path',
@@ -112,9 +112,9 @@ const icon: IconDefinition = {
             animate: true,
             d: 'M12 5A3 3 0 1 1 17.598 6.5',
             variants: BRAIN_TOP_ARC_VARIANTS,
-            initial: 'normal'
+            initial: 'normal',
           },
-          () => []
+          () => [],
         ),
         node(
           'path',
@@ -122,16 +122,16 @@ const icon: IconDefinition = {
             animate: true,
             d: 'M12 5A3 3 0 1 0 6.402 6.5',
             variants: BRAIN_TOP_ARC_VARIANTS,
-            initial: 'normal'
+            initial: 'normal',
           },
-          () => []
+          () => [],
         ),
         node(
           'path',
           {
-            d: 'M17.997 5.125a4 4 0 0 1 2.526 5.77'
+            d: 'M17.997 5.125a4 4 0 0 1 2.526 5.77',
           },
-          []
+          [],
         ),
         node(
           'path',
@@ -139,16 +139,16 @@ const icon: IconDefinition = {
             animate: true,
             d: 'M18 18a4 4 0 0 0 2-7.464',
             variants: BRAIN_LOWER_ARC_VARIANTS,
-            initial: 'normal'
+            initial: 'normal',
           },
-          () => []
+          () => [],
         ),
         node(
           'path',
           {
-            d: 'M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517'
+            d: 'M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517',
           },
-          []
+          [],
         ),
         node(
           'path',
@@ -156,19 +156,19 @@ const icon: IconDefinition = {
             animate: true,
             d: 'M6 18a4 4 0 0 1-2-7.464',
             variants: BRAIN_LOWER_ARC_VARIANTS,
-            initial: 'normal'
+            initial: 'normal',
           },
-          () => []
+          () => [],
         ),
         node(
           'path',
           {
-            d: 'M6.003 5.125a4 4 0 0 0-2.526 5.77'
+            d: 'M6.003 5.125a4 4 0 0 0-2.526 5.77',
           },
-          []
-        )
-      ]
-    )
+          [],
+        ),
+      ],
+    ),
 }
 
 export default icon

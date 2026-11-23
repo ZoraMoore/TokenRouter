@@ -7,7 +7,9 @@
         <div class="card p-4">
           <div class="time-controls flex flex-wrap items-center justify-between gap-2">
             <div class="flex min-w-0 items-center gap-2">
-              <span class="time-control-label text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.timeRange') }}:</span>
+              <span class="time-control-label text-sm font-medium text-gray-700 dark:text-gray-300"
+                >{{ t('admin.dashboard.timeRange') }}:</span
+              >
               <DateRangePicker
                 v-model:start-date="startDate"
                 v-model:end-date="endDate"
@@ -15,9 +17,15 @@
               />
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <span class="time-control-label text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.granularity') }}:</span>
+              <span class="time-control-label text-sm font-medium text-gray-700 dark:text-gray-300"
+                >{{ t('admin.dashboard.granularity') }}:</span
+              >
               <div class="w-28">
-                <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
+                <Select
+                  v-model="granularity"
+                  :options="granularityOptions"
+                  @change="loadChartData"
+                />
               </div>
             </div>
           </div>
@@ -64,21 +72,29 @@
             :end-date="endDate"
             :filters="breakdownFilters"
           />
-          <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" :granularity="granularity" />
+          <TokenUsageTrend
+            :trend-data="trendData"
+            :loading="chartsLoading"
+            :granularity="granularity"
+          />
         </div>
       </div>
       <!-- 标签和筛选保留在同一卡片，数据内容使用下方独立卡片。 -->
       <div class="card" data-testid="admin-usage-filters-card">
-        <div class="flex flex-wrap items-center border-b border-gray-200 px-2 dark:border-dark-700 sm:px-4">
+        <div
+          class="flex flex-wrap items-center border-b border-gray-200 px-2 dark:border-dark-700 sm:px-4"
+        >
           <button
             v-for="tab in detailTabs"
             :key="tab.key"
             type="button"
             data-testid="usage-detail-tab"
             class="-mb-px inline-flex h-9 items-center gap-1.5 border-b-2 px-3 py-1.5 text-sm font-medium transition-colors sm:px-4"
-            :class="activeTab === tab.key
-              ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-              : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:border-dark-500 dark:hover:text-gray-200'"
+            :class="
+              activeTab === tab.key
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:border-dark-500 dark:hover:text-gray-200'
+            "
             @click="switchTab(tab.key)"
           >
             <Icon :name="tab.icon" size="sm" />
@@ -86,7 +102,21 @@
           </button>
         </div>
 
-        <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
+        <UsageFilters
+          v-model="filters"
+          ref="usageFiltersRef"
+          flat
+          :mode="activeTab"
+          :start-date="startDate"
+          :end-date="endDate"
+          :exporting="exporting"
+          :model-options="modelNameOptions"
+          @change="applyFilters"
+          @refresh="refreshData"
+          @reset="resetFilters"
+          @cleanup="openCleanupDialog"
+          @export="exportToExcel"
+        >
           <template #after-reset>
             <IpGeoBatchToolbar
               v-if="activeTab === 'usage'"
@@ -107,7 +137,8 @@
               </button>
               <MotionTransition name="dropdown-fade">
                 <div
-                  v-if="showColumnDropdown" :inert="!(showColumnDropdown) || undefined"
+                  v-if="showColumnDropdown"
+                  :inert="!showColumnDropdown || undefined"
                   class="dropdown right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto"
                 >
                   <button
@@ -134,7 +165,12 @@
       </div>
 
       <!-- 表格与分页共用外框，底部分隔线和圆角由卡片统一收口。 -->
-      <div v-show="activeTab === 'usage'" v-content-reveal="activeTab === 'usage'" class="card overflow-hidden" data-testid="admin-usage-table-section">
+      <div
+        v-show="activeTab === 'usage'"
+        v-content-reveal="activeTab === 'usage'"
+        class="card overflow-hidden"
+        data-testid="admin-usage-table-section"
+      >
         <UsageTable
           flat
           column-order-storage-key="admin-usage-column-order"
@@ -149,13 +185,27 @@
           @sort="handleSort"
           @userClick="handleUserClick"
         />
-        <Pagination v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size" @update:page="handlePageChange" @update:pageSize="handlePageSizeChange" />
+        <Pagination
+          v-if="pagination.total > 0"
+          :page="pagination.page"
+          :total="pagination.total"
+          :page-size="pagination.page_size"
+          @update:page="handlePageChange"
+          @update:pageSize="handlePageSizeChange"
+        />
       </div>
 
-      <div v-show="activeTab === 'errors'" v-content-reveal="activeTab === 'errors'" data-testid="admin-usage-errors-section">
+      <div
+        v-show="activeTab === 'errors'"
+        v-content-reveal="activeTab === 'errors'"
+        data-testid="admin-usage-errors-section"
+      >
         <OpsErrorLogTable
-          :rows="errRows" :total="errTotal" :loading="errLoading"
-          :page="errPage" :page-size="errPageSize"
+          :rows="errRows"
+          :total="errTotal"
+          :loading="errLoading"
+          :page="errPage"
+          :page-size="errPageSize"
           :visible-column-keys="errVisibleColumnKeys"
           user-clickable
           @userClick="handleUserClick"
@@ -163,11 +213,17 @@
           @sort="onErrSort"
           @update:page="onErrPage"
           @update:pageSize="onErrPageSize"
-          @ipGeoBatchFailed="handleIpGeoBatchFailed" />
+          @ipGeoBatchFailed="handleIpGeoBatchFailed"
+        />
       </div>
 
       <!-- 懒挂载：首次切到该 tab 才请求排行数据，之后随筛选自动刷新。 -->
-      <div v-if="rankingMounted" v-show="activeTab === 'ranking'" class="card overflow-hidden" data-testid="admin-usage-ranking-section">
+      <div
+        v-if="rankingMounted"
+        v-show="activeTab === 'ranking'"
+        class="card overflow-hidden"
+        data-testid="admin-usage-ranking-section"
+      >
         <UserTokenRanking
           ref="rankingRef"
           :start-date="startDate"
@@ -177,10 +233,21 @@
           @select-user="handleRankingSelectUser"
         />
       </div>
-      <OpsErrorDetailModal v-model:show="showErrorModal" :error-id="selectedErrorId" :error-type="'request'" />
+      <OpsErrorDetailModal
+        v-model:show="showErrorModal"
+        :error-id="selectedErrorId"
+        :error-type="'request'"
+      />
     </div>
   </AppLayout>
-  <UsageExportProgress :show="exportProgress.show" :progress="exportProgress.progress" :current="exportProgress.current" :total="exportProgress.total" :estimated-time="exportProgress.estimatedTime" @cancel="cancelExport" />
+  <UsageExportProgress
+    :show="exportProgress.show"
+    :progress="exportProgress.progress"
+    :current="exportProgress.current"
+    :total="exportProgress.total"
+    :estimated-time="exportProgress.estimatedTime"
+    @cancel="cancelExport"
+  />
   <UsageCleanupDialog
     :show="cleanupDialogVisible"
     :filters="filters"
@@ -193,7 +260,10 @@
     :show="showBalanceHistoryModal"
     :user="balanceHistoryUser"
     :hide-actions="true"
-    @close="showBalanceHistoryModal = false; balanceHistoryUser = null"
+    @close="
+      showBalanceHistoryModal = false;
+      balanceHistoryUser = null;
+    "
   />
 </template>
 
@@ -206,14 +276,21 @@ import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { saveAs } from 'file-saver'
 import { useRoute } from 'vue-router'
-import { useAppStore } from '@/stores/app'; import { adminAPI } from '@/api/admin'; import { adminUsageAPI } from '@/api/admin/usage'
+import { useAppStore } from '@/stores/app'
+import { adminAPI } from '@/api/admin'
+import { adminUsageAPI } from '@/api/admin/usage'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
 import { calculateUsageTps } from '@/utils/usageTps'
-import AppLayout from '@/components/layout/AppLayout.vue'; import Pagination from '@/components/common/Pagination.vue'; import Select from '@/components/common/Select.vue'; import DateRangePicker from '@/components/common/DateRangePicker.vue'
-import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'; import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
-import UsageTable from '@/components/admin/usage/UsageTable.vue'; import UsageExportProgress from '@/components/admin/usage/UsageExportProgress.vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import Pagination from '@/components/common/Pagination.vue'
+import Select from '@/components/common/Select.vue'
+import DateRangePicker from '@/components/common/DateRangePicker.vue'
+import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'
+import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
+import UsageTable from '@/components/admin/usage/UsageTable.vue'
+import UsageExportProgress from '@/components/admin/usage/UsageExportProgress.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import UserTokenRanking from '@/components/admin/usage/UserTokenRanking.vue'
 import UsageCleanupDialog from '@/components/admin/usage/UsageCleanupDialog.vue'
@@ -222,10 +299,20 @@ import OpsErrorLogTable from '@/views/admin/ops/components/OpsErrorLogTable.vue'
 import OpsErrorDetailModal from '@/views/admin/ops/components/OpsErrorDetailModal.vue'
 import { listErrorLogs } from '@/api/admin/ops'
 import type { OpsErrorLog } from '@/api/admin/ops'
-import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'; import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'; import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
+import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
+import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'
+import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import EndpointDistributionChart from '@/components/charts/EndpointDistributionChart.vue'
 import Icon from '@/components/icons/Icon.vue'
-import type { AdminUsageLog, TrendDataPoint, ModelStat, GroupStat, EndpointStat, AdminUser } from '@/types'; import type { AdminUsageStatsResponse, AdminUsageQueryParams } from '@/api/admin/usage'
+import type {
+  AdminUsageLog,
+  TrendDataPoint,
+  ModelStat,
+  GroupStat,
+  EndpointStat,
+  AdminUser,
+} from '@/types'
+import type { AdminUsageStatsResponse, AdminUsageQueryParams } from '@/api/admin/usage'
 
 // UsageView.vue loads administrator usage records, summaries and related error
 // views under the current filters. Request-ID searches use their own time-range
@@ -245,8 +332,18 @@ type DistributionMetric = 'tokens' | 'actual_cost'
 type EndpointSource = 'inbound' | 'upstream' | 'path'
 type ModelDistributionSource = 'requested' | 'upstream' | 'mapping'
 const route = useRoute()
-const usageStats = ref<AdminUsageStatsResponse | null>(null); const usageLogs = ref<AdminUsageLog[]>([]); const loading = ref(false); const exporting = ref(false)
-const trendData = ref<TrendDataPoint[]>([]); const requestedModelStats = ref<ModelStat[]>([]); const upstreamModelStats = ref<ModelStat[]>([]); const mappingModelStats = ref<ModelStat[]>([]); const groupStats = ref<GroupStat[]>([]); const chartsLoading = ref(false); const modelStatsLoading = ref(false); const granularity = ref<'day' | 'hour'>('hour')
+const usageStats = ref<AdminUsageStatsResponse | null>(null)
+const usageLogs = ref<AdminUsageLog[]>([])
+const loading = ref(false)
+const exporting = ref(false)
+const trendData = ref<TrendDataPoint[]>([])
+const requestedModelStats = ref<ModelStat[]>([])
+const upstreamModelStats = ref<ModelStat[]>([])
+const mappingModelStats = ref<ModelStat[]>([])
+const groupStats = ref<GroupStat[]>([])
+const chartsLoading = ref(false)
+const modelStatsLoading = ref(false)
+const granularity = ref<'day' | 'hour'>('hour')
 const modelDistributionMetric = ref<DistributionMetric>('tokens')
 const modelDistributionSource = ref<ModelDistributionSource>('requested')
 const loadedModelSources = reactive<Record<ModelDistributionSource, boolean>>({
@@ -262,16 +359,27 @@ const upstreamEndpointStats = ref<EndpointStat[]>([])
 const endpointPathStats = ref<EndpointStat[]>([])
 const inboundEndpointLoading = ref(false)
 const rawEndpointLoading = ref(false)
-const endpointStatsLoading = computed(() => endpointDistributionSource.value === 'inbound' ? inboundEndpointLoading.value : rawEndpointLoading.value)
+const endpointStatsLoading = computed(() =>
+  endpointDistributionSource.value === 'inbound'
+    ? inboundEndpointLoading.value
+    : rawEndpointLoading.value,
+)
 const loadedRawEndpoints = reactive({ upstream: false, path: false })
 let endpointReqSeq = 0
 let endpointAbortController: AbortController | null = null
-let abortController: AbortController | null = null; let exportAbortController: AbortController | null = null
+let abortController: AbortController | null = null
+let exportAbortController: AbortController | null = null
 let chartReqSeq = 0
 let statsReqSeq = 0
 let statsAbortController: AbortController | null = null
 let modelStatsReqSeq = 0
-const exportProgress = reactive({ show: false, progress: 0, current: 0, total: 0, estimatedTime: '' })
+const exportProgress = reactive({
+  show: false,
+  progress: 0,
+  current: 0,
+  total: 0,
+  estimatedTime: '',
+})
 const cleanupDialogVisible = ref(false)
 // Balance history modal state
 const showBalanceHistoryModal = ref(false)
@@ -285,13 +393,14 @@ const breakdownFilters = computed(() => {
   if (filters.value.group_id) f.group_id = filters.value.group_id
   if (filters.value.team_id) f.team_id = filters.value.team_id
   if (filters.value.request_type != null) f.request_type = filters.value.request_type
-  if (filters.value.native_compaction_v2 != null) f.native_compaction_v2 = filters.value.native_compaction_v2
+  if (filters.value.native_compaction_v2 != null)
+    f.native_compaction_v2 = filters.value.native_compaction_v2
   if (filters.value.billing_type != null) f.billing_type = filters.value.billing_type
   return f
 })
 
 const modelNameOptions = computed(() =>
-  Array.from(new Set(requestedModelStats.value.map((m) => m.model).filter(Boolean))).sort()
+  Array.from(new Set(requestedModelStats.value.map((m) => m.model).filter(Boolean))).sort(),
 )
 
 const handleUserClick = async (userId: number) => {
@@ -312,7 +421,10 @@ const handleRankingSelectUser = (userId: number, email: string) => {
   applyFilters()
 }
 
-const granularityOptions = computed(() => [{ value: 'day', label: t('admin.dashboard.day') }, { value: 'hour', label: t('admin.dashboard.hour') }])
+const granularityOptions = computed(() => [
+  { value: 'day', label: t('admin.dashboard.day') },
+  { value: 'hour', label: t('admin.dashboard.hour') },
+])
 // Use local timezone to avoid UTC timezone issues
 const formatLD = (d: Date) => {
   const year = d.getFullYear()
@@ -325,7 +437,7 @@ const getLast24HoursRangeDates = (): { start: string; end: string } => {
   const start = new Date(end.getTime() - 24 * 60 * 60 * 1000)
   return {
     start: formatLD(start),
-    end: formatLD(end)
+    end: formatLD(end),
   }
 }
 const getGranularityForRange = (start: string, end: string): 'day' | 'hour' => {
@@ -340,22 +452,38 @@ const getGranularityForRange = (start: string, end: string): 'day' | 'hour' => {
   return daysDiff <= 1 ? 'hour' : 'day'
 }
 const defaultRange = getLast24HoursRangeDates()
-const startDate = ref(defaultRange.start); const endDate = ref(defaultRange.end)
+const startDate = ref(defaultRange.start)
+const endDate = ref(defaultRange.end)
 // 按请求 ID 查询时不带日期范围，保留期内的记录都能查到。
-const requestDateParams = () => filters.value.request_id ? { start_date: undefined, end_date: undefined } : {}
-const filters = ref<AdminUsageQueryParams>({ user_id: undefined, model: undefined, group_id: undefined, request_type: undefined, billing_type: null, native_compaction_v2: null, start_date: startDate.value, end_date: endDate.value })
+const requestDateParams = () =>
+  filters.value.request_id ? { start_date: undefined, end_date: undefined } : {}
+const filters = ref<AdminUsageQueryParams>({
+  user_id: undefined,
+  model: undefined,
+  group_id: undefined,
+  request_type: undefined,
+  billing_type: null,
+  native_compaction_v2: null,
+  start_date: startDate.value,
+  end_date: endDate.value,
+})
 const pagination = reactive({ page: 1, page_size: getPersistedPageSize(), total: 0 })
 const sortState = reactive({
   sort_by: 'created_at',
-  sort_order: 'desc' as 'asc' | 'desc'
+  sort_order: 'desc' as 'asc' | 'desc',
 })
 
-const getSingleQueryValue = (value: string | null | Array<string | null> | undefined): string | undefined => {
-  if (Array.isArray(value)) return value.find((item): item is string => typeof item === 'string' && item.length > 0)
+const getSingleQueryValue = (
+  value: string | null | Array<string | null> | undefined,
+): string | undefined => {
+  if (Array.isArray(value))
+    return value.find((item): item is string => typeof item === 'string' && item.length > 0)
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
-const getNumericQueryValue = (value: string | null | Array<string | null> | undefined): number | undefined => {
+const getNumericQueryValue = (
+  value: string | null | Array<string | null> | undefined,
+): number | undefined => {
   const raw = getSingleQueryValue(value)
   if (!raw) return undefined
   const parsed = Number(raw)
@@ -378,7 +506,7 @@ const applyRouteQueryFilters = () => {
     ...filters.value,
     user_id: queryUserId,
     start_date: startDate.value,
-    end_date: endDate.value
+    end_date: endDate.value,
   }
   granularity.value = getGranularityForRange(startDate.value, endDate.value)
 }
@@ -389,10 +517,9 @@ const loadRouteUserFilterLabel = async () => {
   if (!requestedUserId) return
   const userSearchRevision = usageFiltersRef.value?.getUserSearchRevision?.()
 
-  const routeUserFilterIsCurrent = () => (
-    filters.value.user_id === requestedUserId
-    && usageFiltersRef.value?.getUserSearchRevision?.() === userSearchRevision
-  )
+  const routeUserFilterIsCurrent = () =>
+    filters.value.user_id === requestedUserId &&
+    usageFiltersRef.value?.getUserSearchRevision?.() === userSearchRevision
 
   try {
     const user = await adminAPI.users.getById(requestedUserId, true)
@@ -404,13 +531,17 @@ const loadRouteUserFilterLabel = async () => {
   }
 }
 
-const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
+const onDateRangeChange = (range: {
+  startDate: string
+  endDate: string
+  preset: string | null
+}) => {
   startDate.value = range.startDate
   endDate.value = range.endDate
   filters.value = {
     ...filters.value,
     start_date: range.startDate,
-    end_date: range.endDate
+    end_date: range.endDate,
   }
   granularity.value = getGranularityForRange(range.startDate, range.endDate)
   applyFilters()
@@ -419,7 +550,7 @@ const onDateRangeChange = (range: { startDate: string; endDate: string; preset: 
 const buildUsageListParams = (
   page: number,
   pageSize: number,
-  exactTotal: boolean
+  exactTotal: boolean,
 ): AdminUsageQueryParams => {
   const requestType = filters.value.request_type
   const legacyStream = requestType ? requestTypeToLegacyStream(requestType) : filters.value.stream
@@ -431,19 +562,29 @@ const buildUsageListParams = (
     ...requestDateParams(),
     stream: legacyStream === null ? undefined : legacyStream,
     sort_by: sortState.sort_by,
-    sort_order: sortState.sort_order
+    sort_order: sortState.sort_order,
   }
 }
 
 const loadLogs = async () => {
-  abortController?.abort(); const c = new AbortController(); abortController = c; loading.value = true
+  abortController?.abort()
+  const c = new AbortController()
+  abortController = c
+  loading.value = true
   try {
     const res = await adminAPI.usage.list(
       buildUsageListParams(pagination.page, pagination.page_size, false),
-      { signal: c.signal }
+      { signal: c.signal },
     )
-    if(!c.signal.aborted) { usageLogs.value = res.items; pagination.total = res.total }
-  } catch (error: any) { if(error?.name !== 'AbortError') console.error('Failed to load usage logs:', error) } finally { if(abortController === c) loading.value = false }
+    if (!c.signal.aborted) {
+      usageLogs.value = res.items
+      pagination.total = res.total
+    }
+  } catch (error: any) {
+    if (error?.name !== 'AbortError') console.error('Failed to load usage logs:', error)
+  } finally {
+    if (abortController === c) loading.value = false
+  }
 }
 // 摘要默认读取入站端点，原始端点图随当前选项加载。
 const statsParams = (source: EndpointSource, force: boolean) => {
@@ -469,7 +610,9 @@ const loadEndpointStats = async (source: EndpointSource, force = false) => {
   endpointAbortController = controller
   rawEndpointLoading.value = true
   try {
-    const response = await adminAPI.usage.getStats(statsParams(source, force), { signal: controller.signal })
+    const response = await adminAPI.usage.getStats(statsParams(source, force), {
+      signal: controller.signal,
+    })
     if (seq !== endpointReqSeq || controller.signal.aborted) return
     if (source === 'upstream') upstreamEndpointStats.value = response.upstream_endpoints || []
     else endpointPathStats.value = response.endpoint_paths || []
@@ -494,7 +637,9 @@ const loadStats = async (force = false) => {
   void loadEndpointStats(endpointDistributionSource.value, force)
   inboundEndpointLoading.value = true
   try {
-    const response = await adminAPI.usage.getStats(statsParams('inbound', force), { signal: controller.signal })
+    const response = await adminAPI.usage.getStats(statsParams('inbound', force), {
+      signal: controller.signal,
+    })
     if (seq !== statsReqSeq) return
     usageStats.value = response
     inboundEndpointStats.value = response.endpoints || []
@@ -593,12 +738,16 @@ const loadChartData = async () => {
       include_trend: true,
       include_model_stats: false,
       include_group_stats: true,
-      include_users_trend: false
+      include_users_trend: false,
     })
     if (seq !== chartReqSeq) return
     trendData.value = snapshot.trend || []
     groupStats.value = snapshot.groups || []
-  } catch (error) { console.error('Failed to load chart data:', error) } finally { if (seq === chartReqSeq) chartsLoading.value = false }
+  } catch (error) {
+    console.error('Failed to load chart data:', error)
+  } finally {
+    if (seq === chartReqSeq) chartsLoading.value = false
+  }
 }
 const applyFilters = () => {
   pagination.page = 1
@@ -627,12 +776,26 @@ const resetFilters = () => {
   const range = getLast24HoursRangeDates()
   startDate.value = range.start
   endDate.value = range.end
-  filters.value = { start_date: startDate.value, end_date: endDate.value, request_type: undefined, billing_type: null, native_compaction_v2: null, billing_mode: undefined }
+  filters.value = {
+    start_date: startDate.value,
+    end_date: endDate.value,
+    request_type: undefined,
+    billing_type: null,
+    native_compaction_v2: null,
+    billing_mode: undefined,
+  }
   granularity.value = getGranularityForRange(startDate.value, endDate.value)
   applyFilters()
 }
-const handlePageChange = (p: number) => { pagination.page = p; loadLogs() }
-const handlePageSizeChange = (s: number) => { pagination.page_size = s; pagination.page = 1; loadLogs() }
+const handlePageChange = (p: number) => {
+  pagination.page = p
+  loadLogs()
+}
+const handlePageSizeChange = (s: number) => {
+  pagination.page_size = s
+  pagination.page = 1
+  loadLogs()
+}
 const handleSort = (key: string, order: 'asc' | 'desc') => {
   sortState.sort_by = key
   sortState.sort_order = order
@@ -644,7 +807,9 @@ const handleIpGeoBatchFailed = () => {
   appStore.showError(t('usage.ipGeo.batchFailed'))
 }
 const cancelExport = () => exportAbortController?.abort()
-const openCleanupDialog = () => { cleanupDialogVisible.value = true }
+const openCleanupDialog = () => {
+  cleanupDialogVisible.value = true
+}
 const getRequestTypeLabel = (log: AdminUsageLog): string => {
   const requestType = resolveUsageRequestType(log)
   if (requestType === 'cyber') return t('usage.cyber')
@@ -656,45 +821,108 @@ const getRequestTypeLabel = (log: AdminUsageLog): string => {
 }
 
 const exportToExcel = async () => {
-  if (exporting.value) return; exporting.value = true; exportProgress.show = true
-  const c = new AbortController(); exportAbortController = c
+  if (exporting.value) return
+  exporting.value = true
+  exportProgress.show = true
+  const c = new AbortController()
+  exportAbortController = c
   try {
-    let p = 1; let total = pagination.total; let exportedCount = 0
+    let p = 1
+    let total = pagination.total
+    let exportedCount = 0
     const XLSX = await import('xlsx')
     const headers = [
-      t('usage.time'), t('admin.usage.user'), t('usage.apiKeyFilter'),
-      t('admin.usage.provider'), t('usage.model'), t('usage.upstreamModel'), t('usage.upstreamResponseModel'), t('usage.upstreamModelMismatch'), t('usage.requestedReasoningEffort'), t('usage.reasoningEffort'), t('admin.usage.group'),
-      t('usage.inboundEndpoint'), t('usage.upstreamEndpoint'),
+      t('usage.time'),
+      t('admin.usage.user'),
+      t('usage.apiKeyFilter'),
+      t('admin.usage.provider'),
+      t('usage.model'),
+      t('usage.upstreamModel'),
+      t('usage.upstreamResponseModel'),
+      t('usage.upstreamModelMismatch'),
+      t('usage.requestedReasoningEffort'),
+      t('usage.reasoningEffort'),
+      t('admin.usage.group'),
+      t('usage.inboundEndpoint'),
+      t('usage.upstreamEndpoint'),
       t('usage.type'),
-      t('admin.usage.inputTokens'), t('admin.usage.outputTokens'),
-      t('admin.usage.cacheReadTokens'), t('admin.usage.cacheCreationTokens'),
-      t('admin.usage.inputCost'), t('admin.usage.outputCost'),
-      t('admin.usage.cacheReadCost'), t('admin.usage.cacheCreationCost'),
-      t('usage.rate'), t('usage.providerMultiplier'), t('usage.original'), t('usage.userBilled'), t('usage.providerBilled'),
-      t('usage.firstToken'), t('usage.ttftMode'), t('usage.duration'), t('usage.tpsExport'), t('usage.detailedTiming'),
-      t('admin.usage.requestId'), t('admin.usage.upstreamRequestId'), t('usage.userAgent'), t('admin.usage.ipAddress')
+      t('admin.usage.inputTokens'),
+      t('admin.usage.outputTokens'),
+      t('admin.usage.cacheReadTokens'),
+      t('admin.usage.cacheCreationTokens'),
+      t('admin.usage.inputCost'),
+      t('admin.usage.outputCost'),
+      t('admin.usage.cacheReadCost'),
+      t('admin.usage.cacheCreationCost'),
+      t('usage.rate'),
+      t('usage.providerMultiplier'),
+      t('usage.original'),
+      t('usage.userBilled'),
+      t('usage.providerBilled'),
+      t('usage.firstToken'),
+      t('usage.ttftMode'),
+      t('usage.duration'),
+      t('usage.tpsExport'),
+      t('usage.detailedTiming'),
+      t('admin.usage.requestId'),
+      t('admin.usage.upstreamRequestId'),
+      t('usage.userAgent'),
+      t('admin.usage.ipAddress'),
     ]
     const ws = XLSX.utils.aoa_to_sheet([headers])
     const tpsColumn = headers.indexOf(t('usage.tpsExport'))
     while (true) {
-      const res = await adminUsageAPI.list(
-        buildUsageListParams(p, 100, true),
-        { signal: c.signal }
-      )
-      if (c.signal.aborted) break; if (p === 1) { total = res.total; exportProgress.total = total }
+      const res = await adminUsageAPI.list(buildUsageListParams(p, 100, true), { signal: c.signal })
+      if (c.signal.aborted) break
+      if (p === 1) {
+        total = res.total
+        exportProgress.total = total
+      }
       const rows = (res.items || []).map((log: AdminUsageLog) => [
-        log.created_at, log.user?.email || '', log.api_key?.name || '', log.provider?.name || '', log.model,
-        log.upstream_model || '', log.upstream_response_model || '', log.upstream_model_mismatch == null ? '' : t(log.upstream_model_mismatch ? 'common.yes' : 'common.no'), formatReasoningEffort(log.requested_reasoning_effort || log.reasoning_effort), formatReasoningEffort(log.reasoning_effort), log.group?.name || '',
-        log.inbound_endpoint || '', log.upstream_endpoint || '', getRequestTypeLabel(log),
-        log.input_tokens, log.output_tokens, log.cache_read_tokens, log.cache_creation_tokens,
-        log.input_cost?.toFixed(6) || '0.000000', log.output_cost?.toFixed(6) || '0.000000',
-        log.cache_read_cost?.toFixed(6) || '0.000000', log.cache_creation_cost?.toFixed(6) || '0.000000',
-        log.rate_multiplier?.toPrecision(4) || '1.00', (log.provider_rate_multiplier ?? 1).toPrecision(4),
-        log.total_cost?.toFixed(6) || '0.000000', log.actual_cost?.toFixed(6) || '0.000000',
-        ((log.provider_stats_cost ?? log.total_cost) * (log.provider_rate_multiplier ?? 1)).toFixed(6), log.ttft_ms ?? '', log.ttft_mode === 'first_event' ? t('usage.latencyFirstEvent') : log.ttft_mode === 'first_output' ? t('usage.latencyFirstToken') : '', log.duration_ms,
+        log.created_at,
+        log.user?.email || '',
+        log.api_key?.name || '',
+        log.provider?.name || '',
+        log.model,
+        log.upstream_model || '',
+        log.upstream_response_model || '',
+        log.upstream_model_mismatch == null
+          ? ''
+          : t(log.upstream_model_mismatch ? 'common.yes' : 'common.no'),
+        formatReasoningEffort(log.requested_reasoning_effort || log.reasoning_effort),
+        formatReasoningEffort(log.reasoning_effort),
+        log.group?.name || '',
+        log.inbound_endpoint || '',
+        log.upstream_endpoint || '',
+        getRequestTypeLabel(log),
+        log.input_tokens,
+        log.output_tokens,
+        log.cache_read_tokens,
+        log.cache_creation_tokens,
+        log.input_cost?.toFixed(6) || '0.000000',
+        log.output_cost?.toFixed(6) || '0.000000',
+        log.cache_read_cost?.toFixed(6) || '0.000000',
+        log.cache_creation_cost?.toFixed(6) || '0.000000',
+        log.rate_multiplier?.toPrecision(4) || '1.00',
+        (log.provider_rate_multiplier ?? 1).toPrecision(4),
+        log.total_cost?.toFixed(6) || '0.000000',
+        log.actual_cost?.toFixed(6) || '0.000000',
+        ((log.provider_stats_cost ?? log.total_cost) * (log.provider_rate_multiplier ?? 1)).toFixed(
+          6,
+        ),
+        log.ttft_ms ?? '',
+        log.ttft_mode === 'first_event'
+          ? t('usage.latencyFirstEvent')
+          : log.ttft_mode === 'first_output'
+            ? t('usage.latencyFirstToken')
+            : '',
+        log.duration_ms,
         calculateUsageTps(log) ?? '',
         formatRequestTimingForExport(log.detailed_timing),
-        log.request_id || '', log.upstream_request_id || '', log.user_agent || '', log.ip_address || ''
+        log.request_id || '',
+        log.upstream_request_id || '',
+        log.user_agent || '',
+        log.ip_address || '',
       ])
       if (rows.length) {
         XLSX.utils.sheet_add_aoa(ws, rows, { origin: -1 })
@@ -706,17 +934,32 @@ const exportToExcel = async () => {
       }
       exportedCount += rows.length
       exportProgress.current = exportedCount
-      exportProgress.progress = total > 0 ? Math.min(100, Math.round(exportedCount / total * 100)) : 0
-      if (exportedCount >= total || res.items.length < 100) break; p++
+      exportProgress.progress =
+        total > 0 ? Math.min(100, Math.round((exportedCount / total) * 100)) : 0
+      if (exportedCount >= total || res.items.length < 100) break
+      p++
     }
-    if(!c.signal.aborted) {
+    if (!c.signal.aborted) {
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, 'Usage')
-      saveAs(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `usage_${filters.value.start_date}_to_${filters.value.end_date}.xlsx`)
+      saveAs(
+        new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        }),
+        `usage_${filters.value.start_date}_to_${filters.value.end_date}.xlsx`,
+      )
       appStore.showSuccess(t('usage.exportSuccess'))
     }
-  } catch (error) { console.error('Failed to export:', error); appStore.showError('Export Failed') }
-  finally { if(exportAbortController === c) { exportAbortController = null; exporting.value = false; exportProgress.show = false } }
+  } catch (error) {
+    console.error('Failed to export:', error)
+    appStore.showError('Export Failed')
+  } finally {
+    if (exportAbortController === c) {
+      exportAbortController = null
+      exporting.value = false
+      exportProgress.show = false
+    }
+  }
 }
 
 // Column visibility
@@ -745,19 +988,17 @@ const allColumns = computed(() => [
   { key: 'request_id', label: t('admin.usage.requestId'), sortable: false },
   { key: 'upstream_request_id', label: t('admin.usage.upstreamRequestId'), sortable: false },
   { key: 'user_agent', label: t('usage.userAgent'), sortable: false },
-  { key: 'ip_address', label: t('admin.usage.ipAddress'), sortable: false }
+  { key: 'ip_address', label: t('admin.usage.ipAddress'), sortable: false },
 ])
 
 const hiddenColumns = reactive<Set<string>>(new Set())
 
 const toggleableColumns = computed(() =>
-  allColumns.value.filter(col => !ALWAYS_VISIBLE.includes(col.key))
+  allColumns.value.filter((col) => !ALWAYS_VISIBLE.includes(col.key)),
 )
 
 const visibleColumns = computed(() =>
-  allColumns.value.filter(col =>
-    ALWAYS_VISIBLE.includes(col.key) || !hiddenColumns.has(col.key)
-  )
+  allColumns.value.filter((col) => ALWAYS_VISIBLE.includes(col.key) || !hiddenColumns.has(col.key)),
 )
 
 const isColumnVisible = (key: string) => !hiddenColumns.has(key)
@@ -803,13 +1044,13 @@ const errAllColumns = computed(() => [
 const errHiddenColumns = reactive<Set<string>>(new Set())
 
 const errToggleableColumns = computed(() =>
-  errAllColumns.value.filter(col => !ERR_ALWAYS_VISIBLE.includes(col.key))
+  errAllColumns.value.filter((col) => !ERR_ALWAYS_VISIBLE.includes(col.key)),
 )
 
 const errVisibleColumnKeys = computed(() =>
   errAllColumns.value
-    .filter(col => ERR_ALWAYS_VISIBLE.includes(col.key) || !errHiddenColumns.has(col.key))
-    .map(col => col.key)
+    .filter((col) => ERR_ALWAYS_VISIBLE.includes(col.key) || !errHiddenColumns.has(col.key))
+    .map((col) => col.key),
 )
 
 const toggleErrColumn = (key: string) => {
@@ -837,7 +1078,7 @@ const loadSavedErrColumns = () => {
 
 // 列设置下拉按当前 tab 分发
 const currentToggleableColumns = computed(() =>
-  activeTab.value === 'errors' ? errToggleableColumns.value : toggleableColumns.value
+  activeTab.value === 'errors' ? errToggleableColumns.value : toggleableColumns.value,
 )
 const isCurrentColumnVisible = (key: string) =>
   activeTab.value === 'errors' ? !errHiddenColumns.has(key) : isColumnVisible(key)
@@ -848,7 +1089,7 @@ const loadSavedColumns = () => {
   try {
     const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY)
     if (saved) {
-      (JSON.parse(saved) as string[]).forEach((key) => {
+      ;(JSON.parse(saved) as string[]).forEach((key) => {
         hiddenColumns.add(key)
       })
       // 升级列偏好时追加新列的默认隐藏状态，已有列使用管理员保存的选择。
@@ -921,7 +1162,8 @@ const loadAdminErrors = async () => {
       model: filters.value.model || undefined,
       phase: filters.value.error_phase || undefined,
       category: filters.value.error_category || undefined,
-      status_codes: filters.value.status_code != null ? String(filters.value.status_code) : undefined,
+      status_codes:
+        filters.value.status_code != null ? String(filters.value.status_code) : undefined,
       sort_by: errSortBy.value,
       sort_order: errSortOrder.value,
     })
@@ -941,9 +1183,19 @@ const onErrSort = (sortBy: string, sortOrder: 'asc' | 'desc') => {
   errPage.value = 1
   loadAdminErrors()
 }
-const onErrPage = (p: number) => { errPage.value = p; loadAdminErrors() }
-const onErrPageSize = (s: number) => { errPageSize.value = s; errPage.value = 1; loadAdminErrors() }
-const openError = (id: number) => { selectedErrorId.value = id; showErrorModal.value = true }
+const onErrPage = (p: number) => {
+  errPage.value = p
+  loadAdminErrors()
+}
+const onErrPageSize = (s: number) => {
+  errPageSize.value = s
+  errPage.value = 1
+  loadAdminErrors()
+}
+const openError = (id: number) => {
+  selectedErrorId.value = id
+  showErrorModal.value = true
+}
 
 const showColumnDropdown = ref(false)
 const columnDropdownRef = ref<HTMLElement | null>(null)
@@ -967,7 +1219,9 @@ onMounted(() => {
   loadSavedErrColumns()
   document.addEventListener('click', handleColumnClickOutside)
 })
-watch(endpointDistributionSource, (source) => { void loadEndpointStats(source) })
+watch(endpointDistributionSource, (source) => {
+  void loadEndpointStats(source)
+})
 
 onUnmounted(() => {
   statsReqSeq += 1

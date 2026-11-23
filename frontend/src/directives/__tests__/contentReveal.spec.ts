@@ -35,9 +35,13 @@ async function mountPage() {
       onMounted(() => mounts++)
       return { route: useRoute() }
     },
-    template: '<main v-content-reveal="route.path" style="--motion-fast: 150ms; --motion-ease: ease-out"><input /></main>',
+    template:
+      '<main v-content-reveal="route.path" style="--motion-fast: 150ms; --motion-ease: ease-out"><input /></main>',
   })
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/page/:id', component: Page }] })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/page/:id', component: Page }],
+  })
   await router.push('/page/1')
   wrapper = mount({ template: '<RouterView />' }, { global: { plugins: [router] } })
   await flushPromises()
@@ -59,7 +63,10 @@ describe('页面内容淡入', () => {
     expect(animations[0].cancel).toHaveBeenCalledOnce()
     expect(page.mounts()).toBe(1)
     expect((wrapper!.get('input').element as HTMLInputElement).value).toBe('draft')
-    expect(animate.mock.calls[0]).toEqual([[{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' }])
+    expect(animate.mock.calls[0]).toEqual([
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: 150, easing: 'ease-out' },
+    ])
   })
 
   it('快速换页和动态开启减少动画时取消旧动画，卸载移除监听', async () => {

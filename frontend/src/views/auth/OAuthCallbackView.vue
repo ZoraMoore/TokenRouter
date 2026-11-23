@@ -22,13 +22,7 @@
         <div class="mt-6 space-y-4">
           <div>
             <label class="input-label">{{ t('auth.emailLabel') }}</label>
-            <input
-              class="input w-full"
-              type="email"
-              :value="registrationEmail"
-              readonly
-              disabled
-            />
+            <input class="input w-full" type="email" :value="registrationEmail" readonly disabled />
           </div>
           <div>
             <label class="input-label">{{ t('auth.passwordLabel') }}</label>
@@ -157,12 +151,12 @@ import { apiClient, buildApiUrl } from '@/api/client'
 import {
   exchangePendingOAuthCompletion,
   persistOAuthTokenContext,
-  type OAuthTokenResponse
+  type OAuthTokenResponse,
 } from '@/api/auth'
 import {
   clearAllAffiliateCodes,
   loadOAuthAffiliateCode,
-  oauthAffiliatePayload
+  oauthAffiliatePayload,
 } from '@/utils/oauthAffiliate'
 
 const route = useRoute()
@@ -198,20 +192,18 @@ type EmailOAuthPendingCompletion = Partial<OAuthTokenResponse> & {
 const code = computed(() => (route.query.code as string) || '')
 const state = computed(() => (route.query.state as string) || '')
 const error = computed(
-  () => (route.query.error as string) || (route.query.error_description as string) || ''
+  () => (route.query.error as string) || (route.query.error_description as string) || '',
 )
 
 const fullUrl = computed(() => {
   if (typeof window === 'undefined') return ''
   return window.location.href
 })
-const providerName = computed(() =>
-  pendingProvider.value === 'google' ? 'Google' : 'GitHub'
-)
+const providerName = computed(() => (pendingProvider.value === 'google' ? 'Google' : 'GitHub'))
 const registrationHint = computed(() =>
   invitationRequired.value
     ? t('auth.oidc.invitationRequired', { providerName: providerName.value })
-    : t('auth.oidc.completeRegistration')
+    : t('auth.oidc.completeRegistration'),
 )
 const canSubmitRegistration = computed(() => {
   if (!registrationEmail.value.trim()) return false
@@ -291,7 +283,7 @@ function hasOAuthTokenResponse(value: Partial<OAuthTokenResponse>): value is OAu
 async function resumePendingEmailOAuth() {
   isProcessing.value = true
   try {
-    const completion = await exchangePendingOAuthCompletion() as EmailOAuthPendingCompletion
+    const completion = (await exchangePendingOAuthCompletion()) as EmailOAuthPendingCompletion
     const completionRedirect = completion.redirect || '/dashboard'
     if (hasOAuthTokenResponse(completion)) {
       await finalizeTokenResponse(completion, completionRedirect)
@@ -304,8 +296,12 @@ async function resumePendingEmailOAuth() {
     }
     redirectTo.value = sanitizeRedirectPath(completionRedirect)
 
-    if (completion.error === 'invitation_required' || completion.error === 'registration_completion_required') {
-      invitationRequired.value = completion.error === 'invitation_required' || completion.invitation_required === true
+    if (
+      completion.error === 'invitation_required' ||
+      completion.error === 'registration_completion_required'
+    ) {
+      invitationRequired.value =
+        completion.error === 'invitation_required' || completion.invitation_required === true
       registrationEmail.value = String(completion.resolved_email || completion.email || '').trim()
       needsRegistrationCompletion.value = true
       isProcessing.value = false
@@ -347,14 +343,14 @@ async function handleSubmitRegistration() {
   try {
     const payload: { password: string; invitation_code?: string; aff_code?: string } = {
       password: password.value,
-      ...oauthAffiliatePayload(loadOAuthAffiliateCode())
+      ...oauthAffiliatePayload(loadOAuthAffiliateCode()),
     }
     if (invitationRequired.value) {
       payload.invitation_code = code
     }
     const { data } = await apiClient.post<OAuthTokenResponse>(
       `/auth/oauth/${pendingProvider.value}/complete-registration`,
-      payload
+      payload,
     )
     await finalizeTokenResponse(data, redirectTo.value)
   } catch (e: unknown) {
@@ -409,7 +405,7 @@ watch(
       appStore.showError(message)
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const copy = (value: string) => {

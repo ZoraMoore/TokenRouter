@@ -75,17 +75,20 @@ describe('getVisibleMethods', () => {
 
 describe('decidePaymentLaunch', () => {
   it('prefers Stripe Checkout pay URL over hosted invoice URL', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      client_secret: 'cs_test',
-      pay_url: 'https://checkout.stripe.com/c/pay/cs_test',
-      invoice_url: 'https://invoice.stripe.com/i/acct/test',
-      invoice_pdf: 'https://invoice.stripe.com/i/acct/test.pdf',
-      resume_token: 'resume-invoice',
-    }), {
-      visibleMethod: 'stripe',
-      orderType: 'balance',
-      isMobile: false,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        client_secret: 'cs_test',
+        pay_url: 'https://checkout.stripe.com/c/pay/cs_test',
+        invoice_url: 'https://invoice.stripe.com/i/acct/test',
+        invoice_pdf: 'https://invoice.stripe.com/i/acct/test.pdf',
+        resume_token: 'resume-invoice',
+      }),
+      {
+        visibleMethod: 'stripe',
+        orderType: 'balance',
+        isMobile: false,
+      },
+    )
 
     expect(decision.kind).toBe('redirect_waiting')
     expect(decision.paymentState.payUrl).toBe('https://checkout.stripe.com/c/pay/cs_test')
@@ -94,15 +97,18 @@ describe('decidePaymentLaunch', () => {
   })
 
   it('keeps hosted invoice URL as a legacy Stripe fallback without client secret', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      invoice_url: 'https://invoice.stripe.com/i/acct/legacy',
-      invoice_pdf: 'https://invoice.stripe.com/i/acct/legacy.pdf',
-      resume_token: 'resume-legacy-invoice',
-    }), {
-      visibleMethod: 'stripe',
-      orderType: 'balance',
-      isMobile: false,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        invoice_url: 'https://invoice.stripe.com/i/acct/legacy',
+        invoice_pdf: 'https://invoice.stripe.com/i/acct/legacy.pdf',
+        resume_token: 'resume-legacy-invoice',
+      }),
+      {
+        visibleMethod: 'stripe',
+        orderType: 'balance',
+        isMobile: false,
+      },
+    )
 
     expect(decision.kind).toBe('redirect_waiting')
     expect(decision.paymentState.payUrl).toBe('https://invoice.stripe.com/i/acct/legacy')
@@ -110,27 +116,33 @@ describe('decidePaymentLaunch', () => {
   })
 
   it('does not use invoice PDF as a Stripe hosted payment URL', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      invoice_pdf: 'https://invoice.stripe.com/i/acct/test.pdf',
-    }), {
-      visibleMethod: 'stripe',
-      orderType: 'subscription',
-      isMobile: true,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        invoice_pdf: 'https://invoice.stripe.com/i/acct/test.pdf',
+      }),
+      {
+        visibleMethod: 'stripe',
+        orderType: 'subscription',
+        isMobile: true,
+      },
+    )
 
     expect(decision.kind).toBe('unhandled')
     expect(decision.paymentState.payUrl).toBe('')
   })
 
   it('uses Stripe popup waiting flow for desktop Alipay client secret', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      client_secret: 'cs_test',
-      resume_token: 'resume-1',
-    }), {
-      visibleMethod: 'alipay',
-      orderType: 'balance',
-      isMobile: false,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        client_secret: 'cs_test',
+        resume_token: 'resume-1',
+      }),
+      {
+        visibleMethod: 'alipay',
+        orderType: 'balance',
+        isMobile: false,
+      },
+    )
 
     expect(decision.kind).toBe('stripe_popup')
     expect(decision.paymentState.paymentType).toBe('alipay')
@@ -140,26 +152,32 @@ describe('decidePaymentLaunch', () => {
   })
 
   it('routes Stripe button click to the full Payment Element without a preselected sub-method', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      client_secret: 'cs_test',
-    }), {
-      visibleMethod: 'stripe',
-      orderType: 'balance',
-      isMobile: false,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        client_secret: 'cs_test',
+      }),
+      {
+        visibleMethod: 'stripe',
+        orderType: 'balance',
+        isMobile: false,
+      },
+    )
 
     expect(decision.kind).toBe('stripe_route')
     expect(decision.stripeMethod).toBeUndefined()
   })
 
   it('uses Stripe route flow for mobile WeChat client secret', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      client_secret: 'cs_test',
-    }), {
-      visibleMethod: 'wxpay',
-      orderType: 'subscription',
-      isMobile: true,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        client_secret: 'cs_test',
+      }),
+      {
+        visibleMethod: 'wxpay',
+        orderType: 'subscription',
+        isMobile: true,
+      },
+    )
 
     expect(decision.kind).toBe('stripe_route')
     expect(decision.stripeMethod).toBe('wechat_pay')
@@ -167,19 +185,22 @@ describe('decidePaymentLaunch', () => {
   })
 
   it('routes Airwallex client secrets through the hosted Airwallex page', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      client_secret: 'awx_cs',
-      intent_id: 'int_awx',
-      currency: 'CNY',
-      country_code: 'CN',
-      payment_env: 'demo',
-      out_trade_no: 'sub2_awx',
-    }), {
-      visibleMethod: 'airwallex',
-      orderType: 'balance',
-      isMobile: false,
-      airwallexRouteUrl: '/payment/airwallex?order_id=101',
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        client_secret: 'awx_cs',
+        intent_id: 'int_awx',
+        currency: 'CNY',
+        country_code: 'CN',
+        payment_env: 'demo',
+        out_trade_no: 'sub2_awx',
+      }),
+      {
+        visibleMethod: 'airwallex',
+        orderType: 'balance',
+        isMobile: false,
+        airwallexRouteUrl: '/payment/airwallex?order_id=101',
+      },
+    )
 
     expect(decision.kind).toBe('airwallex_route')
     expect(decision.paymentState.payUrl).toBe('/payment/airwallex?order_id=101')
@@ -190,16 +211,19 @@ describe('decidePaymentLaunch', () => {
   })
 
   it('keeps hosted redirect metadata for recovery flows', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      pay_url: 'https://pay.example.com/session/abc',
-      payment_mode: 'popup',
-      resume_token: 'resume-2',
-      out_trade_no: 'sub2_abc',
-    }), {
-      visibleMethod: 'wxpay',
-      orderType: 'balance',
-      isMobile: false,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        pay_url: 'https://pay.example.com/session/abc',
+        payment_mode: 'popup',
+        resume_token: 'resume-2',
+        out_trade_no: 'sub2_abc',
+      }),
+      {
+        visibleMethod: 'wxpay',
+        orderType: 'balance',
+        isMobile: false,
+      },
+    )
 
     expect(decision.kind).toBe('redirect_waiting')
     expect(decision.paymentState.payUrl).toBe('https://pay.example.com/session/abc')
@@ -209,14 +233,17 @@ describe('decidePaymentLaunch', () => {
   })
 
   it('prefers redirect on mobile when both pay_url and qr_code are present', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      pay_url: 'https://pay.example.com/mobile/session',
-      qr_code: 'https://pay.example.com/qr/session',
-    }), {
-      visibleMethod: 'alipay',
-      orderType: 'balance',
-      isMobile: true,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        pay_url: 'https://pay.example.com/mobile/session',
+        qr_code: 'https://pay.example.com/qr/session',
+      }),
+      {
+        visibleMethod: 'alipay',
+        orderType: 'balance',
+        isMobile: true,
+      },
+    )
 
     expect(decision.kind).toBe('redirect_waiting')
     expect(decision.paymentState.payUrl).toBe('https://pay.example.com/mobile/session')
@@ -224,34 +251,40 @@ describe('decidePaymentLaunch', () => {
   })
 
   it('keeps QR flow on desktop when both pay_url and qr_code are present', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      pay_url: 'https://pay.example.com/desktop/session',
-      qr_code: 'https://pay.example.com/qr/session',
-    }), {
-      visibleMethod: 'wxpay',
-      orderType: 'balance',
-      isMobile: false,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        pay_url: 'https://pay.example.com/desktop/session',
+        qr_code: 'https://pay.example.com/qr/session',
+      }),
+      {
+        visibleMethod: 'wxpay',
+        orderType: 'balance',
+        isMobile: false,
+      },
+    )
 
     expect(decision.kind).toBe('qr_waiting')
     expect(decision.paymentState.qrCode).toBe('https://pay.example.com/qr/session')
   })
 
   it('returns wechat oauth launch when backend requires in-app authorization', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      result_type: 'oauth_required',
-      payment_type: 'wxpay',
-      oauth: {
-        authorize_url: '/api/v1/auth/oauth/wechat/payment/start?payment_type=wxpay',
-        appid: 'wx123',
-        scope: 'snsapi_base',
-        redirect_url: '/auth/wechat/payment/callback',
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        result_type: 'oauth_required',
+        payment_type: 'wxpay',
+        oauth: {
+          authorize_url: '/api/v1/auth/oauth/wechat/payment/start?payment_type=wxpay',
+          appid: 'wx123',
+          scope: 'snsapi_base',
+          redirect_url: '/auth/wechat/payment/callback',
+        },
+      }),
+      {
+        visibleMethod: 'wxpay',
+        orderType: 'balance',
+        isMobile: true,
       },
-    }), {
-      visibleMethod: 'wxpay',
-      orderType: 'balance',
-      isMobile: true,
-    })
+    )
 
     expect(decision.kind).toBe('wechat_oauth')
     expect(decision.oauth?.authorize_url).toContain('/api/v1/auth/oauth/wechat/payment/start')
@@ -259,22 +292,25 @@ describe('decidePaymentLaunch', () => {
   })
 
   it('returns wechat jsapi launch when backend has a jsapi payload ready', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      result_type: 'jsapi_ready',
-      payment_type: 'wxpay',
-      jsapi: {
-        appId: 'wx123',
-        timeStamp: '1712345678',
-        nonceStr: 'nonce-123',
-        package: 'prepay_id=wx123',
-        signType: 'RSA',
-        paySign: 'signed-payload',
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        result_type: 'jsapi_ready',
+        payment_type: 'wxpay',
+        jsapi: {
+          appId: 'wx123',
+          timeStamp: '1712345678',
+          nonceStr: 'nonce-123',
+          package: 'prepay_id=wx123',
+          signType: 'RSA',
+          paySign: 'signed-payload',
+        },
+      }),
+      {
+        visibleMethod: 'wxpay',
+        orderType: 'subscription',
+        isMobile: true,
       },
-    }), {
-      visibleMethod: 'wxpay',
-      orderType: 'subscription',
-      isMobile: true,
-    })
+    )
 
     expect(decision.kind).toBe('wechat_jsapi')
     expect(decision.jsapi?.appId).toBe('wx123')
@@ -282,29 +318,35 @@ describe('decidePaymentLaunch', () => {
   })
 
   it('forces qr_waiting for mobile alipay when forceQRCode is enabled', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      pay_url: 'https://pay.example.com/mobile/session',
-      qr_code: 'https://pay.example.com/qr/session',
-    }), {
-      visibleMethod: 'alipay',
-      orderType: 'balance',
-      isMobile: true,
-      forceQRCode: true,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        pay_url: 'https://pay.example.com/mobile/session',
+        qr_code: 'https://pay.example.com/qr/session',
+      }),
+      {
+        visibleMethod: 'alipay',
+        orderType: 'balance',
+        isMobile: true,
+        forceQRCode: true,
+      },
+    )
 
     expect(decision.kind).toBe('qr_waiting')
     expect(decision.paymentState.qrCode).toBe('https://pay.example.com/qr/session')
   })
 
   it('launches the Alipay app for a mobile precreate order', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      qr_code: 'https://qr.alipay.com/dynamic-order-101',
-      alipay_mobile_precreate_deep_link: true,
-    }), {
-      visibleMethod: 'alipay',
-      orderType: 'balance',
-      isMobile: true,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        qr_code: 'https://qr.alipay.com/dynamic-order-101',
+        alipay_mobile_precreate_deep_link: true,
+      }),
+      {
+        visibleMethod: 'alipay',
+        orderType: 'balance',
+        isMobile: true,
+      },
+    )
 
     expect(decision.kind).toBe('alipay_deep_link')
     expect(decision.paymentState.qrCode).toBe('https://qr.alipay.com/dynamic-order-101')
@@ -312,28 +354,34 @@ describe('decidePaymentLaunch', () => {
   })
 
   it('keeps the desktop Alipay QR flow when a precreate marker is present', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      qr_code: 'https://qr.alipay.com/dynamic-order-102',
-      alipay_mobile_precreate_deep_link: true,
-    }), {
-      visibleMethod: 'alipay',
-      orderType: 'balance',
-      isMobile: false,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        qr_code: 'https://qr.alipay.com/dynamic-order-102',
+        alipay_mobile_precreate_deep_link: true,
+      }),
+      {
+        visibleMethod: 'alipay',
+        orderType: 'balance',
+        isMobile: false,
+      },
+    )
 
     expect(decision.kind).toBe('qr_waiting')
   })
 
   it('does not affect non-alipay methods when forceQRCode is enabled', () => {
-    const decision = decidePaymentLaunch(createOrderResult({
-      pay_url: 'https://pay.example.com/mobile/session',
-      qr_code: 'https://pay.example.com/qr/session',
-    }), {
-      visibleMethod: 'wxpay',
-      orderType: 'balance',
-      isMobile: true,
-      forceQRCode: true,
-    })
+    const decision = decidePaymentLaunch(
+      createOrderResult({
+        pay_url: 'https://pay.example.com/mobile/session',
+        qr_code: 'https://pay.example.com/qr/session',
+      }),
+      {
+        visibleMethod: 'wxpay',
+        orderType: 'balance',
+        isMobile: true,
+        forceQRCode: true,
+      },
+    )
 
     // 微信支付移动端仍然按 pay_url 跳转。
     expect(decision.kind).toBe('redirect_waiting')
@@ -342,14 +390,16 @@ describe('decidePaymentLaunch', () => {
 
 describe('buildCreateOrderPayload', () => {
   it('normalizes visible method aliases and attaches a canonical result URL', () => {
-    expect(buildCreateOrderPayload({
-      amount: 88,
-      paymentType: 'alipay_direct',
-      orderType: 'balance',
-      origin: 'https://app.example.com/',
-      isMobile: true,
-      isWechatBrowser: false,
-    })).toEqual({
+    expect(
+      buildCreateOrderPayload({
+        amount: 88,
+        paymentType: 'alipay_direct',
+        orderType: 'balance',
+        origin: 'https://app.example.com/',
+        isMobile: true,
+        isWechatBrowser: false,
+      }),
+    ).toEqual({
       amount: 88,
       payment_type: 'alipay',
       order_type: 'balance',
@@ -360,15 +410,17 @@ describe('buildCreateOrderPayload', () => {
   })
 
   it('uses WeChat in-app resume source for visible WeChat payments in the WeChat browser', () => {
-    expect(buildCreateOrderPayload({
-      amount: 128,
-      paymentType: 'wxpay',
-      orderType: 'subscription',
-      planId: 7,
-      origin: 'https://app.example.com',
-      isMobile: false,
-      isWechatBrowser: true,
-    })).toEqual({
+    expect(
+      buildCreateOrderPayload({
+        amount: 128,
+        paymentType: 'wxpay',
+        orderType: 'subscription',
+        planId: 7,
+        origin: 'https://app.example.com',
+        isMobile: false,
+        isWechatBrowser: true,
+      }),
+    ).toEqual({
       amount: 128,
       payment_type: 'wxpay',
       order_type: 'subscription',
@@ -380,26 +432,28 @@ describe('buildCreateOrderPayload', () => {
   })
 
   it('includes billing info for Stripe invoice orders', () => {
-    expect(buildCreateOrderPayload({
-      amount: 66,
-      paymentType: 'stripe',
-      orderType: 'balance',
-      origin: 'https://app.example.com',
-      isMobile: false,
-      isWechatBrowser: false,
-      billingInfo: {
-        name: 'Buyer Inc',
-        email: 'billing@example.com',
-        tax_id_type: 'eu_vat',
-        tax_id: 'DE123456789',
-        address: {
-          country: 'DE',
-          line1: 'Main Street 1',
-          city: 'Berlin',
-          postal_code: '10115',
+    expect(
+      buildCreateOrderPayload({
+        amount: 66,
+        paymentType: 'stripe',
+        orderType: 'balance',
+        origin: 'https://app.example.com',
+        isMobile: false,
+        isWechatBrowser: false,
+        billingInfo: {
+          name: 'Buyer Inc',
+          email: 'billing@example.com',
+          tax_id_type: 'eu_vat',
+          tax_id: 'DE123456789',
+          address: {
+            country: 'DE',
+            line1: 'Main Street 1',
+            city: 'Berlin',
+            postal_code: '10115',
+          },
         },
-      },
-    })).toEqual({
+      }),
+    ).toEqual({
       amount: 66,
       payment_type: 'stripe',
       order_type: 'balance',
@@ -422,44 +476,50 @@ describe('buildCreateOrderPayload', () => {
   })
 
   it('passes is_mobile: false when forceQRCode is enabled for alipay', () => {
-    expect(buildCreateOrderPayload({
-      amount: 50,
-      paymentType: 'alipay',
-      orderType: 'balance',
-      origin: 'https://app.example.com',
-      isMobile: true,
-      isWechatBrowser: false,
-      forceQRCode: true,
-    })).toMatchObject({
+    expect(
+      buildCreateOrderPayload({
+        amount: 50,
+        paymentType: 'alipay',
+        orderType: 'balance',
+        origin: 'https://app.example.com',
+        isMobile: true,
+        isWechatBrowser: false,
+        forceQRCode: true,
+      }),
+    ).toMatchObject({
       is_mobile: false,
     })
   })
 
   it('keeps is_mobile true when mobile precreate takes priority over forceQRCode', () => {
-    expect(buildCreateOrderPayload({
-      amount: 50,
-      paymentType: 'alipay',
-      orderType: 'balance',
-      origin: 'https://app.example.com',
-      isMobile: true,
-      isWechatBrowser: false,
-      forceQRCode: true,
-      mobilePrecreateDeepLink: true,
-    })).toMatchObject({
+    expect(
+      buildCreateOrderPayload({
+        amount: 50,
+        paymentType: 'alipay',
+        orderType: 'balance',
+        origin: 'https://app.example.com',
+        isMobile: true,
+        isWechatBrowser: false,
+        forceQRCode: true,
+        mobilePrecreateDeepLink: true,
+      }),
+    ).toMatchObject({
       is_mobile: true,
     })
   })
 
   it('still passes is_mobile: true when forceQRCode is enabled for non-alipay methods', () => {
-    expect(buildCreateOrderPayload({
-      amount: 50,
-      paymentType: 'wxpay',
-      orderType: 'balance',
-      origin: 'https://app.example.com',
-      isMobile: true,
-      isWechatBrowser: false,
-      forceQRCode: true,
-    })).toMatchObject({
+    expect(
+      buildCreateOrderPayload({
+        amount: 50,
+        paymentType: 'wxpay',
+        orderType: 'balance',
+        origin: 'https://app.example.com',
+        isMobile: true,
+        isWechatBrowser: false,
+        forceQRCode: true,
+      }),
+    ).toMatchObject({
       is_mobile: true,
     })
   })
@@ -516,63 +576,76 @@ describe('readPaymentRecoverySnapshot', () => {
       createdAt: Date.UTC(2024, 0, 1, 0, 0, 0),
     }
 
-    expect(readPaymentRecoverySnapshot(JSON.stringify(expiredSnapshot), {
-      now: Date.UTC(2024, 0, 1, 0, 20, 0),
-      resumeToken: 'resume-55',
-    })).toBeNull()
+    expect(
+      readPaymentRecoverySnapshot(JSON.stringify(expiredSnapshot), {
+        now: Date.UTC(2024, 0, 1, 0, 20, 0),
+        resumeToken: 'resume-55',
+      }),
+    ).toBeNull()
 
-    expect(readPaymentRecoverySnapshot(JSON.stringify({
-      ...expiredSnapshot,
-      outTradeNo: 'sub2_55',
-      expiresAt: '2099-01-01T00:10:00.000Z',
-    }), {
-      now: Date.UTC(2099, 0, 1, 0, 1, 0),
-      resumeToken: 'other-token',
-    })).toBeNull()
+    expect(
+      readPaymentRecoverySnapshot(
+        JSON.stringify({
+          ...expiredSnapshot,
+          outTradeNo: 'sub2_55',
+          expiresAt: '2099-01-01T00:10:00.000Z',
+        }),
+        {
+          now: Date.UTC(2099, 0, 1, 0, 1, 0),
+          resumeToken: 'other-token',
+        },
+      ),
+    ).toBeNull()
   })
 
   it('keeps backward compatibility with snapshots written before outTradeNo existed', () => {
-    const restored = readPaymentRecoverySnapshot(JSON.stringify({
-      orderId: 44,
-      amount: 18,
-      qrCode: '',
-      expiresAt: '2099-01-01T00:10:00.000Z',
-      paymentType: 'alipay',
-      payUrl: 'https://pay.example.com/session/44',
-      clientSecret: '',
-      payAmount: 18,
-      orderType: 'balance',
-      paymentMode: 'popup',
-      resumeToken: 'resume-44',
-      createdAt: Date.UTC(2099, 0, 1, 0, 0, 0),
-    }), {
-      now: Date.UTC(2099, 0, 1, 0, 1, 0),
-      resumeToken: 'resume-44',
-    })
+    const restored = readPaymentRecoverySnapshot(
+      JSON.stringify({
+        orderId: 44,
+        amount: 18,
+        qrCode: '',
+        expiresAt: '2099-01-01T00:10:00.000Z',
+        paymentType: 'alipay',
+        payUrl: 'https://pay.example.com/session/44',
+        clientSecret: '',
+        payAmount: 18,
+        orderType: 'balance',
+        paymentMode: 'popup',
+        resumeToken: 'resume-44',
+        createdAt: Date.UTC(2099, 0, 1, 0, 0, 0),
+      }),
+      {
+        now: Date.UTC(2099, 0, 1, 0, 1, 0),
+        resumeToken: 'resume-44',
+      },
+    )
 
     expect(restored?.orderId).toBe(44)
     expect(restored?.outTradeNo).toBe('')
   })
 
   it('keeps backward compatibility with snapshots written before Airwallex fields existed', () => {
-    const restored = readPaymentRecoverySnapshot(JSON.stringify({
-      orderId: 45,
-      amount: 28,
-      qrCode: '',
-      expiresAt: '2099-01-01T00:10:00.000Z',
-      paymentType: 'airwallex',
-      payUrl: '/payment/airwallex?order_id=45',
-      outTradeNo: 'sub2_45',
-      clientSecret: 'awx_cs',
-      payAmount: 28,
-      orderType: 'balance',
-      paymentMode: '',
-      resumeToken: 'resume-45',
-      createdAt: Date.UTC(2099, 0, 1, 0, 0, 0),
-    }), {
-      now: Date.UTC(2099, 0, 1, 0, 1, 0),
-      resumeToken: 'resume-45',
-    })
+    const restored = readPaymentRecoverySnapshot(
+      JSON.stringify({
+        orderId: 45,
+        amount: 28,
+        qrCode: '',
+        expiresAt: '2099-01-01T00:10:00.000Z',
+        paymentType: 'airwallex',
+        payUrl: '/payment/airwallex?order_id=45',
+        outTradeNo: 'sub2_45',
+        clientSecret: 'awx_cs',
+        payAmount: 28,
+        orderType: 'balance',
+        paymentMode: '',
+        resumeToken: 'resume-45',
+        createdAt: Date.UTC(2099, 0, 1, 0, 0, 0),
+      }),
+      {
+        now: Date.UTC(2099, 0, 1, 0, 1, 0),
+        resumeToken: 'resume-45',
+      },
+    )
 
     expect(restored?.orderId).toBe(45)
     expect(restored?.intentId).toBe('')

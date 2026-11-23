@@ -4,7 +4,7 @@ import type { IconDefinition, IconVariants as Variants } from '../types'
 
 const LINE_VARIANTS: Variants = {
   visible: { pathLength: 1, opacity: 1 },
-  hidden: { pathLength: 0, opacity: 0 }
+  hidden: { pathLength: 0, opacity: 0 },
 }
 
 const icon: IconDefinition = {
@@ -14,13 +14,13 @@ const icon: IconDefinition = {
     (i) => ({
       pathLength: 0,
       opacity: 0,
-      transition: { delay: i * 0.1, duration: 0.3 }
+      transition: { delay: i * 0.1, duration: 0.3 },
     }),
     (i) => ({
       pathLength: 1,
       opacity: 1,
-      transition: { delay: i * 0.1, duration: 0.3 }
-    })
+      transition: { delay: i * 0.1, duration: 0.3 },
+    }),
   ],
   render: (node) =>
     node('g', {}, [
@@ -31,9 +31,9 @@ const icon: IconDefinition = {
           custom: 1,
           d: 'M13 17V9',
           initial: 'visible',
-          variants: LINE_VARIANTS
+          variants: LINE_VARIANTS,
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -42,16 +42,16 @@ const icon: IconDefinition = {
           custom: 2,
           d: 'M18 17V5',
           initial: 'visible',
-          variants: LINE_VARIANTS
+          variants: LINE_VARIANTS,
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
         {
-          d: 'M3 3v16a2 2 0 0 0 2 2h16'
+          d: 'M3 3v16a2 2 0 0 0 2 2h16',
         },
-        []
+        [],
       ),
       node(
         'path',
@@ -60,11 +60,11 @@ const icon: IconDefinition = {
           custom: 0,
           d: 'M8 17v-3',
           initial: 'visible',
-          variants: LINE_VARIANTS
+          variants: LINE_VARIANTS,
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

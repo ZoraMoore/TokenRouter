@@ -16,7 +16,7 @@ export type IconNodeProps = Record<string, unknown> &
 export type RenderIconNode = (
   tag: IconTag,
   props: IconNodeProps,
-  children?: VNodeChild[] | (() => VNodeChild[])
+  children?: VNodeChild[] | (() => VNodeChild[]),
 ) => VNode
 
 interface IconArtwork<Result extends VNodeChild = VNodeChild> {

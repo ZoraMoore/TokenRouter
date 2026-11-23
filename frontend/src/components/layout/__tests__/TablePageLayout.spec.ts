@@ -16,13 +16,15 @@ describe('TablePageLayout responsive table scrolling', () => {
     const wrapper = mount(TablePageLayout, {
       slots: {
         table: '<div data-test="table-content">table</div>',
-        pagination: '<div data-test="pagination-content">pagination</div>'
-      }
+        pagination: '<div data-test="pagination-content">pagination</div>',
+      },
     })
 
     const tableFrame = wrapper.get('.table-scroll-container')
     expect(tableFrame.get('[data-test="table-content"]').exists()).toBe(true)
-    expect(tableFrame.get('.table-pagination-footer [data-test="pagination-content"]').exists()).toBe(true)
+    expect(
+      tableFrame.get('.table-pagination-footer [data-test="pagination-content"]').exists(),
+    ).toBe(true)
     // 表格页脚的分页控件与全站 36px 基线一致。
     expect(componentSource).not.toContain('--pagination-control-height')
     expect(componentSource).toContain('table-pagination-footer')
@@ -68,25 +70,25 @@ describe('TablePageLayout responsive table scrolling', () => {
   it('does not disable the table horizontal scroll container in mobile mode', () => {
     // 单元测试环境不会编译 scoped Tailwind 样式，因此直接校验组件源码中的覆盖规则。
     const tableWrapperBlocks = Array.from(
-      componentSource.matchAll(/([^{}]*:deep\(\.table-wrapper\)[^{}]*)\{([^{}]*)\}/g)
+      componentSource.matchAll(/([^{}]*:deep\(\.table-wrapper\)[^{}]*)\{([^{}]*)\}/g),
     )
 
     expect(tableWrapperBlocks.length).toBeGreaterThan(0)
 
     const baseBlock = tableWrapperBlocks.find(([selector]) => !selector.includes('.mobile-mode'))
-    const mobileBlocks = tableWrapperBlocks.filter(([selector]) => selector.includes('.mobile-mode'))
+    const mobileBlocks = tableWrapperBlocks.filter(([selector]) =>
+      selector.includes('.mobile-mode'),
+    )
 
     expect(baseBlock?.[2]).toContain('overflow-x-auto')
-    expect(mobileBlocks.every(([, , declarations]) => !declarations.includes('overflow-visible'))).toBe(
-      true
-    )
+    expect(
+      mobileBlocks.every(([, , declarations]) => !declarations.includes('overflow-visible')),
+    ).toBe(true)
   })
 
   it('allows vertical scrolling to chain from tables to their outer page', () => {
     // 表格仍禁止横向边界回弹，但纵向到达边界后必须允许页面继续滚动。
-    const overscrollRule = globalStyleSource.match(
-      /table,\s*[\s\S]*?:has\(table\)\s*\{([^}]+)\}/
-    )
+    const overscrollRule = globalStyleSource.match(/table,\s*[\s\S]*?:has\(table\)\s*\{([^}]+)\}/)
 
     expect(overscrollRule).not.toBeNull()
     expect(overscrollRule?.[1]).toContain('overscroll-behavior-x: none;')

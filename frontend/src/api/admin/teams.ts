@@ -28,24 +28,35 @@ const teamsAPI = {
     return data
   },
   async usage(id: number, query: TeamUsageQuery = {}): Promise<TeamUsageSummary> {
-    const { data } = await apiClient.get<TeamUsageSummary>(`/admin/teams/${id}/usage`, { params: query })
+    const { data } = await apiClient.get<TeamUsageSummary>(`/admin/teams/${id}/usage`, {
+      params: query,
+    })
     return data
   },
-  async create(payload: { owner_user_id: number; name: string; member_limit: number }): Promise<TeamContext> {
+  async create(payload: {
+    owner_user_id: number
+    name: string
+    member_limit: number
+  }): Promise<TeamContext> {
     const { data } = await apiClient.post<TeamContext>('/admin/teams', payload)
     return data
   },
-  async update(id: number, payload: { name?: string; status?: 'active' | 'suspended'; member_limit?: number }): Promise<TeamContext> {
+  async update(
+    id: number,
+    payload: { name?: string; status?: 'active' | 'suspended'; member_limit?: number },
+  ): Promise<TeamContext> {
     const { data } = await apiClient.patch<TeamContext>(`/admin/teams/${id}`, payload)
     return data
   },
   async forceTransfer(id: number, targetUserID: number): Promise<TeamContext> {
-    const { data } = await apiClient.post<TeamContext>(`/admin/teams/${id}/force-transfer`, { target_user_id: targetUserID })
+    const { data } = await apiClient.post<TeamContext>(`/admin/teams/${id}/force-transfer`, {
+      target_user_id: targetUserID,
+    })
     return data
   },
   async dissolve(id: number): Promise<void> {
     await apiClient.delete(`/admin/teams/${id}`)
-  }
+  },
 }
 
 export default teamsAPI

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatUsageServiceTier, getUsageServiceTierLabel, normalizeUsageServiceTier } from '@/utils/usageServiceTier'
+import {
+  formatUsageServiceTier,
+  getUsageServiceTierLabel,
+  normalizeUsageServiceTier,
+} from '@/utils/usageServiceTier'
 
 describe('usageServiceTier utils', () => {
   it('normalizes fast/default aliases', () => {
@@ -26,12 +30,13 @@ describe('usageServiceTier utils', () => {
   })
 
   it('maps tiers to translated labels', () => {
-    const translate = (key: string) => ({
-      'usage.serviceTierPriority': 'Fast',
-      'usage.serviceTierUltrafast': 'Ultrafast',
-      'usage.serviceTierFlex': 'Flex',
-      'usage.serviceTierStandard': 'Standard',
-    })[key] ?? key
+    const translate = (key: string) =>
+      ({
+        'usage.serviceTierPriority': 'Fast',
+        'usage.serviceTierUltrafast': 'Ultrafast',
+        'usage.serviceTierFlex': 'Flex',
+        'usage.serviceTierStandard': 'Standard',
+      })[key] ?? key
 
     expect(getUsageServiceTierLabel('fast', translate)).toBe('Fast')
     expect(getUsageServiceTierLabel('ultrafast', translate)).toBe('Ultrafast')

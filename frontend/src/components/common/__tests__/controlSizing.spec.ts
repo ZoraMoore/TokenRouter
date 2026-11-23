@@ -9,11 +9,12 @@ import { describe, expect, it, vi } from 'vitest'
 import Pagination from '../Pagination.vue'
 
 vi.mock('vue-i18n', () => ({
-  useI18n: () => ({ t: (key: string) => key })
+  useI18n: () => ({ t: (key: string) => key }),
 }))
 
 const testDirectory = dirname(fileURLToPath(import.meta.url))
-const readSource = (relativePath: string) => readFileSync(resolve(testDirectory, relativePath), 'utf8')
+const readSource = (relativePath: string) =>
+  readFileSync(resolve(testDirectory, relativePath), 'utf8')
 
 const SelectStub = defineComponent({
   name: 'PaginationSelectStub',
@@ -21,14 +22,14 @@ const SelectStub = defineComponent({
   setup(props) {
     // Select 的 36px 来自 .input 的 min-h-9，stub 用 h-9 模拟该高度。
     return () => h('button', { class: 'select-trigger h-9' }, String(props.modelValue))
-  }
+  },
 })
 
 const IconStub = defineComponent({
   name: 'Icon',
   setup() {
     return () => h('span')
-  }
+  },
 })
 
 describe('36px control sizing', () => {
@@ -41,7 +42,9 @@ describe('36px control sizing', () => {
 
     expect(globalStyle).toContain('@apply rounded-control px-4 py-1.5 text-sm font-medium;')
     expect(globalStyle).toContain('@apply min-h-9;')
-    expect(globalStyle).toContain('@apply inline-flex h-9 w-9 items-center justify-center rounded-control p-0;')
+    expect(globalStyle).toContain(
+      '@apply inline-flex h-9 w-9 items-center justify-center rounded-control p-0;',
+    )
     expect(globalStyle).toContain('@apply w-full rounded-control px-4 py-1.5 text-sm;')
     expect(globalStyle).toContain('@apply flex h-9 items-center gap-3 rounded-control py-1.5;')
     // 三个下拉触发器在模板中组合 input input-trigger，共用 36px 基线。
@@ -64,14 +67,14 @@ describe('36px control sizing', () => {
       props: {
         total: 30,
         page: 2,
-        pageSize: 10
+        pageSize: 10,
       },
       global: {
         stubs: {
           Select: SelectStub,
-          Icon: IconStub
-        }
-      }
+          Icon: IconStub,
+        },
+      },
     })
 
     const buttons = wrapper.findAll('button')
@@ -88,11 +91,15 @@ describe('36px control sizing', () => {
     const backupSource = readSource('../../../views/admin/BackupView.vue')
     const providerListSource = readSource('../../payment/PaymentProviderList.vue')
     const adminOrdersSource = readSource('../../../views/admin/orders/AdminOrdersView.vue')
-    const adminPaymentPlansSource = readSource('../../../views/admin/orders/AdminPaymentPlansView.vue')
+    const adminPaymentPlansSource = readSource(
+      '../../../views/admin/orders/AdminPaymentPlansView.vue',
+    )
 
     expect(userUsageSource).toContain('<div class="card p-4">')
     expect(adminUsageSource).toContain('<div class="card p-4">')
-    expect(riskControlSource).toContain('class="grid grid-cols-1 items-start gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]"')
+    expect(riskControlSource).toContain(
+      'class="grid grid-cols-1 items-start gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]"',
+    )
     expect(riskControlSource).toContain(":class=\"apiKeyRowsExpanded ? 'overflow-visible' : ''\"")
     expect(settingsSource).toContain('class="btn btn-primary btn-sm h-9"')
     expect(settingsSource).toContain('class="btn btn-secondary btn-sm h-9 shrink-0"')

@@ -68,8 +68,8 @@ const props = withDefaults(
   {
     stats: null,
     loading: false,
-    error: null
-  }
+    error: null,
+  },
 )
 
 const { t } = useI18n()

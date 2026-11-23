@@ -21,18 +21,37 @@ describe('externalTooltipHandler', () => {
     document.body.appendChild(container)
     const rect = { left: 80, top: 160, width: 200, height: 200 }
     canvas.getBoundingClientRect = vi.fn(() => ({
-      ...rect, x: rect.left, y: rect.top,
-      right: rect.left + rect.width, bottom: rect.top + rect.height,
+      ...rect,
+      x: rect.left,
+      y: rect.top,
+      right: rect.left + rect.width,
+      bottom: rect.top + rect.height,
       toJSON: () => ({}),
     }))
     const chart = {
-      canvas, width: 200, height: 200,
-      setActiveElements: vi.fn(), update: vi.fn(),
+      canvas,
+      width: 200,
+      height: 200,
+      setActiveElements: vi.fn(),
+      update: vi.fn(),
       tooltip: { setActiveElements: vi.fn() },
     }
-    const tooltip = { opacity: 1, title: ['数据点'], body: [{ lines: ['value'] }], caretX: 90, caretY: 100 }
+    const tooltip = {
+      opacity: 1,
+      title: ['数据点'],
+      body: [{ lines: ['value'] }],
+      caretX: 90,
+      caretY: 100,
+    }
     externalTooltipHandler({ chart, tooltip } as any)
-    return { chart, tooltip, canvas, container, rect, element: document.getElementById('token-router-chart-tooltip')! }
+    return {
+      chart,
+      tooltip,
+      canvas,
+      container,
+      rect,
+      element: document.getElementById('token-router-chart-tooltip')!,
+    }
   }
 
   it('页面和嵌套容器滚动时按相同位移跟随图表，不贴住视口边缘', () => {
@@ -60,17 +79,23 @@ describe('externalTooltipHandler', () => {
 
   it('活跃点已清空时不被 Chart.js 尚未结束的淡出动画重新打开', () => {
     const { chart, tooltip, element } = showMovableTooltip()
-    externalTooltipHandler({ chart, tooltip: { ...tooltip, opacity: 1, getActiveElements: () => [] } } as any)
+    externalTooltipHandler({
+      chart,
+      tooltip: { ...tooltip, opacity: 1, getActiveElements: () => [] },
+    } as any)
     expect(element.getAttribute('aria-hidden')).toBe('true')
   })
 
-  it.each(['pointerdown', 'touchstart', 'touchmove', 'click'])('图表外 %s 关闭提示，图表内保持交互', (eventName) => {
-    const { canvas, container, element } = showMovableTooltip()
-    canvas.dispatchEvent(new Event(eventName, { bubbles: true }))
-    expect(element.getAttribute('aria-hidden')).toBe('false')
-    container.dispatchEvent(new Event(eventName, { bubbles: true }))
-    expect(element.getAttribute('aria-hidden')).toBe('true')
-  })
+  it.each(['pointerdown', 'touchstart', 'touchmove', 'click'])(
+    '图表外 %s 关闭提示，图表内保持交互',
+    (eventName) => {
+      const { canvas, container, element } = showMovableTooltip()
+      canvas.dispatchEvent(new Event(eventName, { bubbles: true }))
+      expect(element.getAttribute('aria-hidden')).toBe('false')
+      container.dispatchEvent(new Event(eventName, { bubbles: true }))
+      expect(element.getAttribute('aria-hidden')).toBe('true')
+    },
+  )
 
   it('图表切换后只跟随最新图表，旧图表隐藏事件不关闭当前提示', () => {
     const first = showMovableTooltip()

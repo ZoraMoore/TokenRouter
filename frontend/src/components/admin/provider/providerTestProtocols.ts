@@ -22,10 +22,14 @@ const CN_PLATFORMS = new Set(['kimi', 'zhipu', 'deepseek'])
 const CN_PROTOCOLS: Array<{ id: ProtocolID; value: ProviderTestProtocol }> = [
   { id: 'openai_chat_completions', value: 'chat_completions' },
   { id: 'anthropic_messages', value: 'anthropic' },
-  { id: 'openai_responses', value: 'responses' }
+  { id: 'openai_responses', value: 'responses' },
 ]
 
-function option(value: ProviderTestProtocolOption['value'], label: string, path: string): ProviderTestProtocolOption {
+function option(
+  value: ProviderTestProtocolOption['value'],
+  label: string,
+  path: string,
+): ProviderTestProtocolOption {
   return { value, label, path }
 }
 
@@ -59,7 +63,9 @@ function legacyCNProtocols(provider: Provider): ProviderTestProtocol[] {
   const legacy = provider.credentials?.api_protocol
   const nativeResponses = provider.platform !== 'zhipu'
   if (legacy === 'adaptive') {
-    return nativeResponses ? ['chat_completions', 'anthropic', 'responses'] : ['chat_completions', 'anthropic']
+    return nativeResponses
+      ? ['chat_completions', 'anthropic', 'responses']
+      : ['chat_completions', 'anthropic']
   }
   if (legacy === 'anthropic') return ['anthropic']
   if (legacy === 'responses' && nativeResponses) return ['responses']
@@ -84,7 +90,10 @@ export function providerTestProtocolPlan(provider: Provider | null): ProviderTes
     const values = enabled
       ? CN_PROTOCOLS.filter((item) => enabled.includes(item.id)).map((item) => item.value)
       : legacyCNProtocols(provider)
-    return { options: values.map((value) => cnOption(value, platform)), selectable: values.length > 1 }
+    return {
+      options: values.map((value) => cnOption(value, platform)),
+      selectable: values.length > 1,
+    }
   }
 
   // 其他平台只有一个测试端点，仅用于展示。
@@ -96,17 +105,29 @@ export function providerTestProtocolPlan(provider: Provider | null): ProviderTes
     case 'grok':
       return { options: [option('native', 'Responses', '/v1/responses')], selectable: false }
     case 'qoder':
-      return { options: [option('native', 'Chat Completions', '/v1/chat/completions')], selectable: false }
+      return {
+        options: [option('native', 'Chat Completions', '/v1/chat/completions')],
+        selectable: false,
+      }
     case 'antigravity':
-      return { options: [option('native', 'GenerateContent', ':streamGenerateContent')], selectable: false }
+      return {
+        options: [option('native', 'GenerateContent', ':streamGenerateContent')],
+        selectable: false,
+      }
     case 'gemini':
-      return { options: [option('native', 'GenerateContent', ':streamGenerateContent')], selectable: false }
+      return {
+        options: [option('native', 'GenerateContent', ':streamGenerateContent')],
+        selectable: false,
+      }
     default:
       return { options: [], selectable: false }
   }
 }
 
 /** 打开弹窗时的默认协议：OpenAI API Key 未启用 Responses 时优先 Chat，其余取第一个端点。 */
-export function defaultProviderTestProtocol(_provider: Provider | null, plan: ProviderTestProtocolPlan) {
+export function defaultProviderTestProtocol(
+  _provider: Provider | null,
+  plan: ProviderTestProtocolPlan,
+) {
   return plan.options[0]?.value ?? 'native'
 }

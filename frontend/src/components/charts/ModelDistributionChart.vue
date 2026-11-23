@@ -2,16 +2,14 @@
   <div class="card p-4">
     <div class="mb-4 flex items-center justify-between gap-3">
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-        {{ !enableRankingView || activeView === 'model_distribution'
-          ? t('admin.dashboard.modelDistribution')
-          : t('admin.dashboard.spendingRankingTitle') }}
+        {{
+          !enableRankingView || activeView === 'model_distribution'
+            ? t('admin.dashboard.modelDistribution')
+            : t('admin.dashboard.spendingRankingTitle')
+        }}
       </h3>
       <div class="flex flex-wrap items-center justify-end gap-2">
-        <div
-          v-segmented
-          v-if="showSourceToggle"
-          class="segmented"
-        >
+        <div v-segmented v-if="showSourceToggle" class="segmented">
           <button
             type="button"
             class="segmented-item px-2.5 py-1 text-xs"
@@ -37,11 +35,7 @@
             {{ t('usage.mapping') }}
           </button>
         </div>
-        <div
-          v-segmented
-          v-if="showMetricToggle"
-          class="segmented"
-        >
+        <div v-segmented v-if="showMetricToggle" class="segmented">
           <button
             type="button"
             class="segmented-item px-2.5 py-1 text-xs"
@@ -96,21 +90,32 @@
               <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
-              <th v-if="showProviderCost" class="pb-2 text-right">{{ t('admin.dashboard.providerCost') }}</th>
-              <th v-if="showStandardCost" class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
+              <th v-if="showProviderCost" class="pb-2 text-right">{{
+                t('admin.dashboard.providerCost')
+              }}</th>
+              <th v-if="showStandardCost" class="pb-2 text-right">{{
+                t('admin.dashboard.standard')
+              }}</th>
             </tr>
           </thead>
           <tbody>
             <template v-for="model in displayModelStats" :key="model.model">
-              <tr data-icon-trigger
+              <tr
+                data-icon-trigger
                 class="group/breakdown border-t border-gray-100 transition-colors dark:border-dark-600"
-                :class="enableBreakdown ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
+                :class="
+                  enableBreakdown ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''
+                "
                 @click="enableBreakdown && toggleBreakdown('model', model.model)"
               >
                 <!-- 模型名称随可展开行的悬停着色，箭头继承文字颜色。 -->
                 <td
                   class="max-w-[100px] truncate py-1.5 font-medium text-gray-900 dark:text-white"
-                  :class="enableBreakdown ? 'group-hover/breakdown:text-primary-600 dark:group-hover/breakdown:text-primary-500' : ''"
+                  :class="
+                    enableBreakdown
+                      ? 'group-hover/breakdown:text-primary-600 dark:group-hover/breakdown:text-primary-500'
+                      : ''
+                  "
                   :title="model.model"
                 >
                   <span class="inline-flex items-center gap-1">
@@ -134,21 +139,30 @@
                 <td class="py-1.5 text-right text-green-600 dark:text-green-400">
                   {{ balanceUnitSymbol }}{{ formatCost(model.actual_cost) }}
                 </td>
-                <td v-if="showProviderCost" class="py-1.5 text-right text-orange-500 dark:text-orange-400">
+                <td
+                  v-if="showProviderCost"
+                  class="py-1.5 text-right text-orange-500 dark:text-orange-400"
+                >
                   {{ usdUnitSymbol }}{{ formatCost(model.provider_cost) }}
                 </td>
-                <td v-if="showStandardCost" class="py-1.5 text-right text-gray-400 dark:text-gray-500">
+                <td
+                  v-if="showStandardCost"
+                  class="py-1.5 text-right text-gray-400 dark:text-gray-500"
+                >
                   {{ usdUnitSymbol }}{{ formatCost(model.cost) }}
                 </td>
               </tr>
-              <ExpandableTableRow :open="expandedKey === `model-${model.model}`" :colspan="distributionColspan">
-                  <UserBreakdownSubTable
-                    :items="breakdownItems"
-                    :loading="breakdownLoading"
-                    :show-provider-cost="showProviderCost"
-                    :show-standard-cost="showStandardCost"
-                  />
-                </ExpandableTableRow>
+              <ExpandableTableRow
+                :open="expandedKey === `model-${model.model}`"
+                :colspan="distributionColspan"
+              >
+                <UserBreakdownSubTable
+                  :items="breakdownItems"
+                  :loading="breakdownLoading"
+                  :show-provider-cost="showProviderCost"
+                  :show-standard-cost="showStandardCost"
+                />
+              </ExpandableTableRow>
             </template>
           </tbody>
         </table>
@@ -169,7 +183,10 @@
       {{ t('admin.dashboard.failedToLoad') }}
     </div>
     <!-- 两个视图保持相同的桌面端顶部对齐规则。 -->
-    <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6">
+    <div
+      v-else-if="rankingDisplayItems.length > 0 && rankingChartData"
+      class="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6"
+    >
       <div class="h-48 w-48 shrink-0">
         <Doughnut :data="rankingChartData" :options="rankingDoughnutOptions" />
       </div>
@@ -188,9 +205,11 @@
               v-for="(item, index) in rankingDisplayItems"
               :key="item.isOther ? 'others' : `${item.user_id}-${index}`"
               class="border-t border-gray-100 transition-colors dark:border-dark-600"
-              :class="item.isOther
-                ? 'bg-gray-50/70 dark:bg-dark-700/20'
-                : 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40'"
+              :class="
+                item.isOther
+                  ? 'bg-gray-50/70 dark:bg-dark-700/20'
+                  : 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40'
+              "
               @click="item.isOther ? undefined : emit('ranking-click', item)"
             >
               <td class="py-1.5">
@@ -257,47 +276,50 @@ const { balanceUnitSymbol, usdUnitSymbol } = useBalanceDisplay()
 type DistributionMetric = 'tokens' | 'actual_cost'
 type ModelSource = 'requested' | 'upstream' | 'mapping'
 type RankingDisplayItem = UserSpendingRankingItem & { isOther?: boolean }
-const props = withDefaults(defineProps<{
-  modelStats: ModelStat[]
-  upstreamModelStats?: ModelStat[]
-  mappingModelStats?: ModelStat[]
-  source?: ModelSource
-  enableRankingView?: boolean
-  rankingItems?: UserSpendingRankingItem[]
-  rankingTotalActualCost?: number
-  rankingTotalRequests?: number
-  rankingTotalTokens?: number
-  loading?: boolean
-  metric?: DistributionMetric
-  showSourceToggle?: boolean
-  showMetricToggle?: boolean
-  enableBreakdown?: boolean
-  showProviderCost?: boolean
-  showStandardCost?: boolean
-  rankingLoading?: boolean
-  rankingError?: boolean
-  startDate?: string
-  endDate?: string
-  filters?: Record<string, any>
-}>(), {
-  upstreamModelStats: () => [],
-  mappingModelStats: () => [],
-  source: 'requested',
-  enableRankingView: false,
-  rankingItems: () => [],
-  rankingTotalActualCost: 0,
-  rankingTotalRequests: 0,
-  rankingTotalTokens: 0,
-  loading: false,
-  metric: 'tokens',
-  showSourceToggle: false,
-  showMetricToggle: false,
-  enableBreakdown: true,
-  showProviderCost: true,
-  showStandardCost: true,
-  rankingLoading: false,
-  rankingError: false
-})
+const props = withDefaults(
+  defineProps<{
+    modelStats: ModelStat[]
+    upstreamModelStats?: ModelStat[]
+    mappingModelStats?: ModelStat[]
+    source?: ModelSource
+    enableRankingView?: boolean
+    rankingItems?: UserSpendingRankingItem[]
+    rankingTotalActualCost?: number
+    rankingTotalRequests?: number
+    rankingTotalTokens?: number
+    loading?: boolean
+    metric?: DistributionMetric
+    showSourceToggle?: boolean
+    showMetricToggle?: boolean
+    enableBreakdown?: boolean
+    showProviderCost?: boolean
+    showStandardCost?: boolean
+    rankingLoading?: boolean
+    rankingError?: boolean
+    startDate?: string
+    endDate?: string
+    filters?: Record<string, any>
+  }>(),
+  {
+    upstreamModelStats: () => [],
+    mappingModelStats: () => [],
+    source: 'requested',
+    enableRankingView: false,
+    rankingItems: () => [],
+    rankingTotalActualCost: 0,
+    rankingTotalRequests: 0,
+    rankingTotalTokens: 0,
+    loading: false,
+    metric: 'tokens',
+    showSourceToggle: false,
+    showMetricToggle: false,
+    enableBreakdown: true,
+    showProviderCost: true,
+    showStandardCost: true,
+    rankingLoading: false,
+    rankingError: false,
+  },
+)
 
 const expandedKey = ref<string | null>(null)
 const breakdownItems = ref<UserBreakdownItem[]>([])
@@ -337,26 +359,33 @@ const emit = defineEmits<{
 const enableRankingView = computed(() => props.enableRankingView)
 const showProviderCost = computed(() => props.showProviderCost)
 const showStandardCost = computed(() => props.showStandardCost)
-const distributionColspan = computed(() => 4 + (showProviderCost.value ? 1 : 0) + (showStandardCost.value ? 1 : 0))
+const distributionColspan = computed(
+  () => 4 + (showProviderCost.value ? 1 : 0) + (showStandardCost.value ? 1 : 0),
+)
 const activeView = ref<'model_distribution' | 'spending_ranking'>('model_distribution')
 
 const chartColors = CHART_PALETTE
 
 const displayModelStats = computed(() => {
-  const sourceStats = props.source === 'upstream'
-    ? props.upstreamModelStats
-    : props.source === 'mapping'
-      ? props.mappingModelStats
-      : props.modelStats
+  const sourceStats =
+    props.source === 'upstream'
+      ? props.upstreamModelStats
+      : props.source === 'mapping'
+        ? props.mappingModelStats
+        : props.modelStats
   if (!sourceStats?.length) return []
 
   const metricKey = props.metric === 'actual_cost' ? 'actual_cost' : 'total_tokens'
-  return [...sourceStats].sort((a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]))
+  return [...sourceStats].sort(
+    (a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]),
+  )
 })
 
 // 圆环扇区与 tooltip 共用原始指标值，保证扇区大小与占比一致。
 const chartValues = computed(() =>
-  displayModelStats.value.map((m) => toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens))
+  displayModelStats.value.map((m) =>
+    toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens),
+  ),
 )
 
 const chartData = computed(() => {
@@ -368,9 +397,9 @@ const chartData = computed(() => {
       {
         data: chartValues.value,
         backgroundColor: chartColors.slice(0, displayModelStats.value.length),
-        borderWidth: 0
-      }
-    ]
+        borderWidth: 0,
+      },
+    ],
   }
 })
 
@@ -385,7 +414,9 @@ const rankingValues = computed(() => {
 const rankingChartData = computed(() => {
   if (!props.rankingItems?.length) return null
 
-  const labels = props.rankingItems.map((item, index) => `#${index + 1} ${getRankingUserLabel(item)}`)
+  const labels = props.rankingItems.map(
+    (item, index) => `#${index + 1} ${getRankingUserLabel(item)}`,
+  )
   const backgroundColor: string[] = [...chartColors.slice(0, props.rankingItems.length)]
 
   if (otherRankingItem.value) {
@@ -399,18 +430,27 @@ const rankingChartData = computed(() => {
       {
         data: rankingValues.value,
         backgroundColor,
-        borderWidth: 0
-      }
-    ]
+        borderWidth: 0,
+      },
+    ],
   }
 })
 
 const otherRankingItem = computed<RankingDisplayItem | null>(() => {
   if (!props.rankingItems?.length) return null
 
-  const rankedActualCost = props.rankingItems.reduce((sum, item) => sum + toFiniteNumber(item.actual_cost), 0)
-  const rankedRequests = props.rankingItems.reduce((sum, item) => sum + toFiniteNumber(item.requests), 0)
-  const rankedTokens = props.rankingItems.reduce((sum, item) => sum + toFiniteNumber(item.tokens), 0)
+  const rankedActualCost = props.rankingItems.reduce(
+    (sum, item) => sum + toFiniteNumber(item.actual_cost),
+    0,
+  )
+  const rankedRequests = props.rankingItems.reduce(
+    (sum, item) => sum + toFiniteNumber(item.requests),
+    0,
+  )
+  const rankedTokens = props.rankingItems.reduce(
+    (sum, item) => sum + toFiniteNumber(item.tokens),
+    0,
+  )
 
   const otherActualCost = Math.max((props.rankingTotalActualCost || 0) - rankedActualCost, 0)
   const otherRequests = Math.max((props.rankingTotalRequests || 0) - rankedRequests, 0)
@@ -425,7 +465,7 @@ const otherRankingItem = computed<RankingDisplayItem | null>(() => {
     actual_cost: otherActualCost,
     requests: otherRequests,
     tokens: otherTokens,
-    isOther: true
+    isOther: true,
   }
 })
 
@@ -441,7 +481,7 @@ const doughnutOptions = computed(() => ({
   maintainAspectRatio: false,
   plugins: {
     legend: {
-      display: false
+      display: false,
     },
     tooltip: {
       enabled: false,
@@ -451,14 +491,15 @@ const doughnutOptions = computed(() => ({
           const value = chartValues.value[context.dataIndex] ?? 0
           const total = chartValues.value.reduce((a: number, b: number) => a + b, 0)
           const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-          const formattedValue = props.metric === 'actual_cost'
-            ? `${balanceUnitSymbol.value}${formatCost(value)}`
-            : formatTokens(value)
+          const formattedValue =
+            props.metric === 'actual_cost'
+              ? `${balanceUnitSymbol.value}${formatCost(value)}`
+              : formatTokens(value)
           return `${context.label}: ${formattedValue} (${percentage}%)`
-        }
-      }
-    }
-  }
+        },
+      },
+    },
+  },
 }))
 
 const rankingDoughnutOptions = computed(() => ({
@@ -466,7 +507,7 @@ const rankingDoughnutOptions = computed(() => ({
   maintainAspectRatio: false,
   plugins: {
     legend: {
-      display: false
+      display: false,
     },
     tooltip: {
       enabled: false,
@@ -477,10 +518,10 @@ const rankingDoughnutOptions = computed(() => ({
           const total = rankingValues.value.reduce((a: number, b: number) => a + b, 0)
           const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
           return `${context.label}: ${balanceUnitSymbol.value}${formatCost(value)} (${percentage}%)`
-        }
-      }
-    }
-  }
+        },
+      },
+    },
+  },
 }))
 
 const formatNumber = (value: number): string => {

@@ -22,7 +22,7 @@
                     ? 'from-purple-500 to-purple-600'
                     : isGrok
                       ? 'from-zinc-700 to-zinc-900'
-                      : 'from-orange-500 to-orange-600'
+                      : 'from-orange-500 to-orange-600',
             ]"
           >
             <Icon name="sparkles" size="md" class="text-white" />
@@ -78,7 +78,10 @@
       </fieldset>
 
       <!-- Gemini OAuth Type Display (read-only) -->
-      <div v-if="isGemini" class="rounded-surface border border-gray-200 bg-gray-50 p-4 dark:border-dark-600 dark:bg-dark-800">
+      <div
+        v-if="isGemini"
+        class="rounded-surface border border-gray-200 bg-gray-50 p-4 dark:border-dark-600 dark:bg-dark-800"
+      >
         <div class="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
           {{ t('admin.providers.oauth.gemini.oauthTypeLabel') }}
         </div>
@@ -90,7 +93,7 @@
                 ? 'bg-purple-500 text-white'
                 : geminiOAuthType === 'code_assist'
                   ? 'bg-blue-500 text-white'
-                  : 'bg-amber-500 text-white'
+                  : 'bg-amber-500 text-white',
             ]"
           >
             <Icon v-if="geminiOAuthType === 'google_one'" name="user" size="sm" />
@@ -135,7 +138,17 @@
         :show-email-password-option="false"
         :allow-multiple="false"
         :method-label="t('admin.providers.inputMethod')"
-        :platform="isOpenAI ? 'openai' : isGemini ? 'gemini' : isAntigravity ? 'antigravity' : isGrok ? 'grok' : 'anthropic'"
+        :platform="
+          isOpenAI
+            ? 'openai'
+            : isGemini
+              ? 'gemini'
+              : isAntigravity
+                ? 'antigravity'
+                : isGrok
+                  ? 'grok'
+                  : 'anthropic'
+        "
         :show-project-id="isGemini && geminiOAuthType === 'code_assist'"
         :initial-input-method="grokInitialInputMethod"
         @generate-url="handleGenerateUrl"
@@ -143,7 +156,6 @@
         @validate-refresh-token="handleValidateRefreshToken"
         @import-sso="handleGrokImportSSO"
       />
-
     </div>
 
     <template #footer>
@@ -184,7 +196,7 @@ import { adminAPI } from '@/api/admin'
 import {
   useProviderOAuth,
   type AddMethod,
-  type AuthInputMethod
+  type AuthInputMethod,
 } from '@/composables/useProviderOAuth'
 import { useOpenAIOAuth } from '@/composables/useOpenAIOAuth'
 import { useGeminiOAuth } from '@/composables/useGeminiOAuth'
@@ -334,7 +346,7 @@ watch(
     } else {
       resetState()
     }
-  }
+  },
 )
 
 // Methods
@@ -361,8 +373,14 @@ const handleGenerateUrl = async () => {
   } else if (isGemini.value) {
     const creds = (props.provider.credentials || {}) as Record<string, unknown>
     const tierId = typeof creds.tier_id === 'string' ? creds.tier_id : undefined
-    const projectId = geminiOAuthType.value === 'code_assist' ? oauthFlowRef.value?.projectId : undefined
-    await geminiOAuth.generateAuthUrl(props.provider.proxy_id, projectId, geminiOAuthType.value, tierId)
+    const projectId =
+      geminiOAuthType.value === 'code_assist' ? oauthFlowRef.value?.projectId : undefined
+    await geminiOAuth.generateAuthUrl(
+      props.provider.proxy_id,
+      projectId,
+      geminiOAuthType.value,
+      tierId,
+    )
   } else if (isAntigravity.value) {
     await antigravityOAuth.generateAuthUrl(props.provider.proxy_id)
   } else if (isGrok.value) {
@@ -395,7 +413,7 @@ const handleExchangeCode = async () => {
       sessionId,
       stateToUse,
       props.provider.proxy_id,
-      props.provider.tls_fingerprint_router_id
+      props.provider.tls_fingerprint_router_id,
     )
     if (!tokenInfo) return
 
@@ -407,14 +425,15 @@ const handleExchangeCode = async () => {
       const updatedProvider = await adminAPI.providers.applyOAuthCredentials(props.provider.id, {
         type: 'oauth',
         credentials,
-        extra
+        extra,
       })
 
       appStore.showSuccess(t('admin.providers.reAuthorizedSuccess'))
       emit('reauthorized', updatedProvider)
       handleClose()
     } catch (error: any) {
-      oauthClient.error.value = error.response?.data?.detail || t('admin.providers.oauth.authFailed')
+      oauthClient.error.value =
+        error.response?.data?.detail || t('admin.providers.oauth.authFailed')
       appStore.showError(oauthClient.error.value)
     }
   } else if (isGemini.value) {
@@ -431,7 +450,10 @@ const handleExchangeCode = async () => {
       state: stateToUse,
       proxyId: props.provider.proxy_id,
       oauthType: geminiOAuthType.value,
-      tierId: typeof (props.provider.credentials as any)?.tier_id === 'string' ? ((props.provider.credentials as any).tier_id as string) : undefined
+      tierId:
+        typeof (props.provider.credentials as any)?.tier_id === 'string'
+          ? ((props.provider.credentials as any).tier_id as string)
+          : undefined,
     })
     if (!tokenInfo) return
 
@@ -440,14 +462,15 @@ const handleExchangeCode = async () => {
     try {
       await adminAPI.providers.update(props.provider.id, {
         type: 'oauth',
-        credentials
+        credentials,
       })
       const updatedProvider = await adminAPI.providers.clearError(props.provider.id)
       appStore.showSuccess(t('admin.providers.reAuthorizedSuccess'))
       emit('reauthorized', updatedProvider)
       handleClose()
     } catch (error: any) {
-      geminiOAuth.error.value = error.response?.data?.detail || t('admin.providers.oauth.authFailed')
+      geminiOAuth.error.value =
+        error.response?.data?.detail || t('admin.providers.oauth.authFailed')
       appStore.showError(geminiOAuth.error.value)
     }
   } else if (isAntigravity.value) {
@@ -463,7 +486,7 @@ const handleExchangeCode = async () => {
       code: authCode.trim(),
       sessionId,
       state: stateToUse,
-      proxyId: props.provider.proxy_id
+      proxyId: props.provider.proxy_id,
     })
     if (!tokenInfo) return
 
@@ -472,14 +495,15 @@ const handleExchangeCode = async () => {
     try {
       await adminAPI.providers.update(props.provider.id, {
         type: 'oauth',
-        credentials
+        credentials,
       })
       const updatedProvider = await adminAPI.providers.clearError(props.provider.id)
       appStore.showSuccess(t('admin.providers.reAuthorizedSuccess'))
       emit('reauthorized', updatedProvider)
       handleClose()
     } catch (error: any) {
-      antigravityOAuth.error.value = error.response?.data?.detail || t('admin.providers.oauth.authFailed')
+      antigravityOAuth.error.value =
+        error.response?.data?.detail || t('admin.providers.oauth.authFailed')
       appStore.showError(antigravityOAuth.error.value)
     }
   } else if (isGrok.value) {
@@ -494,7 +518,7 @@ const handleExchangeCode = async () => {
       code: authCode.trim(),
       sessionId,
       state: stateToUse,
-      proxyId: props.provider.proxy_id
+      proxyId: props.provider.proxy_id,
     })
     if (!tokenInfo) return
 
@@ -505,7 +529,7 @@ const handleExchangeCode = async () => {
       const updatedProvider = await adminAPI.providers.applyOAuthCredentials(props.provider.id, {
         type: 'oauth',
         credentials,
-        extra
+        extra,
       })
 
       appStore.showSuccess(t('admin.providers.reAuthorizedSuccess'))
@@ -533,7 +557,7 @@ const handleExchangeCode = async () => {
       const tokenInfo = await adminAPI.providers.exchangeCode(endpoint, {
         session_id: sessionId,
         code: authCode.trim(),
-        ...proxyConfig
+        ...proxyConfig,
       })
 
       const extra = claudeOAuth.buildExtraInfo(tokenInfo)
@@ -542,7 +566,7 @@ const handleExchangeCode = async () => {
       await adminAPI.providers.update(props.provider.id, {
         type: addMethod.value, // Update type based on selected method
         credentials: tokenInfo,
-        extra
+        extra,
       })
 
       // Clear error status after successful re-authorization
@@ -552,7 +576,8 @@ const handleExchangeCode = async () => {
       emit('reauthorized', updatedProvider)
       handleClose()
     } catch (error: any) {
-      claudeOAuth.error.value = error.response?.data?.detail || t('admin.providers.oauth.authFailed')
+      claudeOAuth.error.value =
+        error.response?.data?.detail || t('admin.providers.oauth.authFailed')
       appStore.showError(claudeOAuth.error.value)
     } finally {
       claudeOAuth.loading.value = false
@@ -576,7 +601,7 @@ const handleCookieAuth = async (sessionKey: string) => {
     const tokenInfo = await adminAPI.providers.exchangeCode(endpoint, {
       session_id: '',
       code: sessionKey.trim(),
-      ...proxyConfig
+      ...proxyConfig,
     })
 
     const extra = claudeOAuth.buildExtraInfo(tokenInfo)
@@ -585,7 +610,7 @@ const handleCookieAuth = async (sessionKey: string) => {
     await adminAPI.providers.update(props.provider.id, {
       type: addMethod.value, // Update type based on selected method
       credentials: tokenInfo,
-      extra
+      extra,
     })
 
     // Clear error status after successful re-authorization
@@ -615,7 +640,7 @@ const applyGrokReauthTokenInfo = async (tokenInfo: {
   const updatedProvider = await adminAPI.providers.applyOAuthCredentials(props.provider.id, {
     type: 'oauth',
     credentials,
-    extra
+    extra,
   })
   appStore.showSuccess(t('admin.providers.reAuthorizedSuccess'))
   emit('reauthorized', updatedProvider)
@@ -640,13 +665,16 @@ const handleValidateRefreshToken = async (refreshTokenInput: string) => {
     openaiOAuth.loading.value = true
     openaiOAuth.error.value = ''
     try {
-      const tokenInfo = await openaiOAuth.validateRefreshToken(refreshToken, props.provider.proxy_id)
+      const tokenInfo = await openaiOAuth.validateRefreshToken(
+        refreshToken,
+        props.provider.proxy_id,
+      )
       if (!tokenInfo) return
 
       const updatedProvider = await adminAPI.providers.applyOAuthCredentials(props.provider.id, {
         type: 'oauth',
         credentials: openaiOAuth.buildCredentials(tokenInfo),
-        extra: openaiOAuth.buildExtraInfo(tokenInfo)
+        extra: openaiOAuth.buildExtraInfo(tokenInfo),
       })
       appStore.showSuccess(t('admin.providers.reAuthorizedSuccess'))
       emit('reauthorized', updatedProvider)
@@ -668,12 +696,15 @@ const handleValidateRefreshToken = async (refreshTokenInput: string) => {
   antigravityOAuth.loading.value = true
   antigravityOAuth.error.value = ''
   try {
-    const tokenInfo = await antigravityOAuth.validateRefreshToken(refreshToken, props.provider.proxy_id)
+    const tokenInfo = await antigravityOAuth.validateRefreshToken(
+      refreshToken,
+      props.provider.proxy_id,
+    )
     if (!tokenInfo) return
 
     const updatedProvider = await adminAPI.providers.applyOAuthCredentials(props.provider.id, {
       type: 'oauth',
-      credentials: antigravityOAuth.buildCredentials(tokenInfo, refreshToken)
+      credentials: antigravityOAuth.buildCredentials(tokenInfo, refreshToken),
     })
     appStore.showSuccess(t('admin.providers.reAuthorizedSuccess'))
     emit('reauthorized', updatedProvider)

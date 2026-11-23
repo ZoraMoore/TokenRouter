@@ -5,17 +5,17 @@ import DingTalkOAuthSection from '@/components/auth/DingTalkOAuthSection.vue'
 import OidcOAuthSection from '@/components/auth/OidcOAuthSection.vue'
 
 const routeState = vi.hoisted(() => ({
-  query: {} as Record<string, unknown>
+  query: {} as Record<string, unknown>,
 }))
 
 vi.mock('vue-router', () => ({
-  useRoute: () => routeState
+  useRoute: () => routeState,
 }))
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => key
-  })
+    t: (key: string) => key,
+  }),
 }))
 
 describe('OAuth login sections', () => {
@@ -27,7 +27,7 @@ describe('OAuth login sections', () => {
   it.each([
     ['linuxdo', LinuxDoOAuthSection],
     ['dingtalk', DingTalkOAuthSection],
-    ['oidc', OidcOAuthSection]
+    ['oidc', OidcOAuthSection],
   ] as const)('emits a %s start request from the original button', async (provider, component) => {
     const originalHref = window.location.href
     const wrapper = mount(component, { props: { affCode: 'AFF456' } })
@@ -36,7 +36,7 @@ describe('OAuth login sections', () => {
 
     expect(wrapper.emitted('start')?.[0]?.[0]).toEqual({
       provider,
-      params: { redirect: '/billing?plan=pro' }
+      params: { redirect: '/billing?plan=pro' },
     })
     expect(window.sessionStorage.getItem('oauth_aff_code')).toBe('AFF456')
     expect(window.location.href).toBe(originalHref)
@@ -46,8 +46,8 @@ describe('OAuth login sections', () => {
     const wrapper = mount(LinuxDoOAuthSection, {
       props: {
         affCode: 'AFF456',
-        promoCode: ' PROMO789 '
-      }
+        promoCode: ' PROMO789 ',
+      },
     })
 
     await wrapper.get('button').trigger('click')
@@ -56,8 +56,8 @@ describe('OAuth login sections', () => {
       provider: 'linuxdo',
       params: {
         redirect: '/billing?plan=pro',
-        promo_code: 'PROMO789'
-      }
+        promo_code: 'PROMO789',
+      },
     })
   })
 })

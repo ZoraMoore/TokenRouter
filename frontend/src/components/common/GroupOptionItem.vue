@@ -1,10 +1,7 @@
 <template>
   <div class="flex min-w-0 flex-1 items-start justify-between gap-3">
     <!-- 左侧：分组名称与描述 -->
-    <div
-      class="flex min-w-0 flex-1 flex-col items-start"
-      :title="description || undefined"
-    >
+    <div class="flex min-w-0 flex-1 flex-col items-start" :title="description || undefined">
       <!-- 第一行：品牌标签，分组名称加粗 -->
       <GroupBadge
         :name="name"
@@ -35,14 +32,18 @@
         :rpm-max="capacity.rpm_max"
       />
       <!-- 倍率标签使用品牌配色 -->
-      <span v-if="rateMultiplier !== undefined" :class="['inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold', ratePillClass]">
+      <span
+        v-if="rateMultiplier !== undefined"
+        :class="[
+          'inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold',
+          ratePillClass,
+        ]"
+      >
         <template v-if="hasCustomRate">
           <span class="mr-1 line-through opacity-50">{{ rateMultiplier }}x</span>
           <span class="font-bold">{{ userRateMultiplier }}x</span>
         </template>
-        <template v-else>
-          {{ rateMultiplier }}x {{ t('common.multiplier') }}
-        </template>
+        <template v-else> {{ rateMultiplier }}x {{ t('common.multiplier') }} </template>
       </span>
       <span
         v-if="hasPeakRate"
@@ -94,7 +95,7 @@ const props = withDefaults(defineProps<Props>(), {
   selected: false,
   showCheckmark: true,
   userRateMultiplier: null,
-  peakRateEnabled: false
+  peakRateEnabled: false,
 })
 
 const brandName = computed(() => props.displayBrand?.trim() || '')
@@ -119,9 +120,9 @@ const peakRateText = computed(() => {
       peak_rate_enabled: props.peakRateEnabled,
       peak_start: props.peakStart,
       peak_end: props.peakEnd,
-      peak_rate_multiplier: props.peakRateMultiplier
+      peak_rate_multiplier: props.peakRateMultiplier,
     },
-    currentServerTimezoneLabel()
+    currentServerTimezoneLabel(),
   )
 })
 

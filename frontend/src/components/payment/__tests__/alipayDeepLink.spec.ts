@@ -35,7 +35,8 @@ describe('Alipay deep link', () => {
   afterEach(() => vi.useRealTimers())
 
   it('URL-encodes the dynamic qr_code exactly once', () => {
-    const qrCode = 'https://qr.alipay.com/bax123?subject=A B&return=https%3A%2F%2Fexample.com%2Fpaid'
+    const qrCode =
+      'https://qr.alipay.com/bax123?subject=A B&return=https%3A%2F%2Fexample.com%2Fpaid'
     const deepLink = buildAlipayDeepLink(qrCode)
 
     expect(deepLink).toBe(
@@ -59,7 +60,9 @@ describe('Alipay deep link', () => {
     })
 
     launcher.launch()
-    expect(assignLocation).toHaveBeenCalledWith(buildAlipayDeepLink('https://qr.alipay.com/dynamic-order-1'))
+    expect(assignLocation).toHaveBeenCalledWith(
+      buildAlipayDeepLink('https://qr.alipay.com/dynamic-order-1'),
+    )
     expect(onStateChange).toHaveBeenLastCalledWith('launching')
 
     await vi.advanceTimersByTimeAsync(ALIPAY_DEEP_LINK_FALLBACK_DELAY_MS - 1)

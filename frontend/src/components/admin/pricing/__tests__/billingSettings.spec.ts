@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { billingSettingsToAPI, defaultBillingSettings, validateBillingSettings } from '../billingSettings'
+import {
+  billingSettingsToAPI,
+  defaultBillingSettings,
+  validateBillingSettings,
+} from '../billingSettings'
 
 describe('shared billing settings', () => {
   it('keeps defaults, explicit zero and cleared prices distinct', () => {
@@ -9,12 +13,18 @@ describe('shared billing settings', () => {
     expect(settings.image_rate_multiplier).toBe(1)
     settings.image_rate_independent = true
     settings.image_rate_multiplier = 0
-    expect(billingSettingsToAPI(settings)).toMatchObject({ image_rate_independent: true, image_rate_multiplier: 0 })
+    expect(billingSettingsToAPI(settings)).toMatchObject({
+      image_rate_independent: true,
+      image_rate_multiplier: 0,
+    })
     expect(settings.batch_image_discount_multiplier).toBe(0.5)
     expect(settings.batch_image_hold_multiplier).toBe(0.6)
     settings.search_price_per_1k = 0
     settings.web_search_price_per_call = '' as unknown as number
-    expect(billingSettingsToAPI(settings)).toMatchObject({ search_price_per_1k: 0, web_search_price_per_call: null })
+    expect(billingSettingsToAPI(settings)).toMatchObject({
+      search_price_per_1k: 0,
+      web_search_price_per_call: null,
+    })
   })
 
   it('validates the merged hold ratio and same-day peak window', () => {

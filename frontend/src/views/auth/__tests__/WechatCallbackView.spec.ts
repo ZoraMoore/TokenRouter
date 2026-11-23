@@ -47,7 +47,7 @@ const {
       href: 'http://localhost/auth/wechat/callback',
       hash: '',
       search: '',
-      pathname: '/auth/wechat/callback'
+      pathname: '/auth/wechat/callback',
     } as { href: string; hash: string; search: string; pathname: string },
   },
   appStoreState: {
@@ -141,12 +141,14 @@ vi.mock('@/api/auth', async () => {
   return {
     ...actual,
     exchangePendingOAuthCompletion: (...args: any[]) => exchangePendingOAuthCompletionMock(...args),
-    completeWeChatOAuthRegistration: (...args: any[]) => completeWeChatOAuthRegistrationMock(...args),
+    completeWeChatOAuthRegistration: (...args: any[]) =>
+      completeWeChatOAuthRegistrationMock(...args),
     login2FA: (...args: any[]) => login2FAMock(...args),
     sendVerifyCode: (...args: any[]) => sendVerifyCodeMock(...args),
     sendPendingOAuthVerifyCode: (...args: any[]) => sendPendingOAuthVerifyCodeMock(...args),
     getPublicSettings: (...args: any[]) => getPublicSettingsMock(...args),
-    prepareOAuthBindAccessTokenCookie: (...args: any[]) => prepareOAuthBindAccessTokenCookieMock(...args),
+    prepareOAuthBindAccessTokenCookie: (...args: any[]) =>
+      prepareOAuthBindAccessTokenCookieMock(...args),
     getAuthToken: (...args: any[]) => getAuthTokenMock(...args),
   }
 })
@@ -177,7 +179,7 @@ describe('WechatCallbackView', () => {
       href: 'http://localhost/auth/wechat/callback',
       hash: '',
       search: '',
-      pathname: '/auth/wechat/callback'
+      pathname: '/auth/wechat/callback',
     }
     Object.defineProperty(window, 'location', {
       configurable: true,
@@ -510,10 +512,14 @@ describe('WechatCallbackView', () => {
     await wrapper.get('button').trigger('click')
     await flushPromises()
 
-    expect(completeWeChatOAuthRegistrationMock).toHaveBeenCalledWith('INVITE-CODE', {
-      adoptDisplayName: false,
-      adoptAvatar: true,
-    }, undefined)
+    expect(completeWeChatOAuthRegistrationMock).toHaveBeenCalledWith(
+      'INVITE-CODE',
+      {
+        adoptDisplayName: false,
+        adoptAvatar: true,
+      },
+      undefined,
+    )
     expect(setTokenMock).toHaveBeenCalledWith('wechat-invite-token')
     expect(replaceMock).toHaveBeenCalledWith('/subscriptions')
   })
@@ -552,10 +558,14 @@ describe('WechatCallbackView', () => {
     await wrapper.find('button').trigger('click')
     await flushPromises()
 
-    expect(completeWeChatOAuthRegistrationMock).toHaveBeenCalledWith('invite-code', {
-      adoptDisplayName: true,
-      adoptAvatar: true,
-    }, undefined)
+    expect(completeWeChatOAuthRegistrationMock).toHaveBeenCalledWith(
+      'invite-code',
+      {
+        adoptDisplayName: true,
+        adoptAvatar: true,
+      },
+      undefined,
+    )
     expect(setTokenMock).not.toHaveBeenCalled()
     expect(replaceMock).not.toHaveBeenCalled()
     expect(wrapper.get('[data-testid="wechat-choice-bind-existing"]').exists()).toBe(true)
@@ -644,7 +654,10 @@ describe('WechatCallbackView', () => {
 
     await flushPromises()
 
-    await wrapper.get('[data-testid="existing-account-submit"]').trigger('click').catch(() => undefined)
+    await wrapper
+      .get('[data-testid="existing-account-submit"]')
+      .trigger('click')
+      .catch(() => undefined)
     await flushPromises()
 
     expect(showErrorMock).toHaveBeenCalledWith('bind token failed')
@@ -693,7 +706,9 @@ describe('WechatCallbackView', () => {
     await wrapper.get('[data-testid="wechat-create-account-email"]').setValue('  new@example.com  ')
     await wrapper.get('[data-testid="wechat-create-account-password"]').setValue('secret-123')
     await wrapper.get('[data-testid="wechat-create-account-verify-code"]').setValue('246810')
-    await wrapper.get('[data-testid="wechat-create-account-invitation-code"]').setValue(' INVITE123 ')
+    await wrapper
+      .get('[data-testid="wechat-create-account-invitation-code"]')
+      .setValue(' INVITE123 ')
     await wrapper.get('[data-testid="wechat-create-account-submit"]').trigger('click')
     await flushPromises()
 
@@ -762,14 +777,16 @@ describe('WechatCallbackView', () => {
     })
 
     await flushPromises()
-    await wrapper.get('[data-testid="wechat-create-account-email"]').setValue('existing@example.com')
+    await wrapper
+      .get('[data-testid="wechat-create-account-email"]')
+      .setValue('existing@example.com')
     await wrapper.get('[data-testid="wechat-create-account-password"]').setValue('secret-123')
     await wrapper.get('[data-testid="wechat-create-account-submit"]').trigger('click')
     await flushPromises()
 
-    expect((wrapper.get('[data-testid="wechat-bind-login-email"]').element as HTMLInputElement).value).toBe(
-      'existing@example.com'
-    )
+    expect(
+      (wrapper.get('[data-testid="wechat-bind-login-email"]').element as HTMLInputElement).value,
+    ).toBe('existing@example.com')
   })
 
   it('shows create-account failures through toast without inline error text', async () => {
@@ -969,9 +986,9 @@ describe('WechatCallbackView', () => {
 
     expect(showSuccessMock).not.toHaveBeenCalled()
     expect(replaceMock).not.toHaveBeenCalled()
-    expect((wrapper.get('[data-testid="wechat-bind-login-email"]').element as HTMLInputElement).value).toBe(
-      'existing@example.com'
-    )
+    expect(
+      (wrapper.get('[data-testid="wechat-bind-login-email"]').element as HTMLInputElement).value,
+    ).toBe('existing@example.com')
   })
 
   it('handles bind-login 2FA challenge before redirecting', async () => {

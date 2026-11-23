@@ -133,15 +133,7 @@
 </template>
 
 <script setup lang="ts" generic="T">
-import {
-  computed,
-  nextTick,
-  ref,
-  useId,
-  useSlots,
-  watch,
-  type ComponentPublicInstance,
-} from 'vue'
+import { computed, nextTick, ref, useId, useSlots, watch, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { prepareListLeave, restoreEnteringElement } from '@/utils/leavingElement'
@@ -235,8 +227,7 @@ const resolveKey = (item: T, index: number): string | number => {
   return typeof item === 'object' && item !== null ? resolveObjectKey(item) : index
 }
 
-const testIdFor = (suffix: string) =>
-  props.testId ? `${props.testId}-${suffix}` : undefined
+const testIdFor = (suffix: string) => (props.testId ? `${props.testId}-${suffix}` : undefined)
 
 // 退出中的行继续占位，全部退出后显示空态。
 const leavingCount = ref(0)

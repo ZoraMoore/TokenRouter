@@ -10,7 +10,7 @@ export default defineComponent({
   props: {
     definition: { type: Object as PropType<AnimatedIconDefinition>, required: true },
     strokeWidth: { type: Number, required: true },
-    phase: { type: Function as PropType<() => IconAnimationPhase>, required: true }
+    phase: { type: Function as PropType<() => IconAnimationPhase>, required: true },
   },
   emits: ['reset'],
   setup(props, { emit }) {
@@ -21,11 +21,15 @@ export default defineComponent({
       const { animate, ...attrs } = props
       if (attrs.initial === undefined) return renderStaticIconNode(tag, attrs, children)
 
-      return h(motion[tag], {
-        ...attrs,
-        ...artworkFocusAttrs,
-        animate: animate ? controls : undefined
-      }, Array.isArray(children) ? () => children : children)
+      return h(
+        motion[tag],
+        {
+          ...attrs,
+          ...artworkFocusAttrs,
+          animate: animate ? controls : undefined,
+        },
+        Array.isArray(children) ? () => children : children,
+      )
     }
 
     const update = async (phase: IconAnimationPhase) => {
@@ -54,5 +58,5 @@ export default defineComponent({
     })
 
     return () => props.definition.render(draw, props.strokeWidth)
-  }
+  },
 })

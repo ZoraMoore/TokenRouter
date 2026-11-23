@@ -1,10 +1,7 @@
 <template>
   <AppLayout>
     <!-- 宽屏下资料卡铺满主区，卡内分为左右两列。 -->
-    <div
-      data-testid="profile-shell"
-      class="mx-auto w-full min-w-0 max-w-screen-2xl"
-    >
+    <div data-testid="profile-shell" class="mx-auto w-full min-w-0 max-w-screen-2xl">
       <ProfileInfoCard
         :user="user"
         :linuxdo-enabled="linuxdoOAuthEnabled"
@@ -20,10 +17,7 @@
           <ProfilePasswordForm />
           <!-- 双因素认证卡片根据接口返回的开放状态自行决定是否显示 -->
           <ProfileTotpCard />
-          <ProfilePasskeyCard
-            v-if="passkeyEnabled"
-            :enabled="passkeyEnabled"
-          />
+          <ProfilePasskeyCard v-if="passkeyEnabled" :enabled="passkeyEnabled" />
 
           <ProfileBalanceNotifyCard
             v-if="user && balanceLowNotifyEnabled"
@@ -71,7 +65,8 @@ onMounted(async () => {
     console.error('Failed to refresh profile:', error)
   })
 
-  const settingsLoad = appStore.fetchPublicSettings()
+  const settingsLoad = appStore
+    .fetchPublicSettings()
     .then((settings) => {
       if (!settings) {
         return
@@ -81,12 +76,14 @@ onMounted(async () => {
       linuxdoOAuthEnabled.value = settings.linuxdo_oauth_enabled ?? false
       dingtalkOAuthEnabled.value = settings.dingtalk_oauth_enabled ?? false
       wechatOAuthEnabled.value = isWeChatWebOAuthEnabled(settings)
-      wechatOAuthOpenEnabled.value = typeof settings.wechat_oauth_open_enabled === 'boolean'
-        ? settings.wechat_oauth_open_enabled
-        : undefined
-      wechatOAuthMPEnabled.value = typeof settings.wechat_oauth_mp_enabled === 'boolean'
-        ? settings.wechat_oauth_mp_enabled
-        : undefined
+      wechatOAuthOpenEnabled.value =
+        typeof settings.wechat_oauth_open_enabled === 'boolean'
+          ? settings.wechat_oauth_open_enabled
+          : undefined
+      wechatOAuthMPEnabled.value =
+        typeof settings.wechat_oauth_mp_enabled === 'boolean'
+          ? settings.wechat_oauth_mp_enabled
+          : undefined
       oidcOAuthEnabled.value = settings.oidc_oauth_enabled ?? false
       oidcOAuthProviderName.value = settings.oidc_oauth_provider_name || 'OIDC'
       passkeyEnabled.value = settings.passkey_enabled === true

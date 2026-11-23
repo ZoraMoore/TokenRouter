@@ -55,7 +55,8 @@ export function findRowIndexByDomPosition(scrollEl: Element, clientY: number): n
   if (clientY > domRows[len - 1].getBoundingClientRect().bottom) return idxOf(domRows[len - 1])
 
   // DOM 行按垂直方向有序，可使用二分查找。
-  let lo = 0, hi = len - 1
+  let lo = 0,
+    hi = len - 1
   while (lo <= hi) {
     const mid = (lo + hi) >>> 1
     const rect = domRows[mid].getBoundingClientRect()
@@ -68,13 +69,13 @@ export function findRowIndexByDomPosition(scrollEl: Element, clientY: number): n
   if (lo >= len) return idxOf(domRows[len - 1])
   const rHi = domRows[hi].getBoundingClientRect()
   const rLo = domRows[lo].getBoundingClientRect()
-  return (clientY - rHi.bottom < rLo.top - clientY) ? idxOf(domRows[hi]) : idxOf(domRows[lo])
+  return clientY - rHi.bottom < rLo.top - clientY ? idxOf(domRows[hi]) : idxOf(domRows[lo])
 }
 
 export function useSwipeSelect(
   containerRef: Ref<HTMLElement | null>,
   adapter: SwipeSelectAdapter,
-  virtualContext?: SwipeSelectVirtualContext
+  virtualContext?: SwipeSelectVirtualContext,
 ) {
   const isDragging = ref(false)
 
@@ -96,7 +97,7 @@ export function useSwipeSelect(
   function getActivationRoot(): HTMLElement | null {
     const container = containerRef.value
     if (!container) return null
-    return container.closest('.table-page-layout') as HTMLElement | null || container
+    return (container.closest('.table-page-layout') as HTMLElement | null) || container
   }
 
   function getDataRows(): HTMLElement[] {
@@ -124,7 +125,8 @@ export function useSwipeSelect(
     if (clientY > lastRect.bottom) return len - 1
 
     // Binary search — rows are vertically ordered
-    let lo = 0, hi = len - 1
+    let lo = 0,
+      hi = len - 1
     while (lo <= hi) {
       const mid = (lo + hi) >>> 1
       const rect = cachedRows[mid].getBoundingClientRect()
@@ -137,7 +139,7 @@ export function useSwipeSelect(
     if (lo >= len) return len - 1
     const rHi = cachedRows[hi].getBoundingClientRect()
     const rLo = cachedRows[lo].getBoundingClientRect()
-    return (clientY - rHi.bottom < rLo.top - clientY) ? hi : lo
+    return clientY - rHi.bottom < rLo.top - clientY ? hi : lo
   }
 
   /** Virtual mode: find row index from Y coordinate using virtualizer data */
@@ -173,7 +175,9 @@ export function useSwipeSelect(
   }
 
   // --- Prevent text selection via selectstart (no body style mutation) ---
-  function onSelectStart(e: Event) { e.preventDefault() }
+  function onSelectStart(e: Event) {
+    e.preventDefault()
+  }
 
   // --- Marquee overlay ---
   function createMarquee() {
@@ -183,7 +187,9 @@ export function useSwipeSelect(
     Object.assign(marqueeEl.style, {
       position: 'fixed',
       background: isDark ? 'rgba(96, 165, 250, 0.15)' : 'rgba(59, 130, 246, 0.12)',
-      border: isDark ? '1.5px solid rgba(96, 165, 250, 0.5)' : '1.5px solid rgba(59, 130, 246, 0.4)',
+      border: isDark
+        ? '1.5px solid rgba(96, 165, 250, 0.5)'
+        : '1.5px solid rgba(59, 130, 246, 0.4)',
       borderRadius: '4px',
       pointerEvents: 'none',
       zIndex: String(Z_INDEX.TOAST), // 拖拽覆盖层与 toast 同层,压过页面内容
@@ -200,11 +206,14 @@ export function useSwipeSelect(
     marqueeEl.style.left = containerRect.left + 'px'
     marqueeEl.style.width = containerRect.width + 'px'
     marqueeEl.style.top = top + 'px'
-    marqueeEl.style.height = (bottom - top) + 'px'
+    marqueeEl.style.height = bottom - top + 'px'
   }
 
   function removeMarquee() {
-    if (marqueeEl) { marqueeEl.remove(); marqueeEl = null }
+    if (marqueeEl) {
+      marqueeEl.remove()
+      marqueeEl = null
+    }
   }
 
   // --- Row selection logic ---
@@ -222,9 +231,10 @@ export function useSwipeSelect(
         for (let i = lo; i <= hi && i < cachedRows.length; i++) {
           const id = getRowId(cachedRows[i])
           if (id === null) continue
-          const shouldBeSelected = (i >= rangeMin && i <= rangeMax)
-            ? (dragMode === 'select')
-            : (initialSelectedSnapshot.get(id) ?? false)
+          const shouldBeSelected =
+            i >= rangeMin && i <= rangeMax
+              ? dragMode === 'select'
+              : (initialSelectedSnapshot.get(id) ?? false)
           if (shouldBeSelected) draft.add(id)
           else draft.delete(id)
         }
@@ -261,9 +271,10 @@ export function useSwipeSelect(
       adapter.batchUpdate((draft) => {
         for (let i = lo; i <= hi && i < data.length; i++) {
           const id = virtualContext!.getRowId(data[i], i)
-          const shouldBeSelected = (i >= rangeMin && i <= rangeMax)
-            ? (dragMode === 'select')
-            : (initialSelectedSnapshot.get(id) ?? false)
+          const shouldBeSelected =
+            i >= rangeMin && i <= rangeMax
+              ? dragMode === 'select'
+              : (initialSelectedSnapshot.get(id) ?? false)
           if (shouldBeSelected) draft.add(id)
           else draft.delete(id)
         }
@@ -332,7 +343,7 @@ export function useSwipeSelect(
 
   function hasDirectTextContent(target: HTMLElement): boolean {
     return Array.from(target.childNodes).some(
-      (node) => node.nodeType === Node.TEXT_NODE && (node.textContent?.trim().length ?? 0) > 0
+      (node) => node.nodeType === Node.TEXT_NODE && (node.textContent?.trim().length ?? 0) > 0,
     )
   }
 
@@ -359,7 +370,12 @@ export function useSwipeSelect(
     // Skip clicks on any scrollbar (inner containers + document)
     if (isOnScrollbar(e)) return
 
-    if (target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"], [role="combobox"], [role="dialog"]')) return
+    if (
+      target.closest(
+        'button, a, input, select, textarea, [role="button"], [role="menuitem"], [role="combobox"], [role="dialog"]',
+      )
+    )
+      return
     if (shouldPreferNativeTextSelection(target)) return
     if (shouldPreferNativeSelectionOutsideRows(target)) return
 
@@ -422,7 +438,7 @@ export function useSwipeSelect(
   function beginDrag(clientY: number) {
     startRowIndex = findRowIndexAtY(clientY)
     const startRowId = startRowIndex >= 0 ? getRowId(cachedRows[startRowIndex]) : null
-    dragMode = (startRowId !== null && adapter.isSelected(startRowId)) ? 'deselect' : 'select'
+    dragMode = startRowId !== null && adapter.isSelected(startRowId) ? 'deselect' : 'select'
 
     initialSelectedSnapshot = new Map()
     for (const row of cachedRows) {
@@ -434,9 +450,12 @@ export function useSwipeSelect(
     startY = clientY
     lastMouseY = clientY
     lastEndIndex = -1
-    cachedScrollParent = cachedRows.length > 0
-      ? getScrollParent(cachedRows[0])
-      : (containerRef.value ? getScrollParent(containerRef.value) : null)
+    cachedScrollParent =
+      cachedRows.length > 0
+        ? getScrollParent(cachedRows[0])
+        : containerRef.value
+          ? getScrollParent(containerRef.value)
+          : null
 
     createMarquee()
     updateMarquee(clientY)
@@ -451,10 +470,11 @@ export function useSwipeSelect(
   function beginDragVirtual(clientY: number) {
     startRowIndex = findRowIndexAtYVirtual(clientY)
     const data = virtualContext!.getSortedData()
-    const startRowId = startRowIndex >= 0 && startRowIndex < data.length
-      ? virtualContext!.getRowId(data[startRowIndex], startRowIndex)
-      : null
-    dragMode = (startRowId !== null && adapter.isSelected(startRowId)) ? 'deselect' : 'select'
+    const startRowId =
+      startRowIndex >= 0 && startRowIndex < data.length
+        ? virtualContext!.getRowId(data[startRowIndex], startRowIndex)
+        : null
+    dragMode = startRowId !== null && adapter.isSelected(startRowId) ? 'deselect' : 'select'
 
     // Build full snapshot from all data rows
     initialSelectedSnapshot = new Map()
@@ -470,7 +490,8 @@ export function useSwipeSelect(
 
     // In virtual mode, scroll parent is the virtualizer's scroll element
     const virt = virtualContext!.getVirtualizer()
-    cachedScrollParent = virt?.scrollElement ?? (containerRef.value ? getScrollParent(containerRef.value) : null)
+    cachedScrollParent =
+      virt?.scrollElement ?? (containerRef.value ? getScrollParent(containerRef.value) : null)
 
     createMarquee()
     updateMarquee(clientY)

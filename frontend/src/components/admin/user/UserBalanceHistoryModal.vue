@@ -1,15 +1,29 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.users.balanceHistoryTitle')" width="wide" :close-on-click-outside="true" @close="$emit('close')">
+  <BaseDialog
+    :show="show"
+    :title="t('admin.users.balanceHistoryTitle')"
+    width="wide"
+    :close-on-click-outside="true"
+    @close="$emit('close')"
+  >
     <div v-if="user" class="space-y-4">
       <!-- User header: two-row layout with full user info -->
       <div class="rounded-surface bg-gray-50 p-4 dark:bg-dark-700">
         <!-- Row 1: avatar + email/username/created_at (left) + current balance (right) -->
         <div class="flex items-center gap-3">
-          <UserAvatar :avatar-url="user.avatar_url || ''" :user-id="user.id" :alt="user.email" size-class="h-10 w-10 flex-shrink-0" />
+          <UserAvatar
+            :avatar-url="user.avatar_url || ''"
+            :user-id="user.id"
+            :alt="user.email"
+            size-class="h-10 w-10 flex-shrink-0"
+          />
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <p class="truncate font-medium text-gray-900 dark:text-white">{{ user.email }}</p>
-              <span v-if="user.deleted_at" class="flex-shrink-0 inline-flex items-center rounded-compact px-1 py-px text-xs font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30">
+              <span
+                v-if="user.deleted_at"
+                class="flex-shrink-0 inline-flex items-center rounded-compact px-1 py-px text-xs font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30"
+              >
                 {{ t('admin.usage.userDeletedBadge') }}
               </span>
               <span
@@ -25,32 +39,37 @@
           </div>
           <!-- Current balance: prominent display on the right -->
           <div class="flex-shrink-0 text-right">
-            <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('admin.users.currentBalance') }}</p>
+            <p class="text-xs text-gray-500 dark:text-dark-400">{{
+              t('admin.users.currentBalance')
+            }}</p>
             <p class="text-xl font-bold text-gray-900 dark:text-white">
               {{ formatBalanceAmount(user.balance || 0) }}
             </p>
           </div>
         </div>
         <!-- Row 2: notes + total recharged -->
-        <div class="mt-2.5 flex items-center justify-between border-t border-gray-200/60 pt-2.5 dark:border-dark-600/60">
-          <p class="min-w-0 flex-1 truncate text-xs text-gray-500 dark:text-dark-400" :title="user.notes || ''">
+        <div
+          class="mt-2.5 flex items-center justify-between border-t border-gray-200/60 pt-2.5 dark:border-dark-600/60"
+        >
+          <p
+            class="min-w-0 flex-1 truncate text-xs text-gray-500 dark:text-dark-400"
+            :title="user.notes || ''"
+          >
             <template v-if="user.notes">{{ t('admin.users.notes') }}: {{ user.notes }}</template>
             <template v-else>&nbsp;</template>
           </p>
           <p class="ml-4 flex-shrink-0 text-xs text-gray-500 dark:text-dark-400">
-            {{ t('admin.users.totalRecharged') }}: <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ formatBalanceAmount(totalRecharged) }}</span>
+            {{ t('admin.users.totalRecharged') }}:
+            <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{
+              formatBalanceAmount(totalRecharged)
+            }}</span>
           </p>
         </div>
       </div>
 
       <!-- Type filter + Action buttons -->
       <div class="flex items-center gap-2">
-        <Select
-          v-model="typeFilter"
-          :options="typeOptions"
-          class="w-56"
-          @change="loadHistory(1)"
-        />
+        <Select v-model="typeFilter" :options="typeOptions" class="w-56" @change="loadHistory(1)" />
         <!-- Deposit button - matches menu style -->
         <button
           v-if="!hideActions"
@@ -92,7 +111,7 @@
               <div
                 :class="[
                   'flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-control',
-                  getIconBg(item)
+                  getIconBg(item),
                 ]"
               >
                 <BalanceIcon
@@ -100,12 +119,7 @@
                   size="sm"
                   :class="getItemColor(item)"
                 />
-                <Icon
-                  v-else
-                  :name="getIconName(item)"
-                  size="sm"
-                  :class="getItemColor(item)"
-                />
+                <Icon v-else :name="getIconName(item)" size="sm" :class="getItemColor(item)" />
               </div>
               <div>
                 <p class="text-sm font-medium text-gray-900 dark:text-white">
@@ -129,16 +143,10 @@
               <p :class="['text-sm font-semibold', getItemColor(item)]">
                 {{ formatValue(item) }}
               </p>
-              <p
-                v-if="isAdminType(item.type)"
-                class="text-xs text-gray-400 dark:text-dark-500"
-              >
+              <p v-if="isAdminType(item.type)" class="text-xs text-gray-400 dark:text-dark-500">
                 {{ t('redeem.adminAdjustment') }}
               </p>
-              <p
-                v-else
-                class="font-mono text-xs text-gray-400 dark:text-dark-500"
-              >
+              <p v-else class="font-mono text-xs text-gray-400 dark:text-dark-500">
                 {{ item.code.slice(0, 8) }}...
               </p>
             </div>
@@ -209,16 +217,19 @@ const typeOptions = computed(() => [
   { value: 'admin_balance', label: t('admin.users.typeAdminBalance') },
   { value: 'concurrency', label: t('admin.users.typeConcurrency') },
   { value: 'admin_concurrency', label: t('admin.users.typeAdminConcurrency') },
-  { value: 'subscription', label: t('admin.users.typeSubscription') }
+  { value: 'subscription', label: t('admin.users.typeSubscription') },
 ])
 
 // Watch modal open
-watch(() => props.show, (v) => {
-  if (v && props.user) {
-    typeFilter.value = ''
-    loadHistory(1)
-  }
-})
+watch(
+  () => props.show,
+  (v) => {
+    if (v && props.user) {
+      typeFilter.value = ''
+      loadHistory(1)
+    }
+  },
+)
 
 const loadHistory = async (page: number) => {
   if (!props.user) return
@@ -229,7 +240,7 @@ const loadHistory = async (page: number) => {
       props.user.id,
       page,
       pageSize,
-      typeFilter.value || undefined
+      typeFilter.value || undefined,
     )
     history.value = res.items || []
     total.value = res.total || 0
@@ -267,9 +278,7 @@ const getIconBg = (item: BalanceHistoryItem) => {
   }
   if (item.type === 'coupon') return 'bg-amber-100 dark:bg-amber-900/30'
   if (isSubscriptionType(item.type)) return 'bg-purple-100 dark:bg-purple-900/30'
-  return item.value >= 0
-    ? 'bg-blue-100 dark:bg-blue-900/30'
-    : 'bg-orange-100 dark:bg-orange-900/30'
+  return item.value >= 0 ? 'bg-blue-100 dark:bg-blue-900/30' : 'bg-orange-100 dark:bg-orange-900/30'
 }
 
 // 图标和右侧数值共用记录类型的文字颜色。
@@ -300,7 +309,9 @@ const getItemTitle = (item: BalanceHistoryItem) => {
     case 'concurrency':
       return t('redeem.concurrencyAddedRedeem')
     case 'admin_concurrency':
-      return item.value >= 0 ? t('redeem.concurrencyAddedAdmin') : t('redeem.concurrencyReducedAdmin')
+      return item.value >= 0
+        ? t('redeem.concurrencyAddedAdmin')
+        : t('redeem.concurrencyReducedAdmin')
     case 'subscription':
       return t('redeem.subscriptionAssigned')
     default:

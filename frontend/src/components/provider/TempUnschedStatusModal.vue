@@ -8,12 +8,17 @@
     <div class="space-y-4">
       <ContentSkeleton v-if="loading" variant="detail" :rows="4" class="py-4" />
 
-      <div v-else-if="!isActive" class="rounded-control border border-gray-200 p-4 text-sm text-gray-500 dark:border-dark-600 dark:text-gray-400">
+      <div
+        v-else-if="!isActive"
+        class="rounded-control border border-gray-200 p-4 text-sm text-gray-500 dark:border-dark-600 dark:text-gray-400"
+      >
         {{ t('admin.providers.tempUnschedulable.notActive') }}
       </div>
 
       <div v-else class="space-y-4">
-        <div class="rounded-control border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+        <div
+          class="rounded-control border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+        >
           {{ t('admin.providers.recoverStateHint') }}
         </div>
 
@@ -81,7 +86,9 @@
           <p class="text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.providers.tempUnschedulable.errorMessage') }}
           </p>
-          <div class="mt-2 rounded-compact bg-gray-50 p-2 text-xs text-gray-700 dark:bg-dark-700 dark:text-gray-300">
+          <div
+            class="mt-2 rounded-compact bg-gray-50 p-2 text-xs text-gray-700 dark:bg-dark-700 dark:text-gray-300"
+          >
             {{ state?.error_message || '-' }}
           </div>
         </div>
@@ -168,7 +175,11 @@ const triggerEvidenceText = computed(() => {
   const threshold = state.value?.trigger_threshold || 0
   const minutes = state.value?.trigger_window_minutes || 0
   if (threshold > 0 && minutes > 0) {
-    return t('admin.providers.tempUnschedulable.multipleErrorTrigger', { count, threshold, minutes })
+    return t('admin.providers.tempUnschedulable.multipleErrorTrigger', {
+      count,
+      threshold,
+      minutes,
+    })
   }
   if (threshold > 0) {
     return t('admin.providers.tempUnschedulable.multipleErrorTriggerNoWindow', { count, threshold })
@@ -247,6 +258,6 @@ watch(
       return
     }
     status.value = null
-  }
+  },
 )
 </script>

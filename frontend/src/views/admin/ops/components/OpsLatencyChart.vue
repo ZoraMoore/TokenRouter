@@ -15,7 +15,7 @@ import {
   DEFAULT_LATENCY_BUCKET_BOUNDARIES,
   MAX_LATENCY_BUCKET_BOUNDARY_MS,
   defaultLatencyBucketBoundaries,
-  normalizeLatencyBucketBoundaries
+  normalizeLatencyBucketBoundaries,
 } from '../latencyBuckets'
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend)
@@ -33,14 +33,16 @@ interface Emits {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  bucketBoundaries: () => defaultLatencyBucketBoundaries()
+  bucketBoundaries: () => defaultLatencyBucketBoundaries(),
 })
 const emit = defineEmits<Emits>()
 const { t } = useI18n()
 
 const showSettings = ref(false)
 const draftBoundaries = ref<string[]>(defaultLatencyBucketBoundaries().map(String))
-const normalizedDraftBoundaries = computed(() => normalizeLatencyBucketBoundaries(draftBoundaries.value))
+const normalizedDraftBoundaries = computed(() =>
+  normalizeLatencyBucketBoundaries(draftBoundaries.value),
+)
 
 watch(showSettings, (show) => {
   if (show) {
@@ -66,7 +68,7 @@ const { colors: themeColors } = useChartTheme()
 const colors = computed(() => ({
   blue: '#3b82f6',
   grid: themeColors.value.grid,
-  text: themeColors.value.muted
+  text: themeColors.value.muted,
 }))
 
 const hasData = computed(() => (props.latencyData?.total_requests ?? 0) > 0)
@@ -88,9 +90,9 @@ const chartData = computed(() => {
         data: props.latencyData.buckets.map((b) => b.count),
         backgroundColor: c.blue,
         borderRadius: 4,
-        barPercentage: 0.6
-      }
-    ]
+        barPercentage: 0.6,
+      },
+    ],
   }
 })
 
@@ -103,26 +105,28 @@ const options = computed(() => {
       legend: { display: false },
       tooltip: {
         enabled: false,
-        external: externalTooltipHandler
-      }
+        external: externalTooltipHandler,
+      },
     },
     scales: {
       x: {
         grid: { display: false },
-        ticks: { color: c.text, font: { size: CHART_TICK_FONT_SIZE } }
+        ticks: { color: c.text, font: { size: CHART_TICK_FONT_SIZE } },
       },
       y: {
         beginAtZero: true,
         grid: { color: c.grid, borderDash: [4, 4] },
-        ticks: { color: c.text, font: { size: CHART_TICK_FONT_SIZE } }
-      }
-    }
+        ticks: { color: c.text, font: { size: CHART_TICK_FONT_SIZE } },
+      },
+    },
   }
 })
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700">
+  <div
+    class="flex h-full flex-col rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700"
+  >
     <div class="mb-4 flex items-center justify-between gap-3">
       <h3 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
         <Icon name="clock" size="sm" class="h-4 w-4 text-purple-500" />
@@ -144,8 +148,14 @@ const options = computed(() => {
     <div class="min-h-0 flex-1">
       <Bar v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
       <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
+        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{
+          t('common.loading')
+        }}</div>
+        <EmptyState
+          v-else
+          :title="t('common.noData')"
+          :description="t('admin.ops.charts.emptyRequest')"
+        />
       </div>
     </div>
 
@@ -160,12 +170,10 @@ const options = computed(() => {
           {{ t('admin.ops.latencyBuckets.hint', { max: MAX_LATENCY_BUCKET_BOUNDARY_MS }) }}
         </p>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label
-            v-for="(_, index) in DEFAULT_LATENCY_BUCKET_BOUNDARIES"
-            :key="index"
-            class="block"
-          >
-            <span class="input-label">{{ t('admin.ops.latencyBuckets.boundary', { index: index + 1 }) }}</span>
+          <label v-for="(_, index) in DEFAULT_LATENCY_BUCKET_BOUNDARIES" :key="index" class="block">
+            <span class="input-label">{{
+              t('admin.ops.latencyBuckets.boundary', { index: index + 1 })
+            }}</span>
             <input
               v-model="draftBoundaries[index]"
               type="number"
@@ -177,14 +185,23 @@ const options = computed(() => {
             />
           </label>
         </div>
-        <p v-if="!normalizedDraftBoundaries" class="text-xs text-red-600 dark:text-red-400" role="alert">
+        <p
+          v-if="!normalizedDraftBoundaries"
+          class="text-xs text-red-600 dark:text-red-400"
+          role="alert"
+        >
           {{ t('admin.ops.latencyBuckets.invalid') }}
         </p>
       </div>
 
       <template #footer>
         <div class="flex w-full flex-wrap items-center justify-between gap-2">
-          <button type="button" class="btn btn-secondary" data-test="latency-boundary-reset" @click="resetDraftBoundaries">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            data-test="latency-boundary-reset"
+            @click="resetDraftBoundaries"
+          >
             {{ t('admin.ops.latencyBuckets.restoreDefaults') }}
           </button>
           <div class="flex items-center gap-2">

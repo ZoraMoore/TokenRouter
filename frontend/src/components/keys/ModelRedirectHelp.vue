@@ -30,12 +30,7 @@ const targetModel = 'gpt-6-luna'
 </script>
 
 <template>
-  <HelpTooltip
-    v-model:open="open"
-    trigger="click"
-    width-class="w-[32rem]"
-    :tooltip-id="tooltipId"
-  >
+  <HelpTooltip v-model:open="open" trigger="click" width-class="w-[32rem]" :tooltip-id="tooltipId">
     <template #trigger>
       <button
         type="button"
@@ -82,10 +77,16 @@ const targetModel = 'gpt-6-luna'
       >
         <!-- 节点与请求卡片均占三分之一宽度，位移百分比始终对准节点中心。 -->
         <div class="relative" aria-hidden="true">
-          <div class="redirect-track absolute top-5 border-t border-dashed border-white/20 dark:border-dark-600" />
+          <div
+            class="redirect-track absolute top-5 border-t border-dashed border-white/20 dark:border-dark-600"
+          />
           <!-- 线上数据包与下方卡片共用位移时间轴，进入节点时由节点背景遮住。 -->
-          <div class="redirect-packet redirect-line-packet pointer-events-none absolute left-0 top-5 w-1/3">
-            <span class="relative left-1/2 block h-2 w-3 -translate-x-1/2 -translate-y-1/2 rounded-compact bg-gray-200 ring-4 ring-white/10 dark:bg-dark-100" />
+          <div
+            class="redirect-packet redirect-line-packet pointer-events-none absolute left-0 top-5 w-1/3"
+          >
+            <span
+              class="relative left-1/2 block h-2 w-3 -translate-x-1/2 -translate-y-1/2 rounded-compact bg-gray-200 ring-4 ring-white/10 dark:bg-dark-100"
+            />
           </div>
           <ol class="relative grid grid-cols-3">
             <li
@@ -104,20 +105,34 @@ const targetModel = 'gpt-6-luna'
                   :animate-on-hover="false"
                   :animation-active="arrivedNodes.has(stage.label)"
                 />
-                <span class="redirect-node-check absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-gray-900 text-emerald-400 dark:bg-dark-900">
+                <span
+                  class="redirect-node-check absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-gray-900 text-emerald-400 dark:bg-dark-900"
+                >
                   <Icon name="check" size="xs" :animate-on-hover="false" />
                 </span>
               </span>
-              <span class="text-xs font-medium">{{ t(`keys.modelRedirect.help.${stage.label}`) }}</span>
+              <span class="text-xs font-medium">{{
+                t(`keys.modelRedirect.help.${stage.label}`)
+              }}</span>
             </li>
           </ol>
           <div class="redirect-packet mt-4 w-1/3 px-1">
-            <div class="redirect-payload relative rounded-control border border-white/20 bg-gray-900 p-2 shadow-sm dark:border-dark-600 dark:bg-dark-900">
-              <span class="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-l border-t border-white/20 bg-gray-900 dark:border-dark-600 dark:bg-dark-900" />
+            <div
+              class="redirect-payload relative rounded-control border border-white/20 bg-gray-900 p-2 shadow-sm dark:border-dark-600 dark:bg-dark-900"
+            >
+              <span
+                class="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-l border-t border-white/20 bg-gray-900 dark:border-dark-600 dark:bg-dark-900"
+              />
               <p class="text-xs text-gray-400 dark:text-dark-400">model</p>
-              <p class="redirect-original mt-1 break-words font-mono text-xs font-semibold text-primary-300">{{ sourceModel }}</p>
+              <p
+                class="redirect-original mt-1 break-words font-mono text-xs font-semibold text-primary-300"
+                >{{ sourceModel }}</p
+              >
               <div class="redirect-replaced grid">
-                <p class="min-h-0 overflow-hidden break-words font-mono text-sm font-semibold text-amber-300">{{ targetModel }}</p>
+                <p
+                  class="min-h-0 overflow-hidden break-words font-mono text-sm font-semibold text-amber-300"
+                  >{{ targetModel }}</p
+                >
               </div>
             </div>
           </div>
@@ -178,35 +193,42 @@ const targetModel = 'gpt-6-luna'
 }
 
 @keyframes redirect-travel {
-  0%, 15% {
+  0%,
+  15% {
     transform: translateX(0);
   }
-  32%, 58% {
+  32%,
+  58% {
     transform: translateX(100%);
   }
-  78%, 100% {
+  78%,
+  100% {
     transform: translateX(200%);
   }
 }
 
 @keyframes redirect-original {
-  0%, 40% {
+  0%,
+  40% {
     opacity: 1;
     text-decoration: none;
   }
-  46%, 100% {
+  46%,
+  100% {
     opacity: 0.65;
     text-decoration: line-through;
   }
 }
 
 @keyframes redirect-replaced {
-  0%, 42% {
+  0%,
+  42% {
     grid-template-rows: 0fr;
     opacity: 0;
     margin-top: 0;
   }
-  50%, 100% {
+  50%,
+  100% {
     grid-template-rows: 1fr;
     opacity: 1;
     margin-top: 4px;

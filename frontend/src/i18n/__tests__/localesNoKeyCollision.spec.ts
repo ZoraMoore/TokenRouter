@@ -43,7 +43,7 @@ function collisions(modules: Modules): string[] {
 
 const roots: Record<string, Modules> = {
   zh: { landing: zhLanding, common: zhCommon, dashboard: zhDashboard, misc: zhMisc },
-  en: { landing: enLanding, common: enCommon, dashboard: enDashboard, misc: enMisc }
+  en: { landing: enLanding, common: enCommon, dashboard: enDashboard, misc: enMisc },
 }
 
 const admins: Record<string, Modules> = {
@@ -53,7 +53,7 @@ const admins: Record<string, Modules> = {
     providers: zhAdminProviders,
     resources: zhAdminResources,
     ops: zhAdminOps,
-    settings: zhAdminSettings
+    settings: zhAdminSettings,
   },
   en: {
     overview: enAdminOverview,
@@ -61,8 +61,8 @@ const admins: Record<string, Modules> = {
     providers: enAdminProviders,
     resources: enAdminResources,
     ops: enAdminOps,
-    settings: enAdminSettings
-  }
+    settings: enAdminSettings,
+  },
 }
 
 describe.each(Object.keys(roots))('locale %s spread assembly', (locale) => {
@@ -86,7 +86,7 @@ describe.each(Object.keys(roots))('locale %s spread assembly', (locale) => {
 describe('provider scheduling threshold locale hierarchy', () => {
   it.each([
     ['zh', zhAdminProviders.providers],
-    ['en', enAdminProviders.providers]
+    ['en', enAdminProviders.providers],
   ] as const)('%s keeps threshold form keys outside status', (_locale, messages) => {
     const record = messages as unknown as Record<string, unknown>
     const status = record.status as Record<string, unknown>
@@ -94,7 +94,7 @@ describe('provider scheduling threshold locale hierarchy', () => {
       'providerSchedulingThresholdOverride',
       'providerSchedulingThresholdOverrideHint',
       'providerSchedulingThresholdOverrideValue',
-      'providerSchedulingThresholdOverrideDisabledHint'
+      'providerSchedulingThresholdOverrideDisabledHint',
     ]
 
     for (const key of keys) {
@@ -123,20 +123,26 @@ describe('advanced scheduler diagnostic locale keys', () => {
     'weight_reset',
     'weight_quota_headroom',
     'weight_previous_response',
-    'weight_session_sticky'
+    'weight_session_sticky',
   ]
 
   it.each([
     ['zh', zhAdminProviders.providers],
-    ['en', enAdminProviders.providers]
+    ['en', enAdminProviders.providers],
   ] as const)('%s translates every diagnostic setting', (_locale, messages) => {
-    const settingNames = (messages as unknown as {
-      advancedSchedulerScore: { settingNames: Record<string, unknown> }
-    }).advancedSchedulerScore.settingNames
+    const settingNames = (
+      messages as unknown as {
+        advancedSchedulerScore: { settingNames: Record<string, unknown> }
+      }
+    ).advancedSchedulerScore.settingNames
 
     for (const key of settingKeys) {
-      expect(settingNames[key], `${_locale} missing setting name ${key}`).toEqual(expect.any(String))
-      expect(settingNames[key]).not.toBe(`admin.providers.advancedSchedulerScore.settingNames.${key}`)
+      expect(settingNames[key], `${_locale} missing setting name ${key}`).toEqual(
+        expect.any(String),
+      )
+      expect(settingNames[key]).not.toBe(
+        `admin.providers.advancedSchedulerScore.settingNames.${key}`,
+      )
     }
   })
 })

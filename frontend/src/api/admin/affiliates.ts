@@ -120,9 +120,7 @@ export async function listTransferRecords(
   return data
 }
 
-export async function getUserOverview(
-  userId: number,
-): Promise<AffiliateUserOverview> {
+export async function getUserOverview(userId: number): Promise<AffiliateUserOverview> {
   const { data } = await apiClient.get<AffiliateUserOverview>(
     `/admin/affiliates/users/${userId}/overview`,
   )

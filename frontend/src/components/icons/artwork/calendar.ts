@@ -6,14 +6,14 @@ export default createFallbackIcon('calendar', [
   [
     'path',
     {
-      d: 'M8 2v3'
-    }
+      d: 'M8 2v3',
+    },
   ],
   [
     'path',
     {
-      d: 'M16 2v3'
-    }
+      d: 'M16 2v3',
+    },
   ],
   [
     'rect',
@@ -22,13 +22,13 @@ export default createFallbackIcon('calendar', [
       y: '3',
       width: '18',
       height: '18',
-      rx: '2'
-    }
+      rx: '2',
+    },
   ],
   [
     'path',
     {
-      d: 'M3 9h18'
-    }
-  ]
+      d: 'M3 9h18',
+    },
+  ],
 ])

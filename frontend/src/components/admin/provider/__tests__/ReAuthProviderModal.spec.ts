@@ -12,7 +12,7 @@ const {
   applyOAuthCredentialsMock,
   exchangeAuthCodeMock,
   buildCredentialsMock,
-  buildExtraInfoMock
+  buildExtraInfoMock,
 } = vi.hoisted(() => ({
   showSuccessMock: vi.fn(),
   showErrorMock: vi.fn(),
@@ -21,14 +21,14 @@ const {
   applyOAuthCredentialsMock: vi.fn(),
   exchangeAuthCodeMock: vi.fn(),
   buildCredentialsMock: vi.fn(),
-  buildExtraInfoMock: vi.fn()
+  buildExtraInfoMock: vi.fn(),
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showSuccess: showSuccessMock,
-    showError: showErrorMock
-  })
+    showError: showErrorMock,
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -36,8 +36,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -46,9 +46,9 @@ vi.mock('@/api/admin', () => ({
     providers: {
       update: updateProviderMock,
       clearError: clearErrorMock,
-      applyOAuthCredentials: applyOAuthCredentialsMock
-    }
-  }
+      applyOAuthCredentials: applyOAuthCredentialsMock,
+    },
+  },
 }))
 
 vi.mock('@/composables/useProviderOAuth', () => ({
@@ -59,8 +59,8 @@ vi.mock('@/composables/useProviderOAuth', () => ({
     error: { value: '' },
     resetState: vi.fn(),
     generateAuthUrl: vi.fn(),
-    buildExtraInfo: vi.fn()
-  })
+    buildExtraInfo: vi.fn(),
+  }),
 }))
 
 vi.mock('@/composables/useOpenAIOAuth', () => ({
@@ -74,8 +74,8 @@ vi.mock('@/composables/useOpenAIOAuth', () => ({
     generateAuthUrl: vi.fn(),
     exchangeAuthCode: exchangeAuthCodeMock,
     buildCredentials: buildCredentialsMock,
-    buildExtraInfo: buildExtraInfoMock
-  })
+    buildExtraInfo: buildExtraInfoMock,
+  }),
 }))
 
 vi.mock('@/composables/useGeminiOAuth', () => ({
@@ -88,8 +88,8 @@ vi.mock('@/composables/useGeminiOAuth', () => ({
     resetState: vi.fn(),
     generateAuthUrl: vi.fn(),
     exchangeAuthCode: vi.fn(),
-    buildCredentials: vi.fn()
-  })
+    buildCredentials: vi.fn(),
+  }),
 }))
 
 vi.mock('@/composables/useAntigravityOAuth', () => ({
@@ -102,8 +102,8 @@ vi.mock('@/composables/useAntigravityOAuth', () => ({
     resetState: vi.fn(),
     generateAuthUrl: vi.fn(),
     exchangeAuthCode: vi.fn(),
-    buildCredentials: vi.fn()
-  })
+    buildCredentials: vi.fn(),
+  }),
 }))
 
 const BaseDialogStub = defineComponent({
@@ -111,10 +111,10 @@ const BaseDialogStub = defineComponent({
   props: {
     show: {
       type: Boolean,
-      default: false
-    }
+      default: false,
+    },
   },
-  template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+  template: '<div v-if="show"><slot /><slot name="footer" /></div>',
 })
 
 const OAuthAuthorizationFlowStub = defineComponent({
@@ -126,11 +126,11 @@ const OAuthAuthorizationFlowStub = defineComponent({
       projectId: '',
       sessionKey: '',
       inputMethod: 'manual',
-      reset: vi.fn()
+      reset: vi.fn(),
     })
     return {}
   },
-  template: '<div data-testid="oauth-flow" />'
+  template: '<div data-testid="oauth-flow" />',
 })
 
 function openAIProvider(): Provider {
@@ -141,7 +141,7 @@ function openAIProvider(): Provider {
     type: 'oauth',
     credentials: {},
     extra: {
-      tls_fingerprint_router_id: 9
+      tls_fingerprint_router_id: 9,
     },
     proxy_id: 12,
     concurrency: 1,
@@ -162,7 +162,7 @@ function openAIProvider(): Provider {
     session_window_start: null,
     session_window_end: null,
     session_window_status: null,
-    tls_fingerprint_router_id: 9
+    tls_fingerprint_router_id: 9,
   }
 }
 
@@ -180,19 +180,19 @@ describe('admin/provider/ReAuthProviderModal', () => {
     exchangeAuthCodeMock.mockResolvedValue({
       access_token: 'new-access-token',
       refresh_token: 'new-refresh-token',
-      email: 'user@example.test'
+      email: 'user@example.test',
     })
     buildCredentialsMock.mockReturnValue({
       access_token: 'new-access-token',
-      refresh_token: 'new-refresh-token'
+      refresh_token: 'new-refresh-token',
     })
     buildExtraInfoMock.mockReturnValue({
-      email: 'user@example.test'
+      email: 'user@example.test',
     })
     applyOAuthCredentialsMock.mockResolvedValue({
       ...openAIProvider(),
       status: 'active',
-      error_message: null
+      error_message: null,
     })
   })
 
@@ -200,44 +200,38 @@ describe('admin/provider/ReAuthProviderModal', () => {
     const wrapper = mount(ReAuthProviderModal, {
       props: {
         show: true,
-        provider: openAIProvider()
+        provider: openAIProvider(),
       },
       global: {
         stubs: {
           BaseDialog: BaseDialogStub,
           OAuthAuthorizationFlow: OAuthAuthorizationFlowStub,
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
     await flushPromises()
 
     await wrapper.find('button.btn-primary').trigger('click')
     await flushPromises()
 
-    expect(exchangeAuthCodeMock).toHaveBeenCalledWith(
-      'auth-code-1',
-      'session-1',
-      'state-1',
-      12,
-      9
-    )
+    expect(exchangeAuthCodeMock).toHaveBeenCalledWith('auth-code-1', 'session-1', 'state-1', 12, 9)
     expect(applyOAuthCredentialsMock).toHaveBeenCalledWith(101, {
       type: 'oauth',
       credentials: {
         access_token: 'new-access-token',
-        refresh_token: 'new-refresh-token'
+        refresh_token: 'new-refresh-token',
       },
       extra: {
-        email: 'user@example.test'
-      }
+        email: 'user@example.test',
+      },
     })
     expect(updateProviderMock).not.toHaveBeenCalled()
     expect(clearErrorMock).not.toHaveBeenCalled()
     expect(wrapper.emitted('reauthorized')?.[0]?.[0]).toMatchObject({
       id: 101,
       status: 'active',
-      error_message: null
+      error_message: null,
     })
   })
 })

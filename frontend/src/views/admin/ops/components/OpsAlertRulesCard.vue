@@ -65,7 +65,7 @@ interface MetricDefinition {
 const groupMetricTypes = new Set<MetricType>([
   'group_available_providers',
   'group_available_ratio',
-  'group_rate_limit_ratio'
+  'group_rate_limit_ratio',
 ])
 
 function parsePositiveInt(value: unknown): number | null {
@@ -108,12 +108,15 @@ const draftGroupId = computed<number | null>({
     }
     if (!draft.value.filters) draft.value.filters = {}
     draft.value.filters.group_id = value
-  }
+  },
 })
 
 const groupOptions = computed<SelectOption[]>(() => {
   if (isGroupMetricSelected.value) return groupOptionsBase.value
-  return [{ value: null, label: t('admin.ops.alertRules.form.allGroups') }, ...groupOptionsBase.value]
+  return [
+    { value: null, label: t('admin.ops.alertRules.form.allGroups') },
+    ...groupOptionsBase.value,
+  ]
 })
 
 const metricDefinitions = computed(() => {
@@ -126,7 +129,7 @@ const metricDefinitions = computed(() => {
       description: t('admin.ops.alertRules.metricDescriptions.successRate'),
       recommendedOperator: '<',
       recommendedThreshold: 99,
-      unit: '%'
+      unit: '%',
     },
     {
       type: 'error_rate',
@@ -135,7 +138,7 @@ const metricDefinitions = computed(() => {
       description: t('admin.ops.alertRules.metricDescriptions.errorRate'),
       recommendedOperator: '>',
       recommendedThreshold: 1,
-      unit: '%'
+      unit: '%',
     },
     {
       type: 'upstream_error_rate',
@@ -144,7 +147,7 @@ const metricDefinitions = computed(() => {
       description: t('admin.ops.alertRules.metricDescriptions.upstreamErrorRate'),
       recommendedOperator: '>',
       recommendedThreshold: 1,
-      unit: '%'
+      unit: '%',
     },
     {
       type: 'cpu_usage_percent',
@@ -153,7 +156,7 @@ const metricDefinitions = computed(() => {
       description: t('admin.ops.alertRules.metricDescriptions.cpu'),
       recommendedOperator: '>',
       recommendedThreshold: 80,
-      unit: '%'
+      unit: '%',
     },
     {
       type: 'memory_usage_percent',
@@ -162,7 +165,7 @@ const metricDefinitions = computed(() => {
       description: t('admin.ops.alertRules.metricDescriptions.memory'),
       recommendedOperator: '>',
       recommendedThreshold: 80,
-      unit: '%'
+      unit: '%',
     },
     {
       type: 'disk_usage_percent',
@@ -171,7 +174,7 @@ const metricDefinitions = computed(() => {
       description: t('admin.ops.alertRules.metricDescriptions.disk'),
       recommendedOperator: '>',
       recommendedThreshold: 85,
-      unit: '%'
+      unit: '%',
     },
     {
       type: 'concurrency_queue_depth',
@@ -179,7 +182,7 @@ const metricDefinitions = computed(() => {
       label: t('admin.ops.alertRules.metrics.queueDepth'),
       description: t('admin.ops.alertRules.metricDescriptions.queueDepth'),
       recommendedOperator: '>',
-      recommendedThreshold: 10
+      recommendedThreshold: 10,
     },
 
     // Group-level metrics (requires group_id filter)
@@ -189,7 +192,7 @@ const metricDefinitions = computed(() => {
       label: t('admin.ops.alertRules.metrics.groupAvailableProviders'),
       description: t('admin.ops.alertRules.metricDescriptions.groupAvailableProviders'),
       recommendedOperator: '<',
-      recommendedThreshold: 1
+      recommendedThreshold: 1,
     },
     {
       type: 'group_available_ratio',
@@ -198,7 +201,7 @@ const metricDefinitions = computed(() => {
       description: t('admin.ops.alertRules.metricDescriptions.groupAvailableRatio'),
       recommendedOperator: '<',
       recommendedThreshold: 50,
-      unit: '%'
+      unit: '%',
     },
     {
       type: 'group_rate_limit_ratio',
@@ -207,7 +210,7 @@ const metricDefinitions = computed(() => {
       description: t('admin.ops.alertRules.metricDescriptions.groupRateLimitRatio'),
       recommendedOperator: '>',
       recommendedThreshold: 10,
-      unit: '%'
+      unit: '%',
     },
 
     // Provider-level metrics
@@ -217,7 +220,7 @@ const metricDefinitions = computed(() => {
       label: t('admin.ops.alertRules.metrics.providerRateLimitedCount'),
       description: t('admin.ops.alertRules.metricDescriptions.providerRateLimitedCount'),
       recommendedOperator: '>',
-      recommendedThreshold: 0
+      recommendedThreshold: 0,
     },
     {
       type: 'provider_error_count',
@@ -225,7 +228,7 @@ const metricDefinitions = computed(() => {
       label: t('admin.ops.alertRules.metrics.providerErrorCount'),
       description: t('admin.ops.alertRules.metricDescriptions.providerErrorCount'),
       recommendedOperator: '>',
-      recommendedThreshold: 0
+      recommendedThreshold: 0,
     },
     {
       type: 'provider_error_ratio',
@@ -234,7 +237,7 @@ const metricDefinitions = computed(() => {
       description: t('admin.ops.alertRules.metricDescriptions.providerErrorRatio'),
       recommendedOperator: '>',
       recommendedThreshold: 5,
-      unit: '%'
+      unit: '%',
     },
     {
       type: 'overload_provider_count',
@@ -242,8 +245,8 @@ const metricDefinitions = computed(() => {
       label: t('admin.ops.alertRules.metrics.overloadProviderCount'),
       description: t('admin.ops.alertRules.metricDescriptions.overloadProviderCount'),
       recommendedOperator: '>',
-      recommendedThreshold: 0
-    }
+      recommendedThreshold: 0,
+    },
   ] satisfies MetricDefinition[]
 })
 
@@ -263,9 +266,9 @@ const metricOptions = computed(() => {
         value: headerValue,
         label: t(`admin.ops.alertRules.metricGroups.${group}`),
         disabled: true,
-        kind: 'group'
+        kind: 'group',
       },
-      ...items.map((m) => ({ value: m.type, label: m.label }))
+      ...items.map((m) => ({ value: m.type, label: m.label })),
     ]
   }
 
@@ -299,7 +302,7 @@ function newRuleDraft(): AlertRule {
     sustained_minutes: 2,
     severity: 'P1',
     cooldown_minutes: 10,
-    notify_email: true
+    notify_email: true,
   }
 }
 
@@ -327,13 +330,27 @@ const editorValidation = computed(() => {
   if (!r.operator) errors.push(t('admin.ops.alertRules.validation.operatorRequired'))
   if (!(typeof r.threshold === 'number' && Number.isFinite(r.threshold)))
     errors.push(t('admin.ops.alertRules.validation.thresholdRequired'))
-  if (!(typeof r.window_minutes === 'number' && Number.isFinite(r.window_minutes) && [1, 5, 60].includes(r.window_minutes))) {
+  if (!(
+    typeof r.window_minutes === 'number' &&
+    Number.isFinite(r.window_minutes) &&
+    [1, 5, 60].includes(r.window_minutes)
+  )) {
     errors.push(t('admin.ops.alertRules.validation.windowRange'))
   }
-  if (!(typeof r.sustained_minutes === 'number' && Number.isFinite(r.sustained_minutes) && r.sustained_minutes >= 1 && r.sustained_minutes <= 1440)) {
+  if (!(
+    typeof r.sustained_minutes === 'number' &&
+    Number.isFinite(r.sustained_minutes) &&
+    r.sustained_minutes >= 1 &&
+    r.sustained_minutes <= 1440
+  )) {
     errors.push(t('admin.ops.alertRules.validation.sustainedRange'))
   }
-  if (!(typeof r.cooldown_minutes === 'number' && Number.isFinite(r.cooldown_minutes) && r.cooldown_minutes >= 0 && r.cooldown_minutes <= 1440)) {
+  if (!(
+    typeof r.cooldown_minutes === 'number' &&
+    Number.isFinite(r.cooldown_minutes) &&
+    r.cooldown_minutes >= 0 &&
+    r.cooldown_minutes <= 1440
+  )) {
     errors.push(t('admin.ops.alertRules.validation.cooldownRange'))
   }
   return { valid: errors.length === 0, errors }
@@ -342,7 +359,9 @@ const editorValidation = computed(() => {
 async function save() {
   if (!draft.value) return
   if (!editorValidation.value.valid) {
-    appStore.showError(editorValidation.value.errors[0] || t('admin.ops.alertRules.validation.invalid'))
+    appStore.showError(
+      editorValidation.value.errors[0] || t('admin.ops.alertRules.validation.invalid'),
+    )
     return
   }
   saving.value = true
@@ -394,11 +413,17 @@ function cancelDelete() {
 </script>
 
 <template>
-  <div class="rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700">
+  <div
+    class="rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700"
+  >
     <div class="mb-4 flex flex-wrap items-end justify-between gap-3 sm:gap-4">
       <div>
-        <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{ t('admin.ops.alertRules.title') }}</h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.alertRules.description') }}</p>
+        <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{
+          t('admin.ops.alertRules.title')
+        }}</h3>
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{
+          t('admin.ops.alertRules.description')
+        }}</p>
       </div>
 
       <div class="flex items-center gap-2">
@@ -426,22 +451,35 @@ function cancelDelete() {
       {{ t('admin.ops.alertRules.loading') }}
     </div>
 
-    <div v-else-if="sortedRules.length === 0" class="rounded-surface border border-dashed border-gray-200 p-8 text-center text-sm text-gray-500 dark:border-dark-700 dark:text-gray-400">
+    <div
+      v-else-if="sortedRules.length === 0"
+      class="rounded-surface border border-dashed border-gray-200 p-8 text-center text-sm text-gray-500 dark:border-dark-700 dark:text-gray-400"
+    >
       {{ t('admin.ops.alertRules.empty') }}
     </div>
 
-    <div v-else class="max-h-[520px] overflow-hidden rounded-surface border border-gray-200 dark:border-dark-700"> <!-- check-ui-allow: 告警规则表局部高度 -->
-      <div class="max-h-[520px] overflow-y-auto"> <!-- check-ui-allow: 告警规则表局部高度 -->
+    <div
+      v-else
+      class="max-h-[520px] overflow-hidden rounded-surface border border-gray-200 dark:border-dark-700"
+    >
+      <!-- check-ui-allow: 告警规则表局部高度 -->
+      <div class="max-h-[520px] overflow-y-auto">
+        <!-- check-ui-allow: 告警规则表局部高度 -->
         <div v-if="!isDesktopViewport" class="divide-y divide-gray-100 dark:divide-dark-800">
           <div v-for="row in sortedRules" :key="row.id" class="space-y-2 p-4">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-xs font-bold text-gray-900 dark:text-white">{{ row.name }}</div>
-                <div v-if="row.description" class="mt-0.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">
+                <div
+                  v-if="row.description"
+                  class="mt-0.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400"
+                >
                   {{ row.description }}
                 </div>
               </div>
-              <span class="shrink-0 text-xs font-bold text-gray-700 dark:text-gray-200">{{ row.severity }}</span>
+              <span class="shrink-0 text-xs font-bold text-gray-700 dark:text-gray-200">{{
+                row.severity
+              }}</span>
             </div>
             <div class="text-xs text-gray-700 dark:text-gray-200">
               <span class="font-mono">{{ row.metric_type }}</span>
@@ -453,8 +491,12 @@ function cancelDelete() {
                 {{ row.enabled ? t('common.enabled') : t('common.disabled') }}
               </span>
               <div class="flex items-center gap-2">
-                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">{{ t('common.edit') }}</button>
-                <button class="btn btn-sm btn-danger" @click="requestDelete(row)">{{ t('common.delete') }}</button>
+                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">{{
+                  t('common.edit')
+                }}</button>
+                <button class="btn btn-sm btn-danger" @click="requestDelete(row)">{{
+                  t('common.delete')
+                }}</button>
               </div>
             </div>
             <div v-if="row.updated_at" class="text-xs text-gray-400">
@@ -465,28 +507,45 @@ function cancelDelete() {
         <table v-else class="min-w-full divide-y divide-gray-200 dark:divide-dark-700">
           <thead class="sticky top-0 z-10 bg-gray-50 dark:bg-dark-950">
             <tr>
-              <th class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
+              <th
+                class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
+              >
                 {{ t('admin.ops.alertRules.table.name') }}
               </th>
-              <th class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
+              <th
+                class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
+              >
                 {{ t('admin.ops.alertRules.table.metric') }}
               </th>
-              <th class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
+              <th
+                class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
+              >
                 {{ t('admin.ops.alertRules.table.severity') }}
               </th>
-              <th class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
+              <th
+                class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
+              >
                 {{ t('admin.ops.alertRules.table.enabled') }}
               </th>
-              <th class="px-4 py-3 text-right text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
+              <th
+                class="px-4 py-3 text-right text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
+              >
                 {{ t('admin.ops.alertRules.table.actions') }}
               </th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900">
-            <tr v-for="row in sortedRules" :key="row.id" class="hover:bg-gray-50 dark:hover:bg-dark-700/50">
+            <tr
+              v-for="row in sortedRules"
+              :key="row.id"
+              class="hover:bg-gray-50 dark:hover:bg-dark-700/50"
+            >
               <td class="px-4 py-3">
                 <div class="text-xs font-bold text-gray-900 dark:text-white">{{ row.name }}</div>
-                <div v-if="row.description" class="mt-0.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">
+                <div
+                  v-if="row.description"
+                  class="mt-0.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400"
+                >
                   {{ row.description }}
                 </div>
                 <div v-if="row.updated_at" class="mt-1 text-xs text-gray-400">
@@ -498,15 +557,21 @@ function cancelDelete() {
                 <span class="mx-1 text-gray-400">{{ row.operator }}</span>
                 <span class="font-mono">{{ row.threshold }}</span>
               </td>
-              <td class="whitespace-nowrap px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-200">
+              <td
+                class="whitespace-nowrap px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-200"
+              >
                 {{ row.severity }}
               </td>
               <td class="whitespace-nowrap px-4 py-3 text-xs text-gray-700 dark:text-gray-200">
                 {{ row.enabled ? t('common.enabled') : t('common.disabled') }}
               </td>
               <td class="whitespace-nowrap px-4 py-3 text-right text-xs">
-                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">{{ t('common.edit') }}</button>
-                <button class="ml-2 btn btn-sm btn-danger" @click="requestDelete(row)">{{ t('common.delete') }}</button>
+                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">{{
+                  t('common.edit')
+                }}</button>
+                <button class="ml-2 btn btn-sm btn-danger" @click="requestDelete(row)">{{
+                  t('common.delete')
+                }}</button>
               </td>
             </tr>
           </tbody>
@@ -516,12 +581,17 @@ function cancelDelete() {
 
     <BaseDialog
       :show="showEditor"
-      :title="editingId ? t('admin.ops.alertRules.editTitle') : t('admin.ops.alertRules.createTitle')"
+      :title="
+        editingId ? t('admin.ops.alertRules.editTitle') : t('admin.ops.alertRules.createTitle')
+      "
       width="wide"
       @close="showEditor = false"
     >
       <div class="space-y-4">
-        <div v-if="!editorValidation.valid" class="rounded-surface bg-red-50 p-4 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">
+        <div
+          v-if="!editorValidation.valid"
+          class="rounded-surface bg-red-50 p-4 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300"
+        >
           <div class="font-bold">{{ t('admin.ops.alertRules.validation.title') }}</div>
           <ul class="mt-1 list-disc pl-5">
             <li v-for="e in editorValidation.errors" :key="e">{{ e }}</li>
@@ -542,14 +612,17 @@ function cancelDelete() {
           <div>
             <label class="input-label">{{ t('admin.ops.alertRules.form.metric') }}</label>
             <Select v-model="draft!.metric_type" :options="metricOptions" />
-            <div v-if="selectedMetricDefinition" class="mt-1 space-y-0.5 text-xs text-gray-500 dark:text-gray-400">
+            <div
+              v-if="selectedMetricDefinition"
+              class="mt-1 space-y-0.5 text-xs text-gray-500 dark:text-gray-400"
+            >
               <p>{{ selectedMetricDefinition.description }}</p>
               <p>
                 {{
                   t('admin.ops.alertRules.hints.recommended', {
                     operator: selectedMetricDefinition.recommendedOperator,
                     threshold: selectedMetricDefinition.recommendedThreshold,
-                    unit: selectedMetricDefinition.unit || ''
+                    unit: selectedMetricDefinition.unit || '',
                   })
                 }}
               </p>
@@ -574,7 +647,11 @@ function cancelDelete() {
               :error="isGroupMetricSelected && !draftGroupId"
             />
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ isGroupMetricSelected ? t('admin.ops.alertRules.hints.groupRequired') : t('admin.ops.alertRules.hints.groupOptional') }}
+              {{
+                isGroupMetricSelected
+                  ? t('admin.ops.alertRules.hints.groupRequired')
+                  : t('admin.ops.alertRules.hints.groupOptional')
+              }}
             </p>
           </div>
 
@@ -595,22 +672,50 @@ function cancelDelete() {
 
           <div>
             <label class="input-label">{{ t('admin.ops.alertRules.form.sustained') }}</label>
-            <input v-model.number="draft!.sustained_minutes" class="input" type="number" min="1" max="1440" />
+            <input
+              v-model.number="draft!.sustained_minutes"
+              class="input"
+              type="number"
+              min="1"
+              max="1440"
+            />
           </div>
 
           <div>
             <label class="input-label">{{ t('admin.ops.alertRules.form.cooldown') }}</label>
-            <input v-model.number="draft!.cooldown_minutes" class="input" type="number" min="0" max="1440" />
+            <input
+              v-model.number="draft!.cooldown_minutes"
+              class="input"
+              type="number"
+              min="0"
+              max="1440"
+            />
           </div>
 
-          <div class="flex items-center justify-between rounded-surface bg-gray-50 px-4 py-3 dark:bg-dark-900/50 md:col-span-2">
-            <span class="text-xs font-bold text-gray-700 dark:text-gray-200">{{ t('admin.ops.alertRules.form.enabled') }}</span>
-            <input v-model="draft!.enabled" type="checkbox" class="h-4 w-4 rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500" />
+          <div
+            class="flex items-center justify-between rounded-surface bg-gray-50 px-4 py-3 dark:bg-dark-900/50 md:col-span-2"
+          >
+            <span class="text-xs font-bold text-gray-700 dark:text-gray-200">{{
+              t('admin.ops.alertRules.form.enabled')
+            }}</span>
+            <input
+              v-model="draft!.enabled"
+              type="checkbox"
+              class="h-4 w-4 rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500"
+            />
           </div>
 
-          <div class="flex items-center justify-between rounded-surface bg-gray-50 px-4 py-3 dark:bg-dark-900/50 md:col-span-2">
-            <span class="text-xs font-bold text-gray-700 dark:text-gray-200">{{ t('admin.ops.alertRules.form.notifyEmail') }}</span>
-            <input v-model="draft!.notify_email" type="checkbox" class="h-4 w-4 rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500" />
+          <div
+            class="flex items-center justify-between rounded-surface bg-gray-50 px-4 py-3 dark:bg-dark-900/50 md:col-span-2"
+          >
+            <span class="text-xs font-bold text-gray-700 dark:text-gray-200">{{
+              t('admin.ops.alertRules.form.notifyEmail')
+            }}</span>
+            <input
+              v-model="draft!.notify_email"
+              type="checkbox"
+              class="h-4 w-4 rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500"
+            />
           </div>
         </div>
       </div>

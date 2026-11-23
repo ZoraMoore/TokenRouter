@@ -36,9 +36,14 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', ResizeObserverMock)
   // jsdom 不做布局，通过几何输入覆盖不等宽选项和换行后的坐标。
   for (const [property, field] of Object.entries({
-    offsetLeft: 'x', offsetTop: 'y', offsetWidth: 'width', offsetHeight: 'height',
+    offsetLeft: 'x',
+    offsetTop: 'y',
+    offsetWidth: 'width',
+    offsetHeight: 'height',
   })) {
-    vi.spyOn(HTMLElement.prototype, property as 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+    vi.spyOn(HTMLElement.prototype, property as 'offsetLeft', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
       return Number(this.dataset[field] || 0)
     })
   }
@@ -55,7 +60,7 @@ describe('分段切换背景', () => {
   it('首次直接定位，切换到不同宽度的选项时不替换按钮或焦点语义', async () => {
     wrapper = mount(Fixture)
     const root = wrapper.element as HTMLElement
-    const buttons = wrapper.findAll('button').map(button => button.element)
+    const buttons = wrapper.findAll('button').map((button) => button.element)
     expect(root.hasAttribute('data-segmented-ready')).toBe(true)
     expect(root.style.getPropertyValue('--segmented-x')).toBe('2px')
     expect(root.style.getPropertyValue('--segmented-width')).toBe('80px')
@@ -63,7 +68,7 @@ describe('分段切换背景', () => {
     await wrapper.setProps({ active: 1 })
     expect(root.style.getPropertyValue('--segmented-x')).toBe('82px')
     expect(root.style.getPropertyValue('--segmented-width')).toBe('100px')
-    expect(wrapper.findAll('button').map(button => button.element)).toEqual(buttons)
+    expect(wrapper.findAll('button').map((button) => button.element)).toEqual(buttons)
     expect(buttons[1].getAttribute('aria-pressed')).toBe('true')
 
     await wrapper.setProps({ active: 2 })

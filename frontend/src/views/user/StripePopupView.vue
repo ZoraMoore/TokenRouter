@@ -1,6 +1,7 @@
 <template>
   <div class="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-slate-950">
-    <div v-content-reveal="route.path"
+    <div
+      v-content-reveal="route.path"
       class="w-full max-w-md space-y-4 rounded-surface border border-slate-200 bg-white p-6 shadow-lg dark:border-dark-600 dark:bg-slate-900"
     >
       <!-- Amount + Order ID -->
@@ -29,7 +30,12 @@
 
       <!-- Success -->
       <div v-else-if="success" class="space-y-3 py-4 text-center">
-        <Icon name="checkCircle" size="xl" :animate-on-hover="false" class="mx-auto h-12 w-12 text-green-600 dark:text-green-400" />
+        <Icon
+          name="checkCircle"
+          size="xl"
+          :animate-on-hover="false"
+          class="mx-auto h-12 w-12 text-green-600 dark:text-green-400"
+        />
         <p class="text-sm text-gray-500 dark:text-dark-300">{{ t('payment.result.success') }}</p>
         <button
           class="text-sm underline dark:text-blue-400 dark:hover:text-blue-300"
@@ -42,10 +48,7 @@
 
       <!-- Loading / Redirecting -->
       <div v-else class="flex items-center justify-center py-8">
-        <div
-          class="spinner h-8 w-8"
-          :style="{ color: methodColor }"
-        />
+        <div class="spinner h-8 w-8" :style="{ color: methodColor }" />
         <span class="ml-3 text-sm text-gray-500 dark:text-dark-300">{{ hint }}</span>
       </div>
     </div>
@@ -65,7 +68,10 @@ import { isMobileDevice } from '@/utils/device'
 import { buildApiUrl } from '@/api/client'
 
 interface StripeWithWechatPay {
-  confirmWechatPayPayment(clientSecret: string, options: Record<string, unknown>): Promise<{ error?: { message?: string }; paymentIntent?: { status: string } }>
+  confirmWechatPayPayment(
+    clientSecret: string,
+    options: Record<string, unknown>,
+  ): Promise<{ error?: { message?: string }; paymentIntent?: { status: string } }>
 }
 
 const METHOD_COLORS: Record<string, string> = {
@@ -96,7 +102,9 @@ let messageHandler: ((event: MessageEvent) => void) | null = null
 const PENDING_POLL_INTERVAL_MS = 3000
 const PROCESSING_POLL_INTERVAL_MS = 15000
 
-function closeWindow() { window.close() }
+function closeWindow() {
+  window.close()
+}
 
 function clearInitTimeout() {
   if (initTimeoutTimer) {
@@ -148,20 +156,31 @@ async function initStripe(clientSecret: string, publishableKey: string) {
   try {
     const { loadStripe } = await import('@stripe/stripe-js/pure')
     const stripe = await loadStripe(publishableKey)
-    if (!stripe) { error.value = t('payment.stripeLoadFailed'); return }
+    if (!stripe) {
+      error.value = t('payment.stripeLoadFailed')
+      return
+    }
 
-    const returnUrl = window.location.origin + '/payment/result?order_id=' + orderId + '&status=success'
+    const returnUrl =
+      window.location.origin + '/payment/result?order_id=' + orderId + '&status=success'
 
     if (method === 'alipay') {
       // 支付宝在当前弹窗中跳转到支付页面。
-      const { error: err } = await stripe.confirmAlipayPayment(clientSecret, { return_url: returnUrl })
+      const { error: err } = await stripe.confirmAlipayPayment(clientSecret, {
+        return_url: returnUrl,
+      })
       if (err) error.value = err.message || t('payment.result.failed')
     } else if (method === 'wechat_pay') {
       // 微信支付由 Stripe 展示内置二维码，关闭二维码后继续查询本地订单。
       hint.value = t('payment.stripePopup.loadingQr')
-      const result = await (stripe as unknown as StripeWithWechatPay).confirmWechatPayPayment(clientSecret, {
-        payment_method_options: { wechat_pay: { client: isMobileDevice() ? 'mobile_web' : 'web' } },
-      })
+      const result = await (stripe as unknown as StripeWithWechatPay).confirmWechatPayPayment(
+        clientSecret,
+        {
+          payment_method_options: {
+            wechat_pay: { client: isMobileDevice() ? 'mobile_web' : 'web' },
+          },
+        },
+      )
       if (result.error) {
         error.value = result.error.message || t('payment.result.failed')
       } else if (result.paymentIntent?.status === 'succeeded') {
@@ -190,7 +209,10 @@ async function pollOrderStatus() {
     // 认证令牌固定存储在 auth_token，弹窗查询也必须携带它。
     const token = localStorage.getItem('auth_token') || ''
     const res = await fetch(buildApiUrl(`/payment/orders/${orderId}`), {
-      headers: { 'Accept-Language': getLocale(), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      headers: {
+        'Accept-Language': getLocale(),
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      },
       credentials: 'include',
     })
     if (!res.ok) return
@@ -207,7 +229,9 @@ async function pollOrderStatus() {
       stopPolling()
       error.value = status === 'CANCELLED' ? t('payment.qr.cancelled') : t('payment.qr.expired')
     }
-  } catch { /* 查询失败时由下一轮重试。 */ } finally {
+  } catch {
+    /* 查询失败时由下一轮重试。 */
+  } finally {
     pollInFlight = false
   }
 }

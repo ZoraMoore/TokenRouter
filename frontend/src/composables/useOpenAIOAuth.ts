@@ -61,7 +61,7 @@ export function useOpenAIOAuth() {
 
   const requestAuthSession = async (
     proxyId?: number | null,
-    redirectUri?: string
+    redirectUri?: string,
   ): Promise<OpenAIOAuthSession | null> => {
     const payload: Record<string, unknown> = {}
     if (proxyId) {
@@ -73,12 +73,12 @@ export function useOpenAIOAuth() {
 
     const response = await adminAPI.providers.generateAuthUrl(
       `${endpointPrefix}/generate-auth-url`,
-      payload
+      payload,
     )
     return {
       authUrl: response.auth_url,
       sessionId: response.session_id,
-      state: extractStateFromAuthUrl(response.auth_url)
+      state: extractStateFromAuthUrl(response.auth_url),
     }
   }
 
@@ -95,7 +95,7 @@ export function useOpenAIOAuth() {
   // Generate auth URL for OpenAI OAuth
   const generateAuthUrl = async (
     proxyId?: number | null,
-    redirectUri?: string
+    redirectUri?: string,
   ): Promise<boolean> => {
     loading.value = true
     authUrl.value = ''
@@ -111,7 +111,10 @@ export function useOpenAIOAuth() {
       setCurrentAuthSession(session)
       return true
     } catch (err: any) {
-      error.value = extractApiErrorMessage(err, t('admin.providers.oauth.openai.failedToGenerateUrl'))
+      error.value = extractApiErrorMessage(
+        err,
+        t('admin.providers.oauth.openai.failedToGenerateUrl'),
+      )
       appStore.showError(error.value)
       return false
     } finally {
@@ -122,7 +125,7 @@ export function useOpenAIOAuth() {
   // 追加生成一条授权链接，用于 OpenAI OAuth 批量导入时保持多组 session/state。
   const appendAuthUrl = async (
     proxyId?: number | null,
-    redirectUri?: string
+    redirectUri?: string,
   ): Promise<OpenAIOAuthSession | null> => {
     loading.value = true
     error.value = ''
@@ -134,7 +137,10 @@ export function useOpenAIOAuth() {
       setCurrentAuthSession(session)
       return session
     } catch (err: any) {
-      error.value = extractApiErrorMessage(err, t('admin.providers.oauth.openai.failedToGenerateUrl'))
+      error.value = extractApiErrorMessage(
+        err,
+        t('admin.providers.oauth.openai.failedToGenerateUrl'),
+      )
       appStore.showError(error.value)
       return null
     } finally {
@@ -143,7 +149,9 @@ export function useOpenAIOAuth() {
   }
 
   const removeAuthSession = (targetSessionId: string) => {
-    authSessions.value = authSessions.value.filter((session) => session.sessionId !== targetSessionId)
+    authSessions.value = authSessions.value.filter(
+      (session) => session.sessionId !== targetSessionId,
+    )
     if (sessionId.value === targetSessionId) {
       setCurrentAuthSession(authSessions.value[authSessions.value.length - 1] || null)
     }
@@ -155,7 +163,7 @@ export function useOpenAIOAuth() {
     currentSessionId: string,
     state: string,
     proxyId?: number | null,
-    tlsFingerprintRouterId?: number | null
+    tlsFingerprintRouterId?: number | null,
   ): Promise<OpenAITokenInfo | null> => {
     if (!code.trim() || !currentSessionId || !state.trim()) {
       error.value = 'Missing auth code, session ID, or state'
@@ -175,7 +183,7 @@ export function useOpenAIOAuth() {
       } = {
         session_id: currentSessionId,
         code: code.trim(),
-        state: state.trim()
+        state: state.trim(),
       }
       if (proxyId) {
         payload.proxy_id = proxyId
@@ -184,14 +192,17 @@ export function useOpenAIOAuth() {
         payload.tls_fingerprint_router_id = tlsFingerprintRouterId
       }
 
-      const tokenInfo = await adminAPI.providers.exchangeCode(`${endpointPrefix}/exchange-code`, payload)
+      const tokenInfo = await adminAPI.providers.exchangeCode(
+        `${endpointPrefix}/exchange-code`,
+        payload,
+      )
       return tokenInfo as OpenAITokenInfo
     } catch (err: any) {
       error.value = extractI18nErrorMessage(
         err,
         t,
         'admin.providers.oauth.openai.errors',
-        t('admin.providers.oauth.openai.failedToExchangeCode')
+        t('admin.providers.oauth.openai.failedToExchangeCode'),
       )
       appStore.showError(error.value)
       return null
@@ -206,7 +217,7 @@ export function useOpenAIOAuth() {
     refreshToken: string,
     proxyId?: number | null,
     clientId?: string,
-    tlsFingerprintRouterId?: number | null
+    tlsFingerprintRouterId?: number | null,
   ): Promise<OpenAITokenInfo | null> => {
     if (!refreshToken.trim()) {
       error.value = 'Missing refresh token'
@@ -223,7 +234,7 @@ export function useOpenAIOAuth() {
         proxyId,
         `${endpointPrefix}/refresh-token`,
         clientId,
-        tlsFingerprintRouterId
+        tlsFingerprintRouterId,
       )
       return tokenInfo as OpenAITokenInfo
     } catch (err: any) {
@@ -231,7 +242,7 @@ export function useOpenAIOAuth() {
         err,
         t,
         'admin.providers.oauth.openai.errors',
-        t('admin.providers.oauth.openai.failedToValidateRT')
+        t('admin.providers.oauth.openai.failedToValidateRT'),
       )
       appStore.showError(error.value)
       return null
@@ -244,7 +255,7 @@ export function useOpenAIOAuth() {
   const buildCredentials = (tokenInfo: OpenAITokenInfo): Record<string, unknown> => {
     const creds: Record<string, unknown> = {
       access_token: tokenInfo.access_token,
-      expires_at: tokenInfo.expires_at
+      expires_at: tokenInfo.expires_at,
     }
 
     // 仅在返回了新的 refresh_token 时才写入，防止用空值覆盖已有令牌
@@ -310,6 +321,6 @@ export function useOpenAIOAuth() {
     exchangeAuthCode,
     validateRefreshToken,
     buildCredentials,
-    buildExtraInfo
+    buildExtraInfo,
   }
 }

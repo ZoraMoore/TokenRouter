@@ -14,7 +14,7 @@ function collectCompileErrors(node: unknown, path: string, out: string[]): void 
     baseCompile(node, {
       onError: (err) => {
         out.push(`${path}: ${err.message}`)
-      }
+      },
     })
     return
   }
@@ -32,7 +32,7 @@ function collectCompileErrors(node: unknown, path: string, out: string[]): void 
 describe('locale messages compile', () => {
   it.each([
     ['zh', zh],
-    ['en', en]
+    ['en', en],
   ] as const)('%s messages all compile without placeholder errors', (locale, messages) => {
     const errors: string[] = []
     collectCompileErrors(messages, locale, errors)

@@ -16,7 +16,9 @@ export interface APIActivityStats {
   generated_at: string
 }
 
-export async function getAPIActivity(options?: { signal?: AbortSignal }): Promise<APIActivityStats> {
+export async function getAPIActivity(options?: {
+  signal?: AbortSignal
+}): Promise<APIActivityStats> {
   const { data } = await apiClient.get<APIActivityStats>('/admin/users/activity-stats', options)
   return data
 }
@@ -85,16 +87,16 @@ export async function list(
     status?: 'active' | 'disabled'
     role?: 'admin' | 'user'
     search?: string
-    group_name?: string         // fuzzy filter by allowed group name
-    api_key_group_id?: number   // 按用户 API Key 绑定的分组过滤
-    attributes?: Record<number, string>  // attributeId -> value
+    group_name?: string // fuzzy filter by allowed group name
+    api_key_group_id?: number // 按用户 API Key 绑定的分组过滤
+    attributes?: Record<number, string> // attributeId -> value
     include_subscriptions?: boolean
     sort_by?: string
     sort_order?: 'asc' | 'desc'
   },
   options?: {
     signal?: AbortSignal
-  }
+  },
 ): Promise<PaginatedResponse<AdminUser>> {
   // Build params with attribute filters in attr[id]=value format
   const params: Record<string, any> = {
@@ -107,7 +109,7 @@ export async function list(
     api_key_group_id: filters?.api_key_group_id,
     include_subscriptions: filters?.include_subscriptions,
     sort_by: filters?.sort_by,
-    sort_order: filters?.sort_order
+    sort_order: filters?.sort_order,
   }
 
   // Add attribute filters as attr[id]=value
@@ -120,7 +122,7 @@ export async function list(
   }
   const { data } = await apiClient.get<PaginatedResponse<AdminUser>>('/admin/users', {
     params,
-    signal: options?.signal
+    signal: options?.signal,
   })
   return data
 }
@@ -192,23 +194,23 @@ export async function updateBalance(
   id: number,
   balance: number,
   operation: 'set' | 'add' | 'subtract' = 'set',
-  notes?: string
+  notes?: string,
 ): Promise<AdminUser> {
   const { data } = await apiClient.post<AdminUser>(`/admin/users/${id}/balance`, {
     balance,
     operation,
-    notes: notes || ''
+    notes: notes || '',
   })
   return data
 }
 
 /** 通过一次请求覆盖多个用户的并发数和/或 RPM 上限。 */
 export async function batchUpdateLimits(
-  request: BatchUpdateUserLimitsRequest
+  request: BatchUpdateUserLimitsRequest,
 ): Promise<BatchUpdateUserLimitsResponse> {
   const { data } = await apiClient.post<BatchUpdateUserLimitsResponse>(
     '/admin/users/batch-limits',
-    request
+    request,
   )
   return data
 }
@@ -266,13 +268,13 @@ export async function getUserBalanceHistory(
   id: number,
   page: number = 1,
   pageSize: number = 20,
-  type?: string
+  type?: string,
 ): Promise<BalanceHistoryResponse> {
   const params: Record<string, any> = { page, page_size: pageSize }
   if (type) params.type = type
   const { data } = await apiClient.get<BalanceHistoryResponse>(
     `/admin/users/${id}/balance-history`,
-    { params }
+    { params },
   )
   return data
 }
@@ -287,22 +289,22 @@ export async function getUserBalanceHistory(
 export async function replaceGroup(
   userId: number,
   oldGroupId: number,
-  newGroupId: number
+  newGroupId: number,
 ): Promise<{ migrated_keys: number }> {
   const { data } = await apiClient.post<{ migrated_keys: number }>(
     `/admin/users/${userId}/replace-group`,
-    { old_group_id: oldGroupId, new_group_id: newGroupId }
+    { old_group_id: oldGroupId, new_group_id: newGroupId },
   )
   return data
 }
 
 export async function bindUserAuthIdentity(
   userId: number,
-  input: AdminBindAuthIdentityRequest
+  input: AdminBindAuthIdentityRequest,
 ): Promise<AdminBoundAuthIdentity> {
   const { data } = await apiClient.post<AdminBoundAuthIdentity>(
     `/admin/users/${userId}/auth-identities`,
-    input
+    input,
   )
   return data
 }

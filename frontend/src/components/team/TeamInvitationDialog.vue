@@ -5,10 +5,18 @@
     width="narrow"
     @close="emit('close')"
   >
-    <ContentSkeleton v-if="loading" data-testid="invitation-loading" variant="detail" :rows="4" class="min-h-48 py-4" />
+    <ContentSkeleton
+      v-if="loading"
+      data-testid="invitation-loading"
+      variant="detail"
+      :rows="4"
+      class="min-h-48 py-4"
+    />
 
     <div v-else-if="error" class="py-4" data-testid="invitation-error">
-      <div class="flex items-start gap-3 rounded-control bg-red-50 p-4 text-red-700 dark:bg-red-950/30 dark:text-red-300">
+      <div
+        class="flex items-start gap-3 rounded-control bg-red-50 p-4 text-red-700 dark:bg-red-950/30 dark:text-red-300"
+      >
         <Icon name="exclamationTriangle" size="md" class="mt-0.5 shrink-0" />
         <p class="min-w-0 text-sm leading-6">{{ error }}</p>
       </div>
@@ -16,7 +24,9 @@
 
     <div v-else-if="preview" data-testid="invitation-details">
       <div class="pb-5 text-center">
-        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-control bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">
+        <div
+          class="mx-auto flex h-12 w-12 items-center justify-center rounded-control bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"
+        >
           <Icon name="users" size="lg" />
         </div>
         <p class="mt-3 text-sm leading-6 text-gray-500 dark:text-gray-400">
@@ -25,28 +35,40 @@
       </div>
 
       <!-- 使用定义列表呈现邀请来源，移动端标签和值会自然换行。 -->
-      <dl class="divide-y divide-gray-100 border-y border-gray-200 dark:divide-dark-700 dark:border-dark-700">
+      <dl
+        class="divide-y divide-gray-100 border-y border-gray-200 dark:divide-dark-700 dark:border-dark-700"
+      >
         <div class="grid gap-1 py-3 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
           <dt class="text-sm text-gray-500 dark:text-gray-400">{{ t('team.invitedTeam') }}</dt>
-          <dd class="min-w-0 break-words text-sm font-medium text-gray-900 sm:text-right dark:text-white">
+          <dd
+            class="min-w-0 break-words text-sm font-medium text-gray-900 sm:text-right dark:text-white"
+          >
             {{ preview.team_name }}
           </dd>
         </div>
         <div class="grid gap-1 py-3 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
           <dt class="text-sm text-gray-500 dark:text-gray-400">{{ t('team.inviter') }}</dt>
-          <dd class="min-w-0 break-words text-sm font-medium text-gray-900 sm:text-right dark:text-white">
+          <dd
+            class="min-w-0 break-words text-sm font-medium text-gray-900 sm:text-right dark:text-white"
+          >
             {{ preview.inviter_name }}
           </dd>
         </div>
         <div class="grid gap-1 py-3 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
           <dt class="text-sm text-gray-500 dark:text-gray-400">{{ t('team.inviterEmail') }}</dt>
-          <dd class="min-w-0 break-all text-sm font-medium text-gray-900 sm:text-right dark:text-white">
+          <dd
+            class="min-w-0 break-all text-sm font-medium text-gray-900 sm:text-right dark:text-white"
+          >
             {{ preview.inviter_email }}
           </dd>
         </div>
         <div class="grid gap-1 py-3 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
-          <dt class="text-sm text-gray-500 dark:text-gray-400">{{ t('team.invitationExpiresAt') }}</dt>
-          <dd class="min-w-0 break-words text-sm font-medium text-gray-900 sm:text-right dark:text-white">
+          <dt class="text-sm text-gray-500 dark:text-gray-400">{{
+            t('team.invitationExpiresAt')
+          }}</dt>
+          <dd
+            class="min-w-0 break-words text-sm font-medium text-gray-900 sm:text-right dark:text-white"
+          >
             {{ formatDateTime(preview.expires_at) }}
           </dd>
         </div>

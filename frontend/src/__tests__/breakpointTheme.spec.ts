@@ -12,7 +12,7 @@ import {
   MEDIA_MIN_LG,
   MEDIA_MIN_MD,
   TABLE_DESKTOP_MEDIA_QUERY,
-  TABLE_DESKTOP_MIN_WIDTH
+  TABLE_DESKTOP_MIN_WIDTH,
 } from '../constants/layout'
 
 // JS 从 constants/layout.ts 读取断点，CSS 使用 Tailwind 默认 screens。
@@ -44,7 +44,7 @@ describe('响应式断点契约', () => {
     // CSS @media 不支持 var():CustomPageView 目录抽屉的 639 是 BREAKPOINT_SM - 1 的唯一字面量落点。
     const customPageView = readFileSync(
       resolve(dirname(fileURLToPath(import.meta.url)), '../views/user/CustomPageView.vue'),
-      'utf8'
+      'utf8',
     )
     expect(customPageView).toContain(`@media (max-width: ${BREAKPOINT_SM - 1}px)`)
     expect(customPageView).not.toContain('@media (max-width: 640px)')

@@ -30,13 +30,13 @@ type TencentCaptchaConstructor = {
   new (
     appId: string,
     callback: TencentCaptchaCallback,
-    options?: Record<string, unknown>
+    options?: Record<string, unknown>,
   ): TencentCaptchaInstance
   new (
     element: HTMLElement,
     appId: string,
     callback: TencentCaptchaCallback,
-    options?: Record<string, unknown>
+    options?: Record<string, unknown>,
   ): TencentCaptchaInstance
 }
 
@@ -51,7 +51,7 @@ declare global {
 
 const SCRIPT_SRC: Record<TencentCaptchaRegion, string> = {
   cn: 'https://turing.captcha.qcloud.com/TJCaptcha.js',
-  intl: 'https://ca.turing.captcha.qcloud.com/TJNCaptcha-global.js'
+  intl: 'https://ca.turing.captcha.qcloud.com/TJNCaptcha-global.js',
 }
 
 export function normalizeTencentCaptchaRegion(value?: string | null): TencentCaptchaRegion {
@@ -70,7 +70,7 @@ function existingGlobalRegion(): TencentCaptchaRegion {
 }
 
 export function loadTencentCaptcha(
-  region: TencentCaptchaRegion = 'cn'
+  region: TencentCaptchaRegion = 'cn',
 ): Promise<TencentCaptchaConstructor> {
   // 两个站点的 SDK 注册同名全局 TencentCaptcha，缓存必须按站点隔离，
   // 否则管理员切换站点后仍会复用上一个站点的构造函数。

@@ -1,6 +1,8 @@
 <template>
   <div class="card">
-    <div class="flex items-end justify-between border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+    <div
+      class="flex items-end justify-between border-b border-gray-100 px-6 py-4 dark:border-dark-700"
+    >
       <div>
         <h2 class="text-lg font-medium text-gray-900 dark:text-white">
           {{ t('profile.passkey.title') }}
@@ -31,7 +33,6 @@
       <div v-else>
         <Collapse :open="showAddForm" unmount-on-hide>
           <form
-
             class="mb-5 flex flex-col gap-3 rounded-control border border-gray-200 p-4 dark:border-dark-700 sm:flex-row sm:items-end"
             @submit.prevent="addPasskey"
           >
@@ -88,7 +89,8 @@
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('profile.passkey.createdAt', { date: formatDate(credential.created_at) }) }}
                 <template v-if="credential.last_used_at">
-                  · {{ t('profile.passkey.lastUsed', { date: formatDate(credential.last_used_at) }) }}
+                  ·
+                  {{ t('profile.passkey.lastUsed', { date: formatDate(credential.last_used_at) }) }}
                 </template>
               </p>
             </div>
@@ -218,7 +220,7 @@ function formatDate(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
     year: 'numeric',
     month: 'short',
-    day: 'numeric'
+    day: 'numeric',
   }).format(new Date(value))
 }
 
@@ -227,6 +229,6 @@ watch(
   () => {
     void loadCredentials()
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>

@@ -16,7 +16,12 @@
             @input="handleSearch"
           />
         </div>
-        <button @click="load" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')">
+        <button
+          @click="load"
+          :disabled="loading"
+          class="btn btn-secondary"
+          :title="t('common.refresh')"
+        >
           <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
         </button>
       </div>
@@ -38,7 +43,9 @@
           </template>
 
           <template #cell-balance="{ value }">
-            <span class="font-medium text-gray-900 dark:text-white">{{ formatBalanceAmount(Number(value ?? 0), { fractionDigits: 2 }) }}</span>
+            <span class="font-medium text-gray-900 dark:text-white">{{
+              formatBalanceAmount(Number(value ?? 0), { fractionDigits: 2 })
+            }}</span>
           </template>
 
           <template #cell-eligible="{ value }">
@@ -67,7 +74,9 @@
 
     <template #footer>
       <div class="flex justify-end">
-        <button type="button" class="btn btn-secondary" @click="handleClose">{{ t('common.close') }}</button>
+        <button type="button" class="btn btn-secondary" @click="handleClose">{{
+          t('common.close')
+        }}</button>
       </div>
     </template>
   </BaseDialog>
@@ -109,12 +118,12 @@ const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),
   total: 0,
-  pages: 0
+  pages: 0,
 })
 
 const sortState = reactive({
   sort_by: 'email',
-  sort_order: 'asc' as 'asc' | 'desc'
+  sort_order: 'asc' as 'asc' | 'desc',
 })
 
 const items = ref<AnnouncementUserReadStatus[]>([])
@@ -124,7 +133,7 @@ const columns = computed<Column[]>(() => [
   { key: 'username', label: t('admin.users.columns.username'), sortable: true },
   { key: 'balance', label: t('common.balance'), sortable: true },
   { key: 'eligible', label: t('admin.announcements.eligible') },
-  { key: 'read_at', label: t('admin.announcements.readAt') }
+  { key: 'read_at', label: t('admin.announcements.readAt') },
 ])
 
 let currentController: AbortController | null = null
@@ -170,9 +179,9 @@ async function load() {
       {
         search: search.value,
         sort_by: sortState.sort_by,
-        sort_order: sortState.sort_order
+        sort_order: sortState.sort_order,
       },
-      { signal }
+      { signal },
     )
 
     if (signal.aborted || currentController !== requestController) return
@@ -192,7 +201,9 @@ async function load() {
       return
     }
     console.error('Failed to load read status:', error)
-    appStore.showError(error.response?.data?.detail || t('admin.announcements.failedToLoadReadStatus'))
+    appStore.showError(
+      error.response?.data?.detail || t('admin.announcements.failedToLoadReadStatus'),
+    )
   } finally {
     if (currentController === requestController) {
       loading.value = false
@@ -241,7 +252,7 @@ watch(
     }
     pagination.page = 1
     load()
-  }
+  },
 )
 
 watch(
@@ -250,7 +261,7 @@ watch(
     if (!props.show) return
     pagination.page = 1
     load()
-  }
+  },
 )
 
 onUnmounted(() => {

@@ -1,9 +1,6 @@
 <template>
   <div :class="props.embedded ? '' : 'card'">
-    <div
-      v-if="!props.embedded"
-      class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-    >
+    <div v-if="!props.embedded" class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
       <h2 class="text-lg font-medium text-gray-900 dark:text-white">
         {{ t('profile.editProfile') }}
       </h2>
@@ -39,12 +36,15 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { userAPI } from '@/api'
 
-const props = withDefaults(defineProps<{
-  initialUsername: string
-  embedded?: boolean
-}>(), {
-  embedded: false,
-})
+const props = withDefaults(
+  defineProps<{
+    initialUsername: string
+    embedded?: boolean
+  }>(),
+  {
+    embedded: false,
+  },
+)
 
 const { t } = useI18n()
 const authStore = useAuthStore()
@@ -53,9 +53,12 @@ const appStore = useAppStore()
 const username = ref(props.initialUsername)
 const loading = ref(false)
 
-watch(() => props.initialUsername, (val) => {
-  username.value = val
-})
+watch(
+  () => props.initialUsername,
+  (val) => {
+    username.value = val
+  },
+)
 
 const handleUpdateProfile = async () => {
   const trimmedUsername = username.value.trim()
@@ -67,7 +70,7 @@ const handleUpdateProfile = async () => {
   loading.value = true
   try {
     const updatedUser = await userAPI.updateProfile({
-      username: trimmedUsername
+      username: trimmedUsername,
     })
     authStore.user = updatedUser
     appStore.showSuccess(t('profile.updateSuccess'))

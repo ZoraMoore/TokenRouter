@@ -15,7 +15,13 @@ import SettingToggleRow from '@/components/common/settings/SettingToggleRow.vue'
 import type { OpenAICompactMode } from '@/types'
 
 // 控件只展示管理员的明确开关，历史输入在进入控件前完成转换。
-defineProps<{ modelValue: OpenAICompactMode; label: string; hint?: string; disabled?: boolean; testId?: string }>()
+defineProps<{
+  modelValue: OpenAICompactMode
+  label: string
+  hint?: string
+  disabled?: boolean
+  testId?: string
+}>()
 const emit = defineEmits<{ 'update:modelValue': [value: OpenAICompactMode] }>()
 const id = useId()
 </script>

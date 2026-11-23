@@ -38,12 +38,7 @@ export const useSubscriptionStore = defineStore('subscriptions', () => {
     const now = Date.now()
 
     // Return cached data if valid
-    if (
-      !force &&
-      loaded.value &&
-      lastFetchedAt.value &&
-      now - lastFetchedAt.value < CACHE_TTL_MS
-    ) {
+    if (!force && loaded.value && lastFetchedAt.value && now - lastFetchedAt.value < CACHE_TTL_MS) {
       return activeSubscriptions.value
     }
 
@@ -83,16 +78,19 @@ export const useSubscriptionStore = defineStore('subscriptions', () => {
   }
 
   /**
-   * Start auto-refresh polling 
+   * Start auto-refresh polling
    */
   function startPolling() {
     if (pollerInterval) return
 
-    pollerInterval = setInterval(() => {
-      fetchActiveSubscriptions(true).catch((error) => {
-        console.error('Subscription polling failed:', error)
-      })
-    }, 5 * 60 * 1000)
+    pollerInterval = setInterval(
+      () => {
+        fetchActiveSubscriptions(true).catch((error) => {
+          console.error('Subscription polling failed:', error)
+        })
+      },
+      5 * 60 * 1000,
+    )
   }
 
   /**
@@ -135,6 +133,6 @@ export const useSubscriptionStore = defineStore('subscriptions', () => {
     startPolling,
     stopPolling,
     clear,
-    invalidateCache
+    invalidateCache,
   }
 })

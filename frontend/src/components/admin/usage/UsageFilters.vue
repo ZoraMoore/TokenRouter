@@ -3,15 +3,34 @@
     <div class="space-y-4">
       <div class="flex items-center justify-between gap-2">
         <!-- 未设置的条件可能是 undefined，统一按 null 显示，才能匹配各下拉框的“全部”选项 -->
-        <FilterDropdown :active-count="activeFilterCount" :columns="3" keep-mounted @reset="resetPanelFilters">
+        <FilterDropdown
+          :active-count="activeFilterCount"
+          :columns="3"
+          keep-mounted
+          @reset="resetPanelFilters"
+        >
           <!-- 请求 ID 生效后查询不限日期范围，用户排行不按它筛选 -->
-          <RequestIdFilterField v-if="mode !== 'ranking'" v-model="filters.request_id" @search="emitChange" />
+          <RequestIdFilterField
+            v-if="mode !== 'ranking'"
+            v-model="filters.request_id"
+            @search="emitChange"
+          />
           <FilterField v-if="mode === 'usage'" :label="t('admin.usage.teamFilter')">
-            <Select :model-value="filters.team_id ?? null" @update:model-value="filters.team_id = $event" :options="teamOptions" searchable @change="emitChange" />
+            <Select
+              :model-value="filters.team_id ?? null"
+              @update:model-value="filters.team_id = $event"
+              :options="teamOptions"
+              searchable
+              @change="emitChange"
+            />
           </FilterField>
 
           <!-- 用户搜索 -->
-          <FilterField :label="t('admin.usage.userFilter')" :value-text="filters.user_id ? userKeyword || `#${filters.user_id}` : ''" @clear="clearUser">
+          <FilterField
+            :label="t('admin.usage.userFilter')"
+            :value-text="filters.user_id ? userKeyword || `#${filters.user_id}` : ''"
+            @clear="clearUser"
+          >
             <div ref="userSearchRef" class="usage-filter-dropdown relative">
               <input
                 v-model="userKeyword"
@@ -32,7 +51,10 @@
               </button>
               <MotionTransition name="dropdown-fade">
                 <div
-                  v-if="showUserDropdown && (userResults.length > 0 || userKeyword)" :inert="!(showUserDropdown && (userResults.length > 0 || userKeyword)) || undefined"
+                  v-if="showUserDropdown && (userResults.length > 0 || userKeyword)"
+                  :inert="
+                    !(showUserDropdown && (userResults.length > 0 || userKeyword)) || undefined
+                  "
                   class="dropdown z-50 mt-1 max-h-menu-sm w-full overflow-auto py-0"
                 >
                   <button
@@ -42,7 +64,12 @@
                     @click="selectUser(u)"
                     class="dropdown-item"
                   >
-                    <span>{{ u.email }}<span v-if="u.deleted" class="ml-1 text-xs text-gray-400">（{{ t('admin.usage.userDeletedBadge') }}）</span></span>
+                    <span
+                      >{{ u.email
+                      }}<span v-if="u.deleted" class="ml-1 text-xs text-gray-400"
+                        >（{{ t('admin.usage.userDeletedBadge') }}）</span
+                      ></span
+                    >
                     <span class="text-xs text-gray-400">#{{ u.id }}</span>
                   </button>
                 </div>
@@ -51,7 +78,11 @@
           </FilterField>
 
           <!-- API 密钥搜索 -->
-          <FilterField :label="t('usage.apiKeyFilter')" :value-text="filters.api_key_id ? apiKeyKeyword || `#${filters.api_key_id}` : ''" @clear="onClearApiKey">
+          <FilterField
+            :label="t('usage.apiKeyFilter')"
+            :value-text="filters.api_key_id ? apiKeyKeyword || `#${filters.api_key_id}` : ''"
+            @clear="onClearApiKey"
+          >
             <div ref="apiKeySearchRef" class="usage-filter-dropdown relative">
               <input
                 v-model="apiKeyKeyword"
@@ -72,7 +103,8 @@
               </button>
               <MotionTransition name="dropdown-fade">
                 <div
-                  v-if="showApiKeyDropdown && apiKeyResults.length > 0" :inert="!(showApiKeyDropdown && apiKeyResults.length > 0) || undefined"
+                  v-if="showApiKeyDropdown && apiKeyResults.length > 0"
+                  :inert="!(showApiKeyDropdown && apiKeyResults.length > 0) || undefined"
                   class="dropdown z-50 mt-1 max-h-menu-sm w-full overflow-auto py-0"
                 >
                   <button
@@ -92,11 +124,21 @@
 
           <!-- 模型筛选 -->
           <FilterField :label="t('usage.model')">
-            <Select :model-value="filters.model ?? null" @update:model-value="filters.model = $event" :options="modelOptions" searchable @change="emitChange" />
+            <Select
+              :model-value="filters.model ?? null"
+              @update:model-value="filters.model = $event"
+              :options="modelOptions"
+              searchable
+              @change="emitChange"
+            />
           </FilterField>
 
           <!-- 提供商搜索 -->
-          <FilterField :label="t('admin.usage.provider')" :value-text="filters.provider_id ? providerKeyword || `#${filters.provider_id}` : ''" @clear="clearProvider">
+          <FilterField
+            :label="t('admin.usage.provider')"
+            :value-text="filters.provider_id ? providerKeyword || `#${filters.provider_id}` : ''"
+            @clear="clearProvider"
+          >
             <div ref="providerSearchRef" class="usage-filter-dropdown relative">
               <input
                 v-model="providerKeyword"
@@ -117,7 +159,11 @@
               </button>
               <MotionTransition name="dropdown-fade">
                 <div
-                  v-if="showProviderDropdown && (providerResults.length > 0 || providerKeyword)" :inert="!(showProviderDropdown && (providerResults.length > 0 || providerKeyword)) || undefined"
+                  v-if="showProviderDropdown && (providerResults.length > 0 || providerKeyword)"
+                  :inert="
+                    !(showProviderDropdown && (providerResults.length > 0 || providerKeyword)) ||
+                    undefined
+                  "
                   class="dropdown z-50 mt-1 max-h-menu-sm w-full overflow-auto py-0"
                 >
                   <button
@@ -137,55 +183,110 @@
 
           <!-- 请求类型筛选，仅用于用量列表。 -->
           <FilterField v-if="mode !== 'errors'" :label="t('usage.type')">
-            <Select :model-value="filters.request_type ?? null" @update:model-value="filters.request_type = $event" :options="requestTypeOptions" @change="emitChange" />
+            <Select
+              :model-value="filters.request_type ?? null"
+              @update:model-value="filters.request_type = $event"
+              :options="requestTypeOptions"
+              @change="emitChange"
+            />
           </FilterField>
 
           <!-- 计费类型筛选，仅用于用量列表。 -->
           <FilterField v-if="mode !== 'errors'" :label="t('admin.usage.billingType')">
-            <Select :model-value="filters.billing_type ?? null" @update:model-value="filters.billing_type = $event" :options="billingTypeOptions" @change="emitChange" />
+            <Select
+              :model-value="filters.billing_type ?? null"
+              @update:model-value="filters.billing_type = $event"
+              :options="billingTypeOptions"
+              @change="emitChange"
+            />
           </FilterField>
 
           <!-- 计费模式筛选适用于用量列表，用户排行按其接口支持的维度筛选。 -->
           <FilterField v-if="mode === 'usage'" :label="t('admin.usage.billingMode')">
-            <Select :model-value="filters.billing_mode ?? null" @update:model-value="filters.billing_mode = $event" :options="billingModeOptions" @change="emitChange" />
+            <Select
+              :model-value="filters.billing_mode ?? null"
+              @update:model-value="filters.billing_mode = $event"
+              :options="billingModeOptions"
+              @change="emitChange"
+            />
           </FilterField>
 
           <!-- 原生 compaction 筛选仅适用于用量记录。 -->
           <FilterField v-if="mode !== 'errors'" :label="t('usage.compactionFilter')">
-            <Select :model-value="filters.native_compaction_v2 ?? null" @update:model-value="filters.native_compaction_v2 = $event" :options="compactionOptions" @change="emitChange" />
+            <Select
+              :model-value="filters.native_compaction_v2 ?? null"
+              @update:model-value="filters.native_compaction_v2 = $event"
+              :options="compactionOptions"
+              @change="emitChange"
+            />
           </FilterField>
 
           <!-- 错误阶段筛选，仅用于错误列表。 -->
           <FilterField v-if="mode === 'errors'" :label="t('admin.ops.errorLog.type')">
-            <Select :model-value="filters.error_phase ?? null" @update:model-value="filters.error_phase = $event" :options="errorPhaseOptions" @change="emitChange" />
+            <Select
+              :model-value="filters.error_phase ?? null"
+              @update:model-value="filters.error_phase = $event"
+              :options="errorPhaseOptions"
+              @change="emitChange"
+            />
           </FilterField>
 
           <!-- 错误分类筛选，仅用于错误列表。 -->
           <FilterField v-if="mode === 'errors'" :label="t('usage.errors.category')">
-            <Select :model-value="filters.error_category ?? null" @update:model-value="filters.error_category = $event" :options="errorCategoryOptions" @change="emitChange" />
+            <Select
+              :model-value="filters.error_category ?? null"
+              @update:model-value="filters.error_category = $event"
+              :options="errorCategoryOptions"
+              @change="emitChange"
+            />
           </FilterField>
 
           <!-- 状态码筛选，仅用于错误列表。 -->
           <FilterField v-if="mode === 'errors'" :label="t('admin.ops.errorLog.status')">
-            <Select :model-value="filters.status_code ?? null" @update:model-value="filters.status_code = $event" :options="statusCodeOptions" @change="emitChange" />
+            <Select
+              :model-value="filters.status_code ?? null"
+              @update:model-value="filters.status_code = $event"
+              :options="statusCodeOptions"
+              @change="emitChange"
+            />
           </FilterField>
 
           <!-- 分组筛选 -->
           <FilterField :label="t('admin.usage.group')">
-            <Select :model-value="filters.group_id ?? null" @update:model-value="filters.group_id = $event" :options="groupOptions" searchable @change="emitChange" />
+            <Select
+              :model-value="filters.group_id ?? null"
+              @update:model-value="filters.group_id = $event"
+              :options="groupOptions"
+              searchable
+              @change="emitChange"
+            />
           </FilterField>
         </FilterDropdown>
 
         <div v-if="showActions" class="flex flex-wrap items-center justify-end gap-2">
-          <button type="button" @click="$emit('refresh')" class="btn btn-secondary btn-icon" :title="t('common.refresh')">
+          <button
+            type="button"
+            @click="$emit('refresh')"
+            class="btn btn-secondary btn-icon"
+            :title="t('common.refresh')"
+          >
             <Icon name="refresh" size="sm" />
           </button>
           <slot name="after-reset" />
           <template v-if="mode === 'usage'">
-            <button type="button" @click="$emit('cleanup')" class="btn btn-danger whitespace-nowrap px-3 sm:px-4">
+            <button
+              type="button"
+              @click="$emit('cleanup')"
+              class="btn btn-danger whitespace-nowrap px-3 sm:px-4"
+            >
               {{ t('admin.usage.cleanup.button') }}
             </button>
-            <button type="button" @click="$emit('export')" :disabled="exporting" class="btn btn-primary whitespace-nowrap px-3 sm:px-4">
+            <button
+              type="button"
+              @click="$emit('export')"
+              :disabled="exporting"
+              class="btn btn-primary whitespace-nowrap px-3 sm:px-4"
+            >
               {{ t('usage.exportExcel') }}
             </button>
           </template>
@@ -230,16 +331,9 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   showActions: true,
   mode: 'usage',
-  flat: false
+  flat: false,
 })
-const emit = defineEmits([
-  'update:modelValue',
-  'change',
-  'refresh',
-  'reset',
-  'export',
-  'cleanup'
-])
+const emit = defineEmits(['update:modelValue', 'change', 'refresh', 'reset', 'export', 'cleanup'])
 
 const { t } = useI18n()
 const filters = toRef(props, 'modelValue')
@@ -274,7 +368,17 @@ const modelOptions = computed<SelectOption[]>(() => [
 ])
 const groupOptions = ref<SelectOption[]>([{ value: null, label: t('admin.usage.allGroups') }])
 const teamOptions = ref<SelectOption[]>([{ value: null, label: t('admin.usage.allTeams') }])
-const activeFilterCount = computed(() => Object.entries(filters.value).filter(([key, value]) => !['start_date', 'end_date'].includes(key) && !(key === 'request_id' && props.mode === 'ranking') && value !== null && value !== undefined && String(value) !== '').length)
+const activeFilterCount = computed(
+  () =>
+    Object.entries(filters.value).filter(
+      ([key, value]) =>
+        !['start_date', 'end_date'].includes(key) &&
+        !(key === 'request_id' && props.mode === 'ranking') &&
+        value !== null &&
+        value !== undefined &&
+        String(value) !== '',
+    ).length,
+)
 
 const requestTypeOptions = ref<SelectOption[]>([
   { value: null, label: t('admin.usage.allTypes') },
@@ -282,13 +386,13 @@ const requestTypeOptions = ref<SelectOption[]>([
   { value: 'live', label: t('usage.live') },
   { value: 'stream', label: t('usage.stream') },
   { value: 'sync', label: t('usage.sync') },
-  { value: 'cyber', label: t('usage.cyber') }
+  { value: 'cyber', label: t('usage.cyber') },
 ])
 
 const billingTypeOptions = ref<SelectOption[]>([
   { value: null, label: t('admin.usage.allBillingTypes') },
   { value: 0, label: t('admin.usage.billingTypeBalance') },
-  { value: 1, label: t('admin.usage.billingTypeSubscription') }
+  { value: 1, label: t('admin.usage.billingTypeSubscription') },
 ])
 
 // 错误类型对应后端 phase 参数，与错误表的“类型”徽章使用相同分类。
@@ -303,7 +407,16 @@ const errorPhaseOptions = computed<SelectOption[]>(() => [
 ])
 
 // 分类码同用户端 /usage 错误筛选;"other" 无法反查为过滤条件,刻意不列
-const errorCategoryCodes = ['auth', 'rate_limit', 'quota', 'invalid_request', 'service_unavailable', 'upstream', 'internal', 'cyber']
+const errorCategoryCodes = [
+  'auth',
+  'rate_limit',
+  'quota',
+  'invalid_request',
+  'service_unavailable',
+  'upstream',
+  'internal',
+  'cyber',
+]
 
 const errorCategoryOptions = computed<SelectOption[]>(() => [
   { value: null, label: t('usage.errors.allCategories') },
@@ -320,7 +433,7 @@ const billingModeOptions = ref<SelectOption[]>([
   { value: 'token', label: t('admin.usage.billingModeToken') },
   { value: 'per_request', label: t('admin.usage.billingModePerRequest') },
   { value: 'image', label: t('admin.usage.billingModeImage') },
-  { value: 'video', label: t('admin.usage.billingModeVideo') }
+  { value: 'video', label: t('admin.usage.billingModeVideo') },
 ])
 
 const compactionOptions = computed<SelectOption[]>(() => [
@@ -369,7 +482,7 @@ const debounceApiKeySearch = () => {
     try {
       apiKeyResults.value = await adminAPI.usage.searchApiKeys(
         filters.value.user_id,
-        apiKeyKeyword.value || ''
+        apiKeyKeyword.value || '',
       )
     } catch {
       apiKeyResults.value = []
@@ -490,7 +603,7 @@ watch(
   (value) => {
     filters.value.start_date = value
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
@@ -498,7 +611,7 @@ watch(
   (value) => {
     filters.value.end_date = value
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
@@ -509,7 +622,7 @@ watch(
       userKeyword.value = ''
       userResults.value = []
     }
-  }
+  },
 )
 
 watch(
@@ -519,7 +632,7 @@ watch(
       apiKeyKeyword.value = ''
       apiKeyResults.value = []
     }
-  }
+  },
 )
 
 watch(
@@ -529,7 +642,7 @@ watch(
       providerKeyword.value = ''
       providerResults.value = []
     }
-  }
+  },
 )
 
 onMounted(async () => {

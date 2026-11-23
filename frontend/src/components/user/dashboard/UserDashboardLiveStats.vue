@@ -11,7 +11,12 @@
       :title="item.hint"
       :data-testid="`live-stat-${item.key}`"
     >
-      <Icon :name="item.icon" size="xs" :class="METRIC_TONES[item.tone].icon" :animate-on-hover="false" />
+      <Icon
+        :name="item.icon"
+        size="xs"
+        :class="METRIC_TONES[item.tone].icon"
+        :animate-on-hover="false"
+      />
       <span>{{ item.label }}</span>
       <Skeleton v-if="!loaded" :width="40" :height="12" />
       <span v-else class="font-medium tabular-nums text-gray-900 dark:text-dark-100">
@@ -53,15 +58,16 @@ const animatedLatency = useCountUp(() => stats.value?.average_duration_ms ?? 0, 
 const animatedTodayCost = useCountUp(() => stats.value?.today_actual_cost ?? 0, COUNT_UP_MS)
 
 // formatLatency 不足 1 秒显示毫秒，否则显示秒。
-const formatLatency = (ms: number): string => (ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(2)}s`)
+const formatLatency = (ms: number): string =>
+  ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(2)}s`
 
 // formatCost 将小额消费显示为 4 位小数。
-const formatCost = (value: number): string => formatBalanceAmount(value, { fractionDigits: value >= 1 ? 2 : 4 })
+const formatCost = (value: number): string =>
+  formatBalanceAmount(value, { fractionDigits: value >= 1 ? 2 : 4 })
 
 // 取数失败时数值显示破折号，不弹出错误。
-const display = (format: (value: number) => string, value: number | undefined): string => (
+const display = (format: (value: number) => string, value: number | undefined): string =>
   value === undefined ? '—' : format(value)
-)
 
 const items = computed(() => {
   const current = stats.value
@@ -73,7 +79,10 @@ const items = computed(() => {
       label: t('dashboard.live.rpm'),
       hint: t('dashboard.live.rpmHint'),
       value: display((value) => formatNumber(Math.round(value * 10) / 10), current?.rpm),
-      animated: display((value) => formatNumber(Math.round(value * 10) / 10), current ? animatedRpm.value : undefined),
+      animated: display(
+        (value) => formatNumber(Math.round(value * 10) / 10),
+        current ? animatedRpm.value : undefined,
+      ),
     },
     {
       key: 'tpm',

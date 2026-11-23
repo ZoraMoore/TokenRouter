@@ -40,7 +40,9 @@ export interface AlipayDeepLinkLauncher {
   dispose(): void
 }
 
-export function createAlipayDeepLinkLauncher(options: AlipayDeepLinkLauncherOptions): AlipayDeepLinkLauncher {
+export function createAlipayDeepLinkLauncher(
+  options: AlipayDeepLinkLauncherOptions,
+): AlipayDeepLinkLauncher {
   const setTimer = options.setTimer ?? setTimeout
   const clearTimer = options.clearTimer ?? clearTimeout
   let timer: ReturnType<typeof setTimeout> | null = null

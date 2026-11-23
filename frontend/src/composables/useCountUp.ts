@@ -13,27 +13,34 @@ export function useCountUp(source: MaybeRefOrGetter<number>, duration: number) {
     frame = 0
   }
 
-  watch(() => toValue(source), (target) => {
-    cancel()
-    const from = display.value
-    if (from === target || reducedMotion.value === 'reduce' || typeof requestAnimationFrame !== 'function') {
-      display.value = target
-      return
-    }
-    const startedAt = performance.now()
-    const tick = (now: number) => {
-      const progress = Math.min((now - startedAt) / duration, 1)
-      const eased = 1 - Math.pow(1 - progress, 4)
-      display.value = from + (target - from) * eased
-      if (progress < 1) {
-        frame = requestAnimationFrame(tick)
+  watch(
+    () => toValue(source),
+    (target) => {
+      cancel()
+      const from = display.value
+      if (
+        from === target ||
+        reducedMotion.value === 'reduce' ||
+        typeof requestAnimationFrame !== 'function'
+      ) {
+        display.value = target
         return
       }
-      display.value = target
-      frame = 0
-    }
-    frame = requestAnimationFrame(tick)
-  })
+      const startedAt = performance.now()
+      const tick = (now: number) => {
+        const progress = Math.min((now - startedAt) / duration, 1)
+        const eased = 1 - Math.pow(1 - progress, 4)
+        display.value = from + (target - from) * eased
+        if (progress < 1) {
+          frame = requestAnimationFrame(tick)
+          return
+        }
+        display.value = target
+        frame = 0
+      }
+      frame = requestAnimationFrame(tick)
+    },
+  )
 
   onBeforeUnmount(cancel)
 

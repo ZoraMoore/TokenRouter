@@ -8,8 +8,8 @@ const PATH_VARIANTS: Variants = {
     transition: {
       type: 'spring',
       stiffness: 200,
-      damping: 13
-    }
+      damping: 13,
+    },
   },
   animate: {
     translateX: [-6, 0],
@@ -17,9 +17,9 @@ const PATH_VARIANTS: Variants = {
       delay: 0.1,
       type: 'spring',
       stiffness: 200,
-      damping: 13
-    }
-  }
+      damping: 13,
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -31,18 +31,18 @@ const icon: IconDefinition = {
       node(
         'path',
         {
-          d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'
+          d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',
         },
-        []
+        [],
       ),
       node(
         'circle',
         {
           cx: '9',
           cy: '7',
-          r: '4'
+          r: '4',
         },
-        []
+        [],
       ),
       node(
         'path',
@@ -50,9 +50,9 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M22 21v-2a4 4 0 0 0-3-3.87',
           variants: PATH_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -60,11 +60,11 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M16 3.13a4 4 0 0 1 0 7.75',
           variants: PATH_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

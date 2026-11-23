@@ -1,11 +1,18 @@
 <template>
   <div v-if="queryEnabled" class="space-y-1" data-testid="provider-upstream-usage">
     <!-- 移动端卡片整体右对齐，骨架条需与查询结果保持同侧。 -->
-    <div v-if="queryEnabled && loading" class="flex flex-col items-end gap-1 lg:items-start" data-testid="upstream-usage-skeleton">
+    <div
+      v-if="queryEnabled && loading"
+      class="flex flex-col items-end gap-1 lg:items-start"
+      data-testid="upstream-usage-skeleton"
+    >
       <div class="skeleton h-3 w-28"></div>
       <div class="skeleton h-3 w-36"></div>
     </div>
-    <div v-else-if="queryEnabled && error" class="flex items-center justify-end gap-1 text-xs text-amber-600 dark:text-amber-400 lg:justify-start">
+    <div
+      v-else-if="queryEnabled && error"
+      class="flex items-center justify-end gap-1 text-xs text-amber-600 dark:text-amber-400 lg:justify-start"
+    >
       <span class="truncate" :title="error.message || error.code || ''">
         {{ errorLabel }}
       </span>
@@ -35,18 +42,32 @@
           {{ formatAmount(limit.limit, normalizedUsage?.unit) }}
         </div>
       </div>
-      <div v-if="subscriptionLabel || subscriptionExpiry" data-testid="upstream-subscription-row" class="flex flex-wrap items-center justify-end gap-1 text-xs text-gray-500 dark:text-gray-400 lg:justify-start">
-        <span v-if="subscriptionLabel" class="rounded-compact bg-sky-50 px-1.5 py-0.5 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">
+      <div
+        v-if="subscriptionLabel || subscriptionExpiry"
+        data-testid="upstream-subscription-row"
+        class="flex flex-wrap items-center justify-end gap-1 text-xs text-gray-500 dark:text-gray-400 lg:justify-start"
+      >
+        <span
+          v-if="subscriptionLabel"
+          class="rounded-compact bg-sky-50 px-1.5 py-0.5 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300"
+        >
           {{ subscriptionLabel }}
         </span>
         <span v-if="subscriptionRemainingLabel">{{ subscriptionRemainingLabel }}</span>
         <span v-if="subscriptionExpiry">{{ subscriptionExpiry }}</span>
       </div>
-      <div class="text-xs text-gray-400 dark:text-gray-500" :title="effectiveResult?.observed_at || ''">
-        {{ t('admin.providers.upstreamUsage.observedAt') }} {{ formatObservedAt(effectiveResult?.observed_at || '') }}
+      <div
+        class="text-xs text-gray-400 dark:text-gray-500"
+        :title="effectiveResult?.observed_at || ''"
+      >
+        {{ t('admin.providers.upstreamUsage.observedAt') }}
+        {{ formatObservedAt(effectiveResult?.observed_at || '') }}
       </div>
     </div>
-    <div v-if="queryEnabled && showQueryButton" class="mt-0.5 flex items-center justify-end gap-1.5 lg:justify-start">
+    <div
+      v-if="queryEnabled && showQueryButton"
+      class="mt-0.5 flex items-center justify-end gap-1.5 lg:justify-start"
+    >
       <button
         type="button"
         class="inline-flex items-center gap-0.5 rounded-compact px-1.5 py-0.5 text-xs font-medium text-primary-600 transition-colors hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-500 dark:hover:bg-primary-500/8"
@@ -60,7 +81,11 @@
       </button>
     </div>
     <!-- 无查询结果时由外层提供商用量单元格提供统一占位符。 -->
-    <div v-if="queryEnabled && !normalizedUsage && !error && !loading && showQueryButton" class="h-3" aria-hidden="true"></div>
+    <div
+      v-if="queryEnabled && !normalizedUsage && !error && !loading && showQueryButton"
+      class="h-3"
+      aria-hidden="true"
+    ></div>
   </div>
 </template>
 
@@ -71,26 +96,29 @@ import type {
   Provider,
   UpstreamUsageLimit,
   UpstreamUsageQueryError,
-  UpstreamUsageQueryResult
+  UpstreamUsageQueryResult,
 } from '@/types'
 import Icon from '@/components/icons/Icon.vue'
 import UsageProgressBar from './UsageProgressBar.vue'
 import { isUpstreamUsageQueryEnabled } from '@/utils/upstreamUsage'
 
-const props = withDefaults(defineProps<{
-  provider: Provider
-  result?: UpstreamUsageQueryResult | null
-  error?: UpstreamUsageQueryError | null
-  loading?: boolean
-  showQueryButton?: boolean
-  request?: ((provider: Provider, options?: { force?: boolean }) => void) | null
-}>(), {
-  result: null,
-  error: null,
-  loading: false,
-  showQueryButton: true,
-  request: null
-})
+const props = withDefaults(
+  defineProps<{
+    provider: Provider
+    result?: UpstreamUsageQueryResult | null
+    error?: UpstreamUsageQueryError | null
+    loading?: boolean
+    showQueryButton?: boolean
+    request?: ((provider: Provider, options?: { force?: boolean }) => void) | null
+  }>(),
+  {
+    result: null,
+    error: null,
+    loading: false,
+    showQueryButton: true,
+    request: null,
+  },
+)
 
 const { t } = useI18n()
 
@@ -103,8 +131,13 @@ const monitorResult = computed<UpstreamUsageQueryResult | null>(() => {
   const raw = props.provider.extra?.cn_usage_monitor_snapshot
   if (!raw || typeof raw !== 'object') return null
   const snapshot = raw as Record<string, unknown>
-  if (snapshot.version !== 1 || typeof snapshot.adapter !== 'string' ||
-    typeof snapshot.observed_at !== 'string' || !Number.isFinite(Date.parse(snapshot.observed_at))) return null
+  if (
+    snapshot.version !== 1 ||
+    typeof snapshot.adapter !== 'string' ||
+    typeof snapshot.observed_at !== 'string' ||
+    !Number.isFinite(Date.parse(snapshot.observed_at))
+  )
+    return null
   return {
     provider_id: props.provider.id,
     adapter: snapshot.adapter,
@@ -117,7 +150,7 @@ const monitorResult = computed<UpstreamUsageQueryResult | null>(() => {
     available: typeof snapshot.available === 'boolean' ? snapshot.available : undefined,
     limits: snapshot.limits as UpstreamUsageQueryResult['limits'],
     subscription: snapshot.subscription as UpstreamUsageQueryResult['subscription'],
-    expires_at: typeof snapshot.expires_at === 'string' ? snapshot.expires_at : undefined
+    expires_at: typeof snapshot.expires_at === 'string' ? snapshot.expires_at : undefined,
   }
 })
 
@@ -129,16 +162,19 @@ const formatNumber = (value: number | null | undefined, compact = true) => {
   if (compact && absolute >= 1_000_000) {
     const units = [
       { divisor: 1_000_000_000, suffix: 'B' },
-      { divisor: 1_000_000, suffix: 'M' }
+      { divisor: 1_000_000, suffix: 'M' },
     ]
-    const unit = units.find(item => absolute >= item.divisor)
+    const unit = units.find((item) => absolute >= item.divisor)
     if (unit) {
       const compactValue = (value / unit.divisor).toFixed(3).replace(/\.?0+$/, '')
       return `${compactValue}${unit.suffix}`
     }
   }
   const maximumFractionDigits = absolute > 0 && absolute < 0.01 ? 4 : 2
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits, minimumFractionDigits: 0 }).format(value)
+  return new Intl.NumberFormat(undefined, {
+    maximumFractionDigits,
+    minimumFractionDigits: 0,
+  }).format(value)
 }
 
 const formatExactNumber = (value: number | null | undefined) => {
@@ -161,41 +197,56 @@ const formatExactAmount = (value: number | null | undefined, unit?: string) => {
 const normalizedUsage = computed(() => {
   const result = effectiveResult.value
   if (!result) return null
-  return result.usage ?? {
-    provider: result.provider || '',
-    mode: result.mode || '',
-    unit: result.unit,
-    balance: result.balance,
-    balances: result.balances,
-    available: result.available,
-    limits: result.limits,
-    subscription: result.subscription,
-    expires_at: result.expires_at
-  }
+  return (
+    result.usage ?? {
+      provider: result.provider || '',
+      mode: result.mode || '',
+      unit: result.unit,
+      balance: result.balance,
+      balances: result.balances,
+      available: result.available,
+      limits: result.limits,
+      subscription: result.subscription,
+      expires_at: result.expires_at,
+    }
+  )
 })
 
-const hasSeparateQuota = computed(() =>
-  props.result?.adapter === 'new_api' || props.result?.adapter === 'zivv' ||
-  normalizedUsage.value?.provider === 'new_api' || normalizedUsage.value?.provider === 'zivv'
+const hasSeparateQuota = computed(
+  () =>
+    props.result?.adapter === 'new_api' ||
+    props.result?.adapter === 'zivv' ||
+    normalizedUsage.value?.provider === 'new_api' ||
+    normalizedUsage.value?.provider === 'zivv',
 )
 
 const amountsEqual = (left?: number, right?: number) => {
   if (left == null || right == null) return false
-  return Math.abs(left - right) <= Math.max(0.000001, Math.max(Math.abs(left), Math.abs(right)) * 0.000001)
+  return (
+    Math.abs(left - right) <=
+    Math.max(0.000001, Math.max(Math.abs(left), Math.abs(right)) * 0.000001)
+  )
 }
 
 // New API/Zivv 同时返回余额和额度条目；两者是同一组数据时只保留一组金额。
 const isDuplicateLimit = (limit: UpstreamUsageLimit) => {
   if (!hasSeparateQuota.value || !normalizedUsage.value?.balance) return false
   const balance = normalizedUsage.value.balance
-  return amountsEqual(limit.used, balance.used) &&
+  return (
+    amountsEqual(limit.used, balance.used) &&
     amountsEqual(limit.limit, balance.total) &&
     amountsEqual(limit.remaining, balance.remaining)
+  )
 }
 
 const limitDisplayName = (name: string) => {
   const normalizedName = name.toLowerCase()
-  if (hasSeparateQuota.value && (normalizedName === 'hard_limit' || normalizedName === 'token_quota' || normalizedName === 'key_quota')) {
+  if (
+    hasSeparateQuota.value &&
+    (normalizedName === 'hard_limit' ||
+      normalizedName === 'token_quota' ||
+      normalizedName === 'key_quota')
+  ) {
     return t('admin.providers.upstreamUsage.totalLimit')
   }
   return name
@@ -208,28 +259,28 @@ const balanceLabel = computed(() => {
   if (!usage) return ''
   if (balanceEntries.value.length > 0) {
     return balanceEntries.value
-      .map(entry => `${entry.currency} ${formatNumber(entry.remaining, false)}`)
+      .map((entry) => `${entry.currency} ${formatNumber(entry.remaining, false)}`)
       .join(' · ')
   }
   if (!usage.balance) return ''
   const balance = usage.balance
   const unit = usage.unit
   return t('admin.providers.upstreamUsage.remainingLine', {
-    remaining: formatAmount(balance.remaining, unit)
+    remaining: formatAmount(balance.remaining, unit),
   })
 })
 
 const balanceTitle = computed(() => {
   if (balanceEntries.value.length > 0) {
     return balanceEntries.value
-      .map(entry => `${entry.currency} ${formatExactNumber(entry.remaining)}`)
+      .map((entry) => `${entry.currency} ${formatExactNumber(entry.remaining)}`)
       .join(' · ')
   }
   const balance = normalizedUsage.value?.balance
   if (!balance) return ''
   const unit = normalizedUsage.value?.unit
   return t('admin.providers.upstreamUsage.remainingTooltip', {
-    remaining: formatExactAmount(balance.remaining, unit)
+    remaining: formatExactAmount(balance.remaining, unit),
   })
 })
 
@@ -241,25 +292,29 @@ const allLimits = computed(() => {
   return [...(usage?.limits ?? []), ...(usage?.subscription?.limits ?? [])]
 })
 
-const visibleLimits = computed(() => allLimits.value.map(limit => ({
-  name: limitDisplayName(limit.name),
-  used: limit.used,
-  limit: limit.limit,
-  remaining: limit.remaining,
-  hasAmount: limit.used != null || limit.limit != null || limit.remaining != null,
-  // PERCENT 周期的用量和上限就是百分比，进度条已经显示了用量百分比。
-  showAmount: !isPercentUsage.value && !isDuplicateLimit(limit),
-  wideLabel: limitDisplayName(limit.name).length > 4,
-  utilization: limit.limit && limit.limit > 0 && limit.used != null
-    ? Math.min(100, Math.max(0, limit.used / limit.limit * 100))
-    : 0,
-  resetAt: limit.reset_at ?? null
-})))
+const visibleLimits = computed(() =>
+  allLimits.value.map((limit) => ({
+    name: limitDisplayName(limit.name),
+    used: limit.used,
+    limit: limit.limit,
+    remaining: limit.remaining,
+    hasAmount: limit.used != null || limit.limit != null || limit.remaining != null,
+    // PERCENT 周期的用量和上限就是百分比，进度条已经显示了用量百分比。
+    showAmount: !isPercentUsage.value && !isDuplicateLimit(limit),
+    wideLabel: limitDisplayName(limit.name).length > 4,
+    utilization:
+      limit.limit && limit.limit > 0 && limit.used != null
+        ? Math.min(100, Math.max(0, (limit.used / limit.limit) * 100))
+        : 0,
+    resetAt: limit.reset_at ?? null,
+  })),
+)
 
 const subscriptionLabel = computed(() => {
   const subscription = normalizedUsage.value?.subscription
   if (!subscription) return ''
-  if (subscription.unlimited) return t('admin.providers.upstreamUsage.unlimited', { plan: subscription.plan_name })
+  if (subscription.unlimited)
+    return t('admin.providers.upstreamUsage.unlimited', { plan: subscription.plan_name })
   return subscription.plan_name
 })
 
@@ -270,7 +325,7 @@ const subscriptionRemainingLabel = computed(() => {
   // 独立额度已展示时省略重复的订阅余额文案。
   if (hasSeparateQuota.value) return ''
   return t('admin.providers.upstreamUsage.subscriptionRemaining', {
-    remaining: formatAmount(subscription.remaining, normalizedUsage.value?.unit)
+    remaining: formatAmount(subscription.remaining, normalizedUsage.value?.unit),
   })
 })
 
@@ -278,12 +333,13 @@ const limitAmountTitle = (limit: Pick<UpstreamUsageLimit, 'remaining' | 'limit'>
   const unit = normalizedUsage.value?.unit
   return t('admin.providers.upstreamUsage.limitTooltip', {
     remaining: formatExactAmount(limit.remaining, unit),
-    limit: formatExactAmount(limit.limit, unit)
+    limit: formatExactAmount(limit.limit, unit),
   })
 }
 
 const subscriptionExpiry = computed(() => {
-  const expiresAt = normalizedUsage.value?.subscription?.expires_at || normalizedUsage.value?.expires_at
+  const expiresAt =
+    normalizedUsage.value?.subscription?.expires_at || normalizedUsage.value?.expires_at
   if (!expiresAt) return ''
   return t('admin.providers.upstreamUsage.expiresAt', { time: formatObservedAt(expiresAt) })
 })

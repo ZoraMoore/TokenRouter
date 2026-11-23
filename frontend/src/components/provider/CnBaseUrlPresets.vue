@@ -9,7 +9,7 @@
         'rounded-control px-3 py-1 text-xs transition-colors',
         isActive(preset)
           ? 'bg-primary-100 text-primary-700 dark:bg-primary-500/8 dark:text-primary-500'
-          : 'bg-gray-100 text-gray-700 hover:bg-primary-50 hover:text-primary-700 dark:bg-dark-600 dark:text-gray-300 dark:hover:bg-primary-900/30 dark:hover:text-primary-400'
+          : 'bg-gray-100 text-gray-700 hover:bg-primary-50 hover:text-primary-700 dark:bg-dark-600 dark:text-gray-300 dark:hover:bg-primary-900/30 dark:hover:text-primary-400',
       ]"
       @click="emit('select', preset)"
     >
@@ -43,7 +43,7 @@ const presets = computed(() => {
   const all = CN_BASE_URL_PRESETS[props.platform] ?? []
   // 只按协议过滤：同协议下 payg/coding 两档都展示，点击即同时切换提供商类型。
   if (props.protocol == null) return all
-  return all.filter(p => p.protocol === props.protocol)
+  return all.filter((p) => p.protocol === props.protocol)
 })
 
 const isActive = (preset: CnBaseUrlPreset) =>

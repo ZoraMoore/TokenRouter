@@ -28,7 +28,11 @@ export const USAGE_RANGE_PRESETS: PresetRange[] = ['24h', '7d', '30d']
 const STORAGE_KEY = 'dashboard-usage-chart'
 // 日期选择器的快捷项能换算成快捷范围时按快捷范围处理，记住选择并按整点或整天对齐。
 // 选择器的近 24 小时只给出日期，不映射会被当成两整天。
-const PICKER_PRESET_MAP: Record<string, PresetRange> = { last24Hours: '24h', '7days': '7d', '30days': '30d' }
+const PICKER_PRESET_MAP: Record<string, PresetRange> = {
+  last24Hours: '24h',
+  '7days': '7d',
+  '30days': '30d',
+}
 
 // readSavedState 读取上次选择的指标与快捷范围，存储不可用时使用默认值。
 const readSavedState = (): { metric: UsageMetric; range: PresetRange } => {
@@ -83,19 +87,21 @@ export function createUsageChartState() {
   let requestSeq = 0
 
   // fetchRange 拉取一个窗口的趋势数据，带上当前的筛选条件。
-  const fetchRange = (range: UsageRange) => usageAPI.getDashboardTrend({
-    start_date: formatQueryTime(range.startAt),
-    end_date: formatQueryTime(range.endAt),
-    granularity: range.granularity,
-    ...filterState.queryParams.value,
-  })
+  const fetchRange = (range: UsageRange) =>
+    usageAPI.getDashboardTrend({
+      start_date: formatQueryTime(range.startAt),
+      end_date: formatQueryTime(range.endAt),
+      granularity: range.granularity,
+      ...filterState.queryParams.value,
+    })
 
   // fetchModels 拉取一个窗口内的模型用量，带上当前的筛选条件。
-  const fetchModels = (range: UsageRange) => usageAPI.getDashboardModels({
-    start_date: formatQueryTime(range.startAt),
-    end_date: formatQueryTime(range.endAt),
-    ...filterState.queryParams.value,
-  })
+  const fetchModels = (range: UsageRange) =>
+    usageAPI.getDashboardModels({
+      start_date: formatQueryTime(range.startAt),
+      end_date: formatQueryTime(range.endAt),
+      ...filterState.queryParams.value,
+    })
 
   // loadTrend 并发拉取当前窗口、上一周期和模型用量；上一周期失败只隐藏环比和对比线，模型用量失败只清空排行。
   const loadTrend = async (range: UsageRange) => {
@@ -167,7 +173,11 @@ export function createUsageChartState() {
     void load()
   }
 
-  const selectCustomRange = (range: { startDate: string; endDate: string; preset: string | null }) => {
+  const selectCustomRange = (range: {
+    startDate: string
+    endDate: string
+    preset: string | null
+  }) => {
     const mapped = range.preset ? PICKER_PRESET_MAP[range.preset] : undefined
     if (mapped) {
       selectPreset(mapped)
@@ -186,9 +196,11 @@ export function createUsageChartState() {
   }
 
   // selectedDay 是当前自定义范围正好覆盖的单日，其余情况为 null。
-  const selectedDay = computed(() => (
-    rangePreset.value === 'custom' && pickerStart.value === pickerEnd.value ? pickerStart.value : null
-  ))
+  const selectedDay = computed(() =>
+    rangePreset.value === 'custom' && pickerStart.value === pickerEnd.value
+      ? pickerStart.value
+      : null,
+  )
 
   // applyModelFilter 按模型筛选整个用量区，传入 null 取消模型筛选。
   const applyModelFilter = (model: string | null) => {

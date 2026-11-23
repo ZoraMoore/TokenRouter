@@ -8,17 +8,17 @@ const DOLLAR_MAIN_VARIANTS: Variants = {
     pathLength: 1,
     transition: {
       duration: 0.4,
-      opacity: { duration: 0.1 }
-    }
+      opacity: { duration: 0.1 },
+    },
   },
   animate: {
     opacity: [0, 1],
     pathLength: [0, 1],
     transition: {
       duration: 0.6,
-      opacity: { duration: 0.1 }
-    }
-  }
+      opacity: { duration: 0.1 },
+    },
+  },
 }
 
 const DOLLAR_SECONDARY_VARIANTS: Variants = {
@@ -29,8 +29,8 @@ const DOLLAR_SECONDARY_VARIANTS: Variants = {
     transition: {
       delay: 0.3,
       duration: 0.3,
-      opacity: { duration: 0.1, delay: 0.3 }
-    }
+      opacity: { duration: 0.1, delay: 0.3 },
+    },
   },
   animate: {
     opacity: [0, 1],
@@ -39,9 +39,9 @@ const DOLLAR_SECONDARY_VARIANTS: Variants = {
     transition: {
       delay: 0.5,
       duration: 0.4,
-      opacity: { duration: 0.1, delay: 0.5 }
-    }
-  }
+      opacity: { duration: 0.1, delay: 0.5 },
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -52,7 +52,7 @@ const icon: IconDefinition = {
     node(
       'g',
       {
-        initial: 'normal'
+        initial: 'normal',
       },
       () => [
         node(
@@ -61,9 +61,9 @@ const icon: IconDefinition = {
             animate: true,
             d: 'M12 17V7',
             initial: 'normal',
-            variants: DOLLAR_SECONDARY_VARIANTS
+            variants: DOLLAR_SECONDARY_VARIANTS,
           },
-          () => []
+          () => [],
         ),
         node(
           'path',
@@ -71,19 +71,19 @@ const icon: IconDefinition = {
             animate: true,
             d: 'M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8',
             initial: 'normal',
-            variants: DOLLAR_MAIN_VARIANTS
+            variants: DOLLAR_MAIN_VARIANTS,
           },
-          () => []
+          () => [],
         ),
         node(
           'path',
           {
-            d: 'M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z'
+            d: 'M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z',
           },
-          []
-        )
-      ]
-    )
+          [],
+        ),
+      ],
+    ),
 }
 
 export default icon

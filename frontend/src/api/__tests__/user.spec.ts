@@ -14,7 +14,7 @@ describe('user api oauth binding urls', () => {
     const { buildOAuthBindingStartURL } = await import('@/api/user')
 
     expect(buildOAuthBindingStartURL('linuxdo', { redirectTo: '/settings/profile' })).toBe(
-      'https://api.example.com/api/v1/auth/oauth/linuxdo/bind/start?redirect=%2Fsettings%2Fprofile&intent=bind_current_user'
+      'https://api.example.com/api/v1/auth/oauth/linuxdo/bind/start?redirect=%2Fsettings%2Fprofile&intent=bind_current_user',
     )
     expect(
       buildOAuthBindingStartURL('wechat', {
@@ -22,11 +22,11 @@ describe('user api oauth binding urls', () => {
         wechatOAuthSettings: {
           wechat_oauth_open_enabled: true,
           wechat_oauth_mp_enabled: false,
-          wechat_oauth_mobile_enabled: false
-        }
-      })
+          wechat_oauth_mobile_enabled: false,
+        },
+      }),
     ).toBe(
-      'https://api.example.com/api/v1/auth/oauth/wechat/bind/start?redirect=%2Fsettings%2Fprofile&intent=bind_current_user&mode=open'
+      'https://api.example.com/api/v1/auth/oauth/wechat/bind/start?redirect=%2Fsettings%2Fprofile&intent=bind_current_user&mode=open',
     )
   })
 })

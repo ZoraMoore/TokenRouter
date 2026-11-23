@@ -65,18 +65,26 @@ const ICON_DEFAULT = 'text-primary-500 dark:text-primary-400'
 
 // ── Choice card (selected border + soft bg + ring) ──────────────────
 const CHOICE_SELECTED: Record<Platform, string> = {
-  anthropic: 'border-orange-500 bg-orange-50 ring-1 ring-orange-500 dark:border-orange-500/60 dark:bg-orange-500/10 dark:ring-orange-500/60',
-  openai: 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500 dark:border-emerald-500/60 dark:bg-emerald-500/10 dark:ring-emerald-500/60',
-  antigravity: 'border-purple-500 bg-purple-50 ring-1 ring-purple-500 dark:border-purple-500/60 dark:bg-purple-500/10 dark:ring-purple-500/60',
-  gemini: 'border-blue-500 bg-blue-50 ring-1 ring-blue-500 dark:border-blue-500/60 dark:bg-blue-500/10 dark:ring-blue-500/60',
-  qoder: 'border-cyan-500 bg-cyan-50 ring-1 ring-cyan-500 dark:border-cyan-500/60 dark:bg-cyan-500/10 dark:ring-cyan-500/60',
+  anthropic:
+    'border-orange-500 bg-orange-50 ring-1 ring-orange-500 dark:border-orange-500/60 dark:bg-orange-500/10 dark:ring-orange-500/60',
+  openai:
+    'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500 dark:border-emerald-500/60 dark:bg-emerald-500/10 dark:ring-emerald-500/60',
+  antigravity:
+    'border-purple-500 bg-purple-50 ring-1 ring-purple-500 dark:border-purple-500/60 dark:bg-purple-500/10 dark:ring-purple-500/60',
+  gemini:
+    'border-blue-500 bg-blue-50 ring-1 ring-blue-500 dark:border-blue-500/60 dark:bg-blue-500/10 dark:ring-blue-500/60',
+  qoder:
+    'border-cyan-500 bg-cyan-50 ring-1 ring-cyan-500 dark:border-cyan-500/60 dark:bg-cyan-500/10 dark:ring-cyan-500/60',
   grok: 'border-zinc-800 bg-zinc-50 ring-1 ring-zinc-800 dark:border-zinc-400/60 dark:bg-zinc-500/10 dark:ring-zinc-400/60',
   jev: 'border-zinc-800 bg-zinc-50 ring-1 ring-zinc-800 dark:border-zinc-400/60 dark:bg-zinc-500/10 dark:ring-zinc-400/60',
   kimi: 'border-pink-500 bg-pink-50 ring-1 ring-pink-500 dark:border-pink-500/60 dark:bg-pink-500/10 dark:ring-pink-500/60',
-  zhipu: 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500 dark:border-indigo-500/60 dark:bg-indigo-500/10 dark:ring-indigo-500/60',
-  deepseek: 'border-teal-500 bg-teal-50 ring-1 ring-teal-500 dark:border-teal-500/60 dark:bg-teal-500/10 dark:ring-teal-500/60',
+  zhipu:
+    'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500 dark:border-indigo-500/60 dark:bg-indigo-500/10 dark:ring-indigo-500/60',
+  deepseek:
+    'border-teal-500 bg-teal-50 ring-1 ring-teal-500 dark:border-teal-500/60 dark:bg-teal-500/10 dark:ring-teal-500/60',
 }
-const CHOICE_SELECTED_DEFAULT = 'border-primary-500 bg-primary-50 ring-1 ring-primary-500 dark:border-primary-500/60 dark:bg-primary-500/8 dark:ring-primary-500/60'
+const CHOICE_SELECTED_DEFAULT =
+  'border-primary-500 bg-primary-50 ring-1 ring-primary-500 dark:border-primary-500/60 dark:bg-primary-500/8 dark:ring-primary-500/60'
 
 // ── Solid icon tile (no hover, for selected choice icons) ───────────
 const SOLID: Record<Platform, string> = {
@@ -124,17 +132,28 @@ export function platformIconClass(p: string): string {
 
 export function platformLabel(p: string): string {
   switch (p) {
-    case 'anthropic': return 'Anthropic'
-    case 'openai': return 'OpenAI'
-    case 'antigravity': return 'Antigravity'
-    case 'gemini': return 'Gemini'
-    case 'qoder': return 'Qoder'
-    case 'grok': return 'Grok'
-    case 'kimi': return 'Kimi'
-    case 'zhipu': return 'Zhipu GLM'
-    case 'deepseek': return 'DeepSeek'
-    case 'jev': return 'Jev'
-    default: return p || 'API'
+    case 'anthropic':
+      return 'Anthropic'
+    case 'openai':
+      return 'OpenAI'
+    case 'antigravity':
+      return 'Antigravity'
+    case 'gemini':
+      return 'Gemini'
+    case 'qoder':
+      return 'Qoder'
+    case 'grok':
+      return 'Grok'
+    case 'kimi':
+      return 'Kimi'
+    case 'zhipu':
+      return 'Zhipu GLM'
+    case 'deepseek':
+      return 'DeepSeek'
+    case 'jev':
+      return 'Jev'
+    default:
+      return p || 'API'
   }
 }
 

@@ -28,7 +28,7 @@ export async function markRead(id: number): Promise<{ message: string }> {
 
 const announcementsAPI = {
   list,
-  markRead
+  markRead,
 }
 
 export default announcementsAPI

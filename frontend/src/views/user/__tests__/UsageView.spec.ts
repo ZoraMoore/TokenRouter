@@ -132,7 +132,13 @@ vi.mock('@/api/team', () => ({
 }))
 
 vi.mock('@/stores/app', () => ({
-  useAppStore: () => ({ showError, showWarning, showSuccess, showInfo, cachedPublicSettings: publicSettings }),
+  useAppStore: () => ({
+    showError,
+    showWarning,
+    showSuccess,
+    showInfo,
+    cachedPublicSettings: publicSettings,
+  }),
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -263,7 +269,19 @@ describe('user UsageView', () => {
       endpoint_paths: [],
     })
     getDashboardModels.mockResolvedValue({
-      models: [{ model: 'gpt-5.4', requests: 1, input_tokens: 10, output_tokens: 20, cache_creation_tokens: 0, cache_read_tokens: 0, total_tokens: 30, cost: 0.1, actual_cost: 0.08 }],
+      models: [
+        {
+          model: 'gpt-5.4',
+          requests: 1,
+          input_tokens: 10,
+          output_tokens: 20,
+          cache_creation_tokens: 0,
+          cache_read_tokens: 0,
+          total_tokens: 30,
+          cost: 0.1,
+          actual_cost: 0.08,
+        },
+      ],
       start_date: '2026-03-08',
       end_date: '2026-03-08',
     })
@@ -336,7 +354,9 @@ describe('user UsageView', () => {
 
     await wrapper.get('[data-test="usage-latency-cell"] button').trigger('mouseenter')
     await flushPromises()
-    expect(wrapper.get('[data-testid="timing-detail-tooltip"]').classes()).not.toContain('invisible')
+    expect(wrapper.get('[data-testid="timing-detail-tooltip"]').classes()).not.toContain(
+      'invisible',
+    )
     expect(billedLog.rate_multiplier).toBe(0.2)
     expect((wrapper.vm as any).usageLogs[0]).toEqual(billedLog)
   })
@@ -359,20 +379,26 @@ describe('user UsageView', () => {
     expect(query).toHaveBeenCalled()
     expect(getStats).toHaveBeenCalled()
     expect(getDashboardModels).toHaveBeenCalled()
-    expect(getDashboardSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({
-      include_trend: true,
-      include_model_stats: false,
-      include_group_stats: true,
-    }))
+    expect(getDashboardSnapshotV2).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include_trend: true,
+        include_model_stats: false,
+        include_group_stats: true,
+      }),
+    )
     expect(list).toHaveBeenCalledWith(1, 100, { scope: 'personal' })
     expect(getAvailable).toHaveBeenCalledWith('personal', undefined, false)
   })
 
   it('分组筛选使用展示名称，并在切换语言后刷新', async () => {
-    getAvailable.mockResolvedValue([{ id: 1, name: 'business-group', display_name: 'English group' }, { id: 2, name: 'Legacy group' }])
+    getAvailable.mockResolvedValue([
+      { id: 1, name: 'business-group', display_name: 'English group' },
+      { id: 2, name: 'Legacy group' },
+    ])
     const wrapper = mountUsageView()
     await flushPromises()
-    const options = () => wrapper.findAllComponents({ name: 'Select' }).flatMap(item => item.props('options') || [])
+    const options = () =>
+      wrapper.findAllComponents({ name: 'Select' }).flatMap((item) => item.props('options') || [])
     expect(options()).toContainEqual(expect.objectContaining({ value: 1, label: 'English group' }))
     expect(options()).toContainEqual(expect.objectContaining({ value: 2, label: 'Legacy group' }))
     getAvailable.mockResolvedValue([{ id: 1, name: 'business-group', display_name: '中文分组' }])
@@ -385,21 +411,24 @@ describe('user UsageView', () => {
   // Account language restoration emits the same event as a manual language
   // change. Missing or disabled error visibility must leave normal usage loading
   // available while preventing the forbidden query and its error notification.
-  it.each([undefined, false])('skips error queries on locale refresh when visibility is %s', async (enabled) => {
-    publicSettings.allow_user_view_error_requests = enabled
-    listMyErrorRequests.mockRejectedValue({ status: 403 })
-    const wrapper = mountUsageView()
-    await flushPromises()
-    query.mockClear()
+  it.each([undefined, false])(
+    'skips error queries on locale refresh when visibility is %s',
+    async (enabled) => {
+      publicSettings.allow_user_view_error_requests = enabled
+      listMyErrorRequests.mockRejectedValue({ status: 403 })
+      const wrapper = mountUsageView()
+      await flushPromises()
+      query.mockClear()
 
-    window.dispatchEvent(new CustomEvent('locale-changed', { detail: 'zh-Hans' }))
-    await flushPromises()
+      window.dispatchEvent(new CustomEvent('locale-changed', { detail: 'zh-Hans' }))
+      await flushPromises()
 
-    expect(query).toHaveBeenCalledOnce()
-    expect(listMyErrorRequests).not.toHaveBeenCalled()
-    expect(showError).not.toHaveBeenCalled()
-    expect(wrapper.findComponent(UsageTableStub).exists()).toBe(true)
-  })
+      expect(query).toHaveBeenCalledOnce()
+      expect(listMyErrorRequests).not.toHaveBeenCalled()
+      expect(showError).not.toHaveBeenCalled()
+      expect(wrapper.findComponent(UsageTableStub).exists()).toBe(true)
+    },
+  )
 
   // Callers can reach the loader independently of the locale listener. The
   // disabled feature must reject that entry before changing loading state or
@@ -427,7 +456,10 @@ describe('user UsageView', () => {
     await flushPromises()
     expect(listMyErrorRequests).not.toHaveBeenCalled()
 
-    await wrapper.findAll('button').find(button => button.text() === 'usage.tabs.errors')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'usage.tabs.errors')!
+      .trigger('click')
     await flushPromises()
     expect(listMyErrorRequests).toHaveBeenCalledOnce()
   })
@@ -440,7 +472,10 @@ describe('user UsageView', () => {
     listMyErrorRequests.mockResolvedValue({ items: [{ id: 1 }], total: 1, pages: 1 })
     const wrapper = mountUsageView()
     await flushPromises()
-    await wrapper.findAll('button').find(button => button.text() === 'usage.tabs.errors')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'usage.tabs.errors')!
+      .trigger('click')
     await flushPromises()
     listMyErrorRequests.mockClear()
 
@@ -448,13 +483,19 @@ describe('user UsageView', () => {
     await flushPromises()
     expect(listMyErrorRequests).toHaveBeenCalledOnce()
 
-    await wrapper.findAll('button').find(button => button.text() === 'usage.tabs.usage')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'usage.tabs.usage')!
+      .trigger('click')
     listMyErrorRequests.mockClear()
     window.dispatchEvent(new CustomEvent('locale-changed', { detail: 'zh-Hans' }))
     await flushPromises()
     expect(listMyErrorRequests).not.toHaveBeenCalled()
 
-    await wrapper.findAll('button').find(button => button.text() === 'usage.tabs.errors')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'usage.tabs.errors')!
+      .trigger('click')
     await flushPromises()
     expect(listMyErrorRequests).toHaveBeenCalledOnce()
     expect(showError).not.toHaveBeenCalled()
@@ -464,9 +505,15 @@ describe('user UsageView', () => {
     const wrapper = mountUsageView()
     await flushPromises()
 
-    const labels = ['usage.allApiKeys', 'admin.usage.allModels', 'admin.usage.allGroups', 'admin.usage.allTypes']
+    const labels = [
+      'usage.allApiKeys',
+      'admin.usage.allModels',
+      'admin.usage.allGroups',
+      'admin.usage.allTypes',
+    ]
     for (const label of labels) {
-      const select = wrapper.findAllComponents({ name: 'Select' })
+      const select = wrapper
+        .findAllComponents({ name: 'Select' })
         .find((item) => item.props('options')?.[0]?.label === (messages[label] ?? label))
       expect(select?.props('modelValue')).toBeNull()
     }
@@ -492,13 +539,25 @@ describe('user UsageView', () => {
         actor_user_id: 42,
         display_name: 'Owner',
         status: 'active',
-        summary: { actual_cost: 1.2, request_count: 1, input_tokens: 10, output_tokens: 5, daily: [] },
+        summary: {
+          actual_cost: 1.2,
+          request_count: 1,
+          input_tokens: 10,
+          output_tokens: 5,
+          daily: [],
+        },
       },
       {
         actor_user_id: 43,
         display_name: 'Former member',
         status: 'left',
-        summary: { actual_cost: 0.8, request_count: 1, input_tokens: 10, output_tokens: 5, daily: [] },
+        summary: {
+          actual_cost: 0.8,
+          request_count: 1,
+          input_tokens: 10,
+          output_tokens: 5,
+          daily: [],
+        },
       },
     ])
 
@@ -508,10 +567,12 @@ describe('user UsageView', () => {
     expect(getTeamKeys).toHaveBeenCalledOnce()
     expect(getTeamMembers).toHaveBeenCalledOnce()
     expect(getTeamMemberUsage).toHaveBeenCalledOnce()
-    expect(getTeamMemberUsage).toHaveBeenCalledWith(expect.objectContaining({
-      from: expect.any(String),
-      to: expect.any(String),
-    }))
+    expect(getTeamMemberUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: expect.any(String),
+        to: expect.any(String),
+      }),
+    )
     const usageTable = wrapper.findComponent(UsageTableStub)
     const columns = usageTable.props('columns') as Array<{ key: string; class?: string }>
     expect(columns.map((column) => column.key)).toContain('user')
@@ -535,93 +596,131 @@ describe('user UsageView', () => {
     localStorage.setItem('user-usage-hidden-columns', JSON.stringify(['ip_address']))
     const wrapper = mountUsageView()
     await flushPromises()
-    const columns = wrapper.findComponent(UsageTableStub).props('columns') as Array<{ key: string; sortable?: boolean }>
-    expect(columns.findIndex(column => column.key === 'tps')).toBe(columns.findIndex(column => column.key === 'latency') + 1)
-    expect(columns.find(column => column.key === 'tps')?.sortable).toBe(false)
+    const columns = wrapper.findComponent(UsageTableStub).props('columns') as Array<{
+      key: string
+      sortable?: boolean
+    }>
+    expect(columns.findIndex((column) => column.key === 'tps')).toBe(
+      columns.findIndex((column) => column.key === 'latency') + 1,
+    )
+    expect(columns.find((column) => column.key === 'tps')?.sortable).toBe(false)
     await wrapper.get('button[title="Columns"]').trigger('click')
-    await wrapper.findAll('button').find(button => button.text() === 'TPS')!.trigger('click')
-    expect(JSON.parse(localStorage.getItem('user-usage-hidden-columns')!)).toEqual(['ip_address', 'tps'])
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'TPS')!
+      .trigger('click')
+    expect(JSON.parse(localStorage.getItem('user-usage-hidden-columns')!)).toEqual([
+      'ip_address',
+      'tps',
+    ])
     wrapper.unmount()
     const restored = mountUsageView()
     await flushPromises()
-    expect(restored.findComponent(UsageTableStub).props('columns').map((column: { key: string }) => column.key)).not.toContain('tps')
+    expect(
+      restored
+        .findComponent(UsageTableStub)
+        .props('columns')
+        .map((column: { key: string }) => column.key),
+    ).not.toContain('tps')
   })
 
   it.each([
     { userID: 233, expectedRate: 0.14 },
     { userID: 234, expectedRate: 0.2 },
-  ])('exports csv with current filters and the displayed rate for user $userID', async ({ userID, expectedRate }) => {
-    authState.user = { id: userID }
-    query.mockResolvedValue({
-      items: [{ ...usageLog, user_id: 233, group_id: 8, rate_multiplier: 0.2 }],
-      total: 1,
-      pages: 1,
-    })
-    const wrapper = mountUsageView()
-    await flushPromises()
+  ])(
+    'exports csv with current filters and the displayed rate for user $userID',
+    async ({ userID, expectedRate }) => {
+      authState.user = { id: userID }
+      query.mockResolvedValue({
+        items: [{ ...usageLog, user_id: 233, group_id: 8, rate_multiplier: 0.2 }],
+        total: 1,
+        pages: 1,
+      })
+      const wrapper = mountUsageView()
+      await flushPromises()
 
-    let exportedBlob: Blob | null = null
-    let csvContent = ''
-    const OriginalBlob = globalThis.Blob
-    vi.stubGlobal('Blob', vi.fn(function (parts: BlobPart[], options?: BlobPropertyBag) {
-      csvContent = parts.map((part) => String(part)).join('')
-      return new OriginalBlob(parts, options)
-    }))
-    const originalCreateObjectURL = window.URL.createObjectURL
-    const originalRevokeObjectURL = window.URL.revokeObjectURL
-    window.URL.createObjectURL = vi.fn((blob: Blob | MediaSource) => {
-      exportedBlob = blob as Blob
-      return 'blob:usage-export'
-    }) as typeof window.URL.createObjectURL
-    window.URL.revokeObjectURL = vi.fn(() => {}) as typeof window.URL.revokeObjectURL
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+      let exportedBlob: Blob | null = null
+      let csvContent = ''
+      const OriginalBlob = globalThis.Blob
+      vi.stubGlobal(
+        'Blob',
+        vi.fn(function (parts: BlobPart[], options?: BlobPropertyBag) {
+          csvContent = parts.map((part) => String(part)).join('')
+          return new OriginalBlob(parts, options)
+        }),
+      )
+      const originalCreateObjectURL = window.URL.createObjectURL
+      const originalRevokeObjectURL = window.URL.revokeObjectURL
+      window.URL.createObjectURL = vi.fn((blob: Blob | MediaSource) => {
+        exportedBlob = blob as Blob
+        return 'blob:usage-export'
+      }) as typeof window.URL.createObjectURL
+      window.URL.revokeObjectURL = vi.fn(() => {}) as typeof window.URL.revokeObjectURL
+      const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
-    await (wrapper.vm as any).exportToCSV()
+      await (wrapper.vm as any).exportToCSV()
 
-    expect(exportedBlob).not.toBeNull()
-    expect(query).toHaveBeenCalledWith(expect.objectContaining({
-      page_size: 100,
-      sort_by: 'created_at',
-      sort_order: 'desc',
-    }))
-    expect(clickSpy).toHaveBeenCalled()
-    expect(showSuccess).toHaveBeenCalled()
-    expect(csvContent.startsWith('\uFEFF')).toBe(true)
-    expect(csvContent.slice(1)).toBe([
-      'Time,API Key,Model,Reasoning Effort,Inbound Endpoint,IP Address,Type,Billing mode,Input Tokens,Output Tokens,Cache Read Tokens,Cache Creation Tokens,Rate Multiplier,Billed Cost,Original Cost,TTFT (ms),TTFT mode,Duration (ms),TPS (tok/s)',
-      `2026-03-08T00:00:00Z,demo-key,gpt-5.4,"'-",,203.0.113.10,Sync,Token,4057,101,278272,4,${expectedRate},0.09288300,0.09288300,12,First output,345,303.3`,
-    ].join('\n'))
-    expect(csvContent).toContain('IP Address')
-    expect(csvContent).toContain('203.0.113.10')
-    expect(csvContent).toContain('Billed Cost')
-    expect(csvContent).toContain('Original Cost')
-    expect(csvContent).not.toContain('Upstream Endpoint')
-    expect(csvContent).not.toContain('provider_cost')
-    expect(csvContent).not.toContain('provider_rate_multiplier')
+      expect(exportedBlob).not.toBeNull()
+      expect(query).toHaveBeenCalledWith(
+        expect.objectContaining({
+          page_size: 100,
+          sort_by: 'created_at',
+          sort_order: 'desc',
+        }),
+      )
+      expect(clickSpy).toHaveBeenCalled()
+      expect(showSuccess).toHaveBeenCalled()
+      expect(csvContent.startsWith('\uFEFF')).toBe(true)
+      expect(csvContent.slice(1)).toBe(
+        [
+          'Time,API Key,Model,Reasoning Effort,Inbound Endpoint,IP Address,Type,Billing mode,Input Tokens,Output Tokens,Cache Read Tokens,Cache Creation Tokens,Rate Multiplier,Billed Cost,Original Cost,TTFT (ms),TTFT mode,Duration (ms),TPS (tok/s)',
+          `2026-03-08T00:00:00Z,demo-key,gpt-5.4,"'-",,203.0.113.10,Sync,Token,4057,101,278272,4,${expectedRate},0.09288300,0.09288300,12,First output,345,303.3`,
+        ].join('\n'),
+      )
+      expect(csvContent).toContain('IP Address')
+      expect(csvContent).toContain('203.0.113.10')
+      expect(csvContent).toContain('Billed Cost')
+      expect(csvContent).toContain('Original Cost')
+      expect(csvContent).not.toContain('Upstream Endpoint')
+      expect(csvContent).not.toContain('provider_cost')
+      expect(csvContent).not.toContain('provider_rate_multiplier')
 
-    window.URL.createObjectURL = originalCreateObjectURL
-    window.URL.revokeObjectURL = originalRevokeObjectURL
-    vi.unstubAllGlobals()
-    clickSpy.mockRestore()
-  })
+      window.URL.createObjectURL = originalCreateObjectURL
+      window.URL.revokeObjectURL = originalRevokeObjectURL
+      vi.unstubAllGlobals()
+      clickSpy.mockRestore()
+    },
+  )
 
   it('CSV 分页导出使用相同 TPS 公式，缺少首字耗时时留空', async () => {
     query.mockResolvedValue({ items: [usageLog], total: 103, pages: 2 })
     const wrapper = mountUsageView()
     await flushPromises()
-    query.mockReset()
-      .mockResolvedValueOnce({ items: Array.from({ length: 100 }, () => usageLog), total: 103, pages: 2 })
-      .mockResolvedValueOnce({ items: [
-        { ...usageLog, output_tokens: 23, duration_ms: 21000, ttft_ms: 1000, tps: 1.2 },
-        { ...usageLog, output_tokens: 469, duration_ms: 21000, ttft_ms: 1000, tps: 23.5 },
-        { ...usageLog, ttft_ms: null, tps: null },
-      ], total: 103, pages: 2 })
+    query
+      .mockReset()
+      .mockResolvedValueOnce({
+        items: Array.from({ length: 100 }, () => usageLog),
+        total: 103,
+        pages: 2,
+      })
+      .mockResolvedValueOnce({
+        items: [
+          { ...usageLog, output_tokens: 23, duration_ms: 21000, ttft_ms: 1000, tps: 1.2 },
+          { ...usageLog, output_tokens: 469, duration_ms: 21000, ttft_ms: 1000, tps: 23.5 },
+          { ...usageLog, ttft_ms: null, tps: null },
+        ],
+        total: 103,
+        pages: 2,
+      })
     let csvContent = ''
     const OriginalBlob = globalThis.Blob
-    vi.stubGlobal('Blob', vi.fn(function (parts: BlobPart[], options?: BlobPropertyBag) {
-      csvContent = parts.map(String).join('')
-      return new OriginalBlob(parts, options)
-    }))
+    vi.stubGlobal(
+      'Blob',
+      vi.fn(function (parts: BlobPart[], options?: BlobPropertyBag) {
+        csvContent = parts.map(String).join('')
+        return new OriginalBlob(parts, options)
+      }),
+    )
     const originalCreateObjectURL = window.URL.createObjectURL
     const originalRevokeObjectURL = window.URL.revokeObjectURL
     window.URL.createObjectURL = vi.fn(() => 'blob:usage-tps')
@@ -629,8 +728,11 @@ describe('user UsageView', () => {
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     try {
       await (wrapper.vm as any).exportToCSV()
-      expect(query.mock.calls.map(call => call[0].page)).toEqual([1, 2])
-      const lines = csvContent.slice(1).split('\n').map(line => line.split(','))
+      expect(query.mock.calls.map((call) => call[0].page)).toEqual([1, 2])
+      const lines = csvContent
+        .slice(1)
+        .split('\n')
+        .map((line) => line.split(','))
       const tpsIndex = lines[0].indexOf('TPS (tok/s)')
       expect(tpsIndex).toBe(lines[0].indexOf('Duration (ms)') + 1)
       expect(lines).toHaveLength(104)
@@ -639,7 +741,7 @@ describe('user UsageView', () => {
       expect(lines[101][tpsIndex]).toBe('1.2')
       expect(lines[102][tpsIndex]).toBe('23.5')
       expect(lines[103][tpsIndex]).toBe('')
-      expect(lines.every(line => line.length === lines[0].length)).toBe(true)
+      expect(lines.every((line) => line.length === lines[0].length)).toBe(true)
     } finally {
       window.URL.createObjectURL = originalCreateObjectURL
       window.URL.revokeObjectURL = originalRevokeObjectURL
@@ -682,13 +784,18 @@ describe('user UsageView', () => {
 
     let csvContent = ''
     const OriginalBlob = globalThis.Blob
-    vi.stubGlobal('Blob', vi.fn(function (parts: BlobPart[], options?: BlobPropertyBag) {
-      csvContent = parts.map((part) => String(part)).join('')
-      return new OriginalBlob(parts, options)
-    }))
+    vi.stubGlobal(
+      'Blob',
+      vi.fn(function (parts: BlobPart[], options?: BlobPropertyBag) {
+        csvContent = parts.map((part) => String(part)).join('')
+        return new OriginalBlob(parts, options)
+      }),
+    )
     const originalCreateObjectURL = window.URL.createObjectURL
     const originalRevokeObjectURL = window.URL.revokeObjectURL
-    window.URL.createObjectURL = vi.fn(() => 'blob:usage-export') as typeof window.URL.createObjectURL
+    window.URL.createObjectURL = vi.fn(
+      () => 'blob:usage-export',
+    ) as typeof window.URL.createObjectURL
     window.URL.revokeObjectURL = vi.fn(() => {}) as typeof window.URL.revokeObjectURL
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 

@@ -1,7 +1,14 @@
 <template>
   <AppLayout>
     <div class="mx-auto max-w-lg space-y-4 py-8">
-      <div v-if="loading" class="space-y-4" role="status" :aria-label="t('common.loading')" aria-busy="true" data-loading-skeleton>
+      <div
+        v-if="loading"
+        class="space-y-4"
+        role="status"
+        :aria-label="t('common.loading')"
+        aria-busy="true"
+        data-loading-skeleton
+      >
         <div class="card space-y-3 p-6" aria-hidden="true">
           <Skeleton width="35%" :height="16" class="mx-auto" />
           <Skeleton width="55%" :height="36" class="mx-auto" />
@@ -10,18 +17,26 @@
       </div>
 
       <div v-else-if="errorMessage" class="card p-6 text-center">
-        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
+        <div
+          class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30"
+        >
           <Icon name="exclamationCircle" size="xl" class="text-red-500" />
         </div>
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('payment.airwallexLoadFailed') }}</h3>
+        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{
+          t('payment.airwallexLoadFailed')
+        }}</h3>
         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ errorMessage }}</p>
-        <button class="btn btn-primary mt-6" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
+        <button class="btn btn-primary mt-6" @click="router.push('/purchase')">{{
+          t('payment.result.backToRecharge')
+        }}</button>
       </div>
 
       <div v-else class="card p-6">
         <div class="flex flex-col items-center space-y-4 py-4">
           <div class="spinner h-10 w-10 text-emerald-500"></div>
-          <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.payInNewWindowHint') }}</p>
+          <p class="text-sm text-gray-500 dark:text-gray-400">{{
+            t('payment.qr.payInNewWindowHint')
+          }}</p>
         </div>
       </div>
     </div>
@@ -62,9 +77,12 @@ function buildSuccessUrl(snapshot: PaymentRecoverySnapshot): string {
   const outTradeNo = queryString('out_trade_no')
   const resumeToken = queryString('resume_token')
 
-  if (orderId || snapshot.orderId > 0) url.searchParams.set('order_id', orderId || String(snapshot.orderId))
-  if (outTradeNo || snapshot.outTradeNo) url.searchParams.set('out_trade_no', outTradeNo || snapshot.outTradeNo)
-  if (resumeToken || snapshot.resumeToken) url.searchParams.set('resume_token', resumeToken || snapshot.resumeToken)
+  if (orderId || snapshot.orderId > 0)
+    url.searchParams.set('order_id', orderId || String(snapshot.orderId))
+  if (outTradeNo || snapshot.outTradeNo)
+    url.searchParams.set('out_trade_no', outTradeNo || snapshot.outTradeNo)
+  if (resumeToken || snapshot.resumeToken)
+    url.searchParams.set('resume_token', resumeToken || snapshot.resumeToken)
   return url.toString()
 }
 
@@ -132,9 +150,8 @@ onMounted(async () => {
     }
   } catch (err: unknown) {
     loading.value = false
-    errorMessage.value = err instanceof Error && err.message
-      ? err.message
-      : t('payment.airwallexLoadFailed')
+    errorMessage.value =
+      err instanceof Error && err.message ? err.message : t('payment.airwallexLoadFailed')
   }
 })
 </script>

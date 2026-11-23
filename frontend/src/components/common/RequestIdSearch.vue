@@ -16,9 +16,12 @@ const { t } = useI18n()
 const draft = ref(props.modelValue ?? '')
 
 // 父级重置或从链接带入 ID 时，草稿跟着更新。
-watch(() => props.modelValue, (value) => {
-  draft.value = value ?? ''
-})
+watch(
+  () => props.modelValue,
+  (value) => {
+    draft.value = value ?? ''
+  },
+)
 
 // apply 写回去掉首尾空白的 ID 并触发查询。
 function apply() {

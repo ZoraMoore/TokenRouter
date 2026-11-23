@@ -44,7 +44,11 @@ export function videoPricingEntries(pricing: MarketplaceModelPricing): VideoPric
     .sort(([left], [right]) => left.localeCompare(right, undefined, { numeric: true }))
     .map(([resolution, price]) => ({ key: `video:resolution:${resolution}`, resolution, price }))
   if (isUnitPrice(pricing.video_price_per_second)) {
-    entries.push({ key: 'video:default-price', resolution: null, price: pricing.video_price_per_second })
+    entries.push({
+      key: 'video:default-price',
+      resolution: null,
+      price: pricing.video_price_per_second,
+    })
   }
   return entries
 }
@@ -54,7 +58,9 @@ export function videoPricingEntries(pricing: MarketplaceModelPricing): VideoPric
  * Video and image modes require at least one valid price; unavailable responses
  * retain the unpriced state even if stale amount fields remain present.
  */
-export function pricingKind(pricing: MarketplaceModelPricing): 'token' | 'image' | 'video' | 'unpriced' {
+export function pricingKind(
+  pricing: MarketplaceModelPricing,
+): 'token' | 'image' | 'video' | 'unpriced' {
   if (pricing.price_status !== 'priced') return 'unpriced'
   if (pricing.pricing_mode === 'video' && videoPricingEntries(pricing).length > 0) return 'video'
   if (pricing.pricing_mode === 'image' && hasImagePricing(pricing)) return 'image'
@@ -72,5 +78,7 @@ export function formatPriceNumber(value: number): string {
   // Small unit amounts need extra precision to remain distinguishable.
   const maximumFractionDigits = abs >= 1 ? 2 : abs >= 0.01 ? 4 : 6
   const minimumFractionDigits = abs >= 1 ? 2 : 4
-  return new Intl.NumberFormat(undefined, { minimumFractionDigits, maximumFractionDigits }).format(value)
+  return new Intl.NumberFormat(undefined, { minimumFractionDigits, maximumFractionDigits }).format(
+    value,
+  )
 }

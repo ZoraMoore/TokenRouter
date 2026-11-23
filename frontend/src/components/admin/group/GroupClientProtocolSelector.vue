@@ -1,8 +1,5 @@
 <template>
-  <SettingsSection
-    :title="t('admin.protocols.groupTitle')"
-    :hint="t('admin.protocols.groupHint')"
-  >
+  <SettingsSection :title="t('admin.protocols.groupTitle')" :hint="t('admin.protocols.groupHint')">
     <div
       v-if="protocolCatalogError"
       class="flex items-center gap-2 text-sm text-red-500"
@@ -22,15 +19,8 @@
     <p v-else-if="!protocolCatalog" class="input-hint">
       {{ t('common.loading') }}
     </p>
-    <div
-      data-testid="client-protocol-list"
-      class="divide-y divide-gray-100 dark:divide-dark-700"
-    >
-      <div
-        v-for="protocol in protocols"
-        :key="protocol.id"
-        class="py-2.5"
-      >
+    <div data-testid="client-protocol-list" class="divide-y divide-gray-100 dark:divide-dark-700">
+      <div v-for="protocol in protocols" :key="protocol.id" class="py-2.5">
         <div class="flex items-center gap-3">
           <div class="flex min-w-0 flex-1 items-baseline gap-x-2">
             <span
@@ -48,10 +38,9 @@
             >
           </div>
           <template v-if="isEnabled(protocol.id) && hasFallbackTargets(protocol.id)">
-            <span
-              class="hidden shrink-0 text-xs text-gray-400 dark:text-dark-500 md:inline"
-              >{{ t('admin.protocols.fallbackWhen') }}</span
-            >
+            <span class="hidden shrink-0 text-xs text-gray-400 dark:text-dark-500 md:inline">{{
+              t('admin.protocols.fallbackWhen')
+            }}</span>
             <Select
               class="protocol-mode-select w-32 shrink-0 sm:w-40"
               :aria-label="`${protocol.name}: ${t('admin.protocols.fallback')}`"
@@ -69,7 +58,14 @@
             @update:model-value="toggle(protocol.id)"
           />
         </div>
-        <p v-if="protocol.id === 'openai_responses_websocket' && isEnabled(protocol.id) && fallbackMode(protocol.id) !== 'native'" class="mt-2 input-hint">
+        <p
+          v-if="
+            protocol.id === 'openai_responses_websocket' &&
+            isEnabled(protocol.id) &&
+            fallbackMode(protocol.id) !== 'native'
+          "
+          class="mt-2 input-hint"
+        >
           {{ t('admin.protocols.responsesWebSocketHTTPHint') }}
         </p>
         <!-- 回退目标可互换位置，行 key 使用下标并关闭列表动效。 -->
@@ -98,9 +94,7 @@
                 :aria-label="`${protocol.name}: ${t('admin.protocols.fallback')} ${index + 1}`"
                 :model-value="target"
                 :options="targetOptions(protocol.id)"
-                @update:model-value="
-                  setTarget(protocol.id, index, String($event) as ProtocolID)
-                "
+                @update:model-value="setTarget(protocol.id, index, String($event) as ProtocolID)"
               />
             </div>
           </template>
@@ -120,9 +114,7 @@
         :id="`${idPrefix}-image-policy`"
         :model-value="imagePolicy ?? 'inherit'"
         :options="imageOptions"
-        @update:model-value="
-          emit('update:imagePolicy', String($event) as CodexImageToolMode)
-        "
+        @update:model-value="emit('update:imagePolicy', String($event) as CodexImageToolMode)"
       />
       <p :id="`${idPrefix}-image-policy-description`" class="input-hint">
         {{ t(`admin.protocols.imagePolicyOptions.${imagePolicy ?? 'inherit'}.description`) }}
@@ -177,9 +169,15 @@ retryCatalog()
 const profile = computed(() => protocolCatalog.value?.groups[0])
 const protocols = computed(
   () =>
-    protocolCatalog.value?.protocols.filter((protocol) =>
-      profile.value?.protocols.includes(protocol.id),
-    ).map(protocol => ({ ...protocol, name: protocol.id === 'openai_responses_websocket' ? t('admin.protocols.responsesWebSocket') : protocol.name })) ?? [],
+    protocolCatalog.value?.protocols
+      .filter((protocol) => profile.value?.protocols.includes(protocol.id))
+      .map((protocol) => ({
+        ...protocol,
+        name:
+          protocol.id === 'openai_responses_websocket'
+            ? t('admin.protocols.responsesWebSocket')
+            : protocol.name,
+      })) ?? [],
 )
 function isEnabled(id: ProtocolID) {
   return props.modelValue.includes(id)
@@ -192,18 +190,15 @@ function targetOptions(source: ProtocolID) {
   return (profile.value?.fallback_targets[source] ?? []).map((id) => ({
     value: id,
     label:
-      source === 'openai_responses_websocket' && id === 'openai_responses' ? t('admin.protocols.responsesWebSocketHTTP') : protocolCatalog.value?.protocols.find((protocol) => protocol.id === id)
-        ?.name ?? id,
+      source === 'openai_responses_websocket' && id === 'openai_responses'
+        ? t('admin.protocols.responsesWebSocketHTTP')
+        : (protocolCatalog.value?.protocols.find((protocol) => protocol.id === id)?.name ?? id),
   }))
 }
 function toggle(id: ProtocolID) {
   emit(
     'update:modelValue',
-    setGroupClientProtocol(
-      props.modelValue,
-      id,
-      !props.modelValue.includes(id),
-    ),
+    setGroupClientProtocol(props.modelValue, id, !props.modelValue.includes(id)),
   )
 }
 // 缺少入口采用自动转换；空数组仅允许原生，显式列表按顺序尝试。
@@ -214,20 +209,14 @@ const modeOptions = computed(() => [
 ])
 function fallbackMode(source: ProtocolID) {
   const targets = props.fallbacks?.[source]
-  return targets === undefined
-    ? 'auto'
-    : targets.length
-      ? 'restricted'
-      : 'native'
+  return targets === undefined ? 'auto' : targets.length ? 'restricted' : 'native'
 }
 function setMode(source: ProtocolID, mode: string) {
   const next = { ...props.fallbacks }
   if (mode === 'auto') delete next[source]
   else
     next[source] =
-      mode === 'restricted'
-        ? (profile.value?.fallback_targets[source] ?? []).slice(0, 1)
-        : []
+      mode === 'restricted' ? (profile.value?.fallback_targets[source] ?? []).slice(0, 1) : []
   emit('update:fallbacks', next)
 }
 function remainingTarget(source: ProtocolID) {

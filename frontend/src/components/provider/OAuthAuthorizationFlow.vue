@@ -45,7 +45,9 @@
       label="Refresh Token"
       :placeholder="t(getOAuthKey('refreshTokenPlaceholder'))"
       :count="parsedRefreshTokenCount"
-      :count-hint="t('admin.providers.oauth.batchCreateProviders', { count: parsedRefreshTokenCount })"
+      :count-hint="
+        t('admin.providers.oauth.batchCreateProviders', { count: parsedRefreshTokenCount })
+      "
       :loading="loading"
       :error="error"
       :submit-label="t(getOAuthKey('validateAndCreate'))"
@@ -74,10 +76,34 @@
     <OAuthCredentialImport
       v-if="inputMethod === 'codex_session' || inputMethod === 'agent_identity'"
       v-model="codexSessionInput"
-      :description="t(isAgentIdentityInput ? 'admin.providers.oauth.openai.agentIdentityDesc' : 'admin.providers.oauth.openai.codexSessionDesc')"
-      :label="t(isAgentIdentityInput ? 'admin.providers.oauth.openai.agentIdentityInputLabel' : 'admin.providers.oauth.openai.codexSessionInputLabel')"
-      :placeholder="t(isAgentIdentityInput ? 'admin.providers.oauth.openai.agentIdentityPlaceholder' : 'admin.providers.oauth.openai.codexSessionPlaceholder')"
-      :hint="t(isAgentIdentityInput ? 'admin.providers.oauth.openai.agentIdentityHint' : 'admin.providers.oauth.openai.codexSessionHint')"
+      :description="
+        t(
+          isAgentIdentityInput
+            ? 'admin.providers.oauth.openai.agentIdentityDesc'
+            : 'admin.providers.oauth.openai.codexSessionDesc',
+        )
+      "
+      :label="
+        t(
+          isAgentIdentityInput
+            ? 'admin.providers.oauth.openai.agentIdentityInputLabel'
+            : 'admin.providers.oauth.openai.codexSessionInputLabel',
+        )
+      "
+      :placeholder="
+        t(
+          isAgentIdentityInput
+            ? 'admin.providers.oauth.openai.agentIdentityPlaceholder'
+            : 'admin.providers.oauth.openai.codexSessionPlaceholder',
+        )
+      "
+      :hint="
+        t(
+          isAgentIdentityInput
+            ? 'admin.providers.oauth.openai.agentIdentityHint'
+            : 'admin.providers.oauth.openai.codexSessionHint',
+        )
+      "
       :count="parsedCodexSessionCount"
       :rows="8"
       :loading="loading"
@@ -109,7 +135,11 @@
       v-model="sessionKeyInput"
       :description="t('admin.providers.oauth.cookieAutoAuthDesc')"
       :label="t('admin.providers.oauth.sessionKey')"
-      :placeholder="allowMultiple ? t('admin.providers.oauth.sessionKeyPlaceholder') : t('admin.providers.oauth.sessionKeyPlaceholderSingle')"
+      :placeholder="
+        allowMultiple
+          ? t('admin.providers.oauth.sessionKeyPlaceholder')
+          : t('admin.providers.oauth.sessionKeyPlaceholderSingle')
+      "
       :count="allowMultiple ? parsedKeyCount : 0"
       :count-hint="t('admin.providers.oauth.batchCreateProviders', { count: parsedKeyCount })"
       :loading="loading"
@@ -150,7 +180,9 @@
       <OAuthStep :index="1" :title="oauthStep1GenerateUrl" :done="hasGeneratedUrl">
         <div v-if="showProjectId && platform === 'gemini'">
           <div class="mb-1.5 flex items-center gap-2">
-            <label :for="`${uid}-project-id`" class="input-label mb-0">{{ t('admin.providers.oauth.gemini.projectIdLabel') }}</label>
+            <label :for="`${uid}-project-id`" class="input-label mb-0">{{
+              t('admin.providers.oauth.gemini.projectIdLabel')
+            }}</label>
             <a
               href="https://console.cloud.google.com/"
               target="_blank"
@@ -179,7 +211,9 @@
               :key="session.sessionId"
               class="flex items-center gap-2"
             >
-              <span class="w-8 shrink-0 text-center text-xs font-medium tabular-nums text-gray-500 dark:text-gray-400">
+              <span
+                class="w-8 shrink-0 text-center text-xs font-medium tabular-nums text-gray-500 dark:text-gray-400"
+              >
                 #{{ index + 1 }}
               </span>
               <input
@@ -220,7 +254,11 @@
               </button>
             </div>
             <p v-if="isOpenAIBatchAuth" class="input-hint">
-              {{ t('admin.providers.oauth.openai.multiAuthUrlHint', { count: openAIAuthSessions.length }) }}
+              {{
+                t('admin.providers.oauth.openai.multiAuthUrlHint', {
+                  count: openAIAuthSessions.length,
+                })
+              }}
             </p>
           </div>
           <button
@@ -229,7 +267,13 @@
             :class="openAIAuthSessions.length > 0 ? 'btn btn-secondary' : 'btn btn-primary'"
             @click="handleGenerateUrl"
           >
-            <Icon v-if="loading" name="loader" size="sm" :animate-on-hover="false" class="animate-spin" />
+            <Icon
+              v-if="loading"
+              name="loader"
+              size="sm"
+              :animate-on-hover="false"
+              class="animate-spin"
+            />
             <Icon v-else name="plus" size="sm" />
             {{
               loading
@@ -248,7 +292,13 @@
           class="btn btn-primary"
           @click="handleGenerateUrl"
         >
-          <Icon v-if="loading" name="loader" size="sm" :animate-on-hover="false" class="animate-spin" />
+          <Icon
+            v-if="loading"
+            name="loader"
+            size="sm"
+            :animate-on-hover="false"
+            class="animate-spin"
+          />
           <Icon v-else name="link" size="sm" />
           {{ loading ? t('admin.providers.oauth.generating') : oauthGenerateAuthUrl }}
         </button>
@@ -270,7 +320,14 @@
               @click="handleCopyUrl"
             >
               <Icon v-if="!copied" name="clipboard" size="sm" />
-              <Icon v-else name="check" size="sm" class="text-green-500" :stroke-width="2" :animate-on-hover="false" />
+              <Icon
+                v-else
+                name="check"
+                size="sm"
+                class="text-green-500"
+                :stroke-width="2"
+                :animate-on-hover="false"
+              />
             </button>
             <a
               :href="authUrl"
@@ -295,7 +352,12 @@
         </div>
       </OAuthStep>
 
-      <OAuthStep :index="2" :title="oauthStep2OpenUrl" :description="oauthOpenUrlDesc" :done="hasAuthCode">
+      <OAuthStep
+        :index="2"
+        :title="oauthStep2OpenUrl"
+        :description="oauthOpenUrlDesc"
+        :done="hasAuthCode"
+      >
         <!-- 平台相关的回调说明与代理提示 -->
         <SettingsNotice v-if="showLocalCallbackNotice || oauthImportantNotice" tone="warning">
           <p v-text="oauthImportantNotice"></p>
@@ -305,7 +367,13 @@
         </SettingsNotice>
       </OAuthStep>
 
-      <OAuthStep :index="3" :title="oauthStep3EnterCode" :description="oauthAuthCodeDesc" :done="hasAuthCode" last>
+      <OAuthStep
+        :index="3"
+        :title="oauthStep3EnterCode"
+        :description="oauthAuthCodeDesc"
+        :done="hasAuthCode"
+        last
+      >
         <div>
           <div class="mb-1.5 flex items-center gap-2">
             <label :for="`${uid}-auth-code`" class="input-label mb-0">{{ oauthAuthCode }}</label>
@@ -324,7 +392,9 @@
             :placeholder="oauthAuthCodePlaceholder"
           ></textarea>
           <p v-if="isOpenAI && parsedAuthCodeLineCount > 1" class="input-hint">
-            {{ t('admin.providers.oauth.batchCreateProviders', { count: parsedAuthCodeLineCount }) }}
+            {{
+              t('admin.providers.oauth.batchCreateProviders', { count: parsedAuthCodeLineCount })
+            }}
           </p>
           <p class="input-hint">{{ oauthAuthCodeHint }}</p>
         </div>
@@ -408,7 +478,7 @@ const props = withDefaults(defineProps<Props>(), {
   initialInputMethod: 'manual',
   platform: 'anthropic',
   showProjectId: true,
-  authSessions: () => []
+  authSessions: () => [],
 })
 
 const emit = defineEmits<{
@@ -437,13 +507,17 @@ const openAIAuthSessions = computed(() => {
   if (!props.authUrl || !props.sessionId) {
     return []
   }
-  return [{
-    authUrl: props.authUrl,
-    sessionId: props.sessionId,
-    state: ''
-  }]
+  return [
+    {
+      authUrl: props.authUrl,
+      sessionId: props.sessionId,
+      state: '',
+    },
+  ]
 })
-const showLocalCallbackNotice = computed(() => props.platform === 'openai' || props.platform === 'grok')
+const showLocalCallbackNotice = computed(
+  () => props.platform === 'openai' || props.platform === 'grok',
+)
 
 // Get translation key based on platform
 const getOAuthKey = (key: string) => {
@@ -469,7 +543,8 @@ const oauthAuthCodePlaceholder = computed(() => t(getOAuthKey('authCodePlacehold
 const oauthAuthCodeHint = computed(() => t(getOAuthKey('authCodeHint')))
 const oauthImportantNotice = computed(() => {
   if (props.platform === 'openai') return t('admin.providers.oauth.openai.importantNotice')
-  if (props.platform === 'antigravity') return t('admin.providers.oauth.antigravity.importantNotice')
+  if (props.platform === 'antigravity')
+    return t('admin.providers.oauth.antigravity.importantNotice')
   if (props.platform === 'qoder') return t('admin.providers.oauth.qoder.importantNotice')
   if (props.platform === 'grok') return t('admin.providers.oauth.grok.importantNotice')
   return ''
@@ -490,37 +565,76 @@ const oauthState = ref('')
 const projectId = ref('')
 
 // 仅在存在多个输入方式时显示方式选择区。
-const methodOptionCount = computed(() => [
-  props.showManualOption,
-  props.showCookieOption,
-  props.showRefreshTokenOption,
-  props.showMobileRefreshTokenOption,
-  props.showSessionTokenOption,
-  props.showAccessTokenOption,
-  props.showCodexSessionImportOption,
-  props.showAgentIdentityOption,
-  props.showCodexPatOption,
-  props.showSsoOption
-].filter(Boolean).length)
+const methodOptionCount = computed(
+  () =>
+    [
+      props.showManualOption,
+      props.showCookieOption,
+      props.showRefreshTokenOption,
+      props.showMobileRefreshTokenOption,
+      props.showSessionTokenOption,
+      props.showAccessTokenOption,
+      props.showCodexSessionImportOption,
+      props.showAgentIdentityOption,
+      props.showCodexPatOption,
+      props.showSsoOption,
+    ].filter(Boolean).length,
+)
 const showMethodSelection = computed(() => methodOptionCount.value > 1)
 
 // 授权方式按调用方开放的选项生成，顺序与旧版单选框一致。
 const methodOptions = computed(() => {
   const options: Array<{ value: AuthInputMethod; label: string; show: boolean }> = [
     { value: 'manual', label: t('admin.providers.oauth.manualAuth'), show: props.showManualOption },
-    { value: 'cookie', label: t('admin.providers.oauth.cookieAutoAuth'), show: props.showCookieOption },
-    { value: 'refresh_token', label: t(getOAuthKey('refreshTokenAuth')), show: props.showRefreshTokenOption },
+    {
+      value: 'cookie',
+      label: t('admin.providers.oauth.cookieAutoAuth'),
+      show: props.showCookieOption,
+    },
+    {
+      value: 'refresh_token',
+      label: t(getOAuthKey('refreshTokenAuth')),
+      show: props.showRefreshTokenOption,
+    },
     { value: 'sso_cookie', label: t(getOAuthKey('ssoCookieAuth')), show: props.showSsoOption },
-    { value: 'mobile_refresh_token', label: t('admin.providers.oauth.openai.mobileRefreshTokenAuth', '手动输入 Mobile RT'), show: props.showMobileRefreshTokenOption },
-    { value: 'session_token', label: t(getOAuthKey('sessionTokenAuth')), show: props.showSessionTokenOption },
-    { value: 'access_token', label: t('admin.providers.oauth.openai.accessTokenAuth', '手动输入 AT'), show: props.showAccessTokenOption },
-    { value: 'codex_session', label: t('admin.providers.oauth.openai.codexSessionAuth'), show: props.showCodexSessionImportOption },
-    { value: 'agent_identity', label: t('admin.providers.oauth.openai.agentIdentityAuth'), show: props.showAgentIdentityOption },
-    { value: 'codex_pat', label: t('admin.providers.oauth.openai.codexPatAuth'), show: props.showCodexPatOption },
+    {
+      value: 'mobile_refresh_token',
+      label: t('admin.providers.oauth.openai.mobileRefreshTokenAuth', '手动输入 Mobile RT'),
+      show: props.showMobileRefreshTokenOption,
+    },
+    {
+      value: 'session_token',
+      label: t(getOAuthKey('sessionTokenAuth')),
+      show: props.showSessionTokenOption,
+    },
+    {
+      value: 'access_token',
+      label: t('admin.providers.oauth.openai.accessTokenAuth', '手动输入 AT'),
+      show: props.showAccessTokenOption,
+    },
+    {
+      value: 'codex_session',
+      label: t('admin.providers.oauth.openai.codexSessionAuth'),
+      show: props.showCodexSessionImportOption,
+    },
+    {
+      value: 'agent_identity',
+      label: t('admin.providers.oauth.openai.agentIdentityAuth'),
+      show: props.showAgentIdentityOption,
+    },
+    {
+      value: 'codex_pat',
+      label: t('admin.providers.oauth.openai.codexPatAuth'),
+      show: props.showCodexPatOption,
+    },
   ]
   return options
-    .filter(option => option.show)
-    .map(option => ({ value: option.value, label: option.label, testid: `oauth-method-${option.value}` }))
+    .filter((option) => option.show)
+    .map((option) => ({
+      value: option.value,
+      label: option.label,
+      testid: `oauth-method-${option.value}`,
+    }))
 })
 
 const uid = useId()
@@ -596,9 +710,12 @@ const parsedSSOCount = computed(() => {
 })
 
 // Watchers
-watch(() => props.initialInputMethod, (newVal) => {
-  inputMethod.value = newVal
-})
+watch(
+  () => props.initialInputMethod,
+  (newVal) => {
+    inputMethod.value = newVal
+  },
+)
 
 watch(inputMethod, (newVal) => {
   emit('update:inputMethod', newVal)
@@ -705,6 +822,6 @@ defineExpose({
     ssoCookieInput.value = ''
     inputMethod.value = props.initialInputMethod
     showHelpDialog.value = false
-  }
+  },
 })
 </script>

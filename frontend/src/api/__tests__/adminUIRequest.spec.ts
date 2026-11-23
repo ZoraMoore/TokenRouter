@@ -27,7 +27,7 @@ describe('Admin UI request marker', () => {
     'marks shared request %s while an Admin page is active',
     (requestURL) => {
       expect(shouldMarkAdminUIRequest(requestURL, '/admin/dashboard')).toBe(true)
-    }
+    },
   )
 
   it.each([

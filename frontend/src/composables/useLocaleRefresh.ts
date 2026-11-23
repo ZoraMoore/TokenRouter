@@ -6,9 +6,11 @@ export function useLocaleRefresh(refresh: () => Promise<unknown> | void): void {
   let active = true
   const listener = () => {
     if (!active) return
-    Promise.resolve().then(refresh).catch(error => {
-      console.warn('语言切换后刷新展示数据失败', error)
-    })
+    Promise.resolve()
+      .then(refresh)
+      .catch((error) => {
+        console.warn('语言切换后刷新展示数据失败', error)
+      })
   }
   window.addEventListener('locale-changed', listener)
   onScopeDispose(() => {

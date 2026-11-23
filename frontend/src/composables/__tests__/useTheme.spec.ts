@@ -40,12 +40,16 @@ describe('useTheme', () => {
   it('follows the system color scheme and clears the saved choice', async () => {
     const listeners: Array<(event: MediaQueryListEvent) => void> = []
     let systemDark = true
-    vi.spyOn(window, 'matchMedia').mockImplementation(() => ({
-      get matches() {
-        return systemDark
-      },
-      addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => listeners.push(listener)
-    }) as unknown as MediaQueryList)
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      () =>
+        ({
+          get matches() {
+            return systemDark
+          },
+          addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) =>
+            listeners.push(listener),
+        }) as unknown as MediaQueryList,
+    )
 
     // 系统配色监听是模块级单例，重新加载模块才能挂到本用例的 matchMedia 桩上。
     vi.resetModules()

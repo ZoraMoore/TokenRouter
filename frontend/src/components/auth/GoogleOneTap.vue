@@ -12,12 +12,12 @@ import {
   cancelGoogleOneTap,
   isGoogleOneTapOriginSupported,
   showGoogleOneTap,
-  type GoogleCredentialResponse
+  type GoogleCredentialResponse,
 } from '@/utils/googleIdentity'
 import {
   clearAllAffiliateCodes,
   resolveAffiliateCode,
-  storeOAuthAffiliateCode
+  storeOAuthAffiliateCode,
 } from '@/utils/oauthAffiliate'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 
@@ -38,7 +38,7 @@ const canPrompt = computed(
     props.enabled &&
     Boolean(props.clientId.trim()) &&
     !authStore.isAuthenticated &&
-    isGoogleOneTapOriginSupported()
+    isGoogleOneTapOriginSupported(),
 )
 
 function sanitizeRedirectPath(value: unknown): string {
@@ -71,7 +71,7 @@ async function handleCredential(response: GoogleCredentialResponse): Promise<voi
       credential,
       redirect,
       aff_code: affiliateCode || undefined,
-      promo_code: routeQueryValue(route.query.promo_code) || undefined
+      promo_code: routeQueryValue(route.query.promo_code) || undefined,
     })
     if (result.status === 'registration_required') {
       window.sessionStorage.setItem('email_oauth_pending_provider', 'google')
@@ -105,7 +105,7 @@ watch(
     // SDK 或浏览器拒绝展示时保持静默，页面上的常规登录入口仍然可用。
     void showGoogleOneTap(props.clientId, handleCredential).catch(() => undefined)
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 onBeforeUnmount(cancelPrompt)

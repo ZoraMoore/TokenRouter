@@ -13,9 +13,13 @@
 
       <!-- Success State -->
       <div v-if="isSubmitted" class="space-y-6">
-        <div class="rounded-surface border border-green-200 bg-green-50 p-6 dark:border-green-800/50 dark:bg-green-900/20">
+        <div
+          class="rounded-surface border border-green-200 bg-green-50 p-6 dark:border-green-800/50 dark:bg-green-900/20"
+        >
           <div class="flex flex-col items-center gap-4 text-center">
-            <div class="flex h-12 w-12 items-center justify-center rounded-full bg-green-100 dark:bg-green-800/50">
+            <div
+              class="flex h-12 w-12 items-center justify-center rounded-full bg-green-100 dark:bg-green-800/50"
+            >
               <Icon
                 name="checkCircle"
                 size="lg"
@@ -164,26 +168,24 @@ const aliyunCaptchaReady = computed(
   () =>
     aliyunCaptchaEnabled.value &&
     Boolean(aliyunCaptchaSceneId.value) &&
-    Boolean(aliyunCaptchaPrefix.value)
+    Boolean(aliyunCaptchaPrefix.value),
 )
 // 动作触发式验证码（腾讯/阿里云）：提交时弹窗验证
 const actionCaptchaEnabled = computed(
   () =>
-    (tencentCaptchaEnabled.value && Boolean(tencentCaptchaAppId.value)) ||
-    aliyunCaptchaReady.value
+    (tencentCaptchaEnabled.value && Boolean(tencentCaptchaAppId.value)) || aliyunCaptchaReady.value,
 )
 const captchaEnabled = computed(
-  () =>
-    (turnstileEnabled.value && Boolean(turnstileSiteKey.value)) || actionCaptchaEnabled.value
+  () => (turnstileEnabled.value && Boolean(turnstileSiteKey.value)) || actionCaptchaEnabled.value,
 )
 
 const formData = reactive({
-  email: ''
+  email: '',
 })
 
 const errors = reactive({
   email: '',
-  turnstile: ''
+  turnstile: '',
 })
 
 const validationToastMessage = computed(() => errors.email || errors.turnstile || '')
@@ -298,7 +300,9 @@ async function handleSubmit(): Promise<void> {
       turnstile_token:
         turnstileEnabled.value || aliyunCaptchaEnabled.value ? turnstileToken.value : undefined,
       tencent_captcha_ticket: tencentCaptchaEnabled.value ? turnstileToken.value : undefined,
-      tencent_captcha_randstr: tencentCaptchaEnabled.value ? tencentCaptchaRandstr.value : undefined
+      tencent_captcha_randstr: tencentCaptchaEnabled.value
+        ? tencentCaptchaRandstr.value
+        : undefined,
     })
 
     isSubmitted.value = true
@@ -324,5 +328,4 @@ async function handleSubmit(): Promise<void> {
 }
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

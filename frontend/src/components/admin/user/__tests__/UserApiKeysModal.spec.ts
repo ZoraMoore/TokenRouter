@@ -5,28 +5,28 @@ import type { AdminUser, ApiKey } from '@/types'
 const apiMocks = vi.hoisted(() => ({
   getUserApiKeys: vi.fn(),
   getAllGroups: vi.fn(),
-  updateApiKeyGroup: vi.fn()
+  updateApiKeyGroup: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     users: {
-      getUserApiKeys: apiMocks.getUserApiKeys
+      getUserApiKeys: apiMocks.getUserApiKeys,
     },
     groups: {
-      getOptions: apiMocks.getAllGroups
+      getOptions: apiMocks.getAllGroups,
     },
     apiKeys: {
-      updateApiKeyGroup: apiMocks.updateApiKeyGroup
-    }
-  }
+      updateApiKeyGroup: apiMocks.updateApiKeyGroup,
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError: vi.fn(),
-    showSuccess: vi.fn()
-  })
+    showSuccess: vi.fn(),
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -34,8 +34,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -72,13 +72,13 @@ const createApiKey = (overrides: Partial<ApiKey> = {}): ApiKey => ({
   reset_5h_at: null,
   reset_1d_at: null,
   reset_7d_at: null,
-  ...overrides
+  ...overrides,
 })
 
 const user = {
   id: 99,
   email: 'admin@example.com',
-  username: 'admin'
+  username: 'admin',
 } as AdminUser
 
 // 先以关闭状态挂载再打开，确保覆盖组件监听弹窗开启的加载流程。
@@ -86,25 +86,25 @@ const mountAndOpen = async () => {
   const wrapper = mount(UserApiKeysModal, {
     props: {
       show: false,
-      user
+      user,
     },
     global: {
       stubs: {
         BaseDialog: {
           props: ['show'],
-          template: '<div v-if="show"><slot /></div>'
+          template: '<div v-if="show"><slot /></div>',
         },
         GroupBadge: {
           props: ['name'],
-          template: '<span data-testid="group-badge">{{ name }}</span>'
+          template: '<span data-testid="group-badge">{{ name }}</span>',
         },
         GroupOptionItem: {
           props: ['name'],
-          template: '<span>{{ name }}</span>'
+          template: '<span>{{ name }}</span>',
         },
-        Teleport: true
-      }
-    }
+        Teleport: true,
+      },
+    },
   })
 
   await wrapper.setProps({ show: true })
@@ -117,7 +117,7 @@ beforeEach(() => {
   apiMocks.getAllGroups.mockResolvedValue([])
   apiMocks.updateApiKeyGroup.mockResolvedValue({
     api_key: createApiKey(),
-    auto_granted_group_access: false
+    auto_granted_group_access: false,
   })
 })
 
@@ -128,15 +128,23 @@ describe('UserApiKeysModal', () => {
         createApiKey({
           is_composite: true,
           composite_groups: [
-            { group_id: 10, prefix: 'GPT', group: { id: 10, name: 'OpenAI 主组', platform: 'openai' } as any },
-            { group_id: 20, prefix: 'Claude', group: { id: 20, name: 'Anthropic 主组', platform: 'anthropic' } as any }
-          ]
-        })
+            {
+              group_id: 10,
+              prefix: 'GPT',
+              group: { id: 10, name: 'OpenAI 主组', platform: 'openai' } as any,
+            },
+            {
+              group_id: 20,
+              prefix: 'Claude',
+              group: { id: 20, name: 'Anthropic 主组', platform: 'anthropic' } as any,
+            },
+          ],
+        }),
       ],
       total: 1,
       page: 1,
       page_size: 20,
-      pages: 1
+      pages: 1,
     })
 
     const wrapper = await mountAndOpen()
@@ -158,7 +166,7 @@ describe('UserApiKeysModal', () => {
       total: 1,
       page: 1,
       page_size: 20,
-      pages: 1
+      pages: 1,
     })
     apiMocks.getAllGroups.mockResolvedValue([currentGroup])
 

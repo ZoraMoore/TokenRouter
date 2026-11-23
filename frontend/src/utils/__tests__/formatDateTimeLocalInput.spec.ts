@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  formatDateTimeLocalInput,
-  getBrowserTimeZone,
-  parseDateTimeLocalInput
-} from '../format'
+import { formatDateTimeLocalInput, getBrowserTimeZone, parseDateTimeLocalInput } from '../format'
 
 describe('formatDateTimeLocalInput', () => {
   it('round-trips a minute-precision local timestamp', () => {

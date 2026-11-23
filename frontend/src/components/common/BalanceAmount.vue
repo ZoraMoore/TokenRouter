@@ -10,23 +10,28 @@ import { computed } from 'vue'
 import BalanceIcon from '@/components/common/BalanceIcon.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 
-const props = withDefaults(defineProps<{
-  amount: number | null | undefined
-  fractionDigits?: number
-  iconSize?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
-  useGrouping?: boolean
-}>(), {
-  fractionDigits: 2,
-  iconSize: 'sm',
-  useGrouping: true
-})
+const props = withDefaults(
+  defineProps<{
+    amount: number | null | undefined
+    fractionDigits?: number
+    iconSize?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+    useGrouping?: boolean
+  }>(),
+  {
+    fractionDigits: 2,
+    iconSize: 'sm',
+    useGrouping: true,
+  },
+)
 
 const { hasCustomBalanceIcon, formatBalanceAmount } = useBalanceDisplay()
 
 // 配置 SVG 图标时用图标标识金额，文本部分显示数值。
-const formattedAmount = computed(() => formatBalanceAmount(props.amount, {
-  fractionDigits: props.fractionDigits,
-  useGrouping: props.useGrouping,
-  withSymbol: !hasCustomBalanceIcon.value
-}))
+const formattedAmount = computed(() =>
+  formatBalanceAmount(props.amount, {
+    fractionDigits: props.fractionDigits,
+    useGrouping: props.useGrouping,
+    withSymbol: !hasCustomBalanceIcon.value,
+  }),
+)
 </script>

@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { get, post } = vi.hoisted(() => ({
   get: vi.fn(),
-  post: vi.fn()
+  post: vi.fn(),
 }))
 
 vi.mock('@/api/client', () => ({
-  apiClient: { get, post }
+  apiClient: { get, post },
 }))
 
 import { createCollectorSession, list } from '@/api/admin/tlsFingerprintProfile'
@@ -29,7 +29,7 @@ describe('管理员 TLS 指纹模板 API', () => {
     const session = {
       token: 'test-token',
       expires_at: '2026-06-01T00:30:00Z',
-      capture_url: 'https://collector.example:8443/capture/test-token'
+      capture_url: 'https://collector.example:8443/capture/test-token',
     }
     post.mockResolvedValue({ data: session })
 

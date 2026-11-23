@@ -7,12 +7,7 @@
 
     <template #footer>
       <div class="flex justify-end space-x-3">
-        <button
-          @click="handleCancel"
-          type="button"
-          :disabled="loading"
-          class="btn btn-secondary"
-        >
+        <button @click="handleCancel" type="button" :disabled="loading" class="btn btn-secondary">
           {{ cancelText }}
         </button>
         <button
@@ -53,7 +48,7 @@ interface Emits {
 
 const props = withDefaults(defineProps<Props>(), {
   danger: false,
-  loading: false
+  loading: false,
 })
 
 const confirmText = computed(() => props.confirmText || t('common.confirm'))

@@ -43,15 +43,17 @@ export const hydrateModelsListState = (
 export const setModelsListCandidates = (state: ModelsListState, candidates: string[]) => {
   const normalizedCandidates = normalizeModels(candidates)
   const available = new Set(normalizedCandidates)
-  const previouslySelected = new Map(state.items.map(item => [item.id, item.selected]))
+  const previouslySelected = new Map(state.items.map((item) => [item.id, item.selected]))
   const savedSelected = new Set(state.savedModels)
   const selectDefaults = state.items.length === 0 && !state.hasSavedSelection
   state.candidateModels = normalizedCandidates
   const order = new Set([...previouslySelected.keys(), ...savedSelected, ...available])
 
-  state.items = Array.from(order, id => ({
+  state.items = Array.from(order, (id) => ({
     id,
-    selected: previouslySelected.get(id) ?? (savedSelected.has(id) || (selectDefaults && available.has(id))),
+    selected:
+      previouslySelected.get(id) ??
+      (savedSelected.has(id) || (selectDefaults && available.has(id))),
   }))
 }
 
@@ -63,7 +65,7 @@ export const setModelsListEnabled = (state: ModelsListState, enabled: boolean) =
 }
 
 export const toggleModelsListItem = (state: ModelsListState, modelID: string, value?: boolean) => {
-  const item = state.items.find(item => item.id === modelID)
+  const item = state.items.find((item) => item.id === modelID)
   if (!item) return
   const selected = value ?? !item.selected
   if (item.selected === selected) return
@@ -73,7 +75,7 @@ export const toggleModelsListItem = (state: ModelsListState, modelID: string, va
 }
 
 export const selectAllModelsListItems = (state: ModelsListState) => {
-  state.items.forEach(item => {
+  state.items.forEach((item) => {
     item.selected = true
   })
   state.modified = true
@@ -81,18 +83,14 @@ export const selectAllModelsListItems = (state: ModelsListState) => {
 }
 
 export const invertModelsListSelection = (state: ModelsListState) => {
-  state.items.forEach(item => {
+  state.items.forEach((item) => {
     item.selected = !item.selected
   })
   state.modified = true
   state.selectionModified = true
 }
 
-export const moveModelsListItem = (
-  state: ModelsListState,
-  fromIndex: number,
-  toIndex: number,
-) => {
+export const moveModelsListItem = (state: ModelsListState, fromIndex: number, toIndex: number) => {
   if (
     fromIndex === toIndex ||
     fromIndex < 0 ||
@@ -112,16 +110,19 @@ export const moveModelsListItem = (
 
 export const buildModelsListConfig = (state: ModelsListState): ModelsListConfig => ({
   enabled: state.enabled,
-  models: state.items.length > 0
-    ? state.items.filter(item => item.selected).map(item => item.id)
-    : [...state.savedModels],
+  models:
+    state.items.length > 0
+      ? state.items.filter((item) => item.selected).map((item) => item.id)
+      : [...state.savedModels],
 })
 
 // 新建关闭时发送空清单。编辑时省略未触碰的配置，存储中已有的顺序由服务端保管。
 export const buildCreateModelsListConfig = (state: ModelsListState): ModelsListConfig =>
   state.enabled ? buildModelsListConfig(state) : { enabled: false, models: [] }
 
-export const buildUpdateModelsListConfig = (state: ModelsListState): ModelsListConfig | undefined => {
+export const buildUpdateModelsListConfig = (
+  state: ModelsListState,
+): ModelsListConfig | undefined => {
   if (!state.modified) return undefined
   if (!state.enabled && !state.selectionModified) {
     return { enabled: false, models: [...state.savedModels] }
@@ -133,10 +134,11 @@ export const getAvailabilityProbeCandidateModels = (state: ModelsListState): str
   // 后端候选已应用分组映射和白名单，历史自定义列表不能重新加入不可请求的模型。
   if (state.enabled) {
     const available = new Set(state.candidateModels)
-    const selected = state.items.length > 0
-      ? state.items.filter(item => item.selected).map(item => item.id)
-      : state.savedModels
-    return normalizeModels(selected).filter(model => available.has(model))
+    const selected =
+      state.items.length > 0
+        ? state.items.filter((item) => item.selected).map((item) => item.id)
+        : state.savedModels
+    return normalizeModels(selected).filter((model) => available.has(model))
   }
 
   // 自定义列表关闭时，候选列表取本次后端返回值。

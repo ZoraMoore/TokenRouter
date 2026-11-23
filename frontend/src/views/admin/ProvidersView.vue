@@ -28,11 +28,16 @@
                   class="btn btn-secondary shrink-0 justify-center btn-icon"
                   :title="autoRefreshButtonTitle"
                 >
-                  <Icon name="clock" size="sm" :class="autoRefreshEnabled ? 'text-primary-500' : ''" />
+                  <Icon
+                    name="clock"
+                    size="sm"
+                    :class="autoRefreshEnabled ? 'text-primary-500' : ''"
+                  />
                 </button>
                 <MotionTransition name="dropdown-fade">
                   <div
-                    v-if="showAutoRefreshDropdown" :inert="!(showAutoRefreshDropdown) || undefined"
+                    v-if="showAutoRefreshDropdown"
+                    :inert="!showAutoRefreshDropdown || undefined"
                     class="dropdown fixed z-50 w-56 origin-top-left overflow-hidden py-0"
                     :style="autoRefreshDropdownStyle"
                   >
@@ -92,111 +97,177 @@
                 <Teleport to="body">
                   <MotionTransition name="dropdown-fade">
                     <div
-                      v-if="showProviderToolsDropdown" :inert="!(showProviderToolsDropdown) || undefined"
+                      v-if="showProviderToolsDropdown"
+                      :inert="!showProviderToolsDropdown || undefined"
                       class="dropdown fixed z-teleport-tooltip origin-top-right overflow-hidden py-0"
                       :style="providerToolsDropdownStyle"
                       @click.stop
                     >
-                      <div class="overflow-y-auto p-2" :style="{ maxHeight: `${providerToolsDropdownPosition.maxHeight}px` }">
-                      <div class="px-2 py-2">
-                        <div class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                          {{ t('admin.providers.dataActions') }}
-                        </div>
-                      </div>
-                      <button
-                        class="dropdown-item-sm gap-3 rounded-control"
-                        data-test="bulk-edit-filtered"
-                        @click="openBulkEditFilteredFromMenu"
+                      <div
+                        class="overflow-y-auto p-2"
+                        :style="{ maxHeight: `${providerToolsDropdownPosition.maxHeight}px` }"
                       >
-                        <span class="provider-tools-menu-icon bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300">
-                          <Icon name="edit" size="sm" />
-                        </span>
-                        <span class="flex-1 text-left">{{ t('admin.providers.bulkEditFiltered') }}</span>
-                      </button>
-                      <button class="dropdown-item-sm gap-3 rounded-control" @click="openSyncFromCrs">
-                        <span class="provider-tools-menu-icon bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300">
-                          <Icon name="sync" size="sm" />
-                        </span>
-                        <span class="flex-1 text-left">{{ t('admin.providers.syncFromCrs') }}</span>
-                      </button>
-                      <button class="dropdown-item-sm gap-3 rounded-control" @click="openImportData">
-                        <span class="provider-tools-menu-icon bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300">
-                          <Icon name="upload" size="sm" />
-                        </span>
-                        <span class="flex-1 text-left">{{ t('admin.providers.dataImport') }}</span>
-                      </button>
-                      <button class="dropdown-item-sm gap-3 rounded-control" @click="openExportDataDialogFromMenu">
-                        <span class="provider-tools-menu-icon bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-300">
-                          <Icon name="download" size="sm" />
-                        </span>
-                        <span class="flex-1 text-left">
-                          {{ selIds.length ? t('admin.providers.dataExportSelected') : t('admin.providers.dataExport') }}
-                        </span>
-                        <span
-                          v-if="selIds.length"
-                          class="rounded-full bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-700 dark:bg-primary-900/40 dark:text-primary-300"
-                        >
-                          {{ t('admin.providers.selectedCount', { count: selIds.length }) }}
-                        </span>
-                      </button>
-
-                      <div class="my-2 border-t border-gray-100 dark:border-dark-600"></div>
-                      <div class="px-2 py-2">
-                        <div class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                          {{ t('admin.providers.toolActions') }}
+                        <div class="px-2 py-2">
+                          <div
+                            class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500"
+                          >
+                            {{ t('admin.providers.dataActions') }}
+                          </div>
                         </div>
-                      </div>
-                      <button class="dropdown-item-sm gap-3 rounded-control" type="button" @click="openProviderOperationHistory">
-                        <span class="provider-tools-menu-icon bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300">
-                          <Icon name="history" size="sm" />
-                        </span>
-                        <span class="flex-1 text-left">{{ t('admin.providers.operations.history') }}</span>
-                      </button>
-                      <button class="dropdown-item-sm gap-3 rounded-control" @click="openErrorPassthrough">
-                        <span class="provider-tools-menu-icon bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-300">
-                          <Icon name="shield" size="sm" />
-                        </span>
-                        <span class="flex-1 text-left">{{ t('admin.errorPassthrough.title') }}</span>
-                      </button>
-                      <button class="dropdown-item-sm gap-3 rounded-control" @click="openTLSFingerprintProfiles">
-                        <span class="provider-tools-menu-icon bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200">
-                          <Icon name="lock" size="sm" />
-                        </span>
-                        <span class="flex-1 text-left">{{ t('admin.tlsFingerprintProfiles.title') }}</span>
-                      </button>
-                      <button class="dropdown-item-sm gap-3 rounded-control" @click="openTLSFingerprintRouters">
-                        <span class="provider-tools-menu-icon bg-cyan-50 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-300">
-                          <Icon name="swap" size="sm" />
-                        </span>
-                        <span class="flex-1 text-left">{{ t('admin.tlsFingerprintRouters.title') }}</span>
-                      </button>
-
-                      <div class="my-2 border-t border-gray-100 dark:border-dark-600"></div>
-                      <div class="px-2 py-2">
-                        <div class="flex items-center justify-between gap-3">
-                          <span class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                            {{ t('admin.providers.viewColumns') }}
-                          </span>
-                          <Icon name="grid" size="sm" class="text-gray-400" />
-                        </div>
-                      </div>
-                      <div class="grid grid-cols-1 gap-1">
                         <button
-                          v-for="col in toggleableColumns"
-                          :key="col.key"
-                          @click="toggleColumn(col.key)"
-                          class="dropdown-item-sm justify-between rounded-control"
+                          class="dropdown-item-sm gap-3 rounded-control"
+                          data-test="bulk-edit-filtered"
+                          @click="openBulkEditFilteredFromMenu"
                         >
-                          <span class="truncate">{{ col.label }}</span>
-                          <Icon
-                            v-if="isColumnVisible(col.key)"
-                            name="check"
-                            size="sm"
-                            class="text-primary-500"
-                            :animate-on-hover="false"
-                          />
+                          <span
+                            class="provider-tools-menu-icon bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300"
+                          >
+                            <Icon name="edit" size="sm" />
+                          </span>
+                          <span class="flex-1 text-left">{{
+                            t('admin.providers.bulkEditFiltered')
+                          }}</span>
                         </button>
-                      </div>
+                        <button
+                          class="dropdown-item-sm gap-3 rounded-control"
+                          @click="openSyncFromCrs"
+                        >
+                          <span
+                            class="provider-tools-menu-icon bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300"
+                          >
+                            <Icon name="sync" size="sm" />
+                          </span>
+                          <span class="flex-1 text-left">{{
+                            t('admin.providers.syncFromCrs')
+                          }}</span>
+                        </button>
+                        <button
+                          class="dropdown-item-sm gap-3 rounded-control"
+                          @click="openImportData"
+                        >
+                          <span
+                            class="provider-tools-menu-icon bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300"
+                          >
+                            <Icon name="upload" size="sm" />
+                          </span>
+                          <span class="flex-1 text-left">{{
+                            t('admin.providers.dataImport')
+                          }}</span>
+                        </button>
+                        <button
+                          class="dropdown-item-sm gap-3 rounded-control"
+                          @click="openExportDataDialogFromMenu"
+                        >
+                          <span
+                            class="provider-tools-menu-icon bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-300"
+                          >
+                            <Icon name="download" size="sm" />
+                          </span>
+                          <span class="flex-1 text-left">
+                            {{
+                              selIds.length
+                                ? t('admin.providers.dataExportSelected')
+                                : t('admin.providers.dataExport')
+                            }}
+                          </span>
+                          <span
+                            v-if="selIds.length"
+                            class="rounded-full bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-700 dark:bg-primary-900/40 dark:text-primary-300"
+                          >
+                            {{ t('admin.providers.selectedCount', { count: selIds.length }) }}
+                          </span>
+                        </button>
+
+                        <div class="my-2 border-t border-gray-100 dark:border-dark-600"></div>
+                        <div class="px-2 py-2">
+                          <div
+                            class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500"
+                          >
+                            {{ t('admin.providers.toolActions') }}
+                          </div>
+                        </div>
+                        <button
+                          class="dropdown-item-sm gap-3 rounded-control"
+                          type="button"
+                          @click="openProviderOperationHistory"
+                        >
+                          <span
+                            class="provider-tools-menu-icon bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300"
+                          >
+                            <Icon name="history" size="sm" />
+                          </span>
+                          <span class="flex-1 text-left">{{
+                            t('admin.providers.operations.history')
+                          }}</span>
+                        </button>
+                        <button
+                          class="dropdown-item-sm gap-3 rounded-control"
+                          @click="openErrorPassthrough"
+                        >
+                          <span
+                            class="provider-tools-menu-icon bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-300"
+                          >
+                            <Icon name="shield" size="sm" />
+                          </span>
+                          <span class="flex-1 text-left">{{
+                            t('admin.errorPassthrough.title')
+                          }}</span>
+                        </button>
+                        <button
+                          class="dropdown-item-sm gap-3 rounded-control"
+                          @click="openTLSFingerprintProfiles"
+                        >
+                          <span
+                            class="provider-tools-menu-icon bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200"
+                          >
+                            <Icon name="lock" size="sm" />
+                          </span>
+                          <span class="flex-1 text-left">{{
+                            t('admin.tlsFingerprintProfiles.title')
+                          }}</span>
+                        </button>
+                        <button
+                          class="dropdown-item-sm gap-3 rounded-control"
+                          @click="openTLSFingerprintRouters"
+                        >
+                          <span
+                            class="provider-tools-menu-icon bg-cyan-50 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-300"
+                          >
+                            <Icon name="swap" size="sm" />
+                          </span>
+                          <span class="flex-1 text-left">{{
+                            t('admin.tlsFingerprintRouters.title')
+                          }}</span>
+                        </button>
+
+                        <div class="my-2 border-t border-gray-100 dark:border-dark-600"></div>
+                        <div class="px-2 py-2">
+                          <div class="flex items-center justify-between gap-3">
+                            <span
+                              class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500"
+                            >
+                              {{ t('admin.providers.viewColumns') }}
+                            </span>
+                            <Icon name="grid" size="sm" class="text-gray-400" />
+                          </div>
+                        </div>
+                        <div class="grid grid-cols-1 gap-1">
+                          <button
+                            v-for="col in toggleableColumns"
+                            :key="col.key"
+                            @click="toggleColumn(col.key)"
+                            class="dropdown-item-sm justify-between rounded-control"
+                          >
+                            <span class="truncate">{{ col.label }}</span>
+                            <Icon
+                              v-if="isColumnVisible(col.key)"
+                              name="check"
+                              size="sm"
+                              class="text-primary-500"
+                              :animate-on-hover="false"
+                            />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </MotionTransition>
@@ -210,10 +281,7 @@
           class="mt-2 flex items-center justify-between rounded-control border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700/40 dark:bg-amber-900/20 dark:text-amber-200"
         >
           <span>{{ t('admin.providers.listPendingSyncHint') }}</span>
-          <button
-            class="btn btn-secondary px-2 py-1 text-xs"
-            @click="syncPendingListChanges"
-          >
+          <button class="btn btn-secondary px-2 py-1 text-xs" @click="syncPendingListChanges">
             {{ t('admin.providers.listPendingSyncAction') }}
           </button>
         </div>
@@ -242,241 +310,315 @@
       </template>
       <template #table>
         <div ref="providerTableRef" class="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <DataTable
-          column-order-storage-key="admin-providers-column-order"
-          ref="dataTableRef"
-          :columns="cols"
-          :data="providers"
-          :loading="loading"
-          row-key="id"
-          :server-side-sort="true"
-          @sort="handleSort"
-          default-sort-key="name"
-          default-sort-order="asc"
-          :sort-storage-key="PROVIDER_SORT_STORAGE_KEY"
-          :estimate-row-height="156"
-          :overscan="5"
-          :virtualize-threshold="50"
-        >
-          <template #header-select>
-            <input
-              type="checkbox"
-              class="h-4 w-4 cursor-pointer rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500"
-              :checked="allVisibleSelected"
-              @click.stop
-              @change="toggleSelectAllVisible($event)"
-            />
-          </template>
-          <template #cell-select="{ row }">
-            <input
-              type="checkbox"
-              :checked="isSelected(row.id)"
-              @change="toggleSel(row.id)"
-              class="h-4 w-4 cursor-pointer rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500"
-            />
-          </template>
-          <template #cell-id="{ value }">
-            <span class="font-mono text-xs text-gray-500 dark:text-gray-400">#{{ value }}</span>
-          </template>
-          <template #cell-name="{ row, value }">
-            <div class="flex flex-col">
-              <HelpTooltip
-                v-if="providerHomepageUrl(row)"
-                :content="providerHomepageUrl(row)"
-                width-class="w-max max-w-sm break-all"
-                class="-ml-1 self-start"
-              >
-                <template #trigger>
-                  <a
-                    :href="providerHomepageUrl(row)"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="border-b border-dotted border-gray-300 font-medium text-gray-900 dark:border-dark-500 dark:text-white"
-                  >
-                    {{ value }}
-                  </a>
-                </template>
-              </HelpTooltip>
-              <span v-else class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
-              <span
-                v-if="providerDisplayEmail(row)"
-                class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[200px]"
-                :title="providerDisplayEmail(row) + (row.parent_chatgpt_account_id ? ' · ' + row.parent_chatgpt_account_id : '')"
-              >
-                {{ providerDisplayEmail(row) }}
-              </span>
-            </div>
-          </template>
-          <template #cell-notes="{ value }">
-            <span v-if="value" :title="value" class="block max-w-xs truncate text-sm text-gray-600 dark:text-gray-300">{{ value }}</span>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
-          </template>
-          <template #cell-platform_type="{ row }">
-            <div class="flex min-w-0 flex-col gap-1">
-              <div class="flex flex-wrap items-center gap-1">
-                <PlatformTypeBadge :platform="row.platform" :type="row.type"
-                  :auth-mode="getOpenAIAuthMode(row)"
-                  :plan-type="getProviderPlanType(row)"
-                  :privacy-mode="row.extra?.privacy_mode || row.parent_privacy_mode"
-                  :subscription-expires-at="row.credentials?.subscription_expires_at || row.parent_subscription_expires_at" />
-                <span
-                  v-if="getAntigravityTierLabel(row)"
-                  :class="['inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium', getAntigravityTierClass(row)]"
+          <DataTable
+            column-order-storage-key="admin-providers-column-order"
+            ref="dataTableRef"
+            :columns="cols"
+            :data="providers"
+            :loading="loading"
+            row-key="id"
+            :server-side-sort="true"
+            @sort="handleSort"
+            default-sort-key="name"
+            default-sort-order="asc"
+            :sort-storage-key="PROVIDER_SORT_STORAGE_KEY"
+            :estimate-row-height="156"
+            :overscan="5"
+            :virtualize-threshold="50"
+          >
+            <template #header-select>
+              <input
+                type="checkbox"
+                class="h-4 w-4 cursor-pointer rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500"
+                :checked="allVisibleSelected"
+                @click.stop
+                @change="toggleSelectAllVisible($event)"
+              />
+            </template>
+            <template #cell-select="{ row }">
+              <input
+                type="checkbox"
+                :checked="isSelected(row.id)"
+                @change="toggleSel(row.id)"
+                class="h-4 w-4 cursor-pointer rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500"
+              />
+            </template>
+            <template #cell-id="{ value }">
+              <span class="font-mono text-xs text-gray-500 dark:text-gray-400">#{{ value }}</span>
+            </template>
+            <template #cell-name="{ row, value }">
+              <div class="flex flex-col">
+                <HelpTooltip
+                  v-if="providerHomepageUrl(row)"
+                  :content="providerHomepageUrl(row)"
+                  width-class="w-max max-w-sm break-all"
+                  class="-ml-1 self-start"
                 >
-                  {{ getAntigravityTierLabel(row) }}
+                  <template #trigger>
+                    <a
+                      :href="providerHomepageUrl(row)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="border-b border-dotted border-gray-300 font-medium text-gray-900 dark:border-dark-500 dark:text-white"
+                    >
+                      {{ value }}
+                    </a>
+                  </template>
+                </HelpTooltip>
+                <span v-else class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+                <span
+                  v-if="providerDisplayEmail(row)"
+                  class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[200px]"
+                  :title="
+                    providerDisplayEmail(row) +
+                    (row.parent_chatgpt_account_id ? ' · ' + row.parent_chatgpt_account_id : '')
+                  "
+                >
+                  {{ providerDisplayEmail(row) }}
                 </span>
               </div>
-
-            </div>
-          </template>
-          <template #cell-capacity="{ row }">
-            <ProviderCapacityCell :provider="row" />
-          </template>
-          <template #cell-status="{ row }">
-            <div class="flex items-center gap-1.5">
-              <ProviderStatusIndicator :provider="row" @show-temp-unsched="handleShowTempUnsched" />
-            </div>
-          </template>
-          <template #cell-schedulable="{ row }">
-            <!-- 异步保存，值由 handleToggleSchedulable 写回列表。 -->
-            <Toggle
-              :model-value="row.schedulable"
-              size="sm"
-              :disabled="togglingSchedulable === row.id"
-              off-tone="soft"
-              :title="row.schedulable ? t('admin.providers.schedulableEnabled') : t('admin.providers.schedulableDisabled')"
-              @update:model-value="handleToggleSchedulable(row)"
-            />
-          </template>
-          <template #cell-today_stats="{ row }">
-            <ProviderTodayStatsCell
-              :stats="todayStatsByProviderId[String(row.id)] ?? null"
-              :loading="todayStatsLoading"
-              :error="todayStatsError"
-            />
-          </template>
-          <template #cell-groups="{ row }">
-            <ProviderGroupsCell :groups="row.groups" :max-display="4" />
-          </template>
-          <template #header-usage="{ column }">
-            <div class="flex items-center">
-              <span>{{ column.label }}</span>
-              <HelpTooltip :content="t('admin.providers.usageWindowsHint')" width-class="w-72" />
-            </div>
-          </template>
-          <template #cell-usage="{ row }">
-            <ProviderUsageCell
-              :provider="row"
-              :today-stats="todayStatsByProviderId[String(row.id)] ?? null"
-              :today-stats-loading="todayStatsLoading"
-              :manual-refresh-token="usageManualRefreshToken"
-              :quota-refresh-token="quotaRefreshTokens.get(row.id) || 0"
-              :batched-usage="usageBatchByProviderId[String(row.id)] ?? null"
-              :batched-usage-error="usageBatchErrorByProviderId[String(row.id)] ?? null"
-              :batched-usage-loading="usageBatchLoadingByProviderId[String(row.id)] === true"
-              :request-batched-usage="isDesktopViewport ? queueBatchedUsage : null"
-              :upstream-usage="upstreamUsageByProviderId[String(row.id)] ?? null"
-              :upstream-usage-error="upstreamUsageErrorByProviderId[String(row.id)] ?? null"
-              :upstream-usage-loading="upstreamUsageLoadingByProviderId[String(row.id)] === true"
-              :request-upstream-usage="requestUpstreamUsage"
-              @provider-updated="handleProviderUpdated"
-              @invite-reset="handleInviteReset"
-              @usage-loaded="handleProviderUsageLoaded(row.id, $event)"
-            />
-          </template>
-          <template #cell-proxy="{ row }">
-            <div class="flex flex-col gap-1">
-              <div v-if="row.proxy" class="flex items-center gap-2">
-                <span class="text-sm text-gray-700 dark:text-gray-300">{{ row.proxy.name }}</span>
-                <span v-if="row.proxy.country_code" class="text-xs text-gray-500 dark:text-gray-400">
-                  ({{ row.proxy.country_code }})
-                </span>
+            </template>
+            <template #cell-notes="{ value }">
+              <span
+                v-if="value"
+                :title="value"
+                class="block max-w-xs truncate text-sm text-gray-600 dark:text-gray-300"
+                >{{ value }}</span
+              >
+              <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+            </template>
+            <template #cell-platform_type="{ row }">
+              <div class="flex min-w-0 flex-col gap-1">
+                <div class="flex flex-wrap items-center gap-1">
+                  <PlatformTypeBadge
+                    :platform="row.platform"
+                    :type="row.type"
+                    :auth-mode="getOpenAIAuthMode(row)"
+                    :plan-type="getProviderPlanType(row)"
+                    :privacy-mode="row.extra?.privacy_mode || row.parent_privacy_mode"
+                    :subscription-expires-at="
+                      row.credentials?.subscription_expires_at || row.parent_subscription_expires_at
+                    "
+                  />
+                  <span
+                    v-if="getAntigravityTierLabel(row)"
+                    :class="[
+                      'inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium',
+                      getAntigravityTierClass(row),
+                    ]"
+                  >
+                    {{ getAntigravityTierLabel(row) }}
+                  </span>
+                </div>
+              </div>
+            </template>
+            <template #cell-capacity="{ row }">
+              <ProviderCapacityCell :provider="row" />
+            </template>
+            <template #cell-status="{ row }">
+              <div class="flex items-center gap-1.5">
+                <ProviderStatusIndicator
+                  :provider="row"
+                  @show-temp-unsched="handleShowTempUnsched"
+                />
+              </div>
+            </template>
+            <template #cell-schedulable="{ row }">
+              <!-- 异步保存，值由 handleToggleSchedulable 写回列表。 -->
+              <Toggle
+                :model-value="row.schedulable"
+                size="sm"
+                :disabled="togglingSchedulable === row.id"
+                off-tone="soft"
+                :title="
+                  row.schedulable
+                    ? t('admin.providers.schedulableEnabled')
+                    : t('admin.providers.schedulableDisabled')
+                "
+                @update:model-value="handleToggleSchedulable(row)"
+              />
+            </template>
+            <template #cell-today_stats="{ row }">
+              <ProviderTodayStatsCell
+                :stats="todayStatsByProviderId[String(row.id)] ?? null"
+                :loading="todayStatsLoading"
+                :error="todayStatsError"
+              />
+            </template>
+            <template #cell-groups="{ row }">
+              <ProviderGroupsCell :groups="row.groups" :max-display="4" />
+            </template>
+            <template #header-usage="{ column }">
+              <div class="flex items-center">
+                <span>{{ column.label }}</span>
+                <HelpTooltip :content="t('admin.providers.usageWindowsHint')" width-class="w-72" />
+              </div>
+            </template>
+            <template #cell-usage="{ row }">
+              <ProviderUsageCell
+                :provider="row"
+                :today-stats="todayStatsByProviderId[String(row.id)] ?? null"
+                :today-stats-loading="todayStatsLoading"
+                :manual-refresh-token="usageManualRefreshToken"
+                :quota-refresh-token="quotaRefreshTokens.get(row.id) || 0"
+                :batched-usage="usageBatchByProviderId[String(row.id)] ?? null"
+                :batched-usage-error="usageBatchErrorByProviderId[String(row.id)] ?? null"
+                :batched-usage-loading="usageBatchLoadingByProviderId[String(row.id)] === true"
+                :request-batched-usage="isDesktopViewport ? queueBatchedUsage : null"
+                :upstream-usage="upstreamUsageByProviderId[String(row.id)] ?? null"
+                :upstream-usage-error="upstreamUsageErrorByProviderId[String(row.id)] ?? null"
+                :upstream-usage-loading="upstreamUsageLoadingByProviderId[String(row.id)] === true"
+                :request-upstream-usage="requestUpstreamUsage"
+                @provider-updated="handleProviderUpdated"
+                @invite-reset="handleInviteReset"
+                @usage-loaded="handleProviderUsageLoaded(row.id, $event)"
+              />
+            </template>
+            <template #cell-proxy="{ row }">
+              <div class="flex flex-col gap-1">
+                <div v-if="row.proxy" class="flex items-center gap-2">
+                  <span class="text-sm text-gray-700 dark:text-gray-300">{{ row.proxy.name }}</span>
+                  <span
+                    v-if="row.proxy.country_code"
+                    class="text-xs text-gray-500 dark:text-gray-400"
+                  >
+                    ({{ row.proxy.country_code }})
+                  </span>
+                </div>
+                <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+                <div
+                  v-if="row.proxy && row.proxy.expires_at"
+                  class="flex items-center gap-2 text-xs"
+                >
+                  <span class="text-gray-600 dark:text-gray-300">{{
+                    formatDateTime(row.proxy.expires_at)
+                  }}</span>
+                  <span :class="proxyExpiryBadge(row.proxy)">{{ proxyExpiryText(row.proxy) }}</span>
+                </div>
+                <div v-if="row.proxy_fallback_origin_id" class="flex items-center gap-1">
+                  <span
+                    class="inline-flex items-center px-1.5 py-0.5 rounded-compact text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
+                    :title="
+                      t('admin.providers.fallbackActiveTip', {
+                        origin: row.proxy_fallback_origin_name,
+                      })
+                    "
+                  >
+                    {{ t('admin.providers.fallbackActive') }}
+                  </span>
+                  <button
+                    class="text-xs px-1.5 py-0.5 rounded-compact border border-gray-300 dark:border-dark-500 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                    @click="onRevertFallback(row)"
+                    >{{ t('admin.providers.revertProxy') }}</button
+                  >
+                </div>
+              </div>
+            </template>
+            <template #cell-rate_multiplier="{ row }">
+              <span class="text-sm font-mono text-gray-700 dark:text-gray-300">
+                {{ (row.rate_multiplier ?? 1).toFixed(2) }}x
+              </span>
+            </template>
+            <template #cell-priority="{ value }">
+              <span class="text-sm text-gray-700 dark:text-gray-300">{{ value }}</span>
+            </template>
+            <template #header-scheduler_score="{ column }">
+              <div class="flex items-center">
+                <span>{{ column.label }}</span>
+                <HelpTooltip
+                  :content="t('admin.providers.schedulerScore.hint')"
+                  width-class="w-80"
+                />
+              </div>
+            </template>
+            <template #cell-scheduler_score="{ row }">
+              <div
+                v-if="getSchedulerScoreRows(row).length"
+                class="flex min-w-[7rem] flex-col gap-0.5 font-mono text-xs leading-4"
+              >
+                <div
+                  v-for="score in getSchedulerScoreRows(row)"
+                  :key="String(score.group_id)"
+                  class="flex items-center gap-1 whitespace-nowrap text-gray-700 dark:text-gray-300"
+                  :title="`${formatSchedulerScoreGroup(score)} / ${formatSchedulerScore(score.base_score)} / ${formatStickySchedulerScore(score)}`"
+                >
+                  <span class="max-w-[4.75rem] truncate text-gray-500 dark:text-dark-400">{{
+                    formatSchedulerScoreGroup(score)
+                  }}</span>
+                  <span class="text-gray-300 dark:text-gray-600">/</span>
+                  <span>{{ formatSchedulerScore(score.base_score) }}</span>
+                  <span class="text-gray-300 dark:text-gray-600">/</span>
+                  <span class="text-primary-700 dark:text-primary-300">{{
+                    formatStickySchedulerScore(score)
+                  }}</span>
+                </div>
               </div>
               <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
-              <div v-if="row.proxy && row.proxy.expires_at" class="flex items-center gap-2 text-xs">
-                <span class="text-gray-600 dark:text-gray-300">{{ formatDateTime(row.proxy.expires_at) }}</span>
-                <span :class="proxyExpiryBadge(row.proxy)">{{ proxyExpiryText(row.proxy) }}</span>
-              </div>
-              <div v-if="row.proxy_fallback_origin_id" class="flex items-center gap-1">
-                <span class="inline-flex items-center px-1.5 py-0.5 rounded-compact text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200" :title="t('admin.providers.fallbackActiveTip', { origin: row.proxy_fallback_origin_name })">
-                  {{ t('admin.providers.fallbackActive') }}
-                </span>
-                <button class="text-xs px-1.5 py-0.5 rounded-compact border border-gray-300 dark:border-dark-500 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click="onRevertFallback(row)">{{ t('admin.providers.revertProxy') }}</button>
-              </div>
-            </div>
-          </template>
-          <template #cell-rate_multiplier="{ row }">
-            <span class="text-sm font-mono text-gray-700 dark:text-gray-300">
-              {{ (row.rate_multiplier ?? 1).toFixed(2) }}x
-            </span>
-          </template>
-          <template #cell-priority="{ value }">
-            <span class="text-sm text-gray-700 dark:text-gray-300">{{ value }}</span>
-          </template>
-          <template #header-scheduler_score="{ column }">
-            <div class="flex items-center">
-              <span>{{ column.label }}</span>
-              <HelpTooltip :content="t('admin.providers.schedulerScore.hint')" width-class="w-80" />
-            </div>
-          </template>
-          <template #cell-scheduler_score="{ row }">
-            <div v-if="getSchedulerScoreRows(row).length" class="flex min-w-[7rem] flex-col gap-0.5 font-mono text-xs leading-4">
-              <div
-                v-for="score in getSchedulerScoreRows(row)"
-                :key="String(score.group_id)"
-                class="flex items-center gap-1 whitespace-nowrap text-gray-700 dark:text-gray-300"
-                :title="`${formatSchedulerScoreGroup(score)} / ${formatSchedulerScore(score.base_score)} / ${formatStickySchedulerScore(score)}`"
-              >
-                <span class="max-w-[4.75rem] truncate text-gray-500 dark:text-dark-400">{{ formatSchedulerScoreGroup(score) }}</span>
-                <span class="text-gray-300 dark:text-gray-600">/</span>
-                <span>{{ formatSchedulerScore(score.base_score) }}</span>
-                <span class="text-gray-300 dark:text-gray-600">/</span>
-                <span class="text-primary-700 dark:text-primary-300">{{ formatStickySchedulerScore(score) }}</span>
-              </div>
-            </div>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
-          </template>
-          <template #cell-last_used_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatRelativeTime(value) }}</span>
-          </template>
-          <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
-          </template>
-          <template #cell-expires_at="{ row, value }">
-            <div class="flex flex-col items-start gap-1">
-              <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatExpiresAt(value) }}</span>
-              <div v-if="isExpired(value) || (row.auto_pause_on_expired && value)" class="flex items-center gap-1">
-                <span
-                  v-if="isExpired(value)"
-                  class="inline-flex items-center rounded-compact bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+            </template>
+            <template #cell-last_used_at="{ value }">
+              <span class="text-sm text-gray-500 dark:text-dark-400">{{
+                formatRelativeTime(value)
+              }}</span>
+            </template>
+            <template #cell-created_at="{ value }">
+              <span class="text-sm text-gray-500 dark:text-dark-400">{{
+                formatDateTime(value)
+              }}</span>
+            </template>
+            <template #cell-expires_at="{ row, value }">
+              <div class="flex flex-col items-start gap-1">
+                <span class="text-sm text-gray-500 dark:text-dark-400">{{
+                  formatExpiresAt(value)
+                }}</span>
+                <div
+                  v-if="isExpired(value) || (row.auto_pause_on_expired && value)"
+                  class="flex items-center gap-1"
                 >
-                  {{ t('admin.providers.expired') }}
-                </span>
-                <span
-                  v-if="row.auto_pause_on_expired && value"
-                  class="inline-flex items-center rounded-compact bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
-                >
-                  {{ t('admin.providers.autoPauseOnExpired') }}
-                </span>
+                  <span
+                    v-if="isExpired(value)"
+                    class="inline-flex items-center rounded-compact bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+                  >
+                    {{ t('admin.providers.expired') }}
+                  </span>
+                  <span
+                    v-if="row.auto_pause_on_expired && value"
+                    class="inline-flex items-center rounded-compact bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                  >
+                    {{ t('admin.providers.autoPauseOnExpired') }}
+                  </span>
+                </div>
               </div>
-            </div>
-          </template>
-          <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
-              <button @click="handleEdit(row)" class="flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400">
-                <Icon name="edit" size="sm" class="h-4 w-4" />
-                <span class="text-xs">{{ t('common.edit') }}</span>
-              </button>
-              <button @click="openMenu(row, $event)" class="flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-dark-700 dark:hover:text-white">
-                <Icon name="more" size="sm" class="h-4 w-4" />
-                <span class="text-xs">{{ t('common.more') }}</span>
-              </button>
-            </div>
-          </template>
-        </DataTable>
+            </template>
+            <template #cell-actions="{ row }">
+              <div class="flex items-center gap-1">
+                <button
+                  @click="handleEdit(row)"
+                  class="flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                >
+                  <Icon name="edit" size="sm" class="h-4 w-4" />
+                  <span class="text-xs">{{ t('common.edit') }}</span>
+                </button>
+                <button
+                  @click="openMenu(row, $event)"
+                  class="flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-dark-700 dark:hover:text-white"
+                >
+                  <Icon name="more" size="sm" class="h-4 w-4" />
+                  <span class="text-xs">{{ t('common.more') }}</span>
+                </button>
+              </div>
+            </template>
+          </DataTable>
         </div>
       </template>
-      <template #pagination><Pagination v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size" @update:page="handlePageChange" @update:pageSize="handlePageSizeChange" /></template>
+      <template #pagination
+        ><Pagination
+          v-if="pagination.total > 0"
+          :page="pagination.page"
+          :total="pagination.total"
+          :page-size="pagination.page_size"
+          @update:page="handlePageChange"
+          @update:pageSize="handlePageSizeChange"
+      /></template>
     </TablePageLayout>
     <CreateProviderModal
       :show="showCreate"
@@ -486,22 +628,80 @@
       @close="showCreate = false"
       @created="reload"
     />
-    <EditProviderModal :show="showEdit" :provider="edAcc" :proxies="proxies" :groups="groups" @close="showEdit = false" @updated="handleProviderUpdated" />
-    <ReAuthProviderModal :show="showReAuth" :provider="reAuthAcc" @close="closeReAuthModal" @reauthorized="handleProviderUpdated" />
+    <EditProviderModal
+      :show="showEdit"
+      :provider="edAcc"
+      :proxies="proxies"
+      :groups="groups"
+      @close="showEdit = false"
+      @updated="handleProviderUpdated"
+    />
+    <ReAuthProviderModal
+      :show="showReAuth"
+      :provider="reAuthAcc"
+      @close="closeReAuthModal"
+      @reauthorized="handleProviderUpdated"
+    />
     <ProviderTestModal :show="showTest" :provider="testingAcc" @close="closeTestModal" />
-    <ProviderIQTestModal v-if="iqProvider" :show="true" :provider="iqProvider" @close="iqProvider = null" />
-    <ProviderBulkProbeDialog v-if="bulkProbeProviders" :providers="bulkProbeProviders" @close="bulkProbeProviders = null" />
+    <ProviderIQTestModal
+      v-if="iqProvider"
+      :show="true"
+      :provider="iqProvider"
+      @close="iqProvider = null"
+    />
+    <ProviderBulkProbeDialog
+      v-if="bulkProbeProviders"
+      :providers="bulkProbeProviders"
+      @close="bulkProbeProviders = null"
+    />
     <ProviderStatsModal :show="showStats" :provider="statsAcc" @close="closeStatsModal" />
-    <AdvancedSchedulerScoreModal :show="showAdvancedSchedulerScore" :provider="advancedSchedulerScoreAcc" @close="closeAdvancedSchedulerScoreModal" />
-    <CodexInviteResetModal :show="showInviteReset" :provider="inviteResetAcc" @close="closeInviteResetModal" @updated="handleInviteResetUpdated" />
-    <ScheduledTestsPanel :show="showSchedulePanel" :provider-id="scheduleAcc?.id ?? null" :model-options="scheduleModelOptions" @close="closeSchedulePanel" />
-    <ProviderActionMenu :show="menu.show" :provider="menu.acc" :position="menu.pos"
-      @close="menu.show = false" @test="handleTest" @iq-test="iqProvider = $event" @stats="handleViewStats"
-      @advanced-scheduler-score="handleAdvancedSchedulerScore" @schedule="handleSchedule" @duplicate="handleDuplicateProvider"
-      @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota"
-      @set-privacy="handleSetPrivacy" @invite-reset="handleInviteReset" @create-spark-shadow="handleCreateSparkShadow" @delete="handleDelete" />
-    <SyncFromCrsModal :show="showSync" @close="showSync = false" @synced="handleExternalProvidersChanged" />
-    <ImportDataModal :show="showImportData" @close="showImportData = false" @imported="handleDataImported" />
+    <AdvancedSchedulerScoreModal
+      :show="showAdvancedSchedulerScore"
+      :provider="advancedSchedulerScoreAcc"
+      @close="closeAdvancedSchedulerScoreModal"
+    />
+    <CodexInviteResetModal
+      :show="showInviteReset"
+      :provider="inviteResetAcc"
+      @close="closeInviteResetModal"
+      @updated="handleInviteResetUpdated"
+    />
+    <ScheduledTestsPanel
+      :show="showSchedulePanel"
+      :provider-id="scheduleAcc?.id ?? null"
+      :model-options="scheduleModelOptions"
+      @close="closeSchedulePanel"
+    />
+    <ProviderActionMenu
+      :show="menu.show"
+      :provider="menu.acc"
+      :position="menu.pos"
+      @close="menu.show = false"
+      @test="handleTest"
+      @iq-test="iqProvider = $event"
+      @stats="handleViewStats"
+      @advanced-scheduler-score="handleAdvancedSchedulerScore"
+      @schedule="handleSchedule"
+      @duplicate="handleDuplicateProvider"
+      @reauth="handleReAuth"
+      @refresh-token="handleRefresh"
+      @recover-state="handleRecoverState"
+      @reset-quota="handleResetQuota"
+      @set-privacy="handleSetPrivacy"
+      @invite-reset="handleInviteReset"
+      @create-spark-shadow="handleCreateSparkShadow"
+      @delete="handleDelete"
+    />
+    <SyncFromCrsModal
+      :show="showSync"
+      @close="showSync = false"
+      @synced="handleExternalProvidersChanged"
+    />
+    <ImportDataModal
+      :show="showImportData"
+      @close="showImportData = false"
+      @imported="handleDataImported"
+    />
     <BulkEditProviderModal
       :show="showBulkEdit"
       :provider-ids="selIds"
@@ -513,24 +713,65 @@
       @close="showBulkEdit = false"
       @updated="handleBulkUpdated"
     />
-    <TempUnschedStatusModal :show="showTempUnsched" :provider="tempUnschedAcc" @close="showTempUnsched = false" @reset="handleTempUnschedReset" />
+    <TempUnschedStatusModal
+      :show="showTempUnsched"
+      :provider="tempUnschedAcc"
+      @close="showTempUnsched = false"
+      @reset="handleTempUnschedReset"
+    />
     <ProviderOperationsDialog
       :show="showProviderOperations"
       :provider-ids="reloginProviderIds"
       @close="showProviderOperations = false"
       @relogin-finished="reload"
     />
-    <ConfirmDialog :show="showDeleteDialog" :title="t('admin.providers.deleteProvider')" :message="t('admin.providers.deleteConfirm', { name: deletingAcc?.name })" :confirm-text="t('common.delete')" :cancel-text="t('common.cancel')" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
-    <ConfirmDialog :show="showCreateShadowDialog" :title="t('admin.providers.createSparkShadow')" :message="t('admin.providers.createSparkShadowConfirm', { name: creatingShadowAcc?.name })" @confirm="confirmCreateSparkShadow" @cancel="showCreateShadowDialog = false" />
-    <ConfirmDialog :show="showExportDataDialog" :title="t('admin.providers.dataExport')" :message="t('admin.providers.dataExportConfirmMessage')" :confirm-text="t('admin.providers.dataExportConfirm')" :cancel-text="t('common.cancel')" @confirm="handleExportData" @cancel="showExportDataDialog = false">
+    <ConfirmDialog
+      :show="showDeleteDialog"
+      :title="t('admin.providers.deleteProvider')"
+      :message="t('admin.providers.deleteConfirm', { name: deletingAcc?.name })"
+      :confirm-text="t('common.delete')"
+      :cancel-text="t('common.cancel')"
+      :danger="true"
+      @confirm="confirmDelete"
+      @cancel="showDeleteDialog = false"
+    />
+    <ConfirmDialog
+      :show="showCreateShadowDialog"
+      :title="t('admin.providers.createSparkShadow')"
+      :message="t('admin.providers.createSparkShadowConfirm', { name: creatingShadowAcc?.name })"
+      @confirm="confirmCreateSparkShadow"
+      @cancel="showCreateShadowDialog = false"
+    />
+    <ConfirmDialog
+      :show="showExportDataDialog"
+      :title="t('admin.providers.dataExport')"
+      :message="t('admin.providers.dataExportConfirmMessage')"
+      :confirm-text="t('admin.providers.dataExportConfirm')"
+      :cancel-text="t('common.cancel')"
+      @confirm="handleExportData"
+      @cancel="showExportDataDialog = false"
+    >
       <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-        <input type="checkbox" class="h-4 w-4 rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500" v-model="includeProxyOnExport" />
+        <input
+          type="checkbox"
+          class="h-4 w-4 rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500"
+          v-model="includeProxyOnExport"
+        />
         <span>{{ t('admin.providers.dataExportIncludeProxies') }}</span>
       </label>
     </ConfirmDialog>
-    <ErrorPassthroughRulesModal :show="showErrorPassthrough" @close="showErrorPassthrough = false" />
-    <TLSFingerprintProfilesModal :show="showTLSFingerprintProfiles" @close="showTLSFingerprintProfiles = false" />
-    <TLSFingerprintRoutersModal :show="showTLSFingerprintRouters" @close="showTLSFingerprintRouters = false" />
+    <ErrorPassthroughRulesModal
+      :show="showErrorPassthrough"
+      @close="showErrorPassthrough = false"
+    />
+    <TLSFingerprintProfilesModal
+      :show="showTLSFingerprintProfiles"
+      @close="showTLSFingerprintProfiles = false"
+    />
+    <TLSFingerprintRoutersModal
+      :show="showTLSFingerprintRouters"
+      @close="showTLSFingerprintRouters = false"
+    />
     <TotpStepUpDialog :controller="providerExportStepUp" />
   </AppLayout>
 </template>
@@ -547,7 +788,12 @@ import { isUpstreamUsageQueryEnabled, supportsUpstreamUsageQuery } from '@/utils
 import { useTableLoader } from '@/composables/useTableLoader'
 import { useSwipeSelect, type SwipeSelectVirtualContext } from '@/composables/useSwipeSelect'
 import { useTableSelection } from '@/composables/useTableSelection'
-import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/composables/useStepUp'
+import {
+  useStepUp,
+  isStepUpBlocked,
+  isStepUpCancelled,
+  stepUpBlockReason,
+} from '@/composables/useStepUp'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
@@ -556,7 +802,13 @@ import Toggle from '@/components/common/Toggle.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import { CreateProviderModal, EditProviderModal, BulkEditProviderModal, SyncFromCrsModal, TempUnschedStatusModal } from '@/components/provider'
+import {
+  CreateProviderModal,
+  EditProviderModal,
+  BulkEditProviderModal,
+  SyncFromCrsModal,
+  TempUnschedStatusModal,
+} from '@/components/provider'
 import ProviderTableActions from '@/components/admin/provider/ProviderTableActions.vue'
 import ProviderTableFilters from '@/components/admin/provider/ProviderTableFilters.vue'
 import ProviderBulkActionsBar from '@/components/admin/provider/ProviderBulkActionsBar.vue'
@@ -602,7 +854,7 @@ import type {
   Proxy as ProviderProxy,
   AdminGroupOption,
   WindowStats,
-  ClaudeModel
+  ClaudeModel,
 } from '@/types'
 
 // ProvidersView.vue loads the administrator provider list and coordinates its
@@ -648,22 +900,17 @@ type ProviderBulkEditTarget =
       selectedPlatforms: ProviderPlatform[]
       selectedTypes: ProviderType[]
     }
-type ProviderBulkEditFilterSnapshot = Extract<ProviderBulkEditTarget, { mode: 'filtered' }>['filters']
+type ProviderBulkEditFilterSnapshot = Extract<
+  ProviderBulkEditTarget,
+  { mode: 'filtered' }
+>['filters']
 const BULK_EDIT_FILTER_METADATA_PAGE_SIZE = 500
 const selPlatforms = computed<ProviderPlatform[]>(() => {
-  const platforms = new Set(
-    providers.value
-      .filter(a => isSelected(a.id))
-      .map(a => a.platform)
-  )
+  const platforms = new Set(providers.value.filter((a) => isSelected(a.id)).map((a) => a.platform))
   return [...platforms]
 })
 const selTypes = computed<ProviderType[]>(() => {
-  const types = new Set(
-    providers.value
-      .filter(a => isSelected(a.id))
-      .map(a => a.type)
-  )
+  const types = new Set(providers.value.filter((a) => isSelected(a.id)).map((a) => a.type))
   return [...types]
 })
 const showCreate = ref(false)
@@ -705,7 +952,11 @@ const scheduleAcc = ref<Provider | null>(null)
 const scheduleModelOptions = ref<SelectOption[]>([])
 const togglingSchedulable = ref<number | null>(null)
 const bulkUsageLoading = ref(false)
-const menu = reactive<{show:boolean, acc:Provider|null, pos:{top:number, left:number}|null}>({ show: false, acc: null, pos: null })
+const menu = reactive<{
+  show: boolean
+  acc: Provider | null
+  pos: { top: number; left: number } | null
+}>({ show: false, acc: null, pos: null })
 const exportingData = ref(false)
 const openCreateProvider = (platform?: ProviderPlatform) => {
   createInitialPlatform.value = platform
@@ -721,16 +972,26 @@ const providerToolsDropdownPosition = reactive({
   bottom: null as number | null,
   left: 16,
   width: 320,
-  maxHeight: 0
+  maxHeight: 0,
 })
 const providerToolsDropdownStyle = computed(() => ({
-  top: providerToolsDropdownPosition.top == null ? 'auto' : `${providerToolsDropdownPosition.top}px`,
-  bottom: providerToolsDropdownPosition.bottom == null ? 'auto' : `${providerToolsDropdownPosition.bottom}px`,
+  top:
+    providerToolsDropdownPosition.top == null ? 'auto' : `${providerToolsDropdownPosition.top}px`,
+  bottom:
+    providerToolsDropdownPosition.bottom == null
+      ? 'auto'
+      : `${providerToolsDropdownPosition.bottom}px`,
   left: `${providerToolsDropdownPosition.left}px`,
-  width: `${providerToolsDropdownPosition.width}px`
+  width: `${providerToolsDropdownPosition.width}px`,
 }))
 const hiddenColumns = reactive<Set<string>>(new Set())
-const DEFAULT_HIDDEN_COLUMNS = ['today_stats', 'proxy', 'notes', 'scheduler_score', 'rate_multiplier']
+const DEFAULT_HIDDEN_COLUMNS = [
+  'today_stats',
+  'proxy',
+  'notes',
+  'scheduler_score',
+  'rate_multiplier',
+]
 const HIDDEN_COLUMNS_KEY = 'provider-hidden-columns'
 // 迁移列配置时默认隐藏调度权值，该列展示会触发后端打分。
 const HIDDEN_COLUMNS_VERSION_KEY = 'provider-hidden-columns-version'
@@ -752,7 +1013,7 @@ const PROVIDER_SORTABLE_KEYS = new Set([
   'rate_multiplier',
   'last_used_at',
   'created_at',
-  'expires_at'
+  'expires_at',
 ])
 const loadInitialProviderSortState = (): ProviderSortState => {
   const fallback: ProviderSortState = { sort_by: 'name', sort_order: 'asc' }
@@ -764,7 +1025,7 @@ const loadInitialProviderSortState = (): ProviderSortState => {
     if (!PROVIDER_SORTABLE_KEYS.has(key)) return fallback
     return {
       sort_by: key,
-      sort_order: parsed.order === 'desc' ? 'desc' : 'asc'
+      sort_order: parsed.order === 'desc' ? 'desc' : 'asc',
     }
   } catch {
     return fallback
@@ -799,7 +1060,7 @@ const pendingTodayStatsRefresh = ref(false)
 const usageManualRefreshToken = ref(0)
 
 const isDesktopViewport = ref(
-  typeof window === 'undefined' ? true : window.matchMedia(TABLE_DESKTOP_MEDIA_QUERY).matches
+  typeof window === 'undefined' ? true : window.matchMedia(TABLE_DESKTOP_MEDIA_QUERY).matches,
 )
 let desktopViewportMediaQuery: MediaQueryList | null = null
 let desktopViewportListener: ((event: MediaQueryListEvent) => void) | null = null
@@ -832,7 +1093,7 @@ const buildDefaultTodayStats = (): WindowStats => ({
   tokens: 0,
   cost: 0,
   standard_cost: 0,
-  user_cost: 0
+  user_cost: 0,
 })
 
 const providerSupportsBatchUsage = (provider: Provider) => {
@@ -861,7 +1122,9 @@ const effectiveUpstreamUsageAdapter = (provider: Provider) => {
   }
   if (provider.platform === 'deepseek') return 'deepseek_balance'
   const rawConfig = provider.extra?.upstream_usage_query as Record<string, unknown> | undefined
-  return rawConfig?.adapter === 'new_api' || rawConfig?.adapter === 'zivv' || rawConfig?.adapter === 'derouter'
+  return rawConfig?.adapter === 'new_api' ||
+    rawConfig?.adapter === 'zivv' ||
+    rawConfig?.adapter === 'derouter'
     ? rawConfig.adapter
     : 'sub2api'
 }
@@ -877,22 +1140,27 @@ const upstreamUsageCacheIdentity = (value: string) => {
 }
 
 const upstreamUsageCacheKey = (provider: Provider) => {
-  const adminID = typeof authStore.user?.id === 'number' && Number.isSafeInteger(authStore.user.id) && authStore.user.id > 0
-    ? String(authStore.user.id)
-    : null
+  const adminID =
+    typeof authStore.user?.id === 'number' &&
+    Number.isSafeInteger(authStore.user.id) &&
+    authStore.user.id > 0
+      ? String(authStore.user.id)
+      : null
   if (!adminID) return ''
   const rawConfig = provider.extra?.upstream_usage_query as Record<string, unknown> | undefined
   const config = {
     enabled: rawConfig?.enabled !== false,
-    adapter: effectiveUpstreamUsageAdapter(provider) ||
+    adapter:
+      effectiveUpstreamUsageAdapter(provider) ||
       (typeof rawConfig?.adapter === 'string' && rawConfig.adapter.trim()
         ? rawConfig.adapter.trim()
         : 'sub2api'),
-    base_url: upstreamUsageCacheIdentity(typeof rawConfig?.base_url === 'string' ? rawConfig.base_url.trim() : '')
+    base_url: upstreamUsageCacheIdentity(
+      typeof rawConfig?.base_url === 'string' ? rawConfig.base_url.trim() : '',
+    ),
   }
-  const providerBaseURL = typeof provider.credentials?.base_url === 'string'
-    ? provider.credentials.base_url.trim()
-    : ''
+  const providerBaseURL =
+    typeof provider.credentials?.base_url === 'string' ? provider.credentials.base_url.trim() : ''
   const proxyUpdatedAt = provider.proxy?.updated_at ?? ''
   return `${UPSTREAM_USAGE_CACHE_PREFIX}${adminID}:${provider.id}:${provider.platform}:${provider.type}:${provider.updated_at}:${provider.proxy_id ?? ''}:${proxyUpdatedAt}:${upstreamUsageCacheIdentity(providerBaseURL)}:${JSON.stringify(config)}`
 }
@@ -900,26 +1168,33 @@ const upstreamUsageCacheKey = (provider: Provider) => {
 // sessionStorage 可被浏览器扩展或旧版本页面写入任意 JSON；恢复前只接受
 // 检查适配器返回的数值、时间和模式，过滤损坏的快照。
 const isFiniteOptionalNumber = (value: unknown, nonNegative = false) =>
-  value == null || (typeof value === 'number' && Number.isFinite(value) && (!nonNegative || value >= 0))
+  value == null ||
+  (typeof value === 'number' && Number.isFinite(value) && (!nonNegative || value >= 0))
 
 const isValidUpstreamUsageAmount = (value: unknown) => {
   if (!value || typeof value !== 'object') return false
   const amount = value as Record<string, unknown>
-  return isFiniteOptionalNumber(amount.used, true) &&
+  return (
+    isFiniteOptionalNumber(amount.used, true) &&
     isFiniteOptionalNumber(amount.total, true) &&
     isFiniteOptionalNumber(amount.remaining) &&
-    [amount.used, amount.total, amount.remaining].some(item => typeof item === 'number')
+    [amount.used, amount.total, amount.remaining].some((item) => typeof item === 'number')
+  )
 }
 
 const isValidUpstreamUsageLimit = (value: unknown) => {
   if (!value || typeof value !== 'object') return false
   const limit = value as Record<string, unknown>
   const resetAt = limit.reset_at
-  return typeof limit.name === 'string' && limit.name.trim() !== '' &&
-    isFiniteOptionalNumber(limit.used, true) && isFiniteOptionalNumber(limit.limit, true) &&
+  return (
+    typeof limit.name === 'string' &&
+    limit.name.trim() !== '' &&
+    isFiniteOptionalNumber(limit.used, true) &&
+    isFiniteOptionalNumber(limit.limit, true) &&
     isFiniteOptionalNumber(limit.remaining) &&
-    [limit.used, limit.limit, limit.remaining].some(item => typeof item === 'number') &&
+    [limit.used, limit.limit, limit.remaining].some((item) => typeof item === 'number') &&
     (resetAt == null || (typeof resetAt === 'string' && Number.isFinite(Date.parse(resetAt))))
+  )
 }
 
 const isValidUpstreamUsageInfo = (value: unknown) => {
@@ -929,50 +1204,87 @@ const isValidUpstreamUsageInfo = (value: unknown) => {
   const mode = usage.mode
   const limits = usage.limits
   const subscription = usage.subscription
-  if (typeof usage.provider !== 'string' || usage.provider.trim() === '' || typeof mode !== 'string' ||
+  if (
+    typeof usage.provider !== 'string' ||
+    usage.provider.trim() === '' ||
+    typeof mode !== 'string' ||
     !['balance', 'quota', 'limits', 'subscription'].includes(mode) ||
     (unit != null && !['USD', 'CNY', 'TOKENS', 'PERCENT'].includes(String(unit))) ||
-    (usage.expires_at != null && (typeof usage.expires_at !== 'string' || !Number.isFinite(Date.parse(usage.expires_at)))) ||
+    (usage.expires_at != null &&
+      (typeof usage.expires_at !== 'string' || !Number.isFinite(Date.parse(usage.expires_at)))) ||
     (usage.balance != null && !isValidUpstreamUsageAmount(usage.balance)) ||
-    (usage.balances != null && (!Array.isArray(usage.balances) || !usage.balances.every(item => {
-      if (!item || typeof item !== 'object') return false
-      const balance = item as Record<string, unknown>
-      return typeof balance.currency === 'string' && balance.currency.trim() !== '' &&
-        typeof balance.remaining === 'number' && Number.isFinite(balance.remaining)
-    }))) ||
-    (limits != null && (!Array.isArray(limits) || !limits.every(isValidUpstreamUsageLimit)))) return false
+    (usage.balances != null &&
+      (!Array.isArray(usage.balances) ||
+        !usage.balances.every((item) => {
+          if (!item || typeof item !== 'object') return false
+          const balance = item as Record<string, unknown>
+          return (
+            typeof balance.currency === 'string' &&
+            balance.currency.trim() !== '' &&
+            typeof balance.remaining === 'number' &&
+            Number.isFinite(balance.remaining)
+          )
+        }))) ||
+    (limits != null && (!Array.isArray(limits) || !limits.every(isValidUpstreamUsageLimit)))
+  )
+    return false
   if (subscription != null) {
     if (typeof subscription !== 'object') return false
     const item = subscription as Record<string, unknown>
-    if (typeof item.plan_name !== 'string' || item.plan_name.trim() === '' ||
+    if (
+      typeof item.plan_name !== 'string' ||
+      item.plan_name.trim() === '' ||
       (item.unlimited != null && typeof item.unlimited !== 'boolean') ||
       !isFiniteOptionalNumber(item.remaining) ||
-      (item.expires_at != null && (typeof item.expires_at !== 'string' || !Number.isFinite(Date.parse(item.expires_at)))) ||
-      (item.limits != null && (!Array.isArray(item.limits) || !item.limits.every(isValidUpstreamUsageLimit)))) return false
-    if (item.unlimited === true && (typeof item.remaining === 'number' ||
-      (Array.isArray(item.limits) && item.limits.length > 0))) return false
-    if (item.unlimited !== true && typeof item.remaining !== 'number' &&
-      (!Array.isArray(item.limits) || item.limits.length === 0)) return false
+      (item.expires_at != null &&
+        (typeof item.expires_at !== 'string' || !Number.isFinite(Date.parse(item.expires_at)))) ||
+      (item.limits != null &&
+        (!Array.isArray(item.limits) || !item.limits.every(isValidUpstreamUsageLimit)))
+    )
+      return false
+    if (
+      item.unlimited === true &&
+      (typeof item.remaining === 'number' || (Array.isArray(item.limits) && item.limits.length > 0))
+    )
+      return false
+    if (
+      item.unlimited !== true &&
+      typeof item.remaining !== 'number' &&
+      (!Array.isArray(item.limits) || item.limits.length === 0)
+    )
+      return false
   }
-  if ((mode === 'balance' || mode === 'quota') && !isValidUpstreamUsageAmount(usage.balance)) return false
-  if (mode === 'limits' &&
+  if ((mode === 'balance' || mode === 'quota') && !isValidUpstreamUsageAmount(usage.balance))
+    return false
+  if (
+    mode === 'limits' &&
     (!Array.isArray(limits) || limits.length === 0) &&
-    (!subscription || typeof subscription !== 'object' ||
+    (!subscription ||
+      typeof subscription !== 'object' ||
       !Array.isArray((subscription as Record<string, unknown>).limits) ||
-      ((subscription as Record<string, unknown>).limits as unknown[]).length === 0)) return false
+      ((subscription as Record<string, unknown>).limits as unknown[]).length === 0)
+  )
+    return false
   if (mode === 'subscription' && (!subscription || typeof subscription !== 'object')) return false
   return true
 }
 
-const isValidUpstreamUsageResult = (provider: Provider, data: unknown): data is UpstreamUsageQueryResult => {
+const isValidUpstreamUsageResult = (
+  provider: Provider,
+  data: unknown,
+): data is UpstreamUsageQueryResult => {
   if (!data || typeof data !== 'object') return false
   const result = data as UpstreamUsageQueryResult
   const rawConfig = provider.extra?.upstream_usage_query as Record<string, unknown> | undefined
   const expectedAdapter = effectiveUpstreamUsageAdapter(provider)
-  if (result.provider_id !== provider.id ||
+  if (
+    result.provider_id !== provider.id ||
     rawConfig?.enabled === false ||
     result.adapter !== expectedAdapter ||
-    typeof result.observed_at !== 'string' || !Number.isFinite(Date.parse(result.observed_at))) return false
+    typeof result.observed_at !== 'string' ||
+    !Number.isFinite(Date.parse(result.observed_at))
+  )
+    return false
   return result.usage
     ? isValidUpstreamUsageInfo(result.usage)
     : isValidUpstreamUsageInfo({
@@ -984,7 +1296,7 @@ const isValidUpstreamUsageResult = (provider: Provider, data: unknown): data is 
         available: result.available,
         limits: result.limits,
         subscription: result.subscription,
-        expires_at: result.expires_at
+        expires_at: result.expires_at,
       })
 }
 
@@ -1021,13 +1333,16 @@ const invalidateUpstreamUsageCache = (providerID: number) => {
   const key = String(providerID)
   upstreamUsageRequestTokenByProviderId.value = {
     ...upstreamUsageRequestTokenByProviderId.value,
-    [key]: ++upstreamUsageRequestToken
+    [key]: ++upstreamUsageRequestToken,
   }
   setUpstreamUsageState(providerID, null, null, false)
   try {
-    const adminID = typeof authStore.user?.id === 'number' && Number.isSafeInteger(authStore.user.id) && authStore.user.id > 0
-      ? String(authStore.user.id)
-      : null
+    const adminID =
+      typeof authStore.user?.id === 'number' &&
+      Number.isSafeInteger(authStore.user.id) &&
+      authStore.user.id > 0
+        ? String(authStore.user.id)
+        : null
     if (!adminID) return
     const prefix = `${UPSTREAM_USAGE_CACHE_PREFIX}${adminID}:${providerID}:`
     for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
@@ -1046,9 +1361,12 @@ const invalidateAllUpstreamUsageCache = () => {
   upstreamUsageLoadingByProviderId.value = {}
   upstreamUsageRequestTokenByProviderId.value = {}
   try {
-    const adminID = typeof authStore.user?.id === 'number' && Number.isSafeInteger(authStore.user.id) && authStore.user.id > 0
-      ? String(authStore.user.id)
-      : null
+    const adminID =
+      typeof authStore.user?.id === 'number' &&
+      Number.isSafeInteger(authStore.user.id) &&
+      authStore.user.id > 0
+        ? String(authStore.user.id)
+        : null
     if (!adminID) return
     const prefix = `${UPSTREAM_USAGE_CACHE_PREFIX}${adminID}:`
     for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
@@ -1072,11 +1390,16 @@ const writeUpstreamUsageCache = (provider: Provider, data: UpstreamUsageQueryRes
 }
 
 const normalizeUpstreamUsageError = (error: unknown): UpstreamUsageQueryError => {
-  const value = (error && typeof error === 'object') ? error as Record<string, unknown> : {}
+  const value = error && typeof error === 'object' ? (error as Record<string, unknown>) : {}
   return {
-    code: typeof value.reason === 'string' ? value.reason : typeof value.code === 'string' ? value.code : undefined,
+    code:
+      typeof value.reason === 'string'
+        ? value.reason
+        : typeof value.code === 'string'
+          ? value.code
+          : undefined,
     message: typeof value.message === 'string' ? value.message : undefined,
-    status: typeof value.status === 'number' ? value.status : undefined
+    status: typeof value.status === 'number' ? value.status : undefined,
   }
 }
 
@@ -1084,12 +1407,15 @@ const setUpstreamUsageState = (
   providerID: number,
   result: UpstreamUsageQueryResult | null,
   error: UpstreamUsageQueryError | null,
-  loadingState: boolean
+  loadingState: boolean,
 ) => {
   const key = String(providerID)
   upstreamUsageByProviderId.value = { ...upstreamUsageByProviderId.value, [key]: result }
   upstreamUsageErrorByProviderId.value = { ...upstreamUsageErrorByProviderId.value, [key]: error }
-  upstreamUsageLoadingByProviderId.value = { ...upstreamUsageLoadingByProviderId.value, [key]: loadingState }
+  upstreamUsageLoadingByProviderId.value = {
+    ...upstreamUsageLoadingByProviderId.value,
+    [key]: loadingState,
+  }
 }
 
 const hydrateUpstreamUsageCache = () => {
@@ -1127,7 +1453,7 @@ const requestUpstreamUsage = async (provider: Provider, options?: { force?: bool
   const requestToken = ++upstreamUsageRequestToken
   upstreamUsageRequestTokenByProviderId.value = {
     ...upstreamUsageRequestTokenByProviderId.value,
-    [key]: requestToken
+    [key]: requestToken,
   }
   setUpstreamUsageState(provider.id, null, null, true)
   try {
@@ -1146,9 +1472,14 @@ const requestUpstreamUsage = async (provider: Provider, options?: { force?: bool
 }
 
 const queryUpstreamUsageChunk = async (selectedProviders: Provider[]) => {
-  const ids = selectedProviders.map(provider => provider.id)
+  const ids = selectedProviders.map((provider) => provider.id)
   if (ids.length === 0) return { success: 0, failed: 0 }
-  const tokens = new Map(selectedProviders.map(provider => [provider.id, upstreamUsageRequestTokenByProviderId.value[String(provider.id)] ?? 0]))
+  const tokens = new Map(
+    selectedProviders.map((provider) => [
+      provider.id,
+      upstreamUsageRequestTokenByProviderId.value[String(provider.id)] ?? 0,
+    ]),
+  )
   let success = 0
   let failed = 0
   let result: Awaited<ReturnType<typeof adminAPI.providers.queryBatchUpstreamUsage>>
@@ -1178,7 +1509,12 @@ const queryUpstreamUsageChunk = async (selectedProviders: Provider[]) => {
       setUpstreamUsageState(provider.id, data, null, false)
       success++
     } else {
-      setUpstreamUsageState(provider.id, null, queryError ?? { code: 'UPSTREAM_USAGE_REQUEST_FAILED' }, false)
+      setUpstreamUsageState(
+        provider.id,
+        null,
+        queryError ?? { code: 'UPSTREAM_USAGE_REQUEST_FAILED' },
+        false,
+      )
       failed++
     }
   }
@@ -1206,7 +1542,7 @@ const queryUpstreamUsageChunks = async (selectedProviders: Provider[]) => {
   }
   const workers = Array.from(
     { length: Math.min(UPSTREAM_USAGE_BATCH_CONCURRENCY, chunks.length) },
-    () => worker()
+    () => worker(),
   )
   await Promise.all(workers)
   return { success, failed }
@@ -1216,13 +1552,17 @@ const handleBulkQueryUpstreamUsage = async () => {
   if (upstreamUsageBulkLoading.value || selIds.value.length === 0) return
   upstreamUsageBulkLoading.value = true
   try {
-    const currentProvidersById = new Map(providers.value.map(provider => [provider.id, provider]))
+    const currentProvidersById = new Map(providers.value.map((provider) => [provider.id, provider]))
     const selectedProviderResults = await Promise.allSettled(
-      selIds.value.map(id => currentProvidersById.get(id) ? Promise.resolve(currentProvidersById.get(id)!) : adminAPI.providers.getById(id))
+      selIds.value.map((id) =>
+        currentProvidersById.get(id)
+          ? Promise.resolve(currentProvidersById.get(id)!)
+          : adminAPI.providers.getById(id),
+      ),
     )
     const selectedProviders = selectedProviderResults
       .filter((item): item is PromiseFulfilledResult<Provider> => item.status === 'fulfilled')
-      .map(item => item.value)
+      .map((item) => item.value)
       .filter(isUpstreamUsageQueryEnabled)
     if (selectedProviders.length === 0) {
       appStore.showWarning(t('admin.providers.upstreamUsage.noSupportedSelection'))
@@ -1232,11 +1572,11 @@ const handleBulkQueryUpstreamUsage = async () => {
       const key = String(provider.id)
       upstreamUsageRequestTokenByProviderId.value = {
         ...upstreamUsageRequestTokenByProviderId.value,
-        [key]: ++upstreamUsageRequestToken
+        [key]: ++upstreamUsageRequestToken,
       }
       setUpstreamUsageState(provider.id, null, null, true)
     }
-    let failed = selectedProviderResults.filter(item => item.status === 'rejected').length
+    let failed = selectedProviderResults.filter((item) => item.status === 'rejected').length
     const chunkResult = await queryUpstreamUsageChunks(selectedProviders)
     const success = chunkResult.success
     failed += chunkResult.failed
@@ -1261,19 +1601,23 @@ const handleBulkQueryUpstreamUsage = async () => {
 const setUsageBatchLoading = (providerID: number, loadingState: boolean) => {
   usageBatchLoadingByProviderId.value = {
     ...usageBatchLoadingByProviderId.value,
-    [String(providerID)]: loadingState
+    [String(providerID)]: loadingState,
   }
 }
 
-const setUsageBatchState = (providerID: number, usage: ProviderUsageInfo | null, error: string | null) => {
+const setUsageBatchState = (
+  providerID: number,
+  usage: ProviderUsageInfo | null,
+  error: string | null,
+) => {
   const key = String(providerID)
   usageBatchByProviderId.value = {
     ...usageBatchByProviderId.value,
-    [key]: usage
+    [key]: usage,
   }
   usageBatchErrorByProviderId.value = {
     ...usageBatchErrorByProviderId.value,
-    [key]: error
+    [key]: error,
   }
 }
 
@@ -1284,7 +1628,7 @@ const handleProviderUsageLoaded = (providerID: number, usage: ProviderUsageInfo)
 
 const flushQueuedUsageBatch = () => {
   usageBatchFlushTimer = null
-  const visibleIDs = new Set(providers.value.map(provider => provider.id))
+  const visibleIDs = new Set(providers.value.map((provider) => provider.id))
   const regular: number[] = []
   const forced: number[] = []
   for (const [id, force] of pendingUsageBatchIds) {
@@ -1378,11 +1722,11 @@ const queueBatchedUsage = (provider: Provider, options?: { force?: boolean }) =>
 
   usageBatchErrorByProviderId.value = {
     ...usageBatchErrorByProviderId.value,
-    [key]: null
+    [key]: null,
   }
   usageBatchRequestTokenByProviderId.value = {
     ...usageBatchRequestTokenByProviderId.value,
-    [key]: ++usageBatchRequestToken
+    [key]: ++usageBatchRequestToken,
   }
   setUsageBatchLoading(cacheKey, true)
   pendingUsageBatchIds.set(cacheKey, force)
@@ -1404,7 +1748,7 @@ const refreshTodayStatsBatch = async () => {
     return
   }
 
-  const providerIDs = providers.value.map(provider => provider.id)
+  const providerIDs = providers.value.map((provider) => provider.id)
   const reqSeq = ++todayStatsReqSeq.value
   if (providerIDs.length === 0) {
     todayStatsByProviderId.value = {}
@@ -1459,7 +1803,7 @@ const formatStickySchedulerScore = (score: ProviderSchedulerGroupScore): string 
 
 const getSchedulerScoreRows = (provider: Provider): ProviderSchedulerGroupScore[] => {
   const groupRows = Array.isArray(provider.scheduler_scores)
-    ? provider.scheduler_scores.filter(score => score.group_id != null)
+    ? provider.scheduler_scores.filter((score) => score.group_id != null)
     : []
   if (groupRows.length) return groupRows
   // 未分组提供商没有分组维度分数，回退展示后端返回的基础分
@@ -1480,7 +1824,7 @@ const loadSavedColumns = () => {
     const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY)
     if (saved) {
       const parsed = JSON.parse(saved) as string[]
-      parsed.forEach(key => {
+      parsed.forEach((key) => {
         hiddenColumns.add(key)
       })
       // 旧列配置可能默认显示 scheduler_score，仅迁移一次到新的安全默认值。
@@ -1490,14 +1834,14 @@ const loadSavedColumns = () => {
         localStorage.setItem(HIDDEN_COLUMNS_VERSION_KEY, HIDDEN_COLUMNS_CURRENT_VERSION)
       }
     } else {
-      DEFAULT_HIDDEN_COLUMNS.forEach(key => {
+      DEFAULT_HIDDEN_COLUMNS.forEach((key) => {
         hiddenColumns.add(key)
       })
       localStorage.setItem(HIDDEN_COLUMNS_VERSION_KEY, HIDDEN_COLUMNS_CURRENT_VERSION)
     }
   } catch (e) {
     console.error('Failed to load saved columns:', e)
-    DEFAULT_HIDDEN_COLUMNS.forEach(key => {
+    DEFAULT_HIDDEN_COLUMNS.forEach((key) => {
       hiddenColumns.add(key)
     })
   }
@@ -1533,8 +1877,8 @@ const saveAutoRefreshToStorage = () => {
       AUTO_REFRESH_STORAGE_KEY,
       JSON.stringify({
         enabled: autoRefreshEnabled.value,
-        interval_seconds: autoRefreshIntervalSeconds.value
-      })
+        interval_seconds: autoRefreshIntervalSeconds.value,
+      }),
     )
   } catch (e) {
     console.error('Failed to save auto refresh settings:', e)
@@ -1543,13 +1887,14 @@ const saveAutoRefreshToStorage = () => {
 
 const clampDropdownLeft = (left: number, width: number) => {
   const margin = 16
-  return Math.min(
-    Math.max(left, margin),
-    Math.max(margin, window.innerWidth - width - margin)
-  )
+  return Math.min(Math.max(left, margin), Math.max(margin, window.innerWidth - width - margin))
 }
 
-const buildTopDropdownStyle = (trigger: HTMLElement | null, width: number, align: 'left' | 'right' = 'right'): Record<string, string> => {
+const buildTopDropdownStyle = (
+  trigger: HTMLElement | null,
+  width: number,
+  align: 'left' | 'right' = 'right',
+): Record<string, string> => {
   if (!trigger) return {}
   const rect = trigger.getBoundingClientRect()
   // 顶部工具菜单按触发按钮固定定位，并限制在视口范围内。
@@ -1558,7 +1903,7 @@ const buildTopDropdownStyle = (trigger: HTMLElement | null, width: number, align
   return {
     top: `${rect.bottom + 8}px`,
     left: `${left}px`,
-    maxHeight: `${Math.max(MIN_COMFORTABLE_PANEL_HEIGHT, window.innerHeight - rect.bottom - 24)}px`
+    maxHeight: `${Math.max(MIN_COMFORTABLE_PANEL_HEIGHT, window.innerHeight - rect.bottom - 24)}px`,
   }
 }
 
@@ -1566,11 +1911,14 @@ const updateTopDropdownPositions = () => {
   if (showProviderToolsDropdown.value) {
     const trigger = providerToolsButtonRef.value
     if (trigger) {
-      Object.assign(providerToolsDropdownPosition, getFloatingPanelPosition(
-        trigger.getBoundingClientRect(),
-        document.documentElement.clientWidth || window.innerWidth,
-        window.innerHeight
-      ))
+      Object.assign(
+        providerToolsDropdownPosition,
+        getFloatingPanelPosition(
+          trigger.getBoundingClientRect(),
+          document.documentElement.clientWidth || window.innerWidth,
+          window.innerHeight,
+        ),
+      )
     }
   }
   if (showAutoRefreshDropdown.value) {
@@ -1654,7 +2002,7 @@ const {
   reload: baseReload,
   debouncedReload: baseDebouncedReload,
   handlePageChange: baseHandlePageChange,
-  handlePageSizeChange: baseHandlePageSizeChange
+  handlePageSizeChange: baseHandlePageSizeChange,
 } = useTableLoader<Provider, any>({
   fetchFn: adminAPI.providers.list,
   initialParams: {
@@ -1666,8 +2014,8 @@ const {
     search: '',
     include_scheduler_score: shouldIncludeSchedulerScore() ? '1' : '0',
     sort_by: sortState.sort_by,
-    sort_order: sortState.sort_order
-  }
+    sort_order: sortState.sort_order,
+  },
 })
 
 const {
@@ -1683,10 +2031,10 @@ const {
   removeMany: removeSelectedProviders,
   toggleVisible,
   selectVisible: selectCurrentPage,
-  batchUpdate
+  batchUpdate,
 } = useTableSelection<Provider>({
   rows: providers,
-  getId: (provider) => provider.id
+  getId: (provider) => provider.id,
 })
 
 const selectingAllResults = ref(false)
@@ -1702,7 +2050,7 @@ const allResultsSelected = computed(() => {
   ) {
     return false
   }
-  return Array.from(snapshot).every(id => selectedSet.value.has(id))
+  return Array.from(snapshot).every((id) => selectedSet.value.has(id))
 })
 
 const clearSelection = () => {
@@ -1720,7 +2068,7 @@ const selectPage = () => {
 const handleBulkProbe = () => {
   if (bulkProbeProviders.value || selectingAllResults.value || selIds.value.length === 0) return
   const names = new Map(providers.value.map(({ id, name }) => [id, name]))
-  bulkProbeProviders.value = selIds.value.map(id => ({ id, name: names.get(id) ?? '' }))
+  bulkProbeProviders.value = selIds.value.map((id) => ({ id, name: names.get(id) ?? '' }))
 }
 
 const swipeVirtualContext: SwipeSelectVirtualContext = {
@@ -1729,12 +2077,16 @@ const swipeVirtualContext: SwipeSelectVirtualContext = {
   getRowId: (row: any) => row.id,
 }
 
-useSwipeSelect(providerTableRef, {
-  isSelected,
-  select,
-  deselect,
-  batchUpdate
-}, swipeVirtualContext)
+useSwipeSelect(
+  providerTableRef,
+  {
+    isSelected,
+    select,
+    deselect,
+    batchUpdate,
+  },
+  swipeVirtualContext,
+)
 
 const resetAutoRefreshCache = () => {
   autoRefreshETag.value = null
@@ -1850,13 +2202,16 @@ const inAutoRefreshSilentWindow = () => {
 }
 
 const shouldReplaceAutoRefreshRow = (current: Provider, next: Provider) => {
-  const upstreamConnectionChanged = supportsUpstreamUsageQuery(current) || supportsUpstreamUsageQuery(next)
-    ? current.type !== next.type || current.platform !== next.platform ||
-      current.proxy_id !== next.proxy_id ||
-      current.proxy?.updated_at !== next.proxy?.updated_at ||
-      current.credentials?.base_url !== next.credentials?.base_url ||
-      JSON.stringify(current.extra?.upstream_usage_query ?? null) !== JSON.stringify(next.extra?.upstream_usage_query ?? null)
-    : false
+  const upstreamConnectionChanged =
+    supportsUpstreamUsageQuery(current) || supportsUpstreamUsageQuery(next)
+      ? current.type !== next.type ||
+        current.platform !== next.platform ||
+        current.proxy_id !== next.proxy_id ||
+        current.proxy?.updated_at !== next.proxy?.updated_at ||
+        current.credentials?.base_url !== next.credentials?.base_url ||
+        JSON.stringify(current.extra?.upstream_usage_query ?? null) !==
+          JSON.stringify(next.extra?.upstream_usage_query ?? null)
+      : false
   return (
     current.updated_at !== next.updated_at ||
     current.current_concurrency !== next.current_concurrency ||
@@ -1884,8 +2239,8 @@ const syncProviderRefs = (nextProvider: Provider) => {
 
 const mergeProvidersIncrementally = (nextRows: Provider[]) => {
   const currentRows = providers.value
-  const currentByID = new Map(currentRows.map(row => [row.id, row]))
-  const nextIDs = new Set(nextRows.map(row => row.id))
+  const currentByID = new Map(currentRows.map((row) => [row.id, row]))
+  const nextIDs = new Set(nextRows.map((row) => row.id))
   for (const currentRow of currentRows) {
     if (supportsUpstreamUsageQuery(currentRow) && !nextIDs.has(currentRow.id)) {
       // 自动刷新发现提供商已从列表消失时，立即删除对应浏览器快照。
@@ -1900,8 +2255,10 @@ const mergeProvidersIncrementally = (nextRows: Provider[]) => {
       return nextRow
     }
     if (shouldReplaceAutoRefreshRow(currentRow, nextRow)) {
-      if ((supportsUpstreamUsageQuery(currentRow) || supportsUpstreamUsageQuery(nextRow)) &&
-        upstreamUsageCacheKey(currentRow) !== upstreamUsageCacheKey(nextRow)) {
+      if (
+        (supportsUpstreamUsageQuery(currentRow) || supportsUpstreamUsageQuery(nextRow)) &&
+        upstreamUsageCacheKey(currentRow) !== upstreamUsageCacheKey(nextRow)
+      ) {
         invalidateUpstreamUsageCache(nextRow.id)
       }
       changed = true
@@ -1940,9 +2297,8 @@ const refreshProvidersIncrementally = async () => {
         search?: string
         sort_by?: string
         sort_order?: ProviderSortOrder
-
       },
-      { etag: autoRefreshETag.value }
+      { etag: autoRefreshETag.value },
     )
 
     if (result.etag) {
@@ -2042,7 +2398,7 @@ const { pause: pauseAutoRefresh, resume: resumeAutoRefresh } = useIntervalFn(
     if (inAutoRefreshSilentWindow()) {
       autoRefreshCountdown.value = Math.max(
         0,
-        Math.ceil((autoRefreshSilentUntil.value - Date.now()) / 1000)
+        Math.ceil((autoRefreshSilentUntil.value - Date.now()) / 1000),
       )
       return
     }
@@ -2056,16 +2412,16 @@ const { pause: pauseAutoRefresh, resume: resumeAutoRefresh } = useIntervalFn(
     autoRefreshCountdown.value -= 1
   },
   1000,
-  { immediate: false }
+  { immediate: false },
 )
 
 const GROK_QUOTA_SIGNAL_MAX_AGE_MS = 24 * 60 * 60 * 1000
 const GROK_QUOTA_SIGNAL_MAX_FUTURE_SKEW_MS = 5 * 60 * 1000
 
 function firstNonBlankString(...values: unknown[]): string | undefined {
-  return values.find((value): value is string => (
-    typeof value === 'string' && value.trim().length > 0
-  ))
+  return values.find(
+    (value): value is string => typeof value === 'string' && value.trim().length > 0,
+  )
 }
 
 function normalizeGrokPlanKey(value: unknown): string {
@@ -2157,7 +2513,7 @@ function getProviderPlanType(row: any): string | undefined {
       legacyQuota?.subscription_tier,
       extra.subscription_tier,
       row.credentials?.plan_type,
-      row.parent_plan_type
+      row.parent_plan_type,
     )
   }
   return firstNonBlankString(row.credentials?.plan_type, row.parent_plan_type)
@@ -2186,17 +2542,23 @@ function getAntigravityTierFromRow(row: any): string | null {
 function getAntigravityTierLabel(row: any): string | null {
   const tier = getAntigravityTierFromRow(row)
   switch (tier) {
-    case 'free-tier': return t('admin.providers.tier.free')
-    case 'g1-pro-tier': return t('admin.providers.tier.pro')
-    case 'g1-ultra-tier': return t('admin.providers.tier.ultra')
-    default: return null
+    case 'free-tier':
+      return t('admin.providers.tier.free')
+    case 'g1-pro-tier':
+      return t('admin.providers.tier.pro')
+    case 'g1-ultra-tier':
+      return t('admin.providers.tier.ultra')
+    default:
+      return null
   }
 }
 
 // 提供商显示邮箱:优先提供商自身(extra/credentials),影子提供商回退母提供商 parent_email。
 // 名称单元格的 v-if、标题和文本共用此回退结果。
 function providerDisplayEmail(row: any): string {
-  return row.extra?.email_address || row.extra?.email || row.credentials?.email || row.parent_email || ''
+  return (
+    row.extra?.email_address || row.extra?.email || row.credentials?.email || row.parent_email || ''
+  )
 }
 
 // API Key 提供商的站点外链由协议、主机和端口构成。
@@ -2209,10 +2571,14 @@ function providerHomepageUrl(row: Provider): string {
 function getAntigravityTierClass(row: any): string {
   const tier = getAntigravityTierFromRow(row)
   switch (tier) {
-    case 'free-tier': return 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-dark-200'
-    case 'g1-pro-tier': return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
-    case 'g1-ultra-tier': return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
-    default: return ''
+    case 'free-tier':
+      return 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-dark-200'
+    case 'g1-pro-tier':
+      return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
+    case 'g1-ultra-tier':
+      return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
+    default:
+      return ''
   }
 }
 
@@ -2226,7 +2592,7 @@ const allColumns = computed(() => {
     { key: 'capacity', label: t('admin.providers.columns.capacity'), sortable: false },
     { key: 'status', label: t('admin.providers.columns.status'), sortable: true },
     { key: 'schedulable', label: t('admin.providers.columns.schedulable'), sortable: true },
-    { key: 'today_stats', label: t('admin.providers.columns.todayStats'), sortable: false }
+    { key: 'today_stats', label: t('admin.providers.columns.todayStats'), sortable: false },
   ]
   c.push({ key: 'groups', label: t('admin.providers.columns.groups'), sortable: false })
   c.push({ key: 'usage', label: t('admin.providers.columns.usageWindows'), sortable: false })
@@ -2234,29 +2600,42 @@ const allColumns = computed(() => {
     { key: 'proxy', label: t('admin.providers.columns.proxy'), sortable: false },
     { key: 'priority', label: t('admin.providers.columns.priority'), sortable: true },
     { key: 'scheduler_score', label: t('admin.providers.columns.schedulerScore'), sortable: false },
-    { key: 'rate_multiplier', label: t('admin.providers.columns.billingRateMultiplier'), sortable: true },
+    {
+      key: 'rate_multiplier',
+      label: t('admin.providers.columns.billingRateMultiplier'),
+      sortable: true,
+    },
     { key: 'last_used_at', label: t('admin.providers.columns.lastUsed'), sortable: true },
     { key: 'created_at', label: t('admin.providers.columns.createdAt'), sortable: true },
     { key: 'expires_at', label: t('admin.providers.columns.expiresAt'), sortable: true },
     { key: 'notes', label: t('admin.providers.columns.notes'), sortable: false },
-    { key: 'actions', label: t('admin.providers.columns.actions'), sortable: false }
+    { key: 'actions', label: t('admin.providers.columns.actions'), sortable: false },
   )
   return c
 })
 
 // Columns that can be toggled (exclude select, name, and actions)
 const toggleableColumns = computed(() =>
-  allColumns.value.filter(col => col.key !== 'select' && col.key !== 'name' && col.key !== 'actions')
+  allColumns.value.filter(
+    (col) => col.key !== 'select' && col.key !== 'name' && col.key !== 'actions',
+  ),
 )
 
 // Filtered columns based on visibility
 const cols = computed(() =>
-  allColumns.value.filter(col =>
-    col.key === 'select' || col.key === 'name' || col.key === 'actions' || !hiddenColumns.has(col.key)
-  )
+  allColumns.value.filter(
+    (col) =>
+      col.key === 'select' ||
+      col.key === 'name' ||
+      col.key === 'actions' ||
+      !hiddenColumns.has(col.key),
+  ),
 )
 
-const handleEdit = (a: Provider) => { edAcc.value = a; showEdit.value = true }
+const handleEdit = (a: Provider) => {
+  edAcc.value = a
+  showEdit.value = true
+}
 const openMenu = async (a: Provider, e: MouseEvent) => {
   menu.acc = a
 
@@ -2274,10 +2653,10 @@ const openMenu = async (a: Provider, e: MouseEvent) => {
 
     if (viewportWidth < 768) {
       // 居中显示,水平位置
-      left = Math.max(padding, Math.min(
-        rect.left + rect.width / 2 - menuWidth / 2,
-        viewportWidth - menuWidth - padding
-      ))
+      left = Math.max(
+        padding,
+        Math.min(rect.left + rect.width / 2 - menuWidth / 2, viewportWidth - menuWidth - padding),
+      )
 
       // 优先显示在按钮下方
       top = rect.bottom + 4
@@ -2291,10 +2670,7 @@ const openMenu = async (a: Provider, e: MouseEvent) => {
         }
       }
     } else {
-      left = Math.max(padding, Math.min(
-        e.clientX - menuWidth,
-        viewportWidth - menuWidth - padding
-      ))
+      left = Math.max(padding, Math.min(e.clientX - menuWidth, viewportWidth - menuWidth - padding))
       top = e.clientY
       if (top + menuHeight > viewportHeight - padding) {
         top = viewportHeight - menuHeight - padding
@@ -2311,7 +2687,10 @@ const openMenu = async (a: Provider, e: MouseEvent) => {
   // 各提供商的菜单项数量不同，渲染后按实际高度校正，确保底部删除入口始终可达。
   const menuElement = document.querySelector<HTMLElement>('.action-menu-content')
   if (menu.show && menu.acc?.id === a.id && menu.pos && menuElement) {
-    menu.pos.top = Math.max(8, Math.min(menu.pos.top, window.innerHeight - menuElement.offsetHeight - 8))
+    menu.pos.top = Math.max(
+      8,
+      Math.min(menu.pos.top, window.innerHeight - menuElement.offsetHeight - 8),
+    )
   }
 }
 const toggleSelectAllVisible = (event: Event) => {
@@ -2320,18 +2699,23 @@ const toggleSelectAllVisible = (event: Event) => {
 }
 const handleBulkDelete = async () => {
   const providerIds = [...selIds.value]
-  if (!confirm(t('admin.providers.bulkActions.confirmDelete', { count: providerIds.length }))) return
+  if (!confirm(t('admin.providers.bulkActions.confirmDelete', { count: providerIds.length })))
+    return
   try {
     for (const providerID of providerIds) invalidateUpstreamUsageCache(providerID)
     const result = await adminAPI.providers.batchDelete(providerIds)
     if (result.failed > 0) {
-      appStore.showError(t('admin.providers.bulkActions.partialSuccess', {
-        success: result.success,
-        failed: result.failed
-      }))
+      appStore.showError(
+        t('admin.providers.bulkActions.partialSuccess', {
+          success: result.success,
+          failed: result.failed,
+        }),
+      )
       setSelectedIds(result.failed_ids?.length ? result.failed_ids : providerIds)
     } else {
-      appStore.showSuccess(t('admin.providers.bulkActions.deleteSuccess', { count: result.success }))
+      appStore.showSuccess(
+        t('admin.providers.bulkActions.deleteSuccess', { count: result.success }),
+      )
       clearSelection()
     }
     await reload()
@@ -2345,9 +2729,16 @@ const handleBulkResetStatus = async () => {
   try {
     const result = await adminAPI.providers.batchClearError(selIds.value)
     if (result.failed > 0) {
-      appStore.showError(t('admin.providers.bulkActions.partialSuccess', { success: result.success, failed: result.failed }))
+      appStore.showError(
+        t('admin.providers.bulkActions.partialSuccess', {
+          success: result.success,
+          failed: result.failed,
+        }),
+      )
     } else {
-      appStore.showSuccess(t('admin.providers.bulkActions.resetStatusSuccess', { count: result.success }))
+      appStore.showSuccess(
+        t('admin.providers.bulkActions.resetStatusSuccess', { count: result.success }),
+      )
       clearSelection()
     }
     reload()
@@ -2362,9 +2753,16 @@ const handleBulkRefreshToken = async () => {
     for (const providerID of selIds.value) invalidateUpstreamUsageCache(providerID)
     const result = await adminAPI.providers.batchRefresh(selIds.value)
     if (result.failed > 0) {
-      appStore.showError(t('admin.providers.bulkActions.partialSuccess', { success: result.success, failed: result.failed }))
+      appStore.showError(
+        t('admin.providers.bulkActions.partialSuccess', {
+          success: result.success,
+          failed: result.failed,
+        }),
+      )
     } else {
-      appStore.showSuccess(t('admin.providers.bulkActions.refreshTokenSuccess', { count: result.success }))
+      appStore.showSuccess(
+        t('admin.providers.bulkActions.refreshTokenSuccess', { count: result.success }),
+      )
       clearSelection()
     }
     reload()
@@ -2376,7 +2774,8 @@ const handleBulkRefreshToken = async () => {
 const canQueryProviderUsage = (provider: Provider) => {
   // 支持后端 /usage 主动查询的提供商可参加批量查询。
   return (
-    (provider.platform === 'anthropic' && (provider.type === 'oauth' || provider.type === 'setup-token')) ||
+    (provider.platform === 'anthropic' &&
+      (provider.type === 'oauth' || provider.type === 'setup-token')) ||
     (provider.platform === 'openai' && provider.type === 'oauth') ||
     (provider.platform === 'gemini' && provider.type !== 'apikey') ||
     (provider.platform === 'antigravity' && provider.type === 'oauth') ||
@@ -2390,17 +2789,17 @@ const handleBulkQueryUsage = async () => {
 
   bulkUsageLoading.value = true
   try {
-    const currentProvidersById = new Map(providers.value.map(provider => [provider.id, provider]))
+    const currentProvidersById = new Map(providers.value.map((provider) => [provider.id, provider]))
     // 跨页选择时，当前页外的提供商需要先拉取详情，保证批量查询作用于所有已选 ID。
     const selectedProviderResults = await Promise.allSettled(
-      providerIds.map(providerId => {
+      providerIds.map((providerId) => {
         const provider = currentProvidersById.get(providerId)
         return provider ? Promise.resolve(provider) : adminAPI.providers.getById(providerId)
-      })
+      }),
     )
     const selectedProviders = selectedProviderResults
       .filter((result): result is PromiseFulfilledResult<Provider> => result.status === 'fulfilled')
-      .map(result => result.value)
+      .map((result) => result.value)
     const metadataFailed = selectedProviderResults.length - selectedProviders.length
     const queryableProviders = selectedProviders.filter(canQueryProviderUsage)
     if (queryableProviders.length === 0) {
@@ -2409,17 +2808,21 @@ const handleBulkQueryUsage = async () => {
     }
 
     const results = await Promise.allSettled(
-      queryableProviders.map(provider =>
-        enqueueUsageRequest(provider, () => adminAPI.providers.getUsage(provider.id, 'active', true))
-      )
+      queryableProviders.map((provider) =>
+        enqueueUsageRequest(provider, () =>
+          adminAPI.providers.getUsage(provider.id, 'active', true),
+        ),
+      ),
     )
-    const success = results.filter(result => result.status === 'fulfilled').length
+    const success = results.filter((result) => result.status === 'fulfilled').length
     const failed = metadataFailed + results.length - success
     if (success > 0) {
       usageManualRefreshToken.value += 1
     }
     if (failed > 0) {
-      appStore.showError(t('admin.providers.bulkActions.queryUsagePartialSuccess', { success, failed }))
+      appStore.showError(
+        t('admin.providers.bulkActions.queryUsagePartialSuccess', { success, failed }),
+      )
       return
     }
     appStore.showSuccess(t('admin.providers.bulkActions.queryUsageSuccess', { count: success }))
@@ -2434,7 +2837,9 @@ const handleBulkQueryUsage = async () => {
 const updateSchedulableInList = (providerIds: number[], schedulable: boolean) => {
   if (providerIds.length === 0) return
   const idSet = new Set(providerIds)
-  providers.value = providers.value.map((provider) => (idSet.has(provider.id) ? { ...provider, schedulable } : provider))
+  providers.value = providers.value.map((provider) =>
+    idSet.has(provider.id) ? { ...provider, schedulable } : provider,
+  )
 }
 const normalizeBulkSchedulableResult = (
   result: {
@@ -2444,7 +2849,7 @@ const normalizeBulkSchedulableResult = (
     failed_ids?: number[]
     results?: Array<{ provider_id: number; success: boolean }>
   },
-  providerIds: number[]
+  providerIds: number[],
 ) => {
   const responseSuccessIds = Array.isArray(result.success_ids) ? result.success_ids : []
   const responseFailedIds = Array.isArray(result.failed_ids) ? result.failed_ids : []
@@ -2455,35 +2860,40 @@ const normalizeBulkSchedulableResult = (
       successCount: typeof result.success === 'number' ? result.success : responseSuccessIds.length,
       failedCount: typeof result.failed === 'number' ? result.failed : responseFailedIds.length,
       hasIds: true,
-      hasCounts: true
+      hasCounts: true,
     }
   }
 
   const results = Array.isArray(result.results) ? result.results : []
   if (results.length > 0) {
-    const successIds = results.filter(item => item.success).map(item => item.provider_id)
-    const failedIds = results.filter(item => !item.success).map(item => item.provider_id)
+    const successIds = results.filter((item) => item.success).map((item) => item.provider_id)
+    const failedIds = results.filter((item) => !item.success).map((item) => item.provider_id)
     return {
       successIds,
       failedIds,
       successCount: typeof result.success === 'number' ? result.success : successIds.length,
       failedCount: typeof result.failed === 'number' ? result.failed : failedIds.length,
       hasIds: true,
-      hasCounts: true
+      hasCounts: true,
     }
   }
 
   const hasExplicitCounts = typeof result.success === 'number' || typeof result.failed === 'number'
   const successCount = typeof result.success === 'number' ? result.success : 0
   const failedCount = typeof result.failed === 'number' ? result.failed : 0
-  if (hasExplicitCounts && failedCount === 0 && successCount === providerIds.length && providerIds.length > 0) {
+  if (
+    hasExplicitCounts &&
+    failedCount === 0 &&
+    successCount === providerIds.length &&
+    providerIds.length > 0
+  ) {
     return {
       successIds: providerIds,
       failedIds: [],
       successCount,
       failedCount,
       hasIds: true,
-      hasCounts: true
+      hasCounts: true,
     }
   }
 
@@ -2493,14 +2903,15 @@ const normalizeBulkSchedulableResult = (
     successCount,
     failedCount,
     hasIds: false,
-    hasCounts: hasExplicitCounts
+    hasCounts: hasExplicitCounts,
   }
 }
 const handleBulkToggleSchedulable = async (schedulable: boolean) => {
   const providerIds = [...selIds.value]
   try {
     const result = await adminAPI.providers.bulkUpdate(providerIds, { schedulable })
-    const { successIds, failedIds, successCount, failedCount, hasIds, hasCounts } = normalizeBulkSchedulableResult(result, providerIds)
+    const { successIds, failedIds, successCount, failedCount, hasIds, hasCounts } =
+      normalizeBulkSchedulableResult(result, providerIds)
     if (!hasIds && !hasCounts) {
       appStore.showError(t('admin.providers.bulkSchedulableResultUnknown'))
       setSelectedIds(providerIds)
@@ -2519,9 +2930,13 @@ const handleBulkToggleSchedulable = async (schedulable: boolean) => {
       appStore.showSuccess(message)
     }
     if (failedCount > 0) {
-      const message = hasCounts || hasIds
-        ? t('admin.providers.bulkSchedulablePartial', { success: successCount, failed: failedCount })
-        : t('admin.providers.bulkSchedulableResultUnknown')
+      const message =
+        hasCounts || hasIds
+          ? t('admin.providers.bulkSchedulablePartial', {
+              success: successCount,
+              failed: failedCount,
+            })
+          : t('admin.providers.bulkSchedulableResultUnknown')
       appStore.showError(message)
       setSelectedIds(failedIds.length > 0 ? failedIds : providerIds)
     } else {
@@ -2544,7 +2959,7 @@ const buildBulkEditFilterSnapshot = (): ProviderBulkEditFilterSnapshot => {
     search: typeof rawParams.search === 'string' ? rawParams.search : '',
     privacy_mode: typeof rawParams.privacy_mode === 'string' ? rawParams.privacy_mode : '',
     sort_by: typeof rawParams.sort_by === 'string' ? rawParams.sort_by : '',
-    sort_order: sortOrder
+    sort_order: sortOrder,
   }
 }
 
@@ -2557,7 +2972,7 @@ const handleSelectAllResults = async () => {
   try {
     const ids = await fetchAllProviderIds(
       (page, pageSize, requestFilters) => adminAPI.providers.list(page, pageSize, requestFilters),
-      filters
+      filters,
     )
     if (requestVersion !== selectionRequestVersion.value) return
 
@@ -2575,8 +2990,8 @@ const handleSelectAllResults = async () => {
 }
 
 const collectSelectionMetadata = (rows: Provider[]) => {
-  const selectedPlatforms = Array.from(new Set(rows.map(provider => provider.platform)))
-  const selectedTypes = Array.from(new Set(rows.map(provider => provider.type)))
+  const selectedPlatforms = Array.from(new Set(rows.map((provider) => provider.platform)))
+  const selectedTypes = Array.from(new Set(rows.map((provider) => provider.type)))
   return { selectedPlatforms, selectedTypes }
 }
 
@@ -2586,7 +3001,7 @@ const loadBulkEditFilterMetadata = async (filters: ProviderBulkEditFilterSnapsho
   while (true) {
     const response = await adminAPI.providers.list(page, BULK_EDIT_FILTER_METADATA_PAGE_SIZE, {
       ...filters,
-      lite: '1'
+      lite: '1',
     })
     const total = response.total
     rows.push(...response.items)
@@ -2594,7 +3009,7 @@ const loadBulkEditFilterMetadata = async (filters: ProviderBulkEditFilterSnapsho
     if (rows.length >= total || response.items.length === 0) {
       return {
         previewCount: total,
-        ...collectSelectionMetadata(rows)
+        ...collectSelectionMetadata(rows),
       }
     }
     page += 1
@@ -2606,7 +3021,7 @@ const openBulkEditSelected = () => {
     mode: 'selected',
     providerIds: [...selIds.value],
     selectedPlatforms: [...selPlatforms.value],
-    selectedTypes: [...selTypes.value]
+    selectedTypes: [...selTypes.value],
   }
   showBulkEdit.value = true
 }
@@ -2617,7 +3032,7 @@ const openBulkEditFiltered = async () => {
   bulkEditTarget.value = {
     mode: 'filtered',
     filters,
-    ...metadata
+    ...metadata,
   }
   showBulkEdit.value = true
 }
@@ -2648,7 +3063,7 @@ const buildProviderQueryFilters = () => ({
   privacy_mode: params.privacy_mode || '',
   search: params.search || '',
   sort_by: sortState.sort_by,
-  sort_order: sortState.sort_order
+  sort_order: sortState.sort_order,
 })
 const providerMatchesCurrentFilters = (provider: Provider) => {
   const filters = buildProviderQueryFilters()
@@ -2656,19 +3071,35 @@ const providerMatchesCurrentFilters = (provider: Provider) => {
   if (filters.type && provider.type !== filters.type) return false
   if (filters.status) {
     const now = Date.now()
-    const rateLimitResetAt = provider.rate_limit_reset_at ? new Date(provider.rate_limit_reset_at).getTime() : Number.NaN
+    const rateLimitResetAt = provider.rate_limit_reset_at
+      ? new Date(provider.rate_limit_reset_at).getTime()
+      : Number.NaN
     const isRateLimited = Number.isFinite(rateLimitResetAt) && rateLimitResetAt > now
-    const tempUnschedUntil = provider.temp_unschedulable_until ? new Date(provider.temp_unschedulable_until).getTime() : Number.NaN
+    const tempUnschedUntil = provider.temp_unschedulable_until
+      ? new Date(provider.temp_unschedulable_until).getTime()
+      : Number.NaN
     const isTempUnschedulable = Number.isFinite(tempUnschedUntil) && tempUnschedUntil > now
 
     if (filters.status === 'active') {
-      if (provider.status !== 'active' || isRateLimited || isTempUnschedulable || !provider.schedulable) return false
+      if (
+        provider.status !== 'active' ||
+        isRateLimited ||
+        isTempUnschedulable ||
+        !provider.schedulable
+      )
+        return false
     } else if (filters.status === 'rate_limited') {
       if (provider.status !== 'active' || !isRateLimited || isTempUnschedulable) return false
     } else if (filters.status === 'temp_unschedulable') {
       if (provider.status !== 'active' || !isTempUnschedulable || isRateLimited) return false
     } else if (filters.status === 'unschedulable') {
-      if (provider.status !== 'active' || provider.schedulable || isRateLimited || isTempUnschedulable) return false
+      if (
+        provider.status !== 'active' ||
+        provider.schedulable ||
+        isRateLimited ||
+        isTempUnschedulable
+      )
+        return false
     } else if (provider.status !== filters.status) {
       return false
     }
@@ -2681,7 +3112,8 @@ const providerMatchesCurrentFilters = (provider: Provider) => {
       return false
     }
   }
-  const privacyMode = typeof provider.extra?.privacy_mode === 'string' ? provider.extra.privacy_mode : ''
+  const privacyMode =
+    typeof provider.extra?.privacy_mode === 'string' ? provider.extra.privacy_mode : ''
   if (filters.privacy_mode) {
     if (filters.privacy_mode === PROVIDER_PRIVACY_MODE_UNSET_QUERY_VALUE) {
       if (privacyMode.trim() !== '') return false
@@ -2689,7 +3121,9 @@ const providerMatchesCurrentFilters = (provider: Provider) => {
       return false
     }
   }
-  const search = String(filters.search || '').trim().toLowerCase()
+  const search = String(filters.search || '')
+    .trim()
+    .toLowerCase()
   if (search && !provider.name.toLowerCase().includes(search)) return false
   return true
 }
@@ -2697,7 +3131,7 @@ const mergeRuntimeFields = (oldProvider: Provider, updatedProvider: Provider): P
   ...updatedProvider,
   current_concurrency: updatedProvider.current_concurrency ?? oldProvider.current_concurrency,
   current_window_cost: updatedProvider.current_window_cost ?? oldProvider.current_window_cost,
-  active_sessions: updatedProvider.active_sessions ?? oldProvider.active_sessions
+  active_sessions: updatedProvider.active_sessions ?? oldProvider.active_sessions,
 })
 
 const syncPaginationAfterLocalRemoval = () => {
@@ -2715,11 +3149,11 @@ const syncPaginationAfterLocalRemoval = () => {
 }
 
 const patchProviderInList = (updatedProvider: Provider) => {
-  const index = providers.value.findIndex(provider => provider.id === updatedProvider.id)
+  const index = providers.value.findIndex((provider) => provider.id === updatedProvider.id)
   if (index === -1) return
   const mergedProvider = mergeRuntimeFields(providers.value[index], updatedProvider)
   if (!providerMatchesCurrentFilters(mergedProvider)) {
-    providers.value = providers.value.filter(provider => provider.id !== mergedProvider.id)
+    providers.value = providers.value.filter((provider) => provider.id !== mergedProvider.id)
     syncPaginationAfterLocalRemoval()
     removeSelectedProviders([mergedProvider.id])
     if (menu.acc?.id === mergedProvider.id) {
@@ -2751,13 +3185,21 @@ const handleExportData = async () => {
   if (exportingData.value) return
   exportingData.value = true
   try {
-    const dataPayload = await providerExportStepUp.run(() => adminAPI.providers.exportData({
-      format: 'sub2api',
-      includeProxies: includeProxyOnExport.value,
-      ...(selIds.value.length > 0 ? { ids: selIds.value } : { filters: buildProviderQueryFilters() })
-    }))
+    const dataPayload = await providerExportStepUp.run(() =>
+      adminAPI.providers.exportData({
+        format: 'sub2api',
+        includeProxies: includeProxyOnExport.value,
+        ...(selIds.value.length > 0
+          ? { ids: selIds.value }
+          : { filters: buildProviderQueryFilters() }),
+      }),
+    )
     // 滚动升级期间，先前版本的节点会忽略 format 参数并返回 providers 文件。
-    if (!Array.isArray(dataPayload?.accounts) || !Array.isArray(dataPayload.proxies) || 'providers' in dataPayload) {
+    if (
+      !Array.isArray(dataPayload?.accounts) ||
+      !Array.isArray(dataPayload.proxies) ||
+      'providers' in dataPayload
+    ) {
       appStore.showError(t('admin.providers.dataExportUnexpectedFormat'))
       return
     }
@@ -2772,13 +3214,19 @@ const handleExportData = async () => {
     URL.revokeObjectURL(url)
     const warnings: string[] = []
     if (dataPayload.skipped_shadows) {
-      warnings.push(t('admin.providers.dataExportedSkippedShadows', { count: dataPayload.skipped_shadows }))
+      warnings.push(
+        t('admin.providers.dataExportedSkippedShadows', { count: dataPayload.skipped_shadows }),
+      )
     }
     // Sub2API 可以导出全部账号类型，部分版本的通用导入器接受其中四类。
-    const exportedTypes = new Set(dataPayload.accounts.map(account => account.type))
-    const unsupportedTypes = [...exportedTypes].filter(type => !['oauth', 'setup-token', 'apikey', 'upstream'].includes(type))
+    const exportedTypes = new Set(dataPayload.accounts.map((account) => account.type))
+    const unsupportedTypes = [...exportedTypes].filter(
+      (type) => !['oauth', 'setup-token', 'apikey', 'upstream'].includes(type),
+    )
     if (unsupportedTypes.length) {
-      warnings.push(t('admin.providers.dataExportedUnsupportedTypes', { types: unsupportedTypes.join(', ') }))
+      warnings.push(
+        t('admin.providers.dataExportedUnsupportedTypes', { types: unsupportedTypes.join(', ') }),
+      )
     }
     if (warnings.length) {
       appStore.showWarning(warnings.join(' '))
@@ -2792,7 +3240,7 @@ const handleExportData = async () => {
       appStore.showError(
         stepUpBlockReason(error) === 'STEP_UP_ADMIN_API_KEY_FORBIDDEN'
           ? t('stepUp.adminApiKeyForbidden')
-          : t('stepUp.notEnabled')
+          : t('stepUp.notEnabled'),
       )
     } else {
       appStore.showError(error?.message || t('admin.providers.dataExportFailed'))
@@ -2803,15 +3251,42 @@ const handleExportData = async () => {
   }
 }
 const providerExportStepUp = useStepUp()
-const closeTestModal = () => { showTest.value = false; testingAcc.value = null }
-const closeStatsModal = () => { showStats.value = false; statsAcc.value = null }
-const closeAdvancedSchedulerScoreModal = () => { showAdvancedSchedulerScore.value = false; advancedSchedulerScoreAcc.value = null }
-const closeInviteResetModal = () => { showInviteReset.value = false; inviteResetAcc.value = null }
-const closeReAuthModal = () => { showReAuth.value = false; reAuthAcc.value = null }
-const handleTest = (a: Provider) => { testingAcc.value = a; showTest.value = true }
-const handleViewStats = (a: Provider) => { statsAcc.value = a; showStats.value = true }
-const handleAdvancedSchedulerScore = (a: Provider) => { advancedSchedulerScoreAcc.value = a; showAdvancedSchedulerScore.value = true }
-const handleInviteReset = (a: Provider) => { inviteResetAcc.value = a; showInviteReset.value = true }
+const closeTestModal = () => {
+  showTest.value = false
+  testingAcc.value = null
+}
+const closeStatsModal = () => {
+  showStats.value = false
+  statsAcc.value = null
+}
+const closeAdvancedSchedulerScoreModal = () => {
+  showAdvancedSchedulerScore.value = false
+  advancedSchedulerScoreAcc.value = null
+}
+const closeInviteResetModal = () => {
+  showInviteReset.value = false
+  inviteResetAcc.value = null
+}
+const closeReAuthModal = () => {
+  showReAuth.value = false
+  reAuthAcc.value = null
+}
+const handleTest = (a: Provider) => {
+  testingAcc.value = a
+  showTest.value = true
+}
+const handleViewStats = (a: Provider) => {
+  statsAcc.value = a
+  showStats.value = true
+}
+const handleAdvancedSchedulerScore = (a: Provider) => {
+  advancedSchedulerScoreAcc.value = a
+  showAdvancedSchedulerScore.value = true
+}
+const handleInviteReset = (a: Provider) => {
+  inviteResetAcc.value = a
+  showInviteReset.value = true
+}
 // 邀请或重置完成后，刷新本次操作所在行的配额。
 function handleInviteResetUpdated(providerId: number) {
   enterAutoRefreshSilentWindow()
@@ -2828,8 +3303,15 @@ const handleSchedule = async (a: Provider) => {
     scheduleModelOptions.value = []
   }
 }
-const closeSchedulePanel = () => { showSchedulePanel.value = false; scheduleAcc.value = null; scheduleModelOptions.value = [] }
-const handleReAuth = (a: Provider) => { reAuthAcc.value = a; showReAuth.value = true }
+const closeSchedulePanel = () => {
+  showSchedulePanel.value = false
+  scheduleAcc.value = null
+  scheduleModelOptions.value = []
+}
+const handleReAuth = (a: Provider) => {
+  reAuthAcc.value = a
+  showReAuth.value = true
+}
 const duplicatingProviderIDs = new Set<number>()
 const handleDuplicateProvider = async (a: Provider) => {
   if (duplicatingProviderIDs.has(a.id)) return
@@ -2876,7 +3358,9 @@ const handleResetQuota = async (a: Provider) => {
     console.error('Failed to reset quota:', error)
   }
 }
-const privacyResultMessageKey = (provider: Provider): { type: 'success' | 'error'; key: string } => {
+const privacyResultMessageKey = (
+  provider: Provider,
+): { type: 'success' | 'error'; key: string } => {
   const mode = typeof provider.extra?.privacy_mode === 'string' ? provider.extra.privacy_mode : ''
   if (provider.platform === 'openai') {
     switch (mode) {
@@ -2937,10 +3421,15 @@ const confirmCreateSparkShadow = async () => {
     reload()
   } catch (error: any) {
     console.error('Failed to create spark shadow:', error)
-    appStore.showError(error?.response?.data?.message || t('admin.providers.createSparkShadowFailed'))
+    appStore.showError(
+      error?.response?.data?.message || t('admin.providers.createSparkShadowFailed'),
+    )
   }
 }
-const handleDelete = (a: Provider) => { deletingAcc.value = a; showDeleteDialog.value = true }
+const handleDelete = (a: Provider) => {
+  deletingAcc.value = a
+  showDeleteDialog.value = true
+}
 const confirmDelete = async () => {
   if (!deletingAcc.value) return
   const providerID = deletingAcc.value.id
@@ -2968,7 +3457,10 @@ const handleToggleSchedulable = async (a: Provider) => {
     togglingSchedulable.value = null
   }
 }
-const handleShowTempUnsched = (a: Provider) => { tempUnschedAcc.value = a; showTempUnsched.value = true }
+const handleShowTempUnsched = (a: Provider) => {
+  tempUnschedAcc.value = a
+  showTempUnsched.value = true
+}
 const handleTempUnschedReset = async (updated: Provider) => {
   showTempUnsched.value = false
   tempUnschedAcc.value = null
@@ -2985,9 +3477,9 @@ const formatExpiresAt = (value: number | null) => {
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
-      hour12: false
+      hour12: false,
     },
-    'sv-SE'
+    'sv-SE',
   )
 }
 const isExpired = (value: number | null) => {
@@ -3039,7 +3531,7 @@ onMounted(async () => {
   load()
   const [proxiesResult, groupsResult] = await Promise.allSettled([
     adminAPI.proxies.getAll(),
-    adminAPI.groups.getOptions({ includeInactive: true })
+    adminAPI.groups.getOptions({ includeInactive: true }),
   ])
   if (proxiesResult.status === 'fulfilled') {
     proxies.value = proxiesResult.value

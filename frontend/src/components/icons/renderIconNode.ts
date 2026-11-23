@@ -33,6 +33,6 @@ export const renderStaticIconNode: RenderIconNode = (tag, props, children) => {
   return h(
     tag,
     { ...attrs, ...artworkFocusAttrs },
-    typeof children === 'function' ? children() : children
+    typeof children === 'function' ? children() : children,
   )
 }

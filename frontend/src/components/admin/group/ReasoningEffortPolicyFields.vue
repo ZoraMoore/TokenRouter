@@ -2,7 +2,7 @@
   <div class="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
     <div>
       <label :for="`${idPrefix}-max-effort`" class="input-label">
-        {{ t("admin.groups.form.maxReasoningEffort") }}
+        {{ t('admin.groups.form.maxReasoningEffort') }}
       </label>
       <Select
         :id="`${idPrefix}-max-effort`"
@@ -14,12 +14,12 @@
         clearable
         @update:model-value="updateMaxEffort"
       />
-      <p class="input-hint">{{ t("admin.groups.form.maxReasoningEffortHint") }}</p>
+      <p class="input-hint">{{ t('admin.groups.form.maxReasoningEffortHint') }}</p>
     </div>
 
     <div>
       <label :for="`${idPrefix}-over-limit`" class="input-label">
-        {{ t("admin.groups.form.maxReasoningEffortOverLimit") }}
+        {{ t('admin.groups.form.maxReasoningEffortOverLimit') }}
       </label>
       <Select
         :id="`${idPrefix}-over-limit`"
@@ -30,7 +30,7 @@
         :disabled="!maxEffort"
         @update:model-value="updateOverLimit"
       />
-      <p class="input-hint">{{ t("admin.groups.form.maxReasoningEffortOverLimitHint") }}</p>
+      <p class="input-hint">{{ t('admin.groups.form.maxReasoningEffortOverLimitHint') }}</p>
     </div>
 
     <RuleListEditor
@@ -44,7 +44,9 @@
       :empty-text="t('admin.groups.form.reasoningEffortMappingsEmpty')"
       :remove-label="t('admin.groups.form.removeReasoningEffortMapping')"
       variant="card"
-      :item-label="(index) => t('admin.groups.form.reasoningEffortMappingIndex', { index: index + 1 })"
+      :item-label="
+        (index) => t('admin.groups.form.reasoningEffortMappingIndex', { index: index + 1 })
+      "
       @add="addGroup"
       @remove="(index) => removeGroup(mappings[index].id)"
     >
@@ -53,7 +55,7 @@
           <div class="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
             <div>
               <label :for="`${idPrefix}-${group.id}-match-type`" class="input-label">
-                {{ t("admin.groups.form.reasoningEffortMatchType") }}
+                {{ t('admin.groups.form.reasoningEffortMatchType') }}
               </label>
               <Select
                 :id="`${idPrefix}-${group.id}-match-type`"
@@ -77,7 +79,7 @@
 
             <div class="min-w-0">
               <label :for="`${idPrefix}-${group.id}-model`" class="input-label">
-                {{ t("admin.groups.form.reasoningEffortModel") }}
+                {{ t('admin.groups.form.reasoningEffortModel') }}
               </label>
               <input
                 :id="`${idPrefix}-${group.id}-model`"
@@ -115,9 +117,9 @@
               <div
                 class="hidden gap-2 pr-11 text-sm font-medium text-primary-900 md:grid md:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)] dark:text-dark-50"
               >
-                <span>{{ t("admin.groups.form.reasoningEffortFrom") }}</span>
+                <span>{{ t('admin.groups.form.reasoningEffortFrom') }}</span>
                 <span />
-                <span>{{ t("admin.groups.form.reasoningEffortTo") }}</span>
+                <span>{{ t('admin.groups.form.reasoningEffortTo') }}</span>
               </div>
             </template>
             <template #row="{ item: pair }">
@@ -145,7 +147,9 @@
                   </p>
                 </div>
 
-                <div class="hidden h-9 items-center justify-center text-gray-400 md:flex dark:text-dark-400">
+                <div
+                  class="hidden h-9 items-center justify-center text-gray-400 md:flex dark:text-dark-400"
+                >
                   <Icon name="arrowRight" size="sm" />
                 </div>
 
@@ -179,11 +183,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
-import Icon from "@/components/icons/Icon.vue";
-import Select from "@/components/common/Select.vue";
-import RuleListEditor from "@/components/common/RuleListEditor.vue";
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import Icon from '@/components/icons/Icon.vue'
+import Select from '@/components/common/Select.vue'
+import RuleListEditor from '@/components/common/RuleListEditor.vue'
 import {
   createReasoningEffortMappingPair,
   createReasoningEffortMappingRow,
@@ -196,101 +200,91 @@ import {
   validateReasoningEffortMappings,
   type ReasoningEffortMappingErrorCode,
   type ReasoningEffortMappingRow,
-} from "@/views/admin/groupsReasoningEffort";
+} from '@/views/admin/groupsReasoningEffort'
 
 const props = defineProps<{
-  idPrefix: string;
-  maxEffort: string;
-  overLimit: string;
-  mappings: ReasoningEffortMappingRow[];
-}>();
+  idPrefix: string
+  maxEffort: string
+  overLimit: string
+  mappings: ReasoningEffortMappingRow[]
+}>()
 
 const emit = defineEmits<{
-  (event: "update:maxEffort", value: string): void;
-  (event: "update:overLimit", value: string): void;
-  (event: "update:mappings", value: ReasoningEffortMappingRow[]): void;
-}>();
+  (event: 'update:maxEffort', value: string): void
+  (event: 'update:overLimit', value: string): void
+  (event: 'update:mappings', value: ReasoningEffortMappingRow[]): void
+}>()
 
-const { t } = useI18n();
-const showValidation = ref(false);
-const reasoningEffortOptions = computed(() =>
-  reasoningEffortOptionsForPlatform(),
-);
-const reasoningEffortMappingOptions = computed(() =>
-  reasoningEffortMappingOptionsForPlatform(),
-);
+const { t } = useI18n()
+const showValidation = ref(false)
+const reasoningEffortOptions = computed(() => reasoningEffortOptionsForPlatform())
+const reasoningEffortMappingOptions = computed(() => reasoningEffortMappingOptionsForPlatform())
 const overLimitOptions = computed(() => [
   {
     value: reasoningEffortOverLimitDowngrade,
-    label: t("admin.groups.form.maxReasoningEffortOverLimitDowngrade"),
+    label: t('admin.groups.form.maxReasoningEffortOverLimitDowngrade'),
   },
   {
     value: reasoningEffortOverLimitDeny,
-    label: t("admin.groups.form.maxReasoningEffortOverLimitDeny"),
+    label: t('admin.groups.form.maxReasoningEffortOverLimitDeny'),
   },
-]);
+])
 const matchTypeOptions = computed(() => [
   {
-    value: "exact",
-    label: t("admin.groups.form.reasoningEffortMatchExact"),
+    value: 'exact',
+    label: t('admin.groups.form.reasoningEffortMatchExact'),
   },
   {
-    value: "prefix",
-    label: t("admin.groups.form.reasoningEffortMatchPrefix"),
+    value: 'prefix',
+    label: t('admin.groups.form.reasoningEffortMatchPrefix'),
   },
   {
-    value: "suffix",
-    label: t("admin.groups.form.reasoningEffortMatchSuffix"),
+    value: 'suffix',
+    label: t('admin.groups.form.reasoningEffortMatchSuffix'),
   },
-]);
-const validationErrors = computed(() =>
-  validateReasoningEffortMappings(props.mappings),
-);
+])
+const validationErrors = computed(() => validateReasoningEffortMappings(props.mappings))
 
 const asString = (value: string | number | boolean | null): string =>
-  value == null ? "" : String(value);
+  value == null ? '' : String(value)
 
-const groupErrors = (id: string) => validationErrors.value[id] ?? {};
-const pairErrors = (id: string) => validationErrors.value[id] ?? {};
+const groupErrors = (id: string) => validationErrors.value[id] ?? {}
+const pairErrors = (id: string) => validationErrors.value[id] ?? {}
 
 const updateMaxEffort = (value: string | number | boolean | null) => {
-  emit("update:maxEffort", asString(value));
-};
+  emit('update:maxEffort', asString(value))
+}
 
 const updateOverLimit = (value: string | number | boolean | null) => {
-  emit("update:overLimit", normalizeReasoningEffortOverLimit(asString(value)));
-};
+  emit('update:overLimit', normalizeReasoningEffortOverLimit(asString(value)))
+}
 
 const updateGroup = (
   id: string,
-  field: "match_type" | "model",
+  field: 'match_type' | 'model',
   value: string | number | boolean | null,
 ) => {
   const nextValue =
-    field === "match_type"
-      ? normalizeReasoningEffortMatchType(asString(value))
-      : asString(value);
+    field === 'match_type' ? normalizeReasoningEffortMatchType(asString(value)) : asString(value)
   emit(
-    "update:mappings",
-    props.mappings.map((group) =>
-      group.id === id ? { ...group, [field]: nextValue } : group,
-    ),
-  );
-};
+    'update:mappings',
+    props.mappings.map((group) => (group.id === id ? { ...group, [field]: nextValue } : group)),
+  )
+}
 
 const onModelInput = (id: string, event: Event) => {
-  const target = event.target as HTMLInputElement | null;
-  updateGroup(id, "model", target?.value ?? "");
-};
+  const target = event.target as HTMLInputElement | null
+  updateGroup(id, 'model', target?.value ?? '')
+}
 
 const updatePair = (
   groupId: string,
   pairId: string,
-  field: "from" | "to",
+  field: 'from' | 'to',
   value: string | number | boolean | null,
 ) => {
   emit(
-    "update:mappings",
+    'update:mappings',
     props.mappings.map((group) =>
       group.id === groupId
         ? {
@@ -301,57 +295,53 @@ const updatePair = (
           }
         : group,
     ),
-  );
-};
+  )
+}
 
 const addGroup = () => {
-  emit("update:mappings", [
-    ...props.mappings,
-    createReasoningEffortMappingRow(),
-  ]);
-};
+  emit('update:mappings', [...props.mappings, createReasoningEffortMappingRow()])
+}
 
 const removeGroup = (id: string) => {
   emit(
-    "update:mappings",
+    'update:mappings',
     props.mappings.filter((group) => group.id !== id),
-  );
-};
+  )
+}
 
 const addPair = (groupId: string) => {
   emit(
-    "update:mappings",
+    'update:mappings',
     props.mappings.map((group) =>
       group.id === groupId
         ? { ...group, pairs: [...group.pairs, createReasoningEffortMappingPair()] }
         : group,
     ),
-  );
-};
+  )
+}
 
 const removePair = (groupId: string, pairId: string) => {
   emit(
-    "update:mappings",
+    'update:mappings',
     props.mappings.flatMap((group) => {
-      if (group.id !== groupId) return [group];
-      const pairs = group.pairs.filter((pair) => pair.id !== pairId);
-      return pairs.length > 0 ? [{ ...group, pairs }] : [];
+      if (group.id !== groupId) return [group]
+      const pairs = group.pairs.filter((pair) => pair.id !== pairId)
+      return pairs.length > 0 ? [{ ...group, pairs }] : []
     }),
-  );
-};
+  )
+}
 
-const mappingErrorText = (
-  code: ReasoningEffortMappingErrorCode | undefined,
-): string => (code ? t(`admin.groups.form.${code}`) : "");
+const mappingErrorText = (code: ReasoningEffortMappingErrorCode | undefined): string =>
+  code ? t(`admin.groups.form.${code}`) : ''
 
 const validate = (): boolean => {
-  showValidation.value = true;
-  return Object.keys(validationErrors.value).length === 0;
-};
+  showValidation.value = true
+  return Object.keys(validationErrors.value).length === 0
+}
 
 const resetValidation = () => {
-  showValidation.value = false;
-};
+  showValidation.value = false
+}
 
-defineExpose({ validate, resetValidation });
+defineExpose({ validate, resetValidation })
 </script>

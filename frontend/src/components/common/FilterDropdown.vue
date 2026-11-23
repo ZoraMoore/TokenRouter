@@ -29,10 +29,14 @@
         <div class="filter-panel-header">
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <span class="text-sm font-semibold text-gray-900 dark:text-dark-50">{{ t('common.filter') }}</span>
+              <span class="text-sm font-semibold text-gray-900 dark:text-dark-50">{{
+                t('common.filter')
+              }}</span>
               <span v-if="activeCount" class="filter-panel-count">{{ activeCount }}</span>
             </div>
-            <p v-if="description" class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">{{ description }}</p>
+            <p v-if="description" class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">{{
+              description
+            }}</p>
           </div>
           <button
             type="button"
@@ -47,8 +51,14 @@
         </div>
         <div v-if="chips.length" class="filter-panel-chips" data-testid="filter-chips">
           <span v-for="(chip, index) in chips" :key="`${chip.label}-${index}`" class="filter-chip">
-            <span v-if="chip.label" class="shrink-0 text-gray-500 dark:text-dark-400">{{ chip.label }}</span>
-            <span class="min-w-0 truncate font-medium text-gray-900 dark:text-dark-50" :title="chip.text">{{ chip.text }}</span>
+            <span v-if="chip.label" class="shrink-0 text-gray-500 dark:text-dark-400">{{
+              chip.label
+            }}</span>
+            <span
+              class="min-w-0 truncate font-medium text-gray-900 dark:text-dark-50"
+              :title="chip.text"
+              >{{ chip.text }}</span
+            >
             <button
               type="button"
               class="filter-chip-remove"
@@ -68,7 +78,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, ref, shallowReactive, type ComputedRef } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  shallowReactive,
+  type ComputedRef,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import MotionTransition from '@/components/common/MotionTransition.vue'
@@ -77,20 +95,23 @@ import { FILTER_PANEL_KEY, type FilterChip } from './filterPanel'
 
 type FilterColumns = 1 | 2 | 3
 
-const props = withDefaults(defineProps<{
-  activeCount: number
-  // columns 决定面板宽度和栅格列数，条件越多列数越多。
-  columns?: FilterColumns
-  description?: string
-  // keepMounted 让面板收起后保留 DOM，适合内部有输入状态或测试需要直接访问字段的场景。
-  keepMounted?: boolean
-  triggerClass?: string
-}>(), {
-  columns: 1,
-  description: '',
-  keepMounted: false,
-  triggerClass: 'btn btn-secondary btn-icon',
-})
+const props = withDefaults(
+  defineProps<{
+    activeCount: number
+    // columns 决定面板宽度和栅格列数，条件越多列数越多。
+    columns?: FilterColumns
+    description?: string
+    // keepMounted 让面板收起后保留 DOM，适合内部有输入状态或测试需要直接访问字段的场景。
+    keepMounted?: boolean
+    triggerClass?: string
+  }>(),
+  {
+    columns: 1,
+    description: '',
+    keepMounted: false,
+    triggerClass: 'btn btn-secondary btn-icon',
+  },
+)
 const emit = defineEmits<{ (event: 'reset'): void }>()
 const { t } = useI18n()
 
@@ -115,13 +136,15 @@ provide(FILTER_PANEL_KEY, {
     return () => registeredChips.delete(chip)
   },
 })
-const chips = computed(() => Array.from(registeredChips)
-  .map((chip) => chip.value)
-  .filter((chip): chip is FilterChip => chip !== null)
-  .sort((a, b) => {
-    if (!a.el || !b.el) return 0
-    return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
-  }))
+const chips = computed(() =>
+  Array.from(registeredChips)
+    .map((chip) => chip.value)
+    .filter((chip): chip is FilterChip => chip !== null)
+    .sort((a, b) => {
+      if (!a.el || !b.el) return 0
+      return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+    }),
+)
 
 // 面板默认左缘对齐触发器，右侧放不下时向左平移，水平夹取规则复用公共浮层定位。
 function updatePosition() {
@@ -174,7 +197,11 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
 })
 
-defineExpose({ close: () => { open.value = false } })
+defineExpose({
+  close: () => {
+    open.value = false
+  },
+})
 </script>
 
 <style scoped>

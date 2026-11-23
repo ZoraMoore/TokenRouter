@@ -34,7 +34,7 @@ export function storeAffiliateCode(value?: unknown, now = Date.now()): void {
     // aff 参数来自邀请链接，短期保存在本地便于注册页和 OAuth 跳转共享。
     const payload: StoredAffiliateCode = {
       code,
-      expiresAt: now + AFFILIATE_CODE_TTL_MS
+      expiresAt: now + AFFILIATE_CODE_TTL_MS,
     }
     window.localStorage.setItem(AFFILIATE_CODE_KEY, JSON.stringify(payload))
   } catch {

@@ -31,9 +31,8 @@ export function useNavigationLoading() {
     navigationStartTime = null
   }
 
-  const getNavigationDuration = (): number | null => (
+  const getNavigationDuration = (): number | null =>
     navigationStartTime === null ? null : Date.now() - navigationStartTime
-  )
 
   return {
     isLoading: computed(() => phase.value !== 'idle'),
@@ -44,7 +43,7 @@ export function useNavigationLoading() {
     finishNavigation,
     cancelNavigation: endNavigation,
     resetState,
-    getNavigationDuration
+    getNavigationDuration,
   }
 }
 

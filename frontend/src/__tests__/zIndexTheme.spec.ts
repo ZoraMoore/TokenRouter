@@ -10,7 +10,7 @@ import { Z_INDEX } from '../constants/overlay'
 // constants/overlay.ts 的 Z_INDEX 供 JS 内联使用。测试检查三处取值一致。
 const styleCss = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), '../style.css'),
-  'utf8'
+  'utf8',
 )
 
 // token 名 ↔ 三轨命名的映射(zIndex 工具类 key / CSS 变量 / Z_INDEX 常量)
@@ -30,7 +30,7 @@ const TIERS = [
   ['action-menu', '--z-action-menu', 'ACTION_MENU', 9999],
   ['teleport-tooltip', '--z-teleport-tooltip', 'TELEPORT_TOOLTIP', 9999],
   ['help-tooltip', '--z-help-tooltip', 'HELP_TOOLTIP', 99999],
-  ['teleport-dropdown', '--z-teleport-dropdown', 'TELEPORT_DROPDOWN', 100000020]
+  ['teleport-dropdown', '--z-teleport-dropdown', 'TELEPORT_DROPDOWN', 100000020],
 ] as const
 
 describe('浮层层级 token', () => {

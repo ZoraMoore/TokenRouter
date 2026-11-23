@@ -161,10 +161,16 @@ export const teamAPI = {
   async removeMember(userID: number): Promise<void> {
     await apiClient.delete(`/team/members/${userID}`)
   },
-  async updateLimits(userID: number, limits: { daily_limit_usd: number; weekly_limit_usd: number; monthly_limit_usd: number }): Promise<void> {
+  async updateLimits(
+    userID: number,
+    limits: { daily_limit_usd: number; weekly_limit_usd: number; monthly_limit_usd: number },
+  ): Promise<void> {
     await apiClient.patch(`/team/members/${userID}/limits`, limits)
   },
-  async resetUsage(userID: number, periods: { daily: boolean; weekly: boolean; monthly: boolean }): Promise<void> {
+  async resetUsage(
+    userID: number,
+    periods: { daily: boolean; weekly: boolean; monthly: boolean },
+  ): Promise<void> {
     await apiClient.post(`/team/members/${userID}/usage/reset`, periods)
   },
   async invitations(): Promise<TeamInvitation[]> {
@@ -176,11 +182,19 @@ export const teamAPI = {
     return data
   },
   async previewInvitation(token: string): Promise<TeamInvitationPreview> {
-    const { data } = await apiClient.post<TeamInvitationPreview>('/team/invitations/preview', { token })
+    const { data } = await apiClient.post<TeamInvitationPreview>('/team/invitations/preview', {
+      token,
+    })
     return data
   },
-  async resolveInvitation(token: string, resolution: 'accepted' | 'declined'): Promise<TeamContext | null> {
-    const { data } = await apiClient.post<TeamContext | null>('/team/invitations/resolve', { token, resolution })
+  async resolveInvitation(
+    token: string,
+    resolution: 'accepted' | 'declined',
+  ): Promise<TeamContext | null> {
+    const { data } = await apiClient.post<TeamContext | null>('/team/invitations/resolve', {
+      token,
+      resolution,
+    })
     return data
   },
   async reissueInvitation(id: number): Promise<TeamInvitation> {
@@ -193,16 +207,26 @@ export const teamAPI = {
   async startTransfer(targetUserID: number): Promise<void> {
     await apiClient.post('/team/ownership-transfer', { target_user_id: targetUserID })
   },
-  async resolveTransfer(token: string, resolution: 'accepted' | 'declined'): Promise<TeamContext | null> {
-    const { data } = await apiClient.post<TeamContext | null>('/team/ownership-transfer/resolve', { token, resolution })
+  async resolveTransfer(
+    token: string,
+    resolution: 'accepted' | 'declined',
+  ): Promise<TeamContext | null> {
+    const { data } = await apiClient.post<TeamContext | null>('/team/ownership-transfer/resolve', {
+      token,
+      resolution,
+    })
     return data
   },
   async usage(query: TeamUsageQuery = {}): Promise<TeamUsageSummary> {
     const { data } = await apiClient.get<TeamUsageSummary>('/team/usage', { params: query })
     return data
   },
-  async memberUsage(query: Pick<TeamUsageQuery, 'from' | 'to'> = {}): Promise<TeamMemberUsageSeries[]> {
-    const { data } = await apiClient.get<TeamMemberUsageSeries[]>('/team/usage/members', { params: query })
+  async memberUsage(
+    query: Pick<TeamUsageQuery, 'from' | 'to'> = {},
+  ): Promise<TeamMemberUsageSeries[]> {
+    const { data } = await apiClient.get<TeamMemberUsageSeries[]>('/team/usage/members', {
+      params: query,
+    })
     return data
   },
   async usageLogs(query: TeamUsageQuery = {}): Promise<TeamUsagePage> {
@@ -221,7 +245,7 @@ export const teamAPI = {
   },
   async deleteKey(id: number): Promise<void> {
     await apiClient.delete(`/team/keys/${id}`)
-  }
+  },
 }
 
 export default teamAPI

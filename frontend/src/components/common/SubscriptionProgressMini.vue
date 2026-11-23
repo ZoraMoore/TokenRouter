@@ -76,11 +76,14 @@ import SubscriptionUsageList from '@/components/common/SubscriptionUsageList.vue
 import { useSubscriptionUsage } from '@/composables/useSubscriptionUsage'
 import { useSubscriptionStore } from '@/stores'
 
-const props = withDefaults(defineProps<{
-  variant?: 'default' | 'status'
-}>(), {
-  variant: 'default'
-})
+const props = withDefaults(
+  defineProps<{
+    variant?: 'default' | 'status'
+  }>(),
+  {
+    variant: 'default',
+  },
+)
 
 const { t } = useI18n()
 const subscriptionStore = useSubscriptionStore()
@@ -104,7 +107,7 @@ const triggerClass = computed(() => {
 const displayDots = computed(() =>
   sortByUsage(activeSubscriptions.value)
     .slice(0, 3)
-    .map((subscription) => getProgressDotClass(subscription))
+    .map((subscription) => getProgressDotClass(subscription)),
 )
 const statusDotClass = computed(() => displayDots.value[0] ?? '')
 
@@ -136,7 +139,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-
 /* 手机端弹层在视口内居中，并在两侧留边。 */
 @media (max-width: 639px) {
   .subscription-progress-popover {

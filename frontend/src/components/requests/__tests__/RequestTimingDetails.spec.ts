@@ -12,7 +12,14 @@ describe('request timing grid', () => {
   // A failed admission keeps its durations, shows zero waits and labels the slot row.
   it('marks a failed admission at the slot row and keeps measured zero', () => {
     const wrapper = mount(RequestTimingDetails, {
-      props: { timing: { timing_admitted: 0, timing_stream: 1, user_slot_wait_ms: 0, request_body_read_ms: 3 } },
+      props: {
+        timing: {
+          timing_admitted: 0,
+          timing_stream: 1,
+          user_slot_wait_ms: 0,
+          request_body_read_ms: 3,
+        },
+      },
     })
     expect(wrapper.text()).toContain('requests.timing.untilEnd')
     expect(wrapper.text()).not.toContain('requests.timing.beforeSlot')
@@ -37,7 +44,10 @@ describe('request timing grid', () => {
   // The record's own sync flag removes stream-only rows even when an offset leaked in.
   it('hides stream-only stages for synchronous requests', () => {
     const wrapper = mount(RequestTimingDetails, {
-      props: { timing: { timing_stream: 0, first_visible_output_ms: 1200, upstream_wrote_request_ms: 40 }, stream: true },
+      props: {
+        timing: { timing_stream: 0, first_visible_output_ms: 1200, upstream_wrote_request_ms: 40 },
+        stream: true,
+      },
     })
     expect(wrapper.text()).not.toContain('requests.timingNames.first_visible_output_ms')
     expect(wrapper.text()).not.toContain('1.20s')
@@ -48,7 +58,16 @@ describe('request timing grid', () => {
   // The heading total repeats the slot offset so readers can see the four parts add up to it.
   it('titles the durations with their total before the slot row', () => {
     const wrapper = mount(RequestTimingDetails, {
-      props: { timing: { timing_admitted: 1, request_body_read_ms: 12, preprocess_ms: 4, user_slot_wait_ms: 0, provider_slot_wait_ms: 104, provider_slot_acquired_ms: 120 } },
+      props: {
+        timing: {
+          timing_admitted: 1,
+          request_body_read_ms: 12,
+          preprocess_ms: 4,
+          user_slot_wait_ms: 0,
+          provider_slot_wait_ms: 104,
+          provider_slot_acquired_ms: 120,
+        },
+      },
     })
     expect(wrapper.text()).toContain('requests.timing.beforeSlot')
     expect(wrapper.text()).toContain('requests.timing.totalIsSlot')

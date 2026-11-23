@@ -6,7 +6,7 @@ import type { IconDefinition } from '../types'
 const DEFAULT_TRANSITION: Transition = {
   type: 'spring',
   stiffness: 250,
-  damping: 25
+  damping: 25,
 }
 
 const icon: IconDefinition = {
@@ -24,10 +24,10 @@ const icon: IconDefinition = {
           transition: DEFAULT_TRANSITION,
           variants: {
             normal: { translateY: '0%' },
-            animate: { translateY: '2px' }
-          }
+            animate: { translateY: '2px' },
+          },
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -38,12 +38,12 @@ const icon: IconDefinition = {
           transition: DEFAULT_TRANSITION,
           variants: {
             normal: { translateY: '0%' },
-            animate: { translateY: '-2px' }
-          }
+            animate: { translateY: '-2px' },
+          },
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

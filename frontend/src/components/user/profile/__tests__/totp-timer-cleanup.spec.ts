@@ -10,20 +10,20 @@ const mocks = vi.hoisted(() => ({
   sendVerifyCode: vi.fn(),
   initiateSetup: vi.fn(),
   enable: vi.fn(),
-  disable: vi.fn()
+  disable: vi.fn(),
 }))
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => key
-  })
+    t: (key: string) => key,
+  }),
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showSuccess: mocks.showSuccess,
-    showError: mocks.showError
-  })
+    showError: mocks.showError,
+  }),
 }))
 
 vi.mock('@/api', () => ({
@@ -32,13 +32,13 @@ vi.mock('@/api', () => ({
     sendVerifyCode: mocks.sendVerifyCode,
     initiateSetup: mocks.initiateSetup,
     enable: mocks.enable,
-    disable: mocks.disable
-  }
+    disable: mocks.disable,
+  },
 }))
 
 // 本组只验证认证流程的倒计时，图标的帧调度由图标交互测试覆盖。
 vi.mock('@/components/icons/Icon.vue', () => ({
-  default: { template: '<svg aria-hidden="true" />' }
+  default: { template: '<svg aria-hidden="true" />' },
 }))
 
 const flushPromises = async () => {
@@ -66,12 +66,14 @@ describe('TOTP 弹窗定时器清理', () => {
     mocks.initiateSetup.mockResolvedValue({
       qr_code_url: 'otpauth://totp/TokenRouter:test?secret=ABC123',
       secret: 'ABC123',
-      setup_token: 'setup-token'
+      setup_token: 'setup-token',
     })
     mocks.enable.mockResolvedValue({ success: true })
     mocks.disable.mockResolvedValue({ success: true })
 
-    setIntervalSpy = vi.spyOn(window, 'setInterval').mockImplementation(((handler: TimerHandler) => {
+    setIntervalSpy = vi.spyOn(window, 'setInterval').mockImplementation(((
+      handler: TimerHandler,
+    ) => {
       void handler
       intervalSeed += 1
       return intervalSeed as unknown as number
@@ -99,7 +101,7 @@ describe('TOTP 弹窗定时器清理', () => {
     // 弹窗进入动画也可能使用浏览器帧计时，仅核对业务倒计时的生命周期。
     const cooldownCalls = setIntervalSpy.mock.calls
       .map((call, index) => ({ delay: call[1], id: setIntervalSpy.mock.results[index]?.value }))
-      .filter(call => call.delay === 1000)
+      .filter((call) => call.delay === 1000)
     expect(cooldownCalls).toHaveLength(1)
     const timerId = cooldownCalls[0].id
 
@@ -123,7 +125,7 @@ describe('TOTP 弹窗定时器清理', () => {
     // 弹窗进入动画也可能使用浏览器帧计时，仅核对业务倒计时的生命周期。
     const cooldownCalls = setIntervalSpy.mock.calls
       .map((call, index) => ({ delay: call[1], id: setIntervalSpy.mock.results[index]?.value }))
-      .filter(call => call.delay === 1000)
+      .filter((call) => call.delay === 1000)
     expect(cooldownCalls).toHaveLength(1)
     const timerId = cooldownCalls[0].id
 
@@ -135,7 +137,7 @@ describe('TOTP 弹窗定时器清理', () => {
   it('TotpSetupModal 失败时改用 toast 并不渲染内联错误', async () => {
     mocks.getVerificationMethod.mockResolvedValue({ method: 'password' })
     mocks.initiateSetup.mockRejectedValue({
-      response: { data: { message: 'setup failed' } }
+      response: { data: { message: 'setup failed' } },
     })
 
     const wrapper = mount(TotpSetupModal)
@@ -181,7 +183,7 @@ describe('TOTP 弹窗定时器清理', () => {
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
-    expect(visibleInputs.map(input => (input.element as HTMLInputElement).value)).toEqual([
+    expect(visibleInputs.map((input) => (input.element as HTMLInputElement).value)).toEqual([
       '8',
       '6',
       '4',
@@ -191,14 +193,14 @@ describe('TOTP 弹窗定时器清理', () => {
     ])
     expect(mocks.enable).toHaveBeenCalledWith({
       totp_code: '864209',
-      setup_token: 'setup-token'
+      setup_token: 'setup-token',
     })
   })
 
   it('TotpDisableDialog 失败时改用 toast 并不渲染内联错误', async () => {
     mocks.getVerificationMethod.mockResolvedValue({ method: 'password' })
     mocks.disable.mockRejectedValue({
-      response: { data: { message: 'disable failed' } }
+      response: { data: { message: 'disable failed' } },
     })
 
     const wrapper = mount(TotpDisableDialog)

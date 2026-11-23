@@ -2,17 +2,11 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div
-          class="flex flex-col justify-between gap-2 lg:flex-row lg:items-start"
-        >
+        <div class="flex flex-col justify-between gap-2 lg:flex-row lg:items-start">
           <!-- 左侧：模糊搜索和筛选项，可自动换行。 -->
           <div class="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
             <div class="input-icon-wrap min-w-0 flex-1 sm:flex-none sm:w-64">
-              <Icon
-                name="search"
-                size="md"
-                class="input-icon text-gray-400 dark:text-gray-500"
-              />
+              <Icon name="search" size="md" class="input-icon text-gray-400 dark:text-gray-500" />
               <input
                 v-model="searchQuery"
                 type="text"
@@ -23,26 +17,25 @@
             </div>
             <FilterDropdown :active-count="activeFilterCount" @reset="resetGroupFilters">
               <FilterField :label="t('admin.groups.columns.status')">
-                <Select v-model="filters.status" :options="statusOptions" :placeholder="t('admin.groups.allStatus')" @change="loadGroups" />
+                <Select
+                  v-model="filters.status"
+                  :options="statusOptions"
+                  :placeholder="t('admin.groups.allStatus')"
+                  @change="loadGroups"
+                />
               </FilterField>
             </FilterDropdown>
           </div>
 
           <!-- 右侧：刷新、排序和创建等操作。 -->
-          <div
-            class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-2 lg:w-auto"
-          >
+          <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-2 lg:w-auto">
             <button
               @click="loadGroups"
               :disabled="loading"
               class="btn btn-secondary shrink-0 btn-icon"
               :title="t('common.refresh')"
             >
-              <Icon
-                name="refresh"
-                size="sm"
-                :class="loading ? 'animate-spin' : ''"
-              />
+              <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
             </button>
             <div class="relative" ref="columnDropdownRef">
               <button
@@ -51,11 +44,12 @@
                 :title="t('admin.groups.columnSettings')"
               >
                 <Icon name="grid" size="sm" />
-                <span class="hidden">{{ t("admin.groups.columnSettings") }}</span>
+                <span class="hidden">{{ t('admin.groups.columnSettings') }}</span>
               </button>
               <MotionTransition name="dropdown-fade">
                 <div
-                  v-if="showColumnDropdown" :inert="!(showColumnDropdown) || undefined"
+                  v-if="showColumnDropdown"
+                  :inert="!showColumnDropdown || undefined"
                   class="dropdown right-0 top-full z-50 mt-1 max-h-menu w-48 overflow-y-auto"
                 >
                   <button
@@ -90,7 +84,7 @@
               data-tour="groups-create-btn"
             >
               <Icon name="plus" size="sm" class="mr-2" />
-              {{ t("admin.groups.createGroup") }}
+              {{ t('admin.groups.createGroup') }}
             </button>
           </div>
         </div>
@@ -109,17 +103,12 @@
         >
           <template #cell-name="{ value }">
             <div class="flex items-center gap-2">
-              <span class="font-medium text-gray-900 dark:text-white">{{
-                value
-              }}</span>
-
+              <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
             </div>
           </template>
 
           <template #cell-id="{ value }">
-            <span class="font-mono text-xs text-gray-500 dark:text-gray-400"
-              >#{{ value }}</span
-            >
+            <span class="font-mono text-xs text-gray-500 dark:text-gray-400">#{{ value }}</span>
           </template>
 
           <template #cell-display_brand="{ value }">
@@ -132,16 +121,12 @@
           </template>
 
           <template #cell-rate_multiplier="{ value }">
-            <span class="text-sm text-gray-700 dark:text-gray-300"
-              >{{ value }}x</span
-            >
+            <span class="text-sm text-gray-700 dark:text-gray-300">{{ value }}x</span>
           </template>
 
           <template #cell-is_exclusive="{ value }">
             <span :class="['badge', value ? 'badge-primary' : 'badge-gray']">
-              {{
-                value ? t("admin.groups.exclusive") : t("admin.groups.public")
-              }}
+              {{ value ? t('admin.groups.exclusive') : t('admin.groups.public') }}
             </span>
           </template>
 
@@ -149,8 +134,8 @@
             <span :class="['badge', value ? 'badge-warning' : 'badge-gray']">
               {{
                 value
-                  ? t("admin.groups.sessionIsolation.enabled")
-                  : t("admin.groups.sessionIsolation.disabled")
+                  ? t('admin.groups.sessionIsolation.enabled')
+                  : t('admin.groups.sessionIsolation.disabled')
               }}
             </span>
           </template>
@@ -159,30 +144,27 @@
             <div class="space-y-0.5 text-xs">
               <div>
                 <span class="text-gray-500 dark:text-gray-400">{{
-                  t("admin.groups.providersAvailable")
+                  t('admin.groups.providersAvailable')
                 }}</span>
-                <span
-                  class="ml-1 font-medium text-emerald-600 dark:text-emerald-400"
-                  >{{ row.active_provider_count || 0 }}</span
-                >
+                <span class="ml-1 font-medium text-emerald-600 dark:text-emerald-400">{{
+                  row.active_provider_count || 0
+                }}</span>
               </div>
               <div v-if="row.rate_limited_provider_count">
                 <span class="text-gray-500 dark:text-gray-400">{{
-                  t("admin.groups.providersRateLimited")
+                  t('admin.groups.providersRateLimited')
                 }}</span>
-                <span
-                  class="ml-1 font-medium text-amber-600 dark:text-amber-400"
-                  >{{ row.rate_limited_provider_count }}</span
-                >
+                <span class="ml-1 font-medium text-amber-600 dark:text-amber-400">{{
+                  row.rate_limited_provider_count
+                }}</span>
               </div>
               <div>
                 <span class="text-gray-500 dark:text-gray-400">{{
-                  t("admin.groups.providersTotal")
+                  t('admin.groups.providersTotal')
                 }}</span>
-                <span
-                  class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >{{ row.provider_count || 0 }}</span
-                >
+                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300">{{
+                  row.provider_count || 0
+                }}</span>
               </div>
             </div>
           </template>
@@ -205,45 +187,34 @@
             <div v-else class="space-y-0.5 text-xs">
               <div class="text-gray-500 dark:text-gray-400">
                 <span class="text-gray-400 dark:text-gray-500">{{
-                  t("admin.groups.usageToday")
+                  t('admin.groups.usageToday')
                 }}</span>
-                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >{{
-                    formatGroupBalance(usageMap.get(row.id)?.today_cost ?? 0)
-                  }}</span
-                >
+                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300">{{
+                  formatGroupBalance(usageMap.get(row.id)?.today_cost ?? 0)
+                }}</span>
               </div>
               <div class="text-gray-500 dark:text-gray-400">
                 <span class="text-gray-400 dark:text-gray-500">{{
-                  t("admin.groups.usageYesterday")
+                  t('admin.groups.usageYesterday')
                 }}</span>
-                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >{{
-                    formatGroupBalance(usageMap.get(row.id)?.yesterday_cost ?? 0)
-                  }}</span
-                >
+                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300">{{
+                  formatGroupBalance(usageMap.get(row.id)?.yesterday_cost ?? 0)
+                }}</span>
               </div>
               <div class="text-gray-500 dark:text-gray-400">
                 <span class="text-gray-400 dark:text-gray-500">{{
-                  t("admin.groups.usageTotal")
+                  t('admin.groups.usageTotal')
                 }}</span>
-                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >{{
-                    formatGroupBalance(usageMap.get(row.id)?.total_cost ?? 0)
-                  }}</span
-                >
+                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300">{{
+                  formatGroupBalance(usageMap.get(row.id)?.total_cost ?? 0)
+                }}</span>
               </div>
             </div>
           </template>
 
           <template #cell-status="{ value }">
-            <span
-              :class="[
-                'badge',
-                value === 'active' ? 'badge-success' : 'badge-danger',
-              ]"
-            >
-              {{ t("admin.providers.status." + value) }}
+            <span :class="['badge', value === 'active' ? 'badge-success' : 'badge-danger']">
+              {{ t('admin.providers.status.' + value) }}
             </span>
           </template>
 
@@ -254,7 +225,7 @@
                 class="flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
               >
                 <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t("common.edit") }}</span>
+                <span class="text-xs">{{ t('common.edit') }}</span>
               </button>
               <button
                 type="button"
@@ -263,12 +234,14 @@
                 :aria-label="t('common.more')"
                 aria-haspopup="menu"
                 :aria-expanded="actionMenuGroup?.id === row.id"
-                :aria-controls="actionMenuGroup?.id === row.id ? `group-action-menu-${row.id}` : undefined"
+                :aria-controls="
+                  actionMenuGroup?.id === row.id ? `group-action-menu-${row.id}` : undefined
+                "
                 @click="openGroupActionMenu(row, $event)"
                 class="flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-dark-700 dark:hover:text-white"
               >
                 <Icon name="more" size="sm" />
-                <span class="text-xs">{{ t("common.more") }}</span>
+                <span class="text-xs">{{ t('common.more') }}</span>
               </button>
             </div>
           </template>
@@ -337,15 +310,19 @@
           :routing-rules="createModelRoutingRules"
           :models-list="createModelsListState"
           :models-list-status="modelsListStatus.create"
-          :provider-search="{ keywords: providerSearchKeyword, results: providerSearchResults, open: showProviderDropdown }"
+          :provider-search="{
+            keywords: providerSearchKeyword,
+            results: providerSearchResults,
+            open: showProviderDropdown,
+          }"
           :get-rule-key="getCreateRuleSearchKey"
           @patch="Object.assign(createForm, $event)"
           @configure-scheduler="openAdvancedSchedulerOverrides('create')"
           @add-rule="addCreateRoutingRule"
           @remove-rule="removeCreateRoutingRule"
-          @rule-pattern="(rule, value) => rule.pattern = value"
+          @rule-pattern="(rule, value) => (rule.pattern = value)"
           @search-providers="(rule, keyword) => updateProviderSearch(rule, keyword)"
-          @focus-providers="rule => onProviderSearchFocus(rule)"
+          @focus-providers="(rule) => onProviderSearchFocus(rule)"
           @select-provider="(rule, provider) => selectProvider(rule, provider)"
           @remove-provider="(rule, id) => removeSelectedProvider(rule, id)"
           @load-models="loadModelsListCandidates('create')"
@@ -359,12 +336,8 @@
 
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button
-            @click="closeCreateModal"
-            type="button"
-            class="btn btn-secondary"
-          >
-            {{ t("common.cancel") }}
+          <button @click="closeCreateModal" type="button" class="btn btn-secondary">
+            {{ t('common.cancel') }}
           </button>
           <button
             type="submit"
@@ -380,7 +353,7 @@
               v-if="submitting"
               class="-ml-1 mr-2 h-4 w-4 animate-spin"
             />
-            {{ submitting ? t("admin.groups.creating") : t("common.create") }}
+            {{ submitting ? t('admin.groups.creating') : t('common.create') }}
           </button>
         </div>
       </template>
@@ -397,9 +370,9 @@
     >
       <ContentSkeleton v-if="editDetailLoading" class="p-4" variant="form" />
       <div v-else-if="editDetailError" class="space-y-3 p-4">
-        <p role="alert">{{ t("admin.groups.failedToLoad") }}</p>
+        <p role="alert">{{ t('admin.groups.failedToLoad') }}</p>
         <button type="button" class="btn btn-secondary" @click="retryEditGroup">
-          {{ t("common.retry") }}
+          {{ t('common.retry') }}
         </button>
       </div>
       <form
@@ -423,15 +396,19 @@
           :routing-rules="editModelRoutingRules"
           :models-list="editModelsListState"
           :models-list-status="modelsListStatus.edit"
-          :provider-search="{ keywords: providerSearchKeyword, results: providerSearchResults, open: showProviderDropdown }"
+          :provider-search="{
+            keywords: providerSearchKeyword,
+            results: providerSearchResults,
+            open: showProviderDropdown,
+          }"
           :get-rule-key="getEditRuleSearchKey"
           @patch="patchEditForm"
           @configure-scheduler="openAdvancedSchedulerOverrides('edit')"
           @add-rule="addEditRoutingRule"
           @remove-rule="removeEditRoutingRule"
-          @rule-pattern="(rule, value) => rule.pattern = value"
+          @rule-pattern="(rule, value) => (rule.pattern = value)"
           @search-providers="(rule, keyword) => updateProviderSearch(rule, keyword, true)"
-          @focus-providers="rule => onProviderSearchFocus(rule, true)"
+          @focus-providers="(rule) => onProviderSearchFocus(rule, true)"
           @select-provider="(rule, provider) => selectProvider(rule, provider, true)"
           @remove-provider="(rule, id) => removeSelectedProvider(rule, id, true)"
           @load-models="loadModelsListCandidates('edit')"
@@ -445,12 +422,8 @@
 
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button
-            @click="closeEditModal"
-            type="button"
-            class="btn btn-secondary"
-          >
-            {{ t("common.cancel") }}
+          <button @click="closeEditModal" type="button" class="btn btn-secondary">
+            {{ t('common.cancel') }}
           </button>
           <button
             type="submit"
@@ -466,7 +439,7 @@
               v-if="submitting"
               class="-ml-1 mr-2 h-4 w-4 animate-spin"
             />
-            {{ submitting ? t("admin.groups.updating") : t("common.update") }}
+            {{ submitting ? t('admin.groups.updating') : t('common.update') }}
           </button>
         </div>
       </template>
@@ -504,13 +477,9 @@
     >
       <div class="space-y-4">
         <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ t("admin.groups.sortOrderHint") }}
+          {{ t('admin.groups.sortOrderHint') }}
         </p>
-        <VueDraggable
-          v-model="sortableGroups"
-          :animation="200"
-          class="space-y-2"
-        >
+        <VueDraggable v-model="sortableGroups" :animation="200" class="space-y-2">
           <div
             v-for="group in sortableGroups"
             :key="group.id"
@@ -523,9 +492,7 @@
               <div class="font-medium text-gray-900 dark:text-white">
                 {{ group.name }}
               </div>
-              <div class="text-xs text-gray-500 dark:text-gray-400">
-
-              </div>
+              <div class="text-xs text-gray-500 dark:text-gray-400"> </div>
             </div>
             <div class="text-sm text-gray-400">#{{ group.id }}</div>
           </div>
@@ -534,18 +501,10 @@
 
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button
-            @click="closeSortModal"
-            type="button"
-            class="btn btn-secondary"
-          >
-            {{ t("common.cancel") }}
+          <button @click="closeSortModal" type="button" class="btn btn-secondary">
+            {{ t('common.cancel') }}
           </button>
-          <button
-            @click="saveSortOrder"
-            :disabled="sortSubmitting"
-            class="btn btn-primary"
-          >
+          <button @click="saveSortOrder" :disabled="sortSubmitting" class="btn btn-primary">
             <Icon
               name="loader"
               size="sm"
@@ -553,7 +512,7 @@
               v-if="sortSubmitting"
               class="-ml-1 mr-2 h-4 w-4 animate-spin"
             />
-            {{ sortSubmitting ? t("common.saving") : t("common.save") }}
+            {{ sortSubmitting ? t('common.saving') : t('common.save') }}
           </button>
         </div>
       </template>
@@ -587,13 +546,13 @@
 <script setup lang="ts">
 import type { LocalizedUpdate } from '@/i18n/content'
 import MotionTransition from '@/components/common/MotionTransition.vue'
-import { ref, reactive, computed, onMounted, onUnmounted, watch } from "vue";
-import { useI18n } from "vue-i18n";
-import { useAppStore } from "@/stores/app";
-import { useOnboardingStore } from "@/stores/onboarding";
-import { adminAPI } from "@/api/admin";
-import { useBalanceDisplay } from "@/composables/useBalanceDisplay";
-import { SEARCH_DEBOUNCE_MS } from "@/constants/ui";
+import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useAppStore } from '@/stores/app'
+import { useOnboardingStore } from '@/stores/onboarding'
+import { adminAPI } from '@/api/admin'
+import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
+import { SEARCH_DEBOUNCE_MS } from '@/constants/ui'
 import type {
   AdminGroup,
   AdminGroupOption,
@@ -602,48 +561,45 @@ import type {
   ProtocolID,
   GroupSchedulerType,
   GroupAdvancedSchedulerOverrides,
-} from "@/types";
-import type { Column } from "@/components/common/types";
-import AppLayout from "@/components/layout/AppLayout.vue";
-import TablePageLayout from "@/components/layout/TablePageLayout.vue";
-import DataTable from "@/components/common/DataTable.vue";
-import Pagination from "@/components/common/Pagination.vue";
-import BaseDialog from "@/components/common/BaseDialog.vue";
-import ContentSkeleton from "@/components/common/ContentSkeleton.vue";
-import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
-import EmptyState from "@/components/common/EmptyState.vue";
-import Select from "@/components/common/Select.vue";
-import FilterDropdown from "@/components/common/FilterDropdown.vue";
-import FilterField from "@/components/common/FilterField.vue";
-import ProviderIcon from "@/components/common/ProviderIcon.vue";
-import Icon from "@/components/icons/Icon.vue";
-import GroupRateMultipliersModal from "@/components/admin/group/GroupRateMultipliersModal.vue";
-import GroupActionMenu from "@/components/admin/group/GroupActionMenu.vue";
-import GroupRPMOverridesModal from "@/components/admin/group/GroupRPMOverridesModal.vue";
-import GroupCapacityBadge from "@/components/common/GroupCapacityBadge.vue";
-import { loadProtocolCatalog, protocolCatalog } from '@/api/admin/protocolCapabilities';
-import GroupAdvancedSchedulerOverridesModal from "@/components/admin/group/GroupAdvancedSchedulerOverridesModal.vue";
-import { defaultRoutingPolicy, cloneRoutingPolicy } from '@/components/admin/group/routingPolicy';
-import GroupSettingsForm from "@/components/admin/group/GroupSettingsForm.vue";
+} from '@/types'
+import type { Column } from '@/components/common/types'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import Pagination from '@/components/common/Pagination.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import ContentSkeleton from '@/components/common/ContentSkeleton.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import Select from '@/components/common/Select.vue'
+import FilterDropdown from '@/components/common/FilterDropdown.vue'
+import FilterField from '@/components/common/FilterField.vue'
+import ProviderIcon from '@/components/common/ProviderIcon.vue'
+import Icon from '@/components/icons/Icon.vue'
+import GroupRateMultipliersModal from '@/components/admin/group/GroupRateMultipliersModal.vue'
+import GroupActionMenu from '@/components/admin/group/GroupActionMenu.vue'
+import GroupRPMOverridesModal from '@/components/admin/group/GroupRPMOverridesModal.vue'
+import GroupCapacityBadge from '@/components/common/GroupCapacityBadge.vue'
+import { loadProtocolCatalog, protocolCatalog } from '@/api/admin/protocolCapabilities'
+import GroupAdvancedSchedulerOverridesModal from '@/components/admin/group/GroupAdvancedSchedulerOverridesModal.vue'
+import { defaultRoutingPolicy, cloneRoutingPolicy } from '@/components/admin/group/routingPolicy'
+import GroupSettingsForm from '@/components/admin/group/GroupSettingsForm.vue'
 import type {
   GroupModelRoutingRule as ModelRoutingRule,
   GroupRoutingProvider as SimpleProvider,
   GroupSettingsDraft,
-} from "@/components/admin/group/groupSettingsTypes";
-import { VueDraggable } from "vue-draggable-plus";
-import { createStableObjectKeyResolver } from "@/utils/stableObjectKey";
-import { getFloatingPanelPosition } from "@/utils/floatingPanel";
-import {
-  providerBrandDisplayName,
-  resolveProviderBrand,
-} from "@/utils/providerBrand";
-import { extractApiErrorMessage } from "@/utils/apiError";
+} from '@/components/admin/group/groupSettingsTypes'
+import { VueDraggable } from 'vue-draggable-plus'
+import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
+import { getFloatingPanelPosition } from '@/utils/floatingPanel'
+import { providerBrandDisplayName, resolveProviderBrand } from '@/utils/providerBrand'
+import { extractApiErrorMessage } from '@/utils/apiError'
 import {
   effectiveGroupClientProtocols,
   sanitizeGroupProtocolFallbacks,
-} from "@/utils/groupClientProtocols";
-import { useKeyedDebouncedSearch } from "@/composables/useKeyedDebouncedSearch";
-import { getPersistedPageSize } from "@/composables/usePersistedPageSize";
+} from '@/utils/groupClientProtocols'
+import { useKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
+import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import {
   buildCreateModelsListConfig,
   buildUpdateModelsListConfig,
@@ -655,15 +611,13 @@ import {
   setModelsListCandidates,
   setModelsListEnabled,
   toggleModelsListItem,
-} from "./groupsModelsList";
+} from './groupsModelsList'
 import {
   createModelsListCandidatesTracker,
   type ModelsListCandidatesMode,
   type ModelsListCandidatesStatus,
-} from "./groupsModelsListCandidates";
-import {
-  normalizeGroupOpenAIFastPolicy,
-} from "./groupsOpenAIFast";
+} from './groupsModelsListCandidates'
+import { normalizeGroupOpenAIFastPolicy } from './groupsOpenAIFast'
 import {
   normalizeReasoningEffortForPlatform,
   normalizeReasoningEffortOverLimit,
@@ -671,473 +625,452 @@ import {
   reasoningEffortMappingsToRows,
   reasoningEffortOverLimitDowngrade,
   type ReasoningEffortMappingRow,
-} from "./groupsReasoningEffort";
+} from './groupsReasoningEffort'
 
-const { t } = useI18n();
-const appStore = useAppStore();
-const onboardingStore = useOnboardingStore();
-const { formatBalanceAmount } = useBalanceDisplay();
+const { t } = useI18n()
+const appStore = useAppStore()
+const onboardingStore = useOnboardingStore()
+const { formatBalanceAmount } = useBalanceDisplay()
 
-const ALWAYS_VISIBLE_COLUMNS = new Set(["name", "actions"]);
+const ALWAYS_VISIBLE_COLUMNS = new Set(['name', 'actions'])
 // 首次加载或列结构升级后默认隐藏的列。
-const DEFAULT_HIDDEN_COLUMNS = ["id"];
-const HIDDEN_COLUMNS_KEY = "group-hidden-columns";
+const DEFAULT_HIDDEN_COLUMNS = ['id']
+const HIDDEN_COLUMNS_KEY = 'group-hidden-columns'
 // 新增默认隐藏列时递增版本，让已有管理员只执行一次迁移。
-const COLUMN_SETTINGS_VERSION_KEY = "group-column-settings-version";
-const COLUMN_SETTINGS_VERSION = 2;
+const COLUMN_SETTINGS_VERSION_KEY = 'group-column-settings-version'
+const COLUMN_SETTINGS_VERSION = 2
 const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
-  2: ["id"],
-};
+  2: ['id'],
+}
 
 const allColumns = computed<Column[]>(() => [
-  { key: "name", label: t("admin.groups.columns.name"), sortable: true },
-  { key: "id", label: t("admin.groups.columns.id"), sortable: true },
+  { key: 'name', label: t('admin.groups.columns.name'), sortable: true },
+  { key: 'id', label: t('admin.groups.columns.id'), sortable: true },
   {
-    key: "display_brand",
-    label: t("admin.groups.columns.displayBrand"),
+    key: 'display_brand',
+    label: t('admin.groups.columns.displayBrand'),
     sortable: true,
   },
   {
-    key: "rate_multiplier",
-    label: t("admin.groups.columns.rateMultiplier"),
+    key: 'rate_multiplier',
+    label: t('admin.groups.columns.rateMultiplier'),
     sortable: true,
   },
   {
-    key: "is_exclusive",
-    label: t("admin.groups.columns.exclusive"),
+    key: 'is_exclusive',
+    label: t('admin.groups.columns.exclusive'),
     sortable: true,
   },
   {
-    key: "session_isolation_enabled",
-    label: t("admin.groups.columns.sessionIsolation"),
+    key: 'session_isolation_enabled',
+    label: t('admin.groups.columns.sessionIsolation'),
     sortable: true,
   },
   {
-    key: "provider_count",
-    label: t("admin.groups.columns.providers"),
+    key: 'provider_count',
+    label: t('admin.groups.columns.providers'),
     sortable: true,
   },
   {
-    key: "capacity",
-    label: t("admin.groups.columns.capacity"),
+    key: 'capacity',
+    label: t('admin.groups.columns.capacity'),
     sortable: false,
   },
-  { key: "usage", label: t("admin.groups.columns.usage"), sortable: false },
-  { key: "status", label: t("admin.groups.columns.status"), sortable: true },
-  { key: "actions", label: t("admin.groups.columns.actions"), sortable: false },
-]);
+  { key: 'usage', label: t('admin.groups.columns.usage'), sortable: false },
+  { key: 'status', label: t('admin.groups.columns.status'), sortable: true },
+  { key: 'actions', label: t('admin.groups.columns.actions'), sortable: false },
+])
 
 const toggleableColumns = computed(() =>
   allColumns.value.filter((col) => !ALWAYS_VISIBLE_COLUMNS.has(col.key)),
-);
-const hiddenColumns = reactive<Set<string>>(new Set());
-const showColumnDropdown = ref(false);
-const columnDropdownRef = ref<HTMLElement | null>(null);
+)
+const hiddenColumns = reactive<Set<string>>(new Set())
+const showColumnDropdown = ref(false)
+const columnDropdownRef = ref<HTMLElement | null>(null)
 
-const getValidHiddenColumnKeys = () =>
-  new Set(toggleableColumns.value.map((col) => col.key));
+const getValidHiddenColumnKeys = () => new Set(toggleableColumns.value.map((col) => col.key))
 
-const activeFilterCount = computed(
-  () => [filters.status].filter(Boolean).length,
-);
+const activeFilterCount = computed(() => [filters.status].filter(Boolean).length)
 
 const resetGroupFilters = () => {
-  filters.status = "";
-  loadGroups();
-};
+  filters.status = ''
+  loadGroups()
+}
 
 const loadSavedColumns = () => {
-  hiddenColumns.clear();
+  hiddenColumns.clear()
   try {
-    const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY);
-    const validKeys = getValidHiddenColumnKeys();
+    const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY)
+    const validKeys = getValidHiddenColumnKeys()
 
     if (saved) {
-      const parsed = JSON.parse(saved);
+      const parsed = JSON.parse(saved)
       if (Array.isArray(parsed)) {
         parsed
-          .filter(
-            (key): key is string =>
-              typeof key === "string" && validKeys.has(key),
-          )
-          .forEach((key) => hiddenColumns.add(key));
+          .filter((key): key is string => typeof key === 'string' && validKeys.has(key))
+          .forEach((key) => hiddenColumns.add(key))
       }
 
       // 已有管理员自动隐藏本次升级新增的默认隐藏列。
-      const parsedVersion = Number(
-        localStorage.getItem(COLUMN_SETTINGS_VERSION_KEY) ?? "1",
-      );
-      const storedVersion = Number.isSafeInteger(parsedVersion) && parsedVersion >= 1
-        ? parsedVersion
-        : 1;
+      const parsedVersion = Number(localStorage.getItem(COLUMN_SETTINGS_VERSION_KEY) ?? '1')
+      const storedVersion =
+        Number.isSafeInteger(parsedVersion) && parsedVersion >= 1 ? parsedVersion : 1
       if (storedVersion < COLUMN_SETTINGS_VERSION) {
-        let mutated = false;
+        let mutated = false
         for (let version = storedVersion + 1; version <= COLUMN_SETTINGS_VERSION; version++) {
           for (const key of VERSION_NEW_HIDDEN_COLUMNS[version] ?? []) {
             if (validKeys.has(key) && !hiddenColumns.has(key)) {
-              hiddenColumns.add(key);
-              mutated = true;
+              hiddenColumns.add(key)
+              mutated = true
             }
           }
         }
         if (mutated) {
-          saveColumnsToStorage();
+          saveColumnsToStorage()
         } else {
-          localStorage.setItem(
-            COLUMN_SETTINGS_VERSION_KEY,
-            String(COLUMN_SETTINGS_VERSION),
-          );
+          localStorage.setItem(COLUMN_SETTINGS_VERSION_KEY, String(COLUMN_SETTINGS_VERSION))
         }
       }
     } else {
       DEFAULT_HIDDEN_COLUMNS.forEach((key) => {
-        if (validKeys.has(key)) hiddenColumns.add(key);
-      });
-      saveColumnsToStorage();
+        if (validKeys.has(key)) hiddenColumns.add(key)
+      })
+      saveColumnsToStorage()
     }
   } catch (error) {
-    console.error("Failed to load group column settings:", error);
-    DEFAULT_HIDDEN_COLUMNS.forEach((key) => hiddenColumns.add(key));
+    console.error('Failed to load group column settings:', error)
+    DEFAULT_HIDDEN_COLUMNS.forEach((key) => hiddenColumns.add(key))
   }
-};
+}
 
 const saveColumnsToStorage = () => {
   try {
-    const validKeys = getValidHiddenColumnKeys();
-    const keys = [...hiddenColumns].filter((key) => validKeys.has(key));
-    localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify(keys));
-    localStorage.setItem(
-      COLUMN_SETTINGS_VERSION_KEY,
-      String(COLUMN_SETTINGS_VERSION),
-    );
+    const validKeys = getValidHiddenColumnKeys()
+    const keys = [...hiddenColumns].filter((key) => validKeys.has(key))
+    localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify(keys))
+    localStorage.setItem(COLUMN_SETTINGS_VERSION_KEY, String(COLUMN_SETTINGS_VERSION))
   } catch (error) {
-    console.error("Failed to save group column settings:", error);
+    console.error('Failed to save group column settings:', error)
   }
-};
+}
 
-const isColumnVisible = (key: string) => !hiddenColumns.has(key);
-const hasVisibleUsageColumn = computed(() => isColumnVisible("usage"));
-const hasVisibleCapacityColumn = computed(() => isColumnVisible("capacity"));
+const isColumnVisible = (key: string) => !hiddenColumns.has(key)
+const hasVisibleUsageColumn = computed(() => isColumnVisible('usage'))
+const hasVisibleCapacityColumn = computed(() => isColumnVisible('capacity'))
 
 const toggleColumn = (key: string) => {
-  const validKeys = getValidHiddenColumnKeys();
-  if (!validKeys.has(key)) return;
+  const validKeys = getValidHiddenColumnKeys()
+  if (!validKeys.has(key)) return
 
-  const wasHidden = hiddenColumns.has(key);
+  const wasHidden = hiddenColumns.has(key)
   if (wasHidden) {
-    hiddenColumns.delete(key);
+    hiddenColumns.delete(key)
   } else {
-    hiddenColumns.add(key);
+    hiddenColumns.add(key)
   }
-  saveColumnsToStorage();
+  saveColumnsToStorage()
 
-  if (wasHidden && key === "usage") {
-    loadUsageSummary();
+  if (wasHidden && key === 'usage') {
+    loadUsageSummary()
   }
-  if (wasHidden && key === "capacity") {
-    loadCapacitySummary();
+  if (wasHidden && key === 'capacity') {
+    loadCapacitySummary()
   }
-};
+}
 
 const columns = computed<Column[]>(() =>
   allColumns.value.filter(
     (col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key),
   ),
-);
+)
 
-if (typeof window !== "undefined") {
-  loadSavedColumns();
+if (typeof window !== 'undefined') {
+  loadSavedColumns()
 }
 
 // Filter options
 const statusOptions = computed(() => [
-  { value: "", label: t("admin.groups.allStatus") },
-  { value: "active", label: t("admin.providers.status.active") },
-  { value: "inactive", label: t("admin.providers.status.inactive") },
-]);
+  { value: '', label: t('admin.groups.allStatus') },
+  { value: 'active', label: t('admin.providers.status.active') },
+  { value: 'inactive', label: t('admin.providers.status.inactive') },
+])
 
 const cloneAdvancedSchedulerOverrides = (
   value?: GroupAdvancedSchedulerOverrides,
-): GroupAdvancedSchedulerOverrides => ({ ...(value || {}) });
+): GroupAdvancedSchedulerOverrides => ({ ...(value || {}) })
 
-const openAdvancedSchedulerOverrides = (target: "create" | "edit") => {
-  advancedSchedulerOverridesTarget.value = target;
+const openAdvancedSchedulerOverrides = (target: 'create' | 'edit') => {
+  advancedSchedulerOverridesTarget.value = target
   advancedSchedulerOverridesDraft.value = cloneAdvancedSchedulerOverrides(
-    target === "create"
+    target === 'create'
       ? createForm.advanced_scheduler_overrides
       : editForm.advanced_scheduler_overrides,
-  );
-  showAdvancedSchedulerOverridesModal.value = true;
-};
+  )
+  showAdvancedSchedulerOverridesModal.value = true
+}
 
 const closeAdvancedSchedulerOverrides = () => {
-  showAdvancedSchedulerOverridesModal.value = false;
-  advancedSchedulerOverridesTarget.value = null;
-};
+  showAdvancedSchedulerOverridesModal.value = false
+  advancedSchedulerOverridesTarget.value = null
+}
 
 const saveAdvancedSchedulerOverrides = (value: GroupAdvancedSchedulerOverrides) => {
-  if (advancedSchedulerOverridesTarget.value === "create") {
-    createForm.advanced_scheduler_overrides = cloneAdvancedSchedulerOverrides(value);
-  } else if (advancedSchedulerOverridesTarget.value === "edit") {
-    editForm.advanced_scheduler_overrides = cloneAdvancedSchedulerOverrides(value);
+  if (advancedSchedulerOverridesTarget.value === 'create') {
+    createForm.advanced_scheduler_overrides = cloneAdvancedSchedulerOverrides(value)
+  } else if (advancedSchedulerOverridesTarget.value === 'edit') {
+    editForm.advanced_scheduler_overrides = cloneAdvancedSchedulerOverrides(value)
   }
-  closeAdvancedSchedulerOverrides();
-};
+  closeAdvancedSchedulerOverrides()
+}
 
 // 降级分组选项（创建时）- 仅包含未启用 claude_code_only 的分组
 const fallbackGroupOptions = computed(() => {
   const options: { value: number | null; label: string }[] = [
-    { value: null, label: t("admin.groups.claudeCode.noFallback") },
-  ];
+    { value: null, label: t('admin.groups.claudeCode.noFallback') },
+  ]
   const eligibleGroups = unavailableFallbackGroups.value.filter(
-    (g) =>
-      !g.claude_code_only &&
-      g.status === "active",
-  );
+    (g) => !g.claude_code_only && g.status === 'active',
+  )
   eligibleGroups.forEach((g) => {
-    options.push({ value: g.id, label: g.name });
-  });
-  return options;
-});
+    options.push({ value: g.id, label: g.name })
+  })
+  return options
+})
 
 // 降级分组选项（编辑时）- 排除自身
 const fallbackGroupOptionsForEdit = computed(() => {
   const options: { value: number | null; label: string }[] = [
-    { value: null, label: t("admin.groups.claudeCode.noFallback") },
-  ];
-  const currentId = editingGroup.value?.id;
+    { value: null, label: t('admin.groups.claudeCode.noFallback') },
+  ]
+  const currentId = editingGroup.value?.id
   const eligibleGroups = unavailableFallbackGroups.value.filter(
-    (g) =>
-      !g.claude_code_only &&
-      g.status === "active" &&
-      g.id !== currentId,
-  );
+    (g) => !g.claude_code_only && g.status === 'active' && g.id !== currentId,
+  )
   eligibleGroups.forEach((g) => {
-    options.push({ value: g.id, label: g.name });
-  });
-  return options;
-});
+    options.push({ value: g.id, label: g.name })
+  })
+  return options
+})
 
 // 不可用回退分组选项（创建时）：仅允许启用中的分组。
 const unavailableFallbackGroupOptions = computed(() => {
   const options: { value: number | null; label: string }[] = [
-    { value: null, label: t("admin.groups.unavailableFallback.noFallback") },
-  ];
-  const eligibleGroups = unavailableFallbackGroups.value.filter(
-    (g) => g.status === "active",
-  );
+    { value: null, label: t('admin.groups.unavailableFallback.noFallback') },
+  ]
+  const eligibleGroups = unavailableFallbackGroups.value.filter((g) => g.status === 'active')
   eligibleGroups.forEach((g) => {
-    options.push({ value: g.id, label: g.name });
-  });
-  return options;
-});
+    options.push({ value: g.id, label: g.name })
+  })
+  return options
+})
 
 // 编辑回退分组时从选项中排除当前分组。
 const unavailableFallbackGroupOptionsForEdit = computed(() => {
   const options: { value: number | null; label: string }[] = [
-    { value: null, label: t("admin.groups.unavailableFallback.noFallback") },
-  ];
-  const currentId = editingGroup.value?.id;
+    { value: null, label: t('admin.groups.unavailableFallback.noFallback') },
+  ]
+  const currentId = editingGroup.value?.id
   const eligibleGroups = unavailableFallbackGroups.value.filter(
-    (g) =>
-      g.status === "active" &&
-      g.id !== currentId,
-  );
+    (g) => g.status === 'active' && g.id !== currentId,
+  )
   eligibleGroups.forEach((g) => {
-    options.push({ value: g.id, label: g.name });
-  });
-  return options;
-});
+    options.push({ value: g.id, label: g.name })
+  })
+  return options
+})
 
 // 无效请求兜底分组选项（创建时）- 仅包含未配置兜底的分组
 const invalidRequestFallbackOptions = computed(() => {
   const options: { value: number | null; label: string }[] = [
-    { value: null, label: t("admin.groups.invalidRequestFallback.noFallback") },
-  ];
+    { value: null, label: t('admin.groups.invalidRequestFallback.noFallback') },
+  ]
   const eligibleGroups = unavailableFallbackGroups.value.filter(
-    (g) =>
-      g.status === "active" &&
-      g.fallback_group_id_on_invalid_request === null,
-  );
+    (g) => g.status === 'active' && g.fallback_group_id_on_invalid_request === null,
+  )
   eligibleGroups.forEach((g) => {
-    options.push({ value: g.id, label: g.name });
-  });
-  return options;
-});
+    options.push({ value: g.id, label: g.name })
+  })
+  return options
+})
 
 // 无效请求兜底分组选项（编辑时）- 排除自身
 const invalidRequestFallbackOptionsForEdit = computed(() => {
   const options: { value: number | null; label: string }[] = [
-    { value: null, label: t("admin.groups.invalidRequestFallback.noFallback") },
-  ];
-  const currentId = editingGroup.value?.id;
+    { value: null, label: t('admin.groups.invalidRequestFallback.noFallback') },
+  ]
+  const currentId = editingGroup.value?.id
   const eligibleGroups = unavailableFallbackGroups.value.filter(
     (g) =>
-      g.status === "active" &&
+      g.status === 'active' &&
       g.fallback_group_id_on_invalid_request === null &&
       g.id !== currentId,
-  );
+  )
   eligibleGroups.forEach((g) => {
-    options.push({ value: g.id, label: g.name });
-  });
-  return options;
-});
+    options.push({ value: g.id, label: g.name })
+  })
+  return options
+})
 
 // 复制提供商的源分组选项（创建时）- 仅包含有提供商的分组
 const copyProvidersGroupOptions = computed(() => {
-  const eligibleGroups = unavailableFallbackGroups.value.filter(
-    (g) => (g.provider_count || 0) > 0,
-  );
+  const eligibleGroups = unavailableFallbackGroups.value.filter((g) => (g.provider_count || 0) > 0)
   return eligibleGroups.map((g) => ({
     value: g.id,
-    label: t("admin.groups.settings.groupProviders", { name: g.name, count: g.provider_count || 0 }),
-  }));
-});
+    label: t('admin.groups.settings.groupProviders', {
+      name: g.name,
+      count: g.provider_count || 0,
+    }),
+  }))
+})
 
 // 复制提供商的源分组选项（编辑时）- 仅包含有提供商的分组，排除自身
 const copyProvidersGroupOptionsForEdit = computed(() => {
-  const currentId = editingGroup.value?.id;
+  const currentId = editingGroup.value?.id
   const eligibleGroups = unavailableFallbackGroups.value.filter(
-    (g) =>
-      (g.provider_count || 0) > 0 &&
-      g.id !== currentId,
-  );
+    (g) => (g.provider_count || 0) > 0 && g.id !== currentId,
+  )
   return eligibleGroups.map((g) => ({
     value: g.id,
-    label: t("admin.groups.settings.groupProviders", { name: g.name, count: g.provider_count || 0 }),
-  }));
-});
+    label: t('admin.groups.settings.groupProviders', {
+      name: g.name,
+      count: g.provider_count || 0,
+    }),
+  }))
+})
 
-const groups = ref<AdminGroupTableRow[]>([]);
+const groups = ref<AdminGroupTableRow[]>([])
 // 不可用回退分组需要跨分页选择，因此单独保存全量 active 分组选项来源。
-const unavailableFallbackGroups = ref<AdminGroupOption[]>([]);
-const loading = ref(false);
-const usageMap = ref<Map<number, { today_cost: number; yesterday_cost: number; total_cost: number }>>(
-  new Map(),
-);
-const usageLoading = ref(false);
+const unavailableFallbackGroups = ref<AdminGroupOption[]>([])
+const loading = ref(false)
+const usageMap = ref<
+  Map<number, { today_cost: number; yesterday_cost: number; total_cost: number }>
+>(new Map())
+const usageLoading = ref(false)
 const capacityMap = ref<
   Map<
     number,
     {
-      concurrencyUsed: number;
-      concurrencyMax: number;
-      sessionsUsed: number;
-      sessionsMax: number;
-      rpmUsed: number;
-      rpmMax: number;
+      concurrencyUsed: number
+      concurrencyMax: number
+      sessionsUsed: number
+      sessionsMax: number
+      rpmUsed: number
+      rpmMax: number
     }
   >
->(new Map());
-const searchQuery = ref("");
+>(new Map())
+const searchQuery = ref('')
 const filters = reactive({
-  status: "",
-});
+  status: '',
+})
 const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),
   total: 0,
   pages: 0,
-});
+})
 const sortState = reactive({
-  sort_by: "sort_order",
-  sort_order: "asc" as "asc" | "desc",
-});
+  sort_by: 'sort_order',
+  sort_order: 'asc' as 'asc' | 'desc',
+})
 
-let abortController: AbortController | null = null;
+let abortController: AbortController | null = null
 
-const showCreateModal = ref(false);
-const showEditModal = ref(false);
-const showDeleteDialog = ref(false);
-const pendingLiveForm = ref<"create" | "edit" | null>(null);
-const showUnsupportedLiveConfirm = computed(
-  () => pendingLiveForm.value !== null,
-);
-const liveCapability = ref<{ supported: boolean; reason?: string } | null>(null);
+const showCreateModal = ref(false)
+const showEditModal = ref(false)
+const showDeleteDialog = ref(false)
+const pendingLiveForm = ref<'create' | 'edit' | null>(null)
+const showUnsupportedLiveConfirm = computed(() => pendingLiveForm.value !== null)
+const liveCapability = ref<{ supported: boolean; reason?: string } | null>(null)
 let liveCapabilityRequest: Promise<{
-  supported: boolean;
-  reason?: string;
-}> | null = null;
-const showSortModal = ref(false);
-const submitting = ref(false);
-const sortSubmitting = ref(false);
-const editingGroup = ref<AdminGroup | null>(null);
-const editDetailLoading = ref(false);
-const editDetailError = ref(false);
-const editDetailID = ref<number | null>(null);
-let editDetailController: AbortController | null = null;
-const editProbeChanged = ref(false);
-const deletingGroup = ref<AdminGroupTableRow | null>(null);
-const duplicatingGroupIds = reactive(new Set<number>());
-const actionMenuGroup = ref<AdminGroupTableRow | null>(null);
-const actionMenuPosition = ref<{ top: number; left: number } | null>(null);
+  supported: boolean
+  reason?: string
+}> | null = null
+const showSortModal = ref(false)
+const submitting = ref(false)
+const sortSubmitting = ref(false)
+const editingGroup = ref<AdminGroup | null>(null)
+const editDetailLoading = ref(false)
+const editDetailError = ref(false)
+const editDetailID = ref<number | null>(null)
+let editDetailController: AbortController | null = null
+const editProbeChanged = ref(false)
+const deletingGroup = ref<AdminGroupTableRow | null>(null)
+const duplicatingGroupIds = reactive(new Set<number>())
+const actionMenuGroup = ref<AdminGroupTableRow | null>(null)
+const actionMenuPosition = ref<{ top: number; left: number } | null>(null)
 
 // 菜单按视口坐标定位到 body，脱离卡片和固定操作列的裁剪区域。
 const openGroupActionMenu = (group: AdminGroupTableRow, event: MouseEvent) => {
   if (actionMenuGroup.value?.id === group.id) {
-    closeGroupActionMenu();
-    return;
+    closeGroupActionMenu()
+    return
   }
-  const target = event.currentTarget as HTMLElement | null;
-  if (!target) return;
-  const rect = target.getBoundingClientRect();
+  const target = event.currentTarget as HTMLElement | null
+  if (!target) return
+  const rect = target.getBoundingClientRect()
   // 固定高菜单:下方放不下即整体上翻;窄屏保持右缘对齐触发器,不钉视口左缘。
   const position = getFloatingPanelPosition(rect, window.innerWidth, window.innerHeight, {
     maxWidth: 192,
     fixedHeight: 162,
     viewportPadding: 8,
     gap: 4,
-    pinLeftOnMobile: false
-  });
+    pinLeftOnMobile: false,
+  })
   // fixedHeight 模式下 top 恒非空。
-  actionMenuPosition.value = { top: position.top ?? 8, left: position.left };
-  actionMenuGroup.value = group;
-};
+  actionMenuPosition.value = { top: position.top ?? 8, left: position.left }
+  actionMenuGroup.value = group
+}
 
 const closeGroupActionMenu = () => {
-  actionMenuGroup.value = null;
-  actionMenuPosition.value = null;
-};
-const showRateMultipliersModal = ref(false);
-const rateMultipliersGroup = ref<AdminGroupTableRow | null>(null);
-const showRPMOverridesModal = ref(false);
-const rpmOverridesGroup = ref<AdminGroupTableRow | null>(null);
-const showAdvancedSchedulerOverridesModal = ref(false);
-const advancedSchedulerOverridesTarget = ref<"create" | "edit" | null>(null);
-const advancedSchedulerOverridesDraft = ref<GroupAdvancedSchedulerOverrides>({});
-const sortableGroups = ref<AdminGroupOption[]>([]);
-const createModelsListState = reactive(createInitialModelsListState());
-const editModelsListState = reactive(createInitialModelsListState());
+  actionMenuGroup.value = null
+  actionMenuPosition.value = null
+}
+const showRateMultipliersModal = ref(false)
+const rateMultipliersGroup = ref<AdminGroupTableRow | null>(null)
+const showRPMOverridesModal = ref(false)
+const rpmOverridesGroup = ref<AdminGroupTableRow | null>(null)
+const showAdvancedSchedulerOverridesModal = ref(false)
+const advancedSchedulerOverridesTarget = ref<'create' | 'edit' | null>(null)
+const advancedSchedulerOverridesDraft = ref<GroupAdvancedSchedulerOverrides>({})
+const sortableGroups = ref<AdminGroupOption[]>([])
+const createModelsListState = reactive(createInitialModelsListState())
+const editModelsListState = reactive(createInitialModelsListState())
 const modelsListStatus = reactive<Record<ModelsListCandidatesMode, ModelsListCandidatesStatus>>({
-  create: "idle",
-  edit: "idle",
-});
-const modelsListControllers: Partial<Record<ModelsListCandidatesMode, AbortController>> = {};
-const createSettingsRef = ref<InstanceType<typeof GroupSettingsForm> | null>(null);
-const editSettingsRef = ref<InstanceType<typeof GroupSettingsForm> | null>(null);
-const modelsListCandidatesTracker = createModelsListCandidatesTracker();
+  create: 'idle',
+  edit: 'idle',
+})
+const modelsListControllers: Partial<Record<ModelsListCandidatesMode, AbortController>> = {}
+const createSettingsRef = ref<InstanceType<typeof GroupSettingsForm> | null>(null)
+const editSettingsRef = ref<InstanceType<typeof GroupSettingsForm> | null>(null)
+const modelsListCandidatesTracker = createModelsListCandidatesTracker()
 const createAvailabilityProbeModelOptions = computed(() =>
   buildAvailabilityProbeModelOptions(
-    createForm.availability_probe_enabled ? getAvailabilityProbeCandidateModels(createModelsListState) : [],
+    createForm.availability_probe_enabled
+      ? getAvailabilityProbeCandidateModels(createModelsListState)
+      : [],
     createForm.availability_probe_model_id,
   ),
-);
+)
 const editAvailabilityProbeModelOptions = computed(() =>
   buildAvailabilityProbeModelOptions(
-    editForm.availability_probe_enabled ? getAvailabilityProbeCandidateModels(editModelsListState) : [],
+    editForm.availability_probe_enabled
+      ? getAvailabilityProbeCandidateModels(editModelsListState)
+      : [],
     editForm.availability_probe_model_id,
   ),
-);
+)
 
 const createForm = reactive({
-  localization: undefined as LocalizedUpdate<{ display_name: string; description: string }> | undefined,
-  name: "",
-  description: "",
-  display_brand: "",
-  scheduler_type: "basic" as GroupSchedulerType,
+  localization: undefined as
+    LocalizedUpdate<{ display_name: string; description: string }> | undefined,
+  name: '',
+  description: '',
+  display_brand: '',
+  scheduler_type: 'basic' as GroupSchedulerType,
   advanced_scheduler_overrides: {} as GroupAdvancedSchedulerOverrides,
   protocol_fallbacks: {} as Partial<Record<ProtocolID, ProtocolID[]>>,
-  responses_image_policy: "inherit" as "inherit" | "enabled" | "disabled" | "block",
+  responses_image_policy: 'inherit' as 'inherit' | 'enabled' | 'disabled' | 'block',
   allowed_protocols: [] as ProtocolID[],
   rate_multiplier: 1.0,
   is_exclusive: false,
@@ -1158,7 +1091,7 @@ const createForm = reactive({
   // OpenAI Messages 模型映射（仅 openai 平台使用）
   allow_live: false,
   // OpenAI 分组级 Fast 强制策略
-  openai_fast_policy: "follow_request",
+  openai_fast_policy: 'follow_request',
 
   // 提供商过滤控制（OpenAI/Antigravity 平台）
   require_oauth_only: false,
@@ -1169,56 +1102,52 @@ const createForm = reactive({
   copy_providers_from_group_ids: [] as number[],
   // 分组级 RPM 限制（每用户每分钟最大请求数；0 = 不限制）
   rpm_limit: 0 as number,
-  max_reasoning_effort: "",
+  max_reasoning_effort: '',
   max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
   reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
   // 分组主动可用性探测配置
   availability_probe_enabled: false,
-  availability_probe_model_id: "",
-  availability_probe_prompt: "hi",
+  availability_probe_model_id: '',
+  availability_probe_prompt: 'hi',
   availability_probe_interval_minutes: 30,
   availability_probe_timeout_seconds: 30,
   availability_probe_max_retries: 3,
-  availability_probe_user_agent: "",
-});
+  availability_probe_user_agent: '',
+})
 
 // 创建表单的模型路由规则
-const createModelRoutingRules = ref<ModelRoutingRule[]>([]);
+const createModelRoutingRules = ref<ModelRoutingRule[]>([])
 
 // 编辑表单的模型路由规则
-const editModelRoutingRules = ref<ModelRoutingRule[]>([]);
+const editModelRoutingRules = ref<ModelRoutingRule[]>([])
 
 // 规则对象稳定 key（避免使用 index 导致状态错位）
-const resolveCreateRuleKey =
-  createStableObjectKeyResolver<ModelRoutingRule>("create-rule");
-const resolveEditRuleKey =
-  createStableObjectKeyResolver<ModelRoutingRule>("edit-rule");
+const resolveCreateRuleKey = createStableObjectKeyResolver<ModelRoutingRule>('create-rule')
+const resolveEditRuleKey = createStableObjectKeyResolver<ModelRoutingRule>('edit-rule')
 
-const getCreateRuleSearchKey = (rule: ModelRoutingRule) =>
-  `create-${resolveCreateRuleKey(rule)}`;
-const getEditRuleSearchKey = (rule: ModelRoutingRule) =>
-  `edit-${resolveEditRuleKey(rule)}`;
+const getCreateRuleSearchKey = (rule: ModelRoutingRule) => `create-${resolveCreateRuleKey(rule)}`
+const getEditRuleSearchKey = (rule: ModelRoutingRule) => `edit-${resolveEditRuleKey(rule)}`
 
 const getRuleSearchKey = (rule: ModelRoutingRule, isEdit: boolean = false) => {
-  return isEdit ? getEditRuleSearchKey(rule) : getCreateRuleSearchKey(rule);
-};
+  return isEdit ? getEditRuleSearchKey(rule) : getCreateRuleSearchKey(rule)
+}
 
 // 提供商搜索相关状态
-const providerSearchKeyword = ref<Record<string, string>>({});
-const providerSearchResults = ref<Record<string, SimpleProvider[]>>({});
-const showProviderDropdown = ref<Record<string, boolean>>({});
+const providerSearchKeyword = ref<Record<string, string>>({})
+const providerSearchResults = ref<Record<string, SimpleProvider[]>>({})
+const showProviderDropdown = ref<Record<string, boolean>>({})
 
 const clearProviderSearchStateByKey = (key: string) => {
-  delete providerSearchKeyword.value[key];
-  delete providerSearchResults.value[key];
-  delete showProviderDropdown.value[key];
-};
+  delete providerSearchKeyword.value[key]
+  delete providerSearchResults.value[key]
+  delete showProviderDropdown.value[key]
+}
 
 const clearAllProviderSearchState = () => {
-  providerSearchKeyword.value = {};
-  providerSearchResults.value = {};
-  showProviderDropdown.value = {};
-};
+  providerSearchKeyword.value = {}
+  providerSearchResults.value = {}
+  showProviderDropdown.value = {}
+}
 
 const providerSearchRunner = useKeyedDebouncedSearch<SimpleProvider[]>({
   delay: SEARCH_DEBOUNCE_MS,
@@ -1230,31 +1159,27 @@ const providerSearchRunner = useKeyedDebouncedSearch<SimpleProvider[]>({
         search: keyword,
       },
       { signal },
-    );
-    return res.items.map((provider) => ({ id: provider.id, name: provider.name }));
+    )
+    return res.items.map((provider) => ({ id: provider.id, name: provider.name }))
   },
   onSuccess: (key, result) => {
-    providerSearchResults.value[key] = result;
+    providerSearchResults.value[key] = result
   },
   onError: (key) => {
-    providerSearchResults.value[key] = [];
+    providerSearchResults.value[key] = []
   },
-});
+})
 
 // 模型路由可指向分组内任意平台的提供商。
 const searchProviders = (key: string) => {
-  providerSearchRunner.trigger(key, providerSearchKeyword.value[key] || "");
-};
+  providerSearchRunner.trigger(key, providerSearchKeyword.value[key] || '')
+}
 
-const updateProviderSearch = (
-  rule: ModelRoutingRule,
-  keyword: string,
-  isEdit: boolean = false,
-) => {
-  const key = getRuleSearchKey(rule, isEdit);
-  providerSearchKeyword.value[key] = keyword;
-  searchProviders(key);
-};
+const updateProviderSearch = (rule: ModelRoutingRule, keyword: string, isEdit: boolean = false) => {
+  const key = getRuleSearchKey(rule, isEdit)
+  providerSearchKeyword.value[key] = keyword
+  searchProviders(key)
+}
 
 // 选择提供商
 const selectProvider = (
@@ -1262,18 +1187,18 @@ const selectProvider = (
   provider: SimpleProvider,
   isEdit: boolean = false,
 ) => {
-  if (!rule) return;
+  if (!rule) return
 
   // 检查是否已选择
   if (!rule.providers.some((a) => a.id === provider.id)) {
-    rule.providers.push(provider);
+    rule.providers.push(provider)
   }
 
   // 清空搜索
-  const key = getRuleSearchKey(rule, isEdit);
-  providerSearchKeyword.value[key] = "";
-  showProviderDropdown.value[key] = false;
-};
+  const key = getRuleSearchKey(rule, isEdit)
+  providerSearchKeyword.value[key] = ''
+  showProviderDropdown.value[key] = false
+}
 
 // 移除已选提供商
 const removeSelectedProvider = (
@@ -1281,129 +1206,126 @@ const removeSelectedProvider = (
   providerId: number,
   _isEdit: boolean = false,
 ) => {
-  if (!rule) return;
+  if (!rule) return
 
-  rule.providers = rule.providers.filter((a) => a.id !== providerId);
-};
+  rule.providers = rule.providers.filter((a) => a.id !== providerId)
+}
 
 // 处理提供商搜索输入框聚焦
-const onProviderSearchFocus = (
-  rule: ModelRoutingRule,
-  isEdit: boolean = false,
-) => {
-  const key = getRuleSearchKey(rule, isEdit);
-  showProviderDropdown.value[key] = true;
+const onProviderSearchFocus = (rule: ModelRoutingRule, isEdit: boolean = false) => {
+  const key = getRuleSearchKey(rule, isEdit)
+  showProviderDropdown.value[key] = true
   // 如果没有搜索结果，触发一次搜索
   if (!providerSearchResults.value[key]?.length) {
-    searchProviders(key);
+    searchProviders(key)
   }
-};
+}
 
 // 添加创建表单的路由规则
 const addCreateRoutingRule = () => {
-  createModelRoutingRules.value.push({ pattern: "", providers: [] });
-};
+  createModelRoutingRules.value.push({ pattern: '', providers: [] })
+}
 
 // 删除创建表单的路由规则
 const removeCreateRoutingRule = (rule: ModelRoutingRule) => {
-  const index = createModelRoutingRules.value.indexOf(rule);
-  if (index === -1) return;
+  const index = createModelRoutingRules.value.indexOf(rule)
+  if (index === -1) return
 
-  const key = getCreateRuleSearchKey(rule);
-  providerSearchRunner.clearKey(key);
-  clearProviderSearchStateByKey(key);
-  createModelRoutingRules.value.splice(index, 1);
-};
+  const key = getCreateRuleSearchKey(rule)
+  providerSearchRunner.clearKey(key)
+  clearProviderSearchStateByKey(key)
+  createModelRoutingRules.value.splice(index, 1)
+}
 
 // 添加编辑表单的路由规则
 const addEditRoutingRule = () => {
-  editModelRoutingRules.value.push({ pattern: "", providers: [] });
-};
+  editModelRoutingRules.value.push({ pattern: '', providers: [] })
+}
 
 // 删除编辑表单的路由规则
 const removeEditRoutingRule = (rule: ModelRoutingRule) => {
-  const index = editModelRoutingRules.value.indexOf(rule);
-  if (index === -1) return;
+  const index = editModelRoutingRules.value.indexOf(rule)
+  if (index === -1) return
 
-  const key = getEditRuleSearchKey(rule);
-  providerSearchRunner.clearKey(key);
-  clearProviderSearchStateByKey(key);
-  editModelRoutingRules.value.splice(index, 1);
-};
+  const key = getEditRuleSearchKey(rule)
+  providerSearchRunner.clearKey(key)
+  clearProviderSearchStateByKey(key)
+  editModelRoutingRules.value.splice(index, 1)
+}
 
 const resetModelsListState = (
   state: typeof createModelsListState,
   config?: Parameters<typeof createInitialModelsListState>[0],
 ) => {
-  Object.assign(state, createInitialModelsListState(config));
-};
+  Object.assign(state, createInitialModelsListState(config))
+}
 
 // 模型设置和探测选项共用本次表单的请求状态。
 const loadModelsListCandidates = async (mode: ModelsListCandidatesMode) => {
-  if (modelsListStatus[mode] === "loading" || modelsListStatus[mode] === "ready") return;
-  const groupID = mode === "create" ? 0 : editingGroup.value?.id;
-  if (groupID === undefined) return;
-  const request = { mode, groupID };
-  const requestID = modelsListCandidatesTracker.next(request);
-  const state = mode === "create" ? createModelsListState : editModelsListState;
-  const controller = new AbortController();
-  modelsListControllers[mode] = controller;
-  modelsListStatus[mode] = "loading";
+  if (modelsListStatus[mode] === 'loading' || modelsListStatus[mode] === 'ready') return
+  const groupID = mode === 'create' ? 0 : editingGroup.value?.id
+  if (groupID === undefined) return
+  const request = { mode, groupID }
+  const requestID = modelsListCandidatesTracker.next(request)
+  const state = mode === 'create' ? createModelsListState : editModelsListState
+  const controller = new AbortController()
+  modelsListControllers[mode] = controller
+  modelsListStatus[mode] = 'loading'
   try {
-    const models = await adminAPI.groups.getModelsListCandidates(groupID, controller.signal);
-    if (!modelsListCandidatesTracker.isCurrent(requestID, request)) return;
-    setModelsListCandidates(state, models);
-    modelsListStatus[mode] = "ready";
+    const models = await adminAPI.groups.getModelsListCandidates(groupID, controller.signal)
+    if (!modelsListCandidatesTracker.isCurrent(requestID, request)) return
+    setModelsListCandidates(state, models)
+    modelsListStatus[mode] = 'ready'
   } catch {
     if (modelsListCandidatesTracker.isCurrent(requestID, request)) {
-      modelsListStatus[mode] = "error";
+      modelsListStatus[mode] = 'error'
     }
   } finally {
-    if (modelsListControllers[mode] === controller) delete modelsListControllers[mode];
+    if (modelsListControllers[mode] === controller) delete modelsListControllers[mode]
   }
-};
+}
 
 const resetModelsListRequest = (mode: ModelsListCandidatesMode) => {
-  modelsListCandidatesTracker.invalidate(mode);
-  modelsListControllers[mode]?.abort();
-  delete modelsListControllers[mode];
-  modelsListStatus[mode] = "idle";
-};
+  modelsListCandidatesTracker.invalidate(mode)
+  modelsListControllers[mode]?.abort()
+  delete modelsListControllers[mode]
+  modelsListStatus[mode] = 'idle'
+}
 
 function buildAvailabilityProbeModelOptions(models: string[], selected: string) {
-  const options = [{ value: "", label: t("admin.groups.availabilityProbe.selectModel") }];
+  const options = [{ value: '', label: t('admin.groups.availabilityProbe.selectModel') }]
   // 当前保存的型号继续显示，管理员可以在候选可用后换成其他型号。
-  if (selected && !models.includes(selected)) options.push({ value: selected, label: selected });
-  return options.concat(models.map(model => ({ value: model, label: model })));
+  if (selected && !models.includes(selected)) options.push({ value: selected, label: selected })
+  return options.concat(models.map((model) => ({ value: model, label: model })))
 }
 
 const resetAvailabilityProbeFormState = (
   form: typeof createForm | typeof editForm,
   config?: GroupAvailabilityProbeConfig | null,
 ) => {
-  form.availability_probe_enabled = config?.enabled ?? false;
-  form.availability_probe_model_id = config?.model_id ?? "";
-  form.availability_probe_prompt = config?.prompt ?? "hi";
-  form.availability_probe_interval_minutes = config?.interval_minutes ?? 30;
-  form.availability_probe_timeout_seconds = config?.timeout_seconds ?? 30;
-  form.availability_probe_max_retries = config?.max_retries ?? 3;
-  form.availability_probe_user_agent = config?.user_agent ?? "";
-};
+  form.availability_probe_enabled = config?.enabled ?? false
+  form.availability_probe_model_id = config?.model_id ?? ''
+  form.availability_probe_prompt = config?.prompt ?? 'hi'
+  form.availability_probe_interval_minutes = config?.interval_minutes ?? 30
+  form.availability_probe_timeout_seconds = config?.timeout_seconds ?? 30
+  form.availability_probe_max_retries = config?.max_retries ?? 3
+  form.availability_probe_user_agent = config?.user_agent ?? ''
+}
 
 const buildAvailabilityProbeConfig = (
   form: typeof createForm | typeof editForm,
 ): GroupAvailabilityProbeConfig => {
   if (!form.availability_probe_enabled) {
-    return { enabled: false };
+    return { enabled: false }
   }
 
-  const modelID = form.availability_probe_model_id.trim();
-  const prompt = form.availability_probe_prompt.trim();
+  const modelID = form.availability_probe_model_id.trim()
+  const prompt = form.availability_probe_prompt.trim()
   if (!modelID) {
-    throw new Error(t("admin.groups.availabilityProbe.modelRequired"));
+    throw new Error(t('admin.groups.availabilityProbe.modelRequired'))
   }
   if (!prompt) {
-    throw new Error(t("admin.groups.availabilityProbe.promptRequired"));
+    throw new Error(t('admin.groups.availabilityProbe.promptRequired'))
   }
 
   return {
@@ -1415,72 +1337,73 @@ const buildAvailabilityProbeConfig = (
     // Number("") 为 0，这里有意保留 0 次重试的显式配置。
     max_retries: Number(form.availability_probe_max_retries),
     user_agent: form.availability_probe_user_agent.trim(),
-  };
-};
+  }
+}
 
 // 将 UI 格式的路由规则转换为 API 格式
 const convertRoutingRulesToApiFormat = (
   rules: ModelRoutingRule[],
 ): Record<string, number[]> | null => {
-  const result: Record<string, number[]> = {};
-  let hasValidRules = false;
+  const result: Record<string, number[]> = {}
+  let hasValidRules = false
 
   for (const rule of rules) {
-    const pattern = rule.pattern.trim();
-    if (!pattern) continue;
+    const pattern = rule.pattern.trim()
+    if (!pattern) continue
 
-    const providerIds = rule.providers.map((a) => a.id).filter((id) => id > 0);
+    const providerIds = rule.providers.map((a) => a.id).filter((id) => id > 0)
 
     if (providerIds.length > 0) {
-      result[pattern] = providerIds;
-      hasValidRules = true;
+      result[pattern] = providerIds
+      hasValidRules = true
     }
   }
 
-  return hasValidRules ? result : null;
-};
+  return hasValidRules ? result : null
+}
 
 // 将 API 格式的路由规则转换为 UI 格式（需要加载提供商名称）
 const convertApiFormatToRoutingRules = async (
   apiFormat: Record<string, number[]> | null,
   signal: AbortSignal,
 ): Promise<ModelRoutingRule[]> => {
-  if (!apiFormat) return [];
+  if (!apiFormat) return []
 
-  const rules: ModelRoutingRule[] = [];
+  const rules: ModelRoutingRule[] = []
   for (const [pattern, providerIds] of Object.entries(apiFormat)) {
     // 加载提供商信息
-    const providers: SimpleProvider[] = [];
+    const providers: SimpleProvider[] = []
     for (const id of providerIds) {
-      if (signal.aborted) return [];
+      if (signal.aborted) return []
       try {
-        const provider = await adminAPI.providers.getById(id);
-        providers.push({ id: provider.id, name: provider.name });
+        const provider = await adminAPI.providers.getById(id)
+        providers.push({ id: provider.id, name: provider.name })
       } catch {
         // 如果提供商不存在，仍然显示 ID
-        providers.push({ id, name: `#${id}` });
+        providers.push({ id, name: `#${id}` })
       }
     }
-    rules.push({ pattern, providers });
+    rules.push({ pattern, providers })
   }
-  return rules;
-};
+  return rules
+}
 
 const editForm = reactive({
-  localization: undefined as LocalizedUpdate<{ display_name: string; description: string }> | undefined,
-  name: "",
-  description: "",
-  display_brand: "",
-  scheduler_type: "basic" as GroupSchedulerType,
+  localization: undefined as
+    LocalizedUpdate<{ display_name: string; description: string }> | undefined,
+  name: '',
+  description: '',
+  display_brand: '',
+  scheduler_type: 'basic' as GroupSchedulerType,
   advanced_scheduler_overrides: {} as GroupAdvancedSchedulerOverrides,
   protocol_fallbacks: {} as Partial<Record<ProtocolID, ProtocolID[]>>,
-  responses_image_policy: "inherit" as "inherit" | "enabled" | "disabled" | "block",
+  responses_image_policy: 'inherit' as 'inherit' | 'enabled' | 'disabled' | 'block',
   allowed_protocols: [] as ProtocolID[],
   rate_multiplier: 1.0,
   is_exclusive: false,
   // 会话隔离开关
   session_isolation_enabled: false,
-  status: "active" as "active" | "inactive",
+  status: 'active' as 'active' | 'inactive',
 
   routing_policy: defaultRoutingPolicy(),
   // 图片生成权限
@@ -1496,7 +1419,7 @@ const editForm = reactive({
   // OpenAI Messages 模型映射（仅 openai 平台使用）
   allow_live: false,
   // OpenAI 分组级 Fast 强制策略
-  openai_fast_policy: "follow_request",
+  openai_fast_policy: 'follow_request',
 
   default_mapped_model: '',
   // 提供商过滤控制（OpenAI/Antigravity 平台）
@@ -1508,186 +1431,188 @@ const editForm = reactive({
   copy_providers_from_group_ids: [] as number[],
   // 分组级 RPM 限制（每用户每分钟最大请求数；0 = 不限制）
   rpm_limit: 0 as number,
-  max_reasoning_effort: "",
+  max_reasoning_effort: '',
   max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
   reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
   // 分组主动可用性探测配置
   availability_probe_enabled: false,
-  availability_probe_model_id: "",
-  availability_probe_prompt: "hi",
+  availability_probe_model_id: '',
+  availability_probe_prompt: 'hi',
   availability_probe_interval_minutes: 30,
   availability_probe_timeout_seconds: 30,
   availability_probe_max_retries: 3,
-  availability_probe_user_agent: "",
-});
+  availability_probe_user_agent: '',
+})
 
 // 草稿默认值必须在目录就绪后建立；空集合是用户配置，不能作为“未初始化”的标记。
 function initializeGroupProtocolDefaults(form: {
-  allowed_protocols: ProtocolID[];
-  protocol_fallbacks: Partial<Record<ProtocolID, ProtocolID[]>>;
+  allowed_protocols: ProtocolID[]
+  protocol_fallbacks: Partial<Record<ProtocolID, ProtocolID[]>>
 }) {
-  const profile = protocolCatalog.value?.groups[0];
-  if (!profile) return;
-  form.allowed_protocols = [...profile.defaults];
-  form.protocol_fallbacks = { ...profile.default_fallbacks };
+  const profile = protocolCatalog.value?.groups[0]
+  if (!profile) return
+  form.allowed_protocols = [...profile.defaults]
+  form.protocol_fallbacks = { ...profile.default_fallbacks }
 }
 
 // 编辑回显保留服务器配置；只有目录未就绪时的主动平台切换需要延后初始化。
-const editProtocolDefaultsPending = ref(false);
-watch(protocolCatalog, (catalog, previous) => {
-  if (catalog && !previous) initializeGroupProtocolDefaults(createForm);
-}, { immediate: true });
+const editProtocolDefaultsPending = ref(false)
+watch(
+  protocolCatalog,
+  (catalog, previous) => {
+    if (catalog && !previous) initializeGroupProtocolDefaults(createForm)
+  },
+  { immediate: true },
+)
 watch(protocolCatalog, (catalog) => {
   if (catalog && editProtocolDefaultsPending.value) {
-    initializeGroupProtocolDefaults(editForm);
-    editProtocolDefaultsPending.value = false;
+    initializeGroupProtocolDefaults(editForm)
+    editProtocolDefaultsPending.value = false
   }
-});
+})
 
 // 根据分组类型返回不同的删除确认消息
 const deleteConfirmMessage = computed(() => {
   if (!deletingGroup.value) {
-    return "";
+    return ''
   }
-  return t("admin.groups.deleteConfirm", { name: deletingGroup.value.name });
-});
+  return t('admin.groups.deleteConfirm', { name: deletingGroup.value.name })
+})
 
 const loadLiveCapability = async () => {
-  if (liveCapability.value) return liveCapability.value;
+  if (liveCapability.value) return liveCapability.value
   if (!liveCapabilityRequest) {
     liveCapabilityRequest = adminAPI.groups
       .getLiveCapability()
       .catch(() => ({ supported: false }))
       .finally(() => {
-        liveCapabilityRequest = null;
-      });
+        liveCapabilityRequest = null
+      })
   }
-  liveCapability.value = await liveCapabilityRequest;
-  return liveCapability.value ?? { supported: false };
-};
+  liveCapability.value = await liveCapabilityRequest
+  return liveCapability.value ?? { supported: false }
+}
 
 const confirmUnsupportedLive = () => {
-  if (pendingLiveForm.value === "create") createForm.allow_live = true;
-  if (pendingLiveForm.value === "edit") editForm.allow_live = true;
-  pendingLiveForm.value = null;
-};
+  if (pendingLiveForm.value === 'create') createForm.allow_live = true
+  if (pendingLiveForm.value === 'edit') editForm.allow_live = true
+  pendingLiveForm.value = null
+}
 
 const cancelUnsupportedLive = () => {
-  pendingLiveForm.value = null;
-};
+  pendingLiveForm.value = null
+}
 
 const loadGroups = async () => {
   if (abortController) {
-    abortController.abort();
+    abortController.abort()
   }
-  const currentController = new AbortController();
-  abortController = currentController;
-  const { signal } = currentController;
-  loading.value = true;
+  const currentController = new AbortController()
+  abortController = currentController
+  const { signal } = currentController
+  loading.value = true
   try {
     const response = await adminAPI.groups.listTable(
       pagination.page,
       pagination.page_size,
       {
-        status: filters.status === "active" || filters.status === "inactive" ? filters.status : undefined,
+        status:
+          filters.status === 'active' || filters.status === 'inactive' ? filters.status : undefined,
         search: searchQuery.value.trim() || undefined,
         sort_by: sortState.sort_by,
         sort_order: sortState.sort_order,
       },
       { signal },
-    );
-    if (signal.aborted) return;
-    groups.value = response.items;
-    pagination.total = response.total;
-    pagination.pages = response.pages;
+    )
+    if (signal.aborted) return
+    groups.value = response.items
+    pagination.total = response.total
+    pagination.pages = response.pages
     if (hasVisibleUsageColumn.value) {
-      loadUsageSummary();
+      loadUsageSummary()
     } else {
-      usageLoading.value = false;
+      usageLoading.value = false
     }
     if (hasVisibleCapacityColumn.value) {
-      loadCapacitySummary();
+      loadCapacitySummary()
     }
   } catch (error: any) {
-    if (
-      signal.aborted ||
-      error?.name === "AbortError" ||
-      error?.code === "ERR_CANCELED"
-    ) {
-      return;
+    if (signal.aborted || error?.name === 'AbortError' || error?.code === 'ERR_CANCELED') {
+      return
     }
-    appStore.showError(t("admin.groups.failedToLoad"));
-    console.error("Error loading groups:", error);
+    appStore.showError(t('admin.groups.failedToLoad'))
+    console.error('Error loading groups:', error)
   } finally {
     if (abortController === currentController && !signal.aborted) {
-      loading.value = false;
+      loading.value = false
     }
   }
-};
+}
 
 const loadUnavailableFallbackGroups = async () => {
   try {
-    unavailableFallbackGroups.value = await adminAPI.groups.getOptions();
+    unavailableFallbackGroups.value = await adminAPI.groups.getOptions()
   } catch (error) {
-    console.error("Error loading unavailable fallback groups:", error);
+    console.error('Error loading unavailable fallback groups:', error)
   }
-};
+}
 
 const formatGroupBalance = (cost: number | null | undefined): string =>
-  formatBalanceAmount(cost, { fractionDigits: 2 });
+  formatBalanceAmount(cost, { fractionDigits: 2 })
 
-const normalizeDisplayBrand = (value: string): string => value.trim().slice(0, 50);
+const normalizeDisplayBrand = (value: string): string => value.trim().slice(0, 50)
 
-const displayBrandLabel = (value: unknown): string =>
-  providerBrandDisplayName(String(value || ""));
+const displayBrandLabel = (value: unknown): string => providerBrandDisplayName(String(value || ''))
 
 const displayBrandBadgeClass = (value: unknown): string => {
-  const base =
-    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium";
-  return `${base} ${resolveProviderBrand(String(value || "")).badgeClass}`;
-};
+  const base = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium'
+  return `${base} ${resolveProviderBrand(String(value || '')).badgeClass}`
+}
 
 const loadUsageSummary = async () => {
   if (!hasVisibleUsageColumn.value) {
-    usageLoading.value = false;
-    return;
+    usageLoading.value = false
+    return
   }
-  usageLoading.value = true;
+  usageLoading.value = true
   try {
-    const data = await adminAPI.groups.getUsageSummary();
-    const map = new Map<number, { today_cost: number; yesterday_cost: number; total_cost: number }>();
+    const data = await adminAPI.groups.getUsageSummary()
+    const map = new Map<
+      number,
+      { today_cost: number; yesterday_cost: number; total_cost: number }
+    >()
     for (const item of data) {
       map.set(item.group_id, {
         today_cost: item.today_cost,
         yesterday_cost: item.yesterday_cost,
         total_cost: item.total_cost,
-      });
+      })
     }
-    usageMap.value = map;
+    usageMap.value = map
   } catch (error) {
-    console.error("Error loading group usage summary:", error);
+    console.error('Error loading group usage summary:', error)
   } finally {
-    usageLoading.value = false;
+    usageLoading.value = false
   }
-};
+}
 
 const loadCapacitySummary = async () => {
   if (!hasVisibleCapacityColumn.value) {
-    return;
+    return
   }
   try {
-    const data = await adminAPI.groups.getCapacitySummary();
+    const data = await adminAPI.groups.getCapacitySummary()
     const map = new Map<
       number,
       {
-        concurrencyUsed: number;
-        concurrencyMax: number;
-        sessionsUsed: number;
-        sessionsMax: number;
-        rpmUsed: number;
-        rpmMax: number;
+        concurrencyUsed: number
+        concurrencyMax: number
+        sessionsUsed: number
+        sessionsMax: number
+        rpmUsed: number
+        rpmMax: number
       }
-    >();
+    >()
     for (const item of data) {
       map.set(item.group_id, {
         concurrencyUsed: item.concurrency_used,
@@ -1696,352 +1621,345 @@ const loadCapacitySummary = async () => {
         sessionsMax: item.sessions_max,
         rpmUsed: item.rpm_used,
         rpmMax: item.rpm_max,
-      });
+      })
     }
-    capacityMap.value = map;
+    capacityMap.value = map
   } catch (error) {
-    console.error("Error loading group capacity summary:", error);
+    console.error('Error loading group capacity summary:', error)
   }
-};
+}
 
-let searchTimeout: ReturnType<typeof setTimeout>;
+let searchTimeout: ReturnType<typeof setTimeout>
 const handleSearch = () => {
-  clearTimeout(searchTimeout);
+  clearTimeout(searchTimeout)
   searchTimeout = setTimeout(() => {
-    pagination.page = 1;
-    loadGroups();
-  }, 300);
-};
+    pagination.page = 1
+    loadGroups()
+  }, 300)
+}
 
 const handlePageChange = (page: number) => {
-  pagination.page = page;
-  loadGroups();
-};
+  pagination.page = page
+  loadGroups()
+}
 
 const handlePageSizeChange = (pageSize: number) => {
-  pagination.page_size = pageSize;
-  pagination.page = 1;
-  loadGroups();
-};
+  pagination.page_size = pageSize
+  pagination.page = 1
+  loadGroups()
+}
 
 const handleSort = (key: string, order: 'asc' | 'desc') => {
-  sortState.sort_by = key;
-  sortState.sort_order = order;
-  pagination.page = 1;
-  loadGroups();
-};
+  sortState.sort_by = key
+  sortState.sort_order = order
+  pagination.page = 1
+  loadGroups()
+}
 
 const openCreateModal = () => {
-  showCreateModal.value = true;
-};
+  showCreateModal.value = true
+}
 
 const closeCreateModal = () => {
-  showCreateModal.value = false;
-  resetModelsListRequest("create");
+  showCreateModal.value = false
+  resetModelsListRequest('create')
   createModelRoutingRules.value.forEach((rule) => {
-    providerSearchRunner.clearKey(getCreateRuleSearchKey(rule));
-  });
-  clearAllProviderSearchState();
-  createForm.localization = undefined;
-  createForm.name = "";
-  createForm.description = "";
-  createForm.display_brand = "";
-  createForm.scheduler_type = "basic";
-  createForm.advanced_scheduler_overrides = {};
-  initializeGroupProtocolDefaults(createForm);
-  createForm.responses_image_policy = "inherit";
-  createForm.rate_multiplier = 1.0;
-  createForm.is_exclusive = false;
-  createForm.session_isolation_enabled = false;
-  createForm.allow_image_generation = false;
-  createForm.allow_batch_image_generation = false;
+    providerSearchRunner.clearKey(getCreateRuleSearchKey(rule))
+  })
+  clearAllProviderSearchState()
+  createForm.localization = undefined
+  createForm.name = ''
+  createForm.description = ''
+  createForm.display_brand = ''
+  createForm.scheduler_type = 'basic'
+  createForm.advanced_scheduler_overrides = {}
+  initializeGroupProtocolDefaults(createForm)
+  createForm.responses_image_policy = 'inherit'
+  createForm.rate_multiplier = 1.0
+  createForm.is_exclusive = false
+  createForm.session_isolation_enabled = false
+  createForm.allow_image_generation = false
+  createForm.allow_batch_image_generation = false
 
-  createForm.routing_policy = defaultRoutingPolicy();
+  createForm.routing_policy = defaultRoutingPolicy()
 
-  createForm.claude_code_only = false;
-  createForm.fallback_group_id = null;
-  createForm.fallback_group_id_on_invalid_request = null;
-  createForm.unavailable_fallback_group_id = null;
-  createForm.allow_live = false;
-  createForm.openai_fast_policy = "follow_request";
+  createForm.claude_code_only = false
+  createForm.fallback_group_id = null
+  createForm.fallback_group_id_on_invalid_request = null
+  createForm.unavailable_fallback_group_id = null
+  createForm.allow_live = false
+  createForm.openai_fast_policy = 'follow_request'
 
-  createForm.require_oauth_only = false;
-  createForm.require_privacy_set = false;
-  createForm.copy_providers_from_group_ids = [];
-  createForm.rpm_limit = 0;
-  createForm.max_reasoning_effort = "";
-  createForm.max_reasoning_effort_over_limit = reasoningEffortOverLimitDowngrade;
-  createForm.reasoning_effort_mappings = [];
-  createSettingsRef.value?.resetValidation();
-  resetAvailabilityProbeFormState(createForm);
-  resetModelsListState(createModelsListState);
-  createModelRoutingRules.value = [];
-};
+  createForm.require_oauth_only = false
+  createForm.require_privacy_set = false
+  createForm.copy_providers_from_group_ids = []
+  createForm.rpm_limit = 0
+  createForm.max_reasoning_effort = ''
+  createForm.max_reasoning_effort_over_limit = reasoningEffortOverLimitDowngrade
+  createForm.reasoning_effort_mappings = []
+  createSettingsRef.value?.resetValidation()
+  resetAvailabilityProbeFormState(createForm)
+  resetModelsListState(createModelsListState)
+  createModelRoutingRules.value = []
+}
 
 // 整份表单统一校验，业务校验失败也要定位到对应页签中的字段。
-const validateGroupForm = async (target: "create" | "edit"): Promise<boolean> => {
-  const form = target === "create" ? createForm : editForm;
-  const tabs = target === "create" ? createSettingsRef.value : editSettingsRef.value;
-  if (tabs && !(await tabs.validate())) return false;
+const validateGroupForm = async (target: 'create' | 'edit'): Promise<boolean> => {
+  const form = target === 'create' ? createForm : editForm
+  const tabs = target === 'create' ? createSettingsRef.value : editSettingsRef.value
+  if (tabs && !(await tabs.validate())) return false
   if (!form.name.trim()) {
-    appStore.showError(t("admin.groups.nameRequired"));
-    await tabs?.revealField('[data-group-field="name"]');
-    return false;
+    appStore.showError(t('admin.groups.nameRequired'))
+    await tabs?.revealField('[data-group-field="name"]')
+    return false
   }
-  const modelsState = target === "create" ? createModelsListState : editModelsListState;
-  const configureModels = modelsState.enabled && (target === "create" || modelsState.modified);
-  const configureProbe = form.availability_probe_enabled && (target === "create" || editProbeChanged.value);
-  if ((configureModels || configureProbe) && modelsListStatus[target] !== "ready") {
-    appStore.showError(t(modelsListStatus[target] === "error"
-      ? "admin.groups.modelsList.loadFailed"
-      : "admin.groups.modelsList.loading"));
-    await tabs?.revealField(configureModels ? '[data-group-field="models-list"]' : '[data-group-field="probe-model"]');
-    return false;
+  const modelsState = target === 'create' ? createModelsListState : editModelsListState
+  const configureModels = modelsState.enabled && (target === 'create' || modelsState.modified)
+  const configureProbe =
+    form.availability_probe_enabled && (target === 'create' || editProbeChanged.value)
+  if ((configureModels || configureProbe) && modelsListStatus[target] !== 'ready') {
+    appStore.showError(
+      t(
+        modelsListStatus[target] === 'error'
+          ? 'admin.groups.modelsList.loadFailed'
+          : 'admin.groups.modelsList.loading',
+      ),
+    )
+    await tabs?.revealField(
+      configureModels ? '[data-group-field="models-list"]' : '[data-group-field="probe-model"]',
+    )
+    return false
   }
   try {
-    if (configureProbe && !getAvailabilityProbeCandidateModels(modelsState).includes(form.availability_probe_model_id.trim())) {
-      throw new Error(t("admin.groups.availabilityProbe.modelRequired"));
+    if (
+      configureProbe &&
+      !getAvailabilityProbeCandidateModels(modelsState).includes(
+        form.availability_probe_model_id.trim(),
+      )
+    ) {
+      throw new Error(t('admin.groups.availabilityProbe.modelRequired'))
     }
-    if (target === "create" || editProbeChanged.value) buildAvailabilityProbeConfig(form);
+    if (target === 'create' || editProbeChanged.value) buildAvailabilityProbeConfig(form)
   } catch (error) {
-    appStore.showError(extractApiErrorMessage(error));
-    await tabs?.revealField(form.availability_probe_model_id.trim()
-      ? '[data-group-field="probe-prompt"]'
-      : '[data-group-field="probe-model"]');
-    return false;
+    appStore.showError(extractApiErrorMessage(error))
+    await tabs?.revealField(
+      form.availability_probe_model_id.trim()
+        ? '[data-group-field="probe-prompt"]'
+        : '[data-group-field="probe-model"]',
+    )
+    return false
   }
-  return true;
-};
+  return true
+}
 
 const handleCreateGroup = async () => {
-  if (!protocolCatalog.value || submitting.value || !(await validateGroupForm("create"))) return;
-  if (submitting.value || !showCreateModal.value) return;
-  submitting.value = true;
+  if (!protocolCatalog.value || submitting.value || !(await validateGroupForm('create'))) return
+  if (submitting.value || !showCreateModal.value) return
+  submitting.value = true
   try {
-    const availabilityProbeConfig = buildAvailabilityProbeConfig(createForm);
+    const availabilityProbeConfig = buildAvailabilityProbeConfig(createForm)
     // 构建请求数据，包含模型路由配置
     const requestData = {
       ...createForm,
       allow_image_generation: undefined,
       allow_batch_image_generation: undefined,
       allow_live: undefined,
-      allowed_protocols: effectiveGroupClientProtocols(
-        createForm.allowed_protocols,
-      ),
-      protocol_fallbacks: sanitizeGroupProtocolFallbacks(
-        createForm.protocol_fallbacks,
-      ),
+      allowed_protocols: effectiveGroupClientProtocols(createForm.allowed_protocols),
+      protocol_fallbacks: sanitizeGroupProtocolFallbacks(createForm.protocol_fallbacks),
       responses_image_policy: createForm.responses_image_policy,
       display_brand: normalizeDisplayBrand(createForm.display_brand),
       routing_policy: createForm.routing_policy,
 
-      model_routing: convertRoutingRulesToApiFormat(
-        createModelRoutingRules.value,
-      ),
+      model_routing: convertRoutingRulesToApiFormat(createModelRoutingRules.value),
       models_list_config: buildCreateModelsListConfig(createModelsListState),
       availability_probe_config: availabilityProbeConfig,
-      openai_fast_policy: normalizeGroupOpenAIFastPolicy(
-        createForm.openai_fast_policy,
-      ),
+      openai_fast_policy: normalizeGroupOpenAIFastPolicy(createForm.openai_fast_policy),
 
       max_reasoning_effort_over_limit: normalizeReasoningEffortOverLimit(
         createForm.max_reasoning_effort_over_limit,
       ),
-      reasoning_effort_mappings: reasoningEffortMappingsToAPI(
-        createForm.reasoning_effort_mappings,
-      ),
-    };
-    delete (requestData as any).availability_probe_enabled;
-    delete (requestData as any).availability_probe_model_id;
-    delete (requestData as any).availability_probe_prompt;
-    delete (requestData as any).availability_probe_interval_minutes;
-    delete (requestData as any).availability_probe_timeout_seconds;
-    delete (requestData as any).availability_probe_max_retries;
-    delete (requestData as any).availability_probe_user_agent;
+      reasoning_effort_mappings: reasoningEffortMappingsToAPI(createForm.reasoning_effort_mappings),
+    }
+    delete (requestData as any).availability_probe_enabled
+    delete (requestData as any).availability_probe_model_id
+    delete (requestData as any).availability_probe_prompt
+    delete (requestData as any).availability_probe_interval_minutes
+    delete (requestData as any).availability_probe_timeout_seconds
+    delete (requestData as any).availability_probe_max_retries
+    delete (requestData as any).availability_probe_user_agent
 
-    await adminAPI.groups.create(requestData);
-    appStore.showSuccess(t("admin.groups.groupCreated"));
-    closeCreateModal();
-    loadGroups();
-    loadUnavailableFallbackGroups();
+    await adminAPI.groups.create(requestData)
+    appStore.showSuccess(t('admin.groups.groupCreated'))
+    closeCreateModal()
+    loadGroups()
+    loadUnavailableFallbackGroups()
     // Only advance tour if active, on submit step, and creation succeeded
     if (onboardingStore.isCurrentStep('[data-tour="group-form-submit"]')) {
-      onboardingStore.nextStep(500);
+      onboardingStore.nextStep(500)
     }
-    } catch (error: any) {
-      appStore.showError(
-        extractApiErrorMessage(error, t("admin.groups.failedToCreate")),
-      );
-    console.error("Error creating group:", error);
+  } catch (error: any) {
+    appStore.showError(extractApiErrorMessage(error, t('admin.groups.failedToCreate')))
+    console.error('Error creating group:', error)
     // Don't advance tour on error
   } finally {
-    submitting.value = false;
+    submitting.value = false
   }
-};
+}
 
 const handleEdit = (row: AdminGroupTableRow) => {
-  closeEditModal();
-  editDetailID.value = row.id;
-  showEditModal.value = true;
-  void loadEditGroup(row.id);
-};
+  closeEditModal()
+  editDetailID.value = row.id
+  showEditModal.value = true
+  void loadEditGroup(row.id)
+}
 
 const retryEditGroup = () => {
-  if (editDetailID.value !== null) void loadEditGroup(editDetailID.value);
-};
+  if (editDetailID.value !== null) void loadEditGroup(editDetailID.value)
+}
 
 const loadEditGroup = async (id: number) => {
-  editDetailController?.abort();
-  const controller = new AbortController();
-  editDetailController = controller;
-  editDetailLoading.value = true;
-  editDetailError.value = false;
+  editDetailController?.abort()
+  const controller = new AbortController()
+  editDetailController = controller
+  editDetailLoading.value = true
+  editDetailError.value = false
   try {
-    const group = await adminAPI.groups.getById(id, { signal: controller.signal });
-    if (controller.signal.aborted || editDetailController !== controller) return;
+    const group = await adminAPI.groups.getById(id, { signal: controller.signal })
+    if (controller.signal.aborted || editDetailController !== controller) return
     // 显示规则前补齐提供商名，失效的详情请求不能替换当前表单。
-    const rules = await convertApiFormatToRoutingRules(group.model_routing, controller.signal);
-    if (controller.signal.aborted || editDetailController !== controller) return;
-    fillEditForm(group);
-    editModelRoutingRules.value = rules;
-    editingGroup.value = group;
+    const rules = await convertApiFormatToRoutingRules(group.model_routing, controller.signal)
+    if (controller.signal.aborted || editDetailController !== controller) return
+    fillEditForm(group)
+    editModelRoutingRules.value = rules
+    editingGroup.value = group
   } catch {
-    if (editDetailController === controller) editDetailError.value = true;
+    if (editDetailController === controller) editDetailError.value = true
   } finally {
     if (editDetailController === controller) {
-      editDetailController = null;
-      editDetailLoading.value = false;
+      editDetailController = null
+      editDetailLoading.value = false
     }
   }
-};
+}
 
 const fillEditForm = (group: AdminGroup) => {
-  editForm.localization = group.localization ? JSON.parse(JSON.stringify(group.localization)) : undefined;
-  editForm.name = group.name;
-  editForm.description = group.description || "";
-  editForm.display_brand = group.display_brand || "";
-  editForm.scheduler_type = group.scheduler_type ?? "basic";
+  editForm.localization = group.localization
+    ? JSON.parse(JSON.stringify(group.localization))
+    : undefined
+  editForm.name = group.name
+  editForm.description = group.description || ''
+  editForm.display_brand = group.display_brand || ''
+  editForm.scheduler_type = group.scheduler_type ?? 'basic'
   editForm.advanced_scheduler_overrides = cloneAdvancedSchedulerOverrides(
     group.advanced_scheduler_overrides,
-  );
-  editForm.rate_multiplier = group.rate_multiplier;
-  editForm.is_exclusive = group.is_exclusive;
-  editForm.session_isolation_enabled =
-    group.session_isolation_enabled ?? false;
-  editForm.status = group.status;
+  )
+  editForm.rate_multiplier = group.rate_multiplier
+  editForm.is_exclusive = group.is_exclusive
+  editForm.session_isolation_enabled = group.session_isolation_enabled ?? false
+  editForm.status = group.status
 
-  editForm.routing_policy = cloneRoutingPolicy(group.routing_policy);
-  editForm.allow_image_generation = group.allowed_protocols?.some(id => ['openai_images_generations','openai_images_edits','image_batches'].includes(id)) ?? false;
+  editForm.routing_policy = cloneRoutingPolicy(group.routing_policy)
+  editForm.allow_image_generation =
+    group.allowed_protocols?.some((id) =>
+      ['openai_images_generations', 'openai_images_edits', 'image_batches'].includes(id),
+    ) ?? false
   editForm.allow_batch_image_generation =
-    group.allowed_protocols?.includes('image_batches') ?? false;
+    group.allowed_protocols?.includes('image_batches') ?? false
 
-  editForm.claude_code_only = group.claude_code_only || false;
-  editForm.fallback_group_id = group.fallback_group_id;
-  editForm.fallback_group_id_on_invalid_request =
-    group.fallback_group_id_on_invalid_request;
-  editForm.unavailable_fallback_group_id =
-    group.unavailable_fallback_group_id;
-  editForm.allowed_protocols = effectiveGroupClientProtocols(
-    group.allowed_protocols,
-  );
-  editForm.protocol_fallbacks = sanitizeGroupProtocolFallbacks(
-    group.protocol_fallbacks,
-  );
-  editProtocolDefaultsPending.value = false;
-  editForm.responses_image_policy = group.responses_image_policy ?? "inherit";
-  editForm.allow_live = group.allowed_protocols?.includes('openai_live') ?? false;
+  editForm.claude_code_only = group.claude_code_only || false
+  editForm.fallback_group_id = group.fallback_group_id
+  editForm.fallback_group_id_on_invalid_request = group.fallback_group_id_on_invalid_request
+  editForm.unavailable_fallback_group_id = group.unavailable_fallback_group_id
+  editForm.allowed_protocols = effectiveGroupClientProtocols(group.allowed_protocols)
+  editForm.protocol_fallbacks = sanitizeGroupProtocolFallbacks(group.protocol_fallbacks)
+  editProtocolDefaultsPending.value = false
+  editForm.responses_image_policy = group.responses_image_policy ?? 'inherit'
+  editForm.allow_live = group.allowed_protocols?.includes('openai_live') ?? false
   editForm.openai_fast_policy = normalizeGroupOpenAIFastPolicy(
-    group.openai_fast_policy ?? (group.force_openai_fast ? "force_priority" : "follow_request"),
-  );
+    group.openai_fast_policy ?? (group.force_openai_fast ? 'force_priority' : 'follow_request'),
+  )
 
-  editForm.require_oauth_only = group.require_oauth_only ?? false;
-  editForm.require_privacy_set = group.require_privacy_set ?? false;
-  editForm.model_routing_enabled = group.model_routing_enabled || false;
-  editForm.copy_providers_from_group_ids = []; // 复制提供商字段每次编辑时重置为空
-  editForm.rpm_limit = group.rpm_limit ?? 0;
-  editForm.max_reasoning_effort = normalizeReasoningEffortForPlatform(
-    group.max_reasoning_effort,
-  );
+  editForm.require_oauth_only = group.require_oauth_only ?? false
+  editForm.require_privacy_set = group.require_privacy_set ?? false
+  editForm.model_routing_enabled = group.model_routing_enabled || false
+  editForm.copy_providers_from_group_ids = [] // 复制提供商字段每次编辑时重置为空
+  editForm.rpm_limit = group.rpm_limit ?? 0
+  editForm.max_reasoning_effort = normalizeReasoningEffortForPlatform(group.max_reasoning_effort)
   editForm.max_reasoning_effort_over_limit = normalizeReasoningEffortOverLimit(
     group.max_reasoning_effort_over_limit,
-  );
+  )
   editForm.reasoning_effort_mappings = reasoningEffortMappingsToRows(
     group.reasoning_effort_mappings,
-  );
-  resetAvailabilityProbeFormState(editForm, group.availability_probe_config);
-  resetModelsListState(editModelsListState, group.models_list_config);
-};
+  )
+  resetAvailabilityProbeFormState(editForm, group.availability_probe_config)
+  resetModelsListState(editModelsListState, group.models_list_config)
+}
 
 const patchEditForm = (patch: Partial<GroupSettingsDraft>) => {
-  if (Object.keys(patch).some(key => key.startsWith("availability_probe_"))) {
-    editProbeChanged.value = true;
+  if (Object.keys(patch).some((key) => key.startsWith('availability_probe_'))) {
+    editProbeChanged.value = true
   }
-  Object.assign(editForm, patch);
-};
+  Object.assign(editForm, patch)
+}
 
 const closeEditModal = () => {
-  editDetailController?.abort();
-  editDetailController = null;
-  editDetailID.value = null;
-  editDetailLoading.value = false;
-  editDetailError.value = false;
-  editProbeChanged.value = false;
-  resetModelsListRequest("edit");
+  editDetailController?.abort()
+  editDetailController = null
+  editDetailID.value = null
+  editDetailLoading.value = false
+  editDetailError.value = false
+  editProbeChanged.value = false
+  resetModelsListRequest('edit')
   editModelRoutingRules.value.forEach((rule) => {
-    providerSearchRunner.clearKey(getEditRuleSearchKey(rule));
-  });
-  clearAllProviderSearchState();
-  showEditModal.value = false;
-  editingGroup.value = null;
-  editForm.max_reasoning_effort = "";
-  editForm.max_reasoning_effort_over_limit = reasoningEffortOverLimitDowngrade;
-  editForm.reasoning_effort_mappings = [];
-  editSettingsRef.value?.resetValidation();
-  editModelRoutingRules.value = [];
-  editForm.scheduler_type = "basic";
-  editForm.advanced_scheduler_overrides = {};
-  editForm.session_isolation_enabled = false;
-  editForm.unavailable_fallback_group_id = null;
-  editForm.copy_providers_from_group_ids = [];
-  resetAvailabilityProbeFormState(editForm);
+    providerSearchRunner.clearKey(getEditRuleSearchKey(rule))
+  })
+  clearAllProviderSearchState()
+  showEditModal.value = false
+  editingGroup.value = null
+  editForm.max_reasoning_effort = ''
+  editForm.max_reasoning_effort_over_limit = reasoningEffortOverLimitDowngrade
+  editForm.reasoning_effort_mappings = []
+  editSettingsRef.value?.resetValidation()
+  editModelRoutingRules.value = []
+  editForm.scheduler_type = 'basic'
+  editForm.advanced_scheduler_overrides = {}
+  editForm.session_isolation_enabled = false
+  editForm.unavailable_fallback_group_id = null
+  editForm.copy_providers_from_group_ids = []
+  resetAvailabilityProbeFormState(editForm)
 
-  editForm.routing_policy = defaultRoutingPolicy();
+  editForm.routing_policy = defaultRoutingPolicy()
 
-  editForm.allow_live = false;
-  editForm.openai_fast_policy = "follow_request";
+  editForm.allow_live = false
+  editForm.openai_fast_policy = 'follow_request'
 
-  resetModelsListState(editModelsListState);
-};
+  resetModelsListState(editModelsListState)
+}
 
 const handleUpdateGroup = async () => {
-  if (!editingGroup.value) return;
-  if (!protocolCatalog.value || submitting.value || !(await validateGroupForm("edit"))) return;
-  if (submitting.value || !showEditModal.value || !editingGroup.value) return;
+  if (!editingGroup.value) return
+  if (!protocolCatalog.value || submitting.value || !(await validateGroupForm('edit'))) return
+  if (submitting.value || !showEditModal.value || !editingGroup.value) return
 
-  submitting.value = true;
+  submitting.value = true
   try {
     const availabilityProbeConfig = editProbeChanged.value
       ? buildAvailabilityProbeConfig(editForm)
-      : undefined;
-    const modelsListConfig = buildUpdateModelsListConfig(editModelsListState);
+      : undefined
+    const modelsListConfig = buildUpdateModelsListConfig(editModelsListState)
     // 转换 fallback_group_id: null -> 0 (后端使用 0 表示清除)
     const payload = {
       ...editForm,
       allow_image_generation: undefined,
       allow_batch_image_generation: undefined,
       allow_live: undefined,
-      allowed_protocols: effectiveGroupClientProtocols(
-        editForm.allowed_protocols,
-      ),
-      protocol_fallbacks: sanitizeGroupProtocolFallbacks(
-        editForm.protocol_fallbacks,
-      ),
+      allowed_protocols: effectiveGroupClientProtocols(editForm.allowed_protocols),
+      protocol_fallbacks: sanitizeGroupProtocolFallbacks(editForm.protocol_fallbacks),
       responses_image_policy: editForm.responses_image_policy,
       display_brand: normalizeDisplayBrand(editForm.display_brand),
       routing_policy: editForm.routing_policy,
 
-      fallback_group_id:
-        editForm.fallback_group_id === null ? 0 : editForm.fallback_group_id,
+      fallback_group_id: editForm.fallback_group_id === null ? 0 : editForm.fallback_group_id,
       fallback_group_id_on_invalid_request:
         editForm.fallback_group_id_on_invalid_request === null
           ? 0
@@ -2050,172 +1968,158 @@ const handleUpdateGroup = async () => {
         editForm.unavailable_fallback_group_id === null
           ? 0
           : editForm.unavailable_fallback_group_id,
-      model_routing: convertRoutingRulesToApiFormat(
-        editModelRoutingRules.value,
-      ),
+      model_routing: convertRoutingRulesToApiFormat(editModelRoutingRules.value),
       ...(modelsListConfig && { models_list_config: modelsListConfig }),
       ...(availabilityProbeConfig && { availability_probe_config: availabilityProbeConfig }),
-      openai_fast_policy: normalizeGroupOpenAIFastPolicy(
-        editForm.openai_fast_policy,
-      ),
+      openai_fast_policy: normalizeGroupOpenAIFastPolicy(editForm.openai_fast_policy),
 
       max_reasoning_effort_over_limit: normalizeReasoningEffortOverLimit(
         editForm.max_reasoning_effort_over_limit,
       ),
-      reasoning_effort_mappings: reasoningEffortMappingsToAPI(
-        editForm.reasoning_effort_mappings,
-      ),
-    };
-    delete (payload as any).availability_probe_enabled;
-    delete (payload as any).availability_probe_model_id;
-    delete (payload as any).availability_probe_prompt;
-    delete (payload as any).availability_probe_interval_minutes;
-    delete (payload as any).availability_probe_timeout_seconds;
-    delete (payload as any).availability_probe_max_retries;
-    delete (payload as any).availability_probe_user_agent;
+      reasoning_effort_mappings: reasoningEffortMappingsToAPI(editForm.reasoning_effort_mappings),
+    }
+    delete (payload as any).availability_probe_enabled
+    delete (payload as any).availability_probe_model_id
+    delete (payload as any).availability_probe_prompt
+    delete (payload as any).availability_probe_interval_minutes
+    delete (payload as any).availability_probe_timeout_seconds
+    delete (payload as any).availability_probe_max_retries
+    delete (payload as any).availability_probe_user_agent
 
-    await adminAPI.groups.update(editingGroup.value.id, payload);
-    appStore.showSuccess(t("admin.groups.groupUpdated"));
-    closeEditModal();
-    loadGroups();
-    loadUnavailableFallbackGroups();
-    } catch (error: any) {
-      appStore.showError(
-        extractApiErrorMessage(error, t("admin.groups.failedToUpdate")),
-      );
-    console.error("Error updating group:", error);
+    await adminAPI.groups.update(editingGroup.value.id, payload)
+    appStore.showSuccess(t('admin.groups.groupUpdated'))
+    closeEditModal()
+    loadGroups()
+    loadUnavailableFallbackGroups()
+  } catch (error: any) {
+    appStore.showError(extractApiErrorMessage(error, t('admin.groups.failedToUpdate')))
+    console.error('Error updating group:', error)
   } finally {
-    submitting.value = false;
+    submitting.value = false
   }
-};
+}
 
 const handleRateMultipliers = (group: AdminGroupTableRow) => {
-  rateMultipliersGroup.value = group;
-  showRateMultipliersModal.value = true;
-};
+  rateMultipliersGroup.value = group
+  showRateMultipliersModal.value = true
+}
 
 const handleRPMOverrides = (group: AdminGroupTableRow) => {
-  rpmOverridesGroup.value = group;
-  showRPMOverridesModal.value = true;
-};
+  rpmOverridesGroup.value = group
+  showRPMOverridesModal.value = true
+}
 
 const handleDuplicate = async (group: AdminGroupTableRow) => {
-  if (duplicatingGroupIds.has(group.id)) return;
+  if (duplicatingGroupIds.has(group.id)) return
 
-  duplicatingGroupIds.add(group.id);
+  duplicatingGroupIds.add(group.id)
   try {
-    const duplicate = await adminAPI.groups.duplicate(group.id);
-    appStore.showSuccess(
-      t("admin.groups.duplicateSuccess", { name: duplicate.name }),
-    );
-    await loadGroups();
+    const duplicate = await adminAPI.groups.duplicate(group.id)
+    appStore.showSuccess(t('admin.groups.duplicateSuccess', { name: duplicate.name }))
+    await loadGroups()
   } catch (error: unknown) {
-    appStore.showError(
-      extractApiErrorMessage(error, t("admin.groups.duplicateFailed")),
-    );
+    appStore.showError(extractApiErrorMessage(error, t('admin.groups.duplicateFailed')))
   } finally {
-    duplicatingGroupIds.delete(group.id);
+    duplicatingGroupIds.delete(group.id)
   }
-};
+}
 
 const handleDelete = (group: AdminGroupTableRow) => {
-  deletingGroup.value = group;
-  showDeleteDialog.value = true;
-};
+  deletingGroup.value = group
+  showDeleteDialog.value = true
+}
 
 const confirmDelete = async () => {
-  if (!deletingGroup.value) return;
+  if (!deletingGroup.value) return
 
   try {
-    await adminAPI.groups.delete(deletingGroup.value.id);
-    appStore.showSuccess(t("admin.groups.groupDeleted"));
-    showDeleteDialog.value = false;
-    deletingGroup.value = null;
-    loadGroups();
-    loadUnavailableFallbackGroups();
+    await adminAPI.groups.delete(deletingGroup.value.id)
+    appStore.showSuccess(t('admin.groups.groupDeleted'))
+    showDeleteDialog.value = false
+    deletingGroup.value = null
+    loadGroups()
+    loadUnavailableFallbackGroups()
   } catch (error: any) {
-    appStore.showError(
-      error.response?.data?.detail || t("admin.groups.failedToDelete"),
-    );
-    console.error("Error deleting group:", error);
+    appStore.showError(error.response?.data?.detail || t('admin.groups.failedToDelete'))
+    console.error('Error deleting group:', error)
   }
-};
+}
 
 // 点击外部关闭提供商搜索下拉框
 const handleClickOutside = (event: MouseEvent) => {
-  const target = event.target as HTMLElement;
+  const target = event.target as HTMLElement
   // 检查是否点击在下拉框或输入框内
-  if (!target.closest(".provider-search-container")) {
+  if (!target.closest('.provider-search-container')) {
     Object.keys(showProviderDropdown.value).forEach((key) => {
-      showProviderDropdown.value[key] = false;
-    });
+      showProviderDropdown.value[key] = false
+    })
   }
   if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
-    showColumnDropdown.value = false;
+    showColumnDropdown.value = false
   }
-};
+}
 
 // 打开排序弹窗
 const openSortModal = async () => {
   try {
     // 获取所有分组（不分页）
-    const allGroups = await adminAPI.groups.getOptions();
+    const allGroups = await adminAPI.groups.getOptions()
     // 按 sort_order 排序
-    sortableGroups.value = [...allGroups].sort(
-      (a, b) => a.sort_order - b.sort_order,
-    );
-    showSortModal.value = true;
+    sortableGroups.value = [...allGroups].sort((a, b) => a.sort_order - b.sort_order)
+    showSortModal.value = true
   } catch (error) {
-    appStore.showError(t("admin.groups.failedToLoad"));
-    console.error("Error loading groups for sorting:", error);
+    appStore.showError(t('admin.groups.failedToLoad'))
+    console.error('Error loading groups for sorting:', error)
   }
-};
+}
 
 // 关闭排序弹窗
 const closeSortModal = () => {
-  showSortModal.value = false;
-  sortableGroups.value = [];
-};
+  showSortModal.value = false
+  sortableGroups.value = []
+}
 
 // 保存排序
 const saveSortOrder = async () => {
-  sortSubmitting.value = true;
+  sortSubmitting.value = true
   try {
     const updates = sortableGroups.value.map((g, index) => ({
       id: g.id,
       sort_order: index * 10,
-    }));
-    await adminAPI.groups.updateSortOrder(updates);
-    appStore.showSuccess(t("admin.groups.sortOrderUpdated"));
-    closeSortModal();
-    loadGroups();
-    loadUnavailableFallbackGroups();
+    }))
+    await adminAPI.groups.updateSortOrder(updates)
+    appStore.showSuccess(t('admin.groups.sortOrderUpdated'))
+    closeSortModal()
+    loadGroups()
+    loadUnavailableFallbackGroups()
   } catch (error: any) {
-    appStore.showError(
-      error.response?.data?.detail || t("admin.groups.failedToUpdateSortOrder"),
-    );
-    console.error("Error updating sort order:", error);
+    appStore.showError(error.response?.data?.detail || t('admin.groups.failedToUpdateSortOrder'))
+    console.error('Error updating sort order:', error)
   } finally {
-    sortSubmitting.value = false;
+    sortSubmitting.value = false
   }
-};
+}
 
 onMounted(async () => {
-  try { await loadProtocolCatalog(); } catch { appStore.showError(t("admin.protocols.loadError")); }
-  loadGroups();
-  loadUnavailableFallbackGroups();
-  void loadLiveCapability();
-  document.addEventListener("click", handleClickOutside);
-});
+  try {
+    await loadProtocolCatalog()
+  } catch {
+    appStore.showError(t('admin.protocols.loadError'))
+  }
+  loadGroups()
+  loadUnavailableFallbackGroups()
+  void loadLiveCapability()
+  document.addEventListener('click', handleClickOutside)
+})
 
 onUnmounted(() => {
-  document.removeEventListener("click", handleClickOutside);
-  abortController?.abort();
-  editDetailController?.abort();
-  editDetailController = null;
-  resetModelsListRequest("create");
-  resetModelsListRequest("edit");
-  providerSearchRunner.clearAll();
-  clearAllProviderSearchState();
-});
+  document.removeEventListener('click', handleClickOutside)
+  abortController?.abort()
+  editDetailController?.abort()
+  editDetailController = null
+  resetModelsListRequest('create')
+  resetModelsListRequest('edit')
+  providerSearchRunner.clearAll()
+  clearAllProviderSearchState()
+})
 </script>

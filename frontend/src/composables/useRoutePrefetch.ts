@@ -31,7 +31,7 @@ const PREFETCH_ADJACENCY: Record<string, string[]> = {
   '/keys': ['/dashboard', '/usage'],
   '/usage': ['/keys', '/redeem'],
   '/redeem': ['/usage', '/profile'],
-  '/profile': ['/dashboard', '/keys']
+  '/profile': ['/dashboard', '/keys'],
 }
 
 /**
@@ -44,7 +44,7 @@ type IdleCallbackHandle = number | ReturnType<typeof setTimeout>
  */
 const scheduleIdleCallback = (
   callback: IdleRequestCallback,
-  options?: IdleRequestOptions
+  options?: IdleRequestOptions,
 ): IdleCallbackHandle => {
   if (typeof window.requestIdleCallback === 'function') {
     return window.requestIdleCallback(callback, options)
@@ -155,7 +155,7 @@ export function useRoutePrefetch(router?: Router) {
           })
         }
       },
-      { timeout: 2000 }
+      { timeout: 2000 },
     )
   }
 
@@ -193,7 +193,7 @@ export function useRoutePrefetch(router?: Router) {
     cancelPendingPrefetch,
     resetPrefetchState,
     _getPrefetchConfig: getPrefetchConfig,
-    _isAdminRoute: isAdminRoute
+    _isAdminRoute: isAdminRoute,
   }
 }
 

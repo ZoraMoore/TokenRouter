@@ -9,8 +9,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -19,14 +19,14 @@ describe('PlatformTypeBadge', () => {
     const wrapper = mount(PlatformTypeBadge, {
       props: {
         platform: 'qoder',
-        type: 'cosy'
+        type: 'cosy',
       },
       global: {
         stubs: {
           PlatformIcon: true,
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).toContain('Qoder')
@@ -39,14 +39,14 @@ describe('PlatformTypeBadge', () => {
       props: {
         platform: 'openai',
         type: 'oauth',
-        authMode: 'agentIdentity'
+        authMode: 'agentIdentity',
       },
       global: {
         stubs: {
           PlatformIcon: true,
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).toContain('Agent Identity')
@@ -65,8 +65,8 @@ describe('PlatformTypeBadge', () => {
         platform: 'grok',
         type: 'oauth',
         planType: 'BASIC',
-        subscriptionExpiresAt: '2027-01-01T00:00:00Z'
-      }
+        subscriptionExpiresAt: '2027-01-01T00:00:00Z',
+      },
     })
 
     expect(wrapper.text()).toContain('Grok Free')
@@ -82,7 +82,7 @@ describe('PlatformTypeBadge', () => {
 
   it('normalizes and colors paid Grok tiers', async () => {
     const wrapper = mount(PlatformTypeBadge, {
-      props: { platform: 'grok', type: 'oauth', planType: 'SuperGrok Heavy' }
+      props: { platform: 'grok', type: 'oauth', planType: 'SuperGrok Heavy' },
     })
 
     expect(wrapper.text()).toContain('SuperGrok Heavy')

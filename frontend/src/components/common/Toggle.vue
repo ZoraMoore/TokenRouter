@@ -5,7 +5,7 @@
     class="toggle-control relative inline-flex flex-shrink-0 cursor-pointer rounded-full border-0 p-0 transition-colors duration-normal ease-standard focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-dark-800"
     :class="[
       props.modelValue ? props.onClass : offTrackClass,
-      props.disabled && 'cursor-not-allowed opacity-50'
+      props.disabled && 'cursor-not-allowed opacity-50',
     ]"
     :data-size="props.size"
     :data-variant="props.variant"
@@ -24,29 +24,32 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-const props = withDefaults(defineProps<{
-  modelValue: boolean
-  size?: 'sm' | 'md'
-  /** inset:滑块内嵌留白(默认);flush:大滑块贴边(原 Headless 手写风)。 */
-  variant?: 'inset' | 'flush'
-  disabled?: boolean
-  /** 开/关态轨道配色透传,默认沿用全站统一的品牌蓝与中性灰。 */
-  onClass?: string
-  offClass?: string
-  /** 关态配色档:default=gray-300(既有消费方);soft=gray-200(手写开关迁移站点的原色)。 */
-  offTone?: 'default' | 'soft'
-}>(), {
-  size: 'md',
-  variant: 'inset',
-  disabled: false,
-  onClass: 'toggle-active',
-  offClass: undefined,
-  offTone: 'default'
-})
+const props = withDefaults(
+  defineProps<{
+    modelValue: boolean
+    size?: 'sm' | 'md'
+    /** inset:滑块内嵌留白(默认);flush:大滑块贴边(原 Headless 手写风)。 */
+    variant?: 'inset' | 'flush'
+    disabled?: boolean
+    /** 开/关态轨道配色透传,默认沿用全站统一的品牌蓝与中性灰。 */
+    onClass?: string
+    offClass?: string
+    /** 关态配色档:default=gray-300(既有消费方);soft=gray-200(手写开关迁移站点的原色)。 */
+    offTone?: 'default' | 'soft'
+  }>(),
+  {
+    size: 'md',
+    variant: 'inset',
+    disabled: false,
+    onClass: 'toggle-active',
+    offClass: undefined,
+    offTone: 'default',
+  },
+)
 
 const OFF_TONE_CLASSES = {
   default: 'bg-gray-300 dark:bg-dark-600',
-  soft: 'bg-gray-200 dark:bg-dark-600'
+  soft: 'bg-gray-200 dark:bg-dark-600',
 } as const
 
 const offTrackClass = computed(() => props.offClass ?? OFF_TONE_CLASSES[props.offTone])
@@ -95,6 +98,8 @@ function toggle() {
 }
 
 .toggle-control[aria-checked='true'] .toggle-thumb {
-  transform: translateX(calc(var(--toggle-track-w) - var(--toggle-thumb) - 2 * var(--toggle-inset)));
+  transform: translateX(
+    calc(var(--toggle-track-w) - var(--toggle-thumb) - 2 * var(--toggle-inset))
+  );
 }
 </style>

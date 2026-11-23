@@ -12,12 +12,19 @@
             <span class="h-8 w-8 shrink-0 overflow-hidden rounded-control shadow-sm">
               <img :src="siteLogo || '/logo.svg'" alt="Logo" class="h-full w-full object-contain" />
             </span>
-            <span class="truncate text-base font-semibold text-gray-950 dark:text-white">{{ siteName }}</span>
+            <span class="truncate text-base font-semibold text-gray-950 dark:text-white">{{
+              siteName
+            }}</span>
           </router-link>
 
           <div class="flex items-center gap-2 sm:gap-3">
-            <div class="hidden items-center gap-5 text-sm font-medium text-gray-600 dark:text-dark-300 md:flex">
-              <router-link to="/models" class="transition hover:text-gray-950 dark:hover:text-white">
+            <div
+              class="hidden items-center gap-5 text-sm font-medium text-gray-600 dark:text-dark-300 md:flex"
+            >
+              <router-link
+                to="/models"
+                class="transition hover:text-gray-950 dark:hover:text-white"
+              >
                 {{ t('home.nav.models') }}
               </router-link>
               <a
@@ -54,10 +61,9 @@
       </header>
     </template>
 
-    <section v-content-reveal="!isAuthenticated && motionRoute?.path"
-      :class="isAuthenticated
-        ? 'space-y-4'
-        : 'relative z-10 px-4 pb-12 pt-6 sm:px-6 lg:px-8'"
+    <section
+      v-content-reveal="!isAuthenticated && motionRoute?.path"
+      :class="isAuthenticated ? 'space-y-4' : 'relative z-10 px-4 pb-12 pt-6 sm:px-6 lg:px-8'"
     >
       <div :class="isAuthenticated ? 'space-y-4' : 'relative mx-auto max-w-[1400px] space-y-4'">
         <div v-if="!isAuthenticated" class="page-heading mb-4">
@@ -69,8 +75,12 @@
         <div v-else-if="errorMessage" class="card border-red-200 p-6 dark:border-red-500/30">
           <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('common.error') }}</h2>
-              <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">{{ errorMessage }}</p>
+              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">{{
+                t('common.error')
+              }}</h2>
+              <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">{{
+                errorMessage
+              }}</p>
             </div>
             <button class="btn btn-primary" type="button" @click="fetchMarketplace">
               {{ t('common.refresh') }}
@@ -78,11 +88,21 @@
           </div>
         </div>
 
-        <EmptyState v-else-if="!selectedGroup" class="card" :title="t('marketplace.noPublicGroups')" />
+        <EmptyState
+          v-else-if="!selectedGroup"
+          class="card"
+          :title="t('marketplace.noPublicGroups')"
+        />
 
-        <div v-else class="grid min-w-0 items-start gap-4 md:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]">
+        <div
+          v-else
+          class="grid min-w-0 items-start gap-4 md:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]"
+        >
           <aside class="card min-w-0 p-4" aria-labelledby="marketplace-group-list">
-            <h2 id="marketplace-group-list" class="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-dark-50">
+            <h2
+              id="marketplace-group-list"
+              class="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-dark-50"
+            >
               <Icon name="layers" size="sm" class="text-gray-500 dark:text-dark-400" />
               {{ t('marketplace.modelGroups') }}
             </h2>
@@ -99,16 +119,22 @@
                 :key="item.id"
                 type="button"
                 class="flex min-h-9 w-full items-center gap-2 rounded-control border px-3 py-2 text-left text-sm focus-visible:outline-primary-500"
-                :class="item.id === selectedGroup.id
-                  ? 'border-primary-200 bg-primary-50 font-semibold text-primary-800 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-200'
-                  : 'border-transparent text-gray-700 hover:bg-gray-50 dark:text-dark-200 dark:hover:bg-dark-800'"
+                :class="
+                  item.id === selectedGroup.id
+                    ? 'border-primary-200 bg-primary-50 font-semibold text-primary-800 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-200'
+                    : 'border-transparent text-gray-700 hover:bg-gray-50 dark:text-dark-200 dark:hover:bg-dark-800'
+                "
                 :aria-pressed="item.id === selectedGroup.id"
                 aria-controls="marketplace-models"
                 @click="selectedGroupId = item.id"
               >
                 <ProviderIcon :brand="groupBrandSource(item)" size="18px" />
                 <span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{{ item.name }}</span>
-                <span class="shrink-0 rounded-compact bg-black/5 px-2 text-xs leading-5 tabular-nums dark:bg-white/10" aria-hidden="true">{{ item.models.length }}</span>
+                <span
+                  class="shrink-0 rounded-compact bg-black/5 px-2 text-xs leading-5 tabular-nums dark:bg-white/10"
+                  aria-hidden="true"
+                  >{{ item.models.length }}</span
+                >
                 <span class="sr-only">{{ t('marketplace.modelCount', item.models.length) }}</span>
               </button>
             </div>
@@ -123,12 +149,21 @@
             <header class="card-header flex flex-col gap-4 p-4 md:px-5 xl:flex-row xl:items-center">
               <div class="min-w-0 flex-1 space-y-3">
                 <div class="flex items-start gap-3">
-                  <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-surface border border-gray-200 bg-white dark:border-dark-600 dark:bg-dark-950">
+                  <span
+                    class="flex h-12 w-12 shrink-0 items-center justify-center rounded-surface border border-gray-200 bg-white dark:border-dark-600 dark:bg-dark-950"
+                  >
                     <ProviderIcon :brand="groupBrandSource(selectedGroup)" size="28px" />
                   </span>
                   <div class="min-w-0 [overflow-wrap:anywhere]">
-                    <h2 id="marketplace-group-name" class="text-lg font-semibold text-gray-950 dark:text-white">{{ selectedGroup.name }}</h2>
-                    <p v-if="selectedGroup.description" class="mt-1 text-sm leading-6 text-gray-600 dark:text-dark-300">
+                    <h2
+                      id="marketplace-group-name"
+                      class="text-lg font-semibold text-gray-950 dark:text-white"
+                      >{{ selectedGroup.name }}</h2
+                    >
+                    <p
+                      v-if="selectedGroup.description"
+                      class="mt-1 text-sm leading-6 text-gray-600 dark:text-dark-300"
+                    >
                       {{ selectedGroup.description }}
                     </p>
                   </div>
@@ -183,23 +218,46 @@
             <div class="flex min-w-0 items-center gap-2 px-4 pt-4 md:px-5">
               <label class="min-w-0 flex-1 sm:max-w-md">
                 <span class="sr-only">{{ t('marketplace.searchPlaceholder') }}</span>
-                <SearchInput v-model="search" :placeholder="t('marketplace.searchPlaceholder')" :debounce-ms="120" />
+                <SearchInput
+                  v-model="search"
+                  :placeholder="t('marketplace.searchPlaceholder')"
+                  :debounce-ms="120"
+                />
               </label>
-              <FilterDropdown :active-count="activeFilterCount" :columns="2" keep-mounted @reset="resetPanelFilters">
+              <FilterDropdown
+                :active-count="activeFilterCount"
+                :columns="2"
+                keep-mounted
+                @reset="resetPanelFilters"
+              >
                 <FilterField :label="t('marketplace.filterBrand')">
-                  <Select v-model="selectedBrand" :options="brandSelectOptions" :aria-label="t('marketplace.filterBrand')" />
+                  <Select
+                    v-model="selectedBrand"
+                    :options="brandSelectOptions"
+                    :aria-label="t('marketplace.filterBrand')"
+                  />
                 </FilterField>
                 <FilterField :label="t('marketplace.filterPricingMode')">
-                  <Select v-model="selectedPricingMode" :options="pricingSelectOptions" :aria-label="t('marketplace.filterPricingMode')" />
+                  <Select
+                    v-model="selectedPricingMode"
+                    :options="pricingSelectOptions"
+                    :aria-label="t('marketplace.filterPricingMode')"
+                  />
                 </FilterField>
               </FilterDropdown>
-              <p class="ml-auto shrink-0 pl-2 text-xs text-gray-500 dark:text-dark-400" role="status">
+              <p
+                class="ml-auto shrink-0 pl-2 text-xs text-gray-500 dark:text-dark-400"
+                role="status"
+              >
                 {{ t('marketplace.modelCount', selectedGroup.models.length) }}
               </p>
             </div>
 
             <!-- 卡片列数取决于分组栏右侧的可用宽度。 -->
-            <div v-if="selectedGroup.models.length" class="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] items-start gap-4 p-4 md:px-5">
+            <div
+              v-if="selectedGroup.models.length"
+              class="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] items-start gap-4 p-4 md:px-5"
+            >
               <article
                 v-for="model in selectedGroup.models"
                 :key="`${selectedGroup.id}-${model.id}`"
@@ -207,7 +265,10 @@
               >
                 <div class="flex min-w-0 flex-wrap items-start justify-between gap-2">
                   <div class="flex min-w-0 flex-1 basis-32 items-center">
-                    <h3 class="min-w-0 truncate text-base font-semibold text-gray-950 dark:text-white">{{ model.display_name }}</h3>
+                    <h3
+                      class="min-w-0 truncate text-base font-semibold text-gray-950 dark:text-white"
+                      >{{ model.display_name }}</h3
+                    >
                     <!-- 模型属性和可用协议收进标题旁的信息图标，悬停或点击后以浮层展示，不占用卡片高度。 -->
                     <ModelAttributeDetails
                       v-if="model.attributes || marketplaceProtocols(model.protocols).length > 0"
@@ -230,7 +291,10 @@
                         class="flex items-baseline justify-between gap-3 text-sm"
                       >
                         <dt class="shrink-0 text-gray-500 dark:text-dark-400">{{ row.label }}</dt>
-                        <dd class="min-w-0 break-words text-right font-medium tabular-nums [overflow-wrap:anywhere] text-gray-900 dark:text-white">{{ row.value }}</dd>
+                        <dd
+                          class="min-w-0 break-words text-right font-medium tabular-nums [overflow-wrap:anywhere] text-gray-900 dark:text-white"
+                          >{{ row.value }}</dd
+                        >
                       </div>
                     </dl>
                   </template>
@@ -246,9 +310,13 @@
             <EmptyState
               v-else
               :title="hasFilters ? t('marketplace.emptyTitle') : t('marketplace.emptyGroup')"
-              :description="hasFilters
-                ? (sidebarGroups.length > 1 ? t('marketplace.otherGroupsMatch') : t('marketplace.emptyDescription'))
-                : undefined"
+              :description="
+                hasFilters
+                  ? sidebarGroups.length > 1
+                    ? t('marketplace.otherGroupsMatch')
+                    : t('marketplace.emptyDescription')
+                  : undefined
+              "
               :action-text="hasFilters ? t('common.reset') : undefined"
               :action-icon="false"
               @action="resetFilters"
@@ -287,7 +355,11 @@ import ModelIdLabel from '@/components/common/ModelIdLabel.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 import { initTheme, useTheme } from '@/composables/useTheme'
 import { getMarketplaceModels } from '@/api/marketplace'
-import { providerBrandDisplayName, providerBrandFilterKey, resolveProviderBrand } from '@/utils/providerBrand'
+import {
+  providerBrandDisplayName,
+  providerBrandFilterKey,
+  resolveProviderBrand,
+} from '@/utils/providerBrand'
 import { formatCompactTokenRange } from '@/utils/formatters'
 import { formatPriceNumber, pricingKind, videoPricingEntries } from '@/utils/marketplacePricing'
 import { marketplaceProtocols } from '@/utils/marketplaceProtocols'
@@ -330,11 +402,20 @@ let latestRequest = 0
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 
 const siteName = computed(() => appStore.siteName || 'TokenRouter')
-const siteLogo = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
-const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || ''))
+const siteLogo = computed(() =>
+  sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '', {
+    allowRelative: true,
+    allowDataUrl: true,
+  }),
+)
+const docUrl = computed(() =>
+  sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || ''),
+)
 
 const normalizedSearch = computed(() => search.value.trim().toLowerCase())
-const activeFilterCount = computed(() => [selectedBrand.value, selectedPricingMode.value].filter(value => value !== 'all').length)
+const activeFilterCount = computed(
+  () => [selectedBrand.value, selectedPricingMode.value].filter((value) => value !== 'all').length,
+)
 const hasFilters = computed(() => Boolean(normalizedSearch.value) || activeFilterCount.value > 0)
 
 const sortedGroups = computed(() =>
@@ -344,7 +425,7 @@ const sortedGroups = computed(() =>
       return sortDiff
     }
     return left.id - right.id
-  })
+  }),
 )
 
 const availableBrands = computed(() => {
@@ -390,10 +471,20 @@ const filteredGroups = computed(() => {
     if (brandFilter && brandKey(brand) !== brandFilter) {
       return { ...group, models: [], model_count: 0 }
     }
-    const groupTerms = [group.name, group.description, groupBrandSource(group), brand, ...(group.search_terms || [])]
+    const groupTerms = [
+      group.name,
+      group.description,
+      groupBrandSource(group),
+      brand,
+      ...(group.search_terms || []),
+    ]
     const matchesGroup = !keyword || groupTerms.some(matchesKeyword)
-    const models = group.models.filter(model => {
-      if (selectedPricingMode.value !== 'all' && pricingKind(model.pricing) !== selectedPricingMode.value) return false
+    const models = group.models.filter((model) => {
+      if (
+        selectedPricingMode.value !== 'all' &&
+        pricingKind(model.pricing) !== selectedPricingMode.value
+      )
+        return false
       if (matchesGroup) return true
       const modelTerms = [model.id, model.display_name, ...(model.attributes?.search_terms || [])]
       return modelTerms.some(matchesKeyword)
@@ -402,16 +493,22 @@ const filteredGroups = computed(() => {
   })
 })
 
-const selectedGroup = computed(() => filteredGroups.value.find(group => group.id === selectedGroupId.value))
+const selectedGroup = computed(() =>
+  filteredGroups.value.find((group) => group.id === selectedGroupId.value),
+)
 // 当前分组即使没有匹配模型也列在左栏，由用户选择是否切换到其他命中分组。
-const sidebarGroups = computed(() => filteredGroups.value.filter(item =>
-  !hasFilters.value || item.id === selectedGroupId.value || item.models.length > 0
-))
-const groupSelectOptions = computed(() => sidebarGroups.value.map(item => ({
-  value: item.id,
-  label: `${item.name} (${item.models.length})`,
-  search_terms: item.search_terms,
-})))
+const sidebarGroups = computed(() =>
+  filteredGroups.value.filter(
+    (item) => !hasFilters.value || item.id === selectedGroupId.value || item.models.length > 0,
+  ),
+)
+const groupSelectOptions = computed(() =>
+  sidebarGroups.value.map((item) => ({
+    value: item.id,
+    label: `${item.name} (${item.models.length})`,
+    search_terms: item.search_terms,
+  })),
+)
 
 function hasPositiveValue(value?: number | null): value is number {
   return typeof value === 'number' && value > 0
@@ -442,7 +539,6 @@ function formatRateMultiplierLabel(multiplier: number): string {
   return t('marketplace.rateMultiplierValue', { multiplier: formatMultiplier(multiplier) })
 }
 
-
 // 生成分组相对官方价的最高优惠文案，与首页精选卡片使用相同算法。比例缺失、非法或不低于 1（无折扣）时返回 null。
 function formatMaxDiscountOff(ratio?: number): string | null {
   if (typeof ratio !== 'number' || !Number.isFinite(ratio) || ratio <= 0 || ratio >= 1) {
@@ -453,7 +549,6 @@ function formatMaxDiscountOff(ratio?: number): string | null {
   }).format((1 - ratio) * 100)
   return t('marketplace.maxDiscountOff', { percent })
 }
-
 
 function formatPrice(value: number): string {
   return `${formatPriceNumber(value)} ${balanceUnitName.value}`
@@ -484,66 +579,135 @@ function brandKey(label: string): string {
 }
 
 function brandBadgeClass(group: MarketplaceGroup): string {
-  const base = 'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset'
+  const base =
+    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset'
   return `${base} ${resolveProviderBrand(groupBrandSource(group)).badgeClass}`
 }
 
-function tokenPricingRowsFromValues(pricing: MarketplaceModelPricing | MarketplacePricingInterval): PricingRow[] {
+function tokenPricingRowsFromValues(
+  pricing: MarketplaceModelPricing | MarketplacePricingInterval,
+): PricingRow[] {
   const rows: PricingRow[] = []
 
   if (hasPositiveValue(pricing.input_price_per_token)) {
-    rows.push({ key: 'input', label: t('marketplace.input'), value: formatPerMillion(pricing.input_price_per_token) })
+    rows.push({
+      key: 'input',
+      label: t('marketplace.input'),
+      value: formatPerMillion(pricing.input_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.image_input_price_per_token)) {
-    rows.push({ key: 'image_input', label: t('marketplace.imageInput'), value: formatPerMillion(pricing.image_input_price_per_token) })
+    rows.push({
+      key: 'image_input',
+      label: t('marketplace.imageInput'),
+      value: formatPerMillion(pricing.image_input_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.output_price_per_token)) {
-    rows.push({ key: 'output', label: t('marketplace.output'), value: formatPerMillion(pricing.output_price_per_token) })
+    rows.push({
+      key: 'output',
+      label: t('marketplace.output'),
+      value: formatPerMillion(pricing.output_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.cache_write_price_per_token)) {
-    rows.push({ key: 'cache_write', label: t('marketplace.cacheWrite'), value: formatPerMillion(pricing.cache_write_price_per_token) })
+    rows.push({
+      key: 'cache_write',
+      label: t('marketplace.cacheWrite'),
+      value: formatPerMillion(pricing.cache_write_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.cache_write_1h_price_per_token)) {
-    rows.push({ key: 'cache_write_1h', label: t('marketplace.cacheWrite1h'), value: formatPerMillion(pricing.cache_write_1h_price_per_token) })
+    rows.push({
+      key: 'cache_write_1h',
+      label: t('marketplace.cacheWrite1h'),
+      value: formatPerMillion(pricing.cache_write_1h_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.cache_read_price_per_token)) {
-    rows.push({ key: 'cache_read', label: t('marketplace.cacheRead'), value: formatPerMillion(pricing.cache_read_price_per_token) })
+    rows.push({
+      key: 'cache_read',
+      label: t('marketplace.cacheRead'),
+      value: formatPerMillion(pricing.cache_read_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.image_output_price_per_token)) {
-    rows.push({ key: 'image_output', label: t('marketplace.imageOutput'), value: formatPerMillion(pricing.image_output_price_per_token) })
+    rows.push({
+      key: 'image_output',
+      label: t('marketplace.imageOutput'),
+      value: formatPerMillion(pricing.image_output_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_input_price_per_token)) {
-    rows.push({ key: 'fast_input', label: t('marketplace.fastInput'), value: formatPerMillion(pricing.fast_input_price_per_token) })
+    rows.push({
+      key: 'fast_input',
+      label: t('marketplace.fastInput'),
+      value: formatPerMillion(pricing.fast_input_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_image_input_price_per_token)) {
-    rows.push({ key: 'fast_image_input', label: t('marketplace.fastImageInput'), value: formatPerMillion(pricing.fast_image_input_price_per_token) })
+    rows.push({
+      key: 'fast_image_input',
+      label: t('marketplace.fastImageInput'),
+      value: formatPerMillion(pricing.fast_image_input_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_output_price_per_token)) {
-    rows.push({ key: 'fast_output', label: t('marketplace.fastOutput'), value: formatPerMillion(pricing.fast_output_price_per_token) })
+    rows.push({
+      key: 'fast_output',
+      label: t('marketplace.fastOutput'),
+      value: formatPerMillion(pricing.fast_output_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_cache_write_price_per_token)) {
-    rows.push({ key: 'fast_cache_write', label: t('marketplace.fastCacheWrite'), value: formatPerMillion(pricing.fast_cache_write_price_per_token) })
+    rows.push({
+      key: 'fast_cache_write',
+      label: t('marketplace.fastCacheWrite'),
+      value: formatPerMillion(pricing.fast_cache_write_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_cache_write_1h_price_per_token)) {
-    rows.push({ key: 'fast_cache_write_1h', label: t('marketplace.fastCacheWrite1h'), value: formatPerMillion(pricing.fast_cache_write_1h_price_per_token) })
+    rows.push({
+      key: 'fast_cache_write_1h',
+      label: t('marketplace.fastCacheWrite1h'),
+      value: formatPerMillion(pricing.fast_cache_write_1h_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_cache_read_price_per_token)) {
-    rows.push({ key: 'fast_cache_read', label: t('marketplace.fastCacheRead'), value: formatPerMillion(pricing.fast_cache_read_price_per_token) })
+    rows.push({
+      key: 'fast_cache_read',
+      label: t('marketplace.fastCacheRead'),
+      value: formatPerMillion(pricing.fast_cache_read_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.fast_image_output_price_per_token)) {
-    rows.push({ key: 'fast_image_output', label: t('marketplace.fastImageOutput'), value: formatPerMillion(pricing.fast_image_output_price_per_token) })
+    rows.push({
+      key: 'fast_image_output',
+      label: t('marketplace.fastImageOutput'),
+      value: formatPerMillion(pricing.fast_image_output_price_per_token),
+    })
   }
 
   return rows
 }
 
-function compactTokenPricingRows(pricing: MarketplaceModelPricing | MarketplacePricingInterval): PricingRow[] {
+function compactTokenPricingRows(
+  pricing: MarketplaceModelPricing | MarketplacePricingInterval,
+): PricingRow[] {
   const primaryRows: PricingRow[] = []
   if (hasPositiveValue(pricing.input_price_per_token)) {
-    primaryRows.push({ key: 'input', label: t('marketplace.input'), value: formatPerMillion(pricing.input_price_per_token) })
+    primaryRows.push({
+      key: 'input',
+      label: t('marketplace.input'),
+      value: formatPerMillion(pricing.input_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.output_price_per_token)) {
-    primaryRows.push({ key: 'output', label: t('marketplace.output'), value: formatPerMillion(pricing.output_price_per_token) })
+    primaryRows.push({
+      key: 'output',
+      label: t('marketplace.output'),
+      value: formatPerMillion(pricing.output_price_per_token),
+    })
   }
   if (primaryRows.length > 0) {
     return primaryRows
@@ -554,9 +718,7 @@ function compactTokenPricingRows(pricing: MarketplaceModelPricing | MarketplaceP
     return zeroTokenPricingRows()
   }
 
-  return rows
-    .filter((row) => !row.key.startsWith('fast_'))
-    .slice(0, 2)
+  return rows.filter((row) => !row.key.startsWith('fast_')).slice(0, 2)
 }
 
 function zeroTokenPricingRows(): PricingRow[] {
@@ -567,24 +729,36 @@ function zeroTokenPricingRows(): PricingRow[] {
 }
 
 function compactContextIntervalRows(pricing: MarketplaceModelPricing): PricingRow[] {
-  return pricing.context_intervals?.flatMap((interval, index) => {
-    const pricedRows = compactIntervalTokenPricingRows(interval)
-    const rows = pricedRows.length > 0 ? pricedRows : zeroTokenPricingRows()
-    return [{
-      key: `compact-${interval.min_tokens}-${interval.max_tokens ?? 'up'}-${index}`,
-      label: formatCompactTokenRange(interval.min_tokens, interval.max_tokens),
-      value: rows.map((row) => `${row.label} ${row.value}`).join(' / '),
-    }]
-  }) ?? []
+  return (
+    pricing.context_intervals?.flatMap((interval, index) => {
+      const pricedRows = compactIntervalTokenPricingRows(interval)
+      const rows = pricedRows.length > 0 ? pricedRows : zeroTokenPricingRows()
+      return [
+        {
+          key: `compact-${interval.min_tokens}-${interval.max_tokens ?? 'up'}-${index}`,
+          label: formatCompactTokenRange(interval.min_tokens, interval.max_tokens),
+          value: rows.map((row) => `${row.label} ${row.value}`).join(' / '),
+        },
+      ]
+    }) ?? []
+  )
 }
 
 function compactIntervalTokenPricingRows(pricing: MarketplacePricingInterval): PricingRow[] {
   const rows: PricingRow[] = []
   if (hasPositiveValue(pricing.input_price_per_token)) {
-    rows.push({ key: 'input', label: t('marketplace.input'), value: formatCompactPerMillion(pricing.input_price_per_token) })
+    rows.push({
+      key: 'input',
+      label: t('marketplace.input'),
+      value: formatCompactPerMillion(pricing.input_price_per_token),
+    })
   }
   if (hasPositiveValue(pricing.output_price_per_token)) {
-    rows.push({ key: 'output', label: t('marketplace.output'), value: formatCompactPerMillion(pricing.output_price_per_token) })
+    rows.push({
+      key: 'output',
+      label: t('marketplace.output'),
+      value: formatCompactPerMillion(pricing.output_price_per_token),
+    })
   }
   if (rows.length > 0) {
     return rows
@@ -623,7 +797,7 @@ function compactPricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
  * translated label, and every row retains the per-second billing unit.
  */
 function videoPricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
-  return videoPricingEntries(pricing).map(item => ({
+  return videoPricingEntries(pricing).map((item) => ({
     key: item.key,
     label: item.resolution ?? t('marketplace.defaultVideoPrice'),
     value: `${formatPrice(item.price)} ${t('marketplace.perSecond')}`,
@@ -642,11 +816,13 @@ function imagePricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
       return []
     }
 
-    return [{
-      key: item.key,
-      label: item.label,
-      value: formatPerImage(item.price),
-    }]
+    return [
+      {
+        key: item.key,
+        label: item.label,
+        value: formatPerImage(item.price),
+      },
+    ]
   })
 }
 
@@ -660,7 +836,7 @@ async function fetchMarketplace() {
     const next = await getMarketplaceModels()
     if (request !== latestRequest) return
     groups.value = next
-    if (!next.some(item => item.id === selectedGroupId.value)) {
+    if (!next.some((item) => item.id === selectedGroupId.value)) {
       selectedGroupId.value = sortedGroups.value[0]?.id ?? null
     }
   } catch (error) {

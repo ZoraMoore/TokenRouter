@@ -9,12 +9,14 @@ import { useCountUp } from '../useCountUp'
 const mountCounter = (initial: number) => {
   const source = ref(initial)
   let display!: ReturnType<typeof useCountUp>
-  const wrapper = mount(defineComponent({
-    setup() {
-      display = useCountUp(source, 1000)
-      return () => h('span', display.value)
-    },
-  }))
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        display = useCountUp(source, 1000)
+        return () => h('span', display.value)
+      },
+    }),
+  )
   return { source, display: () => display.value, wrapper }
 }
 

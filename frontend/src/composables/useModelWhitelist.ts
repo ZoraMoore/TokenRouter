@@ -32,7 +32,7 @@ export const commonErrorCodes = [
   { value: 500, label: 'Server Error' },
   { value: 502, label: 'Bad Gateway' },
   { value: 503, label: 'Unavailable' },
-  { value: 529, label: 'Overloaded' }
+  { value: 529, label: 'Overloaded' },
 ]
 
 // =====================
@@ -49,7 +49,7 @@ export { isValidWildcardPattern }
 export function buildModelMappingObject(
   mode: 'whitelist' | 'mapping',
   allowedModels: string[],
-  modelMappings: { from: string; to: string }[]
+  modelMappings: { from: string; to: string }[],
 ): Record<string, string> | null {
   const mapping: Record<string, string> = {}
 
@@ -87,9 +87,10 @@ export function buildModelMappingObject(
 // splitModelMappingObject 将持久化的 model_mapping 拆成：
 // 1. 最终模型白名单：仅精确自映射（from == to）；
 // 2. 显式映射规则：通配符映射或 from != to 的精确映射。
-export function splitModelMappingObject(
-  existingMappings?: Record<string, string>
-): { allowedModels: string[]; modelMappings: { from: string; to: string }[] } {
+export function splitModelMappingObject(existingMappings?: Record<string, string>): {
+  allowedModels: string[]
+  modelMappings: { from: string; to: string }[]
+} {
   const nextAllowedModels: string[] = []
   const nextModelMappings: { from: string; to: string }[] = []
 
@@ -112,7 +113,7 @@ export function splitModelMappingObject(
 
   return {
     allowedModels: Array.from(new Set(nextAllowedModels)),
-    modelMappings: nextModelMappings
+    modelMappings: nextModelMappings,
   }
 }
 
@@ -144,7 +145,7 @@ export function normalizeModelWhitelist(rawWhitelist?: unknown): string[] {
 // 如果旧数据还把白名单编码在 model_mapping 的自映射里，则继续兼容解析。
 export function splitPersistedModelRestriction(
   existingMappings?: Record<string, string>,
-  rawWhitelist?: unknown
+  rawWhitelist?: unknown,
 ): { allowedModels: string[]; modelMappings: { from: string; to: string }[] } {
   const parsedMapping = splitModelMappingObject(existingMappings)
 
@@ -159,7 +160,7 @@ export function splitPersistedModelRestriction(
 
     return {
       allowedModels: normalizeModelWhitelist(rawWhitelist),
-      modelMappings
+      modelMappings,
     }
   }
 
@@ -172,20 +173,20 @@ export function splitPersistedModelRestriction(
 // 避免后端回退到 legacy 的“自映射即白名单”兼容分支。
 export function buildPersistedModelRestriction(
   allowedModels: string[],
-  modelMappings: { from: string; to: string }[]
+  modelMappings: { from: string; to: string }[],
 ): PersistedModelRestriction {
   const modelMapping = buildModelMappingObject('mapping', [], modelMappings)
   const modelWhitelist = normalizeModelWhitelist(allowedModels)
 
   return {
     modelMapping,
-    modelWhitelist
+    modelWhitelist,
   }
 }
 
 export function splitQoderPersistedModelRestriction(
   existingMappings?: Record<string, string>,
-  rawWhitelist?: unknown
+  rawWhitelist?: unknown,
 ): { allowedModels: string[]; modelMappings: { from: string; to: string }[] } {
   const modelMappings: { from: string; to: string }[] = []
 
@@ -202,7 +203,7 @@ export function splitQoderPersistedModelRestriction(
 
   return {
     allowedModels: normalizeModelWhitelist(rawWhitelist),
-    modelMappings
+    modelMappings,
   }
 }
 
@@ -210,7 +211,7 @@ export function splitQoderPersistedModelRestriction(
 // 其中白名单以精确自映射表示，映射规则则直接覆盖同来源模型。
 export function buildCombinedModelMappingObject(
   allowedModels: string[],
-  modelMappings: { from: string; to: string }[]
+  modelMappings: { from: string; to: string }[],
 ): Record<string, string> | null {
   const whitelistMapping = buildModelMappingObject('whitelist', allowedModels, [])
   const explicitMapping = buildModelMappingObject('mapping', [], modelMappings)
@@ -221,6 +222,6 @@ export function buildCombinedModelMappingObject(
 
   return {
     ...(whitelistMapping || {}),
-    ...(explicitMapping || {})
+    ...(explicitMapping || {}),
   }
 }

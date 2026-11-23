@@ -6,25 +6,25 @@ export default createFallbackIcon('arrow-left-right', [
   [
     'path',
     {
-      d: 'M8 3 4 7l4 4'
-    }
+      d: 'M8 3 4 7l4 4',
+    },
   ],
   [
     'path',
     {
-      d: 'M4 7h16'
-    }
+      d: 'M4 7h16',
+    },
   ],
   [
     'path',
     {
-      d: 'm16 21 4-4-4-4'
-    }
+      d: 'm16 21 4-4-4-4',
+    },
   ],
   [
     'path',
     {
-      d: 'M20 17H4'
-    }
-  ]
+      d: 'M20 17H4',
+    },
+  ],
 ])

@@ -13,8 +13,8 @@ vi.mock('@/api/subscriptions', () => ({
   default: {
     getMySubscriptions: (...args: unknown[]) => mockGetMySubscriptions(...args),
     getActiveSubscriptions: (...args: unknown[]) => mockGetActiveSubscriptions(...args),
-    revokeExhaustedSubscription: (...args: unknown[]) => mockRevokeExhaustedSubscription(...args)
-  }
+    revokeExhaustedSubscription: (...args: unknown[]) => mockRevokeExhaustedSubscription(...args),
+  },
 }))
 
 function createTestI18n() {
@@ -24,14 +24,14 @@ function createTestI18n() {
     messages: {
       en: {
         payment: {
-          renewNow: 'Renew now'
+          renewNow: 'Renew now',
         },
         common: {
           today: 'Today',
           tomorrow: 'Tomorrow',
           cancel: 'Cancel',
           confirm: 'Confirm',
-          processing: 'Processing...'
+          processing: 'Processing...',
         },
         userSubscriptions: {
           noActiveSubscriptions: 'No active subscriptions',
@@ -63,11 +63,11 @@ function createTestI18n() {
           status: {
             active: 'Active',
             pending: 'Pending',
-            expired: 'Expired'
-          }
-        }
-      }
-    }
+            expired: 'Expired',
+          },
+        },
+      },
+    },
   })
 }
 
@@ -77,7 +77,7 @@ async function mountView() {
   const i18n = createTestI18n()
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/', component: { template: '<div />' } }]
+    routes: [{ path: '/', component: { template: '<div />' } }],
   })
   await router.push('/')
   await router.isReady()
@@ -97,10 +97,10 @@ async function mountView() {
               <button data-testid="revoke-dialog-confirm" :disabled="loading" @click="$emit('confirm')">{{ confirmText }}</button>
               <button data-testid="revoke-dialog-cancel" :disabled="loading" @click="$emit('cancel')">{{ cancelText }}</button>
             </div>
-          `
-        }
-      }
-    }
+          `,
+        },
+      },
+    },
   })
 }
 
@@ -143,8 +143,8 @@ describe('SubscriptionsView', () => {
           weekly_limit_usd: null,
           monthly_limit_usd: null,
           for_sale: true,
-          sort_order: 0
-        }
+          sort_order: 0,
+        },
       },
       {
         id: 2,
@@ -176,8 +176,8 @@ describe('SubscriptionsView', () => {
           weekly_limit_usd: null,
           monthly_limit_usd: null,
           for_sale: true,
-          sort_order: 0
-        }
+          sort_order: 0,
+        },
       },
       {
         id: 3,
@@ -209,9 +209,9 @@ describe('SubscriptionsView', () => {
           weekly_limit_usd: 40,
           monthly_limit_usd: null,
           for_sale: true,
-          sort_order: 0
-        }
-      }
+          sort_order: 0,
+        },
+      },
     ])
 
     const wrapper = await mountView()
@@ -227,24 +227,37 @@ describe('SubscriptionsView', () => {
   it('shows revoke only when the highest configured quota is exhausted', async () => {
     const now = Date.now()
     const subscription = {
-        id: 9,
-        user_id: 7,
-        plan_id: 101,
-        starts_at: new Date(now - 60 * 60 * 1000).toISOString(),
-        expires_at: new Date(now + 24 * 60 * 60 * 1000).toISOString(),
-        status: 'active',
+      id: 9,
+      user_id: 7,
+      plan_id: 101,
+      starts_at: new Date(now - 60 * 60 * 1000).toISOString(),
+      expires_at: new Date(now + 24 * 60 * 60 * 1000).toISOString(),
+      status: 'active',
+      daily_limit_usd: 1,
+      daily_usage_usd: 1,
+      weekly_limit_usd: 10,
+      weekly_usage_usd: 10,
+      monthly_limit_usd: 100,
+      monthly_usage_usd: 99,
+      daily_window_start: new Date(now - 30 * 60 * 1000).toISOString(),
+      weekly_window_start: new Date(now - 30 * 60 * 1000).toISOString(),
+      monthly_window_start: new Date(now - 30 * 60 * 1000).toISOString(),
+      created_at: new Date(now - 60 * 60 * 1000).toISOString(),
+      updated_at: new Date(now - 60 * 60 * 1000).toISOString(),
+      plan: {
+        id: 101,
+        name: 'Plan Alpha',
+        description: '',
+        price: 10,
+        features: [],
+        validity_days: 30,
+        validity_unit: 'day',
         daily_limit_usd: 1,
-        daily_usage_usd: 1,
         weekly_limit_usd: 10,
-        weekly_usage_usd: 10,
         monthly_limit_usd: 100,
-        monthly_usage_usd: 99,
-        daily_window_start: new Date(now - 30 * 60 * 1000).toISOString(),
-        weekly_window_start: new Date(now - 30 * 60 * 1000).toISOString(),
-        monthly_window_start: new Date(now - 30 * 60 * 1000).toISOString(),
-        created_at: new Date(now - 60 * 60 * 1000).toISOString(),
-        updated_at: new Date(now - 60 * 60 * 1000).toISOString(),
-        plan: { id: 101, name: 'Plan Alpha', description: '', price: 10, features: [], validity_days: 30, validity_unit: 'day', daily_limit_usd: 1, weekly_limit_usd: 10, monthly_limit_usd: 100, for_sale: true, sort_order: 0 }
+        for_sale: true,
+        sort_order: 0,
+      },
     }
     mockGetMySubscriptions.mockResolvedValue([subscription])
 
@@ -280,11 +293,32 @@ describe('SubscriptionsView', () => {
         monthly_window_start: new Date(now - 30 * 60 * 1000).toISOString(),
         created_at: new Date(now - 60 * 60 * 1000).toISOString(),
         updated_at: new Date(now - 60 * 60 * 1000).toISOString(),
-        plan: { id: 303, name: 'Plan Gamma', description: '', price: 10, features: [], validity_days: 30, validity_unit: 'day', daily_limit_usd: null, weekly_limit_usd: null, monthly_limit_usd: 50, for_sale: true, sort_order: 0 }
-      }
+        plan: {
+          id: 303,
+          name: 'Plan Gamma',
+          description: '',
+          price: 10,
+          features: [],
+          validity_days: 30,
+          validity_unit: 'day',
+          daily_limit_usd: null,
+          weekly_limit_usd: null,
+          monthly_limit_usd: 50,
+          for_sale: true,
+          sort_order: 0,
+        },
+      },
     ])
-    let resolveRevoke!: (value: { revoked_subscription_id: number; replacement_subscription_id: number | null; rebound_api_key_count: number }) => void
-    mockRevokeExhaustedSubscription.mockReturnValue(new Promise((resolve) => { resolveRevoke = resolve }))
+    let resolveRevoke!: (value: {
+      revoked_subscription_id: number
+      replacement_subscription_id: number | null
+      rebound_api_key_count: number
+    }) => void
+    mockRevokeExhaustedSubscription.mockReturnValue(
+      new Promise((resolve) => {
+        resolveRevoke = resolve
+      }),
+    )
 
     const wrapper = await mountView()
     await flushPromises()
@@ -296,11 +330,17 @@ describe('SubscriptionsView', () => {
     await wrapper.vm.$nextTick()
     expect(mockRevokeExhaustedSubscription).toHaveBeenCalledTimes(1)
     expect(mockRevokeExhaustedSubscription).toHaveBeenCalledWith(12)
-    expect(wrapper.get('[data-testid="revoke-dialog-confirm"]').attributes('disabled')).toBeDefined()
+    expect(
+      wrapper.get('[data-testid="revoke-dialog-confirm"]').attributes('disabled'),
+    ).toBeDefined()
 
     await wrapper.get('[data-testid="revoke-dialog-confirm"]').trigger('click')
     expect(mockRevokeExhaustedSubscription).toHaveBeenCalledTimes(1)
-    resolveRevoke({ revoked_subscription_id: 12, replacement_subscription_id: null, rebound_api_key_count: 0 })
+    resolveRevoke({
+      revoked_subscription_id: 12,
+      replacement_subscription_id: null,
+      rebound_api_key_count: 0,
+    })
     await flushPromises()
   })
 })

@@ -2,11 +2,18 @@
   <div>
     <!-- Multi-select Dropdown -->
     <div class="relative mb-3">
-      <div data-icon-trigger
+      <div
+        data-icon-trigger
         @click="toggleDropdown"
         class="cursor-pointer rounded-control border border-gray-300 bg-white px-3 py-2 dark:border-dark-500 dark:bg-dark-700"
       >
-        <TransitionGroup name="motion-list" tag="div" class="relative grid grid-cols-2 gap-1.5" @before-leave="prepareListLeave" @before-enter="restoreEnteringElement">
+        <TransitionGroup
+          name="motion-list"
+          tag="div"
+          class="relative grid grid-cols-2 gap-1.5"
+          @before-leave="prepareListLeave"
+          @before-enter="restoreEnteringElement"
+        >
           <span
             v-for="model in modelValue"
             :key="model"
@@ -25,18 +32,30 @@
             </button>
           </span>
         </TransitionGroup>
-        <div class="mt-2 flex items-center justify-between border-t border-gray-200 pt-2 dark:border-dark-600">
-          <span class="text-xs text-gray-400">{{ t('admin.providers.modelCount', { count: modelValue.length }) }}</span>
-          <Icon name="chevronDown" size="md" :animate-on-hover="false" class="h-5 w-5 text-gray-400" />
+        <div
+          class="mt-2 flex items-center justify-between border-t border-gray-200 pt-2 dark:border-dark-600"
+        >
+          <span class="text-xs text-gray-400">{{
+            t('admin.providers.modelCount', { count: modelValue.length })
+          }}</span>
+          <Icon
+            name="chevronDown"
+            size="md"
+            :animate-on-hover="false"
+            class="h-5 w-5 text-gray-400"
+          />
         </div>
       </div>
       <!-- Dropdown List -->
       <MotionTransition name="dropdown-fade">
         <div
-          v-if="showDropdown" :inert="!(showDropdown) || undefined"
+          v-if="showDropdown"
+          :inert="!showDropdown || undefined"
           class="dropdown left-0 right-0 top-full z-50 mt-1 py-0"
         >
-          <div class="sticky top-0 border-b border-gray-200 bg-white p-2 dark:border-dark-600 dark:bg-dark-900">
+          <div
+            class="sticky top-0 border-b border-gray-200 bg-white p-2 dark:border-dark-600 dark:bg-dark-900"
+          >
             <input
               v-model="searchQuery"
               type="text"
@@ -63,7 +82,7 @@
                     'flex h-4 w-4 shrink-0 items-center justify-center rounded-compact border',
                     modelValue.includes(model.value)
                       ? 'border-primary-700 bg-primary-700 text-white dark:border-primary-600 dark:bg-primary-600'
-                      : 'border-gray-300 dark:border-dark-500'
+                      : 'border-gray-300 dark:border-dark-500',
                   ]"
                 >
                   <Icon
@@ -88,10 +107,32 @@
                 <Icon name="copy" size="sm" />
               </button>
             </div>
-            <div v-if="loadingCatalog" class="px-3 py-2 text-sm text-gray-500">{{ t('common.loading') }}</div>
-            <button v-if="catalogFailed" type="button" class="btn btn-secondary m-2" @click.stop="loadCatalog()">{{ t('common.retry') }}</button>
-            <button v-if="!loadingCatalog && !catalogFailed && props.models === undefined && catalogModels.length < catalogTotal" type="button" class="btn btn-secondary m-2" @click.stop="loadCatalog(true)">{{ t('admin.providers.loadMoreModels') }}</button>
-            <div v-if="!loadingCatalog && !catalogFailed && filteredModels.length === 0" class="px-3 py-4 text-center text-sm text-gray-500">
+            <div v-if="loadingCatalog" class="px-3 py-2 text-sm text-gray-500">{{
+              t('common.loading')
+            }}</div>
+            <button
+              v-if="catalogFailed"
+              type="button"
+              class="btn btn-secondary m-2"
+              @click.stop="loadCatalog()"
+              >{{ t('common.retry') }}</button
+            >
+            <button
+              v-if="
+                !loadingCatalog &&
+                !catalogFailed &&
+                props.models === undefined &&
+                catalogModels.length < catalogTotal
+              "
+              type="button"
+              class="btn btn-secondary m-2"
+              @click.stop="loadCatalog(true)"
+              >{{ t('admin.providers.loadMoreModels') }}</button
+            >
+            <div
+              v-if="!loadingCatalog && !catalogFailed && filteredModels.length === 0"
+              class="px-3 py-4 text-center text-sm text-gray-500"
+            >
               {{ t('admin.providers.noMatchingModels') }}
             </div>
           </div>
@@ -108,7 +149,11 @@
         :disabled="isSyncingUpstream"
         class="rounded-control border border-emerald-200 px-3 py-1.5 text-sm text-emerald-600 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/30"
       >
-        {{ isSyncingUpstream ? t('admin.providers.syncUpstreamModelsLoading') : t('admin.providers.syncUpstreamModels') }}
+        {{
+          isSyncingUpstream
+            ? t('admin.providers.syncUpstreamModelsLoading')
+            : t('admin.providers.syncUpstreamModels')
+        }}
       </button>
       <button
         type="button"
@@ -121,7 +166,9 @@
 
     <!-- Custom Model Input -->
     <div class="mb-3">
-      <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.providers.customModelName') }}</label>
+      <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">{{
+        t('admin.providers.customModelName')
+      }}</label>
       <div class="flex gap-2">
         <input
           v-model="customModel"
@@ -198,9 +245,9 @@ const normalizedPlatforms = computed(() => {
   return Array.from(
     new Set(
       rawPlatforms
-        .map(platform => platform?.trim())
-        .filter((platform): platform is string => Boolean(platform))
-    )
+        .map((platform) => platform?.trim())
+        .filter((platform): platform is string => Boolean(platform)),
+    ),
   )
 })
 
@@ -213,12 +260,14 @@ const upstreamSyncPlatforms = new Set([
   'kimi',
   'zhipu',
   'deepseek',
-  'jev'
+  'jev',
 ])
 const canSyncUpstream = computed(() => {
   if (props.providerId) {
     if (normalizedPlatforms.value.length === 0) return true
-    return normalizedPlatforms.value.some(platform => upstreamSyncPlatforms.has(platform.toLowerCase()))
+    return normalizedPlatforms.value.some((platform) =>
+      upstreamSyncPlatforms.has(platform.toLowerCase()),
+    )
   }
   if (props.syncCredentials) {
     return upstreamSyncPlatforms.has(props.syncCredentials.platform.toLowerCase())
@@ -242,9 +291,18 @@ const loadCatalog = async (append = false) => {
   loadingCatalog.value = true
   catalogFailed.value = false
   try {
-    const result = await modelAttributesAPI.defaults({ search: searchQuery.value.trim(), page, page_size: 50 })
+    const result = await modelAttributesAPI.defaults({
+      search: searchQuery.value.trim(),
+      page,
+      page_size: 50,
+    })
     if (version !== queryVersion) return
-    catalogModels.value = [...new Set([...(append ? catalogModels.value : []), ...result.items.map(item => item.model)])]
+    catalogModels.value = [
+      ...new Set([
+        ...(append ? catalogModels.value : []),
+        ...result.items.map((item) => item.model),
+      ]),
+    ]
     catalogPage.value = page
     catalogTotal.value = result.total
   } catch {
@@ -262,7 +320,9 @@ watch([showDropdown, searchQuery, () => props.models], () => {
   catalogModels.value = []
   catalogTotal.value = 0
   if (showDropdown.value && props.models === undefined) {
-    searchTimer = setTimeout(() => { void loadCatalog() }, SEARCH_DEBOUNCE_MS)
+    searchTimer = setTimeout(() => {
+      void loadCatalog()
+    }, SEARCH_DEBOUNCE_MS)
   }
 })
 onBeforeUnmount(() => {
@@ -272,8 +332,11 @@ onBeforeUnmount(() => {
 
 const filteredModels = computed(() => {
   const query = searchQuery.value.toLowerCase().trim()
-  const ids = props.models === undefined ? catalogModels.value : props.models.filter(id => id.toLowerCase().includes(query))
-  return [...new Set(ids)].map(id => ({ value: id, label: id }))
+  const ids =
+    props.models === undefined
+      ? catalogModels.value
+      : props.models.filter((id) => id.toLowerCase().includes(query))
+  return [...new Set(ids)].map((id) => ({ value: id, label: id }))
 })
 
 const toggleDropdown = () => {
@@ -282,7 +345,10 @@ const toggleDropdown = () => {
 }
 
 const removeModel = (model: string) => {
-  emit('update:modelValue', props.modelValue.filter(m => m !== model))
+  emit(
+    'update:modelValue',
+    props.modelValue.filter((m) => m !== model),
+  )
 }
 
 const toggleModel = (model: string) => {
@@ -322,12 +388,14 @@ const syncUpstreamModels = async () => {
     if (props.providerId) {
       result = await providersAPI.syncUpstreamModels(props.providerId)
     } else if (props.syncCredentials) {
-      result = await providersAPI.syncUpstreamModelsPreview(props.syncCredentials as SyncUpstreamPreviewParams)
+      result = await providersAPI.syncUpstreamModelsPreview(
+        props.syncCredentials as SyncUpstreamPreviewParams,
+      )
     } else {
       return
     }
 
-    const upstreamModels = result.models.map(model => model.trim()).filter(Boolean)
+    const upstreamModels = result.models.map((model) => model.trim()).filter(Boolean)
     if (upstreamModels.length === 0) {
       appStore.showInfo(t('admin.providers.syncUpstreamModelsEmpty'))
       return
@@ -344,12 +412,20 @@ const syncUpstreamModels = async () => {
 
     emit('update:modelValue', newModels)
     if (addedCount > 0) {
-      appStore.showSuccess(t('admin.providers.syncUpstreamModelsSuccess', { count: addedCount, total: upstreamModels.length }))
+      appStore.showSuccess(
+        t('admin.providers.syncUpstreamModelsSuccess', {
+          count: addedCount,
+          total: upstreamModels.length,
+        }),
+      )
     } else {
-      appStore.showInfo(t('admin.providers.syncUpstreamModelsNoChanges', { count: upstreamModels.length }))
+      appStore.showInfo(
+        t('admin.providers.syncUpstreamModelsNoChanges', { count: upstreamModels.length }),
+      )
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : t('admin.providers.syncUpstreamModelsFailed')
+    const message =
+      error instanceof Error ? error.message : t('admin.providers.syncUpstreamModelsFailed')
     appStore.showError(t('admin.providers.syncUpstreamModelsError', { message }))
   } finally {
     isSyncingUpstream.value = false
@@ -359,5 +435,4 @@ const syncUpstreamModels = async () => {
 const clearAll = () => {
   emit('update:modelValue', [])
 }
-
 </script>

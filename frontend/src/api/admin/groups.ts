@@ -10,7 +10,7 @@ import type {
   AdminGroupTableRow,
   CreateGroupRequest,
   UpdateGroupRequest,
-  PaginatedResponse
+  PaginatedResponse,
 } from '@/types'
 
 /** LiveCapability 描述当前服务端能否生成 ChatGPT DeviceCheck 证明。 */
@@ -32,7 +32,7 @@ export function list(
   page = 1,
   pageSize = 20,
   filters?: GroupListFilters,
-  options?: { signal?: AbortSignal }
+  options?: { signal?: AbortSignal },
 ): Promise<PaginatedResponse<AdminGroup>> {
   return listGroups<AdminGroup>(page, pageSize, filters, options?.signal)
 }
@@ -42,7 +42,7 @@ export function listTable(
   page: number,
   pageSize: number,
   filters?: GroupListFilters,
-  options?: { signal?: AbortSignal }
+  options?: { signal?: AbortSignal },
 ): Promise<PaginatedResponse<AdminGroupTableRow>> {
   return listGroups<AdminGroupTableRow>(page, pageSize, filters, options?.signal, 'table')
 }
@@ -52,26 +52,30 @@ async function listGroups<T>(
   pageSize: number,
   filters?: GroupListFilters,
   signal?: AbortSignal,
-  view?: 'table'
+  view?: 'table',
 ): Promise<PaginatedResponse<T>> {
   const { data } = await apiClient.get<PaginatedResponse<T>>('/admin/groups', {
     params: { page, page_size: pageSize, ...filters, view },
-    signal
+    signal,
   })
   return data
 }
 
 /** 读取绑定、筛选和排序使用的分组选项。 */
-export async function getOptions(options?: { includeInactive?: boolean }): Promise<AdminGroupOption[]> {
+export async function getOptions(options?: {
+  includeInactive?: boolean
+}): Promise<AdminGroupOption[]> {
   const { data } = await apiClient.get<AdminGroupOption[]>('/admin/groups/options', {
-    params: { include_inactive: options?.includeInactive }
+    params: { include_inactive: options?.includeInactive },
   })
   return data
 }
 
 /** 读取分组的编辑配置。 */
 export async function getById(id: number, options?: { signal?: AbortSignal }): Promise<AdminGroup> {
-  const { data } = await apiClient.get<AdminGroup>(`/admin/groups/${id}`, { signal: options?.signal })
+  const { data } = await apiClient.get<AdminGroup>(`/admin/groups/${id}`, {
+    signal: options?.signal,
+  })
   return data
 }
 
@@ -89,7 +93,7 @@ export async function getAll(): Promise<AdminGroup[]> {
  */
 export async function getAllIncludingInactive(): Promise<AdminGroup[]> {
   const { data } = await apiClient.get<AdminGroup[]>('/admin/groups/all', {
-    params: { include_inactive: true }
+    params: { include_inactive: true },
   })
   return data
 }
@@ -104,13 +108,10 @@ export async function getLiveCapability(): Promise<LiveCapability> {
  * 获取自定义 /v1/models 列表的候选模型。
  * id=0 表示创建分组流程，返回通用候选模型。
  */
-export async function getModelsListCandidates(
-  id: number,
-  signal?: AbortSignal
-): Promise<string[]> {
+export async function getModelsListCandidates(id: number, signal?: AbortSignal): Promise<string[]> {
   const { data } = await apiClient.get<{ models: string[] }>(
     `/admin/groups/${id}/models-list-candidates`,
-    { signal }
+    { signal },
   )
   return data.models || []
 }
@@ -158,7 +159,7 @@ function duplicateOperationScope(id: number): DuplicateOperationScope | null {
 
   return {
     adminID,
-    key: `tokenrouter:admin:group-duplicate:${adminID}:${id}`
+    key: `tokenrouter:admin:group-duplicate:${adminID}:${id}`,
   }
 }
 
@@ -182,10 +183,11 @@ function storeDuplicateOperationKey(storageKey: string, key: string | null): voi
 export async function duplicate(id: number): Promise<AdminGroup> {
   const scope = duplicateOperationScope(id)
   let idempotencyKey = scope
-    ? duplicateOperationKeys.get(scope.key) ?? getStoredDuplicateOperationKey(scope.key)
+    ? (duplicateOperationKeys.get(scope.key) ?? getStoredDuplicateOperationKey(scope.key))
     : null
   if (!idempotencyKey) {
-    const requestID = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const requestID =
+      globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
     idempotencyKey = `group-duplicate-${scope?.adminID ?? 'unknown-admin'}-${id}-${requestID}`
   }
   if (scope) {
@@ -194,7 +196,7 @@ export async function duplicate(id: number): Promise<AdminGroup> {
   }
 
   const { data } = await apiClient.post<AdminGroup>(`/admin/groups/${id}/duplicate`, undefined, {
-    headers: { 'Idempotency-Key': idempotencyKey }
+    headers: { 'Idempotency-Key': idempotencyKey },
   })
 
   if (scope) {
@@ -245,7 +247,7 @@ export interface GroupRateMultiplierEntry {
  */
 export async function getGroupRateMultipliers(id: number): Promise<GroupRateMultiplierEntry[]> {
   const { data } = await apiClient.get<GroupRateMultiplierEntry[]>(
-    `/admin/groups/${id}/rate-multipliers`
+    `/admin/groups/${id}/rate-multipliers`,
   )
   return data
 }
@@ -256,10 +258,10 @@ export async function getGroupRateMultipliers(id: number): Promise<GroupRateMult
  * @returns Success confirmation
  */
 export async function updateSortOrder(
-  updates: Array<{ id: number; sort_order: number }>
+  updates: Array<{ id: number; sort_order: number }>,
 ): Promise<{ message: string }> {
   const { data } = await apiClient.put<{ message: string }>('/admin/groups/sort-order', {
-    updates
+    updates,
   })
   return data
 }
@@ -270,11 +272,11 @@ export async function updateSortOrder(
  */
 export async function batchSetGroupRateMultipliers(
   id: number,
-  entries: Array<{ user_id: number; rate_multiplier: number }>
+  entries: Array<{ user_id: number; rate_multiplier: number }>,
 ): Promise<{ message: string }> {
   const { data } = await apiClient.put<{ message: string }>(
     `/admin/groups/${id}/rate-multipliers`,
-    { entries }
+    { entries },
   )
   return data
 }
@@ -296,17 +298,17 @@ export interface GroupRPMOverrideEntry {
  */
 export async function getGroupRPMOverrides(id: number): Promise<GroupRPMOverrideEntry[]> {
   const { data } = await apiClient.get<GroupRateMultiplierEntry[]>(
-    `/admin/groups/${id}/rate-multipliers`
+    `/admin/groups/${id}/rate-multipliers`,
   )
   return data
-    .filter(e => e.rpm_override != null)
-    .map(e => ({
+    .filter((e) => e.rpm_override != null)
+    .map((e) => ({
       user_id: e.user_id,
       user_name: e.user_name,
       user_email: e.user_email,
       user_notes: e.user_notes,
       user_status: e.user_status,
-      rpm_override: e.rpm_override as number
+      rpm_override: e.rpm_override as number,
     }))
 }
 
@@ -316,12 +318,11 @@ export async function getGroupRPMOverrides(id: number): Promise<GroupRPMOverride
  */
 export async function batchSetGroupRPMOverrides(
   id: number,
-  entries: Array<{ user_id: number; rpm_override: number }>
+  entries: Array<{ user_id: number; rpm_override: number }>,
 ): Promise<{ message: string }> {
-  const { data } = await apiClient.put<{ message: string }>(
-    `/admin/groups/${id}/rpm-overrides`,
-    { entries }
-  )
+  const { data } = await apiClient.put<{ message: string }>(`/admin/groups/${id}/rpm-overrides`, {
+    entries,
+  })
   return data
 }
 
@@ -349,10 +350,26 @@ export async function getUsageSummary(): Promise<
  * Get capacity summary (concurrency/sessions/RPM) for all active groups
  */
 export async function getCapacitySummary(): Promise<
-  { group_id: number; concurrency_used: number; concurrency_max: number; sessions_used: number; sessions_max: number; rpm_used: number; rpm_max: number }[]
+  {
+    group_id: number
+    concurrency_used: number
+    concurrency_max: number
+    sessions_used: number
+    sessions_max: number
+    rpm_used: number
+    rpm_max: number
+  }[]
 > {
   const { data } = await apiClient.get<
-    { group_id: number; concurrency_used: number; concurrency_max: number; sessions_used: number; sessions_max: number; rpm_used: number; rpm_max: number }[]
+    {
+      group_id: number
+      concurrency_used: number
+      concurrency_max: number
+      sessions_used: number
+      sessions_max: number
+      rpm_used: number
+      rpm_max: number
+    }[]
   >('/admin/groups/capacity-summary')
   return data
 }
@@ -377,7 +394,7 @@ export const groupsAPI = {
   batchSetGroupRPMOverrides,
   updateSortOrder,
   getUsageSummary,
-  getCapacitySummary
+  getCapacitySummary,
 }
 
 export default groupsAPI

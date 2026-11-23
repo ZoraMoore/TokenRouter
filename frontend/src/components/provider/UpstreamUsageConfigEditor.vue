@@ -24,18 +24,26 @@
             v-model="baseUrlModel"
             type="text"
             class="input"
-            :placeholder="adapterModel === 'derouter'
-              ? 'https://cf-api.derouter.ai'
-              : t('admin.providers.upstreamUsage.baseUrlPlaceholder')"
+            :placeholder="
+              adapterModel === 'derouter'
+                ? 'https://cf-api.derouter.ai'
+                : t('admin.providers.upstreamUsage.baseUrlPlaceholder')
+            "
             data-testid="upstream-usage-base-url"
           />
-          <p class="input-hint">{{ t(adapterModel === 'derouter'
-            ? 'admin.providers.upstreamUsage.derouterBaseUrlHint'
-            : 'admin.providers.upstreamUsage.baseUrlHint') }}</p>
+          <p class="input-hint">{{
+            t(
+              adapterModel === 'derouter'
+                ? 'admin.providers.upstreamUsage.derouterBaseUrlHint'
+                : 'admin.providers.upstreamUsage.baseUrlHint',
+            )
+          }}</p>
         </div>
         <template v-if="adapterModel === 'new_api'">
           <div>
-            <label class="input-label">{{ t('admin.providers.upstreamUsage.walletAccessToken') }}</label>
+            <label class="input-label">{{
+              t('admin.providers.upstreamUsage.walletAccessToken')
+            }}</label>
             <input
               v-model="walletAccessTokenModel"
               type="password"
@@ -80,21 +88,24 @@ import type { UpstreamUsageAdapter } from '@/types'
 // update to the parent form. Derouter exposes its account management default,
 // and New API exposes optional wallet authentication fields.
 
-const props = withDefaults(defineProps<{
-  enabled: boolean
-  adapter: UpstreamUsageAdapter
-  baseUrl: string
-  walletAccessToken?: string
-  walletUserId?: string
-  automaticAdapter?: boolean
-}>(), {
-  enabled: true,
-  adapter: 'sub2api',
-  baseUrl: '',
-  walletAccessToken: '',
-  walletUserId: '',
-  automaticAdapter: false
-})
+const props = withDefaults(
+  defineProps<{
+    enabled: boolean
+    adapter: UpstreamUsageAdapter
+    baseUrl: string
+    walletAccessToken?: string
+    walletUserId?: string
+    automaticAdapter?: boolean
+  }>(),
+  {
+    enabled: true,
+    adapter: 'sub2api',
+    baseUrl: '',
+    walletAccessToken: '',
+    walletUserId: '',
+    automaticAdapter: false,
+  },
+)
 
 const emit = defineEmits<{
   'update:enabled': [value: boolean]
@@ -113,12 +124,12 @@ const adapterOptions = computed<SelectOption[]>(() => [
   { value: 'sub2api', label: t('admin.providers.upstreamUsage.adapters.sub2api') },
   { value: 'new_api', label: t('admin.providers.upstreamUsage.adapters.newApi') },
   { value: 'zivv', label: t('admin.providers.upstreamUsage.adapters.zivv') },
-  { value: 'derouter', label: t('admin.providers.upstreamUsage.adapters.derouter') }
+  { value: 'derouter', label: t('admin.providers.upstreamUsage.adapters.derouter') },
 ])
 
 const enabledModel = computed({
   get: () => props.enabled,
-  set: (value: boolean) => emit('update:enabled', value)
+  set: (value: boolean) => emit('update:enabled', value),
 })
 
 // adapterModel forwards supported selections to the owning provider form.
@@ -127,22 +138,23 @@ const enabledModel = computed({
 const adapterModel = computed({
   get: () => props.adapter,
   set: (value: string | number | boolean | null) => {
-    if (value === 'sub2api' || value === 'new_api' || value === 'zivv' || value === 'derouter') emit('update:adapter', value)
-  }
+    if (value === 'sub2api' || value === 'new_api' || value === 'zivv' || value === 'derouter')
+      emit('update:adapter', value)
+  },
 })
 
 const baseUrlModel = computed({
   get: () => props.baseUrl,
-  set: (value: string) => emit('update:baseUrl', value)
+  set: (value: string) => emit('update:baseUrl', value),
 })
 
 const walletAccessTokenModel = computed({
   get: () => props.walletAccessToken,
-  set: (value: string) => emit('update:walletAccessToken', value)
+  set: (value: string) => emit('update:walletAccessToken', value),
 })
 
 const walletUserIdModel = computed({
   get: () => props.walletUserId,
-  set: (value: string) => emit('update:walletUserId', value)
+  set: (value: string) => emit('update:walletUserId', value),
 })
 </script>

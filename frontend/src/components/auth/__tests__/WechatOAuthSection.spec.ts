@@ -127,7 +127,7 @@ describe('WechatOAuthSection', () => {
 
     expect(wrapper.emitted('start')?.[0]?.[0]).toEqual({
       provider: 'wechat',
-      params: { mode: 'open', redirect: '/billing?plan=pro' }
+      params: { mode: 'open', redirect: '/billing?plan=pro' },
     })
   })
 
@@ -150,7 +150,7 @@ describe('WechatOAuthSection', () => {
 
     expect(wrapper.emitted('start')?.[0]?.[0]).toEqual({
       provider: 'wechat',
-      params: { mode: 'mp', redirect: '/billing?plan=pro' }
+      params: { mode: 'mp', redirect: '/billing?plan=pro' },
     })
   })
 
@@ -210,7 +210,7 @@ describe('WechatOAuthSection', () => {
 
     expect(wrapper.emitted('start')?.[0]?.[0]).toEqual({
       provider: 'wechat',
-      params: { mode: 'open', redirect: '/billing?plan=pro' }
+      params: { mode: 'open', redirect: '/billing?plan=pro' },
     })
   })
 

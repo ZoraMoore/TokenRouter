@@ -1,7 +1,14 @@
 <template>
   <AppLayout>
     <div class="space-y-4">
-      <div v-if="loading" class="grid gap-4 lg:grid-cols-2" role="status" :aria-label="t('common.loading')" aria-busy="true" data-loading-skeleton>
+      <div
+        v-if="loading"
+        class="grid gap-4 lg:grid-cols-2"
+        role="status"
+        :aria-label="t('common.loading')"
+        aria-busy="true"
+        data-loading-skeleton
+      >
         <div v-for="card in 2" :key="card" class="card space-y-6 p-6" aria-hidden="true">
           <Skeleton width="50%" :height="24" />
           <Skeleton width="70%" :height="16" />
@@ -25,17 +32,21 @@
           :key="chain.plan_id"
           class="card flex flex-col overflow-hidden"
         >
-          <header class="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-6">
+          <header
+            class="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-6"
+          >
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <h3 class="truncate text-base font-semibold text-gray-900 dark:text-dark-50">
                   {{ chain.plan?.name || `Plan #${chain.plan_id}` }}
                 </h3>
-                <span :class="['badge', chain.status === 'active' ? 'badge-success' : 'badge-warning']">
+                <span
+                  :class="['badge', chain.status === 'active' ? 'badge-success' : 'badge-warning']"
+                >
                   <span
                     :class="[
                       'h-1.5 w-1.5 rounded-full',
-                      chain.status === 'active' ? 'bg-emerald-500' : 'bg-amber-500'
+                      chain.status === 'active' ? 'bg-emerald-500' : 'bg-amber-500',
                     ]"
                   />
                   {{ t(`userSubscriptions.status.${chain.status}`) }}
@@ -68,7 +79,12 @@
               <button
                 type="button"
                 class="btn btn-primary btn-sm flex-1 sm:flex-none"
-                @click="router.push({ path: '/purchase', query: { tab: 'subscription', plan: String(chain.plan_id) } })"
+                @click="
+                  router.push({
+                    path: '/purchase',
+                    query: { tab: 'subscription', plan: String(chain.plan_id) },
+                  })
+                "
               >
                 <Icon name="refresh" size="sm" />
                 {{ t('payment.renewNow') }}
@@ -103,7 +119,11 @@
                 v-if="chain.pending_count > 0 && chain.active"
                 class="mt-0.5 text-xs text-gray-500 dark:text-dark-400"
               >
-                {{ t('userSubscriptions.currentPackEnds', { date: formatDateOnly(new Date(chain.active.expires_at)) }) }}
+                {{
+                  t('userSubscriptions.currentPackEnds', {
+                    date: formatDateOnly(new Date(chain.active.expires_at)),
+                  })
+                }}
               </dd>
             </div>
             <div
@@ -127,21 +147,24 @@
               <dd
                 v-else
                 class="mt-1 text-sm font-medium"
-                :class="chain.plan?.groups_restricted
-                  ? 'text-amber-700 dark:text-amber-300'
-                  : 'text-gray-900 dark:text-dark-100'"
+                :class="
+                  chain.plan?.groups_restricted
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : 'text-gray-900 dark:text-dark-100'
+                "
               >
-                {{ chain.plan?.groups_restricted ? t('userSubscriptions.restrictedGroups') : t('userSubscriptions.allGroups') }}
+                {{
+                  chain.plan?.groups_restricted
+                    ? t('userSubscriptions.restrictedGroups')
+                    : t('userSubscriptions.allGroups')
+                }}
               </dd>
             </div>
           </dl>
 
           <div class="flex-1 px-4 py-4 sm:px-6">
             <div v-if="chain.active" class="space-y-4">
-              <div
-                v-for="window in usageWindows(chain.active)"
-                :key="window.key"
-              >
+              <div v-for="window in usageWindows(chain.active)" :key="window.key">
                 <div class="flex items-baseline justify-between gap-3">
                   <span class="text-sm font-medium text-gray-700 dark:text-dark-100">
                     {{ window.label }}
@@ -155,23 +178,28 @@
                     </span>
                   </span>
                 </div>
-                <div class="relative mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
+                <div
+                  class="relative mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700"
+                >
                   <div
                     class="absolute inset-y-0 left-0 rounded-full transition-[width,background-color] duration-layout"
                     :class="getProgressBarClass(window.used, window.limit)"
                     :style="{ width: getProgressWidth(window.used, window.limit) }"
                   />
                 </div>
-                <div class="mt-1.5 flex items-center justify-between gap-3 text-xs text-gray-500 dark:text-dark-400">
-                  <span>{{ window.window_start ? formatUsageWindow(chain.active, window) : '' }}</span>
-                  <span class="tabular-nums">{{ getUsagePercentLabel(window.used, window.limit) }}</span>
+                <div
+                  class="mt-1.5 flex items-center justify-between gap-3 text-xs text-gray-500 dark:text-dark-400"
+                >
+                  <span>{{
+                    window.window_start ? formatUsageWindow(chain.active, window) : ''
+                  }}</span>
+                  <span class="tabular-nums">{{
+                    getUsagePercentLabel(window.used, window.limit)
+                  }}</span>
                 </div>
               </div>
 
-              <div
-                v-if="usageWindows(chain.active).length === 0"
-                class="flex items-center gap-3"
-              >
+              <div v-if="usageWindows(chain.active).length === 0" class="flex items-center gap-3">
                 <div
                   class="flex h-9 w-9 shrink-0 items-center justify-center rounded-compact bg-emerald-50 text-xl text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"
                 >
@@ -235,7 +263,7 @@ import {
   getRemainingDurationParts,
   isOneTimeDailyQuota,
   highestQuotaExhausted,
-  type RemainingDurationParts
+  type RemainingDurationParts,
 } from '@/utils/subscriptionQuota'
 
 type PlanChain = {
@@ -275,7 +303,7 @@ const planChains = computed<PlanChain[]>(() => {
   return [...map.entries()]
     .map(([planId, items]) => {
       const sorted = [...items].sort(
-        (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()
+        (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
       )
       const active = sorted.find((item) => item.status === 'active')
       const pending = sorted.filter((item) => item.status === 'pending')
@@ -288,7 +316,7 @@ const planChains = computed<PlanChain[]>(() => {
         expires_at: last.expires_at,
         active,
         pending_count: pending.length,
-        expiration: getExpirationParts(last.expires_at)
+        expiration: getExpirationParts(last.expires_at),
       }
     })
     .sort((a, b) => new Date(a.expires_at).getTime() - new Date(b.expires_at).getTime())
@@ -314,7 +342,7 @@ function usageWindows(subscription: UserSubscription) {
       used: subscription.daily_usage_usd || 0,
       limit: subscription.daily_limit_usd,
       window_start: subscription.daily_window_start,
-      hours: 24
+      hours: 24,
     },
     {
       key: 'weekly',
@@ -322,7 +350,7 @@ function usageWindows(subscription: UserSubscription) {
       used: subscription.weekly_usage_usd || 0,
       limit: subscription.weekly_limit_usd,
       window_start: subscription.weekly_window_start,
-      hours: 168
+      hours: 168,
     },
     {
       key: 'monthly',
@@ -330,8 +358,8 @@ function usageWindows(subscription: UserSubscription) {
       used: subscription.monthly_usage_usd || 0,
       limit: subscription.monthly_limit_usd,
       window_start: subscription.monthly_window_start,
-      hours: 720
-    }
+      hours: 720,
+    },
   ].filter((window) => window.limit != null && window.limit > 0)
 }
 
@@ -391,8 +419,8 @@ function showRevokeSuccess(result: RevokeSubscriptionResponse) {
   if (result.replacement_subscription_id != null) {
     appStore.showSuccess(
       t('userSubscriptions.revokeSuccessWithReplacement', {
-        count: result.rebound_api_key_count
-      })
+        count: result.rebound_api_key_count,
+      }),
     )
     return
   }
@@ -425,7 +453,8 @@ function getExpirationParts(expiresAt: string): { primary: string; secondary: st
   const relation = getExpirationDateRelation(expires, now)
   if (relation === null) return { primary: formatDateTimeToMinute(expires), secondary: '' }
   const date = formatDateTimeToMinute(expires)
-  if (relation === 'expired') return { primary: t('userSubscriptions.status.expired'), secondary: date }
+  if (relation === 'expired')
+    return { primary: t('userSubscriptions.status.expired'), secondary: date }
   if (relation === 'today') return { primary: t('common.today'), secondary: date }
   if (relation === 'tomorrow') return { primary: t('common.tomorrow'), secondary: date }
   const days = diffLocalCalendarDays(expires, now)
@@ -452,15 +481,30 @@ function diffLocalCalendarDays(target: Date, base: Date): number {
 }
 
 function formatDurationParts(parts: RemainingDurationParts): string {
-  const values: Array<[number, string]> = parts.days > 0
-    ? [[parts.days, 'day'], [parts.hours, 'hour']]
-    : parts.hours > 0 ? [[parts.hours, 'hour'], [parts.minutes, 'minute']] : [[parts.minutes, 'minute']]
-  return values.map(([value, unit]) => new Intl.NumberFormat(getLocale(), { style: 'unit', unit, unitDisplay: 'narrow' }).format(value)).join(' ')
+  const values: Array<[number, string]> =
+    parts.days > 0
+      ? [
+          [parts.days, 'day'],
+          [parts.hours, 'hour'],
+        ]
+      : parts.hours > 0
+        ? [
+            [parts.hours, 'hour'],
+            [parts.minutes, 'minute'],
+          ]
+        : [[parts.minutes, 'minute']]
+  return values
+    .map(([value, unit]) =>
+      new Intl.NumberFormat(getLocale(), { style: 'unit', unit, unitDisplay: 'narrow' }).format(
+        value,
+      ),
+    )
+    .join(' ')
 }
 
 function formatUsageWindow(
   subscription: UserSubscription,
-  window: ReturnType<typeof usageWindows>[number]
+  window: ReturnType<typeof usageWindows>[number],
 ): string {
   if (window.key === 'daily' && isOneTimeDailyQuota(subscription)) {
     const parts = getRemainingDurationParts(subscription.expires_at)
@@ -475,13 +519,13 @@ function formatUsageWindow(
       : t('userSubscriptions.windowNotActive')
   }
   return t('userSubscriptions.resetIn', {
-    time: formatResetTime(window.window_start, window.hours)
+    time: formatResetTime(window.window_start, window.hours),
   })
 }
 
 function isQuotaWindowEndingAtSubscriptionExpiry(
   subscription: UserSubscription,
-  window: ReturnType<typeof usageWindows>[number]
+  window: ReturnType<typeof usageWindows>[number],
 ): boolean {
   if (!window.window_start) return false
   const windowStart = new Date(window.window_start).getTime()

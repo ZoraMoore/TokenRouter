@@ -46,10 +46,7 @@ describe('HeaderOverrideEditor', () => {
 
     await findButtonByText(wrapper, 'admin.providers.headerOverride.addRow').trigger('click')
 
-    expect(wrapper.emitted('update:rows')?.[0]?.[0]).toEqual([
-      rows[0],
-      { name: '', value: '' },
-    ])
+    expect(wrapper.emitted('update:rows')?.[0]?.[0]).toEqual([rows[0], { name: '', value: '' }])
   })
 
   it('删除时移除对应行并保留其余行对象', async () => {

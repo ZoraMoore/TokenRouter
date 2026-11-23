@@ -90,9 +90,15 @@ vi.mock('fabric', () => {
     }
 
     on(): void {}
-    getWidth(): number { return this.width }
-    getHeight(): number { return this.height }
-    getZoom(): number { return this.viewportTransform[0] }
+    getWidth(): number {
+      return this.width
+    }
+    getHeight(): number {
+      return this.height
+    }
+    getZoom(): number {
+      return this.viewportTransform[0]
+    }
     setViewportTransform(value: [number, number, number, number, number, number]): void {
       this.viewportTransform = value
     }
@@ -101,15 +107,27 @@ vi.mock('fabric', () => {
       this.height = value.height
     }
     requestRenderAll(): void {}
-    add(...objects: MockObject[]): void { this.objects.push(...objects) }
+    add(...objects: MockObject[]): void {
+      this.objects.push(...objects)
+    }
     remove(...objects: MockObject[]): void {
       this.objects = this.objects.filter((object) => !objects.includes(object))
     }
-    setActiveObject(object: MockObject): void { this.active = object }
-    getActiveObject(): MockObject | null { return this.active }
-    getActiveObjects(): MockObject[] { return this.active ? [this.active] : [] }
-    discardActiveObject(): void { this.active = null }
-    getObjects(): MockObject[] { return this.objects }
+    setActiveObject(object: MockObject): void {
+      this.active = object
+    }
+    getActiveObject(): MockObject | null {
+      return this.active
+    }
+    getActiveObjects(): MockObject[] {
+      return this.active ? [this.active] : []
+    }
+    discardActiveObject(): void {
+      this.active = null
+    }
+    getObjects(): MockObject[] {
+      return this.objects
+    }
     toObject(): { objects: Array<Record<string, unknown>> } {
       return {
         objects: this.objects.map((object) => ({
@@ -127,7 +145,9 @@ vi.mock('fabric', () => {
       this.objects = []
       return this
     }
-    clear(): void { this.objects = [] }
+    clear(): void {
+      this.objects = []
+    }
     dispose(): void {}
   }
 
@@ -137,7 +157,10 @@ vi.mock('fabric', () => {
   }
 
   class MockPoint {
-    constructor(public x: number, public y: number) {}
+    constructor(
+      public x: number,
+      public y: number,
+    ) {}
   }
 
   return {
@@ -190,11 +213,14 @@ describe('CreativeCanvas 本地恢复与快照持久化', () => {
       configurable: true,
       value: vi.fn(),
     })
-    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({
-      width: 400,
-      height: 200,
-      close: vi.fn(),
-    })))
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => ({
+        width: 400,
+        height: 200,
+        close: vi.fn(),
+      })),
+    )
   })
 
   it('恢复未完成时卸载不会用空画布覆盖已有快照', async () => {
@@ -240,17 +266,21 @@ describe('CreativeCanvas 本地恢复与快照持久化', () => {
       outputIndex: 0,
       createdAt: 1,
     }
-    storeMocks.loadSceneJson.mockResolvedValue(JSON.stringify({
-      viewportTransform: [1.25, 0, 0, 1.25, 32, 48],
-      objects: [{ type: 'image', src: `asset://${assetKey}`, data: { kind: 'image', assetKey } }],
-    }))
+    storeMocks.loadSceneJson.mockResolvedValue(
+      JSON.stringify({
+        viewportTransform: [1.25, 0, 0, 1.25, 32, 48],
+        objects: [{ type: 'image', src: `asset://${assetKey}`, data: { kind: 'image', assetKey } }],
+      }),
+    )
     storeMocks.loadAsset.mockResolvedValue(asset)
     const wrapper = mountCanvas()
     await flushPromises()
 
-    expect(fabricState.main.loadedJSON).toEqual(expect.objectContaining({
-      viewportTransform: [1.25, 0, 0, 1.25, 32, 48],
-    }))
+    expect(fabricState.main.loadedJSON).toEqual(
+      expect.objectContaining({
+        viewportTransform: [1.25, 0, 0, 1.25, 32, 48],
+      }),
+    )
     expect((fabricState.main.loadedJSON?.objects as Array<Record<string, unknown>>)[0].src).toBe(
       'blob:creative-persistence-test',
     )
@@ -274,9 +304,11 @@ describe('CreativeCanvas 本地恢复与快照持久化', () => {
 
   it('本地素材缺失时只跳过图片，不保存被裁剪的空快照', async () => {
     const assetKey = outputAssetKey('crun_0123456789abcdef', 0)
-    storeMocks.loadSceneJson.mockResolvedValue(JSON.stringify({
-      objects: [{ type: 'image', src: `asset://${assetKey}`, data: { kind: 'image', assetKey } }],
-    }))
+    storeMocks.loadSceneJson.mockResolvedValue(
+      JSON.stringify({
+        objects: [{ type: 'image', src: `asset://${assetKey}`, data: { kind: 'image', assetKey } }],
+      }),
+    )
     storeMocks.loadAsset.mockResolvedValue(null)
     const wrapper = mountCanvas()
     await flushPromises()

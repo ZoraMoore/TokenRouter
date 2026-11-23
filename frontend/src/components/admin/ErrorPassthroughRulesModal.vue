@@ -29,8 +29,14 @@
         </template>
       </EmptyState>
 
-      <div v-else class="max-h-96 overflow-auto rounded-control border border-gray-200 dark:border-dark-600">
-        <table :aria-busy="loading" class="min-w-full divide-y divide-gray-200 dark:divide-dark-700">
+      <div
+        v-else
+        class="max-h-96 overflow-auto rounded-control border border-gray-200 dark:border-dark-600"
+      >
+        <table
+          :aria-busy="loading"
+          class="min-w-full divide-y divide-gray-200 dark:divide-dark-700"
+        >
           <thead class="sticky top-0 bg-gray-50 dark:bg-dark-700">
             <tr>
               <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -57,16 +63,28 @@
             </tr>
           </thead>
           <TableSkeletonBody v-if="loading" :columns="7" cell-class="px-3 py-2" />
-          <tbody v-else class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-800">
-            <tr v-for="rule in rules" :key="rule.id" class="hover:bg-gray-50 dark:hover:bg-dark-700">
+          <tbody
+            v-else
+            class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-800"
+          >
+            <tr
+              v-for="rule in rules"
+              :key="rule.id"
+              class="hover:bg-gray-50 dark:hover:bg-dark-700"
+            >
               <td class="whitespace-nowrap px-3 py-2">
-                <span class="inline-flex h-5 w-5 items-center justify-center rounded-compact bg-gray-100 text-xs font-medium text-gray-700 dark:bg-dark-600 dark:text-gray-300">
+                <span
+                  class="inline-flex h-5 w-5 items-center justify-center rounded-compact bg-gray-100 text-xs font-medium text-gray-700 dark:bg-dark-600 dark:text-gray-300"
+                >
                   {{ rule.priority }}
                 </span>
               </td>
               <td class="px-3 py-2">
                 <div class="font-medium text-gray-900 dark:text-white text-sm">{{ rule.name }}</div>
-                <div v-if="rule.description" class="mt-0.5 text-xs text-gray-500 dark:text-gray-400 max-w-xs truncate">
+                <div
+                  v-if="rule.description"
+                  class="mt-0.5 text-xs text-gray-500 dark:text-gray-400 max-w-xs truncate"
+                >
                   {{ rule.description }}
                 </div>
               </td>
@@ -79,10 +97,7 @@
                   >
                     {{ code }}
                   </span>
-                  <span
-                    v-if="rule.error_codes.length > 3"
-                    class="text-xs text-gray-500"
-                  >
+                  <span v-if="rule.error_codes.length > 3" class="text-xs text-gray-500">
                     +{{ rule.error_codes.length - 3 }}
                   </span>
                   <span
@@ -92,10 +107,7 @@
                   >
                     "{{ keyword.length > 10 ? keyword.substring(0, 10) + '...' : keyword }}"
                   </span>
-                  <span
-                    v-if="rule.keywords.length > 1"
-                    class="text-xs text-gray-500"
-                  >
+                  <span v-if="rule.keywords.length > 1" class="text-xs text-gray-500">
                     +{{ rule.keywords.length - 1 }}
                   </span>
                 </div>
@@ -104,7 +116,10 @@
                 </div>
               </td>
               <td class="px-3 py-2">
-                <div v-if="rule.platforms.length === 0" class="text-xs text-gray-500 dark:text-gray-400">
+                <div
+                  v-if="rule.platforms.length === 0"
+                  class="text-xs text-gray-500 dark:text-gray-400"
+                >
                   {{ t('admin.errorPassthrough.allPlatforms') }}
                 </div>
                 <div v-else class="flex flex-wrap gap-1">
@@ -130,7 +145,11 @@
                     />
                     <span class="text-gray-600 dark:text-gray-400">
                       {{ t('admin.errorPassthrough.code') }}:
-                      {{ rule.passthrough_code ? t('admin.errorPassthrough.passthrough') : (rule.response_code || '-') }}
+                      {{
+                        rule.passthrough_code
+                          ? t('admin.errorPassthrough.passthrough')
+                          : rule.response_code || '-'
+                      }}
                     </span>
                   </div>
                   <div class="flex items-center gap-1">
@@ -141,7 +160,11 @@
                     />
                     <span class="text-gray-600 dark:text-gray-400">
                       {{ t('admin.errorPassthrough.body') }}:
-                      {{ rule.passthrough_body ? t('admin.errorPassthrough.passthrough') : t('admin.errorPassthrough.custom') }}
+                      {{
+                        rule.passthrough_body
+                          ? t('admin.errorPassthrough.passthrough')
+                          : t('admin.errorPassthrough.custom')
+                      }}
                     </span>
                   </div>
                   <div v-if="rule.skip_monitoring" class="flex items-center gap-1">
@@ -201,7 +224,11 @@
     <!-- Create/Edit Modal -->
     <BaseDialog
       :show="showCreateModal || showEditModal"
-      :title="showEditModal ? t('admin.errorPassthrough.editRule') : t('admin.errorPassthrough.createRule')"
+      :title="
+        showEditModal
+          ? t('admin.errorPassthrough.editRule')
+          : t('admin.errorPassthrough.createRule')
+      "
       width="wide"
       @close="closeFormModal"
     >
@@ -220,12 +247,7 @@
           </div>
           <div>
             <label class="input-label">{{ t('admin.errorPassthrough.form.priority') }}</label>
-            <input
-              v-model.number="form.priority"
-              type="number"
-              min="0"
-              class="input"
-            />
+            <input v-model.number="form.priority" type="number" min="0" class="input" />
             <p class="input-hint">{{ t('admin.errorPassthrough.form.priorityHint') }}</p>
           </div>
         </div>
@@ -248,17 +270,23 @@
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.errorCodes') }}</label>
+              <label class="input-label text-xs">{{
+                t('admin.errorPassthrough.form.errorCodes')
+              }}</label>
               <input
                 v-model="errorCodesInput"
                 type="text"
                 class="input text-sm"
                 :placeholder="t('admin.errorPassthrough.form.errorCodesPlaceholder')"
               />
-              <p class="input-hint text-xs">{{ t('admin.errorPassthrough.form.errorCodesHint') }}</p>
+              <p class="input-hint text-xs">{{
+                t('admin.errorPassthrough.form.errorCodesHint')
+              }}</p>
             </div>
             <div>
-              <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.keywords') }}</label>
+              <label class="input-label text-xs">{{
+                t('admin.errorPassthrough.form.keywords')
+              }}</label>
               <textarea
                 v-model="keywordsInput"
                 rows="2"
@@ -270,7 +298,9 @@
           </div>
 
           <div class="mt-3">
-            <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.matchMode') }}</label>
+            <label class="input-label text-xs">{{
+              t('admin.errorPassthrough.form.matchMode')
+            }}</label>
             <div class="mt-1 space-y-2">
               <label
                 v-for="option in matchModeOptions"
@@ -284,7 +314,9 @@
                   class="mt-0.5 h-3.5 w-3.5 border-gray-300 text-primary-600 focus:ring-primary-500"
                 />
                 <div class="flex-1">
-                  <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ option.label }}</span>
+                  <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{
+                    option.label
+                  }}</span>
                   <p class="text-xs text-gray-500 dark:text-gray-400">{{ option.description }}</p>
                 </div>
               </label>
@@ -292,7 +324,9 @@
           </div>
 
           <div class="mt-3">
-            <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.platforms') }}</label>
+            <label class="input-label text-xs">{{
+              t('admin.errorPassthrough.form.platforms')
+            }}</label>
             <div class="flex flex-wrap gap-3">
               <label
                 v-for="platform in platformOptions"
@@ -308,7 +342,9 @@
                 <span class="text-xs text-gray-700 dark:text-gray-300">{{ platform.label }}</span>
               </label>
             </div>
-            <p class="input-hint text-xs mt-1">{{ t('admin.errorPassthrough.form.platformsHint') }}</p>
+            <p class="input-hint text-xs mt-1">{{
+              t('admin.errorPassthrough.form.platformsHint')
+            }}</p>
           </div>
         </div>
 
@@ -331,7 +367,9 @@
                 </span>
               </label>
               <div v-if="!form.passthrough_code" class="mt-2">
-                <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.responseCode') }}</label>
+                <label class="input-label text-xs">{{
+                  t('admin.errorPassthrough.form.responseCode')
+                }}</label>
                 <input
                   v-model.number="form.response_code"
                   type="number"
@@ -354,7 +392,9 @@
                 </span>
               </label>
               <div v-if="!form.passthrough_body" class="mt-2">
-                <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.customMessage') }}</label>
+                <label class="input-label text-xs">{{
+                  t('admin.errorPassthrough.form.customMessage')
+                }}</label>
                 <input
                   v-model="form.custom_message"
                   type="text"
@@ -377,7 +417,9 @@
             {{ t('admin.errorPassthrough.form.skipMonitoring') }}
           </span>
         </div>
-        <p class="input-hint text-xs -mt-3">{{ t('admin.errorPassthrough.form.skipMonitoringHint') }}</p>
+        <p class="input-hint text-xs -mt-3">{{
+          t('admin.errorPassthrough.form.skipMonitoringHint')
+        }}</p>
 
         <!-- Enabled -->
         <div class="flex items-center gap-1.5">
@@ -476,22 +518,33 @@ const form = reactive({
   passthrough_body: true,
   custom_message: null as string | null,
   skip_monitoring: false,
-  description: null as string | null
+  description: null as string | null,
 })
 
 const matchModeOptions = computed(() => [
-  { value: 'any', label: t('admin.errorPassthrough.matchMode.any'), description: t('admin.errorPassthrough.matchMode.anyHint') },
-  { value: 'all', label: t('admin.errorPassthrough.matchMode.all'), description: t('admin.errorPassthrough.matchMode.allHint') }
+  {
+    value: 'any',
+    label: t('admin.errorPassthrough.matchMode.any'),
+    description: t('admin.errorPassthrough.matchMode.anyHint'),
+  },
+  {
+    value: 'all',
+    label: t('admin.errorPassthrough.matchMode.all'),
+    description: t('admin.errorPassthrough.matchMode.allHint'),
+  },
 ])
 
 const platformOptions = CONCRETE_PLATFORM_OPTIONS
 
 // Load rules when dialog opens
-watch(() => props.show, (newVal) => {
-  if (newVal) {
-    loadRules()
-  }
-})
+watch(
+  () => props.show,
+  (newVal) => {
+    if (newVal) {
+      loadRules()
+    }
+  },
+)
 
 const loadRules = async () => {
   loading.value = true
@@ -555,16 +608,16 @@ const parseErrorCodes = (): number[] => {
   if (!errorCodesInput.value.trim()) return []
   return errorCodesInput.value
     .split(/[,\s]+/)
-    .map(s => parseInt(s.trim(), 10))
-    .filter(n => !isNaN(n) && n > 0)
+    .map((s) => parseInt(s.trim(), 10))
+    .filter((n) => !isNaN(n) && n > 0)
 }
 
 const parseKeywords = (): string[] => {
   if (!keywordsInput.value.trim()) return []
   return keywordsInput.value
     .split('\n')
-    .map(s => s.trim())
-    .filter(s => s.length > 0)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
 }
 
 const handleSubmit = async () => {
@@ -596,7 +649,7 @@ const handleSubmit = async () => {
       passthrough_body: form.passthrough_body,
       custom_message: form.passthrough_body ? null : form.custom_message,
       skip_monitoring: form.skip_monitoring,
-      description: form.description?.trim() || null
+      description: form.description?.trim() || null,
     }
 
     if (showEditModal.value && editingRule.value) {

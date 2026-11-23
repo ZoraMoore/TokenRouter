@@ -27,7 +27,9 @@
                 </dt>
                 <dd class="mt-1 text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">
                   {{ user?.concurrency || 0 }}
-                  <span class="text-sm font-normal text-gray-500 dark:text-dark-400">{{ t('redeem.requests') }}</span>
+                  <span class="text-sm font-normal text-gray-500 dark:text-dark-400">{{
+                    t('redeem.requests')
+                  }}</span>
                 </dd>
               </div>
             </dl>
@@ -92,13 +94,18 @@
 
         <div class="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <!-- 首次加载显示骨架，翻页时当前列表降低透明度并保持占位。 -->
-          <ContentSkeleton v-if="loadingHistory && history.length === 0" variant="list" :rows="4" class="p-6" />
+          <ContentSkeleton
+            v-if="loadingHistory && history.length === 0"
+            variant="list"
+            :rows="4"
+            class="p-6"
+          />
 
           <ul
             v-else-if="history.length > 0"
             :class="[
               'divide-y divide-gray-100 transition-opacity dark:divide-dark-700',
-              loadingHistory ? 'opacity-60' : ''
+              loadingHistory ? 'opacity-60' : '',
             ]"
           >
             <li
@@ -109,7 +116,7 @@
               <div
                 :class="[
                   'flex h-9 w-9 shrink-0 items-center justify-center rounded-compact',
-                  getHistoryTone(item).bg
+                  getHistoryTone(item).bg,
                 ]"
               >
                 <BalanceIcon
@@ -130,8 +137,12 @@
                 <p class="truncate text-sm font-medium text-gray-900 dark:text-white">
                   {{ getHistoryItemTitle(item) }}
                 </p>
-                <p class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-dark-400">
-                  <span v-if="item.used_at" class="shrink-0">{{ formatDateTime(item.used_at) }}</span>
+                <p
+                  class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-dark-400"
+                >
+                  <span v-if="item.used_at" class="shrink-0">{{
+                    formatDateTime(item.used_at)
+                  }}</span>
                   <template v-if="getHistoryItemMeta(item)">
                     <span v-if="item.used_at" aria-hidden="true">·</span>
                     <span
@@ -147,7 +158,7 @@
               <p
                 :class="[
                   'max-w-40 shrink-0 truncate text-right text-sm font-semibold tabular-nums',
-                  getHistoryTone(item).text
+                  getHistoryTone(item).text,
                 ]"
               >
                 {{ formatHistoryValue(item) }}
@@ -213,17 +224,29 @@
     </div>
     <BaseDialog :show="showCoupons" :title="t('payment.coupons.mine')" @close="closeCoupons">
       <ContentSkeleton v-if="couponLoading" variant="list" :rows="3" />
-      <p v-else-if="couponLoadError" class="text-sm text-red-600 dark:text-red-400" role="status">{{ couponLoadError }}</p>
+      <p v-else-if="couponLoadError" class="text-sm text-red-600 dark:text-red-400" role="status">{{
+        couponLoadError
+      }}</p>
       <ul v-else-if="coupons.length" class="divide-y divide-gray-100 dark:divide-dark-700">
-        <li v-for="coupon in coupons" :key="coupon.id" class="flex flex-wrap items-center justify-between gap-2 py-3">
+        <li
+          v-for="coupon in coupons"
+          :key="coupon.id"
+          class="flex flex-wrap items-center justify-between gap-2 py-3"
+        >
           <div class="min-w-0">
-            <p class="text-sm font-medium">{{ t('payment.coupons.terms', rechargeCouponLabel(coupon)) }}</p>
-            <p class="text-xs text-gray-500 dark:text-dark-400">{{ formatDateTime(coupon.claimed_at) }}</p>
+            <p class="text-sm font-medium">{{
+              t('payment.coupons.terms', rechargeCouponLabel(coupon))
+            }}</p>
+            <p class="text-xs text-gray-500 dark:text-dark-400">{{
+              formatDateTime(coupon.claimed_at)
+            }}</p>
           </div>
           <span class="text-xs text-gray-500 dark:text-dark-400">{{ couponStatus(coupon) }}</span>
         </li>
       </ul>
-      <p v-else class="text-sm text-gray-500 dark:text-dark-400">{{ t('payment.coupons.empty') }}</p>
+      <p v-else class="text-sm text-gray-500 dark:text-dark-400">{{
+        t('payment.coupons.empty')
+      }}</p>
       <Pagination
         v-if="couponTotal > COUPON_PAGE_SIZE"
         :page="couponPage"
@@ -298,7 +321,7 @@ const redeemErrorMap = computed<Record<string, string>>(() => ({
   REDEEM_CODE_EXPIRED: t('redeem.codeExpired'),
   REDEEM_CODE_MAX_USED: t('redeem.codeMaxUsed'),
   REDEEM_CODE_ALREADY_USED: t('redeem.codeAlreadyUsed'),
-  REDEEM_CODE_USED: t('redeem.codeMaxUsed')
+  REDEEM_CODE_USED: t('redeem.codeMaxUsed'),
 }))
 
 // 余额类记录共用金额与正负号格式。
@@ -318,11 +341,17 @@ const isAdminAdjustment = (type: string) => {
 const getHistoryTone = (item: RedeemHistoryItem) => {
   if (isBalanceType(item.type)) {
     return item.value >= 0
-      ? { bg: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600 dark:text-emerald-400' }
+      ? {
+          bg: 'bg-emerald-100 dark:bg-emerald-900/30',
+          text: 'text-emerald-600 dark:text-emerald-400',
+        }
       : { bg: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600 dark:text-red-400' }
   }
   if (isSubscriptionType(item.type)) {
-    return { bg: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-600 dark:text-purple-400' }
+    return {
+      bg: 'bg-purple-100 dark:bg-purple-900/30',
+      text: 'text-purple-600 dark:text-purple-400',
+    }
   }
   return item.value >= 0
     ? { bg: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-600 dark:text-blue-400' }
@@ -360,7 +389,9 @@ const formatHistoryValue = (item: RedeemHistoryItem) => {
   if (isBalanceType(item.type)) {
     return formatSignedBalanceAmount(item.value, 2)
   } else if (isSubscriptionType(item.type)) {
-    return item.plan?.name || (item.plan_id ? `Plan #${item.plan_id}` : t('redeem.subscriptionAssigned'))
+    return (
+      item.plan?.name || (item.plan_id ? `Plan #${item.plan_id}` : t('redeem.subscriptionAssigned'))
+    )
   } else if (item.type === 'coupon' && item.coupon_terms) {
     return t('payment.coupons.terms', rechargeCouponLabel(item.coupon_terms))
   } else {
@@ -426,7 +457,9 @@ const handleRedeem = async () => {
       result = await redeemAPI.redeem(redeemCode.value.trim())
     } catch (error) {
       if (!disposed) {
-        appStore.showError(extractApiErrorMessage(error, t('redeem.failedToRedeem'), redeemErrorMap.value))
+        appStore.showError(
+          extractApiErrorMessage(error, t('redeem.failedToRedeem'), redeemErrorMap.value),
+        )
       }
       return
     }
@@ -436,7 +469,7 @@ const handleRedeem = async () => {
     celebration.value = {
       sequence: ++celebrationSequence,
       title: t('redeem.codeRedeemSuccess'),
-      detail: getCelebrationDetail(result)
+      detail: getCelebrationDetail(result),
     }
 
     // 权益已发放，后续刷新独立完成；局部失败不会把兑换成功改报成失败。
@@ -446,10 +479,11 @@ const handleRedeem = async () => {
       fetchHistory(1),
       result.type === 'subscription'
         ? subscriptionStore.fetchActiveSubscriptions(true)
-        : Promise.resolve()
+        : Promise.resolve(),
     ])
     const historyResult = results[1]
-    const refreshFailed = results.some((entry) => entry.status === 'rejected') ||
+    const refreshFailed =
+      results.some((entry) => entry.status === 'rejected') ||
       (historyResult.status === 'fulfilled' && historyResult.value === false)
     if (!disposed && refreshFailed) {
       appStore.showWarning(t('redeem.dataRefreshFailed'))
@@ -488,14 +522,18 @@ async function fetchCoupons(page: number) {
   couponLoading.value = true
   couponLoadError.value = ''
   try {
-    const { data } = await paymentAPI.listRechargeCoupons({ page, page_size: COUPON_PAGE_SIZE }, controller.signal)
+    const { data } = await paymentAPI.listRechargeCoupons(
+      { page, page_size: COUPON_PAGE_SIZE },
+      controller.signal,
+    )
     if (!controller.signal.aborted) {
       coupons.value = data.items
       couponPage.value = page
       couponTotal.value = data.total
     }
   } catch (error) {
-    if (!controller.signal.aborted) couponLoadError.value = extractApiErrorMessage(error, t('payment.coupons.loadFailed'))
+    if (!controller.signal.aborted)
+      couponLoadError.value = extractApiErrorMessage(error, t('payment.coupons.loadFailed'))
   } finally {
     if (!controller.signal.aborted) couponLoading.value = false
   }

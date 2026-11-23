@@ -52,7 +52,10 @@ describe('AnnouncementBell', () => {
   })
 
   it('顶栏标识展示公告文字并继续打开列表', async () => {
-    const wrapper = mount(AnnouncementBell, { props: { variant: 'status', showLabel: true }, attachTo: document.body })
+    const wrapper = mount(AnnouncementBell, {
+      props: { variant: 'status', showLabel: true },
+      attachTo: document.body,
+    })
     expect(wrapper.find('button').text()).toContain('nav.announcements')
     await wrapper.find('button').trigger('click')
     await nextTick()
@@ -88,9 +91,15 @@ describe('AnnouncementBell', () => {
     expect(items[0]).toBeInstanceOf(HTMLButtonElement)
     expect(items[0].dataset.unread).toBe('true')
     expect(items[1].dataset.unread).toBe('false')
-    expect(dialog?.querySelectorAll('[data-testid="announcement-list-status-unread"]')).toHaveLength(1)
-    expect(dialog?.querySelectorAll('[data-testid="announcement-list-status-read"]')).toHaveLength(1)
-    expect(dialog?.querySelectorAll('[data-testid="announcement-list-unread-pulse"]')).toHaveLength(1)
+    expect(
+      dialog?.querySelectorAll('[data-testid="announcement-list-status-unread"]'),
+    ).toHaveLength(1)
+    expect(dialog?.querySelectorAll('[data-testid="announcement-list-status-read"]')).toHaveLength(
+      1,
+    )
+    expect(dialog?.querySelectorAll('[data-testid="announcement-list-unread-pulse"]')).toHaveLength(
+      1,
+    )
     expect(dialog?.textContent).toContain('1 announcements.unread')
 
     wrapper.unmount()

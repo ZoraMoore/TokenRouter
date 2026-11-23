@@ -3,8 +3,8 @@ import axios from 'axios'
 
 vi.mock('axios', () => ({
   default: {
-    post: vi.fn()
-  }
+    post: vi.fn(),
+  },
 }))
 
 const mockedPost = vi.mocked(axios.post)
@@ -26,9 +26,9 @@ function refreshedResponse() {
         access_token: 'new-access',
         refresh_token: 'new-refresh',
         expires_in: 3600,
-        token_type: 'Bearer'
-      }
-    }
+        token_type: 'Bearer',
+      },
+    },
   }
 }
 
@@ -39,7 +39,7 @@ describe('refreshAuthTokens', () => {
     vi.resetModules()
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
-      value: undefined
+      value: undefined,
     })
   })
 
@@ -51,9 +51,10 @@ describe('refreshAuthTokens', () => {
     seedSession()
     let resolveRequest!: (value: ReturnType<typeof refreshedResponse>) => void
     mockedPost.mockImplementationOnce(
-      () => new Promise((resolve) => {
-        resolveRequest = resolve
-      })
+      () =>
+        new Promise((resolve) => {
+          resolveRequest = resolve
+        }),
     )
     const { refreshAuthTokens } = await import('@/api/tokenRefresh')
 
@@ -64,7 +65,7 @@ describe('refreshAuthTokens', () => {
     expect(mockedPost).toHaveBeenCalledWith(
       '/api/v1/auth/refresh',
       { refresh_token: 'old-refresh' },
-      expect.objectContaining({ timeout: 30_000 })
+      expect.objectContaining({ timeout: 30_000 }),
     )
     resolveRequest(refreshedResponse())
 
@@ -83,7 +84,7 @@ describe('refreshAuthTokens', () => {
     })
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
-      value: { request }
+      value: { request },
     })
     const { refreshAuthTokens } = await import('@/api/tokenRefresh')
 
@@ -94,7 +95,7 @@ describe('refreshAuthTokens', () => {
     expect(mockedPost).not.toHaveBeenCalled()
     expect(result).toMatchObject({
       access_token: 'peer-access',
-      refresh_token: 'peer-refresh'
+      refresh_token: 'peer-refresh',
     })
   })
 
@@ -109,11 +110,9 @@ describe('refreshAuthTokens', () => {
       localStorage.setItem('refresh_token', 'peer-refresh')
     }, 10)
 
-    await expect(
-      refreshAuthTokens({ failedAccessToken: 'old-access' })
-    ).resolves.toMatchObject({
+    await expect(refreshAuthTokens({ failedAccessToken: 'old-access' })).resolves.toMatchObject({
       access_token: 'peer-access',
-      refresh_token: 'peer-refresh'
+      refresh_token: 'peer-refresh',
     })
   })
 
@@ -124,7 +123,7 @@ describe('refreshAuthTokens', () => {
     const request = vi.fn(async (_name: string, callback: () => Promise<unknown>) => callback())
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
-      value: { request }
+      value: { request },
     })
     const { refreshAuthTokens } = await import('@/api/tokenRefresh')
 
@@ -139,9 +138,10 @@ describe('refreshAuthTokens', () => {
     seedSession()
     let resolveWinningRequest!: (value: ReturnType<typeof refreshedResponse>) => void
     mockedPost.mockImplementationOnce(
-      () => new Promise((resolve) => {
-        resolveWinningRequest = resolve
-      })
+      () =>
+        new Promise((resolve) => {
+          resolveWinningRequest = resolve
+        }),
     )
     const firstTab = await import('@/api/tokenRefresh')
     vi.resetModules()
@@ -174,7 +174,7 @@ describe('refreshAuthTokens', () => {
     }, 10)
 
     const rejection = expect(
-      refreshAuthTokens({ failedAccessToken: 'old-access' })
+      refreshAuthTokens({ failedAccessToken: 'old-access' }),
     ).rejects.toThrow('refresh token already used')
     await vi.advanceTimersByTimeAsync(1_100)
     await rejection
@@ -185,9 +185,10 @@ describe('refreshAuthTokens', () => {
     seedSession()
     let resolveRequest!: (value: ReturnType<typeof refreshedResponse>) => void
     mockedPost.mockImplementationOnce(
-      () => new Promise((resolve) => {
-        resolveRequest = resolve
-      })
+      () =>
+        new Promise((resolve) => {
+          resolveRequest = resolve
+        }),
     )
     const { refreshAuthTokens } = await import('@/api/tokenRefresh')
 

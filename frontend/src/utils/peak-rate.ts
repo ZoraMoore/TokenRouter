@@ -27,7 +27,10 @@ export function currentServerTimezoneLabel(): string {
 }
 
 /** 生成 "14:00-18:00 ×2 (UTC+08:00)"，无时区标签时省略括号。 */
-export function formatPeakRateWindow(fields: PeakRateFields | null | undefined, tzLabel?: string): string {
+export function formatPeakRateWindow(
+  fields: PeakRateFields | null | undefined,
+  tzLabel?: string,
+): string {
   if (!hasPeakRate(fields) || !fields) return ''
   const base = `${fields.peak_start}-${fields.peak_end} ×${fields.peak_rate_multiplier ?? 1}`
   return tzLabel ? `${base} (${tzLabel})` : base

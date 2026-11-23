@@ -3,13 +3,25 @@ import { useI18n } from 'vue-i18n'
 import Skeleton from './Skeleton.vue'
 
 // 与常用图表的 192px 绘图区同高，数据到达后不改变卡片高度。
-withDefaults(defineProps<{ variant?: 'plot' | 'distribution'; height?: string }>(), { variant: 'plot' })
+withDefaults(defineProps<{ variant?: 'plot' | 'distribution'; height?: string }>(), {
+  variant: 'plot',
+})
 const { t } = useI18n()
 </script>
 
 <template>
-  <div class="h-48" :style="{ height }" role="status" :aria-label="t('common.loading')" aria-busy="true">
-    <div v-if="variant === 'distribution'" class="flex h-full items-center gap-6" aria-hidden="true">
+  <div
+    class="h-48"
+    :style="{ height }"
+    role="status"
+    :aria-label="t('common.loading')"
+    aria-busy="true"
+  >
+    <div
+      v-if="variant === 'distribution'"
+      class="flex h-full items-center gap-6"
+      aria-hidden="true"
+    >
       <Skeleton variant="circle" :width="128" :height="128" class="shrink-0" />
       <div class="min-w-0 flex-1 space-y-4">
         <Skeleton v-for="row in 4" :key="row" :width="row % 2 ? '85%' : '65%'" :height="12" />

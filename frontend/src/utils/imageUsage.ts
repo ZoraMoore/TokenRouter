@@ -36,12 +36,19 @@ export const hasImageInputCost = (row: ImageInputCostRow | null | undefined): bo
 
 type ImageUsageRow = Pick<
   UsageLog,
-  'image_size' | 'image_input_size' | 'image_output_size' | 'image_size_source' | 'image_size_breakdown'
+  | 'image_size'
+  | 'image_input_size'
+  | 'image_output_size'
+  | 'image_size_source'
+  | 'image_size_breakdown'
 >
 
 const trimmed = (value: string | null | undefined): string => value?.trim() ?? ''
 
-export const formatImageBillingSize = (row: ImageUsageRow | null | undefined, t: Translate): string => {
+export const formatImageBillingSize = (
+  row: ImageUsageRow | null | undefined,
+  t: Translate,
+): string => {
   const size = trimmed(row?.image_size)
   if (!size) {
     return t('usage.imageSizeNotRecorded')
@@ -52,17 +59,26 @@ export const formatImageBillingSize = (row: ImageUsageRow | null | undefined, t:
   return `${t('usage.imageSizeLegacyUnstandardized')}: ${size}`
 }
 
-export const formatImageInputSize = (row: ImageUsageRow | null | undefined, t: Translate): string => {
+export const formatImageInputSize = (
+  row: ImageUsageRow | null | undefined,
+  t: Translate,
+): string => {
   const size = trimmed(row?.image_input_size)
   return size || t('usage.imageSizeUnknown')
 }
 
-export const formatImageOutputSize = (row: ImageUsageRow | null | undefined, t: Translate): string => {
+export const formatImageOutputSize = (
+  row: ImageUsageRow | null | undefined,
+  t: Translate,
+): string => {
   const size = trimmed(row?.image_output_size)
   return size || t('usage.imageSizeUnknown')
 }
 
-export const formatImageSizeSource = (row: ImageUsageRow | null | undefined, t: Translate): string => {
+export const formatImageSizeSource = (
+  row: ImageUsageRow | null | undefined,
+  t: Translate,
+): string => {
   const source = trimmed(row?.image_size_source).toLowerCase()
   if (knownImageSizeSources.has(source)) {
     return t(`usage.imageSizeSource${source.charAt(0).toUpperCase()}${source.slice(1)}`)

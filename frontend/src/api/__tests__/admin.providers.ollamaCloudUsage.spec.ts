@@ -4,11 +4,11 @@ const { get, post, put, del } = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   put: vi.fn(),
-  del: vi.fn()
+  del: vi.fn(),
 }))
 
 vi.mock('@/api/client', () => ({
-  apiClient: { get, post, put, delete: del }
+  apiClient: { get, post, put, delete: del },
 }))
 
 import {
@@ -18,7 +18,7 @@ import {
   refreshOllamaCloudUsage,
   saveOllamaCloudUsageSession,
   setOllamaCloudUsageAutoRefresh,
-  updateOllamaCloudUsageSettings
+  updateOllamaCloudUsageSettings,
 } from '@/api/admin/providers'
 
 const state = {
@@ -26,7 +26,7 @@ const state = {
   eligible: true,
   configured: true,
   auto_refresh_enabled: false,
-  encryption_key_configured: true
+  encryption_key_configured: true,
 }
 
 describe('admin Ollama Cloud usage API', () => {
@@ -60,8 +60,12 @@ describe('admin Ollama Cloud usage API', () => {
     await expect(refreshOllamaCloudUsage(7)).resolves.toEqual(state)
     await expect(deleteOllamaCloudUsageSession(7)).resolves.toMatchObject({ configured: false })
 
-    expect(put).toHaveBeenNthCalledWith(1, '/admin/providers/7/ollama-cloud-usage/session', { session: 'wos-session=secret' })
-    expect(put).toHaveBeenNthCalledWith(2, '/admin/providers/7/ollama-cloud-usage/auto-refresh', { enabled: true })
+    expect(put).toHaveBeenNthCalledWith(1, '/admin/providers/7/ollama-cloud-usage/session', {
+      session: 'wos-session=secret',
+    })
+    expect(put).toHaveBeenNthCalledWith(2, '/admin/providers/7/ollama-cloud-usage/auto-refresh', {
+      enabled: true,
+    })
     expect(post).toHaveBeenCalledWith('/admin/providers/7/ollama-cloud-usage/refresh')
     expect(del).toHaveBeenCalledWith('/admin/providers/7/ollama-cloud-usage/session')
   })

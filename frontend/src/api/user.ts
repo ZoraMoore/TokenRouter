@@ -50,11 +50,11 @@ export async function updateProfile(profile: {
  */
 export async function changePassword(
   oldPassword: string,
-  newPassword: string
+  newPassword: string,
 ): Promise<{ message: string }> {
   const payload: ChangePasswordRequest = {
     old_password: oldPassword,
-    new_password: newPassword
+    new_password: newPassword,
   }
 
   const { data } = await apiClient.put<{ message: string }>('/user/password', payload)
@@ -129,7 +129,7 @@ export function resolveWeChatOAuthMode(): 'open' | 'mp' {
 }
 
 function resolveWeChatOAuthBindingMode(
-  settings?: WeChatOAuthPublicSettings | null
+  settings?: WeChatOAuthPublicSettings | null,
 ): 'open' | 'mp' | null {
   if (settings) {
     return resolveWeChatOAuthStartStrict(settings).mode
@@ -139,7 +139,7 @@ function resolveWeChatOAuthBindingMode(
 
 export function buildOAuthBindingStartURL(
   provider: BindableOAuthProvider,
-  options: BuildOAuthBindingStartURLOptions = {}
+  options: BuildOAuthBindingStartURLOptions = {},
 ): string | null {
   const redirectTo = options.redirectTo?.trim() || '/profile'
   const params = new URLSearchParams({
@@ -160,7 +160,7 @@ export function buildOAuthBindingStartURL(
 
 export async function startOAuthBinding(
   provider: BindableOAuthProvider,
-  options: BuildOAuthBindingStartURLOptions = {}
+  options: BuildOAuthBindingStartURLOptions = {},
 ): Promise<void> {
   if (typeof window === 'undefined') {
     return

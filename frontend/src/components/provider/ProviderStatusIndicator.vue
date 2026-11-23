@@ -47,9 +47,7 @@
           {{ provider.error_message }}
         </div>
         <!-- 上方小三角 -->
-        <div
-          class="tooltip-caret -top-1 left-3 border-l border-t"
-        ></div>
+        <div class="tooltip-caret -top-1 left-3 border-l border-t"></div>
       </div>
     </div>
 
@@ -65,10 +63,12 @@
       <div
         class="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-56 -translate-x-1/2 whitespace-normal tooltip-panel rounded-compact px-3 py-2 text-center text-xs leading-relaxed opacity-0 transition-opacity group-hover:opacity-100"
       >
-        {{ t('admin.providers.status.rateLimitedUntil', { time: formatDateTime(provider.rate_limit_reset_at) }) }}
-        <div
-          class="tooltip-caret -bottom-1 left-1/2 -translate-x-1/2 border-b border-r"
-        ></div>
+        {{
+          t('admin.providers.status.rateLimitedUntil', {
+            time: formatDateTime(provider.rate_limit_reset_at),
+          })
+        }}
+        <div class="tooltip-caret -bottom-1 left-1/2 -translate-x-1/2 border-b border-r"></div>
       </div>
     </div>
 
@@ -80,10 +80,14 @@
           ? 'flex flex-col gap-1'
           : activeModelStatuses.length <= 8
             ? 'columns-2 gap-x-2'
-            : 'columns-3 gap-x-2'
+            : 'columns-3 gap-x-2',
       ]"
     >
-      <div v-for="item in activeModelStatuses" :key="`${item.kind}-${item.model}`" class="group relative mb-1 break-inside-avoid">
+      <div
+        v-for="item in activeModelStatuses"
+        :key="`${item.kind}-${item.model}`"
+        class="group relative mb-1 break-inside-avoid"
+      >
         <!-- 积分已用尽 -->
         <span
           v-if="item.kind === 'credits_exhausted'"
@@ -117,14 +121,20 @@
         >
           {{
             item.kind === 'credits_exhausted'
-              ? t('admin.providers.status.creditsExhaustedUntil', { time: formatDateTimeToMinute(item.reset_at) })
+              ? t('admin.providers.status.creditsExhaustedUntil', {
+                  time: formatDateTimeToMinute(item.reset_at),
+                })
               : item.kind === 'credits_active'
-                ? t('admin.providers.status.modelCreditOveragesUntil', { model: formatScopeName(item.model), time: formatDateTimeToMinute(item.reset_at) })
-                : t('admin.providers.status.modelRateLimitedUntil', { model: formatScopeName(item.model), time: formatDateTimeToMinute(item.reset_at) })
+                ? t('admin.providers.status.modelCreditOveragesUntil', {
+                    model: formatScopeName(item.model),
+                    time: formatDateTimeToMinute(item.reset_at),
+                  })
+                : t('admin.providers.status.modelRateLimitedUntil', {
+                    model: formatScopeName(item.model),
+                    time: formatDateTimeToMinute(item.reset_at),
+                  })
           }}
-          <div
-            class="tooltip-caret -bottom-1 left-1/2 -translate-x-1/2 border-b border-r"
-          ></div>
+          <div class="tooltip-caret -bottom-1 left-1/2 -translate-x-1/2 border-b border-r"></div>
         </div>
       </div>
     </div>
@@ -141,10 +151,10 @@
       <div
         class="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-56 -translate-x-1/2 whitespace-normal tooltip-panel rounded-compact px-3 py-2 text-center text-xs leading-relaxed opacity-0 transition-opacity group-hover:opacity-100"
       >
-        {{ t('admin.providers.status.overloadedUntil', { time: formatTime(provider.overload_until) }) }}
-        <div
-          class="tooltip-caret -bottom-1 left-1/2 -translate-x-1/2 border-b border-r"
-        ></div>
+        {{
+          t('admin.providers.status.overloadedUntil', { time: formatTime(provider.overload_until) })
+        }}
+        <div class="tooltip-caret -bottom-1 left-1/2 -translate-x-1/2 border-b border-r"></div>
       </div>
     </div>
   </div>
@@ -155,7 +165,13 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import type { Provider } from '@/types'
-import { formatCountdown, formatDateTime, formatDateTimeToMinute, formatCountdownWithSuffix, formatTime } from '@/utils/format'
+import {
+  formatCountdown,
+  formatDateTime,
+  formatDateTimeToMinute,
+  formatCountdownWithSuffix,
+  formatTime,
+} from '@/utils/format'
 
 // ProviderStatusIndicator.vue displays provider availability and recovery details.
 // Stored health, scheduling eligibility, expiration, temporary suspension, and
@@ -195,8 +211,7 @@ type ProviderModelStatusItem = {
 const activeModelStatuses = computed<ProviderModelStatusItem[]>(() => {
   const extra = props.provider.extra as Record<string, unknown> | undefined
   const modelLimits = extra?.model_rate_limits as
-    | Record<string, { rate_limited_at: string; rate_limit_reset_at: string }>
-    | undefined
+    Record<string, { rate_limited_at: string; rate_limit_reset_at: string }> | undefined
   const now = new Date()
   const items: ProviderModelStatusItem[] = []
 
@@ -205,7 +220,7 @@ const activeModelStatuses = computed<ProviderModelStatusItem[]>(() => {
   // 检查 AICredits key 是否生效（积分是否耗尽）
   const aiCreditsEntry = modelLimits['AICredits']
   const hasActiveAICredits = aiCreditsEntry && new Date(aiCreditsEntry.rate_limit_reset_at) > now
-  const allowOverages = !!(extra?.allow_overages)
+  const allowOverages = !!extra?.allow_overages
 
   for (const [model, info] of Object.entries(modelLimits)) {
     if (new Date(info.rate_limit_reset_at) <= now) continue
@@ -255,7 +270,7 @@ const formatScopeName = (scope: string): string => {
     'gemini-3.1-flash-image': 'G31FI',
     // 其他
     'gpt-oss-120b-medium': 'GPT120',
-    'tab_flash_lite_preview': 'TabFL',
+    tab_flash_lite_preview: 'TabFL',
     // 旧版 scope 别名（兼容）
     claude: 'Claude',
     claude_sonnet: 'CSon',
@@ -318,7 +333,7 @@ const overloadCountdown = computed(() => {
 const tempUnschedRecoveryText = computed(() => {
   if (!isTempUnschedulable.value || !props.provider.temp_unschedulable_until) return ''
   return t('admin.providers.status.tempUnschedulableUntil', {
-    time: formatDateTime(props.provider.temp_unschedulable_until)
+    time: formatDateTime(props.provider.temp_unschedulable_until),
   })
 })
 

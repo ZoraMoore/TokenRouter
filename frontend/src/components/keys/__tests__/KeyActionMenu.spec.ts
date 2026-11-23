@@ -90,12 +90,15 @@ describe('KeyActionMenu', () => {
     expect(document.body.textContent).toContain('common.delete')
     expect(document.body.textContent).toContain('keys.rotateKey')
 
-    const tfButton = Array.from(document.body.querySelectorAll('button'))
-      .find((button) => button.textContent?.includes('keys.importToTf'))
-    const ccsButton = Array.from(document.body.querySelectorAll('button'))
-      .find((button) => button.textContent?.includes('keys.importToCcSwitch'))
-    expect(tfButton?.querySelector('path')?.getAttribute('d'))
-      .toBe(ccsButton?.querySelector('path')?.getAttribute('d'))
+    const tfButton = Array.from(document.body.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('keys.importToTf'),
+    )
+    const ccsButton = Array.from(document.body.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('keys.importToCcSwitch'),
+    )
+    expect(tfButton?.querySelector('path')?.getAttribute('d')).toBe(
+      ccsButton?.querySelector('path')?.getAttribute('d'),
+    )
     expect(tfButton?.querySelector('svg')?.classList.contains('text-blue-500')).toBe(true)
     expect(ccsButton?.querySelector('svg')?.classList.contains('text-violet-500')).toBe(true)
     tfButton?.click()
@@ -105,16 +108,18 @@ describe('KeyActionMenu', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
 
     await wrapper.setProps({ show: true })
-    const deleteButton = Array.from(document.body.querySelectorAll('button'))
-      .find((button) => button.textContent?.includes('common.delete'))
+    const deleteButton = Array.from(document.body.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('common.delete'),
+    )
     deleteButton?.click()
     await wrapper.vm.$nextTick()
 
     expect(wrapper.emitted('delete')?.[0]).toEqual([apiKey])
     expect(wrapper.emitted('close')).toHaveLength(2)
 
-    const rotateButton = Array.from(document.body.querySelectorAll('button'))
-      .find((button) => button.textContent?.includes('keys.rotateKey'))
+    const rotateButton = Array.from(document.body.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('keys.rotateKey'),
+    )
     rotateButton?.click()
     await wrapper.vm.$nextTick()
     expect(wrapper.emitted('rotate')?.[0]).toEqual([apiKey])

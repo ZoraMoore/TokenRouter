@@ -50,7 +50,8 @@ async function bootstrap() {
   updateFavicon(appStore.siteLogo)
 
   await initI18n()
-  if (appStore.cachedPublicSettings?.locale !== getLocale()) await appStore.fetchPublicSettings(true)
+  if (appStore.cachedPublicSettings?.locale !== getLocale())
+    await appStore.fetchPublicSettings(true)
 
   app.use(router)
   app.use(i18n)

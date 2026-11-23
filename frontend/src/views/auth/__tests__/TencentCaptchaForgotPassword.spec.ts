@@ -12,35 +12,35 @@ vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key })
+    useI18n: () => ({ t: (key: string) => key }),
   }
 })
 
 vi.mock('@/stores', () => ({
   useAppStore: () => ({
     showError: vi.fn(),
-    showSuccess: vi.fn()
-  })
+    showSuccess: vi.fn(),
+  }),
 }))
 
 vi.mock('@/api/auth', () => ({
   getPublicSettings: (...args: unknown[]) => getPublicSettingsMock(...args),
-  forgotPassword: (...args: unknown[]) => forgotPasswordMock(...args)
+  forgotPassword: (...args: unknown[]) => forgotPasswordMock(...args),
 }))
 
 const CaptchaChallengeStub = defineComponent({
   props: {
     tencentEnabled: Boolean,
     tencentAppId: String,
-    tencentRegion: String
+    tencentRegion: String,
   },
   setup(_, { expose }) {
     expose({
       verifyAction: verifyActionMock,
-      reset: captchaResetMock
+      reset: captchaResetMock,
     })
     return () => h('div', { 'data-testid': 'captcha-challenge' })
-  }
+  },
 })
 
 function mountForgotPassword() {
@@ -50,9 +50,9 @@ function mountForgotPassword() {
         AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
         Icon: true,
         RouterLink: true,
-        TurnstileWidget: CaptchaChallengeStub
-      }
-    }
+        TurnstileWidget: CaptchaChallengeStub,
+      },
+    },
   })
 }
 
@@ -68,7 +68,7 @@ describe('忘记密码腾讯验证码门禁', () => {
       tencent_captcha_enabled: true,
       tencent_captcha_app_id: '123456789',
       tencent_captcha_region: 'intl',
-      aliyun_captcha_enabled: false
+      aliyun_captcha_enabled: false,
     })
     verifyActionMock.mockResolvedValue({ token: 'ticket-value', randstr: '@rand-value' })
     forgotPasswordMock.mockResolvedValue({ message: 'ok' })
@@ -97,7 +97,7 @@ describe('忘记密码腾讯验证码门禁', () => {
       email: 'user@example.com',
       turnstile_token: undefined,
       tencent_captcha_ticket: 'ticket-value',
-      tencent_captcha_randstr: '@rand-value'
+      tencent_captcha_randstr: '@rand-value',
     })
     expect(captchaResetMock).toHaveBeenCalledOnce()
   })

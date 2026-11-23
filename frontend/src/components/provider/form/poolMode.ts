@@ -20,7 +20,7 @@ function collectStatusCodes(values: Iterable<unknown>): number[] {
 // parsePoolModeRetryStatusCodes 解析逗号或空白分隔的状态码输入。
 export function parsePoolModeRetryStatusCodes(input: string): number[] {
   if (!input || !input.trim()) return []
-  return collectStatusCodes(input.split(/[,\s]+/).filter(token => token.trim()))
+  return collectStatusCodes(input.split(/[,\s]+/).filter((token) => token.trim()))
 }
 
 // formatPoolModeRetryStatusCodes 把已保存的状态码数组还原为输入框文本。

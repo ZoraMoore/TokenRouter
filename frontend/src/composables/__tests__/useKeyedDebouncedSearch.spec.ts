@@ -19,7 +19,7 @@ describe('useKeyedDebouncedSearch', () => {
     const searcher = useKeyedDebouncedSearch<string[]>({
       delay: 100,
       search,
-      onSuccess
+      onSuccess,
     })
 
     searcher.trigger('a', 'foo')
@@ -34,12 +34,12 @@ describe('useKeyedDebouncedSearch', () => {
     expect(search).toHaveBeenNthCalledWith(
       1,
       'foo',
-      expect.objectContaining({ key: 'a', signal: expect.any(AbortSignal) })
+      expect.objectContaining({ key: 'a', signal: expect.any(AbortSignal) }),
     )
     expect(search).toHaveBeenNthCalledWith(
       2,
       'bar',
-      expect.objectContaining({ key: 'b', signal: expect.any(AbortSignal) })
+      expect.objectContaining({ key: 'b', signal: expect.any(AbortSignal) }),
     )
     expect(onSuccess).toHaveBeenCalledTimes(2)
   })
@@ -47,16 +47,17 @@ describe('useKeyedDebouncedSearch', () => {
   it('同 key 新请求会取消旧请求并忽略过期响应', async () => {
     const resolves: Array<(value: string[]) => void> = []
     const search = vi.fn().mockImplementation(
-      () => new Promise<string[]>((resolve) => {
-        resolves.push(resolve)
-      })
+      () =>
+        new Promise<string[]>((resolve) => {
+          resolves.push(resolve)
+        }),
     )
     const onSuccess = vi.fn()
 
     const searcher = useKeyedDebouncedSearch<string[]>({
       delay: 50,
       search,
-      onSuccess
+      onSuccess,
     })
 
     searcher.trigger('rule-1', 'first')
@@ -86,7 +87,7 @@ describe('useKeyedDebouncedSearch', () => {
     const searcher = useKeyedDebouncedSearch<string[]>({
       delay: 100,
       search,
-      onSuccess
+      onSuccess,
     })
 
     searcher.trigger('a', 'foo')

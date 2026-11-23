@@ -37,7 +37,9 @@ vi.mock('@airwallex/components-sdk', () => ({
   init: airwallexInit,
 }))
 
-function airwallexSnapshot(overrides: Partial<PaymentRecoverySnapshot> = {}): PaymentRecoverySnapshot {
+function airwallexSnapshot(
+  overrides: Partial<PaymentRecoverySnapshot> = {},
+): PaymentRecoverySnapshot {
   return {
     orderId: 101,
     amount: 88,
@@ -90,10 +92,7 @@ describe('AirwallexPaymentView', () => {
       out_trade_no: 'sub2_awx_101',
       resume_token: 'resume-awx',
     }
-    window.localStorage.setItem(
-      PAYMENT_RECOVERY_STORAGE_KEY,
-      JSON.stringify(airwallexSnapshot()),
-    )
+    window.localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify(airwallexSnapshot()))
 
     mountView()
     await flushPromises()
@@ -104,12 +103,14 @@ describe('AirwallexPaymentView', () => {
       enabledElements: ['payments'],
       locale: 'zh',
     })
-    expect(redirectToCheckout).toHaveBeenCalledWith(expect.objectContaining({
-      intent_id: 'int_awx_101',
-      client_secret: 'awx_client_secret',
-      currency: 'CNY',
-      country_code: 'CN',
-    }))
+    expect(redirectToCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        intent_id: 'int_awx_101',
+        client_secret: 'awx_client_secret',
+        currency: 'CNY',
+        country_code: 'CN',
+      }),
+    )
 
     const checkoutOptions = redirectToCheckout.mock.calls[0][0]
     const successUrl = new URL(checkoutOptions.successUrl)

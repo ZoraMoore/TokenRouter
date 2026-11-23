@@ -84,7 +84,7 @@ describe('useAuthStore', () => {
       const store = useAuthStore()
 
       await expect(store.login({ email: 'test@example.com', password: 'wrong' })).rejects.toThrow(
-        'Invalid credentials'
+        'Invalid credentials',
       )
 
       expect(store.token).toBeNull()
@@ -220,7 +220,7 @@ describe('useAuthStore', () => {
           token_field: 'pending_auth_token',
           provider: 'wechat',
           redirect: '/profile',
-        })
+        }),
       )
 
       const store = useAuthStore()
@@ -270,7 +270,7 @@ describe('useAuthStore', () => {
         provider: 'oidc',
         redirect: '/welcome',
         adoption_required: true,
-        suggested_display_name: 'OIDC Nick'
+        suggested_display_name: 'OIDC Nick',
       })
 
       setActivePinia(createPinia())
@@ -286,7 +286,7 @@ describe('useAuthStore', () => {
         redirect: '/welcome',
         adoption_required: true,
         suggested_display_name: 'OIDC Nick',
-        suggested_avatar_url: undefined
+        suggested_avatar_url: undefined,
       })
     })
 
@@ -301,7 +301,7 @@ describe('useAuthStore', () => {
       mockRegister.mockRejectedValue(new Error('Register failed'))
 
       await expect(
-        store.register({ email: 'user@example.com', password: 'secret-123' })
+        store.register({ email: 'user@example.com', password: 'secret-123' }),
       ).rejects.toThrow('Register failed')
 
       expect(store.hasPendingAuthSession).toBe(true)
@@ -365,5 +365,4 @@ describe('useAuthStore', () => {
       await expect(store.refreshUser()).rejects.toThrow('Not authenticated')
     })
   })
-
 })

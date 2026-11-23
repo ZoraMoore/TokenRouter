@@ -4,19 +4,15 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 import ProvidersView from '../ProvidersView.vue'
 
-const {
-  listProviders,
-  listWithEtag,
-  getBatchTodayStats,
-  getAllProxies,
-  getAllGroups
-} = vi.hoisted(() => ({
-  listProviders: vi.fn(),
-  listWithEtag: vi.fn(),
-  getBatchTodayStats: vi.fn(),
-  getAllProxies: vi.fn(),
-  getAllGroups: vi.fn()
-}))
+const { listProviders, listWithEtag, getBatchTodayStats, getAllProxies, getAllGroups } = vi.hoisted(
+  () => ({
+    listProviders: vi.fn(),
+    listWithEtag: vi.fn(),
+    getBatchTodayStats: vi.fn(),
+    getAllProxies: vi.fn(),
+    getAllGroups: vi.fn(),
+  }),
+)
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
@@ -27,29 +23,29 @@ vi.mock('@/api/admin', () => ({
       delete: vi.fn(),
       batchClearError: vi.fn(),
       batchRefresh: vi.fn(),
-      toggleSchedulable: vi.fn()
+      toggleSchedulable: vi.fn(),
     },
     proxies: {
-      getAll: getAllProxies
+      getAll: getAllProxies,
     },
     groups: {
-      getOptions: getAllGroups
-    }
-  }
+      getOptions: getAllGroups,
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError: vi.fn(),
     showSuccess: vi.fn(),
-    showInfo: vi.fn()
-  })
+    showInfo: vi.fn(),
+  }),
 }))
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
-    token: 'test-token'
-  })
+    token: 'test-token',
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -57,8 +53,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -71,7 +67,7 @@ const DataTableStub = {
         <slot name="cell-scheduler_score" :row="row" />
       </div>
     </div>
-  `
+  `,
 }
 
 function mountView() {
@@ -80,13 +76,16 @@ function mountView() {
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
         TablePageLayout: {
-          template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+          template:
+            '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
         },
         DataTable: DataTableStub,
         HelpTooltip: true,
         Pagination: true,
         ConfirmDialog: true,
-        ProviderTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
+        ProviderTableActions: {
+          template: '<div><slot name="beforeCreate" /><slot name="after" /></div>',
+        },
         ProviderTableFilters: { template: '<div></div>' },
         ProviderBulkActionsBar: true,
         ProviderActionMenu: true,
@@ -108,9 +107,9 @@ function mountView() {
         ProviderTodayStatsCell: true,
         ProviderGroupsCell: true,
         ProviderUsageCell: true,
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 }
 
@@ -126,7 +125,7 @@ const baseProvider = {
   expires_at: null,
   auto_pause_on_expired: false,
   created_at: '2026-01-01T00:00:00Z',
-  updated_at: '2026-01-01T00:00:00Z'
+  updated_at: '2026-01-01T00:00:00Z',
 }
 
 describe('admin ProvidersView scheduler score column', () => {
@@ -149,8 +148,8 @@ describe('admin ProvidersView scheduler score column', () => {
           scheduler_score: {
             base_score: 1.234567,
             sticky_score: 0,
-            sticky_weighted_enabled: false
-          }
+            sticky_weighted_enabled: false,
+          },
         },
         {
           ...baseProvider,
@@ -159,7 +158,7 @@ describe('admin ProvidersView scheduler score column', () => {
           scheduler_score: {
             base_score: 2,
             sticky_score: 3,
-            sticky_weighted_enabled: true
+            sticky_weighted_enabled: true,
           },
           scheduler_scores: [
             {
@@ -167,26 +166,26 @@ describe('admin ProvidersView scheduler score column', () => {
               group_name: 'group-five',
               base_score: 2,
               sticky_score: 3,
-              sticky_weighted_enabled: true
-            }
-          ]
+              sticky_weighted_enabled: true,
+            },
+          ],
         },
         {
           ...baseProvider,
           id: 3,
           name: 'no-score',
-          platform: 'anthropic'
-        }
+          platform: 'anthropic',
+        },
       ],
       total: 3,
       page: 1,
       page_size: 20,
-      pages: 1
+      pages: 1,
     })
     listWithEtag.mockResolvedValue({
       notModified: true,
       etag: null,
-      data: null
+      data: null,
     })
     getBatchTodayStats.mockResolvedValue({ stats: {} })
     getAllProxies.mockResolvedValue([])
@@ -197,9 +196,11 @@ describe('admin ProvidersView scheduler score column', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    expect(listProviders.mock.calls[0]?.[2]).toEqual(expect.objectContaining({
-      include_scheduler_score: '0'
-    }))
+    expect(listProviders.mock.calls[0]?.[2]).toEqual(
+      expect.objectContaining({
+        include_scheduler_score: '0',
+      }),
+    )
 
     const ungroupedCell = wrapper.find('[data-test="scheduler-score-1"]')
     expect(ungroupedCell.exists()).toBe(true)
@@ -224,10 +225,14 @@ describe('admin ProvidersView scheduler score column', () => {
     mountView()
     await flushPromises()
 
-    expect(listProviders.mock.calls[0]?.[2]).toEqual(expect.objectContaining({
-      include_scheduler_score: '0'
-    }))
-    expect(JSON.parse(localStorage.getItem('provider-hidden-columns') || '[]')).toContain('scheduler_score')
+    expect(listProviders.mock.calls[0]?.[2]).toEqual(
+      expect.objectContaining({
+        include_scheduler_score: '0',
+      }),
+    )
+    expect(JSON.parse(localStorage.getItem('provider-hidden-columns') || '[]')).toContain(
+      'scheduler_score',
+    )
   })
 
   it('requests scheduler scores when the migrated column settings explicitly show the column', async () => {
@@ -237,9 +242,11 @@ describe('admin ProvidersView scheduler score column', () => {
     mountView()
     await flushPromises()
 
-    expect(listProviders.mock.calls[0]?.[2]).toEqual(expect.objectContaining({
-      include_scheduler_score: '1'
-    }))
+    expect(listProviders.mock.calls[0]?.[2]).toEqual(
+      expect.objectContaining({
+        include_scheduler_score: '1',
+      }),
+    )
   })
 
   it('still shows a dash when no scheduler score is available', async () => {

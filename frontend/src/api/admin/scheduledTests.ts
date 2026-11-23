@@ -8,7 +8,7 @@ import type {
   ScheduledTestPlan,
   ScheduledTestResult,
   CreateScheduledTestPlanRequest,
-  UpdateScheduledTestPlanRequest
+  UpdateScheduledTestPlanRequest,
 } from '@/types'
 
 /**
@@ -18,7 +18,7 @@ import type {
  */
 export async function listByProvider(providerId: number): Promise<ScheduledTestPlan[]> {
   const { data } = await apiClient.get<ScheduledTestPlan[]>(
-    `/admin/providers/${providerId}/scheduled-test-plans`
+    `/admin/providers/${providerId}/scheduled-test-plans`,
   )
   return data ?? []
 }
@@ -29,10 +29,7 @@ export async function listByProvider(providerId: number): Promise<ScheduledTestP
  * @returns Created plan
  */
 export async function create(req: CreateScheduledTestPlanRequest): Promise<ScheduledTestPlan> {
-  const { data } = await apiClient.post<ScheduledTestPlan>(
-    '/admin/scheduled-test-plans',
-    req
-  )
+  const { data } = await apiClient.post<ScheduledTestPlan>('/admin/scheduled-test-plans', req)
   return data
 }
 
@@ -42,11 +39,11 @@ export async function create(req: CreateScheduledTestPlanRequest): Promise<Sched
  * @param req - Fields to update
  * @returns Updated plan
  */
-export async function update(id: number, req: UpdateScheduledTestPlanRequest): Promise<ScheduledTestPlan> {
-  const { data } = await apiClient.put<ScheduledTestPlan>(
-    `/admin/scheduled-test-plans/${id}`,
-    req
-  )
+export async function update(
+  id: number,
+  req: UpdateScheduledTestPlanRequest,
+): Promise<ScheduledTestPlan> {
+  const { data } = await apiClient.put<ScheduledTestPlan>(`/admin/scheduled-test-plans/${id}`, req)
   return data
 }
 
@@ -68,8 +65,8 @@ export async function listResults(planId: number, limit?: number): Promise<Sched
   const { data } = await apiClient.get<ScheduledTestResult[]>(
     `/admin/scheduled-test-plans/${planId}/results`,
     {
-      params: limit ? { limit } : undefined
-    }
+      params: limit ? { limit } : undefined,
+    },
   )
   return data ?? []
 }
@@ -79,7 +76,7 @@ export const scheduledTestsAPI = {
   create,
   update,
   delete: deletePlan,
-  listResults
+  listResults,
 }
 
 export default scheduledTestsAPI

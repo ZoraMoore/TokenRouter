@@ -1,5 +1,10 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.users.attributes.title')" width="wide" @close="emit('close')">
+  <BaseDialog
+    :show="show"
+    :title="t('admin.users.attributes.title')"
+    width="wide"
+    @close="emit('close')"
+  >
     <div class="space-y-4">
       <!-- Header with Add Button -->
       <div class="flex items-center justify-between">
@@ -34,7 +39,10 @@
           class="flex items-center gap-3 rounded-surface border border-gray-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-800"
         >
           <!-- Drag Handle -->
-          <div class="cursor-move text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" :title="t('admin.users.attributes.dragToReorder')">
+          <div
+            class="cursor-move text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            :title="t('admin.users.attributes.dragToReorder')"
+          >
             <Icon name="menu" size="md" />
           </div>
 
@@ -42,7 +50,9 @@
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <span class="font-medium text-gray-900 dark:text-white">{{ attr.name }}</span>
-              <span class="rounded-compact bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-500 dark:bg-dark-700 dark:text-dark-400">
+              <span
+                class="rounded-compact bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-500 dark:bg-dark-700 dark:text-dark-400"
+              >
                 {{ attr.key }}
               </span>
               <span v-if="attr.required" class="badge badge-danger text-xs">
@@ -53,7 +63,9 @@
               </span>
             </div>
             <div class="mt-0.5 flex items-center gap-2 text-xs text-gray-500 dark:text-dark-400">
-              <span class="badge badge-gray">{{ t(`admin.users.attributes.types.${attr.type}`) }}</span>
+              <span class="badge badge-gray">{{
+                t(`admin.users.attributes.types.${attr.type}`)
+              }}</span>
               <span v-if="attr.description" class="truncate">{{ attr.description }}</span>
             </div>
           </div>
@@ -91,7 +103,11 @@
   <!-- Create/Edit Attribute Modal -->
   <BaseDialog
     :show="showEditModal"
-    :title="editingAttribute ? t('admin.users.attributes.editAttribute') : t('admin.users.attributes.addAttribute')"
+    :title="
+      editingAttribute
+        ? t('admin.users.attributes.editAttribute')
+        : t('admin.users.attributes.addAttribute')
+    "
     width="normal"
     @close="closeEditModal"
   >
@@ -128,7 +144,12 @@
         <label class="input-label">{{ t('admin.users.attributes.type') }}</label>
         <Select
           v-model="form.type"
-          :options="attributeTypes.map(type => ({ value: type, label: t(`admin.users.attributes.types.${type}`) }))"
+          :options="
+            attributeTypes.map((type) => ({
+              value: type,
+              label: t(`admin.users.attributes.types.${type}`),
+            }))
+          "
         />
       </div>
 
@@ -187,12 +208,24 @@
       <!-- Required & Enabled -->
       <div class="flex items-center gap-6">
         <label class="flex items-center gap-2">
-          <input v-model="form.required" type="checkbox" class="h-4 w-4 rounded-compact border-gray-300 text-primary-600" />
-          <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.users.attributes.required') }}</span>
+          <input
+            v-model="form.required"
+            type="checkbox"
+            class="h-4 w-4 rounded-compact border-gray-300 text-primary-600"
+          />
+          <span class="text-sm text-gray-700 dark:text-gray-300">{{
+            t('admin.users.attributes.required')
+          }}</span>
         </label>
         <label class="flex items-center gap-2">
-          <input v-model="form.enabled" type="checkbox" class="h-4 w-4 rounded-compact border-gray-300 text-primary-600" />
-          <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.users.attributes.enabled') }}</span>
+          <input
+            v-model="form.enabled"
+            type="checkbox"
+            class="h-4 w-4 rounded-compact border-gray-300 text-primary-600"
+          />
+          <span class="text-sm text-gray-700 dark:text-gray-300">{{
+            t('admin.users.attributes.enabled')
+          }}</span>
         </label>
       </div>
     </form>
@@ -210,7 +243,9 @@
             v-if="saving"
             class="-ml-1 mr-2 h-4 w-4 animate-spin"
           />
-          {{ saving ? t('common.saving') : (editingAttribute ? t('common.update') : t('common.create')) }}
+          {{
+            saving ? t('common.saving') : editingAttribute ? t('common.update') : t('common.create')
+          }}
         </button>
       </div>
     </template>
@@ -256,7 +291,16 @@ interface Emits {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-const attributeTypes: UserAttributeType[] = ['text', 'textarea', 'number', 'email', 'url', 'date', 'select', 'multi_select']
+const attributeTypes: UserAttributeType[] = [
+  'text',
+  'textarea',
+  'number',
+  'email',
+  'url',
+  'date',
+  'select',
+  'multi_select',
+]
 
 const loading = ref(false)
 const saving = ref(false)
@@ -274,7 +318,7 @@ const form = reactive({
   placeholder: '',
   required: false,
   enabled: true,
-  options: [] as UserAttributeOption[]
+  options: [] as UserAttributeOption[],
 })
 
 const loadAttributes = async () => {
@@ -350,7 +394,7 @@ const handleSave = async () => {
       placeholder: form.placeholder || undefined,
       required: form.required,
       enabled: form.enabled,
-      options: (form.type === 'select' || form.type === 'multi_select') ? form.options : undefined
+      options: form.type === 'select' || form.type === 'multi_select' ? form.options : undefined,
     }
 
     if (editingAttribute.value) {
@@ -392,9 +436,12 @@ const handleDelete = async () => {
   }
 }
 
-watch(() => props.show, (isShow) => {
-  if (isShow) {
-    loadAttributes()
-  }
-})
+watch(
+  () => props.show,
+  (isShow) => {
+    if (isShow) {
+      loadAttributes()
+    }
+  },
+)
 </script>

@@ -26,21 +26,37 @@ describe('PaymentMethodSelector', () => {
     })
 
     const grid = wrapper.get('[data-testid="payment-method-grid"]')
-    expect(grid.classes()).toEqual(expect.arrayContaining(['grid', 'grid-cols-2', 'sm:grid-cols-3']))
+    expect(grid.classes()).toEqual(
+      expect.arrayContaining(['grid', 'grid-cols-2', 'sm:grid-cols-3']),
+    )
     expect(grid.classes()).not.toContain('sm:flex')
 
     const buttons = wrapper.findAll('button')
     expect(buttons).toHaveLength(methods.length)
-    expect(buttons.every(button => button.classes().includes('min-w-0'))).toBe(true)
-    expect(buttons.every((button, index) => button.attributes('title') === methods[index].display_name)).toBe(true)
-    expect(wrapper.findAll('[data-testid="payment-method-label"]').every(label => label.classes().includes('truncate'))).toBe(true)
+    expect(buttons.every((button) => button.classes().includes('min-w-0'))).toBe(true)
+    expect(
+      buttons.every((button, index) => button.attributes('title') === methods[index].display_name),
+    ).toBe(true)
+    expect(
+      wrapper
+        .findAll('[data-testid="payment-method-label"]')
+        .every((label) => label.classes().includes('truncate')),
+    ).toBe(true)
   })
 
   it('keeps fixed and percentage fee labels in the wrapped grid', () => {
     const wrapper = mount(PaymentMethodSelector, {
       props: {
         selected: 'custom_fee',
-        methods: [{ type: 'custom_fee', display_name: 'Custom Pay', fee_fixed: 1.5, fee_rate: 2, available: true }],
+        methods: [
+          {
+            type: 'custom_fee',
+            display_name: 'Custom Pay',
+            fee_fixed: 1.5,
+            fee_rate: 2,
+            available: true,
+          },
+        ],
       },
     })
 

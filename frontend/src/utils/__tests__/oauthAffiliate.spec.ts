@@ -6,7 +6,7 @@ import {
   loadOAuthAffiliateCode,
   resolveAffiliateCode,
   storeAffiliateCode,
-  storeOAuthAffiliateCode
+  storeOAuthAffiliateCode,
 } from '@/utils/oauthAffiliate'
 
 describe('oauthAffiliate', () => {

@@ -11,8 +11,9 @@ const LOCALE_KEY = 'tokenrouter_locale'
 const DEFAULT_LOCALE = defaultLocale
 
 const catalogModules = import.meta.glob<{ default: LocaleMessages }>('./locales/*/index.ts')
-const localeLoaders = Object.fromEntries(availableLocales.map(item => [item.code, catalogModules[`./locales/${item.catalog}/index.ts`]]))
-
+const localeLoaders = Object.fromEntries(
+  availableLocales.map((item) => [item.code, catalogModules[`./locales/${item.catalog}/index.ts`]]),
+)
 
 function getLocaleStorage(): Storage | null {
   // 测试环境或受限浏览器环境可能没有可用的 localStorage，语言初始化需要安全降级。
@@ -24,9 +25,17 @@ function getLocaleStorage(): Storage | null {
 }
 
 function getDefaultLocale(): LocaleCode {
-  const saved = normalizeLocale(readStorageWithLegacyKey(getLocaleStorage(), LOCALE_KEY, 'sub2api_locale'))
+  const saved = normalizeLocale(
+    readStorageWithLegacyKey(getLocaleStorage(), LOCALE_KEY, 'sub2api_locale'),
+  )
   if (saved) return saved
-  const cookie = typeof document === 'undefined' ? undefined : document.cookie.split('; ').find(item => item.startsWith(`${LOCALE_KEY}=`))?.split('=')[1]
+  const cookie =
+    typeof document === 'undefined'
+      ? undefined
+      : document.cookie
+          .split('; ')
+          .find((item) => item.startsWith(`${LOCALE_KEY}=`))
+          ?.split('=')[1]
   const selected = normalizeLocale(cookie)
   if (selected) return selected
   if (typeof navigator !== 'undefined') {
@@ -35,8 +44,11 @@ function getDefaultLocale(): LocaleCode {
       if (supported) return supported
     }
   }
-  return normalizeLocale(typeof window === 'undefined' ? undefined : window.__APP_CONFIG__?.default_locale) || DEFAULT_LOCALE
-
+  return (
+    normalizeLocale(
+      typeof window === 'undefined' ? undefined : window.__APP_CONFIG__?.default_locale,
+    ) || DEFAULT_LOCALE
+  )
 }
 
 export const i18n = createI18n({
@@ -46,7 +58,7 @@ export const i18n = createI18n({
   messages: {},
   // 禁用 HTML 消息警告 - 引导步骤使用富文本内容（driver.js 支持 HTML）
   // 这些内容是内部定义的，不存在 XSS 风险
-  warnHtmlMessage: false
+  warnHtmlMessage: false,
 })
 
 const loadedLocales = new Set<LocaleCode>()
@@ -75,7 +87,8 @@ let accountSave: Promise<void> = Promise.resolve()
 // 文档语言与首屏 Cookie 在一次切换中更新。
 function applyDocumentLocale(locale: LocaleCode): void {
   document.documentElement.lang = locale
-  document.documentElement.dir = availableLocales.find(item => item.code === locale)?.direction || 'ltr'
+  document.documentElement.dir =
+    availableLocales.find((item) => item.code === locale)?.direction || 'ltr'
   document.cookie = `${LOCALE_KEY}=${locale}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
 }
 
@@ -112,11 +125,14 @@ export async function setLocale(value: string, persistAccount = true): Promise<v
   if (persistAccount && authStore.isAuthenticated) {
     const { apiClient } = await import('@/api/client')
     const userID = authStore.user?.id
-    accountSave = accountSave.catch(() => {}).then(async () => {
-      if (generation !== switchGeneration || authStore.user?.id !== userID) return
-      await apiClient.put('/user', { preferred_locale: locale })
-      if (generation === switchGeneration && authStore.user?.id === userID && authStore.user) authStore.user.preferred_locale = locale
-    })
+    accountSave = accountSave
+      .catch(() => {})
+      .then(async () => {
+        if (generation !== switchGeneration || authStore.user?.id !== userID) return
+        await apiClient.put('/user', { preferred_locale: locale })
+        if (generation === switchGeneration && authStore.user?.id === userID && authStore.user)
+          authStore.user.preferred_locale = locale
+      })
     await accountSave
   }
 }
@@ -125,6 +141,5 @@ export function getLocale(): LocaleCode {
   const current = i18n.global.locale.value
   return normalizeLocale(current) || DEFAULT_LOCALE
 }
-
 
 export default i18n

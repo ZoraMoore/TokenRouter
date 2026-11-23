@@ -13,19 +13,18 @@ const {
   getPlans,
   showSuccess,
   showError,
-  showInfo
-} =
-  vi.hoisted(() => ({
-    listRedeemCodes: vi.fn(),
-    generateRedeemCodes: vi.fn(),
-    batchUpdateRedeemCodes: vi.fn(),
-    getClaimLimit: vi.fn(),
-    setClaimLimit: vi.fn(),
-    getPlans: vi.fn(),
-    showSuccess: vi.fn(),
-    showError: vi.fn(),
-    showInfo: vi.fn()
-  }))
+  showInfo,
+} = vi.hoisted(() => ({
+  listRedeemCodes: vi.fn(),
+  generateRedeemCodes: vi.fn(),
+  batchUpdateRedeemCodes: vi.fn(),
+  getClaimLimit: vi.fn(),
+  setClaimLimit: vi.fn(),
+  getPlans: vi.fn(),
+  showSuccess: vi.fn(),
+  showError: vi.fn(),
+  showInfo: vi.fn(),
+}))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
@@ -38,32 +37,32 @@ vi.mock('@/api/admin', () => ({
       batchUpdate: batchUpdateRedeemCodes,
       getClaimLimit,
       setClaimLimit,
-      exportCodes: vi.fn()
+      exportCodes: vi.fn(),
     },
     payment: {
-      getPlans
-    }
-  }
+      getPlans,
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showSuccess,
     showError,
-    showInfo
-  })
+    showInfo,
+  }),
 }))
 
 vi.mock('@/composables/useClipboard', () => ({
   useClipboard: () => ({
-    copyToClipboard: vi.fn()
-  })
+    copyToClipboard: vi.fn(),
+  }),
 }))
 
 vi.mock('@/composables/useBalanceDisplay', () => ({
   useBalanceDisplay: () => ({
-    formatBalanceAmount: (value: number) => `$${value.toFixed(2)}`
-  })
+    formatBalanceAmount: (value: number) => `$${value.toFixed(2)}`,
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -71,8 +70,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -97,7 +96,7 @@ const DataTableStub = {
         </tr>
       </tbody>
     </table>
-  `
+  `,
 }
 
 const SelectStub = {
@@ -105,7 +104,7 @@ const SelectStub = {
   emits: ['update:modelValue', 'change'],
   setup(
     props: { options: Array<{ value: unknown; label: string }> },
-    { emit }: { emit: (event: string, ...args: unknown[]) => void }
+    { emit }: { emit: (event: string, ...args: unknown[]) => void },
   ) {
     const onChange = (event: Event) => {
       const raw = (event.target as HTMLSelectElement).value
@@ -122,7 +121,7 @@ const SelectStub = {
         {{ option.label }}
       </option>
     </select>
-  `
+  `,
 }
 
 describe('admin RedeemView batch update', () => {
@@ -153,7 +152,7 @@ describe('admin RedeemView batch update', () => {
           used_by: null,
           used_at: null,
           created_at: '2026-01-01T00:00:00Z',
-          expires_at: null
+          expires_at: null,
         },
         {
           id: 2,
@@ -166,13 +165,13 @@ describe('admin RedeemView batch update', () => {
           used_by: null,
           used_at: null,
           created_at: '2026-01-01T00:00:00Z',
-          expires_at: null
-        }
+          expires_at: null,
+        },
       ],
       total: 2,
       page: 1,
       page_size: 20,
-      pages: 1
+      pages: 1,
     })
     generateRedeemCodes.mockResolvedValue([
       {
@@ -186,8 +185,8 @@ describe('admin RedeemView batch update', () => {
         used_by: null,
         used_at: null,
         created_at: '2026-01-01T00:00:00Z',
-        expires_at: null
-      }
+        expires_at: null,
+      },
     ])
     batchUpdateRedeemCodes.mockResolvedValue({ updated: 1, message: 'ok' })
     getPlans.mockResolvedValue({ data: [] })
@@ -202,11 +201,14 @@ describe('admin RedeemView batch update', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: { template: '<div><slot name="filters" /></div>' },
-          BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' },
+          BaseDialog: {
+            props: ['show'],
+            template: '<div v-if="show"><slot /><slot name="footer" /></div>',
+          },
           Icon: true,
-          Teleport: true
-        }
-      }
+          Teleport: true,
+        },
+      },
     })
     try {
       await flushPromises()
@@ -227,7 +229,7 @@ describe('admin RedeemView batch update', () => {
       expect(setClaimLimit).toHaveBeenCalledExactlyOnceWith({
         enabled: true,
         starts_at: new Date(2026, 10, 20, 18).getTime() / 1000,
-        ends_at: new Date(2026, 10, 20, 20).getTime() / 1000
+        ends_at: new Date(2026, 10, 20, 20).getTime() / 1000,
       })
       expect(showSuccess).toHaveBeenCalledWith('admin.redeem.claimLimit.saved')
       expect(wrapper.find('#redeem-claim-limit-form').exists()).toBe(false)
@@ -243,7 +245,8 @@ describe('admin RedeemView batch update', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
-            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+            template:
+              '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
           },
           DataTable: DataTableStub,
           Pagination: true,
@@ -251,12 +254,12 @@ describe('admin RedeemView batch update', () => {
           Select: SelectStub,
           BaseDialog: {
             props: ['show'],
-            template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+            template: '<div v-if="show"><slot /><slot name="footer" /></div>',
           },
           Icon: true,
-          Teleport: true
-        }
-      }
+          Teleport: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -273,7 +276,7 @@ describe('admin RedeemView batch update', () => {
 
     expect(batchUpdateRedeemCodes).toHaveBeenCalledWith([1], {
       status: 'disabled',
-      notes: 'maintenance'
+      notes: 'maintenance',
     })
     expect(showSuccess).toHaveBeenCalledWith('admin.redeem.batchUpdateSuccess')
   })
@@ -286,7 +289,7 @@ describe('admin RedeemView batch update', () => {
     { name: '首尾空白', code: ` \t${'𠮷'.repeat(32)}\n `, tooLong: false },
     { name: '33 个常用汉字', code: '兑'.repeat(33), tooLong: true },
     { name: '33 个生僻汉字', code: '𠮷'.repeat(33), tooLong: true },
-    { name: '33 个英文字母', code: 'a'.repeat(33), tooLong: true }
+    { name: '33 个英文字母', code: 'a'.repeat(33), tooLong: true },
   ])('按字符校验自定义兑换码：$name', async ({ code, tooLong }) => {
     const wrapper = mount(RedeemView, {
       attachTo: document.body,
@@ -294,7 +297,8 @@ describe('admin RedeemView batch update', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
-            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+            template:
+              '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
           },
           DataTable: DataTableStub,
           Pagination: true,
@@ -302,18 +306,20 @@ describe('admin RedeemView batch update', () => {
           Select: SelectStub,
           BaseDialog: {
             props: ['show'],
-            template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+            template: '<div v-if="show"><slot /><slot name="footer" /></div>',
           },
           Icon: true,
-          Teleport: true
-        }
-      }
+          Teleport: true,
+        },
+      },
     })
 
     try {
       await flushPromises()
       await wrapper.get('[data-testid="generate-open"]').trigger('click')
-      const input = wrapper.get<HTMLInputElement>('[placeholder="admin.redeem.customCodePlaceholder"]')
+      const input = wrapper.get<HTMLInputElement>(
+        '[placeholder="admin.redeem.customCodePlaceholder"]',
+      )
       await input.setValue(code)
       await wrapper.get('[data-testid="generate-form"]').trigger('submit')
       await flushPromises()
@@ -342,7 +348,8 @@ describe('admin RedeemView batch update', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
-            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+            template:
+              '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
           },
           DataTable: DataTableStub,
           Pagination: true,
@@ -350,12 +357,12 @@ describe('admin RedeemView batch update', () => {
           Select: SelectStub,
           BaseDialog: {
             props: ['show'],
-            template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+            template: '<div v-if="show"><slot /><slot name="footer" /></div>',
           },
           Icon: true,
-          Teleport: true
-        }
-      }
+          Teleport: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -382,7 +389,7 @@ describe('admin RedeemView batch update', () => {
       null,
       undefined,
       undefined,
-      requiresPayment
+      requiresPayment,
     )
   })
 })

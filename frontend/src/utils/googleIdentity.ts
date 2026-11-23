@@ -95,7 +95,7 @@ export function loadGoogleIdentityServices(): Promise<GoogleIdentityClient> {
 // 同一个 SPA 只初始化一个 GIS client，页面切换时仅替换当前凭据回调。
 export async function showGoogleOneTap(
   clientID: string,
-  callback: (response: GoogleCredentialResponse) => void
+  callback: (response: GoogleCredentialResponse) => void,
 ): Promise<void> {
   const normalizedClientID = clientID.trim()
   if (!normalizedClientID) return
@@ -110,16 +110,14 @@ export async function showGoogleOneTap(
       callback: (response) => activeCallback?.(response),
       auto_select: false,
       context: 'signin',
-      cancel_on_tap_outside: true
+      cancel_on_tap_outside: true,
     })
     initializedClientID = normalizedClientID
   }
   client.prompt()
 }
 
-export function cancelGoogleOneTap(
-  callback?: (response: GoogleCredentialResponse) => void
-): void {
+export function cancelGoogleOneTap(callback?: (response: GoogleCredentialResponse) => void): void {
   if (callback && activeCallback !== callback) return
   activeCallback = null
   currentGoogleIdentityClient()?.cancel()
@@ -133,7 +131,8 @@ export function isGoogleOneTapOriginSupported(locationValue: Location = window.l
 
 // One Tap 入口必须同时满足公开配置、登录状态、安全 Origin、验证码和协议门禁。
 export function isGoogleOneTapEligible(options: GoogleOneTapEligibility): boolean {
-  return options.publicSettingsLoaded &&
+  return (
+    options.publicSettingsLoaded &&
     !options.isAuthenticated &&
     options.oneTapEnabled &&
     Boolean(options.clientID.trim()) &&
@@ -142,4 +141,5 @@ export function isGoogleOneTapEligible(options: GoogleOneTapEligibility): boolea
     !options.aliyunCaptchaEnabled &&
     (!options.loginAgreementEnabled || options.loginAgreementAccepted) &&
     options.originSupported
+  )
 }

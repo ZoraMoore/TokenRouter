@@ -8,7 +8,8 @@
   >
     <!-- Step 1: Input credentials -->
     <form
-      v-if="currentStep === 'input'" v-content-reveal
+      v-if="currentStep === 'input'"
+      v-content-reveal
       id="sync-from-crs-form"
       class="space-y-4"
       @submit.prevent="handlePreview"
@@ -29,7 +30,9 @@
 
       <div class="grid grid-cols-1 gap-4">
         <div>
-          <label for="crs-base-url" class="input-label">{{ t('admin.providers.crsBaseUrl') }}</label>
+          <label for="crs-base-url" class="input-label">{{
+            t('admin.providers.crsBaseUrl')
+          }}</label>
           <input
             id="crs-base-url"
             v-model="form.base_url"
@@ -42,11 +45,22 @@
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label for="crs-username" class="input-label">{{ t('admin.providers.crsUsername') }}</label>
-            <input id="crs-username" v-model="form.username" type="text" class="input" required autocomplete="username" />
+            <label for="crs-username" class="input-label">{{
+              t('admin.providers.crsUsername')
+            }}</label>
+            <input
+              id="crs-username"
+              v-model="form.username"
+              type="text"
+              class="input"
+              required
+              autocomplete="username"
+            />
           </div>
           <div>
-            <label for="crs-password" class="input-label">{{ t('admin.providers.crsPassword') }}</label>
+            <label for="crs-password" class="input-label">{{
+              t('admin.providers.crsPassword')
+            }}</label>
             <input
               id="crs-password"
               v-model="form.password"
@@ -78,7 +92,9 @@
       >
         <div class="mb-2 text-sm font-medium text-gray-700 dark:text-dark-300">
           {{ t('admin.providers.crsExistingProviders') }}
-          <span class="ml-1 text-xs text-gray-400">({{ previewResult.existing_providers.length }})</span>
+          <span class="ml-1 text-xs text-gray-400"
+            >({{ previewResult.existing_providers.length }})</span
+          >
         </div>
         <div class="max-h-32 overflow-auto text-xs text-gray-500 dark:text-dark-400">
           <div
@@ -88,7 +104,8 @@
           >
             <span
               class="inline-block rounded-compact bg-blue-100 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
-            >{{ acc.platform }} / {{ acc.type }}</span>
+              >{{ acc.platform }} / {{ acc.type }}</span
+            >
             <span class="truncate">{{ acc.name }}</span>
           </div>
         </div>
@@ -99,19 +116,23 @@
         <div class="mb-2 flex items-center justify-between">
           <div class="text-sm font-medium text-gray-900 dark:text-white">
             {{ t('admin.providers.crsNewProviders') }}
-            <span class="ml-1 text-xs text-gray-400">({{ previewResult.new_providers.length }})</span>
+            <span class="ml-1 text-xs text-gray-400"
+              >({{ previewResult.new_providers.length }})</span
+            >
           </div>
           <div class="flex gap-2">
             <button
               type="button"
               class="text-xs text-primary-600 hover:text-primary-700 dark:text-primary-500"
               @click="selectAll"
-            >{{ t('admin.providers.crsSelectAll') }}</button>
+              >{{ t('admin.providers.crsSelectAll') }}</button
+            >
             <button
               type="button"
               class="text-xs text-gray-500 hover:text-gray-600 dark:text-gray-400"
               @click="selectNone"
-            >{{ t('admin.providers.crsSelectNone') }}</button>
+              >{{ t('admin.providers.crsSelectNone') }}</button
+            >
           </div>
         </div>
         <div
@@ -130,7 +151,8 @@
             />
             <span
               class="inline-block rounded-compact bg-green-100 px-1.5 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400"
-            >{{ acc.platform }} / {{ acc.type }}</span>
+              >{{ acc.platform }} / {{ acc.type }}</span
+            >
             <span class="truncate text-sm text-gray-700 dark:text-dark-300">{{ acc.name }}</span>
           </label>
         </div>
@@ -142,7 +164,13 @@
       <!-- Sync options summary -->
       <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-dark-400">
         <span>{{ t('admin.providers.syncProxies') }}:</span>
-        <span :class="form.sync_proxies ? 'text-green-600 dark:text-green-400' : 'text-gray-400 dark:text-dark-500'">
+        <span
+          :class="
+            form.sync_proxies
+              ? 'text-green-600 dark:text-green-400'
+              : 'text-gray-400 dark:text-dark-500'
+          "
+        >
           {{ form.sync_proxies ? t('common.yes') : t('common.no') }}
         </span>
       </div>
@@ -154,16 +182,16 @@
       >
         {{ t('admin.providers.crsNoNewProviders') }}
         <span v-if="previewResult.existing_providers.length">
-          {{ t('admin.providers.crsWillUpdate', { count: previewResult.existing_providers.length }) }}
+          {{
+            t('admin.providers.crsWillUpdate', { count: previewResult.existing_providers.length })
+          }}
         </span>
       </div>
     </div>
 
     <!-- Step 3: Result -->
     <div v-else-if="currentStep === 'result' && result" class="space-y-4">
-      <div
-        class="space-y-2 rounded-surface border border-gray-200 p-4 dark:border-dark-700"
-      >
+      <div class="space-y-2 rounded-surface border border-gray-200 p-4 dark:border-dark-700">
         <div class="text-sm font-medium text-gray-900 dark:text-white">
           {{ t('admin.providers.syncResult') }}
         </div>
@@ -211,12 +239,7 @@
 
         <!-- Step 2: Preview -->
         <template v-else-if="currentStep === 'preview'">
-          <button
-            class="btn btn-secondary"
-            type="button"
-            :disabled="syncing"
-            @click="handleBack"
-          >
+          <button class="btn btn-secondary" type="button" :disabled="syncing" @click="handleBack">
             {{ t('admin.providers.crsBack') }}
           </button>
           <button
@@ -277,7 +300,7 @@ const form = reactive({
   base_url: '',
   username: '',
   password: '',
-  sync_proxies: true
+  sync_proxies: true,
 })
 
 const hasNewButNoneSelected = computed(() => {
@@ -288,7 +311,7 @@ const hasNewButNoneSelected = computed(() => {
 const errorItems = computed(() => {
   if (!result.value?.items) return []
   return result.value.items.filter(
-    (i) => i.action === 'failed' || (i.action === 'skipped' && i.error !== 'not selected')
+    (i) => i.action === 'failed' || (i.action === 'skipped' && i.error !== 'not selected'),
   )
 })
 
@@ -305,7 +328,7 @@ watch(
       form.password = ''
       form.sync_proxies = true
     }
-  }
+  },
 )
 
 const handleClose = () => {
@@ -351,7 +374,7 @@ const handlePreview = async () => {
     const res = await adminAPI.providers.previewFromCrs({
       base_url: form.base_url.trim(),
       username: form.username.trim(),
-      password: form.password
+      password: form.password,
     })
     previewResult.value = res
     // Auto-select all new providers
@@ -377,7 +400,7 @@ const handleSync = async () => {
       username: form.username.trim(),
       password: form.password,
       sync_proxies: form.sync_proxies,
-      selected_provider_ids: [...selectedIds.value]
+      selected_provider_ids: [...selectedIds.value],
     })
     result.value = res
     currentStep.value = 'result'

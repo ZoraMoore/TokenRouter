@@ -28,7 +28,9 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
 
   // Default open, but honor cached value to reduce UI flicker on first paint.
   const opsMonitoringEnabled = ref(readCachedBool('ops_monitoring_enabled_cached', true))
-  const opsRealtimeMonitoringEnabled = ref(readCachedBool('ops_realtime_monitoring_enabled_cached', true))
+  const opsRealtimeMonitoringEnabled = ref(
+    readCachedBool('ops_realtime_monitoring_enabled_cached', true),
+  )
   const paymentEnabled = ref(readCachedBool('payment_enabled_cached', false))
   const customMenuItems = ref<CustomMenuItem[]>([])
 
@@ -40,7 +42,7 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
     try {
       const [settings, paymentConfigResp] = await Promise.all([
         adminAPI.settings.getSettings(),
-        adminAPI.payment.getConfig()
+        adminAPI.payment.getConfig(),
       ])
       opsMonitoringEnabled.value = settings.ops_monitoring_enabled ?? true
       writeCachedBool('ops_monitoring_enabled_cached', opsMonitoringEnabled.value)
@@ -48,7 +50,9 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
       opsRealtimeMonitoringEnabled.value = settings.ops_realtime_monitoring_enabled ?? true
       writeCachedBool('ops_realtime_monitoring_enabled_cached', opsRealtimeMonitoringEnabled.value)
 
-      customMenuItems.value = Array.isArray(settings.custom_menu_items) ? settings.custom_menu_items : []
+      customMenuItems.value = Array.isArray(settings.custom_menu_items)
+        ? settings.custom_menu_items
+        : []
 
       paymentEnabled.value = paymentConfigResp.data?.enabled ?? false
       writeCachedBool('payment_enabled_cached', paymentEnabled.value)
@@ -115,6 +119,6 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
     fetch,
     setOpsMonitoringEnabledLocal,
     setOpsRealtimeMonitoringEnabledLocal,
-    setPaymentEnabledLocal
+    setPaymentEnabledLocal,
   }
 })

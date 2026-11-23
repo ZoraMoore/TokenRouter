@@ -19,7 +19,7 @@
               : 'w-[32px] whitespace-nowrap',
           'shrink-0 rounded-compact px-1 text-xs font-medium',
           props.labelWidth === 'auto' ? '' : 'text-center',
-          labelClass
+          labelClass,
         ]"
       >
         {{ label }}
@@ -66,7 +66,7 @@ const props = withDefaults(
     /** fixed 为定宽居中，auto 为限宽截断左对齐。 */
     labelWidth?: 'fixed' | 'auto'
   }>(),
-  { labelWidth: 'fixed' }
+  { labelWidth: 'fixed' },
 )
 
 const { t } = useI18n()
@@ -100,7 +100,7 @@ const labelClass = computed(() => {
     indigo: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300',
     emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
     purple: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300',
-    amber: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+    amber: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
   }
   return colors[props.color]
 })
@@ -151,9 +151,7 @@ const barWidth = computed(() => {
 // Display percentage (cap at 999% for readability)
 const displayPercent = computed(() => {
   const percent = Math.round(
-    props.remainingCapacity
-      ? Math.min(Math.max(props.utilization, 0), 100)
-      : props.utilization
+    props.remainingCapacity ? Math.min(Math.max(props.utilization, 0), 100) : props.utilization,
   )
   return percent > 999 ? '>999%' : `${percent}%`
 })
@@ -193,5 +191,4 @@ const formatResetTime = computed(() => {
     return `${diffMins}m`
   }
 })
-
 </script>

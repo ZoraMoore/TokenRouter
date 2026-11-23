@@ -8,9 +8,15 @@
     >
       <!-- 顶栏状态变体用语言图标（文/A 字形）与相邻图标按钮对齐，也避开国旗 emoji 在 Windows 上无法渲染的问题。 -->
       <Icon v-if="variant === 'status'" name="languages" size="md" />
-      <span v-if="variant === 'status' && showLabel" class="max-w-14 truncate text-xs leading-none sm:max-w-24">{{ t('common.language') }}</span>
+      <span
+        v-if="variant === 'status' && showLabel"
+        class="max-w-14 truncate text-xs leading-none sm:max-w-24"
+        >{{ t('common.language') }}</span
+      >
       <span v-else class="text-base leading-none">{{ currentLocale?.flag }}</span>
-      <span v-if="variant !== 'status'" class="hidden sm:inline">{{ currentLocale?.code.toUpperCase() }}</span>
+      <span v-if="variant !== 'status'" class="hidden sm:inline">{{
+        currentLocale?.code.toUpperCase()
+      }}</span>
       <Icon
         v-if="variant !== 'status'"
         name="chevronDown"
@@ -23,10 +29,7 @@
 
     <!-- 语言列表用顶栏的内缩菜单样式，当前语言文字转为品牌色并在行尾打勾。 -->
     <MotionTransition name="dropdown-fade">
-      <div
-        v-if="isOpen"
-        class="dropdown right-0 z-50 mt-2 w-44 origin-top-right py-0"
-      >
+      <div v-if="isOpen" class="dropdown right-0 z-50 mt-2 w-44 origin-top-right py-0">
         <div class="menu-section">
           <button
             v-for="locale in availableLocales"
@@ -60,13 +63,16 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { setLocale, availableLocales } from '@/i18n'
 
-const props = withDefaults(defineProps<{
-  variant?: 'default' | 'status'
-  showLabel?: boolean
-}>(), {
-  variant: 'default',
-  showLabel: false,
-})
+const props = withDefaults(
+  defineProps<{
+    variant?: 'default' | 'status'
+    showLabel?: boolean
+  }>(),
+  {
+    variant: 'default',
+    showLabel: false,
+  },
+)
 
 const { locale, t } = useI18n()
 
@@ -118,5 +124,4 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

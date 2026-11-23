@@ -11,7 +11,7 @@ import type {
   TotpEnableRequest,
   TotpEnableResponse,
   TotpDisableRequest,
-  TotpVerificationMethod
+  TotpVerificationMethod,
 } from '@/types'
 
 /**
@@ -93,7 +93,7 @@ export const totpAPI = {
   initiateSetup,
   enable,
   disable,
-  stepUp
+  stepUp,
 }
 
 export default totpAPI

@@ -4,7 +4,12 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { TABLE_DESKTOP_MEDIA_QUERY } from '@/constants/layout'
 import { useI18n } from 'vue-i18n'
-import { opsAPI, type OpsRuntimeLogConfig, type OpsSystemLog, type OpsSystemLogSinkHealth } from '@/api/admin/ops'
+import {
+  opsAPI,
+  type OpsRuntimeLogConfig,
+  type OpsSystemLog,
+  type OpsSystemLogSinkHealth,
+} from '@/api/admin/ops'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
 import { useAppStore } from '@/stores'
@@ -16,13 +21,16 @@ const { t } = useI18n()
 // 系统日志在宽度小于 1024px 时使用卡片视图。
 const isDesktopViewport = useMediaQuery(TABLE_DESKTOP_MEDIA_QUERY)
 
-const props = withDefaults(defineProps<{
-  platformFilter?: string
-  refreshToken?: number
-}>(), {
-  platformFilter: '',
-  refreshToken: 0
-})
+const props = withDefaults(
+  defineProps<{
+    platformFilter?: string
+    refreshToken?: number
+  }>(),
+  {
+    platformFilter: '',
+    refreshToken: 0,
+  },
+)
 
 const loading = ref(false)
 const logs = ref<OpsSystemLog[]>([])
@@ -36,7 +44,7 @@ const health = ref<OpsSystemLogSinkHealth>({
   dropped_count: 0,
   write_failed_count: 0,
   written_count: 0,
-  avg_write_delay_ms: 0
+  avg_write_delay_ms: 0,
 })
 
 const runtimeLoading = ref(false)
@@ -48,7 +56,7 @@ const runtimeConfig = reactive<OpsRuntimeLogConfig>({
   sampling_thereafter: 100,
   caller: true,
   stacktrace_level: 'error',
-  retention_days: 30
+  retention_days: 30,
 })
 
 const filters = reactive({
@@ -64,20 +72,20 @@ const filters = reactive({
   provider_id: '',
   platform: '',
   model: '',
-  q: ''
+  q: '',
 })
 
 const runtimeLevelOptions = [
   { value: 'debug', label: 'debug' },
   { value: 'info', label: 'info' },
   { value: 'warn', label: 'warn' },
-  { value: 'error', label: 'error' }
+  { value: 'error', label: 'error' },
 ]
 
 const stacktraceLevelOptions = [
   { value: 'none', label: 'none' },
   { value: 'error', label: 'error' },
-  { value: 'fatal', label: 'fatal' }
+  { value: 'fatal', label: 'fatal' },
 ]
 
 const timeRangeOptions = [
@@ -87,7 +95,7 @@ const timeRangeOptions = [
   { value: '6h', label: '6h' },
   { value: '24h', label: '24h' },
   { value: '7d', label: '7d' },
-  { value: '30d', label: '30d' }
+  { value: '30d', label: '30d' },
 ]
 
 const filterLevelOptions = [
@@ -95,13 +103,15 @@ const filterLevelOptions = [
   { value: 'debug', label: 'debug' },
   { value: 'info', label: 'info' },
   { value: 'warn', label: 'warn' },
-  { value: 'error', label: 'error' }
+  { value: 'error', label: 'error' },
 ]
 
 const levelBadgeClass = (level: string) => {
   const v = String(level || '').toLowerCase()
-  if (v === 'error' || v === 'fatal') return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-  if (v === 'warn' || v === 'warning') return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+  if (v === 'error' || v === 'fatal')
+    return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+  if (v === 'warn' || v === 'warning')
+    return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
   if (v === 'debug') return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
   return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
 }
@@ -174,7 +184,7 @@ const buildQuery = () => {
   const query: Record<string, any> = {
     page: page.value,
     page_size: pageSize.value,
-    time_range: filters.time_range
+    time_range: filters.time_range,
   }
 
   if (filters.time_range === '30d') {
@@ -306,11 +316,15 @@ const cleanupCurrentFilter = async () => {
       component: filters.component.trim() || undefined,
       request_id: filters.request_id.trim() || undefined,
       user_id: filters.user_id.trim() ? Number.parseInt(filters.user_id.trim(), 10) : undefined,
-      api_key_id: filters.api_key_id.trim() ? Number.parseInt(filters.api_key_id.trim(), 10) : undefined,
-      provider_id: filters.provider_id.trim() ? Number.parseInt(filters.provider_id.trim(), 10) : undefined,
+      api_key_id: filters.api_key_id.trim()
+        ? Number.parseInt(filters.api_key_id.trim(), 10)
+        : undefined,
+      provider_id: filters.provider_id.trim()
+        ? Number.parseInt(filters.provider_id.trim(), 10)
+        : undefined,
       platform: filters.platform.trim() || undefined,
       model: filters.model.trim() || undefined,
-      q: filters.q.trim() || undefined
+      q: filters.q.trim() || undefined,
     }
     const res = await opsAPI.cleanupSystemLogs(payload)
     appStore.showSuccess(`清理完成，删除 ${res.deleted || 0} 条日志`)
@@ -320,8 +334,8 @@ const cleanupCurrentFilter = async () => {
     console.error('[OpsSystemLogTable] Failed to cleanup logs', err)
     appStore.showError(
       extractApiErrorMessage(err, t('admin.ops.systemLogs.cleanupFailed'), {
-        OPS_SYSTEM_LOG_CLEANUP_FILTER_REQUIRED: t('admin.ops.systemLogs.cleanupFilterRequired')
-      })
+        OPS_SYSTEM_LOG_CLEANUP_FILTER_REQUIRED: t('admin.ops.systemLogs.cleanupFilterRequired'),
+      }),
     )
   }
 }
@@ -344,18 +358,24 @@ const resetFilters = () => {
   fetchLogs()
 }
 
-watch(() => props.platformFilter, (v) => {
-  if (v && !filters.platform) {
-    filters.platform = v
-    page.value = 1
-    fetchLogs()
-  }
-})
+watch(
+  () => props.platformFilter,
+  (v) => {
+    if (v && !filters.platform) {
+      filters.platform = v
+      page.value = 1
+      fetchLogs()
+    }
+  },
+)
 
-watch(() => props.refreshToken, () => {
-  fetchLogs()
-  fetchHealth()
-})
+watch(
+  () => props.refreshToken,
+  () => {
+    fetchLogs()
+    fetchHealth()
+  },
+)
 
 const onPageChange = (next: number) => {
   page.value = next
@@ -384,23 +404,43 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700">
+  <section
+    class="rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700"
+  >
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 class="text-sm font-bold text-gray-900 dark:text-white">系统日志</h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">默认按最新时间倒序，支持筛选搜索与按条件清理。</p>
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400"
+          >默认按最新时间倒序，支持筛选搜索与按条件清理。</p
+        >
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs">
-        <span class="rounded-control bg-gray-100 px-2 py-1 text-gray-700 dark:bg-dark-950/80 dark:text-gray-200">队列 {{ health.queue_depth }}/{{ health.queue_capacity }}</span>
-        <span class="rounded-control bg-gray-100 px-2 py-1 text-gray-700 dark:bg-dark-950/80 dark:text-gray-200">写入 {{ health.written_count }}</span>
-        <span class="rounded-control bg-amber-100 px-2 py-1 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">丢弃 {{ health.dropped_count }}</span>
-        <span class="rounded-control bg-red-100 px-2 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-300">失败 {{ health.write_failed_count }}</span>
+        <span
+          class="rounded-control bg-gray-100 px-2 py-1 text-gray-700 dark:bg-dark-950/80 dark:text-gray-200"
+          >队列 {{ health.queue_depth }}/{{ health.queue_capacity }}</span
+        >
+        <span
+          class="rounded-control bg-gray-100 px-2 py-1 text-gray-700 dark:bg-dark-950/80 dark:text-gray-200"
+          >写入 {{ health.written_count }}</span
+        >
+        <span
+          class="rounded-control bg-amber-100 px-2 py-1 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+          >丢弃 {{ health.dropped_count }}</span
+        >
+        <span
+          class="rounded-control bg-red-100 px-2 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-300"
+          >失败 {{ health.write_failed_count }}</span
+        >
       </div>
     </div>
 
-    <div class="mb-4 rounded-surface border border-gray-200 bg-gray-50 p-3 dark:border-dark-700 dark:bg-dark-950/50">
+    <div
+      class="mb-4 rounded-surface border border-gray-200 bg-gray-50 p-3 dark:border-dark-700 dark:bg-dark-950/50"
+    >
       <div class="mb-2 flex items-center justify-between">
-        <div class="text-xs font-semibold text-gray-700 dark:text-gray-200">运行时日志配置（实时生效）</div>
+        <div class="text-xs font-semibold text-gray-700 dark:text-gray-200"
+          >运行时日志配置（实时生效）</div
+        >
         <span v-if="runtimeLoading" class="text-xs text-gray-500">加载中...</span>
       </div>
       <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
@@ -410,44 +450,80 @@ onMounted(async () => {
         </label>
         <label class="text-xs text-gray-600 dark:text-gray-300">
           堆栈阈值
-          <Select v-model="runtimeConfig.stacktrace_level" class="mt-1" :options="stacktraceLevelOptions" />
+          <Select
+            v-model="runtimeConfig.stacktrace_level"
+            class="mt-1"
+            :options="stacktraceLevelOptions"
+          />
         </label>
         <label class="text-xs text-gray-600 dark:text-gray-300">
           采样初始
-          <input v-model.number="runtimeConfig.sampling_initial" type="number" min="1" class="input mt-1" />
+          <input
+            v-model.number="runtimeConfig.sampling_initial"
+            type="number"
+            min="1"
+            class="input mt-1"
+          />
         </label>
         <label class="text-xs text-gray-600 dark:text-gray-300">
           采样后续
-          <input v-model.number="runtimeConfig.sampling_thereafter" type="number" min="1" class="input mt-1" />
+          <input
+            v-model.number="runtimeConfig.sampling_thereafter"
+            type="number"
+            min="1"
+            class="input mt-1"
+          />
         </label>
         <label class="text-xs text-gray-600 dark:text-gray-300">
           保留天数
-          <input v-model.number="runtimeConfig.retention_days" type="number" min="1" max="3650" class="input mt-1" />
+          <input
+            v-model.number="runtimeConfig.retention_days"
+            type="number"
+            min="1"
+            max="3650"
+            class="input mt-1"
+          />
         </label>
         <div class="md:col-span-2 xl:col-span-6">
           <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <label class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+              <label
+                class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300"
+              >
                 <input v-model="runtimeConfig.caller" type="checkbox" />
                 caller
               </label>
-              <label class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+              <label
+                class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300"
+              >
                 <input v-model="runtimeConfig.enable_sampling" type="checkbox" />
                 sampling
               </label>
             </div>
             <div class="flex flex-wrap items-center gap-2 lg:justify-end">
-              <button type="button" class="btn btn-primary btn-sm" :disabled="runtimeSaving" @click="saveRuntimeConfig">
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                :disabled="runtimeSaving"
+                @click="saveRuntimeConfig"
+              >
                 {{ runtimeSaving ? '保存中...' : '保存并生效' }}
               </button>
-              <button type="button" class="btn btn-secondary btn-sm" :disabled="runtimeSaving" @click="resetRuntimeConfig">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                :disabled="runtimeSaving"
+                @click="resetRuntimeConfig"
+              >
                 回滚默认值
               </button>
             </div>
           </div>
         </div>
       </div>
-      <p v-if="health.last_error" class="mt-2 text-xs text-red-600 dark:text-red-400">最近写入错误：{{ health.last_error }}</p>
+      <p v-if="health.last_error" class="mt-2 text-xs text-red-600 dark:text-red-400"
+        >最近写入错误：{{ health.last_error }}</p
+      >
     </div>
 
     <div class="mb-4 grid grid-cols-1 gap-2 md:grid-cols-5">
@@ -469,7 +545,12 @@ onMounted(async () => {
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         组件
-        <input v-model="filters.component" type="text" class="input mt-1" placeholder="如 http.access" />
+        <input
+          v-model="filters.component"
+          type="text"
+          class="input mt-1"
+          placeholder="如 http.access"
+        />
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         {{ t('admin.ops.systemLogs.host') }}
@@ -477,7 +558,14 @@ onMounted(async () => {
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         {{ t('requests.id') }}
-        <input v-model="filters.request_id" type="text" class="input mt-1 font-mono" spellcheck="false" maxlength="255" @keyup.enter="applyFilters" />
+        <input
+          v-model="filters.request_id"
+          type="text"
+          class="input mt-1 font-mono"
+          spellcheck="false"
+          maxlength="255"
+          @keyup.enter="applyFilters"
+        />
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         user_id
@@ -508,22 +596,43 @@ onMounted(async () => {
     <div class="mb-3 flex flex-wrap gap-2">
       <button type="button" class="btn btn-primary btn-sm" @click="applyFilters">查询</button>
       <button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">重置</button>
-      <button type="button" class="btn btn-danger btn-sm" @click="cleanupCurrentFilter">按当前筛选清理</button>
-      <button type="button" class="btn btn-secondary btn-sm" @click="fetchHealth">刷新健康指标</button>
+      <button type="button" class="btn btn-danger btn-sm" @click="cleanupCurrentFilter"
+        >按当前筛选清理</button
+      >
+      <button type="button" class="btn btn-secondary btn-sm" @click="fetchHealth"
+        >刷新健康指标</button
+      >
     </div>
 
-    <div class="overflow-hidden rounded-surface border border-gray-200 dark:border-dark-700 dark:bg-dark-900">
-      <div v-if="loading" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</div>
-      <div v-else-if="!hasData" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.empty') }}</div>
+    <div
+      class="overflow-hidden rounded-surface border border-gray-200 dark:border-dark-700 dark:bg-dark-900"
+    >
+      <div v-if="loading" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">{{
+        t('common.loading')
+      }}</div>
+      <div
+        v-else-if="!hasData"
+        class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400"
+        >{{ t('admin.ops.systemLogs.empty') }}</div
+      >
       <div v-else-if="!isDesktopViewport" class="divide-y divide-gray-100 dark:divide-dark-800">
         <div v-for="row in logs" :key="row.id" class="space-y-1.5 p-3">
           <div class="flex items-center justify-between gap-2">
-            <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold" :class="levelBadgeClass(row.level)">
+            <span
+              class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold"
+              :class="levelBadgeClass(row.level)"
+            >
               {{ row.level }}
             </span>
-            <span class="text-xs text-gray-500 dark:text-gray-400">{{ formatTime(row.created_at) }}</span>
+            <span class="text-xs text-gray-500 dark:text-gray-400">{{
+              formatTime(row.created_at)
+            }}</span>
           </div>
-          <div v-if="row.host" class="truncate text-xs text-gray-500 dark:text-gray-400" :title="row.host">
+          <div
+            v-if="row.host"
+            class="truncate text-xs text-gray-500 dark:text-gray-400"
+            :title="row.host"
+          >
             {{ row.host }}
           </div>
           <div class="whitespace-normal break-all text-xs text-gray-700 dark:text-gray-300">
@@ -538,24 +647,42 @@ onMounted(async () => {
         <table class="min-w-full table-fixed divide-y divide-gray-200 dark:divide-dark-700">
           <thead class="bg-gray-50 dark:bg-dark-950/80">
             <tr>
-              <th class="w-[170px] px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-dark-300">时间</th>
-              <th class="w-[160px] px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-dark-300">{{ t('admin.ops.systemLogs.host') }}</th>
-              <th class="w-[80px] px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-dark-300">级别</th>
-              <th class="px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-dark-300">日志详细信息</th>
+              <th
+                class="w-[170px] px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-dark-300"
+                >时间</th
+              >
+              <th
+                class="w-[160px] px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-dark-300"
+                >{{ t('admin.ops.systemLogs.host') }}</th
+              >
+              <th
+                class="w-[80px] px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-dark-300"
+                >级别</th
+              >
+              <th class="px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-dark-300"
+                >日志详细信息</th
+              >
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-100 dark:divide-dark-800 dark:bg-dark-900">
             <tr v-for="row in logs" :key="row.id" class="align-top">
-              <td class="px-3 py-2 text-xs text-gray-700 dark:text-gray-300">{{ formatTime(row.created_at) }}</td>
+              <td class="px-3 py-2 text-xs text-gray-700 dark:text-gray-300">{{
+                formatTime(row.created_at)
+              }}</td>
               <td class="px-3 py-2 text-xs text-gray-700 dark:text-gray-300">
                 <span class="block truncate" :title="row.host || '-'">{{ row.host || '-' }}</span>
               </td>
               <td class="px-3 py-2 text-xs">
-                <span class="inline-flex rounded-full px-2 py-0.5 font-semibold" :class="levelBadgeClass(row.level)">
+                <span
+                  class="inline-flex rounded-full px-2 py-0.5 font-semibold"
+                  :class="levelBadgeClass(row.level)"
+                >
                   {{ row.level }}
                 </span>
               </td>
-              <td class="px-3 py-2 text-xs text-gray-700 dark:text-gray-300 whitespace-normal break-all">
+              <td
+                class="px-3 py-2 text-xs text-gray-700 dark:text-gray-300 whitespace-normal break-all"
+              >
                 <div v-if="row.request_id || row.client_request_id" class="mb-1">
                   <RequestIdLink :value="row.request_id || row.client_request_id" />
                 </div>

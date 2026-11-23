@@ -10,9 +10,9 @@ const TOP_RECT_VARIANTS: Variants = {
       duration: 0.9,
       ease: 'easeInOut',
       repeat: 0,
-      times: [0, 0.35, 0.65, 1]
-    }
-  }
+      times: [0, 0.35, 0.65, 1],
+    },
+  },
 }
 
 const BOTTOM_RECT_VARIANTS: Variants = {
@@ -23,9 +23,9 @@ const BOTTOM_RECT_VARIANTS: Variants = {
       duration: 0.9,
       ease: 'easeInOut',
       repeat: 0,
-      times: [0, 0.35, 0.65, 1]
-    }
-  }
+      times: [0, 0.35, 0.65, 1],
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -39,7 +39,7 @@ const icon: IconDefinition = {
         {
           animate: true,
           initial: 'normal',
-          variants: TOP_RECT_VARIANTS
+          variants: TOP_RECT_VARIANTS,
         },
         () => [
           node(
@@ -50,9 +50,9 @@ const icon: IconDefinition = {
               ry: '2',
               width: '20',
               x: '2',
-              y: '2'
+              y: '2',
             },
-            []
+            [],
           ),
           node(
             'line',
@@ -60,18 +60,18 @@ const icon: IconDefinition = {
               x1: '6',
               x2: '10',
               y1: '6',
-              y2: '6'
+              y2: '6',
             },
-            []
-          )
-        ]
+            [],
+          ),
+        ],
       ),
       node(
         'g',
         {
           animate: true,
           initial: 'normal',
-          variants: BOTTOM_RECT_VARIANTS
+          variants: BOTTOM_RECT_VARIANTS,
         },
         () => [
           node(
@@ -82,9 +82,9 @@ const icon: IconDefinition = {
               ry: '2',
               width: '20',
               x: '2',
-              y: '14'
+              y: '14',
             },
-            []
+            [],
           ),
           node(
             'line',
@@ -92,13 +92,13 @@ const icon: IconDefinition = {
               x1: '6',
               x2: '10',
               y1: '18',
-              y2: '18'
+              y2: '18',
             },
-            []
-          )
-        ]
-      )
-    ])
+            [],
+          ),
+        ],
+      ),
+    ]),
 }
 
 export default icon

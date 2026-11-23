@@ -5,7 +5,8 @@ const mocks = vi.hoisted(() => ({
   showGoogleOneTap: vi.fn(),
   cancelGoogleOneTap: vi.fn(),
   originSupported: true,
-  credentialCallback: undefined as undefined | ((response: { credential: string }) => Promise<void>),
+  credentialCallback: undefined as
+    undefined | ((response: { credential: string }) => Promise<void>),
   exchangeGoogleOneTap: vi.fn(),
   persistOAuthTokenContext: vi.fn(),
   resolveAffiliateCode: vi.fn(),
@@ -16,31 +17,34 @@ const mocks = vi.hoisted(() => ({
   showError: vi.fn(),
   push: vi.fn(),
   routeQuery: {} as Record<string, unknown>,
-  isAuthenticated: false
+  isAuthenticated: false,
 }))
 
 vi.mock('@/utils/googleIdentity', () => ({
-  showGoogleOneTap: (clientID: string, callback: (response: { credential: string }) => Promise<void>) => {
+  showGoogleOneTap: (
+    clientID: string,
+    callback: (response: { credential: string }) => Promise<void>,
+  ) => {
     mocks.credentialCallback = callback
     return mocks.showGoogleOneTap(clientID, callback)
   },
   cancelGoogleOneTap: (...args: unknown[]) => mocks.cancelGoogleOneTap(...args),
-  isGoogleOneTapOriginSupported: () => mocks.originSupported
+  isGoogleOneTapOriginSupported: () => mocks.originSupported,
 }))
 
 vi.mock('@/api/auth', () => ({
   exchangeGoogleOneTap: (...args: unknown[]) => mocks.exchangeGoogleOneTap(...args),
-  persistOAuthTokenContext: (...args: unknown[]) => mocks.persistOAuthTokenContext(...args)
+  persistOAuthTokenContext: (...args: unknown[]) => mocks.persistOAuthTokenContext(...args),
 }))
 
 vi.mock('@/utils/oauthAffiliate', () => ({
   resolveAffiliateCode: (...args: unknown[]) => mocks.resolveAffiliateCode(...args),
   storeOAuthAffiliateCode: (...args: unknown[]) => mocks.storeOAuthAffiliateCode(...args),
-  clearAllAffiliateCodes: (...args: unknown[]) => mocks.clearAllAffiliateCodes(...args)
+  clearAllAffiliateCodes: (...args: unknown[]) => mocks.clearAllAffiliateCodes(...args),
 }))
 
 vi.mock('@/utils/apiError', () => ({
-  extractI18nErrorMessage: () => 'auth.loginFailed'
+  extractI18nErrorMessage: () => 'auth.loginFailed',
 }))
 
 vi.mock('@/stores', () => ({
@@ -48,21 +52,21 @@ vi.mock('@/stores', () => ({
     get isAuthenticated() {
       return mocks.isAuthenticated
     },
-    setToken: (...args: unknown[]) => mocks.setToken(...args)
+    setToken: (...args: unknown[]) => mocks.setToken(...args),
   }),
   useAppStore: () => ({
     showSuccess: (...args: unknown[]) => mocks.showSuccess(...args),
-    showError: (...args: unknown[]) => mocks.showError(...args)
-  })
+    showError: (...args: unknown[]) => mocks.showError(...args),
+  }),
 }))
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: mocks.routeQuery }),
-  useRouter: () => ({ push: (...args: unknown[]) => mocks.push(...args) })
+  useRouter: () => ({ push: (...args: unknown[]) => mocks.push(...args) }),
 }))
 
 vi.mock('vue-i18n', () => ({
-  useI18n: () => ({ t: (key: string) => key })
+  useI18n: () => ({ t: (key: string) => key }),
 }))
 
 import GoogleOneTap from '@/components/auth/GoogleOneTap.vue'
@@ -71,8 +75,8 @@ function mountOneTap(enabled = true) {
   return mount(GoogleOneTap, {
     props: {
       enabled,
-      clientId: 'google-client'
-    }
+      clientId: 'google-client',
+    },
   })
 }
 
@@ -89,7 +93,7 @@ describe('GoogleOneTap', () => {
       mocks.setToken,
       mocks.showSuccess,
       mocks.showError,
-      mocks.push
+      mocks.push,
     ]) {
       mock.mockReset()
     }
@@ -110,7 +114,7 @@ describe('GoogleOneTap', () => {
       access_token: 'access-token',
       refresh_token: 'refresh-token',
       expires_in: 3600,
-      token_type: 'Bearer'
+      token_type: 'Bearer',
     }
     mocks.exchangeGoogleOneTap.mockResolvedValue(response)
 
@@ -125,7 +129,7 @@ describe('GoogleOneTap', () => {
       credential: 'google-credential',
       redirect: '/usage',
       aff_code: 'AFF123',
-      promo_code: 'PROMO123'
+      promo_code: 'PROMO123',
     })
     expect(mocks.persistOAuthTokenContext).toHaveBeenCalledWith(response)
     expect(mocks.setToken).toHaveBeenCalledWith('access-token')
@@ -136,7 +140,7 @@ describe('GoogleOneTap', () => {
   it('continues new users through the existing OAuth registration page', async () => {
     mocks.exchangeGoogleOneTap.mockResolvedValue({
       status: 'registration_required',
-      redirect: '/dashboard'
+      redirect: '/dashboard',
     })
 
     mountOneTap()

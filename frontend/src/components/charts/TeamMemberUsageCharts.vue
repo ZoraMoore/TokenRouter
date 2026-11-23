@@ -8,7 +8,10 @@
       <div v-else-if="lineData" class="h-48">
         <Line :data="lineData" :options="lineOptions" />
       </div>
-      <div v-else class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+      <div
+        v-else
+        class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
+      >
         {{ t('admin.dashboard.noDataAvailable') }}
       </div>
     </div>
@@ -21,7 +24,10 @@
       <div v-else-if="comparisonData" class="h-48">
         <Bar :data="comparisonData" :options="comparisonOptions" />
       </div>
-      <div v-else class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+      <div
+        v-else
+        class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
+      >
         {{ t('admin.dashboard.noDataAvailable') }}
       </div>
     </div>
@@ -44,7 +50,11 @@ import {
 import { Bar, Line } from 'vue-chartjs'
 import ChartSkeleton from '@/components/common/ChartSkeleton.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
-import { useChartTheme, CHART_TICK_FONT_SIZE, CHART_LEGEND_FONT_SIZE } from '@/composables/useChartTheme'
+import {
+  useChartTheme,
+  CHART_TICK_FONT_SIZE,
+  CHART_LEGEND_FONT_SIZE,
+} from '@/composables/useChartTheme'
 import { externalTooltipHandler, hideExternalTooltip } from '@/utils/chartExternalTooltip'
 import type { TeamUsageSummary } from '@/api/team'
 
@@ -68,12 +78,29 @@ const { formatBalanceAmount } = useBalanceDisplay()
 
 // 颜色按成员分配，刷新日期后使用同一颜色。
 // 成员配色是固定业务语义(跨图表按成员稳定取色),不入分布图色板。
-const palette = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#4d7c0f', '#475569', '#ea580c']
+const palette = [
+  '#2563eb',
+  '#059669',
+  '#d97706',
+  '#dc2626',
+  '#7c3aed',
+  '#0891b2',
+  '#db2777',
+  '#4d7c0f',
+  '#475569',
+  '#ea580c',
+]
 const { colors: themeColors } = useChartTheme()
 const textColor = computed(() => themeColors.value.text)
 const gridColor = computed(() => themeColors.value.grid)
-const labels = computed(() => Array.from(new Set(props.series.flatMap((item) => item.summary.daily.map((point) => point.date)))).sort())
-const seriesWithUsage = computed(() => props.series.filter((item) => item.summary.request_count > 0 || item.summary.actual_cost > 0))
+const labels = computed(() =>
+  Array.from(
+    new Set(props.series.flatMap((item) => item.summary.daily.map((point) => point.date))),
+  ).sort(),
+)
+const seriesWithUsage = computed(() =>
+  props.series.filter((item) => item.summary.request_count > 0 || item.summary.actual_cost > 0),
+)
 
 const lineData = computed(() => {
   if (labels.value.length === 0 || seriesWithUsage.value.length === 0) return null
@@ -98,17 +125,25 @@ const comparisonData = computed(() => {
   if (seriesWithUsage.value.length === 0) return null
   return {
     labels: seriesWithUsage.value.map((item) => item.label),
-    datasets: [{
-      data: seriesWithUsage.value.map((item) => item.summary.actual_cost),
-      backgroundColor: seriesWithUsage.value.map((_, index) => palette[index % palette.length]),
-      borderWidth: 0,
-    }],
+    datasets: [
+      {
+        data: seriesWithUsage.value.map((item) => item.summary.actual_cost),
+        backgroundColor: seriesWithUsage.value.map((_, index) => palette[index % palette.length]),
+        borderWidth: 0,
+      },
+    ],
   }
 })
 
 const legend = computed(() => ({
   position: 'top' as const,
-  labels: { color: textColor.value, usePointStyle: true, pointStyle: 'circle' as const, padding: 14, font: { size: CHART_LEGEND_FONT_SIZE } },
+  labels: {
+    color: textColor.value,
+    usePointStyle: true,
+    pointStyle: 'circle' as const,
+    padding: 14,
+    font: { size: CHART_LEGEND_FONT_SIZE },
+  },
 }))
 
 const lineOptions = computed(() => ({
@@ -120,12 +155,26 @@ const lineOptions = computed(() => ({
     tooltip: {
       enabled: false,
       external: externalTooltipHandler,
-      callbacks: { label: (context: any) => `${context.dataset.label}: ${formatBalanceAmount(Number(context.raw), { fractionDigits: 4 })}` }
+      callbacks: {
+        label: (context: any) =>
+          `${context.dataset.label}: ${formatBalanceAmount(Number(context.raw), { fractionDigits: 4 })}`,
+      },
     },
   },
   scales: {
-    x: { grid: { color: gridColor.value }, ticks: { color: textColor.value, font: { size: CHART_TICK_FONT_SIZE } } },
-    y: { beginAtZero: true, grid: { color: gridColor.value }, ticks: { color: textColor.value, callback: (value: string | number) => formatBalanceAmount(Number(value), { fractionDigits: 2 }) } },
+    x: {
+      grid: { color: gridColor.value },
+      ticks: { color: textColor.value, font: { size: CHART_TICK_FONT_SIZE } },
+    },
+    y: {
+      beginAtZero: true,
+      grid: { color: gridColor.value },
+      ticks: {
+        color: textColor.value,
+        callback: (value: string | number) =>
+          formatBalanceAmount(Number(value), { fractionDigits: 2 }),
+      },
+    },
   },
 }))
 
@@ -138,12 +187,26 @@ const comparisonOptions = computed(() => ({
     tooltip: {
       enabled: false,
       external: externalTooltipHandler,
-      callbacks: { label: (context: any) => `${context.label}: ${formatBalanceAmount(Number(context.raw), { fractionDigits: 4 })}` }
+      callbacks: {
+        label: (context: any) =>
+          `${context.label}: ${formatBalanceAmount(Number(context.raw), { fractionDigits: 4 })}`,
+      },
     },
   },
   scales: {
-    x: { beginAtZero: true, grid: { color: gridColor.value }, ticks: { color: textColor.value, callback: (value: string | number) => formatBalanceAmount(Number(value), { fractionDigits: 2 }) } },
-    y: { grid: { display: false }, ticks: { color: textColor.value, font: { size: CHART_TICK_FONT_SIZE } } },
+    x: {
+      beginAtZero: true,
+      grid: { color: gridColor.value },
+      ticks: {
+        color: textColor.value,
+        callback: (value: string | number) =>
+          formatBalanceAmount(Number(value), { fractionDigits: 2 }),
+      },
+    },
+    y: {
+      grid: { display: false },
+      ticks: { color: textColor.value, font: { size: CHART_TICK_FONT_SIZE } },
+    },
   },
 }))
 </script>

@@ -12,7 +12,7 @@ import type {
   LoginRequest,
   RegisterRequest,
   AuthResponse,
-  ActionCaptchaRequestProof
+  ActionCaptchaRequestProof,
 } from '@/types'
 
 const AUTH_TOKEN_KEY = 'auth_token'
@@ -57,9 +57,14 @@ function getPersistedPendingAuthSession(): PendingAuthSessionSummary | null {
       token_field: normalizePendingAuthTokenField(parsed?.token_field),
       provider,
       redirect: typeof parsed?.redirect === 'string' ? parsed.redirect : undefined,
-      adoption_required: typeof parsed?.adoption_required === 'boolean' ? parsed.adoption_required : undefined,
-      suggested_display_name: typeof parsed?.suggested_display_name === 'string' ? parsed.suggested_display_name : undefined,
-      suggested_avatar_url: typeof parsed?.suggested_avatar_url === 'string' ? parsed.suggested_avatar_url : undefined
+      adoption_required:
+        typeof parsed?.adoption_required === 'boolean' ? parsed.adoption_required : undefined,
+      suggested_display_name:
+        typeof parsed?.suggested_display_name === 'string'
+          ? parsed.suggested_display_name
+          : undefined,
+      suggested_avatar_url:
+        typeof parsed?.suggested_avatar_url === 'string' ? parsed.suggested_avatar_url : undefined,
     }
   } catch {
     localStorage.removeItem(PENDING_AUTH_SESSION_KEY)
@@ -452,7 +457,7 @@ export const useAuthStore = defineStore('auth', () => {
       const response = await authAPI.getCurrentUser()
       const userData = response.data
       user.value = userData
-    void syncUserLocale(userData)
+      void syncUserLocale(userData)
 
       // Update localStorage
       localStorage.setItem(AUTH_USER_KEY, JSON.stringify(userData))
@@ -519,6 +524,6 @@ export const useAuthStore = defineStore('auth', () => {
     checkAuth,
     refreshUser,
     setPendingAuthSession,
-    clearPendingAuthSession
+    clearPendingAuthSession,
   }
 })

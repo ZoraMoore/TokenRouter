@@ -8,9 +8,11 @@
     />
     <span
       class="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors"
-      :class="done
-        ? 'bg-primary-600 text-white'
-        : 'border border-gray-300 bg-white text-gray-600 dark:border-dark-500 dark:bg-dark-900 dark:text-gray-300'"
+      :class="
+        done
+          ? 'bg-primary-600 text-white'
+          : 'border border-gray-300 bg-white text-gray-600 dark:border-dark-500 dark:bg-dark-900 dark:text-gray-300'
+      "
     >
       <Icon v-if="done" name="check" size="xs" :stroke-width="2.5" :animate-on-hover="false" />
       <template v-else>{{ index }}</template>

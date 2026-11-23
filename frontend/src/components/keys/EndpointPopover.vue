@@ -18,7 +18,8 @@ const copiedEndpoint = ref<string | null>(null)
 let copiedResetTimer: number | undefined
 
 const allEndpoints = computed(() => {
-  const items: Array<{ name: string; endpoint: string; description: string; isDefault: boolean }> = []
+  const items: Array<{ name: string; endpoint: string; description: string; isDefault: boolean }> =
+    []
   if (props.apiBaseUrl) {
     items.push({
       name: t('keys.endpoints.title'),
@@ -76,7 +77,8 @@ onBeforeUnmount(() => {
       <span
         v-if="item.isDefault"
         class="rounded-compact bg-primary-50 px-1 py-px text-xs font-medium leading-tight text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"
-      >{{ t('keys.endpoints.default') }}</span>
+        >{{ t('keys.endpoints.default') }}</span
+      >
 
       <span class="text-gray-300 dark:text-dark-500">|</span>
 
@@ -97,7 +99,9 @@ onBeforeUnmount(() => {
             <span class="h-1.5 w-1.5 rounded-full bg-primary-500 dark:bg-primary-300"></span>
             {{ tooltipHint(item.endpoint) }}
           </p>
-          <div class="absolute left-1/2 top-full h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-primary-900/10 bg-white dark:border-dark-600 dark:bg-dark-900"></div>
+          <div
+            class="absolute left-1/2 top-full h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-primary-900/10 bg-white dark:border-dark-600 dark:bg-dark-900"
+          ></div>
         </div>
 
         <code
@@ -107,14 +111,17 @@ onBeforeUnmount(() => {
           @click="copy(item.endpoint)"
           @keydown.enter.prevent="copy(item.endpoint)"
           @keydown.space.prevent="copy(item.endpoint)"
-        >{{ item.endpoint }}</code>
+          >{{ item.endpoint }}</code
+        >
 
         <button
           type="button"
           class="rounded-compact p-0.5 transition-colors"
-          :class="copiedEndpoint === item.endpoint
-            ? 'text-emerald-500 dark:text-emerald-400'
-            : 'text-gray-400 hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400'"
+          :class="
+            copiedEndpoint === item.endpoint
+              ? 'text-emerald-500 dark:text-emerald-400'
+              : 'text-gray-400 hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400'
+          "
           :aria-label="tooltipHint(item.endpoint)"
           @click="copy(item.endpoint)"
         >

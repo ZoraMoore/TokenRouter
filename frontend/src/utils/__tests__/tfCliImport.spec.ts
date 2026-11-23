@@ -53,7 +53,9 @@ function deterministicCrypto(): Crypto {
     getRandomValues<T extends ArrayBufferView | null>(array: T): T {
       if (!array) return array
       const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength)
-      bytes.forEach((_, index) => { bytes[index] = index })
+      bytes.forEach((_, index) => {
+        bytes[index] = index
+      })
       return array
     },
     randomUUID: webcrypto.randomUUID.bind(webcrypto),
@@ -78,7 +80,9 @@ describe('tfCliImport session lifecycle', () => {
     setURL(`/keys?tab=active#tfcli=1.43110.${sessionSecret}`)
 
     expect(initializeTfCliImportSession()).toBe(true)
-    expect(window.location.pathname + window.location.search + window.location.hash).toBe('/keys?tab=active')
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe(
+      '/keys?tab=active',
+    )
     expect(storageSpy).not.toHaveBeenCalled()
   })
 
@@ -134,19 +138,25 @@ describe('tfCliImport localhost protocol', () => {
       const url = String(input)
       if (url.includes('/ping')) {
         expect(new URL(url).searchParams.get('challenge')).toBe(deterministicChallenge)
-        return new Response(JSON.stringify({
-          ok: true,
-          service: 'tf',
-          protocol: 1,
-          version: 'dev',
-          proof: deterministicPingProof,
-        }), { status: 200 })
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            service: 'tf',
+            protocol: 1,
+            version: 'dev',
+            proof: deterministicPingProof,
+          }),
+          { status: 200 },
+        )
       }
 
       expect(url).toBe('http://127.0.0.1:43110/import')
-      expect(init?.body).toBe('{"key":"sk-test","host":"https://tokenflux.dev","key_name":"laptop","version":1}')
-      expect((init?.headers as Record<string, string>)['X-TF-Session-Proof'])
-        .toBe(deterministicImportProof)
+      expect(init?.body).toBe(
+        '{"key":"sk-test","host":"https://tokenflux.dev","key_name":"laptop","version":1}',
+      )
+      expect((init?.headers as Record<string, string>)['X-TF-Session-Proof']).toBe(
+        deterministicImportProof,
+      )
       expect(init).toMatchObject({
         method: 'POST',
         mode: 'cors',
@@ -190,56 +200,75 @@ describe('tfCliImport localhost protocol', () => {
     vi.setSystemTime(new Date('2026-09-03T00:00:00Z'))
     setURL(`/keys#tfcli=1.43110.${sessionSecret}`)
     expect(initializeTfCliImportSession()).toBe(true)
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      ok: true,
-      service: 'tf',
-      protocol: 1,
-      proof: deterministicPingProof,
-    }), { status: 200 }))
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          service: 'tf',
+          protocol: 1,
+          proof: deterministicPingProof,
+        }),
+        { status: 200 },
+      ),
+    )
     vi.stubGlobal('fetch', fetchMock)
 
     const target = await findTfCli()
     expect(target).toEqual({ port: 43110, verified: true })
 
     await vi.advanceTimersByTimeAsync(10 * 60_000)
-    await expect(importKeyToTf(target!, {
-      key: 'sk-test',
-      host: 'https://tokenflux.dev',
-    })).resolves.toEqual({ ok: false, error: 'session_expired' })
+    await expect(
+      importKeyToTf(target!, {
+        key: 'sk-test',
+        host: 'https://tokenflux.dev',
+      }),
+    ).resolves.toEqual({ ok: false, error: 'session_expired' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('does not send the key when import proof signing fails', async () => {
     setURL(`/keys#tfcli=1.43110.${sessionSecret}`)
     expect(initializeTfCliImportSession()).toBe(true)
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      ok: true,
-      service: 'tf',
-      protocol: 1,
-      proof: deterministicPingProof,
-    }), { status: 200 }))
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          service: 'tf',
+          protocol: 1,
+          proof: deterministicPingProof,
+        }),
+        { status: 200 },
+      ),
+    )
     vi.stubGlobal('fetch', fetchMock)
 
     const target = await findTfCli()
     expect(target).toEqual({ port: 43110, verified: true })
     vi.spyOn(webcrypto.subtle, 'sign').mockRejectedValueOnce(new Error('Web Crypto unavailable'))
 
-    await expect(importKeyToTf(target!, {
-      key: 'sk-test',
-      host: 'https://tokenflux.dev',
-    })).resolves.toEqual({ ok: false, error: 'session_proof_unavailable' })
+    await expect(
+      importKeyToTf(target!, {
+        key: 'sk-test',
+        host: 'https://tokenflux.dev',
+      }),
+    ).resolves.toEqual({ ok: false, error: 'session_proof_unavailable' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('keeps a responding linked service usable but unverified when its proof is wrong', async () => {
     setURL(`/keys#tfcli=1.43110.${sessionSecret}`)
     expect(initializeTfCliImportSession()).toBe(true)
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      ok: true,
-      service: 'tf',
-      protocol: 1,
-      proof: 'wrong-proof',
-    }), { status: 200 }))
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          service: 'tf',
+          protocol: 1,
+          proof: 'wrong-proof',
+        }),
+        { status: 200 },
+      ),
+    )
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(findTfCli()).resolves.toEqual({ port: 43110, verified: false })
@@ -250,7 +279,9 @@ describe('tfCliImport localhost protocol', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url.endsWith(':43113/ping')) {
-        return new Response(JSON.stringify({ ok: true, service: 'tf', protocol: 1 }), { status: 200 })
+        return new Response(JSON.stringify({ ok: true, service: 'tf', protocol: 1 }), {
+          status: 200,
+        })
       }
       if (url.endsWith(':43113/import')) {
         expect((init?.headers as Record<string, string>)['X-TF-Session-Proof']).toBeUndefined()
@@ -263,18 +294,28 @@ describe('tfCliImport localhost protocol', () => {
     const target = await findTfCli()
 
     expect(target).toEqual({ port: 43113, verified: false })
-    await expect(importKeyToTf(target!, {
-      key: 'sk-test',
-      host: 'https://tokenflux.dev',
-    })).resolves.toEqual({ ok: false, status: 409, error: 'rejected' })
+    await expect(
+      importKeyToTf(target!, {
+        key: 'sk-test',
+        host: 'https://tokenflux.dev',
+      }),
+    ).resolves.toEqual({ ok: false, status: 409, error: 'rejected' })
   })
 
   it('rejects services that do not identify as tf protocol v1', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      ok: true,
-      service: 'other',
-      protocol: 1,
-    }), { status: 200 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            service: 'other',
+            protocol: 1,
+          }),
+          { status: 200 },
+        ),
+      ),
+    )
 
     await expect(findTfCli(undefined, 1_000)).resolves.toBeNull()
   })

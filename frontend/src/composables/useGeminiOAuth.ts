@@ -39,7 +39,7 @@ export function useGeminiOAuth() {
     proxyId: number | null | undefined,
     projectId?: string | null,
     oauthType?: string,
-    tierId?: string
+    tierId?: string,
   ): Promise<boolean> => {
     loading.value = true
     authUrl.value = ''
@@ -62,7 +62,8 @@ export function useGeminiOAuth() {
       state.value = response.state
       return true
     } catch (err: any) {
-      error.value = err.response?.data?.detail || t('admin.providers.oauth.gemini.failedToGenerateUrl')
+      error.value =
+        err.response?.data?.detail || t('admin.providers.oauth.gemini.failedToGenerateUrl')
       appStore.showError(error.value)
       return false
     } finally {
@@ -91,7 +92,7 @@ export function useGeminiOAuth() {
       const payload: Record<string, unknown> = {
         session_id: params.sessionId,
         state: params.state,
-        code
+        code,
       }
       if (params.proxyId) payload.proxy_id = params.proxyId
       if (params.oauthType) payload.oauth_type = params.oauthType
@@ -131,7 +132,7 @@ export function useGeminiOAuth() {
       scope: tokenInfo.scope,
       project_id: tokenInfo.project_id,
       oauth_type: tokenInfo.oauth_type,
-      tier_id: tokenInfo.tier_id
+      tier_id: tokenInfo.tier_id,
     }
   }
 
@@ -160,6 +161,6 @@ export function useGeminiOAuth() {
     exchangeAuthCode,
     buildCredentials,
     buildExtraInfo,
-    getCapabilities
+    getCapabilities,
   }
 }

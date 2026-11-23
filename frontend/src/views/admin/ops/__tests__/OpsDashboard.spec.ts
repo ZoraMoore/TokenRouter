@@ -131,14 +131,16 @@ describe('OpsDashboard latency bucket refresh', () => {
     })
     mocks.getThroughputTrend.mockResolvedValue({ points: [] })
     mocks.getErrorDistribution.mockResolvedValue({ total: 0, items: [] })
-    mocks.getLatencyHistogram.mockImplementation(async (params: { bucket_boundaries_ms?: number[] }) => ({
-      start_time: '',
-      end_time: '',
-      platform: '',
-      bucket_boundaries_ms: params.bucket_boundaries_ms ?? [100, 200, 500, 1000, 2000],
-      total_requests: 0,
-      buckets: [],
-    }))
+    mocks.getLatencyHistogram.mockImplementation(
+      async (params: { bucket_boundaries_ms?: number[] }) => ({
+        start_time: '',
+        end_time: '',
+        platform: '',
+        bucket_boundaries_ms: params.bucket_boundaries_ms ?? [100, 200, 500, 1000, 2000],
+        total_requests: 0,
+        buckets: [],
+      }),
+    )
     mocks.routerReplace.mockResolvedValue(undefined)
   })
 
@@ -197,8 +199,11 @@ describe('OpsDashboard latency bucket refresh', () => {
     expect(details.attributes('custom-start-time')).toBe('2026-08-25T00:00:00Z')
     expect(details.attributes('custom-end-time')).toBe('2026-08-28T00:00:00Z')
     expect(mocks.getDashboardSnapshotV2).toHaveBeenLastCalledWith(
-      expect.objectContaining({ start_time: '2026-08-25T00:00:00Z', end_time: '2026-08-28T00:00:00Z' }),
-      expect.any(Object)
+      expect.objectContaining({
+        start_time: '2026-08-25T00:00:00Z',
+        end_time: '2026-08-28T00:00:00Z',
+      }),
+      expect.any(Object),
     )
     const calls = mocks.getDashboardSnapshotV2.mock.calls.length
     header.vm.$emit('update:customTimeRange', '2026-08-26T00:00:00Z', '2026-08-27T00:00:00Z')
@@ -206,8 +211,11 @@ describe('OpsDashboard latency bucket refresh', () => {
     await flushPromises()
     expect(mocks.getDashboardSnapshotV2).toHaveBeenCalledTimes(calls + 1)
     expect(mocks.getDashboardSnapshotV2).toHaveBeenLastCalledWith(
-      expect.objectContaining({ start_time: '2026-08-26T00:00:00Z', end_time: '2026-08-27T00:00:00Z' }),
-      expect.any(Object)
+      expect.objectContaining({
+        start_time: '2026-08-26T00:00:00Z',
+        end_time: '2026-08-27T00:00:00Z',
+      }),
+      expect.any(Object),
     )
     expect(details.attributes('custom-start-time')).toBe('2026-08-26T00:00:00Z')
     wrapper.unmount()

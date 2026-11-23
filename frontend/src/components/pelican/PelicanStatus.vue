@@ -1,5 +1,8 @@
 <template>
-  <span class="badge whitespace-nowrap" :class="probe && status === 'suspected' ? 'badge-warning' : colors[status]">
+  <span
+    class="badge whitespace-nowrap"
+    :class="probe && status === 'suspected' ? 'badge-warning' : colors[status]"
+  >
     {{ t(probe ? `pelicanTests.probe.status.${status}` : `pelicanTests.status.${status}`) }}
   </span>
 </template>

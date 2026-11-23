@@ -22,7 +22,7 @@ export const CHART_PALETTE = [
   '#6366f1',
   '#84cc16',
   '#06b6d4',
-  '#a855f7'
+  '#a855f7',
 ] as const
 
 /** 分布图 “Others” 聚合切片的固定灰。 */
@@ -34,7 +34,7 @@ export const CHART_SERIES_COLORS = {
   output: '#10b981',
   cacheCreation: '#f59e0b',
   cacheRead: '#06b6d4',
-  cacheHitRate: '#8b5cf6'
+  cacheHitRate: '#8b5cf6',
 } as const
 
 /** 坐标刻度字号(全站图表统一)。 */
@@ -51,7 +51,7 @@ export function useChartTheme() {
   const colors = computed(() =>
     isDark.value
       ? { text: '#DEE0E2', muted: '#A1A1AA', grid: '#27272A' }
-      : { text: '#3F3F46', muted: '#71717A', grid: '#E4E4E7' }
+      : { text: '#3F3F46', muted: '#71717A', grid: '#E4E4E7' },
   )
 
   /**

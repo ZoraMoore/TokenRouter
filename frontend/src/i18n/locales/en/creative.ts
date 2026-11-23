@@ -7,7 +7,8 @@ export default {
       // Edit / inpaint prerequisite hint (also shown as the form error when generating without a selection)
       selectImageHint: 'Select an image on the canvas before generating.',
       // Inpaint hint: select an image and paint the area to redraw with the brush
-      maskHint: 'Select an image on the canvas first, then paint the area to redraw with the brush.',
+      maskHint:
+        'Select an image on the canvas first, then paint the area to redraw with the brush.',
       imageSize: 'Image size',
       aspectRatio: 'Aspect ratio',
       quality: 'Quality',
@@ -17,8 +18,10 @@ export default {
       uploadSource: 'Upload image',
       promptPlaceholder: 'Describe the image you want to create...',
       // 模型目录为空时的空态提示：区分功能被管理员关闭与分组未配置图片生成。
-      studioDisabled: 'Creative Studio is disabled. Please contact your administrator to enable it.',
-      noModelsAvailable: 'No image generation models are available. Please ask your administrator to configure a group with image generation enabled.',
+      studioDisabled:
+        'Creative Studio is disabled. Please contact your administrator to enable it.',
+      noModelsAvailable:
+        'No image generation models are available. Please ask your administrator to configure a group with image generation enabled.',
     },
     composer: {
       send: 'Send',
@@ -36,15 +39,18 @@ export default {
       examples: {
         poster: {
           label: 'Retro travel poster',
-          prompt: 'A 1970s retro travel poster of a seaside town at sunset, warm orange tones, grainy paper texture, large sans-serif title',
+          prompt:
+            'A 1970s retro travel poster of a seaside town at sunset, warm orange tones, grainy paper texture, large sans-serif title',
         },
         product: {
           label: 'Product shot',
-          prompt: 'Studio product shot of a frosted glass perfume bottle on a light gray background, soft side lighting, subtle reflections, simple composition',
+          prompt:
+            'Studio product shot of a frosted glass perfume bottle on a light gray background, soft side lighting, subtle reflections, simple composition',
         },
         illustration: {
           label: 'Flat illustration',
-          prompt: 'An orange cat reading a book by the window, flat illustration style, muted colors, indoor plants, afternoon sunlight',
+          prompt:
+            'An orange cat reading a book by the window, flat illustration style, muted colors, indoor plants, afternoon sunlight',
         },
       },
     },
@@ -110,7 +116,7 @@ export default {
       missing: 'Missing',
     },
     history: {
-      noOutputs: "No output images",
+      noOutputs: 'No output images',
       title: 'History',
       elapsed: 'Elapsed {time}',
       toggle: 'Toggle run history',
@@ -162,11 +168,13 @@ export default {
       promptTooLong: 'Prompt exceeds the server limit.',
       assetTooLarge: 'The image exceeds the server size or format limit.',
       sourceRequired: 'Edit and inpaint operations require at least one source image.',
-      maskRequired: 'Inpaint requires a mask. Select an image and paint the area with the brush first.',
+      maskRequired:
+        'Inpaint requires a mask. Select an image and paint the area with the brush first.',
       referenceLimit: 'This model supports at most {max} reference images.',
       submitFailed: 'Failed to submit the creative run. Please retry.',
       historyFailed: 'Failed to load run history. Check this browser storage permission and retry.',
-      workspaceUnavailable: 'This browser workspace is unavailable. Allow local storage for this site and retry.',
+      workspaceUnavailable:
+        'This browser workspace is unavailable. Allow local storage for this site and retry.',
       clearFailed: 'Failed to clear local data.',
       loadImageFailed: 'Failed to load the image.',
       quotaExceeded: 'Local storage is full. Please download your assets before continuing.',

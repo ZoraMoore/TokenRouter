@@ -14,9 +14,15 @@ import type { AdminGroup } from '@/types'
 
 const { groups, providers, showError } = vi.hoisted(() => ({
   groups: {
-    listTable: vi.fn(), getOptions: vi.fn(), getById: vi.fn(), getModelsListCandidates: vi.fn(),
-    getUsageSummary: vi.fn(), getCapacitySummary: vi.fn(), getLiveCapability: vi.fn(),
-    create: vi.fn(), update: vi.fn(),
+    listTable: vi.fn(),
+    getOptions: vi.fn(),
+    getById: vi.fn(),
+    getModelsListCandidates: vi.fn(),
+    getUsageSummary: vi.fn(),
+    getCapacitySummary: vi.fn(),
+    getLiveCapability: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
   },
   providers: { list: vi.fn(), getById: vi.fn() },
   showError: vi.fn(),
@@ -27,7 +33,7 @@ vi.mock('@/stores/onboarding', () => ({
   useOnboardingStore: () => ({ isCurrentStep: vi.fn(() => false), nextStep: vi.fn() }),
 }))
 vi.mock('vue-i18n', async () => ({
-  ...await vi.importActual('vue-i18n'),
+  ...(await vi.importActual('vue-i18n')),
   useI18n: () => ({ t: (key: string) => key }),
 }))
 
@@ -35,38 +41,68 @@ const Dialog = defineComponent({
   props: ['show'],
   template: '<div v-if="show"><slot /><slot name="footer" /></div>',
 })
-const Page = defineComponent({ template: '<div><slot name="filters" /><slot name="table" /></div>' })
+const Page = defineComponent({
+  template: '<div><slot name="filters" /><slot name="table" /></div>',
+})
 const Layout = defineComponent({ template: '<div><slot /></div>' })
-const Table = defineComponent({ props: ['data'], template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div></div>' })
+const Table = defineComponent({
+  props: ['data'],
+  template:
+    '<div><div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div></div>',
+})
 const wrappers: VueWrapper[] = []
 
 function group(): AdminGroup {
   // 只提供界面依赖的存量字段，其他配置由编辑初始化逻辑使用默认值。
   return {
-    id: 42, name: 'Existing', rate_multiplier: 1, status: 'active',
-    scheduler_type: 'basic', is_exclusive: false, model_routing: null,
+    id: 42,
+    name: 'Existing',
+    rate_multiplier: 1,
+    status: 'active',
+    scheduler_type: 'basic',
+    is_exclusive: false,
+    model_routing: null,
     supported_model_scopes: ['claude', 'gemini_text', 'gemini_image'],
   } as AdminGroup
 }
 
-async function open(mode: 'create' | 'edit', _providerType: string, overrides: Partial<AdminGroup> = {}) {
+async function open(
+  mode: 'create' | 'edit',
+  _providerType: string,
+  overrides: Partial<AdminGroup> = {},
+) {
   groups.listTable.mockResolvedValue({ items: [group()], total: 1, pages: 1 })
   groups.getById.mockResolvedValue({ ...group(), ...overrides })
   const wrapper = mount(GroupsView, {
     attachTo: document.body,
-    global: { plugins: [createPinia()], stubs: {
-      AppLayout: Layout, TablePageLayout: Page, BaseDialog: Dialog, DataTable: Table,
-      Select: true, Icon: true, PlatformIcon: true, ProviderIcon: true,
-      Pagination: true, ConfirmDialog: true, EmptyState: true, GroupCapacityBadge: true,
-      GroupRateMultipliersModal: true, GroupRPMOverridesModal: true,
-      GroupAdvancedSchedulerOverridesModal: true, VueDraggable: true,
-    } },
+    global: {
+      plugins: [createPinia()],
+      stubs: {
+        AppLayout: Layout,
+        TablePageLayout: Page,
+        BaseDialog: Dialog,
+        DataTable: Table,
+        Select: true,
+        Icon: true,
+        PlatformIcon: true,
+        ProviderIcon: true,
+        Pagination: true,
+        ConfirmDialog: true,
+        EmptyState: true,
+        GroupCapacityBadge: true,
+        GroupRateMultipliersModal: true,
+        GroupRPMOverridesModal: true,
+        GroupAdvancedSchedulerOverridesModal: true,
+        VueDraggable: true,
+      },
+    },
   })
   wrappers.push(wrapper)
   await flushPromises()
-  const button = mode === 'create'
-    ? wrapper.get('[data-tour="groups-create-btn"]')
-    : wrapper.findAll('button').find(button => button.text() === 'common.edit')!
+  const button =
+    mode === 'create'
+      ? wrapper.get('[data-tour="groups-create-btn"]')
+      : wrapper.findAll('button').find((button) => button.text() === 'common.edit')!
   await button.trigger('click')
   await flushPromises()
   if (mode === 'create') {
@@ -94,37 +130,55 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
-  wrappers.splice(0).forEach(wrapper => wrapper.unmount())
+  wrappers.splice(0).forEach((wrapper) => wrapper.unmount())
   document.body.innerHTML = ''
 })
 
 it('编辑历史停用策略后保存即应用，打开表单时不提前更新服务端', async () => {
   const policy = {
-    ...defaultRoutingPolicy(), enabled: false,
-    model_mapping: { alias: 'gpt-test' }, features: '历史文字',
+    ...defaultRoutingPolicy(),
+    enabled: false,
+    model_mapping: { alias: 'gpt-test' },
+    features: '历史文字',
   }
   const wrapper = await open('edit', 'openai', { routing_policy: policy })
   await tab(wrapper, 'models')
-  expect(wrapper.get('input[aria-label="admin.groups.routingPolicy.source"]').isVisible()).toBe(true)
+  expect(wrapper.get('input[aria-label="admin.groups.routingPolicy.source"]').isVisible()).toBe(
+    true,
+  )
   expect(wrapper.text()).not.toContain('admin.groups.routingPolicy.enabled')
   expect(groups.update).not.toHaveBeenCalled()
   expect(policy.enabled).toBe(false)
   await wrapper.get('#edit-group-form').trigger('submit')
   await flushPromises()
   expect(groups.update.mock.calls[0]?.[1].routing_policy).toMatchObject({
-    enabled: true, model_mapping: policy.model_mapping, features: '历史文字',
+    enabled: true,
+    model_mapping: policy.model_mapping,
+    features: '历史文字',
   })
 })
 
-describe.each(['create', 'edit'] as const)('GroupsView %s tabs', mode => {
+describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
   it('创建与编辑均按五类职责排列页签', async () => {
     const wrapper = await open(mode, 'mixed')
-    const keys = wrapper.findAll('[data-settings-tab-button]').map(button => button.attributes('data-settings-tab-button'))
+    const keys = wrapper
+      .findAll('[data-settings-tab-button]')
+      .map((button) => button.attributes('data-settings-tab-button'))
     expect(wrapper.find('[data-settings-tab-button="pricing"]').exists()).toBe(false)
     expect(keys).toEqual(['general', 'models', 'scheduling', 'protocol', 'request'])
     expect(wrapper.get('[data-settings-tab="general"]').isVisible()).toBe(true)
-    expect(wrapper.get('[data-tour="group-form-multiplier"]').element.closest('[data-settings-tab]')?.getAttribute('data-settings-tab')).toBe('general')
-    expect(wrapper.getComponent(GroupClientProtocolSelector).element.closest('[data-settings-tab]')?.getAttribute('data-settings-tab')).toBe('protocol')
+    expect(
+      wrapper
+        .get('[data-tour="group-form-multiplier"]')
+        .element.closest('[data-settings-tab]')
+        ?.getAttribute('data-settings-tab'),
+    ).toBe('general')
+    expect(
+      wrapper
+        .getComponent(GroupClientProtocolSelector)
+        .element.closest('[data-settings-tab]')
+        ?.getAttribute('data-settings-tab'),
+    ).toBe('protocol')
     expect(wrapper.find('[data-group-field="reasoning"]').exists()).toBe(true)
     expect(wrapper.find('[data-group-field="image-capabilities"]').exists()).toBe(false)
   })
@@ -132,23 +186,40 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', mode => {
   it('模型、调度和兼容设置各自只有一个入口', async () => {
     const wrapper = await open(mode, 'mixed')
     const positions = {
-      restrict_models: 'models', model_routing_enabled: 'models', enabled: 'models',
-      require_oauth_only: 'scheduling', require_privacy_set: 'scheduling',
-      session_isolation_enabled: 'scheduling', availability_probe_enabled: 'scheduling',
-      claude_code_only: 'protocol', openai_fast_policy: 'request',
-      web_search_emulation: 'request', bedrock_cc_compat: 'request',
+      restrict_models: 'models',
+      model_routing_enabled: 'models',
+      enabled: 'models',
+      require_oauth_only: 'scheduling',
+      require_privacy_set: 'scheduling',
+      session_isolation_enabled: 'scheduling',
+      availability_probe_enabled: 'scheduling',
+      claude_code_only: 'protocol',
+      openai_fast_policy: 'request',
+      web_search_emulation: 'request',
+      bedrock_cc_compat: 'request',
     }
     for (const [field, page] of Object.entries(positions)) {
       const matches = wrapper.findAll(`[data-setting="${field}"]`)
       expect(matches).toHaveLength(1)
-      expect(matches[0].element.closest('[data-settings-tab]')?.getAttribute('data-settings-tab')).toBe(page)
+      expect(
+        matches[0].element.closest('[data-settings-tab]')?.getAttribute('data-settings-tab'),
+      ).toBe(page)
     }
   })
 
   it('多个未完成映射跨页修改兼容功能后仍保留，校验会返回模型页', async () => {
-    const wrapper = await open(mode, 'mixed', { routing_policy: { ...defaultRoutingPolicy(), features: '历史说明', features_config: { untouched: { openai: false } } } })
+    const wrapper = await open(mode, 'mixed', {
+      routing_policy: {
+        ...defaultRoutingPolicy(),
+        features: '历史说明',
+        features_config: { untouched: { openai: false } },
+      },
+    })
     await tab(wrapper, 'models')
-    const add = wrapper.get('[data-group-field="routing-policy"]').findAll('button').find(button => button.text() === 'admin.groups.routingPolicy.addMapping')!
+    const add = wrapper
+      .get('[data-group-field="routing-policy"]')
+      .findAll('button')
+      .find((button) => button.text() === 'admin.groups.routingPolicy.addMapping')!
     await add.trigger('click')
     await add.trigger('click')
     const targets = wrapper.findAll('input[aria-label="admin.groups.routingPolicy.target"]')
@@ -157,7 +228,11 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', mode => {
     await tab(wrapper, 'request')
     await wrapper.get('[data-setting="web_search_emulation"]').trigger('click')
     await tab(wrapper, 'models')
-    expect(wrapper.findAll('input[aria-label="admin.groups.routingPolicy.target"]').map(input => (input.element as HTMLInputElement).value)).toEqual(['first-target', 'second-target'])
+    expect(
+      wrapper
+        .findAll('input[aria-label="admin.groups.routingPolicy.target"]')
+        .map((input) => (input.element as HTMLInputElement).value),
+    ).toEqual(['first-target', 'second-target'])
     await tab(wrapper, 'general')
     await wrapper.get(`#${mode}-group-form`).trigger('submit')
     await flushPromises()
@@ -168,8 +243,12 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', mode => {
     await sources[1].setValue('second-alias')
     await wrapper.get(`#${mode}-group-form`).trigger('submit')
     await flushPromises()
-    const payload = mode === 'create' ? groups.create.mock.calls[0][0] : groups.update.mock.calls[0][1]
-    expect(payload.routing_policy.model_mapping).toEqual({ 'first-alias': 'first-target', 'second-alias': 'second-target' })
+    const payload =
+      mode === 'create' ? groups.create.mock.calls[0][0] : groups.update.mock.calls[0][1]
+    expect(payload.routing_policy.model_mapping).toEqual({
+      'first-alias': 'first-target',
+      'second-alias': 'second-target',
+    })
     expect(payload.routing_policy.features_config.web_search_emulation).toEqual({ anthropic: true })
     if (mode === 'edit') {
       expect(payload.routing_policy.features).toBe('历史说明')
@@ -180,15 +259,23 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', mode => {
   it('高级调度参数先回写主草稿，再随整份表单保存', async () => {
     const wrapper = await open(mode, 'mixed')
     await tab(wrapper, 'scheduling')
-    wrapper.findAllComponents(Select).find(select => select.attributes('id') === `${mode}-group-scheduler`)!.vm.$emit('update:modelValue', 'advanced')
+    wrapper
+      .findAllComponents(Select)
+      .find((select) => select.attributes('id') === `${mode}-group-scheduler`)!
+      .vm.$emit('update:modelValue', 'advanced')
     await flushPromises()
     const settings = wrapper.getComponent(GroupSettingsForm)
     settings.vm.$emit('configureScheduler')
     await flushPromises()
-    wrapper.getComponent(GroupAdvancedSchedulerOverridesModal).vm.$emit('save', { lb_top_k: 7, sticky_weighted_enabled: false })
+    wrapper
+      .getComponent(GroupAdvancedSchedulerOverridesModal)
+      .vm.$emit('save', { lb_top_k: 7, sticky_weighted_enabled: false })
     await flushPromises()
     expect(groups[mode === 'create' ? 'create' : 'update']).not.toHaveBeenCalled()
-    expect(settings.props('modelValue').advanced_scheduler_overrides).toEqual({ lb_top_k: 7, sticky_weighted_enabled: false })
+    expect(settings.props('modelValue').advanced_scheduler_overrides).toEqual({
+      lb_top_k: 7,
+      sticky_weighted_enabled: false,
+    })
     await tab(wrapper, 'models')
     await wrapper.get('[data-setting="model_routing_enabled"]').trigger('click')
     wrapper.getComponent(GroupModelRoutingFields).vm.$emit('add')
@@ -199,12 +286,19 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', mode => {
     routing.vm.$emit('selectProvider', rule, { id: 19, name: 'Selected provider' })
     await tab(wrapper, 'general')
     await tab(wrapper, 'models')
-    expect(wrapper.getComponent(GroupModelRoutingFields).props('rules')[0]).toEqual({ pattern: 'gpt-*', providers: [{ id: 19, name: 'Selected provider' }] })
+    expect(wrapper.getComponent(GroupModelRoutingFields).props('rules')[0]).toEqual({
+      pattern: 'gpt-*',
+      providers: [{ id: 19, name: 'Selected provider' }],
+    })
     await wrapper.get(`#${mode}-group-form`).trigger('submit')
     await flushPromises()
-    const payload = mode === 'create' ? groups.create.mock.calls[0][0] : groups.update.mock.calls[0][1]
+    const payload =
+      mode === 'create' ? groups.create.mock.calls[0][0] : groups.update.mock.calls[0][1]
     expect(payload.scheduler_type).toBe('advanced')
-    expect(payload.advanced_scheduler_overrides).toEqual({ lb_top_k: 7, sticky_weighted_enabled: false })
+    expect(payload.advanced_scheduler_overrides).toEqual({
+      lb_top_k: 7,
+      sticky_weighted_enabled: false,
+    })
     expect(payload.model_routing).toEqual({ 'gpt-*': [19] })
   })
 
@@ -218,7 +312,11 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', mode => {
     await flushPromises()
     const [removed, retained] = routing.props('rules')
     let resolveOld!: (value: { items: { id: number; name: string }[] }) => void
-    providers.list.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+    providers.list.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOld = resolve
+      }),
+    )
     providers.list.mockResolvedValueOnce({ items: [{ id: 24, name: 'Current result' }] })
     vi.useFakeTimers()
     routing.vm.$emit('search', removed, 'old')
@@ -231,7 +329,9 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', mode => {
     await flushPromises()
     const retainedKey = routing.props('getKey')(retained)
     expect(routing.props('search').results[removedKey]).toBeUndefined()
-    expect(routing.props('search').results[retainedKey]).toEqual([{ id: 24, name: 'Current result' }])
+    expect(routing.props('search').results[retainedKey]).toEqual([
+      { id: 24, name: 'Current result' },
+    ])
     routing.vm.$emit('selectProvider', retained, { id: 24, name: 'Current result' })
     await tab(wrapper, 'general')
     await tab(wrapper, 'models')
@@ -246,22 +346,38 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', mode => {
     await tab(wrapper, 'request')
     const force = wrapper.get(`[data-testid="${mode}-openai-fast"]`).getComponent(Select)
     expect(force.props('modelValue')).toBe('follow_request')
-    expect(force.props('options').map((option: { value: string }) => option.value)).toEqual(['follow_request', 'force_priority', 'force_ultrafast', 'force_off'])
+    expect(force.props('options').map((option: { value: string }) => option.value)).toEqual([
+      'follow_request',
+      'force_priority',
+      'force_ultrafast',
+      'force_off',
+    ])
     force.vm.$emit('update:modelValue', 'force_ultrafast')
     await flushPromises()
     await tab(wrapper, 'protocol')
-    wrapper.getComponent(GroupClientProtocolSelector).vm.$emit('update:modelValue', ['anthropic_messages'])
+    wrapper
+      .getComponent(GroupClientProtocolSelector)
+      .vm.$emit('update:modelValue', ['anthropic_messages'])
     await flushPromises()
     expect(wrapper.text()).not.toContain('admin.groups.openaiMessages.exactMappingTitle')
     await tab(wrapper, 'models')
-    await wrapper.get('[data-settings-tab="models"]').findAll('button').find(button => button.text() === 'admin.groups.routingPolicy.addMapping')!.trigger('click')
-    await wrapper.get('input[aria-label="admin.groups.routingPolicy.source"]').setValue('claude-sonnet-4-6')
+    await wrapper
+      .get('[data-settings-tab="models"]')
+      .findAll('button')
+      .find((button) => button.text() === 'admin.groups.routingPolicy.addMapping')!
+      .trigger('click')
+    await wrapper
+      .get('input[aria-label="admin.groups.routingPolicy.source"]')
+      .setValue('claude-sonnet-4-6')
     await wrapper.get('input[aria-label="admin.groups.routingPolicy.target"]').setValue('gpt-test')
     await tab(wrapper, 'models')
-    expect((wrapper.get('[data-tour="group-form-multiplier"]').element as HTMLInputElement).value).toBe('1.5')
+    expect(
+      (wrapper.get('[data-tour="group-form-multiplier"]').element as HTMLInputElement).value,
+    ).toBe('1.5')
     await wrapper.get(`#${mode}-group-form`).trigger('submit')
     await flushPromises()
-    const payload = mode === 'create' ? groups.create.mock.calls[0]?.[0] : groups.update.mock.calls[0]?.[1]
+    const payload =
+      mode === 'create' ? groups.create.mock.calls[0]?.[0] : groups.update.mock.calls[0]?.[1]
     expect(payload.routing_policy.model_mapping).toEqual({ 'claude-sonnet-4-6': 'gpt-test' })
     expect(payload.messages_dispatch_model_config).toBeUndefined()
     expect(wrapper.find(`#${mode}-group-form`).exists()).toBe(false)
@@ -301,7 +417,9 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', mode => {
     await flushPromises()
     expect(wrapper.get('[data-settings-tab="scheduling"]').isVisible()).toBe(true)
     expect(showError).toHaveBeenLastCalledWith('admin.groups.availabilityProbe.modelRequired')
-    wrapper.findAllComponents(Select).find(select => select.attributes('data-group-field') === 'probe-model')!
+    wrapper
+      .findAllComponents(Select)
+      .find((select) => select.attributes('data-group-field') === 'probe-model')!
       .vm.$emit('update:modelValue', 'gpt-test')
     await wrapper.get('[data-group-field="probe-prompt"]').setValue('   ')
     await tab(wrapper, 'protocol')
@@ -328,7 +446,8 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', mode => {
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
     await wrapper.get(`#${mode}-group-form`).trigger('submit')
     await flushPromises()
-    const payload = mode === 'create' ? groups.create.mock.calls[0]?.[0] : groups.update.mock.calls[0]?.[1]
+    const payload =
+      mode === 'create' ? groups.create.mock.calls[0]?.[0] : groups.update.mock.calls[0]?.[1]
     expect(payload).not.toHaveProperty('supported_model_scopes')
     expect(payload).not.toHaveProperty('mcp_xml_inject')
     expect(payload.models_list_config).toMatchObject({ enabled: true, models: [] })
@@ -355,38 +474,59 @@ it('首次加载目录后初始化创建默认值，清空后提交不恢复默�
     expect(selector.props('modelValue')).toEqual([])
     await wrapper.get('#create-group-form').trigger('submit')
     await flushPromises()
-    expect(groups.create.mock.calls[0]?.[0]).toMatchObject({ allowed_protocols: [], protocol_fallbacks: {} })
+    expect(groups.create.mock.calls[0]?.[0]).toMatchObject({
+      allowed_protocols: [],
+      protocol_fallbacks: {},
+    })
     await wrapper.get('[data-tour="groups-create-btn"]').trigger('click')
     await flushPromises()
-    expect(wrapper.getComponent(GroupClientProtocolSelector).props('modelValue')).toEqual(defaults.defaults)
-    expect(wrapper.getComponent(GroupClientProtocolSelector).props('fallbacks')).toEqual(defaults.default_fallbacks)
-  } finally { request.mockRestore() }
+    expect(wrapper.getComponent(GroupClientProtocolSelector).props('modelValue')).toEqual(
+      defaults.defaults,
+    )
+    expect(wrapper.getComponent(GroupClientProtocolSelector).props('fallbacks')).toEqual(
+      defaults.default_fallbacks,
+    )
+  } finally {
+    request.mockRestore()
+  }
 })
 
-it.each(['create', 'edit'] as const)('目录失败时阻止 %s 提交，重试恢复且保留编辑的空配置', async mode => {
-  const { protocolCatalog } = await import('@/api/admin/protocolCapabilities')
-  const { default: client } = await import('@/api/client')
-  const { default: fixture } = await import('@/__tests__/fixtures/protocol-catalog.json')
-  protocolCatalog.value = null
-  const request = vi.spyOn(client, 'get').mockRejectedValue(new Error('offline'))
-  try {
-    const wrapper = await open(mode, 'anthropic', { allowed_protocols: [], protocol_fallbacks: {} })
-    await wrapper.get(`#${mode}-group-form`).trigger('submit')
-    await flushPromises()
-    expect(groups.create).not.toHaveBeenCalled()
-    expect(groups.update).not.toHaveBeenCalled()
-    expect(wrapper.getComponent(GroupClientProtocolSelector).find('[role="alert"]').exists()).toBe(true)
-    request.mockResolvedValue({ data: structuredClone(fixture) })
-    await wrapper.get('[data-testid="protocol-catalog-retry"]').trigger('click')
-    await flushPromises()
-    const selector = wrapper.getComponent(GroupClientProtocolSelector)
-    expect(selector.find('[role="alert"]').exists()).toBe(false)
-    expect(selector.props('modelValue')).toEqual(mode === 'create' ? fixture.groups[0].defaults : [])
-    await wrapper.get(`#${mode}-group-form`).trigger('submit')
-    await flushPromises()
-    expect(groups[mode === 'create' ? 'create' : 'update']).toHaveBeenCalledTimes(1)
-  } finally { request.mockRestore() }
-})
+it.each(['create', 'edit'] as const)(
+  '目录失败时阻止 %s 提交，重试恢复且保留编辑的空配置',
+  async (mode) => {
+    const { protocolCatalog } = await import('@/api/admin/protocolCapabilities')
+    const { default: client } = await import('@/api/client')
+    const { default: fixture } = await import('@/__tests__/fixtures/protocol-catalog.json')
+    protocolCatalog.value = null
+    const request = vi.spyOn(client, 'get').mockRejectedValue(new Error('offline'))
+    try {
+      const wrapper = await open(mode, 'anthropic', {
+        allowed_protocols: [],
+        protocol_fallbacks: {},
+      })
+      await wrapper.get(`#${mode}-group-form`).trigger('submit')
+      await flushPromises()
+      expect(groups.create).not.toHaveBeenCalled()
+      expect(groups.update).not.toHaveBeenCalled()
+      expect(
+        wrapper.getComponent(GroupClientProtocolSelector).find('[role="alert"]').exists(),
+      ).toBe(true)
+      request.mockResolvedValue({ data: structuredClone(fixture) })
+      await wrapper.get('[data-testid="protocol-catalog-retry"]').trigger('click')
+      await flushPromises()
+      const selector = wrapper.getComponent(GroupClientProtocolSelector)
+      expect(selector.find('[role="alert"]').exists()).toBe(false)
+      expect(selector.props('modelValue')).toEqual(
+        mode === 'create' ? fixture.groups[0].defaults : [],
+      )
+      await wrapper.get(`#${mode}-group-form`).trigger('submit')
+      await flushPromises()
+      expect(groups[mode === 'create' ? 'create' : 'update']).toHaveBeenCalledTimes(1)
+    } finally {
+      request.mockRestore()
+    }
+  },
+)
 
 it('普通新建直到提交都不读取候选，发送关闭且没有预设模型的配置', async () => {
   const wrapper = await open('create', 'mixed')
@@ -410,9 +550,11 @@ it('探测和自定义模型清单共享同一份候选请求', async () => {
   const wrapper = await open('create', 'mixed')
   expect(groups.getModelsListCandidates).not.toHaveBeenCalled()
   let resolveCandidates!: (models: string[]) => void
-  groups.getModelsListCandidates.mockReturnValueOnce(new Promise(resolve => {
-    resolveCandidates = resolve
-  }))
+  groups.getModelsListCandidates.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveCandidates = resolve
+    }),
+  )
   await tab(wrapper, 'scheduling')
   await wrapper.get('[data-setting="availability_probe_enabled"]').trigger('click')
   expect(groups.getModelsListCandidates).toHaveBeenCalledTimes(1)
@@ -421,7 +563,9 @@ it('探测和自定义模型清单共享同一份候选请求', async () => {
   expect(groups.getModelsListCandidates).toHaveBeenCalledTimes(1)
   resolveCandidates(['gpt-test'])
   await flushPromises()
-  const probe = wrapper.findAllComponents(Select).find(select => select.attributes('id') === 'create-group-probe-model')
+  const probe = wrapper
+    .findAllComponents(Select)
+    .find((select) => select.attributes('id') === 'create-group-probe-model')
   expect(probe?.props('options')).toContainEqual({ label: 'gpt-test', value: 'gpt-test' })
 })
 
@@ -430,7 +574,7 @@ it('详情读取失败后可以重试，保存按钮在详情到达前禁用', a
   const wrapper = await open('edit', 'mixed', { name: 'Name in detail' })
   expect(wrapper.find('#edit-group-form').exists()).toBe(false)
   expect(wrapper.get('button[form="edit-group-form"]').attributes()).toHaveProperty('disabled')
-  const retry = wrapper.findAll('button').find(button => button.text() === 'common.retry')!
+  const retry = wrapper.findAll('button').find((button) => button.text() === 'common.retry')!
   await retry.trigger('click')
   await flushPromises()
   expect(groups.getById).toHaveBeenCalledTimes(2)
@@ -439,11 +583,21 @@ it('详情读取失败后可以重试，保存按钮在详情到达前禁用', a
 
 it('关闭弹窗会取消详情请求，而且迟到的详情不会覆盖重新打开的表单', async () => {
   let resolveStale!: (value: AdminGroup) => void
-  groups.getById.mockReturnValueOnce(new Promise(resolve => { resolveStale = resolve }))
+  groups.getById.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveStale = resolve
+    }),
+  )
   const wrapper = await open('edit', 'mixed', { name: 'Current detail' })
-  await wrapper.findAll('button').find(button => button.text() === 'common.cancel')!.trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === 'common.cancel')!
+    .trigger('click')
   expect(groups.getById.mock.calls[0][1].signal.aborted).toBe(true)
-  await wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === 'common.edit')!
+    .trigger('click')
   await flushPromises()
   resolveStale({ ...group(), name: 'Stale detail' })
   await flushPromises()
@@ -453,10 +607,17 @@ it('关闭弹窗会取消详情请求，而且迟到的详情不会覆盖重新�
 it('已关闭表单的晚到候选无法覆盖当前表单', async () => {
   const wrapper = await open('create', 'mixed')
   let resolveStale!: (models: string[]) => void
-  groups.getModelsListCandidates.mockReturnValueOnce(new Promise(resolve => { resolveStale = resolve }))
+  groups.getModelsListCandidates.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveStale = resolve
+    }),
+  )
   await tab(wrapper, 'models')
   await wrapper.get('[data-settings-tab="models"] [data-setting="enabled"]').trigger('click')
-  await wrapper.findAll('button').find(button => button.text() === 'common.cancel')!.trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === 'common.cancel')!
+    .trigger('click')
   expect(groups.getModelsListCandidates.mock.calls[0][1].aborted).toBe(true)
   await wrapper.get('[data-tour="groups-create-btn"]').trigger('click')
   await tab(wrapper, 'models')
@@ -479,7 +640,10 @@ it('候选加载失败会阻止依赖候选的提交，重试拿到空清单后�
   await wrapper.get('#create-group-form').trigger('submit')
   await flushPromises()
   expect(groups.create).not.toHaveBeenCalled()
-  await wrapper.findAll('button').find(button => button.text() === 'common.retry')!.trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === 'common.retry')!
+    .trigger('click')
   await flushPromises()
   await wrapper.get('#create-group-form').trigger('submit')
   await flushPromises()

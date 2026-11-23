@@ -8,32 +8,65 @@ import Select from '@/components/common/Select.vue'
 vi.mock('vue-i18n', async () => ({
   ...(await vi.importActual<typeof import('vue-i18n')>('vue-i18n')),
   useI18n: () => ({
-    t: (key: string, params?: { value?: string }) => params?.value === undefined ? key : `${key}(${params.value})`,
+    t: (key: string, params?: { value?: string }) =>
+      params?.value === undefined ? key : `${key}(${params.value})`,
     te: () => true,
   }),
 }))
 
 describe('模型属性编辑', () => {
   it('显式 false 与继承分别保存，空模态不会变成继承', async () => {
-    const wrapper = mount(ModelAttributesFields, { props: { modelValue: { reasoning: true } }, global: { stubs: { Select: true } } })
-    wrapper.findAllComponents(Select).find(component => component.attributes('aria-label') === 'admin.modelAttributes.fields.reasoning')!.vm.$emit('update:modelValue', 'false')
+    const wrapper = mount(ModelAttributesFields, {
+      props: { modelValue: { reasoning: true } },
+      global: { stubs: { Select: true } },
+    })
+    wrapper
+      .findAllComponents(Select)
+      .find(
+        (component) =>
+          component.attributes('aria-label') === 'admin.modelAttributes.fields.reasoning',
+      )!
+      .vm.$emit('update:modelValue', 'false')
     expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual({ reasoning: false })
-    wrapper.findAllComponents(Select).find(component => component.attributes('aria-label') === 'admin.modelAttributes.fields.reasoning')!.vm.$emit('update:modelValue', 'inherit')
+    wrapper
+      .findAllComponents(Select)
+      .find(
+        (component) =>
+          component.attributes('aria-label') === 'admin.modelAttributes.fields.reasoning',
+      )!
+      .vm.$emit('update:modelValue', 'inherit')
     expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual({})
     await wrapper.find('fieldset input[type="checkbox"]').setValue(false)
-    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual({ reasoning: true, input_modalities: [] })
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual({
+      reasoning: true,
+      input_modalities: [],
+    })
     wrapper.unmount()
   })
 
   it('继承项显示参考属性的值', () => {
     const wrapper = mount(ModelAttributesFields, {
-      props: { modelValue: {}, inherited: { context: 1000, tool_call: false, output_modalities: [] } },
+      props: {
+        modelValue: {},
+        inherited: { context: 1000, tool_call: false, output_modalities: [] },
+      },
       global: { stubs: { Select: true } },
     })
-    const toolCall = wrapper.findAllComponents(Select).find(component => component.attributes('aria-label') === 'admin.modelAttributes.fields.tool_call')!
-    expect(toolCall.props('options')[0].label).toBe('admin.modelAttributes.inheritValue(admin.modelAttributes.unsupported)')
-    expect(wrapper.get('input[type="number"]').attributes('placeholder')).toMatch(/^admin\.modelAttributes\.inheritValue\(1.?000\)$/)
-    expect(wrapper.text()).toContain('admin.modelAttributes.inheritValue(admin.modelAttributes.none)')
+    const toolCall = wrapper
+      .findAllComponents(Select)
+      .find(
+        (component) =>
+          component.attributes('aria-label') === 'admin.modelAttributes.fields.tool_call',
+      )!
+    expect(toolCall.props('options')[0].label).toBe(
+      'admin.modelAttributes.inheritValue(admin.modelAttributes.unsupported)',
+    )
+    expect(wrapper.get('input[type="number"]').attributes('placeholder')).toMatch(
+      /^admin\.modelAttributes\.inheritValue\(1.?000\)$/,
+    )
+    expect(wrapper.text()).toContain(
+      'admin.modelAttributes.inheritValue(admin.modelAttributes.none)',
+    )
     wrapper.unmount()
   })
 })
@@ -44,10 +77,16 @@ describe('推理与媒体参数', () => {
       props: { modelValue: { reasoning_options: [{ type: 'effort', values: [null, 'high'] }] } },
       global: { stubs: { Select: true } },
     })
-    const efforts = wrapper.findAll('label').filter(label => label.text() === 'low' || label.text() === 'admin.modelAttributes.vendorDefault')
-    expect(efforts.map(label => label.get('input').element.checked)).toEqual([true, false])
+    const efforts = wrapper
+      .findAll('label')
+      .filter(
+        (label) => label.text() === 'low' || label.text() === 'admin.modelAttributes.vendorDefault',
+      )
+    expect(efforts.map((label) => label.get('input').element.checked)).toEqual([true, false])
     await efforts[1]!.get('input').setValue(true)
-    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual({ reasoning_options: [{ type: 'effort', values: [null, 'low', 'high'] }] })
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual({
+      reasoning_options: [{ type: 'effort', values: [null, 'low', 'high'] }],
+    })
     wrapper.unmount()
   })
 

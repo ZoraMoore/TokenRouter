@@ -154,14 +154,20 @@ export async function submitBatchImageJob(
 }
 
 export async function getBatchImageJob(apiKey: string, batchId: string): Promise<BatchImageJob> {
-  const response = await fetch(buildGatewayUrl(`/v1/images/batches/${encodeURIComponent(batchId)}`), {
-    headers: authHeaders(apiKey),
-  })
+  const response = await fetch(
+    buildGatewayUrl(`/v1/images/batches/${encodeURIComponent(batchId)}`),
+    {
+      headers: authHeaders(apiKey),
+    },
+  )
   if (!response.ok) throw await parseBatchImageError(response)
   return response.json()
 }
 
-export async function listBatchImageJobs(apiKey: string, options: number | BatchImageJobsListOptions = 20): Promise<BatchImageJobsResponse> {
+export async function listBatchImageJobs(
+  apiKey: string,
+  options: number | BatchImageJobsListOptions = 20,
+): Promise<BatchImageJobsResponse> {
   const params = new URLSearchParams()
   if (typeof options === 'number') {
     params.set('limit', String(options))
@@ -195,43 +201,65 @@ export async function listBatchImageItems(
   status = '',
 ): Promise<BatchImageItemsResponse> {
   const query = status ? `?status=${encodeURIComponent(status)}` : ''
-  const response = await fetch(buildGatewayUrl(`/v1/images/batches/${encodeURIComponent(batchId)}/items${query}`), {
-    headers: authHeaders(apiKey),
-  })
+  const response = await fetch(
+    buildGatewayUrl(`/v1/images/batches/${encodeURIComponent(batchId)}/items${query}`),
+    {
+      headers: authHeaders(apiKey),
+    },
+  )
   if (!response.ok) throw await parseBatchImageError(response)
   return response.json()
 }
 
 export async function cancelBatchImageJob(apiKey: string, batchId: string): Promise<BatchImageJob> {
-  const response = await fetch(buildGatewayUrl(`/v1/images/batches/${encodeURIComponent(batchId)}/cancel`), {
-    method: 'POST',
-    headers: authHeaders(apiKey),
-  })
+  const response = await fetch(
+    buildGatewayUrl(`/v1/images/batches/${encodeURIComponent(batchId)}/cancel`),
+    {
+      method: 'POST',
+      headers: authHeaders(apiKey),
+    },
+  )
   if (!response.ok) throw await parseBatchImageError(response)
   return response.json()
 }
 
 export async function downloadBatchImageZip(apiKey: string, batchId: string): Promise<Blob> {
-  const response = await fetch(buildGatewayUrl(`/v1/images/batches/${encodeURIComponent(batchId)}/download`), {
-    headers: authHeaders(apiKey),
-  })
+  const response = await fetch(
+    buildGatewayUrl(`/v1/images/batches/${encodeURIComponent(batchId)}/download`),
+    {
+      headers: authHeaders(apiKey),
+    },
+  )
   if (!response.ok) throw await parseBatchImageError(response)
   return response.blob()
 }
 
-export async function getBatchImageItemContent(apiKey: string, batchId: string, customId: string, imageIndex = 0): Promise<Blob> {
-  const response = await fetch(buildGatewayUrl(`/v1/images/batches/${encodeURIComponent(batchId)}/items/${encodeURIComponent(customId)}/content?image_index=${encodeURIComponent(String(imageIndex))}`), {
-    headers: authHeaders(apiKey),
-  })
+export async function getBatchImageItemContent(
+  apiKey: string,
+  batchId: string,
+  customId: string,
+  imageIndex = 0,
+): Promise<Blob> {
+  const response = await fetch(
+    buildGatewayUrl(
+      `/v1/images/batches/${encodeURIComponent(batchId)}/items/${encodeURIComponent(customId)}/content?image_index=${encodeURIComponent(String(imageIndex))}`,
+    ),
+    {
+      headers: authHeaders(apiKey),
+    },
+  )
   if (!response.ok) throw await parseBatchImageError(response)
   return response.blob()
 }
 
 export async function deleteBatchImageJobRecord(apiKey: string, batchId: string): Promise<void> {
-  const response = await fetch(buildGatewayUrl(`/v1/images/batches/${encodeURIComponent(batchId)}`), {
-    method: 'DELETE',
-    headers: authHeaders(apiKey),
-  })
+  const response = await fetch(
+    buildGatewayUrl(`/v1/images/batches/${encodeURIComponent(batchId)}`),
+    {
+      method: 'DELETE',
+      headers: authHeaders(apiKey),
+    },
+  )
   if (!response.ok) throw await parseBatchImageError(response)
 }
 

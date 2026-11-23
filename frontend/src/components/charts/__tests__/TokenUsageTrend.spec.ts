@@ -6,7 +6,7 @@ import { setTheme } from '@/composables/useTheme'
 
 const messages: Record<string, string> = {
   'admin.dashboard.tokenUsageTrend': 'Token Usage Trend',
-  'admin.dashboard.noDataAvailable': 'No data available'
+  'admin.dashboard.noDataAvailable': 'No data available',
 }
 
 vi.mock('vue-i18n', async () => {
@@ -14,23 +14,23 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => messages[key] ?? key
-    })
+      t: (key: string) => messages[key] ?? key,
+    }),
   }
 })
 
 vi.mock('vue-chartjs', () => ({
   Line: {
     props: ['data', 'options'],
-      template: `
+    template: `
       <div>
         <div class="chart-data">{{ JSON.stringify(data) }}</div>
         <div class="chart-options">{{ JSON.stringify(options) }}</div>
         <div class="tooltip-title">{{ options.plugins.tooltip.callbacks.title?.([{ dataIndex: 0 }]) }}</div>
         <div class="tooltip-footer">{{ options.plugins.tooltip.callbacks.footer?.([{ dataIndex: 0 }]) }}</div>
       </div>
-    `
-  }
+    `,
+  },
 }))
 
 describe('TokenUsageTrend', () => {
@@ -50,24 +50,22 @@ describe('TokenUsageTrend', () => {
             cache_creation_tokens: 0,
             cache_read_tokens: 1500,
             cost: 0.01,
-            actual_cost: 0.005
-          }
-        ]
+            actual_cost: 0.005,
+          },
+        ],
       },
       global: {
         stubs: {
-          LoadingSpinner: true
-        }
-      }
+          LoadingSpinner: true,
+        },
+      },
     })
 
     const chartData = JSON.parse(wrapper.find('.chart-data').text())
     const options = (wrapper.vm as any).$?.setupState.lineOptions
     expect(options.plugins.tooltip.enabled).toBe(false)
     expect(options.plugins.tooltip.external).toBeTypeOf('function')
-    const hitRateDataset = chartData.datasets.find(
-      (ds: any) => ds.label === 'Cached Input %'
-    )
+    const hitRateDataset = chartData.datasets.find((ds: any) => ds.label === 'Cached Input %')
     // 命中率 = 1500 / (500 + 1500 + 0) * 100 = 75%
     expect(hitRateDataset.data[0]).toBe(75)
     // 缓存命中率曲线使用实线。
@@ -86,21 +84,19 @@ describe('TokenUsageTrend', () => {
             cache_creation_tokens: 0,
             cache_read_tokens: 0,
             cost: 0,
-            actual_cost: 0
-          }
-        ]
+            actual_cost: 0,
+          },
+        ],
       },
       global: {
         stubs: {
-          LoadingSpinner: true
-        }
-      }
+          LoadingSpinner: true,
+        },
+      },
     })
 
     const chartData = JSON.parse(wrapper.find('.chart-data').text())
-    const hitRateDataset = chartData.datasets.find(
-      (ds: any) => ds.label === 'Cached Input %'
-    )
+    const hitRateDataset = chartData.datasets.find((ds: any) => ds.label === 'Cached Input %')
     expect(hitRateDataset.data[0]).toBe(0)
   })
 
@@ -116,21 +112,19 @@ describe('TokenUsageTrend', () => {
             cache_creation_tokens: 300,
             cache_read_tokens: 500,
             cost: 0.02,
-            actual_cost: 0.01
-          }
-        ]
+            actual_cost: 0.01,
+          },
+        ],
       },
       global: {
         stubs: {
-          LoadingSpinner: true
-        }
-      }
+          LoadingSpinner: true,
+        },
+      },
     })
 
     const chartData = JSON.parse(wrapper.find('.chart-data').text())
-    const hitRateDataset = chartData.datasets.find(
-      (ds: any) => ds.label === 'Cached Input %'
-    )
+    const hitRateDataset = chartData.datasets.find((ds: any) => ds.label === 'Cached Input %')
     // 命中率 = 500 / (200 + 500 + 300) * 100 = 50%
     expect(hitRateDataset.data[0]).toBe(50)
   })
@@ -148,19 +142,19 @@ describe('TokenUsageTrend', () => {
             cache_creation_tokens: 0,
             cache_read_tokens: 0,
             cost: 0.01,
-            actual_cost: 0.005
-          }
-        ]
+            actual_cost: 0.005,
+          },
+        ],
       },
       global: {
         stubs: {
-          LoadingSpinner: true
-        }
-      }
+          LoadingSpinner: true,
+        },
+      },
     })
 
     expect(JSON.parse(wrapper.find('.chart-options').text()).plugins.legend.labels.color).toBe(
-      '#DEE0E2'
+      '#DEE0E2',
     )
 
     setTheme(false)
@@ -186,15 +180,15 @@ describe('TokenUsageTrend', () => {
             cache_creation_tokens: 0,
             cache_read_tokens: 0,
             cost: 0.01,
-            actual_cost: 0.005
-          }
-        ]
+            actual_cost: 0.005,
+          },
+        ],
       },
       global: {
         stubs: {
-          LoadingSpinner: true
-        }
-      }
+          LoadingSpinner: true,
+        },
+      },
     })
 
     const chartData = JSON.parse(wrapper.find('.chart-data').text())
@@ -215,15 +209,15 @@ describe('TokenUsageTrend', () => {
             cache_creation_tokens: 0,
             cache_read_tokens: 0,
             cost: 0.01,
-            actual_cost: 0.005
-          }
-        ]
+            actual_cost: 0.005,
+          },
+        ],
       },
       global: {
         stubs: {
-          LoadingSpinner: true
-        }
-      }
+          LoadingSpinner: true,
+        },
+      },
     })
 
     const chartData = JSON.parse(wrapper.find('.chart-data').text())
@@ -244,15 +238,15 @@ describe('TokenUsageTrend', () => {
             cache_creation_tokens: 0,
             cache_read_tokens: 0,
             cost: 0.01,
-            actual_cost: 0.005
-          }
-        ]
+            actual_cost: 0.005,
+          },
+        ],
       },
       global: {
         stubs: {
-          LoadingSpinner: true
-        }
-      }
+          LoadingSpinner: true,
+        },
+      },
     })
 
     expect(wrapper.find('.tooltip-footer').text()).toContain('Actual:')

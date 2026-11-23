@@ -12,7 +12,7 @@ const SIZE_CLASSES: Record<IconSize, [string, string]> = {
   sm: ['h-4', 'w-4'],
   md: ['h-[18px]', 'w-[18px]'],
   lg: ['h-6', 'w-6'],
-  xl: ['h-8', 'w-8']
+  xl: ['h-8', 'w-8'],
 }
 
 export default defineComponent({
@@ -23,7 +23,7 @@ export default defineComponent({
     size: { type: String as PropType<IconSize>, default: 'md' },
     strokeWidth: { type: Number, default: 1.75 },
     animateOnHover: { type: Boolean, default: true },
-    animationActive: { type: Boolean, default: false }
+    animationActive: { type: Boolean, default: false },
   },
   setup(props, { attrs, slots }) {
     const svgRef = ref<SVGSVGElement | null>(null)
@@ -33,7 +33,7 @@ export default defineComponent({
       () => props.animateOnHover,
       () => props.animationActive,
       () => props.name,
-      () => animatedArtwork.value !== null
+      () => animatedArtwork.value !== null,
     )
 
     const drawArtwork = (name: IconName) => {
@@ -44,9 +44,9 @@ export default defineComponent({
           {
             key: name,
             ...artworkFocusAttrs,
-            class: phase.value === 'play' ? 'icon-scale-feedback' : undefined
+            class: phase.value === 'play' ? 'icon-scale-feedback' : undefined,
           },
-          definition.render(renderStaticIconNode, props.strokeWidth)
+          definition.render(renderStaticIconNode, props.strokeWidth),
         )
       }
       // 根 SVG 继续接收点击与焦点，播放时替换内部图形。
@@ -59,7 +59,7 @@ export default defineComponent({
         definition,
         strokeWidth: props.strokeWidth,
         phase: () => (props.name === name ? phase.value : 'idle'),
-        onReset: finishReset
+        onReset: finishReset,
       })
     }
 
@@ -88,19 +88,15 @@ export default defineComponent({
           // 调用方传入尺寸时使用该尺寸，省略 size 档位的尺寸类。
           class: [
             'shrink-0 select-none',
-            !attrs.height &&
-              !/(?:^|\s)(?:\S+:)?(?:h-|size-)/.test(className) &&
-              height,
-            !attrs.width &&
-              !/(?:^|\s)(?:\S+:)?(?:w-|size-)/.test(className) &&
-              width,
-            className
-          ]
+            !attrs.height && !/(?:^|\s)(?:\S+:)?(?:h-|size-)/.test(className) && height,
+            !attrs.width && !/(?:^|\s)(?:\S+:)?(?:w-|size-)/.test(className) && width,
+            className,
+          ],
         },
-        [drawArtwork(props.name), slots.default?.()]
+        [drawArtwork(props.name), slots.default?.()],
       )
     }
-  }
+  },
 })
 </script>
 

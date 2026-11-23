@@ -10,7 +10,7 @@ const {
   listProfilesMock,
   copyToClipboardMock,
   showSuccessMock,
-  showErrorMock
+  showErrorMock,
 } = vi.hoisted(() => ({
   listRoutersMock: vi.fn(),
   createRouterMock: vi.fn(),
@@ -19,15 +19,15 @@ const {
   listProfilesMock: vi.fn(),
   copyToClipboardMock: vi.fn(),
   showSuccessMock: vi.fn(),
-  showErrorMock: vi.fn()
+  showErrorMock: vi.fn(),
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError: showErrorMock,
     showSuccess: showSuccessMock,
-    showInfo: vi.fn()
-  })
+    showInfo: vi.fn(),
+  }),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -36,18 +36,18 @@ vi.mock('@/api/admin', () => ({
       list: listRoutersMock,
       create: createRouterMock,
       update: updateRouterMock,
-      delete: deleteRouterMock
+      delete: deleteRouterMock,
     },
     tlsFingerprintProfiles: {
-      list: listProfilesMock
-    }
-  }
+      list: listProfilesMock,
+    },
+  },
 }))
 
 vi.mock('@/composables/useClipboard', () => ({
   useClipboard: () => ({
-    copyToClipboard: copyToClipboardMock
-  })
+    copyToClipboard: copyToClipboardMock,
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -59,8 +59,8 @@ vi.mock('vue-i18n', async () => {
         if (params && typeof params.index !== 'undefined') return `${key}:${params.index}`
         if (params && typeof params.name !== 'undefined') return `${key}:${params.name}`
         return key
-      }
-    })
+      },
+    }),
   }
 })
 
@@ -71,10 +71,10 @@ const BaseDialogStub = defineComponent({
   props: {
     show: {
       type: Boolean,
-      default: false
-    }
+      default: false,
+    },
   },
-  template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+  template: '<div v-if="show"><slot /><slot name="footer" /></div>',
 })
 
 const ConfirmDialogStub = defineComponent({
@@ -82,11 +82,12 @@ const ConfirmDialogStub = defineComponent({
   props: {
     show: {
       type: Boolean,
-      default: false
-    }
+      default: false,
+    },
   },
   emits: ['confirm', 'cancel'],
-  template: '<div v-if="show"><button data-testid="confirm-delete" @click="$emit(\'confirm\')">confirm</button></div>'
+  template:
+    '<div v-if="show"><button data-testid="confirm-delete" @click="$emit(\'confirm\')">confirm</button></div>',
 })
 
 const SelectStub = defineComponent({
@@ -94,12 +95,12 @@ const SelectStub = defineComponent({
   props: {
     modelValue: {
       type: [String, Number, Boolean, null],
-      default: ''
+      default: '',
     },
     options: {
       type: Array,
-      default: () => []
-    }
+      default: () => [],
+    },
   },
   emits: ['update:modelValue', 'change'],
   setup(props, { emit }) {
@@ -107,15 +108,15 @@ const SelectStub = defineComponent({
       const target = event.target as HTMLSelectElement
       const option =
         (props.options as Array<Record<string, unknown>>).find(
-          item => String(item.value ?? '') === target.value
+          (item) => String(item.value ?? '') === target.value,
         ) ?? null
-      const value = option ? option.value as string | number | boolean | null : target.value
+      const value = option ? (option.value as string | number | boolean | null) : target.value
       emit('update:modelValue', value)
       emit('change', value, option)
     }
 
     return {
-      onChange
+      onChange,
     }
   },
   template: `
@@ -124,7 +125,7 @@ const SelectStub = defineComponent({
         {{ option.label }}
       </option>
     </select>
-  `
+  `,
 })
 
 const routerRecord = {
@@ -145,11 +146,11 @@ const routerRecord = {
       case_sensitive: false,
       tls_fingerprint_profile_id: 7,
       upstream_user_agent: 'codex_cli_rs/0.125.0',
-      upstream_originator: 'codex_cli_rs'
-    }
+      upstream_originator: 'codex_cli_rs',
+    },
   ],
   created_at: '2026-06-01T00:00:00Z',
-  updated_at: '2026-06-01T00:00:00Z'
+  updated_at: '2026-06-01T00:00:00Z',
 }
 
 const importedRouterYaml = [
@@ -175,22 +176,22 @@ const importedRouterYaml = [
   '      match_type: "unknown"',
   '      pattern: "OpenAI"',
   '      case_sensitive: false',
-  '      tls_fingerprint_profile_id: -1'
+  '      tls_fingerprint_profile_id: -1',
 ].join('\n')
 
 function mountModal() {
   return mount(TLSFingerprintRoutersModal, {
     props: {
-      show: true
+      show: true,
     },
     global: {
       stubs: {
         BaseDialog: BaseDialogStub,
         ConfirmDialog: ConfirmDialogStub,
         Select: SelectStub,
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 }
 
@@ -221,7 +222,9 @@ describe('TLSFingerprintRoutersModal', () => {
     expect(listProfilesMock).toHaveBeenCalledWith()
     expect(wrapper.text()).toContain('Codex Router')
 
-    const toggleButton = wrapper.findAll('button').find(button => button.text().includes('common.enabled'))
+    const toggleButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('common.enabled'))
     expect(toggleButton).toBeTruthy()
     await toggleButton!.trigger('click')
     await flushPromises()
@@ -233,15 +236,17 @@ describe('TLSFingerprintRoutersModal', () => {
     const wrapper = mountModal()
     await flushPromises()
 
-    await wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintRouters.createRouter')
-    )!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.tlsFingerprintRouters.createRouter'))!
+      .trigger('click')
     await flushPromises()
 
     await wrapper.find('input[required]').setValue('OpenCode Router')
-    await wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintRouters.form.addRule')
-    )!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.tlsFingerprintRouters.form.addRule'))!
+      .trigger('click')
     await flushPromises()
 
     const textInputs = wrapper.findAll('input[type="text"]')
@@ -256,7 +261,10 @@ describe('TLSFingerprintRoutersModal', () => {
     await selects[1].setValue('7')
     await selects[2].setValue('7')
     await selects[3].setValue('prefix')
-    await wrapper.findAll('button').find(button => button.text().includes('common.create'))!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('common.create'))!
+      .trigger('click')
     await flushPromises()
 
     expect(createRouterMock).toHaveBeenCalledWith({
@@ -276,9 +284,9 @@ describe('TLSFingerprintRoutersModal', () => {
           case_sensitive: false,
           tls_fingerprint_profile_id: 7,
           upstream_user_agent: 'opencode/1.0 upstream',
-          upstream_originator: 'opencode'
-        }
-      ]
+          upstream_originator: 'opencode',
+        },
+      ],
     })
   })
 
@@ -286,17 +294,22 @@ describe('TLSFingerprintRoutersModal', () => {
     const wrapper = mountModal()
     await flushPromises()
 
-    await wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintRouters.createRouter')
-    )!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.tlsFingerprintRouters.createRouter'))!
+      .trigger('click')
     await flushPromises()
 
     await wrapper.find('input[required]').setValue('Invalid Router')
-    await wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintRouters.form.addRule')
-    )!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.tlsFingerprintRouters.form.addRule'))!
+      .trigger('click')
     await flushPromises()
-    await wrapper.findAll('button').find(button => button.text().includes('common.create'))!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('common.create'))!
+      .trigger('click')
 
     expect(createRouterMock).not.toHaveBeenCalled()
     expect(showErrorMock).toHaveBeenCalledWith('admin.tlsFingerprintRouters.form.patternRequired')
@@ -306,9 +319,10 @@ describe('TLSFingerprintRoutersModal', () => {
     const wrapper = mountModal()
     await flushPromises()
 
-    await wrapper.findAll('button').find(button =>
-      button.attributes('title') === 'admin.tlsFingerprintRouters.copyYaml'
-    )!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.attributes('title') === 'admin.tlsFingerprintRouters.copyYaml')!
+      .trigger('click')
     await flushPromises()
 
     expect(copyToClipboardMock).toHaveBeenCalledWith(
@@ -329,9 +343,9 @@ describe('TLSFingerprintRoutersModal', () => {
         '      case_sensitive: false',
         '      tls_fingerprint_profile_id: 7',
         '      upstream_user_agent: "codex_cli_rs/0.125.0"',
-        '      upstream_originator: "codex_cli_rs"'
+        '      upstream_originator: "codex_cli_rs"',
       ].join('\n'),
-      'admin.tlsFingerprintRouters.copyYamlSuccess'
+      'admin.tlsFingerprintRouters.copyYamlSuccess',
     )
   })
 
@@ -339,20 +353,25 @@ describe('TLSFingerprintRoutersModal', () => {
     const wrapper = mountModal()
     await flushPromises()
 
-    await wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintRouters.createRouter')
-    )!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.tlsFingerprintRouters.createRouter'))!
+      .trigger('click')
     await flushPromises()
 
     await wrapper.find('textarea').setValue(importedRouterYaml)
-    await wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintRouters.form.parseYaml')
-    )!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.tlsFingerprintRouters.form.parseYaml'))!
+      .trigger('click')
     await flushPromises()
 
     expect(showSuccessMock).toHaveBeenCalledWith('admin.tlsFingerprintRouters.form.yamlParsed')
 
-    await wrapper.findAll('button').find(button => button.text().includes('common.create'))!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('common.create'))!
+      .trigger('click')
     await flushPromises()
 
     expect(createRouterMock).toHaveBeenCalledWith({
@@ -372,7 +391,7 @@ describe('TLSFingerprintRoutersModal', () => {
           case_sensitive: true,
           tls_fingerprint_profile_id: 7,
           upstream_user_agent: 'codex_cli_rs/0.125.0 upstream',
-          upstream_originator: 'codex_cli_rs'
+          upstream_originator: 'codex_cli_rs',
         },
         {
           name: 'fallback',
@@ -382,9 +401,9 @@ describe('TLSFingerprintRoutersModal', () => {
           case_sensitive: false,
           tls_fingerprint_profile_id: -1,
           upstream_user_agent: '',
-          upstream_originator: ''
-        }
-      ]
+          upstream_originator: '',
+        },
+      ],
     })
   })
 
@@ -393,9 +412,10 @@ describe('TLSFingerprintRoutersModal', () => {
     const wrapper = mountModal()
     await flushPromises()
 
-    await wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintRouters.createRouter')
-    )!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.tlsFingerprintRouters.createRouter'))!
+      .trigger('click')
     await flushPromises()
 
     await wrapper.find('textarea').setValue(importedRouterYaml)
@@ -404,76 +424,98 @@ describe('TLSFingerprintRoutersModal', () => {
     await flushPromises()
     vi.useRealTimers()
 
-    await wrapper.findAll('button').find(button => button.text().includes('common.create'))!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('common.create'))!
+      .trigger('click')
     await flushPromises()
 
-    expect(createRouterMock).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'Imported Router',
-      enabled: false,
-      chatgpt_oauth_token_user_agent: 'import-token-ua/1.0',
-      chatgpt_oauth_token_tls_fingerprint_profile_id: -1,
-      codex_invite_reset_user_agent: 'import-codex-desktop-ua/1.0',
-      codex_invite_reset_tls_fingerprint_profile_id: 7,
-      rules: expect.arrayContaining([
-        expect.objectContaining({
-          name: 'codex exact',
-          match_type: 'exact',
-          pattern: 'codex_cli_rs/0.125.0'
-        })
-      ])
-    }))
+    expect(createRouterMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Imported Router',
+        enabled: false,
+        chatgpt_oauth_token_user_agent: 'import-token-ua/1.0',
+        chatgpt_oauth_token_tls_fingerprint_profile_id: -1,
+        codex_invite_reset_user_agent: 'import-codex-desktop-ua/1.0',
+        codex_invite_reset_tls_fingerprint_profile_id: 7,
+        rules: expect.arrayContaining([
+          expect.objectContaining({
+            name: 'codex exact',
+            match_type: 'exact',
+            pattern: 'codex_cli_rs/0.125.0',
+          }),
+        ]),
+      }),
+    )
   })
 
   it('YAML 解析失败时不会清空编辑中的既有规则', async () => {
     const wrapper = mountModal()
     await flushPromises()
 
-    await wrapper.findAll('button').find(button => button.attributes('title') === 'common.edit')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.attributes('title') === 'common.edit')!
+      .trigger('click')
     await flushPromises()
 
-    await wrapper.find('textarea').setValue([
-      'tls_fingerprint_router:',
-      '  description: "bad config without name"',
-      '  rules:',
-      '    - pattern: ""'
-    ].join('\n'))
-    await wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintRouters.form.parseYaml')
-    )!.trigger('click')
+    await wrapper
+      .find('textarea')
+      .setValue(
+        [
+          'tls_fingerprint_router:',
+          '  description: "bad config without name"',
+          '  rules:',
+          '    - pattern: ""',
+        ].join('\n'),
+      )
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.tlsFingerprintRouters.form.parseYaml'))!
+      .trigger('click')
     await flushPromises()
 
     expect(showErrorMock).toHaveBeenCalledWith('admin.tlsFingerprintRouters.form.yamlParseFailed')
 
-    await wrapper.findAll('button').find(button => button.text().includes('common.update'))!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('common.update'))!
+      .trigger('click')
     await flushPromises()
 
-    expect(updateRouterMock).toHaveBeenCalledWith(9, expect.objectContaining({
-      name: 'Codex Router',
-      description: 'UA based',
-      chatgpt_oauth_token_user_agent: 'codex-token-ua/1.0',
-      chatgpt_oauth_token_tls_fingerprint_profile_id: 7,
-      codex_invite_reset_user_agent: 'Codex Desktop/0.135.0-alpha.1 (Windows 10.0.26200; x86_64)',
-      codex_invite_reset_tls_fingerprint_profile_id: 7,
-      rules: [
-        {
-          name: 'codex mac',
-          enabled: true,
-          match_type: 'contains',
-          pattern: 'codex_cli',
-          case_sensitive: false,
-          tls_fingerprint_profile_id: 7,
-          upstream_user_agent: 'codex_cli_rs/0.125.0',
-          upstream_originator: 'codex_cli_rs'
-        }
-      ]
-    }))
+    expect(updateRouterMock).toHaveBeenCalledWith(
+      9,
+      expect.objectContaining({
+        name: 'Codex Router',
+        description: 'UA based',
+        chatgpt_oauth_token_user_agent: 'codex-token-ua/1.0',
+        chatgpt_oauth_token_tls_fingerprint_profile_id: 7,
+        codex_invite_reset_user_agent: 'Codex Desktop/0.135.0-alpha.1 (Windows 10.0.26200; x86_64)',
+        codex_invite_reset_tls_fingerprint_profile_id: 7,
+        rules: [
+          {
+            name: 'codex mac',
+            enabled: true,
+            match_type: 'contains',
+            pattern: 'codex_cli',
+            case_sensitive: false,
+            tls_fingerprint_profile_id: 7,
+            upstream_user_agent: 'codex_cli_rs/0.125.0',
+            upstream_originator: 'codex_cli_rs',
+          },
+        ],
+      }),
+    )
   })
 
   it('删除路由器会调用删除接口', async () => {
     const wrapper = mountModal()
     await flushPromises()
 
-    await wrapper.findAll('button').find(button => button.attributes('title') === 'common.delete')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.attributes('title') === 'common.delete')!
+      .trigger('click')
     await flushPromises()
     await wrapper.get('[data-testid="confirm-delete"]').trigger('click')
     await flushPromises()

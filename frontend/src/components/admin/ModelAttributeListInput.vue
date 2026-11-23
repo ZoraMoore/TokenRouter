@@ -28,7 +28,10 @@ function update(values: string[]) {
 }
 function add(text: string) {
   const current = props.modelValue ?? []
-  const added = text.split(/[,，\n]/).map(item => item.trim()).filter(Boolean)
+  const added = text
+    .split(/[,，\n]/)
+    .map((item) => item.trim())
+    .filter(Boolean)
   const next = [...new Set([...current, ...added])]
   if (next.length !== current.length) update(next)
 }
@@ -37,7 +40,7 @@ function commit() {
   draft.value = ''
 }
 function remove(tag: string) {
-  update((props.modelValue ?? []).filter(value => value !== tag))
+  update((props.modelValue ?? []).filter((value) => value !== tag))
 }
 function onKeydown(event: KeyboardEvent) {
   if (event.isComposing) return

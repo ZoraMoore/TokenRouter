@@ -3,10 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 // parseProxyUrl 未导出；通过检查源码锁定带方括号 IPv6 分支，并直接验证该正则。
-const source = readFileSync(
-  resolve(process.cwd(), 'src/views/admin/ProxiesView.vue'),
-  'utf8'
-)
+const source = readFileSync(resolve(process.cwd(), 'src/views/admin/ProxiesView.vue'), 'utf8')
 
 function extractRegex(): RegExp {
   const match = source.match(/const regex =\s*\n?\s*(\/\^\(https\?[^;\n]+\/i)\n/)
@@ -33,7 +30,7 @@ describe('proxy batch URL parsing (IPv6 support)', () => {
     ['socks5://2001:db8::1:1080', false],
     // 不支持的协议和格式错误的端口仍应判定为无效。
     ['ftp://example.com:21', false],
-    ['socks5://example.com:port', false]
+    ['socks5://example.com:port', false],
   ])('%s => %s', (line, expected) => {
     expect(regex.test(line)).toBe(expected)
   })

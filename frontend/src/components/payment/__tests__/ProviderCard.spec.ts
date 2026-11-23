@@ -58,11 +58,13 @@ describe('ProviderCard', () => {
   })
 
   it('still shows configurable type toggles for non-Stripe providers', () => {
-    const wrapper = mountCard(providerFactory({
-      provider_key: 'easypay',
-      name: 'EasyPay',
-      supported_types: ['alipay'],
-    }))
+    const wrapper = mountCard(
+      providerFactory({
+        provider_key: 'easypay',
+        name: 'EasyPay',
+        supported_types: ['alipay'],
+      }),
+    )
 
     expect(wrapper.text()).toContain('支付宝')
     expect(wrapper.text()).toContain('微信支付')

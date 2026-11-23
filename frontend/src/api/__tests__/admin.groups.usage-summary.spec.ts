@@ -17,9 +17,7 @@ describe('管理员分组用量汇总 API', () => {
   })
 
   it('不发送浏览器时区参数', async () => {
-    const summary = [
-      { group_id: 1, today_cost: 1.25, yesterday_cost: 2.5, total_cost: 9.75 },
-    ]
+    const summary = [{ group_id: 1, today_cost: 1.25, yesterday_cost: 2.5, total_cost: 9.75 }]
     get.mockResolvedValue({ data: summary })
 
     await expect(getUsageSummary()).resolves.toEqual(summary)

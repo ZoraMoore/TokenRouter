@@ -15,10 +15,10 @@ const PATH_VARIANTS: Variants = {
         type: 'spring',
         duration: 0.5,
         bounce: 0,
-        delay: custom * 0.1
-      }
-    }
-  })
+        delay: custom * 0.1,
+      },
+    },
+  }),
 }
 
 const icon: IconDefinition = {
@@ -34,9 +34,9 @@ const icon: IconDefinition = {
           custom: 3,
           d: 'm5 8 6 6',
           initial: 'normal',
-          variants: PATH_VARIANTS
+          variants: PATH_VARIANTS,
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -45,9 +45,9 @@ const icon: IconDefinition = {
           custom: 2,
           d: 'm4 14 6-6 3-3',
           initial: 'normal',
-          variants: PATH_VARIANTS
+          variants: PATH_VARIANTS,
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -56,9 +56,9 @@ const icon: IconDefinition = {
           custom: 1,
           d: 'M2 5h12',
           initial: 'normal',
-          variants: PATH_VARIANTS
+          variants: PATH_VARIANTS,
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -67,9 +67,9 @@ const icon: IconDefinition = {
           custom: 0,
           d: 'M7 2h1',
           initial: 'normal',
-          variants: PATH_VARIANTS
+          variants: PATH_VARIANTS,
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -78,9 +78,9 @@ const icon: IconDefinition = {
           custom: 3,
           d: 'm22 22-5-10-5 10',
           initial: 'normal',
-          variants: PATH_VARIANTS
+          variants: PATH_VARIANTS,
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -89,11 +89,11 @@ const icon: IconDefinition = {
           custom: 3,
           d: 'M14 18h6',
           initial: 'normal',
-          variants: PATH_VARIANTS
+          variants: PATH_VARIANTS,
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

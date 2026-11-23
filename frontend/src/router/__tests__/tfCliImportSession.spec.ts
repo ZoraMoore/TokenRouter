@@ -48,11 +48,7 @@ describe('router tf CLI session initialization', () => {
 
   it('removes the secret before an unauthenticated redirect captures fullPath', async () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-    window.history.replaceState(
-      {},
-      '',
-      '/keys?scope=personal#tfcli=1.43110.AAECAwQFBgcICQoLDA0ODw',
-    )
+    window.history.replaceState({}, '', '/keys?scope=personal#tfcli=1.43110.AAECAwQFBgcICQoLDA0ODw')
 
     const { default: router } = await import('@/router')
     expect(window.location.hash).toBe('')

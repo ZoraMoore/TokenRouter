@@ -65,7 +65,7 @@ export const adminAPI = {
   payment: adminPaymentAPI,
   riskControl: riskControlAPI,
   audit: auditAPI,
-  teams: teamsAPI
+  teams: teamsAPI,
 }
 
 export {
@@ -97,7 +97,7 @@ export {
   adminPaymentAPI,
   riskControlAPI,
   auditAPI,
-  teamsAPI
+  teamsAPI,
 }
 
 export default adminAPI
@@ -112,13 +112,13 @@ export type {
   UpdateProfileRequest,
   TLSFingerprintCollectorStatus,
   TLSFingerprintCollectorSession,
-  TLSFingerprintCaptureRecord
+  TLSFingerprintCaptureRecord,
 } from './tlsFingerprintProfile'
 export type {
   TLSFingerprintRouter,
   TLSFingerprintRouterRule,
   TLSFingerprintRouterMatchType,
   CreateTLSFingerprintRouterRequest,
-  UpdateTLSFingerprintRouterRequest
+  UpdateTLSFingerprintRouterRequest,
 } from './tlsFingerprintRouter'
 export type { ContentModerationConfig, ContentModerationLog, ModerationMode } from './riskControl'

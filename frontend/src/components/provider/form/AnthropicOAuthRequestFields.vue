@@ -18,13 +18,17 @@
     <Collapse :open="cacheTTLOverrideEnabled" unmount-on-hide>
       <SettingsSubpanel>
         <div>
-          <label :for="`${uid}-cache-ttl-target`" class="input-label">{{ t('admin.providers.quotaControl.cacheTTLOverride.target') }}</label>
+          <label :for="`${uid}-cache-ttl-target`" class="input-label">{{
+            t('admin.providers.quotaControl.cacheTTLOverride.target')
+          }}</label>
           <Select
             :id="`${uid}-cache-ttl-target`"
             v-model="cacheTTLOverrideTarget"
             :options="CACHE_TTL_OVERRIDE_TARGET_OPTIONS"
           />
-          <p class="input-hint">{{ t('admin.providers.quotaControl.cacheTTLOverride.targetHint') }}</p>
+          <p class="input-hint">{{
+            t('admin.providers.quotaControl.cacheTTLOverride.targetHint')
+          }}</p>
         </div>
       </SettingsSubpanel>
     </Collapse>

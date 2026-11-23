@@ -10,12 +10,17 @@
       @click="toggleDropdown"
     >
       <Icon name="chat" size="md" />
-      <span v-if="showLabel" class="max-w-14 truncate text-xs leading-none sm:max-w-24">{{ t('common.contactSupport') }}</span>
+      <span v-if="showLabel" class="max-w-14 truncate text-xs leading-none sm:max-w-24">{{
+        t('common.contactSupport')
+      }}</span>
     </button>
 
     <!-- 联系方式逐条成行：链接在新窗口打开，纯文本点击复制。 -->
     <MotionTransition name="dropdown-fade">
-      <div v-if="isOpen" class="dropdown fixed right-4 top-[var(--header-h)] z-50 mt-2 w-72 origin-top-right py-0 sm:absolute sm:right-0 sm:top-full">
+      <div
+        v-if="isOpen"
+        class="dropdown fixed right-4 top-[var(--header-h)] z-50 mt-2 w-72 origin-top-right py-0 sm:absolute sm:right-0 sm:top-full"
+      >
         <div class="menu-section">
           <div class="menu-heading">{{ t('common.contactSupport') }}</div>
           <template v-for="(entry, idx) in contactEntries" :key="idx">
@@ -28,7 +33,11 @@
               :title="entry.value"
               @click="closeDropdown"
             >
-              <span v-if="entry.label" class="shrink-0 font-normal text-primary-900/60 dark:text-dark-400">{{ entry.label }}</span>
+              <span
+                v-if="entry.label"
+                class="shrink-0 font-normal text-primary-900/60 dark:text-dark-400"
+                >{{ entry.label }}</span
+              >
               <span class="ml-auto min-w-0 truncate">{{ formatContactUrl(entry.url) }}</span>
               <Icon name="externalLink" size="sm" class="shrink-0" />
             </a>
@@ -39,7 +48,11 @@
               :title="t('common.copy')"
               @click="copyContact(entry.value)"
             >
-              <span v-if="entry.label" class="shrink-0 font-normal text-primary-900/60 dark:text-dark-400">{{ entry.label }}</span>
+              <span
+                v-if="entry.label"
+                class="shrink-0 font-normal text-primary-900/60 dark:text-dark-400"
+                >{{ entry.label }}</span
+              >
               <span class="ml-auto min-w-0 truncate tabular-nums">{{ entry.value }}</span>
               <Icon name="copy" size="sm" class="shrink-0" />
             </button>
@@ -80,15 +93,21 @@ const contactEntries = computed<ContactEntry[]>(() => {
   if (!raw) return []
   return raw
     .split(/[，,;；\n]+/)
-    .map(part => part.trim())
+    .map((part) => part.trim())
     .filter(Boolean)
-    .map(part => {
+    .map((part) => {
       // 找第一个不属于协议（://）的冒号作为“标签：值”分隔符。
       let sep = -1
       for (let i = 0; i < part.length; i++) {
         const ch = part[i]
-        if (ch === '：') { sep = i; break }
-        if (ch === ':' && part.slice(i, i + 3) !== '://') { sep = i; break }
+        if (ch === '：') {
+          sep = i
+          break
+        }
+        if (ch === ':' && part.slice(i, i + 3) !== '://') {
+          sep = i
+          break
+        }
       }
       let label = ''
       let value = part
@@ -99,7 +118,7 @@ const contactEntries = computed<ContactEntry[]>(() => {
       const url = /^https?:\/\/\S+$/.test(value) ? value : ''
       return { label, value, url }
     })
-    .filter(e => e.value)
+    .filter((e) => e.value)
 })
 
 function toggleDropdown() {

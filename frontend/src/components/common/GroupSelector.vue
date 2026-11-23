@@ -2,7 +2,9 @@
   <div>
     <label class="input-label">
       {{ t('admin.users.groups') }}
-      <span class="font-normal text-gray-400">{{ t('common.selectedCount', { count: modelValue.length }) }}</span>
+      <span class="font-normal text-gray-400">{{
+        t('common.selectedCount', { count: modelValue.length })
+      }}</span>
     </label>
     <div
       v-if="isSearchable"
@@ -21,14 +23,19 @@
         'grid max-h-32 grid-cols-2 gap-1 overflow-y-auto p-2',
         isSearchable
           ? 'rounded-b-control border border-t-0 border-gray-200 bg-gray-50 dark:border-dark-600 dark:bg-dark-800'
-          : 'rounded-control border border-gray-200 bg-gray-50 dark:border-dark-600 dark:bg-dark-800'
+          : 'rounded-control border border-gray-200 bg-gray-50 dark:border-dark-600 dark:bg-dark-800',
       ]"
     >
       <label
         v-for="group in filteredGroups"
         :key="group.id"
         class="flex cursor-pointer items-center gap-2 rounded-compact px-2 py-1.5 transition-colors hover:bg-white dark:hover:bg-dark-700"
-        :title="t('admin.groups.rateAndProviders', { rate: group.rate_multiplier, count: group.provider_count || 0 })"
+        :title="
+          t('admin.groups.rateAndProviders', {
+            rate: group.rate_multiplier,
+            count: group.provider_count || 0,
+          })
+        "
       >
         <input
           type="checkbox"
@@ -77,7 +84,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  searchable: 'auto'
+  searchable: 'auto',
 })
 const emit = defineEmits<{
   'update:modelValue': [value: number[]]
@@ -96,7 +103,7 @@ const filteredGroups = computed(() => {
   if (isSearchable.value && searchText.value) {
     const q = searchText.value.toLowerCase()
     result = result.filter(
-      (g) => g.name.toLowerCase().includes(q) || g.description?.toLowerCase().includes(q)
+      (g) => g.name.toLowerCase().includes(q) || g.description?.toLowerCase().includes(q),
     )
   }
   return result

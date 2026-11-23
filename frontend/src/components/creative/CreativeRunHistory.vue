@@ -87,7 +87,11 @@
             v-for="run in studio.runHistory.value"
             :key="run.id"
             class="rounded-control transition-colors"
-            :class="studio.currentRun.value?.id === run.id || expandedRunId === run.id ? 'bg-primary-500/8' : 'hover:bg-gray-50 dark:hover:bg-dark-800'"
+            :class="
+              studio.currentRun.value?.id === run.id || expandedRunId === run.id
+                ? 'bg-primary-500/8'
+                : 'hover:bg-gray-50 dark:hover:bg-dark-800'
+            "
           >
             <!-- 行头：点击原地展开 / 收起 -->
             <button type="button" class="w-full px-2.5 py-2 text-left" @click="toggleRun(run.id)">
@@ -100,10 +104,16 @@
                     class="animate-spin"
                     :animate-on-hover="false"
                   />
-                  <span v-else class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>
+                  <span
+                    v-else
+                    class="h-1.5 w-1.5 rounded-full bg-current"
+                    aria-hidden="true"
+                  ></span>
                   {{ t(`creative.status.${run.status}`, run.status) }}
                 </span>
-                <span class="min-w-0 flex-1 truncate text-xs text-gray-500 dark:text-dark-300">{{ run.model }}</span>
+                <span class="min-w-0 flex-1 truncate text-xs text-gray-500 dark:text-dark-300">{{
+                  run.model
+                }}</span>
                 <Icon
                   name="chevronDown"
                   size="sm"
@@ -119,8 +129,12 @@
               >
                 {{ paramsFor(run.id)!.prompt }}
               </p>
-              <div class="mt-1 flex items-center gap-2 text-xs tabular-nums text-gray-400 dark:text-dark-400">
-                <span :title="formatRunTime(run.created_at)">{{ formatRunRelative(run.created_at) }}</span>
+              <div
+                class="mt-1 flex items-center gap-2 text-xs tabular-nums text-gray-400 dark:text-dark-400"
+              >
+                <span :title="formatRunTime(run.created_at)">{{
+                  formatRunRelative(run.created_at)
+                }}</span>
                 <span
                   v-if="formatElapsed(run)"
                   class="inline-flex shrink-0 items-center gap-1"
@@ -130,7 +144,11 @@
                   <Icon name="clock" size="xs" aria-hidden="true" />
                   <span>{{ formatElapsed(run) }}</span>
                 </span>
-                <span v-if="run.actual_cost != null" class="ml-auto">{{ t('creative.result.actualCost', { cost: formatBalanceAmount(run.actual_cost, { fractionDigits: 3 }) }) }}</span>
+                <span v-if="run.actual_cost != null" class="ml-auto">{{
+                  t('creative.result.actualCost', {
+                    cost: formatBalanceAmount(run.actual_cost, { fractionDigits: 3 }),
+                  })
+                }}</span>
               </div>
             </button>
 
@@ -142,13 +160,21 @@
                     <!-- 提交参数：完整提示词和参数标签。本机没有这次任务的记录时显示说明 -->
                     <div class="space-y-2 rounded-control bg-white p-2 dark:bg-dark-950">
                       <div v-if="paramsFor(run.id)" class="flex items-start gap-1">
-                        <p class="max-h-40 min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-gray-800 dark:text-dark-100">{{ paramsFor(run.id)!.prompt }}</p>
+                        <p
+                          class="max-h-40 min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-gray-800 dark:text-dark-100"
+                          >{{ paramsFor(run.id)!.prompt }}</p
+                        >
                         <button
                           type="button"
                           class="history-param-btn"
                           :title="t('creative.history.copyPrompt')"
                           :aria-label="t('creative.history.copyPrompt')"
-                          @click="copyToClipboard(paramsFor(run.id)!.prompt, t('creative.history.promptCopied'))"
+                          @click="
+                            copyToClipboard(
+                              paramsFor(run.id)!.prompt,
+                              t('creative.history.promptCopied'),
+                            )
+                          "
                         >
                           <Icon name="copy" size="xs" />
                         </button>
@@ -162,16 +188,29 @@
                           <Icon name="edit" size="xs" />
                         </button>
                       </div>
-                      <p v-else class="text-xs text-gray-400 dark:text-dark-400">{{ t('creative.history.promptUnavailable') }}</p>
+                      <p v-else class="text-xs text-gray-400 dark:text-dark-400">{{
+                        t('creative.history.promptUnavailable')
+                      }}</p>
                       <div class="flex flex-wrap gap-1">
-                        <span v-for="tag in paramTags(run)" :key="tag.key" class="history-param-tag">
-                          <span v-if="tag.label" class="text-gray-400 dark:text-dark-400">{{ tag.label }}</span>
+                        <span
+                          v-for="tag in paramTags(run)"
+                          :key="tag.key"
+                          class="history-param-tag"
+                        >
+                          <span v-if="tag.label" class="text-gray-400 dark:text-dark-400">{{
+                            tag.label
+                          }}</span>
                           {{ tag.value }}
                         </span>
                       </div>
                     </div>
-                    <div v-if="isActive(run)" class="flex items-center gap-3 text-xs text-gray-500 dark:text-dark-300">
-                      <div class="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-control bg-white dark:bg-dark-950">
+                    <div
+                      v-if="isActive(run)"
+                      class="flex items-center gap-3 text-xs text-gray-500 dark:text-dark-300"
+                    >
+                      <div
+                        class="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-control bg-white dark:bg-dark-950"
+                      >
                         <Icon
                           name="loader"
                           size="md"
@@ -180,7 +219,9 @@
                         />
                       </div>
                       <div class="min-w-0">
-                        <span class="block">{{ t(`creative.status.${run.status}`, run.status) }}</span>
+                        <span class="block">{{
+                          t(`creative.status.${run.status}`, run.status)
+                        }}</span>
                         <span
                           v-if="formatElapsed(run)"
                           data-testid="creative-run-elapsed"
@@ -202,17 +243,28 @@
                       >
                         <img
                           v-if="assetFor(run.id, output.output_index)"
-                          :src="urlForAsset(outputAssetKey(run.id, output.output_index), assetFor(run.id, output.output_index)!.blob)"
+                          :src="
+                            urlForAsset(
+                              outputAssetKey(run.id, output.output_index),
+                              assetFor(run.id, output.output_index)!.blob,
+                            )
+                          "
                           :alt="`output-${output.output_index}`"
                           draggable="true"
                           class="block h-auto w-full cursor-grab select-none active:cursor-grabbing"
                           @dragstart.stop="onOutputDragStart($event, run.id, output.output_index)"
                         />
-                        <div v-else class="flex h-24 w-full flex-col items-center justify-center gap-1 text-gray-400 dark:text-dark-500">
+                        <div
+                          v-else
+                          class="flex h-24 w-full flex-col items-center justify-center gap-1 text-gray-400 dark:text-dark-500"
+                        >
                           <Icon name="modalityImage" size="sm" />
                           <span class="text-xs">{{ t('creative.result.missing') }}</span>
                         </div>
-                        <div v-if="assetFor(run.id, output.output_index)" class="history-output-actions">
+                        <div
+                          v-if="assetFor(run.id, output.output_index)"
+                          class="history-output-actions"
+                        >
                           <button
                             type="button"
                             class="history-output-btn"
@@ -234,14 +286,19 @@
                         </div>
                       </div>
                     </template>
-                    <p v-else class="text-xs text-gray-400 dark:text-dark-400">{{ t('creative.history.noOutputs') }}</p>
+                    <p v-else class="text-xs text-gray-400 dark:text-dark-400">{{
+                      t('creative.history.noOutputs')
+                    }}</p>
                   </div>
                 </div>
               </div>
             </MotionTransition>
           </div>
         </div>
-        <p v-else-if="!studio.loadingHistory.value" class="py-8 text-center text-xs text-gray-400 dark:text-dark-400">
+        <p
+          v-else-if="!studio.loadingHistory.value"
+          class="py-8 text-center text-xs text-gray-400 dark:text-dark-400"
+        >
           {{ t('creative.history.empty') }}
         </p>
       </div>
@@ -305,7 +362,9 @@ const triggerButtonRef = ref<HTMLButtonElement | null>(null)
 const headerIconRef = ref<HTMLSpanElement | null>(null)
 const closeButtonRef = ref<HTMLButtonElement | null>(null)
 // 发送动画的落点：侧栏收起时是右上角入口，展开时是侧栏标题前的图标
-const historyButtonRef = computed<HTMLElement | null>(() => (open.value ? headerIconRef.value : triggerButtonRef.value))
+const historyButtonRef = computed<HTMLElement | null>(() =>
+  open.value ? headerIconRef.value : triggerButtonRef.value,
+)
 // 发送动画落到历史入口时播放一次弹跳，由 animationend 复位
 const bumping = ref(false)
 
@@ -360,12 +419,33 @@ function paramTags(run: CreativeRun): ParamTag[] {
   push('group', params?.groupName, t('creative.history.params.group'))
   push('size', params?.imageSize || run.image_size, t('creative.history.params.size'))
   const ratio = params?.aspectRatio || run.aspect_ratio
-  push('ratio', ratio === 'auto' ? t('creative.composer.autoRatio') : ratio, t('creative.history.params.ratio'))
-  if (params?.quality) push('quality', t(`creative.qualities.${params.quality}`, params.quality), t('creative.panel.quality'))
-  if (params?.background) push('background', t(`creative.backgrounds.${params.background}`, params.background), t('creative.panel.background'))
-  if (params?.thinkingLevel) push('thinking', t(`creative.thinkingLevels.${params.thinkingLevel}`, params.thinkingLevel), t('creative.history.params.thinking'))
-  if (params?.referenceCount) push('references', String(params.referenceCount), t('creative.history.params.references'))
-  if (run.requested_output_count > 1) push('count', String(run.requested_output_count), t('creative.history.params.count'))
+  push(
+    'ratio',
+    ratio === 'auto' ? t('creative.composer.autoRatio') : ratio,
+    t('creative.history.params.ratio'),
+  )
+  if (params?.quality)
+    push(
+      'quality',
+      t(`creative.qualities.${params.quality}`, params.quality),
+      t('creative.panel.quality'),
+    )
+  if (params?.background)
+    push(
+      'background',
+      t(`creative.backgrounds.${params.background}`, params.background),
+      t('creative.panel.background'),
+    )
+  if (params?.thinkingLevel)
+    push(
+      'thinking',
+      t(`creative.thinkingLevels.${params.thinkingLevel}`, params.thinkingLevel),
+      t('creative.history.params.thinking'),
+    )
+  if (params?.referenceCount)
+    push('references', String(params.referenceCount), t('creative.history.params.references'))
+  if (run.requested_output_count > 1)
+    push('count', String(run.requested_output_count), t('creative.history.params.count'))
   return tags
 }
 

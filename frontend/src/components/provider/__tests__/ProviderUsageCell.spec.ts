@@ -4,15 +4,15 @@ import ProviderUsageCell from '../ProviderUsageCell.vue'
 import type { Provider } from '@/types'
 
 const { getUsage } = vi.hoisted(() => ({
-  getUsage: vi.fn()
+  getUsage: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     providers: {
-      getUsage
-    }
-  }
+      getUsage,
+    },
+  },
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -20,8 +20,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -68,7 +68,7 @@ describe('ProviderUsageCell', () => {
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
         dispatchEvent: vi.fn(),
-      }))
+      })),
     })
   })
 
@@ -79,8 +79,10 @@ describe('ProviderUsageCell', () => {
     const wrapper = mount(ProviderUsageCell, {
       props: {
         provider: makeProvider({
-          platform: 'openai', type: 'apikey',
-          quota_monthly_limit: 100, quota_monthly_used: 25,
+          platform: 'openai',
+          type: 'apikey',
+          quota_monthly_limit: 100,
+          quota_monthly_used: 25,
           quota_monthly_reset_mode: mode,
           extra: {
             quota_monthly_reset_mode: mode,
@@ -94,7 +96,9 @@ describe('ProviderUsageCell', () => {
     const bar = wrapper.findComponent({ name: 'UsageProgressBar' })
     expect(bar.props('utilization')).toBe(25)
     expect(bar.props('label')).toBe(mode === 'fixed' ? 'M' : '30d')
-    expect(bar.props('resetsAt')).toBe(mode === 'fixed' ? '2026-11-01T00:00:00Z' : '2026-10-31T00:00:00.000Z')
+    expect(bar.props('resetsAt')).toBe(
+      mode === 'fixed' ? '2026-11-01T00:00:00Z' : '2026-10-31T00:00:00.000Z',
+    )
     wrapper.unmount()
   })
 
@@ -117,23 +121,24 @@ describe('ProviderUsageCell', () => {
               next_refresh_at: '2026-07-23T01:00:00Z',
               data: {
                 five_hour: { used_percent: 12 },
-                seven_day: { used_percent: 34 }
-              }
-            }
-          }
-        })
+                seven_day: { used_percent: 34 },
+              },
+            },
+          },
+        }),
       },
       global: {
         stubs: {
           OllamaCloudUsageCell: {
             props: ['provider'],
             emits: ['updated'],
-            template: '<button data-test="embedded-ollama" @click="$emit(\'updated\', { ...provider.ollama_cloud_usage, auto_refresh_enabled: false })">{{ provider.ollama_cloud_usage.snapshot.data.five_hour.used_percent }}</button>'
+            template:
+              '<button data-test="embedded-ollama" @click="$emit(\'updated\', { ...provider.ollama_cloud_usage, auto_refresh_enabled: false })">{{ provider.ollama_cloud_usage.snapshot.data.five_hour.used_percent }}</button>',
           },
           UsageProgressBar: true,
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     expect(wrapper.get('[data-test="embedded-ollama"]').text()).toBe('12')
@@ -156,19 +161,19 @@ describe('ProviderUsageCell', () => {
           type: 'apikey',
           credentials: {
             provider_type: 'third_party',
-            base_url: 'https://provider.example.test'
-          }
+            base_url: 'https://provider.example.test',
+          },
         }),
-        requestBatchedUsage
+        requestBatchedUsage,
       },
       global: {
         stubs: {
           UsageProgressBar: true,
           ProviderQuotaInfo: {
-            template: '<div>official Gemini quota</div>'
-          }
-        }
-      }
+            template: '<div>official Gemini quota</div>',
+          },
+        },
+      },
     })
 
     await flushPromises()
@@ -183,17 +188,17 @@ describe('ProviderUsageCell', () => {
       antigravity_quota: {
         'gemini-2.5-flash-image': {
           utilization: 45,
-          reset_time: '2026-03-01T11:00:00Z'
+          reset_time: '2026-03-01T11:00:00Z',
         },
         'gemini-3.1-flash-image': {
           utilization: 20,
-          reset_time: '2026-03-01T10:00:00Z'
+          reset_time: '2026-03-01T10:00:00Z',
         },
         'gemini-3-pro-image': {
           utilization: 70,
-          reset_time: '2026-03-01T09:00:00Z'
-        }
-      }
+          reset_time: '2026-03-01T09:00:00Z',
+        },
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -202,23 +207,25 @@ describe('ProviderUsageCell', () => {
           id: 1001,
           platform: 'antigravity',
           type: 'oauth',
-          extra: {}
-        })
+          extra: {},
+        }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'resetsAt', 'color'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ resetsAt }}</div>'
+            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ resetsAt }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
 
-    expect(wrapper.text()).toContain('admin.providers.usageWindow.gemini3Image|70|2026-03-01T09:00:00Z')
+    expect(wrapper.text()).toContain(
+      'admin.providers.usageWindow.gemini3Image|70|2026-03-01T09:00:00Z',
+    )
   })
 
   it('Antigravity 会显示 AI Credits 余额信息', async () => {
@@ -227,9 +234,9 @@ describe('ProviderUsageCell', () => {
         {
           credit_type: 'GOOGLE_ONE_AI',
           amount: 25,
-          minimum_balance: 5
-        }
-      ]
+          minimum_balance: 5,
+        },
+      ],
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -238,15 +245,15 @@ describe('ProviderUsageCell', () => {
           id: 1002,
           platform: 'antigravity',
           type: 'oauth',
-          extra: {}
-        })
+          extra: {},
+        }),
       },
       global: {
         stubs: {
           UsageProgressBar: true,
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -254,7 +261,6 @@ describe('ProviderUsageCell', () => {
     expect(wrapper.text()).toContain('admin.providers.aiCreditsBalance')
     expect(wrapper.text()).toContain('25')
   })
-
 
   it('OpenAI OAuth 快照已过期时首屏会重新请求 usage', async () => {
     getUsage.mockResolvedValue({
@@ -267,8 +273,8 @@ describe('ProviderUsageCell', () => {
           tokens: 300,
           cost: 0.03,
           standard_cost: 0.03,
-          user_cost: 0.03
-        }
+          user_cost: 0.03,
+        },
       },
       seven_day: {
         utilization: 77,
@@ -279,9 +285,9 @@ describe('ProviderUsageCell', () => {
           tokens: 300,
           cost: 0.03,
           standard_cost: 0.03,
-          user_cost: 0.03
-        }
-      }
+          user_cost: 0.03,
+        },
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -295,19 +301,20 @@ describe('ProviderUsageCell', () => {
             codex_5h_used_percent: 12,
             codex_5h_reset_at: '2026-03-08T12:00:00Z',
             codex_7d_used_percent: 34,
-            codex_7d_reset_at: '2026-03-13T12:00:00Z'
-          }
-        })
+            codex_7d_reset_at: '2026-03-13T12:00:00Z',
+          },
+        }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>'
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -328,8 +335,8 @@ describe('ProviderUsageCell', () => {
           tokens: 900,
           cost: 0.09,
           standard_cost: 0.09,
-          user_cost: 0.09
-        }
+          user_cost: 0.09,
+        },
       },
       seven_day: {
         utilization: 36,
@@ -340,9 +347,9 @@ describe('ProviderUsageCell', () => {
           tokens: 900,
           cost: 0.09,
           standard_cost: 0.09,
-          user_cost: 0.09
-        }
-      }
+          user_cost: 0.09,
+        },
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -356,19 +363,20 @@ describe('ProviderUsageCell', () => {
             codex_5h_used_percent: 12,
             codex_5h_reset_at: '2099-03-07T12:00:00Z',
             codex_7d_used_percent: 34,
-            codex_7d_reset_at: '2099-03-13T12:00:00Z'
-          }
-        })
+            codex_7d_reset_at: '2099-03-13T12:00:00Z',
+          },
+        }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>'
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -390,8 +398,8 @@ describe('ProviderUsageCell', () => {
           tokens: 900,
           cost: 0.09,
           standard_cost: 0.09,
-          user_cost: 0.09
-        }
+          user_cost: 0.09,
+        },
       },
       seven_day: {
         utilization: 36,
@@ -402,9 +410,9 @@ describe('ProviderUsageCell', () => {
           tokens: 900,
           cost: 0.09,
           standard_cost: 0.09,
-          user_cost: 0.09
-        }
-      }
+          user_cost: 0.09,
+        },
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -418,21 +426,22 @@ describe('ProviderUsageCell', () => {
             codex_5h_used_percent: 12,
             codex_5h_reset_at: '2099-03-07T12:00:00Z',
             codex_7d_used_percent: 34,
-            codex_7d_reset_at: '2099-03-13T12:00:00Z'
+            codex_7d_reset_at: '2099-03-13T12:00:00Z',
           },
-          rate_limit_reset_at: null
+          rate_limit_reset_at: null,
         }),
-        manualRefreshToken: 0
+        manualRefreshToken: 0,
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>'
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -459,10 +468,10 @@ describe('ProviderUsageCell', () => {
           tokens: 900,
           cost: 0.09,
           standard_cost: 0.09,
-          user_cost: 0.09
-        }
+          user_cost: 0.09,
+        },
       },
-      seven_day: null
+      seven_day: null,
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -474,19 +483,20 @@ describe('ProviderUsageCell', () => {
           extra: {
             codex_usage_updated_at: '2099-03-07T10:00:00Z',
             codex_5h_used_percent: 12,
-            codex_5h_reset_at: '2099-03-07T12:00:00Z'
-          }
-        })
+            codex_5h_reset_at: '2099-03-07T12:00:00Z',
+          },
+        }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>'
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -512,8 +522,8 @@ describe('ProviderUsageCell', () => {
           tokens: 125000000,
           cost: 98.01,
           standard_cost: 98.01,
-          user_cost: 352.19
-        }
+          user_cost: 352.19,
+        },
       },
       seven_day: {
         utilization: 28,
@@ -524,9 +534,9 @@ describe('ProviderUsageCell', () => {
           tokens: 689200000,
           cost: 665.61,
           standard_cost: 665.61,
-          user_cost: 2327.34
-        }
-      }
+          user_cost: 2327.34,
+        },
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -535,18 +545,19 @@ describe('ProviderUsageCell', () => {
           id: 2014,
           platform: 'openai',
           type: 'oauth',
-          extra: {}
-        })
+          extra: {},
+        }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.requests }}</div>'
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.requests }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -560,7 +571,7 @@ describe('ProviderUsageCell', () => {
     const p = makeProvider({ id: 2901, platform: 'openai', type: 'oauth' })
     const wrapper = mount(ProviderUsageCell, {
       props: { provider: p, quotaRefreshToken: 2, requestBatchedUsage: vi.fn() },
-      global: { stubs: { UsageProgressBar: true, ProviderQuotaInfo: true } }
+      global: { stubs: { UsageProgressBar: true, ProviderQuotaInfo: true } },
     })
     const controls = wrapper.getComponent({ name: 'OpenAIQuotaResetCell' })
     expect(controls.props('refreshToken')).toBe(2)
@@ -568,16 +579,29 @@ describe('ProviderUsageCell', () => {
     expect(wrapper.emitted('invite-reset')).toEqual([[p]])
     const now = Math.floor(Date.now() / 1000)
     controls.vm.$emit('quota-updated', {
-      fetched_at: now, rate_limit: {
+      fetched_at: now,
+      rate_limit: {
         primary_window: { used_percent: 22, limit_window_seconds: 604800, reset_at: now + 800 },
-        secondary_window: { used_percent: 3, limit_window_seconds: 18000, reset_at: now + 100 }
-      }
+        secondary_window: { used_percent: 3, limit_window_seconds: 18000, reset_at: now + 100 },
+      },
     })
     await flushPromises()
-    expect(wrapper.findAllComponents({ name: 'UsageProgressBar' }).map(bar => [bar.props('label'), bar.props('utilization')])).toEqual([['5h', 3], ['7d', 22]])
-    await wrapper.setProps({ batchedUsage: {
-      updated_at: new Date((now - 100) * 1000).toISOString(), five_hour: null, seven_day: null, seven_day_sonnet: null
-    } })
+    expect(
+      wrapper
+        .findAllComponents({ name: 'UsageProgressBar' })
+        .map((bar) => [bar.props('label'), bar.props('utilization')]),
+    ).toEqual([
+      ['5h', 3],
+      ['7d', 22],
+    ])
+    await wrapper.setProps({
+      batchedUsage: {
+        updated_at: new Date((now - 100) * 1000).toISOString(),
+        five_hour: null,
+        seven_day: null,
+        seven_day_sonnet: null,
+      },
+    })
     expect(wrapper.findAllComponents({ name: 'UsageProgressBar' })).toHaveLength(2)
   })
 
@@ -586,10 +610,10 @@ describe('ProviderUsageCell', () => {
       five_hour: {
         utilization: 99,
         resets_at: '2099-03-07T12:00:00Z',
-        remaining_seconds: 3600
+        remaining_seconds: 3600,
       },
       seven_day: null,
-      quota_auto_paused: true
+      quota_auto_paused: true,
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -599,18 +623,18 @@ describe('ProviderUsageCell', () => {
           platform: 'openai',
           type: 'oauth',
           quota_auto_paused: false,
-          extra: {}
-        })
+          extra: {},
+        }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>'
+            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -625,19 +649,19 @@ describe('ProviderUsageCell', () => {
         five_hour: {
           utilization: 99,
           resets_at: '2099-03-07T12:00:00Z',
-          remaining_seconds: 3600
+          remaining_seconds: 3600,
         },
         seven_day: null,
-        quota_auto_paused: true
+        quota_auto_paused: true,
       })
       .mockResolvedValueOnce({
         five_hour: {
           utilization: 10,
           resets_at: '2099-03-07T12:00:00Z',
-          remaining_seconds: 3600
+          remaining_seconds: 3600,
         },
         seven_day: null,
-        quota_auto_paused: false
+        quota_auto_paused: false,
       })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -647,18 +671,18 @@ describe('ProviderUsageCell', () => {
           platform: 'openai',
           type: 'oauth',
           quota_auto_paused: true,
-          extra: {}
-        })
+          extra: {},
+        }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>'
+            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -674,406 +698,423 @@ describe('ProviderUsageCell', () => {
   })
 
   it('OpenAI OAuth 在无 codex 快照时会回退显示 usage 接口窗口', async () => {
-	getUsage.mockResolvedValue({
-	  five_hour: {
-	    utilization: 0,
-	    resets_at: null,
-	    remaining_seconds: 0,
-	    window_stats: {
-	      requests: 2,
-	      tokens: 27700,
-	      cost: 0.06,
-	      standard_cost: 0.06,
-	      user_cost: 0.06
-	    }
-	  },
-	  seven_day: {
-	    utilization: 0,
-	    resets_at: null,
-	    remaining_seconds: 0,
-	    window_stats: {
-	      requests: 2,
-	      tokens: 27700,
-	      cost: 0.06,
-	      standard_cost: 0.06,
-	      user_cost: 0.06
-	    }
-	  }
-	})
+    getUsage.mockResolvedValue({
+      five_hour: {
+        utilization: 0,
+        resets_at: null,
+        remaining_seconds: 0,
+        window_stats: {
+          requests: 2,
+          tokens: 27700,
+          cost: 0.06,
+          standard_cost: 0.06,
+          user_cost: 0.06,
+        },
+      },
+      seven_day: {
+        utilization: 0,
+        resets_at: null,
+        remaining_seconds: 0,
+        window_stats: {
+          requests: 2,
+          tokens: 27700,
+          cost: 0.06,
+          standard_cost: 0.06,
+          user_cost: 0.06,
+        },
+      },
+    })
 
-		const wrapper = mount(ProviderUsageCell, {
-		  props: {
-		    provider: makeProvider({
-		      id: 2002,
-		      platform: 'openai',
-		      type: 'oauth',
-		      extra: {}
-		    })
-		  },
-	  global: {
-	    stubs: {
-	      UsageProgressBar: {
-	        props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
-	        template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>'
-	      },
-	      ProviderQuotaInfo: true
-	    }
-	  }
-	})
+    const wrapper = mount(ProviderUsageCell, {
+      props: {
+        provider: makeProvider({
+          id: 2002,
+          platform: 'openai',
+          type: 'oauth',
+          extra: {},
+        }),
+      },
+      global: {
+        stubs: {
+          UsageProgressBar: {
+            props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>',
+          },
+          ProviderQuotaInfo: true,
+        },
+      },
+    })
 
-	await flushPromises()
+    await flushPromises()
 
-	expect(getUsage).toHaveBeenCalledWith(2002)
-	expect(wrapper.text()).toContain('5h|0|27700')
-	expect(wrapper.text()).toContain('7d|0|27700')
+    expect(getUsage).toHaveBeenCalledWith(2002)
+    expect(wrapper.text()).toContain('5h|0|27700')
+    expect(wrapper.text()).toContain('7d|0|27700')
   })
 
   it('OpenAI OAuth 在行数据刷新但仍无 codex 快照时会重新拉取 usage', async () => {
-	getUsage
-	  .mockResolvedValueOnce({
-	    five_hour: {
-	      utilization: 0,
-	      resets_at: null,
-	      remaining_seconds: 0,
-	      window_stats: {
-	        requests: 1,
-	        tokens: 100,
-	        cost: 0.01,
-	        standard_cost: 0.01,
-	        user_cost: 0.01
-	      }
-	    },
-	    seven_day: null
-	  })
-	  .mockResolvedValueOnce({
-	    five_hour: {
-	      utilization: 0,
-	      resets_at: null,
-	      remaining_seconds: 0,
-	      window_stats: {
-	        requests: 2,
-	        tokens: 200,
-	        cost: 0.02,
-	        standard_cost: 0.02,
-	        user_cost: 0.02
-	      }
-	    },
-	    seven_day: null
-	  })
+    getUsage
+      .mockResolvedValueOnce({
+        five_hour: {
+          utilization: 0,
+          resets_at: null,
+          remaining_seconds: 0,
+          window_stats: {
+            requests: 1,
+            tokens: 100,
+            cost: 0.01,
+            standard_cost: 0.01,
+            user_cost: 0.01,
+          },
+        },
+        seven_day: null,
+      })
+      .mockResolvedValueOnce({
+        five_hour: {
+          utilization: 0,
+          resets_at: null,
+          remaining_seconds: 0,
+          window_stats: {
+            requests: 2,
+            tokens: 200,
+            cost: 0.02,
+            standard_cost: 0.02,
+            user_cost: 0.02,
+          },
+        },
+        seven_day: null,
+      })
 
-		const wrapper = mount(ProviderUsageCell, {
-		  props: {
-		    provider: makeProvider({
-		      id: 2003,
-		      platform: 'openai',
-		      type: 'oauth',
-		      updated_at: '2026-03-07T10:00:00Z',
-		      extra: {}
-		    })
-		  },
-	  global: {
-	    stubs: {
-	      UsageProgressBar: {
-	        props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
-	        template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>'
-	      },
-	      ProviderQuotaInfo: true
-	    }
-	  }
-	})
+    const wrapper = mount(ProviderUsageCell, {
+      props: {
+        provider: makeProvider({
+          id: 2003,
+          platform: 'openai',
+          type: 'oauth',
+          updated_at: '2026-03-07T10:00:00Z',
+          extra: {},
+        }),
+      },
+      global: {
+        stubs: {
+          UsageProgressBar: {
+            props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>',
+          },
+          ProviderQuotaInfo: true,
+        },
+      },
+    })
 
-	await flushPromises()
-	expect(wrapper.text()).toContain('5h|0|100')
-	expect(getUsage).toHaveBeenCalledTimes(1)
+    await flushPromises()
+    expect(wrapper.text()).toContain('5h|0|100')
+    expect(getUsage).toHaveBeenCalledTimes(1)
 
-	await wrapper.setProps({
-	  provider: {
-	    id: 2003,
-	    platform: 'openai',
-	    type: 'oauth',
-	    updated_at: '2026-03-07T10:01:00Z',
-	    extra: {}
-	  }
-	})
+    await wrapper.setProps({
+      provider: {
+        id: 2003,
+        platform: 'openai',
+        type: 'oauth',
+        updated_at: '2026-03-07T10:01:00Z',
+        extra: {},
+      },
+    })
 
-	await flushPromises()
-	expect(getUsage).toHaveBeenCalledTimes(2)
-	expect(wrapper.text()).toContain('5h|0|200')
+    await flushPromises()
+    expect(getUsage).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('5h|0|200')
   })
 
   it('Qoder COSY 提供商会展示上游月度 credits 用量，并支持主动刷新', async () => {
-	getUsage
-	  .mockResolvedValueOnce({
-	    qoder_quota: {
-	      user_type: 'personal_standard',
-	      usage_type: 'credits',
-	      total_usage_percentage: 0,
-	      is_quota_exceeded: true,
-	      expires_at: '2099-03-07T12:00:00Z',
-	      snapshot_from_provider: true,
-	      user_quota: {
-	        total: 0,
-	        used: 0,
-	        remaining: 0,
-	        percentage: 0,
-	        unit: 'credits'
-	      }
-	    }
-	  })
-	  .mockResolvedValueOnce({
-	    qoder_quota: {
-	      user_type: 'teams',
-	      usage_type: 'credits',
-	      total_usage_percentage: 10,
-	      is_quota_exceeded: false,
-	      expires_at: '2099-04-07T12:00:00Z',
-	      user_quota: {
-	        total: 100,
-	        used: 10,
-	        remaining: 90,
-	        percentage: 10,
-	        unit: 'credits'
-	      }
-	    }
-	  })
-	const wrapper = mount(ProviderUsageCell, {
-	  props: {
-	    provider: makeProvider({
-	      id: 5001,
-	      platform: 'qoder',
-	      type: 'cosy'
-	    })
-	  },
-	  global: {
-	    stubs: {
-	      UsageProgressBar: {
-	        props: {
-	          label: String,
-	          utilization: Number,
-	          resetsAt: String,
-	          color: String,
-	          wideLabel: Boolean
-	        },
-	        template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ resetsAt }}|{{ wideLabel }}</div>'
-	      },
-	      ProviderQuotaInfo: true
-	    }
-	  }
-	})
+    getUsage
+      .mockResolvedValueOnce({
+        qoder_quota: {
+          user_type: 'personal_standard',
+          usage_type: 'credits',
+          total_usage_percentage: 0,
+          is_quota_exceeded: true,
+          expires_at: '2099-03-07T12:00:00Z',
+          snapshot_from_provider: true,
+          user_quota: {
+            total: 0,
+            used: 0,
+            remaining: 0,
+            percentage: 0,
+            unit: 'credits',
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        qoder_quota: {
+          user_type: 'teams',
+          usage_type: 'credits',
+          total_usage_percentage: 10,
+          is_quota_exceeded: false,
+          expires_at: '2099-04-07T12:00:00Z',
+          user_quota: {
+            total: 100,
+            used: 10,
+            remaining: 90,
+            percentage: 10,
+            unit: 'credits',
+          },
+        },
+      })
+    const wrapper = mount(ProviderUsageCell, {
+      props: {
+        provider: makeProvider({
+          id: 5001,
+          platform: 'qoder',
+          type: 'cosy',
+        }),
+      },
+      global: {
+        stubs: {
+          UsageProgressBar: {
+            props: {
+              label: String,
+              utilization: Number,
+              resetsAt: String,
+              color: String,
+              wideLabel: Boolean,
+            },
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ resetsAt }}|{{ wideLabel }}</div>',
+          },
+          ProviderQuotaInfo: true,
+        },
+      },
+    })
 
-	await flushPromises()
+    await flushPromises()
 
-	expect(getUsage).toHaveBeenCalledWith(5001)
-	expect(wrapper.text()).toContain('Credits|0|2099-03-07T12:00:00Z|true')
-	expect(wrapper.text()).toContain('0/0 credits')
-	expect(wrapper.text()).toContain('exceeded')
-	expect(wrapper.text()).toContain('cached')
+    expect(getUsage).toHaveBeenCalledWith(5001)
+    expect(wrapper.text()).toContain('Credits|0|2099-03-07T12:00:00Z|true')
+    expect(wrapper.text()).toContain('0/0 credits')
+    expect(wrapper.text()).toContain('exceeded')
+    expect(wrapper.text()).toContain('cached')
 
-  const refreshButton = wrapper
-	  .findAll('button')
-	  .find((button) => button.text().includes('admin.providers.usageWindow.activeQuery'))
-	expect(refreshButton).toBeTruthy()
-	await refreshButton!.trigger('click')
-	await flushPromises()
+    const refreshButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.providers.usageWindow.activeQuery'))
+    expect(refreshButton).toBeTruthy()
+    await refreshButton!.trigger('click')
+    await flushPromises()
 
-	expect(getUsage).toHaveBeenCalledWith(5001, 'active', true)
-	expect(wrapper.text()).toContain('Credits|10|2099-04-07T12:00:00Z|true')
-	expect(wrapper.text()).toContain('10/100 credits')
+    expect(getUsage).toHaveBeenCalledWith(5001, 'active', true)
+    expect(wrapper.text()).toContain('Credits|10|2099-04-07T12:00:00Z|true')
+    expect(wrapper.text()).toContain('10/100 credits')
   })
 
   it('Qoder COSY 提供商会合并主额度和附加额度展示月度 credits', async () => {
-	getUsage.mockResolvedValueOnce({
-	  qoder_quota: {
-	    user_type: 'teams',
-	    usage_type: 'credits',
-	    total_usage_percentage: 100,
-	    is_quota_exceeded: false,
-	    expires_at: '2099-04-07T12:00:00Z',
-	    user_quota: {
-	      total: 100,
-	      used: 100,
-	      remaining: 0,
-	      percentage: 100,
-	      unit: 'credits'
-	    },
-	    add_on_quota: {
-	      total: 50,
-	      used: 10,
-	      remaining: 40,
-	      percentage: 20,
-	      unit: 'credits'
-	    },
-	    org_resource_package: {
-	      used: 25,
-	      remaining: 75,
-	      percentage: 25,
-	      unit: 'credits'
-	    }
-	  }
-	})
+    getUsage.mockResolvedValueOnce({
+      qoder_quota: {
+        user_type: 'teams',
+        usage_type: 'credits',
+        total_usage_percentage: 100,
+        is_quota_exceeded: false,
+        expires_at: '2099-04-07T12:00:00Z',
+        user_quota: {
+          total: 100,
+          used: 100,
+          remaining: 0,
+          percentage: 100,
+          unit: 'credits',
+        },
+        add_on_quota: {
+          total: 50,
+          used: 10,
+          remaining: 40,
+          percentage: 20,
+          unit: 'credits',
+        },
+        org_resource_package: {
+          used: 25,
+          remaining: 75,
+          percentage: 25,
+          unit: 'credits',
+        },
+      },
+    })
 
-	const wrapper = mount(ProviderUsageCell, {
-	  props: {
-	    provider: makeProvider({
-	      id: 5002,
-	      platform: 'qoder',
-	      type: 'cosy'
-	    })
-	  },
-	  global: {
-	    stubs: {
-	      UsageProgressBar: true,
-	      ProviderQuotaInfo: true
-	    }
-	  }
-	})
+    const wrapper = mount(ProviderUsageCell, {
+      props: {
+        provider: makeProvider({
+          id: 5002,
+          platform: 'qoder',
+          type: 'cosy',
+        }),
+      },
+      global: {
+        stubs: {
+          UsageProgressBar: true,
+          ProviderQuotaInfo: true,
+        },
+      },
+    })
 
-	await flushPromises()
+    await flushPromises()
 
-	expect(wrapper.text()).toContain('135/250 credits')
+    expect(wrapper.text()).toContain('135/250 credits')
   })
 
   it('OpenAI OAuth 已限额时显示 /usage API 返回的限额数据', async () => {
-	getUsage.mockResolvedValue({
-	  five_hour: {
-	    utilization: 100,
-	    resets_at: '2026-03-07T12:00:00Z',
-	    remaining_seconds: 3600,
-	    window_stats: {
-	      requests: 211,
-	      tokens: 106540000,
-	      cost: 38.13,
-	      standard_cost: 38.13,
-	      user_cost: 38.13
-	    }
-	  },
-	  seven_day: {
-	    utilization: 100,
-	    resets_at: '2026-03-13T12:00:00Z',
-	    remaining_seconds: 3600,
-	    window_stats: {
-	      requests: 211,
-	      tokens: 106540000,
-	      cost: 38.13,
-	      standard_cost: 38.13,
-	      user_cost: 38.13
-	    }
-	  }
-	})
+    getUsage.mockResolvedValue({
+      five_hour: {
+        utilization: 100,
+        resets_at: '2026-03-07T12:00:00Z',
+        remaining_seconds: 3600,
+        window_stats: {
+          requests: 211,
+          tokens: 106540000,
+          cost: 38.13,
+          standard_cost: 38.13,
+          user_cost: 38.13,
+        },
+      },
+      seven_day: {
+        utilization: 100,
+        resets_at: '2026-03-13T12:00:00Z',
+        remaining_seconds: 3600,
+        window_stats: {
+          requests: 211,
+          tokens: 106540000,
+          cost: 38.13,
+          standard_cost: 38.13,
+          user_cost: 38.13,
+        },
+      },
+    })
 
-		const wrapper = mount(ProviderUsageCell, {
-		  props: {
-		    provider: makeProvider({
-		      id: 2004,
-		      platform: 'openai',
-		      type: 'oauth',
-		      rate_limit_reset_at: '2099-03-07T12:00:00Z',
-		      extra: {
-		        codex_5h_used_percent: 0,
-		        codex_7d_used_percent: 0
-		      }
-		    })
-		  },
-	  global: {
-	    stubs: {
-	      UsageProgressBar: {
-	        props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
-	        template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>'
-	      },
-	      ProviderQuotaInfo: true
-	    }
-	  }
-	})
+    const wrapper = mount(ProviderUsageCell, {
+      props: {
+        provider: makeProvider({
+          id: 2004,
+          platform: 'openai',
+          type: 'oauth',
+          rate_limit_reset_at: '2099-03-07T12:00:00Z',
+          extra: {
+            codex_5h_used_percent: 0,
+            codex_7d_used_percent: 0,
+          },
+        }),
+      },
+      global: {
+        stubs: {
+          UsageProgressBar: {
+            props: ['label', 'utilization', 'resetsAt', 'windowStats', 'color'],
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>',
+          },
+          ProviderQuotaInfo: true,
+        },
+      },
+    })
 
-	await flushPromises()
+    await flushPromises()
 
-  expect(getUsage).toHaveBeenCalledWith(2004)
-  expect(wrapper.text()).toContain('5h|100|106540000')
-  expect(wrapper.text()).toContain('7d|100|106540000')
+    expect(getUsage).toHaveBeenCalledWith(2004)
+    expect(wrapper.text()).toContain('5h|100|106540000')
+    expect(wrapper.text()).toContain('7d|100|106540000')
   })
 
-	  it('Key 提供商会展示带标签和说明的今日统计', async () => {
-	    const wrapper = mount(ProviderUsageCell, {
-	      props: {
-	        provider: makeProvider({
-	          id: 3001,
-	          platform: 'anthropic',
-	          type: 'apikey'
-	        }),
-	        todayStats: {
-	          requests: 1_000_000,
-	          tokens: 1_000_000_000,
-	          cost: 12.345,
-	          standard_cost: 12.345,
-	          user_cost: 6.789
-	        }
-	      },
-	      global: {
-	        stubs: {
-	          UsageProgressBar: true,
-	          ProviderQuotaInfo: true
-	        }
-	      }
-	    })
+  it('Key 提供商会展示带标签和说明的今日统计', async () => {
+    const wrapper = mount(ProviderUsageCell, {
+      props: {
+        provider: makeProvider({
+          id: 3001,
+          platform: 'anthropic',
+          type: 'apikey',
+        }),
+        todayStats: {
+          requests: 1_000_000,
+          tokens: 1_000_000_000,
+          cost: 12.345,
+          standard_cost: 12.345,
+          user_cost: 6.789,
+        },
+      },
+      global: {
+        stubs: {
+          UsageProgressBar: true,
+          ProviderQuotaInfo: true,
+        },
+      },
+    })
 
-	    await flushPromises()
+    await flushPromises()
 
-	    expect(wrapper.get('[data-stat="requests"]').text()).toBe('admin.providers.usageStats.requests 1.0M')
-	    expect(wrapper.get('[data-stat="tokens"]').text()).toBe('admin.providers.usageStats.tokens 1.0B')
-	    expect(wrapper.get('[data-stat="cost"]').text()).toBe('admin.providers.usageStats.cost $12.35')
-	    expect(wrapper.get('[data-stat="userCost"]').text()).toBe('admin.providers.usageStats.userCost $6.79')
-	    expect(wrapper.get('[data-stat="cost"]').attributes('title')).toBe('admin.providers.usageStats.hints.cost')
-	    expect(wrapper.get('[data-stat="userCost"]').attributes('title')).toBe('admin.providers.usageStats.hints.userCost')
+    expect(wrapper.get('[data-stat="requests"]').text()).toBe(
+      'admin.providers.usageStats.requests 1.0M',
+    )
+    expect(wrapper.get('[data-stat="tokens"]').text()).toBe(
+      'admin.providers.usageStats.tokens 1.0B',
+    )
+    expect(wrapper.get('[data-stat="cost"]').text()).toBe('admin.providers.usageStats.cost $12.35')
+    expect(wrapper.get('[data-stat="userCost"]').text()).toBe(
+      'admin.providers.usageStats.userCost $6.79',
+    )
+    expect(wrapper.get('[data-stat="cost"]').attributes('title')).toBe(
+      'admin.providers.usageStats.hints.cost',
+    )
+    expect(wrapper.get('[data-stat="userCost"]').attributes('title')).toBe(
+      'admin.providers.usageStats.hints.userCost',
+    )
 
-	    const statsBadge = wrapper.find('[data-stat="requests"]')
-	    const queryButton = wrapper.find('button')
-	    expect(statsBadge).toBeDefined()
-	    expect(queryButton.exists()).toBe(true)
-	    expect(
-	      statsBadge!.element.compareDocumentPosition(queryButton.element) & Node.DOCUMENT_POSITION_FOLLOWING
-	    ).toBeTruthy()
-	  })
+    const statsBadge = wrapper.find('[data-stat="requests"]')
+    const queryButton = wrapper.find('button')
+    expect(statsBadge).toBeDefined()
+    expect(queryButton.exists()).toBe(true)
+    expect(
+      statsBadge!.element.compareDocumentPosition(queryButton.element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
 
-	  it('Key 提供商上游查询失败时，重试按钮仍位于本地统计之后', async () => {
-	    const wrapper = mount(ProviderUsageCell, {
-	      props: {
-	        provider: makeProvider({
-	          id: 3004,
-	          platform: 'anthropic',
-	          type: 'apikey'
-	        }),
-	        todayStats: {
-	          requests: 2,
-	          tokens: 200,
-	          cost: 0.01,
-	          standard_cost: 0.01,
-	          user_cost: 0.01
-	        },
-	        upstreamUsageError: {
-	          code: 'UPSTREAM_USAGE_TIMEOUT',
-	          message: 'timeout'
-	        }
-	      },
-	      global: {
-	        stubs: {
-	          UsageProgressBar: true,
-	          ProviderQuotaInfo: true
-	        }
-	      }
-	    })
+  it('Key 提供商上游查询失败时，重试按钮仍位于本地统计之后', async () => {
+    const wrapper = mount(ProviderUsageCell, {
+      props: {
+        provider: makeProvider({
+          id: 3004,
+          platform: 'anthropic',
+          type: 'apikey',
+        }),
+        todayStats: {
+          requests: 2,
+          tokens: 200,
+          cost: 0.01,
+          standard_cost: 0.01,
+          user_cost: 0.01,
+        },
+        upstreamUsageError: {
+          code: 'UPSTREAM_USAGE_TIMEOUT',
+          message: 'timeout',
+        },
+      },
+      global: {
+        stubs: {
+          UsageProgressBar: true,
+          ProviderQuotaInfo: true,
+        },
+      },
+    })
 
-	    await flushPromises()
+    await flushPromises()
 
-	    const cell = wrapper.get('[data-testid="provider-upstream-usage"]').element.closest('div')
-	    const descendants = Array.from(wrapper.element.querySelectorAll('*'))
-	    const statsBadge = wrapper.find('[data-stat="requests"]')
-	    const queryButton = wrapper.find('button')
-	    expect(wrapper.text()).toContain('admin.providers.upstreamUsage.errors.UPSTREAM_USAGE_TIMEOUT')
-	    expect(statsBadge.exists()).toBe(true)
-	    expect(queryButton.exists()).toBe(true)
-	    expect(cell).not.toBeNull()
-	    expect(descendants.indexOf(queryButton.element)).toBeGreaterThan(descendants.indexOf(statsBadge!.element))
-	  })
+    const cell = wrapper.get('[data-testid="provider-upstream-usage"]').element.closest('div')
+    const descendants = Array.from(wrapper.element.querySelectorAll('*'))
+    const statsBadge = wrapper.find('[data-stat="requests"]')
+    const queryButton = wrapper.find('button')
+    expect(wrapper.text()).toContain('admin.providers.upstreamUsage.errors.UPSTREAM_USAGE_TIMEOUT')
+    expect(statsBadge.exists()).toBe(true)
+    expect(queryButton.exists()).toBe(true)
+    expect(cell).not.toBeNull()
+    expect(descendants.indexOf(queryButton.element)).toBeGreaterThan(
+      descendants.indexOf(statsBadge!.element),
+    )
+  })
 
   it('Grok OAuth compact UI drops local chips and header quota bars', async () => {
     getUsage.mockResolvedValue({
@@ -1082,29 +1123,29 @@ describe('ProviderUsageCell', () => {
         tokens: 1200,
         cost: 0.12,
         standard_cost: 0.12,
-        user_cost: 0.34
+        user_cost: 0.34,
       },
       grok_request_quota: {
         limit: 10,
         remaining: -2,
-        reset_at: '2026-07-09T16:00:00Z'
+        reset_at: '2026-07-09T16:00:00Z',
       },
-      grok_quota_snapshot_state: 'observed'
+      grok_quota_snapshot_state: 'observed',
     })
 
     const wrapper = mount(ProviderUsageCell, {
       props: {
-        provider: makeProvider({ id: 3861, platform: 'grok', type: 'oauth', extra: {} })
+        provider: makeProvider({ id: 3861, platform: 'grok', type: 'oauth', extra: {} }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'resetsAt', 'color'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ resetsAt }}</div>'
+            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ resetsAt }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -1121,25 +1162,25 @@ describe('ProviderUsageCell', () => {
         used_percent: 12,
         monthly_limit_cents: 25_000,
         used_cents: 3_000,
-        plan: ''
+        plan: '',
       },
       grok_entitlement_status: 'free',
-      grok_token_quota: { limit: 1_000, remaining: 250 }
+      grok_token_quota: { limit: 1_000, remaining: 250 },
     })
 
     const wrapper = mount(ProviderUsageCell, {
       props: {
-        provider: makeProvider({ id: 4402, platform: 'grok', type: 'oauth', extra: {} })
+        provider: makeProvider({ id: 4402, platform: 'grok', type: 'oauth', extra: {} }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>'
+            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -1153,32 +1194,33 @@ describe('ProviderUsageCell', () => {
         period_type: 'weekly',
         usage_percent: 37,
         period_end: '2026-07-16T03:25:00Z',
-        plan: 'SuperGrok'
+        plan: 'SuperGrok',
       },
       grok_local_usage: {
         requests: 5,
         tokens: 2_200_000,
         cost: 4.42,
         standard_cost: 4.42,
-        user_cost: 0.44
+        user_cost: 0.44,
       },
       grok_request_quota: { limit: 100, remaining: 100 },
-      grok_token_quota: { limit: 2_000_000, remaining: 2_000_000 }
+      grok_token_quota: { limit: 2_000_000, remaining: 2_000_000 },
     })
 
     const wrapper = mount(ProviderUsageCell, {
       props: {
-        provider: makeProvider({ id: 4201, platform: 'grok', type: 'oauth', extra: {} })
+        provider: makeProvider({ id: 4201, platform: 'grok', type: 'oauth', extra: {} }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'resetsAt', 'remainingCapacity'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ resetsAt }}|{{ remainingCapacity }}</div>'
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ resetsAt }}|{{ remainingCapacity }}</div>',
           },
           ProviderQuotaInfo: true,
-        }
-      }
+        },
+      },
     })
 
     await flushPromises()
@@ -1197,25 +1239,31 @@ describe('ProviderUsageCell', () => {
         used_percent: 12,
         monthly_limit_cents: 150_000,
         period_end: '2026-07-16T03:25:00Z',
-        plan: 'SuperGrok'
+        plan: 'SuperGrok',
       },
       grok_local_usage_7d: { requests: 8, tokens: 2_200_000, cost: 4.42, standard_cost: 4.42 },
-      grok_local_usage_monthly: { requests: 20, tokens: 8_000_000, cost: 18.5, standard_cost: 18.5 }
+      grok_local_usage_monthly: {
+        requests: 20,
+        tokens: 8_000_000,
+        cost: 18.5,
+        standard_cost: 18.5,
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
       props: {
-        provider: makeProvider({ id: 4410, platform: 'grok', type: 'oauth', extra: {} })
+        provider: makeProvider({ id: 4410, platform: 'grok', type: 'oauth', extra: {} }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'windowStats'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>'
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -1226,9 +1274,21 @@ describe('ProviderUsageCell', () => {
   it('Grok paid usage falls back to official window statistics', async () => {
     getUsage.mockResolvedValue({
       subscription_tier: 'SuperGrok',
-      grok_billing: { period_type: 'weekly', usage_percent: 20, used_percent: 8, monthly_limit_cents: 25_000, plan: 'SuperGrok' },
-      seven_day: { utilization: 20, window_stats: { requests: 6, tokens: 1_500_000, cost: 3.1, standard_cost: 3.1 } },
-      thirty_day: { utilization: 8, window_stats: { requests: 14, tokens: 4_400_000, cost: 9.2, standard_cost: 9.2 } }
+      grok_billing: {
+        period_type: 'weekly',
+        usage_percent: 20,
+        used_percent: 8,
+        monthly_limit_cents: 25_000,
+        plan: 'SuperGrok',
+      },
+      seven_day: {
+        utilization: 20,
+        window_stats: { requests: 6, tokens: 1_500_000, cost: 3.1, standard_cost: 3.1 },
+      },
+      thirty_day: {
+        utilization: 8,
+        window_stats: { requests: 14, tokens: 4_400_000, cost: 9.2, standard_cost: 9.2 },
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -1237,11 +1297,12 @@ describe('ProviderUsageCell', () => {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'windowStats'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>'
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ windowStats?.tokens }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -1258,13 +1319,13 @@ describe('ProviderUsageCell', () => {
         prepaid_balance: 0,
         monthly_limit: 0,
         monthly_used: 3.5,
-        plan: 'SuperGrok'
-      }
+        plan: 'SuperGrok',
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
       props: { provider: makeProvider({ id: 4412, platform: 'grok', type: 'oauth', extra: {} }) },
-      global: { stubs: { UsageProgressBar: true, ProviderQuotaInfo: true } }
+      global: { stubs: { UsageProgressBar: true, ProviderQuotaInfo: true } },
     })
 
     await flushPromises()
@@ -1277,49 +1338,57 @@ describe('ProviderUsageCell', () => {
     { tokens: 0, expected: 0 },
     { tokens: 500_000, expected: 50 },
     { tokens: 1_000_000, expected: 100 },
-    { tokens: 1_100_000, expected: 100 }
-  ])('Grok Free derives its 1M quota from local tokens: $tokens -> $expected%', async ({ tokens, expected }) => {
-    getUsage.mockResolvedValue({
-      grok_free_token_limit: 1_000_000,
-      grok_billing: {
-        period_type: 'weekly',
-        usage_percent: null,
-        plan: ''
-      },
-      grok_local_usage_24h: {
-        requests: 5,
-        tokens,
-        cost: 0,
-        standard_cost: 0,
-        user_cost: 0
-      },
-      grok_request_quota: { limit: 100, remaining: 100 },
-      grok_token_quota: { limit: 1_000_000, remaining: 1_000_000 }
-    })
+    { tokens: 1_100_000, expected: 100 },
+  ])(
+    'Grok Free derives its 1M quota from local tokens: $tokens -> $expected%',
+    async ({ tokens, expected }) => {
+      getUsage.mockResolvedValue({
+        grok_free_token_limit: 1_000_000,
+        grok_billing: {
+          period_type: 'weekly',
+          usage_percent: null,
+          plan: '',
+        },
+        grok_local_usage_24h: {
+          requests: 5,
+          tokens,
+          cost: 0,
+          standard_cost: 0,
+          user_cost: 0,
+        },
+        grok_request_quota: { limit: 100, remaining: 100 },
+        grok_token_quota: { limit: 1_000_000, remaining: 1_000_000 },
+      })
 
-    const wrapper = mount(ProviderUsageCell, {
-      props: {
-        provider: makeProvider({ id: 4300 + expected, platform: 'grok', type: 'oauth', extra: {} })
-      },
-      global: {
-        stubs: {
-          UsageProgressBar: {
-            props: ['label', 'utilization'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>'
+      const wrapper = mount(ProviderUsageCell, {
+        props: {
+          provider: makeProvider({
+            id: 4300 + expected,
+            platform: 'grok',
+            type: 'oauth',
+            extra: {},
+          }),
+        },
+        global: {
+          stubs: {
+            UsageProgressBar: {
+              props: ['label', 'utilization'],
+              template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>',
+            },
+            ProviderQuotaInfo: true,
           },
-          ProviderQuotaInfo: true,
-        }
-      }
-    })
+        },
+      })
 
-    await flushPromises()
+      await flushPromises()
 
-    expect(wrapper.text()).toContain(`24h|${expected}`)
-    expect(wrapper.findAll('.usage-bar')).toHaveLength(1)
-    expect(wrapper.text()).not.toContain('admin.providers.usageWindow.grokRequests|')
-    expect(wrapper.text()).not.toContain('admin.providers.usageWindow.grokTokens|')
-    expect(wrapper.text()).not.toContain('7d|')
-  })
+      expect(wrapper.text()).toContain(`24h|${expected}`)
+      expect(wrapper.findAll('.usage-bar')).toHaveLength(1)
+      expect(wrapper.text()).not.toContain('admin.providers.usageWindow.grokRequests|')
+      expect(wrapper.text()).not.toContain('admin.providers.usageWindow.grokTokens|')
+      expect(wrapper.text()).not.toContain('7d|')
+    },
+  )
 
   it('Grok Free uses rolling 24h usage instead of today-only usage', async () => {
     getUsage.mockResolvedValue({
@@ -1329,14 +1398,14 @@ describe('ProviderUsageCell', () => {
         requests: 2,
         tokens: 250_000,
         cost: 0,
-        standard_cost: 0
+        standard_cost: 0,
       },
       grok_local_usage_24h: {
         requests: 12,
         tokens: 750_000,
         cost: 0,
-        standard_cost: 0
-      }
+        standard_cost: 0,
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -1346,18 +1415,19 @@ describe('ProviderUsageCell', () => {
           requests: 2,
           tokens: 200_000,
           cost: 0,
-          standard_cost: 0
-        }
+          standard_cost: 0,
+        },
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'title', 'windowStats'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ title }}|{{ windowStats?.tokens }}</div>'
+            template:
+              '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ title }}|{{ windowStats?.tokens }}</div>',
           },
           ProviderQuotaInfo: true,
-        }
-      }
+        },
+      },
     })
 
     await flushPromises()
@@ -1378,8 +1448,8 @@ describe('ProviderUsageCell', () => {
         tokens: 250_000,
         cost: 0,
         standard_cost: 0,
-        user_cost: 0
-      }
+        user_cost: 0,
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -1390,18 +1460,18 @@ describe('ProviderUsageCell', () => {
           tokens: 1_000_000,
           cost: 0,
           standard_cost: 0,
-          user_cost: 0
-        }
+          user_cost: 0,
+        },
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>'
+            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>',
           },
           ProviderQuotaInfo: true,
-        }
-      }
+        },
+      },
     })
 
     await flushPromises()
@@ -1420,29 +1490,29 @@ describe('ProviderUsageCell', () => {
         plan: 'SuperGrok Heavy',
         monthly_limit_cents: 150_000,
         usage_percent: 10,
-        used_percent: 5
+        used_percent: 5,
       },
       grok_local_usage_24h: {
         requests: 2,
         tokens: 250_000,
         cost: 0,
-        standard_cost: 0
-      }
+        standard_cost: 0,
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
       props: {
-        provider: makeProvider({ id: 4404, platform: 'grok', type: 'oauth', extra: {} })
+        provider: makeProvider({ id: 4404, platform: 'grok', type: 'oauth', extra: {} }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>'
+            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -1457,29 +1527,29 @@ describe('ProviderUsageCell', () => {
       grok_billing: {
         period_type: 'weekly',
         plan: 'SuperGrok',
-        usage_percent: 20
+        usage_percent: 20,
       },
       grok_local_usage_24h: {
         requests: 1,
         tokens: 100,
         cost: 0,
-        standard_cost: 0
-      }
+        standard_cost: 0,
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
       props: {
-        provider: makeProvider({ id: 4405, platform: 'grok', type: 'oauth', extra: {} })
+        provider: makeProvider({ id: 4405, platform: 'grok', type: 'oauth', extra: {} }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>'
+            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>',
           },
-          ProviderQuotaInfo: true
-        }
-      }
+          ProviderQuotaInfo: true,
+        },
+      },
     })
 
     await flushPromises()
@@ -1495,23 +1565,23 @@ describe('ProviderUsageCell', () => {
         requests: 3,
         tokens: 1_000_000,
         cost: 0,
-        standard_cost: 0
-      }
+        standard_cost: 0,
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
       props: {
-        provider: makeProvider({ id: 4403, platform: 'grok', type: 'oauth', extra: {} })
+        provider: makeProvider({ id: 4403, platform: 'grok', type: 'oauth', extra: {} }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>'
+            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>',
           },
           ProviderQuotaInfo: true,
-        }
-      }
+        },
+      },
     })
 
     await flushPromises()
@@ -1525,22 +1595,22 @@ describe('ProviderUsageCell', () => {
         provider: makeProvider({
           id: 3002,
           platform: 'anthropic',
-          type: 'apikey'
+          type: 'apikey',
         }),
         todayStats: null,
-        todayStatsLoading: true
+        todayStatsLoading: true,
       },
       global: {
         stubs: {
           UsageProgressBar: true,
-          ProviderQuotaInfo: true
-        }
-      }
-	    })
+          ProviderQuotaInfo: true,
+        },
+      },
+    })
 
-	    await flushPromises()
+    await flushPromises()
 
-	    expect(wrapper.findAll('.skeleton').length).toBeGreaterThan(0)
+    expect(wrapper.findAll('.skeleton').length).toBeGreaterThan(0)
   })
 
   it('Key 提供商在无 today stats 且无配额时只显示上游查询按钮', async () => {
@@ -1552,62 +1622,62 @@ describe('ProviderUsageCell', () => {
           type: 'apikey',
           quota_limit: 0,
           quota_daily_limit: 0,
-          quota_weekly_limit: 0
+          quota_weekly_limit: 0,
         }),
         todayStats: null,
-        todayStatsLoading: false
+        todayStatsLoading: false,
       },
       global: {
         stubs: {
           UsageProgressBar: true,
-          ProviderQuotaInfo: true
-        }
-      }
-	    })
+          ProviderQuotaInfo: true,
+        },
+      },
+    })
 
-	    await flushPromises()
+    await flushPromises()
 
-	    expect(wrapper.text()).toContain('admin.providers.usageWindow.activeQuery')
-	    expect(wrapper.findAll('div').filter(node => node.text().trim() === '-')).toHaveLength(0)
+    expect(wrapper.text()).toContain('admin.providers.usageWindow.activeQuery')
+    expect(wrapper.findAll('div').filter((node) => node.text().trim() === '-')).toHaveLength(0)
   })
 
   it('Vertex 提供商会在 Gemini 用量窗口里展示 today stats 徽章', async () => {
-		const wrapper = mount(ProviderUsageCell, {
-		  props: {
-		    provider: makeProvider({
-		      id: 4001,
-		      platform: 'gemini',
-		      type: 'service_account',
+    const wrapper = mount(ProviderUsageCell, {
+      props: {
+        provider: makeProvider({
+          id: 4001,
+          platform: 'gemini',
+          type: 'service_account',
           credentials: {
             tier_id: 'vertex',
             project_id: 'vertex-proj',
             client_email: 'svc@vertex-proj.iam.gserviceaccount.com',
-            location: 'global'
+            location: 'global',
           },
-		      extra: {}
-		    }),
-		    todayStats: {
-		      requests: 0,
-		      tokens: 0,
-		      cost: 0,
-		      standard_cost: 0,
-		      user_cost: 0
-		    }
-		  },
-		  global: {
-		    stubs: {
-		      UsageProgressBar: true,
-		      ProviderQuotaInfo: true
-		    }
-		  }
-		})
+          extra: {},
+        }),
+        todayStats: {
+          requests: 0,
+          tokens: 0,
+          cost: 0,
+          standard_cost: 0,
+          user_cost: 0,
+        },
+      },
+      global: {
+        stubs: {
+          UsageProgressBar: true,
+          ProviderQuotaInfo: true,
+        },
+      },
+    })
 
-		await flushPromises()
+    await flushPromises()
 
-		expect(wrapper.get('[data-stat="requests"]').text()).toContain(' 0')
-		expect(wrapper.get('[data-stat="tokens"]').text()).toContain(' 0')
-		expect(wrapper.get('[data-stat="cost"]').text()).toContain('$0.00')
-		expect(wrapper.get('[data-stat="userCost"]').text()).toContain('$0.00')
+    expect(wrapper.get('[data-stat="requests"]').text()).toContain(' 0')
+    expect(wrapper.get('[data-stat="tokens"]').text()).toContain(' 0')
+    expect(wrapper.get('[data-stat="cost"]').text()).toContain('$0.00')
+    expect(wrapper.get('[data-stat="userCost"]').text()).toContain('$0.00')
   })
 
   it('Anthropic OAuth 会渲染 7d F (Fable) 进度条，且 7d S 逻辑保留', async () => {
@@ -1616,23 +1686,23 @@ describe('ProviderUsageCell', () => {
       five_hour: {
         utilization: 41,
         resets_at: '2026-07-03T10:00:00Z',
-        remaining_seconds: 3600
+        remaining_seconds: 3600,
       },
       seven_day: {
         utilization: 56,
         resets_at: '2026-07-06T22:00:00Z',
-        remaining_seconds: 300000
+        remaining_seconds: 300000,
       },
       seven_day_sonnet: {
         utilization: 30,
         resets_at: '2026-07-06T22:00:00Z',
-        remaining_seconds: 300000
+        remaining_seconds: 300000,
       },
       seven_day_fable: {
         utilization: 100,
         resets_at: '2026-07-06T22:00:00Z',
-        remaining_seconds: 300000
-      }
+        remaining_seconds: 300000,
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -1641,18 +1711,18 @@ describe('ProviderUsageCell', () => {
           id: 3001,
           platform: 'anthropic',
           type: 'oauth',
-          extra: {}
-        })
+          extra: {},
+        }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'resetsAt', 'color'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>'
+            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>',
           },
           ProviderQuotaInfo: true,
-        }
-      }
+        },
+      },
     })
 
     await flushPromises()
@@ -1669,13 +1739,13 @@ describe('ProviderUsageCell', () => {
       five_hour: {
         utilization: 41,
         resets_at: '2026-07-03T10:00:00Z',
-        remaining_seconds: 3600
+        remaining_seconds: 3600,
       },
       seven_day: {
         utilization: 56,
         resets_at: '2026-07-06T22:00:00Z',
-        remaining_seconds: 300000
-      }
+        remaining_seconds: 300000,
+      },
     })
 
     const wrapper = mount(ProviderUsageCell, {
@@ -1684,18 +1754,18 @@ describe('ProviderUsageCell', () => {
           id: 3002,
           platform: 'anthropic',
           type: 'oauth',
-          extra: {}
-        })
+          extra: {},
+        }),
       },
       global: {
         stubs: {
           UsageProgressBar: {
             props: ['label', 'utilization', 'resetsAt', 'color'],
-            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>'
+            template: '<div class="usage-bar">{{ label }}|{{ utilization }}</div>',
           },
           ProviderQuotaInfo: true,
-        }
-      }
+        },
+      },
     })
 
     await flushPromises()

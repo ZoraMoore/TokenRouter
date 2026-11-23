@@ -15,7 +15,9 @@ describe('ScopeDropdown', () => {
     mocks.replace.mockResolvedValue(undefined)
     const wrapper = mount(ScopeDropdown, { props: { modelValue: 'personal' } })
 
-    expect(wrapper.get('[data-test="scope-dropdown-trigger"]').text()).toContain('team.personalKeys')
+    expect(wrapper.get('[data-test="scope-dropdown-trigger"]').text()).toContain(
+      'team.personalKeys',
+    )
     await wrapper.get('[data-test="scope-dropdown-trigger"]').trigger('click')
     await wrapper.get('[data-test="scope-option-team"]').trigger('click')
 

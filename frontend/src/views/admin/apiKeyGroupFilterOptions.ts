@@ -33,7 +33,7 @@ const HEADER_DISABLED = -3
  */
 export function buildApiKeyGroupFilterOptions(
   groups: AdminGroupOption[],
-  labels: ApiKeyGroupFilterLabels
+  labels: ApiKeyGroupFilterLabels,
 ): ApiKeyGroupFilterOption[] {
   const exclusive: ApiKeyGroupFilterOption[] = []
   const publicGroups: ApiKeyGroupFilterOption[] = []

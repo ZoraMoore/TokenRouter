@@ -16,7 +16,7 @@ const createMockRoute = (path: string): RouteLocationNormalized => ({
   fullPath: path,
   matched: [],
   meta: {},
-  redirectedFrom: undefined
+  redirectedFrom: undefined,
 })
 
 // Mock Router
@@ -34,11 +34,11 @@ const createMockRouter = (): Router => {
     { path: '/keys', components: { default: mockImportFn } },
     { path: '/usage', components: { default: mockImportFn } },
     { path: '/redeem', components: { default: mockImportFn } },
-    { path: '/profile', components: { default: mockImportFn } }
+    { path: '/profile', components: { default: mockImportFn } },
   ]
 
   return {
-    getRoutes: () => routes as RouteRecordNormalized[]
+    getRoutes: () => routes as RouteRecordNormalized[],
   } as Router
 }
 
@@ -142,7 +142,8 @@ describe('useRoutePrefetch', () => {
 
   describe('cancelPendingPrefetch', () => {
     it('应该取消挂起的预加载任务', () => {
-      const { triggerPrefetch, cancelPendingPrefetch, prefetchedRoutes } = useRoutePrefetch(mockRouter)
+      const { triggerPrefetch, cancelPendingPrefetch, prefetchedRoutes } =
+        useRoutePrefetch(mockRouter)
       const route = createMockRoute('/admin/dashboard')
 
       triggerPrefetch(route)
@@ -202,10 +203,13 @@ describe('useRoutePrefetch', () => {
   describe('requestIdleCallback 超时处理', () => {
     it('超时后仍能正常执行预加载', async () => {
       // 模拟超时情况
-      vi.stubGlobal('requestIdleCallback', (cb: IdleRequestCallback, options?: IdleRequestOptions) => {
-        const timeout = options?.timeout || 2000
-        return setTimeout(() => cb({ didTimeout: true, timeRemaining: () => 0 }), timeout)
-      })
+      vi.stubGlobal(
+        'requestIdleCallback',
+        (cb: IdleRequestCallback, options?: IdleRequestOptions) => {
+          const timeout = options?.timeout || 2000
+          return setTimeout(() => cb({ didTimeout: true, timeRemaining: () => 0 }), timeout)
+        },
+      )
 
       const { triggerPrefetch, prefetchedRoutes } = useRoutePrefetch(mockRouter)
       const route = createMockRoute('/dashboard')

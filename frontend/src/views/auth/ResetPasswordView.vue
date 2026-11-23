@@ -13,9 +13,13 @@
 
       <!-- Invalid Link State -->
       <div v-if="isInvalidLink" class="space-y-6">
-        <div class="rounded-surface border border-amber-200 bg-amber-50 p-6 dark:border-amber-800/50 dark:bg-amber-900/20">
+        <div
+          class="rounded-surface border border-amber-200 bg-amber-50 p-6 dark:border-amber-800/50 dark:bg-amber-900/20"
+        >
           <div class="flex flex-col items-center gap-4 text-center">
-            <div class="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-800/50">
+            <div
+              class="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-800/50"
+            >
               <Icon name="exclamationCircle" size="lg" class="text-amber-600 dark:text-amber-400" />
             </div>
             <div>
@@ -41,9 +45,13 @@
 
       <!-- Success State -->
       <div v-else-if="isSuccess" class="space-y-6">
-        <div class="rounded-surface border border-green-200 bg-green-50 p-6 dark:border-green-800/50 dark:bg-green-900/20">
+        <div
+          class="rounded-surface border border-green-200 bg-green-50 p-6 dark:border-green-800/50 dark:bg-green-900/20"
+        >
           <div class="flex flex-col items-center gap-4 text-center">
-            <div class="flex h-12 w-12 items-center justify-center rounded-full bg-green-100 dark:bg-green-800/50">
+            <div
+              class="flex h-12 w-12 items-center justify-center rounded-full bg-green-100 dark:bg-green-800/50"
+            >
               <Icon
                 name="checkCircle"
                 size="lg"
@@ -63,10 +71,7 @@
         </div>
 
         <div class="text-center">
-          <router-link
-            to="/login"
-            class="btn btn-primary inline-flex items-center gap-2"
-          >
+          <router-link to="/login" class="btn btn-primary inline-flex items-center gap-2">
             <Icon name="login" size="sm" />
             {{ t('auth.signIn') }}
           </router-link>
@@ -158,11 +163,7 @@
         </div>
 
         <!-- Submit Button -->
-        <button
-          type="submit"
-          :disabled="isLoading"
-          class="btn btn-primary w-full"
-        >
+        <button type="submit" :disabled="isLoading" class="btn btn-primary w-full">
           <Icon
             name="loader"
             size="sm"
@@ -221,17 +222,15 @@ const token = ref<string>('')
 
 const formData = reactive({
   password: '',
-  confirmPassword: ''
+  confirmPassword: '',
 })
 
 const errors = reactive({
   password: '',
-  confirmPassword: ''
+  confirmPassword: '',
 })
 
-const validationToastMessage = computed(
-  () => errors.password || errors.confirmPassword || ''
-)
+const validationToastMessage = computed(() => errors.password || errors.confirmPassword || '')
 
 watch(validationToastMessage, (value, previousValue) => {
   if (value && value !== previousValue) {
@@ -298,13 +297,16 @@ async function handleSubmit(): Promise<void> {
     await resetPassword({
       email: email.value,
       token: token.value,
-      new_password: formData.password
+      new_password: formData.password,
     })
 
     isSuccess.value = true
     appStore.showSuccess(t('auth.passwordResetSuccess'))
   } catch (error: unknown) {
-    const err = error as { message?: string; response?: { data?: { detail?: string; code?: string } } }
+    const err = error as {
+      message?: string
+      response?: { data?: { detail?: string; code?: string } }
+    }
 
     // Check for invalid/expired token error
     if (err.response?.data?.code === 'INVALID_RESET_TOKEN') {
@@ -324,5 +326,4 @@ async function handleSubmit(): Promise<void> {
 }
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

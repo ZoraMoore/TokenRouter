@@ -24,13 +24,20 @@
           <div class="card p-4">
             <div class="flex flex-col gap-2 lg:flex-row lg:items-center">
               <div class="shrink-0 self-start rounded-control bg-blue-100 p-2 dark:bg-blue-900/30">
-                <Icon name="key" size="md" class="text-blue-600 dark:text-blue-400" :stroke-width="2" />
+                <Icon
+                  name="key"
+                  size="md"
+                  class="text-blue-600 dark:text-blue-400"
+                  :stroke-width="2"
+                />
               </div>
               <div class="min-w-0">
                 <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
                   {{ t('admin.dashboard.apiKeys') }}
                 </p>
-                <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl">
+                <p
+                  class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl"
+                >
                   {{ stats.total_api_keys }}
                 </p>
                 <p class="mt-0.5 text-xs text-green-600 dark:text-green-400">
@@ -43,14 +50,23 @@
           <!-- Service Accounts -->
           <div class="card p-4">
             <div class="flex flex-col gap-2 lg:flex-row lg:items-center">
-              <div class="shrink-0 self-start rounded-control bg-purple-100 p-2 dark:bg-purple-900/30">
-                <Icon name="server" size="md" class="text-purple-600 dark:text-purple-400" :stroke-width="2" />
+              <div
+                class="shrink-0 self-start rounded-control bg-purple-100 p-2 dark:bg-purple-900/30"
+              >
+                <Icon
+                  name="server"
+                  size="md"
+                  class="text-purple-600 dark:text-purple-400"
+                  :stroke-width="2"
+                />
               </div>
               <div class="min-w-0">
                 <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
                   {{ t('admin.dashboard.providers') }}
                 </p>
-                <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl">
+                <p
+                  class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl"
+                >
                   {{ stats.total_providers }}
                 </p>
                 <p class="mt-0.5 text-xs">
@@ -68,14 +84,23 @@
           <!-- Today Requests -->
           <div class="card p-4">
             <div class="flex flex-col gap-2 lg:flex-row lg:items-center">
-              <div class="shrink-0 self-start rounded-control bg-green-100 p-2 dark:bg-green-900/30">
-                <Icon name="chart" size="md" class="text-green-600 dark:text-green-400" :stroke-width="2" />
+              <div
+                class="shrink-0 self-start rounded-control bg-green-100 p-2 dark:bg-green-900/30"
+              >
+                <Icon
+                  name="chart"
+                  size="md"
+                  class="text-green-600 dark:text-green-400"
+                  :stroke-width="2"
+                />
               </div>
               <div class="min-w-0">
                 <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
                   {{ t('admin.dashboard.todayRequests') }}
                 </p>
-                <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl">
+                <p
+                  class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl"
+                >
                   {{ stats.today_requests }}
                 </p>
                 <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
@@ -88,14 +113,23 @@
           <!-- New Users Today -->
           <div class="card p-4">
             <div class="flex flex-col gap-2 lg:flex-row lg:items-center">
-              <div class="shrink-0 self-start rounded-control bg-emerald-100 p-2 dark:bg-emerald-900/30">
-                <Icon name="userPlus" size="md" class="text-emerald-600 dark:text-emerald-400" :stroke-width="2" />
+              <div
+                class="shrink-0 self-start rounded-control bg-emerald-100 p-2 dark:bg-emerald-900/30"
+              >
+                <Icon
+                  name="userPlus"
+                  size="md"
+                  class="text-emerald-600 dark:text-emerald-400"
+                  :stroke-width="2"
+                />
               </div>
               <div class="min-w-0">
                 <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
                   {{ t('admin.dashboard.users') }}
                 </p>
-                <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400 lg:text-xl">
+                <p
+                  class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400 lg:text-xl"
+                >
                   +{{ stats.today_new_users }}
                 </p>
                 <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
@@ -111,14 +145,23 @@
           <!-- Today Tokens -->
           <div class="card p-4">
             <div class="flex flex-col gap-2 lg:flex-row lg:items-center">
-              <div class="shrink-0 self-start rounded-control bg-amber-100 p-2 dark:bg-amber-900/30">
-                <Icon name="cube" size="md" class="text-amber-600 dark:text-amber-400" :stroke-width="2" />
+              <div
+                class="shrink-0 self-start rounded-control bg-amber-100 p-2 dark:bg-amber-900/30"
+              >
+                <Icon
+                  name="cube"
+                  size="md"
+                  class="text-amber-600 dark:text-amber-400"
+                  :stroke-width="2"
+                />
               </div>
               <div class="min-w-0">
                 <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
                   {{ t('admin.dashboard.todayTokens') }}
                 </p>
-                <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl">
+                <p
+                  class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl"
+                >
                   {{ formatTokens(stats.today_tokens) }}
                 </p>
                 <!-- 金额与符号在各段内保持同一行，段间可以换行。 -->
@@ -126,19 +169,34 @@
                   <span
                     class="whitespace-nowrap text-green-600 dark:text-green-400"
                     :title="t('admin.dashboard.actualDescription')"
-                    >{{ formatBalanceAmount(stats.today_actual_cost, { withSymbol: true, fractionDigits: costDigits(stats.today_actual_cost) }) }}</span
+                    >{{
+                      formatBalanceAmount(stats.today_actual_cost, {
+                        withSymbol: true,
+                        fractionDigits: costDigits(stats.today_actual_cost),
+                      })
+                    }}</span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="whitespace-nowrap text-orange-500 dark:text-orange-400"
                     :title="t('admin.dashboard.providerCostDescription')"
-                    >{{ formatUsdAmount(stats.today_provider_cost, { withSymbol: true, fractionDigits: costDigits(stats.today_provider_cost) }) }}</span
+                    >{{
+                      formatUsdAmount(stats.today_provider_cost, {
+                        withSymbol: true,
+                        fractionDigits: costDigits(stats.today_provider_cost),
+                      })
+                    }}</span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="whitespace-nowrap text-gray-400 dark:text-gray-500"
                     :title="t('admin.dashboard.standardDescription')"
-                    >{{ formatUsdAmount(stats.today_cost, { withSymbol: true, fractionDigits: costDigits(stats.today_cost) }) }}</span
+                    >{{
+                      formatUsdAmount(stats.today_cost, {
+                        withSymbol: true,
+                        fractionDigits: costDigits(stats.today_cost),
+                      })
+                    }}</span
                   >
                 </div>
               </div>
@@ -148,14 +206,23 @@
           <!-- Total Tokens -->
           <div class="card p-4">
             <div class="flex flex-col gap-2 lg:flex-row lg:items-center">
-              <div class="shrink-0 self-start rounded-control bg-indigo-100 p-2 dark:bg-indigo-900/30">
-                <Icon name="database" size="md" class="text-indigo-600 dark:text-indigo-400" :stroke-width="2" />
+              <div
+                class="shrink-0 self-start rounded-control bg-indigo-100 p-2 dark:bg-indigo-900/30"
+              >
+                <Icon
+                  name="database"
+                  size="md"
+                  class="text-indigo-600 dark:text-indigo-400"
+                  :stroke-width="2"
+                />
               </div>
               <div class="min-w-0">
                 <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
                   {{ t('admin.dashboard.totalTokens') }}
                 </p>
-                <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl">
+                <p
+                  class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl"
+                >
                   {{ formatTokens(stats.total_tokens) }}
                 </p>
                 <!-- 金额与符号在各段内保持同一行，段间可以换行。 -->
@@ -163,19 +230,34 @@
                   <span
                     class="whitespace-nowrap text-green-600 dark:text-green-400"
                     :title="t('admin.dashboard.actualDescription')"
-                    >{{ formatBalanceAmount(stats.total_actual_cost, { withSymbol: true, fractionDigits: costDigits(stats.total_actual_cost) }) }}</span
+                    >{{
+                      formatBalanceAmount(stats.total_actual_cost, {
+                        withSymbol: true,
+                        fractionDigits: costDigits(stats.total_actual_cost),
+                      })
+                    }}</span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="whitespace-nowrap text-orange-500 dark:text-orange-400"
                     :title="t('admin.dashboard.providerCostDescription')"
-                    >{{ formatUsdAmount(stats.total_provider_cost, { withSymbol: true, fractionDigits: costDigits(stats.total_provider_cost) }) }}</span
+                    >{{
+                      formatUsdAmount(stats.total_provider_cost, {
+                        withSymbol: true,
+                        fractionDigits: costDigits(stats.total_provider_cost),
+                      })
+                    }}</span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="whitespace-nowrap text-gray-400 dark:text-gray-500"
                     :title="t('admin.dashboard.standardDescription')"
-                    >{{ formatUsdAmount(stats.total_cost, { withSymbol: true, fractionDigits: costDigits(stats.total_cost) }) }}</span
+                    >{{
+                      formatUsdAmount(stats.total_cost, {
+                        withSymbol: true,
+                        fractionDigits: costDigits(stats.total_cost),
+                      })
+                    }}</span
                   >
                 </div>
               </div>
@@ -185,21 +267,32 @@
           <!-- Performance (RPM/TPM) -->
           <div class="card p-4">
             <div class="flex flex-col gap-2 lg:flex-row lg:items-center">
-              <div class="shrink-0 self-start rounded-control bg-violet-100 p-2 dark:bg-violet-900/30">
-                <Icon name="bolt" size="md" class="text-violet-600 dark:text-violet-400" :stroke-width="2" />
+              <div
+                class="shrink-0 self-start rounded-control bg-violet-100 p-2 dark:bg-violet-900/30"
+              >
+                <Icon
+                  name="bolt"
+                  size="md"
+                  class="text-violet-600 dark:text-violet-400"
+                  :stroke-width="2"
+                />
               </div>
               <div class="min-w-0 flex-1">
                 <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
                   {{ t('admin.dashboard.performance') }}
                 </p>
                 <div class="mt-0.5 flex items-baseline gap-2">
-                  <p class="whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl">
+                  <p
+                    class="whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl"
+                  >
                     {{ formatTokens(stats.rpm) }}
                   </p>
                   <span class="text-xs text-gray-500 dark:text-gray-400">RPM</span>
                 </div>
                 <div class="mt-0.5 flex items-baseline gap-2">
-                  <p class="whitespace-nowrap text-sm font-semibold tabular-nums text-violet-600 dark:text-violet-400">
+                  <p
+                    class="whitespace-nowrap text-sm font-semibold tabular-nums text-violet-600 dark:text-violet-400"
+                  >
                     {{ formatTokens(stats.tpm) }}
                   </p>
                   <span class="text-xs text-gray-500 dark:text-gray-400">TPM</span>
@@ -212,13 +305,20 @@
           <div class="card p-4">
             <div class="flex flex-col gap-2 lg:flex-row lg:items-center">
               <div class="shrink-0 self-start rounded-control bg-rose-100 p-2 dark:bg-rose-900/30">
-                <Icon name="clock" size="md" class="text-rose-600 dark:text-rose-400" :stroke-width="2" />
+                <Icon
+                  name="clock"
+                  size="md"
+                  class="text-rose-600 dark:text-rose-400"
+                  :stroke-width="2"
+                />
               </div>
               <div class="min-w-0">
                 <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
                   {{ t('admin.dashboard.avgResponse') }}
                 </p>
-                <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl">
+                <p
+                  class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 dark:text-white lg:text-xl"
+                >
                   {{ formatDuration(stats.average_duration_ms) }}
                 </p>
                 <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
@@ -235,7 +335,10 @@
           <div class="card p-4">
             <div class="time-controls flex flex-wrap items-center justify-between gap-2">
               <div class="flex min-w-0 items-center gap-2">
-                <span class="time-control-label text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.timeRange') }}:</span>
+                <span
+                  class="time-control-label text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >{{ t('admin.dashboard.timeRange') }}:</span
+                >
                 <DateRangePicker
                   v-model:start-date="startDate"
                   v-model:end-date="endDate"
@@ -243,7 +346,10 @@
                 />
               </div>
               <div class="flex shrink-0 items-center gap-2">
-                <span class="time-control-label text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.granularity') }}:</span>
+                <span
+                  class="time-control-label text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >{{ t('admin.dashboard.granularity') }}:</span
+                >
                 <div class="w-28">
                   <Select
                     v-model="granularity"
@@ -271,7 +377,11 @@
               :end-date="endDate"
               @ranking-click="goToUserUsage"
             />
-            <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" :granularity="granularity" />
+            <TokenUsageTrend
+              :trend-data="trendData"
+              :loading="chartsLoading"
+              :granularity="granularity"
+            />
           </div>
 
           <!-- User Usage Trend (Full Width) -->
@@ -281,7 +391,11 @@
             </h3>
             <div class="h-64">
               <ChartSkeleton v-if="userTrendLoading" height="100%" />
-              <Line v-else-if="userTrendChartData" :data="userTrendChartData" :options="lineOptions" />
+              <Line
+                v-else-if="userTrendChartData"
+                :data="userTrendChartData"
+                :options="lineOptions"
+              />
               <div
                 v-else
                 class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400"
@@ -310,7 +424,7 @@ import type {
   TrendDataPoint,
   ModelStat,
   UserUsageTrendPoint,
-  UserSpendingRankingItem
+  UserSpendingRankingItem,
 } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ChartSkeleton from '@/components/common/ChartSkeleton.vue'
@@ -331,22 +445,18 @@ import {
   LineElement,
   Tooltip,
   Legend,
-  Filler
+  Filler,
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 import { formatTokens } from '@/utils/format'
-import { useChartTheme, CHART_TICK_FONT_SIZE, CHART_LEGEND_FONT_SIZE } from '@/composables/useChartTheme'
+import {
+  useChartTheme,
+  CHART_TICK_FONT_SIZE,
+  CHART_LEGEND_FONT_SIZE,
+} from '@/composables/useChartTheme'
 
 // Register Chart.js components
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-  Filler
-)
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler)
 
 onBeforeUnmount(hideExternalTooltip)
 
@@ -384,7 +494,7 @@ const getLast24HoursRangeDates = (): { start: string; end: string } => {
   const start = new Date(end.getTime() - 24 * 60 * 60 * 1000)
   return {
     start: formatLocalDate(start),
-    end: formatLocalDate(end)
+    end: formatLocalDate(end),
   }
 }
 
@@ -397,7 +507,7 @@ const endDate = ref(defaultRange.end)
 // Granularity options for Select component
 const granularityOptions = computed(() => [
   { value: 'day', label: t('admin.dashboard.day') },
-  { value: 'hour', label: t('admin.dashboard.hour') }
+  { value: 'hour', label: t('admin.dashboard.hour') },
 ])
 
 // 品牌调仪表盘:刻度/网格用品牌色系(dark-200/primary-900 字面值),不归 zinc 档位;
@@ -405,7 +515,7 @@ const granularityOptions = computed(() => [
 const { isDark } = useChartTheme()
 const chartColors = computed(() => ({
   text: isDark.value ? '#D4D4D8' : '#2D4F68',
-  grid: isDark.value ? '#27272A' : '#DDF4FC'
+  grid: isDark.value ? '#27272A' : '#DDF4FC',
 }))
 
 // Line chart options (for user trend chart)
@@ -414,7 +524,7 @@ const lineOptions = computed(() => ({
   maintainAspectRatio: false,
   interaction: {
     intersect: false,
-    mode: 'index' as const
+    mode: 'index' as const,
   },
   plugins: {
     legend: {
@@ -425,9 +535,9 @@ const lineOptions = computed(() => ({
         pointStyle: 'circle',
         padding: 15,
         font: {
-          size: CHART_LEGEND_FONT_SIZE
-        }
-      }
+          size: CHART_LEGEND_FONT_SIZE,
+        },
+      },
     },
     tooltip: {
       enabled: false,
@@ -440,35 +550,35 @@ const lineOptions = computed(() => ({
       callbacks: {
         label: (context: any) => {
           return `${context.dataset.label}: ${formatTokens(context.raw)}`
-        }
-      }
-    }
+        },
+      },
+    },
   },
   scales: {
     x: {
       grid: {
-        color: chartColors.value.grid
+        color: chartColors.value.grid,
       },
       ticks: {
         color: chartColors.value.text,
         font: {
-          size: CHART_TICK_FONT_SIZE
-        }
-      }
+          size: CHART_TICK_FONT_SIZE,
+        },
+      },
     },
     y: {
       grid: {
-        color: chartColors.value.grid
+        color: chartColors.value.grid,
       },
       ticks: {
         color: chartColors.value.text,
         font: {
-          size: CHART_TICK_FONT_SIZE
+          size: CHART_TICK_FONT_SIZE,
         },
-        callback: (value: string | number) => formatTokens(Number(value))
-      }
-    }
-  }
+        callback: (value: string | number) => formatTokens(Number(value)),
+      },
+    },
+  },
 }))
 
 // User trend chart data
@@ -515,7 +625,7 @@ const userTrendChartData = computed(() => {
     '#6366f1',
     '#84cc16',
     '#06b6d4',
-    '#a855f7'
+    '#a855f7',
   ]
 
   const datasets = Array.from(userGroups.values()).map((group, idx) => ({
@@ -524,12 +634,12 @@ const userTrendChartData = computed(() => {
     borderColor: colors[idx % colors.length],
     backgroundColor: `${colors[idx % colors.length]}20`,
     fill: false,
-    tension: 0.3
+    tension: 0.3,
   }))
 
   return {
     labels: sortedDates,
-    datasets
+    datasets,
   }
 })
 
@@ -564,8 +674,8 @@ const goToUserUsage = (item: UserSpendingRankingItem) => {
     query: {
       user_id: String(item.user_id),
       start_date: startDate.value,
-      end_date: endDate.value
-    }
+      end_date: endDate.value,
+    },
   })
 }
 
@@ -606,7 +716,7 @@ const loadDashboardSnapshot = async (includeStats: boolean) => {
       include_trend: true,
       include_model_stats: true,
       include_group_stats: false,
-      include_users_trend: false
+      include_users_trend: false,
     })
     if (currentSeq !== chartLoadSeq) return
     if (includeStats && response.stats) {
@@ -634,7 +744,7 @@ const loadUsersTrend = async () => {
       start_date: startDate.value,
       end_date: endDate.value,
       granularity: granularity.value,
-      limit: 12
+      limit: 12,
     })
     if (currentSeq !== usersTrendLoadSeq) return
     userTrend.value = response.trend || []
@@ -657,7 +767,7 @@ const loadUserSpendingRanking = async () => {
     const response = await adminAPI.dashboard.getUserSpendingRanking({
       start_date: startDate.value,
       end_date: endDate.value,
-      limit: rankingLimit
+      limit: rankingLimit,
     })
     if (currentSeq !== rankingLoadSeq) return
     rankingItems.value = response.ranking || []
@@ -680,19 +790,11 @@ const loadUserSpendingRanking = async () => {
 }
 
 const loadDashboardStats = async () => {
-  await Promise.all([
-    loadDashboardSnapshot(true),
-    loadUsersTrend(),
-    loadUserSpendingRanking()
-  ])
+  await Promise.all([loadDashboardSnapshot(true), loadUsersTrend(), loadUserSpendingRanking()])
 }
 
 const loadChartData = async () => {
-  await Promise.all([
-    loadDashboardSnapshot(false),
-    loadUsersTrend(),
-    loadUserSpendingRanking()
-  ])
+  await Promise.all([loadDashboardSnapshot(false), loadUsersTrend(), loadUserSpendingRanking()])
 }
 
 onMounted(() => {
@@ -701,5 +803,4 @@ onMounted(() => {
 })
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

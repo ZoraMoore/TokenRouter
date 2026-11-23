@@ -166,7 +166,10 @@ describe('ApiKey 创建流程', () => {
   it('创建过程中按钮被禁用', async () => {
     let resolveCreate: (v: any) => void
     mockCreate.mockImplementation(
-      () => new Promise((resolve) => { resolveCreate = resolve })
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve
+        }),
     )
 
     const wrapper = mount(ApiKeyCreateTestComponent)

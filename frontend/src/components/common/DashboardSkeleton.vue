@@ -8,7 +8,13 @@ const { t } = useI18n()
 
 <template>
   <!-- 首屏骨架为统计卡、筛选控件和图表预留位置。 -->
-  <div class="space-y-4" role="status" :aria-label="t('common.loading')" aria-busy="true" data-testid="dashboard-skeleton">
+  <div
+    class="space-y-4"
+    role="status"
+    :aria-label="t('common.loading')"
+    aria-busy="true"
+    data-testid="dashboard-skeleton"
+  >
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-hidden="true">
       <div v-for="card in 8" :key="card" class="card p-4">
         <div class="flex flex-col gap-2 lg:flex-row">

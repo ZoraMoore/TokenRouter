@@ -17,7 +17,8 @@ const STORE_SETTINGS = 'settings'
 
 // 创作台浏览器工作区标识：同源标签页共享，不同浏览器拥有独立值。
 export const CREATIVE_WORKSPACE_STORAGE_KEY = 'creative:workspaceId'
-const CREATIVE_WORKSPACE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const CREATIVE_WORKSPACE_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 // 素材种类：源图 / mask / AI 输出
 export type LocalAssetKind = 'source' | 'mask' | 'output'
@@ -247,8 +248,10 @@ export async function saveAsset(asset: LocalAsset): Promise<LocalAsset> {
 
 // 读取单个素材，不存在时返回 null
 export async function loadAsset(key: string): Promise<LocalAsset | null> {
-  const record = await withStore(STORE_ASSETS, 'readonly', (store) =>
-    store.get(key) as IDBRequest<LocalAsset | undefined>,
+  const record = await withStore(
+    STORE_ASSETS,
+    'readonly',
+    (store) => store.get(key) as IDBRequest<LocalAsset | undefined>,
   )
   return record ?? null
 }
@@ -301,8 +304,10 @@ export async function saveSceneJson(key: string, json: string): Promise<void> {
 
 // 读取场景 JSON，不存在时返回 null
 export async function loadSceneJson(key: string): Promise<string | null> {
-  const record = await withStore(STORE_SCENES, 'readonly', (store) =>
-    store.get(key) as IDBRequest<LocalSceneRecord | undefined>,
+  const record = await withStore(
+    STORE_SCENES,
+    'readonly',
+    (store) => store.get(key) as IDBRequest<LocalSceneRecord | undefined>,
   )
   return record?.json ?? null
 }
@@ -317,8 +322,10 @@ export async function saveSetting(key: string, value: unknown): Promise<void> {
 
 // 读取设置项，不存在时返回 null
 export async function loadSetting<T = unknown>(key: string): Promise<T | null> {
-  const record = await withStore(STORE_SETTINGS, 'readonly', (store) =>
-    store.get(key) as IDBRequest<LocalSettingRecord | undefined>,
+  const record = await withStore(
+    STORE_SETTINGS,
+    'readonly',
+    (store) => store.get(key) as IDBRequest<LocalSettingRecord | undefined>,
   )
   return record ? (record.value as T) : null
 }
@@ -345,7 +352,9 @@ export async function saveRunParams(params: LocalRunParams): Promise<void> {
   try {
     const store = db.transaction(STORE_SETTINGS, 'readwrite').objectStore(STORE_SETTINGS)
     await idbRequest(store.put(record))
-    const records = await idbRequest(store.getAll(runParamsKeyRange()) as IDBRequest<LocalSettingRecord[]>)
+    const records = await idbRequest(
+      store.getAll(runParamsKeyRange()) as IDBRequest<LocalSettingRecord[]>,
+    )
     if (records.length <= MAX_RUN_PARAMS_RECORDS) return
     records.sort((a, b) => a.updatedAt - b.updatedAt)
     for (const stale of records.slice(0, records.length - MAX_RUN_PARAMS_RECORDS)) {
@@ -358,8 +367,10 @@ export async function saveRunParams(params: LocalRunParams): Promise<void> {
 
 // 读取全部任务参数快照，按 runId 建索引。
 export async function loadRunParamsMap(): Promise<Map<string, LocalRunParams>> {
-  const records = await withStore(STORE_SETTINGS, 'readonly', (store) =>
-    store.getAll(runParamsKeyRange()) as IDBRequest<LocalSettingRecord[]>,
+  const records = await withStore(
+    STORE_SETTINGS,
+    'readonly',
+    (store) => store.getAll(runParamsKeyRange()) as IDBRequest<LocalSettingRecord[]>,
   )
   const map = new Map<string, LocalRunParams>()
   for (const record of records) {

@@ -42,8 +42,16 @@ describe('useChartTheme', () => {
   it('调色板 12 色唯一来源,前缀 10 色与原 GroupDistributionChart 拷贝逐项一致', () => {
     // 原 10 色拷贝经 diff 前缀判定为截断,补齐 11/12 色;此处锁定防漂移。
     expect(CHART_PALETTE.slice(0, 10)).toEqual([
-      '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6',
-      '#ec4899', '#00D2FF', '#f97316', '#6366f1', '#84cc16'
+      '#3b82f6',
+      '#10b981',
+      '#f59e0b',
+      '#ef4444',
+      '#8b5cf6',
+      '#ec4899',
+      '#00D2FF',
+      '#f97316',
+      '#6366f1',
+      '#84cc16',
     ])
     expect(CHART_PALETTE).toHaveLength(12)
   })
@@ -54,7 +62,7 @@ describe('useChartTheme', () => {
       output: '#10b981',
       cacheCreation: '#f59e0b',
       cacheRead: '#06b6d4',
-      cacheHitRate: '#8b5cf6'
+      cacheHitRate: '#8b5cf6',
     })
   })
 })

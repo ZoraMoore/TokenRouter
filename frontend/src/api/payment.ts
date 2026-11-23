@@ -14,7 +14,7 @@ import type {
   PaymentDocument,
   PaymentOrder,
   RechargeCoupon,
-  RechargeCouponQuote
+  RechargeCouponQuote,
 } from '@/types/payment'
 import type { BasePaginationResponse } from '@/types'
 
@@ -52,16 +52,27 @@ export const paymentAPI = {
   /** Create a new payment order */
   createOrder(data: CreateOrderRequest, idempotencyKey?: string) {
     if (idempotencyKey) {
-      return apiClient.post<CreateOrderResult>('/payment/orders', data, { headers: { 'Idempotency-Key': idempotencyKey } })
+      return apiClient.post<CreateOrderResult>('/payment/orders', data, {
+        headers: { 'Idempotency-Key': idempotencyKey },
+      })
     }
     return apiClient.post<CreateOrderResult>('/payment/orders', data)
   },
 
-  listRechargeCoupons(params: { page: number; page_size: number; available?: boolean }, signal?: AbortSignal) {
-    return apiClient.get<BasePaginationResponse<RechargeCoupon>>('/payment/coupons', { params, signal })
+  listRechargeCoupons(
+    params: { page: number; page_size: number; available?: boolean },
+    signal?: AbortSignal,
+  ) {
+    return apiClient.get<BasePaginationResponse<RechargeCoupon>>('/payment/coupons', {
+      params,
+      signal,
+    })
   },
 
-  quoteRechargeCoupon(data: { amount: number; payment_type: string; coupon_id: number }, signal: AbortSignal) {
+  quoteRechargeCoupon(
+    data: { amount: number; payment_type: string; coupon_id: number },
+    signal: AbortSignal,
+  ) {
     return apiClient.post<RechargeCouponQuote>('/payment/coupons/quote', data, { signal })
   },
 
@@ -92,12 +103,16 @@ export const paymentAPI = {
 
   /** 通过 out_trade_no 做匿名兼容查单，只返回最小状态信息 */
   verifyOrderPublic(outTradeNo: string) {
-    return apiClient.post<PublicOrderVerifyResult>('/payment/public/orders/verify', { out_trade_no: outTradeNo })
+    return apiClient.post<PublicOrderVerifyResult>('/payment/public/orders/verify', {
+      out_trade_no: outTradeNo,
+    })
   },
 
   /** 通过签名恢复 token 无需登录读取完整支付结果 */
   resolveOrderPublicByResumeToken(resumeToken: string) {
-    return apiClient.post<PaymentOrder>('/payment/public/orders/resolve', { resume_token: resumeToken })
+    return apiClient.post<PaymentOrder>('/payment/public/orders/resolve', {
+      resume_token: resumeToken,
+    })
   },
 
   /** Request a refund for a completed order */
@@ -107,6 +122,8 @@ export const paymentAPI = {
 
   /** Get provider instance IDs that allow user refund */
   getRefundEligibleProviders() {
-    return apiClient.get<{ provider_instance_ids: string[] }>('/payment/orders/refund-eligible-providers')
-  }
+    return apiClient.get<{ provider_instance_ids: string[] }>(
+      '/payment/orders/refund-eligible-providers',
+    )
+  },
 }

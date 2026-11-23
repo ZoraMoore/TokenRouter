@@ -59,7 +59,13 @@
             pattern="[0-9]{2}:[0-9]{2}:[0-9]{2}"
             autocomplete="off"
             class="input mt-1 w-full text-sm"
-            @input="updatePeriod(index, 'start_time', normalizeClockTime(($event.target as HTMLInputElement).value))"
+            @input="
+              updatePeriod(
+                index,
+                'start_time',
+                normalizeClockTime(($event.target as HTMLInputElement).value),
+              )
+            "
           />
         </div>
         <div class="min-w-0">
@@ -76,7 +82,13 @@
             pattern="[0-9]{2}:[0-9]{2}:[0-9]{2}"
             autocomplete="off"
             class="input mt-1 w-full text-sm"
-            @input="updatePeriod(index, 'end_time', normalizeClockTime(($event.target as HTMLInputElement).value))"
+            @input="
+              updatePeriod(
+                index,
+                'end_time',
+                normalizeClockTime(($event.target as HTMLInputElement).value),
+              )
+            "
           />
         </div>
         <div class="min-w-0">
@@ -118,7 +130,7 @@ const props = defineProps<{ modelValue: TimePricingFormEntry }>()
 const emit = defineEmits<{ 'update:modelValue': [value: TimePricingFormEntry] }>()
 const inputIdPrefix = `time-pricing-${getCurrentInstance()?.uid}`
 
-const timezoneOptions = COMMON_TIMEZONES.map(value => {
+const timezoneOptions = COMMON_TIMEZONES.map((value) => {
   const offset = formatTimezoneOffset(value)
   return { value, label: offset ? `${value} (${offset})` : value }
 })

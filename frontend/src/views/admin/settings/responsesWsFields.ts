@@ -45,7 +45,14 @@ export const responsesWsGroups: ResponsesWSGroup[] = [
     fields: [
       { key: 'max_ingress_connections_per_api_key', scale: 1, min: 0, step: '1', hint: true },
       { key: 'client_first_message_timeout_seconds', scale: 1, min: 1, step: '1', unit: 'seconds' },
-      { key: 'ingress_inter_turn_idle_timeout_seconds', scale: 1, min: 0, step: '1', unit: 'seconds', hint: true },
+      {
+        key: 'ingress_inter_turn_idle_timeout_seconds',
+        scale: 1,
+        min: 0,
+        step: '1',
+        unit: 'seconds',
+        hint: true,
+      },
     ],
   },
   {
@@ -53,7 +60,14 @@ export const responsesWsGroups: ResponsesWSGroup[] = [
     advanced: false,
     fields: [
       { key: 'client_read_limit_bytes', scale: 1048576, min: 1, step: 'any', unit: 'mib' },
-      { key: 'http_bridge_threshold_bytes', scale: 1048576, min: 1, step: 'any', unit: 'mib', hint: true },
+      {
+        key: 'http_bridge_threshold_bytes',
+        scale: 1048576,
+        min: 1,
+        step: 'any',
+        unit: 'mib',
+        hint: true,
+      },
     ],
   },
   {
@@ -72,15 +86,15 @@ export const responsesWsGroups: ResponsesWSGroup[] = [
     toggle: 'dynamic_max_conns_by_provider_concurrency_enabled',
     dependent: true,
     fields: [
-      { key: 'oauth_max_conns_factor', scale: 1, min: 1e-06, step: 'any' },
-      { key: 'apikey_max_conns_factor', scale: 1, min: 1e-06, step: 'any' },
+      { key: 'oauth_max_conns_factor', scale: 1, min: 1e-6, step: 'any' },
+      { key: 'apikey_max_conns_factor', scale: 1, min: 1e-6, step: 'any' },
     ],
   },
   {
     key: 'prewarm',
     advanced: true,
     fields: [
-      { key: 'pool_target_utilization', scale: 1, min: 1e-06, max: 1, step: 'any', hint: true },
+      { key: 'pool_target_utilization', scale: 1, min: 1e-6, max: 1, step: 'any', hint: true },
       { key: 'prewarm_cooldown_ms', scale: 1, min: 0, step: '1', unit: 'ms' },
     ],
   },
@@ -96,10 +110,9 @@ export const responsesWsGroups: ResponsesWSGroup[] = [
 ]
 
 // responsesWsKeys 列出页面管理的全部参数，恢复默认值后再次编辑时用它清空所有覆盖。
-export const responsesWsKeys: (keyof ResponsesWSParameters)[] = responsesWsGroups.flatMap(group => [
-  ...(group.toggle ? [group.toggle] : []),
-  ...group.fields.map(field => field.key),
-])
+export const responsesWsKeys: (keyof ResponsesWSParameters)[] = responsesWsGroups.flatMap(
+  (group) => [...(group.toggle ? [group.toggle] : []), ...group.fields.map((field) => field.key)],
+)
 
 // responsesWsGridClass 按字段数量选择列数，每一行都排满。
 export function responsesWsGridClass(count: number) {

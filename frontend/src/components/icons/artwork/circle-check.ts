@@ -8,17 +8,17 @@ const PATH_VARIANTS: Variants = {
     pathLength: 1,
     transition: {
       duration: 0.3,
-      opacity: { duration: 0.1 }
-    }
+      opacity: { duration: 0.1 },
+    },
   },
   animate: {
     opacity: [0, 1],
     pathLength: [0, 1],
     transition: {
       duration: 0.4,
-      opacity: { duration: 0.1 }
-    }
-  }
+      opacity: { duration: 0.1 },
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -32,9 +32,9 @@ const icon: IconDefinition = {
         {
           cx: '12',
           cy: '12',
-          r: '10'
+          r: '10',
         },
-        []
+        [],
       ),
       node(
         'path',
@@ -42,11 +42,11 @@ const icon: IconDefinition = {
           animate: true,
           d: 'm9 12 2 2 4-4',
           initial: 'normal',
-          variants: PATH_VARIANTS
+          variants: PATH_VARIANTS,
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

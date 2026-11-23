@@ -19,9 +19,11 @@
           type="button"
           @click="emit('create')"
           :disabled="!canCreate"
-          :class="canCreate
-            ? 'btn btn-primary btn-sm h-9'
-            : 'btn btn-secondary btn-sm h-9 cursor-not-allowed opacity-50'"
+          :class="
+            canCreate
+              ? 'btn btn-primary btn-sm h-9'
+              : 'btn btn-secondary btn-sm h-9 cursor-not-allowed opacity-50'
+          "
         >
           {{ t('admin.settings.payment.createProvider') }}
         </button>
@@ -43,7 +45,9 @@
         @end="onDragEnd"
       >
         <div v-for="p in localProviders" :key="p.id" class="flex items-start gap-2">
-          <div class="drag-handle mt-3 flex cursor-grab items-center text-gray-300 hover:text-gray-500 active:cursor-grabbing dark:text-dark-600 dark:hover:text-dark-400">
+          <div
+            class="drag-handle mt-3 flex cursor-grab items-center text-gray-300 hover:text-gray-500 active:cursor-grabbing dark:text-dark-600 dark:hover:text-dark-400"
+          >
             <Icon name="grip" size="md" class="h-5 w-5" />
           </div>
           <div class="min-w-0 flex-1">
@@ -64,9 +68,11 @@
       <!-- Empty -->
       <div v-else-if="!loading" class="py-6 text-center">
         <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ canCreate
-            ? t('admin.settings.payment.noProviders')
-            : t('admin.settings.payment.enableTypesFirst') }}
+          {{
+            canCreate
+              ? t('admin.settings.payment.noProviders')
+              : t('admin.settings.payment.enableTypesFirst')
+          }}
         </p>
         <button
           type="button"
@@ -108,7 +114,10 @@ const emit = defineEmits<{
   create: []
   edit: [provider: ProviderInstance]
   delete: [provider: ProviderInstance]
-  toggleField: [provider: ProviderInstance, field: 'enabled' | 'refund_enabled' | 'allow_user_refund']
+  toggleField: [
+    provider: ProviderInstance,
+    field: 'enabled' | 'refund_enabled' | 'allow_user_refund',
+  ]
   toggleType: [provider: ProviderInstance, type: string]
   reorder: [providers: { id: number; sort_order: number }[]]
 }>()
@@ -117,9 +126,13 @@ const { t } = useI18n()
 
 const localProviders = ref<ProviderInstance[]>([])
 
-watch(() => props.providers, (val) => {
-  localProviders.value = val.map(normalizeProvider)
-}, { immediate: true })
+watch(
+  () => props.providers,
+  (val) => {
+    localProviders.value = val.map(normalizeProvider)
+  },
+  { immediate: true },
+)
 
 function normalizeProvider(provider: ProviderInstance): ProviderInstance {
   return {
@@ -147,10 +160,8 @@ function isUpdating(providerId: number): boolean {
 }
 
 function getTypes(providerKey: string): TypeOption[] {
-  return getAvailableTypes(providerKey, props.allPaymentTypes, props.redirectLabel)
-    .map(opt => opt.label === opt.value
-      ? { ...opt, label: t(`payment.methods.${opt.value}`, opt.value) }
-      : opt,
-    )
+  return getAvailableTypes(providerKey, props.allPaymentTypes, props.redirectLabel).map((opt) =>
+    opt.label === opt.value ? { ...opt, label: t(`payment.methods.${opt.value}`, opt.value) } : opt,
+  )
 }
 </script>

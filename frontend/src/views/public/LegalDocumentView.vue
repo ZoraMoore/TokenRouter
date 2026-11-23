@@ -4,7 +4,9 @@
       <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
         <RouterLink to="/home" class="flex min-w-0 items-center gap-3">
           <template v-if="settings">
-            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-surface bg-white shadow-sm ring-1 ring-gray-200 dark:bg-dark-800 dark:ring-dark-700">
+            <span
+              class="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-surface bg-white shadow-sm ring-1 ring-gray-200 dark:bg-dark-800 dark:ring-dark-700"
+            >
               <img :src="siteLogo || '/logo.svg'" alt="Logo" class="h-full w-full object-contain" />
             </span>
             <span class="truncate text-base font-semibold text-gray-950 dark:text-white">
@@ -12,14 +14,17 @@
             </span>
           </template>
           <template v-else>
-            <span class="h-10 w-10 flex-shrink-0 animate-pulse rounded-surface bg-gray-200 dark:bg-dark-700" aria-hidden="true"></span>
-            <span class="h-5 w-28 animate-pulse rounded-compact bg-gray-200 dark:bg-dark-700" aria-hidden="true"></span>
+            <span
+              class="h-10 w-10 flex-shrink-0 animate-pulse rounded-surface bg-gray-200 dark:bg-dark-700"
+              aria-hidden="true"
+            ></span>
+            <span
+              class="h-5 w-28 animate-pulse rounded-compact bg-gray-200 dark:bg-dark-700"
+              aria-hidden="true"
+            ></span>
           </template>
         </RouterLink>
-        <RouterLink
-          to="/login"
-          class="btn btn-primary shrink-0"
-        >
+        <RouterLink to="/login" class="btn btn-primary shrink-0">
           {{ t('legal.login') }}
         </RouterLink>
       </div>
@@ -41,11 +46,15 @@
         class="rounded-surface border border-gray-200 bg-white p-6 dark:border-dark-700 dark:bg-dark-900"
       >
         <div class="flex items-start gap-3">
-          <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-control bg-gray-100 text-gray-600 dark:bg-dark-800 dark:text-dark-300">
+          <span
+            class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-control bg-gray-100 text-gray-600 dark:bg-dark-800 dark:text-dark-300"
+          >
             <Icon name="document" size="sm" />
           </span>
           <div>
-            <h1 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('legal.notFound') }}</h1>
+            <h1 class="text-lg font-semibold text-gray-900 dark:text-white">{{
+              t('legal.notFound')
+            }}</h1>
             <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">
               {{ t('legal.notFoundDescription') }}
             </p>
@@ -56,12 +65,18 @@
       <article v-else>
         <div class="mb-8 border-b border-gray-200 pb-6 dark:border-dark-700">
           <div class="flex items-start gap-4">
-            <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+            <span
+              class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300"
+            >
               <Icon :name="documentIcon" size="md" />
             </span>
             <div class="min-w-0">
-              <p class="text-sm font-medium text-primary-700 dark:text-primary-300">{{ t('legal.title') }}</p>
-              <h1 class="mt-2 break-words text-2xl font-bold tracking-normal text-gray-950 dark:text-white sm:text-3xl">
+              <p class="text-sm font-medium text-primary-700 dark:text-primary-300">{{
+                t('legal.title')
+              }}</p>
+              <h1
+                class="mt-2 break-words text-2xl font-bold tracking-normal text-gray-950 dark:text-white sm:text-3xl"
+              >
                 {{ currentDocument.title }}
               </h1>
               <p v-if="updatedAt" class="mt-3 text-sm text-gray-500 dark:text-dark-400">
@@ -71,11 +86,7 @@
           </div>
         </div>
 
-        <div
-          v-if="hasContent"
-          class="legal-document-content"
-          v-html="renderedHtml"
-        ></div>
+        <div v-if="hasContent" class="legal-document-content" v-html="renderedHtml"></div>
         <div
           v-else
           class="rounded-control border border-dashed border-gray-300 bg-white px-6 py-14 text-center text-sm text-gray-500 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-400"
@@ -118,30 +129,38 @@ marked.setOptions({
 
 const documentId = computed(() => String(route.params.documentId || ''))
 const siteName = computed(() => settings.value?.site_name || 'TokenRouter')
-const siteLogo = computed(() => sanitizeUrl(settings.value?.site_logo || '', {
-  allowRelative: true,
-  allowDataUrl: true,
-}))
+const siteLogo = computed(() =>
+  sanitizeUrl(settings.value?.site_logo || '', {
+    allowRelative: true,
+    allowDataUrl: true,
+  }),
+)
 const updatedAt = computed(() => settings.value?.login_agreement_updated_at || '')
 
 const currentDocument = ref<LoginAgreementDocument | null>(null)
 let documentGeneration = 0
-watch([documentId, locale], async ([id]) => {
-  const generation = ++documentGeneration
-  loading.value = true
-  loadError.value = false
-  try {
-    await appStore.fetchPublicSettings()
-    const { data } = await apiClient.get<LoginAgreementDocument>(`/settings/legal/${encodeURIComponent(id)}`)
-    if (generation === documentGeneration) currentDocument.value = data
-  } catch (error) {
-    if (generation !== documentGeneration) return
-    currentDocument.value = null
-    loadError.value = (error as { status?: number }).status !== 404
-  } finally {
-    if (generation === documentGeneration) loading.value = false
-  }
-}, { immediate: true })
+watch(
+  [documentId, locale],
+  async ([id]) => {
+    const generation = ++documentGeneration
+    loading.value = true
+    loadError.value = false
+    try {
+      await appStore.fetchPublicSettings()
+      const { data } = await apiClient.get<LoginAgreementDocument>(
+        `/settings/legal/${encodeURIComponent(id)}`,
+      )
+      if (generation === documentGeneration) currentDocument.value = data
+    } catch (error) {
+      if (generation !== documentGeneration) return
+      currentDocument.value = null
+      loadError.value = (error as { status?: number }).status !== 404
+    } finally {
+      if (generation === documentGeneration) loading.value = false
+    }
+  },
+  { immediate: true },
+)
 
 const hasContent = computed(() => Boolean(currentDocument.value?.content_md?.trim()))
 
@@ -161,8 +180,6 @@ const documentIcon = computed<LegalDocumentIcon>(() => {
   if (id === 'service-specific-terms') return 'cog'
   return 'document'
 })
-
-
 </script>
 
 <style scoped>

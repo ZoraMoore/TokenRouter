@@ -113,7 +113,12 @@ describe('validateIntervals', () => {
 
     it('仍然拒绝单个层级中 max <= min 的配置', () => {
       const intervals: IntervalFormEntry[] = [
-        makeInterval({ tier_label: '1K', min_tokens: 100, max_tokens: 50, per_request_price: 0.04 }),
+        makeInterval({
+          tier_label: '1K',
+          min_tokens: 100,
+          max_tokens: 50,
+          per_request_price: 0.04,
+        }),
       ]
       expect(validateIntervals(intervals, 'image', t)).toContain('maxGreaterThanMin')
     })
@@ -129,27 +134,43 @@ describe('hasExplicitPricing', () => {
   it('把显式零价格和图片区间价格视为有效定价', () => {
     expect(hasExplicitPricing(makePricingEntry({ input_price: 0 }))).toBe(true)
     expect(hasExplicitPricing(makePricingEntry({ image_input_price: 0.01 }))).toBe(true)
-    expect(hasExplicitPricing(makePricingEntry({
-      billing_mode: 'image',
-      intervals: [makeInterval({ tier_label: '1K', per_request_price: 0.04 })],
-    }))).toBe(true)
+    expect(
+      hasExplicitPricing(
+        makePricingEntry({
+          billing_mode: 'image',
+          intervals: [makeInterval({ tier_label: '1K', per_request_price: 0.04 })],
+        }),
+      ),
+    ).toBe(true)
   })
 
   it('把倍率-only token 区间视为有效定价', () => {
-    expect(hasExplicitPricing(makePricingEntry({
-      intervals: [makeInterval({ input_multiplier: 1.2 })],
-    }))).toBe(true)
+    expect(
+      hasExplicitPricing(
+        makePricingEntry({
+          intervals: [makeInterval({ input_multiplier: 1.2 })],
+        }),
+      ),
+    ).toBe(true)
   })
 
   it('不把当前计费模式无关的价格字段视为有效定价', () => {
-    expect(hasExplicitPricing(makePricingEntry({
-      billing_mode: 'image',
-      input_price: 1,
-    }))).toBe(false)
-    expect(hasExplicitPricing(makePricingEntry({
-      billing_mode: 'token',
-      per_request_price: 1,
-    }))).toBe(false)
+    expect(
+      hasExplicitPricing(
+        makePricingEntry({
+          billing_mode: 'image',
+          input_price: 1,
+        }),
+      ),
+    ).toBe(false)
+    expect(
+      hasExplicitPricing(
+        makePricingEntry({
+          billing_mode: 'token',
+          per_request_price: 1,
+        }),
+      ),
+    ).toBe(false)
   })
 })
 
@@ -163,11 +184,13 @@ describe('tier multipliers', () => {
   })
 
   it('区间倍率可在 API 与表单之间往返', () => {
-    const api = formIntervalsToAPI([makeInterval({
-      input_price: 2,
-      input_multiplier: '1.2',
-      cache_read_multiplier: 0.8,
-    })])
+    const api = formIntervalsToAPI([
+      makeInterval({
+        input_price: 2,
+        input_multiplier: '1.2',
+        cache_read_multiplier: 0.8,
+      }),
+    ])
     expect(api[0]).toMatchObject({
       input_price: 2e-6,
       input_multiplier: 1.2,
@@ -220,27 +243,64 @@ describe('time pricing', () => {
   })
 
   it.each([
-    ['相邻区间', [{ start_time: '09:00:00', end_time: '12:00:00', multiplier: '2.00' }, { start_time: '12:00:00', end_time: '14:00:00', multiplier: '1.50' }], null],
-    ['午夜拆分', [{ start_time: '22:00:00', end_time: '00:00:00', multiplier: '2.00' }, { start_time: '00:00:00', end_time: '02:00:00', multiplier: '2.00' }], null],
-    ['重叠一秒', [{ start_time: '09:00:00', end_time: '12:00:00', multiplier: '2.00' }, { start_time: '11:59:59', end_time: '14:00:00', multiplier: '2.00' }], 'overlap'],
+    [
+      '相邻区间',
+      [
+        { start_time: '09:00:00', end_time: '12:00:00', multiplier: '2.00' },
+        { start_time: '12:00:00', end_time: '14:00:00', multiplier: '1.50' },
+      ],
+      null,
+    ],
+    [
+      '午夜拆分',
+      [
+        { start_time: '22:00:00', end_time: '00:00:00', multiplier: '2.00' },
+        { start_time: '00:00:00', end_time: '02:00:00', multiplier: '2.00' },
+      ],
+      null,
+    ],
+    [
+      '重叠一秒',
+      [
+        { start_time: '09:00:00', end_time: '12:00:00', multiplier: '2.00' },
+        { start_time: '11:59:59', end_time: '14:00:00', multiplier: '2.00' },
+      ],
+      'overlap',
+    ],
     ['跨午夜', [{ start_time: '22:00:00', end_time: '02:00:00', multiplier: '2.00' }], 'range'],
     ['缺少秒', [{ start_time: '09:00', end_time: '12:00', multiplier: '2.00' }], 'format'],
-    ['倍率过小', [{ start_time: '09:00:00', end_time: '12:00:00', multiplier: '0.001' }], 'multiplier'],
-    ['倍率三位小数', [{ start_time: '09:00:00', end_time: '12:00:00', multiplier: '1.001' }], 'multiplier'],
+    [
+      '倍率过小',
+      [{ start_time: '09:00:00', end_time: '12:00:00', multiplier: '0.001' }],
+      'multiplier',
+    ],
+    [
+      '倍率三位小数',
+      [{ start_time: '09:00:00', end_time: '12:00:00', multiplier: '1.001' }],
+      'multiplier',
+    ],
   ])('%s', (_name, periods, errorKey) => {
-    const result = validateTimePricing({
-      timezone: 'Asia/Shanghai',
-      periods: periods as TimePricingPeriodFormEntry[],
-    }, t)
+    const result = validateTimePricing(
+      {
+        timezone: 'Asia/Shanghai',
+        periods: periods as TimePricingPeriodFormEntry[],
+      },
+      t,
+    )
     if (errorKey === null) expect(result).toBeNull()
     else expect(result).toContain(String(errorKey))
   })
 
   it('拒绝非 IANA 时区', () => {
-    expect(validateTimePricing({
-      timezone: 'UTC+8',
-      periods: [{ start_time: '09:00:00', end_time: '12:00:00', multiplier: '2.00' }],
-    }, t)).toContain('timezone')
+    expect(
+      validateTimePricing(
+        {
+          timezone: 'UTC+8',
+          periods: [{ start_time: '09:00:00', end_time: '12:00:00', multiplier: '2.00' }],
+        },
+        t,
+      ),
+    ).toContain('timezone')
   })
 })
 
@@ -248,12 +308,31 @@ describe('time pricing', () => {
 // Duplicate aliases and labels beyond persistence capacity fail before saving.
 describe('custom video resolutions', () => {
   it('round-trips custom labels and free amounts', () => {
-    const rows = [makeInterval({ tier_label: '768P', per_request_price: 0.12 }), makeInterval({ tier_label: '2K', per_request_price: 0 })]
-    expect(validateIntervals(rows, 'video', key => key)).toBeNull()
-    expect(apiIntervalsToForm(formIntervalsToAPI(rows)).map(row => [row.tier_label, row.per_request_price])).toEqual([['768P', 0.12], ['2K', 0]])
+    const rows = [
+      makeInterval({ tier_label: '768P', per_request_price: 0.12 }),
+      makeInterval({ tier_label: '2K', per_request_price: 0 }),
+    ]
+    expect(validateIntervals(rows, 'video', (key) => key)).toBeNull()
+    expect(
+      apiIntervalsToForm(formIntervalsToAPI(rows)).map((row) => [
+        row.tier_label,
+        row.per_request_price,
+      ]),
+    ).toEqual([
+      ['768P', 0.12],
+      ['2K', 0],
+    ])
   })
   it('rejects normalized duplicates and oversized resolution labels', () => {
-    expect(validateIntervals([makeInterval({ tier_label: 'HD' }), makeInterval({ tier_label: '720p' })], 'video', key => key)).toBe('admin.pricing.intervalValidation.duplicateVideoResolution')
-    expect(validateIntervals([makeInterval({ tier_label: 'a'.repeat(51) })], 'video', key => key)).toBe('admin.pricing.intervalValidation.invalidVideoResolution')
+    expect(
+      validateIntervals(
+        [makeInterval({ tier_label: 'HD' }), makeInterval({ tier_label: '720p' })],
+        'video',
+        (key) => key,
+      ),
+    ).toBe('admin.pricing.intervalValidation.duplicateVideoResolution')
+    expect(
+      validateIntervals([makeInterval({ tier_label: 'a'.repeat(51) })], 'video', (key) => key),
+    ).toBe('admin.pricing.intervalValidation.invalidVideoResolution')
   })
 })

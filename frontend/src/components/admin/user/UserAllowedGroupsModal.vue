@@ -1,12 +1,26 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.users.groupConfig')" width="wide" @close="$emit('close')">
+  <BaseDialog
+    :show="show"
+    :title="t('admin.users.groupConfig')"
+    width="wide"
+    @close="$emit('close')"
+  >
     <div v-if="user" class="space-y-6">
       <!-- 用户信息头部 -->
-      <div class="flex items-center gap-4 rounded-surface bg-gradient-to-r from-primary-50 to-primary-100 p-5 dark:from-primary-900/30 dark:to-primary-800/20">
-        <UserAvatar :avatar-url="user.avatar_url || ''" :user-id="user.id" :alt="user.email" size-class="h-14 w-14" />
+      <div
+        class="flex items-center gap-4 rounded-surface bg-gradient-to-r from-primary-50 to-primary-100 p-5 dark:from-primary-900/30 dark:to-primary-800/20"
+      >
+        <UserAvatar
+          :avatar-url="user.avatar_url || ''"
+          :user-id="user.id"
+          :alt="user.email"
+          size-class="h-14 w-14"
+        />
         <div class="flex-1">
           <p class="text-lg font-semibold text-gray-900 dark:text-white">{{ user.email }}</p>
-          <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ t('admin.users.groupConfigHint', { email: user.email }) }}</p>
+          <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{
+            t('admin.users.groupConfigHint', { email: user.email })
+          }}</p>
         </div>
       </div>
 
@@ -18,17 +32,25 @@
         <div v-if="exclusiveGroups.length > 0">
           <div class="mb-3 flex items-center gap-2">
             <div class="h-1.5 w-1.5 rounded-full bg-purple-500"></div>
-            <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.users.exclusiveGroups') }}</h4>
-            <span class="text-xs text-gray-400">({{ exclusiveGroupConfigs.filter(c => c.isSelected).length }}/{{ exclusiveGroupConfigs.length }})</span>
+            <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300">{{
+              t('admin.users.exclusiveGroups')
+            }}</h4>
+            <span class="text-xs text-gray-400"
+              >({{ exclusiveGroupConfigs.filter((c) => c.isSelected).length }}/{{
+                exclusiveGroupConfigs.length
+              }})</span
+            >
           </div>
           <div class="grid gap-3">
             <div
               v-for="config in exclusiveGroupConfigs"
               :key="config.groupId"
               class="group relative overflow-hidden rounded-surface border-2 p-4 transition duration-normal"
-              :class="config.isSelected
-                ? 'border-primary-400 bg-primary-50/50 shadow-sm dark:border-primary-500/15 dark:bg-primary-500/8 dark:text-primary-500'
-                : 'border-gray-200 bg-white hover:border-gray-300 dark:border-dark-600 dark:bg-dark-800 dark:hover:border-dark-500'"
+              :class="
+                config.isSelected
+                  ? 'border-primary-400 bg-primary-50/50 shadow-sm dark:border-primary-500/15 dark:bg-primary-500/8 dark:text-primary-500'
+                  : 'border-gray-200 bg-white hover:border-gray-300 dark:border-dark-600 dark:bg-dark-800 dark:hover:border-dark-500'
+              "
             >
               <div class="flex items-center gap-4">
                 <!-- 复选框 -->
@@ -40,7 +62,9 @@
                       @change="toggleExclusiveGroup(config.groupId)"
                       class="peer sr-only"
                     />
-                    <div class="h-5 w-5 rounded-control border-2 border-gray-300 transition peer-checked:border-primary-500 peer-checked:bg-primary-500 dark:border-dark-500 peer-checked:dark:border-primary-500">
+                    <div
+                      class="h-5 w-5 rounded-control border-2 border-gray-300 transition peer-checked:border-primary-500 peer-checked:bg-primary-500 dark:border-dark-500 peer-checked:dark:border-primary-500"
+                    >
                       <Icon
                         name="check"
                         size="md"
@@ -55,8 +79,12 @@
                 <!-- 分组信息 -->
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2">
-                    <span class="text-base font-semibold text-gray-900 dark:text-white">{{ config.groupName }}</span>
-                    <span class="inline-flex items-center rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+                    <span class="text-base font-semibold text-gray-900 dark:text-white">{{
+                      config.groupName
+                    }}</span>
+                    <span
+                      class="inline-flex items-center rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300"
+                    >
                       {{ t('admin.groups.exclusive') }}
                     </span>
                   </div>
@@ -65,20 +93,27 @@
                     </span>
                     <span class="text-gray-300 dark:text-dark-500">•</span>
                     <span class="text-gray-500 dark:text-gray-400">
-                      {{ t('admin.users.defaultRate') }}: <span class="font-medium text-gray-700 dark:text-gray-300">{{ config.defaultRate }}x</span>
+                      {{ t('admin.users.defaultRate') }}:
+                      <span class="font-medium text-gray-700 dark:text-gray-300"
+                        >{{ config.defaultRate }}x</span
+                      >
                     </span>
                   </div>
                 </div>
 
                 <!-- 专属倍率输入 -->
                 <div class="flex flex-shrink-0 items-center gap-3">
-                  <label class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
+                  <label class="text-sm font-medium text-gray-600 dark:text-gray-400">{{
+                    t('admin.users.customRate')
+                  }}</label>
                   <input
                     type="number"
                     step="0.001"
                     min="0.001"
                     :value="config.customRate ?? ''"
-                    @input="updateCustomRate(config.groupId, ($event.target as HTMLInputElement).value)"
+                    @input="
+                      updateCustomRate(config.groupId, ($event.target as HTMLInputElement).value)
+                    "
                     :placeholder="String(config.defaultRate)"
                     class="input hide-spinner w-24 px-3 font-medium"
                   />
@@ -92,17 +127,25 @@
         <div v-if="publicGroups.length > 0">
           <div class="mb-3 flex items-center gap-2">
             <div class="h-1.5 w-1.5 rounded-full bg-green-500"></div>
-            <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.users.publicGroups') }}</h4>
-            <span class="text-xs text-gray-400">({{ publicGroupConfigs.filter(c => c.isSelected).length }}/{{ publicGroupConfigs.length }})</span>
+            <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300">{{
+              t('admin.users.publicGroups')
+            }}</h4>
+            <span class="text-xs text-gray-400"
+              >({{ publicGroupConfigs.filter((c) => c.isSelected).length }}/{{
+                publicGroupConfigs.length
+              }})</span
+            >
           </div>
           <div class="grid gap-3">
             <div
               v-for="config in publicGroupConfigs"
               :key="config.groupId"
               class="group relative overflow-hidden rounded-surface border-2 p-4 transition duration-normal"
-              :class="config.isSelected
-                ? 'border-green-300 bg-green-50/50 shadow-sm dark:border-green-700/60 dark:bg-green-900/10'
-                : 'border-gray-200 bg-white hover:border-gray-300 dark:border-dark-600 dark:bg-dark-800 dark:hover:border-dark-500'"
+              :class="
+                config.isSelected
+                  ? 'border-green-300 bg-green-50/50 shadow-sm dark:border-green-700/60 dark:bg-green-900/10'
+                  : 'border-gray-200 bg-white hover:border-gray-300 dark:border-dark-600 dark:bg-dark-800 dark:hover:border-dark-500'
+              "
             >
               <div class="flex items-center gap-4">
                 <!-- 公开分组开关，取消勾选表示禁止该用户使用 -->
@@ -114,7 +157,9 @@
                       @change="togglePublicGroup(config.groupId)"
                       class="peer sr-only"
                     />
-                    <div class="h-5 w-5 rounded-control border-2 border-gray-300 transition peer-checked:border-green-500 peer-checked:bg-green-500 dark:border-dark-500 peer-checked:dark:border-green-600 peer-checked:dark:bg-green-600">
+                    <div
+                      class="h-5 w-5 rounded-control border-2 border-gray-300 transition peer-checked:border-green-500 peer-checked:bg-green-500 dark:border-dark-500 peer-checked:dark:border-green-600 peer-checked:dark:bg-green-600"
+                    >
                       <Icon
                         name="check"
                         size="md"
@@ -129,7 +174,9 @@
                 <!-- 分组信息 -->
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2">
-                    <span class="text-base font-semibold text-gray-900 dark:text-white">{{ config.groupName }}</span>
+                    <span class="text-base font-semibold text-gray-900 dark:text-white">{{
+                      config.groupName
+                    }}</span>
                     <span
                       v-if="!config.isSelected"
                       class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-dark-700 dark:text-gray-300"
@@ -142,20 +189,27 @@
                     </span>
                     <span class="text-gray-300 dark:text-dark-500">•</span>
                     <span class="text-gray-500 dark:text-gray-400">
-                      {{ t('admin.users.defaultRate') }}: <span class="font-medium text-gray-700 dark:text-gray-300">{{ config.defaultRate }}x</span>
+                      {{ t('admin.users.defaultRate') }}:
+                      <span class="font-medium text-gray-700 dark:text-gray-300"
+                        >{{ config.defaultRate }}x</span
+                      >
                     </span>
                   </div>
                 </div>
 
                 <!-- 分组倍率输入 -->
                 <div class="flex flex-shrink-0 items-center gap-3">
-                  <label class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
+                  <label class="text-sm font-medium text-gray-600 dark:text-gray-400">{{
+                    t('admin.users.customRate')
+                  }}</label>
                   <input
                     type="number"
                     step="0.001"
                     min="0.001"
                     :value="config.customRate ?? ''"
-                    @input="updateCustomRate(config.groupId, ($event.target as HTMLInputElement).value)"
+                    @input="
+                      updateCustomRate(config.groupId, ($event.target as HTMLInputElement).value)
+                    "
                     :placeholder="String(config.defaultRate)"
                     class="input hide-spinner w-24 px-3 font-medium"
                   />
@@ -166,8 +220,13 @@
         </div>
 
         <!-- 无分组提示 -->
-        <div v-if="groups.length === 0" class="flex flex-col items-center justify-center py-12 text-center">
-          <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-dark-700">
+        <div
+          v-if="groups.length === 0"
+          class="flex flex-col items-center justify-center py-12 text-center"
+        >
+          <div
+            class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-dark-700"
+          >
             <Icon name="layers" size="xl" class="h-8 w-8 text-gray-400" />
           </div>
           <p class="text-gray-500 dark:text-gray-400">{{ t('common.noGroupsAvailable') }}</p>
@@ -177,7 +236,9 @@
 
     <template #footer>
       <div class="flex justify-end gap-3">
-        <button @click="$emit('close')" class="btn btn-secondary px-5">{{ t('common.cancel') }}</button>
+        <button @click="$emit('close')" class="btn btn-secondary px-5">{{
+          t('common.cancel')
+        }}</button>
         <button @click="handleSave" :disabled="submitting" class="btn btn-primary px-6">
           <Icon
             name="loader"
@@ -237,7 +298,7 @@ watch(
     if (v && props.user) {
       load()
     }
-  }
+  },
 )
 
 const load = async () => {
@@ -260,7 +321,9 @@ const load = async () => {
       defaultRate: g.rate_multiplier,
       customRate: userGroupRates[g.id] ?? null,
       // 专属分组由 allowed_groups 授权；公开分组默认可用，仅命中禁用列表时不可用。
-      isSelected: g.is_exclusive ? userAllowedGroups.includes(g.id) : !userDisabledPublicGroups.includes(g.id),
+      isSelected: g.is_exclusive
+        ? userAllowedGroups.includes(g.id)
+        : !userDisabledPublicGroups.includes(g.id),
     }))
   } catch (error) {
     console.error('Failed to load groups:', error)
@@ -301,9 +364,13 @@ const handleSave = async () => {
 
   try {
     // 构建 allowed_groups（仅包含专属分组中被勾选的）
-    const allowedGroups = groupConfigs.value.filter((c) => c.isExclusive && c.isSelected).map((c) => c.groupId)
+    const allowedGroups = groupConfigs.value
+      .filter((c) => c.isExclusive && c.isSelected)
+      .map((c) => c.groupId)
     // 构建 disabled_public_groups（仅包含公开分组中被取消勾选的）
-    const disabledPublicGroups = groupConfigs.value.filter((c) => !c.isExclusive && !c.isSelected).map((c) => c.groupId)
+    const disabledPublicGroups = groupConfigs.value
+      .filter((c) => !c.isExclusive && !c.isSelected)
+      .map((c) => c.groupId)
 
     // 构建 group_rates
     // - 有新专属倍率: 设置为该值

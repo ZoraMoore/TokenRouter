@@ -3,7 +3,7 @@ import {
   createProviderTestRun,
   executeProviderTest,
   type ProviderTestRequestBody,
-  type ProviderTestRun
+  type ProviderTestRun,
 } from './providerTestRun'
 
 /** 每批测试的模型数量上限。 */
@@ -39,14 +39,22 @@ export function useProviderBatchTest(t: Translate) {
 
   const models = computed(() => [...new Set([...baseModels.value, ...customModels.value])])
   const entries = computed(() => Object.values(rows.value))
-  const doneCount = computed(() => entries.value.filter((row) => row.state === 'success' || row.state === 'failed').length)
+  const doneCount = computed(
+    () => entries.value.filter((row) => row.state === 'success' || row.state === 'failed').length,
+  )
   const successCount = computed(() => entries.value.filter((row) => row.state === 'success').length)
-  const failedModels = computed(() => entries.value.filter((row) => row.state === 'failed').map((row) => row.model))
+  const failedModels = computed(() =>
+    entries.value.filter((row) => row.state === 'failed').map((row) => row.model),
+  )
   const stoppedCount = computed(() => entries.value.filter((row) => row.state === 'stopped').length)
   const progress = computed(() =>
-    entries.value.length ? (100 * (doneCount.value + stoppedCount.value)) / entries.value.length : 0
+    entries.value.length
+      ? (100 * (doneCount.value + stoppedCount.value)) / entries.value.length
+      : 0,
   )
-  const detailRow = computed(() => (detailModel.value ? rows.value[detailModel.value] ?? null : null))
+  const detailRow = computed(() =>
+    detailModel.value ? (rows.value[detailModel.value] ?? null) : null,
+  )
 
   // 打开弹窗或切换提供商后，由管理员选择本次测试的型号。
   function reset(nextModels: string[]) {
@@ -118,7 +126,7 @@ export function useProviderBatchTest(t: Translate) {
           body: options.buildBody(row.model),
           run: row.run,
           signal,
-          t
+          t,
         })
         if (!finished) {
           row.state = 'stopped'
@@ -181,7 +189,7 @@ export function useProviderBatchTest(t: Translate) {
     showDetail,
     start,
     stop,
-    abort
+    abort,
   }
 }
 

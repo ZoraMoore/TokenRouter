@@ -18,7 +18,15 @@ describe('UsageSparkline', () => {
 
   it('跳过 null 并连接前后时段，没有数据时不画线', () => {
     expect(pathOf([1, null, 1])).toBe('M0.00 2.00 L100.00 2.00')
-    expect(mount(UsageSparkline, { props: { values: [null, null] } }).find('path').exists()).toBe(false)
-    expect(mount(UsageSparkline, { props: { values: [] } }).find('path').exists()).toBe(false)
+    expect(
+      mount(UsageSparkline, { props: { values: [null, null] } })
+        .find('path')
+        .exists(),
+    ).toBe(false)
+    expect(
+      mount(UsageSparkline, { props: { values: [] } })
+        .find('path')
+        .exists(),
+    ).toBe(false)
   })
 })

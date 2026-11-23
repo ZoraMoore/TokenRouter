@@ -3,7 +3,7 @@
     class="sidebar"
     :class="[
       sidebarCollapsed ? 'w-[var(--sidebar-w-collapsed)]' : 'w-[var(--sidebar-w)]',
-      { '-translate-x-full lg:translate-x-0': !mobileOpen }
+      { '-translate-x-full lg:translate-x-0': !mobileOpen },
     ]"
   >
     <!-- Navigation -->
@@ -20,7 +20,7 @@
                 class="sidebar-link mb-1 w-full"
                 :class="{
                   'sidebar-link-active': isGroupActive(item) && !isGroupExpanded(item),
-                  'sidebar-link-collapsed': sidebarCollapsed
+                  'sidebar-link-collapsed': sidebarCollapsed,
                 }"
                 :title="sidebarCollapsed ? item.label : undefined"
                 :aria-expanded="!sidebarCollapsed && isGroupExpanded(item)"
@@ -44,7 +44,11 @@
                 </span>
               </button>
               <!-- Children -->
-              <Collapse :id="`sidebar-group-${item.path}`" :open="!sidebarCollapsed && isGroupExpanded(item)" unmount-on-hide>
+              <Collapse
+                :id="`sidebar-group-${item.path}`"
+                :open="!sidebarCollapsed && isGroupExpanded(item)"
+                unmount-on-hide
+              >
                 <div class="mb-1 ml-4 border-l border-primary-900/10 pl-2 dark:border-dark-600">
                   <router-link
                     v-for="child in item.children"
@@ -65,7 +69,10 @@
               v-else
               :to="item.path"
               class="sidebar-link mb-1"
-              :class="{ 'sidebar-link-active': isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
+              :class="{
+                'sidebar-link-active': isActive(item.path),
+                'sidebar-link-collapsed': sidebarCollapsed,
+              }"
               :title="sidebarCollapsed ? item.label : undefined"
               :id="
                 item.path === '/admin/providers'
@@ -78,47 +85,86 @@
               "
               @click="handleMenuItemClick(item.path)"
             >
-              <span v-if="item.iconSvg" class="flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
+              <span
+                v-if="item.iconSvg"
+                class="flex-shrink-0 sidebar-svg-icon"
+                v-html="sanitizeSvg(item.iconSvg)"
+              ></span>
               <Icon v-else :name="item.icon ?? 'home'" size="md" class="flex-shrink-0" />
-              <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
+              <span
+                class="sidebar-label"
+                :class="{ 'sidebar-label-collapsed': sidebarCollapsed }"
+                :aria-hidden="sidebarCollapsed ? 'true' : 'false'"
+                >{{ item.label }}</span
+              >
             </router-link>
           </template>
         </div>
 
         <div class="sidebar-section">
-          <div class="sidebar-section-title" :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed">
-            <span class="sidebar-section-title-text" :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }">
+          <div
+            class="sidebar-section-title"
+            :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }"
+            :aria-hidden="sidebarCollapsed"
+          >
+            <span
+              class="sidebar-section-title-text"
+              :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }"
+            >
               {{ t('pelicanTests.smartOps') }}
             </span>
           </div>
           <router-link
             to="/admin/pelican-tests"
             class="sidebar-link mb-1"
-            :class="{ 'sidebar-link-active': isActive('/admin/pelican-tests'), 'sidebar-link-collapsed': sidebarCollapsed }"
+            :class="{
+              'sidebar-link-active': isActive('/admin/pelican-tests'),
+              'sidebar-link-collapsed': sidebarCollapsed,
+            }"
             :aria-label="t('pelicanTests.title')"
             :title="sidebarCollapsed ? t('pelicanTests.title') : undefined"
             @click="handleMenuItemClick('/admin/pelican-tests')"
           >
             <Icon name="brain" size="md" class="flex-shrink-0" />
-            <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed">{{ t('pelicanTests.title') }}</span>
+            <span
+              class="sidebar-label"
+              :class="{ 'sidebar-label-collapsed': sidebarCollapsed }"
+              :aria-hidden="sidebarCollapsed"
+              >{{ t('pelicanTests.title') }}</span
+            >
           </router-link>
           <router-link
             to="/admin/scheduled-tasks"
             class="sidebar-link mb-1"
-            :class="{ 'sidebar-link-active': isActive('/admin/scheduled-tasks'), 'sidebar-link-collapsed': sidebarCollapsed }"
+            :class="{
+              'sidebar-link-active': isActive('/admin/scheduled-tasks'),
+              'sidebar-link-collapsed': sidebarCollapsed,
+            }"
             :aria-label="t('scheduledTasks.title')"
             :title="sidebarCollapsed ? t('scheduledTasks.title') : undefined"
             @click="handleMenuItemClick('/admin/scheduled-tasks')"
           >
             <Icon name="clock" size="md" class="flex-shrink-0" />
-            <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed">{{ t('scheduledTasks.title') }}</span>
+            <span
+              class="sidebar-label"
+              :class="{ 'sidebar-label-collapsed': sidebarCollapsed }"
+              :aria-hidden="sidebarCollapsed"
+              >{{ t('scheduledTasks.title') }}</span
+            >
           </router-link>
         </div>
 
         <!-- 管理员的个人功能区 -->
         <div class="sidebar-section">
-          <div class="sidebar-section-title" :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">
-            <span class="sidebar-section-title-text" :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }">
+          <div
+            class="sidebar-section-title"
+            :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }"
+            :aria-hidden="sidebarCollapsed ? 'true' : 'false'"
+          >
+            <span
+              class="sidebar-section-title-text"
+              :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }"
+            >
               {{ t('nav.myAccount') }}
             </span>
           </div>
@@ -128,14 +174,32 @@
             :key="item.path"
             :to="item.path"
             class="sidebar-link mb-1"
-            :class="{ 'sidebar-link-active': isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
+            :class="{
+              'sidebar-link-active': isActive(item.path),
+              'sidebar-link-collapsed': sidebarCollapsed,
+            }"
             :title="sidebarCollapsed ? item.label : undefined"
-            :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : item.path === '/usage' ? 'sidebar-usage' : undefined"
+            :data-tour="
+              item.path === '/keys'
+                ? 'sidebar-my-keys'
+                : item.path === '/usage'
+                  ? 'sidebar-usage'
+                  : undefined
+            "
             @click="handleMenuItemClick(item.path)"
           >
-            <span v-if="item.iconSvg" class="flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
+            <span
+              v-if="item.iconSvg"
+              class="flex-shrink-0 sidebar-svg-icon"
+              v-html="sanitizeSvg(item.iconSvg)"
+            ></span>
             <Icon v-else :name="item.icon ?? 'home'" size="md" class="flex-shrink-0" />
-            <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
+            <span
+              class="sidebar-label"
+              :class="{ 'sidebar-label-collapsed': sidebarCollapsed }"
+              :aria-hidden="sidebarCollapsed ? 'true' : 'false'"
+              >{{ item.label }}</span
+            >
           </router-link>
         </div>
       </template>
@@ -148,19 +212,36 @@
             :key="item.path"
             :to="item.path"
             class="sidebar-link mb-1"
-            :class="{ 'sidebar-link-active': isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
+            :class="{
+              'sidebar-link-active': isActive(item.path),
+              'sidebar-link-collapsed': sidebarCollapsed,
+            }"
             :title="sidebarCollapsed ? item.label : undefined"
-            :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : item.path === '/usage' ? 'sidebar-usage' : undefined"
+            :data-tour="
+              item.path === '/keys'
+                ? 'sidebar-my-keys'
+                : item.path === '/usage'
+                  ? 'sidebar-usage'
+                  : undefined
+            "
             @click="handleMenuItemClick(item.path)"
           >
-            <span v-if="item.iconSvg" class="flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
+            <span
+              v-if="item.iconSvg"
+              class="flex-shrink-0 sidebar-svg-icon"
+              v-html="sanitizeSvg(item.iconSvg)"
+            ></span>
             <Icon v-else :name="item.icon ?? 'home'" size="md" class="flex-shrink-0" />
-            <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
+            <span
+              class="sidebar-label"
+              :class="{ 'sidebar-label-collapsed': sidebarCollapsed }"
+              :aria-hidden="sidebarCollapsed ? 'true' : 'false'"
+              >{{ item.label }}</span
+            >
           </router-link>
         </div>
       </template>
     </nav>
-
   </aside>
 
   <!-- Mobile Overlay -->
@@ -184,7 +265,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import { sanitizeSvg } from '@/utils/sanitize'
-import { clearPelicanVisibility, pelicanVisibility, PELICAN_VISIBILITY_INTERVAL, readPelicanVisibility } from '@/composables/usePelicanVisibility'
+import {
+  clearPelicanVisibility,
+  pelicanVisibility,
+  PELICAN_VISIBILITY_INTERVAL,
+  readPelicanVisibility,
+} from '@/composables/usePelicanVisibility'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 
 interface NavItem {
@@ -216,7 +302,7 @@ watch(
   () => route.fullPath,
   () => {
     if (mobileOpen.value) appStore.setMobileOpen(false)
-  }
+  },
 )
 const isAdmin = computed(() => authStore.isAdmin)
 const sidebarNavRef = ref<HTMLElement | null>(null)
@@ -237,10 +323,25 @@ const userNavItems = computed((): NavItem[] => {
   const items: NavItem[] = [
     { path: '/dashboard', label: t('nav.dashboard'), icon: 'dashboard' as const },
     { path: '/models', label: t('nav.modelMarketplace'), icon: 'modelMarketplace' as const },
-    { path: '/pelican-tests', label: t('pelicanTests.title'), icon: 'brain', featureFlag: flagPelicanShowcase },
-    { path: '/usage-ranking', label: t('nav.usageRanking'), icon: 'ranking' as const, featureFlag: flagUsageRankingAccess },
+    {
+      path: '/pelican-tests',
+      label: t('pelicanTests.title'),
+      icon: 'brain',
+      featureFlag: flagPelicanShowcase,
+    },
+    {
+      path: '/usage-ranking',
+      label: t('nav.usageRanking'),
+      icon: 'ranking' as const,
+      featureFlag: flagUsageRankingAccess,
+    },
     { path: '/keys', label: t('nav.apiKeys'), icon: 'key' as const },
-    { path: '/batch-image', label: t('nav.batchImage'), icon: 'batchImage' as const, featureFlag: flagBatchImageAccess },
+    {
+      path: '/batch-image',
+      label: t('nav.batchImage'),
+      icon: 'batchImage' as const,
+      featureFlag: flagBatchImageAccess,
+    },
     { path: '/usage', label: t('nav.usage'), icon: 'chart' as const },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: 'creditCard' as const },
     ...(appStore.cachedPublicSettings?.payment_enabled
@@ -263,7 +364,12 @@ const userNavItems = computed((): NavItem[] => {
       : []),
     { path: '/redeem', label: t('nav.redeem'), icon: 'gift' as const },
     { path: '/team', label: t('nav.team'), icon: 'users' as const, featureFlag: flagTeamAccess },
-    { path: '/creative', label: t('nav.creative'), icon: 'creative' as const, featureFlag: flagCreativeStudioAccess },
+    {
+      path: '/creative',
+      label: t('nav.creative'),
+      icon: 'creative' as const,
+      featureFlag: flagCreativeStudioAccess,
+    },
     ...(appStore.cachedPublicSettings?.affiliate_enabled === true
       ? [
           {
@@ -281,7 +387,7 @@ const userNavItems = computed((): NavItem[] => {
       iconSvg: item.icon_svg,
     })),
   ]
-  const visibleItems = items.filter(item => item.featureFlag?.() !== false)
+  const visibleItems = items.filter((item) => item.featureFlag?.() !== false)
   return visibleItems
 })
 
@@ -290,10 +396,25 @@ const personalNavItems = computed((): NavItem[] => {
   const items: NavItem[] = [
     { path: '/dashboard', label: t('nav.dashboard'), icon: 'dashboard' as const },
     { path: '/models', label: t('nav.modelMarketplace'), icon: 'modelMarketplace' as const },
-    { path: '/pelican-tests', label: t('pelicanTests.title'), icon: 'brain', featureFlag: flagPelicanShowcase },
-    { path: '/usage-ranking', label: t('nav.usageRanking'), icon: 'ranking' as const, featureFlag: flagUsageRankingAccess },
+    {
+      path: '/pelican-tests',
+      label: t('pelicanTests.title'),
+      icon: 'brain',
+      featureFlag: flagPelicanShowcase,
+    },
+    {
+      path: '/usage-ranking',
+      label: t('nav.usageRanking'),
+      icon: 'ranking' as const,
+      featureFlag: flagUsageRankingAccess,
+    },
     { path: '/keys', label: t('nav.apiKeys'), icon: 'key' as const },
-    { path: '/batch-image', label: t('nav.batchImage'), icon: 'batchImage' as const, featureFlag: flagBatchImageAccess },
+    {
+      path: '/batch-image',
+      label: t('nav.batchImage'),
+      icon: 'batchImage' as const,
+      featureFlag: flagBatchImageAccess,
+    },
     { path: '/usage', label: t('nav.usage'), icon: 'chart' as const },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: 'creditCard' as const },
     ...(appStore.cachedPublicSettings?.payment_enabled
@@ -316,7 +437,12 @@ const personalNavItems = computed((): NavItem[] => {
       : []),
     { path: '/redeem', label: t('nav.redeem'), icon: 'gift' as const },
     { path: '/team', label: t('nav.team'), icon: 'users' as const, featureFlag: flagTeamAccess },
-    { path: '/creative', label: t('nav.creative'), icon: 'creative' as const, featureFlag: flagCreativeStudioAccess },
+    {
+      path: '/creative',
+      label: t('nav.creative'),
+      icon: 'creative' as const,
+      featureFlag: flagCreativeStudioAccess,
+    },
     ...(appStore.cachedPublicSettings?.affiliate_enabled === true
       ? [
           {
@@ -334,7 +460,7 @@ const personalNavItems = computed((): NavItem[] => {
       iconSvg: item.icon_svg,
     })),
   ]
-  const visibleItems = items.filter(item => item.featureFlag?.() !== false)
+  const visibleItems = items.filter((item) => item.featureFlag?.() !== false)
   return visibleItems
 })
 
@@ -360,10 +486,17 @@ const adminNavItems = computed((): NavItem[] => {
       ? [{ path: '/admin/ops', label: t('nav.ops'), icon: 'chart' as const }]
       : []),
     { path: '/admin/users', label: t('nav.users'), icon: 'users' as const },
-    { path: '/admin/teams', label: t('nav.teams'), icon: 'users' as const, featureFlag: flagTeamAccess },
+    {
+      path: '/admin/teams',
+      label: t('nav.teams'),
+      icon: 'users' as const,
+      featureFlag: flagTeamAccess,
+    },
     { path: '/admin/groups', label: t('nav.groups'), icon: 'folder' as const },
     {
-      path: '/admin/model-management', label: t('nav.modelManagement'), icon: 'pricing' as const,
+      path: '/admin/model-management',
+      label: t('nav.modelManagement'),
+      icon: 'pricing' as const,
       children: [
         { path: '/admin/pricing', label: t('nav.pricing'), icon: 'pricing' as const },
         { path: '/admin/model-attributes', label: t('nav.modelAttributes'), icon: 'cog' as const },
@@ -377,7 +510,13 @@ const adminNavItems = computed((): NavItem[] => {
         { path: '/admin/subscriptions', label: t('nav.userSubscriptions'), icon: 'users' as const },
         // 套餐入口随支付功能开放，用户订阅入口始终保留。
         ...(adminSettingsStore.paymentEnabled
-          ? [{ path: '/admin/orders/plans', label: t('nav.paymentPlans'), icon: 'creditCard' as const }]
+          ? [
+              {
+                path: '/admin/orders/plans',
+                label: t('nav.paymentPlans'),
+                icon: 'creditCard' as const,
+              },
+            ]
           : []),
       ],
     },
@@ -388,7 +527,7 @@ const adminNavItems = computed((): NavItem[] => {
       path: '/admin/risk-control',
       label: t('nav.riskControl'),
       icon: 'shieldCheck' as const,
-      featureFlag: () => appStore.cachedPublicSettings?.risk_control_enabled === true
+      featureFlag: () => appStore.cachedPublicSettings?.risk_control_enabled === true,
     },
     { path: '/admin/redeem', label: t('nav.redeemCodes'), icon: 'ticket' as const },
     { path: '/admin/promo-codes', label: t('nav.promoCodes'), icon: 'gift' as const },
@@ -399,9 +538,21 @@ const adminNavItems = computed((): NavItem[] => {
             label: t('nav.affiliateManagement'),
             icon: 'users' as const,
             children: [
-              { path: '/admin/affiliates/invites', label: t('nav.affiliateInviteRecords'), icon: 'users' as const },
-              { path: '/admin/affiliates/rebates', label: t('nav.affiliateRebateRecords'), icon: 'order' as const },
-              { path: '/admin/affiliates/transfers', label: t('nav.affiliateTransferRecords'), icon: 'creditCard' as const },
+              {
+                path: '/admin/affiliates/invites',
+                label: t('nav.affiliateInviteRecords'),
+                icon: 'users' as const,
+              },
+              {
+                path: '/admin/affiliates/rebates',
+                label: t('nav.affiliateRebateRecords'),
+                icon: 'order' as const,
+              },
+              {
+                path: '/admin/affiliates/transfers',
+                label: t('nav.affiliateTransferRecords'),
+                icon: 'creditCard' as const,
+              },
             ],
           },
         ]
@@ -413,7 +564,11 @@ const adminNavItems = computed((): NavItem[] => {
             label: t('nav.orderManagement'),
             icon: 'order' as const,
             children: [
-              { path: '/admin/orders/dashboard', label: t('nav.paymentDashboard'), icon: 'chart' as const },
+              {
+                path: '/admin/orders/dashboard',
+                label: t('nav.paymentDashboard'),
+                icon: 'chart' as const,
+              },
               { path: '/admin/orders', label: t('nav.orderManagement'), icon: 'order' as const },
             ],
           },
@@ -421,14 +576,19 @@ const adminNavItems = computed((): NavItem[] => {
       : []),
     { path: '/admin/usage', label: t('nav.usage'), icon: 'chart' as const },
     { path: '/admin/requests', label: t('requests.title'), icon: 'search' as const },
-    { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: 'shieldCheck' as const }
+    { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: 'shieldCheck' as const },
   ]
 
-  const visibleItems = baseItems.filter(item => item.featureFlag?.() !== false)
+  const visibleItems = baseItems.filter((item) => item.featureFlag?.() !== false)
   visibleItems.push({ path: '/admin/settings', label: t('nav.settings'), icon: 'cog' as const })
   // Add admin custom menu items after settings
   for (const cm of customMenuItemsForAdmin.value) {
-    visibleItems.push({ path: `/custom/${cm.id}`, label: cm.label, icon: null, iconSvg: cm.icon_svg })
+    visibleItems.push({
+      path: `/custom/${cm.id}`,
+      label: cm.label,
+      icon: null,
+      iconSvg: cm.icon_svg,
+    })
   }
   return visibleItems
 })
@@ -448,7 +608,7 @@ function handleMenuItemClick(itemPath: string) {
     '/admin/groups': '#sidebar-group-manage',
     '/admin/providers': '#sidebar-channel-manage',
     '/keys': '[data-tour="sidebar-my-keys"]',
-    '/usage': '[data-tour="sidebar-usage"]'
+    '/usage': '[data-tour="sidebar-usage"]',
   }
 
   const selector = pathToSelector[itemPath]
@@ -464,7 +624,7 @@ function isActive(path: string): boolean {
 
 function isGroupActive(item: NavItem): boolean {
   if (!item.children) return false
-  return item.children.some(child => route.path === child.path)
+  return item.children.some((child) => route.path === child.path)
 }
 
 function isGroupExpanded(item: NavItem): boolean {
@@ -485,31 +645,39 @@ watch(
       adminSettingsStore.fetch()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // 账号切换时清除上一个会话的展示状态。重新查看标签页也会同步管理员刚保存的设置。
-watch(() => authStore.user?.id, (id, _previous, onCleanup) => {
-  if (!id) {
-    clearPelicanVisibility()
-    return
-  }
-  void readPelicanVisibility(id)
-  const refresh = () => {
-    if (!document.hidden) void readPelicanVisibility(id, true)
-  }
-  const timer = window.setInterval(refresh, PELICAN_VISIBILITY_INTERVAL)
-  document.addEventListener('visibilitychange', refresh)
-  onCleanup(() => {
-    window.clearInterval(timer)
-    document.removeEventListener('visibilitychange', refresh)
-  })
-}, { immediate: true, flush: 'sync' })
-watch(() => pelicanVisibility.value?.enabled, enabled => {
-  if (enabled === false && route.meta.requiresPelicanShowcase) {
-    void router.replace(authStore.isAdmin ? '/admin/pelican-tests' : '/dashboard')
-  }
-}, { immediate: true })
+watch(
+  () => authStore.user?.id,
+  (id, _previous, onCleanup) => {
+    if (!id) {
+      clearPelicanVisibility()
+      return
+    }
+    void readPelicanVisibility(id)
+    const refresh = () => {
+      if (!document.hidden) void readPelicanVisibility(id, true)
+    }
+    const timer = window.setInterval(refresh, PELICAN_VISIBILITY_INTERVAL)
+    document.addEventListener('visibilitychange', refresh)
+    onCleanup(() => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    })
+  },
+  { immediate: true, flush: 'sync' },
+)
+watch(
+  () => pelicanVisibility.value?.enabled,
+  (enabled) => {
+    if (enabled === false && route.meta.requiresPelicanShowcase) {
+      void router.replace(authStore.isAdmin ? '/admin/pelican-tests' : '/dashboard')
+    }
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   void refreshBatchImageAccess()

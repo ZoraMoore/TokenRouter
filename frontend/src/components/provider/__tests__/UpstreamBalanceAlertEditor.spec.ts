@@ -7,20 +7,20 @@ import {
   defaultUpstreamBalanceAlert,
   readUpstreamBalanceAlert,
   sameUpstreamBalanceAlert,
-  supportsUpstreamBalanceAlert
+  supportsUpstreamBalanceAlert,
 } from '@/utils/upstreamBalanceAlert'
 
 const { getStatusMock } = vi.hoisted(() => ({ getStatusMock: vi.fn() }))
 
 vi.mock('@/api/admin/providers', () => ({
-  getUpstreamBalanceAlertStatus: getStatusMock
+  getUpstreamBalanceAlertStatus: getStatusMock,
 }))
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key })
+    useI18n: () => ({ t: (key: string) => key }),
   }
 })
 
@@ -41,9 +41,9 @@ function mountEditor(props: Record<string, unknown> = {}) {
       modelValue: enabledPolicy(),
       supported: true,
       queryEnabled: true,
-      ...props
+      ...props,
     },
-    global: { stubs: { Icon: true } }
+    global: { stubs: { Icon: true } },
   })
 }
 
@@ -51,13 +51,25 @@ describe('upstreamBalanceAlert helpers', () => {
   // Saved Extra values are read field by field. Wrong types and out-of-range
   // numbers fall back to defaults, so the form never starts from a rejected value.
   it('reads saved policies and replaces malformed fields with defaults', () => {
-    const saved = { enabled: true, threshold: 500, interval_minutes: 5, recipient_email: 'a@example.com' }
+    const saved = {
+      enabled: true,
+      threshold: 500,
+      interval_minutes: 5,
+      recipient_email: 'a@example.com',
+    }
     expect(readUpstreamBalanceAlert({ upstream_balance_alert: saved })).toEqual(saved)
     expect(readUpstreamBalanceAlert({ upstream_balance_alert: saved })).not.toBe(saved)
     expect(readUpstreamBalanceAlert(undefined)).toEqual(defaultUpstreamBalanceAlert())
-    expect(readUpstreamBalanceAlert({
-      upstream_balance_alert: { enabled: 'yes', threshold: -1, interval_minutes: 4, recipient_email: 7 }
-    })).toEqual(defaultUpstreamBalanceAlert())
+    expect(
+      readUpstreamBalanceAlert({
+        upstream_balance_alert: {
+          enabled: 'yes',
+          threshold: -1,
+          interval_minutes: 4,
+          recipient_email: 7,
+        },
+      }),
+    ).toEqual(defaultUpstreamBalanceAlert())
   })
 
   // Eligibility follows the backend adapter rules: generic API-key adapters and
@@ -74,14 +86,21 @@ describe('upstreamBalanceAlert helpers', () => {
   // The request payload turns unsupported reminders off, trims the recipient,
   // and swaps invalid numbers for defaults so a disabled policy still validates.
   it('builds request payloads the backend accepts', () => {
-    const edited = { enabled: true, threshold: Number.NaN, interval_minutes: 2, recipient_email: ' ops@example.com ' }
+    const edited = {
+      enabled: true,
+      threshold: Number.NaN,
+      interval_minutes: 2,
+      recipient_email: ' ops@example.com ',
+    }
     expect(buildUpstreamBalanceAlert(edited, false)).toEqual({
       enabled: false,
       threshold: 1000,
       interval_minutes: 60,
-      recipient_email: 'ops@example.com'
+      recipient_email: 'ops@example.com',
     })
-    expect(sameUpstreamBalanceAlert(buildUpstreamBalanceAlert(enabledPolicy(), true), enabledPolicy())).toBe(true)
+    expect(
+      sameUpstreamBalanceAlert(buildUpstreamBalanceAlert(enabledPolicy(), true), enabledPolicy()),
+    ).toBe(true)
   })
 })
 
@@ -95,7 +114,10 @@ describe('UpstreamBalanceAlertEditor', () => {
   it('emits field edits and applies native validation', async () => {
     const wrapper = mountEditor()
     await wrapper.get('[data-testid="balance-alert-threshold"]').setValue('999')
-    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual({ ...enabledPolicy(), threshold: 999 })
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual({
+      ...enabledPolicy(),
+      threshold: 999,
+    })
 
     const interval = wrapper.get<HTMLInputElement>('[data-testid="balance-alert-interval"]')
     await interval.setValue('4')
@@ -128,14 +150,19 @@ describe('UpstreamBalanceAlertEditor', () => {
   // The second provider's status, including its translated error, stays shown.
   it('shows the latest status and drops responses for an earlier provider', async () => {
     let resolveFirst!: (value: unknown) => void
-    getStatusMock.mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve }))
+    getStatusMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirst = resolve
+        }),
+    )
     getStatusMock.mockResolvedValueOnce({
       provider_id: 2,
       round: 3,
       last_checked_at: '2026-10-16T00:00:00Z',
       balance: 999,
       unit: 'CNY',
-      error_code: 'UPSTREAM_BALANCE_ALERT_EMAIL_FAILED'
+      error_code: 'UPSTREAM_BALANCE_ALERT_EMAIL_FAILED',
     })
     const wrapper = mountEditor({ providerId: 1 })
     await wrapper.setProps({ providerId: 2 })
@@ -147,8 +174,9 @@ describe('UpstreamBalanceAlertEditor', () => {
     expect(getStatusMock).toHaveBeenNthCalledWith(2, 2)
     expect(wrapper.text()).toContain('999 CNY')
     expect(wrapper.text()).not.toContain('123')
-    expect(wrapper.get('[data-testid="balance-alert-error"]').text())
-      .toBe('admin.providers.balanceAlert.errors.UPSTREAM_BALANCE_ALERT_EMAIL_FAILED')
+    expect(wrapper.get('[data-testid="balance-alert-error"]').text()).toBe(
+      'admin.providers.balanceAlert.errors.UPSTREAM_BALANCE_ALERT_EMAIL_FAILED',
+    )
   })
 
   // A status with only provider_id means no check matches the saved settings.
@@ -158,8 +186,18 @@ describe('UpstreamBalanceAlertEditor', () => {
   it('discards a pending response when switching to a disabled provider', async () => {
     let resolveFirst!: (value: unknown) => void
     let resolveSecond!: (value: unknown) => void
-    getStatusMock.mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve }))
-    getStatusMock.mockImplementationOnce(() => new Promise(resolve => { resolveSecond = resolve }))
+    getStatusMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirst = resolve
+        }),
+    )
+    getStatusMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSecond = resolve
+        }),
+    )
     const wrapper = mountEditor({ providerId: 1 })
     await wrapper.setProps({ providerId: 2, modelValue: { ...enabledPolicy(), enabled: false } })
     resolveFirst({ provider_id: 1, round: 1, balance: 123, unit: 'CNY' })
@@ -168,7 +206,9 @@ describe('UpstreamBalanceAlertEditor', () => {
     await flushPromises()
     expect(wrapper.text()).not.toContain('123 CNY')
     expect(getStatusMock).toHaveBeenNthCalledWith(2, 2)
-    expect(wrapper.get('[data-testid="balance-alert-refresh"]').attributes('disabled')).toBeDefined()
+    expect(
+      wrapper.get('[data-testid="balance-alert-refresh"]').attributes('disabled'),
+    ).toBeDefined()
     resolveSecond({ provider_id: 2, round: 1, balance: 456, unit: 'CNY' })
     await flushPromises()
     expect(wrapper.text()).toContain('456 CNY')
@@ -180,8 +220,18 @@ describe('UpstreamBalanceAlertEditor', () => {
   it('discards a pending failure after the reminder closes', async () => {
     let rejectFirst!: (reason: Error) => void
     let resolveSecond!: (value: unknown) => void
-    getStatusMock.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectFirst = reject }))
-    getStatusMock.mockImplementationOnce(() => new Promise(resolve => { resolveSecond = resolve }))
+    getStatusMock.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectFirst = reject
+        }),
+    )
+    getStatusMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSecond = resolve
+        }),
+    )
     const wrapper = mountEditor({ providerId: 1 })
     await wrapper.setProps({ modelValue: { ...enabledPolicy(), enabled: false } })
     rejectFirst(new Error('late failure'))

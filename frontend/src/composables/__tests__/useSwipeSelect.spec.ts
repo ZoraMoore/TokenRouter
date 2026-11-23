@@ -18,13 +18,13 @@ function makeScrollEl(rows: Array<{ index: number; top: number; bottom: number }
       height: r.bottom - r.top,
       x: 0,
       y: r.top,
-      toJSON: () => ({})
-    })
+      toJSON: () => ({}),
+    }),
   })) as unknown as HTMLElement[]
 
   return {
     querySelectorAll: (sel: string) =>
-      (sel === 'tbody tr[data-index]' ? trs : []) as unknown as NodeListOf<Element>
+      (sel === 'tbody tr[data-index]' ? trs : []) as unknown as NodeListOf<Element>,
   } as unknown as Element
 }
 
@@ -33,7 +33,7 @@ describe('findRowIndexByDomPosition (swipe-select full-render fallback)', () => 
   const rows = [
     { index: 0, top: 100, bottom: 200 },
     { index: 1, top: 200, bottom: 300 },
-    { index: 2, top: 300, bottom: 450 }
+    { index: 2, top: 300, bottom: 450 },
   ]
   const el = makeScrollEl(rows)
 
@@ -55,7 +55,7 @@ describe('findRowIndexByDomPosition (swipe-select full-render fallback)', () => 
   it('picks the closer row when Y falls in a gap between rows', () => {
     const gapped = makeScrollEl([
       { index: 0, top: 100, bottom: 180 },
-      { index: 1, top: 220, bottom: 300 }
+      { index: 1, top: 220, bottom: 300 },
     ])
     expect(findRowIndexByDomPosition(gapped, 190)).toBe(0) // 距上一行 10px，距下一行 30px
     expect(findRowIndexByDomPosition(gapped, 215)).toBe(1) // 距上一行 35px，距下一行 5px
@@ -64,7 +64,7 @@ describe('findRowIndexByDomPosition (swipe-select full-render fallback)', () => 
   it('returns the data-index attribute value, not the array position', () => {
     const remapped = makeScrollEl([
       { index: 5, top: 100, bottom: 200 },
-      { index: 9, top: 200, bottom: 300 }
+      { index: 9, top: 200, bottom: 300 },
     ])
     expect(findRowIndexByDomPosition(remapped, 150)).toBe(5)
     expect(findRowIndexByDomPosition(remapped, 250)).toBe(9)

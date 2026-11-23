@@ -29,7 +29,7 @@
             'rounded-full px-2.5 py-1 text-xs font-semibold',
             provider.status === 'active'
               ? 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
-              : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-dark-300'
+              : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-dark-300',
           ]"
         >
           {{ provider.status }}
@@ -37,7 +37,14 @@
       </div>
 
       <!-- Loading State -->
-      <div v-if="loading" class="space-y-4" role="status" :aria-label="t('common.loading')" aria-busy="true" data-loading-skeleton>
+      <div
+        v-if="loading"
+        class="space-y-4"
+        role="status"
+        :aria-label="t('common.loading')"
+        aria-busy="true"
+        data-loading-skeleton
+      >
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" aria-hidden="true">
           <div v-for="card in 4" :key="card" class="card min-w-0 space-y-3 p-4">
             <Skeleton width="55%" :height="12" />
@@ -79,10 +86,10 @@
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.providers.stats.accumulatedCost') }}
               <span class="text-gray-400 dark:text-gray-500">
-                ({{ t('usage.userBilled') }}: {{ formatBalanceSummary(stats.summary.total_user_cost) }} ·
-                {{ t('admin.providers.stats.standardCost') }}: {{
-                  formatUsdSummary(stats.summary.total_standard_cost)
-                }})
+                ({{ t('usage.userBilled') }}:
+                {{ formatBalanceSummary(stats.summary.total_user_cost) }} ·
+                {{ t('admin.providers.stats.standardCost') }}:
+                {{ formatUsdSummary(stats.summary.total_standard_cost) }})
               </span>
             </p>
           </div>
@@ -96,7 +103,12 @@
                 t('admin.providers.stats.totalRequests')
               }}</span>
               <div class="rounded-control bg-blue-100 p-1.5 dark:bg-blue-900/30">
-                <Icon name="bolt" size="sm" class="text-blue-600 dark:text-blue-400" :stroke-width="2" />
+                <Icon
+                  name="bolt"
+                  size="sm"
+                  class="text-blue-600 dark:text-blue-400"
+                  :stroke-width="2"
+                />
               </div>
             </div>
             <p class="text-2xl font-bold text-gray-900 dark:text-white">
@@ -127,14 +139,15 @@
             <p class="text-2xl font-bold text-gray-900 dark:text-white">
               {{ formatUsdSummary(stats.summary.avg_daily_cost) }}
             </p>
-             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{
                 t('admin.providers.stats.basedOnActualDays', {
-                  days: stats.summary.actual_days_used
+                  days: stats.summary.actual_days_used,
                 })
               }}
               <span class="text-gray-400 dark:text-gray-500">
-                ({{ t('usage.userBilled') }}: {{ formatBalanceSummary(stats.summary.avg_daily_user_cost) }})
+                ({{ t('usage.userBilled') }}:
+                {{ formatBalanceSummary(stats.summary.avg_daily_user_cost) }})
               </span>
             </p>
           </div>
@@ -174,16 +187,20 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.providerBilled') }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
-                  >{{ formatUsdSummary(stats.summary.today?.cost || 0) }}</span
-                >
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                  t('usage.providerBilled')
+                }}</span>
+                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                  formatUsdSummary(stats.summary.today?.cost || 0)
+                }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.userBilled') }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
-                  >{{ formatBalanceSummary(stats.summary.today?.user_cost || 0) }}</span
-                >
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                  t('usage.userBilled')
+                }}</span>
+                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                  formatBalanceSummary(stats.summary.today?.user_cost || 0)
+                }}</span>
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-xs text-gray-500 dark:text-gray-400">{{
@@ -229,16 +246,20 @@
                 }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.providerBilled') }}</span>
-                <span class="text-sm font-semibold text-orange-600 dark:text-orange-400"
-                  >{{ formatUsdSummary(stats.summary.highest_cost_day?.cost || 0) }}</span
-                >
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                  t('usage.providerBilled')
+                }}</span>
+                <span class="text-sm font-semibold text-orange-600 dark:text-orange-400">{{
+                  formatUsdSummary(stats.summary.highest_cost_day?.cost || 0)
+                }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.userBilled') }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
-                  >{{ formatBalanceSummary(stats.summary.highest_cost_day?.user_cost || 0) }}</span
-                >
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                  t('usage.userBilled')
+                }}</span>
+                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                  formatBalanceSummary(stats.summary.highest_cost_day?.user_cost || 0)
+                }}</span>
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-xs text-gray-500 dark:text-gray-400">{{
@@ -284,16 +305,20 @@
                 }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.providerBilled') }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
-                  >{{ formatUsdSummary(stats.summary.highest_request_day?.cost || 0) }}</span
-                >
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                  t('usage.providerBilled')
+                }}</span>
+                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                  formatUsdSummary(stats.summary.highest_request_day?.cost || 0)
+                }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.userBilled') }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
-                  >{{ formatBalanceSummary(stats.summary.highest_request_day?.user_cost || 0) }}</span
-                >
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                  t('usage.userBilled')
+                }}</span>
+                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                  formatBalanceSummary(stats.summary.highest_request_day?.user_cost || 0)
+                }}</span>
               </div>
             </div>
           </div>
@@ -305,7 +330,12 @@
           <div class="card p-4">
             <div class="mb-3 flex items-center gap-2">
               <div class="rounded-control bg-teal-100 p-1.5 dark:bg-teal-900/30">
-                <Icon name="cube" size="sm" class="text-teal-600 dark:text-teal-400" :stroke-width="2" />
+                <Icon
+                  name="cube"
+                  size="sm"
+                  class="text-teal-600 dark:text-teal-400"
+                  :stroke-width="2"
+                />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
                 t('admin.providers.stats.accumulatedTokens')
@@ -335,7 +365,12 @@
           <div class="card p-4">
             <div class="mb-3 flex items-center gap-2">
               <div class="rounded-control bg-rose-100 p-1.5 dark:bg-rose-900/30">
-                <Icon name="bolt" size="sm" class="text-rose-600 dark:text-rose-400" :stroke-width="2" />
+                <Icon
+                  name="bolt"
+                  size="sm"
+                  class="text-rose-600 dark:text-rose-400"
+                  :stroke-width="2"
+                />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
                 t('admin.providers.stats.performance')
@@ -394,16 +429,20 @@
                 }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.providerBilled') }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
-                  >{{ formatUsdSummary(stats.summary.today?.cost || 0) }}</span
-                >
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                  t('usage.providerBilled')
+                }}</span>
+                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                  formatUsdSummary(stats.summary.today?.cost || 0)
+                }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.userBilled') }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
-                  >{{ formatBalanceSummary(stats.summary.today?.user_cost || 0) }}</span
-                >
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                  t('usage.userBilled')
+                }}</span>
+                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                  formatBalanceSummary(stats.summary.today?.user_cost || 0)
+                }}</span>
               </div>
             </div>
           </div>
@@ -453,10 +492,7 @@
 
     <template #footer>
       <div class="flex justify-end">
-        <button
-          @click="handleClose"
-          class="btn btn-secondary"
-        >
+        <button @click="handleClose" class="btn btn-secondary">
           {{ t('common.close') }}
         </button>
       </div>
@@ -478,7 +514,7 @@ import {
   Title,
   Tooltip,
   Legend,
-  Filler
+  Filler,
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -491,7 +527,11 @@ import { adminAPI } from '@/api/admin'
 import { externalTooltipHandler, hideExternalTooltip } from '@/utils/chartExternalTooltip'
 import type { Provider, ProviderUsageStatsResponse } from '@/types'
 import { formatTokens } from '@/utils/format'
-import { useChartTheme, CHART_TICK_FONT_SIZE, CHART_LEGEND_FONT_SIZE } from '@/composables/useChartTheme'
+import {
+  useChartTheme,
+  CHART_TICK_FONT_SIZE,
+  CHART_LEGEND_FONT_SIZE,
+} from '@/composables/useChartTheme'
 
 ChartJS.register(
   CategoryScale,
@@ -501,18 +541,13 @@ ChartJS.register(
   Title,
   Tooltip,
   Legend,
-  Filler
+  Filler,
 )
 
 onBeforeUnmount(hideExternalTooltip)
 
 const { t } = useI18n()
-const {
-  balanceUnitName,
-  usdUnitName,
-  formatBalanceAmount,
-  formatUsdAmount
-} = useBalanceDisplay()
+const { balanceUnitName, usdUnitName, formatBalanceAmount, formatUsdAmount } = useBalanceDisplay()
 
 const props = defineProps<{
   show: boolean
@@ -543,7 +578,7 @@ const trendChartData = computed(() => {
         backgroundColor: 'rgba(59, 130, 246, 0.1)',
         fill: true,
         tension: 0.3,
-        yAxisID: 'y'
+        yAxisID: 'y',
       },
       {
         label: `${t('usage.userBilled')} (${balanceUnitName.value})`,
@@ -553,7 +588,7 @@ const trendChartData = computed(() => {
         fill: false,
         tension: 0.3,
         borderDash: [5, 5],
-        yAxisID: 'y'
+        yAxisID: 'y',
       },
       {
         label: t('admin.providers.stats.requests'),
@@ -562,9 +597,9 @@ const trendChartData = computed(() => {
         backgroundColor: 'rgba(249, 115, 22, 0.1)',
         fill: false,
         tension: 0.3,
-        yAxisID: 'y1'
-      }
-    ]
+        yAxisID: 'y1',
+      },
+    ],
   }
 })
 
@@ -574,7 +609,7 @@ const lineChartOptions = computed(() => ({
   maintainAspectRatio: false,
   interaction: {
     intersect: false,
-    mode: 'index' as const
+    mode: 'index' as const,
   },
   plugins: {
     legend: {
@@ -585,9 +620,9 @@ const lineChartOptions = computed(() => ({
         pointStyle: 'circle',
         padding: 15,
         font: {
-          size: CHART_LEGEND_FONT_SIZE
-        }
-      }
+          size: CHART_LEGEND_FONT_SIZE,
+        },
+      },
     },
     tooltip: {
       enabled: false,
@@ -603,71 +638,71 @@ const lineChartOptions = computed(() => ({
             return `${label}: ${formatBalanceAmount(value, { fractionDigits: 4 })}`
           }
           return `${label}: ${formatNumber(value)}`
-        }
-      }
-    }
+        },
+      },
+    },
   },
   scales: {
     x: {
       grid: {
-        color: chartColors.value.grid
+        color: chartColors.value.grid,
       },
       ticks: {
         color: chartColors.value.text,
         font: {
-          size: CHART_TICK_FONT_SIZE
+          size: CHART_TICK_FONT_SIZE,
         },
         maxRotation: 45,
-        minRotation: 0
-      }
+        minRotation: 0,
+      },
     },
     y: {
       type: 'linear' as const,
       display: true,
       position: 'left' as const,
       grid: {
-        color: chartColors.value.grid
+        color: chartColors.value.grid,
       },
       ticks: {
         color: '#3b82f6',
         font: {
-          size: CHART_TICK_FONT_SIZE
+          size: CHART_TICK_FONT_SIZE,
         },
-        callback: (value: string | number) => formatCost(Number(value))
+        callback: (value: string | number) => formatCost(Number(value)),
       },
       title: {
         display: true,
         text: t('usage.cost'),
         color: '#3b82f6',
         font: {
-          size: CHART_LEGEND_FONT_SIZE
-        }
-      }
+          size: CHART_LEGEND_FONT_SIZE,
+        },
+      },
     },
     y1: {
       type: 'linear' as const,
       display: true,
       position: 'right' as const,
       grid: {
-        drawOnChartArea: false
+        drawOnChartArea: false,
       },
       ticks: {
         color: '#f97316',
         font: {
-          size: CHART_TICK_FONT_SIZE
+          size: CHART_TICK_FONT_SIZE,
         },
-        callback: (value: string | number) => formatNumber(Number(value))
+        callback: (value: string | number) => formatNumber(Number(value)),
       },
       title: {
         display: true,
         text: t('admin.providers.stats.requests'),
         color: '#f97316',
         font: {
-          size: CHART_LEGEND_FONT_SIZE
-        }
-      }
-    }
-  }
+          size: CHART_LEGEND_FONT_SIZE,
+        },
+      },
+    },
+  },
 }))
 
 // Load stats when modal opens
@@ -679,7 +714,7 @@ watch(
     } else {
       stats.value = null
     }
-  }
+  },
 )
 
 const loadStats = async () => {
@@ -703,8 +738,7 @@ const handleClose = () => {
 const formatBalanceSummary = (value: number): string =>
   formatBalanceAmount(value, { fractionDigits: 2 })
 
-const formatUsdSummary = (value: number): string =>
-  formatUsdAmount(value, { fractionDigits: 2 })
+const formatUsdSummary = (value: number): string => formatUsdAmount(value, { fractionDigits: 2 })
 
 // Format helpers
 const formatCost = (value: number): string => {

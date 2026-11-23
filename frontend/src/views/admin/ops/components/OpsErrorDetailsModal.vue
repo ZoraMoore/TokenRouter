@@ -28,7 +28,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-
 const loading = ref(false)
 const rows = ref<OpsErrorLog[]>([])
 const total = ref(0)
@@ -44,9 +43,10 @@ const phase = ref<string>('')
 const errorOwner = ref<string>('')
 const viewMode = ref<'errors' | 'excluded' | 'all'>('errors')
 
-
 const modalTitle = computed(() => {
-  return props.errorType === 'upstream' ? t('admin.ops.errorDetails.upstreamErrors') : t('admin.ops.errorDetails.requestErrors')
+  return props.errorType === 'upstream'
+    ? t('admin.ops.errorDetails.upstreamErrors')
+    : t('admin.ops.errorDetails.requestErrors')
 })
 
 const statusCodeSelectOptions = computed(() => {
@@ -54,7 +54,7 @@ const statusCodeSelectOptions = computed(() => {
   return [
     { value: null, label: t('common.all') },
     ...codes.map((c) => ({ value: c, label: String(c) })),
-    { value: 'other', label: t('admin.ops.errorDetails.statusCodeOther') || 'Other' }
+    { value: 'other', label: t('admin.ops.errorDetails.statusCodeOther') || 'Other' },
   ]
 })
 
@@ -63,16 +63,15 @@ const ownerSelectOptions = computed(() => {
     { value: '', label: t('common.all') },
     { value: 'provider', label: t('admin.ops.errorDetails.owner.provider') || 'provider' },
     { value: 'client', label: t('admin.ops.errorDetails.owner.client') || 'client' },
-    { value: 'platform', label: t('admin.ops.errorDetails.owner.platform') || 'platform' }
+    { value: 'platform', label: t('admin.ops.errorDetails.owner.platform') || 'platform' },
   ]
 })
-
 
 const viewModeSelectOptions = computed(() => {
   return [
     { value: 'errors', label: t('admin.ops.errorDetails.viewErrors') || 'errors' },
     { value: 'excluded', label: t('admin.ops.errorDetails.viewExcluded') || 'excluded' },
-    { value: 'all', label: t('common.all') }
+    { value: 'all', label: t('common.all') },
   ]
 })
 
@@ -81,11 +80,14 @@ const phaseSelectOptions = computed(() => {
     { value: '', label: t('common.all') },
     { value: 'request', label: t('admin.ops.errorDetails.phase.request') || 'request' },
     { value: 'auth', label: t('admin.ops.errorDetails.phase.auth') || 'auth' },
-    { value: 'provider_auth', label: t('admin.ops.errorDetails.phase.provider_auth') || 'provider_auth' },
+    {
+      value: 'provider_auth',
+      label: t('admin.ops.errorDetails.phase.provider_auth') || 'provider_auth',
+    },
     { value: 'routing', label: t('admin.ops.errorDetails.phase.routing') || 'routing' },
     { value: 'upstream', label: t('admin.ops.errorDetails.phase.upstream') || 'upstream' },
     { value: 'network', label: t('admin.ops.errorDetails.phase.network') || 'network' },
-    { value: 'internal', label: t('admin.ops.errorDetails.phase.internal') || 'internal' }
+    { value: 'internal', label: t('admin.ops.errorDetails.phase.internal') || 'internal' },
   ]
   return options
 })
@@ -114,9 +116,12 @@ async function fetchErrorLogs() {
       page_size: pageSize.value,
       view: viewMode.value,
       sort_by: sortBy.value,
-      sort_order: sortOrder.value
+      sort_order: sortOrder.value,
     }
-    Object.assign(params, buildOpsErrorTimeParams(props.timeRange, props.customStartTime, props.customEndTime))
+    Object.assign(
+      params,
+      buildOpsErrorTimeParams(props.timeRange, props.customStartTime, props.customEndTime),
+    )
 
     if (props.timeRange === 'custom') {
       if (props.customStartTime && props.customEndTime) {
@@ -150,10 +155,10 @@ async function fetchErrorLogs() {
     const ownerVal = String(errorOwner.value || '').trim()
     if (ownerVal) params.error_owner = ownerVal
 
-
-    const res = props.errorType === 'upstream'
-      ? await opsAPI.listUpstreamErrors(params)
-      : await opsAPI.listRequestErrors(params)
+    const res =
+      props.errorType === 'upstream'
+        ? await opsAPI.listUpstreamErrors(params)
+        : await opsAPI.listRequestErrors(params)
     rows.value = res.items || []
     total.value = res.total || 0
   } catch (err) {
@@ -172,18 +177,17 @@ function searchRequests() {
   void fetchErrorLogs()
 }
 
-  function resetFilters() {
-    q.value = ''
-    requestId.value = ''
-    appliedRequestId.value = ''
-    statusCode.value = null
-    phase.value = props.errorType === 'upstream' ? 'upstream' : ''
-    errorOwner.value = ''
-    viewMode.value = 'errors'
-    page.value = 1
-    fetchErrorLogs()
-  }
-
+function resetFilters() {
+  q.value = ''
+  requestId.value = ''
+  appliedRequestId.value = ''
+  statusCode.value = null
+  phase.value = props.errorType === 'upstream' ? 'upstream' : ''
+  errorOwner.value = ''
+  viewMode.value = 'errors'
+  page.value = 1
+  fetchErrorLogs()
+}
 
 watch(
   () => props.show,
@@ -193,16 +197,23 @@ watch(
     page.value = 1
     pageSize.value = 10
     resetFilters()
-  }
+  },
 )
 
 watch(
-  () => [props.timeRange, props.customStartTime, props.customEndTime, props.platform, props.groupId] as const,
+  () =>
+    [
+      props.timeRange,
+      props.customStartTime,
+      props.customEndTime,
+      props.platform,
+      props.groupId,
+    ] as const,
   () => {
     if (!props.show) return
     page.value = 1
     fetchErrorLogs()
-  }
+  },
 )
 
 watch(
@@ -210,7 +221,7 @@ watch(
   () => {
     if (!props.show) return
     fetchErrorLogs()
-  }
+  },
 )
 
 let searchTimeout: number | null = null
@@ -223,7 +234,7 @@ watch(
       page.value = 1
       fetchErrorLogs()
     }, 350)
-  }
+  },
 )
 
 watch(
@@ -232,7 +243,7 @@ watch(
     if (!props.show) return
     page.value = 1
     fetchErrorLogs()
-  }
+  },
 )
 </script>
 
@@ -245,11 +256,7 @@ watch(
           <div class="col-span-2 compact-select">
             <div class="relative">
               <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                <Icon
-                  name="search"
-                  size="xs"
-                  class="h-3.5 w-3.5 text-gray-400"
-                />
+                <Icon name="search" size="xs" class="h-3.5 w-3.5 text-gray-400" />
               </div>
               <input
                 v-model="q"
@@ -274,25 +281,45 @@ watch(
           </div>
 
           <div class="compact-select">
-            <Select :model-value="statusCode" :options="statusCodeSelectOptions" @update:model-value="statusCode = $event as any" />
+            <Select
+              :model-value="statusCode"
+              :options="statusCodeSelectOptions"
+              @update:model-value="statusCode = $event as any"
+            />
           </div>
 
           <div class="compact-select">
-            <Select :model-value="phase" :options="phaseSelectOptions" @update:model-value="phase = String($event ?? '')" />
+            <Select
+              :model-value="phase"
+              :options="phaseSelectOptions"
+              @update:model-value="phase = String($event ?? '')"
+            />
           </div>
 
           <div class="compact-select">
-            <Select :model-value="errorOwner" :options="ownerSelectOptions" @update:model-value="errorOwner = String($event ?? '')" />
+            <Select
+              :model-value="errorOwner"
+              :options="ownerSelectOptions"
+              @update:model-value="errorOwner = String($event ?? '')"
+            />
           </div>
-
-
 
           <div class="compact-select">
-            <Select :model-value="viewMode" :options="viewModeSelectOptions" @update:model-value="viewMode = $event as any" />
+            <Select
+              :model-value="viewMode"
+              :options="viewModeSelectOptions"
+              @update:model-value="viewMode = $event as any"
+            />
           </div>
 
-          <div class="col-span-2 flex items-center justify-start gap-1 md:col-span-2 md:justify-end">
-            <button type="button" class="btn btn-secondary btn-sm h-9 whitespace-nowrap" @click="resetFilters">
+          <div
+            class="col-span-2 flex items-center justify-start gap-1 md:col-span-2 md:justify-end"
+          >
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm h-9 whitespace-nowrap"
+              @click="resetFilters"
+            >
               {{ t('common.reset') }}
             </button>
             <IpGeoBatchToolbar :ips="rows.map((row) => row.client_ip)" inline compact />
@@ -306,21 +333,19 @@ watch(
           {{ t('admin.ops.errorDetails.total') }} {{ total }}
         </div>
 
-          <OpsErrorLogTable
-            class="min-h-0 flex-1"
-            :rows="rows"
-            :total="total"
-            :loading="loading"
-            :page="page"
-            :page-size="pageSize"
-            :show-ip-geo-toolbar="false"
-            @openErrorDetail="emit('openErrorDetail', $event)"
-            @sort="onSort"
-
-            @update:page="page = $event"
-            @update:pageSize="pageSize = $event"
-          />
-
+        <OpsErrorLogTable
+          class="min-h-0 flex-1"
+          :rows="rows"
+          :total="total"
+          :loading="loading"
+          :page="page"
+          :page-size="pageSize"
+          :show-ip-geo-toolbar="false"
+          @openErrorDetail="emit('openErrorDetail', $event)"
+          @sort="onSort"
+          @update:page="page = $event"
+          @update:pageSize="pageSize = $event"
+        />
       </div>
     </div>
   </BaseDialog>

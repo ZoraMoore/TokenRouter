@@ -7,9 +7,16 @@ import tseslint from 'typescript-eslint'
 export default tseslint.config(
   {
     ignores: [
-      'vite.config.js', 'vite.config.d.ts', '**/node_modules/**', '**/dist/**',
-      '**/coverage/**', '**/.cache/**', '**/.vite/**', '**/.vitest/**', '**/*.timestamp-*.mjs'
-    ]
+      'vite.config.js',
+      'vite.config.d.ts',
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/coverage/**',
+      '**/.cache/**',
+      '**/.vite/**',
+      '**/.vitest/**',
+      '**/*.timestamp-*.mjs',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -19,14 +26,17 @@ export default tseslint.config(
       ecmaVersion: 'latest',
       sourceType: 'module',
       globals: { ...globals.browser, ...globals.node },
-      parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] }
+      parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] },
     },
     rules: {
       'no-constant-condition': 'off',
       'no-mixed-spaces-and-tabs': 'off',
       'no-useless-escape': 'off',
       'no-unused-vars': 'off',
-      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': [
+        'warn',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
+      ],
       // 类型规则允许空对象、Function 和装箱类型。
       '@typescript-eslint/no-empty-object-type': 'off',
       '@typescript-eslint/no-unsafe-function-type': 'off',
@@ -34,7 +44,7 @@ export default tseslint.config(
       '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
       'vue/multi-word-component-names': 'off',
-      'vue/no-use-v-if-with-v-for': 'off'
-    }
-  }
+      'vue/no-use-v-if-with-v-for': 'off',
+    },
+  },
 )

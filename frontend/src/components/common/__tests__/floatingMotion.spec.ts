@@ -22,9 +22,14 @@ describe('折叠区域内的浮层', () => {
       components: { Collapse, AppSelect: Select },
       props: { open: Boolean },
       setup: () => ({ value: ref('a'), options: [{ value: 'a', label: '选项 A' }] }),
-      template: '<Collapse :open="open"><AppSelect v-model="value" :options="options" /></Collapse>',
+      template:
+        '<Collapse :open="open"><AppSelect v-model="value" :options="options" /></Collapse>',
     })
-    wrapper = mount(Host, { attachTo: document.body, props: { open: true }, global: { stubs: { transition: false, Icon: true } } })
+    wrapper = mount(Host, {
+      attachTo: document.body,
+      props: { open: true },
+      global: { stubs: { transition: false, Icon: true } },
+    })
     await wrapper.get('button').trigger('click')
     await flushPromises()
     const panel = document.body.querySelector('[role="listbox"]')!
@@ -46,9 +51,14 @@ describe('折叠区域内的浮层', () => {
     const Host = defineComponent({
       components: { Collapse, HelpTooltip },
       props: { open: Boolean },
-      template: '<Collapse :open="open"><HelpTooltip trigger="manual" :open="true" content="提示内容" /></Collapse>',
+      template:
+        '<Collapse :open="open"><HelpTooltip trigger="manual" :open="true" content="提示内容" /></Collapse>',
     })
-    wrapper = mount(Host, { attachTo: document.body, props: { open: true }, global: { stubs: { transition: false, Icon: true } } })
+    wrapper = mount(Host, {
+      attachTo: document.body,
+      props: { open: true },
+      global: { stubs: { transition: false, Icon: true } },
+    })
     await flushPromises()
     const tooltip = document.body.querySelector<HTMLElement>('[role="tooltip"]')!
     expect(tooltip.style.display).not.toBe('none')

@@ -37,16 +37,19 @@ import { resolveAffiliateCode, storeOAuthAffiliateCode } from '@/utils/oauthAffi
 type EmailOAuthProvider = 'github' | 'google'
 const EMAIL_OAUTH_PENDING_PROVIDER_KEY = 'email_oauth_pending_provider'
 
-const props = withDefaults(defineProps<{
-  disabled?: boolean
-  affCode?: string
-  promoCode?: string
-  githubEnabled?: boolean
-  googleEnabled?: boolean
-  showDivider?: boolean
-}>(), {
-  showDivider: true
-})
+const props = withDefaults(
+  defineProps<{
+    disabled?: boolean
+    affCode?: string
+    promoCode?: string
+    githubEnabled?: boolean
+    googleEnabled?: boolean
+    showDivider?: boolean
+  }>(),
+  {
+    showDivider: true,
+  },
+)
 const emit = defineEmits<{
   start: [request: OAuthLoginStart]
 }>()
@@ -67,7 +70,7 @@ const providerGridClass = computed(() => [
   'grid',
   'grid-cols-1',
   'gap-3',
-  hasMultipleProviders.value ? 'sm:grid-cols-2' : ''
+  hasMultipleProviders.value ? 'sm:grid-cols-2' : '',
 ])
 
 function providerLabel(provider: EmailOAuthProvider): string {

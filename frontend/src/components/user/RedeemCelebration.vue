@@ -42,8 +42,12 @@
           <Icon name="check" size="lg" :animate-on-hover="false" />
         </div>
         <div class="relative min-w-0">
-          <p class="truncate text-sm font-medium text-gray-600 dark:text-dark-300">{{ message.title }}</p>
-          <p class="truncate text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+          <p class="truncate text-sm font-medium text-gray-600 dark:text-dark-300">{{
+            message.title
+          }}</p>
+          <p
+            class="truncate text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-400"
+          >
             {{ message.detail }}
           </p>
         </div>
@@ -83,29 +87,33 @@ const particles = Array.from({ length: 16 }, (_, id) => ({
     '--confetti-x': `${(id % 2 === 0 ? -1 : 1) * (12 + (id % 4) * 8)}px`,
     '--confetti-rise': `${-12 - (id % 4) * 8}px`,
     '--confetti-fall': `${32 + (id % 3) * 12}px`,
-    '--confetti-turn': `${(id % 2 === 0 ? -1 : 1) * (120 + id * 30)}deg`
-  }
+    '--confetti-turn': `${(id % 2 === 0 ? -1 : 1) * (120 + id * 30)}deg`,
+  },
 }))
 
 // 序号为零表示取消；文案快照保留到退出完成，旧动画不能清除新结果。
-watch(() => props.sequence, (sequence, _previous, onCleanup) => {
-  visible.value = false
-  confettiVisible.value = false
-  iconAnimating.value = false
-  announcement.value = ''
-  if (sequence === 0) return
-
-  message.value = { sequence, title: props.title, detail: props.detail }
-  announcement.value = `${props.title} ${props.detail}`
-  visible.value = true
-  confettiVisible.value = preference.value !== 'reduce'
-  iconAnimating.value = preference.value !== 'reduce'
-
-  const timer = window.setTimeout(() => {
+watch(
+  () => props.sequence,
+  (sequence, _previous, onCleanup) => {
     visible.value = false
-  }, FEEDBACK_HOLD_MS)
-  onCleanup(() => window.clearTimeout(timer))
-}, { immediate: true })
+    confettiVisible.value = false
+    iconAnimating.value = false
+    announcement.value = ''
+    if (sequence === 0) return
+
+    message.value = { sequence, title: props.title, detail: props.detail }
+    announcement.value = `${props.title} ${props.detail}`
+    visible.value = true
+    confettiVisible.value = preference.value !== 'reduce'
+    iconAnimating.value = preference.value !== 'reduce'
+
+    const timer = window.setTimeout(() => {
+      visible.value = false
+    }, FEEDBACK_HOLD_MS)
+    onCleanup(() => window.clearTimeout(timer))
+  },
+  { immediate: true },
+)
 
 // 偏好变化立即取消装饰，恢复普通模式时也不重播本次庆祝。
 watch(preference, (value) => {
@@ -129,7 +137,10 @@ function finishIcon(event: AnimationEvent) {
 }
 
 function finishFeedback(element: Element) {
-  if (!visible.value && Number((element as HTMLElement).dataset.sequence) === message.value?.sequence) {
+  if (
+    !visible.value &&
+    Number((element as HTMLElement).dataset.sequence) === message.value?.sequence
+  ) {
     message.value = null
   }
 }
@@ -163,7 +174,8 @@ function finishFeedback(element: Element) {
 }
 
 @keyframes redeem-confetti-fade {
-  0%, 60% {
+  0%,
+  60% {
     opacity: 1;
   }
   100% {
@@ -183,7 +195,8 @@ function finishFeedback(element: Element) {
     transform: translate(var(--confetti-x), var(--confetti-rise)) rotate(var(--confetti-turn));
   }
   100% {
-    transform: translate(var(--confetti-x), var(--confetti-fall)) rotate(var(--confetti-turn)) scale(0.8);
+    transform: translate(var(--confetti-x), var(--confetti-fall)) rotate(var(--confetti-turn))
+      scale(0.8);
   }
 }
 

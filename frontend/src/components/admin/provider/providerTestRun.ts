@@ -64,7 +64,7 @@ export function createProviderTestRun(): ProviderTestRun {
     resolvedModel: '',
     firstTokenMs: null,
     totalMs: null,
-    images: []
+    images: [],
   })
 }
 
@@ -137,7 +137,7 @@ export async function executeProviderTest(options: {
             ? t('admin.providers.sendingImageRequest')
             : options.body.test_type === 'decision'
               ? t('admin.providers.decisionTest.sending')
-              : t('admin.providers.sendingTestMessage')
+              : t('admin.providers.sendingTestMessage'),
         )
         break
       case 'content':
@@ -182,10 +182,10 @@ export async function executeProviderTest(options: {
       headers: {
         Authorization: `Bearer ${localStorage.getItem('auth_token')}`,
         'Content-Type': 'application/json',
-        [ADMIN_UI_REQUEST_HEADER]: '1'
+        [ADMIN_UI_REQUEST_HEADER]: '1',
       },
       body: JSON.stringify(options.body),
-      signal: options.signal
+      signal: options.signal,
     })
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`)

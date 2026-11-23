@@ -12,7 +12,7 @@ import type {
   UserUsageTrendPoint,
   UserSpendingRankingResponse,
   UserBreakdownItem,
-  UsageRequestType
+  UsageRequestType,
 } from '@/types'
 
 export interface TrendParams {
@@ -98,7 +98,14 @@ export interface UserBreakdownParams {
   endpoint_type?: 'inbound' | 'upstream' | 'path'
   limit?: number
   // 排行排序列由服务端白名单校验，非法值回退到 actual_cost。
-  sort_by?: 'total_tokens' | 'input_tokens' | 'output_tokens' | 'cache_tokens' | 'requests' | 'cost' | 'actual_cost'
+  sort_by?:
+    | 'total_tokens'
+    | 'input_tokens'
+    | 'output_tokens'
+    | 'cache_tokens'
+    | 'requests'
+    | 'cost'
+    | 'actual_cost'
   // Additional filter conditions
   user_id?: number
   api_key_id?: number
@@ -115,9 +122,11 @@ export interface UserBreakdownResponse {
   end_date: string
 }
 
-export async function getUserBreakdown(params: UserBreakdownParams): Promise<UserBreakdownResponse> {
+export async function getUserBreakdown(
+  params: UserBreakdownParams,
+): Promise<UserBreakdownResponse> {
   const { data } = await apiClient.get<UserBreakdownResponse>('/admin/dashboard/user-breakdown', {
-    params
+    params,
   })
   return data
 }
@@ -125,10 +134,15 @@ export async function getUserBreakdown(params: UserBreakdownParams): Promise<Use
 /**
  * Get dashboard snapshot v2 (aggregated response for heavy admin pages).
  */
-export async function getSnapshotV2(params?: DashboardSnapshotV2Params): Promise<DashboardSnapshotV2Response> {
-  const { data } = await apiClient.get<DashboardSnapshotV2Response>('/admin/dashboard/snapshot-v2', {
-    params
-  })
+export async function getSnapshotV2(
+  params?: DashboardSnapshotV2Params,
+): Promise<DashboardSnapshotV2Response> {
+  const { data } = await apiClient.get<DashboardSnapshotV2Response>(
+    '/admin/dashboard/snapshot-v2',
+    {
+      params,
+    },
+  )
   return data
 }
 
@@ -143,8 +157,7 @@ export interface UserTrendResponse {
   granularity: string
 }
 
-export interface UserSpendingRankingParams
-  extends Pick<TrendParams, 'start_date' | 'end_date'> {
+export interface UserSpendingRankingParams extends Pick<TrendParams, 'start_date' | 'end_date'> {
   limit?: number
 }
 
@@ -155,7 +168,7 @@ export interface UserSpendingRankingParams
  */
 export async function getUserUsageTrend(params?: UserTrendParams): Promise<UserTrendResponse> {
   const { data } = await apiClient.get<UserTrendResponse>('/admin/dashboard/users-trend', {
-    params
+    params,
   })
   return data
 }
@@ -166,11 +179,14 @@ export async function getUserUsageTrend(params?: UserTrendParams): Promise<UserT
  * @returns User spending ranking data
  */
 export async function getUserSpendingRanking(
-  params?: UserSpendingRankingParams
+  params?: UserSpendingRankingParams,
 ): Promise<UserSpendingRankingResponse> {
-  const { data } = await apiClient.get<UserSpendingRankingResponse>('/admin/dashboard/users-ranking', {
-    params
-  })
+  const { data } = await apiClient.get<UserSpendingRankingResponse>(
+    '/admin/dashboard/users-ranking',
+    {
+      params,
+    },
+  )
   return data
 }
 
@@ -198,7 +214,7 @@ export interface BatchUsersUsageResponse {
  */
 export async function getBatchUsersUsage(userIds: number[]): Promise<BatchUsersUsageResponse> {
   const { data } = await apiClient.post<BatchUsersUsageResponse>('/admin/dashboard/users-usage', {
-    user_ids: userIds
+    user_ids: userIds,
   })
   return data
 }

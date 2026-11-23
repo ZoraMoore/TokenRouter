@@ -7,16 +7,16 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
 vi.mock('@/composables/useClipboard', () => ({
   useClipboard: () => ({
     copied: false,
-    copyToClipboard: vi.fn()
-  })
+    copyToClipboard: vi.fn(),
+  }),
 }))
 
 describe('OAuthAuthorizationFlow', () => {
@@ -27,13 +27,13 @@ describe('OAuthAuthorizationFlow', () => {
         platform: 'openai',
         showCookieOption: false,
         showRefreshTokenOption: false,
-        showCodexPatOption: true
+        showCodexPatOption: true,
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     const patOption = wrapper.find('[data-testid="oauth-method-codex_pat"]')
@@ -53,13 +53,13 @@ describe('OAuthAuthorizationFlow', () => {
       props: {
         addMethod: 'oauth',
         platform: 'grok',
-        showSsoOption: true
+        showSsoOption: true,
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     const ssoOption = wrapper.find('[data-testid="oauth-method-sso_cookie"]')
@@ -83,9 +83,9 @@ describe('OAuthAuthorizationFlow', () => {
         showMobileRefreshTokenOption: true,
         showCodexSessionImportOption: true,
         showAgentIdentityOption: true,
-        showCodexPatOption: true
+        showCodexPatOption: true,
       },
-      global: { stubs: { Icon: true } }
+      global: { stubs: { Icon: true } },
     })
 
     expect(wrapper.find('[data-testid="oauth-method-select"]').exists()).toBe(true)

@@ -74,7 +74,9 @@ describe('PaymentStatusPanel', () => {
     verifyOrder.mockReset()
     showError.mockReset()
     toCanvas.mockReset().mockResolvedValue(undefined)
-    formatBalanceAmountMock.mockReset().mockImplementation((amount: number) => `Balance ${amount.toFixed(2)}`)
+    formatBalanceAmountMock
+      .mockReset()
+      .mockImplementation((amount: number) => `Balance ${amount.toFixed(2)}`)
   })
 
   afterEach(() => {
@@ -517,7 +519,9 @@ describe('PaymentStatusPanel', () => {
     })
 
     await flushPromises()
-    expect(assign).toHaveBeenCalledWith(expect.stringContaining('alipays://platformapi/startapp?saId=10000007&qrcode='))
+    expect(assign).toHaveBeenCalledWith(
+      expect.stringContaining('alipays://platformapi/startapp?saId=10000007&qrcode='),
+    )
     expect(wrapper.find('[data-test="alipay-qr-fallback"]').exists()).toBe(false)
 
     await vi.advanceTimersByTimeAsync(2200)
@@ -526,7 +530,11 @@ describe('PaymentStatusPanel', () => {
     expect(wrapper.find('[data-test="alipay-qr-fallback"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('payment.qr.saveQRCode')
     expect(wrapper.text()).toContain('sub2_20260420abcd1234')
-    expect(toCanvas).toHaveBeenCalledWith(expect.any(HTMLCanvasElement), 'https://qr.alipay.com/dynamic-order-42', expect.any(Object))
+    expect(toCanvas).toHaveBeenCalledWith(
+      expect.any(HTMLCanvasElement),
+      'https://qr.alipay.com/dynamic-order-42',
+      expect.any(Object),
+    )
 
     wrapper.unmount()
     Object.defineProperty(window, 'location', { configurable: true, value: originalLocation })

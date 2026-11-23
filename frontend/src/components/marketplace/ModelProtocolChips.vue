@@ -9,7 +9,9 @@
         class="inline-flex items-center gap-1.5 text-gray-400 dark:text-dark-400"
         data-testid="model-protocols-native-legend"
       >
-        <span class="h-2.5 w-2.5 rounded-full bg-emerald-500/20 ring-1 ring-inset ring-emerald-400/70"></span>
+        <span
+          class="h-2.5 w-2.5 rounded-full bg-emerald-500/20 ring-1 ring-inset ring-emerald-400/70"
+        ></span>
         {{ t('marketplace.protocolNative') }}
       </span>
     </div>
@@ -31,9 +33,11 @@
         v-for="protocol in items"
         :key="protocol.id"
         class="inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5 text-white dark:text-dark-100"
-        :class="protocol.native
-          ? 'bg-emerald-500/15 ring-1 ring-inset ring-emerald-400/60'
-          : 'bg-white/5 dark:bg-dark-800'"
+        :class="
+          protocol.native
+            ? 'bg-emerald-500/15 ring-1 ring-inset ring-emerald-400/60'
+            : 'bg-white/5 dark:bg-dark-800'
+        "
         :data-protocol="protocol.id"
         :data-native="protocol.native"
         :title="`${protocol.endpoint} · ${t(protocol.native ? 'marketplace.protocolNativeHint' : 'marketplace.protocolConvertedHint')}`"
@@ -88,7 +92,10 @@ const { t } = useI18n()
 
 const items = computed(() => {
   const native = new Set(props.nativeProtocols ?? [])
-  return marketplaceProtocols(props.protocols).map(protocol => ({ ...protocol, native: native.has(protocol.id) }))
+  return marketplaceProtocols(props.protocols).map((protocol) => ({
+    ...protocol,
+    native: native.has(protocol.id),
+  }))
 })
-const hasNative = computed(() => items.value.some(protocol => protocol.native))
+const hasNative = computed(() => items.value.some((protocol) => protocol.native))
 </script>

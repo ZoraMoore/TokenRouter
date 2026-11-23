@@ -26,7 +26,7 @@ vi.mock('@/stores/onboarding', () => ({ useOnboardingStore: () => onboardingStor
 vi.mock('vue-router', () => ({
   useRouter: () => ({
     currentRoute,
-    resolve: (route: { path: string, query?: Record<string, string> }) => ({
+    resolve: (route: { path: string; query?: Record<string, string> }) => ({
       fullPath: route.query?.scope ? `${route.path}?scope=${route.query.scope}` : route.path,
     }),
     push: routerPush,
@@ -37,12 +37,14 @@ describe('useOnboardingTour team flow', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     currentRoute.value = { fullPath: '/team' }
-    routerPush.mockImplementation(async (route: { path: string, query?: Record<string, string> }) => {
-      currentRoute.value = {
-        fullPath: route.query?.scope ? `${route.path}?scope=${route.query.scope}` : route.path,
-      }
-      await nextTick()
-    })
+    routerPush.mockImplementation(
+      async (route: { path: string; query?: Record<string, string> }) => {
+        currentRoute.value = {
+          fullPath: route.query?.scope ? `${route.path}?scope=${route.query.scope}` : route.path,
+        }
+        await nextTick()
+      },
+    )
   })
 
   it('在团队、密钥和使用记录步骤之间按目标路由切换', async () => {
@@ -50,10 +52,18 @@ describe('useOnboardingTour team flow', () => {
     let active = true
     let config: any
     const driverInstance = {
-      drive: vi.fn((index = 0) => { activeIndex = index }),
-      moveTo: vi.fn((index: number) => { activeIndex = index }),
-      moveNext: vi.fn(() => { activeIndex += 1 }),
-      movePrevious: vi.fn(() => { activeIndex -= 1 }),
+      drive: vi.fn((index = 0) => {
+        activeIndex = index
+      }),
+      moveTo: vi.fn((index: number) => {
+        activeIndex = index
+      }),
+      moveNext: vi.fn(() => {
+        activeIndex += 1
+      }),
+      movePrevious: vi.fn(() => {
+        activeIndex -= 1
+      }),
       getActiveIndex: vi.fn(() => activeIndex),
       getActiveElement: vi.fn(() => null),
       refresh: vi.fn(),
@@ -82,7 +92,10 @@ describe('useOnboardingTour team flow', () => {
     const wrapper = mount(Harness)
     await flushPromises()
 
-    const startTeamTour = (wrapper.vm as any).startTeamTour as (options: { isOwner: boolean, hasTeam: boolean }) => void
+    const startTeamTour = (wrapper.vm as any).startTeamTour as (options: {
+      isOwner: boolean
+      hasTeam: boolean
+    }) => void
     startTeamTour({ isOwner: true, hasTeam: true })
     await flushPromises()
 

@@ -9,13 +9,8 @@
           {{ errorMessage || callbackProcessingText }}
         </p>
 
-        <div
-          v-if="!errorMessage"
-          class="mt-6 flex items-center justify-center py-10"
-        >
-          <div
-            class="spinner h-8 w-8 text-primary-500"
-          ></div>
+        <div v-if="!errorMessage" class="mt-6 flex items-center justify-center py-10">
+          <div class="spinner h-8 w-8 text-primary-500"></div>
         </div>
 
         <div
@@ -25,11 +20,7 @@
           <p class="text-sm text-gray-700 dark:text-gray-300">
             {{ errorMessage }}
           </p>
-          <button
-            class="btn btn-primary mt-4"
-            type="button"
-            @click="goBackToPayment"
-          >
+          <button class="btn btn-primary mt-4" type="button" @click="goBackToPayment">
             {{ backToPaymentText }}
           </button>
         </div>
@@ -117,10 +108,7 @@ onMounted(async () => {
   const amount = readParam('amount')
   const orderType = readParam('order_type')
   const planId = readParam('plan_id')
-  const redirectURL = new URL(
-    normalizeRedirectPath(readParam('redirect')),
-    window.location.origin,
-  )
+  const redirectURL = new URL(normalizeRedirectPath(readParam('redirect')), window.location.origin)
 
   if (!resumeToken && !openid) {
     errorMessage.value = t('auth.wechatPayment.callbackMissingResumeToken')

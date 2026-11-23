@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { QUOTA_THRESHOLD_TYPE_FIXED, QUOTA_THRESHOLD_TYPE_PERCENTAGE, type QuotaThresholdType } from '@/constants/provider'
+import {
+  QUOTA_THRESHOLD_TYPE_FIXED,
+  QUOTA_THRESHOLD_TYPE_PERCENTAGE,
+  type QuotaThresholdType,
+} from '@/constants/provider'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 import Select from '@/components/common/Select.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -22,13 +26,15 @@ const emit = defineEmits<{
 // 通知阈值可选择固定金额或百分比。
 const thresholdTypeOptions = computed(() => [
   { value: QUOTA_THRESHOLD_TYPE_FIXED, label: usdUnitSymbol },
-  { value: QUOTA_THRESHOLD_TYPE_PERCENTAGE, label: '%' }
+  { value: QUOTA_THRESHOLD_TYPE_PERCENTAGE, label: '%' },
 ])
 
 const onThresholdTypeChange = (value: string | number | boolean | null) => {
   emit(
     'update:thresholdType',
-    value === QUOTA_THRESHOLD_TYPE_PERCENTAGE ? QUOTA_THRESHOLD_TYPE_PERCENTAGE : QUOTA_THRESHOLD_TYPE_FIXED
+    value === QUOTA_THRESHOLD_TYPE_PERCENTAGE
+      ? QUOTA_THRESHOLD_TYPE_PERCENTAGE
+      : QUOTA_THRESHOLD_TYPE_FIXED,
   )
 }
 </script>
@@ -44,7 +50,9 @@ const onThresholdTypeChange = (value: string | number | boolean | null) => {
     <template v-if="enabled">
       <input
         :value="threshold"
-        @input="emit('update:threshold', parseFloat(($event.target as HTMLInputElement).value) || null)"
+        @input="
+          emit('update:threshold', parseFloat(($event.target as HTMLInputElement).value) || null)
+        "
         type="number"
         min="0"
         :max="thresholdType === QUOTA_THRESHOLD_TYPE_PERCENTAGE ? 100 : undefined"

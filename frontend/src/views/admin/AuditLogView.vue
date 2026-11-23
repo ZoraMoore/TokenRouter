@@ -6,11 +6,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex min-w-0 w-full items-center gap-2 sm:w-auto">
             <div class="input-icon-wrap min-w-0 flex-1 sm:w-64 sm:flex-none">
-              <Icon
-                name="search"
-                size="md"
-                class="input-icon text-gray-400"
-              />
+              <Icon name="search" size="md" class="input-icon text-gray-400" />
               <input
                 v-model.trim="filters.q"
                 type="text"
@@ -20,24 +16,71 @@
                 @keyup.enter="search"
               />
             </div>
-            <FilterDropdown :active-count="activeFilterCount" :columns="3" keep-mounted @reset="resetAuditFilters">
-              <FilterField :label="t('requests.id')" :value-text="filters.request_id" @clear="clearAuditFilter('request_id')">
-                <input v-model.trim="filters.request_id" type="text" class="input font-mono" spellcheck="false" maxlength="255" @keyup.enter="search" />
+            <FilterDropdown
+              :active-count="activeFilterCount"
+              :columns="3"
+              keep-mounted
+              @reset="resetAuditFilters"
+            >
+              <FilterField
+                :label="t('requests.id')"
+                :value-text="filters.request_id"
+                @clear="clearAuditFilter('request_id')"
+              >
+                <input
+                  v-model.trim="filters.request_id"
+                  type="text"
+                  class="input font-mono"
+                  spellcheck="false"
+                  maxlength="255"
+                  @keyup.enter="search"
+                />
               </FilterField>
-              <FilterField :label="t('admin.audit.filters.actorEmail')" :value-text="filters.actor_email" @clear="clearAuditFilter('actor_email')">
-                <input v-model.trim="filters.actor_email" type="text" class="input" @keyup.enter="search" />
+              <FilterField
+                :label="t('admin.audit.filters.actorEmail')"
+                :value-text="filters.actor_email"
+                @clear="clearAuditFilter('actor_email')"
+              >
+                <input
+                  v-model.trim="filters.actor_email"
+                  type="text"
+                  class="input"
+                  @keyup.enter="search"
+                />
               </FilterField>
-              <FilterField :label="t('admin.audit.filters.action')" :value-text="filters.action" @clear="clearAuditFilter('action')">
-                <input v-model.trim="filters.action" type="text" class="input" @keyup.enter="search" />
+              <FilterField
+                :label="t('admin.audit.filters.action')"
+                :value-text="filters.action"
+                @clear="clearAuditFilter('action')"
+              >
+                <input
+                  v-model.trim="filters.action"
+                  type="text"
+                  class="input"
+                  @keyup.enter="search"
+                />
               </FilterField>
-              <FilterField :label="t('admin.audit.filters.clientIp')" :value-text="filters.client_ip" @clear="clearAuditFilter('client_ip')">
-                <input v-model.trim="filters.client_ip" type="text" class="input" @keyup.enter="search" />
+              <FilterField
+                :label="t('admin.audit.filters.clientIp')"
+                :value-text="filters.client_ip"
+                @clear="clearAuditFilter('client_ip')"
+              >
+                <input
+                  v-model.trim="filters.client_ip"
+                  type="text"
+                  class="input"
+                  @keyup.enter="search"
+                />
               </FilterField>
               <FilterField :label="t('admin.audit.filters.method')">
                 <Select v-model="filters.method" :options="methodOptions" @change="search" />
               </FilterField>
               <FilterField :label="t('admin.audit.filters.authMethod')">
-                <Select v-model="filters.auth_method" :options="authMethodOptions" @change="search" />
+                <Select
+                  v-model="filters.auth_method"
+                  :options="authMethodOptions"
+                  @change="search"
+                />
               </FilterField>
               <FilterField :label="t('admin.audit.filters.result')">
                 <Select v-model="filters.success" :options="resultOptions" @change="search" />
@@ -53,10 +96,19 @@
           </div>
 
           <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-            <button type="button" class="btn btn-primary whitespace-nowrap px-3 sm:px-4" :disabled="loading" @click="search">
+            <button
+              type="button"
+              class="btn btn-primary whitespace-nowrap px-3 sm:px-4"
+              :disabled="loading"
+              @click="search"
+            >
               {{ t('common.search') }}
             </button>
-            <button type="button" class="btn btn-danger whitespace-nowrap px-3 sm:px-4" @click="openClearDialog">
+            <button
+              type="button"
+              class="btn btn-danger whitespace-nowrap px-3 sm:px-4"
+              @click="openClearDialog"
+            >
               <Icon name="trash" size="sm" class="mr-1.5" />
               {{ t('admin.audit.clearAll') }}
             </button>
@@ -66,28 +118,46 @@
 
       <!-- 日志表格 -->
       <template #table>
-        <DataTable column-order-storage-key="admin-audit-logs-column-order" :columns="columns" :data="logs" :loading="loading" row-key="id">
+        <DataTable
+          column-order-storage-key="admin-audit-logs-column-order"
+          :columns="columns"
+          :data="logs"
+          :loading="loading"
+          row-key="id"
+        >
           <template #cell-created_at="{ value }">
-            <span class="whitespace-nowrap text-gray-600 dark:text-gray-300">{{ formatTime(value) }}</span>
+            <span class="whitespace-nowrap text-gray-600 dark:text-gray-300">{{
+              formatTime(value)
+            }}</span>
           </template>
 
           <template #cell-actor="{ row }">
             <div class="min-w-0 max-w-[220px]">
-              <div class="truncate font-medium text-gray-900 dark:text-white" :title="row.actor_email">
+              <div
+                class="truncate font-medium text-gray-900 dark:text-white"
+                :title="row.actor_email"
+              >
                 {{ row.actor_email || '—' }}
               </div>
               <div class="mt-0.5 truncate text-xs text-gray-400">
-                {{ row.actor_role }}<span v-if="row.auth_method"> · {{ authMethodLabel(row.auth_method) }}</span>
+                {{ row.actor_role
+                }}<span v-if="row.auth_method"> · {{ authMethodLabel(row.auth_method) }}</span>
               </div>
             </div>
           </template>
 
           <template #cell-action="{ row }">
             <div class="min-w-0 max-w-xs">
-              <div class="truncate font-mono text-sm text-gray-800 dark:text-gray-200" :title="row.action">
+              <div
+                class="truncate font-mono text-sm text-gray-800 dark:text-gray-200"
+                :title="row.action"
+              >
                 {{ row.action }}
               </div>
-              <div class="mt-0.5 truncate font-mono text-xs text-gray-400" :title="`${row.method} ${row.path}`">
+              <div
+                class="mt-0.5 truncate font-mono text-xs text-gray-400"
+                :title="`${row.method} ${row.path}`"
+              >
                 {{ row.method }} {{ row.path }}
               </div>
             </div>
@@ -95,7 +165,10 @@
 
           <template #cell-status_code="{ row }">
             <span :class="statusBadgeClass(row.status_code)">
-              <span class="h-1.5 w-1.5 rounded-full" :class="statusDotClass(row.status_code)"></span>
+              <span
+                class="h-1.5 w-1.5 rounded-full"
+                :class="statusDotClass(row.status_code)"
+              ></span>
               <!-- 状态码加 self-baseline，移动卡片的标签对齐状态码。 -->
               <span class="self-baseline">{{ row.status_code }}</span>
             </span>
@@ -106,7 +179,9 @@
           </template>
 
           <template #cell-client_ip="{ value }">
-            <span class="whitespace-nowrap font-mono text-gray-600 dark:text-gray-300">{{ value || '—' }}</span>
+            <span class="whitespace-nowrap font-mono text-gray-600 dark:text-gray-300">{{
+              value || '—'
+            }}</span>
           </template>
 
           <template #cell-actions="{ row }">
@@ -122,8 +197,14 @@
 
           <template #empty>
             <div class="flex flex-col items-center py-8">
-              <Icon name="shield" size="xl" class="mb-4 h-12 w-12 text-gray-300 dark:text-dark-600" />
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ t('admin.audit.empty') }}</p>
+              <Icon
+                name="shield"
+                size="xl"
+                class="mb-4 h-12 w-12 text-gray-300 dark:text-dark-600"
+              />
+              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">{{
+                t('admin.audit.empty')
+              }}</p>
             </div>
           </template>
         </DataTable>
@@ -154,10 +235,15 @@
 
       <div v-else-if="detail" class="space-y-5 py-2">
         <!-- 操作与结果概览 -->
-        <div class="rounded-surface border border-gray-200 bg-gray-50/60 p-5 dark:border-dark-700 dark:bg-dark-900/60">
+        <div
+          class="rounded-surface border border-gray-200 bg-gray-50/60 p-5 dark:border-dark-700 dark:bg-dark-900/60"
+        >
           <div class="flex flex-wrap items-center gap-3">
             <span :class="statusBadgeClass(detail.status_code)">
-              <span class="h-1.5 w-1.5 rounded-full" :class="statusDotClass(detail.status_code)"></span>
+              <span
+                class="h-1.5 w-1.5 rounded-full"
+                :class="statusDotClass(detail.status_code)"
+              ></span>
               {{ detail.status_code }} {{ statusText(detail.status_code) }}
             </span>
             <span class="break-all font-mono text-base font-semibold text-gray-900 dark:text-white">
@@ -165,14 +251,22 @@
             </span>
           </div>
 
-          <div class="mt-3 flex items-center gap-2 rounded-control bg-white px-3 py-2 ring-1 ring-gray-200 dark:bg-dark-800 dark:ring-dark-600">
-            <span class="rounded-compact bg-gray-100 px-1.5 py-0.5 font-mono text-xs font-bold text-gray-700 dark:bg-dark-700 dark:text-gray-200">
+          <div
+            class="mt-3 flex items-center gap-2 rounded-control bg-white px-3 py-2 ring-1 ring-gray-200 dark:bg-dark-800 dark:ring-dark-600"
+          >
+            <span
+              class="rounded-compact bg-gray-100 px-1.5 py-0.5 font-mono text-xs font-bold text-gray-700 dark:bg-dark-700 dark:text-gray-200"
+            >
               {{ detail.method }}
             </span>
-            <span class="break-all font-mono text-xs text-gray-600 dark:text-gray-300">{{ detail.path }}</span>
+            <span class="break-all font-mono text-xs text-gray-600 dark:text-gray-300">{{
+              detail.path
+            }}</span>
           </div>
 
-          <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-gray-500 dark:text-gray-400">
+          <div
+            class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-gray-500 dark:text-gray-400"
+          >
             <span class="inline-flex items-center gap-1.5">
               <Icon name="clock" size="xs" />
               {{ formatTime(detail.created_at) }}
@@ -201,7 +295,10 @@
             <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">
               {{ authMethodLabel(detail.auth_method) || '—' }}
             </div>
-            <div v-if="detail.credential_masked" class="mt-0.5 break-all font-mono text-xs text-gray-400">
+            <div
+              v-if="detail.credential_masked"
+              class="mt-0.5 break-all font-mono text-xs text-gray-400"
+            >
               {{ detail.credential_masked }}
             </div>
           </div>
@@ -221,7 +318,9 @@
           <h4 class="mb-1.5 text-xs font-bold uppercase tracking-wider text-gray-400">
             {{ t('admin.audit.detail.userAgent') }}
           </h4>
-          <div class="break-all rounded-control bg-gray-50 p-3 font-mono text-xs leading-relaxed text-gray-600 dark:bg-dark-900 dark:text-gray-400">
+          <div
+            class="break-all rounded-control bg-gray-50 p-3 font-mono text-xs leading-relaxed text-gray-600 dark:bg-dark-900 dark:text-gray-400"
+          >
             {{ detail.user_agent || '—' }}
           </div>
         </section>
@@ -231,7 +330,9 @@
           <h4 class="mb-1.5 text-xs font-bold uppercase tracking-wider text-gray-400">
             {{ t('admin.audit.detail.requestBody') }}
           </h4>
-          <pre class="max-h-72 overflow-auto rounded-control bg-gray-50 p-4 font-mono text-xs leading-relaxed text-gray-600 dark:bg-dark-900 dark:text-gray-400">{{ prettyBody(detail.request_body) }}</pre>
+          <pre
+            class="max-h-72 overflow-auto rounded-control bg-gray-50 p-4 font-mono text-xs leading-relaxed text-gray-600 dark:bg-dark-900 dark:text-gray-400"
+            >{{ prettyBody(detail.request_body) }}</pre>
         </section>
 
         <!-- 附加信息 -->
@@ -239,7 +340,9 @@
           <h4 class="mb-1.5 text-xs font-bold uppercase tracking-wider text-gray-400">
             {{ t('admin.audit.detail.extra') }}
           </h4>
-          <pre class="max-h-48 overflow-auto rounded-control bg-gray-50 p-4 font-mono text-xs leading-relaxed text-gray-600 dark:bg-dark-900 dark:text-gray-400">{{ JSON.stringify(detail.extra, null, 2) }}</pre>
+          <pre
+            class="max-h-48 overflow-auto rounded-control bg-gray-50 p-4 font-mono text-xs leading-relaxed text-gray-600 dark:bg-dark-900 dark:text-gray-400"
+            >{{ JSON.stringify(detail.extra, null, 2) }}</pre>
         </section>
       </div>
     </BaseDialog>
@@ -297,7 +400,9 @@
       @close="cancelClearTotp"
     >
       <div class="py-2">
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('admin.audit.clearConfirm.totpHint') }}</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{
+          t('admin.audit.clearConfirm.totpHint')
+        }}</p>
         <input
           v-model.trim="clearTotpCode"
           type="text"
@@ -310,7 +415,12 @@
         />
       </div>
       <template #footer>
-        <button type="button" class="btn btn-secondary" :disabled="clearing" @click="cancelClearTotp">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="clearing"
+          @click="cancelClearTotp"
+        >
           {{ t('common.cancel') }}
         </button>
         <button
@@ -362,11 +472,14 @@ const filters = reactive({
   client_ip: '',
   method: '',
   auth_method: '',
-  success: ''
+  success: '',
 })
 // 关键字独立展示，筛选角标只统计面板内的条件。
-const activeFilterCount = computed(() => Object.entries(filters)
-  .filter(([key, value]) => key !== 'q' && value.trim() !== '').length + (timeRange.value ? 1 : 0))
+const activeFilterCount = computed(
+  () =>
+    Object.entries(filters).filter(([key, value]) => key !== 'q' && value.trim() !== '').length +
+    (timeRange.value ? 1 : 0),
+)
 
 // 时间范围：预设窗口（同 /admin/ops 时间下拉）+ 自定义起止（datetime-local，支持时分）
 const timeRange = ref('')
@@ -382,7 +495,7 @@ const TIME_RANGE_MINUTES: Record<string, number> = {
   '6h': 6 * 60,
   '24h': 24 * 60,
   '7d': 7 * 24 * 60,
-  '30d': 30 * 24 * 60
+  '30d': 30 * 24 * 60,
 }
 
 const timeRangeOptions = computed(() => [
@@ -398,8 +511,8 @@ const timeRangeOptions = computed(() => [
     label:
       timeRange.value === 'custom' && customStartTime.value && customEndTime.value
         ? `${t('admin.ops.timeRange.custom')} (${formatCustomTimeRangeLabel(customStartTime.value, customEndTime.value)})`
-        : t('admin.ops.timeRange.custom')
-  }
+        : t('admin.ops.timeRange.custom'),
+  },
 ])
 
 function formatCustomTimeRangeLabel(startTime: string, endTime: string): string {
@@ -422,7 +535,8 @@ function handleTimeRangeChange(val: string | number | boolean | null) {
   if (value === 'custom') {
     // 预填：已有自定义值沿用，否则默认最近1小时（本地时区）
     const now = new Date()
-    customStartTimeInput.value = customStartTime.value || toDatetimeLocal(new Date(now.getTime() - 60 * 60 * 1000))
+    customStartTimeInput.value =
+      customStartTime.value || toDatetimeLocal(new Date(now.getTime() - 60 * 60 * 1000))
     customEndTimeInput.value = customEndTime.value || toDatetimeLocal(now)
     showCustomTimeRangeDialog.value = true
     return
@@ -469,7 +583,7 @@ const columns = computed<Column[]>(() => [
   { key: 'status_code', label: t('admin.audit.columns.result') },
   { key: 'latency_ms', label: t('admin.audit.detail.latency') },
   { key: 'client_ip', label: t('admin.audit.columns.clientIp') },
-  { key: 'actions', label: t('common.actions') }
+  { key: 'actions', label: t('common.actions') },
 ])
 
 const methodOptions = computed(() => [
@@ -478,19 +592,19 @@ const methodOptions = computed(() => [
   { value: 'PUT', label: 'PUT' },
   { value: 'PATCH', label: 'PATCH' },
   { value: 'DELETE', label: 'DELETE' },
-  { value: 'GET', label: 'GET' }
+  { value: 'GET', label: 'GET' },
 ])
 
 const authMethodOptions = computed(() => [
   { value: '', label: t('admin.audit.filters.all') },
   { value: 'jwt', label: 'JWT' },
-  { value: 'admin_api_key', label: 'Admin API Key' }
+  { value: 'admin_api_key', label: 'Admin API Key' },
 ])
 
 const resultOptions = computed(() => [
   { value: '', label: t('admin.audit.filters.all') },
   { value: 'true', label: t('admin.audit.filters.resultSuccess') },
-  { value: 'false', label: t('admin.audit.filters.resultFailure') }
+  { value: 'false', label: t('admin.audit.filters.resultFailure') },
 ])
 
 function authMethodLabel(method: string): string {
@@ -509,7 +623,7 @@ function buildTimeRangeQuery(): { start_time?: string; end_time?: string } {
   if (timeRange.value === 'custom') {
     return {
       start_time: toRFC3339(customStartTime.value),
-      end_time: toRFC3339(customEndTime.value)
+      end_time: toRFC3339(customEndTime.value),
     }
   }
   const minutes = TIME_RANGE_MINUTES[timeRange.value]
@@ -529,7 +643,7 @@ function buildQuery() {
     method: filters.method || undefined,
     auth_method: filters.auth_method || undefined,
     success: filters.success || undefined,
-    ...buildTimeRangeQuery()
+    ...buildTimeRangeQuery(),
   }
 }
 
@@ -650,13 +764,16 @@ function formatTime(iso: string): string {
 }
 
 function statusText(status: number): string {
-  return status < 400 ? t('admin.audit.filters.resultSuccess') : t('admin.audit.filters.resultFailure')
+  return status < 400
+    ? t('admin.audit.filters.resultSuccess')
+    : t('admin.audit.filters.resultFailure')
 }
 
 function statusBadgeClass(status: number): string {
   const base = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold '
   if (status >= 500) return base + 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-  if (status >= 400) return base + 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+  if (status >= 400)
+    return base + 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
   return base + 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
 }
 

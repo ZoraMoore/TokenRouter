@@ -87,7 +87,9 @@ describe('OpsLatencyChart', () => {
 
     await wrapper.get('[data-test="latency-boundary-reset"]').trigger('click')
     await nextTick()
-    const inputValues = wrapper.findAll<HTMLInputElement>('input').map((input) => input.element.value)
+    const inputValues = wrapper
+      .findAll<HTMLInputElement>('input')
+      .map((input) => input.element.value)
     expect(inputValues).toEqual(['100', '200', '500', '1000', '2000'])
 
     await wrapper.get('[data-test="latency-boundary-apply"]').trigger('click')

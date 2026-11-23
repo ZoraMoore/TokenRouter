@@ -79,10 +79,7 @@ describe('OpenAIQuotaResetCell', () => {
       extra: {
         codex_reset_credit_snapshot: {
           available_count: 2,
-          credits: [
-            { expires_at: '2099-07-05T04:05:06Z' },
-            { expires_at: '2099-07-03T04:05:06Z' },
-          ],
+          credits: [{ expires_at: '2099-07-05T04:05:06Z' }, { expires_at: '2099-07-03T04:05:06Z' }],
         },
       },
     })
@@ -138,9 +135,34 @@ describe('OpenAIQuotaResetCell', () => {
 
   it('确认一次只消费一次，使用响应里的最新窗口和次数', async () => {
     const quota = { fetched_at: 4, rate_limit_reset_credits: { available_count: 0 } }
-    vi.mocked(resetOpenAIQuota).mockResolvedValue({ code: 'reset', windows_reset: 2, quota, cache_refreshed: true, provider_state_recovered: true })
-    const provider = makeProvider({ extra: { codex_reset_credit_snapshot: { available_count: 1, credits: [{ expires_at: '2099-07-03T04:05:06Z' }] } } })
-    const wrapper = mount(OpenAIQuotaResetCell, { props: { provider }, global: { stubs: { ConfirmDialog: { name: 'ConfirmDialog', props: ['show'], emits: ['confirm'], template: '<span />' } } } })
+    vi.mocked(resetOpenAIQuota).mockResolvedValue({
+      code: 'reset',
+      windows_reset: 2,
+      quota,
+      cache_refreshed: true,
+      provider_state_recovered: true,
+    })
+    const provider = makeProvider({
+      extra: {
+        codex_reset_credit_snapshot: {
+          available_count: 1,
+          credits: [{ expires_at: '2099-07-03T04:05:06Z' }],
+        },
+      },
+    })
+    const wrapper = mount(OpenAIQuotaResetCell, {
+      props: { provider },
+      global: {
+        stubs: {
+          ConfirmDialog: {
+            name: 'ConfirmDialog',
+            props: ['show'],
+            emits: ['confirm'],
+            template: '<span />',
+          },
+        },
+      },
+    })
     await wrapper.get('[data-testid="quota-reset"]').trigger('click')
     const dialog = wrapper.getComponent({ name: 'ConfirmDialog' })
     expect(dialog.props('show')).toBe(true)

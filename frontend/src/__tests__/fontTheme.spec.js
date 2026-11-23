@@ -20,17 +20,24 @@ describe('OpenRouter 字体主题', () => {
     expect(fontFamily.sans.slice(0, 3)).toEqual([
       '"Plus Jakarta Sans Variable"',
       '"PingFang SC"',
-      '"Noto Sans SC Variable"'
+      '"Noto Sans SC Variable"',
     ])
     expect(fontFamily.sans).toEqual(
-      expect.arrayContaining(['Hiragino Sans GB', 'Microsoft YaHei', 'sans-serif'])
+      expect.arrayContaining(['Hiragino Sans GB', 'Microsoft YaHei', 'sans-serif']),
     )
   })
 
   it('使用 Geist Mono 并保留系统等宽字体回退', () => {
     expect(fontFamily.mono[0]).toBe('"Geist Mono Variable"')
     expect(fontFamily.mono).toEqual(
-      expect.arrayContaining(['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'])
+      expect.arrayContaining([
+        'ui-monospace',
+        'SFMono-Regular',
+        'Menlo',
+        'Monaco',
+        'Consolas',
+        'monospace',
+      ]),
     )
   })
 
@@ -39,7 +46,7 @@ describe('OpenRouter 字体主题', () => {
       "import '@fontsource-variable/plus-jakarta-sans'",
       "import '@fontsource-variable/plus-jakarta-sans/wght-italic.css'",
       "import '@fontsource-variable/geist-mono'",
-      "import '@fontsource-variable/noto-sans-sc'"
+      "import '@fontsource-variable/noto-sans-sc'",
     ]
     const styleImport = "import './style.css'"
 

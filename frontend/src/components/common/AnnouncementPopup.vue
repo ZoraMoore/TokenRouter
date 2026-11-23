@@ -15,7 +15,9 @@
         >
           <!-- 头部仅保留公告类型、标题和元信息，维持站内通知的轻量层级。 -->
           <header class="relative shrink-0 px-5 pb-3 pt-5 sm:px-6 sm:pt-6">
-            <div class="flex items-center gap-1.5 text-xs font-medium text-primary-600 dark:text-primary-400">
+            <div
+              class="flex items-center gap-1.5 text-xs font-medium text-primary-600 dark:text-primary-400"
+            >
               <Icon name="bell" size="sm" :stroke-width="2" />
               <span>{{ t('announcements.title') }}</span>
             </div>
@@ -30,11 +32,15 @@
               <Icon name="x" size="sm" :stroke-width="1.75" />
             </button>
 
-            <h2 class="mt-4 break-words pr-10 text-lg font-semibold leading-7 text-gray-900 dark:text-white sm:text-xl">
+            <h2
+              class="mt-4 break-words pr-10 text-lg font-semibold leading-7 text-gray-900 dark:text-white sm:text-xl"
+            >
               {{ displayedAnnouncement.title }}
             </h2>
 
-            <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-dark-300">
+            <div
+              class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-dark-300"
+            >
               <span class="inline-flex items-center gap-1.5">
                 <Icon name="clock" size="sm" :stroke-width="1.75" />
                 <time :datetime="displayedAnnouncement.created_at">
@@ -49,7 +55,9 @@
           </header>
 
           <!-- 正文独立滚动，长公告不会挤压标题和底部操作。 -->
-          <div class="announcement-popup-scrollbar min-h-0 flex-1 overflow-y-auto px-5 py-3 sm:px-6 sm:py-3.5">
+          <div
+            class="announcement-popup-scrollbar min-h-0 flex-1 overflow-y-auto px-5 py-3 sm:px-6 sm:py-3.5"
+          >
             <div
               class="announcement-popup-content markdown-body max-w-none"
               v-html="renderedContent"
@@ -72,7 +80,9 @@
                 :class="isRead ? 'text-primary-500 dark:text-primary-400' : ''"
                 :stroke-width="1.75"
               />
-              <span class="truncate">{{ t(isRead ? 'announcements.read' : 'announcements.unread') }}</span>
+              <span class="truncate">{{
+                t(isRead ? 'announcements.read' : 'announcements.unread')
+              }}</span>
             </div>
 
             <button
@@ -107,21 +117,27 @@ import '@/styles/announcement-markdown.css'
 // either advances the store queue after the exit transition or notifies the
 // parent that owns the preview.
 
-type PopupAnnouncement = Pick<Announcement | UserAnnouncement, 'title' | 'content' | 'created_at'> & {
+type PopupAnnouncement = Pick<
+  Announcement | UserAnnouncement,
+  'title' | 'content' | 'created_at'
+> & {
   read_at?: string | null
 }
 
-const props = withDefaults(defineProps<{
-  announcement?: PopupAnnouncement | null
-  preview?: boolean
-  showReadStatus?: boolean
-  lockBodyScroll?: boolean
-}>(), {
-  announcement: null,
-  preview: false,
-  showReadStatus: false,
-  lockBodyScroll: true,
-})
+const props = withDefaults(
+  defineProps<{
+    announcement?: PopupAnnouncement | null
+    preview?: boolean
+    showReadStatus?: boolean
+    lockBodyScroll?: boolean
+  }>(),
+  {
+    announcement: null,
+    preview: false,
+    showReadStatus: false,
+    lockBodyScroll: true,
+  },
+)
 
 const emit = defineEmits<{
   close: []
@@ -129,9 +145,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const announcementStore = useAnnouncementStore()
-const displayedAnnouncement = computed(() => (
-  props.preview ? props.announcement : announcementStore.currentPopup
-))
+const displayedAnnouncement = computed(() =>
+  props.preview ? props.announcement : announcementStore.currentPopup,
+)
 const showStatus = computed(() => !props.preview || props.showReadStatus)
 const isRead = computed(() => Boolean(displayedAnnouncement.value?.read_at))
 

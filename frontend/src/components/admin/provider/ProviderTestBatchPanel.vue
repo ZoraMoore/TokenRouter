@@ -12,7 +12,10 @@
           <Icon name="arrowLeft" size="sm" />
         </button>
         <ModelIcon :model="batch.detailRow.model" size="16px" />
-        <span class="truncate text-sm font-medium text-gray-900 dark:text-dark-50" :title="batch.detailRow.model">
+        <span
+          class="truncate text-sm font-medium text-gray-900 dark:text-dark-50"
+          :title="batch.detailRow.model"
+        >
           {{ batch.detailRow.model }}
         </span>
       </template>
@@ -48,7 +51,12 @@
           class="text-xs text-gray-500 dark:text-dark-400"
           :title="t('admin.providers.testDialog.batch.limit', { limit: MAX_BATCH_MODELS })"
         >
-          {{ t('admin.providers.testDialog.batch.selected', { count: batch.selected.size, total: batch.models.length }) }}
+          {{
+            t('admin.providers.testDialog.batch.selected', {
+              count: batch.selected.size,
+              total: batch.models.length,
+            })
+          }}
         </span>
         <button
           type="button"
@@ -67,7 +75,11 @@
             {{ t('admin.providers.testDialog.batch.successCount', { count: batch.successCount }) }}
           </span>
           <span class="text-red-600 dark:text-red-400">
-            {{ t('admin.providers.testDialog.batch.failedCount', { count: batch.failedModels.length }) }}
+            {{
+              t('admin.providers.testDialog.batch.failedCount', {
+                count: batch.failedModels.length,
+              })
+            }}
           </span>
           <span v-if="batch.stoppedCount > 0" class="text-gray-500 dark:text-dark-400">
             {{ t('admin.providers.testDialog.batch.stoppedCount', { count: batch.stoppedCount }) }}
@@ -81,15 +93,29 @@
           aria-valuemax="100"
           :aria-label="t('admin.providers.testDialog.batch.progressLabel')"
         >
-          <div class="h-full rounded-full bg-primary-500 transition-all duration-normal" :style="{ width: `${batch.progress}%` }"></div>
+          <div
+            class="h-full rounded-full bg-primary-500 transition-all duration-normal"
+            :style="{ width: `${batch.progress}%` }"
+          ></div>
         </div>
       </div>
 
-      <div class="flex min-h-64 flex-1 flex-col overflow-hidden rounded-surface border border-gray-200 dark:border-dark-600">
-        <div v-if="visibleModels.length > 0" class="min-h-0 flex-1 overflow-auto overscroll-contain">
-          <table class="w-full text-left" :aria-label="t('admin.providers.testDialog.batch.models')">
-            <thead class="sticky top-0 z-[1] bg-white dark:bg-dark-900"> <!-- check-ui-allow: 弹窗内 sticky 表头 -->
-              <tr class="border-b border-gray-200 text-xs font-medium tracking-wider text-gray-500 dark:border-dark-600 dark:text-dark-400">
+      <div
+        class="flex min-h-64 flex-1 flex-col overflow-hidden rounded-surface border border-gray-200 dark:border-dark-600"
+      >
+        <div
+          v-if="visibleModels.length > 0"
+          class="min-h-0 flex-1 overflow-auto overscroll-contain"
+        >
+          <table
+            class="w-full text-left"
+            :aria-label="t('admin.providers.testDialog.batch.models')"
+          >
+            <thead class="sticky top-0 z-[1] bg-white dark:bg-dark-900">
+              <!-- check-ui-allow: 弹窗内 sticky 表头 -->
+              <tr
+                class="border-b border-gray-200 text-xs font-medium tracking-wider text-gray-500 dark:border-dark-600 dark:text-dark-400"
+              >
                 <th class="w-11 min-w-11 px-3 py-2 text-center">
                   <input
                     type="checkbox"
@@ -98,12 +124,16 @@
                     :indeterminate="!allVisibleSelected && anyVisibleSelected"
                     :disabled="batch.running"
                     :aria-label="t('admin.providers.testDialog.batch.selectAll')"
-                    @change="batch.setMany(visibleModels, ($event.target as HTMLInputElement).checked)"
+                    @change="
+                      batch.setMany(visibleModels, ($event.target as HTMLInputElement).checked)
+                    "
                   />
                 </th>
                 <th class="px-4 py-2">{{ t('admin.providers.testDialog.model') }}</th>
                 <th class="px-4 py-2">{{ t('admin.providers.testDialog.batch.status') }}</th>
-                <th v-if="!decision" class="px-4 py-2">{{ t('admin.providers.testDialog.metricFirstToken') }}</th>
+                <th v-if="!decision" class="px-4 py-2">{{
+                  t('admin.providers.testDialog.metricFirstToken')
+                }}</th>
                 <th class="px-4 py-2">{{ t('admin.providers.testDialog.metricTotal') }}</th>
                 <th class="w-20 px-4 py-2"></th>
               </tr>
@@ -120,7 +150,10 @@
                     type="checkbox"
                     class="h-4 w-4"
                     :checked="batch.selected.has(model)"
-                    :disabled="batch.running || (!batch.selected.has(model) && batch.selected.size >= MAX_BATCH_MODELS)"
+                    :disabled="
+                      batch.running ||
+                      (!batch.selected.has(model) && batch.selected.size >= MAX_BATCH_MODELS)
+                    "
                     :aria-label="t('admin.providers.testDialog.batch.selectModel', { model })"
                     @change="batch.toggle(model, ($event.target as HTMLInputElement).checked)"
                   />
@@ -128,21 +161,38 @@
                 <td class="max-w-64 px-4 py-3">
                   <div class="flex min-w-0 items-center gap-2">
                     <ModelIcon :model="model" size="16px" />
-                    <span class="truncate text-sm text-gray-900 dark:text-dark-50" :title="model">{{ model }}</span>
+                    <span class="truncate text-sm text-gray-900 dark:text-dark-50" :title="model">{{
+                      model
+                    }}</span>
                   </div>
                 </td>
                 <td class="px-4 py-3">
                   <span
-                    :class="['inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium', stateToneClass(rowOf(model)?.state)]"
+                    :class="[
+                      'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium',
+                      stateToneClass(rowOf(model)?.state),
+                    ]"
                   >
-                    <span :class="['h-1.5 w-1.5 rounded-full bg-current', { 'animate-pulse': rowOf(model)?.state === 'running' }]"></span>
-                    {{ t(`admin.providers.testDialog.batch.state.${rowOf(model)?.state ?? 'ready'}`) }}
+                    <span
+                      :class="[
+                        'h-1.5 w-1.5 rounded-full bg-current',
+                        { 'animate-pulse': rowOf(model)?.state === 'running' },
+                      ]"
+                    ></span>
+                    {{
+                      t(`admin.providers.testDialog.batch.state.${rowOf(model)?.state ?? 'ready'}`)
+                    }}
                   </span>
                 </td>
-                <td v-if="!decision" class="px-4 py-3 font-mono text-xs tabular-nums text-gray-700 dark:text-dark-200">
+                <td
+                  v-if="!decision"
+                  class="px-4 py-3 font-mono text-xs tabular-nums text-gray-700 dark:text-dark-200"
+                >
                   {{ formatSeconds(rowOf(model)?.run.firstTokenMs) }}
                 </td>
-                <td class="px-4 py-3 font-mono text-xs tabular-nums text-gray-700 dark:text-dark-200">
+                <td
+                  class="px-4 py-3 font-mono text-xs tabular-nums text-gray-700 dark:text-dark-200"
+                >
                   {{ formatSeconds(rowOf(model)?.run.totalMs) }}
                 </td>
                 <td class="px-4 py-3 text-right">
@@ -160,7 +210,10 @@
             </tbody>
           </table>
         </div>
-        <div v-else class="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+        <div
+          v-else
+          class="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-10 text-center"
+        >
           <Icon name="search" size="xl" class="mb-2 text-gray-400 dark:text-dark-500" />
           <div class="text-sm font-medium text-gray-900 dark:text-dark-50">
             {{ t('admin.providers.testDialog.batch.emptyTitle') }}
@@ -184,7 +237,7 @@ import ProviderTestResultView from './ProviderTestResultView.vue'
 import {
   MAX_BATCH_MODELS,
   type ProviderBatchRowState,
-  type ProviderBatchTest
+  type ProviderBatchTest,
 } from './useProviderBatchTest'
 
 const props = defineProps<{
@@ -200,9 +253,13 @@ const visibleModels = computed(() => {
   return props.batch.models.filter((model) => model.toLowerCase().includes(keyword))
 })
 const allVisibleSelected = computed(
-  () => visibleModels.value.length > 0 && visibleModels.value.every((model) => props.batch.selected.has(model))
+  () =>
+    visibleModels.value.length > 0 &&
+    visibleModels.value.every((model) => props.batch.selected.has(model)),
 )
-const anyVisibleSelected = computed(() => visibleModels.value.some((model) => props.batch.selected.has(model)))
+const anyVisibleSelected = computed(() =>
+  visibleModels.value.some((model) => props.batch.selected.has(model)),
+)
 
 // 输入的模型 ID 不在列表里时允许直接添加。
 const canAdd = computed(() => {
@@ -224,7 +281,8 @@ const hasDetail = (model: string) => {
   return state === 'running' || state === 'success' || state === 'failed'
 }
 
-const formatSeconds = (value: number | null | undefined) => (value == null ? '—' : `${(value / 1000).toFixed(2)} s`)
+const formatSeconds = (value: number | null | undefined) =>
+  value == null ? '—' : `${(value / 1000).toFixed(2)} s`
 
 const stateToneClass = (state: ProviderBatchRowState | undefined) => {
   switch (state) {

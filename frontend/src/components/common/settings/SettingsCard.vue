@@ -5,10 +5,7 @@
         <h2 class="text-lg font-semibold text-primary-900 dark:text-dark-50">
           {{ title }}
         </h2>
-        <p
-          v-if="description"
-          class="mt-1 text-sm text-primary-900/80 dark:text-dark-300"
-        >
+        <p v-if="description" class="mt-1 text-sm text-primary-900/80 dark:text-dark-300">
           {{ description }}
         </p>
         <slot name="description" />

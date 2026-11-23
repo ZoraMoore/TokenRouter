@@ -18,45 +18,56 @@ describe('HelpTooltip', () => {
     document.body.innerHTML = ''
   })
 
-  it.each(['pointerdown', 'touchstart', 'click', 'Escape'])('手动提示受控显示，并通过外部 %s 关闭', async (eventName) => {
-    const wrapper = mount(HelpTooltip, {
-      attachTo: document.body,
-      props: { trigger: 'manual', open: false, closable: false, content: '请同意条款' },
-      slots: { trigger: '<input type="checkbox" />' },
-    })
-    const trigger = wrapper.get('.group')
-    await trigger.trigger('mouseenter')
-    await trigger.trigger('click')
-    await nextMotionFrame()
-    expect(getTooltipElement().style.display).toBe('none')
-    await wrapper.setProps({ open: true })
-    await nextTick()
-    expect(getTooltipElement().style.display).not.toBe('none')
-    expect(getTooltipElement().querySelector('button')).toBeNull()
-    if (eventName === 'Escape') {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    } else {
-      document.body.dispatchEvent(new Event(eventName, { bubbles: true }))
-    }
-    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
-    await wrapper.setProps({ open: false })
-    await nextMotionFrame()
-    expect(getTooltipElement().style.display).toBe('none')
-    await wrapper.setProps({ open: true })
-    expect(getTooltipElement().style.display).not.toBe('none')
-    wrapper.unmount()
-  })
+  it.each(['pointerdown', 'touchstart', 'click', 'Escape'])(
+    '手动提示受控显示，并通过外部 %s 关闭',
+    async (eventName) => {
+      const wrapper = mount(HelpTooltip, {
+        attachTo: document.body,
+        props: { trigger: 'manual', open: false, closable: false, content: '请同意条款' },
+        slots: { trigger: '<input type="checkbox" />' },
+      })
+      const trigger = wrapper.get('.group')
+      await trigger.trigger('mouseenter')
+      await trigger.trigger('click')
+      await nextMotionFrame()
+      expect(getTooltipElement().style.display).toBe('none')
+      await wrapper.setProps({ open: true })
+      await nextTick()
+      expect(getTooltipElement().style.display).not.toBe('none')
+      expect(getTooltipElement().querySelector('button')).toBeNull()
+      if (eventName === 'Escape') {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      } else {
+        document.body.dispatchEvent(new Event(eventName, { bubbles: true }))
+      }
+      expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+      await wrapper.setProps({ open: false })
+      await nextMotionFrame()
+      expect(getTooltipElement().style.display).toBe('none')
+      await wrapper.setProps({ open: true })
+      expect(getTooltipElement().style.display).not.toBe('none')
+      wrapper.unmount()
+    },
+  )
 
   it('提示框在左侧边缘避让时，箭头仍指向复选框', async () => {
     const wrapper = mount(HelpTooltip, {
       attachTo: document.body,
       props: { trigger: 'manual', open: false },
     })
-    wrapper.get('.group').element.getBoundingClientRect = vi.fn(() => ({
-      left: 30, top: 200, width: 16, height: 16, right: 46, bottom: 216,
-    } as DOMRect))
+    wrapper.get('.group').element.getBoundingClientRect = vi.fn(
+      () =>
+        ({
+          left: 30,
+          top: 200,
+          width: 16,
+          height: 16,
+          right: 46,
+          bottom: 216,
+        }) as DOMRect,
+    )
     const tooltip = getTooltipElement()
-    tooltip.getBoundingClientRect = vi.fn(() => ({ width: 288, height: 60 } as DOMRect))
+    tooltip.getBoundingClientRect = vi.fn(() => ({ width: 288, height: 60 }) as DOMRect)
     await wrapper.setProps({ open: true })
     await nextTick()
     await nextTick()
@@ -314,13 +325,20 @@ it('repositions interactive content and supports keyboard return to its trigger'
   })
   const wrapper = mount(HelpTooltip, {
     attachTo: document.body,
-    props: { trigger: 'both', interactive: true, accessibleLabel: 'Model attributes', closable: false },
+    props: {
+      trigger: 'both',
+      interactive: true,
+      accessibleLabel: 'Model attributes',
+      closable: false,
+    },
     slots: { trigger: '<button>Details</button>', default: '<button>All protocols</button>' },
   })
   const panel = document.body.querySelector<HTMLElement>('[role="dialog"]')!
-  wrapper.get('.group').element.getBoundingClientRect = vi.fn(() => ({ left: 200, right: 220, top: 300, bottom: 320, width: 20, height: 20 } as DOMRect))
+  wrapper.get('.group').element.getBoundingClientRect = vi.fn(
+    () => ({ left: 200, right: 220, top: 300, bottom: 320, width: 20, height: 20 }) as DOMRect,
+  )
   let height = 40
-  panel.getBoundingClientRect = vi.fn(() => ({ width: 288, height } as DOMRect))
+  panel.getBoundingClientRect = vi.fn(() => ({ width: 288, height }) as DOMRect)
   await wrapper.get('.group').trigger('keydown', { key: 'ArrowDown' })
   await nextTick()
   expect(document.activeElement).toBe(panel.querySelector('button'))
@@ -329,7 +347,9 @@ it('repositions interactive content and supports keyboard return to its trigger'
   notify!([], {} as ResizeObserver)
   await nextTick()
   expect(panel.style.top).not.toBe('calc(292px)')
-  panel.querySelector('button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }))
+  panel
+    .querySelector('button')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }))
   expect(document.activeElement).toBe(wrapper.get('button').element)
   wrapper.unmount()
   expect(disconnect).toHaveBeenCalledOnce()

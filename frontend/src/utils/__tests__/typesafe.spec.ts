@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defaultProviderBrandOptions, providerBrandFilterKey, resolveProviderBrandKey } from '../providerBrand'
+import {
+  defaultProviderBrandOptions,
+  providerBrandFilterKey,
+  resolveProviderBrandKey,
+} from '../providerBrand'
 import { isUpstreamUsageQueryEnabled } from '../upstreamUsage'
 import { providerTestProtocolPlan } from '@/components/admin/provider/providerTestProtocols'
 import ModelIcon from '@/components/common/ModelIcon.vue'
@@ -36,6 +40,8 @@ describe('TypeSafe 品牌与 Jev 平台', () => {
     expect(isUpstreamUsageQueryEnabled(provider)).toBe(false)
     provider.extra = { upstream_usage_query: { enabled: true, adapter: 'sub2api' } }
     expect(isUpstreamUsageQueryEnabled(provider)).toBe(true)
-    expect(providerTestProtocolPlan(provider).options).toEqual([{ value: 'native', label: 'SystemOne', path: '/v1/systemone' }])
+    expect(providerTestProtocolPlan(provider).options).toEqual([
+      { value: 'native', label: 'SystemOne', path: '/v1/systemone' },
+    ])
   })
 })

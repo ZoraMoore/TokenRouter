@@ -1,7 +1,9 @@
 <template>
   <SettingsSubpanel>
     <div>
-      <label :for="`${uid}-base`" class="input-label">{{ t('admin.providers.quotaControl.rpmLimit.baseRpm') }}</label>
+      <label :for="`${uid}-base`" class="input-label">{{
+        t('admin.providers.quotaControl.rpmLimit.baseRpm')
+      }}</label>
       <input
         :id="`${uid}-base`"
         v-model.number="baseRpm"
@@ -27,7 +29,9 @@
     </div>
 
     <div v-if="strategy === 'tiered'" v-content-reveal>
-      <label :for="`${uid}-buffer`" class="input-label">{{ t('admin.providers.quotaControl.rpmLimit.stickyBuffer') }}</label>
+      <label :for="`${uid}-buffer`" class="input-label">{{
+        t('admin.providers.quotaControl.rpmLimit.stickyBuffer')
+      }}</label>
       <input
         :id="`${uid}-buffer`"
         v-model.number="stickyBuffer"
@@ -59,12 +63,15 @@ const { t } = useI18n()
 const uid = useId()
 const strategyOptions = computed(() => [
   { value: 'tiered' as const, label: t('admin.providers.quotaControl.rpmLimit.strategyTiered') },
-  { value: 'sticky_exempt' as const, label: t('admin.providers.quotaControl.rpmLimit.strategyStickyExempt') }
+  {
+    value: 'sticky_exempt' as const,
+    label: t('admin.providers.quotaControl.rpmLimit.strategyStickyExempt'),
+  },
 ])
 // 两种策略的说明放在控件下方，分段按钮只保留名称。
 const strategyHint = computed(() =>
   strategy.value === 'tiered'
     ? t('admin.providers.quotaControl.rpmLimit.strategyTieredHint')
-    : t('admin.providers.quotaControl.rpmLimit.strategyStickyExemptHint')
+    : t('admin.providers.quotaControl.rpmLimit.strategyStickyExemptHint'),
 )
 </script>

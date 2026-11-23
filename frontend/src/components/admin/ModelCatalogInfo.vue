@@ -1,7 +1,12 @@
 <template>
-  <p v-if="version || formattedUpdatedAt" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-dark-400">
+  <p
+    v-if="version || formattedUpdatedAt"
+    class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-dark-400"
+  >
     <span v-if="version" :title="version">models.dev · {{ version.slice(0, 12) }}</span>
-    <span v-if="formattedUpdatedAt">{{ t('admin.pricing.defaults.updatedAt') }} {{ formattedUpdatedAt }}</span>
+    <span v-if="formattedUpdatedAt"
+      >{{ t('admin.pricing.defaults.updatedAt') }} {{ formattedUpdatedAt }}</span
+    >
   </p>
 </template>
 

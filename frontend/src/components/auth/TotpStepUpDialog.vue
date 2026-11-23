@@ -1,65 +1,70 @@
 <template>
   <AuthCardDialog :show="controller.visible.value" :z-index="60" @close="handleCancel">
-        <div class="mb-6 text-center">
-          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-            <Icon name="lock" size="lg" class="h-6 w-6 text-primary-600 dark:text-primary-400" />
-          </div>
-          <h3 class="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
-            {{ t('stepUp.title') }}
-          </h3>
-          <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-            {{ t('stepUp.hint') }}
-          </p>
-        </div>
+    <div class="mb-6 text-center">
+      <div
+        class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
+      >
+        <Icon name="lock" size="lg" class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+      </div>
+      <h3 class="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
+        {{ t('stepUp.title') }}
+      </h3>
+      <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+        {{ t('stepUp.hint') }}
+      </p>
+    </div>
 
-        <div class="mb-6">
-          <input
-            ref="hiddenOtpInputRef"
-            type="text"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            maxlength="6"
-            class="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0"
-            aria-hidden="true"
-            tabindex="-1"
-            data-1p-ignore
-            @input="handleHiddenOtpInput"
-            @change="handleHiddenOtpInput"
-          />
-          <div class="flex justify-center gap-2">
-            <input
-              v-for="(_, index) in 6"
-              :key="index"
-              :ref="(el) => setInputRef(el, index)"
-              data-testid="totp-digit-input"
-              type="text"
-              :maxlength="index === 0 ? 6 : 1"
-              inputmode="numeric"
-              :pattern="index === 0 ? '[0-9]{1,6}' : '[0-9]'"
-              :autocomplete="index === 0 ? 'one-time-code' : 'off'"
-              :name="index === 0 ? 'totp_step_up_code' : undefined"
-              class="h-12 w-10 rounded-control border border-gray-300 text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-700"
-              :disabled="verifying"
-              @input="handleCodeInput($event, index)"
-              @change="handleCodeInput($event, index)"
-              @keydown="handleKeydown($event, index)"
-              @paste="handlePaste"
-            />
-          </div>
-          <div v-if="verifying" class="mt-3 flex items-center justify-center gap-2 text-sm text-gray-500">
-            <div class="spinner h-4 w-4 text-primary-500"></div>
-            {{ t('common.verifying') }}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          class="btn btn-secondary w-full"
+    <div class="mb-6">
+      <input
+        ref="hiddenOtpInputRef"
+        type="text"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="6"
+        class="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0"
+        aria-hidden="true"
+        tabindex="-1"
+        data-1p-ignore
+        @input="handleHiddenOtpInput"
+        @change="handleHiddenOtpInput"
+      />
+      <div class="flex justify-center gap-2">
+        <input
+          v-for="(_, index) in 6"
+          :key="index"
+          :ref="(el) => setInputRef(el, index)"
+          data-testid="totp-digit-input"
+          type="text"
+          :maxlength="index === 0 ? 6 : 1"
+          inputmode="numeric"
+          :pattern="index === 0 ? '[0-9]{1,6}' : '[0-9]'"
+          :autocomplete="index === 0 ? 'one-time-code' : 'off'"
+          :name="index === 0 ? 'totp_step_up_code' : undefined"
+          class="h-12 w-10 rounded-control border border-gray-300 text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-700"
           :disabled="verifying"
-          @click="handleCancel"
-        >
-          {{ t('common.cancel') }}
-        </button>
+          @input="handleCodeInput($event, index)"
+          @change="handleCodeInput($event, index)"
+          @keydown="handleKeydown($event, index)"
+          @paste="handlePaste"
+        />
+      </div>
+      <div
+        v-if="verifying"
+        class="mt-3 flex items-center justify-center gap-2 text-sm text-gray-500"
+      >
+        <div class="spinner h-4 w-4 text-primary-500"></div>
+        {{ t('common.verifying') }}
+      </div>
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-secondary w-full"
+      :disabled="verifying"
+      @click="handleCancel"
+    >
+      {{ t('common.cancel') }}
+    </button>
   </AuthCardDialog>
 </template>
 
@@ -92,7 +97,7 @@ watch(
       resetInputs()
       nextTick(() => inputRefs.value[0]?.focus())
     }
-  }
+  },
 )
 
 // 输入满六位后自动提交。
@@ -102,7 +107,7 @@ watch(
     if (/^[0-9]{6}$/.test(newCode) && !verifying.value) {
       submit(newCode)
     }
-  }
+  },
 )
 
 async function submit(otp: string) {
@@ -176,7 +181,10 @@ const fillCodeDigits = (digits: string[]) => {
 
 const handleHiddenOtpInput = (event: Event) => {
   const input = event.target as HTMLInputElement
-  const digits = input.value.replace(/[^0-9]/g, '').slice(0, 6).split('')
+  const digits = input.value
+    .replace(/[^0-9]/g, '')
+    .slice(0, 6)
+    .split('')
   fillCodeDigits(digits)
 }
 
@@ -193,7 +201,10 @@ const handleKeydown = (event: KeyboardEvent, index: number) => {
 const handlePaste = (event: ClipboardEvent) => {
   event.preventDefault()
   const pastedData = event.clipboardData?.getData('text') || ''
-  const digits = pastedData.replace(/[^0-9]/g, '').slice(0, 6).split('')
+  const digits = pastedData
+    .replace(/[^0-9]/g, '')
+    .slice(0, 6)
+    .split('')
   fillCodeDigits(digits)
   const focusIndex = Math.min(digits.length, 5)
   nextTick(() => inputRefs.value[focusIndex]?.focus())

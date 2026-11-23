@@ -12,7 +12,11 @@ export function revokeLoginAgreement(): void {
 export function hasAcceptedLoginAgreement(revision: string): boolean {
   if (!revision || typeof window === 'undefined') return false
   try {
-    const raw = readStorageWithLegacyKey(window.localStorage, LOGIN_AGREEMENT_STORAGE_KEY, 'sub2api_login_agreement_consent')
+    const raw = readStorageWithLegacyKey(
+      window.localStorage,
+      LOGIN_AGREEMENT_STORAGE_KEY,
+      'sub2api_login_agreement_consent',
+    )
     if (!raw) return false
     const parsed = JSON.parse(raw) as { revision?: string }
     return parsed.revision === revision

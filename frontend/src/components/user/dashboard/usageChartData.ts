@@ -33,13 +33,15 @@ export const formatDayKey = (date: Date): string =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 
 // formatHourKey 生成与后端按小时分组一致的键（YYYY-MM-DD HH:00，本地时区）。
-export const formatHourKey = (date: Date): string => `${formatDayKey(date)} ${pad(date.getHours())}:00`
+export const formatHourKey = (date: Date): string =>
+  `${formatDayKey(date)} ${pad(date.getHours())}:00`
 
 // formatQueryTime 生成趋势接口接受的本地时间参数（YYYY-MM-DDTHH:mm:ss）。
 export const formatQueryTime = (date: Date): string =>
   `${formatDayKey(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 
-const startOfDay = (date: Date): Date => new Date(date.getFullYear(), date.getMonth(), date.getDate())
+const startOfDay = (date: Date): Date =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate())
 
 const addDays = (date: Date, days: number): Date => {
   const next = new Date(date)
@@ -52,7 +54,10 @@ export const resolveGranularity = (startAt: Date, endAt: Date): UsageGranularity
   endAt.getTime() - startAt.getTime() <= HOURLY_MAX_SPAN_MS ? 'hour' : 'day'
 
 // resolvePresetRange 把快捷范围换算成整点或整天对齐的查询窗口。
-export const resolvePresetRange = (preset: Exclude<UsageRangePreset, 'custom'>, now: Date = new Date()): UsageRange => {
+export const resolvePresetRange = (
+  preset: Exclude<UsageRangePreset, 'custom'>,
+  now: Date = new Date(),
+): UsageRange => {
   if (preset === '24h') {
     const endAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1)
     return { startAt: new Date(endAt.getTime() - 24 * HOUR_MS), endAt, granularity: 'hour' }
@@ -83,11 +88,17 @@ export const resolveCustomRange = (startValue: string, endValue: string): UsageR
 export const previousRange = (range: UsageRange): UsageRange => {
   if (range.granularity === 'day') {
     // 按日历天回退，跨夏令时的一天也保持整天对齐。
-    const days = Math.round((startOfDay(range.endAt).getTime() - startOfDay(range.startAt).getTime()) / (24 * HOUR_MS))
+    const days = Math.round(
+      (startOfDay(range.endAt).getTime() - startOfDay(range.startAt).getTime()) / (24 * HOUR_MS),
+    )
     return { startAt: addDays(range.startAt, -days), endAt: range.startAt, granularity: 'day' }
   }
   const span = range.endAt.getTime() - range.startAt.getTime()
-  return { startAt: new Date(range.startAt.getTime() - span), endAt: range.startAt, granularity: 'hour' }
+  return {
+    startAt: new Date(range.startAt.getTime() - span),
+    endAt: range.startAt,
+    granularity: 'hour',
+  }
 }
 
 // bucketKeys 列出窗口内的全部分组键，截止到当前时刻，未来的时段不画。
@@ -130,7 +141,11 @@ export const fillTrendBuckets = (points: TrendDataPoint[], keys: string[]): Tren
 }
 
 // cacheHitRateOf 计算缓存命中率，分母是输入侧全部 token（后端的 input_tokens 已扣除缓存读取）。
-export const cacheHitRateOf = (input: number, cacheCreation: number, cacheRead: number): number | null => {
+export const cacheHitRateOf = (
+  input: number,
+  cacheCreation: number,
+  cacheRead: number,
+): number | null => {
   const inputSide = input + cacheCreation + cacheRead
   return inputSide > 0 ? (cacheRead / inputSide) * 100 : null
 }

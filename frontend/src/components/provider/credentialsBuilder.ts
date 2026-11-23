@@ -1,7 +1,7 @@
 export function applyInterceptWarmup(
   credentials: Record<string, unknown>,
   enabled: boolean,
-  mode: 'create' | 'edit'
+  mode: 'create' | 'edit',
 ): void {
   if (enabled) {
     credentials.intercept_warmup_requests = true
@@ -15,7 +15,7 @@ export const ANTIGRAVITY_PROJECT_ID_CREDENTIAL_KEY = 'antigravity_project_id'
 export function applyAntigravityProjectID(
   credentials: Record<string, unknown>,
   projectId: string,
-  mode: 'create' | 'edit'
+  mode: 'create' | 'edit',
 ): void {
   const trimmed = projectId.trim()
   if (trimmed) {
@@ -87,7 +87,7 @@ const HEADER_OVERRIDE_BLOCKED_NAMES = new Set([
   'chatgpt-account-id',
   'x-claude-code-session-id',
   'x-client-request-id',
-  'x-grok-conv-id'
+  'x-grok-conv-id',
 ])
 
 /** RFC 7230 token：合法的 HTTP header 名称字符集 */
@@ -119,7 +119,7 @@ function utf8ByteLength(value: string): number {
  * 值含控制字符或超长 → invalidValue；条目过多 → tooManyEntries。
  */
 export function validateHeaderOverrideRows(
-  rows: HeaderOverrideRow[]
+  rows: HeaderOverrideRow[],
 ): 'invalidName' | 'blockedName' | 'duplicateName' | 'invalidValue' | 'tooManyEntries' | null {
   const seen = new Set<string>()
   for (const row of rows) {
@@ -249,7 +249,7 @@ export const GROK_BASE_URL_PRESETS: GrokBaseUrlPreset[] = [
   { labelKey: 'official', url: 'https://api.x.ai/v1' },
   { label: 'us-east-1', url: 'https://us-east-1.api.x.ai/v1' },
   { label: 'us-west-2', url: 'https://us-west-2.api.x.ai/v1' },
-  { label: 'eu-west-1', url: 'https://eu-west-1.api.x.ai/v1' }
+  { label: 'eu-west-1', url: 'https://eu-west-1.api.x.ai/v1' },
 ]
 
 // ========== 国产供应商（Kimi / Zhipu / DeepSeek）base_url 预设 ==========
@@ -280,36 +280,103 @@ export interface CnBaseUrlPreset {
 /** 各供应商按提供商类型 × API 协议分档的快捷端点（点击快速填充，输入框仍可自由填写）。 */
 export const CN_BASE_URL_PRESETS: Record<'kimi' | 'zhipu' | 'deepseek', CnBaseUrlPreset[]> = {
   kimi: [
-    { mode: 'payg', protocol: 'chat_completions', label: 'Moonshot', url: 'https://api.moonshot.cn/v1' },
-    { mode: 'payg', protocol: 'anthropic', label: 'Moonshot Anthropic', url: 'https://api.moonshot.cn/anthropic' },
-    { mode: 'payg', protocol: 'responses', label: 'Moonshot Responses', url: 'https://api.moonshot.cn/v1' },
-    { mode: 'coding', protocol: 'chat_completions', label: 'Kimi For Coding', url: 'https://api.kimi.com/coding/v1' },
-    { mode: 'coding', protocol: 'anthropic', label: 'Kimi Coding Anthropic', url: 'https://api.kimi.com/coding' },
-    { mode: 'coding', protocol: 'responses', label: 'Kimi Coding Responses', url: 'https://api.kimi.com/coding/v1' }
+    {
+      mode: 'payg',
+      protocol: 'chat_completions',
+      label: 'Moonshot',
+      url: 'https://api.moonshot.cn/v1',
+    },
+    {
+      mode: 'payg',
+      protocol: 'anthropic',
+      label: 'Moonshot Anthropic',
+      url: 'https://api.moonshot.cn/anthropic',
+    },
+    {
+      mode: 'payg',
+      protocol: 'responses',
+      label: 'Moonshot Responses',
+      url: 'https://api.moonshot.cn/v1',
+    },
+    {
+      mode: 'coding',
+      protocol: 'chat_completions',
+      label: 'Kimi For Coding',
+      url: 'https://api.kimi.com/coding/v1',
+    },
+    {
+      mode: 'coding',
+      protocol: 'anthropic',
+      label: 'Kimi Coding Anthropic',
+      url: 'https://api.kimi.com/coding',
+    },
+    {
+      mode: 'coding',
+      protocol: 'responses',
+      label: 'Kimi Coding Responses',
+      url: 'https://api.kimi.com/coding/v1',
+    },
   ],
   zhipu: [
-    { mode: 'payg', protocol: 'chat_completions', label: 'GLM PaaS', url: 'https://open.bigmodel.cn/api/paas/v4' },
-    { mode: 'payg', protocol: 'anthropic', label: 'GLM Anthropic', url: 'https://open.bigmodel.cn/api/anthropic' },
-    { mode: 'coding', protocol: 'chat_completions', label: 'GLM Coding', url: 'https://open.bigmodel.cn/api/coding/paas/v4' },
-    { mode: 'coding', protocol: 'anthropic', label: 'GLM Coding Anthropic', url: 'https://open.bigmodel.cn/api/anthropic' }
+    {
+      mode: 'payg',
+      protocol: 'chat_completions',
+      label: 'GLM PaaS',
+      url: 'https://open.bigmodel.cn/api/paas/v4',
+    },
+    {
+      mode: 'payg',
+      protocol: 'anthropic',
+      label: 'GLM Anthropic',
+      url: 'https://open.bigmodel.cn/api/anthropic',
+    },
+    {
+      mode: 'coding',
+      protocol: 'chat_completions',
+      label: 'GLM Coding',
+      url: 'https://open.bigmodel.cn/api/coding/paas/v4',
+    },
+    {
+      mode: 'coding',
+      protocol: 'anthropic',
+      label: 'GLM Coding Anthropic',
+      url: 'https://open.bigmodel.cn/api/anthropic',
+    },
   ],
   deepseek: [
-    { mode: 'payg', protocol: 'chat_completions', label: 'DeepSeek', url: 'https://api.deepseek.com' },
-    { mode: 'payg', protocol: 'anthropic', label: 'DeepSeek Anthropic', url: 'https://api.deepseek.com/anthropic' },
-    { mode: 'payg', protocol: 'responses', label: 'DeepSeek Responses', url: 'https://api.deepseek.com' }
-  ]
+    {
+      mode: 'payg',
+      protocol: 'chat_completions',
+      label: 'DeepSeek',
+      url: 'https://api.deepseek.com',
+    },
+    {
+      mode: 'payg',
+      protocol: 'anthropic',
+      label: 'DeepSeek Anthropic',
+      url: 'https://api.deepseek.com/anthropic',
+    },
+    {
+      mode: 'payg',
+      protocol: 'responses',
+      label: 'DeepSeek Responses',
+      url: 'https://api.deepseek.com',
+    },
+  ],
 }
 
 /** 返回指定供应商 + 提供商类型 + API 协议的默认 base url。 */
 export function defaultCNBaseUrl(
   platform: string,
   mode: CnProviderMode,
-  protocol: CnApiProtocol = 'chat_completions'
+  protocol: CnApiProtocol = 'chat_completions',
 ): string {
   if (protocol === 'anthropic') {
     switch (platform) {
       case 'kimi':
-        return mode === 'coding' ? 'https://api.kimi.com/coding' : 'https://api.moonshot.cn/anthropic'
+        return mode === 'coding'
+          ? 'https://api.kimi.com/coding'
+          : 'https://api.moonshot.cn/anthropic'
       case 'zhipu':
         return 'https://open.bigmodel.cn/api/anthropic'
       case 'deepseek':
@@ -336,12 +403,14 @@ export function defaultCNBaseUrl(
 /** 返回自适应模式下需要配置的原生协议及其默认端点。 */
 export function defaultCNAdaptiveBaseUrls(
   platform: 'kimi' | 'zhipu' | 'deepseek',
-  mode: CnProviderMode
+  mode: CnProviderMode,
 ): Record<CnNativeApiProtocol, string> {
   return {
     chat_completions: defaultCNBaseUrl(platform, mode, 'chat_completions'),
     anthropic: defaultCNBaseUrl(platform, mode, 'anthropic'),
-    responses: cnSupportsNativeResponses(platform) ? defaultCNBaseUrl(platform, mode, 'responses') : ''
+    responses: cnSupportsNativeResponses(platform)
+      ? defaultCNBaseUrl(platform, mode, 'responses')
+      : '',
   }
 }
 
@@ -353,7 +422,7 @@ export function applyHeaderOverride(
   credentials: Record<string, unknown>,
   enabled: boolean,
   rows: HeaderOverrideRow[],
-  mode: 'create' | 'edit'
+  mode: 'create' | 'edit',
 ): void {
   if (enabled) {
     credentials[HEADER_OVERRIDE_ENABLED_CREDENTIAL_KEY] = true
@@ -414,7 +483,7 @@ export function buildPlanTypeOptions(current: string, clearLabel: string): PlanT
   const presets: PlanTypeOption[] = [
     { value: 'plus', label: 'Plus' },
     { value: 'pro', label: 'Pro' },
-    { value: 'free', label: 'Free' }
+    { value: 'free', label: 'Free' },
   ]
   const opts: PlanTypeOption[] = [{ value: '', label: clearLabel }]
   for (const p of presets) {
@@ -425,7 +494,7 @@ export function buildPlanTypeOptions(current: string, clearLabel: string): PlanT
       opts.push(p)
     }
   }
-  if (cur && !opts.some(o => o.value.toLowerCase() === cur.toLowerCase())) {
+  if (cur && !opts.some((o) => o.value.toLowerCase() === cur.toLowerCase())) {
     opts.push({ value: cur, label: planTypeDisplayLabel(cur) })
   }
   return opts
@@ -437,7 +506,7 @@ export function buildPlanTypeOptions(current: string, clearLabel: string): PlanT
  */
 export function applyPlanType(
   credentials: Record<string, unknown>,
-  planType: string
+  planType: string,
 ): Record<string, unknown> {
   const pt = (planType || '').trim()
   if (pt) {

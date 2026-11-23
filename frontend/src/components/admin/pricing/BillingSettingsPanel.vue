@@ -6,7 +6,10 @@
       :aria-labelledby="`billing-section-${section.id}`"
       class="space-y-4 py-5 first:pt-0 last:pb-0"
     >
-      <h3 :id="`billing-section-${section.id}`" class="text-sm font-semibold text-gray-900 dark:text-white">
+      <h3
+        :id="`billing-section-${section.id}`"
+        class="text-sm font-semibold text-gray-900 dark:text-white"
+      >
         {{ t(`admin.pricing.billingSettings.platforms.${section.id}`) }}
       </h3>
       <div v-for="key in section.toggles" :key="key" class="flex items-start justify-between gap-4">
@@ -14,7 +17,10 @@
           <label :for="`pricing-${key}`" class="text-sm text-gray-900 dark:text-gray-100">
             {{ t(`admin.pricing.billingSettings.${key}`) }}
           </label>
-          <p :id="`pricing-${key}-hint`" class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+          <p
+            :id="`pricing-${key}-hint`"
+            class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400"
+          >
             {{ t(`admin.pricing.billingSettings.hints.${key}`) }}
           </p>
         </div>
@@ -27,22 +33,55 @@
         />
       </div>
       <div v-if="section.id === 'general' && settings.image_rate_independent">
-        <label for="pricing-image_rate_multiplier" class="input-label">{{ t('admin.pricing.billingSettings.image_rate_multiplier') }}</label>
-        <input id="pricing-image_rate_multiplier" v-model.number="settings.image_rate_multiplier" type="number" min="0" step="any" required class="input" />
+        <label for="pricing-image_rate_multiplier" class="input-label">{{
+          t('admin.pricing.billingSettings.image_rate_multiplier')
+        }}</label>
+        <input
+          id="pricing-image_rate_multiplier"
+          v-model.number="settings.image_rate_multiplier"
+          type="number"
+          min="0"
+          step="any"
+          required
+          class="input"
+        />
       </div>
-      <div v-if="section.id === 'general' && settings.peak_rate_enabled" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div
+        v-if="section.id === 'general' && settings.peak_rate_enabled"
+        class="grid grid-cols-1 gap-4 sm:grid-cols-3"
+      >
         <div v-for="key in times" :key="key">
-          <label :for="`pricing-${key}`" class="input-label">{{ t(`admin.pricing.billingSettings.${key}`) }}</label>
-          <input :id="`pricing-${key}`" v-model="settings[key]" type="time" class="input" required />
+          <label :for="`pricing-${key}`" class="input-label">{{
+            t(`admin.pricing.billingSettings.${key}`)
+          }}</label>
+          <input
+            :id="`pricing-${key}`"
+            v-model="settings[key]"
+            type="time"
+            class="input"
+            required
+          />
         </div>
         <div>
-          <label for="pricing-peak_rate_multiplier" class="input-label">{{ t('admin.pricing.billingSettings.peak_rate_multiplier') }}</label>
-          <input id="pricing-peak_rate_multiplier" v-model.number="settings.peak_rate_multiplier" type="number" min="0" step="any" required class="input" />
+          <label for="pricing-peak_rate_multiplier" class="input-label">{{
+            t('admin.pricing.billingSettings.peak_rate_multiplier')
+          }}</label>
+          <input
+            id="pricing-peak_rate_multiplier"
+            v-model.number="settings.peak_rate_multiplier"
+            type="number"
+            min="0"
+            step="any"
+            required
+            class="input"
+          />
         </div>
       </div>
       <div v-if="section.prices.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div v-for="key in section.prices" :key="key">
-          <label :for="`pricing-${key}`" class="input-label">{{ t(`admin.pricing.billingSettings.${key}`) }}</label>
+          <label :for="`pricing-${key}`" class="input-label">{{
+            t(`admin.pricing.billingSettings.${key}`)
+          }}</label>
           <input
             :id="`pricing-${key}`"
             v-model.number="settings[key]"
@@ -52,9 +91,14 @@
             :required="key.startsWith('batch_')"
             :aria-describedby="`pricing-${key}-hint`"
             class="input"
-            :placeholder="key.startsWith('batch_') ? undefined : t('admin.pricing.billingSettings.defaultPrice')"
+            :placeholder="
+              key.startsWith('batch_') ? undefined : t('admin.pricing.billingSettings.defaultPrice')
+            "
           />
-          <p :id="`pricing-${key}-hint`" class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+          <p
+            :id="`pricing-${key}-hint`"
+            class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400"
+          >
             {{ t(`admin.pricing.billingSettings.hints.${key}`) }}
           </p>
         </div>

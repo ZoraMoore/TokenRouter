@@ -13,10 +13,14 @@ describe('available groups', () => {
 
   it('默认保留模型目录，筛选查询可以跳过模型解析', async () => {
     const groups = await getAvailable('personal', 7)
-    expect(get).toHaveBeenLastCalledWith('/groups/available', { params: { scope: 'personal', subscription_id: 7 } })
+    expect(get).toHaveBeenLastCalledWith('/groups/available', {
+      params: { scope: 'personal', subscription_id: 7 },
+    })
     expect(groups[0]).toMatchObject({ name: 'Display', canonical_name: 'internal' })
 
     await getAvailable('personal', undefined, false)
-    expect(get).toHaveBeenLastCalledWith('/groups/available', { params: { scope: 'personal', include_models: false } })
+    expect(get).toHaveBeenLastCalledWith('/groups/available', {
+      params: { scope: 'personal', include_models: false },
+    })
   })
 })

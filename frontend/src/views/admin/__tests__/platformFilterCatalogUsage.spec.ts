@@ -8,7 +8,10 @@ function readSource(path: string): string {
 
 describe('admin platform filters', () => {
   it('does not constrain groups or subscriptions to a platform', () => {
-    for (const path of ['src/views/admin/GroupsView.vue', 'src/views/admin/SubscriptionsView.vue']) {
+    for (const path of [
+      'src/views/admin/GroupsView.vue',
+      'src/views/admin/SubscriptionsView.vue',
+    ]) {
       const source = readSource(path)
       expect(source).not.toContain('filters.platform')
     }
@@ -17,7 +20,7 @@ describe('admin platform filters', () => {
   it('uses the concrete catalog for provider and error filters', () => {
     for (const path of [
       'src/components/admin/provider/ProviderTableFilters.vue',
-      'src/components/admin/ErrorPassthroughRulesModal.vue'
+      'src/components/admin/ErrorPassthroughRulesModal.vue',
     ]) {
       const source = readSource(path)
       expect(source).toContain('CONCRETE_PLATFORM_OPTIONS')

@@ -1,5 +1,7 @@
 <template>
-  <div class="ba-theme-shell relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+  <div
+    class="ba-theme-shell relative flex min-h-screen items-center justify-center overflow-hidden p-4"
+  >
     <!-- Background -->
     <div class="ba-theme-backdrop pointer-events-none fixed inset-0"></div>
     <AuthBackground />
@@ -58,12 +60,17 @@ import { sanitizeUrl } from '@/utils/url'
 const appStore = useAppStore()
 
 const siteName = computed(() => appStore.siteName || 'TokenRouter')
-const siteLogo = computed(() => sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
-const siteSubtitle = computed(() => appStore.cachedPublicSettings?.site_text_overrides?.includes('site_subtitle') ? appStore.cachedPublicSettings.site_subtitle || '' : t('home.heroDescription'))
+const siteLogo = computed(() =>
+  sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }),
+)
+const siteSubtitle = computed(() =>
+  appStore.cachedPublicSettings?.site_text_overrides?.includes('site_subtitle')
+    ? appStore.cachedPublicSettings.site_subtitle || ''
+    : t('home.heroDescription'),
+)
 const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 
 const currentYear = computed(() => new Date().getFullYear())
-
 
 onMounted(() => {
   appStore.fetchPublicSettings()

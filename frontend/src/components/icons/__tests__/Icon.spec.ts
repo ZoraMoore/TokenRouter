@@ -97,14 +97,14 @@ const existingNames: IconName[] = [
   'calculator',
   'fire',
   'badge',
-  'brain'
+  'brain',
 ]
 
 describe('统一图标入口', () => {
   it('装饰图标渲染静态图形，等待交互再创建动画控制器', () => {
     vi.mocked(useAnimationControls).mockClear()
     const wrappers = (Object.keys(icons) as IconName[]).map((name) =>
-      mount(Icon, { props: { name } })
+      mount(Icon, { props: { name } }),
     )
 
     wrappers.forEach((wrapper) => wrapper.unmount())
@@ -118,14 +118,14 @@ describe('统一图标入口', () => {
       expect(wrapper.element.tagName.toLowerCase(), name).toBe('svg')
       expect(wrapper.findAll('svg'), name).toHaveLength(1)
       expect(
-        wrapper
-          .find('path, circle, rect, line, polyline, polygon, ellipse')
-          .exists(),
-        name
+        wrapper.find('path, circle, rect, line, polyline, polygon, ellipse').exists(),
+        name,
       ).toBe(true)
       expect(wrapper.html(), name).not.toContain('NaN')
       // 动画库会给 SVG 子节点注册焦点事件，所有图形都必须显式退出 Tab 顺序。
-      for (const node of wrapper.findAll('g, path, circle, rect, line, polyline, polygon, ellipse')) {
+      for (const node of wrapper.findAll(
+        'g, path, circle, rect, line, polyline, polygon, ellipse',
+      )) {
         expect(node.attributes('tabindex'), name).toBe('-1')
         expect(node.attributes('focusable'), name).toBe('false')
       }
@@ -141,12 +141,10 @@ describe('统一图标入口', () => {
         class: 'text-red-500 rotate-180',
         style: 'opacity: 0.5',
         'aria-label': '设置',
-        onClick: click
-      }
+        onClick: click,
+      },
     })
-    expect(wrapper.classes()).toEqual(
-      expect.arrayContaining(['h-4', 'w-4', 'rotate-180'])
-    )
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['h-4', 'w-4', 'rotate-180']))
     expect(wrapper.attributes('stroke-width')).toBe('1.5')
     expect(wrapper.attributes('aria-hidden')).toBeUndefined()
     expect(wrapper.attributes('role')).toBe('img')
@@ -156,23 +154,19 @@ describe('统一图标入口', () => {
     wrapper.unmount()
   })
 
-  it.each(['brain', 'document'] as const)(
-    '内部图形也继承自定义描边：%s',
-    (name) => {
-      const wrapper = mount(Icon, { props: { name, strokeWidth: 1.5 } })
-      for (const node of wrapper.element.querySelectorAll<SVGElement>('*')) {
-        const stroke =
-          node.getAttribute('stroke-width') || node.style.strokeWidth
-        if (stroke) expect(Number(stroke)).toBe(1.5)
-      }
-      wrapper.unmount()
+  it.each(['brain', 'document'] as const)('内部图形也继承自定义描边：%s', (name) => {
+    const wrapper = mount(Icon, { props: { name, strokeWidth: 1.5 } })
+    for (const node of wrapper.element.querySelectorAll<SVGElement>('*')) {
+      const stroke = node.getAttribute('stroke-width') || node.style.strokeWidth
+      if (stroke) expect(Number(stroke)).toBe(1.5)
     }
-  )
+    wrapper.unmount()
+  })
 
   it('默认装饰图标不参与键盘焦点，调用点尺寸不会与默认类冲突', () => {
     const wrapper = mount(Icon, {
       props: { name: 'key' },
-      attrs: { class: 'h-12 w-12' }
+      attrs: { class: 'h-12 w-12' },
     })
     expect(wrapper.attributes('aria-hidden')).toBe('true')
     expect(wrapper.attributes('focusable')).toBe('false')
@@ -186,7 +180,7 @@ describe('统一图标入口', () => {
   it('切换业务状态只替换内部图形，保持根节点和外层旋转', async () => {
     const wrapper = mount(Icon, {
       props: { name: 'copy' },
-      attrs: { class: 'rotate-180' }
+      attrs: { class: 'rotate-180' },
     })
     const svg = wrapper.element
     await wrapper.setProps({ name: 'check', animateOnHover: false })

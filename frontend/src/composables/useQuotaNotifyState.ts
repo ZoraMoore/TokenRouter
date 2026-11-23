@@ -55,7 +55,8 @@ export function useQuotaNotifyState() {
     for (const d of QUOTA_NOTIFY_DIMS) {
       state[d].enabled = (extra?.[`quota_notify_${d}_enabled`] as boolean) ?? null
       state[d].threshold = (extra?.[`quota_notify_${d}_threshold`] as number) ?? null
-      state[d].thresholdType = (extra?.[`quota_notify_${d}_threshold_type`] as QuotaThresholdType) ?? null
+      state[d].thresholdType =
+        (extra?.[`quota_notify_${d}_threshold_type`] as QuotaThresholdType) ?? null
     }
   }
 
@@ -84,7 +85,7 @@ export function useQuotaNotifyState() {
     field: keyof QuotaNotifyDimState,
     value: QuotaNotifyDimState[keyof QuotaNotifyDimState],
   ) {
-    (state[dim] as Record<keyof QuotaNotifyDimState, unknown>)[field] = value
+    ;(state[dim] as Record<keyof QuotaNotifyDimState, unknown>)[field] = value
   }
 
   function reset() {

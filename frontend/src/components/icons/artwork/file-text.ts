@@ -18,25 +18,25 @@ const icon: IconDefinition = {
             scale: 1.05,
             transition: {
               duration: 0.3,
-              ease: 'easeOut'
-            }
-          }
-        }
+              ease: 'easeOut',
+            },
+          },
+        },
       },
       () => [
         node(
           'path',
           {
-            d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z'
+            d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z',
           },
-          []
+          [],
         ),
         node(
           'path',
           {
-            d: 'M14 2v4a2 2 0 0 0 2 2h4'
+            d: 'M14 2v4a2 2 0 0 0 2 2h4',
           },
-          []
+          [],
         ),
         node(
           'path',
@@ -47,7 +47,7 @@ const icon: IconDefinition = {
               normal: {
                 pathLength: 1,
                 x1: 8,
-                x2: 10
+                x2: 10,
               },
               animate: {
                 pathLength: [1, 0, 1],
@@ -55,13 +55,13 @@ const icon: IconDefinition = {
                 x2: [10, 10, 10],
                 transition: {
                   duration: 0.7,
-                  delay: 0.3
-                }
-              }
+                  delay: 0.3,
+                },
+              },
             },
-            initial: 'normal'
+            initial: 'normal',
           },
-          () => []
+          () => [],
         ),
         node(
           'path',
@@ -72,7 +72,7 @@ const icon: IconDefinition = {
               normal: {
                 pathLength: 1,
                 x1: 8,
-                x2: 16
+                x2: 16,
               },
               animate: {
                 pathLength: [1, 0, 1],
@@ -80,13 +80,13 @@ const icon: IconDefinition = {
                 x2: [16, 16, 16],
                 transition: {
                   duration: 0.7,
-                  delay: 0.5
-                }
-              }
+                  delay: 0.5,
+                },
+              },
             },
-            initial: 'normal'
+            initial: 'normal',
           },
-          () => []
+          () => [],
         ),
         node(
           'path',
@@ -97,7 +97,7 @@ const icon: IconDefinition = {
               normal: {
                 pathLength: 1,
                 x1: 8,
-                x2: 16
+                x2: 16,
               },
               animate: {
                 pathLength: [1, 0, 1],
@@ -105,16 +105,16 @@ const icon: IconDefinition = {
                 x2: [16, 16, 16],
                 transition: {
                   duration: 0.7,
-                  delay: 0.7
-                }
-              }
+                  delay: 0.7,
+                },
+              },
             },
-            initial: 'normal'
+            initial: 'normal',
           },
-          () => []
-        )
-      ]
-    )
+          () => [],
+        ),
+      ],
+    ),
 }
 
 export default icon

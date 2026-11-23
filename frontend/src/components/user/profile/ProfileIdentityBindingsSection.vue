@@ -1,9 +1,6 @@
 <template>
   <div :class="props.embedded ? 'space-y-4' : 'card overflow-hidden'">
-    <div
-      v-if="!props.embedded"
-      class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-    >
+    <div v-if="!props.embedded" class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
       <h2 class="text-lg font-medium text-gray-900 dark:text-white">
         {{ t('profile.authBindings.title') }}
       </h2>
@@ -16,23 +13,14 @@
         </p>
       </div>
 
-      <div
-        v-for="item in providerItems"
-        :key="item.provider"
-        :class="rowClass"
-      >
+      <div v-for="item in providerItems" :key="item.provider" :class="rowClass">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div class="flex min-w-0 flex-1 items-start gap-4">
             <div
               :class="providerIconClass(item.provider)"
               class="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-sm font-semibold"
             >
-              <Icon
-                v-if="item.provider === 'email'"
-                name="mail"
-                size="sm"
-                class="text-current"
-              />
+              <Icon v-if="item.provider === 'email'" name="mail" size="sm" class="text-current" />
               <span v-else>{{ providerInitial(item.provider) }}</span>
             </div>
 
@@ -132,11 +120,7 @@
                   :disabled="isBindingEmail"
                   @click="bindEmail"
                 >
-                  {{
-                    isBindingEmail
-                      ? t('common.loading')
-                      : emailSubmitActionLabel
-                  }}
+                  {{ isBindingEmail ? t('common.loading') : emailSubmitActionLabel }}
                 </button>
               </div>
             </div>
@@ -231,7 +215,7 @@ const props = withDefaults(
     wechatMpEnabled: undefined,
     embedded: false,
     compact: false,
-  }
+  },
 )
 
 const { t } = useI18n()
@@ -261,7 +245,7 @@ watch(
       emailBindingForm.email = user.email
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
@@ -271,7 +255,7 @@ watch(
       isEmailFormExpanded.value = true
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const currentUser = computed(() => localUser.value ?? props.user)
@@ -281,26 +265,26 @@ const rowClass = computed(() =>
     ? compact.value
       ? 'rounded-surface border border-gray-100 bg-white p-4 shadow-sm dark:border-dark-700 dark:bg-dark-900/40'
       : 'rounded-surface border border-gray-100 bg-gray-50/70 p-4 dark:border-dark-700 dark:bg-dark-900/30'
-    : 'px-6 py-5'
+    : 'px-6 py-5',
 )
 const emailBound = computed(() => getBindingStatus('email'))
 // 公开设置缺失时关闭换绑入口。
 const userEmailChangeEnabled = computed(
-  () => appStore.cachedPublicSettings?.user_email_change_enabled === true
+  () => appStore.cachedPublicSettings?.user_email_change_enabled === true,
 )
 const canManageEmail = computed(() => !emailBound.value || userEmailChangeEnabled.value)
 const showEmailForm = computed(
-  () => canManageEmail.value && (!compact.value || isEmailFormExpanded.value)
+  () => canManageEmail.value && (!compact.value || isEmailFormExpanded.value),
 )
 const emailPasswordPlaceholder = computed(() =>
   emailBound.value
     ? t('profile.authBindings.replaceEmailPasswordPlaceholder')
-    : t('profile.authBindings.passwordPlaceholder')
+    : t('profile.authBindings.passwordPlaceholder'),
 )
 const emailSubmitActionLabel = computed(() =>
   emailBound.value
     ? t('profile.authBindings.confirmEmailReplaceAction')
-    : t('profile.authBindings.confirmEmailBindAction')
+    : t('profile.authBindings.confirmEmailBindAction'),
 )
 const legacyBindingNoteKeys: Record<string, string> = {
   'You can unbind this sign-in method.': 'profile.authBindings.notes.canUnbind',
@@ -309,11 +293,13 @@ const legacyBindingNoteKeys: Record<string, string> = {
 }
 
 function resolveLegacyCompatibleWeChatSettings(
-  settings: WeChatOAuthPublicSettings | null | undefined
-): (WeChatOAuthPublicSettings & {
-  wechat_oauth_open_enabled: boolean
-  wechat_oauth_mp_enabled: boolean
-}) | null {
+  settings: WeChatOAuthPublicSettings | null | undefined,
+):
+  | (WeChatOAuthPublicSettings & {
+      wechat_oauth_open_enabled: boolean
+      wechat_oauth_mp_enabled: boolean
+    })
+  | null {
   if (!settings) {
     return null
   }
@@ -346,9 +332,13 @@ const wechatOAuthSettings = computed<WeChatOAuthPublicSettings | null>(() => {
   })
 })
 
-const resolvedWeChatBinding = computed(() => resolveWeChatOAuthStartStrict(wechatOAuthSettings.value))
+const resolvedWeChatBinding = computed(() =>
+  resolveWeChatOAuthStartStrict(wechatOAuthSettings.value),
+)
 
-function normalizeBindingStatus(binding: boolean | UserAuthBindingStatus | undefined): boolean | null {
+function normalizeBindingStatus(
+  binding: boolean | UserAuthBindingStatus | undefined,
+): boolean | null {
   if (typeof binding === 'boolean') {
     return binding
   }
@@ -365,7 +355,10 @@ function getBindingStatus(provider: UserAuthProvider): boolean {
   return getBindingStatusForUser(currentUser.value, provider)
 }
 
-function getBindingStatusForUser(user: User | null | undefined, provider: UserAuthProvider): boolean {
+function getBindingStatusForUser(
+  user: User | null | undefined,
+  provider: UserAuthProvider,
+): boolean {
   if (provider === 'email') {
     if (typeof user?.email_bound === 'boolean') {
       return user.email_bound
@@ -386,7 +379,8 @@ function getBindingStatusForUser(user: User | null | undefined, provider: UserAu
 }
 
 function getBindingDetails(provider: UserAuthProvider): UserAuthBindingStatus | null {
-  const binding = currentUser.value?.auth_bindings?.[provider] ?? currentUser.value?.identity_bindings?.[provider]
+  const binding =
+    currentUser.value?.auth_bindings?.[provider] ?? currentUser.value?.identity_bindings?.[provider]
   if (!binding || typeof binding === 'boolean') {
     return null
   }
@@ -523,7 +517,8 @@ function bindingNote(details: UserAuthBindingStatus | null): string {
     return ''
   }
 
-  const noteKey = details.note_key?.trim() || legacyBindingNoteKeys[details.note?.trim() || ''] || ''
+  const noteKey =
+    details.note_key?.trim() || legacyBindingNoteKeys[details.note?.trim() || ''] || ''
   if (noteKey) {
     const translated = t(noteKey)
     if (translated !== noteKey) {
@@ -536,7 +531,7 @@ function bindingNote(details: UserAuthBindingStatus | null): string {
 
 function hasBindingDetails(
   provider: UserAuthProvider,
-  details: UserAuthBindingStatus | null
+  details: UserAuthBindingStatus | null,
 ): boolean {
   if (!details) {
     return false
@@ -650,7 +645,7 @@ async function bindEmail(): Promise<void> {
     appStore.showSuccess(
       replacingBoundEmail
         ? t('profile.authBindings.replaceSuccess')
-        : t('profile.authBindings.bindSuccess')
+        : t('profile.authBindings.bindSuccess'),
     )
   } catch (error) {
     appStore.showError((error as { message?: string }).message || t('common.tryAgain'))

@@ -12,6 +12,9 @@ export type PelicanFrequency = keyof typeof pelicanFrequencies | 'custom'
 
 export function frequencyForCron(expression: string): PelicanFrequency {
   const normalized = expression.trim().replace(/\s+/g, ' ')
-  return (Object.keys(pelicanFrequencies) as Array<keyof typeof pelicanFrequencies>)
-    .find(key => pelicanFrequencies[key] === normalized) ?? 'custom'
+  return (
+    (Object.keys(pelicanFrequencies) as Array<keyof typeof pelicanFrequencies>).find(
+      (key) => pelicanFrequencies[key] === normalized,
+    ) ?? 'custom'
+  )
 }

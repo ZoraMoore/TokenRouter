@@ -1,5 +1,9 @@
 // readStorageWithLegacyKey 只在新键缺失时继承旧值，存储受限时仍可返回读到的数据。
-export function readStorageWithLegacyKey(storage: Storage | null, key: string, legacyKey: string): string | null {
+export function readStorageWithLegacyKey(
+  storage: Storage | null,
+  key: string,
+  legacyKey: string,
+): string | null {
   if (!storage) return null
   try {
     const current = storage.getItem(key)

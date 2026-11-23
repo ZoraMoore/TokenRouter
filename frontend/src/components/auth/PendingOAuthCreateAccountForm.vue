@@ -49,7 +49,13 @@
         :data-testid="`${testIdPrefix}-create-account-send-code`"
         type="button"
         class="btn btn-secondary shrink-0"
-        :disabled="isSubmitting || isSendingCode || countdown > 0 || !email.trim() || (turnstileEnabled && !turnstileToken)"
+        :disabled="
+          isSubmitting ||
+          isSendingCode ||
+          countdown > 0 ||
+          !email.trim() ||
+          (turnstileEnabled && !turnstileToken)
+        "
         @click="handleSendCode"
       >
         {{
@@ -61,7 +67,10 @@
         }}
       </button>
     </div>
-    <p v-if="emailVerifyEnabled && sendCodeSuccess" class="text-sm text-green-600 dark:text-green-400">
+    <p
+      v-if="emailVerifyEnabled && sendCodeSuccess"
+      class="text-sm text-green-600 dark:text-green-400"
+    >
       {{ t('auth.codeSentSuccess') }}
     </p>
     <p v-else-if="emailVerifyEnabled" class="text-xs text-gray-500 dark:text-dark-400">
@@ -80,7 +89,13 @@
       :data-testid="`${testIdPrefix}-create-account-submit`"
       type="button"
       class="btn btn-primary w-full"
-      :disabled="isSubmitting || !email.trim() || password.length < 6 || (invitationCodeEnabled && !invitationCode.trim()) || (turnstileEnabled && !turnstileToken)"
+      :disabled="
+        isSubmitting ||
+        !email.trim() ||
+        password.length < 6 ||
+        (invitationCodeEnabled && !invitationCode.trim()) ||
+        (turnstileEnabled && !turnstileToken)
+      "
       @click="handleSubmit"
     >
       {{ isSubmitting ? t('common.processing') : t('auth.createAccount') }}
@@ -154,30 +169,28 @@ const aliyunCaptchaReady = computed(
   () =>
     aliyunCaptchaEnabled.value &&
     Boolean(aliyunCaptchaSceneId.value) &&
-    Boolean(aliyunCaptchaPrefix.value)
+    Boolean(aliyunCaptchaPrefix.value),
 )
 // 动作触发式验证码（腾讯/阿里云）：发送验证码、提交时弹窗验证
 const actionCaptchaEnabled = computed(
   () =>
-    (tencentCaptchaEnabled.value && Boolean(tencentCaptchaAppId.value)) ||
-    aliyunCaptchaReady.value
+    (tencentCaptchaEnabled.value && Boolean(tencentCaptchaAppId.value)) || aliyunCaptchaReady.value,
 )
 const captchaEnabled = computed(
-  () =>
-    (turnstileEnabled.value && Boolean(turnstileSiteKey.value)) || actionCaptchaEnabled.value
+  () => (turnstileEnabled.value && Boolean(turnstileSiteKey.value)) || actionCaptchaEnabled.value,
 )
 
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 
 watch(
   () => props.initialEmail,
-  value => {
+  (value) => {
     email.value = value || ''
   },
-  { immediate: true }
+  { immediate: true },
 )
 
-watch(sendCodeError, value => {
+watch(sendCodeError, (value) => {
   if (value) {
     appStore.showError(value)
   }
@@ -185,14 +198,14 @@ watch(sendCodeError, value => {
 
 watch(
   () => props.errorMessage,
-  value => {
+  (value) => {
     if (value) {
       appStore.showError(value)
       if (captchaEnabled.value) {
         resetTurnstile()
       }
     }
-  }
+  },
 )
 
 function clearCountdown() {
@@ -222,7 +235,10 @@ function startCountdown(seconds: number) {
 }
 
 function getRequestErrorMessage(error: unknown, fallback: string): string {
-  const err = error as { message?: string; response?: { data?: { detail?: string; message?: string } } }
+  const err = error as {
+    message?: string
+    response?: { data?: { detail?: string; message?: string } }
+  }
   return err.response?.data?.detail || err.response?.data?.message || err.message || fallback
 }
 
@@ -286,7 +302,9 @@ async function handleSendCode() {
       turnstile_token:
         turnstileEnabled.value || aliyunCaptchaEnabled.value ? turnstileToken.value : undefined,
       tencent_captcha_ticket: tencentCaptchaEnabled.value ? turnstileToken.value : undefined,
-      tencent_captcha_randstr: tencentCaptchaEnabled.value ? tencentCaptchaRandstr.value : undefined
+      tencent_captcha_randstr: tencentCaptchaEnabled.value
+        ? tencentCaptchaRandstr.value
+        : undefined,
     })
     sendCodeSuccess.value = true
     startCountdown(response.countdown)
@@ -327,10 +345,10 @@ async function handleSubmit() {
     ...(tencentCaptchaEnabled.value && turnstileToken.value
       ? {
           tencentCaptchaTicket: turnstileToken.value,
-          tencentCaptchaRandstr: tencentCaptchaRandstr.value
+          tencentCaptchaRandstr: tencentCaptchaRandstr.value,
         }
       : {}),
-    invitationCode: invitationCode.value.trim() || undefined
+    invitationCode: invitationCode.value.trim() || undefined,
   })
 
   if (actionCaptchaEnabled.value) {
@@ -376,5 +394,4 @@ onUnmounted(() => {
 })
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

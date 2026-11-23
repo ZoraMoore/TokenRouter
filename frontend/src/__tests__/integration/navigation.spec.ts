@@ -7,7 +7,10 @@ import { createRouter, createWebHistory, type Router } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
-import { useNavigationLoadingState, _resetNavigationLoadingInstance } from '@/composables/useNavigationLoading'
+import {
+  useNavigationLoadingState,
+  _resetNavigationLoadingInstance,
+} from '@/composables/useNavigationLoading'
 import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { installNavigationLoading } from '@/router/navigationLoading'
 
@@ -16,21 +19,21 @@ const MockDashboard = defineComponent({
   name: 'MockDashboard',
   render() {
     return h('div', { class: 'dashboard' }, 'Dashboard')
-  }
+  },
 })
 
 const MockKeys = defineComponent({
   name: 'MockKeys',
   render() {
     return h('div', { class: 'keys' }, 'Keys')
-  }
+  },
 })
 
 const MockUsage = defineComponent({
   name: 'MockUsage',
   render() {
     return h('div', { class: 'usage' }, 'Usage')
-  }
+  },
 })
 
 // Mock stores
@@ -38,14 +41,14 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
     isAuthenticated: true,
     isAdmin: false,
-    checkAuth: vi.fn()
-  })
+    checkAuth: vi.fn(),
+  }),
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
-    siteName: 'Test Site'
-  })
+    siteName: 'Test Site',
+  }),
 }))
 
 // 创建测试路由
@@ -55,27 +58,27 @@ function createTestRouter(): Router {
     routes: [
       {
         path: '/',
-        redirect: '/dashboard'
+        redirect: '/dashboard',
       },
       {
         path: '/dashboard',
         name: 'Dashboard',
         component: MockDashboard,
-        meta: { requiresAuth: true, title: 'Dashboard' }
+        meta: { requiresAuth: true, title: 'Dashboard' },
       },
       {
         path: '/keys',
         name: 'Keys',
         component: MockKeys,
-        meta: { requiresAuth: true, title: 'Keys' }
+        meta: { requiresAuth: true, title: 'Keys' },
       },
       {
         path: '/usage',
         name: 'Usage',
         component: MockUsage,
-        meta: { requiresAuth: true, title: 'Usage' }
-      }
-    ]
+        meta: { requiresAuth: true, title: 'Usage' },
+      },
+    ],
   })
 }
 
@@ -84,7 +87,7 @@ const TestApp = defineComponent({
   name: 'TestApp',
   setup() {
     return () => h('div', { id: 'app' }, [h('router-view')])
-  }
+  },
 })
 
 describe('Navigation Integration Tests', () => {
@@ -129,8 +132,8 @@ describe('Navigation Integration Tests', () => {
       // 挂载应用
       const wrapper = mount(TestApp, {
         global: {
-          plugins: [router]
-        }
+          plugins: [router],
+        },
       })
 
       // 等待路由初始化
@@ -151,8 +154,8 @@ describe('Navigation Integration Tests', () => {
     it('导航到新页面应该正确渲染组件', async () => {
       const wrapper = mount(TestApp, {
         global: {
-          plugins: [router]
-        }
+          plugins: [router],
+        },
       })
 
       await router.isReady()
@@ -169,8 +172,8 @@ describe('Navigation Integration Tests', () => {
     it('连续快速导航应该正确处理路由状态', async () => {
       const wrapper = mount(TestApp, {
         global: {
-          plugins: [router]
-        }
+          plugins: [router],
+        },
       })
 
       await router.isReady()
@@ -203,8 +206,8 @@ describe('Navigation Integration Tests', () => {
 
       const wrapper = mount(TestApp, {
         global: {
-          plugins: [router]
-        }
+          plugins: [router],
+        },
       })
 
       await router.isReady()
@@ -222,8 +225,8 @@ describe('Navigation Integration Tests', () => {
 
       const wrapper = mount(TestApp, {
         global: {
-          plugins: [router]
-        }
+          plugins: [router],
+        },
       })
 
       await router.isReady()
@@ -251,8 +254,8 @@ describe('Navigation Integration Tests', () => {
 
       const wrapper = mount(TestApp, {
         global: {
-          plugins: [router]
-        }
+          plugins: [router],
+        },
       })
 
       await router.isReady()
@@ -281,23 +284,24 @@ describe('Navigation Integration Tests', () => {
           {
             path: '/dashboard',
             name: 'Dashboard',
-            component: MockDashboard
+            component: MockDashboard,
           },
           {
             path: '/error-page',
             name: 'ErrorPage',
             // 模拟加载失败的组件
-            component: () => Promise.reject(new Error('Failed to fetch dynamically imported module'))
-          }
-        ]
+            component: () =>
+              Promise.reject(new Error('Failed to fetch dynamically imported module')),
+          },
+        ],
       })
 
       errorRouter.onError(errorHandler)
 
       const wrapper = mount(TestApp, {
         global: {
-          plugins: [errorRouter]
-        }
+          plugins: [errorRouter],
+        },
       })
 
       await errorRouter.isReady()
@@ -328,7 +332,7 @@ describe('Navigation Integration Tests', () => {
           {
             path: '/dashboard',
             name: 'Dashboard',
-            component: MockDashboard
+            component: MockDashboard,
           },
           {
             path: '/chunk-error',
@@ -337,9 +341,9 @@ describe('Navigation Integration Tests', () => {
               const error = new Error('Loading chunk failed')
               error.name = 'ChunkLoadError'
               return Promise.reject(error)
-            }
-          }
-        ]
+            },
+          },
+        ],
       })
 
       errorRouter.onError((error) => {
@@ -348,8 +352,8 @@ describe('Navigation Integration Tests', () => {
 
       const wrapper = mount(TestApp, {
         global: {
-          plugins: [errorRouter]
-        }
+          plugins: [errorRouter],
+        },
       })
 
       await errorRouter.isReady()
@@ -379,7 +383,7 @@ describe('Navigation Integration Tests', () => {
         async setup() {
           await new Promise((resolve) => setTimeout(resolve, 50))
           return () => h('div', 'Delayed')
-        }
+        },
       })
 
       const delayRouter = createRouter({
@@ -388,14 +392,14 @@ describe('Navigation Integration Tests', () => {
           {
             path: '/dashboard',
             name: 'Dashboard',
-            component: MockDashboard
+            component: MockDashboard,
           },
           {
             path: '/delayed',
             name: 'Delayed',
-            component: DelayedComponent
-          }
-        ]
+            component: DelayedComponent,
+          },
+        ],
       })
 
       // 与生产路由使用同一生命周期绑定。
@@ -403,8 +407,8 @@ describe('Navigation Integration Tests', () => {
 
       const wrapper = mount(TestApp, {
         global: {
-          plugins: [delayRouter]
-        }
+          plugins: [delayRouter],
+        },
       })
 
       await delayRouter.isReady()
@@ -429,7 +433,7 @@ describe('Navigation Integration Tests', () => {
           {
             path: '/dashboard',
             name: 'Dashboard',
-            component: MockDashboard
+            component: MockDashboard,
           },
           {
             path: '/keys',
@@ -438,17 +442,17 @@ describe('Navigation Integration Tests', () => {
             beforeEnter: (_to, _from, next) => {
               // 模拟导航取消
               next(false)
-            }
-          }
-        ]
+            },
+          },
+        ],
       })
 
       installNavigationLoading(testRouter)
 
       const wrapper = mount(TestApp, {
         global: {
-          plugins: [testRouter]
-        }
+          plugins: [testRouter],
+        },
       })
 
       await testRouter.isReady()

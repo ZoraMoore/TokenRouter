@@ -3,8 +3,12 @@
     <!-- 与分组的“对话中的图片生成”保持同一布局：标题、作用范围、全宽下拉和当前选项说明。 -->
     <div class="space-y-2">
       <template v-if="!hideTitle">
-        <label :for="`${uid}-select`" class="input-label">{{ t('admin.protocols.imagePolicy') }}</label>
-        <p :id="`${uid}-scope`" class="input-hint">{{ t('admin.providers.openai.codexImageToolDesc') }}</p>
+        <label :for="`${uid}-select`" class="input-label">{{
+          t('admin.protocols.imagePolicy')
+        }}</label>
+        <p :id="`${uid}-scope`" class="input-hint">{{
+          t('admin.providers.openai.codexImageToolDesc')
+        }}</p>
       </template>
       <Select
         :id="`${uid}-select`"
@@ -28,14 +32,17 @@ import Select from '@/components/common/Select.vue'
 import SettingsSection from '@/components/common/settings/SettingsSection.vue'
 import type { CodexImageToolMode } from '@/utils/codexImageToolMode'
 
-withDefaults(defineProps<{
-  modelValue: CodexImageToolMode
-  testIdPrefix?: string
-  /** 批量编辑由外层的应用开关行展示标题和说明。 */
-  hideTitle?: boolean
-}>(), {
-  testIdPrefix: 'codex-image-tool',
-})
+withDefaults(
+  defineProps<{
+    modelValue: CodexImageToolMode
+    testIdPrefix?: string
+    /** 批量编辑由外层的应用开关行展示标题和说明。 */
+    hideTitle?: boolean
+  }>(),
+  {
+    testIdPrefix: 'codex-image-tool',
+  },
+)
 
 const emit = defineEmits<{
   (event: 'update:modelValue', value: CodexImageToolMode): void
@@ -48,7 +55,7 @@ const uid = useId()
 const sharedModes = ['enabled', 'disabled', 'block'] as const
 const options = computed(() => [
   { value: 'inherit', label: t('admin.providers.openai.codexImageToolInherit') },
-  ...sharedModes.map(mode => ({
+  ...sharedModes.map((mode) => ({
     value: mode,
     label: t(`admin.protocols.imagePolicyOptions.${mode}.label`),
   })),

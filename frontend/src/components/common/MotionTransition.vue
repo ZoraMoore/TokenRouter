@@ -1,5 +1,9 @@
 <template>
-  <Transition v-bind="$attrs" @before-enter="restoreEnteringElement" @before-leave="isolateLeavingElement">
+  <Transition
+    v-bind="$attrs"
+    @before-enter="restoreEnteringElement"
+    @before-leave="isolateLeavingElement"
+  >
     <slot />
   </Transition>
 </template>

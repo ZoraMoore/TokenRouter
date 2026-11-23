@@ -20,11 +20,12 @@ import {
 } from '@/api/admin/users'
 
 type Assert<T extends true> = T
-type IsExact<T, U> = (
-  (<G>() => G extends T ? 1 : 2) extends (<G>() => G extends U ? 1 : 2)
-    ? ((<G>() => G extends U ? 1 : 2) extends (<G>() => G extends T ? 1 : 2) ? true : false)
+type IsExact<T, U> =
+  (<G>() => G extends T ? 1 : 2) extends <G>() => G extends U ? 1 : 2
+    ? (<G>() => G extends U ? 1 : 2) extends <G>() => G extends T ? 1 : 2
+      ? true
+      : false
     : false
-)
 
 type ExpectedAdminBindAuthIdentityRequest = {
   provider_type: string

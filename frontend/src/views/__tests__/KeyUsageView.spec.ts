@@ -74,23 +74,23 @@ function createTestI18n() {
           querySuccess: 'Query successful',
           queryFailed: 'Query failed',
           queryFailedRetry: 'Query failed, please try again later',
-          noDailyUsage: 'No daily usage data'
+          noDailyUsage: 'No daily usage data',
         },
         home: {
           viewDocs: 'Docs',
           switchToLight: 'Light',
           switchToDark: 'Dark',
           footer: {
-            allRightsReserved: 'All rights reserved.'
-          }
+            allRightsReserved: 'All rights reserved.',
+          },
         },
         payment: {
           planCard: {
-            unlimited: 'Unlimited'
-          }
-        }
-      }
-    }
+            unlimited: 'Unlimited',
+          },
+        },
+      },
+    },
   })
 }
 
@@ -113,9 +113,9 @@ async function mountView() {
         LocaleSwitcher: { template: '<div />' },
         BalanceIcon: { template: '<span />' },
         Icon: { template: '<span />' },
-        'router-link': { template: '<a><slot /></a>' }
-      }
-    }
+        'router-link': { template: '<a><slot /></a>' },
+      },
+    },
   })
 }
 
@@ -142,14 +142,14 @@ describe('KeyUsageView', () => {
         removeListener: vi.fn(),
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn()
-      })
+        dispatchEvent: vi.fn(),
+      }),
     })
   })
 
   afterEach(async () => {
     vi.useRealTimers()
-    await new Promise(resolve => setTimeout(resolve, 60))
+    await new Promise((resolve) => setTimeout(resolve, 60))
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
   })
@@ -169,9 +169,9 @@ describe('KeyUsageView', () => {
           daily_limit_usd: 0,
           weekly_limit_usd: 0,
           monthly_limit_usd: 0,
-          expires_at: '2026-05-01T00:00:00Z'
-        }
-      })
+          expires_at: '2026-05-01T00:00:00Z',
+        },
+      }),
     })
 
     const wrapper = await mountView()
@@ -181,7 +181,9 @@ describe('KeyUsageView', () => {
 
     expect(mockFetch).toHaveBeenCalledTimes(1)
     expect(wrapper.text()).toContain('keyUsage.remainingQuota')
-    const unlimitedNode = wrapper.findAll('span').find((node) => node.text() === 'payment.planCard.unlimited')
+    const unlimitedNode = wrapper
+      .findAll('span')
+      .find((node) => node.text() === 'payment.planCard.unlimited')
     expect(unlimitedNode).toBeTruthy()
     expect(unlimitedNode?.classes()).toContain('text-emerald-500')
 
@@ -199,7 +201,7 @@ describe('KeyUsageView', () => {
           limit: 10,
           used: 1,
           remaining: 9,
-          unit: 'USD'
+          unit: 'USD',
         },
         usage: {
           today: {
@@ -209,7 +211,7 @@ describe('KeyUsageView', () => {
             cache_creation_tokens: 0,
             cache_read_tokens: 0,
             total_tokens: 30,
-            actual_cost: 0.01
+            actual_cost: 0.01,
           },
           total: {
             requests: 12,
@@ -218,10 +220,10 @@ describe('KeyUsageView', () => {
             cache_creation_tokens: 10,
             cache_read_tokens: 30,
             total_tokens: 340,
-            actual_cost: 0.12
+            actual_cost: 0.12,
           },
           rpm: 0,
-          tpm: 0
+          tpm: 0,
         },
         daily_usage: [
           {
@@ -233,10 +235,10 @@ describe('KeyUsageView', () => {
             cache_write_tokens: 10,
             total_tokens: 340,
             cost: 0.15,
-            actual_cost: 0.12
-          }
-        ]
-      })
+            actual_cost: 0.12,
+          },
+        ],
+      }),
     })
 
     const wrapper = await mountView()
@@ -248,8 +250,8 @@ describe('KeyUsageView', () => {
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining('/v1/usage?'),
       expect.objectContaining({
-        headers: expect.objectContaining({ Authorization: 'Bearer sk-test-key' })
-      })
+        headers: expect.objectContaining({ Authorization: 'Bearer sk-test-key' }),
+      }),
     )
     expect(String(mockFetch.mock.calls[0][0])).toContain('days=30')
 
@@ -274,7 +276,7 @@ describe('KeyUsageView', () => {
     vi.setSystemTime(new Date(2026, 6, 13, 0, 30))
     mockFetch.mockResolvedValue({
       ok: true,
-      json: async () => ({ mode: 'unrestricted', isValid: true, remaining: 0 })
+      json: async () => ({ mode: 'unrestricted', isValid: true, remaining: 0 }),
     })
 
     const wrapper = await mountView()

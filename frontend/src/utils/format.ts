@@ -46,7 +46,7 @@ export function formatNumber(num: number | null | undefined): string {
   // Note: Compact notation in 'zh' uses '万/亿', which is appropriate for Chinese
   const formatter = new Intl.NumberFormat(locale, {
     notation: absNum >= 10000 ? 'compact' : 'standard',
-    maximumFractionDigits: 1
+    maximumFractionDigits: 1,
   })
 
   return formatter.format(num)
@@ -86,9 +86,9 @@ export function formatDate(
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
-    hour12: false
+    hour12: false,
   },
-  localeOverride?: string
+  localeOverride?: string,
 ): string {
   if (!date) return ''
 
@@ -108,7 +108,7 @@ export function formatDateOnly(date: string | Date | null | undefined): string {
   return formatDate(date, {
     year: 'numeric',
     month: '2-digit',
-    day: '2-digit'
+    day: '2-digit',
   })
 }
 
@@ -122,7 +122,7 @@ export function formatDateOnly(date: string | Date | null | undefined): string {
 export function formatDateTime(
   date: string | Date | null | undefined,
   options?: Intl.DateTimeFormatOptions,
-  localeOverride?: string
+  localeOverride?: string,
 ): string {
   return formatDate(date, options, localeOverride)
 }
@@ -132,7 +132,7 @@ export function formatDateTime(
  */
 export function formatDateTimeToMinute(
   date: string | Date | null | undefined,
-  localeOverride?: string
+  localeOverride?: string,
 ): string {
   return formatDate(
     date,
@@ -142,9 +142,9 @@ export function formatDateTimeToMinute(
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
-      hour12: false
+      hour12: false,
     },
-    localeOverride
+    localeOverride,
   )
 }
 
@@ -191,9 +191,7 @@ export function parseDateTimeLocalInput(value: string): number | null {
   const hours = Number(match[4])
   const minutes = Number(match[5])
   const seconds = match[6] ? Number(match[6]) : 0
-  const milliseconds = match[7]
-    ? Number(match[7].slice(0, 3).padEnd(3, '0'))
-    : 0
+  const milliseconds = match[7] ? Number(match[7].slice(0, 3).padEnd(3, '0')) : 0
 
   if (
     !Number.isSafeInteger(year) ||
@@ -215,11 +213,7 @@ export function parseDateTimeLocalInput(value: string): number | null {
 
   // Date setters normalize calendar overflows (for example, February 30). Keep
   // the platform's existing DST disambiguation for otherwise valid local times.
-  if (
-    date.getFullYear() !== year ||
-    date.getMonth() !== month - 1 ||
-    date.getDate() !== day
-  ) {
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
     return null
   }
 
@@ -275,7 +269,11 @@ export function reasoningEffortValuesEqual(
   right: string | null | undefined,
 ): boolean {
   const normalize = (value: string | null | undefined) =>
-    (value ?? '').toString().trim().toLowerCase().replace(/[-_\s]/g, '')
+    (value ?? '')
+      .toString()
+      .trim()
+      .toLowerCase()
+      .replace(/[-_\s]/g, '')
   const a = normalize(left)
   const b = normalize(right)
   return a !== '' && a === b
@@ -306,7 +304,7 @@ export function formatTime(date: string | Date | null | undefined): string {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
-    hour12: false
+    hour12: false,
   })
 }
 
@@ -351,7 +349,7 @@ export function formatTokens(value: number | null | undefined): string {
  */
 export function formatCompactNumber(
   num: number | null | undefined,
-  options?: { allowBillions?: boolean }
+  options?: { allowBillions?: boolean },
 ): string {
   if (num === null || num === undefined) return '0'
 
@@ -403,7 +401,9 @@ export function formatCountdown(targetDate: string | Date | null | undefined): s
  * @param targetDate 目标日期字符串或 Date 对象
  * @returns 完整的倒计时字符串，如 "2h 41m to lift", "2小时41分钟后解除"
  */
-export function formatCountdownWithSuffix(targetDate: string | Date | null | undefined): string | null {
+export function formatCountdownWithSuffix(
+  targetDate: string | Date | null | undefined,
+): string | null {
   const countdown = formatCountdown(targetDate)
   if (!countdown) return null
   return i18n.global.t('common.time.countdown.withSuffix', { time: countdown })

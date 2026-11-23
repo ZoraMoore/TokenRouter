@@ -2,25 +2,19 @@
   <BaseDialog :show="show" :title="t('creative.cropper.title')" width="wide" @close="handleCancel">
     <div class="space-y-4">
       <!-- cropperjs v2 会把 cropper-canvas 注入该容器 -->
-      <div ref="containerRef" class="creative-cropper-container overflow-hidden rounded-control bg-black/5 dark:bg-dark-950"></div>
+      <div
+        ref="containerRef"
+        class="creative-cropper-container overflow-hidden rounded-control bg-black/5 dark:bg-dark-950"
+      ></div>
       <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('creative.cropper.hint') }}</p>
     </div>
 
     <template #footer>
       <div class="flex justify-end space-x-3">
-        <button
-          type="button"
-          class="btn btn-secondary"
-          @click="handleSkip"
-        >
+        <button type="button" class="btn btn-secondary" @click="handleSkip">
           {{ t('creative.cropper.skip') }}
         </button>
-        <button
-          type="button"
-          :disabled="processing"
-          class="btn btn-primary"
-          @click="handleConfirm"
-        >
+        <button type="button" :disabled="processing" class="btn btn-primary" @click="handleConfirm">
           {{ processing ? t('common.processing') : t('creative.cropper.confirm') }}
         </button>
       </div>

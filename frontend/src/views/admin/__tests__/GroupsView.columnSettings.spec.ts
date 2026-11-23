@@ -219,9 +219,7 @@ const openColumnSettings = async (wrapper: ReturnType<typeof mount>) => {
 }
 
 const clickColumnToggle = async (wrapper: ReturnType<typeof mount>, label: string) => {
-  const button = wrapper
-    .findAll('button')
-    .find((item) => item.text().includes(label))
+  const button = wrapper.findAll('button').find((item) => item.text().includes(label))
   expect(button, `column toggle ${label}`).toBeTruthy()
   await button!.trigger('click')
   await flushPromises()

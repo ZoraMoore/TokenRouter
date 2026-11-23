@@ -2,13 +2,18 @@
   <AppLayout fit-viewport="all">
     <div class="custom-page-layout">
       <div class="card flex-1 min-h-0 overflow-hidden">
-        <ContentSkeleton v-if="loading" variant="article" :rows="4" class="h-full overflow-hidden p-6" />
+        <ContentSkeleton
+          v-if="loading"
+          variant="article"
+          :rows="4"
+          class="h-full overflow-hidden p-6"
+        />
 
-        <div
-          v-else-if="!menuItem"
-          class="flex h-full items-center justify-center p-10 text-center"
-        >
-          <EmptyState :title="t('customPage.notFoundTitle')" :description="t('customPage.notFoundDesc')">
+        <div v-else-if="!menuItem" class="flex h-full items-center justify-center p-10 text-center">
+          <EmptyState
+            :title="t('customPage.notFoundTitle')"
+            :description="t('customPage.notFoundDesc')"
+          >
             <template #icon>
               <Icon name="link" class="empty-state-icon h-10 w-10" />
             </template>
@@ -20,7 +25,12 @@
             <aside v-show="tocVisible" class="toc-sidebar">
               <div class="toc-header">
                 <span class="toc-title">{{ t('customPage.toc') }}</span>
-                <button class="toc-close-btn" type="button" :title="t('customPage.hideToc')" @click="tocVisible = false">
+                <button
+                  class="toc-close-btn"
+                  type="button"
+                  :title="t('customPage.hideToc')"
+                  @click="tocVisible = false"
+                >
                   <Icon name="chevronLeft" size="sm" :animate-on-hover="false" />
                 </button>
               </div>
@@ -30,7 +40,10 @@
                   :key="item.id"
                   :href="'#' + item.id"
                   class="toc-item"
-                  :class="[`toc-level-${item.level}`, { 'toc-active': activeHeadingId === item.id }]"
+                  :class="[
+                    `toc-level-${item.level}`,
+                    { 'toc-active': activeHeadingId === item.id },
+                  ]"
                   @click.prevent="scrollToHeading(item.id)"
                 >
                   {{ item.text }}
@@ -58,8 +71,14 @@
           ></div>
         </div>
 
-        <div v-else-if="!isValidUrl" class="flex h-full items-center justify-center p-10 text-center">
-          <EmptyState :title="t('customPage.notConfiguredTitle')" :description="t('customPage.notConfiguredDesc')">
+        <div
+          v-else-if="!isValidUrl"
+          class="flex h-full items-center justify-center p-10 text-center"
+        >
+          <EmptyState
+            :title="t('customPage.notConfiguredTitle')"
+            :description="t('customPage.notConfiguredDesc')"
+          >
             <template #icon>
               <Icon name="link" class="empty-state-icon h-10 w-10" />
             </template>
@@ -76,11 +95,7 @@
             <Icon name="externalLink" size="sm" class="mr-1.5" :stroke-width="2" />
             {{ t('customPage.openInNewTab') }}
           </a>
-          <iframe
-            :src="embeddedUrl"
-            class="custom-embed-frame"
-            allowfullscreen
-          ></iframe>
+          <iframe :src="embeddedUrl" class="custom-embed-frame" allowfullscreen></iframe>
         </div>
       </div>
     </div>
@@ -183,7 +198,12 @@ function generateHeadingId(text: string, index: number): string {
 
 function isRelativeMarkdownAsset(src: string): boolean {
   const trimmed = src.trim()
-  if (!trimmed || /^[a-z][a-z0-9+.-]*:/i.test(trimmed) || trimmed.startsWith('//') || trimmed.startsWith('/')) {
+  if (
+    !trimmed ||
+    /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/')
+  ) {
     return false
   }
   const [pathPart] = trimmed.split(/([?#].*)/, 2)
@@ -203,7 +223,9 @@ function buildPageImageUrl(slug: string, src: string, language: string): string 
     .join('/')
   const url = buildApiUrl(`/pages/${encodeURIComponent(slug)}/images/${encodedPath}${suffix}`)
   const [base, fragment] = url.split('#', 2)
-  return language ? `${base}${base.includes('?') ? '&' : '?'}locale=${encodeURIComponent(language)}${fragment ? '#' + fragment : ''}` : url
+  return language
+    ? `${base}${base.includes('?') ? '&' : '?'}locale=${encodeURIComponent(language)}${fragment ? '#' + fragment : ''}`
+    : url
 }
 
 let markdownGeneration = 0
@@ -215,7 +237,10 @@ async function fetchAndRenderMarkdown(slug: string) {
   activeHeadingId.value = ''
   try {
     const resp = await fetch(buildApiUrl(`/pages/${encodeURIComponent(slug)}`), {
-      headers: { 'Accept-Language': locale.value, ...(authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {}) },
+      headers: {
+        'Accept-Language': locale.value,
+        ...(authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {}),
+      },
     })
     if (generation !== markdownGeneration) return
     if (!resp.ok) {
@@ -226,9 +251,10 @@ async function fetchAndRenderMarkdown(slug: string) {
     if (generation !== markdownGeneration) return
     const contentLanguage = resp.headers.get('Content-Language') || ''
 
-    raw = raw.replace(
-      /!\[([^\]]*)\]\(([^)]+)\)/g,
-      (match, alt, src) => isRelativeMarkdownAsset(src) ? `![${alt}](${buildPageImageUrl(slug, src, contentLanguage)})` : match
+    raw = raw.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, alt, src) =>
+      isRelativeMarkdownAsset(src)
+        ? `![${alt}](${buildPageImageUrl(slug, src, contentLanguage)})`
+        : match,
     )
 
     const html = marked.parse(raw) as string
@@ -247,7 +273,7 @@ async function fetchAndRenderMarkdown(slug: string) {
         const id = generateHeadingId(text, headingIndex++)
         toc.push({ id, text, level })
         return `<${tag} id="${id}">${content}</${tag}>`
-      }
+      },
     )
 
     renderedHtml.value = withIds
@@ -310,10 +336,14 @@ function injectCopyButtons() {
       try {
         await navigator.clipboard.writeText(code)
         btn.textContent = t('common.copied')
-        window.setTimeout(() => { btn.textContent = t('common.copy') }, COPY_FEEDBACK_MS)
+        window.setTimeout(() => {
+          btn.textContent = t('common.copy')
+        }, COPY_FEEDBACK_MS)
       } catch {
         btn.textContent = t('common.copyFailed')
-        window.setTimeout(() => { btn.textContent = t('common.copy') }, COPY_FEEDBACK_MS)
+        window.setTimeout(() => {
+          btn.textContent = t('common.copy')
+        }, COPY_FEEDBACK_MS)
       }
     })
     ;(pre as HTMLElement).style.position = 'relative'
@@ -321,14 +351,18 @@ function injectCopyButtons() {
   })
 }
 
-watch([markdownSlug, locale], ([slug]) => {
-  if (slug) {
-    fetchAndRenderMarkdown(slug)
-  } else {
-    renderedHtml.value = ''
-    tocItems.value = []
-  }
-}, { immediate: true })
+watch(
+  [markdownSlug, locale],
+  ([slug]) => {
+    if (slug) {
+      fetchAndRenderMarkdown(slug)
+    } else {
+      renderedHtml.value = ''
+      tocItems.value = []
+    }
+  },
+  { immediate: true },
+)
 
 onMounted(async () => {
   pageTheme.value = detectTheme()
@@ -378,7 +412,8 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
-@media (max-width: 639px) { /* 639 = BREAKPOINT_SM(640) - 1,断点数值唯一来源在 constants/layout.ts */
+@media (max-width: 639px) {
+  /* 639 = BREAKPOINT_SM(640) - 1,断点数值唯一来源在 constants/layout.ts */
   .toc-sidebar {
     position: absolute;
     left: 0;
@@ -394,7 +429,8 @@ onUnmounted(() => {
 /* 桌面目录通过宽度折叠，窄屏抽屉通过位移显隐，正文宽度保持不变。 */
 .toc-enter-active,
 .toc-leave-active {
-  transition: width var(--motion-layout) var(--motion-ease),
+  transition:
+    width var(--motion-layout) var(--motion-ease),
     min-width var(--motion-layout) var(--motion-ease),
     opacity var(--motion-layout) var(--motion-ease);
 }
@@ -408,7 +444,9 @@ onUnmounted(() => {
 @media (max-width: 639px) {
   .toc-enter-active,
   .toc-leave-active {
-    transition: transform var(--motion-layout) var(--motion-ease), opacity var(--motion-layout) var(--motion-ease);
+    transition:
+      transform var(--motion-layout) var(--motion-ease),
+      opacity var(--motion-layout) var(--motion-ease);
   }
   .toc-enter-from,
   .toc-leave-to {
@@ -419,7 +457,9 @@ onUnmounted(() => {
 }
 @media (prefers-reduced-motion: reduce) {
   .toc-enter-from,
-  .toc-leave-to { transform: none; }
+  .toc-leave-to {
+    transform: none;
+  }
 }
 
 .toc-header {
@@ -447,10 +487,18 @@ onUnmounted(() => {
   @apply text-primary-600 dark:text-primary-500 bg-primary-50 dark:bg-primary-500/8 font-medium;
 }
 
-.toc-level-1 { padding-left: 8px; }
-.toc-level-2 { padding-left: 20px; }
-.toc-level-3 { padding-left: 32px; }
-.toc-level-4 { padding-left: 44px; }
+.toc-level-1 {
+  padding-left: 8px;
+}
+.toc-level-2 {
+  padding-left: 20px;
+}
+.toc-level-3 {
+  padding-left: 32px;
+}
+.toc-level-4 {
+  padding-left: 44px;
+}
 
 .toc-toggle-btn {
   @apply absolute left-2 top-2 z-10 flex items-center px-2 py-1.5 rounded-control text-sm;
@@ -488,24 +536,60 @@ onUnmounted(() => {
   line-height: 1.7;
   color: inherit;
 }
-.markdown-page-content h1 { @apply text-3xl font-bold mt-8 mb-4 pb-2 border-b border-gray-200 dark:border-dark-600; }
-.markdown-page-content h2 { @apply text-2xl font-bold mt-6 mb-3; }
-.markdown-page-content h3 { @apply text-xl font-semibold mt-5 mb-2; }
-.markdown-page-content h4 { @apply text-lg font-semibold mt-4 mb-2; }
-.markdown-page-content p { @apply mb-4; }
-.markdown-page-content ul { @apply list-disc pl-6 mb-4; }
-.markdown-page-content ol { @apply list-decimal pl-6 mb-4; }
-.markdown-page-content li { @apply mb-1; }
-.markdown-page-content a { @apply text-primary-500 hover:text-primary-600 underline; }
-.markdown-page-content blockquote { @apply border-l-4 border-gray-300 dark:border-dark-500 pl-4 italic text-gray-600 dark:text-dark-300 my-4; }
-.markdown-page-content img { @apply max-w-full h-auto rounded-control my-4; }
-.markdown-page-content table { @apply w-full border-collapse my-4; }
-.markdown-page-content th { @apply border border-gray-300 dark:border-dark-500 px-3 py-2 bg-gray-50 dark:bg-dark-700 font-semibold text-left; }
-.markdown-page-content td { @apply border border-gray-300 dark:border-dark-500 px-3 py-2; }
-.markdown-page-content code { @apply bg-gray-100 dark:bg-dark-700 px-1.5 py-0.5 rounded-surface text-sm font-mono; }
-.markdown-page-content pre { @apply bg-gray-900 dark:bg-dark-900 text-gray-100 p-4 rounded-surface overflow-x-auto my-4 relative; }
-.markdown-page-content pre code { @apply bg-transparent p-0 text-inherit; }
-.markdown-page-content hr { @apply my-6 border-gray-200 dark:border-dark-600; }
+.markdown-page-content h1 {
+  @apply text-3xl font-bold mt-8 mb-4 pb-2 border-b border-gray-200 dark:border-dark-600;
+}
+.markdown-page-content h2 {
+  @apply text-2xl font-bold mt-6 mb-3;
+}
+.markdown-page-content h3 {
+  @apply text-xl font-semibold mt-5 mb-2;
+}
+.markdown-page-content h4 {
+  @apply text-lg font-semibold mt-4 mb-2;
+}
+.markdown-page-content p {
+  @apply mb-4;
+}
+.markdown-page-content ul {
+  @apply list-disc pl-6 mb-4;
+}
+.markdown-page-content ol {
+  @apply list-decimal pl-6 mb-4;
+}
+.markdown-page-content li {
+  @apply mb-1;
+}
+.markdown-page-content a {
+  @apply text-primary-500 hover:text-primary-600 underline;
+}
+.markdown-page-content blockquote {
+  @apply border-l-4 border-gray-300 dark:border-dark-500 pl-4 italic text-gray-600 dark:text-dark-300 my-4;
+}
+.markdown-page-content img {
+  @apply max-w-full h-auto rounded-control my-4;
+}
+.markdown-page-content table {
+  @apply w-full border-collapse my-4;
+}
+.markdown-page-content th {
+  @apply border border-gray-300 dark:border-dark-500 px-3 py-2 bg-gray-50 dark:bg-dark-700 font-semibold text-left;
+}
+.markdown-page-content td {
+  @apply border border-gray-300 dark:border-dark-500 px-3 py-2;
+}
+.markdown-page-content code {
+  @apply bg-gray-100 dark:bg-dark-700 px-1.5 py-0.5 rounded-surface text-sm font-mono;
+}
+.markdown-page-content pre {
+  @apply bg-gray-900 dark:bg-dark-900 text-gray-100 p-4 rounded-surface overflow-x-auto my-4 relative;
+}
+.markdown-page-content pre code {
+  @apply bg-transparent p-0 text-inherit;
+}
+.markdown-page-content hr {
+  @apply my-6 border-gray-200 dark:border-dark-600;
+}
 
 .copy-btn {
   position: absolute;
@@ -519,9 +603,15 @@ onUnmounted(() => {
   border: 1px solid rgba(255, 255, 255, 0.2);
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--motion-normal), background var(--motion-normal);
+  transition:
+    opacity var(--motion-normal),
+    background var(--motion-normal);
   font-family: inherit;
 }
-.copy-btn:hover { background: rgba(255, 255, 255, 0.25); }
-pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+pre:hover .copy-btn {
+  opacity: 1;
+}
 </style>

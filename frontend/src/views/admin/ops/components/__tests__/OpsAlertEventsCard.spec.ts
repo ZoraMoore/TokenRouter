@@ -6,18 +6,18 @@ import type { AlertEvent } from '@/api/admin/ops'
 
 const { listAlertEvents, viewport } = vi.hoisted(() => ({
   listAlertEvents: vi.fn(),
-  viewport: { desktop: true }
+  viewport: { desktop: true },
 }))
 
 vi.mock('@/api/admin/ops', () => ({ opsAPI: { listAlertEvents } }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: vi.fn() }) }))
 vi.mock('@vueuse/core', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@vueuse/core')>(),
-  useMediaQuery: () => ref(viewport.desktop)
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
+  useMediaQuery: () => ref(viewport.desktop),
 }))
 vi.mock('vue-i18n', async (importOriginal) => ({
-  ...await importOriginal<typeof import('vue-i18n')>(),
-  useI18n: () => ({ t: (key: string) => key })
+  ...(await importOriginal<typeof import('vue-i18n')>()),
+  useI18n: () => ({ t: (key: string) => key }),
 }))
 
 function event(id: number): AlertEvent {
@@ -29,7 +29,7 @@ function event(id: number): AlertEvent {
     status: 'firing',
     fired_at: '2026-09-30T00:00:00Z',
     created_at: '2026-09-30T00:00:00Z',
-    email_sent: false
+    email_sent: false,
   }
 }
 
@@ -39,9 +39,9 @@ function mountCard() {
       stubs: {
         Select: true,
         Icon: true,
-        BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' }
-      }
-    }
+        BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
+      },
+    },
   })
 }
 
@@ -51,7 +51,11 @@ describe('告警事件加载骨架', () => {
   it.each([true, false])('桌面布局为 %s 时，首屏与追加加载保留各自的内容结构', async (desktop) => {
     viewport.desktop = desktop
     let finish!: (rows: AlertEvent[]) => void
-    listAlertEvents.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    listAlertEvents.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
     const wrapper = mountCard()
     await flushPromises()
 
@@ -70,7 +74,11 @@ describe('告警事件加载骨架', () => {
     expect(wrapper.text()).toContain('告警 1')
 
     // 滚动触发下一页时，已有条目仍可见，骨架只出现在尾部。
-    listAlertEvents.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    listAlertEvents.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
     await wrapper.get('.overflow-y-auto').trigger('scroll')
     expect(listAlertEvents).toHaveBeenLastCalledWith(expect.objectContaining({ before_id: 10 }))
     expect(wrapper.text()).toContain('告警 1')

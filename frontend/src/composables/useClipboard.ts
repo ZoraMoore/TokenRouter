@@ -20,7 +20,8 @@ function fallbackCopy(text: string): boolean {
   const textarea = document.createElement('textarea')
   textarea.value = text
   textarea.setAttribute('readonly', 'true')
-  textarea.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none'
+  textarea.style.cssText =
+    'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none'
   document.body.appendChild(textarea)
   textarea.focus({ preventScroll: true })
   textarea.select()
@@ -36,10 +37,7 @@ export function useClipboard() {
   const appStore = useAppStore()
   const copied = ref(false)
 
-  const copyToClipboard = async (
-    text: string,
-    successMessage?: string
-  ): Promise<boolean> => {
+  const copyToClipboard = async (text: string, successMessage?: string): Promise<boolean> => {
     if (!text) return false
 
     let success: boolean

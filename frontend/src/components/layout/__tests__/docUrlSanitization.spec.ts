@@ -10,20 +10,20 @@ const dir = dirname(fileURLToPath(import.meta.url))
 const entrySources = [
   {
     name: 'AppHeader',
-    source: readFileSync(resolve(dir, '../AppHeader.vue'), 'utf8')
+    source: readFileSync(resolve(dir, '../AppHeader.vue'), 'utf8'),
   },
   {
     name: 'HomeView',
-    source: readFileSync(resolve(dir, '../../../views/HomeView.vue'), 'utf8')
+    source: readFileSync(resolve(dir, '../../../views/HomeView.vue'), 'utf8'),
   },
   {
     name: 'KeyUsageView',
-    source: readFileSync(resolve(dir, '../../../views/KeyUsageView.vue'), 'utf8')
+    source: readFileSync(resolve(dir, '../../../views/KeyUsageView.vue'), 'utf8'),
   },
   {
     name: 'ModelMarketplaceView',
-    source: readFileSync(resolve(dir, '../../../views/ModelMarketplaceView.vue'), 'utf8')
-  }
+    source: readFileSync(resolve(dir, '../../../views/ModelMarketplaceView.vue'), 'utf8'),
+  },
 ]
 
 describe('doc_url sanitization', () => {

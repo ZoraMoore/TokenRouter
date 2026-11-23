@@ -26,15 +26,18 @@ import { useI18n } from 'vue-i18n'
 import type { OAuthLoginStart } from '@/api/auth'
 import { resolveAffiliateCode, storeOAuthAffiliateCode } from '@/utils/oauthAffiliate'
 
-const props = withDefaults(defineProps<{
-  disabled?: boolean
-  affCode?: string
-  providerName?: string
-  showDivider?: boolean
-}>(), {
-  providerName: 'OIDC',
-  showDivider: true
-})
+const props = withDefaults(
+  defineProps<{
+    disabled?: boolean
+    affCode?: string
+    providerName?: string
+    showDivider?: boolean
+  }>(),
+  {
+    providerName: 'OIDC',
+    showDivider: true,
+  },
+)
 const emit = defineEmits<{
   start: [request: OAuthLoginStart]
 }>()
@@ -51,7 +54,9 @@ const providerInitial = computed(() => normalizedProviderName.value.charAt(0).to
 
 function startLogin(): void {
   const redirectTo = (route.query.redirect as string) || '/dashboard'
-  storeOAuthAffiliateCode(resolveAffiliateCode(props.affCode, route.query.aff, route.query.aff_code))
+  storeOAuthAffiliateCode(
+    resolveAffiliateCode(props.affCode, route.query.aff, route.query.aff_code),
+  )
   emit('start', { provider: 'oidc', params: { redirect: redirectTo } })
 }
 </script>

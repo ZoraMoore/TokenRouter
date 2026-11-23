@@ -109,7 +109,9 @@ describe('OpsSystemLogTable host support', () => {
 
     expect(wrapper.text()).toContain('api-node-1')
 
-    const hostLabel = wrapper.findAll('label').find((label) => label.text().includes('admin.ops.systemLogs.host'))
+    const hostLabel = wrapper
+      .findAll('label')
+      .find((label) => label.text().includes('admin.ops.systemLogs.host'))
     expect(hostLabel).toBeDefined()
     await hostLabel!.find('input').setValue(' api-node-2 ')
 
@@ -118,14 +120,20 @@ describe('OpsSystemLogTable host support', () => {
     await searchButton!.trigger('click')
     await flushPromises()
 
-    expect(mockListSystemLogs).toHaveBeenLastCalledWith(expect.objectContaining({ host: 'api-node-2' }))
+    expect(mockListSystemLogs).toHaveBeenLastCalledWith(
+      expect.objectContaining({ host: 'api-node-2' }),
+    )
 
-    const cleanupButton = wrapper.findAll('button').find((button) => button.text() === '按当前筛选清理')
+    const cleanupButton = wrapper
+      .findAll('button')
+      .find((button) => button.text() === '按当前筛选清理')
     expect(cleanupButton).toBeDefined()
     await cleanupButton!.trigger('click')
     await flushPromises()
 
-    expect(mockCleanupSystemLogs).toHaveBeenCalledWith(expect.objectContaining({ host: 'api-node-2' }))
+    expect(mockCleanupSystemLogs).toHaveBeenCalledWith(
+      expect.objectContaining({ host: 'api-node-2' }),
+    )
   })
 
   it('shows the localized reason when cleanup has no filter condition', async () => {
@@ -143,7 +151,9 @@ describe('OpsSystemLogTable host support', () => {
     })
     await flushPromises()
 
-    const cleanupButton = wrapper.findAll('button').find((button) => button.text() === '按当前筛选清理')
+    const cleanupButton = wrapper
+      .findAll('button')
+      .find((button) => button.text() === '按当前筛选清理')
     expect(cleanupButton).toBeDefined()
     await cleanupButton!.trigger('click')
     await flushPromises()

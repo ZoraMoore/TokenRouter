@@ -137,7 +137,9 @@ describe('RegisterView', () => {
     })
     validatePromoCodeMock.mockReset()
     validateInvitationCodeMock.mockReset()
-    formatBalanceAmountMock.mockReset().mockImplementation((amount: number) => `Balance ${amount.toFixed(2)}`)
+    formatBalanceAmountMock
+      .mockReset()
+      .mockImplementation((amount: number) => `Balance ${amount.toFixed(2)}`)
     routeState.query = {}
     sessionStorage.clear()
   })

@@ -6,17 +6,29 @@ import RequestsView from '../RequestsView.vue'
 enableAutoUnmount(afterEach)
 const { findRequests } = vi.hoisted(() => ({ findRequests: vi.fn() }))
 vi.mock('@/api/requests', () => ({ findRequests }))
-vi.mock('vue-i18n', async (original) => ({ ...await original<typeof import('vue-i18n')>(), useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard: vi.fn().mockResolvedValue(true) }) }))
+vi.mock('vue-i18n', async (original) => ({
+  ...(await original<typeof import('vue-i18n')>()),
+  useI18n: () => ({ t: (key: string) => key }),
+}))
+vi.mock('@/composables/useClipboard', () => ({
+  useClipboard: () => ({ copyToClipboard: vi.fn().mockResolvedValue(true) }),
+}))
 
 async function open(path: string) {
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }] })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }],
+  })
   await router.push(path)
   await router.isReady()
   const wrapper = mount(RequestsView, {
     global: {
       plugins: [router],
-      stubs: { AppLayout: { template: '<main><slot /></main>' }, OpsErrorDetailModal: true, Icon: true },
+      stubs: {
+        AppLayout: { template: '<main><slot /></main>' },
+        OpsErrorDetailModal: true,
+        Icon: true,
+      },
     },
   })
   await flushPromises()
@@ -33,10 +45,41 @@ describe('请求详情查询', () => {
   })
 
   it('管理员查询显示多个同名外部 ID 的结果，并可再次搜索', async () => {
-    findRequests.mockResolvedValue({ items: [
-      { request_id: 'first', started_at: '2026-10-09T00:00:00Z', state: 'completed', timings: { upstream_first_sse_data_ms: 950 }, aliases: [{ kind: 'upstream', value: 'supplier' }], usage: [{ id: 1, model: 'model', input_tokens: 10, output_tokens: 20, actual_cost: 0, timings: { ttft_mode: 'first_event', upstream_stream: true, values: { upstream_first_event_ms: 950 } } }], errors: [] },
-      { request_id: 'second', started_at: '2026-10-09T00:00:00Z', state: 'failed', legacy: true, usage: [], errors: [] },
-    ], has_more: false })
+    findRequests.mockResolvedValue({
+      items: [
+        {
+          request_id: 'first',
+          started_at: '2026-10-09T00:00:00Z',
+          state: 'completed',
+          timings: { upstream_first_sse_data_ms: 950 },
+          aliases: [{ kind: 'upstream', value: 'supplier' }],
+          usage: [
+            {
+              id: 1,
+              model: 'model',
+              input_tokens: 10,
+              output_tokens: 20,
+              actual_cost: 0,
+              timings: {
+                ttft_mode: 'first_event',
+                upstream_stream: true,
+                values: { upstream_first_event_ms: 950 },
+              },
+            },
+          ],
+          errors: [],
+        },
+        {
+          request_id: 'second',
+          started_at: '2026-10-09T00:00:00Z',
+          state: 'failed',
+          legacy: true,
+          usage: [],
+          errors: [],
+        },
+      ],
+      has_more: false,
+    })
     const { wrapper, router } = await open('/admin/requests?request_id=supplier')
     expect(findRequests).toHaveBeenCalledWith('supplier', expect.any(AbortSignal))
     expect(wrapper.findAll('article')).toHaveLength(2)
@@ -62,13 +105,21 @@ describe('请求详情查询', () => {
 
   it('切换 ID 时取消旧查询，迟到结果不会覆盖当前请求', async () => {
     let resolveOld: (value: unknown) => void = () => {}
-    findRequests.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve }))
+    findRequests.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveOld = resolve
+        }),
+    )
     const { wrapper, router } = await open('/admin/requests?request_id=old')
     const signal = findRequests.mock.calls[0][1] as AbortSignal
     await router.replace('/admin/requests?request_id=current')
     await flushPromises()
     expect(signal.aborted).toBe(true)
-    resolveOld({ items: [{ request_id: 'old', started_at: '2026-10-09T00:00:00Z', state: 'completed' }], has_more: false })
+    resolveOld({
+      items: [{ request_id: 'old', started_at: '2026-10-09T00:00:00Z', state: 'completed' }],
+      has_more: false,
+    })
     await flushPromises()
     expect(wrapper.findAll('article')).toHaveLength(0)
   })

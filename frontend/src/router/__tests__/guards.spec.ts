@@ -62,7 +62,7 @@ interface MockAuthState {
 function simulateGuard(
   toPath: string,
   toMeta: Record<string, any>,
-  authState: MockAuthState
+  authState: MockAuthState,
 ): string | null {
   const requiresAuth = toMeta.requiresAuth !== false
   const requiresAdmin = toMeta.requiresAdmin === true
@@ -73,10 +73,7 @@ function simulateGuard(
 
   // 不需要认证的路由
   if (!requiresAuth) {
-    if (
-      authState.isAuthenticated &&
-      (toPath === '/login' || toPath === '/register')
-    ) {
+    if (authState.isAuthenticated && (toPath === '/login' || toPath === '/register')) {
       if (authState.backendModeEnabled && !authState.isAdmin) {
         return null
       }
@@ -379,7 +376,11 @@ describe('路由守卫逻辑', () => {
         backendModeEnabled: true,
         hasPendingAuthSession: false,
       }
-      const redirect = simulateGuard('/auth/wechat/payment/callback', { requiresAuth: false }, authState)
+      const redirect = simulateGuard(
+        '/auth/wechat/payment/callback',
+        { requiresAuth: false },
+        authState,
+      )
       expect(redirect).toBeNull()
     })
 

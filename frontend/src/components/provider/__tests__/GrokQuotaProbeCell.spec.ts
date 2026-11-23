@@ -4,26 +4,26 @@ import GrokQuotaProbeCell from '../GrokQuotaProbeCell.vue'
 import type { Provider } from '@/types'
 
 const { queryQuota } = vi.hoisted(() => ({
-  queryQuota: vi.fn()
+  queryQuota: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
-    grok: { queryQuota }
-  }
+    grok: { queryQuota },
+  },
 }))
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key: string, params?: Record<string, unknown>) =>
-      params?.percent == null ? key : `${key}:${params.percent}`
-  })
+      params?.percent == null ? key : `${key}:${params.percent}`,
+  }),
 }))
 
 const provider = {
   id: 99,
   platform: 'grok',
-  type: 'oauth'
+  type: 'oauth',
 } as Provider
 
 describe('GrokQuotaProbeCell', () => {
@@ -38,7 +38,7 @@ describe('GrokQuotaProbeCell', () => {
       headers_observed: false,
       reset_supported: false,
       fetched_at: 1,
-      probe_error: 'upstream returned 402 for probe model "grok-4.5"'
+      probe_error: 'upstream returned 402 for probe model "grok-4.5"',
     })
     const wrapper = mount(GrokQuotaProbeCell, { props: { provider } })
 
@@ -48,7 +48,7 @@ describe('GrokQuotaProbeCell', () => {
     expect(wrapper.text()).toContain('upstream returned 402 for probe model "grok-4.5"')
     expect(wrapper.emitted('probed')?.[0]?.[0]).toMatchObject({
       billing: { period_type: 'weekly', usage_percent: null },
-      probe_error: 'upstream returned 402 for probe model "grok-4.5"'
+      probe_error: 'upstream returned 402 for probe model "grok-4.5"',
     })
   })
 })

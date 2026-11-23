@@ -22,14 +22,14 @@ const messages: Record<string, string> = {
   'dates.selectEndDate': 'Select an end date',
   'dates.previousMonth': 'Previous month',
   'dates.nextMonth': 'Next month',
-  'common.cancel': 'Cancel'
+  'common.cancel': 'Cancel',
 }
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key: string) => messages[key] ?? key,
-    locale: ref('en')
-  })
+    locale: ref('en'),
+  }),
 }))
 
 const formatLocalDate = (date: Date): string => {
@@ -49,13 +49,13 @@ describe('DateRangePicker', () => {
     const wrapper = mount(DateRangePicker, {
       props: {
         startDate: formatLocalDate(yesterday),
-        endDate: formatLocalDate(now)
+        endDate: formatLocalDate(now),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).toContain('Last 24 Hours')
@@ -68,19 +68,19 @@ describe('DateRangePicker', () => {
     const wrapper = mount(DateRangePicker, {
       props: {
         startDate: today,
-        endDate: today
+        endDate: today,
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     await wrapper.find('.input-trigger').trigger('click')
-    const presetButton = wrapper.findAll('.date-picker-preset').find((node) =>
-      node.text().includes('Last 24 Hours')
-    )
+    const presetButton = wrapper
+      .findAll('.date-picker-preset')
+      .find((node) => node.text().includes('Last 24 Hours'))
     expect(presetButton).toBeDefined()
 
     await presetButton!.trigger('click')
@@ -97,8 +97,8 @@ describe('DateRangePicker', () => {
       {
         startDate: expectedStart,
         endDate: expectedEnd,
-        preset: 'last24Hours'
-      }
+        preset: 'last24Hours',
+      },
     ])
   })
 
@@ -110,25 +110,25 @@ describe('DateRangePicker', () => {
       props: {
         startDate: today,
         endDate: today,
-        applyOnPreset: true
+        applyOnPreset: true,
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     await wrapper.find('.input-trigger').trigger('click')
-    const presetButton = wrapper.findAll('.date-picker-preset').find((node) =>
-      node.text().includes('Last Month')
-    )
+    const presetButton = wrapper
+      .findAll('.date-picker-preset')
+      .find((node) => node.text().includes('Last Month'))
     expect(presetButton).toBeDefined()
 
     await presetButton!.trigger('click')
 
     expect(wrapper.emitted('change')?.[0]?.[0]).toMatchObject({
-      preset: 'lastMonth'
+      preset: 'lastMonth',
     })
     await waitForTransition()
     expect(wrapper.find('.date-picker-dropdown').exists()).toBe(false)
@@ -138,13 +138,13 @@ describe('DateRangePicker', () => {
     const wrapper = mount(DateRangePicker, {
       props: {
         startDate: '2026-01-10',
-        endDate: '2026-01-12'
+        endDate: '2026-01-12',
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     await wrapper.find('.input-trigger').trigger('click')
@@ -162,8 +162,8 @@ describe('DateRangePicker', () => {
       {
         startDate: '2026-01-05',
         endDate: '2026-01-20',
-        preset: null
-      }
+        preset: null,
+      },
     ])
   })
 
@@ -171,28 +171,28 @@ describe('DateRangePicker', () => {
     const wrapper = mount(DateRangePicker, {
       props: {
         startDate: '2026-01-10',
-        endDate: '2026-01-12'
+        endDate: '2026-01-12',
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     const triggerText = wrapper.find('.input-trigger').text()
     await wrapper.find('.input-trigger').trigger('click')
-    const presetButton = wrapper.findAll('.date-picker-preset').find((node) =>
-      node.text().includes('Last 7 Days')
-    )
+    const presetButton = wrapper
+      .findAll('.date-picker-preset')
+      .find((node) => node.text().includes('Last 7 Days'))
     await presetButton!.trigger('click')
     // 未应用前触发器仍显示原范围。
     expect(wrapper.find('.input-trigger').text()).toBe(triggerText)
     expect(wrapper.find('.date-picker-preset-active').text()).toContain('Last 7 Days')
 
-    const cancelButton = wrapper.findAll('.date-picker-actions .btn').find((node) =>
-      node.text().includes('Cancel')
-    )
+    const cancelButton = wrapper
+      .findAll('.date-picker-actions .btn')
+      .find((node) => node.text().includes('Cancel'))
     await cancelButton!.trigger('click')
 
     expect(wrapper.emitted('change')).toBeUndefined()

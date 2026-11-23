@@ -51,7 +51,11 @@ const heatmapRef = ref<{ reload: () => Promise<void> } | null>(null)
 const Harness = defineComponent({
   setup() {
     usageState = provideUsageChartState()
-    return () => h(UserDashboardHeatmap, { ref: heatmapRef, onSelectDay: (date: string) => selectedDays.push(date) })
+    return () =>
+      h(UserDashboardHeatmap, {
+        ref: heatmapRef,
+        onSelectDay: (date: string) => selectedDays.push(date),
+      })
   },
 })
 
@@ -93,7 +97,12 @@ describe('UserDashboardHeatmap', () => {
 
   it('首次请求未返回时也有占位格，成功后替换为日期数据', async () => {
     let resolveTrend!: (value: typeof emptyTrend) => void
-    vi.mocked(usageAPI.getDashboardTrend).mockImplementationOnce(() => new Promise(resolve => { resolveTrend = resolve }))
+    vi.mocked(usageAPI.getDashboardTrend).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveTrend = resolve
+        }),
+    )
     const wrapper = await mountHeatmap()
     expect(wrapper.findAll('[data-testid="heatmap-skeleton-cell"]').length).toBeGreaterThan(0)
     expect(wrapper.find('[data-testid="heatmap-cell"]').exists()).toBe(false)
@@ -138,7 +147,9 @@ describe('UserDashboardHeatmap', () => {
     const greenCells = cells.filter((c) => c.classes().includes('bg-green-700'))
     expect(greenCells.length).toBe(1)
     const futureCount = cells.filter((c) => c.classes().includes('invisible')).length
-    expect(cells.filter((c) => c.classes().includes('bg-gray-100')).length).toBe(cells.length - futureCount - 1)
+    expect(cells.filter((c) => c.classes().includes('bg-gray-100')).length).toBe(
+      cells.length - futureCount - 1,
+    )
   })
 
   it('悬停格子时显示当天用量，无用量日期显示无用量', async () => {
@@ -169,7 +180,9 @@ describe('UserDashboardHeatmap', () => {
 
     // 前一天无用量
     await cells[todayIndex - 1].trigger('mouseenter')
-    expect(wrapper.get('[data-testid="heatmap-tooltip"]').text()).toContain('dashboard.heatmapNoUsage')
+    expect(wrapper.get('[data-testid="heatmap-tooltip"]').text()).toContain(
+      'dashboard.heatmapNoUsage',
+    )
   })
 
   it('在相邻格子之间移动时保持 tooltip 可见，不触发闪烁隐藏', async () => {
@@ -198,7 +211,7 @@ describe('UserDashboardHeatmap', () => {
     const wrapper = await mountHeatmap()
     // 周一/周三/周五用窄格式渲染（英文为 M/W/F），放在网格第 1 列的第 2/4/6 行
     const labels = [1, 3, 5].map((d) =>
-      new Date(2024, 0, d).toLocaleDateString('en', { weekday: 'narrow' })
+      new Date(2024, 0, d).toLocaleDateString('en', { weekday: 'narrow' }),
     )
     for (const [i, dayOfWeek] of [1, 3, 5].entries()) {
       const el = wrapper.find(`[style*="grid-column: 1"][style*="grid-row: ${dayOfWeek + 2}"]`)

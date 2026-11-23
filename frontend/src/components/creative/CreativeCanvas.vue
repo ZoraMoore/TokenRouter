@@ -9,7 +9,11 @@
     <!-- mask 在独立画布中以不透明颜色合成，再统一设置透明度，重叠笔迹颜色一致。 -->
     <canvas ref="maskCanvasElRef" class="mask-overlay"></canvas>
     <!-- 拖放反馈层的指针事件穿透到 Fabric 画布。 -->
-    <div v-if="dropTargetActive" class="pointer-events-none absolute inset-2 z-[2] rounded-surface border-2 border-dashed border-primary-500/70 bg-primary-500/5"><!-- check-ui-allow: 画布内局部堆叠 --></div>
+    <div
+      v-if="dropTargetActive"
+      class="pointer-events-none absolute inset-2 z-[2] rounded-surface border-2 border-dashed border-primary-500/70 bg-primary-500/5"
+      ><!-- check-ui-allow: 画布内局部堆叠 --></div
+    >
 
     <!-- 浮动工具栏（顶部居中，含移动端）：上传 | 下载 | 框选 | 局部重绘画笔组 | 删除选中。
          胶囊形，高度与左上角设置、右上角历史两个按钮相同。窄屏限宽并换行，两侧各留出浮层的位置；
@@ -19,7 +23,12 @@
       :class="isInpaint && 'max-sm:rounded-dialog'"
     >
       <!-- 上传图片：裁剪确认后直接放上画布当前视角中心 -->
-      <button type="button" class="canvas-tool-btn" :title="t('creative.panel.uploadSource')" @click="fileInputRef?.click()">
+      <button
+        type="button"
+        class="canvas-tool-btn"
+        :title="t('creative.panel.uploadSource')"
+        @click="fileInputRef?.click()"
+      >
         <Icon name="upload" size="sm" />
       </button>
       <input
@@ -61,7 +70,9 @@
             type="button"
             class="canvas-tool-btn flex-none"
             :class="painting && 'canvas-tool-btn-active'"
-            :title="painting ? t('creative.canvas.paintToggleOff') : t('creative.canvas.paintToggleOn')"
+            :title="
+              painting ? t('creative.canvas.paintToggleOff') : t('creative.canvas.paintToggleOn')
+            "
             @click="togglePainting"
           >
             <Icon name="edit" size="sm" />
@@ -97,7 +108,9 @@
               class="brush-size h-8 w-16 cursor-pointer sm:w-24"
               :title="t('creative.canvas.brushSize')"
             />
-            <span class="w-6 text-center text-xs tabular-nums text-gray-500 dark:text-dark-400">{{ brushSize }}</span>
+            <span class="w-6 text-center text-xs tabular-nums text-gray-500 dark:text-dark-400">{{
+              brushSize
+            }}</span>
           </div>
           <!-- 笔迹形状：圆头 / 方头 -->
           <button
@@ -135,7 +148,13 @@
     </div>
 
     <!-- 裁剪弹窗队列：每张图片依次进入，确认/跳过后直接放上画布 -->
-    <CropperModal :show="cropQueue.length > 0" :blob="cropQueue[0] ?? null" @confirm="onCropConfirm" @skip="onCropConfirm" @cancel="onCropCancel" />
+    <CropperModal
+      :show="cropQueue.length > 0"
+      :blob="cropQueue[0] ?? null"
+      @confirm="onCropConfirm"
+      @skip="onCropConfirm"
+      @cancel="onCropCancel"
+    />
   </div>
 </template>
 
@@ -388,7 +407,10 @@ function refreshResolutionTag(image: FabricImage | null): void {
   const left = bounds.left + bounds.width - backgroundWidth - RESOLUTION_TAG_OFFSET
   const top = bounds.top + bounds.height - backgroundHeight - RESOLUTION_TAG_OFFSET
   resolutionTag.background.set({ left, top })
-  resolutionTag.text.set({ left: left + RESOLUTION_TAG_PADDING_X, top: top + RESOLUTION_TAG_PADDING_Y })
+  resolutionTag.text.set({
+    left: left + RESOLUTION_TAG_PADDING_X,
+    top: top + RESOLUTION_TAG_PADDING_Y,
+  })
   resolutionTag.background.setCoords()
   resolutionTag.text.setCoords()
   canvas.requestRenderAll()
@@ -510,9 +532,7 @@ let lastPlaced: { right: number; top: number; bottom: number } | null = null
 // 异步输出按队列依次计算位置并放入画布。
 let outputPlacementQueue: Promise<void> = Promise.resolve()
 // mask 笔迹撤销栈（LIFO，上限见 MASK_UNDO_LIMIT）：记录笔迹新增与整体清除
-type MaskUndoEntry =
-  | { type: 'add'; path: FabricObject }
-  | { type: 'clear'; paths: FabricObject[] }
+type MaskUndoEntry = { type: 'add'; path: FabricObject } | { type: 'clear'; paths: FabricObject[] }
 const maskUndoStack: MaskUndoEntry[] = []
 // mask 笔迹共享裁剪框（限制笔迹不画出目标图片；fabric 允许跨对象共享 clipPath 实例）
 let maskClipRect: Rect | null = null
@@ -623,7 +643,11 @@ function suppressContextMenu(event: Event): void {
 function isCreativeDropCandidate(dataTransfer: DataTransfer | null): boolean {
   if (!dataTransfer) return false
   const types = Array.from(dataTransfer.types ?? [])
-  return types.includes(CREATIVE_OUTPUT_DRAG_MIME) || types.includes('Files') || dataTransfer.files.length > 0
+  return (
+    types.includes(CREATIVE_OUTPUT_DRAG_MIME) ||
+    types.includes('Files') ||
+    dataTransfer.files.length > 0
+  )
 }
 
 function onDragEnter(event: DragEvent): void {
@@ -725,7 +749,10 @@ function bindCanvasEvents(): void {
     wheel.stopPropagation()
     if (wheel.ctrlKey) {
       // 浏览器会给触控板捏合 wheel 标记 ctrlKey；以光标位置为缩放中心。
-      const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, canvas.getZoom() * ZOOM_WHEEL_FACTOR ** wheel.deltaY))
+      const next = Math.min(
+        MAX_ZOOM,
+        Math.max(MIN_ZOOM, canvas.getZoom() * ZOOM_WHEEL_FACTOR ** wheel.deltaY),
+      )
       canvas.zoomToPoint(new Point(wheel.offsetX, wheel.offsetY), next)
     } else {
       // 普通双指滚动沿手指方向平移画布，取反 wheel delta 抵消浏览器滚动语义。
@@ -856,7 +883,10 @@ function touchPoints(event: TouchEvent): [TouchPoint, TouchPoint] | null {
   ]
 }
 
-function midpointAndDistance(points: [TouchPoint, TouchPoint]): { midpoint: TouchPoint; distance: number } {
+function midpointAndDistance(points: [TouchPoint, TouchPoint]): {
+  midpoint: TouchPoint
+  distance: number
+} {
   const [first, second] = points
   return {
     midpoint: {
@@ -949,8 +979,10 @@ function onCanvasTouchMove(event: TouchEvent): void {
   vpt[2] = start[2] * linearRatio
   vpt[3] = start[3] * linearRatio
   const viewport = viewportPointForClient(midpoint)
-  vpt[4] = viewport.x - (vpt[0] * pinchGesture.startScenePoint.x + vpt[2] * pinchGesture.startScenePoint.y)
-  vpt[5] = viewport.y - (vpt[1] * pinchGesture.startScenePoint.x + vpt[3] * pinchGesture.startScenePoint.y)
+  vpt[4] =
+    viewport.x - (vpt[0] * pinchGesture.startScenePoint.x + vpt[2] * pinchGesture.startScenePoint.y)
+  vpt[5] =
+    viewport.y - (vpt[1] * pinchGesture.startScenePoint.x + vpt[3] * pinchGesture.startScenePoint.y)
   canvas.setViewportTransform(vpt)
   syncDotGrid()
   scheduleSceneSave()
@@ -1036,7 +1068,11 @@ function pickImage(target: FabricObject | undefined): FabricObject | null {
 function onKeyDown(event: KeyboardEvent): void {
   if (!canvas) return
   const target = event.target as HTMLElement | null
-  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
+  if (
+    target &&
+    (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+  )
+    return
   if (event.key === 'Escape' && boxSelectMode.value) {
     event.preventDefault()
     setBoxSelectMode(false)
@@ -1047,7 +1083,7 @@ function onKeyDown(event: KeyboardEvent): void {
     undoMask()
     return
   }
-  if (painting.value || event.key !== 'Delete' && event.key !== 'Backspace') return
+  if (painting.value || (event.key !== 'Delete' && event.key !== 'Backspace')) return
   const selected = canvas.getActiveObjects()
   if (!selected.length) return
   event.preventDefault()
@@ -1074,7 +1110,9 @@ const guideKey = computed<CreativeCanvasGuide | null>(() => {
 
 // 重新统计画布上的图片对象（不含描边、分辨率标记等辅助对象）
 function syncImageCount(): void {
-  imageCount.value = canvas ? canvas.getObjects().filter((object) => objectData(object).kind === 'image').length : 0
+  imageCount.value = canvas
+    ? canvas.getObjects().filter((object) => objectData(object).kind === 'image').length
+    : 0
 }
 
 // 选中图片时登记为涂抹锚点（换选自动切换）；仅局部重绘模式下登记
@@ -1279,7 +1317,13 @@ function syncOutlineToObject(rect: Rect, object: FabricObject): void {
   // ActiveSelection 改变对象父级后，刷新角点缓存以取得当前场景坐标。
   object.setCoords()
   const bounds = object.getBoundingRect()
-  rect.set({ left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height, angle: 0 })
+  rect.set({
+    left: bounds.left,
+    top: bounds.top,
+    width: bounds.width,
+    height: bounds.height,
+    angle: 0,
+  })
   rect.setCoords()
 }
 
@@ -1465,7 +1509,10 @@ function centeredPlacementPoint(
   }
 }
 
-function recordLastPlaced(position: { x: number; y: number }, size: { width: number; height: number }): void {
+function recordLastPlaced(
+  position: { x: number; y: number },
+  size: { width: number; height: number },
+): void {
   lastPlaced = {
     right: position.x + size.width,
     top: position.y,
@@ -1517,7 +1564,11 @@ async function addImageToScene(
 }
 
 // 收割成功的输出自动上板：通过队列串行执行，记录 blob → 放置 → 视角移动到新图中心
-async function placeOutput(asset: { blob: Blob; runId: string; outputIndex: number }): Promise<void> {
+async function placeOutput(asset: {
+  blob: Blob
+  runId: string
+  outputIndex: number
+}): Promise<void> {
   const placement = outputPlacementQueue.then(async () => {
     await sceneRestorePromise
     if (sceneDisposed) return
@@ -1582,7 +1633,10 @@ async function addUploadedImageAt(blob: Blob, center: { x: number; y: number }):
   await sceneRestorePromise
   if (sceneDisposed) return
   if (!canvas) return
-  const assetKey = localAssetKey('source', `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+  const assetKey = localAssetKey(
+    'source',
+    `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  )
   try {
     await saveAsset({ key: assetKey, kind: 'source', blob, createdAt: Date.now() })
   } catch (error) {
@@ -1600,12 +1654,7 @@ async function addUploadedImageAt(blob: Blob, center: { x: number; y: number }):
     const size = await probeImageSize(blob)
     const scale = PLACE_SCALE
     const position = centeredPlacementPoint(size, center, scale)
-    const image = await addImageToScene(
-      blob,
-      { assetKey },
-      position,
-      scale,
-    )
+    const image = await addImageToScene(blob, { assetKey }, position, scale)
     if (image) {
       recordLastPlaced(position, { width: size.width * scale, height: size.height * scale })
     }
@@ -1637,7 +1686,9 @@ async function importDroppedOutput(
   payload: { runId: string; outputIndex: number },
   center: { x: number; y: number },
 ): Promise<void> {
-  const asset = await loadAsset(outputAssetKey(payload.runId, payload.outputIndex)).catch(() => null)
+  const asset = await loadAsset(outputAssetKey(payload.runId, payload.outputIndex)).catch(
+    () => null,
+  )
   if (!asset || asset.kind !== 'output') {
     emit('error', t('creative.error.dropHistoryUnavailable'))
     return
@@ -1707,7 +1758,11 @@ async function getMaskBlob(): Promise<Blob | null> {
 
   const rect = image.getBoundingRect()
   // 展示用紫色叠加层，导出先统一改为纯白轨迹，结束后恢复原样。
-  const styleBackup = maskObjects.map((object) => ({ object, fill: object.fill, stroke: object.stroke }))
+  const styleBackup = maskObjects.map((object) => ({
+    object,
+    fill: object.fill,
+    stroke: object.stroke,
+  }))
   styleBackup.forEach(({ object }) => {
     object.set({
       fill: object.fill ? MASK_COLOR : object.fill,
@@ -1849,7 +1904,9 @@ function persistSceneNow(): Promise<void> {
 // 锚点/参考图描边和分辨率标记是运行时辅助对象，不持久化
 function snapshotScene(): string {
   if (!canvas) return '{}'
-  const json = canvas.toObject(['data']) as { objects?: Array<Record<string, unknown> & ObjectWithData> }
+  const json = canvas.toObject(['data']) as {
+    objects?: Array<Record<string, unknown> & ObjectWithData>
+  }
   for (const object of json.objects ?? []) {
     const assetKey = object.data?.assetKey
     if (isImageSnapshotObject(object) && typeof assetKey === 'string') {
@@ -1874,11 +1931,14 @@ async function restoreScene(generation: number): Promise<void> {
     return
   }
   const pendingUrls: string[] = []
-  const isCurrent = () => !sceneDisposed && canvas === target && sceneRestoreGeneration === generation
+  const isCurrent = () =>
+    !sceneDisposed && canvas === target && sceneRestoreGeneration === generation
   try {
     const stored = await loadSceneJson(SCENE_KEY)
     if (!stored || !isCurrent()) return
-    const parsed = JSON.parse(stored) as { objects?: Array<Record<string, unknown> & ObjectWithData> }
+    const parsed = JSON.parse(stored) as {
+      objects?: Array<Record<string, unknown> & ObjectWithData>
+    }
     const objects = Array.isArray(parsed.objects) ? parsed.objects : []
     const restored: typeof objects = []
     for (const object of objects) {
@@ -1947,7 +2007,9 @@ async function restoreScene(generation: number): Promise<void> {
 function onFilesPicked(event: Event): void {
   const input = event.target as HTMLInputElement
   const allowedMIMEs = new Set(props.allowedMimes.map((mime) => mime.toLowerCase()))
-  const files = Array.from(input.files ?? []).filter((file) => allowedMIMEs.has(file.type.toLowerCase()))
+  const files = Array.from(input.files ?? []).filter((file) =>
+    allowedMIMEs.has(file.type.toLowerCase()),
+  )
   input.value = ''
   if (!files.length) return
   cropQueue.value = [...cropQueue.value, ...files]

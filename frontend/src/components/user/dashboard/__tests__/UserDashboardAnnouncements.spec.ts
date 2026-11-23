@@ -64,9 +64,10 @@ describe('UserDashboardAnnouncements', () => {
     store.announcements = [2, 6, 1, 5, 3, 4].map((id) =>
       createAnnouncement(id, {
         read_at: id % 2 === 0 ? undefined : '2026-08-01T13:00:00Z',
-        content: id === 6
-          ? '# Release **ready**\n\n<script>unsafe()</script><p>More details</p>'
-          : `Content ${id}`,
+        content:
+          id === 6
+            ? '# Release **ready**\n\n<script>unsafe()</script><p>More details</p>'
+            : `Content ${id}`,
       }),
     )
 
@@ -108,9 +109,12 @@ describe('UserDashboardAnnouncements', () => {
   // Summaries show the opening paragraph and keep subsequent details in the dialog.
   it('uses opening prose instead of tables and code in announcement previews', () => {
     const store = useAnnouncementStore()
-    store.announcements = [createAnnouncement(1, {
-      content: 'Prices have changed.\n\n| Size | Price |\n| --- | --- |\n| 1K | 2 credits |\n\n```sh\nsecret-example-command\n```\n\nSee the announcement for details.\n\n<table><tr><td>hidden-table-value</td></tr></table><script>unsafe()</script>',
-    })]
+    store.announcements = [
+      createAnnouncement(1, {
+        content:
+          'Prices have changed.\n\n| Size | Price |\n| --- | --- |\n| 1K | 2 credits |\n\n```sh\nsecret-example-command\n```\n\nSee the announcement for details.\n\n<table><tr><td>hidden-table-value</td></tr></table><script>unsafe()</script>',
+      }),
+    ]
     const wrapper = mount(UserDashboardAnnouncements)
     const item = wrapper.find('[data-testid="announcement-timeline-item"]')
 
@@ -127,12 +131,16 @@ describe('UserDashboardAnnouncements', () => {
   // Its preview uses the existing detail prompt and keeps the announcement available.
   it('uses the detail prompt when an announcement contains only a table', () => {
     const store = useAnnouncementStore()
-    store.announcements = [createAnnouncement(1, {
-      content: '| Size | Price |\n| --- | --- |\n| 1K | 2 credits |',
-    })]
+    store.announcements = [
+      createAnnouncement(1, {
+        content: '| Size | Price |\n| --- | --- |\n| 1K | 2 credits |',
+      }),
+    ]
     const wrapper = mount(UserDashboardAnnouncements)
 
-    expect(wrapper.find('[data-testid="announcement-timeline-item"]').text()).toContain('dashboard.announcementNoSummary')
+    expect(wrapper.find('[data-testid="announcement-timeline-item"]').text()).toContain(
+      'dashboard.announcementNoSummary',
+    )
     wrapper.unmount()
   })
 

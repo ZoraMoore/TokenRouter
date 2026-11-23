@@ -16,7 +16,12 @@ const model = (name: string, requests: number, tokens: number, cost: number): Mo
 })
 
 describe('rankModels', () => {
-  const models = [model('a', 1, 600, 3), model('b', 3, 300, 1), model('c', 0, 100, 0), model('d', 2, 0, 0)]
+  const models = [
+    model('a', 1, 600, 3),
+    model('b', 3, 300, 1),
+    model('c', 0, 100, 0),
+    model('d', 2, 0, 0),
+  ]
 
   it('按指标降序排列并计算占全部模型的比例', () => {
     const ranking = rankModels(models, 'tokens', 2)
@@ -26,8 +31,16 @@ describe('rankModels', () => {
   })
 
   it('跳过该指标为 0 的模型，命中率按 Token 排序', () => {
-    expect(rankModels(models, 'requests', 5).top.map((item) => item.model.model)).toEqual(['b', 'd', 'a'])
-    expect(rankModels(models, 'cacheHitRate', 5).top.map((item) => item.model.model)).toEqual(['a', 'b', 'c'])
+    expect(rankModels(models, 'requests', 5).top.map((item) => item.model.model)).toEqual([
+      'b',
+      'd',
+      'a',
+    ])
+    expect(rankModels(models, 'cacheHitRate', 5).top.map((item) => item.model.model)).toEqual([
+      'a',
+      'b',
+      'c',
+    ])
   })
 
   it('全部模型都在排行内时没有其他行', () => {

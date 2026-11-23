@@ -143,7 +143,11 @@ it('用量分组徽章优先显示译文，缺少展示名称时使用业务名�
   const wrapper = mount(UsageTable, {
     props: {
       data: [
-        { ...baseImageRow, request_id: 'translated', group: { id: 1, name: 'business-name', display_name: 'English group' } },
+        {
+          ...baseImageRow,
+          request_id: 'translated',
+          group: { id: 1, name: 'business-name', display_name: 'English group' },
+        },
         { ...baseImageRow, request_id: 'original', group: { id: 2, name: 'Original group' } },
       ],
       loading: false,
@@ -152,7 +156,10 @@ it('用量分组徽章优先显示译文，缺少展示名称时使用业务名�
     },
     global: {
       stubs: {
-        DataTable: { props: ['data'], template: '<div><slot v-for="row in data" name="cell-group" :row="row" /></div>' },
+        DataTable: {
+          props: ['data'],
+          template: '<div><slot v-for="row in data" name="cell-group" :row="row" /></div>',
+        },
         GroupBadge: { props: ['name'], template: '<span data-test="group-name">{{ name }}</span>' },
         EmptyState: true,
         Icon: true,
@@ -160,8 +167,13 @@ it('用量分组徽章优先显示译文，缺少展示名称时使用业务名�
       },
     },
   })
-  expect(wrapper.findAll('[data-test="group-name"]').map(item => item.text())).toEqual(['English group', 'Original group'])
-  await wrapper.setProps({ data: [{ ...baseImageRow, group: { id: 1, name: 'business-name', display_name: '中文分组' } }] })
+  expect(wrapper.findAll('[data-test="group-name"]').map((item) => item.text())).toEqual([
+    'English group',
+    'Original group',
+  ])
+  await wrapper.setProps({
+    data: [{ ...baseImageRow, group: { id: 1, name: 'business-name', display_name: '中文分组' } }],
+  })
   expect(wrapper.get('[data-test="group-name"]').text()).toBe('中文分组')
   wrapper.unmount()
 })
@@ -186,7 +198,10 @@ describe('admin UsageTable request ID column', () => {
     expect(wrapper.text()).toContain('req-admin-visible-id')
     await wrapper.get('button[title="Copy request ID"]').trigger('click')
 
-    expect(clipboardMocks.copyToClipboard).toHaveBeenCalledWith('req-admin-visible-id', 'Request ID copied')
+    expect(clipboardMocks.copyToClipboard).toHaveBeenCalledWith(
+      'req-admin-visible-id',
+      'Request ID copied',
+    )
     expect(wrapper.get('button').attributes('title')).toBe('Copied')
   })
 })
@@ -196,9 +211,29 @@ describe('使用记录 TPS 列', () => {
     const wrapper = mount(UsageTable, {
       props: {
         data: [
-          { ...baseImageRow, request_id: 'valid', output_tokens: 100, duration_ms: 5000, ttft_ms: 1000, tps: 25 },
-          { ...baseImageRow, request_id: 'missing', output_tokens: 100, duration_ms: 5000, ttft_ms: null },
-          { ...baseImageRow, request_id: 'rounding', output_tokens: 23, duration_ms: 21000, ttft_ms: 1000, tps: 1.2 },
+          {
+            ...baseImageRow,
+            request_id: 'valid',
+            output_tokens: 100,
+            duration_ms: 5000,
+            ttft_ms: 1000,
+            tps: 25,
+          },
+          {
+            ...baseImageRow,
+            request_id: 'missing',
+            output_tokens: 100,
+            duration_ms: 5000,
+            ttft_ms: null,
+          },
+          {
+            ...baseImageRow,
+            request_id: 'rounding',
+            output_tokens: 23,
+            duration_ms: 21000,
+            ttft_ms: 1000,
+            tps: 1.2,
+          },
         ],
         columns: [{ key: 'tps', label: 'TPS' }],
       },
@@ -206,7 +241,11 @@ describe('使用记录 TPS 列', () => {
         stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true },
       },
     })
-    expect(wrapper.findAll('.tps-cell').map(cell => cell.text())).toEqual(['25.0 tok/s', '-', '1.2 tok/s'])
+    expect(wrapper.findAll('.tps-cell').map((cell) => cell.text())).toEqual([
+      '25.0 tok/s',
+      '-',
+      '1.2 tok/s',
+    ])
     expect(wrapper.get('.tps-cell span').attributes('title')).toBe('usage.tpsHint')
     wrapper.unmount()
   })
@@ -216,21 +255,23 @@ describe('admin UsageTable detailed timing tooltip', () => {
   it('renders the request stage timings from the latency info button', async () => {
     const wrapper = mount(UsageTable, {
       props: {
-        data: [{
-          ...baseImageRow,
-          detailed_timing: {
-            request_content_length: 8360000,
-            provider_slot_acquired_ms: 120,
-            upstream_got_conn_ms: 200,
-            upstream_get_conn_ms: 180,
-            upstream_wrote_request_ms: 420,
-            upstream_first_response_byte_ms: 980,
-            upstream_first_event_ms: 1020,
-            first_visible_output_ms: 1060,
-            first_downstream_flush_ms: 1080,
-            upstream_attempt_count: 2,
+        data: [
+          {
+            ...baseImageRow,
+            detailed_timing: {
+              request_content_length: 8360000,
+              provider_slot_acquired_ms: 120,
+              upstream_got_conn_ms: 200,
+              upstream_get_conn_ms: 180,
+              upstream_wrote_request_ms: 420,
+              upstream_first_response_byte_ms: 980,
+              upstream_first_event_ms: 1020,
+              first_visible_output_ms: 1060,
+              first_downstream_flush_ms: 1080,
+              upstream_attempt_count: 2,
+            },
           },
-        }],
+        ],
         loading: false,
         columns: [{ key: 'latency', label: 'Latency' }],
       },
@@ -255,10 +296,12 @@ describe('admin UsageTable detailed timing tooltip', () => {
   it('keeps the timing tooltip open after a mobile-style click until toggled again', async () => {
     const wrapper = mount(UsageTable, {
       props: {
-        data: [{
-          ...baseImageRow,
-          detailed_timing: { provider_slot_acquired_ms: 120 },
-        }],
+        data: [
+          {
+            ...baseImageRow,
+            detailed_timing: { provider_slot_acquired_ms: 120 },
+          },
+        ],
         loading: false,
         columns: [{ key: 'latency', label: 'Latency' }],
       },
@@ -380,84 +423,99 @@ describe('admin UsageTable tooltip', () => {
   })
 
   it.each([
-    { triggerIndex: 0, tooltipTestId: 'token-detail-tooltip', tooltipWidth: 260, tooltipHeight: 180 },
-    { triggerIndex: 1, tooltipTestId: 'cost-detail-tooltip', tooltipWidth: 296, tooltipHeight: 340 },
-  ])('keeps $tooltipTestId inside a narrow viewport', async ({ triggerIndex, tooltipTestId, tooltipWidth, tooltipHeight }) => {
-    const viewportWidthSpy = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(320)
-    const viewportHeightSpy = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(640)
-    const rectSpy = vi.mocked(HTMLElement.prototype.getBoundingClientRect)
-    rectSpy.mockImplementation(function (this: HTMLElement) {
-      if (this.dataset.testid === tooltipTestId) {
+    {
+      triggerIndex: 0,
+      tooltipTestId: 'token-detail-tooltip',
+      tooltipWidth: 260,
+      tooltipHeight: 180,
+    },
+    {
+      triggerIndex: 1,
+      tooltipTestId: 'cost-detail-tooltip',
+      tooltipWidth: 296,
+      tooltipHeight: 340,
+    },
+  ])(
+    'keeps $tooltipTestId inside a narrow viewport',
+    async ({ triggerIndex, tooltipTestId, tooltipWidth, tooltipHeight }) => {
+      const viewportWidthSpy = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(320)
+      const viewportHeightSpy = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(640)
+      const rectSpy = vi.mocked(HTMLElement.prototype.getBoundingClientRect)
+      rectSpy.mockImplementation(function (this: HTMLElement) {
+        if (this.dataset.testid === tooltipTestId) {
+          return {
+            x: 0,
+            y: 0,
+            top: 0,
+            left: 0,
+            right: tooltipWidth,
+            bottom: tooltipHeight,
+            width: tooltipWidth,
+            height: tooltipHeight,
+            toJSON: () => ({}),
+          } as DOMRect
+        }
+
         return {
-          x: 0,
-          y: 0,
-          top: 0,
-          left: 0,
-          right: tooltipWidth,
-          bottom: tooltipHeight,
-          width: tooltipWidth,
-          height: tooltipHeight,
+          x: 280,
+          y: 300,
+          top: 300,
+          left: 280,
+          right: 304,
+          bottom: 320,
+          width: 24,
+          height: 20,
           toJSON: () => ({}),
         } as DOMRect
-      }
+      })
 
-      return {
-        x: 280,
-        y: 300,
-        top: 300,
-        left: 280,
-        right: 304,
-        bottom: 320,
-        width: 24,
-        height: 20,
-        toJSON: () => ({}),
-      } as DOMRect
-    })
-
-    const wrapper = mount(UsageTable, {
-      props: {
-        data: [{
-          request_id: 'req-mobile-tooltip',
-          model: 'gpt-5.4',
-          actual_cost: 0.092883,
-          total_cost: 0.092883,
-          rate_multiplier: 1,
-          input_cost: 0.020285,
-          output_cost: 0.00303,
-          cache_creation_cost: 0,
-          cache_read_cost: 0.069568,
-          input_tokens: 4057,
-          output_tokens: 101,
-        }],
-        loading: false,
-        columns: [],
-      },
-      global: {
-        stubs: {
-          DataTable: DataTableStub,
-          EmptyState: true,
-          Icon: true,
-          Teleport: true,
+      const wrapper = mount(UsageTable, {
+        props: {
+          data: [
+            {
+              request_id: 'req-mobile-tooltip',
+              model: 'gpt-5.4',
+              actual_cost: 0.092883,
+              total_cost: 0.092883,
+              rate_multiplier: 1,
+              input_cost: 0.020285,
+              output_cost: 0.00303,
+              cache_creation_cost: 0,
+              cache_read_cost: 0.069568,
+              input_tokens: 4057,
+              output_tokens: 101,
+            },
+          ],
+          loading: false,
+          columns: [],
         },
-      },
-    })
+        global: {
+          stubs: {
+            DataTable: DataTableStub,
+            EmptyState: true,
+            Icon: true,
+            Teleport: true,
+          },
+        },
+      })
 
-    try {
-      await wrapper.findAll('.group.relative')[triggerIndex].trigger('mouseenter')
-      await nextTick()
-      await nextTick()
+      try {
+        await wrapper.findAll('.group.relative')[triggerIndex].trigger('mouseenter')
+        await nextTick()
+        await nextTick()
 
-      const tooltip = wrapper.get(`[data-testid="${tooltipTestId}"]`)
-      const left = Number.parseFloat((tooltip.element as HTMLElement).style.left)
-      expect(left).toBeGreaterThanOrEqual(12)
-      expect(left + tooltipWidth).toBeLessThanOrEqual(308)
-      expect(tooltip.classes()).not.toContain('invisible')
-    } finally {
-      wrapper.unmount()
-      viewportWidthSpy.mockRestore()
-      viewportHeightSpy.mockRestore()
-    }
-  })
+        const tooltip = wrapper.get(`[data-testid="${tooltipTestId}"]`)
+        const left = Number.parseFloat((tooltip.element as HTMLElement).style.left)
+        expect(left).toBeGreaterThanOrEqual(12)
+        expect(left + tooltipWidth).toBeLessThanOrEqual(308)
+        expect(tooltip.classes()).not.toContain('invisible')
+      } finally {
+        wrapper.unmount()
+        viewportWidthSpy.mockRestore()
+        viewportHeightSpy.mockRestore()
+      }
+    },
+  )
 
   // 后端确认上游模型与出站模型不同后展示声明，未知模型保持未知。
   it.each([
@@ -466,29 +524,48 @@ describe('admin UsageTable tooltip', () => {
     { mismatch: null, response: null, visible: false },
     { mismatch: undefined, response: undefined, visible: false },
     { mismatch: true, response: '', visible: false },
-  ])('renders the response model only on a known mismatch: $mismatch/$visible', ({ mismatch, response, visible }) => {
-    const wrapper = mount(UsageTable, {
-      props: {
-        data: [{ ...baseImageRow, model: 'public-model', upstream_model: 'sent-model',
-          model_mapping_chain: 'public-model→sent-model',
-          upstream_response_model: response, upstream_model_mismatch: mismatch }],
-        loading: false,
-        columns: [],
-      },
-      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
-    })
-    const model = wrapper.find('[data-testid="upstream-response-model"]')
-    expect(model.exists()).toBe(visible)
-    expect(wrapper.text()).toContain('public-model')
-    expect(wrapper.text()).toContain('sent-model')
-    if (visible) {
-      expect(model.text()).toContain('↳')
-      expect(model.text()).toContain(response)
-      expect(model.attributes('title')).toContain(`sent-model → ${response}`)
-      expect(model.classes()).toEqual(expect.arrayContaining(['text-xs', 'break-all', 'text-orange-600', 'dark:text-orange-400']))
-    }
-    wrapper.unmount()
-  })
+  ])(
+    'renders the response model only on a known mismatch: $mismatch/$visible',
+    ({ mismatch, response, visible }) => {
+      const wrapper = mount(UsageTable, {
+        props: {
+          data: [
+            {
+              ...baseImageRow,
+              model: 'public-model',
+              upstream_model: 'sent-model',
+              model_mapping_chain: 'public-model→sent-model',
+              upstream_response_model: response,
+              upstream_model_mismatch: mismatch,
+            },
+          ],
+          loading: false,
+          columns: [],
+        },
+        global: {
+          stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true },
+        },
+      })
+      const model = wrapper.find('[data-testid="upstream-response-model"]')
+      expect(model.exists()).toBe(visible)
+      expect(wrapper.text()).toContain('public-model')
+      expect(wrapper.text()).toContain('sent-model')
+      if (visible) {
+        expect(model.text()).toContain('↳')
+        expect(model.text()).toContain(response)
+        expect(model.attributes('title')).toContain(`sent-model → ${response}`)
+        expect(model.classes()).toEqual(
+          expect.arrayContaining([
+            'text-xs',
+            'break-all',
+            'text-orange-600',
+            'dark:text-orange-400',
+          ]),
+        )
+      }
+      wrapper.unmount()
+    },
+  )
 
   it('shows requested and upstream models separately for admin rows', () => {
     const row = {
@@ -676,7 +753,10 @@ describe('admin UsageTable request ID column', () => {
     expect(wrapper.text()).toContain('req-admin-visible-id')
     await wrapper.get('button[title="Copy request ID"]').trigger('click')
 
-    expect(clipboardMocks.copyToClipboard).toHaveBeenCalledWith('req-admin-visible-id', 'Request ID copied')
+    expect(clipboardMocks.copyToClipboard).toHaveBeenCalledWith(
+      'req-admin-visible-id',
+      'Request ID copied',
+    )
   })
 
   it('renders and copies the upstream ID', async () => {
@@ -701,7 +781,10 @@ describe('admin UsageTable request ID column', () => {
     expect(copyButtons).toHaveLength(1)
     await copyButtons[0].trigger('click')
 
-    expect(clipboardMocks.copyToClipboard).toHaveBeenCalledWith('20260903082826779695', 'Upstream ID copied')
+    expect(clipboardMocks.copyToClipboard).toHaveBeenCalledWith(
+      '20260903082826779695',
+      'Upstream ID copied',
+    )
   })
 })
 describe('admin UsageTable IP geolocation batch toolbar', () => {
@@ -788,7 +871,11 @@ describe('admin UsageTable IP geolocation batch toolbar', () => {
   })
 
   it('renders IpGeoCell content for ip_address cells', () => {
-    ipGeoMocks.getEntry.mockReturnValue({ status: 'success', label: 'CN · Guangdong · Shenzhen', detail: {} })
+    ipGeoMocks.getEntry.mockReturnValue({
+      status: 'success',
+      label: 'CN · Guangdong · Shenzhen',
+      detail: {},
+    })
     const wrapper = mount(UsageTable, {
       props: {
         data: [{ request_id: 'r1', ip_address: '121.35.47.43' }],
@@ -839,11 +926,9 @@ describe('admin UsageTable deleted-user badge', () => {
       },
     })
 
-    expect(wrapper.get('[data-test="usage-user-cell"]').classes()).toEqual(expect.arrayContaining([
-      'justify-end',
-      'md:w-32',
-      'md:justify-start',
-    ]))
+    expect(wrapper.get('[data-test="usage-user-cell"]').classes()).toEqual(
+      expect.arrayContaining(['justify-end', 'md:w-32', 'md:justify-start']),
+    )
     expect(wrapper.get('[data-test="usage-user-cell"]').classes()).not.toContain('w-32')
     expect(wrapper.get('[data-test="usage-user-email"]').classes()).toContain('truncate')
     expect(wrapper.get('[data-test="usage-user-email"]').text()).toBe('m***s')
@@ -854,7 +939,9 @@ describe('admin UsageTable deleted-user badge', () => {
   it('uses the same first-and-last masking rule for a one-character email local part', () => {
     const wrapper = mount(UsageTable, {
       props: {
-        data: [{ request_id: 'req-short-email', user_id: 8, user: { id: 8, email: 'a@example.com' } }],
+        data: [
+          { request_id: 'req-short-email', user_id: 8, user: { id: 8, email: 'a@example.com' } },
+        ],
         loading: false,
         columns: [{ key: 'user', label: 'User' }],
         userClickable: false,
@@ -872,7 +959,13 @@ describe('admin UsageTable deleted-user badge', () => {
   it('prefers a custom username while preserving the email in the title', () => {
     const wrapper = mount(UsageTable, {
       props: {
-        data: [{ request_id: 'req-username', user_id: 7, user: { id: 7, username: 'Ada', email: 'ada@example.com' } }],
+        data: [
+          {
+            request_id: 'req-username',
+            user_id: 7,
+            user: { id: 7, username: 'Ada', email: 'ada@example.com' },
+          },
+        ],
         loading: false,
         columns: [{ key: 'user', label: 'User' }],
         userClickable: false,
@@ -884,7 +977,9 @@ describe('admin UsageTable deleted-user badge', () => {
     })
 
     expect(wrapper.get('[data-test="usage-user-email"]').text()).toBe('Ada')
-    expect(wrapper.get('[data-test="usage-user-email"]').attributes('title')).toBe('Ada (ada@example.com)')
+    expect(wrapper.get('[data-test="usage-user-email"]').attributes('title')).toBe(
+      'Ada (ada@example.com)',
+    )
   })
 
   it('renders deleted badge for a soft-deleted user row', () => {

@@ -61,11 +61,7 @@
 
       <!-- Multi-Select (Checkboxes) -->
       <div v-else-if="attr.type === 'multi_select'" class="space-y-2">
-        <label
-          v-for="opt in attr.options"
-          :key="opt.value"
-          class="flex items-center gap-2"
-        >
+        <label v-for="opt in attr.options" :key="opt.value" class="flex items-center gap-2">
           <input
             type="checkbox"
             :value="opt.value"
@@ -126,7 +122,7 @@ const loadUserValues = async () => {
   try {
     const values = await adminAPI.userAttributes.getUserAttributeValues(props.userId)
     const valuesMap: UserAttributeValuesMap = {}
-    values.forEach(v => {
+    values.forEach((v) => {
       valuesMap[v.attribute_id] = v.value
     })
     localValues.value = { ...valuesMap }
@@ -174,20 +170,28 @@ const toggleMultiSelectOption = (attrId: number, optionValue: string) => {
   emitChange()
 }
 
-watch(() => props.modelValue, (newVal) => {
-  if (newVal && Object.keys(newVal).length > 0) {
-    localValues.value = { ...newVal }
-  }
-}, { immediate: true })
+watch(
+  () => props.modelValue,
+  (newVal) => {
+    if (newVal && Object.keys(newVal).length > 0) {
+      localValues.value = { ...newVal }
+    }
+  },
+  { immediate: true },
+)
 
-watch(() => props.userId, (newUserId) => {
-  if (newUserId) {
-    loadUserValues()
-  } else {
-    // Reset for new user
-    localValues.value = {}
-  }
-}, { immediate: true })
+watch(
+  () => props.userId,
+  (newUserId) => {
+    if (newUserId) {
+      loadUserValues()
+    } else {
+      // Reset for new user
+      localValues.value = {}
+    }
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   loadAttributes()

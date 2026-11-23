@@ -172,8 +172,10 @@ vi.mock('@/composables/useBalanceDisplay', () => ({
   useBalanceDisplay: () => ({
     balanceUnitName: { value: 'USD' },
     balanceUnitSymbol: { value: '$' },
-    formatBalanceAmount: (value: number | null | undefined, options?: { fractionDigits?: number }) =>
-      `$${Number(value ?? 0).toFixed(options?.fractionDigits ?? 2)}`,
+    formatBalanceAmount: (
+      value: number | null | undefined,
+      options?: { fractionDigits?: number },
+    ) => `$${Number(value ?? 0).toFixed(options?.fractionDigits ?? 2)}`,
   }),
 }))
 
@@ -289,14 +291,16 @@ const SelectStub = {
   name: 'Select',
   props: ['modelValue', 'options', 'disabled'],
   emits: ['update:modelValue', 'change'],
-  template: '<button type="button" :disabled="disabled" @click="$emit(\'update:modelValue\', options?.[0]?.value ?? null)"></button>',
+  template:
+    '<button type="button" :disabled="disabled" @click="$emit(\'update:modelValue\', options?.[0]?.value ?? null)"></button>',
 }
 
 const SearchInputStub = {
   name: 'SearchInput',
   props: ['modelValue'],
   emits: ['update:modelValue', 'search'],
-  template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  template:
+    '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
 }
 
 const ToggleStub = {
@@ -326,7 +330,8 @@ const GroupOptionItemStub = {
   name: 'GroupOptionItem',
   inheritAttrs: false,
   props: ['name', 'capacity', 'rateMultiplier', 'userRateMultiplier'],
-  template: '<span data-test="group-option-item" :data-has-capacity="capacity ? \'true\' : \'false\'">{{ name }}</span>',
+  template:
+    '<span data-test="group-option-item" :data-has-capacity="capacity ? \'true\' : \'false\'">{{ name }}</span>',
 }
 
 const TfCliImportDialogStub = {
@@ -436,52 +441,64 @@ describe('user KeysView column settings', () => {
     { userID: 233, scope: 'team', ownerID: 234, expectedRate: 0.2 },
     { userID: 233, scope: 'team', ownerID: null, expectedRate: 0.2 },
     { userID: 234, scope: 'team', ownerID: 233, expectedRate: 0.2 },
-  ])('用户 $userID 的 $scope 密钥在 owner $ownerID 时展示 $expectedRate 倍率', async ({ userID, scope, ownerID, expectedRate }) => {
-    authState.user.id = userID
-    routeQuery.scope = scope
-    const rawRates = { 8: 0.2 }
-    const group = { id: 8, name: 'OpenAI', platform: 'openai', rate_multiplier: 0.14 }
-    const key = { ...createApiKey(), user_id: userID, group_id: 8, group }
-    getUserGroupRates.mockResolvedValue(rawRates)
-    getCurrentTeam.mockResolvedValue({ owner: { user_id: ownerID } })
-    getAvailableGroups.mockResolvedValue([group])
-    listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
-    const wrapper = await mountView()
+  ])(
+    '用户 $userID 的 $scope 密钥在 owner $ownerID 时展示 $expectedRate 倍率',
+    async ({ userID, scope, ownerID, expectedRate }) => {
+      authState.user.id = userID
+      routeQuery.scope = scope
+      const rawRates = { 8: 0.2 }
+      const group = { id: 8, name: 'OpenAI', platform: 'openai', rate_multiplier: 0.14 }
+      const key = { ...createApiKey(), user_id: userID, group_id: 8, group }
+      getUserGroupRates.mockResolvedValue(rawRates)
+      getCurrentTeam.mockResolvedValue({ owner: { user_id: ownerID } })
+      getAvailableGroups.mockResolvedValue([group])
+      listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+      const wrapper = await mountView()
 
-    // 表格与修改分组菜单都读取当前作用域的展示倍率。
-    expect(wrapper.get('[data-test="group"]').findComponent({ name: 'GroupBadge' }).props('userRateMultiplier')).toBe(expectedRate)
-    await wrapper.get('[title="keys.clickToChangeGroup"]').trigger('click')
-    await nextTick()
-    expect(wrapper.findComponent(GroupOptionItemStub).props('userRateMultiplier')).toBe(expectedRate)
+      // 表格与修改分组菜单都读取当前作用域的展示倍率。
+      expect(
+        wrapper
+          .get('[data-test="group"]')
+          .findComponent({ name: 'GroupBadge' })
+          .props('userRateMultiplier'),
+      ).toBe(expectedRate)
+      await wrapper.get('[title="keys.clickToChangeGroup"]').trigger('click')
+      await nextTick()
+      expect(wrapper.findComponent(GroupOptionItemStub).props('userRateMultiplier')).toBe(
+        expectedRate,
+      )
 
-    await getButtonByText(wrapper, 'Create API Key').trigger('click')
-    await flushPromises()
-    const createGroupSelect = wrapper.findAllComponents({ name: 'Select' }).find(
-      (select) => select.attributes('data-tour') === 'key-form-group'
-    )!
-    expect(createGroupSelect.props('options')[0].userRate).toBe(expectedRate)
+      await getButtonByText(wrapper, 'Create API Key').trigger('click')
+      await flushPromises()
+      const createGroupSelect = wrapper
+        .findAllComponents({ name: 'Select' })
+        .find((select) => select.attributes('data-tour') === 'key-form-group')!
+      expect(createGroupSelect.props('options')[0].userRate).toBe(expectedRate)
 
-    await wrapper.get('[data-test="composite-key-toggle"]').trigger('click')
-    await nextTick()
-    const compositeGroupSelect = wrapper.get('[data-test="composite-group-editor"]').findComponent({ name: 'Select' })
-    expect(compositeGroupSelect.props('options')[0].userRate).toBe(expectedRate)
+      await wrapper.get('[data-test="composite-key-toggle"]').trigger('click')
+      await nextTick()
+      const compositeGroupSelect = wrapper
+        .get('[data-test="composite-group-editor"]')
+        .findComponent({ name: 'Select' })
+      expect(compositeGroupSelect.props('options')[0].userRate).toBe(expectedRate)
 
-    await getButtonByText(wrapper, 'common.cancel').trigger('click')
-    await getButtonByText(wrapper, 'Edit').trigger('click')
-    await flushPromises()
-    const editGroupSelect = wrapper.findAllComponents({ name: 'Select' }).find(
-      (select) => select.attributes('data-tour') === 'key-form-group'
-    )!
-    expect(editGroupSelect.props('options')[0].userRate).toBe(expectedRate)
-    expect(rawRates).toEqual({ 8: 0.2 })
-    expect(group.rate_multiplier).toBe(0.14)
-    if (userID === 233 && scope === 'team') {
-      expect(getCurrentTeam).toHaveBeenCalledOnce()
-    } else {
-      expect(getCurrentTeam).not.toHaveBeenCalled()
-    }
-    wrapper.unmount()
-  })
+      await getButtonByText(wrapper, 'common.cancel').trigger('click')
+      await getButtonByText(wrapper, 'Edit').trigger('click')
+      await flushPromises()
+      const editGroupSelect = wrapper
+        .findAllComponents({ name: 'Select' })
+        .find((select) => select.attributes('data-tour') === 'key-form-group')!
+      expect(editGroupSelect.props('options')[0].userRate).toBe(expectedRate)
+      expect(rawRates).toEqual({ 8: 0.2 })
+      expect(group.rate_multiplier).toBe(0.14)
+      if (userID === 233 && scope === 'team') {
+        expect(getCurrentTeam).toHaveBeenCalledOnce()
+      } else {
+        expect(getCurrentTeam).not.toHaveBeenCalled()
+      }
+      wrapper.unmount()
+    },
+  )
 
   it('团队 owner 请求失败时展示接口返回的倍率', async () => {
     authState.user.id = 233
@@ -492,11 +509,19 @@ describe('user KeysView column settings', () => {
     getCurrentTeam.mockRejectedValue(new Error('Team unavailable'))
     listKeys.mockResolvedValue({
       items: [{ ...createApiKey(), user_id: 233, group_id: 8, group }],
-      total: 1, page: 1, page_size: 20, pages: 1,
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
     })
     const wrapper = await mountView()
 
-    expect(wrapper.get('[data-test="group"]').findComponent({ name: 'GroupBadge' }).props('userRateMultiplier')).toBe(0.2)
+    expect(
+      wrapper
+        .get('[data-test="group"]')
+        .findComponent({ name: 'GroupBadge' })
+        .props('userRateMultiplier'),
+    ).toBe(0.2)
     expect(getCurrentTeam).toHaveBeenCalledOnce()
     expect(rawRates).toEqual({ 8: 0.2 })
     wrapper.unmount()
@@ -506,14 +531,21 @@ describe('user KeysView column settings', () => {
     authState.user.id = 233
     routeQuery.scope = 'team'
     let resolveTeam!: (context: { owner: { user_id: number } }) => void
-    getCurrentTeam.mockReturnValue(new Promise((resolve) => {
-      resolveTeam = resolve
-    }))
-    getUserGroupRates.mockImplementation((scope: string) => Promise.resolve({ 8: scope === 'team' ? 0.2 : 0.3 }))
+    getCurrentTeam.mockReturnValue(
+      new Promise((resolve) => {
+        resolveTeam = resolve
+      }),
+    )
+    getUserGroupRates.mockImplementation((scope: string) =>
+      Promise.resolve({ 8: scope === 'team' ? 0.2 : 0.3 }),
+    )
     const group = { id: 8, name: 'OpenAI', platform: 'openai', rate_multiplier: 0.14 }
     listKeys.mockResolvedValue({
       items: [{ ...createApiKey(), user_id: 233, group_id: 8, group }],
-      total: 1, page: 1, page_size: 20, pages: 1,
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
     })
     const wrapper = await mountView()
 
@@ -521,11 +553,21 @@ describe('user KeysView column settings', () => {
     await wrapper.get('[data-test="scope-dropdown-trigger"]').trigger('click')
     await wrapper.get('[data-test="scope-option-personal"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-test="group"]').findComponent({ name: 'GroupBadge' }).props('userRateMultiplier')).toBe(0.3)
+    expect(
+      wrapper
+        .get('[data-test="group"]')
+        .findComponent({ name: 'GroupBadge' })
+        .props('userRateMultiplier'),
+    ).toBe(0.3)
 
     resolveTeam({ owner: { user_id: 233 } })
     await flushPromises()
-    expect(wrapper.get('[data-test="group"]').findComponent({ name: 'GroupBadge' }).props('userRateMultiplier')).toBe(0.3)
+    expect(
+      wrapper
+        .get('[data-test="group"]')
+        .findComponent({ name: 'GroupBadge' })
+        .props('userRateMultiplier'),
+    ).toBe(0.3)
     wrapper.unmount()
   })
 
@@ -542,14 +584,16 @@ describe('user KeysView column settings', () => {
     await getButtonByText(wrapper, 'Create API Key').trigger('click')
     await flushPromises()
     await wrapper.get('[data-tour="key-form-name"]').setValue('preview-key')
-    const groupSelect = wrapper.findAllComponents({ name: 'Select' }).find(
-      (select) => select.attributes('data-tour') === 'key-form-group'
-    )!
+    const groupSelect = wrapper
+      .findAllComponents({ name: 'Select' })
+      .find((select) => select.attributes('data-tour') === 'key-form-group')!
     expect(groupSelect.props('options')[0].userRate).toBe(0.14)
     await groupSelect.vm.$emit('update:modelValue', 8)
     await wrapper.get('form#key-form').trigger('submit')
     await flushPromises()
-    expect(createKey).toHaveBeenCalledWith(expect.objectContaining({ name: 'preview-key', group_id: 8, scope: 'personal' }))
+    expect(createKey).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'preview-key', group_id: 8, scope: 'personal' }),
+    )
     expect(createKey.mock.calls[0]![0]).not.toHaveProperty('rate_multiplier')
     expect(createKey.mock.calls[0]![0]).not.toHaveProperty('userRate')
 
@@ -578,9 +622,11 @@ describe('user KeysView column settings', () => {
 
   it('keeps the table loading until the first API key request completes', async () => {
     let resolvePublicSettings!: (settings: Record<string, never>) => void
-    getPublicSettings.mockReturnValueOnce(new Promise((resolve) => {
-      resolvePublicSettings = resolve
-    }))
+    getPublicSettings.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolvePublicSettings = resolve
+      }),
+    )
 
     const wrapper = await mountView(false)
     await nextTick()
@@ -657,15 +703,18 @@ describe('user KeysView column settings', () => {
     await getButtonByText(wrapper, 'Import to TF CLI').trigger('click')
     await nextTick()
 
-    expect(wrapper.get('[data-test="tf-cli-dialog-stub"]').attributes('data-key-name')).toBe('test-key')
+    expect(wrapper.get('[data-test="tf-cli-dialog-stub"]').attributes('data-key-name')).toBe(
+      'test-key',
+    )
   })
 
   it('轮换先确认，取消时不发送请求', async () => {
     const wrapper = await mountView()
     await getButtonByText(wrapper, 'More').trigger('click')
     await getButtonByText(wrapper, 'keys.rotateKey').trigger('click')
-    const dialog = wrapper.findAllComponents({ name: 'ConfirmDialog' })
-      .find(component => component.props('title') === 'keys.rotateKey')!
+    const dialog = wrapper
+      .findAllComponents({ name: 'ConfirmDialog' })
+      .find((component) => component.props('title') === 'keys.rotateKey')!
 
     expect(dialog.props('show')).toBe(true)
     expect(rotateKey).not.toHaveBeenCalled()
@@ -679,12 +728,17 @@ describe('user KeysView column settings', () => {
   it('确认后只提交一次，成功展示并复制新凭据', async () => {
     const updated = { ...createApiKey(), key: 'sk-rotated-key' }
     let resolveRotation!: (key: ApiKey) => void
-    rotateKey.mockReturnValue(new Promise<ApiKey>(resolve => { resolveRotation = resolve }))
+    rotateKey.mockReturnValue(
+      new Promise<ApiKey>((resolve) => {
+        resolveRotation = resolve
+      }),
+    )
     const wrapper = await mountView()
     await getButtonByText(wrapper, 'More').trigger('click')
     await getButtonByText(wrapper, 'keys.rotateKey').trigger('click')
-    const dialog = wrapper.findAllComponents({ name: 'ConfirmDialog' })
-      .find(component => component.props('title') === 'keys.rotateKey')!
+    const dialog = wrapper
+      .findAllComponents({ name: 'ConfirmDialog' })
+      .find((component) => component.props('title') === 'keys.rotateKey')!
 
     dialog.vm.$emit('confirm')
     dialog.vm.$emit('confirm')
@@ -712,8 +766,9 @@ describe('user KeysView column settings', () => {
     const wrapper = await mountView()
     await getButtonByText(wrapper, 'More').trigger('click')
     await getButtonByText(wrapper, 'keys.rotateKey').trigger('click')
-    const dialog = wrapper.findAllComponents({ name: 'ConfirmDialog' })
-      .find(component => component.props('title') === 'keys.rotateKey')!
+    const dialog = wrapper
+      .findAllComponents({ name: 'ConfirmDialog' })
+      .find((component) => component.props('title') === 'keys.rotateKey')!
     dialog.vm.$emit('confirm')
     await flushPromises()
 
@@ -738,7 +793,7 @@ describe('user KeysView column settings', () => {
 
     expect(visibleColumnKeys(wrapper)).toContain('rate_limit')
     expect(localStorage.getItem('api-key-hidden-columns')).toBe(
-      JSON.stringify(['id', 'last_used_at', 'last_used_ip'])
+      JSON.stringify(['id', 'last_used_at', 'last_used_ip']),
     )
     expect(localStorage.getItem('api-key-column-settings-version')).toBe('3')
   })
@@ -790,7 +845,7 @@ describe('user KeysView column settings', () => {
       'actions',
     ])
     expect(localStorage.getItem('api-key-hidden-columns')).toBe(
-      JSON.stringify(['group', 'created_at', 'last_used_ip', 'id'])
+      JSON.stringify(['group', 'created_at', 'last_used_ip', 'id']),
     )
     expect(localStorage.getItem('api-key-column-settings-version')).toBe('3')
   })
@@ -804,7 +859,7 @@ describe('user KeysView column settings', () => {
     expect(visibleColumnKeys(wrapper)).not.toContain('last_used_ip')
     expect(visibleColumnKeys(wrapper)).not.toContain('id')
     expect(localStorage.getItem('api-key-hidden-columns')).toBe(
-      JSON.stringify(['group', 'last_used_ip', 'id'])
+      JSON.stringify(['group', 'last_used_ip', 'id']),
     )
     expect(localStorage.getItem('api-key-column-settings-version')).toBe('3')
   })
@@ -841,14 +896,16 @@ describe('user KeysView column settings', () => {
 
   it('marks owner-disabled team keys and prevents members from enabling them', async () => {
     listKeys.mockResolvedValueOnce({
-      items: [{
-        ...createApiKey(),
-        status: 'disabled',
-        scope: 'team',
-        team_id: 1,
-        group_id: 42,
-        team_owner_disabled: true,
-      }],
+      items: [
+        {
+          ...createApiKey(),
+          status: 'disabled',
+          scope: 'team',
+          team_id: 1,
+          group_id: 42,
+          team_owner_disabled: true,
+        },
+      ],
       total: 1,
       page: 1,
       page_size: 20,
@@ -948,48 +1005,54 @@ describe('user KeysView column settings', () => {
   })
 
   it('分组选择器优先显示当前语言的展示名称', async () => {
-    getAvailableGroups.mockResolvedValue([{ id: 42, name: 'business-group', display_name: 'English group', rate_multiplier: 1 }])
+    getAvailableGroups.mockResolvedValue([
+      { id: 42, name: 'business-group', display_name: 'English group', rate_multiplier: 1 },
+    ])
     const wrapper = await mountView()
     await getButtonByText(wrapper, 'Create API Key').trigger('click')
     await nextTick()
-    const select = wrapper.findAllComponents({ name: 'Select' }).find(
-      item => item.attributes('data-tour') === 'key-form-group'
-    )
+    const select = wrapper
+      .findAllComponents({ name: 'Select' })
+      .find((item) => item.attributes('data-tour') === 'key-form-group')
     expect(select?.props('options')[0].label).toBe('English group')
   })
 
   it('用户侧分组选择器不展示或投影容量数据', async () => {
-    getAvailableGroups.mockResolvedValueOnce([{
-      id: 42,
-      name: 'OpenAI',
-      description: 'OpenAI group',
-      display_brand: 'OpenAI',
-      rate_multiplier: 1,
-      peak_rate_enabled: false,
-      peak_start: '',
-      peak_end: '',
-      peak_rate_multiplier: 1,
-      platform: 'openai',
-      capacity: {
-        concurrency_used: 25,
-        concurrency_max: 144,
-        sessions_used: 0,
-        sessions_max: 0,
-        rpm_used: 0,
-        rpm_max: 0,
+    getAvailableGroups.mockResolvedValueOnce([
+      {
+        id: 42,
+        name: 'OpenAI',
+        description: 'OpenAI group',
+        display_brand: 'OpenAI',
+        rate_multiplier: 1,
+        peak_rate_enabled: false,
+        peak_start: '',
+        peak_end: '',
+        peak_rate_multiplier: 1,
+        platform: 'openai',
+        capacity: {
+          concurrency_used: 25,
+          concurrency_max: 144,
+          sessions_used: 0,
+          sessions_max: 0,
+          rpm_used: 0,
+          rpm_max: 0,
+        },
       },
-    }])
+    ])
     const wrapper = await mountView()
 
     await wrapper.get('[title="keys.clickToChangeGroup"]').trigger('click')
     await nextTick()
-    expect(wrapper.get('[data-test="group-option-item"]').attributes('data-has-capacity')).toBe('false')
+    expect(wrapper.get('[data-test="group-option-item"]').attributes('data-has-capacity')).toBe(
+      'false',
+    )
 
     await getButtonByText(wrapper, 'Create API Key').trigger('click')
     await nextTick()
-    const groupSelect = wrapper.findAllComponents({ name: 'Select' }).find(
-      (select) => select.attributes('data-tour') === 'key-form-group'
-    )
+    const groupSelect = wrapper
+      .findAllComponents({ name: 'Select' })
+      .find((select) => select.attributes('data-tour') === 'key-form-group')
     expect(groupSelect?.props('options')[0]).not.toHaveProperty('capacity')
   })
 
@@ -1001,49 +1064,53 @@ describe('user KeysView column settings', () => {
       page_size: 20,
       pages: 1,
     })
-    getAvailableGroups.mockImplementation((_scope, subscriptionID?: number) => Promise.resolve(
-      subscriptionID === 71
-        ? [{ id: 42, name: 'OpenAI', platform: 'openai', rate_multiplier: 1 }]
-        : [
-            { id: 42, name: 'OpenAI', platform: 'openai', rate_multiplier: 1 },
-            { id: 43, name: 'Claude', platform: 'anthropic', rate_multiplier: 1 },
-          ]
-    ))
-    getBillingOptions.mockResolvedValue([{
-      id: 71,
-      plan_name: 'Restricted',
-      groups_restricted: true,
-      applicable_groups: [42],
-    }])
+    getAvailableGroups.mockImplementation((_scope, subscriptionID?: number) =>
+      Promise.resolve(
+        subscriptionID === 71
+          ? [{ id: 42, name: 'OpenAI', platform: 'openai', rate_multiplier: 1 }]
+          : [
+              { id: 42, name: 'OpenAI', platform: 'openai', rate_multiplier: 1 },
+              { id: 43, name: 'Claude', platform: 'anthropic', rate_multiplier: 1 },
+            ],
+      ),
+    )
+    getBillingOptions.mockResolvedValue([
+      {
+        id: 71,
+        plan_name: 'Restricted',
+        groups_restricted: true,
+        applicable_groups: [42],
+      },
+    ])
     const wrapper = await mountView()
 
     await getButtonByText(wrapper, 'Edit').trigger('click')
     await flushPromises()
 
-    const billingMode = wrapper.findAllComponents({ name: 'Select' }).find(
-      (select) => select.attributes('data-test') === 'api-key-billing-mode'
-    )
+    const billingMode = wrapper
+      .findAllComponents({ name: 'Select' })
+      .find((select) => select.attributes('data-test') === 'api-key-billing-mode')
     await billingMode!.vm.$emit('update:modelValue', 'subscription')
     await billingMode!.vm.$emit('change', 'subscription')
     await nextTick()
 
-    const preferredSubscription = wrapper.findAllComponents({ name: 'Select' }).find(
-      (select) => select.attributes('data-test') === 'api-key-preferred-subscription'
-    )
+    const preferredSubscription = wrapper
+      .findAllComponents({ name: 'Select' })
+      .find((select) => select.attributes('data-test') === 'api-key-preferred-subscription')
     await preferredSubscription!.vm.$emit('update:modelValue', 71)
     await preferredSubscription!.vm.$emit('change', 71)
     await flushPromises()
 
-    const groupSelect = wrapper.findAllComponents({ name: 'Select' }).find(
-      (select) => select.attributes('data-tour') === 'key-form-group'
-    )
+    const groupSelect = wrapper
+      .findAllComponents({ name: 'Select' })
+      .find((select) => select.attributes('data-tour') === 'key-form-group')
     expect(groupSelect?.props('modelValue')).toBeNull()
-    expect(groupSelect?.props('options')).toEqual(expect.arrayContaining([
-      expect.objectContaining({ value: 42 }),
-    ]))
-    expect(groupSelect?.props('options')).not.toEqual(expect.arrayContaining([
-      expect.objectContaining({ value: 43 }),
-    ]))
+    expect(groupSelect?.props('options')).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: 42 })]),
+    )
+    expect(groupSelect?.props('options')).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: 43 })]),
+    )
     expect(getAvailableGroups).toHaveBeenCalledWith('personal', 71)
   })
 
@@ -1080,23 +1147,25 @@ describe('user KeysView column settings', () => {
         sort_by: 'expires_at',
         sort_order: 'asc',
       },
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
   })
 
   it('submits the selected Fast mode policy when creating a key', async () => {
-    getAvailableGroups.mockResolvedValueOnce([{
-      id: 42,
-      name: 'OpenAI',
-      description: '',
-      display_brand: '',
-      rate_multiplier: 1,
-      peak_rate_enabled: false,
-      peak_start: '',
-      peak_end: '',
-      peak_rate_multiplier: 1,
-      platform: 'openai',
-    }])
+    getAvailableGroups.mockResolvedValueOnce([
+      {
+        id: 42,
+        name: 'OpenAI',
+        description: '',
+        display_brand: '',
+        rate_multiplier: 1,
+        peak_rate_enabled: false,
+        peak_start: '',
+        peak_end: '',
+        peak_rate_multiplier: 1,
+        platform: 'openai',
+      },
+    ])
     const wrapper = await mountView()
 
     await getButtonByText(wrapper, 'Create API Key').trigger('click')
@@ -1104,8 +1173,12 @@ describe('user KeysView column settings', () => {
     await wrapper.get('[data-tour="key-form-name"]').setValue('fast-key')
 
     const selects = wrapper.findAllComponents({ name: 'Select' })
-    const groupSelect = selects.find((select) => select.attributes('data-tour') === 'key-form-group')
-    const fastSelect = selects.find((select) => select.attributes('data-test') === 'fast-mode-policy-select')
+    const groupSelect = selects.find(
+      (select) => select.attributes('data-tour') === 'key-form-group',
+    )
+    const fastSelect = selects.find(
+      (select) => select.attributes('data-test') === 'fast-mode-policy-select',
+    )
     expect(groupSelect).toBeDefined()
     expect(fastSelect).toBeDefined()
     await groupSelect!.vm.$emit('update:modelValue', 42)
@@ -1115,28 +1188,32 @@ describe('user KeysView column settings', () => {
     await wrapper.get('form#key-form').trigger('submit')
     await flushPromises()
 
-    expect(createKey).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'fast-key',
-      group_id: 42,
-      fast_mode_policy: 'force_on',
-      concurrency_limit: 2,
-      rpm_limit: 30,
-    }))
+    expect(createKey).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'fast-key',
+        group_id: 42,
+        fast_mode_policy: 'force_on',
+        concurrency_limit: 2,
+        rpm_limit: 30,
+      }),
+    )
   })
 
   it('shows the localized API key limit error with a rejected create request', async () => {
-    getAvailableGroups.mockResolvedValueOnce([{
-      id: 42,
-      name: 'OpenAI',
-      description: '',
-      display_brand: '',
-      rate_multiplier: 1,
-      peak_rate_enabled: false,
-      peak_start: '',
-      peak_end: '',
-      peak_rate_multiplier: 1,
-      platform: 'openai',
-    }])
+    getAvailableGroups.mockResolvedValueOnce([
+      {
+        id: 42,
+        name: 'OpenAI',
+        description: '',
+        display_brand: '',
+        rate_multiplier: 1,
+        peak_rate_enabled: false,
+        peak_start: '',
+        peak_end: '',
+        peak_rate_multiplier: 1,
+        platform: 'openai',
+      },
+    ])
     createKey.mockRejectedValueOnce({
       reason: 'API_KEY_LIMIT_REACHED',
       metadata: { current: '2', limit: '2' },
@@ -1146,7 +1223,8 @@ describe('user KeysView column settings', () => {
     await getButtonByText(wrapper, 'Create API Key').trigger('click')
     await nextTick()
     await wrapper.get('[data-tour="key-form-name"]').setValue('limited-key')
-    const groupSelect = wrapper.findAllComponents({ name: 'Select' })
+    const groupSelect = wrapper
+      .findAllComponents({ name: 'Select' })
       .find((select) => select.attributes('data-tour') === 'key-form-group')
     expect(groupSelect).toBeDefined()
     await groupSelect!.vm.$emit('update:modelValue', 42)
@@ -1180,27 +1258,35 @@ describe('user KeysView column settings', () => {
     await wrapper.get('form#key-form').trigger('submit')
     await flushPromises()
 
-    expect(createKey).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'composite-key',
-      group_id: undefined,
-      is_composite: true,
-      composite_groups: [
-        { group_id: 42, prefix: 'GPT' },
-        { group_id: 43, prefix: 'Claude' },
-      ],
-    }))
+    expect(createKey).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'composite-key',
+        group_id: undefined,
+        is_composite: true,
+        composite_groups: [
+          { group_id: 42, prefix: 'GPT' },
+          { group_id: 43, prefix: 'Claude' },
+        ],
+      }),
+    )
   })
 
   it('shows composite mappings in the group column and opens full editing', async () => {
     listKeys.mockResolvedValueOnce({
-      items: [{
-        ...createApiKey(),
-        is_composite: true,
-        composite_groups: [
-          { group_id: 42, prefix: 'GPT', group: { id: 42, name: 'OpenAI', platform: 'openai' } },
-          { group_id: 43, prefix: 'Claude', group: { id: 43, name: 'Claude', platform: 'anthropic' } },
-        ],
-      }],
+      items: [
+        {
+          ...createApiKey(),
+          is_composite: true,
+          composite_groups: [
+            { group_id: 42, prefix: 'GPT', group: { id: 42, name: 'OpenAI', platform: 'openai' } },
+            {
+              group_id: 43,
+              prefix: 'Claude',
+              group: { id: 43, name: 'Claude', platform: 'anthropic' },
+            },
+          ],
+        },
+      ],
       total: 1,
       page: 1,
       page_size: 20,
@@ -1210,7 +1296,9 @@ describe('user KeysView column settings', () => {
 
     expect(wrapper.get('[data-test="group"]').text()).toContain('GPT')
     expect(wrapper.get('[data-test="group"]').text()).toContain('Claude')
-    expect(wrapper.get('[data-test="composite-group-summary"]').classes()).toContain('max-w-[22rem]')
+    expect(wrapper.get('[data-test="composite-group-summary"]').classes()).toContain(
+      'max-w-[22rem]',
+    )
     await wrapper.get('[data-test="group"] button').trigger('click')
     await nextTick()
 
@@ -1271,14 +1359,16 @@ describe('user KeysView column settings', () => {
       { id: 42, name: 'OpenAI', platform: 'openai', rate_multiplier: 1 },
     ])
     listKeys.mockResolvedValueOnce({
-      items: [{
-        ...createApiKey(),
-        group_id: null,
-        is_composite: true,
-        composite_groups: [
-          { group_id: 42, prefix: 'GPT', group: { id: 42, name: 'OpenAI', platform: 'openai' } },
-        ],
-      }],
+      items: [
+        {
+          ...createApiKey(),
+          group_id: null,
+          is_composite: true,
+          composite_groups: [
+            { group_id: 42, prefix: 'GPT', group: { id: 42, name: 'OpenAI', platform: 'openai' } },
+          ],
+        },
+      ],
       total: 1,
       page: 1,
       page_size: 20,
@@ -1293,19 +1383,22 @@ describe('user KeysView column settings', () => {
     expect(showError).toHaveBeenCalledWith('Group required')
     expect(updateKey).not.toHaveBeenCalled()
 
-    const groupSelect = wrapper.findAllComponents({ name: 'Select' }).find(
-      (select) => select.attributes('data-tour') === 'key-form-group'
-    )
+    const groupSelect = wrapper
+      .findAllComponents({ name: 'Select' })
+      .find((select) => select.attributes('data-tour') === 'key-form-group')
     expect(groupSelect).toBeDefined()
     await groupSelect!.vm.$emit('update:modelValue', 42)
     await wrapper.get('form#key-form').trigger('submit')
     await flushPromises()
 
-    expect(updateKey).toHaveBeenCalledWith(1, expect.objectContaining({
-      group_id: 42,
-      is_composite: false,
-      composite_groups: undefined,
-    }))
+    expect(updateKey).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        group_id: 42,
+        is_composite: false,
+        composite_groups: undefined,
+      }),
+    )
   })
 
   it('creates a key with a trimmed model redirect rule', async () => {
@@ -1316,9 +1409,9 @@ describe('user KeysView column settings', () => {
 
     await getButtonByText(wrapper, 'Create API Key').trigger('click')
     await wrapper.get('[data-tour="key-form-name"]').setValue('redirect-key')
-    const groupSelect = wrapper.findAllComponents({ name: 'Select' }).find(
-      (select) => select.attributes('data-tour') === 'key-form-group'
-    )
+    const groupSelect = wrapper
+      .findAllComponents({ name: 'Select' })
+      .find((select) => select.attributes('data-tour') === 'key-form-group')
     await groupSelect!.vm.$emit('update:modelValue', 42)
     await wrapper.get('[data-testid="model-mapping-add"]').trigger('click')
     await wrapper.get('[data-testid="model-mapping-source-0"]').setValue(' codex-auto-review ')
@@ -1326,18 +1419,22 @@ describe('user KeysView column settings', () => {
     await wrapper.get('form#key-form').trigger('submit')
     await flushPromises()
 
-    expect(createKey).toHaveBeenCalledWith(expect.objectContaining({
-      model_mapping: { 'codex-auto-review': 'gpt-5.6-luna' },
-    }))
+    expect(createKey).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model_mapping: { 'codex-auto-review': 'gpt-5.6-luna' },
+      }),
+    )
   })
 
   it('loads and clears model redirect rules while editing', async () => {
     listKeys.mockResolvedValueOnce({
-      items: [{
-        ...createApiKey(),
-        group_id: 42,
-        model_mapping: { 'codex-auto-review': 'gpt-5.6-luna' },
-      }],
+      items: [
+        {
+          ...createApiKey(),
+          group_id: 42,
+          model_mapping: { 'codex-auto-review': 'gpt-5.6-luna' },
+        },
+      ],
       total: 1,
       page: 1,
       page_size: 20,
@@ -1346,8 +1443,9 @@ describe('user KeysView column settings', () => {
     const wrapper = await mountView()
 
     await getButtonByText(wrapper, 'Edit').trigger('click')
-    expect((wrapper.get('[data-testid="model-mapping-source-0"]').element as HTMLInputElement).value)
-      .toBe('codex-auto-review')
+    expect(
+      (wrapper.get('[data-testid="model-mapping-source-0"]').element as HTMLInputElement).value,
+    ).toBe('codex-auto-review')
     await wrapper.get('[data-testid="model-mapping-remove-0"]').trigger('click')
     await wrapper.get('form#key-form').trigger('submit')
     await flushPromises()
@@ -1358,7 +1456,10 @@ describe('user KeysView column settings', () => {
   it('loads request limits and submits zero to remove them', async () => {
     listKeys.mockResolvedValueOnce({
       items: [{ ...createApiKey(), group_id: 42, concurrency_limit: 3, rpm_limit: 60 }],
-      total: 1, page: 1, page_size: 20, pages: 1,
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
     })
     const wrapper = await mountView()
     await getButtonByText(wrapper, 'Edit').trigger('click')
@@ -1368,7 +1469,10 @@ describe('user KeysView column settings', () => {
     await wrapper.get('#key-rpm-limit').setValue('0')
     await wrapper.get('form#key-form').trigger('submit')
     await flushPromises()
-    expect(updateKey).toHaveBeenCalledWith(1, expect.objectContaining({ concurrency_limit: 0, rpm_limit: 0 }))
+    expect(updateKey).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ concurrency_limit: 0, rpm_limit: 0 }),
+    )
   })
 
   it.each(['-1', '1.5', '2147483648'])('rejects invalid request limit %s', async (value) => {
@@ -1393,7 +1497,9 @@ describe('user KeysView column settings', () => {
     await wrapper.get('[data-testid="model-mapping-add"]').trigger('click')
     await wrapper.get('[data-testid="model-mapping-source-1"]').setValue(' alias ')
     await wrapper.get('[data-testid="model-mapping-target-1"]').setValue('target-2')
-    expect(wrapper.findAll('[role="alert"]').some((error) => error.text() === 'Duplicate source model')).toBe(true)
+    expect(
+      wrapper.findAll('[role="alert"]').some((error) => error.text() === 'Duplicate source model'),
+    ).toBe(true)
 
     await wrapper.get('form#key-form').trigger('submit')
     expect(showError).toHaveBeenCalledWith('Duplicate source model')

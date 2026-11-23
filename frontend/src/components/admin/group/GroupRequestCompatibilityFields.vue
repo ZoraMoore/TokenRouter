@@ -34,21 +34,14 @@ const features = [
 function featureEnabled(key: string) {
   const raw = props.modelValue.features_config[key]
   if (typeof raw === 'boolean') return raw
-  return !!(
-    raw &&
-    typeof raw === 'object' &&
-    (raw as Record<string, unknown>).anthropic === true
-  )
+  return !!(raw && typeof raw === 'object' && (raw as Record<string, unknown>).anthropic === true)
 }
 
 function setFeature(key: string, enabled: boolean) {
   // 编辑时合并当前完整策略，保留模型草稿和其他平台设置。
   const policy = cloneRoutingPolicy(props.modelValue)
   const raw = policy.features_config[key]
-  const values =
-    raw && typeof raw === 'object'
-      ? { ...(raw as Record<string, boolean>) }
-      : {}
+  const values = raw && typeof raw === 'object' ? { ...(raw as Record<string, boolean>) } : {}
   policy.features_config[key] = { ...values, anthropic: enabled }
   emit('update:modelValue', policy)
 }

@@ -39,7 +39,8 @@ export interface NotifyEmailEntry {
 
 // ==================== User & Auth Types ====================
 
-export type UserAuthProvider = 'email' | 'linuxdo' | 'oidc' | 'wechat' | 'github' | 'google' | 'dingtalk'
+export type UserAuthProvider =
+  'email' | 'linuxdo' | 'oidc' | 'wechat' | 'github' | 'google' | 'dingtalk'
 
 export interface UserAuthBindingStatus {
   bound?: boolean
@@ -321,8 +322,8 @@ export interface PublicSettings {
 
 export interface AuthResponse {
   access_token: string
-  refresh_token?: string  // New: Refresh Token for token renewal
-  expires_in?: number     // New: Access Token expiry time in seconds
+  refresh_token?: string // New: Refresh Token for token renewal
+  expires_in?: number // New: Access Token expiry time in seconds
   token_type: string
   user: User
 }
@@ -695,7 +696,8 @@ export interface Group {
 }
 
 // 分组加速策略，新字段优先于兼容布尔开关。
-export type GroupOpenAIFastPolicy = "follow_request" | "force_priority" | "force_ultrafast" | "force_off"
+export type GroupOpenAIFastPolicy =
+  'follow_request' | 'force_priority' | 'force_ultrafast' | 'force_off'
 
 export interface GroupRoutingPolicy {
   /** 兼容历史停用策略，管理表单保存时固定为 true。 */
@@ -998,7 +1000,8 @@ export type ProviderPlatform =
   | 'zhipu'
   | 'deepseek'
   | 'jev'
-export type ProviderType = 'oauth' | 'setup-token' | 'apikey' | 'upstream' | 'bedrock' | 'service_account' | 'cosy'
+export type ProviderType =
+  'oauth' | 'setup-token' | 'apikey' | 'upstream' | 'bedrock' | 'service_account' | 'cosy'
 export type ProxyProtocol = 'http' | 'https' | 'socks5' | 'socks5h'
 
 // Claude Model type (returned by /v1/models and provider models API)
@@ -1186,14 +1189,17 @@ export interface Provider {
   credentials_status?: Record<string, boolean>
   ollama_cloud_usage?: OllamaCloudUsageState
   // Extra 包含 Codex 用量、OpenAI 文本协议、两类 Compact 能力和模型级限流状态等扩展字段。
-  extra?: (CodexUsageSnapshot & OpenAITextProtocolState & OpenAICompactState & OpenAINativeCompactionV2State & {
-    model_rate_limits?: Record<string, { rate_limited_at: string; rate_limit_reset_at: string }>
-    antigravity_credits_overages?: Record<string, { activated_at: string; active_until: string }>
-    codex_reset_credit_snapshot?: {
-      available_count?: number
-      credits?: { expires_at?: string }[]
-    }
-  } & Record<string, unknown>)
+  extra?: CodexUsageSnapshot &
+    OpenAITextProtocolState &
+    OpenAICompactState &
+    OpenAINativeCompactionV2State & {
+      model_rate_limits?: Record<string, { rate_limited_at: string; rate_limit_reset_at: string }>
+      antigravity_credits_overages?: Record<string, { activated_at: string; active_until: string }>
+      codex_reset_credit_snapshot?: {
+        available_count?: number
+        credits?: { expires_at?: string }[]
+      }
+    } & Record<string, unknown>
   proxy_id: number | null
   proxy_fallback_origin_id?: number | null
   proxy_fallback_origin_name?: string | null
@@ -1246,7 +1252,7 @@ export interface Provider {
   base_rpm?: number | null
   rpm_strategy?: string | null
   rpm_sticky_buffer?: number | null
-  user_msg_queue_mode?: string | null  // "serialize" | "throttle" | null
+  user_msg_queue_mode?: string | null // "serialize" | "throttle" | null
 
   // TLS指纹伪装（仅 Anthropic OAuth/SetupToken 与 OpenAI OAuth 提供商有效）
   enable_tls_fingerprint?: boolean | null
@@ -1338,7 +1344,7 @@ export interface UsageProgress {
 // Antigravity 单个模型的配额信息
 export interface AntigravityModelQuota {
   utilization: number // 使用率 0-100
-  reset_time: string  // 重置时间 ISO8601
+  reset_time: string // 重置时间 ISO8601
 }
 
 export interface GrokQuotaWindow {
@@ -1465,18 +1471,18 @@ export interface ProviderUsageInfo {
   // Antigravity 403 forbidden 状态
   is_forbidden?: boolean
   forbidden_reason?: string
-  forbidden_type?: string   // "validation" | "violation" | "forbidden"
-  validation_url?: string   // 验证/申诉链接
+  forbidden_type?: string // "validation" | "violation" | "forbidden"
+  validation_url?: string // 验证/申诉链接
 
   // 状态标记（后端自动推导）
-  needs_verify?: boolean    // 需要人工验证（forbidden_type=validation）
-  is_banned?: boolean       // 提供商被封（forbidden_type=violation）
-  needs_reauth?: boolean    // token 失效需重新授权（401）
+  needs_verify?: boolean // 需要人工验证（forbidden_type=validation）
+  is_banned?: boolean // 提供商被封（forbidden_type=violation）
+  needs_reauth?: boolean // token 失效需重新授权（401）
 
   // 机器可读错误码：forbidden / unauthenticated / rate_limited / network_error
   error_code?: string
 
-  error?: string            // usage 获取失败时的错误信息
+  error?: string // usage 获取失败时的错误信息
 }
 
 // UpstreamUsageAdapter identifies registered API Key balance and quota query formats.
@@ -1610,9 +1616,7 @@ export interface CodexUsageSnapshot {
 export type OpenAICompactMode = 'force_on' | 'force_off'
 export type OpenAIOAuthClientPolicy = 'any' | 'codex_only' | 'tls_router_matched_only'
 export type OpenAITextRouteMode =
-  | 'preserve_client_protocol'
-  | 'force_responses'
-  | 'force_chat_completions'
+  'preserve_client_protocol' | 'force_responses' | 'force_chat_completions'
 
 export interface OpenAICompactState {
   openai_compact_mode?: OpenAICompactMode
@@ -1669,7 +1673,7 @@ export interface CreateProxyRequest {
   port: number
   username?: string | null
   password?: string | null
-  expires_at?: number | null   // unix 秒；null/0 = 永不过期
+  expires_at?: number | null // unix 秒；null/0 = 永不过期
   fallback_mode?: 'none' | 'proxy' | 'direct'
   backup_proxy_id?: number | null
   expiry_warn_days?: number
@@ -1683,7 +1687,7 @@ export interface UpdateProxyRequest {
   username?: string | null
   password?: string | null
   status?: 'active' | 'inactive'
-  expires_at?: number | null   // unix 秒；null/0 = 永不过期
+  expires_at?: number | null // unix 秒；null/0 = 永不过期
   fallback_mode?: 'none' | 'proxy' | 'direct'
   backup_proxy_id?: number | null
   expiry_warn_days?: number
@@ -2358,7 +2362,8 @@ export interface ProviderUsageStatsResponse {
 
 // ==================== User Attribute Types ====================
 
-export type UserAttributeType = 'text' | 'textarea' | 'number' | 'email' | 'url' | 'date' | 'select' | 'multi_select'
+export type UserAttributeType =
+  'text' | 'textarea' | 'number' | 'email' | 'url' | 'date' | 'select' | 'multi_select'
 
 export interface UserAttributeOption {
   value: string
@@ -2475,7 +2480,7 @@ export interface UpdatePromoCodeRequest {
 
 export interface TotpStatus {
   enabled: boolean
-  enabled_at: number | null  // Unix timestamp in seconds
+  enabled_at: number | null // Unix timestamp in seconds
   feature_enabled: boolean
 }
 
@@ -2568,5 +2573,4 @@ export interface UpdateScheduledTestPlanRequest {
 // Payment types
 export type { SubscriptionPlan, PaymentOrder, CheckoutInfoResponse } from './payment'
 
-export type {
-} from '@/api/admin/users'
+export type {} from '@/api/admin/users'

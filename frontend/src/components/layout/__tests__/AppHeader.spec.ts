@@ -25,7 +25,9 @@ describe('AppHeader theme toggle', () => {
 
     expect(modeIndex).toBeGreaterThan(logoutIndex)
     expect(componentSource).toContain('@click="setThemeMode(option.mode)"')
-    expect(componentSource).toContain("{ mode: 'system', icon: 'monitor', label: t('nav.systemTheme') }")
+    expect(componentSource).toContain(
+      "{ mode: 'system', icon: 'monitor', label: t('nav.systemTheme') }",
+    )
   })
 
   it('hides lower-priority header actions on mobile', () => {
@@ -46,7 +48,9 @@ describe('AppHeader user menu', () => {
     expect(componentSource).toContain("settings?.team_enabled !== false && { path: '/team'")
     expect(componentSource).toContain("paymentEnabled && { path: '/purchase'")
     expect(componentSource).toContain("paymentEnabled && { path: '/orders'")
-    expect(componentSource).toContain("settings?.affiliate_enabled === true && { path: '/affiliate'")
+    expect(componentSource).toContain(
+      "settings?.affiliate_enabled === true && { path: '/affiliate'",
+    )
   })
 
   it('moves contact support into its own header icon', () => {

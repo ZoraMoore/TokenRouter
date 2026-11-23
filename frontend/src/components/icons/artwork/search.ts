@@ -13,16 +13,16 @@ const icon: IconDefinition = {
         animate: true,
         transition: {
           duration: 1,
-          bounce: 0.3
+          bounce: 0.3,
         },
         variants: {
           normal: { x: 0, y: 0 },
           animate: {
             x: [0, 0, -3, 0],
-            y: [0, -4, 0, 0]
-          }
+            y: [0, -4, 0, 0],
+          },
         },
-        initial: 'normal'
+        initial: 'normal',
       },
       () => [
         node(
@@ -30,19 +30,19 @@ const icon: IconDefinition = {
           {
             cx: '11',
             cy: '11',
-            r: '8'
+            r: '8',
           },
-          []
+          [],
         ),
         node(
           'path',
           {
-            d: 'm21 21-4.3-4.3'
+            d: 'm21 21-4.3-4.3',
           },
-          []
-        )
-      ]
-    )
+          [],
+        ),
+      ],
+    ),
 }
 
 export default icon

@@ -32,11 +32,11 @@ const colors = computed(() => ({
   red: '#ef4444',
   orange: '#f59e0b',
   gray: '#A1A1AA',
-  text: themeColors.value.muted
+  text: themeColors.value.muted,
 }))
 
 const totalSlaErrors = computed(() =>
-  (props.data?.items ?? []).reduce((total, item) => total + Number(item.sla || 0), 0)
+  (props.data?.items ?? []).reduce((total, item) => total + Number(item.sla || 0), 0),
 )
 
 const hasData = computed(() => totalSlaErrors.value > 0)
@@ -73,8 +73,10 @@ const categories = computed<ErrorCategory[]>(() => {
   }
 
   const out: ErrorCategory[] = []
-  if (upstream > 0) out.push({ label: t('admin.ops.upstream'), count: upstream, color: colors.value.orange })
-  if (client > 0) out.push({ label: t('admin.ops.client'), count: client, color: colors.value.blue })
+  if (upstream > 0)
+    out.push({ label: t('admin.ops.upstream'), count: upstream, color: colors.value.orange })
+  if (client > 0)
+    out.push({ label: t('admin.ops.client'), count: client, color: colors.value.blue })
   if (system > 0) out.push({ label: t('admin.ops.system'), count: system, color: colors.value.red })
   if (other > 0) out.push({ label: t('admin.ops.other'), count: other, color: colors.value.gray })
   return out
@@ -93,9 +95,9 @@ const chartData = computed(() => {
       {
         data: categories.value.map((c) => c.count),
         backgroundColor: categories.value.map((c) => c.color),
-        borderWidth: 0
-      }
-    ]
+        borderWidth: 0,
+      },
+    ],
   }
 })
 
@@ -106,14 +108,16 @@ const options = computed(() => ({
     legend: { display: false },
     tooltip: {
       enabled: false,
-      external: externalTooltipHandler
-    }
-  }
+      external: externalTooltipHandler,
+    },
+  },
 }))
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700">
+  <div
+    class="flex h-full flex-col rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700"
+  >
     <div class="mb-4 flex items-center justify-between">
       <h3 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
         <Icon name="exclamationTriangle" size="sm" class="h-4 w-4 text-red-500" />
@@ -138,20 +142,33 @@ const options = computed(() => ({
         </div>
         <div class="mt-4 flex flex-col items-center gap-2">
           <div v-if="topReason" class="text-xs font-bold text-gray-900 dark:text-white">
-            {{ t('admin.ops.top') }}: <span :style="{ color: topReason.color }">{{ topReason.label }}</span>
+            {{ t('admin.ops.top') }}:
+            <span :style="{ color: topReason.color }">{{ topReason.label }}</span>
           </div>
           <div class="flex flex-wrap justify-center gap-3">
-            <div v-for="item in categories" :key="item.label" class="flex items-center gap-1.5 text-xs">
+            <div
+              v-for="item in categories"
+              :key="item.label"
+              class="flex items-center gap-1.5 text-xs"
+            >
               <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: item.color }"></span>
-              <span class="text-gray-500 dark:text-gray-400">{{ item.label }} {{ item.count }}</span>
+              <span class="text-gray-500 dark:text-gray-400"
+                >{{ item.label }} {{ item.count }}</span
+              >
             </div>
           </div>
         </div>
       </div>
 
       <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />
+        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{
+          t('common.loading')
+        }}</div>
+        <EmptyState
+          v-else
+          :title="t('common.noData')"
+          :description="t('admin.ops.charts.emptyError')"
+        />
       </div>
     </div>
   </div>

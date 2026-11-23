@@ -12,7 +12,7 @@ import {
 
 function findField(providerKey: string, key: string) {
   const fields = PROVIDER_CONFIG_FIELDS[providerKey] || []
-  return fields.find(field => field.key === key)
+  return fields.find((field) => field.key === key)
 }
 
 describe('PROVIDER_CONFIG_FIELDS.wxpay', () => {
@@ -46,7 +46,9 @@ describe('PROVIDER_CONFIG_FIELDS.airwallex', () => {
   })
 
   it('explains that apiBase must match the Airwallex key environment', () => {
-    expect(findField('airwallex', 'apiBase')?.hintKey).toBe('admin.settings.payment.field_airwallexApiBaseHint')
+    expect(findField('airwallex', 'apiBase')?.hintKey).toBe(
+      'admin.settings.payment.field_airwallexApiBaseHint',
+    )
   })
 })
 
@@ -78,25 +80,33 @@ describe('PROVIDER_CONFIG_FIELDS.stripe', () => {
 
 describe('EasyPay custom methods config', () => {
   it('parses customMethods from the JSON string stored in provider config', () => {
-    expect(parseEasyPayCustomMethods(
-      '[{"type":"ldc","upstreamType":"epay","displayName":"LDC"},{"type":"usdt_trc20","upstreamType":"usdt","displayName":"USDT-TRC20"}]',
-    )).toEqual([
+    expect(
+      parseEasyPayCustomMethods(
+        '[{"type":"ldc","upstreamType":"epay","displayName":"LDC"},{"type":"usdt_trc20","upstreamType":"usdt","displayName":"USDT-TRC20"}]',
+      ),
+    ).toEqual([
       { id: 'ldc', type: 'ldc', upstreamType: 'epay', displayName: 'LDC' },
       { id: 'usdt_trc20', type: 'usdt_trc20', upstreamType: 'usdt', displayName: 'USDT-TRC20' },
     ])
   })
 
   it('serializes non-empty custom methods into the config string format', () => {
-    expect(serializeEasyPayCustomMethods([
-      { type: 'ldc', upstreamType: 'epay', displayName: 'LDC' },
-      { type: '  ', upstreamType: 'ignored', displayName: 'Ignored' },
-      { type: 'usdt_trc20', upstreamType: 'usdt', displayName: '' },
-    ])).toBe('[{"type":"ldc","upstreamType":"epay","displayName":"LDC"},{"type":"usdt_trc20","upstreamType":"usdt","displayName":""}]')
+    expect(
+      serializeEasyPayCustomMethods([
+        { type: 'ldc', upstreamType: 'epay', displayName: 'LDC' },
+        { type: '  ', upstreamType: 'ignored', displayName: 'Ignored' },
+        { type: 'usdt_trc20', upstreamType: 'usdt', displayName: '' },
+      ]),
+    ).toBe(
+      '[{"type":"ldc","upstreamType":"epay","displayName":"LDC"},{"type":"usdt_trc20","upstreamType":"usdt","displayName":""}]',
+    )
   })
 
   it('returns an empty string for invalid or empty custom methods', () => {
     expect(parseEasyPayCustomMethods('not-json')).toEqual([])
-    expect(serializeEasyPayCustomMethods([{ type: '', upstreamType: 'epay', displayName: 'LDC' }])).toBe('')
+    expect(
+      serializeEasyPayCustomMethods([{ type: '', upstreamType: 'epay', displayName: 'LDC' }]),
+    ).toBe('')
   })
 })
 

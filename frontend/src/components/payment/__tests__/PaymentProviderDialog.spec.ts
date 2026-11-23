@@ -15,18 +15,21 @@ const messages: Record<string, string> = {
   'admin.settings.payment.customMethodDisplayName': 'Display name',
   'admin.settings.payment.customMethodDisplayNamePlaceholder': '信用卡',
   'admin.settings.payment.paymentGuideTrigger': 'View payment guide',
-  'admin.settings.payment.alipayGuideSummary': 'Desktop prefers QR precreate and falls back to cashier; mobile prefers WAP checkout.',
-  'admin.settings.payment.wxpayGuideSummary': 'Desktop prefers Native QR; mobile routes to JSAPI or H5 based on browser context.',
+  'admin.settings.payment.alipayGuideSummary':
+    'Desktop prefers QR precreate and falls back to cashier; mobile prefers WAP checkout.',
+  'admin.settings.payment.wxpayGuideSummary':
+    'Desktop prefers Native QR; mobile routes to JSAPI or H5 based on browser context.',
   'admin.settings.payment.airwallexGuideSummary': 'Use Payment Acceptance read/write only.',
   'admin.settings.payment.stripeWebhookHint': 'Configure Stripe webhook.',
   'admin.settings.payment.stripeWebhookApiVersionHint': 'Use Stripe API version {version}.',
-  'admin.settings.payment.airwallexWebhookHint': 'Select payment_intent.succeeded and use the latest stable API version.',
+  'admin.settings.payment.airwallexWebhookHint':
+    'Select payment_intent.succeeded and use the latest stable API version.',
   'admin.settings.payment.testConnection': 'Test Connection',
   'admin.settings.payment.testingConnection': 'Testing...',
 }
 
 vi.mock('vue-i18n', async () => ({
-  ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),
+  ...(await vi.importActual<typeof import('vue-i18n')>('vue-i18n')),
   useI18n: () => ({
     t: (key: string, params?: Record<string, string>) => {
       const message = messages[key] ?? key
@@ -154,12 +157,14 @@ describe('PaymentProviderDialog payment guide', () => {
     })
     const wrapper = mountDialog({ editing: provider })
 
-    ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(provider)
+    ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(
+      provider,
+    )
     await nextTick()
 
     const accountIdInput = wrapper
       .findAll('input[type="text"]')
-      .find(input => (input.element as HTMLInputElement).value === 'acct_123')
+      .find((input) => (input.element as HTMLInputElement).value === 'acct_123')
     if (!accountIdInput) throw new Error('accountId input not found')
 
     await accountIdInput.setValue('')
@@ -181,7 +186,9 @@ describe('PaymentProviderDialog payment guide', () => {
     })
     const wrapper = mountDialog({ editing: provider })
 
-    ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(provider)
+    ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(
+      provider,
+    )
     await nextTick()
     await wrapper.find('form').trigger('submit.prevent')
 
@@ -204,14 +211,18 @@ describe('PaymentProviderDialog payment guide', () => {
     })
     const wrapper = mountDialog({ editing: provider })
 
-    ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(provider)
+    ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(
+      provider,
+    )
     await nextTick()
 
     await wrapper.get('[data-testid="easypay-custom-methods-add"]').trigger('click')
     await nextTick()
 
     const inputs = wrapper.findAll('input[type="text"]')
-    const customTypeInputs = inputs.filter(input => (input.element as HTMLInputElement).placeholder === 'credit_card')
+    const customTypeInputs = inputs.filter(
+      (input) => (input.element as HTMLInputElement).placeholder === 'credit_card',
+    )
     const ldcTypeInput = customTypeInputs[0]
     const upstreamTypeInput = customTypeInputs[1]
     const displayNameInput = wrapper.get('[data-testid="method-display-name"] input')
@@ -228,7 +239,18 @@ describe('PaymentProviderDialog payment guide', () => {
       config: Record<string, string>
       supported_types: string[]
     }
-    expect(JSON.parse(payload.config.customMethods)).toEqual([expect.objectContaining({ id: expect.any(String), type: 'ldc', upstreamType: 'epay', displayName: 'LDC', displayNameLocalization: expect.objectContaining({ source: 'LDC', source_locale: expect.any(String) }) })])
+    expect(JSON.parse(payload.config.customMethods)).toEqual([
+      expect.objectContaining({
+        id: expect.any(String),
+        type: 'ldc',
+        upstreamType: 'epay',
+        displayName: 'LDC',
+        displayNameLocalization: expect.objectContaining({
+          source: 'LDC',
+          source_locale: expect.any(String),
+        }),
+      }),
+    ])
     expect(payload.supported_types).toEqual(['alipay', 'wxpay', 'ldc'])
   })
 
@@ -248,10 +270,14 @@ describe('PaymentProviderDialog payment guide', () => {
     })
     const wrapper = mountDialog({ editing: provider })
 
-    ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(provider)
+    ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(
+      provider,
+    )
     await nextTick()
 
-    const testButton = wrapper.findAll('button').find(button => button.text() === 'Test Connection')
+    const testButton = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Test Connection')
     if (!testButton) throw new Error('test connection button not found')
     await testButton.trigger('click')
 
@@ -284,14 +310,18 @@ describe('PaymentProviderDialog payment guide', () => {
     })
     const wrapper = mountDialog({ editing: provider })
 
-    ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(provider)
+    ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(
+      provider,
+    )
     await nextTick()
 
     await wrapper.get('[data-testid="easypay-custom-methods-add"]').trigger('click')
     await nextTick()
 
     const inputs = wrapper.findAll('input[type="text"]')
-    const customTypeInputs = inputs.filter(input => (input.element as HTMLInputElement).placeholder === 'credit_card')
+    const customTypeInputs = inputs.filter(
+      (input) => (input.element as HTMLInputElement).placeholder === 'credit_card',
+    )
     const typeInput = customTypeInputs[0]
     const upstreamTypeInput = customTypeInputs[1]
     const displayNameInput = wrapper.get('[data-testid="method-display-name"] input')

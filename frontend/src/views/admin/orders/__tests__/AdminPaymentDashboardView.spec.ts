@@ -10,23 +10,23 @@ const { mockGetDashboard } = vi.hoisted(() => {
   })
 
   return {
-    mockGetDashboard: vi.fn()
+    mockGetDashboard: vi.fn(),
   }
 })
 
 vi.mock('@/api/admin/payment', () => ({
   default: {
-    getDashboard: (...args: unknown[]) => mockGetDashboard(...args)
+    getDashboard: (...args: unknown[]) => mockGetDashboard(...args),
   },
   adminPaymentAPI: {
-    getDashboard: (...args: unknown[]) => mockGetDashboard(...args)
-  }
+    getDashboard: (...args: unknown[]) => mockGetDashboard(...args),
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
-    showError: vi.fn()
-  })
+    showError: vi.fn(),
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -34,8 +34,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -63,10 +63,10 @@ function mountView() {
               class="date-range-picker"
               @click="$emit('change', { startDate: '2026-05-01', endDate: '2026-05-09', preset: null })"
             >DateRangePicker</button>
-          `
-        }
-      }
-    }
+          `,
+        },
+      },
+    },
   })
 }
 
@@ -85,8 +85,8 @@ describe('AdminPaymentDashboardView', () => {
         daily_series: [],
         payment_methods: [],
         purchase_distribution: [],
-        top_users: {}
-      }
+        top_users: {},
+      },
     })
   })
 
@@ -100,7 +100,7 @@ describe('AdminPaymentDashboardView', () => {
 
     expect(mockGetDashboard).toHaveBeenCalledWith({
       start_date: formatLocalDate(start),
-      end_date: formatLocalDate(now)
+      end_date: formatLocalDate(now),
     })
   })
 
@@ -113,7 +113,7 @@ describe('AdminPaymentDashboardView', () => {
 
     expect(mockGetDashboard).toHaveBeenLastCalledWith({
       start_date: '2026-05-01',
-      end_date: '2026-05-09'
+      end_date: '2026-05-09',
     })
   })
 })

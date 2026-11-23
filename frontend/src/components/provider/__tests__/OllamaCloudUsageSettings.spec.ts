@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({
   saveOllamaCloudUsageSession: vi.fn(),
   deleteOllamaCloudUsageSession: vi.fn(),
   setOllamaCloudUsageAutoRefresh: vi.fn(),
-  refreshOllamaCloudUsage: vi.fn()
+  refreshOllamaCloudUsage: vi.fn(),
 }))
 const notifications = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }))
 
@@ -26,8 +26,8 @@ vi.mock('vue-i18n', async () => {
         if (key === 'admin.providers.ollamaCloud.fiveHourShort') return '5h'
         if (key === 'admin.providers.ollamaCloud.sevenDayShort') return '7d'
         return key
-      }
-    })
+      },
+    }),
   }
 })
 
@@ -37,28 +37,29 @@ const state = (overrides: Partial<OllamaCloudUsageState> = {}): OllamaCloudUsage
   configured: false,
   auto_refresh_enabled: false,
   encryption_key_configured: true,
-  ...overrides
+  ...overrides,
 })
 
-const detailedState = (plan = 'max'): OllamaCloudUsageState => state({
-  configured: true,
-  snapshot: {
-    status: 'ok',
-    fetched_at: '2026-07-22T12:00:00Z',
-    last_attempt_at: '2026-07-22T12:00:00Z',
-    next_refresh_at: '2026-07-22T13:00:00Z',
-    data: {
-      plan,
-      five_hour: { used_percent: 5.6, reset_at: '2026-07-23T03:00:00Z' },
-      seven_day: { used_percent: 14.2, reset_at: '2026-07-29T00:00:00Z' },
-      balance: '$0',
-      models: [
-        { model: 'gpt-oss:120b-cloud', window: 'five_hour', requests: 2 },
-        { model: 'gpt-oss:120b-cloud', window: 'seven_day', requests: 12 }
-      ]
-    }
-  }
-})
+const detailedState = (plan = 'max'): OllamaCloudUsageState =>
+  state({
+    configured: true,
+    snapshot: {
+      status: 'ok',
+      fetched_at: '2026-07-22T12:00:00Z',
+      last_attempt_at: '2026-07-22T12:00:00Z',
+      next_refresh_at: '2026-07-22T13:00:00Z',
+      data: {
+        plan,
+        five_hour: { used_percent: 5.6, reset_at: '2026-07-23T03:00:00Z' },
+        seven_day: { used_percent: 14.2, reset_at: '2026-07-29T00:00:00Z' },
+        balance: '$0',
+        models: [
+          { model: 'gpt-oss:120b-cloud', window: 'five_hour', requests: 2 },
+          { model: 'gpt-oss:120b-cloud', window: 'seven_day', requests: 12 },
+        ],
+      },
+    },
+  })
 
 const provider = (usage: OllamaCloudUsageState = state()): Provider => ({
   id: 7,
@@ -84,12 +85,12 @@ const provider = (usage: OllamaCloudUsageState = state()): Provider => ({
   temp_unschedulable_reason: null,
   session_window_start: null,
   session_window_end: null,
-  session_window_status: null
+  session_window_status: null,
 })
 
 describe('OllamaCloudUsageSettings', () => {
   beforeEach(() => {
-    Object.values(api).forEach(mock => mock.mockReset())
+    Object.values(api).forEach((mock) => mock.mockReset())
     notifications.showSuccess.mockReset()
     notifications.showError.mockReset()
   })
@@ -113,20 +114,24 @@ describe('OllamaCloudUsageSettings', () => {
 
   it('fails closed when the persistent encryption key is unavailable', async () => {
     const wrapper = mount(OllamaCloudUsageSettings, {
-      props: { provider: provider(state({ encryption_key_configured: false })) }
+      props: { provider: provider(state({ encryption_key_configured: false })) },
     })
     await flushPromises()
     await wrapper.get('#ollama-cloud-session').setValue('wos-session=secret')
 
-    expect(wrapper.get('[data-testid="ollama-cloud-session-save"]').attributes('disabled')).toBeDefined()
+    expect(
+      wrapper.get('[data-testid="ollama-cloud-session-save"]').attributes('disabled'),
+    ).toBeDefined()
     expect(wrapper.text()).toContain('admin.providers.ollamaCloud.encryptionKeyRequired')
     expect(api.saveOllamaCloudUsageSession).not.toHaveBeenCalled()
   })
 
   it('updates the provider-level automatic refresh switch through its dedicated endpoint', async () => {
-    api.setOllamaCloudUsageAutoRefresh.mockResolvedValueOnce(state({ configured: true, auto_refresh_enabled: true }))
+    api.setOllamaCloudUsageAutoRefresh.mockResolvedValueOnce(
+      state({ configured: true, auto_refresh_enabled: true }),
+    )
     const wrapper = mount(OllamaCloudUsageSettings, {
-      props: { provider: provider(state({ configured: true })) }
+      props: { provider: provider(state({ configured: true })) },
     })
     await flushPromises()
 
@@ -138,7 +143,7 @@ describe('OllamaCloudUsageSettings', () => {
   it('keeps plan, balance, model, status, and manual refresh details in the edit settings', async () => {
     api.refreshOllamaCloudUsage.mockResolvedValueOnce(detailedState('pro'))
     const wrapper = mount(OllamaCloudUsageSettings, {
-      props: { provider: provider(detailedState()) }
+      props: { provider: provider(detailedState()) },
     })
     await flushPromises()
 
@@ -161,10 +166,10 @@ describe('OllamaCloudUsageSettings', () => {
     api.refreshOllamaCloudUsage.mockRejectedValueOnce({
       status: 429,
       reason: 'OLLAMA_CLOUD_USAGE_REFRESH_RATE_LIMITED',
-      metadata: { retry_after_seconds: '18' }
+      metadata: { retry_after_seconds: '18' },
     })
     const wrapper = mount(OllamaCloudUsageSettings, {
-      props: { provider: provider(detailedState()) }
+      props: { provider: provider(detailedState()) },
     })
 
     await wrapper.get('[data-testid="ollama-cloud-refresh"]').trigger('click')

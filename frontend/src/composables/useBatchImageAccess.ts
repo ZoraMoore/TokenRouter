@@ -10,11 +10,7 @@ let pendingLoad: Promise<boolean> | null = null
 const pageSize = 100
 
 function keyAllowsBatchImage(key: ApiKey): boolean {
-  return (
-    key.status === 'active' &&
-
-    key.group?.allowed_protocols?.includes('image_batches') === true
-  )
+  return key.status === 'active' && key.group?.allowed_protocols?.includes('image_batches') === true
 }
 
 async function loadBatchImageAccess(force = false): Promise<boolean> {
@@ -40,7 +36,7 @@ async function loadBatchImageAccess(force = false): Promise<boolean> {
       const response = await keysAPI.list(page, pageSize, {
         status: 'active',
         sort_by: 'created_at',
-        sort_order: 'desc'
+        sort_order: 'desc',
       })
 
       if ((response.items || []).some(keyAllowsBatchImage)) {

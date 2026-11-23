@@ -11,11 +11,7 @@
               class="input-icon-wrap min-w-0 flex-1 sm:flex-none sm:w-64"
               data-filter-user-search
             >
-              <Icon
-                name="search"
-                size="md"
-                class="input-icon text-gray-400"
-              />
+              <Icon name="search" size="md" class="input-icon text-gray-400" />
               <input
                 v-model="filterUserKeyword"
                 type="text"
@@ -37,7 +33,15 @@
               <!-- User Dropdown -->
               <MotionTransition name="dropdown-fade">
                 <div
-                  v-if="showFilterUserDropdown && (filterUserResults.length > 0 || filterUserKeyword)" :inert="!(showFilterUserDropdown && (filterUserResults.length > 0 || filterUserKeyword)) || undefined"
+                  v-if="
+                    showFilterUserDropdown && (filterUserResults.length > 0 || filterUserKeyword)
+                  "
+                  :inert="
+                    !(
+                      showFilterUserDropdown &&
+                      (filterUserResults.length > 0 || filterUserKeyword)
+                    ) || undefined
+                  "
                   class="dropdown z-50 mt-1 max-h-menu-sm w-full overflow-auto py-0"
                 >
                   <div
@@ -67,12 +71,26 @@
             </div>
 
             <!-- Filters -->
-            <FilterDropdown :active-count="activeFilterCount" :columns="2" @reset="resetSubscriptionFilters">
+            <FilterDropdown
+              :active-count="activeFilterCount"
+              :columns="2"
+              @reset="resetSubscriptionFilters"
+            >
               <FilterField :label="t('admin.subscriptions.columns.status')">
-                <Select v-model="filters.status" :options="statusOptions" :placeholder="t('admin.subscriptions.allStatus')" @change="applyFilters" />
+                <Select
+                  v-model="filters.status"
+                  :options="statusOptions"
+                  :placeholder="t('admin.subscriptions.allStatus')"
+                  @change="applyFilters"
+                />
               </FilterField>
               <FilterField :label="t('admin.subscriptions.form.group')">
-                <Select v-model="filters.plan_id" :options="planOptions" :placeholder="t('admin.announcements.form.selectPackages')" @change="applyFilters" />
+                <Select
+                  v-model="filters.plan_id"
+                  :options="planOptions"
+                  :placeholder="t('admin.announcements.form.selectPackages')"
+                  @change="applyFilters"
+                />
               </FilterField>
             </FilterDropdown>
           </div>
@@ -100,7 +118,8 @@
               <!-- Dropdown menu -->
               <MotionTransition name="dropdown-fade">
                 <div
-                  v-if="showColumnDropdown" :inert="!(showColumnDropdown) || undefined"
+                  v-if="showColumnDropdown"
+                  :inert="!showColumnDropdown || undefined"
                   class="dropdown right-0 z-50 mt-2 w-48 origin-top-right py-0"
                 >
                   <div class="p-2">
@@ -193,9 +212,10 @@
               />
               <!-- 用户名按基线对齐，移动卡片的标签对齐用户名。行高 32px 和头像等高，用户名仍在头像中线上。 -->
               <span class="self-baseline font-medium leading-8 text-gray-900 dark:text-white">
-                {{ userColumnMode === 'email'
-                  ? (row.user?.email || t('admin.redeem.userPrefix', { id: row.user_id }))
-                  : (row.user?.username || '-')
+                {{
+                  userColumnMode === 'email'
+                    ? row.user?.email || t('admin.redeem.userPrefix', { id: row.user_id })
+                    : row.user?.username || '-'
                 }}
               </span>
             </div>
@@ -222,7 +242,7 @@
                       class="h-1.5 rounded-full transition-[width,background-color]"
                       :class="getProgressClass(row.daily_usage_usd, row.daily_limit_usd)"
                       :style="{
-                        width: getProgressWidth(row.daily_usage_usd, row.daily_limit_usd)
+                        width: getProgressWidth(row.daily_usage_usd, row.daily_limit_usd),
                       }"
                     ></div>
                   </div>
@@ -247,7 +267,7 @@
                       class="h-1.5 rounded-full transition-[width,background-color]"
                       :class="getProgressClass(row.weekly_usage_usd, row.weekly_limit_usd)"
                       :style="{
-                        width: getProgressWidth(row.weekly_usage_usd, row.weekly_limit_usd)
+                        width: getProgressWidth(row.weekly_usage_usd, row.weekly_limit_usd),
                       }"
                     ></div>
                   </div>
@@ -272,7 +292,7 @@
                       class="h-1.5 rounded-full transition-[width,background-color]"
                       :class="getProgressClass(row.monthly_usage_usd, row.monthly_limit_usd)"
                       :style="{
-                        width: getProgressWidth(row.monthly_usage_usd, row.monthly_limit_usd)
+                        width: getProgressWidth(row.monthly_usage_usd, row.monthly_limit_usd),
                       }"
                     ></div>
                   </div>
@@ -290,11 +310,7 @@
 
               <!-- No Limits - Unlimited badge -->
               <div
-                v-if="
-                  !row.daily_limit_usd &&
-                  !row.weekly_limit_usd &&
-                  !row.monthly_limit_usd
-                "
+                v-if="!row.daily_limit_usd && !row.weekly_limit_usd && !row.monthly_limit_usd"
                 class="flex items-center gap-2 rounded-control bg-gradient-to-r from-emerald-50 to-teal-50 px-3 py-2 dark:from-emerald-900/20 dark:to-teal-900/20"
               >
                 <span class="text-lg text-emerald-600 dark:text-emerald-400">∞</span>
@@ -339,11 +355,11 @@
                   ? 'badge-success'
                   : value === 'pending'
                     ? 'badge-primary'
-                  : value === 'expired'
-                    ? 'badge-warning'
-                    : value === 'suspended'
-                      ? 'badge-danger'
-                      : 'badge-gray'
+                    : value === 'expired'
+                      ? 'badge-warning'
+                      : value === 'suspended'
+                        ? 'badge-danger'
+                        : 'badge-gray',
               ]"
             >
               {{ t(`admin.subscriptions.status.${value}`) }}
@@ -401,14 +417,14 @@
 
       <!-- Pagination -->
       <template #pagination>
-      <Pagination
-        v-if="pagination.total > 0"
-        :page="pagination.page"
-        :total="pagination.total"
-        :page-size="pagination.page_size"
-        @update:page="handlePageChange"
-        @update:pageSize="handlePageSizeChange"
-      />
+        <Pagination
+          v-if="pagination.total > 0"
+          :page="pagination.page"
+          :total="pagination.total"
+          :page-size="pagination.page_size"
+          @update:page="handlePageChange"
+          @update:pageSize="handlePageSizeChange"
+        />
       </template>
     </TablePageLayout>
 
@@ -446,7 +462,11 @@
             <!-- User Dropdown -->
             <MotionTransition name="dropdown-fade">
               <div
-                v-if="showUserDropdown && (userSearchResults.length > 0 || userSearchKeyword)" :inert="!(showUserDropdown && (userSearchResults.length > 0 || userSearchKeyword)) || undefined"
+                v-if="showUserDropdown && (userSearchResults.length > 0 || userSearchKeyword)"
+                :inert="
+                  !(showUserDropdown && (userSearchResults.length > 0 || userSearchKeyword)) ||
+                  undefined
+                "
                 class="dropdown z-50 mt-1 max-h-menu-sm w-full overflow-auto py-0"
               >
                 <div
@@ -544,7 +564,10 @@
               }}
             </span>
           </p>
-          <p v-if="extendingSubscription.expires_at" class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+          <p
+            v-if="extendingSubscription.expires_at"
+            class="mt-1 text-sm text-gray-600 dark:text-gray-400"
+          >
             {{ t('admin.subscriptions.remainingDays') }}:
             <span class="font-medium text-gray-900 dark:text-white">
               {{ getDaysRemaining(extendingSubscription.expires_at) ?? 0 }}
@@ -599,7 +622,9 @@
     <ConfirmDialog
       :show="showRestoreDialog"
       :title="t('admin.subscriptions.restoreSubscription')"
-      :message="t('admin.subscriptions.restoreConfirm', { user: restoringSubscription?.user?.email })"
+      :message="
+        t('admin.subscriptions.restoreConfirm', { user: restoringSubscription?.user?.email })
+      "
       :confirm-text="t('admin.subscriptions.restore')"
       :cancel-text="t('common.cancel')"
       @confirm="confirmRestore"
@@ -610,7 +635,9 @@
     <ConfirmDialog
       :show="showResetQuotaConfirm"
       :title="t('admin.subscriptions.resetQuotaTitle')"
-      :message="t('admin.subscriptions.resetQuotaConfirm', { user: resettingSubscription?.user?.email })"
+      :message="
+        t('admin.subscriptions.resetQuotaConfirm', { user: resettingSubscription?.user?.email })
+      "
       :confirm-text="t('admin.subscriptions.resetQuota')"
       :cancel-text="t('common.cancel')"
       @confirm="confirmResetQuota"
@@ -619,20 +646,39 @@
     <!-- Subscription Guide Modal -->
     <teleport to="body">
       <MotionTransition name="modal">
-        <div v-if="showGuideModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" @mousedown.self="showGuideModal = false">
+        <div
+          v-if="showGuideModal"
+          class="fixed inset-0 z-50 flex items-center justify-center p-4"
+          @mousedown.self="showGuideModal = false"
+        >
           <div class="fixed inset-0 bg-[var(--overlay-bg)]" @click="showGuideModal = false"></div>
-          <div class="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-surface bg-white p-6 shadow-2xl dark:bg-dark-900 sm:rounded-dialog">
-            <button type="button" class="absolute right-4 top-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" @click="showGuideModal = false">
+          <div
+            class="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-surface bg-white p-6 shadow-2xl dark:bg-dark-900 sm:rounded-dialog"
+          >
+            <button
+              type="button"
+              class="absolute right-4 top-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              @click="showGuideModal = false"
+            >
               <Icon name="x" size="sm" />
             </button>
 
-            <h2 class="mb-4 text-lg font-bold text-gray-900 dark:text-white">{{ t('admin.subscriptions.guide.title') }}</h2>
-            <p class="mb-5 text-sm text-gray-500 dark:text-gray-400">{{ t('admin.subscriptions.guide.subtitle') }}</p>
+            <h2 class="mb-4 text-lg font-bold text-gray-900 dark:text-white">{{
+              t('admin.subscriptions.guide.title')
+            }}</h2>
+            <p class="mb-5 text-sm text-gray-500 dark:text-gray-400">{{
+              t('admin.subscriptions.guide.subtitle')
+            }}</p>
 
             <!-- Step 1 -->
             <div class="mb-5">
-              <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-                <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">1</span>
+              <h3
+                class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white"
+              >
+                <span
+                  class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300"
+                  >1</span
+                >
                 {{ t('admin.subscriptions.guide.step1.title') }}
               </h3>
               <ol class="ml-8 list-decimal space-y-1 text-sm text-gray-600 dark:text-gray-300">
@@ -654,8 +700,13 @@
 
             <!-- Step 2 -->
             <div class="mb-5">
-              <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-                <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">2</span>
+              <h3
+                class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white"
+              >
+                <span
+                  class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300"
+                  >2</span
+                >
                 {{ t('admin.subscriptions.guide.step2.title') }}
               </h3>
               <ol class="ml-8 list-decimal space-y-1 text-sm text-gray-600 dark:text-gray-300">
@@ -667,15 +718,29 @@
 
             <!-- Step 3 -->
             <div class="mb-5">
-              <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-                <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">3</span>
+              <h3
+                class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white"
+              >
+                <span
+                  class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300"
+                  >3</span
+                >
                 {{ t('admin.subscriptions.guide.step3.title') }}
               </h3>
-              <div class="ml-8 overflow-hidden rounded-control border border-gray-200 dark:border-dark-600">
+              <div
+                class="ml-8 overflow-hidden rounded-control border border-gray-200 dark:border-dark-600"
+              >
                 <table class="w-full text-sm">
                   <tbody>
-                    <tr v-for="(row, i) in guideActionRows" :key="i" class="border-b border-gray-100 dark:border-dark-700 last:border-0">
-                      <td class="whitespace-nowrap bg-gray-50 px-3 py-2 font-medium text-gray-700 dark:bg-dark-700 dark:text-gray-300">{{ row.action }}</td>
+                    <tr
+                      v-for="(row, i) in guideActionRows"
+                      :key="i"
+                      class="border-b border-gray-100 dark:border-dark-700 last:border-0"
+                    >
+                      <td
+                        class="whitespace-nowrap bg-gray-50 px-3 py-2 font-medium text-gray-700 dark:bg-dark-700 dark:text-gray-300"
+                        >{{ row.action }}</td
+                      >
                       <td class="px-3 py-2 text-gray-600 dark:text-gray-400">{{ row.desc }}</td>
                     </tr>
                   </tbody>
@@ -684,12 +749,19 @@
             </div>
 
             <!-- Tip -->
-            <div class="rounded-control bg-blue-50 p-3 text-xs text-blue-700 dark:bg-blue-900/20 dark:text-blue-300">
+            <div
+              class="rounded-control bg-blue-50 p-3 text-xs text-blue-700 dark:bg-blue-900/20 dark:text-blue-300"
+            >
               {{ t('admin.subscriptions.guide.tip') }}
             </div>
 
             <div class="mt-4 text-right">
-              <button type="button" class="btn btn-primary btn-sm" @click="showGuideModal = false">{{ t('common.close') }}</button>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                @click="showGuideModal = false"
+                >{{ t('common.close') }}</button
+              >
             </div>
           </div>
         </div>
@@ -727,7 +799,7 @@ import {
   getRemainingDurationParts,
   getRemainingExpiryDuration,
   isOneTimeDailyQuota,
-  type RemainingDurationParts
+  type RemainingDurationParts,
 } from '@/utils/subscriptionQuota'
 
 const { t } = useI18n()
@@ -745,9 +817,18 @@ interface PlanOption {
 const showGuideModal = ref(false)
 
 const guideActionRows = computed(() => [
-  { action: t('admin.subscriptions.guide.actions.adjust'), desc: t('admin.subscriptions.guide.actions.adjustDesc') },
-  { action: t('admin.subscriptions.guide.actions.resetQuota'), desc: t('admin.subscriptions.guide.actions.resetQuotaDesc') },
-  { action: t('admin.subscriptions.guide.actions.revoke'), desc: t('admin.subscriptions.guide.actions.revokeDesc') }
+  {
+    action: t('admin.subscriptions.guide.actions.adjust'),
+    desc: t('admin.subscriptions.guide.actions.adjustDesc'),
+  },
+  {
+    action: t('admin.subscriptions.guide.actions.resetQuota'),
+    desc: t('admin.subscriptions.guide.actions.resetQuotaDesc'),
+  },
+  {
+    action: t('admin.subscriptions.guide.actions.revoke'),
+    desc: t('admin.subscriptions.guide.actions.revokeDesc'),
+  },
 ])
 
 const formatSubscriptionBalance = (value: number | null | undefined): string =>
@@ -764,7 +845,7 @@ const revokeActionText = (subscription: UserSubscription): string =>
 const revokeDialogTitle = computed(() =>
   isPendingSubscription(revokingSubscription.value)
     ? t('admin.subscriptions.cancelPendingSubscription')
-    : t('admin.subscriptions.revokeSubscription')
+    : t('admin.subscriptions.revokeSubscription'),
 )
 
 const revokeDialogMessage = computed(() => {
@@ -777,7 +858,7 @@ const revokeDialogMessage = computed(() => {
 const revokeDialogConfirmText = computed(() =>
   isPendingSubscription(revokingSubscription.value)
     ? t('admin.subscriptions.cancelPending')
-    : t('admin.subscriptions.revoke')
+    : t('admin.subscriptions.revoke'),
 )
 
 // User column display mode: 'email' or 'username'
@@ -812,21 +893,22 @@ const setUserColumnMode = (mode: 'email' | 'username') => {
 const allColumns = computed<Column[]>(() => [
   {
     key: 'user',
-    label: userColumnMode.value === 'email'
-      ? t('admin.subscriptions.columns.user')
-      : t('admin.users.columns.username'),
-    sortable: false
+    label:
+      userColumnMode.value === 'email'
+        ? t('admin.subscriptions.columns.user')
+        : t('admin.users.columns.username'),
+    sortable: false,
   },
   { key: 'group', label: t('payment.admin.planName'), sortable: false },
   { key: 'usage', label: t('admin.subscriptions.columns.usage'), sortable: false },
   { key: 'expires_at', label: t('admin.subscriptions.columns.expires'), sortable: true },
   { key: 'status', label: t('admin.subscriptions.columns.status'), sortable: true },
-  { key: 'actions', label: t('admin.subscriptions.columns.actions'), sortable: false }
+  { key: 'actions', label: t('admin.subscriptions.columns.actions'), sortable: false },
 ])
 
 // Columns that can be toggled (exclude user and actions which are always visible)
 const toggleableColumns = computed(() =>
-  allColumns.value.filter(col => col.key !== 'user' && col.key !== 'actions')
+  allColumns.value.filter((col) => col.key !== 'user' && col.key !== 'actions'),
 )
 
 // Hidden columns set
@@ -844,13 +926,13 @@ const loadSavedColumns = () => {
     const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY)
     if (saved) {
       const parsed = JSON.parse(saved) as string[]
-      parsed.forEach(key => hiddenColumns.add(key))
+      parsed.forEach((key) => hiddenColumns.add(key))
     } else {
-      DEFAULT_HIDDEN_COLUMNS.forEach(key => hiddenColumns.add(key))
+      DEFAULT_HIDDEN_COLUMNS.forEach((key) => hiddenColumns.add(key))
     }
   } catch (e) {
     console.error('Failed to load saved columns:', e)
-    DEFAULT_HIDDEN_COLUMNS.forEach(key => hiddenColumns.add(key))
+    DEFAULT_HIDDEN_COLUMNS.forEach((key) => hiddenColumns.add(key))
   }
 }
 
@@ -878,9 +960,9 @@ const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 
 // Filtered columns for display
 const columns = computed<Column[]>(() =>
-  allColumns.value.filter(col =>
-    col.key === 'user' || col.key === 'actions' || !hiddenColumns.has(col.key)
-  )
+  allColumns.value.filter(
+    (col) => col.key === 'user' || col.key === 'actions' || !hiddenColumns.has(col.key),
+  ),
 )
 
 // Column dropdown state
@@ -894,7 +976,7 @@ const statusOptions = computed(() => [
   { value: 'pending', label: t('admin.subscriptions.status.pending') },
   { value: 'expired', label: t('admin.subscriptions.status.expired') },
   { value: 'suspended', label: t('admin.subscriptions.status.suspended') },
-  { value: 'revoked', label: t('admin.subscriptions.status.revoked') }
+  { value: 'revoked', label: t('admin.subscriptions.status.revoked') },
 ])
 
 const subscriptions = ref<UserSubscription[]>([])
@@ -921,7 +1003,7 @@ let userSearchTimeout: ReturnType<typeof setTimeout> | null = null
 const filters = reactive({
   status: 'active',
   plan_id: '',
-  user_id: null as number | null
+  user_id: null as number | null,
 })
 
 const activeFilterCount = computed(() => [filters.status, filters.plan_id].filter(Boolean).length)
@@ -935,14 +1017,14 @@ const resetSubscriptionFilters = () => {
 // Sorting state
 const sortState = reactive({
   sort_by: 'created_at',
-  sort_order: 'desc' as 'asc' | 'desc'
+  sort_order: 'desc' as 'asc' | 'desc',
 })
 
 const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),
   total: 0,
-  pages: 0
+  pages: 0,
 })
 
 const showAssignModal = ref(false)
@@ -960,25 +1042,24 @@ const restoringSubscription = ref<UserSubscription | null>(null)
 const assignForm = reactive({
   user_id: null as number | null,
   plan_id: null as number | null,
-  validity_days: 30
+  validity_days: 30,
 })
 
 const extendForm = reactive({
-  days: 30
+  days: 30,
 })
 
 const planOptions = computed(() => [
   { value: '', label: t('admin.announcements.form.selectPackages') },
-  ...plans.value.map((plan) => ({ value: plan.id.toString(), label: plan.name }))
+  ...plans.value.map((plan) => ({ value: plan.id.toString(), label: plan.name })),
 ])
-
 
 const subscriptionPlanOptions = computed<PlanOption[]>(() =>
   plans.value.map((plan) => ({
     value: plan.id,
     label: plan.name,
-    description: plan.description
-  }))
+    description: plan.description,
+  })),
 )
 
 const applyFilters = () => {
@@ -1004,11 +1085,11 @@ const loadSubscriptions = async () => {
         plan_id: filters.plan_id ? parseInt(filters.plan_id) : undefined,
         user_id: filters.user_id || undefined,
         sort_by: sortState.sort_by,
-        sort_order: sortState.sort_order
+        sort_order: sortState.sort_order,
       },
       {
-        signal
-      }
+        signal,
+      },
     )
     if (signal.aborted || abortController !== requestController) return
     subscriptions.value = response.items
@@ -1184,7 +1265,7 @@ const handleAssignSubscription = async () => {
     await adminAPI.subscriptions.assign({
       user_id: assignForm.user_id,
       plan_id: assignForm.plan_id,
-      validity_days: assignForm.validity_days
+      validity_days: assignForm.validity_days,
     })
     appStore.showSuccess(t('admin.subscriptions.subscriptionAssigned'))
     closeAssignModal()
@@ -1219,7 +1300,7 @@ const handleExtendSubscription = async () => {
   submitting.value = true
   try {
     await adminAPI.subscriptions.extend(extendingSubscription.value.id, {
-      days: extendForm.days
+      days: extendForm.days,
     })
     appStore.showSuccess(t('admin.subscriptions.subscriptionAdjusted'))
     closeExtendModal()
@@ -1246,7 +1327,7 @@ const confirmRevoke = async () => {
     appStore.showSuccess(
       pending
         ? t('admin.subscriptions.pendingSubscriptionCancelled')
-        : t('admin.subscriptions.subscriptionRevoked')
+        : t('admin.subscriptions.subscriptionRevoked'),
     )
     showRevokeDialog.value = false
     revokingSubscription.value = null
@@ -1287,7 +1368,11 @@ const confirmResetQuota = async () => {
   if (resettingQuota.value) return
   resettingQuota.value = true
   try {
-    await adminAPI.subscriptions.resetQuota(resettingSubscription.value.id, { daily: true, weekly: true, monthly: true })
+    await adminAPI.subscriptions.resetQuota(resettingSubscription.value.id, {
+      daily: true,
+      weekly: true,
+      monthly: true,
+    })
     appStore.showSuccess(t('admin.subscriptions.quotaResetSuccess'))
     showResetQuotaConfirm.value = false
     resettingSubscription.value = null
@@ -1319,7 +1404,7 @@ const formatRemainingExpiry = (expiresAt: string): string | null => {
   if (duration.hours) {
     return t('admin.subscriptions.hoursMinutesRemaining', {
       hours: duration.hours,
-      minutes: duration.minutes
+      minutes: duration.minutes,
     })
   }
   return t('admin.subscriptions.minutesRemaining', { minutes: duration.minutes })
@@ -1361,7 +1446,10 @@ const formatResetDuration = (parts: RemainingDurationParts): string => {
     return t('admin.subscriptions.resetInDaysHours', { days: parts.days, hours: parts.hours })
   }
   if (parts.hours > 0) {
-    return t('admin.subscriptions.resetInHoursMinutes', { hours: parts.hours, minutes: parts.minutes })
+    return t('admin.subscriptions.resetInHoursMinutes', {
+      hours: parts.hours,
+      minutes: parts.minutes,
+    })
   }
   return t('admin.subscriptions.resetInMinutes', { minutes: parts.minutes })
 }
@@ -1371,7 +1459,10 @@ const formatQuotaEndDuration = (parts: RemainingDurationParts): string => {
     return t('admin.subscriptions.quotaEndsInDaysHours', { days: parts.days, hours: parts.hours })
   }
   if (parts.hours > 0) {
-    return t('admin.subscriptions.quotaEndsInHoursMinutes', { hours: parts.hours, minutes: parts.minutes })
+    return t('admin.subscriptions.quotaEndsInHoursMinutes', {
+      hours: parts.hours,
+      minutes: parts.minutes,
+    })
   }
   return t('admin.subscriptions.quotaEndsInMinutes', { minutes: parts.minutes })
 }
@@ -1387,7 +1478,7 @@ const formatDailyUsageWindow = (subscription: UserSubscription): string => {
 const formatUsageWindow = (
   subscription: UserSubscription,
   windowStart: string | null,
-  period: 'daily' | 'weekly' | 'monthly'
+  period: 'daily' | 'weekly' | 'monthly',
 ): string => {
   if (isQuotaWindowEndingAtSubscriptionExpiry(subscription, windowStart, period)) {
     const parts = getRemainingDurationParts(subscription.expires_at)
@@ -1398,7 +1489,7 @@ const formatUsageWindow = (
 
 const formatResetTime = (
   windowStart: string | null,
-  period: 'daily' | 'weekly' | 'monthly'
+  period: 'daily' | 'weekly' | 'monthly',
 ): string => {
   if (!windowStart) return t('admin.subscriptions.windowNotActive')
 
@@ -1426,7 +1517,7 @@ const formatResetTime = (
 const isQuotaWindowEndingAtSubscriptionExpiry = (
   subscription: UserSubscription,
   windowStart: string | null,
-  period: 'daily' | 'weekly' | 'monthly'
+  period: 'daily' | 'weekly' | 'monthly',
 ): boolean => {
   if (!windowStart) return false
   const start = new Date(windowStart).getTime()
@@ -1436,7 +1527,7 @@ const isQuotaWindowEndingAtSubscriptionExpiry = (
   const windowMsByPeriod = {
     daily: 24 * 60 * 60 * 1000,
     weekly: 7 * 24 * 60 * 60 * 1000,
-    monthly: 30 * 24 * 60 * 60 * 1000
+    monthly: 30 * 24 * 60 * 60 * 1000,
   }
   const windowMs = windowMsByPeriod[period]
   const nextWindowStart = start + windowMs

@@ -118,7 +118,10 @@ describe('useSubscriptionStore', () => {
     it('并发请求共享同一个 Promise（去重）', async () => {
       let resolvePromise: (v: any) => void
       mockGetActiveSubscriptions.mockImplementation(
-        () => new Promise((resolve) => { resolvePromise = resolve })
+        () =>
+          new Promise((resolve) => {
+            resolvePromise = resolve
+          }),
       )
       const store = useSubscriptionStore()
 

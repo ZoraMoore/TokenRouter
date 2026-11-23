@@ -19,7 +19,9 @@
           font-weight="bold"
           fill="white"
           text-anchor="middle"
-        >钉</text>
+        >
+          钉
+        </text>
       </svg>
       {{ t('auth.dingtalk.signIn') }}
     </button>
@@ -40,13 +42,16 @@ import { useI18n } from 'vue-i18n'
 import type { OAuthLoginStart } from '@/api/auth'
 import { resolveAffiliateCode, storeOAuthAffiliateCode } from '@/utils/oauthAffiliate'
 
-const props = withDefaults(defineProps<{
-  disabled?: boolean
-  affCode?: string
-  showDivider?: boolean
-}>(), {
-  showDivider: true
-})
+const props = withDefaults(
+  defineProps<{
+    disabled?: boolean
+    affCode?: string
+    showDivider?: boolean
+  }>(),
+  {
+    showDivider: true,
+  },
+)
 const emit = defineEmits<{
   start: [request: OAuthLoginStart]
 }>()
@@ -56,7 +61,9 @@ const { t } = useI18n()
 
 function startLogin(): void {
   const redirectTo = (route.query.redirect as string) || '/dashboard'
-  storeOAuthAffiliateCode(resolveAffiliateCode(props.affCode, route.query.aff, route.query.aff_code))
+  storeOAuthAffiliateCode(
+    resolveAffiliateCode(props.affCode, route.query.aff, route.query.aff_code),
+  )
   emit('start', { provider: 'dingtalk', params: { redirect: redirectTo } })
 }
 </script>

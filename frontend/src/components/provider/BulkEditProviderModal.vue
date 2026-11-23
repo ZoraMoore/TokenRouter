@@ -14,10 +14,18 @@
     >
       <div class="shrink-0 space-y-2 pb-2">
         <SettingsNotice>
-          {{ t('admin.providers.bulkEdit.selectionInfo', { count: targetMode === 'filtered' ? targetPreviewCount : providerIds.length }) }}
+          {{
+            t('admin.providers.bulkEdit.selectionInfo', {
+              count: targetMode === 'filtered' ? targetPreviewCount : providerIds.length,
+            })
+          }}
         </SettingsNotice>
         <SettingsNotice v-if="isMixedPlatform" tone="warning">
-          {{ t('admin.providers.bulkEdit.mixedPlatformWarning', { platforms: targetSelectedPlatforms.join(', ') }) }}
+          {{
+            t('admin.providers.bulkEdit.mixedPlatformWarning', {
+              platforms: targetSelectedPlatforms.join(', '),
+            })
+          }}
         </SettingsNotice>
       </div>
 
@@ -43,7 +51,11 @@
             />
           </BulkApplyField>
 
-          <BulkApplyField id="bulk-edit-proxy" v-model="enableProxy" :label="t('admin.providers.proxy')">
+          <BulkApplyField
+            id="bulk-edit-proxy"
+            v-model="enableProxy"
+            :label="t('admin.providers.proxy')"
+          >
             <ProxySelector
               v-model="proxyId"
               :proxies="proxies"
@@ -69,7 +81,10 @@
             />
             <GrokBaseUrlPresets
               v-if="allTargetsGrok"
-              @select="baseUrl = $event; enableBaseUrl = true"
+              @select="
+                baseUrl = $event;
+                enableBaseUrl = true;
+              "
             />
           </BulkApplyField>
         </template>
@@ -95,20 +110,24 @@
               />
               <p class="input-hint">
                 {{ t('admin.providers.selectedModels', { count: allowedModels.length }) }}
-                <span v-if="allowedModels.length === 0">{{ t('admin.providers.supportsAllModels') }}</span>
+                <span v-if="allowedModels.length === 0">{{
+                  t('admin.providers.supportsAllModels')
+                }}</span>
               </p>
             </div>
-            <ProviderModelMappingEditor
-              v-else
-              v-model="modelMappings"
-            />
+            <ProviderModelMappingEditor v-else v-model="modelMappings" />
           </BulkApplyField>
         </template>
 
         <template #scheduling>
           <SettingsSection :title="t('admin.providers.sections.scheduling')">
             <div class="grid gap-4 md:grid-cols-2">
-              <BulkApplyField id="bulk-edit-concurrency" v-model="enableConcurrency" :label="t('admin.providers.concurrency')" plain>
+              <BulkApplyField
+                id="bulk-edit-concurrency"
+                v-model="enableConcurrency"
+                :label="t('admin.providers.concurrency')"
+                plain
+              >
                 <input
                   id="bulk-edit-concurrency"
                   v-model.number="concurrency"
@@ -119,7 +138,12 @@
                   @input="concurrency = Math.max(1, concurrency || 1)"
                 />
               </BulkApplyField>
-              <BulkApplyField id="bulk-edit-load-factor" v-model="enableLoadFactor" :label="t('admin.providers.loadFactor')" plain>
+              <BulkApplyField
+                id="bulk-edit-load-factor"
+                v-model="enableLoadFactor"
+                :label="t('admin.providers.loadFactor')"
+                plain
+              >
                 <input
                   id="bulk-edit-load-factor"
                   v-model.number="loadFactor"
@@ -127,11 +151,16 @@
                   min="1"
                   class="input"
                   aria-labelledby="bulk-edit-load-factor-label"
-                  @input="loadFactor = (loadFactor && loadFactor >= 1) ? loadFactor : null"
+                  @input="loadFactor = loadFactor && loadFactor >= 1 ? loadFactor : null"
                 />
                 <p class="input-hint">{{ t('admin.providers.loadFactorHint') }}</p>
               </BulkApplyField>
-              <BulkApplyField id="bulk-edit-priority" v-model="enablePriority" :label="t('admin.providers.priority')" plain>
+              <BulkApplyField
+                id="bulk-edit-priority"
+                v-model="enablePriority"
+                :label="t('admin.providers.priority')"
+                plain
+              >
                 <input
                   id="bulk-edit-priority"
                   v-model.number="priority"
@@ -142,7 +171,12 @@
                 />
                 <p class="input-hint">{{ t('admin.providers.priorityHint') }}</p>
               </BulkApplyField>
-              <BulkApplyField id="bulk-edit-rate-multiplier" v-model="enableRateMultiplier" :label="t('admin.providers.billingRateMultiplier')" plain>
+              <BulkApplyField
+                id="bulk-edit-rate-multiplier"
+                v-model="enableRateMultiplier"
+                :label="t('admin.providers.billingRateMultiplier')"
+                plain
+              >
                 <input
                   id="bulk-edit-rate-multiplier"
                   v-model.number="rateMultiplier"
@@ -234,7 +268,9 @@
                   step="0.1"
                   class="input"
                   aria-labelledby="bulk-edit-openai-auto-pause-5h-threshold-label"
-                  @input="autoPause5hThreshold = normalizeAutoPauseThresholdInput(autoPause5hThreshold)"
+                  @input="
+                    autoPause5hThreshold = normalizeAutoPauseThresholdInput(autoPause5hThreshold)
+                  "
                 />
               </BulkApplyField>
               <BulkApplyField
@@ -252,7 +288,9 @@
                   step="0.1"
                   class="input"
                   aria-labelledby="bulk-edit-openai-auto-pause-7d-threshold-label"
-                  @input="autoPause7dThreshold = normalizeAutoPauseThresholdInput(autoPause7dThreshold)"
+                  @input="
+                    autoPause7dThreshold = normalizeAutoPauseThresholdInput(autoPause7dThreshold)
+                  "
                 />
               </BulkApplyField>
             </div>
@@ -284,8 +322,12 @@
             </Collapse>
             <div class="space-y-2">
               <div>
-                <span class="text-sm font-medium text-primary-900 dark:text-dark-50">{{ t('admin.providers.quotaControl.rpmLimit.userMsgQueue') }}</span>
-                <p class="input-hint">{{ t('admin.providers.quotaControl.rpmLimit.userMsgQueueHint') }}</p>
+                <span class="text-sm font-medium text-primary-900 dark:text-dark-50">{{
+                  t('admin.providers.quotaControl.rpmLimit.userMsgQueue')
+                }}</span>
+                <p class="input-hint">{{
+                  t('admin.providers.quotaControl.rpmLimit.userMsgQueueHint')
+                }}</p>
               </div>
               <SettingsSegmented
                 v-model="userMsgQueueMode"
@@ -333,13 +375,17 @@
               <SettingsNotice>
                 <p>{{ t('admin.providers.headerOverride.info') }}</p>
               </SettingsNotice>
-              <SettingsNotice tone="warning">{{ t('admin.providers.headerOverride.bulkReplaceHint') }}</SettingsNotice>
+              <SettingsNotice tone="warning">{{
+                t('admin.providers.headerOverride.bulkReplaceHint')
+              }}</SettingsNotice>
               <HeaderOverrideEditor
                 :rows="headerOverrideRows"
                 @update:rows="headerOverrideRows = $event"
               />
             </template>
-            <p v-else class="input-hint">{{ t('admin.providers.headerOverride.bulkDisableHint') }}</p>
+            <p v-else class="input-hint">{{
+              t('admin.providers.headerOverride.bulkDisableHint')
+            }}</p>
           </BulkApplyField>
 
           <template v-if="allOpenAIPassthroughCapable">
@@ -442,9 +488,11 @@
               id="bulk-edit-openai-codex-allow-claude-code"
               v-model="enableCodexCLIOnlyAllowClaudeCode"
               :label="t('admin.providers.openai.codexCLIOnlyAllowClaudeCode')"
-              :hint="codexAllowClaudeCodeLocked
-                ? `${t('admin.providers.openai.codexCLIOnlyAllowClaudeCodeDesc')} ${t('admin.providers.openai.clientPolicyClaudeCodeHint')}`
-                : t('admin.providers.openai.codexCLIOnlyAllowClaudeCodeDesc')"
+              :hint="
+                codexAllowClaudeCodeLocked
+                  ? `${t('admin.providers.openai.codexCLIOnlyAllowClaudeCodeDesc')} ${t('admin.providers.openai.clientPolicyClaudeCodeHint')}`
+                  : t('admin.providers.openai.codexCLIOnlyAllowClaudeCodeDesc')
+              "
               :locked="codexAllowClaudeCodeLocked"
             >
               <template #control>
@@ -496,7 +544,9 @@
                   :model-value="openAINativeCompactionV2Mode === 'force_on'"
                   data-testid="bulk-edit-openai-native-compaction-v2-mode-select"
                   :aria-label="t('admin.providers.openai.nativeCompactV2Mode')"
-                  @update:model-value="openAINativeCompactionV2Mode = $event ? 'force_on' : 'force_off'"
+                  @update:model-value="
+                    openAINativeCompactionV2Mode = $event ? 'force_on' : 'force_off'
+                  "
                 />
               </template>
             </BulkApplyField>
@@ -551,7 +601,9 @@
             <Collapse :open="tlsFingerprintEnabled" unmount-on-hide>
               <SettingsSubpanel>
                 <div>
-                  <label for="bulk-edit-tls-fingerprint-profile" class="input-label">{{ t('admin.providers.quotaControl.tlsFingerprint.profile') }}</label>
+                  <label for="bulk-edit-tls-fingerprint-profile" class="input-label">{{
+                    t('admin.providers.quotaControl.tlsFingerprint.profile')
+                  }}</label>
                   <Select
                     id="bulk-edit-tls-fingerprint-profile"
                     v-model="tlsFingerprintProfileId"
@@ -560,14 +612,18 @@
                   />
                 </div>
                 <div v-if="allOpenAIOAuth">
-                  <label for="bulk-edit-tls-fingerprint-router" class="input-label">{{ t('admin.providers.quotaControl.tlsFingerprint.router') }}</label>
+                  <label for="bulk-edit-tls-fingerprint-router" class="input-label">{{
+                    t('admin.providers.quotaControl.tlsFingerprint.router')
+                  }}</label>
                   <Select
                     id="bulk-edit-tls-fingerprint-router"
                     v-model="tlsFingerprintRouterId"
                     data-testid="bulk-edit-tls-fingerprint-router"
                     :options="tlsFingerprintRouterOptions"
                   />
-                  <p class="input-hint">{{ t('admin.providers.quotaControl.tlsFingerprint.routerHint') }}</p>
+                  <p class="input-hint">{{
+                    t('admin.providers.quotaControl.tlsFingerprint.routerHint')
+                  }}</p>
                 </div>
               </SettingsSubpanel>
             </Collapse>
@@ -595,7 +651,9 @@
             class="-ml-1 mr-2 h-4 w-4 animate-spin"
           />
           {{
-            submitting ? t('admin.providers.bulkEdit.updating') : t('admin.providers.bulkEdit.submit')
+            submitting
+              ? t('admin.providers.bulkEdit.updating')
+              : t('admin.providers.bulkEdit.submit')
           }}
         </button>
       </div>
@@ -644,7 +702,7 @@ import {
   useResponsesWSConnectionModeOptions,
   useUserMsgQueueModeOptions,
   type CodexFingerprintMode,
-  type RpmStrategy
+  type RpmStrategy,
 } from '@/components/provider/form/providerFormOptions'
 import ProviderModelMappingEditor from '@/components/provider/ProviderModelMappingEditor.vue'
 import type { ModelMappingRow } from '@/utils/modelMappingRules'
@@ -654,7 +712,7 @@ import {
   normalizeModelWhitelist,
   splitQoderPersistedModelRestriction,
   splitModelMappingObject,
-  splitPersistedModelRestriction
+  splitPersistedModelRestriction,
 } from '@/composables/useModelWhitelist'
 import HeaderOverrideEditor from '@/components/provider/HeaderOverrideEditor.vue'
 import {
@@ -663,18 +721,12 @@ import {
   validateHeaderOverrideRows,
   HEADER_OVERRIDE_ENABLED_CREDENTIAL_KEY,
   HEADER_OVERRIDES_CREDENTIAL_KEY,
-  type HeaderOverrideRow
+  type HeaderOverrideRow,
 } from '@/components/provider/credentialsBuilder'
 import GrokBaseUrlPresets from '@/components/provider/GrokBaseUrlPresets.vue'
-import {
-  RESPONSES_WS_POOLED,
-  responsesWSConnectionHint
-} from '@/utils/responsesWsConnection'
+import { RESPONSES_WS_POOLED, responsesWSConnectionHint } from '@/utils/responsesWsConnection'
 import type { ResponsesWSConnectionMode } from '@/utils/responsesWsConnection'
-import {
-  applyCodexImageToolMode,
-  type CodexImageToolMode
-} from '@/utils/codexImageToolMode'
+import { applyCodexImageToolMode, type CodexImageToolMode } from '@/utils/codexImageToolMode'
 interface Props {
   show: boolean
   providerIds: number[]
@@ -703,13 +755,15 @@ const appStore = useAppStore()
 // Platform awareness
 const targetMode = computed(() => props.target?.mode ?? 'selected')
 const targetPreviewCount = computed(() => props.target?.previewCount ?? props.providerIds.length)
-const targetSelectedPlatforms = computed(() => props.target?.selectedPlatforms ?? props.selectedPlatforms)
+const targetSelectedPlatforms = computed(
+  () => props.target?.selectedPlatforms ?? props.selectedPlatforms,
+)
 const targetSelectedTypes = computed(() => props.target?.selectedTypes ?? props.selectedTypes)
 // 所选提供商全部属于 grok 平台时展示快捷端点。
 const allTargetsGrok = computed(
   () =>
     targetSelectedPlatforms.value.length > 0 &&
-    targetSelectedPlatforms.value.every((p) => p === 'grok')
+    targetSelectedPlatforms.value.every((p) => p === 'grok'),
 )
 const isMixedPlatform = computed(() => targetSelectedPlatforms.value.length > 1)
 
@@ -718,7 +772,7 @@ const allOpenAIPassthroughCapable = computed(() => {
     targetSelectedPlatforms.value.length === 1 &&
     targetSelectedPlatforms.value[0] === 'openai' &&
     targetSelectedTypes.value.length > 0 &&
-    targetSelectedTypes.value.every(t => t === 'oauth' || t === 'apikey')
+    targetSelectedTypes.value.every((t) => t === 'oauth' || t === 'apikey')
   )
 })
 
@@ -727,7 +781,7 @@ const allOpenAIOAuth = computed(() => {
     targetSelectedPlatforms.value.length === 1 &&
     targetSelectedPlatforms.value[0] === 'openai' &&
     targetSelectedTypes.value.length > 0 &&
-    targetSelectedTypes.value.every(t => t === 'oauth')
+    targetSelectedTypes.value.every((t) => t === 'oauth')
   )
 })
 
@@ -736,7 +790,7 @@ const allOpenAIAPIKey = computed(() => {
     targetSelectedPlatforms.value.length === 1 &&
     targetSelectedPlatforms.value[0] === 'openai' &&
     targetSelectedTypes.value.length > 0 &&
-    targetSelectedTypes.value.every(t => t === 'apikey')
+    targetSelectedTypes.value.every((t) => t === 'apikey')
   )
 })
 
@@ -747,8 +801,8 @@ const allHeaderOverrideCapable = computed(() => {
   return (
     targetSelectedPlatforms.value.length > 0 &&
     targetSelectedTypes.value.length > 0 &&
-    targetSelectedPlatforms.value.every(p =>
-      targetSelectedTypes.value.every(ty => isHeaderOverrideCapable(p, ty))
+    targetSelectedPlatforms.value.every((p) =>
+      targetSelectedTypes.value.every((ty) => isHeaderOverrideCapable(p, ty)),
     )
   )
 })
@@ -758,7 +812,7 @@ const allAnthropicOAuthOrSetupToken = computed(() => {
   return (
     targetSelectedPlatforms.value.length === 1 &&
     targetSelectedPlatforms.value[0] === 'anthropic' &&
-    targetSelectedTypes.value.every(t => t === 'oauth' || t === 'setup-token')
+    targetSelectedTypes.value.every((t) => t === 'oauth' || t === 'setup-token')
   )
 })
 
@@ -775,39 +829,58 @@ const allTLSFingerprintCapable = computed(() => {
   const platforms = targetSelectedPlatforms.value
   const types = targetSelectedTypes.value
   if (platforms.length === 0 || types.length === 0) return false
-  if (!platforms.every(platform => platform === 'anthropic' || platform === 'openai' || platform === 'qoder')) return false
-  if (!types.every(type => type === 'oauth' || type === 'setup-token' || type === 'cosy')) return false
+  if (
+    !platforms.every(
+      (platform) => platform === 'anthropic' || platform === 'openai' || platform === 'qoder',
+    )
+  )
+    return false
+  if (!types.every((type) => type === 'oauth' || type === 'setup-token' || type === 'cosy'))
+    return false
   if (platforms.length === 1) {
-    return types.every(type => isTLSFingerprintCapableTarget(platforms[0], type))
+    return types.every((type) => isTLSFingerprintCapableTarget(platforms[0], type))
   }
-  return platforms.every(platform => platform === 'anthropic' || platform === 'openai') &&
+  return (
+    platforms.every((platform) => platform === 'anthropic' || platform === 'openai') &&
     platforms.includes('openai') &&
     platforms.includes('anthropic') &&
-    types.every(type => type === 'oauth' || type === 'setup-token')
+    types.every((type) => type === 'oauth' || type === 'setup-token')
+  )
 })
 
 // Base URL 对 API Key 与上游中转账号生效；Grok OAuth 订阅账号也用它改写转发端点。
 const allBaseUrlCapable = computed(() => {
   const types = targetSelectedTypes.value
-  return types.length > 0 && types.every(type =>
-    type === 'apikey' || type === 'upstream' || (type === 'oauth' && allTargetsGrok.value)
+  return (
+    types.length > 0 &&
+    types.every(
+      (type) =>
+        type === 'apikey' || type === 'upstream' || (type === 'oauth' && allTargetsGrok.value),
+    )
   )
 })
 
 // 预热请求拦截只在 Anthropic 与 Antigravity 网关中实现。
 const allInterceptWarmupCapable = computed(() => {
   const platforms = targetSelectedPlatforms.value
-  return platforms.length > 0 && platforms.every(platform => platform === 'anthropic' || platform === 'antigravity')
+  return (
+    platforms.length > 0 &&
+    platforms.every((platform) => platform === 'anthropic' || platform === 'antigravity')
+  )
 })
 
 const modelRestrictionModeOptions = computed(() => [
-  { value: 'whitelist' as const, label: t('admin.providers.modelWhitelist'), icon: 'checkCircle' as const },
-  { value: 'mapping' as const, label: t('admin.providers.modelMapping'), icon: 'swap' as const }
+  {
+    value: 'whitelist' as const,
+    label: t('admin.providers.modelWhitelist'),
+    icon: 'checkCircle' as const,
+  },
+  { value: 'mapping' as const, label: t('admin.providers.modelMapping'), icon: 'swap' as const },
 ])
 
 // 同时修改客户端策略且新策略不是“仅 Codex”时，Claude Code 放行项不会生效。
-const codexAllowClaudeCodeLocked = computed(() =>
-  enableCodexCLIOnly.value && openAIOAuthClientPolicy.value !== 'codex_only'
+const codexAllowClaudeCodeLocked = computed(
+  () => enableCodexCLIOnly.value && openAIOAuthClientPolicy.value !== 'codex_only',
 )
 
 // 只展示有可编辑项的页签；模型限制、调度和基本信息对所有目标可用。
@@ -821,8 +894,12 @@ const formTabs = computed(() => {
     { key: 'basic', label: t('admin.providers.tabs.basic') },
     { key: 'models', label: t('admin.providers.tabs.models') },
     { key: 'scheduling', label: t('admin.providers.tabs.scheduling') },
-    { key: 'quota', label: t('admin.providers.tabs.quota'), hidden: !allAnthropicOAuthOrSetupToken.value },
-    { key: 'request', label: t('admin.providers.tabs.request'), hidden: !hasRequest }
+    {
+      key: 'quota',
+      label: t('admin.providers.tabs.quota'),
+      hidden: !allAnthropicOAuthOrSetupToken.value,
+    },
+    { key: 'request', label: t('admin.providers.tabs.request'), hidden: !hasRequest },
   ]
 })
 
@@ -853,7 +930,13 @@ const enableOpenAIFlattenNamespaces = ref(false)
 const enableCodexImageToolMode = ref(false)
 const enableUpstreamProtocols = ref(false)
 const upstreamProtocols = ref<ProtocolID[] | undefined>(undefined)
-watch(() => [targetSelectedPlatforms.value.join(','), targetSelectedTypes.value.join(',')], () => { enableUpstreamProtocols.value = false; upstreamProtocols.value = undefined })
+watch(
+  () => [targetSelectedPlatforms.value.join(','), targetSelectedTypes.value.join(',')],
+  () => {
+    enableUpstreamProtocols.value = false
+    upstreamProtocols.value = undefined
+  },
+)
 const enableOpenAIResponsesContinuationSupported = ref(false)
 const enableResponsesWSConnectionMode = ref(false)
 const enableOpenAIAPIKeyWSMode = ref(false)
@@ -921,27 +1004,27 @@ const tlsFingerprintProfileOptions = computed(() => [
   ...(tlsFingerprintProfiles.value.length > 0
     ? [{ value: -1, label: t('admin.providers.quotaControl.tlsFingerprint.randomProfile') }]
     : []),
-  ...tlsFingerprintProfiles.value.map((profile) => ({ value: profile.id, label: profile.name }))
+  ...tlsFingerprintProfiles.value.map((profile) => ({ value: profile.id, label: profile.name })),
 ])
 const tlsFingerprintRouterOptions = computed(() => [
   { value: null, label: t('admin.providers.quotaControl.tlsFingerprint.noRouter') },
-  ...tlsFingerprintRouters.value.map((router) => ({ value: router.id, label: router.name }))
+  ...tlsFingerprintRouters.value.map((router) => ({ value: router.id, label: router.name })),
 ])
 const modelRestrictionPrefillSeq = ref(0)
 const umqModeOptions = useUserMsgQueueModeOptions()
 
 const statusOptions = computed(() => [
   { value: 'active', label: t('common.active') },
-  { value: 'inactive', label: t('common.inactive') }
+  { value: 'inactive', label: t('common.inactive') },
 ])
 
 const openAIWSModeOptions = useResponsesWSConnectionModeOptions()
 const openAIOAuthClientPolicyOptions = useOpenAIOAuthClientPolicyOptions()
 const openAIWSModeConcurrencyHintKey = computed(() =>
-  responsesWSConnectionHint(openaiOAuthResponsesWebSocketV2Mode.value)
+  responsesWSConnectionHint(openaiOAuthResponsesWebSocketV2Mode.value),
 )
 const openAIAPIKeyWSModeConcurrencyHintKey = computed(() =>
-  responsesWSConnectionHint(openaiAPIKeyResponsesWebSocketV2Mode.value)
+  responsesWSConnectionHint(openaiAPIKeyResponsesWebSocketV2Mode.value),
 )
 
 const cloneModelMappings = (mappings: ModelMappingRow[]) =>
@@ -951,7 +1034,7 @@ const normalizeModelMappings = (mappings: ModelMappingRow[]) => {
   return cloneModelMappings(mappings)
     .map(({ from, to }) => ({
       from: from.trim(),
-      to: to.trim()
+      to: to.trim(),
     }))
     .filter(({ from, to }) => from.length > 0 && to.length > 0)
     .sort((a, b) => {
@@ -978,7 +1061,7 @@ const getModelRestrictionSignature = (state: ParsedModelRestrictionState) => {
   return JSON.stringify({
     mode: state.mode,
     allowedModels: state.allowedModels,
-    modelMappings: state.modelMappings
+    modelMappings: state.modelMappings,
   })
 }
 
@@ -1000,32 +1083,28 @@ const parseProviderModelRestriction = (provider: Provider): ParsedModelRestricti
   } else if (provider.platform === 'qoder') {
     const parsed = splitQoderPersistedModelRestriction(
       credentials.model_mapping as Record<string, string> | undefined,
-      credentials.model_whitelist
+      credentials.model_whitelist,
     )
     allowedModels = parsed.allowedModels
     modelMappings = parsed.modelMappings
   } else {
     const parsed = splitPersistedModelRestriction(
       credentials.model_mapping as Record<string, string> | undefined,
-      credentials.model_whitelist
+      credentials.model_whitelist,
     )
     allowedModels = parsed.allowedModels
     modelMappings = parsed.modelMappings
   }
 
   const normalizedAllowedModels = Array.from(
-    new Set(
-      allowedModels
-        .map((model) => model.trim())
-        .filter((model) => model.length > 0)
-    )
+    new Set(allowedModels.map((model) => model.trim()).filter((model) => model.length > 0)),
   ).sort((a, b) => a.localeCompare(b))
   const normalizedModelMappings = normalizeModelMappings(modelMappings)
 
   return {
     mode: normalizedModelMappings.length > 0 ? 'mapping' : 'whitelist',
     allowedModels: normalizedAllowedModels,
-    modelMappings: normalizedModelMappings
+    modelMappings: normalizedModelMappings,
   }
 }
 
@@ -1052,7 +1131,7 @@ const hydrateModelRestrictionDraftFromProviders = (providers: Provider[]) => {
 const loadTLSFingerprintProfiles = async () => {
   try {
     const profiles = await adminAPI.tlsFingerprintProfiles.list()
-    tlsFingerprintProfiles.value = profiles.map(p => ({ id: p.id, name: p.name }))
+    tlsFingerprintProfiles.value = profiles.map((p) => ({ id: p.id, name: p.name }))
   } catch {
     tlsFingerprintProfiles.value = []
   }
@@ -1061,7 +1140,7 @@ const loadTLSFingerprintProfiles = async () => {
 const loadTLSFingerprintRouters = async () => {
   try {
     const routers = await adminAPI.tlsFingerprintRouters.list()
-    tlsFingerprintRouters.value = routers.map(router => ({ id: router.id, name: router.name }))
+    tlsFingerprintRouters.value = routers.map((router) => ({ id: router.id, name: router.name }))
   } catch {
     tlsFingerprintRouters.value = []
   }
@@ -1078,7 +1157,9 @@ const loadSelectedProviderDefaults = async () => {
   }
 
   try {
-    const providers = await Promise.all(props.providerIds.map((id) => adminAPI.providers.getById(id)))
+    const providers = await Promise.all(
+      props.providerIds.map((id) => adminAPI.providers.getById(id)),
+    )
     if (requestSeq !== modelRestrictionPrefillSeq.value || !props.show) {
       return
     }
@@ -1104,7 +1185,9 @@ const buildOpenAICompactModelMapping = (): Record<string, string> | null => {
   return buildModelMappingObject('mapping', [], openAICompactModelMappings.value)
 }
 
-const normalizeAutoPauseThresholdInput = (value: OptionalNumberInputValue): OptionalNumberInputValue => {
+const normalizeAutoPauseThresholdInput = (
+  value: OptionalNumberInputValue,
+): OptionalNumberInputValue => {
   if (value === '' || value === null) {
     return null
   }
@@ -1145,7 +1228,7 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
   if (enableLoadFactor.value) {
     // 空值/NaN/0 时发送 0（后端约定 <= 0 表示清除）
     const lf = loadFactor.value
-    updates.load_factor = (lf != null && !Number.isNaN(lf) && lf > 0) ? lf : 0
+    updates.load_factor = lf != null && !Number.isNaN(lf) && lf > 0 ? lf : 0
   }
 
   if (enablePriority.value) {
@@ -1227,13 +1310,11 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
   if (enableResponsesWSConnectionMode.value) {
     const extra = ensureExtra()
     extra.responses_ws_connection_mode = openaiOAuthResponsesWebSocketV2Mode.value
-
   }
 
   if (enableOpenAIAPIKeyWSMode.value) {
     const extra = ensureExtra()
     extra.responses_ws_connection_mode = openaiAPIKeyResponsesWebSocketV2Mode.value
-
   }
 
   if (enableCodexCLIOnly.value) {
@@ -1278,10 +1359,14 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
   if (enableTLSFingerprint.value) {
     const extra = ensureExtra()
     extra.enable_tls_fingerprint = tlsFingerprintEnabled.value
-    extra.tls_fingerprint_profile_id = tlsFingerprintEnabled.value ? tlsFingerprintProfileId.value : 0
+    extra.tls_fingerprint_profile_id = tlsFingerprintEnabled.value
+      ? tlsFingerprintProfileId.value
+      : 0
     if (allOpenAIOAuth.value) {
       // 批量关闭 TLS 指纹时写入 0，清除提供商的 TLS 路由器。
-      extra.tls_fingerprint_router_id = tlsFingerprintEnabled.value ? (tlsFingerprintRouterId.value ?? 0) : 0
+      extra.tls_fingerprint_router_id = tlsFingerprintEnabled.value
+        ? (tlsFingerprintRouterId.value ?? 0)
+        : 0
     }
   }
 
@@ -1301,7 +1386,11 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
     extra.openai_native_compaction_v2_mode = openAINativeCompactionV2Mode.value
   }
 
-  if (enableOpenAICompactModelMapping.value && enableOpenAICompactMode.value && openAICompactMode.value !== 'force_off') {
+  if (
+    enableOpenAICompactModelMapping.value &&
+    enableOpenAICompactMode.value &&
+    openAICompactMode.value !== 'force_off'
+  ) {
     credentials.compact_model_mapping = buildOpenAICompactModelMapping() ?? {}
     credentialsChanged = true
   }
@@ -1329,8 +1418,8 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
   // 用户消息限速随 RPM 限制的应用勾选一起提交，null 表示不修改。
   if (enableRpmLimit.value && userMsgQueueMode.value !== null) {
     const umqExtra = ensureExtra()
-    umqExtra.user_msg_queue_mode = userMsgQueueMode.value  // '' = 清除提供商级覆盖
-    umqExtra.user_msg_queue_enabled = false  // 清理旧字段（JSONB merge）
+    umqExtra.user_msg_queue_mode = userMsgQueueMode.value // '' = 清除提供商级覆盖
+    umqExtra.user_msg_queue_enabled = false // 清理旧字段（JSONB merge）
   }
 
   if (enableUpstreamProtocols.value && upstreamProtocols.value !== undefined) {
@@ -1393,7 +1482,6 @@ const handleSubmit = async () => {
     return
   }
 
-
   // base_url 现在也会作用于 Grok OAuth 订阅提供商的转发端点；坏值会让请求期
   // 校验失败、提供商请求全挂，因此保存前强制格式校验（与单提供商编辑一致）。
   if (enableBaseUrl.value && allBaseUrlCapable.value) {
@@ -1424,7 +1512,6 @@ const handleSubmit = async () => {
     return
   }
 
-
   await submitBulkUpdate(built)
 }
 
@@ -1434,12 +1521,13 @@ const submitBulkUpdate = async (baseUpdates: Record<string, unknown>) => {
   submitting.value = true
 
   try {
-    const res = targetMode.value === 'filtered' && props.target?.filters
-      ? await adminAPI.providers.bulkUpdate({
-        filters: props.target.filters,
-        ...updates
-      })
-      : await adminAPI.providers.bulkUpdate(props.providerIds, updates)
+    const res =
+      targetMode.value === 'filtered' && props.target?.filters
+        ? await adminAPI.providers.bulkUpdate({
+            filters: props.target.filters,
+            ...updates,
+          })
+        : await adminAPI.providers.bulkUpdate(props.providerIds, updates)
     const success = res.success || 0
     const failed = res.failed || 0
 
@@ -1455,8 +1543,9 @@ const submitBulkUpdate = async (baseUpdates: Record<string, unknown>) => {
       emit('updated')
       handleClose()
     }
-  } catch (error: any) {appStore.showError(error.message || t('admin.providers.bulkEdit.failed'))
-console.error('Error bulk updating providers:', error)
+  } catch (error: any) {
+    appStore.showError(error.message || t('admin.providers.bulkEdit.failed'))
+    console.error('Error bulk updating providers:', error)
   } finally {
     submitting.value = false
   }
@@ -1540,7 +1629,7 @@ watch(
     () => props.show,
     () => props.providerIds.join(','),
     () => props.selectedPlatforms.join(','),
-    () => props.selectedTypes.join(',')
+    () => props.selectedTypes.join(','),
   ],
   ([newShow]) => {
     if (newShow) {
@@ -1557,6 +1646,6 @@ watch(
     modelRestrictionPrefillSeq.value++
     resetBulkEditFormState()
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>

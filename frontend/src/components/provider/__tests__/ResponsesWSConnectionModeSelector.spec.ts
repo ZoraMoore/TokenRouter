@@ -16,11 +16,19 @@ const SelectStub = defineComponent({
   props: { modelValue: String, options: Array },
   emits: ['update:modelValue'],
   setup(props, { emit, attrs }) {
-    return () => h('select', {
-      ...attrs,
-      value: props.modelValue,
-      onChange: (event: Event) => emit('update:modelValue', (event.target as HTMLSelectElement).value),
-    }, (props.options as { value: string; label: string }[]).map(option => h('option', { value: option.value }, option.label)))
+    return () =>
+      h(
+        'select',
+        {
+          ...attrs,
+          value: props.modelValue,
+          onChange: (event: Event) =>
+            emit('update:modelValue', (event.target as HTMLSelectElement).value),
+        },
+        (props.options as { value: string; label: string }[]).map((option) =>
+          h('option', { value: option.value }, option.label),
+        ),
+      )
   },
 })
 

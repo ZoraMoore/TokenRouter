@@ -5,22 +5,22 @@ import { flushPromises, mount } from '@vue/test-utils'
 const { createUserMock, showErrorMock, showSuccessMock } = vi.hoisted(() => ({
   createUserMock: vi.fn(),
   showErrorMock: vi.fn(),
-  showSuccessMock: vi.fn()
+  showSuccessMock: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     users: {
-      create: createUserMock
-    }
-  }
+      create: createUserMock,
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError: showErrorMock,
-    showSuccess: showSuccessMock
-  })
+    showSuccess: showSuccessMock,
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -28,8 +28,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -40,23 +40,23 @@ const BaseDialogStub = defineComponent({
   props: {
     show: {
       type: Boolean,
-      default: false
-    }
+      default: false,
+    },
   },
-  template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+  template: '<div v-if="show"><slot /><slot name="footer" /></div>',
 })
 
 function mountModal() {
   return mount(UserCreateModal, {
     props: {
-      show: true
+      show: true,
     },
     global: {
       stubs: {
         BaseDialog: BaseDialogStub,
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 }
 
@@ -82,8 +82,12 @@ describe('UserCreateModal', () => {
     await flushPromises()
 
     expect(createUserMock).toHaveBeenCalledTimes(1)
-    expect(createUserMock).toHaveBeenCalledWith(expect.not.objectContaining({ balance: expect.anything() }))
-    expect(createUserMock).toHaveBeenCalledWith(expect.not.objectContaining({ api_key_limit: expect.anything() }))
+    expect(createUserMock).toHaveBeenCalledWith(
+      expect.not.objectContaining({ balance: expect.anything() }),
+    )
+    expect(createUserMock).toHaveBeenCalledWith(
+      expect.not.objectContaining({ api_key_limit: expect.anything() }),
+    )
   })
 
   it('sends explicit zero balance', async () => {

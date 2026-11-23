@@ -35,8 +35,8 @@ export function useBalanceDisplay(overrides: BalanceDisplayOverrides = {}) {
       unref(overrides.unitName) ??
         appStore?.cachedPublicSettings?.balance_unit_name ??
         injectedConfig?.balance_unit_name,
-      USD_UNIT_NAME
-    )
+      USD_UNIT_NAME,
+    ),
   )
 
   const balanceUnitSymbol = computed(() =>
@@ -44,8 +44,8 @@ export function useBalanceDisplay(overrides: BalanceDisplayOverrides = {}) {
       unref(overrides.unitSymbol) ??
         appStore?.cachedPublicSettings?.balance_unit_symbol ??
         injectedConfig?.balance_unit_symbol,
-      USD_UNIT_SYMBOL
-    )
+      USD_UNIT_SYMBOL,
+    ),
   )
 
   const balanceIconSvg = computed(() => {
@@ -62,7 +62,7 @@ export function useBalanceDisplay(overrides: BalanceDisplayOverrides = {}) {
   function formatAmount(
     value: number | null | undefined,
     unitSymbol: string,
-    options: BalanceFormatOptions = {}
+    options: BalanceFormatOptions = {},
   ): string {
     if (value == null) {
       return options.fallback ?? `${options.withSymbol === false ? '' : unitSymbol}0.00`
@@ -78,7 +78,7 @@ export function useBalanceDisplay(overrides: BalanceDisplayOverrides = {}) {
     const formatted = new Intl.NumberFormat(getLocale(), {
       minimumFractionDigits: fractionDigits,
       maximumFractionDigits: fractionDigits,
-      useGrouping: options.useGrouping ?? true
+      useGrouping: options.useGrouping ?? true,
     }).format(amount)
 
     if (options.withSymbol === false) {
@@ -89,14 +89,14 @@ export function useBalanceDisplay(overrides: BalanceDisplayOverrides = {}) {
 
   function formatBalanceAmount(
     value: number | null | undefined,
-    options: BalanceFormatOptions = {}
+    options: BalanceFormatOptions = {},
   ): string {
     return formatAmount(value, balanceUnitSymbol.value, options)
   }
 
   function formatUsdAmount(
     value: number | null | undefined,
-    options: BalanceFormatOptions = {}
+    options: BalanceFormatOptions = {},
   ): string {
     return formatAmount(value, USD_UNIT_SYMBOL, options)
   }
@@ -109,6 +109,6 @@ export function useBalanceDisplay(overrides: BalanceDisplayOverrides = {}) {
     balanceIconSvg,
     hasCustomBalanceIcon,
     formatBalanceAmount,
-    formatUsdAmount
+    formatUsdAmount,
   }
 }

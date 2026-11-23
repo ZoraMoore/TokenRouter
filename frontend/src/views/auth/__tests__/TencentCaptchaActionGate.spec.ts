@@ -13,14 +13,14 @@ const oneTapCancelMock = vi.fn()
 const locationState = {
   href: 'http://localhost/login',
   protocol: 'http:',
-  hostname: 'localhost'
+  hostname: 'localhost',
 }
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({
     currentRoute: { value: { query: {} } },
-    push: vi.fn()
-  })
+    push: vi.fn(),
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -28,21 +28,21 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
 vi.mock('@/stores', () => ({
   useAuthStore: () => ({
     login: (...args: unknown[]) => loginMock(...args),
-    loginWithPasskey: (...args: unknown[]) => loginWithPasskeyMock(...args)
+    loginWithPasskey: (...args: unknown[]) => loginWithPasskeyMock(...args),
   }),
   useAppStore: () => ({
     showError: vi.fn(),
     showSuccess: vi.fn(),
-    showWarning: vi.fn()
-  })
+    showWarning: vi.fn(),
+  }),
 }))
 
 vi.mock('@/api/auth', async () => {
@@ -52,7 +52,7 @@ vi.mock('@/api/auth', async () => {
     getPublicSettings: (...args: unknown[]) => getPublicSettingsMock(...args),
     startOAuthLogin: (...args: unknown[]) => startOAuthLoginMock(...args),
     isTotp2FARequired: () => false,
-    isWeChatWebOAuthEnabled: () => false
+    isWeChatWebOAuthEnabled: () => false,
   }
 })
 
@@ -60,52 +60,56 @@ const CaptchaChallengeStub = defineComponent({
   setup(_, { expose }) {
     expose({
       verifyAction: verifyActionMock,
-      reset: captchaResetMock
+      reset: captchaResetMock,
     })
     return () => h('div')
-  }
+  },
 })
 
 const OAuthButtonStub = defineComponent({
   emits: ['start'],
   setup(_, { emit }) {
-    return () => h('button', {
-      type: 'button',
-      'data-testid': 'oauth-start',
-      onClick: () => emit('start', {
-        provider: 'github',
-        params: { redirect: '/dashboard' }
+    return () =>
+      h('button', {
+        type: 'button',
+        'data-testid': 'oauth-start',
+        onClick: () =>
+          emit('start', {
+            provider: 'github',
+            params: { redirect: '/dashboard' },
+          }),
       })
-    })
-  }
+  },
 })
 
 const GoogleOneTapStub = defineComponent({
   name: 'GoogleOneTap',
   props: {
     enabled: Boolean,
-    clientId: String
+    clientId: String,
   },
   setup(props, { expose }) {
     expose({ cancelPrompt: oneTapCancelMock })
-    return () => h('div', {
-      'data-testid': 'google-one-tap',
-      'data-enabled': String(props.enabled),
-      'data-client-id': props.clientId
-    })
-  }
+    return () =>
+      h('div', {
+        'data-testid': 'google-one-tap',
+        'data-enabled': String(props.enabled),
+        'data-client-id': props.clientId,
+      })
+  },
 })
 
 const LoginAgreementStub = defineComponent({
   name: 'LoginAgreementPrompt',
   emits: ['accept', 'reject', 'open'],
   setup(_, { emit }) {
-    return () => h('button', {
-      type: 'button',
-      'data-testid': 'accept-login-agreement',
-      onClick: () => emit('accept')
-    })
-  }
+    return () =>
+      h('button', {
+        type: 'button',
+        'data-testid': 'accept-login-agreement',
+        onClick: () => emit('accept'),
+      })
+  },
 })
 
 function mountLogin() {
@@ -123,9 +127,9 @@ function mountLogin() {
         LinuxDoOAuthSection: true,
         DingTalkOAuthSection: true,
         OidcOAuthSection: true,
-        WechatOAuthSection: true
-      }
-    }
+        WechatOAuthSection: true,
+      },
+    },
   })
 }
 
@@ -143,7 +147,7 @@ function enableAliyunCaptcha(): void {
     password_reset_enabled: false,
     passkey_enabled: true,
     github_oauth_enabled: true,
-    google_oauth_enabled: false
+    google_oauth_enabled: false,
   })
   verifyActionMock.mockResolvedValue({ token: 'aliyun-param-1', randstr: '' })
 }
@@ -166,7 +170,7 @@ describe('Action captcha gate', () => {
       password_reset_enabled: false,
       passkey_enabled: true,
       github_oauth_enabled: true,
-      google_oauth_enabled: false
+      google_oauth_enabled: false,
     })
     loginMock.mockResolvedValue({})
     loginWithPasskeyMock.mockResolvedValue({})
@@ -174,12 +178,12 @@ describe('Action captcha gate', () => {
     verifyActionMock.mockResolvedValue({ token: 'ticket-1', randstr: '@rand-1' })
     Object.defineProperty(window, 'PublicKeyCredential', {
       configurable: true,
-      value: class PublicKeyCredential {}
+      value: class PublicKeyCredential {},
     })
     locationState.href = 'http://localhost/login'
     Object.defineProperty(window, 'location', {
       configurable: true,
-      value: locationState
+      value: locationState,
     })
   })
 
@@ -193,10 +197,12 @@ describe('Action captcha gate', () => {
     await flushPromises()
 
     expect(verifyActionMock).toHaveBeenCalledOnce()
-    expect(loginMock).toHaveBeenCalledWith(expect.objectContaining({
-      tencent_captcha_ticket: 'ticket-1',
-      tencent_captcha_randstr: '@rand-1'
-    }))
+    expect(loginMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tencent_captcha_ticket: 'ticket-1',
+        tencent_captcha_randstr: '@rand-1',
+      }),
+    )
   })
 
   it('does not call login when Tencent captcha is closed', async () => {
@@ -236,8 +242,8 @@ describe('Action captcha gate', () => {
       { provider: 'github', params: { redirect: '/dashboard' } },
       {
         tencent_captcha_ticket: 'ticket-1',
-        tencent_captcha_randstr: '@rand-1'
-      }
+        tencent_captcha_randstr: '@rand-1',
+      },
     )
     expect(locationState.href).toBe('https://github.example/authorize')
     expect(captchaResetMock).toHaveBeenCalledOnce()
@@ -265,7 +271,7 @@ describe('Action captcha gate', () => {
     expect(verifyActionMock).toHaveBeenCalledOnce()
     expect(loginWithPasskeyMock).toHaveBeenCalledWith({
       tencent_captcha_ticket: 'ticket-1',
-      tencent_captcha_randstr: '@rand-1'
+      tencent_captcha_randstr: '@rand-1',
     })
     expect(captchaResetMock).toHaveBeenCalledOnce()
   })
@@ -292,11 +298,13 @@ describe('Action captcha gate', () => {
     await flushPromises()
 
     expect(verifyActionMock).toHaveBeenCalledOnce()
-    expect(loginMock).toHaveBeenCalledWith(expect.objectContaining({
-      turnstile_token: 'aliyun-param-1',
-      tencent_captcha_ticket: undefined,
-      tencent_captcha_randstr: undefined
-    }))
+    expect(loginMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        turnstile_token: 'aliyun-param-1',
+        tencent_captcha_ticket: undefined,
+        tencent_captcha_randstr: undefined,
+      }),
+    )
   })
 
   it('passes the Aliyun verification parameter to OAuth start', async () => {
@@ -310,7 +318,7 @@ describe('Action captcha gate', () => {
     expect(verifyActionMock).toHaveBeenCalledOnce()
     expect(startOAuthLoginMock).toHaveBeenCalledWith(
       { provider: 'github', params: { redirect: '/dashboard' } },
-      { turnstile_token: 'aliyun-param-1' }
+      { turnstile_token: 'aliyun-param-1' },
     )
   })
 
@@ -324,7 +332,7 @@ describe('Action captcha gate', () => {
 
     expect(verifyActionMock).toHaveBeenCalledOnce()
     expect(loginWithPasskeyMock).toHaveBeenCalledWith({
-      turnstile_token: 'aliyun-param-1'
+      turnstile_token: 'aliyun-param-1',
     })
   })
 
@@ -344,11 +352,13 @@ describe('Action captcha gate', () => {
       login_agreement_enabled: true,
       login_agreement_mode: 'modal',
       login_agreement_revision: 'revision-1',
-      login_agreement_documents: [{
-        id: 'terms',
-        title: 'Terms',
-        content_md: 'Terms content'
-      }]
+      login_agreement_documents: [
+        {
+          id: 'terms',
+          title: 'Terms',
+          content_md: 'Terms content',
+        },
+      ],
     })
 
     const wrapper = mountLogin()
@@ -371,7 +381,7 @@ describe('Action captcha gate', () => {
       github_oauth_enabled: false,
       google_oauth_enabled: true,
       google_one_tap_enabled: true,
-      google_oauth_client_id: 'google-client'
+      google_oauth_client_id: 'google-client',
     })
     const wrapper = mountLogin()
     await flushPromises()

@@ -9,8 +9,8 @@ const PATH_VARIANTS: Variants = {
     scale: 1,
     transition: {
       duration: 0.3,
-      opacity: { duration: 0.1 }
-    }
+      opacity: { duration: 0.1 },
+    },
   },
   animate: {
     opacity: [0, 1],
@@ -18,9 +18,9 @@ const PATH_VARIANTS: Variants = {
     scale: [0.5, 1],
     transition: {
       duration: 0.4,
-      opacity: { duration: 0.1 }
-    }
-  }
+      opacity: { duration: 0.1 },
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -35,11 +35,11 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M4 12 9 17L20 6',
           initial: 'normal',
-          variants: PATH_VARIANTS
+          variants: PATH_VARIANTS,
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

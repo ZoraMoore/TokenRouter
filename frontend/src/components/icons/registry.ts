@@ -256,7 +256,7 @@ export const icons = {
   toolCall: WrenchIcon,
   structuredOutput: BracesIcon,
   temperature: ThermometerIcon,
-  attachment: PaperclipIcon
+  attachment: PaperclipIcon,
 } as const satisfies Record<string, IconDefinition>
 
 /** IconName lists the semantic names accepted by Icon.vue. */

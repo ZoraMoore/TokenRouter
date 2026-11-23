@@ -45,14 +45,17 @@ import { useI18n } from 'vue-i18n'
 import type { OAuthLoginStart } from '@/api/auth'
 import { resolveAffiliateCode, storeOAuthAffiliateCode } from '@/utils/oauthAffiliate'
 
-const props = withDefaults(defineProps<{
-  disabled?: boolean
-  affCode?: string
-  promoCode?: string
-  showDivider?: boolean
-}>(), {
-  showDivider: true
-})
+const props = withDefaults(
+  defineProps<{
+    disabled?: boolean
+    affCode?: string
+    promoCode?: string
+    showDivider?: boolean
+  }>(),
+  {
+    showDivider: true,
+  },
+)
 const emit = defineEmits<{
   start: [request: OAuthLoginStart]
 }>()
@@ -62,7 +65,9 @@ const { t } = useI18n()
 
 function startLogin(): void {
   const redirectTo = (route.query.redirect as string) || '/dashboard'
-  storeOAuthAffiliateCode(resolveAffiliateCode(props.affCode, route.query.aff, route.query.aff_code))
+  storeOAuthAffiliateCode(
+    resolveAffiliateCode(props.affCode, route.query.aff, route.query.aff_code),
+  )
   const params: Record<string, string> = { redirect: redirectTo }
   const promoCode = props.promoCode?.trim()
   if (promoCode) {

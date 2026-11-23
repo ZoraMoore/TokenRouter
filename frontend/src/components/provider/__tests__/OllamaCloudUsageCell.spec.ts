@@ -5,22 +5,22 @@ import UsageProgressBar from '../UsageProgressBar.vue'
 import type { Provider, OllamaCloudUsageState } from '@/types'
 
 const { refreshOllamaCloudUsage } = vi.hoisted(() => ({
-  refreshOllamaCloudUsage: vi.fn()
+  refreshOllamaCloudUsage: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     providers: {
-      refreshOllamaCloudUsage
-    }
-  }
+      refreshOllamaCloudUsage,
+    },
+  },
 }))
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key })
+    useI18n: () => ({ t: (key: string) => key }),
   }
 })
 
@@ -42,10 +42,10 @@ const usageState = (): OllamaCloudUsageState => ({
       balance: '$0',
       models: [
         { model: 'gpt-oss:120b-cloud', window: 'five_hour', requests: 2 },
-        { model: 'gpt-oss:120b-cloud', window: 'seven_day', requests: 12 }
-      ]
-    }
-  }
+        { model: 'gpt-oss:120b-cloud', window: 'seven_day', requests: 12 },
+      ],
+    },
+  },
 })
 
 const provider = (state = usageState()): Provider => ({
@@ -72,7 +72,7 @@ const provider = (state = usageState()): Provider => ({
   temp_unschedulable_reason: null,
   session_window_start: null,
   session_window_end: null,
-  session_window_status: null
+  session_window_status: null,
 })
 
 describe('OllamaCloudUsageCell', () => {
@@ -91,17 +91,19 @@ describe('OllamaCloudUsageCell', () => {
     expect(bars[0].props()).toMatchObject({
       label: '5h',
       utilization: 5.6,
-      resetsAt: '2026-07-23T03:00:00Z'
+      resetsAt: '2026-07-23T03:00:00Z',
     })
     expect(bars[1].props()).toMatchObject({
       label: '7d',
       utilization: 14.2,
-      resetsAt: '2026-07-29T00:00:00Z'
+      resetsAt: '2026-07-29T00:00:00Z',
     })
 
     expect(wrapper.find('[data-testid="ollama-cloud-usage-details"]').exists()).toBe(false)
     const query = wrapper.get('[data-testid="ollama-cloud-usage-query"]')
-    expect(query.classes()).toEqual(expect.arrayContaining(['text-primary-600', 'hover:bg-primary-50']))
+    expect(query.classes()).toEqual(
+      expect.arrayContaining(['text-primary-600', 'hover:bg-primary-50']),
+    )
     expect(query.text()).toContain('admin.providers.usageWindow.activeQuery')
     expect(wrapper.text()).not.toContain('max')
     expect(wrapper.text()).not.toContain('$0')

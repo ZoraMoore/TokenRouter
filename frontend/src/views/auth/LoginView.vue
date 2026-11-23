@@ -120,7 +120,9 @@
         <!-- 提交按钮 -->
         <button
           type="submit"
-          :disabled="authActionDisabled || (!agreementGateActive && turnstileEnabled && !turnstileToken)"
+          :disabled="
+            authActionDisabled || (!agreementGateActive && turnstileEnabled && !turnstileToken)
+          "
           class="btn btn-primary w-full"
         >
           <Icon
@@ -239,19 +241,15 @@ import {
   isTotp2FARequired,
   isWeChatWebOAuthEnabled,
   startOAuthLogin,
-  type OAuthLoginStart
+  type OAuthLoginStart,
 } from '@/api/auth'
-import type {
-  ActionCaptchaRequestProof,
-  LoginAgreementDocument,
-  TotpLoginResponse
-} from '@/types'
+import type { ActionCaptchaRequestProof, LoginAgreementDocument, TotpLoginResponse } from '@/types'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { clearAllAffiliateCodes } from '@/utils/oauthAffiliate'
 import {
   hasAcceptedLoginAgreement,
   LOGIN_AGREEMENT_STORAGE_KEY,
-  revokeLoginAgreement
+  revokeLoginAgreement,
 } from '@/utils/loginAgreement'
 import { isGoogleOneTapEligible, isGoogleOneTapOriginSupported } from '@/utils/googleIdentity'
 
@@ -309,22 +307,22 @@ const aliyunCaptchaReady = computed(
   () =>
     aliyunCaptchaEnabled.value &&
     Boolean(aliyunCaptchaSceneId.value) &&
-    Boolean(aliyunCaptchaPrefix.value)
+    Boolean(aliyunCaptchaPrefix.value),
 )
 // 动作触发式验证码（腾讯/阿里云）：提交、OAuth 启动、passkey 时弹窗验证
 const actionCaptchaEnabled = computed(
   () =>
-    (tencentCaptchaEnabled.value && Boolean(tencentCaptchaAppId.value)) ||
-    aliyunCaptchaReady.value
+    (tencentCaptchaEnabled.value && Boolean(tencentCaptchaAppId.value)) || aliyunCaptchaReady.value,
 )
 const captchaEnabled = computed(
-  () =>
-    (turnstileEnabled.value && Boolean(turnstileSiteKey.value)) || actionCaptchaEnabled.value
+  () => (turnstileEnabled.value && Boolean(turnstileSiteKey.value)) || actionCaptchaEnabled.value,
 )
 
 // 2FA state
 const show2FAModal = ref<boolean>(false)
-const { present: totpPresent, afterLeave: totpAfterLeave } = useLeavingPresence(() => show2FAModal.value)
+const { present: totpPresent, afterLeave: totpAfterLeave } = useLeavingPresence(
+  () => show2FAModal.value,
+)
 const totpTempToken = ref<string>('')
 const totpUserEmailMasked = ref<string>('')
 const totpModalRef = ref<InstanceType<typeof TotpLoginModal> | null>(null)
@@ -332,31 +330,32 @@ const googleOneTapRef = ref<InstanceType<typeof GoogleOneTap> | null>(null)
 
 const formData = reactive({
   email: '',
-  password: ''
+  password: '',
 })
 
 const errors = reactive({
   email: '',
   password: '',
-  turnstile: ''
+  turnstile: '',
 })
 
 const validationToastMessage = computed(
-  () => errors.email || errors.password || errors.turnstile || ''
+  () => errors.email || errors.password || errors.turnstile || '',
 )
 
-const agreementGateActive = computed(
-  () => loginAgreementEnabled.value && !agreementAccepted.value
-)
+const agreementGateActive = computed(() => loginAgreementEnabled.value && !agreementAccepted.value)
 
 const authActionDisabled = computed(
   // 弹窗模式在同意条款后开放认证操作。复选框模式允许先填写，在触发认证动作时校验同意状态。
-  () => isLoading.value || passkeyLoading.value || !publicSettingsLoaded.value ||
-    (agreementGateActive.value && loginAgreementMode.value !== 'checkbox')
+  () =>
+    isLoading.value ||
+    passkeyLoading.value ||
+    !publicSettingsLoaded.value ||
+    (agreementGateActive.value && loginAgreementMode.value !== 'checkbox'),
 )
 
 const showPasskeyLogin = computed(
-  () => passkeyEnabled.value && typeof window.PublicKeyCredential !== 'undefined'
+  () => passkeyEnabled.value && typeof window.PublicKeyCredential !== 'undefined',
 )
 
 const showOAuthLogin = computed(
@@ -367,11 +366,11 @@ const showOAuthLogin = computed(
       wechatOAuthEnabled.value ||
       oidcOAuthEnabled.value ||
       githubOAuthEnabled.value ||
-      googleOAuthEnabled.value)
+      googleOAuthEnabled.value),
 )
 
-const googleOneTapEligible = computed(
-  () => isGoogleOneTapEligible({
+const googleOneTapEligible = computed(() =>
+  isGoogleOneTapEligible({
     publicSettingsLoaded: publicSettingsLoaded.value,
     isAuthenticated: authStore.isAuthenticated,
     oneTapEnabled: googleOAuthEnabled.value && googleOneTapEnabled.value,
@@ -381,8 +380,8 @@ const googleOneTapEligible = computed(
     aliyunCaptchaEnabled: aliyunCaptchaEnabled.value,
     loginAgreementEnabled: loginAgreementEnabled.value,
     loginAgreementAccepted: !agreementGateActive.value,
-    originSupported: isGoogleOneTapOriginSupported()
-  })
+    originSupported: isGoogleOneTapOriginSupported(),
+  }),
 )
 
 watch(validationToastMessage, (value, previousValue) => {
@@ -397,7 +396,7 @@ watch(
     if (email.trim() || password.trim()) {
       googleOneTapRef.value?.cancelPrompt()
     }
-  }
+  },
 )
 
 // ==================== Lifecycle ====================
@@ -465,9 +464,12 @@ function applyLoginAgreementSettings(settings: {
     settings.login_agreement_revision ||
     `${loginAgreementUpdatedAt.value}:${documents.map((doc) => `${doc.id}:${doc.title}`).join('|')}`
 
-  agreementAccepted.value = !loginAgreementEnabled.value || hasAcceptedLoginAgreement(loginAgreementRevision.value)
+  agreementAccepted.value =
+    !loginAgreementEnabled.value || hasAcceptedLoginAgreement(loginAgreementRevision.value)
   showAgreementModal.value =
-    loginAgreementEnabled.value && !agreementAccepted.value && loginAgreementMode.value !== 'checkbox'
+    loginAgreementEnabled.value &&
+    !agreementAccepted.value &&
+    loginAgreementMode.value !== 'checkbox'
 }
 
 function acceptLoginAgreement(): void {
@@ -476,8 +478,8 @@ function acceptLoginAgreement(): void {
       LOGIN_AGREEMENT_STORAGE_KEY,
       JSON.stringify({
         revision: loginAgreementRevision.value,
-        accepted_at: new Date().toISOString()
-      })
+        accepted_at: new Date().toISOString(),
+      }),
     )
   }
   agreementAccepted.value = true
@@ -610,7 +612,7 @@ async function handleLogin(): Promise<void> {
       tencent_captcha_ticket: tencentCaptchaEnabled.value ? turnstileToken.value : undefined,
       tencent_captcha_randstr: tencentCaptchaEnabled.value
         ? tencentCaptchaRandstr.value
-        : undefined
+        : undefined,
     })
 
     // Check if 2FA is required
@@ -655,7 +657,7 @@ async function handlePasskeyLogin(): Promise<void> {
       proof = tencentCaptchaEnabled.value
         ? {
             tencent_captcha_ticket: result.token,
-            tencent_captcha_randstr: result.randstr
+            tencent_captcha_randstr: result.randstr,
           }
         : { turnstile_token: result.token }
     }
@@ -666,9 +668,10 @@ async function handlePasskeyLogin(): Promise<void> {
     const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
     await router.push(redirectTo)
   } catch (error: unknown) {
-    const fallback = error instanceof DOMException && error.name === 'NotAllowedError'
-      ? t('auth.passkeyCancelled')
-      : t('auth.passkeyFailed')
+    const fallback =
+      error instanceof DOMException && error.name === 'NotAllowedError'
+        ? t('auth.passkeyCancelled')
+        : t('auth.passkeyFailed')
     errorMessage.value = extractI18nErrorMessage(error, t, 'auth.errors', fallback)
     appStore.showError(errorMessage.value)
   } finally {
@@ -698,18 +701,13 @@ async function handleOAuthStart(request: OAuthLoginStart): Promise<void> {
       tencentCaptchaEnabled.value
         ? {
             tencent_captcha_ticket: proof.token,
-            tencent_captcha_randstr: proof.randstr
+            tencent_captcha_randstr: proof.randstr,
           }
-        : { turnstile_token: proof.token }
+        : { turnstile_token: proof.token },
     )
     window.location.href = result.authorize_url
   } catch (error: unknown) {
-    errorMessage.value = extractI18nErrorMessage(
-      error,
-      t,
-      'auth.errors',
-      t('auth.turnstileFailed')
-    )
+    errorMessage.value = extractI18nErrorMessage(error, t, 'auth.errors', t('auth.turnstileFailed'))
     appStore.showError(errorMessage.value)
   } finally {
     resetCaptchaProof()
@@ -752,5 +750,4 @@ function handle2FACancel(): void {
 }
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

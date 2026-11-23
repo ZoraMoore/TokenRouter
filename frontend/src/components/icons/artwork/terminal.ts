@@ -9,9 +9,9 @@ const LINE_VARIANTS: Variants = {
     transition: {
       duration: 0.8,
       repeat: 0,
-      ease: 'linear'
-    }
-  }
+      ease: 'linear',
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -23,9 +23,9 @@ const icon: IconDefinition = {
       node(
         'polyline',
         {
-          points: '4 17 10 11 4 5'
+          points: '4 17 10 11 4 5',
         },
-        []
+        [],
       ),
       node(
         'line',
@@ -36,11 +36,11 @@ const icon: IconDefinition = {
           x1: '12',
           x2: '20',
           y1: '19',
-          y2: '19'
+          y2: '19',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

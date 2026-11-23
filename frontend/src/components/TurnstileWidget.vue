@@ -37,8 +37,8 @@ const props = withDefaults(
   }>(),
   {
     theme: 'auto',
-    size: 'flexible'
-  }
+    size: 'flexible',
+  },
 )
 
 const emit = defineEmits<{
@@ -117,7 +117,7 @@ const renderWidget = () => {
       emit('error')
     },
     theme: props.theme,
-    size: props.size
+    size: props.size,
   })
 }
 
@@ -161,7 +161,7 @@ watch(
     if (newKey && scriptLoaded.value) {
       renderWidget()
     }
-  }
+  },
 )
 </script>
 

@@ -52,29 +52,21 @@ export interface QoderPollResponse {
   token_info?: QoderTokenInfo
 }
 
-export async function generateAuthUrl(
-  payload: QoderAuthUrlRequest
-): Promise<QoderAuthUrlResponse> {
+export async function generateAuthUrl(payload: QoderAuthUrlRequest): Promise<QoderAuthUrlResponse> {
   const { data } = await apiClient.post<QoderAuthUrlResponse>(
     '/admin/qoder/oauth/auth-url',
-    payload
+    payload,
   )
   return data
 }
 
 export async function exchangeCode(payload: QoderExchangeCodeRequest): Promise<QoderTokenInfo> {
-  const { data } = await apiClient.post<QoderTokenInfo>(
-    '/admin/qoder/oauth/exchange-code',
-    payload
-  )
+  const { data } = await apiClient.post<QoderTokenInfo>('/admin/qoder/oauth/exchange-code', payload)
   return data
 }
 
 export async function poll(payload: QoderPollRequest): Promise<QoderPollResponse> {
-  const { data } = await apiClient.post<QoderPollResponse>(
-    '/admin/qoder/oauth/poll',
-    payload
-  )
+  const { data } = await apiClient.post<QoderPollResponse>('/admin/qoder/oauth/poll', payload)
   return data
 }
 

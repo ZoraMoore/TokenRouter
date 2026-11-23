@@ -24,8 +24,9 @@ export function hasWechatResumeQuery(query: LocationQuery): boolean {
   if (readQueryString(query, 'wechat_resume') === '1') {
     return true
   }
-  return readQueryString(query, 'wechat_resume_token') !== ''
-    || readQueryString(query, 'openid') !== ''
+  return (
+    readQueryString(query, 'wechat_resume_token') !== '' || readQueryString(query, 'openid') !== ''
+  )
 }
 
 export function parseWechatResumeRoute(
@@ -41,12 +42,16 @@ export function parseWechatResumeRoute(
   const paymentType = normalizeVisibleMethod(readQueryString(query, 'payment_type')) || 'wxpay'
   const planId = Number.parseInt(readQueryString(query, 'plan_id'), 10)
   const hasPlanId = Number.isFinite(planId) && planId > 0
-  const orderType = readQueryString(query, 'order_type') === 'subscription' || hasPlanId
-    ? 'subscription'
-    : 'balance'
+  const orderType =
+    readQueryString(query, 'order_type') === 'subscription' || hasPlanId
+      ? 'subscription'
+      : 'balance'
   const rawCouponId = readQueryString(query, 'coupon_id')
   const parsedCouponId = /^[0-9]+$/.test(rawCouponId) ? Number(rawCouponId) : 0
-  const couponId = orderType === 'balance' && Number.isSafeInteger(parsedCouponId) && parsedCouponId > 0 ? parsedCouponId : undefined
+  const couponId =
+    orderType === 'balance' && Number.isSafeInteger(parsedCouponId) && parsedCouponId > 0
+      ? parsedCouponId
+      : undefined
 
   if (wechatResumeToken) {
     return {
@@ -65,11 +70,12 @@ export function parseWechatResumeRoute(
   }
 
   const rawAmount = Number.parseFloat(readQueryString(query, 'amount'))
-  const orderAmount = Number.isFinite(rawAmount) && rawAmount > 0
-    ? rawAmount
-    : (orderType === 'subscription'
-      ? (plans.find(plan => plan.id === planId)?.price ?? 0)
-      : fallbackBalanceAmount)
+  const orderAmount =
+    Number.isFinite(rawAmount) && rawAmount > 0
+      ? rawAmount
+      : orderType === 'subscription'
+        ? (plans.find((plan) => plan.id === planId)?.price ?? 0)
+        : fallbackBalanceAmount
 
   return {
     openid,

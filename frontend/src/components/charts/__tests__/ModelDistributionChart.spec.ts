@@ -159,8 +159,22 @@ describe('ModelDistributionChart', () => {
         modelStats: [],
         enableRankingView: true,
         rankingItems: [
-          { user_id: 1, email: 'alpha@example.com', username: 'alpha', actual_cost: 12, requests: 10, tokens: 1000 },
-          { user_id: 2, email: 'beta@example.com', username: '   ', actual_cost: 8, requests: 6, tokens: 600 },
+          {
+            user_id: 1,
+            email: 'alpha@example.com',
+            username: 'alpha',
+            actual_cost: 12,
+            requests: 10,
+            tokens: 1000,
+          },
+          {
+            user_id: 2,
+            email: 'beta@example.com',
+            username: '   ',
+            actual_cost: 8,
+            requests: 6,
+            tokens: 600,
+          },
           { user_id: 3, email: '   ', username: '', actual_cost: 0, requests: 0, tokens: 0 },
         ],
         rankingTotalActualCost: 30,
@@ -174,27 +188,28 @@ describe('ModelDistributionChart', () => {
       },
     })
 
-    const rankingButton = wrapper.findAll('button').find((button) => button.text() === 'User Spending Ranking')
+    const rankingButton = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'User Spending Ranking')
     expect(rankingButton).toBeTruthy()
     await rankingButton!.trigger('click')
 
     const chartData = JSON.parse(wrapper.find('.chart-data').text())
-    expect(chartData.labels).toEqual([
-      '#1 alpha',
-      '#2 beta@example.com',
-      '#3 User #3',
-      'Others',
-    ])
+    expect(chartData.labels).toEqual(['#1 alpha', '#2 beta@example.com', '#3 User #3', 'Others'])
     expect(chartData.datasets[0].data).toEqual([12, 8, 0, 10])
 
     const options = (wrapper.vm as any).$?.setupState.rankingDoughnutOptions
-    expect(options.plugins.tooltip.callbacks.label({ label: '#1 alpha', dataIndex: 0 }))
-      .toBe('#1 alpha: $12.00 (40.0%)')
-    expect(options.plugins.tooltip.callbacks.label({ label: 'Others', dataIndex: 3 }))
-      .toBe('Others: $10.00 (33.3%)')
+    expect(options.plugins.tooltip.callbacks.label({ label: '#1 alpha', dataIndex: 0 })).toBe(
+      '#1 alpha: $12.00 (40.0%)',
+    )
+    expect(options.plugins.tooltip.callbacks.label({ label: 'Others', dataIndex: 3 })).toBe(
+      'Others: $10.00 (33.3%)',
+    )
     expect(chartData.datasets[0].backgroundColor[0]).toBe('#3b82f6')
     expect(chartData.datasets[0].backgroundColor[3]).toBe('#94a3b8')
-    expect(chartData.datasets[0].backgroundColor[3]).not.toBe(chartData.datasets[0].backgroundColor[0])
+    expect(chartData.datasets[0].backgroundColor[3]).not.toBe(
+      chartData.datasets[0].backgroundColor[0],
+    )
 
     const chartTableLayout = wrapper.find('table').element.parentElement?.parentElement
     expect(chartTableLayout?.className).toContain('sm:items-start')

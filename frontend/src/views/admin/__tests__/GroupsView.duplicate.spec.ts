@@ -17,7 +17,7 @@ const {
   getCapacitySummary,
   getLiveCapability,
   showSuccess,
-  showError
+  showError,
 } = vi.hoisted(() => ({
   listGroups: vi.fn(),
   duplicateGroup: vi.fn(),
@@ -29,7 +29,7 @@ const {
   getCapacitySummary: vi.fn(),
   getLiveCapability: vi.fn(),
   showSuccess: vi.fn(),
-  showError: vi.fn()
+  showError: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -46,31 +46,31 @@ vi.mock('@/api/admin', () => ({
       create: vi.fn(),
       update: updateGroup,
       delete: vi.fn(),
-      updateSortOrder: vi.fn()
+      updateSortOrder: vi.fn(),
     },
     providers: {
       list: vi.fn(),
-      getById: vi.fn()
-    }
-  }
+      getById: vi.fn(),
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
-  useAppStore: () => ({ showSuccess, showError })
+  useAppStore: () => ({ showSuccess, showError }),
 }))
 
 vi.mock('@/stores/onboarding', () => ({
   useOnboardingStore: () => ({
     isCurrentStep: vi.fn(() => false),
-    nextStep: vi.fn()
-  })
+    nextStep: vi.fn(),
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key })
+    useI18n: () => ({ t: (key: string) => key }),
   }
 })
 
@@ -117,31 +117,33 @@ const sourceGroup: AdminGroup = {
   active_provider_count: 1,
   rate_limited_provider_count: 0,
   models_list_config: undefined,
-  sort_order: 10
+  sort_order: 10,
 }
 
 const AppLayoutStub = defineComponent({
-  template: '<main><slot /></main>'
+  template: '<main><slot /></main>',
 })
 
 const TablePageLayoutStub = defineComponent({
-  template: '<section><slot name="filters" /><slot name="table" /><slot name="pagination" /></section>'
+  template:
+    '<section><slot name="filters" /><slot name="table" /><slot name="pagination" /></section>',
 })
 
 const DataTableStub = defineComponent({
   props: {
     data: { type: Array, default: () => [] },
     columns: { type: Array, default: () => [] },
-    loading: { type: Boolean, default: false }
+    loading: { type: Boolean, default: false },
   },
-  template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div></div>'
+  template:
+    '<div><div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div></div>',
 })
 
 const BaseDialogStub = defineComponent({
   props: {
-    show: { type: Boolean, default: false }
+    show: { type: Boolean, default: false },
   },
-  template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+  template: '<div v-if="show"><slot /><slot name="footer" /></div>',
 })
 
 function mountView() {
@@ -162,9 +164,9 @@ function mountView() {
         GroupCapacityBadge: true,
         GroupRateMultipliersModal: true,
         GroupRPMOverridesModal: true,
-        VueDraggable: true
-      }
-    }
+        VueDraggable: true,
+      },
+    },
   })
 }
 
@@ -183,7 +185,7 @@ describe('GroupsView duplicate action', () => {
       getCapacitySummary,
       getLiveCapability,
       showSuccess,
-      showError
+      showError,
     ]) {
       fn.mockReset()
     }
@@ -195,13 +197,13 @@ describe('GroupsView duplicate action', () => {
       total: 1,
       page: 1,
       page_size: 20,
-      pages: 1
+      pages: 1,
     })
     duplicateGroup.mockResolvedValue({
       ...sourceGroup,
       id: 43,
       name: 'Primary (Copy)',
-      status: 'inactive'
+      status: 'inactive',
     })
     getModelsListCandidates.mockResolvedValue([])
     getUsageSummary.mockResolvedValue([])
@@ -233,7 +235,10 @@ describe('GroupsView duplicate action', () => {
   it('ignores repeated clicks while the duplicate request is in flight', async () => {
     let resolveDuplicate!: (value: AdminGroup) => void
     duplicateGroup.mockImplementationOnce(
-      () => new Promise<AdminGroup>((resolve) => { resolveDuplicate = resolve })
+      () =>
+        new Promise<AdminGroup>((resolve) => {
+          resolveDuplicate = resolve
+        }),
     )
     const wrapper = mountView()
     await flushPromises()
@@ -279,7 +284,7 @@ describe('GroupsView duplicate action', () => {
         total: 1,
         page: 1,
         page_size: 20,
-        pages: 1
+        pages: 1,
       })
       .mockRejectedValueOnce(new Error('refresh failed'))
     const wrapper = mountView()
@@ -300,7 +305,7 @@ describe('GroupsView duplicate action', () => {
       status: 409,
       code: 409,
       message: 'group name already exists',
-      reason: 'GROUP_EXISTS'
+      reason: 'GROUP_EXISTS',
     })
     const wrapper = mountView()
     await flushPromises()

@@ -12,33 +12,33 @@ vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError,
     showSuccess,
-    showWarning
-  })
+    showWarning,
+  }),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     providers: {
-      importData: vi.fn()
-    }
-  }
+      importData: vi.fn(),
+    },
+  },
 }))
 
 vi.mock('@/api/admin/providers', () => ({
-  getAntigravityDefaultModelMapping: vi.fn()
+  getAntigravityDefaultModelMapping: vi.fn(),
 }))
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => key
-  })
+    t: (key: string) => key,
+  }),
 }))
 
 const makeJsonFile = (name: string, payload: unknown, type = 'application/json') => {
   const content = typeof payload === 'string' ? payload : JSON.stringify(payload)
   const file = new File([content], name, { type })
   Object.defineProperty(file, 'text', {
-    value: () => Promise.resolve(content)
+    value: () => Promise.resolve(content),
   })
   return file
 }
@@ -46,7 +46,7 @@ const makeJsonFile = (name: string, payload: unknown, type = 'application/json')
 const setInputFiles = (element: Element, files: File[]) => {
   Object.defineProperty(element, 'files', {
     value: files,
-    configurable: true
+    configurable: true,
   })
 }
 
@@ -65,9 +65,9 @@ describe('ImportDataModal', () => {
       props: { show: true },
       global: {
         stubs: {
-          BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' }
-        }
-      }
+          BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' },
+        },
+      },
     })
   }
 
@@ -77,7 +77,7 @@ describe('ImportDataModal', () => {
     proxy_failed: 0,
     provider_created: 1,
     provider_failed: 0,
-    errors: []
+    errors: [],
   }
 
   it('未提供导入来源时提示错误', async () => {
@@ -115,24 +115,35 @@ describe('ImportDataModal', () => {
     expect(importData).not.toHaveBeenCalled()
   })
 
-  it.each(['tokenrouter-data', 'sub2api-data'])('粘贴 %s 版本 2 数据时提交解析后的数据', async (type) => {
-    const wrapper = mountModal()
-    const payload = { type, version: 2, providers: [{ name: 'pasted-provider' }], proxies: [] }
-    importData.mockResolvedValue(successResult)
+  it.each(['tokenrouter-data', 'sub2api-data'])(
+    '粘贴 %s 版本 2 数据时提交解析后的数据',
+    async (type) => {
+      const wrapper = mountModal()
+      const payload = { type, version: 2, providers: [{ name: 'pasted-provider' }], proxies: [] }
+      importData.mockResolvedValue(successResult)
 
-    await wrapper.find('textarea').setValue(JSON.stringify(payload))
-    await wrapper.find('form').trigger('submit')
-    await flushPromises()
+      await wrapper.find('textarea').setValue(JSON.stringify(payload))
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
 
-    expect(importData).toHaveBeenCalledWith({
-      data: payload,
-    })
-    expect(showSuccess).toHaveBeenCalledWith('admin.providers.dataImportSuccess')
-  })
+      expect(importData).toHaveBeenCalledWith({
+        data: payload,
+      })
+      expect(showSuccess).toHaveBeenCalledWith('admin.providers.dataImportSuccess')
+    },
+  )
 
   it.each(['file', 'paste', 'drop'])('通过 %s 导入旧版 Sub2API 账号文件', async (source) => {
     const wrapper = mountModal()
-    const account = { name: 'legacy', platform: 'openai', type: 'oauth', credentials: { access_token: 'fixture-token' }, concurrency: 10, priority: 1, plan_type: 'plus' }
+    const account = {
+      name: 'legacy',
+      platform: 'openai',
+      type: 'oauth',
+      credentials: { access_token: 'fixture-token' },
+      concurrency: 10,
+      priority: 1,
+      plan_type: 'plus',
+    }
     const payload = { exported_at: '2026-10-11T07:26:23Z', proxies: [], accounts: [account] }
     importData.mockResolvedValue(successResult)
     if (source === 'paste') {
@@ -142,11 +153,23 @@ describe('ImportDataModal', () => {
       setInputFiles(input.element, [makeJsonFile('sub2api-batch-001.json', payload)])
       await input.trigger('change')
     } else {
-      await wrapper.find('.border-dashed').trigger('drop', { dataTransfer: { files: [makeJsonFile('sub2api-batch-001.json', payload)] } })
+      await wrapper
+        .find('.border-dashed')
+        .trigger('drop', {
+          dataTransfer: { files: [makeJsonFile('sub2api-batch-001.json', payload)] },
+        })
     }
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(importData).toHaveBeenCalledWith({ data: { type: 'tokenrouter-data', version: 2, exported_at: payload.exported_at, proxies: [], providers: [account] } })
+    expect(importData).toHaveBeenCalledWith({
+      data: {
+        type: 'tokenrouter-data',
+        version: 2,
+        exported_at: payload.exported_at,
+        proxies: [],
+        providers: [account],
+      },
+    })
     expect(showError).not.toHaveBeenCalled()
   })
 
@@ -156,12 +179,23 @@ describe('ImportDataModal', () => {
     importData.mockResolvedValue({ ...successResult, provider_created: 2 })
     setInputFiles(input.element, [
       makeJsonFile('old.json', { type: 'sub2api-data', version: 1, accounts: [{ name: 'old' }] }),
-      makeJsonFile('new.json', { type: 'tokenrouter-data', version: 2, providers: [{ name: 'new' }], proxies: [] })
+      makeJsonFile('new.json', {
+        type: 'tokenrouter-data',
+        version: 2,
+        providers: [{ name: 'new' }],
+        proxies: [],
+      }),
     ])
     await input.trigger('change')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(importData).toHaveBeenCalledWith({ data: expect.objectContaining({ type: 'tokenrouter-data', version: 2, providers: [{ name: 'old' }, { name: 'new' }] }) })
+    expect(importData).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: 'tokenrouter-data',
+        version: 2,
+        providers: [{ name: 'old' }, { name: 'new' }],
+      }),
+    })
   })
 
   it.each([
@@ -169,7 +203,7 @@ describe('ImportDataModal', () => {
     { type: 'sub2api-data', version: 2, accounts: [], proxies: [] },
     { type: 'unknown', accounts: [], proxies: [] },
     { accounts: null, proxies: [] },
-    { accounts: [], proxies: [], unexpected: true }
+    { accounts: [], proxies: [], unexpected: true },
   ])('拒绝含歧义或不支持字段的旧格式 %j', async (payload) => {
     const wrapper = mountModal()
     await wrapper.find('textarea').setValue(JSON.stringify(payload))
@@ -181,17 +215,27 @@ describe('ImportDataModal', () => {
 
   it('同时存在文件和粘贴内容时优先使用粘贴内容', async () => {
     const wrapper = mountModal()
-    const filePayload = { type: 'tokenrouter-data', version: 2, providers: [{ name: 'file-provider' }], proxies: [] }
-    const pastedPayload = { type: 'tokenrouter-data', version: 2, providers: [{ name: 'pasted-provider' }], proxies: [] }
+    const filePayload = {
+      type: 'tokenrouter-data',
+      version: 2,
+      providers: [{ name: 'file-provider' }],
+      proxies: [],
+    }
+    const pastedPayload = {
+      type: 'tokenrouter-data',
+      version: 2,
+      providers: [{ name: 'pasted-provider' }],
+      proxies: [],
+    }
     importData.mockResolvedValue(successResult)
 
     const input = wrapper.find('input[type="file"]')
     const file = new File([JSON.stringify(filePayload)], 'data.json', { type: 'application/json' })
     Object.defineProperty(file, 'text', {
-      value: () => Promise.resolve(JSON.stringify(filePayload))
+      value: () => Promise.resolve(JSON.stringify(filePayload)),
     })
     Object.defineProperty(input.element, 'files', {
-      value: [file]
+      value: [file],
     })
 
     await input.trigger('change')
@@ -220,7 +264,12 @@ describe('ImportDataModal', () => {
   it('无有效 JSON 的新选择不会清空已有文件', async () => {
     const wrapper = mountModal()
     const input = wrapper.find('input[type="file"]')
-    const payload = { type: 'tokenrouter-data', version: 2, providers: [{ name: 'kept-provider' }], proxies: [] }
+    const payload = {
+      type: 'tokenrouter-data',
+      version: 2,
+      providers: [{ name: 'kept-provider' }],
+      proxies: [],
+    }
     importData.mockResolvedValue(successResult)
 
     setInputFiles(input.element, [makeJsonFile('valid.json', payload)])
@@ -249,15 +298,15 @@ describe('ImportDataModal', () => {
         version: 2,
         providers: [{ name: 'provider-a' }],
         proxies: [],
-        skipped_shadows: 1
+        skipped_shadows: 1,
       }),
       makeJsonFile('second.json', {
         type: 'tokenrouter-data',
         version: 2,
         providers: [{ name: 'provider-b' }],
         proxies: [{ proxy_key: 'proxy-b' }],
-        skipped_shadows: 2
-      })
+        skipped_shadows: 2,
+      }),
     ])
 
     await input.trigger('change')
@@ -270,18 +319,23 @@ describe('ImportDataModal', () => {
         version: 2,
         providers: [{ name: 'provider-a' }, { name: 'provider-b' }],
         proxies: [{ proxy_key: 'proxy-b' }],
-        skipped_shadows: 3
+        skipped_shadows: 3,
       }),
     })
   })
 
   it('拖入 JSON 文件后可以直接导入', async () => {
     const wrapper = mountModal()
-    const payload = { type: 'tokenrouter-data', version: 2, providers: [{ name: 'dropped-provider' }], proxies: [] }
+    const payload = {
+      type: 'tokenrouter-data',
+      version: 2,
+      providers: [{ name: 'dropped-provider' }],
+      proxies: [],
+    }
     importData.mockResolvedValue(successResult)
 
     await wrapper.find('.border-dashed').trigger('drop', {
-      dataTransfer: { files: [makeJsonFile('dropped.json', payload)] }
+      dataTransfer: { files: [makeJsonFile('dropped.json', payload)] },
     })
     await wrapper.find('form').trigger('submit')
     await flushPromises()
@@ -297,15 +351,15 @@ describe('ImportDataModal', () => {
     importData.mockResolvedValue({
       ...successResult,
       provider_created: 1,
-      provider_failed: 1
+      provider_failed: 1,
     })
     setInputFiles(input.element, [
       makeJsonFile('mixed.json', {
         type: 'tokenrouter-data',
         version: 2,
         providers: [{ name: 'created' }, { name: 'failed' }],
-        proxies: []
-      })
+        proxies: [],
+      }),
     ])
 
     await input.trigger('change')
@@ -324,8 +378,8 @@ describe('ImportDataModal', () => {
       legacy: false,
       locale: 'zh',
       messages: {
-        zh: zhMessages
-      }
+        zh: zhMessages,
+      },
     })
 
     const wrapper = mount(ImportDataModal, {
@@ -333,9 +387,9 @@ describe('ImportDataModal', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' }
-        }
-      }
+          BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' },
+        },
+      },
     })
 
     expect(wrapper.find('textarea').attributes('placeholder')).toContain('"providers"')

@@ -13,20 +13,30 @@
           <span
             :class="[
               'flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold',
-              step >= 1 ? 'bg-primary-600 text-white' : 'bg-gray-200 text-gray-500 dark:bg-dark-600'
+              step >= 1
+                ? 'bg-primary-600 text-white'
+                : 'bg-gray-200 text-gray-500 dark:bg-dark-600',
             ]"
-          >1</span>
-          <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.providers.oauth.authMethod') }}</span>
+            >1</span
+          >
+          <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
+            t('admin.providers.oauth.authMethod')
+          }}</span>
         </div>
         <div class="h-0.5 w-8 bg-gray-300 dark:bg-dark-600" />
         <div class="flex items-center gap-2">
           <span
             :class="[
               'flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold',
-              step >= 2 ? 'bg-primary-600 text-white' : 'bg-gray-200 text-gray-500 dark:bg-dark-600'
+              step >= 2
+                ? 'bg-primary-600 text-white'
+                : 'bg-gray-200 text-gray-500 dark:bg-dark-600',
             ]"
-          >2</span>
-          <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ oauthStepTitle }}</span>
+            >2</span
+          >
+          <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
+            oauthStepTitle
+          }}</span>
         </div>
       </div>
     </div>
@@ -50,7 +60,9 @@
           <SettingsSection :title="t('admin.providers.sections.identity')">
             <div class="grid gap-4 md:grid-cols-2">
               <div data-provider-field="name">
-                <label for="create-provider-name" class="input-label">{{ t('admin.providers.providerName') }}</label>
+                <label for="create-provider-name" class="input-label">{{
+                  t('admin.providers.providerName')
+                }}</label>
                 <input
                   id="create-provider-name"
                   v-model="form.name"
@@ -62,12 +74,21 @@
                 />
               </div>
               <div>
-                <label for="create-provider-expires-at" class="input-label">{{ t('admin.providers.expiresAt') }}</label>
-                <input id="create-provider-expires-at" v-model="expiresAtInput" type="datetime-local" class="input" />
+                <label for="create-provider-expires-at" class="input-label">{{
+                  t('admin.providers.expiresAt')
+                }}</label>
+                <input
+                  id="create-provider-expires-at"
+                  v-model="expiresAtInput"
+                  type="datetime-local"
+                  class="input"
+                />
                 <p class="input-hint">{{ t('admin.providers.expiresAtHint') }}</p>
               </div>
               <div class="md:col-span-2">
-                <label for="create-provider-notes" class="input-label">{{ t('admin.providers.notes') }}</label>
+                <label for="create-provider-notes" class="input-label">{{
+                  t('admin.providers.notes')
+                }}</label>
                 <textarea
                   id="create-provider-notes"
                   v-model="form.notes"
@@ -105,8 +126,14 @@
                   @click="selectPlatform(item.value)"
                 >
                   <!-- 图标始终使用平台品牌色；选中项文字同色，颜色放在 span 上以免被分段控件的悬停色覆盖。 -->
-                  <PlatformIcon :platform="item.value" size="sm" :class="platformIconClass(item.value)" />
-                  <span :class="form.platform === item.value && platformTextClass(item.value)">{{ item.label }}</span>
+                  <PlatformIcon
+                    :platform="item.value"
+                    size="sm"
+                    :class="platformIconClass(item.value)"
+                  />
+                  <span :class="form.platform === item.value && platformTextClass(item.value)">{{
+                    item.label
+                  }}</span>
                 </button>
               </div>
             </div>
@@ -118,7 +145,11 @@
             <!-- 账号类型（Anthropic） -->
             <div v-if="form.platform === 'anthropic'" v-content-reveal class="space-y-2">
               <span class="input-label">{{ t('admin.providers.providerType') }}</span>
-              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" data-tour="provider-form-type">
+              <div
+                class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                role="radiogroup"
+                data-tour="provider-form-type"
+              >
                 <ProviderChoiceCard
                   :accent="form.platform"
                   :selected="providerCategory === 'oauth-based'"
@@ -160,7 +191,11 @@
             <!-- 账号类型（OpenAI） -->
             <div v-if="form.platform === 'openai'" v-content-reveal class="space-y-2">
               <span class="input-label">{{ t('admin.providers.providerType') }}</span>
-              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" data-tour="provider-form-type">
+              <div
+                class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                role="radiogroup"
+                data-tour="provider-form-type"
+              >
                 <ProviderChoiceCard
                   :accent="form.platform"
                   :selected="providerCategory === 'oauth-based'"
@@ -183,7 +218,11 @@
             <!-- 账号类型（Grok） -->
             <div v-if="form.platform === 'grok'" v-content-reveal class="space-y-2">
               <span class="input-label">{{ t('admin.providers.providerType') }}</span>
-              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" data-tour="provider-form-type">
+              <div
+                class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                role="radiogroup"
+                data-tour="provider-form-type"
+              >
                 <ProviderChoiceCard
                   :accent="form.platform"
                   :selected="providerCategory === 'oauth-based'"
@@ -206,8 +245,14 @@
 
             <!-- 国产供应商接入模式 -->
             <div v-if="isCNPlatform" class="space-y-2">
-              <span class="input-label">{{ t('admin.providers.cnProviders.providerMode.title') }}</span>
-              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" data-tour="provider-form-mode">
+              <span class="input-label">{{
+                t('admin.providers.cnProviders.providerMode.title')
+              }}</span>
+              <div
+                class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                role="radiogroup"
+                data-tour="provider-form-mode"
+              >
                 <ProviderChoiceCard
                   :accent="form.platform"
                   :selected="providerMode === 'payg'"
@@ -230,35 +275,51 @@
             </div>
 
             <!-- 智谱团队版 Coding Plan：组织/项目 ID 可选，填写组织 ID 后切换团队额度端点。 -->
-            <div v-if="form.platform === 'zhipu' && providerMode === 'coding'" v-content-reveal class="space-y-2">
+            <div
+              v-if="form.platform === 'zhipu' && providerMode === 'coding'"
+              v-content-reveal
+              class="space-y-2"
+            >
               <div class="flex items-center gap-1">
-                <span class="text-sm font-medium text-primary-900 dark:text-dark-50">{{ t('admin.providers.cnProviders.zhipuTeam.title') }}</span>
+                <span class="text-sm font-medium text-primary-900 dark:text-dark-50">{{
+                  t('admin.providers.cnProviders.zhipuTeam.title')
+                }}</span>
                 <HelpTooltip trigger="click" width-class="w-80">
-                  <p class="mb-1 font-medium">{{ t('admin.providers.cnProviders.zhipuTeam.help.title') }}</p>
+                  <p class="mb-1 font-medium">{{
+                    t('admin.providers.cnProviders.zhipuTeam.help.title')
+                  }}</p>
                   <ol class="list-decimal space-y-1 pl-4">
                     <li>{{ t('admin.providers.cnProviders.zhipuTeam.help.step1') }}</li>
                     <li>{{ t('admin.providers.cnProviders.zhipuTeam.help.step2') }}</li>
                     <li>{{ t('admin.providers.cnProviders.zhipuTeam.help.step3') }}</li>
                     <li>{{ t('admin.providers.cnProviders.zhipuTeam.help.step4') }}</li>
                   </ol>
-                  <p class="mt-2 break-all rounded-compact bg-black/20 p-1.5 font-mono text-xs leading-relaxed">
+                  <p
+                    class="mt-2 break-all rounded-compact bg-black/20 p-1.5 font-mono text-xs leading-relaxed"
+                  >
                     {{ t('admin.providers.cnProviders.zhipuTeam.help.example') }}
                   </p>
                 </HelpTooltip>
               </div>
               <div class="grid gap-4 md:grid-cols-2">
                 <div>
-                  <label for="create-zhipu-organization" class="input-label">{{ t('admin.providers.cnProviders.zhipuTeam.organization') }}</label>
+                  <label for="create-zhipu-organization" class="input-label">{{
+                    t('admin.providers.cnProviders.zhipuTeam.organization')
+                  }}</label>
                   <input
                     id="create-zhipu-organization"
                     v-model="zhipuOrganization"
                     type="text"
                     class="input"
-                    :placeholder="t('admin.providers.cnProviders.zhipuTeam.organizationPlaceholder')"
+                    :placeholder="
+                      t('admin.providers.cnProviders.zhipuTeam.organizationPlaceholder')
+                    "
                   />
                 </div>
                 <div>
-                  <label for="create-zhipu-project" class="input-label">{{ t('admin.providers.cnProviders.zhipuTeam.project') }}</label>
+                  <label for="create-zhipu-project" class="input-label">{{
+                    t('admin.providers.cnProviders.zhipuTeam.project')
+                  }}</label>
                   <input
                     id="create-zhipu-project"
                     v-model="zhipuProject"
@@ -285,7 +346,11 @@
                     {{ t('admin.providers.gemini.helpButton') }}
                   </button>
                 </div>
-                <div class="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" data-tour="provider-form-type">
+                <div
+                  class="grid grid-cols-1 gap-2 sm:grid-cols-3"
+                  role="radiogroup"
+                  data-tour="provider-form-type"
+                >
                   <ProviderChoiceCard
                     :accent="form.platform"
                     :selected="providerCategory === 'oauth-based'"
@@ -312,7 +377,9 @@
                     @click="providerCategory = 'service_account'"
                   />
                 </div>
-                <SettingsNotice v-if="providerCategory === 'apikey' && geminiProviderType === 'official'">
+                <SettingsNotice
+                  v-if="providerCategory === 'apikey' && geminiProviderType === 'official'"
+                >
                   <p>{{ t('admin.providers.gemini.providerType.apiKeyNote') }}</p>
                   <a
                     :href="geminiHelpLinks.apiKey"
@@ -330,7 +397,9 @@
 
               <!-- Gemini OAuth 授权类型 -->
               <div v-if="providerCategory === 'oauth-based'" v-content-reveal class="space-y-2">
-                <span class="input-label">{{ t('admin.providers.oauth.gemini.oauthTypeLabel') }}</span>
+                <span class="input-label">{{
+                  t('admin.providers.oauth.gemini.oauthTypeLabel')
+                }}</span>
                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup">
                   <ProviderChoiceCard
                     :accent="form.platform"
@@ -341,8 +410,12 @@
                     @click="handleSelectGeminiOAuthType('google_one')"
                   >
                     <span class="mt-2 flex flex-wrap gap-1">
-                      <span class="provider-choice-badge">{{ t('admin.providers.gemini.oauthType.badges.personal') }}</span>
-                      <span class="provider-choice-badge">{{ t('admin.providers.gemini.oauthType.badges.noGcp') }}</span>
+                      <span class="provider-choice-badge">{{
+                        t('admin.providers.gemini.oauthType.badges.personal')
+                      }}</span>
+                      <span class="provider-choice-badge">{{
+                        t('admin.providers.gemini.oauthType.badges.noGcp')
+                      }}</span>
                     </span>
                   </ProviderChoiceCard>
                   <ProviderChoiceCard
@@ -366,8 +439,12 @@
                       </a>
                     </span>
                     <span class="mt-2 flex flex-wrap gap-1">
-                      <span class="provider-choice-badge">{{ t('admin.providers.gemini.oauthType.badges.enterprise') }}</span>
-                      <span class="provider-choice-badge">{{ t('admin.providers.gemini.oauthType.badges.highConcurrency') }}</span>
+                      <span class="provider-choice-badge">{{
+                        t('admin.providers.gemini.oauthType.badges.enterprise')
+                      }}</span>
+                      <span class="provider-choice-badge">{{
+                        t('admin.providers.gemini.oauthType.badges.highConcurrency')
+                      }}</span>
                     </span>
                   </ProviderChoiceCard>
                 </div>
@@ -385,7 +462,11 @@
                     :animate-on-hover="false"
                     :class="['transition-transform', showAdvancedOAuth ? 'rotate-90' : '']"
                   />
-                  <span>{{ showAdvancedOAuth ? t('admin.providers.gemini.oauthType.hideAdvanced') : t('admin.providers.gemini.oauthType.showAdvanced') }}</span>
+                  <span>{{
+                    showAdvancedOAuth
+                      ? t('admin.providers.gemini.oauthType.hideAdvanced')
+                      : t('admin.providers.gemini.oauthType.showAdvanced')
+                  }}</span>
                 </button>
                 <Collapse :open="showAdvancedOAuth" unmount-on-hide>
                   <div class="space-y-2">
@@ -402,8 +483,12 @@
                         {{ t('admin.providers.gemini.oauthType.customRequirement') }}
                       </span>
                       <span class="mt-2 flex flex-wrap gap-1">
-                        <span class="provider-choice-badge">{{ t('admin.providers.gemini.oauthType.badges.orgManaged') }}</span>
-                        <span class="provider-choice-badge">{{ t('admin.providers.gemini.oauthType.badges.adminRequired') }}</span>
+                        <span class="provider-choice-badge">{{
+                          t('admin.providers.gemini.oauthType.badges.orgManaged')
+                        }}</span>
+                        <span class="provider-choice-badge">{{
+                          t('admin.providers.gemini.oauthType.badges.adminRequired')
+                        }}</span>
                       </span>
                     </ProviderChoiceCard>
                     <SettingsNotice v-if="!geminiAIStudioOAuthEnabled" tone="warning">
@@ -415,7 +500,9 @@
 
               <!-- 自动识别失败时使用的配额档位 -->
               <div v-if="providerCategory === 'oauth-based'" v-content-reveal>
-                <label for="create-gemini-oauth-tier" class="input-label">{{ t('admin.providers.gemini.tier.label') }}</label>
+                <label for="create-gemini-oauth-tier" class="input-label">{{
+                  t('admin.providers.gemini.tier.label')
+                }}</label>
                 <Select
                   v-if="geminiOAuthType === 'google_one'"
                   id="create-gemini-oauth-tier"
@@ -474,7 +561,11 @@
             </template>
 
             <!-- Anthropic OAuth 的添加方式 -->
-            <div v-if="form.platform === 'anthropic' && isOAuthFlow" v-content-reveal class="space-y-2">
+            <div
+              v-if="form.platform === 'anthropic' && isOAuthFlow"
+              v-content-reveal
+              class="space-y-2"
+            >
               <span class="input-label">{{ t('admin.providers.addMethod') }}</span>
               <SettingsSegmented
                 v-model="addMethod"
@@ -484,10 +575,15 @@
             </div>
           </SettingsSection>
 
-          <SettingsSection v-if="showCredentialsSection" :title="t('admin.providers.sections.credentials')">
+          <SettingsSection
+            v-if="showCredentialsSection"
+            :title="t('admin.providers.sections.credentials')"
+          >
             <!-- Antigravity OAuth 项目 ID -->
             <div v-if="form.platform === 'antigravity'" v-content-reveal>
-              <label for="create-antigravity-project-id" class="input-label">{{ t('admin.providers.antigravityProjectIdLabel') }}</label>
+              <label for="create-antigravity-project-id" class="input-label">{{
+                t('admin.providers.antigravityProjectIdLabel')
+              }}</label>
               <input
                 id="create-antigravity-project-id"
                 v-model="antigravityProjectId"
@@ -500,9 +596,15 @@
             </div>
 
             <!-- Qoder 手动凭据 -->
-            <div v-if="form.platform === 'qoder' && qoderProviderType === 'manual'" v-content-reveal class="space-y-4">
+            <div
+              v-if="form.platform === 'qoder' && qoderProviderType === 'manual'"
+              v-content-reveal
+              class="space-y-4"
+            >
               <div data-provider-field="qoder-pat">
-                <label for="create-qoder-pat" class="input-label">{{ t('admin.providers.qoder.pat') }}</label>
+                <label for="create-qoder-pat" class="input-label">{{
+                  t('admin.providers.qoder.pat')
+                }}</label>
                 <input
                   id="create-qoder-pat"
                   v-model="qoderPAT"
@@ -515,11 +617,15 @@
               </div>
               <div class="flex items-center gap-3">
                 <div class="h-px flex-1 bg-gray-200 dark:bg-dark-600"></div>
-                <span class="text-xs uppercase tracking-wide text-gray-400">{{ t('common.or') }}</span>
+                <span class="text-xs uppercase tracking-wide text-gray-400">{{
+                  t('common.or')
+                }}</span>
                 <div class="h-px flex-1 bg-gray-200 dark:bg-dark-600"></div>
               </div>
               <div data-provider-field="qoder-security-token">
-                <label for="create-qoder-security-token" class="input-label">{{ t('admin.providers.qoder.securityOauthToken') }}</label>
+                <label for="create-qoder-security-token" class="input-label">{{
+                  t('admin.providers.qoder.securityOauthToken')
+                }}</label>
                 <input
                   id="create-qoder-security-token"
                   v-model="qoderSecurityOauthToken"
@@ -532,7 +638,9 @@
               </div>
               <div class="grid gap-4 md:grid-cols-2">
                 <div data-provider-field="qoder-machine-id">
-                  <label for="create-qoder-machine-id" class="input-label">{{ t('admin.providers.qoder.machineId') }}</label>
+                  <label for="create-qoder-machine-id" class="input-label">{{
+                    t('admin.providers.qoder.machineId')
+                  }}</label>
                   <input
                     id="create-qoder-machine-id"
                     v-model="qoderMachineId"
@@ -544,7 +652,9 @@
                   <p class="input-hint">{{ t('admin.providers.qoder.machineIdHint') }}</p>
                 </div>
                 <div data-provider-field="qoder-uid-aid">
-                  <label for="create-qoder-uid-aid" class="input-label">{{ t('admin.providers.qoder.uidAid') }}</label>
+                  <label for="create-qoder-uid-aid" class="input-label">{{
+                    t('admin.providers.qoder.uidAid')
+                  }}</label>
                   <input
                     id="create-qoder-uid-aid"
                     v-model="qoderUidAid"
@@ -556,7 +666,9 @@
                   <p class="input-hint">{{ t('admin.providers.qoder.uidAidHint') }}</p>
                 </div>
                 <div>
-                  <label for="create-qoder-refresh-token" class="input-label">{{ t('admin.providers.qoder.refreshToken') }}</label>
+                  <label for="create-qoder-refresh-token" class="input-label">{{
+                    t('admin.providers.qoder.refreshToken')
+                  }}</label>
                   <input
                     id="create-qoder-refresh-token"
                     v-model="qoderRefreshToken"
@@ -566,7 +678,9 @@
                   />
                 </div>
                 <div>
-                  <label for="create-qoder-user-type" class="input-label">{{ t('admin.providers.qoder.userType') }}</label>
+                  <label for="create-qoder-user-type" class="input-label">{{
+                    t('admin.providers.qoder.userType')
+                  }}</label>
                   <input
                     id="create-qoder-user-type"
                     v-model="qoderUserType"
@@ -595,7 +709,7 @@
                     'rounded-control border-2 border-dashed px-4 py-4 transition-colors',
                     vertexServiceAccountDragActive
                       ? 'border-primary-500 bg-primary-50 dark:bg-primary-500/8'
-                      : 'border-gray-300 bg-gray-50 hover:border-primary-400 dark:border-dark-500 dark:bg-dark-800/40 dark:hover:border-primary-500/60'
+                      : 'border-gray-300 bg-gray-50 hover:border-primary-400 dark:border-dark-500 dark:bg-dark-800/40 dark:hover:border-primary-500/60',
                   ]"
                   @dragenter.prevent="vertexServiceAccountDragActive = true"
                   @dragover.prevent="vertexServiceAccountDragActive = true"
@@ -604,12 +718,22 @@
                 >
                   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div class="min-w-0">
-                      <div class="flex items-center gap-2 text-sm font-medium text-primary-900 dark:text-dark-50">
+                      <div
+                        class="flex items-center gap-2 text-sm font-medium text-primary-900 dark:text-dark-50"
+                      >
                         <Icon name="upload" size="sm" />
-                        <span>{{ vertexClientEmail ? t('admin.providers.vertexSaJsonLoaded') : t('admin.providers.vertexSaJsonDrop') }}</span>
+                        <span>{{
+                          vertexClientEmail
+                            ? t('admin.providers.vertexSaJsonLoaded')
+                            : t('admin.providers.vertexSaJsonDrop')
+                        }}</span>
                       </div>
                       <p class="input-hint">
-                        {{ vertexClientEmail ? t('admin.providers.vertexSaJsonKeyHidden') : t('admin.providers.vertexSaJsonDropHint') }}
+                        {{
+                          vertexClientEmail
+                            ? t('admin.providers.vertexSaJsonKeyHidden')
+                            : t('admin.providers.vertexSaJsonDropHint')
+                        }}
                       </p>
                     </div>
                     <button
@@ -625,8 +749,14 @@
                     v-if="vertexClientEmail"
                     class="mt-3 rounded-control border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 dark:border-dark-600 dark:bg-dark-900 dark:text-gray-300"
                   >
-                    <div class="truncate">{{ t('admin.providers.vertexProjectId') }}: <span class="font-mono">{{ vertexProjectId }}</span></div>
-                    <div class="truncate">{{ t('admin.providers.vertexClientEmail') }}: <span class="font-mono">{{ vertexClientEmail }}</span></div>
+                    <div class="truncate"
+                      >{{ t('admin.providers.vertexProjectId') }}:
+                      <span class="font-mono">{{ vertexProjectId }}</span></div
+                    >
+                    <div class="truncate"
+                      >{{ t('admin.providers.vertexClientEmail') }}:
+                      <span class="font-mono">{{ vertexClientEmail }}</span></div
+                    >
                   </div>
                 </div>
                 <p class="input-hint">{{ t('admin.providers.vertexSaJsonUploadHint') }}</p>
@@ -634,7 +764,9 @@
 
               <div class="grid gap-4 md:grid-cols-2">
                 <div>
-                  <label for="create-vertex-project-id" class="input-label">{{ t('admin.providers.vertexProjectId') }}</label>
+                  <label for="create-vertex-project-id" class="input-label">{{
+                    t('admin.providers.vertexProjectId')
+                  }}</label>
                   <input
                     id="create-vertex-project-id"
                     v-model="vertexProjectId"
@@ -645,7 +777,9 @@
                   />
                 </div>
                 <div data-provider-field="vertex-location">
-                  <label for="create-vertex-location" class="input-label">{{ t('admin.providers.vertexLocation') }}</label>
+                  <label for="create-vertex-location" class="input-label">{{
+                    t('admin.providers.vertexLocation')
+                  }}</label>
                   <Select
                     id="create-vertex-location"
                     v-model="vertexLocation"
@@ -661,7 +795,9 @@
             <!-- API Key 账号（Antigravity 使用上方的上游字段） -->
             <template v-if="isApiKeyCredentials">
               <div v-if="form.platform === 'gemini'" v-content-reveal>
-                <label for="create-gemini-provider-type" class="input-label">{{ t('admin.providers.gemini.connectionSource.label') }}</label>
+                <label for="create-gemini-provider-type" class="input-label">{{
+                  t('admin.providers.gemini.connectionSource.label')
+                }}</label>
                 <Select
                   id="create-gemini-provider-type"
                   v-model="geminiProviderType"
@@ -670,8 +806,13 @@
                 />
                 <p class="input-hint">{{ geminiProviderTypeHint }}</p>
               </div>
-              <div v-if="!isCNPlatform || apiProtocol !== 'adaptive'" data-provider-field="base-url">
-                <label for="create-provider-base-url" class="input-label">{{ t('admin.providers.baseUrl') }}</label>
+              <div
+                v-if="!isCNPlatform || apiProtocol !== 'adaptive'"
+                data-provider-field="base-url"
+              >
+                <label for="create-provider-base-url" class="input-label">{{
+                  t('admin.providers.baseUrl')
+                }}</label>
                 <input
                   id="create-provider-base-url"
                   v-model="apiKeyBaseUrl"
@@ -697,7 +838,9 @@
                 />
               </div>
               <div v-else class="space-y-4">
-                <p class="input-label mb-0">{{ t('admin.providers.cnProviders.apiProtocol.endpoints') }}</p>
+                <p class="input-label mb-0">{{
+                  t('admin.providers.cnProviders.apiProtocol.endpoints')
+                }}</p>
                 <div v-for="item in cnAdaptiveProtocolOptions" :key="item.value">
                   <label :for="`create-provider-endpoint-${item.value}`" class="input-label">
                     {{ t(`admin.providers.cnProviders.apiProtocol.${item.labelKey}`) }}
@@ -715,8 +858,13 @@
                 </p>
               </div>
               <div class="grid gap-4 md:grid-cols-2">
-                <div data-provider-field="api-key" :class="{ 'md:col-span-2': !showGeminiApiKeyTier }">
-                  <label for="create-provider-api-key" class="input-label">{{ t('admin.providers.apiKeyRequired') }}</label>
+                <div
+                  data-provider-field="api-key"
+                  :class="{ 'md:col-span-2': !showGeminiApiKeyTier }"
+                >
+                  <label for="create-provider-api-key" class="input-label">{{
+                    t('admin.providers.apiKeyRequired')
+                  }}</label>
                   <input
                     id="create-provider-api-key"
                     v-model="apiKeyValue"
@@ -728,7 +876,9 @@
                   <p v-if="apiKeyHint" class="input-hint">{{ apiKeyHint }}</p>
                 </div>
                 <div v-if="showGeminiApiKeyTier" v-content-reveal data-testid="create-gemini-tier">
-                  <label for="create-gemini-tier" class="input-label">{{ t('admin.providers.gemini.tier.label') }}</label>
+                  <label for="create-gemini-tier" class="input-label">{{
+                    t('admin.providers.gemini.tier.label')
+                  }}</label>
                   <Select
                     id="create-gemini-tier"
                     v-model="geminiTierAIStudio"
@@ -752,7 +902,9 @@
               </div>
               <div v-if="bedrockAuthMode === 'sigv4'" class="grid gap-4 md:grid-cols-2">
                 <div class="md:col-span-2" data-provider-field="bedrock-access-key-id">
-                  <label for="create-bedrock-access-key-id" class="input-label">{{ t('admin.providers.bedrockAccessKeyId') }}</label>
+                  <label for="create-bedrock-access-key-id" class="input-label">{{
+                    t('admin.providers.bedrockAccessKeyId')
+                  }}</label>
                   <input
                     id="create-bedrock-access-key-id"
                     v-model="bedrockAccessKeyId"
@@ -763,7 +915,9 @@
                   />
                 </div>
                 <div data-provider-field="bedrock-secret">
-                  <label for="create-bedrock-secret" class="input-label">{{ t('admin.providers.bedrockSecretAccessKey') }}</label>
+                  <label for="create-bedrock-secret" class="input-label">{{
+                    t('admin.providers.bedrockSecretAccessKey')
+                  }}</label>
                   <input
                     id="create-bedrock-secret"
                     v-model="bedrockSecretAccessKey"
@@ -773,7 +927,9 @@
                   />
                 </div>
                 <div>
-                  <label for="create-bedrock-session-token" class="input-label">{{ t('admin.providers.bedrockSessionToken') }}</label>
+                  <label for="create-bedrock-session-token" class="input-label">{{
+                    t('admin.providers.bedrockSessionToken')
+                  }}</label>
                   <input
                     id="create-bedrock-session-token"
                     v-model="bedrockSessionToken"
@@ -784,7 +940,9 @@
                 </div>
               </div>
               <div v-else v-content-reveal data-provider-field="bedrock-api-key">
-                <label for="create-bedrock-api-key" class="input-label">{{ t('admin.providers.bedrockApiKeyInput') }}</label>
+                <label for="create-bedrock-api-key" class="input-label">{{
+                  t('admin.providers.bedrockApiKeyInput')
+                }}</label>
                 <input
                   id="create-bedrock-api-key"
                   v-model="bedrockApiKeyValue"
@@ -794,8 +952,15 @@
                 />
               </div>
               <div>
-                <label for="create-bedrock-region" class="input-label">{{ t('admin.providers.bedrockRegion') }}</label>
-                <Select id="create-bedrock-region" v-model="bedrockRegion" :options="bedrockRegionOptions" searchable />
+                <label for="create-bedrock-region" class="input-label">{{
+                  t('admin.providers.bedrockRegion')
+                }}</label>
+                <Select
+                  id="create-bedrock-region"
+                  v-model="bedrockRegion"
+                  :options="bedrockRegionOptions"
+                  searchable
+                />
                 <p class="input-hint">{{ t('admin.providers.bedrockRegionHint') }}</p>
               </div>
               <SettingToggleRow
@@ -833,8 +998,16 @@
             v-model:mode="modelRestrictionMode"
             :allowed-models="allowedModels"
             v-model:mappings="modelMappings"
-            :models="isOpenAIOAuthCategory && openAIOAuthWhitelist?.configured ? openAIOAuthWhitelist.models : undefined"
-            :hint="isOpenAIOAuthCategory ? t('admin.providers.openaiOAuthModelRestrictionHint') : undefined"
+            :models="
+              isOpenAIOAuthCategory && openAIOAuthWhitelist?.configured
+                ? openAIOAuthWhitelist.models
+                : undefined
+            "
+            :hint="
+              isOpenAIOAuthCategory
+                ? t('admin.providers.openaiOAuthModelRestrictionHint')
+                : undefined
+            "
             :platform="isBedrockCategory ? 'anthropic' : form.platform"
             :sync-credentials="form.platform === 'qoder' ? undefined : syncPreviewCredentials"
             :source-placeholder="isBedrockCategory ? t('admin.providers.fromModel') : undefined"
@@ -843,7 +1016,10 @@
             @add="touchQoderModelRestriction"
             @remove="touchQoderModelRestriction"
           />
-          <SettingsNotice v-if="isOpenAIOAuthCategory && openAIOAuthWhitelistLoadFailed" tone="warning">
+          <SettingsNotice
+            v-if="isOpenAIOAuthCategory && openAIOAuthWhitelistLoadFailed"
+            tone="warning"
+          >
             {{ t('admin.providers.openaiOAuthPresetLoadFailed') }}
           </SettingsNotice>
 
@@ -854,10 +1030,7 @@
             :hint="t('admin.providers.selectAllowedModels')"
           >
             <ModelWhitelistSelector v-model="antigravityWhitelistModels" platform="antigravity" />
-            <ProviderModelMappingEditor
-              v-model="antigravityModelMappings"
-              wildcard-validation
-            />
+            <ProviderModelMappingEditor v-model="antigravityModelMappings" wildcard-validation />
           </SettingsSection>
         </template>
 
@@ -865,7 +1038,9 @@
           <SettingsSection :title="t('admin.providers.sections.scheduling')">
             <div class="grid gap-4 md:grid-cols-2">
               <div>
-                <label for="create-provider-concurrency" class="input-label">{{ t('admin.providers.concurrency') }}</label>
+                <label for="create-provider-concurrency" class="input-label">{{
+                  t('admin.providers.concurrency')
+                }}</label>
                 <input
                   id="create-provider-concurrency"
                   v-model.number="form.concurrency"
@@ -876,7 +1051,9 @@
                 />
               </div>
               <div>
-                <label for="create-provider-load-factor" class="input-label">{{ t('admin.providers.loadFactor') }}</label>
+                <label for="create-provider-load-factor" class="input-label">{{
+                  t('admin.providers.loadFactor')
+                }}</label>
                 <input
                   id="create-provider-load-factor"
                   v-model.number="form.load_factor"
@@ -884,12 +1061,17 @@
                   min="1"
                   class="input"
                   :placeholder="String(form.concurrency || 1)"
-                  @input="form.load_factor = (form.load_factor && form.load_factor >= 1) ? form.load_factor : null"
+                  @input="
+                    form.load_factor =
+                      form.load_factor && form.load_factor >= 1 ? form.load_factor : null
+                  "
                 />
                 <p class="input-hint">{{ t('admin.providers.loadFactorHint') }}</p>
               </div>
               <div>
-                <label for="create-provider-priority" class="input-label">{{ t('admin.providers.priority') }}</label>
+                <label for="create-provider-priority" class="input-label">{{
+                  t('admin.providers.priority')
+                }}</label>
                 <input
                   id="create-provider-priority"
                   v-model.number="form.priority"
@@ -901,7 +1083,9 @@
                 <p class="input-hint">{{ t('admin.providers.priorityHint') }}</p>
               </div>
               <div>
-                <label for="create-provider-rate-multiplier" class="input-label">{{ t('admin.providers.billingRateMultiplier') }}</label>
+                <label for="create-provider-rate-multiplier" class="input-label">{{
+                  t('admin.providers.billingRateMultiplier')
+                }}</label>
                 <input
                   id="create-provider-rate-multiplier"
                   v-model.number="form.rate_multiplier"
@@ -923,7 +1107,10 @@
             />
           </SettingsSection>
 
-          <TempUnschedFields v-model:enabled="tempUnschedEnabled" v-model:rules="tempUnschedRules" />
+          <TempUnschedFields
+            v-model:enabled="tempUnschedEnabled"
+            v-model:rules="tempUnschedRules"
+          />
 
           <PoolModeFields
             v-if="isApiKeyCredentials || isBedrockCategory"
@@ -969,7 +1156,9 @@
               />
               <div class="grid gap-4 md:grid-cols-2">
                 <div>
-                  <label for="create-provider-auto-pause-5h" class="input-label">{{ t('admin.providers.autoPause5hThreshold') }}</label>
+                  <label for="create-provider-auto-pause-5h" class="input-label">{{
+                    t('admin.providers.autoPause5hThreshold')
+                  }}</label>
                   <input
                     id="create-provider-auto-pause-5h"
                     v-model.number="autoPause5hThreshold"
@@ -984,7 +1173,9 @@
                   <p class="input-hint">{{ t('admin.providers.autoPauseThresholdHint') }}</p>
                 </div>
                 <div>
-                  <label for="create-provider-auto-pause-7d" class="input-label">{{ t('admin.providers.autoPause7dThreshold') }}</label>
+                  <label for="create-provider-auto-pause-7d" class="input-label">{{
+                    t('admin.providers.autoPause7dThreshold')
+                  }}</label>
                   <input
                     id="create-provider-auto-pause-7d"
                     v-model.number="autoPause7dThreshold"
@@ -1009,7 +1200,11 @@
             :limits="quotaLimits"
             :notify="quotaNotifyState"
             :notify-global-enabled="quotaNotifyGlobalEnabled"
-            :hint="form.platform === 'anthropic' ? t('admin.providers.quotaControl.hint') : t('admin.providers.quotaLimitHint')"
+            :hint="
+              form.platform === 'anthropic'
+                ? t('admin.providers.quotaControl.hint')
+                : t('admin.providers.quotaLimitHint')
+            "
             @update:limit="setQuotaLimit"
             @update:notify="setQuotaNotifyField"
           />
@@ -1056,7 +1251,13 @@
             v-model="upstreamProtocols"
             :platform="form.platform"
             :type="form.type"
-            :auth-mode="oauthFlowRef?.inputMethod === 'codex_pat' ? 'personalAccessToken' : oauthFlowRef?.inputMethod === 'agent_identity' ? 'agentIdentity' : ''"
+            :auth-mode="
+              oauthFlowRef?.inputMethod === 'codex_pat'
+                ? 'personalAccessToken'
+                : oauthFlowRef?.inputMethod === 'agent_identity'
+                  ? 'agentIdentity'
+                  : ''
+            "
           />
 
           <SettingsSection :title="t('admin.providers.sections.requestHeaders')">
@@ -1075,7 +1276,10 @@
           />
 
           <!-- Grok OAuth 的自定义地址用于请求转发，授权与刷新使用各自的端点。 -->
-          <SettingsSection v-if="form.platform === 'grok' && isOAuthFlow" :title="t('admin.providers.sections.grok')">
+          <SettingsSection
+            v-if="form.platform === 'grok' && isOAuthFlow"
+            :title="t('admin.providers.sections.grok')"
+          >
             <SettingToggleRow
               id="create-grok-custom-base-url"
               v-model="grokOAuthCustomBaseUrlEnabled"
@@ -1132,7 +1336,10 @@
               </template>
             </SettingsSection>
 
-            <SettingsSection v-if="isOpenAIOAuthCategory" :title="t('admin.providers.sections.openaiClient')">
+            <SettingsSection
+              v-if="isOpenAIOAuthCategory"
+              :title="t('admin.providers.sections.openaiClient')"
+            >
               <SettingRow
                 id="create-openai-client-policy"
                 label-for="create-openai-client-policy-select"
@@ -1140,7 +1347,11 @@
                 :hint="t('admin.providers.openai.clientPolicyDesc')"
                 field
               >
-                <Select id="create-openai-client-policy-select" v-model="openAIOAuthClientPolicy" :options="openAIOAuthClientPolicyOptions" />
+                <Select
+                  id="create-openai-client-policy-select"
+                  v-model="openAIOAuthClientPolicy"
+                  :options="openAIOAuthClientPolicyOptions"
+                />
               </SettingRow>
               <Collapse :open="openAIOAuthClientPolicy === 'codex_only'" unmount-on-hide>
                 <SettingsSubpanel>
@@ -1218,7 +1429,11 @@
               :hint="t('admin.providers.anthropic.apiKeyAuthSchemeDesc')"
               field
             >
-              <Select id="create-anthropic-auth-scheme-select" v-model="anthropicAPIKeyAuthScheme" :options="anthropicAPIKeyAuthSchemeOptions" />
+              <Select
+                id="create-anthropic-auth-scheme-select"
+                v-model="anthropicAPIKeyAuthScheme"
+                :options="anthropicAPIKeyAuthSchemeOptions"
+              />
             </SettingRow>
             <!-- 全局关闭网页搜索模拟时隐藏提供商级覆盖。 -->
             <SettingRow
@@ -1229,7 +1444,11 @@
               :hint="t('admin.providers.anthropic.webSearchEmulationDesc')"
               field
             >
-              <Select id="create-anthropic-web-search-select" v-model="webSearchEmulationMode" :options="webSearchEmulationOptions" />
+              <Select
+                id="create-anthropic-web-search-select"
+                v-model="webSearchEmulationMode"
+                :options="webSearchEmulationOptions"
+              />
             </SettingRow>
           </SettingsSection>
 
@@ -1265,10 +1484,14 @@
         :loading="currentOAuthLoading"
         :error="currentOAuthError"
         :show-help="form.platform === 'anthropic'"
-        :show-proxy-warning="form.platform !== 'openai' && form.platform !== 'grok' && !!form.proxy_id"
+        :show-proxy-warning="
+          form.platform !== 'openai' && form.platform !== 'grok' && !!form.proxy_id
+        "
         :allow-multiple="form.platform === 'anthropic'"
         :show-cookie-option="form.platform === 'anthropic'"
-        :show-refresh-token-option="form.platform === 'openai' || form.platform === 'antigravity' || form.platform === 'grok'"
+        :show-refresh-token-option="
+          form.platform === 'openai' || form.platform === 'antigravity' || form.platform === 'grok'
+        "
         :show-mobile-refresh-token-option="form.platform === 'openai'"
         :show-session-token-option="false"
         :show-access-token-option="false"
@@ -1604,19 +1827,19 @@ import { useAppStore } from '@/stores/app'
 import {
   buildModelMappingObject,
   buildPersistedModelRestriction,
-  fetchAntigravityDefaultMappings
+  fetchAntigravityDefaultMappings,
 } from '@/composables/useModelWhitelist'
 import { adminAPI } from '@/api/admin'
 import { useQuotaNotifyState } from '@/composables/useQuotaNotifyState'
 import {
   useProviderOAuth,
   type AddMethod,
-  type AuthInputMethod
+  type AuthInputMethod,
 } from '@/composables/useProviderOAuth'
 import {
   useOpenAIOAuth,
   type OpenAIOAuthSession,
-  type OpenAITokenInfo
+  type OpenAITokenInfo,
 } from '@/composables/useOpenAIOAuth'
 import { useGeminiOAuth } from '@/composables/useGeminiOAuth'
 import { useAntigravityOAuth } from '@/composables/useAntigravityOAuth'
@@ -1632,7 +1855,7 @@ import type {
   CodexSessionImportMessage,
   OpenAICompactMode,
   OpenAIOAuthClientPolicy,
-  UpstreamUsageAdapter
+  UpstreamUsageAdapter,
 } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
@@ -1672,7 +1895,7 @@ import { bindQuotaLimits } from '@/components/provider/form/quotaLimit'
 import {
   DEFAULT_POOL_MODE_RETRY_COUNT,
   normalizePoolModeRetryCount,
-  parsePoolModeRetryStatusCodes
+  parsePoolModeRetryStatusCodes,
 } from '@/components/provider/form/poolMode'
 import {
   useAnthropicAPIKeyAuthSchemeOptions,
@@ -1681,7 +1904,7 @@ import {
   useWebSearchEmulationOptions,
   type AnthropicAPIKeyAuthScheme,
   type CodexFingerprintMode,
-  type RpmStrategy
+  type RpmStrategy,
 } from '@/components/provider/form/providerFormOptions'
 import { vSegmented } from '@/directives/segmented'
 import { platformIconClass, platformTextClass } from '@/utils/platformColors'
@@ -1697,23 +1920,23 @@ import {
   type CnProviderMode,
   type CnApiProtocol,
   type CnNativeApiProtocol,
-  type HeaderOverrideRow
+  type HeaderOverrideRow,
 } from '@/components/provider/credentialsBuilder'
 import { formatDateTimeLocalInput, parseDateTimeLocalInput } from '@/utils/format'
 import {
   BEDROCK_REGION_OPTIONS,
   VERTEX_LOCATION_OPTIONS,
-  groupedProviderSelectOptions
+  groupedProviderSelectOptions,
 } from '@/constants/provider'
 import {
   clearLegacyResponsesWSSettings,
   RESPONSES_WS_POOLED,
-  type ResponsesWSConnectionMode
+  type ResponsesWSConnectionMode,
 } from '@/utils/responsesWsConnection'
 import {
   buildUpstreamBalanceAlert,
   defaultUpstreamBalanceAlert,
-  supportsUpstreamBalanceAlert
+  supportsUpstreamBalanceAlert,
 } from '@/utils/upstreamBalanceAlert'
 import OAuthAuthorizationFlow from './OAuthAuthorizationFlow.vue'
 
@@ -1747,7 +1970,9 @@ const oauthStepTitle = computed(() => {
 // upstreamRequestIdHeader selects the upstream response header captured in request
 // diagnostics and usage records; a blank field uses the backend X-Request-ID default.
 const upstreamRequestIdHeader = ref('')
-const withUpstreamRequestIdHeader = <T extends Record<string, unknown> | undefined>(extra: T): T | Record<string, unknown> => {
+const withUpstreamRequestIdHeader = <T extends Record<string, unknown> | undefined>(
+  extra: T,
+): T | Record<string, unknown> => {
   const name = upstreamRequestIdHeader.value.trim()
   if (!name) return extra
   return { ...(extra || {}), upstream_request_id_header: name }
@@ -1776,28 +2001,28 @@ const apiKeyHint = computed(() => {
 const geminiGoogleOneTierOptions = computed(() => [
   { value: 'google_one_free', label: t('admin.providers.gemini.tier.googleOne.free') },
   { value: 'google_ai_pro', label: t('admin.providers.gemini.tier.googleOne.pro') },
-  { value: 'google_ai_ultra', label: t('admin.providers.gemini.tier.googleOne.ultra') }
+  { value: 'google_ai_ultra', label: t('admin.providers.gemini.tier.googleOne.ultra') },
 ])
 
 const geminiGCPTierOptions = computed(() => [
   { value: 'gcp_standard', label: t('admin.providers.gemini.tier.gcp.standard') },
-  { value: 'gcp_enterprise', label: t('admin.providers.gemini.tier.gcp.enterprise') }
+  { value: 'gcp_enterprise', label: t('admin.providers.gemini.tier.gcp.enterprise') },
 ])
 
 const geminiAIStudioTierOptions = computed(() => [
   { value: 'aistudio_free', label: t('admin.providers.gemini.tier.aiStudio.free') },
-  { value: 'aistudio_paid', label: t('admin.providers.gemini.tier.aiStudio.paid') }
+  { value: 'aistudio_paid', label: t('admin.providers.gemini.tier.aiStudio.paid') },
 ])
 
 const geminiProviderTypeOptions = computed(() => [
   { value: 'official', label: t('admin.providers.gemini.connectionSource.official') },
-  { value: 'third_party', label: t('admin.providers.gemini.connectionSource.thirdParty') }
+  { value: 'third_party', label: t('admin.providers.gemini.connectionSource.thirdParty') },
 ])
 
 const geminiProviderTypeHint = computed(() =>
   geminiProviderType.value === 'third_party'
     ? t('admin.providers.gemini.connectionSource.thirdPartyHint')
-    : t('admin.providers.gemini.connectionSource.officialHint')
+    : t('admin.providers.gemini.connectionSource.officialHint'),
 )
 
 const isGeminiThirdPartyBaseUrl = (value: string) => {
@@ -1849,9 +2074,7 @@ const qoderFlowGeneration = ref(0)
 const qoderProviderCreateGeneration = ref<number | null>(null)
 let qoderOAuthCompleted = false
 
-const isQoderOAuthProviderCreating = computed(
-  () => qoderProviderCreateGeneration.value !== null
-)
+const isQoderOAuthProviderCreating = computed(() => qoderProviderCreateGeneration.value !== null)
 
 // 当前 OAuth 状态用于模板绑定。
 const currentAuthUrl = computed(() => {
@@ -1893,7 +2116,7 @@ const currentOAuthError = computed(() => {
 })
 
 const currentOpenAIAuthSessions = computed(() =>
-  form.platform === 'openai' ? openaiOAuth.authSessions.value : []
+  form.platform === 'openai' ? openaiOAuth.authSessions.value : [],
 )
 
 // Refs
@@ -1903,7 +2126,9 @@ const oauthFlowRef = ref<OAuthFlowExposed | null>(null)
 // State
 const step = ref(1)
 const submitting = ref(false)
-const providerCategory = ref<'oauth-based' | 'apikey' | 'bedrock' | 'service_account'>('oauth-based') // UI selection for provider category
+const providerCategory = ref<'oauth-based' | 'apikey' | 'bedrock' | 'service_account'>(
+  'oauth-based',
+) // UI selection for provider category
 const addMethod = ref<AddMethod>('oauth') // For oauth-based: 'oauth' or 'setup-token'
 const apiKeyBaseUrl = ref('https://api.anthropic.com')
 const apiKeyValue = ref('')
@@ -1925,10 +2150,10 @@ const apiProtocol = ref<CnApiProtocol>('adaptive')
 const adaptiveBaseUrls = ref<Record<CnNativeApiProtocol, string>>({
   chat_completions: '',
   anthropic: '',
-  responses: ''
+  responses: '',
 })
 const isCNPlatform = computed(
-  () => form.platform === 'kimi' || form.platform === 'zhipu' || form.platform === 'deepseek'
+  () => form.platform === 'kimi' || form.platform === 'zhipu' || form.platform === 'deepseek',
 )
 // 模板不支持联合类型断言，因此在脚本中收窄预设组件的平台类型。
 const cnPresetPlatform = computed<'kimi' | 'zhipu' | 'deepseek'>(() => {
@@ -1938,14 +2163,17 @@ const cnPresetPlatform = computed<'kimi' | 'zhipu' | 'deepseek'>(() => {
   return 'kimi'
 })
 // 当前平台可选的协议档（responses 仅 deepseek / kimi）。
-const cnAdaptiveProtocolOptions = computed<Array<{ value: CnNativeApiProtocol; labelKey: string }>>(() => {
-  const opts: Array<{ value: CnNativeApiProtocol; labelKey: string }> = [
-    { value: 'chat_completions', labelKey: 'chatCompletions' },
-    { value: 'anthropic', labelKey: 'anthropic' }
-  ]
-  if (cnSupportsNativeResponses(form.platform)) opts.push({ value: 'responses', labelKey: 'responses' })
-  return opts
-})
+const cnAdaptiveProtocolOptions = computed<Array<{ value: CnNativeApiProtocol; labelKey: string }>>(
+  () => {
+    const opts: Array<{ value: CnNativeApiProtocol; labelKey: string }> = [
+      { value: 'chat_completions', labelKey: 'chatCompletions' },
+      { value: 'anthropic', labelKey: 'anthropic' },
+    ]
+    if (cnSupportsNativeResponses(form.platform))
+      opts.push({ value: 'responses', labelKey: 'responses' })
+    return opts
+  },
+)
 
 function resetAdaptiveBaseUrls(platform: 'kimi' | 'zhipu' | 'deepseek', mode: CnProviderMode) {
   adaptiveBaseUrls.value = defaultCNAdaptiveBaseUrls(platform, mode)
@@ -1974,7 +2202,10 @@ watch(providerMode, (mode, previousMode) => {
     const previousDefaults = defaultCNAdaptiveBaseUrls(cnPresetPlatform.value, previousMode)
     const nextDefaults = defaultCNAdaptiveBaseUrls(cnPresetPlatform.value, mode)
     for (const item of cnAdaptiveProtocolOptions.value) {
-      if (!adaptiveBaseUrls.value[item.value] || adaptiveBaseUrls.value[item.value] === previousDefaults[item.value]) {
+      if (
+        !adaptiveBaseUrls.value[item.value] ||
+        adaptiveBaseUrls.value[item.value] === previousDefaults[item.value]
+      ) {
         adaptiveBaseUrls.value[item.value] = nextDefaults[item.value]
       }
     }
@@ -1983,12 +2214,13 @@ watch(providerMode, (mode, previousMode) => {
   }
   apiKeyBaseUrl.value = defaultCNBaseUrl(form.platform, mode, apiProtocol.value)
 })
-watch(apiProtocol, protocol => {
+watch(apiProtocol, (protocol) => {
   if (!isCNPlatform.value) return
   if (protocol === 'adaptive') {
     const defaults = defaultCNAdaptiveBaseUrls(cnPresetPlatform.value, providerMode.value)
     for (const item of cnAdaptiveProtocolOptions.value) {
-      if (!adaptiveBaseUrls.value[item.value]) adaptiveBaseUrls.value[item.value] = defaults[item.value]
+      if (!adaptiveBaseUrls.value[item.value])
+        adaptiveBaseUrls.value[item.value] = defaults[item.value]
     }
     apiKeyBaseUrl.value = adaptiveBaseUrls.value.chat_completions
     return
@@ -2006,14 +2238,15 @@ function onCnPresetSelect(preset: { mode: CnProviderMode; protocol: CnApiProtoco
 
 const syncPreviewCredentials = computed(() => {
   if (!apiKeyValue.value) return undefined
-  const baseUrl = isCNPlatform.value && apiProtocol.value === 'adaptive'
-    ? adaptiveBaseUrls.value.chat_completions.trim() || apiKeyBaseUrl.value.trim()
-    : apiKeyBaseUrl.value.trim()
+  const baseUrl =
+    isCNPlatform.value && apiProtocol.value === 'adaptive'
+      ? adaptiveBaseUrls.value.chat_completions.trim() || apiKeyBaseUrl.value.trim()
+      : apiKeyBaseUrl.value.trim()
   return {
     platform: form.platform,
     type: form.type,
     base_url: baseUrl || undefined,
-    api_key: apiKeyValue.value
+    api_key: apiKeyValue.value,
   }
 })
 
@@ -2049,7 +2282,7 @@ const { limits: quotaLimits, setLimit: setQuotaLimit } = bindQuotaLimits({
   monthlyResetDay: editMonthlyResetDay,
   weeklyResetHour: editWeeklyResetHour,
   monthlyResetHour: editMonthlyResetHour,
-  resetTimezone: editResetTimezone
+  resetTimezone: editResetTimezone,
 })
 const modelMappings = ref<ModelMappingRow[]>([])
 const openAICompactModelMappings = ref<ModelMappingRow[]>([])
@@ -2140,9 +2373,14 @@ const {
 } = useQuotaNotifyState()
 
 // Load global feature states once
-adminAPI.settings.getWebSearchEmulationConfig().then(cfg => {
-  webSearchGlobalEnabled.value = cfg?.enabled === true && (cfg?.providers?.length ?? 0) > 0
-}).catch(() => { webSearchGlobalEnabled.value = false })
+adminAPI.settings
+  .getWebSearchEmulationConfig()
+  .then((cfg) => {
+    webSearchGlobalEnabled.value = cfg?.enabled === true && (cfg?.providers?.length ?? 0) > 0
+  })
+  .catch(() => {
+    webSearchGlobalEnabled.value = false
+  })
 
 loadQuotaNotifyGlobal()
 const allowOverages = ref(false) // For antigravity providers: enable AI Credits overages
@@ -2213,11 +2451,11 @@ const tlsFingerprintProfileOptions = computed(() => [
   ...(tlsFingerprintProfiles.value.length > 0
     ? [{ value: -1, label: t('admin.providers.quotaControl.tlsFingerprint.randomProfile') }]
     : []),
-  ...tlsFingerprintProfiles.value.map((profile) => ({ value: profile.id, label: profile.name }))
+  ...tlsFingerprintProfiles.value.map((profile) => ({ value: profile.id, label: profile.name })),
 ])
 const tlsFingerprintRouterOptions = computed(() => [
   { value: null, label: t('admin.providers.quotaControl.tlsFingerprint.noRouter') },
-  ...tlsFingerprintRouters.value.map((router) => ({ value: router.id, label: router.name }))
+  ...tlsFingerprintRouters.value.map((router) => ({ value: router.id, label: router.name })),
 ])
 const sessionIdMaskingEnabled = ref(false)
 const cacheTTLOverrideEnabled = ref(false)
@@ -2230,7 +2468,9 @@ const customBaseUrl = ref('')
 // Gemini tier selection (used as fallback when auto-detection is unavailable/fails)
 type GeminiProviderType = 'official' | 'third_party'
 const geminiProviderType = ref<GeminiProviderType>('official')
-const geminiTierGoogleOne = ref<'google_one_free' | 'google_ai_pro' | 'google_ai_ultra'>('google_one_free')
+const geminiTierGoogleOne = ref<'google_one_free' | 'google_ai_pro' | 'google_ai_ultra'>(
+  'google_one_free',
+)
 const geminiTierGcp = ref<'gcp_standard' | 'gcp_enterprise'>('gcp_standard')
 const geminiTierAIStudio = ref<'aistudio_free' | 'aistudio_paid'>('aistudio_free')
 
@@ -2252,7 +2492,7 @@ const geminiSelectedTier = computed(() => {
 const geminiQuotaDocs = {
   codeAssist: 'https://developers.google.com/gemini-code-assist/resources/quotas',
   aiStudio: 'https://ai.google.dev/pricing',
-  vertex: 'https://cloud.google.com/vertex-ai/generative-ai/docs/quotas'
+  vertex: 'https://cloud.google.com/vertex-ai/generative-ai/docs/quotas',
 }
 
 const geminiHelpLinks = {
@@ -2261,7 +2501,7 @@ const geminiHelpLinks = {
   gcpProject: 'https://console.cloud.google.com/welcome/new',
   geminiWebActivation: 'https://gemini.google.com/gems/create?hl=en-US&pli=1',
   countryCheck: 'https://policies.google.com/terms',
-  countryChange: 'https://policies.google.com/country-association-form'
+  countryChange: 'https://policies.google.com/country-association-form',
 }
 
 const form = reactive({
@@ -2276,11 +2516,13 @@ const form = reactive({
   priority: 1,
   rate_multiplier: 1,
   group_ids: [] as number[],
-  expires_at: null as number | null
+  expires_at: null as number | null,
 })
 // Balance reminders need a query adapter that reports a wallet balance; this
 // re-evaluates when the platform, type, or CN provider mode changes.
-const balanceAlertSupported = computed(() => supportsUpstreamBalanceAlert(form.type, form.platform, providerMode.value))
+const balanceAlertSupported = computed(() =>
+  supportsUpstreamBalanceAlert(form.type, form.platform, providerMode.value),
+)
 
 // Helper to check if current type needs OAuth flow
 const isOAuthFlow = computed(() => {
@@ -2294,7 +2536,9 @@ const isOAuthFlow = computed(() => {
   return providerCategory.value === 'oauth-based'
 })
 
-const isGrokSSOInputMethod = computed(() => form.platform === 'grok' && oauthFlowRef.value?.inputMethod === 'sso_cookie')
+const isGrokSSOInputMethod = computed(
+  () => form.platform === 'grok' && oauthFlowRef.value?.inputMethod === 'sso_cookie',
+)
 
 const isManualInputMethod = computed(() => {
   return oauthFlowRef.value?.inputMethod === 'manual'
@@ -2309,13 +2553,13 @@ const platformRows: Array<Array<{ value: ProviderPlatform; label: string; testid
     { value: 'antigravity', label: 'Antigravity' },
     { value: 'qoder', label: 'Qoder', testid: 'create-provider-platform-qoder' },
     { value: 'grok', label: 'Grok' },
-    { value: 'jev', label: 'Jev', testid: 'create-provider-platform-jev' }
+    { value: 'jev', label: 'Jev', testid: 'create-provider-platform-jev' },
   ],
   [
     { value: 'kimi', label: 'Kimi' },
     { value: 'zhipu', label: 'Zhipu GLM' },
-    { value: 'deepseek', label: 'DeepSeek' }
-  ]
+    { value: 'deepseek', label: 'DeepSeek' },
+  ],
 ]
 function selectPlatform(platform: ProviderPlatform) {
   if (platform === 'kimi' || platform === 'zhipu' || platform === 'deepseek') {
@@ -2326,43 +2570,64 @@ function selectPlatform(platform: ProviderPlatform) {
 }
 
 const qoderSiteOptions = computed(() => [
-  { value: 'global' as QoderSite, label: t('admin.providers.qoder.site.global'), testid: 'create-qoder-site-global' },
-  { value: 'cn' as QoderSite, label: t('admin.providers.qoder.site.cn'), testid: 'create-qoder-site-cn' }
+  {
+    value: 'global' as QoderSite,
+    label: t('admin.providers.qoder.site.global'),
+    testid: 'create-qoder-site-global',
+  },
+  {
+    value: 'cn' as QoderSite,
+    label: t('admin.providers.qoder.site.cn'),
+    testid: 'create-qoder-site-cn',
+  },
 ])
 const addMethodOptions = computed(() => [
   { value: 'oauth' as AddMethod, label: t('admin.providers.types.oauth') },
-  { value: 'setup-token' as AddMethod, label: t('admin.providers.setupTokenLongLived') }
+  { value: 'setup-token' as AddMethod, label: t('admin.providers.setupTokenLongLived') },
 ])
 const bedrockAuthModeOptions = computed(() => [
   { value: 'sigv4' as const, label: t('admin.providers.bedrockAuthModeSigv4') },
-  { value: 'apikey' as const, label: t('admin.providers.bedrockAuthModeApikey') }
+  { value: 'apikey' as const, label: t('admin.providers.bedrockAuthModeApikey') },
 ])
 
-const isBedrockCategory = computed(() => form.platform === 'anthropic' && providerCategory.value === 'bedrock')
-const isServiceAccountCategory = computed(() =>
-  (form.platform === 'gemini' || form.platform === 'anthropic') && providerCategory.value === 'service_account'
+const isBedrockCategory = computed(
+  () => form.platform === 'anthropic' && providerCategory.value === 'bedrock',
 )
-const isAnthropicOAuthCategory = computed(() => form.platform === 'anthropic' && providerCategory.value === 'oauth-based')
-const isOpenAIOAuthCategory = computed(() => form.platform === 'openai' && providerCategory.value === 'oauth-based')
+const isServiceAccountCategory = computed(
+  () =>
+    (form.platform === 'gemini' || form.platform === 'anthropic') &&
+    providerCategory.value === 'service_account',
+)
+const isAnthropicOAuthCategory = computed(
+  () => form.platform === 'anthropic' && providerCategory.value === 'oauth-based',
+)
+const isOpenAIOAuthCategory = computed(
+  () => form.platform === 'openai' && providerCategory.value === 'oauth-based',
+)
 // API Key 提供商使用通用凭据表单。
 const isApiKeyCredentials = computed(() => form.type === 'apikey')
-const showGeminiApiKeyTier = computed(() => form.platform === 'gemini' && geminiProviderType.value === 'official')
-const showCredentialsSection = computed(() =>
-  form.platform === 'antigravity' ||
-  (form.platform === 'qoder' && qoderProviderType.value === 'manual') ||
-  isServiceAccountCategory.value ||
-  isApiKeyCredentials.value ||
-  isBedrockCategory.value
+const showGeminiApiKeyTier = computed(
+  () => form.platform === 'gemini' && geminiProviderType.value === 'official',
 )
-const showModelRestriction = computed(() =>
-  form.platform === 'qoder' ||
-  isApiKeyCredentials.value ||
-  isBedrockCategory.value ||
-  (['openai', 'grok', 'gemini'].includes(form.platform) && isOAuthFlow.value)
+const showCredentialsSection = computed(
+  () =>
+    form.platform === 'antigravity' ||
+    (form.platform === 'qoder' && qoderProviderType.value === 'manual') ||
+    isServiceAccountCategory.value ||
+    isApiKeyCredentials.value ||
+    isBedrockCategory.value,
 )
-const showHeaderOverride = computed(() =>
-  (isApiKeyCredentials.value && isHeaderOverrideCapable(form.platform, 'apikey')) ||
-  (form.platform === 'grok' && isOAuthFlow.value)
+const showModelRestriction = computed(
+  () =>
+    form.platform === 'qoder' ||
+    isApiKeyCredentials.value ||
+    isBedrockCategory.value ||
+    (['openai', 'grok', 'gemini'].includes(form.platform) && isOAuthFlow.value),
+)
+const showHeaderOverride = computed(
+  () =>
+    (isApiKeyCredentials.value && isHeaderOverrideCapable(form.platform, 'apikey')) ||
+    (form.platform === 'grok' && isOAuthFlow.value),
 )
 // TLS 指纹只对模拟官方客户端的链路开放；null 表示当前账号类型不显示。
 const tlsFingerprintTestIdPrefix = computed<string | null>(() => {
@@ -2373,20 +2638,32 @@ const tlsFingerprintTestIdPrefix = computed<string | null>(() => {
 })
 const apiKeyBaseUrlPlaceholder = computed(() => {
   switch (form.platform) {
-    case 'jev': return 'https://api.typesafe.ai'
-    case 'openai': return 'https://api.openai.com'
-    case 'gemini': return geminiProviderType.value === 'third_party' ? 'https://' : 'https://generativelanguage.googleapis.com'
-    case 'grok': return 'https://api.x.ai/v1'
-    default: return 'https://api.anthropic.com'
+    case 'jev':
+      return 'https://api.typesafe.ai'
+    case 'openai':
+      return 'https://api.openai.com'
+    case 'gemini':
+      return geminiProviderType.value === 'third_party'
+        ? 'https://'
+        : 'https://generativelanguage.googleapis.com'
+    case 'grok':
+      return 'https://api.x.ai/v1'
+    default:
+      return 'https://api.anthropic.com'
   }
 })
 const apiKeyPlaceholder = computed(() => {
   switch (form.platform) {
-    case 'jev': return 'api-key-...'
-    case 'openai': return 'sk-proj-...'
-    case 'gemini': return geminiProviderType.value === 'third_party' ? 'api-key-...' : 'AIza...'
-    case 'grok': return 'xai-...'
-    default: return 'sk-ant-...'
+    case 'jev':
+      return 'api-key-...'
+    case 'openai':
+      return 'sk-proj-...'
+    case 'gemini':
+      return geminiProviderType.value === 'third_party' ? 'api-key-...' : 'AIza...'
+    case 'grok':
+      return 'xai-...'
+    default:
+      return 'sk-ant-...'
   }
 })
 
@@ -2394,13 +2671,14 @@ const apiKeyPlaceholder = computed(() => {
 const tabsRef = ref<InstanceType<typeof SettingsTabs> | null>(null)
 const formTabs = computed(() => {
   const hasModels = showModelRestriction.value || form.platform === 'antigravity'
-  const hasQuota = form.type === 'apikey' || form.type === 'bedrock' || isAnthropicOAuthCategory.value
+  const hasQuota =
+    form.type === 'apikey' || form.type === 'bedrock' || isAnthropicOAuthCategory.value
   return [
     { key: 'basic', label: t('admin.providers.tabs.basic') },
     { key: 'models', label: t('admin.providers.tabs.models'), hidden: !hasModels },
     { key: 'scheduling', label: t('admin.providers.tabs.scheduling') },
     { key: 'quota', label: t('admin.providers.tabs.quota'), hidden: !hasQuota },
-    { key: 'request', label: t('admin.providers.tabs.request') }
+    { key: 'request', label: t('admin.providers.tabs.request') },
   ]
 })
 
@@ -2414,13 +2692,15 @@ const expiresAtInput = computed({
   get: () => formatDateTimeLocal(form.expires_at),
   set: (value: string) => {
     form.expires_at = parseDateTimeLocal(value)
-  }
+  },
 })
 
 const canExchangeCode = computed(() => {
   const authCode = oauthFlowRef.value?.authCode || ''
   if (form.platform === 'openai') {
-    return authCode.trim() && openaiOAuth.authSessions.value.length > 0 && !openaiOAuth.loading.value
+    return (
+      authCode.trim() && openaiOAuth.authSessions.value.length > 0 && !openaiOAuth.loading.value
+    )
   }
   if (form.platform === 'gemini') {
     return authCode.trim() && geminiOAuth.sessionId.value && !geminiOAuth.loading.value
@@ -2429,10 +2709,12 @@ const canExchangeCode = computed(() => {
     return authCode.trim() && antigravityOAuth.sessionId.value && !antigravityOAuth.loading.value
   }
   if (form.platform === 'qoder') {
-    return qoderOAuth.sessionId.value &&
+    return (
+      qoderOAuth.sessionId.value &&
       !qoderOAuth.loading.value &&
       !submitting.value &&
       !isQoderOAuthProviderCreating.value
+    )
   }
   if (form.platform === 'grok') {
     return authCode.trim() && grokOAuth.sessionId.value && !grokOAuth.loading.value
@@ -2447,18 +2729,31 @@ watch(
     if (newVal) {
       form.platform = props.initialPlatform || 'anthropic'
       // Load TLS fingerprint profiles
-      adminAPI.tlsFingerprintProfiles.list()
-        .then(profiles => { tlsFingerprintProfiles.value = profiles.map(p => ({ id: p.id, name: p.name })) })
-        .catch(() => { tlsFingerprintProfiles.value = [] })
-      adminAPI.tlsFingerprintRouters.list()
-        .then(routers => { tlsFingerprintRouters.value = routers.map(router => ({ id: router.id, name: router.name })) })
-        .catch(() => { tlsFingerprintRouters.value = [] })
+      adminAPI.tlsFingerprintProfiles
+        .list()
+        .then((profiles) => {
+          tlsFingerprintProfiles.value = profiles.map((p) => ({ id: p.id, name: p.name }))
+        })
+        .catch(() => {
+          tlsFingerprintProfiles.value = []
+        })
+      adminAPI.tlsFingerprintRouters
+        .list()
+        .then((routers) => {
+          tlsFingerprintRouters.value = routers.map((router) => ({
+            id: router.id,
+            name: router.name,
+          }))
+        })
+        .catch(() => {
+          tlsFingerprintRouters.value = []
+        })
       allowedModels.value = []
       modelWhitelistTouched.value = false
       // Antigravity: 默认使用映射模式并填充默认映射
       if (form.platform === 'antigravity') {
         antigravityModelRestrictionMode.value = 'mapping'
-        fetchAntigravityDefaultMappings().then(mappings => {
+        fetchAntigravityDefaultMappings().then((mappings) => {
           antigravityModelMappings.value = [...mappings]
         })
         antigravityWhitelistModels.value = []
@@ -2470,7 +2765,7 @@ watch(
     } else {
       resetForm()
     }
-  }
+  },
 )
 
 // 提供商类型由平台和授权方式确定。
@@ -2494,15 +2789,18 @@ watch(
       form.type = 'bedrock' as ProviderType
       return
     }
-    if ((form.platform === 'gemini' || form.platform === 'anthropic') && category === 'service_account') {
+    if (
+      (form.platform === 'gemini' || form.platform === 'anthropic') &&
+      category === 'service_account'
+    ) {
       form.type = 'service_account' as ProviderType
     } else if (category === 'oauth-based') {
-      form.type = form.platform === 'anthropic' ? method as ProviderType : 'oauth'
+      form.type = form.platform === 'anthropic' ? (method as ProviderType) : 'oauth'
     } else {
       form.type = 'apikey'
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Reset platform-specific settings when platform changes
@@ -2511,7 +2809,7 @@ watch(
   (newPlatform) => {
     // Reset base URL based on platform
     apiKeyBaseUrl.value =
-      (newPlatform === 'openai')
+      newPlatform === 'openai'
         ? 'https://api.openai.com'
         : newPlatform === 'gemini'
           ? geminiProviderType.value === 'third_party'
@@ -2523,13 +2821,14 @@ watch(
     allowedModels.value = []
     modelWhitelistTouched.value = false
     modelMappings.value = []
-    modelRestrictionMode.value = (newPlatform === 'qoder' || newPlatform === 'grok') ? 'mapping' : 'whitelist'
+    modelRestrictionMode.value =
+      newPlatform === 'qoder' || newPlatform === 'grok' ? 'mapping' : 'whitelist'
     qoderModelRestrictionTouched.value = false
     qoderModelWhitelistTouched.value = false
     // Antigravity: 默认使用映射模式并填充默认映射
     if (newPlatform === 'antigravity') {
       antigravityModelRestrictionMode.value = 'mapping'
-      fetchAntigravityDefaultMappings().then(mappings => {
+      fetchAntigravityDefaultMappings().then((mappings) => {
         antigravityModelMappings.value = [...mappings]
       })
       antigravityWhitelistModels.value = []
@@ -2560,7 +2859,11 @@ watch(
       form.concurrency = 1
       form.load_factor = null
     }
-    if (newPlatform !== 'gemini' && newPlatform !== 'anthropic' && providerCategory.value === 'service_account') {
+    if (
+      newPlatform !== 'gemini' &&
+      newPlatform !== 'anthropic' &&
+      providerCategory.value === 'service_account'
+    ) {
       providerCategory.value = 'oauth-based'
     }
     if (newPlatform !== 'anthropic' && providerCategory.value === 'bedrock') {
@@ -2616,7 +2919,7 @@ watch(
     antigravityOAuth.resetState()
     qoderOAuth.resetState()
     grokOAuth.resetState()
-  }
+  },
 )
 
 watch(geminiProviderType, (providerType) => {
@@ -2637,21 +2940,18 @@ watch(qoderSite, (newSite, oldSite) => {
 })
 
 // Gemini AI Studio OAuth availability (requires operator-configured OAuth client)
-watch(
-  [providerCategory, () => form.platform],
-  ([category, platform]) => {
-    if (platform === 'openai' && category !== 'oauth-based') {
-      codexCLIOnlyAllowClaudeCodeEnabled.value = false
-      openAIOAuthClientPolicy.value = 'any'
-      tlsFingerprintRouterId.value = null
-    }
-    if (platform !== 'anthropic' || category !== 'apikey') {
-      anthropicPassthroughEnabled.value = false
-      anthropicAPIKeyAuthScheme.value = 'x_api_key'
-      webSearchEmulationMode.value = 'default'
-    }
+watch([providerCategory, () => form.platform], ([category, platform]) => {
+  if (platform === 'openai' && category !== 'oauth-based') {
+    codexCLIOnlyAllowClaudeCodeEnabled.value = false
+    openAIOAuthClientPolicy.value = 'any'
+    tlsFingerprintRouterId.value = null
   }
-)
+  if (platform !== 'anthropic' || category !== 'apikey') {
+    anthropicPassthroughEnabled.value = false
+    anthropicAPIKeyAuthScheme.value = 'x_api_key'
+    webSearchEmulationMode.value = 'default'
+  }
+})
 
 watch(
   [() => props.show, () => form.platform, providerCategory],
@@ -2666,7 +2966,7 @@ watch(
       geminiOAuthType.value = 'code_assist'
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const handleSelectGeminiOAuthType = (oauthType: 'code_assist' | 'google_one' | 'ai_studio') => {
@@ -2677,21 +2977,21 @@ const handleSelectGeminiOAuthType = (oauthType: 'code_assist' | 'google_one' | '
   geminiOAuthType.value = oauthType
 }
 
-watch(
-  [antigravityModelRestrictionMode, () => form.platform],
-  ([, platform]) => {
-    if (platform !== 'antigravity') return
-    // Antigravity 默认不做限制：白名单留空表示允许所有（包含未来新增模型）。
-    // 如果需要快速填充常用模型，可在组件内点“填充相关模型”。
-  }
-)
-
-watch(() => form.type, () => {
-  if (form.platform === 'openai') {
-    allowedModels.value = []
-    modelWhitelistTouched.value = false
-  }
+watch([antigravityModelRestrictionMode, () => form.platform], ([, platform]) => {
+  if (platform !== 'antigravity') return
+  // Antigravity 默认不做限制：白名单留空表示允许所有（包含未来新增模型）。
+  // 如果需要快速填充常用模型，可在组件内点“填充相关模型”。
 })
+
+watch(
+  () => form.type,
+  () => {
+    if (form.platform === 'openai') {
+      allowedModels.value = []
+      modelWhitelistTouched.value = false
+    }
+  },
+)
 
 // 进入 OpenAI OAuth 表单时读取当前预设。管理员已编辑的账号名单优先。
 watch(
@@ -2701,7 +3001,9 @@ watch(
     openAIOAuthWhitelistLoadFailed.value = false
     if (!active) return
     let current = true
-    onCleanup(() => { current = false })
+    onCleanup(() => {
+      current = false
+    })
     try {
       const settings = await adminAPI.settings.getOpenAIOAuthModelWhitelist()
       if (!current) return
@@ -2711,7 +3013,7 @@ watch(
       if (current) openAIOAuthWhitelistLoadFailed.value = true
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Model mapping helpers
@@ -2753,7 +3055,7 @@ const applyQoderModelRestriction = (credentials: Record<string, unknown>) => {
   }
   const persisted = buildPersistedModelRestriction(
     qoderModelWhitelistTouched.value ? allowedModels.value : [],
-    modelMappings.value
+    modelMappings.value,
   )
   if (persisted.modelMapping) {
     credentials.model_mapping = persisted.modelMapping
@@ -2788,7 +3090,7 @@ const buildTempUnschedRules = (rules: TempUnschedRuleForm[]) => {
       error_code: Math.trunc(errorCode),
       keywords,
       duration_minutes: Math.trunc(duration),
-      description: rule.description.trim()
+      description: rule.description.trim(),
     })
   }
 
@@ -2823,13 +3125,23 @@ const splitTempUnschedKeywords = (value: string) => {
 // 普通提交、批量授权与导入入口共用此边界，不能遗漏原生集合。
 async function createProtocolProvider(payload: CreateProviderRequest) {
   if (payload.platform === 'antigravity') {
-    payload.credentials = { ...payload.credentials, model_whitelist: [...antigravityWhitelistModels.value] }
+    payload.credentials = {
+      ...payload.credentials,
+      model_whitelist: [...antigravityWhitelistModels.value],
+    }
   } else if (payload.platform === 'gemini') {
     applyPersistedModelRestriction(payload.credentials)
   }
   await loadProtocolCatalog()
-  const options = nativeProtocolOptions(payload.platform, payload.type, String(payload.credentials?.auth_mode ?? ''))
-  payload.credentials = { ...payload.credentials, upstream_protocols: (upstreamProtocols.value ?? options).filter(id => options.includes(id)) }
+  const options = nativeProtocolOptions(
+    payload.platform,
+    payload.type,
+    String(payload.credentials?.auth_mode ?? ''),
+  )
+  payload.credentials = {
+    ...payload.credentials,
+    upstream_protocols: (upstreamProtocols.value ?? options).filter((id) => options.includes(id)),
+  }
   delete payload.credentials.api_protocol
   delete payload.credentials.openai_workload_capabilities
   if (payload.extra) delete payload.extra.openai_text_route_mode
@@ -2840,7 +3152,7 @@ type ProviderCreateGuard = () => boolean
 
 const submitCreateProvider = async (
   payload: CreateProviderRequest,
-  isCurrent: ProviderCreateGuard = () => true
+  isCurrent: ProviderCreateGuard = () => true,
 ): Promise<boolean> => {
   submitting.value = true
   try {
@@ -2852,7 +3164,11 @@ const submitCreateProvider = async (
     return true
   } catch (error: any) {
     if (!isCurrent()) return false
-    appStore.showError(error.response?.data?.message || error.response?.data?.detail || t('admin.providers.failedToCreate'))
+    appStore.showError(
+      error.response?.data?.message ||
+        error.response?.data?.detail ||
+        t('admin.providers.failedToCreate'),
+    )
     return false
   } finally {
     // 旧流程结束时不能解除新流程的提交锁。
@@ -2923,7 +3239,7 @@ const resetForm = () => {
   antigravityModelRestrictionMode.value = 'mapping'
   antigravityWhitelistModels.value = []
   antigravityProjectId.value = ''
-  fetchAntigravityDefaultMappings().then(mappings => {
+  fetchAntigravityDefaultMappings().then((mappings) => {
     antigravityModelMappings.value = [...mappings]
   })
   poolModeEnabled.value = false
@@ -3053,7 +3369,10 @@ const buildOpenAIExtra = (base?: Record<string, unknown>): Record<string, unknow
     } else {
       delete extra.codex_cli_only
     }
-    if (openAIOAuthClientPolicy.value === 'codex_only' && codexCLIOnlyAllowClaudeCodeEnabled.value) {
+    if (
+      openAIOAuthClientPolicy.value === 'codex_only' &&
+      codexCLIOnlyAllowClaudeCodeEnabled.value
+    ) {
       extra.codex_cli_only_allowed_clients = ['claude_code']
     } else {
       delete extra.codex_cli_only_allowed_clients
@@ -3098,7 +3417,11 @@ const buildOpenAIExtra = (base?: Record<string, unknown>): Record<string, unknow
     } else {
       delete extra.tls_fingerprint_profile_id
     }
-    if (form.platform === 'openai' && providerCategory.value === 'oauth-based' && tlsFingerprintRouterId.value) {
+    if (
+      form.platform === 'openai' &&
+      providerCategory.value === 'oauth-based' &&
+      tlsFingerprintRouterId.value
+    ) {
       extra.tls_fingerprint_router_id = tlsFingerprintRouterId.value
     } else {
       delete extra.tls_fingerprint_router_id
@@ -3143,7 +3466,9 @@ const buildQoderExtra = (): Record<string, unknown> | undefined => {
   return Object.keys(extra).length > 0 ? extra : undefined
 }
 
-const buildAnthropicExtra = (base?: Record<string, unknown>): Record<string, unknown> | undefined => {
+const buildAnthropicExtra = (
+  base?: Record<string, unknown>,
+): Record<string, unknown> | undefined => {
   if (form.platform !== 'anthropic' || providerCategory.value !== 'apikey') {
     return base
   }
@@ -3168,11 +3493,13 @@ const buildAnthropicExtra = (base?: Record<string, unknown>): Record<string, unk
   return Object.keys(extra).length > 0 ? extra : undefined
 }
 
-const doCreateProvider = async (payload: CreateProviderRequest, isCurrent: ProviderCreateGuard = () => true): Promise<boolean> => {
+const doCreateProvider = async (
+  payload: CreateProviderRequest,
+  isCurrent: ProviderCreateGuard = () => true,
+): Promise<boolean> => {
   if (!isCurrent()) return false
   return submitCreateProvider(payload, isCurrent)
 }
-
 
 const applyVertexServiceAccountJson = (value: string) => {
   const raw = value.trim()
@@ -3200,7 +3527,8 @@ const applyVertexServiceAccountJson = (value: string) => {
   }
 }
 
-const parseVertexServiceAccountJson = () => applyVertexServiceAccountJson(vertexServiceAccountJson.value)
+const parseVertexServiceAccountJson = () =>
+  applyVertexServiceAccountJson(vertexServiceAccountJson.value)
 
 const handleVertexServiceAccountFile = async (event: Event) => {
   const input = event.target as HTMLInputElement
@@ -3285,7 +3613,9 @@ const handleSubmit = async () => {
     if (poolModeEnabled.value) {
       credentials.pool_mode = true
       credentials.pool_mode_retry_count = normalizePoolModeRetryCount(poolModeRetryCount.value)
-      const parsedRetryStatusCodes = parsePoolModeRetryStatusCodes(poolModeRetryStatusCodesInput.value)
+      const parsedRetryStatusCodes = parsePoolModeRetryStatusCodes(
+        poolModeRetryStatusCodesInput.value,
+      )
       if (parsedRetryStatusCodes.length > 0) {
         credentials.pool_mode_retry_status_codes = parsedRetryStatusCodes
       }
@@ -3304,7 +3634,7 @@ const handleSubmit = async () => {
     }
     const credentials: Record<string, unknown> = {
       site: qoderSite.value,
-      refresh_mode: 'cosy'
+      refresh_mode: 'cosy',
     }
     if (qoderPAT.value.trim()) {
       credentials.pat = qoderPAT.value.trim()
@@ -3338,7 +3668,10 @@ const handleSubmit = async () => {
     return
   }
 
-  if ((form.platform === 'gemini' || form.platform === 'anthropic') && providerCategory.value === 'service_account') {
+  if (
+    (form.platform === 'gemini' || form.platform === 'anthropic') &&
+    providerCategory.value === 'service_account'
+  ) {
     if (!form.name.trim()) {
       failAt(t('admin.providers.pleaseEnterProviderName'), 'name')
       return
@@ -3355,7 +3688,7 @@ const handleSubmit = async () => {
       project_id: vertexProjectId.value.trim(),
       client_email: vertexClientEmail.value.trim(),
       location: vertexLocation.value.trim(),
-      tier_id: 'vertex'
+      tier_id: 'vertex',
     }
     await createProviderAndFinish(form.platform, 'service_account' as ProviderType, credentials)
     return
@@ -3382,17 +3715,17 @@ const handleSubmit = async () => {
     form.platform === 'jev'
       ? 'https://api.typesafe.ai'
       : form.platform === 'openai'
-      ? 'https://api.openai.com'
-      : form.platform === 'gemini'
-        ? 'https://generativelanguage.googleapis.com'
-        : form.platform === 'grok'
-          ? 'https://api.x.ai/v1'
-          : 'https://api.anthropic.com'
+        ? 'https://api.openai.com'
+        : form.platform === 'gemini'
+          ? 'https://generativelanguage.googleapis.com'
+          : form.platform === 'grok'
+            ? 'https://api.x.ai/v1'
+            : 'https://api.anthropic.com'
 
   // Build credentials with optional model mapping
   const credentials: Record<string, unknown> = {
     base_url: enteredBaseUrl || defaultBaseUrl,
-    api_key: apiKeyValue.value.trim()
+    api_key: apiKeyValue.value.trim(),
   }
   // New API 钱包是用户级余额，访问令牌写入 Credentials。
   if (upstreamUsageAdapter.value === 'new_api') {
@@ -3420,13 +3753,16 @@ const handleSubmit = async () => {
       const defaults = defaultCNAdaptiveBaseUrls(form.platform, providerMode.value)
       const protocolBaseUrls: Record<string, string> = {}
       for (const item of cnAdaptiveProtocolOptions.value) {
-        protocolBaseUrls[item.value] = (adaptiveBaseUrls.value[item.value] || defaults[item.value]).trim()
+        protocolBaseUrls[item.value] = (
+          adaptiveBaseUrls.value[item.value] || defaults[item.value]
+        ).trim()
       }
       credentials.api_base_urls = protocolBaseUrls
       credentials.base_url = protocolBaseUrls.chat_completions
     }
     const resolvedCNBase = (
-      apiKeyBaseUrl.value.trim() || defaultCNBaseUrl(form.platform, providerMode.value, apiProtocol.value)
+      apiKeyBaseUrl.value.trim() ||
+      defaultCNBaseUrl(form.platform, providerMode.value, apiProtocol.value)
     ).trim()
     if (apiProtocol.value !== 'adaptive' && resolvedCNBase) {
       credentials.base_url = resolvedCNBase
@@ -3454,7 +3790,9 @@ const handleSubmit = async () => {
   if (poolModeEnabled.value) {
     credentials.pool_mode = true
     credentials.pool_mode_retry_count = normalizePoolModeRetryCount(poolModeRetryCount.value)
-    const parsedRetryStatusCodes = parsePoolModeRetryStatusCodes(poolModeRetryStatusCodesInput.value)
+    const parsedRetryStatusCodes = parsePoolModeRetryStatusCodes(
+      poolModeRetryStatusCodesInput.value,
+    )
     if (parsedRetryStatusCodes.length > 0) {
       credentials.pool_mode_retry_status_codes = parsedRetryStatusCodes
     }
@@ -3475,7 +3813,12 @@ const handleSubmit = async () => {
         return
       }
     }
-    applyHeaderOverride(credentials, headerOverrideEnabled.value, headerOverrideRows.value, 'create')
+    applyHeaderOverride(
+      credentials,
+      headerOverrideEnabled.value,
+      headerOverrideRows.value,
+      'create',
+    )
   }
 
   applyInterceptWarmup(credentials, interceptWarmupRequests.value, 'create')
@@ -3541,7 +3884,7 @@ interface QoderFlowContext {
 
 const captureQoderFlowContext = (): QoderFlowContext => ({
   generation: qoderFlowGeneration.value,
-  site: qoderSite.value
+  site: qoderSite.value,
 })
 
 const isCurrentQoderFlow = (context: QoderFlowContext) =>
@@ -3552,14 +3895,15 @@ const isCurrentQoderFlow = (context: QoderFlowContext) =>
 
 const createQoderOAuthProvider = async (
   tokenInfo: QoderTokenInfo | undefined,
-  context: QoderFlowContext
+  context: QoderFlowContext,
 ): Promise<boolean> => {
   if (
     !tokenInfo ||
     !isCurrentQoderFlow(context) ||
     qoderProviderCreateGeneration.value !== null ||
     qoderOAuthCompleted
-  ) return false
+  )
+    return false
 
   qoderProviderCreateGeneration.value = context.generation
   try {
@@ -3572,7 +3916,7 @@ const createQoderOAuthProvider = async (
       'cosy',
       credentials,
       buildQoderExtra(),
-      () => isCurrentQoderFlow(context)
+      () => isCurrentQoderFlow(context),
     )
     if (created && isCurrentQoderFlow(context)) {
       qoderOAuthCompleted = true
@@ -3588,7 +3932,12 @@ const createQoderOAuthProvider = async (
 }
 
 const pollQoderAuthorizationOnce = async () => {
-  if (qoderPollInFlight || qoderOAuthCompleted || !qoderOAuth.sessionId.value || !qoderOAuth.state.value)
+  if (
+    qoderPollInFlight ||
+    qoderOAuthCompleted ||
+    !qoderOAuth.sessionId.value ||
+    !qoderOAuth.state.value
+  )
     return
   const generation = qoderPollGeneration
   const flowContext = captureQoderFlowContext()
@@ -3600,7 +3949,7 @@ const pollQoderAuthorizationOnce = async () => {
   try {
     const result = await qoderOAuth.pollAuthorization({
       sessionId,
-      state
+      state,
     })
     if (generation !== qoderPollGeneration || !isCurrentQoderFlow(flowContext)) return
     if (!result && qoderOAuth.error.value) {
@@ -3638,7 +3987,7 @@ const handleGenerateUrl = async () => {
       form.proxy_id,
       oauthFlowRef.value?.projectId,
       geminiOAuthType.value,
-      geminiSelectedTier.value
+      geminiSelectedTier.value,
     )
   } else if (form.platform === 'antigravity') {
     await antigravityOAuth.generateAuthUrl(form.proxy_id)
@@ -3652,7 +4001,7 @@ const handleGenerateUrl = async () => {
     const authPopup = window.open('about:blank', 'qoderAuthPopup', getQoderPopupFeatures())
     const popupLease: QoderAuthPopupLease = {
       generation: ++qoderAuthPopupGeneration,
-      popup: authPopup
+      popup: authPopup,
     }
     qoderAuthPopupLease = popupLease
     const ok = await qoderOAuth.generateAuthUrl(form.proxy_id, flowContext.site)
@@ -3711,7 +4060,7 @@ const createProviderAndFinish = async (
   type: ProviderType,
   credentials: Record<string, unknown>,
   extra?: Record<string, unknown>,
-  isCurrent: ProviderCreateGuard = () => true
+  isCurrent: ProviderCreateGuard = () => true,
 ): Promise<boolean> => {
   if (!applyTempUnschedConfig(credentials)) {
     return false
@@ -3759,7 +4108,7 @@ const createProviderAndFinish = async (
     if (type === 'apikey') {
       const upstreamConfig: Record<string, unknown> = {
         enabled: upstreamUsageEnabled.value,
-        adapter: upstreamUsageAdapter.value
+        adapter: upstreamUsageAdapter.value,
       }
       if (upstreamUsageBaseUrl.value.trim()) {
         upstreamConfig.base_url = upstreamUsageBaseUrl.value.trim()
@@ -3790,22 +4139,25 @@ const createProviderAndFinish = async (
     applyPersistedModelRestriction(credentials)
   }
   if (!isCurrent()) return false
-  return doCreateProvider({
-    name: form.name,
-    notes: form.notes,
-    platform,
-    type,
-    credentials,
-    extra: finalExtra,
-    proxy_id: form.proxy_id,
-    concurrency: form.concurrency,
-    load_factor: form.load_factor ?? undefined,
-    priority: form.priority,
-    rate_multiplier: form.rate_multiplier,
-    group_ids: form.group_ids,
-    expires_at: form.expires_at,
-    auto_pause_on_expired: autoPauseOnExpired.value
-  }, isCurrent)
+  return doCreateProvider(
+    {
+      name: form.name,
+      notes: form.notes,
+      platform,
+      type,
+      credentials,
+      extra: finalExtra,
+      proxy_id: form.proxy_id,
+      concurrency: form.concurrency,
+      load_factor: form.load_factor ?? undefined,
+      priority: form.priority,
+      rate_multiplier: form.rate_multiplier,
+      group_ids: form.group_ids,
+      expires_at: form.expires_at,
+      auto_pause_on_expired: autoPauseOnExpired.value,
+    },
+    isCurrent,
+  )
 }
 
 interface OpenAIAuthCodeEntry {
@@ -3844,7 +4196,7 @@ const parseOpenAIAuthCodeEntries = (input: string): OpenAIAuthCodeEntry[] => {
       return {
         lineNumber: index + 1,
         code: code || plainCode,
-        state
+        state,
       }
     })
     .filter((entry) => entry.code || entry.state)
@@ -3857,22 +4209,26 @@ const getOpenAIAuthSessions = (): OpenAIOAuthSession[] => {
   if (!openaiOAuth.sessionId.value) {
     return []
   }
-  return [{
-    authUrl: openaiOAuth.authUrl.value,
-    sessionId: openaiOAuth.sessionId.value,
-    state: openaiOAuth.oauthState.value
-  }]
+  return [
+    {
+      authUrl: openaiOAuth.authUrl.value,
+      sessionId: openaiOAuth.sessionId.value,
+      state: openaiOAuth.oauthState.value,
+    },
+  ]
 }
 
 const findOpenAIAuthSession = (
   entry: OpenAIAuthCodeEntry,
   sessions: OpenAIOAuthSession[],
-  usedSessionIds: Set<string>
+  usedSessionIds: Set<string>,
 ) => {
   if (entry.state) {
-    return sessions.find((session) =>
-      session.state === entry.state && !usedSessionIds.has(session.sessionId)
-    ) || null
+    return (
+      sessions.find(
+        (session) => session.state === entry.state && !usedSessionIds.has(session.sessionId),
+      ) || null
+    )
   }
   return sessions.find((session) => !usedSessionIds.has(session.sessionId)) || null
 }
@@ -3893,7 +4249,7 @@ const ensureOpenAITempUnschedConfigReady = () => {
 const buildOpenAIOAuthProviderRequest = (
   tokenInfo: OpenAITokenInfo,
   providerName: string,
-  clientId?: string
+  clientId?: string,
 ): CreateProviderRequest | null => {
   const credentials = openaiOAuth.buildCredentials(tokenInfo)
   if (clientId) {
@@ -3927,14 +4283,14 @@ const buildOpenAIOAuthProviderRequest = (
     rate_multiplier: form.rate_multiplier,
     group_ids: form.group_ids,
     expires_at: form.expires_at,
-    auto_pause_on_expired: autoPauseOnExpired.value
+    auto_pause_on_expired: autoPauseOnExpired.value,
   }
 }
 
 const createOpenAIOAuthProviderFromToken = async (
   tokenInfo: OpenAITokenInfo,
   providerName: string,
-  clientId?: string
+  clientId?: string,
 ) => {
   const payload = buildOpenAIOAuthProviderRequest(tokenInfo, providerName, clientId)
   if (!payload) {
@@ -3944,11 +4300,7 @@ const createOpenAIOAuthProviderFromToken = async (
   return true
 }
 
-const buildOpenAIOAuthProviderName = (
-  tokenInfo: OpenAITokenInfo,
-  index: number,
-  total: number
-) => {
+const buildOpenAIOAuthProviderName = (tokenInfo: OpenAITokenInfo, index: number, total: number) => {
   const baseName = form.name || tokenInfo.email || 'OpenAI OAuth Provider'
   return total > 1 ? `${baseName} #${index + 1}` : baseName
 }
@@ -3994,7 +4346,10 @@ const handleGrokValidateRT = async (refreshTokenInput: string) => {
         const credentials = grokOAuth.buildCredentials(tokenInfo)
         applyGrokOAuthUpstreamConfig(credentials)
         const extra = grokOAuth.buildExtraInfo(tokenInfo)
-        const providerName = refreshTokens.length > 1 ? `${form.name || tokenInfo.email || 'Grok OAuth Provider'} #${i + 1}` : (form.name || tokenInfo.email || 'Grok OAuth Provider')
+        const providerName =
+          refreshTokens.length > 1
+            ? `${form.name || tokenInfo.email || 'Grok OAuth Provider'} #${i + 1}`
+            : form.name || tokenInfo.email || 'Grok OAuth Provider'
 
         applyPersistedModelRestriction(credentials)
         if (!applyTempUnschedConfig(credentials)) {
@@ -4017,7 +4372,7 @@ const handleGrokValidateRT = async (refreshTokenInput: string) => {
           rate_multiplier: form.rate_multiplier,
           group_ids: form.group_ids,
           expires_at: form.expires_at,
-          auto_pause_on_expired: autoPauseOnExpired.value
+          auto_pause_on_expired: autoPauseOnExpired.value,
         })
         successCount++
       } catch (error: any) {
@@ -4031,12 +4386,17 @@ const handleGrokValidateRT = async (refreshTokenInput: string) => {
       appStore.showSuccess(
         refreshTokens.length > 1
           ? t('admin.providers.oauth.batchSuccess', { count: successCount })
-          : t('admin.providers.providerCreated')
+          : t('admin.providers.providerCreated'),
       )
       emit('created')
       handleClose()
     } else if (successCount > 0) {
-      appStore.showWarning(t('admin.providers.oauth.batchPartialSuccess', { success: successCount, failed: failedCount }))
+      appStore.showWarning(
+        t('admin.providers.oauth.batchPartialSuccess', {
+          success: successCount,
+          failed: failedCount,
+        }),
+      )
       grokOAuth.error.value = errors.join('\n')
       emit('created')
     } else {
@@ -4081,7 +4441,7 @@ const handleGrokImportSSO = async (ssoInput: string) => {
       priority: form.priority,
       rate_multiplier: form.rate_multiplier,
       expires_at: form.expires_at,
-      auto_pause_on_expired: autoPauseOnExpired.value
+      auto_pause_on_expired: autoPauseOnExpired.value,
     })
 
     const successCount = result.created?.length || 0
@@ -4090,27 +4450,34 @@ const handleGrokImportSSO = async (ssoInput: string) => {
       appStore.showSuccess(
         ssoTokens.length > 1
           ? t('admin.providers.oauth.batchSuccess', { count: successCount })
-          : t('admin.providers.providerCreated')
+          : t('admin.providers.providerCreated'),
       )
       emit('created')
       handleClose()
     } else if (successCount > 0 && failedCount > 0) {
       // 与 OpenAI/Grok RT 一致：保留输入、显示失败项并刷新列表。
       appStore.showWarning(
-        t('admin.providers.oauth.batchPartialSuccess', { success: successCount, failed: failedCount })
+        t('admin.providers.oauth.batchPartialSuccess', {
+          success: successCount,
+          failed: failedCount,
+        }),
       )
       grokOAuth.error.value = (result.failed || [])
         .map((item) => `#${item.index}: ${item.error || 'Unknown error'}`)
         .join('\n')
       emit('created')
     } else {
-      grokOAuth.error.value = (result.failed || [])
-        .map((item) => `#${item.index}: ${item.error || 'Unknown error'}`)
-        .join('\n') || t('admin.providers.oauth.grok.failedToConvertSSO')
+      grokOAuth.error.value =
+        (result.failed || [])
+          .map((item) => `#${item.index}: ${item.error || 'Unknown error'}`)
+          .join('\n') || t('admin.providers.oauth.grok.failedToConvertSSO')
       appStore.showError(t('admin.providers.oauth.batchFailed'))
     }
   } catch (error: any) {
-    grokOAuth.error.value = error.response?.data?.detail || error.message || t('admin.providers.oauth.grok.failedToConvertSSO')
+    grokOAuth.error.value =
+      error.response?.data?.detail ||
+      error.message ||
+      t('admin.providers.oauth.grok.failedToConvertSSO')
     appStore.showError(grokOAuth.error.value)
   } finally {
     grokOAuth.loading.value = false
@@ -4152,7 +4519,9 @@ const handleOpenAIExchange = async (authCodeInput: string) => {
       const session = findOpenAIAuthSession(entry, sessions, usedSessionIds)
       if (!entry.code) {
         failedCount++
-        errors.push(`#${entry.lineNumber}: ${t('admin.providers.oauth.openai.pleaseEnterAuthCode')}`)
+        errors.push(
+          `#${entry.lineNumber}: ${t('admin.providers.oauth.openai.pleaseEnterAuthCode')}`,
+        )
         continue
       }
       if (!session) {
@@ -4175,12 +4544,14 @@ const handleOpenAIExchange = async (authCodeInput: string) => {
           session.sessionId,
           stateToUse,
           form.proxy_id,
-          selectedOpenAITokenTLSRouterId()
+          selectedOpenAITokenTLSRouterId(),
         )
         oauthClient.loading.value = true
         if (!tokenInfo) {
           failedCount++
-          errors.push(`#${entry.lineNumber}: ${oauthClient.error.value || t('admin.providers.oauth.openai.failedToExchangeCode')}`)
+          errors.push(
+            `#${entry.lineNumber}: ${oauthClient.error.value || t('admin.providers.oauth.openai.failedToExchangeCode')}`,
+          )
           oauthClient.error.value = ''
           continue
         }
@@ -4190,7 +4561,9 @@ const handleOpenAIExchange = async (authCodeInput: string) => {
         const created = await createOpenAIOAuthProviderFromToken(tokenInfo, providerName)
         if (!created) {
           failedCount++
-          errors.push(`#${entry.lineNumber}: ${oauthClient.error.value || t('admin.providers.failedToCreate')}`)
+          errors.push(
+            `#${entry.lineNumber}: ${oauthClient.error.value || t('admin.providers.failedToCreate')}`,
+          )
           oauthClient.error.value = ''
           continue
         }
@@ -4198,7 +4571,8 @@ const handleOpenAIExchange = async (authCodeInput: string) => {
         successCount++
       } catch (error: any) {
         failedCount++
-        const errMsg = error.response?.data?.detail || error.message || t('admin.providers.oauth.authFailed')
+        const errMsg =
+          error.response?.data?.detail || error.message || t('admin.providers.oauth.authFailed')
         errors.push(`#${entry.lineNumber}: ${errMsg}`)
       }
     }
@@ -4207,13 +4581,16 @@ const handleOpenAIExchange = async (authCodeInput: string) => {
       appStore.showSuccess(
         entries.length > 1
           ? t('admin.providers.oauth.batchSuccess', { count: successCount })
-          : t('admin.providers.providerCreated')
+          : t('admin.providers.providerCreated'),
       )
       emit('created')
       handleClose()
     } else if (successCount > 0 && failedCount > 0) {
       appStore.showWarning(
-        t('admin.providers.oauth.batchPartialSuccess', { success: successCount, failed: failedCount })
+        t('admin.providers.oauth.batchPartialSuccess', {
+          success: successCount,
+          failed: failedCount,
+        }),
       )
       oauthClient.error.value = errors.join('\n')
       emit('created')
@@ -4261,14 +4638,19 @@ const isAgentIdentityImportContent = (content: string) => {
     const record = value as Record<string, unknown>
     const authMode = record.auth_mode ?? record.authMode
     const agentIdentity = record.agent_identity ?? record.agentIdentity
-    return (typeof authMode === 'string' && authMode.toLowerCase() === 'agentidentity')
-      || (!!agentIdentity && typeof agentIdentity === 'object')
+    return (
+      (typeof authMode === 'string' && authMode.toLowerCase() === 'agentidentity') ||
+      (!!agentIdentity && typeof agentIdentity === 'object')
+    )
   }
 
   try {
     return isAgentIdentityValue(JSON.parse(content))
   } catch {
-    const lines = content.split('\n').map((line) => line.trim()).filter(Boolean)
+    const lines = content
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
     if (lines.length === 0) return false
     try {
       return lines.every((line) => isAgentIdentityValue(JSON.parse(line)))
@@ -4285,7 +4667,10 @@ const handleOpenAIImportCodexSession = async (content: string) => {
     oauthClient.error.value = t('admin.providers.oauth.openai.codexSessionEmpty')
     return
   }
-  if (oauthFlowRef.value?.inputMethod === 'agent_identity' && !isAgentIdentityImportContent(trimmed)) {
+  if (
+    oauthFlowRef.value?.inputMethod === 'agent_identity' &&
+    !isAgentIdentityImportContent(trimmed)
+  ) {
     oauthClient.error.value = t('admin.providers.oauth.openai.agentIdentityInvalid')
     return
   }
@@ -4313,9 +4698,16 @@ const handleOpenAIImportCodexSession = async (content: string) => {
       group_ids: form.group_ids,
       expires_at: form.expires_at,
       auto_pause_on_expired: autoPauseOnExpired.value,
-      credential_extras: { ...credentialExtras, upstream_protocols: (upstreamProtocols.value ?? nativeProtocolOptions('openai', 'oauth', 'personalAccessToken')).filter(id => nativeProtocolOptions('openai', 'oauth', 'personalAccessToken').includes(id)) },
+      credential_extras: {
+        ...credentialExtras,
+        upstream_protocols: (
+          upstreamProtocols.value ?? nativeProtocolOptions('openai', 'oauth', 'personalAccessToken')
+        ).filter((id) =>
+          nativeProtocolOptions('openai', 'oauth', 'personalAccessToken').includes(id),
+        ),
+      },
       extra: withUpstreamRequestIdHeader(extra),
-      update_existing: true
+      update_existing: true,
     })
 
     const successCount = result.created + result.updated
@@ -4323,7 +4715,7 @@ const handleOpenAIImportCodexSession = async (content: string) => {
       created: result.created,
       updated: result.updated,
       skipped: result.skipped,
-      failed: result.failed
+      failed: result.failed,
     }
 
     if (successCount > 0 && result.failed === 0) {
@@ -4392,7 +4784,7 @@ const handleOpenAIImportCodexPAT = async (accessToken: string) => {
       expires_at: form.expires_at,
       auto_pause_on_expired: autoPauseOnExpired.value,
       credential_extras: Object.keys(credentialExtras).length > 0 ? credentialExtras : undefined,
-      extra: withUpstreamRequestIdHeader(extra)
+      extra: withUpstreamRequestIdHeader(extra),
     })
     appStore.showSuccess(t('admin.providers.providerCreated'))
     emit('created')
@@ -4441,7 +4833,7 @@ const handleOpenAIBatchRT = async (refreshTokenInput: string, clientId?: string)
           refreshTokens[i],
           form.proxy_id,
           clientId,
-          selectedOpenAITokenTLSRouterId()
+          selectedOpenAITokenTLSRouterId(),
         )
         oauthClient.loading.value = true
         if (!tokenInfo) {
@@ -4455,7 +4847,9 @@ const handleOpenAIBatchRT = async (refreshTokenInput: string, clientId?: string)
         const created = await createOpenAIOAuthProviderFromToken(tokenInfo, providerName, clientId)
         if (!created) {
           failedCount++
-          errors.push(`#${i + 1}: ${oauthClient.error.value || t('admin.providers.failedToCreate')}`)
+          errors.push(
+            `#${i + 1}: ${oauthClient.error.value || t('admin.providers.failedToCreate')}`,
+          )
           oauthClient.error.value = ''
           continue
         }
@@ -4473,13 +4867,16 @@ const handleOpenAIBatchRT = async (refreshTokenInput: string, clientId?: string)
       appStore.showSuccess(
         refreshTokens.length > 1
           ? t('admin.providers.oauth.batchSuccess', { count: successCount })
-          : t('admin.providers.providerCreated')
+          : t('admin.providers.providerCreated'),
       )
       emit('created')
       handleClose()
     } else if (successCount > 0 && failedCount > 0) {
       appStore.showWarning(
-        t('admin.providers.oauth.batchPartialSuccess', { success: successCount, failed: failedCount })
+        t('admin.providers.oauth.batchPartialSuccess', {
+          success: successCount,
+          failed: failedCount,
+        }),
       )
       oauthClient.error.value = errors.join('\n')
       emit('created')
@@ -4496,7 +4893,8 @@ const handleOpenAIBatchRT = async (refreshTokenInput: string, clientId?: string)
 const handleOpenAIValidateRT = (rt: string) => handleOpenAIBatchRT(rt)
 
 // 手动输入 Mobile RT
-const handleOpenAIValidateMobileRT = (rt: string) => handleOpenAIBatchRT(rt, OPENAI_MOBILE_RT_CLIENT_ID)
+const handleOpenAIValidateMobileRT = (rt: string) =>
+  handleOpenAIBatchRT(rt, OPENAI_MOBILE_RT_CLIENT_ID)
 
 // Antigravity 手动 RT 批量验证和创建
 const handleAntigravityValidateRT = async (refreshTokenInput: string) => {
@@ -4525,7 +4923,7 @@ const handleAntigravityValidateRT = async (refreshTokenInput: string) => {
       try {
         const tokenInfo = await antigravityOAuth.validateRefreshToken(
           refreshTokens[i],
-          form.proxy_id
+          form.proxy_id,
         )
         if (!tokenInfo) {
           failedCount++
@@ -4555,7 +4953,7 @@ const handleAntigravityValidateRT = async (refreshTokenInput: string) => {
           rate_multiplier: form.rate_multiplier,
           group_ids: form.group_ids,
           expires_at: form.expires_at,
-          auto_pause_on_expired: autoPauseOnExpired.value
+          auto_pause_on_expired: autoPauseOnExpired.value,
         }
         await createProtocolProvider(createPayload)
         successCount++
@@ -4571,13 +4969,16 @@ const handleAntigravityValidateRT = async (refreshTokenInput: string) => {
       appStore.showSuccess(
         refreshTokens.length > 1
           ? t('admin.providers.oauth.batchSuccess', { count: successCount })
-          : t('admin.providers.providerCreated')
+          : t('admin.providers.providerCreated'),
       )
       emit('created')
       handleClose()
     } else if (successCount > 0 && failedCount > 0) {
       appStore.showWarning(
-        t('admin.providers.oauth.batchPartialSuccess', { success: successCount, failed: failedCount })
+        t('admin.providers.oauth.batchPartialSuccess', {
+          success: successCount,
+          failed: failedCount,
+        }),
       )
       antigravityOAuth.error.value = errors.join('\n')
       emit('created')
@@ -4612,7 +5013,7 @@ const handleGeminiExchange = async (authCode: string) => {
       state: stateToUse,
       proxyId: form.proxy_id,
       oauthType: geminiOAuthType.value,
-      tierId: geminiSelectedTier.value
+      tierId: geminiSelectedTier.value,
     })
     if (!tokenInfo) return
 
@@ -4647,27 +5048,28 @@ const handleAntigravityExchange = async (authCode: string) => {
       code: authCode.trim(),
       sessionId: antigravityOAuth.sessionId.value,
       state: stateToUse,
-      proxyId: form.proxy_id
+      proxyId: form.proxy_id,
     })
-		if (!tokenInfo) return
+    if (!tokenInfo) return
 
-		const credentials = antigravityOAuth.buildCredentials(tokenInfo)
-		applyAntigravityProjectID(credentials, antigravityProjectId.value, 'create')
-		applyInterceptWarmup(credentials, interceptWarmupRequests.value, 'create')
-		// Antigravity 只使用映射模式
-		const antigravityModelMapping = buildModelMappingObject(
-			'mapping',
-			[],
-			antigravityModelMappings.value
-		)
-		if (antigravityModelMapping) {
-			credentials.model_mapping = antigravityModelMapping
-		}
+    const credentials = antigravityOAuth.buildCredentials(tokenInfo)
+    applyAntigravityProjectID(credentials, antigravityProjectId.value, 'create')
+    applyInterceptWarmup(credentials, interceptWarmupRequests.value, 'create')
+    // Antigravity 只使用映射模式
+    const antigravityModelMapping = buildModelMappingObject(
+      'mapping',
+      [],
+      antigravityModelMappings.value,
+    )
+    if (antigravityModelMapping) {
+      credentials.model_mapping = antigravityModelMapping
+    }
     credentials.model_whitelist = [...antigravityWhitelistModels.value]
-		const extra = buildAntigravityExtra()
-		await createProviderAndFinish('antigravity', 'oauth', credentials, extra)
+    const extra = buildAntigravityExtra()
+    await createProviderAndFinish('antigravity', 'oauth', credentials, extra)
   } catch (error: any) {
-    antigravityOAuth.error.value = error.response?.data?.detail || t('admin.providers.oauth.authFailed')
+    antigravityOAuth.error.value =
+      error.response?.data?.detail || t('admin.providers.oauth.authFailed')
     appStore.showError(antigravityOAuth.error.value)
   } finally {
     antigravityOAuth.loading.value = false
@@ -4681,7 +5083,8 @@ const handleQoderExchange = async (authCode: string) => {
     !isCurrentQoderFlow(flowContext) ||
     qoderOAuthCompleted ||
     qoderProviderCreateGeneration.value !== null
-  ) return
+  )
+    return
 
   const shouldResumePolling = qoderPollTimer !== null
   const sessionId = qoderOAuth.sessionId.value
@@ -4716,7 +5119,7 @@ const handleQoderExchange = async (authCode: string) => {
       code: rawInput,
       callbackUrl: rawInput,
       sessionId,
-      state: stateToUse
+      state: stateToUse,
     })
     if (!isCurrentQoderFlow(flowContext)) return
     if (!tokenInfo) {
@@ -4761,7 +5164,7 @@ const handleGrokExchange = async (authCode: string) => {
       code: authCode.trim(),
       sessionId: grokOAuth.sessionId.value,
       state: stateToUse,
-      proxyId: form.proxy_id
+      proxyId: form.proxy_id,
     })
     if (!tokenInfo) return
 
@@ -4794,7 +5197,7 @@ const handleAnthropicExchange = async (authCode: string) => {
     const tokenInfo = await adminAPI.providers.exchangeCode(endpoint, {
       session_id: oauth.sessionId.value,
       code: authCode.trim(),
-      ...proxyConfig
+      ...proxyConfig,
     })
 
     // Build extra with quota control settings
@@ -4816,9 +5219,7 @@ const handleAnthropicExchange = async (authCode: string) => {
     // Add RPM limit settings
     if (rpmLimitEnabled.value) {
       const DEFAULT_BASE_RPM = 15
-      extra.base_rpm = (baseRpm.value != null && baseRpm.value > 0)
-        ? baseRpm.value
-        : DEFAULT_BASE_RPM
+      extra.base_rpm = baseRpm.value != null && baseRpm.value > 0 ? baseRpm.value : DEFAULT_BASE_RPM
       extra.rpm_strategy = rpmStrategy.value
       if (rpmStickyBuffer.value != null && rpmStickyBuffer.value > 0) {
         extra.rpm_sticky_buffer = rpmStickyBuffer.value
@@ -4836,7 +5237,11 @@ const handleAnthropicExchange = async (authCode: string) => {
       if (tlsFingerprintProfileId.value) {
         extra.tls_fingerprint_profile_id = tlsFingerprintProfileId.value
       }
-      if (form.platform === 'openai' && providerCategory.value === 'oauth-based' && tlsFingerprintRouterId.value) {
+      if (
+        form.platform === 'openai' &&
+        providerCategory.value === 'oauth-based' &&
+        tlsFingerprintRouterId.value
+      ) {
         extra.tls_fingerprint_router_id = tlsFingerprintRouterId.value
       }
     }
@@ -4860,7 +5265,12 @@ const handleAnthropicExchange = async (authCode: string) => {
 
     const credentials: Record<string, unknown> = { ...tokenInfo }
     applyInterceptWarmup(credentials, interceptWarmupRequests.value, 'create')
-    await createProviderAndFinish(form.platform, addMethod.value as ProviderType, credentials, extra)
+    await createProviderAndFinish(
+      form.platform,
+      addMethod.value as ProviderType,
+      credentials,
+      extra,
+    )
   } catch (error: any) {
     oauth.error.value = error.response?.data?.detail || t('admin.providers.oauth.authFailed')
     appStore.showError(oauth.error.value)
@@ -4924,7 +5334,7 @@ const handleCookieAuth = async (sessionKey: string) => {
         const tokenInfo = await adminAPI.providers.exchangeCode(endpoint, {
           session_id: '',
           code: keys[i],
-          ...proxyConfig
+          ...proxyConfig,
         })
 
         // Build extra with quota control settings
@@ -4946,9 +5356,8 @@ const handleCookieAuth = async (sessionKey: string) => {
         // Add RPM limit settings
         if (rpmLimitEnabled.value) {
           const DEFAULT_BASE_RPM = 15
-          extra.base_rpm = (baseRpm.value != null && baseRpm.value > 0)
-            ? baseRpm.value
-            : DEFAULT_BASE_RPM
+          extra.base_rpm =
+            baseRpm.value != null && baseRpm.value > 0 ? baseRpm.value : DEFAULT_BASE_RPM
           extra.rpm_strategy = rpmStrategy.value
           if (rpmStickyBuffer.value != null && rpmStickyBuffer.value > 0) {
             extra.rpm_sticky_buffer = rpmStickyBuffer.value
@@ -4966,7 +5375,11 @@ const handleCookieAuth = async (sessionKey: string) => {
           if (tlsFingerprintProfileId.value) {
             extra.tls_fingerprint_profile_id = tlsFingerprintProfileId.value
           }
-          if (form.platform === 'openai' && providerCategory.value === 'oauth-based' && tlsFingerprintRouterId.value) {
+          if (
+            form.platform === 'openai' &&
+            providerCategory.value === 'oauth-based' &&
+            tlsFingerprintRouterId.value
+          ) {
             extra.tls_fingerprint_router_id = tlsFingerprintRouterId.value
           }
         }
@@ -5011,7 +5424,7 @@ const handleCookieAuth = async (sessionKey: string) => {
           rate_multiplier: form.rate_multiplier,
           group_ids: form.group_ids,
           expires_at: form.expires_at,
-          auto_pause_on_expired: autoPauseOnExpired.value
+          auto_pause_on_expired: autoPauseOnExpired.value,
         })
 
         successCount++
@@ -5020,8 +5433,8 @@ const handleCookieAuth = async (sessionKey: string) => {
         errors.push(
           t('admin.providers.oauth.keyAuthFailed', {
             index: i + 1,
-            error: error.response?.data?.detail || t('admin.providers.oauth.authFailed')
-          })
+            error: error.response?.data?.detail || t('admin.providers.oauth.authFailed'),
+          }),
         )
       }
     }

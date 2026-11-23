@@ -89,7 +89,7 @@ describe('IpGeoCell', () => {
     expect(openSpy).toHaveBeenCalledWith(
       'https://www.iplocation.net/ip-lookup?query=8.8.4.4',
       '_blank',
-      'noopener,noreferrer'
+      'noopener,noreferrer',
     )
     openSpy.mockRestore()
   })

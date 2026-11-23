@@ -1,25 +1,39 @@
 <template>
   <BaseDialog
     :show="show"
-    :title="t(historyMode ? 'admin.providers.operations.history' : 'admin.providers.operations.relogin')"
+    :title="
+      t(historyMode ? 'admin.providers.operations.history' : 'admin.providers.operations.relogin')
+    "
     width="wide"
     @close="close"
   >
     <div class="space-y-4">
-      <p v-if="loading" class="text-sm text-gray-600 dark:text-dark-300" role="status">{{ t('common.loading') }}</p>
+      <p v-if="loading" class="text-sm text-gray-600 dark:text-dark-300" role="status">{{
+        t('common.loading')
+      }}</p>
       <SettingsNotice v-if="error" tone="error">{{ error }}</SettingsNotice>
-      <SettingsNotice v-if="refreshFailed" tone="warning">{{ t('admin.providers.operations.refreshFailed') }}</SettingsNotice>
+      <SettingsNotice v-if="refreshFailed" tone="warning">{{
+        t('admin.providers.operations.refreshFailed')
+      }}</SettingsNotice>
 
       <template v-if="!loading && !historyMode && !submitted && previewLoaded">
         <p class="text-sm text-gray-700 dark:text-dark-200">
-          {{ t('admin.providers.operations.previewSummary', { selected: previewItems.length, eligible: eligibleIds.length }) }}
+          {{
+            t('admin.providers.operations.previewSummary', {
+              selected: previewItems.length,
+              eligible: eligibleIds.length,
+            })
+          }}
         </p>
         <p v-if="eligibleIds.length > 0" class="text-sm text-gray-700 dark:text-dark-200">
           {{ t('admin.providers.operations.reloginConfirmHint') }}
         </p>
       </template>
 
-      <div v-if="operations.length" class="overflow-hidden rounded-control border border-gray-200 dark:border-dark-600">
+      <div
+        v-if="operations.length"
+        class="overflow-hidden rounded-control border border-gray-200 dark:border-dark-600"
+      >
         <ProviderOperationList :operations="visibleOperations" flat />
         <Pagination
           v-if="operations.length > pageSize"
@@ -29,20 +43,48 @@
           :show-page-size-selector="false"
         />
       </div>
-      <p v-if="!loading && !error && historyMode && !operations.length" class="text-sm text-gray-600 dark:text-dark-300">
+      <p
+        v-if="!loading && !error && historyMode && !operations.length"
+        class="text-sm text-gray-600 dark:text-dark-300"
+      >
         {{ t('admin.providers.operations.historyEmpty') }}
       </p>
 
-      <div v-if="displayedPreview.length" class="overflow-hidden rounded-control border border-gray-200 dark:border-dark-600">
-        <ul class="divide-y divide-gray-100 dark:divide-dark-600" :aria-label="t('admin.providers.operations.previewLabel')">
+      <div
+        v-if="displayedPreview.length"
+        class="overflow-hidden rounded-control border border-gray-200 dark:border-dark-600"
+      >
+        <ul
+          class="divide-y divide-gray-100 dark:divide-dark-600"
+          :aria-label="t('admin.providers.operations.previewLabel')"
+        >
           <li v-for="item in visiblePreview" :key="item.provider_id" class="px-3 py-2 text-sm">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <span class="break-all font-medium text-gray-900 dark:text-gray-100">{{ item.name || `#${item.provider_id}` }}</span>
-              <span :class="item.eligible ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'" class="text-xs font-medium">
-                {{ t(item.eligible ? 'admin.providers.operations.eligible' : 'admin.providers.operations.skipped') }}
+              <span class="break-all font-medium text-gray-900 dark:text-gray-100">{{
+                item.name || `#${item.provider_id}`
+              }}</span>
+              <span
+                :class="
+                  item.eligible
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-amber-800 dark:text-amber-300'
+                "
+                class="text-xs font-medium"
+              >
+                {{
+                  t(
+                    item.eligible
+                      ? 'admin.providers.operations.eligible'
+                      : 'admin.providers.operations.skipped',
+                  )
+                }}
               </span>
             </div>
-            <p v-if="item.reason" class="mt-1 break-words text-xs text-gray-700 dark:text-dark-200">{{ item.reason }}</p>
+            <p
+              v-if="item.reason"
+              class="mt-1 break-words text-xs text-gray-700 dark:text-dark-200"
+              >{{ item.reason }}</p
+            >
           </li>
         </ul>
         <Pagination
@@ -87,7 +129,10 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import SettingsNotice from '@/components/common/settings/SettingsNotice.vue'
 import ProviderOperationList from './ProviderOperationList.vue'
-import { isProviderOperationPending, useProviderOperationPolling } from '@/composables/useProviderOperationPolling'
+import {
+  isProviderOperationPending,
+  useProviderOperationPolling,
+} from '@/composables/useProviderOperationPolling'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
 const props = defineProps<{
@@ -109,11 +154,17 @@ const operations = ref<ProviderOperation[]>([])
 const pageSize = 50
 const operationsPage = ref(1)
 const previewPage = ref(1)
-const eligibleIds = computed(() => previewItems.value.filter(item => item.eligible).map(item => item.provider_id))
-const displayedPreview = computed(() => submitted.value ? skipped.value : previewItems.value)
+const eligibleIds = computed(() =>
+  previewItems.value.filter((item) => item.eligible).map((item) => item.provider_id),
+)
+const displayedPreview = computed(() => (submitted.value ? skipped.value : previewItems.value))
 // 两张列表分页显示，确认仍使用整份预览里的账号。
-const visiblePreview = computed(() => displayedPreview.value.slice((previewPage.value - 1) * pageSize, previewPage.value * pageSize))
-const visibleOperations = computed(() => operations.value.slice((operationsPage.value - 1) * pageSize, operationsPage.value * pageSize))
+const visiblePreview = computed(() =>
+  displayedPreview.value.slice((previewPage.value - 1) * pageSize, previewPage.value * pageSize),
+)
+const visibleOperations = computed(() =>
+  operations.value.slice((operationsPage.value - 1) * pageSize, operationsPage.value * pageSize),
+)
 const refreshFailed = useProviderOperationPolling(operations, () => props.show)
 
 let loadController: AbortController | undefined
@@ -142,7 +193,8 @@ const load = async () => {
       }
     }
   } catch (err) {
-    if (!controller.signal.aborted) error.value = extractApiErrorMessage(err, t('admin.providers.operations.loadFailed'))
+    if (!controller.signal.aborted)
+      error.value = extractApiErrorMessage(err, t('admin.providers.operations.loadFailed'))
   } finally {
     if (!controller.signal.aborted) loading.value = false
   }
@@ -155,7 +207,10 @@ const confirmRelogin = async () => {
   try {
     const response = await adminAPI.providers.startRelogin(eligibleIds.value)
     operations.value = response.operations
-    skipped.value = [...previewItems.value.filter(item => !item.eligible), ...(response.skipped ?? [])]
+    skipped.value = [
+      ...previewItems.value.filter((item) => !item.eligible),
+      ...(response.skipped ?? []),
+    ]
     previewPage.value = 1
     submitted.value = true
   } catch (err) {
@@ -166,22 +221,31 @@ const confirmRelogin = async () => {
 }
 
 // 每次打开都从服务端读取，预览固定使用打开时的选中账号。
-watch(() => [props.show, props.providerIds] as const, ([show]) => {
-  loadController?.abort()
-  submitted.value = false
-  previewLoaded.value = false
-  error.value = ''
-  previewItems.value = []
-  skipped.value = []
-  operations.value = []
-  previewPage.value = 1
-  operationsPage.value = 1
-  if (show) void load()
-})
+watch(
+  () => [props.show, props.providerIds] as const,
+  ([show]) => {
+    loadController?.abort()
+    submitted.value = false
+    previewLoaded.value = false
+    error.value = ''
+    previewItems.value = []
+    skipped.value = []
+    operations.value = []
+    previewPage.value = 1
+    operationsPage.value = 1
+    if (show) void load()
+  },
+)
 
-watch(() => submitted.value && operations.value.length > 0 && !operations.value.some(isProviderOperationPending), (finished) => {
-  if (finished) emit('relogin-finished')
-})
+watch(
+  () =>
+    submitted.value &&
+    operations.value.length > 0 &&
+    !operations.value.some(isProviderOperationPending),
+  (finished) => {
+    if (finished) emit('relogin-finished')
+  },
+)
 
 onUnmounted(() => loadController?.abort())
 </script>

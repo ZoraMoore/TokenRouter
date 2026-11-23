@@ -6,7 +6,7 @@ import type { IconDefinition } from '../types'
 const DEFAULT_TRANSITION: Transition = {
   type: 'spring',
   stiffness: 250,
-  damping: 25
+  damping: 25,
 }
 
 const icon: IconDefinition = {
@@ -23,11 +23,11 @@ const icon: IconDefinition = {
           transition: DEFAULT_TRANSITION,
           variants: {
             normal: { translateX: '0%', translateY: '0%' },
-            animate: { translateX: '2px', translateY: '2px' }
+            animate: { translateX: '2px', translateY: '2px' },
           },
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -37,11 +37,11 @@ const icon: IconDefinition = {
           transition: DEFAULT_TRANSITION,
           variants: {
             normal: { translateX: '0%', translateY: '0%' },
-            animate: { translateX: '-2px', translateY: '2px' }
+            animate: { translateX: '-2px', translateY: '2px' },
           },
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -51,11 +51,11 @@ const icon: IconDefinition = {
           transition: DEFAULT_TRANSITION,
           variants: {
             normal: { translateX: '0%', translateY: '0%' },
-            animate: { translateX: '2px', translateY: '-2px' }
+            animate: { translateX: '2px', translateY: '-2px' },
           },
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -65,13 +65,13 @@ const icon: IconDefinition = {
           transition: DEFAULT_TRANSITION,
           variants: {
             normal: { translateX: '0%', translateY: '0%' },
-            animate: { translateX: '-2px', translateY: '-2px' }
+            animate: { translateX: '-2px', translateY: '-2px' },
           },
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

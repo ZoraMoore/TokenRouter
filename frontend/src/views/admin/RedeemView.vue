@@ -17,7 +17,11 @@
                 <Select v-model="filters.type" :options="filterTypeOptions" @change="loadCodes" />
               </FilterField>
               <FilterField :label="t('admin.redeem.columns.status')">
-                <Select v-model="filters.status" :options="filterStatusOptions" @change="loadCodes" />
+                <Select
+                  v-model="filters.status"
+                  :options="filterStatusOptions"
+                  @change="loadCodes"
+                />
               </FilterField>
             </FilterDropdown>
           </div>
@@ -52,7 +56,11 @@
               <Icon name="edit" size="sm" class="mr-2" />
               {{ t('admin.redeem.batchUpdate') }}
             </button>
-            <button data-testid="generate-open" @click="showGenerateDialog = true" class="btn btn-primary shrink-0 whitespace-nowrap">
+            <button
+              data-testid="generate-open"
+              @click="showGenerateDialog = true"
+              class="btn btn-primary shrink-0 whitespace-nowrap"
+            >
               {{ t('admin.redeem.generateCodes') }}
             </button>
           </div>
@@ -104,7 +112,7 @@
                   'flex items-center transition-colors',
                   copiedCode === value
                     ? 'text-green-500'
-                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300',
                 ]"
                 :title="copiedCode === value ? t('admin.redeem.copied') : t('keys.copyToClipboard')"
               >
@@ -122,7 +130,7 @@
                   ? 'badge-success'
                   : value === 'subscription'
                     ? 'badge-warning'
-                    : 'badge-primary'
+                    : 'badge-primary',
               ]"
             >
               {{ t('admin.redeem.types.' + value) }}
@@ -151,12 +159,7 @@
           </template>
 
           <template #cell-status="{ value }">
-            <span
-              :class="[
-                'badge',
-                getStatusBadgeClass(value)
-              ]"
-            >
+            <span :class="['badge', getStatusBadgeClass(value)]">
               {{ t('admin.redeem.status.' + value) }}
             </span>
           </template>
@@ -198,7 +201,11 @@
                 <Icon name="trash" size="sm" class="h-4 w-4" />
                 <span class="text-xs">{{ t('common.delete') }}</span>
               </button>
-              <span v-if="!canEditCode(row) && row.status !== 'unused'" class="text-gray-400 dark:text-dark-500">-</span>
+              <span
+                v-if="!canEditCode(row) && row.status !== 'unused'"
+                class="text-gray-400 dark:text-dark-500"
+                >-</span
+              >
             </div>
           </template>
         </DataTable>
@@ -298,7 +305,11 @@
         </div>
         <div>
           <label class="input-label">{{ t('admin.redeem.codeType') }}</label>
-          <Select v-model="generateForm.type" data-testid="generate-redeem-type" :options="typeOptions" />
+          <Select
+            v-model="generateForm.type"
+            data-testid="generate-redeem-type"
+            :options="typeOptions"
+          />
         </div>
 
         <!-- 余额/并发类型：显示数值输入 -->
@@ -321,7 +332,10 @@
           />
         </div>
         <!-- 邀请码类型：显示提示信息 -->
-        <div v-if="generateForm.type === 'invitation'" class="rounded-control bg-blue-50 p-3 dark:bg-blue-900/20">
+        <div
+          v-if="generateForm.type === 'invitation'"
+          class="rounded-control bg-blue-50 p-3 dark:bg-blue-900/20"
+        >
           <p class="text-sm text-blue-700 dark:text-blue-300">
             {{ t('admin.redeem.invitationHint') }}
           </p>
@@ -411,7 +425,12 @@
 
         <div v-if="editingCode">
           <label class="input-label">{{ t('admin.redeem.codeType') }}</label>
-          <input :value="t('admin.redeem.types.' + editingCode.type)" type="text" readonly class="input" />
+          <input
+            :value="t('admin.redeem.types.' + editingCode.type)"
+            type="text"
+            readonly
+            class="input"
+          />
         </div>
 
         <div
@@ -440,8 +459,13 @@
           />
         </div>
 
-        <RechargeCouponFields v-if="editingCode?.type === 'coupon' && editingCode.used_count === 0" v-model="editForm.coupon" />
-        <div v-if="editingCode && editingCode.used_count === 0 && editingCode.type === 'subscription'">
+        <RechargeCouponFields
+          v-if="editingCode?.type === 'coupon' && editingCode.used_count === 0"
+          v-model="editForm.coupon"
+        />
+        <div
+          v-if="editingCode && editingCode.used_count === 0 && editingCode.type === 'subscription'"
+        >
           <label class="input-label">{{ t('payment.admin.planName') }}</label>
           <Select
             v-model="editForm.plan_id"
@@ -450,7 +474,10 @@
           />
         </div>
 
-        <div v-if="editingCode && editingCode.used_count > 0" class="rounded-control bg-yellow-50 p-3 dark:bg-yellow-900/20">
+        <div
+          v-if="editingCode && editingCode.used_count > 0"
+          class="rounded-control bg-yellow-50 p-3 dark:bg-yellow-900/20"
+        >
           <p class="text-sm text-yellow-700 dark:text-yellow-300">
             {{ t('admin.redeem.valueLockedHint') }}
           </p>
@@ -467,13 +494,7 @@
 
         <div>
           <label class="input-label">{{ t('admin.redeem.maxUses') }}</label>
-          <input
-            v-model.number="editForm.max_uses"
-            type="number"
-            min="0"
-            required
-            class="input"
-          />
+          <input v-model.number="editForm.max_uses" type="number" min="0" required class="input" />
           <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
             {{ t('admin.redeem.maxUsesHint') }}
           </p>
@@ -495,7 +516,12 @@
           <button type="button" @click="closeEditDialog" class="btn btn-secondary">
             {{ t('common.cancel') }}
           </button>
-          <button type="submit" form="edit-redeem-form" :disabled="updating" class="btn btn-primary">
+          <button
+            type="submit"
+            form="edit-redeem-form"
+            :disabled="updating"
+            class="btn btn-primary"
+          >
             {{ updating ? t('common.saving') : t('common.save') }}
           </button>
         </div>
@@ -515,7 +541,9 @@
         </p>
 
         <div class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label
+            class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             <input
               data-testid="batch-field-status"
               v-model="batchUpdateForm.update_status"
@@ -533,7 +561,9 @@
         </div>
 
         <div class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label
+            class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             <input
               v-model="batchUpdateForm.update_expires_at"
               type="checkbox"
@@ -553,7 +583,9 @@
         </div>
 
         <div class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label
+            class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             <input
               data-testid="batch-field-notes"
               v-model="batchUpdateForm.update_notes"
@@ -599,7 +631,9 @@
       @close="closeResultDialog"
     >
       <template #header-icon>
-        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
+        <span
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30"
+        >
           <Icon
             name="check"
             size="md"
@@ -620,7 +654,7 @@
             @click="copyGeneratedCodes"
             :class="[
               'btn flex items-center gap-2 transition',
-              copiedAll ? 'btn-success' : 'btn-secondary'
+              copiedAll ? 'btn-success' : 'btn-secondary',
             ]"
           >
             <Icon v-if="!copiedAll" name="copy" size="sm" :stroke-width="2" />
@@ -648,10 +682,20 @@ import { useTableSelection } from '@/composables/useTableSelection'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { adminAPI } from '@/api/admin'
 import { formatDateTime, formatDateTimeLocalInput, parseDateTimeLocalInput } from '@/utils/format'
-import type { BatchUpdateRedeemCodeFields, RedeemCode, RedeemCodeType, UpdateRedeemCodeRequest } from '@/types'
+import type {
+  BatchUpdateRedeemCodeFields,
+  RedeemCode,
+  RedeemCodeType,
+  UpdateRedeemCodeRequest,
+} from '@/types'
 import RedeemClaimLimitDialog from '@/components/admin/redeem/RedeemClaimLimitDialog.vue'
 import RechargeCouponFields from '@/components/payment/RechargeCouponFields.vue'
-import { emptyRechargeCouponInput, parseRechargeCouponTerms, rechargeCouponAmount, rechargeCouponLabel } from '@/components/payment/rechargeCoupon'
+import {
+  emptyRechargeCouponInput,
+  parseRechargeCouponTerms,
+  rechargeCouponAmount,
+  rechargeCouponLabel,
+} from '@/components/payment/rechargeCoupon'
 import type { SubscriptionPlan } from '@/types/payment'
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -688,8 +732,8 @@ const subscriptionPlanOptions = computed<PlanOption[]>(() =>
   subscriptionPlans.value.map((plan) => ({
     value: plan.id,
     label: plan.name,
-    description: plan.description
-  }))
+    description: plan.description,
+  })),
 )
 
 const generatedCodesText = computed(() => {
@@ -704,7 +748,7 @@ const textareaHeight = computed(() => {
   const maxHeight = 240
   const calculatedHeight = Math.min(
     Math.max(lineCount * lineHeight + padding, minHeight),
-    maxHeight
+    maxHeight,
   )
   return `${calculatedHeight}px`
 })
@@ -749,7 +793,7 @@ const columns = computed<Column[]>(() => [
   { key: 'expires_at', label: t('admin.redeem.columns.expiresAt'), sortable: true },
   { key: 'used_by', label: t('admin.redeem.columns.usedBy') },
   { key: 'used_at', label: t('admin.redeem.columns.usedAt'), sortable: true },
-  { key: 'actions', label: t('admin.redeem.columns.actions') }
+  { key: 'actions', label: t('admin.redeem.columns.actions') },
 ])
 
 const typeOptions = computed(() => [
@@ -776,17 +820,17 @@ const filterStatusOptions = computed(() => [
   { value: 'active', label: t('admin.redeem.status.active') },
   { value: 'used', label: t('admin.redeem.used') },
   { value: 'expired', label: t('admin.redeem.status.expired') },
-  { value: 'disabled', label: t('admin.redeem.status.disabled') }
+  { value: 'disabled', label: t('admin.redeem.status.disabled') },
 ])
 
 const batchStatusOptions = computed(() => [
   { value: 'unused', label: t('admin.redeem.status.unused') },
-  { value: 'disabled', label: t('admin.redeem.status.disabled') }
+  { value: 'disabled', label: t('admin.redeem.status.disabled') },
 ])
 
 const batchExpiryModeOptions = computed(() => [
   { value: 'clear', label: t('admin.redeem.neverExpires') },
-  { value: 'custom', label: t('admin.redeem.customExpiry') }
+  { value: 'custom', label: t('admin.redeem.customExpiry') },
 ])
 
 const codes = ref<RedeemCode[]>([])
@@ -797,17 +841,17 @@ const batchUpdating = ref(false)
 const searchQuery = ref('')
 const filters = reactive({
   type: '',
-  status: ''
+  status: '',
 })
 const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),
   total: 0,
-  pages: 0
+  pages: 0,
 })
 const sortState = reactive({
   sort_by: 'id',
-  sort_order: 'desc' as 'asc' | 'desc'
+  sort_order: 'desc' as 'asc' | 'desc',
 })
 
 const activeFilterCount = computed(() => [filters.type, filters.status].filter(Boolean).length)
@@ -836,10 +880,10 @@ const {
   select,
   deselect,
   clear: clearSelectedCodes,
-  toggleVisible
+  toggleVisible,
 } = useTableSelection<RedeemCode>({
   rows: codes,
-  getId: (code) => code.id
+  getId: (code) => code.id,
 })
 
 const generateForm = reactive({
@@ -851,7 +895,7 @@ const generateForm = reactive({
   max_uses: 1,
   requires_payment: false,
   coupon: emptyRechargeCouponInput(),
-  expires_at_str: ''
+  expires_at_str: '',
 })
 const hasCustomCode = computed(() => generateForm.code.trim().length > 0)
 
@@ -861,7 +905,7 @@ const editForm = reactive({
   max_uses: 1,
   requires_payment: false,
   coupon: emptyRechargeCouponInput(),
-  expires_at_str: ''
+  expires_at_str: '',
 })
 
 const batchUpdateForm = reactive({
@@ -871,7 +915,7 @@ const batchUpdateForm = reactive({
   expires_mode: 'clear' as 'clear' | 'custom',
   expires_at_str: '',
   update_notes: false,
-  notes: ''
+  notes: '',
 })
 
 // 监听类型变化，邀请码类型固定为单次使用，但仍允许设置兑换码自身过期时间。
@@ -887,7 +931,7 @@ watch(
     } else if (generateForm.value === 0) {
       generateForm.value = 10
     }
-  }
+  },
 )
 
 watch(
@@ -896,21 +940,16 @@ watch(
     if (newCode.trim()) {
       generateForm.count = 1
     }
-  }
+  },
 )
 
 const buildRedeemQueryFilters = () => ({
   type: (filters.type || undefined) as RedeemCodeType | undefined,
   status: (filters.status || undefined) as
-    | 'active'
-    | 'used'
-    | 'expired'
-    | 'unused'
-    | 'disabled'
-    | undefined,
+    'active' | 'used' | 'expired' | 'unused' | 'disabled' | undefined,
   search: searchQuery.value || undefined,
   sort_by: sortState.sort_by,
-  sort_order: sortState.sort_order
+  sort_order: sortState.sort_order,
 })
 
 const getStatusBadgeClass = (status: RedeemCode['status']) => {
@@ -948,7 +987,7 @@ const resetBatchUpdateForm = () => {
   batchUpdateForm.update_expires_at = false
   batchUpdateForm.expires_mode = 'clear'
   batchUpdateForm.expires_at_str = formatDateTimeLocalInput(
-    Math.floor(Date.now() / 1000) + 24 * 60 * 60
+    Math.floor(Date.now() / 1000) + 24 * 60 * 60,
   )
   batchUpdateForm.update_notes = false
   batchUpdateForm.notes = ''
@@ -967,8 +1006,8 @@ const loadCodes = async () => {
       pagination.page_size,
       buildRedeemQueryFilters(),
       {
-        signal: currentController.signal
-      }
+        signal: currentController.signal,
+      },
     )
     if (currentController.signal.aborted) {
       return
@@ -1074,7 +1113,8 @@ const buildBatchUpdateFields = (): BatchUpdateRedeemCodeFields | null => {
 }
 
 const handleGenerateCodes = async () => {
-  const couponTerms = generateForm.type === 'coupon' ? parseRechargeCouponTerms(generateForm.coupon) : null
+  const couponTerms =
+    generateForm.type === 'coupon' ? parseRechargeCouponTerms(generateForm.coupon) : null
   if (generateForm.type === 'coupon' && !couponTerms) {
     appStore.showError(t('admin.redeem.coupon.invalid'))
     return
@@ -1108,7 +1148,7 @@ const handleGenerateCodes = async () => {
       customCode || undefined,
       undefined,
       generateForm.requires_payment,
-      ...(couponTerms ? [couponTerms] as const : [] as const)
+      ...(couponTerms ? ([couponTerms] as const) : ([] as const)),
     )
     showGenerateDialog.value = false
     generatedCodes.value = result
@@ -1161,11 +1201,13 @@ const handleEdit = (code: RedeemCode) => {
   editForm.max_uses = code.max_uses
   editForm.requires_payment = code.requires_payment ?? false
   const terms = code.coupon_terms
-  editForm.coupon = terms ? {
-    currency: terms.currency,
-    minimum: String(rechargeCouponAmount(terms.minimum_minor, terms.currency)),
-    discount: String(rechargeCouponAmount(terms.discount_minor, terms.currency)),
-  } : emptyRechargeCouponInput()
+  editForm.coupon = terms
+    ? {
+        currency: terms.currency,
+        minimum: String(rechargeCouponAmount(terms.minimum_minor, terms.currency)),
+        discount: String(rechargeCouponAmount(terms.discount_minor, terms.currency)),
+      }
+    : emptyRechargeCouponInput()
   editForm.expires_at_str = toDateTimeLocalString(code.expires_at)
   showEditDialog.value = true
 }
@@ -1193,7 +1235,7 @@ const handleUpdateCode = async () => {
 
   const payload: UpdateRedeemCodeRequest = {
     requires_payment: code.type === 'invitation' ? false : editForm.requires_payment,
-    max_uses: code.type === 'invitation' ? 1 : editForm.max_uses
+    max_uses: code.type === 'invitation' ? 1 : editForm.max_uses,
   }
 
   if (code.used_count === 0) {
@@ -1219,7 +1261,11 @@ const handleUpdateCode = async () => {
     closeEditDialog()
     loadCodes()
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || error.response?.data?.message || t('admin.redeem.failedToUpdate'))
+    appStore.showError(
+      error.response?.data?.detail ||
+        error.response?.data?.message ||
+        t('admin.redeem.failedToUpdate'),
+    )
     console.error('Error updating code:', error)
   } finally {
     updating.value = false

@@ -28,17 +28,17 @@ export async function redeem(code: string): Promise<RedeemCode> {
  */
 export async function getHistory(
   page: number,
-  pageSize: number
+  pageSize: number,
 ): Promise<PaginatedResponse<RedeemHistoryItem>> {
   const { data } = await apiClient.get<PaginatedResponse<RedeemHistoryItem>>('/redeem/history', {
-    params: { page, page_size: pageSize }
+    params: { page, page_size: pageSize },
   })
   return data
 }
 
 export const redeemAPI = {
   redeem,
-  getHistory
+  getHistory,
 }
 
 export default redeemAPI

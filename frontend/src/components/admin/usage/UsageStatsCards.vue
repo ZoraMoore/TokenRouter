@@ -8,24 +8,37 @@
         </div>
         <div class="min-w-0 flex-1">
           <p class="text-xs font-medium text-gray-500">{{ t('usage.totalRequests') }}</p>
-          <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums lg:text-xl">{{ stats?.total_requests?.toLocaleString() || '0' }}</p>
+          <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums lg:text-xl">{{
+            stats?.total_requests?.toLocaleString() || '0'
+          }}</p>
           <p class="mt-0.5 text-xs text-gray-400">{{ t('usage.inSelectedRange') }}</p>
         </div>
       </div>
     </div>
     <div class="card p-4">
       <div class="flex flex-col items-start gap-2 lg:flex-row lg:items-center lg:gap-3">
-        <div class="shrink-0 rounded-control bg-amber-100 p-2 dark:bg-amber-900/30 text-amber-600"><Icon name="cube" size="md" class="h-5 w-5" /></div>
+        <div class="shrink-0 rounded-control bg-amber-100 p-2 dark:bg-amber-900/30 text-amber-600"
+          ><Icon name="cube" size="md" class="h-5 w-5"
+        /></div>
         <div class="min-w-0 flex-1">
           <p class="text-xs font-medium text-gray-500">{{ t('usage.totalTokens') }}</p>
-          <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums lg:text-xl">{{ formatTokens(stats?.total_tokens || 0) }}</p>
+          <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums lg:text-xl">{{
+            formatTokens(stats?.total_tokens || 0)
+          }}</p>
           <!-- 各段明细保持同一行，段间可以换行。 -->
           <p class="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-gray-500">
-            <span class="whitespace-nowrap">{{ t('usage.in') }}: {{ formatTokens(stats?.total_input_tokens || 0) }}</span>
+            <span class="whitespace-nowrap"
+              >{{ t('usage.in') }}: {{ formatTokens(stats?.total_input_tokens || 0) }}</span
+            >
             <span>/</span>
-            <span class="whitespace-nowrap">{{ t('usage.out') }}: {{ formatTokens(stats?.total_output_tokens || 0) }}</span>
+            <span class="whitespace-nowrap"
+              >{{ t('usage.out') }}: {{ formatTokens(stats?.total_output_tokens || 0) }}</span
+            >
             <span>/</span>
-            <span class="group relative inline-flex cursor-help items-center gap-0.5 whitespace-nowrap" tabindex="0">
+            <span
+              class="group relative inline-flex cursor-help items-center gap-0.5 whitespace-nowrap"
+              tabindex="0"
+            >
               <span>{{ cacheLabel() }}: {{ formatTokens(stats?.total_cache_tokens || 0) }}</span>
               <Icon name="infoCircle" size="xs" class="text-gray-400" :stroke-width="2" />
               <span
@@ -59,16 +72,28 @@
         </div>
         <div class="min-w-0 flex-1">
           <p class="text-xs font-medium text-gray-500">{{ t('usage.totalCost') }}</p>
-          <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-green-600 lg:text-xl">
+          <p
+            class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums text-green-600 lg:text-xl"
+          >
             {{ formatBalanceAmount(stats?.total_actual_cost || 0, { fractionDigits: 4 }) }}
           </p>
           <!-- 成本明细分段 nowrap，只能在分段处换行 -->
-          <div v-if="showStandardCost || (showProviderCost && totalProviderCost != null)" class="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-gray-400">
-            <span v-if="showProviderCost && totalProviderCost != null" class="whitespace-nowrap text-orange-500">{{ t('usage.providerCost') }} {{ formatUsdAmount(totalProviderCost, { fractionDigits: 4 }) }}</span>
+          <div
+            v-if="showStandardCost || (showProviderCost && totalProviderCost != null)"
+            class="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-gray-400"
+          >
+            <span
+              v-if="showProviderCost && totalProviderCost != null"
+              class="whitespace-nowrap text-orange-500"
+              >{{ t('usage.providerCost') }}
+              {{ formatUsdAmount(totalProviderCost, { fractionDigits: 4 }) }}</span
+            >
             <span v-if="showProviderCost && totalProviderCost != null && showStandardCost">·</span>
             <span v-if="showStandardCost" class="whitespace-nowrap">
               {{ t('usage.standardCost') }}
-              <span :class="{ 'line-through': strikeStandardCost }">{{ formatUsdAmount(stats?.total_cost || 0, { fractionDigits: 4 }) }}</span>
+              <span :class="{ 'line-through': strikeStandardCost }">{{
+                formatUsdAmount(stats?.total_cost || 0, { fractionDigits: 4 })
+              }}</span>
             </span>
           </div>
         </div>
@@ -76,12 +101,16 @@
     </div>
     <div class="card p-4">
       <div class="flex flex-col items-start gap-2 lg:flex-row lg:items-center lg:gap-3">
-        <div class="shrink-0 rounded-control bg-purple-100 p-2 dark:bg-purple-900/30 text-purple-600">
+        <div
+          class="shrink-0 rounded-control bg-purple-100 p-2 dark:bg-purple-900/30 text-purple-600"
+        >
           <Icon name="clock" size="md" />
         </div>
         <div class="min-w-0 flex-1">
           <p class="text-xs font-medium text-gray-500">{{ t('usage.avgDuration') }}</p>
-          <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums lg:text-xl">{{ formatDuration(stats?.average_duration_ms || 0) }}</p>
+          <p class="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums lg:text-xl">{{
+            formatDuration(stats?.average_duration_ms || 0)
+          }}</p>
         </div>
       </div>
     </div>
@@ -98,16 +127,19 @@ import Icon from '@/components/icons/Icon.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 import { formatTokens } from '@/utils/format'
 
-const props = withDefaults(defineProps<{
-  stats: (AdminUsageStatsResponse | UsageStatsResponse) | null
-  showProviderCost?: boolean
-  strikeStandardCost?: boolean
-  showStandardCost?: boolean
-}>(), {
-  showProviderCost: true,
-  strikeStandardCost: false,
-  showStandardCost: true,
-})
+const props = withDefaults(
+  defineProps<{
+    stats: (AdminUsageStatsResponse | UsageStatsResponse) | null
+    showProviderCost?: boolean
+    strikeStandardCost?: boolean
+    showStandardCost?: boolean
+  }>(),
+  {
+    showProviderCost: true,
+    strikeStandardCost: false,
+    showStandardCost: true,
+  },
+)
 
 const { t } = useI18n()
 const { formatBalanceAmount, formatUsdAmount } = useBalanceDisplay()

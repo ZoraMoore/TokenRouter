@@ -108,7 +108,11 @@
         <!-- Submit Button -->
         <button
           type="submit"
-          :disabled="isLoading || !verifyCode || (pendingOAuthCreateTurnstileRequired && !createAccountTurnstileToken)"
+          :disabled="
+            isLoading ||
+            !verifyCode ||
+            (pendingOAuthCreateTurnstileRequired && !createAccountTurnstileToken)
+          "
           class="btn btn-primary w-full"
         >
           <Icon
@@ -186,9 +190,13 @@ import { extractApiErrorCode } from '@/utils/apiError'
 import {
   formatRegistrationEmailSuffixWhitelistForMessage,
   isRegistrationEmailSuffixAllowed,
-  normalizeRegistrationEmailSuffixWhitelist
+  normalizeRegistrationEmailSuffixWhitelist,
 } from '@/utils/registrationEmailPolicy'
-import { clearAllAffiliateCodes, loadAffiliateCode, oauthAffiliatePayload } from '@/utils/oauthAffiliate'
+import {
+  clearAllAffiliateCodes,
+  loadAffiliateCode,
+  oauthAffiliatePayload,
+} from '@/utils/oauthAffiliate'
 import type { PublicSettings } from '@/types'
 
 const { t, locale } = useI18n()
@@ -271,32 +279,28 @@ const aliyunCaptchaReady = computed(
   () =>
     aliyunCaptchaEnabled.value &&
     Boolean(aliyunCaptchaSceneId.value) &&
-    Boolean(aliyunCaptchaPrefix.value)
+    Boolean(aliyunCaptchaPrefix.value),
 )
 // 动作触发式验证码（腾讯/阿里云）：重发验证码、创建账号时弹窗验证
 const actionCaptchaEnabled = computed(
   () =>
-    (tencentCaptchaEnabled.value && Boolean(tencentCaptchaAppId.value)) ||
-    aliyunCaptchaReady.value
+    (tencentCaptchaEnabled.value && Boolean(tencentCaptchaAppId.value)) || aliyunCaptchaReady.value,
 )
 const captchaEnabled = computed(
-  () =>
-    (turnstileEnabled.value && Boolean(turnstileSiteKey.value)) || actionCaptchaEnabled.value
+  () => (turnstileEnabled.value && Boolean(turnstileSiteKey.value)) || actionCaptchaEnabled.value,
 )
 
 const errors = ref({
   code: '',
-  turnstile: ''
+  turnstile: '',
 })
 
-const validationToastMessage = computed(
-  () => errors.value.code || errors.value.turnstile || ''
-)
+const validationToastMessage = computed(() => errors.value.code || errors.value.turnstile || '')
 const pendingOAuthCreateTurnstileRequired = computed(
-  () => isPendingOAuthFlow() && turnstileEnabled.value
+  () => isPendingOAuthFlow() && turnstileEnabled.value,
 )
 const pendingOAuthCreateCaptchaEnabled = computed(
-  () => isPendingOAuthFlow() && captchaEnabled.value
+  () => isPendingOAuthFlow() && captchaEnabled.value,
 )
 
 watch(validationToastMessage, (value, previousValue) => {
@@ -324,13 +328,16 @@ onMounted(async () => {
       invitationCode.value = registerData.invitation_code || ''
       affCode.value = registerData.aff_code || loadAffiliateCode()
       pendingAuthToken.value = registerData.pending_auth_token || activePendingSession?.token || ''
-      pendingAuthTokenField.value = registerData.pending_auth_token_field || activePendingSession?.token_field || 'pending_auth_token'
+      pendingAuthTokenField.value =
+        registerData.pending_auth_token_field ||
+        activePendingSession?.token_field ||
+        'pending_auth_token'
       pendingProvider.value = registerData.pending_provider || activePendingSession?.provider || ''
       pendingRedirect.value = registerData.pending_redirect || activePendingSession?.redirect || ''
       pendingAdoptionDecision.value = registerData.pending_adoption_decision
         ? {
             adoptDisplayName: registerData.pending_adoption_decision.adopt_display_name === true,
-            adoptAvatar: registerData.pending_adoption_decision.adopt_avatar === true
+            adoptAvatar: registerData.pending_adoption_decision.adopt_avatar === true,
           }
         : null
       hasRegisterData.value = !!(email.value && password.value)
@@ -358,7 +365,7 @@ onMounted(async () => {
     aliyunCaptchaRegion.value = settings.aliyun_captcha_region || 'cn'
     publicSettings.value = settings
     registrationEmailSuffixWhitelist.value = normalizeRegistrationEmailSuffixWhitelist(
-      settings.registration_email_suffix_whitelist || []
+      settings.registration_email_suffix_whitelist || [],
     )
     emailDomainQuotaEnabled.value = settings.registration_email_domain_quota_enabled === true
   } catch (error) {
@@ -381,7 +388,6 @@ onUnmounted(() => {
 function resolveLocalizedSiteName(settings: PublicSettings | null): string {
   return settings?.site_name?.trim() || 'TokenRouter'
 }
-
 
 // ==================== Countdown ====================
 
@@ -471,16 +477,14 @@ async function acquireCreateAccountActionProof(): Promise<boolean> {
 }
 
 function isPendingOAuthFlow(): boolean {
-	return Boolean(pendingProvider.value.trim())
+  return Boolean(pendingProvider.value.trim())
 }
 
 // pending OAuth 可能提交存量非白名单邮箱用于绑定已有账号，必须交由后端先解析用户。
 function shouldBypassRegistrationEmailPolicy(): boolean {
-	return (
-		emailDomainQuotaEnabled.value ||
-		isPendingOAuthFlow() ||
-		Boolean(pendingAuthToken.value.trim())
-	)
+  return (
+    emailDomainQuotaEnabled.value || isPendingOAuthFlow() || Boolean(pendingAuthToken.value.trim())
+  )
 }
 
 function resolvePendingOAuthCallbackRoute(provider: string): string {
@@ -523,17 +527,17 @@ async function sendCode(): Promise<void> {
   let requestSucceeded = false
   let captchaProofUsed = false
 
-	try {
-		if (
-			!shouldBypassRegistrationEmailPolicy() &&
-			!isRegistrationEmailSuffixAllowed(email.value, registrationEmailSuffixWhitelist.value)
-		) {
-			errorMessage.value = buildEmailSuffixNotAllowedMessage()
-			appStore.showError(errorMessage.value)
-			return
-		}
+  try {
+    if (
+      !shouldBypassRegistrationEmailPolicy() &&
+      !isRegistrationEmailSuffixAllowed(email.value, registrationEmailSuffixWhitelist.value)
+    ) {
+      errorMessage.value = buildEmailSuffixNotAllowedMessage()
+      appStore.showError(errorMessage.value)
+      return
+    }
 
-		const requestPayload = {
+    const requestPayload = {
       email: email.value,
       [pendingAuthTokenField.value]: pendingAuthToken.value || undefined,
       // 优先使用重发时新获取的 token（因为初始 token 可能已被使用）
@@ -546,10 +550,10 @@ async function sendCode(): Promise<void> {
         : undefined,
       tencent_captcha_randstr: tencentCaptchaEnabled.value
         ? resendTencentCaptchaRandstr.value || initialTencentCaptchaRandstr.value || undefined
-        : undefined
+        : undefined,
     } as Parameters<typeof sendVerifyCode>[0]
     captchaProofUsed = Boolean(
-      requestPayload.turnstile_token || requestPayload.tencent_captcha_ticket
+      requestPayload.turnstile_token || requestPayload.tencent_captcha_ticket,
     )
     const response = isPendingOAuthFlow()
       ? await sendPendingOAuthVerifyCode(requestPayload)
@@ -650,18 +654,18 @@ function validateForm(): boolean {
 async function handleVerify(): Promise<void> {
   errorMessage.value = ''
 
-	if (!validateForm()) {
-		return
-	}
+  if (!validateForm()) {
+    return
+  }
 
-	if (
-		!shouldBypassRegistrationEmailPolicy() &&
-		!isRegistrationEmailSuffixAllowed(email.value, registrationEmailSuffixWhitelist.value)
-	) {
-		errorMessage.value = buildEmailSuffixNotAllowedMessage()
-		appStore.showError(errorMessage.value)
-		return
-	}
+  if (
+    !shouldBypassRegistrationEmailPolicy() &&
+    !isRegistrationEmailSuffixAllowed(email.value, registrationEmailSuffixWhitelist.value)
+  ) {
+    errorMessage.value = buildEmailSuffixNotAllowedMessage()
+    appStore.showError(errorMessage.value)
+    return
+  }
 
   if (!(await acquireCreateAccountActionProof())) {
     return
@@ -682,8 +686,8 @@ async function handleVerify(): Promise<void> {
         ...(tencentCaptchaEnabled.value && createAccountTurnstileToken.value
           ? {
               tencent_captcha_ticket: createAccountTurnstileToken.value,
-              tencent_captcha_randstr: createAccountTencentCaptchaRandstr.value
-          }
+              tencent_captcha_randstr: createAccountTencentCaptchaRandstr.value,
+            }
           : {}),
         ...oauthAffiliatePayload(affCode.value || loadAffiliateCode()),
       }
@@ -699,7 +703,7 @@ async function handleVerify(): Promise<void> {
 
       const { data } = await apiClient.post<PendingOAuthCreateAccountResponse>(
         '/auth/oauth/pending/create-account',
-        payload
+        payload,
       )
       if (isPendingOAuthSessionResponse(data)) {
         sessionStorage.removeItem('register_data')
@@ -724,11 +728,15 @@ async function handleVerify(): Promise<void> {
           turnstileEnabled.value || aliyunCaptchaEnabled.value
             ? initialTurnstileToken.value || undefined
             : undefined,
-        tencent_captcha_ticket: tencentCaptchaEnabled.value ? initialTurnstileToken.value || undefined : undefined,
-        tencent_captcha_randstr: tencentCaptchaEnabled.value ? initialTencentCaptchaRandstr.value || undefined : undefined,
+        tencent_captcha_ticket: tencentCaptchaEnabled.value
+          ? initialTurnstileToken.value || undefined
+          : undefined,
+        tencent_captcha_randstr: tencentCaptchaEnabled.value
+          ? initialTencentCaptchaRandstr.value || undefined
+          : undefined,
         promo_code: promoCode.value || undefined,
         invitation_code: invitationCode.value || undefined,
-        aff_code: affCode.value || undefined
+        aff_code: affCode.value || undefined,
       })
     }
 
@@ -767,25 +775,28 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
   if (extractApiErrorCode(error) === 'EMAIL_DOMAIN_REGISTRATION_LIMIT') {
     return t('auth.emailDomainRegistrationLimit')
   }
-	return buildAuthErrorMessage(error, { fallback })
+  return buildAuthErrorMessage(error, { fallback })
 }
 
 function buildEmailSuffixNotAllowedMessage(): string {
-	const normalizedWhitelist = normalizeRegistrationEmailSuffixWhitelist(
-		registrationEmailSuffixWhitelist.value
-	)
-	if (normalizedWhitelist.length === 0) {
-		return t('auth.emailSuffixNotAllowed')
-	}
-	const separator = String(locale.value || '').toLowerCase().startsWith('zh') ? '、' : ', '
-	return t('auth.emailSuffixNotAllowedWithAllowed', {
-		suffixes: formatRegistrationEmailSuffixWhitelistForMessage(normalizedWhitelist, {
-			separator,
-			more: (count) => t('auth.emailSuffixAllowedMore', { count })
-		})
-	})
+  const normalizedWhitelist = normalizeRegistrationEmailSuffixWhitelist(
+    registrationEmailSuffixWhitelist.value,
+  )
+  if (normalizedWhitelist.length === 0) {
+    return t('auth.emailSuffixNotAllowed')
+  }
+  const separator = String(locale.value || '')
+    .toLowerCase()
+    .startsWith('zh')
+    ? '、'
+    : ', '
+  return t('auth.emailSuffixNotAllowedWithAllowed', {
+    suffixes: formatRegistrationEmailSuffixWhitelistForMessage(normalizedWhitelist, {
+      separator,
+      more: (count) => t('auth.emailSuffixAllowedMore', { count }),
+    }),
+  })
 }
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

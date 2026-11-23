@@ -135,7 +135,9 @@ export async function getCreativeCapabilities(): Promise<CreativeCapabilities> {
     max_asset_bytes: Number(data?.max_asset_bytes) || 33554432,
     max_total_input_bytes: Number(data?.max_total_input_bytes) || 67108864,
     max_mask_bytes: Number(data?.max_mask_bytes) || 4194304,
-    allowed_mime_types: Array.isArray(data?.allowed_mime_types) ? data.allowed_mime_types : ['image/png', 'image/jpeg', 'image/webp'],
+    allowed_mime_types: Array.isArray(data?.allowed_mime_types)
+      ? data.allowed_mime_types
+      : ['image/png', 'image/jpeg', 'image/webp'],
   }
 }
 
@@ -163,7 +165,11 @@ export async function createCreativeRun(
 /**
  * 查询 run 列表。服务端可能返回 {items,total} 也可能直接返回数组，这里宽松归一化。
  */
-export async function getCreativeRuns(workspaceId: string, _page = 1, pageSize = 20): Promise<CreativeRunsPage> {
+export async function getCreativeRuns(
+  workspaceId: string,
+  _page = 1,
+  pageSize = 20,
+): Promise<CreativeRunsPage> {
   const { data } = await apiClient.get<CreativeRunsPage | CreativeRun[]>('/creative/runs', {
     // 后端当前使用 limit，保留 page 形参用于兼容现有调用方，后续扩展 offset 时无需改签名。
     params: { limit: pageSize },
@@ -207,7 +213,11 @@ export async function getCreativeRun(id: string, workspaceId: string): Promise<C
  * 获取输出图片二进制（transient，取回后应立即本地保存并 ack）。
  * 注意：二进制响应不适用 {code,message,data} envelope。
  */
-export async function getCreativeRunOutputContent(runId: string, index: number, workspaceId: string): Promise<Blob> {
+export async function getCreativeRunOutputContent(
+  runId: string,
+  index: number,
+  workspaceId: string,
+): Promise<Blob> {
   const { data } = await apiClient.get<Blob>(
     `/creative/runs/${encodeURIComponent(runId)}/outputs/${encodeURIComponent(String(index))}/content`,
     { responseType: 'blob', timeout: 300000, headers: { 'X-Creative-Workspace-ID': workspaceId } },
@@ -218,7 +228,11 @@ export async function getCreativeRunOutputContent(runId: string, index: number, 
 /**
  * 确认输出已持久化到本地（服务端据此清理 transient 资源）
  */
-export async function ackCreativeRunOutput(runId: string, index: number, workspaceId: string): Promise<void> {
+export async function ackCreativeRunOutput(
+  runId: string,
+  index: number,
+  workspaceId: string,
+): Promise<void> {
   await apiClient.post(
     `/creative/runs/${encodeURIComponent(runId)}/outputs/${encodeURIComponent(String(index))}/ack`,
     undefined,

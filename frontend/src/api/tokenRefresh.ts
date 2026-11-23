@@ -57,7 +57,7 @@ function readAuthSnapshot(): AuthSnapshot {
     accessToken: localStorage.getItem(AUTH_TOKEN_KEY),
     refreshToken,
     expiresAt: Number(localStorage.getItem(TOKEN_EXPIRES_AT_KEY)),
-    userID: getStoredUserID()
+    userID: getStoredUserID(),
   }
 }
 
@@ -80,13 +80,13 @@ function readStoredTokenPair(snapshot: AuthSnapshot): RefreshTokenResponse | nul
     access_token: accessToken,
     refresh_token: refreshToken,
     expires_in: Math.max(1, Math.ceil((expiresAt - Date.now()) / 1000)),
-    token_type: 'Bearer'
+    token_type: 'Bearer',
   }
 }
 
 function readPeerRefreshResult(
   snapshot: AuthSnapshot,
-  failedAccessToken?: string | null
+  failedAccessToken?: string | null,
 ): RefreshTokenResponse | null {
   const storedPair = readStoredTokenPair(snapshot)
   if (!storedPair) {
@@ -111,7 +111,7 @@ function readPeerRefreshResult(
 async function waitForPeerRefresh(
   snapshot: AuthSnapshot,
   failedAccessToken?: string | null,
-  deadline = Date.now() + PEER_REFRESH_WAIT_MS
+  deadline = Date.now() + PEER_REFRESH_WAIT_MS,
 ): Promise<RefreshTokenResponse | null> {
   while (Date.now() < deadline) {
     const peerResult = readPeerRefreshResult(snapshot, failedAccessToken)
@@ -134,7 +134,7 @@ function persistTokenPair(tokens: RefreshTokenResponse): void {
 async function requestTokenPair(
   snapshot: AuthSnapshot,
   failedAccessToken?: string | null,
-  mayHaveUncoordinatedPeer = false
+  mayHaveUncoordinatedPeer = false,
 ): Promise<RefreshTokenResponse> {
   // 一次性 token 的竞争失败方需要允许胜方用完整 HTTP 超时发布新 token，不能使用任意的短等待时间。
   const peerRefreshDeadline = Date.now() + TOKEN_REFRESH_TIMEOUT_MS + PEER_REFRESH_GRACE_MS
@@ -143,7 +143,7 @@ async function requestTokenPair(
     const response = await axios.post<ApiResponse<RefreshTokenResponse>>(
       buildApiUrl('/auth/refresh'),
       { refresh_token: snapshot.refreshToken },
-      { headers: { 'Content-Type': 'application/json' }, timeout: TOKEN_REFRESH_TIMEOUT_MS }
+      { headers: { 'Content-Type': 'application/json' }, timeout: TOKEN_REFRESH_TIMEOUT_MS },
     )
     const payload = response.data
     if (payload.code !== 0 || !payload.data) {
@@ -173,7 +173,7 @@ async function requestTokenPair(
       failedAccessToken,
       isTokenRejection && mayHaveUncoordinatedPeer
         ? peerRefreshDeadline
-        : Date.now() + PEER_REFRESH_WAIT_MS
+        : Date.now() + PEER_REFRESH_WAIT_MS,
     )
     if (peerResult) {
       return peerResult
@@ -205,7 +205,7 @@ async function runRefresh(options: RefreshAuthTokensOptions): Promise<RefreshTok
  * 同一文档中的调用共享一个 Promise；Web Locks 串行化跨标签页刷新，快照检查则采用同一用户已轮换的 token。
  */
 export function refreshAuthTokens(
-  options: RefreshAuthTokensOptions = {}
+  options: RefreshAuthTokensOptions = {},
 ): Promise<RefreshTokenResponse> {
   if (inFlightRefresh) {
     return inFlightRefresh

@@ -1,5 +1,10 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.users.replaceGroupTitle')" width="narrow" @close="$emit('close')">
+  <BaseDialog
+    :show="show"
+    :title="t('admin.users.replaceGroupTitle')"
+    width="narrow"
+    @close="$emit('close')"
+  >
     <div v-if="oldGroup" class="space-y-4">
       <!-- 提示信息 -->
       <p class="text-sm text-gray-600 dark:text-gray-400">
@@ -7,13 +12,15 @@
       </p>
 
       <!-- 当前分组 -->
-      <div class="rounded-surface border border-gray-200 bg-gray-50 p-3 dark:border-dark-600 dark:bg-dark-800">
+      <div
+        class="rounded-surface border border-gray-200 bg-gray-50 p-3 dark:border-dark-600 dark:bg-dark-800"
+      >
         <div class="flex items-center gap-2">
           <Icon name="shield" size="sm" class="text-purple-500" />
           <span class="font-medium text-gray-900 dark:text-white">{{ oldGroup.name }}</span>
           <Icon name="arrowRight" size="sm" class="ml-auto text-gray-400" />
           <span v-if="selectedGroupId" class="font-medium text-primary-600 dark:text-primary-400">
-            {{ availableGroups.find(g => g.id === selectedGroupId)?.name }}
+            {{ availableGroups.find((g) => g.id === selectedGroupId)?.name }}
           </span>
           <span v-else class="text-sm text-gray-400">?</span>
         </div>
@@ -25,27 +32,25 @@
           v-for="group in availableGroups"
           :key="group.id"
           class="flex cursor-pointer items-center gap-3 rounded-surface border-2 p-3 transition"
-          :class="selectedGroupId === group.id
-            ? 'border-primary-400 bg-primary-50/50 dark:border-primary-500/15 dark:bg-primary-500/8 dark:text-primary-500'
-            : 'border-gray-200 hover:border-gray-300 dark:border-dark-600 dark:hover:border-dark-500'"
+          :class="
+            selectedGroupId === group.id
+              ? 'border-primary-400 bg-primary-50/50 dark:border-primary-500/15 dark:bg-primary-500/8 dark:text-primary-500'
+              : 'border-gray-200 hover:border-gray-300 dark:border-dark-600 dark:hover:border-dark-500'
+          "
         >
-          <input
-            type="radio"
-            :value="group.id"
-            v-model="selectedGroupId"
-            class="sr-only"
-          />
+          <input type="radio" :value="group.id" v-model="selectedGroupId" class="sr-only" />
           <div
             class="flex h-5 w-5 items-center justify-center rounded-full border-2 transition"
-            :class="selectedGroupId === group.id
-              ? 'border-primary-500 bg-primary-500'
-              : 'border-gray-300 dark:border-dark-500'"
+            :class="
+              selectedGroupId === group.id
+                ? 'border-primary-500 bg-primary-500'
+                : 'border-gray-300 dark:border-dark-500'
+            "
           >
             <div v-if="selectedGroupId === group.id" class="h-2 w-2 rounded-full bg-white"></div>
           </div>
           <div class="flex-1">
             <span class="font-medium text-gray-900 dark:text-white">{{ group.name }}</span>
-
           </div>
         </label>
       </div>
@@ -58,7 +63,9 @@
 
     <template #footer>
       <div class="flex justify-end gap-3">
-        <button @click="$emit('close')" class="btn btn-secondary px-5">{{ t('common.cancel') }}</button>
+        <button @click="$emit('close')" class="btn btn-secondary px-5">{{
+          t('common.cancel')
+        }}</button>
         <button
           @click="handleReplace"
           :disabled="!selectedGroupId || submitting"
@@ -106,22 +113,29 @@ const submitting = ref(false)
 const availableGroups = computed(() => {
   if (!props.oldGroup) return []
   return props.allGroups.filter(
-    g => g.status === 'active' && g.is_exclusive && g.id !== props.oldGroup!.id
+    (g) => g.status === 'active' && g.is_exclusive && g.id !== props.oldGroup!.id,
   )
 })
 
-watch(() => props.show, (v) => {
-  if (v) {
-    selectedGroupId.value = null
-  }
-})
+watch(
+  () => props.show,
+  (v) => {
+    if (v) {
+      selectedGroupId.value = null
+    }
+  },
+)
 
 const handleReplace = async () => {
   if (!props.user || !props.oldGroup || !selectedGroupId.value) return
   submitting.value = true
 
   try {
-    const result = await adminAPI.users.replaceGroup(props.user.id, props.oldGroup.id, selectedGroupId.value)
+    const result = await adminAPI.users.replaceGroup(
+      props.user.id,
+      props.oldGroup.id,
+      selectedGroupId.value,
+    )
     appStore.showSuccess(t('admin.users.replaceGroupSuccess', { count: result.migrated_keys }))
     emit('success')
     emit('close')

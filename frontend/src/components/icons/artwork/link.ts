@@ -10,13 +10,13 @@ const PATH_VARIANTS: Variants = {
     rotate: [0, -5, 0],
     transition: {
       rotate: {
-        duration: 0.5
+        duration: 0.5,
       },
       duration: 1,
       times: [0, 0.2, 0.4, 0.6, 1],
-      ease: 'easeInOut'
-    }
-  }
+      ease: 'easeInOut',
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -31,9 +31,9 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71',
           variants: PATH_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -41,11 +41,11 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
           variants: PATH_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

@@ -24,7 +24,9 @@ export function serializeCreativeOutputDrag(payload: CreativeOutputDragPayload):
 }
 
 // 解析并校验历史输出拖放载荷，任何不可信或不完整的数据都按无效处理。
-export function parseCreativeOutputDrag(value: string | null | undefined): CreativeOutputDragPayload | null {
+export function parseCreativeOutputDrag(
+  value: string | null | undefined,
+): CreativeOutputDragPayload | null {
   if (!value) return null
   try {
     const parsed: unknown = JSON.parse(value)
@@ -33,7 +35,11 @@ export function parseCreativeOutputDrag(value: string | null | undefined): Creat
     if (typeof candidate.runId !== 'string') return null
     const runId = candidate.runId.trim()
     if (!CREATIVE_OUTPUT_RUN_ID_RE.test(runId)) return null
-    if (typeof candidate.outputIndex !== 'number' || !Number.isInteger(candidate.outputIndex) || candidate.outputIndex < 0) {
+    if (
+      typeof candidate.outputIndex !== 'number' ||
+      !Number.isInteger(candidate.outputIndex) ||
+      candidate.outputIndex < 0
+    ) {
       return null
     }
     return { runId, outputIndex: candidate.outputIndex }

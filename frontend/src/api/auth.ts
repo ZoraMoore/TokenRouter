@@ -16,7 +16,7 @@ import type {
   PublicSettings,
   ActionCaptchaRequestProof,
   TotpLoginResponse,
-  TotpLogin2FARequest
+  TotpLogin2FARequest,
 } from '@/types'
 
 /**
@@ -24,13 +24,7 @@ import type {
  */
 export type LoginResponse = AuthResponse | TotpLoginResponse
 
-export type OAuthLoginProvider =
-  | 'github'
-  | 'google'
-  | 'linuxdo'
-  | 'dingtalk'
-  | 'wechat'
-  | 'oidc'
+export type OAuthLoginProvider = 'github' | 'google' | 'linuxdo' | 'dingtalk' | 'wechat' | 'oidc'
 
 export interface OAuthLoginStart {
   provider: OAuthLoginProvider
@@ -62,18 +56,18 @@ export function buildOAuthLoginStartURL(request: OAuthLoginStart): string {
 
 export async function startOAuthLogin(
   request: OAuthLoginStart,
-  proof: ActionCaptchaRequestProof
+  proof: ActionCaptchaRequestProof,
 ): Promise<OAuthLoginStartResponse> {
   const { data } = await apiClient.post<OAuthLoginStartResponse>(
     `/auth/oauth/${request.provider}/start`,
     proof,
-    { params: request.params }
+    { params: request.params },
   )
   return data
 }
 
 export async function exchangeGoogleOneTap(
-  request: GoogleOneTapRequest
+  request: GoogleOneTapRequest,
 ): Promise<GoogleOneTapResponse> {
   const { data } = await apiClient.post<GoogleOneTapResponse>('/auth/oauth/google/one-tap', request)
   return data
@@ -264,9 +258,7 @@ export interface OAuthAdoptionDecision {
   adoptAvatar?: boolean
 }
 
-function serializeOAuthAdoptionDecision(
-  decision?: OAuthAdoptionDecision
-): Record<string, boolean> {
+function serializeOAuthAdoptionDecision(decision?: OAuthAdoptionDecision): Record<string, boolean> {
   const payload: Record<string, boolean> = {}
 
   if (typeof decision?.adoptDisplayName === 'boolean') {
@@ -280,25 +272,25 @@ function serializeOAuthAdoptionDecision(
 }
 
 export function isOAuthLoginCompletion(
-  completion: Partial<OAuthTokenResponse>
+  completion: Partial<OAuthTokenResponse>,
 ): completion is OAuthTokenResponse {
   return typeof completion.access_token === 'string' && completion.access_token.trim().length > 0
 }
 
 export function getOAuthCompletionKind(
-  completion: Partial<OAuthTokenResponse>
+  completion: Partial<OAuthTokenResponse>,
 ): OAuthCompletionKind {
   return isOAuthLoginCompletion(completion) ? 'login' : 'bind'
 }
 
 export function getPendingOAuthBindLoginKind(
-  completion: PendingOAuthBindLoginResponse
+  completion: PendingOAuthBindLoginResponse,
 ): OAuthCompletionKind {
   return getOAuthCompletionKind(completion)
 }
 
 export function isPendingOAuthCreateAccountRequired(
-  completion: Pick<PendingOAuthBindLoginResponse, 'error'>
+  completion: Pick<PendingOAuthBindLoginResponse, 'error'>,
 ): boolean {
   return completion.error === 'invitation_required'
 }
@@ -307,7 +299,7 @@ export function hasPendingOAuthSuggestedProfile(
   completion: Pick<
     PendingOAuthBindLoginResponse,
     'suggested_display_name' | 'suggested_avatar_url'
-  >
+  >,
 ): boolean {
   return Boolean(completion.suggested_display_name || completion.suggested_avatar_url)
 }
@@ -390,55 +382,106 @@ export function hasExplicitWeChatOAuthCapabilities(
   wechat_oauth_open_enabled: boolean
   wechat_oauth_mp_enabled: boolean
 } {
-  return typeof settings?.wechat_oauth_open_enabled === 'boolean'
-    && typeof settings?.wechat_oauth_mp_enabled === 'boolean'
+  return (
+    typeof settings?.wechat_oauth_open_enabled === 'boolean' &&
+    typeof settings?.wechat_oauth_mp_enabled === 'boolean'
+  )
 }
 
 export function resolveWeChatOAuthStart(
   settings: WeChatOAuthPublicSettings | null | undefined,
-  userAgent?: string
+  userAgent?: string,
 ): ResolvedWeChatOAuthStart {
-  const normalizedUserAgent = (userAgent
-    ?? (typeof navigator !== 'undefined' ? navigator.userAgent : '')
-    ?? '').trim()
+  const normalizedUserAgent = (
+    userAgent ??
+    (typeof navigator !== 'undefined' ? navigator.userAgent : '') ??
+    ''
+  ).trim()
   const isWeChatBrowser = /MicroMessenger/i.test(normalizedUserAgent)
   const legacyEnabled = settings?.wechat_oauth_enabled ?? false
-  const openEnabled = typeof settings?.wechat_oauth_open_enabled === 'boolean'
-    ? settings.wechat_oauth_open_enabled
-    : legacyEnabled
-  const mpEnabled = typeof settings?.wechat_oauth_mp_enabled === 'boolean'
-    ? settings.wechat_oauth_mp_enabled
-    : legacyEnabled
-  const mobileEnabled = typeof settings?.wechat_oauth_mobile_enabled === 'boolean'
-    ? settings.wechat_oauth_mobile_enabled
-    : false
+  const openEnabled =
+    typeof settings?.wechat_oauth_open_enabled === 'boolean'
+      ? settings.wechat_oauth_open_enabled
+      : legacyEnabled
+  const mpEnabled =
+    typeof settings?.wechat_oauth_mp_enabled === 'boolean'
+      ? settings.wechat_oauth_mp_enabled
+      : legacyEnabled
+  const mobileEnabled =
+    typeof settings?.wechat_oauth_mobile_enabled === 'boolean'
+      ? settings.wechat_oauth_mobile_enabled
+      : false
 
   if (isWeChatBrowser) {
     if (mpEnabled) {
-      return { mode: 'mp', openEnabled, mpEnabled, mobileEnabled, isWeChatBrowser, unavailableReason: null }
+      return {
+        mode: 'mp',
+        openEnabled,
+        mpEnabled,
+        mobileEnabled,
+        isWeChatBrowser,
+        unavailableReason: null,
+      }
     }
     if (openEnabled) {
-      return { mode: null, openEnabled, mpEnabled, mobileEnabled, isWeChatBrowser, unavailableReason: 'external_browser_required' }
+      return {
+        mode: null,
+        openEnabled,
+        mpEnabled,
+        mobileEnabled,
+        isWeChatBrowser,
+        unavailableReason: 'external_browser_required',
+      }
     }
-    return { mode: null, openEnabled, mpEnabled, mobileEnabled, isWeChatBrowser, unavailableReason: 'not_configured' }
+    return {
+      mode: null,
+      openEnabled,
+      mpEnabled,
+      mobileEnabled,
+      isWeChatBrowser,
+      unavailableReason: 'not_configured',
+    }
   }
 
   if (openEnabled) {
-    return { mode: 'open', openEnabled, mpEnabled, mobileEnabled, isWeChatBrowser, unavailableReason: null }
+    return {
+      mode: 'open',
+      openEnabled,
+      mpEnabled,
+      mobileEnabled,
+      isWeChatBrowser,
+      unavailableReason: null,
+    }
   }
   if (mpEnabled) {
-    return { mode: null, openEnabled, mpEnabled, mobileEnabled, isWeChatBrowser, unavailableReason: 'wechat_browser_required' }
+    return {
+      mode: null,
+      openEnabled,
+      mpEnabled,
+      mobileEnabled,
+      isWeChatBrowser,
+      unavailableReason: 'wechat_browser_required',
+    }
   }
-  return { mode: null, openEnabled, mpEnabled, mobileEnabled, isWeChatBrowser, unavailableReason: 'not_configured' }
+  return {
+    mode: null,
+    openEnabled,
+    mpEnabled,
+    mobileEnabled,
+    isWeChatBrowser,
+    unavailableReason: 'not_configured',
+  }
 }
 
 export function resolveWeChatOAuthStartStrict(
   settings: WeChatOAuthPublicSettings | null | undefined,
   userAgent?: string,
 ): ResolvedWeChatOAuthStart {
-  const normalizedUserAgent = (userAgent
-    ?? (typeof navigator !== 'undefined' ? navigator.userAgent : '')
-    ?? '').trim()
+  const normalizedUserAgent = (
+    userAgent ??
+    (typeof navigator !== 'undefined' ? navigator.userAgent : '') ??
+    ''
+  ).trim()
   const isWeChatBrowser = /MicroMessenger/i.test(normalizedUserAgent)
 
   if (!hasExplicitWeChatOAuthCapabilities(settings)) {
@@ -461,18 +504,18 @@ export function resolveWeChatOAuthStartStrict(
  * @returns Response with countdown seconds
  */
 export async function sendVerifyCode(
-  request: SendVerifyCodeRequest
+  request: SendVerifyCodeRequest,
 ): Promise<SendVerifyCodeResponse> {
   const { data } = await apiClient.post<SendVerifyCodeResponse>('/auth/send-verify-code', request)
   return data
 }
 
 export async function sendPendingOAuthVerifyCode(
-  request: SendVerifyCodeRequest
+  request: SendVerifyCodeRequest,
 ): Promise<PendingOAuthSendVerifyCodeResponse> {
   const { data } = await apiClient.post<PendingOAuthSendVerifyCodeResponse>(
     '/auth/oauth/pending/send-verify-code',
-    request
+    request,
   )
   return data
 }
@@ -493,7 +536,9 @@ export interface ValidatePromoCodeResponse {
  * @returns Validation result with bonus amount if valid
  */
 export async function validatePromoCode(code: string): Promise<ValidatePromoCodeResponse> {
-  const { data } = await apiClient.post<ValidatePromoCodeResponse>('/auth/validate-promo-code', { code })
+  const { data } = await apiClient.post<ValidatePromoCodeResponse>('/auth/validate-promo-code', {
+    code,
+  })
   return data
 }
 
@@ -510,8 +555,13 @@ export interface ValidateInvitationCodeResponse {
  * @param code - Invitation code to validate
  * @returns Validation result
  */
-export async function validateInvitationCode(code: string): Promise<ValidateInvitationCodeResponse> {
-  const { data } = await apiClient.post<ValidateInvitationCodeResponse>('/auth/validate-invitation-code', { code })
+export async function validateInvitationCode(
+  code: string,
+): Promise<ValidateInvitationCodeResponse> {
+  const { data } = await apiClient.post<ValidateInvitationCodeResponse>(
+    '/auth/validate-invitation-code',
+    { code },
+  )
   return data
 }
 
@@ -537,7 +587,9 @@ export interface ForgotPasswordResponse {
  * @param request - Email and optional Turnstile token
  * @returns Response with message
  */
-export async function forgotPassword(request: ForgotPasswordRequest): Promise<ForgotPasswordResponse> {
+export async function forgotPassword(
+  request: ForgotPasswordRequest,
+): Promise<ForgotPasswordResponse> {
   const { data } = await apiClient.post<ForgotPasswordResponse>('/auth/forgot-password', request)
   return data
 }
@@ -576,7 +628,7 @@ export async function resetPassword(request: ResetPasswordRequest): Promise<Rese
 export async function completeLinuxDoOAuthRegistration(
   invitationCode: string,
   decision?: OAuthAdoptionDecision,
-  affiliateCode?: string
+  affiliateCode?: string,
 ): Promise<OAuthTokenResponse> {
   return createPendingLinuxDoOAuthAccount(invitationCode, decision, affiliateCode)
 }
@@ -589,7 +641,7 @@ export async function completeLinuxDoOAuthRegistration(
 export async function completeOIDCOAuthRegistration(
   invitationCode: string,
   decision?: OAuthAdoptionDecision,
-  affiliateCode?: string
+  affiliateCode?: string,
 ): Promise<OAuthTokenResponse> {
   return createPendingOIDCOAuthAccount(invitationCode, decision, affiliateCode)
 }
@@ -597,7 +649,7 @@ export async function completeOIDCOAuthRegistration(
 export async function completeWeChatOAuthRegistration(
   invitationCode: string,
   decision?: OAuthAdoptionDecision,
-  affiliateCode?: string
+  affiliateCode?: string,
 ): Promise<OAuthTokenResponse> {
   return createPendingWeChatOAuthAccount(invitationCode, decision, affiliateCode)
 }
@@ -606,15 +658,15 @@ async function createPendingOAuthAccount(
   provider: 'linuxdo' | 'oidc' | 'wechat' | 'dingtalk',
   invitationCode: string,
   decision?: OAuthAdoptionDecision,
-  affiliateCode?: string
+  affiliateCode?: string,
 ): Promise<PendingOAuthCreateAccountResponse> {
   const { data } = await apiClient.post<PendingOAuthCreateAccountResponse>(
     `/auth/oauth/${provider}/complete-registration`,
     {
       invitation_code: invitationCode,
       ...(affiliateCode?.trim() ? { aff_code: affiliateCode.trim() } : {}),
-      ...serializeOAuthAdoptionDecision(decision)
-    }
+      ...serializeOAuthAdoptionDecision(decision),
+    },
   )
   return data
 }
@@ -622,7 +674,7 @@ async function createPendingOAuthAccount(
 export async function createPendingLinuxDoOAuthAccount(
   invitationCode: string,
   decision?: OAuthAdoptionDecision,
-  affiliateCode?: string
+  affiliateCode?: string,
 ): Promise<PendingOAuthCreateAccountResponse> {
   return createPendingOAuthAccount('linuxdo', invitationCode, decision, affiliateCode)
 }
@@ -630,7 +682,7 @@ export async function createPendingLinuxDoOAuthAccount(
 export async function createPendingOIDCOAuthAccount(
   invitationCode: string,
   decision?: OAuthAdoptionDecision,
-  affiliateCode?: string
+  affiliateCode?: string,
 ): Promise<PendingOAuthCreateAccountResponse> {
   return createPendingOAuthAccount('oidc', invitationCode, decision, affiliateCode)
 }
@@ -638,23 +690,23 @@ export async function createPendingOIDCOAuthAccount(
 export async function createPendingWeChatOAuthAccount(
   invitationCode: string,
   decision?: OAuthAdoptionDecision,
-  affiliateCode?: string
+  affiliateCode?: string,
 ): Promise<PendingOAuthCreateAccountResponse> {
   return createPendingOAuthAccount('wechat', invitationCode, decision, affiliateCode)
 }
 
 export async function completePendingOAuthBindLogin(
-  decision?: OAuthAdoptionDecision
+  decision?: OAuthAdoptionDecision,
 ): Promise<PendingOAuthBindLoginResponse> {
   const { data } = await apiClient.post<PendingOAuthBindLoginResponse>(
     '/auth/oauth/pending/exchange',
-    serializeOAuthAdoptionDecision(decision)
+    serializeOAuthAdoptionDecision(decision),
   )
   return data
 }
 
 export async function exchangePendingOAuthCompletion(
-  decision?: OAuthAdoptionDecision
+  decision?: OAuthAdoptionDecision,
 ): Promise<PendingOAuthExchangeResponse> {
   return completePendingOAuthBindLogin(decision)
 }

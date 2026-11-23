@@ -12,7 +12,12 @@ vi.mock('../client', () => ({
   },
 }))
 
-import { getRollbackVersions, performUpdate, rollback, type RollbackVersionInfo } from '@/api/admin/system'
+import {
+  getRollbackVersions,
+  performUpdate,
+  rollback,
+  type RollbackVersionInfo,
+} from '@/api/admin/system'
 
 describe('admin system rollback API', () => {
   beforeEach(() => {
@@ -25,8 +30,8 @@ describe('admin system rollback API', () => {
       {
         version: '0.1.146',
         published_at: '2026-07-07T00:00:00Z',
-        html_url: 'https://github.com/TokenFlux/TokenRouter/releases/tag/v0.1.146'
-      }
+        html_url: 'https://github.com/TokenFlux/TokenRouter/releases/tag/v0.1.146',
+      },
     ]
     get.mockResolvedValue({ data: { versions } })
 
@@ -42,7 +47,7 @@ describe('admin system rollback API', () => {
     await performUpdate()
 
     expect(post).toHaveBeenCalledWith('/admin/system/update', undefined, {
-      timeout: 15 * 60 * 1000
+      timeout: 15 * 60 * 1000,
     })
   })
 
@@ -54,7 +59,7 @@ describe('admin system rollback API', () => {
     expect(post).toHaveBeenCalledWith(
       '/admin/system/rollback',
       { version: '0.1.146' },
-      { timeout: 15 * 60 * 1000 }
+      { timeout: 15 * 60 * 1000 },
     )
     expect(result.need_restart).toBe(true)
   })
@@ -65,7 +70,7 @@ describe('admin system rollback API', () => {
     await rollback()
 
     expect(post).toHaveBeenCalledWith('/admin/system/rollback', undefined, {
-      timeout: 15 * 60 * 1000
+      timeout: 15 * 60 * 1000,
     })
   })
 })

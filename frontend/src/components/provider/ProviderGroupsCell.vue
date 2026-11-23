@@ -56,11 +56,7 @@
     </Teleport>
 
     <!-- 点击外部关闭 popover -->
-    <div
-      v-if="showPopover"
-      class="fixed inset-0 z-40"
-      @click="showPopover = false"
-    />
+    <div v-if="showPopover" class="fixed inset-0 z-40" @click="showPopover = false" />
   </div>
   <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
 </template>
@@ -80,7 +76,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  maxDisplay: 4
+  maxDisplay: 4,
 })
 
 const { t } = useI18n()
@@ -127,7 +123,7 @@ const popoverStyle = computed(() => {
 
   return {
     top: `${top}px`,
-    left: `${left}px`
+    left: `${left}px`,
   }
 })
 
@@ -138,7 +134,14 @@ const handleKeydown = (e: KeyboardEvent) => {
   }
 }
 
-useFloatingMotion(moreButtonRef, () => showPopover.value, () => { showPopover.value = false }, () => {})
+useFloatingMotion(
+  moreButtonRef,
+  () => showPopover.value,
+  () => {
+    showPopover.value = false
+  },
+  () => {},
+)
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)

@@ -9,7 +9,7 @@
         'input input-trigger',
         // 日期控件文字沿用既有的中性灰(比 .input 默认色略浅),保持现状视觉。
         'text-gray-700 dark:text-gray-300',
-        isOpen && 'date-picker-trigger-open'
+        isOpen && 'date-picker-trigger-open',
       ]"
     >
       <span class="date-picker-icon">
@@ -33,13 +33,20 @@
         <div class="date-picker-body">
           <!-- 快捷范围：桌面端纵向分组排列，窄屏折成可换行的 chip -->
           <div class="date-picker-presets">
-            <div v-for="(group, index) in presetGroups" :key="index" class="date-picker-preset-group">
+            <div
+              v-for="(group, index) in presetGroups"
+              :key="index"
+              class="date-picker-preset-group"
+            >
               <button
                 v-for="preset in group"
                 :key="preset.value"
                 type="button"
                 @click="selectPreset(preset)"
-                :class="['date-picker-preset', isPresetActive(preset) && 'date-picker-preset-active']"
+                :class="[
+                  'date-picker-preset',
+                  isPresetActive(preset) && 'date-picker-preset-active',
+                ]"
               >
                 <span class="truncate">{{ t(preset.labelKey) }}</span>
                 <Icon
@@ -87,7 +94,7 @@
                   'date-picker-day-cell',
                   cell.inRange && 'date-picker-day-in-range',
                   cell.isRangeStart && 'date-picker-day-range-start',
-                  cell.isRangeEnd && 'date-picker-day-range-end'
+                  cell.isRangeEnd && 'date-picker-day-range-end',
                 ]"
               >
                 <button
@@ -99,7 +106,7 @@
                   :class="[
                     'date-picker-day',
                     (cell.isRangeStart || cell.isRangeEnd) && 'date-picker-day-selected',
-                    cell.isToday && 'date-picker-day-today'
+                    cell.isToday && 'date-picker-day-today',
                   ]"
                   @click="selectDay(cell.date)"
                   @mouseenter="hoverDate = cell.date"
@@ -129,7 +136,12 @@
             <button type="button" class="btn btn-secondary btn-sm h-8" @click="cancel">
               {{ t('common.cancel') }}
             </button>
-            <button type="button" class="btn btn-primary btn-sm h-8" :disabled="selectingEnd" @click="apply">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm h-8"
+              :disabled="selectingEnd"
+              @click="apply"
+            >
               {{ t('dates.apply') }}
             </button>
           </div>
@@ -216,7 +228,7 @@ const dropdownStyle = computed(() => {
     top: position.top === null ? 'auto' : `${position.top}px`,
     bottom: position.bottom === null ? 'auto' : `${position.bottom}px`,
     width: `${position.width}px`,
-    maxHeight: `${position.maxHeight}px`
+    maxHeight: `${position.maxHeight}px`,
   }
 })
 
@@ -268,9 +280,9 @@ const presets: DatePreset[] = [
       const start = new Date(end.getTime() - 15 * 60 * 1000)
       return {
         start: formatDateTimeToString(start),
-        end: formatDateTimeToString(end)
+        end: formatDateTimeToString(end),
       }
-    }
+    },
   },
   {
     labelKey: 'dates.last30Minutes',
@@ -281,9 +293,9 @@ const presets: DatePreset[] = [
       const start = new Date(end.getTime() - 30 * 60 * 1000)
       return {
         start: formatDateTimeToString(start),
-        end: formatDateTimeToString(end)
+        end: formatDateTimeToString(end),
       }
-    }
+    },
   },
   {
     labelKey: 'dates.today',
@@ -291,7 +303,7 @@ const presets: DatePreset[] = [
     getRange: () => {
       const t = today.value
       return { start: t, end: t }
-    }
+    },
   },
   {
     labelKey: 'dates.yesterday',
@@ -301,7 +313,7 @@ const presets: DatePreset[] = [
       d.setDate(d.getDate() - 1)
       const yesterday = formatDateToString(d)
       return { start: yesterday, end: yesterday }
-    }
+    },
   },
   {
     labelKey: 'dates.last24Hours',
@@ -311,9 +323,9 @@ const presets: DatePreset[] = [
       const start = new Date(end.getTime() - 24 * 60 * 60 * 1000)
       return {
         start: formatDateToString(start),
-        end: formatDateToString(end)
+        end: formatDateToString(end),
       }
-    }
+    },
   },
   {
     labelKey: 'dates.last7Days',
@@ -324,7 +336,7 @@ const presets: DatePreset[] = [
       d.setDate(d.getDate() - 6)
       const start = formatDateToString(d)
       return { start, end }
-    }
+    },
   },
   {
     labelKey: 'dates.last14Days',
@@ -335,7 +347,7 @@ const presets: DatePreset[] = [
       d.setDate(d.getDate() - 13)
       const start = formatDateToString(d)
       return { start, end }
-    }
+    },
   },
   {
     labelKey: 'dates.last30Days',
@@ -346,7 +358,7 @@ const presets: DatePreset[] = [
       d.setDate(d.getDate() - 29)
       const start = formatDateToString(d)
       return { start, end }
-    }
+    },
   },
   {
     labelKey: 'dates.thisMonth',
@@ -355,7 +367,7 @@ const presets: DatePreset[] = [
       const now = new Date()
       const start = formatDateToString(new Date(now.getFullYear(), now.getMonth(), 1))
       return { start, end: today.value }
-    }
+    },
   },
   {
     labelKey: 'dates.lastMonth',
@@ -365,8 +377,8 @@ const presets: DatePreset[] = [
       const start = formatDateToString(new Date(now.getFullYear(), now.getMonth() - 1, 1))
       const end = formatDateToString(new Date(now.getFullYear(), now.getMonth(), 0))
       return { start, end }
-    }
-  }
+    },
+  },
 ]
 
 // 下拉中的展示分组：分钟/小时级、单日、滚动天数、自然月。匹配顺序仍以 presets 为准。
@@ -374,20 +386,21 @@ const presetGroupValues = [
   ['last15Minutes', 'last30Minutes', 'last24Hours'],
   ['today', 'yesterday'],
   ['7days', '14days', '30days'],
-  ['thisMonth', 'lastMonth']
+  ['thisMonth', 'lastMonth'],
 ]
 
 const presetGroups = presetGroupValues.map((values) =>
   values
     .map((value) => presets.find((preset) => preset.value === value))
-    .filter((preset): preset is DatePreset => !!preset)
+    .filter((preset): preset is DatePreset => !!preset),
 )
 
 // 弹层打开期间触发器继续显示已生效的范围，点应用后才切换文案。
 const displayValue = computed(() => {
-  const committed = isOpen.value && snapshot.value
-    ? snapshot.value
-    : { start: localStartDate.value, end: localEndDate.value, preset: activePreset.value }
+  const committed =
+    isOpen.value && snapshot.value
+      ? snapshot.value
+      : { start: localStartDate.value, end: localEndDate.value, preset: activePreset.value }
 
   if (committed.preset) {
     const preset = presets.find((p) => p.value === committed.preset)
@@ -409,7 +422,10 @@ const parseLocalDate = (dateStr: string): Date => {
 }
 
 const formatDate = (dateStr: string): string => {
-  return parseLocalDate(dateStr).toLocaleDateString(dateLocale.value, { month: 'short', day: 'numeric' })
+  return parseLocalDate(dateStr).toLocaleDateString(dateLocale.value, {
+    month: 'short',
+    day: 'numeric',
+  })
 }
 
 // 底栏摘要带年份；分钟级预设的值含时刻，一并显示到分钟。
@@ -418,14 +434,17 @@ const formatSummaryDate = (value: string): string => {
   const text = parseLocalDate(value).toLocaleDateString(dateLocale.value, {
     year: 'numeric',
     month: 'short',
-    day: 'numeric'
+    day: 'numeric',
   })
   return value.length > 10 ? `${text} ${value.slice(11, 16)}` : text
 }
 
 const monthLabel = computed(() => {
   if (!viewMonth.value) return ''
-  return parseLocalDate(viewMonth.value).toLocaleDateString(dateLocale.value, { year: 'numeric', month: 'long' })
+  return parseLocalDate(viewMonth.value).toLocaleDateString(dateLocale.value, {
+    year: 'numeric',
+    month: 'long',
+  })
 })
 
 // 中文日历以周一开头，英文以周日开头。
@@ -478,7 +497,7 @@ const calendarCells = computed<CalendarCell[]>(() => {
         isToday: false,
         inRange: false,
         isRangeStart: false,
-        isRangeEnd: false
+        isRangeEnd: false,
       }
     }
     const current = new Date(first.getFullYear(), first.getMonth(), day)
@@ -493,7 +512,7 @@ const calendarCells = computed<CalendarCell[]>(() => {
       isToday: date === today.value,
       inRange: hasRange && start !== end && date >= start && date <= end,
       isRangeStart: hasRange && date === start,
-      isRangeEnd: hasRange && date === end
+      isRangeEnd: hasRange && date === end,
     }
   })
 })
@@ -505,7 +524,9 @@ const showMonthOf = (value: string) => {
 
 const shiftMonth = (offset: number) => {
   const current = parseLocalDate(viewMonth.value)
-  viewMonth.value = formatDateToString(new Date(current.getFullYear(), current.getMonth() + offset, 1))
+  viewMonth.value = formatDateToString(
+    new Date(current.getFullYear(), current.getMonth() + offset, 1),
+  )
 }
 
 // 第一次点击确定开始日期，第二次点击确定结束日期；反向点选时自动对调。
@@ -583,7 +604,7 @@ const open = () => {
   snapshot.value = {
     start: localStartDate.value,
     end: localEndDate.value,
-    preset: activePreset.value
+    preset: activePreset.value,
   }
   selectingEnd.value = false
   hoverDate.value = null
@@ -623,7 +644,7 @@ const apply = () => {
   emit('change', {
     startDate: localStartDate.value,
     endDate: localEndDate.value,
-    preset: activePreset.value
+    preset: activePreset.value,
   })
   isOpen.value = false
 }
@@ -633,13 +654,18 @@ const updateDropdownPosition = () => {
   const trigger = containerRef.value?.getBoundingClientRect()
   if (!trigger) return
   const triggerCenter = trigger.left + trigger.width / 2
-  dropdownPosition.value = getFloatingPanelPosition(trigger, window.innerWidth, window.innerHeight, {
-    viewportPadding: dropdownMargin,
-    maxWidth: dropdownWidth,
-    maxHeightRatio: 0.85,
-    align: triggerCenter > window.innerWidth / 2 ? 'right' : 'left',
-    pinLeftOnMobile: false
-  })
+  dropdownPosition.value = getFloatingPanelPosition(
+    trigger,
+    window.innerWidth,
+    window.innerHeight,
+    {
+      viewportPadding: dropdownMargin,
+      maxWidth: dropdownWidth,
+      maxHeightRatio: 0.85,
+      align: triggerCenter > window.innerWidth / 2 ? 'right' : 'left',
+      pinLeftOnMobile: false,
+    },
+  )
 }
 
 useFloatingMotion(containerRef, () => isOpen.value, close, updateDropdownPosition)
@@ -671,7 +697,7 @@ watch(
   (val) => {
     localStartDate.value = val
     onDateChange()
-  }
+  },
 )
 
 watch(
@@ -679,7 +705,7 @@ watch(
   (val) => {
     localEndDate.value = val
     onDateChange()
-  }
+  },
 )
 
 onMounted(() => {

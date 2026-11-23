@@ -17,7 +17,7 @@ export function buildAuthErrorMessage(
   error: unknown,
   options: {
     fallback: string
-  }
+  },
 ): string {
   const { fallback } = options
   const message = extractErrorMessage(error)

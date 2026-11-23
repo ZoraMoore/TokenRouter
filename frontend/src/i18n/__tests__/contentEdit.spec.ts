@@ -16,7 +16,13 @@ import {
 
 // 已保存过一次的内容：原文为中文，英文译文对应当前原文版本。
 function saved(): LocalizedUpdate<string> {
-  return { source: '原文', source_locale: 'zh-Hans', revision: 3, source_revision: 2, translations: { en: { value: 'English', source_revision: 2 } } }
+  return {
+    source: '原文',
+    source_locale: 'zh-Hans',
+    revision: 3,
+    source_revision: 2,
+    translations: { en: { value: 'English', source_revision: 2 } },
+  }
 }
 
 describe('译文编辑', () => {
@@ -31,7 +37,11 @@ describe('译文编辑', () => {
     const changed = updateSource(saved(), '新原文')
     expect(changed.reviewed_locales).toEqual([])
     expect(translationStatus(changed, 'en')).toBe('stale')
-    expect(translationSummary(changed)).toEqual({ locales: ['en'], stale: true, sourceLocaleMissing: false })
+    expect(translationSummary(changed)).toEqual({
+      locales: ['en'],
+      stale: true,
+      sourceLocaleMissing: false,
+    })
     const confirmed = markStillValid(changed, 'en')
     expect(translationStatus(confirmed, 'en')).toBe('translated')
     expect(confirmed.translations.en.value).toBe('English')
@@ -45,14 +55,26 @@ describe('译文编辑', () => {
   })
 
   it('原文语言未知时，修改原文填入当前语言', () => {
-    const legacy: LocalizedUpdate<string> = { source: 'TokenRouter', source_locale: null, revision: 1, source_revision: 1, translations: {} }
+    const legacy: LocalizedUpdate<string> = {
+      source: 'TokenRouter',
+      source_locale: null,
+      revision: 1,
+      source_revision: 1,
+      translations: {},
+    }
     expect(updateSource(legacy, 'Token Router', 'en').source_locale).toBe('en')
     expect(withDefaultSource(legacy, 'en').source_locale).toBeNull()
     expect(withDefaultSource({ ...legacy, revision: 0 }, 'en').source_locale).toBe('en')
   })
 
   it('当前语言已有译文时，原文语言保持未知', () => {
-    const legacy: LocalizedUpdate<string> = { source: '站点', source_locale: null, revision: 1, source_revision: 1, translations: { en: { value: 'Site', source_revision: 1 } } }
+    const legacy: LocalizedUpdate<string> = {
+      source: '站点',
+      source_locale: null,
+      revision: 1,
+      source_revision: 1,
+      translations: { en: { value: 'Site', source_revision: 1 } },
+    }
     expect(updateSource(legacy, '新站点', 'en').source_locale).toBeNull()
   })
 
@@ -74,7 +96,16 @@ describe('译文编辑', () => {
   })
 
   it('历史内容定下原文语言时，删除同语言的旧译文', () => {
-    const legacy: LocalizedUpdate<string> = { source: 'TokenRouter', source_locale: null, revision: 1, source_revision: 1, translations: { en: { value: 'TokenRouter', source_revision: 1 }, 'zh-Hans': { value: '中转站', source_revision: 1 } } }
+    const legacy: LocalizedUpdate<string> = {
+      source: 'TokenRouter',
+      source_locale: null,
+      revision: 1,
+      source_revision: 1,
+      translations: {
+        en: { value: 'TokenRouter', source_revision: 1 },
+        'zh-Hans': { value: '中转站', source_revision: 1 },
+      },
+    }
     const content = adoptSourceLocale(legacy, 'en')
     expect(content.source_locale).toBe('en')
     expect(content.translations.en).toBeUndefined()

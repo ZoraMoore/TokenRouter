@@ -5,7 +5,7 @@ import {
   isStepUpBlocked,
   isStepUpCancelled,
   stepUpBlockReason,
-  StepUpCancelledError
+  StepUpCancelledError,
 } from '../useStepUp'
 
 describe('useStepUp error classification', () => {
@@ -23,7 +23,9 @@ describe('useStepUp error classification', () => {
   })
 
   it('surfaces the block reason marker', () => {
-    expect(stepUpBlockReason({ reason: 'STEP_UP_ADMIN_API_KEY_FORBIDDEN' })).toBe('STEP_UP_ADMIN_API_KEY_FORBIDDEN')
+    expect(stepUpBlockReason({ reason: 'STEP_UP_ADMIN_API_KEY_FORBIDDEN' })).toBe(
+      'STEP_UP_ADMIN_API_KEY_FORBIDDEN',
+    )
     expect(stepUpBlockReason({ code: 'OTHER' })).toBe('')
   })
 })
@@ -39,14 +41,22 @@ describe('useStepUp.run', () => {
   it('re-throws non-step-up errors without prompting', async () => {
     const stepUp = useStepUp()
     const err = { status: 500, code: 'INTERNAL' }
-    await expect(stepUp.run(async () => { throw err })).rejects.toBe(err)
+    await expect(
+      stepUp.run(async () => {
+        throw err
+      }),
+    ).rejects.toBe(err)
     expect(stepUp.visible.value).toBe(false)
   })
 
   it('re-throws blocked errors without prompting', async () => {
     const stepUp = useStepUp()
     const err = { status: 403, code: 'STEP_UP_TOTP_NOT_ENABLED' }
-    await expect(stepUp.run(async () => { throw err })).rejects.toBe(err)
+    await expect(
+      stepUp.run(async () => {
+        throw err
+      }),
+    ).rejects.toBe(err)
     expect(stepUp.visible.value).toBe(false)
   })
 
@@ -70,7 +80,9 @@ describe('useStepUp.run', () => {
   it('throws a cancellation sentinel (not the original error) if the user cancels the prompt', async () => {
     const stepUp = useStepUp()
     const err = { status: 403, code: 'STEP_UP_REQUIRED' }
-    const promise = stepUp.run(async () => { throw err })
+    const promise = stepUp.run(async () => {
+      throw err
+    })
     await vi.waitFor(() => expect(stepUp.visible.value).toBe(true))
     stepUp.onCancel()
     await expect(promise).rejects.toBeInstanceOf(StepUpCancelledError)

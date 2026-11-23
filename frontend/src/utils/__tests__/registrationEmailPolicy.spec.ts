@@ -6,7 +6,7 @@ import {
   normalizeRegistrationEmailSuffixDomain,
   normalizeRegistrationEmailSuffixDomains,
   normalizeRegistrationEmailSuffixWhitelist,
-  parseRegistrationEmailSuffixWhitelistInput
+  parseRegistrationEmailSuffixWhitelistInput,
 } from '@/utils/registrationEmailPolicy'
 
 describe('registrationEmailPolicy utils', () => {
@@ -26,8 +26,8 @@ describe('registrationEmailPolicy utils', () => {
         ' @foo.bar ',
         '@foo.bar',
         '*.EDU.CN',
-        '*.edu.cn'
-      ])
+        '*.edu.cn',
+      ]),
     ).toEqual(['example.com', 'foo.bar', '*.edu.cn'])
   })
 
@@ -36,7 +36,7 @@ describe('registrationEmailPolicy utils', () => {
     expect(parseRegistrationEmailSuffixWhitelistInput(input)).toEqual([
       'example.com',
       'foo.bar',
-      '*.edu.cn'
+      '*.edu.cn',
     ])
   })
 
@@ -62,8 +62,8 @@ describe('registrationEmailPolicy utils', () => {
         '',
         '-invalid.com',
         ' @foo.bar ',
-        '*.EDU.CN'
-      ])
+        '*.EDU.CN',
+      ]),
     ).toEqual(['@example.com', '@foo.bar', '*.edu.cn'])
   })
 
@@ -108,14 +108,14 @@ describe('registrationEmailPolicy utils', () => {
     expect(
       formatRegistrationEmailSuffixWhitelistForMessage(
         ['@a.com', '@b.com', '@c.com', '@d.com', '@e.com'],
-        { separator: ', ', more: (count) => `and ${count} more` }
-      )
+        { separator: ', ', more: (count) => `and ${count} more` },
+      ),
     ).toBe('@a.com, @b.com, @c.com, @d.com, @e.com')
     expect(
       formatRegistrationEmailSuffixWhitelistForMessage(
         ['@a.com', '@b.com', '@c.com', '@d.com', '@e.com', '*.edu.cn', '@f.com'],
-        { separator: ', ', more: (count) => `and ${count} more` }
-      )
+        { separator: ', ', more: (count) => `and ${count} more` },
+      ),
     ).toBe('@a.com, @b.com, @c.com, @d.com, @e.com, and 2 more')
   })
 })

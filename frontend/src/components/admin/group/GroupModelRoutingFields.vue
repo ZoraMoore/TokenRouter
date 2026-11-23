@@ -39,12 +39,8 @@
               :value="rule.pattern"
               type="text"
               class="input"
-              :placeholder="
-                t('admin.groups.modelRouting.modelPatternPlaceholder')
-              "
-              @input="
-                emit('pattern', rule, ($event.target as HTMLInputElement).value)
-              "
+              :placeholder="t('admin.groups.modelRouting.modelPatternPlaceholder')"
+              @input="emit('pattern', rule, ($event.target as HTMLInputElement).value)"
             />
           </div>
           <div>
@@ -61,9 +57,7 @@
                 <button
                   type="button"
                   class="shrink-0 rounded-compact focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                  :aria-label="
-                    t('admin.groups.settings.removeItem', { name: provider.name })
-                  "
+                  :aria-label="t('admin.groups.settings.removeItem', { name: provider.name })"
                   @click="emit('removeProvider', rule, provider.id)"
                 >
                   <Icon name="x" size="sm" />
@@ -76,20 +70,13 @@
                 :value="search.keywords[getKey(rule)] || ''"
                 type="text"
                 class="input"
-                :placeholder="
-                  t('admin.groups.modelRouting.searchProviderPlaceholder')
-                "
-                @input="
-                  emit('search', rule, ($event.target as HTMLInputElement).value)
-                "
+                :placeholder="t('admin.groups.modelRouting.searchProviderPlaceholder')"
+                @input="emit('search', rule, ($event.target as HTMLInputElement).value)"
                 @focus="emit('focus', rule)"
               />
               <MotionTransition name="dropdown-fade">
                 <div
-                  v-if="
-                    search.open[getKey(rule)] &&
-                    search.results[getKey(rule)]?.length
-                  "
+                  v-if="search.open[getKey(rule)] && search.results[getKey(rule)]?.length"
                   class="dropdown absolute left-0 right-0 z-50 mt-1 max-h-menu-sm overflow-auto"
                 >
                   <button
@@ -97,20 +84,14 @@
                     :key="provider.id"
                     type="button"
                     class="dropdown-item-sm"
-                    :disabled="
-                      rule.providers.some((selected) => selected.id === provider.id)
-                    "
+                    :disabled="rule.providers.some((selected) => selected.id === provider.id)"
                     :class="{
-                      'opacity-50': rule.providers.some(
-                        (selected) => selected.id === provider.id,
-                      ),
+                      'opacity-50': rule.providers.some((selected) => selected.id === provider.id),
                     }"
                     @click="emit('selectProvider', rule, provider)"
                   >
                     <span class="min-w-0 break-all">{{ provider.name }}</span>
-                    <span class="shrink-0 text-xs text-gray-400"
-                      >#{{ provider.id }}</span
-                    >
+                    <span class="shrink-0 text-xs text-gray-400">#{{ provider.id }}</span>
                   </button>
                 </div>
               </MotionTransition>

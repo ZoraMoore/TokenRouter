@@ -8,12 +8,7 @@
     :aria-label="t('admin.providers.upstreamUsage.query')"
     @click="query"
   >
-    <Icon
-      name="refresh"
-      size="xs"
-      :class="{ 'animate-spin': loading }"
-      :stroke-width="2"
-    />
+    <Icon name="refresh" size="xs" :class="{ 'animate-spin': loading }" :stroke-width="2" />
     {{ t('admin.providers.usageWindow.activeQuery') }}
   </button>
 </template>
@@ -25,14 +20,17 @@ import type { Provider } from '@/types'
 import Icon from '@/components/icons/Icon.vue'
 import { isUpstreamUsageQueryEnabled } from '@/utils/upstreamUsage'
 
-const props = withDefaults(defineProps<{
-  provider: Provider
-  loading?: boolean
-  request?: ((provider: Provider, options?: { force?: boolean }) => void) | null
-}>(), {
-  loading: false,
-  request: null
-})
+const props = withDefaults(
+  defineProps<{
+    provider: Provider
+    loading?: boolean
+    request?: ((provider: Provider, options?: { force?: boolean }) => void) | null
+  }>(),
+  {
+    loading: false,
+    request: null,
+  },
+)
 
 const { t } = useI18n()
 

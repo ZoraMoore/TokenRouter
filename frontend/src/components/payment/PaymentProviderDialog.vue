@@ -1,7 +1,11 @@
 <template>
   <BaseDialog
     :show="show"
-    :title="editing ? t('admin.settings.payment.editProvider') : t('admin.settings.payment.createProvider')"
+    :title="
+      editing
+        ? t('admin.settings.payment.editProvider')
+        : t('admin.settings.payment.createProvider')
+    "
     width="wide"
     @close="emit('close')"
   >
@@ -31,11 +35,29 @@
 
       <!-- Toggles + Payment mode + Supported types (single row) -->
       <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <ToggleSwitch :label="t('common.enabled')" :checked="form.enabled" @toggle="form.enabled = !form.enabled" />
-        <ToggleSwitch :label="t('admin.settings.payment.refundEnabled')" :checked="form.refund_enabled" @toggle="form.refund_enabled = !form.refund_enabled; if (!form.refund_enabled) form.allow_user_refund = false" />
-        <ToggleSwitch v-if="form.refund_enabled" :label="t('admin.settings.payment.allowUserRefund')" :checked="form.allow_user_refund" @toggle="form.allow_user_refund = !form.allow_user_refund" />
+        <ToggleSwitch
+          :label="t('common.enabled')"
+          :checked="form.enabled"
+          @toggle="form.enabled = !form.enabled"
+        />
+        <ToggleSwitch
+          :label="t('admin.settings.payment.refundEnabled')"
+          :checked="form.refund_enabled"
+          @toggle="
+            form.refund_enabled = !form.refund_enabled;
+            if (!form.refund_enabled) form.allow_user_refund = false;
+          "
+        />
+        <ToggleSwitch
+          v-if="form.refund_enabled"
+          :label="t('admin.settings.payment.allowUserRefund')"
+          :checked="form.allow_user_refund"
+          @toggle="form.allow_user_refund = !form.allow_user_refund"
+        />
         <div v-if="supportsPaymentMode" class="flex items-center gap-2">
-          <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.paymentMode') }}</span>
+          <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{
+            t('admin.settings.payment.paymentMode')
+          }}</span>
           <div v-segmented class="segmented">
             <button
               v-for="mode in paymentModeOptions"
@@ -44,11 +66,14 @@
               @click="form.payment_mode = mode.value"
               class="segmented-item px-2.5 py-1 text-xs"
               :class="{ 'segmented-item-active': form.payment_mode === mode.value }"
-            >{{ mode.label }}</button>
+              >{{ mode.label }}</button
+            >
           </div>
         </div>
         <div v-if="availableTypes.length > 1" class="flex items-center gap-2">
-          <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.supportedTypes') }}</span>
+          <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{
+            t('admin.settings.payment.supportedTypes')
+          }}</span>
           <div class="flex flex-wrap gap-1.5">
             <button
               v-for="pt in availableTypes"
@@ -61,7 +86,8 @@
                   ? 'border-primary-500/60 bg-primary-50 text-primary-700 dark:border-primary-500/15 dark:bg-primary-500/8 dark:text-primary-500'
                   : 'border-gray-300 bg-white text-gray-600 hover:border-gray-400 hover:bg-gray-50 dark:border-dark-600 dark:bg-dark-950 dark:text-gray-300 dark:hover:border-dark-500',
               ]"
-            >{{ pt.label }}</button>
+              >{{ pt.label }}</button
+            >
           </div>
         </div>
       </div>
@@ -81,20 +107,43 @@
         <template #row="{ item: method }">
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div>
-              <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.customMethodType') }}</label>
-              <input v-model="method.type" type="text" class="input mt-1" placeholder="credit_card" />
+              <label class="text-xs text-gray-500 dark:text-gray-400">{{
+                t('admin.settings.payment.customMethodType')
+              }}</label>
+              <input
+                v-model="method.type"
+                type="text"
+                class="input mt-1"
+                placeholder="credit_card"
+              />
             </div>
             <div>
-              <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.customMethodUpstreamType') }}</label>
-              <input v-model="method.upstreamType" type="text" class="input mt-1" placeholder="credit_card" />
+              <label class="text-xs text-gray-500 dark:text-gray-400">{{
+                t('admin.settings.payment.customMethodUpstreamType')
+              }}</label>
+              <input
+                v-model="method.upstreamType"
+                type="text"
+                class="input mt-1"
+                placeholder="credit_card"
+              />
             </div>
             <div>
-              <LocalizedEditor data-testid="method-display-name" :label="t('admin.settings.payment.customMethodDisplayName')" label-class="text-xs text-gray-500 dark:text-gray-400" :placeholder="t('admin.settings.payment.customMethodDisplayNamePlaceholder')" :model-value="method.displayNameLocalization || originalContent(method.displayName)" @update:model-value="method.displayNameLocalization = $event; method.displayName = $event.source" />
+              <LocalizedEditor
+                data-testid="method-display-name"
+                :label="t('admin.settings.payment.customMethodDisplayName')"
+                label-class="text-xs text-gray-500 dark:text-gray-400"
+                :placeholder="t('admin.settings.payment.customMethodDisplayNamePlaceholder')"
+                :model-value="method.displayNameLocalization || originalContent(method.displayName)"
+                @update:model-value="
+                  method.displayNameLocalization = $event;
+                  method.displayName = $event.source;
+                "
+              />
             </div>
           </div>
         </template>
       </RuleListEditor>
-
 
       <!-- Config fields -->
       <div class="border-t border-gray-200 pt-4 dark:border-dark-700">
@@ -121,11 +170,29 @@
                 class="space-y-1.5 border-t border-white/10 pt-2 first:border-t-0 first:pt-0"
               >
                 <p class="font-medium text-white">{{ item.title }}</p>
-                <p><span class="text-gray-300">{{ t('admin.settings.payment.guideOpenLabel') }}</span>{{ item.open }}</p>
-                <p><span class="text-gray-300">{{ t('admin.settings.payment.guideCallLabel') }}</span>{{ item.call }}</p>
-                <p><span class="text-gray-300">{{ t('admin.settings.payment.guideFallbackLabel') }}</span>{{ item.fallback }}</p>
+                <p
+                  ><span class="text-gray-300">{{
+                    t('admin.settings.payment.guideOpenLabel')
+                  }}</span
+                  >{{ item.open }}</p
+                >
+                <p
+                  ><span class="text-gray-300">{{
+                    t('admin.settings.payment.guideCallLabel')
+                  }}</span
+                  >{{ item.call }}</p
+                >
+                <p
+                  ><span class="text-gray-300">{{
+                    t('admin.settings.payment.guideFallbackLabel')
+                  }}</span
+                  >{{ item.fallback }}</p
+                >
               </div>
-              <p v-if="paymentGuide.note" class="border-t border-white/10 pt-2 text-xs text-gray-300">
+              <p
+                v-if="paymentGuide.note"
+                class="border-t border-white/10 pt-2 text-xs text-gray-300"
+              >
                 {{ paymentGuide.note }}
               </p>
             </div>
@@ -138,11 +205,15 @@
           <div v-for="field in resolvedFields" :key="field.key">
             <label class="input-label">
               {{ field.label }}
-              <span v-if="field.optional" class="text-xs text-gray-400">({{ t('common.optional') }})</span>
+              <span v-if="field.optional" class="text-xs text-gray-400"
+                >({{ t('common.optional') }})</span
+              >
               <span v-else class="text-red-500"> *</span>
             </label>
             <textarea
-              v-if="field.sensitive && field.key.toLowerCase().includes('key') && field.key !== 'pkey'"
+              v-if="
+                field.sensitive && field.key.toLowerCase().includes('key') && field.key !== 'pkey'
+              "
               v-model="config[field.key]"
               rows="3"
               class="input font-mono text-xs"
@@ -163,7 +234,9 @@
                 data-lpignore="true"
                 data-bwignore="true"
                 spellcheck="false"
-                :placeholder="editing ? t('admin.providers.leaveEmptyToKeep') : (field.defaultValue || '')"
+                :placeholder="
+                  editing ? t('admin.providers.leaveEmptyToKeep') : field.defaultValue || ''
+                "
               />
               <button
                 type="button"
@@ -187,7 +260,10 @@
               class="input"
               :placeholder="field.defaultValue || ''"
             />
-            <p v-if="field.hintKey" class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+            <p
+              v-if="field.hintKey"
+              class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400"
+            >
               {{ t(field.hintKey) }}
             </p>
           </div>
@@ -196,38 +272,76 @@
         <!-- Callback URLs (each = editable URL + fixed path) -->
         <div v-if="callbackPaths" class="mt-4 space-y-3">
           <div v-if="callbackPaths.notifyUrl">
-            <label class="input-label">{{ t('admin.settings.payment.field_notifyUrl') }} <span class="text-red-500">*</span></label>
+            <label class="input-label"
+              >{{ t('admin.settings.payment.field_notifyUrl') }}
+              <span class="text-red-500">*</span></label
+            >
             <div class="flex">
-              <input v-model="notifyBaseUrl" type="text" class="input min-w-0 flex-1 !rounded-r-none !border-r-0" :placeholder="defaultBaseUrl" />
-              <span class="inline-flex items-center whitespace-nowrap rounded-r-control border border-gray-300 bg-gray-50 px-3 text-xs text-gray-500 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400">{{ callbackPaths.notifyUrl }}</span>
+              <input
+                v-model="notifyBaseUrl"
+                type="text"
+                class="input min-w-0 flex-1 !rounded-r-none !border-r-0"
+                :placeholder="defaultBaseUrl"
+              />
+              <span
+                class="inline-flex items-center whitespace-nowrap rounded-r-control border border-gray-300 bg-gray-50 px-3 text-xs text-gray-500 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400"
+                >{{ callbackPaths.notifyUrl }}</span
+              >
             </div>
           </div>
           <div v-if="callbackPaths.returnUrl">
-            <label class="input-label">{{ t('admin.settings.payment.field_returnUrl') }} <span class="text-red-500">*</span></label>
+            <label class="input-label"
+              >{{ t('admin.settings.payment.field_returnUrl') }}
+              <span class="text-red-500">*</span></label
+            >
             <div class="flex">
-              <input v-model="returnBaseUrl" type="text" class="input min-w-0 flex-1 !rounded-r-none !border-r-0" :placeholder="defaultBaseUrl" />
-              <span class="inline-flex items-center whitespace-nowrap rounded-r-control border border-gray-300 bg-gray-50 px-3 text-xs text-gray-500 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400">{{ callbackPaths.returnUrl }}</span>
+              <input
+                v-model="returnBaseUrl"
+                type="text"
+                class="input min-w-0 flex-1 !rounded-r-none !border-r-0"
+                :placeholder="defaultBaseUrl"
+              />
+              <span
+                class="inline-flex items-center whitespace-nowrap rounded-r-control border border-gray-300 bg-gray-50 px-3 text-xs text-gray-500 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400"
+                >{{ callbackPaths.returnUrl }}</span
+              >
             </div>
           </div>
         </div>
 
         <!-- 服务商 Webhook 提示 -->
-        <div v-if="providerWebhookUrl" class="mt-3 rounded-control border border-blue-200 bg-blue-50 p-3 dark:border-blue-800/50 dark:bg-blue-900/20">
+        <div
+          v-if="providerWebhookUrl"
+          class="mt-3 rounded-control border border-blue-200 bg-blue-50 p-3 dark:border-blue-800/50 dark:bg-blue-900/20"
+        >
           <p class="text-xs text-blue-700 dark:text-blue-300">
             {{ t(providerWebhookHint) }}
           </p>
-          <code class="mt-1 block break-all rounded-compact bg-blue-100 px-2 py-1 text-xs text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">
+          <code
+            class="mt-1 block break-all rounded-compact bg-blue-100 px-2 py-1 text-xs text-blue-800 dark:bg-blue-900/40 dark:text-blue-200"
+          >
             {{ providerWebhookUrl }}
           </code>
-          <p v-if="form.provider_key === 'stripe'" class="mt-2 text-xs leading-relaxed text-blue-700 dark:text-blue-300">
-            {{ t('admin.settings.payment.stripeWebhookApiVersionHint', { version: STRIPE_SDK_API_VERSION }) }}
+          <p
+            v-if="form.provider_key === 'stripe'"
+            class="mt-2 text-xs leading-relaxed text-blue-700 dark:text-blue-300"
+          >
+            {{
+              t('admin.settings.payment.stripeWebhookApiVersionHint', {
+                version: STRIPE_SDK_API_VERSION,
+              })
+            }}
           </p>
         </div>
       </div>
 
       <!-- Per-type limits (collapsible) -->
       <div v-if="limitableTypes.length" class="border-t border-gray-200 pt-4 dark:border-dark-700">
-        <button type="button" @click="limitsExpanded = !limitsExpanded" class="flex w-full items-center justify-between">
+        <button
+          type="button"
+          @click="limitsExpanded = !limitsExpanded"
+          class="flex w-full items-center justify-between"
+        >
           <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
             {{ t('admin.settings.payment.limitsTitle') }}
           </h4>
@@ -245,38 +359,63 @@
               :key="lt.value"
               class="rounded-control border border-gray-100 p-3 dark:border-dark-700"
             >
-              <p class="mb-2 text-xs font-medium text-gray-700 dark:text-gray-300">{{ lt.label }}</p>
+              <p class="mb-2 text-xs font-medium text-gray-700 dark:text-gray-300">{{
+                lt.label
+              }}</p>
               <div class="grid grid-cols-3 gap-3">
                 <div>
-                  <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitSingleMin') }}</label>
+                  <label class="text-xs text-gray-500 dark:text-gray-400">{{
+                    t('admin.settings.payment.limitSingleMin')
+                  }}</label>
                   <input
                     type="number"
                     :value="getLimitVal(lt.value, 'singleMin')"
-                    @input="setLimitVal(lt.value, 'singleMin', ($event.target as HTMLInputElement).value)"
-                    class="input mt-0.5" min="1" step="0.01" :placeholder="limitPlaceholder(lt.value)"
+                    @input="
+                      setLimitVal(lt.value, 'singleMin', ($event.target as HTMLInputElement).value)
+                    "
+                    class="input mt-0.5"
+                    min="1"
+                    step="0.01"
+                    :placeholder="limitPlaceholder(lt.value)"
                   />
                 </div>
                 <div>
-                  <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitSingleMax') }}</label>
+                  <label class="text-xs text-gray-500 dark:text-gray-400">{{
+                    t('admin.settings.payment.limitSingleMax')
+                  }}</label>
                   <input
                     type="number"
                     :value="getLimitVal(lt.value, 'singleMax')"
-                    @input="setLimitVal(lt.value, 'singleMax', ($event.target as HTMLInputElement).value)"
-                    class="input mt-0.5" min="1" step="0.01" :placeholder="limitPlaceholder(lt.value)"
+                    @input="
+                      setLimitVal(lt.value, 'singleMax', ($event.target as HTMLInputElement).value)
+                    "
+                    class="input mt-0.5"
+                    min="1"
+                    step="0.01"
+                    :placeholder="limitPlaceholder(lt.value)"
                   />
                 </div>
                 <div>
-                  <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitDaily') }}</label>
+                  <label class="text-xs text-gray-500 dark:text-gray-400">{{
+                    t('admin.settings.payment.limitDaily')
+                  }}</label>
                   <input
                     type="number"
                     :value="getLimitVal(lt.value, 'dailyLimit')"
-                    @input="setLimitVal(lt.value, 'dailyLimit', ($event.target as HTMLInputElement).value)"
-                    class="input mt-0.5" min="1" step="0.01" :placeholder="limitPlaceholder(lt.value)"
+                    @input="
+                      setLimitVal(lt.value, 'dailyLimit', ($event.target as HTMLInputElement).value)
+                    "
+                    class="input mt-0.5"
+                    min="1"
+                    step="0.01"
+                    :placeholder="limitPlaceholder(lt.value)"
                   />
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-400 dark:text-gray-500">{{ t('admin.settings.payment.limitsHint') }}</p>
+            <p class="text-xs text-gray-400 dark:text-gray-500">{{
+              t('admin.settings.payment.limitsHint')
+            }}</p>
           </div>
         </Collapse>
       </div>
@@ -284,7 +423,9 @@
 
     <template #footer>
       <div class="flex flex-wrap justify-end gap-3">
-        <button type="button" @click="emit('close')" class="btn btn-secondary">{{ t('common.cancel') }}</button>
+        <button type="button" @click="emit('close')" class="btn btn-secondary">{{
+          t('common.cancel')
+        }}</button>
         <button
           v-if="form.provider_key === 'easypay'"
           type="button"
@@ -292,9 +433,18 @@
           class="btn btn-secondary"
           @click="handleTest"
         >
-          {{ testing ? t('admin.settings.payment.testingConnection') : t('admin.settings.payment.testConnection') }}
+          {{
+            testing
+              ? t('admin.settings.payment.testingConnection')
+              : t('admin.settings.payment.testConnection')
+          }}
         </button>
-        <button type="submit" form="provider-form" :disabled="saving || testing" class="btn btn-primary">
+        <button
+          type="submit"
+          form="provider-form"
+          :disabled="saving || testing"
+          class="btn btn-primary"
+        >
           {{ saving ? t('common.saving') : t('common.save') }}
         </button>
       </div>
@@ -370,22 +520,26 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
-  save: [payload: {
-    provider_key: string
-    name: string
-    supported_types: string[]
-    enabled: boolean
-    payment_mode: string
-    refund_enabled: boolean
-    allow_user_refund: boolean
-    config: Record<string, string>
-    limits: string
-  }]
-  test: [payload: {
-    provider_key: string
-    instance_id?: number
-    config: Record<string, string>
-  }]
+  save: [
+    payload: {
+      provider_key: string
+      name: string
+      supported_types: string[]
+      enabled: boolean
+      payment_mode: string
+      refund_enabled: boolean
+      allow_user_refund: boolean
+      config: Record<string, string>
+      limits: string
+    },
+  ]
+  test: [
+    payload: {
+      provider_key: string
+      instance_id?: number
+      config: Record<string, string>
+    },
+  ]
 }>()
 
 const { t } = useI18n()
@@ -434,8 +588,8 @@ const providerWebhookUrl = computed(() => {
   return providerWebhookHintMap[form.provider_key] && path ? defaultBaseUrl + path : ''
 })
 
-const providerWebhookHint = computed(() =>
-  providerWebhookHintMap[form.provider_key] || 'admin.settings.payment.stripeWebhookHint',
+const providerWebhookHint = computed(
+  () => providerWebhookHintMap[form.provider_key] || 'admin.settings.payment.stripeWebhookHint',
 )
 
 const callbackPaths = computed(() => PROVIDER_CALLBACK_PATHS[form.provider_key] || null)
@@ -460,7 +614,7 @@ const availableTypes = computed(() => {
   const base = getAvailableTypes(form.provider_key, props.allPaymentTypes, props.redirectLabel)
   if (form.provider_key === 'easypay') {
     for (const method of normalizedEasyPayCustomMethods()) {
-      if (!base.some(opt => opt.value === method.type)) {
+      if (!base.some((opt) => opt.value === method.type)) {
         base.push({
           value: method.type,
           label: method.displayName || method.type,
@@ -469,16 +623,14 @@ const availableTypes = computed(() => {
     }
   }
   // 兜底处理 allPaymentTypes 中没有的服务商私有类型标签。
-  return base.map(opt =>
-    opt.label === opt.value
-      ? { ...opt, label: t(`payment.methods.${opt.value}`, opt.value) }
-      : opt,
+  return base.map((opt) =>
+    opt.label === opt.value ? { ...opt, label: t(`payment.methods.${opt.value}`, opt.value) } : opt,
   )
 })
 
 const resolvedFields = computed(() => {
   const fields = PROVIDER_CONFIG_FIELDS[form.provider_key] || []
-  return fields.map(f => ({
+  return fields.map((f) => ({
     ...f,
     label: f.label || t(`admin.settings.payment.field_${f.key}`),
   }))
@@ -554,9 +706,9 @@ const limitableTypes = computed(() => {
   if (form.provider_key === 'stripe') {
     return [{ value: 'stripe', label: 'Stripe' }]
   }
-  const selected = form.supported_types.filter(t => t !== 'easypay')
-  return selected.map(v => {
-    const found = props.allPaymentTypes.find(pt => pt.value === v)
+  const selected = form.supported_types.filter((t) => t !== 'easypay')
+  return selected.map((v) => {
+    const found = props.allPaymentTypes.find((pt) => pt.value === v)
     return found || { value: v, label: v }
   })
 })
@@ -568,7 +720,7 @@ function isTypeSelected(type: string): boolean {
 
 function toggleType(type: string) {
   if (form.supported_types.includes(type)) {
-    form.supported_types = form.supported_types.filter(t => t !== type)
+    form.supported_types = form.supported_types.filter((t) => t !== type)
   } else {
     form.supported_types = [...form.supported_types, type]
   }
@@ -576,14 +728,14 @@ function toggleType(type: string) {
 
 function normalizedEasyPayCustomMethods(): EasyPayCustomMethod[] {
   return easyPayCustomMethods
-    .map(method => ({
+    .map((method) => ({
       id: method.id,
       displayNameLocalization: method.displayNameLocalization,
       type: normalizeEasyPayCustomMethodCode(method.type),
       upstreamType: normalizeEasyPayCustomMethodCode(method.upstreamType),
       displayName: method.displayName.trim(),
     }))
-    .filter(method => method.type || method.upstreamType || method.displayName)
+    .filter((method) => method.type || method.upstreamType || method.displayName)
 }
 
 function normalizeEasyPayCustomMethodCode(value: string): string {
@@ -591,7 +743,13 @@ function normalizeEasyPayCustomMethodCode(value: string): string {
 }
 
 function addEasyPayCustomMethod() {
-  easyPayCustomMethods.push({ id: newContentID(), type: '', upstreamType: '', displayName: '', displayNameLocalization: originalContent('', getLocale()) })
+  easyPayCustomMethods.push({
+    id: newContentID(),
+    type: '',
+    upstreamType: '',
+    displayName: '',
+    displayNameLocalization: originalContent('', getLocale()),
+  })
 }
 
 function removeEasyPayCustomMethod(index: number) {
@@ -606,9 +764,9 @@ function onKeyChange() {
 }
 
 function clearConfig() {
-  Object.keys(config).forEach(k => delete config[k])
-  Object.keys(limits).forEach(k => delete limits[k])
-  Object.keys(visibleFields).forEach(k => delete visibleFields[k])
+  Object.keys(config).forEach((k) => delete config[k])
+  Object.keys(limits).forEach((k) => delete limits[k])
+  Object.keys(visibleFields).forEach((k) => delete visibleFields[k])
   notifyBaseUrl.value = ''
   returnBaseUrl.value = ''
   limitsExpanded.value = false
@@ -630,7 +788,7 @@ function getLimitVal(paymentType: string, field: string): string {
 function hasAnyLimit(paymentType: string): boolean {
   const l = limits[paymentType]
   if (!l) return false
-  return (l.singleMin > 0) || (l.singleMax > 0) || (l.dailyLimit > 0)
+  return l.singleMin > 0 || l.singleMax > 0 || l.dailyLimit > 0
 }
 
 /** Dynamic placeholder: "不限制" if sibling has value, "使用全局配置" if all empty */
@@ -722,8 +880,8 @@ function validateRequiredProviderConfig(): boolean {
 function buildProviderConfig(): Record<string, string> {
   const clearableConfigKeys = new Set(
     (PROVIDER_CONFIG_FIELDS[form.provider_key] || [])
-      .filter(field => field.clearable)
-      .map(field => field.key),
+      .filter((field) => field.clearable)
+      .map((field) => field.key),
   )
   const filteredConfig: Record<string, string> = {}
   for (const [k, v] of Object.entries(config)) {
@@ -766,8 +924,8 @@ function syncEasyPayCustomMethods(): string[] {
     customTypes.push(method.type)
   }
   form.supported_types = form.supported_types
-    .map(type => normalizeEasyPayCustomMethodCode(type))
-    .filter(type => baseTypes.has(type) || customTypes.includes(type))
+    .map((type) => normalizeEasyPayCustomMethodCode(type))
+    .filter((type) => baseTypes.has(type) || customTypes.includes(type))
   for (const customType of customTypes) {
     if (!form.supported_types.includes(customType)) {
       form.supported_types.push(customType)
@@ -807,7 +965,7 @@ function validateEasyPayCustomMethods(): string | null {
 function emitValidationError(msg: string) {
   // Use a custom event or inject appStore — for now use window alert fallback
   // The parent handles this via the save event validation
-  import('@/stores').then(m => m.useAppStore().showError(msg))
+  import('@/stores').then((m) => m.useAppStore().showError(msg))
 }
 
 // --- Public API for parent to call ---
@@ -832,7 +990,7 @@ function loadProvider(provider: ProviderInstance) {
   form.enabled = provider.enabled
   // 将旧数据或跨服务商写入的 payment_mode 归一化到当前服务商允许的值。
   form.payment_mode = isValidPaymentMode(provider.provider_key, provider.payment_mode || '')
-    ? (provider.payment_mode || '')
+    ? provider.payment_mode || ''
     : defaultPaymentMode(provider.provider_key)
   form.refund_enabled = provider.refund_enabled
   form.allow_user_refund = provider.allow_user_refund
@@ -867,7 +1025,9 @@ function loadProvider(provider: ProviderInstance) {
         limits[pt] = { ...fields }
       }
       limitsExpanded.value = Object.keys(limits).length > 0
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 }
 

@@ -13,7 +13,18 @@ const mockGetDashboardStats = vi.fn()
 vi.mock('@/api', () => ({
   authAPI: {
     getCurrentUser: vi.fn().mockResolvedValue({
-      data: { id: 1, username: 'test', email: 'test@example.com', role: 'user', balance: 100, concurrency: 5, status: 'active', allowed_groups: null, created_at: '', updated_at: '' },
+      data: {
+        id: 1,
+        username: 'test',
+        email: 'test@example.com',
+        role: 'user',
+        balance: 100,
+        concurrency: 5,
+        status: 'active',
+        allowed_groups: null,
+        created_at: '',
+        updated_at: '',
+      },
     }),
     logout: vi.fn(),
     refreshToken: vi.fn(),
@@ -117,7 +128,10 @@ describe('Dashboard 数据加载', () => {
   it('加载中显示 loading 状态', async () => {
     let resolveStats: (v: any) => void
     mockGetDashboardStats.mockImplementation(
-      () => new Promise((resolve) => { resolveStats = resolve })
+      () =>
+        new Promise((resolve) => {
+          resolveStats = resolve
+        }),
     )
 
     const wrapper = mount(DashboardTestComponent)

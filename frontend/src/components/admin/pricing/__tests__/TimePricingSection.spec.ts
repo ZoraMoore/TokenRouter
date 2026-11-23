@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import TimePricingSection from '../TimePricingSection.vue'
 import { createDefaultTimePricingForm } from '../types'
 
-vi.mock('vue-i18n', async importOriginal => ({
-  ...await importOriginal<typeof import('vue-i18n')>(),
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({ t: (key: string) => key }),
 }))
 
@@ -71,9 +71,9 @@ describe('TimePricingSection', () => {
 
     const timeInputs = wrapper.findAll('input[inputmode="numeric"]')
     expect(timeInputs).toHaveLength(2)
-    expect(timeInputs.every(input => input.attributes('type') === 'text')).toBe(true)
-    expect(timeInputs.every(input => input.attributes('maxlength') === '8')).toBe(true)
-    expect(timeInputs.every(input => input.attributes('placeholder') === 'HH:mm:ss')).toBe(true)
+    expect(timeInputs.every((input) => input.attributes('type') === 'text')).toBe(true)
+    expect(timeInputs.every((input) => input.attributes('maxlength') === '8')).toBe(true)
+    expect(timeInputs.every((input) => input.attributes('placeholder') === 'HH:mm:ss')).toBe(true)
     const multiplier = wrapper.get('input[type="number"]')
     expect(multiplier.attributes('min')).toBe('0.01')
     expect(multiplier.attributes('step')).toBe('0.01')
@@ -91,7 +91,10 @@ describe('TimePricingSection', () => {
 
     wrapper.getComponent(SelectStub).vm.$emit('update:modelValue', 'Europe/London')
     await wrapper.get('input[type="number"]').trigger('blur')
-    expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual({ ...value, timezone: 'Europe/London' })
+    expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual({
+      ...value,
+      timezone: 'Europe/London',
+    })
     expect(wrapper.emitted('update:modelValue')?.[1]?.[0]).toEqual({
       ...value,
       periods: [{ ...value.periods[0], multiplier: '2.00' }],
@@ -127,7 +130,9 @@ describe('TimePricingSection', () => {
       attachTo: document.body,
       props: {
         modelValue: value,
-        'onUpdate:modelValue': updated => { void wrapper.setProps({ modelValue: updated }) },
+        'onUpdate:modelValue': (updated) => {
+          void wrapper.setProps({ modelValue: updated })
+        },
       },
       global: { stubs: { Select: SelectStub, Icon: true, 'transition-group': true } },
     })
@@ -143,5 +148,4 @@ describe('TimePricingSection', () => {
     expect(input.value).toBe('10:30:00')
     wrapper.unmount()
   })
-
 })

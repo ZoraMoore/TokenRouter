@@ -4,11 +4,7 @@
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
         {{ t('admin.dashboard.groupDistribution') }}
       </h3>
-      <div
-        v-segmented
-        v-if="showMetricToggle"
-        class="segmented"
-      >
+      <div v-segmented v-if="showMetricToggle" class="segmented">
         <button
           type="button"
           class="segmented-item px-2.5 py-1 text-xs"
@@ -29,7 +25,10 @@
     </div>
     <ChartSkeleton v-if="loading" variant="distribution" />
     <!-- 桌面端表格与圆环图顶部对齐。 -->
-    <div v-else-if="displayGroupStats.length > 0 && chartData" class="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6">
+    <div
+      v-else-if="displayGroupStats.length > 0 && chartData"
+      class="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6"
+    >
       <div class="h-48 w-48 shrink-0">
         <Bar v-if="chartType === 'bar'" :data="chartData" :options="barOptions" />
         <Doughnut v-else :data="doughnutChartData" :options="doughnutOptions" />
@@ -42,21 +41,36 @@
               <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
-              <th v-if="showProviderCost" class="pb-2 text-right">{{ t('admin.dashboard.providerCost') }}</th>
-              <th v-if="showStandardCost" class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
+              <th v-if="showProviderCost" class="pb-2 text-right">{{
+                t('admin.dashboard.providerCost')
+              }}</th>
+              <th v-if="showStandardCost" class="pb-2 text-right">{{
+                t('admin.dashboard.standard')
+              }}</th>
             </tr>
           </thead>
           <tbody>
             <template v-for="group in displayGroupStats" :key="group.group_id">
-              <tr data-icon-trigger
+              <tr
+                data-icon-trigger
                 class="group/breakdown border-t border-gray-100 transition-colors dark:border-dark-600"
-                :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
-                @click="enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)"
+                :class="
+                  enableBreakdown && group.group_id > 0
+                    ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40'
+                    : ''
+                "
+                @click="
+                  enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)
+                "
               >
                 <!-- 有明细的分组在悬停整行时着色，未分组项使用普通文字色。 -->
                 <td
                   class="max-w-[100px] truncate py-1.5 font-medium text-gray-900 dark:text-white"
-                  :class="enableBreakdown && group.group_id > 0 ? 'group-hover/breakdown:text-primary-600 dark:group-hover/breakdown:text-primary-500' : ''"
+                  :class="
+                    enableBreakdown && group.group_id > 0
+                      ? 'group-hover/breakdown:text-primary-600 dark:group-hover/breakdown:text-primary-500'
+                      : ''
+                  "
                   :title="group.group_name || String(group.group_id)"
                 >
                   <span class="inline-flex items-center gap-1">
@@ -80,22 +94,31 @@
                 <td class="py-1.5 text-right text-green-600 dark:text-green-400">
                   {{ balanceUnitSymbol }}{{ formatCost(group.actual_cost) }}
                 </td>
-                <td v-if="showProviderCost" class="py-1.5 text-right text-orange-500 dark:text-orange-400">
+                <td
+                  v-if="showProviderCost"
+                  class="py-1.5 text-right text-orange-500 dark:text-orange-400"
+                >
                   {{ usdUnitSymbol }}{{ formatCost(group.provider_cost) }}
                 </td>
-                <td v-if="showStandardCost" class="py-1.5 text-right text-gray-400 dark:text-gray-500">
+                <td
+                  v-if="showStandardCost"
+                  class="py-1.5 text-right text-gray-400 dark:text-gray-500"
+                >
                   {{ usdUnitSymbol }}{{ formatCost(group.cost) }}
                 </td>
               </tr>
               <!-- User breakdown sub-rows -->
-              <ExpandableTableRow :open="expandedKey === `group-${group.group_id}`" :colspan="distributionColspan">
-                  <UserBreakdownSubTable
-                    :items="breakdownItems"
-                    :loading="breakdownLoading"
-                    :show-provider-cost="showProviderCost"
-                    :show-standard-cost="showStandardCost"
-                  />
-                </ExpandableTableRow>
+              <ExpandableTableRow
+                :open="expandedKey === `group-${group.group_id}`"
+                :colspan="distributionColspan"
+              >
+                <UserBreakdownSubTable
+                  :items="breakdownItems"
+                  :loading="breakdownLoading"
+                  :show-provider-cost="showProviderCost"
+                  :show-standard-cost="showStandardCost"
+                />
+              </ExpandableTableRow>
             </template>
           </tbody>
         </table>
@@ -117,7 +140,15 @@ import ExpandableTableRow from '@/components/common/ExpandableTableRow.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Chart as ChartJS, ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend } from 'chart.js'
+import {
+  Chart as ChartJS,
+  ArcElement,
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  Tooltip,
+  Legend,
+} from 'chart.js'
 import { Bar, Doughnut } from 'vue-chartjs'
 import ChartSkeleton from '@/components/common/ChartSkeleton.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
@@ -139,27 +170,30 @@ type DistributionMetric = 'tokens' | 'actual_cost'
 // 图表默认为圆环图，用户用量页使用水平条形图。
 type GroupChartType = 'doughnut' | 'bar'
 
-const props = withDefaults(defineProps<{
-  groupStats: GroupStat[]
-  loading?: boolean
-  metric?: DistributionMetric
-  chartType?: GroupChartType
-  showMetricToggle?: boolean
-  enableBreakdown?: boolean
-  showProviderCost?: boolean
-  showStandardCost?: boolean
-  startDate?: string
-  endDate?: string
-  filters?: Record<string, any>
-}>(), {
-  loading: false,
-  metric: 'tokens',
-  chartType: 'doughnut',
-  showMetricToggle: false,
-  enableBreakdown: true,
-  showProviderCost: true,
-  showStandardCost: true,
-})
+const props = withDefaults(
+  defineProps<{
+    groupStats: GroupStat[]
+    loading?: boolean
+    metric?: DistributionMetric
+    chartType?: GroupChartType
+    showMetricToggle?: boolean
+    enableBreakdown?: boolean
+    showProviderCost?: boolean
+    showStandardCost?: boolean
+    startDate?: string
+    endDate?: string
+    filters?: Record<string, any>
+  }>(),
+  {
+    loading: false,
+    metric: 'tokens',
+    chartType: 'doughnut',
+    showMetricToggle: false,
+    enableBreakdown: true,
+    showProviderCost: true,
+    showStandardCost: true,
+  },
+)
 
 const emit = defineEmits<{
   'update:metric': [value: DistributionMetric]
@@ -170,7 +204,9 @@ const breakdownItems = ref<UserBreakdownItem[]>([])
 const breakdownLoading = ref(false)
 const showProviderCost = computed(() => props.showProviderCost)
 const showStandardCost = computed(() => props.showStandardCost)
-const distributionColspan = computed(() => 4 + (showProviderCost.value ? 1 : 0) + (showStandardCost.value ? 1 : 0))
+const distributionColspan = computed(
+  () => 4 + (showProviderCost.value ? 1 : 0) + (showStandardCost.value ? 1 : 0),
+)
 
 const toggleBreakdown = async (type: string, id: number | string) => {
   const key = `${type}-${id}`
@@ -202,7 +238,9 @@ const displayGroupStats = computed(() => {
   if (!props.groupStats?.length) return []
 
   const metricKey = props.metric === 'actual_cost' ? 'actual_cost' : 'total_tokens'
-  return [...props.groupStats].sort((a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]))
+  return [...props.groupStats].sort(
+    (a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]),
+  )
 })
 
 // 图表标签与表格行保持一致：无分组（group_id=0）显示“No Group”。
@@ -211,7 +249,9 @@ const groupLabel = (g: GroupStat): string =>
 
 // 圆环扇区与 tooltip 共用原始指标值，保证扇区大小与占比一致。
 const chartValues = computed(() =>
-  displayGroupStats.value.map((g) => toFiniteNumber(props.metric === 'actual_cost' ? g.actual_cost : g.total_tokens))
+  displayGroupStats.value.map((g) =>
+    toFiniteNumber(props.metric === 'actual_cost' ? g.actual_cost : g.total_tokens),
+  ),
 )
 
 const chartData = computed(() => {
@@ -223,9 +263,9 @@ const chartData = computed(() => {
       {
         data: chartValues.value,
         backgroundColor: chartColors.slice(0, displayGroupStats.value.length),
-        borderWidth: 0
-      }
-    ]
+        borderWidth: 0,
+      },
+    ],
   }
 })
 
@@ -236,9 +276,9 @@ const doughnutChartData = computed(() => ({
     {
       data: chartValues.value,
       backgroundColor: chartColors.slice(0, displayGroupStats.value.length),
-      borderWidth: 0
-    }
-  ]
+      borderWidth: 0,
+    },
+  ],
 }))
 
 // 圆环图与条形图共用 tooltip，按原始指标值展示「名称: 数值 (占比)」。
@@ -246,9 +286,10 @@ const tooltipLabel = (context: any) => {
   const value = chartValues.value[context.dataIndex] ?? 0
   const total = chartValues.value.reduce((a: number, b: number) => a + b, 0)
   const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-  const formattedValue = props.metric === 'actual_cost'
-    ? `${balanceUnitSymbol.value}${formatCost(value)}`
-    : formatTokens(value)
+  const formattedValue =
+    props.metric === 'actual_cost'
+      ? `${balanceUnitSymbol.value}${formatCost(value)}`
+      : formatTokens(value)
   return `${context.label}: ${formattedValue} (${percentage}%)`
 }
 
@@ -257,16 +298,16 @@ const doughnutOptions = computed(() => ({
   maintainAspectRatio: false,
   plugins: {
     legend: {
-      display: false
+      display: false,
     },
     tooltip: {
       enabled: false,
       external: externalTooltipHandler,
       callbacks: {
-        label: tooltipLabel
-      }
-    }
-  }
+        label: tooltipLabel,
+      },
+    },
+  },
 }))
 
 const barOptions = computed(() => ({
@@ -279,41 +320,41 @@ const barOptions = computed(() => ({
       type: 'linear' as const,
       beginAtZero: true,
       ticks: {
-        display: false
+        display: false,
       },
       grid: {
-        display: false
-      }
+        display: false,
+      },
     },
     y: {
       grid: {
-        display: false
+        display: false,
       },
       ticks: {
         autoSkip: false,
         font: {
-          size: CHART_TICK_FONT_SIZE
+          size: CHART_TICK_FONT_SIZE,
         },
         // 分组名可能较长，y 轴标签截断展示，全名见 tooltip 与表格。
         callback(this: any, value: any) {
           const label = String(this.getLabelForValue(value) ?? '')
           return label.length > 12 ? `${label.slice(0, 12)}…` : label
-        }
-      }
-    }
+        },
+      },
+    },
   },
   plugins: {
     legend: {
-      display: false
+      display: false,
     },
     tooltip: {
       enabled: false,
       external: externalTooltipHandler,
       callbacks: {
-        label: tooltipLabel
-      }
-    }
-  }
+        label: tooltipLabel,
+      },
+    },
+  },
 }))
 
 const formatNumber = (value: number): string => {

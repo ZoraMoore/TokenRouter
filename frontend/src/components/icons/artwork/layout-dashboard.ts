@@ -10,8 +10,8 @@ export default createFallbackIcon('layout-dashboard', [
       height: '9',
       x: '3',
       y: '3',
-      rx: '1'
-    }
+      rx: '1',
+    },
   ],
   [
     'rect',
@@ -20,8 +20,8 @@ export default createFallbackIcon('layout-dashboard', [
       height: '5',
       x: '14',
       y: '3',
-      rx: '1'
-    }
+      rx: '1',
+    },
   ],
   [
     'rect',
@@ -30,8 +30,8 @@ export default createFallbackIcon('layout-dashboard', [
       height: '9',
       x: '14',
       y: '12',
-      rx: '1'
-    }
+      rx: '1',
+    },
   ],
   [
     'rect',
@@ -40,7 +40,7 @@ export default createFallbackIcon('layout-dashboard', [
       height: '5',
       x: '3',
       y: '16',
-      rx: '1'
-    }
-  ]
+      rx: '1',
+    },
+  ],
 ])

@@ -8,22 +8,22 @@ const showSuccess = vi.fn()
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError,
-    showSuccess
-  })
+    showSuccess,
+  }),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     proxies: {
-      importData: vi.fn()
-    }
-  }
+      importData: vi.fn(),
+    },
+  },
 }))
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => key
-  })
+    t: (key: string) => key,
+  }),
 }))
 
 describe('Proxy ImportDataModal', () => {
@@ -37,9 +37,9 @@ describe('Proxy ImportDataModal', () => {
       props: { show: true },
       global: {
         stubs: {
-          BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' }
-        }
-      }
+          BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' },
+        },
+      },
     })
 
     await wrapper.find('form').trigger('submit')
@@ -51,18 +51,18 @@ describe('Proxy ImportDataModal', () => {
       props: { show: true },
       global: {
         stubs: {
-          BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' }
-        }
-      }
+          BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' },
+        },
+      },
     })
 
     const input = wrapper.find('input[type="file"]')
     const file = new File(['invalid json'], 'data.json', { type: 'application/json' })
     Object.defineProperty(file, 'text', {
-      value: () => Promise.resolve('invalid json')
+      value: () => Promise.resolve('invalid json'),
     })
     Object.defineProperty(input.element, 'files', {
-      value: [file]
+      value: [file],
     })
 
     await input.trigger('change')

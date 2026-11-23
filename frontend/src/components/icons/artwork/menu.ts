@@ -6,7 +6,7 @@ const LINE_VARIANTS: Variants = {
   normal: {
     rotate: 0,
     y: 0,
-    opacity: 1
+    opacity: 1,
   },
   animate: (custom: number) => ({
     rotate: custom === 1 ? 45 : custom === 3 ? -45 : 0,
@@ -15,9 +15,9 @@ const LINE_VARIANTS: Variants = {
     transition: {
       type: 'spring',
       stiffness: 260,
-      damping: 20
-    }
-  })
+      damping: 20,
+    },
+  }),
 }
 
 const icon: IconDefinition = {
@@ -36,9 +36,9 @@ const icon: IconDefinition = {
           x1: '4',
           x2: '20',
           y1: '6',
-          y2: '6'
+          y2: '6',
         },
-        () => []
+        () => [],
       ),
       node(
         'line',
@@ -50,9 +50,9 @@ const icon: IconDefinition = {
           x1: '4',
           x2: '20',
           y1: '12',
-          y2: '12'
+          y2: '12',
         },
-        () => []
+        () => [],
       ),
       node(
         'line',
@@ -64,11 +64,11 @@ const icon: IconDefinition = {
           x1: '4',
           x2: '20',
           y1: '18',
-          y2: '18'
+          y2: '18',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

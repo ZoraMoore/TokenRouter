@@ -16,7 +16,9 @@ describe('AppSidebar layout controls', () => {
     // 同时检查侧栏宽度和内容偏移。
     expect(componentSource).not.toContain('@click="toggleTheme"')
     expect(componentSource).not.toContain('@click="toggleSidebar"')
-    expect(componentSource).toContain("sidebarCollapsed ? 'w-[var(--sidebar-w-collapsed)]' : 'w-[var(--sidebar-w)]'")
+    expect(componentSource).toContain(
+      "sidebarCollapsed ? 'w-[var(--sidebar-w-collapsed)]' : 'w-[var(--sidebar-w)]'",
+    )
     expect(layoutSource).toContain("'lg:ml-[var(--sidebar-w-collapsed)]'")
     expect(layoutSource).toContain("'lg:ml-[var(--sidebar-w)]'")
     expect(styleSource).toContain('width: var(--sidebar-w);')
@@ -58,7 +60,7 @@ describe('AppSidebar scroll position persistence', () => {
   })
 
   it('declares sidebarNavRef in script setup', () => {
-    expect(componentSource).toContain("const sidebarNavRef = ref<HTMLElement | null>(null)")
+    expect(componentSource).toContain('const sidebarNavRef = ref<HTMLElement | null>(null)')
   })
 
   it('saves scroll position on beforeUnmount', () => {
@@ -88,15 +90,21 @@ describe('global header and sidebar hierarchy', () => {
 
   it('starts the mobile overlay below the global header', () => {
     // 遮罩不能位于半透明顶栏下方，否则 glass 背景会透出黑色并使顶栏变灰。
-    expect(componentSource).toContain('fixed inset-x-0 bottom-0 top-[var(--header-h)] z-sidebar-overlay bg-black/50 lg:hidden')
+    expect(componentSource).toContain(
+      'fixed inset-x-0 bottom-0 top-[var(--header-h)] z-sidebar-overlay bg-black/50 lg:hidden',
+    )
     expect(componentSource).not.toContain('fixed inset-0 z-sidebar-overlay bg-black/50 lg:hidden')
   })
 
   it('keeps the scrolling content below the fixed global header', () => {
     // 主内容不能与顶栏使用同级 z-index，否则滚动时后渲染内容会盖住顶栏。
-    expect(layoutSource).toContain('class="relative z-10 flex min-w-0 flex-col pt-[var(--header-h)] transition-[margin-left] duration-layout"')
+    expect(layoutSource).toContain(
+      'class="relative z-10 flex min-w-0 flex-col pt-[var(--header-h)] transition-[margin-left] duration-layout"',
+    )
     // 全屏工作区与全尺寸贴合布局都需要明确高度，保证内容在顶栏下方滚动。
-    expect(layoutSource).toContain("if (fullViewport.value || props.fitViewport === 'all') return 'h-full min-h-0'")
+    expect(layoutSource).toContain(
+      "if (fullViewport.value || props.fitViewport === 'all') return 'h-full min-h-0'",
+    )
     expect(layoutSource).not.toContain('lg:z-50')
   })
 
@@ -113,26 +121,32 @@ describe('AppSidebar admin personal menu', () => {
   it.each(['userNavItems', 'personalNavItems'])('%s 将团队和创作台紧接在兑换之后', (name) => {
     const start = componentSource.indexOf(`const ${name} = computed`)
     const menu = componentSource.slice(start, componentSource.indexOf('const visibleItems', start))
-    const paths = Array.from(menu.matchAll(/path: '([^']+)'/g), match => match[1])
+    const paths = Array.from(menu.matchAll(/path: '([^']+)'/g), (match) => match[1])
     const redeem = paths.indexOf('/redeem')
     expect(redeem).toBeGreaterThanOrEqual(0)
     expect(paths.slice(redeem, redeem + 3)).toEqual(['/redeem', '/team', '/creative'])
   })
 
   it('在智能运维分区显示管理入口，个人菜单和用户菜单显示样本入口', () => {
-    const section = componentSource.match(/<div class="sidebar-section"[^>]*>[\s\S]*?t\('pelicanTests.smartOps'\)[\s\S]*?to="\/admin\/pelican-tests"/)
+    const section = componentSource.match(
+      /<div class="sidebar-section"[^>]*>[\s\S]*?t\('pelicanTests.smartOps'\)[\s\S]*?to="\/admin\/pelican-tests"/,
+    )
     expect(section).not.toBeNull()
-    expect(componentSource.match(/path: '\/pelican-tests'.*featureFlag: flagPelicanShowcase/g)).toHaveLength(2)
+    expect(
+      componentSource.match(/path: '\/pelican-tests'.*featureFlag: flagPelicanShowcase/g),
+    ).toHaveLength(2)
   })
 
   it('在智能运维分区显示管理员的定时任务入口', () => {
-    const section = componentSource.split("t('pelicanTests.smartOps')")[1]?.split('<!-- 管理员的个人功能区 -->')[0]
+    const section = componentSource
+      .split("t('pelicanTests.smartOps')")[1]
+      ?.split('<!-- 管理员的个人功能区 -->')[0]
     expect(section).toContain('to="/admin/scheduled-tasks"')
   })
 
   it('shows the regular dashboard under My Provider for admins', () => {
     const personalNavItemsBlockMatch = componentSource.match(
-      /const personalNavItems = computed\(\(\): NavItem\[\] => \{[\s\S]*?const adminNavItems = computed/
+      /const personalNavItems = computed\(\(\): NavItem\[\] => \{[\s\S]*?const adminNavItems = computed/,
     )
 
     expect(personalNavItemsBlockMatch).not.toBeNull()
@@ -147,8 +161,12 @@ describe('AppSidebar admin personal menu', () => {
 
   it('uses the public feature switch for team entries', () => {
     // 普通用户与管理员入口共用功能开关判断。
-    expect(componentSource).toContain("const flagTeamAccess = () => appStore.cachedPublicSettings?.team_enabled !== false")
-    expect(componentSource.match(/path: '\/admin\/teams'.*featureFlag: flagTeamAccess/g)).toHaveLength(1)
+    expect(componentSource).toContain(
+      'const flagTeamAccess = () => appStore.cachedPublicSettings?.team_enabled !== false',
+    )
+    expect(
+      componentSource.match(/path: '\/admin\/teams'.*featureFlag: flagTeamAccess/g),
+    ).toHaveLength(1)
   })
 
   it('uses distinct icons for ranking, usage, team, and affiliate entries', () => {
@@ -156,7 +174,9 @@ describe('AppSidebar admin personal menu', () => {
     expect(componentSource.match(/path: '\/usage-ranking'.*icon: 'ranking'/g)).toHaveLength(2)
     expect(componentSource.match(/path: '\/usage'.*icon: 'chart'/g)).toHaveLength(2)
     expect(componentSource.match(/path: '\/team'.*icon: 'users'/g)).toHaveLength(2)
-    expect(componentSource.match(/path: '\/affiliate',[\s\S]{0,180}?icon: 'affiliate'/g)).toHaveLength(2)
+    expect(
+      componentSource.match(/path: '\/affiliate',[\s\S]{0,180}?icon: 'affiliate'/g),
+    ).toHaveLength(2)
   })
 })
 

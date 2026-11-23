@@ -26,7 +26,8 @@ function artworkBlock(answer: string) {
 // 浏览器会补齐截断的 HTML。先定位原文中的文档或 SVG 结束标签，再把作品交给沙盒。
 export function extractPelicanMarkup(answer: string): string {
   const text = artworkBlock(answer)
-  const tags = /<!--|<(\/)?(!doctype\s+html|[a-z][\w:-]*)(?=[\s/>])(?:[^"'><]|"[^"]*"|'[^']*')*>|<\/?[a-z][\w:-]*(?=[\s/>]|$)/gi
+  const tags =
+    /<!--|<(\/)?(!doctype\s+html|[a-z][\w:-]*)(?=[\s/>])(?:[^"'><]|"[^"]*"|'[^']*')*>|<\/?[a-z][\w:-]*(?=[\s/>]|$)/gi
   let start = -1
   let doctype = -1
   let documentStart = -1
@@ -65,7 +66,11 @@ export function extractPelicanMarkup(answer: string): string {
       if (closing) svgDepth--
       else if (!tag[0].endsWith('/>')) svgDepth++
       if (svgDepth < 0) return ''
-    } else if (!closing && /^(script|style|textarea|title)$/.test(name) && !(svgDepth && tag[0].endsWith('/>'))) {
+    } else if (
+      !closing &&
+      /^(script|style|textarea|title)$/.test(name) &&
+      !(svgDepth && tag[0].endsWith('/>'))
+    ) {
       // 这些元素的正文里可以出现看似文档标签的字符串。
       const end = new RegExp('</' + name + '\\s*>', 'ig')
       end.lastIndex = tags.lastIndex
@@ -75,6 +80,7 @@ export function extractPelicanMarkup(answer: string): string {
     markupEnd = tags.lastIndex
   }
   if (svgDepth !== 0 || start < 0) return ''
-  if (documentStart >= 0) return documentEnd > documentStart ? text.slice(documentStart, documentEnd) : ''
+  if (documentStart >= 0)
+    return documentEnd > documentStart ? text.slice(documentStart, documentEnd) : ''
   return hasSVG ? text.slice(start, markupEnd) : ''
 }

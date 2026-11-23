@@ -6,12 +6,7 @@
     :alt="alt"
     :class="[sizeClass, 'rounded-full object-cover']"
   />
-  <img
-    v-else
-    :src="defaultAvatarUrl"
-    :alt="alt"
-    :class="[sizeClass, 'rounded-full']"
-  />
+  <img v-else :src="defaultAvatarUrl" :alt="alt" :class="[sizeClass, 'rounded-full']" />
 </template>
 
 <script setup lang="ts">
@@ -35,13 +30,13 @@ const props = withDefaults(defineProps<Props>(), {
   userId: undefined,
   seed: '',
   alt: '',
-  sizeClass: 'h-9 w-9'
+  sizeClass: 'h-9 w-9',
 })
 
 const normalizedAvatarUrl = computed(() => props.avatarUrl.trim())
 
 // 用户 ID 优先，其次兜底种子；均为空时由 identiconDataUri 内部归一化兜底
 const defaultAvatarUrl = computed(() =>
-  identiconDataUri(props.userId != null ? `user-${props.userId}` : props.seed)
+  identiconDataUri(props.userId != null ? `user-${props.userId}` : props.seed),
 )
 </script>

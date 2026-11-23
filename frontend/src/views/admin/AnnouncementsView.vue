@@ -6,13 +6,13 @@
           <!-- Left: Search + Filters -->
           <div class="flex min-w-0 flex-1 items-center gap-2">
             <div class="min-w-0 flex-1 sm:flex-none sm:w-64">
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('admin.announcements.searchAnnouncements')"
-              class="input"
-              @input="handleSearch"
-            />
+              <input
+                v-model="searchQuery"
+                type="text"
+                :placeholder="t('admin.announcements.searchAnnouncements')"
+                class="input"
+                @input="handleSearch"
+              />
             </div>
             <Select
               v-model="filters.status"
@@ -72,7 +72,7 @@
                   ? 'badge-success'
                   : value === 'draft'
                     ? 'badge-gray'
-                    : 'badge-warning'
+                    : 'badge-warning',
               ]"
             >
               {{ statusLabel(value) }}
@@ -80,15 +80,12 @@
           </template>
 
           <template #cell-notify_mode="{ row }">
-            <span
-              :class="[
-                'badge',
+            <span :class="['badge', row.notify_mode === 'popup' ? 'badge-warning' : 'badge-gray']">
+              {{
                 row.notify_mode === 'popup'
-                  ? 'badge-warning'
-                  : 'badge-gray'
-              ]"
-            >
-              {{ row.notify_mode === 'popup' ? t('admin.announcements.notifyModeLabels.popup') : t('admin.announcements.notifyModeLabels.silent') }}
+                  ? t('admin.announcements.notifyModeLabels.popup')
+                  : t('admin.announcements.notifyModeLabels.silent')
+              }}
             </span>
           </template>
 
@@ -102,17 +99,25 @@
             <div class="text-sm text-gray-600 dark:text-gray-300">
               <div>
                 <span class="font-medium">{{ t('admin.announcements.form.startsAt') }}:</span>
-                <span class="ml-1">{{ row.starts_at ? formatDateTime(row.starts_at) : t('admin.announcements.timeImmediate') }}</span>
+                <span class="ml-1">{{
+                  row.starts_at
+                    ? formatDateTime(row.starts_at)
+                    : t('admin.announcements.timeImmediate')
+                }}</span>
               </div>
               <div class="mt-0.5">
                 <span class="font-medium">{{ t('admin.announcements.form.endsAt') }}:</span>
-                <span class="ml-1">{{ row.ends_at ? formatDateTime(row.ends_at) : t('admin.announcements.timeNever') }}</span>
+                <span class="ml-1">{{
+                  row.ends_at ? formatDateTime(row.ends_at) : t('admin.announcements.timeNever')
+                }}</span>
               </div>
             </div>
           </template>
 
           <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
+            <span class="text-sm text-gray-500 dark:text-dark-400">{{
+              formatDateTime(value)
+            }}</span>
           </template>
 
           <template #cell-actions="{ row }">
@@ -174,7 +179,11 @@
     <!-- Create/Edit Dialog -->
     <BaseDialog
       :show="showEditDialog"
-      :title="isEditing ? t('admin.announcements.editAnnouncement') : t('admin.announcements.createAnnouncement')"
+      :title="
+        isEditing
+          ? t('admin.announcements.editAnnouncement')
+          : t('admin.announcements.createAnnouncement')
+      "
       width="wide"
       @close="closeEdit"
     >
@@ -184,7 +193,13 @@
           :source="form.localization.source"
           :fields="[
             { key: 'title', label: t('admin.announcements.form.title'), required: true },
-            { key: 'content', label: t('admin.announcements.form.content'), multiline: true, rows: 6, required: true },
+            {
+              key: 'content',
+              label: t('admin.announcements.form.content'),
+              multiline: true,
+              rows: 6,
+              required: true,
+            },
           ]"
         />
 
@@ -202,7 +217,9 @@
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label class="input-label" for="announcement-starts-at">{{ t('admin.announcements.form.startsAt') }}</label>
+            <label class="input-label" for="announcement-starts-at">{{
+              t('admin.announcements.form.startsAt')
+            }}</label>
             <DateTimePicker
               id="announcement-starts-at"
               v-model="form.starts_at_str"
@@ -210,7 +227,9 @@
             />
           </div>
           <div>
-            <label class="input-label" for="announcement-ends-at">{{ t('admin.announcements.form.endsAt') }}</label>
+            <label class="input-label" for="announcement-ends-at">{{
+              t('admin.announcements.form.endsAt')
+            }}</label>
             <DateTimePicker
               id="announcement-ends-at"
               v-model="form.ends_at_str"
@@ -222,10 +241,7 @@
           </div>
         </div>
 
-        <AnnouncementTargetingEditor
-          v-model="form.targeting"
-          :plans="subscriptionPlans"
-        />
+        <AnnouncementTargetingEditor v-model="form.targeting" :plans="subscriptionPlans" />
       </form>
 
       <template #footer>
@@ -311,25 +327,25 @@ const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),
   total: 0,
-  pages: 0
+  pages: 0,
 })
 
 const sortState = reactive({
   sort_by: 'created_at',
-  sort_order: 'desc' as 'asc' | 'desc'
+  sort_order: 'desc' as 'asc' | 'desc',
 })
 
 const statusFilterOptions = computed(() => [
   { value: '', label: t('admin.announcements.allStatus') },
   { value: 'draft', label: t('admin.announcements.statusLabels.draft') },
   { value: 'active', label: t('admin.announcements.statusLabels.active') },
-  { value: 'archived', label: t('admin.announcements.statusLabels.archived') }
+  { value: 'archived', label: t('admin.announcements.statusLabels.archived') },
 ])
 
 const statusOptions = computed(() => [
   { value: 'draft', label: t('admin.announcements.statusLabels.draft') },
   { value: 'active', label: t('admin.announcements.statusLabels.active') },
-  { value: 'archived', label: t('admin.announcements.statusLabels.archived') }
+  { value: 'archived', label: t('admin.announcements.statusLabels.archived') },
 ])
 
 // 结束时间的快捷选项：从开始时间起算，没填开始时间时从现在起算。
@@ -341,13 +357,13 @@ const endsAtPresets = computed<DateTimePreset[]>(() =>
       const start = parseDateTimeLocalInput(form.starts_at_str)
       const base = start === null ? Math.floor(Date.now() / 1000) : start
       return formatDateTimeLocalInput(base + days * 24 * 60 * 60)
-    }
-  }))
+    },
+  })),
 )
 
 const notifyModeOptions = computed(() => [
   { value: 'silent', label: t('admin.announcements.notifyModeLabels.silent') },
-  { value: 'popup', label: t('admin.announcements.notifyModeLabels.popup') }
+  { value: 'popup', label: t('admin.announcements.notifyModeLabels.popup') },
 ])
 
 const columns = computed<Column[]>(() => [
@@ -357,7 +373,7 @@ const columns = computed<Column[]>(() => [
   { key: 'targeting', label: t('admin.announcements.columns.targeting') },
   { key: 'timeRange', label: t('admin.announcements.columns.timeRange') },
   { key: 'created_at', label: t('admin.announcements.columns.createdAt'), sortable: true },
-  { key: 'actions', label: t('admin.announcements.columns.actions') }
+  { key: 'actions', label: t('admin.announcements.columns.actions') },
 ])
 
 const statusLabel = (status: string) => {
@@ -384,12 +400,17 @@ async function loadAnnouncements() {
 
   try {
     loading.value = true
-    const res = await adminAPI.announcements.list(pagination.page, pagination.page_size, {
-      status: filters.status || undefined,
-      search: searchQuery.value || undefined,
-      sort_by: sortState.sort_by,
-      sort_order: sortState.sort_order
-    }, { signal })
+    const res = await adminAPI.announcements.list(
+      pagination.page,
+      pagination.page_size,
+      {
+        status: filters.status || undefined,
+        search: searchQuery.value || undefined,
+        sort_by: sortState.sort_by,
+        sort_order: sortState.sort_order,
+      },
+      { signal },
+    )
 
     if (signal.aborted || currentController !== requestController) return
 
@@ -457,12 +478,15 @@ const editingAnnouncement = ref<Announcement | null>(null)
 const isEditing = computed(() => !!editingAnnouncement.value)
 
 const form = reactive({
-  localization: originalContent({ title: '', content: '' }, getLocale()) as LocalizedUpdate<{ title: string; content: string }>,
+  localization: originalContent({ title: '', content: '' }, getLocale()) as LocalizedUpdate<{
+    title: string
+    content: string
+  }>,
   status: 'draft',
   notify_mode: 'silent',
   starts_at_str: '',
   ends_at_str: '',
-  targeting: { any_of: [] } as AnnouncementTargeting
+  targeting: { any_of: [] } as AnnouncementTargeting,
 })
 
 const subscriptionPlans = ref<SubscriptionPlan[]>([])
@@ -487,13 +511,19 @@ function resetForm() {
 }
 
 function fillFormFromAnnouncement(a: Announcement) {
-  form.localization = JSON.parse(JSON.stringify(a.localization || originalContent({ title: a.title, content: a.content })))
+  form.localization = JSON.parse(
+    JSON.stringify(a.localization || originalContent({ title: a.title, content: a.content })),
+  )
   form.status = a.status
   form.notify_mode = a.notify_mode || 'silent'
 
   // Backend returns RFC3339 strings
-  form.starts_at_str = a.starts_at ? formatDateTimeLocalInput(Math.floor(new Date(a.starts_at).getTime() / 1000)) : ''
-  form.ends_at_str = a.ends_at ? formatDateTimeLocalInput(Math.floor(new Date(a.ends_at).getTime() / 1000)) : ''
+  form.starts_at_str = a.starts_at
+    ? formatDateTimeLocalInput(Math.floor(new Date(a.starts_at).getTime() / 1000))
+    : ''
+  form.ends_at_str = a.ends_at
+    ? formatDateTimeLocalInput(Math.floor(new Date(a.ends_at).getTime() / 1000))
+    : ''
 
   form.targeting = a.targeting ?? { any_of: [] }
 }
@@ -527,20 +557,26 @@ function buildCreatePayload() {
     notify_mode: form.notify_mode as any,
     targeting: form.targeting,
     starts_at: startsAt ?? undefined,
-    ends_at: endsAt ?? undefined
+    ends_at: endsAt ?? undefined,
   }
 }
 
 function buildUpdatePayload(original: Announcement) {
   const payload: any = {}
 
-  if (JSON.stringify(form.localization) !== JSON.stringify(original.localization)) payload.localization = form.localization
+  if (JSON.stringify(form.localization) !== JSON.stringify(original.localization))
+    payload.localization = form.localization
   if (form.status !== original.status) payload.status = form.status
-  if (form.notify_mode !== (original.notify_mode || 'silent')) payload.notify_mode = form.notify_mode
+  if (form.notify_mode !== (original.notify_mode || 'silent'))
+    payload.notify_mode = form.notify_mode
 
   // starts_at / ends_at: distinguish unchanged vs clear(0) vs set
-  const originalStarts = original.starts_at ? Math.floor(new Date(original.starts_at).getTime() / 1000) : null
-  const originalEnds = original.ends_at ? Math.floor(new Date(original.ends_at).getTime() / 1000) : null
+  const originalStarts = original.starts_at
+    ? Math.floor(new Date(original.starts_at).getTime() / 1000)
+    : null
+  const originalEnds = original.ends_at
+    ? Math.floor(new Date(original.ends_at).getTime() / 1000)
+    : null
 
   const newStarts = parseDateTimeLocalInput(form.starts_at_str)
   const newEnds = parseDateTimeLocalInput(form.ends_at_str)
@@ -595,7 +631,12 @@ async function handleSave() {
     await loadAnnouncements()
   } catch (error: any) {
     console.error('Failed to save announcement:', error)
-    appStore.showError(error.response?.data?.detail || (editingAnnouncement.value ? t('admin.announcements.failedToUpdate') : t('admin.announcements.failedToCreate')))
+    appStore.showError(
+      error.response?.data?.detail ||
+        (editingAnnouncement.value
+          ? t('admin.announcements.failedToUpdate')
+          : t('admin.announcements.failedToCreate')),
+    )
   } finally {
     saving.value = false
   }

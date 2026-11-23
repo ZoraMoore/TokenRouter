@@ -8,17 +8,17 @@ const CARD_VARIANTS: Variants = {
     transition: {
       type: 'spring',
       stiffness: 280,
-      damping: 18
-    }
+      damping: 18,
+    },
   },
   animate: {
     x: [0, -4, 1.5, 0],
     transition: {
       duration: 0.7,
       times: [0, 0.4, 0.75, 1],
-      ease: 'easeInOut'
-    }
-  }
+      ease: 'easeInOut',
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -32,7 +32,7 @@ const icon: IconDefinition = {
         {
           animate: true,
           initial: 'normal',
-          variants: CARD_VARIANTS
+          variants: CARD_VARIANTS,
         },
         () => [
           node(
@@ -42,9 +42,9 @@ const icon: IconDefinition = {
               rx: '2',
               width: '20',
               x: '2',
-              y: '5'
+              y: '5',
             },
-            []
+            [],
           ),
           node(
             'line',
@@ -52,13 +52,13 @@ const icon: IconDefinition = {
               x1: '2',
               x2: '22',
               y1: '10',
-              y2: '10'
+              y2: '10',
             },
-            []
-          )
-        ]
-      )
-    ])
+            [],
+          ),
+        ],
+      ),
+    ]),
 }
 
 export default icon

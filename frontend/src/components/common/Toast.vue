@@ -6,7 +6,11 @@
       aria-live="polite"
       aria-atomic="true"
     >
-      <TransitionGroup name="motion-list" @before-leave="prepareListLeave" @before-enter="restoreEnteringElement">
+      <TransitionGroup
+        name="motion-list"
+        @before-leave="prepareListLeave"
+        @before-enter="restoreEnteringElement"
+      >
         <div
           v-for="toast in toasts"
           :key="toast.id"
@@ -26,7 +30,10 @@
           />
 
           <div class="min-w-0 flex-1">
-            <p v-if="toast.title" class="text-sm font-medium leading-5 text-gray-900 dark:text-dark-50">
+            <p
+              v-if="toast.title"
+              class="text-sm font-medium leading-5 text-gray-900 dark:text-dark-50"
+            >
               {{ toast.title }}
             </p>
             <p
@@ -34,7 +41,7 @@
                 'break-words text-sm leading-5',
                 toast.title
                   ? 'mt-0.5 text-gray-500 dark:text-dark-300'
-                  : 'text-gray-900 dark:text-dark-100'
+                  : 'text-gray-900 dark:text-dark-100',
               ]"
             >
               {{ toast.message }}
@@ -67,7 +74,9 @@ const appStore = useAppStore()
 
 const toasts = computed(() => appStore.toasts)
 
-const getToastIconName = (type: string): 'checkCircle' | 'xCircle' | 'exclamationTriangle' | 'infoCircle' => {
+const getToastIconName = (
+  type: string,
+): 'checkCircle' | 'xCircle' | 'exclamationTriangle' | 'infoCircle' => {
   switch (type) {
     case 'success':
       return 'checkCircle'
@@ -87,7 +96,7 @@ const getIconColor = (type: string): string => {
     success: 'text-emerald-500 dark:text-emerald-400',
     error: 'text-red-500 dark:text-red-400',
     warning: 'text-amber-500 dark:text-amber-400',
-    info: 'text-blue-500 dark:text-blue-400'
+    info: 'text-blue-500 dark:text-blue-400',
   }
   return colors[type] || colors.info
 }

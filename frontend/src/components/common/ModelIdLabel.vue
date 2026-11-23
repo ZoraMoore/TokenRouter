@@ -1,7 +1,9 @@
 <template>
   <div class="flex items-center gap-1.5">
     <IdBadge />
-    <p class="min-w-0 break-all font-mono text-xs text-gray-500 dark:text-dark-400">{{ modelId }}</p>
+    <p class="min-w-0 break-all font-mono text-xs text-gray-500 dark:text-dark-400">{{
+      modelId
+    }}</p>
     <button
       type="button"
       class="shrink-0 rounded-compact p-0.5 text-gray-400 transition hover:bg-gray-200 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-dark-200"

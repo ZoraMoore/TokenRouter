@@ -8,7 +8,13 @@ import { opsAPI } from '@/api/admin/ops'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Toggle from '@/components/common/Toggle.vue'
-import type { OpsAlertRuntimeSettings, EmailNotificationConfig, AlertSeverity, OpsAdvancedSettings, OpsMetricThresholds } from '../types'
+import type {
+  OpsAlertRuntimeSettings,
+  EmailNotificationConfig,
+  AlertSeverity,
+  OpsAdvancedSettings,
+  OpsMetricThresholds,
+} from '../types'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -37,7 +43,7 @@ const metricThresholds = ref<OpsMetricThresholds>({
   sla_percent_min: 99.5,
   ttft_p99_ms_max: 500,
   request_error_rate_percent_max: 5,
-  upstream_error_rate_percent_max: 5
+  upstream_error_rate_percent_max: 5,
 })
 
 // 解析管理员输入的客户端侧忽略状态码；空输入表示不按状态码忽略。
@@ -52,11 +58,19 @@ function parseIgnoredStatusCodes(raw: string): { valid: boolean; codes: number[]
   const codes: number[] = []
   for (const part of parts) {
     if (!/^\d+$/.test(part)) {
-      return { valid: false, codes: [], error: t('admin.ops.settings.validation.ignoredStatusCodesRange') }
+      return {
+        valid: false,
+        codes: [],
+        error: t('admin.ops.settings.validation.ignoredStatusCodesRange'),
+      }
     }
     const code = Number.parseInt(part, 10)
     if (!Number.isFinite(code) || code < 100 || code > 599) {
-      return { valid: false, codes: [], error: t('admin.ops.settings.validation.ignoredStatusCodesRange') }
+      return {
+        valid: false,
+        codes: [],
+        error: t('admin.ops.settings.validation.ignoredStatusCodesRange'),
+      }
     }
     if (!seen.has(code)) {
       seen.add(code)
@@ -81,7 +95,7 @@ async function loadAllSettings() {
       opsAPI.getAlertRuntimeSettings(),
       opsAPI.getEmailNotificationConfig(),
       opsAPI.getAdvancedSettings(),
-      opsAPI.getMetricThresholds()
+      opsAPI.getMetricThresholds(),
     ])
     runtimeSettings.value = runtime
     emailConfig.value = email
@@ -89,15 +103,17 @@ async function loadAllSettings() {
     if (!Array.isArray(advancedSettings.value.ignored_status_codes)) {
       advancedSettings.value.ignored_status_codes = [401, 403]
     }
-    ignoredStatusCodesInput.value = formatIgnoredStatusCodes(advancedSettings.value.ignored_status_codes)
+    ignoredStatusCodesInput.value = formatIgnoredStatusCodes(
+      advancedSettings.value.ignored_status_codes,
+    )
     // 如果后端返回了阈值，使用后端的值；否则保持默认值
     if (thresholds && Object.keys(thresholds).length > 0) {
-        metricThresholds.value = {
-          sla_percent_min: thresholds.sla_percent_min ?? 99.5,
-          ttft_p99_ms_max: thresholds.ttft_p99_ms_max ?? 500,
-          request_error_rate_percent_max: thresholds.request_error_rate_percent_max ?? 5,
-          upstream_error_rate_percent_max: thresholds.upstream_error_rate_percent_max ?? 5
-        }
+      metricThresholds.value = {
+        sla_percent_min: thresholds.sla_percent_min ?? 99.5,
+        ttft_p99_ms_max: thresholds.ttft_p99_ms_max ?? 500,
+        request_error_rate_percent_max: thresholds.request_error_rate_percent_max ?? 5,
+        upstream_error_rate_percent_max: thresholds.upstream_error_rate_percent_max ?? 5,
+      }
     }
   } catch (err: any) {
     console.error('[OpsSettingsDialog] Failed to load settings', err)
@@ -108,11 +124,14 @@ async function loadAllSettings() {
 }
 
 // 监听弹窗打开
-watch(() => props.show, (show) => {
-  if (show) {
-    loadAllSettings()
-  }
-})
+watch(
+  () => props.show,
+  (show) => {
+    if (show) {
+      loadAllSettings()
+    }
+  },
+)
 
 // 邮件输入
 const alertRecipientInput = ref('')
@@ -123,7 +142,7 @@ const severityOptions: Array<{ value: AlertSeverity | ''; label: string }> = [
   { value: '', label: t('admin.ops.email.minSeverityAll') },
   { value: 'critical', label: t('common.critical') },
   { value: 'warning', label: t('common.warning') },
-  { value: 'info', label: t('common.info') }
+  { value: 'info', label: t('common.info') },
 ]
 
 // 验证邮箱
@@ -143,7 +162,8 @@ function addRecipient(target: 'alert' | 'report') {
   }
 
   const normalized = raw.toLowerCase()
-  const list = target === 'alert' ? emailConfig.value.alert.recipients : emailConfig.value.report.recipients
+  const list =
+    target === 'alert' ? emailConfig.value.alert.recipients : emailConfig.value.report.recipients
   if (!list.includes(normalized)) {
     list.push(normalized)
   }
@@ -154,7 +174,8 @@ function addRecipient(target: 'alert' | 'report') {
 // 移除收件人
 function removeRecipient(target: 'alert' | 'report', email: string) {
   if (!emailConfig.value) return
-  const list = target === 'alert' ? emailConfig.value.alert.recipients : emailConfig.value.report.recipients
+  const list =
+    target === 'alert' ? emailConfig.value.alert.recipients : emailConfig.value.report.recipients
   const idx = list.indexOf(email)
   if (idx >= 0) list.splice(idx, 1)
 }
@@ -175,7 +196,11 @@ const validation = computed(() => {
 
   // 验证高级设置
   if (advancedSettings.value) {
-    const { error_log_retention_days, minute_metrics_retention_days, hourly_metrics_retention_days } = advancedSettings.value.data_retention
+    const {
+      error_log_retention_days,
+      minute_metrics_retention_days,
+      hourly_metrics_retention_days,
+    } = advancedSettings.value.data_retention
     if (error_log_retention_days < 0 || error_log_retention_days > 365) {
       errors.push(t('admin.ops.settings.validation.retentionDaysRange'))
     }
@@ -186,7 +211,11 @@ const validation = computed(() => {
       errors.push(t('admin.ops.settings.validation.retentionDaysRange'))
     }
     const { cleanup_batch_size, cleanup_pause_ms } = advancedSettings.value.data_retention
-    if (!Number.isInteger(cleanup_batch_size) || cleanup_batch_size < 100 || cleanup_batch_size > 5000) {
+    if (
+      !Number.isInteger(cleanup_batch_size) ||
+      cleanup_batch_size < 100 ||
+      cleanup_batch_size > 5000
+    ) {
       errors.push(t('admin.ops.settings.validation.cleanupBatchSizeRange'))
     }
     if (!Number.isInteger(cleanup_pause_ms) || cleanup_pause_ms < 1 || cleanup_pause_ms > 2000) {
@@ -195,20 +224,36 @@ const validation = computed(() => {
   }
   const ignoredStatusCodes = parseIgnoredStatusCodes(ignoredStatusCodesInput.value)
   if (!ignoredStatusCodes.valid) {
-    errors.push(ignoredStatusCodes.error || t('admin.ops.settings.validation.ignoredStatusCodesRange'))
+    errors.push(
+      ignoredStatusCodes.error || t('admin.ops.settings.validation.ignoredStatusCodesRange'),
+    )
   }
 
   // 验证指标阈值
-  if (metricThresholds.value.sla_percent_min != null && (metricThresholds.value.sla_percent_min < 0 || metricThresholds.value.sla_percent_min > 100)) {
+  if (
+    metricThresholds.value.sla_percent_min != null &&
+    (metricThresholds.value.sla_percent_min < 0 || metricThresholds.value.sla_percent_min > 100)
+  ) {
     errors.push(t('admin.ops.settings.validation.slaMinPercentRange'))
   }
-  if (metricThresholds.value.ttft_p99_ms_max != null && metricThresholds.value.ttft_p99_ms_max < 0) {
+  if (
+    metricThresholds.value.ttft_p99_ms_max != null &&
+    metricThresholds.value.ttft_p99_ms_max < 0
+  ) {
     errors.push(t('admin.ops.settings.validation.ttftP99MaxRange'))
   }
-  if (metricThresholds.value.request_error_rate_percent_max != null && (metricThresholds.value.request_error_rate_percent_max < 0 || metricThresholds.value.request_error_rate_percent_max > 100)) {
+  if (
+    metricThresholds.value.request_error_rate_percent_max != null &&
+    (metricThresholds.value.request_error_rate_percent_max < 0 ||
+      metricThresholds.value.request_error_rate_percent_max > 100)
+  ) {
     errors.push(t('admin.ops.settings.validation.requestErrorRateMaxRange'))
   }
-  if (metricThresholds.value.upstream_error_rate_percent_max != null && (metricThresholds.value.upstream_error_rate_percent_max < 0 || metricThresholds.value.upstream_error_rate_percent_max > 100)) {
+  if (
+    metricThresholds.value.upstream_error_rate_percent_max != null &&
+    (metricThresholds.value.upstream_error_rate_percent_max < 0 ||
+      metricThresholds.value.upstream_error_rate_percent_max > 100)
+  ) {
     errors.push(t('admin.ops.settings.validation.upstreamErrorRateMaxRange'))
   }
 
@@ -239,17 +284,27 @@ async function saveAllSettings() {
       ignoredStatusCodesInput.value = ignoredStatusCodes.codes.join(', ')
     }
     await Promise.all([
-      runtimeSettings.value ? opsAPI.updateAlertRuntimeSettings(runtimeSettings.value) : Promise.resolve(),
-      emailConfig.value ? opsAPI.updateEmailNotificationConfig(emailConfig.value) : Promise.resolve(),
-      advancedSettings.value ? opsAPI.updateAdvancedSettings(advancedSettings.value) : Promise.resolve(),
-      opsAPI.updateMetricThresholds(metricThresholds.value)
+      runtimeSettings.value
+        ? opsAPI.updateAlertRuntimeSettings(runtimeSettings.value)
+        : Promise.resolve(),
+      emailConfig.value
+        ? opsAPI.updateEmailNotificationConfig(emailConfig.value)
+        : Promise.resolve(),
+      advancedSettings.value
+        ? opsAPI.updateAdvancedSettings(advancedSettings.value)
+        : Promise.resolve(),
+      opsAPI.updateMetricThresholds(metricThresholds.value),
     ])
     appStore.showSuccess(t('admin.ops.settings.saveSuccess'))
     emit('saved')
     emit('close')
   } catch (err: any) {
     console.error('[OpsSettingsDialog] Failed to save settings', err)
-    appStore.showError(err?.response?.data?.message || err?.response?.data?.detail || t('admin.ops.settings.saveFailed'))
+    appStore.showError(
+      err?.response?.data?.message ||
+        err?.response?.data?.detail ||
+        t('admin.ops.settings.saveFailed'),
+    )
   } finally {
     saving.value = false
   }
@@ -257,14 +312,22 @@ async function saveAllSettings() {
 </script>
 
 <template>
-  <BaseDialog :show="show" :title="t('admin.ops.settings.title')" width="extra-wide" @close="emit('close')">
+  <BaseDialog
+    :show="show"
+    :title="t('admin.ops.settings.title')"
+    width="extra-wide"
+    @close="emit('close')"
+  >
     <div v-if="loading" class="py-10 text-center text-sm text-gray-500">
       {{ t('common.loading') }}
     </div>
 
     <div v-else-if="runtimeSettings && emailConfig && advancedSettings" class="space-y-6">
       <!-- 验证错误 -->
-      <div v-if="!validation.valid" class="rounded-control border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-200">
+      <div
+        v-if="!validation.valid"
+        class="rounded-control border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-200"
+      >
         <div class="font-bold">{{ t('admin.ops.settings.validation.title') }}</div>
         <ul class="mt-1 list-disc space-y-1 pl-4">
           <li v-for="msg in validation.errors" :key="msg">{{ msg }}</li>
@@ -273,7 +336,9 @@ async function saveAllSettings() {
 
       <!-- 数据采集频率 -->
       <div class="rounded-surface bg-gray-50 p-4 dark:bg-dark-950">
-        <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.ops.settings.dataCollection') }}</h4>
+        <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{
+          t('admin.ops.settings.dataCollection')
+        }}</h4>
         <div>
           <label class="input-label">{{ t('admin.ops.settings.evaluationInterval') }}</label>
           <input
@@ -283,18 +348,24 @@ async function saveAllSettings() {
             max="86400"
             class="input"
           />
-          <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.evaluationIntervalHint') }}</p>
+          <p class="mt-1 text-xs text-gray-500">{{
+            t('admin.ops.settings.evaluationIntervalHint')
+          }}</p>
         </div>
       </div>
 
       <!-- 预警配置 -->
       <div class="rounded-surface bg-gray-50 p-4 dark:bg-dark-950">
-        <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.ops.settings.alertConfig') }}</h4>
+        <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{
+          t('admin.ops.settings.alertConfig')
+        }}</h4>
 
         <div class="space-y-4">
           <div class="flex items-center justify-between">
             <div>
-              <label class="font-medium text-gray-900 dark:text-white">{{ t('admin.ops.settings.enableAlert') }}</label>
+              <label class="font-medium text-gray-900 dark:text-white">{{
+                t('admin.ops.settings.enableAlert')
+              }}</label>
             </div>
             <Toggle v-model="emailConfig.alert.enabled" />
           </div>
@@ -309,7 +380,11 @@ async function saveAllSettings() {
                 :placeholder="t('admin.ops.settings.emailPlaceholder')"
                 @keydown.enter.prevent="addRecipient('alert')"
               />
-              <button class="btn btn-secondary whitespace-nowrap" type="button" @click="addRecipient('alert')">
+              <button
+                class="btn btn-secondary whitespace-nowrap"
+                type="button"
+                @click="addRecipient('alert')"
+              >
                 {{ t('common.add') }}
               </button>
             </div>
@@ -320,7 +395,12 @@ async function saveAllSettings() {
                 class="inline-flex items-center gap-2 rounded-full bg-primary-100 px-3 py-1 text-xs font-medium text-primary-700 dark:bg-primary-500/8 dark:text-primary-500"
               >
                 {{ email }}
-                <button type="button" class="text-primary-700/80 hover:text-primary-900" @click="removeRecipient('alert', email)">×</button>
+                <button
+                  type="button"
+                  class="text-primary-700/80 hover:text-primary-900"
+                  @click="removeRecipient('alert', email)"
+                  >×</button
+                >
               </span>
             </div>
             <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
@@ -337,12 +417,16 @@ async function saveAllSettings() {
 
       <!-- 评估报告配置 -->
       <div class="rounded-surface bg-gray-50 p-4 dark:bg-dark-950">
-        <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.ops.settings.reportConfig') }}</h4>
+        <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{
+          t('admin.ops.settings.reportConfig')
+        }}</h4>
 
         <div class="space-y-4">
           <div class="flex items-center justify-between">
             <div>
-              <label class="font-medium text-gray-900 dark:text-white">{{ t('admin.ops.settings.enableReport') }}</label>
+              <label class="font-medium text-gray-900 dark:text-white">{{
+                t('admin.ops.settings.enableReport')
+              }}</label>
             </div>
             <Toggle v-model="emailConfig.report.enabled" />
           </div>
@@ -357,7 +441,11 @@ async function saveAllSettings() {
                 :placeholder="t('admin.ops.settings.emailPlaceholder')"
                 @keydown.enter.prevent="addRecipient('report')"
               />
-              <button class="btn btn-secondary whitespace-nowrap" type="button" @click="addRecipient('report')">
+              <button
+                class="btn btn-secondary whitespace-nowrap"
+                type="button"
+                @click="addRecipient('report')"
+              >
                 {{ t('common.add') }}
               </button>
             </div>
@@ -368,7 +456,12 @@ async function saveAllSettings() {
                 class="inline-flex items-center gap-2 rounded-full bg-primary-100 px-3 py-1 text-xs font-medium text-primary-700 dark:bg-primary-500/8 dark:text-primary-500"
               >
                 {{ email }}
-                <button type="button" class="text-primary-700/80 hover:text-primary-900" @click="removeRecipient('report', email)">×</button>
+                <button
+                  type="button"
+                  class="text-primary-700/80 hover:text-primary-900"
+                  @click="removeRecipient('report', email)"
+                  >×</button
+                >
               </span>
             </div>
             <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
@@ -378,18 +471,32 @@ async function saveAllSettings() {
 
           <div v-if="emailConfig.report.enabled" class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div class="flex items-center justify-between">
-              <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.dailySummary') }}</label>
+              <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
+                t('admin.ops.settings.dailySummary')
+              }}</label>
               <Toggle v-model="emailConfig.report.daily_summary_enabled" />
             </div>
             <div v-if="emailConfig.report.daily_summary_enabled">
-              <input v-model="emailConfig.report.daily_summary_schedule" type="text" class="input" placeholder="0 9 * * *" />
+              <input
+                v-model="emailConfig.report.daily_summary_schedule"
+                type="text"
+                class="input"
+                placeholder="0 9 * * *"
+              />
             </div>
             <div class="flex items-center justify-between">
-              <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.weeklySummary') }}</label>
+              <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
+                t('admin.ops.settings.weeklySummary')
+              }}</label>
               <Toggle v-model="emailConfig.report.weekly_summary_enabled" />
             </div>
             <div v-if="emailConfig.report.weekly_summary_enabled">
-              <input v-model="emailConfig.report.weekly_summary_schedule" type="text" class="input" placeholder="0 9 * * 1" />
+              <input
+                v-model="emailConfig.report.weekly_summary_schedule"
+                type="text"
+                class="input"
+                placeholder="0 9 * * 1"
+              />
             </div>
           </div>
         </div>
@@ -397,8 +504,12 @@ async function saveAllSettings() {
 
       <!-- 指标阈值配置 -->
       <div class="rounded-surface bg-gray-50 p-4 dark:bg-dark-950">
-        <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.ops.settings.metricThresholds') }}</h4>
-        <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.settings.metricThresholdsHint') }}</p>
+        <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{
+          t('admin.ops.settings.metricThresholds')
+        }}</h4>
+        <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">{{
+          t('admin.ops.settings.metricThresholdsHint')
+        }}</p>
 
         <div class="space-y-4">
           <div>
@@ -411,9 +522,10 @@ async function saveAllSettings() {
               step="0.1"
               class="input"
             />
-            <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.slaMinPercentHint') }}</p>
+            <p class="mt-1 text-xs text-gray-500">{{
+              t('admin.ops.settings.slaMinPercentHint')
+            }}</p>
           </div>
-
 
           <div>
             <label class="input-label">{{ t('admin.ops.settings.ttftP99MaxMs') }}</label>
@@ -428,7 +540,9 @@ async function saveAllSettings() {
           </div>
 
           <div>
-            <label class="input-label">{{ t('admin.ops.settings.requestErrorRateMaxPercent') }}</label>
+            <label class="input-label">{{
+              t('admin.ops.settings.requestErrorRateMaxPercent')
+            }}</label>
             <input
               v-model.number="metricThresholds.request_error_rate_percent_max"
               type="number"
@@ -437,11 +551,15 @@ async function saveAllSettings() {
               step="0.1"
               class="input"
             />
-            <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.requestErrorRateMaxPercentHint') }}</p>
+            <p class="mt-1 text-xs text-gray-500">{{
+              t('admin.ops.settings.requestErrorRateMaxPercentHint')
+            }}</p>
           </div>
 
           <div>
-            <label class="input-label">{{ t('admin.ops.settings.upstreamErrorRateMaxPercent') }}</label>
+            <label class="input-label">{{
+              t('admin.ops.settings.upstreamErrorRateMaxPercent')
+            }}</label>
             <input
               v-model.number="metricThresholds.upstream_error_rate_percent_max"
               type="number"
@@ -450,23 +568,32 @@ async function saveAllSettings() {
               step="0.1"
               class="input"
             />
-            <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.upstreamErrorRateMaxPercentHint') }}</p>
+            <p class="mt-1 text-xs text-gray-500">{{
+              t('admin.ops.settings.upstreamErrorRateMaxPercentHint')
+            }}</p>
           </div>
         </div>
       </div>
 
       <!-- 高级设置 -->
-      <Disclosure summary-class="cursor-pointer p-4 text-sm font-semibold text-gray-900 dark:text-white" class="rounded-surface bg-gray-50 dark:bg-dark-950">
+      <Disclosure
+        summary-class="cursor-pointer p-4 text-sm font-semibold text-gray-900 dark:text-white"
+        class="rounded-surface bg-gray-50 dark:bg-dark-950"
+      >
         <template #summary>
           {{ t('admin.ops.settings.advancedSettings') }}
         </template>
         <div class="space-y-4 px-4 pb-4">
           <!-- 数据保留策略 -->
           <div class="space-y-3">
-            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.dataRetention') }}</h5>
+            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{
+              t('admin.ops.settings.dataRetention')
+            }}</h5>
 
             <div class="flex items-center justify-between">
-              <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.enableCleanup') }}</label>
+              <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
+                t('admin.ops.settings.enableCleanup')
+              }}</label>
               <Toggle v-model="advancedSettings.data_retention.cleanup_enabled" />
             </div>
 
@@ -478,7 +605,9 @@ async function saveAllSettings() {
                 class="input"
                 placeholder="0 3 * * *"
               />
-              <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.cleanupScheduleHint') }}</p>
+              <p class="mt-1 text-xs text-gray-500">{{
+                t('admin.ops.settings.cleanupScheduleHint')
+              }}</p>
             </div>
 
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -509,7 +638,9 @@ async function saveAllSettings() {
 
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div>
-                <label class="input-label">{{ t('admin.ops.settings.errorLogRetentionDays') }}</label>
+                <label class="input-label">{{
+                  t('admin.ops.settings.errorLogRetentionDays')
+                }}</label>
                 <input
                   v-model.number="advancedSettings.data_retention.error_log_retention_days"
                   type="number"
@@ -519,7 +650,9 @@ async function saveAllSettings() {
                 />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.ops.settings.minuteMetricsRetentionDays') }}</label>
+                <label class="input-label">{{
+                  t('admin.ops.settings.minuteMetricsRetentionDays')
+                }}</label>
                 <input
                   v-model.number="advancedSettings.data_retention.minute_metrics_retention_days"
                   type="number"
@@ -529,7 +662,9 @@ async function saveAllSettings() {
                 />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.ops.settings.hourlyMetricsRetentionDays') }}</label>
+                <label class="input-label">{{
+                  t('admin.ops.settings.hourlyMetricsRetentionDays')
+                }}</label>
                 <input
                   v-model.number="advancedSettings.data_retention.hourly_metrics_retention_days"
                   type="number"
@@ -544,7 +679,9 @@ async function saveAllSettings() {
 
           <!-- Error Filtering -->
           <div class="space-y-3">
-            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.errorFiltering') }}</h5>
+            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{
+              t('admin.ops.settings.errorFiltering')
+            }}</h5>
 
             <div>
               <label class="input-label">{{ t('admin.ops.settings.ignoredStatusCodes') }}</label>
@@ -561,7 +698,9 @@ async function saveAllSettings() {
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreCountTokensErrors') }}</label>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
+                  t('admin.ops.settings.ignoreCountTokensErrors')
+                }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.ignoreCountTokensErrorsHint') }}
                 </p>
@@ -571,7 +710,9 @@ async function saveAllSettings() {
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreContextCanceled') }}</label>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
+                  t('admin.ops.settings.ignoreContextCanceled')
+                }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.ignoreContextCanceledHint') }}
                 </p>
@@ -581,7 +722,9 @@ async function saveAllSettings() {
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreNoAvailableProviders') }}</label>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
+                  t('admin.ops.settings.ignoreNoAvailableProviders')
+                }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.ignoreNoAvailableProvidersHint') }}
                 </p>
@@ -591,7 +734,9 @@ async function saveAllSettings() {
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreInsufficientBalanceErrors') }}</label>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
+                  t('admin.ops.settings.ignoreInsufficientBalanceErrors')
+                }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.ignoreInsufficientBalanceErrorsHint') }}
                 </p>
@@ -602,11 +747,15 @@ async function saveAllSettings() {
 
           <!-- Auto Refresh -->
           <div class="space-y-3">
-            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.autoRefresh') }}</h5>
+            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{
+              t('admin.ops.settings.autoRefresh')
+            }}</h5>
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.enableAutoRefresh') }}</label>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
+                  t('admin.ops.settings.enableAutoRefresh')
+                }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.enableAutoRefreshHint') }}
                 </p>
@@ -621,7 +770,7 @@ async function saveAllSettings() {
                 :options="[
                   { value: 15, label: t('admin.ops.settings.refreshInterval15s') },
                   { value: 30, label: t('admin.ops.settings.refreshInterval30s') },
-                  { value: 60, label: t('admin.ops.settings.refreshInterval60s') }
+                  { value: 60, label: t('admin.ops.settings.refreshInterval60s') },
                 ]"
               />
             </div>
@@ -629,18 +778,21 @@ async function saveAllSettings() {
 
           <!-- Dashboard Cards -->
           <div class="space-y-3">
-            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.dashboardCards') }}</h5>
+            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{
+              t('admin.ops.settings.dashboardCards')
+            }}</h5>
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.displayAlertEvents') }}</label>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{
+                  t('admin.ops.settings.displayAlertEvents')
+                }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.displayAlertEventsHint') }}
                 </p>
               </div>
               <Toggle v-model="advancedSettings.display_alert_events" />
             </div>
-
           </div>
         </div>
       </Disclosure>
@@ -649,7 +801,11 @@ async function saveAllSettings() {
     <template #footer>
       <div class="flex justify-end gap-2">
         <button class="btn btn-secondary" @click="emit('close')">{{ t('common.cancel') }}</button>
-        <button class="btn btn-primary" :disabled="saving || !validation.valid" @click="saveAllSettings">
+        <button
+          class="btn btn-primary"
+          :disabled="saving || !validation.valid"
+          @click="saveAllSettings"
+        >
           {{ saving ? t('common.saving') : t('common.save') }}
         </button>
       </div>

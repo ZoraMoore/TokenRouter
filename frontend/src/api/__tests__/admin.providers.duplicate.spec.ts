@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { post } = vi.hoisted(() => ({
-  post: vi.fn()
+  post: vi.fn(),
 }))
 
 vi.mock('@/api/client', () => ({
-  apiClient: { post }
+  apiClient: { post },
 }))
 
 import { duplicate } from '@/api/admin/providers'
@@ -15,7 +15,9 @@ describe('admin provider duplicate API', () => {
     sessionStorage.clear()
     post.mockReset()
     post.mockResolvedValue({ data: { id: 43, name: 'primary (Copy)' } })
-    vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('11111111-1111-4111-8111-111111111111')
+    vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue(
+      '11111111-1111-4111-8111-111111111111',
+    )
   })
 
   it('sends a stable idempotency key with the duplicate request', async () => {
@@ -23,8 +25,8 @@ describe('admin provider duplicate API', () => {
 
     expect(post).toHaveBeenCalledWith('/admin/providers/42/duplicate', undefined, {
       headers: {
-        'Idempotency-Key': 'provider-duplicate-42-11111111-1111-4111-8111-111111111111'
-      }
+        'Idempotency-Key': 'provider-duplicate-42-11111111-1111-4111-8111-111111111111',
+      },
     })
     expect(provider).toEqual({ id: 43, name: 'primary (Copy)' })
   })

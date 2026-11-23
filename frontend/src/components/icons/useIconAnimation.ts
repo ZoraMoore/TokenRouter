@@ -16,7 +16,7 @@ const INTERACTIVE_SELECTOR = [
   '[role="option"]',
   '[role="checkbox"]',
   '[role="radio"]',
-  '[role="switch"]'
+  '[role="switch"]',
 ].join(', ')
 
 /** 图标动画绑定到最近的控件，悬停控件文字也会触发。 */
@@ -25,7 +25,7 @@ export function useIconAnimation(
   enabled: () => boolean,
   animationActive: () => boolean,
   name: () => string,
-  hasAnimatedArtwork: () => boolean
+  hasAnimatedArtwork: () => boolean,
 ) {
   const phase = shallowRef<IconAnimationPhase>('idle')
   let cleanup: (() => void) | undefined
@@ -57,15 +57,16 @@ export function useIconAnimation(
         let ancestor: Element | null = svg
         while (ancestor) {
           observer.observe(ancestor, {
-            attributeFilter: ancestor === svg
-              ? ['disabled', 'aria-disabled', 'inert', 'class']
-              : ['disabled', 'aria-disabled', 'inert']
+            attributeFilter:
+              ancestor === svg
+                ? ['disabled', 'aria-disabled', 'inert', 'class']
+                : ['disabled', 'aria-disabled', 'inert'],
           })
           ancestor = ancestor.parentElement
         }
         if (labelledControl) {
           observer.observe(labelledControl, {
-            attributeFilter: ['disabled', 'aria-disabled', 'inert']
+            attributeFilter: ['disabled', 'aria-disabled', 'inert'],
           })
         }
       }
@@ -129,10 +130,13 @@ export function useIconAnimation(
     trigger.addEventListener('focusin', focus)
     trigger.addEventListener('focusout', blur)
 
-    const unwatch = watch([enabled, animationActive, name], ([, , currentName], [, , previousName]) => {
-      if (currentName !== previousName && phase.value === 'reset') phase.value = 'idle'
-      check()
-    })
+    const unwatch = watch(
+      [enabled, animationActive, name],
+      ([, , currentName], [, , previousName]) => {
+        if (currentName !== previousName && phase.value === 'reset') phase.value = 'idle'
+        check()
+      },
+    )
     update = check
     cleanup = () => {
       stopTracking()

@@ -14,18 +14,18 @@ const icon: IconDefinition = {
         initial: 'normal',
         transition: {
           duration: 1,
-          ease: [0.4, 0, 0.2, 1]
+          ease: [0.4, 0, 0.2, 1],
         },
         variants: {
           normal: {
             rotate: 0,
-            scale: 1
+            scale: 1,
           },
           animate: {
             rotate: [-3, 1, -2, 0],
-            scale: [0.95, 1.05, 0.98, 1]
-          }
-        }
+            scale: [0.95, 1.05, 0.98, 1],
+          },
+        },
       },
       () => [
         node(
@@ -33,9 +33,9 @@ const icon: IconDefinition = {
           {
             cx: '12',
             cy: '16',
-            r: '1'
+            r: '1',
           },
-          []
+          [],
         ),
         node(
           'rect',
@@ -44,9 +44,9 @@ const icon: IconDefinition = {
             rx: '2',
             width: '18',
             x: '3',
-            y: '10'
+            y: '10',
           },
-          []
+          [],
         ),
         node(
           'path',
@@ -56,21 +56,21 @@ const icon: IconDefinition = {
             initial: 'normal',
             transition: {
               duration: 0.3,
-              ease: [0.4, 0, 0.2, 1]
+              ease: [0.4, 0, 0.2, 1],
             },
             variants: {
               normal: {
-                pathLength: 1
+                pathLength: 1,
               },
               animate: {
-                pathLength: 0.7
-              }
-            }
+                pathLength: 0.7,
+              },
+            },
           },
-          () => []
-        )
-      ]
-    )
+          () => [],
+        ),
+      ],
+    ),
 }
 
 export default icon

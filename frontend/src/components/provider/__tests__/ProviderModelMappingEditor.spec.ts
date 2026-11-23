@@ -31,18 +31,24 @@ describe('ProviderModelMappingEditor', () => {
     mountEditor([])
     expect(wrapper!.text()).toContain('admin.providers.mapRequestModels')
     expect(wrapper!.text()).toContain('admin.providers.modelMappingEmpty')
-    expect(wrapper!.get('[data-testid="mapping-add"]').text()).toContain('admin.providers.addMapping')
+    expect(wrapper!.get('[data-testid="mapping-add"]').text()).toContain(
+      'admin.providers.addMapping',
+    )
 
     mountEditor([{ from: '', to: '' }])
-    expect(wrapper!.get('[data-testid="mapping-source-0"]').attributes('placeholder'))
-      .toBe('admin.providers.requestModel')
+    expect(wrapper!.get('[data-testid="mapping-source-0"]').attributes('placeholder')).toBe(
+      'admin.providers.requestModel',
+    )
   })
 
   it('开启通配符提示后实时显示错误', () => {
     mountEditor([{ from: 'a*b', to: 'c*' }], { wildcardValidation: true })
 
     const alerts = wrapper!.findAll('[role="alert"]').map((alert) => alert.text())
-    expect(alerts).toEqual(['admin.providers.wildcardOnlyAtEnd', 'admin.providers.targetNoWildcard'])
+    expect(alerts).toEqual([
+      'admin.providers.wildcardOnlyAtEnd',
+      'admin.providers.targetNoWildcard',
+    ])
   })
 
   it('未开启通配符提示时不显示错误', () => {

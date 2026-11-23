@@ -15,9 +15,11 @@
         :data-testid="`usage-metric-${item.key}`"
         :aria-selected="metric === item.key"
         class="metric-card card flex min-w-0 flex-col gap-1 overflow-hidden p-4 text-left transition-colors duration-fast sm:gap-3"
-        :class="metric === item.key
-          ? 'border-primary-600 dark:border-primary-500/70'
-          : 'hover:border-black/20 dark:hover:border-dark-500'"
+        :class="
+          metric === item.key
+            ? 'border-primary-600 dark:border-primary-500/70'
+            : 'hover:border-black/20 dark:hover:border-dark-500'
+        "
         @click="selectMetric(item.key)"
       >
         <div class="flex min-w-0 items-center gap-2">
@@ -27,11 +29,16 @@
           >
             <Icon :name="item.icon" size="sm" />
           </span>
-          <span class="truncate text-xs font-medium text-gray-500 dark:text-dark-400">{{ item.label }}</span>
+          <span class="truncate text-xs font-medium text-gray-500 dark:text-dark-400">{{
+            item.label
+          }}</span>
         </div>
         <div class="flex min-w-0 items-end justify-between gap-3">
           <Skeleton v-if="!loaded" :width="96" :height="32" />
-          <span v-else class="min-w-0 truncate text-2xl font-semibold tracking-tight tabular-nums text-gray-900 dark:text-dark-50">
+          <span
+            v-else
+            class="min-w-0 truncate text-2xl font-semibold tracking-tight tabular-nums text-gray-900 dark:text-dark-50"
+          >
             <!-- 滚动中的数字只做视觉展示，读屏读取最终值 -->
             <span aria-hidden="true">{{ item.animatedValue }}</span>
             <span class="sr-only">{{ item.value }}</span>
@@ -40,13 +47,21 @@
           <UsageSparkline
             v-if="loaded"
             class="metric-sparkline h-8 w-20 shrink-0"
-            :class="metric === item.key ? 'text-primary-600 dark:text-primary-500' : 'text-gray-400 dark:text-dark-500'"
+            :class="
+              metric === item.key
+                ? 'text-primary-600 dark:text-primary-500'
+                : 'text-gray-400 dark:text-dark-500'
+            "
             :values="item.series"
             :data-testid="`usage-sparkline-${item.key}`"
           />
         </div>
         <Skeleton v-if="!loaded" :width="120" :height="20" />
-        <span v-else class="flex min-w-0 flex-wrap items-center gap-1 text-xs text-gray-500 dark:text-dark-400 sm:gap-2" :data-testid="`usage-delta-${item.key}`">
+        <span
+          v-else
+          class="flex min-w-0 flex-wrap items-center gap-1 text-xs text-gray-500 dark:text-dark-400 sm:gap-2"
+          :data-testid="`usage-delta-${item.key}`"
+        >
           <template v-if="item.delta">
             <span
               class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-medium tabular-nums"
@@ -65,10 +80,18 @@
 
     <!-- 折线图与模型排行并排，窄于 xl 时排行排到图表下方 -->
     <div class="dash-rise-item grid grid-cols-1 gap-4 xl:grid-cols-3" :style="{ '--rise-i': 1 }">
-      <div ref="chartCardRef" class="card flex min-w-0 flex-col p-4 xl:col-span-2" data-testid="usage-chart-card">
+      <div
+        ref="chartCardRef"
+        class="card flex min-w-0 flex-col p-4 xl:col-span-2"
+        data-testid="usage-chart-card"
+      >
         <div class="mb-4 flex min-h-7 flex-wrap items-center justify-between gap-2">
           <div class="flex items-baseline gap-2">
-            <h3 class="text-sm font-semibold text-gray-900 dark:text-dark-50" data-testid="usage-chart-title">{{ chartTitle }}</h3>
+            <h3
+              class="text-sm font-semibold text-gray-900 dark:text-dark-50"
+              data-testid="usage-chart-title"
+              >{{ chartTitle }}</h3
+            >
             <span class="text-xs text-gray-500 dark:text-dark-400">{{ granularityHint }}</span>
           </div>
           <!-- 图例兼开关：Token 按分项开关，其余指标开关上一周期对比线 -->
@@ -79,7 +102,9 @@
                 :key="series.key"
                 type="button"
                 class="legend-chip"
-                :class="hiddenTokenSeries.includes(series.key) ? 'legend-chip-off' : 'legend-chip-on'"
+                :class="
+                  hiddenTokenSeries.includes(series.key) ? 'legend-chip-off' : 'legend-chip-on'
+                "
                 :aria-pressed="!hiddenTokenSeries.includes(series.key)"
                 :data-testid="`usage-series-${series.key}`"
                 @click="toggleTokenSeries(series.key)"
@@ -105,7 +130,11 @@
                 data-testid="usage-series-previous"
                 @click="showPrevious = !showPrevious"
               >
-                <span class="w-3 border-t-2 border-dashed" :style="{ borderColor: themeColors.muted }" :class="{ 'opacity-30': !showPrevious }"></span>
+                <span
+                  class="w-3 border-t-2 border-dashed"
+                  :style="{ borderColor: themeColors.muted }"
+                  :class="{ 'opacity-30': !showPrevious }"
+                ></span>
                 {{ t('dashboard.usageChart.previousPeriod') }}
               </button>
             </template>
@@ -124,7 +153,13 @@
           </div>
           <template v-else>
             <!-- 切换指标或重新取数时重建图表，与首次打开播放同一套入场动画 -->
-            <Line ref="lineRef" :key="chartKey" :data="chartData" :options="chartOptions" :plugins="chartPlugins" />
+            <Line
+              ref="lineRef"
+              :key="chartKey"
+              :data="chartData"
+              :options="chartOptions"
+              :plugins="chartPlugins"
+            />
             <!-- 未结束时段的末端呼吸点，位置由图表插件在每次绘制后写入 -->
             <span
               v-if="livePoint"
@@ -133,8 +168,12 @@
               :style="{ left: `${livePoint.x}px`, top: `${livePoint.y}px`, color: mainColor }"
               aria-hidden="true"
             >
-              <span class="live-point-ping absolute -left-1.5 -top-1.5 h-3 w-3 animate-ping rounded-full bg-current opacity-60 motion-reduce:animate-none"></span>
-              <span class="absolute -left-1 -top-1 h-2 w-2 rounded-full bg-current ring-2 ring-white dark:ring-dark-900"></span>
+              <span
+                class="live-point-ping absolute -left-1.5 -top-1.5 h-3 w-3 animate-ping rounded-full bg-current opacity-60 motion-reduce:animate-none"
+              ></span>
+              <span
+                class="absolute -left-1 -top-1 h-2 w-2 rounded-full bg-current ring-2 ring-white dark:ring-dark-900"
+              ></span>
             </span>
           </template>
         </div>
@@ -170,7 +209,11 @@ import type { IconName } from '@/components/icons/registry'
 import UsageSparkline from './UsageSparkline.vue'
 import UserDashboardTopModels from './UserDashboardTopModels.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
-import { useChartTheme, CHART_SERIES_COLORS, CHART_TICK_FONT_SIZE } from '@/composables/useChartTheme'
+import {
+  useChartTheme,
+  CHART_SERIES_COLORS,
+  CHART_TICK_FONT_SIZE,
+} from '@/composables/useChartTheme'
 import { useCountUp } from '@/composables/useCountUp'
 import { externalTooltipHandler, hideExternalTooltip } from '@/utils/chartExternalTooltip'
 import { formatNumberLocaleString as formatNumber, formatTokensK } from '@/utils/format'
@@ -194,7 +237,8 @@ import { injectUsageChartState, type UsageMetric } from './usageChartState'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip)
 
-type TokenSeriesKey = 'input_tokens' | 'output_tokens' | 'cache_creation_tokens' | 'cache_read_tokens'
+type TokenSeriesKey =
+  'input_tokens' | 'output_tokens' | 'cache_creation_tokens' | 'cache_read_tokens'
 
 // 数据集上的自定义标记：previous 表示上一周期对比线。
 type UsageDataset = ChartDataset<'line', Array<number | null>> & {
@@ -235,13 +279,17 @@ const lineRef = ref<{ chart?: Chart } | null>(null)
 const chartCardRef = ref<HTMLElement | null>(null)
 const livePoint = ref<{ x: number; y: number } | null>(null)
 
-const chartTitle = computed(() => t('dashboard.usageChart.trendTitle', {
-  metric: t(`dashboard.usageChart.metrics.${metric.value}`),
-}))
+const chartTitle = computed(() =>
+  t('dashboard.usageChart.trendTitle', {
+    metric: t(`dashboard.usageChart.metrics.${metric.value}`),
+  }),
+)
 
-const granularityHint = computed(() => (
-  activeRange.value.granularity === 'hour' ? t('dashboard.usageChart.byHour') : t('dashboard.usageChart.byDay')
-))
+const granularityHint = computed(() =>
+  activeRange.value.granularity === 'hour'
+    ? t('dashboard.usageChart.byHour')
+    : t('dashboard.usageChart.byDay'),
+)
 
 const deltaToneClasses = {
   up: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
@@ -267,23 +315,32 @@ const percentDelta = (currentValue: number, previousValue: number | undefined): 
 }
 
 // pointDelta 计算命中率的百分点差值。
-const pointDelta = (currentValue: number | null, previousValue: number | null | undefined): Delta | null => {
+const pointDelta = (
+  currentValue: number | null,
+  previousValue: number | null | undefined,
+): Delta | null => {
   if (currentValue === null || previousValue === null || previousValue === undefined) return null
   const change = Math.round((currentValue - previousValue) * 10) / 10
   if (change === 0) return { text: '0 pt', tone: 'flat' }
-  return { text: `${change > 0 ? '+' : ''}${change.toFixed(1)} pt`, tone: change > 0 ? 'up' : 'down' }
+  return {
+    text: `${change > 0 ? '+' : ''}${change.toFixed(1)} pt`,
+    tone: change > 0 ? 'up' : 'down',
+  }
 }
 
-const formatPercent = (value: number | null): string => (value === null ? '—' : `${value.toFixed(1)}%`)
+const formatPercent = (value: number | null): string =>
+  value === null ? '—' : `${value.toFixed(1)}%`
 
 // 小额消费显示 4 位小数。
-const formatCostTotal = (value: number): string => formatBalanceAmount(value, { fractionDigits: value >= 1 ? 2 : 4 })
+const formatCostTotal = (value: number): string =>
+  formatBalanceAmount(value, { fractionDigits: value >= 1 ? 2 : 4 })
 
 // metricValueOf 取某个时段在指定指标下的值，命中率没有输入时为 null。
 const metricValueOf = (point: TrendDataPoint, key: UsageMetric): number | null => {
   if (key === 'tokens') return point.total_tokens
   if (key === 'cost') return point.actual_cost
-  if (key === 'cacheHitRate') return cacheHitRateOf(point.input_tokens, point.cache_creation_tokens, point.cache_read_tokens)
+  if (key === 'cacheHitRate')
+    return cacheHitRateOf(point.input_tokens, point.cache_creation_tokens, point.cache_read_tokens)
   return point.requests
 }
 
@@ -338,36 +395,56 @@ const metricTabs = computed(() => {
 })
 
 const tokenSeries = computed(() => [
-  { key: 'input_tokens' as const, label: t('dashboard.usageChart.series.input'), color: CHART_SERIES_COLORS.input },
-  { key: 'output_tokens' as const, label: t('dashboard.usageChart.series.output'), color: CHART_SERIES_COLORS.output },
-  { key: 'cache_creation_tokens' as const, label: t('dashboard.usageChart.series.cacheCreation'), color: CHART_SERIES_COLORS.cacheCreation },
-  { key: 'cache_read_tokens' as const, label: t('dashboard.usageChart.series.cacheRead'), color: CHART_SERIES_COLORS.cacheRead },
+  {
+    key: 'input_tokens' as const,
+    label: t('dashboard.usageChart.series.input'),
+    color: CHART_SERIES_COLORS.input,
+  },
+  {
+    key: 'output_tokens' as const,
+    label: t('dashboard.usageChart.series.output'),
+    color: CHART_SERIES_COLORS.output,
+  },
+  {
+    key: 'cache_creation_tokens' as const,
+    label: t('dashboard.usageChart.series.cacheCreation'),
+    color: CHART_SERIES_COLORS.cacheCreation,
+  },
+  {
+    key: 'cache_read_tokens' as const,
+    label: t('dashboard.usageChart.series.cacheRead'),
+    color: CHART_SERIES_COLORS.cacheRead,
+  },
 ])
 
-const hasUsage = computed(() => totals.value.requests > 0 || totals.value.tokens > 0 || totals.value.cost > 0)
+const hasUsage = computed(
+  () => totals.value.requests > 0 || totals.value.tokens > 0 || totals.value.cost > 0,
+)
 
 // 横轴按粒度只显示时分或月日，完整时间留给提示标题。
-const shortLabel = (date: string): string => (
+const shortLabel = (date: string): string =>
   activeRange.value.granularity === 'hour' ? date.slice(11, 16) : date.slice(5, 10)
-)
 const axisLabels = computed(() => current.value.map((point) => shortLabel(point.date)))
 
 const brandColor = computed(() => (isDark.value ? BRAND_LINE_COLOR.dark : BRAND_LINE_COLOR.light))
 const surfaceColor = computed(() => (isDark.value ? CARD_SURFACE.dark : CARD_SURFACE.light))
 
 // 单指标主线的颜色，命中率沿用序列色。
-const mainColor = computed(() => (metric.value === 'cacheHitRate' ? CHART_SERIES_COLORS.cacheHitRate : brandColor.value))
+const mainColor = computed(() =>
+  metric.value === 'cacheHitRate' ? CHART_SERIES_COLORS.cacheHitRate : brandColor.value,
+)
 
 // 窗口包含当前时刻时，最后一个时段（今天或当前小时）还没结束，数据不完整。
-const openBucketIndex = computed(() => (
-  activeRange.value.endAt.getTime() > Date.now() && current.value.length > 1 ? current.value.length - 1 : null
-))
+const openBucketIndex = computed(() =>
+  activeRange.value.endAt.getTime() > Date.now() && current.value.length > 1
+    ? current.value.length - 1
+    : null,
+)
 
 // 尚在累计的末段使用虚线标记。
 const segmentStyle = {
-  borderDash: (context: ScriptableLineSegmentContext) => (
-    context.p1DataIndex === openBucketIndex.value ? OPEN_SEGMENT_DASH : undefined
-  ),
+  borderDash: (context: ScriptableLineSegmentContext) =>
+    context.p1DataIndex === openBucketIndex.value ? OPEN_SEGMENT_DASH : undefined,
 }
 
 // lineDataset 生成统一样式的折线数据集；monotone 插值保证曲线不越过真实数据点，线下不填充。
@@ -391,25 +468,37 @@ const lineDataset = (label: string, data: Array<number | null>, color: string): 
 const chartData = computed(() => {
   const points = current.value
   if (metric.value === 'tokens') {
-    const visible = tokenSeries.value.filter((series) => !hiddenTokenSeries.value.includes(series.key))
+    const visible = tokenSeries.value.filter(
+      (series) => !hiddenTokenSeries.value.includes(series.key),
+    )
     return {
       labels: axisLabels.value,
       datasets: visible.map((series) => ({
-        ...lineDataset(series.label, points.map((point) => point[series.key]), series.color),
+        ...lineDataset(
+          series.label,
+          points.map((point) => point[series.key]),
+          series.color,
+        ),
         borderWidth: 1.75,
       })),
     }
   }
-  const datasets: UsageDataset[] = [lineDataset(
-    metric.value === 'cost' ? t('dashboard.usageChart.series.actualCost') : t(`dashboard.usageChart.metrics.${metric.value}`),
-    points.map((point) => metricValueOf(point, metric.value)),
-    mainColor.value,
-  )]
+  const datasets: UsageDataset[] = [
+    lineDataset(
+      metric.value === 'cost'
+        ? t('dashboard.usageChart.series.actualCost')
+        : t(`dashboard.usageChart.metrics.${metric.value}`),
+      points.map((point) => metricValueOf(point, metric.value)),
+      mainColor.value,
+    ),
+  ]
   if (showPrevious.value && previous.value.length > 0) {
     // 上一周期按下标与本期对齐，只取本期已有的时段；order 更大的数据集画在下层。
     datasets.push({
       label: t('dashboard.usageChart.previousPeriod'),
-      data: previous.value.slice(0, points.length).map((point) => metricValueOf(point, metric.value)),
+      data: previous.value
+        .slice(0, points.length)
+        .map((point) => metricValueOf(point, metric.value)),
       borderColor: themeColors.value.muted,
       backgroundColor: themeColors.value.muted,
       borderWidth: 1.5,
@@ -452,11 +541,15 @@ const annotation = computed(() => {
   const values = current.value.map((point) => metricValueOf(point, metric.value))
   let peakIndex = -1
   values.forEach((value, index) => {
-    if (value !== null && (peakIndex < 0 || value > (values[peakIndex] as number))) peakIndex = index
+    if (value !== null && (peakIndex < 0 || value > (values[peakIndex] as number)))
+      peakIndex = index
   })
   if (peakIndex < 0 || !values[peakIndex]) return null
-  const closed = values.filter((value, index): value is number => value !== null && index !== openBucketIndex.value)
-  const average = closed.length > 0 ? closed.reduce((sum, value) => sum + value, 0) / closed.length : null
+  const closed = values.filter(
+    (value, index): value is number => value !== null && index !== openBucketIndex.value,
+  )
+  const average =
+    closed.length > 0 ? closed.reduce((sum, value) => sum + value, 0) / closed.length : null
   return { peakIndex, peakValue: values[peakIndex] as number, average }
 })
 
@@ -472,11 +565,10 @@ const chartOptions = computed(() => ({
       enabled: false,
       external: externalTooltipHandler,
       // Token 按数值从大到小列出；单指标本期排在上一周期之前。
-      itemSort: (a: TooltipItem<'line'>, b: TooltipItem<'line'>) => (
+      itemSort: (a: TooltipItem<'line'>, b: TooltipItem<'line'>) =>
         metric.value === 'tokens'
           ? ((b.raw as number | null) ?? 0) - ((a.raw as number | null) ?? 0)
-          : a.datasetIndex - b.datasetIndex
-      ),
+          : a.datasetIndex - b.datasetIndex,
       callbacks: {
         title: (items: TooltipItem<'line'>[]) => current.value[items[0]?.dataIndex]?.date ?? '',
         label: (context: TooltipItem<'line'>) => {
@@ -544,11 +636,19 @@ const crosshairPlugin: Plugin<'line'> = {
 }
 
 // drawLabel 画一个圆角标签胶囊，x 为左边缘，y 为上边缘。
-const drawLabel = (ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, color: string) => {
+const drawLabel = (
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  fill: string,
+  color: string,
+) => {
   const width = ctx.measureText(text).width + LABEL_PADDING_X * 2
   ctx.fillStyle = fill
   ctx.beginPath()
-  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, width, LABEL_HEIGHT, LABEL_HEIGHT / 2)
+  if (typeof ctx.roundRect === 'function')
+    ctx.roundRect(x, y, width, LABEL_HEIGHT, LABEL_HEIGHT / 2)
   else ctx.rect(x, y, width, LABEL_HEIGHT)
   ctx.fill()
   ctx.fillStyle = color
@@ -567,7 +667,12 @@ const revealPlugin: Plugin<'line'> = {
     ctx.save()
     if (revealProgress < 1) {
       ctx.beginPath()
-      ctx.rect(chartArea.left - LABEL_GAP, 0, (chartArea.width + LABEL_GAP * 2) * revealProgress, chart.height)
+      ctx.rect(
+        chartArea.left - LABEL_GAP,
+        0,
+        (chartArea.width + LABEL_GAP * 2) * revealProgress,
+        chart.height,
+      )
       ctx.clip()
     }
   },
@@ -603,7 +708,14 @@ const drawAnnotations = (chart: Chart) => {
     ctx.restore()
     const text = `${t('dashboard.usageChart.average')} · ${formatValue(info.average)}`
     const width = ctx.measureText(text).width + LABEL_PADDING_X * 2
-    drawLabel(ctx, text, chartArea.right - width, y - LABEL_HEIGHT / 2, surfaceColor.value, themeColors.value.muted)
+    drawLabel(
+      ctx,
+      text,
+      chartArea.right - width,
+      y - LABEL_HEIGHT / 2,
+      surfaceColor.value,
+      themeColors.value.muted,
+    )
   }
 
   const point = meta.data[info.peakIndex]
@@ -630,7 +742,8 @@ const drawAnnotations = (chart: Chart) => {
 const updateLivePoint = (chart: Chart) => {
   const index = openBucketIndex.value
   const meta = chart.getDatasetMeta(0)
-  const point = index === null || metric.value === 'tokens' || revealProgress < 1 ? null : meta?.data[index]
+  const point =
+    index === null || metric.value === 'tokens' || revealProgress < 1 ? null : meta?.data[index]
   if (!point || meta.hidden || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
     if (livePoint.value) livePoint.value = null
     return

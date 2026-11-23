@@ -7,7 +7,9 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('内容标识', () => {
   it('浏览器 UUID 符合菜单接口的长度和字符限制', () => {
-    vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('00112233-4455-6677-8899-aabbccddeeff')
+    vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue(
+      '00112233-4455-6677-8899-aabbccddeeff',
+    )
     expect(newContentID()).toBe('00112233445566778899aabbccddeeff')
   })
 
@@ -24,7 +26,10 @@ describe('内容标识', () => {
 describe('多语言草稿预览', () => {
   it('随原文、译文和语言切换更新，并跳过过期或删除的译文', () => {
     const draft = ref<LocalizedUpdate<string>>({
-      source_locale: 'en', source: 'Credits', revision: 2, source_revision: 1,
+      source_locale: 'en',
+      source: 'Credits',
+      revision: 2,
+      source_revision: 1,
       translations: { 'zh-Hans': { value: '积分', source_revision: 1 } },
     })
     const language = ref('zh-Hans')

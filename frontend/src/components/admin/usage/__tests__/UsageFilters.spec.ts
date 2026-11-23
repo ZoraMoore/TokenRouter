@@ -268,14 +268,15 @@ describe('UsageFilters — model options come from prop (no dup request)', () =>
 
 describe('UsageFilters — team options', () => {
   it('loads admin teams into the project Select options', async () => {
-    mockTeamsList.mockResolvedValueOnce([
-      { id: 9, name: 'Platform Team' },
-    ])
+    mockTeamsList.mockResolvedValueOnce([{ id: 9, name: 'Platform Team' }])
 
     const wrapper = mountFilters()
     await flushPromises()
 
-    const options = (wrapper.vm as any).teamOptions as Array<{ value: number | null; label: string }>
+    const options = (wrapper.vm as any).teamOptions as Array<{
+      value: number | null
+      label: string
+    }>
     expect(options).toEqual([
       { value: null, label: 'All Teams' },
       { value: 9, label: 'Platform Team' },

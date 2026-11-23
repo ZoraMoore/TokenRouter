@@ -20,9 +20,11 @@
         <label class="input-label">{{ t('admin.providers.dataImportFile') }}</label>
         <div
           class="flex flex-col gap-3 rounded-control border border-dashed px-4 py-3 transition-colors sm:flex-row sm:items-center sm:justify-between"
-          :class="dragActive
-            ? 'border-primary-400 bg-primary-50/70 dark:border-primary-500 dark:bg-primary-900/20'
-            : 'border-gray-300 bg-gray-50 dark:border-dark-600 dark:bg-dark-800'"
+          :class="
+            dragActive
+              ? 'border-primary-400 bg-primary-50/70 dark:border-primary-500 dark:bg-primary-900/20'
+              : 'border-gray-300 bg-gray-50 dark:border-dark-600 dark:bg-dark-800'
+          "
           @dragenter.prevent="handleDragEnter"
           @dragover.prevent
           @dragleave.prevent="handleDragLeave"
@@ -102,13 +104,10 @@
         <button class="btn btn-secondary" type="button" :disabled="importing" @click="handleClose">
           {{ t('common.cancel') }}
         </button>
-        <button
-          class="btn btn-primary"
-          type="submit"
-          form="import-data-form"
-          :disabled="importing"
-        >
-          {{ importing ? t('admin.providers.dataImporting') : t('admin.providers.dataImportButton') }}
+        <button class="btn btn-primary" type="submit" form="import-data-form" :disabled="importing">
+          {{
+            importing ? t('admin.providers.dataImporting') : t('admin.providers.dataImportButton')
+          }}
         </button>
       </div>
     </template>
@@ -146,7 +145,8 @@ const pastedDataText = ref('')
 const dragActive = computed(() => dragDepth.value > 0)
 const hasCreatedData = ref(false)
 const result = ref<AdminDataImportResult | null>(null)
-const pasteDataPlaceholder = '{\n  "type": "tokenrouter-data",\n  "version": 2,\n  "providers": [],\n  "proxies": []\n}'
+const pasteDataPlaceholder =
+  '{\n  "type": "tokenrouter-data",\n  "version": 2,\n  "providers": [],\n  "proxies": []\n}'
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const selectedFilesLabel = computed(() => {
@@ -171,7 +171,7 @@ watch(
         fileInput.value.value = ''
       }
     }
-  }
+  },
 )
 
 const openFilePicker = () => {
@@ -208,7 +208,7 @@ const setSelectedFiles = (sourceFiles: FileList | File[] | null | undefined) => 
   }
   if (picked.length < incoming.length) {
     appStore.showWarning(
-      t('admin.providers.dataImportIgnoredFiles', { count: incoming.length - picked.length })
+      t('admin.providers.dataImportIgnoredFiles', { count: incoming.length - picked.length }),
     )
   }
   files.value = picked
@@ -256,7 +256,14 @@ const normalizeDataPayload = (payload: unknown): AdminDataPayload | null => {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
   const candidate = payload as Record<string, unknown>
   if ('accounts' in candidate) {
-    const legacyFields = ['type', 'version', 'exported_at', 'proxies', 'accounts', 'skipped_shadows']
+    const legacyFields = [
+      'type',
+      'version',
+      'exported_at',
+      'proxies',
+      'accounts',
+      'skipped_shadows',
+    ]
     if (
       'providers' in candidate ||
       !Array.isArray(candidate.accounts) ||
@@ -275,21 +282,17 @@ const normalizeDataPayload = (payload: unknown): AdminDataPayload | null => {
       version: SUPPORTED_DATA_VERSION,
       exported_at: typeof candidate.exported_at === 'string' ? candidate.exported_at : '',
       proxies: Array.isArray(candidate.proxies) ? candidate.proxies : [],
-      providers: accounts
+      providers: accounts,
     } as AdminDataPayload
   }
-  if (
-    !SUPPORTED_DATA_TYPES.includes(candidate.type as string)
-  ) {
+  if (!SUPPORTED_DATA_TYPES.includes(candidate.type as string)) {
     return null
   }
-  if (
-    candidate.version !== SUPPORTED_DATA_VERSION
-  ) {
+  if (candidate.version !== SUPPORTED_DATA_VERSION) {
     return null
   }
   return Array.isArray(candidate.proxies) && Array.isArray(candidate.providers)
-    ? payload as AdminDataPayload
+    ? (payload as AdminDataPayload)
     : null
 }
 
@@ -306,7 +309,7 @@ const mergeDataPayloads = (payloads: AdminDataPayload[]): AdminDataPayload => {
     skipped_shadows: payloads.reduce((sum, item) => {
       const count = Number(item.skipped_shadows || 0)
       return Number.isFinite(count) ? sum + count : sum
-    }, 0)
+    }, 0),
   }
 }
 
@@ -336,7 +339,7 @@ const handleImport = async () => {
           parsed = JSON.parse(await readFileAsText(sourceFile))
         } catch {
           appStore.showError(
-            t('admin.providers.dataImportParseFailedFile', { name: sourceFile.name })
+            t('admin.providers.dataImportParseFailedFile', { name: sourceFile.name }),
           )
           return
         }

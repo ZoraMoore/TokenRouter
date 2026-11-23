@@ -100,6 +100,6 @@ export function useTableSelection<T>({ rows, getId }: UseTableSelectionOptions<T
     removeMany,
     toggleVisible,
     selectVisible,
-    batchUpdate
+    batchUpdate,
   }
 }

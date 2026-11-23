@@ -1,4 +1,13 @@
-import { computed, inject, onBeforeUnmount, provide, shallowReactive, unref, type InjectionKey, type Ref } from 'vue'
+import {
+  computed,
+  inject,
+  onBeforeUnmount,
+  provide,
+  shallowReactive,
+  unref,
+  type InjectionKey,
+  type Ref,
+} from 'vue'
 
 /**
  * 一块可以单独保存的设置：dirty 表示有未保存的修改，save 返回是否保存成功，
@@ -39,7 +48,9 @@ export function createSettingsSaveRegistry() {
   // 有修改的几块同时从服务器重新加载。
   async function discardDirty() {
     await Promise.all(
-      [...targets.values()].filter((target) => unref(target.dirty)).map((target) => target.discard()),
+      [...targets.values()]
+        .filter((target) => unref(target.dirty))
+        .map((target) => target.discard()),
     )
   }
 

@@ -69,7 +69,8 @@ describe('TeamStatsModal', () => {
           BalanceAmount: { props: ['amount'], template: '<span>{{ amount }}</span>' },
           TeamMemberUsageCharts: {
             props: ['series', 'loading'],
-            template: '<div data-test="member-series">{{ series.map(item => item.label).join(",") }}</div>',
+            template:
+              '<div data-test="member-series">{{ series.map(item => item.label).join(",") }}</div>',
           },
         },
       },

@@ -5,7 +5,7 @@ import OrderTable from '@/components/payment/OrderTable.vue'
 const formatBalanceAmountMock = vi.hoisted(() => vi.fn())
 
 vi.mock('vue-i18n', async () => ({
-  ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),
+  ...(await vi.importActual<typeof import('vue-i18n')>('vue-i18n')),
   useI18n: () => ({
     t: (key: string) => key,
   }),

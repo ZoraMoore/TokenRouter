@@ -14,7 +14,8 @@
           :id="`${id}-label`"
           :for="`${id}-enabled`"
           class="cursor-pointer text-sm font-medium text-primary-900 dark:text-dark-50"
-        >{{ label }}</label>
+          >{{ label }}</label
+        >
         <p v-if="hint" class="input-hint">{{ hint }}</p>
       </div>
       <div

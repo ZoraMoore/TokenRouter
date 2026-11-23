@@ -9,9 +9,9 @@ const SVG_VARIANTS: Variants = {
     translateX: [0, 2, 0],
     translateY: [0, -2, 0],
     transition: {
-      duration: 0.5
-    }
-  }
+      duration: 0.5,
+    },
+  },
 }
 
 const PATH_VARIANTS: Variants = {
@@ -20,8 +20,8 @@ const PATH_VARIANTS: Variants = {
     pathLength: 1,
     transition: {
       duration: 0.4,
-      opacity: { duration: 0.1 }
-    }
+      opacity: { duration: 0.1 },
+    },
   },
   animate: {
     opacity: [0, 1],
@@ -29,9 +29,9 @@ const PATH_VARIANTS: Variants = {
     pathOffset: [1, 0],
     transition: {
       duration: 0.4,
-      opacity: { duration: 0.1 }
-    }
-  }
+      opacity: { duration: 0.1 },
+    },
+  },
 }
 
 const ARROW_VARIANTS: Variants = {
@@ -41,8 +41,8 @@ const ARROW_VARIANTS: Variants = {
     transition: {
       delay: 0.3,
       duration: 0.3,
-      opacity: { duration: 0.1, delay: 0.3 }
-    }
+      opacity: { duration: 0.1, delay: 0.3 },
+    },
   },
   animate: {
     opacity: [0, 1],
@@ -51,9 +51,9 @@ const ARROW_VARIANTS: Variants = {
     transition: {
       delay: 0.3,
       duration: 0.3,
-      opacity: { duration: 0.1, delay: 0.3 }
-    }
-  }
+      opacity: { duration: 0.1, delay: 0.3 },
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -66,7 +66,7 @@ const icon: IconDefinition = {
       {
         animate: true,
         initial: 'normal',
-        variants: SVG_VARIANTS
+        variants: SVG_VARIANTS,
       },
       () => [
         node(
@@ -75,9 +75,9 @@ const icon: IconDefinition = {
             animate: true,
             initial: 'normal',
             points: '22 7 13.5 15.5 8.5 10.5 2 17',
-            variants: PATH_VARIANTS
+            variants: PATH_VARIANTS,
           },
-          () => []
+          () => [],
         ),
         node(
           'polyline',
@@ -85,12 +85,12 @@ const icon: IconDefinition = {
             animate: true,
             initial: 'normal',
             points: '16 7 22 7 22 13',
-            variants: ARROW_VARIANTS
+            variants: ARROW_VARIANTS,
           },
-          () => []
-        )
-      ]
-    )
+          () => [],
+        ),
+      ],
+    ),
 }
 
 export default icon

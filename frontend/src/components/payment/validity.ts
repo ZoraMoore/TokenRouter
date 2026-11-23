@@ -12,7 +12,9 @@ export function planValiditySuffix(
   plan: Pick<SubscriptionPlan, 'validity_days' | 'validity_unit'>,
   t: TranslateFn,
 ): string {
-  const unit = String(plan.validity_unit || 'day').trim().toLowerCase()
+  const unit = String(plan.validity_unit || 'day')
+    .trim()
+    .toLowerCase()
   const base = unit.endsWith('s') ? unit.slice(0, -1) : unit
   const days = plan.validity_days
   if (base === 'month') {

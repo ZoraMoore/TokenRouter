@@ -15,7 +15,11 @@ export const MARKETPLACE_PROTOCOLS: readonly MarketplaceProtocol[] = [
   { id: 'anthropic_messages', brand: 'anthropic', endpoint: 'POST /v1/messages' },
   { id: 'openai_responses', brand: 'openai', endpoint: 'POST /v1/responses' },
   { id: 'openai_chat_completions', brand: 'openai', endpoint: 'POST /v1/chat/completions' },
-  { id: 'gemini_generate_content', brand: 'google', endpoint: 'POST /v1beta/models/{model}:generateContent / :streamGenerateContent' },
+  {
+    id: 'gemini_generate_content',
+    brand: 'google',
+    endpoint: 'POST /v1beta/models/{model}:generateContent / :streamGenerateContent',
+  },
   { id: 'systemone', brand: 'typesafe', endpoint: 'POST /v1/systemone' },
   { id: 'openai_embeddings', brand: 'openai', endpoint: 'POST /v1/embeddings' },
   { id: 'openai_images_generations', brand: 'openai', endpoint: 'POST /v1/images/generations' },
@@ -37,7 +41,9 @@ export const MARKETPLACE_PROTOCOLS: readonly MarketplaceProtocol[] = [
 ]
 
 // marketplaceProtocols 按目录顺序返回接口下发的协议，目录里没有的 ID 跳过。
-export function marketplaceProtocols(ids: readonly ProtocolID[] | undefined): MarketplaceProtocol[] {
+export function marketplaceProtocols(
+  ids: readonly ProtocolID[] | undefined,
+): MarketplaceProtocol[] {
   const selected = new Set(ids ?? [])
-  return MARKETPLACE_PROTOCOLS.filter(protocol => selected.has(protocol.id))
+  return MARKETPLACE_PROTOCOLS.filter((protocol) => selected.has(protocol.id))
 }

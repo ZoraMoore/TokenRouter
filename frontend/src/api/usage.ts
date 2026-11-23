@@ -15,7 +15,7 @@ import type {
   UsageRequestType,
   UserErrorRequest,
   UserErrorRequestDetail,
-  UserErrorListParams
+  UserErrorListParams,
 } from '@/types'
 
 // ==================== Dashboard Types ====================
@@ -142,11 +142,11 @@ export interface UsageDashboardSnapshotV2Response {
  */
 export async function query(
   params: UsageQueryParams & { sort_by?: string; sort_order?: 'asc' | 'desc' },
-  config: { signal?: AbortSignal } = {}
+  config: { signal?: AbortSignal } = {},
 ): Promise<PaginatedResponse<UsageLog>> {
   const { data } = await apiClient.get<PaginatedResponse<UsageLog>>('/usage', {
     ...config,
-    params
+    params,
   })
   return data
 }
@@ -159,18 +159,17 @@ export async function query(
  */
 export async function getStats(
   paramsOrPeriod: (UsageQueryParams & { period?: string; timezone?: string }) | string = 'today',
-  apiKeyId?: number
+  apiKeyId?: number,
 ): Promise<UsageStatsResponse> {
-  const params: Record<string, unknown> = typeof paramsOrPeriod === 'string'
-    ? { period: paramsOrPeriod }
-    : { ...paramsOrPeriod }
+  const params: Record<string, unknown> =
+    typeof paramsOrPeriod === 'string' ? { period: paramsOrPeriod } : { ...paramsOrPeriod }
 
   if (apiKeyId !== undefined) {
     params.api_key_id = apiKeyId
   }
 
   const { data } = await apiClient.get<UsageStatsResponse>('/usage/stats', {
-    params
+    params,
   })
   return data
 }
@@ -230,11 +229,11 @@ export async function getDashboardModels(params?: {
 }
 
 export async function getDashboardSnapshotV2(
-  params?: UsageDashboardSnapshotV2Params
+  params?: UsageDashboardSnapshotV2Params,
 ): Promise<UsageDashboardSnapshotV2Response> {
   const { data } = await apiClient.get<UsageDashboardSnapshotV2Response>(
     '/usage/dashboard/snapshot-v2',
-    { params }
+    { params },
   )
   return data
 }
@@ -259,25 +258,25 @@ export async function getDashboardApiKeysUsage(
   apiKeyIds: number[],
   options?: {
     signal?: AbortSignal
-  }
+  },
 ): Promise<BatchApiKeysUsageResponse> {
   const { data } = await apiClient.post<BatchApiKeysUsageResponse>(
     '/usage/dashboard/api-keys-usage',
     {
-      api_key_ids: apiKeyIds
+      api_key_ids: apiKeyIds,
     },
     {
-      signal: options?.signal
-    }
+      signal: options?.signal,
+    },
   )
   return data
 }
 
 export async function listMyErrorRequests(
-  params: UserErrorListParams
+  params: UserErrorListParams,
 ): Promise<PaginatedResponse<UserErrorRequest>> {
   const { data } = await apiClient.get<PaginatedResponse<UserErrorRequest>>('/usage/errors', {
-    params
+    params,
   })
   return data
 }
@@ -299,7 +298,7 @@ export const usageAPI = {
   getDashboardApiKeysUsage,
   // 错误请求
   listMyErrorRequests,
-  getMyErrorDetail
+  getMyErrorDetail,
 }
 
 export default usageAPI

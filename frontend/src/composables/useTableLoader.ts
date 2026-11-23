@@ -12,7 +12,12 @@ interface PaginationState {
 }
 
 interface TableLoaderOptions<T, P> {
-  fetchFn: (page: number, pageSize: number, params: P, options?: FetchOptions) => Promise<BasePaginationResponse<T>>
+  fetchFn: (
+    page: number,
+    pageSize: number,
+    params: P,
+    options?: FetchOptions,
+  ) => Promise<BasePaginationResponse<T>>
   initialParams?: P
   pageSize?: number
   debounceMs?: number
@@ -22,7 +27,9 @@ interface TableLoaderOptions<T, P> {
  * 通用表格数据加载 Composable
  * 统一处理分页、筛选、搜索防抖和请求取消
  */
-export function useTableLoader<T, P extends Record<string, any>>(options: TableLoaderOptions<T, P>) {
+export function useTableLoader<T, P extends Record<string, any>>(
+  options: TableLoaderOptions<T, P>,
+) {
   const { fetchFn, initialParams, pageSize, debounceMs = SEARCH_DEBOUNCE_MS } = options
 
   const items = ref<T[]>([])
@@ -32,13 +39,17 @@ export function useTableLoader<T, P extends Record<string, any>>(options: TableL
     page: 1,
     page_size: pageSize ?? getPersistedPageSize(),
     total: 0,
-    pages: 0
+    pages: 0,
   })
 
   let abortController: AbortController | null = null
 
   const isAbortError = (error: any) => {
-    return error?.name === 'AbortError' || error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError'
+    return (
+      error?.name === 'AbortError' ||
+      error?.code === 'ERR_CANCELED' ||
+      error?.name === 'CanceledError'
+    )
   }
 
   const load = async () => {
@@ -50,12 +61,9 @@ export function useTableLoader<T, P extends Record<string, any>>(options: TableL
     loading.value = true
 
     try {
-      const response = await fetchFn(
-        pagination.page,
-        pagination.page_size,
-        toRaw(params) as P,
-        { signal: currentController.signal }
-      )
+      const response = await fetchFn(pagination.page, pagination.page_size, toRaw(params) as P, {
+        signal: currentController.signal,
+      })
 
       items.value = response.items || []
       pagination.total = response.total || 0
@@ -106,6 +114,6 @@ export function useTableLoader<T, P extends Record<string, any>>(options: TableL
     reload,
     debouncedReload,
     handlePageChange,
-    handlePageSizeChange
+    handlePageSizeChange,
   }
 }

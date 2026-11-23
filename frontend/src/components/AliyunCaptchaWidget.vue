@@ -40,7 +40,7 @@ interface AliyunCaptchaInitOptions {
   element: string
   button: string
   captchaVerifyCallback: (
-    captchaVerifyParam: string
+    captchaVerifyParam: string,
   ) => AliyunCaptchaVerifyResult | Promise<AliyunCaptchaVerifyResult>
   onBizResultCallback: (bizResult: boolean) => void
   getInstance: (instance: unknown) => void
@@ -62,8 +62,8 @@ const props = withDefaults(
     region?: 'cn' | 'sgp'
   }>(),
   {
-    region: 'cn'
-  }
+    region: 'cn',
+  },
 )
 
 const emit = defineEmits<{
@@ -115,12 +115,12 @@ const loadScript = (): Promise<void> => {
     }
 
     const existingScript = document.querySelector<HTMLScriptElement>(
-      'script[src*="aliyunCaptcha/AliyunCaptcha"]'
+      'script[src*="aliyunCaptcha/AliyunCaptcha"]',
     )
     if (existingScript) {
       existingScript.addEventListener('load', () => resolve())
       existingScript.addEventListener('error', () =>
-        reject(new Error('Failed to load Aliyun captcha script'))
+        reject(new Error('Failed to load Aliyun captcha script')),
       )
       return
     }
@@ -153,7 +153,7 @@ function initCaptcha(): void {
     onBizResultCallback: () => {},
     getInstance: () => {},
     slideStyle: { width: 360, height: 40 },
-    language: vendorLocale('aliyun', locale.value)
+    language: vendorLocale('aliyun', locale.value),
   })
 }
 

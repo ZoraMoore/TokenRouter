@@ -11,17 +11,27 @@
         v-if="order?.refund_requested_at || order?.refund_request_reason"
         class="rounded-control border border-violet-200 bg-violet-50 p-3 dark:border-violet-800 dark:bg-violet-900/20"
       >
-        <div class="flex items-center gap-2 text-sm font-medium text-violet-700 dark:text-violet-300">
+        <div
+          class="flex items-center gap-2 text-sm font-medium text-violet-700 dark:text-violet-300"
+        >
           <Icon name="infoCircle" size="sm" class="h-4 w-4" />
           {{ t('payment.admin.refundRequestInfo') }}
         </div>
         <div v-if="order?.refund_requested_at" class="mt-2 flex justify-between text-sm">
-          <span class="text-violet-600 dark:text-violet-400">{{ t('payment.admin.refundRequestedAt') }}</span>
-          <span class="text-violet-800 dark:text-violet-200">{{ formatDateTime(order.refund_requested_at) }}</span>
+          <span class="text-violet-600 dark:text-violet-400">{{
+            t('payment.admin.refundRequestedAt')
+          }}</span>
+          <span class="text-violet-800 dark:text-violet-200">{{
+            formatDateTime(order.refund_requested_at)
+          }}</span>
         </div>
         <div v-if="order?.refund_request_reason" class="mt-1 text-sm">
-          <span class="text-violet-600 dark:text-violet-400">{{ t('payment.admin.refundRequestReason') }}:</span>
-          <span class="ml-1 text-violet-800 dark:text-violet-200">{{ order.refund_request_reason }}</span>
+          <span class="text-violet-600 dark:text-violet-400"
+            >{{ t('payment.admin.refundRequestReason') }}:</span
+          >
+          <span class="ml-1 text-violet-800 dark:text-violet-200">{{
+            order.refund_request_reason
+          }}</span>
         </div>
       </div>
 
@@ -32,16 +42,26 @@
           <span class="font-mono text-gray-900 dark:text-white">#{{ order?.id }}</span>
         </div>
         <div class="mt-1 flex justify-between text-sm">
-          <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.creditedAmount') }}</span>
-          <span class="font-medium text-gray-900 dark:text-white">{{ order ? formatOrderAmount(order.amount, order) : '-' }}</span>
+          <span class="text-gray-500 dark:text-gray-400">{{
+            t('payment.orders.creditedAmount')
+          }}</span>
+          <span class="font-medium text-gray-900 dark:text-white">{{
+            order ? formatOrderAmount(order.amount, order) : '-'
+          }}</span>
         </div>
         <div class="mt-1 flex justify-between text-sm">
           <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</span>
-          <span class="font-medium text-gray-900 dark:text-white">{{ order ? formatGatewayAmount(order.pay_amount, order.currency) : '-' }}</span>
+          <span class="font-medium text-gray-900 dark:text-white">{{
+            order ? formatGatewayAmount(order.pay_amount, order.currency) : '-'
+          }}</span>
         </div>
         <div v-if="actuallyRefunded > 0" class="mt-1 flex justify-between text-sm">
-          <span class="text-gray-500 dark:text-gray-400">{{ t('payment.admin.alreadyRefunded') }}</span>
-          <span class="font-medium text-red-600 dark:text-red-400">{{ order ? formatOrderAmount(actuallyRefunded, order) : '-' }}</span>
+          <span class="text-gray-500 dark:text-gray-400">{{
+            t('payment.admin.alreadyRefunded')
+          }}</span>
+          <span class="font-medium text-red-600 dark:text-red-400">{{
+            order ? formatOrderAmount(actuallyRefunded, order) : '-'
+          }}</span>
         </div>
       </div>
 
@@ -57,18 +77,24 @@
           <label for="deduct-balance" class="text-sm text-gray-700 dark:text-gray-300">
             {{ t('payment.admin.deductBalance') }}
           </label>
-          <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.deductBalanceHint') }}</span>
+          <span class="text-xs text-gray-500 dark:text-gray-400">{{
+            t('payment.admin.deductBalanceHint')
+          }}</span>
         </div>
 
         <!-- User Balance Info (when deduct_balance is checked) -->
         <div v-if="form.deduct_balance && userBalance != null" class="mt-3 grid grid-cols-2 gap-3">
           <div class="rounded-control bg-gray-50 p-3 text-sm dark:bg-dark-700">
             <div class="text-gray-500 dark:text-gray-400">{{ t('payment.admin.userBalance') }}</div>
-            <div class="mt-1 font-semibold text-gray-900 dark:text-white">{{ formatBalanceAmount(userBalance, { fractionDigits: 2 }) }}</div>
+            <div class="mt-1 font-semibold text-gray-900 dark:text-white">{{
+              formatBalanceAmount(userBalance, { fractionDigits: 2 })
+            }}</div>
           </div>
           <div class="rounded-control bg-gray-50 p-3 text-sm dark:bg-dark-700">
             <div class="text-gray-500 dark:text-gray-400">{{ t('payment.admin.orderAmount') }}</div>
-            <div class="mt-1 font-semibold text-gray-900 dark:text-white">{{ order ? formatOrderAmount(order.amount, order) : '-' }}</div>
+            <div class="mt-1 font-semibold text-gray-900 dark:text-white">{{
+              order ? formatOrderAmount(order.amount, order) : '-'
+            }}</div>
           </div>
         </div>
 
@@ -105,7 +131,8 @@
           />
         </div>
         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          {{ t('payment.admin.maxRefundable') }}: {{ order ? formatOrderAmount(maxRefundable, order) : '-' }}
+          {{ t('payment.admin.maxRefundable') }}:
+          {{ order ? formatOrderAmount(maxRefundable, order) : '-' }}
         </p>
       </div>
 
@@ -184,7 +211,10 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'confirm', data: { amount: number; reason: string; deduct_balance: boolean; force: boolean }): void
+  (
+    e: 'confirm',
+    data: { amount: number; reason: string; deduct_balance: boolean; force: boolean },
+  ): void
   (e: 'cancel'): void
 }>()
 
@@ -217,29 +247,38 @@ const balanceInsufficient = computed(() => {
 const refundInputSymbol = computed(() => {
   if (!props.order) return balanceUnitSymbol
   if (props.order.order_type === 'balance') return balanceUnitSymbol
-  return formatGatewayAmount(0, props.order.currency).replace(/[\d\s.,\u00a0]/g, '') || props.order.currency || '¥'
+  return (
+    formatGatewayAmount(0, props.order.currency).replace(/[\d\s.,\u00a0]/g, '') ||
+    props.order.currency ||
+    '¥'
+  )
 })
 
-watch(() => props.show, (val) => {
-  if (val && props.order) {
-    // REFUND_REQUESTED 优先回填用户申请的退款金额。
-    if (props.order.status === 'REFUND_REQUESTED' && props.order.refund_amount) {
-      form.amount = props.order.refund_amount
-    } else {
-      form.amount = maxRefundable.value
+watch(
+  () => props.show,
+  (val) => {
+    if (val && props.order) {
+      // REFUND_REQUESTED 优先回填用户申请的退款金额。
+      if (props.order.status === 'REFUND_REQUESTED' && props.order.refund_amount) {
+        form.amount = props.order.refund_amount
+      } else {
+        form.amount = maxRefundable.value
+      }
+      form.reason = props.order.refund_request_reason || ''
+      form.deduct_balance = true
+      form.force = false
     }
-    form.reason = props.order.refund_request_reason || ''
-    form.deduct_balance = true
-    form.force = false
-  }
-})
+  },
+)
 
 function formatDateTime(dateStr: string): string {
   return formatOrderDateTime(dateStr)
 }
 
 function formatOrderAmount(amount: number, order: PaymentOrder): string {
-  return order.order_type === 'balance' ? formatBalanceAmount(amount, { fractionDigits: 2 }) : formatGatewayAmount(amount, order.currency)
+  return order.order_type === 'balance'
+    ? formatBalanceAmount(amount, { fractionDigits: 2 })
+    : formatGatewayAmount(amount, order.currency)
 }
 
 function formatGatewayAmount(amount: number, currency?: string | null): string {

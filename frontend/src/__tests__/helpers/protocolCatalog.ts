@@ -1,5 +1,10 @@
 import { beforeEach } from 'vitest'
-import { protocolCatalog, protocolCatalogError, protocolCatalogLoading, type ProtocolCatalog } from '@/api/admin/protocolCapabilities'
+import {
+  protocolCatalog,
+  protocolCatalogError,
+  protocolCatalogLoading,
+  type ProtocolCatalog,
+} from '@/api/admin/protocolCapabilities'
 import fixture from '../fixtures/protocol-catalog.json'
 
 // 仅目录相关测试显式预热；每次复制夹具，防止测试之间共享可变配置。

@@ -57,6 +57,9 @@ const addRow = () => {
 }
 
 const removeRow = (index: number) => {
-  emit('update:rows', props.rows.filter((_, i) => i !== index))
+  emit(
+    'update:rows',
+    props.rows.filter((_, i) => i !== index),
+  )
 }
 </script>

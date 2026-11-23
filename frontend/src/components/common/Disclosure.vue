@@ -8,7 +8,13 @@
       :class="summaryClass"
       @click="open = !open"
     >
-      <Icon name="chevronRight" size="xs" class="inline-block shrink-0 transition-transform duration-normal" :class="{ 'rotate-90': open }" :animate-on-hover="false" />
+      <Icon
+        name="chevronRight"
+        size="xs"
+        class="inline-block shrink-0 transition-transform duration-normal"
+        :class="{ 'rotate-90': open }"
+        :animate-on-hover="false"
+      />
       <slot name="summary" />
     </button>
     <Collapse :id="`${id}-content`" :open="open" :aria-labelledby="`${id}-trigger`">

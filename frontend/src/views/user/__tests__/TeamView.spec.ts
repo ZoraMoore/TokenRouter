@@ -3,13 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 import TeamView from '../TeamView.vue'
 
-const {
-  currentTeam,
-  getMembers,
-  getInvitations,
-  getTeamKeys,
-  startTeamGuide,
-} = vi.hoisted(() => ({
+const { currentTeam, getMembers, getInvitations, getTeamKeys, startTeamGuide } = vi.hoisted(() => ({
   currentTeam: vi.fn(),
   getMembers: vi.fn(),
   getInvitations: vi.fn(),
@@ -124,10 +118,7 @@ describe('TeamView 功能引导', () => {
     getTeamKeys.mockResolvedValue([])
   })
 
-  it.each([
-    'team.keys',
-    'team.settings',
-  ])('从%s页签启动时先恢复概览页', async (tabLabel) => {
+  it.each(['team.keys', 'team.settings'])('从%s页签启动时先恢复概览页', async (tabLabel) => {
     const wrapper = await mountTeamView()
     const tab = wrapper.findAll('nav button').find((button) => button.text() === tabLabel)
     expect(tab).toBeDefined()
@@ -135,7 +126,9 @@ describe('TeamView 功能引导', () => {
     await tab!.trigger('click')
     expect(wrapper.find('[data-tour="team-members"]').exists()).toBe(false)
 
-    const guideButton = wrapper.findAll('button').find((button) => button.text().includes('team.guideButton'))
+    const guideButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('team.guideButton'))
     expect(guideButton).toBeDefined()
     await guideButton!.trigger('click')
 

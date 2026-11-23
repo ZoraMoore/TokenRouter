@@ -2,7 +2,16 @@
 import { useFloatingMotion } from '@/composables/useFloatingMotion'
 import MotionTransition from '@/components/common/MotionTransition.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 
 // HelpTooltip.vue presents anchored explanations and optional interactive details.
 // Hover and click triggers share a teleported panel and outside-dismiss behavior.
@@ -14,28 +23,31 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplate
 // interactive panel. A resize observer updates placement when switching content
 // changes the panel dimensions, so protocol selectors remain inside the viewport.
 
-const props = withDefaults(defineProps<{
-  content?: string
-  // Interactive enables a nonmodal dialog with keyboard access to its controls.
-  interactive?: boolean
-  // AccessibleLabel names the interactive panel for assistive technology users.
-  accessibleLabel?: string
-  trigger?: 'hover' | 'click' | 'both' | 'manual'
-  // 手动提示跟随调用方状态，外部关闭后同步状态以供下次提交打开。
-  open?: boolean
-  tooltipId?: string
-  placement?: 'top' | 'bottom'
-  widthClass?: string
-  // 是否显示右上角关闭按钮；纯说明性的短提示可以关闭，靠点击外部/Esc 关闭。
-  closable?: boolean
-}>(), {
-  trigger: 'hover',
-  interactive: false,
-  placement: 'top',
-  widthClass: 'w-64',
-  closable: true,
-  open: undefined,
-})
+const props = withDefaults(
+  defineProps<{
+    content?: string
+    // Interactive enables a nonmodal dialog with keyboard access to its controls.
+    interactive?: boolean
+    // AccessibleLabel names the interactive panel for assistive technology users.
+    accessibleLabel?: string
+    trigger?: 'hover' | 'click' | 'both' | 'manual'
+    // 手动提示跟随调用方状态，外部关闭后同步状态以供下次提交打开。
+    open?: boolean
+    tooltipId?: string
+    placement?: 'top' | 'bottom'
+    widthClass?: string
+    // 是否显示右上角关闭按钮；纯说明性的短提示可以关闭，靠点击外部/Esc 关闭。
+    closable?: boolean
+  }>(),
+  {
+    trigger: 'hover',
+    interactive: false,
+    placement: 'top',
+    widthClass: 'w-64',
+    closable: true,
+    open: undefined,
+  },
+)
 
 // Panel identity connects optional dialog semantics to its trigger while the
 // visibility and placement refs retain the existing controlled or local lifecycle.
@@ -53,7 +65,12 @@ const triggerRef = useTemplateRef<HTMLElement>('trigger')
 const tooltipRef = useTemplateRef<HTMLElement>('tooltip')
 const tooltipStyle = ref({ top: '0px', left: '0px' })
 const caretLeft = ref('50%')
-const ancestorBlocked = useFloatingMotion(triggerRef, () => requestedShow.value, closeTooltip, updatePosition)
+const ancestorBlocked = useFloatingMotion(
+  triggerRef,
+  () => requestedShow.value,
+  closeTooltip,
+  updatePosition,
+)
 const show = computed(() => requestedShow.value && !ancestorBlocked.value)
 
 watch(show, (visible) => {
@@ -144,7 +161,11 @@ function onTriggerKeydown(event: KeyboardEvent) {
   event.preventDefault()
   clickPinned.value = true
   openTooltip()
-  nextTick(() => tooltipRef.value?.querySelector<HTMLElement>('button:not(:disabled), [href], [tabindex="0"]')?.focus())
+  nextTick(() =>
+    tooltipRef.value
+      ?.querySelector<HTMLElement>('button:not(:disabled), [href], [tabindex="0"]')
+      ?.focus(),
+  )
 }
 
 // onPanelKeydown returns reverse tab navigation to the panel's trigger button.
@@ -159,7 +180,12 @@ function onPanelKeydown(event: KeyboardEvent) {
 
 // onInteractiveFocusout dismisses a panel after focus leaves both owned regions.
 function onInteractiveFocusout(event: FocusEvent) {
-  if (!props.interactive || isInside(triggerRef.value, event.relatedTarget) || isInside(tooltipRef.value, event.relatedTarget)) return
+  if (
+    !props.interactive ||
+    isInside(triggerRef.value, event.relatedTarget) ||
+    isInside(tooltipRef.value, event.relatedTarget)
+  )
+    return
   closeTooltip()
 }
 
@@ -179,13 +205,8 @@ function updatePosition() {
   const viewportPadding = 12
   const halfTooltipWidth = tooltipWidth / 2
   const minLeft = halfTooltipWidth + viewportPadding
-  const maxLeft = Math.max(
-    minLeft,
-    window.innerWidth - halfTooltipWidth - viewportPadding,
-  )
-  const left = tooltipWidth > 0
-    ? Math.min(maxLeft, Math.max(minLeft, centeredLeft))
-    : centeredLeft
+  const maxLeft = Math.max(minLeft, window.innerWidth - halfTooltipWidth - viewportPadding)
+  const left = tooltipWidth > 0 ? Math.min(maxLeft, Math.max(minLeft, centeredLeft)) : centeredLeft
   let placement = props.placement
   let tooltipTop = rect.bottom + 8
   if (tooltipHeight > 0) {
@@ -201,10 +222,7 @@ function updatePosition() {
       placement = 'bottom'
       tooltipTop = bottomPosition
     } else if (!fitsAbove && !fitsBelow) {
-      tooltipTop = Math.max(
-        viewportPadding,
-        window.innerHeight - tooltipHeight - viewportPadding,
-      )
+      tooltipTop = Math.max(viewportPadding, window.innerHeight - tooltipHeight - viewportPadding)
     } else if (placement === 'top') {
       tooltipTop = topPosition
     }
@@ -250,7 +268,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div data-icon-trigger
+  <div
+    data-icon-trigger
     ref="trigger"
     class="group relative inline-flex items-center align-middle"
     :class="{ 'ml-1': trigger !== 'manual' }"
@@ -276,7 +295,8 @@ onBeforeUnmount(() => {
         <div
           ref="tooltip"
           :id="panelId"
-          v-show="show" :inert="!(show) || undefined"
+          v-show="show"
+          :inert="!show || undefined"
           :role="interactive ? 'dialog' : 'tooltip'"
           :aria-label="interactive ? accessibleLabel : undefined"
           @keydown="onPanelKeydown"
@@ -287,15 +307,15 @@ onBeforeUnmount(() => {
             props.widthClass,
           ]"
           :style="{
-            top: resolvedPlacement === 'top'
-              ? `calc(${tooltipStyle.top} - 8px)`
-              : tooltipStyle.top,
+            top: resolvedPlacement === 'top' ? `calc(${tooltipStyle.top} - 8px)` : tooltipStyle.top,
             left: tooltipStyle.left,
           }"
           @mouseleave="onTooltipLeave"
         >
           <!-- 内容层独立滚动，小箭头位于滚动区域外。 -->
-          <div class="relative max-h-[calc(100vh-1.5rem)] overflow-y-auto p-3 text-xs leading-relaxed">
+          <div
+            class="relative max-h-[calc(100vh-1.5rem)] overflow-y-auto p-3 text-xs leading-relaxed"
+          >
             <button
               v-if="clickEnabled() && closable"
               type="button"
@@ -311,7 +331,11 @@ onBeforeUnmount(() => {
           <div
             class="tooltip-caret -translate-x-1/2"
             :style="{ left: caretLeft }"
-            :class="resolvedPlacement === 'top' ? '-bottom-1 border-b border-r' : '-top-1 border-l border-t'"
+            :class="
+              resolvedPlacement === 'top'
+                ? '-bottom-1 border-b border-r'
+                : '-top-1 border-l border-t'
+            "
           ></div>
         </div>
       </MotionTransition>

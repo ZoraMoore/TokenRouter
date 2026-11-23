@@ -13,7 +13,9 @@
     <Collapse :open="windowCostEnabled" unmount-on-hide>
       <SettingsSubpanel class="grid gap-4 space-y-0 md:grid-cols-2">
         <div>
-          <label :for="`${uid}-window-cost-limit`" class="input-label">{{ t('admin.providers.quotaControl.windowCost.limit') }}</label>
+          <label :for="`${uid}-window-cost-limit`" class="input-label">{{
+            t('admin.providers.quotaControl.windowCost.limit')
+          }}</label>
           <div class="input-icon-wrap">
             <span class="input-icon text-gray-500 dark:text-gray-400">$</span>
             <input
@@ -29,7 +31,9 @@
           <p class="input-hint">{{ t('admin.providers.quotaControl.windowCost.limitHint') }}</p>
         </div>
         <div>
-          <label :for="`${uid}-window-cost-reserve`" class="input-label">{{ t('admin.providers.quotaControl.windowCost.stickyReserve') }}</label>
+          <label :for="`${uid}-window-cost-reserve`" class="input-label">{{
+            t('admin.providers.quotaControl.windowCost.stickyReserve')
+          }}</label>
           <div class="input-icon-wrap">
             <span class="input-icon text-gray-500 dark:text-gray-400">$</span>
             <input
@@ -42,7 +46,9 @@
               :placeholder="t('admin.providers.quotaControl.windowCost.stickyReservePlaceholder')"
             />
           </div>
-          <p class="input-hint">{{ t('admin.providers.quotaControl.windowCost.stickyReserveHint') }}</p>
+          <p class="input-hint">{{
+            t('admin.providers.quotaControl.windowCost.stickyReserveHint')
+          }}</p>
         </div>
       </SettingsSubpanel>
     </Collapse>
@@ -57,7 +63,9 @@
     <Collapse :open="sessionLimitEnabled" unmount-on-hide>
       <SettingsSubpanel class="grid gap-4 space-y-0 md:grid-cols-2">
         <div>
-          <label :for="`${uid}-max-sessions`" class="input-label">{{ t('admin.providers.quotaControl.sessionLimit.maxSessions') }}</label>
+          <label :for="`${uid}-max-sessions`" class="input-label">{{
+            t('admin.providers.quotaControl.sessionLimit.maxSessions')
+          }}</label>
           <input
             :id="`${uid}-max-sessions`"
             v-model.number="maxSessions"
@@ -67,10 +75,14 @@
             class="input"
             :placeholder="t('admin.providers.quotaControl.sessionLimit.maxSessionsPlaceholder')"
           />
-          <p class="input-hint">{{ t('admin.providers.quotaControl.sessionLimit.maxSessionsHint') }}</p>
+          <p class="input-hint">{{
+            t('admin.providers.quotaControl.sessionLimit.maxSessionsHint')
+          }}</p>
         </div>
         <div>
-          <label :for="`${uid}-idle-timeout`" class="input-label">{{ t('admin.providers.quotaControl.sessionLimit.idleTimeout') }}</label>
+          <label :for="`${uid}-idle-timeout`" class="input-label">{{
+            t('admin.providers.quotaControl.sessionLimit.idleTimeout')
+          }}</label>
           <div class="input-icon-wrap">
             <input
               :id="`${uid}-idle-timeout`"
@@ -81,9 +93,13 @@
               class="input pr-16"
               :placeholder="t('admin.providers.quotaControl.sessionLimit.idleTimeoutPlaceholder')"
             />
-            <span class="input-icon-right text-sm text-gray-500 dark:text-gray-400">{{ t('common.minutes') }}</span>
+            <span class="input-icon-right text-sm text-gray-500 dark:text-gray-400">{{
+              t('common.minutes')
+            }}</span>
           </div>
-          <p class="input-hint">{{ t('admin.providers.quotaControl.sessionLimit.idleTimeoutHint') }}</p>
+          <p class="input-hint">{{
+            t('admin.providers.quotaControl.sessionLimit.idleTimeoutHint')
+          }}</p>
         </div>
       </SettingsSubpanel>
     </Collapse>
@@ -106,7 +122,9 @@
     <!-- 用户消息限速模式独立于 RPM 开关，始终可见。 -->
     <div class="space-y-2">
       <div>
-        <span class="text-sm font-medium text-primary-900 dark:text-dark-50">{{ t('admin.providers.quotaControl.rpmLimit.userMsgQueue') }}</span>
+        <span class="text-sm font-medium text-primary-900 dark:text-dark-50">{{
+          t('admin.providers.quotaControl.rpmLimit.userMsgQueue')
+        }}</span>
         <p class="input-hint">{{ t('admin.providers.quotaControl.rpmLimit.userMsgQueueHint') }}</p>
       </div>
       <SettingsSegmented
@@ -132,7 +150,9 @@ import { useUserMsgQueueModeOptions, type RpmStrategy } from './providerFormOpti
 // Anthropic OAuth/Setup Token 的窗口费用、会话数和 RPM 限制，创建与编辑共用。
 const windowCostEnabled = defineModel<boolean>('windowCostEnabled', { required: true })
 const windowCostLimit = defineModel<number | null>('windowCostLimit', { required: true })
-const windowCostStickyReserve = defineModel<number | null>('windowCostStickyReserve', { required: true })
+const windowCostStickyReserve = defineModel<number | null>('windowCostStickyReserve', {
+  required: true,
+})
 const sessionLimitEnabled = defineModel<boolean>('sessionLimitEnabled', { required: true })
 const maxSessions = defineModel<number | null>('maxSessions', { required: true })
 const sessionIdleTimeout = defineModel<number | null>('sessionIdleTimeout', { required: true })

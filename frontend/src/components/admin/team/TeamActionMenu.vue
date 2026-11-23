@@ -17,7 +17,10 @@
             {{ t('team.viewStatistics') }}
           </button>
           <div class="my-1 border-t border-gray-100 dark:border-dark-700"></div>
-          <button class="dropdown-item text-red-600 dark:text-red-400" @click="emitAction('dissolve')">
+          <button
+            class="dropdown-item text-red-600 dark:text-red-400"
+            @click="emitAction('dissolve')"
+          >
             <Icon name="trash" size="sm" :stroke-width="2" />
             {{ t('team.dissolve') }}
           </button>

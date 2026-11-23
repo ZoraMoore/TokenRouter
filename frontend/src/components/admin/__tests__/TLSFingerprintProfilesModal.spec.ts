@@ -15,7 +15,7 @@ const {
   createCollectorSessionMock,
   listCollectorCapturesMock,
   showSuccessMock,
-  showErrorMock
+  showErrorMock,
 } = vi.hoisted(() => ({
   listProfilesMock: vi.fn(),
   createProfileMock: vi.fn(),
@@ -27,15 +27,15 @@ const {
   createCollectorSessionMock: vi.fn(),
   listCollectorCapturesMock: vi.fn(),
   showSuccessMock: vi.fn(),
-  showErrorMock: vi.fn()
+  showErrorMock: vi.fn(),
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError: showErrorMock,
     showSuccess: showSuccessMock,
-    showInfo: vi.fn()
-  })
+    showInfo: vi.fn(),
+  }),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -49,9 +49,9 @@ vi.mock('@/api/admin', () => ({
       startCollector: startCollectorMock,
       stopCollector: stopCollectorMock,
       createCollectorSession: createCollectorSessionMock,
-      listCollectorCaptures: listCollectorCapturesMock
-    }
-  }
+      listCollectorCaptures: listCollectorCapturesMock,
+    },
+  },
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -64,8 +64,8 @@ vi.mock('vue-i18n', async () => {
           return `${key}:${params.count}`
         }
         return key
-      }
-    })
+      },
+    }),
   }
 })
 
@@ -76,10 +76,10 @@ const BaseDialogStub = defineComponent({
   props: {
     show: {
       type: Boolean,
-      default: false
-    }
+      default: false,
+    },
   },
-  template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+  template: '<div v-if="show"><slot /><slot name="footer" /></div>',
 })
 
 const captureRecord = {
@@ -112,22 +112,22 @@ const captureRecord = {
     psk_modes: [1],
     extensions: [0, 10, 16, 43, 51],
     created_at: '',
-    updated_at: ''
-  }
+    updated_at: '',
+  },
 }
 
 function mountModal() {
   return mount(TLSFingerprintProfilesModal, {
     props: {
-      show: true
+      show: true,
     },
     global: {
       stubs: {
         BaseDialog: BaseDialogStub,
         ConfirmDialog: true,
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 }
 
@@ -149,9 +149,9 @@ describe('TLSFingerprintProfilesModal', () => {
 
     Object.defineProperty(navigator, 'clipboard', {
       value: {
-        writeText: clipboardWriteTextMock
+        writeText: clipboardWriteTextMock,
       },
-      configurable: true
+      configurable: true,
     })
 
     listProfilesMock.mockResolvedValue([])
@@ -162,7 +162,7 @@ describe('TLSFingerprintProfilesModal', () => {
       public_base_url: 'https://collector.example:8443',
       using_generated_cert: false,
       session_ttl_seconds: 1800,
-      max_records_per_session: 20
+      max_records_per_session: 20,
     })
     startCollectorMock.mockResolvedValue({
       running: true,
@@ -171,13 +171,13 @@ describe('TLSFingerprintProfilesModal', () => {
       using_generated_cert: true,
       ca_pem: '-----BEGIN CERTIFICATE-----\\nCA\\n-----END CERTIFICATE-----',
       session_ttl_seconds: 1800,
-      max_records_per_session: 20
+      max_records_per_session: 20,
     })
     createCollectorSessionMock.mockResolvedValue({
       token: 'token-1',
       expires_at: '2026-05-28T10:30:00Z',
       capture_url: 'https://collector.example:8443/capture/token-1',
-      ca_pem: '-----BEGIN CERTIFICATE-----\\nCA\\n-----END CERTIFICATE-----'
+      ca_pem: '-----BEGIN CERTIFICATE-----\\nCA\\n-----END CERTIFICATE-----',
     })
     listCollectorCapturesMock.mockResolvedValue([captureRecord])
   })
@@ -188,9 +188,9 @@ describe('TLSFingerprintProfilesModal', () => {
 
     expect(wrapper.text()).toContain('admin.tlsFingerprintProfiles.collector.stopped')
 
-    const startButton = wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintProfiles.collector.start')
-    )
+    const startButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.tlsFingerprintProfiles.collector.start'))
     expect(startButton).toBeTruthy()
     await startButton!.trigger('click')
     await flushPromises()
@@ -205,16 +205,19 @@ describe('TLSFingerprintProfilesModal', () => {
       using_generated_cert: true,
       ca_pem: '-----BEGIN CERTIFICATE-----\\nCA\\n-----END CERTIFICATE-----',
       session_ttl_seconds: 1800,
-      max_records_per_session: 20
+      max_records_per_session: 20,
     })
-    await wrapper.findAll('button').find(button =>
-      button.text().includes('common.refresh')
-    )!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('common.refresh'))!
+      .trigger('click')
     await flushPromises()
 
-    const sessionButton = wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintProfiles.collector.createSession')
-    )
+    const sessionButton = wrapper
+      .findAll('button')
+      .find((button) =>
+        button.text().includes('admin.tlsFingerprintProfiles.collector.createSession'),
+      )
     expect(sessionButton).toBeTruthy()
     await sessionButton!.trigger('click')
     await flushPromises()
@@ -222,29 +225,43 @@ describe('TLSFingerprintProfilesModal', () => {
     expect(createCollectorSessionMock).toHaveBeenCalledExactlyOnceWith()
     expect(listCollectorCapturesMock).toHaveBeenCalledWith('token-1')
     expect(wrapper.text()).toContain('codex-cli/0.1.0')
-    expect(wrapper.text()).toContain('NODE_EXTRA_CA_CERTS=/path/to/tokenrouter-tls-collector-ca.pem claude --settings')
-    expect(wrapper.text()).toContain('"ANTHROPIC_BASE_URL":"https://collector.example:8443/capture/token-1"')
-    expect(wrapper.text()).toContain('"ANTHROPIC_AUTH_TOKEN":"token-1"')
-    expect(wrapper.text()).toContain('CODEX_CA_CERTIFICATE=/path/to/tokenrouter-tls-collector-ca.pem codex -c')
-    expect(wrapper.text()).toContain('openai_base_url = "https://collector.example:8443/capture/token-1"')
-
-    const applyButton = wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintProfiles.collector.applyCapture')
+    expect(wrapper.text()).toContain(
+      'NODE_EXTRA_CA_CERTS=/path/to/tokenrouter-tls-collector-ca.pem claude --settings',
     )
+    expect(wrapper.text()).toContain(
+      '"ANTHROPIC_BASE_URL":"https://collector.example:8443/capture/token-1"',
+    )
+    expect(wrapper.text()).toContain('"ANTHROPIC_AUTH_TOKEN":"token-1"')
+    expect(wrapper.text()).toContain(
+      'CODEX_CA_CERTIFICATE=/path/to/tokenrouter-tls-collector-ca.pem codex -c',
+    )
+    expect(wrapper.text()).toContain(
+      'openai_base_url = "https://collector.example:8443/capture/token-1"',
+    )
+
+    const applyButton = wrapper
+      .findAll('button')
+      .find((button) =>
+        button.text().includes('admin.tlsFingerprintProfiles.collector.applyCapture'),
+      )
     expect(applyButton).toBeTruthy()
     await applyButton!.trigger('click')
     await flushPromises()
 
-    expect((wrapper.find('input[required]').element as HTMLInputElement).value).toBe('Codex CLI 2026')
+    expect((wrapper.find('input[required]').element as HTMLInputElement).value).toBe(
+      'Codex CLI 2026',
+    )
     expect(wrapper.find('textarea').element.value).toContain('captured_profile:')
 
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(createProfileMock).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'Codex CLI 2026',
-      signature_algorithms_cert: [2052]
-    }))
+    expect(createProfileMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Codex CLI 2026',
+        signature_algorithms_cert: [2052],
+      }),
+    )
   })
 
   it('可以导出模板 YAML，再粘贴回表单创建模板', async () => {
@@ -265,8 +282,8 @@ describe('TLSFingerprintProfilesModal', () => {
         psk_modes: [1],
         extensions: [0, 43],
         created_at: '2026-06-01T00:00:00Z',
-        updated_at: '2026-06-01T00:00:00Z'
-      }
+        updated_at: '2026-06-01T00:00:00Z',
+      },
     ])
 
     const wrapper = mountModal()
@@ -292,26 +309,28 @@ describe('TLSFingerprintProfilesModal', () => {
       '  supported_versions: [0x0304, 0x0303]',
       '  key_share_groups: [29]',
       '  psk_modes: [1]',
-      '  extensions: [0x0000, 0x002b]'
+      '  extensions: [0x0000, 0x002b]',
     ].join('\n')
     expect(clipboardWriteTextMock).toHaveBeenCalledWith(yaml)
     expect(showSuccessMock).toHaveBeenCalledWith('admin.tlsFingerprintProfiles.collector.copied')
 
-    const createButton = wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintProfiles.createProfile')
-    )
+    const createButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.tlsFingerprintProfiles.createProfile'))
     await createButton!.trigger('click')
     await wrapper.get('textarea[rows="4"]').setValue(yaml)
-    const parseButton = wrapper.findAll('button').find(button =>
-      button.text().includes('admin.tlsFingerprintProfiles.form.parseYaml')
-    )
+    const parseButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.tlsFingerprintProfiles.form.parseYaml'))
     await parseButton!.trigger('click')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(createProfileMock).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'Mac Codex',
-      signature_algorithms_cert: [1027]
-    }))
+    expect(createProfileMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Mac Codex',
+        signature_algorithms_cert: [1027],
+      }),
+    )
   })
 })

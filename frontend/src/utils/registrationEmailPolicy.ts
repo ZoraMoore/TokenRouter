@@ -9,7 +9,9 @@ const EMAIL_SUFFIX_DOMAIN_PATTERN =
 
 // 将原始输入归一化为规范域名标记：精确域名不带 "@"，通配符域名保留 "*." 前缀。
 export function normalizeRegistrationEmailSuffixDomain(raw: string): string {
-  let value = String(raw || '').trim().toLowerCase()
+  let value = String(raw || '')
+    .trim()
+    .toLowerCase()
   if (!value) {
     return ''
   }
@@ -19,7 +21,7 @@ export function normalizeRegistrationEmailSuffixDomain(raw: string): string {
 }
 
 export function normalizeRegistrationEmailSuffixDomains(
-  items: string[] | null | undefined
+  items: string[] | null | undefined,
 ): string[] {
   if (!items || items.length === 0) {
     return []
@@ -59,13 +61,15 @@ export function parseRegistrationEmailSuffixWhitelistInput(input: string): strin
 }
 
 export function normalizeRegistrationEmailSuffixWhitelist(
-  items: string[] | null | undefined
+  items: string[] | null | undefined,
 ): string[] {
   return normalizeRegistrationEmailSuffixDomains(items).map(toCanonicalRegistrationEmailSuffix)
 }
 
 function extractRegistrationEmailDomain(email: string): string {
-  const raw = String(email || '').trim().toLowerCase()
+  const raw = String(email || '')
+    .trim()
+    .toLowerCase()
   if (!raw) {
     return ''
   }
@@ -81,7 +85,7 @@ function extractRegistrationEmailDomain(email: string): string {
 
 export function isRegistrationEmailSuffixAllowed(
   email: string,
-  whitelist: string[] | null | undefined
+  whitelist: string[] | null | undefined,
 ): boolean {
   const normalizedWhitelist = normalizeRegistrationEmailSuffixWhitelist(whitelist)
   if (normalizedWhitelist.length === 0) {
@@ -109,7 +113,7 @@ export function formatRegistrationEmailSuffixWhitelistForMessage(
   options: {
     separator: string
     more: (count: number) => string
-  }
+  },
 ): string {
   const normalizedWhitelist = normalizeRegistrationEmailSuffixWhitelist(whitelist)
   const visible = normalizedWhitelist.slice(0, EMAIL_SUFFIX_MESSAGE_VISIBLE_LIMIT)
@@ -122,7 +126,9 @@ export function formatRegistrationEmailSuffixWhitelistForMessage(
 
 // 粘贴输入采用严格模式：只要包含非法字符就丢弃整个标记。
 function normalizeRegistrationEmailSuffixDomainStrict(raw: string): string {
-  let value = String(raw || '').trim().toLowerCase()
+  let value = String(raw || '')
+    .trim()
+    .toLowerCase()
   if (!value) {
     return ''
   }

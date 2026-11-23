@@ -19,62 +19,145 @@
 
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
-          <label class="input-label">{{ t('payment.admin.price') }} <span class="text-red-500">*</span></label>
-          <input data-testid="plan-price" v-model.number="planForm.price" type="number" step="0.01" min="0.01" class="input" required />
-          <p v-if="subscriptionCnyPreview" class="mt-1 text-xs font-medium text-primary-600 dark:text-primary-400">
-            {{ t('payment.admin.subscriptionCnyPayPreview', { amount: subscriptionCnyPreview.amount }) }}
+          <label class="input-label"
+            >{{ t('payment.admin.price') }} <span class="text-red-500">*</span></label
+          >
+          <input
+            data-testid="plan-price"
+            v-model.number="planForm.price"
+            type="number"
+            step="0.01"
+            min="0.01"
+            class="input"
+            required
+          />
+          <p
+            v-if="subscriptionCnyPreview"
+            class="mt-1 text-xs font-medium text-primary-600 dark:text-primary-400"
+          >
+            {{
+              t('payment.admin.subscriptionCnyPayPreview', {
+                amount: subscriptionCnyPreview.amount,
+              })
+            }}
             <span v-if="subscriptionCnyPreview.feeRate > 0">
-              {{ t('payment.admin.subscriptionCnyPayPreviewWithFee', { feeRate: subscriptionCnyPreview.feeRate, total: subscriptionCnyPreview.total }) }}
+              {{
+                t('payment.admin.subscriptionCnyPayPreviewWithFee', {
+                  feeRate: subscriptionCnyPreview.feeRate,
+                  total: subscriptionCnyPreview.total,
+                })
+              }}
             </span>
           </p>
         </div>
         <div>
           <label class="input-label">{{ t('payment.admin.originalPrice') }}</label>
-          <input data-testid="plan-original_price" v-model.number="planForm.original_price" type="number" step="0.01" min="0" class="input" />
+          <input
+            data-testid="plan-original_price"
+            v-model.number="planForm.original_price"
+            type="number"
+            step="0.01"
+            min="0"
+            class="input"
+          />
         </div>
       </div>
 
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
-          <label class="input-label">{{ t('payment.admin.validity') }} <span class="text-red-500">*</span></label>
-          <input data-testid="plan-validity_days" v-model.number="planForm.validity_days" type="number" min="1" class="input" required />
+          <label class="input-label"
+            >{{ t('payment.admin.validity') }} <span class="text-red-500">*</span></label
+          >
+          <input
+            data-testid="plan-validity_days"
+            v-model.number="planForm.validity_days"
+            type="number"
+            min="1"
+            class="input"
+            required
+          />
         </div>
         <div>
-          <label class="input-label">{{ t('payment.admin.validityUnit') }} <span class="text-red-500">*</span></label>
-          <Select data-testid="plan-validity_unit" v-model="planForm.validity_unit" :options="validityUnitOptions" />
+          <label class="input-label"
+            >{{ t('payment.admin.validityUnit') }} <span class="text-red-500">*</span></label
+          >
+          <Select
+            data-testid="plan-validity_unit"
+            v-model="planForm.validity_unit"
+            :options="validityUnitOptions"
+          />
         </div>
       </div>
       <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div>
           <label class="input-label">{{ t('payment.admin.dailyLimit') }}</label>
-          <input data-testid="plan-daily_limit_usd" v-model.number="planForm.daily_limit_usd" type="number" step="0.01" min="0" class="input" />
+          <input
+            data-testid="plan-daily_limit_usd"
+            v-model.number="planForm.daily_limit_usd"
+            type="number"
+            step="0.01"
+            min="0"
+            class="input"
+          />
         </div>
         <div>
           <label class="input-label">{{ t('payment.admin.weeklyLimit') }}</label>
-          <input data-testid="plan-weekly_limit_usd" v-model.number="planForm.weekly_limit_usd" type="number" step="0.01" min="0" class="input" />
+          <input
+            data-testid="plan-weekly_limit_usd"
+            v-model.number="planForm.weekly_limit_usd"
+            type="number"
+            step="0.01"
+            min="0"
+            class="input"
+          />
         </div>
         <div>
           <label class="input-label">{{ t('payment.admin.monthlyLimit') }}</label>
-          <input data-testid="plan-monthly_limit_usd" v-model.number="planForm.monthly_limit_usd" type="number" step="0.01" min="0" class="input" />
+          <input
+            data-testid="plan-monthly_limit_usd"
+            v-model.number="planForm.monthly_limit_usd"
+            type="number"
+            step="0.01"
+            min="0"
+            class="input"
+          />
         </div>
       </div>
 
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
           <label class="input-label">{{ t('payment.admin.currency') }}</label>
-          <input v-model="planForm.currency" type="text" maxlength="3" class="input uppercase" :placeholder="t('payment.admin.currencyPlaceholder')" />
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.currencyHint') }}</p>
+          <input
+            v-model="planForm.currency"
+            type="text"
+            maxlength="3"
+            class="input uppercase"
+            :placeholder="t('payment.admin.currencyPlaceholder')"
+          />
+          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{
+            t('payment.admin.currencyHint')
+          }}</p>
         </div>
         <div>
           <label class="input-label">{{ t('payment.admin.sortOrder') }}</label>
-          <input data-testid="plan-sort_order" v-model.number="planForm.sort_order" type="number" min="0" class="input" />
+          <input
+            data-testid="plan-sort_order"
+            v-model.number="planForm.sort_order"
+            type="number"
+            min="0"
+            class="input"
+          />
         </div>
       </div>
 
       <div>
         <label class="input-label">{{ t('payment.admin.planGroups') }}</label>
-        <p class="mb-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.planGroupsGlobalHint') }}</p>
-        <div class="max-h-40 overflow-y-auto rounded-control border border-gray-200 bg-white p-2 dark:border-dark-600 dark:bg-dark-800">
+        <p class="mb-1 text-xs text-gray-500 dark:text-gray-400">{{
+          t('payment.admin.planGroupsGlobalHint')
+        }}</p>
+        <div
+          class="max-h-40 overflow-y-auto rounded-control border border-gray-200 bg-white p-2 dark:border-dark-600 dark:bg-dark-800"
+        >
           <div class="mb-1 flex items-center px-2 text-xs text-gray-400">
             <span class="flex-1">{{ t('payment.admin.planGroups') }}</span>
             <span>{{ t('payment.admin.subscriptionRateMultiplier') }}</span>
@@ -116,7 +199,9 @@
       </div>
 
       <div class="flex items-center gap-3">
-        <label class="text-sm text-gray-700 dark:text-gray-300">{{ t('payment.admin.forSale') }}</label>
+        <label class="text-sm text-gray-700 dark:text-gray-300">{{
+          t('payment.admin.forSale')
+        }}</label>
         <Toggle v-model="planForm.for_sale" variant="flush" />
       </div>
     </form>
@@ -174,11 +259,27 @@ const groups = ref<AdminGroupOption[]>([])
 const planCopyFields = computed(() => [
   { key: 'name' as const, label: t('payment.admin.planName'), required: true },
   { key: 'product_name' as const, label: t('localization.productName') },
-  { key: 'description' as const, label: t('payment.admin.planDescription'), multiline: true, rows: 2, required: true, class: 'md:col-span-2' },
-  { key: 'features' as const, label: t('payment.admin.features'), multiline: true, placeholder: t('payment.admin.featuresPlaceholder'), class: 'md:col-span-2' },
+  {
+    key: 'description' as const,
+    label: t('payment.admin.planDescription'),
+    multiline: true,
+    rows: 2,
+    required: true,
+    class: 'md:col-span-2',
+  },
+  {
+    key: 'features' as const,
+    label: t('payment.admin.features'),
+    multiline: true,
+    placeholder: t('payment.admin.featuresPlaceholder'),
+    class: 'md:col-span-2',
+  },
 ])
 const planForm = reactive({
-  localization: originalContent({ name: '', description: '', features: '', product_name: '' }, getLocale()) as LocalizedUpdate<PlanCopy>,
+  localization: originalContent(
+    { name: '', description: '', features: '', product_name: '' },
+    getLocale(),
+  ) as LocalizedUpdate<PlanCopy>,
   price: 0,
   original_price: null as number | null,
   currency: '',
@@ -190,14 +291,14 @@ const planForm = reactive({
   group_ids: [] as number[],
   group_rate_multipliers: {} as Record<number, number | null>,
   sort_order: 0,
-  for_sale: true
+  for_sale: true,
 })
 
 const validityUnitOptions = computed(() => [
   { value: 'day', label: t('payment.admin.days') },
   { value: 'week', label: t('payment.admin.weeks') },
   { value: 'month', label: t('payment.admin.months') },
-  { value: 'year', label: t('payment.admin.years') }
+  { value: 'year', label: t('payment.admin.years') },
 ])
 
 function roundCnyAmount(value: number): number {
@@ -221,7 +322,7 @@ const subscriptionCnyPreview = computed(() => {
   return {
     amount: formatPaymentAmount(amount, 'CNY'),
     feeRate,
-    total: formatPaymentAmount(total, 'CNY')
+    total: formatPaymentAmount(total, 'CNY'),
   }
 })
 
@@ -232,11 +333,19 @@ watch(
     loadGroups()
     if (props.plan) {
       Object.assign(planForm, {
-        localization: JSON.parse(JSON.stringify(props.plan.localization || originalContent({
-          name: props.plan.name, description: props.plan.description,
-          features: Array.isArray(props.plan.features) ? props.plan.features.join('\n') : props.plan.features || '',
-          product_name: props.plan.product_name || '',
-        }))),
+        localization: JSON.parse(
+          JSON.stringify(
+            props.plan.localization ||
+              originalContent({
+                name: props.plan.name,
+                description: props.plan.description,
+                features: Array.isArray(props.plan.features)
+                  ? props.plan.features.join('\n')
+                  : props.plan.features || '',
+                product_name: props.plan.product_name || '',
+              }),
+          ),
+        ),
         price: props.plan.price,
         original_price: props.plan.original_price ?? null,
         currency: props.plan.currency || '',
@@ -248,13 +357,16 @@ watch(
         group_ids: normalizePlanGroupIDs(props.plan),
         group_rate_multipliers: normalizePlanGroupRateMultipliers(props.plan),
         sort_order: props.plan.sort_order || 0,
-        for_sale: props.plan.for_sale
+        for_sale: props.plan.for_sale,
       })
       return
     }
 
     Object.assign(planForm, {
-      localization: originalContent({ name: '', description: '', features: '', product_name: '' }, getLocale()),
+      localization: originalContent(
+        { name: '', description: '', features: '', product_name: '' },
+        getLocale(),
+      ),
       price: 0,
       original_price: null,
       currency: '',
@@ -266,10 +378,10 @@ watch(
       group_ids: [],
       group_rate_multipliers: {},
       sort_order: 0,
-      for_sale: true
+      for_sale: true,
     })
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 async function loadGroups() {
@@ -294,7 +406,8 @@ function normalizePlanGroupRateMultipliers(plan: SubscriptionPlan): Record<numbe
   const rates: Record<number, number | null> = {}
   const raw = plan.group_rate_multipliers || {}
   for (const groupId of normalizePlanGroupIDs(plan)) {
-    const configured = (raw as Record<string, number>)[String(groupId)] ?? (raw as Record<number, number>)[groupId]
+    const configured =
+      (raw as Record<string, number>)[String(groupId)] ?? (raw as Record<number, number>)[groupId]
     const rate = Number(configured)
     if (Number.isFinite(rate) && rate > 0) rates[groupId] = rate
   }
@@ -362,7 +475,7 @@ function buildPlanPayload() {
     group_rate_multipliers: groupRateMultipliers,
     sort_order: planForm.sort_order,
     for_sale: planForm.for_sale,
-    features: planForm.localization.source.features
+    features: planForm.localization.source.features,
   }
 }
 

@@ -5,12 +5,7 @@
       class="balance-icon-svg inline-flex h-full w-full items-center justify-center"
       v-html="sanitizedSvg"
     ></span>
-    <Icon
-      v-else
-      :name="fallbackName"
-      :size="size"
-      :stroke-width="strokeWidth"
-    />
+    <Icon v-else :name="fallbackName" :size="size" :stroke-width="strokeWidth" />
   </span>
 </template>
 
@@ -22,18 +17,21 @@ import { sanitizeSvg } from '@/utils/sanitize'
 
 type IconName = InstanceType<typeof Icon>['$props']['name']
 
-const props = withDefaults(defineProps<{
-  svg?: string
-  fallbackName?: IconName
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
-  strokeWidth?: number
-  useGlobalFallback?: boolean
-}>(), {
-  fallbackName: 'dollar',
-  size: 'sm',
-  strokeWidth: 2,
-  useGlobalFallback: true
-})
+const props = withDefaults(
+  defineProps<{
+    svg?: string
+    fallbackName?: IconName
+    size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+    strokeWidth?: number
+    useGlobalFallback?: boolean
+  }>(),
+  {
+    fallbackName: 'dollar',
+    size: 'sm',
+    strokeWidth: 2,
+    useGlobalFallback: true,
+  },
+)
 
 const { balanceIconSvg: globalBalanceIconSvg } = useBalanceDisplay()
 
@@ -56,8 +54,8 @@ const sizeClass = computed(
       sm: 'h-4 w-4',
       md: 'h-5 w-5',
       lg: 'h-6 w-6',
-      xl: 'h-8 w-8'
-    })[props.size]
+      xl: 'h-8 w-8',
+    })[props.size],
 )
 </script>
 

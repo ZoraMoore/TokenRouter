@@ -22,8 +22,17 @@
           :animate-on-hover="false"
         />
         <span class="whitespace-nowrap font-medium">{{ statusLine.text }}</span>
-        <span v-if="statusLine.detail" class="min-w-0 truncate text-gray-500 dark:text-dark-400" :title="statusLine.detail">{{ statusLine.detail }}</span>
-        <span v-if="statusLine.elapsed" class="ml-auto flex-shrink-0 tabular-nums text-gray-400 dark:text-dark-400">{{ statusLine.elapsed }}</span>
+        <span
+          v-if="statusLine.detail"
+          class="min-w-0 truncate text-gray-500 dark:text-dark-400"
+          :title="statusLine.detail"
+          >{{ statusLine.detail }}</span
+        >
+        <span
+          v-if="statusLine.elapsed"
+          class="ml-auto flex-shrink-0 tabular-nums text-gray-400 dark:text-dark-400"
+          >{{ statusLine.elapsed }}</span
+        >
       </div>
     </Collapse>
 
@@ -51,7 +60,12 @@
           @click="togglePanel('model', $event)"
         >
           <!-- ModelIcon 根据模型 ID 选择图形和配色。 -->
-          <ModelIcon v-if="selectedModelName" :model="selectedModelName" size="14px" class="flex-shrink-0" />
+          <ModelIcon
+            v-if="selectedModelName"
+            :model="selectedModelName"
+            size="14px"
+            class="flex-shrink-0"
+          />
           <Icon v-else name="sparkles" size="sm" class="flex-shrink-0" />
           <span class="max-w-32 truncate">{{ modelChipLabel }}</span>
           <Icon
@@ -63,13 +77,12 @@
           />
         </button>
         <MotionTransition name="pop-float">
-          <div
-            v-if="openPanel === 'model'"
-            class="chip-popover"
-            :style="popoverStyle"
-          >
+          <div v-if="openPanel === 'model'" class="chip-popover" :style="popoverStyle">
             <div class="max-h-menu overflow-y-auto p-1.5">
-              <p v-if="showModelsEmptyHint" class="px-2.5 py-2 text-xs text-gray-500 dark:text-dark-400">
+              <p
+                v-if="showModelsEmptyHint"
+                class="px-2.5 py-2 text-xs text-gray-500 dark:text-dark-400"
+              >
                 {{ modelsEmptyHintText }}
               </p>
               <button
@@ -77,13 +90,19 @@
                 :key="creativeOptionKey(option)"
                 type="button"
                 class="composer-option"
-                :class="studio.selectedOptionKey.value === creativeOptionKey(option) && 'composer-option-active'"
+                :class="
+                  studio.selectedOptionKey.value === creativeOptionKey(option) &&
+                  'composer-option-active'
+                "
                 @click="selectModel(option)"
               >
                 <ModelIcon :model="option.model" size="16px" class="flex-shrink-0" />
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-sm font-medium">{{ option.model }}</span>
-                  <span class="block truncate text-xs font-normal text-gray-400 dark:text-dark-400">{{ option.group_name }}</span>
+                  <span
+                    class="block truncate text-xs font-normal text-gray-400 dark:text-dark-400"
+                    >{{ option.group_name }}</span
+                  >
                 </span>
                 <Icon
                   v-if="studio.selectedOptionKey.value === creativeOptionKey(option)"
@@ -119,13 +138,12 @@
           />
         </button>
         <MotionTransition name="pop-float">
-          <div
-            v-if="openPanel === 'params'"
-            class="chip-popover"
-            :style="popoverStyle"
-          >
+          <div v-if="openPanel === 'params'" class="chip-popover" :style="popoverStyle">
             <div class="max-h-[min(70vh,32rem)] space-y-4 overflow-y-auto p-3">
-              <div v-if="!studio.selectedOption.value" class="text-xs text-gray-500 dark:text-dark-400">
+              <div
+                v-if="!studio.selectedOption.value"
+                class="text-xs text-gray-500 dark:text-dark-400"
+              >
                 {{ t('creative.composer.selectModelFirst') }}
               </div>
               <template v-for="group in leadingParamGroups" :key="group.key">
@@ -228,13 +246,12 @@
           />
         </button>
         <MotionTransition name="pop-float">
-          <div
-            v-if="openPanel === 'operation'"
-            class="chip-popover"
-            :style="popoverStyle"
-          >
+          <div v-if="openPanel === 'operation'" class="chip-popover" :style="popoverStyle">
             <div class="p-1.5">
-              <p v-if="!studio.operationOptions.value.length" class="px-2.5 py-2 text-xs text-gray-500 dark:text-dark-400">
+              <p
+                v-if="!studio.operationOptions.value.length"
+                class="px-2.5 py-2 text-xs text-gray-500 dark:text-dark-400"
+              >
                 {{ t('creative.composer.selectModelFirst') }}
               </p>
               <button
@@ -247,8 +264,12 @@
               >
                 <Icon :name="OPERATION_ICONS[op]" size="sm" class="flex-shrink-0" />
                 <span class="min-w-0 flex-1">
-                  <span class="block text-sm font-medium">{{ t(`creative.operations.${op}`, op) }}</span>
-                  <span class="block text-xs font-normal text-gray-400 dark:text-dark-400">{{ t(`creative.operationsDesc.${op}`) }}</span>
+                  <span class="block text-sm font-medium">{{
+                    t(`creative.operations.${op}`, op)
+                  }}</span>
+                  <span class="block text-xs font-normal text-gray-400 dark:text-dark-400">{{
+                    t(`creative.operationsDesc.${op}`)
+                  }}</span>
                 </span>
                 <Icon
                   v-if="studio.operation.value === op"
@@ -428,8 +449,10 @@ const now = ref(Date.now())
 let clockTimer: ReturnType<typeof setInterval> | null = null
 
 // 并发生成时当前任务可能已完成，优先显示历史中仍在执行的任务。
-const activeRun = computed(() =>
-  studio.runHistory.value.find((run) => !CREATIVE_RUN_TERMINAL_STATUSES.includes(run.status)) ?? null,
+const activeRun = computed(
+  () =>
+    studio.runHistory.value.find((run) => !CREATIVE_RUN_TERMINAL_STATUSES.includes(run.status)) ??
+    null,
 )
 
 const statusLine = computed<StatusLine | null>(() => {
@@ -471,7 +494,8 @@ watch(
     if (!status || status === previous) return
     if (terminalStatusTimer) clearTimeout(terminalStatusTimer)
     terminalStatusTimer = null
-    terminalStatusVisible.value = status === 'failed' || status === 'cancelled' || status === 'result_lost'
+    terminalStatusVisible.value =
+      status === 'failed' || status === 'cancelled' || status === 'result_lost'
     if (terminalStatusVisible.value) {
       terminalStatusTimer = setTimeout(() => {
         terminalStatusVisible.value = false
@@ -526,9 +550,14 @@ const modelChipLabel = computed(() => {
 // 参数 chip 显示「尺寸 · 比例 · 画质」中当前模型支持的几项，都没有时显示「参数」
 const paramsChipLabel = computed(() => {
   const parts: string[] = []
-  if (studio.imageSizeOptions.value.length && studio.imageSize.value) parts.push(studio.imageSize.value)
+  if (studio.imageSizeOptions.value.length && studio.imageSize.value)
+    parts.push(studio.imageSize.value)
   if (studio.aspectRatioOptions.value.length && studio.aspectRatio.value) {
-    parts.push(studio.aspectRatio.value === 'auto' ? t('creative.composer.autoRatio') : studio.aspectRatio.value)
+    parts.push(
+      studio.aspectRatio.value === 'auto'
+        ? t('creative.composer.autoRatio')
+        : studio.aspectRatio.value,
+    )
   }
   if (studio.qualityOptions.value.length && studio.quality.value) {
     parts.push(t(`creative.qualities.${studio.quality.value}`, studio.quality.value))
@@ -536,7 +565,9 @@ const paramsChipLabel = computed(() => {
   return parts.length ? parts.join(' · ') : t('creative.composer.params')
 })
 
-const operationChipLabel = computed(() => t(`creative.operations.${studio.operation.value}`, studio.operation.value))
+const operationChipLabel = computed(() =>
+  t(`creative.operations.${studio.operation.value}`, studio.operation.value),
+)
 
 interface ParamGroup {
   key: string
@@ -569,7 +600,10 @@ const trailingParamGroups = computed<ParamGroup[]>(() => {
       key: 'quality',
       label: t('creative.panel.quality'),
       value: studio.quality.value,
-      options: studio.qualityOptions.value.map((option) => ({ value: option, label: t(`creative.qualities.${option}`, option) })),
+      options: studio.qualityOptions.value.map((option) => ({
+        value: option,
+        label: t(`creative.qualities.${option}`, option),
+      })),
       select: (value) => {
         studio.quality.value = value
       },
@@ -578,7 +612,10 @@ const trailingParamGroups = computed<ParamGroup[]>(() => {
       key: 'background',
       label: t('creative.panel.background'),
       value: studio.background.value,
-      options: studio.backgroundOptions.value.map((option) => ({ value: option, label: t(`creative.backgrounds.${option}`, option) })),
+      options: studio.backgroundOptions.value.map((option) => ({
+        value: option,
+        label: t(`creative.backgrounds.${option}`, option),
+      })),
       select: (value) => {
         studio.background.value = value
       },
@@ -587,7 +624,10 @@ const trailingParamGroups = computed<ParamGroup[]>(() => {
       key: 'thinkingLevel',
       label: t('creative.panel.thinkingLevel'),
       value: studio.thinkingLevel.value,
-      options: studio.thinkingLevelOptions.value.map((option) => ({ value: option, label: t(`creative.thinkingLevels.${option}`, option) })),
+      options: studio.thinkingLevelOptions.value.map((option) => ({
+        value: option,
+        label: t(`creative.thinkingLevels.${option}`, option),
+      })),
       select: (value) => {
         studio.thinkingLevel.value = value
       },

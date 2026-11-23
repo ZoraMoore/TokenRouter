@@ -14,31 +14,31 @@ const icon: IconDefinition = {
         transition: { type: 'spring', stiffness: 100, damping: 15 },
         variants: {
           normal: {
-            rotate: 0
+            rotate: 0,
           },
           animate: {
-            rotate: 180
-          }
+            rotate: 180,
+          },
         },
-        initial: 'normal'
+        initial: 'normal',
       },
       () => [
         node(
           'path',
           {
-            d: 'M5 12h14'
+            d: 'M5 12h14',
           },
-          []
+          [],
         ),
         node(
           'path',
           {
-            d: 'M12 5v14'
+            d: 'M12 5v14',
           },
-          []
-        )
-      ]
-    )
+          [],
+        ),
+      ],
+    ),
 }
 
 export default icon

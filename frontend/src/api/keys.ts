@@ -9,7 +9,7 @@ import type {
   ApiKeyBillingSubscriptionOption,
   CreateApiKeyRequest,
   UpdateApiKeyRequest,
-  PaginatedResponse
+  PaginatedResponse,
 } from '@/types'
 
 /**
@@ -33,11 +33,11 @@ export async function list(
   },
   options?: {
     signal?: AbortSignal
-  }
+  },
 ): Promise<PaginatedResponse<ApiKey>> {
   const { data } = await apiClient.get<PaginatedResponse<ApiKey>>('/keys', {
     params: { page, page_size: pageSize, ...filters },
-    signal: options?.signal
+    signal: options?.signal,
   })
   return data
 }
@@ -46,10 +46,10 @@ export async function list(
  * 获取当前作用域可锁定使用的有效订阅。
  */
 export async function getBillingOptions(
-  scope: 'personal' | 'team' = 'personal'
+  scope: 'personal' | 'team' = 'personal',
 ): Promise<ApiKeyBillingSubscriptionOption[]> {
   const { data } = await apiClient.get<ApiKeyBillingSubscriptionOption[]>('/keys/billing-options', {
-    params: { scope }
+    params: { scope },
   })
   return data
 }
@@ -106,7 +106,7 @@ export const keysAPI = {
   update,
   rotate,
   delete: deleteKey,
-  toggleStatus
+  toggleStatus,
 }
 
 export default keysAPI

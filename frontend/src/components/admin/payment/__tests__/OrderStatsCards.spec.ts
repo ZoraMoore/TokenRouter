@@ -9,7 +9,7 @@ vi.mock('vue-i18n', async () => {
     'payment.admin.totalRevenue': '总收入',
     'payment.admin.todayOrders': '今日订单',
     'payment.admin.avgAmount': '平均金额',
-    'payment.admin.orders': '订单'
+    'payment.admin.orders': '订单',
   }
   return {
     ...actual,
@@ -19,15 +19,15 @@ vi.mock('vue-i18n', async () => {
           return `平均${params?.unitName ?? ''}购买单价`
         }
         return labels[key] ?? key
-      }
-    })
+      },
+    }),
   }
 })
 
 vi.mock('@/composables/useBalanceDisplay', () => ({
   useBalanceDisplay: () => ({
-    balanceUnitName: 'AI Credits'
-  })
+    balanceUnitName: 'AI Credits',
+  }),
 }))
 
 describe('OrderStatsCards', () => {
@@ -45,14 +45,14 @@ describe('OrderStatsCards', () => {
           daily_series: [],
           payment_methods: [],
           purchase_distribution: [],
-          top_users: {}
-        }
+          top_users: {},
+        },
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).toContain('平均AI Credits购买单价')
@@ -74,14 +74,14 @@ describe('OrderStatsCards', () => {
           daily_series: [],
           payment_methods: [],
           purchase_distribution: [],
-          top_users: {}
-        }
+          top_users: {},
+        },
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).toContain('¥0.00')

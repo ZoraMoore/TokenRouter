@@ -7,8 +7,7 @@ export type ExpirationDateRelation = 'expired' | 'today' | 'tomorrow' | 'later'
 
 // RemainingExpiryDuration 提供适合界面展示的到期剩余时长精度。
 export type RemainingExpiryDuration =
-  | { unit: 'days'; days: number }
-  | { unit: 'hoursMinutes'; hours: number; minutes: number }
+  { unit: 'days'; days: number } | { unit: 'hoursMinutes'; hours: number; minutes: number }
 
 export interface RemainingDurationParts {
   days: number
@@ -17,7 +16,7 @@ export interface RemainingDurationParts {
 }
 
 export function isOneTimeDailyQuota(
-  subscription: Pick<UserSubscription, 'starts_at' | 'expires_at'>
+  subscription: Pick<UserSubscription, 'starts_at' | 'expires_at'>,
 ): boolean {
   if (!subscription.starts_at || !subscription.expires_at) return false
 
@@ -31,7 +30,7 @@ export function isOneTimeDailyQuota(
 
 export function getRemainingDurationParts(
   targetAt: Date | string,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): RemainingDurationParts | null {
   const targetTime = targetAt instanceof Date ? targetAt.getTime() : new Date(targetAt).getTime()
   const nowTime = now.getTime()
@@ -52,7 +51,7 @@ export function getRemainingDurationParts(
 // getExpirationDateRelation 按本地日历日判断今天、明天和更晚日期。
 export function getExpirationDateRelation(
   targetAt: Date | string,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): ExpirationDateRelation | null {
   const target = targetAt instanceof Date ? targetAt : new Date(targetAt)
   const targetTime = target.getTime()
@@ -73,7 +72,7 @@ export function getExpirationDateRelation(
 // getRemainingExpiryDuration 在不足一天时保留小时和分钟，否则向上取整到天。
 export function getRemainingExpiryDuration(
   targetAt: Date | string,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): RemainingExpiryDuration | null {
   const targetTime = targetAt instanceof Date ? targetAt.getTime() : new Date(targetAt).getTime()
   const nowTime = now.getTime()
@@ -90,22 +89,29 @@ export function getRemainingExpiryDuration(
   return {
     unit: 'hoursMinutes',
     hours: Math.floor(totalMinutes / 60),
-    minutes: totalMinutes % 60
+    minutes: totalMinutes % 60,
   }
 }
 
 // highestQuotaExhausted 按服务端规则检查最高层正数额度。低层窗口暂时耗尽仍可等待重置。
-export function highestQuotaExhausted(subscription: Pick<
-  UserSubscription,
-  'monthly_limit_usd' | 'monthly_usage_usd' | 'weekly_limit_usd' | 'weekly_usage_usd' | 'daily_limit_usd' | 'daily_usage_usd'
->): boolean {
+export function highestQuotaExhausted(
+  subscription: Pick<
+    UserSubscription,
+    | 'monthly_limit_usd'
+    | 'monthly_usage_usd'
+    | 'weekly_limit_usd'
+    | 'weekly_usage_usd'
+    | 'daily_limit_usd'
+    | 'daily_usage_usd'
+  >,
+): boolean {
   const windows = [
     { limit: subscription.monthly_limit_usd, used: subscription.monthly_usage_usd },
     { limit: subscription.weekly_limit_usd, used: subscription.weekly_usage_usd },
-    { limit: subscription.daily_limit_usd, used: subscription.daily_usage_usd }
+    { limit: subscription.daily_limit_usd, used: subscription.daily_usage_usd },
   ]
   const highest = windows.find(
-    (window) => window.limit != null && Number.isFinite(window.limit) && window.limit > 0
+    (window) => window.limit != null && Number.isFinite(window.limit) && window.limit > 0,
   )
   return highest != null && highest.limit != null && highest.used >= highest.limit
 }

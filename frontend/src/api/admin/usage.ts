@@ -105,11 +105,11 @@ export interface AdminUsageQueryParams extends UsageQueryParams {
  */
 export async function list(
   params: AdminUsageQueryParams,
-  options?: { signal?: AbortSignal }
+  options?: { signal?: AbortSignal },
 ): Promise<PaginatedResponse<AdminUsageLog>> {
   const { data } = await apiClient.get<PaginatedResponse<AdminUsageLog>>('/admin/usage', {
     params,
-    signal: options?.signal
+    signal: options?.signal,
   })
   return data
 }
@@ -119,27 +119,30 @@ export async function list(
  * @param params - Query parameters for filtering
  * @returns Usage statistics
  */
-export async function getStats(params: {
-  request_id?: string
-  endpoint_source?: 'all' | 'inbound' | 'upstream' | 'path'
-  user_id?: number
-  team_id?: number
-  api_key_id?: number
-  provider_id?: number
-  group_id?: number
-  model?: string
-  request_type?: UsageRequestType
-  stream?: boolean
-  period?: string
-  start_date?: string
-  end_date?: string
-  timezone?: string
-  nocache?: number
-  native_compaction_v2?: boolean | null
-}, options?: { signal?: AbortSignal }): Promise<AdminUsageStatsResponse> {
+export async function getStats(
+  params: {
+    request_id?: string
+    endpoint_source?: 'all' | 'inbound' | 'upstream' | 'path'
+    user_id?: number
+    team_id?: number
+    api_key_id?: number
+    provider_id?: number
+    group_id?: number
+    model?: string
+    request_type?: UsageRequestType
+    stream?: boolean
+    period?: string
+    start_date?: string
+    end_date?: string
+    timezone?: string
+    nocache?: number
+    native_compaction_v2?: boolean | null
+  },
+  options?: { signal?: AbortSignal },
+): Promise<AdminUsageStatsResponse> {
   const { data } = await apiClient.get<AdminUsageStatsResponse>('/admin/usage/stats', {
     params,
-    signal: options?.signal
+    signal: options?.signal,
   })
   return data
 }
@@ -151,7 +154,7 @@ export async function getStats(params: {
  */
 export async function searchUsers(keyword: string): Promise<SimpleUser[]> {
   const { data } = await apiClient.get<SimpleUser[]>('/admin/usage/search-users', {
-    params: { q: keyword }
+    params: { q: keyword },
   })
   return data
 }
@@ -171,7 +174,7 @@ export async function searchApiKeys(userId?: number, keyword?: string): Promise<
     params.q = keyword
   }
   const { data } = await apiClient.get<SimpleApiKey[]>('/admin/usage/search-api-keys', {
-    params
+    params,
   })
   return data
 }
@@ -183,12 +186,15 @@ export async function searchApiKeys(userId?: number, keyword?: string): Promise<
  */
 export async function listCleanupTasks(
   params: { page?: number; page_size?: number },
-  options?: { signal?: AbortSignal }
+  options?: { signal?: AbortSignal },
 ): Promise<PaginatedResponse<UsageCleanupTask>> {
-  const { data } = await apiClient.get<PaginatedResponse<UsageCleanupTask>>('/admin/usage/cleanup-tasks', {
-    params,
-    signal: options?.signal
-  })
+  const { data } = await apiClient.get<PaginatedResponse<UsageCleanupTask>>(
+    '/admin/usage/cleanup-tasks',
+    {
+      params,
+      signal: options?.signal,
+    },
+  )
   return data
 }
 
@@ -197,7 +203,9 @@ export async function listCleanupTasks(
  * @param payload - Cleanup task parameters
  * @returns Created cleanup task
  */
-export async function createCleanupTask(payload: CreateUsageCleanupTaskRequest): Promise<UsageCleanupTask> {
+export async function createCleanupTask(
+  payload: CreateUsageCleanupTaskRequest,
+): Promise<UsageCleanupTask> {
   const { data } = await apiClient.post<UsageCleanupTask>('/admin/usage/cleanup-tasks', payload)
   return data
 }
@@ -208,7 +216,7 @@ export async function createCleanupTask(payload: CreateUsageCleanupTaskRequest):
  */
 export async function cancelCleanupTask(taskId: number): Promise<{ id: number; status: string }> {
   const { data } = await apiClient.post<{ id: number; status: string }>(
-    `/admin/usage/cleanup-tasks/${taskId}/cancel`
+    `/admin/usage/cleanup-tasks/${taskId}/cancel`,
   )
   return data
 }
@@ -220,7 +228,7 @@ export const adminUsageAPI = {
   searchApiKeys,
   listCleanupTasks,
   createCleanupTask,
-  cancelCleanupTask
+  cancelCleanupTask,
 }
 
 export default adminUsageAPI

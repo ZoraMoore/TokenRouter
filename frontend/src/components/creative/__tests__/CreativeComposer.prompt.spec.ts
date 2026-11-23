@@ -26,17 +26,20 @@ describe('CreativeComposer 提示词高度', () => {
   // The mounted composer must resize after reactive updates and subsequent manual edits.
   it('复用历史提示词后按内容伸缩，手动输入继续调整高度', async () => {
     let studio!: ReturnType<typeof useCreativeStudio>
-    const wrapper = mount(defineComponent({
-      setup() {
-        studio = useCreativeStudio()
-        return () => h(CreativeComposer, { studio })
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          studio = useCreativeStudio()
+          return () => h(CreativeComposer, { studio })
+        },
+      }),
+      {
+        global: {
+          plugins: [createPinia()],
+          stubs: { Icon: true, ModelIcon: true, Collapse: true, 'i18n-t': true },
+        },
       },
-    }), {
-      global: {
-        plugins: [createPinia()],
-        stubs: { Icon: true, ModelIcon: true, Collapse: true, 'i18n-t': true },
-      },
-    })
+    )
     try {
       const textarea = wrapper.get('textarea')
       // jsdom 不计算布局，按 DOM 中的行数提供内容高度，检查测量发生在文本更新之后。
@@ -44,7 +47,10 @@ describe('CreativeComposer 提示词高度', () => {
         get: () => textarea.element.value.split('\n').length * 24 + 24,
       })
       const longPrompt = Array.from({ length: 10 }, (_, index) => `第 ${index + 1} 行`).join('\n')
-      for (const [runId, prompt] of [['long', longPrompt], ['short', '一只猫']]) {
+      for (const [runId, prompt] of [
+        ['long', longPrompt],
+        ['short', '一只猫'],
+      ]) {
         studio.runParamsMap.value.set(runId, {
           runId,
           optionKey: '',

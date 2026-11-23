@@ -2,7 +2,7 @@
   <span
     :class="[
       'inline-flex items-center gap-1.5 rounded-compact px-2 py-0.5 text-xs font-medium transition-colors',
-      badgeClass
+      badgeClass,
     ]"
   >
     <!-- 分组使用管理员配置的展示品牌。 -->
@@ -50,7 +50,7 @@ const props = withDefaults(defineProps<Props>(), {
   showRate: true,
   daysRemaining: null,
   userRateMultiplier: null,
-  peakRateEnabled: false
+  peakRateEnabled: false,
 })
 
 const { t } = useI18n()
@@ -77,9 +77,9 @@ const peakRateText = computed(() => {
       peak_rate_enabled: props.peakRateEnabled,
       peak_start: props.peakStart,
       peak_end: props.peakEnd,
-      peak_rate_multiplier: props.peakRateMultiplier
+      peak_rate_multiplier: props.peakRateMultiplier,
     },
-    currentServerTimezoneLabel()
+    currentServerTimezoneLabel(),
   )
 })
 

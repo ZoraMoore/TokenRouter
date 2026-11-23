@@ -8,11 +8,11 @@ describe('buildAuthErrorMessage', () => {
         response: {
           data: {
             detail: 'detailed message',
-            message: 'plain message'
-          }
+            message: 'plain message',
+          },
         },
       },
-      { fallback: 'fallback' }
+      { fallback: 'fallback' },
     )
     expect(message).toBe('detailed message')
   })
@@ -22,11 +22,11 @@ describe('buildAuthErrorMessage', () => {
       {
         response: {
           data: {
-            message: 'plain message'
-          }
+            message: 'plain message',
+          },
         },
       },
-      { fallback: 'fallback' }
+      { fallback: 'fallback' },
     )
     expect(message).toBe('plain message')
   })
@@ -34,9 +34,9 @@ describe('buildAuthErrorMessage', () => {
   it('falls back to error.message when response payload is unavailable', () => {
     const message = buildAuthErrorMessage(
       {
-        message: 'error message'
+        message: 'error message',
       },
-      { fallback: 'fallback' }
+      { fallback: 'fallback' },
     )
     expect(message).toBe('error message')
   })

@@ -24,7 +24,7 @@ import type {
   CodexSessionImportResult,
   OpenAICodexPATCreateRequest,
   OllamaCloudUsageSettings,
-  OllamaCloudUsageState
+  OllamaCloudUsageState,
 } from '@/types'
 
 // 重登预览按提供商返回资格和需要管理员处理的原因。
@@ -298,15 +298,15 @@ export async function list(
   },
   options?: {
     signal?: AbortSignal
-  }
+  },
 ): Promise<PaginatedResponse<Provider>> {
   const { data } = await apiClient.get<PaginatedResponse<Provider>>('/admin/providers', {
     params: {
       page,
       page_size: pageSize,
-      ...filters
+      ...filters,
     },
-    signal: options?.signal
+    signal: options?.signal,
   })
   return data
 }
@@ -335,7 +335,7 @@ export async function listWithEtag(
   options?: {
     signal?: AbortSignal
     etag?: string | null
-  }
+  },
 ): Promise<ProviderListWithEtagResult> {
   const headers: Record<string, string> = {}
   if (options?.etag) {
@@ -346,11 +346,11 @@ export async function listWithEtag(
     params: {
       page,
       page_size: pageSize,
-      ...filters
+      ...filters,
     },
     headers,
     signal: options?.signal,
-    validateStatus: (status) => (status >= 200 && status < 300) || status === 304
+    validateStatus: (status) => (status >= 200 && status < 300) || status === 304,
   })
 
   const etagHeader = typeof response.headers?.etag === 'string' ? response.headers.etag : null
@@ -358,14 +358,14 @@ export async function listWithEtag(
     return {
       notModified: true,
       etag: etagHeader,
-      data: null
+      data: null,
     }
   }
 
   return {
     notModified: false,
     etag: etagHeader,
-    data: response.data
+    data: response.data,
   }
 }
 
@@ -382,11 +382,11 @@ export async function getById(id: number): Promise<Provider> {
 /** 获取提供商在高级调度分组中的评分摘要或单个分组的完整诊断。 */
 export async function getAdvancedSchedulerScore(
   id: number,
-  groupID?: number
+  groupID?: number,
 ): Promise<AdvancedSchedulerScoreDiagnosticResponse> {
   const { data } = await apiClient.get<AdvancedSchedulerScoreDiagnosticResponse>(
     `/admin/providers/${id}/advanced-scheduler-score`,
-    { params: groupID ? { group_id: groupID } : undefined }
+    { params: groupID ? { group_id: groupID } : undefined },
   )
   return data
 }
@@ -394,11 +394,11 @@ export async function getAdvancedSchedulerScore(
 /** 用安全的请求场景字段重新计算提供商高级调度评分。 */
 export async function previewAdvancedSchedulerScore(
   id: number,
-  payload: AdvancedSchedulerScorePreviewRequest
+  payload: AdvancedSchedulerScorePreviewRequest,
 ): Promise<AdvancedSchedulerScoreDiagnosticResponse> {
   const { data } = await apiClient.post<AdvancedSchedulerScoreDiagnosticResponse>(
     `/admin/providers/${id}/advanced-scheduler-score/preview`,
-    payload
+    payload,
   )
   return data
 }
@@ -440,13 +440,14 @@ function storeDuplicateOperationKey(id: number, key: string | null): void {
 export async function duplicate(id: number): Promise<Provider> {
   let idempotencyKey = duplicateOperationKeys.get(id) ?? getStoredDuplicateOperationKey(id)
   if (!idempotencyKey) {
-    const requestID = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const requestID =
+      globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
     idempotencyKey = `provider-duplicate-${id}-${requestID}`
   }
   duplicateOperationKeys.set(id, idempotencyKey)
   storeDuplicateOperationKey(id, idempotencyKey)
   const { data } = await apiClient.post<Provider>(`/admin/providers/${id}/duplicate`, undefined, {
-    headers: { 'Idempotency-Key': idempotencyKey }
+    headers: { 'Idempotency-Key': idempotencyKey },
   })
   duplicateOperationKeys.delete(id)
   storeDuplicateOperationKey(id, null)
@@ -498,11 +499,11 @@ export async function applyOAuthCredentials(
     type: 'oauth' | 'setup-token'
     credentials: Record<string, unknown>
     extra?: Record<string, unknown>
-  }
+  },
 ): Promise<Provider> {
   const { data } = await apiClient.post<Provider>(
     `/admin/providers/${id}/apply-oauth-credentials`,
-    payload
+    payload,
   )
   return data
 }
@@ -515,7 +516,7 @@ export async function applyOAuthCredentials(
  */
 export async function getStats(id: number, days: number = 30): Promise<ProviderUsageStatsResponse> {
   const { data } = await apiClient.get<ProviderUsageStatsResponse>(`/admin/providers/${id}/stats`, {
-    params: { days }
+    params: { days },
   })
   return data
 }
@@ -537,12 +538,16 @@ export async function clearError(id: number): Promise<Provider> {
  * @param force - 是否强制刷新上游快照
  * @returns 提供商用量信息
  */
-export async function getUsage(id: number, source?: 'passive' | 'active', force?: boolean): Promise<ProviderUsageInfo> {
+export async function getUsage(
+  id: number,
+  source?: 'passive' | 'active',
+  force?: boolean,
+): Promise<ProviderUsageInfo> {
   const params: Record<string, string> = {}
   if (source) params.source = source
   if (force) params.force = 'true'
   const { data } = await apiClient.get<ProviderUsageInfo>(`/admin/providers/${id}/usage`, {
-    params: Object.keys(params).length > 0 ? params : undefined
+    params: Object.keys(params).length > 0 ? params : undefined,
   })
   return data
 }
@@ -552,11 +557,19 @@ export interface BatchProviderUsageResponse {
   errors: Record<string, string>
 }
 
-export async function getBatchUsage(providerIds: number[], force?: boolean, signal?: AbortSignal): Promise<BatchProviderUsageResponse> {
-  const { data } = await apiClient.post<BatchProviderUsageResponse>('/admin/providers/usage/batch', {
-    provider_ids: providerIds,
-    force: force === true
-  }, { signal })
+export async function getBatchUsage(
+  providerIds: number[],
+  force?: boolean,
+  signal?: AbortSignal,
+): Promise<BatchProviderUsageResponse> {
+  const { data } = await apiClient.post<BatchProviderUsageResponse>(
+    '/admin/providers/usage/batch',
+    {
+      provider_ids: providerIds,
+      force: force === true,
+    },
+    { signal },
+  )
   return data
 }
 
@@ -568,17 +581,19 @@ export async function queryUpstreamUsage(id: number): Promise<UpstreamUsageQuery
   const { data } = await apiClient.post<UpstreamUsageQueryResult>(
     `/admin/providers/${id}/upstream-usage/query`,
     undefined,
-    { timeout: UPSTREAM_USAGE_QUERY_TIMEOUT_MS }
+    { timeout: UPSTREAM_USAGE_QUERY_TIMEOUT_MS },
   )
   return data
 }
 
 /** 批量查询 API Key 提供商的实时上游用量。 */
-export async function queryBatchUpstreamUsage(providerIds: number[]): Promise<BatchUpstreamUsageResponse> {
+export async function queryBatchUpstreamUsage(
+  providerIds: number[],
+): Promise<BatchUpstreamUsageResponse> {
   const { data } = await apiClient.post<BatchUpstreamUsageResponse>(
     '/admin/providers/upstream-usage/query/batch',
     { provider_ids: providerIds },
-    { timeout: UPSTREAM_USAGE_QUERY_TIMEOUT_MS }
+    { timeout: UPSTREAM_USAGE_QUERY_TIMEOUT_MS },
   )
   return data
 }
@@ -587,8 +602,12 @@ export async function queryBatchUpstreamUsage(providerIds: number[]): Promise<Ba
  * The endpoint returns persisted state only; it neither queries the upstream
  * nor sends email, so callers can refresh it freely while a form is open.
  */
-export async function getUpstreamBalanceAlertStatus(id: number): Promise<UpstreamBalanceAlertStatus> {
-  const { data } = await apiClient.get<UpstreamBalanceAlertStatus>(`/admin/providers/${id}/upstream-balance-alert`)
+export async function getUpstreamBalanceAlertStatus(
+  id: number,
+): Promise<UpstreamBalanceAlertStatus> {
+  const { data } = await apiClient.get<UpstreamBalanceAlertStatus>(
+    `/admin/providers/${id}/upstream-balance-alert`,
+  )
   return data
 }
 
@@ -608,9 +627,7 @@ export async function recoverState(id: number): Promise<Provider> {
  * @returns Updated provider
  */
 export async function resetProviderQuota(id: number): Promise<Provider> {
-  const { data } = await apiClient.post<Provider>(
-    `/admin/providers/${id}/reset-quota`
-  )
+  const { data } = await apiClient.post<Provider>(`/admin/providers/${id}/reset-quota`)
   return data
 }
 
@@ -621,7 +638,7 @@ export async function resetProviderQuota(id: number): Promise<Provider> {
  */
 export async function getTempUnschedulableStatus(id: number): Promise<TempUnschedulableStatus> {
   const { data } = await apiClient.get<TempUnschedulableStatus>(
-    `/admin/providers/${id}/temp-unschedulable`
+    `/admin/providers/${id}/temp-unschedulable`,
   )
   return data
 }
@@ -634,7 +651,7 @@ export async function getTempUnschedulableStatus(id: number): Promise<TempUnsche
  */
 export async function generateAuthUrl(
   endpoint: string,
-  config: { proxy_id?: number }
+  config: { proxy_id?: number },
 ): Promise<{ auth_url: string; session_id: string }> {
   const { data } = await apiClient.post<{ auth_url: string; session_id: string }>(endpoint, config)
   return data
@@ -648,7 +665,13 @@ export async function generateAuthUrl(
  */
 export async function exchangeCode(
   endpoint: string,
-  exchangeData: { session_id: string; code: string; state?: string; proxy_id?: number; tls_fingerprint_router_id?: number }
+  exchangeData: {
+    session_id: string
+    code: string
+    state?: string
+    proxy_id?: number
+    tls_fingerprint_router_id?: number
+  },
 ): Promise<Record<string, unknown>> {
   const { data } = await apiClient.post<Record<string, unknown>>(endpoint, exchangeData)
   return data
@@ -662,18 +685,18 @@ export async function exchangeCode(
  */
 export async function bulkUpdate(
   providerIdsOrPayload: number[] | Record<string, unknown>,
-  updates?: Record<string, unknown>
+  updates?: Record<string, unknown>,
 ): Promise<{
   success: number
   failed: number
   success_ids?: number[]
   failed_ids?: number[]
   results: Array<{ provider_id: number; success: boolean; error?: string }>
-  }> {
+}> {
   const payload = Array.isArray(providerIdsOrPayload)
     ? {
         provider_ids: providerIdsOrPayload,
-        ...(updates ?? {})
+        ...(updates ?? {}),
       }
     : providerIdsOrPayload
   const { data } = await apiClient.post<{
@@ -696,9 +719,12 @@ export interface BatchTodayStatsResponse {
  * @returns 以提供商 ID（字符串）为键的统计映射
  */
 export async function getBatchTodayStats(providerIds: number[]): Promise<BatchTodayStatsResponse> {
-  const { data } = await apiClient.post<BatchTodayStatsResponse>('/admin/providers/today-stats/batch', {
-    provider_ids: providerIds
-  })
+  const { data } = await apiClient.post<BatchTodayStatsResponse>(
+    '/admin/providers/today-stats/batch',
+    {
+      provider_ids: providerIds,
+    },
+  )
   return data
 }
 
@@ -710,7 +736,7 @@ export async function getBatchTodayStats(providerIds: number[]): Promise<BatchTo
  */
 export async function setSchedulable(id: number, schedulable: boolean): Promise<Provider> {
   const { data } = await apiClient.post<Provider>(`/admin/providers/${id}/schedulable`, {
-    schedulable
+    schedulable,
   })
   return data
 }
@@ -735,7 +761,9 @@ export interface SyncUpstreamModelsResult {
  * @returns 上游返回的模型 ID 列表
  */
 export async function syncUpstreamModels(id: number): Promise<SyncUpstreamModelsResult> {
-  const { data } = await apiClient.post<SyncUpstreamModelsResult>(`/admin/providers/${id}/models/sync-upstream`)
+  const { data } = await apiClient.post<SyncUpstreamModelsResult>(
+    `/admin/providers/${id}/models/sync-upstream`,
+  )
   return data
 }
 
@@ -751,8 +779,13 @@ export interface SyncUpstreamPreviewParams {
  * @param params - 连接凭证
  * @returns 上游返回的模型 ID 列表
  */
-export async function syncUpstreamModelsPreview(params: SyncUpstreamPreviewParams): Promise<SyncUpstreamModelsResult> {
-  const { data } = await apiClient.post<SyncUpstreamModelsResult>('/admin/providers/models/sync-upstream-preview', params)
+export async function syncUpstreamModelsPreview(
+  params: SyncUpstreamPreviewParams,
+): Promise<SyncUpstreamModelsResult> {
+  const { data } = await apiClient.post<SyncUpstreamModelsResult>(
+    '/admin/providers/models/sync-upstream-preview',
+    params,
+  )
   return data
 }
 
@@ -774,7 +807,10 @@ export async function previewFromCrs(params: {
   username: string
   password: string
 }): Promise<PreviewFromCRSResult> {
-  const { data } = await apiClient.post<PreviewFromCRSResult>('/admin/providers/sync/crs/preview', params)
+  const { data } = await apiClient.post<PreviewFromCRSResult>(
+    '/admin/providers/sync/crs/preview',
+    params,
+  )
   return data
 }
 
@@ -810,7 +846,7 @@ export async function syncFromCrs(params: {
       error?: string
     }>
   }>('/admin/providers/sync/crs', params, {
-    timeout: 180_000 // 同步会串行刷新已有提供商的 OAuth token，允许最长 180 秒。
+    timeout: 180_000, // 同步会串行刷新已有提供商的 OAuth token，允许最长 180 秒。
   })
   return data
 }
@@ -835,15 +871,20 @@ type Sub2APIDataPayload = Pick<AdminDataPayload, 'exported_at' | 'proxies' | 'sk
   accounts: AdminDataPayload['providers']
 }
 
-export function exportData(options: ProviderExportOptions & { format: 'sub2api' }): Promise<Sub2APIDataPayload>
+export function exportData(
+  options: ProviderExportOptions & { format: 'sub2api' },
+): Promise<Sub2APIDataPayload>
 export function exportData(options?: ProviderExportOptions): Promise<AdminDataPayload>
-export async function exportData(options?: ProviderExportOptions & { format?: 'sub2api' }): Promise<AdminDataPayload | Sub2APIDataPayload> {
+export async function exportData(
+  options?: ProviderExportOptions & { format?: 'sub2api' },
+): Promise<AdminDataPayload | Sub2APIDataPayload> {
   const params: Record<string, string> = {}
   if (options?.format) params.format = options.format
   if (options?.ids && options.ids.length > 0) {
     params.ids = options.ids.join(',')
   } else if (options?.filters) {
-    const { platform, type, status, group, privacy_mode, search, sort_by, sort_order } = options.filters
+    const { platform, type, status, group, privacy_mode, search, sort_by, sort_order } =
+      options.filters
     if (platform) params.platform = platform
     if (type) params.type = type
     if (status) params.status = status
@@ -856,7 +897,10 @@ export async function exportData(options?: ProviderExportOptions & { format?: 's
   if (options?.includeProxies === false) {
     params.include_proxies = 'false'
   }
-  const { data } = await apiClient.get<AdminDataPayload | Sub2APIDataPayload>('/admin/providers/data', { params })
+  const { data } = await apiClient.get<AdminDataPayload | Sub2APIDataPayload>(
+    '/admin/providers/data',
+    { params },
+  )
   return data
 }
 
@@ -869,14 +913,22 @@ export async function importData(payload: {
   return data
 }
 
-export async function importCodexSession(payload: CodexSessionImportRequest): Promise<CodexSessionImportResult> {
-  const { data } = await apiClient.post<CodexSessionImportResult>('/admin/providers/import/codex-session', payload, {
-    timeout: 120000 // 大批量 Session 导入最长允许 120 秒
-  })
+export async function importCodexSession(
+  payload: CodexSessionImportRequest,
+): Promise<CodexSessionImportResult> {
+  const { data } = await apiClient.post<CodexSessionImportResult>(
+    '/admin/providers/import/codex-session',
+    payload,
+    {
+      timeout: 120000, // 大批量 Session 导入最长允许 120 秒
+    },
+  )
   return data
 }
 
-export async function createOpenAICodexPAT(payload: OpenAICodexPATCreateRequest): Promise<Provider> {
+export async function createOpenAICodexPAT(
+  payload: OpenAICodexPATCreateRequest,
+): Promise<Provider> {
   const { data } = await apiClient.post<Provider>('/admin/openai/create-from-codex-pat', payload)
   return data
 }
@@ -887,7 +939,7 @@ export async function createOpenAICodexPAT(payload: OpenAICodexPATCreateRequest)
  */
 export async function getAntigravityDefaultModelMapping(): Promise<Record<string, string>> {
   const { data } = await apiClient.get<Record<string, string>>(
-    '/admin/providers/antigravity/default-model-mapping'
+    '/admin/providers/antigravity/default-model-mapping',
   )
   return data
 }
@@ -903,7 +955,7 @@ export async function refreshOpenAIToken(
   proxyId?: number | null,
   endpoint: string = '/admin/openai/refresh-token',
   clientId?: string,
-  tlsFingerprintRouterId?: number | null
+  tlsFingerprintRouterId?: number | null,
 ): Promise<Record<string, unknown>> {
   const payload: {
     refresh_token: string
@@ -911,7 +963,7 @@ export async function refreshOpenAIToken(
     client_id?: string
     tls_fingerprint_router_id?: number
   } = {
-    refresh_token: refreshToken
+    refresh_token: refreshToken,
   }
   if (proxyId) {
     payload.proxy_id = proxyId
@@ -945,7 +997,9 @@ export interface BatchOperationResult {
  * @returns Success confirmation
  */
 export async function revertProxyFallback(id: number): Promise<{ message: string }> {
-  const { data } = await apiClient.post<{ message: string }>(`/admin/providers/${id}/revert-proxy-fallback`)
+  const { data } = await apiClient.post<{ message: string }>(
+    `/admin/providers/${id}/revert-proxy-fallback`,
+  )
   return data
 }
 
@@ -954,7 +1008,7 @@ export async function revertProxyFallback(id: number): Promise<{ message: string
  */
 export async function batchDelete(providerIds: number[]): Promise<BatchOperationResult> {
   const { data } = await apiClient.post<BatchOperationResult>('/admin/providers/batch-delete', {
-    provider_ids: providerIds
+    provider_ids: providerIds,
   })
   return data
 }
@@ -965,9 +1019,12 @@ export async function batchDelete(providerIds: number[]): Promise<BatchOperation
  * @returns Batch operation result
  */
 export async function batchClearError(providerIds: number[]): Promise<BatchOperationResult> {
-  const { data } = await apiClient.post<BatchOperationResult>('/admin/providers/batch-clear-error', {
-    provider_ids: providerIds
-  })
+  const { data } = await apiClient.post<BatchOperationResult>(
+    '/admin/providers/batch-clear-error',
+    {
+      provider_ids: providerIds,
+    },
+  )
   return data
 }
 
@@ -977,55 +1034,71 @@ export async function batchClearError(providerIds: number[]): Promise<BatchOpera
  * @returns Batch operation result
  */
 export async function batchRefresh(providerIds: number[]): Promise<BatchOperationResult> {
-  const { data } = await apiClient.post<BatchOperationResult>('/admin/providers/batch-refresh', {
-    provider_ids: providerIds,
-  }, {
-    timeout: 120000  // 120s timeout for large batch refreshes
-  })
+  const { data } = await apiClient.post<BatchOperationResult>(
+    '/admin/providers/batch-refresh',
+    {
+      provider_ids: providerIds,
+    },
+    {
+      timeout: 120000, // 120s timeout for large batch refreshes
+    },
+  )
   return data
 }
 
 // 查询所选提供商的重登资格，供管理员提交前核对。
-export async function previewRelogin(providerIds: number[], signal?: AbortSignal): Promise<{ items: ProviderReloginPreviewItem[] }> {
+export async function previewRelogin(
+  providerIds: number[],
+  signal?: AbortSignal,
+): Promise<{ items: ProviderReloginPreviewItem[] }> {
   const { data } = await apiClient.post<{ items: ProviderReloginPreviewItem[] }>(
     '/admin/providers/relogin/preview',
     { provider_ids: providerIds },
-    { signal, timeout: 120000 }
+    { signal, timeout: 120000 },
   )
   return data
 }
 
 // 确认创建重登任务时，服务端会再次检查资格。
-export async function startRelogin(providerIds: number[]): Promise<{ operations: ProviderOperation[]; skipped?: ProviderReloginPreviewItem[] }> {
-  const { data } = await apiClient.post<{ operations: ProviderOperation[]; skipped?: ProviderReloginPreviewItem[] }>(
-    '/admin/providers/relogin',
-    { provider_ids: providerIds },
-    { timeout: 120000 }
-  )
+export async function startRelogin(
+  providerIds: number[],
+): Promise<{ operations: ProviderOperation[]; skipped?: ProviderReloginPreviewItem[] }> {
+  const { data } = await apiClient.post<{
+    operations: ProviderOperation[]
+    skipped?: ProviderReloginPreviewItem[]
+  }>('/admin/providers/relogin', { provider_ids: providerIds }, { timeout: 120000 })
   return data
 }
 
 // 推流请求引用已保存的提供商及其来源分组。
 export async function startTrafficPush(id: number, groupIDs: number[]): Promise<ProviderOperation> {
-  const { data } = await apiClient.post<ProviderOperation>(
-    `/admin/providers/${id}/traffic-push`,
-    { group_ids: groupIDs }
-  )
+  const { data } = await apiClient.post<ProviderOperation>(`/admin/providers/${id}/traffic-push`, {
+    group_ids: groupIDs,
+  })
   return data
 }
 
 // 按任务 ID 查询进度，供等待中的页面刷新。
 export async function getOperation(id: string, signal?: AbortSignal): Promise<ProviderOperation> {
-  const { data } = await apiClient.get<ProviderOperation>(`/admin/providers/operations/${encodeURIComponent(id)}`, { signal })
+  const { data } = await apiClient.get<ProviderOperation>(
+    `/admin/providers/operations/${encodeURIComponent(id)}`,
+    { signal },
+  )
   return data
 }
 
 // 操作记录按开始时间倒序展示。传入提供商 ID 时，查询该账号的记录。
-export async function listOperations(providerID?: number, signal?: AbortSignal): Promise<{ operations: ProviderOperation[] }> {
-  const { data } = await apiClient.get<{ operations: ProviderOperation[] }>('/admin/providers/operations', {
-    params: providerID === undefined ? undefined : { provider_id: providerID },
-    signal
-  })
+export async function listOperations(
+  providerID?: number,
+  signal?: AbortSignal,
+): Promise<{ operations: ProviderOperation[] }> {
+  const { data } = await apiClient.get<{ operations: ProviderOperation[] }>(
+    '/admin/providers/operations',
+    {
+      params: providerID === undefined ? undefined : { provider_id: providerID },
+      signal,
+    },
+  )
   return data
 }
 
@@ -1046,7 +1119,7 @@ export async function setPrivacy(id: number): Promise<Provider> {
  */
 export async function getCodexInviteResetStatus(id: number): Promise<CodexInviteResetStatus> {
   const { data } = await apiClient.get<CodexInviteResetStatus>(
-    `/admin/providers/${id}/codex/invite-reset/status`
+    `/admin/providers/${id}/codex/invite-reset/status`,
   )
   return data
 }
@@ -1061,11 +1134,11 @@ export async function sendCodexInviteResetInvite(
   id: number,
   emails: string[],
   programId: string,
-  confirmed: boolean
+  confirmed: boolean,
 ): Promise<CodexInviteResetInviteResult> {
   const { data } = await apiClient.post<CodexInviteResetInviteResult>(
     `/admin/providers/${id}/codex/invite-reset/invite`,
-    { emails, program_id: programId, confirmed }
+    { emails, program_id: programId, confirmed },
   )
   return data
 }
@@ -1078,13 +1151,13 @@ export async function sendCodexInviteResetInvite(
  */
 export async function consumeCodexInviteReset(
   id: number,
-  creditId?: string
+  creditId?: string,
 ): Promise<CodexInviteResetConsumeResult> {
   // 只有弹窗拿到明细选择值时才发送 credit_id，否则使用上游自动选择模式。
   const payload = creditId?.trim() ? { credit_id: creditId.trim() } : {}
   const { data } = await apiClient.post<CodexInviteResetConsumeResult>(
     `/admin/providers/${id}/codex/invite-reset/consume`,
-    payload
+    payload,
   )
   return data
 }
@@ -1096,14 +1169,16 @@ export async function consumeCodexInviteReset(
  */
 export async function refreshOpenAIQuota(id: number): Promise<OpenAIQuotaRefreshResult> {
   const { data } = await apiClient.post<OpenAIQuotaRefreshResult>(
-    `/admin/openai/providers/${id}/quota/refresh`
+    `/admin/openai/providers/${id}/quota/refresh`,
   )
   return data
 }
 
 // 重置成功时，响应一并返回回读的额度和提供商状态。
 export async function resetOpenAIQuota(id: number): Promise<OpenAIQuotaResetResult> {
-  const { data } = await apiClient.post<OpenAIQuotaResetResult>(`/admin/openai/providers/${id}/reset-quota`)
+  const { data } = await apiClient.post<OpenAIQuotaResetResult>(
+    `/admin/openai/providers/${id}/reset-quota`,
+  )
   return data
 }
 
@@ -1114,52 +1189,75 @@ export interface SparkShadowCreatePayload {
   group_ids?: number[]
 }
 
-export async function createSparkShadow(parentId: number, payload: SparkShadowCreatePayload): Promise<Provider> {
+export async function createSparkShadow(
+  parentId: number,
+  payload: SparkShadowCreatePayload,
+): Promise<Provider> {
   const { data } = await apiClient.post<Provider>(`/admin/providers/${parentId}/shadow`, payload)
   return data
 }
 
 export async function getOllamaCloudUsageSettings(): Promise<OllamaCloudUsageSettings> {
-  const { data } = await apiClient.get<OllamaCloudUsageSettings>('/admin/providers/ollama-cloud-usage/settings')
+  const { data } = await apiClient.get<OllamaCloudUsageSettings>(
+    '/admin/providers/ollama-cloud-usage/settings',
+  )
   return data
 }
 
 export async function updateOllamaCloudUsageSettings(
-  settings: OllamaCloudUsageSettings
+  settings: OllamaCloudUsageSettings,
 ): Promise<OllamaCloudUsageSettings> {
   const { data } = await apiClient.put<OllamaCloudUsageSettings>(
     '/admin/providers/ollama-cloud-usage/settings',
-    settings
+    settings,
   )
   return data
 }
 
 export async function getOllamaCloudUsage(id: number): Promise<OllamaCloudUsageState> {
-  const { data } = await apiClient.get<OllamaCloudUsageState>(`/admin/providers/${id}/ollama-cloud-usage`)
+  const { data } = await apiClient.get<OllamaCloudUsageState>(
+    `/admin/providers/${id}/ollama-cloud-usage`,
+  )
   return data
 }
 
-export async function saveOllamaCloudUsageSession(id: number, session: string): Promise<OllamaCloudUsageState> {
-  const { data } = await apiClient.put<OllamaCloudUsageState>(`/admin/providers/${id}/ollama-cloud-usage/session`, {
-    session
-  })
+export async function saveOllamaCloudUsageSession(
+  id: number,
+  session: string,
+): Promise<OllamaCloudUsageState> {
+  const { data } = await apiClient.put<OllamaCloudUsageState>(
+    `/admin/providers/${id}/ollama-cloud-usage/session`,
+    {
+      session,
+    },
+  )
   return data
 }
 
 export async function deleteOllamaCloudUsageSession(id: number): Promise<OllamaCloudUsageState> {
-  const { data } = await apiClient.delete<OllamaCloudUsageState>(`/admin/providers/${id}/ollama-cloud-usage/session`)
+  const { data } = await apiClient.delete<OllamaCloudUsageState>(
+    `/admin/providers/${id}/ollama-cloud-usage/session`,
+  )
   return data
 }
 
-export async function setOllamaCloudUsageAutoRefresh(id: number, enabled: boolean): Promise<OllamaCloudUsageState> {
-  const { data } = await apiClient.put<OllamaCloudUsageState>(`/admin/providers/${id}/ollama-cloud-usage/auto-refresh`, {
-    enabled
-  })
+export async function setOllamaCloudUsageAutoRefresh(
+  id: number,
+  enabled: boolean,
+): Promise<OllamaCloudUsageState> {
+  const { data } = await apiClient.put<OllamaCloudUsageState>(
+    `/admin/providers/${id}/ollama-cloud-usage/auto-refresh`,
+    {
+      enabled,
+    },
+  )
   return data
 }
 
 export async function refreshOllamaCloudUsage(id: number): Promise<OllamaCloudUsageState> {
-  const { data } = await apiClient.post<OllamaCloudUsageState>(`/admin/providers/${id}/ollama-cloud-usage/refresh`)
+  const { data } = await apiClient.post<OllamaCloudUsageState>(
+    `/admin/providers/${id}/ollama-cloud-usage/refresh`,
+  )
   return data
 }
 
@@ -1223,7 +1321,7 @@ export const providersAPI = {
   saveOllamaCloudUsageSession,
   deleteOllamaCloudUsageSession,
   setOllamaCloudUsageAutoRefresh,
-  refreshOllamaCloudUsage
+  refreshOllamaCloudUsage,
 }
 
 export default providersAPI

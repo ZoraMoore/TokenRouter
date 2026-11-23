@@ -9,7 +9,14 @@
     </button>
   </div>
 
-  <div v-else-if="entry.status === 'loading'" class="mt-1" role="status" :aria-label="t('common.loading')" aria-busy="true" data-loading-skeleton>
+  <div
+    v-else-if="entry.status === 'loading'"
+    class="mt-1"
+    role="status"
+    :aria-label="t('common.loading')"
+    aria-busy="true"
+    data-loading-skeleton
+  >
     <Skeleton :width="96" :height="12" />
   </div>
 
@@ -85,7 +92,7 @@ const handleOpenDetail = () => {
   window.open(
     `https://www.iplocation.net/ip-lookup?query=${encodeURIComponent(props.ip)}`,
     '_blank',
-    'noopener,noreferrer'
+    'noopener,noreferrer',
   )
 }
 </script>

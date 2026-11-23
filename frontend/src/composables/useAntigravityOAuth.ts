@@ -67,7 +67,7 @@ export function useAntigravityOAuth() {
       const payload: Record<string, unknown> = {
         session_id: params.sessionId,
         state: params.state,
-        code
+        code,
       }
       if (params.proxyId) payload.proxy_id = params.proxyId
 
@@ -85,7 +85,7 @@ export function useAntigravityOAuth() {
 
   const validateRefreshToken = async (
     refreshToken: string,
-    proxyId?: number | null
+    proxyId?: number | null,
   ): Promise<AntigravityTokenInfo | null> => {
     if (!refreshToken.trim()) {
       error.value = t('admin.providers.oauth.antigravity.pleaseEnterRefreshToken')
@@ -98,7 +98,7 @@ export function useAntigravityOAuth() {
     try {
       const tokenInfo = await adminAPI.antigravity.refreshAntigravityToken(
         refreshToken.trim(),
-        proxyId
+        proxyId,
       )
       return tokenInfo as AntigravityTokenInfo
     } catch (err: any) {
@@ -114,7 +114,7 @@ export function useAntigravityOAuth() {
 
   const buildCredentials = (
     tokenInfo: AntigravityTokenInfo,
-    fallbackRefreshToken?: string
+    fallbackRefreshToken?: string,
   ): Record<string, unknown> => {
     let expiresAt: string | undefined
     if (typeof tokenInfo.expires_at === 'number' && Number.isFinite(tokenInfo.expires_at)) {
@@ -134,7 +134,7 @@ export function useAntigravityOAuth() {
       token_type: tokenInfo.token_type,
       expires_at: expiresAt,
       project_id: tokenInfo.project_id,
-      email: tokenInfo.email
+      email: tokenInfo.email,
     }
   }
 
@@ -148,6 +148,6 @@ export function useAntigravityOAuth() {
     generateAuthUrl,
     exchangeAuthCode,
     validateRefreshToken,
-    buildCredentials
+    buildCredentials,
   }
 }

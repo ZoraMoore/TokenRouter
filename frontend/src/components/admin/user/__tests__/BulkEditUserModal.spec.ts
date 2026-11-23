@@ -6,46 +6,47 @@ import BulkEditUserModal from '../BulkEditUserModal.vue'
 const { batchUpdateLimits, showSuccess, showError } = vi.hoisted(() => ({
   batchUpdateLimits: vi.fn(),
   showSuccess: vi.fn(),
-  showError: vi.fn()
+  showError: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     users: {
-      batchUpdateLimits
-    }
-  }
+      batchUpdateLimits,
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showSuccess,
-    showError
-  })
+    showError,
+  }),
 }))
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key: string, params?: Record<string, unknown>) =>
-      params ? `${key}:${JSON.stringify(params)}` : key
-  })
+      params ? `${key}:${JSON.stringify(params)}` : key,
+  }),
 }))
 
-const mountModal = () => mount(BulkEditUserModal, {
-  props: {
-    show: true,
-    selectedIds: [4, 7]
-  },
-  global: {
-    stubs: {
-      BaseDialog: {
-        props: ['show', 'title'],
-        emits: ['close'],
-        template: '<div v-if="show"><slot /><slot name="footer" /></div>'
-      }
-    }
-  }
-})
+const mountModal = () =>
+  mount(BulkEditUserModal, {
+    props: {
+      show: true,
+      selectedIds: [4, 7],
+    },
+    global: {
+      stubs: {
+        BaseDialog: {
+          props: ['show', 'title'],
+          emits: ['close'],
+          template: '<div v-if="show"><slot /><slot name="footer" /></div>',
+        },
+      },
+    },
+  })
 
 describe('BulkEditUserModal', () => {
   beforeEach(() => {
@@ -94,10 +95,10 @@ describe('BulkEditUserModal', () => {
     expect(batchUpdateLimits).toHaveBeenCalledWith({
       user_ids: [4, 7],
       all: false,
-      rpm_limit: 0
+      rpm_limit: 0,
     })
     expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining('admin.users.bulkLimits.rpmUnlimitedValue')
+      expect.stringContaining('admin.users.bulkLimits.rpmUnlimitedValue'),
     )
     expect(wrapper.emitted('success')).toEqual([[2]])
   })
@@ -114,7 +115,7 @@ describe('BulkEditUserModal', () => {
     expect(batchUpdateLimits).toHaveBeenCalledWith({
       user_ids: [4, 7],
       all: false,
-      concurrency: 9
+      concurrency: 9,
     })
   })
 

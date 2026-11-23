@@ -21,17 +21,26 @@ const rankingAmountOf = (model: ModelStat, metric: UsageMetric): number => {
 }
 
 // rankModels 按当前指标降序取前 limit 个模型，并计算各自占全部模型合计的比例。
-export const rankModels = (models: ModelStat[], metric: UsageMetric, limit: number): ModelRanking => {
+export const rankModels = (
+  models: ModelStat[],
+  metric: UsageMetric,
+  limit: number,
+): ModelRanking => {
   const sorted = models
     .filter((model) => rankingAmountOf(model, metric) > 0)
     .sort((a, b) => rankingAmountOf(b, metric) - rankingAmountOf(a, metric))
   const total = sorted.reduce((sum, model) => sum + rankingAmountOf(model, metric), 0)
   const shareOf = (amount: number) => (total > 0 ? (amount / total) * 100 : 0)
-  const top = sorted.slice(0, limit).map((model) => ({ model, share: shareOf(rankingAmountOf(model, metric)) }))
+  const top = sorted
+    .slice(0, limit)
+    .map((model) => ({ model, share: shareOf(rankingAmountOf(model, metric)) }))
   const rest = sorted.slice(limit)
   const restAmount = rest.reduce((sum, model) => sum + rankingAmountOf(model, metric), 0)
   return {
     top,
-    others: rest.length > 0 ? { count: rest.length, amount: restAmount, share: shareOf(restAmount) } : null,
+    others:
+      rest.length > 0
+        ? { count: rest.length, amount: restAmount, share: shareOf(restAmount) }
+        : null,
   }
 }

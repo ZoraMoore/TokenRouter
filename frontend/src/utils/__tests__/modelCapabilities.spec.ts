@@ -26,7 +26,7 @@ describe('resolveModelCapabilities', () => {
       resolveModelCapabilities('gpt-image-2', imagePricing, {
         input: ['text'],
         output: ['image'],
-      })
+      }),
     ).toEqual({
       input: ['text'],
       output: ['image'],
@@ -38,7 +38,7 @@ describe('resolveModelCapabilities', () => {
       resolveModelCapabilities('m1', textPricing, {
         input: ['video', 'text', 'file' as never],
         output: ['audio', 'text'],
-      })
+      }),
     ).toEqual({
       input: ['text', 'video'],
       output: ['text', 'audio'],
@@ -47,10 +47,14 @@ describe('resolveModelCapabilities', () => {
 
   it('接口数据缺失或单侧为空时回退到本地规则', () => {
     // 完全缺失：走模型 ID 规则（claude 命中视觉模型）。
-    expect(resolveModelCapabilities('claude-sonnet-4-5', textPricing).input).toEqual(['text', 'image'])
+    expect(resolveModelCapabilities('claude-sonnet-4-5', textPricing).input).toEqual([
+      'text',
+      'image',
+    ])
     // 单侧为空视为不可信数据，同样回退。
     expect(
-      resolveModelCapabilities('claude-sonnet-4-5', textPricing, { input: ['text', 'image'] }).input
+      resolveModelCapabilities('claude-sonnet-4-5', textPricing, { input: ['text', 'image'] })
+        .input,
     ).toEqual(['text', 'image'])
   })
 
@@ -66,7 +70,10 @@ describe('resolveModelCapabilities', () => {
   })
 
   it('按模型 ID 识别已知的视觉模型', () => {
-    expect(resolveModelCapabilities('claude-sonnet-4-5', textPricing).input).toEqual(['text', 'image'])
+    expect(resolveModelCapabilities('claude-sonnet-4-5', textPricing).input).toEqual([
+      'text',
+      'image',
+    ])
     expect(resolveModelCapabilities('gemini-2.5-pro', textPricing).input).toEqual(['text', 'image'])
   })
 
@@ -121,6 +128,8 @@ describe('resolveModelCapabilities', () => {
   })
 
   it('音频对话模型不按 gpt-4o 模式误判图片输入', () => {
-    expect(resolveModelCapabilities('gpt-4o-audio-preview', textPricing).input).not.toContain('image')
+    expect(resolveModelCapabilities('gpt-4o-audio-preview', textPricing).input).not.toContain(
+      'image',
+    )
   })
 })

@@ -30,8 +30,13 @@ export function taskDraft(form: ScheduledTaskDraft): ScheduledTaskDraft {
 export function formatRunTime(value: string, timezone: string): string {
   try {
     return formatDateTime(value, {
-      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-      hour12: false, timeZone: timezone || undefined,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: timezone || undefined,
     })
   } catch (error) {
     if (!(error instanceof RangeError)) throw error

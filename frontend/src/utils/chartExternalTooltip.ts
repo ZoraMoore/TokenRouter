@@ -23,7 +23,8 @@ type ExternalTooltipContext = {
 }
 
 // 记录图表锚点与浮层的相对位置，滚动时立即按该位置平移浮层。
-let activeTooltip: (ExternalTooltipContext & { canvasLeft: number; canvasTop: number }) | null = null
+let activeTooltip: (ExternalTooltipContext & { canvasLeft: number; canvasTop: number }) | null =
+  null
 
 function onOutsideInteraction(event: Event): void {
   const active = activeTooltip
@@ -45,8 +46,14 @@ function onChartScroll(): void {
   if (!active) return
   const element = document.getElementById(TOOLTIP_ID)
   const rect = active.chart.canvas.getBoundingClientRect()
-  if (!element || !active.chart.canvas.isConnected || rect.bottom <= 0 || rect.top >= window.innerHeight ||
-      rect.right <= 0 || rect.left >= window.innerWidth) {
+  if (
+    !element ||
+    !active.chart.canvas.isConnected ||
+    rect.bottom <= 0 ||
+    rect.top >= window.innerHeight ||
+    rect.right <= 0 ||
+    rect.left >= window.innerWidth
+  ) {
     dismissExternalTooltip()
     return
   }
@@ -156,13 +163,11 @@ const getTooltipElement = (canvas: HTMLCanvasElement): HTMLDivElement => {
   return element
 }
 
-const toCssColor = (value: unknown, fallback: string): string => (
+const toCssColor = (value: unknown, fallback: string): string =>
   typeof value === 'string' ? value : fallback
-)
 
-const toNumber = (value: unknown, fallback: number): number => (
+const toNumber = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback
-)
 
 const appendTextLine = (parent: HTMLElement, text: string): HTMLDivElement => {
   const line = document.createElement('div')
@@ -171,7 +176,10 @@ const appendTextLine = (parent: HTMLElement, text: string): HTMLDivElement => {
   return line
 }
 
-const renderTooltipContent = (panel: HTMLDivElement, tooltip: TooltipModel<ChartType>): {
+const renderTooltipContent = (
+  panel: HTMLDivElement,
+  tooltip: TooltipModel<ChartType>,
+): {
   backgroundColor: string
   caretPadding: number
   caretSize: number
@@ -211,9 +219,10 @@ const renderTooltipContent = (panel: HTMLDivElement, tooltip: TooltipModel<Chart
     title.style.color = titleColor
     title.style.font = titleFont.string
     title.style.lineHeight = `${titleFont.lineHeight}px`
-    title.style.textAlign = options.titleAlign === 'center' || options.titleAlign === 'right'
-      ? options.titleAlign
-      : 'left'
+    title.style.textAlign =
+      options.titleAlign === 'center' || options.titleAlign === 'right'
+        ? options.titleAlign
+        : 'left'
     title.style.marginBottom = `${titleMarginBottom}px`
 
     tooltip.title.forEach((text, index) => {
@@ -276,9 +285,10 @@ const renderTooltipContent = (panel: HTMLDivElement, tooltip: TooltipModel<Chart
     footer.style.color = toCssColor(options.footerColor, DEFAULT_TEXT_COLOR)
     footer.style.font = footerFont.string
     footer.style.lineHeight = `${footerFont.lineHeight}px`
-    footer.style.textAlign = options.footerAlign === 'center' || options.footerAlign === 'right'
-      ? options.footerAlign
-      : 'left'
+    footer.style.textAlign =
+      options.footerAlign === 'center' || options.footerAlign === 'right'
+        ? options.footerAlign
+        : 'left'
 
     tooltip.footer.forEach((text, index) => {
       const line = appendTextLine(footer, text)
@@ -339,12 +349,15 @@ export const externalTooltipHandler = ({ chart, tooltip }: ExternalTooltipContex
   const height = naturalRect.height
 
   const canvasRect = chart.canvas.getBoundingClientRect()
-  const anchorX = canvasRect.left + (tooltip.caretX ?? chart.width / 2) * (canvasRect.width / chart.width || 1)
-  const anchorY = canvasRect.top + (tooltip.caretY ?? chart.height / 2) * (canvasRect.height / chart.height || 1)
+  const anchorX =
+    canvasRect.left + (tooltip.caretX ?? chart.width / 2) * (canvasRect.width / chart.width || 1)
+  const anchorY =
+    canvasRect.top + (tooltip.caretY ?? chart.height / 2) * (canvasRect.height / chart.height || 1)
   const maxLeft = Math.max(VIEWPORT_PADDING, window.innerWidth - width - VIEWPORT_PADDING)
   const left = Math.min(Math.max(anchorX - width / 2, VIEWPORT_PADDING), maxLeft)
   const card = chart.canvas.closest<HTMLElement>('.card')
-  const cardHeaderBottom = card?.firstElementChild?.getBoundingClientRect().bottom ?? VIEWPORT_PADDING
+  const cardHeaderBottom =
+    card?.firstElementChild?.getBoundingClientRect().bottom ?? VIEWPORT_PADDING
   const offset = style.caretSize + style.caretPadding
   let top = anchorY - height - offset
   let caretDirection: 'up' | 'down' = 'down'

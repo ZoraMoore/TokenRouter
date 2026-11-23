@@ -107,52 +107,77 @@ export async function list(): Promise<TLSFingerprintProfile[]> {
 }
 
 export async function getById(id: number): Promise<TLSFingerprintProfile> {
-  const { data } = await apiClient.get<TLSFingerprintProfile>(`/admin/tls-fingerprint-profiles/${id}`)
+  const { data } = await apiClient.get<TLSFingerprintProfile>(
+    `/admin/tls-fingerprint-profiles/${id}`,
+  )
   return data
 }
 
 export async function create(profileData: CreateProfileRequest): Promise<TLSFingerprintProfile> {
-  const { data } = await apiClient.post<TLSFingerprintProfile>('/admin/tls-fingerprint-profiles', profileData)
+  const { data } = await apiClient.post<TLSFingerprintProfile>(
+    '/admin/tls-fingerprint-profiles',
+    profileData,
+  )
   return data
 }
 
-export async function update(id: number, updates: UpdateProfileRequest): Promise<TLSFingerprintProfile> {
-  const { data } = await apiClient.put<TLSFingerprintProfile>(`/admin/tls-fingerprint-profiles/${id}`, updates)
+export async function update(
+  id: number,
+  updates: UpdateProfileRequest,
+): Promise<TLSFingerprintProfile> {
+  const { data } = await apiClient.put<TLSFingerprintProfile>(
+    `/admin/tls-fingerprint-profiles/${id}`,
+    updates,
+  )
   return data
 }
 
 export async function deleteProfile(id: number): Promise<{ message: string }> {
-  const { data } = await apiClient.delete<{ message: string }>(`/admin/tls-fingerprint-profiles/${id}`)
+  const { data } = await apiClient.delete<{ message: string }>(
+    `/admin/tls-fingerprint-profiles/${id}`,
+  )
   return data
 }
 
 export async function collectorStatus(): Promise<TLSFingerprintCollectorStatus> {
-  const { data } = await apiClient.get<TLSFingerprintCollectorStatus>('/admin/tls-fingerprint-profiles/collector/status')
+  const { data } = await apiClient.get<TLSFingerprintCollectorStatus>(
+    '/admin/tls-fingerprint-profiles/collector/status',
+  )
   return data
 }
 
 export async function startCollector(): Promise<TLSFingerprintCollectorStatus> {
-  const { data } = await apiClient.post<TLSFingerprintCollectorStatus>('/admin/tls-fingerprint-profiles/collector/start')
+  const { data } = await apiClient.post<TLSFingerprintCollectorStatus>(
+    '/admin/tls-fingerprint-profiles/collector/start',
+  )
   return data
 }
 
 export async function stopCollector(): Promise<TLSFingerprintCollectorStatus> {
-  const { data } = await apiClient.post<TLSFingerprintCollectorStatus>('/admin/tls-fingerprint-profiles/collector/stop')
+  const { data } = await apiClient.post<TLSFingerprintCollectorStatus>(
+    '/admin/tls-fingerprint-profiles/collector/stop',
+  )
   return data
 }
 
 export async function createCollectorSession(): Promise<TLSFingerprintCollectorSession> {
-  const { data } = await apiClient.post<TLSFingerprintCollectorSession>('/admin/tls-fingerprint-profiles/collector/sessions')
+  const { data } = await apiClient.post<TLSFingerprintCollectorSession>(
+    '/admin/tls-fingerprint-profiles/collector/sessions',
+  )
   return data
 }
 
 export async function listCollectorCaptures(token: string): Promise<TLSFingerprintCaptureRecord[]> {
-  const { data } = await apiClient.get<TLSFingerprintCaptureRecord[]>(`/admin/tls-fingerprint-profiles/collector/sessions/${encodeURIComponent(token)}/captures`)
+  const { data } = await apiClient.get<TLSFingerprintCaptureRecord[]>(
+    `/admin/tls-fingerprint-profiles/collector/sessions/${encodeURIComponent(token)}/captures`,
+  )
   return data
 }
 
 export async function deleteCollectorSession(token: string): Promise<{ deleted: boolean }> {
-  const { data } = await apiClient.delete<{ deleted: boolean }>(`/admin/tls-fingerprint-profiles/collector/sessions/${encodeURIComponent(token)}`)
+  const { data } = await apiClient.delete<{ deleted: boolean }>(
+    `/admin/tls-fingerprint-profiles/collector/sessions/${encodeURIComponent(token)}`,
+  )
   return data
 }
 
@@ -167,7 +192,7 @@ export const tlsFingerprintProfileAPI = {
   stopCollector,
   createCollectorSession,
   listCollectorCaptures,
-  deleteCollectorSession
+  deleteCollectorSession,
 }
 
 export default tlsFingerprintProfileAPI

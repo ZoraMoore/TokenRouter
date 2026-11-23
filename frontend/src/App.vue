@@ -5,7 +5,13 @@ import Toast from '@/components/common/Toast.vue'
 import NavigationProgress from '@/components/common/NavigationProgress.vue'
 import { resolveRouteDocumentTitle } from '@/router/title'
 import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
-import { useAppStore, useAuthStore, useSubscriptionStore, useAnnouncementStore, useAdminSettingsStore } from '@/stores'
+import {
+  useAppStore,
+  useAuthStore,
+  useSubscriptionStore,
+  useAnnouncementStore,
+  useAdminSettingsStore,
+} from '@/stores'
 import { getSetupStatus } from '@/api/setup'
 import { sanitizeUrl } from '@/utils/url'
 import { updateFavicon } from '@/utils/branding'
@@ -19,9 +25,7 @@ const announcementStore = useAnnouncementStore()
 const adminSettingsStore = useAdminSettingsStore()
 
 // 新公告弹窗从控制台开始展示，网站根目录和 Home 页面保持关闭。
-const shouldShowAnnouncementPopup = computed(() => (
-  route.path !== '/' && route.name !== 'Home'
-))
+const shouldShowAnnouncementPopup = computed(() => route.path !== '/' && route.name !== 'Home')
 
 // 用户主动切换语言时刷新共享展示数据，页面中的编辑草稿继续保留。
 async function onLocaleChanged() {
@@ -51,7 +55,7 @@ watch(
       updateFavicon(newLogo)
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
@@ -65,7 +69,7 @@ watch(
     () => adminSettingsStore.customMenuItems,
   ],
   updateDocumentTitle,
-  { deep: true }
+  { deep: true },
 )
 
 // Watch for authentication state and manage subscription data + announcements
@@ -103,7 +107,7 @@ watch(
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Route change trigger (throttled by store)

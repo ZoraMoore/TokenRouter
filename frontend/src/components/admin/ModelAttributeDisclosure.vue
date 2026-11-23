@@ -4,7 +4,9 @@
     summary-class="flex w-full min-w-0 items-center gap-2 rounded-compact text-left text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-dark-400"
   >
     <template #summary>
-      <span class="shrink-0 text-sm font-semibold text-gray-900 dark:text-dark-50">{{ title }}</span>
+      <span class="shrink-0 text-sm font-semibold text-gray-900 dark:text-dark-50">{{
+        title
+      }}</span>
       <span v-if="meta" class="min-w-0 truncate text-xs">{{ meta }}</span>
     </template>
     <div class="pt-4"><slot /></div>

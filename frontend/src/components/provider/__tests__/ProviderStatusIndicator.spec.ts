@@ -8,8 +8,9 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string, params?: Record<string, string>) => params ? `${key}:${JSON.stringify(params)}` : key
-    })
+      t: (key: string, params?: Record<string, string>) =>
+        params ? `${key}:${JSON.stringify(params)}` : key,
+    }),
   }
 })
 
@@ -18,7 +19,7 @@ vi.mock('@/utils/format', async () => {
   return {
     ...actual,
     formatCountdown: () => '2d 20h',
-    formatDateTimeToMinute: () => '2099/03/15 00:00'
+    formatDateTimeToMinute: () => '2099/03/15 00:00',
   }
 })
 
@@ -61,17 +62,17 @@ describe('ProviderStatusIndicator', () => {
             model_rate_limits: {
               'claude-sonnet-5': {
                 rate_limited_at: '2026-07-28T00:00:00Z',
-                rate_limit_reset_at: '2099-07-28T00:00:00Z'
-              }
-            }
-          }
-        })
+                rate_limit_reset_at: '2099-07-28T00:00:00Z',
+              },
+            },
+          },
+        }),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).toContain('CSon5')
@@ -86,17 +87,17 @@ describe('ProviderStatusIndicator', () => {
             model_rate_limits: {
               'claude-opus-5': {
                 rate_limited_at: '2026-07-28T00:00:00Z',
-                rate_limit_reset_at: '2099-07-28T00:00:00Z'
-              }
-            }
-          }
-        })
+                rate_limit_reset_at: '2099-07-28T00:00:00Z',
+              },
+            },
+          },
+        }),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
     expect(wrapper.text()).toContain('COpus5')
     expect(wrapper.text()).not.toContain('claude-opus-5')
@@ -112,14 +113,14 @@ describe('ProviderStatusIndicator', () => {
           rate_limited_at: '2026-07-11T12:00:00Z',
           rate_limit_reset_at: '2099-07-11T13:00:00Z',
           temp_unschedulable_until: '2099-07-11T12:30:00Z',
-          temp_unschedulable_reason: 'legacy grok rate limited'
-        })
+          temp_unschedulable_reason: 'legacy grok rate limited',
+        }),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.find('.badge-warning').text()).toBe('admin.providers.status.rateLimited')
@@ -138,17 +139,17 @@ describe('ProviderStatusIndicator', () => {
             model_rate_limits: {
               'claude-sonnet-4-5': {
                 rate_limited_at: '2026-03-15T00:00:00Z',
-                rate_limit_reset_at: '2099-03-15T00:00:00Z'
-              }
-            }
-          }
-        })
+                rate_limit_reset_at: '2099-03-15T00:00:00Z',
+              },
+            },
+          },
+        }),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.find('icon-stub[name="bolt"]').exists()).toBe(true)
@@ -165,17 +166,17 @@ describe('ProviderStatusIndicator', () => {
             model_rate_limits: {
               'claude-sonnet-4-5': {
                 rate_limited_at: '2026-03-15T00:00:00Z',
-                rate_limit_reset_at: '2099-03-15T00:00:00Z'
-              }
-            }
-          }
-        })
+                rate_limit_reset_at: '2099-03-15T00:00:00Z',
+              },
+            },
+          },
+        }),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).toContain('CSon45')
@@ -192,21 +193,23 @@ describe('ProviderStatusIndicator', () => {
             model_rate_limits: {
               'claude-sonnet-4-5': {
                 rate_limited_at: '2026-03-15T00:00:00Z',
-                rate_limit_reset_at: '2099-03-15T00:00:00Z'
-              }
-            }
-          }
-        })
+                rate_limit_reset_at: '2099-03-15T00:00:00Z',
+              },
+            },
+          },
+        }),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).toContain('2d 20h')
-    expect(wrapper.text()).toContain('admin.providers.status.modelRateLimitedUntil:{"model":"CSon45","time":"2099/03/15 00:00"}')
+    expect(wrapper.text()).toContain(
+      'admin.providers.status.modelRateLimitedUntil:{"model":"CSon45","time":"2099/03/15 00:00"}',
+    )
     expect(wrapper.find('.whitespace-nowrap').exists()).toBe(true)
   })
 
@@ -219,19 +222,19 @@ describe('ProviderStatusIndicator', () => {
           extra: {
             allow_overages: true,
             model_rate_limits: {
-              'AICredits': {
+              AICredits: {
                 rate_limited_at: '2026-03-15T00:00:00Z',
-                rate_limit_reset_at: '2099-03-15T00:00:00Z'
-              }
-            }
-          }
-        })
+                rate_limit_reset_at: '2099-03-15T00:00:00Z',
+              },
+            },
+          },
+        }),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     expect(wrapper.text()).toContain('admin.providers.status.creditsExhausted')
@@ -248,21 +251,21 @@ describe('ProviderStatusIndicator', () => {
             model_rate_limits: {
               'claude-sonnet-4-5': {
                 rate_limited_at: '2026-03-15T00:00:00Z',
-                rate_limit_reset_at: '2099-03-15T00:00:00Z'
+                rate_limit_reset_at: '2099-03-15T00:00:00Z',
               },
-              'AICredits': {
+              AICredits: {
                 rate_limited_at: '2026-03-15T00:00:00Z',
-                rate_limit_reset_at: '2099-03-15T00:00:00Z'
-              }
-            }
-          }
-        })
+                rate_limit_reset_at: '2099-03-15T00:00:00Z',
+              },
+            },
+          },
+        }),
       },
       global: {
         stubs: {
-          Icon: true
-        }
-      }
+          Icon: true,
+        },
+      },
     })
 
     // 模型限流 + 积分耗尽 → 不应显示闪电图标

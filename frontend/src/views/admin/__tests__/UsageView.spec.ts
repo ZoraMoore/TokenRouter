@@ -5,26 +5,30 @@ import * as XLSX from 'xlsx'
 
 import UsageView from '../UsageView.vue'
 
-const { list, getStats, getSnapshotV2, getById, getModelStats, listErrorLogs, routeQuery } = vi.hoisted(() => {
-  vi.stubGlobal('localStorage', {
-    getItem: vi.fn(() => null),
-    setItem: vi.fn(),
-    removeItem: vi.fn(),
+const { list, getStats, getSnapshotV2, getById, getModelStats, listErrorLogs, routeQuery } =
+  vi.hoisted(() => {
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn(() => null),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+    })
+
+    return {
+      list: vi.fn(),
+      getStats: vi.fn(),
+      getSnapshotV2: vi.fn(),
+      getById: vi.fn(),
+      getModelStats: vi.fn(),
+      listErrorLogs: vi.fn(),
+      routeQuery: {} as Record<string, string>,
+    }
   })
 
-  return {
-    list: vi.fn(),
-    getStats: vi.fn(),
-    getSnapshotV2: vi.fn(),
-    getById: vi.fn(),
-    getModelStats: vi.fn(),
-    listErrorLogs: vi.fn(),
-    routeQuery: {} as Record<string, string>,
-  }
-})
-
 const exportMocks = vi.hoisted(() => ({
-  list: vi.fn(), headers: vi.fn(), rows: vi.fn(), save: vi.fn(),
+  list: vi.fn(),
+  headers: vi.fn(),
+  rows: vi.fn(),
+  save: vi.fn(),
 }))
 vi.mock('xlsx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('xlsx')>()
@@ -45,13 +49,13 @@ const messages: Record<string, string> = {
   'admin.dashboard.hour': 'Hour',
   'admin.usage.failedToLoadUser': 'Failed to load user',
   'admin.usage.requestId': 'Request ID',
-	'admin.usage.upstreamRequestId': 'Upstream ID',
-	'usage.requestedModel': 'Requested model',
-	'usage.sentUpstreamModel': 'Sent upstream model',
-	'usage.upstreamResponseModel': 'Upstream response model',
-	'usage.upstreamModelMismatch': 'Upstream model mismatch',
-	'common.yes': 'Yes',
-	'common.no': 'No',
+  'admin.usage.upstreamRequestId': 'Upstream ID',
+  'usage.requestedModel': 'Requested model',
+  'usage.sentUpstreamModel': 'Sent upstream model',
+  'usage.upstreamResponseModel': 'Upstream response model',
+  'usage.upstreamModelMismatch': 'Upstream model mismatch',
+  'common.yes': 'Yes',
+  'common.no': 'No',
 }
 
 const formatLocalDate = (date: Date): string => {
@@ -112,8 +116,8 @@ vi.mock('vue-i18n', async () => {
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({
-    query: routeQuery
-  })
+    query: routeQuery,
+  }),
 }))
 
 const AppLayoutStub = { template: '<div><slot /></div>' }
@@ -132,16 +136,19 @@ const UsageFiltersStub = defineComponent({
     })
     return { userKeyword }
   },
-  template: '<div><span data-test="user-filter-label">{{ userKeyword }}</span><slot name="after-reset" /></div>',
+  template:
+    '<div><span data-test="user-filter-label">{{ userKeyword }}</span><slot name="after-reset" /></div>',
 })
 const UsageTableStub = {
   props: ['columns'],
   emits: ['userClick'],
-  template: '<div data-test="usage-table"><button class="user-click" @click="$emit(\'userClick\', 2)">user</button></div>',
+  template:
+    '<div data-test="usage-table"><button class="user-click" @click="$emit(\'userClick\', 2)">user</button></div>',
 }
 const UserTokenRankingStub = {
   emits: ['select-user'],
-  template: '<div data-test="ranking"><button class="pick-user" @click="$emit(\'select-user\', 5, \'rank@test.com\')">pick</button></div>',
+  template:
+    '<div data-test="ranking"><button class="pick-user" @click="$emit(\'select-user\', 5, \'rank@test.com\')">pick</button></div>',
 }
 const ModelDistributionChartStub = {
   props: ['metric'],
@@ -168,16 +175,29 @@ const EndpointDistributionChartStub = {
   template: '<div data-test="endpoint-chart" />',
 }
 
-const mountRouteFilteredUsageView = () => mount(UsageView, {
-  global: { stubs: {
-    AppLayout: AppLayoutStub, UsageStatsCards: true, UsageFilters: UsageFiltersStub,
-    UsageTable: true, UsageExportProgress: true, UsageCleanupDialog: true,
-    UserBalanceHistoryModal: true, Pagination: true, Select: true,
-    DateRangePicker: true, Icon: true, TokenUsageTrend: true,
-    ModelDistributionChart: true, GroupDistributionChart: true,
-    EndpointDistributionChart: true, UserTokenRanking: true,
-  } },
-})
+const mountRouteFilteredUsageView = () =>
+  mount(UsageView, {
+    global: {
+      stubs: {
+        AppLayout: AppLayoutStub,
+        UsageStatsCards: true,
+        UsageFilters: UsageFiltersStub,
+        UsageTable: true,
+        UsageExportProgress: true,
+        UsageCleanupDialog: true,
+        UserBalanceHistoryModal: true,
+        Pagination: true,
+        Select: true,
+        DateRangePicker: true,
+        Icon: true,
+        TokenUsageTrend: true,
+        ModelDistributionChart: true,
+        GroupDistributionChart: true,
+        EndpointDistributionChart: true,
+        UserTokenRanking: true,
+      },
+    },
+  })
 
 describe('admin UsageView 路由筛选', () => {
   beforeEach(() => {
@@ -214,7 +234,12 @@ describe('admin UsageView 路由筛选', () => {
     await flushPromises()
     expect(getStats.mock.calls[1][0].endpoint_source).toBe('upstream')
     let resolvePath!: (value: any) => void
-    getStats.mockImplementationOnce(() => new Promise((resolve) => { resolvePath = resolve }))
+    getStats.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePath = resolve
+        }),
+    )
     chart.vm.$emit('update:source', 'path')
     await flushPromises()
     expect(getStats.mock.calls[2][0].endpoint_source).toBe('path')
@@ -236,13 +261,20 @@ describe('admin UsageView 路由筛选', () => {
     chart.vm.$emit('update:source', 'upstream')
     await flushPromises()
     getStats.mockClear()
-    getStats.mockImplementation((params) => params.endpoint_source === 'upstream'
-      ? new Promise(() => {})
-      : Promise.resolve({ total_requests: 17, endpoints: [] }))
+    getStats.mockImplementation((params) =>
+      params.endpoint_source === 'upstream'
+        ? new Promise(() => {})
+        : Promise.resolve({ total_requests: 17, endpoints: [] }),
+    )
     wrapper.findComponent(UsageFiltersStub).vm.$emit('change')
     await flushPromises()
-    expect(getStats.mock.calls.map((call) => call[0].endpoint_source)).toEqual(['upstream', 'inbound'])
-    expect(wrapper.findComponent({ name: 'UsageStatsCards' }).props('stats').total_requests).toBe(17)
+    expect(getStats.mock.calls.map((call) => call[0].endpoint_source)).toEqual([
+      'upstream',
+      'inbound',
+    ])
+    expect(wrapper.findComponent({ name: 'UsageStatsCards' }).props('stats').total_requests).toBe(
+      17,
+    )
     expect(chart.props('loading')).toBe(true)
     const rawCall = getStats.mock.calls.find((call) => call[0].endpoint_source === 'upstream')!
     wrapper.unmount()
@@ -250,11 +282,15 @@ describe('admin UsageView 路由筛选', () => {
   })
 
   it('导出上游响应模型并区分相同、不同和未知', async () => {
-    exportMocks.list.mockResolvedValue({ total: 3, pages: 1, items: [
-      { model: 'sent', upstream_response_model: 'runtime', upstream_model_mismatch: true },
-      { model: 'sent', upstream_response_model: 'sent', upstream_model_mismatch: false },
-      { model: 'historical' },
-    ] })
+    exportMocks.list.mockResolvedValue({
+      total: 3,
+      pages: 1,
+      items: [
+        { model: 'sent', upstream_response_model: 'runtime', upstream_model_mismatch: true },
+        { model: 'sent', upstream_response_model: 'sent', upstream_model_mismatch: false },
+        { model: 'historical' },
+      ],
+    })
     exportMocks.headers.mockClear()
     exportMocks.rows.mockClear()
     const wrapper = mountRouteFilteredUsageView()
@@ -266,23 +302,29 @@ describe('admin UsageView 路由筛选', () => {
     const model = headers.indexOf('Upstream response model')
     const mismatch = headers.indexOf('Upstream model mismatch')
     expect(model).toBeGreaterThan(-1)
-    expect(rows.map(row => [row[model], row[mismatch]])).toEqual([
-      ['runtime', 'Yes'], ['sent', 'No'], ['', ''],
+    expect(rows.map((row) => [row[model], row[mismatch]])).toEqual([
+      ['runtime', 'Yes'],
+      ['sent', 'No'],
+      ['', ''],
     ])
-    expect(rows.every(row => row.length === headers.length)).toBe(true)
+    expect(rows.every((row) => row.length === headers.length)).toBe(true)
     wrapper.unmount()
   })
 
   it('TPS 分页导出为数值并设置一位小数，服务端未返回估算时留空', async () => {
     const row = { model: 'test', output_tokens: 100, duration_ms: 5000, ttft_ms: 1000, tps: 25 }
-    exportMocks.list.mockReset()
+    exportMocks.list
+      .mockReset()
       .mockResolvedValueOnce({ total: 104, items: Array.from({ length: 100 }, () => row) })
-      .mockResolvedValueOnce({ total: 104, items: [
-        { ...row, output_tokens: 101, duration_ms: 4000, tps: 33.7 },
-        { ...row, output_tokens: 23, duration_ms: 21000, tps: 1.2 },
-        { ...row, output_tokens: 469, duration_ms: 21000, tps: 23.5 },
-        { ...row, ttft_ms: null, tps: null },
-      ] })
+      .mockResolvedValueOnce({
+        total: 104,
+        items: [
+          { ...row, output_tokens: 101, duration_ms: 4000, tps: 33.7 },
+          { ...row, output_tokens: 23, duration_ms: 21000, tps: 1.2 },
+          { ...row, output_tokens: 469, duration_ms: 21000, tps: 23.5 },
+          { ...row, ttft_ms: null, tps: null },
+        ],
+      })
     exportMocks.headers.mockClear()
     exportMocks.rows.mockClear()
     exportMocks.save.mockClear()
@@ -295,17 +337,40 @@ describe('admin UsageView 路由筛选', () => {
     const headers = exportMocks.headers.mock.calls[0][0][0] as string[]
     const column = headers.indexOf('TPS (tok/s)')
     expect(column).toBe(headers.indexOf('usage.duration') + 1)
-    expect(exportMocks.list.mock.calls.map(call => call[0].page)).toEqual([1, 2])
+    expect(exportMocks.list.mock.calls.map((call) => call[0].page)).toEqual([1, 2])
     expect(exportMocks.rows).toHaveBeenCalledTimes(2)
     const sheet = exportMocks.rows.mock.calls[1][0]
     const workbook = utils.book_new()
     utils.book_append_sheet(workbook, sheet, 'Usage')
     // 读取序列化后的工作簿，检查分页末尾的值、单元格类型和显示格式。
-    const restored = read(write(workbook, { type: 'array', bookType: 'xlsx' }), { type: 'array', cellNF: true }).Sheets.Usage
-    expect(restored[utils.encode_cell({ r: 1, c: column })]).toMatchObject({ t: 'n', v: 25, z: '0.0', w: '25.0' })
-    expect(restored[utils.encode_cell({ r: 101, c: column })]).toMatchObject({ t: 'n', v: 33.7, z: '0.0', w: '33.7' })
-    expect(restored[utils.encode_cell({ r: 102, c: column })]).toMatchObject({ t: 'n', v: 1.2, z: '0.0', w: '1.2' })
-    expect(restored[utils.encode_cell({ r: 103, c: column })]).toMatchObject({ t: 'n', v: 23.5, z: '0.0', w: '23.5' })
+    const restored = read(write(workbook, { type: 'array', bookType: 'xlsx' }), {
+      type: 'array',
+      cellNF: true,
+    }).Sheets.Usage
+    expect(restored[utils.encode_cell({ r: 1, c: column })]).toMatchObject({
+      t: 'n',
+      v: 25,
+      z: '0.0',
+      w: '25.0',
+    })
+    expect(restored[utils.encode_cell({ r: 101, c: column })]).toMatchObject({
+      t: 'n',
+      v: 33.7,
+      z: '0.0',
+      w: '33.7',
+    })
+    expect(restored[utils.encode_cell({ r: 102, c: column })]).toMatchObject({
+      t: 'n',
+      v: 1.2,
+      z: '0.0',
+      w: '1.2',
+    })
+    expect(restored[utils.encode_cell({ r: 103, c: column })]).toMatchObject({
+      t: 'n',
+      v: 23.5,
+      z: '0.0',
+      w: '23.5',
+    })
     expect(restored[utils.encode_cell({ r: 104, c: column })]?.v ?? '').toBe('')
     expect(exportMocks.save).toHaveBeenCalledOnce()
     wrapper.unmount()
@@ -326,7 +391,11 @@ describe('admin UsageView 路由筛选', () => {
   it('user_id 已变化时忽略过期的路由用户标签', async () => {
     routeQuery.user_id = '42'
     let resolveLookup!: (user: { id: number; email: string }) => void
-    getById.mockReturnValue(new Promise((resolve) => { resolveLookup = resolve }))
+    getById.mockReturnValue(
+      new Promise((resolve) => {
+        resolveLookup = resolve
+      }),
+    )
 
     const wrapper = mountRouteFilteredUsageView()
     await wrapper.vm.$nextTick()
@@ -342,7 +411,11 @@ describe('admin UsageView 路由筛选', () => {
   it('路由用户查询成功时不覆盖后续输入', async () => {
     routeQuery.user_id = '42'
     let resolveLookup!: (user: { id: number; email: string }) => void
-    getById.mockReturnValue(new Promise((resolve) => { resolveLookup = resolve }))
+    getById.mockReturnValue(
+      new Promise((resolve) => {
+        resolveLookup = resolve
+      }),
+    )
 
     const wrapper = mountRouteFilteredUsageView()
     await wrapper.vm.$nextTick()
@@ -358,7 +431,11 @@ describe('admin UsageView 路由筛选', () => {
   it('路由用户查询失败时不覆盖后续输入', async () => {
     routeQuery.user_id = '42'
     let rejectLookup!: (error: Error) => void
-    getById.mockReturnValue(new Promise((_, reject) => { rejectLookup = reject }))
+    getById.mockReturnValue(
+      new Promise((_, reject) => {
+        rejectLookup = reject
+      }),
+    )
 
     const wrapper = mountRouteFilteredUsageView()
     await wrapper.vm.$nextTick()
@@ -424,14 +501,27 @@ describe('admin UsageView distribution metric toggles', () => {
     getModelStats.mockResolvedValueOnce({ models: [{ model: 'A', total_tokens: 10 }] })
 
     const wrapper = mount(UsageView, {
-      global: { stubs: {
-        AppLayout: AppLayoutStub, UsageStatsCards: true, UsageFilters: UsageFiltersStub,
-        UsageTable: true, UsageExportProgress: true, UsageCleanupDialog: true,
-        UserBalanceHistoryModal: true, AuditLogModal: true, Pagination: true, Select: true,
-        DateRangePicker: true, Icon: true, TokenUsageTrend: true,
-        ModelDistributionChart: ModelDistributionChartStub, GroupDistributionChart: GroupDistributionChartStub,
-        EndpointDistributionChart: true, UserTokenRanking: true,
-      } },
+      global: {
+        stubs: {
+          AppLayout: AppLayoutStub,
+          UsageStatsCards: true,
+          UsageFilters: UsageFiltersStub,
+          UsageTable: true,
+          UsageExportProgress: true,
+          UsageCleanupDialog: true,
+          UserBalanceHistoryModal: true,
+          AuditLogModal: true,
+          Pagination: true,
+          Select: true,
+          DateRangePicker: true,
+          Icon: true,
+          TokenUsageTrend: true,
+          ModelDistributionChart: ModelDistributionChartStub,
+          GroupDistributionChart: GroupDistributionChartStub,
+          EndpointDistributionChart: true,
+          UserTokenRanking: true,
+        },
+      },
     })
     vi.advanceTimersByTime(120)
     await flushPromises()
@@ -439,7 +529,11 @@ describe('admin UsageView distribution metric toggles', () => {
 
     // 刷新:让第二次 getModelStats 处于 pending,断言旧数据 A 仍在(不被清空成 [])
     let resolveSecond: (v: any) => void = () => {}
-    getModelStats.mockReturnValueOnce(new Promise((res) => { resolveSecond = res }))
+    getModelStats.mockReturnValueOnce(
+      new Promise((res) => {
+        resolveSecond = res
+      }),
+    )
     ;(wrapper.vm as any).refreshData()
     await flushPromises()
     expect((wrapper.vm as any).requestedModelStats).toEqual([{ model: 'A', total_tokens: 10 }])
@@ -452,14 +546,26 @@ describe('admin UsageView distribution metric toggles', () => {
 
   it('renders filters and the usage table in separate sections', async () => {
     const wrapper = mount(UsageView, {
-      global: { stubs: {
-        AppLayout: AppLayoutStub, UsageStatsCards: true, UsageFilters: UsageFiltersStub,
-        UsageTable: UsageTableStub, UsageExportProgress: true, UsageCleanupDialog: true,
-        UserBalanceHistoryModal: true, Pagination: true, Select: true,
-        DateRangePicker: true, Icon: true, TokenUsageTrend: true,
-        ModelDistributionChart: true, GroupDistributionChart: true,
-        EndpointDistributionChart: true, UserTokenRanking: true,
-      } },
+      global: {
+        stubs: {
+          AppLayout: AppLayoutStub,
+          UsageStatsCards: true,
+          UsageFilters: UsageFiltersStub,
+          UsageTable: UsageTableStub,
+          UsageExportProgress: true,
+          UsageCleanupDialog: true,
+          UserBalanceHistoryModal: true,
+          Pagination: true,
+          Select: true,
+          DateRangePicker: true,
+          Icon: true,
+          TokenUsageTrend: true,
+          ModelDistributionChart: true,
+          GroupDistributionChart: true,
+          EndpointDistributionChart: true,
+          UserTokenRanking: true,
+        },
+      },
     })
     vi.advanceTimersByTime(120)
     await flushPromises()
@@ -501,11 +607,13 @@ describe('admin UsageView distribution metric toggles', () => {
     expect(getSnapshotV2).toHaveBeenCalledTimes(1)
     const now = new Date()
     const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-    expect(getSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({
-      start_date: formatLocalDate(yesterday),
-      end_date: formatLocalDate(now),
-      granularity: 'hour'
-    }))
+    expect(getSnapshotV2).toHaveBeenCalledWith(
+      expect.objectContaining({
+        start_date: formatLocalDate(yesterday),
+        end_date: formatLocalDate(now),
+        granularity: 'hour',
+      }),
+    )
 
     const modelChart = wrapper.find('[data-test="model-chart"]')
     const groupChart = wrapper.find('[data-test="group-chart"]')
@@ -538,8 +646,14 @@ describe('admin UsageView request ID column visibility', () => {
     vi.mocked(localStorage.setItem).mockReset()
     list.mockReset().mockResolvedValue({ items: [], total: 0, pages: 0 })
     getStats.mockReset().mockResolvedValue({
-      total_requests: 0, total_input_tokens: 0, total_output_tokens: 0,
-      total_cache_tokens: 0, total_tokens: 0, total_cost: 0, total_actual_cost: 0, average_duration_ms: 0,
+      total_requests: 0,
+      total_input_tokens: 0,
+      total_output_tokens: 0,
+      total_cache_tokens: 0,
+      total_tokens: 0,
+      total_cost: 0,
+      total_actual_cost: 0,
+      average_duration_ms: 0,
     })
     getSnapshotV2.mockReset().mockResolvedValue({ trend: [], models: [], groups: [] })
     getModelStats.mockReset().mockResolvedValue({ models: [] })
@@ -549,46 +663,62 @@ describe('admin UsageView request ID column visibility', () => {
     vi.useRealTimers()
   })
 
-  const mountColumnView = () => mount(UsageView, {
-    global: {
-      stubs: {
-        AppLayout: AppLayoutStub,
-        UsageStatsCards: true,
-        UsageFilters: UsageFiltersStub,
-        UsageTable: UsageTableStub,
-        UsageExportProgress: true,
-        UsageCleanupDialog: true,
-        UserBalanceHistoryModal: true,
-        AuditLogModal: true,
-        Pagination: true,
-        Select: true,
-        DateRangePicker: true,
-        Icon: true,
-        TokenUsageTrend: true,
-        ModelDistributionChart: true,
-        GroupDistributionChart: true,
-        EndpointDistributionChart: true,
-        UserTokenRanking: true,
+  const mountColumnView = () =>
+    mount(UsageView, {
+      global: {
+        stubs: {
+          AppLayout: AppLayoutStub,
+          UsageStatsCards: true,
+          UsageFilters: UsageFiltersStub,
+          UsageTable: UsageTableStub,
+          UsageExportProgress: true,
+          UsageCleanupDialog: true,
+          UserBalanceHistoryModal: true,
+          AuditLogModal: true,
+          Pagination: true,
+          Select: true,
+          DateRangePicker: true,
+          Icon: true,
+          TokenUsageTrend: true,
+          ModelDistributionChart: true,
+          GroupDistributionChart: true,
+          EndpointDistributionChart: true,
+          UserTokenRanking: true,
+        },
       },
-    },
-  })
+    })
 
   it('TPS 默认可见，旧偏好补入该列，隐藏后重新挂载仍隐藏', async () => {
     const saved = new Map([['usage-hidden-columns', JSON.stringify(['ip_address'])]])
-    vi.mocked(localStorage.getItem).mockImplementation(key => saved.get(key) ?? null)
-    vi.mocked(localStorage.setItem).mockImplementation((key, value) => { saved.set(key, value) })
+    vi.mocked(localStorage.getItem).mockImplementation((key) => saved.get(key) ?? null)
+    vi.mocked(localStorage.setItem).mockImplementation((key, value) => {
+      saved.set(key, value)
+    })
     const wrapper = mountColumnView()
     await flushPromises()
-    const columns = wrapper.findComponent(UsageTableStub).props('columns') as Array<{ key: string; sortable?: boolean }>
-    expect(columns.findIndex(column => column.key === 'tps')).toBe(columns.findIndex(column => column.key === 'latency') + 1)
-    expect(columns.find(column => column.key === 'tps')?.sortable).toBe(false)
+    const columns = wrapper.findComponent(UsageTableStub).props('columns') as Array<{
+      key: string
+      sortable?: boolean
+    }>
+    expect(columns.findIndex((column) => column.key === 'tps')).toBe(
+      columns.findIndex((column) => column.key === 'latency') + 1,
+    )
+    expect(columns.find((column) => column.key === 'tps')?.sortable).toBe(false)
     await wrapper.get('button[title="admin.users.columnSettings"]').trigger('click')
-    await wrapper.findAll('button').find(button => button.text() === 'TPS')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'TPS')!
+      .trigger('click')
     expect(JSON.parse(saved.get('usage-hidden-columns')!)).toContain('tps')
     wrapper.unmount()
     const restored = mountColumnView()
     await flushPromises()
-    expect(restored.findComponent(UsageTableStub).props('columns').map((column: { key: string }) => column.key)).not.toContain('tps')
+    expect(
+      restored
+        .findComponent(UsageTableStub)
+        .props('columns')
+        .map((column: { key: string }) => column.key),
+    ).not.toContain('tps')
     restored.unmount()
   })
 
@@ -602,7 +732,9 @@ describe('admin UsageView request ID column visibility', () => {
     )
 
     await wrapper.get('button[title="admin.users.columnSettings"]').trigger('click')
-    const requestIdToggle = wrapper.findAll('button').find((button) => button.text() === 'Request ID')
+    const requestIdToggle = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Request ID')
     expect(requestIdToggle).toBeDefined()
     await requestIdToggle!.trigger('click')
 
@@ -647,12 +779,16 @@ describe('admin UsageView request ID column visibility', () => {
     )
 
     await wrapper.get('button[title="admin.users.columnSettings"]').trigger('click')
-    const upstreamToggle = wrapper.findAll('button').find((button) => button.text() === 'Upstream ID')
+    const upstreamToggle = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Upstream ID')
     expect(upstreamToggle).toBeDefined()
     await upstreamToggle!.trigger('click')
 
     expect(usageTable.props('columns')).toEqual(
-      expect.arrayContaining([expect.objectContaining({ key: 'upstream_request_id', label: 'Upstream ID' })]),
+      expect.arrayContaining([
+        expect.objectContaining({ key: 'upstream_request_id', label: 'Upstream ID' }),
+      ]),
     )
   })
 
@@ -666,8 +802,12 @@ describe('admin UsageView request ID column visibility', () => {
     await wrapper.vm.$nextTick()
     const columns = wrapper.findComponent(UsageTableStub).props('columns') as Array<{ key: string }>
 
-    expect(columns).not.toEqual(expect.arrayContaining([expect.objectContaining({ key: 'ip_address' })]))
-    expect(columns).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'request_id' })]))
+    expect(columns).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: 'ip_address' })]),
+    )
+    expect(columns).toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: 'request_id' })]),
+    )
     expect(localStorage.setItem).toHaveBeenCalledWith(
       'usage-hidden-columns',
       expect.stringContaining('request_id'),
@@ -700,8 +840,14 @@ describe('admin UsageView handleUserClick', () => {
 
     list.mockResolvedValue({ items: [], total: 0, pages: 0 })
     getStats.mockResolvedValue({
-      total_requests: 0, total_input_tokens: 0, total_output_tokens: 0,
-      total_cache_tokens: 0, total_tokens: 0, total_cost: 0, total_actual_cost: 0, average_duration_ms: 0,
+      total_requests: 0,
+      total_input_tokens: 0,
+      total_output_tokens: 0,
+      total_cache_tokens: 0,
+      total_tokens: 0,
+      total_cost: 0,
+      total_actual_cost: 0,
+      average_duration_ms: 0,
     })
     getSnapshotV2.mockResolvedValue({ trend: [], models: [], groups: [] })
   })
@@ -758,8 +904,14 @@ describe('admin UsageView errors tab filter forwarding', () => {
 
     list.mockResolvedValue({ items: [], total: 0, pages: 0 })
     getStats.mockResolvedValue({
-      total_requests: 0, total_input_tokens: 0, total_output_tokens: 0,
-      total_cache_tokens: 0, total_tokens: 0, total_cost: 0, total_actual_cost: 0, average_duration_ms: 0,
+      total_requests: 0,
+      total_input_tokens: 0,
+      total_output_tokens: 0,
+      total_cache_tokens: 0,
+      total_tokens: 0,
+      total_cost: 0,
+      total_actual_cost: 0,
+      average_duration_ms: 0,
     })
     getSnapshotV2.mockResolvedValue({ trend: [], models: [], groups: [] })
     getModelStats.mockResolvedValue({ models: [] })
@@ -772,14 +924,29 @@ describe('admin UsageView errors tab filter forwarding', () => {
 
   it('forwards model/provider_id/group_id to listErrorLogs on the errors tab', async () => {
     const wrapper = mount(UsageView, {
-      global: { stubs: {
-        AppLayout: AppLayoutStub, UsageStatsCards: true, UsageFilters: UsageFiltersStub,
-        UsageTable: true, UsageExportProgress: true, UsageCleanupDialog: true,
-        UserBalanceHistoryModal: true, AuditLogModal: true, Pagination: true, Select: true,
-        DateRangePicker: true, Icon: true, TokenUsageTrend: true,
-        ModelDistributionChart: true, GroupDistributionChart: true, EndpointDistributionChart: true,
-        UserTokenRanking: true, OpsErrorLogTable: true, OpsErrorDetailModal: true,
-      } },
+      global: {
+        stubs: {
+          AppLayout: AppLayoutStub,
+          UsageStatsCards: true,
+          UsageFilters: UsageFiltersStub,
+          UsageTable: true,
+          UsageExportProgress: true,
+          UsageCleanupDialog: true,
+          UserBalanceHistoryModal: true,
+          AuditLogModal: true,
+          Pagination: true,
+          Select: true,
+          DateRangePicker: true,
+          Icon: true,
+          TokenUsageTrend: true,
+          ModelDistributionChart: true,
+          GroupDistributionChart: true,
+          EndpointDistributionChart: true,
+          UserTokenRanking: true,
+          OpsErrorLogTable: true,
+          OpsErrorDetailModal: true,
+        },
+      },
     })
     vi.advanceTimersByTime(120)
     await flushPromises()
@@ -796,12 +963,14 @@ describe('admin UsageView errors tab filter forwarding', () => {
     await tabs[1].trigger('click')
     await flushPromises()
 
-    expect(listErrorLogs).toHaveBeenCalledWith(expect.objectContaining({
-      view: 'all',
-      model: 'gpt-5.3-codex',
-      provider_id: 7,
-      group_id: 3,
-    }))
+    expect(listErrorLogs).toHaveBeenCalledWith(
+      expect.objectContaining({
+        view: 'all',
+        model: 'gpt-5.3-codex',
+        provider_id: 7,
+        group_id: 3,
+      }),
+    )
   })
 })
 
@@ -815,8 +984,14 @@ describe('admin UsageView ranking tab', () => {
 
     list.mockResolvedValue({ items: [], total: 0, pages: 0 })
     getStats.mockResolvedValue({
-      total_requests: 0, total_input_tokens: 0, total_output_tokens: 0,
-      total_cache_tokens: 0, total_tokens: 0, total_cost: 0, total_actual_cost: 0, average_duration_ms: 0,
+      total_requests: 0,
+      total_input_tokens: 0,
+      total_output_tokens: 0,
+      total_cache_tokens: 0,
+      total_tokens: 0,
+      total_cost: 0,
+      total_actual_cost: 0,
+      average_duration_ms: 0,
     })
     getSnapshotV2.mockResolvedValue({ trend: [], models: [], groups: [] })
     getModelStats.mockResolvedValue({ models: [] })
@@ -828,14 +1003,28 @@ describe('admin UsageView ranking tab', () => {
 
   it('mounts ranking lazily and drill-down sets user filter then jumps back to usage tab', async () => {
     const wrapper = mount(UsageView, {
-      global: { stubs: {
-        AppLayout: AppLayoutStub, UsageStatsCards: true, UsageFilters: UsageFiltersStub,
-        UsageTable: true, UsageExportProgress: true, UsageCleanupDialog: true,
-        UserBalanceHistoryModal: true, Pagination: true, Select: true,
-        DateRangePicker: true, Icon: true, TokenUsageTrend: true,
-        ModelDistributionChart: true, GroupDistributionChart: true, EndpointDistributionChart: true,
-        UserTokenRanking: UserTokenRankingStub, OpsErrorLogTable: true, OpsErrorDetailModal: true,
-      } },
+      global: {
+        stubs: {
+          AppLayout: AppLayoutStub,
+          UsageStatsCards: true,
+          UsageFilters: UsageFiltersStub,
+          UsageTable: true,
+          UsageExportProgress: true,
+          UsageCleanupDialog: true,
+          UserBalanceHistoryModal: true,
+          Pagination: true,
+          Select: true,
+          DateRangePicker: true,
+          Icon: true,
+          TokenUsageTrend: true,
+          ModelDistributionChart: true,
+          GroupDistributionChart: true,
+          EndpointDistributionChart: true,
+          UserTokenRanking: UserTokenRankingStub,
+          OpsErrorLogTable: true,
+          OpsErrorDetailModal: true,
+        },
+      },
     })
     vi.advanceTimersByTime(120)
     await flushPromises()

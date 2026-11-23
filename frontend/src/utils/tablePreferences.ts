@@ -31,8 +31,8 @@ const getSanitizedConfiguredOptions = (): number[] => {
     new Set(
       configured
         .map((value) => sanitizePageSize(value))
-        .filter((value): value is number => value !== null)
-    )
+        .filter((value): value is number => value !== null),
+    ),
   ).sort((a, b) => a - b)
 }
 

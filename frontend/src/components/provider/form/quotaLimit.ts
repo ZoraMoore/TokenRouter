@@ -32,7 +32,7 @@ export function bindQuotaLimits(refs: QuotaLimitRefs) {
   const limits = reactive(refs) as unknown as QuotaLimitValues
   // setLimit writes one quota field back into its owning dialog draft.
   function setLimit(key: keyof QuotaLimitValues, value: QuotaLimitValues[keyof QuotaLimitValues]) {
-    (limits as Record<keyof QuotaLimitValues, unknown>)[key] = value
+    ;(limits as Record<keyof QuotaLimitValues, unknown>)[key] = value
   }
   return { limits, setLimit }
 }

@@ -1,6 +1,11 @@
 <template>
   <div class="space-y-4">
-    <button type="button" :disabled="buttonDisabled" class="btn btn-secondary w-full" @click="startLogin">
+    <button
+      type="button"
+      :disabled="buttonDisabled"
+      class="btn btn-secondary w-full"
+      @click="startLogin"
+    >
       <span
         class="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-green-100 text-xs font-semibold text-green-700 dark:bg-green-900/30 dark:text-green-300"
       >
@@ -35,13 +40,16 @@ import { resolveWeChatOAuthStart, type OAuthLoginStart } from '@/api/auth'
 import { useAppStore } from '@/stores'
 import { resolveAffiliateCode, storeOAuthAffiliateCode } from '@/utils/oauthAffiliate'
 
-const props = withDefaults(defineProps<{
-  disabled?: boolean
-  affCode?: string
-  showDivider?: boolean
-}>(), {
-  showDivider: true,
-})
+const props = withDefaults(
+  defineProps<{
+    disabled?: boolean
+    affCode?: string
+    showDivider?: boolean
+  }>(),
+  {
+    showDivider: true,
+  },
+)
 const emit = defineEmits<{
   start: [request: OAuthLoginStart]
 }>()
@@ -89,11 +97,13 @@ function startLogin(): void {
     return
   }
   const redirectTo = (route.query.redirect as string) || '/dashboard'
-  storeOAuthAffiliateCode(resolveAffiliateCode(props.affCode, route.query.aff, route.query.aff_code))
+  storeOAuthAffiliateCode(
+    resolveAffiliateCode(props.affCode, route.query.aff, route.query.aff_code),
+  )
   const mode = resolvedStart.value.mode
   emit('start', {
     provider: 'wechat',
-    params: { mode, redirect: redirectTo }
+    params: { mode, redirect: redirectTo },
   })
 }
 </script>

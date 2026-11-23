@@ -47,7 +47,10 @@
                     class="h-2.5 w-2.5 shrink-0 rounded-full"
                     :style="{ backgroundColor: chartColors[index % chartColors.length] }"
                   ></span>
-                  <span class="truncate font-medium text-gray-900 dark:text-white" :title="displayLabel(item)">
+                  <span
+                    class="truncate font-medium text-gray-900 dark:text-white"
+                    :title="displayLabel(item)"
+                  >
                     {{ displayLabel(item) }}
                   </span>
                 </div>
@@ -102,9 +105,9 @@ const amountChartData = computed(() => ({
     {
       data: sortedItems.value.map((item) => item.amount),
       backgroundColor: chartColors.slice(0, sortedItems.value.length),
-      borderWidth: 0
-    }
-  ]
+      borderWidth: 0,
+    },
+  ],
 }))
 
 const countChartData = computed(() => ({
@@ -113,9 +116,9 @@ const countChartData = computed(() => ({
     {
       data: sortedItems.value.map((item) => item.count),
       backgroundColor: chartColors.slice(0, sortedItems.value.length),
-      borderWidth: 0
-    }
-  ]
+      borderWidth: 0,
+    },
+  ],
 }))
 
 const amountChartOptions = computed(() => makeChartOptions((value) => `$${formatMoney(value)}`))
@@ -127,7 +130,7 @@ function makeChartOptions(formatValue: (value: number) => string) {
     maintainAspectRatio: false,
     plugins: {
       legend: {
-        display: false
+        display: false,
       },
       tooltip: {
         enabled: false,
@@ -138,10 +141,10 @@ function makeChartOptions(formatValue: (value: number) => string) {
             const total = context.dataset.data.reduce((sum, item) => sum + Number(item || 0), 0)
             const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
             return `${context.label}: ${formatValue(value)} (${percentage}%)`
-          }
-        }
-      }
-    }
+          },
+        },
+      },
+    },
   }
 }
 

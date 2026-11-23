@@ -14,7 +14,12 @@
         class="flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-gray-200 bg-gray-50 text-gray-900 dark:border-dark-600 dark:bg-dark-950 dark:text-white"
       >
         <ProviderIcon v-if="hasProviderBrandIcon" :brand="provider.platform" size="22px" />
-        <PlatformIcon v-else :platform="provider.platform" size="lg" :class="platformIconClass(provider.platform)" />
+        <PlatformIcon
+          v-else
+          :platform="provider.platform"
+          size="lg"
+          :class="platformIconClass(provider.platform)"
+        />
       </span>
     </template>
 
@@ -28,7 +33,9 @@
       />
     </template>
 
-    <div class="flex min-h-0 flex-1 flex-col overflow-y-auto md:h-[38rem] md:flex-initial md:flex-row md:overflow-hidden">
+    <div
+      class="flex min-h-0 flex-1 flex-col overflow-y-auto md:h-[38rem] md:flex-initial md:flex-row md:overflow-hidden"
+    >
       <!-- 左侧：本次测试的参数，不写回提供商配置 -->
       <aside
         :aria-label="t('admin.providers.testDialog.settings')"
@@ -59,7 +66,9 @@
         </div>
 
         <div v-if="testScope === 'single'" class="space-y-1.5">
-          <label class="input-label" :for="modelFieldId">{{ t('admin.providers.testDialog.model') }}</label>
+          <label class="input-label" :for="modelFieldId">{{
+            t('admin.providers.testDialog.model')
+          }}</label>
           <Select
             :id="modelFieldId"
             data-testid="provider-test-model"
@@ -69,16 +78,24 @@
             value-key="id"
             label-key="id"
             creatable
-            :placeholder="loadingModels ? t('common.loading') : t('admin.providers.testDialog.modelPlaceholder')"
+            :placeholder="
+              loadingModels ? t('common.loading') : t('admin.providers.testDialog.modelPlaceholder')
+            "
           />
         </div>
 
-        <p v-if="!loadingModels && availableModels.length === 0" class="input-hint" data-testid="provider-test-models-empty">
+        <p
+          v-if="!loadingModels && availableModels.length === 0"
+          class="input-hint"
+          data-testid="provider-test-models-empty"
+        >
           {{ t('admin.providers.testDialog.modelsEmpty') }}
         </p>
 
         <div v-if="testType === 'text'" class="space-y-1.5">
-          <label class="input-label" :for="protocolFieldId">{{ t('admin.providers.testDialog.protocol') }}</label>
+          <label class="input-label" :for="protocolFieldId">{{
+            t('admin.providers.testDialog.protocol')
+          }}</label>
           <Select
             :id="protocolFieldId"
             v-model="testProtocol"
@@ -91,7 +108,9 @@
         </div>
 
         <div v-if="isOpenAIProvider && testType === 'text'" class="space-y-1.5">
-          <label class="input-label" :for="modeFieldId">{{ t('admin.providers.openai.testMode') }}</label>
+          <label class="input-label" :for="modeFieldId">{{
+            t('admin.providers.openai.testMode')
+          }}</label>
           <Select
             :id="modeFieldId"
             v-model="testMode"
@@ -101,7 +120,9 @@
         </div>
 
         <div v-if="testScope === 'batch'" class="space-y-1.5">
-          <label class="input-label" :for="concurrencyFieldId">{{ t('admin.providers.testDialog.batch.concurrency') }}</label>
+          <label class="input-label" :for="concurrencyFieldId">{{
+            t('admin.providers.testDialog.batch.concurrency')
+          }}</label>
           <Select
             :id="concurrencyFieldId"
             v-model="batch.concurrency"
@@ -111,7 +132,12 @@
           />
         </div>
 
-        <SystemOneTestForm v-if="isDecisionProvider" :key="`${provider?.id}-${show}`" :disabled="busy" @change="decisionPayload = $event" />
+        <SystemOneTestForm
+          v-if="isDecisionProvider"
+          :key="`${provider?.id}-${show}`"
+          :disabled="busy"
+          @change="decisionPayload = $event"
+        />
         <TextArea
           v-else-if="!isCompactTestMode"
           v-model="testPrompt"
@@ -128,7 +154,11 @@
         :aria-label="t('admin.providers.testDialog.results')"
         class="flex min-w-0 flex-col px-4 py-5 sm:px-6 md:min-h-0 md:flex-1"
       >
-        <ProviderTestResultView v-if="testScope === 'single'" :run="singleRun" :decision="isDecisionProvider" />
+        <ProviderTestResultView
+          v-if="testScope === 'single'"
+          :run="singleRun"
+          :decision="isDecisionProvider"
+        />
         <ProviderTestBatchPanel v-else :batch="batch" :decision="isDecisionProvider" />
       </section>
     </div>
@@ -148,7 +178,13 @@
         :disabled="!canTestSingle"
         @click="startTest"
       >
-        <Icon v-if="singleRunning" name="loader" size="sm" class="animate-spin" :animate-on-hover="false" />
+        <Icon
+          v-if="singleRunning"
+          name="loader"
+          size="sm"
+          class="animate-spin"
+          :animate-on-hover="false"
+        />
         <Icon v-else-if="singleRun.status === 'idle'" name="play" size="sm" />
         <Icon v-else name="refresh" size="sm" />
         {{ singleButtonLabel }}
@@ -162,7 +198,11 @@
           :disabled="batch.stopping"
           @click="batch.stop()"
         >
-          {{ batch.stopping ? t('admin.providers.testDialog.batch.stoppingShort') : t('admin.providers.testDialog.batch.stop') }}
+          {{
+            batch.stopping
+              ? t('admin.providers.testDialog.batch.stoppingShort')
+              : t('admin.providers.testDialog.batch.stop')
+          }}
         </button>
       </template>
 
@@ -214,13 +254,13 @@ import type { SystemOneTestPayload } from './systemOneTest'
 import {
   defaultProviderTestProtocol,
   providerTestProtocolPlan,
-  type ProviderTestProtocol
+  type ProviderTestProtocol,
 } from './providerTestProtocols'
 import {
   createProviderTestRun,
   executeProviderTest,
   resetProviderTestRun,
-  type ProviderTestRequestBody
+  type ProviderTestRequestBody,
 } from './providerTestRun'
 import { BATCH_CONCURRENCY_OPTIONS, useProviderBatchTest } from './useProviderBatchTest'
 
@@ -243,7 +283,7 @@ const concurrencyFieldId = 'provider-test-concurrency'
 const testScope = ref<'single' | 'batch'>('single')
 const scopeOptions = computed(() => [
   { value: 'single' as const, label: t('admin.providers.testDialog.scopeSingle') },
-  { value: 'batch' as const, label: t('admin.providers.testDialog.scopeBatch') }
+  { value: 'batch' as const, label: t('admin.providers.testDialog.scopeBatch') },
 ])
 
 const singleRun = createProviderTestRun()
@@ -260,22 +300,27 @@ const testPrompt = ref('')
 let lastDefaultPrompt = ''
 
 // Antigravity、Qoder 等未配置品牌图形的平台使用 PlatformIcon。
-const hasProviderBrandIcon = computed(() => Boolean(resolveProviderBrand(props.provider?.platform).iconKey))
+const hasProviderBrandIcon = computed(() =>
+  Boolean(resolveProviderBrand(props.provider?.platform).iconKey),
+)
 
 const isDecisionProvider = computed(() => props.provider?.platform === 'jev')
 const decisionPayload = ref<SystemOneTestPayload | null>(null)
 
 const isOpenAIProvider = computed(() => props.provider?.platform === 'openai')
-const isCNProvider = computed(() => ['kimi', 'zhipu', 'deepseek'].includes(props.provider?.platform ?? ''))
+const isCNProvider = computed(() =>
+  ['kimi', 'zhipu', 'deepseek'].includes(props.provider?.platform ?? ''),
+)
 
 // 协议选择用于构造本次测试请求。
 const protocolPlan = computed(() => providerTestProtocolPlan(props.provider))
 const testProtocol = ref<ProviderTestProtocol | 'native' | 'all'>('native')
 const protocolOptions = computed(() => {
-  const options: Array<{ value: typeof testProtocol.value; label: string }> = protocolPlan.value.options.map((item) => ({
-    value: item.value,
-    label: `${item.label} · ${item.path}`
-  }))
+  const options: Array<{ value: typeof testProtocol.value; label: string }> =
+    protocolPlan.value.options.map((item) => ({
+      value: item.value,
+      label: `${item.label} · ${item.path}`,
+    }))
   // 国产平台启用了多个协议时，保留按顺序全部验证的选项。
   if (isCNProvider.value && protocolPlan.value.selectable) {
     options.push({ value: 'all', label: t('admin.providers.testDialog.protocolAll') })
@@ -299,7 +344,7 @@ watch(testMode, (mode) => {
 const openAITestModeOptions = computed(() => [
   { value: 'default', label: t('admin.providers.openai.testModeDefault') },
   { value: 'compact', label: t('admin.providers.openai.testModeCompact') },
-  { value: 'legacy_compact', label: t('admin.providers.openai.testModeLegacyCompact') }
+  { value: 'legacy_compact', label: t('admin.providers.openai.testModeLegacyCompact') },
 ])
 const protocolHint = computed(() => {
   if (isCompactTestMode.value) return t('admin.providers.testDialog.protocolCompact')
@@ -308,7 +353,10 @@ const protocolHint = computed(() => {
   return ''
 })
 
-const concurrencyOptions = BATCH_CONCURRENCY_OPTIONS.map((value) => ({ value, label: String(value) }))
+const concurrencyOptions = BATCH_CONCURRENCY_OPTIONS.map((value) => ({
+  value,
+  label: String(value),
+}))
 
 // 实际发给后端的协议：固定端点、全部协议和图片测试都不携带该字段。
 const requestProtocol = computed<ProviderTestProtocol | undefined>(() => {
@@ -325,22 +373,35 @@ const imageTestAvailable = computed(() => {
 })
 
 const testTypeOptions = computed(() => [
-  { value: 'text' as const, label: t('admin.providers.testDialog.typeText'), icon: 'modalityText' as const },
-  { value: 'image' as const, label: t('admin.providers.testDialog.typeImage'), icon: 'modalityImage' as const }
+  {
+    value: 'text' as const,
+    label: t('admin.providers.testDialog.typeText'),
+    icon: 'modalityText' as const,
+  },
+  {
+    value: 'image' as const,
+    label: t('admin.providers.testDialog.typeImage'),
+    icon: 'modalityImage' as const,
+  },
 ])
 
 const promptInputLabel = computed(() =>
   testType.value === 'image'
     ? t('admin.providers.imagePromptLabel')
-    : t('admin.providers.textPromptLabel')
+    : t('admin.providers.textPromptLabel'),
 )
 const promptInputPlaceholder = computed(() =>
   testType.value === 'image'
     ? t('admin.providers.imagePromptPlaceholder')
-    : t('admin.providers.textPromptPlaceholder')
+    : t('admin.providers.textPromptPlaceholder'),
 )
 
-const canTestSingle = computed(() => !busy.value && !!selectedModelId.value && (!isDecisionProvider.value || !!decisionPayload.value))
+const canTestSingle = computed(
+  () =>
+    !busy.value &&
+    !!selectedModelId.value &&
+    (!isDecisionProvider.value || !!decisionPayload.value),
+)
 
 const singleButtonLabel = computed(() => {
   if (singleRunning.value) return t('admin.providers.testDialog.running')
@@ -349,7 +410,9 @@ const singleButtonLabel = computed(() => {
 })
 
 // 批量测试按模型列表的顺序执行已选模型。
-const selectedBatchModels = computed(() => batch.models.filter((model) => batch.selected.has(model)))
+const selectedBatchModels = computed(() =>
+  batch.models.filter((model) => batch.selected.has(model)),
+)
 
 // 打开弹窗时重置参数并加载可测试模型。
 watch(
@@ -368,14 +431,15 @@ watch(
       batch.reset([])
       await loadAvailableModels()
     }
-  }
+  },
 )
 
 // 提示词未被手动修改时，跟随测试类型切换默认值。
 function updateDefaultPrompt() {
-  const nextDefaultPrompt = testType.value === 'image'
-    ? t('admin.providers.imagePromptDefault')
-    : t('admin.providers.textPromptDefault')
+  const nextDefaultPrompt =
+    testType.value === 'image'
+      ? t('admin.providers.imagePromptDefault')
+      : t('admin.providers.textPromptDefault')
   if (!testPrompt.value.trim() || testPrompt.value === lastDefaultPrompt) {
     testPrompt.value = nextDefaultPrompt
     lastDefaultPrompt = nextDefaultPrompt
@@ -420,7 +484,7 @@ const buildRequestBody = (model: string): ProviderTestRequestBody => {
   const body: ProviderTestRequestBody = {
     model_id: model,
     prompt: isCompactTestMode.value ? '' : testPrompt.value.trim(),
-    test_type: testType.value
+    test_type: testType.value,
   }
   if (isOpenAIProvider.value) {
     body.mode = testMode.value
@@ -452,7 +516,7 @@ const startTest = async () => {
     body: buildRequestBody(selectedModelId.value),
     run: singleRun,
     signal: singleController.signal,
-    t
+    t,
   })
 }
 
@@ -463,7 +527,7 @@ const startBatch = (targets: string[], retry: boolean) => {
     retry,
     providerId: props.provider.id,
     providerName: props.provider.name,
-    buildBody: buildRequestBody
+    buildBody: buildRequestBody,
   })
 }
 onBeforeUnmount(abortAll)

@@ -5,7 +5,10 @@
         <span class="min-w-0 truncate text-sm font-medium text-gray-900 dark:text-white">
           {{ subscription.plan?.name || `Plan #${subscription.plan_id}` }}
         </span>
-        <span class="shrink-0 whitespace-nowrap text-xs" :class="getDaysRemainingClass(subscription.expires_at)">
+        <span
+          class="shrink-0 whitespace-nowrap text-xs"
+          :class="getDaysRemainingClass(subscription.expires_at)"
+        >
           {{ formatExpiration(subscription.expires_at) }}
         </span>
       </div>
@@ -21,10 +24,7 @@
       </div>
 
       <!-- 各周期共用三列网格：标签与金额按最宽内容取宽，进度条占剩余宽度并保持逐行对齐。 -->
-      <div
-        v-else
-        class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5"
-      >
+      <div v-else class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5">
         <template v-for="window in usageWindows(subscription)" :key="window.key">
           <span class="whitespace-nowrap text-xs text-gray-500">
             {{ window.label }}
@@ -58,8 +58,8 @@ const props = withDefaults(
     itemClass?: string
   }>(),
   {
-    itemClass: ''
-  }
+    itemClass: '',
+  },
 )
 
 const { t } = useI18n()
@@ -71,7 +71,7 @@ const {
   getProgressWidth,
   formatUsage,
   formatExpiration,
-  getDaysRemainingClass
+  getDaysRemainingClass,
 } = useSubscriptionUsage()
 
 const sortedSubscriptions = computed(() => sortByUsage(props.subscriptions))

@@ -33,11 +33,10 @@ const emptyFilters = (): UsageChartFilters => ({
 })
 
 // isTeamMissing 判断当前用户是否没有团队，这种情况只使用个人密钥。
-const isTeamMissing = (error: any): boolean => (
-  error?.reason === 'TEAM_NOT_FOUND'
-  || error?.reason === 'TEAM_MEMBERSHIP_REQUIRED'
-  || error?.response?.status === 404
-)
+const isTeamMissing = (error: any): boolean =>
+  error?.reason === 'TEAM_NOT_FOUND' ||
+  error?.reason === 'TEAM_MEMBERSHIP_REQUIRED' ||
+  error?.response?.status === 404
 
 // useUsageChartFilters 管理用量图的筛选条件和候选项，候选项来源与使用记录页一致。
 export function useUsageChartFilters() {
@@ -47,7 +46,9 @@ export function useUsageChartFilters() {
   const groups = ref<NamedOption[]>([])
   const modelNames = ref<string[]>([])
 
-  const activeCount = computed(() => Object.values(filters.value).filter((value) => value !== null).length)
+  const activeCount = computed(
+    () => Object.values(filters.value).filter((value) => value !== null).length,
+  )
 
   // queryParams 只带上已选的条件；请求类型同时换算出旧版 stream 参数，与使用记录页一致。
   const queryParams = computed<Partial<TrendParams>>(() => {
@@ -63,7 +64,8 @@ export function useUsageChartFilters() {
     }
     if (current.billing_type !== null) params.billing_type = current.billing_type
     if (current.billing_mode) params.billing_mode = current.billing_mode
-    if (current.native_compaction_v2 !== null) params.native_compaction_v2 = current.native_compaction_v2
+    if (current.native_compaction_v2 !== null)
+      params.native_compaction_v2 = current.native_compaction_v2
     return params
   })
 
@@ -120,13 +122,16 @@ export function useUsageChartFilters() {
       }
 
       const keyMap = new Map<number, NamedOption>()
-      for (const key of [...personalKeys.items, ...teamKeys]) keyMap.set(key.id, { id: key.id, name: key.name })
+      for (const key of [...personalKeys.items, ...teamKeys])
+        keyMap.set(key.id, { id: key.id, name: key.name })
       apiKeys.value = [...keyMap.values()]
 
       const groupMap = new Map<number, NamedOption>()
-      for (const group of availableGroups) groupMap.set(group.id, { id: group.id, name: group.name })
+      for (const group of availableGroups)
+        groupMap.set(group.id, { id: group.id, name: group.name })
       for (const key of teamKeys) {
-        if (key.group_id && key.group_name) groupMap.set(key.group_id, { id: key.group_id, name: key.group_name })
+        if (key.group_id && key.group_name)
+          groupMap.set(key.group_id, { id: key.group_id, name: key.group_name })
       }
       groups.value = [...groupMap.values()]
     } catch (error) {

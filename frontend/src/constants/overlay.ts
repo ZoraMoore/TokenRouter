@@ -26,7 +26,7 @@ export const Z_INDEX = {
   TELEPORT_TOOLTIP: 9999,
   HELP_TOOLTIP: 99999,
   TOUR: 100000000,
-  TELEPORT_DROPDOWN: 100000020
+  TELEPORT_DROPDOWN: 100000020,
 } as const
 
 /** Select 下拉面板的 JS 侧最大高度(px),与 Select.vue 样式中的 max-h-80(320px)同源。 */

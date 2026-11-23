@@ -16,22 +16,25 @@ const mocks = vi.hoisted(() => ({
     showError: vi.fn(),
     showWarning: vi.fn(),
     showSuccess: vi.fn(),
-    cachedPublicSettings: { balance_unit_symbol: '积分 ' }
-  }
+    cachedPublicSettings: { balance_unit_symbol: '积分 ' },
+  },
 }))
 
 vi.mock('@/api', () => ({ redeemAPI: mocks }))
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ user: { balance: 10, concurrency: 2 }, refreshUser: mocks.refreshUser })
+  useAuthStore: () => ({ user: { balance: 10, concurrency: 2 }, refreshUser: mocks.refreshUser }),
 }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => mocks.app }))
 vi.mock('@/stores', () => ({ useAppStore: () => mocks.app }))
 vi.mock('@/stores/subscriptions', () => ({
-  useSubscriptionStore: () => ({ activeSubscriptions: [], fetchActiveSubscriptions: mocks.fetchActiveSubscriptions })
+  useSubscriptionStore: () => ({
+    activeSubscriptions: [],
+    fetchActiveSubscriptions: mocks.fetchActiveSubscriptions,
+  }),
 }))
 vi.mock('@/i18n', () => ({ getLocale: () => 'zh-CN' }))
 vi.mock('@/components/layout/AppLayout.vue', () => ({
-  default: { template: '<main><slot /></main>' }
+  default: { template: '<main><slot /></main>' },
 }))
 
 let wrapper: VueWrapper | undefined
@@ -39,14 +42,17 @@ let wrapper: VueWrapper | undefined
 // 项目使用不含编译器的 i18n 运行时，测试以消息函数读取真实词条和插值。
 function testMessages(messages: { redeem: Record<string, string> }) {
   return {
-    redeem: Object.fromEntries(Object.entries(messages.redeem).map(([key, value]) => [
-      key,
-      (context: MessageContext) => value.replace(/\{(\w+)\}/g, (_match, name) => String(context.named(name)))
-    ])),
+    redeem: Object.fromEntries(
+      Object.entries(messages.redeem).map(([key, value]) => [
+        key,
+        (context: MessageContext) =>
+          value.replace(/\{(\w+)\}/g, (_match, name) => String(context.named(name))),
+      ]),
+    ),
     subscriptionProgress: {
       title: () => '我的订阅',
-      noSubscriptions: () => '暂无订阅'
-    }
+      noSubscriptions: () => '暂无订阅',
+    },
   }
 }
 
@@ -54,7 +60,14 @@ async function mountView(locale = 'zh') {
   wrapper = mount(RedeemView, {
     attachTo: document.body,
     global: {
-      plugins: [createPinia(), createI18n({ legacy: false, locale, messages: { zh: testMessages(zh), en: testMessages(en) } })],
+      plugins: [
+        createPinia(),
+        createI18n({
+          legacy: false,
+          locale,
+          messages: { zh: testMessages(zh), en: testMessages(en) },
+        }),
+      ],
       stubs: {
         transition: true,
         AppLayout: { template: '<main><slot /></main>' },
@@ -62,9 +75,9 @@ async function mountView(locale = 'zh') {
         BalanceIcon: true,
         Pagination: true,
         SubscriptionUsageList: true,
-        RouterLink: true
-      }
-    }
+        RouterLink: true,
+      },
+    },
   })
   await flushPromises()
   return wrapper
@@ -96,7 +109,7 @@ describe('兑换成功反馈', () => {
   it.each([
     ['balance', 12.5, '余额已到账 +积分12.50'],
     ['concurrency', 3, '并发数 +3'],
-    ['subscription', 0, '订阅已领取']
+    ['subscription', 0, '订阅已领取'],
   ])('展示 %s 权益，清空输入并刷新数据，不重复弹成功 Toast', async (type, value, detail) => {
     mocks.redeem.mockResolvedValue({ type, value })
     await mountView()
@@ -111,7 +124,9 @@ describe('兑换成功反馈', () => {
     expect((wrapper!.get('input').element as HTMLInputElement).disabled).toBe(false)
     expect(mocks.refreshUser).toHaveBeenCalledOnce()
     expect(mocks.getHistory).toHaveBeenLastCalledWith(1, 10)
-    expect(mocks.fetchActiveSubscriptions.mock.calls).toEqual(type === 'subscription' ? [[], [true]] : [[]])
+    expect(mocks.fetchActiveSubscriptions.mock.calls).toEqual(
+      type === 'subscription' ? [[], [true]] : [[]],
+    )
     expect(mocks.app.showSuccess).not.toHaveBeenCalled()
     expect(mocks.app.showError).not.toHaveBeenCalled()
     expect(mocks.app.showWarning).not.toHaveBeenCalled()
@@ -125,7 +140,12 @@ describe('兑换成功反馈', () => {
 
   it('接口确认后立即庆祝，不等待用户资料刷新', async () => {
     let finishRefresh!: () => void
-    mocks.refreshUser.mockImplementation(() => new Promise<void>((resolve) => { finishRefresh = resolve }))
+    mocks.refreshUser.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRefresh = resolve
+        }),
+    )
     await mountView()
     await submit()
     expect(wrapper!.find('[data-testid="redeem-celebration"]').exists()).toBe(true)
@@ -135,21 +155,29 @@ describe('兑换成功反馈', () => {
     expect((wrapper!.get('input').element as HTMLInputElement).disabled).toBe(false)
   })
 
-  it.each(['user', 'history', 'subscription'])('%s 刷新失败仍保留兑换成功，只提示刷新异常', async (target) => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    await mountView()
-    mocks.redeem.mockResolvedValue({ type: 'subscription', value: 0 })
-    const action = target === 'user' ? mocks.refreshUser : target === 'history' ? mocks.getHistory : mocks.fetchActiveSubscriptions
-    action.mockRejectedValueOnce(new Error('offline'))
-    await submit()
-    expect(wrapper!.get('[role="status"]').text()).toContain('订阅已领取')
-    expect(mocks.app.showWarning).toHaveBeenCalledOnce()
-    expect(mocks.app.showWarning).toHaveBeenCalledWith(zh.redeem.dataRefreshFailed)
-    expect(mocks.app.showError).not.toHaveBeenCalled()
-    expect(mocks.refreshUser).toHaveBeenCalledOnce()
-    expect(mocks.getHistory).toHaveBeenCalledTimes(2)
-    expect(mocks.fetchActiveSubscriptions).toHaveBeenLastCalledWith(true)
-  })
+  it.each(['user', 'history', 'subscription'])(
+    '%s 刷新失败仍保留兑换成功，只提示刷新异常',
+    async (target) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      await mountView()
+      mocks.redeem.mockResolvedValue({ type: 'subscription', value: 0 })
+      const action =
+        target === 'user'
+          ? mocks.refreshUser
+          : target === 'history'
+            ? mocks.getHistory
+            : mocks.fetchActiveSubscriptions
+      action.mockRejectedValueOnce(new Error('offline'))
+      await submit()
+      expect(wrapper!.get('[role="status"]').text()).toContain('订阅已领取')
+      expect(mocks.app.showWarning).toHaveBeenCalledOnce()
+      expect(mocks.app.showWarning).toHaveBeenCalledWith(zh.redeem.dataRefreshFailed)
+      expect(mocks.app.showError).not.toHaveBeenCalled()
+      expect(mocks.refreshUser).toHaveBeenCalledOnce()
+      expect(mocks.getHistory).toHaveBeenCalledTimes(2)
+      expect(mocks.fetchActiveSubscriptions).toHaveBeenLastCalledWith(true)
+    },
+  )
 
   it('兑换失败保留输入并提示错误，不庆祝或刷新数据', async () => {
     await mountView()
@@ -164,7 +192,12 @@ describe('兑换成功反馈', () => {
 
   it('请求进行中重复提交只发起一次兑换', async () => {
     let finishRedeem!: (value: unknown) => void
-    mocks.redeem.mockImplementation(() => new Promise((resolve) => { finishRedeem = resolve }))
+    mocks.redeem.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishRedeem = resolve
+        }),
+    )
     await mountView()
     await submit()
     await wrapper!.get('form').trigger('submit')
@@ -197,7 +230,12 @@ describe('兑换成功反馈', () => {
 
   it('离开页面后到达的兑换响应不会触发反馈或额外刷新', async () => {
     let finishRedeem!: (value: unknown) => void
-    mocks.redeem.mockImplementation(() => new Promise((resolve) => { finishRedeem = resolve }))
+    mocks.redeem.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishRedeem = resolve
+        }),
+    )
     await mountView()
     await submit()
     wrapper!.unmount()
@@ -209,26 +247,34 @@ describe('兑换成功反馈', () => {
     expect(mocks.app.showWarning).not.toHaveBeenCalled()
   })
 
-  it.each([false, true])('提交后恢复输入焦点，但不抢走用户移开的焦点（移开：%s）', async (moveFocus) => {
-    let finishRefresh!: () => void
-    mocks.refreshUser.mockImplementation(() => new Promise<void>((resolve) => { finishRefresh = resolve }))
-    await mountView()
-    const input = wrapper!.get('input').element as HTMLInputElement
-    const otherControl = document.createElement('button')
-    document.body.append(otherControl)
-    try {
-      input.focus()
-      await submit()
-      // jsdom 不会因 disabled 自动失焦，显式模拟浏览器的行为。
-      input.blur()
-      if (moveFocus) otherControl.focus()
-      finishRefresh()
-      await flushPromises()
-      expect(document.activeElement).toBe(moveFocus ? otherControl : input)
-    } finally {
-      otherControl.remove()
-    }
-  })
+  it.each([false, true])(
+    '提交后恢复输入焦点，但不抢走用户移开的焦点（移开：%s）',
+    async (moveFocus) => {
+      let finishRefresh!: () => void
+      mocks.refreshUser.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            finishRefresh = resolve
+          }),
+      )
+      await mountView()
+      const input = wrapper!.get('input').element as HTMLInputElement
+      const otherControl = document.createElement('button')
+      document.body.append(otherControl)
+      try {
+        input.focus()
+        await submit()
+        // jsdom 不会因 disabled 自动失焦，显式模拟浏览器的行为。
+        input.blur()
+        if (moveFocus) otherControl.focus()
+        finishRefresh()
+        await flushPromises()
+        expect(document.activeElement).toBe(moveFocus ? otherControl : input)
+      } finally {
+        otherControl.remove()
+      }
+    },
+  )
 })
 
 // 付款资格错误保留兑换码，付款后可以再次提交。
@@ -238,7 +284,7 @@ describe('付款领取条件', () => {
     await mountView(locale)
     await submit()
     expect(mocks.app.showError).toHaveBeenCalledWith(
-      locale === 'zh' ? zh.redeem.paymentRequired : en.redeem.paymentRequired
+      locale === 'zh' ? zh.redeem.paymentRequired : en.redeem.paymentRequired,
     )
     expect((wrapper!.get('input').element as HTMLInputElement).value).toBe('GIFT-CODE')
     expect(wrapper!.find('[data-testid="redeem-celebration"]').exists()).toBe(false)

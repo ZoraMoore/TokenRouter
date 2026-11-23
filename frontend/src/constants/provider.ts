@@ -1,7 +1,8 @@
 /** 额度通知阈值类型，必须与后端 balance_notify_service.go 中的 thresholdType* 常量一致。 */
 export const QUOTA_THRESHOLD_TYPE_FIXED = 'fixed' as const
 export const QUOTA_THRESHOLD_TYPE_PERCENTAGE = 'percentage' as const
-export type QuotaThresholdType = typeof QUOTA_THRESHOLD_TYPE_FIXED | typeof QUOTA_THRESHOLD_TYPE_PERCENTAGE
+export type QuotaThresholdType =
+  typeof QUOTA_THRESHOLD_TYPE_FIXED | typeof QUOTA_THRESHOLD_TYPE_PERCENTAGE
 
 /** 额度重置模式值。 */
 export const QUOTA_RESET_MODE_ROLLING = 'rolling' as const
@@ -16,8 +17,8 @@ export const VERTEX_LOCATION_OPTIONS = [
       { value: 'us-central1', label: 'us-central1 (Iowa)' },
       { value: 'global', label: 'global' },
       { value: 'us', label: 'us' },
-      { value: 'eu', label: 'eu' }
-    ]
+      { value: 'eu', label: 'eu' },
+    ],
   },
   {
     label: 'United States',
@@ -27,8 +28,8 @@ export const VERTEX_LOCATION_OPTIONS = [
       { value: 'us-east5', label: 'us-east5 (Columbus)' },
       { value: 'us-south1', label: 'us-south1 (Dallas)' },
       { value: 'us-west1', label: 'us-west1 (Oregon)' },
-      { value: 'us-west4', label: 'us-west4 (Las Vegas)' }
-    ]
+      { value: 'us-west4', label: 'us-west4 (Las Vegas)' },
+    ],
   },
   {
     label: 'Europe',
@@ -39,8 +40,8 @@ export const VERTEX_LOCATION_OPTIONS = [
       { value: 'europe-west4', label: 'europe-west4 (Netherlands)' },
       { value: 'europe-west6', label: 'europe-west6 (Zurich)' },
       { value: 'europe-west8', label: 'europe-west8 (Milan)' },
-      { value: 'europe-west9', label: 'europe-west9 (Paris)' }
-    ]
+      { value: 'europe-west9', label: 'europe-west9 (Paris)' },
+    ],
   },
   {
     label: 'Asia Pacific',
@@ -51,9 +52,9 @@ export const VERTEX_LOCATION_OPTIONS = [
       { value: 'asia-northeast3', label: 'asia-northeast3 (Seoul)' },
       { value: 'asia-south1', label: 'asia-south1 (Mumbai)' },
       { value: 'asia-southeast1', label: 'asia-southeast1 (Singapore)' },
-      { value: 'australia-southeast1', label: 'australia-southeast1 (Sydney)' }
-    ]
-  }
+      { value: 'australia-southeast1', label: 'australia-southeast1 (Sydney)' },
+    ],
+  },
 ] as const
 
 /** AWS Bedrock 可选区域。 */
@@ -66,8 +67,8 @@ export const BEDROCK_REGION_OPTIONS = [
       { value: 'us-west-1', label: 'us-west-1 (N. California)' },
       { value: 'us-west-2', label: 'us-west-2 (Oregon)' },
       { value: 'us-gov-east-1', label: 'us-gov-east-1 (GovCloud US-East)' },
-      { value: 'us-gov-west-1', label: 'us-gov-west-1 (GovCloud US-West)' }
-    ]
+      { value: 'us-gov-west-1', label: 'us-gov-west-1 (GovCloud US-West)' },
+    ],
   },
   {
     label: 'Europe',
@@ -79,8 +80,8 @@ export const BEDROCK_REGION_OPTIONS = [
       { value: 'eu-central-2', label: 'eu-central-2 (Zurich)' },
       { value: 'eu-south-1', label: 'eu-south-1 (Milan)' },
       { value: 'eu-south-2', label: 'eu-south-2 (Spain)' },
-      { value: 'eu-north-1', label: 'eu-north-1 (Stockholm)' }
-    ]
+      { value: 'eu-north-1', label: 'eu-north-1 (Stockholm)' },
+    ],
   },
   {
     label: 'Asia Pacific',
@@ -91,21 +92,17 @@ export const BEDROCK_REGION_OPTIONS = [
       { value: 'ap-south-1', label: 'ap-south-1 (Mumbai)' },
       { value: 'ap-south-2', label: 'ap-south-2 (Hyderabad)' },
       { value: 'ap-southeast-1', label: 'ap-southeast-1 (Singapore)' },
-      { value: 'ap-southeast-2', label: 'ap-southeast-2 (Sydney)' }
-    ]
+      { value: 'ap-southeast-2', label: 'ap-southeast-2 (Sydney)' },
+    ],
   },
   {
     label: 'Canada',
-    options: [
-      { value: 'ca-central-1', label: 'ca-central-1 (Canada)' }
-    ]
+    options: [{ value: 'ca-central-1', label: 'ca-central-1 (Canada)' }],
   },
   {
     label: 'South America',
-    options: [
-      { value: 'sa-east-1', label: 'sa-east-1 (Sao Paulo)' }
-    ]
-  }
+    options: [{ value: 'sa-east-1', label: 'sa-east-1 (Sao Paulo)' }],
+  },
 ] as const
 
 export type ProviderSelectGroup = {
@@ -123,8 +120,8 @@ export const groupedProviderSelectOptions = (groups: readonly ProviderSelectGrou
       value: `__group__${group.label}`,
       label: group.label,
       disabled: true,
-      kind: 'group'
+      kind: 'group',
     },
-    ...group.options
+    ...group.options,
   ])
 }

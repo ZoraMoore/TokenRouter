@@ -15,11 +15,11 @@ interface CapturedInitOptions {
 const i18nStub = {
   install(app: { config: { globalProperties: Record<string, unknown> } }) {
     app.config.globalProperties.$t = (key: string) => key
-  }
+  },
 }
 
 vi.mock('vue-i18n', () => ({
-  useI18n: () => ({ locale: { value: 'zh-CN' }, t: (key: string) => key })
+  useI18n: () => ({ locale: { value: 'zh-CN' }, t: (key: string) => key }),
 }))
 
 describe('AliyunCaptchaWidget', () => {
@@ -44,7 +44,7 @@ describe('AliyunCaptchaWidget', () => {
     return mount(AliyunCaptchaWidget, {
       props: { sceneId: 'scene-1', prefix: 'prefix-1', region: 'cn' as const },
       attachTo: document.body,
-      global: { plugins: [i18nStub] }
+      global: { plugins: [i18nStub] },
     })
   }
 

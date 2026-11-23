@@ -388,9 +388,12 @@ export async function getConfig(): Promise<ContentModerationConfig> {
 }
 
 export async function updateConfig(
-  payload: UpdateContentModerationConfig
+  payload: UpdateContentModerationConfig,
 ): Promise<ContentModerationConfig> {
-  const { data } = await apiClient.put<ContentModerationConfig>('/admin/risk-control/config', payload)
+  const { data } = await apiClient.put<ContentModerationConfig>(
+    '/admin/risk-control/config',
+    payload,
+  )
   return data
 }
 
@@ -400,14 +403,17 @@ export async function getStatus(): Promise<ContentModerationRuntimeStatus> {
 }
 
 export async function testAPIKeys(
-  payload: TestContentModerationAPIKeysPayload = {}
+  payload: TestContentModerationAPIKeysPayload = {},
 ): Promise<TestContentModerationAPIKeysResponse> {
-  const { data } = await apiClient.post<TestContentModerationAPIKeysResponse>('/admin/risk-control/api-keys/test', payload)
+  const { data } = await apiClient.post<TestContentModerationAPIKeysResponse>(
+    '/admin/risk-control/api-keys/test',
+    payload,
+  )
   return data
 }
 
 export async function listLogs(
-  params: ListContentModerationLogsParams = {}
+  params: ListContentModerationLogsParams = {},
 ): Promise<ContentModerationLogsResponse> {
   const { data } = await apiClient.get<ContentModerationLogsResponse>('/admin/risk-control/logs', {
     params,
@@ -421,16 +427,21 @@ export async function getLog(id: number): Promise<ContentModerationLog> {
 }
 
 export async function listCyberWarnings(
-  params: ListCyberWarningsParams = {}
+  params: ListCyberWarningsParams = {},
 ): Promise<CyberWarningsResponse> {
-  const { data } = await apiClient.get<CyberWarningsResponse>('/admin/risk-control/cyber-warnings', {
-    params,
-  })
+  const { data } = await apiClient.get<CyberWarningsResponse>(
+    '/admin/risk-control/cyber-warnings',
+    {
+      params,
+    },
+  )
   return data
 }
 
 export async function getCyberWarning(id: number): Promise<ContentModerationCyberWarning> {
-  const { data } = await apiClient.get<ContentModerationCyberWarning>(`/admin/risk-control/cyber-warnings/${id}`)
+  const { data } = await apiClient.get<ContentModerationCyberWarning>(
+    `/admin/risk-control/cyber-warnings/${id}`,
+  )
   return data
 }
 
@@ -441,9 +452,7 @@ export async function getMediaContent(id: number): Promise<Blob> {
   return data
 }
 
-export async function getCyberSummary(
-  params: ListCyberWarningsParams = {}
-): Promise<CyberSummary> {
+export async function getCyberSummary(params: ListCyberWarningsParams = {}): Promise<CyberSummary> {
   const { data } = await apiClient.get<CyberSummary>('/admin/risk-control/cyber-summary', {
     params,
   })
@@ -452,7 +461,7 @@ export async function getCyberSummary(
 
 export async function unbanUser(userID: number): Promise<ContentModerationUnbanUserResponse> {
   const { data } = await apiClient.post<ContentModerationUnbanUserResponse>(
-    `/admin/risk-control/users/${userID}/unban`
+    `/admin/risk-control/users/${userID}/unban`,
   )
   return data
 }
@@ -465,7 +474,9 @@ export async function deleteFlaggedHash(inputHash: string): Promise<DeleteFlagge
 }
 
 export async function clearFlaggedHashes(): Promise<ClearFlaggedHashesResponse> {
-  const { data } = await apiClient.delete<ClearFlaggedHashesResponse>('/admin/risk-control/hashes/all')
+  const { data } = await apiClient.delete<ClearFlaggedHashesResponse>(
+    '/admin/risk-control/hashes/all',
+  )
   return data
 }
 

@@ -11,12 +11,25 @@
                 class="min-w-0 flex-1 sm:w-56 sm:flex-none lg:w-48 xl:w-64"
                 @search="onFilterChange"
               />
-              <FilterDropdown :active-count="activeFilterCount" :columns="2" keep-mounted @reset="resetKeyFilters">
+              <FilterDropdown
+                :active-count="activeFilterCount"
+                :columns="2"
+                keep-mounted
+                @reset="resetKeyFilters"
+              >
                 <FilterField :label="t('keys.group')">
-                  <Select :model-value="filterGroupId" :options="groupFilterOptions" @update:model-value="onGroupFilterChange" />
+                  <Select
+                    :model-value="filterGroupId"
+                    :options="groupFilterOptions"
+                    @update:model-value="onGroupFilterChange"
+                  />
                 </FilterField>
                 <FilterField :label="t('common.status')">
-                  <Select :model-value="filterStatus" :options="statusFilterOptions" @update:model-value="onStatusFilterChange" />
+                  <Select
+                    :model-value="filterStatus"
+                    :options="statusFilterOptions"
+                    @update:model-value="onStatusFilterChange"
+                  />
                 </FilterField>
               </FilterDropdown>
             </div>
@@ -39,7 +52,8 @@
                 </button>
                 <MotionTransition name="dropdown-fade">
                   <div
-                    v-if="showColumnDropdown" :inert="!(showColumnDropdown) || undefined"
+                    v-if="showColumnDropdown"
+                    :inert="!showColumnDropdown || undefined"
                     class="dropdown right-0 top-full z-50 mt-2 max-h-menu w-52 overflow-y-auto p-2"
                   >
                     <button
@@ -70,7 +84,9 @@
           </div>
           <!-- 端点条和上方工具栏是一组，-mb-2 把它到表格的间距从布局默认的 16px 收到 8px，上下间距一致。 -->
           <EndpointPopover
-            v-if="publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0"
+            v-if="
+              publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0
+            "
             class="-mb-2"
             :api-base-url="publicSettings?.api_base_url || ''"
             :custom-endpoints="publicSettings?.custom_endpoints || []"
@@ -134,14 +150,24 @@
               <span
                 v-if="(row.current_concurrency ?? 0) > 0"
                 data-test="key-concurrency"
-                :class="['ml-1 inline-flex items-center gap-1 text-xs tabular-nums', concurrencyTone(row).text]"
+                :class="[
+                  'ml-1 inline-flex items-center gap-1 text-xs tabular-nums',
+                  concurrencyTone(row).text,
+                ]"
                 :title="concurrencyTitle(row)"
                 :aria-label="concurrencyTitle(row)"
               >
-                <span :class="['h-1.5 w-1.5 rounded-full', concurrencyTone(row).dot]" aria-hidden="true" />
+                <span
+                  :class="['h-1.5 w-1.5 rounded-full', concurrencyTone(row).dot]"
+                  aria-hidden="true"
+                />
                 <span>
                   <span>{{ row.current_concurrency }}</span>
-                  <span v-if="(row.concurrency_limit ?? 0) > 0" class="text-gray-400 dark:text-dark-500">/{{ row.concurrency_limit }}</span>
+                  <span
+                    v-if="(row.concurrency_limit ?? 0) > 0"
+                    class="text-gray-400 dark:text-dark-500"
+                    >/{{ row.concurrency_limit }}</span
+                  >
                 </span>
               </span>
             </div>
@@ -162,12 +188,14 @@
                 :key="`${row.id}-${binding.group_id}`"
                 :class="[
                   'inline-flex min-w-0 items-center gap-1.5 rounded-compact px-2 py-0.5 text-xs leading-5',
-                  compositeGroupChipClass(binding.group?.display_brand)
+                  compositeGroupChipClass(binding.group?.display_brand),
                 ]"
               >
                 <span class="max-w-24 truncate font-mono font-medium">{{ binding.prefix }}</span>
                 <span class="opacity-40">/</span>
-                <span class="max-w-28 truncate opacity-75">{{ (binding.group?.display_name || binding.group?.name) || `#${binding.group_id}` }}</span>
+                <span class="max-w-28 truncate opacity-75">{{
+                  binding.group?.display_name || binding.group?.name || `#${binding.group_id}`
+                }}</span>
               </span>
               <span
                 v-if="hiddenCompositeGroupCount(row) > 0"
@@ -185,7 +213,7 @@
               >
                 <GroupBadge
                   v-if="row.group"
-                  :name="(row.group.display_name || row.group.name)"
+                  :name="row.group.display_name || row.group.name"
                   :display-brand="row.group.display_brand"
                   :rate-multiplier="row.group.rate_multiplier"
                   :user-rate-multiplier="displayUserGroupRates[row.group.id]"
@@ -206,7 +234,14 @@
           <template #cell-usage="{ row }">
             <!-- 窄屏卡片的用量靠右排列，桌面表格保持左对齐。 -->
             <div class="text-sm">
-              <div v-if="usageLoading && !usageStats[row.id]" class="flex h-10 flex-col items-end justify-center gap-2 lg:items-start" role="status" :aria-label="t('common.loading')" aria-busy="true" data-loading-skeleton>
+              <div
+                v-if="usageLoading && !usageStats[row.id]"
+                class="flex h-10 flex-col items-end justify-center gap-2 lg:items-start"
+                role="status"
+                :aria-label="t('common.loading')"
+                aria-busy="true"
+                data-loading-skeleton
+              >
                 <Skeleton :width="96" :height="12" />
                 <Skeleton :width="112" :height="12" />
               </div>
@@ -214,14 +249,22 @@
                 <div class="flex items-center justify-end gap-1.5 lg:justify-start">
                   <span class="text-gray-500 dark:text-gray-400">{{ t('keys.today') }}:</span>
                   <span class="font-medium text-gray-900 dark:text-white">
-                    {{ formatBalanceAmount(usageStats[row.id]?.today_actual_cost ?? 0, { fractionDigits: 4 }) }}
+                    {{
+                      formatBalanceAmount(usageStats[row.id]?.today_actual_cost ?? 0, {
+                        fractionDigits: 4,
+                      })
+                    }}
                   </span>
                 </div>
                 <!-- 批量接口的 total_actual_cost 统计近 30 天，使用对应文案标明范围。 -->
                 <div class="flex items-center justify-end gap-1.5 lg:justify-start">
                   <span class="text-gray-500 dark:text-gray-400">{{ t('keys.total') }}:</span>
                   <span class="font-medium text-gray-900 dark:text-white">
-                    {{ formatBalanceAmount(usageStats[row.id]?.total_actual_cost ?? 0, { fractionDigits: 4 }) }}
+                    {{
+                      formatBalanceAmount(usageStats[row.id]?.total_actual_cost ?? 0, {
+                        fractionDigits: 4,
+                      })
+                    }}
                   </span>
                 </div>
               </div>
@@ -229,22 +272,30 @@
               <div v-if="row.quota > 0" class="mt-1.5">
                 <div class="flex items-center justify-end gap-1.5 lg:justify-start">
                   <span class="text-gray-500 dark:text-gray-400">{{ t('keys.quota') }}:</span>
-                  <span :class="[
-                    'font-medium',
-                    row.quota_used >= row.quota ? 'text-red-500' :
-                    row.quota_used >= row.quota * 0.8 ? 'text-yellow-500' :
-                    'text-gray-900 dark:text-white'
-                  ]">
+                  <span
+                    :class="[
+                      'font-medium',
+                      row.quota_used >= row.quota
+                        ? 'text-red-500'
+                        : row.quota_used >= row.quota * 0.8
+                          ? 'text-yellow-500'
+                          : 'text-gray-900 dark:text-white',
+                    ]"
+                  >
                     {{ formatBalancePair(row.quota_used, row.quota, 2, 2) }}
                   </span>
                 </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
+                <div
+                  class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600"
+                >
                   <div
                     :class="[
                       'h-full rounded-full transition-[width,background-color]',
-                      row.quota_used >= row.quota ? 'bg-red-500' :
-                      row.quota_used >= row.quota * 0.8 ? 'bg-yellow-500' :
-                      'bg-primary-500'
+                      row.quota_used >= row.quota
+                        ? 'bg-red-500'
+                        : row.quota_used >= row.quota * 0.8
+                          ? 'bg-yellow-500'
+                          : 'bg-primary-500',
                     ]"
                     :style="{ width: Math.min((row.quota_used / row.quota) * 100, 100) + '%' }"
                   />
@@ -254,17 +305,24 @@
           </template>
 
           <template #cell-rate_limit="{ row }">
-            <div v-if="row.rate_limit_5h > 0 || row.rate_limit_1d > 0 || row.rate_limit_7d > 0" class="space-y-1.5 min-w-[140px]">
+            <div
+              v-if="row.rate_limit_5h > 0 || row.rate_limit_1d > 0 || row.rate_limit_7d > 0"
+              class="space-y-1.5 min-w-[140px]"
+            >
               <!-- 5h window -->
               <div v-if="row.rate_limit_5h > 0">
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-gray-500 dark:text-gray-400">5h</span>
-                  <span :class="[
-                    'font-medium tabular-nums',
-                    row.usage_5h >= row.rate_limit_5h ? 'text-red-500' :
-                    row.usage_5h >= row.rate_limit_5h * 0.8 ? 'text-yellow-500' :
-                    'text-gray-700 dark:text-gray-300'
-                  ]">
+                  <span
+                    :class="[
+                      'font-medium tabular-nums',
+                      row.usage_5h >= row.rate_limit_5h
+                        ? 'text-red-500'
+                        : row.usage_5h >= row.rate_limit_5h * 0.8
+                          ? 'text-yellow-500'
+                          : 'text-gray-700 dark:text-gray-300',
+                    ]"
+                  >
                     {{ formatBalancePair(row.usage_5h, row.rate_limit_5h, 2, 2, false) }}
                   </span>
                 </div>
@@ -272,14 +330,21 @@
                   <div
                     :class="[
                       'h-full rounded-full transition-[width,background-color]',
-                      row.usage_5h >= row.rate_limit_5h ? 'bg-red-500' :
-                      row.usage_5h >= row.rate_limit_5h * 0.8 ? 'bg-yellow-500' :
-                      'bg-emerald-500'
+                      row.usage_5h >= row.rate_limit_5h
+                        ? 'bg-red-500'
+                        : row.usage_5h >= row.rate_limit_5h * 0.8
+                          ? 'bg-yellow-500'
+                          : 'bg-emerald-500',
                     ]"
-                    :style="{ width: Math.min((row.usage_5h / row.rate_limit_5h) * 100, 100) + '%' }"
+                    :style="{
+                      width: Math.min((row.usage_5h / row.rate_limit_5h) * 100, 100) + '%',
+                    }"
                   />
                 </div>
-                <div v-if="row.reset_5h_at && formatResetTime(row.reset_5h_at)" class="text-xs text-gray-400 dark:text-gray-500 tabular-nums">
+                <div
+                  v-if="row.reset_5h_at && formatResetTime(row.reset_5h_at)"
+                  class="text-xs text-gray-400 dark:text-gray-500 tabular-nums"
+                >
                   ⟳ {{ formatResetTime(row.reset_5h_at) }}
                 </div>
               </div>
@@ -287,12 +352,16 @@
               <div v-if="row.rate_limit_1d > 0">
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-gray-500 dark:text-gray-400">1d</span>
-                  <span :class="[
-                    'font-medium tabular-nums',
-                    row.usage_1d >= row.rate_limit_1d ? 'text-red-500' :
-                    row.usage_1d >= row.rate_limit_1d * 0.8 ? 'text-yellow-500' :
-                    'text-gray-700 dark:text-gray-300'
-                  ]">
+                  <span
+                    :class="[
+                      'font-medium tabular-nums',
+                      row.usage_1d >= row.rate_limit_1d
+                        ? 'text-red-500'
+                        : row.usage_1d >= row.rate_limit_1d * 0.8
+                          ? 'text-yellow-500'
+                          : 'text-gray-700 dark:text-gray-300',
+                    ]"
+                  >
                     {{ formatBalancePair(row.usage_1d, row.rate_limit_1d, 2, 2, false) }}
                   </span>
                 </div>
@@ -300,14 +369,21 @@
                   <div
                     :class="[
                       'h-full rounded-full transition-[width,background-color]',
-                      row.usage_1d >= row.rate_limit_1d ? 'bg-red-500' :
-                      row.usage_1d >= row.rate_limit_1d * 0.8 ? 'bg-yellow-500' :
-                      'bg-emerald-500'
+                      row.usage_1d >= row.rate_limit_1d
+                        ? 'bg-red-500'
+                        : row.usage_1d >= row.rate_limit_1d * 0.8
+                          ? 'bg-yellow-500'
+                          : 'bg-emerald-500',
                     ]"
-                    :style="{ width: Math.min((row.usage_1d / row.rate_limit_1d) * 100, 100) + '%' }"
+                    :style="{
+                      width: Math.min((row.usage_1d / row.rate_limit_1d) * 100, 100) + '%',
+                    }"
                   />
                 </div>
-                <div v-if="row.reset_1d_at && formatResetTime(row.reset_1d_at)" class="text-xs text-gray-400 dark:text-gray-500 tabular-nums">
+                <div
+                  v-if="row.reset_1d_at && formatResetTime(row.reset_1d_at)"
+                  class="text-xs text-gray-400 dark:text-gray-500 tabular-nums"
+                >
                   ⟳ {{ formatResetTime(row.reset_1d_at) }}
                 </div>
               </div>
@@ -315,12 +391,16 @@
               <div v-if="row.rate_limit_7d > 0">
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-gray-500 dark:text-gray-400">7d</span>
-                  <span :class="[
-                    'font-medium tabular-nums',
-                    row.usage_7d >= row.rate_limit_7d ? 'text-red-500' :
-                    row.usage_7d >= row.rate_limit_7d * 0.8 ? 'text-yellow-500' :
-                    'text-gray-700 dark:text-gray-300'
-                  ]">
+                  <span
+                    :class="[
+                      'font-medium tabular-nums',
+                      row.usage_7d >= row.rate_limit_7d
+                        ? 'text-red-500'
+                        : row.usage_7d >= row.rate_limit_7d * 0.8
+                          ? 'text-yellow-500'
+                          : 'text-gray-700 dark:text-gray-300',
+                    ]"
+                  >
                     {{ formatBalancePair(row.usage_7d, row.rate_limit_7d, 2, 2, false) }}
                   </span>
                 </div>
@@ -328,14 +408,21 @@
                   <div
                     :class="[
                       'h-full rounded-full transition-[width,background-color]',
-                      row.usage_7d >= row.rate_limit_7d ? 'bg-red-500' :
-                      row.usage_7d >= row.rate_limit_7d * 0.8 ? 'bg-yellow-500' :
-                      'bg-emerald-500'
+                      row.usage_7d >= row.rate_limit_7d
+                        ? 'bg-red-500'
+                        : row.usage_7d >= row.rate_limit_7d * 0.8
+                          ? 'bg-yellow-500'
+                          : 'bg-emerald-500',
                     ]"
-                    :style="{ width: Math.min((row.usage_7d / row.rate_limit_7d) * 100, 100) + '%' }"
+                    :style="{
+                      width: Math.min((row.usage_7d / row.rate_limit_7d) * 100, 100) + '%',
+                    }"
                   />
                 </div>
-                <div v-if="row.reset_7d_at && formatResetTime(row.reset_7d_at)" class="text-xs text-gray-400 dark:text-gray-500 tabular-nums">
+                <div
+                  v-if="row.reset_7d_at && formatResetTime(row.reset_7d_at)"
+                  class="text-xs text-gray-400 dark:text-gray-500 tabular-nums"
+                >
                   ⟳ {{ formatResetTime(row.reset_7d_at) }}
                 </div>
               </div>
@@ -354,27 +441,44 @@
           </template>
 
           <template #cell-expires_at="{ value }">
-            <span v-if="value" :class="[
-              'text-sm',
-              new Date(value) < new Date() ? 'text-red-500 dark:text-red-400' : 'text-gray-500 dark:text-dark-400'
-            ]">
+            <span
+              v-if="value"
+              :class="[
+                'text-sm',
+                new Date(value) < new Date()
+                  ? 'text-red-500 dark:text-red-400'
+                  : 'text-gray-500 dark:text-dark-400',
+              ]"
+            >
               {{ formatDateTime(value) }}
             </span>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{ t('keys.noExpiration') }}</span>
+            <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{
+              t('keys.noExpiration')
+            }}</span>
           </template>
 
           <template #cell-status="{ value, row }">
-            <span :class="[
-              'badge gap-1',
-              row.team_owner_disabled ? 'badge-danger' :
-              value === 'active' ? 'badge-success' :
-              value === 'quota_exhausted' ? 'badge-warning' :
-              value === 'expired' ? 'badge-danger' :
-              'badge-gray'
-            ]">
+            <span
+              :class="[
+                'badge gap-1',
+                row.team_owner_disabled
+                  ? 'badge-danger'
+                  : value === 'active'
+                    ? 'badge-success'
+                    : value === 'quota_exhausted'
+                      ? 'badge-warning'
+                      : value === 'expired'
+                        ? 'badge-danger'
+                        : 'badge-gray',
+              ]"
+            >
               <Icon v-if="row.team_owner_disabled" name="lock" size="xs" />
               <!-- 状态文字加 self-baseline，前面有锁图标时，移动卡片的标签仍对齐文字。 -->
-              <span class="self-baseline">{{ row.team_owner_disabled ? t('keys.status.team_owner_disabled') : t('keys.status.' + value) }}</span>
+              <span class="self-baseline">{{
+                row.team_owner_disabled
+                  ? t('keys.status.team_owner_disabled')
+                  : t('keys.status.' + value)
+              }}</span>
             </span>
           </template>
 
@@ -393,7 +497,9 @@
           </template>
 
           <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
+            <span class="text-sm text-gray-500 dark:text-dark-400">{{
+              formatDateTime(value)
+            }}</span>
           </template>
 
           <template #cell-actions="{ row }">
@@ -423,19 +529,26 @@
                   'flex flex-col items-center gap-0.5 rounded-control p-1.5 transition-colors',
                   row.status === 'active'
                     ? 'text-gray-500 hover:bg-yellow-50 hover:text-yellow-600 dark:hover:bg-yellow-900/20 dark:hover:text-yellow-400'
-                    : 'text-gray-500 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400'
+                    : 'text-gray-500 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400',
                 ]"
               >
                 <Icon v-if="row.status === 'active'" name="ban" size="sm" />
                 <Icon v-else name="checkCircle" size="sm" :animate-on-hover="false" />
-                <span class="text-xs">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
+                <span class="text-xs">{{
+                  row.status === 'active' ? t('keys.disable') : t('keys.enable')
+                }}</span>
               </button>
               <button
                 class="key-action-menu-trigger flex flex-col items-center gap-0.5 rounded-control p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-dark-700 dark:hover:text-white"
-                :class="{ 'bg-gray-100 text-gray-900 dark:bg-dark-700 dark:text-white': actionMenuKey?.id === row.id }"
+                :class="{
+                  'bg-gray-100 text-gray-900 dark:bg-dark-700 dark:text-white':
+                    actionMenuKey?.id === row.id,
+                }"
                 aria-haspopup="menu"
                 :aria-expanded="actionMenuKey?.id === row.id"
-                :aria-controls="actionMenuKey?.id === row.id ? `key-action-menu-${row.id}` : undefined"
+                :aria-controls="
+                  actionMenuKey?.id === row.id ? `key-action-menu-${row.id}` : undefined
+                "
                 @click="openKeyActionMenu(row, $event)"
               >
                 <Icon name="more" size="sm" />
@@ -474,7 +587,11 @@
       width="normal"
       @close="closeModals"
     >
-      <form id="key-form" @submit.prevent="handleSubmit" class="key-form-controls min-w-0 max-w-full space-y-5">
+      <form
+        id="key-form"
+        @submit.prevent="handleSubmit"
+        class="key-form-controls min-w-0 max-w-full space-y-5"
+      >
         <div>
           <label class="input-label">{{ t('keys.nameLabel') }}</label>
           <input
@@ -491,7 +608,9 @@
         <div class="flex items-center justify-between gap-4">
           <div>
             <label class="input-label mb-0">{{ t('keys.composite.label') }}</label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('keys.composite.hint') }}</p>
+            <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{
+              t('keys.composite.hint')
+            }}</p>
           </div>
           <Toggle
             :model-value="formData.is_composite"
@@ -574,7 +693,9 @@
           @move="moveCompositeBinding"
         >
           <template #row="{ item: binding, index }">
-            <div class="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(7rem,0.65fr)]">
+            <div
+              class="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(7rem,0.65fr)]"
+            >
               <Select
                 v-model="binding.group_id"
                 :options="formGroupOptions"
@@ -664,7 +785,9 @@
               :model-value="formData.status === 'active'"
               :disabled="Boolean(selectedKey?.team_owner_disabled)"
               :aria-label="t('keys.statusLabel')"
-              :aria-describedby="selectedKey?.team_owner_disabled ? 'team-owner-disabled-hint' : undefined"
+              :aria-describedby="
+                selectedKey?.team_owner_disabled ? 'team-owner-disabled-hint' : undefined
+              "
               data-test="key-status-toggle"
               @update:model-value="onStatusToggle"
             />
@@ -767,12 +890,32 @@
         <div class="space-y-3">
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label for="key-concurrency-limit" class="input-label">{{ t('keys.concurrencyLimit') }}</label>
-              <input id="key-concurrency-limit" v-model.number="formData.concurrency_limit" type="number" min="0" max="2147483647" step="1" class="input" placeholder="0" />
+              <label for="key-concurrency-limit" class="input-label">{{
+                t('keys.concurrencyLimit')
+              }}</label>
+              <input
+                id="key-concurrency-limit"
+                v-model.number="formData.concurrency_limit"
+                type="number"
+                min="0"
+                max="2147483647"
+                step="1"
+                class="input"
+                placeholder="0"
+              />
             </div>
             <div>
               <label for="key-rpm-limit" class="input-label">{{ t('keys.rpmLimit') }}</label>
-              <input id="key-rpm-limit" v-model.number="formData.rpm_limit" type="number" min="0" max="2147483647" step="1" class="input" placeholder="0" />
+              <input
+                id="key-rpm-limit"
+                v-model.number="formData.rpm_limit"
+                type="number"
+                min="0"
+                max="2147483647"
+                step="1"
+                class="input"
+                placeholder="0"
+              />
             </div>
           </div>
           <p class="input-hint">{{ t('keys.requestLimitsHint') }}</p>
@@ -802,15 +945,24 @@
                 />
               </div>
               <!-- Usage info (edit mode only) -->
-              <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_5h > 0" class="mt-2">
+              <div
+                v-if="showEditModal && selectedKey && selectedKey.rate_limit_5h > 0"
+                class="mt-2"
+              >
                 <div class="flex items-center gap-2">
-                  <div class="flex-1 h-9 rounded-control bg-gray-100 px-3 py-1.5 text-sm dark:bg-dark-700">
-                    <span :class="[
-                      'font-medium',
-                      selectedKey.usage_5h >= selectedKey.rate_limit_5h ? 'text-red-500' :
-                      selectedKey.usage_5h >= selectedKey.rate_limit_5h * 0.8 ? 'text-yellow-500' :
-                      'text-gray-900 dark:text-white'
-                    ]">
+                  <div
+                    class="flex-1 h-9 rounded-control bg-gray-100 px-3 py-1.5 text-sm dark:bg-dark-700"
+                  >
+                    <span
+                      :class="[
+                        'font-medium',
+                        selectedKey.usage_5h >= selectedKey.rate_limit_5h
+                          ? 'text-red-500'
+                          : selectedKey.usage_5h >= selectedKey.rate_limit_5h * 0.8
+                            ? 'text-yellow-500'
+                            : 'text-gray-900 dark:text-white',
+                      ]"
+                    >
                       {{ formatBalanceAmount(selectedKey.usage_5h, { fractionDigits: 4 }) }}
                     </span>
                     <span class="mx-2 text-gray-400">/</span>
@@ -819,15 +971,23 @@
                     </span>
                   </div>
                 </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
+                <div
+                  class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600"
+                >
                   <div
                     :class="[
                       'h-full rounded-full transition-[width,background-color]',
-                      selectedKey.usage_5h >= selectedKey.rate_limit_5h ? 'bg-red-500' :
-                      selectedKey.usage_5h >= selectedKey.rate_limit_5h * 0.8 ? 'bg-yellow-500' :
-                      'bg-green-500'
+                      selectedKey.usage_5h >= selectedKey.rate_limit_5h
+                        ? 'bg-red-500'
+                        : selectedKey.usage_5h >= selectedKey.rate_limit_5h * 0.8
+                          ? 'bg-yellow-500'
+                          : 'bg-green-500',
                     ]"
-                    :style="{ width: Math.min((selectedKey.usage_5h / selectedKey.rate_limit_5h) * 100, 100) + '%' }"
+                    :style="{
+                      width:
+                        Math.min((selectedKey.usage_5h / selectedKey.rate_limit_5h) * 100, 100) +
+                        '%',
+                    }"
                   />
                 </div>
               </div>
@@ -848,15 +1008,24 @@
                 />
               </div>
               <!-- Usage info (edit mode only) -->
-              <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_1d > 0" class="mt-2">
+              <div
+                v-if="showEditModal && selectedKey && selectedKey.rate_limit_1d > 0"
+                class="mt-2"
+              >
                 <div class="flex items-center gap-2">
-                  <div class="flex-1 h-9 rounded-control bg-gray-100 px-3 py-1.5 text-sm dark:bg-dark-700">
-                    <span :class="[
-                      'font-medium',
-                      selectedKey.usage_1d >= selectedKey.rate_limit_1d ? 'text-red-500' :
-                      selectedKey.usage_1d >= selectedKey.rate_limit_1d * 0.8 ? 'text-yellow-500' :
-                      'text-gray-900 dark:text-white'
-                    ]">
+                  <div
+                    class="flex-1 h-9 rounded-control bg-gray-100 px-3 py-1.5 text-sm dark:bg-dark-700"
+                  >
+                    <span
+                      :class="[
+                        'font-medium',
+                        selectedKey.usage_1d >= selectedKey.rate_limit_1d
+                          ? 'text-red-500'
+                          : selectedKey.usage_1d >= selectedKey.rate_limit_1d * 0.8
+                            ? 'text-yellow-500'
+                            : 'text-gray-900 dark:text-white',
+                      ]"
+                    >
                       {{ formatBalanceAmount(selectedKey.usage_1d, { fractionDigits: 4 }) }}
                     </span>
                     <span class="mx-2 text-gray-400">/</span>
@@ -865,15 +1034,23 @@
                     </span>
                   </div>
                 </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
+                <div
+                  class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600"
+                >
                   <div
                     :class="[
                       'h-full rounded-full transition-[width,background-color]',
-                      selectedKey.usage_1d >= selectedKey.rate_limit_1d ? 'bg-red-500' :
-                      selectedKey.usage_1d >= selectedKey.rate_limit_1d * 0.8 ? 'bg-yellow-500' :
-                      'bg-green-500'
+                      selectedKey.usage_1d >= selectedKey.rate_limit_1d
+                        ? 'bg-red-500'
+                        : selectedKey.usage_1d >= selectedKey.rate_limit_1d * 0.8
+                          ? 'bg-yellow-500'
+                          : 'bg-green-500',
                     ]"
-                    :style="{ width: Math.min((selectedKey.usage_1d / selectedKey.rate_limit_1d) * 100, 100) + '%' }"
+                    :style="{
+                      width:
+                        Math.min((selectedKey.usage_1d / selectedKey.rate_limit_1d) * 100, 100) +
+                        '%',
+                    }"
                   />
                 </div>
               </div>
@@ -894,15 +1071,24 @@
                 />
               </div>
               <!-- Usage info (edit mode only) -->
-              <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_7d > 0" class="mt-2">
+              <div
+                v-if="showEditModal && selectedKey && selectedKey.rate_limit_7d > 0"
+                class="mt-2"
+              >
                 <div class="flex items-center gap-2">
-                  <div class="flex-1 h-9 rounded-control bg-gray-100 px-3 py-1.5 text-sm dark:bg-dark-700">
-                    <span :class="[
-                      'font-medium',
-                      selectedKey.usage_7d >= selectedKey.rate_limit_7d ? 'text-red-500' :
-                      selectedKey.usage_7d >= selectedKey.rate_limit_7d * 0.8 ? 'text-yellow-500' :
-                      'text-gray-900 dark:text-white'
-                    ]">
+                  <div
+                    class="flex-1 h-9 rounded-control bg-gray-100 px-3 py-1.5 text-sm dark:bg-dark-700"
+                  >
+                    <span
+                      :class="[
+                        'font-medium',
+                        selectedKey.usage_7d >= selectedKey.rate_limit_7d
+                          ? 'text-red-500'
+                          : selectedKey.usage_7d >= selectedKey.rate_limit_7d * 0.8
+                            ? 'text-yellow-500'
+                            : 'text-gray-900 dark:text-white',
+                      ]"
+                    >
                       {{ formatBalanceAmount(selectedKey.usage_7d, { fractionDigits: 4 }) }}
                     </span>
                     <span class="mx-2 text-gray-400">/</span>
@@ -911,22 +1097,38 @@
                     </span>
                   </div>
                 </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
+                <div
+                  class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600"
+                >
                   <div
                     :class="[
                       'h-full rounded-full transition-[width,background-color]',
-                      selectedKey.usage_7d >= selectedKey.rate_limit_7d ? 'bg-red-500' :
-                      selectedKey.usage_7d >= selectedKey.rate_limit_7d * 0.8 ? 'bg-yellow-500' :
-                      'bg-green-500'
+                      selectedKey.usage_7d >= selectedKey.rate_limit_7d
+                        ? 'bg-red-500'
+                        : selectedKey.usage_7d >= selectedKey.rate_limit_7d * 0.8
+                          ? 'bg-yellow-500'
+                          : 'bg-green-500',
                     ]"
-                    :style="{ width: Math.min((selectedKey.usage_7d / selectedKey.rate_limit_7d) * 100, 100) + '%' }"
+                    :style="{
+                      width:
+                        Math.min((selectedKey.usage_7d / selectedKey.rate_limit_7d) * 100, 100) +
+                        '%',
+                    }"
                   />
                 </div>
               </div>
             </div>
 
             <!-- Reset Rate Limit button (edit mode only) -->
-            <div v-if="showEditModal && selectedKey && (selectedKey.rate_limit_5h > 0 || selectedKey.rate_limit_1d > 0 || selectedKey.rate_limit_7d > 0)">
+            <div
+              v-if="
+                showEditModal &&
+                selectedKey &&
+                (selectedKey.rate_limit_5h > 0 ||
+                  selectedKey.rate_limit_1d > 0 ||
+                  selectedKey.rate_limit_7d > 0)
+              "
+            >
               <button
                 type="button"
                 @click="confirmResetRateLimit"
@@ -957,10 +1159,12 @@
                   'rounded-control px-3 py-1.5 text-sm transition-colors',
                   formData.expiration_preset === days
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-500/8 dark:text-primary-500'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600',
                 ]"
               >
-                {{ showEditModal ? t('keys.extendDays', { days }) : t('keys.expiresInDays', { days }) }}
+                {{
+                  showEditModal ? t('keys.extendDays', { days }) : t('keys.expiresInDays', { days })
+                }}
               </button>
               <button
                 type="button"
@@ -969,7 +1173,7 @@
                   'rounded-control px-3 py-1.5 text-sm transition-colors',
                   formData.expiration_preset === 'custom'
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-500/8 dark:text-primary-500'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600',
                 ]"
               >
                 {{ t('keys.customDate') }}
@@ -979,17 +1183,15 @@
             <!-- Date picker (always show for precise adjustment) -->
             <div>
               <label class="input-label">{{ t('keys.expirationDate') }}</label>
-              <input
-                v-model="formData.expiration_date"
-                type="datetime-local"
-                class="input"
-              />
+              <input v-model="formData.expiration_date" type="datetime-local" class="input" />
               <p class="input-hint">{{ t('keys.expirationDateHint') }}</p>
             </div>
 
             <!-- Current expiration display (only in edit mode) -->
             <div v-if="showEditModal && selectedKey?.expires_at" class="text-sm">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('keys.currentExpiration') }}: </span>
+              <span class="text-gray-500 dark:text-gray-400"
+                >{{ t('keys.currentExpiration') }}:
+              </span>
               <span class="font-medium text-gray-900 dark:text-white">
                 {{ formatDateTime(selectedKey.expires_at) }}
               </span>
@@ -1049,7 +1251,9 @@
     >
       <div class="space-y-4">
         <p class="text-sm text-gray-600 dark:text-gray-400">{{ t('keys.rotatedKeyHint') }}</p>
-        <code class="block break-all rounded-surface bg-gray-50 p-4 text-sm text-gray-900 dark:bg-dark-800 dark:text-gray-100">
+        <code
+          class="block break-all rounded-surface bg-gray-50 p-4 text-sm text-gray-900 dark:bg-dark-800 dark:text-gray-100"
+        >
           {{ rotatedKey?.key }}
         </code>
       </div>
@@ -1085,7 +1289,12 @@
     <ConfirmDialog
       :show="showResetQuotaDialog"
       :title="t('keys.resetQuotaTitle')"
-      :message="t('keys.resetQuotaConfirmMessage', { name: selectedKey?.name, used: formatBalanceAmount(selectedKey?.quota_used, { fractionDigits: 4 }) })"
+      :message="
+        t('keys.resetQuotaConfirmMessage', {
+          name: selectedKey?.name,
+          used: formatBalanceAmount(selectedKey?.quota_used, { fractionDigits: 4 }),
+        })
+      "
       :confirm-text="t('keys.reset')"
       :cancel-text="t('common.cancel')"
       :danger="true"
@@ -1142,11 +1351,24 @@
       @close="closeCcsClientSelect"
     >
       <div class="space-y-4">
-        <p class="text-sm text-gray-600 dark:text-gray-400">{{ t('keys.ccsClientSelect.description') }}</p>
+        <p class="text-sm text-gray-600 dark:text-gray-400">{{
+          t('keys.ccsClientSelect.description')
+        }}</p>
         <Select v-model="ccClient" :options="ccClientOptions" />
-        <Select v-model="ccModel" :options="ccModelOptions" searchable :placeholder="t('keys.useKeyModal.selectModel')" />
+        <Select
+          v-model="ccModel"
+          :options="ccModelOptions"
+          searchable
+          :placeholder="t('keys.useKeyModal.selectModel')"
+        />
         <p v-if="!ccModelOptions.length" class="input-hint">{{ t('keys.useKeyModal.noModels') }}</p>
-        <button type="button" class="btn btn-primary" :disabled="!ccModel" @click="handleCcsClientSelect(ccClient)">{{ t('common.confirm') }}</button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="!ccModel"
+          @click="handleCcsClientSelect(ccClient)"
+          >{{ t('common.confirm') }}</button
+        >
       </div>
       <template #footer>
         <div class="flex justify-end">
@@ -1161,14 +1383,16 @@
     <Teleport to="body">
       <MotionTransition name="dropdown-fade">
         <div
-          v-if="groupSelectorKeyId !== null && dropdownPosition" :inert="!(groupSelectorKeyId !== null && dropdownPosition) || undefined"
+          v-if="groupSelectorKeyId !== null && dropdownPosition"
+          :inert="!(groupSelectorKeyId !== null && dropdownPosition) || undefined"
           ref="dropdownRef"
           class="dropdown animate-in fade-in slide-in-from-top-2 fixed z-teleport-dropdown w-max max-w-[calc(100vw-16px)] overflow-hidden duration-normal sm:min-w-[380px] py-0"
-          style="pointer-events: auto !important;"
+          style="pointer-events: auto !important"
           :style="{
             top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
-            bottom: dropdownPosition.bottom !== undefined ? dropdownPosition.bottom + 'px' : undefined,
-            left: dropdownPosition.left + 'px'
+            bottom:
+              dropdownPosition.bottom !== undefined ? dropdownPosition.bottom + 'px' : undefined,
+            left: dropdownPosition.left + 'px',
           }"
         >
           <!-- 分组搜索与页头共用输入框组件，背景和焦点样式随全局主题更新。 -->
@@ -1191,7 +1415,7 @@
                 selectedKeyForGroup?.group_id === option.value ||
                 (!selectedKeyForGroup?.group_id && option.value === null)
                   ? 'bg-primary-50 dark:bg-primary-500/8 dark:text-primary-500'
-                  : 'hover:bg-gray-100 dark:hover:bg-dark-700'
+                  : 'hover:bg-gray-100 dark:hover:bg-dark-700',
               ]"
               :title="option.description || undefined"
             >
@@ -1208,7 +1432,10 @@
               />
             </button>
             <!-- Empty state when search has no results -->
-            <div v-if="filteredGroupOptions.length === 0" class="py-4 text-center text-sm text-gray-400 dark:text-gray-500">
+            <div
+              v-if="filteredGroupOptions.length === 0"
+              class="py-4 text-center text-sm text-gray-400 dark:text-gray-500"
+            >
               {{ t('keys.noGroupFound') }}
             </div>
           </div>
@@ -1222,10 +1449,18 @@
 import { useLocaleRefresh } from '@/composables/useLocaleRefresh'
 import Skeleton from '@/components/common/Skeleton.vue'
 import MotionTransition from '@/components/common/MotionTransition.vue'
-	import { watch, ref, reactive, computed, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
-	import { useI18n } from 'vue-i18n'
-	import { useRoute } from 'vue-router'
-	import { useAppStore } from '@/stores/app'
+import {
+  watch,
+  ref,
+  reactive,
+  computed,
+  onMounted,
+  onUnmounted,
+  type ComponentPublicInstance,
+} from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
+import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useOnboardingStore } from '@/stores/onboarding'
 import { useClipboard } from '@/composables/useClipboard'
@@ -1238,37 +1473,37 @@ import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
 import { teamAPI } from '@/api/team'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-	import DataTable from '@/components/common/DataTable.vue'
-	import Pagination from '@/components/common/Pagination.vue'
-	import BaseDialog from '@/components/common/BaseDialog.vue'
-	import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-	import EmptyState from '@/components/common/EmptyState.vue'
-	import Select from '@/components/common/Select.vue'
-	import FilterDropdown from '@/components/common/FilterDropdown.vue'
-	import FilterField from '@/components/common/FilterField.vue'
-	import Toggle from '@/components/common/Toggle.vue'
-	import SearchInput from '@/components/common/SearchInput.vue'
-	import RuleListEditor from '@/components/common/RuleListEditor.vue'
-	import ModelMappingEditor from '@/components/common/ModelMappingEditor.vue'
-	import Icon from '@/components/icons/Icon.vue'
-	import KeyActionMenu from '@/components/keys/KeyActionMenu.vue'
-	import UseKeyModal from '@/components/keys/UseKeyModal.vue'
-	import ModelRedirectHelp from '@/components/keys/ModelRedirectHelp.vue'
-	import TfCliImportDialog from '@/components/keys/TfCliImportDialog.vue'
-	import EndpointPopover from '@/components/keys/EndpointPopover.vue'
-	import GroupBadge from '@/components/common/GroupBadge.vue'
-	import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
-	import ScopeDropdown, { type DataScope } from '@/components/team/ScopeDropdown.vue'
-	import type {
-	  ApiKey,
-	  ApiKeyBillingMode,
-	  ApiKeyBillingSubscriptionOption,
-	  ApiKeyFastModePolicy,
-	  CreateApiKeyRequest,
-	  Group,
-	  PublicSettings,
-	  UpdateApiKeyRequest
-	} from '@/types'
+import DataTable from '@/components/common/DataTable.vue'
+import Pagination from '@/components/common/Pagination.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import Select from '@/components/common/Select.vue'
+import FilterDropdown from '@/components/common/FilterDropdown.vue'
+import FilterField from '@/components/common/FilterField.vue'
+import Toggle from '@/components/common/Toggle.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
+import RuleListEditor from '@/components/common/RuleListEditor.vue'
+import ModelMappingEditor from '@/components/common/ModelMappingEditor.vue'
+import Icon from '@/components/icons/Icon.vue'
+import KeyActionMenu from '@/components/keys/KeyActionMenu.vue'
+import UseKeyModal from '@/components/keys/UseKeyModal.vue'
+import ModelRedirectHelp from '@/components/keys/ModelRedirectHelp.vue'
+import TfCliImportDialog from '@/components/keys/TfCliImportDialog.vue'
+import EndpointPopover from '@/components/keys/EndpointPopover.vue'
+import GroupBadge from '@/components/common/GroupBadge.vue'
+import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
+import ScopeDropdown, { type DataScope } from '@/components/team/ScopeDropdown.vue'
+import type {
+  ApiKey,
+  ApiKeyBillingMode,
+  ApiKeyBillingSubscriptionOption,
+  ApiKeyFastModePolicy,
+  CreateApiKeyRequest,
+  Group,
+  PublicSettings,
+  UpdateApiKeyRequest,
+} from '@/types'
 import type { Column } from '@/components/common/types'
 import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
@@ -1277,7 +1512,7 @@ import {
   firstModelMappingIssue,
   mappingRowsToRecord,
   validateModelMappingRows,
-  type ModelMappingRow
+  type ModelMappingRow,
 } from '@/utils/modelMappingRules'
 import { resolveProviderBrand } from '@/utils/providerBrand'
 import { getFloatingPanelPosition } from '@/utils/floatingPanel'
@@ -1285,9 +1520,15 @@ import { getUserDisplayRateMultiplier } from '@/utils/userRatePreview'
 import {
   buildCcSwitchImportDeeplink,
   buildCcSwitchUsageScript,
-  type CcSwitchClientType
+  type CcSwitchClientType,
 } from '@/utils/ccswitchImport'
-import { availableClients, CLIENT_LABELS, clientProtocol, modelsForProtocol, groupForKeyConfig } from '@/utils/clientConfig'
+import {
+  availableClients,
+  CLIENT_LABELS,
+  clientProtocol,
+  modelsForProtocol,
+  groupForKeyConfig,
+} from '@/utils/clientConfig'
 
 // Helper to format date for datetime-local input
 const formatDateTimeLocal = (isoDate: string): string => {
@@ -1319,7 +1560,7 @@ const formatBalancePair = (
   limit: number | null | undefined,
   usedDigits: number,
   limitDigits: number,
-  spaced: boolean = true
+  spaced: boolean = true,
 ) => {
   const separator = spaced ? ' / ' : '/'
   return `${formatBalanceAmount(used, { fractionDigits: usedDigits })}${separator}${formatBalanceAmount(limit, { fractionDigits: limitDigits })}`
@@ -1387,7 +1628,7 @@ const allColumns = computed<Column[]>(() => [
   { key: 'last_used_at', label: t('keys.lastUsedAt'), sortable: true },
   { key: 'last_used_ip', label: t('keys.lastUsedIP'), sortable: false },
   { key: 'created_at', label: t('keys.created'), sortable: true },
-  { key: 'actions', label: t('common.actions'), sortable: false }
+  { key: 'actions', label: t('common.actions'), sortable: false },
 ])
 
 const ALWAYS_VISIBLE_COLUMNS = new Set(['name', 'actions'])
@@ -1397,11 +1638,11 @@ const COLUMN_SETTINGS_VERSION_KEY = 'api-key-column-settings-version'
 const COLUMN_SETTINGS_VERSION = 3
 const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
   2: ['last_used_ip'],
-  3: ['id']
+  3: ['id'],
 }
 
 const toggleableColumns = computed(() =>
-  allColumns.value.filter((column) => !ALWAYS_VISIBLE_COLUMNS.has(column.key))
+  allColumns.value.filter((column) => !ALWAYS_VISIBLE_COLUMNS.has(column.key)),
 )
 const hiddenColumns = reactive<Set<string>>(new Set())
 
@@ -1414,17 +1655,15 @@ const loadSavedColumns = () => {
     if (saved) {
       const parsed = JSON.parse(saved) as string[]
       parsed
-        .filter((key) =>
-          typeof key === 'string' &&
-          validColumnKeys.has(key) &&
-          !ALWAYS_VISIBLE_COLUMNS.has(key)
+        .filter(
+          (key) =>
+            typeof key === 'string' && validColumnKeys.has(key) && !ALWAYS_VISIBLE_COLUMNS.has(key),
         )
         .forEach((key) => hiddenColumns.add(key))
       const rawStoredVersion = Number(localStorage.getItem(COLUMN_SETTINGS_VERSION_KEY) ?? '1')
       // 无效版本值按版本 1 处理，低频列按版本迁移规则隐藏。
-      const storedVersion = Number.isInteger(rawStoredVersion) && rawStoredVersion >= 1
-        ? rawStoredVersion
-        : 1
+      const storedVersion =
+        Number.isInteger(rawStoredVersion) && rawStoredVersion >= 1 ? rawStoredVersion : 1
       if (storedVersion < COLUMN_SETTINGS_VERSION) {
         for (let version = storedVersion + 1; version <= COLUMN_SETTINGS_VERSION; version++) {
           for (const key of VERSION_NEW_HIDDEN_COLUMNS[version] ?? []) {
@@ -1469,7 +1708,9 @@ const toggleColumn = (key: string) => {
 const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 
 const columns = computed<Column[]>(() =>
-  allColumns.value.filter((column) => ALWAYS_VISIBLE_COLUMNS.has(column.key) || !hiddenColumns.has(column.key))
+  allColumns.value.filter(
+    (column) => ALWAYS_VISIBLE_COLUMNS.has(column.key) || !hiddenColumns.has(column.key),
+  ),
 )
 
 const apiKeys = ref<ApiKey[]>([])
@@ -1497,7 +1738,7 @@ const displayUserGroupRates = computed<Record<number, number>>(() => {
     Object.entries(userGroupRates.value).map(([groupID, rate]) => [
       groupID,
       getUserDisplayRateMultiplier(authStore.user?.id, Number(groupID), rate),
-    ])
+    ]),
   )
 })
 
@@ -1505,11 +1746,11 @@ const pagination = ref({
   page: 1,
   page_size: getPersistedPageSize(),
   total: 0,
-  pages: 0
+  pages: 0,
 })
 const sortState = ref({
   sort_by: 'created_at',
-  sort_order: 'desc' as 'asc' | 'desc'
+  sort_order: 'desc' as 'asc' | 'desc',
 })
 
 // Filter state
@@ -1550,7 +1791,7 @@ let formGroupsRequestID = 0
 const newCompositeBinding = (groupId: number | null = null, prefix = '') => ({
   local_id: ++compositeBindingSequence,
   group_id: groupId,
-  prefix
+  prefix,
 })
 
 // 获取当前正在切换分组的 API Key。
@@ -1595,21 +1836,21 @@ const formData = ref({
   enable_expiration: false,
   expiration_preset: '30' as '7' | '30' | '90' | 'custom',
   expiration_date: '',
-  fallback_when_group_unavailable: true
+  fallback_when_group_unavailable: true,
 })
 
 const MODEL_REDIRECT_MAX_RULES = 100
 
 // 前端与后端共享相同的大小写敏感、单尾通配符和长度约束。
 const modelMappingIssues = computed(() =>
-  validateModelMappingRows(formData.value.model_mapping_rows, KEY_REDIRECT_RULES)
+  validateModelMappingRows(formData.value.model_mapping_rows, KEY_REDIRECT_RULES),
 )
 
 const modelMappingFieldErrors = computed(() =>
   modelMappingIssues.value.map((issue) => ({
     from: issue.from ? t(`keys.modelRedirect.${issue.from}`) : undefined,
-    to: issue.to ? t(`keys.modelRedirect.${issue.to}`) : undefined
-  }))
+    to: issue.to ? t(`keys.modelRedirect.${issue.to}`) : undefined,
+  })),
 )
 
 const modelMappingFormError = computed(() => {
@@ -1640,22 +1881,24 @@ const customKeyError = computed(() => {
 const fastModePolicyOptions = computed(() => [
   { value: 'follow_request', label: t('keys.fastModePolicy.followRequest') },
   { value: 'force_on', label: t('keys.fastModePolicy.forceOn') },
-  { value: 'force_off', label: t('keys.fastModePolicy.forceOff') }
+  { value: 'force_off', label: t('keys.fastModePolicy.forceOff') },
 ])
 
 // 结算模式由服务端最终校验；这里保持存量 Key 的自动模式可见且可恢复。
 const billingModeOptions = computed(() => [
   { value: 'auto', label: t('keys.billing.modes.auto') },
   { value: 'subscription', label: t('keys.billing.modes.subscription') },
-  { value: 'balance', label: t('keys.billing.modes.balance') }
+  { value: 'balance', label: t('keys.billing.modes.balance') },
 ])
 
-const billingSubscriptionOptions = computed<Array<{
-  value: number
-  label: string
-  description?: string
-  disabled?: boolean
-}>>(() => {
+const billingSubscriptionOptions = computed<
+  Array<{
+    value: number
+    label: string
+    description?: string
+    disabled?: boolean
+  }>
+>(() => {
   const options: Array<{
     value: number
     label: string
@@ -1666,14 +1909,14 @@ const billingSubscriptionOptions = computed<Array<{
     label: `${subscription.plan_name} #${subscription.id}`,
     description: subscription.groups_restricted
       ? t('keys.billing.groupsRestricted')
-      : t('keys.billing.allGroups')
+      : t('keys.billing.allGroups'),
   }))
   const selectedID = formData.value.preferred_subscription_id
   if (selectedID && !options.some((option) => option.value === selectedID)) {
     options.unshift({
       value: selectedID,
       label: t('keys.billing.unavailableSubscription', { id: selectedID }),
-      disabled: true
+      disabled: true,
     })
   }
   return options
@@ -1692,7 +1935,7 @@ const shouldSubmitEditStatus = (key: ApiKey, status: 'active' | 'inactive') => {
 const groupFilterOptions = computed(() => [
   { value: '', label: t('keys.allGroups') },
   { value: 0, label: t('keys.noGroup') },
-  ...groups.value.map((g) => ({ value: g.id, label: g.name }))
+  ...groups.value.map((g) => ({ value: g.id, label: g.name })),
 ])
 
 const statusFilterOptions = computed(() => [
@@ -1701,10 +1944,12 @@ const statusFilterOptions = computed(() => [
   { value: 'inactive', label: t('keys.status.inactive') },
   { value: 'disabled', label: t('keys.status.disabled') },
   { value: 'quota_exhausted', label: t('keys.status.quota_exhausted') },
-  { value: 'expired', label: t('keys.status.expired') }
+  { value: 'expired', label: t('keys.status.expired') },
 ])
 
-const activeFilterCount = computed(() => [filterGroupId.value !== '', filterStatus.value !== ''].filter(Boolean).length)
+const activeFilterCount = computed(
+  () => [filterGroupId.value !== '', filterStatus.value !== ''].filter(Boolean).length,
+)
 
 const resetKeyFilters = () => {
   filterGroupId.value = ''
@@ -1785,11 +2030,12 @@ const compositeBindingError = (index: number) => {
   if (!prefix) return t('keys.composite.prefixRequired')
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(prefix)) return t('keys.composite.prefixInvalid')
   const duplicatePrefix = formData.value.composite_groups.some(
-    (item, itemIndex) => itemIndex !== index && item.prefix.trim().toLowerCase() === prefix.toLowerCase()
+    (item, itemIndex) =>
+      itemIndex !== index && item.prefix.trim().toLowerCase() === prefix.toLowerCase(),
   )
   if (duplicatePrefix) return t('keys.composite.prefixDuplicate')
   const duplicateGroup = formData.value.composite_groups.some(
-    (item, itemIndex) => itemIndex !== index && item.group_id === binding.group_id
+    (item, itemIndex) => itemIndex !== index && item.group_id === binding.group_id,
   )
   if (duplicateGroup) return t('keys.composite.groupDuplicate')
   return ''
@@ -1812,9 +2058,12 @@ const filteredGroupOptions = computed(() => {
   const query = groupSearchQuery.value.trim().toLowerCase()
   if (!query) return allGroupOptions.value
   return allGroupOptions.value.filter((opt) => {
-    return opt.search_terms?.some(text => text.toLowerCase().includes(query)) || opt.label.toLowerCase().includes(query) ||
+    return (
+      opt.search_terms?.some((text) => text.toLowerCase().includes(query)) ||
+      opt.label.toLowerCase().includes(query) ||
       (opt.displayBrand && opt.displayBrand.toLowerCase().includes(query)) ||
       (opt.description && opt.description.toLowerCase().includes(query))
+    )
   })
 })
 
@@ -1823,8 +2072,8 @@ const pruneFormGroupBindings = (allowedGroupIDs: Set<number>) => {
   if (formData.value.group_id !== null && !allowedGroupIDs.has(formData.value.group_id)) {
     formData.value.group_id = null
   }
-  formData.value.composite_groups = formData.value.composite_groups.filter((binding) =>
-    binding.group_id !== null && allowedGroupIDs.has(binding.group_id)
+  formData.value.composite_groups = formData.value.composite_groups.filter(
+    (binding) => binding.group_id !== null && allowedGroupIDs.has(binding.group_id),
   )
 }
 
@@ -1899,9 +2148,14 @@ const loadApiKeys = async () => {
     filters.sort_order = sortState.value.sort_order
     filters.scope = scope.value
 
-    const response = await keysAPI.list(pagination.value.page, pagination.value.page_size, filters, {
-      signal
-    })
+    const response = await keysAPI.list(
+      pagination.value.page,
+      pagination.value.page_size,
+      filters,
+      {
+        signal,
+      },
+    )
     if (signal.aborted) return
     apiKeys.value = response.items
     pagination.value.total = response.total
@@ -1930,7 +2184,9 @@ const loadUsageStats = async (items: ApiKey[], controller: AbortController) => {
   usageLoading.value = true
   try {
     const keyIds = items.map((key) => key.id)
-    const usageResponse = await usageAPI.getDashboardApiKeysUsage(keyIds, { signal: controller.signal })
+    const usageResponse = await usageAPI.getDashboardApiKeysUsage(keyIds, {
+      signal: controller.signal,
+    })
     if (controller.signal.aborted || abortController !== controller) return
     usageStats.value = usageResponse.stats
   } catch (error) {
@@ -2010,7 +2266,10 @@ const loadUserGroupRates = async () => {
     const [rates, ownerID] = await Promise.all([
       userGroupsAPI.getUserGroupRates(requestedScope),
       authStore.user?.id === 233 && requestedScope === 'team'
-        ? teamAPI.current().then((context) => context.owner.user_id).catch(() => null)
+        ? teamAPI
+            .current()
+            .then((context) => context.owner.user_id)
+            .catch(() => null)
         : Promise.resolve(null),
     ])
     if (scope.value !== requestedScope) return
@@ -2075,14 +2334,14 @@ const openCreateModal = () => {
 
 const editKey = (key: ApiKey) => {
   selectedKey.value = key
-  const hasIPRestriction = (key.ip_whitelist?.length > 0) || (key.ip_blacklist?.length > 0)
+  const hasIPRestriction = key.ip_whitelist?.length > 0 || key.ip_blacklist?.length > 0
   const hasExpiration = !!key.expires_at
   formData.value = {
     name: key.name,
     group_id: key.group_id,
     is_composite: key.is_composite ?? false,
     composite_groups: (key.composite_groups || []).map((binding) =>
-      newCompositeBinding(binding.group_id, binding.prefix)
+      newCompositeBinding(binding.group_id, binding.prefix),
     ),
     // 后端的终态统一映射为不可用，编辑表单只提交 active/inactive。
     status: key.status === 'active' ? 'active' : 'inactive',
@@ -2099,7 +2358,7 @@ const editKey = (key: ApiKey) => {
     ip_blacklist: (key.ip_blacklist || []).join('\n'),
     enable_quota: key.quota > 0,
     quota: key.quota > 0 ? key.quota : null,
-    enable_rate_limit: (key.rate_limit_5h > 0) || (key.rate_limit_1d > 0) || (key.rate_limit_7d > 0),
+    enable_rate_limit: key.rate_limit_5h > 0 || key.rate_limit_1d > 0 || key.rate_limit_7d > 0,
     concurrency_limit: key.concurrency_limit ?? 0,
     rpm_limit: key.rpm_limit ?? 0,
     rate_limit_5h: key.rate_limit_5h || null,
@@ -2108,7 +2367,7 @@ const editKey = (key: ApiKey) => {
     enable_expiration: hasExpiration,
     expiration_preset: 'custom',
     expiration_date: key.expires_at ? formatDateTimeLocal(key.expires_at) : '',
-    fallback_when_group_unavailable: key.fallback_when_group_unavailable ?? false
+    fallback_when_group_unavailable: key.fallback_when_group_unavailable ?? false,
   }
   formGroups.value = []
   showEditModal.value = true
@@ -2131,7 +2390,7 @@ const toggleKeyStatus = async (key: ApiKey) => {
   try {
     await keysAPI.toggleStatus(key.id, newStatus)
     appStore.showSuccess(
-      newStatus === 'active' ? t('keys.keyEnabledSuccess') : t('keys.keyDisabledSuccess')
+      newStatus === 'active' ? t('keys.keyEnabledSuccess') : t('keys.keyDisabledSuccess'),
     )
     loadApiKeys()
   } catch {
@@ -2154,7 +2413,7 @@ const openKeyActionMenu = (key: ApiKey, event: MouseEvent) => {
     fixedHeight: publicSettings.value?.hide_ccs_import_button ? 178 : 218,
     viewportPadding: 8,
     gap: 4,
-    pinLeftOnMobile: false
+    pinLeftOnMobile: false,
   })
   // fixedHeight 模式下 top 恒非空。
   actionMenuPosition.value = { top: position.top ?? 8, left: position.left }
@@ -2167,10 +2426,10 @@ const closeKeyActionMenu = () => {
 }
 
 const openGroupSelector = (key: ApiKey) => {
-	if (key.is_composite || key.billing_mode === 'subscription') {
-		editKey(key)
-		return
-	}
+  if (key.is_composite || key.billing_mode === 'subscription') {
+    editKey(key)
+    return
+  }
   if (groupSelectorKeyId.value === key.id) {
     groupSelectorKeyId.value = null
     dropdownPosition.value = null
@@ -2185,7 +2444,7 @@ const openGroupSelector = (key: ApiKey) => {
         viewportPadding: 8,
         gap: 4,
         maxHeightRatio: 1,
-        minComfortableHeight: 400
+        minComfortableHeight: 400,
       })
       if (position.bottom !== null) {
         // 下方空间不足时向上弹出。
@@ -2200,10 +2459,7 @@ const openGroupSelector = (key: ApiKey) => {
   }
 }
 
-const submitGroupChange = async (
-  key: ApiKey,
-  newGroupId: number | null
-) => {
+const submitGroupChange = async (key: ApiKey, newGroupId: number | null) => {
   await keysAPI.update(key.id, { group_id: newGroupId })
   appStore.showSuccess(t('keys.groupChangedSuccess'))
   loadApiKeys()
@@ -2252,8 +2508,8 @@ const handleRotate = async () => {
   try {
     const updated = await keysAPI.rotate(rotationKey.value.id)
     // 先将页面凭据替换为新值，列表刷新失败时复制功能也能取得新凭据。
-    apiKeys.value = apiKeys.value.map(key =>
-      key.id === updated.id ? { ...key, key: updated.key, updated_at: updated.updated_at } : key
+    apiKeys.value = apiKeys.value.map((key) =>
+      key.id === updated.id ? { ...key, key: updated.key, updated_at: updated.updated_at } : key,
     )
     if (selectedKey.value?.id === updated.id) selectedKey.value = updated
     if (copiedKeyId.value === updated.id) copiedKeyId.value = null
@@ -2261,9 +2517,8 @@ const handleRotate = async () => {
     rotatedKey.value = updated
     void loadApiKeys()
   } catch (error: unknown) {
-    const message = error instanceof Error
-      ? error.message
-      : (error as { message?: string } | null)?.message
+    const message =
+      error instanceof Error ? error.message : (error as { message?: string } | null)?.message
     appStore.showError(message || t('keys.failedToRotate'))
   } finally {
     rotatingKey.value = false
@@ -2273,9 +2528,16 @@ const handleRotate = async () => {
 const buildKeyFormPayload = () => {
   // 仅在启用 IP 限制时解析名单。
   const parseIPList = (text: string): string[] =>
-    text.split('\n').map(ip => ip.trim()).filter(ip => ip.length > 0)
-  const ipWhitelist = formData.value.enable_ip_restriction ? parseIPList(formData.value.ip_whitelist) : []
-  const ipBlacklist = formData.value.enable_ip_restriction ? parseIPList(formData.value.ip_blacklist) : []
+    text
+      .split('\n')
+      .map((ip) => ip.trim())
+      .filter((ip) => ip.length > 0)
+  const ipWhitelist = formData.value.enable_ip_restriction
+    ? parseIPList(formData.value.ip_whitelist)
+    : []
+  const ipBlacklist = formData.value.enable_ip_restriction
+    ? parseIPList(formData.value.ip_blacklist)
+    : []
 
   // 计算额度值，空值和 0 都按不限额处理。
   const quota = formData.value.quota && formData.value.quota > 0 ? formData.value.quota : 0
@@ -2300,11 +2562,22 @@ const buildKeyFormPayload = () => {
   }
 
   // 计算限速值，关闭开关时提交 0。
-  const rateLimitData = formData.value.enable_rate_limit ? {
-    rate_limit_5h: formData.value.rate_limit_5h && formData.value.rate_limit_5h > 0 ? formData.value.rate_limit_5h : 0,
-    rate_limit_1d: formData.value.rate_limit_1d && formData.value.rate_limit_1d > 0 ? formData.value.rate_limit_1d : 0,
-    rate_limit_7d: formData.value.rate_limit_7d && formData.value.rate_limit_7d > 0 ? formData.value.rate_limit_7d : 0,
-  } : { rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0 }
+  const rateLimitData = formData.value.enable_rate_limit
+    ? {
+        rate_limit_5h:
+          formData.value.rate_limit_5h && formData.value.rate_limit_5h > 0
+            ? formData.value.rate_limit_5h
+            : 0,
+        rate_limit_1d:
+          formData.value.rate_limit_1d && formData.value.rate_limit_1d > 0
+            ? formData.value.rate_limit_1d
+            : 0,
+        rate_limit_7d:
+          formData.value.rate_limit_7d && formData.value.rate_limit_7d > 0
+            ? formData.value.rate_limit_7d
+            : 0,
+      }
+    : { rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0 }
 
   return {
     ipWhitelist,
@@ -2313,12 +2586,13 @@ const buildKeyFormPayload = () => {
     expiresInDays,
     expiresAt,
     rateLimitData,
-    modelMapping: mappingRowsToRecord(formData.value.model_mapping_rows)
+    modelMapping: mappingRowsToRecord(formData.value.model_mapping_rows),
   }
 }
 
 const submitKeyForm = async () => {
-  const { ipWhitelist, ipBlacklist, quota, expiresInDays, expiresAt, rateLimitData, modelMapping } = buildKeyFormPayload()
+  const { ipWhitelist, ipBlacklist, quota, expiresInDays, expiresAt, rateLimitData, modelMapping } =
+    buildKeyFormPayload()
   submitting.value = true
   try {
     if (showEditModal.value && selectedKey.value) {
@@ -2329,7 +2603,7 @@ const submitKeyForm = async () => {
         composite_groups: formData.value.is_composite
           ? formData.value.composite_groups.map((binding) => ({
               group_id: binding.group_id!,
-              prefix: binding.prefix.trim()
+              prefix: binding.prefix.trim(),
             }))
           : undefined,
         fast_mode_policy: formData.value.fast_mode_policy,
@@ -2343,7 +2617,7 @@ const submitKeyForm = async () => {
         rate_limit_5h: rateLimitData.rate_limit_5h,
         rate_limit_1d: rateLimitData.rate_limit_1d,
         rate_limit_7d: rateLimitData.rate_limit_7d,
-        fallback_when_group_unavailable: formData.value.fallback_when_group_unavailable
+        fallback_when_group_unavailable: formData.value.fallback_when_group_unavailable,
       }
       const originalBillingMode = selectedKey.value.billing_mode ?? 'auto'
       const originalPreferredSubscriptionID = selectedKey.value.preferred_subscription_id ?? null
@@ -2352,9 +2626,10 @@ const submitKeyForm = async () => {
         formData.value.preferred_subscription_id !== originalPreferredSubscriptionID
       ) {
         updates.billing_mode = formData.value.billing_mode
-        updates.preferred_subscription_id = formData.value.billing_mode === 'subscription'
-          ? formData.value.preferred_subscription_id
-          : null
+        updates.preferred_subscription_id =
+          formData.value.billing_mode === 'subscription'
+            ? formData.value.preferred_subscription_id
+            : null
       }
       if (shouldSubmitEditStatus(selectedKey.value, formData.value.status)) {
         updates.status = formData.value.status
@@ -2371,14 +2646,15 @@ const submitKeyForm = async () => {
         composite_groups: formData.value.is_composite
           ? formData.value.composite_groups.map((binding) => ({
               group_id: binding.group_id!,
-              prefix: binding.prefix.trim()
+              prefix: binding.prefix.trim(),
             }))
           : undefined,
         fast_mode_policy: formData.value.fast_mode_policy,
         billing_mode: formData.value.billing_mode,
-        preferred_subscription_id: formData.value.billing_mode === 'subscription'
-          ? formData.value.preferred_subscription_id
-          : null,
+        preferred_subscription_id:
+          formData.value.billing_mode === 'subscription'
+            ? formData.value.preferred_subscription_id
+            : null,
         model_mapping: modelMapping,
         custom_key: customKey,
         ip_whitelist: ipWhitelist,
@@ -2390,7 +2666,7 @@ const submitKeyForm = async () => {
         rate_limit_5h: rateLimitData.rate_limit_5h,
         rate_limit_1d: rateLimitData.rate_limit_1d,
         rate_limit_7d: rateLimitData.rate_limit_7d,
-        fallback_when_group_unavailable: formData.value.fallback_when_group_unavailable
+        fallback_when_group_unavailable: formData.value.fallback_when_group_unavailable,
       }
       await keysAPI.createWithPayload(payload)
       appStore.showSuccess(t('keys.keyCreatedSuccess'))
@@ -2402,12 +2678,13 @@ const submitKeyForm = async () => {
     closeModals()
     loadApiKeys()
   } catch (error: any) {
-    const errorMsg = error?.reason === 'API_KEY_LIMIT_REACHED'
-      ? t('keys.apiKeyLimitReached', {
-          current: error?.metadata?.current ?? '?',
-          limit: error?.metadata?.limit ?? '?'
-        })
-      : error?.message || t('keys.failedToSave')
+    const errorMsg =
+      error?.reason === 'API_KEY_LIMIT_REACHED'
+        ? t('keys.apiKeyLimitReached', {
+            current: error?.metadata?.current ?? '?',
+            limit: error?.metadata?.limit ?? '?',
+          })
+        : error?.message || t('keys.failedToSave')
     appStore.showError(errorMsg)
     // 创建失败时不推进引导。
   } finally {
@@ -2419,26 +2696,39 @@ const submitKeyForm = async () => {
 const onScopeChange = () => {
   pagination.value.page = 1
   filterGroupId.value = ''
-  void Promise.all([loadApiKeys(), loadGroups(), loadUserGroupRates(), loadBillingOptions(), loadFormGroups()])
+  void Promise.all([
+    loadApiKeys(),
+    loadGroups(),
+    loadUserGroupRates(),
+    loadBillingOptions(),
+    loadFormGroups(),
+  ])
 }
 
 const handleSubmit = async () => {
   // 空输入按 0 提交，其余值需满足数据库整数范围。
   const requestLimits = [formData.value.concurrency_limit, formData.value.rpm_limit]
-  if (requestLimits.some(value => !Number.isInteger(Number(value || 0)) || Number(value || 0) < 0 || Number(value || 0) > 2147483647)) {
+  if (
+    requestLimits.some(
+      (value) =>
+        !Number.isInteger(Number(value || 0)) ||
+        Number(value || 0) < 0 ||
+        Number(value || 0) > 2147483647,
+    )
+  ) {
     appStore.showError(t('keys.requestLimitsInvalid'))
     return
   }
 
-	if (modelMappingFormError.value) {
-		appStore.showError(modelMappingFormError.value)
-		return
-	}
+  if (modelMappingFormError.value) {
+    appStore.showError(modelMappingFormError.value)
+    return
+  }
 
-	if (formData.value.is_composite && compositeFormError.value) {
-		appStore.showError(compositeFormError.value)
-		return
-	}
+  if (formData.value.is_composite && compositeFormError.value) {
+    appStore.showError(compositeFormError.value)
+    return
+  }
 
   if (formData.value.billing_mode === 'subscription' && !formData.value.preferred_subscription_id) {
     appStore.showError(t('keys.billing.subscriptionRequired'))
@@ -2518,7 +2808,7 @@ const closeModals = () => {
     enable_expiration: false,
     expiration_preset: '30',
     expiration_date: '',
-    fallback_when_group_unavailable: true
+    fallback_when_group_unavailable: true,
   }
 }
 
@@ -2573,7 +2863,7 @@ const resetRateLimitUsage = async () => {
     // 刷新 Key 数据。
     await loadApiKeys()
     // 用刷新后的数据更新当前编辑对象。
-    const refreshedKey = apiKeys.value.find(k => k.id === selectedKey.value!.id)
+    const refreshedKey = apiKeys.value.find((k) => k.id === selectedKey.value!.id)
     if (refreshedKey) {
       selectedKey.value = refreshedKey
     }
@@ -2586,23 +2876,44 @@ const resetRateLimitUsage = async () => {
 // Key 内嵌分组缺少目录时，从已加载的可见分组中读取。
 const groupWithModels = (key: ApiKey | null): Group | undefined => {
   if (!key?.group_id) return undefined
-  const available = groups.value.find(group => group.id === key.group_id)
-  return groupForKeyConfig(available ? { ...key.group, ...available } : key.group ?? undefined, key.model_mapping)
+  const available = groups.value.find((group) => group.id === key.group_id)
+  return groupForKeyConfig(
+    available ? { ...key.group, ...available } : (key.group ?? undefined),
+    key.model_mapping,
+  )
 }
 const selectedKeyGroup = computed(() => groupWithModels(selectedKey.value))
-const selectedCompositeGroups = computed(() => (selectedKey.value?.composite_groups ?? []).map(binding => ({
-  ...binding, group: groupForKeyConfig(groups.value.find(group => group.id === binding.group_id) ?? binding.group, selectedKey.value?.model_mapping),
-})))
+const selectedCompositeGroups = computed(() =>
+  (selectedKey.value?.composite_groups ?? []).map((binding) => ({
+    ...binding,
+    group: groupForKeyConfig(
+      groups.value.find((group) => group.id === binding.group_id) ?? binding.group,
+      selectedKey.value?.model_mapping,
+    ),
+  })),
+)
 const ccClient = ref<CcSwitchClientType>('claude')
 const ccModel = ref('')
 const ccGroup = computed(() => groupWithModels(pendingCcsRow.value))
-const ccClientOptions = computed(() => availableClients(ccGroup.value?.allowed_protocols ?? []).filter(client => client !== 'opencode').map(client => ({ value: client, label: CLIENT_LABELS[client] })))
+const ccClientOptions = computed(() =>
+  availableClients(ccGroup.value?.allowed_protocols ?? [])
+    .filter((client) => client !== 'opencode')
+    .map((client) => ({ value: client, label: CLIENT_LABELS[client] })),
+)
 const ccModelOptions = computed(() => {
   const protocol = clientProtocol(ccClient.value, ccGroup.value?.allowed_protocols ?? [])
-  return protocol ? modelsForProtocol(ccGroup.value, protocol).map(model => ({ value: model, label: model })) : []
+  return protocol
+    ? modelsForProtocol(ccGroup.value, protocol).map((model) => ({ value: model, label: model }))
+    : []
 })
-watch(ccClientOptions, options => { if (!options.some(option => option.value === ccClient.value)) ccClient.value = options[0]?.value as CcSwitchClientType ?? 'claude' })
-watch(ccModelOptions, options => { if (!options.some(option => option.value === ccModel.value)) ccModel.value = options[0]?.value ?? '' })
+watch(ccClientOptions, (options) => {
+  if (!options.some((option) => option.value === ccClient.value))
+    ccClient.value = (options[0]?.value as CcSwitchClientType) ?? 'claude'
+})
+watch(ccModelOptions, (options) => {
+  if (!options.some((option) => option.value === ccModel.value))
+    ccModel.value = options[0]?.value ?? ''
+})
 const importToCcswitch = (row: ApiKey) => {
   pendingCcsRow.value = row
   showCcsClientSelect.value = true
@@ -2619,7 +2930,7 @@ const executeCcsImport = (row: ApiKey, clientType: CcSwitchClientType) => {
     clientType,
     providerName,
     apiKey: row.key,
-    usageScript
+    usageScript,
   })
 
   try {
@@ -2638,7 +2949,10 @@ const executeCcsImport = (row: ApiKey, clientType: CcSwitchClientType) => {
 }
 
 const handleCcsClientSelect = (clientType: CcSwitchClientType) => {
-  if (pendingCcsRow.value && ccModelOptions.value.some(option => option.value === ccModel.value)) {
+  if (
+    pendingCcsRow.value &&
+    ccModelOptions.value.some((option) => option.value === ccModel.value)
+  ) {
     executeCcsImport(pendingCcsRow.value, clientType)
   }
   showCcsClientSelect.value = false
@@ -2665,17 +2979,33 @@ function formatResetTime(resetAt: string | null): string {
 onMounted(async () => {
   loadSavedColumns()
   document.addEventListener('click', closeGroupSelector)
-  resetTimer = setInterval(() => { now.value = new Date() }, 60000)
+  resetTimer = setInterval(() => {
+    now.value = new Date()
+  }, 60000)
   await loadPublicSettings()
-  await Promise.all([loadApiKeys(), loadGroups(), loadUserGroupRates(), loadBillingOptions(), loadFormGroups()])
+  await Promise.all([
+    loadApiKeys(),
+    loadGroups(),
+    loadUserGroupRates(),
+    loadBillingOptions(),
+    loadFormGroups(),
+  ])
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', closeGroupSelector)
   abortController?.abort()
-	if (resetTimer) clearInterval(resetTimer)
+  if (resetTimer) clearInterval(resetTimer)
 })
-useLocaleRefresh(() => Promise.all([loadApiKeys(), loadGroups(), loadFormGroups(), loadBillingOptions(), loadPublicSettings()]))
+useLocaleRefresh(() =>
+  Promise.all([
+    loadApiKeys(),
+    loadGroups(),
+    loadFormGroups(),
+    loadBillingOptions(),
+    loadPublicSettings(),
+  ]),
+)
 </script>
 
 <style scoped>

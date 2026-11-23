@@ -28,14 +28,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
 import PendingOAuthCreateAccountForm, {
-  type PendingOAuthCreateAccountPayload
+  type PendingOAuthCreateAccountPayload,
 } from '@/components/auth/PendingOAuthCreateAccountForm.vue'
 import { apiClient } from '@/api/client'
 import { useAuthStore, useAppStore } from '@/stores'
-import {
-  persistOAuthTokenContext,
-  type PendingOAuthExchangeResponse
-} from '@/api/auth'
+import { persistOAuthTokenContext, type PendingOAuthExchangeResponse } from '@/api/auth'
 import { clearAllAffiliateCodes } from '@/utils/oauthAffiliate'
 
 const route = useRoute()
@@ -60,7 +57,10 @@ function sanitizeRedirectPath(path: string | null | undefined): string {
 }
 
 function getRequestErrorMessage(error: unknown, fallback: string): string {
-  const err = error as { message?: string; response?: { data?: { detail?: string; message?: string } } }
+  const err = error as {
+    message?: string
+    response?: { data?: { detail?: string; message?: string } }
+  }
   return err.response?.data?.detail || err.response?.data?.message || err.message || fallback
 }
 
@@ -76,24 +76,23 @@ async function handleCreateAccount(payload: PendingOAuthCreateAccountPayload) {
         redirect?: string
         existing_account_bindable?: boolean
       }
-    >(
-      '/auth/oauth/pending/create-account',
-      {
-        email: payload.email,
-        password: payload.password,
-        verify_code: payload.verifyCode || undefined,
-        ...(payload.turnstileToken ? { turnstile_token: payload.turnstileToken } : {}),
-        ...(payload.tencentCaptchaTicket
-          ? {
-              tencent_captcha_ticket: payload.tencentCaptchaTicket,
-              tencent_captcha_randstr: payload.tencentCaptchaRandstr
+    >('/auth/oauth/pending/create-account', {
+      email: payload.email,
+      password: payload.password,
+      verify_code: payload.verifyCode || undefined,
+      ...(payload.turnstileToken ? { turnstile_token: payload.turnstileToken } : {}),
+      ...(payload.tencentCaptchaTicket
+        ? {
+            tencent_captcha_ticket: payload.tencentCaptchaTicket,
+            tencent_captcha_randstr: payload.tencentCaptchaRandstr,
           }
-          : {}),
-        invitation_code: payload.invitationCode || undefined
-      }
-    )
+        : {}),
+      invitation_code: payload.invitationCode || undefined,
+    })
 
-    const redirect = sanitizeRedirectPath(data.redirect || (route.query.redirect as string | undefined))
+    const redirect = sanitizeRedirectPath(
+      data.redirect || (route.query.redirect as string | undefined),
+    )
 
     if (data.access_token) {
       persistOAuthTokenContext(data)

@@ -24,18 +24,10 @@
       :placeholder="IMPORT_JSON_PLACEHOLDER"
     ></textarea>
     <div class="flex gap-2">
-      <button
-        type="button"
-        class="btn btn-primary btn-sm"
-        @click="applyImport"
-      >
+      <button type="button" class="btn btn-primary btn-sm" @click="applyImport">
         {{ t('admin.providers.headerOverride.importJsonApply') }}
       </button>
-      <button
-        type="button"
-        class="btn btn-secondary btn-sm"
-        @click="closeImportPanel"
-      >
+      <button type="button" class="btn btn-secondary btn-sm" @click="closeImportPanel">
         {{ t('admin.providers.headerOverride.importJsonCancel') }}
       </button>
     </div>
@@ -53,7 +45,7 @@ import { useClipboard } from '@/composables/useClipboard'
 import {
   parseHeaderOverridesJson,
   serializeHeaderOverrideRows,
-  type HeaderOverrideRow
+  type HeaderOverrideRow,
 } from './credentialsBuilder'
 
 const props = defineProps<{

@@ -1,18 +1,33 @@
 <template>
-  <SettingsCard :title="t('admin.settings.responsesWS.title')" :description="t('admin.settings.responsesWS.description')" data-testid="responses-ws-settings">
+  <SettingsCard
+    :title="t('admin.settings.responsesWS.title')"
+    :description="t('admin.settings.responsesWS.description')"
+    data-testid="responses-ws-settings"
+  >
     <template #actions>
-      <button type="button" class="btn btn-secondary btn-sm h-9 shrink-0" :disabled="!canRestore" @click="restore">
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm h-9 shrink-0"
+        :disabled="!canRestore"
+        @click="restore"
+      >
         <Icon name="undo" size="sm" />
         {{ t('admin.settings.responsesWS.restore') }}
       </button>
     </template>
     <SettingsNotice v-if="error" tone="error">
       <p>{{ error }}</p>
-      <button type="button" class="font-medium underline underline-offset-2" @click="load">{{ t('admin.settings.responsesWS.retry') }}</button>
+      <button type="button" class="font-medium underline underline-offset-2" @click="load">{{
+        t('admin.settings.responsesWS.retry')
+      }}</button>
     </SettingsNotice>
     <template v-if="effective">
-      <SettingsNotice v-if="resetAll" tone="warning">{{ t('admin.settings.responsesWS.restoring') }}</SettingsNotice>
-      <SettingsNotice v-else tone="info">{{ t('admin.settings.responsesWS.applies') }}</SettingsNotice>
+      <SettingsNotice v-if="resetAll" tone="warning">{{
+        t('admin.settings.responsesWS.restoring')
+      }}</SettingsNotice>
+      <SettingsNotice v-else tone="info">{{
+        t('admin.settings.responsesWS.applies')
+      }}</SettingsNotice>
       <SettingsSection
         v-for="group in basicGroups"
         :key="group.key"
@@ -30,13 +45,23 @@
         </div>
       </SettingsSection>
       <section class="settings-section">
-        <Disclosure summary-class="flex w-full flex-wrap items-baseline gap-x-2 gap-y-1 rounded-compact text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+        <Disclosure
+          summary-class="flex w-full flex-wrap items-baseline gap-x-2 gap-y-1 rounded-compact text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+        >
           <template #summary>
-            <span class="text-sm font-semibold text-primary-900 dark:text-dark-50">{{ t('admin.settings.responsesWS.advanced') }}</span>
-            <span class="text-xs text-primary-900/80 dark:text-dark-300">{{ t('admin.settings.responsesWS.advancedHint') }}</span>
+            <span class="text-sm font-semibold text-primary-900 dark:text-dark-50">{{
+              t('admin.settings.responsesWS.advanced')
+            }}</span>
+            <span class="text-xs text-primary-900/80 dark:text-dark-300">{{
+              t('admin.settings.responsesWS.advancedHint')
+            }}</span>
           </template>
           <div class="space-y-6 pt-6">
-            <SettingsSection v-for="group in advancedGroups" :key="group.key" :title="t(`admin.settings.responsesWS.groups.${group.key}.title`)">
+            <SettingsSection
+              v-for="group in advancedGroups"
+              :key="group.key"
+              :title="t(`admin.settings.responsesWS.groups.${group.key}.title`)"
+            >
               <SettingToggleRow
                 v-if="group.toggle"
                 :id="`responses-ws-${group.toggle}`"
@@ -70,7 +95,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getSettings, updateSettings, type ResponsesWSParameters, type ResponsesWSOverrides } from '@/api/admin/settings'
+import {
+  getSettings,
+  updateSettings,
+  type ResponsesWSParameters,
+  type ResponsesWSOverrides,
+} from '@/api/admin/settings'
 import { useSettingsSaveTarget } from '@/composables/useSettingsSaveRegistry'
 import { useDirtyTracker } from '@/composables/useDirtyTracker'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -83,11 +113,17 @@ import SettingsNotice from '@/components/common/settings/SettingsNotice.vue'
 import SettingsSubpanel from '@/components/common/settings/SettingsSubpanel.vue'
 import SettingToggleRow from '@/components/common/settings/SettingToggleRow.vue'
 import ResponsesWSNumberField from './ResponsesWSNumberField.vue'
-import { responsesWsGridClass, responsesWsGroups, responsesWsKeys, type ResponsesWSBooleanKey, type ResponsesWSNumberField as NumberField } from './responsesWsFields'
+import {
+  responsesWsGridClass,
+  responsesWsGroups,
+  responsesWsKeys,
+  type ResponsesWSBooleanKey,
+  type ResponsesWSNumberField as NumberField,
+} from './responsesWsFields'
 
 const { t } = useI18n()
-const basicGroups = responsesWsGroups.filter(group => !group.advanced)
-const advancedGroups = responsesWsGroups.filter(group => group.advanced)
+const basicGroups = responsesWsGroups.filter((group) => !group.advanced)
+const advancedGroups = responsesWsGroups.filter((group) => group.advanced)
 const effective = ref<ResponsesWSParameters>()
 const saved = ref<ResponsesWSOverrides>({})
 const patch = ref<ResponsesWSOverrides>({})
@@ -97,16 +133,23 @@ const error = ref('')
 const proposedOverrides = computed(() => {
   if (resetAll.value) return {}
   const next = { ...saved.value, ...patch.value }
-  return Object.fromEntries(Object.entries(next).filter(([, value]) => value != null).sort(([left], [right]) => left.localeCompare(right)))
+  return Object.fromEntries(
+    Object.entries(next)
+      .filter(([, value]) => value != null)
+      .sort(([left], [right]) => left.localeCompare(right)),
+  )
 })
 const { dirty, markClean } = useDirtyTracker({ responsesWS: () => proposedOverrides.value })
 // 有覆盖值时才需要“全部恢复默认”。
-const canRestore = computed(() => Boolean(effective.value) && !saving.value && Object.keys(proposedOverrides.value).length > 0)
+const canRestore = computed(
+  () =>
+    Boolean(effective.value) && !saving.value && Object.keys(proposedOverrides.value).length > 0,
+)
 
 // 仅发送用户修改的字段，值为 null 表示移除该项覆盖。
 function setValue(key: keyof ResponsesWSParameters, value: number | boolean | null) {
   if (resetAll.value) {
-    patch.value = Object.fromEntries(responsesWsKeys.map(item => [item, null]))
+    patch.value = Object.fromEntries(responsesWsKeys.map((item) => [item, null]))
     resetAll.value = false
   }
   patch.value = { ...patch.value, [key]: value }
@@ -118,7 +161,9 @@ function setNumber(field: NumberField, text: string) {
 // overrideValue 返回字段当前的覆盖值，没有覆盖时返回 null。
 function overrideValue(key: keyof ResponsesWSParameters) {
   if (resetAll.value) return null
-  const value = Object.prototype.hasOwnProperty.call(patch.value, key) ? patch.value[key] : saved.value[key]
+  const value = Object.prototype.hasOwnProperty.call(patch.value, key)
+    ? patch.value[key]
+    : saved.value[key]
   return value ?? null
 }
 // numberFieldProps 生成数字字段的值、占位文字和覆盖状态。
@@ -126,7 +171,7 @@ function numberFieldProps(field: NumberField) {
   const value = overrideValue(field.key)
   return {
     field,
-    modelValue: value == null ? '' as const : Number(value) / field.scale,
+    modelValue: value == null ? ('' as const) : Number(value) / field.scale,
     placeholder: String(Number(effective.value?.[field.key]) / field.scale),
     overridden: value != null,
     disabled: saving.value,
@@ -136,7 +181,10 @@ function numberFieldProps(field: NumberField) {
 function booleanValue(key: ResponsesWSBooleanKey) {
   return Boolean(overrideValue(key) ?? effective.value?.[key])
 }
-function restore() { resetAll.value = true; patch.value = {} }
+function restore() {
+  resetAll.value = true
+  patch.value = {}
+}
 async function load() {
   try {
     const value = await getSettings()
@@ -146,7 +194,9 @@ async function load() {
     resetAll.value = false
     error.value = ''
     markClean('responsesWS')
-  } catch { error.value = t('admin.settings.responsesWS.loadError') }
+  } catch {
+    error.value = t('admin.settings.responsesWS.loadError')
+  }
 }
 async function save() {
   saving.value = true
@@ -157,10 +207,12 @@ async function save() {
     return !error.value
   } catch (cause) {
     error.value = extractApiErrorMessage(cause, t('admin.settings.responsesWS.saveError'), {
-      SETTINGS_APPLY_FAILED: t('admin.settings.responsesWS.applyError')
+      SETTINGS_APPLY_FAILED: t('admin.settings.responsesWS.applyError'),
     })
     return false
-  } finally { saving.value = false }
+  } finally {
+    saving.value = false
+  }
 }
 useSettingsSaveTarget('responses-ws', { dirty, save, discard: load })
 onMounted(load)

@@ -32,7 +32,7 @@ function readCouponMinor(value: string, digits: number): number | null {
 }
 
 export function rechargeCouponAmount(minor: number, currency: string): number {
-  return minor / (10 ** paymentCurrencyFractionDigits(currency))
+  return minor / 10 ** paymentCurrencyFractionDigits(currency)
 }
 
 export function formatRechargeCouponAmount(minor: number, currency: string): string {

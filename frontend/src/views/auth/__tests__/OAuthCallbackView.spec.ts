@@ -164,7 +164,7 @@ describe('OAuthCallbackView', () => {
     await vi.dynamicImportSettled()
 
     expect(locationState.current.href).toBe(
-      '/api/v1/auth/oauth/google/callback?code=provider-code&state=provider-state'
+      '/api/v1/auth/oauth/google/callback?code=provider-code&state=provider-state',
     )
     expect(exchangePendingOAuthCompletionMock).not.toHaveBeenCalled()
   })

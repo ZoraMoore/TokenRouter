@@ -91,10 +91,14 @@ const DashboardHarness = defineComponent({
       void state.load()
       void state.loadFilterOptions()
     })
-    return () => h('div', [
-      h(UserDashboardUsageToolbar, { refreshing: props.refreshing, onRefresh: () => emit('refresh') }),
-      h(UserDashboardUsageChart),
-    ])
+    return () =>
+      h('div', [
+        h(UserDashboardUsageToolbar, {
+          refreshing: props.refreshing,
+          onRefresh: () => emit('refresh'),
+        }),
+        h(UserDashboardUsageChart),
+      ])
   },
 })
 
@@ -141,10 +145,14 @@ describe('UserDashboardUsageChart', () => {
     const wrapper = await mountChart()
 
     expect(usageAPI.getDashboardTrend).toHaveBeenCalledTimes(2)
-    expect(vi.mocked(usageAPI.getDashboardTrend).mock.calls[0][0]).toMatchObject({ granularity: 'day' })
+    expect(vi.mocked(usageAPI.getDashboardTrend).mock.calls[0][0]).toMatchObject({
+      granularity: 'day',
+    })
     expect(wrapper.get('[data-testid="usage-metric-requests"]').text()).toContain('30')
     expect(wrapper.get('[data-testid="usage-delta-requests"]').text()).toContain('+50%')
-    expect(wrapper.get('[data-testid="usage-delta-cost"]').text()).toContain('dashboard.usageChart.noPrevious')
+    expect(wrapper.get('[data-testid="usage-delta-cost"]').text()).toContain(
+      'dashboard.usageChart.noPrevious',
+    )
     // 范围只由日期选择器表达，默认 7 天覆盖今天在内的 7 个日历日
     const picker = wrapper.findComponent(DateRangePicker)
     const start = new Date()
@@ -164,13 +172,20 @@ describe('UserDashboardUsageChart', () => {
     const wrapper = await mountChart()
 
     await wrapper.get('[data-testid="usage-metric-cost"]').trigger('click')
-    wrapper.findComponent(DateRangePicker).vm.$emit('change', { startDate: '2000-01-01', endDate: '2000-01-02', preset: 'last24Hours' })
+    wrapper
+      .findComponent(DateRangePicker)
+      .vm.$emit('change', { startDate: '2000-01-01', endDate: '2000-01-02', preset: 'last24Hours' })
     await flushPromises()
 
     const lastCall = vi.mocked(usageAPI.getDashboardTrend).mock.calls.at(-2)?.[0]
     expect(lastCall).toMatchObject({ granularity: 'hour' })
-    expect(wrapper.get('[data-testid="usage-metric-cost"]').attributes('aria-selected')).toBe('true')
-    expect(JSON.parse(localStorage.getItem('dashboard-usage-chart') || '{}')).toEqual({ metric: 'cost', range: '24h' })
+    expect(wrapper.get('[data-testid="usage-metric-cost"]').attributes('aria-selected')).toBe(
+      'true',
+    )
+    expect(JSON.parse(localStorage.getItem('dashboard-usage-chart') || '{}')).toEqual({
+      metric: 'cost',
+      range: '24h',
+    })
   })
 
   it('Token 指标可以开关分项', async () => {
@@ -261,12 +276,17 @@ describe('UserDashboardUsageChart', () => {
     expect(datasets[0].segment.borderDash({ p1DataIndex: lastIndex })).toEqual([4, 4])
     expect(datasets[0].segment.borderDash({ p1DataIndex: lastIndex - 1 })).toBeUndefined()
 
-    expect(line.props('plugins').map((plugin: { id: string }) => plugin.id)).toEqual(['usageCrosshair', 'usageReveal'])
+    expect(line.props('plugins').map((plugin: { id: string }) => plugin.id)).toEqual([
+      'usageCrosshair',
+      'usageReveal',
+    ])
   })
 
   it('切换指标时重建图表，与首次打开播放同一套入场动画', async () => {
     const today = formatDayKey(new Date())
-    vi.mocked(usageAPI.getDashboardTrend).mockResolvedValue(trendOf([{ date: today, requests: 3 }]) as any)
+    vi.mocked(usageAPI.getDashboardTrend).mockResolvedValue(
+      trendOf([{ date: today, requests: 3 }]) as any,
+    )
     const wrapper = await mountChart()
     const before = wrapper.findComponent(Line).vm
 
@@ -295,8 +315,28 @@ describe('UserDashboardUsageChart', () => {
   it('模型排行跟随当前指标排序，点击后按模型筛选，再点一次取消', async () => {
     vi.mocked(usageAPI.getDashboardModels).mockResolvedValue({
       models: [
-        { model: 'gpt-4o', requests: 5, total_tokens: 900, actual_cost: 1, input_tokens: 0, output_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0, cost: 1 },
-        { model: 'claude-opus', requests: 10, total_tokens: 100, actual_cost: 3, input_tokens: 0, output_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0, cost: 3 },
+        {
+          model: 'gpt-4o',
+          requests: 5,
+          total_tokens: 900,
+          actual_cost: 1,
+          input_tokens: 0,
+          output_tokens: 0,
+          cache_creation_tokens: 0,
+          cache_read_tokens: 0,
+          cost: 1,
+        },
+        {
+          model: 'claude-opus',
+          requests: 10,
+          total_tokens: 100,
+          actual_cost: 3,
+          input_tokens: 0,
+          output_tokens: 0,
+          cache_creation_tokens: 0,
+          cache_read_tokens: 0,
+          cost: 3,
+        },
       ],
       start_date: '',
       end_date: '',
@@ -304,7 +344,8 @@ describe('UserDashboardUsageChart', () => {
     vi.mocked(usageAPI.getDashboardTrend).mockResolvedValue(trendOf([]) as any)
     const wrapper = await mountChart()
 
-    const order = () => wrapper.findAll('[data-testid^="top-model-"]').map((row) => row.attributes('data-testid'))
+    const order = () =>
+      wrapper.findAll('[data-testid^="top-model-"]').map((row) => row.attributes('data-testid'))
     // 默认指标为 Token
     expect(order()).toEqual(['top-model-gpt-4o', 'top-model-claude-opus'])
     await wrapper.get('[data-testid="usage-metric-requests"]').trigger('click')
@@ -313,8 +354,12 @@ describe('UserDashboardUsageChart', () => {
     vi.mocked(usageAPI.getDashboardTrend).mockClear()
     await wrapper.get('[data-testid="top-model-claude-opus"]').trigger('click')
     await flushPromises()
-    expect(vi.mocked(usageAPI.getDashboardTrend).mock.calls[0][0]).toMatchObject({ model: 'claude-opus' })
-    expect(wrapper.get('[data-testid="top-model-claude-opus"]').attributes('aria-pressed')).toBe('true')
+    expect(vi.mocked(usageAPI.getDashboardTrend).mock.calls[0][0]).toMatchObject({
+      model: 'claude-opus',
+    })
+    expect(wrapper.get('[data-testid="top-model-claude-opus"]').attributes('aria-pressed')).toBe(
+      'true',
+    )
 
     await wrapper.get('[data-testid="top-model-claude-opus"]').trigger('click')
     await flushPromises()

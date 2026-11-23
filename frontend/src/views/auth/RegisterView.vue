@@ -27,7 +27,12 @@
       </div>
 
       <!-- Registration Form -->
-      <form v-else @submit.prevent="handleRegister" :novalidate="agreementGateActive" class="space-y-5">
+      <form
+        v-else
+        @submit.prevent="handleRegister"
+        :novalidate="agreementGateActive"
+        class="space-y-5"
+      >
         <!-- Email Input -->
         <div>
           <label for="email" class="input-label">
@@ -97,7 +102,9 @@
               <Icon
                 name="key"
                 size="md"
-                :class="invitationValidation.valid ? 'text-green-500' : 'text-gray-400 dark:text-dark-500'"
+                :class="
+                  invitationValidation.valid ? 'text-green-500' : 'text-gray-400 dark:text-dark-500'
+                "
               />
             </div>
             <input
@@ -107,8 +114,10 @@
               :disabled="registrationActionDisabled"
               class="input input-has-icon input-has-icon-right"
               :class="{
-                'border-green-500 focus:border-green-500 focus:ring-green-500': invitationValidation.valid,
-                'border-red-500 focus:border-red-500 focus:ring-red-500': invitationValidation.invalid || errors.invitation_code
+                'border-green-500 focus:border-green-500 focus:ring-green-500':
+                  invitationValidation.valid,
+                'border-red-500 focus:border-red-500 focus:ring-red-500':
+                  invitationValidation.invalid || errors.invitation_code,
               }"
               :placeholder="t('auth.invitationCodePlaceholder')"
               @input="handleInvitationCodeInput"
@@ -125,13 +134,19 @@
             <div v-else-if="invitationValidation.valid" class="input-icon-right">
               <Icon name="checkCircle" size="md" class="text-green-500" :animate-on-hover="false" />
             </div>
-            <div v-else-if="invitationValidation.invalid || errors.invitation_code" class="input-icon-right">
+            <div
+              v-else-if="invitationValidation.invalid || errors.invitation_code"
+              class="input-icon-right"
+            >
               <Icon name="exclamationCircle" size="md" class="text-red-500" />
             </div>
           </div>
           <!-- Invitation code validation result -->
           <MotionTransition name="fade-slow">
-            <div v-if="invitationValidation.valid" class="mt-2 flex items-center gap-2 rounded-control bg-green-50 px-3 py-2 dark:bg-green-900/20">
+            <div
+              v-if="invitationValidation.valid"
+              class="mt-2 flex items-center gap-2 rounded-control bg-green-50 px-3 py-2 dark:bg-green-900/20"
+            >
               <Icon
                 name="checkCircle"
                 size="sm"
@@ -149,7 +164,9 @@
         <div v-else-if="affiliateEnabled" data-testid="affiliate-invitation-field">
           <label for="affiliate_code" class="input-label">
             {{ t('auth.invitationCodeLabel') }}
-            <span class="ml-1 text-xs font-normal text-gray-400 dark:text-dark-500">({{ t('common.optional') }})</span>
+            <span class="ml-1 text-xs font-normal text-gray-400 dark:text-dark-500"
+              >({{ t('common.optional') }})</span
+            >
           </label>
           <div class="input-icon-wrap input-icon-lg">
             <div class="input-icon">
@@ -170,14 +187,18 @@
         <div v-if="promoCodeEnabled">
           <label for="promo_code" class="input-label">
             {{ t('auth.promoCodeLabel') }}
-            <span class="ml-1 text-xs font-normal text-gray-400 dark:text-dark-500">({{ t('common.optional') }})</span>
+            <span class="ml-1 text-xs font-normal text-gray-400 dark:text-dark-500"
+              >({{ t('common.optional') }})</span
+            >
           </label>
           <div class="input-icon-wrap input-icon-lg">
             <div class="input-icon">
               <Icon
                 name="gift"
                 size="md"
-                :class="promoValidation.valid ? 'text-green-500' : 'text-gray-400 dark:text-dark-500'"
+                :class="
+                  promoValidation.valid ? 'text-green-500' : 'text-gray-400 dark:text-dark-500'
+                "
               />
             </div>
             <input
@@ -187,8 +208,9 @@
               :disabled="registrationActionDisabled"
               class="input input-has-icon input-has-icon-right"
               :class="{
-                'border-green-500 focus:border-green-500 focus:ring-green-500': promoValidation.valid,
-                'border-red-500 focus:border-red-500 focus:ring-red-500': promoValidation.invalid
+                'border-green-500 focus:border-green-500 focus:ring-green-500':
+                  promoValidation.valid,
+                'border-red-500 focus:border-red-500 focus:ring-red-500': promoValidation.invalid,
               }"
               :placeholder="t('auth.promoCodePlaceholder')"
               @input="handlePromoCodeInput"
@@ -211,10 +233,17 @@
           </div>
           <!-- Promo code validation result -->
           <MotionTransition name="fade-slow">
-            <div v-if="promoValidation.valid" class="mt-2 flex items-center gap-2 rounded-control bg-green-50 px-3 py-2 dark:bg-green-900/20">
+            <div
+              v-if="promoValidation.valid"
+              class="mt-2 flex items-center gap-2 rounded-control bg-green-50 px-3 py-2 dark:bg-green-900/20"
+            >
               <Icon name="gift" size="sm" class="text-green-600 dark:text-green-400" />
               <span class="text-sm text-green-700 dark:text-green-400">
-                {{ t('auth.promoCodeValid', { amount: formatBalanceAmount(promoValidation.bonusAmount, { fractionDigits: 2 }) }) }}
+                {{
+                  t('auth.promoCodeValid', {
+                    amount: formatBalanceAmount(promoValidation.bonusAmount, { fractionDigits: 2 }),
+                  })
+                }}
               </span>
             </div>
           </MotionTransition>
@@ -255,7 +284,10 @@
         <!-- 提交按钮 -->
         <button
           type="submit"
-          :disabled="registrationActionDisabled || (!agreementGateActive && turnstileEnabled && !turnstileToken)"
+          :disabled="
+            registrationActionDisabled ||
+            (!agreementGateActive && turnstileEnabled && !turnstileToken)
+          "
           class="btn btn-primary w-full"
         >
           <Icon
@@ -276,7 +308,16 @@
         </button>
       </form>
 
-      <div v-if="linuxdoOAuthEnabled || wechatOAuthEnabled || oidcOAuthEnabled || githubOAuthEnabled || googleOAuthEnabled" class="space-y-4">
+      <div
+        v-if="
+          linuxdoOAuthEnabled ||
+          wechatOAuthEnabled ||
+          oidcOAuthEnabled ||
+          githubOAuthEnabled ||
+          googleOAuthEnabled
+        "
+        class="space-y-4"
+      >
         <div class="flex items-center gap-3">
           <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
           <span class="text-xs text-gray-500 dark:text-dark-400">
@@ -357,25 +398,21 @@ import {
   startOAuthLogin,
   type OAuthLoginStart,
   validatePromoCode,
-  validateInvitationCode
+  validateInvitationCode,
 } from '@/api/auth'
 import { buildAuthErrorMessage } from '@/utils/authError'
 import {
   LOGIN_AGREEMENT_STORAGE_KEY,
   hasAcceptedLoginAgreement,
-  revokeLoginAgreement
+  revokeLoginAgreement,
 } from '@/utils/loginAgreement'
 import { extractApiErrorCode, extractI18nErrorMessage } from '@/utils/apiError'
 import {
   formatRegistrationEmailSuffixWhitelistForMessage,
   isRegistrationEmailSuffixAllowed,
-  normalizeRegistrationEmailSuffixWhitelist
+  normalizeRegistrationEmailSuffixWhitelist,
 } from '@/utils/registrationEmailPolicy'
-import {
-  clearAffiliateCode,
-  loadAffiliateCode,
-  resolveAffiliateCode
-} from '@/utils/oauthAffiliate'
+import { clearAffiliateCode, loadAffiliateCode, resolveAffiliateCode } from '@/utils/oauthAffiliate'
 import type { LoginAgreementDocument, PublicSettings } from '@/types'
 
 const { t, locale } = useI18n()
@@ -437,17 +474,15 @@ const aliyunCaptchaReady = computed(
   () =>
     aliyunCaptchaEnabled.value &&
     Boolean(aliyunCaptchaSceneId.value) &&
-    Boolean(aliyunCaptchaPrefix.value)
+    Boolean(aliyunCaptchaPrefix.value),
 )
 // 动作触发式验证码（腾讯/阿里云）：提交、OAuth 启动时弹窗验证
 const actionCaptchaEnabled = computed(
   () =>
-    (tencentCaptchaEnabled.value && Boolean(tencentCaptchaAppId.value)) ||
-    aliyunCaptchaReady.value
+    (tencentCaptchaEnabled.value && Boolean(tencentCaptchaAppId.value)) || aliyunCaptchaReady.value,
 )
 const captchaEnabled = computed(
-  () =>
-    (turnstileEnabled.value && Boolean(turnstileSiteKey.value)) || actionCaptchaEnabled.value
+  () => (turnstileEnabled.value && Boolean(turnstileSiteKey.value)) || actionCaptchaEnabled.value,
 )
 
 // Promo code validation
@@ -456,7 +491,7 @@ const promoValidation = reactive({
   valid: false,
   invalid: false,
   bonusAmount: null as number | null,
-  message: ''
+  message: '',
 })
 let promoValidateTimeout: ReturnType<typeof setTimeout> | null = null
 let promoValidationPromise: Promise<void> | null = null
@@ -467,7 +502,7 @@ const invitationValidating = ref<boolean>(false)
 const invitationValidation = reactive({
   valid: false,
   invalid: false,
-  message: ''
+  message: '',
 })
 let invitationValidateTimeout: ReturnType<typeof setTimeout> | null = null
 let invitationValidationPromise: Promise<void> | null = null
@@ -478,34 +513,35 @@ const formData = reactive({
   password: '',
   promo_code: '',
   invitation_code: '',
-  aff_code: ''
+  aff_code: '',
 })
 
 const errors = reactive({
   email: '',
   password: '',
   turnstile: '',
-  invitation_code: ''
+  invitation_code: '',
 })
 
-const validationToastMessage = computed(() =>
-  errors.email ||
-  errors.password ||
-  (invitationValidation.invalid ? invitationValidation.message : '') ||
-  errors.invitation_code ||
-  (promoValidation.invalid ? promoValidation.message : '') ||
-  errors.turnstile ||
-  ''
+const validationToastMessage = computed(
+  () =>
+    errors.email ||
+    errors.password ||
+    (invitationValidation.invalid ? invitationValidation.message : '') ||
+    errors.invitation_code ||
+    (promoValidation.invalid ? promoValidation.message : '') ||
+    errors.turnstile ||
+    '',
 )
 
-const agreementGateActive = computed(
-  () => loginAgreementEnabled.value && !agreementAccepted.value
-)
+const agreementGateActive = computed(() => loginAgreementEnabled.value && !agreementAccepted.value)
 
 const registrationActionDisabled = computed(
   // 弹窗模式在同意条款后开放注册操作。复选框模式允许先填写，在触发认证动作时校验同意状态。
-  () => isLoading.value || !settingsLoaded.value ||
-    (agreementGateActive.value && loginAgreementMode.value !== 'checkbox')
+  () =>
+    isLoading.value ||
+    !settingsLoaded.value ||
+    (agreementGateActive.value && loginAgreementMode.value !== 'checkbox'),
 )
 
 watch(validationToastMessage, (value, previousValue) => {
@@ -552,7 +588,7 @@ onMounted(async () => {
     githubOAuthEnabled.value = settings.github_oauth_enabled
     googleOAuthEnabled.value = settings.google_oauth_enabled
     registrationEmailSuffixWhitelist.value = normalizeRegistrationEmailSuffixWhitelist(
-      settings.registration_email_suffix_whitelist || []
+      settings.registration_email_suffix_whitelist || [],
     )
     emailDomainQuotaEnabled.value = settings.registration_email_domain_quota_enabled === true
     applyLoginAgreementSettings(settings)
@@ -580,7 +616,7 @@ watch(
   () => [route.query.aff, route.query.aff_code],
   () => {
     syncAffiliateCode()
-  }
+  },
 )
 
 onUnmounted(() => {
@@ -595,7 +631,6 @@ onUnmounted(() => {
 function resolveLocalizedSiteName(settings: PublicSettings | null): string {
   return settings?.site_name?.trim() || 'TokenRouter'
 }
-
 
 // ==================== 登录条款 ====================
 
@@ -617,9 +652,12 @@ function applyLoginAgreementSettings(settings: {
     settings.login_agreement_revision ||
     `${loginAgreementUpdatedAt.value}:${documents.map((doc) => `${doc.id}:${doc.title}`).join('|')}`
 
-  agreementAccepted.value = !loginAgreementEnabled.value || hasAcceptedLoginAgreement(loginAgreementRevision.value)
+  agreementAccepted.value =
+    !loginAgreementEnabled.value || hasAcceptedLoginAgreement(loginAgreementRevision.value)
   showAgreementModal.value =
-    loginAgreementEnabled.value && !agreementAccepted.value && loginAgreementMode.value !== 'checkbox'
+    loginAgreementEnabled.value &&
+    !agreementAccepted.value &&
+    loginAgreementMode.value !== 'checkbox'
 }
 
 function acceptLoginAgreement(): void {
@@ -628,8 +666,8 @@ function acceptLoginAgreement(): void {
       LOGIN_AGREEMENT_STORAGE_KEY,
       JSON.stringify({
         revision: loginAgreementRevision.value,
-        accepted_at: new Date().toISOString()
-      })
+        accepted_at: new Date().toISOString(),
+      }),
     )
   }
   agreementAccepted.value = true
@@ -876,18 +914,13 @@ async function handleOAuthStart(request: OAuthLoginStart): Promise<void> {
       tencentCaptchaEnabled.value
         ? {
             tencent_captcha_ticket: proof.token,
-            tencent_captcha_randstr: proof.randstr
+            tencent_captcha_randstr: proof.randstr,
           }
-        : { turnstile_token: proof.token }
+        : { turnstile_token: proof.token },
     )
     window.location.href = result.authorize_url
   } catch (error: unknown) {
-    errorMessage.value = extractI18nErrorMessage(
-      error,
-      t,
-      'auth.errors',
-      t('auth.turnstileFailed')
-    )
+    errorMessage.value = extractI18nErrorMessage(error, t, 'auth.errors', t('auth.turnstileFailed'))
     appStore.showError(errorMessage.value)
   } finally {
     resetCaptchaProof()
@@ -915,17 +948,21 @@ function validateEmail(email: string): boolean {
 
 function buildEmailSuffixNotAllowedMessage(): string {
   const normalizedWhitelist = normalizeRegistrationEmailSuffixWhitelist(
-    registrationEmailSuffixWhitelist.value
+    registrationEmailSuffixWhitelist.value,
   )
   if (normalizedWhitelist.length === 0) {
     return t('auth.emailSuffixNotAllowed')
   }
-  const separator = String(locale.value || '').toLowerCase().startsWith('zh') ? '、' : ', '
+  const separator = String(locale.value || '')
+    .toLowerCase()
+    .startsWith('zh')
+    ? '、'
+    : ', '
   return t('auth.emailSuffixNotAllowedWithAllowed', {
     suffixes: formatRegistrationEmailSuffixWhitelistForMessage(normalizedWhitelist, {
       separator,
-      more: (count) => t('auth.emailSuffixAllowedMore', { count })
-    })
+      more: (count) => t('auth.emailSuffixAllowedMore', { count }),
+    }),
   })
 }
 
@@ -1065,11 +1102,13 @@ async function handleRegister(): Promise<void> {
           turnstile_token:
             turnstileEnabled.value || aliyunCaptchaEnabled.value ? turnstileToken.value : undefined,
           tencent_captcha_ticket: tencentCaptchaEnabled.value ? turnstileToken.value : undefined,
-          tencent_captcha_randstr: tencentCaptchaEnabled.value ? tencentCaptchaRandstr.value : undefined,
+          tencent_captcha_randstr: tencentCaptchaEnabled.value
+            ? tencentCaptchaRandstr.value
+            : undefined,
           promo_code: formData.promo_code || undefined,
           invitation_code: formData.invitation_code || undefined,
-          aff_code: affCode || undefined
-        })
+          aff_code: affCode || undefined,
+        }),
       )
 
       // Navigate to email verification page
@@ -1084,10 +1123,12 @@ async function handleRegister(): Promise<void> {
       turnstile_token:
         turnstileEnabled.value || aliyunCaptchaEnabled.value ? turnstileToken.value : undefined,
       tencent_captcha_ticket: tencentCaptchaEnabled.value ? turnstileToken.value : undefined,
-      tencent_captcha_randstr: tencentCaptchaEnabled.value ? tencentCaptchaRandstr.value : undefined,
+      tencent_captcha_randstr: tencentCaptchaEnabled.value
+        ? tencentCaptchaRandstr.value
+        : undefined,
       promo_code: formData.promo_code || undefined,
       invitation_code: formData.invitation_code || undefined,
-      aff_code: affCode || undefined
+      aff_code: affCode || undefined,
     })
     clearAffiliateCode()
 
@@ -1118,5 +1159,4 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
 }
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

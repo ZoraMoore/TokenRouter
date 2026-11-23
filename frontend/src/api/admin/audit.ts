@@ -70,7 +70,7 @@ export async function clear(totpCode: string): Promise<{ deleted: number }> {
 export const auditAPI = {
   list,
   get,
-  clear
+  clear,
 }
 
 export default auditAPI

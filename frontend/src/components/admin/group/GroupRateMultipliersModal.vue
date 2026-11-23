@@ -1,9 +1,15 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.groups.rateMultipliersTitle')" width="wide" @close="handleClose">
+  <BaseDialog
+    :show="show"
+    :title="t('admin.groups.rateMultipliersTitle')"
+    width="wide"
+    @close="handleClose"
+  >
     <div v-if="group" class="space-y-4">
       <!-- 分组信息 -->
-      <div class="flex flex-wrap items-center gap-3 rounded-control bg-gray-50 px-4 py-2.5 text-sm dark:bg-dark-700">
-
+      <div
+        class="flex flex-wrap items-center gap-3 rounded-control bg-gray-50 px-4 py-2.5 text-sm dark:bg-dark-700"
+      >
         <span class="font-medium text-gray-900 dark:text-white">{{ group.name }}</span>
         <span class="text-gray-400">|</span>
         <span class="text-gray-600 dark:text-gray-400">
@@ -30,7 +36,8 @@
             />
             <MotionTransition name="dropdown-fade">
               <div
-                v-if="showDropdown && searchResults.length > 0" :inert="!(showDropdown && searchResults.length > 0) || undefined"
+                v-if="showDropdown && searchResults.length > 0"
+                :inert="!(showDropdown && searchResults.length > 0) || undefined"
                 class="dropdown left-0 right-0 top-full z-10 mt-1 max-h-48 overflow-y-auto py-0"
               >
                 <button
@@ -41,7 +48,9 @@
                   @click="selectUser(user)"
                 >
                   <span class="text-gray-400">#{{ user.id }}</span>
-                  <span class="text-gray-900 dark:text-white">{{ user.username || user.email }}</span>
+                  <span class="text-gray-900 dark:text-white">{{
+                    user.username || user.email
+                  }}</span>
                   <span v-if="user.username" class="text-xs text-gray-400">{{ user.email }}</span>
                 </button>
               </div>
@@ -69,8 +78,13 @@
         </div>
 
         <!-- 批量调整 + 全部清空 -->
-        <div v-if="localEntries.length > 0" class="mt-3 flex items-center gap-2 border-t border-gray-100 pt-3 dark:border-dark-600">
-          <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.batchAdjust') }}</span>
+        <div
+          v-if="localEntries.length > 0"
+          class="mt-3 flex items-center gap-2 border-t border-gray-100 pt-3 dark:border-dark-600"
+        >
+          <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{
+            t('admin.groups.batchAdjust')
+          }}</span>
           <div class="flex items-center gap-1.5">
             <span class="text-xs text-gray-400">×</span>
             <input
@@ -106,30 +120,66 @@
       <!-- 已设置的用户列表 -->
       <div>
         <h4 class="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.groups.rateMultipliers') }} <span v-if="!loading">({{ localEntries.length }})</span>
+          {{ t('admin.groups.rateMultipliers') }}
+          <span v-if="!loading">({{ localEntries.length }})</span>
         </h4>
 
-        <div v-if="!loading && localEntries.length === 0" class="py-6 text-center text-sm text-gray-400 dark:text-gray-500">
+        <div
+          v-if="!loading && localEntries.length === 0"
+          class="py-6 text-center text-sm text-gray-400 dark:text-gray-500"
+        >
           {{ t('admin.groups.noRateMultipliers') }}
         </div>
 
         <!-- 表体滚动与分页共用外框，分页保持可见。 -->
-        <div v-else class="overflow-hidden rounded-surface border border-gray-200 dark:border-dark-600">
+        <div
+          v-else
+          class="overflow-hidden rounded-surface border border-gray-200 dark:border-dark-600"
+        >
           <div class="max-h-panel overflow-auto">
             <table :aria-busy="loading" class="w-full min-w-max text-sm">
-              <thead class="sticky top-0 z-[1]"> <!-- check-ui-allow: 弹窗内 sticky 表头局部层级 -->
-                <tr class="border-b border-gray-200 bg-gray-50 dark:border-dark-600 dark:bg-dark-700">
-                  <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.columns.userEmail') }}</th>
-                  <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">ID</th>
-                  <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.columns.userName') }}</th>
-                  <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.columns.userNotes') }}</th>
-                  <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.columns.userStatus') }}</th>
-                  <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.columns.rateMultiplier') }}</th>
-                  <th v-if="showFinalRate" class="px-3 py-2 text-left text-xs font-medium text-primary-600 dark:text-primary-400">{{ t('admin.groups.finalRate') }}</th>
+              <thead class="sticky top-0 z-[1]">
+                <!-- check-ui-allow: 弹窗内 sticky 表头局部层级 -->
+                <tr
+                  class="border-b border-gray-200 bg-gray-50 dark:border-dark-600 dark:bg-dark-700"
+                >
+                  <th
+                    class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+                    >{{ t('admin.groups.columns.userEmail') }}</th
+                  >
+                  <th
+                    class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+                    >ID</th
+                  >
+                  <th
+                    class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+                    >{{ t('admin.groups.columns.userName') }}</th
+                  >
+                  <th
+                    class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+                    >{{ t('admin.groups.columns.userNotes') }}</th
+                  >
+                  <th
+                    class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+                    >{{ t('admin.groups.columns.userStatus') }}</th
+                  >
+                  <th
+                    class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+                    >{{ t('admin.groups.columns.rateMultiplier') }}</th
+                  >
+                  <th
+                    v-if="showFinalRate"
+                    class="px-3 py-2 text-left text-xs font-medium text-primary-600 dark:text-primary-400"
+                    >{{ t('admin.groups.finalRate') }}</th
+                  >
                   <th class="w-10 px-2 py-2"></th>
                 </tr>
               </thead>
-              <TableSkeletonBody v-if="loading" :columns="showFinalRate ? 8 : 7" cell-class="px-3 py-2" />
+              <TableSkeletonBody
+                v-if="loading"
+                :columns="showFinalRate ? 8 : 7"
+                cell-class="px-3 py-2"
+              />
               <tbody v-else class="divide-y divide-gray-100 dark:divide-dark-600">
                 <tr
                   v-for="entry in paginatedLocalEntries"
@@ -137,16 +187,24 @@
                   class="hover:bg-gray-50 dark:hover:bg-dark-700/50"
                 >
                   <td class="px-3 py-2 text-gray-600 dark:text-gray-400">{{ entry.user_email }}</td>
-                  <td class="whitespace-nowrap px-3 py-2 text-gray-400 dark:text-gray-500">{{ entry.user_id }}</td>
-                  <td class="whitespace-nowrap px-3 py-2 text-gray-900 dark:text-white">{{ entry.user_name || '-' }}</td>
-                  <td class="max-w-[160px] truncate px-3 py-2 text-gray-500 dark:text-gray-400" :title="entry.user_notes">{{ entry.user_notes || '-' }}</td>
+                  <td class="whitespace-nowrap px-3 py-2 text-gray-400 dark:text-gray-500">{{
+                    entry.user_id
+                  }}</td>
+                  <td class="whitespace-nowrap px-3 py-2 text-gray-900 dark:text-white">{{
+                    entry.user_name || '-'
+                  }}</td>
+                  <td
+                    class="max-w-[160px] truncate px-3 py-2 text-gray-500 dark:text-gray-400"
+                    :title="entry.user_notes"
+                    >{{ entry.user_notes || '-' }}</td
+                  >
                   <td class="whitespace-nowrap px-3 py-2">
                     <span
                       :class="[
                         'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
                         entry.user_status === 'active'
                           ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                          : 'bg-gray-100 text-gray-600 dark:bg-dark-600 dark:text-gray-400'
+                          : 'bg-gray-100 text-gray-600 dark:bg-dark-600 dark:text-gray-400',
                       ]"
                     >
                       {{ entry.user_status }}
@@ -161,10 +219,15 @@
                       :value="entry.rate_multiplier ?? ''"
                       :placeholder="String(props.group?.rate_multiplier ?? 1)"
                       class="input hide-spinner min-h-0 w-20 rounded-compact px-2 py-1 text-center font-medium"
-                      @change="updateLocalRate(entry.user_id, ($event.target as HTMLInputElement).value)"
+                      @change="
+                        updateLocalRate(entry.user_id, ($event.target as HTMLInputElement).value)
+                      "
                     />
                   </td>
-                  <td v-if="showFinalRate" class="whitespace-nowrap px-3 py-2 font-medium text-primary-600 dark:text-primary-400">
+                  <td
+                    v-if="showFinalRate"
+                    class="whitespace-nowrap px-3 py-2 font-medium text-primary-600 dark:text-primary-400"
+                  >
                     {{ computeFinalRate(entry.rate_multiplier) }}
                   </td>
                   <td class="px-2 py-2">
@@ -197,7 +260,9 @@
       <div class="flex items-center gap-3 border-t border-gray-200 pt-4 dark:border-dark-600">
         <!-- 左侧：未保存提示 + 撤销 -->
         <template v-if="isDirty">
-          <span class="text-xs text-amber-600 dark:text-amber-400">{{ t('admin.groups.unsavedChanges') }}</span>
+          <span class="text-xs text-amber-600 dark:text-amber-400">{{
+            t('admin.groups.unsavedChanges')
+          }}</span>
           <button
             type="button"
             class="text-xs font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
@@ -231,7 +296,6 @@
       </div>
     </div>
   </BaseDialog>
-
 </template>
 
 <script setup lang="ts">
@@ -292,8 +356,8 @@ const computeFinalRate = (rate: number | null | undefined) => {
 // 检测是否有未保存的修改
 const isDirty = computed(() => {
   if (localEntries.value.length !== serverEntries.value.length) return true
-  const serverMap = new Map(serverEntries.value.map(e => [e.user_id, e.rate_multiplier ?? null]))
-  return localEntries.value.some(e => serverMap.get(e.user_id) !== (e.rate_multiplier ?? null))
+  const serverMap = new Map(serverEntries.value.map((e) => [e.user_id, e.rate_multiplier ?? null]))
+  return localEntries.value.some((e) => serverMap.get(e.user_id) !== (e.rate_multiplier ?? null))
 })
 
 const paginatedLocalEntries = computed(() => {
@@ -302,7 +366,7 @@ const paginatedLocalEntries = computed(() => {
 })
 
 const cloneEntries = (entries: GroupRateMultiplierEntry[]): LocalEntry[] => {
-  return entries.map(e => ({ ...e }))
+  return entries.map((e) => ({ ...e }))
 }
 
 const loadEntries = async () => {
@@ -311,7 +375,7 @@ const loadEntries = async () => {
   try {
     const raw = await adminAPI.groups.getGroupRateMultipliers(props.group.id)
     // 此处展示 rate_multiplier 条目，rpm_override 由另一个弹窗管理。
-    serverEntries.value = raw.filter(e => e.rate_multiplier != null)
+    serverEntries.value = raw.filter((e) => e.rate_multiplier != null)
     localEntries.value = cloneEntries(serverEntries.value)
     adjustPage()
   } catch (error) {
@@ -329,17 +393,20 @@ const adjustPage = () => {
   }
 }
 
-watch(() => props.show, (val) => {
-  if (val && props.group) {
-    currentPage.value = 1
-    batchFactor.value = null
-    searchQuery.value = ''
-    searchResults.value = []
-    selectedUser.value = null
-    newRate.value = null
-    loadEntries()
-  }
-})
+watch(
+  () => props.show,
+  (val) => {
+    if (val && props.group) {
+      currentPage.value = 1
+      batchFactor.value = null
+      searchQuery.value = ''
+      searchResults.value = []
+      selectedUser.value = null
+      newRate.value = null
+      loadEntries()
+    }
+  },
+)
 
 const handlePageSizeChange = (newSize: number) => {
   pageSize.value = newSize
@@ -376,7 +443,7 @@ const selectUser = (user: AdminUser) => {
 const handleAddLocal = () => {
   if (!selectedUser.value || !newRate.value) return
   const user = selectedUser.value
-  const idx = localEntries.value.findIndex(e => e.user_id === user.id)
+  const idx = localEntries.value.findIndex((e) => e.user_id === user.id)
   const entry: LocalEntry = {
     user_id: user.id,
     user_name: user.username || '',
@@ -384,7 +451,7 @@ const handleAddLocal = () => {
     user_notes: user.notes || '',
     user_status: user.status || 'active',
     rate_multiplier: newRate.value,
-    rpm_override: null
+    rpm_override: null,
   }
   if (idx >= 0) {
     localEntries.value[idx] = entry
@@ -399,7 +466,7 @@ const handleAddLocal = () => {
 
 // 本地修改倍率
 const updateLocalRate = (userId: number, value: string) => {
-  const entry = localEntries.value.find(e => e.user_id === userId)
+  const entry = localEntries.value.find((e) => e.user_id === userId)
   if (!entry) return
   if (value.trim() === '') {
     entry.rate_multiplier = null
@@ -412,7 +479,7 @@ const updateLocalRate = (userId: number, value: string) => {
 
 // 本地删除
 const removeLocal = (userId: number) => {
-  localEntries.value = localEntries.value.filter(e => e.user_id !== userId)
+  localEntries.value = localEntries.value.filter((e) => e.user_id !== userId)
   adjustPage()
 }
 
@@ -445,10 +512,10 @@ const handleSave = async () => {
   saving.value = true
   try {
     const entries = localEntries.value
-      .filter(e => e.rate_multiplier != null)
-      .map(e => ({
+      .filter((e) => e.rate_multiplier != null)
+      .map((e) => ({
         user_id: e.user_id,
-        rate_multiplier: e.rate_multiplier as number
+        rate_multiplier: e.rate_multiplier as number,
       }))
     await adminAPI.groups.batchSetGroupRateMultipliers(props.group.id, entries)
     appStore.showSuccess(t('admin.groups.rateSaved'))

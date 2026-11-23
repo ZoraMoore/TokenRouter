@@ -20,10 +20,7 @@
     </div>
 
     <!-- 紧凑模式下父组件已显示 7 天、30 天、预付余额或 24 小时信息，此处只展示错误。 -->
-    <div
-      v-if="!compact && summary"
-      class="text-xs text-gray-600 dark:text-gray-300"
-    >
+    <div v-if="!compact && summary" class="text-xs text-gray-600 dark:text-gray-300">
       {{ summary }}
     </div>
     <div v-if="error" class="truncate text-xs text-red-600 dark:text-red-400" :title="error">
@@ -46,14 +43,16 @@ const props = withDefaults(
     /** 为 true 时显示探测按钮与错误，周度摘要由外层展示。 */
     compact?: boolean
   }>(),
-  { compact: false }
+  { compact: false },
 )
 
 const emit = defineEmits<{ probed: [result: GrokQuotaProbeResult] }>()
 
 const { t } = useI18n()
 
-const visible = computed(() => props.provider.platform === 'grok' && props.provider.type === 'oauth')
+const visible = computed(
+  () => props.provider.platform === 'grok' && props.provider.type === 'oauth',
+)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const data = ref<GrokQuotaProbeResult | null>(null)
@@ -79,7 +78,7 @@ const summary = computed(() => {
   const billing = data.value.billing
   if (billing?.period_type?.toLowerCase() === 'weekly' && billing.usage_percent != null) {
     return t('admin.providers.usageWindow.grokWeeklyUsage', {
-      percent: Math.round(Math.min(100, Math.max(0, billing.usage_percent)))
+      percent: Math.round(Math.min(100, Math.max(0, billing.usage_percent))),
     })
   }
   return ''
@@ -111,6 +110,6 @@ watch(
     data.value = null
     error.value = null
     loading.value = false
-  }
+  },
 )
 </script>

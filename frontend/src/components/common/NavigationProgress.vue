@@ -56,13 +56,21 @@ const onAnimationEnd = (event: AnimationEvent) => {
 }
 
 @keyframes navigation-advance {
-  from { transform: scaleX(0.08); }
-  to { transform: scaleX(0.9); }
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(0.9);
+  }
 }
 
 @keyframes navigation-complete {
-  from { opacity: 1; }
-  to { opacity: 0; }
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

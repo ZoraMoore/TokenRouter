@@ -60,21 +60,25 @@ const props = defineProps<{
 
 const rootRef = ref<HTMLElement | null>(null)
 const contentRef = ref<HTMLElement | null>(null)
-const visibleTabs = computed(() => props.tabs.filter(tab => !tab.hidden))
+const visibleTabs = computed(() => props.tabs.filter((tab) => !tab.hidden))
 const activeTab = ref(visibleTabs.value[0]?.key ?? '')
 
 // 当前页签因平台或类型变化被隐藏时，回到第一个可见页签。
-watch(visibleTabs, tabs => {
-  if (!tabs.some(tab => tab.key === activeTab.value)) activeTab.value = tabs[0]?.key ?? ''
+watch(visibleTabs, (tabs) => {
+  if (!tabs.some((tab) => tab.key === activeTab.value)) activeTab.value = tabs[0]?.key ?? ''
 })
 
 // 回顶在 DOM 更新后的同一刷新周期完成，先于 revealElement 的 nextTick 定位。
-watch(activeTab, () => {
-  if (contentRef.value) contentRef.value.scrollTop = 0
-}, { flush: 'post' })
+watch(
+  activeTab,
+  () => {
+    if (contentRef.value) contentRef.value.scrollTop = 0
+  },
+  { flush: 'post' },
+)
 
 function isShown(key: string) {
-  return activeTab.value === key && visibleTabs.value.some(tab => tab.key === key)
+  return activeTab.value === key && visibleTabs.value.some((tab) => tab.key === key)
 }
 
 function findTabButton(key: string) {
@@ -88,7 +92,7 @@ async function selectTab(key: string) {
 }
 
 function onTabKeydown(event: KeyboardEvent, key: string) {
-  const keys = visibleTabs.value.map(tab => tab.key)
+  const keys = visibleTabs.value.map((tab) => tab.key)
   const index = keys.indexOf(key)
   let next: string | undefined
   if (event.key === 'ArrowRight') next = keys[(index + 1) % keys.length]
@@ -104,15 +108,17 @@ function onTabKeydown(event: KeyboardEvent, key: string) {
 // 原生校验、业务校验和新手引导共用定位流程，先展示页签，再滚动及聚焦目标。
 async function revealElement(element: HTMLElement, focus = true) {
   const key = element.closest<HTMLElement>('[data-settings-tab]')?.dataset.settingsTab
-  if (!key || !visibleTabs.value.some(tab => tab.key === key)) return
+  if (!key || !visibleTabs.value.some((tab) => tab.key === key)) return
   activeTab.value = key
   element.dispatchEvent(new Event('form-field-reveal', { bubbles: true }))
   await nextTick()
   element.scrollIntoView?.({ block: 'center', inline: 'nearest' })
   if (focus) {
     const selector = 'input, textarea, button, select, [tabindex]'
-    const target = element.matches(selector) ? element
-      : element.querySelector<HTMLElement>(selector) ?? element.parentElement?.querySelector<HTMLElement>(selector)
+    const target = element.matches(selector)
+      ? element
+      : (element.querySelector<HTMLElement>(selector) ??
+        element.parentElement?.querySelector<HTMLElement>(selector))
     target?.focus({ preventScroll: true })
   }
 }
@@ -123,11 +129,12 @@ async function revealField(selector: string) {
 }
 
 async function validate(): Promise<boolean> {
-  const fields = rootRef.value?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-    'input, textarea, select',
-  )
+  const fields = rootRef.value?.querySelectorAll<
+    HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+  >('input, textarea, select')
   // 不依赖浏览器提交时自动聚焦，隐藏页签中的无效输入也能正常报告。
-  const invalid = fields && Array.from(fields).find(field => field.willValidate && !field.validity.valid)
+  const invalid =
+    fields && Array.from(fields).find((field) => field.willValidate && !field.validity.valid)
   if (!invalid) return true
   await revealElement(invalid)
   invalid.reportValidity()
@@ -169,6 +176,8 @@ defineExpose({ validate, revealField, selectTab, activeTab })
 
 /* 窄屏上限为 BREAKPOINT_SM（640px）减 1，与项目断点保持一致。 */
 @media (max-width: 639px) {
-  .settings-tab { @apply px-3; }
+  .settings-tab {
+    @apply px-3;
+  }
 }
 </style>

@@ -68,7 +68,9 @@ export function identiconDataUri(seed: string): string {
   const hue = Math.floor(random() * 360)
   const foreground = `hsl(${hue}, ${FOREGROUND_SATURATION}%, ${FOREGROUND_LIGHTNESS}%)`
 
-  const rects: string[] = [`<rect width="${GRID_SIZE}" height="${GRID_SIZE}" fill="${BACKGROUND_COLOR}"/>`]
+  const rects: string[] = [
+    `<rect width="${GRID_SIZE}" height="${GRID_SIZE}" fill="${BACKGROUND_COLOR}"/>`,
+  ]
   for (let column = 0; column < GRID_SIZE; column++) {
     // 右半部分列镜像取左半部分的填充状态
     const sourceColumn = column < HALF_COLUMNS ? column : GRID_SIZE - 1 - column

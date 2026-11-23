@@ -4,12 +4,12 @@ function installGoogleClient() {
   const client = {
     initialize: vi.fn(),
     prompt: vi.fn(),
-    cancel: vi.fn()
+    cancel: vi.fn(),
   }
   Object.defineProperty(window, 'google', {
     configurable: true,
     writable: true,
-    value: { accounts: { id: client } }
+    value: { accounts: { id: client } },
   })
   return client
 }
@@ -21,7 +21,7 @@ describe('Google Identity Services loader', () => {
     Object.defineProperty(window, 'google', {
       configurable: true,
       writable: true,
-      value: undefined
+      value: undefined,
     })
   })
 
@@ -42,11 +42,13 @@ describe('Google Identity Services loader', () => {
     await Promise.all([firstPrompt, secondPrompt])
 
     expect(client.initialize).toHaveBeenCalledOnce()
-    expect(client.initialize).toHaveBeenCalledWith(expect.objectContaining({
-      client_id: 'google-client',
-      auto_select: false,
-      context: 'signin'
-    }))
+    expect(client.initialize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        client_id: 'google-client',
+        auto_select: false,
+        context: 'signin',
+      }),
+    )
     expect(client.prompt).toHaveBeenCalledOnce()
 
     const configuration = client.initialize.mock.calls[0][0]
@@ -124,43 +126,51 @@ describe('Google One Tap eligibility', () => {
       aliyunCaptchaEnabled: false,
       loginAgreementEnabled: false,
       loginAgreementAccepted: false,
-      originSupported: true
+      originSupported: true,
     }
     expect(isGoogleOneTapEligible(eligible)).toBe(true)
 
-    for (const key of [
-      'publicSettingsLoaded',
-      'oneTapEnabled',
-      'originSupported'
-    ] as const) {
+    for (const key of ['publicSettingsLoaded', 'oneTapEnabled', 'originSupported'] as const) {
       expect(isGoogleOneTapEligible({ ...eligible, [key]: false }), key).toBe(false)
     }
     for (const key of [
       'isAuthenticated',
       'backendModeEnabled',
       'tencentCaptchaEnabled',
-      'aliyunCaptchaEnabled'
+      'aliyunCaptchaEnabled',
     ] as const) {
       expect(isGoogleOneTapEligible({ ...eligible, [key]: true }), key).toBe(false)
     }
     expect(isGoogleOneTapEligible({ ...eligible, clientID: ' ' })).toBe(false)
-    expect(isGoogleOneTapEligible({
-      ...eligible,
-      loginAgreementEnabled: true,
-      loginAgreementAccepted: false
-    })).toBe(false)
-    expect(isGoogleOneTapEligible({
-      ...eligible,
-      loginAgreementEnabled: true,
-      loginAgreementAccepted: true
-    })).toBe(true)
+    expect(
+      isGoogleOneTapEligible({
+        ...eligible,
+        loginAgreementEnabled: true,
+        loginAgreementAccepted: false,
+      }),
+    ).toBe(false)
+    expect(
+      isGoogleOneTapEligible({
+        ...eligible,
+        loginAgreementEnabled: true,
+        loginAgreementAccepted: true,
+      }),
+    ).toBe(true)
   })
 
   it('supports HTTPS and local HTTP origins only', async () => {
     const { isGoogleOneTapOriginSupported } = await import('@/utils/googleIdentity')
-    expect(isGoogleOneTapOriginSupported({ protocol: 'https:', hostname: 'app.example' } as Location)).toBe(true)
-    expect(isGoogleOneTapOriginSupported({ protocol: 'http:', hostname: 'localhost' } as Location)).toBe(true)
-    expect(isGoogleOneTapOriginSupported({ protocol: 'http:', hostname: '127.0.0.1' } as Location)).toBe(true)
-    expect(isGoogleOneTapOriginSupported({ protocol: 'http:', hostname: 'app.example' } as Location)).toBe(false)
+    expect(
+      isGoogleOneTapOriginSupported({ protocol: 'https:', hostname: 'app.example' } as Location),
+    ).toBe(true)
+    expect(
+      isGoogleOneTapOriginSupported({ protocol: 'http:', hostname: 'localhost' } as Location),
+    ).toBe(true)
+    expect(
+      isGoogleOneTapOriginSupported({ protocol: 'http:', hostname: '127.0.0.1' } as Location),
+    ).toBe(true)
+    expect(
+      isGoogleOneTapOriginSupported({ protocol: 'http:', hostname: 'app.example' } as Location),
+    ).toBe(false)
   })
 })

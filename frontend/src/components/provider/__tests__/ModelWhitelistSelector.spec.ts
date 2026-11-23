@@ -10,7 +10,7 @@ const {
   showError,
   showInfo,
   showSuccess,
-  copyToClipboard
+  copyToClipboard,
 } = vi.hoisted(() => ({
   catalogDefaults: vi.fn(),
   syncUpstreamModels: vi.fn(),
@@ -18,28 +18,30 @@ const {
   showError: vi.fn(),
   showInfo: vi.fn(),
   showSuccess: vi.fn(),
-  copyToClipboard: vi.fn().mockResolvedValue(true)
+  copyToClipboard: vi.fn().mockResolvedValue(true),
 }))
 
 vi.mock('@/api/admin/providers', () => ({
   providersAPI: {
     syncUpstreamModels,
-    syncUpstreamModelsPreview
-  }
+    syncUpstreamModelsPreview,
+  },
 }))
 
-vi.mock('@/api/admin/modelAttributes', () => ({ modelAttributesAPI: { defaults: catalogDefaults } }))
+vi.mock('@/api/admin/modelAttributes', () => ({
+  modelAttributesAPI: { defaults: catalogDefaults },
+}))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError,
     showInfo,
-    showSuccess
-  })
+    showSuccess,
+  }),
 }))
 
 vi.mock('@/composables/useClipboard', () => ({
-  useClipboard: () => ({ copyToClipboard })
+  useClipboard: () => ({ copyToClipboard }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -47,8 +49,9 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key
-    })
+      t: (key: string, params?: Record<string, unknown>) =>
+        params ? `${key}:${JSON.stringify(params)}` : key,
+    }),
   }
 })
 
@@ -58,19 +61,21 @@ function mountSelector(props: Record<string, unknown> = {}) {
       modelValue: [],
       platform: 'openai',
       models: ['gpt-5.6-sol'],
-      ...props
+      ...props,
     },
     global: {
       stubs: {
         ModelIcon: true,
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 }
 
 describe('ModelWhitelistSelector', () => {
-  afterEach(() => { vi.useRealTimers() })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   beforeEach(() => {
     catalogDefaults.mockReset()
     syncUpstreamModels.mockReset()
@@ -88,7 +93,7 @@ describe('ModelWhitelistSelector', () => {
 
     const row = wrapper
       .findAll('[data-testid="model-option"]')
-      .find(candidate => candidate.text().includes('gpt-5.6-sol'))
+      .find((candidate) => candidate.text().includes('gpt-5.6-sol'))
     expect(row).toBeTruthy()
 
     const copyButton = row!.get('[data-testid="copy-model-id"]')
@@ -106,7 +111,7 @@ describe('ModelWhitelistSelector', () => {
 
     const row = wrapper
       .findAll('[data-testid="model-option"]')
-      .find(candidate => candidate.text().includes('gpt-5.6-sol'))
+      .find((candidate) => candidate.text().includes('gpt-5.6-sol'))
     expect(row).toBeTruthy()
     await row!.get('[data-testid="select-model"]').trigger('click')
 
@@ -120,11 +125,13 @@ describe('ModelWhitelistSelector', () => {
       platform: 'openai',
       type: 'apikey',
       base_url: 'https://openai.example.com/v1',
-      api_key: 'openai-key'
+      api_key: 'openai-key',
     }
     const wrapper = mountSelector({ syncCredentials })
 
-    const button = wrapper.findAll('button').find((item) => item.text().includes('admin.providers.syncUpstreamModels'))
+    const button = wrapper
+      .findAll('button')
+      .find((item) => item.text().includes('admin.providers.syncUpstreamModels'))
     expect(button).toBeTruthy()
     await button!.trigger('click')
 
@@ -142,11 +149,13 @@ describe('ModelWhitelistSelector', () => {
       syncCredentials: {
         platform: 'anthropic',
         type: 'apikey',
-        api_key: 'should-not-use'
-      }
+        api_key: 'should-not-use',
+      },
     })
 
-    const button = wrapper.findAll('button').find((item) => item.text().includes('admin.providers.syncUpstreamModels'))
+    const button = wrapper
+      .findAll('button')
+      .find((item) => item.text().includes('admin.providers.syncUpstreamModels'))
     expect(button).toBeTruthy()
     await button!.trigger('click')
 
@@ -168,7 +177,11 @@ describe('ModelWhitelistSelector', () => {
   it('目录分页只加载候选，搜索以最新响应为准', async () => {
     vi.useFakeTimers()
     let resolveOld!: (value: unknown) => void
-    catalogDefaults.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+    catalogDefaults.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOld = resolve
+      }),
+    )
     const wrapper = mountSelector({ models: undefined, modelValue: ['saved-custom'] })
     await wrapper.get('div.cursor-pointer').trigger('click')
     await vi.advanceTimersByTimeAsync(300)
@@ -177,9 +190,14 @@ describe('ModelWhitelistSelector', () => {
     await vi.advanceTimersByTimeAsync(300)
     resolveOld({ items: [{ model: 'stale-model' }], total: 1 })
     await flushPromises()
-    expect(wrapper.findAll('[data-testid="model-option"]').map(row => row.text())).toEqual(['new-model'])
+    expect(wrapper.findAll('[data-testid="model-option"]').map((row) => row.text())).toEqual([
+      'new-model',
+    ])
     catalogDefaults.mockResolvedValueOnce({ items: [{ model: 'new-second' }], total: 2 })
-    await wrapper.findAll('button').find(button => button.text() === 'admin.providers.loadMoreModels')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'admin.providers.loadMoreModels')!
+      .trigger('click')
     await flushPromises()
     expect(catalogDefaults).toHaveBeenLastCalledWith({ search: 'new', page: 2, page_size: 50 })
     expect(wrapper.findAll('[data-testid="model-option"]')).toHaveLength(2)
@@ -194,10 +212,15 @@ describe('ModelWhitelistSelector', () => {
     const wrapper = mountSelector({ models: undefined })
     await wrapper.get('div.cursor-pointer').trigger('click')
     await vi.advanceTimersByTimeAsync(300)
-    const retry = wrapper.findAll('button').find(button => button.text() === 'common.retry')
+    const retry = wrapper.findAll('button').find((button) => button.text() === 'common.retry')
     expect(retry).toBeTruthy()
-    await wrapper.get('input[placeholder="admin.providers.enterCustomModelName"]').setValue('custom-model')
-    await wrapper.findAll('button').find(button => button.text() === 'admin.providers.addModel')!.trigger('click')
+    await wrapper
+      .get('input[placeholder="admin.providers.enterCustomModelName"]')
+      .setValue('custom-model')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'admin.providers.addModel')!
+      .trigger('click')
     expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual(['custom-model'])
     catalogDefaults.mockResolvedValueOnce({ items: [{ model: 'recovered' }], total: 1 })
     await retry!.trigger('click')
@@ -205,5 +228,4 @@ describe('ModelWhitelistSelector', () => {
     expect(wrapper.get('[data-testid="model-option"]').text()).toContain('recovered')
     wrapper.unmount()
   })
-
 })

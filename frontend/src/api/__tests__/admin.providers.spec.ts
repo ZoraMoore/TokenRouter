@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { get, post } = vi.hoisted(() => ({
   get: vi.fn(),
-  post: vi.fn()
+  post: vi.fn(),
 }))
 
 vi.mock('@/api/client', () => ({
   apiClient: {
     get,
-    post
-  }
+    post,
+  },
 }))
 
 import {
@@ -21,12 +21,12 @@ import {
   previewAdvancedSchedulerScore,
   queryBatchUpstreamUsage,
   queryUpstreamUsage,
-  syncFromCrs
+  syncFromCrs,
 } from '@/api/admin/providers'
 
 describe('admin providers API', () => {
   beforeEach(() => {
-	get.mockReset()
+    get.mockReset()
     post.mockReset()
   })
 
@@ -34,13 +34,29 @@ describe('admin providers API', () => {
     const archive = { exported_at: '2026-11-19T00:00:00Z', accounts: [], proxies: [] }
     get.mockResolvedValue({ data: archive })
 
-    await expect(exportData({ format: 'sub2api', ids: [2, 7], filters: { type: 'oauth' }, includeProxies: false })).resolves.toEqual(archive)
+    await expect(
+      exportData({
+        format: 'sub2api',
+        ids: [2, 7],
+        filters: { type: 'oauth' },
+        includeProxies: false,
+      }),
+    ).resolves.toEqual(archive)
     expect(get).toHaveBeenLastCalledWith('/admin/providers/data', {
-      params: { format: 'sub2api', ids: '2,7', include_proxies: 'false' }
+      params: { format: 'sub2api', ids: '2,7', include_proxies: 'false' },
     })
-    await exportData({ format: 'sub2api', filters: { platform: 'anthropic', type: 'apikey', sort_by: 'priority', sort_order: 'desc' } })
+    await exportData({
+      format: 'sub2api',
+      filters: { platform: 'anthropic', type: 'apikey', sort_by: 'priority', sort_order: 'desc' },
+    })
     expect(get).toHaveBeenLastCalledWith('/admin/providers/data', {
-      params: { format: 'sub2api', platform: 'anthropic', type: 'apikey', sort_by: 'priority', sort_order: 'desc' }
+      params: {
+        format: 'sub2api',
+        platform: 'anthropic',
+        type: 'apikey',
+        sort_by: 'priority',
+        sort_order: 'desc',
+      },
     })
     await exportData()
     expect(get).toHaveBeenLastCalledWith('/admin/providers/data', { params: {} })
@@ -51,10 +67,14 @@ describe('admin providers API', () => {
     get.mockResolvedValue({ data: response })
 
     await expect(getAdvancedSchedulerScore(42)).resolves.toEqual(response)
-    expect(get).toHaveBeenLastCalledWith('/admin/providers/42/advanced-scheduler-score', { params: undefined })
+    expect(get).toHaveBeenLastCalledWith('/admin/providers/42/advanced-scheduler-score', {
+      params: undefined,
+    })
 
     await expect(getAdvancedSchedulerScore(42, 9)).resolves.toEqual(response)
-    expect(get).toHaveBeenLastCalledWith('/admin/providers/42/advanced-scheduler-score', { params: { group_id: 9 } })
+    expect(get).toHaveBeenLastCalledWith('/admin/providers/42/advanced-scheduler-score', {
+      params: { group_id: 9 },
+    })
   })
 
   it('sends only the safe score-preview context fields', async () => {
@@ -62,13 +82,16 @@ describe('admin providers API', () => {
       group_id: 9,
       requested_model: 'gpt-5',
       sticky_provider_id: 42,
-      previous_response_provider_id: 43
+      previous_response_provider_id: 43,
     }
     post.mockResolvedValue({ data: { detail: {} } })
 
     await previewAdvancedSchedulerScore(42, payload)
 
-    expect(post).toHaveBeenCalledWith('/admin/providers/42/advanced-scheduler-score/preview', payload)
+    expect(post).toHaveBeenCalledWith(
+      '/admin/providers/42/advanced-scheduler-score/preview',
+      payload,
+    )
   })
 
   it('uses a dedicated 180 second timeout for CRS synchronization', async () => {
@@ -77,21 +100,21 @@ describe('admin providers API', () => {
       username: 'admin',
       password: 'secret',
       sync_proxies: true,
-      selected_provider_ids: ['crs-1']
+      selected_provider_ids: ['crs-1'],
     }
     const response = {
       created: 1,
       updated: 0,
       skipped: 0,
       failed: 0,
-      items: []
+      items: [],
     }
     post.mockResolvedValue({ data: response })
 
     const result = await syncFromCrs(payload)
 
     expect(post).toHaveBeenCalledWith('/admin/providers/sync/crs', payload, {
-      timeout: 180_000
+      timeout: 180_000,
     })
     expect(result).toEqual(response)
   })
@@ -100,7 +123,9 @@ describe('admin providers API', () => {
     post.mockResolvedValue({ data: { sent_count: 1 } })
     await sendCodexInviteResetInvite(42, ['friend@example.com'], 'codex_referral_consumer', true)
     expect(post).toHaveBeenLastCalledWith('/admin/providers/42/codex/invite-reset/invite', {
-      emails: ['friend@example.com'], program_id: 'codex_referral_consumer', confirmed: true
+      emails: ['friend@example.com'],
+      program_id: 'codex_referral_consumer',
+      confirmed: true,
     })
     await resetOpenAIQuota(42)
     expect(post).toHaveBeenLastCalledWith('/admin/openai/providers/42/reset-quota')
@@ -111,14 +136,14 @@ describe('admin providers API', () => {
       code: 'reset',
       credit_id: 'credit-1',
       redeem_request_id: 'redeem-1',
-      windows_reset: 1
+      windows_reset: 1,
     }
     post.mockResolvedValue({ data: response })
 
     const result = await consumeCodexInviteReset(42, ' credit-1 ')
 
     expect(post).toHaveBeenCalledWith('/admin/providers/42/codex/invite-reset/consume', {
-      credit_id: 'credit-1'
+      credit_id: 'credit-1',
     })
     expect(result).toEqual(response)
   })
@@ -127,7 +152,7 @@ describe('admin providers API', () => {
     const response = {
       code: 'reset',
       redeem_request_id: 'redeem-2',
-      windows_reset: 1
+      windows_reset: 1,
     }
     post.mockResolvedValue({ data: response })
 
@@ -144,13 +169,18 @@ describe('admin providers API', () => {
 
     await expect(queryUpstreamUsage(42)).resolves.toEqual(single)
     expect(post).toHaveBeenNthCalledWith(1, '/admin/providers/42/upstream-usage/query', undefined, {
-      timeout: 65_000
+      timeout: 65_000,
     })
     await expect(queryBatchUpstreamUsage([42, 43])).resolves.toEqual(batch)
-    expect(post).toHaveBeenNthCalledWith(2, '/admin/providers/upstream-usage/query/batch', {
-      provider_ids: [42, 43]
-    }, {
-      timeout: 65_000
-    })
+    expect(post).toHaveBeenNthCalledWith(
+      2,
+      '/admin/providers/upstream-usage/query/batch',
+      {
+        provider_ids: [42, 43],
+      },
+      {
+        timeout: 65_000,
+      },
+    )
   })
 })

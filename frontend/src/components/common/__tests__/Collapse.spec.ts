@@ -14,8 +14,15 @@ afterEach(() => {
 
 describe('Collapse', () => {
   it('保留草稿，关闭时立即隔离交互，退出完成后隐藏', async () => {
-    const Draft = defineComponent({ setup: () => ({ value: ref('') }), template: '<input v-model="value" />' })
-    wrapper = mount(Collapse, { props: { open: true }, slots: { default: Draft }, global: { stubs: { transition: false } } })
+    const Draft = defineComponent({
+      setup: () => ({ value: ref('') }),
+      template: '<input v-model="value" />',
+    })
+    wrapper = mount(Collapse, {
+      props: { open: true },
+      slots: { default: Draft },
+      global: { stubs: { transition: false } },
+    })
     await wrapper.get('input').setValue('draft')
     await wrapper.setProps({ open: false })
     expect(wrapper.attributes('inert')).toBeDefined()
@@ -32,7 +39,11 @@ describe('Collapse', () => {
   })
 
   it('按需内容在退出完成后卸载，快速重开不会被旧完成事件清除', async () => {
-    wrapper = mount(Collapse, { props: { open: false, unmountOnHide: true }, slots: { default: '<input />' }, global: { stubs: { transition: false } } })
+    wrapper = mount(Collapse, {
+      props: { open: false, unmountOnHide: true },
+      slots: { default: '<input />' },
+      global: { stubs: { transition: false } },
+    })
     expect(wrapper.find('input').exists()).toBe(false)
     await wrapper.setProps({ open: true })
     await finishMotion(wrapper.element)
@@ -53,7 +64,10 @@ describe('Collapse', () => {
       props: { open: Boolean, text: String },
       template: '<Collapse :open="open" unmount-on-hide><p>{{ text }}</p></Collapse>',
     })
-    wrapper = mount(Host, { props: { open: true, text: 'result' }, global: { stubs: { transition: false } } })
+    wrapper = mount(Host, {
+      props: { open: true, text: 'result' },
+      global: { stubs: { transition: false } },
+    })
     await wrapper.setProps({ open: false, text: '' })
     expect(wrapper.get('p').text()).toBe('result')
     await finishMotion(wrapper.element)
@@ -66,7 +80,11 @@ describe('Collapse', () => {
   it('减少动态效果不等待高度过渡', async () => {
     vi.restoreAllMocks()
     mockMotionEnvironment(true)
-    wrapper = mount(Collapse, { props: { open: true, unmountOnHide: true }, slots: { default: '<input />' }, global: { stubs: { transition: false } } })
+    wrapper = mount(Collapse, {
+      props: { open: true, unmountOnHide: true },
+      slots: { default: '<input />' },
+      global: { stubs: { transition: false } },
+    })
     await wrapper.setProps({ open: false })
     expect(wrapper.find('input').exists()).toBe(false)
     expect(wrapper.emitted('after-leave')).toHaveLength(1)
@@ -76,7 +94,8 @@ describe('Collapse', () => {
     const Host = defineComponent({
       components: { Collapse },
       setup: () => ({ open: ref(false) }),
-      template: '<div @form-field-reveal="open = true"><Collapse :open="open"><input required /></Collapse></div>',
+      template:
+        '<div @form-field-reveal="open = true"><Collapse :open="open"><input required /></Collapse></div>',
     })
     wrapper = mount(Host, { global: { stubs: { transition: false } } })
     await wrapper.get('input').trigger('form-field-reveal')

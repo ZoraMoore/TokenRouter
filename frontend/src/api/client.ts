@@ -24,8 +24,8 @@ export const apiClient: AxiosInstance = axios.create({
   withCredentials: true,
   timeout: 30000,
   headers: {
-    'Content-Type': 'application/json'
-  }
+    'Content-Type': 'application/json',
+  },
 })
 
 // ==================== Request Interceptor ====================
@@ -74,7 +74,7 @@ apiClient.interceptors.request.use(
   },
   (error) => {
     return Promise.reject(error)
-  }
+  },
 )
 
 // ==================== Response Interceptor ====================
@@ -98,7 +98,12 @@ apiClient.interceptors.response.use(
         return Promise.reject({
           status: response.status,
           code: apiResponse.code,
-          message: responseErrorMessage(String(response.config?.url || ''), resp.reason, response.status, apiResponse.message || ''),
+          message: responseErrorMessage(
+            String(response.config?.url || ''),
+            resp.reason,
+            response.status,
+            apiResponse.message || '',
+          ),
           request_id: response.headers?.['x-request-id'],
           reason: resp.reason,
           metadata: resp.metadata,
@@ -146,7 +151,7 @@ apiClient.interceptors.response.use(
           status,
           code: 'OPS_DISABLED',
           message: apiData.message || error.message,
-          url
+          url,
         })
       }
 
@@ -188,7 +193,7 @@ apiClient.interceptors.response.use(
               return Promise.reject({
                 status: 401,
                 code: 'AUTH_SESSION_CHANGED',
-                message: localizedErrorMessage('AUTH_SESSION_CHANGED', 401)
+                message: localizedErrorMessage('AUTH_SESSION_CHANGED', 401),
               })
             }
 
@@ -206,7 +211,7 @@ apiClient.interceptors.response.use(
             return Promise.reject({
               status: 401,
               code: 'TOKEN_REFRESH_FAILED',
-              message: localizedErrorMessage('SESSION_EXPIRED', 401)
+              message: localizedErrorMessage('SESSION_EXPIRED', 401),
             })
           }
         }
@@ -241,7 +246,12 @@ apiClient.interceptors.response.use(
         code: apiData.code,
         reason: apiData.reason,
         error: apiData.error,
-        message: responseErrorMessage(url, apiData.reason, status, apiData.message || apiData.detail || error.message),
+        message: responseErrorMessage(
+          url,
+          apiData.reason,
+          status,
+          apiData.message || apiData.detail || error.message,
+        ),
         request_id: error.response?.headers?.['x-request-id'],
         metadata: apiData.metadata,
       })
@@ -250,9 +260,9 @@ apiClient.interceptors.response.use(
     // Network error
     return Promise.reject({
       status: 0,
-      message: localizedErrorMessage('NETWORK_ERROR', 0)
+      message: localizedErrorMessage('NETWORK_ERROR', 0),
     })
-  }
+  },
 )
 
 export default apiClient

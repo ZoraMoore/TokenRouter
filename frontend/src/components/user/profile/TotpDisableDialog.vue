@@ -1,74 +1,78 @@
 <template>
   <AuthCardDialog :show="show" @after-leave="$emit('after-leave')" @close="$emit('close')">
-        <!-- Header -->
-        <div class="mb-6">
-          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-            <Icon name="exclamationTriangle" size="lg" class="h-6 w-6 text-red-600 dark:text-red-400" />
-          </div>
-          <h3 class="mt-4 text-center text-xl font-semibold text-gray-900 dark:text-white">
-            {{ t('profile.totp.disableTitle') }}
-          </h3>
-          <p class="mt-2 text-center text-sm text-gray-500 dark:text-gray-400">
-            {{ t('profile.totp.disableWarning') }}
-          </p>
+    <!-- Header -->
+    <div class="mb-6">
+      <div
+        class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30"
+      >
+        <Icon name="exclamationTriangle" size="lg" class="h-6 w-6 text-red-600 dark:text-red-400" />
+      </div>
+      <h3 class="mt-4 text-center text-xl font-semibold text-gray-900 dark:text-white">
+        {{ t('profile.totp.disableTitle') }}
+      </h3>
+      <p class="mt-2 text-center text-sm text-gray-500 dark:text-gray-400">
+        {{ t('profile.totp.disableWarning') }}
+      </p>
+    </div>
+
+    <!-- Loading verification method -->
+    <ContentSkeleton v-if="methodLoading" variant="form" :rows="2" class="py-4" />
+
+    <form v-else @submit.prevent="handleDisable" class="space-y-4">
+      <!-- Email verification -->
+      <div v-if="verificationMethod === 'email'">
+        <label class="input-label">{{ t('profile.totp.emailCode') }}</label>
+        <div class="flex gap-2">
+          <input
+            v-model="form.emailCode"
+            type="text"
+            maxlength="6"
+            inputmode="numeric"
+            class="input flex-1"
+            :placeholder="t('profile.totp.enterEmailCode')"
+          />
+          <button
+            type="button"
+            class="btn btn-secondary whitespace-nowrap"
+            :disabled="sendingCode || codeCooldown > 0"
+            @click="handleSendCode"
+          >
+            {{
+              codeCooldown > 0
+                ? `${codeCooldown}s`
+                : sendingCode
+                  ? t('common.sending')
+                  : t('profile.totp.sendCode')
+            }}
+          </button>
         </div>
+      </div>
 
-        <!-- Loading verification method -->
-        <ContentSkeleton v-if="methodLoading" variant="form" :rows="2" class="py-4" />
+      <!-- Password verification -->
+      <div v-else>
+        <label for="password" class="input-label">
+          {{ t('profile.currentPassword') }}
+        </label>
+        <input
+          id="password"
+          v-model="form.password"
+          type="password"
+          autocomplete="current-password"
+          class="input"
+          :placeholder="t('profile.totp.enterPassword')"
+        />
+      </div>
 
-        <form v-else @submit.prevent="handleDisable" class="space-y-4">
-          <!-- Email verification -->
-          <div v-if="verificationMethod === 'email'">
-            <label class="input-label">{{ t('profile.totp.emailCode') }}</label>
-            <div class="flex gap-2">
-              <input
-                v-model="form.emailCode"
-                type="text"
-                maxlength="6"
-                inputmode="numeric"
-                class="input flex-1"
-                :placeholder="t('profile.totp.enterEmailCode')"
-              />
-              <button
-                type="button"
-                class="btn btn-secondary whitespace-nowrap"
-                :disabled="sendingCode || codeCooldown > 0"
-                @click="handleSendCode"
-              >
-                {{ codeCooldown > 0 ? `${codeCooldown}s` : (sendingCode ? t('common.sending') : t('profile.totp.sendCode')) }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Password verification -->
-          <div v-else>
-            <label for="password" class="input-label">
-              {{ t('profile.currentPassword') }}
-            </label>
-            <input
-              id="password"
-              v-model="form.password"
-              type="password"
-              autocomplete="current-password"
-              class="input"
-              :placeholder="t('profile.totp.enterPassword')"
-            />
-          </div>
-
-          <!-- Actions -->
-          <div class="flex justify-end gap-3 pt-4">
-            <button type="button" class="btn btn-secondary" @click="$emit('close')">
-              {{ t('common.cancel') }}
-            </button>
-            <button
-              type="submit"
-              class="btn btn-danger"
-              :disabled="loading || !canSubmit"
-            >
-              {{ loading ? t('common.processing') : t('profile.totp.confirmDisable') }}
-            </button>
-          </div>
-        </form>
+      <!-- Actions -->
+      <div class="flex justify-end gap-3 pt-4">
+        <button type="button" class="btn btn-secondary" @click="$emit('close')">
+          {{ t('common.cancel') }}
+        </button>
+        <button type="submit" class="btn btn-danger" :disabled="loading || !canSubmit">
+          {{ loading ? t('common.processing') : t('profile.totp.confirmDisable') }}
+        </button>
+      </div>
+    </form>
   </AuthCardDialog>
 </template>
 
@@ -100,7 +104,7 @@ const codeCooldown = ref(0)
 const cooldownTimer = ref<ReturnType<typeof setInterval> | null>(null)
 const form = ref({
   emailCode: '',
-  password: ''
+  password: '',
 })
 
 const canSubmit = computed(() => {
@@ -156,9 +160,10 @@ const handleDisable = async () => {
   loading.value = true
 
   try {
-    const request = verificationMethod.value === 'email'
-      ? { email_code: form.value.emailCode }
-      : { password: form.value.password }
+    const request =
+      verificationMethod.value === 'email'
+        ? { email_code: form.value.emailCode }
+        : { password: form.value.password }
 
     await totpAPI.disable(request)
     appStore.showSuccess(t('profile.totp.disableSuccess'))

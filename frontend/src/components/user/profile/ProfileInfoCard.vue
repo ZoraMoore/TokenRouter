@@ -25,11 +25,7 @@
                 <span
                   :class="['badge', user?.status === 'active' ? 'badge-success' : 'badge-danger']"
                 >
-                  {{
-                    user?.status === 'active'
-                      ? t('common.active')
-                      : t('common.disabled')
-                  }}
+                  {{ user?.status === 'active' ? t('common.active') : t('common.disabled') }}
                 </span>
               </div>
 
@@ -87,10 +83,7 @@
     <!-- 宽屏下分为左右两列：左列为账户资料，右列承接页面传入的安全与通知设置 -->
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start">
       <div data-testid="profile-main-column" class="min-w-0 space-y-4">
-        <section
-          data-testid="profile-basics-panel"
-          class="card"
-        >
+        <section data-testid="profile-basics-panel" class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
             <h2 class="text-lg font-medium text-gray-900 dark:text-white">
               {{ t('profile.basicsTitle') }}
@@ -98,15 +91,15 @@
           </div>
 
           <!-- 双列时列宽不足，头像与用户名表单改回上下排列 -->
-          <div class="flex flex-col gap-6 px-6 py-6 md:flex-row md:items-center md:gap-8 xl:flex-col xl:items-stretch xl:gap-6">
-            <ProfileAvatarCard
-              :user="user"
-              embedded
-              class="shrink-0"
-            />
+          <div
+            class="flex flex-col gap-6 px-6 py-6 md:flex-row md:items-center md:gap-8 xl:flex-col xl:items-stretch xl:gap-6"
+          >
+            <ProfileAvatarCard :user="user" embedded class="shrink-0" />
 
             <!-- 上下排列时为横向分隔线，左右排列时为纵向分隔线 -->
-            <div class="h-px w-full bg-gray-100 dark:bg-dark-700 md:h-auto md:w-px md:self-stretch xl:h-px xl:w-full xl:self-auto" />
+            <div
+              class="h-px w-full bg-gray-100 dark:bg-dark-700 md:h-auto md:w-px md:self-stretch xl:h-px xl:w-full xl:self-auto"
+            />
 
             <ProfileEditForm
               :initial-username="user?.username || ''"
@@ -130,10 +123,7 @@
           compact
         />
 
-        <section
-          v-if="sourceHints.length"
-          class="card"
-        >
+        <section v-if="sourceHints.length" class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
             <h2 class="text-lg font-medium text-gray-900 dark:text-white">
               {{ t('profile.linkedProfileSources') }}
@@ -168,32 +158,42 @@ import ProfileAvatarCard from '@/components/user/profile/ProfileAvatarCard.vue'
 import ProfileEditForm from '@/components/user/profile/ProfileEditForm.vue'
 import ProfileIdentityBindingsSection from '@/components/user/profile/ProfileIdentityBindingsSection.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
-import type { User, UserAuthBindingStatus, UserAuthProvider, UserProfileSourceContext } from '@/types'
+import type {
+  User,
+  UserAuthBindingStatus,
+  UserAuthProvider,
+  UserProfileSourceContext,
+} from '@/types'
 
-const props = withDefaults(defineProps<{
-  user: User | null
-  linuxdoEnabled?: boolean
-  dingtalkEnabled?: boolean
-  oidcEnabled?: boolean
-  oidcProviderName?: string
-  wechatEnabled?: boolean
-  wechatOpenEnabled?: boolean
-  wechatMpEnabled?: boolean
-}>(), {
-  linuxdoEnabled: false,
-  dingtalkEnabled: false,
-  oidcEnabled: false,
-  oidcProviderName: 'OIDC',
-  wechatEnabled: false,
-  wechatOpenEnabled: undefined,
-  wechatMpEnabled: undefined,
-})
+const props = withDefaults(
+  defineProps<{
+    user: User | null
+    linuxdoEnabled?: boolean
+    dingtalkEnabled?: boolean
+    oidcEnabled?: boolean
+    oidcProviderName?: string
+    wechatEnabled?: boolean
+    wechatOpenEnabled?: boolean
+    wechatMpEnabled?: boolean
+  }>(),
+  {
+    linuxdoEnabled: false,
+    dingtalkEnabled: false,
+    oidcEnabled: false,
+    oidcProviderName: 'OIDC',
+    wechatEnabled: false,
+    wechatOpenEnabled: undefined,
+    wechatMpEnabled: undefined,
+  },
+)
 
 const { t } = useI18n()
 // 个人资料页与全站共用管理员配置的余额单位。
 const { formatBalanceAmount } = useBalanceDisplay()
 
-function normalizeBindingStatus(binding: boolean | UserAuthBindingStatus | undefined): boolean | null {
+function normalizeBindingStatus(
+  binding: boolean | UserAuthBindingStatus | undefined,
+): boolean | null {
   if (typeof binding === 'boolean') {
     return binding
   }
@@ -217,7 +217,9 @@ function isEmailBound(user: User | null | undefined): boolean {
 }
 
 const avatarUrl = computed(() => props.user?.avatar_url?.trim() || '')
-const displayName = computed(() => props.user?.username?.trim() || props.user?.email?.trim() || t('profile.user'))
+const displayName = computed(
+  () => props.user?.username?.trim() || props.user?.email?.trim() || t('profile.user'),
+)
 const primaryEmailDisplay = computed(() => {
   const email = props.user?.email?.trim() || ''
   if (!email) {
@@ -252,7 +254,7 @@ const providerLabels = computed<Record<UserAuthProvider, string>>(() => ({
   oidc: t('profile.authBindings.providers.oidc', { providerName: props.oidcProviderName }),
   wechat: t('profile.authBindings.providers.wechat'),
   github: 'GitHub',
-  google: 'Google'
+  google: 'Google',
 }))
 
 function normalizeProvider(value: string): UserAuthProvider | null {
@@ -283,7 +285,7 @@ function readObjectString(source: Record<string, unknown>, ...keys: string[]): s
 }
 
 function resolveThirdPartySource(
-  rawSource: string | UserProfileSourceContext | null | undefined
+  rawSource: string | UserProfileSourceContext | null | undefined,
 ): { provider: UserAuthProvider; label: string } | null {
   if (!rawSource) {
     return null
@@ -296,13 +298,13 @@ function resolveThirdPartySource(
     }
     return {
       provider,
-      label: providerLabels.value[provider]
+      label: providerLabels.value[provider],
     }
   }
 
   const sourceRecord = rawSource as Record<string, unknown>
   const provider = normalizeProvider(
-    readObjectString(sourceRecord, 'provider', 'source', 'provider_type', 'auth_provider')
+    readObjectString(sourceRecord, 'provider', 'source', 'provider_type', 'auth_provider'),
   )
   if (!provider || provider === 'email') {
     return null
@@ -313,12 +315,12 @@ function resolveThirdPartySource(
     'provider_label',
     'label',
     'provider_name',
-    'providerName'
+    'providerName',
   )
 
   return {
     provider,
-    label: explicitLabel || providerLabels.value[provider]
+    label: explicitLabel || providerLabels.value[provider],
   }
 }
 
@@ -330,7 +332,7 @@ const sourceHints = computed(() => {
 
   const hints: Array<{ key: string; text: string }> = []
   const avatarSource = resolveThirdPartySource(
-    currentUser.profile_sources?.avatar ?? currentUser.avatar_source
+    currentUser.profile_sources?.avatar ?? currentUser.avatar_source,
   )
   const usernameSource = resolveThirdPartySource(
     currentUser.profile_sources?.username ??
@@ -338,20 +340,20 @@ const sourceHints = computed(() => {
       currentUser.profile_sources?.nickname ??
       currentUser.display_name_source ??
       currentUser.username_source ??
-      currentUser.nickname_source
+      currentUser.nickname_source,
   )
 
   if (avatarSource) {
     hints.push({
       key: 'avatar',
-      text: t('profile.authBindings.source.avatar', { providerName: avatarSource.label })
+      text: t('profile.authBindings.source.avatar', { providerName: avatarSource.label }),
     })
   }
 
   if (usernameSource) {
     hints.push({
       key: 'username',
-      text: t('profile.authBindings.source.username', { providerName: usernameSource.label })
+      text: t('profile.authBindings.source.username', { providerName: usernameSource.label }),
     })
   }
 

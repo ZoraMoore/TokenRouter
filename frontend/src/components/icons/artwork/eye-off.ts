@@ -8,8 +8,8 @@ const PATH_VARIANTS: Variants = {
     pathLength: [0, 2],
     opacity: [0, 1],
     pathOffset: [0, 2],
-    transition: { duration: 0.6 }
-  }
+    transition: { duration: 0.6 },
+  },
 }
 
 const icon: IconDefinition = {
@@ -21,23 +21,23 @@ const icon: IconDefinition = {
       node(
         'path',
         {
-          d: 'M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49'
+          d: 'M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49',
         },
-        []
+        [],
       ),
       node(
         'path',
         {
-          d: 'M14.084 14.158a3 3 0 0 1-4.242-4.242'
+          d: 'M14.084 14.158a3 3 0 0 1-4.242-4.242',
         },
-        []
+        [],
       ),
       node(
         'path',
         {
-          d: 'M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143'
+          d: 'M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143',
         },
-        []
+        [],
       ),
       node(
         'path',
@@ -45,11 +45,11 @@ const icon: IconDefinition = {
           animate: true,
           d: 'm2 2 20 20',
           variants: PATH_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

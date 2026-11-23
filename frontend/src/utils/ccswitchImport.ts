@@ -1,4 +1,3 @@
-
 export type CcSwitchClientType = 'claude' | 'codex' | 'gemini' | 'grok'
 
 export interface CcSwitchImportConfig {
@@ -82,7 +81,10 @@ export function resolveCcSwitchImportConfig(
 ): CcSwitchImportConfig {
   return {
     app: clientType === 'grok' ? 'grokbuild' : clientType,
-    endpoint: clientType === 'grok' || clientType === 'codex' ? withV1Endpoint(baseUrl) : stripTrailingV1(baseUrl),
+    endpoint:
+      clientType === 'grok' || clientType === 'codex'
+        ? withV1Endpoint(baseUrl)
+        : stripTrailingV1(baseUrl),
     model,
   }
 }
@@ -99,7 +101,7 @@ export function buildCcSwitchImportDeeplink(input: CcSwitchImportDeeplinkInput):
     ['configFormat', 'json'],
     ['usageEnabled', 'true'],
     ['usageScript', encodeBase64Utf8(input.usageScript)],
-    ['usageAutoInterval', '30']
+    ['usageAutoInterval', '30'],
   ]
 
   if (config.model) {

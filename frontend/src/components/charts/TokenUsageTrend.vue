@@ -28,12 +28,17 @@ import {
   Title,
   Tooltip,
   Legend,
-  Filler
+  Filler,
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 import ChartSkeleton from '@/components/common/ChartSkeleton.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
-import { useChartTheme, CHART_SERIES_COLORS, CHART_TICK_FONT_SIZE, CHART_LEGEND_FONT_SIZE } from '@/composables/useChartTheme'
+import {
+  useChartTheme,
+  CHART_SERIES_COLORS,
+  CHART_TICK_FONT_SIZE,
+  CHART_LEGEND_FONT_SIZE,
+} from '@/composables/useChartTheme'
 import { externalTooltipHandler, hideExternalTooltip } from '@/utils/chartExternalTooltip'
 import type { TrendDataPoint } from '@/types'
 import { formatTokens } from '@/utils/format'
@@ -46,7 +51,7 @@ ChartJS.register(
   Title,
   Tooltip,
   Legend,
-  Filler
+  Filler,
 )
 
 onBeforeUnmount(hideExternalTooltip)
@@ -54,22 +59,25 @@ onBeforeUnmount(hideExternalTooltip)
 const { t } = useI18n()
 const { formatBalanceAmount, formatUsdAmount } = useBalanceDisplay()
 
-const props = withDefaults(defineProps<{
-  trendData: TrendDataPoint[]
-  loading?: boolean
-  granularity?: 'day' | 'hour'
-  showStandardCost?: boolean
-}>(), {
-  granularity: 'day',
-  showStandardCost: true,
-})
+const props = withDefaults(
+  defineProps<{
+    trendData: TrendDataPoint[]
+    loading?: boolean
+    granularity?: 'day' | 'hour'
+    showStandardCost?: boolean
+  }>(),
+  {
+    granularity: 'day',
+    showStandardCost: true,
+  },
+)
 
 // 文字/网格走主题档位,序列色用共享语义色板(数值与迁移前逐项相同)。
 const { colors: themeColors } = useChartTheme()
 const chartColors = computed(() => ({
   text: themeColors.value.text,
   grid: themeColors.value.grid,
-  ...CHART_SERIES_COLORS
+  ...CHART_SERIES_COLORS,
 }))
 
 // 小时粒度只在坐标轴展示时分，完整时间仍由 tooltip 标题保留。
@@ -85,9 +93,11 @@ const formatDayLabel = (value: string): string => {
   return `${match[1].padStart(2, '0')}-${match[2].padStart(2, '0')}`
 }
 
-const chartLabels = computed(() => props.trendData.map((point) => (
-  props.granularity === 'hour' ? formatHourLabel(point.date) : formatDayLabel(point.date)
-)))
+const chartLabels = computed(() =>
+  props.trendData.map((point) =>
+    props.granularity === 'hour' ? formatHourLabel(point.date) : formatDayLabel(point.date),
+  ),
+)
 
 const chartData = computed(() => {
   if (!props.trendData?.length) return null
@@ -101,7 +111,7 @@ const chartData = computed(() => {
         borderColor: chartColors.value.input,
         backgroundColor: `${chartColors.value.input}20`,
         fill: true,
-        tension: 0.3
+        tension: 0.3,
       },
       {
         label: 'Output',
@@ -109,7 +119,7 @@ const chartData = computed(() => {
         borderColor: chartColors.value.output,
         backgroundColor: `${chartColors.value.output}20`,
         fill: true,
-        tension: 0.3
+        tension: 0.3,
       },
       {
         label: 'Cache Creation',
@@ -117,7 +127,7 @@ const chartData = computed(() => {
         borderColor: chartColors.value.cacheCreation,
         backgroundColor: `${chartColors.value.cacheCreation}20`,
         fill: true,
-        tension: 0.3
+        tension: 0.3,
       },
       {
         label: 'Cache Read',
@@ -125,7 +135,7 @@ const chartData = computed(() => {
         borderColor: chartColors.value.cacheRead,
         backgroundColor: `${chartColors.value.cacheRead}20`,
         fill: true,
-        tension: 0.3
+        tension: 0.3,
       },
       {
         label: 'Cached Input %',
@@ -138,9 +148,9 @@ const chartData = computed(() => {
         backgroundColor: `${chartColors.value.cacheHitRate}20`,
         fill: false,
         tension: 0.3,
-        yAxisID: 'yPercent'
-      }
-    ]
+        yAxisID: 'yPercent',
+      },
+    ],
   }
 })
 
@@ -149,7 +159,7 @@ const lineOptions = computed(() => ({
   maintainAspectRatio: false,
   interaction: {
     intersect: false,
-    mode: 'index' as const
+    mode: 'index' as const,
   },
   plugins: {
     legend: {
@@ -160,9 +170,9 @@ const lineOptions = computed(() => ({
         pointStyle: 'circle',
         padding: 15,
         font: {
-          size: CHART_LEGEND_FONT_SIZE
-        }
-      }
+          size: CHART_LEGEND_FONT_SIZE,
+        },
+      },
     },
     tooltip: {
       enabled: false,
@@ -187,14 +197,14 @@ const lineOptions = computed(() => ({
             return `Actual: ${actual} | Standard: ${formatUsdAmount(data.cost, { fractionDigits: 4 })}`
           }
           return ''
-        }
-      }
-    }
+        },
+      },
+    },
   },
   scales: {
     x: {
       grid: {
-        color: chartColors.value.grid
+        color: chartColors.value.grid,
       },
       ticks: {
         color: chartColors.value.text,
@@ -202,43 +212,42 @@ const lineOptions = computed(() => ({
         maxRotation: props.granularity === 'hour' ? 0 : 50,
         minRotation: props.granularity === 'hour' ? 0 : 0,
         font: {
-          size: CHART_TICK_FONT_SIZE
-        }
-      }
+          size: CHART_TICK_FONT_SIZE,
+        },
+      },
     },
     y: {
       grid: {
-        color: chartColors.value.grid
+        color: chartColors.value.grid,
       },
       ticks: {
         color: chartColors.value.text,
         font: {
-          size: CHART_TICK_FONT_SIZE
+          size: CHART_TICK_FONT_SIZE,
         },
-        callback: (value: string | number) => formatTokens(Number(value))
-      }
+        callback: (value: string | number) => formatTokens(Number(value)),
+      },
     },
     yPercent: {
       position: 'right' as const,
       min: 0,
       max: 100,
       grid: {
-        drawOnChartArea: false
+        drawOnChartArea: false,
       },
       ticks: {
         color: chartColors.value.cacheHitRate,
         font: {
-          size: CHART_TICK_FONT_SIZE
+          size: CHART_TICK_FONT_SIZE,
         },
-        callback: (value: string | number) => `${value}%`
-      }
-    }
-  }
+        callback: (value: string | number) => `${value}%`,
+      },
+    },
+  },
 }))
 
 const formatPercent = (value: number): string => {
   const displayValue = value < 100 ? Math.floor(value * 100) / 100 : value
   return `${displayValue.toFixed(2)}%`
 }
-
 </script>

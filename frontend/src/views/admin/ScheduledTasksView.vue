@@ -8,57 +8,102 @@
     <template #page-heading-actions>
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" class="btn btn-secondary" :disabled="loading" @click="refresh">
-          <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />{{ t('common.refresh') }}
+          <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />{{
+            t('common.refresh')
+          }}
         </button>
-        <button type="button" class="btn btn-primary" data-testid="scheduled-create" @click="openEditor(null)">
+        <button
+          type="button"
+          class="btn btn-primary"
+          data-testid="scheduled-create"
+          @click="openEditor(null)"
+        >
           <Icon name="plus" size="sm" />{{ t('scheduledTasks.createPlan') }}
         </button>
       </div>
     </template>
 
     <div class="space-y-4">
-      <SettingsNotice v-if="failed" tone="error">{{ t('scheduledTasks.loadFailed') }}</SettingsNotice>
+      <SettingsNotice v-if="failed" tone="error">{{
+        t('scheduledTasks.loadFailed')
+      }}</SettingsNotice>
       <SettingsNotice v-if="actionError" tone="error">{{ actionError }}</SettingsNotice>
 
-      <DataTable :columns="columns" :data="plans" :loading="loading && !listData" :expandable-actions="false" row-key="id">
+      <DataTable
+        :columns="columns"
+        :data="plans"
+        :loading="loading && !listData"
+        :expandable-actions="false"
+        row-key="id"
+      >
         <template #empty>
-          <EmptyState :title="t('scheduledTasks.noPlans')" :description="t('scheduledTasks.noPlansHint')" />
+          <EmptyState
+            :title="t('scheduledTasks.noPlans')"
+            :description="t('scheduledTasks.noPlansHint')"
+          />
         </template>
         <template #cell-name="{ row }">
           <p class="break-words font-semibold">{{ row.name }}</p>
-          <span class="text-xs text-gray-500 dark:text-dark-400">{{ t(`scheduledTasks.kind.${row.kind}`) }}</span>
+          <span class="text-xs text-gray-500 dark:text-dark-400">{{
+            t(`scheduledTasks.kind.${row.kind}`)
+          }}</span>
         </template>
         <template #cell-scope="{ row }">
           <p>{{ scopeLabel(row) }}</p>
-          <code v-if="row.model" class="break-all font-mono text-xs text-gray-500 dark:text-dark-400">{{ row.model }}</code>
+          <code
+            v-if="row.model"
+            class="break-all font-mono text-xs text-gray-500 dark:text-dark-400"
+            >{{ row.model }}</code
+          >
         </template>
         <template #cell-cron_expression="{ value }">
-          <span v-if="frequencyForCron(value) !== 'custom'">{{ t(`pelicanTests.frequency.${frequencyForCron(value)}`) }}</span>
+          <span v-if="frequencyForCron(value) !== 'custom'">{{
+            t(`pelicanTests.frequency.${frequencyForCron(value)}`)
+          }}</span>
           <code v-else class="font-mono text-xs">{{ value }}</code>
         </template>
         <template #cell-enabled="{ row }">
           <div class="flex flex-wrap items-center gap-2">
             <Toggle
-              size="sm" :model-value="row.enabled" :disabled="busy.has(row.id)"
+              size="sm"
+              :model-value="row.enabled"
+              :disabled="busy.has(row.id)"
               :aria-label="t('scheduledTasks.scheduleFor', { name: row.name })"
               @update:model-value="setEnabled(row, $event)"
             />
-            <span class="text-xs">{{ t(row.enabled ? 'scheduledTasks.enabled' : 'scheduledTasks.paused') }}</span>
+            <span class="text-xs">{{
+              t(row.enabled ? 'scheduledTasks.enabled' : 'scheduledTasks.paused')
+            }}</span>
           </div>
         </template>
         <template #cell-last_run_at="{ row }">
           <p v-if="row.last_run_status">
-            <button type="button" class="badge" :class="runBadge(row.last_run_status)" @click="openHistory(row, row.last_run_id ?? null)">
+            <button
+              type="button"
+              class="badge"
+              :class="runBadge(row.last_run_status)"
+              @click="openHistory(row, row.last_run_id ?? null)"
+            >
               {{ t(`scheduledTasks.runStatus.${row.last_run_status}`) }}
             </button>
           </p>
-          <time v-if="row.last_run_at" class="text-xs tabular-nums text-gray-600 dark:text-dark-300" :datetime="row.last_run_at">
+          <time
+            v-if="row.last_run_at"
+            class="text-xs tabular-nums text-gray-600 dark:text-dark-300"
+            :datetime="row.last_run_at"
+          >
             {{ formatRunTime(row.last_run_at, timezone) }}
           </time>
-          <span v-else-if="!row.last_run_status" class="text-xs text-gray-500 dark:text-dark-400">{{ t('scheduledTasks.neverRun') }}</span>
+          <span v-else-if="!row.last_run_status" class="text-xs text-gray-500 dark:text-dark-400">{{
+            t('scheduledTasks.neverRun')
+          }}</span>
         </template>
         <template #cell-next_run_at="{ row }">
-          <time v-if="row.enabled && row.next_run_at" class="text-xs tabular-nums" :datetime="row.next_run_at">
+          <time
+            v-if="row.enabled && row.next_run_at"
+            class="text-xs tabular-nums"
+            :datetime="row.next_run_at"
+          >
             {{ formatRunTime(row.next_run_at, timezone) }}
           </time>
           <span v-else class="text-gray-500 dark:text-dark-400">—</span>
@@ -66,27 +111,57 @@
         <template #cell-actions="{ row }">
           <div class="flex flex-wrap items-center justify-end gap-2">
             <button
-              type="button" class="btn btn-secondary btn-sm" :data-testid="`scheduled-run-${row.id}`" :disabled="busy.has(row.id)"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              :data-testid="`scheduled-run-${row.id}`"
+              :disabled="busy.has(row.id)"
               @click="handleRun(row)"
             >
               <Icon :name="isActiveRun(row.last_run_status) ? 'clock' : 'play'" size="sm" />
-              {{ t(isActiveRun(row.last_run_status) ? 'scheduledTasks.runDetails' : 'scheduledTasks.runNow') }}
+              {{
+                t(
+                  isActiveRun(row.last_run_status)
+                    ? 'scheduledTasks.runDetails'
+                    : 'scheduledTasks.runNow',
+                )
+              }}
             </button>
             <button
-              type="button" class="btn-icon-sm text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-dark-700"
-              :title="t('scheduledTasks.history')" :aria-label="t('scheduledTasks.history')" @click="openHistory(row)"
-            ><Icon name="history" size="sm" /></button>
+              type="button"
+              class="btn-icon-sm text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-dark-700"
+              :title="t('scheduledTasks.history')"
+              :aria-label="t('scheduledTasks.history')"
+              @click="openHistory(row)"
+              ><Icon name="history" size="sm"
+            /></button>
             <button
-              type="button" class="btn-icon-sm text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-dark-700"
-              :disabled="busy.has(row.id)" :title="t('common.edit')" :aria-label="t('common.edit')" @click="openEditor(row)"
-            ><Icon name="edit" size="sm" /></button>
+              type="button"
+              class="btn-icon-sm text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-dark-700"
+              :disabled="busy.has(row.id)"
+              :title="t('common.edit')"
+              :aria-label="t('common.edit')"
+              @click="openEditor(row)"
+              ><Icon name="edit" size="sm"
+            /></button>
           </div>
         </template>
       </DataTable>
     </div>
 
-    <TaskPlanEditor :show="editorOpen" :plan="editing" :timezone="timezone" @close="editorOpen = false" @saved="saved" />
-    <TaskRunDialog :plan="historyPlan" :initial-run-id="initialRunId" :timezone="timezone" @close="closeHistory" @finished="refresh" />
+    <TaskPlanEditor
+      :show="editorOpen"
+      :plan="editing"
+      :timezone="timezone"
+      @close="editorOpen = false"
+      @saved="saved"
+    />
+    <TaskRunDialog
+      :plan="historyPlan"
+      :initial-run-id="initialRunId"
+      :timezone="timezone"
+      @close="closeHistory"
+      @finished="refresh"
+    />
   </AppLayout>
 </template>
 
@@ -96,7 +171,13 @@ import { useI18n } from 'vue-i18n'
 import { listPlans, runPlan, savePlan, type ScheduledTaskPlan } from '@/api/admin/scheduledTasks'
 import TaskPlanEditor from '@/components/admin/scheduledTasks/TaskPlanEditor.vue'
 import TaskRunDialog from '@/components/admin/scheduledTasks/TaskRunDialog.vue'
-import { ACTIVE_RUN_POLL_MS, formatRunTime, isActiveRun, runBadge, taskDraft } from '@/components/admin/scheduledTasks/taskPresentation'
+import {
+  ACTIVE_RUN_POLL_MS,
+  formatRunTime,
+  isActiveRun,
+  runBadge,
+  taskDraft,
+} from '@/components/admin/scheduledTasks/taskPresentation'
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import SettingsNotice from '@/components/common/settings/SettingsNotice.vue'
@@ -108,10 +189,17 @@ import { useKeyedResource } from '@/composables/useKeyedResource'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
 const { t } = useI18n()
-const { data: listData, loading, failed, refresh } = useKeyedResource(
-  () => true, (_key, signal) => listPlans(signal), result => {
-    if (result.items.some(plan => isActiveRun(plan.last_run_status))) return ACTIVE_RUN_POLL_MS
-    if (result.items.some(plan => plan.enabled)) return 30_000
+const {
+  data: listData,
+  loading,
+  failed,
+  refresh,
+} = useKeyedResource(
+  () => true,
+  (_key, signal) => listPlans(signal),
+  (result) => {
+    if (result.items.some((plan) => isActiveRun(plan.last_run_status))) return ACTIVE_RUN_POLL_MS
+    if (result.items.some((plan) => plan.enabled)) return 30_000
   },
 )
 const plans = computed(() => listData.value?.items ?? [])
@@ -152,8 +240,8 @@ function saved(plan: ScheduledTaskPlan) {
 
 function replacePlan(plan: ScheduledTaskPlan) {
   if (!listData.value) return
-  const items = listData.value.items.some(item => item.id === plan.id)
-    ? listData.value.items.map(item => item.id === plan.id ? plan : item)
+  const items = listData.value.items.some((item) => item.id === plan.id)
+    ? listData.value.items.map((item) => (item.id === plan.id ? plan : item))
     : [plan, ...listData.value.items]
   listData.value = { ...listData.value, items }
 }

@@ -43,8 +43,9 @@ describe('identiconDataUri', () => {
     const svg = decodeSvg(identiconDataUri('alice@example.com'))
     // 提取所有前景色块坐标（背景 rect 不带 x/y 属性）
     const cells = new Set(
-      [...svg.matchAll(/<rect x="(\d)" y="(\d)" width="1" height="1" fill="hsl\(/g)]
-        .map((match) => `${match[1]},${match[2]}`),
+      [...svg.matchAll(/<rect x="(\d)" y="(\d)" width="1" height="1" fill="hsl\(/g)].map(
+        (match) => `${match[1]},${match[2]}`,
+      ),
     )
     expect(cells.size).toBeGreaterThan(0)
     for (const cell of cells) {

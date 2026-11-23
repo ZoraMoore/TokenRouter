@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 const source = readFileSync(
   resolve(process.cwd(), 'src/components/admin/provider/ReAuthProviderModal.vue'),
-  'utf8'
+  'utf8',
 )
 
 describe('ReAuthProviderModal Grok re-auth paths', () => {

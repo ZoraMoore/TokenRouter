@@ -19,11 +19,11 @@ const icon: IconDefinition = {
               rotate: [0, 5, -5, 3, -3, 0],
               transition: {
                 ease: 'linear',
-                rotate: { duration: 0.8 }
-              }
-            }
+                rotate: { duration: 0.8 },
+              },
+            },
           },
-          initial: 'normal'
+          initial: 'normal',
         },
         () => [
           node(
@@ -31,47 +31,47 @@ const icon: IconDefinition = {
             {
               cx: '151.273',
               cy: '407.273',
-              r: '11.636'
+              r: '11.636',
             },
-            []
+            [],
           ),
           node(
             'circle',
             {
               cx: '244.364',
               cy: '372.364',
-              r: '11.636'
+              r: '11.636',
             },
-            []
+            [],
           ),
           node(
             'circle',
             {
               cx: '290.909',
               cy: '418.909',
-              r: '11.636'
+              r: '11.636',
             },
-            []
+            [],
           ),
           node(
             'circle',
             {
               cx: '221.091',
               cy: '453.818',
-              r: '11.636'
+              r: '11.636',
             },
-            []
+            [],
           ),
           node(
             'circle',
             {
               cx: '372.364',
               cy: '430.545',
-              r: '11.636'
+              r: '11.636',
             },
-            []
-          )
-        ]
+            [],
+          ),
+        ],
       ),
       node(
         'path',
@@ -90,16 +90,16 @@ const icon: IconDefinition = {
                   type: 'spring',
                   bounce: 0.4,
                   stiffness: 150,
-                  damping: 10
-                }
-              }
-            }
+                  damping: 10,
+                },
+              },
+            },
           },
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

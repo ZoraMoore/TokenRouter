@@ -19,14 +19,12 @@ import {
   loadTencentCaptcha,
   normalizeTencentCaptchaRegion,
   type TencentCaptchaProof,
-  type TencentCaptchaResult
+  type TencentCaptchaResult,
 } from '@/utils/tencentCaptcha'
 
 const { locale } = useI18n()
 const props = withDefaults(defineProps<{ appId: string; region?: string }>(), { region: 'cn' })
-const isInternational = computed(
-  () => normalizeTencentCaptchaRegion(props.region) === 'intl'
-)
+const isInternational = computed(() => normalizeTencentCaptchaRegion(props.region) === 'intl')
 const internationalContainerRef = ref<HTMLDivElement | null>(null)
 const internationalContainerVisible = ref<boolean>(isInternational.value)
 
@@ -41,7 +39,9 @@ let isMounted = false
 // 国际站票据有效期为 5 分钟，缓存使用 4 分钟。
 const cachedProofMaxAgeMs = 4 * 60 * 1000
 
-function createVerificationPromise(revealInternational: boolean = true): Promise<TencentCaptchaProof | null> {
+function createVerificationPromise(
+  revealInternational: boolean = true,
+): Promise<TencentCaptchaProof | null> {
   return new Promise((resolve, reject) => {
     let settled = false
 
@@ -78,7 +78,12 @@ function createVerificationPromise(revealInternational: boolean = true): Promise
 
           const ticket = result.ticket?.trim() || ''
           const randstr = result.randstr?.trim() || ''
-          if (!ticket || !randstr || ticket.startsWith('trerror_') || result.errorCode !== undefined) {
+          if (
+            !ticket ||
+            !randstr ||
+            ticket.startsWith('trerror_') ||
+            result.errorCode !== undefined
+          ) {
             finish(() => reject(new Error('Tencent Captcha verification failed')))
             return
           }
@@ -99,7 +104,7 @@ function createVerificationPromise(revealInternational: boolean = true): Promise
             // 国际站与国内站保持一致：页面加载后显示 Robot checkbox，由用户主动确认。
             enableAutoCheck: false,
             userLanguage,
-            type: 'popup'
+            type: 'popup',
           })
         } else {
           instance = new TencentCaptcha(props.appId, handleResult, { userLanguage })
@@ -150,7 +155,7 @@ function verify(): Promise<TencentCaptchaProof | null> {
     },
     () => {
       if (pending === verification) pending = null
-    }
+    },
   )
   return verification
 }

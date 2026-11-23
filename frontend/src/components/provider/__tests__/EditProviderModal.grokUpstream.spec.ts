@@ -12,28 +12,28 @@ vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError: vi.fn(),
     showSuccess: vi.fn(),
-    showInfo: vi.fn()
-  })
+    showInfo: vi.fn(),
+  }),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     providers: {
       update: updateProviderMock,
-      checkMixedChannelRisk: checkMixedChannelRiskMock
+      checkMixedChannelRisk: checkMixedChannelRiskMock,
     },
     settings: {
       getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: false, providers: [] }),
-      getSettings: vi.fn().mockResolvedValue({})
+      getSettings: vi.fn().mockResolvedValue({}),
     },
     tlsFingerprintProfiles: {
-      list: vi.fn().mockResolvedValue([])
-    }
-  }
+      list: vi.fn().mockResolvedValue([]),
+    },
+  },
 }))
 
 vi.mock('@/api/admin/providers', () => ({
-  getAntigravityDefaultModelMapping: vi.fn()
+  getAntigravityDefaultModelMapping: vi.fn(),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -41,8 +41,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -53,15 +53,15 @@ const BaseDialogStub = defineComponent({
   props: {
     show: {
       type: Boolean,
-      default: false
-    }
+      default: false,
+    },
   },
-  template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+  template: '<div v-if="show"><slot /><slot name="footer" /></div>',
 })
 
 function buildGrokOAuthProvider(
   credentials: Record<string, unknown> = {},
-  extra: Record<string, unknown> = {}
+  extra: Record<string, unknown> = {},
 ) {
   return {
     id: 5,
@@ -72,7 +72,7 @@ function buildGrokOAuthProvider(
     credentials: {
       expires_at: '2027-01-01T00:00:00Z',
       token_type: 'Bearer',
-      ...credentials
+      ...credentials,
     },
     credentials_status: { has_access_token: true, has_refresh_token: true },
     extra,
@@ -83,7 +83,7 @@ function buildGrokOAuthProvider(
     status: 'active',
     group_ids: [],
     expires_at: null,
-    auto_pause_on_expired: false
+    auto_pause_on_expired: false,
   } as any
 }
 
@@ -93,7 +93,7 @@ function mountModal(provider: any) {
       show: true,
       provider,
       proxies: [],
-      groups: []
+      groups: [],
     },
     global: {
       stubs: {
@@ -102,9 +102,9 @@ function mountModal(provider: any) {
         Icon: true,
         ProxySelector: true,
         GroupSelector: true,
-        ModelWhitelistSelector: true
-      }
-    }
+        ModelWhitelistSelector: true,
+      },
+    },
   })
 }
 
@@ -200,8 +200,8 @@ describe('EditProviderModal Grok OAuth upstream config', () => {
         'user-agent': 'grok-pager/0.2.93',
         'x-grok-client-identifier': 'grok-pager',
         'x-grok-client-version': '0.2.93',
-        'x-xai-token-auth': 'xai-grok-cli'
-      }
+        'x-xai-token-auth': 'xai-grok-cli',
+      },
     })
     updateProviderMock.mockResolvedValue(provider)
 
@@ -216,33 +216,42 @@ describe('EditProviderModal Grok OAuth upstream config', () => {
       'user-agent': 'grok-pager/0.2.93',
       'x-grok-client-identifier': 'grok-pager',
       'x-grok-client-version': '0.2.93',
-      'x-xai-token-auth': 'xai-grok-cli'
+      'x-xai-token-auth': 'xai-grok-cli',
     })
   })
 
   it('shows the client-tool cache switch only for Grok OAuth providers', () => {
     const grokOAuthWrapper = mountModal(buildGrokOAuthProvider())
-    expect(grokOAuthWrapper.find('[data-testid="grok-client-tool-cache-toggle"]').exists()).toBe(true)
+    expect(grokOAuthWrapper.find('[data-testid="grok-client-tool-cache-toggle"]').exists()).toBe(
+      true,
+    )
 
     const grokAPIKeyWrapper = mountModal({
       ...buildGrokOAuthProvider(),
       type: 'apikey',
-      credentials: { api_key: 'xai-test', base_url: 'https://api.x.ai/v1' }
+      credentials: { api_key: 'xai-test', base_url: 'https://api.x.ai/v1' },
     })
-    expect(grokAPIKeyWrapper.find('[data-testid="grok-client-tool-cache-toggle"]').exists()).toBe(false)
+    expect(grokAPIKeyWrapper.find('[data-testid="grok-client-tool-cache-toggle"]').exists()).toBe(
+      false,
+    )
 
     const openAIOAuthWrapper = mountModal({
       ...buildGrokOAuthProvider(),
-      platform: 'openai'
+      platform: 'openai',
     })
-    expect(openAIOAuthWrapper.find('[data-testid="grok-client-tool-cache-toggle"]').exists()).toBe(false)
+    expect(openAIOAuthWrapper.find('[data-testid="grok-client-tool-cache-toggle"]').exists()).toBe(
+      false,
+    )
   })
 
   it('loads and disables client-tool caching while preserving unrelated extra fields', async () => {
-    const provider = buildGrokOAuthProvider({}, {
-      grok_client_tool_cache_enabled: true,
-      custom_setting: 'keep-me'
-    })
+    const provider = buildGrokOAuthProvider(
+      {},
+      {
+        grok_client_tool_cache_enabled: true,
+        custom_setting: 'keep-me',
+      },
+    )
     updateProviderMock.mockResolvedValue(provider)
 
     const wrapper = mountModal(provider)
@@ -272,7 +281,7 @@ describe('EditProviderModal Grok OAuth upstream config', () => {
     const payload = updateProviderMock.mock.calls[0]?.[1]
     expect(payload?.extra).toMatchObject({
       grok_client_tool_cache_enabled: true,
-      custom_setting: 'keep-me'
+      custom_setting: 'keep-me',
     })
   })
 
@@ -281,8 +290,8 @@ describe('EditProviderModal Grok OAuth upstream config', () => {
       {},
       {
         grok_client_tool_cache_enabled: false,
-        custom_setting: 'keep-me'
-      }
+        custom_setting: 'keep-me',
+      },
     )
     updateProviderMock.mockResolvedValue(provider)
 
@@ -296,7 +305,7 @@ describe('EditProviderModal Grok OAuth upstream config', () => {
     const payload = updateProviderMock.mock.calls[0]?.[1]
     expect(payload?.extra).toMatchObject({
       grok_client_tool_cache_enabled: false,
-      custom_setting: 'keep-me'
+      custom_setting: 'keep-me',
     })
   })
 
@@ -305,13 +314,13 @@ describe('EditProviderModal Grok OAuth upstream config', () => {
       {},
       {
         grok_client_tool_cache_enabled: 'true',
-        custom_setting: 'keep-me'
-      }
+        custom_setting: 'keep-me',
+      },
     )
 
     const wrapper = mountModal(provider)
     expect(
-      wrapper.get('[data-testid="grok-client-tool-cache-toggle"]').attributes('aria-checked')
+      wrapper.get('[data-testid="grok-client-tool-cache-toggle"]').attributes('aria-checked'),
     ).toBe('false')
   })
 })

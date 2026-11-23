@@ -5,7 +5,19 @@ import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { AdminGroupOption } from '@/types'
 
-const { updateProviderMock, checkMixedChannelRiskMock, getWebSearchEmulationConfigMock, getSettingsMock, listTLSProfilesMock, startTrafficPush, getOperation, listOperations, showError, showWarning, getBalanceAlertStatusMock } = vi.hoisted(() => ({
+const {
+  updateProviderMock,
+  checkMixedChannelRiskMock,
+  getWebSearchEmulationConfigMock,
+  getSettingsMock,
+  listTLSProfilesMock,
+  startTrafficPush,
+  getOperation,
+  listOperations,
+  showError,
+  showWarning,
+  getBalanceAlertStatusMock,
+} = vi.hoisted(() => ({
   getBalanceAlertStatusMock: vi.fn(),
   updateProviderMock: vi.fn(),
   checkMixedChannelRiskMock: vi.fn(),
@@ -19,8 +31,13 @@ const { updateProviderMock, checkMixedChannelRiskMock, getWebSearchEmulationConf
   showWarning: vi.fn(),
 }))
 
-function coerceSelectStubValue(value: string, options: unknown[]): string | number | boolean | null {
-  const option = (options as Array<Record<string, unknown>>).find((item) => String(item.value ?? '') === value)
+function coerceSelectStubValue(
+  value: string,
+  options: unknown[],
+): string | number | boolean | null {
+  const option = (options as Array<Record<string, unknown>>).find(
+    (item) => String(item.value ?? '') === value,
+  )
   return option ? (option.value as string | number | boolean | null) : value
 }
 
@@ -29,32 +46,32 @@ vi.mock('@/stores/app', () => ({
     showError,
     showWarning,
     showSuccess: vi.fn(),
-    showInfo: vi.fn()
-  })
+    showInfo: vi.fn(),
+  }),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     settings: {
       getSettings: getSettingsMock,
-      getWebSearchEmulationConfig: getWebSearchEmulationConfigMock
+      getWebSearchEmulationConfig: getWebSearchEmulationConfigMock,
     },
     providers: {
       update: updateProviderMock,
       startTrafficPush,
       getOperation,
       listOperations,
-      checkMixedChannelRisk: checkMixedChannelRiskMock
+      checkMixedChannelRisk: checkMixedChannelRiskMock,
     },
     tlsFingerprintProfiles: {
-      list: listTLSProfilesMock
-    }
-  }
+      list: listTLSProfilesMock,
+    },
+  },
 }))
 
 vi.mock('@/api/admin/providers', () => ({
   getAntigravityDefaultModelMapping: vi.fn(),
-  getUpstreamBalanceAlertStatus: getBalanceAlertStatusMock
+  getUpstreamBalanceAlertStatus: getBalanceAlertStatusMock,
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -63,9 +80,11 @@ vi.mock('vue-i18n', async () => {
     ...actual,
     useI18n: () => ({
       t: (key: string, values?: Record<string, unknown>) =>
-        key.startsWith('admin.providers.operations.progress.') && values ? `${key} ${Object.values(values).join('/')}` : key,
-      te: () => true
-    })
+        key.startsWith('admin.providers.operations.progress.') && values
+          ? `${key} ${Object.values(values).join('/')}`
+          : key,
+      te: () => true,
+    }),
   }
 })
 
@@ -76,10 +95,10 @@ const BaseDialogStub = defineComponent({
   props: {
     show: {
       type: Boolean,
-      default: false
-    }
+      default: false,
+    },
   },
-  template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+  template: '<div v-if="show"><slot /><slot name="footer" /></div>',
 })
 
 const ModelWhitelistSelectorStub = defineComponent({
@@ -87,8 +106,8 @@ const ModelWhitelistSelectorStub = defineComponent({
   props: {
     modelValue: {
       type: Array,
-      default: () => []
-    }
+      default: () => [],
+    },
   },
   emits: ['update:modelValue'],
   template: `
@@ -111,7 +130,7 @@ const ModelWhitelistSelectorStub = defineComponent({
         {{ Array.isArray(modelValue) ? modelValue.join(',') : '' }}
       </span>
     </div>
-  `
+  `,
 })
 
 const SelectStub = defineComponent({
@@ -119,16 +138,16 @@ const SelectStub = defineComponent({
   props: {
     modelValue: {
       type: [String, Number, Boolean, null],
-      default: ''
+      default: '',
     },
     options: {
       type: Array,
-      default: () => []
-    }
+      default: () => [],
+    },
   },
   emits: ['update:modelValue', 'change'],
   methods: {
-    coerceSelectStubValue
+    coerceSelectStubValue,
   },
   template: `
     <select
@@ -147,7 +166,7 @@ const SelectStub = defineComponent({
         {{ option.label }}
       </option>
     </select>
-  `
+  `,
 })
 
 const GroupSelectorStub = defineComponent({
@@ -155,8 +174,8 @@ const GroupSelectorStub = defineComponent({
   props: {
     modelValue: {
       type: Array,
-      default: () => []
-    }
+      default: () => [],
+    },
   },
   emits: ['update:modelValue'],
   template: `
@@ -169,7 +188,7 @@ const GroupSelectorStub = defineComponent({
         group
       </button>
     </div>
-  `
+  `,
 })
 
 function buildProvider() {
@@ -182,7 +201,7 @@ function buildProvider() {
     credentials: {
       api_key: 'sk-test',
       base_url: 'https://api.openai.com',
-      model_whitelist: ['gpt-5.2']
+      model_whitelist: ['gpt-5.2'],
     },
     extra: {},
     proxy_id: null,
@@ -192,7 +211,7 @@ function buildProvider() {
     status: 'active',
     group_ids: [],
     expires_at: null,
-    auto_pause_on_expired: false
+    auto_pause_on_expired: false,
   } as any
 }
 
@@ -210,13 +229,13 @@ function buildOpenAISparkShadowProvider() {
       api_key: 'sk-parent',
       base_url: 'https://api.openai.com',
       model_mapping: {
-        'gpt-5.3-codex-spark': 'gpt-5.3-codex-spark'
+        'gpt-5.3-codex-spark': 'gpt-5.3-codex-spark',
       },
       compact_model_mapping: {
-        'gpt-5.3-codex-spark': 'gpt-5.3-codex-spark-compact'
-      }
+        'gpt-5.3-codex-spark': 'gpt-5.3-codex-spark-compact',
+      },
     },
-    group_ids: []
+    group_ids: [],
   } as any
 }
 
@@ -231,9 +250,9 @@ function buildOpenAIOAuthProvider() {
       email: 'oauth@example.com',
       plan_type: 'chatgptpro',
       model_mapping: {
-        'gpt-5.4': 'gpt-5.4'
-      }
-    }
+        'gpt-5.4': 'gpt-5.4',
+      },
+    },
   } as any
 }
 
@@ -245,11 +264,12 @@ function buildVertexProvider() {
     platform: 'gemini',
     type: 'service_account',
     credentials: {
-      service_account_json: '{"type":"service_account","client_email":"sa@example.iam.gserviceaccount.com","private_key":"-----BEGIN PRIVATE KEY-----\\nMIIE\\n-----END PRIVATE KEY-----\\n"}',
+      service_account_json:
+        '{"type":"service_account","client_email":"sa@example.iam.gserviceaccount.com","private_key":"-----BEGIN PRIVATE KEY-----\\nMIIE\\n-----END PRIVATE KEY-----\\n"}',
       project_id: 'demo-project',
       client_email: 'sa@example.iam.gserviceaccount.com',
       location: 'us-central1',
-      tier_id: 'vertex'
+      tier_id: 'vertex',
     },
     extra: {},
     proxy_id: null,
@@ -259,7 +279,7 @@ function buildVertexProvider() {
     status: 'active',
     group_ids: [],
     expires_at: null,
-    auto_pause_on_expired: false
+    auto_pause_on_expired: false,
   } as any
 }
 
@@ -277,9 +297,9 @@ function buildQoderProvider() {
       refresh_mode: 'cosy',
       model_mapping: {
         'claude-opus-4-6': 'ultimate',
-        auto: 'auto'
+        auto: 'auto',
       },
-      model_whitelist: []
+      model_whitelist: [],
     },
     extra: {},
     proxy_id: null,
@@ -289,7 +309,7 @@ function buildQoderProvider() {
     status: 'active',
     group_ids: [],
     expires_at: null,
-    auto_pause_on_expired: false
+    auto_pause_on_expired: false,
   } as any
 }
 
@@ -304,8 +324,8 @@ function buildGrokOAuthProvider() {
       refresh_token: 'grok-rt',
       base_url: 'https://api.x.ai/v1',
       model_mapping: {
-        'grok-latest': 'grok-4.3'
-      }
+        'grok-latest': 'grok-4.3',
+      },
     },
     extra: {},
     proxy_id: null,
@@ -315,7 +335,7 @@ function buildGrokOAuthProvider() {
     status: 'active',
     group_ids: [],
     expires_at: null,
-    auto_pause_on_expired: false
+    auto_pause_on_expired: false,
   } as any
 }
 
@@ -327,7 +347,7 @@ function buildGrokAPIKeyProvider() {
     platform: 'grok',
     credentials: {},
     credentials_status: { has_api_key: true },
-    concurrency: 2
+    concurrency: 2,
   } as any
 }
 function mountModal(provider = buildProvider(), groups: AdminGroupOption[] = []) {
@@ -336,7 +356,7 @@ function mountModal(provider = buildProvider(), groups: AdminGroupOption[] = [])
       show: true,
       provider,
       proxies: [],
-      groups
+      groups,
     },
     global: {
       stubs: {
@@ -345,9 +365,9 @@ function mountModal(provider = buildProvider(), groups: AdminGroupOption[] = [])
         Icon: true,
         ProxySelector: true,
         GroupSelector: GroupSelectorStub,
-        ModelWhitelistSelector: ModelWhitelistSelectorStub
-      }
-    }
+        ModelWhitelistSelector: ModelWhitelistSelectorStub,
+      },
+    },
   })
 }
 
@@ -391,8 +411,9 @@ describe('EditProviderModal', () => {
     const wrapper = mountModal(provider)
     await flushPromises()
     await wrapper.get('[data-settings-tab-button="quota"]').trigger('click')
-    const monthlyRow = wrapper.findAllComponents({ name: 'QuotaDimensionRow' })
-      .find(row => row.props('dim') === 'monthly')!
+    const monthlyRow = wrapper
+      .findAllComponents({ name: 'QuotaDimensionRow' })
+      .find((row) => row.props('dim') === 'monthly')!
     expect(monthlyRow.exists()).toBe(true)
     expect(monthlyRow.props('limit')).toBe(100)
     await monthlyRow.get('input[type="number"]').setValue('150')
@@ -418,32 +439,60 @@ describe('EditProviderModal', () => {
     const provider = buildProvider()
     provider.platform = 'anthropic'
     provider.credentials.base_url = 'https://forward.example.test/anthropic'
-    provider.extra = { upstream_usage_query: { enabled: true, adapter: 'derouter', base_url: 'https://old-management.example.test' } }
+    provider.extra = {
+      upstream_usage_query: {
+        enabled: true,
+        adapter: 'derouter',
+        base_url: 'https://old-management.example.test',
+      },
+    }
     updateProviderMock.mockResolvedValue(provider)
     const wrapper = mountModal(provider)
     await flushPromises()
     await wrapper.get('[data-settings-tab-button="quota"]').trigger('click')
-    expect((wrapper.get('[data-testid="upstream-usage-adapter"]').element as HTMLSelectElement).value).toBe('derouter')
-    await wrapper.get('[data-testid="upstream-usage-base-url"]').setValue('https://management.example.test')
+    expect(
+      (wrapper.get('[data-testid="upstream-usage-adapter"]').element as HTMLSelectElement).value,
+    ).toBe('derouter')
+    await wrapper
+      .get('[data-testid="upstream-usage-base-url"]')
+      .setValue('https://management.example.test')
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     const payload = updateProviderMock.mock.calls[0][1]
     expect(payload.credentials.base_url).toBe('https://forward.example.test/anthropic')
-    expect(payload.extra.upstream_usage_query).toEqual({ enabled: true, adapter: 'derouter', base_url: 'https://management.example.test' })
-    const saved = { ...provider, credentials: payload.credentials, extra: payload.extra, credentials_status: { has_api_key: true } }
+    expect(payload.extra.upstream_usage_query).toEqual({
+      enabled: true,
+      adapter: 'derouter',
+      base_url: 'https://management.example.test',
+    })
+    const saved = {
+      ...provider,
+      credentials: payload.credentials,
+      extra: payload.extra,
+      credentials_status: { has_api_key: true },
+    }
     await wrapper.setProps({ show: false })
     await wrapper.setProps({ provider: saved, show: true })
     await flushPromises()
     await wrapper.get('[data-settings-tab-button="quota"]').trigger('click')
-    expect((wrapper.get('[data-testid="upstream-usage-adapter"]').element as HTMLSelectElement).value).toBe('derouter')
-    expect((wrapper.get('#edit-provider-base-url').element as HTMLInputElement).value).toBe('https://forward.example.test/anthropic')
+    expect(
+      (wrapper.get('[data-testid="upstream-usage-adapter"]').element as HTMLSelectElement).value,
+    ).toBe('derouter')
+    expect((wrapper.get('#edit-provider-base-url').element as HTMLInputElement).value).toBe(
+      'https://forward.example.test/anthropic',
+    )
     await wrapper.get('[data-testid="upstream-usage-base-url"]').setValue('')
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
     expect(updateProviderMock).toHaveBeenCalledTimes(2)
-    expect(updateProviderMock.mock.calls[1][1].credentials.base_url).toBe('https://forward.example.test/anthropic')
-    expect(updateProviderMock.mock.calls[1][1].extra.upstream_usage_query).toEqual({ enabled: true, adapter: 'derouter' })
+    expect(updateProviderMock.mock.calls[1][1].credentials.base_url).toBe(
+      'https://forward.example.test/anthropic',
+    )
+    expect(updateProviderMock.mock.calls[1][1].extra.upstream_usage_query).toEqual({
+      enabled: true,
+      adapter: 'derouter',
+    })
     wrapper.unmount()
   })
 
@@ -451,11 +500,20 @@ describe('EditProviderModal', () => {
     const provider = { ...buildOpenAIOAuthProvider(), group_ids: [12, 34] }
     const groups = [
       { id: 12, name: 'First', status: 'active' },
-      { id: 34, name: 'Second', status: 'active' }
+      { id: 34, name: 'Second', status: 'active' },
     ] as AdminGroupOption[]
-    const operation = { id: 'push-7', provider_id: 7, provider_name: provider.name, kind: 'traffic_push', state: 'succeeded', result: { migrated_sessions: 4 } }
+    const operation = {
+      id: 'push-7',
+      provider_id: 7,
+      provider_name: provider.name,
+      kind: 'traffic_push',
+      state: 'succeeded',
+      result: { migrated_sessions: 4 },
+    }
     let finishSave!: (updatedProvider: typeof provider) => void
-    const save = new Promise<typeof provider>(resolve => { finishSave = resolve })
+    const save = new Promise<typeof provider>((resolve) => {
+      finishSave = resolve
+    })
     updateProviderMock.mockReturnValue(save)
     startTrafficPush.mockResolvedValue(operation)
     const wrapper = mountModal(provider, groups)
@@ -488,7 +546,9 @@ describe('EditProviderModal', () => {
   it('leaves a failed save unpushed and reports a failed push after the next successful save', async () => {
     const provider = { ...buildOpenAIOAuthProvider(), group_ids: [12] }
     const groups = [{ id: 12, name: 'First', status: 'active' }] as AdminGroupOption[]
-    updateProviderMock.mockRejectedValueOnce(new Error('Save failed')).mockResolvedValueOnce(provider)
+    updateProviderMock
+      .mockRejectedValueOnce(new Error('Save failed'))
+      .mockResolvedValueOnce(provider)
     startTrafficPush.mockRejectedValue(new Error('Push unavailable'))
     const wrapper = mountModal(provider, groups)
     await flushPromises()
@@ -506,7 +566,17 @@ describe('EditProviderModal', () => {
     expect(wrapper.text()).toContain('admin.providers.operations.savedPushFailed')
     expect(wrapper.text()).toContain('Push unavailable')
 
-    listOperations.mockResolvedValue({ operations: [{ id: 'push-7', provider_id: 7, provider_name: provider.name, kind: 'traffic_push', state: 'succeeded' }] })
+    listOperations.mockResolvedValue({
+      operations: [
+        {
+          id: 'push-7',
+          provider_id: 7,
+          provider_name: provider.name,
+          kind: 'traffic_push',
+          state: 'succeeded',
+        },
+      ],
+    })
     await wrapper.setProps({ show: false })
     await wrapper.setProps({ show: true })
     await flushPromises()
@@ -520,21 +590,38 @@ describe('EditProviderModal', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const provider = { ...buildOpenAIOAuthProvider(), group_ids: [12] }
     const groups = [{ id: 12, name: 'First', status: 'active' }] as AdminGroupOption[]
-    const push = { id: 'push-7', provider_id: 7, provider_name: provider.name, kind: 'traffic_push' }
+    const push = {
+      id: 'push-7',
+      provider_id: 7,
+      provider_name: provider.name,
+      kind: 'traffic_push',
+    }
     const running = {
       ...push,
       state: 'queued',
       stage: 'observing',
-      result: { migrated_sessions: 2, peak_concurrency: 3, target_concurrency: 10, unconfirmed_sessions: 1 }
+      result: {
+        migrated_sessions: 2,
+        peak_concurrency: 3,
+        target_concurrency: 10,
+        unconfirmed_sessions: 1,
+      },
     }
     let observe!: (value: typeof running) => void
-    const observation = new Promise<typeof running>(resolve => { observe = resolve })
+    const observation = new Promise<typeof running>((resolve) => {
+      observe = resolve
+    })
     updateProviderMock.mockResolvedValue(provider)
     startTrafficPush.mockResolvedValue({ ...push, state: 'queued' })
     getOperation.mockReturnValueOnce(observation).mockResolvedValueOnce({
       ...running,
       state: 'succeeded',
-      result: { migrated_sessions: 2, peak_concurrency: 10, target_concurrency: 10, unconfirmed_sessions: 0 }
+      result: {
+        migrated_sessions: 2,
+        peak_concurrency: 10,
+        target_concurrency: 10,
+        unconfirmed_sessions: 0,
+      },
     })
     const wrapper = mountModal(provider, groups)
     try {
@@ -571,15 +658,17 @@ describe('EditProviderModal', () => {
   it('keeps the measured shortfall when reopening a provider with a stopped push', async () => {
     const provider = buildOpenAIOAuthProvider()
     listOperations.mockResolvedValue({
-      operations: [{
-        id: 'push-stopped',
-        provider_id: provider.id,
-        provider_name: provider.name,
-        kind: 'traffic_push',
-        state: 'needs_action',
-        message: '所选分组没有近期可迁移的 HTTP Responses 会话',
-        result: { peak_concurrency: 2, target_concurrency: 5, unconfirmed_sessions: 0 }
-      }]
+      operations: [
+        {
+          id: 'push-stopped',
+          provider_id: provider.id,
+          provider_name: provider.name,
+          kind: 'traffic_push',
+          state: 'needs_action',
+          message: '所选分组没有近期可迁移的 HTTP Responses 会话',
+          result: { peak_concurrency: 2, target_concurrency: 5, unconfirmed_sessions: 0 },
+        },
+      ],
     })
     const wrapper = mountModal(provider)
     await flushPromises()
@@ -595,21 +684,41 @@ describe('EditProviderModal', () => {
   })
 
   it.each([undefined, ''])('Jev 地址为 %s 时加载官方默认值', async (baseUrl) => {
-    const provider = { ...buildProvider(), platform: 'jev' as const, credentials: { api_key: 'test-jev-key', base_url: baseUrl, upstream_protocols: ['systemone'] } }
+    const provider = {
+      ...buildProvider(),
+      platform: 'jev' as const,
+      credentials: {
+        api_key: 'test-jev-key',
+        base_url: baseUrl,
+        upstream_protocols: ['systemone'],
+      },
+    }
     const wrapper = mountModal(provider)
     await flushPromises()
-    expect((wrapper.get('#edit-provider-base-url').element as HTMLInputElement).value).toBe('https://api.typesafe.ai')
+    expect((wrapper.get('#edit-provider-base-url').element as HTMLInputElement).value).toBe(
+      'https://api.typesafe.ai',
+    )
     wrapper.unmount()
   })
 
   it('清空 Jev 地址后保存官方默认值', async () => {
-    const provider = { ...buildProvider(), platform: 'jev' as const, credentials: { api_key: 'test-jev-key', base_url: 'https://custom.example', upstream_protocols: ['systemone'] } }
+    const provider = {
+      ...buildProvider(),
+      platform: 'jev' as const,
+      credentials: {
+        api_key: 'test-jev-key',
+        base_url: 'https://custom.example',
+        upstream_protocols: ['systemone'],
+      },
+    }
     const wrapper = mountModal(provider)
     await flushPromises()
     await wrapper.get('#edit-provider-base-url').setValue('')
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
-    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials.base_url).toBe('https://api.typesafe.ai')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials.base_url).toBe(
+      'https://api.typesafe.ai',
+    )
     wrapper.unmount()
   })
 
@@ -635,15 +744,15 @@ describe('EditProviderModal', () => {
     const provider = {
       ...buildProvider(),
       concurrency: 6,
-      load_factor: 6
+      load_factor: 6,
     }
     updateProviderMock.mockResolvedValue(provider)
     const wrapper = mountModal(provider)
     const concurrencyInput = wrapper.get<HTMLInputElement>(
-      '[data-testid="edit-provider-concurrency"]'
+      '[data-testid="edit-provider-concurrency"]',
     )
     const loadFactorInput = wrapper.get<HTMLInputElement>(
-      '[data-testid="edit-provider-load-factor"]'
+      '[data-testid="edit-provider-load-factor"]',
     )
 
     await concurrencyInput.setValue('')
@@ -659,7 +768,7 @@ describe('EditProviderModal', () => {
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]).toMatchObject({
       concurrency: 12,
-      load_factor: 9
+      load_factor: 9,
     })
   })
 
@@ -688,56 +797,74 @@ describe('EditProviderModal', () => {
   })
 
   // 回显与保存都应保留管理员配置的分协议地址，不能被默认端点覆盖。
-  it.each(['kimi', 'zhipu', 'deepseek'])('%s adaptive 提供商回显并保存自定义端点', async platform => {
-    const provider = buildProvider()
-    provider.platform = platform
-    const endpoints = {
-      chat_completions: 'https://relay.example.test/v1',
-      anthropic: 'https://relay.example.test/anthropic',
-      ...(platform !== 'zhipu' ? { responses: 'https://relay.example.test/responses' } : {})
-    }
-    provider.credentials = {
-      api_key: 'sk-cn',
-      provider_mode: 'payg',
-      upstream_protocols: platform === 'zhipu' ? ['anthropic_messages','openai_chat_completions'] : ['anthropic_messages','openai_responses','openai_chat_completions'],
-      base_url: endpoints.chat_completions,
-      api_base_urls: endpoints
-    }
-    updateProviderMock.mockReset().mockResolvedValue(provider)
-    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+  it.each(['kimi', 'zhipu', 'deepseek'])(
+    '%s adaptive 提供商回显并保存自定义端点',
+    async (platform) => {
+      const provider = buildProvider()
+      provider.platform = platform
+      const endpoints = {
+        chat_completions: 'https://relay.example.test/v1',
+        anthropic: 'https://relay.example.test/anthropic',
+        ...(platform !== 'zhipu' ? { responses: 'https://relay.example.test/responses' } : {}),
+      }
+      provider.credentials = {
+        api_key: 'sk-cn',
+        provider_mode: 'payg',
+        upstream_protocols:
+          platform === 'zhipu'
+            ? ['anthropic_messages', 'openai_chat_completions']
+            : ['anthropic_messages', 'openai_responses', 'openai_chat_completions'],
+        base_url: endpoints.chat_completions,
+        api_base_urls: endpoints,
+      }
+      updateProviderMock.mockReset().mockResolvedValue(provider)
+      checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
 
-    const wrapper = mountModal(provider)
-    const inputValues = wrapper.findAll<HTMLInputElement>('input[type="text"]').map(input => input.element.value)
-    for (const endpoint of Object.values(endpoints)) expect(inputValues).toContain(endpoint)
-    await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
-    await flushPromises()
+      const wrapper = mountModal(provider)
+      const inputValues = wrapper
+        .findAll<HTMLInputElement>('input[type="text"]')
+        .map((input) => input.element.value)
+      for (const endpoint of Object.values(endpoints)) expect(inputValues).toContain(endpoint)
+      await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
+      await flushPromises()
 
-    expect(updateProviderMock).toHaveBeenCalledTimes(1)
-    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
-      provider_mode: 'payg',
-      upstream_protocols: platform === 'zhipu' ? ['anthropic_messages','openai_chat_completions'] : ['anthropic_messages','openai_responses','openai_chat_completions'],
-      base_url: endpoints.chat_completions,
-      api_base_urls: endpoints
-    })
-  })
+      expect(updateProviderMock).toHaveBeenCalledTimes(1)
+      expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
+        provider_mode: 'payg',
+        upstream_protocols:
+          platform === 'zhipu'
+            ? ['anthropic_messages', 'openai_chat_completions']
+            : ['anthropic_messages', 'openai_responses', 'openai_chat_completions'],
+        base_url: endpoints.chat_completions,
+        api_base_urls: endpoints,
+      })
+    },
+  )
 
-  it.each(['payg', 'coding'])('Kimi %s 原生 Responses 回显和保存不回退协议', async mode => {
+  it.each(['payg', 'coding'])('Kimi %s 原生 Responses 回显和保存不回退协议', async (mode) => {
     const provider = buildProvider()
     provider.platform = 'kimi'
     provider.credentials = {
-      api_key: 'sk-cn', provider_mode: mode, upstream_protocols: ['openai_responses'], api_base_urls: { responses: 'https://relay.example.test/responses' },
-      base_url: 'https://relay.example.test/responses'
+      api_key: 'sk-cn',
+      provider_mode: mode,
+      upstream_protocols: ['openai_responses'],
+      api_base_urls: { responses: 'https://relay.example.test/responses' },
+      base_url: 'https://relay.example.test/responses',
     }
     updateProviderMock.mockReset().mockResolvedValue(provider)
     checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
     const wrapper = mountModal(provider)
-    expect(wrapper.findAll<HTMLInputElement>('input[type="text"]').map(input => input.element.value))
-      .toContain('https://relay.example.test/responses')
+    expect(
+      wrapper.findAll<HTMLInputElement>('input[type="text"]').map((input) => input.element.value),
+    ).toContain('https://relay.example.test/responses')
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
-      provider_mode: mode, upstream_protocols: ['openai_responses'], api_base_urls: { responses: 'https://relay.example.test/responses' }, base_url: 'https://relay.example.test/responses'
+      provider_mode: mode,
+      upstream_protocols: ['openai_responses'],
+      api_base_urls: { responses: 'https://relay.example.test/responses' },
+      base_url: 'https://relay.example.test/responses',
     })
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).toHaveProperty('api_base_urls')
   })
@@ -748,12 +875,12 @@ describe('EditProviderModal', () => {
     provider.credentials = {
       api_key: 'sk-glm',
       provider_mode: 'coding',
-      upstream_protocols: ['anthropic_messages','openai_chat_completions'],
+      upstream_protocols: ['anthropic_messages', 'openai_chat_completions'],
       base_url: 'https://open.bigmodel.cn/api/coding/paas/v4',
       api_base_urls: {
         chat_completions: 'https://open.bigmodel.cn/api/coding/paas/v4',
-        anthropic: 'https://open.bigmodel.cn/api/anthropic'
-      }
+        anthropic: 'https://open.bigmodel.cn/api/anthropic',
+      },
     }
     updateProviderMock.mockReset().mockResolvedValue(provider)
     checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
@@ -765,25 +892,25 @@ describe('EditProviderModal', () => {
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
       provider_mode: 'coding',
-      upstream_protocols: ['anthropic_messages','openai_chat_completions'],
+      upstream_protocols: ['anthropic_messages', 'openai_chat_completions'],
       base_url: 'https://open.bigmodel.cn/api/coding/paas/v4',
       api_base_urls: {
         chat_completions: 'https://open.bigmodel.cn/api/coding/paas/v4',
-        anthropic: 'https://open.bigmodel.cn/api/anthropic'
-      }
+        anthropic: 'https://open.bigmodel.cn/api/anthropic',
+      },
     })
   })
 
   it.each([
     ['explicit Chat Completions', 'chat_completions'],
-    ['legacy missing protocol', undefined]
+    ['legacy missing protocol', undefined],
   ])('preserves a custom CN relay for %s providers', async (_name, storedProtocol) => {
     const provider = buildProvider()
     provider.platform = 'zhipu'
     provider.credentials = {
       api_key: 'sk-glm',
       provider_mode: 'payg',
-      base_url: 'https://relay.example.com/v1'
+      base_url: 'https://relay.example.com/v1',
     }
     if (storedProtocol) {
       provider.credentials.api_protocol = storedProtocol
@@ -800,7 +927,7 @@ describe('EditProviderModal', () => {
     expect(submittedCredentials).toMatchObject({
       provider_mode: 'payg',
       upstream_protocols: expect.arrayContaining(['openai_chat_completions']),
-      base_url: 'https://relay.example.com/v1'
+      base_url: 'https://relay.example.com/v1',
     })
     expect(submittedCredentials).toHaveProperty('upstream_protocols')
   })
@@ -811,11 +938,11 @@ describe('EditProviderModal', () => {
     provider.credentials = {
       api_key: 'sk-glm',
       provider_mode: 'payg',
-      upstream_protocols: ['anthropic_messages','openai_chat_completions'],
+      upstream_protocols: ['anthropic_messages', 'openai_chat_completions'],
       base_url: 'https://relay.example.com/v1',
       api_base_urls: {
-        chat_completions: '   '
-      }
+        chat_completions: '   ',
+      },
     }
     updateProviderMock.mockReset().mockResolvedValue(provider)
     checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
@@ -826,12 +953,12 @@ describe('EditProviderModal', () => {
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
-      upstream_protocols: ['anthropic_messages','openai_chat_completions'],
+      upstream_protocols: ['anthropic_messages', 'openai_chat_completions'],
       base_url: 'https://relay.example.com/v1',
       api_base_urls: {
         chat_completions: 'https://relay.example.com/v1',
-        anthropic: 'https://open.bigmodel.cn/api/anthropic'
-      }
+        anthropic: 'https://open.bigmodel.cn/api/anthropic',
+      },
     })
   })
 
@@ -844,8 +971,8 @@ describe('EditProviderModal', () => {
       expectedBaseUrl: 'https://open.bigmodel.cn/api/paas/v4',
       expectedProtocolUrls: {
         chat_completions: 'https://open.bigmodel.cn/api/paas/v4',
-        anthropic: 'https://relay.example.com/anthropic'
-      }
+        anthropic: 'https://relay.example.com/anthropic',
+      },
     },
     {
       name: 'Responses',
@@ -856,34 +983,42 @@ describe('EditProviderModal', () => {
       expectedProtocolUrls: {
         chat_completions: 'https://api.deepseek.com',
         anthropic: 'https://api.deepseek.com/anthropic',
-        responses: 'https://relay.example.com/responses'
+        responses: 'https://relay.example.com/responses',
+      },
+    },
+  ])(
+    'keeps a fixed $name relay in its protocol slot when switching to Adaptive',
+    async (testCase) => {
+      const provider = buildProvider()
+      provider.platform = testCase.platform
+      provider.credentials = {
+        api_key: 'sk-cn',
+        provider_mode: 'payg',
+        upstream_protocols: [
+          testCase.protocol === 'anthropic' ? 'anthropic_messages' : 'openai_responses',
+        ],
+        api_base_urls: testCase.expectedProtocolUrls,
+        base_url: testCase.expectedBaseUrl,
       }
-    }
-  ])('keeps a fixed $name relay in its protocol slot when switching to Adaptive', async (testCase) => {
-    const provider = buildProvider()
-    provider.platform = testCase.platform
-    provider.credentials = {
-      api_key: 'sk-cn',
-      provider_mode: 'payg',
-      upstream_protocols: [testCase.protocol === 'anthropic' ? 'anthropic_messages' : 'openai_responses'],
-      api_base_urls: testCase.expectedProtocolUrls,
-      base_url: testCase.expectedBaseUrl
-    }
-    updateProviderMock.mockReset().mockResolvedValue(provider)
-    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+      updateProviderMock.mockReset().mockResolvedValue(provider)
+      checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
 
-    const wrapper = mountModal(provider)
-    for (const toggle of wrapper.findAll('[data-native-protocol]')) await setSwitch(toggle, true)
-    await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
-    await flushPromises()
+      const wrapper = mountModal(provider)
+      for (const toggle of wrapper.findAll('[data-native-protocol]')) await setSwitch(toggle, true)
+      await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
+      await flushPromises()
 
-    expect(updateProviderMock).toHaveBeenCalledTimes(1)
-    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
-      upstream_protocols: testCase.platform === 'zhipu' ? ['anthropic_messages','openai_chat_completions'] : ['anthropic_messages','openai_responses','openai_chat_completions'],
-      base_url: testCase.expectedBaseUrl,
-      api_base_urls: testCase.expectedProtocolUrls
-    })
-  })
+      expect(updateProviderMock).toHaveBeenCalledTimes(1)
+      expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
+        upstream_protocols:
+          testCase.platform === 'zhipu'
+            ? ['anthropic_messages', 'openai_chat_completions']
+            : ['anthropic_messages', 'openai_responses', 'openai_chat_completions'],
+        base_url: testCase.expectedBaseUrl,
+        api_base_urls: testCase.expectedProtocolUrls,
+      })
+    },
+  )
 
   it('preserves model mappings when editing the whitelist', async () => {
     const provider = buildProvider()
@@ -891,8 +1026,8 @@ describe('EditProviderModal', () => {
       ...provider.credentials,
       model_whitelist: ['gpt-5.2'],
       model_mapping: {
-        'gpt-latest': 'gpt-5.2'
-      }
+        'gpt-latest': 'gpt-5.2',
+      },
     }
     updateProviderMock.mockResolvedValue(provider)
 
@@ -910,9 +1045,11 @@ describe('EditProviderModal', () => {
     await flushPromises()
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
-    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_whitelist).toEqual(['gpt-5.2-2025-12-11'])
+    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_whitelist).toEqual([
+      'gpt-5.2-2025-12-11',
+    ])
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_mapping).toEqual({
-      'gpt-latest': 'gpt-5.2'
+      'gpt-latest': 'gpt-5.2',
     })
   })
 
@@ -927,7 +1064,9 @@ describe('EditProviderModal', () => {
     expect(responses.attributes('disabled')).toBeUndefined()
     await setSwitch(wrapper.get('[data-testid="edit-openai-compact-mode"]'), false)
     expect(wrapper.text()).not.toContain('admin.providers.openai.compactModelMapping')
-    expect(isSwitchOn(wrapper.get('[data-testid="edit-openai-native-compaction-v2-mode"]'))).toBe(true)
+    expect(isSwitchOn(wrapper.get('[data-testid="edit-openai-native-compaction-v2-mode"]'))).toBe(
+      true,
+    )
     await setSwitch(wrapper.get('[data-testid="edit-openai-compact-mode"]'), true)
     expect(wrapper.find('[data-testid="openai-responses-probe-status"]').exists()).toBe(false)
     wrapper.unmount()
@@ -937,13 +1076,13 @@ describe('EditProviderModal', () => {
     const provider = buildProvider()
     provider.extra = {
       openai_compact_mode: 'force_on',
-      openai_native_compaction_v2_mode: 'force_off'
+      openai_native_compaction_v2_mode: 'force_off',
     }
     provider.credentials = {
       ...provider.credentials,
       compact_model_mapping: {
-        'gpt-5.4': 'gpt-5.4-openai-compact'
-      }
+        'gpt-5.4': 'gpt-5.4-openai-compact',
+      },
     }
     updateProviderMock.mockReset()
     checkMixedChannelRiskMock.mockReset()
@@ -957,9 +1096,11 @@ describe('EditProviderModal', () => {
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_compact_mode).toBe('force_on')
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_native_compaction_v2_mode).toBe('force_off')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_native_compaction_v2_mode).toBe(
+      'force_off',
+    )
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.compact_model_mapping).toEqual({
-      'gpt-5.4': 'gpt-5.4-openai-compact'
+      'gpt-5.4': 'gpt-5.4-openai-compact',
     })
   })
 
@@ -967,7 +1108,7 @@ describe('EditProviderModal', () => {
     const provider = buildProvider()
     provider.extra = {
       openai_long_context_billing_enabled: true,
-      preserved: 'value'
+      preserved: 'value',
     }
     updateProviderMock.mockReset()
     checkMixedChannelRiskMock.mockReset()
@@ -981,7 +1122,9 @@ describe('EditProviderModal', () => {
     await flushPromises()
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('openai_long_context_billing_enabled')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty(
+      'openai_long_context_billing_enabled',
+    )
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.preserved).toBe('value')
   })
 
@@ -999,7 +1142,7 @@ describe('EditProviderModal', () => {
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty(
-      'openai_responses_flatten_namespaces'
+      'openai_responses_flatten_namespaces',
     )
   })
 
@@ -1014,7 +1157,9 @@ describe('EditProviderModal', () => {
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
 
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_responses_flatten_namespaces).toBe(true)
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_responses_flatten_namespaces).toBe(
+      true,
+    )
   })
 
   it('writes the upstream request id header into extra only when it changes', async () => {
@@ -1032,14 +1177,16 @@ describe('EditProviderModal', () => {
 
     updateProviderMock.mockClear()
     const wrapper = mountModal(provider)
-    await wrapper.get('[data-testid="upstream-request-id-header"]').setValue(' X-Oneapi-Request-Id ')
+    await wrapper
+      .get('[data-testid="upstream-request-id-header"]')
+      .setValue(' X-Oneapi-Request-Id ')
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra).toMatchObject({
       openai_compact_mode: 'force_on',
-      upstream_request_id_header: 'X-Oneapi-Request-Id'
+      upstream_request_id_header: 'X-Oneapi-Request-Id',
     })
   })
 
@@ -1052,14 +1199,18 @@ describe('EditProviderModal', () => {
     updateProviderMock.mockResolvedValue(provider)
 
     const wrapper = mountModal(provider)
-    expect((wrapper.get('[data-testid="upstream-request-id-header"]').element as HTMLInputElement).value).toBe('X-Request-ID')
+    expect(
+      (wrapper.get('[data-testid="upstream-request-id-header"]').element as HTMLInputElement).value,
+    ).toBe('X-Request-ID')
     await wrapper.get('[data-testid="upstream-request-id-header"]').setValue('')
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra).toBeDefined()
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('upstream_request_id_header')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty(
+      'upstream_request_id_header',
+    )
   })
 
   // Saving unrelated edits retains the reminder object copied from provider Extra.
@@ -1067,7 +1218,12 @@ describe('EditProviderModal', () => {
   it('retains an unchanged balance reminder in extra', async () => {
     const provider = buildProvider()
     provider.extra = {
-      upstream_balance_alert: { enabled: true, threshold: 50, interval_minutes: 30, recipient_email: 'ops@example.com' }
+      upstream_balance_alert: {
+        enabled: true,
+        threshold: 50,
+        interval_minutes: 30,
+        recipient_email: 'ops@example.com',
+      },
     }
     updateProviderMock.mockResolvedValue(provider)
 
@@ -1078,7 +1234,9 @@ describe('EditProviderModal', () => {
     await flushPromises()
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.upstream_balance_alert).toEqual(provider.extra.upstream_balance_alert)
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.upstream_balance_alert).toEqual(
+      provider.extra.upstream_balance_alert,
+    )
   })
 
   // Turning the switch off sends the complete policy with enabled=false, so the
@@ -1086,7 +1244,12 @@ describe('EditProviderModal', () => {
   it('submits a disabled balance reminder with its saved fields', async () => {
     const provider = buildProvider()
     provider.extra = {
-      upstream_balance_alert: { enabled: true, threshold: 50, interval_minutes: 30, recipient_email: 'ops@example.com' }
+      upstream_balance_alert: {
+        enabled: true,
+        threshold: 50,
+        interval_minutes: 30,
+        recipient_email: 'ops@example.com',
+      },
     }
     updateProviderMock.mockResolvedValue(provider)
 
@@ -1099,7 +1262,7 @@ describe('EditProviderModal', () => {
       enabled: false,
       threshold: 50,
       interval_minutes: 30,
-      recipient_email: 'ops@example.com'
+      recipient_email: 'ops@example.com',
     })
   })
 
@@ -1107,7 +1270,9 @@ describe('EditProviderModal', () => {
     const provider = buildProvider()
     const wrapper = mountModal(provider)
 
-    expect(wrapper.find('[data-testid="edit-openai-flatten-namespaces-toggle"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="edit-openai-flatten-namespaces-toggle"]').exists()).toBe(
+      false,
+    )
   })
 
   it('loads and submits Grok OAuth model mapping edits', async () => {
@@ -1134,7 +1299,7 @@ describe('EditProviderModal', () => {
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_mapping).toEqual({
-      grok: 'grok-build-0.1'
+      grok: 'grok-build-0.1',
     })
   })
 
@@ -1147,8 +1312,9 @@ describe('EditProviderModal', () => {
 
     const wrapper = mountModal(provider)
 
-    expect((wrapper.get('input[placeholder="https://api.x.ai/v1"]').element as HTMLInputElement).value)
-      .toBe('https://api.x.ai/v1')
+    expect(
+      (wrapper.get('input[placeholder="https://api.x.ai/v1"]').element as HTMLInputElement).value,
+    ).toBe('https://api.x.ai/v1')
 
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
@@ -1178,11 +1344,11 @@ describe('EditProviderModal', () => {
     expect(payload?.group_ids).toEqual([7])
     expect(payload?.credentials).toEqual({
       model_mapping: {
-        'gpt-5.3-codex-spark': 'gpt-5.3-codex-spark'
+        'gpt-5.3-codex-spark': 'gpt-5.3-codex-spark',
       },
       compact_model_mapping: {
-        'gpt-5.3-codex-spark': 'gpt-5.3-codex-spark-compact'
-      }
+        'gpt-5.3-codex-spark': 'gpt-5.3-codex-spark-compact',
+      },
     })
   })
 
@@ -1203,7 +1369,7 @@ describe('EditProviderModal', () => {
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
       email: 'oauth@example.com',
       plan_type: 'free',
-      model_whitelist: ['gpt-5.4']
+      model_whitelist: ['gpt-5.4'],
     })
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_mapping).toBeUndefined()
   })
@@ -1213,9 +1379,9 @@ describe('EditProviderModal', () => {
     provider.credentials = {
       ...provider.credentials,
       model_mapping: {
-        'codex-alias': 'gpt-5.4'
+        'codex-alias': 'gpt-5.4',
       },
-      model_whitelist: ['gpt-5.4']
+      model_whitelist: ['gpt-5.4'],
     }
     updateProviderMock.mockResolvedValue(provider)
 
@@ -1233,10 +1399,10 @@ describe('EditProviderModal', () => {
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_mapping).toEqual({
-      'codex-alias': 'gpt-5.4'
+      'codex-alias': 'gpt-5.4',
     })
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_whitelist).toEqual([
-      'gpt-5.2-2025-12-11'
+      'gpt-5.2-2025-12-11',
     ])
   })
 
@@ -1245,9 +1411,9 @@ describe('EditProviderModal', () => {
     provider.credentials = {
       ...provider.credentials,
       model_mapping: {
-        'gpt-5.6-sol': 'gpt-5.6-sol'
+        'gpt-5.6-sol': 'gpt-5.6-sol',
       },
-      model_whitelist: []
+      model_whitelist: [],
     }
     updateProviderMock.mockResolvedValue(provider)
 
@@ -1275,7 +1441,7 @@ describe('EditProviderModal', () => {
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_mapping).toEqual({
-      'gpt-5.6-sol': 'gpt-5.6-sol'
+      'gpt-5.6-sol': 'gpt-5.6-sol',
     })
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_whitelist).toEqual([])
   })
@@ -1287,7 +1453,7 @@ describe('EditProviderModal', () => {
 
     const wrapper = mountModal(provider)
     const modeSelect = wrapper.get<HTMLSelectElement>(
-      '[data-testid="edit-codex-fingerprint-mode-select"]'
+      '[data-testid="edit-codex-fingerprint-mode-select"]',
     )
 
     expect(modeSelect.element.value).toBe('device')
@@ -1308,7 +1474,11 @@ describe('EditProviderModal', () => {
   it('renders the provider scheduling threshold override as a switch', () => {
     const wrapper = mountModal(buildProvider())
 
-    expect(wrapper.get('[data-testid="provider-scheduling-threshold-override-enabled"]').attributes('role')).toBe('switch')
+    expect(
+      wrapper
+        .get('[data-testid="provider-scheduling-threshold-override-enabled"]')
+        .attributes('role'),
+    ).toBe('switch')
   })
 
   it('keeps existing UltraFast response-tier billing when only the name changes', async () => {
@@ -1316,19 +1486,28 @@ describe('EditProviderModal', () => {
     provider.extra = { openai_response_tier_billing_enabled: true, images_url_to_b64_json: true }
     updateProviderMock.mockResolvedValue(provider)
     const wrapper = mountModal(provider)
-    expect(wrapper.get('[data-testid="edit-openai-ultrafast-billing-toggle"]').attributes('aria-checked')).toBe('true')
+    expect(
+      wrapper
+        .get('[data-testid="edit-openai-ultrafast-billing-toggle"]')
+        .attributes('aria-checked'),
+    ).toBe('true')
     await wrapper.get('#edit-provider-name').setValue('Renamed')
     await wrapper.get('#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
-    expect(updateProviderMock).toHaveBeenCalledWith(provider.id, expect.objectContaining({
-      name: 'Renamed',
-      extra: expect.objectContaining(provider.extra)
-    }))
+    expect(updateProviderMock).toHaveBeenCalledWith(
+      provider.id,
+      expect.objectContaining({
+        name: 'Renamed',
+        extra: expect.objectContaining(provider.extra),
+      }),
+    )
   })
 
   it.each([
-    ['apikey', true], ['apikey', false],
-    ['oauth', true], ['oauth', false]
+    ['apikey', true],
+    ['apikey', false],
+    ['oauth', true],
+    ['oauth', false],
   ] as const)('changes UltraFast response-tier billing for %s from %s', async (type, enabled) => {
     const provider = type === 'oauth' ? buildOpenAIOAuthProvider() : buildProvider()
     provider.extra = { retained: 'original' }
@@ -1385,7 +1564,7 @@ describe('EditProviderModal', () => {
       openai_text_route_mode: 'force_chat_completions',
       openai_responses_probe_status: 'unsupported',
       openai_responses_continuation_supported: true,
-      images_url_to_b64_json: true
+      images_url_to_b64_json: true,
     }
     updateProviderMock.mockReset()
     checkMixedChannelRiskMock.mockReset()
@@ -1394,7 +1573,9 @@ describe('EditProviderModal', () => {
 
     const wrapper = mountModal(provider)
 
-    expect(wrapper.get('[data-testid="edit-openai-continuation-supported"]').attributes('role')).toBe('switch')
+    expect(
+      wrapper.get('[data-testid="edit-openai-continuation-supported"]').attributes('role'),
+    ).toBe('switch')
     await setSwitch(wrapper.get('[data-native-protocol="openai_responses"]'), true)
     await setSwitch(wrapper.get('[data-native-protocol="openai_chat_completions"]'), false)
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
@@ -1402,11 +1583,17 @@ describe('EditProviderModal', () => {
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_text_route_mode).toBeUndefined()
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_responses_probe_status).toBeUndefined()
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_responses_continuation_supported).toBe(true)
+    expect(
+      updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_responses_probe_status,
+    ).toBeUndefined()
+    expect(
+      updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_responses_continuation_supported,
+    ).toBe(true)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.images_url_to_b64_json).toBe(true)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('openai_responses_mode')
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('openai_responses_supported')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty(
+      'openai_responses_supported',
+    )
   })
 
   it('does not render the removed upstream billing auto-probe setting', () => {
@@ -1420,7 +1607,7 @@ describe('EditProviderModal', () => {
     provider.credentials.upstream_protocols = ['openai_chat_completions']
     provider.extra = {
       openai_responses_mode: 'force_chat_completions',
-      openai_responses_supported: true
+      openai_responses_supported: true,
     }
     updateProviderMock.mockReset()
     checkMixedChannelRiskMock.mockReset()
@@ -1438,10 +1625,16 @@ describe('EditProviderModal', () => {
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_text_route_mode).toBeUndefined()
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_responses_probe_status).toBeUndefined()
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_responses_continuation_supported).toBe(false)
+    expect(
+      updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_responses_probe_status,
+    ).toBeUndefined()
+    expect(
+      updateProviderMock.mock.calls[0]?.[1]?.extra?.openai_responses_continuation_supported,
+    ).toBe(false)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('openai_responses_mode')
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('openai_responses_supported')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty(
+      'openai_responses_supported',
+    )
   })
 
   it('submits OpenAI APIKey endpoint capabilities from credentials', async () => {
@@ -1460,60 +1653,67 @@ describe('EditProviderModal', () => {
     await flushPromises()
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
-    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.upstream_protocols).toEqual(['openai_responses', 'openai_chat_completions'])
-    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).not.toHaveProperty('openai_capabilities')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.upstream_protocols).toEqual([
+      'openai_responses',
+      'openai_chat_completions',
+    ])
+    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).not.toHaveProperty(
+      'openai_capabilities',
+    )
   })
 
-	it('submits OpenAI quota auto-pause thresholds in extra', async () => {
-	  const provider = buildProvider()
-	  provider.extra = {
-		auto_pause_5h_threshold: 0.9,
-		auto_pause_7d_threshold: 0.8
-	  }
-	  updateProviderMock.mockReset()
-	  checkMixedChannelRiskMock.mockReset()
-	  checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
-	  updateProviderMock.mockResolvedValue(provider)
+  it('submits OpenAI quota auto-pause thresholds in extra', async () => {
+    const provider = buildProvider()
+    provider.extra = {
+      auto_pause_5h_threshold: 0.9,
+      auto_pause_7d_threshold: 0.8,
+    }
+    updateProviderMock.mockReset()
+    checkMixedChannelRiskMock.mockReset()
+    checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
+    updateProviderMock.mockResolvedValue(provider)
 
-	  const wrapper = mountModal(provider)
+    const wrapper = mountModal(provider)
 
-	  await wrapper.get('[data-testid="auto-pause-5h-threshold"]').setValue('95')
-	  await wrapper.get('[data-testid="auto-pause-7d-threshold"]').setValue('96')
-	  await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
+    await wrapper.get('[data-testid="auto-pause-5h-threshold"]').setValue('95')
+    await wrapper.get('[data-testid="auto-pause-7d-threshold"]').setValue('96')
+    await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
 
-	  expect(updateProviderMock).toHaveBeenCalledTimes(1)
-	  expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.auto_pause_5h_threshold).toBe(0.95)
-	  expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.auto_pause_7d_threshold).toBe(0.96)
-	})
+    expect(updateProviderMock).toHaveBeenCalledTimes(1)
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.auto_pause_5h_threshold).toBe(0.95)
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.auto_pause_7d_threshold).toBe(0.96)
+  })
 
-	it('submits OpenAI quota auto-pause disable flag in extra', async () => {
-	  // 切换提供商级禁用标记时必须持久化为 auto_pause_5h_disabled，
-	  // 这样即使配置了全局默认阈值，管理员也能让单个提供商豁免自动暂停；
-	  // 否则阈值留空会静默回退到全局默认值。
-	  const provider = buildProvider()
-	  updateProviderMock.mockReset()
-	  checkMixedChannelRiskMock.mockReset()
-	  checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
-	  updateProviderMock.mockResolvedValue(provider)
+  it('submits OpenAI quota auto-pause disable flag in extra', async () => {
+    // 切换提供商级禁用标记时必须持久化为 auto_pause_5h_disabled，
+    // 这样即使配置了全局默认阈值，管理员也能让单个提供商豁免自动暂停；
+    // 否则阈值留空会静默回退到全局默认值。
+    const provider = buildProvider()
+    updateProviderMock.mockReset()
+    checkMixedChannelRiskMock.mockReset()
+    checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
+    updateProviderMock.mockResolvedValue(provider)
 
-	  const wrapper = mountModal(provider)
+    const wrapper = mountModal(provider)
 
-	  await wrapper.get('[data-testid="auto-pause-5h-disabled"]').trigger('click')
-	  await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
+    await wrapper.get('[data-testid="auto-pause-5h-disabled"]').trigger('click')
+    await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
 
-	  expect(updateProviderMock).toHaveBeenCalledTimes(1)
-	  expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.auto_pause_5h_disabled).toBe(true)
-	  expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.auto_pause_7d_disabled).toBeUndefined()
-	})
+    expect(updateProviderMock).toHaveBeenCalledTimes(1)
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.auto_pause_5h_disabled).toBe(true)
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.auto_pause_7d_disabled).toBeUndefined()
+  })
 
   it('preserves an explicitly empty native protocol set', async () => {
     const provider = buildProvider()
     provider.credentials = { ...provider.credentials, upstream_protocols: [] }
     const wrapper = mountModal(provider)
     await flushPromises()
-    expect(wrapper.findAll('[data-native-protocol]').every(toggle => !isSwitchOn(toggle))).toBe(true)
+    expect(wrapper.findAll('[data-native-protocol]').every((toggle) => !isSwitchOn(toggle))).toBe(
+      true,
+    )
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
     await flushPromises()
@@ -1524,7 +1724,7 @@ describe('EditProviderModal', () => {
     const provider = buildProvider()
     provider.extra = {
       codex_image_generation_bridge: false,
-      codex_image_generation_bridge_enabled: true
+      codex_image_generation_bridge_enabled: true,
     }
     updateProviderMock.mockReset()
     checkMixedChannelRiskMock.mockReset()
@@ -1542,8 +1742,12 @@ describe('EditProviderModal', () => {
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.codex_image_generation_bridge).toBe(true)
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('codex_image_generation_bridge_enabled')
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('codex_image_generation_explicit_tool_policy')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty(
+      'codex_image_generation_bridge_enabled',
+    )
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty(
+      'codex_image_generation_explicit_tool_policy',
+    )
   })
 
   it('submits Codex image tool no-injection mode without strip policy', async () => {
@@ -1561,13 +1765,15 @@ describe('EditProviderModal', () => {
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.codex_image_generation_bridge).toBe(false)
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('codex_image_generation_explicit_tool_policy')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty(
+      'codex_image_generation_explicit_tool_policy',
+    )
   })
 
   it('submits Codex image tool block mode as strip policy and clears bridge override', async () => {
     const provider = buildProvider()
     provider.extra = {
-      codex_image_generation_bridge: true
+      codex_image_generation_bridge: true,
     }
     updateProviderMock.mockReset()
     checkMixedChannelRiskMock.mockReset()
@@ -1583,14 +1789,18 @@ describe('EditProviderModal', () => {
     await flushPromises()
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.codex_image_generation_explicit_tool_policy).toBe('strip')
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('codex_image_generation_bridge')
+    expect(
+      updateProviderMock.mock.calls[0]?.[1]?.extra?.codex_image_generation_explicit_tool_policy,
+    ).toBe('strip')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty(
+      'codex_image_generation_bridge',
+    )
   })
 
   it('loads strip policy as block mode and clears both keys when reset to inherit', async () => {
     const provider = buildProvider()
     provider.extra = {
-      codex_image_generation_explicit_tool_policy: 'strip'
+      codex_image_generation_explicit_tool_policy: 'strip',
     }
     updateProviderMock.mockReset()
     checkMixedChannelRiskMock.mockReset()
@@ -1604,8 +1814,12 @@ describe('EditProviderModal', () => {
     await flushPromises()
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('codex_image_generation_explicit_tool_policy')
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('codex_image_generation_bridge')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty(
+      'codex_image_generation_explicit_tool_policy',
+    )
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty(
+      'codex_image_generation_bridge',
+    )
   })
 
   it('loads and submits OpenAI OAuth TLS fingerprint settings', async () => {
@@ -1614,11 +1828,11 @@ describe('EditProviderModal', () => {
     provider.name = 'OpenAI OAuth'
     provider.credentials = {
       access_token: 'oauth-token',
-      chatgpt_account_id: 'chatgpt-acc'
+      chatgpt_account_id: 'chatgpt-acc',
     }
     provider.extra = {
       enable_tls_fingerprint: true,
-      tls_fingerprint_profile_id: -1
+      tls_fingerprint_profile_id: -1,
     }
     provider.enable_tls_fingerprint = true
     provider.tls_fingerprint_profile_id = -1
@@ -1654,10 +1868,12 @@ describe('EditProviderModal', () => {
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_mapping).toEqual({
       'claude-opus-4-6': 'ultimate',
-      auto: 'auto'
+      auto: 'auto',
     })
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_whitelist).toEqual([])
-    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.security_oauth_token).toBe('redacted')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.security_oauth_token).toBe(
+      'redacted',
+    )
   })
 
   it('switches Qoder site without deleting credentials or model mappings', async () => {
@@ -1676,7 +1892,7 @@ describe('EditProviderModal', () => {
     expect(credentials.security_oauth_token).toBe('redacted')
     expect(credentials.model_mapping).toEqual({
       'claude-opus-4-6': 'ultimate',
-      auto: 'auto'
+      auto: 'auto',
     })
   })
 
@@ -1694,7 +1910,9 @@ describe('EditProviderModal', () => {
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_mapping).toBeUndefined()
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_whitelist).toBeUndefined()
-    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.security_oauth_token).toBe('redacted')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.security_oauth_token).toBe(
+      'redacted',
+    )
   })
 
   it('does not persist generated Qoder model mappings after only viewing the mapping tab', async () => {
@@ -1726,12 +1944,18 @@ describe('EditProviderModal', () => {
 
     const wrapper = mountModal(provider)
 
-    const addMappingButton = wrapper.findAll('button').find(button => button.text().includes('admin.providers.addMapping'))
+    const addMappingButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('admin.providers.addMapping'))
     expect(addMappingButton).toBeTruthy()
     await addMappingButton!.trigger('click')
 
-    const requestInput = wrapper.findAll('input').find(input => input.attributes('placeholder') === 'admin.providers.requestModel')
-    const targetInput = wrapper.findAll('input').find(input => input.attributes('placeholder') === 'admin.providers.actualModel')
+    const requestInput = wrapper
+      .findAll('input')
+      .find((input) => input.attributes('placeholder') === 'admin.providers.requestModel')
+    const targetInput = wrapper
+      .findAll('input')
+      .find((input) => input.attributes('placeholder') === 'admin.providers.actualModel')
     expect(requestInput).toBeTruthy()
     expect(targetInput).toBeTruthy()
     await requestInput!.setValue('glm-5.2')
@@ -1741,7 +1965,9 @@ describe('EditProviderModal', () => {
     await flushPromises()
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
-    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_mapping).toEqual({ 'glm-5.2': 'gm51model' })
+    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_mapping).toEqual({
+      'glm-5.2': 'gm51model',
+    })
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.model_whitelist).toEqual([])
   })
 
@@ -1750,7 +1976,7 @@ describe('EditProviderModal', () => {
     provider.extra = {
       enable_tls_fingerprint: true,
       tls_fingerprint_profile_id: -1,
-      tls_fingerprint_router_id: 9
+      tls_fingerprint_router_id: 9,
     }
     listTLSProfilesMock.mockResolvedValue([{ id: 7, name: 'Profile 7' }])
     updateProviderMock.mockResolvedValue(provider)
@@ -1771,7 +1997,9 @@ describe('EditProviderModal', () => {
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.enable_tls_fingerprint).toBe(true)
     expect(updateProviderMock.mock.calls[0]?.[1]?.extra?.tls_fingerprint_profile_id).toBe(7)
-    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('tls_fingerprint_router_id')
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty(
+      'tls_fingerprint_router_id',
+    )
   })
 
   it('allows saving apikey provider when backend redacted api_key but credentials_status reports it exists', async () => {
@@ -1779,7 +2007,7 @@ describe('EditProviderModal', () => {
     const provider = buildProvider()
     provider.credentials = {
       base_url: 'https://api.openai.com',
-      model_mapping: { 'gpt-5.2': 'gpt-5.2' }
+      model_mapping: { 'gpt-5.2': 'gpt-5.2' },
     }
     provider.credentials_status = { has_api_key: true }
     updateProviderMock.mockReset()
@@ -1804,8 +2032,8 @@ describe('EditProviderModal', () => {
       credentials: {
         api_key: 'AIza-test',
         base_url: 'https://generativelanguage.googleapis.com',
-        tier_id: 'aistudio_free'
-      }
+        tier_id: 'aistudio_free',
+      },
     }
     updateProviderMock.mockResolvedValue(provider)
 
@@ -1813,7 +2041,9 @@ describe('EditProviderModal', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="edit-gemini-tier"]').exists()).toBe(true)
-    await wrapper.get<HTMLSelectElement>('[data-testid="edit-gemini-provider-type"]').setValue('third_party')
+    await wrapper
+      .get<HTMLSelectElement>('[data-testid="edit-gemini-provider-type"]')
+      .setValue('third_party')
     expect(wrapper.find('[data-testid="edit-gemini-tier"]').exists()).toBe(false)
 
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
@@ -1822,7 +2052,9 @@ describe('EditProviderModal', () => {
 
     expect(updateProviderMock).not.toHaveBeenCalled()
 
-    await wrapper.get<HTMLInputElement>('[data-testid="edit-provider-base-url"]').setValue('https://provider.example.test')
+    await wrapper
+      .get<HTMLInputElement>('[data-testid="edit-provider-base-url"]')
+      .setValue('https://provider.example.test')
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
     await flushPromises()
@@ -1830,7 +2062,7 @@ describe('EditProviderModal', () => {
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
       provider_type: 'third_party',
-      base_url: 'https://provider.example.test'
+      base_url: 'https://provider.example.test',
     })
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).not.toHaveProperty('tier_id')
   })
@@ -1841,8 +2073,8 @@ describe('EditProviderModal', () => {
       platform: 'gemini',
       credentials: {
         api_key: 'provider-key',
-        base_url: 'https://provider.example.test'
-      }
+        base_url: 'https://provider.example.test',
+      },
     }
     updateProviderMock.mockResolvedValue(provider)
 
@@ -1853,14 +2085,16 @@ describe('EditProviderModal', () => {
     expect(providerType.element.value).toBe('official')
     await providerType.setValue('third_party')
     await providerType.setValue('official')
-    await wrapper.get<HTMLSelectElement>('[data-testid="edit-gemini-tier-select"]').setValue('aistudio_paid')
+    await wrapper
+      .get<HTMLSelectElement>('[data-testid="edit-gemini-tier-select"]')
+      .setValue('aistudio_paid')
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
     await flushPromises()
 
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
       provider_type: 'official',
-      tier_id: 'aistudio_paid'
+      tier_id: 'aistudio_paid',
     })
   })
 
@@ -1887,7 +2121,7 @@ describe('EditProviderModal', () => {
   it('blocks apikey save when neither credentials_status nor legacy api_key indicates existence', async () => {
     const provider = buildProvider()
     provider.credentials = {
-      base_url: 'https://api.openai.com'
+      base_url: 'https://api.openai.com',
     }
     // 既没有 credentials_status 也没有旧的 api_key。
     updateProviderMock.mockReset()
@@ -1909,7 +2143,7 @@ describe('EditProviderModal', () => {
       project_id: 'demo-project',
       client_email: 'sa@example.iam.gserviceaccount.com',
       location: 'us-central1',
-      tier_id: 'vertex'
+      tier_id: 'vertex',
     }
     provider.credentials_status = { has_service_account_json: true }
     updateProviderMock.mockReset()
@@ -1950,7 +2184,7 @@ describe('EditProviderModal', () => {
       project_id: 'demo-project',
       client_email: 'sa@example.iam.gserviceaccount.com',
       location: 'us-central1',
-      tier_id: 'vertex'
+      tier_id: 'vertex',
     }
     // 既没有 credentials_status 也没有旧的 service_account_json。
     updateProviderMock.mockReset()
@@ -1967,7 +2201,9 @@ describe('EditProviderModal', () => {
 
   it('按账号类型隐藏没有内容的页签', async () => {
     const tabKeys = (wrapper: ReturnType<typeof mountModal>) =>
-      wrapper.findAll('[data-settings-tab-button]').map(tab => tab.attributes('data-settings-tab-button'))
+      wrapper
+        .findAll('[data-settings-tab-button]')
+        .map((tab) => tab.attributes('data-settings-tab-button'))
     const apiKeyWrapper = mountModal(buildProvider())
     await flushPromises()
     expect(tabKeys(apiKeyWrapper)).toEqual(['basic', 'models', 'scheduling', 'quota', 'request'])
@@ -1988,13 +2224,22 @@ describe('EditProviderModal', () => {
     await flushPromises()
 
     await wrapper.get('[data-settings-tab-button="request"]').trigger('click')
-    expect(wrapper.get('[data-settings-tab-button="basic"]').attributes('aria-selected')).toBe('false')
+    expect(wrapper.get('[data-settings-tab-button="basic"]').attributes('aria-selected')).toBe(
+      'false',
+    )
     await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
     await flushPromises()
 
     expect(updateProviderMock).not.toHaveBeenCalled()
-    expect(wrapper.get('[data-settings-tab-button="basic"]').attributes('aria-selected')).toBe('true')
-    expect(wrapper.get('[data-provider-field="api-key"]').element.closest('[data-settings-tab]')?.getAttribute('data-settings-tab')).toBe('basic')
+    expect(wrapper.get('[data-settings-tab-button="basic"]').attributes('aria-selected')).toBe(
+      'true',
+    )
+    expect(
+      wrapper
+        .get('[data-provider-field="api-key"]')
+        .element.closest('[data-settings-tab]')
+        ?.getAttribute('data-settings-tab'),
+    ).toBe('basic')
     wrapper.unmount()
   })
 })

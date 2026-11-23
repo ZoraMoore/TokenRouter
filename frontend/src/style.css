@@ -54,11 +54,11 @@
     --max-h-menu: 20rem;
     --max-h-panel: 26.25rem;
     /* 页面底色与滚动条轨道同源：浅色 #FCFCFE，深色使用近黑底色。 */
-    --page-bg: #FCFCFE;
+    --page-bg: #fcfcfe;
   }
 
   html.dark {
-    --page-bg: #0A0A0B;
+    --page-bg: #0a0a0b;
     --overlay-bg: rgb(0 0 0 / 0.7);
     --overlay-bg-strong: rgb(0 0 0 / 0.85);
   }
@@ -109,7 +109,8 @@
     height: 100%;
     background-color: white;
     /* 复选框使用通用 check 图标，描边宽度为 1.75。 */
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12 9 17L20 6' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12 9 17L20 6' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / contain no-repeat;
     opacity: 0;
     transform: scale(0.65);
     transition:
@@ -211,7 +212,7 @@
   }
 
   /* Firefox 使用此滚动条样式，Chrome 使用 webkit 规则。 */
-  @supports (-moz-appearance:none) {
+  @supports (-moz-appearance: none) {
     :where(
       .overflow-y-auto,
       .overflow-x-auto,
@@ -249,26 +250,28 @@
       scrollbar-color: rgba(0, 210, 255, 0.35) transparent;
     }
 
-    .dark :where(
-      .overflow-y-auto,
-      .overflow-x-auto,
-      .table-wrapper,
-      .table-container,
-      .modal-body,
-      .dialog-body,
-      .sidebar-nav,
-      .code-block
-    ):hover,
-    .dark :where(
-      .overflow-y-auto,
-      .overflow-x-auto,
-      .table-wrapper,
-      .table-container,
-      .modal-body,
-      .dialog-body,
-      .sidebar-nav,
-      .code-block
-    ):focus-within {
+    .dark
+      :where(
+        .overflow-y-auto,
+        .overflow-x-auto,
+        .table-wrapper,
+        .table-container,
+        .modal-body,
+        .dialog-body,
+        .sidebar-nav,
+        .code-block
+      ):hover,
+    .dark
+      :where(
+        .overflow-y-auto,
+        .overflow-x-auto,
+        .table-wrapper,
+        .table-container,
+        .modal-body,
+        .dialog-body,
+        .sidebar-nav,
+        .code-block
+      ):focus-within {
       scrollbar-color: rgba(161, 161, 170, 0.35) transparent;
     }
   }
@@ -353,74 +356,77 @@
   }
 
   :where(
-    .overflow-y-auto,
-    .overflow-x-auto,
-    .table-wrapper,
-    .table-container,
-    .modal-body,
-    .dialog-body,
-    .sidebar-nav,
-    .code-block
-  ):hover::-webkit-scrollbar-thumb,
+      .overflow-y-auto,
+      .overflow-x-auto,
+      .table-wrapper,
+      .table-container,
+      .modal-body,
+      .dialog-body,
+      .sidebar-nav,
+      .code-block
+    ):hover::-webkit-scrollbar-thumb,
   :where(
-    .overflow-y-auto,
-    .overflow-x-auto,
-    .table-wrapper,
-    .table-container,
-    .modal-body,
-    .dialog-body,
-    .sidebar-nav,
-    .code-block
-  ):focus-within::-webkit-scrollbar-thumb {
+      .overflow-y-auto,
+      .overflow-x-auto,
+      .table-wrapper,
+      .table-container,
+      .modal-body,
+      .dialog-body,
+      .sidebar-nav,
+      .code-block
+    ):focus-within::-webkit-scrollbar-thumb {
     background-color: rgba(0, 210, 255, 0.32);
   }
 
-  .dark :where(
-    .overflow-y-auto,
-    .overflow-x-auto,
-    .table-wrapper,
-    .table-container,
-    .modal-body,
-    .dialog-body,
-    .sidebar-nav,
-    .code-block
-  ):hover::-webkit-scrollbar-thumb,
-  .dark :where(
-    .overflow-y-auto,
-    .overflow-x-auto,
-    .table-wrapper,
-    .table-container,
-    .modal-body,
-    .dialog-body,
-    .sidebar-nav,
-    .code-block
-  ):focus-within::-webkit-scrollbar-thumb {
+  .dark
+    :where(
+      .overflow-y-auto,
+      .overflow-x-auto,
+      .table-wrapper,
+      .table-container,
+      .modal-body,
+      .dialog-body,
+      .sidebar-nav,
+      .code-block
+    ):hover::-webkit-scrollbar-thumb,
+  .dark
+    :where(
+      .overflow-y-auto,
+      .overflow-x-auto,
+      .table-wrapper,
+      .table-container,
+      .modal-body,
+      .dialog-body,
+      .sidebar-nav,
+      .code-block
+    ):focus-within::-webkit-scrollbar-thumb {
     background-color: rgba(161, 161, 170, 0.3);
   }
 
   :where(
-    .overflow-y-auto,
-    .overflow-x-auto,
-    .table-wrapper,
-    .table-container,
-    .modal-body,
-    .dialog-body,
-    .sidebar-nav,
-    .code-block
-  )::-webkit-scrollbar-thumb:hover {
+      .overflow-y-auto,
+      .overflow-x-auto,
+      .table-wrapper,
+      .table-container,
+      .modal-body,
+      .dialog-body,
+      .sidebar-nav,
+      .code-block
+    )::-webkit-scrollbar-thumb:hover {
     background-color: rgba(0, 210, 255, 0.48);
   }
 
-  .dark :where(
-    .overflow-y-auto,
-    .overflow-x-auto,
-    .table-wrapper,
-    .table-container,
-    .modal-body,
-    .dialog-body,
-    .sidebar-nav,
-    .code-block
-  )::-webkit-scrollbar-thumb:hover {
+  .dark
+    :where(
+      .overflow-y-auto,
+      .overflow-x-auto,
+      .table-wrapper,
+      .table-container,
+      .modal-body,
+      .dialog-body,
+      .sidebar-nav,
+      .code-block
+    )::-webkit-scrollbar-thumb:hover {
     background-color: rgba(161, 161, 170, 0.5);
   }
 
@@ -428,8 +434,6 @@
   ::selection {
     @apply bg-primary-500/20 text-primary-900 dark:bg-primary-500/30 dark:text-white;
   }
-
-
 }
 
 @layer components {
@@ -876,7 +880,7 @@
     @apply dark:border-dark-600 dark:bg-dark-900/85;
     box-shadow:
       0 1px 2px rgb(15 23 42 / 0.04),
-      0 8px 24px -6px rgb(15 23 42 / 0.10);
+      0 8px 24px -6px rgb(15 23 42 / 0.1);
   }
 
   .dark .canvas-island {
@@ -954,7 +958,6 @@
   body.modal-open {
     overflow: hidden;
   }
-
 }
 
 /* Vue 过渡类写在 Tailwind layer 外，生产构建按运行时需要保留这些类。 */
@@ -1016,14 +1019,16 @@
 .dropdown-fade-enter-active,
 .pop-float-enter-active,
 .motion-list-enter-active {
-  transition: opacity var(--motion-normal) var(--motion-ease),
+  transition:
+    opacity var(--motion-normal) var(--motion-ease),
     transform var(--motion-normal) var(--motion-ease);
 }
 
 .dropdown-fade-leave-active,
 .pop-float-leave-active,
 .motion-list-leave-active {
-  transition: opacity var(--motion-exit) var(--motion-ease-exit),
+  transition:
+    opacity var(--motion-exit) var(--motion-ease-exit),
     transform var(--motion-exit) var(--motion-ease-exit);
   pointer-events: none;
 }
@@ -1072,7 +1077,8 @@
 
 .collapse-enter-active,
 .collapse-leave-active {
-  transition: grid-template-rows var(--motion-layout) var(--motion-ease),
+  transition:
+    grid-template-rows var(--motion-layout) var(--motion-ease),
     opacity var(--motion-layout) var(--motion-ease);
 }
 
@@ -1098,7 +1104,9 @@
     --motion-shift: 0px;
   }
 
-  html { scroll-behavior: auto; }
+  html {
+    scroll-behavior: auto;
+  }
 
   .modal-enter-from .modal-content,
   .modal-leave-to .modal-content,
@@ -1111,7 +1119,9 @@
     transform: none;
   }
 
-  .btn:active { transform: none; }
+  .btn:active {
+    transform: none;
+  }
 }
 
 @layer components {
@@ -1266,7 +1276,10 @@
   }
 
   .dark .tab-active {
-    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), 0 0 #0000;
+    box-shadow:
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 0 #0000;
   }
 
   /* ============ 分段切换 ============ */
@@ -1399,19 +1412,16 @@
   }
 
   /* 浅色主题统一加深常规次级文字，暗色主题使用各组件配置的颜色。 */
-  html:not(.dark) :is(
-    .text-gray-500,
-    .text-primary-900\/65,
-    .text-primary-900\/70,
-    .text-primary-900\/75
-  ) {
+  html:not(.dark)
+    :is(.text-gray-500, .text-primary-900\/65, .text-primary-900\/70, .text-primary-900\/75) {
     color: #426177;
   }
 
-  .dark [class*="shadow-"] {
+  .dark [class*='shadow-'] {
     --tw-shadow: 0 0 #0000 !important;
     --tw-shadow-colored: 0 0 #0000 !important;
-    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow) !important;
+    box-shadow:
+      var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow) !important;
   }
 
   .dark .card,
@@ -1423,7 +1433,9 @@
   .dark .dropdown,
   .dark .modal-content,
   .dark .dialog-container {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.3) !important;
+    box-shadow:
+      0 4px 12px rgba(0, 0, 0, 0.4),
+      0 12px 32px rgba(0, 0, 0, 0.3) !important;
   }
 
   /* 全局背景统一引用 --page-bg。 */

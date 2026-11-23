@@ -39,11 +39,7 @@ export function useKeyedDebouncedSearch<T>(options: UseKeyedDebouncedSearchOptio
   }
 
   const clearAll = () => {
-    const allKeys = new Set<string>([
-      ...timers.keys(),
-      ...controllers.keys(),
-      ...versions.keys()
-    ])
+    const allKeys = new Set<string>([...timers.keys(), ...controllers.keys(), ...versions.keys()])
 
     allKeys.forEach((key) => clearKey(key))
   }
@@ -99,6 +95,6 @@ export function useKeyedDebouncedSearch<T>(options: UseKeyedDebouncedSearchOptio
   return {
     trigger,
     clearKey,
-    clearAll
+    clearAll,
   }
 }

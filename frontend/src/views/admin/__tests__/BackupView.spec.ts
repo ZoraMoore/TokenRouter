@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import BackupView from '../BackupView.vue'
-import { createSettingsSaveRegistry, settingsSaveRegistryKey } from '@/composables/useSettingsSaveRegistry'
+import {
+  createSettingsSaveRegistry,
+  settingsSaveRegistryKey,
+} from '@/composables/useSettingsSaveRegistry'
 
 const {
   getStorageConfig,
@@ -97,9 +100,9 @@ function mountBackupView() {
 }
 
 function findDownloadButton(wrapper: ReturnType<typeof mountBackupView>) {
-  return wrapper.findAll('button').find(button =>
-    button.text() === 'admin.backup.actions.download',
-  )
+  return wrapper
+    .findAll('button')
+    .find((button) => button.text() === 'admin.backup.actions.download')
 }
 
 // 分卷记录缺少 storage_type 时仍使用远程分卷下载。
@@ -111,7 +114,12 @@ describe('admin BackupView 分卷备份', () => {
       s3: {},
     })
     getContentConfig.mockResolvedValue({})
-    getSchedule.mockResolvedValue({ enabled: false, cron_expr: '', retain_days: 14, retain_count: 10 })
+    getSchedule.mockResolvedValue({
+      enabled: false,
+      cron_expr: '',
+      retain_days: 14,
+      retain_count: 10,
+    })
     listBackups.mockReset()
     getDownloadURL.mockReset()
     downloadBackupFile.mockReset()
@@ -203,7 +211,12 @@ describe('admin BackupView 保存', () => {
   beforeEach(() => {
     getStorageConfig.mockResolvedValue({ type: 'local', local_path: '/data/backups', s3: {} })
     getContentConfig.mockResolvedValue({})
-    getSchedule.mockResolvedValue({ enabled: true, cron_expr: '0 2 * * *', retain_days: 14, retain_count: 10 })
+    getSchedule.mockResolvedValue({
+      enabled: true,
+      cron_expr: '0 2 * * *',
+      retain_days: 14,
+      retain_count: 10,
+    })
     listBackups.mockResolvedValue({ items: [] })
     updateSchedule.mockReset().mockResolvedValue(undefined)
     updateStorageConfig.mockReset()

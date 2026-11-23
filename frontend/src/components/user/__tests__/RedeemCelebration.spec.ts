@@ -11,7 +11,7 @@ async function mountCelebration(reduced = false, realTransition = false) {
   wrapper = mount(RedeemCelebration, {
     props: { sequence: 0, title: '兑换成功！', detail: '余额已到账 +$12.50' },
     slots: { default: '<dl><dt>当前余额</dt><dd>$22.50</dd></dl>' },
-    global: { stubs: { Icon: true, transition: !realTransition } }
+    global: { stubs: { Icon: true, transition: !realTransition } },
   })
   await wrapper.setProps({ sequence: 1 })
   return environment

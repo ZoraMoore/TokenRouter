@@ -6,13 +6,13 @@ export default createFallbackIcon('move-right', [
   [
     'path',
     {
-      d: 'M18 8L22 12L18 16'
-    }
+      d: 'M18 8L22 12L18 16',
+    },
   ],
   [
     'path',
     {
-      d: 'M2 12H22'
-    }
-  ]
+      d: 'M2 12H22',
+    },
+  ],
 ])

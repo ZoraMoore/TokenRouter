@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import NavigationProgress from '../NavigationProgress.vue'
-import { _resetNavigationLoadingInstance, useNavigationLoadingState } from '@/composables/useNavigationLoading'
+import {
+  _resetNavigationLoadingInstance,
+  useNavigationLoadingState,
+} from '@/composables/useNavigationLoading'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: () => '加载中' }) }))
 
@@ -19,7 +22,7 @@ describe('NavigationProgress', () => {
     await nextTick()
     expect(wrapper.get('.navigation-progress').classes()).toContain('is-complete')
     await wrapper.get('.navigation-progress-bar').trigger('animationend', {
-      animationName: 'navigation-complete-scoped'
+      animationName: 'navigation-complete-scoped',
     })
     expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
     wrapper.unmount()
@@ -30,7 +33,7 @@ describe('NavigationProgress', () => {
     state.startNavigation()
     const wrapper = mount(NavigationProgress)
     await wrapper.get('.navigation-progress-bar').trigger('animationend', {
-      animationName: 'navigation-advance-scoped'
+      animationName: 'navigation-advance-scoped',
     })
     expect(wrapper.find('[role="progressbar"]').exists()).toBe(true)
     wrapper.unmount()

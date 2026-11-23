@@ -10,14 +10,14 @@ const mockGetActiveSubscriptions = vi.fn()
 
 vi.mock('@/api/subscriptions', () => ({
   default: {
-    getActiveSubscriptions: (...args: unknown[]) => mockGetActiveSubscriptions(...args)
-  }
+    getActiveSubscriptions: (...args: unknown[]) => mockGetActiveSubscriptions(...args),
+  },
 }))
 
 vi.mock('@/composables/useBalanceDisplay', () => ({
   useBalanceDisplay: () => ({
-    formatBalanceAmount: (value: number) => value.toFixed(2)
-  })
+    formatBalanceAmount: (value: number) => value.toFixed(2),
+  }),
 }))
 
 function createTestI18n() {
@@ -29,16 +29,17 @@ function createTestI18n() {
         subscriptionProgress: {
           title: () => 'My Subscriptions',
           viewDetails: () => 'View subscription details',
-          activeCount: ({ named }: { named: (key: string) => unknown }) => `${named('count')} active subscription(s)`,
+          activeCount: ({ named }: { named: (key: string) => unknown }) =>
+            `${named('count')} active subscription(s)`,
           daily: () => 'Daily',
           weekly: () => 'Weekly',
           monthly: () => 'Monthly',
           expiresAt: ({ named }: { named: (key: string) => unknown }) => `Expires ${named('time')}`,
           viewAll: () => 'View all subscriptions',
-          unlimited: () => 'Unlimited'
-        }
-      }
-    }
+          unlimited: () => 'Unlimited',
+        },
+      },
+    },
   })
 }
 
@@ -69,8 +70,8 @@ describe('SubscriptionProgressMini', () => {
         monthly_window_start: '2026-07-09T00:00:00',
         created_at: '2026-07-09T10:33:45',
         updated_at: '2026-08-08T00:16:41',
-        plan: { name: 'Lite+' }
-      }
+        plan: { name: 'Lite+' },
+      },
     ])
 
     const wrapper = mount(SubscriptionProgressMini, {
@@ -78,9 +79,9 @@ describe('SubscriptionProgressMini', () => {
         plugins: [createPinia(), createTestI18n()],
         stubs: {
           Icon: { template: '<span />' },
-          RouterLink: { template: '<a><slot /></a>' }
-        }
-      }
+          RouterLink: { template: '<a><slot /></a>' },
+        },
+      },
     })
     await flushPromises()
     await wrapper.get('button').trigger('click')
@@ -113,8 +114,8 @@ describe('SubscriptionProgressMini', () => {
         status: 'active',
         daily_limit_usd: 100,
         daily_usage_usd: 95,
-        plan: { name: 'Lite+' }
-      }
+        plan: { name: 'Lite+' },
+      },
     ])
 
     const wrapper = mountStatusVariant()
@@ -137,8 +138,8 @@ function mountStatusVariant() {
       plugins: [createPinia(), createTestI18n()],
       stubs: {
         Icon: { template: '<span />' },
-        RouterLink: { template: '<a><slot /></a>' }
-      }
-    }
+        RouterLink: { template: '<a><slot /></a>' },
+      },
+    },
   })
 }

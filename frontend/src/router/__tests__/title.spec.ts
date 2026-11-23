@@ -30,20 +30,22 @@ describe('resolveRouteDocumentTitle', () => {
       name: 'CustomPage',
       params: { id: 'scheduler' },
       meta: {
-        title: 'Custom Page'
-      }
+        title: 'Custom Page',
+      },
     }
 
     expect(resolveRouteDocumentTitle(route, 'EzouAPI')).toBe('Custom Page - EzouAPI')
-    expect(resolveRouteDocumentTitle(route, 'EzouAPI', [
-      {
-        id: 'scheduler',
-        label: '提供商调度器',
-        icon_svg: '',
-        url: 'https://example.com',
-        visibility: 'admin',
-        sort_order: 0
-      }
-    ])).toBe('提供商调度器 - EzouAPI')
+    expect(
+      resolveRouteDocumentTitle(route, 'EzouAPI', [
+        {
+          id: 'scheduler',
+          label: '提供商调度器',
+          icon_svg: '',
+          url: 'https://example.com',
+          visibility: 'admin',
+          sort_order: 0,
+        },
+      ]),
+    ).toBe('提供商调度器 - EzouAPI')
   })
 })

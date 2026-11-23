@@ -14,14 +14,14 @@ const mockGetAllIncludingInactive = vi.fn()
 vi.mock('@/api/admin/payment', () => ({
   adminPaymentAPI: {
     createPlan: (...args: unknown[]) => mockCreatePlan(...args),
-    updatePlan: (...args: unknown[]) => mockUpdatePlan(...args)
-  }
+    updatePlan: (...args: unknown[]) => mockUpdatePlan(...args),
+  },
 }))
 
 vi.mock('@/api/admin/groups', () => ({
   groupsAPI: {
-    getOptions: (...args: unknown[]) => mockGetAllIncludingInactive(...args)
-  }
+    getOptions: (...args: unknown[]) => mockGetAllIncludingInactive(...args),
+  },
 }))
 
 function createTestI18n() {
@@ -65,8 +65,8 @@ function createTestI18n() {
             subscriptionCnyPayPreview: ({ named }: { named: (key: string) => unknown }) =>
               `CNY charge: ${named('amount')}`,
             subscriptionCnyPayPreviewWithFee: ({ named }: { named: (key: string) => unknown }) =>
-              `fee ${named('feeRate')}%, total ${named('total')}`
-          }
+              `fee ${named('feeRate')}%, total ${named('total')}`,
+          },
         },
         common: {
           cancel: 'Cancel',
@@ -74,14 +74,19 @@ function createTestI18n() {
           save: 'Save',
           saving: 'Saving',
           saved: 'Saved',
-          error: 'Error'
-        }
-      }
-    }
+          error: 'Error',
+        },
+      },
+    },
   })
 }
 
-function mountDialog(paymentConfig: Pick<AdminPaymentConfig, 'subscription_usd_to_cny_rate' | 'recharge_fee_rate'> | null = null) {
+function mountDialog(
+  paymentConfig: Pick<
+    AdminPaymentConfig,
+    'subscription_usd_to_cny_rate' | 'recharge_fee_rate'
+  > | null = null,
+) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const i18n = createTestI18n()
@@ -89,14 +94,14 @@ function mountDialog(paymentConfig: Pick<AdminPaymentConfig, 'subscription_usd_t
     props: {
       show: true,
       plan: null,
-      paymentConfig: paymentConfig as AdminPaymentConfig | null
+      paymentConfig: paymentConfig as AdminPaymentConfig | null,
     },
     global: {
       plugins: [pinia, i18n],
       stubs: {
         BaseDialog: {
           props: ['show', 'title', 'width'],
-          template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+          template: '<div v-if="show"><slot /><slot name="footer" /></div>',
         },
         Select: {
           props: ['modelValue', 'options'],
@@ -105,10 +110,10 @@ function mountDialog(paymentConfig: Pick<AdminPaymentConfig, 'subscription_usd_t
             <select :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
               <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
             </select>
-          `
-        }
-      }
-    }
+          `,
+        },
+      },
+    },
   })
 }
 
@@ -119,7 +124,7 @@ describe('PlanEditDialog', () => {
     mockGetAllIncludingInactive.mockReset()
     mockGetAllIncludingInactive.mockResolvedValue([
       { id: 1, name: 'Default', platform: 'anthropic', status: 'active', rate_multiplier: 1.5 },
-      { id: 2, name: 'OpenAI', platform: 'openai', status: 'inactive', rate_multiplier: 2 }
+      { id: 2, name: 'OpenAI', platform: 'openai', status: 'inactive', rate_multiplier: 2 },
     ])
   })
 
@@ -148,8 +153,8 @@ describe('PlanEditDialog', () => {
         validity_days: 30,
         daily_limit_usd: null,
         weekly_limit_usd: null,
-        monthly_limit_usd: null
-      })
+        monthly_limit_usd: null,
+      }),
     )
     expect(showErrorSpy).not.toHaveBeenCalled()
   })
@@ -176,8 +181,8 @@ describe('PlanEditDialog', () => {
         validity_days: 30,
         daily_limit_usd: 5,
         weekly_limit_usd: null,
-        monthly_limit_usd: null
-      })
+        monthly_limit_usd: null,
+      }),
     )
   })
 
@@ -201,8 +206,8 @@ describe('PlanEditDialog', () => {
       expect.objectContaining({
         daily_limit_usd: 10,
         weekly_limit_usd: 0,
-        monthly_limit_usd: 100
-      })
+        monthly_limit_usd: 100,
+      }),
     )
   })
 
@@ -221,8 +226,8 @@ describe('PlanEditDialog', () => {
     expect(mockCreatePlan).toHaveBeenCalledWith(
       expect.objectContaining({
         group_ids: [],
-        group_rate_multipliers: {}
-      })
+        group_rate_multipliers: {},
+      }),
     )
   })
 
@@ -244,15 +249,15 @@ describe('PlanEditDialog', () => {
     expect(mockCreatePlan).toHaveBeenCalledWith(
       expect.objectContaining({
         group_ids: [1],
-        group_rate_multipliers: { 1: 1.25 }
-      })
+        group_rate_multipliers: { 1: 1.25 },
+      }),
     )
   })
 
   it('shows the CNY charge preview when the subscription rate is enabled', async () => {
     const wrapper = mountDialog({
       subscription_usd_to_cny_rate: 7.15,
-      recharge_fee_rate: 2.5
+      recharge_fee_rate: 2.5,
     })
 
     await wrapper.find('[data-testid="plan-price"]').setValue('9.99')
@@ -265,7 +270,7 @@ describe('PlanEditDialog', () => {
   it('hides the CNY charge preview when the subscription rate is disabled', async () => {
     const wrapper = mountDialog({
       subscription_usd_to_cny_rate: 0,
-      recharge_fee_rate: 2.5
+      recharge_fee_rate: 2.5,
     })
 
     await wrapper.find('[data-testid="plan-price"]').setValue('9.99')

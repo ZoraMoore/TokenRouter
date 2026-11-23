@@ -9,18 +9,13 @@
       :class="[
         'input input-trigger',
         modelValue && 'pr-10',
-        isOpen && 'date-time-picker-trigger-open'
+        isOpen && 'date-time-picker-trigger-open',
       ]"
     >
       <span class="date-time-picker-icon">
         <Icon name="calendar" size="sm" />
       </span>
-      <span
-        :class="[
-          'date-time-picker-value',
-          !modelValue && 'date-time-picker-placeholder'
-        ]"
-      >
+      <span :class="['date-time-picker-value', !modelValue && 'date-time-picker-placeholder']">
         {{ displayValue }}
       </span>
       <span v-if="!modelValue" class="date-time-picker-icon">
@@ -54,7 +49,10 @@
               v-for="preset in presets"
               :key="preset.key"
               type="button"
-              :class="['date-time-picker-preset', isPresetActive(preset) && 'date-time-picker-preset-active']"
+              :class="[
+                'date-time-picker-preset',
+                isPresetActive(preset) && 'date-time-picker-preset-active',
+              ]"
               @click="selectPreset(preset)"
             >
               <span class="truncate">{{ preset.label }}</span>
@@ -91,7 +89,11 @@
             </div>
 
             <div class="date-time-picker-grid">
-              <span v-for="weekday in weekdayLabels" :key="weekday" class="date-time-picker-weekday">
+              <span
+                v-for="weekday in weekdayLabels"
+                :key="weekday"
+                class="date-time-picker-weekday"
+              >
                 {{ weekday }}
               </span>
               <div v-for="cell in calendarCells" :key="cell.key" class="date-time-picker-day-cell">
@@ -104,7 +106,7 @@
                   :class="[
                     'date-time-picker-day',
                     cell.selected && 'date-time-picker-day-selected',
-                    cell.isToday && 'date-time-picker-day-today'
+                    cell.isToday && 'date-time-picker-day-today',
                   ]"
                   @click="selectDay(cell.date)"
                 >
@@ -138,7 +140,7 @@
                     :data-value="value"
                     :class="[
                       'date-time-picker-option',
-                      column.selected === value && 'date-time-picker-option-selected'
+                      column.selected === value && 'date-time-picker-option-selected',
                     ]"
                     @click="column.select(value)"
                   >
@@ -159,7 +161,12 @@
             <button type="button" class="btn btn-secondary btn-sm h-8" @click="close">
               {{ t('common.cancel') }}
             </button>
-            <button type="button" class="btn btn-primary btn-sm h-8" :disabled="!localDate" @click="apply">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm h-8"
+              :disabled="!localDate"
+              @click="apply"
+            >
               {{ t('common.confirm') }}
             </button>
           </div>
@@ -256,7 +263,7 @@ const dropdownStyle = computed(() => {
     top: position.top === null ? 'auto' : `${position.top}px`,
     bottom: position.bottom === null ? 'auto' : `${position.bottom}px`,
     width: `${position.width}px`,
-    maxHeight: `${position.maxHeight}px`
+    maxHeight: `${position.maxHeight}px`,
   }
 })
 
@@ -272,7 +279,10 @@ const timeLabel = computed(() => `${pad(localHour.value)}:${pad(localMinute.valu
 
 const monthLabel = computed(() => {
   if (!viewMonth.value) return ''
-  return parseLocalDate(viewMonth.value).toLocaleDateString(locale.value, { year: 'numeric', month: 'long' })
+  return parseLocalDate(viewMonth.value).toLocaleDateString(locale.value, {
+    year: 'numeric',
+    month: 'long',
+  })
 })
 
 // 中文日历以周一开头，英文以周日开头。
@@ -306,7 +316,7 @@ const calendarCells = computed<CalendarCell[]>(() => {
         ariaLabel: '',
         disabled: true,
         isToday: false,
-        selected: false
+        selected: false,
       }
     }
     const current = new Date(first.getFullYear(), first.getMonth(), day)
@@ -318,7 +328,7 @@ const calendarCells = computed<CalendarCell[]>(() => {
       ariaLabel: current.toLocaleDateString(locale.value, { dateStyle: 'full' }),
       disabled: !!minDate.value && date < minDate.value,
       isToday: date === today,
-      selected: date === localDate.value
+      selected: date === localDate.value,
     }
   })
 })
@@ -337,7 +347,7 @@ const timeColumns = computed(() => [
     select: (value: number) => {
       localHour.value = value
       ensureDate()
-    }
+    },
   },
   {
     key: 'minute' as const,
@@ -347,8 +357,8 @@ const timeColumns = computed(() => [
     select: (value: number) => {
       localMinute.value = value
       ensureDate()
-    }
-  }
+    },
+  },
 ])
 
 const setColumnRef = (key: TimeColumnKey, el: Element | ComponentPublicInstance | null) => {
@@ -361,7 +371,10 @@ const setColumnRef = (key: TimeColumnKey, el: Element | ComponentPublicInstance 
 
 // 打开时把选中的时、分滚到列中间。
 const scrollColumnsToSelection = () => {
-  const selections: Record<TimeColumnKey, number> = { hour: localHour.value, minute: localMinute.value }
+  const selections: Record<TimeColumnKey, number> = {
+    hour: localHour.value,
+    minute: localMinute.value,
+  }
   for (const key of ['hour', 'minute'] as const) {
     const column = columnRefs[key]
     const option = column?.querySelector<HTMLElement>(`[data-value="${selections[key]}"]`)
@@ -453,13 +466,18 @@ const updateDropdownPosition = () => {
   const trigger = containerRef.value?.getBoundingClientRect()
   if (!trigger) return
   const triggerCenter = trigger.left + trigger.width / 2
-  dropdownPosition.value = getFloatingPanelPosition(trigger, window.innerWidth, window.innerHeight, {
-    viewportPadding: dropdownMargin,
-    maxWidth: dropdownWidth.value,
-    maxHeightRatio: 0.85,
-    align: triggerCenter > window.innerWidth / 2 ? 'right' : 'left',
-    pinLeftOnMobile: false
-  })
+  dropdownPosition.value = getFloatingPanelPosition(
+    trigger,
+    window.innerWidth,
+    window.innerHeight,
+    {
+      viewportPadding: dropdownMargin,
+      maxWidth: dropdownWidth.value,
+      maxHeightRatio: 0.85,
+      align: triggerCenter > window.innerWidth / 2 ? 'right' : 'left',
+      pinLeftOnMobile: false,
+    },
+  )
 }
 
 useFloatingMotion(containerRef, () => isOpen.value, close, updateDropdownPosition)
@@ -626,7 +644,13 @@ onUnmounted(() => {
 /* 上下边缘渐隐，提示列表还能继续滚动。 */
 .date-time-picker-columns {
   @apply absolute inset-0 flex gap-1;
-  mask-image: linear-gradient(to bottom, transparent, black 1.5rem, black calc(100% - 1.5rem), transparent);
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black 1.5rem,
+    black calc(100% - 1.5rem),
+    transparent
+  );
 }
 
 .date-time-picker-column {

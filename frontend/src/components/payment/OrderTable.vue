@@ -1,5 +1,10 @@
 <template>
-  <DataTable column-order-storage-key="user-orders-column-order" :columns="columns" :data="orders" :loading="loading">
+  <DataTable
+    column-order-storage-key="user-orders-column-order"
+    :columns="columns"
+    :data="orders"
+    :loading="loading"
+  >
     <template #cell-id="{ value }">
       <span class="font-mono text-sm">#{{ value }}</span>
     </template>
@@ -8,26 +13,45 @@
     </template>
     <template v-if="showUser" #cell-user_email="{ value, row }">
       <div class="text-sm">
-        <span class="text-gray-900 dark:text-white">{{ value || row.user_name || '#' + row.user_id }}</span>
+        <span class="text-gray-900 dark:text-white">{{
+          value || row.user_name || '#' + row.user_id
+        }}</span>
         <span v-if="row.user_notes" class="ml-1 text-xs text-gray-400">({{ row.user_notes }})</span>
       </div>
     </template>
     <template #cell-pay_amount="{ value, row }">
       <div class="text-sm">
-        <span class="font-medium text-gray-900 dark:text-white">{{ formatGatewayAmount(value, row.currency) }}</span>
-        <span v-if="row.fee_rate > 0" class="ml-1 text-xs text-gray-400" :title="t('payment.orders.fee') + ': ' + row.fee_rate + '%'">
+        <span class="font-medium text-gray-900 dark:text-white">{{
+          formatGatewayAmount(value, row.currency)
+        }}</span>
+        <span
+          v-if="row.fee_rate > 0"
+          class="ml-1 text-xs text-gray-400"
+          :title="t('payment.orders.fee') + ': ' + row.fee_rate + '%'"
+        >
           ({{ t('payment.orders.fee') }} {{ row.fee_rate }}%)
         </span>
         <div v-if="row.coupon_snapshot" class="text-xs text-gray-500">
-          {{ t('payment.coupons.discount') }} {{ formatRechargeCouponAmount(row.coupon_snapshot.discount_minor, row.coupon_snapshot.currency) }}
+          {{ t('payment.coupons.discount') }}
+          {{
+            formatRechargeCouponAmount(
+              row.coupon_snapshot.discount_minor,
+              row.coupon_snapshot.currency,
+            )
+          }}
         </div>
-        <div v-if="row.status !== 'PAYMENT_REVIEW' && row.amount !== row.pay_amount" class="text-xs text-gray-500">
+        <div
+          v-if="row.status !== 'PAYMENT_REVIEW' && row.amount !== row.pay_amount"
+          class="text-xs text-gray-500"
+        >
           {{ t('payment.orders.creditedAmount') }}: {{ formatOrderAmount(row.amount, row) }}
         </div>
       </div>
     </template>
     <template #cell-payment_type="{ value }">
-      <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('payment.methods.' + value, value) }}</span>
+      <span class="text-sm text-gray-700 dark:text-gray-300">{{
+        t('payment.methods.' + value, value)
+      }}</span>
     </template>
     <template #cell-status="{ value }">
       <OrderStatusBadge :status="value" />
@@ -62,11 +86,15 @@ const props = defineProps<{
   showUser?: boolean
 }>()
 
-function formatDate(dateStr: string) { return new Date(dateStr).toLocaleString(getLocale()) }
+function formatDate(dateStr: string) {
+  return new Date(dateStr).toLocaleString(getLocale())
+}
 
 /** 余额到账金额使用用户配置的单位，套餐订单使用渠道币种。 */
 function formatOrderAmount(amount: number, order: PaymentOrder): string {
-  return order.order_type === 'balance' ? formatBalanceAmount(amount, { fractionDigits: 2 }) : formatGatewayAmount(amount, order.currency)
+  return order.order_type === 'balance'
+    ? formatBalanceAmount(amount, { fractionDigits: 2 })
+    : formatGatewayAmount(amount, order.currency)
 }
 
 function formatGatewayAmount(amount: number, currency?: string | null): string {

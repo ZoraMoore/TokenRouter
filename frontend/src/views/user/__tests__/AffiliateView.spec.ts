@@ -152,10 +152,22 @@ describe('AffiliateView', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="affiliate-code-row"]').classes()).toEqual(
-      expect.arrayContaining(['min-w-0', 'flex-col', 'items-stretch', 'sm:flex-row', 'sm:items-center']),
+      expect.arrayContaining([
+        'min-w-0',
+        'flex-col',
+        'items-stretch',
+        'sm:flex-row',
+        'sm:items-center',
+      ]),
     )
     expect(wrapper.get('[data-testid="affiliate-link-row"]').classes()).toEqual(
-      expect.arrayContaining(['min-w-0', 'flex-col', 'items-stretch', 'sm:flex-row', 'sm:items-center']),
+      expect.arrayContaining([
+        'min-w-0',
+        'flex-col',
+        'items-stretch',
+        'sm:flex-row',
+        'sm:items-center',
+      ]),
     )
     expect(wrapper.get('[data-testid="affiliate-code"]').classes()).toEqual(
       expect.arrayContaining(['min-w-0', 'break-all', 'sm:flex-1', 'sm:truncate']),

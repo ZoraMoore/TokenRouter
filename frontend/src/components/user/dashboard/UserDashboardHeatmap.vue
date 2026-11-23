@@ -3,11 +3,18 @@
     <!-- 数据未返回时直接用日期格子占位，保留自适应网格和月份标签。 -->
 
     <div class="mb-4 flex items-center justify-between gap-2">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-dark-50">{{ t('dashboard.activityHeatmap') }}</h3>
+      <h3 class="text-sm font-semibold text-gray-900 dark:text-dark-50">{{
+        t('dashboard.activityHeatmap')
+      }}</h3>
       <!-- 色阶图例 -->
       <div class="flex shrink-0 items-center gap-1 text-xs text-gray-500 dark:text-dark-400">
         <span>{{ t('dashboard.heatmapLess') }}</span>
-        <span v-for="level in 5" :key="level" class="heatmap-cell h-3 w-3" :class="levelClass(level - 1)" />
+        <span
+          v-for="level in 5"
+          :key="level"
+          class="heatmap-cell h-3 w-3"
+          :class="levelClass(level - 1)"
+        />
         <span>{{ t('dashboard.heatmapMore') }}</span>
       </div>
     </div>
@@ -57,7 +64,8 @@
           :key="`m-${m.weekIndex}`"
           class="overflow-visible whitespace-nowrap text-xs leading-4 text-gray-400 dark:text-gray-500"
           :style="{ gridColumn: m.weekIndex + 2, gridRow: 1 }"
-        >{{ m.label }}</div>
+          >{{ m.label }}</div
+        >
 
         <!-- 星期标签：只标周一/周三/周五 -->
         <div
@@ -65,7 +73,8 @@
           :key="`w-${w.row}`"
           class="flex items-center pr-1 text-xs leading-none text-gray-400 dark:text-gray-500"
           :style="{ gridColumn: 1, gridRow: w.row + 2 }"
-        >{{ w.label }}</div>
+          >{{ w.label }}</div
+        >
 
         <!-- 日期格子 -->
         <!--
@@ -80,7 +89,11 @@
           :data-wave-last="day.weekIndex === visibleWeeks - 1 ? 'true' : undefined"
           class="heatmap-cell h-3 w-3"
           :class="cellClasses(day)"
-          :style="{ gridColumn: day.weekIndex + 2, gridRow: day.dayOfWeek + 2, '--wave-delay': waveDelay(day.weekIndex) }"
+          :style="{
+            gridColumn: day.weekIndex + 2,
+            gridRow: day.dayOfWeek + 2,
+            '--wave-delay': waveDelay(day.weekIndex),
+          }"
           :role="day.future ? undefined : 'button'"
           :tabindex="day.future ? undefined : day.date === focusDate ? 0 : -1"
           :aria-label="day.future ? undefined : cellLabel(day)"
@@ -108,7 +121,10 @@
           <template v-if="hoveredDay.requests > 0">
             <div>{{ t('dashboard.requests') }}: {{ formatNumber(hoveredDay.requests) }}</div>
             <div>{{ t('dashboard.tokens') }}: {{ formatTokens(hoveredDay.tokens) }}</div>
-            <div>{{ t('dashboard.heatmapCost') }}: {{ formatBalanceAmount(hoveredDay.actualCost, { fractionDigits: 4 }) }}</div>
+            <div
+              >{{ t('dashboard.heatmapCost') }}:
+              {{ formatBalanceAmount(hoveredDay.actualCost, { fractionDigits: 4 }) }}</div
+            >
           </template>
           <div v-else>{{ t('dashboard.heatmapNoUsage') }}</div>
           <div class="mt-1 opacity-70">{{ t('dashboard.heatmapSelectDay') }}</div>
@@ -123,7 +139,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usageAPI } from '@/api/usage'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
-import { formatDateLocalInput, formatNumberLocaleString as formatNumber, formatTokensK as formatTokens } from '@/utils/format'
+import {
+  formatDateLocalInput,
+  formatNumberLocaleString as formatNumber,
+  formatTokensK as formatTokens,
+} from '@/utils/format'
 import { HEATMAP_WAVE_MAX_MS, HEATMAP_WAVE_STEP_MS } from './dashboardMotion'
 import { injectUsageChartState } from './usageChartState'
 
@@ -155,7 +175,12 @@ const LEVEL_CLASSES = [
   'bg-green-700 dark:bg-green-300',
 ]
 // 方向键在日期间移动的步长：上下为前后一天，左右为前后一周
-const KEY_OFFSETS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }
+const KEY_OFFSETS: Record<string, number> = {
+  ArrowUp: -1,
+  ArrowDown: 1,
+  ArrowLeft: -7,
+  ArrowRight: 7,
+}
 
 interface HeatmapDay {
   date: string // YYYY-MM-DD（本地时区）
@@ -214,7 +239,8 @@ const buildDateRange = () => {
 const computeLevel = (tokens: number, sortedNonZero: number[]): number => {
   if (tokens <= 0 || sortedNonZero.length === 0) return 0
   if (tokens >= sortedNonZero[sortedNonZero.length - 1]) return 4
-  const percentile = (p: number) => sortedNonZero[Math.min(sortedNonZero.length - 1, Math.floor(sortedNonZero.length * p))]
+  const percentile = (p: number) =>
+    sortedNonZero[Math.min(sortedNonZero.length - 1, Math.floor(sortedNonZero.length * p))]
   if (tokens <= percentile(0.25)) return 1
   if (tokens <= percentile(0.5)) return 2
   if (tokens <= percentile(0.75)) return 3
@@ -294,7 +320,7 @@ const visibleDays = computed(() =>
   days.value.slice(-visibleWeeks.value * 7).map((day, i) => ({
     ...day,
     weekIndex: Math.floor(i / 7),
-  }))
+  })),
 )
 
 // 月份标签：每周首格（周日）月份与上一列不同才显示；
@@ -324,14 +350,18 @@ const weekdayLabels = computed(() =>
     row: dayOfWeek,
     // 2024-01-01 是周一，依次偏移得到对应星期
     label: new Date(2024, 0, dayOfWeek).toLocaleDateString(locale.value, { weekday: 'narrow' }),
-  }))
+  })),
 )
 
 const formatMonth = (date: string) =>
   new Date(`${date}T00:00:00`).toLocaleDateString(locale.value, { month: 'short' })
 
 const formatDayLabel = (date: string) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString(locale.value, { year: 'numeric', month: 'short', day: 'numeric' })
+  new Date(`${date}T00:00:00`).toLocaleDateString(locale.value, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })
 
 // 漫游焦点所在的日期：优先手动移动到的日期，其次是选中日，最后是今天
 const focusDate = computed(() => {
@@ -363,9 +393,10 @@ const cellClasses = (day: HeatmapDay) => {
 }
 
 const cellLabel = (day: HeatmapDay): string => {
-  const usage = day.requests > 0
-    ? `${t('dashboard.requests')} ${formatNumber(day.requests)}`
-    : t('dashboard.heatmapNoUsage')
+  const usage =
+    day.requests > 0
+      ? `${t('dashboard.requests')} ${formatNumber(day.requests)}`
+      : t('dashboard.heatmapNoUsage')
   return `${formatDayLabel(day.date)}, ${usage}`
 }
 
@@ -504,7 +535,9 @@ defineExpose({ reload: load })
 /* 可点击的格子：悬停或键盘聚焦时放大并加外环 */
 .heatmap-cell-interactive {
   cursor: pointer;
-  transition: transform var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
+  transition:
+    transform var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease);
 }
 
 .heatmap-cell-interactive:hover,
@@ -540,7 +573,8 @@ defineExpose({ reload: load })
 
 /* 首次入场：按列错峰从小到大淡入，延迟由 --wave-delay 提供 */
 .heatmap-cell-enter {
-  animation: heatmap-cell-enter var(--dash-heatmap-enter-ms, 320ms) var(--motion-ease) var(--wave-delay, 0ms) both;
+  animation: heatmap-cell-enter var(--dash-heatmap-enter-ms, 320ms) var(--motion-ease)
+    var(--wave-delay, 0ms) both;
 }
 
 @keyframes heatmap-cell-enter {

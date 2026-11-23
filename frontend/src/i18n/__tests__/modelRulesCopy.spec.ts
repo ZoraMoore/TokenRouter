@@ -17,7 +17,9 @@ describe('model routing copy', () => {
     expect(enProviders.providers.modelRestriction).toBe('Provider Model Rules (Optional)')
     expect(enProviders.providers.modelWhitelist).toBe('Final Model Whitelist')
     expect(enProviders.providers.modelMapping).toBe('Provider Model Mapping')
-    expect(enProviders.providers.supportsAllModels).toBe('An empty list follows gateway and platform rules')
+    expect(enProviders.providers.supportsAllModels).toBe(
+      'An empty list follows gateway and platform rules',
+    )
     expect(enProviders.providers.syncUpstreamModelsNoChanges).toContain('final model whitelist')
   })
 
@@ -25,7 +27,11 @@ describe('model routing copy', () => {
     expect(zhPricing.pricing.form.billingModelSourceGroupMapped).toBe('分组映射后的模型（默认）')
     expect(zhPricing.pricing.form.billingModelSourceRequested).toBe('客户端请求模型')
     expect(zhPricing.pricing.form.billingModelSourceUpstream).toBe('提供商最终上游模型')
-    expect(zhPricing.pricing.form.billingModelSourceHintRequested).toContain('模型权限由分组白名单决定')
-    expect(enPricing.pricing.form.billingModelSourceHintUpstream).toBe('Look up prices using the final upstream model.')
+    expect(zhPricing.pricing.form.billingModelSourceHintRequested).toContain(
+      '模型权限由分组白名单决定',
+    )
+    expect(enPricing.pricing.form.billingModelSourceHintUpstream).toBe(
+      'Look up prices using the final upstream model.',
+    )
   })
 })

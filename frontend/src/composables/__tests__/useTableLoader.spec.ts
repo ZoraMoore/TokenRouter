@@ -9,7 +9,9 @@ vi.mock('@vueuse/core', () => ({
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => fn(...args), ms)
     }
-    debounced.cancel = () => { if (timer) clearTimeout(timer) }
+    debounced.cancel = () => {
+      if (timer) clearTimeout(timer)
+    }
     return debounced
   },
 }))
@@ -41,7 +43,10 @@ describe('useTableLoader', () => {
 
   describe('基础加载', () => {
     it('load 执行 fetchFn 并更新 items', async () => {
-      const mockItems = [{ id: 1, name: 'item1' }, { id: 2, name: 'item2' }]
+      const mockItems = [
+        { id: 1, name: 'item1' },
+        { id: 2, name: 'item2' },
+      ]
       const fetchFn = createMockFetchFn(mockItems, 2, 1)
 
       const { items, loading, load, pagination } = useTableLoader({
@@ -61,7 +66,10 @@ describe('useTableLoader', () => {
     it('load 期间 loading 为 true', async () => {
       let resolveLoad: (v: any) => void
       const fetchFn = vi.fn(
-        () => new Promise((resolve) => { resolveLoad = resolve })
+        () =>
+          new Promise((resolve) => {
+            resolveLoad = resolve
+          }),
       )
 
       const { loading, load } = useTableLoader({ fetchFn })
@@ -85,7 +93,7 @@ describe('useTableLoader', () => {
         1,
         20,
         expect.anything(),
-        expect.objectContaining({ signal: expect.any(AbortSignal) })
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
       )
       expect(pagination.page_size).toBe(20)
     })
@@ -96,12 +104,7 @@ describe('useTableLoader', () => {
 
       await load()
 
-      expect(fetchFn).toHaveBeenCalledWith(
-        1,
-        50,
-        expect.anything(),
-        expect.anything()
-      )
+      expect(fetchFn).toHaveBeenCalledWith(1, 50, expect.anything(), expect.anything())
     })
   })
 

@@ -36,8 +36,8 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/setup/SetupWizardView.vue'),
     meta: {
       requiresAuth: false,
-      title: 'Setup'
-    }
+      title: 'Setup',
+    },
   },
 
   // ==================== Public Routes ====================
@@ -47,8 +47,8 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/HomeView.vue'),
     meta: {
       requiresAuth: false,
-      title: 'Home'
-    }
+      title: 'Home',
+    },
   },
   // 模型广场需要保持公开访问，首页和侧边栏都直接链接到这里。
   {
@@ -59,8 +59,8 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: false,
       title: 'Model Marketplace',
       titleKey: 'marketplace.title',
-      descriptionKey: 'marketplace.subtitle'
-    }
+      descriptionKey: 'marketplace.subtitle',
+    },
   },
   {
     path: '/login',
@@ -69,8 +69,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: false,
       title: 'Login',
-      titleKey: 'common.login'
-    }
+      titleKey: 'common.login',
+    },
   },
   {
     path: '/register',
@@ -79,8 +79,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: false,
       title: 'Register',
-      titleKey: 'auth.createAccount'
-    }
+      titleKey: 'auth.createAccount',
+    },
   },
   {
     path: '/email-verify',
@@ -88,8 +88,8 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/auth/EmailVerifyView.vue'),
     meta: {
       requiresAuth: false,
-      title: 'Verify Email'
-    }
+      title: 'Verify Email',
+    },
   },
   {
     path: '/auth/callback',
@@ -98,8 +98,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: false,
       title: 'OAuth Callback',
-      titleKey: 'auth.oauthCallbackPageTitle'
-    }
+      titleKey: 'auth.oauthCallbackPageTitle',
+    },
   },
   {
     path: '/auth/oauth/callback',
@@ -108,8 +108,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: false,
       title: 'Email OAuth Callback',
-      titleKey: 'auth.oauthCallbackPageTitle'
-    }
+      titleKey: 'auth.oauthCallbackPageTitle',
+    },
   },
   {
     path: '/auth/linuxdo/callback',
@@ -118,8 +118,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: false,
       title: 'LinuxDo OAuth Callback',
-      titleKey: 'auth.linuxdoCallbackPageTitle'
-    }
+      titleKey: 'auth.linuxdoCallbackPageTitle',
+    },
   },
   {
     path: '/auth/wechat/callback',
@@ -128,8 +128,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: false,
       title: 'WeChat OAuth Callback',
-      titleKey: 'auth.wechatCallbackPageTitle'
-    }
+      titleKey: 'auth.wechatCallbackPageTitle',
+    },
   },
   {
     path: '/auth/wechat/payment/callback',
@@ -138,8 +138,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: false,
       title: 'WeChat Payment Callback',
-      titleKey: 'auth.wechatPaymentCallbackPageTitle'
-    }
+      titleKey: 'auth.wechatPaymentCallbackPageTitle',
+    },
   },
   {
     path: '/auth/dingtalk/callback',
@@ -148,8 +148,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: false,
       title: 'DingTalk OAuth Callback',
-      titleKey: 'auth.dingtalkCallbackPageTitle'
-    }
+      titleKey: 'auth.dingtalkCallbackPageTitle',
+    },
   },
   {
     path: '/auth/dingtalk/email-completion',
@@ -157,8 +157,8 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/auth/DingTalkEmailCompletionView.vue'),
     meta: {
       requiresAuth: false,
-      title: 'DingTalk Email Completion'
-    }
+      title: 'DingTalk Email Completion',
+    },
   },
   {
     path: '/auth/oidc/callback',
@@ -167,8 +167,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: false,
       title: 'OIDC OAuth Callback',
-      titleKey: 'auth.oidcCallbackPageTitle'
-    }
+      titleKey: 'auth.oidcCallbackPageTitle',
+    },
   },
   {
     path: '/forgot-password',
@@ -177,8 +177,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: false,
       title: 'Forgot Password',
-      titleKey: 'auth.forgotPasswordTitle'
-    }
+      titleKey: 'auth.forgotPasswordTitle',
+    },
   },
   {
     path: '/reset-password',
@@ -186,8 +186,8 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/auth/ResetPasswordView.vue'),
     meta: {
       requiresAuth: false,
-      title: 'Reset Password'
-    }
+      title: 'Reset Password',
+    },
   },
   {
     path: '/key-usage',
@@ -196,7 +196,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: false,
       title: 'Key Usage',
-    }
+    },
   },
   {
     path: '/legal/:documentId',
@@ -204,14 +204,14 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/public/LegalDocumentView.vue'),
     meta: {
       requiresAuth: false,
-      title: 'Legal Document'
-    }
+      title: 'Legal Document',
+    },
   },
 
   // ==================== User Routes ====================
   {
     path: '/',
-    redirect: '/home'
+    redirect: '/home',
   },
   {
     path: '/dashboard',
@@ -221,8 +221,8 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: true,
       requiresAdmin: false,
       title: 'Dashboard',
-      titleKey: 'dashboard.title'
-    }
+      titleKey: 'dashboard.title',
+    },
   },
   {
     path: '/pelican-tests',
@@ -235,8 +235,8 @@ const routes: RouteRecordRaw[] = [
       requiresPelicanShowcase: true,
       title: 'Pelican Tests',
       titleKey: 'pelicanTests.title',
-      descriptionKey: 'pelicanTests.userDescription'
-    }
+      descriptionKey: 'pelicanTests.userDescription',
+    },
   },
   {
     path: '/keys',
@@ -247,8 +247,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'API Keys',
       titleKey: 'keys.title',
-      descriptionKey: 'keys.description'
-    }
+      descriptionKey: 'keys.description',
+    },
   },
   {
     path: '/team',
@@ -260,8 +260,8 @@ const routes: RouteRecordRaw[] = [
       title: 'Team',
       titleKey: 'team.title',
       descriptionKey: 'team.description',
-      requiresTeam: true
-    }
+      requiresTeam: true,
+    },
   },
   {
     path: '/batch-image',
@@ -273,8 +273,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'Batch Image Guide',
       titleKey: 'batchImageGuide.title',
-      descriptionKey: 'batchImageGuide.description'
-    }
+      descriptionKey: 'batchImageGuide.description',
+    },
   },
   {
     path: '/creative',
@@ -288,8 +288,8 @@ const routes: RouteRecordRaw[] = [
       titleKey: 'creative.title',
       descriptionKey: 'creative.description',
       hidePageHeading: true,
-      hideSidebar: true
-    }
+      hideSidebar: true,
+    },
   },
   {
     path: '/usage',
@@ -300,8 +300,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'Usage Records',
       titleKey: 'usage.title',
-      descriptionKey: 'usage.description'
-    }
+      descriptionKey: 'usage.description',
+    },
   },
   {
     path: '/usage-ranking',
@@ -314,8 +314,8 @@ const routes: RouteRecordRaw[] = [
       title: 'Usage Ranking',
       titleKey: 'usageRanking.title',
       descriptionKey: 'usageRanking.description',
-      hidePageHeading: true
-    }
+      hidePageHeading: true,
+    },
   },
   {
     path: '/redeem',
@@ -326,8 +326,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'Redeem Code',
       titleKey: 'redeem.title',
-      descriptionKey: 'redeem.description'
-    }
+      descriptionKey: 'redeem.description',
+    },
   },
   {
     path: '/affiliate',
@@ -339,8 +339,8 @@ const routes: RouteRecordRaw[] = [
       title: 'Affiliate',
       titleKey: 'affiliate.title',
       descriptionKey: 'affiliate.description',
-      requiresAffiliate: true
-    }
+      requiresAffiliate: true,
+    },
   },
   {
     path: '/profile',
@@ -351,8 +351,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'Profile',
       titleKey: 'profile.title',
-      descriptionKey: 'profile.description'
-    }
+      descriptionKey: 'profile.description',
+    },
   },
   {
     path: '/subscriptions',
@@ -363,8 +363,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'My Subscriptions',
       titleKey: 'userSubscriptions.title',
-      descriptionKey: 'userSubscriptions.description'
-    }
+      descriptionKey: 'userSubscriptions.description',
+    },
   },
   {
     path: '/purchase',
@@ -376,8 +376,8 @@ const routes: RouteRecordRaw[] = [
       title: 'Purchase Subscription',
       titleKey: 'nav.buySubscription',
       descriptionKey: 'purchase.description',
-      requiresPayment: true
-    }
+      requiresPayment: true,
+    },
   },
   {
     path: '/orders',
@@ -389,8 +389,8 @@ const routes: RouteRecordRaw[] = [
       title: 'My Orders',
       titleKey: 'nav.myOrders',
       descriptionKey: 'payment.orders.description',
-      requiresPayment: true
-    }
+      requiresPayment: true,
+    },
   },
   {
     path: '/payment/qrcode',
@@ -401,8 +401,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'Payment',
       titleKey: 'payment.qr.scanToPay',
-      requiresPayment: true
-    }
+      requiresPayment: true,
+    },
   },
   {
     path: '/payment/result',
@@ -413,8 +413,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'Payment Result',
       titleKey: 'payment.result.success',
-      requiresPayment: false
-    }
+      requiresPayment: false,
+    },
   },
   {
     path: '/payment/stripe',
@@ -425,8 +425,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'Stripe Payment',
       titleKey: 'payment.stripePay',
-      requiresPayment: false
-    }
+      requiresPayment: false,
+    },
   },
   {
     path: '/payment/airwallex',
@@ -437,8 +437,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'Airwallex Payment',
       titleKey: 'payment.airwallexPay',
-      requiresPayment: false
-    }
+      requiresPayment: false,
+    },
   },
   {
     path: '/payment/stripe-popup',
@@ -448,8 +448,8 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: false,
       requiresAdmin: false,
       title: 'Payment',
-      requiresPayment: false
-    }
+      requiresPayment: false,
+    },
   },
   {
     path: '/custom/:id',
@@ -460,13 +460,13 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'Custom Page',
       titleKey: 'customPage.title',
-    }
+    },
   },
 
   // ==================== Admin Routes ====================
   {
     path: '/admin',
-    redirect: '/admin/dashboard'
+    redirect: '/admin/dashboard',
   },
   {
     path: '/admin/dashboard',
@@ -477,8 +477,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Admin Dashboard',
       titleKey: 'admin.dashboard.title',
-      descriptionKey: 'admin.dashboard.description'
-    }
+      descriptionKey: 'admin.dashboard.description',
+    },
   },
   {
     path: '/admin/ops',
@@ -489,21 +489,21 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Ops Monitoring',
       titleKey: 'admin.ops.title',
-      descriptionKey: 'admin.ops.description'
-    }
+      descriptionKey: 'admin.ops.description',
+    },
   },
   {
     path: '/admin/pelican-tests',
     name: 'AdminPelicanTests',
     component: () => import('@/views/admin/PelicanTestsView.vue'),
-    props: route => ({ scheduleQuery: route.query }),
+    props: (route) => ({ scheduleQuery: route.query }),
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
       title: 'Pelican Test Plans',
       titleKey: 'pelicanTests.title',
-      descriptionKey: 'pelicanTests.adminDescription'
-    }
+      descriptionKey: 'pelicanTests.adminDescription',
+    },
   },
   {
     path: '/admin/scheduled-tasks',
@@ -514,8 +514,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Scheduled Tasks',
       titleKey: 'scheduledTasks.title',
-      descriptionKey: 'scheduledTasks.description'
-    }
+      descriptionKey: 'scheduledTasks.description',
+    },
   },
   {
     path: '/admin/audit-logs',
@@ -526,8 +526,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Audit Logs',
       titleKey: 'admin.audit.title',
-      descriptionKey: 'admin.audit.description'
-    }
+      descriptionKey: 'admin.audit.description',
+    },
   },
   {
     path: '/admin/users',
@@ -538,8 +538,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'User Management',
       titleKey: 'admin.users.title',
-      descriptionKey: 'admin.users.description'
-    }
+      descriptionKey: 'admin.users.description',
+    },
   },
   {
     path: '/admin/teams',
@@ -551,8 +551,8 @@ const routes: RouteRecordRaw[] = [
       title: 'Team Management',
       titleKey: 'nav.teams',
       descriptionKey: 'team.description',
-      requiresTeam: true
-    }
+      requiresTeam: true,
+    },
   },
   {
     path: '/admin/groups',
@@ -563,14 +563,20 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Group Management',
       titleKey: 'admin.groups.title',
-      descriptionKey: 'admin.groups.description'
-    }
+      descriptionKey: 'admin.groups.description',
+    },
   },
   {
     path: '/admin/model-attributes',
     name: 'AdminModelAttributes',
     component: () => import('@/views/admin/ModelAttributesView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true, title: 'Model Attributes', titleKey: 'admin.modelAttributes.title', descriptionKey: 'admin.modelAttributes.description' }
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Model Attributes',
+      titleKey: 'admin.modelAttributes.title',
+      descriptionKey: 'admin.modelAttributes.description',
+    },
   },
   {
     path: '/admin/pricing',
@@ -581,8 +587,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Price Management',
       titleKey: 'admin.pricing.title',
-      descriptionKey: 'admin.pricing.description'
-    }
+      descriptionKey: 'admin.pricing.description',
+    },
   },
   {
     path: '/admin/subscriptions',
@@ -593,8 +599,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'User Subscriptions',
       titleKey: 'admin.subscriptions.title',
-      descriptionKey: 'admin.subscriptions.description'
-    }
+      descriptionKey: 'admin.subscriptions.description',
+    },
   },
   {
     path: '/admin/providers',
@@ -605,8 +611,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Provider Management',
       titleKey: 'admin.providers.title',
-      descriptionKey: 'admin.providers.description'
-    }
+      descriptionKey: 'admin.providers.description',
+    },
   },
   {
     path: '/admin/announcements',
@@ -617,8 +623,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Announcements',
       titleKey: 'admin.announcements.title',
-      descriptionKey: 'admin.announcements.description'
-    }
+      descriptionKey: 'admin.announcements.description',
+    },
   },
   {
     path: '/admin/proxies',
@@ -629,8 +635,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Proxy Management',
       titleKey: 'admin.proxies.title',
-      descriptionKey: 'admin.proxies.description'
-    }
+      descriptionKey: 'admin.proxies.description',
+    },
   },
   {
     path: '/admin/redeem',
@@ -641,8 +647,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Redeem Code Management',
       titleKey: 'admin.redeem.title',
-      descriptionKey: 'admin.redeem.description'
-    }
+      descriptionKey: 'admin.redeem.description',
+    },
   },
   {
     path: '/admin/promo-codes',
@@ -653,8 +659,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Promo Code Management',
       titleKey: 'admin.promo.title',
-      descriptionKey: 'admin.promo.description'
-    }
+      descriptionKey: 'admin.promo.description',
+    },
   },
   {
     path: '/admin/settings',
@@ -665,8 +671,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'System Settings',
       titleKey: 'admin.settings.title',
-      descriptionKey: 'admin.settings.description'
-    }
+      descriptionKey: 'admin.settings.description',
+    },
   },
   {
     path: '/admin/risk-control',
@@ -679,8 +685,8 @@ const routes: RouteRecordRaw[] = [
       titleKey: 'admin.riskControl.title',
       descriptionKey: 'admin.riskControl.description',
       requiresRiskControl: true,
-      hidePageHeading: true
-    }
+      hidePageHeading: true,
+    },
   },
   {
     path: '/admin/usage',
@@ -691,8 +697,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Usage Records',
       titleKey: 'admin.usage.title',
-      descriptionKey: 'admin.usage.description'
-    }
+      descriptionKey: 'admin.usage.description',
+    },
   },
   {
     path: '/admin/requests',
@@ -703,8 +709,8 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: 'Request Lookup',
       titleKey: 'requests.title',
-      descriptionKey: 'requests.description'
-    }
+      descriptionKey: 'requests.description',
+    },
   },
   {
     path: '/admin/affiliates',
@@ -712,8 +718,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
-      requiresAffiliate: true
-    }
+      requiresAffiliate: true,
+    },
   },
   {
     path: '/admin/affiliates/invites',
@@ -725,8 +731,8 @@ const routes: RouteRecordRaw[] = [
       title: 'Affiliate Invite Records',
       titleKey: 'nav.affiliateInviteRecords',
       descriptionKey: 'admin.affiliates.invitesDescription',
-      requiresAffiliate: true
-    }
+      requiresAffiliate: true,
+    },
   },
   {
     path: '/admin/affiliates/rebates',
@@ -738,8 +744,8 @@ const routes: RouteRecordRaw[] = [
       title: 'Affiliate Rebate Records',
       titleKey: 'nav.affiliateRebateRecords',
       descriptionKey: 'admin.affiliates.rebatesDescription',
-      requiresAffiliate: true
-    }
+      requiresAffiliate: true,
+    },
   },
   {
     path: '/admin/affiliates/transfers',
@@ -751,8 +757,8 @@ const routes: RouteRecordRaw[] = [
       title: 'Affiliate Transfer Records',
       titleKey: 'nav.affiliateTransferRecords',
       descriptionKey: 'admin.affiliates.transfersDescription',
-      requiresAffiliate: true
-    }
+      requiresAffiliate: true,
+    },
   },
 
   // ==================== Payment Admin Routes ====================
@@ -766,8 +772,8 @@ const routes: RouteRecordRaw[] = [
       title: 'Payment Dashboard',
       titleKey: 'nav.paymentDashboard',
       descriptionKey: 'payment.admin.dashboardDesc',
-      requiresPayment: true
-    }
+      requiresPayment: true,
+    },
   },
   {
     path: '/admin/orders',
@@ -779,8 +785,8 @@ const routes: RouteRecordRaw[] = [
       title: 'Order Management',
       titleKey: 'nav.orderManagement',
       descriptionKey: 'payment.admin.ordersPageDesc',
-      requiresPayment: true
-    }
+      requiresPayment: true,
+    },
   },
   {
     path: '/admin/orders/plans',
@@ -792,8 +798,8 @@ const routes: RouteRecordRaw[] = [
       title: 'Subscription Plans',
       titleKey: 'nav.paymentPlans',
       descriptionKey: 'payment.admin.plansPageDesc',
-      requiresPayment: true
-    }
+      requiresPayment: true,
+    },
   },
 
   // ==================== 404 Not Found ====================
@@ -802,9 +808,9 @@ const routes: RouteRecordRaw[] = [
     name: 'NotFound',
     component: () => import('@/views/NotFoundView.vue'),
     meta: {
-      title: '404 Not Found'
-    }
-  }
+      title: '404 Not Found',
+    },
+  },
 ]
 
 /**
@@ -820,7 +826,7 @@ const router = createRouter({
     }
     // Scroll to top for new routes
     return { top: 0 }
-  }
+  },
 })
 
 /**
@@ -833,7 +839,15 @@ installNavigationLoading(router)
 // 延迟初始化预加载，传入 router 实例
 let routePrefetch: ReturnType<typeof useRoutePrefetch> | null = null
 // 后端模式下这些公开页面仍需直达访问，模型广场属于公开入口。
-const BACKEND_MODE_ALLOWED_PATHS = ['/login', '/key-usage', '/setup', '/models', '/payment/result', '/payment/airwallex', '/legal']
+const BACKEND_MODE_ALLOWED_PATHS = [
+  '/login',
+  '/key-usage',
+  '/setup',
+  '/models',
+  '/payment/result',
+  '/payment/airwallex',
+  '/legal',
+]
 const BACKEND_MODE_CALLBACK_PATHS = [
   '/auth/callback',
   '/auth/oauth/callback',
@@ -847,7 +861,11 @@ const BACKEND_MODE_CALLBACK_PATHS = [
 const BACKEND_MODE_PENDING_AUTH_PATHS = ['/register', '/email-verify']
 
 function isBackendModePublicRouteAllowed(path: string, hasPendingAuthSession: boolean): boolean {
-  if (BACKEND_MODE_ALLOWED_PATHS.some((allowedPath) => path === allowedPath || path.startsWith(allowedPath))) {
+  if (
+    BACKEND_MODE_ALLOWED_PATHS.some(
+      (allowedPath) => path === allowedPath || path.startsWith(allowedPath),
+    )
+  ) {
     return true
   }
 
@@ -855,7 +873,10 @@ function isBackendModePublicRouteAllowed(path: string, hasPendingAuthSession: bo
     return true
   }
 
-  if (hasPendingAuthSession && BACKEND_MODE_PENDING_AUTH_PATHS.some((allowedPath) => path === allowedPath)) {
+  if (
+    hasPendingAuthSession &&
+    BACKEND_MODE_PENDING_AUTH_PATHS.some((allowedPath) => path === allowedPath)
+  ) {
     return true
   }
 
@@ -927,7 +948,7 @@ router.beforeEach(async (to, _from, next) => {
     // Not authenticated, redirect to login
     next({
       path: '/login',
-      query: { redirect: to.fullPath } // Save intended destination
+      query: { redirect: to.fullPath }, // Save intended destination
     })
     return
   }
@@ -941,7 +962,7 @@ router.beforeEach(async (to, _from, next) => {
 
   // 直接打开旧地址或画廊别名时，先按当前登录账号读取展示开关。
   if (to.meta.requiresPelicanShowcase) {
-    const visibility = authStore.user && await readPelicanVisibility(authStore.user.id, true)
+    const visibility = authStore.user && (await readPelicanVisibility(authStore.user.id, true))
     if (!visibility?.enabled) {
       next(authStore.isAdmin ? '/admin/pelican-tests' : '/dashboard')
       return
@@ -951,11 +972,12 @@ router.beforeEach(async (to, _from, next) => {
   // 公共设置可能尚未加载（App.vue 的 onMounted 异步拉取晚于首次导航，且纯静态部署
   // 无 __APP_CONFIG__ 注入）。此时 cachedPublicSettings 为空会把页面功能开关
   // 误判为“未启用”而错误拦截，故这里先确保设置加载完成。
-  const requiresPublicFeature = to.meta.requiresPayment
-    || to.meta.requiresRiskControl
-    || to.meta.requiresTeam
-    || to.meta.requiresUsageRanking
-    || to.meta.requiresCreative
+  const requiresPublicFeature =
+    to.meta.requiresPayment ||
+    to.meta.requiresRiskControl ||
+    to.meta.requiresTeam ||
+    to.meta.requiresUsageRanking ||
+    to.meta.requiresCreative
   if (requiresPublicFeature && !appStore.publicSettingsLoaded) {
     try {
       await appStore.fetchPublicSettings()

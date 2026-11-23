@@ -21,7 +21,10 @@
 
     <!-- 自定义金额 -->
     <div>
-      <label for="payment-custom-amount" class="mb-1.5 block text-xs font-medium text-gray-500 dark:text-dark-400">
+      <label
+        for="payment-custom-amount"
+        class="mb-1.5 block text-xs font-medium text-gray-500 dark:text-dark-400"
+      >
         {{ t('payment.customAmount') }}
       </label>
       <div class="input-icon-wrap">
@@ -34,7 +37,10 @@
           inputmode="decimal"
           :value="customText"
           :placeholder="placeholderText"
-          :class="['input input-has-icon tabular-nums', symbol.length === 1 ? 'input-icon-text' : '']"
+          :class="[
+            'input input-has-icon tabular-nums',
+            symbol.length === 1 ? 'input-icon-text' : '',
+          ]"
           @input="handleInput"
         />
       </div>
@@ -47,19 +53,22 @@ import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { currencySymbol } from './currency'
 
-const props = withDefaults(defineProps<{
-  amounts?: number[]
-  modelValue: number | null
-  min?: number
-  max?: number
-  /** 支付币种，决定自定义金额输入框的货币符号前缀。 */
-  currency?: string
-}>(), {
-  amounts: () => [10, 20, 50, 100, 200, 500, 1000, 2000, 5000],
-  min: 0,
-  max: 0,
-  currency: '',
-})
+const props = withDefaults(
+  defineProps<{
+    amounts?: number[]
+    modelValue: number | null
+    min?: number
+    max?: number
+    /** 支付币种，决定自定义金额输入框的货币符号前缀。 */
+    currency?: string
+  }>(),
+  {
+    amounts: () => [10, 20, 50, 100, 200, 500, 1000, 2000, 5000],
+    min: 0,
+    max: 0,
+    currency: '',
+  },
+)
 
 const emit = defineEmits<{
   'update:modelValue': [value: number | null]
@@ -74,7 +83,9 @@ const symbol = computed(() => currencySymbol(props.currency))
 
 // 0 = no limit
 const filteredAmounts = computed(() =>
-  props.amounts.filter((a) => (props.min <= 0 || a >= props.min) && (props.max <= 0 || a <= props.max))
+  props.amounts.filter(
+    (a) => (props.min <= 0 || a >= props.min) && (props.max <= 0 || a <= props.max),
+  ),
 )
 
 const placeholderText = computed(() => {
@@ -107,9 +118,13 @@ function handleInput(e: Event) {
   }
 }
 
-watch(() => props.modelValue, (v) => {
-  if (v !== null && String(v) !== customText.value) {
-    customText.value = String(v)
-  }
-}, { immediate: true })
+watch(
+  () => props.modelValue,
+  (v) => {
+    if (v !== null && String(v) !== customText.value) {
+      customText.value = String(v)
+    }
+  },
+  { immediate: true },
+)
 </script>

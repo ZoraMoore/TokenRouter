@@ -10,8 +10,8 @@ export default createFallbackIcon('monitor', [
       height: '14',
       x: '2',
       y: '3',
-      rx: '2'
-    }
+      rx: '2',
+    },
   ],
   [
     'line',
@@ -19,8 +19,8 @@ export default createFallbackIcon('monitor', [
       x1: '8',
       x2: '16',
       y1: '21',
-      y2: '21'
-    }
+      y2: '21',
+    },
   ],
   [
     'line',
@@ -28,7 +28,7 @@ export default createFallbackIcon('monitor', [
       x1: '12',
       x2: '12',
       y1: '17',
-      y2: '21'
-    }
-  ]
+      y2: '21',
+    },
+  ],
 ])

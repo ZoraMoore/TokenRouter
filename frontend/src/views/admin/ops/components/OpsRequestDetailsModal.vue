@@ -56,19 +56,20 @@ const pageSize = ref(10)
 const close = () => emit('update:modelValue', false)
 
 // 自定义窗口的显示和查询使用相同边界；缺少任一边界时沿用统一的 1h 回退。
-const hasCustomRange = computed(() =>
-  props.timeRange === 'custom' && Boolean(props.customStartTime && props.customEndTime)
+const hasCustomRange = computed(
+  () => props.timeRange === 'custom' && Boolean(props.customStartTime && props.customEndTime),
 )
 
 const rangeLabel = computed(() => {
   if (hasCustomRange.value) {
     return t('admin.ops.requestDetails.rangeCustom', {
       start: formatDateTime(props.customStartTime!),
-      end: formatDateTime(props.customEndTime!)
+      end: formatDateTime(props.customEndTime!),
     })
   }
   const minutes = parseTimeRangeMinutes(props.timeRange)
-  if (minutes >= 60) return t('admin.ops.requestDetails.rangeHours', { n: Math.round(minutes / 60) })
+  if (minutes >= 60)
+    return t('admin.ops.requestDetails.rangeHours', { n: Math.round(minutes / 60) })
   return t('admin.ops.requestDetails.rangeMinutes', { n: minutes })
 })
 
@@ -81,7 +82,7 @@ function buildTimeParams(): Pick<OpsRequestDetailsParams, 'start_time' | 'end_ti
   const startTime = new Date(endTime.getTime() - minutes * 60 * 1000)
   return {
     start_time: startTime.toISOString(),
-    end_time: endTime.toISOString()
+    end_time: endTime.toISOString(),
   }
 }
 
@@ -95,7 +96,7 @@ const fetchData = async () => {
       page: page.value,
       page_size: pageSize.value,
       kind: props.preset.kind ?? 'all',
-      sort: props.preset.sort ?? 'created_at_desc'
+      sort: props.preset.sort ?? 'created_at_desc',
     }
     if (props.preset.sla_only) params.sla_only = '1'
 
@@ -103,8 +104,10 @@ const fetchData = async () => {
     if (platform) params.platform = platform
     if (typeof props.groupId === 'number' && props.groupId > 0) params.group_id = props.groupId
 
-    if (typeof props.preset.min_duration_ms === 'number') params.min_duration_ms = props.preset.min_duration_ms
-    if (typeof props.preset.max_duration_ms === 'number') params.max_duration_ms = props.preset.max_duration_ms
+    if (typeof props.preset.min_duration_ms === 'number')
+      params.min_duration_ms = props.preset.min_duration_ms
+    if (typeof props.preset.max_duration_ms === 'number')
+      params.max_duration_ms = props.preset.max_duration_ms
 
     const res = await opsAPI.listRequestDetails(params)
     items.value = res.items || []
@@ -129,7 +132,7 @@ watch(
       pageSize.value = 10
       fetchData()
     }
-  }
+  },
 )
 
 watch(
@@ -143,13 +146,13 @@ watch(
     props.preset.sla_only,
     props.preset.sort,
     props.preset.min_duration_ms,
-    props.preset.max_duration_ms
+    props.preset.max_duration_ms,
   ],
   () => {
     if (!props.modelValue) return
     page.value = 1
     fetchData()
-  }
+  },
 )
 
 function searchRequests() {
@@ -180,20 +183,25 @@ const kindBadgeClass = (kind: string) => {
 </script>
 
 <template>
-  <BaseDialog :show="modelValue" :title="props.preset.title || t('admin.ops.requestDetails.title')" width="full" @close="close">
+  <BaseDialog
+    :show="modelValue"
+    :title="props.preset.title || t('admin.ops.requestDetails.title')"
+    width="full"
+    @close="close"
+  >
     <template #default>
       <div class="flex h-full min-h-0 flex-col">
         <div class="mb-4 flex flex-shrink-0 flex-wrap items-center justify-between gap-2">
           <div class="min-w-0 text-xs text-gray-500 dark:text-gray-400">
-            {{ requestId ? t('requests.allTimeRange') : t('admin.ops.requestDetails.rangeLabel', { range: rangeLabel }) }}
+            {{
+              requestId
+                ? t('requests.allTimeRange')
+                : t('admin.ops.requestDetails.rangeLabel', { range: rangeLabel })
+            }}
           </div>
           <div class="flex min-w-0 items-center gap-2">
             <RequestIdSearch v-model="requestId" class="w-full sm:w-64" @search="searchRequests" />
-            <button
-              type="button"
-              class="btn btn-secondary btn-sm h-9 shrink-0"
-              @click="fetchData"
-            >
+            <button type="button" class="btn btn-secondary btn-sm h-9 shrink-0" @click="fetchData">
               {{ t('common.refresh') }}
             </button>
           </div>
@@ -201,26 +209,53 @@ const kindBadgeClass = (kind: string) => {
 
         <!-- Table -->
         <div class="flex min-h-0 flex-1 flex-col">
-          <div v-if="!loading && items.length === 0" class="rounded-surface border border-dashed border-gray-200 p-10 text-center dark:border-dark-700">
-            <div class="text-sm font-medium text-gray-600 dark:text-gray-300">{{ t('admin.ops.requestDetails.empty') }}</div>
-            <div class="mt-1 text-xs text-gray-400">{{ t('admin.ops.requestDetails.emptyHint') }}</div>
+          <div
+            v-if="!loading && items.length === 0"
+            class="rounded-surface border border-dashed border-gray-200 p-10 text-center dark:border-dark-700"
+          >
+            <div class="text-sm font-medium text-gray-600 dark:text-gray-300">{{
+              t('admin.ops.requestDetails.empty')
+            }}</div>
+            <div class="mt-1 text-xs text-gray-400">{{
+              t('admin.ops.requestDetails.emptyHint')
+            }}</div>
           </div>
 
-          <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-surface border border-gray-200 dark:border-dark-700">
+          <div
+            v-else
+            class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-surface border border-gray-200 dark:border-dark-700"
+          >
             <div class="min-h-0 flex-1 overflow-auto">
               <div v-if="!isDesktopViewport" class="divide-y divide-gray-100 dark:divide-dark-800">
                 <ContentSkeleton v-if="loading" :rows="5" class="p-4" />
                 <div v-else v-for="(row, idx) in items" :key="idx" class="space-y-2 p-4">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="rounded-full px-2 py-1 text-xs font-bold" :class="kindBadgeClass(row.kind)">
-                      {{ row.kind === 'error' ? t('admin.ops.requestDetails.kind.error') : t('admin.ops.requestDetails.kind.success') }}
+                    <span
+                      class="rounded-full px-2 py-1 text-xs font-bold"
+                      :class="kindBadgeClass(row.kind)"
+                    >
+                      {{
+                        row.kind === 'error'
+                          ? t('admin.ops.requestDetails.kind.error')
+                          : t('admin.ops.requestDetails.kind.success')
+                      }}
                     </span>
-                    <span class="text-xs font-medium text-gray-700 dark:text-gray-200">{{ (row.platform || 'unknown').toUpperCase() }}</span>
-                    <span class="ml-auto text-xs text-gray-500 dark:text-gray-400">{{ formatDateTime(row.created_at) }}</span>
+                    <span class="text-xs font-medium text-gray-700 dark:text-gray-200">{{
+                      (row.platform || 'unknown').toUpperCase()
+                    }}</span>
+                    <span class="ml-auto text-xs text-gray-500 dark:text-gray-400">{{
+                      formatDateTime(row.created_at)
+                    }}</span>
                   </div>
-                  <div class="break-all text-xs text-gray-600 dark:text-gray-300">{{ row.model || '-' }}</div>
-                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
-                    <span>{{ typeof row.duration_ms === 'number' ? `${row.duration_ms} ms` : '-' }}</span>
+                  <div class="break-all text-xs text-gray-600 dark:text-gray-300">{{
+                    row.model || '-'
+                  }}</div>
+                  <div
+                    class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-300"
+                  >
+                    <span>{{
+                      typeof row.duration_ms === 'number' ? `${row.duration_ms} ms` : '-'
+                    }}</span>
                     <span>{{ row.status_code ?? '-' }}</span>
                   </div>
                   <RequestIdLink v-if="row.request_id" :value="row.request_id" />
@@ -233,75 +268,120 @@ const kindBadgeClass = (kind: string) => {
                   </button>
                 </div>
               </div>
-              <table v-else :aria-busy="loading" class="min-w-full divide-y divide-gray-200 dark:divide-dark-700">
+              <table
+                v-else
+                :aria-busy="loading"
+                class="min-w-full divide-y divide-gray-200 dark:divide-dark-700"
+              >
                 <thead class="sticky top-0 z-10 bg-gray-50 dark:bg-dark-950">
-                <tr>
-                  <th class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
-                    {{ t('admin.ops.requestDetails.table.time') }}
-                  </th>
-                  <th class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
-                    {{ t('admin.ops.requestDetails.table.kind') }}
-                  </th>
-                  <th class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
-                    {{ t('admin.ops.requestDetails.table.platform') }}
-                  </th>
-                  <th class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
-                    {{ t('admin.ops.requestDetails.table.model') }}
-                  </th>
-                  <th class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
-                    {{ t('admin.ops.requestDetails.table.duration') }}
-                  </th>
-                  <th class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
-                    {{ t('admin.ops.requestDetails.table.status') }}
-                  </th>
-                  <th class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
-                    {{ t('admin.ops.requestDetails.table.requestId') }}
-                  </th>
-                  <th class="px-4 py-3 text-right text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400">
-                    {{ t('admin.ops.requestDetails.table.actions') }}
-                  </th>
-                </tr>
-              </thead>
-              <TableSkeletonBody v-if="loading" :columns="8" />
-              <tbody v-else class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900">
-                <tr v-for="(row, idx) in items" :key="idx" class="hover:bg-gray-50 dark:hover:bg-dark-700/50">
-                  <td class="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-300">
-                    {{ formatDateTime(row.created_at) }}
-                  </td>
-                  <td class="whitespace-nowrap px-4 py-3">
-                    <span class="rounded-full px-2 py-1 text-xs font-bold" :class="kindBadgeClass(row.kind)">
-                      {{ row.kind === 'error' ? t('admin.ops.requestDetails.kind.error') : t('admin.ops.requestDetails.kind.success') }}
-                    </span>
-                  </td>
-                  <td class="whitespace-nowrap px-4 py-3 text-xs font-medium text-gray-700 dark:text-gray-200">
-                    {{ (row.platform || 'unknown').toUpperCase() }}
-                  </td>
-                  <td class="max-w-[240px] truncate px-4 py-3 text-xs text-gray-600 dark:text-gray-300" :title="row.model || ''">
-                    {{ row.model || '-' }}
-                  </td>
-                  <td class="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-300">
-                    {{ typeof row.duration_ms === 'number' ? `${row.duration_ms} ms` : '-' }}
-                  </td>
-                  <td class="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-300">
-                    {{ row.status_code ?? '-' }}
-                  </td>
-                  <td class="px-4 py-3">
-                    <RequestIdLink v-if="row.request_id" :value="row.request_id" />
-                    <span v-else class="text-xs text-gray-400">-</span>
-                  </td>
-                  <td class="whitespace-nowrap px-4 py-3 text-right">
-                    <button
-                      v-if="row.kind === 'error' && row.error_id"
-                      class="rounded-control bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30"
-                      @click="openErrorDetail(row.error_id)"
+                  <tr>
+                    <th
+                      class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
                     >
-                      {{ t('admin.ops.requestDetails.viewError') }}
-                    </button>
-                    <span v-else class="text-xs text-gray-400">-</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                      {{ t('admin.ops.requestDetails.table.time') }}
+                    </th>
+                    <th
+                      class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
+                    >
+                      {{ t('admin.ops.requestDetails.table.kind') }}
+                    </th>
+                    <th
+                      class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
+                    >
+                      {{ t('admin.ops.requestDetails.table.platform') }}
+                    </th>
+                    <th
+                      class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
+                    >
+                      {{ t('admin.ops.requestDetails.table.model') }}
+                    </th>
+                    <th
+                      class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
+                    >
+                      {{ t('admin.ops.requestDetails.table.duration') }}
+                    </th>
+                    <th
+                      class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
+                    >
+                      {{ t('admin.ops.requestDetails.table.status') }}
+                    </th>
+                    <th
+                      class="px-4 py-3 text-left text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
+                    >
+                      {{ t('admin.ops.requestDetails.table.requestId') }}
+                    </th>
+                    <th
+                      class="px-4 py-3 text-right text-xs font-bold tracking-wider text-gray-500 dark:text-gray-400"
+                    >
+                      {{ t('admin.ops.requestDetails.table.actions') }}
+                    </th>
+                  </tr>
+                </thead>
+                <TableSkeletonBody v-if="loading" :columns="8" />
+                <tbody
+                  v-else
+                  class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900"
+                >
+                  <tr
+                    v-for="(row, idx) in items"
+                    :key="idx"
+                    class="hover:bg-gray-50 dark:hover:bg-dark-700/50"
+                  >
+                    <td
+                      class="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-300"
+                    >
+                      {{ formatDateTime(row.created_at) }}
+                    </td>
+                    <td class="whitespace-nowrap px-4 py-3">
+                      <span
+                        class="rounded-full px-2 py-1 text-xs font-bold"
+                        :class="kindBadgeClass(row.kind)"
+                      >
+                        {{
+                          row.kind === 'error'
+                            ? t('admin.ops.requestDetails.kind.error')
+                            : t('admin.ops.requestDetails.kind.success')
+                        }}
+                      </span>
+                    </td>
+                    <td
+                      class="whitespace-nowrap px-4 py-3 text-xs font-medium text-gray-700 dark:text-gray-200"
+                    >
+                      {{ (row.platform || 'unknown').toUpperCase() }}
+                    </td>
+                    <td
+                      class="max-w-[240px] truncate px-4 py-3 text-xs text-gray-600 dark:text-gray-300"
+                      :title="row.model || ''"
+                    >
+                      {{ row.model || '-' }}
+                    </td>
+                    <td
+                      class="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-300"
+                    >
+                      {{ typeof row.duration_ms === 'number' ? `${row.duration_ms} ms` : '-' }}
+                    </td>
+                    <td
+                      class="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-300"
+                    >
+                      {{ row.status_code ?? '-' }}
+                    </td>
+                    <td class="px-4 py-3">
+                      <RequestIdLink v-if="row.request_id" :value="row.request_id" />
+                      <span v-else class="text-xs text-gray-400">-</span>
+                    </td>
+                    <td class="whitespace-nowrap px-4 py-3 text-right">
+                      <button
+                        v-if="row.kind === 'error' && row.error_id"
+                        class="rounded-control bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30"
+                        @click="openErrorDetail(row.error_id)"
+                      >
+                        {{ t('admin.ops.requestDetails.viewError') }}
+                      </button>
+                      <span v-else class="text-xs text-gray-400">-</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
             <Pagination

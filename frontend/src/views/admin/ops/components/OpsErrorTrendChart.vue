@@ -11,7 +11,7 @@ import {
   LinearScale,
   PointElement,
   Title,
-  Tooltip
+  Tooltip,
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 import type { OpsErrorTrendPoint } from '@/api/admin/ops'
@@ -20,9 +20,22 @@ import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { externalTooltipHandler, hideExternalTooltip } from '@/utils/chartExternalTooltip'
-import { useChartTheme, CHART_TICK_FONT_SIZE, CHART_LEGEND_FONT_SIZE } from '@/composables/useChartTheme'
+import {
+  useChartTheme,
+  CHART_TICK_FONT_SIZE,
+  CHART_LEGEND_FONT_SIZE,
+} from '@/composables/useChartTheme'
 
-ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
+ChartJS.register(
+  Title,
+  Tooltip,
+  Legend,
+  LineElement,
+  LinearScale,
+  PointElement,
+  CategoryScale,
+  Filler,
+)
 
 onBeforeUnmount(hideExternalTooltip)
 
@@ -47,19 +60,33 @@ const colors = computed(() => ({
   purpleAlpha: '#8b5cf620',
   gray: '#A1A1AA',
   grid: themeColors.value.grid,
-  text: themeColors.value.muted
+  text: themeColors.value.muted,
 }))
 
-const totalRequestErrors = computed(() => sumNumbers(props.points.map((p) => p.error_count_sla ?? 0)))
+const totalRequestErrors = computed(() =>
+  sumNumbers(props.points.map((p) => p.error_count_sla ?? 0)),
+)
 
 const totalUpstreamErrors = computed(() =>
   sumNumbers(
-    props.points.map((p) => (p.upstream_error_count_excl_429_529 ?? 0) + (p.upstream_429_count ?? 0) + (p.upstream_529_count ?? 0))
-  )
+    props.points.map(
+      (p) =>
+        (p.upstream_error_count_excl_429_529 ?? 0) +
+        (p.upstream_429_count ?? 0) +
+        (p.upstream_529_count ?? 0),
+    ),
+  ),
 )
 
 const totalDisplayed = computed(() =>
-  sumNumbers(props.points.map((p) => (p.error_count_sla ?? 0) + (p.upstream_error_count_excl_429_529 ?? 0) + (p.business_limited_count ?? 0)))
+  sumNumbers(
+    props.points.map(
+      (p) =>
+        (p.error_count_sla ?? 0) +
+        (p.upstream_error_count_excl_429_529 ?? 0) +
+        (p.business_limited_count ?? 0),
+    ),
+  ),
 )
 
 const hasRequestErrors = computed(() => totalRequestErrors.value > 0)
@@ -78,7 +105,7 @@ const chartData = computed(() => {
         fill: true,
         tension: 0.35,
         pointRadius: 0,
-        pointHitRadius: 10
+        pointHitRadius: 10,
       },
       {
         label: t('admin.ops.upstreamExcl429529'),
@@ -88,7 +115,7 @@ const chartData = computed(() => {
         fill: true,
         tension: 0.35,
         pointRadius: 0,
-        pointHitRadius: 10
+        pointHitRadius: 10,
       },
       {
         label: t('admin.ops.businessLimited'),
@@ -99,9 +126,9 @@ const chartData = computed(() => {
         fill: false,
         tension: 0.35,
         pointRadius: 0,
-        pointHitRadius: 10
-      }
-    ]
+        pointHitRadius: 10,
+      },
+    ],
   }
 })
 
@@ -121,12 +148,17 @@ const options = computed(() => {
       legend: {
         position: 'top' as const,
         align: 'end' as const,
-        labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: CHART_LEGEND_FONT_SIZE } }
+        labels: {
+          color: c.text,
+          usePointStyle: true,
+          boxWidth: 6,
+          font: { size: CHART_LEGEND_FONT_SIZE },
+        },
       },
       tooltip: {
         enabled: false,
-        external: externalTooltipHandler
-      }
+        external: externalTooltipHandler,
+      },
     },
     scales: {
       x: {
@@ -137,23 +169,25 @@ const options = computed(() => {
           font: { size: CHART_TICK_FONT_SIZE },
           maxTicksLimit: 8,
           autoSkip: true,
-          autoSkipPadding: 10
-        }
+          autoSkipPadding: 10,
+        },
       },
       y: {
         type: 'linear' as const,
         display: true,
         position: 'left' as const,
         grid: { color: c.grid, borderDash: [4, 4] },
-        ticks: { color: c.text, font: { size: CHART_TICK_FONT_SIZE }, precision: 0 }
-      }
-    }
+        ticks: { color: c.text, font: { size: CHART_TICK_FONT_SIZE }, precision: 0 },
+      },
+    },
   }
 })
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700">
+  <div
+    class="flex h-full flex-col rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700"
+  >
     <div class="mb-4 flex shrink-0 items-center justify-between">
       <h3 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
         <Icon name="trendingDown" size="sm" class="h-4 w-4 text-rose-500" />
@@ -183,8 +217,14 @@ const options = computed(() => {
     <div class="min-h-0 flex-1">
       <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
       <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />
+        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{
+          t('common.loading')
+        }}</div>
+        <EmptyState
+          v-else
+          :title="t('common.noData')"
+          :description="t('admin.ops.charts.emptyError')"
+        />
       </div>
     </div>
   </div>

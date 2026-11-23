@@ -5,12 +5,12 @@ import type { IconDefinition, IconVariants as Variants } from '../types'
 const PATH_VARIANTS: Variants = {
   normal: {
     opacity: 1,
-    pathLength: 1
+    pathLength: 1,
   },
   animate: {
     opacity: [0, 1],
-    pathLength: [0, 1]
-  }
+    pathLength: [0, 1],
+  },
 }
 
 const icon: IconDefinition = {
@@ -25,9 +25,9 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M18 6 6 18',
           variants: PATH_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -36,11 +36,11 @@ const icon: IconDefinition = {
           d: 'm6 6 12 12',
           transition: { delay: 0.2 },
           variants: PATH_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

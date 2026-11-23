@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
-    showError: vi.fn()
-  })
+    showError: vi.fn(),
+  }),
 }))
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => key
-  })
+    t: (key: string) => key,
+  }),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -17,9 +17,9 @@ vi.mock('@/api/admin', () => ({
     antigravity: {
       generateAuthUrl: vi.fn(),
       exchangeCode: vi.fn(),
-      refreshAntigravityToken: vi.fn()
-    }
-  }
+      refreshAntigravityToken: vi.fn(),
+    },
+  },
 }))
 
 import { useAntigravityOAuth } from '@/composables/useAntigravityOAuth'
@@ -31,9 +31,9 @@ describe('useAntigravityOAuth.buildCredentials', () => {
     const credentials = oauth.buildCredentials(
       {
         access_token: 'access-token',
-        expires_at: 1_900_000_000
+        expires_at: 1_900_000_000,
       },
-      'submitted-refresh-token'
+      'submitted-refresh-token',
     )
 
     expect(credentials.refresh_token).toBe('submitted-refresh-token')
@@ -46,9 +46,9 @@ describe('useAntigravityOAuth.buildCredentials', () => {
       {
         access_token: 'access-token',
         refresh_token: '   ',
-        expires_at: 1_900_000_000
+        expires_at: 1_900_000_000,
       },
-      'submitted-refresh-token'
+      'submitted-refresh-token',
     )
 
     expect(credentials.refresh_token).toBe('submitted-refresh-token')
@@ -61,9 +61,9 @@ describe('useAntigravityOAuth.buildCredentials', () => {
       {
         access_token: 'access-token',
         refresh_token: 'rotated-refresh-token',
-        expires_at: 1_900_000_000
+        expires_at: 1_900_000_000,
       },
-      'submitted-refresh-token'
+      'submitted-refresh-token',
     )
 
     expect(credentials.refresh_token).toBe('rotated-refresh-token')

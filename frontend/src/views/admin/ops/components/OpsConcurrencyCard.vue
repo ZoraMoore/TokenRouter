@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { opsAPI, type OpsProviderAvailabilityStatsResponse, type OpsConcurrencyStatsResponse, type OpsUserConcurrencyStatsResponse } from '@/api/admin/ops'
+import {
+  opsAPI,
+  type OpsProviderAvailabilityStatsResponse,
+  type OpsConcurrencyStatsResponse,
+  type OpsUserConcurrencyStatsResponse,
+} from '@/api/admin/ops'
 import Icon from '@/components/icons/Icon.vue'
 import { vSegmented } from '@/directives/segmented'
 
@@ -13,7 +18,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   platformFilter: '',
-  groupIdFilter: null
+  groupIdFilter: null,
 })
 
 const { t } = useI18n()
@@ -32,14 +37,22 @@ const displayDimension = ref<ConcurrencyDimension>(
     ? 'provider'
     : props.platformFilter
       ? 'group'
-      : 'platform'
+      : 'platform',
 )
 
 const dimensionOptions = computed(() => [
-  { value: 'platform' as const, icon: 'globe' as const, label: t('admin.ops.concurrency.byPlatform') },
+  {
+    value: 'platform' as const,
+    icon: 'globe' as const,
+    label: t('admin.ops.concurrency.byPlatform'),
+  },
   { value: 'group' as const, icon: 'users' as const, label: t('admin.ops.concurrency.byGroup') },
-  { value: 'provider' as const, icon: 'server' as const, label: t('admin.ops.concurrency.byProvider') },
-  { value: 'user' as const, icon: 'user' as const, label: t('admin.ops.concurrency.byUser') }
+  {
+    value: 'provider' as const,
+    icon: 'server' as const,
+    label: t('admin.ops.concurrency.byProvider'),
+  },
+  { value: 'user' as const, icon: 'user' as const, label: t('admin.ops.concurrency.byUser') },
 ])
 
 const realtimeEnabled = computed(() => {
@@ -112,30 +125,34 @@ const platformRows = computed((): SummaryRow[] => {
 
   const platforms = new Set([...Object.keys(concStats), ...Object.keys(availStats)])
 
-  return Array.from(platforms).map(platform => {
-    const conc = concStats[platform] || {}
-    const avail = availStats[platform] || {}
+  return Array.from(platforms)
+    .map((platform) => {
+      const conc = concStats[platform] || {}
+      const avail = availStats[platform] || {}
 
-    const totalProviders = safeNumber(avail.total_providers)
-    const availableProviders = safeNumber(avail.available_count)
-    const totalConcurrency = safeNumber(conc.max_capacity)
-    const usedConcurrency = safeNumber(conc.current_in_use)
+      const totalProviders = safeNumber(avail.total_providers)
+      const availableProviders = safeNumber(avail.available_count)
+      const totalConcurrency = safeNumber(conc.max_capacity)
+      const usedConcurrency = safeNumber(conc.current_in_use)
 
-    return {
-      key: platform,
-      name: platform.toUpperCase(),
-      total_providers: totalProviders,
-      available_providers: availableProviders,
-      rate_limited_providers: safeNumber(avail.rate_limit_count),
+      return {
+        key: platform,
+        name: platform.toUpperCase(),
+        total_providers: totalProviders,
+        available_providers: availableProviders,
+        rate_limited_providers: safeNumber(avail.rate_limit_count),
 
-      error_providers: safeNumber(avail.error_count),
-      total_concurrency: totalConcurrency,
-      used_concurrency: usedConcurrency,
-      waiting_in_queue: safeNumber(conc.waiting_in_queue),
-      availability_percentage: totalProviders > 0 ? Math.round((availableProviders / totalProviders) * 100) : 0,
-      concurrency_percentage: totalConcurrency > 0 ? Math.round((usedConcurrency / totalConcurrency) * 100) : 0
-    }
-  }).sort((a, b) => b.concurrency_percentage - a.concurrency_percentage)
+        error_providers: safeNumber(avail.error_count),
+        total_concurrency: totalConcurrency,
+        used_concurrency: usedConcurrency,
+        waiting_in_queue: safeNumber(conc.waiting_in_queue),
+        availability_percentage:
+          totalProviders > 0 ? Math.round((availableProviders / totalProviders) * 100) : 0,
+        concurrency_percentage:
+          totalConcurrency > 0 ? Math.round((usedConcurrency / totalConcurrency) * 100) : 0,
+      }
+    })
+    .sort((a, b) => b.concurrency_percentage - a.concurrency_percentage)
 })
 
 // 分组维度汇总
@@ -146,15 +163,18 @@ const groupRows = computed((): SummaryRow[] => {
   const groupIds = new Set([...Object.keys(concStats), ...Object.keys(availStats)])
 
   const rows = Array.from(groupIds)
-    .map(gid => {
+    .map((gid) => {
       const conc = concStats[gid] || {}
       const avail = availStats[gid] || {}
 
       // 后端会按分组过滤；这里额外约束，兼容尚未升级的服务端响应。
-      if (typeof props.groupIdFilter === 'number' && props.groupIdFilter > 0 && Number(gid) !== props.groupIdFilter) {
+      if (
+        typeof props.groupIdFilter === 'number' &&
+        props.groupIdFilter > 0 &&
+        Number(gid) !== props.groupIdFilter
+      ) {
         return null
       }
-
 
       const totalProviders = safeNumber(avail.total_providers)
       const availableProviders = safeNumber(avail.available_count)
@@ -173,8 +193,10 @@ const groupRows = computed((): SummaryRow[] => {
         total_concurrency: totalConcurrency,
         used_concurrency: usedConcurrency,
         waiting_in_queue: safeNumber(conc.waiting_in_queue),
-        availability_percentage: totalProviders > 0 ? Math.round((availableProviders / totalProviders) * 100) : 0,
-        concurrency_percentage: totalConcurrency > 0 ? Math.round((usedConcurrency / totalConcurrency) * 100) : 0
+        availability_percentage:
+          totalProviders > 0 ? Math.round((availableProviders / totalProviders) * 100) : 0,
+        concurrency_percentage:
+          totalConcurrency > 0 ? Math.round((usedConcurrency / totalConcurrency) * 100) : 0,
       }
     })
     .filter((row): row is NonNullable<typeof row> => row !== null)
@@ -190,7 +212,7 @@ const providerRows = computed((): ProviderRow[] => {
   const providerIds = new Set([...Object.keys(concStats), ...Object.keys(availStats)])
 
   const rows = Array.from(providerIds)
-    .map(aid => {
+    .map((aid) => {
       const conc = concStats[aid] || {}
       const avail = availStats[aid] || {}
 
@@ -216,7 +238,7 @@ const providerRows = computed((): ProviderRow[] => {
         is_overloaded: avail.is_overloaded || false,
         overload_remaining_sec: avail.overload_remaining_sec,
         has_error: avail.has_error || false,
-        error_message: avail.error_message || ''
+        error_message: avail.error_message || '',
       }
     })
     .filter((row): row is NonNullable<typeof row> => row !== null)
@@ -235,7 +257,7 @@ const userRows = computed((): UserRow[] => {
   const userStats = userConcurrency.value?.user || {}
 
   return Object.keys(userStats)
-    .map(uid => {
+    .map((uid) => {
       const u = userStats[uid] || {}
       return {
         key: uid,
@@ -245,7 +267,7 @@ const userRows = computed((): UserRow[] => {
         current_in_use: safeNumber(u.current_in_use),
         max_capacity: safeNumber(u.max_capacity),
         waiting_in_queue: safeNumber(u.waiting_in_queue),
-        load_percentage: safeNumber(u.load_percentage)
+        load_percentage: safeNumber(u.load_percentage),
       }
     })
     .sort((a, b) => b.current_in_use - a.current_in_use || b.load_percentage - a.load_percentage)
@@ -278,7 +300,7 @@ async function loadData() {
       // 常规模式加载提供商/平台/分组数据
       const [concData, availData] = await Promise.all([
         opsAPI.getConcurrencyStats(props.platformFilter, props.groupIdFilter),
-        opsAPI.getProviderAvailabilityStats(props.platformFilter, props.groupIdFilter)
+        opsAPI.getProviderAvailabilityStats(props.platformFilter, props.groupIdFilter),
       ])
       concurrency.value = concData
       availability.value = availData
@@ -297,7 +319,7 @@ watch(
   () => {
     if (!realtimeEnabled.value) return
     loadData()
-  }
+  },
 )
 
 // 切换维度时加载对应的数据源。
@@ -305,7 +327,7 @@ watch(
   () => displayDimension.value,
   () => {
     loadData()
-  }
+  },
 )
 
 // 平台或分组变化后，常规维度需要重新获取匹配的数据。
@@ -315,7 +337,7 @@ watch(
     if (displayDimension.value !== 'user') {
       loadData()
     }
-  }
+  },
 )
 
 function getLoadBarClass(loadPct: number): string {
@@ -345,7 +367,6 @@ function formatDuration(seconds: number): string {
   return `${hours}h`
 }
 
-
 watch(
   () => realtimeEnabled.value,
   async (enabled) => {
@@ -353,16 +374,20 @@ watch(
       await loadData()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700">
+  <div
+    class="flex h-full flex-col rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700"
+  >
     <!-- 头部 -->
     <div class="mb-3 flex shrink-0 flex-col gap-2">
       <div class="flex items-center justify-between gap-3">
-        <h3 class="flex items-center gap-2 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+        <h3
+          class="flex items-center gap-2 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white"
+        >
           <Icon name="bolt" size="sm" class="h-4 w-4 text-blue-500" />
           {{ t('admin.ops.concurrency.title') }}
         </h3>
@@ -408,7 +433,10 @@ watch(
     </div>
 
     <!-- 错误提示 -->
-    <div v-if="errorMessage" class="mb-3 shrink-0 rounded-surface bg-red-50 p-2.5 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400">
+    <div
+      v-if="errorMessage"
+      class="mb-3 shrink-0 rounded-surface bg-red-50 p-2.5 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400"
+    >
       {{ errorMessage }}
     </div>
 
@@ -421,9 +449,14 @@ watch(
     </div>
 
     <!-- 数据展示区域 -->
-    <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-surface border border-gray-200 dark:border-dark-700">
+    <div
+      v-else
+      class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-surface border border-gray-200 dark:border-dark-700"
+    >
       <!-- 维度标题栏 -->
-      <div class="flex shrink-0 items-center justify-between border-b border-gray-200 bg-gray-50 px-3 py-2 dark:border-dark-700 dark:bg-dark-950">
+      <div
+        class="flex shrink-0 items-center justify-between border-b border-gray-200 bg-gray-50 px-3 py-2 dark:border-dark-700 dark:bg-dark-950"
+      >
         <span class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
           {{ displayTitle }}
         </span>
@@ -433,37 +466,64 @@ watch(
       </div>
 
       <!-- 空状态 -->
-      <div v-if="displayRows.length === 0" class="flex flex-1 items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+      <div
+        v-if="displayRows.length === 0"
+        class="flex flex-1 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
+      >
         {{ t('admin.ops.concurrency.empty') }}
       </div>
 
       <!-- 用户视图 -->
-      <div v-else-if="displayDimension === 'user'" class="custom-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-        <div v-for="row in (displayRows as UserRow[])" :key="row.key" class="rounded-control bg-gray-50 p-2.5 dark:bg-dark-950">
+      <div
+        v-else-if="displayDimension === 'user'"
+        class="custom-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto p-3"
+      >
+        <div
+          v-for="row in displayRows as UserRow[]"
+          :key="row.key"
+          class="rounded-control bg-gray-50 p-2.5 dark:bg-dark-950"
+        >
           <!-- 用户信息和并发 -->
           <div class="mb-1.5 flex items-center justify-between gap-2">
             <div class="flex min-w-0 flex-1 items-center gap-1.5">
-              <span class="truncate text-xs font-bold text-gray-900 dark:text-white" :title="row.username || row.user_email">
+              <span
+                class="truncate text-xs font-bold text-gray-900 dark:text-white"
+                :title="row.username || row.user_email"
+              >
                 {{ row.username || row.user_email }}
               </span>
-              <span v-if="row.username" class="shrink-0 truncate text-xs text-gray-400 dark:text-gray-500" :title="row.user_email">
+              <span
+                v-if="row.username"
+                class="shrink-0 truncate text-xs text-gray-400 dark:text-gray-500"
+                :title="row.user_email"
+              >
                 {{ row.user_email }}
               </span>
             </div>
             <div class="flex shrink-0 items-center gap-2 text-xs">
-              <span class="font-mono font-bold text-gray-900 dark:text-white"> {{ row.current_in_use }}/{{ row.max_capacity }} </span>
-              <span :class="['font-bold', getLoadTextClass(row.load_percentage)]"> {{ Math.round(row.load_percentage) }}% </span>
+              <span class="font-mono font-bold text-gray-900 dark:text-white">
+                {{ row.current_in_use }}/{{ row.max_capacity }}
+              </span>
+              <span :class="['font-bold', getLoadTextClass(row.load_percentage)]">
+                {{ Math.round(row.load_percentage) }}%
+              </span>
             </div>
           </div>
 
           <!-- 进度条 -->
           <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
-            <div class="h-full rounded-full transition-[width,background-color] duration-layout" :class="getLoadBarClass(row.load_percentage)" :style="getLoadBarStyle(row.load_percentage)"></div>
+            <div
+              class="h-full rounded-full transition-[width,background-color] duration-layout"
+              :class="getLoadBarClass(row.load_percentage)"
+              :style="getLoadBarStyle(row.load_percentage)"
+            ></div>
           </div>
 
           <!-- 等待队列 -->
           <div v-if="row.waiting_in_queue > 0" class="mt-1.5 flex justify-end">
-            <span class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">
+            <span
+              class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
+            >
               {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
             </span>
           </div>
@@ -471,19 +531,32 @@ watch(
       </div>
 
       <!-- 汇总视图（平台/分组） -->
-      <div v-else-if="displayDimension === 'platform' || displayDimension === 'group'" class="custom-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-        <div v-for="row in (displayRows as SummaryRow[])" :key="row.key" class="rounded-control bg-gray-50 p-3 dark:bg-dark-950">
+      <div
+        v-else-if="displayDimension === 'platform' || displayDimension === 'group'"
+        class="custom-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto p-3"
+      >
+        <div
+          v-for="row in displayRows as SummaryRow[]"
+          :key="row.key"
+          class="rounded-control bg-gray-50 p-3 dark:bg-dark-950"
+        >
           <!-- 标题行 -->
           <div class="mb-2 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <div class="truncate text-xs font-bold text-gray-900 dark:text-white" :title="row.name">
+              <div
+                class="truncate text-xs font-bold text-gray-900 dark:text-white"
+                :title="row.name"
+              >
                 {{ row.name }}
               </div>
-
             </div>
             <div class="flex shrink-0 items-center gap-2 text-xs">
-              <span class="font-mono font-bold text-gray-900 dark:text-white"> {{ row.used_concurrency }}/{{ row.total_concurrency }} </span>
-              <span :class="['font-bold', getLoadTextClass(row.concurrency_percentage)]"> {{ row.concurrency_percentage }}% </span>
+              <span class="font-mono font-bold text-gray-900 dark:text-white">
+                {{ row.used_concurrency }}/{{ row.total_concurrency }}
+              </span>
+              <span :class="['font-bold', getLoadTextClass(row.concurrency_percentage)]">
+                {{ row.concurrency_percentage }}%
+              </span>
             </div>
           </div>
 
@@ -502,10 +575,14 @@ watch(
             <div class="flex items-center gap-1">
               <Icon name="users" size="xs" class="h-3 w-3 text-gray-400" />
               <span class="text-gray-600 dark:text-gray-300">
-                <span class="font-bold text-green-600 dark:text-green-400">{{ row.available_providers }}</span
+                <span class="font-bold text-green-600 dark:text-green-400">{{
+                  row.available_providers
+                }}</span
                 >/{{ row.total_providers }}
               </span>
-              <span class="text-gray-400 dark:text-gray-500">{{ row.availability_percentage }}%</span>
+              <span class="text-gray-400 dark:text-gray-500"
+                >{{ row.availability_percentage }}%</span
+              >
             </div>
 
             <!-- 限流提供商 -->
@@ -537,11 +614,18 @@ watch(
 
       <!-- 提供商详细视图 -->
       <div v-else class="custom-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-        <div v-for="row in (displayRows as ProviderRow[])" :key="row.key" class="rounded-control bg-gray-50 p-2.5 dark:bg-dark-950">
+        <div
+          v-for="row in displayRows as ProviderRow[]"
+          :key="row.key"
+          class="rounded-control bg-gray-50 p-2.5 dark:bg-dark-950"
+        >
           <!-- 提供商名称和并发 -->
           <div class="mb-1.5 flex items-center justify-between gap-2">
             <div class="min-w-0 flex-1">
-              <div class="truncate text-xs font-bold text-gray-900 dark:text-white" :title="row.name">
+              <div
+                class="truncate text-xs font-bold text-gray-900 dark:text-white"
+                :title="row.name"
+              >
                 {{ row.name }}
               </div>
               <div class="mt-0.5 text-xs text-gray-400 dark:text-gray-500">
@@ -550,7 +634,9 @@ watch(
             </div>
             <div class="flex shrink-0 items-center gap-2">
               <!-- 并发使用 -->
-              <span class="font-mono text-xs font-bold text-gray-900 dark:text-white"> {{ row.current_in_use }}/{{ row.max_capacity }} </span>
+              <span class="font-mono text-xs font-bold text-gray-900 dark:text-white">
+                {{ row.current_in_use }}/{{ row.max_capacity }}
+              </span>
               <!-- 状态徽章 -->
               <span
                 v-if="row.is_available"
@@ -591,12 +677,18 @@ watch(
 
           <!-- 进度条 -->
           <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
-            <div class="h-full rounded-full transition-[width,background-color] duration-layout" :class="getLoadBarClass(row.load_percentage)" :style="getLoadBarStyle(row.load_percentage)"></div>
+            <div
+              class="h-full rounded-full transition-[width,background-color] duration-layout"
+              :class="getLoadBarClass(row.load_percentage)"
+              :style="getLoadBarStyle(row.load_percentage)"
+            ></div>
           </div>
 
           <!-- 等待队列 -->
           <div v-if="row.waiting_in_queue > 0" class="mt-1.5 flex justify-end">
-            <span class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">
+            <span
+              class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
+            >
               {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
             </span>
           </div>

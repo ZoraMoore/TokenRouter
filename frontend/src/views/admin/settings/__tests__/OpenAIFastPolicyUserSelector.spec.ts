@@ -71,9 +71,7 @@ describe('OpenAIFastPolicyUserSelector', () => {
   })
 
   it('searches after one character and adds the selected user ID', async () => {
-    mockSearchUsers.mockResolvedValue([
-      { id: 9, email: 'alice@example.com', deleted: false },
-    ])
+    mockSearchUsers.mockResolvedValue([{ id: 9, email: 'alice@example.com', deleted: false }])
 
     const wrapper = mount(OpenAIFastPolicyUserSelector, {
       props: { modelValue: [] },
@@ -87,9 +85,9 @@ describe('OpenAIFastPolicyUserSelector', () => {
     await flushPromises()
 
     expect(mockSearchUsers).toHaveBeenCalledWith('a')
-    const result = wrapper.findAll('button').find((button) =>
-      button.text().includes('alice@example.com'),
-    )
+    const result = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('alice@example.com'))
     expect(result).toBeDefined()
     await result!.trigger('click')
 

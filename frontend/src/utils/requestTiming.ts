@@ -14,23 +14,40 @@ import type { UsageLogTiming } from '@/types'
 
 // Admission fields are independent durations and never enter the event timeline.
 export const admissionTimingKeys = [
-  'request_body_read_ms', 'preprocess_ms', 'user_slot_wait_ms', 'provider_slot_wait_ms',
+  'request_body_read_ms',
+  'preprocess_ms',
+  'user_slot_wait_ms',
+  'provider_slot_wait_ms',
 ] as const
 
 // Event fields keep their ingress-relative meaning in historical and new records.
 export const eventTimingKeys = [
-  'provider_slot_acquired_ms', 'upstream_started_ms', 'upstream_get_conn_ms', 'upstream_got_conn_ms',
-  'upstream_wrote_request_ms', 'upstream_first_response_byte_ms', 'upstream_first_event_ms',
-  'upstream_first_output_ms', 'upstream_last_output_ms', 'upstream_completed_ms', 'upstream_finished_ms', 'first_visible_output_ms', 'first_downstream_flush_ms',
+  'provider_slot_acquired_ms',
+  'upstream_started_ms',
+  'upstream_get_conn_ms',
+  'upstream_got_conn_ms',
+  'upstream_wrote_request_ms',
+  'upstream_first_response_byte_ms',
+  'upstream_first_event_ms',
+  'upstream_first_output_ms',
+  'upstream_last_output_ms',
+  'upstream_completed_ms',
+  'upstream_finished_ms',
+  'first_visible_output_ms',
+  'first_downstream_flush_ms',
 ] as const
 
 // Stream-only events exist only when the client asked for a streaming response.
 const streamOnlyTimingKeys: ReadonlySet<TimingKey> = new Set([
-  'first_visible_output_ms', 'first_downstream_flush_ms',
+  'first_visible_output_ms',
+  'first_downstream_flush_ms',
 ])
 
 // TimingKey names one recognized displayable duration or event offset.
-export type TimingKey = typeof admissionTimingKeys[number] | typeof eventTimingKeys[number] | 'retry_provider_slot_wait_ms'
+export type TimingKey =
+  | (typeof admissionTimingKeys)[number]
+  | (typeof eventTimingKeys)[number]
+  | 'retry_provider_slot_wait_ms'
 
 // TimingRow pairs a metric with its observed milliseconds, or null when unrecorded.
 export interface TimingRow {
@@ -74,14 +91,29 @@ export function timingValue(timing: UsageLogTiming, key: TimingKey): number | nu
 export function timingBreakdown(timing: UsageLogTiming, stream?: boolean): TimingBreakdown {
   const streaming = timing.timing_stream == null ? stream : timing.timing_stream === 1
   const row = (key: TimingKey): TimingRow => ({ key, value: timingValue(timing, key) })
-  const durations = admissionTimingKeys.some((key) => timing[key] != null) ? admissionTimingKeys.map(row) : []
+  const durations = admissionTimingKeys.some((key) => timing[key] != null)
+    ? admissionTimingKeys.map(row)
+    : []
   const complete = durations.length > 0 && durations.every((item) => item.value != null)
-  const events = eventTimingKeys.filter((key) => (streaming !== false || !streamOnlyTimingKeys.has(key)) && (timing.upstream_stream !== false || !['upstream_first_event_ms', 'upstream_first_output_ms', 'upstream_last_output_ms', 'upstream_completed_ms'].includes(key))).map(row)
+  const events = eventTimingKeys
+    .filter(
+      (key) =>
+        (streaming !== false || !streamOnlyTimingKeys.has(key)) &&
+        (timing.upstream_stream !== false ||
+          ![
+            'upstream_first_event_ms',
+            'upstream_first_output_ms',
+            'upstream_last_output_ms',
+            'upstream_completed_ms',
+          ].includes(key)),
+    )
+    .map(row)
   return {
     durations,
     admissionTotal: complete ? durations.reduce((sum, item) => sum + (item.value ?? 0), 0) : null,
     // Retry waits are rare; a zero would add a row to every request without telling anything.
-    retryWait: (timing.retry_provider_slot_wait_ms ?? 0) > 0 ? row('retry_provider_slot_wait_ms') : null,
+    retryWait:
+      (timing.retry_provider_slot_wait_ms ?? 0) > 0 ? row('retry_provider_slot_wait_ms') : null,
     events,
     admitted: timing.timing_admitted == null ? null : timing.timing_admitted === 1,
   }
@@ -104,5 +136,7 @@ export function formatTimingMs(ms: number | null | undefined): string {
 export function formatRequestTimingForExport(timing?: UsageLogTiming | null): string {
   if (!timing) return ''
   const fields = Object.entries(timing).filter(([, value]) => value != null)
-  return fields.map(([key, value]) => `${key}=${value}${key.endsWith('_ms') ? 'ms' : ''}`).join('; ')
+  return fields
+    .map(([key, value]) => `${key}=${value}${key.endsWith('_ms') ? 'ms' : ''}`)
+    .join('; ')
 }

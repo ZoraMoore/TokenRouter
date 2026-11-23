@@ -9,8 +9,8 @@ const RECT_VARIANTS: Variants = {
       duration: 0.2,
       type: 'spring',
       stiffness: 200,
-      damping: 25
-    }
+      damping: 25,
+    },
   },
   animate: {
     translateY: -1.5,
@@ -18,19 +18,19 @@ const RECT_VARIANTS: Variants = {
       duration: 0.2,
       type: 'spring',
       stiffness: 200,
-      damping: 25
-    }
-  }
+      damping: 25,
+    },
+  },
 }
 
 const PATH_VARIANTS: Variants = {
   normal: { d: 'M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8' },
-  animate: { d: 'M4 11v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V11' }
+  animate: { d: 'M4 11v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V11' },
 }
 
 const SECONDARY_PATH_VARIANTS: Variants = {
   normal: { d: 'M10 12h4' },
-  animate: { d: 'M10 15h4' }
+  animate: { d: 'M10 15h4' },
 }
 
 const icon: IconDefinition = {
@@ -49,9 +49,9 @@ const icon: IconDefinition = {
           variants: RECT_VARIANTS,
           width: '20',
           x: '2',
-          y: '3'
+          y: '3',
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -59,9 +59,9 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8',
           variants: PATH_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -69,11 +69,11 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M10 12h4',
           variants: SECONDARY_PATH_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

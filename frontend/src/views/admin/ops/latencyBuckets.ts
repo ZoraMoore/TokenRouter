@@ -34,7 +34,10 @@ export function serializeLatencyBucketBoundaries(boundaries: readonly number[]):
   return boundaries.join(',')
 }
 
-export function areLatencyBucketBoundariesEqual(left: readonly number[], right: readonly number[]): boolean {
+export function areLatencyBucketBoundariesEqual(
+  left: readonly number[],
+  right: readonly number[],
+): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index])
 }
 

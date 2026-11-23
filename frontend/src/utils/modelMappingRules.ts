@@ -123,9 +123,7 @@ export function validateModelMappingRows(
 }
 
 /** firstModelMappingIssue 按行序返回第一个问题，同一行先报来源。 */
-export function firstModelMappingIssue(
-  issues: ModelMappingRowIssues[],
-): ModelMappingIssue | null {
+export function firstModelMappingIssue(issues: ModelMappingRowIssues[]): ModelMappingIssue | null {
   for (const issue of issues) {
     if (issue.from) return issue.from
     if (issue.to) return issue.to

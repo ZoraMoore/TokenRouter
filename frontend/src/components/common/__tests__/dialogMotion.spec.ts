@@ -8,7 +8,10 @@ import { finishMotion, mockMotionEnvironment, nextMotionFrame } from '@/__tests_
 const wrappers: VueWrapper[] = []
 beforeEach(() => mockMotionEnvironment())
 afterEach(() => {
-  wrappers.splice(0).reverse().forEach(wrapper => wrapper.unmount())
+  wrappers
+    .splice(0)
+    .reverse()
+    .forEach((wrapper) => wrapper.unmount())
   document.body.innerHTML = ''
   vi.restoreAllMocks()
 })

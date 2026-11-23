@@ -31,7 +31,16 @@ export type OrderStatus =
   | 'REFUNDED'
   | 'REFUND_FAILED'
 
-export type PaymentType = 'alipay' | 'wxpay' | 'alipay_direct' | 'wxpay_direct' | 'stripe' | 'easypay' | 'card' | 'link' | 'airwallex'
+export type PaymentType =
+  | 'alipay'
+  | 'wxpay'
+  | 'alipay_direct'
+  | 'wxpay_direct'
+  | 'stripe'
+  | 'easypay'
+  | 'card'
+  | 'link'
+  | 'airwallex'
 
 export type OrderType = 'balance' | 'subscription'
 
@@ -77,8 +86,8 @@ export interface MethodLimit {
 /** Response from /payment/limits API */
 export interface MethodLimitsResponse {
   methods: Record<string, MethodLimit>
-  global_min: number  // widest min across all methods; 0 = no minimum
-  global_max: number  // widest max across all methods; 0 = no maximum
+  global_min: number // widest min across all methods; 0 = no minimum
+  global_max: number // widest max across all methods; 0 = no maximum
 }
 
 /** Response from /payment/checkout-info API — single call for the payment page */
@@ -360,6 +369,12 @@ export interface DashboardStats {
   reasoning_point_purchase_order_count: number
   daily_series: DailyPaymentStats[]
   payment_methods: PaymentMethodStats[]
-  purchase_distribution: { type: OrderType; label: string; plan_id?: number; amount: number; count: number }[]
+  purchase_distribution: {
+    type: OrderType
+    label: string
+    plan_id?: number
+    amount: number
+    count: number
+  }[]
   top_users: Record<string, TopUserPaymentStats[]>
 }

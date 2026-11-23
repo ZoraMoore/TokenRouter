@@ -6,8 +6,8 @@ import GroupAdvancedSchedulerOverridesModal from '../GroupAdvancedSchedulerOverr
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => key
-  })
+    t: (key: string) => key,
+  }),
 }))
 
 const BaseDialogStub = defineComponent({
@@ -16,32 +16,32 @@ const BaseDialogStub = defineComponent({
     show: Boolean,
     title: String,
     width: String,
-    zIndex: Number
+    zIndex: Number,
   },
   emits: ['close'],
-  template: '<section v-if="show" :data-z-index="zIndex"><slot /><slot name="footer" /></section>'
+  template: '<section v-if="show" :data-z-index="zIndex"><slot /><slot name="footer" /></section>',
 })
 
 const SelectStub = defineComponent({
   name: 'SelectStub',
   props: ['modelValue', 'options'],
   emits: ['update:modelValue'],
-  template: '<button type="button" class="select-stub">{{ modelValue }}</button>'
+  template: '<button type="button" class="select-stub">{{ modelValue }}</button>',
 })
 
 function mountModal(modelValue = {}) {
   return mount(GroupAdvancedSchedulerOverridesModal, {
     props: {
       show: true,
-      modelValue
+      modelValue,
     },
     global: {
       stubs: {
         BaseDialog: BaseDialogStub,
         Select: SelectStub,
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 }
 
@@ -50,7 +50,7 @@ describe('GroupAdvancedSchedulerOverridesModal', () => {
     const wrapper = mountModal({
       sticky_weighted_enabled: false,
       lb_top_k: 3,
-      weight_queue: 0
+      weight_queue: 0,
     })
     await nextTick()
 
@@ -63,20 +63,22 @@ describe('GroupAdvancedSchedulerOverridesModal', () => {
     await inputs[4].setValue('4')
     await wrapper.get('form').trigger('submit')
 
-    expect(wrapper.emitted('save')).toEqual([[
-      {
-        sticky_weighted_enabled: false,
-        lb_top_k: 4,
-        weight_queue: 0
-      }
-    ]])
+    expect(wrapper.emitted('save')).toEqual([
+      [
+        {
+          sticky_weighted_enabled: false,
+          lb_top_k: 4,
+          weight_queue: 0,
+        },
+      ],
+    ])
   })
 
   it('restores complete inheritance from the compact reset action', async () => {
     const wrapper = mountModal({
       subscription_priority_enabled: true,
       lb_top_k: 3,
-      weight_priority: 2
+      weight_priority: 2,
     })
     await nextTick()
 

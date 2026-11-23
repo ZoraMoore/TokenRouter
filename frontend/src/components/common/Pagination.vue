@@ -23,7 +23,9 @@
       </button>
     </div>
 
-    <div class="pagination-desktop hidden lg:flex lg:flex-1 lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-4 lg:gap-y-2">
+    <div
+      class="pagination-desktop hidden lg:flex lg:flex-1 lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-4 lg:gap-y-2"
+    >
       <!-- Desktop pagination info -->
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p class="pagination-summary text-sm text-gray-700 dark:text-gray-300">
@@ -62,7 +64,11 @@
             :placeholder="t('pagination.jumpPlaceholder')"
             @keyup.enter="submitJump"
           />
-          <button type="button" class="pagination-jump-button btn btn-ghost btn-sm h-9" @click="submitJump">
+          <button
+            type="button"
+            class="pagination-jump-button btn btn-ghost btn-sm h-9"
+            @click="submitJump"
+          >
             {{ t('pagination.jumpAction') }}
           </button>
         </div>
@@ -94,7 +100,7 @@
             pageNum === page
               ? 'z-10 border-primary-500 bg-primary-50 text-primary-600 dark:border-primary-500/15 dark:bg-primary-500/8 dark:text-primary-500'
               : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-dark-600 dark:bg-dark-950 dark:text-gray-300 dark:hover:bg-dark-800',
-            typeof pageNum !== 'number' && 'cursor-default'
+            typeof pageNum !== 'number' && 'cursor-default',
           ]"
           :aria-label="
             typeof pageNum === 'number' ? t('pagination.goToPage', { page: pageNum }) : undefined
@@ -145,7 +151,7 @@ interface Emits {
 const props = withDefaults(defineProps<Props>(), {
   pageSizeOptions: () => getConfiguredTablePageSizeOptions(),
   showPageSizeSelector: true,
-  showJump: false
+  showJump: false,
 })
 
 const emit = defineEmits<Emits>()
@@ -164,15 +170,12 @@ const toItem = computed(() => {
 
 const pageSizeSelectOptions = computed(() => {
   const options = Array.from(
-    new Set([
-      ...getConfiguredTablePageSizeOptions(),
-      normalizeTablePageSize(props.pageSize)
-    ])
+    new Set([...getConfiguredTablePageSizeOptions(), normalizeTablePageSize(props.pageSize)]),
   ).sort((a, b) => a - b)
 
   return options.map((size) => ({
     value: size,
-    label: String(size)
+    label: String(size),
   }))
 })
 
@@ -225,7 +228,9 @@ const goToPage = (newPage: number) => {
 
 const handlePageSizeChange = (value: string | number | boolean | null) => {
   if (value === null || typeof value === 'boolean') return
-  const newPageSize = normalizeTablePageSize(typeof value === 'string' ? parseInt(value, 10) : value)
+  const newPageSize = normalizeTablePageSize(
+    typeof value === 'string' ? parseInt(value, 10) : value,
+  )
   setPersistedPageSize(newPageSize)
   emit('update:pageSize', newPageSize)
 }

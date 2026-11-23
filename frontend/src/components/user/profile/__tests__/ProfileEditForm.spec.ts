@@ -3,12 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ProfileEditForm from '@/components/user/profile/ProfileEditForm.vue'
 import type { User } from '@/types'
 
-const {
-  updateProfileMock,
-  showSuccessMock,
-  showErrorMock,
-  authStoreState,
-} = vi.hoisted(() => ({
+const { updateProfileMock, showSuccessMock, showErrorMock, authStoreState } = vi.hoisted(() => ({
   updateProfileMock: vi.fn(),
   showSuccessMock: vi.fn(),
   showErrorMock: vi.fn(),

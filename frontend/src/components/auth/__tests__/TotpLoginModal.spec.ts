@@ -52,7 +52,7 @@ describe('TotpLoginModal', () => {
     await wrapper.vm.$nextTick()
 
     const visibleInputs = wrapper.findAll('[data-testid="totp-digit-input"]')
-    expect(visibleInputs.map(input => (input.element as HTMLInputElement).value)).toEqual([
+    expect(visibleInputs.map((input) => (input.element as HTMLInputElement).value)).toEqual([
       '1',
       '2',
       '3',
@@ -77,7 +77,7 @@ describe('TotpLoginModal', () => {
     await visibleInputs[0].setValue('654321')
     await wrapper.vm.$nextTick()
 
-    expect(visibleInputs.map(input => (input.element as HTMLInputElement).value)).toEqual([
+    expect(visibleInputs.map((input) => (input.element as HTMLInputElement).value)).toEqual([
       '6',
       '5',
       '4',
@@ -101,7 +101,7 @@ describe('TotpLoginModal', () => {
     await visibleInputs[0].trigger('change')
     await wrapper.vm.$nextTick()
 
-    expect(visibleInputs.map(input => (input.element as HTMLInputElement).value)).toEqual([
+    expect(visibleInputs.map((input) => (input.element as HTMLInputElement).value)).toEqual([
       '2',
       '4',
       '6',

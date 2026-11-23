@@ -95,7 +95,18 @@ describe('LoginForm 核心逻辑', () => {
     mockLogin.mockResolvedValue({
       access_token: 'token',
       token_type: 'Bearer',
-      user: { id: 1, username: 'test', email: 'test@example.com', role: 'user', balance: 0, concurrency: 5, status: 'active', allowed_groups: null, created_at: '', updated_at: '' },
+      user: {
+        id: 1,
+        username: 'test',
+        email: 'test@example.com',
+        role: 'user',
+        balance: 0,
+        concurrency: 5,
+        status: 'active',
+        allowed_groups: null,
+        created_at: '',
+        updated_at: '',
+      },
     })
 
     const wrapper = mount(LoginFormTestComponent)
@@ -155,7 +166,10 @@ describe('LoginForm 核心逻辑', () => {
   it('提交过程中按钮被禁用', async () => {
     let resolveLogin: (v: any) => void
     mockLogin.mockImplementation(
-      () => new Promise((resolve) => { resolveLogin = resolve })
+      () =>
+        new Promise((resolve) => {
+          resolveLogin = resolve
+        }),
     )
 
     const wrapper = mount(LoginFormTestComponent)
@@ -169,7 +183,18 @@ describe('LoginForm 核心逻辑', () => {
     resolveLogin!({
       access_token: 'token',
       token_type: 'Bearer',
-      user: { id: 1, username: 'test', email: 'test@example.com', role: 'user', balance: 0, concurrency: 5, status: 'active', allowed_groups: null, created_at: '', updated_at: '' },
+      user: {
+        id: 1,
+        username: 'test',
+        email: 'test@example.com',
+        role: 'user',
+        balance: 0,
+        concurrency: 5,
+        status: 'active',
+        allowed_groups: null,
+        created_at: '',
+        updated_at: '',
+      },
     })
     await flushPromises()
 

@@ -31,10 +31,10 @@ export async function getActiveSubscriptions(): Promise<UserSubscription[]> {
 
 /** 撤销当前用户额度耗尽的订阅，并在有接续包时改绑显式订阅 Key。 */
 export async function revokeExhaustedSubscription(
-  subscriptionId: number
+  subscriptionId: number,
 ): Promise<RevokeSubscriptionResponse> {
   const response = await apiClient.post<RevokeSubscriptionResponse>(
-    `/subscriptions/${subscriptionId}/revoke`
+    `/subscriptions/${subscriptionId}/revoke`,
   )
   return response.data
 }
@@ -42,5 +42,5 @@ export async function revokeExhaustedSubscription(
 export default {
   getMySubscriptions,
   getActiveSubscriptions,
-  revokeExhaustedSubscription
+  revokeExhaustedSubscription,
 }

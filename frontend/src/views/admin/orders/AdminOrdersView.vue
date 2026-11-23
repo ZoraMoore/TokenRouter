@@ -2,194 +2,451 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-      <!-- 搜索和筛选工具栏 -->
-      <div class="flex items-center gap-2 sm:justify-between">
-        <div class="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
-          <div class="min-w-0 flex-1 sm:flex-none sm:w-64">
-            <input v-model="orderSearch" type="text" :placeholder="t('payment.admin.searchOrders')" class="input" @input="debounceLoadOrders" />
+        <!-- 搜索和筛选工具栏 -->
+        <div class="flex items-center gap-2 sm:justify-between">
+          <div class="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
+            <div class="min-w-0 flex-1 sm:flex-none sm:w-64">
+              <input
+                v-model="orderSearch"
+                type="text"
+                :placeholder="t('payment.admin.searchOrders')"
+                class="input"
+                @input="debounceLoadOrders"
+              />
+            </div>
+            <FilterDropdown :active-count="activeFilterCount" @reset="resetOrderFilters">
+              <FilterField :label="t('payment.orders.status')">
+                <Select
+                  v-model="orderFilters.status"
+                  :options="statusFilterOptions"
+                  @change="loadOrders"
+                />
+              </FilterField>
+              <FilterField :label="t('payment.orders.paymentMethod')">
+                <Select
+                  v-model="orderFilters.payment_type"
+                  :options="paymentTypeFilterOptions"
+                  @change="loadOrders"
+                />
+              </FilterField>
+              <FilterField :label="t('payment.orders.orderType')">
+                <Select
+                  v-model="orderFilters.order_type"
+                  :options="orderTypeFilterOptions"
+                  @change="loadOrders"
+                />
+              </FilterField>
+            </FilterDropdown>
           </div>
-          <FilterDropdown :active-count="activeFilterCount" @reset="resetOrderFilters">
-            <FilterField :label="t('payment.orders.status')">
-              <Select v-model="orderFilters.status" :options="statusFilterOptions" @change="loadOrders" />
-            </FilterField>
-            <FilterField :label="t('payment.orders.paymentMethod')">
-              <Select v-model="orderFilters.payment_type" :options="paymentTypeFilterOptions" @change="loadOrders" />
-            </FilterField>
-            <FilterField :label="t('payment.orders.orderType')">
-              <Select v-model="orderFilters.order_type" :options="orderTypeFilterOptions" @change="loadOrders" />
-            </FilterField>
-          </FilterDropdown>
+          <button
+            @click="loadOrders"
+            :disabled="ordersLoading"
+            class="btn btn-secondary shrink-0 btn-icon"
+            :title="t('common.refresh')"
+          >
+            <Icon name="refresh" size="sm" :class="ordersLoading ? 'animate-spin' : ''" />
+          </button>
         </div>
-        <button
-          @click="loadOrders"
-          :disabled="ordersLoading"
-          class="btn btn-secondary shrink-0 btn-icon"
-          :title="t('common.refresh')"
-        >
-          <Icon name="refresh" size="sm" :class="ordersLoading ? 'animate-spin' : ''" />
-        </button>
-      </div>
       </template>
 
       <template #table>
         <!-- 订单表格复用与 API Keys 相同的 TablePageLayout/DataTable 容器，订单字段和操作仍由本组件定制。 -->
         <OrderTable :orders="orders" :loading="ordersLoading" show-user>
-        <template #actions="{ row }">
-          <div class="flex items-center gap-1">
-            <button @click="showOrderDetail(row)" class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-700">
-              <Icon name="eye" size="sm" />
-              {{ t('common.view') }}
-            </button>
-            <button v-if="canOpenInvoice(row)" @click="openInvoice(row)" class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-500 dark:hover:bg-primary-500/8">
-              <Icon name="document" size="sm" />
-              {{ t('payment.orders.invoice') }}
-            </button>
-            <button v-if="row.status === 'PENDING'" @click="handleCancelOrder(row)" class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-yellow-600 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-900/20">
-              <Icon name="x" size="sm" />
-              {{ t('payment.orders.cancel') }}
-            </button>
-            <button v-if="row.status === 'PENDING'" @click="openForceExpireDialog(row)" class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20">
-              <Icon name="exclamationTriangle" size="sm" />
-              {{ t('payment.admin.forceExpire') }}
-            </button>
-            <button v-if="row.status === 'FAILED'" @click="handleRetryOrder(row)" class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-500 dark:hover:bg-primary-500/8">
-              <Icon name="refresh" size="sm" />
-              {{ t('payment.admin.retry') }}
-            </button>
-            <template v-if="row.status === 'REFUND_REQUESTED'">
-              <span v-if="row.refund_amount" class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">{{ formatOrderAmount(row.refund_amount, row) }}</span>
-              <button @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20">
-                <Icon name="check" size="sm" :animate-on-hover="false" />
-                {{ t('payment.admin.approveRefund') }}
+          <template #actions="{ row }">
+            <div class="flex items-center gap-1">
+              <button
+                @click="showOrderDetail(row)"
+                class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-700"
+              >
+                <Icon name="eye" size="sm" />
+                {{ t('common.view') }}
               </button>
-            </template>
-            <button v-else-if="row.status === 'REFUND_FAILED'" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20">
-              <Icon name="refresh" size="sm" />
-              {{ t('payment.admin.retryRefund') }}
-            </button>
-            <button v-else-if="row.status === 'REFUND_PENDING' || row.status === 'REFUNDING'" :disabled="refundQueryingIds.has(row.id)" @click="handleQueryRefund(row)" class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-orange-600 hover:bg-orange-50 disabled:opacity-60 dark:text-orange-400 dark:hover:bg-orange-900/20">
-              <Icon name="refresh" size="sm" :class="refundQueryingIds.has(row.id) ? 'animate-spin' : ''" />
-              {{ t('payment.admin.queryRefundStatus') }}
-            </button>
-            <button v-else-if="row.status === 'COMPLETED' || row.status === 'PARTIALLY_REFUNDED'" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20">
-              <Icon name="dollar" size="sm" />
-              {{ t('payment.admin.refund') }}
-            </button>
-          </div>
-        </template>
+              <button
+                v-if="canOpenInvoice(row)"
+                @click="openInvoice(row)"
+                class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-500 dark:hover:bg-primary-500/8"
+              >
+                <Icon name="document" size="sm" />
+                {{ t('payment.orders.invoice') }}
+              </button>
+              <button
+                v-if="row.status === 'PENDING'"
+                @click="handleCancelOrder(row)"
+                class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-yellow-600 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-900/20"
+              >
+                <Icon name="x" size="sm" />
+                {{ t('payment.orders.cancel') }}
+              </button>
+              <button
+                v-if="row.status === 'PENDING'"
+                @click="openForceExpireDialog(row)"
+                class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+              >
+                <Icon name="exclamationTriangle" size="sm" />
+                {{ t('payment.admin.forceExpire') }}
+              </button>
+              <button
+                v-if="row.status === 'FAILED'"
+                @click="handleRetryOrder(row)"
+                class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-500 dark:hover:bg-primary-500/8"
+              >
+                <Icon name="refresh" size="sm" />
+                {{ t('payment.admin.retry') }}
+              </button>
+              <template v-if="row.status === 'REFUND_REQUESTED'">
+                <span
+                  v-if="row.refund_amount"
+                  class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
+                  >{{ formatOrderAmount(row.refund_amount, row) }}</span
+                >
+                <button
+                  @click="openRefundDialog(row)"
+                  class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20"
+                >
+                  <Icon name="check" size="sm" :animate-on-hover="false" />
+                  {{ t('payment.admin.approveRefund') }}
+                </button>
+              </template>
+              <button
+                v-else-if="row.status === 'REFUND_FAILED'"
+                @click="openRefundDialog(row)"
+                class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20"
+              >
+                <Icon name="refresh" size="sm" />
+                {{ t('payment.admin.retryRefund') }}
+              </button>
+              <button
+                v-else-if="row.status === 'REFUND_PENDING' || row.status === 'REFUNDING'"
+                :disabled="refundQueryingIds.has(row.id)"
+                @click="handleQueryRefund(row)"
+                class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-orange-600 hover:bg-orange-50 disabled:opacity-60 dark:text-orange-400 dark:hover:bg-orange-900/20"
+              >
+                <Icon
+                  name="refresh"
+                  size="sm"
+                  :class="refundQueryingIds.has(row.id) ? 'animate-spin' : ''"
+                />
+                {{ t('payment.admin.queryRefundStatus') }}
+              </button>
+              <button
+                v-else-if="row.status === 'COMPLETED' || row.status === 'PARTIALLY_REFUNDED'"
+                @click="openRefundDialog(row)"
+                class="inline-flex items-center gap-1 rounded-compact px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+              >
+                <Icon name="dollar" size="sm" />
+                {{ t('payment.admin.refund') }}
+              </button>
+            </div>
+          </template>
         </OrderTable>
       </template>
 
       <template #pagination>
-        <Pagination v-if="orderPagination.total > 0" :page="orderPagination.page" :total="orderPagination.total" :page-size="orderPagination.page_size" @update:page="handleOrderPageChange" @update:pageSize="handleOrderPageSizeChange" />
+        <Pagination
+          v-if="orderPagination.total > 0"
+          :page="orderPagination.page"
+          :total="orderPagination.total"
+          :page-size="orderPagination.page_size"
+          @update:page="handleOrderPageChange"
+          @update:pageSize="handleOrderPageSizeChange"
+        />
       </template>
     </TablePageLayout>
 
     <!-- Order Detail Dialog -->
-    <BaseDialog :show="showDetailDialog" :title="t('payment.admin.orderDetail')" width="wide" @close="showDetailDialog = false">
+    <BaseDialog
+      :show="showDetailDialog"
+      :title="t('payment.admin.orderDetail')"
+      width="wide"
+      @close="showDetailDialog = false"
+    >
       <div v-if="selectedOrder" class="space-y-4">
         <div class="grid grid-cols-2 gap-4">
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderId') }}</p><p class="font-mono text-sm font-medium text-gray-900 dark:text-white">#{{ selectedOrder.id }}</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderNo') }}</p><p class="text-sm font-medium text-gray-900 dark:text-white">{{ selectedOrder.out_trade_no }}</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.status') }}</p><OrderStatusBadge :status="selectedOrder.status" /></div>
-          <p v-if="selectedOrder.status === 'PAYMENT_REVIEW'" class="col-span-2 text-sm text-yellow-700 dark:text-yellow-400">{{ t('payment.coupons.review') }}</p>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.amount') }}</p><p class="text-sm font-medium text-gray-900 dark:text-white">{{ formatOrderAmount(selectedOrder.amount, selectedOrder) }}</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</p><p class="text-sm font-medium text-gray-900 dark:text-white">{{ formatGatewayAmount(selectedOrder.pay_amount, selectedOrder.currency) }}</p></div>
+          <div
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{
+              t('payment.orders.orderId')
+            }}</p
+            ><p class="font-mono text-sm font-medium text-gray-900 dark:text-white"
+              >#{{ selectedOrder.id }}</p
+            ></div
+          >
+          <div
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{
+              t('payment.orders.orderNo')
+            }}</p
+            ><p class="text-sm font-medium text-gray-900 dark:text-white">{{
+              selectedOrder.out_trade_no
+            }}</p></div
+          >
+          <div
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.status') }}</p
+            ><OrderStatusBadge :status="selectedOrder.status"
+          /></div>
+          <p
+            v-if="selectedOrder.status === 'PAYMENT_REVIEW'"
+            class="col-span-2 text-sm text-yellow-700 dark:text-yellow-400"
+            >{{ t('payment.coupons.review') }}</p
+          >
+          <div
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.amount') }}</p
+            ><p class="text-sm font-medium text-gray-900 dark:text-white">{{
+              formatOrderAmount(selectedOrder.amount, selectedOrder)
+            }}</p></div
+          >
+          <div
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{
+              t('payment.orders.payAmount')
+            }}</p
+            ><p class="text-sm font-medium text-gray-900 dark:text-white">{{
+              formatGatewayAmount(selectedOrder.pay_amount, selectedOrder.currency)
+            }}</p></div
+          >
           <template v-if="selectedOrder.coupon_snapshot">
             <div>
-              <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.baseAmount') }}</p>
-              <p class="text-sm text-gray-900 dark:text-white">{{ formatRechargeCouponAmount(selectedOrder.coupon_snapshot.recharge_minor, selectedOrder.coupon_snapshot.currency) }}</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400">{{
+                t('payment.orders.baseAmount')
+              }}</p>
+              <p class="text-sm text-gray-900 dark:text-white">{{
+                formatRechargeCouponAmount(
+                  selectedOrder.coupon_snapshot.recharge_minor,
+                  selectedOrder.coupon_snapshot.currency,
+                )
+              }}</p>
             </div>
             <div>
-              <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.coupons.discount') }}</p>
-              <p class="text-sm text-gray-900 dark:text-white">−{{ formatRechargeCouponAmount(selectedOrder.coupon_snapshot.discount_minor, selectedOrder.coupon_snapshot.currency) }}</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400">{{
+                t('payment.coupons.discount')
+              }}</p>
+              <p class="text-sm text-gray-900 dark:text-white"
+                >−{{
+                  formatRechargeCouponAmount(
+                    selectedOrder.coupon_snapshot.discount_minor,
+                    selectedOrder.coupon_snapshot.currency,
+                  )
+                }}</p
+              >
             </div>
           </template>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.paymentMethod') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ t('payment.methods.' + selectedOrder.payment_type, selectedOrder.payment_type) }}</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.fee') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ formatGatewayAmount(selectedOrderFeeAmount, selectedOrder.currency) }} <span v-if="selectedOrder.fee_rate > 0">({{ selectedOrder.fee_rate }}%)</span></p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.createdAt') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(selectedOrder.created_at) }}</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.expiresAt') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(selectedOrder.expires_at) }}</p></div>
-          <div v-if="selectedOrder.paid_at"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.paidAt') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(selectedOrder.paid_at) }}</p></div>
-          <div v-if="selectedOrder.refund_amount"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundAmount') }}</p><p class="text-sm font-medium text-red-600 dark:text-red-400">{{ formatOrderAmount(selectedOrder.refund_amount, selectedOrder) }}</p></div>
-          <div v-if="selectedOrder.refund_reason" class="col-span-2"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundReason') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedOrder.refund_reason }}</p></div>
-          <div v-if="selectedOrder.payment_invoice_id" class="col-span-2"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.invoice') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedOrder.payment_invoice_id }}</p></div>
+          <div
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{
+              t('payment.orders.paymentMethod')
+            }}</p
+            ><p class="text-sm text-gray-700 dark:text-gray-300">{{
+              t('payment.methods.' + selectedOrder.payment_type, selectedOrder.payment_type)
+            }}</p></div
+          >
+          <div
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.fee') }}</p
+            ><p class="text-sm text-gray-700 dark:text-gray-300"
+              >{{ formatGatewayAmount(selectedOrderFeeAmount, selectedOrder.currency) }}
+              <span v-if="selectedOrder.fee_rate > 0">({{ selectedOrder.fee_rate }}%)</span></p
+            ></div
+          >
+          <div
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{
+              t('payment.orders.createdAt')
+            }}</p
+            ><p class="text-sm text-gray-700 dark:text-gray-300">{{
+              formatDateTime(selectedOrder.created_at)
+            }}</p></div
+          >
+          <div
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{
+              t('payment.admin.expiresAt')
+            }}</p
+            ><p class="text-sm text-gray-700 dark:text-gray-300">{{
+              formatDateTime(selectedOrder.expires_at)
+            }}</p></div
+          >
+          <div v-if="selectedOrder.paid_at"
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.paidAt') }}</p
+            ><p class="text-sm text-gray-700 dark:text-gray-300">{{
+              formatDateTime(selectedOrder.paid_at)
+            }}</p></div
+          >
+          <div v-if="selectedOrder.refund_amount"
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{
+              t('payment.admin.refundAmount')
+            }}</p
+            ><p class="text-sm font-medium text-red-600 dark:text-red-400">{{
+              formatOrderAmount(selectedOrder.refund_amount, selectedOrder)
+            }}</p></div
+          >
+          <div v-if="selectedOrder.refund_reason" class="col-span-2"
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{
+              t('payment.admin.refundReason')
+            }}</p
+            ><p class="text-sm text-gray-700 dark:text-gray-300">{{
+              selectedOrder.refund_reason
+            }}</p></div
+          >
+          <div v-if="selectedOrder.payment_invoice_id" class="col-span-2"
+            ><p class="text-xs text-gray-500 dark:text-gray-400">{{
+              t('payment.orders.invoice')
+            }}</p
+            ><p class="text-sm text-gray-700 dark:text-gray-300">{{
+              selectedOrder.payment_invoice_id
+            }}</p></div
+          >
           <!-- Refund request info -->
-          <div v-if="selectedOrder.refund_requested_at" class="col-span-2 border-t border-gray-200 pt-3 dark:border-dark-600">
-            <p class="mb-2 text-xs font-medium text-purple-600 dark:text-purple-400">{{ t('payment.admin.refundRequestInfo') }}</p>
+          <div
+            v-if="selectedOrder.refund_requested_at"
+            class="col-span-2 border-t border-gray-200 pt-3 dark:border-dark-600"
+          >
+            <p class="mb-2 text-xs font-medium text-purple-600 dark:text-purple-400">{{
+              t('payment.admin.refundRequestInfo')
+            }}</p>
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundRequestedAt') }}</p>
-                <p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(selectedOrder.refund_requested_at) }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400">{{
+                  t('payment.admin.refundRequestedAt')
+                }}</p>
+                <p class="text-sm text-gray-700 dark:text-gray-300">{{
+                  formatDateTime(selectedOrder.refund_requested_at)
+                }}</p>
               </div>
               <div>
-                <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundRequestedBy') }}</p>
-                <p class="text-sm text-gray-700 dark:text-gray-300">#{{ selectedOrder.refund_requested_by }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400">{{
+                  t('payment.admin.refundRequestedBy')
+                }}</p>
+                <p class="text-sm text-gray-700 dark:text-gray-300"
+                  >#{{ selectedOrder.refund_requested_by }}</p
+                >
               </div>
               <div class="col-span-2">
-                <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundRequestReason') }}</p>
-                <p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedOrder.refund_request_reason }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400">{{
+                  t('payment.admin.refundRequestReason')
+                }}</p>
+                <p class="text-sm text-gray-700 dark:text-gray-300">{{
+                  selectedOrder.refund_request_reason
+                }}</p>
               </div>
             </div>
           </div>
         </div>
         <div class="flex justify-end border-t border-gray-200 pt-4 dark:border-dark-600">
-          <button v-if="canOpenInvoice(selectedOrder)" class="btn btn-secondary" @click="openInvoice(selectedOrder)">
+          <button
+            v-if="canOpenInvoice(selectedOrder)"
+            class="btn btn-secondary"
+            @click="openInvoice(selectedOrder)"
+          >
             <Icon name="document" size="sm" />
             {{ t('payment.orders.invoice') }}
           </button>
         </div>
         <!-- Audit Logs -->
-        <div v-if="orderAuditLogs.length > 0" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-          <p class="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('payment.admin.auditLogs') }}</p>
+        <div
+          v-if="orderAuditLogs.length > 0"
+          class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        >
+          <p class="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">{{
+            t('payment.admin.auditLogs')
+          }}</p>
           <div class="max-h-48 space-y-2 overflow-y-auto">
-            <div v-for="log in orderAuditLogs" :key="log.id" class="rounded-control border border-gray-100 bg-gray-50 p-2.5 dark:border-dark-600 dark:bg-dark-800">
+            <div
+              v-for="log in orderAuditLogs"
+              :key="log.id"
+              class="rounded-control border border-gray-100 bg-gray-50 p-2.5 dark:border-dark-600 dark:bg-dark-800"
+            >
               <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ log.action }}</span>
+                <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{
+                  log.action
+                }}</span>
                 <span class="text-xs text-gray-400">{{ formatDateTime(log.created_at) }}</span>
               </div>
-              <div v-if="log.detail" class="mt-1 break-all text-xs text-gray-500 dark:text-gray-400">{{ log.detail }}</div>
-              <div v-if="log.operator" class="mt-1 text-xs text-gray-400">{{ t('payment.admin.operator') }}: {{ log.operator }}</div>
+              <div
+                v-if="log.detail"
+                class="mt-1 break-all text-xs text-gray-500 dark:text-gray-400"
+                >{{ log.detail }}</div
+              >
+              <div v-if="log.operator" class="mt-1 text-xs text-gray-400"
+                >{{ t('payment.admin.operator') }}: {{ log.operator }}</div
+              >
             </div>
           </div>
         </div>
       </div>
     </BaseDialog>
 
-    <BaseDialog :show="showForceExpireDialog" :title="t('payment.admin.forceExpireOrder')" width="normal" @close="closeForceExpireDialog">
+    <BaseDialog
+      :show="showForceExpireDialog"
+      :title="t('payment.admin.forceExpireOrder')"
+      width="normal"
+      @close="closeForceExpireDialog"
+    >
       <form id="force-expire-form" class="space-y-4" @submit.prevent="handleForceExpireOrder">
-        <div class="rounded-control border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800/60 dark:bg-amber-900/20 dark:text-amber-200">
+        <div
+          class="rounded-control border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800/60 dark:bg-amber-900/20 dark:text-amber-200"
+        >
           {{ t('payment.admin.forceExpireWarning') }}
         </div>
-        <div v-if="forceExpireTarget" class="rounded-control bg-gray-50 p-3 text-sm dark:bg-dark-700">
+        <div
+          v-if="forceExpireTarget"
+          class="rounded-control bg-gray-50 p-3 text-sm dark:bg-dark-700"
+        >
           <div class="flex justify-between gap-3">
             <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderId') }}</span>
             <span class="font-mono text-gray-900 dark:text-white">#{{ forceExpireTarget.id }}</span>
           </div>
           <div class="mt-1 flex justify-between gap-3">
             <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderNo') }}</span>
-            <span class="break-all text-right text-gray-900 dark:text-white">{{ forceExpireTarget.out_trade_no }}</span>
+            <span class="break-all text-right text-gray-900 dark:text-white">{{
+              forceExpireTarget.out_trade_no
+            }}</span>
           </div>
         </div>
         <div>
-          <label for="force-expire-reason" class="input-label">{{ t('payment.admin.forceExpireReason') }}</label>
-          <textarea id="force-expire-reason" v-model="forceExpireReason" rows="3" maxlength="500" class="input" :placeholder="t('payment.admin.forceExpireReasonPlaceholder')" required></textarea>
+          <label for="force-expire-reason" class="input-label">{{
+            t('payment.admin.forceExpireReason')
+          }}</label>
+          <textarea
+            id="force-expire-reason"
+            v-model="forceExpireReason"
+            rows="3"
+            maxlength="500"
+            class="input"
+            :placeholder="t('payment.admin.forceExpireReasonPlaceholder')"
+            required
+          ></textarea>
         </div>
         <label class="flex items-start gap-2 text-sm text-red-700 dark:text-red-300">
-          <input id="force-expire-confirm" v-model="forceExpireConfirmed" type="checkbox" class="mt-0.5 h-4 w-4 rounded-compact border-gray-300 text-red-600 focus:ring-red-500" />
+          <input
+            id="force-expire-confirm"
+            v-model="forceExpireConfirmed"
+            type="checkbox"
+            class="mt-0.5 h-4 w-4 rounded-compact border-gray-300 text-red-600 focus:ring-red-500"
+          />
           <span>{{ t('payment.admin.forceExpireAcknowledge') }}</span>
         </label>
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button type="button" class="btn btn-secondary" @click="closeForceExpireDialog">{{ t('common.cancel') }}</button>
-          <button type="submit" form="force-expire-form" :disabled="forceExpireSubmitting || !forceExpireConfirmed || !forceExpireReason.trim()" class="btn btn-danger">
-            {{ forceExpireSubmitting ? t('common.processing') : t('payment.admin.confirmForceExpire') }}
+          <button type="button" class="btn btn-secondary" @click="closeForceExpireDialog">{{
+            t('common.cancel')
+          }}</button>
+          <button
+            type="submit"
+            form="force-expire-form"
+            :disabled="forceExpireSubmitting || !forceExpireConfirmed || !forceExpireReason.trim()"
+            class="btn btn-danger"
+          >
+            {{
+              forceExpireSubmitting ? t('common.processing') : t('payment.admin.confirmForceExpire')
+            }}
           </button>
         </div>
       </template>
     </BaseDialog>
 
-    <AdminRefundDialog :show="showRefundDialog" :order="selectedOrder" :submitting="refundSubmitting" :require-force="refundRequireForce" :warning="refundWarning" @confirm="handleRefund" @cancel="closeRefundDialog" />
+    <AdminRefundDialog
+      :show="showRefundDialog"
+      :order="selectedOrder"
+      :submitting="refundSubmitting"
+      :require-force="refundRequireForce"
+      :warning="refundWarning"
+      @confirm="handleRefund"
+      @cancel="closeRefundDialog"
+    />
   </AppLayout>
 </template>
 
@@ -232,7 +489,11 @@ const ordersLoading = ref(false)
 const orders = ref<PaymentOrder[]>([])
 const orderSearch = ref('')
 const orderFilters = reactive({ status: '', payment_type: '', order_type: '' })
-const activeFilterCount = computed(() => [orderFilters.status, orderFilters.payment_type, orderFilters.order_type].filter(Boolean).length)
+const activeFilterCount = computed(
+  () =>
+    [orderFilters.status, orderFilters.payment_type, orderFilters.order_type].filter(Boolean)
+      .length,
+)
 const orderPagination = reactive({ page: 1, page_size: 20, total: 0 })
 const selectedOrder = ref<PaymentOrder | null>(null)
 const showDetailDialog = ref(false)
@@ -266,22 +527,36 @@ async function loadOrders() {
   ordersLoading.value = true
   try {
     const res = await adminPaymentAPI.getOrders({
-      page: orderPagination.page, page_size: orderPagination.page_size,
-      keyword: orderSearch.value || undefined, status: orderFilters.status || undefined,
-      payment_type: orderFilters.payment_type || undefined, order_type: orderFilters.order_type || undefined,
+      page: orderPagination.page,
+      page_size: orderPagination.page_size,
+      keyword: orderSearch.value || undefined,
+      status: orderFilters.status || undefined,
+      payment_type: orderFilters.payment_type || undefined,
+      order_type: orderFilters.order_type || undefined,
     })
     orders.value = res.data.items || []
     orderPagination.total = res.data.total || 0
   } catch (err: unknown) {
     appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
-  } finally { ordersLoading.value = false }
+  } finally {
+    ordersLoading.value = false
+  }
 }
 
-function handleOrderPageChange(page: number) { orderPagination.page = page; loadOrders() }
-function handleOrderPageSizeChange(size: number) { orderPagination.page_size = size; orderPagination.page = 1; loadOrders() }
+function handleOrderPageChange(page: number) {
+  orderPagination.page = page
+  loadOrders()
+}
+function handleOrderPageSizeChange(size: number) {
+  orderPagination.page_size = size
+  orderPagination.page = 1
+  loadOrders()
+}
 
 function formatOrderAmount(amount: number, order: PaymentOrder): string {
-  return order.order_type === 'balance' ? formatBalanceAmount(amount, { fractionDigits: 2 }) : formatGatewayAmount(amount, order.currency)
+  return order.order_type === 'balance'
+    ? formatBalanceAmount(amount, { fractionDigits: 2 })
+    : formatGatewayAmount(amount, order.currency)
 }
 
 function formatGatewayAmount(amount: number, currency?: string | null): string {
@@ -334,13 +609,20 @@ async function showOrderDetail(order: PaymentOrder) {
     const res = await adminPaymentAPI.getOrder(order.id)
     const data = res.data as unknown as Record<string, unknown>
     if (data.order) selectedOrder.value = data.order as PaymentOrder
-    orderAuditLogs.value = ((data.auditLogs || data.audit_logs || []) as unknown) as AuditLog[]
-  } catch (_err: unknown) { /* keep cached order data */ }
+    orderAuditLogs.value = (data.auditLogs || data.audit_logs || []) as unknown as AuditLog[]
+  } catch (_err: unknown) {
+    /* keep cached order data */
+  }
 }
 
 async function handleCancelOrder(order: PaymentOrder) {
-  try { await adminPaymentAPI.cancelOrder(order.id); appStore.showSuccess(t('payment.admin.orderCancelled')); loadOrders() }
-  catch (err: unknown) { appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))) }
+  try {
+    await adminPaymentAPI.cancelOrder(order.id)
+    appStore.showSuccess(t('payment.admin.orderCancelled'))
+    loadOrders()
+  } catch (err: unknown) {
+    appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
+  }
 }
 
 function openForceExpireDialog(order: PaymentOrder) {
@@ -380,13 +662,20 @@ async function handleForceExpireOrder() {
 }
 
 async function handleRetryOrder(order: PaymentOrder) {
-  try { await adminPaymentAPI.retryRecharge(order.id); appStore.showSuccess(t('payment.admin.retrySuccess')); loadOrders() }
-  catch (err: unknown) { appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))) }
+  try {
+    await adminPaymentAPI.retryRecharge(order.id)
+    appStore.showSuccess(t('payment.admin.retrySuccess'))
+    loadOrders()
+  } catch (err: unknown) {
+    appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
+  }
 }
 
 function canOpenInvoice(order: PaymentOrder | null): boolean {
   if (!order || (order.payment_type || '').trim() !== 'stripe') return false
-  return ['PAID', 'RECHARGING', 'COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(order.status)
+  return ['PAID', 'RECHARGING', 'COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(
+    order.status,
+  )
 }
 
 async function openInvoice(order: PaymentOrder) {
@@ -421,11 +710,21 @@ function isRefundPendingWarning(warning: string | undefined): boolean {
   return /pending|处理中|待/.test(String(warning || '').toLowerCase())
 }
 
-async function handleRefund(data: { amount: number; reason: string; deduct_balance: boolean; force: boolean }) {
+async function handleRefund(data: {
+  amount: number
+  reason: string
+  deduct_balance: boolean
+  force: boolean
+}) {
   if (!selectedOrder.value) return
   refundSubmitting.value = true
   try {
-    const res = await adminPaymentAPI.refundOrder(selectedOrder.value.id, { amount: data.amount, reason: data.reason, deduct_balance: data.deduct_balance, force: data.force })
+    const res = await adminPaymentAPI.refundOrder(selectedOrder.value.id, {
+      amount: data.amount,
+      reason: data.reason,
+      deduct_balance: data.deduct_balance,
+      force: data.force,
+    })
     if (res.data.success) {
       appStore.showSuccess(t('payment.admin.refundSuccess'))
       closeRefundDialog()
@@ -445,8 +744,11 @@ async function handleRefund(data: { amount: number; reason: string; deduct_balan
       return
     }
     appStore.showError(res.data.warning || t('common.error'))
-  } catch (err: unknown) { appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))) }
-  finally { refundSubmitting.value = false }
+  } catch (err: unknown) {
+    appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
+  } finally {
+    refundSubmitting.value = false
+  }
 }
 
 async function handleQueryRefund(order: PaymentOrder) {
@@ -470,7 +772,9 @@ async function handleQueryRefund(order: PaymentOrder) {
   }
 }
 
-function formatDateTime(dateStr: string): string { return formatOrderDateTime(dateStr) }
+function formatDateTime(dateStr: string): string {
+  return formatOrderDateTime(dateStr)
+}
 
 onMounted(() => {
   loadOrders()

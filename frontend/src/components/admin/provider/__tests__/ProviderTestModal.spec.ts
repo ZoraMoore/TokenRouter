@@ -5,28 +5,30 @@ import { ADMIN_UI_REQUEST_HEADER } from '@/api/adminUIRequest'
 
 const { getAvailableModels, copyToClipboard } = vi.hoisted(() => ({
   getAvailableModels: vi.fn(),
-  copyToClipboard: vi.fn()
+  copyToClipboard: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     providers: {
-      getAvailableModels
-    }
-  }
+      getAvailableModels,
+    },
+  },
 }))
 
 vi.mock('@/composables/useClipboard', () => ({
   useClipboard: () => ({
-    copyToClipboard
-  })
+    copyToClipboard,
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   const messages: Record<string, string> = {
-    'admin.providers.imagePromptDefault': 'Generate a cute orange cat astronaut sticker on a clean pastel background.',
-    'admin.providers.textPromptDefault': "don’t search the internet, who is Thibault Sottiaux on X。"
+    'admin.providers.imagePromptDefault':
+      'Generate a cute orange cat astronaut sticker on a clean pastel background.',
+    'admin.providers.textPromptDefault':
+      'don’t search the internet, who is Thibault Sottiaux on X。',
   }
   return {
     ...actual,
@@ -36,8 +38,8 @@ vi.mock('vue-i18n', async () => {
           return `received-${params.count}`
         }
         return messages[key] || key
-      }
-    })
+      },
+    }),
   }
 })
 
@@ -55,38 +57,49 @@ function createStreamResponse(lines: string[]) {
             return { done: false, value: chunks[index++] }
           }
           return { done: true, value: undefined }
-        })
-      })
-    }
+        }),
+      }),
+    },
   } as Response
 }
 
-function mountModal(provider: Record<string, unknown> = {
-  id: 42,
-  name: 'Gemini Image Test',
-  platform: 'gemini',
-  type: 'apikey',
-  status: 'active'
-}, realSelect = false) {
+function mountModal(
+  provider: Record<string, unknown> = {
+    id: 42,
+    name: 'Gemini Image Test',
+    platform: 'gemini',
+    type: 'apikey',
+    status: 'active',
+  },
+  realSelect = false,
+) {
   return mount(ProviderTestModal, {
     props: {
       show: false,
-      provider
+      provider,
     } as any,
     global: {
       stubs: {
         BaseDialog: { template: '<div><slot name="header-actions" /><slot /></div>' },
-        Select: realSelect ? false : { props: ['disabled', 'modelValue'], emits: ['update:modelValue'], template: '<div class="select-stub" :data-disabled="disabled ? \'true\' : \'false\'"></div>' },
+        Select: realSelect
+          ? false
+          : {
+              props: ['disabled', 'modelValue'],
+              emits: ['update:modelValue'],
+              template:
+                '<div class="select-stub" :data-disabled="disabled ? \'true\' : \'false\'"></div>',
+            },
         teleport: true,
         PlatformIcon: true,
         TextArea: {
           props: ['modelValue'],
           emits: ['update:modelValue'],
-          template: '<textarea class="textarea-stub" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />'
+          template:
+            '<textarea class="textarea-stub" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
         },
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 }
 
@@ -101,7 +114,7 @@ describe('ProviderTestModal', () => {
     getAvailableModels.mockResolvedValue([
       { id: 'gemini-2.0-flash', display_name: 'Gemini 2.0 Flash' },
       { id: 'gemini-2.5-flash-image', display_name: 'Gemini 2.5 Flash Image' },
-      { id: 'gemini-3.1-flash-image', display_name: 'Gemini 3.1 Flash Image' }
+      { id: 'gemini-3.1-flash-image', display_name: 'Gemini 3.1 Flash Image' },
     ])
     copyToClipboard.mockReset()
     Object.defineProperty(globalThis, 'localStorage', {
@@ -109,17 +122,19 @@ describe('ProviderTestModal', () => {
         getItem: vi.fn((key: string) => (key === 'auth_token' ? 'test-token' : null)),
         setItem: vi.fn(),
         removeItem: vi.fn(),
-        clear: vi.fn()
+        clear: vi.fn(),
       },
-      configurable: true
+      configurable: true,
     })
-    global.fetch = vi.fn().mockResolvedValue(
-      createStreamResponse([
-        'data: {"type":"test_start","model":"gemini-2.5-flash-image"}\n',
-        'data: {"type":"image","image_url":"data:image/png;base64,QUJD","mime_type":"image/png"}\n',
-        'data: {"type":"test_complete","success":true}\n'
-      ])
-    ) as any
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        createStreamResponse([
+          'data: {"type":"test_start","model":"gemini-2.5-flash-image"}\n',
+          'data: {"type":"image","image_url":"data:image/png;base64,QUJD","mime_type":"image/png"}\n',
+          'data: {"type":"test_complete","success":true}\n',
+        ]),
+      ) as any
   })
 
   afterEach(() => {
@@ -132,51 +147,104 @@ describe('ProviderTestModal', () => {
       model: 'jev-1.13.0',
       answers: {
         available: { type: 'noul', noul: 0.95 },
-        question_2: { type: 'choice', choice: 'a', confidence: 0.8, probabilities: { a: 0.8, b: 0.2 } },
-        question_3: { type: 'score', score: 1, confidence: 0.9, probabilities: { 0: 0.1, 1: 0.9 }, legend: 'low to high' }
+        question_2: {
+          type: 'choice',
+          choice: 'a',
+          confidence: 0.8,
+          probabilities: { a: 0.8, b: 0.2 },
+        },
+        question_3: {
+          type: 'score',
+          score: 1,
+          confidence: 0.9,
+          probabilities: { 0: 0.1, 1: 0.9 },
+          legend: 'low to high',
+        },
       },
-      usage: { input_tokens: 32, output_tokens: 0 }
+      usage: { input_tokens: 32, output_tokens: 0 },
     }
-    global.fetch = vi.fn().mockResolvedValue(createStreamResponse([
-      'data: {"type":"test_start","model":"jev-latest"}\n',
-      `data: ${JSON.stringify({ type: 'test_complete', success: true, data: { response, usage_valid: true } })}\n`
-    ])) as any
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        createStreamResponse([
+          'data: {"type":"test_start","model":"jev-latest"}\n',
+          `data: ${JSON.stringify({ type: 'test_complete', success: true, data: { response, usage_valid: true } })}\n`,
+        ]),
+      ) as any
     const wrapper = mountModal({ id: 42, name: 'Jev', platform: 'jev', type: 'apikey' })
     await wrapper.setProps({ show: true })
     await flushPromises()
     expect(wrapper.find('[data-testid="provider-test-prompt"]').exists()).toBe(false)
-    expect(wrapper.getComponent('[data-testid="provider-test-protocol"]').props('disabled')).toBe(true)
+    expect(wrapper.getComponent('[data-testid="provider-test-protocol"]').props('disabled')).toBe(
+      true,
+    )
     expect(wrapper.text()).not.toContain('admin.providers.testDialog.metricFirstToken')
     await wrapper.get('[data-testid="systemone-state"]').setValue('service ready')
-    for (const [index, type] of [[1, 'choice'], [2, 'score']] as const) {
+    for (const [index, type] of [
+      [1, 'choice'],
+      [2, 'score'],
+    ] as const) {
       await wrapper.get('[data-testid="systemone-questions-add"]').trigger('click')
-      wrapper.getComponent(`[data-testid="decision-type-${index}"]`).vm.$emit('update:modelValue', type)
+      wrapper
+        .getComponent(`[data-testid="decision-type-${index}"]`)
+        .vm.$emit('update:modelValue', type)
       await wrapper.vm.$nextTick()
-      await wrapper.get(`[data-testid="decision-instructions-${index}"]`).setValue('Evaluate this state')
+      await wrapper
+        .get(`[data-testid="decision-instructions-${index}"]`)
+        .setValue('Evaluate this state')
     }
     await wrapper.get('[data-testid="provider-test-start"]').trigger('click')
     await flushPromises()
     const body = JSON.parse((global.fetch as any).mock.calls[0][1].body)
-    expect(body).toMatchObject({ model_id: 'jev-latest', test_type: 'decision', systemone: { state: 'service ready', questions: { available: { type: 'noul' }, question_2: { type: 'choice', criteria: { a: '', b: '' } }, question_3: { type: 'score', criteria: ['', ''] } } } })
+    expect(body).toMatchObject({
+      model_id: 'jev-latest',
+      test_type: 'decision',
+      systemone: {
+        state: 'service ready',
+        questions: {
+          available: { type: 'noul' },
+          question_2: { type: 'choice', criteria: { a: '', b: '' } },
+          question_3: { type: 'score', criteria: ['', ''] },
+        },
+      },
+    })
     expect(body).not.toHaveProperty('prompt')
     expect(wrapper.get('[data-testid="decision-answer-available"]').text()).toContain('95.00%')
     expect(wrapper.get('[data-testid="decision-answer-question_2"]').text()).toContain('80.00%')
-    expect(wrapper.get('[data-testid="decision-answer-question_3"]').text()).toContain('low to high')
-    expect(wrapper.get('[data-testid="decision-answer-question_2"]').text()).toContain('Evaluate this state')
+    expect(wrapper.get('[data-testid="decision-answer-question_3"]').text()).toContain(
+      'low to high',
+    )
+    expect(wrapper.get('[data-testid="decision-answer-question_2"]').text()).toContain(
+      'Evaluate this state',
+    )
     await wrapper.get('[data-testid="decision-instructions-1"]').setValue('A different question')
-    expect(wrapper.get('[data-testid="decision-answer-question_2"]').text()).not.toContain('A different question')
+    expect(wrapper.get('[data-testid="decision-answer-question_2"]').text()).not.toContain(
+      'A different question',
+    )
     expect(wrapper.get('[data-testid="systemone-test-result"]').text()).toContain('jev-1.13.0')
     expect(wrapper.text()).not.toContain('admin.providers.decisionTest.usageUnknown')
     const outputPanel = wrapper.get('[data-testid="provider-test-output"]')
     expect(outputPanel.find('[data-testid="decision-answer-available"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('admin.providers.decisionTest.metricUsage')
     expect(wrapper.text()).toContain('32 / 0')
-    const jsonView = wrapper.findAll('[role="radio"]').find(button => button.text() === 'JSON' && !button.element.closest('[data-testid="systemone-test-form"]'))!
+    const jsonView = wrapper
+      .findAll('[role="radio"]')
+      .find(
+        (button) =>
+          button.text() === 'JSON' &&
+          !button.element.closest('[data-testid="systemone-test-form"]'),
+      )!
     await jsonView.trigger('click')
     expect(outputPanel.find('pre').text()).toContain('"answers"')
     await wrapper.get('button[aria-label="admin.providers.testDialog.copy"]').trigger('click')
-    expect(copyToClipboard).toHaveBeenLastCalledWith(JSON.stringify(response, null, 2), 'admin.providers.outputCopied')
-    await wrapper.findAll('[role="radio"]').find(button => button.text() === 'admin.providers.testDialog.viewLog')!.trigger('click')
+    expect(copyToClipboard).toHaveBeenLastCalledWith(
+      JSON.stringify(response, null, 2),
+      'admin.providers.outputCopied',
+    )
+    await wrapper
+      .findAll('[role="radio"]')
+      .find((button) => button.text() === 'admin.providers.testDialog.viewLog')!
+      .trigger('click')
     expect(outputPanel.text()).toContain('admin.providers.decisionTest.sending')
     expect(outputPanel.find('[data-testid="decision-answer-available"]').exists()).toBe(false)
     wrapper.unmount()
@@ -186,7 +254,7 @@ describe('ProviderTestModal', () => {
     const wrapper = mountModal({ id: 42, name: 'Jev', platform: 'jev', type: 'apikey' })
     await wrapper.setProps({ show: true })
     await flushPromises()
-    const jsonButton = wrapper.findAll('[role="radio"]').find(button => button.text() === 'JSON')!
+    const jsonButton = wrapper.findAll('[role="radio"]').find((button) => button.text() === 'JSON')!
     await jsonButton.trigger('click')
     await wrapper.get('[data-testid="systemone-state"]').setValue('false')
     expect(wrapper.get('[data-testid="provider-test-start"]').attributes('disabled')).toBeDefined()
@@ -198,7 +266,9 @@ describe('ProviderTestModal', () => {
     await wrapper.get('[data-testid="decision-id-1"]').setValue('other')
     await wrapper.get('[data-testid="provider-test-start"]').trigger('click')
     await flushPromises()
-    expect(JSON.parse((global.fetch as any).mock.calls[0][1].body).systemone.state).toEqual({ ready: true })
+    expect(JSON.parse((global.fetch as any).mock.calls[0][1].body).systemone.state).toEqual({
+      ready: true,
+    })
     wrapper.unmount()
   })
 
@@ -207,7 +277,7 @@ describe('ProviderTestModal', () => {
     global.fetch = vi.fn().mockImplementation(async (_url, options) => {
       const body = JSON.parse(options.body)
       return createStreamResponse([
-        `data: ${JSON.stringify({ type: 'test_complete', success: true, data: { usage_valid: true, response: { model: body.model_id, answers: { available: { type: 'noul', noul: 0.7 } }, usage: { input_tokens: 3, output_tokens: 0 } } } })}\n`
+        `data: ${JSON.stringify({ type: 'test_complete', success: true, data: { usage_valid: true, response: { model: body.model_id, answers: { available: { type: 'noul', noul: 0.7 } }, usage: { input_tokens: 3, output_tokens: 0 } } } })}\n`,
       ])
     }) as any
     const wrapper = mountModal({ id: 42, name: 'Jev', platform: 'jev', type: 'apikey' })
@@ -220,7 +290,9 @@ describe('ProviderTestModal', () => {
     expect(wrapper.text()).not.toContain('admin.providers.testDialog.metricFirstToken')
     await wrapper.get('[data-testid="provider-batch-start"]').trigger('click')
     await flushPromises()
-    const bodies = (global.fetch as any).mock.calls.map(([, options]: [unknown, RequestInit]) => JSON.parse(String(options.body)))
+    const bodies = (global.fetch as any).mock.calls.map(([, options]: [unknown, RequestInit]) =>
+      JSON.parse(String(options.body)),
+    )
     expect(bodies.map((body: any) => body.model_id)).toEqual(['jev-latest', 'jev-preview'])
     expect(bodies[0].test_type).toBe('decision')
     expect(bodies[0].systemone).toEqual(bodies[1].systemone)
@@ -232,9 +304,13 @@ describe('ProviderTestModal', () => {
   })
 
   it('Jev 用量缺失时仍展示答案及用量提示', async () => {
-    global.fetch = vi.fn().mockResolvedValue(createStreamResponse([
-      `data: ${JSON.stringify({ type: 'test_complete', success: true, data: { usage_valid: false, response: { model: 'jev-latest', answers: { available: { type: 'noul', noul: 0 } } } } })}\n`
-    ])) as any
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        createStreamResponse([
+          `data: ${JSON.stringify({ type: 'test_complete', success: true, data: { usage_valid: false, response: { model: 'jev-latest', answers: { available: { type: 'noul', noul: 0 } } } } })}\n`,
+        ]),
+      ) as any
     const wrapper = mountModal({ id: 42, name: 'Jev', platform: 'jev', type: 'apikey' })
     await wrapper.setProps({ show: true })
     await flushPromises()
@@ -250,10 +326,16 @@ describe('ProviderTestModal', () => {
     const wrapper = mountModal()
     await wrapper.setProps({ show: true })
     await flushPromises()
-    expect(wrapper.get('[data-testid="provider-test-models-empty"]').text()).toContain('admin.providers.testDialog.modelsEmpty')
-    expect(wrapper.get('[data-testid="provider-test-model"]').attributes('data-disabled')).toBe('false')
+    expect(wrapper.get('[data-testid="provider-test-models-empty"]').text()).toContain(
+      'admin.providers.testDialog.modelsEmpty',
+    )
+    expect(wrapper.get('[data-testid="provider-test-model"]').attributes('data-disabled')).toBe(
+      'false',
+    )
     await chooseModel(wrapper, 'custom-image-model')
-    expect(wrapper.getComponent('[data-testid="provider-test-model"]').props('modelValue')).toBe('custom-image-model')
+    expect(wrapper.getComponent('[data-testid="provider-test-model"]').props('modelValue')).toBe(
+      'custom-image-model',
+    )
     wrapper.unmount()
   })
 
@@ -281,7 +363,7 @@ describe('ProviderTestModal', () => {
     expect(JSON.parse(request.body)).toEqual({
       model_id: 'gemini-3.1-flash-image',
       prompt: 'draw a tiny orange cat astronaut',
-      test_type: 'image'
+      test_type: 'image',
     })
 
     const preview = wrapper.find('img[alt="admin.providers.imagePreviewAlt"]')
@@ -292,22 +374,24 @@ describe('ProviderTestModal', () => {
   it('grok 提供商测试使用管理员选择的模型', async () => {
     getAvailableModels.mockResolvedValue([
       { id: 'grok-4.3', display_name: 'Grok 4.3' },
-      { id: 'grok-build-0.1', display_name: 'Grok Build 0.1' }
+      { id: 'grok-build-0.1', display_name: 'Grok Build 0.1' },
     ])
-    global.fetch = vi.fn().mockResolvedValue(
-      createStreamResponse([
-        'data: {"type":"test_start","model":"grok-4.3"}\n',
-        'data: {"type":"content","text":"ok"}\n',
-        'data: {"type":"test_complete","success":true}\n'
-      ])
-    ) as any
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        createStreamResponse([
+          'data: {"type":"test_start","model":"grok-4.3"}\n',
+          'data: {"type":"content","text":"ok"}\n',
+          'data: {"type":"test_complete","success":true}\n',
+        ]),
+      ) as any
 
     const wrapper = mountModal({
       id: 13,
       name: 'Grok Provider',
       platform: 'grok',
       type: 'oauth',
-      status: 'active'
+      status: 'active',
     })
     await wrapper.setProps({ show: true })
     await flushPromises()
@@ -323,13 +407,20 @@ describe('ProviderTestModal', () => {
     const [, request] = (global.fetch as any).mock.calls[0]
     expect(JSON.parse(request.body)).toEqual({
       model_id: 'grok-4.3',
-      prompt: "don’t search the internet, who is Thibault Sottiaux on X。",
-      test_type: 'text'
+      prompt: 'don’t search the internet, who is Thibault Sottiaux on X。',
+      test_type: 'text',
     })
   })
 
   it('OpenAI API Key 显式选择测试协议，保留管理请求标记且不影响提供商配置', async () => {
-    const provider = { id: 42, name: 'Protocol test', platform: 'openai', type: 'apikey', status: 'active', extra: { openai_text_route_mode: 'force_responses' } }
+    const provider = {
+      id: 42,
+      name: 'Protocol test',
+      platform: 'openai',
+      type: 'apikey',
+      status: 'active',
+      extra: { openai_text_route_mode: 'force_responses' },
+    }
     const wrapper = mountModal(provider)
     await wrapper.setProps({ show: true })
     await flushPromises()
@@ -341,30 +432,32 @@ describe('ProviderTestModal', () => {
     expect(JSON.parse(request.body).protocol).toBe('chat_completions')
     expect(request.headers[ADMIN_UI_REQUEST_HEADER]).toBe('1')
     expect(provider.extra.openai_text_route_mode).toBe('force_responses')
-    expect(wrapper.find('[data-testid="provider-test-protocol"]').attributes('data-disabled')).toBe('false')
+    expect(wrapper.find('[data-testid="provider-test-protocol"]').attributes('data-disabled')).toBe(
+      'false',
+    )
     await wrapper.setProps({ provider: { ...provider, type: 'oauth' } } as any)
     // OAuth 只有 Codex Responses，协议框保留展示但不可选。
-    expect(wrapper.find('[data-testid="provider-test-protocol"]').attributes('data-disabled')).toBe('true')
+    expect(wrapper.find('[data-testid="provider-test-protocol"]').attributes('data-disabled')).toBe(
+      'true',
+    )
     expect((wrapper.vm as any).testProtocol).toBe('responses')
     wrapper.unmount()
   })
 
   it('OpenAI 原生 V2 压缩探测会携带 compact 测试模式', async () => {
-    getAvailableModels.mockResolvedValue([
-      { id: 'gpt-5.4', display_name: 'GPT-5.4' }
-    ])
-    global.fetch = vi.fn().mockResolvedValue(
-      createStreamResponse([
-        'data: {"type":"test_complete","success":true}\n'
-      ])
-    ) as any
+    getAvailableModels.mockResolvedValue([{ id: 'gpt-5.4', display_name: 'GPT-5.4' }])
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        createStreamResponse(['data: {"type":"test_complete","success":true}\n']),
+      ) as any
 
     const wrapper = mountModal({
       id: 42,
       name: 'OpenAI OAuth',
       platform: 'openai',
       type: 'oauth',
-      status: 'active'
+      status: 'active',
     })
     await wrapper.setProps({ show: true })
     await flushPromises()
@@ -382,26 +475,24 @@ describe('ProviderTestModal', () => {
       model_id: 'gpt-5.4',
       prompt: '',
       test_type: 'text',
-      mode: 'compact'
+      mode: 'compact',
     })
   })
 
   it('OpenAI 旧版 Compact 兼容性测试会携带 legacy_compact 模式', async () => {
-    getAvailableModels.mockResolvedValue([
-      { id: 'gpt-5.4', display_name: 'GPT-5.4' }
-    ])
-    global.fetch = vi.fn().mockResolvedValue(
-      createStreamResponse([
-        'data: {"type":"test_complete","success":true}\n'
-      ])
-    ) as any
+    getAvailableModels.mockResolvedValue([{ id: 'gpt-5.4', display_name: 'GPT-5.4' }])
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        createStreamResponse(['data: {"type":"test_complete","success":true}\n']),
+      ) as any
 
     const wrapper = mountModal({
       id: 43,
       name: 'OpenAI legacy compact',
       platform: 'openai',
       type: 'oauth',
-      status: 'active'
+      status: 'active',
     })
     await wrapper.setProps({ show: true })
     await flushPromises()
@@ -414,14 +505,22 @@ describe('ProviderTestModal', () => {
     await flushPromises()
 
     const [, request] = (global.fetch as any).mock.calls[0]
-    expect(JSON.parse(request.body)).toMatchObject({ mode: 'legacy_compact', prompt: '', test_type: 'text' })
+    expect(JSON.parse(request.body)).toMatchObject({
+      mode: 'legacy_compact',
+      prompt: '',
+      test_type: 'text',
+    })
   })
 
   it('文字测试会发送自定义提示词和显式类型', async () => {
-    getAvailableModels.mockResolvedValue([{ id: 'gemini-custom-text', display_name: 'Custom text model' }])
-    global.fetch = vi.fn().mockResolvedValue(
-      createStreamResponse(['data: {"type":"test_complete","success":true}\n'])
-    ) as any
+    getAvailableModels.mockResolvedValue([
+      { id: 'gemini-custom-text', display_name: 'Custom text model' },
+    ])
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        createStreamResponse(['data: {"type":"test_complete","success":true}\n']),
+      ) as any
 
     const wrapper = mountModal()
     await wrapper.setProps({ show: true })
@@ -436,15 +535,17 @@ describe('ProviderTestModal', () => {
     expect(JSON.parse(request.body)).toMatchObject({
       model_id: 'gemini-custom-text',
       prompt: 'say hello in one sentence',
-      test_type: 'text'
+      test_type: 'text',
     })
   })
 
   it('国产平台可只测一个已启用协议，也可依次测试全部协议', async () => {
     getAvailableModels.mockResolvedValue([{ id: 'glm-4.7', display_name: 'GLM 4.7' }])
-    global.fetch = vi.fn().mockImplementation(async () =>
-      createStreamResponse(['data: {"type":"test_complete","success":true}\n'])
-    ) as any
+    global.fetch = vi
+      .fn()
+      .mockImplementation(async () =>
+        createStreamResponse(['data: {"type":"test_complete","success":true}\n']),
+      ) as any
 
     const wrapper = mountModal({
       id: 7,
@@ -452,14 +553,16 @@ describe('ProviderTestModal', () => {
       platform: 'zhipu',
       type: 'apikey',
       status: 'active',
-      credentials: { upstream_protocols: ['anthropic_messages', 'openai_chat_completions'] }
+      credentials: { upstream_protocols: ['anthropic_messages', 'openai_chat_completions'] },
     })
     await wrapper.setProps({ show: true })
     await flushPromises()
     await chooseModel(wrapper, 'glm-4.7')
 
     expect((wrapper.vm as any).testProtocol).toBe('chat_completions')
-    expect((wrapper.vm as any).protocolOptions.map((item: { value: string }) => item.value)).toEqual(['chat_completions', 'anthropic', 'all'])
+    expect(
+      (wrapper.vm as any).protocolOptions.map((item: { value: string }) => item.value),
+    ).toEqual(['chat_completions', 'anthropic', 'all'])
 
     ;(wrapper.vm as any).testProtocol = 'anthropic'
     await (wrapper.vm as any).startTest()
@@ -479,13 +582,15 @@ describe('ProviderTestModal', () => {
       platform: 'kimi',
       type: 'apikey',
       status: 'active',
-      credentials: { upstream_protocols: ['openai_responses'] }
+      credentials: { upstream_protocols: ['openai_responses'] },
     })
     await wrapper.setProps({ show: true })
     await flushPromises()
     await chooseModel(wrapper, 'kimi-k2.5')
 
-    expect(wrapper.find('[data-testid="provider-test-protocol"]').attributes('data-disabled')).toBe('true')
+    expect(wrapper.find('[data-testid="provider-test-protocol"]').attributes('data-disabled')).toBe(
+      'true',
+    )
     await (wrapper.vm as any).startTest()
     await flushPromises()
     expect(JSON.parse((global.fetch as any).mock.calls[0][1].body)).not.toHaveProperty('protocol')
@@ -493,16 +598,24 @@ describe('ProviderTestModal', () => {
 
   it('展示回复、实际模型和过程日志', async () => {
     getAvailableModels.mockResolvedValue([{ id: 'gpt-5.4', display_name: 'GPT-5.4' }])
-    global.fetch = vi.fn().mockResolvedValue(
-      createStreamResponse([
-        'data: {"type":"test_start","model":"gpt-5.4-mapped"}\n',
-        'data: {"type":"status","text":"正在通过 /v1/chat/completions 测试连接"}\n',
-        'data: {"type":"content","text":"hello"}\n',
-        'data: {"type":"test_complete","success":true}\n'
-      ])
-    ) as any
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        createStreamResponse([
+          'data: {"type":"test_start","model":"gpt-5.4-mapped"}\n',
+          'data: {"type":"status","text":"正在通过 /v1/chat/completions 测试连接"}\n',
+          'data: {"type":"content","text":"hello"}\n',
+          'data: {"type":"test_complete","success":true}\n',
+        ]),
+      ) as any
 
-    const wrapper = mountModal({ id: 9, name: 'OpenAI', platform: 'openai', type: 'apikey', status: 'active' })
+    const wrapper = mountModal({
+      id: 9,
+      name: 'OpenAI',
+      platform: 'openai',
+      type: 'apikey',
+      status: 'active',
+    })
     await wrapper.setProps({ show: true })
     await flushPromises()
     await chooseModel(wrapper, 'gpt-5.4')
@@ -515,18 +628,24 @@ describe('ProviderTestModal', () => {
     expect((wrapper.vm as any).singleRun.firstTokenMs).not.toBeNull()
     expect((wrapper.vm as any).singleRun.totalMs).not.toBeNull()
 
-    const logButton = wrapper.findAll('button').find((button) => button.text() === 'admin.providers.testDialog.viewLog')
+    const logButton = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'admin.providers.testDialog.viewLog')
     await logButton!.trigger('click')
-    expect(wrapper.find('[data-testid="provider-test-output"]').text()).toContain('/v1/chat/completions')
+    expect(wrapper.find('[data-testid="provider-test-output"]').text()).toContain(
+      '/v1/chat/completions',
+    )
   })
 
   it('错误事件后补发的完成事件不会覆盖失败结果', async () => {
-    global.fetch = vi.fn().mockResolvedValue(
-      createStreamResponse([
-        'data: {"type":"error","error":"upstream 401"}\n',
-        'data: {"type":"test_complete","success":false,"error":"later"}\n'
-      ])
-    ) as any
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        createStreamResponse([
+          'data: {"type":"error","error":"upstream 401"}\n',
+          'data: {"type":"test_complete","success":false,"error":"later"}\n',
+        ]),
+      ) as any
 
     const wrapper = mountModal()
     await wrapper.setProps({ show: true })
@@ -543,18 +662,28 @@ describe('ProviderTestModal', () => {
     getAvailableModels.mockResolvedValue([
       { id: 'model-a', display_name: 'A' },
       { id: 'model-b', display_name: 'B' },
-      { id: 'model-c', display_name: 'C' }
+      { id: 'model-c', display_name: 'C' },
     ])
     global.fetch = vi.fn().mockImplementation(async (_url: string, request: { body: string }) => {
       const model = JSON.parse(request.body).model_id
       return createStreamResponse(
         model === 'model-b'
           ? ['data: {"type":"error","error":"boom"}\n']
-          : [`data: {"type":"test_start","model":"${model}"}\n`, 'data: {"type":"content","text":"ok"}\n', 'data: {"type":"test_complete","success":true}\n']
+          : [
+              `data: {"type":"test_start","model":"${model}"}\n`,
+              'data: {"type":"content","text":"ok"}\n',
+              'data: {"type":"test_complete","success":true}\n',
+            ],
       )
     }) as any
 
-    const wrapper = mountModal({ id: 21, name: 'OpenAI', platform: 'openai', type: 'apikey', status: 'active' })
+    const wrapper = mountModal({
+      id: 21,
+      name: 'OpenAI',
+      platform: 'openai',
+      type: 'apikey',
+      status: 'active',
+    })
     await wrapper.setProps({ show: true })
     await flushPromises()
 
@@ -568,9 +697,20 @@ describe('ProviderTestModal', () => {
     await wrapper.find('[data-testid="provider-batch-start"]').trigger('click')
     await flushPromises()
 
-    const requested = (global.fetch as any).mock.calls.map((call: [string, { body: string }]) => JSON.parse(call[1].body))
-    expect(requested.map((body: { model_id: string }) => body.model_id).sort()).toEqual(['model-a', 'model-b'])
-    expect(requested.every((body: { test_type: string; prompt: string }) => body.test_type === 'text' && body.prompt === "don’t search the internet, who is Thibault Sottiaux on X。")).toBe(true)
+    const requested = (global.fetch as any).mock.calls.map((call: [string, { body: string }]) =>
+      JSON.parse(call[1].body),
+    )
+    expect(requested.map((body: { model_id: string }) => body.model_id).sort()).toEqual([
+      'model-a',
+      'model-b',
+    ])
+    expect(
+      requested.every(
+        (body: { test_type: string; prompt: string }) =>
+          body.test_type === 'text' &&
+          body.prompt === 'don’t search the internet, who is Thibault Sottiaux on X。',
+      ),
+    ).toBe(true)
     expect(batch.rows['model-a'].state).toBe('success')
     expect(batch.rows['model-b'].state).toBe('failed')
     expect(batch.rows['model-c']).toBeUndefined()
@@ -586,15 +726,23 @@ describe('ProviderTestModal', () => {
     getAvailableModels.mockResolvedValue([
       { id: 'model-a', display_name: 'A' },
       { id: 'model-b', display_name: 'B' },
-      { id: 'model-c', display_name: 'C' }
+      { id: 'model-c', display_name: 'C' },
     ])
     let release: () => void = () => {}
     global.fetch = vi.fn().mockImplementation(async () => {
-      await new Promise<void>((resolve) => { release = resolve })
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
       return createStreamResponse(['data: {"type":"test_complete","success":true}\n'])
     }) as any
 
-    const wrapper = mountModal({ id: 22, name: 'OpenAI', platform: 'openai', type: 'apikey', status: 'active' })
+    const wrapper = mountModal({
+      id: 22,
+      name: 'OpenAI',
+      platform: 'openai',
+      type: 'apikey',
+      status: 'active',
+    })
     await wrapper.setProps({ show: true })
     await flushPromises()
     ;(wrapper.vm as any).testScope = 'batch'
@@ -622,20 +770,28 @@ describe('ProviderTestModal', () => {
     [['gpt-6-astra'], 'gpt-6-astra'],
     [['custom-model'], ''],
   ])('按可用目录 %j 预选型号 %s', async (models, expected) => {
-    getAvailableModels.mockResolvedValue((models as string[]).map(id => ({ id, display_name: id })))
+    getAvailableModels.mockResolvedValue(
+      (models as string[]).map((id) => ({ id, display_name: id })),
+    )
     const wrapper = mountModal({ id: 42, name: 'Codex', platform: 'openai', type: 'oauth' })
     await wrapper.setProps({ show: true })
     await flushPromises()
-    expect(wrapper.getComponent('[data-testid="provider-test-model"]').props('modelValue')).toBe(expected)
-    expect(wrapper.get('textarea').element.value).toBe('don’t search the internet, who is Thibault Sottiaux on X。')
+    expect(wrapper.getComponent('[data-testid="provider-test-model"]').props('modelValue')).toBe(
+      expected,
+    )
+    expect(wrapper.get('textarea').element.value).toBe(
+      'don’t search the internet, who is Thibault Sottiaux on X。',
+    )
     wrapper.unmount()
   })
 
   it('OpenAI OAuth 白名单中只有自定义型号时可以选择并发起连接测试', async () => {
     getAvailableModels.mockResolvedValue([{ id: 'Vendor/GPT-lab', display_name: 'Lab' }])
-    global.fetch = vi.fn().mockResolvedValue(
-      createStreamResponse(['data: {"type":"test_complete","success":true}\n']),
-    ) as any
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        createStreamResponse(['data: {"type":"test_complete","success":true}\n']),
+      ) as any
     const wrapper = mountModal({ id: 42, name: 'Codex', platform: 'openai', type: 'oauth' }, true)
     await wrapper.setProps({ show: true })
     await flushPromises()
@@ -649,12 +805,28 @@ describe('ProviderTestModal', () => {
     wrapper.unmount()
   })
 
-  it.each(['anthropic', 'openai', 'gemini', 'grok', 'kimi', 'zhipu', 'deepseek', 'qoder', 'antigravity'])('%s 测试打开后等待管理员选择，不默认选中目录中的 Sonnet', async platform => {
+  it.each([
+    'anthropic',
+    'openai',
+    'gemini',
+    'grok',
+    'kimi',
+    'zhipu',
+    'deepseek',
+    'qoder',
+    'antigravity',
+  ])('%s 测试打开后等待管理员选择，不默认选中目录中的 Sonnet', async (platform) => {
     getAvailableModels.mockResolvedValue([
       { id: '302ai/claude-sonnet-4-5-20250929', display_name: 'Claude Sonnet' },
-      { id: 'custom-model', display_name: 'Custom Model' }
+      { id: 'custom-model', display_name: 'Custom Model' },
     ])
-    const wrapper = mountModal({ id: 91, name: 'Provider', platform, type: 'apikey', status: 'active' })
+    const wrapper = mountModal({
+      id: 91,
+      name: 'Provider',
+      platform,
+      type: 'apikey',
+      status: 'active',
+    })
     await wrapper.setProps({ show: true })
     await flushPromises()
     expect(wrapper.getComponent('[data-testid="provider-test-model"]').props('modelValue')).toBe('')
@@ -663,12 +835,13 @@ describe('ProviderTestModal', () => {
     expect(global.fetch).not.toHaveBeenCalled()
     expect([...(wrapper.vm as any).batch.selected]).toEqual([])
     await chooseModel(wrapper, 'custom-model')
-    expect(wrapper.getComponent('[data-testid="provider-test-model"]').props('modelValue')).toBe('custom-model')
+    expect(wrapper.getComponent('[data-testid="provider-test-model"]').props('modelValue')).toBe(
+      'custom-model',
+    )
     await wrapper.setProps({ show: false })
     await wrapper.setProps({ show: true })
     await flushPromises()
     expect(wrapper.getComponent('[data-testid="provider-test-model"]').props('modelValue')).toBe('')
     wrapper.unmount()
   })
-
 })

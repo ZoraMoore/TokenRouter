@@ -17,7 +17,7 @@
         :class="[
           'input w-full min-h-[80px] transition duration-normal resize-y',
           error ? 'input-error ring-2 ring-red-500/20' : '',
-          disabled ? 'cursor-not-allowed bg-gray-100 opacity-60 dark:bg-dark-900' : ''
+          disabled ? 'cursor-not-allowed bg-gray-100 opacity-60 dark:bg-dark-900' : '',
         ]"
         @input="onInput"
         @change="$emit('change', ($event.target as HTMLTextAreaElement).value)"
@@ -55,7 +55,7 @@ const props = withDefaults(defineProps<Props>(), {
   disabled: false,
   required: false,
   readonly: false,
-  rows: 3
+  rows: 3,
 })
 
 const emit = defineEmits<{
@@ -76,6 +76,6 @@ const onInput = (event: Event) => {
 // Expose focus method
 defineExpose({
   focus: () => textAreaRef.value?.focus(),
-  select: () => textAreaRef.value?.select()
+  select: () => textAreaRef.value?.select(),
 })
 </script>

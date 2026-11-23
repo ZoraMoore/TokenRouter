@@ -8,7 +8,7 @@ import type {
   UserSubscription,
   AssignSubscriptionRequest,
   ExtendSubscriptionRequest,
-  PaginatedResponse
+  PaginatedResponse,
 } from '@/types'
 
 /**
@@ -31,7 +31,7 @@ export async function list(
   },
   options?: {
     signal?: AbortSignal
-  }
+  },
 ): Promise<PaginatedResponse<UserSubscription>> {
   const { data } = await apiClient.get<PaginatedResponse<UserSubscription>>(
     '/admin/subscriptions',
@@ -39,10 +39,10 @@ export async function list(
       params: {
         page,
         page_size: pageSize,
-        ...filters
+        ...filters,
       },
-      signal: options?.signal
-    }
+      signal: options?.signal,
+    },
   )
   return data
 }
@@ -65,11 +65,11 @@ export async function assign(request: AssignSubscriptionRequest): Promise<UserSu
  */
 export async function extend(
   id: number,
-  request: ExtendSubscriptionRequest
+  request: ExtendSubscriptionRequest,
 ): Promise<UserSubscription> {
   const { data } = await apiClient.post<UserSubscription>(
     `/admin/subscriptions/${id}/extend`,
-    request
+    request,
   )
   return data
 }
@@ -97,11 +97,11 @@ export async function restore(id: number): Promise<UserSubscription> {
  */
 export async function resetQuota(
   id: number,
-  options: { daily: boolean; weekly: boolean; monthly: boolean }
+  options: { daily: boolean; weekly: boolean; monthly: boolean },
 ): Promise<UserSubscription> {
   const { data } = await apiClient.post<UserSubscription>(
     `/admin/subscriptions/${id}/reset-quota`,
-    options
+    options,
   )
   return data
 }

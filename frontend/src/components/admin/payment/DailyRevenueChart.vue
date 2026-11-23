@@ -28,7 +28,7 @@ import {
   LineElement,
   Tooltip,
   Legend,
-  Filler
+  Filler,
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 import { externalTooltipHandler, hideExternalTooltip } from '@/utils/chartExternalTooltip'
@@ -54,15 +54,15 @@ const colors = [
 
 const chartData = computed(() => {
   if (!props.data || props.data.length === 0) return null
-  const currencies = [...new Set(props.data.flatMap(day => Object.keys(day.amount)))].sort()
+  const currencies = [...new Set(props.data.flatMap((day) => Object.keys(day.amount)))].sort()
   return {
-    labels: props.data.map(d => d.date),
+    labels: props.data.map((d) => d.date),
     datasets: [
       ...currencies.map((currency, index) => {
         const [borderColor, backgroundColor] = colors[index % colors.length]
         return {
           label: `${currency} ${t('payment.admin.revenue')}`,
-          data: props.data.map(day => day.amount[currency] || 0),
+          data: props.data.map((day) => day.amount[currency] || 0),
           borderColor,
           backgroundColor,
           fill: true,
@@ -73,7 +73,7 @@ const chartData = computed(() => {
       }),
       {
         label: t('payment.admin.orderCount'),
-        data: props.data.map(d => d.count),
+        data: props.data.map((d) => d.count),
         borderColor: 'rgb(16, 185, 129)',
         backgroundColor: 'rgba(16, 185, 129, 0.1)',
         fill: false,
@@ -81,8 +81,8 @@ const chartData = computed(() => {
         pointRadius: 3,
         pointHoverRadius: 5,
         yAxisID: 'y1',
-      }
-    ]
+      },
+    ],
   }
 })
 
@@ -103,14 +103,14 @@ const chartOptions = {
       position: 'right' as const,
       title: { display: true, text: t('payment.admin.orderCount') },
       grid: { drawOnChartArea: false },
-    }
+    },
   },
   plugins: {
     legend: { position: 'top' as const },
     tooltip: {
       enabled: false,
-      external: externalTooltipHandler
-    }
-  }
+      external: externalTooltipHandler,
+    },
+  },
 }
 </script>

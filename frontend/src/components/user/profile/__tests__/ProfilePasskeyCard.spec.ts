@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   rename: vi.fn(),
   remove: vi.fn(),
   showSuccess: vi.fn(),
-  showError: vi.fn()
+  showError: vi.fn(),
 }))
 
 vi.mock('@/api', () => ({
@@ -18,21 +18,21 @@ vi.mock('@/api', () => ({
     list: mocks.list,
     register: mocks.register,
     rename: mocks.rename,
-    remove: mocks.remove
-  }
+    remove: mocks.remove,
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showSuccess: mocks.showSuccess,
-    showError: mocks.showError
-  })
+    showError: mocks.showError,
+  }),
 }))
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => key
-  })
+    t: (key: string) => key,
+  }),
 }))
 
 // 锁定禁用态与公开设置变更竞态下的静默行为，真实错误仍需提示用户。
@@ -46,7 +46,7 @@ describe('ProfilePasskeyCard', () => {
   it('does not request credentials while passkeys are disabled', async () => {
     const wrapper = mount(ProfilePasskeyCard, {
       props: { enabled: false },
-      global: { stubs: { Icon: true } }
+      global: { stubs: { Icon: true } },
     })
 
     await flushPromises()
@@ -61,7 +61,7 @@ describe('ProfilePasskeyCard', () => {
 
     mount(ProfilePasskeyCard, {
       props: { enabled: true },
-      global: { stubs: { Icon: true } }
+      global: { stubs: { Icon: true } },
     })
     await flushPromises()
 
@@ -74,7 +74,7 @@ describe('ProfilePasskeyCard', () => {
 
     mount(ProfilePasskeyCard, {
       props: { enabled: true },
-      global: { stubs: { Icon: true } }
+      global: { stubs: { Icon: true } },
     })
     await flushPromises()
 

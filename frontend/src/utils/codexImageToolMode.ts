@@ -7,14 +7,17 @@ export const CODEX_IMAGE_GENERATION_POLICY_KEY = 'codex_image_generation_explici
 type CodexImageToolCleanupMode = 'delete' | 'null'
 
 // 显式 strip 的限制最强，读取时必须优先于新旧桥接开关。
-export function readCodexImageToolMode(extra: Record<string, unknown> | null | undefined): CodexImageToolMode {
+export function readCodexImageToolMode(
+  extra: Record<string, unknown> | null | undefined,
+): CodexImageToolMode {
   if (extra?.[CODEX_IMAGE_GENERATION_POLICY_KEY] === 'strip') {
     return 'block'
   }
 
-  const bridgeValue = typeof extra?.[CODEX_IMAGE_GENERATION_BRIDGE_KEY] === 'boolean'
-    ? extra[CODEX_IMAGE_GENERATION_BRIDGE_KEY]
-    : extra?.[LEGACY_CODEX_IMAGE_GENERATION_BRIDGE_KEY]
+  const bridgeValue =
+    typeof extra?.[CODEX_IMAGE_GENERATION_BRIDGE_KEY] === 'boolean'
+      ? extra[CODEX_IMAGE_GENERATION_BRIDGE_KEY]
+      : extra?.[LEGACY_CODEX_IMAGE_GENERATION_BRIDGE_KEY]
   if (bridgeValue === true) return 'enabled'
   if (bridgeValue === false) return 'disabled'
   return 'inherit'
@@ -24,7 +27,7 @@ export function readCodexImageToolMode(extra: Record<string, unknown> | null | u
 export function applyCodexImageToolMode(
   extra: Record<string, unknown>,
   mode: CodexImageToolMode,
-  cleanupMode: CodexImageToolCleanupMode = 'delete'
+  cleanupMode: CodexImageToolCleanupMode = 'delete',
 ): Record<string, unknown> {
   const clear = (key: string) => {
     if (cleanupMode === 'null') {

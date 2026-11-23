@@ -384,7 +384,10 @@ export interface OpsUserConcurrencyStatsResponse {
   timestamp?: string
 }
 
-export async function getConcurrencyStats(platform?: string, groupId?: number | null): Promise<OpsConcurrencyStatsResponse> {
+export async function getConcurrencyStats(
+  platform?: string,
+  groupId?: number | null,
+): Promise<OpsConcurrencyStatsResponse> {
   const params: Record<string, any> = {}
   if (platform) {
     params.platform = platform
@@ -393,12 +396,16 @@ export async function getConcurrencyStats(platform?: string, groupId?: number | 
     params.group_id = groupId
   }
 
-  const { data } = await apiClient.get<OpsConcurrencyStatsResponse>('/admin/ops/concurrency', { params })
+  const { data } = await apiClient.get<OpsConcurrencyStatsResponse>('/admin/ops/concurrency', {
+    params,
+  })
   return data
 }
 
 export async function getUserConcurrencyStats(): Promise<OpsUserConcurrencyStatsResponse> {
-  const { data } = await apiClient.get<OpsUserConcurrencyStatsResponse>('/admin/ops/user-concurrency')
+  const { data } = await apiClient.get<OpsUserConcurrencyStatsResponse>(
+    '/admin/ops/user-concurrency',
+  )
   return data
 }
 
@@ -445,7 +452,10 @@ export interface OpsProviderAvailabilityStatsResponse {
   timestamp?: string
 }
 
-export async function getProviderAvailabilityStats(platform?: string, groupId?: number | null): Promise<OpsProviderAvailabilityStatsResponse> {
+export async function getProviderAvailabilityStats(
+  platform?: string,
+  groupId?: number | null,
+): Promise<OpsProviderAvailabilityStatsResponse> {
   const params: Record<string, any> = {}
   if (platform) {
     params.platform = platform
@@ -453,7 +463,10 @@ export async function getProviderAvailabilityStats(platform?: string, groupId?: 
   if (typeof groupId === 'number' && groupId > 0) {
     params.group_id = groupId
   }
-  const { data } = await apiClient.get<OpsProviderAvailabilityStatsResponse>('/admin/ops/provider-availability', { params })
+  const { data } = await apiClient.get<OpsProviderAvailabilityStatsResponse>(
+    '/admin/ops/provider-availability',
+    { params },
+  )
   return data
 }
 
@@ -482,7 +495,7 @@ export interface OpsRealtimeTrafficSummaryResponse {
 export async function getRealtimeTrafficSummary(
   window: string,
   platform?: string,
-  groupId?: number | null
+  groupId?: number | null,
 ): Promise<OpsRealtimeTrafficSummaryResponse> {
   const params: Record<string, any> = { window }
   if (platform) {
@@ -492,7 +505,10 @@ export async function getRealtimeTrafficSummary(
     params.group_id = groupId
   }
 
-  const { data } = await apiClient.get<OpsRealtimeTrafficSummaryResponse>('/admin/ops/realtime-traffic', { params })
+  const { data } = await apiClient.get<OpsRealtimeTrafficSummaryResponse>(
+    '/admin/ops/realtime-traffic',
+    { params },
+  )
   return data
 }
 
@@ -578,9 +594,9 @@ export interface EmailNotificationConfig {
 }
 
 export interface OpsMetricThresholds {
-  sla_percent_min?: number | null                 // SLA低于此值变红
-  ttft_p99_ms_max?: number | null                 // TTFT P99高于此值变红
-  request_error_rate_percent_max?: number | null  // 请求错误率高于此值变红
+  sla_percent_min?: number | null // SLA低于此值变红
+  ttft_p99_ms_max?: number | null // TTFT P99高于此值变红
+  request_error_rate_percent_max?: number | null // 请求错误率高于此值变红
   upstream_error_rate_percent_max?: number | null // 上游错误率高于此值变红
 }
 
@@ -759,7 +775,6 @@ export interface OpsErrorLog {
   upstream_model?: string
   request_type?: number | null
   user_agent?: string
-
 }
 
 export interface OpsErrorDetail extends OpsErrorLog {
@@ -786,111 +801,123 @@ export type OpsErrorLogsResponse = PaginatedResponse<OpsErrorLog>
 
 export async function getDashboardOverview(
   params: {
-  time_range?: '5m' | '30m' | '1h' | '6h' | '24h'
-  start_time?: string
-  end_time?: string
-  platform?: string
-  group_id?: number | null
+    time_range?: '5m' | '30m' | '1h' | '6h' | '24h'
+    start_time?: string
+    end_time?: string
+    platform?: string
+    group_id?: number | null
   },
-  options: OpsRequestOptions = {}
+  options: OpsRequestOptions = {},
 ): Promise<OpsDashboardOverview> {
   const { data } = await apiClient.get<OpsDashboardOverview>('/admin/ops/dashboard/overview', {
     params,
-    signal: options.signal
+    signal: options.signal,
   })
   return data
 }
 
 export async function getDashboardSnapshotV2(
   params: {
-  time_range?: '5m' | '30m' | '1h' | '6h' | '24h'
-  start_time?: string
-  end_time?: string
-  platform?: string
-  group_id?: number | null
+    time_range?: '5m' | '30m' | '1h' | '6h' | '24h'
+    start_time?: string
+    end_time?: string
+    platform?: string
+    group_id?: number | null
   },
-  options: OpsRequestOptions = {}
+  options: OpsRequestOptions = {},
 ): Promise<OpsDashboardSnapshotV2Response> {
-  const { data } = await apiClient.get<OpsDashboardSnapshotV2Response>('/admin/ops/dashboard/snapshot-v2', {
-    params,
-    signal: options.signal
-  })
+  const { data } = await apiClient.get<OpsDashboardSnapshotV2Response>(
+    '/admin/ops/dashboard/snapshot-v2',
+    {
+      params,
+      signal: options.signal,
+    },
+  )
   return data
 }
 
 export async function getThroughputTrend(
   params: {
-  time_range?: '5m' | '30m' | '1h' | '6h' | '24h'
-  start_time?: string
-  end_time?: string
-  platform?: string
-  group_id?: number | null
+    time_range?: '5m' | '30m' | '1h' | '6h' | '24h'
+    start_time?: string
+    end_time?: string
+    platform?: string
+    group_id?: number | null
   },
-  options: OpsRequestOptions = {}
+  options: OpsRequestOptions = {},
 ): Promise<OpsThroughputTrendResponse> {
-  const { data } = await apiClient.get<OpsThroughputTrendResponse>('/admin/ops/dashboard/throughput-trend', {
-    params,
-    signal: options.signal
-  })
+  const { data } = await apiClient.get<OpsThroughputTrendResponse>(
+    '/admin/ops/dashboard/throughput-trend',
+    {
+      params,
+      signal: options.signal,
+    },
+  )
   return data
 }
 
 export async function getLatencyHistogram(
   params: OpsLatencyHistogramParams,
-  options: OpsRequestOptions = {}
+  options: OpsRequestOptions = {},
 ): Promise<OpsLatencyHistogramResponse> {
   const { bucket_boundaries_ms: boundaries, ...filterParams } = params
-  const { data } = await apiClient.get<OpsLatencyHistogramResponse>('/admin/ops/dashboard/latency-histogram', {
-    params: {
-      ...filterParams,
-      bucket_boundaries_ms: boundaries?.join(',')
+  const { data } = await apiClient.get<OpsLatencyHistogramResponse>(
+    '/admin/ops/dashboard/latency-histogram',
+    {
+      params: {
+        ...filterParams,
+        bucket_boundaries_ms: boundaries?.join(','),
+      },
+      signal: options.signal,
     },
-    signal: options.signal
-  })
+  )
   return data
 }
 
 export async function getErrorTrend(
   params: {
-  time_range?: '5m' | '30m' | '1h' | '6h' | '24h'
-  start_time?: string
-  end_time?: string
-  platform?: string
-  group_id?: number | null
+    time_range?: '5m' | '30m' | '1h' | '6h' | '24h'
+    start_time?: string
+    end_time?: string
+    platform?: string
+    group_id?: number | null
   },
-  options: OpsRequestOptions = {}
+  options: OpsRequestOptions = {},
 ): Promise<OpsErrorTrendResponse> {
   const { data } = await apiClient.get<OpsErrorTrendResponse>('/admin/ops/dashboard/error-trend', {
     params,
-    signal: options.signal
+    signal: options.signal,
   })
   return data
 }
 
 export async function getErrorDistribution(
   params: {
-  time_range?: '5m' | '30m' | '1h' | '6h' | '24h'
-  start_time?: string
-  end_time?: string
-  platform?: string
-  group_id?: number | null
+    time_range?: '5m' | '30m' | '1h' | '6h' | '24h'
+    start_time?: string
+    end_time?: string
+    platform?: string
+    group_id?: number | null
   },
-  options: OpsRequestOptions = {}
+  options: OpsRequestOptions = {},
 ): Promise<OpsErrorDistributionResponse> {
-  const { data } = await apiClient.get<OpsErrorDistributionResponse>('/admin/ops/dashboard/error-distribution', {
-    params,
-    signal: options.signal
-  })
+  const { data } = await apiClient.get<OpsErrorDistributionResponse>(
+    '/admin/ops/dashboard/error-distribution',
+    {
+      params,
+      signal: options.signal,
+    },
+  )
   return data
 }
 
 export async function getTokenStats(
   params: OpsTokenStatsParams,
-  options: OpsRequestOptions = {}
+  options: OpsRequestOptions = {},
 ): Promise<OpsTokenStatsResponse> {
   const { data } = await apiClient.get<OpsTokenStatsResponse>('/admin/ops/dashboard/token-stats', {
     params,
-    signal: options.signal
+    signal: options.signal,
   })
   return data
 }
@@ -898,7 +925,7 @@ export async function getTokenStats(
 export type OpsErrorListView = 'errors' | 'excluded' | 'all'
 
 export type OpsErrorListQueryParams = {
- request_id?: string
+  request_id?: string
   page?: number
   page_size?: number
   time_range?: string
@@ -930,19 +957,29 @@ export type OpsErrorListQueryParams = {
 }
 
 // Legacy unified endpoints
-export async function listErrorLogs(params: OpsErrorListQueryParams): Promise<OpsErrorLogsResponse> {
+export async function listErrorLogs(
+  params: OpsErrorListQueryParams,
+): Promise<OpsErrorLogsResponse> {
   const { data } = await apiClient.get<OpsErrorLogsResponse>('/admin/ops/errors', { params })
   return data
 }
 
 // New split endpoints
-export async function listRequestErrors(params: OpsErrorListQueryParams): Promise<OpsErrorLogsResponse> {
-  const { data } = await apiClient.get<OpsErrorLogsResponse>('/admin/ops/request-errors', { params })
+export async function listRequestErrors(
+  params: OpsErrorListQueryParams,
+): Promise<OpsErrorLogsResponse> {
+  const { data } = await apiClient.get<OpsErrorLogsResponse>('/admin/ops/request-errors', {
+    params,
+  })
   return data
 }
 
-export async function listUpstreamErrors(params: OpsErrorListQueryParams): Promise<OpsErrorLogsResponse> {
-  const { data } = await apiClient.get<OpsErrorLogsResponse>('/admin/ops/upstream-errors', { params })
+export async function listUpstreamErrors(
+  params: OpsErrorListQueryParams,
+): Promise<OpsErrorLogsResponse> {
+  const { data } = await apiClient.get<OpsErrorLogsResponse>('/admin/ops/upstream-errors', {
+    params,
+  })
   return data
 }
 
@@ -959,15 +996,20 @@ export async function getUpstreamErrorDetail(id: number): Promise<OpsErrorDetail
 export async function listRequestErrorUpstreamErrors(
   id: number,
   params: OpsErrorListQueryParams = {},
-  options: { include_detail?: boolean } = {}
+  options: { include_detail?: boolean } = {},
 ): Promise<PaginatedResponse<OpsErrorDetail>> {
   const query: Record<string, any> = { ...params }
   if (options.include_detail) query.include_detail = '1'
-  const { data } = await apiClient.get<PaginatedResponse<OpsErrorDetail>>(`/admin/ops/request-errors/${id}/upstream-errors`, { params: query })
+  const { data } = await apiClient.get<PaginatedResponse<OpsErrorDetail>>(
+    `/admin/ops/request-errors/${id}/upstream-errors`,
+    { params: query },
+  )
   return data
 }
 
-export async function listRequestDetails(params: OpsRequestDetailsParams): Promise<OpsRequestDetailsResponse> {
+export async function listRequestDetails(
+  params: OpsRequestDetailsParams,
+): Promise<OpsRequestDetailsResponse> {
   const { data } = await apiClient.get<OpsRequestDetailsResponse>('/admin/ops/requests', { params })
   return data
 }
@@ -1016,7 +1058,10 @@ export async function getAlertEvent(id: number): Promise<AlertEvent> {
   return data
 }
 
-export async function updateAlertEventStatus(id: number, status: 'resolved' | 'manual_resolved'): Promise<void> {
+export async function updateAlertEventStatus(
+  id: number,
+  status: 'resolved' | 'manual_resolved',
+): Promise<void> {
   await apiClient.put(`/admin/ops/alert-events/${id}/status`, { status })
 }
 
@@ -1033,12 +1078,19 @@ export async function createAlertSilence(payload: {
 
 // Email notification config
 export async function getEmailNotificationConfig(): Promise<EmailNotificationConfig> {
-  const { data } = await apiClient.get<EmailNotificationConfig>('/admin/ops/email-notification/config')
+  const { data } = await apiClient.get<EmailNotificationConfig>(
+    '/admin/ops/email-notification/config',
+  )
   return data
 }
 
-export async function updateEmailNotificationConfig(config: EmailNotificationConfig): Promise<EmailNotificationConfig> {
-  const { data } = await apiClient.put<EmailNotificationConfig>('/admin/ops/email-notification/config', config)
+export async function updateEmailNotificationConfig(
+  config: EmailNotificationConfig,
+): Promise<EmailNotificationConfig> {
+  const { data } = await apiClient.put<EmailNotificationConfig>(
+    '/admin/ops/email-notification/config',
+    config,
+  )
   return data
 }
 
@@ -1048,7 +1100,9 @@ export async function getAlertRuntimeSettings(): Promise<OpsAlertRuntimeSettings
   return data
 }
 
-export async function updateAlertRuntimeSettings(config: OpsAlertRuntimeSettings): Promise<OpsAlertRuntimeSettings> {
+export async function updateAlertRuntimeSettings(
+  config: OpsAlertRuntimeSettings,
+): Promise<OpsAlertRuntimeSettings> {
   const { data } = await apiClient.put<OpsAlertRuntimeSettings>('/admin/ops/runtime/alert', config)
   return data
 }
@@ -1058,7 +1112,9 @@ export async function getRuntimeLogConfig(): Promise<OpsRuntimeLogConfig> {
   return data
 }
 
-export async function updateRuntimeLogConfig(config: OpsRuntimeLogConfig): Promise<OpsRuntimeLogConfig> {
+export async function updateRuntimeLogConfig(
+  config: OpsRuntimeLogConfig,
+): Promise<OpsRuntimeLogConfig> {
   const { data } = await apiClient.put<OpsRuntimeLogConfig>('/admin/ops/runtime/logging', config)
   return data
 }
@@ -1069,12 +1125,19 @@ export async function resetRuntimeLogConfig(): Promise<OpsRuntimeLogConfig> {
 }
 
 export async function listSystemLogs(params: OpsSystemLogQuery): Promise<OpsSystemLogListResponse> {
-  const { data } = await apiClient.get<OpsSystemLogListResponse>('/admin/ops/system-logs', { params })
+  const { data } = await apiClient.get<OpsSystemLogListResponse>('/admin/ops/system-logs', {
+    params,
+  })
   return data
 }
 
-export async function cleanupSystemLogs(payload: OpsSystemLogCleanupRequest): Promise<{ deleted: number }> {
-  const { data } = await apiClient.post<{ deleted: number }>('/admin/ops/system-logs/cleanup', payload)
+export async function cleanupSystemLogs(
+  payload: OpsSystemLogCleanupRequest,
+): Promise<{ deleted: number }> {
+  const { data } = await apiClient.post<{ deleted: number }>(
+    '/admin/ops/system-logs/cleanup',
+    payload,
+  )
   return data
 }
 
@@ -1089,7 +1152,9 @@ export async function getAdvancedSettings(): Promise<OpsAdvancedSettings> {
   return data
 }
 
-export async function updateAdvancedSettings(config: OpsAdvancedSettings): Promise<OpsAdvancedSettings> {
+export async function updateAdvancedSettings(
+  config: OpsAdvancedSettings,
+): Promise<OpsAdvancedSettings> {
   const { data } = await apiClient.put<OpsAdvancedSettings>('/admin/ops/advanced-settings', config)
   return data
 }
@@ -1150,7 +1215,7 @@ export const opsAPI = {
   updateMetricThresholds,
   listSystemLogs,
   cleanupSystemLogs,
-  getSystemLogSinkHealth
+  getSystemLogSinkHealth,
 }
 
 export default opsAPI

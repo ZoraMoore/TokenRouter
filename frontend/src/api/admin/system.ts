@@ -27,7 +27,7 @@ export interface VersionInfo {
  */
 export async function checkUpdates(force = false): Promise<VersionInfo> {
   const { data } = await apiClient.get<VersionInfo>('/admin/system/check-updates', {
-    params: force ? { force: 'true' } : undefined
+    params: force ? { force: 'true' } : undefined,
   })
   return data
 }
@@ -46,7 +46,7 @@ export interface RollbackVersionInfo {
 /** 获取允许回退的版本，最多返回当前版本之前的 3 个版本。 */
 export async function getRollbackVersions(): Promise<{ versions: RollbackVersionInfo[] }> {
   const { data } = await apiClient.get<{ versions: RollbackVersionInfo[] }>(
-    '/admin/system/rollback-versions'
+    '/admin/system/rollback-versions',
   )
   return data
 }
@@ -63,7 +63,7 @@ const UPDATE_REQUEST_TIMEOUT_MS = 15 * 60 * 1000
  */
 export async function performUpdate(): Promise<UpdateResult> {
   const { data } = await apiClient.post<UpdateResult>('/admin/system/update', undefined, {
-    timeout: UPDATE_REQUEST_TIMEOUT_MS
+    timeout: UPDATE_REQUEST_TIMEOUT_MS,
   })
   return data
 }
@@ -76,7 +76,7 @@ export async function rollback(version?: string): Promise<UpdateResult> {
   const { data } = await apiClient.post<UpdateResult>(
     '/admin/system/rollback',
     version ? { version } : undefined,
-    { timeout: UPDATE_REQUEST_TIMEOUT_MS }
+    { timeout: UPDATE_REQUEST_TIMEOUT_MS },
   )
   return data
 }
@@ -94,7 +94,7 @@ export const systemAPI = {
   performUpdate,
   getRollbackVersions,
   rollback,
-  restartService
+  restartService,
 }
 
 export default systemAPI

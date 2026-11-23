@@ -10,7 +10,7 @@ export default createFallbackIcon('square', [
       height: '18',
       x: '3',
       y: '3',
-      rx: '2'
-    }
-  ]
+      rx: '2',
+    },
+  ],
 ])

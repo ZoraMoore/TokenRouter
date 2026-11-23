@@ -8,8 +8,14 @@ import { LOGIN_AGREEMENT_STORAGE_KEY } from '@/utils/loginAgreement'
 
 // 只替换外部认证和验证码，真实渲染表单、协议复选框、Tooltip 与 OAuth 按钮。
 const mocks = vi.hoisted(() => ({
-  settings: vi.fn(), login: vi.fn(), register: vi.fn(), passkey: vi.fn(),
-  startOAuth: vi.fn(), verify: vi.fn(), warning: vi.fn(), error: vi.fn(),
+  settings: vi.fn(),
+  login: vi.fn(),
+  register: vi.fn(),
+  passkey: vi.fn(),
+  startOAuth: vi.fn(),
+  verify: vi.fn(),
+  warning: vi.fn(),
+  error: vi.fn(),
   location: { href: 'http://localhost/login', protocol: 'http:', hostname: 'localhost' },
 }))
 
@@ -18,15 +24,25 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),
 }))
 vi.mock('vue-i18n', async (importOriginal) => ({
-  ...await importOriginal<typeof import('vue-i18n')>(),
+  ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({ t: (key: string) => key, locale: { value: 'zh' } }),
 }))
 vi.mock('@/stores', () => ({
-  useAuthStore: () => ({ login: mocks.login, register: mocks.register, loginWithPasskey: mocks.passkey, isAuthenticated: false }),
-  useAppStore: () => ({ showError: mocks.error, showWarning: mocks.warning, showSuccess: vi.fn(), publicSettingsLoaded: true }),
+  useAuthStore: () => ({
+    login: mocks.login,
+    register: mocks.register,
+    loginWithPasskey: mocks.passkey,
+    isAuthenticated: false,
+  }),
+  useAppStore: () => ({
+    showError: mocks.error,
+    showWarning: mocks.warning,
+    showSuccess: vi.fn(),
+    publicSettingsLoaded: true,
+  }),
 }))
 vi.mock('@/api/auth', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/api/auth')>(),
+  ...(await importOriginal<typeof import('@/api/auth')>()),
   getPublicSettings: mocks.settings,
   startOAuthLogin: mocks.startOAuth,
   isWeChatWebOAuthEnabled: () => false,
@@ -49,11 +65,20 @@ const OneTapStub = defineComponent({
 })
 
 const baseSettings = {
-  registration_enabled: true, email_verify_enabled: false, invitation_code_enabled: false,
-  registration_email_suffix_whitelist: [], turnstile_enabled: false,
-  github_oauth_enabled: true, google_oauth_enabled: true, linuxdo_oauth_enabled: true,
-  dingtalk_oauth_enabled: true, oidc_oauth_enabled: true, oidc_oauth_provider_name: 'OIDC',
-  passkey_enabled: true, login_agreement_enabled: true, login_agreement_mode: 'checkbox',
+  registration_enabled: true,
+  email_verify_enabled: false,
+  invitation_code_enabled: false,
+  registration_email_suffix_whitelist: [],
+  turnstile_enabled: false,
+  github_oauth_enabled: true,
+  google_oauth_enabled: true,
+  linuxdo_oauth_enabled: true,
+  dingtalk_oauth_enabled: true,
+  oidc_oauth_enabled: true,
+  oidc_oauth_provider_name: 'OIDC',
+  passkey_enabled: true,
+  login_agreement_enabled: true,
+  login_agreement_mode: 'checkbox',
   login_agreement_revision: 'current-revision',
   login_agreement_documents: [{ id: 'terms', title: '服务条款', content: '测试条款' }],
 }
@@ -66,7 +91,9 @@ async function mountPage(page: 'login' | 'register') {
       stubs: {
         AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
         RouterLink: { template: '<a><slot /></a>' },
-        GoogleOneTap: OneTapStub, TurnstileWidget: CaptchaStub, Icon: true,
+        GoogleOneTap: OneTapStub,
+        TurnstileWidget: CaptchaStub,
+        Icon: true,
       },
     },
   })
@@ -102,7 +129,11 @@ describe.each(['login', 'register'] as const)('%s 协议提交门禁', (page) =>
   })
 
   it('未勾选可填写，空表单与未完成验证码也优先提示协议', async () => {
-    mocks.settings.mockResolvedValue({ ...baseSettings, turnstile_enabled: true, turnstile_site_key: 'site-key' })
+    mocks.settings.mockResolvedValue({
+      ...baseSettings,
+      turnstile_enabled: true,
+      turnstile_site_key: 'site-key',
+    })
     const view = await mountPage(page)
     expect(view.get('#email').attributes('disabled')).toBeUndefined()
     expect(view.get('#password').attributes('disabled')).toBeUndefined()
@@ -142,30 +173,37 @@ describe.each(['login', 'register'] as const)('%s 协议提交门禁', (page) =>
     expect(mocks.warning).not.toHaveBeenCalled()
   })
 
-  it.each(['GitHub', 'Google', 'auth.linuxdo.signIn', 'auth.oidc.signIn'])('%s 在验证码和跳转前统一拦截', async (label) => {
-    mocks.settings.mockResolvedValue({ ...baseSettings, tencent_captcha_enabled: true, tencent_captcha_app_id: 'app-id' })
-    const view = await mountPage(page)
-    const button = view.findAll('button').find((candidate) => candidate.text().includes(label))!
-    expect(button.exists()).toBe(true)
-    expect(button.attributes('disabled')).toBeUndefined()
-    await button.trigger('click')
-    await flushPromises()
-    expect(hintVisible()).toBe(true)
-    expect(mocks.verify).not.toHaveBeenCalled()
-    expect(mocks.startOAuth).not.toHaveBeenCalled()
-    expect(mocks.location.href).toBe(`http://localhost/${page}`)
-    document.body.dispatchEvent(new Event('touchstart', { bubbles: true }))
-    await flushPromises()
-    await nextMotionFrame()
-    expect(hintVisible()).toBe(false)
-    await button.trigger('click')
-    expect(hintVisible()).toBe(true)
-    await view.get('#login-agreement-consent').setValue(true)
-    await button.trigger('click')
-    await flushPromises()
-    expect(mocks.verify).toHaveBeenCalledTimes(1)
-    expect(mocks.startOAuth).toHaveBeenCalledTimes(1)
-  })
+  it.each(['GitHub', 'Google', 'auth.linuxdo.signIn', 'auth.oidc.signIn'])(
+    '%s 在验证码和跳转前统一拦截',
+    async (label) => {
+      mocks.settings.mockResolvedValue({
+        ...baseSettings,
+        tencent_captcha_enabled: true,
+        tencent_captcha_app_id: 'app-id',
+      })
+      const view = await mountPage(page)
+      const button = view.findAll('button').find((candidate) => candidate.text().includes(label))!
+      expect(button.exists()).toBe(true)
+      expect(button.attributes('disabled')).toBeUndefined()
+      await button.trigger('click')
+      await flushPromises()
+      expect(hintVisible()).toBe(true)
+      expect(mocks.verify).not.toHaveBeenCalled()
+      expect(mocks.startOAuth).not.toHaveBeenCalled()
+      expect(mocks.location.href).toBe(`http://localhost/${page}`)
+      document.body.dispatchEvent(new Event('touchstart', { bubbles: true }))
+      await flushPromises()
+      await nextMotionFrame()
+      expect(hintVisible()).toBe(false)
+      await button.trigger('click')
+      expect(hintVisible()).toBe(true)
+      await view.get('#login-agreement-consent').setValue(true)
+      await button.trigger('click')
+      await flushPromises()
+      expect(mocks.verify).toHaveBeenCalledTimes(1)
+      expect(mocks.startOAuth).toHaveBeenCalledTimes(1)
+    },
+  )
 
   it('已有同版本同意记录直接放行，新版本需要重新同意', async () => {
     localStorage.setItem(LOGIN_AGREEMENT_STORAGE_KEY, JSON.stringify({ revision: 'old-revision' }))
@@ -173,14 +211,22 @@ describe.each(['login', 'register'] as const)('%s 协议提交门禁', (page) =>
     await view.get('form').trigger('submit')
     expect(hintVisible()).toBe(true)
     view.unmount()
-    localStorage.setItem(LOGIN_AGREEMENT_STORAGE_KEY, JSON.stringify({ revision: 'current-revision' }))
+    localStorage.setItem(
+      LOGIN_AGREEMENT_STORAGE_KEY,
+      JSON.stringify({ revision: 'current-revision' }),
+    )
     const acceptedView = await mountPage(page)
-    expect((acceptedView.get('#login-agreement-consent').element as HTMLInputElement).checked).toBe(true)
+    expect((acceptedView.get('#login-agreement-consent').element as HTMLInputElement).checked).toBe(
+      true,
+    )
     expect(acceptedView.get('form').attributes('novalidate')).toBeUndefined()
   })
 
   it('撤回旧品牌同意记录后，重新进入页面仍需要同意', async () => {
-    localStorage.setItem('sub2api_login_agreement_consent', JSON.stringify({ revision: 'current-revision' }))
+    localStorage.setItem(
+      'sub2api_login_agreement_consent',
+      JSON.stringify({ revision: 'current-revision' }),
+    )
     const view = await mountPage(page)
     expect((view.get('#login-agreement-consent').element as HTMLInputElement).checked).toBe(true)
 
@@ -188,7 +234,9 @@ describe.each(['login', 'register'] as const)('%s 协议提交门禁', (page) =>
     view.unmount()
 
     const reopenedView = await mountPage(page)
-    expect((reopenedView.get('#login-agreement-consent').element as HTMLInputElement).checked).toBe(false)
+    expect((reopenedView.get('#login-agreement-consent').element as HTMLInputElement).checked).toBe(
+      false,
+    )
     await reopenedView.get('form').trigger('submit')
     expect(hintVisible()).toBe(true)
     expect(mocks.login).not.toHaveBeenCalled()
@@ -197,7 +245,9 @@ describe.each(['login', 'register'] as const)('%s 协议提交门禁', (page) =>
     await reopenedView.get('#login-agreement-consent').setValue(true)
     reopenedView.unmount()
     const acceptedView = await mountPage(page)
-    expect((acceptedView.get('#login-agreement-consent').element as HTMLInputElement).checked).toBe(true)
+    expect((acceptedView.get('#login-agreement-consent').element as HTMLInputElement).checked).toBe(
+      true,
+    )
   })
 
   it('条款弹窗模式仍在进入页面时显示并保持原有门禁', async () => {

@@ -11,7 +11,13 @@
         historyOpen && 'md:[--creative-history-reserve:calc(var(--creative-history-w)_+_0.75rem)]',
       ]"
     >
-      <CreativeCanvas ref="canvasRef" class="absolute inset-0" :operation="studio.operation.value" :allowed-mimes="studio.capabilities.value.allowed_mime_types" @error="onCanvasError" />
+      <CreativeCanvas
+        ref="canvasRef"
+        class="absolute inset-0"
+        :operation="studio.operation.value"
+        :allowed-mimes="studio.capabilities.value.allowed_mime_types"
+        @error="onCanvasError"
+      />
       <CreativeRunHistory
         ref="historyRef"
         v-model:open="historyOpen"
@@ -35,10 +41,7 @@
         </div>
         <!-- 向下展开的设置菜单：清空画布 / 清空本机创作数据 -->
         <MotionTransition name="pop-float">
-          <div
-            v-if="settingsOpen"
-            class="settings-pop-float dropdown left-0 top-12 w-56 py-0"
-          >
+          <div v-if="settingsOpen" class="settings-pop-float dropdown left-0 top-12 w-56 py-0">
             <div class="menu-section">
               <button type="button" class="menu-item" @click="onResetCanvas">
                 <Icon name="trash" size="sm" />
@@ -61,11 +64,19 @@
           data-testid="creative-empty-guide"
         >
           <div class="space-y-1">
-            <p class="text-base font-semibold text-gray-800 dark:text-dark-50">{{ t('creative.empty.title') }}</p>
-            <p class="text-sm text-gray-500 dark:text-dark-300">{{ t('creative.empty.description') }}</p>
+            <p class="text-base font-semibold text-gray-800 dark:text-dark-50">{{
+              t('creative.empty.title')
+            }}</p>
+            <p class="text-sm text-gray-500 dark:text-dark-300">{{
+              t('creative.empty.description')
+            }}</p>
           </div>
           <div class="pointer-events-auto flex max-w-xl flex-wrap justify-center gap-2">
-            <button type="button" class="canvas-island empty-guide-chip" @click="canvasRef?.openFilePicker()">
+            <button
+              type="button"
+              class="canvas-island empty-guide-chip"
+              @click="canvasRef?.openFilePicker()"
+            >
               <Icon name="upload" size="sm" />
               {{ t('creative.empty.upload') }}
             </button>
@@ -164,14 +175,18 @@ const submissionAnimationStyle = ref<Record<string, string>>({})
 let submissionAnimationFrame: number | null = null
 
 const activeRunCount = computed(
-  () => studio.runHistory.value.filter((run) => !CREATIVE_RUN_TERMINAL_STATUSES.includes(run.status)).length,
+  () =>
+    studio.runHistory.value.filter((run) => !CREATIVE_RUN_TERMINAL_STATUSES.includes(run.status))
+      .length,
 )
 
 // 空画布引导里的示例提示词，文案在 creative.empty.examples 下
 const EXAMPLE_PROMPT_KEYS = ['poster', 'product', 'illustration'] as const
 
 // 场景恢复期间画布暂时为空，等恢复结束再判断是否显示引导
-const showEmptyGuide = computed(() => Boolean(canvasRef.value?.sceneReady) && canvasRef.value?.imageCount === 0)
+const showEmptyGuide = computed(
+  () => Boolean(canvasRef.value?.sceneReady) && canvasRef.value?.imageCount === 0,
+)
 
 onClickOutside(settingsRef, () => {
   settingsOpen.value = false

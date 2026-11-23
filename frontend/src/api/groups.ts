@@ -16,29 +16,38 @@ import type { Group } from '@/types'
 export async function getAvailable(
   scope: 'personal' | 'team' = 'personal',
   subscriptionId?: number,
-  includeModels = true
+  includeModels = true,
 ): Promise<Group[]> {
-  const params: { scope: 'personal' | 'team'; subscription_id?: number; include_models?: boolean } = { scope }
+  const params: { scope: 'personal' | 'team'; subscription_id?: number; include_models?: boolean } =
+    { scope }
   if (!includeModels) params.include_models = false
   if (subscriptionId && subscriptionId > 0) {
     params.subscription_id = subscriptionId
   }
   const { data } = await apiClient.get<Group[]>('/groups/available', { params })
-  return data.map(group => ({ ...group, canonical_name: group.name, name: group.display_name || group.name }))
+  return data.map((group) => ({
+    ...group,
+    canonical_name: group.name,
+    name: group.display_name || group.name,
+  }))
 }
 
 /**
  * Get current user's custom group rate multipliers
  * @returns Map of group_id to custom rate_multiplier
  */
-export async function getUserGroupRates(scope: 'personal' | 'team' = 'personal'): Promise<Record<number, number>> {
-  const { data } = await apiClient.get<Record<number, number> | null>('/groups/rates', { params: { scope } })
+export async function getUserGroupRates(
+  scope: 'personal' | 'team' = 'personal',
+): Promise<Record<number, number>> {
+  const { data } = await apiClient.get<Record<number, number> | null>('/groups/rates', {
+    params: { scope },
+  })
   return data || {}
 }
 
 export const userGroupsAPI = {
   getAvailable,
-  getUserGroupRates
+  getUserGroupRates,
 }
 
 export default userGroupsAPI

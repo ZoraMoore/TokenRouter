@@ -9,13 +9,13 @@ const {
   listWithEtag,
   getBatchTodayStats,
   getAllProxies,
-  getAllGroupsIncludingInactive
+  getAllGroupsIncludingInactive,
 } = vi.hoisted(() => ({
   listProviders: vi.fn(),
   listWithEtag: vi.fn(),
   getBatchTodayStats: vi.fn(),
   getAllProxies: vi.fn(),
-  getAllGroupsIncludingInactive: vi.fn()
+  getAllGroupsIncludingInactive: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -27,15 +27,15 @@ vi.mock('@/api/admin', () => ({
       delete: vi.fn(),
       batchClearError: vi.fn(),
       batchRefresh: vi.fn(),
-      toggleSchedulable: vi.fn()
+      toggleSchedulable: vi.fn(),
     },
     proxies: {
-      getAll: getAllProxies
+      getAll: getAllProxies,
     },
     groups: {
-      getOptions: getAllGroupsIncludingInactive
-    }
-  }
+      getOptions: getAllGroupsIncludingInactive,
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
@@ -43,14 +43,14 @@ vi.mock('@/stores/app', () => ({
     showError: vi.fn(),
     showSuccess: vi.fn(),
     showInfo: vi.fn(),
-    showWarning: vi.fn()
-  })
+    showWarning: vi.fn(),
+  }),
 }))
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
-    token: 'test-token'
-  })
+    token: 'test-token',
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -58,8 +58,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -71,7 +71,7 @@ const ProviderTableActionsStub = {
       <button data-test="default-create" type="button" @click="$emit('create')">create</button>
       <slot name="afterCreate" />
     </div>
-  `
+  `,
 }
 
 const CreateProviderModalStub = {
@@ -82,7 +82,7 @@ const CreateProviderModalStub = {
       :data-show="String(show)"
       :data-initial-platform="initialPlatform || ''"
     />
-  `
+  `,
 }
 
 function mountView() {
@@ -91,7 +91,8 @@ function mountView() {
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
         TablePageLayout: {
-          template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+          template:
+            '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
         },
         DataTable: { template: '<div />' },
         HelpTooltip: true,
@@ -120,9 +121,9 @@ function mountView() {
         ProviderTodayStatsCell: true,
         ProviderGroupsCell: true,
         ProviderUsageCell: true,
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 }
 
@@ -141,12 +142,12 @@ describe('admin ProvidersView Qoder create entry', () => {
       total: 0,
       page: 1,
       page_size: 20,
-      pages: 0
+      pages: 0,
     })
     listWithEtag.mockResolvedValue({
       notModified: true,
       etag: null,
-      data: null
+      data: null,
     })
     getBatchTodayStats.mockResolvedValue({ stats: {} })
     getAllProxies.mockResolvedValue([])

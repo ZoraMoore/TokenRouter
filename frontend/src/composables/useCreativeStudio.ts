@@ -76,7 +76,10 @@ const DEFAULT_CREATIVE_CAPABILITIES: CreativeCapabilities = {
 }
 const SETTINGS_SAVE_DEBOUNCE = 300
 
-function truncatePrompt(value: string, maxChars = DEFAULT_CREATIVE_CAPABILITIES.max_prompt_chars): string {
+function truncatePrompt(
+  value: string,
+  maxChars = DEFAULT_CREATIVE_CAPABILITIES.max_prompt_chars,
+): string {
   return Array.from(value).slice(0, maxChars).join('')
 }
 
@@ -162,10 +165,11 @@ export function useCreativeStudio() {
   let userRefreshQueue: Promise<void> = Promise.resolve()
 
   watch(
-    () => runHistory.value
-      .map((run) => `${run.id}:${run.status}`)
-      .sort()
-      .join(','),
+    () =>
+      runHistory.value
+        .map((run) => `${run.id}:${run.status}`)
+        .sort()
+        .join(','),
     () => {
       // Compare task identities and statuses so unchanged polls and output ack
       // updates do not repeatedly fetch the user record. Queue account reads
@@ -212,7 +216,9 @@ export function useCreativeStudio() {
 
   const thinkingLevelOptions = computed(() => selectedOption.value?.thinking_levels ?? [])
 
-  const maxReferenceImages = computed(() => Math.max(1, selectedOption.value?.max_reference_images ?? 1))
+  const maxReferenceImages = computed(() =>
+    Math.max(1, selectedOption.value?.max_reference_images ?? 1),
+  )
 
   // 估算费用使用模型目录返回的档位价格，与模型广场相同。
   const estimatedCost = computed(() => {
@@ -282,7 +288,8 @@ export function useCreativeStudio() {
       if (typeof saved.quality === 'string') quality.value = saved.quality
       if (typeof saved.background === 'string') background.value = saved.background
       if (typeof saved.thinkingLevel === 'string') thinkingLevel.value = saved.thinkingLevel
-      if (typeof saved.prompt === 'string') prompt.value = truncatePrompt(saved.prompt, capabilities.value.max_prompt_chars)
+      if (typeof saved.prompt === 'string')
+        prompt.value = truncatePrompt(saved.prompt, capabilities.value.max_prompt_chars)
       normalizeSelection()
     } catch (e) {
       console.error('Failed to restore creative settings:', e)
@@ -322,7 +329,9 @@ export function useCreativeStudio() {
     if (thinkingLevels.length === 0) {
       thinkingLevel.value = ''
     } else if (!thinkingLevels.includes(thinkingLevel.value)) {
-      thinkingLevel.value = thinkingLevels.includes('minimal') ? 'minimal' : (thinkingLevels[0] ?? '')
+      thinkingLevel.value = thinkingLevels.includes('minimal')
+        ? 'minimal'
+        : (thinkingLevels[0] ?? '')
     }
   }
 
@@ -380,7 +389,16 @@ export function useCreativeStudio() {
 
   // 参数变化持久化，下次进入恢复
   watch(
-    [selectedOptionKey, operation, imageSize, aspectRatio, quality, background, thinkingLevel, prompt],
+    [
+      selectedOptionKey,
+      operation,
+      imageSize,
+      aspectRatio,
+      quality,
+      background,
+      thinkingLevel,
+      prompt,
+    ],
     scheduleSelectionSettingsSave,
     // 使用同步 watcher 先记录脏状态，确保 pagehide 触发时能拿到最新提示词。
     { flush: 'sync' },
@@ -508,7 +526,10 @@ export function useCreativeStudio() {
       error.value = t('creative.error.promptTooLong')
       return false
     }
-    if ((operation.value === 'edit' || operation.value === 'inpaint') && exported.sourceBlobs.length === 0) {
+    if (
+      (operation.value === 'edit' || operation.value === 'inpaint') &&
+      exported.sourceBlobs.length === 0
+    ) {
       error.value = t('creative.error.sourceRequired')
       return false
     }
@@ -521,18 +542,27 @@ export function useCreativeStudio() {
       return false
     }
     const allowedMIMEs = new Set(capabilities.value.allowed_mime_types)
-    const totalInputBytes = exported.sourceBlobs.reduce((sum, blob) => sum + blob.size, 0) + (exported.maskBlob?.size ?? 0)
+    const totalInputBytes =
+      exported.sourceBlobs.reduce((sum, blob) => sum + blob.size, 0) +
+      (exported.maskBlob?.size ?? 0)
     if (totalInputBytes > capabilities.value.max_total_input_bytes) {
       error.value = t('creative.error.assetTooLarge')
       return false
     }
     for (const blob of exported.sourceBlobs) {
-      if (blob.size > capabilities.value.max_asset_bytes || (blob.type && !allowedMIMEs.has(blob.type))) {
+      if (
+        blob.size > capabilities.value.max_asset_bytes ||
+        (blob.type && !allowedMIMEs.has(blob.type))
+      ) {
         error.value = t('creative.error.assetTooLarge')
         return false
       }
     }
-    if (exported.maskBlob && (exported.maskBlob.size > capabilities.value.max_mask_bytes || exported.maskBlob.type !== 'image/png')) {
+    if (
+      exported.maskBlob &&
+      (exported.maskBlob.size > capabilities.value.max_mask_bytes ||
+        exported.maskBlob.type !== 'image/png')
+    ) {
       error.value = t('creative.error.assetTooLarge')
       return false
     }
@@ -672,7 +702,11 @@ export function useCreativeStudio() {
     return task
   }
 
-  async function fetchOutputWithRetry(runId: string, outputIndex: number, workspaceId: string): Promise<Blob> {
+  async function fetchOutputWithRetry(
+    runId: string,
+    outputIndex: number,
+    workspaceId: string,
+  ): Promise<Blob> {
     const maxAttempts = 3
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
@@ -680,7 +714,8 @@ export function useCreativeStudio() {
       } catch (error) {
         const status = Number((error as { status?: unknown })?.status)
         // 404/410 等明确的结果丢失无需重试；网络和 5xx 才使用有限退避。
-        if ((Number.isFinite(status) && status >= 400 && status < 500) || attempt === maxAttempts) throw error
+        if ((Number.isFinite(status) && status >= 400 && status < 500) || attempt === maxAttempts)
+          throw error
         await new Promise<void>((resolve) => setTimeout(resolve, 250 * 2 ** (attempt - 1)))
       }
     }
@@ -743,7 +778,11 @@ export function useCreativeStudio() {
           // 本地保存 + ack（或 ack 失败但本地已保存）后再上画布；画布异常不影响收割结果。
           try {
             // 画布上板是异步的，必须等待当前输出完成，确保图片已经可见。
-            await canvasBridge?.placeOutput({ blob: asset.blob, runId: run.id, outputIndex: output.output_index })
+            await canvasBridge?.placeOutput({
+              blob: asset.blob,
+              runId: run.id,
+              outputIndex: output.output_index,
+            })
           } catch (e) {
             console.error(`Failed to place creative output ${key} on canvas:`, e)
           }
@@ -802,7 +841,8 @@ export function useCreativeStudio() {
           do {
             const activePage = await getCreativeActiveRuns(requestWorkspaceId, cursor, 100)
             for (const run of activePage.items) activeByID.set(run.id, run)
-            cursor = activePage.has_more && activePage.next_cursor ? activePage.next_cursor : undefined
+            cursor =
+              activePage.has_more && activePage.next_cursor ? activePage.next_cursor : undefined
           } while (cursor)
           activeFetchComplete = true
         } catch (activeError) {
@@ -816,7 +856,11 @@ export function useCreativeStudio() {
         if (index >= 0) items[index] = activeRun
         else items.push(activeRun)
       }
-      if (generation !== historyRefreshGeneration || !isWorkspaceCurrent(requestWorkspaceId, requestWorkspaceGeneration)) return
+      if (
+        generation !== historyRefreshGeneration ||
+        !isWorkspaceCurrent(requestWorkspaceId, requestWorkspaceGeneration)
+      )
+        return
       // 列表接口偶尔会返回旧快照，已观测到的终态不能被其它快照改写。
       const knownRuns = new Map(runHistory.value.map((run) => [run.id, run]))
       const mergedItems = items.map((run) => {
@@ -845,7 +889,11 @@ export function useCreativeStudio() {
               workspaceId: requestWorkspaceId,
               workspaceGeneration: requestWorkspaceGeneration,
             })
-            if (generation !== historyRefreshGeneration || !isWorkspaceCurrent(requestWorkspaceId, requestWorkspaceGeneration)) return
+            if (
+              generation !== historyRefreshGeneration ||
+              !isWorkspaceCurrent(requestWorkspaceId, requestWorkspaceGeneration)
+            )
+              return
           }
         }
       }
@@ -865,7 +913,11 @@ export function useCreativeStudio() {
       const outputs = await listAssets('output')
       const map = new Map(outputs.map((a) => [a.key, a]))
       const storedRunParams = await loadStoredRunParams()
-      if (generation !== historyRefreshGeneration || !isWorkspaceCurrent(requestWorkspaceId, requestWorkspaceGeneration)) return
+      if (
+        generation !== historyRefreshGeneration ||
+        !isWorkspaceCurrent(requestWorkspaceId, requestWorkspaceGeneration)
+      )
+        return
       if (storedRunParams) {
         // 刚提交的任务可能还没写进 IndexedDB，内存里的记录一并保留
         for (const [runId, params] of runParamsMap.value) {
@@ -884,7 +936,11 @@ export function useCreativeStudio() {
             workspaceId: requestWorkspaceId,
             workspaceGeneration: requestWorkspaceGeneration,
           })
-          if (generation !== historyRefreshGeneration || !isWorkspaceCurrent(requestWorkspaceId, requestWorkspaceGeneration)) return
+          if (
+            generation !== historyRefreshGeneration ||
+            !isWorkspaceCurrent(requestWorkspaceId, requestWorkspaceGeneration)
+          )
+            return
         }
         for (const output of run.outputs ?? []) {
           if (output.status !== 'succeeded') continue
@@ -895,7 +951,11 @@ export function useCreativeStudio() {
           }
         }
       }
-      if (generation !== historyRefreshGeneration || !isWorkspaceCurrent(requestWorkspaceId, requestWorkspaceGeneration)) return
+      if (
+        generation !== historyRefreshGeneration ||
+        !isWorkspaceCurrent(requestWorkspaceId, requestWorkspaceGeneration)
+      )
+        return
       // 合并历史快照时一并加入任务结束后刚保存的素材，内存索引保留这些新条目。
       for (const [key, asset] of outputAssetMap.value) {
         if (!map.has(key)) map.set(key, asset)

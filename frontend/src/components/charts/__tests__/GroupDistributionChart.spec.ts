@@ -167,7 +167,9 @@ describe('GroupDistributionChart', () => {
 
     const truncate = options.scales.y.ticks.callback
     expect(truncate.call({ getLabelForValue: () => 'group-a' }, 0)).toBe('group-a')
-    expect(truncate.call({ getLabelForValue: () => 'a-very-long-group-name' }, 0)).toBe('a-very-long-…')
+    expect(truncate.call({ getLabelForValue: () => 'a-very-long-group-name' }, 0)).toBe(
+      'a-very-long-…',
+    )
 
     const label = options.plugins.tooltip.callbacks.label({
       label: 'group-a',
@@ -180,8 +182,22 @@ describe('GroupDistributionChart', () => {
     const wrapper = mount(GroupDistributionChart, {
       props: {
         groupStats: [
-          { group_id: 1, group_name: 'big', requests: 1, total_tokens: 1_000_000, cost: 1, actual_cost: 1 },
-          { group_id: 2, group_name: 'small', requests: 1, total_tokens: 100, cost: 1, actual_cost: 1 },
+          {
+            group_id: 1,
+            group_name: 'big',
+            requests: 1,
+            total_tokens: 1_000_000,
+            cost: 1,
+            actual_cost: 1,
+          },
+          {
+            group_id: 2,
+            group_name: 'small',
+            requests: 1,
+            total_tokens: 100,
+            cost: 1,
+            actual_cost: 1,
+          },
         ],
       },
       global: {
@@ -209,7 +225,14 @@ describe('GroupDistributionChart', () => {
       props: {
         groupStats: [
           { group_id: 0, group_name: '', requests: 1, total_tokens: 10, cost: 0, actual_cost: 0 },
-          { group_id: 1, group_name: 'group-a', requests: 1, total_tokens: 20, cost: 0, actual_cost: 0 },
+          {
+            group_id: 1,
+            group_name: 'group-a',
+            requests: 1,
+            total_tokens: 20,
+            cost: 0,
+            actual_cost: 0,
+          },
         ],
       },
       global: {

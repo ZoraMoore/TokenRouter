@@ -5,16 +5,16 @@ import type { IconDefinition, IconVariants as Variants } from '../types'
 
 const SVG_VARIANTS: Variants = {
   normal: {
-    rotate: 0
+    rotate: 0,
   },
   animate: {
-    rotate: [0, -10, 10, -5, 5, 0]
-  }
+    rotate: [0, -10, 10, -5, 5, 0],
+  },
 }
 
 const SVG_TRANSITION: Transition = {
   duration: 1.2,
-  ease: 'easeInOut'
+  ease: 'easeInOut',
 }
 
 const icon: IconDefinition = {
@@ -28,18 +28,18 @@ const icon: IconDefinition = {
         animate: true,
         transition: SVG_TRANSITION,
         variants: SVG_VARIANTS,
-        initial: 'normal'
+        initial: 'normal',
       },
       () => [
         node(
           'path',
           {
-            d: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'
+            d: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z',
           },
-          []
-        )
-      ]
-    )
+          [],
+        ),
+      ],
+    ),
 }
 
 export default icon

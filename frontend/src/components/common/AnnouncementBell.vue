@@ -3,21 +3,19 @@
     <!-- 铃铛按钮 -->
     <button
       @click="openModal"
-      :class="[
-        triggerClass,
-        { 'text-primary-600 dark:text-primary-500': unreadCount > 0 }
-      ]"
+      :class="[triggerClass, { 'text-primary-600 dark:text-primary-500': unreadCount > 0 }]"
       :aria-label="t('announcements.title')"
       :title="t('announcements.title')"
     >
       <Icon name="bell" size="md" />
-      <span v-if="showLabel" class="max-w-14 truncate text-xs leading-none sm:max-w-24">{{ t('nav.announcements') }}</span>
+      <span v-if="showLabel" class="max-w-14 truncate text-xs leading-none sm:max-w-24">{{
+        t('nav.announcements')
+      }}</span>
       <!-- 未读红点 -->
-      <span
-        v-if="unreadCount > 0"
-        class="absolute right-1 top-1 flex h-2 w-2"
-      >
-        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75"></span>
+      <span v-if="unreadCount > 0" class="absolute right-1 top-1 flex h-2 w-2">
+        <span
+          class="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75"
+        ></span>
         <span class="relative inline-flex h-2 w-2 rounded-full bg-red-500"></span>
       </span>
     </button>
@@ -67,7 +65,12 @@
                   class="inline-flex h-8 items-center gap-1.5 rounded-compact px-2.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/10 disabled:cursor-not-allowed disabled:opacity-50 dark:text-dark-300 dark:hover:bg-dark-700 dark:hover:text-white dark:focus-visible:ring-primary-500/50"
                   @click="markAllAsRead"
                 >
-                  <Icon name="checkCircle" size="sm" :stroke-width="1.75" :animate-on-hover="false" />
+                  <Icon
+                    name="checkCircle"
+                    size="sm"
+                    :stroke-width="1.75"
+                    :animate-on-hover="false"
+                  />
                   <span>{{ t('announcements.markAllRead') }}</span>
                 </button>
                 <button
@@ -83,8 +86,16 @@
             </header>
 
             <!-- 公告列表在视口内独立滚动。 -->
-            <div class="announcement-list-scrollbar min-h-0 flex-1 overflow-y-auto border-t border-gray-100 dark:border-dark-700/70">
-              <ContentSkeleton v-if="loading" data-testid="announcement-list-loading" variant="list" :rows="4" class="p-6" />
+            <div
+              class="announcement-list-scrollbar min-h-0 flex-1 overflow-y-auto border-t border-gray-100 dark:border-dark-700/70"
+            >
+              <ContentSkeleton
+                v-if="loading"
+                data-testid="announcement-list-loading"
+                variant="list"
+                :rows="4"
+                class="p-6"
+              />
 
               <ul
                 v-else-if="displayedAnnouncements.length > 0"
@@ -111,7 +122,9 @@
                           data-testid="announcement-list-unread-pulse"
                           class="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary-500 opacity-60 motion-reduce:animate-none"
                         ></span>
-                        <span class="relative inline-flex h-2 w-2 rounded-full bg-primary-500"></span>
+                        <span
+                          class="relative inline-flex h-2 w-2 rounded-full bg-primary-500"
+                        ></span>
                       </span>
                     </span>
                     <span
@@ -119,7 +132,12 @@
                       data-testid="announcement-list-status-read"
                       class="flex h-9 w-9 items-center justify-center rounded-control bg-gray-100 text-gray-400 dark:bg-dark-800 dark:text-dark-400"
                     >
-                      <Icon name="checkCircle" size="sm" :stroke-width="1.75" :animate-on-hover="false" />
+                      <Icon
+                        name="checkCircle"
+                        size="sm"
+                        :stroke-width="1.75"
+                        :animate-on-hover="false"
+                      />
                     </span>
 
                     <span class="min-w-0">
@@ -149,11 +167,17 @@
               </ul>
 
               <div v-else class="flex flex-col items-center justify-center px-6 py-12 text-center">
-                <div class="flex h-10 w-10 items-center justify-center rounded-control bg-gray-100 text-gray-400 dark:bg-dark-800 dark:text-dark-400">
+                <div
+                  class="flex h-10 w-10 items-center justify-center rounded-control bg-gray-100 text-gray-400 dark:bg-dark-800 dark:text-dark-400"
+                >
                   <Icon name="inbox" size="md" :stroke-width="1.75" />
                 </div>
-                <p class="mt-3 text-sm font-medium text-gray-900 dark:text-white">{{ t('announcements.empty') }}</p>
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('announcements.emptyDescription') }}</p>
+                <p class="mt-3 text-sm font-medium text-gray-900 dark:text-white">{{
+                  t('announcements.empty')
+                }}</p>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{
+                  t('announcements.emptyDescription')
+                }}</p>
               </div>
             </div>
           </section>
@@ -190,13 +214,16 @@ import Icon from '@/components/icons/Icon.vue'
 // this component selects the open item and coordinates scrolling across the
 // list, detail, and queued popup.
 
-const props = withDefaults(defineProps<{
-  variant?: 'default' | 'status'
-  showLabel?: boolean
-}>(), {
-  variant: 'default',
-  showLabel: false,
-})
+const props = withDefaults(
+  defineProps<{
+    variant?: 'default' | 'status'
+    showLabel?: boolean
+  }>(),
+  {
+    variant: 'default',
+    showLabel: false,
+  },
+)
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -277,8 +304,8 @@ onBeforeUnmount(() => {
 watch(
   [isModalOpen, selectedAnnouncement, () => announcementStore.currentPopup],
   ([modal, announcement, popup]) => {
-    document.body.style.overflow = (modal || announcement || popup) ? 'hidden' : ''
-  }
+    document.body.style.overflow = modal || announcement || popup ? 'hidden' : ''
+  },
 )
 </script>
 

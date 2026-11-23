@@ -13,27 +13,38 @@ const mocks = vi.hoisted(() => ({
   getRequestErrorDetail: vi.fn(),
   getUpstreamErrorDetail: vi.fn(),
   listRequestErrorUpstreamErrors: vi.fn(),
-  copyToClipboard: vi.fn()
+  copyToClipboard: vi.fn(),
 }))
 
 vi.mock('@/api/admin/ops', () => ({ opsAPI: mocks }))
 vi.mock('@/composables/useClipboard', () => ({
-  useClipboard: () => ({ copied: false, copyToClipboard: mocks.copyToClipboard })
+  useClipboard: () => ({ copied: false, copyToClipboard: mocks.copyToClipboard }),
 }))
 vi.mock('@/stores', () => ({ useAuthStore: () => ({ isAdmin: false }) }))
 vi.mock('vue-i18n', async (importOriginal) => ({
-  ...await importOriginal<typeof import('vue-i18n')>(),
-  useI18n: () => ({ t: (key: string) => key })
+  ...(await importOriginal<typeof import('vue-i18n')>()),
+  useI18n: () => ({ t: (key: string) => key }),
 }))
 
 /** errorRecord builds a complete visible identity with overridable stored evidence. */
 function errorRecord(id = 1, fields: Record<string, unknown> = {}) {
   return {
-    id, created_at: '2026-10-19T00:00:00Z', phase: 'request', status_code: 502,
-    upstream_status_code: 403, platform: 'openai', model: 'gpt-5.6', request_id: `rid-${id}`,
-    message: 'All available providers exhausted', error_body: '{"error":"same"}',
-    upstream_error_message: 'provider rate limit exhausted', upstream_error_detail: '{"error":"same"}',
-    upstream_errors: '[]', provider_name: 'provider', group_name: 'group', ...fields
+    id,
+    created_at: '2026-10-19T00:00:00Z',
+    phase: 'request',
+    status_code: 502,
+    upstream_status_code: 403,
+    platform: 'openai',
+    model: 'gpt-5.6',
+    request_id: `rid-${id}`,
+    message: 'All available providers exhausted',
+    error_body: '{"error":"same"}',
+    upstream_error_message: 'provider rate limit exhausted',
+    upstream_error_detail: '{"error":"same"}',
+    upstream_errors: '[]',
+    provider_name: 'provider',
+    group_name: 'group',
+    ...fields,
   }
 }
 
@@ -45,16 +56,18 @@ function mountDialog(props: Record<string, unknown> = {}) {
       stubs: {
         BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' },
         Collapse: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 }
 
 /** deferred exposes one externally completed promise for controlled response ordering. */
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(complete => { resolve = complete })
+  const promise = new Promise<T>((complete) => {
+    resolve = complete
+  })
   return { promise, resolve }
 }
 
@@ -71,13 +84,19 @@ describe('OpsErrorDetailModal', () => {
   // The first screen shows one summary and copying returns exact original bytes.
   it('starts with collapsed evidence, preserves provenance, and copies the original', async () => {
     const raw = '  {"error":"same"}\n'
-    mocks.getRequestErrorDetail.mockResolvedValue(errorRecord(1, { error_body: raw, upstream_error_detail: raw }))
+    mocks.getRequestErrorDetail.mockResolvedValue(
+      errorRecord(1, { error_body: raw, upstream_error_detail: raw }),
+    )
     const wrapper = mountDialog()
     await flushPromises()
-    expect(wrapper.find('[data-testid="error-summary"]').text()).toContain('provider rate limit exhausted')
+    expect(wrapper.find('[data-testid="error-summary"]').text()).toContain(
+      'provider rate limit exhausted',
+    )
     expect(wrapper.findAll('pre')).toHaveLength(0)
     const evidence = wrapper.find('[data-testid="diagnostic-payloads"]')
-    expect(evidence.text()).toContain('admin.ops.errorDetail.payloads.client · admin.ops.errorDetail.payloads.upstream_detail')
+    expect(evidence.text()).toContain(
+      'admin.ops.errorDetail.payloads.client · admin.ops.errorDetail.payloads.upstream_detail',
+    )
     const disclosure = evidence.find('button[aria-expanded]')
     await disclosure.trigger('click')
     expect(disclosure.attributes('aria-expanded')).toBe('true')
@@ -92,12 +111,18 @@ describe('OpsErrorDetailModal', () => {
   // Expanding its response section reveals the markup as escaped text for inspection.
   it('keeps HTML out of the summary and renders it as text on expansion', async () => {
     const html = '<html><h1>Blocked</h1><script>danger()</script></html>'
-    mocks.getRequestErrorDetail.mockResolvedValue(errorRecord(1, { upstream_error_message: html, upstream_error_detail: html }))
+    mocks.getRequestErrorDetail.mockResolvedValue(
+      errorRecord(1, { upstream_error_message: html, upstream_error_detail: html }),
+    )
     const wrapper = mountDialog()
     await flushPromises()
-    expect(wrapper.find('[data-testid="error-summary"]').text()).toContain('admin.ops.errorDetail.summaryFormats.html')
+    expect(wrapper.find('[data-testid="error-summary"]').text()).toContain(
+      'admin.ops.errorDetail.summaryFormats.html',
+    )
     expect(wrapper.text()).not.toContain('<html>')
-    await wrapper.findAll('[data-testid="diagnostic-payloads"] button[aria-expanded]')[1].trigger('click')
+    await wrapper
+      .findAll('[data-testid="diagnostic-payloads"] button[aria-expanded]')[1]
+      .trigger('click')
     expect(wrapper.find('pre').text()).toBe(html)
     expect(wrapper.findAll('script, h1')).toHaveLength(0)
     wrapper.unmount()
@@ -142,8 +167,13 @@ describe('OpsErrorDetailModal', () => {
     mocks.getRequestErrorDetail.mockReturnValueOnce(oldDetail.promise)
     mocks.listRequestErrorUpstreamErrors.mockReturnValueOnce(oldAttempts.promise)
     const wrapper = mountDialog()
-    mocks.getRequestErrorDetail.mockResolvedValue(errorRecord(2, { upstream_error_message: 'new selection' }))
-    mocks.listRequestErrorUpstreamErrors.mockResolvedValue({ items: [errorRecord(20, { provider_name: 'new provider' })], total: 1 })
+    mocks.getRequestErrorDetail.mockResolvedValue(
+      errorRecord(2, { upstream_error_message: 'new selection' }),
+    )
+    mocks.listRequestErrorUpstreamErrors.mockResolvedValue({
+      items: [errorRecord(20, { provider_name: 'new provider' })],
+      total: 1,
+    })
     await wrapper.setProps({ errorId: 2 })
     await flushPromises()
     oldDetail.resolve(errorRecord(1, { upstream_error_message: 'stale selection' }))
@@ -175,28 +205,46 @@ describe('OpsErrorDetailModal', () => {
   // Retrying requests that same page in chronological order before appending results.
   it('retries a failed later page and keeps earlier attempts visible', async () => {
     mocks.listRequestErrorUpstreamErrors
-      .mockResolvedValueOnce({ items: [errorRecord(10, { provider_name: 'first provider' })], total: 2, pages: 2 })
+      .mockResolvedValueOnce({
+        items: [errorRecord(10, { provider_name: 'first provider' })],
+        total: 2,
+        pages: 2,
+      })
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce({ items: [errorRecord(11, { provider_name: 'next provider' })], total: 2, pages: 2 })
+      .mockResolvedValueOnce({
+        items: [errorRecord(11, { provider_name: 'next provider' })],
+        total: 2,
+        pages: 2,
+      })
     const wrapper = mountDialog()
     await flushPromises()
     const attempts = wrapper.find('[data-testid="upstream-attempts"]')
-    await attempts.findAll('button').find(button => button.text().includes('loadMoreAttempts'))!.trigger('click')
+    await attempts
+      .findAll('button')
+      .find((button) => button.text().includes('loadMoreAttempts'))!
+      .trigger('click')
     await flushPromises()
     expect(attempts.text()).toContain('first provider')
     await attempts.find('[role="alert"] button').trigger('click')
     await flushPromises()
     expect(attempts.text()).toContain('next provider')
-    expect(mocks.listRequestErrorUpstreamErrors).toHaveBeenLastCalledWith(1,
+    expect(mocks.listRequestErrorUpstreamErrors).toHaveBeenLastCalledWith(
+      1,
       expect.objectContaining({ page: 2, sort_by: 'created_at', sort_order: 'asc' }),
-      { include_detail: true })
+      { include_detail: true },
+    )
     wrapper.unmount()
   })
 
   // Detail expansion may omit rows that disappeared after the server counted
   // them. Exhausted page metadata must stop pagination and explain the missing records.
   it('stops at the final page when some attempt details are unavailable', async () => {
-    mocks.listRequestErrorUpstreamErrors.mockResolvedValue({ items: [], total: 2, pages: 1, page_size: 100 })
+    mocks.listRequestErrorUpstreamErrors.mockResolvedValue({
+      items: [],
+      total: 2,
+      pages: 1,
+      page_size: 100,
+    })
     const wrapper = mountDialog()
     await flushPromises()
     const attempts = wrapper.find('[data-testid="upstream-attempts"]')
@@ -210,7 +258,8 @@ describe('OpsErrorDetailModal', () => {
   // status. The attempt badge must identify the upstream failure being inspected.
   it('shows the upstream status of recovered attempts', async () => {
     mocks.listRequestErrorUpstreamErrors.mockResolvedValue({
-      items: [errorRecord(10, { status_code: 200, upstream_status_code: 429 })], total: 1
+      items: [errorRecord(10, { status_code: 200, upstream_status_code: 429 })],
+      total: 1,
     })
     const wrapper = mountDialog()
     await flushPromises()

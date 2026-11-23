@@ -8,17 +8,17 @@ const PATH_VARIANTS: Variants = {
     pathLength: 1,
     transition: {
       duration: 0.3,
-      opacity: { duration: 0.1 }
-    }
+      opacity: { duration: 0.1 },
+    },
   },
   animate: {
     opacity: [0, 1],
     pathLength: [0, 1],
     transition: {
       duration: 0.4,
-      opacity: { duration: 0.1 }
-    }
-  }
+      opacity: { duration: 0.1 },
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -33,9 +33,9 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z',
           initial: 'normal',
-          variants: PATH_VARIANTS
+          variants: PATH_VARIANTS,
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -43,9 +43,9 @@ const icon: IconDefinition = {
           animate: true,
           d: 'm3.3 7 8.7 5 8.7-5',
           initial: 'normal',
-          variants: PATH_VARIANTS
+          variants: PATH_VARIANTS,
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -53,11 +53,11 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M12 22V12',
           initial: 'normal',
-          variants: PATH_VARIANTS
+          variants: PATH_VARIANTS,
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

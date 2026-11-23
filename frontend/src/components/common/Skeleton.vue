@@ -1,11 +1,7 @@
 <template>
   <div
     aria-hidden="true"
-    :class="[
-      'skeleton',
-      variant === 'circle' ? 'rounded-full' : 'rounded-compact',
-      customClass
-    ]"
+    :class="['skeleton', variant === 'circle' ? 'rounded-full' : 'rounded-compact', customClass]"
     :style="style"
   ></div>
 </template>
@@ -22,18 +18,18 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   variant: 'rect',
-  width: '100%'
+  width: '100%',
 })
 
 const customClass = computed(() => props.class || '')
 
 const style = computed(() => {
   const s: Record<string, string> = {}
-  
+
   if (props.width) {
     s.width = typeof props.width === 'number' ? `${props.width}px` : props.width
   }
-  
+
   if (props.height) {
     s.height = typeof props.height === 'number' ? `${props.height}px` : props.height
   } else if (props.variant === 'text') {
@@ -41,7 +37,7 @@ const style = computed(() => {
     s.marginTop = '0.25em'
     s.marginBottom = '0.25em'
   }
-  
+
   return s
 })
 </script>

@@ -65,7 +65,10 @@ function tryTranslate(t: TranslateFn, key: string, fallback: string): string {
  * localized UI labels (e.g. "证书序列号"), using the provider-config field i18n namespace.
  * Handles both single `key` and `/`-joined `keys` patterns used by wxpay errors.
  */
-function localizeMetadata(metadata: Record<string, unknown>, t: TranslateFn): Record<string, unknown> {
+function localizeMetadata(
+  metadata: Record<string, unknown>,
+  t: TranslateFn,
+): Record<string, unknown> {
   const out: Record<string, unknown> = { ...metadata }
   if (typeof out.key === 'string') {
     out.key = tryTranslate(t, `admin.settings.payment.field_${out.key}`, out.key)
@@ -73,7 +76,7 @@ function localizeMetadata(metadata: Record<string, unknown>, t: TranslateFn): Re
   if (typeof out.keys === 'string') {
     out.keys = out.keys
       .split('/')
-      .map(k => tryTranslate(t, `admin.settings.payment.field_${k}`, k))
+      .map((k) => tryTranslate(t, `admin.settings.payment.field_${k}`, k))
       .join(' / ')
   }
   return out

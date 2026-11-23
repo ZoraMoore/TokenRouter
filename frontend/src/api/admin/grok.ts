@@ -130,35 +130,24 @@ export interface GrokQuotaResetResult {
   message: string
 }
 
-export async function generateAuthUrl(
-  payload: GrokAuthUrlRequest
-): Promise<GrokAuthUrlResponse> {
-  const { data } = await apiClient.post<GrokAuthUrlResponse>(
-    '/admin/grok/oauth/auth-url',
-    payload
-  )
+export async function generateAuthUrl(payload: GrokAuthUrlRequest): Promise<GrokAuthUrlResponse> {
+  const { data } = await apiClient.post<GrokAuthUrlResponse>('/admin/grok/oauth/auth-url', payload)
   return data
 }
 
 export async function exchangeCode(payload: GrokExchangeCodeRequest): Promise<GrokTokenInfo> {
-  const { data } = await apiClient.post<GrokTokenInfo>(
-    '/admin/grok/oauth/exchange-code',
-    payload
-  )
+  const { data } = await apiClient.post<GrokTokenInfo>('/admin/grok/oauth/exchange-code', payload)
   return data
 }
 
 export async function refreshGrokToken(
   refreshToken: string,
-  proxyId?: number | null
+  proxyId?: number | null,
 ): Promise<GrokTokenInfo> {
   const payload: Record<string, unknown> = { refresh_token: refreshToken }
   if (proxyId) payload.proxy_id = proxyId
 
-  const { data } = await apiClient.post<GrokTokenInfo>(
-    '/admin/grok/oauth/refresh-token',
-    payload
-  )
+  const { data } = await apiClient.post<GrokTokenInfo>('/admin/grok/oauth/refresh-token', payload)
   return data
 }
 
@@ -168,15 +157,19 @@ export async function queryQuota(id: number): Promise<GrokQuotaProbeResult> {
 }
 
 export async function resetQuota(id: number): Promise<GrokQuotaResetResult> {
-  const { data } = await apiClient.post<GrokQuotaResetResult>(`/admin/grok/providers/${id}/reset-quota`)
+  const { data } = await apiClient.post<GrokQuotaResetResult>(
+    `/admin/grok/providers/${id}/reset-quota`,
+  )
   return data
 }
 
-export async function createFromSSO(payload: GrokSSOToOAuthRequest): Promise<GrokSSOToOAuthResponse> {
+export async function createFromSSO(
+  payload: GrokSSOToOAuthRequest,
+): Promise<GrokSSOToOAuthResponse> {
   const { data } = await apiClient.post<GrokSSOToOAuthResponse>(
     '/admin/grok/sso-to-oauth',
     payload,
-    { timeout: getGrokSSOImportTimeout(payload.sso_tokens.length) }
+    { timeout: getGrokSSOImportTimeout(payload.sso_tokens.length) },
   )
   return data
 }
@@ -184,12 +177,12 @@ export async function createFromSSO(payload: GrokSSOToOAuthRequest): Promise<Gro
 /** 校验浏览器 SSO Cookie 并转换为 Build OAuth 令牌，不存储原始 SSO 数据。 */
 export async function validateSSOToken(
   ssoToken: string,
-  proxyId?: number | null
+  proxyId?: number | null,
 ): Promise<GrokTokenInfo> {
   const payload: Record<string, unknown> = { sso_token: ssoToken }
   if (proxyId) payload.proxy_id = proxyId
   const { data } = await apiClient.post<GrokTokenInfo>('/admin/grok/oauth/sso-token', payload, {
-    timeout: GROK_AUTHORIZATION_TIMEOUT_MS
+    timeout: GROK_AUTHORIZATION_TIMEOUT_MS,
   })
   return data
 }
@@ -200,7 +193,7 @@ export async function validateSSOToken(
  */
 export async function authorizePassword(
   emailAndPassword: string,
-  proxyId?: number | null
+  proxyId?: number | null,
 ): Promise<GrokTokenInfo> {
   // 格式为 email----password，密码本身可以包含连字符。
   const sep = '----'
@@ -210,7 +203,7 @@ export async function authorizePassword(
   const payload: Record<string, unknown> = { email, password }
   if (proxyId) payload.proxy_id = proxyId
   const { data } = await apiClient.post<GrokTokenInfo>('/admin/grok/oauth/password', payload, {
-    timeout: GROK_AUTHORIZATION_TIMEOUT_MS
+    timeout: GROK_AUTHORIZATION_TIMEOUT_MS,
   })
   return data
 }

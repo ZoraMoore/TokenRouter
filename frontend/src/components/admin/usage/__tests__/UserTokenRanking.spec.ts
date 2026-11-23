@@ -69,14 +69,16 @@ describe('UserTokenRanking', () => {
     const wrapper = mountRanking({ filters: { group_id: 3 }, model: 'claude-fable-5' })
     await flushPromises()
 
-    expect(getUserBreakdown).toHaveBeenCalledWith(expect.objectContaining({
-      group_id: 3,
-      model: 'claude-fable-5',
-      start_date: '2026-07-01',
-      end_date: '2026-07-08',
-      sort_by: 'total_tokens',
-      limit: 50,
-    }))
+    expect(getUserBreakdown).toHaveBeenCalledWith(
+      expect.objectContaining({
+        group_id: 3,
+        model: 'claude-fable-5',
+        start_date: '2026-07-01',
+        end_date: '2026-07-08',
+        sort_by: 'total_tokens',
+        limit: 50,
+      }),
+    )
 
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(2)
@@ -99,7 +101,11 @@ describe('UserTokenRanking', () => {
 
   it('等待数据时保留表头和列数，完成后恢复可点击的数据行', async () => {
     let finish!: (value: { users: ReturnType<typeof item>[] }) => void
-    getUserBreakdown.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    getUserBreakdown.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
     const wrapper = mountRanking()
     await flushPromises()
 

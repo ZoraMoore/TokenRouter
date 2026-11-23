@@ -65,8 +65,7 @@ export function isUserTimingAPIPath(requestURL: string): boolean {
 }
 
 export function shouldMarkAdminUIRequest(requestURL: string, pagePath?: string): boolean {
-  const currentPath =
-    pagePath ?? (typeof window !== 'undefined' ? window.location.pathname : '')
+  const currentPath = pagePath ?? (typeof window !== 'undefined' ? window.location.pathname : '')
   return isAdminPath(requestPath(requestURL)) || isAdminPath(currentPath)
 }
 

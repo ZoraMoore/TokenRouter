@@ -12,8 +12,8 @@ describe('buildOpenAIUsageRefreshKey', () => {
       extra: {
         codex_usage_updated_at: '2026-03-07T10:00:00Z',
         codex_5h_used_percent: 0,
-        codex_7d_used_percent: 0
-      }
+        codex_7d_used_percent: 0,
+      },
     } as any
 
     const next = {
@@ -21,8 +21,8 @@ describe('buildOpenAIUsageRefreshKey', () => {
       extra: {
         ...base.extra,
         codex_usage_updated_at: '2026-03-07T10:01:00Z',
-        codex_5h_used_percent: 100
-      }
+        codex_5h_used_percent: 100,
+      },
     }
 
     expect(buildOpenAIUsageRefreshKey(base)).not.toBe(buildOpenAIUsageRefreshKey(next))
@@ -38,13 +38,13 @@ describe('buildOpenAIUsageRefreshKey', () => {
       extra: {
         codex_usage_updated_at: '2026-03-07T10:00:00Z',
         codex_5h_used_percent: 12,
-        codex_7d_used_percent: 24
-      }
+        codex_7d_used_percent: 24,
+      },
     } as any
 
     const next = {
       ...base,
-      last_used_at: '2026-03-07T10:02:00Z'
+      last_used_at: '2026-03-07T10:02:00Z',
     }
 
     expect(buildOpenAIUsageRefreshKey(base)).not.toBe(buildOpenAIUsageRefreshKey(next))
@@ -61,27 +61,29 @@ describe('buildOpenAIUsageRefreshKey', () => {
       extra: {
         codex_usage_updated_at: '2026-03-07T10:00:00Z',
         codex_5h_used_percent: 99,
-        codex_7d_used_percent: 20
-      }
+        codex_7d_used_percent: 20,
+      },
     } as any
 
     const next = {
       ...base,
-      quota_auto_paused: false
+      quota_auto_paused: false,
     }
 
     expect(buildOpenAIUsageRefreshKey(base)).not.toBe(buildOpenAIUsageRefreshKey(next))
   })
 
   it('非 OpenAI OAuth 提供商返回空 key', () => {
-    expect(buildOpenAIUsageRefreshKey({
-      id: 2,
-      platform: 'anthropic',
-      type: 'oauth',
-      updated_at: '2026-03-07T10:00:00Z',
-      last_used_at: '2026-03-07T10:00:00Z',
-      extra: {}
-    } as any)).toBe('')
+    expect(
+      buildOpenAIUsageRefreshKey({
+        id: 2,
+        platform: 'anthropic',
+        type: 'oauth',
+        updated_at: '2026-03-07T10:00:00Z',
+        last_used_at: '2026-03-07T10:00:00Z',
+        extra: {},
+      } as any),
+    ).toBe('')
   })
 })
 
@@ -91,24 +93,28 @@ describe('buildGrokUsageRefreshKey', () => {
       platform: 'grok',
       extra: {
         grok_billing_snapshot: { plan: 'Free', usage_percent: 0 },
-        grok_usage_snapshot: { subscription_tier: 'Free', status_code: 200 }
-      }
+        grok_usage_snapshot: { subscription_tier: 'Free', status_code: 200 },
+      },
     } as any
 
-    expect(buildGrokUsageRefreshKey(base)).not.toBe(buildGrokUsageRefreshKey({
-      ...base,
-      extra: {
-        ...base.extra,
-        grok_billing_snapshot: { plan: 'SuperGrok', usage_percent: 0 }
-      }
-    }))
-    expect(buildGrokUsageRefreshKey(base)).not.toBe(buildGrokUsageRefreshKey({
-      ...base,
-      extra: {
-        ...base.extra,
-        grok_usage_snapshot: { subscription_tier: 'SuperGrok', status_code: 200 }
-      }
-    }))
+    expect(buildGrokUsageRefreshKey(base)).not.toBe(
+      buildGrokUsageRefreshKey({
+        ...base,
+        extra: {
+          ...base.extra,
+          grok_billing_snapshot: { plan: 'SuperGrok', usage_percent: 0 },
+        },
+      }),
+    )
+    expect(buildGrokUsageRefreshKey(base)).not.toBe(
+      buildGrokUsageRefreshKey({
+        ...base,
+        extra: {
+          ...base.extra,
+          grok_usage_snapshot: { subscription_tier: 'SuperGrok', status_code: 200 },
+        },
+      }),
+    )
   })
 
   it('ignores object key order and a legacy alias shadowed by canonical usage', () => {
@@ -117,11 +123,11 @@ describe('buildGrokUsageRefreshKey', () => {
       extra: {
         grok_billing_snapshot: {
           plan: 'SuperGrok',
-          limits: { monthly: 100, weekly: 25 }
+          limits: { monthly: 100, weekly: 25 },
         },
         grok_usage_snapshot: { status_code: 200, subscription_tier: 'SuperGrok' },
-        grok_quota_snapshot: { subscription_tier: 'Free' }
-      }
+        grok_quota_snapshot: { subscription_tier: 'Free' },
+      },
     } as any
     const reordered = {
       platform: 'grok',
@@ -130,9 +136,9 @@ describe('buildGrokUsageRefreshKey', () => {
         grok_usage_snapshot: { subscription_tier: 'SuperGrok', status_code: 200 },
         grok_billing_snapshot: {
           limits: { weekly: 25, monthly: 100 },
-          plan: 'SuperGrok'
-        }
-      }
+          plan: 'SuperGrok',
+        },
+      },
     } as any
 
     expect(buildGrokUsageRefreshKey(first)).toBe(buildGrokUsageRefreshKey(reordered))
@@ -141,11 +147,11 @@ describe('buildGrokUsageRefreshKey', () => {
   it('uses the legacy quota alias only when the canonical snapshot is absent', () => {
     const base = {
       platform: 'grok',
-      extra: { grok_quota_snapshot: { subscription_tier: 'Free' } }
+      extra: { grok_quota_snapshot: { subscription_tier: 'Free' } },
     } as any
     const next = {
       platform: 'grok',
-      extra: { grok_quota_snapshot: { subscription_tier: 'SuperGrok' } }
+      extra: { grok_quota_snapshot: { subscription_tier: 'SuperGrok' } },
     } as any
 
     expect(buildGrokUsageRefreshKey(base)).not.toBe(buildGrokUsageRefreshKey(next))
@@ -176,9 +182,11 @@ describe('buildGrokUsageRefreshKey', () => {
   })
 
   it('returns an empty key for non-Grok providers', () => {
-    expect(buildGrokUsageRefreshKey({
-      platform: 'openai',
-      extra: { grok_usage_snapshot: { subscription_tier: 'SuperGrok' } }
-    } as any)).toBe('')
+    expect(
+      buildGrokUsageRefreshKey({
+        platform: 'openai',
+        extra: { grok_usage_snapshot: { subscription_tier: 'SuperGrok' } },
+      } as any),
+    ).toBe('')
   })
 })

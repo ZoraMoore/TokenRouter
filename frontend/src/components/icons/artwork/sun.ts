@@ -6,8 +6,8 @@ const PATH_VARIANTS: Variants = {
   normal: { opacity: 1 },
   animate: (i: number) => ({
     opacity: [0, 1],
-    transition: { delay: i * 0.1, duration: 0.3 }
-  })
+    transition: { delay: i * 0.1, duration: 0.3 },
+  }),
 }
 
 const icon: IconDefinition = {
@@ -21,9 +21,9 @@ const icon: IconDefinition = {
         {
           cx: '12',
           cy: '12',
-          r: '4'
+          r: '4',
         },
-        []
+        [],
       ),
       [
         'M12 2v2',
@@ -33,7 +33,7 @@ const icon: IconDefinition = {
         'M12 20v2',
         'm6.34 17.66-1.41 1.41',
         'M2 12h2',
-        'm4.93 4.93 1.41 1.41'
+        'm4.93 4.93 1.41 1.41',
       ].map((d, index) =>
         node(
           'path',
@@ -43,12 +43,12 @@ const icon: IconDefinition = {
             d: d,
             key: d,
             variants: PATH_VARIANTS,
-            initial: 'normal'
+            initial: 'normal',
           },
-          () => []
-        )
-      )
-    ])
+          () => [],
+        ),
+      ),
+    ]),
 }
 
 export default icon

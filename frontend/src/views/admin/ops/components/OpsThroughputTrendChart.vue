@@ -2,19 +2,46 @@
 import Icon from '@/components/icons/Icon.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Chart as ChartJS, CategoryScale, Filler, Legend, LineElement, LinearScale, PointElement, Title, Tooltip } from 'chart.js'
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  Filler,
+  Legend,
+  LineElement,
+  LinearScale,
+  PointElement,
+  Title,
+  Tooltip,
+} from 'chart.js'
 import { Line } from 'vue-chartjs'
 import type { ChartComponentRef } from 'vue-chartjs'
-import type { OpsThroughputGroupBreakdownItem, OpsThroughputPlatformBreakdownItem, OpsThroughputTrendPoint } from '@/api/admin/ops'
+import type {
+  OpsThroughputGroupBreakdownItem,
+  OpsThroughputPlatformBreakdownItem,
+  OpsThroughputTrendPoint,
+} from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { formatNumber } from '@/utils/format'
 import { externalTooltipHandler, hideExternalTooltip } from '@/utils/chartExternalTooltip'
-import { useChartTheme, CHART_TICK_FONT_SIZE, CHART_LEGEND_FONT_SIZE } from '@/composables/useChartTheme'
+import {
+  useChartTheme,
+  CHART_TICK_FONT_SIZE,
+  CHART_LEGEND_FONT_SIZE,
+} from '@/composables/useChartTheme'
 
-ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
+ChartJS.register(
+  Title,
+  Tooltip,
+  Legend,
+  LineElement,
+  LinearScale,
+  PointElement,
+  CategoryScale,
+  Filler,
+)
 
 onBeforeUnmount(hideExternalTooltip)
 
@@ -45,7 +72,7 @@ watch(
         chart.resetZoom()
       }
     }, 100)
-  }
+  },
 )
 
 const { colors: themeColors } = useChartTheme()
@@ -55,7 +82,7 @@ const colors = computed(() => ({
   green: '#10b981',
   greenAlpha: '#10b98120',
   grid: themeColors.value.grid,
-  text: themeColors.value.muted
+  text: themeColors.value.muted,
 }))
 
 const totalRequests = computed(() => sumNumbers(props.points.map((p) => p.request_count)))
@@ -73,7 +100,7 @@ const chartData = computed(() => {
         fill: true,
         tension: 0.4,
         pointRadius: 0,
-        pointHitRadius: 10
+        pointHitRadius: 10,
       },
       {
         label: t('admin.ops.tpsK'),
@@ -84,9 +111,9 @@ const chartData = computed(() => {
         tension: 0.4,
         pointRadius: 0,
         pointHitRadius: 10,
-        yAxisID: 'y1'
-      }
-    ]
+        yAxisID: 'y1',
+      },
+    ],
   }
 })
 
@@ -106,7 +133,12 @@ const options = computed(() => {
       legend: {
         position: 'top' as const,
         align: 'end' as const,
-        labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: CHART_LEGEND_FONT_SIZE } }
+        labels: {
+          color: c.text,
+          usePointStyle: true,
+          boxWidth: 6,
+          font: { size: CHART_LEGEND_FONT_SIZE },
+        },
       },
       tooltip: {
         enabled: false,
@@ -117,14 +149,14 @@ const options = computed(() => {
             if (label) label += ': '
             if (context.raw !== null) label += context.parsed.y.toFixed(1)
             return label
-          }
-        }
+          },
+        },
       },
       // Optional: if chartjs-plugin-zoom is installed, these options will enable zoom/pan.
       zoom: {
         pan: { enabled: true, mode: 'x' as const, modifierKey: 'ctrl' as const },
-        zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' as const }
-      }
+        zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' as const },
+      },
     },
     scales: {
       x: {
@@ -135,24 +167,24 @@ const options = computed(() => {
           font: { size: CHART_TICK_FONT_SIZE },
           maxTicksLimit: 8,
           autoSkip: true,
-          autoSkipPadding: 10
-        }
+          autoSkipPadding: 10,
+        },
       },
       y: {
         type: 'linear' as const,
         display: true,
         position: 'left' as const,
         grid: { color: c.grid, borderDash: [4, 4] },
-        ticks: { color: c.text, font: { size: CHART_TICK_FONT_SIZE } }
+        ticks: { color: c.text, font: { size: CHART_TICK_FONT_SIZE } },
       },
       y1: {
         type: 'linear' as const,
         display: true,
         position: 'right' as const,
         grid: { display: false },
-        ticks: { color: c.green, font: { size: CHART_TICK_FONT_SIZE } }
-      }
-    }
+        ticks: { color: c.green, font: { size: CHART_TICK_FONT_SIZE } },
+      },
+    },
   }
 })
 
@@ -173,7 +205,9 @@ function downloadChart() {
 </script>
 
 <template>
-  <div class="flex h-full min-w-0 flex-col rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700">
+  <div
+    class="flex h-full min-w-0 flex-col rounded-surface bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-900 dark:ring-dark-700"
+  >
     <div
       data-testid="throughput-chart-header"
       class="mb-4 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
@@ -187,8 +221,12 @@ function downloadChart() {
         data-testid="throughput-chart-toolbar"
         class="flex w-full min-w-0 flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400 sm:w-auto sm:justify-end"
       >
-        <span class="flex shrink-0 items-center gap-1"><span class="h-2 w-2 rounded-full bg-blue-500"></span>QPS</span>
-        <span class="flex shrink-0 items-center gap-1"><span class="h-2 w-2 rounded-full bg-green-500"></span>{{ t('admin.ops.tpsK') }}</span>
+        <span class="flex shrink-0 items-center gap-1"
+          ><span class="h-2 w-2 rounded-full bg-blue-500"></span>QPS</span
+        >
+        <span class="flex shrink-0 items-center gap-1"
+          ><span class="h-2 w-2 rounded-full bg-green-500"></span>{{ t('admin.ops.tpsK') }}</span
+        >
         <template v-if="!props.fullscreen">
           <button
             type="button"
@@ -249,10 +287,21 @@ function downloadChart() {
     </div>
 
     <div class="min-h-0 min-w-0 flex-1">
-      <Line v-if="state === 'ready' && chartData" ref="throughputChartRef" :data="chartData" :options="options" />
+      <Line
+        v-if="state === 'ready' && chartData"
+        ref="throughputChartRef"
+        :data="chartData"
+        :options="options"
+      />
       <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
+        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{
+          t('common.loading')
+        }}</div>
+        <EmptyState
+          v-else
+          :title="t('common.noData')"
+          :description="t('admin.ops.charts.emptyRequest')"
+        />
       </div>
     </div>
   </div>

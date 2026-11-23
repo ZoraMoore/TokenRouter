@@ -30,12 +30,7 @@
         data-testid="ollama-cloud-usage-query"
         @click="refreshUsage"
       >
-        <Icon
-          name="refresh"
-          size="xs"
-          :class="{ 'animate-spin': refreshing }"
-          :stroke-width="2"
-        />
+        <Icon name="refresh" size="xs" :class="{ 'animate-spin': refreshing }" :stroke-width="2" />
         {{ t('admin.providers.usageWindow.activeQuery') }}
       </button>
     </div>
@@ -58,9 +53,12 @@ const state = ref(props.provider.ollama_cloud_usage)
 const refreshing = ref(false)
 const snapshot = computed(() => state.value?.snapshot)
 
-watch(() => props.provider.ollama_cloud_usage, (next) => {
-  state.value = next
-})
+watch(
+  () => props.provider.ollama_cloud_usage,
+  (next) => {
+    state.value = next
+  },
+)
 
 const refreshUsage = async () => {
   if (refreshing.value) return

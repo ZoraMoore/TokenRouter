@@ -34,7 +34,9 @@
                 />
               </div>
               <div class="md:col-span-2">
-                <label for="edit-provider-notes" class="input-label">{{ t('admin.providers.notes') }}</label>
+                <label for="edit-provider-notes" class="input-label">{{
+                  t('admin.providers.notes')
+                }}</label>
                 <textarea
                   id="edit-provider-notes"
                   v-model="form.notes"
@@ -45,19 +47,31 @@
                 <p class="input-hint">{{ t('admin.providers.notesHint') }}</p>
               </div>
               <div data-provider-field="status">
-                <label for="edit-provider-status" class="input-label">{{ t('common.status') }}</label>
+                <label for="edit-provider-status" class="input-label">{{
+                  t('common.status')
+                }}</label>
                 <Select id="edit-provider-status" v-model="form.status" :options="statusOptions" />
               </div>
               <div>
-                <label for="edit-provider-expires-at" class="input-label">{{ t('admin.providers.expiresAt') }}</label>
-                <input id="edit-provider-expires-at" v-model="expiresAtInput" type="datetime-local" class="input" />
+                <label for="edit-provider-expires-at" class="input-label">{{
+                  t('admin.providers.expiresAt')
+                }}</label>
+                <input
+                  id="edit-provider-expires-at"
+                  v-model="expiresAtInput"
+                  type="datetime-local"
+                  class="input"
+                />
                 <p class="input-hint">{{ t('admin.providers.expiresAtHint') }}</p>
               </div>
             </div>
           </SettingsSection>
 
           <!-- 编辑站点用于设置请求路由上下文，令牌来源由凭据记录。 -->
-          <SettingsSection v-if="isQoderCosyProvider" :title="t('admin.providers.qoder.site.label')">
+          <SettingsSection
+            v-if="isQoderCosyProvider"
+            :title="t('admin.providers.qoder.site.label')"
+          >
             <SettingsSegmented
               v-model="qoderSite"
               block
@@ -69,21 +83,30 @@
             </SettingsNotice>
           </SettingsSection>
 
-          <SettingsSection v-if="showCredentialsSection" :title="t('admin.providers.sections.credentials')">
+          <SettingsSection
+            v-if="showCredentialsSection"
+            :title="t('admin.providers.sections.credentials')"
+          >
             <!-- API Key 账号 -->
             <template v-if="provider.type === 'apikey'">
               <!-- 国产供应商提供商模式 -->
               <div v-if="isCNApiKeyProvider">
-                <span class="input-label">{{ t('admin.providers.cnProviders.providerMode.title') }}</span>
+                <span class="input-label">{{
+                  t('admin.providers.cnProviders.providerMode.title')
+                }}</span>
                 <SettingsSegmented
                   v-model="editProviderMode"
                   :ariaLabel="t('admin.providers.cnProviders.providerMode.title')"
                   :options="cnProviderModeSegmentOptions"
                 />
-                <p class="input-hint">{{ t(`admin.providers.cnProviders.providerMode.${editProviderMode}Desc`) }}</p>
+                <p class="input-hint">{{
+                  t(`admin.providers.cnProviders.providerMode.${editProviderMode}Desc`)
+                }}</p>
               </div>
               <div v-if="provider.platform === 'gemini'">
-                <label for="edit-gemini-provider-type" class="input-label">{{ t('admin.providers.gemini.connectionSource.label') }}</label>
+                <label for="edit-gemini-provider-type" class="input-label">{{
+                  t('admin.providers.gemini.connectionSource.label')
+                }}</label>
                 <Select
                   id="edit-gemini-provider-type"
                   v-model="geminiProviderType"
@@ -92,8 +115,13 @@
                 />
                 <p class="input-hint">{{ geminiProviderTypeHint }}</p>
               </div>
-              <div v-if="!isCNApiKeyProvider || editApiProtocol !== 'adaptive'" data-provider-field="base-url">
-                <label for="edit-provider-base-url" class="input-label">{{ t('admin.providers.baseUrl') }}</label>
+              <div
+                v-if="!isCNApiKeyProvider || editApiProtocol !== 'adaptive'"
+                data-provider-field="base-url"
+              >
+                <label for="edit-provider-base-url" class="input-label">{{
+                  t('admin.providers.baseUrl')
+                }}</label>
                 <input
                   id="edit-provider-base-url"
                   v-model="editBaseUrl"
@@ -119,7 +147,9 @@
                 />
               </div>
               <div v-else class="space-y-4">
-                <p class="input-label mb-0">{{ t('admin.providers.cnProviders.apiProtocol.endpoints') }}</p>
+                <p class="input-label mb-0">{{
+                  t('admin.providers.cnProviders.apiProtocol.endpoints')
+                }}</p>
                 <div v-for="item in editAdaptiveProtocolOptions" :key="item.value">
                   <label :for="`edit-provider-endpoint-${item.value}`" class="input-label">
                     {{ t(`admin.providers.cnProviders.apiProtocol.${item.labelKey}`) }}
@@ -136,35 +166,50 @@
                 </p>
               </div>
               <!-- 智谱团队版 Coding Plan：组织/项目 ID 可选，清空组织 ID 即回到个人额度端点。 -->
-              <div v-if="provider.platform === 'zhipu' && editProviderMode === 'coding'" class="space-y-2">
+              <div
+                v-if="provider.platform === 'zhipu' && editProviderMode === 'coding'"
+                class="space-y-2"
+              >
                 <div class="flex items-center gap-1">
-                  <span class="text-sm font-medium text-primary-900 dark:text-dark-50">{{ t('admin.providers.cnProviders.zhipuTeam.title') }}</span>
+                  <span class="text-sm font-medium text-primary-900 dark:text-dark-50">{{
+                    t('admin.providers.cnProviders.zhipuTeam.title')
+                  }}</span>
                   <HelpTooltip trigger="click" width-class="w-80">
-                    <p class="mb-1 font-medium">{{ t('admin.providers.cnProviders.zhipuTeam.help.title') }}</p>
+                    <p class="mb-1 font-medium">{{
+                      t('admin.providers.cnProviders.zhipuTeam.help.title')
+                    }}</p>
                     <ol class="list-decimal space-y-1 pl-4">
                       <li>{{ t('admin.providers.cnProviders.zhipuTeam.help.step1') }}</li>
                       <li>{{ t('admin.providers.cnProviders.zhipuTeam.help.step2') }}</li>
                       <li>{{ t('admin.providers.cnProviders.zhipuTeam.help.step3') }}</li>
                       <li>{{ t('admin.providers.cnProviders.zhipuTeam.help.step4') }}</li>
                     </ol>
-                    <p class="mt-2 break-all rounded-compact bg-black/20 p-1.5 font-mono text-xs leading-relaxed">
+                    <p
+                      class="mt-2 break-all rounded-compact bg-black/20 p-1.5 font-mono text-xs leading-relaxed"
+                    >
                       {{ t('admin.providers.cnProviders.zhipuTeam.help.example') }}
                     </p>
                   </HelpTooltip>
                 </div>
                 <div class="grid gap-4 md:grid-cols-2">
                   <div>
-                    <label for="edit-zhipu-organization" class="input-label">{{ t('admin.providers.cnProviders.zhipuTeam.organization') }}</label>
+                    <label for="edit-zhipu-organization" class="input-label">{{
+                      t('admin.providers.cnProviders.zhipuTeam.organization')
+                    }}</label>
                     <input
                       id="edit-zhipu-organization"
                       v-model="editZhipuOrganization"
                       type="text"
                       class="input"
-                      :placeholder="t('admin.providers.cnProviders.zhipuTeam.organizationPlaceholder')"
+                      :placeholder="
+                        t('admin.providers.cnProviders.zhipuTeam.organizationPlaceholder')
+                      "
                     />
                   </div>
                   <div>
-                    <label for="edit-zhipu-project" class="input-label">{{ t('admin.providers.cnProviders.zhipuTeam.project') }}</label>
+                    <label for="edit-zhipu-project" class="input-label">{{
+                      t('admin.providers.cnProviders.zhipuTeam.project')
+                    }}</label>
                     <input
                       id="edit-zhipu-project"
                       v-model="editZhipuProject"
@@ -178,7 +223,9 @@
               </div>
               <div class="grid gap-4 md:grid-cols-2">
                 <div data-provider-field="api-key" :class="{ 'md:col-span-2': !showGeminiTier }">
-                  <label for="edit-provider-api-key" class="input-label">{{ t('admin.providers.apiKey') }}</label>
+                  <label for="edit-provider-api-key" class="input-label">{{
+                    t('admin.providers.apiKey')
+                  }}</label>
                   <input
                     id="edit-provider-api-key"
                     v-model="editApiKey"
@@ -193,7 +240,9 @@
                   <p class="input-hint">{{ t('admin.providers.leaveEmptyToKeep') }}</p>
                 </div>
                 <div v-if="showGeminiTier" data-testid="edit-gemini-tier">
-                  <label for="edit-gemini-tier" class="input-label">{{ t('admin.providers.gemini.tier.label') }}</label>
+                  <label for="edit-gemini-tier" class="input-label">{{
+                    t('admin.providers.gemini.tier.label')
+                  }}</label>
                   <Select
                     id="edit-gemini-tier"
                     v-model="geminiAIStudioTier"
@@ -208,7 +257,9 @@
             <!-- Vertex Service Account -->
             <div v-if="isServiceAccountProvider" class="grid gap-4 md:grid-cols-2">
               <div data-provider-field="vertex-project-id">
-                <label for="edit-vertex-project-id" class="input-label">{{ t('admin.providers.vertexProjectId') }}</label>
+                <label for="edit-vertex-project-id" class="input-label">{{
+                  t('admin.providers.vertexProjectId')
+                }}</label>
                 <input
                   id="edit-vertex-project-id"
                   v-model="editVertexProjectId"
@@ -220,7 +271,9 @@
                 <p class="input-hint">{{ t('admin.providers.vertexSaJsonEditHint') }}</p>
               </div>
               <div data-provider-field="vertex-location">
-                <label for="edit-vertex-location" class="input-label">{{ t('admin.providers.vertexLocation') }}</label>
+                <label for="edit-vertex-location" class="input-label">{{
+                  t('admin.providers.vertexLocation')
+                }}</label>
                 <Select
                   id="edit-vertex-location"
                   v-model="editVertexLocation"
@@ -236,7 +289,9 @@
             <template v-if="provider.type === 'bedrock'">
               <div v-if="!isBedrockAPIKeyMode" class="grid gap-4 md:grid-cols-2">
                 <div class="md:col-span-2">
-                  <label for="edit-bedrock-access-key-id" class="input-label">{{ t('admin.providers.bedrockAccessKeyId') }}</label>
+                  <label for="edit-bedrock-access-key-id" class="input-label">{{
+                    t('admin.providers.bedrockAccessKeyId')
+                  }}</label>
                   <input
                     id="edit-bedrock-access-key-id"
                     v-model="editBedrockAccessKeyId"
@@ -246,7 +301,9 @@
                   />
                 </div>
                 <div>
-                  <label for="edit-bedrock-secret" class="input-label">{{ t('admin.providers.bedrockSecretAccessKey') }}</label>
+                  <label for="edit-bedrock-secret" class="input-label">{{
+                    t('admin.providers.bedrockSecretAccessKey')
+                  }}</label>
                   <input
                     id="edit-bedrock-secret"
                     v-model="editBedrockSecretAccessKey"
@@ -257,7 +314,9 @@
                   <p class="input-hint">{{ t('admin.providers.bedrockSecretKeyLeaveEmpty') }}</p>
                 </div>
                 <div>
-                  <label for="edit-bedrock-session-token" class="input-label">{{ t('admin.providers.bedrockSessionToken') }}</label>
+                  <label for="edit-bedrock-session-token" class="input-label">{{
+                    t('admin.providers.bedrockSessionToken')
+                  }}</label>
                   <input
                     id="edit-bedrock-session-token"
                     v-model="editBedrockSessionToken"
@@ -269,7 +328,9 @@
                 </div>
               </div>
               <div v-else>
-                <label for="edit-bedrock-api-key" class="input-label">{{ t('admin.providers.bedrockApiKeyInput') }}</label>
+                <label for="edit-bedrock-api-key" class="input-label">{{
+                  t('admin.providers.bedrockApiKeyInput')
+                }}</label>
                 <input
                   id="edit-bedrock-api-key"
                   v-model="editBedrockApiKeyValue"
@@ -280,7 +341,9 @@
                 <p class="input-hint">{{ t('admin.providers.bedrockApiKeyLeaveEmpty') }}</p>
               </div>
               <div>
-                <label for="edit-bedrock-region" class="input-label">{{ t('admin.providers.bedrockRegion') }}</label>
+                <label for="edit-bedrock-region" class="input-label">{{
+                  t('admin.providers.bedrockRegion')
+                }}</label>
                 <input
                   id="edit-bedrock-region"
                   v-model="editBedrockRegion"
@@ -299,7 +362,9 @@
             </template>
 
             <div v-if="provider.platform === 'antigravity' && provider.type === 'oauth'">
-              <label for="edit-antigravity-project-id" class="input-label">{{ t('admin.providers.antigravityProjectIdLabel') }}</label>
+              <label for="edit-antigravity-project-id" class="input-label">{{
+                t('admin.providers.antigravityProjectIdLabel')
+              }}</label>
               <input
                 id="edit-antigravity-project-id"
                 v-model="antigravityProjectId"
@@ -339,10 +404,18 @@
             :allowed-models="allowedModels"
             v-model:mappings="modelMappings"
             :platform="provider.type === 'bedrock' ? 'anthropic' : provider.platform"
-            :hint="provider.platform === 'openai' && provider.type === 'oauth' ? t('admin.providers.openaiOAuthModelRestrictionHint') : undefined"
+            :hint="
+              provider.platform === 'openai' && provider.type === 'oauth'
+                ? t('admin.providers.openaiOAuthModelRestrictionHint')
+                : undefined
+            "
             :provider-id="provider.type === 'bedrock' ? undefined : provider.id"
-            :source-placeholder="provider.type === 'bedrock' ? t('admin.providers.fromModel') : undefined"
-            :target-placeholder="provider.type === 'bedrock' ? t('admin.providers.toModel') : undefined"
+            :source-placeholder="
+              provider.type === 'bedrock' ? t('admin.providers.fromModel') : undefined
+            "
+            :target-placeholder="
+              provider.type === 'bedrock' ? t('admin.providers.toModel') : undefined
+            "
             @update:allowed-models="setAllowedModels"
             @add="touchQoderModelRestriction"
             @remove="touchQoderModelRestriction"
@@ -355,10 +428,7 @@
             :hint="t('admin.providers.selectAllowedModels')"
           >
             <ModelWhitelistSelector v-model="antigravityWhitelistModels" platform="antigravity" />
-            <ProviderModelMappingEditor
-              v-model="antigravityModelMappings"
-              wildcard-validation
-            >
+            <ProviderModelMappingEditor v-model="antigravityModelMappings" wildcard-validation>
               <template #header-actions>
                 <button
                   type="button"
@@ -366,7 +436,11 @@
                   :disabled="isSyncingAntigravityUpstream || !provider?.id"
                   @click="syncAntigravityUpstreamModels"
                 >
-                  {{ isSyncingAntigravityUpstream ? t('admin.providers.syncUpstreamModelsLoading') : t('admin.providers.syncUpstreamModels') }}
+                  {{
+                    isSyncingAntigravityUpstream
+                      ? t('admin.providers.syncUpstreamModelsLoading')
+                      : t('admin.providers.syncUpstreamModels')
+                  }}
                 </button>
               </template>
             </ProviderModelMappingEditor>
@@ -377,7 +451,9 @@
           <SettingsSection :title="t('admin.providers.sections.scheduling')">
             <div class="grid gap-4 md:grid-cols-2">
               <div>
-                <label for="edit-provider-concurrency" class="input-label">{{ t('admin.providers.concurrency') }}</label>
+                <label for="edit-provider-concurrency" class="input-label">{{
+                  t('admin.providers.concurrency')
+                }}</label>
                 <!-- 输入过程中允许先清空再录入新值，提交时由后端继续校验。 -->
                 <input
                   id="edit-provider-concurrency"
@@ -389,7 +465,9 @@
                 />
               </div>
               <div>
-                <label for="edit-provider-load-factor" class="input-label">{{ t('admin.providers.loadFactor') }}</label>
+                <label for="edit-provider-load-factor" class="input-label">{{
+                  t('admin.providers.loadFactor')
+                }}</label>
                 <input
                   id="edit-provider-load-factor"
                   v-model.number="form.load_factor"
@@ -402,7 +480,9 @@
                 <p class="input-hint">{{ t('admin.providers.loadFactorHint') }}</p>
               </div>
               <div>
-                <label for="edit-provider-priority" class="input-label">{{ t('admin.providers.priority') }}</label>
+                <label for="edit-provider-priority" class="input-label">{{
+                  t('admin.providers.priority')
+                }}</label>
                 <input
                   id="edit-provider-priority"
                   v-model.number="form.priority"
@@ -414,7 +494,9 @@
                 <p class="input-hint">{{ t('admin.providers.priorityHint') }}</p>
               </div>
               <div>
-                <label for="edit-provider-rate-multiplier" class="input-label">{{ t('admin.providers.billingRateMultiplier') }}</label>
+                <label for="edit-provider-rate-multiplier" class="input-label">{{
+                  t('admin.providers.billingRateMultiplier')
+                }}</label>
                 <input
                   id="edit-provider-rate-multiplier"
                   v-model.number="form.rate_multiplier"
@@ -442,8 +524,12 @@
                 data-provider-field="traffic-push-group"
                 data-testid="edit-provider-traffic-push-group"
               >
-                <legend class="input-label">{{ t('admin.providers.operations.sourceGroup') }}</legend>
-                <div class="grid max-h-32 gap-1 overflow-y-auto rounded-control border border-gray-200 p-2 dark:border-dark-600 sm:grid-cols-2">
+                <legend class="input-label">{{
+                  t('admin.providers.operations.sourceGroup')
+                }}</legend>
+                <div
+                  class="grid max-h-32 gap-1 overflow-y-auto rounded-control border border-gray-200 p-2 dark:border-dark-600 sm:grid-cols-2"
+                >
                   <label
                     v-for="group in trafficPushGroupOptions"
                     :key="group.value"
@@ -459,13 +545,30 @@
                   </label>
                 </div>
               </fieldset>
-              <SettingsNotice v-else-if="trafficPushEnabled && !trafficPushGroupOptions.length" tone="warning">
+              <SettingsNotice
+                v-else-if="trafficPushEnabled && !trafficPushGroupOptions.length"
+                tone="warning"
+              >
                 {{ t('admin.providers.operations.sourceGroupUnavailable') }}
               </SettingsNotice>
               <p v-else-if="trafficPushEnabled" class="input-hint">
-                {{ t('admin.providers.operations.sourceGroupSelected', { group: trafficPushGroupOptions[0]?.label }) }}
+                {{
+                  t('admin.providers.operations.sourceGroupSelected', {
+                    group: trafficPushGroupOptions[0]?.label,
+                  })
+                }}
               </p>
-              <div v-if="trafficPushOperations.length || trafficPushError || trafficPushHistoryError || trafficPushRefreshFailed" class="space-y-2" data-provider-field="traffic-push-result" tabindex="-1">
+              <div
+                v-if="
+                  trafficPushOperations.length ||
+                  trafficPushError ||
+                  trafficPushHistoryError ||
+                  trafficPushRefreshFailed
+                "
+                class="space-y-2"
+                data-provider-field="traffic-push-result"
+                tabindex="-1"
+              >
                 <SettingsNotice v-if="trafficPushError" tone="warning">
                   <p>{{ t('admin.providers.operations.savedPushFailed') }}</p>
                   <p v-if="trafficPushErrorMessage">{{ trafficPushErrorMessage }}</p>
@@ -473,14 +576,20 @@
                 <SettingsNotice v-else-if="trafficPushFailedAfterSave" tone="warning">
                   {{ t('admin.providers.operations.savedPushIncomplete') }}
                 </SettingsNotice>
-                <SettingsNotice v-if="trafficPushHistoryError || trafficPushRefreshFailed" tone="warning">
+                <SettingsNotice
+                  v-if="trafficPushHistoryError || trafficPushRefreshFailed"
+                  tone="warning"
+                >
                   {{ t('admin.providers.operations.refreshFailed') }}
                 </SettingsNotice>
                 <ProviderOperationList :operations="trafficPushOperations" />
               </div>
             </template>
             <SettingToggleRow
-              v-if="provider.platform === 'openai' && (provider.type === 'apikey' || provider.type === 'oauth')"
+              v-if="
+                provider.platform === 'openai' &&
+                (provider.type === 'apikey' || provider.type === 'oauth')
+              "
               id="edit-openai-ultrafast-billing"
               v-model="openAIResponseTierBillingEnabled"
               :label="t('admin.providers.openai.ultrafastBilling')"
@@ -499,7 +608,9 @@
               <Collapse :open="providerSchedulingThresholdOverrideEnabled" unmount-on-hide>
                 <SettingsSubpanel>
                   <div>
-                    <label for="edit-provider-scheduling-threshold-value" class="input-label">{{ t('admin.providers.providerSchedulingThresholdOverrideValue') }}</label>
+                    <label for="edit-provider-scheduling-threshold-value" class="input-label">{{
+                      t('admin.providers.providerSchedulingThresholdOverrideValue')
+                    }}</label>
                     <input
                       id="edit-provider-scheduling-threshold-value"
                       v-model.number="providerSchedulingThresholdOverrideValue"
@@ -509,14 +620,19 @@
                       max="100"
                       class="input"
                     />
-                    <p class="input-hint">{{ t('admin.providers.providerSchedulingThresholdOverrideDisabledHint') }}</p>
+                    <p class="input-hint">{{
+                      t('admin.providers.providerSchedulingThresholdOverrideDisabledHint')
+                    }}</p>
                   </div>
                 </SettingsSubpanel>
               </Collapse>
             </template>
           </SettingsSection>
 
-          <TempUnschedFields v-model:enabled="tempUnschedEnabled" v-model:rules="tempUnschedRules" />
+          <TempUnschedFields
+            v-model:enabled="tempUnschedEnabled"
+            v-model:rules="tempUnschedRules"
+          />
 
           <PoolModeFields
             v-if="provider.type === 'apikey' || provider.type === 'bedrock'"
@@ -562,7 +678,9 @@
               />
               <div class="grid gap-4 md:grid-cols-2">
                 <div>
-                  <label for="edit-provider-auto-pause-5h" class="input-label">{{ t('admin.providers.autoPause5hThreshold') }}</label>
+                  <label for="edit-provider-auto-pause-5h" class="input-label">{{
+                    t('admin.providers.autoPause5hThreshold')
+                  }}</label>
                   <input
                     id="edit-provider-auto-pause-5h"
                     v-model.number="autoPause5hThreshold"
@@ -577,7 +695,9 @@
                   <p class="input-hint">{{ t('admin.providers.autoPauseThresholdHint') }}</p>
                 </div>
                 <div>
-                  <label for="edit-provider-auto-pause-7d" class="input-label">{{ t('admin.providers.autoPause7dThreshold') }}</label>
+                  <label for="edit-provider-auto-pause-7d" class="input-label">{{
+                    t('admin.providers.autoPause7dThreshold')
+                  }}</label>
                   <input
                     id="edit-provider-auto-pause-7d"
                     v-model.number="autoPause7dThreshold"
@@ -602,7 +722,11 @@
             :limits="quotaLimits"
             :notify="quotaNotifyState"
             :notify-global-enabled="quotaNotifyGlobalEnabled"
-            :hint="provider.platform === 'anthropic' ? t('admin.providers.quotaControl.hint') : t('admin.providers.quotaLimitHint')"
+            :hint="
+              provider.platform === 'anthropic'
+                ? t('admin.providers.quotaControl.hint')
+                : t('admin.providers.quotaLimitHint')
+            "
             @update:limit="setQuotaLimit"
             @update:notify="setQuotaNotifyField"
           />
@@ -657,7 +781,11 @@
             v-model="upstreamProtocols"
             :platform="provider.platform"
             :type="provider.type"
-            :auth-mode="String(provider.credentials?.auth_mode ?? provider.credentials?.openai_auth_mode ?? '')"
+            :auth-mode="
+              String(
+                provider.credentials?.auth_mode ?? provider.credentials?.openai_auth_mode ?? '',
+              )
+            "
           />
 
           <SettingsSection :title="t('admin.providers.sections.requestHeaders')">
@@ -676,7 +804,10 @@
           />
 
           <!-- Grok OAuth 的自定义地址用于请求转发，授权与刷新使用各自的端点。 -->
-          <SettingsSection v-if="provider.platform === 'grok' && provider.type === 'oauth'" :title="t('admin.providers.sections.grok')">
+          <SettingsSection
+            v-if="provider.platform === 'grok' && provider.type === 'oauth'"
+            :title="t('admin.providers.sections.grok')"
+          >
             <SettingToggleRow
               id="edit-grok-custom-base-url"
               v-model="grokOAuthCustomBaseUrlEnabled"
@@ -740,7 +871,10 @@
               </template>
             </SettingsSection>
 
-            <SettingsSection v-if="provider.type === 'oauth'" :title="t('admin.providers.sections.openaiClient')">
+            <SettingsSection
+              v-if="provider.type === 'oauth'"
+              :title="t('admin.providers.sections.openaiClient')"
+            >
               <SettingRow
                 id="edit-openai-client-policy"
                 label-for="edit-openai-client-policy-select"
@@ -748,7 +882,11 @@
                 :hint="t('admin.providers.openai.clientPolicyDesc')"
                 field
               >
-                <Select id="edit-openai-client-policy-select" v-model="openAIOAuthClientPolicy" :options="openAIOAuthClientPolicyOptions" />
+                <Select
+                  id="edit-openai-client-policy-select"
+                  v-model="openAIOAuthClientPolicy"
+                  :options="openAIOAuthClientPolicyOptions"
+                />
               </SettingRow>
               <Collapse :open="openAIOAuthClientPolicy === 'codex_only'" unmount-on-hide>
                 <SettingsSubpanel>
@@ -841,7 +979,11 @@
               :hint="t('admin.providers.anthropic.apiKeyAuthSchemeDesc')"
               field
             >
-              <Select id="edit-anthropic-auth-scheme-select" v-model="anthropicAPIKeyAuthScheme" :options="anthropicAPIKeyAuthSchemeOptions" />
+              <Select
+                id="edit-anthropic-auth-scheme-select"
+                v-model="anthropicAPIKeyAuthScheme"
+                :options="anthropicAPIKeyAuthSchemeOptions"
+              />
             </SettingRow>
             <!-- 全局关闭网页搜索模拟时隐藏提供商级覆盖。 -->
             <SettingRow
@@ -852,7 +994,11 @@
               :hint="t('admin.providers.anthropic.webSearchEmulationDesc')"
               field
             >
-              <Select id="edit-anthropic-web-search-select" v-model="webSearchEmulationMode" :options="webSearchEmulationOptions" />
+              <Select
+                id="edit-anthropic-web-search-select"
+                v-model="webSearchEmulationMode"
+                :options="webSearchEmulationOptions"
+              />
             </SettingRow>
           </SettingsSection>
 
@@ -880,7 +1026,12 @@
 
     <template #footer>
       <div v-if="provider" class="flex justify-end gap-3">
-        <button @click="handleClose" type="button" class="btn btn-secondary" :disabled="savingWithTrafficPush">
+        <button
+          @click="handleClose"
+          type="button"
+          class="btn btn-secondary"
+          :disabled="savingWithTrafficPush"
+        >
           {{ t('common.cancel') }}
         </button>
         <button
@@ -907,7 +1058,10 @@
 <script setup lang="ts">
 import Collapse from '@/components/common/Collapse.vue'
 
-import { normalizeLegacyOpenAIExtra, normalizeOpenAICompactMode } from '@/utils/openaiLegacyConfiguration'
+import {
+  normalizeLegacyOpenAIExtra,
+  normalizeOpenAICompactMode,
+} from '@/utils/openaiLegacyConfiguration'
 import ProviderProtocolSelector from './ProviderProtocolSelector.vue'
 import { loadProtocolCatalog, nativeProtocolOptions } from '@/api/admin/protocolCapabilities'
 import type { ProtocolID } from '@/types'
@@ -918,7 +1072,10 @@ import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import type { ProviderOperation } from '@/api/admin/providers'
 import ProviderOperationList from '@/components/admin/provider/ProviderOperationList.vue'
-import { isProviderOperationPending, useProviderOperationPolling } from '@/composables/useProviderOperationPolling'
+import {
+  isProviderOperationPending,
+  useProviderOperationPolling,
+} from '@/composables/useProviderOperationPolling'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { useQuotaNotifyState } from '@/composables/useQuotaNotifyState'
 import type {
@@ -928,7 +1085,7 @@ import type {
   OpenAICompactMode,
   OpenAIOAuthClientPolicy,
   OllamaCloudUsageState,
-  UpstreamUsageAdapter
+  UpstreamUsageAdapter,
 } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
@@ -969,7 +1126,7 @@ import {
   DEFAULT_POOL_MODE_RETRY_COUNT,
   formatPoolModeRetryStatusCodes,
   normalizePoolModeRetryCount,
-  parsePoolModeRetryStatusCodes
+  parsePoolModeRetryStatusCodes,
 } from '@/components/provider/form/poolMode'
 import {
   useAnthropicAPIKeyAuthSchemeOptions,
@@ -978,7 +1135,7 @@ import {
   useWebSearchEmulationOptions,
   type AnthropicAPIKeyAuthScheme,
   type CodexFingerprintMode,
-  type RpmStrategy
+  type RpmStrategy,
 } from '@/components/provider/form/providerFormOptions'
 import {
   ANTIGRAVITY_PROJECT_ID_CREDENTIAL_KEY,
@@ -1000,37 +1157,34 @@ import {
   type CnProviderMode,
   type CnApiProtocol,
   type CnNativeApiProtocol,
-  type HeaderOverrideRow
+  type HeaderOverrideRow,
 } from '@/components/provider/credentialsBuilder'
 import { formatDateTimeLocalInput, parseDateTimeLocalInput } from '@/utils/format'
 import {
   applyCodexImageToolMode,
   readCodexImageToolMode,
-  type CodexImageToolMode
+  type CodexImageToolMode,
 } from '@/utils/codexImageToolMode'
-import {
-  VERTEX_LOCATION_OPTIONS,
-  groupedProviderSelectOptions
-} from '@/constants/provider'
+import { VERTEX_LOCATION_OPTIONS, groupedProviderSelectOptions } from '@/constants/provider'
 import {
   clearLegacyResponsesWSSettings,
   RESPONSES_WS_POOLED,
   type ResponsesWSConnectionMode,
-  readResponsesWSConnectionMode
+  readResponsesWSConnectionMode,
 } from '@/utils/responsesWsConnection'
 import {
   buildUpstreamBalanceAlert,
   defaultUpstreamBalanceAlert,
   readUpstreamBalanceAlert,
   sameUpstreamBalanceAlert,
-  supportsUpstreamBalanceAlert
+  supportsUpstreamBalanceAlert,
 } from '@/utils/upstreamBalanceAlert'
 import {
   buildModelMappingObject,
   buildPersistedModelRestriction,
   splitQoderPersistedModelRestriction,
   splitPersistedModelRestriction,
-  type QoderSite
+  type QoderSite,
 } from '@/composables/useModelWhitelist'
 
 // EditProviderModal.vue loads provider settings into editable drafts and submits
@@ -1096,14 +1250,23 @@ const trafficPushErrorMessage = ref('')
 const trafficPushHistoryError = ref(false)
 const trafficPushOperations = ref<ProviderOperation[]>([])
 const savedTrafficPushId = ref('')
-const trafficPushPending = computed(() => trafficPushOperations.value.some(isProviderOperationPending))
-const trafficPushFailedAfterSave = computed(() => trafficPushOperations.value.some(operation =>
-  operation.id === savedTrafficPushId.value && (operation.state === 'failed' || operation.state === 'needs_action')
-))
-const supportsTrafficPush = computed(() =>
-  props.provider?.platform === 'openai' && props.provider?.type === 'oauth'
+const trafficPushPending = computed(() =>
+  trafficPushOperations.value.some(isProviderOperationPending),
 )
-const trafficPushRefreshFailed = useProviderOperationPolling(trafficPushOperations, () => props.show && supportsTrafficPush.value)
+const trafficPushFailedAfterSave = computed(() =>
+  trafficPushOperations.value.some(
+    (operation) =>
+      operation.id === savedTrafficPushId.value &&
+      (operation.state === 'failed' || operation.state === 'needs_action'),
+  ),
+)
+const supportsTrafficPush = computed(
+  () => props.provider?.platform === 'openai' && props.provider?.type === 'oauth',
+)
+const trafficPushRefreshFailed = useProviderOperationPolling(
+  trafficPushOperations,
+  () => props.show && supportsTrafficPush.value,
+)
 const editBaseUrl = ref('https://api.anthropic.com')
 const editApiKey = ref('')
 const upstreamUsageEnabled = ref(true)
@@ -1121,16 +1284,16 @@ const geminiProviderType = ref<GeminiProviderType>('official')
 const geminiAIStudioTier = ref<'aistudio_free' | 'aistudio_paid'>('aistudio_free')
 const geminiProviderTypeOptions = computed(() => [
   { value: 'official', label: t('admin.providers.gemini.connectionSource.official') },
-  { value: 'third_party', label: t('admin.providers.gemini.connectionSource.thirdParty') }
+  { value: 'third_party', label: t('admin.providers.gemini.connectionSource.thirdParty') },
 ])
 const geminiAIStudioTierOptions = computed(() => [
   { value: 'aistudio_free', label: t('admin.providers.gemini.tier.aiStudio.free') },
-  { value: 'aistudio_paid', label: t('admin.providers.gemini.tier.aiStudio.paid') }
+  { value: 'aistudio_paid', label: t('admin.providers.gemini.tier.aiStudio.paid') },
 ])
 const geminiProviderTypeHint = computed(() =>
   geminiProviderType.value === 'third_party'
     ? t('admin.providers.gemini.connectionSource.thirdPartyHint')
-    : t('admin.providers.gemini.connectionSource.officialHint')
+    : t('admin.providers.gemini.connectionSource.officialHint'),
 )
 
 // 国产供应商提供商允许修正历史数据中的模式、协议和自定义端点。
@@ -1139,7 +1302,7 @@ const isCNApiKeyProvider = computed(
     props.provider?.type === 'apikey' &&
     (props.provider.platform === 'kimi' ||
       props.provider.platform === 'zhipu' ||
-      props.provider.platform === 'deepseek')
+      props.provider.platform === 'deepseek'),
 )
 // 模板不支持联合类型断言，因此在脚本中收窄预设组件的平台类型。
 const cnPresetPlatform = computed<'kimi' | 'zhipu' | 'deepseek'>(() => {
@@ -1152,18 +1315,20 @@ const cnPresetPlatform = computed<'kimi' | 'zhipu' | 'deepseek'>(() => {
 const editApiProtocol = ref<CnApiProtocol>('adaptive')
 const editProviderMode = ref<CnProviderMode>('payg')
 // Balance reminders need a wallet-balance query; editing the CN provider mode re-evaluates it.
-const balanceAlertSupported = computed(() => supportsUpstreamBalanceAlert(
-  props.provider?.type ?? '',
-  props.provider?.platform ?? '',
-  editProviderMode.value
-))
+const balanceAlertSupported = computed(() =>
+  supportsUpstreamBalanceAlert(
+    props.provider?.type ?? '',
+    props.provider?.platform ?? '',
+    editProviderMode.value,
+  ),
+)
 // 智谱团队版 Coding Plan 的组织/项目 ID，清空后随完整凭据更新一并移除。
 const editZhipuOrganization = ref('')
 const editZhipuProject = ref('')
 const editAdaptiveBaseUrls = ref<Record<CnNativeApiProtocol, string>>({
   chat_completions: '',
   anthropic: '',
-  responses: ''
+  responses: '',
 })
 // 回填窗口标志：syncFormFromProvider 会同步改写 editProviderMode / editApiProtocol，
 // watcher（pre-flush）在同步代码执行完之后才触发，若未暂停，会把刚恢复的
@@ -1171,15 +1336,22 @@ const editAdaptiveBaseUrls = ref<Record<CnNativeApiProtocol, string>>({
 // nextTick 后解除，此后用户主动切换模式/协议仍正常联动重置。
 const syncingForm = ref(false)
 const cnProviderModeSegmentOptions = computed(() => {
-  const modes: CnProviderMode[] = props.provider?.platform === 'deepseek' ? ['payg'] : ['payg', 'coding']
-  return modes.map(value => ({ value, label: t(`admin.providers.cnProviders.providerMode.${value}`) }))
+  const modes: CnProviderMode[] =
+    props.provider?.platform === 'deepseek' ? ['payg'] : ['payg', 'coding']
+  return modes.map((value) => ({
+    value,
+    label: t(`admin.providers.cnProviders.providerMode.${value}`),
+  }))
 })
-const editAdaptiveProtocolOptions = computed<Array<{ value: CnNativeApiProtocol; labelKey: string }>>(() => {
+const editAdaptiveProtocolOptions = computed<
+  Array<{ value: CnNativeApiProtocol; labelKey: string }>
+>(() => {
   const opts: Array<{ value: CnNativeApiProtocol; labelKey: string }> = [
     { value: 'chat_completions', labelKey: 'chatCompletions' },
-    { value: 'anthropic', labelKey: 'anthropic' }
+    { value: 'anthropic', labelKey: 'anthropic' },
   ]
-  if (cnSupportsNativeResponses(props.provider?.platform ?? '')) opts.push({ value: 'responses', labelKey: 'responses' })
+  if (cnSupportsNativeResponses(props.provider?.platform ?? ''))
+    opts.push({ value: 'responses', labelKey: 'responses' })
   return opts
 })
 watch(editApiProtocol, (protocol, previousProtocol) => {
@@ -1187,7 +1359,8 @@ watch(editApiProtocol, (protocol, previousProtocol) => {
   if (protocol === 'adaptive') {
     const defaults = defaultCNAdaptiveBaseUrls(cnPresetPlatform.value, editProviderMode.value)
     for (const item of editAdaptiveProtocolOptions.value) {
-      if (!editAdaptiveBaseUrls.value[item.value]) editAdaptiveBaseUrls.value[item.value] = defaults[item.value]
+      if (!editAdaptiveBaseUrls.value[item.value])
+        editAdaptiveBaseUrls.value[item.value] = defaults[item.value]
     }
     if (previousProtocol !== 'adaptive' && editBaseUrl.value.trim()) {
       editAdaptiveBaseUrls.value[previousProtocol] = editBaseUrl.value.trim()
@@ -1196,7 +1369,8 @@ watch(editApiProtocol, (protocol, previousProtocol) => {
     return
   }
   if (previousProtocol === 'adaptive') {
-    editBaseUrl.value = editAdaptiveBaseUrls.value[protocol] ||
+    editBaseUrl.value =
+      editAdaptiveBaseUrls.value[protocol] ||
       defaultCNBaseUrl(props.provider!.platform, editProviderMode.value, protocol)
     return
   }
@@ -1213,7 +1387,10 @@ watch(editProviderMode, (mode, previousMode) => {
     const previousDefaults = defaultCNAdaptiveBaseUrls(cnPresetPlatform.value, previousMode)
     const nextDefaults = defaultCNAdaptiveBaseUrls(cnPresetPlatform.value, mode)
     for (const item of editAdaptiveProtocolOptions.value) {
-      if (!editAdaptiveBaseUrls.value[item.value] || editAdaptiveBaseUrls.value[item.value] === previousDefaults[item.value]) {
+      if (
+        !editAdaptiveBaseUrls.value[item.value] ||
+        editAdaptiveBaseUrls.value[item.value] === previousDefaults[item.value]
+      ) {
         editAdaptiveBaseUrls.value[item.value] = nextDefaults[item.value]
       }
     }
@@ -1250,9 +1427,10 @@ const editBedrockApiKeyValue = ref('')
 const editVertexProjectId = ref('')
 const editVertexClientEmail = ref('')
 const editVertexLocation = ref('us-central1')
-const isBedrockAPIKeyMode = computed(() =>
-  props.provider?.type === 'bedrock' &&
-  (props.provider?.credentials as Record<string, unknown>)?.auth_mode === 'apikey'
+const isBedrockAPIKeyMode = computed(
+  () =>
+    props.provider?.type === 'bedrock' &&
+    (props.provider?.credentials as Record<string, unknown>)?.auth_mode === 'apikey',
 )
 const modelMappings = ref<ModelMappingRow[]>([])
 const openAICompactModelMappings = ref<ModelMappingRow[]>([])
@@ -1274,7 +1452,7 @@ const headerOverrideEnabled = ref(false)
 const headerOverrideRows = ref<HeaderOverrideRow[]>([])
 
 const headerOverrideCapable = computed(
-  () => !!props.provider && isHeaderOverrideCapable(props.provider.platform, props.provider.type)
+  () => !!props.provider && isHeaderOverrideCapable(props.provider.platform, props.provider.type),
 )
 
 // Grok OAuth 自定义转发地址，授权与刷新使用各自的端点。
@@ -1308,7 +1486,7 @@ const providerSchedulingThresholdOverrideEnabled = ref(false)
 const providerSchedulingThresholdOverrideValue = ref(100)
 const PROVIDER_SCHEDULING_THRESHOLD_CREDENTIAL_KEY = 'provider_scheduling_threshold'
 const supportsProviderSchedulingThresholdOverride = computed(() =>
-  supportsProviderSchedulingThresholdOverridePlatform(props.provider?.platform)
+  supportsProviderSchedulingThresholdOverridePlatform(props.provider?.platform),
 )
 const tempUnschedRules = ref<TempUnschedRuleForm[]>([])
 
@@ -1334,11 +1512,11 @@ const tlsFingerprintProfileOptions = computed(() => [
   ...(tlsFingerprintProfiles.value.length > 0
     ? [{ value: -1, label: t('admin.providers.quotaControl.tlsFingerprint.randomProfile') }]
     : []),
-  ...tlsFingerprintProfiles.value.map((profile) => ({ value: profile.id, label: profile.name }))
+  ...tlsFingerprintProfiles.value.map((profile) => ({ value: profile.id, label: profile.name })),
 ])
 const tlsFingerprintRouterOptions = computed(() => [
   { value: null, label: t('admin.providers.quotaControl.tlsFingerprint.noRouter') },
-  ...tlsFingerprintRouters.value.map((router) => ({ value: router.id, label: router.name }))
+  ...tlsFingerprintRouters.value.map((router) => ({ value: router.id, label: router.name })),
 ])
 const sessionIdMaskingEnabled = ref(false)
 const cacheTTLOverrideEnabled = ref(false)
@@ -1383,104 +1561,136 @@ const {
 
 const supportsTLSFingerprint = (provider: Provider | null | undefined) => {
   // TLS 指纹伪装开放给实际走 OAuth/COSY 客户端模拟链路的提供商。
-  return !!provider && (
-    (provider.platform === 'anthropic' && (provider.type === 'oauth' || provider.type === 'setup-token')) ||
-    (provider.platform === 'openai' && provider.type === 'oauth') ||
-    (provider.platform === 'qoder' && provider.type === 'cosy')
+  return (
+    !!provider &&
+    ((provider.platform === 'anthropic' &&
+      (provider.type === 'oauth' || provider.type === 'setup-token')) ||
+      (provider.platform === 'openai' && provider.type === 'oauth') ||
+      (provider.platform === 'qoder' && provider.type === 'cosy'))
   )
 }
 
-const isQoderCosyProvider = computed(() =>
-  props.provider?.platform === 'qoder' && props.provider?.type === 'cosy'
+const isQoderCosyProvider = computed(
+  () => props.provider?.platform === 'qoder' && props.provider?.type === 'cosy',
 )
 const originalQoderSite = computed<QoderSite>(() => {
   const credentials = props.provider?.credentials as Record<string, unknown> | undefined
   return credentials?.site === 'cn' ? 'cn' : 'global'
 })
-const qoderSiteChanged = computed(() => isQoderCosyProvider.value && qoderSite.value !== originalQoderSite.value)
+const qoderSiteChanged = computed(
+  () => isQoderCosyProvider.value && qoderSite.value !== originalQoderSite.value,
+)
 
-const supportsOAuthLikeModelRestriction = computed(() =>
-  (props.provider?.platform === 'openai' && props.provider?.type === 'oauth') ||
-  (props.provider?.platform === 'grok' && props.provider?.type === 'oauth') ||
-  (props.provider?.platform === 'gemini' && props.provider?.type === 'oauth') ||
-  isQoderCosyProvider.value
+const supportsOAuthLikeModelRestriction = computed(
+  () =>
+    (props.provider?.platform === 'openai' && props.provider?.type === 'oauth') ||
+    (props.provider?.platform === 'grok' && props.provider?.type === 'oauth') ||
+    (props.provider?.platform === 'gemini' && props.provider?.type === 'oauth') ||
+    isQoderCosyProvider.value,
 )
-const isAnthropicOAuthLikeProvider = computed(() =>
-  props.provider?.platform === 'anthropic' &&
-  (props.provider?.type === 'oauth' || props.provider?.type === 'setup-token')
+const isAnthropicOAuthLikeProvider = computed(
+  () =>
+    props.provider?.platform === 'anthropic' &&
+    (props.provider?.type === 'oauth' || props.provider?.type === 'setup-token'),
 )
-const supportsTLSFingerprintRouter = computed(() =>
-  props.provider?.platform === 'openai' && props.provider?.type === 'oauth'
+const supportsTLSFingerprintRouter = computed(
+  () => props.provider?.platform === 'openai' && props.provider?.type === 'oauth',
 )
-const isServiceAccountProvider = computed(() =>
-  (props.provider?.platform === 'gemini' || props.provider?.platform === 'anthropic') &&
-  props.provider?.type === 'service_account'
+const isServiceAccountProvider = computed(
+  () =>
+    (props.provider?.platform === 'gemini' || props.provider?.platform === 'anthropic') &&
+    props.provider?.type === 'service_account',
 )
-const isOpenAIOAuthOrAPIKey = computed(() =>
-  props.provider?.platform === 'openai' &&
-  (props.provider?.type === 'oauth' || props.provider?.type === 'apikey')
+const isOpenAIOAuthOrAPIKey = computed(
+  () =>
+    props.provider?.platform === 'openai' &&
+    (props.provider?.type === 'oauth' || props.provider?.type === 'apikey'),
 )
 // 白名单/映射在 API Key（Antigravity 除外）、OAuth 类、Vertex 和 Bedrock 账号中互斥出现，共用一个区域。
 const showModelRestriction = computed(() => {
   const provider = props.provider
   if (!provider) return false
-  return (provider.type === 'apikey' && provider.platform !== 'antigravity') ||
+  return (
+    (provider.type === 'apikey' && provider.platform !== 'antigravity') ||
     supportsOAuthLikeModelRestriction.value ||
     isServiceAccountProvider.value ||
     provider.type === 'bedrock'
+  )
 })
 const showCredentialsSection = computed(() => {
   const provider = props.provider
   if (!provider) return false
-  return ['apikey', 'bedrock'].includes(provider.type) ||
+  return (
+    ['apikey', 'bedrock'].includes(provider.type) ||
     isServiceAccountProvider.value ||
     (provider.platform === 'antigravity' && provider.type === 'oauth')
+  )
 })
-const showGeminiTier = computed(() =>
-  props.provider?.platform === 'gemini' && geminiProviderType.value === 'official'
+const showGeminiTier = computed(
+  () => props.provider?.platform === 'gemini' && geminiProviderType.value === 'official',
 )
 const apiKeyBaseUrlPlaceholder = computed(() => {
   switch (props.provider?.platform) {
-    case 'jev': return 'https://api.typesafe.ai'
-    case 'openai': return 'https://api.openai.com'
-    case 'gemini': return 'https://generativelanguage.googleapis.com'
-    case 'antigravity': return 'https://cloudcode-pa.googleapis.com'
-    case 'grok': return 'https://api.x.ai/v1'
-    default: return 'https://api.anthropic.com'
+    case 'jev':
+      return 'https://api.typesafe.ai'
+    case 'openai':
+      return 'https://api.openai.com'
+    case 'gemini':
+      return 'https://generativelanguage.googleapis.com'
+    case 'antigravity':
+      return 'https://cloudcode-pa.googleapis.com'
+    case 'grok':
+      return 'https://api.x.ai/v1'
+    default:
+      return 'https://api.anthropic.com'
   }
 })
 const apiKeyPlaceholder = computed(() => {
   switch (props.provider?.platform) {
-    case 'jev': return 'api-key-...'
-    case 'openai': return 'sk-proj-...'
-    case 'gemini': return geminiProviderType.value === 'third_party' ? 'api-key-...' : 'AIza...'
-    case 'antigravity': return 'sk-...'
-    case 'grok': return 'xai-...'
-    default: return 'sk-ant-...'
+    case 'jev':
+      return 'api-key-...'
+    case 'openai':
+      return 'sk-proj-...'
+    case 'gemini':
+      return geminiProviderType.value === 'third_party' ? 'api-key-...' : 'AIza...'
+    case 'antigravity':
+      return 'sk-...'
+    case 'grok':
+      return 'xai-...'
+    default:
+      return 'sk-ant-...'
   }
 })
 const qoderSiteOptions = computed(() => [
-  { value: 'global' as QoderSite, label: t('admin.providers.qoder.site.global'), testid: 'edit-qoder-site-global' },
-  { value: 'cn' as QoderSite, label: t('admin.providers.qoder.site.cn'), testid: 'edit-qoder-site-cn' }
+  {
+    value: 'global' as QoderSite,
+    label: t('admin.providers.qoder.site.global'),
+    testid: 'edit-qoder-site-global',
+  },
+  {
+    value: 'cn' as QoderSite,
+    label: t('admin.providers.qoder.site.cn'),
+    testid: 'edit-qoder-site-cn',
+  },
 ])
 
 // 页签按账号类型隐藏没有内容的分类，基本信息、调度与请求协议始终存在。
 const tabsRef = ref<InstanceType<typeof SettingsTabs> | null>(null)
 const formTabs = computed(() => {
   const provider = props.provider
-  const hasQuota = !!provider && (
-    provider.type === 'apikey' ||
-    provider.type === 'bedrock' ||
-    isAnthropicOAuthLikeProvider.value ||
-    !!provider.ollama_cloud_usage?.eligible
-  )
+  const hasQuota =
+    !!provider &&
+    (provider.type === 'apikey' ||
+      provider.type === 'bedrock' ||
+      isAnthropicOAuthLikeProvider.value ||
+      !!provider.ollama_cloud_usage?.eligible)
   const hasModels = showModelRestriction.value || provider?.platform === 'antigravity'
   return [
     { key: 'basic', label: t('admin.providers.tabs.basic') },
     { key: 'models', label: t('admin.providers.tabs.models'), hidden: !hasModels },
     { key: 'scheduling', label: t('admin.providers.tabs.scheduling') },
     { key: 'quota', label: t('admin.providers.tabs.quota'), hidden: !hasQuota },
-    { key: 'request', label: t('admin.providers.tabs.request') }
+    { key: 'request', label: t('admin.providers.tabs.request') },
   ]
 })
 
@@ -1491,9 +1701,14 @@ function failAt(message: string, field: string) {
 }
 
 // Load global feature states once
-adminAPI.settings.getWebSearchEmulationConfig().then(cfg => {
-  webSearchGlobalEnabled.value = cfg?.enabled === true && (cfg?.providers?.length ?? 0) > 0
-}).catch(() => { webSearchGlobalEnabled.value = false })
+adminAPI.settings
+  .getWebSearchEmulationConfig()
+  .then((cfg) => {
+    webSearchGlobalEnabled.value = cfg?.enabled === true && (cfg?.providers?.length ?? 0) > 0
+  })
+  .catch(() => {
+    webSearchGlobalEnabled.value = false
+  })
 
 loadQuotaNotifyGlobal()
 const editQuotaLimit = ref<number | null>(null)
@@ -1528,12 +1743,12 @@ const { limits: quotaLimits, setLimit: setQuotaLimit } = bindQuotaLimits({
   monthlyResetDay: editMonthlyResetDay,
   weeklyResetHour: editWeeklyResetHour,
   monthlyResetHour: editMonthlyResetHour,
-  resetTimezone: editResetTimezone
+  resetTimezone: editResetTimezone,
 })
 const codexFingerprintModeOptions = useCodexFingerprintModeOptions()
 // OpenAI 订阅档位手动覆盖选项(清空 + Plus/Pro/Free;别名/自定义值友好显示且保留 canonical)
 const planTypeOptions = computed(() =>
-  buildPlanTypeOptions(editPlanType.value, t('admin.providers.openai.planTypeClear'))
+  buildPlanTypeOptions(editPlanType.value, t('admin.providers.openai.planTypeClear')),
 )
 const openAIOAuthClientPolicyOptions = useOpenAIOAuthClientPolicyOptions()
 
@@ -1573,45 +1788,54 @@ const form = reactive({
   rate_multiplier: 1,
   status: 'active' as 'active' | 'inactive' | 'error',
   group_ids: [] as number[],
-  expires_at: null as number | null
+  expires_at: null as number | null,
 })
 
 // 来源组以本次要保存的分组为准，多组时由管理员选择。
-const trafficPushGroupOptions = computed(() => props.groups
-  .filter(group => group.status === 'active' && form.group_ids.includes(group.id))
-  .map(group => ({ value: group.id, label: group.name })))
+const trafficPushGroupOptions = computed(() =>
+  props.groups
+    .filter((group) => group.status === 'active' && form.group_ids.includes(group.id))
+    .map((group) => ({ value: group.id, label: group.name })),
+)
 
 watch(trafficPushEnabled, (enabled) => {
   if (!enabled) trafficPushGroupIds.value = []
 })
 
 // 每次打开都清空本次保存的选项，并查询该账号最近的推流任务。
-watch(() => props.show && supportsTrafficPush.value ? props.provider?.id : undefined, async (id, _previous, onCleanup) => {
-  trafficPushEnabled.value = false
-  trafficPushGroupIds.value = []
-  trafficPushError.value = false
-  trafficPushErrorMessage.value = ''
-  trafficPushHistoryError.value = false
-  trafficPushOperations.value = []
-  savedTrafficPushId.value = ''
-  if (id === undefined) return
+watch(
+  () => (props.show && supportsTrafficPush.value ? props.provider?.id : undefined),
+  async (id, _previous, onCleanup) => {
+    trafficPushEnabled.value = false
+    trafficPushGroupIds.value = []
+    trafficPushError.value = false
+    trafficPushErrorMessage.value = ''
+    trafficPushHistoryError.value = false
+    trafficPushOperations.value = []
+    savedTrafficPushId.value = ''
+    if (id === undefined) return
 
-  const controller = new AbortController()
-  onCleanup(() => controller.abort())
-  try {
-    const { operations } = await adminAPI.providers.listOperations(id, controller.signal)
-    if (controller.signal.aborted || trafficPushOperations.value.length) return
-    const latest = operations.find(operation => operation.kind === 'traffic_push' && operation.provider_id === id)
-    if (latest) trafficPushOperations.value = [latest]
-  } catch {
-    if (!controller.signal.aborted && !trafficPushOperations.value.length) trafficPushHistoryError.value = true
-  }
-}, { immediate: true })
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    try {
+      const { operations } = await adminAPI.providers.listOperations(id, controller.signal)
+      if (controller.signal.aborted || trafficPushOperations.value.length) return
+      const latest = operations.find(
+        (operation) => operation.kind === 'traffic_push' && operation.provider_id === id,
+      )
+      if (latest) trafficPushOperations.value = [latest]
+    } catch {
+      if (!controller.signal.aborted && !trafficPushOperations.value.length)
+        trafficPushHistoryError.value = true
+    }
+  },
+  { immediate: true },
+)
 
 const statusOptions = computed(() => {
   const options = [
     { value: 'active', label: t('common.active') },
-    { value: 'inactive', label: t('common.inactive') }
+    { value: 'inactive', label: t('common.inactive') },
   ]
   if (form.status === 'error') {
     options.push({ value: 'error', label: t('admin.providers.status.error') })
@@ -1624,14 +1848,14 @@ const expiresAtInput = computed({
   get: () => formatDateTimeLocal(form.expires_at),
   set: (value: string) => {
     form.expires_at = parseDateTimeLocal(value)
-  }
+  },
 })
 
 // Watchers
 
 const hydrateModelRestrictionFromMapping = (
   existingMappings?: Record<string, string>,
-  rawWhitelist?: unknown
+  rawWhitelist?: unknown,
 ) => {
   const parsed = splitPersistedModelRestriction(existingMappings, rawWhitelist)
   allowedModels.value = parsed.allowedModels
@@ -1641,16 +1865,21 @@ const hydrateModelRestrictionFromMapping = (
 
 const hasConfiguredModelRestriction = (
   existingMappings?: Record<string, string>,
-  rawWhitelist?: unknown
+  rawWhitelist?: unknown,
 ) =>
-  (!!existingMappings && typeof existingMappings === 'object' && Object.keys(existingMappings).length > 0) ||
+  (!!existingMappings &&
+    typeof existingMappings === 'object' &&
+    Object.keys(existingMappings).length > 0) ||
   Array.isArray(rawWhitelist)
 
 const hydrateQoderModelRestrictionFromMapping = (
   existingMappings?: Record<string, string>,
-  rawWhitelist?: unknown
+  rawWhitelist?: unknown,
 ) => {
-  qoderModelRestrictionConfigured.value = hasConfiguredModelRestriction(existingMappings, rawWhitelist)
+  qoderModelRestrictionConfigured.value = hasConfiguredModelRestriction(
+    existingMappings,
+    rawWhitelist,
+  )
   qoderModelWhitelistConfigured.value = Array.isArray(rawWhitelist)
   qoderModelRestrictionTouched.value = false
   qoderModelWhitelistTouched.value = false
@@ -1687,8 +1916,10 @@ const applyQoderModelRestriction = (credentials: Record<string, unknown>) => {
   }
 
   const persisted = buildPersistedModelRestriction(
-    qoderModelWhitelistConfigured.value || qoderModelWhitelistTouched.value ? allowedModels.value : [],
-    modelMappings.value
+    qoderModelWhitelistConfigured.value || qoderModelWhitelistTouched.value
+      ? allowedModels.value
+      : [],
+    modelMappings.value,
   )
   if (persisted.modelMapping) {
     credentials.model_mapping = persisted.modelMapping
@@ -1704,7 +1935,11 @@ const applyOpenAIModelMappingCredentials = (credentials: Record<string, unknown>
   if (shouldApplyModelMapping) {
     if (isSparkShadow.value) {
       // Spark 影子提供商持久化请求侧映射。
-      const modelMapping = buildModelMappingObject(modelRestrictionMode.value, allowedModels.value, modelMappings.value)
+      const modelMapping = buildModelMappingObject(
+        modelRestrictionMode.value,
+        allowedModels.value,
+        modelMappings.value,
+      )
       if (modelMapping) {
         credentials.model_mapping = modelMapping
       } else {
@@ -1718,7 +1953,11 @@ const applyOpenAIModelMappingCredentials = (credentials: Record<string, unknown>
     delete credentials.model_mapping
   }
 
-  const compactModelMapping = buildModelMappingObject('mapping', [], openAICompactModelMappings.value)
+  const compactModelMapping = buildModelMappingObject(
+    'mapping',
+    [],
+    openAICompactModelMappings.value,
+  )
   if (compactModelMapping) {
     credentials.compact_model_mapping = compactModelMapping
   } else {
@@ -1737,7 +1976,9 @@ const applyOpenAIModelMappingCredentials = (credentials: Record<string, unknown>
 // Vue tick so those restored choices are not replaced during hydration. Later
 // user changes use the normal watcher behavior.
 const syncFormFromProvider = (newProvider: Provider | null) => {
-  upstreamProtocols.value = Array.isArray(newProvider?.credentials?.upstream_protocols) ? [...newProvider.credentials.upstream_protocols] as ProtocolID[] : undefined
+  upstreamProtocols.value = Array.isArray(newProvider?.credentials?.upstream_protocols)
+    ? ([...newProvider.credentials.upstream_protocols] as ProtocolID[])
+    : undefined
 
   if (!newProvider) {
     return
@@ -1754,9 +1995,12 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
   form.load_factor = newProvider.load_factor ?? null
   form.priority = newProvider.priority
   form.rate_multiplier = newProvider.rate_multiplier ?? 1
-  form.status = (newProvider.status === 'active' || newProvider.status === 'inactive' || newProvider.status === 'error')
-    ? newProvider.status
-    : 'active'
+  form.status =
+    newProvider.status === 'active' ||
+    newProvider.status === 'inactive' ||
+    newProvider.status === 'error'
+      ? newProvider.status
+      : 'active'
   form.group_ids = newProvider.group_ids || []
   form.expires_at = newProvider.expires_at ?? null
 
@@ -1767,7 +2011,8 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
   geminiProviderType.value = 'official'
   geminiAIStudioTier.value = 'aistudio_free'
   if (newProvider.platform === 'gemini' && newProvider.type === 'apikey') {
-    geminiProviderType.value = credentials?.provider_type === 'third_party' ? 'third_party' : 'official'
+    geminiProviderType.value =
+      credentials?.provider_type === 'third_party' ? 'third_party' : 'official'
     if (credentials?.tier_id === 'aistudio_paid') {
       geminiAIStudioTier.value = 'aistudio_paid'
     }
@@ -1792,22 +2037,35 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
   if (newProvider.type === 'apikey') {
     const rawUsageConfig = extra?.upstream_usage_query as Record<string, unknown> | undefined
     if (rawUsageConfig && typeof rawUsageConfig === 'object') {
-      upstreamUsageEnabled.value = typeof rawUsageConfig.enabled === 'boolean' ? rawUsageConfig.enabled : newProvider.platform !== 'jev'
-      if (rawUsageConfig.adapter === 'new_api' || rawUsageConfig.adapter === 'zivv' || rawUsageConfig.adapter === 'derouter') {
+      upstreamUsageEnabled.value =
+        typeof rawUsageConfig.enabled === 'boolean'
+          ? rawUsageConfig.enabled
+          : newProvider.platform !== 'jev'
+      if (
+        rawUsageConfig.adapter === 'new_api' ||
+        rawUsageConfig.adapter === 'zivv' ||
+        rawUsageConfig.adapter === 'derouter'
+      ) {
         upstreamUsageAdapter.value = rawUsageConfig.adapter
       }
-      if (typeof rawUsageConfig.base_url === 'string') upstreamUsageBaseUrl.value = rawUsageConfig.base_url
+      if (typeof rawUsageConfig.base_url === 'string')
+        upstreamUsageBaseUrl.value = rawUsageConfig.base_url
     }
-    if (typeof credentials?.new_api_user_id === 'string' || typeof credentials?.new_api_user_id === 'number') {
+    if (
+      typeof credentials?.new_api_user_id === 'string' ||
+      typeof credentials?.new_api_user_id === 'number'
+    ) {
       upstreamUsageWalletUserId.value = String(credentials.new_api_user_id)
     }
   }
   allowOverages.value = extra?.allow_overages === true
-  autoPause5hThreshold.value = typeof extra?.auto_pause_5h_threshold === 'number' ? extra.auto_pause_5h_threshold * 100 : null
-  autoPause7dThreshold.value = typeof extra?.auto_pause_7d_threshold === 'number' ? extra.auto_pause_7d_threshold * 100 : null
+  autoPause5hThreshold.value =
+    typeof extra?.auto_pause_5h_threshold === 'number' ? extra.auto_pause_5h_threshold * 100 : null
+  autoPause7dThreshold.value =
+    typeof extra?.auto_pause_7d_threshold === 'number' ? extra.auto_pause_7d_threshold * 100 : null
   autoPause5hDisabled.value = extra?.auto_pause_5h_disabled === true
   autoPause7dDisabled.value = extra?.auto_pause_7d_disabled === true
-	upstreamRequestIdHeader.value = readUpstreamRequestIdHeader(extra)
+  upstreamRequestIdHeader.value = readUpstreamRequestIdHeader(extra)
 
   // 加载 OpenAI OAuth、SetupToken 和 API Key 提供商的透传设置。
   openaiPassthroughEnabled.value = false
@@ -1827,48 +2085,65 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
   anthropicPassthroughEnabled.value = false
   anthropicAPIKeyAuthScheme.value = 'x_api_key'
   webSearchEmulationMode.value = 'default'
-  if (newProvider.platform === 'openai' && (newProvider.type === 'oauth' || newProvider.type === 'setup-token' || newProvider.type === 'apikey')) {
-    openaiPassthroughEnabled.value = extra?.openai_passthrough === true || extra?.openai_oauth_passthrough === true
+  if (
+    newProvider.platform === 'openai' &&
+    (newProvider.type === 'oauth' ||
+      newProvider.type === 'setup-token' ||
+      newProvider.type === 'apikey')
+  ) {
+    openaiPassthroughEnabled.value =
+      extra?.openai_passthrough === true || extra?.openai_oauth_passthrough === true
     openaiFlattenNamespacesEnabled.value =
       newProvider.type === 'oauth' && extra?.openai_responses_flatten_namespaces === true
     // plan_type 手动覆盖仅 OAuth 有实际调度语义(IsOpenAIChatGPTSubscription 要求 oauth),故只对 oauth 回填
-    editPlanType.value = newProvider.type === 'oauth'
-      ? readPlanType(newProvider.credentials as Record<string, unknown> | undefined)
-      : ''
+    editPlanType.value =
+      newProvider.type === 'oauth'
+        ? readPlanType(newProvider.credentials as Record<string, unknown> | undefined)
+        : ''
     openAICompactMode.value = normalizeOpenAICompactMode(extra?.openai_compact_mode)
-    openAINativeCompactionV2Mode.value = normalizeOpenAICompactMode(extra?.openai_native_compaction_v2_mode)
+    openAINativeCompactionV2Mode.value = normalizeOpenAICompactMode(
+      extra?.openai_native_compaction_v2_mode,
+    )
     if (newProvider.type === 'apikey' || newProvider.type === 'oauth') {
       openAIResponseTierBillingEnabled.value = extra?.openai_response_tier_billing_enabled === true
     }
     if (newProvider.type === 'apikey') {
-      openAIResponsesContinuationSupported.value = extra?.openai_responses_continuation_supported === true
+      openAIResponsesContinuationSupported.value =
+        extra?.openai_responses_continuation_supported === true
       openAIImagesURLToB64JSON.value = extra?.images_url_to_b64_json === true
     }
     codexImageToolMode.value = readCodexImageToolMode(extra)
     responsesWSConnectionMode.value = readResponsesWSConnectionMode(extra)
     if (newProvider.type === 'oauth') {
-      openAIOAuthClientPolicy.value = normalizeOpenAIOAuthClientPolicy(extra?.openai_oauth_client_policy, extra?.codex_cli_only)
+      openAIOAuthClientPolicy.value = normalizeOpenAIOAuthClientPolicy(
+        extra?.openai_oauth_client_policy,
+        extra?.codex_cli_only,
+      )
       codexCLIOnlyAllowClaudeCodeEnabled.value =
         Array.isArray(extra?.codex_cli_only_allowed_clients) &&
         (extra.codex_cli_only_allowed_clients as unknown[]).includes('claude_code')
     }
     if (newProvider.type === 'oauth') {
       const fpMode = extra?.codex_fingerprint_mode as string | undefined
-      codexFingerprintMode.value = (['off', 'device', 'session', 'full'].includes(fpMode || '')
-        ? fpMode as CodexFingerprintMode
-        : 'off')
+      codexFingerprintMode.value = ['off', 'device', 'session', 'full'].includes(fpMode || '')
+        ? (fpMode as CodexFingerprintMode)
+        : 'off'
     }
     const credentials = newProvider.credentials as Record<string, unknown> | undefined
     const compactMappings = credentials?.compact_model_mapping as Record<string, string> | undefined
     if (compactMappings && typeof compactMappings === 'object') {
-      openAICompactModelMappings.value = Object.entries(compactMappings).map(([from, to]) => ({ from, to }))
+      openAICompactModelMappings.value = Object.entries(compactMappings).map(([from, to]) => ({
+        from,
+        to,
+      }))
     }
   }
   if (newProvider.platform === 'anthropic' && newProvider.type === 'apikey') {
     anthropicPassthroughEnabled.value = extra?.anthropic_passthrough === true
-    anthropicAPIKeyAuthScheme.value = extra?.anthropic_apikey_auth_scheme === 'authorization_bearer'
-      ? 'authorization_bearer'
-      : 'x_api_key'
+    anthropicAPIKeyAuthScheme.value =
+      extra?.anthropic_apikey_auth_scheme === 'authorization_bearer'
+        ? 'authorization_bearer'
+        : 'x_api_key'
     // 三态：string "default"/"enabled"/"disabled"，向后兼容旧 bool
     const wsVal = extra?.web_search_emulation
     if (wsVal === 'enabled' || wsVal === 'disabled') {
@@ -1883,13 +2158,13 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
   // Load quota limit for apikey/bedrock providers (bedrock quota is also loaded in its own branch above)
   if (newProvider.type === 'apikey' || newProvider.type === 'bedrock') {
     const quotaVal = extra?.quota_limit as number | undefined
-    editQuotaLimit.value = (quotaVal && quotaVal > 0) ? quotaVal : null
+    editQuotaLimit.value = quotaVal && quotaVal > 0 ? quotaVal : null
     const dailyVal = extra?.quota_daily_limit as number | undefined
-    editQuotaDailyLimit.value = (dailyVal && dailyVal > 0) ? dailyVal : null
+    editQuotaDailyLimit.value = dailyVal && dailyVal > 0 ? dailyVal : null
     const weeklyVal = extra?.quota_weekly_limit as number | undefined
     const monthlyVal = extra?.quota_monthly_limit as number | undefined
-    editQuotaWeeklyLimit.value = (weeklyVal && weeklyVal > 0) ? weeklyVal : null
-    editQuotaMonthlyLimit.value = (monthlyVal && monthlyVal > 0) ? monthlyVal : null
+    editQuotaWeeklyLimit.value = weeklyVal && weeklyVal > 0 ? weeklyVal : null
+    editQuotaMonthlyLimit.value = monthlyVal && monthlyVal > 0 ? monthlyVal : null
     // Load quota reset mode config
     editDailyResetMode.value = (extra?.quota_daily_reset_mode as 'rolling' | 'fixed') || null
     editDailyResetHour.value = (extra?.quota_daily_reset_hour as number) ?? null
@@ -1927,7 +2202,9 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
 
     // Antigravity 始终使用映射模式
     antigravityModelRestrictionMode.value = 'mapping'
-    antigravityWhitelistModels.value = Array.isArray(credentials?.model_whitelist) ? [...credentials.model_whitelist as string[]] : []
+    antigravityWhitelistModels.value = Array.isArray(credentials?.model_whitelist)
+      ? [...(credentials.model_whitelist as string[])]
+      : []
 
     // 从 model_mapping 读取映射配置
     const rawAgMapping = credentials?.model_mapping as Record<string, string> | undefined
@@ -1967,7 +2244,7 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
     const overrideCreds = newProvider.credentials as Record<string, unknown>
     headerOverrideEnabled.value = overrideCreds[HEADER_OVERRIDE_ENABLED_CREDENTIAL_KEY] === true
     headerOverrideRows.value = splitHeaderOverridesObject(
-      overrideCreds[HEADER_OVERRIDES_CREDENTIAL_KEY]
+      overrideCreds[HEADER_OVERRIDES_CREDENTIAL_KEY],
     )
   }
 
@@ -1995,9 +2272,14 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
     const credentials = newProvider.credentials as Record<string, unknown>
     // 国产供应商：读取 provider_mode 与 api_protocol 作为可编辑初始值
     // （编辑弹窗允许修正两者，用于修复早期存错默认值的提供商）。
-    if (newProvider.platform === 'kimi' || newProvider.platform === 'zhipu' || newProvider.platform === 'deepseek') {
+    if (
+      newProvider.platform === 'kimi' ||
+      newProvider.platform === 'zhipu' ||
+      newProvider.platform === 'deepseek'
+    ) {
       editProviderMode.value = credentials.provider_mode === 'coding' ? 'coding' : 'payg'
-      const storedProtocol = credentials.upstream_protocols !== undefined ? 'adaptive' : credentials.api_protocol
+      const storedProtocol =
+        credentials.upstream_protocols !== undefined ? 'adaptive' : credentials.api_protocol
       editApiProtocol.value =
         storedProtocol === 'adaptive' ||
         storedProtocol === 'chat_completions' ||
@@ -2005,47 +2287,54 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
         storedProtocol === 'responses'
           ? storedProtocol
           : 'chat_completions'
-      if (!cnSupportsNativeResponses(newProvider.platform) && editApiProtocol.value === 'responses') {
+      if (
+        !cnSupportsNativeResponses(newProvider.platform) &&
+        editApiProtocol.value === 'responses'
+      ) {
         editApiProtocol.value = 'chat_completions'
       }
-      const adaptiveDefaults = defaultCNAdaptiveBaseUrls(newProvider.platform, editProviderMode.value)
-      const storedBaseUrls = (credentials.api_base_urls as Record<string, unknown> | undefined) || {}
-      const legacyBaseUrl = typeof credentials.base_url === 'string' ? credentials.base_url.trim() : ''
-      const storedChatBaseUrl = typeof storedBaseUrls.chat_completions === 'string'
-        ? storedBaseUrls.chat_completions.trim()
-        : ''
-      const storedAnthropicBaseUrl = typeof storedBaseUrls.anthropic === 'string'
-        ? storedBaseUrls.anthropic.trim()
-        : ''
-      const storedResponsesBaseUrl = typeof storedBaseUrls.responses === 'string'
-        ? storedBaseUrls.responses.trim()
-        : ''
+      const adaptiveDefaults = defaultCNAdaptiveBaseUrls(
+        newProvider.platform,
+        editProviderMode.value,
+      )
+      const storedBaseUrls =
+        (credentials.api_base_urls as Record<string, unknown> | undefined) || {}
+      const legacyBaseUrl =
+        typeof credentials.base_url === 'string' ? credentials.base_url.trim() : ''
+      const storedChatBaseUrl =
+        typeof storedBaseUrls.chat_completions === 'string'
+          ? storedBaseUrls.chat_completions.trim()
+          : ''
+      const storedAnthropicBaseUrl =
+        typeof storedBaseUrls.anthropic === 'string' ? storedBaseUrls.anthropic.trim() : ''
+      const storedResponsesBaseUrl =
+        typeof storedBaseUrls.responses === 'string' ? storedBaseUrls.responses.trim() : ''
       const nextAdaptiveBaseUrls: Record<CnNativeApiProtocol, string> = {
         chat_completions: storedChatBaseUrl || adaptiveDefaults.chat_completions,
         anthropic: storedAnthropicBaseUrl || adaptiveDefaults.anthropic,
-        responses: storedResponsesBaseUrl || adaptiveDefaults.responses
+        responses: storedResponsesBaseUrl || adaptiveDefaults.responses,
       }
-      const legacyProtocol: CnNativeApiProtocol = editApiProtocol.value === 'anthropic'
-        ? 'anthropic'
-        : editApiProtocol.value === 'responses'
-          ? 'responses'
-          : 'chat_completions'
-      const storedLegacyBaseUrl = legacyProtocol === 'anthropic'
-        ? storedAnthropicBaseUrl
-        : legacyProtocol === 'responses'
-          ? storedResponsesBaseUrl
-          : storedChatBaseUrl
+      const legacyProtocol: CnNativeApiProtocol =
+        editApiProtocol.value === 'anthropic'
+          ? 'anthropic'
+          : editApiProtocol.value === 'responses'
+            ? 'responses'
+            : 'chat_completions'
+      const storedLegacyBaseUrl =
+        legacyProtocol === 'anthropic'
+          ? storedAnthropicBaseUrl
+          : legacyProtocol === 'responses'
+            ? storedResponsesBaseUrl
+            : storedChatBaseUrl
       if (legacyBaseUrl && !storedLegacyBaseUrl) {
         nextAdaptiveBaseUrls[legacyProtocol] = legacyBaseUrl
       }
       editAdaptiveBaseUrls.value = nextAdaptiveBaseUrls
       if (newProvider.platform === 'zhipu') {
-        editZhipuOrganization.value = typeof credentials.zhipu_organization === 'string'
-          ? credentials.zhipu_organization
-          : ''
-        editZhipuProject.value = typeof credentials.zhipu_project === 'string'
-          ? credentials.zhipu_project
-          : ''
+        editZhipuOrganization.value =
+          typeof credentials.zhipu_organization === 'string' ? credentials.zhipu_organization : ''
+        editZhipuProject.value =
+          typeof credentials.zhipu_project === 'string' ? credentials.zhipu_project : ''
       }
     }
     const platformDefaultUrl =
@@ -2060,11 +2349,16 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
               : newProvider.platform === 'kimi' ||
                   newProvider.platform === 'zhipu' ||
                   newProvider.platform === 'deepseek'
-                ? defaultCNBaseUrl(newProvider.platform, editProviderMode.value, editApiProtocol.value)
+                ? defaultCNBaseUrl(
+                    newProvider.platform,
+                    editProviderMode.value,
+                    editApiProtocol.value,
+                  )
                 : 'https://api.anthropic.com'
-    editBaseUrl.value = isCNApiKeyProvider.value && editApiProtocol.value === 'adaptive'
-      ? editAdaptiveBaseUrls.value.chat_completions
-      : (credentials.base_url as string) || platformDefaultUrl
+    editBaseUrl.value =
+      isCNApiKeyProvider.value && editApiProtocol.value === 'adaptive'
+        ? editAdaptiveBaseUrls.value.chat_completions
+        : (credentials.base_url as string) || platformDefaultUrl
 
     // 从 model_mapping 恢复白名单与映射视图。
     const existingMappings = credentials.model_mapping as Record<string, string> | undefined
@@ -2073,9 +2367,11 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
     // Load pool mode
     poolModeEnabled.value = credentials.pool_mode === true
     poolModeRetryCount.value = normalizePoolModeRetryCount(
-      Number(credentials.pool_mode_retry_count ?? DEFAULT_POOL_MODE_RETRY_COUNT)
+      Number(credentials.pool_mode_retry_count ?? DEFAULT_POOL_MODE_RETRY_COUNT),
     )
-    poolModeRetryStatusCodesInput.value = formatPoolModeRetryStatusCodes(credentials.pool_mode_retry_status_codes)
+    poolModeRetryStatusCodesInput.value = formatPoolModeRetryStatusCodes(
+      credentials.pool_mode_retry_status_codes,
+    )
 
     // Load custom error codes
     customErrorCodesEnabled.value = credentials.custom_error_codes_enabled === true
@@ -2085,7 +2381,6 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
     } else {
       selectedErrorCodes.value = []
     }
-
   } else if (newProvider.type === 'bedrock' && newProvider.credentials) {
     const bedrockCreds = newProvider.credentials as Record<string, unknown>
     const authMode = (bedrockCreds.auth_mode as string) || 'sigv4'
@@ -2103,30 +2398,44 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
     // Load pool mode for bedrock
     poolModeEnabled.value = bedrockCreds.pool_mode === true
     const retryCount = bedrockCreds.pool_mode_retry_count
-    poolModeRetryCount.value = (typeof retryCount === 'number' && retryCount >= 0) ? retryCount : DEFAULT_POOL_MODE_RETRY_COUNT
-    poolModeRetryStatusCodesInput.value = formatPoolModeRetryStatusCodes(bedrockCreds.pool_mode_retry_status_codes)
+    poolModeRetryCount.value =
+      typeof retryCount === 'number' && retryCount >= 0 ? retryCount : DEFAULT_POOL_MODE_RETRY_COUNT
+    poolModeRetryStatusCodesInput.value = formatPoolModeRetryStatusCodes(
+      bedrockCreds.pool_mode_retry_status_codes,
+    )
 
     // Load quota limits for bedrock
     const bedrockExtra = (newProvider.extra as Record<string, unknown>) || {}
-    editQuotaLimit.value = typeof bedrockExtra.quota_limit === 'number' ? bedrockExtra.quota_limit : null
-    editQuotaDailyLimit.value = typeof bedrockExtra.quota_daily_limit === 'number' ? bedrockExtra.quota_daily_limit : null
-    editQuotaWeeklyLimit.value = typeof bedrockExtra.quota_weekly_limit === 'number' ? bedrockExtra.quota_weekly_limit : null
-    editQuotaMonthlyLimit.value = typeof bedrockExtra.quota_monthly_limit === 'number' ? bedrockExtra.quota_monthly_limit : null
+    editQuotaLimit.value =
+      typeof bedrockExtra.quota_limit === 'number' ? bedrockExtra.quota_limit : null
+    editQuotaDailyLimit.value =
+      typeof bedrockExtra.quota_daily_limit === 'number' ? bedrockExtra.quota_daily_limit : null
+    editQuotaWeeklyLimit.value =
+      typeof bedrockExtra.quota_weekly_limit === 'number' ? bedrockExtra.quota_weekly_limit : null
+    editQuotaMonthlyLimit.value =
+      typeof bedrockExtra.quota_monthly_limit === 'number' ? bedrockExtra.quota_monthly_limit : null
     // Load quota notify for bedrock
     loadQuotaNotifyFromExtra(bedrockExtra)
 
     // Load model mappings for bedrock
     const existingMappings = bedrockCreds.model_mapping as Record<string, string> | undefined
     hydrateModelRestrictionFromMapping(existingMappings, bedrockCreds.model_whitelist)
-  } else if ((newProvider.platform === 'gemini' || newProvider.platform === 'anthropic') && newProvider.type === 'service_account' && newProvider.credentials) {
+  } else if (
+    (newProvider.platform === 'gemini' || newProvider.platform === 'anthropic') &&
+    newProvider.type === 'service_account' &&
+    newProvider.credentials
+  ) {
     const credentials = newProvider.credentials as Record<string, unknown>
     editVertexProjectId.value = (credentials.project_id as string) || ''
     editVertexClientEmail.value = (credentials.client_email as string) || ''
-    editVertexLocation.value = (credentials.location as string) || (credentials.vertex_location as string) || 'us-central1'
+    editVertexLocation.value =
+      (credentials.location as string) || (credentials.vertex_location as string) || 'us-central1'
 
     // 服务账号也分别回显请求映射与最终白名单。
-    hydrateModelRestrictionFromMapping(credentials.model_mapping as Record<string, string> | undefined, credentials.model_whitelist)
-
+    hydrateModelRestrictionFromMapping(
+      credentials.model_mapping as Record<string, string> | undefined,
+      credentials.model_whitelist,
+    )
   } else {
     const platformDefaultUrl =
       newProvider.platform === 'openai'
@@ -2168,7 +2477,7 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
 async function loadTLSProfiles() {
   try {
     const profiles = await adminAPI.tlsFingerprintProfiles.list()
-    tlsFingerprintProfiles.value = profiles.map(p => ({ id: p.id, name: p.name }))
+    tlsFingerprintProfiles.value = profiles.map((p) => ({ id: p.id, name: p.name }))
   } catch {
     tlsFingerprintProfiles.value = []
   }
@@ -2177,13 +2486,16 @@ async function loadTLSProfiles() {
 async function loadTLSRouters() {
   try {
     const routers = await adminAPI.tlsFingerprintRouters.list()
-    tlsFingerprintRouters.value = routers.map(router => ({ id: router.id, name: router.name }))
+    tlsFingerprintRouters.value = routers.map((router) => ({ id: router.id, name: router.name }))
   } catch {
     tlsFingerprintRouters.value = []
   }
 }
 
-const normalizeOpenAIOAuthClientPolicy = (policy: unknown, legacyCodexOnly?: unknown): OpenAIOAuthClientPolicy => {
+const normalizeOpenAIOAuthClientPolicy = (
+  policy: unknown,
+  legacyCodexOnly?: unknown,
+): OpenAIOAuthClientPolicy => {
   if (policy === 'codex_only' || policy === 'tls_router_matched_only' || policy === 'any') {
     return policy
   }
@@ -2202,7 +2514,7 @@ watch(
       loadTLSRouters()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Model mapping helpers
@@ -2242,12 +2554,20 @@ const syncAntigravityUpstreamModels = async () => {
     }
 
     if (addedCount > 0) {
-      appStore.showSuccess(t('admin.providers.syncUpstreamModelsSuccess', { count: addedCount, total: upstreamModels.length }))
+      appStore.showSuccess(
+        t('admin.providers.syncUpstreamModelsSuccess', {
+          count: addedCount,
+          total: upstreamModels.length,
+        }),
+      )
     } else {
-      appStore.showInfo(t('admin.providers.syncUpstreamModelsNoChanges', { count: upstreamModels.length }))
+      appStore.showInfo(
+        t('admin.providers.syncUpstreamModelsNoChanges', { count: upstreamModels.length }),
+      )
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : t('admin.providers.syncUpstreamModelsFailed')
+    const message =
+      error instanceof Error ? error.message : t('admin.providers.syncUpstreamModelsFailed')
     appStore.showError(t('admin.providers.syncUpstreamModelsError', { message }))
   } finally {
     isSyncingAntigravityUpstream.value = false
@@ -2279,7 +2599,7 @@ const buildTempUnschedRules = (rules: TempUnschedRuleForm[]) => {
       error_code: Math.trunc(errorCode),
       keywords,
       duration_minutes: Math.trunc(duration),
-      description: rule.description.trim()
+      description: rule.description.trim(),
     })
   }
 
@@ -2305,7 +2625,7 @@ const applyTempUnschedConfig = (credentials: Record<string, unknown>) => {
 }
 
 function supportsProviderSchedulingThresholdOverridePlatform(
-  platform: Provider['platform'] | undefined
+  platform: Provider['platform'] | undefined,
 ) {
   return platform === 'openai' || platform === 'anthropic' || platform === 'grok'
 }
@@ -2329,7 +2649,7 @@ function clampProviderSchedulingThresholdOverride(value: unknown): number {
 // loadProviderSchedulingThresholdOverride 从提供商凭据恢复单提供商阈值覆盖。
 function loadProviderSchedulingThresholdOverride(
   platform: Provider['platform'] | undefined,
-  credentials: Record<string, unknown> | undefined
+  credentials: Record<string, unknown> | undefined,
 ) {
   if (!supportsProviderSchedulingThresholdOverridePlatform(platform)) {
     providerSchedulingThresholdOverrideEnabled.value = false
@@ -2337,7 +2657,7 @@ function loadProviderSchedulingThresholdOverride(
     return
   }
   const value = normalizeProviderSchedulingThresholdOverride(
-    credentials?.[PROVIDER_SCHEDULING_THRESHOLD_CREDENTIAL_KEY]
+    credentials?.[PROVIDER_SCHEDULING_THRESHOLD_CREDENTIAL_KEY],
   )
   providerSchedulingThresholdOverrideEnabled.value = value !== null
   providerSchedulingThresholdOverrideValue.value = value ?? 100
@@ -2347,13 +2667,13 @@ function loadProviderSchedulingThresholdOverride(
 const applyProviderSchedulingThresholdOverridePatch = (
   credentials: Record<string, unknown>,
   currentCredentials: Record<string, unknown>,
-  platform: Provider['platform'] | undefined = props.provider?.platform
+  platform: Provider['platform'] | undefined = props.provider?.platform,
 ) => {
   if (!supportsProviderSchedulingThresholdOverridePlatform(platform)) {
     return
   }
   const current = normalizeProviderSchedulingThresholdOverride(
-    currentCredentials[PROVIDER_SCHEDULING_THRESHOLD_CREDENTIAL_KEY]
+    currentCredentials[PROVIDER_SCHEDULING_THRESHOLD_CREDENTIAL_KEY],
   )
   if (!providerSchedulingThresholdOverrideEnabled.value) {
     if (current !== null) {
@@ -2362,7 +2682,7 @@ const applyProviderSchedulingThresholdOverridePatch = (
     return
   }
   const next = clampProviderSchedulingThresholdOverride(
-    providerSchedulingThresholdOverrideValue.value
+    providerSchedulingThresholdOverrideValue.value,
   )
   if (current !== next) {
     credentials[PROVIDER_SCHEDULING_THRESHOLD_CREDENTIAL_KEY] = next
@@ -2403,7 +2723,7 @@ function loadTempUnschedRules(credentials?: Record<string, unknown>) {
       error_code: toPositiveNumber(entry.error_code),
       keywords: formatTempUnschedKeywords(entry.keywords),
       duration_minutes: toPositiveNumber(entry.duration_minutes),
-      description: typeof entry.description === 'string' ? entry.description : ''
+      description: typeof entry.description === 'string' ? entry.description : '',
     }
   })
 }
@@ -2437,7 +2757,8 @@ function loadQuotaControlSettings(provider: Provider) {
     tlsFingerprintEnabled.value =
       provider.enable_tls_fingerprint === true || extra?.enable_tls_fingerprint === true
     tlsFingerprintProfileId.value =
-      provider.tls_fingerprint_profile_id ?? toPositiveOrSpecialID(extra?.tls_fingerprint_profile_id)
+      provider.tls_fingerprint_profile_id ??
+      toPositiveOrSpecialID(extra?.tls_fingerprint_profile_id)
     tlsFingerprintRouterId.value =
       provider.tls_fingerprint_router_id ?? toPositiveOrSpecialID(extra?.tls_fingerprint_router_id)
   }
@@ -2539,13 +2860,32 @@ const handleClose = () => {
   if (!savingWithTrafficPush.value) emit('close')
 }
 
-const submitUpdateProvider = async (providerID: number, updatePayload: Record<string, unknown>, trafficPushSources: number[] | null) => {
+const submitUpdateProvider = async (
+  providerID: number,
+  updatePayload: Record<string, unknown>,
+  trafficPushSources: number[] | null,
+) => {
   submitting.value = true
   savingWithTrafficPush.value = trafficPushSources !== null
   try {
     if (props.provider && !props.provider.parent_provider_id) {
       await loadProtocolCatalog()
-      const credentials = { ...(updatePayload.credentials as Record<string, unknown> ?? props.provider.credentials ?? {}), upstream_protocols: upstreamProtocols.value ?? nativeProtocolOptions(props.provider.platform, props.provider.type, String(props.provider.credentials?.auth_mode ?? props.provider.credentials?.openai_auth_mode ?? '')) } as Record<string, unknown>
+      const credentials = {
+        ...((updatePayload.credentials as Record<string, unknown>) ??
+          props.provider.credentials ??
+          {}),
+        upstream_protocols:
+          upstreamProtocols.value ??
+          nativeProtocolOptions(
+            props.provider.platform,
+            props.provider.type,
+            String(
+              props.provider.credentials?.auth_mode ??
+                props.provider.credentials?.openai_auth_mode ??
+                '',
+            ),
+          ),
+      } as Record<string, unknown>
       delete credentials.api_protocol
       delete credentials.openai_workload_capabilities
       updatePayload.credentials = credentials
@@ -2613,12 +2953,14 @@ const handleSubmit = async () => {
       failAt(t('admin.providers.operations.sourceGroupUnavailable'), 'traffic-push-toggle')
       return
     }
-    const selected = options.filter(option => options.length === 1 || trafficPushGroupIds.value.includes(option.value))
+    const selected = options.filter(
+      (option) => options.length === 1 || trafficPushGroupIds.value.includes(option.value),
+    )
     if (!selected.length) {
       failAt(t('admin.providers.operations.sourceGroupRequired'), 'traffic-push-group')
       return
     }
-    trafficPushSources = selected.map(option => option.value)
+    trafficPushSources = selected.map((option) => option.value)
   }
 
   const updatePayload: Record<string, unknown> = { ...form }
@@ -2655,7 +2997,7 @@ const handleSubmit = async () => {
       // API Key 类型始终提交 credentials，以便同步模型映射变更。
       const newCredentials: Record<string, unknown> = {
         ...currentCredentials,
-        base_url: newBaseUrl
+        base_url: newBaseUrl,
       }
 
       // 国产供应商：模式与协议写入凭据（决定额度/余额探测与转发端点/格式）。
@@ -2666,7 +3008,9 @@ const handleSubmit = async () => {
           const defaults = defaultCNAdaptiveBaseUrls(cnPresetPlatform.value, editProviderMode.value)
           const protocolBaseUrls: Record<string, string> = {}
           for (const item of editAdaptiveProtocolOptions.value) {
-            protocolBaseUrls[item.value] = (editAdaptiveBaseUrls.value[item.value] || defaults[item.value]).trim()
+            protocolBaseUrls[item.value] = (
+              editAdaptiveBaseUrls.value[item.value] || defaults[item.value]
+            ).trim()
           }
           newCredentials.api_base_urls = protocolBaseUrls
           newCredentials.base_url = protocolBaseUrls.chat_completions
@@ -2737,7 +3081,11 @@ const handleSubmit = async () => {
         newCredentials.model_whitelist = currentCredentials.model_whitelist
       }
       if (props.provider.platform === 'openai') {
-        const compactModelMapping = buildModelMappingObject('mapping', [], openAICompactModelMappings.value)
+        const compactModelMapping = buildModelMappingObject(
+          'mapping',
+          [],
+          openAICompactModelMappings.value,
+        )
         if (compactModelMapping) {
           newCredentials.compact_model_mapping = compactModelMapping
         } else {
@@ -2749,7 +3097,9 @@ const handleSubmit = async () => {
       if (poolModeEnabled.value) {
         newCredentials.pool_mode = true
         newCredentials.pool_mode_retry_count = normalizePoolModeRetryCount(poolModeRetryCount.value)
-        const parsedRetryStatusCodes = parsePoolModeRetryStatusCodes(poolModeRetryStatusCodesInput.value)
+        const parsedRetryStatusCodes = parsePoolModeRetryStatusCodes(
+          poolModeRetryStatusCodesInput.value,
+        )
         if (parsedRetryStatusCodes.length > 0) {
           newCredentials.pool_mode_retry_status_codes = parsedRetryStatusCodes
         } else {
@@ -2779,7 +3129,12 @@ const handleSubmit = async () => {
             return
           }
         }
-        applyHeaderOverride(newCredentials, headerOverrideEnabled.value, headerOverrideRows.value, 'edit')
+        applyHeaderOverride(
+          newCredentials,
+          headerOverrideEnabled.value,
+          headerOverrideRows.value,
+          'edit',
+        )
       }
 
       // Add intercept warmup requests setting
@@ -2790,7 +3145,10 @@ const handleSubmit = async () => {
       }
 
       updatePayload.credentials = newCredentials
-    } else if ((props.provider.platform === 'gemini' || props.provider.platform === 'anthropic') && props.provider.type === 'service_account') {
+    } else if (
+      (props.provider.platform === 'gemini' || props.provider.platform === 'anthropic') &&
+      props.provider.type === 'service_account'
+    ) {
       const currentCredentials = (props.provider.credentials as Record<string, unknown>) || {}
       const newCredentials: Record<string, unknown> = { ...currentCredentials }
 
@@ -2812,7 +3170,7 @@ const handleSubmit = async () => {
       const credentialsStatus = props.provider.credentials_status
       const hasExistingServiceAccountJson = credentialsStatus
         ? Boolean(
-            credentialsStatus.has_service_account_json || credentialsStatus.has_service_account
+            credentialsStatus.has_service_account_json || credentialsStatus.has_service_account,
           )
         : Boolean(currentCredentials.service_account_json || currentCredentials.service_account)
       if (!hasExistingServiceAccountJson) {
@@ -2864,7 +3222,9 @@ const handleSubmit = async () => {
       if (poolModeEnabled.value) {
         newCredentials.pool_mode = true
         newCredentials.pool_mode_retry_count = normalizePoolModeRetryCount(poolModeRetryCount.value)
-        const parsedRetryStatusCodes = parsePoolModeRetryStatusCodes(poolModeRetryStatusCodesInput.value)
+        const parsedRetryStatusCodes = parsePoolModeRetryStatusCodes(
+          poolModeRetryStatusCodesInput.value,
+        )
         if (parsedRetryStatusCodes.length > 0) {
           newCredentials.pool_mode_retry_status_codes = parsedRetryStatusCodes
         } else {
@@ -2902,10 +3262,12 @@ const handleSubmit = async () => {
 
     // OpenAI/Grok OAuth 与 Qoder COSY：将模型映射保存到 credentials。
     if (supportsOAuthLikeModelRestriction.value) {
-      const currentCredentials = props.provider.platform === 'openai' && isSparkShadow.value
-        ? {}
-        : (updatePayload.credentials as Record<string, unknown>) ||
-          ((props.provider.credentials as Record<string, unknown>) || {})
+      const currentCredentials =
+        props.provider.platform === 'openai' && isSparkShadow.value
+          ? {}
+          : (updatePayload.credentials as Record<string, unknown>) ||
+            (props.provider.credentials as Record<string, unknown>) ||
+            {}
       const newCredentials: Record<string, unknown> = { ...currentCredentials }
 
       if (props.provider.platform === 'qoder') {
@@ -2925,7 +3287,8 @@ const handleSubmit = async () => {
     if (props.provider.platform === 'grok' && props.provider.type === 'oauth') {
       const currentCredentials =
         (updatePayload.credentials as Record<string, unknown>) ||
-        ((props.provider.credentials as Record<string, unknown>) || {})
+        (props.provider.credentials as Record<string, unknown>) ||
+        {}
       const newCredentials: Record<string, unknown> = { ...currentCredentials }
 
       if (grokOAuthCustomBaseUrlEnabled.value) {
@@ -2950,12 +3313,17 @@ const handleSubmit = async () => {
           return
         }
       }
-      applyHeaderOverride(newCredentials, headerOverrideEnabled.value, headerOverrideRows.value, 'edit')
+      applyHeaderOverride(
+        newCredentials,
+        headerOverrideEnabled.value,
+        headerOverrideRows.value,
+        'edit',
+      )
 
       updatePayload.credentials = newCredentials
 
       const newExtra: Record<string, unknown> = {
-        ...((props.provider.extra as Record<string, unknown>) || {})
+        ...((props.provider.extra as Record<string, unknown>) || {}),
       }
       // 开关的 true 和 false 均持久化，字段缺失会触发后端默认启用。
       newExtra[GROK_CLIENT_TOOL_CACHE_EXTRA_KEY] = grokClientToolCacheEnabled.value
@@ -2964,17 +3332,25 @@ const handleSubmit = async () => {
 
     // OpenAI: 手动覆盖订阅档位 plan_type（Plus/Pro/Free）。仅 OAuth 非影子提供商：
     // 影子提供商凭据由母提供商管理(且后端会 sanitize),setup-token 无订阅调度语义。
-    if (props.provider.platform === 'openai' && props.provider.type === 'oauth' && !isSparkShadow.value) {
-      const currentCredentials = (updatePayload.credentials as Record<string, unknown>) ||
-        ((props.provider.credentials as Record<string, unknown>) || {})
+    if (
+      props.provider.platform === 'openai' &&
+      props.provider.type === 'oauth' &&
+      !isSparkShadow.value
+    ) {
+      const currentCredentials =
+        (updatePayload.credentials as Record<string, unknown>) ||
+        (props.provider.credentials as Record<string, unknown>) ||
+        {}
       updatePayload.credentials = applyPlanType({ ...currentCredentials }, editPlanType.value)
     }
 
     // Antigravity: persist model mapping to credentials (applies to all antigravity types)
     // Antigravity 只支持映射模式
     if (props.provider.platform === 'antigravity') {
-      const currentCredentials = (updatePayload.credentials as Record<string, unknown>) ||
-        ((props.provider.credentials as Record<string, unknown>) || {})
+      const currentCredentials =
+        (updatePayload.credentials as Record<string, unknown>) ||
+        (props.provider.credentials as Record<string, unknown>) ||
+        {}
       const newCredentials: Record<string, unknown> = { ...currentCredentials }
 
       // 移除旧字段
@@ -2985,7 +3361,7 @@ const handleSubmit = async () => {
       const antigravityModelMapping = buildModelMappingObject(
         'mapping',
         [],
-        antigravityModelMappings.value
+        antigravityModelMappings.value,
       )
       if (antigravityModelMapping) {
         newCredentials.model_mapping = antigravityModelMapping
@@ -3011,8 +3387,14 @@ const handleSubmit = async () => {
     }
 
     // For Anthropic OAuth/SetupToken providers, handle quota control settings in extra
-    if (props.provider.platform === 'anthropic' && (props.provider.type === 'oauth' || props.provider.type === 'setup-token')) {
-      const currentExtra = (updatePayload.extra as Record<string, unknown>) || (props.provider.extra as Record<string, unknown>) || {}
+    if (
+      props.provider.platform === 'anthropic' &&
+      (props.provider.type === 'oauth' || props.provider.type === 'setup-token')
+    ) {
+      const currentExtra =
+        (updatePayload.extra as Record<string, unknown>) ||
+        (props.provider.extra as Record<string, unknown>) ||
+        {}
       const newExtra: Record<string, unknown> = { ...currentExtra }
 
       // Window cost limit settings
@@ -3036,9 +3418,8 @@ const handleSubmit = async () => {
       // RPM limit settings
       if (rpmLimitEnabled.value) {
         const DEFAULT_BASE_RPM = 15
-        newExtra.base_rpm = (baseRpm.value != null && baseRpm.value > 0)
-          ? baseRpm.value
-          : DEFAULT_BASE_RPM
+        newExtra.base_rpm =
+          baseRpm.value != null && baseRpm.value > 0 ? baseRpm.value : DEFAULT_BASE_RPM
         newExtra.rpm_strategy = rpmStrategy.value
         if (rpmStickyBuffer.value != null && rpmStickyBuffer.value > 0) {
           newExtra.rpm_sticky_buffer = rpmStickyBuffer.value
@@ -3057,7 +3438,7 @@ const handleSubmit = async () => {
       } else {
         delete newExtra.user_msg_queue_mode
       }
-      delete newExtra.user_msg_queue_enabled  // 清理旧字段
+      delete newExtra.user_msg_queue_enabled // 清理旧字段
 
       // TLS fingerprint setting
       if (tlsFingerprintEnabled.value) {
@@ -3103,7 +3484,10 @@ const handleSubmit = async () => {
 
     // For Anthropic API Key providers, handle passthrough mode + web search emulation in extra
     if (props.provider.platform === 'anthropic' && props.provider.type === 'apikey') {
-      const currentExtra = (updatePayload.extra as Record<string, unknown>) || (props.provider.extra as Record<string, unknown>) || {}
+      const currentExtra =
+        (updatePayload.extra as Record<string, unknown>) ||
+        (props.provider.extra as Record<string, unknown>) ||
+        {}
       const newExtra: Record<string, unknown> = { ...currentExtra }
       if (anthropicPassthroughEnabled.value) {
         newExtra.anthropic_passthrough = true
@@ -3124,14 +3508,22 @@ const handleSubmit = async () => {
     }
 
     if (isQoderCosyProvider.value) {
-      const currentExtra = (updatePayload.extra as Record<string, unknown>) || (props.provider.extra as Record<string, unknown>) || {}
+      const currentExtra =
+        (updatePayload.extra as Record<string, unknown>) ||
+        (props.provider.extra as Record<string, unknown>) ||
+        {}
       const newExtra: Record<string, unknown> = { ...currentExtra }
       applyTLSFingerprintExtra(newExtra)
       updatePayload.extra = newExtra
     }
 
     // OpenAI OAuth、SetupToken 和 API Key 提供商：更新透传与计费设置。
-    if (props.provider.platform === 'openai' && (props.provider.type === 'oauth' || props.provider.type === 'setup-token' || props.provider.type === 'apikey')) {
+    if (
+      props.provider.platform === 'openai' &&
+      (props.provider.type === 'oauth' ||
+        props.provider.type === 'setup-token' ||
+        props.provider.type === 'apikey')
+    ) {
       const currentExtra = (props.provider.extra as Record<string, unknown>) || {}
       const newExtra = normalizeLegacyOpenAIExtra(currentExtra)
       const hadCodexCLIOnlyEnabled = currentExtra.codex_cli_only === true
@@ -3139,7 +3531,10 @@ const handleSubmit = async () => {
       clearLegacyResponsesWSSettings(newExtra)
       delete newExtra.openai_ws_enabled
       delete newExtra.openai_long_context_billing_enabled
-      if ((props.provider.type === 'apikey' || props.provider.type === 'oauth') && openAIResponseTierBillingEnabled.value) {
+      if (
+        (props.provider.type === 'apikey' || props.provider.type === 'oauth') &&
+        openAIResponseTierBillingEnabled.value
+      ) {
         newExtra.openai_response_tier_billing_enabled = true
       } else {
         delete newExtra.openai_response_tier_billing_enabled
@@ -3164,29 +3559,30 @@ const handleSubmit = async () => {
         delete newExtra.images_url_to_b64_json
       }
       if (props.provider.type === 'apikey') {
-		delete newExtra.openai_responses_mode
-		newExtra.openai_responses_continuation_supported = openAIResponsesContinuationSupported.value
-	  }
-		if (autoPause5hThreshold.value != null && autoPause5hThreshold.value > 0) {
-			newExtra.auto_pause_5h_threshold = autoPause5hThreshold.value / 100
-		} else {
-			delete newExtra.auto_pause_5h_threshold
-		}
-		if (autoPause7dThreshold.value != null && autoPause7dThreshold.value > 0) {
-			newExtra.auto_pause_7d_threshold = autoPause7dThreshold.value / 100
-		} else {
-			delete newExtra.auto_pause_7d_threshold
-		}
-		if (autoPause5hDisabled.value) {
-			newExtra.auto_pause_5h_disabled = true
-		} else {
-			delete newExtra.auto_pause_5h_disabled
-		}
-		if (autoPause7dDisabled.value) {
-			newExtra.auto_pause_7d_disabled = true
-		} else {
-			delete newExtra.auto_pause_7d_disabled
-		}
+        delete newExtra.openai_responses_mode
+        newExtra.openai_responses_continuation_supported =
+          openAIResponsesContinuationSupported.value
+      }
+      if (autoPause5hThreshold.value != null && autoPause5hThreshold.value > 0) {
+        newExtra.auto_pause_5h_threshold = autoPause5hThreshold.value / 100
+      } else {
+        delete newExtra.auto_pause_5h_threshold
+      }
+      if (autoPause7dThreshold.value != null && autoPause7dThreshold.value > 0) {
+        newExtra.auto_pause_7d_threshold = autoPause7dThreshold.value / 100
+      } else {
+        delete newExtra.auto_pause_7d_threshold
+      }
+      if (autoPause5hDisabled.value) {
+        newExtra.auto_pause_5h_disabled = true
+      } else {
+        delete newExtra.auto_pause_5h_disabled
+      }
+      if (autoPause7dDisabled.value) {
+        newExtra.auto_pause_7d_disabled = true
+      } else {
+        delete newExtra.auto_pause_7d_disabled
+      }
 
       applyCodexImageToolMode(newExtra, codexImageToolMode.value)
 
@@ -3201,7 +3597,10 @@ const handleSubmit = async () => {
           delete newExtra.codex_cli_only
         }
         // 仅当 codex_cli_only 开启且子开关开启时写入 Claude Code 插件白名单，否则清除避免孤立字段
-        if (openAIOAuthClientPolicy.value === 'codex_only' && codexCLIOnlyAllowClaudeCodeEnabled.value) {
+        if (
+          openAIOAuthClientPolicy.value === 'codex_only' &&
+          codexCLIOnlyAllowClaudeCodeEnabled.value
+        ) {
           newExtra.codex_cli_only_allowed_clients = ['claude_code']
         } else {
           delete newExtra.codex_cli_only_allowed_clients
@@ -3241,8 +3640,10 @@ const handleSubmit = async () => {
 
     // For apikey/bedrock providers, handle quota_limit in extra
     if (props.provider.type === 'apikey' || props.provider.type === 'bedrock') {
-      const currentExtra = (updatePayload.extra as Record<string, unknown>) ||
-        (props.provider.extra as Record<string, unknown>) || {}
+      const currentExtra =
+        (updatePayload.extra as Record<string, unknown>) ||
+        (props.provider.extra as Record<string, unknown>) ||
+        {}
       const newExtra: Record<string, unknown> = { ...currentExtra }
       // Total quota
       if (editQuotaLimit.value != null && editQuotaLimit.value > 0) {
@@ -3314,7 +3715,7 @@ const handleSubmit = async () => {
       if (props.provider.type === 'apikey') {
         const upstreamConfig: Record<string, unknown> = {
           enabled: upstreamUsageEnabled.value,
-          adapter: upstreamUsageAdapter.value
+          adapter: upstreamUsageAdapter.value,
         }
         if (upstreamUsageBaseUrl.value.trim()) {
           upstreamConfig.base_url = upstreamUsageBaseUrl.value.trim()
@@ -3332,7 +3733,10 @@ const handleSubmit = async () => {
     // 上游 ID 头名发生改动后写回 extra，其他运行状态沿用当前值。
     const nextUpstreamRequestIdHeader = upstreamRequestIdHeader.value.trim()
     if (nextUpstreamRequestIdHeader !== readUpstreamRequestIdHeader(props.provider.extra)) {
-      const currentExtra = (updatePayload.extra as Record<string, unknown>) || (props.provider.extra as Record<string, unknown>) || {}
+      const currentExtra =
+        (updatePayload.extra as Record<string, unknown>) ||
+        (props.provider.extra as Record<string, unknown>) ||
+        {}
       const newExtra: Record<string, unknown> = { ...currentExtra }
       if (nextUpstreamRequestIdHeader) {
         newExtra.upstream_request_id_header = nextUpstreamRequestIdHeader

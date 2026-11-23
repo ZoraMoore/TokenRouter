@@ -41,7 +41,7 @@ function bufferToBase64URL(value: ArrayBuffer | null): string | null {
 }
 
 function creationOptionsFromJSON(
-  value: Record<string, unknown>
+  value: Record<string, unknown>,
 ): PublicKeyCredentialCreationOptions {
   // challenge、user.id 与排除凭据 ID 都是服务端编码后的二进制字段。
   const options = { ...value } as Record<string, unknown>
@@ -54,21 +54,19 @@ function creationOptionsFromJSON(
   if (Array.isArray(options.excludeCredentials)) {
     options.excludeCredentials = options.excludeCredentials.map((descriptor) => ({
       ...(descriptor as Record<string, unknown>),
-      id: base64URLToBuffer(String((descriptor as Record<string, unknown>).id))
+      id: base64URLToBuffer(String((descriptor as Record<string, unknown>).id)),
     }))
   }
   return options as unknown as PublicKeyCredentialCreationOptions
 }
 
-function requestOptionsFromJSON(
-  value: Record<string, unknown>
-): PublicKeyCredentialRequestOptions {
+function requestOptionsFromJSON(value: Record<string, unknown>): PublicKeyCredentialRequestOptions {
   const options = { ...value } as Record<string, unknown>
   options.challenge = base64URLToBuffer(String(options.challenge))
   if (Array.isArray(options.allowCredentials)) {
     options.allowCredentials = options.allowCredentials.map((descriptor) => ({
       ...(descriptor as Record<string, unknown>),
-      id: base64URLToBuffer(String((descriptor as Record<string, unknown>).id))
+      id: base64URLToBuffer(String((descriptor as Record<string, unknown>).id)),
     }))
   }
   return options as unknown as PublicKeyCredentialRequestOptions
@@ -85,8 +83,8 @@ function serializeRegistrationCredential(credential: PublicKeyCredential): Recor
     response: {
       attestationObject: bufferToBase64URL(response.attestationObject),
       clientDataJSON: bufferToBase64URL(response.clientDataJSON),
-      transports: typeof response.getTransports === 'function' ? response.getTransports() : []
-    }
+      transports: typeof response.getTransports === 'function' ? response.getTransports() : [],
+    },
   }
 }
 
@@ -102,8 +100,8 @@ function serializeAssertionCredential(credential: PublicKeyCredential): Record<s
       authenticatorData: bufferToBase64URL(response.authenticatorData),
       clientDataJSON: bufferToBase64URL(response.clientDataJSON),
       signature: bufferToBase64URL(response.signature),
-      userHandle: bufferToBase64URL(response.userHandle)
-    }
+      userHandle: bufferToBase64URL(response.userHandle),
+    },
   }
 }
 
@@ -113,14 +111,14 @@ async function login(proof?: ActionCaptchaRequestProof): Promise<AuthResponse> {
     ? await apiClient.post<CeremonyOptionsResponse>('/auth/passkey/login/begin', proof)
     : await apiClient.post<CeremonyOptionsResponse>('/auth/passkey/login/begin')
   const credential = await navigator.credentials.get({
-    publicKey: requestOptionsFromJSON(begin.options.publicKey)
+    publicKey: requestOptionsFromJSON(begin.options.publicKey),
   })
   if (!(credential instanceof PublicKeyCredential)) {
     throw new Error('Passkey sign-in was cancelled')
   }
   const { data } = await apiClient.post<AuthResponse>('/auth/passkey/login/finish', {
     session_token: begin.session_token,
-    credential: serializeAssertionCredential(credential)
+    credential: serializeAssertionCredential(credential),
   })
   return data
 }
@@ -128,10 +126,10 @@ async function login(proof?: ActionCaptchaRequestProof): Promise<AuthResponse> {
 async function register(name: string): Promise<PasskeyCredentialSummary> {
   requirePasskeySupport()
   const { data: begin } = await apiClient.post<CeremonyOptionsResponse>(
-    '/user/passkeys/register/begin'
+    '/user/passkeys/register/begin',
   )
   const credential = await navigator.credentials.create({
-    publicKey: creationOptionsFromJSON(begin.options.publicKey)
+    publicKey: creationOptionsFromJSON(begin.options.publicKey),
   })
   if (!(credential instanceof PublicKeyCredential)) {
     throw new Error('Passkey creation was cancelled')
@@ -141,8 +139,8 @@ async function register(name: string): Promise<PasskeyCredentialSummary> {
     {
       session_token: begin.session_token,
       name,
-      credential: serializeRegistrationCredential(credential)
-    }
+      credential: serializeRegistrationCredential(credential),
+    },
   )
   return data
 }
@@ -166,5 +164,5 @@ export const passkeyAPI = {
   register,
   list,
   rename,
-  remove
+  remove,
 }

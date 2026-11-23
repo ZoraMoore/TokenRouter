@@ -4,8 +4,8 @@ const post = vi.fn()
 
 vi.mock('@/api/client', () => ({
   apiClient: {
-    post
-  }
+    post,
+  },
 }))
 
 describe('oauth adoption auth api', () => {
@@ -21,12 +21,12 @@ describe('oauth adoption auth api', () => {
 
     await exchangePendingOAuthCompletion({
       adoptDisplayName: false,
-      adoptAvatar: true
+      adoptAvatar: true,
     })
 
     expect(post).toHaveBeenCalledWith('/auth/oauth/pending/exchange', {
       adopt_display_name: false,
-      adopt_avatar: true
+      adopt_avatar: true,
     })
   })
 
@@ -35,12 +35,12 @@ describe('oauth adoption auth api', () => {
 
     await completePendingOAuthBindLogin({
       adoptDisplayName: true,
-      adoptAvatar: false
+      adoptAvatar: false,
     })
 
     expect(post).toHaveBeenCalledWith('/auth/oauth/pending/exchange', {
       adopt_display_name: true,
-      adopt_avatar: false
+      adopt_avatar: false,
     })
   })
 
@@ -49,13 +49,13 @@ describe('oauth adoption auth api', () => {
 
     await completeLinuxDoOAuthRegistration('invite-code', {
       adoptDisplayName: true,
-      adoptAvatar: false
+      adoptAvatar: false,
     })
 
     expect(post).toHaveBeenCalledWith('/auth/oauth/linuxdo/complete-registration', {
       invitation_code: 'invite-code',
       adopt_display_name: true,
-      adopt_avatar: false
+      adopt_avatar: false,
     })
   })
 
@@ -64,13 +64,13 @@ describe('oauth adoption auth api', () => {
 
     await createPendingLinuxDoOAuthAccount('invite-code', {
       adoptDisplayName: false,
-      adoptAvatar: true
+      adoptAvatar: true,
     })
 
     expect(post).toHaveBeenCalledWith('/auth/oauth/linuxdo/complete-registration', {
       invitation_code: 'invite-code',
       adopt_display_name: false,
-      adopt_avatar: true
+      adopt_avatar: true,
     })
   })
 
@@ -79,13 +79,13 @@ describe('oauth adoption auth api', () => {
 
     await completeOIDCOAuthRegistration('invite-code', {
       adoptDisplayName: false,
-      adoptAvatar: true
+      adoptAvatar: true,
     })
 
     expect(post).toHaveBeenCalledWith('/auth/oauth/oidc/complete-registration', {
       invitation_code: 'invite-code',
       adopt_display_name: false,
-      adopt_avatar: true
+      adopt_avatar: true,
     })
   })
 
@@ -94,13 +94,13 @@ describe('oauth adoption auth api', () => {
 
     await createPendingOIDCOAuthAccount('invite-code', {
       adoptDisplayName: true,
-      adoptAvatar: false
+      adoptAvatar: false,
     })
 
     expect(post).toHaveBeenCalledWith('/auth/oauth/oidc/complete-registration', {
       invitation_code: 'invite-code',
       adopt_display_name: true,
-      adopt_avatar: false
+      adopt_avatar: false,
     })
   })
 
@@ -109,13 +109,13 @@ describe('oauth adoption auth api', () => {
 
     await completeWeChatOAuthRegistration('invite-code', {
       adoptDisplayName: true,
-      adoptAvatar: true
+      adoptAvatar: true,
     })
 
     expect(post).toHaveBeenCalledWith('/auth/oauth/wechat/complete-registration', {
       invitation_code: 'invite-code',
       adopt_display_name: true,
-      adopt_avatar: true
+      adopt_avatar: true,
     })
   })
 
@@ -124,13 +124,13 @@ describe('oauth adoption auth api', () => {
 
     await createPendingWeChatOAuthAccount('invite-code', {
       adoptDisplayName: false,
-      adoptAvatar: false
+      adoptAvatar: false,
     })
 
     expect(post).toHaveBeenCalledWith('/auth/oauth/wechat/complete-registration', {
       invitation_code: 'invite-code',
       adopt_display_name: false,
-      adopt_avatar: false
+      adopt_avatar: false,
     })
   })
 
@@ -145,30 +145,30 @@ describe('oauth adoption auth api', () => {
     const {
       getPendingOAuthBindLoginKind,
       hasPendingOAuthSuggestedProfile,
-      isPendingOAuthCreateAccountRequired
+      isPendingOAuthCreateAccountRequired,
     } = await import('@/api/auth')
 
     expect(getPendingOAuthBindLoginKind({ access_token: 'access-token' })).toBe('login')
     expect(getPendingOAuthBindLoginKind({ redirect: '/profile' })).toBe('bind')
     expect(
       isPendingOAuthCreateAccountRequired({
-        error: 'invitation_required'
-      })
+        error: 'invitation_required',
+      }),
     ).toBe(true)
     expect(
       isPendingOAuthCreateAccountRequired({
-        error: 'other'
-      })
+        error: 'other',
+      }),
     ).toBe(false)
     expect(
       hasPendingOAuthSuggestedProfile({
-        suggested_display_name: 'OAuth Nick'
-      })
+        suggested_display_name: 'OAuth Nick',
+      }),
     ).toBe(true)
     expect(
       hasPendingOAuthSuggestedProfile({
-        suggested_avatar_url: 'https://cdn.example/avatar.png'
-      })
+        suggested_avatar_url: 'https://cdn.example/avatar.png',
+      }),
     ).toBe(true)
     expect(hasPendingOAuthSuggestedProfile({})).toBe(false)
   })

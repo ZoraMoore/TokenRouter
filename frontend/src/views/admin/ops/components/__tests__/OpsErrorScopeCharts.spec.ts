@@ -43,7 +43,10 @@ vi.mock('vue-chartjs', async () => {
 vi.mock('../../utils/opsFormatters', () => ({
   formatHistoryLabel: (date: string | undefined) => date ?? '',
   sumNumbers: (values: Array<number | null | undefined>) =>
-    values.reduce<number>((total, value) => total + (typeof value === 'number' && Number.isFinite(value) ? value : 0), 0),
+    values.reduce<number>(
+      (total, value) => total + (typeof value === 'number' && Number.isFinite(value) ? value : 0),
+      0,
+    ),
 }))
 
 vi.mock('vue-i18n', async (importOriginal) => {

@@ -42,12 +42,16 @@ describe('getEntry', () => {
 
 describe('formatGeoLabel', () => {
   it('joins country/region/city with a separator', () => {
-    expect(formatGeoLabel({ countryCode: 'CN', region: 'Guangdong', city: 'Shenzhen' })).toBe('CN · Guangdong · Shenzhen')
+    expect(formatGeoLabel({ countryCode: 'CN', region: 'Guangdong', city: 'Shenzhen' })).toBe(
+      'CN · Guangdong · Shenzhen',
+    )
   })
 
   it('skips missing fields', () => {
     expect(formatGeoLabel({ countryCode: 'CN' })).toBe('CN')
-    expect(formatGeoLabel({ countryCode: 'US', region: 'Massachusetts' })).toBe('US · Massachusetts')
+    expect(formatGeoLabel({ countryCode: 'US', region: 'Massachusetts' })).toBe(
+      'US · Massachusetts',
+    )
   })
 })
 
@@ -64,7 +68,7 @@ describe('fetchOne', () => {
   })
 
   it('fetches and stores a successful geolocation result', async () => {
-    (global.fetch as any).mockResolvedValue({
+    ;(global.fetch as any).mockResolvedValue({
       ok: true,
       json: async () => ({
         ip: '121.35.47.43',
@@ -89,7 +93,7 @@ describe('fetchOne', () => {
   })
 
   it('marks the entry as error when the response has no country_code', async () => {
-    (global.fetch as any).mockResolvedValue({
+    ;(global.fetch as any).mockResolvedValue({
       ok: true,
       json: async () => ({ ip: '192.0.2.55', organization: 'AS64512 Unknown' }),
     })
@@ -100,7 +104,7 @@ describe('fetchOne', () => {
   })
 
   it('marks the entry as error when the request rejects', async () => {
-    (global.fetch as any).mockRejectedValue(new Error('network down'))
+    ;(global.fetch as any).mockRejectedValue(new Error('network down'))
 
     await fetchOne('198.51.100.7')
 
@@ -108,9 +112,14 @@ describe('fetchOne', () => {
   })
 
   it('does not re-fetch a cached successful IP unless forced', async () => {
-    (global.fetch as any).mockResolvedValue({
+    ;(global.fetch as any).mockResolvedValue({
       ok: true,
-      json: async () => ({ ip: '8.8.8.8', country_code: 'US', region: 'California', city: 'Mountain View' }),
+      json: async () => ({
+        ip: '8.8.8.8',
+        country_code: 'US',
+        region: 'California',
+        city: 'Mountain View',
+      }),
     })
 
     await fetchOne('8.8.8.8')
@@ -131,9 +140,11 @@ describe('fetchBatch', () => {
   })
 
   it('deduplicates IPs and skips private addresses without a network call', async () => {
-    (global.fetch as any).mockResolvedValue({
+    ;(global.fetch as any).mockResolvedValue({
       ok: true,
-      json: async () => [{ ip: '203.0.113.10', country_code: 'US', region: 'Texas', city: 'Dallas' }],
+      json: async () => [
+        { ip: '203.0.113.10', country_code: 'US', region: 'Texas', city: 'Dallas' },
+      ],
     })
 
     await fetchBatch(['203.0.113.10', '203.0.113.10', '10.0.0.5'])
@@ -147,7 +158,10 @@ describe('fetchBatch', () => {
   })
 
   it('splits more than 50 IPs into multiple chunk requests', async () => {
-    const ips = Array.from({ length: 61 }, (_, i) => `203.0.${Math.floor(i / 250)}.${(i % 250) + 1}`)
+    const ips = Array.from(
+      { length: 61 },
+      (_, i) => `203.0.${Math.floor(i / 250)}.${(i % 250) + 1}`,
+    )
     ;(global.fetch as any).mockImplementation(async (url: string) => ({
       ok: true,
       json: async () => {
@@ -159,14 +173,18 @@ describe('fetchBatch', () => {
     await fetchBatch(ips)
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    const firstChunkIps = new URL((global.fetch as any).mock.calls[0][0]).searchParams.get('ip')!.split(',')
-    const secondChunkIps = new URL((global.fetch as any).mock.calls[1][0]).searchParams.get('ip')!.split(',')
+    const firstChunkIps = new URL((global.fetch as any).mock.calls[0][0]).searchParams
+      .get('ip')!
+      .split(',')
+    const secondChunkIps = new URL((global.fetch as any).mock.calls[1][0]).searchParams
+      .get('ip')!
+      .split(',')
     expect(firstChunkIps.length).toBe(50)
     expect(secondChunkIps.length).toBe(11)
   })
 
   it('marks individual IPs as error when they are missing from the batch response', async () => {
-    (global.fetch as any).mockResolvedValue({
+    ;(global.fetch as any).mockResolvedValue({
       ok: true,
       json: async () => [{ ip: '203.0.113.20', country_code: 'US' }],
     })
@@ -180,7 +198,7 @@ describe('fetchBatch', () => {
   })
 
   it('returns false when a chunk request fails at the network level', async () => {
-    (global.fetch as any).mockRejectedValue(new Error('network down'))
+    ;(global.fetch as any).mockRejectedValue(new Error('network down'))
 
     const ok = await fetchBatch(['203.0.113.50', '203.0.113.51'])
 
@@ -190,7 +208,7 @@ describe('fetchBatch', () => {
   })
 
   it('skips IPs that already have a cached success entry', async () => {
-    (global.fetch as any).mockResolvedValueOnce({
+    ;(global.fetch as any).mockResolvedValueOnce({
       ok: true,
       json: async () => [{ ip: '203.0.113.40', country_code: 'CN' }],
     })
@@ -220,13 +238,13 @@ describe('ipGeoLookup localStorage persistence', () => {
       'tokenrouter:ip-geo-cache:v1',
       JSON.stringify({
         '121.35.47.43': { label: 'CN · Guangdong · Shenzhen', fetchedAt: Date.now() },
-      })
+      }),
     )
 
     const mod = await import('../ipGeoLookup')
 
     expect(mod.getEntry('121.35.47.43')).toEqual(
-      expect.objectContaining({ status: 'success', label: 'CN · Guangdong · Shenzhen' })
+      expect.objectContaining({ status: 'success', label: 'CN · Guangdong · Shenzhen' }),
     )
   })
 
@@ -236,7 +254,7 @@ describe('ipGeoLookup localStorage persistence', () => {
       'tokenrouter:ip-geo-cache:v1',
       JSON.stringify({
         '8.8.8.8': { label: 'US · California', fetchedAt: twentyFiveHoursAgo },
-      })
+      }),
     )
 
     const mod = await import('../ipGeoLookup')
@@ -264,7 +282,7 @@ describe('ipGeoLookup localStorage persistence', () => {
       'tokenrouter:ip-geo-cache:v1',
       JSON.stringify({
         '8.8.4.4': { label: 'US · California', fetchedAt: now.getTime() },
-      })
+      }),
     )
 
     const mod = await import('../ipGeoLookup')

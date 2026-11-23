@@ -20,7 +20,9 @@ export function defaultUpstreamBalanceAlert(): UpstreamBalanceAlertConfig {
  * Missing objects and fields with the wrong type fall back to the defaults, so a
  * malformed saved value cannot leave the form holding something the backend rejects.
  */
-export function readUpstreamBalanceAlert(extra: Record<string, unknown> | null | undefined): UpstreamBalanceAlertConfig {
+export function readUpstreamBalanceAlert(
+  extra: Record<string, unknown> | null | undefined,
+): UpstreamBalanceAlertConfig {
   const config = defaultUpstreamBalanceAlert()
   const raw = extra?.upstream_balance_alert
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return config
@@ -37,7 +39,11 @@ export function readUpstreamBalanceAlert(extra: Record<string, unknown> | null |
  * pay-as-you-go have balance endpoints, while coding plans report quota
  * percentages and Zhipu pay-as-you-go has no balance endpoint.
  */
-export function supportsUpstreamBalanceAlert(type: string, platform: string, providerMode: string): boolean {
+export function supportsUpstreamBalanceAlert(
+  type: string,
+  platform: string,
+  providerMode: string,
+): boolean {
   if (type !== 'apikey' || platform === 'zhipu') return false
   const isCNPlatform = platform === 'kimi' || platform === 'deepseek'
   return !isCNPlatform || providerMode !== 'coding'
@@ -52,22 +58,32 @@ export function supportsUpstreamBalanceAlert(type: string, platform: string, pro
  * reminders off still holds an empty value, so invalid numbers fall back to the
  * defaults to keep the disabled policy acceptable to the backend.
  */
-export function buildUpstreamBalanceAlert(config: UpstreamBalanceAlertConfig, supported: boolean): UpstreamBalanceAlertConfig {
+export function buildUpstreamBalanceAlert(
+  config: UpstreamBalanceAlertConfig,
+  supported: boolean,
+): UpstreamBalanceAlertConfig {
   const defaults = defaultUpstreamBalanceAlert()
   return {
     enabled: config.enabled && supported,
     threshold: isValidThreshold(config.threshold) ? config.threshold : defaults.threshold,
-    interval_minutes: isValidInterval(config.interval_minutes) ? config.interval_minutes : defaults.interval_minutes,
-    recipient_email: config.recipient_email.trim()
+    interval_minutes: isValidInterval(config.interval_minutes)
+      ? config.interval_minutes
+      : defaults.interval_minutes,
+    recipient_email: config.recipient_email.trim(),
   }
 }
 
 /** sameUpstreamBalanceAlert reports whether two policies would save the same values. */
-export function sameUpstreamBalanceAlert(a: UpstreamBalanceAlertConfig, b: UpstreamBalanceAlertConfig): boolean {
-  return a.enabled === b.enabled &&
+export function sameUpstreamBalanceAlert(
+  a: UpstreamBalanceAlertConfig,
+  b: UpstreamBalanceAlertConfig,
+): boolean {
+  return (
+    a.enabled === b.enabled &&
     a.threshold === b.threshold &&
     a.interval_minutes === b.interval_minutes &&
     a.recipient_email === b.recipient_email
+  )
 }
 
 /** isValidThreshold reports whether a value is a finite, non-negative balance threshold. */
@@ -77,8 +93,10 @@ export function isValidThreshold(value: unknown): value is number {
 
 /** isValidInterval reports whether a value is a whole number of minutes within the backend range. */
 export function isValidInterval(value: unknown): value is number {
-  return typeof value === 'number' &&
+  return (
+    typeof value === 'number' &&
     Number.isInteger(value) &&
     value >= BALANCE_ALERT_MIN_INTERVAL &&
     value <= BALANCE_ALERT_MAX_INTERVAL
+  )
 }

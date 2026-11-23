@@ -8,7 +8,10 @@ const dir = dirname(fileURLToPath(import.meta.url))
 const headerSource = readFileSync(resolve(dir, '../AppHeader.vue'), 'utf8')
 const homeViewSource = readFileSync(resolve(dir, '../../../views/HomeView.vue'), 'utf8')
 const keyUsageViewSource = readFileSync(resolve(dir, '../../../views/KeyUsageView.vue'), 'utf8')
-const marketplaceViewSource = readFileSync(resolve(dir, '../../../views/ModelMarketplaceView.vue'), 'utf8')
+const marketplaceViewSource = readFileSync(
+  resolve(dir, '../../../views/ModelMarketplaceView.vue'),
+  'utf8',
+)
 const appSource = readFileSync(resolve(dir, '../../../App.vue'), 'utf8')
 
 describe('site_logo sanitization', () => {
@@ -18,15 +21,21 @@ describe('site_logo sanitization', () => {
   })
 
   it('HomeView applies sanitizeUrl to siteLogo', () => {
-    expect(homeViewSource).toContain('sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo')
+    expect(homeViewSource).toContain(
+      'sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo',
+    )
   })
 
   it('KeyUsageView applies sanitizeUrl to siteLogo', () => {
-    expect(keyUsageViewSource).toContain('sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo')
+    expect(keyUsageViewSource).toContain(
+      'sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo',
+    )
   })
 
   it('ModelMarketplaceView applies sanitizeUrl to siteLogo', () => {
-    expect(marketplaceViewSource).toContain('sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo')
+    expect(marketplaceViewSource).toContain(
+      'sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo',
+    )
   })
 
   it('App sanitizes the favicon URL', () => {
@@ -34,7 +43,13 @@ describe('site_logo sanitization', () => {
   })
 
   it('all entries pass allowRelative and allowDataUrl options', () => {
-    for (const src of [headerSource, homeViewSource, keyUsageViewSource, marketplaceViewSource, appSource]) {
+    for (const src of [
+      headerSource,
+      homeViewSource,
+      keyUsageViewSource,
+      marketplaceViewSource,
+      appSource,
+    ]) {
       expect(src).toContain('allowRelative: true')
       expect(src).toContain('allowDataUrl: true')
     }

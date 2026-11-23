@@ -19,7 +19,7 @@ const {
   duplicateProvider,
   createSparkShadow,
   showSuccess,
-  showError
+  showError,
 } = vi.hoisted(() => ({
   listProviders: vi.fn(),
   listWithEtag: vi.fn(),
@@ -29,7 +29,7 @@ const {
   duplicateProvider: vi.fn(),
   createSparkShadow: vi.fn(),
   showSuccess: vi.fn(),
-  showError: vi.fn()
+  showError: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -43,28 +43,28 @@ vi.mock('@/api/admin', () => ({
       delete: vi.fn(),
       batchClearError: vi.fn(),
       batchRefresh: vi.fn(),
-      toggleSchedulable: vi.fn()
+      toggleSchedulable: vi.fn(),
     },
     proxies: { getAll: getAllProxies },
     groups: {
-      getOptions: getAllGroups
-    }
-  }
+      getOptions: getAllGroups,
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
-  useAppStore: () => ({ showError, showSuccess, showInfo: vi.fn() })
+  useAppStore: () => ({ showError, showSuccess, showInfo: vi.fn() }),
 }))
 
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ token: 'test-token' })
+  useAuthStore: () => ({ token: 'test-token' }),
 }))
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key })
+    useI18n: () => ({ t: (key: string) => key }),
   }
 })
 
@@ -74,12 +74,15 @@ const mountView = () =>
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
         TablePageLayout: {
-          template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+          template:
+            '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
         },
         DataTable: true,
         Pagination: true,
         ConfirmDialog: true,
-        ProviderTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
+        ProviderTableActions: {
+          template: '<div><slot name="beforeCreate" /><slot name="after" /></div>',
+        },
         ProviderTableFilters: { template: '<div></div>' },
         ProviderBulkActionsBar: true,
         ProviderActionMenu: true,
@@ -101,15 +104,25 @@ const mountView = () =>
         ProviderTodayStatsCell: true,
         ProviderGroupsCell: true,
         ProviderUsageCell: true,
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 
 describe('admin ProvidersView — 外审 F2:spark 影子创建接线', () => {
   beforeEach(() => {
     localStorage.clear()
-    for (const fn of [listProviders, listWithEtag, getBatchTodayStats, getAllProxies, getAllGroups, duplicateProvider, createSparkShadow, showSuccess, showError]) {
+    for (const fn of [
+      listProviders,
+      listWithEtag,
+      getBatchTodayStats,
+      getAllProxies,
+      getAllGroups,
+      duplicateProvider,
+      createSparkShadow,
+      showSuccess,
+      showError,
+    ]) {
       fn.mockReset()
     }
     listProviders.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
@@ -141,7 +154,12 @@ describe('admin ProvidersView — 外审 F2:spark 影子创建接线', () => {
 
   it('同一提供商复制请求未完成时忽略重复点击', async () => {
     let resolveDuplicate!: (provider: { id: number; name: string }) => void
-    duplicateProvider.mockImplementationOnce(() => new Promise(resolve => { resolveDuplicate = resolve }))
+    duplicateProvider.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDuplicate = resolve
+        }),
+    )
     const wrapper = mountView()
     await flushPromises()
 
@@ -181,7 +199,7 @@ describe('admin ProvidersView — 外审 F2:spark 影子创建接线', () => {
     await flushPromises()
 
     // 用户在 ConfirmDialog 中确认后调用 API。
-    const dialog = wrapper.findAllComponents(ConfirmDialog).find(d => d.props('show'))
+    const dialog = wrapper.findAllComponents(ConfirmDialog).find((d) => d.props('show'))
     expect(dialog).toBeTruthy()
     dialog?.vm.$emit('confirm')
     await flushPromises()
@@ -196,11 +214,13 @@ describe('admin ProvidersView — 外审 F2:spark 影子创建接线', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    wrapper.findComponent(ProviderActionMenu).vm.$emit('create-spark-shadow', { id: 42, name: 'parent-acc' })
+    wrapper
+      .findComponent(ProviderActionMenu)
+      .vm.$emit('create-spark-shadow', { id: 42, name: 'parent-acc' })
     await flushPromises()
 
     // 弹出 ConfirmDialog 后点取消,不应调用 API
-    const dialog = wrapper.findAllComponents(ConfirmDialog).find(d => d.props('show'))
+    const dialog = wrapper.findAllComponents(ConfirmDialog).find((d) => d.props('show'))
     expect(dialog).toBeTruthy()
     dialog?.vm.$emit('cancel')
     await flushPromises()
@@ -217,7 +237,8 @@ const mountViewWithRow = () =>
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
         TablePageLayout: {
-          template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+          template:
+            '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
         },
         // 使用能透传 row 数据的自定义 DataTable stub，以便渲染 cell 插槽
         DataTable: {
@@ -227,11 +248,13 @@ const mountViewWithRow = () =>
               <slot name="cell-name" :row="row" :value="row.name" />
               <slot name="cell-platform_type" :row="row" />
             </div>
-          </div>`
+          </div>`,
         },
         Pagination: true,
         ConfirmDialog: true,
-        ProviderTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
+        ProviderTableActions: {
+          template: '<div><slot name="beforeCreate" /><slot name="after" /></div>',
+        },
         ProviderTableFilters: { template: '<div></div>' },
         ProviderBulkActionsBar: true,
         ProviderActionMenu: true,
@@ -253,22 +276,35 @@ const mountViewWithRow = () =>
         ProviderTodayStatsCell: true,
         ProviderGroupsCell: true,
         ProviderUsageCell: true,
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 
 describe('admin ProvidersView — 提供商行展示', () => {
   beforeEach(() => {
     localStorage.clear()
-    for (const fn of [listProviders, listWithEtag, getBatchTodayStats, getAllProxies, getAllGroups, duplicateProvider, createSparkShadow, showSuccess, showError]) {
+    for (const fn of [
+      listProviders,
+      listWithEtag,
+      getBatchTodayStats,
+      getAllProxies,
+      getAllGroups,
+      duplicateProvider,
+      createSparkShadow,
+      showSuccess,
+      showError,
+    ]) {
       fn.mockReset()
     }
     listWithEtag.mockResolvedValue({ notModified: true, etag: null, data: null })
     getBatchTodayStats.mockResolvedValue({ stats: {} })
     getAllProxies.mockResolvedValue([])
     getAllGroups.mockResolvedValue([])
-    vi.stubGlobal('confirm', vi.fn(() => true))
+    vi.stubGlobal(
+      'confirm',
+      vi.fn(() => true),
+    )
   })
 
   afterEach(() => {
@@ -291,7 +327,13 @@ describe('admin ProvidersView — 提供商行展示', () => {
       parent_chatgpt_account_id: 'chatgpt-abc123',
     }
 
-    listProviders.mockResolvedValue({ items: [shadowProvider], total: 1, page: 1, page_size: 20, pages: 1 })
+    listProviders.mockResolvedValue({
+      items: [shadowProvider],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
 
     const wrapper = mountViewWithRow()
     await flushPromises()
@@ -312,11 +354,43 @@ describe('admin ProvidersView — 提供商行展示', () => {
   it('仅将具有安全 base_url 的 API Key 提供商名称链接到站点主页', async () => {
     listProviders.mockResolvedValue({
       items: [
-        { id: 101, name: 'relay-provider', platform: 'openai', type: 'apikey', credentials: { base_url: 'https://relay.example.com/api/v1/' } },
-        { id: 102, name: 'oauth-provider', platform: 'openai', type: 'oauth', credentials: { base_url: 'https://oauth.example.com/v1' } },
-        { id: 103, name: 'invalid-url', platform: 'openai', type: 'apikey', credentials: { base_url: 'javascript:alert(1)' } },
-        { id: 104, name: 'credential-url', platform: 'openai', type: 'apikey', credentials: { base_url: 'https://user:secret@secure.example.com:8443/api/v1?token=secret#fragment' } },
-        { id: 105, name: 'relative-url', platform: 'openai', type: 'apikey', credentials: { base_url: '/api/v1' } },
+        {
+          id: 101,
+          name: 'relay-provider',
+          platform: 'openai',
+          type: 'apikey',
+          credentials: { base_url: 'https://relay.example.com/api/v1/' },
+        },
+        {
+          id: 102,
+          name: 'oauth-provider',
+          platform: 'openai',
+          type: 'oauth',
+          credentials: { base_url: 'https://oauth.example.com/v1' },
+        },
+        {
+          id: 103,
+          name: 'invalid-url',
+          platform: 'openai',
+          type: 'apikey',
+          credentials: { base_url: 'javascript:alert(1)' },
+        },
+        {
+          id: 104,
+          name: 'credential-url',
+          platform: 'openai',
+          type: 'apikey',
+          credentials: {
+            base_url: 'https://user:secret@secure.example.com:8443/api/v1?token=secret#fragment',
+          },
+        },
+        {
+          id: 105,
+          name: 'relative-url',
+          platform: 'openai',
+          type: 'apikey',
+          credentials: { base_url: '/api/v1' },
+        },
       ],
       total: 5,
       page: 1,
@@ -340,11 +414,9 @@ describe('admin ProvidersView — 提供商行展示', () => {
     expect(credentialLink.attributes('href')).toBe('https://secure.example.com:8443')
     expect(credentialLink.attributes('href')).not.toContain('secret')
     expect(credentialLink.attributes('href')).not.toContain('/api/v1')
-    expect(link.classes()).toEqual(expect.arrayContaining([
-      'border-dotted',
-      'text-gray-900',
-      'dark:text-white',
-    ]))
+    expect(link.classes()).toEqual(
+      expect.arrayContaining(['border-dotted', 'text-gray-900', 'dark:text-white']),
+    )
     expect(link.classes()).not.toContain('text-primary-600')
     const tooltip = wrapper.findComponent(HelpTooltip)
     expect(tooltip.props('content')).toBe('https://relay.example.com')
@@ -546,18 +618,19 @@ describe('admin ProvidersView — 提供商行展示', () => {
     const wrapper = mountViewWithRow()
     await flushPromises()
 
-    expect(wrapper.findAllComponents(PlatformTypeBadge).map((badge) => badge.props('planType'))).toEqual([
-      'SuperGrok',
-      'SuperGrok Heavy',
-      undefined,
-    ])
+    expect(
+      wrapper.findAllComponents(PlatformTypeBadge).map((badge) => badge.props('planType')),
+    ).toEqual(['SuperGrok', 'SuperGrok Heavy', undefined])
     wrapper.unmount()
   })
 
   it('replaces a Grok row when auto refresh returns a changed canonical usage snapshot', async () => {
     vi.useFakeTimers()
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
-    localStorage.setItem('provider-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
+    localStorage.setItem(
+      'provider-auto-refresh',
+      JSON.stringify({ enabled: true, interval_seconds: 5 }),
+    )
 
     const initialProvider = {
       id: 213,
@@ -570,7 +643,13 @@ describe('admin ProvidersView — 提供商行展示', () => {
       ...initialProvider,
       extra: { grok_usage_snapshot: { subscription_tier: 'SuperGrok', status_code: 200 } },
     }
-    listProviders.mockResolvedValue({ items: [initialProvider], total: 1, page: 1, page_size: 20, pages: 1 })
+    listProviders.mockResolvedValue({
+      items: [initialProvider],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
     listWithEtag.mockResolvedValueOnce({
       notModified: false,
       etag: 'grok-snapshot-2',

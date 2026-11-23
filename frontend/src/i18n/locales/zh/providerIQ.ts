@@ -1,7 +1,12 @@
 export default {
   title: '智商测试',
   modeLabel: '测试方式',
-  modes: { question: '题目测试', probe: '探针测试', quality: '质量检测', modeltrace: 'ModelTrace 指纹' },
+  modes: {
+    question: '题目测试',
+    probe: '探针测试',
+    quality: '质量检测',
+    modeltrace: 'ModelTrace 指纹',
+  },
   model: '请求模型',
   modelHint: '从此账号的模型中选择，也可输入模型 ID。',
   useModel: '使用模型',
@@ -17,7 +22,8 @@ export default {
     unsupported: '探针需要启用 Responses 的常规 OpenAI OAuth 主账号。',
     textOnly: '请选择文字生成模型。当前模型或其映射目标不适用于探针。',
     modelHint: '选择或输入模型 ID。留空使用 {model}。',
-    modelFormat: '模型 ID 最长 255 个字符，请用英文字母或数字开头。名称可含英文句点、下划线、冒号、斜线和连字符。网址无效。',
+    modelFormat:
+      '模型 ID 最长 255 个字符，请用英文字母或数字开头。名称可含英文句点、下划线、冒号、斜线和连字符。网址无效。',
     longScheduleModel: '此模型可以手动探测。定时计划的模型 ID 最长 128 个字符。',
     start: '开始探测',
     running: '正在检查协议状态',
@@ -43,8 +49,10 @@ export default {
     failureLabel: '失败原因',
     unknownFailure: '探针未能完成，失败原因未分类。',
   },
-  traceHint: 'ModelTrace 将三组数字回答与模型库进行比较。推理强度、上游提示和模型版本都可能影响匹配结果。',
-  traceUnsupported: '指纹测试支持 OpenAI 和 Anthropic 的 API Key 或常规 OAuth 主账号。Anthropic 还支持 setup-token。',
+  traceHint:
+    'ModelTrace 将三组数字回答与模型库进行比较。推理强度、上游提示和模型版本都可能影响匹配结果。',
+  traceUnsupported:
+    '指纹测试支持 OpenAI 和 Anthropic 的 API Key 或常规 OAuth 主账号。Anthropic 还支持 setup-token。',
   traceTextOnly: '指纹采样需要文字回答，请选择文字生成模型。',
   traceProtocol: '此账号的上游协议未启用指纹采样所需的文字生成接口。',
   downloadAnswer: '下载回答',

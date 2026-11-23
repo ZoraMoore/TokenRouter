@@ -27,7 +27,14 @@
         </div>
       </section>
 
-      <div v-if="loading" class="space-y-4" role="status" :aria-label="t('common.loading')" aria-busy="true" data-loading-skeleton>
+      <div
+        v-if="loading"
+        class="space-y-4"
+        role="status"
+        :aria-label="t('common.loading')"
+        aria-busy="true"
+        data-loading-skeleton
+      >
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4" aria-hidden="true">
           <div v-for="card in 3" :key="card" class="card min-w-0 space-y-3 p-4">
             <Skeleton width="55%" :height="12" />
@@ -38,27 +45,43 @@
         <ContentSkeleton variant="list" :rows="5" class="card p-6" />
       </div>
 
-      <div v-else-if="errorMessage" class="rounded-control border border-red-200 bg-red-50 p-5 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-200">
+      <div
+        v-else-if="errorMessage"
+        class="rounded-control border border-red-200 bg-red-50 p-5 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-200"
+      >
         {{ errorMessage }}
       </div>
 
       <template v-else>
-        <section v-if="ranking.length > 0" class="grid grid-cols-1 gap-4 md:grid-cols-3 md:items-end">
+        <section
+          v-if="ranking.length > 0"
+          class="grid grid-cols-1 gap-4 md:grid-cols-3 md:items-end"
+        >
           <TopRankCard
             v-for="item in topCards"
             :key="item.rank"
             :item="item"
             :primary-metric="primaryMetric"
             :visible-metrics="visibleMetrics"
-            :class="[topCardOrderClass(item.rank), topCards.length === 1 && item.rank === 1 ? 'md:col-start-2' : '']"
+            :class="[
+              topCardOrderClass(item.rank),
+              topCards.length === 1 && item.rank === 1 ? 'md:col-start-2' : '',
+            ]"
             :featured="item.rank === 1"
           />
         </section>
 
-        <section v-if="ranking.length > 0" class="rounded-control border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-800">
-          <div class="flex flex-col gap-2 border-b border-gray-100 px-5 py-4 dark:border-dark-700 sm:flex-row sm:items-center sm:justify-between">
+        <section
+          v-if="ranking.length > 0"
+          class="rounded-control border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-800"
+        >
+          <div
+            class="flex flex-col gap-2 border-b border-gray-100 px-5 py-4 dark:border-dark-700 sm:flex-row sm:items-center sm:justify-between"
+          >
             <div>
-              <h2 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('usageRanking.listTitle') }}</h2>
+              <h2 class="text-base font-semibold text-gray-900 dark:text-white">{{
+                t('usageRanking.listTitle')
+              }}</h2>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('usageRanking.limitHint', { limit: response?.limit || ranking.length }) }}
               </p>
@@ -76,13 +99,22 @@
           </div>
         </section>
 
-        <section v-else class="flex min-h-[360px] items-center justify-center rounded-surface border border-dashed border-gray-300 bg-white p-8 text-center dark:border-dark-600 dark:bg-dark-900">
+        <section
+          v-else
+          class="flex min-h-[360px] items-center justify-center rounded-surface border border-dashed border-gray-300 bg-white p-8 text-center dark:border-dark-600 dark:bg-dark-900"
+        >
           <div>
-            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-control bg-gray-100 text-gray-400 dark:bg-dark-700 dark:text-dark-300">
+            <div
+              class="mx-auto flex h-12 w-12 items-center justify-center rounded-control bg-gray-100 text-gray-400 dark:bg-dark-700 dark:text-dark-300"
+            >
               <Icon name="chart" size="lg" />
             </div>
-            <h2 class="mt-4 text-base font-semibold text-gray-900 dark:text-white">{{ t('usageRanking.emptyTitle') }}</h2>
-            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ t('usageRanking.emptyDescription') }}</p>
+            <h2 class="mt-4 text-base font-semibold text-gray-900 dark:text-white">{{
+              t('usageRanking.emptyTitle')
+            }}</h2>
+            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{
+              t('usageRanking.emptyDescription')
+            }}</p>
           </div>
         </section>
       </template>
@@ -208,15 +240,24 @@ function rankingMetricWidthClass(metric: UsageRankingMetric): string {
   }
 }
 
-function orderedMetrics(metrics: UsageRankingMetric[], primary: UsageRankingMetric): UsageRankingMetric[] {
+function orderedMetrics(
+  metrics: UsageRankingMetric[],
+  primary: UsageRankingMetric,
+): UsageRankingMetric[] {
   return [primary, ...metrics.filter((metric) => metric !== primary)]
 }
 
 // 仅前三名使用独立主题，第四名之后保持普通列表样式。
-function rankTheme(rank: number): { badge: string; card: string; glow: string; icon: 'badge' | 'fire' | 'trendingUp' } {
+function rankTheme(rank: number): {
+  badge: string
+  card: string
+  glow: string
+  icon: 'badge' | 'fire' | 'trendingUp'
+} {
   if (rank === 1) {
     return {
-      badge: 'bg-amber-100 text-amber-700 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-500/30',
+      badge:
+        'bg-amber-100 text-amber-700 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-500/30',
       card: 'border-amber-200 bg-amber-50/70 dark:border-amber-500/30 dark:bg-amber-500/10',
       glow: 'bg-amber-400/20',
       icon: 'fire',
@@ -224,7 +265,8 @@ function rankTheme(rank: number): { badge: string; card: string; glow: string; i
   }
   if (rank === 2) {
     return {
-      badge: 'bg-rose-100 text-rose-700 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-500/30',
+      badge:
+        'bg-rose-100 text-rose-700 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-500/30',
       card: 'border-rose-200 bg-rose-50/70 dark:border-rose-500/30 dark:bg-rose-500/10',
       glow: 'bg-rose-400/20',
       icon: 'trendingUp',
@@ -232,14 +274,16 @@ function rankTheme(rank: number): { badge: string; card: string; glow: string; i
   }
   if (rank === 3) {
     return {
-      badge: 'bg-sky-100 text-sky-700 ring-sky-200 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-500/30',
+      badge:
+        'bg-sky-100 text-sky-700 ring-sky-200 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-500/30',
       card: 'border-sky-200 bg-sky-50/70 dark:border-sky-500/30 dark:bg-sky-500/10',
       glow: 'bg-sky-400/20',
       icon: 'badge',
     }
   }
   return {
-    badge: 'bg-gray-100 text-gray-600 ring-gray-200 dark:bg-dark-700 dark:text-gray-300 dark:ring-dark-600',
+    badge:
+      'bg-gray-100 text-gray-600 ring-gray-200 dark:bg-dark-700 dark:text-gray-300 dark:ring-dark-600',
     card: 'border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-800',
     glow: 'bg-transparent',
     icon: 'badge',
@@ -279,7 +323,9 @@ const TopRankCard = defineComponent({
   setup(props) {
     return () => {
       const theme = rankTheme(props.item.rank)
-      const secondaryMetrics = props.visibleMetrics.filter((metric) => metric !== props.primaryMetric)
+      const secondaryMetrics = props.visibleMetrics.filter(
+        (metric) => metric !== props.primaryMetric,
+      )
       return h(
         'article',
         {
@@ -290,29 +336,54 @@ const TopRankCard = defineComponent({
           ].join(' '),
         },
         [
-          h('div', { class: `pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full blur-2xl ${theme.glow}` }),
+          h('div', {
+            class: `pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full blur-2xl ${theme.glow}`,
+          }),
           h('div', { class: 'relative flex items-start' }, [
-            h('span', { class: `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${theme.badge}` }, [
-              h(Icon, { name: theme.icon, size: 'xs' }),
-              rankLabel(props.item.rank),
-            ]),
+            h(
+              'span',
+              {
+                class: `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${theme.badge}`,
+              },
+              [h(Icon, { name: theme.icon, size: 'xs' }), rankLabel(props.item.rank)],
+            ),
           ]),
           h('div', { class: 'relative mt-7 flex flex-col items-center text-center' }, [
             h(UserAvatar, rankingAvatarProps(props.item, 'h-16 w-16')),
-            h('h3', { class: 'mt-4 max-w-full truncate text-lg font-semibold text-gray-900 dark:text-white' }, props.item.display_name),
-            h('p', { class: 'mt-2 text-3xl font-semibold text-gray-900 dark:text-white' }, metricValue(props.item, props.primaryMetric)),
-            h('p', { class: 'mt-1 text-xs text-gray-500 dark:text-gray-400' }, metricLabel(props.primaryMetric)),
+            h(
+              'h3',
+              {
+                class:
+                  'mt-4 max-w-full truncate text-lg font-semibold text-gray-900 dark:text-white',
+              },
+              props.item.display_name,
+            ),
+            h(
+              'p',
+              { class: 'mt-2 text-3xl font-semibold text-gray-900 dark:text-white' },
+              metricValue(props.item, props.primaryMetric),
+            ),
+            h(
+              'p',
+              { class: 'mt-1 text-xs text-gray-500 dark:text-gray-400' },
+              metricLabel(props.primaryMetric),
+            ),
           ]),
           secondaryMetrics.length > 0
             ? h(
                 'div',
                 {
-                  class: 'relative mt-6 grid gap-2 text-center text-xs text-gray-500 dark:text-gray-400',
+                  class:
+                    'relative mt-6 grid gap-2 text-center text-xs text-gray-500 dark:text-gray-400',
                   style: metricGridStyle(secondaryMetrics.length),
                 },
                 secondaryMetrics.map((metric) =>
                   h('div', { key: metric }, [
-                    h('p', { class: 'font-medium text-gray-900 dark:text-white' }, metricValue(props.item, metric)),
+                    h(
+                      'p',
+                      { class: 'font-medium text-gray-900 dark:text-white' },
+                      metricValue(props.item, metric),
+                    ),
                     h('p', metricLabel(metric)),
                   ]),
                 ),
@@ -339,26 +410,44 @@ const RankingRow = defineComponent({
       return h(
         'div',
         {
-          class: ['grid grid-cols-[auto_minmax(0,1fr)] gap-3 px-5 py-4 transition sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center', topClass].join(' '),
+          class: [
+            'grid grid-cols-[auto_minmax(0,1fr)] gap-3 px-5 py-4 transition sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center',
+            topClass,
+          ].join(' '),
         },
         [
-          h('span', { class: `mt-1 inline-flex h-8 w-12 items-center justify-center rounded-control text-sm font-semibold ring-1 sm:mt-0 ${theme.badge}` }, rankLabel(props.item.rank)),
+          h(
+            'span',
+            {
+              class: `mt-1 inline-flex h-8 w-12 items-center justify-center rounded-control text-sm font-semibold ring-1 sm:mt-0 ${theme.badge}`,
+            },
+            rankLabel(props.item.rank),
+          ),
           h('div', { class: 'flex min-w-0 items-center gap-3' }, [
             h(UserAvatar, rankingAvatarProps(props.item, 'h-10 w-10')),
             h('div', { class: 'min-w-0' }, [
-              h('p', { class: 'truncate text-sm font-medium text-gray-900 dark:text-white' }, props.item.display_name),
+              h(
+                'p',
+                { class: 'truncate text-sm font-medium text-gray-900 dark:text-white' },
+                props.item.display_name,
+              ),
             ]),
           ]),
           h(
             'div',
             {
               'data-testid': 'usage-ranking-row-metrics',
-              class: 'col-span-2 grid gap-3 text-sm sm:col-span-1 sm:flex sm:justify-end sm:text-right',
+              class:
+                'col-span-2 grid gap-3 text-sm sm:col-span-1 sm:flex sm:justify-end sm:text-right',
               style: metricGridStyle(metrics.length),
             },
             metrics.map((metric) =>
               h('div', { key: metric, class: rankingMetricWidthClass(metric) }, [
-                h('p', { class: 'font-semibold text-gray-900 dark:text-white' }, metricValue(props.item, metric)),
+                h(
+                  'p',
+                  { class: 'font-semibold text-gray-900 dark:text-white' },
+                  metricValue(props.item, metric),
+                ),
                 h('p', { class: 'text-xs text-gray-500 dark:text-gray-400' }, metricLabel(metric)),
               ]),
             ),

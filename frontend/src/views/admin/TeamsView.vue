@@ -4,11 +4,7 @@
       <template #filters>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="input-icon-wrap w-full sm:w-72">
-            <Icon
-              name="search"
-              size="md"
-              class="input-icon text-gray-400"
-            />
+            <Icon name="search" size="md" class="input-icon text-gray-400" />
             <input
               v-model="searchQuery"
               class="input input-has-icon"
@@ -60,7 +56,11 @@
                 class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
               >
                 <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
-                  {{ String(value || '?').charAt(0).toUpperCase() }}
+                  {{
+                    String(value || '?')
+                      .charAt(0)
+                      .toUpperCase()
+                  }}
                 </span>
               </div>
               <span class="max-w-64 truncate text-gray-700 dark:text-gray-300" :title="value">
@@ -122,7 +122,10 @@
               </button>
               <button
                 class="team-action-menu-trigger row-action hover:text-gray-900 dark:hover:text-white"
-                :class="{ 'bg-gray-100 text-gray-900 dark:bg-dark-700 dark:text-white': menuTeam?.id === row.id }"
+                :class="{
+                  'bg-gray-100 text-gray-900 dark:bg-dark-700 dark:text-white':
+                    menuTeam?.id === row.id,
+                }"
                 @click="openActionMenu(row, $event)"
               >
                 <Icon name="more" size="sm" />
@@ -154,7 +157,12 @@
       </template>
     </TablePageLayout>
 
-    <BaseDialog :show="showCreate" :title="t('team.createTitle')" width="narrow" @close="showCreate = false">
+    <BaseDialog
+      :show="showCreate"
+      :title="t('team.createTitle')"
+      width="narrow"
+      @close="showCreate = false"
+    >
       <form id="admin-team-create" class="space-y-4" @submit.prevent="createTeam">
         <div>
           <label class="input-label">{{ t('team.name') }}</label>
@@ -162,16 +170,30 @@
         </div>
         <div>
           <label class="input-label">{{ t('team.ownerUserID') }}</label>
-          <input v-model.number="createForm.owner_user_id" class="input" type="number" min="1" required />
+          <input
+            v-model.number="createForm.owner_user_id"
+            class="input"
+            type="number"
+            min="1"
+            required
+          />
         </div>
         <div>
           <label class="input-label">{{ t('team.memberCapacity') }}</label>
-          <input v-model.number="createForm.member_limit" class="input" type="number" min="0" required />
+          <input
+            v-model.number="createForm.member_limit"
+            class="input"
+            type="number"
+            min="0"
+            required
+          />
         </div>
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button class="btn btn-secondary" @click="showCreate = false">{{ t('common.cancel') }}</button>
+          <button class="btn btn-secondary" @click="showCreate = false">{{
+            t('common.cancel')
+          }}</button>
           <button form="admin-team-create" class="btn btn-primary" :disabled="saving">
             {{ t('common.create') }}
           </button>
@@ -179,7 +201,12 @@
       </template>
     </BaseDialog>
 
-    <BaseDialog :show="Boolean(editingTeam)" :title="t('team.editTitle')" width="narrow" @close="closeEdit">
+    <BaseDialog
+      :show="Boolean(editingTeam)"
+      :title="t('team.editTitle')"
+      width="narrow"
+      @close="closeEdit"
+    >
       <form id="admin-team-edit" class="space-y-4" @submit.prevent="saveEdit">
         <div>
           <label class="input-label">{{ t('team.name') }}</label>
@@ -187,8 +214,16 @@
         </div>
         <div>
           <label class="input-label">{{ t('team.memberCapacity') }}</label>
-          <input v-model.number="editForm.member_limit" class="input" type="number" min="0" required />
-          <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{{ t('team.memberCapacityDescription') }}</p>
+          <input
+            v-model.number="editForm.member_limit"
+            class="input"
+            type="number"
+            min="0"
+            required
+          />
+          <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{{
+            t('team.memberCapacityDescription')
+          }}</p>
         </div>
       </form>
       <template #footer>
@@ -209,29 +244,44 @@
     >
       <ContentSkeleton v-if="detailsLoading" variant="detail" :rows="6" class="py-4" />
       <div v-else-if="detailsTeam" class="space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-control border border-gray-200 bg-gray-50 px-4 py-3 dark:border-dark-700 dark:bg-dark-800">
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 rounded-control border border-gray-200 bg-gray-50 px-4 py-3 dark:border-dark-700 dark:bg-dark-800"
+        >
           <div>
             <p class="font-semibold text-gray-900 dark:text-white">{{ detailsTeam.name }}</p>
             <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              {{ detailsTeam.owner_email }} · {{ t('team.memberCount', { count: detailsTeam.member_count }) }}
+              {{ detailsTeam.owner_email }} ·
+              {{ t('team.memberCount', { count: detailsTeam.member_count }) }}
             </p>
           </div>
-          <span :class="['badge', detailsTeam.status === 'active' ? 'badge-success' : 'badge-danger']">
-            {{ detailsTeam.status === 'active' ? t('team.statusActive') : t('team.statusSuspended') }}
+          <span
+            :class="['badge', detailsTeam.status === 'active' ? 'badge-success' : 'badge-danger']"
+          >
+            {{
+              detailsTeam.status === 'active' ? t('team.statusActive') : t('team.statusSuspended')
+            }}
           </span>
         </div>
 
         <div>
-          <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('team.members') }}</h3>
-          <div class="mt-3 divide-y divide-gray-100 overflow-hidden rounded-control border border-gray-200 dark:divide-dark-700 dark:border-dark-600">
+          <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{
+            t('team.members')
+          }}</h3>
+          <div
+            class="mt-3 divide-y divide-gray-100 overflow-hidden rounded-control border border-gray-200 dark:divide-dark-700 dark:border-dark-600"
+          >
             <div
               v-for="member in detailsMembers"
               :key="member.user_id"
               class="flex items-center justify-between gap-3 px-4 py-3"
             >
               <div class="min-w-0">
-                <p class="truncate font-medium text-gray-900 dark:text-white">{{ member.username || member.email }}</p>
-                <p v-if="member.username" class="truncate text-xs text-gray-500">{{ member.email }}</p>
+                <p class="truncate font-medium text-gray-900 dark:text-white">{{
+                  member.username || member.email
+                }}</p>
+                <p v-if="member.username" class="truncate text-xs text-gray-500">{{
+                  member.email
+                }}</p>
               </div>
               <span class="badge" :class="member.role === 'owner' ? 'badge-primary' : 'badge-gray'">
                 {{ member.role === 'owner' ? t('team.owner') : t('team.member') }}
@@ -269,7 +319,11 @@
       @statistics="openStatistics"
       @dissolve="askDissolve"
     />
-    <TeamStatsModal :show="Boolean(statisticsTeam)" :team="statisticsTeam" @close="statisticsTeam = null" />
+    <TeamStatsModal
+      :show="Boolean(statisticsTeam)"
+      :team="statisticsTeam"
+      @close="statisticsTeam = null"
+    />
     <ConfirmDialog
       :show="Boolean(dissolvingTeam)"
       :title="t('team.dissolveTitle')"
@@ -345,10 +399,11 @@ const columns = computed<Column[]>(() => [
 const filteredTeams = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase()
   if (!query) return teams.value
-  return teams.value.filter((team) =>
-    team.name.toLocaleLowerCase().includes(query)
-    || team.owner_email.toLocaleLowerCase().includes(query)
-    || String(team.id).includes(query),
+  return teams.value.filter(
+    (team) =>
+      team.name.toLocaleLowerCase().includes(query) ||
+      team.owner_email.toLocaleLowerCase().includes(query) ||
+      String(team.id).includes(query),
   )
 })
 
@@ -363,7 +418,9 @@ const memberOptions = computed<SelectOption[]>(() =>
     .map((member) => ({ value: member.user_id, label: member.username || member.email })),
 )
 
-watch(searchQuery, () => { page.value = 1 })
+watch(searchQuery, () => {
+  page.value = 1
+})
 watch(filteredTeams, (items) => {
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize.value))
   if (page.value > totalPages) page.value = totalPages
@@ -458,7 +515,7 @@ const openActionMenu = (team: AdminTeam, event: MouseEvent) => {
     fixedHeight: 142,
     viewportPadding: 8,
     gap: 4,
-    pinLeftOnMobile: false
+    pinLeftOnMobile: false,
   })
   // fixedHeight 模式下 top 恒非空。
   menuPosition.value = { top: position.top ?? 8, left: position.left }

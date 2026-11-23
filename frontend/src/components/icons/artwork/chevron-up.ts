@@ -5,7 +5,7 @@ import type { IconDefinition } from '../types'
 
 const DEFAULT_TRANSITION: Transition = {
   times: [0, 0.4, 1],
-  duration: 0.5
+  duration: 0.5,
 }
 
 const icon: IconDefinition = {
@@ -22,13 +22,13 @@ const icon: IconDefinition = {
           transition: DEFAULT_TRANSITION,
           variants: {
             normal: { y: 0 },
-            animate: { y: [0, -2, 0] }
+            animate: { y: [0, -2, 0] },
           },
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon

@@ -18,5 +18,5 @@ export type {
   OpsDataRetentionSettings,
   OpsRuntimeLogConfig,
   OpsSystemLog,
-  OpsSystemLogSinkHealth
+  OpsSystemLogSinkHealth,
 } from '@/api/admin/ops'

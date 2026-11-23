@@ -38,7 +38,9 @@
           />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.providers.tempUnschedulable.durationMinutes') }}</label>
+          <label class="input-label">{{
+            t('admin.providers.tempUnschedulable.durationMinutes')
+          }}</label>
           <input
             v-model.number="rule.duration_minutes"
             type="number"
@@ -58,7 +60,9 @@
           <p class="input-hint">{{ t('admin.providers.tempUnschedulable.keywordsHint') }}</p>
         </div>
         <div class="sm:col-span-2">
-          <label class="input-label">{{ t('admin.providers.tempUnschedulable.description') }}</label>
+          <label class="input-label">{{
+            t('admin.providers.tempUnschedulable.description')
+          }}</label>
           <input
             v-model="rule.description"
             type="text"

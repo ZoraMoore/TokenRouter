@@ -17,9 +17,12 @@ const { t } = useI18n()
 const draft = ref(props.modelValue ?? '')
 
 // 父级重置条件或从链接带入 ID 时，草稿跟着更新。
-watch(() => props.modelValue, (value) => {
-  draft.value = value ?? ''
-})
+watch(
+  () => props.modelValue,
+  (value) => {
+    draft.value = value ?? ''
+  },
+)
 
 // apply 在草稿和已生效的 ID 不同时写回并触发查询。
 function apply() {

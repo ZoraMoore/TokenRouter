@@ -17,7 +17,7 @@ import {
   readPlanType,
   serializeHeaderOverrideRows,
   splitHeaderOverridesObject,
-  validateHeaderOverrideRows
+  validateHeaderOverrideRows,
 } from '../credentialsBuilder'
 
 describe('applyInterceptWarmup', () => {
@@ -55,7 +55,7 @@ describe('applyInterceptWarmup', () => {
     const creds: Record<string, unknown> = {
       api_key: 'sk',
       base_url: 'url',
-      intercept_warmup_requests: true
+      intercept_warmup_requests: true,
     }
     applyInterceptWarmup(creds, false, 'edit')
     expect(creds.api_key).toBe('sk')
@@ -79,7 +79,7 @@ describe('applyAntigravityProjectID', () => {
   it('edit + empty project id: deletes existing fallback', () => {
     const creds: Record<string, unknown> = {
       access_token: 'tok',
-      [ANTIGRAVITY_PROJECT_ID_CREDENTIAL_KEY]: 'old-project'
+      [ANTIGRAVITY_PROJECT_ID_CREDENTIAL_KEY]: 'old-project',
     }
     applyAntigravityProjectID(creds, '', 'edit')
     expect(ANTIGRAVITY_PROJECT_ID_CREDENTIAL_KEY in creds).toBe(false)
@@ -88,7 +88,7 @@ describe('applyAntigravityProjectID', () => {
   it('does not affect onboard project_id or other credentials', () => {
     const creds: Record<string, unknown> = {
       project_id: 'onboard-project',
-      model_mapping: { 'gemini-*': 'gemini-2.5-flash' }
+      model_mapping: { 'gemini-*': 'gemini-2.5-flash' },
     }
     applyAntigravityProjectID(creds, 'configured-project', 'edit')
     expect(creds.project_id).toBe('onboard-project')
@@ -127,17 +127,17 @@ describe('isHeaderOverrideCapable', () => {
 describe('parseHeaderOverridesJson', () => {
   it('parses a flat object and normalizes values to trimmed strings', () => {
     expect(
-      parseHeaderOverridesJson('{"User-Agent": " my-client/1.0 ", "x-num": 3, "x-flag": true}')
+      parseHeaderOverridesJson('{"User-Agent": " my-client/1.0 ", "x-num": 3, "x-flag": true}'),
     ).toEqual([
       { name: 'User-Agent', value: 'my-client/1.0' },
       { name: 'x-flag', value: 'true' },
-      { name: 'x-num', value: '3' }
+      { name: 'x-num', value: '3' },
     ])
   })
 
   it('drops entries with blank names', () => {
     expect(parseHeaderOverridesJson('{"  ": "v", "x-app": "cli"}')).toEqual([
-      { name: 'x-app', value: 'cli' }
+      { name: 'x-app', value: 'cli' },
     ])
   })
 
@@ -160,7 +160,7 @@ describe('serializeHeaderOverrideRows', () => {
     const text = serializeHeaderOverrideRows([
       { name: ' user-agent ', value: ' my-client/1.0 ' },
       { name: '', value: 'ignored' },
-      { name: 'x-app', value: '' }
+      { name: 'x-app', value: '' },
     ])
     expect(JSON.parse(text)).toEqual({ 'user-agent': 'my-client/1.0', 'x-app': '' })
   })
@@ -168,7 +168,7 @@ describe('serializeHeaderOverrideRows', () => {
   it('round-trips with parseHeaderOverridesJson', () => {
     const rows = [
       { name: 'a-header', value: '1' },
-      { name: 'b-header', value: '2' }
+      { name: 'b-header', value: '2' },
     ]
     expect(parseHeaderOverridesJson(serializeHeaderOverrideRows(rows))).toEqual(rows)
   })
@@ -209,7 +209,7 @@ describe('GROK_BASE_URL_PRESETS', () => {
       'https://api.x.ai/v1',
       'https://us-east-1.api.x.ai/v1',
       'https://us-west-2.api.x.ai/v1',
-      'https://eu-west-1.api.x.ai/v1'
+      'https://eu-west-1.api.x.ai/v1',
     ])
     for (const preset of GROK_BASE_URL_PRESETS) {
       // 每个预设要么有 i18n 标签键，要么有区域标识等字面标签
@@ -231,8 +231,8 @@ describe('validateHeaderOverrideRows', () => {
       validateHeaderOverrideRows([
         { name: 'user-agent', value: 'my-agent/1.0' },
         { name: 'x-app', value: '' },
-        { name: '', value: '' }
-      ])
+        { name: '', value: '' },
+      ]),
     ).toBeNull()
   })
 
@@ -260,8 +260,8 @@ describe('validateHeaderOverrideRows', () => {
     expect(
       validateHeaderOverrideRows([
         { name: 'User-Agent', value: 'a' },
-        { name: 'user-agent', value: 'b' }
-      ])
+        { name: 'user-agent', value: 'b' },
+      ]),
     ).toBe('duplicateName')
   })
 })
@@ -272,17 +272,15 @@ describe('buildHeaderOverridesObject / splitHeaderOverridesObject', () => {
       buildHeaderOverridesObject([
         { name: ' User-Agent ', value: ' my-agent ' },
         { name: 'X-App', value: '' },
-        { name: '', value: 'ignored' }
-      ])
+        { name: '', value: 'ignored' },
+      ]),
     ).toEqual({ 'user-agent': 'my-agent', 'x-app': '' })
   })
 
   it('splits an object into sorted rows and ignores non-string values', () => {
-    expect(
-      splitHeaderOverridesObject({ 'x-app': 'cli', 'user-agent': 'ua', bogus: 42 })
-    ).toEqual([
+    expect(splitHeaderOverridesObject({ 'x-app': 'cli', 'user-agent': 'ua', bogus: 42 })).toEqual([
       { name: 'user-agent', value: 'ua' },
-      { name: 'x-app', value: 'cli' }
+      { name: 'x-app', value: 'cli' },
     ])
     expect(splitHeaderOverridesObject(null)).toEqual([])
     expect(splitHeaderOverridesObject(['a'])).toEqual([])
@@ -292,7 +290,7 @@ describe('buildHeaderOverridesObject / splitHeaderOverridesObject', () => {
   it('roundtrips through build and split', () => {
     const rows = [
       { name: 'user-agent', value: 'ua' },
-      { name: 'x-app', value: 'cli' }
+      { name: 'x-app', value: 'cli' },
     ]
     expect(splitHeaderOverridesObject(buildHeaderOverridesObject(rows))).toEqual(rows)
   })
@@ -317,7 +315,7 @@ describe('applyHeaderOverride', () => {
     const creds: Record<string, unknown> = {
       api_key: 'sk',
       [HEADER_OVERRIDE_ENABLED_CREDENTIAL_KEY]: true,
-      [HEADER_OVERRIDES_CREDENTIAL_KEY]: { 'user-agent': 'ua' }
+      [HEADER_OVERRIDES_CREDENTIAL_KEY]: { 'user-agent': 'ua' },
     }
     applyHeaderOverride(creds, false, [], 'edit')
     expect(HEADER_OVERRIDE_ENABLED_CREDENTIAL_KEY in creds).toBe(false)
@@ -328,7 +326,7 @@ describe('applyHeaderOverride', () => {
   it('edit + enabled: replaces overrides object wholesale', () => {
     const creds: Record<string, unknown> = {
       [HEADER_OVERRIDE_ENABLED_CREDENTIAL_KEY]: true,
-      [HEADER_OVERRIDES_CREDENTIAL_KEY]: { 'x-old': 'old' }
+      [HEADER_OVERRIDES_CREDENTIAL_KEY]: { 'x-old': 'old' },
     }
     applyHeaderOverride(creds, true, [{ name: 'x-new', value: 'new' }], 'edit')
     expect(creds[HEADER_OVERRIDES_CREDENTIAL_KEY]).toEqual({ 'x-new': 'new' })
@@ -338,7 +336,7 @@ describe('applyHeaderOverride', () => {
 describe('validateHeaderOverrideRows value/entry limits', () => {
   it('rejects websocket handshake headers', () => {
     expect(validateHeaderOverrideRows([{ name: 'Sec-WebSocket-Key', value: '' }])).toBe(
-      'blockedName'
+      'blockedName',
     )
   })
 
@@ -348,14 +346,14 @@ describe('validateHeaderOverrideRows value/entry limits', () => {
 
   it('rejects oversized values', () => {
     expect(validateHeaderOverrideRows([{ name: 'x-app', value: 'a'.repeat(8193) }])).toBe(
-      'invalidValue'
+      'invalidValue',
     )
   })
 
   it('measures value length in UTF-8 bytes to match backend', () => {
     // 3000 个 CJK 字符 = 3000 UTF-16 code units，但 9000 UTF-8 字节 > 8192
     expect(validateHeaderOverrideRows([{ name: 'x-app', value: '测'.repeat(3000) }])).toBe(
-      'invalidValue'
+      'invalidValue',
     )
     expect(validateHeaderOverrideRows([{ name: 'x-app', value: '测'.repeat(2000) }])).toBeNull()
   })
@@ -371,13 +369,13 @@ describe('validateHeaderOverrideRows session isolation headers', () => {
     expect(validateHeaderOverrideRows([{ name: 'session_id', value: '' }])).toBe('blockedName')
     expect(validateHeaderOverrideRows([{ name: 'Conversation_ID', value: '' }])).toBe('blockedName')
     expect(validateHeaderOverrideRows([{ name: 'x-codex-turn-state', value: '' }])).toBe(
-      'blockedName'
+      'blockedName',
     )
     expect(validateHeaderOverrideRows([{ name: 'X-Claude-Code-Session-Id', value: '' }])).toBe(
-      'blockedName'
+      'blockedName',
     )
     expect(validateHeaderOverrideRows([{ name: 'x-client-request-id', value: '' }])).toBe(
-      'blockedName'
+      'blockedName',
     )
   })
 
@@ -426,21 +424,21 @@ describe('plan_type helpers', () => {
         { value: '', label: clear },
         { value: 'plus', label: 'Plus' },
         { value: 'pro', label: 'Pro' },
-        { value: 'free', label: 'Free' }
+        { value: 'free', label: 'Free' },
       ])
     })
     it('keeps canonical chatgptpro under a single friendly "Pro" option (no duplicate)', () => {
       const opts = buildPlanTypeOptions('chatgptpro', clear)
-      const pros = opts.filter(o => o.label === 'Pro')
+      const pros = opts.filter((o) => o.label === 'Pro')
       expect(pros).toHaveLength(1)
       expect(pros[0].value).toBe('chatgptpro')
-      expect(opts.map(o => o.value)).toEqual(['', 'plus', 'chatgptpro', 'free'])
+      expect(opts.map((o) => o.value)).toEqual(['', 'plus', 'chatgptpro', 'free'])
     })
     it('appends an unknown-but-labeled value (team) as its own option', () => {
       const opts = buildPlanTypeOptions('team', clear)
-      expect(opts.find(o => o.value === 'team')).toEqual({ value: 'team', label: 'Team' })
+      expect(opts.find((o) => o.value === 'team')).toEqual({ value: 'team', label: 'Team' })
       // 预设项保持不变。
-      expect(opts.map(o => o.value)).toEqual(['', 'plus', 'pro', 'free', 'team'])
+      expect(opts.map((o) => o.value)).toEqual(['', 'plus', 'pro', 'free', 'team'])
     })
     it('appends a fully custom value with a raw label', () => {
       const opts = buildPlanTypeOptions('weird_x', clear)
@@ -448,13 +446,13 @@ describe('plan_type helpers', () => {
     })
     it('does not duplicate an exact preset value', () => {
       const opts = buildPlanTypeOptions('pro', clear)
-      expect(opts.filter(o => o.value === 'pro')).toHaveLength(1)
-      expect(opts.map(o => o.value)).toEqual(['', 'plus', 'pro', 'free'])
+      expect(opts.filter((o) => o.value === 'pro')).toHaveLength(1)
+      expect(opts.map((o) => o.value)).toEqual(['', 'plus', 'pro', 'free'])
     })
     it('preserves the exact value for case variants so Select can match it', () => {
       const opts = buildPlanTypeOptions('PLUS', clear)
-      expect(opts.filter(o => o.label === 'Plus')).toEqual([{ value: 'PLUS', label: 'Plus' }])
-      expect(opts.map(o => o.value)).toEqual(['', 'PLUS', 'pro', 'free'])
+      expect(opts.filter((o) => o.label === 'Plus')).toEqual([{ value: 'PLUS', label: 'Plus' }])
+      expect(opts.map((o) => o.value)).toEqual(['', 'PLUS', 'pro', 'free'])
     })
   })
 
@@ -464,7 +462,7 @@ describe('plan_type helpers', () => {
         chatgpt_account_id: 'acc',
         email: 'a@b.c',
         subscription_expires_at: '2026-01-01',
-        model_mapping: { x: 'y' }
+        model_mapping: { x: 'y' },
       }
       const out = applyPlanType({ ...creds }, 'plus')
       expect(out).toEqual({ ...creds, plan_type: 'plus' })

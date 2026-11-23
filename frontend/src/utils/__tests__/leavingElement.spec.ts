@@ -10,7 +10,8 @@ const createPanel = () => {
     <input data-test="required" required />
     <button data-test="trigger" type="button">select</button>
   `
-  const get = (name: string) => panel.querySelector<HTMLInputElement | HTMLButtonElement>(`[data-test="${name}"]`)!
+  const get = (name: string) =>
+    panel.querySelector<HTMLInputElement | HTMLButtonElement>(`[data-test="${name}"]`)!
   return { panel, get }
 }
 

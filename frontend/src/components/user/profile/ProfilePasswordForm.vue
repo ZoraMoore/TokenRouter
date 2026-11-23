@@ -1,9 +1,6 @@
 <template>
   <div :class="props.embedded ? 'space-y-4' : 'card'">
-    <div
-      v-if="!props.embedded"
-      class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-    >
+    <div v-if="!props.embedded" class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
       <h2 class="text-lg font-medium text-gray-900 dark:text-white">
         {{ t('profile.changePassword') }}
       </h2>
@@ -78,17 +75,20 @@ import { userAPI } from '@/api'
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const props = withDefaults(defineProps<{
-  embedded?: boolean
-}>(), {
-  embedded: false,
-})
+const props = withDefaults(
+  defineProps<{
+    embedded?: boolean
+  }>(),
+  {
+    embedded: false,
+  },
+)
 
 const loading = ref(false)
 const form = ref({
   old_password: '',
   new_password: '',
-  confirm_password: ''
+  confirm_password: '',
 })
 
 const handleChangePassword = async () => {

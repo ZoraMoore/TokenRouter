@@ -7,8 +7,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -29,8 +29,8 @@ describe('UsageProgressBar', () => {
         utilization: 0,
         resetsAt: '2026-03-17T02:30:00Z',
         showNowWhenIdle: true,
-        color: 'indigo'
-      }
+        color: 'indigo',
+      },
     })
 
     expect(wrapper.text()).toContain('usage.resetNow')
@@ -44,8 +44,8 @@ describe('UsageProgressBar', () => {
         utilization: 12,
         resetsAt: '2026-03-17T02:30:00Z',
         showNowWhenIdle: true,
-        color: 'emerald'
-      }
+        color: 'emerald',
+      },
     })
 
     expect(wrapper.text()).toContain('2h 30m')
@@ -60,8 +60,8 @@ describe('UsageProgressBar', () => {
         utilization: 0,
         resetsAt: '2026-03-17T02:30:00Z',
         showNowWhenIdle: false,
-        color: 'indigo'
-      }
+        color: 'indigo',
+      },
     })
 
     expect(wrapper.text()).toContain('2h 30m')
@@ -75,8 +75,8 @@ describe('UsageProgressBar', () => {
         utilization: 53,
         // 早于 fake system time 2026-03-17T00:00:00Z
         resetsAt: '2026-03-16T22:00:00Z',
-        color: 'indigo'
-      }
+        color: 'indigo',
+      },
     })
 
     expect(wrapper.text()).toContain('usage.resetPending')
@@ -89,8 +89,8 @@ describe('UsageProgressBar', () => {
         label: '5h',
         utilization: 0,
         resetsAt: '2026-03-16T22:00:00Z',
-        color: 'indigo'
-      }
+        color: 'indigo',
+      },
     })
 
     expect(wrapper.text()).toContain('usage.resetNow')
@@ -103,8 +103,8 @@ describe('UsageProgressBar', () => {
         label: 'Req',
         utilization: 100,
         remainingCapacity: true,
-        color: 'indigo'
-      }
+        color: 'indigo',
+      },
     })
 
     expect(wrapper.text()).toContain('100%')
@@ -118,8 +118,8 @@ describe('UsageProgressBar', () => {
         label: 'Req',
         utilization: 15,
         remainingCapacity: true,
-        color: 'indigo'
-      }
+        color: 'indigo',
+      },
     })
 
     expect(wrapper.text()).toContain('15%')
@@ -138,8 +138,8 @@ describe('UsageProgressBar', () => {
       props: {
         label: '5h',
         utilization: 120,
-        color: 'indigo'
-      }
+        color: 'indigo',
+      },
     })
 
     expect(wrapper.text()).toContain('120%')
@@ -153,8 +153,8 @@ describe('UsageProgressBar', () => {
         label: 'Credits',
         utilization: 0,
         wideLabel: true,
-        color: 'indigo'
-      }
+        color: 'indigo',
+      },
     })
 
     const label = wrapper.get('span')
@@ -166,7 +166,7 @@ describe('UsageProgressBar', () => {
   it('默认利用率模式按 75/90 阈值提前预警分级', () => {
     const mountAt = (utilization: number) =>
       mount(UsageProgressBar, {
-        props: { label: '5h', utilization, color: 'indigo' }
+        props: { label: '5h', utilization, color: 'indigo' },
       })
 
     // 条形配色：74 绿、75 与 89 黄、90 红。
@@ -184,7 +184,7 @@ describe('UsageProgressBar', () => {
 
   it('labelWidth 默认 fixed：标签保持定宽居中，百分比列不变', () => {
     const wrapper = mount(UsageProgressBar, {
-      props: { label: '5h', utilization: 30, color: 'indigo' }
+      props: { label: '5h', utilization: 30, color: 'indigo' },
     })
 
     const label = wrapper.get('.gap-1 > span')
@@ -203,8 +203,8 @@ describe('UsageProgressBar', () => {
         label: 'Pro/7 天',
         utilization: 30,
         color: 'purple',
-        labelWidth: 'auto'
-      }
+        labelWidth: 'auto',
+      },
     })
 
     const label = wrapper.get('.gap-1 > span')

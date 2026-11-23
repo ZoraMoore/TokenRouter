@@ -27,7 +27,7 @@ function syncIndicator(element: HTMLElement) {
   }
   state.items = items
 
-  const active = Array.from(items).find(item => item.classList.contains('segmented-item-active'))
+  const active = Array.from(items).find((item) => item.classList.contains('segmented-item-active'))
   if (!active || !active.offsetWidth || !active.offsetHeight) {
     // 自定义日期范围可能没有选中项；隐藏控件也不保留旧位置的背景。
     element.removeAttribute('data-segmented-ready')
@@ -45,9 +45,10 @@ function syncIndicator(element: HTMLElement) {
 // @project-doc docs/architecture/frontend_ui_conventions.md#ui_motion
 export const vSegmented: ObjectDirective<HTMLElement> = {
   mounted(element) {
-    const observer = typeof ResizeObserver === 'undefined'
-      ? undefined
-      : new ResizeObserver(() => syncIndicator(element))
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(() => syncIndicator(element))
     states.set(element, { observer, items: new Set() })
     observer?.observe(element)
     syncIndicator(element)
@@ -57,6 +58,6 @@ export const vSegmented: ObjectDirective<HTMLElement> = {
     states.get(element)?.observer?.disconnect()
     states.delete(element)
     element.removeAttribute('data-segmented-ready')
-    properties.forEach(property => element.style.removeProperty(`--segmented-${property}`))
+    properties.forEach((property) => element.style.removeProperty(`--segmented-${property}`))
   },
 }

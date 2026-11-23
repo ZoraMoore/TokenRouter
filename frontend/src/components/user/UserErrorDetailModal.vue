@@ -1,5 +1,10 @@
 <template>
-  <BaseDialog :show="show" :title="t('usage.errors.detail.title')" width="wide" @close="emit('update:show', false)">
+  <BaseDialog
+    :show="show"
+    :title="t('usage.errors.detail.title')"
+    width="wide"
+    @close="emit('update:show', false)"
+  >
     <!-- 加载中 -->
     <ContentSkeleton v-if="loading" variant="detail" :rows="8" class="p-6" />
 
@@ -18,53 +23,81 @@
         </div>
         <!-- 时间 -->
         <div>
-          <span class="font-medium text-gray-500 dark:text-dark-400">{{ t('usage.errors.time') }}</span>
-          <p class="mt-0.5 text-gray-900 dark:text-dark-100">{{ formatDateTime(detail.created_at) }}</p>
+          <span class="font-medium text-gray-500 dark:text-dark-400">{{
+            t('usage.errors.time')
+          }}</span>
+          <p class="mt-0.5 text-gray-900 dark:text-dark-100">{{
+            formatDateTime(detail.created_at)
+          }}</p>
         </div>
         <!-- 模型 -->
         <div>
-          <span class="font-medium text-gray-500 dark:text-dark-400">{{ t('usage.errors.model') }}</span>
+          <span class="font-medium text-gray-500 dark:text-dark-400">{{
+            t('usage.errors.model')
+          }}</span>
           <p class="mt-0.5 text-gray-900 dark:text-dark-100">{{ detail.model || '-' }}</p>
         </div>
         <!-- 端点 -->
         <div>
-          <span class="font-medium text-gray-500 dark:text-dark-400">{{ t('usage.errors.endpoint') }}</span>
-          <p class="mt-0.5 text-gray-900 dark:text-dark-100">{{ detail.inbound_endpoint || '-' }}</p>
+          <span class="font-medium text-gray-500 dark:text-dark-400">{{
+            t('usage.errors.endpoint')
+          }}</span>
+          <p class="mt-0.5 text-gray-900 dark:text-dark-100">{{
+            detail.inbound_endpoint || '-'
+          }}</p>
         </div>
         <!-- 状态码 -->
         <div>
-          <span class="font-medium text-gray-500 dark:text-dark-400">{{ t('usage.errors.status') }}</span>
+          <span class="font-medium text-gray-500 dark:text-dark-400">{{
+            t('usage.errors.status')
+          }}</span>
           <p class="mt-0.5">
-            <span class="badge" :class="statusClass(detail.status_code)">{{ detail.status_code || '-' }}</span>
+            <span class="badge" :class="statusClass(detail.status_code)">{{
+              detail.status_code || '-'
+            }}</span>
           </p>
         </div>
         <!-- 分类 -->
         <div>
-          <span class="font-medium text-gray-500 dark:text-dark-400">{{ t('usage.errors.category') }}</span>
-          <p class="mt-0.5 text-gray-900 dark:text-dark-100">{{ t('usage.errors.categories.' + detail.category) }}</p>
+          <span class="font-medium text-gray-500 dark:text-dark-400">{{
+            t('usage.errors.category')
+          }}</span>
+          <p class="mt-0.5 text-gray-900 dark:text-dark-100">{{
+            t('usage.errors.categories.' + detail.category)
+          }}</p>
         </div>
         <!-- 平台 -->
         <div>
-          <span class="font-medium text-gray-500 dark:text-dark-400">{{ t('usage.errors.platform') }}</span>
+          <span class="font-medium text-gray-500 dark:text-dark-400">{{
+            t('usage.errors.platform')
+          }}</span>
           <p class="mt-0.5 text-gray-900 dark:text-dark-100">{{ detail.platform || '-' }}</p>
         </div>
         <!-- 上游状态码 -->
         <div v-if="detail.upstream_status_code != null">
-          <span class="font-medium text-gray-500 dark:text-dark-400">{{ t('usage.errors.detail.upstreamStatus') }}</span>
+          <span class="font-medium text-gray-500 dark:text-dark-400">{{
+            t('usage.errors.detail.upstreamStatus')
+          }}</span>
           <p class="mt-0.5 text-gray-900 dark:text-dark-100">{{ detail.upstream_status_code }}</p>
         </div>
       </div>
 
       <!-- 错误消息 -->
       <div v-if="detail.message">
-        <span class="font-medium text-gray-500 dark:text-dark-400">{{ t('usage.errors.message') }}</span>
+        <span class="font-medium text-gray-500 dark:text-dark-400">{{
+          t('usage.errors.message')
+        }}</span>
         <p class="mt-0.5 text-gray-900 dark:text-dark-100 break-all">{{ detail.message }}</p>
       </div>
 
       <!-- 错误响应体 -->
       <div v-if="detail.error_body">
-        <span class="font-medium text-gray-500 dark:text-dark-400">{{ t('usage.errors.detail.responseBody') }}</span>
-        <pre class="mt-1 overflow-auto max-h-[40vh] whitespace-pre-wrap break-all rounded-surface bg-gray-50 dark:bg-dark-900 border border-gray-200 dark:border-dark-700 p-3 text-xs text-gray-800 dark:text-dark-200">{{ detail.error_body }}</pre>
+        <span class="font-medium text-gray-500 dark:text-dark-400">{{
+          t('usage.errors.detail.responseBody')
+        }}</span>
+        <pre
+          class="mt-1 overflow-auto max-h-[40vh] whitespace-pre-wrap break-all rounded-surface bg-gray-50 dark:bg-dark-900 border border-gray-200 dark:border-dark-700 p-3 text-xs text-gray-800 dark:text-dark-200"
+          >{{ detail.error_body }}</pre>
       </div>
     </div>
   </BaseDialog>
@@ -104,7 +137,7 @@ watch(
       detail.value = null
       loadError.value = false
     }
-  }
+  },
 )
 
 async function fetchDetail(id: number) {

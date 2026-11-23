@@ -99,7 +99,13 @@ export default {
     failed: '失败',
     cancelled: '已取消',
   },
-  stage: { auth: '401 复检中', relogin: '重登中', verify: '核对新账号', probe: 'Codex 探针运行中', candy: '糖果题复测中' },
+  stage: {
+    auth: '401 复检中',
+    relogin: '重登中',
+    verify: '核对新账号',
+    probe: 'Codex 探针运行中',
+    candy: '糖果题复测中',
+  },
   probe: { healthy: '续接状态稳定', degraded: '续接状态变化', inconclusive: '续接状态无法判断' },
   reason: {
     already_disabled: '该账号已停调。',

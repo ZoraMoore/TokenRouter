@@ -1,9 +1,6 @@
 <template>
   <div :class="props.embedded ? '' : 'card'">
-    <div
-      v-if="!props.embedded"
-      class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-    >
+    <div v-if="!props.embedded" class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
       <h2 class="text-lg font-medium text-gray-900 dark:text-white">
         {{ t('profile.avatar.title') }}
       </h2>
@@ -12,7 +9,13 @@
       </p>
     </div>
 
-    <div :class="props.embedded ? 'flex items-center gap-4' : 'flex flex-col gap-5 px-6 py-6 sm:flex-row sm:items-start'">
+    <div
+      :class="
+        props.embedded
+          ? 'flex items-center gap-4'
+          : 'flex flex-col gap-5 px-6 py-6 sm:flex-row sm:items-start'
+      "
+    >
       <UserAvatar
         :avatar-url="avatarDisplayUrl"
         :user-id="user?.id"
@@ -43,7 +46,7 @@
               class="hidden"
               :disabled="avatarSaving"
               @change="handleAvatarFileChange"
-            >
+            />
             {{ t('profile.avatar.uploadAction') }}
           </label>
 
@@ -72,12 +75,15 @@ import type { User } from '@/types'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
-const props = withDefaults(defineProps<{
-  user: User | null
-  embedded?: boolean
-}>(), {
-  embedded: false,
-})
+const props = withDefaults(
+  defineProps<{
+    user: User | null
+    embedded?: boolean
+  }>(),
+  {
+    embedded: false,
+  },
+)
 
 const { t } = useI18n()
 const authStore = useAuthStore()
@@ -88,7 +94,9 @@ const avatarScaleSteps = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52, 0.44, 0.36]
 const avatarQualitySteps = [0.92, 0.84, 0.76, 0.68, 0.6, 0.52, 0.44, 0.36]
 const avatarSaving = ref(false)
 
-const displayName = computed(() => props.user?.username?.trim() || props.user?.email?.trim() || t('profile.user'))
+const displayName = computed(
+  () => props.user?.username?.trim() || props.user?.email?.trim() || t('profile.user'),
+)
 const avatarDisplayUrl = computed(() => props.user?.avatar_url?.trim() || '')
 
 function normalizeUploadedAvatar(value: string): string | null {
@@ -125,13 +133,17 @@ function loadImage(dataURL: string): Promise<HTMLImageElement> {
 
 function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        reject(new Error(t('profile.avatar.compressFailed')))
-        return
-      }
-      resolve(blob)
-    }, type, quality)
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          reject(new Error(t('profile.avatar.compressFailed')))
+          return
+        }
+        resolve(blob)
+      },
+      type,
+      quality,
+    )
   })
 }
 

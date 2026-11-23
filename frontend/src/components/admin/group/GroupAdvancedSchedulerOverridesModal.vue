@@ -13,15 +13,21 @@
 
       <div class="grid gap-4 sm:grid-cols-2">
         <div>
-          <label class="input-label">{{ t('admin.groups.advancedSchedulerOverrides.stickyWeighted') }}</label>
+          <label class="input-label">{{
+            t('admin.groups.advancedSchedulerOverrides.stickyWeighted')
+          }}</label>
           <Select v-model="draft.stickyWeighted" :options="booleanOptions" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.groups.advancedSchedulerOverrides.subscriptionPriority') }}</label>
+          <label class="input-label">{{
+            t('admin.groups.advancedSchedulerOverrides.subscriptionPriority')
+          }}</label>
           <Select v-model="draft.subscriptionPriority" :options="booleanOptions" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.groups.advancedSchedulerOverrides.stickyEscapeEnabled') }}</label>
+          <label class="input-label">{{
+            t('admin.groups.advancedSchedulerOverrides.stickyEscapeEnabled')
+          }}</label>
           <Select v-model="draft.stickyEscapeEnabled" :options="booleanOptions" />
         </div>
       </div>
@@ -35,7 +41,9 @@
         </div>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div v-for="field in numericFields" :key="field.key">
-            <label class="input-label">{{ t(`admin.groups.advancedSchedulerOverrides.fields.${field.key}`) }}</label>
+            <label class="input-label">{{
+              t(`admin.groups.advancedSchedulerOverrides.fields.${field.key}`)
+            }}</label>
             <input
               v-model="draft[field.key]"
               :type="field.integer ? 'number' : 'number'"
@@ -119,14 +127,19 @@ type NumericKey =
   | 'weightQuotaHeadroom'
   | 'weightPreviousResponse'
   | 'weightSessionSticky'
-type NumericOverrideKey = Exclude<keyof GroupAdvancedSchedulerOverrides, 'sticky_weighted_enabled' | 'subscription_priority_enabled' | 'sticky_escape_enabled'>
+type NumericOverrideKey = Exclude<
+  keyof GroupAdvancedSchedulerOverrides,
+  'sticky_weighted_enabled' | 'subscription_priority_enabled' | 'sticky_escape_enabled'
+>
 
 // 数字输入会写回 number，空字符串仍保留“未设置即继承”的语义。
-const draft = reactive<Record<NumericKey, string | number> & {
-  stickyWeighted: BooleanDraft
-  subscriptionPriority: BooleanDraft
-  stickyEscapeEnabled: BooleanDraft
-}>({
+const draft = reactive<
+  Record<NumericKey, string | number> & {
+    stickyWeighted: BooleanDraft
+    subscriptionPriority: BooleanDraft
+    stickyEscapeEnabled: BooleanDraft
+  }
+>({
   stickyWeighted: 'inherit',
   subscriptionPriority: 'inherit',
   stickyEscapeEnabled: 'inherit',
@@ -181,9 +194,12 @@ const resetToInherit = () => {
 const hydrate = (value: GroupAdvancedSchedulerOverrides | undefined) => {
   resetToInherit()
   if (!value) return
-  if (value.sticky_weighted_enabled !== undefined) draft.stickyWeighted = String(value.sticky_weighted_enabled) as BooleanDraft
-  if (value.subscription_priority_enabled !== undefined) draft.subscriptionPriority = String(value.subscription_priority_enabled) as BooleanDraft
-  if (value.sticky_escape_enabled !== undefined) draft.stickyEscapeEnabled = String(value.sticky_escape_enabled) as BooleanDraft
+  if (value.sticky_weighted_enabled !== undefined)
+    draft.stickyWeighted = String(value.sticky_weighted_enabled) as BooleanDraft
+  if (value.subscription_priority_enabled !== undefined)
+    draft.subscriptionPriority = String(value.subscription_priority_enabled) as BooleanDraft
+  if (value.sticky_escape_enabled !== undefined)
+    draft.stickyEscapeEnabled = String(value.sticky_escape_enabled) as BooleanDraft
   const mapping: Array<[NumericKey, keyof GroupAdvancedSchedulerOverrides]> = [
     ['ewmaErrorRateAlpha', 'ewma_error_rate_alpha'],
     ['ewmaTTFTAlpha', 'ewma_ttft_alpha'],
@@ -206,16 +222,23 @@ const hydrate = (value: GroupAdvancedSchedulerOverrides | undefined) => {
   }
 }
 
-watch(() => [props.show, props.modelValue] as const, ([show]) => {
-  if (show) hydrate(props.modelValue)
-}, { immediate: true, deep: true })
+watch(
+  () => [props.show, props.modelValue] as const,
+  ([show]) => {
+    if (show) hydrate(props.modelValue)
+  },
+  { immediate: true, deep: true },
+)
 
 const handleSave = () => {
   errorMessage.value = ''
   const value: GroupAdvancedSchedulerOverrides = {}
-  if (draft.stickyWeighted !== 'inherit') value.sticky_weighted_enabled = draft.stickyWeighted === 'true'
-  if (draft.subscriptionPriority !== 'inherit') value.subscription_priority_enabled = draft.subscriptionPriority === 'true'
-  if (draft.stickyEscapeEnabled !== 'inherit') value.sticky_escape_enabled = draft.stickyEscapeEnabled === 'true'
+  if (draft.stickyWeighted !== 'inherit')
+    value.sticky_weighted_enabled = draft.stickyWeighted === 'true'
+  if (draft.subscriptionPriority !== 'inherit')
+    value.subscription_priority_enabled = draft.subscriptionPriority === 'true'
+  if (draft.stickyEscapeEnabled !== 'inherit')
+    value.sticky_escape_enabled = draft.stickyEscapeEnabled === 'true'
   for (const field of numericFields) {
     const raw = String(draft[field.key] ?? '').trim()
     if (!raw) continue
@@ -226,7 +249,9 @@ const handleSave = () => {
       ? Number.isFinite(parsed) && parsed > 0 && parsed <= 1
       : isRate
         ? Number.isFinite(parsed) && parsed >= 0 && parsed <= 1
-        : Number.isFinite(parsed) && parsed >= 0 && (!field.integer || (Number.isInteger(parsed) && parsed > 0))
+        : Number.isFinite(parsed) &&
+          parsed >= 0 &&
+          (!field.integer || (Number.isInteger(parsed) && parsed > 0))
     if (!valid) {
       errorMessage.value = t('admin.groups.advancedSchedulerOverrides.invalidValue')
       return

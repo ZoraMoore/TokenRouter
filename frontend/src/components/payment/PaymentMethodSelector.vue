@@ -1,9 +1,6 @@
 <template>
   <!-- 分段标题由父组件提供。EasyPay 方法由管理员动态配置，网格必须在面板内换行。 -->
-  <div
-    data-testid="payment-method-grid"
-    class="grid grid-cols-2 gap-3 sm:grid-cols-3"
-  >
+  <div data-testid="payment-method-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-3">
     <button
       v-for="method in sortedMethods"
       :key="method.type"
@@ -22,9 +19,16 @@
       @click="method.available && emit('select', method.type)"
     >
       <!-- 品牌色只保留在图标上，选中态统一使用品牌青描边。 -->
-      <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-7 w-7 shrink-0 object-contain" />
+      <img
+        :src="methodIcon(method.type)"
+        :alt="methodLabel(method)"
+        class="h-7 w-7 shrink-0 object-contain"
+      />
       <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span data-testid="payment-method-label" class="block w-full truncate text-sm font-semibold">
+        <span
+          data-testid="payment-method-label"
+          class="block w-full truncate text-sm font-semibold"
+        >
           {{ methodLabel(method) }}
         </span>
         <span

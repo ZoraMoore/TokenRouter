@@ -4,13 +4,17 @@ import checker from 'vite-plugin-checker'
 import { resolve } from 'path'
 
 function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  })[character] || character)
+  return value.replace(
+    /[&<>"']/g,
+    (character) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[character] || character,
+  )
 }
 
 function isSafeImageUrl(value: string): boolean {
@@ -59,7 +63,7 @@ function injectPublicSettings(backendUrl: string): Plugin {
       async handler(html) {
         try {
           const response = await fetch(`${backendUrl}/api/v1/settings/public`, {
-            signal: AbortSignal.timeout(2000)
+            signal: AbortSignal.timeout(2000),
           })
           if (response.ok) {
             const data = await response.json()
@@ -72,8 +76,8 @@ function injectPublicSettings(backendUrl: string): Plugin {
           console.warn('[vite] 无法获取公开配置，将回退到 API 调用:', (e as Error).message)
         }
         return html
-      }
-    }
+      },
+    },
   }
 }
 
@@ -90,98 +94,100 @@ export default defineConfig(({ mode }) => {
         vueTsc: true,
         // `pnpm build` 已先执行 vue-tsc -b；生产构建不再并行启动第二个检查进程，
         // 避免在小内存部署机上把 Vite 与重复类型检查叠加到同一峰值。
-        enableBuild: false
+        enableBuild: false,
       }),
-      injectPublicSettings(backendUrl)
+      injectPublicSettings(backendUrl),
     ],
-  resolve: {
-    alias: {
-      '@': resolve(import.meta.dirname, 'src'),
-      // 使用 vue-i18n 运行时版本，避免 CSP unsafe-eval 问题
-      'vue-i18n': 'vue-i18n/dist/vue-i18n.runtime.esm-bundler.js'
-    }
-  },
-  define: {
-    // 启用 vue-i18n JIT 编译，在 CSP 环境下处理消息插值
-    // JIT 编译器生成 AST 对象，兼容禁用 unsafe-eval 的 CSP。
-    __INTLIFY_JIT_COMPILATION__: true
-  },
-  build: {
-    outDir: '../backend/internal/web/dist',
-    emptyOutDir: true,
-    rolldownOptions: {
-      output: {
-        strictExecutionOrder: true,
-        codeSplitting: {
-          groups: [{
-            test: /node_modules/,
-            includeDependenciesRecursively: false,
-            // 支付 SDK 的初始化由对应支付页面触发。
-            name(id: string) {
-              if (id.includes('node_modules')) {
-                // Vue 核心库
-                if (
-                  id.includes('/vue/') ||
-                  id.includes('/vue-router/') ||
-                  id.includes('/pinia/') ||
-                  id.includes('/@vue/')
-                ) {
-                  return 'vendor-vue'
-                }
+    resolve: {
+      alias: {
+        '@': resolve(import.meta.dirname, 'src'),
+        // 使用 vue-i18n 运行时版本，避免 CSP unsafe-eval 问题
+        'vue-i18n': 'vue-i18n/dist/vue-i18n.runtime.esm-bundler.js',
+      },
+    },
+    define: {
+      // 启用 vue-i18n JIT 编译，在 CSP 环境下处理消息插值
+      // JIT 编译器生成 AST 对象，兼容禁用 unsafe-eval 的 CSP。
+      __INTLIFY_JIT_COMPILATION__: true,
+    },
+    build: {
+      outDir: '../backend/internal/web/dist',
+      emptyOutDir: true,
+      rolldownOptions: {
+        output: {
+          strictExecutionOrder: true,
+          codeSplitting: {
+            groups: [
+              {
+                test: /node_modules/,
+                includeDependenciesRecursively: false,
+                // 支付 SDK 的初始化由对应支付页面触发。
+                name(id: string) {
+                  if (id.includes('node_modules')) {
+                    // Vue 核心库
+                    if (
+                      id.includes('/vue/') ||
+                      id.includes('/vue-router/') ||
+                      id.includes('/pinia/') ||
+                      id.includes('/@vue/')
+                    ) {
+                      return 'vendor-vue'
+                    }
 
-                // UI 工具库（较大，单独分离）
-                if (id.includes('/@vueuse/') || id.includes('/xlsx/')) {
-                  return 'vendor-ui'
-                }
+                    // UI 工具库（较大，单独分离）
+                    if (id.includes('/@vueuse/') || id.includes('/xlsx/')) {
+                      return 'vendor-ui'
+                    }
 
-                // 图表库
-                if (id.includes('/chart.js/') || id.includes('/vue-chartjs/')) {
-                  return 'vendor-chart'
-                }
+                    // 图表库
+                    if (id.includes('/chart.js/') || id.includes('/vue-chartjs/')) {
+                      return 'vendor-chart'
+                    }
 
-                // 国际化
-                if (id.includes('/vue-i18n/') || id.includes('/@intlify/')) {
-                  return 'vendor-i18n'
-                }
+                    // 国际化
+                    if (id.includes('/vue-i18n/') || id.includes('/@intlify/')) {
+                      return 'vendor-i18n'
+                    }
 
-                // Stripe 在支付流程中按需加载。
-                if (id.includes('/@stripe/stripe-js/')) {
-                  return 'vendor-stripe'
-                }
+                    // Stripe 在支付流程中按需加载。
+                    if (id.includes('/@stripe/stripe-js/')) {
+                      return 'vendor-stripe'
+                    }
 
-                // Airwallex 在模块加载时预取支付脚本，独立分包让支付页按需触发。
-                if (id.includes('/@airwallex/')) {
-                  return 'vendor-airwallex'
-                }
+                    // Airwallex 在模块加载时预取支付脚本，独立分包让支付页按需触发。
+                    if (id.includes('/@airwallex/')) {
+                      return 'vendor-airwallex'
+                    }
 
-                // 其他第三方库合并
-                return 'vendor-misc'
-              }
+                    // 其他第三方库合并
+                    return 'vendor-misc'
+                  }
 
-              return null
-            }
-          }]
-        }
-      }
-    }
-  },
+                  return null
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
     server: {
       host: '0.0.0.0',
       port: devPort,
       proxy: {
         '/api': {
           target: backendUrl,
-          changeOrigin: true
+          changeOrigin: true,
         },
         '/v1': {
           target: backendUrl,
-          changeOrigin: true
+          changeOrigin: true,
         },
         '/setup': {
           target: backendUrl,
-          changeOrigin: true
-        }
-      }
-    }
+          changeOrigin: true,
+        },
+      },
+    },
   }
 })

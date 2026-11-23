@@ -5,23 +5,29 @@ import { vi } from 'vitest'
 export function mockMotionEnvironment(initiallyReduced = false) {
   let reduced = initiallyReduced
   const listeners = new Set<(event: MediaQueryListEvent) => void>()
-  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
-    media: query,
-    get matches() { return query.includes('prefers-reduced-motion') && reduced },
-    addEventListener: (_type: string, callback: () => void) => listeners.add(callback),
-    removeEventListener: (_type: string, callback: () => void) => listeners.delete(callback),
-    addListener: (callback: () => void) => listeners.add(callback),
-    removeListener: (callback: () => void) => listeners.delete(callback),
-    onchange: null,
-    dispatchEvent: () => true,
-  } as MediaQueryList))
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query) =>
+      ({
+        media: query,
+        get matches() {
+          return query.includes('prefers-reduced-motion') && reduced
+        },
+        addEventListener: (_type: string, callback: () => void) => listeners.add(callback),
+        removeEventListener: (_type: string, callback: () => void) => listeners.delete(callback),
+        addListener: (callback: () => void) => listeners.add(callback),
+        removeListener: (callback: () => void) => listeners.delete(callback),
+        onchange: null,
+        dispatchEvent: () => true,
+      }) as MediaQueryList,
+  )
   const originalStyle = window.getComputedStyle.bind(window)
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
     const style = originalStyle(element)
     return new Proxy(style, {
       get(target, key) {
         if (key === 'transitionDuration') return reduced ? '0s' : '0.22s'
-        if (key === 'transitionDelay' || key === 'animationDuration' || key === 'animationDelay') return '0s'
+        if (key === 'transitionDelay' || key === 'animationDuration' || key === 'animationDelay')
+          return '0s'
         const value = Reflect.get(target, key)
         return typeof value === 'function' ? value.bind(target) : value
       },
@@ -31,7 +37,7 @@ export function mockMotionEnvironment(initiallyReduced = false) {
     reduce(value: boolean) {
       reduced = value
       // VueUse 从 change 事件读取 matches，保持与浏览器通知的形状一致。
-      listeners.forEach(callback => callback({ matches: reduced } as MediaQueryListEvent))
+      listeners.forEach((callback) => callback({ matches: reduced } as MediaQueryListEvent))
     },
     listeners,
   }
@@ -39,7 +45,9 @@ export function mockMotionEnvironment(initiallyReduced = false) {
 
 export async function nextMotionFrame() {
   await nextTick()
-  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  )
   await nextTick()
 }
 

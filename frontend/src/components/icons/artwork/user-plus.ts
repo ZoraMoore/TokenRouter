@@ -9,8 +9,8 @@ const PLUS_VARIANTS: Variants = {
     opacity: 1,
     transition: {
       duration: 0.3,
-      ease: 'easeOut'
-    }
+      ease: 'easeOut',
+    },
   },
   animate: {
     scale: [0, 1.15, 1],
@@ -20,9 +20,9 @@ const PLUS_VARIANTS: Variants = {
       delay: 0.25,
       duration: 0.45,
       ease: 'easeOut',
-      times: [0, 0.7, 1]
-    }
-  }
+      times: [0, 0.7, 1],
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -34,18 +34,18 @@ const icon: IconDefinition = {
       node(
         'path',
         {
-          d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'
+          d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',
         },
-        []
+        [],
       ),
       node(
         'circle',
         {
           cx: '9',
           cy: '7',
-          r: '4'
+          r: '4',
         },
-        []
+        [],
       ),
       node(
         'g',
@@ -53,7 +53,7 @@ const icon: IconDefinition = {
           animate: true,
           initial: 'normal',
           style: { transformOrigin: '19px 11px' },
-          variants: PLUS_VARIANTS
+          variants: PLUS_VARIANTS,
         },
         () => [
           node(
@@ -62,9 +62,9 @@ const icon: IconDefinition = {
               x1: '19',
               x2: '19',
               y1: '8',
-              y2: '14'
+              y2: '14',
             },
-            []
+            [],
           ),
           node(
             'line',
@@ -72,13 +72,13 @@ const icon: IconDefinition = {
               x1: '22',
               x2: '16',
               y1: '11',
-              y2: '11'
+              y2: '11',
             },
-            []
-          )
-        ]
-      )
-    ])
+            [],
+          ),
+        ],
+      ),
+    ]),
 }
 
 export default icon

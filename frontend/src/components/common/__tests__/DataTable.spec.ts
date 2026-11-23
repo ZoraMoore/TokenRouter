@@ -5,8 +5,8 @@ import DataTable from '../DataTable.vue'
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => key
-  })
+    t: (key: string) => key,
+  }),
 }))
 
 const stubDesktopMatchMedia = () => {
@@ -20,8 +20,8 @@ const stubDesktopMatchMedia = () => {
       removeEventListener: vi.fn(),
       addListener: vi.fn(),
       removeListener: vi.fn(),
-      dispatchEvent: vi.fn()
-    }))
+      dispatchEvent: vi.fn(),
+    })),
   })
 }
 
@@ -36,8 +36,8 @@ const stubMobileMatchMedia = () => {
       removeEventListener: vi.fn(),
       addListener: vi.fn(),
       removeListener: vi.fn(),
-      dispatchEvent: vi.fn()
-    }))
+      dispatchEvent: vi.fn(),
+    })),
   })
 }
 
@@ -51,8 +51,8 @@ describe('DataTable', () => {
     const wrapper = mount(DataTable, {
       props: {
         columns: [{ key: 'name', label: 'Name' }],
-        data: [{ id: 1, name: 'Key' }]
-      }
+        data: [{ id: 1, name: 'Key' }],
+      },
     })
 
     expect(window.matchMedia).toHaveBeenCalledWith('(min-width: 1024px)')
@@ -64,18 +64,18 @@ describe('DataTable', () => {
       props: {
         columns: [
           { key: 'name', label: 'Name', sortable: true },
-          { key: 'created_at', label: 'Created', sortable: true }
+          { key: 'created_at', label: 'Created', sortable: true },
         ],
         data: [
           { id: 1, name: 'Beta', created_at: '2026-01-02T00:00:00Z' },
-          { id: 2, name: 'Alpha', created_at: '2026-01-01T00:00:00Z' }
+          { id: 2, name: 'Alpha', created_at: '2026-01-01T00:00:00Z' },
         ],
         defaultSortKey: 'name',
-        defaultSortOrder: 'asc'
+        defaultSortOrder: 'asc',
       },
       slots: {
-        'header-name': '<span data-test="custom-name-header">Name</span>'
-      }
+        'header-name': '<span data-test="custom-name-header">Name</span>',
+      },
     })
 
     await wrapper.vm.$nextTick()
@@ -100,8 +100,8 @@ describe('DataTable', () => {
     const wrapper = mount(DataTable, {
       props: {
         columns: [{ key: 'name', label: 'Name' }],
-        data
-      }
+        data,
+      },
     })
 
     await wrapper.vm.$nextTick()
@@ -140,17 +140,17 @@ describe('DataTable', () => {
         props: {
           columns: [
             { key: 'name', label: 'Name' },
-            { key: 'actions', label: 'Actions' }
+            { key: 'actions', label: 'Actions' },
           ],
-          data: [{ id: 1, name: 'Key' }]
-        }
+          data: [{ id: 1, name: 'Key' }],
+        },
       })
       await wrapper.vm.$nextTick()
 
       const tableWrapper = wrapper.get('.table-wrapper').element
       const table = wrapper.get('table').element
-      const tableObserver = observers.find(observer =>
-        observer.elements.includes(tableWrapper) && observer.elements.includes(table)
+      const tableObserver = observers.find(
+        (observer) => observer.elements.includes(tableWrapper) && observer.elements.includes(table),
       )
       expect(tableObserver).toBeDefined()
 
@@ -171,8 +171,8 @@ describe('DataTable', () => {
     const wrapper = mount(DataTable, {
       props: {
         columns: [{ key: 'name', label: 'Name' }],
-        data: [{ id: 1, name: 'Key' }]
-      }
+        data: [{ id: 1, name: 'Key' }],
+      },
     })
 
     expect(wrapper.get('.table-wrapper').classes()).toContain('sticky-boundary-line')
@@ -185,8 +185,8 @@ describe('DataTable', () => {
       props: {
         columns: [{ key: 'name', label: 'Name' }],
         data,
-        virtualizeThreshold: 3
-      }
+        virtualizeThreshold: 3,
+      },
     })
 
     await wrapper.vm.$nextTick()
@@ -206,8 +206,8 @@ describe('DataTable', () => {
         columns: [{ key: 'name', label: 'Name' }],
         data,
         rowKey: 'id',
-        virtualizeThreshold: 3
-      }
+        virtualizeThreshold: 3,
+      },
     })
 
     await wrapper.vm.$nextTick()
@@ -221,22 +221,25 @@ describe('DataTable', () => {
 
   it('clears stale row and element caches when pagination replaces the row ID set', async () => {
     const firstPage = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, name: `First ${i + 1}` }))
-    const secondPage = Array.from({ length: 100 }, (_, i) => ({ id: i + 101, name: `Second ${i + 1}` }))
+    const secondPage = Array.from({ length: 100 }, (_, i) => ({
+      id: i + 101,
+      name: `Second ${i + 1}`,
+    }))
     const wrapper = mount(DataTable, {
       props: {
         columns: [{ key: 'name', label: 'Name' }],
         data: firstPage,
         rowKey: 'id',
-        virtualizeThreshold: 1
-      }
+        virtualizeThreshold: 1,
+      },
     })
 
     await wrapper.vm.$nextTick()
 
     const exposed = (wrapper.vm as any).virtualizer
     const instance = exposed?.value ?? exposed
-    const firstPageIDs = firstPage.map(row => row.id)
-    ;(instance as any).itemSizeCache = new Map(firstPageIDs.map(id => [id, 156]))
+    const firstPageIDs = firstPage.map((row) => row.id)
+    ;(instance as any).itemSizeCache = new Map(firstPageIDs.map((id) => [id, 156]))
     instance.elementsCache.clear()
     for (const id of firstPageIDs) {
       instance.elementsCache.set(id, document.createElement('tr'))
@@ -249,8 +252,8 @@ describe('DataTable', () => {
     const sizeCache = (instance as any).itemSizeCache as Map<number, number>
     expect(sizeCache.size).toBeLessThanOrEqual(secondPage.length)
     expect(instance.elementsCache.size).toBeLessThanOrEqual(secondPage.length)
-    expect(firstPageIDs.some(id => sizeCache.has(id))).toBe(false)
-    expect(firstPageIDs.some(id => instance.elementsCache.has(id))).toBe(false)
+    expect(firstPageIDs.some((id) => sizeCache.has(id))).toBe(false)
+    expect(firstPageIDs.some((id) => instance.elementsCache.has(id))).toBe(false)
     expect(measureElementSpy.mock.calls.some(([node]) => node === null)).toBe(true)
   })
 
@@ -261,8 +264,8 @@ describe('DataTable', () => {
       props: {
         columns: [{ key: 'name', label: 'Name' }],
         data: firstPage,
-        virtualizeThreshold: 1
-      }
+        virtualizeThreshold: 1,
+      },
     })
 
     await wrapper.vm.$nextTick()
@@ -281,20 +284,20 @@ describe('DataTable', () => {
     const firstPage = [
       { id: 1, name: 'First A' },
       { id: 1, name: 'First B' },
-      { id: 2, name: 'First C' }
+      { id: 2, name: 'First C' },
     ]
     const secondPage = [
       { id: 1, name: 'Second A' },
       { id: 2, name: 'Second B' },
-      { id: 2, name: 'Second C' }
+      { id: 2, name: 'Second C' },
     ]
     const wrapper = mount(DataTable, {
       props: {
         columns: [{ key: 'name', label: 'Name' }],
         data: firstPage,
         rowKey: 'id',
-        virtualizeThreshold: 1
-      }
+        virtualizeThreshold: 1,
+      },
     })
 
     await wrapper.vm.$nextTick()
@@ -315,8 +318,8 @@ describe('DataTable', () => {
       props: {
         columns: [{ key: 'name', label: 'Name' }],
         data,
-        virtualizeThreshold: 1
-      }
+        virtualizeThreshold: 1,
+      },
     })
 
     await wrapper.vm.$nextTick()
@@ -338,15 +341,15 @@ describe('DataTable', () => {
         columns: [{ key: 'name', label: 'Name' }],
         data,
         rowKey: 'id',
-        virtualizeThreshold: 1
-      }
+        virtualizeThreshold: 1,
+      },
     })
 
     await wrapper.vm.$nextTick()
 
     const exposed = (wrapper.vm as any).virtualizer
     const instance = exposed?.value ?? exposed
-    ;(instance as any).itemSizeCache = new Map(data.map(row => [row.id, 156]))
+    ;(instance as any).itemSizeCache = new Map(data.map((row) => [row.id, 156]))
     const measureSpy = vi.spyOn(instance, 'measure')
 
     await wrapper.setProps({ data: [...data].reverse() })
@@ -363,12 +366,12 @@ describe('DataTable', () => {
         columns: [{ key: 'name', label: 'Name' }],
         data: [
           { id: 1, name: 'One' },
-          { id: 2, name: 'Two' }
+          { id: 2, name: 'Two' },
         ],
         rowKey: 'id',
         selectable: true,
-        selectedKeys: [99]
-      }
+        selectedKeys: [99],
+      },
     })
 
     await wrapper.get('[data-test="select-all"]').setValue(true)
@@ -396,11 +399,11 @@ describe('DataTable', () => {
       props: {
         columns: [{ key: 'usage', label: 'Usage' }],
         data: [{ id: 1, usage: 'snapshot' }],
-        rowKey: 'id'
+        rowKey: 'id',
       },
       slots: {
-        'cell-usage': '<div data-test="usage-cell">snapshot</div>'
-      }
+        'cell-usage': '<div data-test="usage-cell">snapshot</div>',
+      },
     })
 
     expect(viewport.style.width).toBe('320px')
@@ -422,12 +425,12 @@ describe('DataTable', () => {
         columns: [{ key: 'name', label: 'Name' }],
         data: [
           { id: 1, name: 'One' },
-          { id: 2, name: 'Two' }
+          { id: 2, name: 'Two' },
         ],
         rowKey: 'id',
         selectable: true,
-        selectedKeys: [99]
-      }
+        selectedKeys: [99],
+      },
     })
 
     await wrapper.get('[data-test="select-all-mobile"]').setValue(true)

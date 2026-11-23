@@ -9,7 +9,8 @@ const defaultViewport: PelicanCanvas = { width: 1024, height: 768 }
 const maxDimension = 8192
 export const pelicanPreviewUpdateLimit = 120
 const noncePattern = /^[A-Za-z0-9+/_=-]{1,256}$/
-const offlinePolicy = "default-src 'none'; frame-src 'none'; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+const offlinePolicy =
+  "default-src 'none'; frame-src 'none'; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
 
 export function pelicanSvgCanvas(svg: Element | null): PelicanCanvas {
   if (!svg) return defaultViewport
@@ -20,8 +21,17 @@ export function pelicanSvgCanvas(svg: Element | null): PelicanCanvas {
 
   let width = pixels(svg.getAttribute('width'))
   let height = pixels(svg.getAttribute('height'))
-  const box = svg.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number)
-  if (box?.length === 4 && box.every(Number.isFinite) && validDimension(box[2]) && validDimension(box[3])) {
+  const box = svg
+    .getAttribute('viewBox')
+    ?.trim()
+    .split(/[\s,]+/)
+    .map(Number)
+  if (
+    box?.length === 4 &&
+    box.every(Number.isFinite) &&
+    validDimension(box[2]) &&
+    validDimension(box[3])
+  ) {
     const ratio = box[2] / box[3]
     if (!validDimension(width)) width = validDimension(height) ? height * ratio : box[2]
     if (!validDimension(height)) height = width / ratio
@@ -37,39 +47,73 @@ function validDimension(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= maxDimension
 }
 
-export function readPelicanCanvas(event: MessageEvent, frame: Window | undefined, channel: string): PelicanCanvas | null {
-  if (!frame || !channel || event.source !== frame || event.origin !== 'null' || !event.data || typeof event.data !== 'object') return null
+export function readPelicanCanvas(
+  event: MessageEvent,
+  frame: Window | undefined,
+  channel: string,
+): PelicanCanvas | null {
+  if (
+    !frame ||
+    !channel ||
+    event.source !== frame ||
+    event.origin !== 'null' ||
+    !event.data ||
+    typeof event.data !== 'object'
+  )
+    return null
   const { type, token, width, height } = event.data
-  if (type !== 'pelican-preview:size' || token !== channel || !validDimension(width) || !validDimension(height)) return null
+  if (
+    type !== 'pelican-preview:size' ||
+    token !== channel ||
+    !validDimension(width) ||
+    !validDimension(height)
+  )
+    return null
   return { width, height }
 }
 
 // 外层 CSP 限制内部作品框架的跳转。作品框架对本站使用不透明源，动画脚本在其中执行。
 export function createPelicanFrame(markup: string, interactive = false) {
-  const channel = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('')
+  const channel = Array.from(crypto.getRandomValues(new Uint8Array(16)), (value) =>
+    value.toString(16).padStart(2, '0'),
+  ).join('')
   const pageNonce = document.head.querySelector<HTMLScriptElement>('script[nonce]')?.nonce || ''
   const nonce = noncePattern.test(pageNonce) ? pageNonce : channel
   const doc = new DOMParser().parseFromString(markup, 'text/html')
   // DOMParser 使用独立文档。作品节点只进入沙盒文档，当前页面用它们读取视口尺寸。
-  for (const node of doc.querySelectorAll('base, meta[http-equiv], link, iframe, frame, object, embed')) node.remove()
+  for (const node of doc.querySelectorAll(
+    'base, meta[http-equiv], link, iframe, frame, object, embed',
+  ))
+    node.remove()
   for (const script of doc.querySelectorAll('script')) {
-    if (script.hasAttribute('src') || script.hasAttribute('href') || script.hasAttribute('xlink:href') ||
-      script.getAttribute('type')?.trim().toLowerCase() === 'speculationrules') {
+    if (
+      script.hasAttribute('src') ||
+      script.hasAttribute('href') ||
+      script.hasAttribute('xlink:href') ||
+      script.getAttribute('type')?.trim().toLowerCase() === 'speculationrules'
+    ) {
       script.remove()
     } else {
       script.setAttribute('nonce', nonce)
     }
   }
-  const visualElements = Array.from(doc.body.children).filter(node => !['style', 'script', 'meta', 'template'].includes(node.localName))
-  const svg = visualElements.length === 1 && visualElements[0].localName === 'svg' &&
-    !Array.from(doc.body.childNodes).some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
-    ? visualElements[0]
-    : null
+  const visualElements = Array.from(doc.body.children).filter(
+    (node) => !['style', 'script', 'meta', 'template'].includes(node.localName),
+  )
+  const svg =
+    visualElements.length === 1 &&
+    visualElements[0].localName === 'svg' &&
+    !Array.from(doc.body.childNodes).some(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+    )
+      ? visualElements[0]
+      : null
   const viewport = pelicanSvgCanvas(svg)
 
   if (/^<svg(?=[\s/>])/i.test(markup)) {
     const style = doc.createElement('style')
-    style.textContent = ':where(html,body){height:100%;margin:0}:where(body){display:grid;place-items:center}:where(body>svg){display:block;max-width:100%;max-height:100%}'
+    style.textContent =
+      ':where(html,body){height:100%;margin:0}:where(body){display:grid;place-items:center}:where(body>svg){display:block;max-width:100%;max-height:100%}'
     doc.head.prepend(style)
   }
 
@@ -84,7 +128,10 @@ export function createPelicanFrame(markup: string, interactive = false) {
 
   const artwork = document.createElement('iframe')
   artwork.srcdoc = '<!doctype html>' + doc.documentElement.outerHTML
-  artwork.setAttribute('sandbox', interactive ? 'allow-scripts allow-pointer-lock' : 'allow-scripts')
+  artwork.setAttribute(
+    'sandbox',
+    interactive ? 'allow-scripts allow-pointer-lock' : 'allow-scripts',
+  )
   artwork.referrerPolicy = 'no-referrer'
   artwork.setAttribute('scrolling', 'no')
   if (!interactive) artwork.tabIndex = -1
@@ -103,7 +150,13 @@ function mountPelicanArtwork(token: string) {
   const artwork = template?.content.querySelector('iframe')
   if (!artwork) return
   window.addEventListener('message', (event: MessageEvent) => {
-    if (event.origin !== 'null' || event.source !== artwork.contentWindow || event.data?.type !== 'pelican-preview:size' || event.data.token !== token) return
+    if (
+      event.origin !== 'null' ||
+      event.source !== artwork.contentWindow ||
+      event.data?.type !== 'pelican-preview:size' ||
+      event.data.token !== token
+    )
+      return
     const { width, height } = event.data
     window.parent.postMessage({ type: 'pelican-preview:size', token, width, height }, '*')
   })
@@ -114,7 +167,13 @@ function mountPelicanArtwork(token: string) {
 }
 
 // 此函数序列化后在作品框架中运行。它通过参数接收视口与上限，并按同一像素基准测量全部显示模式。
-function measurePelicanDocument(target: Window & typeof globalThis, token: string, viewport: PelicanCanvas, dimensionLimit: number, updateLimit: number) {
+function measurePelicanDocument(
+  target: Window & typeof globalThis,
+  token: string,
+  viewport: PelicanCanvas,
+  dimensionLimit: number,
+  updateLimit: number,
+) {
   const doc = target.document
   const root = doc.documentElement
   const observed = new WeakSet<Element>()
@@ -139,7 +198,8 @@ function measurePelicanDocument(target: Window & typeof globalThis, token: strin
     const style = target.getComputedStyle(root)
     const zoom = style.getPropertyValue('zoom')
     const numericZoom = parseFloat(zoom)
-    if (Number.isFinite(numericZoom) && numericZoom > 0) authorZoom = zoom.endsWith('%') ? numericZoom / 100 : numericZoom
+    if (Number.isFinite(numericZoom) && numericZoom > 0)
+      authorZoom = zoom.endsWith('%') ? numericZoom / 100 : numericZoom
     const translation = style.translate?.match(/(?:\([^)]*\)|[^\s(])+/g)
     if (translation && style.translate !== 'none') {
       translateX = translation[0]
@@ -151,13 +211,19 @@ function measurePelicanDocument(target: Window & typeof globalThis, token: strin
     if (target.ResizeObserver) resizeObserver = new target.ResizeObserver(schedule)
     if (target.MutationObserver) {
       mutationObserver = new target.MutationObserver(schedule)
-      mutationObserver.observe(root, { subtree: true, childList: true, attributes: true, characterData: true })
+      mutationObserver.observe(root, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        characterData: true,
+      })
     }
     doc.addEventListener('load', schedule, true)
     target.addEventListener('resize', schedule)
     doc.fonts?.ready.then(schedule).catch(() => {})
     measure()
-    for (const delay of [100, 500, 1500, 5000]) sampleTimers.push(target.setTimeout(schedule, delay))
+    for (const delay of [100, 500, 1500, 5000])
+      sampleTimers.push(target.setTimeout(schedule, delay))
   }
 
   function setRootPixels(property: string, value: string, fallback: number) {
@@ -199,7 +265,7 @@ function measurePelicanDocument(target: Window & typeof globalThis, token: strin
       root.style.setProperty(
         'translate',
         `calc(${translateX} + ${originX / authorZoom}px) calc(${translateY} + ${originY / authorZoom}px)`,
-        'important'
+        'important',
       )
     }
 
@@ -243,15 +309,19 @@ function measurePelicanDocument(target: Window & typeof globalThis, token: strin
         (original, literal: string | undefined, quantity: string, units: string) => {
           if (literal) return original
           const unit = units.toLowerCase()
-          const pixels = unit === 'vmin'
-            ? Math.min(viewport.width, viewport.height)
-            : unit === 'vmax'
-              ? Math.max(viewport.width, viewport.height)
-              : unit.endsWith('w') ? viewport.width : viewport.height
-          return `${Number(quantity) * pixels / 100}px`
-        }
+          const pixels =
+            unit === 'vmin'
+              ? Math.min(viewport.width, viewport.height)
+              : unit === 'vmax'
+                ? Math.max(viewport.width, viewport.height)
+                : unit.endsWith('w')
+                  ? viewport.width
+                  : viewport.height
+          return `${(Number(quantity) * pixels) / 100}px`
+        },
       )
-      if (resolved !== value) style.setProperty(property, resolved, style.getPropertyPriority(property))
+      if (resolved !== value)
+        style.setProperty(property, resolved, style.getPropertyPriority(property))
     }
   }
 

@@ -1,6 +1,11 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import apiClient from '@/api/client'
-import { loadProtocolCatalog, protocolCatalog, protocolCatalogError, protocolCatalogLoading } from '../protocolCapabilities'
+import {
+  loadProtocolCatalog,
+  protocolCatalog,
+  protocolCatalogError,
+  protocolCatalogLoading,
+} from '../protocolCapabilities'
 import fixture from '@/__tests__/fixtures/protocol-catalog.json'
 
 beforeEach(() => {
@@ -14,7 +19,12 @@ afterEach(() => vi.restoreAllMocks())
 describe('协议目录加载', () => {
   it('并发调用共享请求，加载成功后复用缓存', async () => {
     let resolve!: (value: { data: typeof fixture }) => void
-    const request = vi.spyOn(apiClient, 'get').mockImplementation(() => new Promise(done => { resolve = done }))
+    const request = vi.spyOn(apiClient, 'get').mockImplementation(
+      () =>
+        new Promise((done) => {
+          resolve = done
+        }),
+    )
     const first = loadProtocolCatalog()
     const second = loadProtocolCatalog()
     expect(first).toBe(second)
@@ -29,7 +39,10 @@ describe('协议目录加载', () => {
   })
 
   it('失败不缓存空目录，重试清除错误并恢复数据', async () => {
-    const request = vi.spyOn(apiClient, 'get').mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: structuredClone(fixture) })
+    const request = vi
+      .spyOn(apiClient, 'get')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ data: structuredClone(fixture) })
     await expect(loadProtocolCatalog()).rejects.toThrow('offline')
     expect(protocolCatalog.value).toBeNull()
     expect(protocolCatalogError.value).toBe(true)

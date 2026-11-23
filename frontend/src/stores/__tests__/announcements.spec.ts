@@ -33,14 +33,16 @@ describe('useAnnouncementStore', () => {
 
   it('保留完整可见公告列表供不同界面独立排序', async () => {
     const store = useAnnouncementStore()
-    mockList.mockResolvedValue(Array.from({ length: 25 }, (_, index) => ({
-      id: index + 1,
-      title: `公告 ${index + 1}`,
-      content: `内容 ${index + 1}`,
-      notify_mode: 'silent',
-      created_at: '2026-08-01T12:00:00Z',
-      updated_at: '2026-08-01T12:00:00Z',
-    })))
+    mockList.mockResolvedValue(
+      Array.from({ length: 25 }, (_, index) => ({
+        id: index + 1,
+        title: `公告 ${index + 1}`,
+        content: `内容 ${index + 1}`,
+        notify_mode: 'silent',
+        created_at: '2026-08-01T12:00:00Z',
+        updated_at: '2026-08-01T12:00:00Z',
+      })),
+    )
 
     await store.fetchAnnouncements()
 

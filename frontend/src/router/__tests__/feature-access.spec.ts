@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 type NavigationGuard = (
   to: Record<string, any>,
   from: Record<string, any>,
-  next: ReturnType<typeof vi.fn>
+  next: ReturnType<typeof vi.fn>,
 ) => Promise<void>
 
 const routerHarness = vi.hoisted(() => ({
@@ -109,7 +109,7 @@ function runGuard(meta: Record<string, unknown>, path: string) {
       meta: { requiresAuth: true, ...meta },
     },
     {},
-    next
+    next,
   )
   return { navigation, next }
 }
@@ -129,14 +129,16 @@ describe('feature route guard', () => {
   })
 
   it('要求登录后查看鹈鹕测智，管理计划另需管理员身份', () => {
-    expect(routerHarness.routes.find(route => route.path === '/pelican-tests')?.meta)
-      .toMatchObject({ requiresAuth: true, requiresAdmin: false })
-    expect(routerHarness.routes.find(route => route.path === '/admin/pelican-tests')?.meta)
-      .toMatchObject({ requiresAuth: true, requiresAdmin: true })
+    expect(
+      routerHarness.routes.find((route) => route.path === '/pelican-tests')?.meta,
+    ).toMatchObject({ requiresAuth: true, requiresAdmin: false })
+    expect(
+      routerHarness.routes.find((route) => route.path === '/admin/pelican-tests')?.meta,
+    ).toMatchObject({ requiresAuth: true, requiresAdmin: true })
   })
 
   it('用户展示关闭时两个直链都返回工作台，管理端仍可配置展示', async () => {
-    const userRoute = routerHarness.routes.find(route => route.path === '/pelican-tests')
+    const userRoute = routerHarness.routes.find((route) => route.path === '/pelican-tests')
     expect(userRoute?.alias).toBe('/pelican-showcase')
     expect(userRoute?.meta?.requiresPelicanShowcase).toBe(true)
     readVisibility.mockResolvedValue({ enabled: false, api_enabled: true })
@@ -146,7 +148,7 @@ describe('feature route guard', () => {
       expect(blocked.next).toHaveBeenCalledWith('/dashboard')
     }
     authStore.isAdmin = true
-    const adminRoute = routerHarness.routes.find(route => route.path === '/admin/pelican-tests')
+    const adminRoute = routerHarness.routes.find((route) => route.path === '/admin/pelican-tests')
     const admin = runGuard(adminRoute!.meta!, '/admin/pelican-tests')
     await admin.navigation
     expect(admin.next).toHaveBeenCalledWith()
@@ -182,17 +184,20 @@ describe('feature route guard', () => {
     ['team', { requiresTeam: true }, '/team'],
     ['usage ranking', { requiresUsageRanking: true }, '/usage-ranking'],
     ['creative', { requiresCreative: true }, '/creative'],
-  ])('does not treat a failed %s settings load as explicitly disabled', async (_name, meta, path) => {
-    authStore.isAdmin = path.startsWith('/admin/')
-    appStore.fetchPublicSettings.mockResolvedValue(null)
+  ])(
+    'does not treat a failed %s settings load as explicitly disabled',
+    async (_name, meta, path) => {
+      authStore.isAdmin = path.startsWith('/admin/')
+      appStore.fetchPublicSettings.mockResolvedValue(null)
 
-    const { navigation, next } = runGuard(meta, path)
-    await navigation
+      const { navigation, next } = runGuard(meta, path)
+      await navigation
 
-    expect(appStore.publicSettingsLoaded).toBe(false)
-    expect(next).toHaveBeenCalledOnce()
-    expect(next).toHaveBeenCalledWith()
-  })
+      expect(appStore.publicSettingsLoaded).toBe(false)
+      expect(next).toHaveBeenCalledOnce()
+      expect(next).toHaveBeenCalledWith()
+    },
+  )
 
   it.each([
     ['payment', { requiresPayment: true }, { payment_enabled: false }, '/dashboard', false],
@@ -205,25 +210,40 @@ describe('feature route guard', () => {
     ],
     ['team', { requiresTeam: true }, { team_enabled: false }, '/dashboard', false],
     ['admin team', { requiresTeam: true }, { team_enabled: false }, '/admin/settings', true],
-    ['usage ranking', { requiresUsageRanking: true }, { usage_ranking_enabled: false }, '/dashboard', false],
+    [
+      'usage ranking',
+      { requiresUsageRanking: true },
+      { usage_ranking_enabled: false },
+      '/dashboard',
+      false,
+    ],
     ['creative', { requiresCreative: true }, { creative_enabled: false }, '/dashboard', false],
-    ['admin creative', { requiresCreative: true }, { creative_enabled: false }, '/admin/settings', true],
-  ])('redirects when loaded settings explicitly disable %s', async (_name, meta, settings, target, isAdmin) => {
-    authStore.isAdmin = isAdmin
-    appStore.cachedPublicSettings = settings
-    appStore.publicSettingsLoaded = true
+    [
+      'admin creative',
+      { requiresCreative: true },
+      { creative_enabled: false },
+      '/admin/settings',
+      true,
+    ],
+  ])(
+    'redirects when loaded settings explicitly disable %s',
+    async (_name, meta, settings, target, isAdmin) => {
+      authStore.isAdmin = isAdmin
+      appStore.cachedPublicSettings = settings
+      appStore.publicSettingsLoaded = true
 
-    const { navigation, next } = runGuard(meta, '/feature')
-    await navigation
+      const { navigation, next } = runGuard(meta, '/feature')
+      await navigation
 
-    expect(appStore.fetchPublicSettings).not.toHaveBeenCalled()
-    expect(next).toHaveBeenCalledOnce()
-    expect(next).toHaveBeenCalledWith(target)
-  })
+      expect(appStore.fetchPublicSettings).not.toHaveBeenCalled()
+      expect(next).toHaveBeenCalledOnce()
+      expect(next).toHaveBeenCalledWith(target)
+    },
+  )
 
   it('请求诊断只注册管理员路由，普通用户直接访问会被拦截', async () => {
-    expect(routerHarness.routes.find(route => route.path === '/requests')).toBeUndefined()
-    const route = routerHarness.routes.find(route => route.path === '/admin/requests')
+    expect(routerHarness.routes.find((route) => route.path === '/requests')).toBeUndefined()
+    const route = routerHarness.routes.find((route) => route.path === '/admin/requests')
     expect(route?.meta?.requiresAdmin).toBe(true)
     const blocked = runGuard(route?.meta ?? {}, '/admin/requests')
     await blocked.navigation

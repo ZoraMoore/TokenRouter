@@ -14,10 +14,14 @@ vi.mock('vue-i18n', () => ({
 }))
 
 const usage = {
-  host_cpu_cores: 8, host_cpu_usage_percent: 25,
-  host_memory_total_mb: 15360, host_memory_used_mb: 4096,
-  cpu_cores: 7.6, cpu_usage_percent: 10,
-  memory_total_mb: 11264, memory_used_mb: 2048,
+  host_cpu_cores: 8,
+  host_cpu_usage_percent: 25,
+  host_memory_total_mb: 15360,
+  host_memory_used_mb: 4096,
+  cpu_cores: 7.6,
+  cpu_usage_percent: 10,
+  memory_total_mb: 11264,
+  memory_used_mb: 2048,
   disks: { total_mb: 250880, used_mb: 51200, available_mb: 199680, disks: [] },
 }
 
@@ -25,9 +29,15 @@ function render(online = true) {
   return mount(OpsClusterResources, {
     props: {
       cluster: {
-        total_nodes: 3, online_nodes: online ? 3 : 2, complete: online, summary: usage,
+        total_nodes: 3,
+        online_nodes: online ? 3 : 2,
+        complete: online,
+        summary: usage,
         nodes: ['15.204.66.161', '135.148.26.72', '51.81.92.195'].map((name, i) => ({
-          ...usage, node_id: `node-${i}`, name, online: online || i !== 2,
+          ...usage,
+          node_id: `node-${i}`,
+          name,
+          online: online || i !== 2,
           sampled_at: '2026-11-18T00:00:00Z',
         })),
       },

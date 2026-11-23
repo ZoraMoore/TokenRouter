@@ -4,7 +4,7 @@ import { numericRequestTypeKind, requestTypeLabelKey } from '@/utils/errorBadges
 import {
   isUsageRequestType,
   requestTypeToLegacyStream,
-  resolveUsageRequestType
+  resolveUsageRequestType,
 } from '@/utils/usageRequestType'
 
 describe('usage request type utils', () => {

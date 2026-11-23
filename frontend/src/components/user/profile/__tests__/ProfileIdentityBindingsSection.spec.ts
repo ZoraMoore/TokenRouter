@@ -49,7 +49,8 @@ vi.mock('vue-i18n', async (importOriginal) => {
         if (key === 'profile.authBindings.providers.linuxdo') return 'LinuxDo'
         if (key === 'profile.authBindings.providers.wechat') return 'WeChat'
         if (key === 'profile.authBindings.providers.oidc') return params?.providerName || 'OIDC'
-        if (key === 'profile.authBindings.bindAction') return `Bind ${params?.providerName || ''}`.trim()
+        if (key === 'profile.authBindings.bindAction')
+          return `Bind ${params?.providerName || ''}`.trim()
         if (key === 'profile.authBindings.emailPlaceholder') return 'Email address'
         if (key === 'profile.authBindings.codePlaceholder') return 'Verification code'
         if (key === 'profile.authBindings.passwordPlaceholder') return 'Set password'
@@ -61,7 +62,8 @@ vi.mock('vue-i18n', async (importOriginal) => {
         if (key === 'profile.authBindings.hideEmailFormAction') return 'Hide email form'
         if (key === 'profile.authBindings.confirmEmailBindAction') return 'Bind email'
         if (key === 'profile.authBindings.confirmEmailReplaceAction') return 'Replace primary email'
-        if (key === 'profile.authBindings.codeSentTo') return `Code sent to ${params?.email || ''}`.trim()
+        if (key === 'profile.authBindings.codeSentTo')
+          return `Code sent to ${params?.email || ''}`.trim()
         if (key === 'profile.authBindings.bindSuccess') return 'Bind success'
         if (key === 'profile.authBindings.replaceSuccess') return 'Primary email updated'
         if (key === 'profile.authBindings.notes.canUnbind')
@@ -145,9 +147,7 @@ describe('ProfileIdentityBindingsSection', () => {
     expect(wrapper.get('[data-testid="profile-binding-email-status"]').text()).toBe('Bound')
     expect(wrapper.get('[data-testid="profile-binding-linuxdo-status"]').text()).toBe('Bound')
     expect(wrapper.get('[data-testid="profile-binding-oidc-status"]').text()).toBe('Not bound')
-    expect(wrapper.get('[data-testid="profile-binding-oidc-action"]').text()).toBe(
-      'Bind ExampleID'
-    )
+    expect(wrapper.get('[data-testid="profile-binding-oidc-action"]').text()).toBe('Bind ExampleID')
     expect(wrapper.get('[data-testid="profile-binding-wechat-action"]').text()).toBe('Bind WeChat')
   })
 
@@ -292,7 +292,7 @@ describe('ProfileIdentityBindingsSection', () => {
         auth_bindings: {
           email: { bound: true },
         },
-      })
+      }),
     )
 
     const appStore = useAppStore()
@@ -325,7 +325,9 @@ describe('ProfileIdentityBindingsSection', () => {
     expect(showSuccessSpy).toHaveBeenCalledWith('Code sent to bound@example.com')
 
     await wrapper.get('[data-testid="profile-binding-email-code-input"]').setValue('123456')
-    await wrapper.get('[data-testid="profile-binding-email-password-input"]').setValue('new-password')
+    await wrapper
+      .get('[data-testid="profile-binding-email-password-input"]')
+      .setValue('new-password')
     await wrapper.get('[data-testid="profile-binding-email-submit"]').trigger('click')
 
     expect(userApiMocks.bindEmailIdentity).toHaveBeenCalledWith({
@@ -444,7 +446,7 @@ describe('ProfileIdentityBindingsSection', () => {
         auth_bindings: {
           email: { bound: true },
         },
-      })
+      }),
     )
 
     const appStore = useAppStore()
@@ -474,11 +476,13 @@ describe('ProfileIdentityBindingsSection', () => {
     expect(wrapper.get('[data-testid="profile-binding-email-status"]').text()).toBe('Bound')
     expect(wrapper.get('[data-testid="profile-binding-email-input"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="profile-binding-email-submit"]').text()).toBe(
-      'Replace primary email'
+      'Replace primary email',
     )
     expect(
-      (wrapper.get('[data-testid="profile-binding-email-password-input"]').element as HTMLInputElement)
-        .placeholder
+      (
+        wrapper.get('[data-testid="profile-binding-email-password-input"]')
+          .element as HTMLInputElement
+      ).placeholder,
     ).toBe('Current password')
 
     await wrapper.get('[data-testid="profile-binding-email-input"]').setValue('new@example.com')
@@ -486,9 +490,9 @@ describe('ProfileIdentityBindingsSection', () => {
     expect(userApiMocks.sendEmailBindingCode).toHaveBeenCalledWith('new@example.com')
 
     await wrapper.get('[data-testid="profile-binding-email-code-input"]').setValue('123456')
-    await wrapper.get('[data-testid="profile-binding-email-password-input"]').setValue(
-      'current-password'
-    )
+    await wrapper
+      .get('[data-testid="profile-binding-email-password-input"]')
+      .setValue('current-password')
     await wrapper.get('[data-testid="profile-binding-email-submit"]').trigger('click')
 
     expect(userApiMocks.bindEmailIdentity).toHaveBeenCalledWith({
@@ -561,7 +565,7 @@ describe('ProfileIdentityBindingsSection', () => {
           email: { bound: true },
           linuxdo: { bound: false, can_unbind: false },
         },
-      })
+      }),
     )
 
     const wrapper = mount(ProfileIdentityBindingsSection, {

@@ -1,8 +1,12 @@
 <template>
   <!-- 跨页校验定位价格字段时，先展开条目以便聚焦并显示错误。 -->
-  <div class="rounded-surface border border-gray-200 bg-gray-50 p-3 dark:border-dark-600 dark:bg-dark-800" @form-field-reveal="collapsed = false">
+  <div
+    class="rounded-surface border border-gray-200 bg-gray-50 p-3 dark:border-dark-600 dark:bg-dark-800"
+    @form-field-reveal="collapsed = false"
+  >
     <!-- Collapsed summary header (clickable) -->
-    <div data-icon-trigger
+    <div
+      data-icon-trigger
       class="flex cursor-pointer select-none items-center gap-2"
       @click="collapsed = !collapsed"
     >
@@ -27,16 +31,10 @@
           >
             {{ m }}
           </span>
-          <span
-            v-if="entry.models.length > 3"
-            class="whitespace-nowrap text-xs text-gray-400"
-          >
+          <span v-if="entry.models.length > 3" class="whitespace-nowrap text-xs text-gray-400">
             +{{ entry.models.length - 3 }}
           </span>
-          <span
-            v-if="entry.models.length === 0"
-            class="text-xs italic text-gray-400"
-          >
+          <span v-if="entry.models.length === 0" class="text-xs italic text-gray-400">
             {{ t('admin.pricing.form.noModels', '未添加模型') }}
           </span>
         </div>
@@ -48,31 +46,59 @@
           {{ billingModeLabel }}
         </span>
         <span
-          v-if="entry.price_multiplier !== null && entry.price_multiplier !== undefined && entry.price_multiplier !== ''"
+          v-if="
+            entry.price_multiplier !== null &&
+            entry.price_multiplier !== undefined &&
+            entry.price_multiplier !== ''
+          "
           class="flex-shrink-0 rounded-compact bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-dark-600 dark:text-gray-300"
         >
           {{ entry.price_multiplier }}x
         </span>
         <span
-          v-if="props.showFastModeMultiplier && entry.billing_mode === 'token' && entry.fast_mode_multiplier !== null && entry.fast_mode_multiplier !== undefined && entry.fast_mode_multiplier !== ''"
+          v-if="
+            props.showFastModeMultiplier &&
+            entry.billing_mode === 'token' &&
+            entry.fast_mode_multiplier !== null &&
+            entry.fast_mode_multiplier !== undefined &&
+            entry.fast_mode_multiplier !== ''
+          "
           class="flex-shrink-0 rounded-compact bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
         >
           Fast {{ entry.fast_mode_multiplier }}x
         </span>
         <span
-          v-if="props.enableTierMultipliers && entry.billing_mode === 'token' && effectiveFastMultiplier !== null && effectiveFastMultiplier !== undefined && effectiveFastMultiplier !== ''"
+          v-if="
+            props.enableTierMultipliers &&
+            entry.billing_mode === 'token' &&
+            effectiveFastMultiplier !== null &&
+            effectiveFastMultiplier !== undefined &&
+            effectiveFastMultiplier !== ''
+          "
           class="flex-shrink-0 rounded-compact bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
         >
           Fast {{ effectiveFastMultiplier }}x
         </span>
         <span
-          v-if="props.enableTierMultipliers && entry.billing_mode === 'token' && entry.flex_multiplier !== null && entry.flex_multiplier !== undefined && entry.flex_multiplier !== ''"
+          v-if="
+            props.enableTierMultipliers &&
+            entry.billing_mode === 'token' &&
+            entry.flex_multiplier !== null &&
+            entry.flex_multiplier !== undefined &&
+            entry.flex_multiplier !== ''
+          "
           class="flex-shrink-0 rounded-compact bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
         >
           Flex {{ entry.flex_multiplier }}x
         </span>
         <span
-          v-if="props.enableTierMultipliers && entry.billing_mode === 'token' && entry.max_reasoning_effort_multiplier !== null && entry.max_reasoning_effort_multiplier !== undefined && entry.max_reasoning_effort_multiplier !== ''"
+          v-if="
+            props.enableTierMultipliers &&
+            entry.billing_mode === 'token' &&
+            entry.max_reasoning_effort_multiplier !== null &&
+            entry.max_reasoning_effort_multiplier !== undefined &&
+            entry.max_reasoning_effort_multiplier !== ''
+          "
           class="flex-shrink-0 rounded-compact bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
         >
           Max {{ entry.max_reasoning_effort_multiplier }}x
@@ -101,9 +127,11 @@
         <!-- Header: Models + Billing Mode -->
         <div
           class="mt-3 grid grid-cols-1 items-start gap-2"
-          :class="props.showFastModeMultiplier && entry.billing_mode === 'token'
-            ? 'sm:grid-cols-[minmax(0,1fr)_10rem_8rem_8rem]'
-            : 'sm:grid-cols-[minmax(0,1fr)_10rem_8rem]'"
+          :class="
+            props.showFastModeMultiplier && entry.billing_mode === 'token'
+              ? 'sm:grid-cols-[minmax(0,1fr)_10rem_8rem_8rem]'
+              : 'sm:grid-cols-[minmax(0,1fr)_10rem_8rem]'
+          "
         >
           <div>
             <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -113,7 +141,9 @@
               :models="entry.models"
               :platform="props.platform"
               @update:models="onModelsUpdate($event)"
-              :placeholder="t('admin.pricing.form.modelsPlaceholder', '输入模型名后按回车添加，支持通配符 *')"
+              :placeholder="
+                t('admin.pricing.form.modelsPlaceholder', '输入模型名后按回车添加，支持通配符 *')
+              "
               class="mt-1"
             />
           </div>
@@ -168,43 +198,111 @@
           </label>
           <div class="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.pricing.form.inputPrice', '输入') }}</label>
-              <input :value="entry.input_price" @input="emitField('input_price', ($event.target as HTMLInputElement).value)"
-                type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')" />
+              <label class="text-xs text-gray-400">{{
+                t('admin.pricing.form.inputPrice', '输入')
+              }}</label>
+              <input
+                :value="entry.input_price"
+                @input="emitField('input_price', ($event.target as HTMLInputElement).value)"
+                type="number"
+                step="any"
+                min="0"
+                class="input mt-0.5 text-sm"
+                :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')"
+              />
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.pricing.form.outputPrice', '输出') }}</label>
-              <input :value="entry.output_price" @input="emitField('output_price', ($event.target as HTMLInputElement).value)"
-                type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')" />
+              <label class="text-xs text-gray-400">{{
+                t('admin.pricing.form.outputPrice', '输出')
+              }}</label>
+              <input
+                :value="entry.output_price"
+                @input="emitField('output_price', ($event.target as HTMLInputElement).value)"
+                type="number"
+                step="any"
+                min="0"
+                class="input mt-0.5 text-sm"
+                :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')"
+              />
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.pricing.form.cacheWrite5mPrice', '缓存写入（5m）') }}</label>
-              <input :value="entry.cache_write_price" @input="emitField('cache_write_price', ($event.target as HTMLInputElement).value)"
-                type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')" />
+              <label class="text-xs text-gray-400">{{
+                t('admin.pricing.form.cacheWrite5mPrice', '缓存写入（5m）')
+              }}</label>
+              <input
+                :value="entry.cache_write_price"
+                @input="emitField('cache_write_price', ($event.target as HTMLInputElement).value)"
+                type="number"
+                step="any"
+                min="0"
+                class="input mt-0.5 text-sm"
+                :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')"
+              />
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.pricing.form.cacheWrite1hPrice', '缓存写入（1h）') }}</label>
-              <input :value="entry.cache_write_1h_price" @input="emitField('cache_write_1h_price', ($event.target as HTMLInputElement).value)"
-                type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')" />
+              <label class="text-xs text-gray-400">{{
+                t('admin.pricing.form.cacheWrite1hPrice', '缓存写入（1h）')
+              }}</label>
+              <input
+                :value="entry.cache_write_1h_price"
+                @input="
+                  emitField('cache_write_1h_price', ($event.target as HTMLInputElement).value)
+                "
+                type="number"
+                step="any"
+                min="0"
+                class="input mt-0.5 text-sm"
+                :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')"
+              />
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.pricing.form.cacheReadPrice', '缓存读取') }}</label>
-              <input :value="entry.cache_read_price" @input="emitField('cache_read_price', ($event.target as HTMLInputElement).value)"
-                type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')" />
+              <label class="text-xs text-gray-400">{{
+                t('admin.pricing.form.cacheReadPrice', '缓存读取')
+              }}</label>
+              <input
+                :value="entry.cache_read_price"
+                @input="emitField('cache_read_price', ($event.target as HTMLInputElement).value)"
+                type="number"
+                step="any"
+                min="0"
+                class="input mt-0.5 text-sm"
+                :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')"
+              />
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.pricing.form.imageInputPrice', '图片输入') }}</label>
-              <input :value="entry.image_input_price" @input="emitField('image_input_price', ($event.target as HTMLInputElement).value)"
-                type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')" />
+              <label class="text-xs text-gray-400">{{
+                t('admin.pricing.form.imageInputPrice', '图片输入')
+              }}</label>
+              <input
+                :value="entry.image_input_price"
+                @input="emitField('image_input_price', ($event.target as HTMLInputElement).value)"
+                type="number"
+                step="any"
+                min="0"
+                class="input mt-0.5 text-sm"
+                :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')"
+              />
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.pricing.form.imageTokenPrice', '图片输出') }}</label>
-              <input :value="entry.image_output_price" @input="emitField('image_output_price', ($event.target as HTMLInputElement).value)"
-                type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')" />
+              <label class="text-xs text-gray-400">{{
+                t('admin.pricing.form.imageTokenPrice', '图片输出')
+              }}</label>
+              <input
+                :value="entry.image_output_price"
+                @input="emitField('image_output_price', ($event.target as HTMLInputElement).value)"
+                type="number"
+                step="any"
+                min="0"
+                class="input mt-0.5 text-sm"
+                :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')"
+              />
             </div>
           </div>
 
-          <div v-if="props.enableTierMultipliers" class="mt-3 grid max-w-2xl grid-cols-1 gap-2 sm:grid-cols-3">
+          <div
+            v-if="props.enableTierMultipliers"
+            class="mt-3 grid max-w-2xl grid-cols-1 gap-2 sm:grid-cols-3"
+          >
             <div>
               <label class="text-xs text-gray-400">
                 {{ t('admin.pricing.form.fastMultiplier', 'Fast / Priority 倍率') }}
@@ -241,7 +339,12 @@
               </label>
               <input
                 :value="entry.max_reasoning_effort_multiplier"
-                @input="emitField('max_reasoning_effort_multiplier', ($event.target as HTMLInputElement).value)"
+                @input="
+                  emitField(
+                    'max_reasoning_effort_multiplier',
+                    ($event.target as HTMLInputElement).value,
+                  )
+                "
                 type="number"
                 step="any"
                 min="0.000001"
@@ -288,8 +391,15 @@
             <span class="ml-1 font-normal text-gray-400">$</span>
           </label>
           <div class="mt-1 w-48">
-            <input :value="entry.per_request_price" @input="emitField('per_request_price', ($event.target as HTMLInputElement).value)"
-              type="number" step="any" min="0" class="input text-sm" :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')" />
+            <input
+              :value="entry.per_request_price"
+              @input="emitField('per_request_price', ($event.target as HTMLInputElement).value)"
+              type="number"
+              step="any"
+              min="0"
+              class="input text-sm"
+              :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')"
+            />
           </div>
 
           <!-- Tiers -->
@@ -317,14 +427,25 @@
         <div v-else-if="entry.billing_mode === 'image' || entry.billing_mode === 'video'">
           <!-- Default image price (per-request, same as per_request mode) -->
           <label class="mt-3 block text-xs font-medium text-gray-500 dark:text-gray-400">
-            {{ entry.billing_mode === 'video'
-              ? t('admin.pricing.form.defaultVideoPrice', '默认视频价格（未命中层级时使用）')
-              : t('admin.pricing.form.defaultImagePrice', '默认图片价格（未命中层级时使用）') }}
-            <span class="ml-1 font-normal text-gray-400">{{ entry.billing_mode === 'video' ? '$/s' : '$/image' }}</span>
+            {{
+              entry.billing_mode === 'video'
+                ? t('admin.pricing.form.defaultVideoPrice', '默认视频价格（未命中层级时使用）')
+                : t('admin.pricing.form.defaultImagePrice', '默认图片价格（未命中层级时使用）')
+            }}
+            <span class="ml-1 font-normal text-gray-400">{{
+              entry.billing_mode === 'video' ? '$/s' : '$/image'
+            }}</span>
           </label>
           <div class="mt-1 w-48">
-            <input :value="entry.per_request_price" @input="emitField('per_request_price', ($event.target as HTMLInputElement).value)"
-              type="number" step="any" min="0" class="input text-sm" :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')" />
+            <input
+              :value="entry.per_request_price"
+              @input="emitField('per_request_price', ($event.target as HTMLInputElement).value)"
+              type="number"
+              step="any"
+              min="0"
+              class="input text-sm"
+              :placeholder="t('admin.pricing.form.pricePlaceholder', '默认')"
+            />
           </div>
 
           <!-- Image tiers -->
@@ -333,7 +454,11 @@
             :items="entry.intervals || []"
             @remove="removeInterval"
             test-id="pricing-media-intervals"
-            :title="entry.billing_mode === 'video' ? t('admin.pricing.form.videoTiers') : t('admin.pricing.form.imageTiers')"
+            :title="
+              entry.billing_mode === 'video'
+                ? t('admin.pricing.form.videoTiers')
+                : t('admin.pricing.form.imageTiers')
+            "
             :add-label="t('admin.pricing.form.addTier')"
             @add="addMediaTier"
           >
@@ -368,21 +493,24 @@ import pricingAPI from '@/api/admin/pricing'
 
 const { t } = useI18n()
 
-const props = withDefaults(defineProps<{
-  removable?: boolean
-  entry: PricingFormEntry
-  platform?: string
-  showFastModeMultiplier?: boolean
-  hideTokenIntervals?: boolean
-  enableTimePricing?: boolean
-  enableTierMultipliers?: boolean
-}>(), {
-  removable: true,
-  showFastModeMultiplier: false,
-  hideTokenIntervals: false,
-  enableTimePricing: false,
-  enableTierMultipliers: false,
-})
+const props = withDefaults(
+  defineProps<{
+    removable?: boolean
+    entry: PricingFormEntry
+    platform?: string
+    showFastModeMultiplier?: boolean
+    hideTokenIntervals?: boolean
+    enableTimePricing?: boolean
+    enableTierMultipliers?: boolean
+  }>(),
+  {
+    removable: true,
+    showFastModeMultiplier: false,
+    hideTokenIntervals: false,
+    enableTimePricing: false,
+    enableTierMultipliers: false,
+  },
+)
 
 const emit = defineEmits<{
   update: [entry: PricingFormEntry]
@@ -396,26 +524,34 @@ const billingModeOptions = computed(() => [
   { value: 'token', label: 'Token' },
   { value: 'per_request', label: t('admin.pricing.billingMode.perRequest', '按次') },
   { value: 'image', label: t('admin.pricing.billingMode.image', '图片（按次）') },
-  { value: 'video', label: t('admin.pricing.billingMode.video', '视频') }
+  { value: 'video', label: t('admin.pricing.billingMode.video', '视频') },
 ])
 
 const billingModeLabel = computed(() => {
-  const opt = billingModeOptions.value.find(o => o.value === props.entry.billing_mode)
+  const opt = billingModeOptions.value.find((o) => o.value === props.entry.billing_mode)
   return opt ? opt.label : props.entry.billing_mode
 })
 
 const maxReasoningEffortMultiplierPlaceholder = computed(() =>
-  props.entry.models.some(model => /fable(?:-5-1|-5\.1|5\.1|51)(?!\d)/i.test(model))
+  props.entry.models.some((model) => /fable(?:-5-1|-5\.1|5\.1|51)(?!\d)/i.test(model))
     ? t('admin.pricing.form.fable51DefaultMaxReasoningMultiplier', '默认 3')
     : t('admin.pricing.form.multiplierPlaceholder', '沿用默认'),
 )
 
 // 旧 Fast 倍率允许零值，未编辑时保留旧字段；用户修改后统一写新版正数倍率。
-const effectiveFastMultiplier = computed(() => props.entry.fast_multiplier ?? props.entry.fast_mode_multiplier)
-const preservingLegacyFreeFast = computed(() => props.entry.fast_multiplier == null && props.entry.fast_mode_multiplier === 0)
+const effectiveFastMultiplier = computed(
+  () => props.entry.fast_multiplier ?? props.entry.fast_mode_multiplier,
+)
+const preservingLegacyFreeFast = computed(
+  () => props.entry.fast_multiplier == null && props.entry.fast_mode_multiplier === 0,
+)
 
 function emitField(field: keyof PricingFormEntry, value: string) {
-  emit('update', { ...props.entry, ...(field === 'fast_multiplier' ? { fast_mode_multiplier: null } : {}), [field]: value === '' ? null : value })
+  emit('update', {
+    ...props.entry,
+    ...(field === 'fast_multiplier' ? { fast_mode_multiplier: null } : {}),
+    [field]: value === '' ? null : value,
+  })
 }
 
 // 服务层级倍率适用于 token 计费，切换模式时清除隐藏字段。
@@ -426,39 +562,56 @@ function onBillingModeUpdate(billingMode: BillingMode) {
     fast_mode_multiplier: billingMode === 'token' ? props.entry.fast_mode_multiplier : null,
     fast_multiplier: billingMode === 'token' ? props.entry.fast_multiplier : null,
     flex_multiplier: billingMode === 'token' ? props.entry.flex_multiplier : null,
-    max_reasoning_effort_multiplier: billingMode === 'token' ? props.entry.max_reasoning_effort_multiplier : null,
+    max_reasoning_effort_multiplier:
+      billingMode === 'token' ? props.entry.max_reasoning_effort_multiplier : null,
     intervals: [],
-    time_pricing: billingMode === 'token'
-      ? props.entry.time_pricing
-      : { ...props.entry.time_pricing, periods: [] },
+    time_pricing:
+      billingMode === 'token'
+        ? props.entry.time_pricing
+        : { ...props.entry.time_pricing, periods: [] },
   })
 }
 
 function addInterval() {
   const intervals = [...(props.entry.intervals || [])]
   intervals.push({
-    min_tokens: 0, max_tokens: null, tier_label: '',
-    input_price: null, output_price: null, cache_write_price: null, cache_write_1h_price: null,
-    cache_read_price: null, per_request_price: null,
-    input_multiplier: null, output_multiplier: null,
-    cache_write_multiplier: null, cache_read_multiplier: null,
-    sort_order: intervals.length
+    min_tokens: 0,
+    max_tokens: null,
+    tier_label: '',
+    input_price: null,
+    output_price: null,
+    cache_write_price: null,
+    cache_write_1h_price: null,
+    cache_read_price: null,
+    per_request_price: null,
+    input_multiplier: null,
+    output_multiplier: null,
+    cache_write_multiplier: null,
+    cache_read_multiplier: null,
+    sort_order: intervals.length,
   })
   emit('update', { ...props.entry, intervals })
 }
 
 function addMediaTier() {
   const intervals = [...(props.entry.intervals || [])]
-  const labels = props.entry.billing_mode === 'video'
-    ? ['480p', '720p', '1080p']
-    : ['1K', '2K', '4K', 'HD']
+  const labels =
+    props.entry.billing_mode === 'video' ? ['480p', '720p', '1080p'] : ['1K', '2K', '4K', 'HD']
   intervals.push({
-    min_tokens: 0, max_tokens: null, tier_label: labels[intervals.length] || '',
-    input_price: null, output_price: null, cache_write_price: null, cache_write_1h_price: null,
-    cache_read_price: null, per_request_price: null,
-    input_multiplier: null, output_multiplier: null,
-    cache_write_multiplier: null, cache_read_multiplier: null,
-    sort_order: intervals.length
+    min_tokens: 0,
+    max_tokens: null,
+    tier_label: labels[intervals.length] || '',
+    input_price: null,
+    output_price: null,
+    cache_write_price: null,
+    cache_write_1h_price: null,
+    cache_read_price: null,
+    per_request_price: null,
+    input_multiplier: null,
+    output_multiplier: null,
+    cache_write_multiplier: null,
+    cache_read_multiplier: null,
+    sort_order: intervals.length,
   })
   emit('update', { ...props.entry, intervals })
 }
@@ -481,13 +634,17 @@ async function onModelsUpdate(newModels: string[]) {
   emit('update', { ...props.entry, models: newModels })
 
   // 只在新增模型且当前无价格时自动填充
-  const addedModels = newModels.filter(m => !oldModels.includes(m))
+  const addedModels = newModels.filter((m) => !oldModels.includes(m))
   if (addedModels.length === 0) return
 
   // 检查是否所有价格字段都为空
   const e = props.entry
-  const hasPrice = e.input_price != null || e.output_price != null ||
-                   e.cache_write_price != null || e.cache_write_1h_price != null || e.cache_read_price != null
+  const hasPrice =
+    e.input_price != null ||
+    e.output_price != null ||
+    e.cache_write_price != null ||
+    e.cache_write_1h_price != null ||
+    e.cache_read_price != null
   if (hasPrice) return
 
   // 查询第一个新增模型的默认价格

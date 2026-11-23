@@ -4,34 +4,35 @@ import PurchaseDistributionChart from '../PurchaseDistributionChart.vue'
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => ({
-      'payment.admin.purchaseDistribution': '购买情况',
-      'payment.admin.amountShare': '金额占比',
-      'payment.admin.countShare': '订单数占比',
-      'payment.admin.purchaseItem': '购买项',
-      'payment.admin.revenue': '收入',
-      'payment.admin.orderCount': '订单数',
-      'payment.admin.payAsYouGo': '按量支付',
-      'payment.admin.noData': '暂无数据'
-    }[key] || key)
-  })
+    t: (key: string) =>
+      ({
+        'payment.admin.purchaseDistribution': '购买情况',
+        'payment.admin.amountShare': '金额占比',
+        'payment.admin.countShare': '订单数占比',
+        'payment.admin.purchaseItem': '购买项',
+        'payment.admin.revenue': '收入',
+        'payment.admin.orderCount': '订单数',
+        'payment.admin.payAsYouGo': '按量支付',
+        'payment.admin.noData': '暂无数据',
+      })[key] || key,
+  }),
 }))
 
 vi.mock('vue-chartjs', () => ({
   Doughnut: {
     name: 'Doughnut',
     props: ['data', 'options'],
-    template: '<div class="doughnut-chart"></div>'
-  }
+    template: '<div class="doughnut-chart"></div>',
+  },
 }))
 
 vi.mock('chart.js', () => ({
   Chart: {
-    register: vi.fn()
+    register: vi.fn(),
   },
   ArcElement: {},
   Tooltip: {},
-  Legend: {}
+  Legend: {},
 }))
 
 describe('PurchaseDistributionChart', () => {
@@ -40,9 +41,9 @@ describe('PurchaseDistributionChart', () => {
       props: {
         items: [
           { type: 'balance', label: 'balance', amount: 50, count: 2 },
-          { type: 'subscription', label: '专业版', plan_id: 7, amount: 30, count: 1 }
-        ]
-      }
+          { type: 'subscription', label: '专业版', plan_id: 7, amount: 30, count: 1 },
+        ],
+      },
     })
 
     expect(wrapper.text()).toContain('购买情况')
@@ -56,8 +57,8 @@ describe('PurchaseDistributionChart', () => {
   it('renders empty state when there is no purchase data', () => {
     const wrapper = mount(PurchaseDistributionChart, {
       props: {
-        items: []
-      }
+        items: [],
+      },
     })
 
     expect(wrapper.text()).toContain('暂无数据')

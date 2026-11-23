@@ -96,11 +96,7 @@
               :disabled="isSubmitting || !invitationCode.trim()"
               @click="handleSubmitInvitation"
             >
-              {{
-                isSubmitting
-                  ? t('auth.oidc.completing')
-                : t('auth.oidc.completeRegistration')
-              }}
+              {{ isSubmitting ? t('auth.oidc.completing') : t('auth.oidc.completeRegistration') }}
             </button>
 
             <div
@@ -137,7 +133,9 @@
                   :disabled="isSubmitting"
                   @click="handleExistingAccountBinding"
                 >
-                  {{ hasCurrentAuthToken ? t('auth.oauthFlow.bindCurrentAccount') : t('auth.signIn') }}
+                  {{
+                    hasCurrentAuthToken ? t('auth.oauthFlow.bindCurrentAccount') : t('auth.signIn')
+                  }}
                 </button>
               </div>
             </div>
@@ -184,7 +182,11 @@
             <p class="text-sm text-gray-700 dark:text-gray-300">
               {{ t('auth.oauthFlow.reviewProfileBeforeContinue', { providerName }) }}
             </p>
-            <button class="btn btn-primary w-full" :disabled="isSubmitting" @click="handleContinueLogin">
+            <button
+              class="btn btn-primary w-full"
+              :disabled="isSubmitting"
+              @click="handleContinueLogin"
+            >
               {{ isSubmitting ? t('common.processing') : t('auth.continue') }}
             </button>
           </template>
@@ -236,7 +238,9 @@
                   :disabled="isSubmitting"
                   @click="handleBindCurrentAccount"
                 >
-                  {{ isSubmitting ? t('common.processing') : t('auth.oauthFlow.bindCurrentAccount') }}
+                  {{
+                    isSubmitting ? t('common.processing') : t('auth.oauthFlow.bindCurrentAccount')
+                  }}
                 </button>
               </div>
             </div>
@@ -283,7 +287,7 @@
               {{
                 t('auth.oauthFlow.totpHint', {
                   providerName,
-                  account: totpUserEmailMasked || t('auth.oauthFlow.yourAccount')
+                  account: totpUserEmailMasked || t('auth.oauthFlow.yourAccount'),
                 })
               }}
             </p>
@@ -323,7 +327,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
 import PendingOAuthCreateAccountForm, {
-  type PendingOAuthCreateAccountPayload
+  type PendingOAuthCreateAccountPayload,
 } from '@/components/auth/PendingOAuthCreateAccountForm.vue'
 import { apiClient, buildApiUrl } from '@/api/client'
 import { useAuthStore, useAppStore } from '@/stores'
@@ -340,12 +344,12 @@ import {
   resolveWeChatOAuthStartStrict,
   type OAuthAdoptionDecision,
   type OAuthTokenResponse,
-  type PendingOAuthExchangeResponse
+  type PendingOAuthExchangeResponse,
 } from '@/api/auth'
 import {
   clearAllAffiliateCodes,
   loadOAuthAffiliateCode,
-  oauthAffiliatePayload
+  oauthAffiliatePayload,
 } from '@/utils/oauthAffiliate'
 
 const route = useRoute()
@@ -385,31 +389,32 @@ const bindSuccessMessage = computed(() => t('profile.authBindings.bindSuccess'))
 
 const providerName = computed(() => t('auth.wechatProviderName'))
 const showBackToChooser = computed(
-  () => pendingAccountAction.value === 'create_account' || pendingAccountAction.value === 'bind_login'
+  () =>
+    pendingAccountAction.value === 'create_account' || pendingAccountAction.value === 'bind_login',
 )
 const needsCreateAccount = computed(() => pendingAccountAction.value === 'create_account')
 const needsBindLogin = computed(() => pendingAccountAction.value === 'bind_login')
 const hasCurrentAuthToken = computed(() => Boolean(getAuthToken()))
 
-watch(invitationError, value => {
+watch(invitationError, (value) => {
   if (value) {
     appStore.showError(value)
   }
 })
 
-watch(accountActionError, value => {
+watch(accountActionError, (value) => {
   if (value) {
     appStore.showError(value)
   }
 })
 
-watch(totpError, value => {
+watch(totpError, (value) => {
   if (value) {
     appStore.showError(value)
   }
 })
 
-watch(errorMessage, value => {
+watch(errorMessage, (value) => {
   if (value) {
     appStore.showError(value)
   }
@@ -434,7 +439,7 @@ function persistPendingAuthSession(redirect?: string) {
     token: '',
     token_field: 'pending_oauth_token',
     provider: 'wechat',
-    redirect: sanitizeRedirectPath(redirect || redirectTo.value)
+    redirect: sanitizeRedirectPath(redirect || redirectTo.value),
   })
 }
 
@@ -455,7 +460,7 @@ function readLegacyFragmentLogin(params: URLSearchParams): OAuthTokenResponse | 
   }
 
   const completion: OAuthTokenResponse = {
-    access_token: accessToken
+    access_token: accessToken,
   }
   const refreshToken = params.get('refresh_token')?.trim() || ''
   if (refreshToken) {
@@ -547,11 +552,13 @@ function resolveRequestedWeChatOAuthMode(): 'open' | 'mp' | null {
 
 function resolveRedirectTarget(): string {
   return sanitizeRedirectPath(
-    (route.query.redirect as string | undefined) || redirectTo.value || '/dashboard'
+    (route.query.redirect as string | undefined) || redirectTo.value || '/dashboard',
   )
 }
 
-function resolveWeChatStartURL(intent: 'bind_current_user' | 'adopt_existing_user_by_email'): string | null {
+function resolveWeChatStartURL(
+  intent: 'bind_current_user' | 'adopt_existing_user_by_email',
+): string | null {
   const mode = resolveRequestedWeChatOAuthMode()
   if (!mode) {
     return null
@@ -562,9 +569,8 @@ function resolveWeChatStartURL(intent: 'bind_current_user' | 'adopt_existing_use
     intent,
   })
 
-  const startPath = intent === 'bind_current_user'
-    ? '/auth/oauth/wechat/bind/start'
-    : '/auth/oauth/wechat/start'
+  const startPath =
+    intent === 'bind_current_user' ? '/auth/oauth/wechat/bind/start' : '/auth/oauth/wechat/start'
   return `${buildApiUrl(startPath)}?${params.toString()}`
 }
 
@@ -591,7 +597,7 @@ function buildExistingAccountResumePath(): string | null {
 function currentAdoptionDecision(): OAuthAdoptionDecision {
   return {
     adoptDisplayName: adoptDisplayName.value,
-    adoptAvatar: adoptAvatar.value
+    adoptAvatar: adoptAvatar.value,
   }
 }
 
@@ -611,9 +617,8 @@ function serializeAdoptionDecision(decision: OAuthAdoptionDecision): Record<stri
 }
 
 async function handleBindCurrentAccount() {
-  const unavailableMessage = resolveConfiguredWeChatOAuthMode() === null
-    ? resolveWeChatOAuthUnavailableMessage()
-    : ''
+  const unavailableMessage =
+    resolveConfiguredWeChatOAuthMode() === null ? resolveWeChatOAuthUnavailableMessage() : ''
 
   const startURL = resolveWeChatStartURL('bind_current_user')
   if (!startURL) {
@@ -684,10 +689,14 @@ function extractPendingAccountEmail(completion: PendingWeChatCompletion): string
 }
 
 function resolvePendingAccountAction(
-  completion: PendingWeChatCompletion
+  completion: PendingWeChatCompletion,
 ): 'none' | 'choice' | 'create_account' | 'bind_login' {
   const raw = normalizedPendingState(
-    completion.step || completion.status || completion.state || completion.error || completion.intent
+    completion.step ||
+      completion.status ||
+      completion.state ||
+      completion.error ||
+      completion.intent,
   )
   if (
     raw === 'choice' ||
@@ -765,7 +774,8 @@ function applyTotpChallenge(completion: PendingWeChatCompletion): boolean {
 function switchToBindLoginMode(nextEmail?: string) {
   pendingAccountAction.value = 'bind_login'
   needsChooser.value = false
-  bindLoginEmail.value = bindLoginEmail.value.trim() || nextEmail?.trim() || pendingAccountEmail.value.trim()
+  bindLoginEmail.value =
+    bindLoginEmail.value.trim() || nextEmail?.trim() || pendingAccountEmail.value.trim()
   bindLoginPassword.value = ''
   accountActionError.value = ''
 }
@@ -778,32 +788,39 @@ function switchToCreateAccountMode() {
 }
 
 function getRequestErrorMessage(error: unknown, fallback: string): string {
-  const err = error as { message?: string; response?: { data?: { detail?: string; message?: string } } }
+  const err = error as {
+    message?: string
+    response?: { data?: { detail?: string; message?: string } }
+  }
   return err.response?.data?.detail || err.response?.data?.message || err.message || fallback
 }
 
 function isCreateAccountRecoveryError(error: unknown): boolean {
-  const data = (error as {
-    response?: {
-      data?: {
-        reason?: string
-        error?: string
-        code?: string
-        step?: string
-        intent?: string
+  const data = (
+    error as {
+      response?: {
+        data?: {
+          reason?: string
+          error?: string
+          code?: string
+          step?: string
+          intent?: string
+        }
       }
     }
-  }).response?.data
+  ).response?.data
   const states = [data?.reason, data?.error, data?.code, data?.step, data?.intent]
-    .map(value => value?.trim().toLowerCase())
+    .map((value) => value?.trim().toLowerCase())
     .filter((value): value is string => Boolean(value))
 
-  return states.includes('email_exists') ||
+  return (
+    states.includes('email_exists') ||
     states.includes('bind_login_required') ||
     states.includes('bind_login') ||
     states.includes('adopt_existing_user_by_email') ||
     states.includes('existing_account_required') ||
     states.includes('existing_account_binding_required')
+  )
 }
 
 async function finalizeCompletion(completion: PendingOAuthExchangeResponse, redirect: string) {
@@ -874,17 +891,20 @@ async function handleSubmitInvitation() {
     const affCode = loadOAuthAffiliateCode()
     const completion: PendingWeChatCompletion = legacyPendingOAuthToken.value
       ? (
-          await apiClient.post<PendingWeChatCompletion>('/auth/oauth/wechat/complete-registration', {
-            pending_oauth_token: legacyPendingOAuthToken.value,
-            invitation_code: invitationCode.value.trim(),
-            ...oauthAffiliatePayload(affCode),
-            ...serializeAdoptionDecision(currentAdoptionDecision())
-          })
+          await apiClient.post<PendingWeChatCompletion>(
+            '/auth/oauth/wechat/complete-registration',
+            {
+              pending_oauth_token: legacyPendingOAuthToken.value,
+              invitation_code: invitationCode.value.trim(),
+              ...oauthAffiliatePayload(affCode),
+              ...serializeAdoptionDecision(currentAdoptionDecision()),
+            },
+          )
         ).data
       : await completeWeChatOAuthRegistration(
           invitationCode.value.trim(),
           currentAdoptionDecision(),
-          affCode || undefined
+          affCode || undefined,
         )
     await finalizePendingAccountResponse(completion)
   } catch (e: unknown) {
@@ -899,7 +919,9 @@ async function handleSubmitInvitation() {
 async function handleContinueLogin() {
   isSubmitting.value = true
   try {
-    const completion = await exchangePendingOAuthCompletion(currentAdoptionDecision()) as PendingWeChatCompletion
+    const completion = (await exchangePendingOAuthCompletion(
+      currentAdoptionDecision(),
+    )) as PendingWeChatCompletion
     await finalizePendingAccountResponse(completion)
   } catch (e: unknown) {
     errorMessage.value = getRequestErrorMessage(e, t('auth.loginFailed'))
@@ -915,21 +937,24 @@ async function handleCreateAccount(payload: PendingOAuthCreateAccountPayload) {
 
   isSubmitting.value = true
   try {
-    const { data } = await apiClient.post<PendingWeChatCompletion>('/auth/oauth/pending/create-account', {
-      email: payload.email,
-      password: payload.password,
-      verify_code: payload.verifyCode || undefined,
-      ...(payload.turnstileToken ? { turnstile_token: payload.turnstileToken } : {}),
-      ...(payload.tencentCaptchaTicket
-        ? {
-            tencent_captcha_ticket: payload.tencentCaptchaTicket,
-            tencent_captcha_randstr: payload.tencentCaptchaRandstr
-        }
-        : {}),
-      invitation_code: payload.invitationCode || undefined,
-      ...oauthAffiliatePayload(loadOAuthAffiliateCode()),
-      ...serializeAdoptionDecision(currentAdoptionDecision())
-    })
+    const { data } = await apiClient.post<PendingWeChatCompletion>(
+      '/auth/oauth/pending/create-account',
+      {
+        email: payload.email,
+        password: payload.password,
+        verify_code: payload.verifyCode || undefined,
+        ...(payload.turnstileToken ? { turnstile_token: payload.turnstileToken } : {}),
+        ...(payload.tencentCaptchaTicket
+          ? {
+              tencent_captcha_ticket: payload.tencentCaptchaTicket,
+              tencent_captcha_randstr: payload.tencentCaptchaRandstr,
+            }
+          : {}),
+        invitation_code: payload.invitationCode || undefined,
+        ...oauthAffiliatePayload(loadOAuthAffiliateCode()),
+        ...serializeAdoptionDecision(currentAdoptionDecision()),
+      },
+    )
     await finalizePendingAccountResponse(data)
   } catch (e: unknown) {
     if (isCreateAccountRecoveryError(e)) {
@@ -950,11 +975,14 @@ async function handleBindLogin() {
 
   isSubmitting.value = true
   try {
-    const { data } = await apiClient.post<PendingWeChatCompletion>('/auth/oauth/pending/bind-login', {
-      email,
-      password,
-      ...serializeAdoptionDecision(currentAdoptionDecision())
-    })
+    const { data } = await apiClient.post<PendingWeChatCompletion>(
+      '/auth/oauth/pending/bind-login',
+      {
+        email,
+        password,
+        ...serializeAdoptionDecision(currentAdoptionDecision()),
+      },
+    )
     await finalizePendingAccountResponse(data)
   } catch (e: unknown) {
     accountActionError.value = getRequestErrorMessage(e, t('auth.loginFailed'))
@@ -972,7 +1000,7 @@ async function handleSubmitTotpChallenge() {
   try {
     const completion = await login2FA({
       temp_token: totpTempToken.value,
-      totp_code: code
+      totp_code: code,
     })
     persistOAuthTokenContext(completion)
     await authStore.setToken(completion.access_token)
@@ -1030,7 +1058,7 @@ onMounted(async () => {
   const error = params.get('error')
   const errorDesc = params.get('error_description') || params.get('error_message') || ''
   const redirect = sanitizeRedirectPath(
-    params.get('redirect') || (route.query.redirect as string | undefined) || '/dashboard'
+    params.get('redirect') || (route.query.redirect as string | undefined) || '/dashboard',
   )
 
   try {
@@ -1057,9 +1085,9 @@ onMounted(async () => {
       return
     }
 
-    const completion = await exchangePendingOAuthCompletion() as PendingWeChatCompletion
+    const completion = (await exchangePendingOAuthCompletion()) as PendingWeChatCompletion
     const completionRedirect = sanitizeRedirectPath(
-      completion.redirect || (route.query.redirect as string | undefined) || '/dashboard'
+      completion.redirect || (route.query.redirect as string | undefined) || '/dashboard',
     )
     applyAdoptionSuggestionState(completion)
     redirectTo.value = completionRedirect
@@ -1099,5 +1127,4 @@ onMounted(async () => {
 })
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

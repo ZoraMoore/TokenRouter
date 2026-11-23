@@ -37,7 +37,11 @@
       <!-- Usage data -->
       <div v-else-if="usageInfo" class="space-y-1">
         <!-- API error (degraded response) -->
-        <div v-if="usageInfo.error" class="text-xs text-amber-600 dark:text-amber-400 truncate max-w-[200px]" :title="usageInfo.error">
+        <div
+          v-if="usageInfo.error"
+          class="text-xs text-amber-600 dark:text-amber-400 truncate max-w-[200px]"
+          :title="usageInfo.error"
+        >
           {{ usageInfo.error }}
         </div>
         <!-- 5h Window -->
@@ -186,16 +190,13 @@
         <span
           :class="[
             'inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium',
-            antigravityTierClass
+            antigravityTierClass,
           ]"
         >
           {{ antigravityTierLabel }}
         </span>
         <!-- 不合格提供商警告图标 -->
-        <span
-          v-if="hasIneligibleTiers"
-          class="group relative cursor-help"
-        >
+        <span v-if="hasIneligibleTiers" class="group relative cursor-help">
           <Icon name="exclamationCircle" size="xs" class="h-3.5 w-3.5 text-red-500" />
           <span
             class="pointer-events-none absolute left-0 top-full z-50 mt-1 w-80 whitespace-normal break-words tooltip-panel rounded-compact px-3 py-2 text-xs leading-relaxed opacity-0 shadow-lg transition-opacity group-hover:opacity-100"
@@ -210,7 +211,7 @@
         <span
           :class="[
             'inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium',
-            forbiddenBadgeClass
+            forbiddenBadgeClass,
           ]"
         >
           {{ forbiddenLabel }}
@@ -238,14 +239,18 @@
 
       <!-- Needs reauth (401) -->
       <div v-else-if="needsReauth" class="space-y-1">
-        <span class="inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">
+        <span
+          class="inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300"
+        >
           {{ t('admin.providers.needsReauth') }}
         </span>
       </div>
 
       <!-- Degraded error (non-403, non-401) -->
       <div v-else-if="usageInfo?.error" class="space-y-1">
-        <span class="inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+        <span
+          class="inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
+        >
           {{ usageErrorLabel }}
         </span>
       </div>
@@ -302,12 +307,18 @@
           color="amber"
         />
 
-        <div v-if="aiCreditsDisplay" class="mt-1 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+        <div
+          v-if="aiCreditsDisplay"
+          class="mt-1 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400"
+        >
           <Icon name="creditCard" size="xs" />
           {{ t('admin.providers.aiCreditsBalance') }}: {{ aiCreditsDisplay }}
         </div>
       </div>
-      <div v-else-if="aiCreditsDisplay" class="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+      <div
+        v-else-if="aiCreditsDisplay"
+        class="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400"
+      >
         <Icon name="creditCard" size="xs" />
         {{ t('admin.providers.aiCreditsBalance') }}: {{ aiCreditsDisplay }}
       </div>
@@ -327,12 +338,16 @@
         {{ error }}
       </div>
       <div v-else-if="needsReauth" class="space-y-1">
-        <span class="inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">
+        <span
+          class="inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300"
+        >
           {{ t('admin.providers.needsReauth') }}
         </span>
       </div>
       <div v-else-if="isForbidden" class="space-y-1">
-        <span class="inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
+        <span
+          class="inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
+        >
           {{ usageInfo?.grok_entitlement_status || t('admin.providers.forbidden') }}
         </span>
       </div>
@@ -342,7 +357,11 @@
           <UsageProgressBar
             v-if="grokFreeTokenBar"
             label="24h"
-            :title="t('admin.providers.usageWindow.grokFreeQuota24hHint', { limit: formatCompactNumber(grokFreeTokenBar.limit) })"
+            :title="
+              t('admin.providers.usageWindow.grokFreeQuota24hHint', {
+                limit: formatCompactNumber(grokFreeTokenBar.limit),
+              })
+            "
             :utilization="grokFreeTokenBar.utilization"
             :window-stats="grokFreeQuotaUsage"
             :show-now-when-idle="true"
@@ -394,7 +413,11 @@
             {{ grokQuotaUnknownLabel }}
           </div>
         </template>
-        <div v-if="usageInfo.error" class="truncate text-xs text-amber-600 dark:text-amber-400 max-w-[200px]" :title="usageInfo.error">
+        <div
+          v-if="usageInfo.error"
+          class="truncate text-xs text-amber-600 dark:text-amber-400 max-w-[200px]"
+          :title="usageInfo.error"
+        >
           {{ usageErrorLabel }}
         </div>
         <div v-if="grokRetryAfterLabel" class="text-xs text-amber-600 dark:text-amber-400">
@@ -421,7 +444,11 @@
         {{ error }}
       </div>
       <div v-else-if="usageInfo?.qoder_quota" class="space-y-1">
-        <div v-if="usageInfo.error" class="truncate text-xs text-amber-600 dark:text-amber-400 max-w-[200px]" :title="usageInfo.error">
+        <div
+          v-if="usageInfo.error"
+          class="truncate text-xs text-amber-600 dark:text-amber-400 max-w-[200px]"
+          :title="usageInfo.error"
+        >
           {{ usageErrorLabel }}
         </div>
         <UsageProgressBar
@@ -431,8 +458,12 @@
           wide-label
           color="indigo"
         />
-        <div class="flex flex-wrap items-center justify-end gap-1.5 text-xs text-gray-500 dark:text-gray-400 lg:justify-start">
-          <span class="whitespace-nowrap rounded-compact bg-gray-100 px-1.5 py-0.5 dark:bg-dark-700">
+        <div
+          class="flex flex-wrap items-center justify-end gap-1.5 text-xs text-gray-500 dark:text-gray-400 lg:justify-start"
+        >
+          <span
+            class="whitespace-nowrap rounded-compact bg-gray-100 px-1.5 py-0.5 dark:bg-dark-700"
+          >
             {{ qoderQuotaCreditsLabel }}
           </span>
           <span
@@ -464,7 +495,10 @@
         </button>
       </div>
       <div v-else-if="usageInfo?.error" class="space-y-1">
-        <div class="truncate text-xs text-amber-600 dark:text-amber-400 max-w-[200px]" :title="usageInfo.error">
+        <div
+          class="truncate text-xs text-amber-600 dark:text-amber-400 max-w-[200px]"
+          :title="usageInfo.error"
+        >
           {{ usageErrorLabel }}
         </div>
         <button
@@ -501,15 +535,13 @@
         <span
           :class="[
             'inline-block rounded-compact px-1.5 py-0.5 text-xs font-medium',
-            geminiTierClass
+            geminiTierClass,
           ]"
         >
           {{ geminiAuthTypeLabel }}
         </span>
         <!-- Help icon -->
-        <span
-          class="group relative cursor-help"
-        >
+        <span class="group relative cursor-help">
           <Icon
             name="questionCircle"
             size="xs"
@@ -518,13 +550,22 @@
           <span
             class="pointer-events-none absolute left-0 top-full z-50 mt-1 w-80 whitespace-normal break-words tooltip-panel rounded-compact px-3 py-2 text-xs leading-relaxed opacity-0 shadow-lg transition-opacity group-hover:opacity-100"
           >
-            <div class="font-semibold mb-1">{{ t('admin.providers.gemini.quotaPolicy.title') }}</div>
+            <div class="font-semibold mb-1">{{
+              t('admin.providers.gemini.quotaPolicy.title')
+            }}</div>
             <div class="mb-2 text-gray-300">{{ t('admin.providers.gemini.quotaPolicy.note') }}</div>
             <div class="space-y-1">
-              <div><strong>{{ geminiQuotaPolicyChannel }}:</strong></div>
+              <div
+                ><strong>{{ geminiQuotaPolicyChannel }}:</strong></div
+              >
               <div class="pl-2">• {{ geminiQuotaPolicyLimits }}</div>
               <div class="mt-2">
-                <a :href="geminiQuotaPolicyDocsUrl" target="_blank" rel="noopener noreferrer" class="text-primary-400 hover:text-primary-300 underline">
+                <a
+                  :href="geminiQuotaPolicyDocsUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-primary-400 hover:text-primary-300 underline"
+                >
                   {{ t('admin.providers.gemini.quotaPolicy.columns.docs') }} →
                 </a>
               </div>
@@ -535,7 +576,11 @@
 
       <!-- Usage data or unlimited flow -->
       <div class="space-y-1">
-        <ProviderUsageStatsChips v-if="showGeminiTodayStats && todayStats" :stats="todayStats" scope="today" />
+        <ProviderUsageStatsChips
+          v-if="showGeminiTodayStats && todayStats"
+          :stats="todayStats"
+          scope="today"
+        />
         <div
           v-else-if="showGeminiTodayStats && todayStatsLoading"
           class="mb-0.5 flex items-center justify-end gap-1 lg:justify-start"
@@ -579,9 +624,13 @@
     <!-- Other providers: no usage window -->
     <template v-else>
       <div
-        v-if="provider.type !== 'apikey' || (!upstreamUsage && !upstreamUsageError && !upstreamUsageLoading && !upstreamUsageDisabled)"
+        v-if="
+          provider.type !== 'apikey' ||
+          (!upstreamUsage && !upstreamUsageError && !upstreamUsageLoading && !upstreamUsageDisabled)
+        "
         class="text-xs text-gray-400"
-      >-</div>
+        >-</div
+      >
     </template>
   </div>
 
@@ -597,16 +646,20 @@
         :show-query-button="false"
         :request="requestUpstreamUsage"
       />
-      <ProviderUsageStatsChips v-if="showGeminiTodayStats && todayStats" :stats="todayStats" scope="today" />
-      <div v-else-if="showGeminiTodayStats && todayStatsLoading" class="mb-0.5 flex items-center justify-end gap-1 lg:justify-start">
+      <ProviderUsageStatsChips
+        v-if="showGeminiTodayStats && todayStats"
+        :stats="todayStats"
+        scope="today"
+      />
+      <div
+        v-else-if="showGeminiTodayStats && todayStatsLoading"
+        class="mb-0.5 flex items-center justify-end gap-1 lg:justify-start"
+      >
         <div class="skeleton h-3 w-10"></div>
         <div class="skeleton h-3 w-8"></div>
         <div class="skeleton h-3 w-12"></div>
       </div>
-      <div
-        v-else-if="provider.type !== 'apikey'"
-        class="text-xs text-gray-400"
-      >-</div>
+      <div v-else-if="provider.type !== 'apikey'" class="text-xs text-gray-400">-</div>
     </div>
     <!-- 非 API Key 的 Gemini 提供商展示本地配额视图。 -->
     <ProviderQuotaInfo
@@ -676,14 +729,23 @@
 
       <!-- No data at all -->
       <div
-        v-if="!todayStats && !todayStatsLoading && !hasApiKeyQuota && !provider.ollama_cloud_usage?.eligible &&
-          provider.type !== 'apikey'"
+        v-if="
+          !todayStats &&
+          !todayStatsLoading &&
+          !hasApiKeyQuota &&
+          !provider.ollama_cloud_usage?.eligible &&
+          provider.type !== 'apikey'
+        "
         class="text-xs text-gray-400"
-      >-</div>
+        >-</div
+      >
     </div>
   </div>
   <!-- 查询入口放在本地统计和配额之后，由外层统一展示。 -->
-  <div v-if="isUpstreamUsageQueryEnabled(provider)" class="mt-0.5 flex items-center justify-end gap-1.5 lg:justify-start">
+  <div
+    v-if="isUpstreamUsageQueryEnabled(provider)"
+    class="mt-0.5 flex items-center justify-end gap-1.5 lg:justify-start"
+  >
     <ProviderUpstreamUsageQueryButton
       :provider="provider"
       :loading="upstreamUsageLoading"
@@ -704,7 +766,7 @@ import type {
   GeminiCredentials,
   WindowStats,
   UpstreamUsageQueryError,
-  UpstreamUsageQueryResult
+  UpstreamUsageQueryResult,
 } from '@/types'
 import { buildOpenAIUsageRefreshKey } from '@/utils/providerUsageRefresh'
 import { isUpstreamUsageQueryEnabled } from '@/utils/upstreamUsage'
@@ -763,8 +825,8 @@ const props = withDefaults(
     upstreamUsage: null,
     upstreamUsageError: null,
     upstreamUsageLoading: false,
-    requestUpstreamUsage: null
-  }
+    requestUpstreamUsage: null,
+  },
 )
 
 const emit = defineEmits<{
@@ -773,13 +835,14 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const canUseMatchMedia =
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+const canUseMatchMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
 const getDesktopViewportMatches = () =>
   canUseMatchMedia ? window.matchMedia(TABLE_DESKTOP_MEDIA_QUERY).matches : true
 
 const unmounted = ref(false)
-onBeforeUnmount(() => { unmounted.value = true })
+onBeforeUnmount(() => {
+  unmounted.value = true
+})
 
 const loading = ref(false)
 const activeQueryLoading = ref(false)
@@ -845,8 +908,10 @@ const shouldFetchUsage = computed(() => {
 const isBatchManaged = computed(() => typeof props.requestBatchedUsage === 'function')
 
 const showGeminiTodayStats = computed(() => {
-  return props.provider.platform === 'gemini' &&
+  return (
+    props.provider.platform === 'gemini' &&
     (props.provider.type === 'service_account' || props.provider.type === 'apikey')
+  )
 })
 
 const geminiUsageAvailable = computed(() => {
@@ -890,13 +955,13 @@ interface AntigravityUsageResult {
 
 // 检查是否有从 API 获取的配额数据
 const hasAntigravityQuotaFromAPI = computed(() => {
-  return usageInfo.value?.antigravity_quota && Object.keys(usageInfo.value.antigravity_quota).length > 0
+  return (
+    usageInfo.value?.antigravity_quota && Object.keys(usageInfo.value.antigravity_quota).length > 0
+  )
 })
 
 // 从 API 配额数据中获取使用率（多模型取最高使用率）
-const getAntigravityUsageFromAPI = (
-  modelNames: string[]
-): AntigravityUsageResult | null => {
+const getAntigravityUsageFromAPI = (modelNames: string[]): AntigravityUsageResult | null => {
   const quota = usageInfo.value?.antigravity_quota
   if (!quota) return null
 
@@ -925,13 +990,13 @@ const getAntigravityUsageFromAPI = (
 
   return {
     utilization: maxUtilization,
-    resetTime: earliestReset
+    resetTime: earliestReset,
   }
 }
 
 // Gemini 3 Pro from API
 const antigravity3ProUsageFromAPI = computed(() =>
-  getAntigravityUsageFromAPI(['gemini-3-pro-low', 'gemini-3-pro-high', 'gemini-3-pro-preview'])
+  getAntigravityUsageFromAPI(['gemini-3-pro-low', 'gemini-3-pro-high', 'gemini-3-pro-preview']),
 )
 
 // Gemini 3 Flash from API
@@ -939,7 +1004,11 @@ const antigravity3FlashUsageFromAPI = computed(() => getAntigravityUsageFromAPI(
 
 // Gemini Image from API
 const antigravity3ImageUsageFromAPI = computed(() =>
-  getAntigravityUsageFromAPI(['gemini-2.5-flash-image', 'gemini-3.1-flash-image', 'gemini-3-pro-image'])
+  getAntigravityUsageFromAPI([
+    'gemini-2.5-flash-image',
+    'gemini-3.1-flash-image',
+    'gemini-3-pro-image',
+  ]),
 )
 
 // Claude from API (all Claude model variants)
@@ -947,10 +1016,14 @@ const antigravityClaudeUsageFromAPI = computed(() =>
   getAntigravityUsageFromAPI([
     'claude-fable-5-1',
     'claude-fable-5',
-    'claude-sonnet-4-5', 'claude-opus-4-5-thinking',
-    'claude-sonnet-4-6', 'claude-opus-4-6', 'claude-opus-4-6-thinking',
-    'claude-opus-4-7', 'claude-opus-4-8',
-  ])
+    'claude-sonnet-4-5',
+    'claude-opus-4-5-thinking',
+    'claude-sonnet-4-6',
+    'claude-opus-4-6',
+    'claude-opus-4-6-thinking',
+    'claude-opus-4-7',
+    'claude-opus-4-8',
+  ]),
 )
 
 const aiCreditsDisplay = computed(() => {
@@ -1033,7 +1106,13 @@ const geminiUserLevel = computed((): string | null => {
     // Backward compatibility (legacy tier markers)
     if (tierUpper === 'AI_PREMIUM' || tierUpper === 'GOOGLE_ONE_STANDARD') return 'pro'
     if (tierUpper === 'GOOGLE_ONE_UNLIMITED') return 'ultra'
-    if (tierUpper === 'FREE' || tierUpper === 'GOOGLE_ONE_BASIC' || tierUpper === 'GOOGLE_ONE_UNKNOWN' || tierUpper === '') return 'free'
+    if (
+      tierUpper === 'FREE' ||
+      tierUpper === 'GOOGLE_ONE_BASIC' ||
+      tierUpper === 'GOOGLE_ONE_UNKNOWN' ||
+      tierUpper === ''
+    )
+      return 'free'
 
     return null
   }
@@ -1054,7 +1133,8 @@ const geminiUserLevel = computed((): string | null => {
     if (tierLower === 'aistudio_free') return 'free'
 
     // Backward compatibility
-    if (tierUpper.includes('PAID') || tierUpper.includes('PAYG') || tierUpper.includes('PAY')) return 'paid'
+    if (tierUpper.includes('PAID') || tierUpper.includes('PAYG') || tierUpper.includes('PAY'))
+      return 'paid'
     if (tierUpper.includes('FREE')) return 'free'
     if (props.provider.type === 'apikey') return 'free'
     return null
@@ -1067,7 +1147,9 @@ const geminiUserLevel = computed((): string | null => {
 const geminiAuthTypeLabel = computed(() => {
   if (props.provider.platform !== 'gemini') return null
   if (!geminiChannelShort.value) return null
-  return geminiUserLevel.value ? `${geminiChannelShort.value} ${geminiUserLevel.value}` : geminiChannelShort.value
+  return geminiUserLevel.value
+    ? `${geminiChannelShort.value} ${geminiUserLevel.value}`
+    : geminiChannelShort.value
 })
 
 // Gemini 提供商类型徽章样式（统一样式）
@@ -1081,13 +1163,15 @@ const geminiTierClass = computed(() => {
   }
 
   if (channel === 'google one') {
-    if (level === 'ultra') return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
+    if (level === 'ultra')
+      return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
     if (level === 'pro') return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
     return 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-dark-200'
   }
 
   if (channel === 'gcp') {
-    if (level === 'enterprise') return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
+    if (level === 'enterprise')
+      return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
     return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
   }
 
@@ -1172,7 +1256,7 @@ const geminiUsageBars = computed(() => {
         utilization: sharedDaily.utilization,
         resetsAt: sharedDaily.resets_at,
         windowStats: sharedDaily.window_stats,
-        color: 'indigo'
+        color: 'indigo',
       })
     }
     return bars
@@ -1186,8 +1270,8 @@ const geminiUsageBars = computed(() => {
       utilization: pro.utilization,
       resetsAt: pro.resets_at,
       windowStats: pro.window_stats,
-      color: 'indigo'
-      })
+      color: 'indigo',
+    })
   }
 
   const flash = usageInfo.value.gemini_flash_daily
@@ -1198,7 +1282,7 @@ const geminiUsageBars = computed(() => {
       utilization: flash.utilization,
       resetsAt: flash.resets_at,
       windowStats: flash.window_stats,
-      color: 'emerald'
+      color: 'emerald',
     })
   }
 
@@ -1211,7 +1295,9 @@ interface GrokQuotaBarInfo {
   windowStats?: WindowStats | null
 }
 
-type QoderQuotaProgressLike = NonNullable<NonNullable<ProviderUsageInfo['qoder_quota']>['user_quota']>
+type QoderQuotaProgressLike = NonNullable<
+  NonNullable<ProviderUsageInfo['qoder_quota']>['user_quota']
+>
 
 const qoderQuotaPoolCapacity = (pool: QoderQuotaProgressLike) => {
   if (pool.total && pool.total > 0) return pool.total
@@ -1226,7 +1312,7 @@ const qoderQuotaPoolHasCapacity = (pool: QoderQuotaProgressLike) => {
 const qoderQuotaPools = computed<QoderQuotaProgressLike[]>(() => {
   const quota = usageInfo.value?.qoder_quota
   return [quota?.user_quota, quota?.add_on_quota, quota?.org_resource_package].filter(
-    (pool): pool is QoderQuotaProgressLike => !!pool
+    (pool): pool is QoderQuotaProgressLike => !!pool,
   )
 })
 
@@ -1239,9 +1325,10 @@ const qoderQuotaAggregate = computed(() => {
   const total = pools.reduce((sum, pool) => sum + qoderQuotaPoolCapacity(pool), 0)
   const totalKnown = pools.some(qoderQuotaPoolHasCapacity)
   const unit = pools.find((pool) => pool.unit)?.unit || 'credits'
-  const utilization = total > 0
-    ? (used / total) * 100
-    : (usageInfo.value?.qoder_quota?.total_usage_percentage ?? pools[0]?.percentage ?? 0)
+  const utilization =
+    total > 0
+      ? (used / total) * 100
+      : (usageInfo.value?.qoder_quota?.total_usage_percentage ?? pools[0]?.percentage ?? 0)
 
   return { used, remaining, total, totalKnown, unit, utilization }
 })
@@ -1251,7 +1338,7 @@ const qoderQuotaUsageBar = computed(() => {
   const utilization = qoderQuotaAggregate.value?.utilization ?? quota?.total_usage_percentage ?? 0
   return {
     utilization: Math.max(0, Math.min(100, utilization)),
-    resetsAt: quota?.expires_at || null
+    resetsAt: quota?.expires_at || null,
   }
 })
 const qoderQuotaCreditsLabel = computed(() => {
@@ -1263,12 +1350,13 @@ const qoderQuotaCreditsLabel = computed(() => {
   return `${used}/${total} ${unit}`
 })
 const grokBilling = computed(() => usageInfo.value?.grok_billing || null)
-const grokLocalUsage7d = computed(() => (
-  usageInfo.value?.grok_local_usage_7d || usageInfo.value?.seven_day?.window_stats || null
-))
-const grokLocalUsageMonthly = computed(() => (
-  usageInfo.value?.grok_local_usage_monthly || usageInfo.value?.thirty_day?.window_stats || null
-))
+const grokLocalUsage7d = computed(
+  () => usageInfo.value?.grok_local_usage_7d || usageInfo.value?.seven_day?.window_stats || null,
+)
+const grokLocalUsageMonthly = computed(
+  () =>
+    usageInfo.value?.grok_local_usage_monthly || usageInfo.value?.thirty_day?.window_stats || null,
+)
 const grokWeeklyBillingBar = computed((): GrokQuotaBarInfo | null => {
   const billing = grokBilling.value
   if (billing?.period_type?.toLowerCase() !== 'weekly' || billing.usage_percent == null) {
@@ -1277,7 +1365,7 @@ const grokWeeklyBillingBar = computed((): GrokQuotaBarInfo | null => {
   return {
     utilization: Math.min(100, Math.max(0, billing.usage_percent)),
     resetsAt: billing.period_end || null,
-    windowStats: grokLocalUsage7d.value
+    windowStats: grokLocalUsage7d.value,
   }
 })
 // 根据账单探测结果计算月度已用与限额百分比，优先采用 used_percent，否则根据美分推导。
@@ -1302,7 +1390,7 @@ const grokMonthlyBillingBar = computed((): GrokQuotaBarInfo | null => {
   return {
     utilization: Math.min(100, Math.max(0, utilization)),
     resetsAt: billing.billing_period_end || billing.period_end || null,
-    windowStats: grokLocalUsageMonthly.value
+    windowStats: grokLocalUsageMonthly.value,
   }
 })
 const formatGrokMoney = (value?: number | null) => {
@@ -1337,7 +1425,7 @@ const grokPrepaidMoneyLine = computed(() => {
     showUsedLimit,
     prepaid: showPrepaid ? formatGrokMoney(prepaid) : null,
     used: showUsedLimit ? formatGrokMoney(used) : null,
-    limit: showUsedLimit ? formatGrokMoney(limitRaw) : null
+    limit: showUsedLimit ? formatGrokMoney(limitRaw) : null,
   }
 })
 const grokPlanLabelIsFree = (value: string) => value.includes('free') || value.includes('basic')
@@ -1356,12 +1444,10 @@ const grokIsFree = computed(() => {
     billing?.usage_percent != null ||
     billing?.used_percent != null ||
     (billing?.monthly_limit_cents != null && billing.monthly_limit_cents > 0)
-  ) return false
+  )
+    return false
   if (grokPlanLabelIsPaid(plan)) return false
-  if (
-    grokPlanLabelIsFree(plan) ||
-    grokPlanLabelIsFree(entitlement)
-  ) return true
+  if (grokPlanLabelIsFree(plan) || grokPlanLabelIsFree(entitlement)) return true
   return billing != null
 })
 const grokFreeQuotaUsage = computed(() => usageInfo.value?.grok_local_usage_24h || null)
@@ -1474,14 +1560,19 @@ const copyValidationURL = async () => {
   try {
     await navigator.clipboard.writeText(validationURL.value)
     linkCopied.value = true
-    setTimeout(() => { linkCopied.value = false }, COPY_FEEDBACK_MS)
+    setTimeout(() => {
+      linkCopied.value = false
+    }, COPY_FEEDBACK_MS)
   } catch {
     // fallback: ignore
   }
 }
 
 const isAnthropicOAuthOrSetupToken = computed(() => {
-  return props.provider.platform === 'anthropic' && (props.provider.type === 'oauth' || props.provider.type === 'setup-token')
+  return (
+    props.provider.platform === 'anthropic' &&
+    (props.provider.type === 'oauth' || props.provider.type === 'setup-token')
+  )
 })
 
 const requestParentBatchUsage = (options?: { force?: boolean }) => {
@@ -1579,16 +1670,19 @@ const attachVisibilityObserver = () => {
   }
   if (!rootRef.value) return
 
-  visibilityObserver = new IntersectionObserver((entries) => {
-    if (!entries.some((entry) => entry.isIntersecting)) return
-    hasEnteredViewport.value = true
-    detachVisibilityObserver()
-    flushPendingAutoLoad()
-  }, {
-    root: null,
-    rootMargin: '200px 0px',
-    threshold: 0.01
-  })
+  visibilityObserver = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      hasEnteredViewport.value = true
+      detachVisibilityObserver()
+      flushPendingAutoLoad()
+    },
+    {
+      root: null,
+      rootMargin: '200px 0px',
+      threshold: 0.01,
+    },
+  )
   visibilityObserver.observe(rootRef.value)
 }
 
@@ -1600,28 +1694,35 @@ const applyOpenAIQuota = (quota: OpenAIQuotaUsage) => {
   const now = quota.fetched_at > 0 ? quota.fetched_at : Date.now() / 1000
   latestQuota = { providerID: props.provider.id, fetchedAt: now * 1000 }
   const next: ProviderUsageInfo = {
-    five_hour: null, seven_day: null, seven_day_sonnet: null,
+    five_hour: null,
+    seven_day: null,
+    seven_day_sonnet: null,
     ...usageInfo.value,
-    updated_at: new Date(now * 1000).toISOString()
+    updated_at: new Date(now * 1000).toISOString(),
   }
   const apply = (key: 'five_hour' | 'seven_day', window?: OpenAIRateLimitWindow | null) => {
     if (!window) {
       next[key] = null
       return
     }
-    const reset = window.reset_at || (window.reset_after_seconds > 0 ? now + window.reset_after_seconds : 0)
+    const reset =
+      window.reset_at || (window.reset_after_seconds > 0 ? now + window.reset_after_seconds : 0)
     const time = new Date(reset * 1000)
     const resetsAt = reset > 0 && Number.isFinite(time.getTime()) ? time.toISOString() : null
     next[key] = {
       utilization: window.used_percent,
       remaining_seconds: resetsAt ? Math.max(0, reset - now) : 0,
       resets_at: resetsAt,
-      window_stats: resetsAt && next[key]?.resets_at === resetsAt ? next[key]?.window_stats : null
+      window_stats: resetsAt && next[key]?.resets_at === resetsAt ? next[key]?.window_stats : null,
     }
   }
   // 双窗口按长度排序，单窗口按 Codex 的六小时分界归入 5h 或 7d。
-  const primaryShort = primary && secondary ? primary.limit_window_seconds < secondary.limit_window_seconds
-    : primary ? primary.limit_window_seconds <= 21600 : (secondary?.limit_window_seconds ?? 0) > 21600
+  const primaryShort =
+    primary && secondary
+      ? primary.limit_window_seconds < secondary.limit_window_seconds
+      : primary
+        ? primary.limit_window_seconds <= 21600
+        : (secondary?.limit_window_seconds ?? 0) > 21600
   apply('five_hour', primaryShort ? primary : secondary)
   apply('seven_day', primaryShort ? secondary : primary)
   usageInfo.value = next
@@ -1665,11 +1766,7 @@ interface QuotaBarInfo {
 // leave the reset timestamp empty until accounting initializes a period.
 // Progress uses the effective amount returned by the API, which already treats
 // expired usage as zero; deriving a deadline here does not mutate that amount.
-const makeQuotaBar = (
-  used: number,
-  limit: number,
-  startKey?: string
-): QuotaBarInfo => {
+const makeQuotaBar = (used: number, limit: number, startKey?: string): QuotaBarInfo => {
   const utilization = limit > 0 ? (used / limit) * 100 : 0
   let resetsAt: string | null = null
   if (startKey) {
@@ -1763,11 +1860,17 @@ onMounted(() => {
 })
 
 watch(
-  () => [props.batchedUsage, props.batchedUsageError, props.batchedUsageLoading, isBatchManaged.value] as const,
+  () =>
+    [
+      props.batchedUsage,
+      props.batchedUsageError,
+      props.batchedUsageLoading,
+      isBatchManaged.value,
+    ] as const,
   () => {
     syncManagedUsageState()
   },
-  { immediate: true, deep: true }
+  { immediate: true, deep: true },
 )
 
 watch(isBatchManaged, (managed, wasManaged) => {
@@ -1778,8 +1881,17 @@ watch(isBatchManaged, (managed, wasManaged) => {
 })
 
 watch(
-  () => [props.provider.id, props.provider.platform, props.provider.type, isBatchManaged.value] as const,
-  ([providerID, platform, providerType, managed], [previousProviderID, previousPlatform, previousProviderType]) => {
+  () =>
+    [
+      props.provider.id,
+      props.provider.platform,
+      props.provider.type,
+      isBatchManaged.value,
+    ] as const,
+  (
+    [providerID, platform, providerType, managed],
+    [previousProviderID, previousPlatform, previousProviderType],
+  ) => {
     if (
       providerID === previousProviderID &&
       platform === previousPlatform &&
@@ -1791,7 +1903,7 @@ watch(
     syncManagedUsageState()
     requestParentBatchUsage()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 watch(openAIUsageRefreshKey, (nextKey, prevKey) => {
@@ -1821,7 +1933,7 @@ watch(
     loadUsage({ source, bypassCache: true }).catch((e) => {
       console.error('Failed to refresh usage after manual refresh:', e)
     })
-  }
+  },
 )
 
 watch(
@@ -1833,7 +1945,7 @@ watch(
     }
     detachVisibilityObserver()
   },
-  { immediate: true, flush: 'post' }
+  { immediate: true, flush: 'post' },
 )
 
 watch(isDesktopViewport, (isDesktop) => {

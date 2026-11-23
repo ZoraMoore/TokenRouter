@@ -9,9 +9,32 @@ let wrapper: VueWrapper | undefined
 
 // 受控父组件持有内容，表单输入和弹窗写回都经过同一个 v-model。
 function editor() {
-  const content = ref<LocalizedUpdate<string>>({ source: '原文', source_locale: 'zh-Hans', revision: 3, source_revision: 2, translations: { en: { value: 'English', source_revision: 2 } } })
-  const parent = defineComponent({ components: { LocalizedEditor }, setup: () => ({ content }), template: '<LocalizedEditor v-model="content" label="站点名称" />' })
-  wrapper = mount(parent, { attachTo: document.body, global: { plugins: [createI18n({ legacy: false, locale: 'zh-Hans', missingWarn: false, fallbackWarn: false, messages: {} })] } })
+  const content = ref<LocalizedUpdate<string>>({
+    source: '原文',
+    source_locale: 'zh-Hans',
+    revision: 3,
+    source_revision: 2,
+    translations: { en: { value: 'English', source_revision: 2 } },
+  })
+  const parent = defineComponent({
+    components: { LocalizedEditor },
+    setup: () => ({ content }),
+    template: '<LocalizedEditor v-model="content" label="站点名称" />',
+  })
+  wrapper = mount(parent, {
+    attachTo: document.body,
+    global: {
+      plugins: [
+        createI18n({
+          legacy: false,
+          locale: 'zh-Hans',
+          missingWarn: false,
+          fallbackWarn: false,
+          messages: {},
+        }),
+      ],
+    },
+  })
   return { wrapper, content }
 }
 
@@ -20,7 +43,9 @@ function dialog(): HTMLElement {
 }
 
 function button(root: ParentNode, text: string): HTMLButtonElement {
-  return [...root.querySelectorAll('button')].find(item => item.textContent?.includes(text) || item.getAttribute('aria-label') === text) as HTMLButtonElement
+  return [...root.querySelectorAll('button')].find(
+    (item) => item.textContent?.includes(text) || item.getAttribute('aria-label') === text,
+  ) as HTMLButtonElement
 }
 
 async function openDialog(): Promise<void> {

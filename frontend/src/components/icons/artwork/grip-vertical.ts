@@ -8,7 +8,7 @@ const CIRCLES = [
   { cx: 9, cy: 19 },
   { cx: 15, cy: 5 },
   { cx: 15, cy: 12 },
-  { cx: 15, cy: 19 }
+  { cx: 15, cy: 19 },
 ]
 
 const ROWS = 3
@@ -17,7 +17,7 @@ const VARIANTS: Variants = {
   normal: {
     opacity: 1,
     scale: 1,
-    transition: { duration: 0.25, ease: 'easeOut' }
+    transition: { duration: 0.25, ease: 'easeOut' },
   },
   animate: (data: { index: number }) => {
     const row = data.index % ROWS
@@ -26,9 +26,9 @@ const VARIANTS: Variants = {
     return {
       opacity: [1, 0.4, 1],
       scale: [1, 0.85, 1],
-      transition: { delay, duration: 1, ease: 'easeInOut' }
+      transition: { delay, duration: 1, ease: 'easeInOut' },
     }
-  }
+  },
 }
 
 const icon: IconDefinition = {
@@ -48,12 +48,12 @@ const icon: IconDefinition = {
             initial: 'normal',
             key: `${circle.cx}-${circle.cy}`,
             r: '1',
-            variants: VARIANTS
+            variants: VARIANTS,
           },
-          () => []
-        )
-      )
-    ])
+          () => [],
+        ),
+      ),
+    ]),
 }
 
 export default icon

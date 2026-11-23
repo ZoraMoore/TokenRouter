@@ -61,16 +61,30 @@ const { t } = useI18n()
 // Panel selection is local to this model. Older responses remain static until
 // every advertised protocol has an attribute summary, preventing partial selectors.
 const selected = ref<ProtocolID | null>(null)
-const selectable = computed(() => !!props.model.attributes && !!props.model.protocols?.length && !!props.model.protocol_attributes &&
-  (props.model.protocols ?? []).every(protocol => !!props.model.protocol_attributes?.[protocol]))
-const activeAttributes = computed(() => selected.value && selectable.value
-  ? props.model.protocol_attributes?.[selected.value]
-  : props.model.attributes)
+const selectable = computed(
+  () =>
+    !!props.model.attributes &&
+    !!props.model.protocols?.length &&
+    !!props.model.protocol_attributes &&
+    (props.model.protocols ?? []).every(
+      (protocol) => !!props.model.protocol_attributes?.[protocol],
+    ),
+)
+const activeAttributes = computed(() =>
+  selected.value && selectable.value
+    ? props.model.protocol_attributes?.[selected.value]
+    : props.model.attributes,
+)
 
 // onOpenChange resets the local protocol when the attribute panel is dismissed.
 function onOpenChange(open: boolean) {
   if (!open) selected.value = null
 }
 
-watch(() => props.model, () => { selected.value = null })
+watch(
+  () => props.model,
+  () => {
+    selected.value = null
+  },
+)
 </script>

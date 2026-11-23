@@ -12,7 +12,8 @@ import type { OpsErrorDetail } from '@/api/admin/ops'
 // These rules also apply to individual upstream attempt descriptions.
 
 /** PayloadSource identifies the stored field represented by a response section. */
-export type PayloadSource = 'client' | 'upstream_message' | 'upstream_detail' | 'upstream_events' | 'message'
+export type PayloadSource =
+  'client' | 'upstream_message' | 'upstream_detail' | 'upstream_events' | 'message'
 
 /** ErrorSummary describes a bounded message and its recorded source. */
 export interface ErrorSummary {
@@ -56,11 +57,11 @@ export function summarizeErrorText(raw: string): ErrorSummary {
     } else if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       const body = parsed as Record<string, unknown>
       const error = body.error
-      const errorMessage = error && typeof error === 'object'
-        ? (error as Record<string, unknown>).message
-        : error
-      const message = [errorMessage, body.message, body.error_description, body.detail]
-        .find(value => typeof value === 'string' && value.trim())
+      const errorMessage =
+        error && typeof error === 'object' ? (error as Record<string, unknown>).message : error
+      const message = [errorMessage, body.message, body.error_description, body.detail].find(
+        (value) => typeof value === 'string' && value.trim(),
+      )
       if (typeof message !== 'string') return { kind: 'json', text: '' }
       text = message
     } else {
@@ -76,7 +77,10 @@ export function summarizeErrorText(raw: string): ErrorSummary {
   text = text.replace(/\s+/g, ' ').trim()
   if (!text) return { kind: 'empty', text: '' }
   // Bound summary length to keep diagnostic bodies from dominating the dialog.
-  return { kind: 'text', text: text.length > SUMMARY_LIMIT ? `${text.slice(0, SUMMARY_LIMIT)}…` : text }
+  return {
+    kind: 'text',
+    text: text.length > SUMMARY_LIMIT ? `${text.slice(0, SUMMARY_LIMIT)}…` : text,
+  }
 }
 
 /** getErrorSummary selects the first recorded error description by diagnostic priority.
@@ -89,7 +93,7 @@ export function getErrorSummary(detail: OpsErrorDetail | null): ErrorSummary {
     ['upstream_message', detail.upstream_error_message],
     ['upstream_detail', detail.upstream_error_detail],
     ['message', detail.message],
-    ['client', detail.error_body]
+    ['client', detail.error_body],
   ]
   for (const [source, candidate] of candidates) {
     const value = meaningfulPayload(candidate)
@@ -109,13 +113,13 @@ export function getErrorPayloads(detail: OpsErrorDetail | null): ErrorPayload[] 
     ['upstream_message', detail.upstream_error_message],
     ['upstream_detail', detail.upstream_error_detail],
     ['upstream_events', detail.upstream_errors],
-    ['message', detail.message]
+    ['message', detail.message],
   ]
   const sections: ErrorPayload[] = []
   for (const [source, candidate] of candidates) {
     const value = meaningfulPayload(candidate)
     if (!value) continue
-    const existing = sections.find(section => section.value === value)
+    const existing = sections.find((section) => section.value === value)
     if (existing) {
       existing.sources.push(source)
     } else {
@@ -135,7 +139,7 @@ export function getAttemptPayload(detail: OpsErrorDetail): string {
     detail.upstream_errors,
     detail.upstream_error_message,
     detail.error_body,
-    detail.message
+    detail.message,
   ]
   for (const candidate of candidates) {
     const value = meaningfulPayload(candidate)

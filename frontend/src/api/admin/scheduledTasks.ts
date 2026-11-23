@@ -85,7 +85,10 @@ export interface ScheduledTaskRunDetail extends ScheduledTaskRun {
 const base = '/admin/scheduled-tasks'
 
 export async function listPlans(signal?: AbortSignal) {
-  const { data } = await apiClient.get<{ items: ScheduledTaskPlan[]; timezone: string }>(`${base}/plans`, { signal })
+  const { data } = await apiClient.get<{ items: ScheduledTaskPlan[]; timezone: string }>(
+    `${base}/plans`,
+    { signal },
+  )
   return data
 }
 
@@ -95,9 +98,10 @@ export async function previewPlan(draft: ScheduledTaskDraft, signal?: AbortSigna
 }
 
 export async function savePlan(draft: ScheduledTaskDraft, id?: number) {
-  const response = id === undefined
-    ? await apiClient.post<ScheduledTaskPlan>(`${base}/plans`, draft)
-    : await apiClient.put<ScheduledTaskPlan>(`${base}/plans/${id}`, draft)
+  const response =
+    id === undefined
+      ? await apiClient.post<ScheduledTaskPlan>(`${base}/plans`, draft)
+      : await apiClient.put<ScheduledTaskPlan>(`${base}/plans/${id}`, draft)
   return response.data
 }
 
@@ -107,7 +111,9 @@ export async function runPlan(id: number) {
 }
 
 export async function listRuns(id: number, signal?: AbortSignal) {
-  const { data } = await apiClient.get<{ items: ScheduledTaskRun[] }>(`${base}/plans/${id}/runs`, { signal })
+  const { data } = await apiClient.get<{ items: ScheduledTaskRun[] }>(`${base}/plans/${id}/runs`, {
+    signal,
+  })
   return data.items
 }
 

@@ -18,34 +18,68 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
-vi.mock('@/stores', () => ({ useAdminSettingsStore: () => ({ opsRealtimeMonitoringEnabled: false }) }))
+vi.mock('@/stores', () => ({
+  useAdminSettingsStore: () => ({ opsRealtimeMonitoringEnabled: false }),
+}))
 
 const disks = {
-  total_mb: 174080, used_mb: 40960, available_mb: 133120,
+  total_mb: 174080,
+  used_mb: 40960,
+  available_mb: 133120,
   disks: [
-    { role: 'system' as const, mount_point: '/', total_mb: 73728, used_mb: 21504, available_mb: 52224, usage_percent: 29.2 },
-    { role: 'data' as const, mount_point: '/mnt/data', total_mb: 100352, used_mb: 19456, available_mb: 80896, usage_percent: 19.4 },
+    {
+      role: 'system' as const,
+      mount_point: '/',
+      total_mb: 73728,
+      used_mb: 21504,
+      available_mb: 52224,
+      usage_percent: 29.2,
+    },
+    {
+      role: 'data' as const,
+      mount_point: '/mnt/data',
+      total_mb: 100352,
+      used_mb: 19456,
+      available_mb: 80896,
+      usage_percent: 19.4,
+    },
   ],
 }
 
 function render(fullscreen = false, includeDisks = true) {
   return mount(OpsDashboardHeader, {
     props: {
-      platform: '', groupId: null, timeRange: '1h', loading: false, lastUpdated: null, fullscreen,
+      platform: '',
+      groupId: null,
+      timeRange: '1h',
+      loading: false,
+      lastUpdated: null,
+      fullscreen,
       overview: {
-        sla: 100, qps: {}, tps: {}, duration: {}, ttft: {},
+        sla: 100,
+        qps: {},
+        tps: {},
+        duration: {},
+        ttft: {},
         system_metrics: { disk_total_mb: 73728, disk_used_mb: 21504, disk_usage_percent: 29.2 },
         ...(includeDisks ? { disks } : {}),
       } as any,
     },
     global: {
-      stubs: { Select: true, FilterDropdown: true, FilterField: true, HelpTooltip: true, BaseDialog: true, Icon: true },
+      stubs: {
+        Select: true,
+        FilterDropdown: true,
+        FilterField: true,
+        HelpTooltip: true,
+        BaseDialog: true,
+        Icon: true,
+      },
     },
   })
 }
 
 describe('服务器磁盘容量', () => {
-  it.each([false, true])('显示合计及两块盘明细，fullscreen=%s', fullscreen => {
+  it.each([false, true])('显示合计及两块盘明细，fullscreen=%s', (fullscreen) => {
     const wrapper = render(fullscreen)
     const card = wrapper.get('[data-testid="ops-disk-capacity"]').text()
     expect(card).toContain('170')

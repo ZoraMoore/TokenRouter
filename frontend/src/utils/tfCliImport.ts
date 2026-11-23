@@ -30,8 +30,7 @@ export interface TfCliImportPayload {
 }
 
 export type TfCliImportResult =
-  | { ok: true; status: 202 }
-  | { ok: false; status?: number; error: string }
+  { ok: true; status: 202 } | { ok: false; status?: number; error: string }
 
 interface TfPingResponse {
   service?: string
@@ -131,11 +130,7 @@ async function signSessionMessage(secret: ArrayBuffer, message: string): Promise
     false,
     ['sign'],
   )
-  const signature = await crypto.subtle.sign(
-    'HMAC',
-    key,
-    new TextEncoder().encode(message),
-  )
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message))
   return encodeBase64Url(new Uint8Array(signature))
 }
 
@@ -175,7 +170,7 @@ async function pingTfCli(
     )
     if (!response.ok) return null
 
-    const data = await response.json() as TfPingResponse
+    const data = (await response.json()) as TfPingResponse
     if (data.service !== 'tf' || data.protocol !== TF_WEB_IMPORT_PROTOCOL) return null
 
     const target: TfCliTarget = { port, verified: false }
@@ -216,9 +211,7 @@ export async function findTfCli(
       { length: TF_PORT_LAST - TF_PORT_FIRST + 1 },
       (_, index) => TF_PORT_FIRST + index,
     )
-    const results = await Promise.all(
-      ports.map((port) => pingTfCli(port, null, controller.signal)),
-    )
+    const results = await Promise.all(ports.map((port) => pingTfCli(port, null, controller.signal)))
     return results.find((target): target is TfCliTarget => target !== null) ?? null
   } finally {
     window.clearTimeout(timeout)
@@ -268,7 +261,7 @@ export async function importKeyToTf(
     )
     let data: { ok?: boolean; error?: string } = {}
     try {
-      data = await response.json() as { ok?: boolean; error?: string }
+      data = (await response.json()) as { ok?: boolean; error?: string }
     } catch {
       // A non-JSON local response is treated as an unknown service error.
     }

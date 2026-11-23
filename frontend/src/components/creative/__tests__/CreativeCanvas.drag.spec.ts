@@ -1,10 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CreativeCanvas from '@/components/creative/CreativeCanvas.vue'
-import {
-  CREATIVE_OUTPUT_DRAG_MIME,
-  serializeCreativeOutputDrag,
-} from '@/utils/creativeDrag'
+import { CREATIVE_OUTPUT_DRAG_MIME, serializeCreativeOutputDrag } from '@/utils/creativeDrag'
 import { outputAssetKey, type LocalAsset } from '@/utils/creativeLocalStore'
 
 const fabricState = vi.hoisted(() => ({
@@ -107,9 +104,15 @@ vi.mock('fabric', () => {
     emit(name: string, event: any): void {
       this.listeners[name]?.forEach((handler) => handler(event))
     }
-    getWidth(): number { return this.width }
-    getHeight(): number { return this.height }
-    getZoom(): number { return this.viewportTransform[0] }
+    getWidth(): number {
+      return this.width
+    }
+    getHeight(): number {
+      return this.height
+    }
+    getZoom(): number {
+      return this.viewportTransform[0]
+    }
     getScenePoint = vi.fn(() => ({
       x: (fabricState.viewportPoint.x - this.viewportTransform[4]) / this.getZoom(),
       y: (fabricState.viewportPoint.y - this.viewportTransform[5]) / this.getZoom(),
@@ -126,17 +129,33 @@ vi.mock('fabric', () => {
       this.height = value.height
     }
     requestRenderAll(): void {}
-    add(...objects: MockObject[]): void { this.objects.push(...objects) }
+    add(...objects: MockObject[]): void {
+      this.objects.push(...objects)
+    }
     remove(...objects: MockObject[]): void {
       this.objects = this.objects.filter((object) => !objects.includes(object))
     }
-    setActiveObject(object: MockObject): void { this.active = object }
-    getActiveObject(): MockObject | null { return this.active }
-    getActiveObjects(): MockObject[] { return this.active ? [this.active] : [] }
-    discardActiveObject(): void { this.active = null }
-    getObjects(): MockObject[] { return this.objects }
-    toObject(): { objects: never[] } { return { objects: [] } }
-    clear(): void { this.objects = [] }
+    setActiveObject(object: MockObject): void {
+      this.active = object
+    }
+    getActiveObject(): MockObject | null {
+      return this.active
+    }
+    getActiveObjects(): MockObject[] {
+      return this.active ? [this.active] : []
+    }
+    discardActiveObject(): void {
+      this.active = null
+    }
+    getObjects(): MockObject[] {
+      return this.objects
+    }
+    toObject(): { objects: never[] } {
+      return { objects: [] }
+    }
+    clear(): void {
+      this.objects = []
+    }
     dispose(): void {}
   }
 
@@ -158,7 +177,10 @@ vi.mock('fabric', () => {
   }
 
   class MockPoint {
-    constructor(public x: number, public y: number) {}
+    constructor(
+      public x: number,
+      public y: number,
+    ) {}
   }
 
   return {
@@ -179,19 +201,24 @@ function makeDropEvent(dataTransfer: Record<string, unknown>): DragEvent {
   return event
 }
 
-async function drop(wrapper: ReturnType<typeof mount>, dataTransfer: Record<string, unknown>): Promise<void> {
+async function drop(
+  wrapper: ReturnType<typeof mount>,
+  dataTransfer: Record<string, unknown>,
+): Promise<void> {
   wrapper.find('.dot-grid').element.dispatchEvent(makeDropEvent(dataTransfer))
   await flushPromises()
 }
 
-function makeWheelEvent(overrides: Partial<{
-  deltaX: number
-  deltaY: number
-  deltaMode: number
-  ctrlKey: boolean
-  offsetX: number
-  offsetY: number
-}> = {}): WheelEvent {
+function makeWheelEvent(
+  overrides: Partial<{
+    deltaX: number
+    deltaY: number
+    deltaMode: number
+    ctrlKey: boolean
+    offsetX: number
+    offsetY: number
+  }> = {},
+): WheelEvent {
   const event = new Event('wheel', { bubbles: true, cancelable: true }) as WheelEvent
   Object.defineProperties(event, {
     deltaX: { configurable: true, value: overrides.deltaX ?? 0 },
@@ -248,11 +275,14 @@ describe('CreativeCanvas 拖放', () => {
       configurable: true,
       value: vi.fn(),
     })
-    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({
-      width: 400,
-      height: 200,
-      close: vi.fn(),
-    })))
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => ({
+        width: 400,
+        height: 200,
+        close: vi.fn(),
+      })),
+    )
   })
 
   it('将外部图片以落点为中心放到画布并保存为源素材', async () => {
@@ -268,7 +298,9 @@ describe('CreativeCanvas 拖放', () => {
       dropEffect: 'copy',
     })
 
-    expect(storeMocks.saveAsset).toHaveBeenCalledWith(expect.objectContaining({ kind: 'source', blob: file }))
+    expect(storeMocks.saveAsset).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'source', blob: file }),
+    )
     expect(fabricState.images).toHaveLength(1)
     expect(fabricState.images[0]).toMatchObject({
       left: 150,
@@ -317,9 +349,11 @@ describe('CreativeCanvas 拖放', () => {
     await drop(wrapper, {
       types: [CREATIVE_OUTPUT_DRAG_MIME],
       files: [],
-      getData: vi.fn((type: string) => type === CREATIVE_OUTPUT_DRAG_MIME
-        ? serializeCreativeOutputDrag({ runId, outputIndex: 1 })
-        : ''),
+      getData: vi.fn((type: string) =>
+        type === CREATIVE_OUTPUT_DRAG_MIME
+          ? serializeCreativeOutputDrag({ runId, outputIndex: 1 })
+          : '',
+      ),
       dropEffect: 'copy',
     })
 
@@ -401,10 +435,12 @@ describe('CreativeCanvas 拖放', () => {
     const wrapper = mountCanvas()
     fabricState.viewportPoint = { x: 150, y: 100 }
     const container = wrapper.find('.dot-grid').element
-    container.dispatchEvent(makeTouchEvent('touchstart', [
-      { clientX: 100, clientY: 100 },
-      { clientX: 200, clientY: 100 },
-    ]))
+    container.dispatchEvent(
+      makeTouchEvent('touchstart', [
+        { clientX: 100, clientY: 100 },
+        { clientX: 200, clientY: 100 },
+      ]),
+    )
     const move = makeTouchEvent('touchmove', [
       { clientX: 100, clientY: 100 },
       { clientX: 220, clientY: 100 },
@@ -423,12 +459,16 @@ describe('CreativeCanvas 拖放', () => {
       global: { stubs: { CropperModal: true, Icon: true } },
     })
     const source = new File(['image'], 'source.png', { type: 'image/png' })
-    await (wrapper.vm as unknown as { addUploadedImage: (blob: Blob) => Promise<void> }).addUploadedImage(source)
+    await (
+      wrapper.vm as unknown as { addUploadedImage: (blob: Blob) => Promise<void> }
+    ).addUploadedImage(source)
     const image = fabricState.images[0]
     fabricState.main.emit('selection:created', { selected: [image] })
     await flushPromises()
 
-    const outline = fabricState.main.objects.find((object: { data?: Record<string, unknown> }) => object.data?.kind === 'anchor-outline')
+    const outline = fabricState.main.objects.find(
+      (object: { data?: Record<string, unknown> }) => object.data?.kind === 'anchor-outline',
+    )
     expect(outline).toMatchObject({
       left: image.left,
       top: image.top,

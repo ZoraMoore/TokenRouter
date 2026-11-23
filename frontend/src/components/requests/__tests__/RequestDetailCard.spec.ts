@@ -6,22 +6,28 @@ import requests from '@/i18n/locales/en/requests'
 import type { RequestDetail } from '@/api/requests'
 
 vi.mock('vue-i18n', async (importOriginal) => ({
-  ...await importOriginal<typeof import('vue-i18n')>(),
+  ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({
     t: (key: string, params?: unknown) => {
-      const value = key.split('.').reduce<unknown>((node, part) =>
-        node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined,
-      { requests })
+      const value = key
+        .split('.')
+        .reduce<unknown>(
+          (node, part) =>
+            node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined,
+          { requests },
+        )
       if (typeof value !== 'string') return key
       // Named placeholders such as {source} are filled the way vue-i18n fills them.
-      const named = params && typeof params === 'object' ? params as Record<string, unknown> : {}
-      return value.replace(/\{(\w+)\}/g, (match, name: string) => name in named ? String(named[name]) : match)
-    }
-  })
+      const named = params && typeof params === 'object' ? (params as Record<string, unknown>) : {}
+      return value.replace(/\{(\w+)\}/g, (match, name: string) =>
+        name in named ? String(named[name]) : match,
+      )
+    },
+  }),
 }))
 
 vi.mock('@/composables/useBalanceDisplay', () => ({
-  useBalanceDisplay: () => ({ formatBalanceAmount: (value: number) => String(value) })
+  useBalanceDisplay: () => ({ formatBalanceAmount: (value: number) => String(value) }),
 }))
 
 // renderDetail mounts diagnostic identity rows with real translations and visible ID values.
@@ -30,15 +36,24 @@ function renderDetail(item: RequestDetail) {
     props: { item },
     global: {
       stubs: {
-        RequestIdLink: defineComponent({ props: ['value'], template: '<span>{{ value }}</span>' })
-      }
-    }
+        RequestIdLink: defineComponent({ props: ['value'], template: '<span>{{ value }}</span>' }),
+      },
+    },
   })
 }
 
 // detail provides one completed request with no unrelated usage or error content.
 function detail(): RequestDetail {
-  return { request_id: 'local', started_at: '2026-10-17T10:00:00Z', method: 'POST', path: '/v1/responses', state: 'completed', legacy: false, usage: [], errors: [] }
+  return {
+    request_id: 'local',
+    started_at: '2026-10-17T10:00:00Z',
+    method: 'POST',
+    path: '/v1/responses',
+    state: 'completed',
+    legacy: false,
+    usage: [],
+    errors: [],
+  }
 }
 
 describe('RequestDetailCard identifiers', () => {
@@ -46,12 +61,37 @@ describe('RequestDetailCard identifiers', () => {
   // Related identifiers keep only the rest, including an ID whose attempt is not listed.
   it('shows owned identifiers on their attempt and lists each identifier once', () => {
     const item = detail()
-    item.attempts = [{ number: 1, provider_id: 7, upstream_request_id: 'chosen', upstream_request_id_header: 'X-Client-Request-Id' }]
+    item.attempts = [
+      {
+        number: 1,
+        provider_id: 7,
+        upstream_request_id: 'chosen',
+        upstream_request_id_header: 'X-Client-Request-Id',
+      },
+    ]
     item.aliases = [
       { kind: 'caller', value: 'client', source: 'X-Client-Request-ID' },
-      { kind: 'upstream_request', value: 'chosen', source: 'X-Client-Request-Id', attempt_number: 1, provider_id: 7 },
-      { kind: 'response', value: 'resp_result', source: 'response.id', attempt_number: 1, provider_id: 7 },
-      { kind: 'upstream_request', value: 'chosen', source: 'X-Request-Id', attempt_number: 2, provider_id: 8 }
+      {
+        kind: 'upstream_request',
+        value: 'chosen',
+        source: 'X-Client-Request-Id',
+        attempt_number: 1,
+        provider_id: 7,
+      },
+      {
+        kind: 'response',
+        value: 'resp_result',
+        source: 'response.id',
+        attempt_number: 1,
+        provider_id: 7,
+      },
+      {
+        kind: 'upstream_request',
+        value: 'chosen',
+        source: 'X-Request-Id',
+        attempt_number: 2,
+        provider_id: 8,
+      },
     ]
     const wrapper = renderDetail(item)
     const [attemptDetails, related] = wrapper.findAll('dl').slice(-2)
@@ -71,8 +111,20 @@ describe('RequestDetailCard identifiers', () => {
   it('shows multiple unnumbered provider failures', () => {
     const item = detail()
     item.attempts = [
-      { number: 0, provider_id: 7, outcome: 'failed', stage: 'provider_auth', reason: 'first failure' },
-      { number: 0, provider_id: 8, outcome: 'failed', stage: 'provider_auth', reason: 'second failure' }
+      {
+        number: 0,
+        provider_id: 7,
+        outcome: 'failed',
+        stage: 'provider_auth',
+        reason: 'first failure',
+      },
+      {
+        number: 0,
+        provider_id: 8,
+        outcome: 'failed',
+        stage: 'provider_auth',
+        reason: 'second failure',
+      },
     ]
     const wrapper = renderDetail(item)
     expect(wrapper.text()).toContain('Provider authentication error')
@@ -101,7 +153,20 @@ describe('RequestDetailCard identifiers', () => {
     item.failure_timings = { upstream_started_ms: 12 }
     expect(renderDetail(item).find('section h3').text()).toBe('Failure timing')
 
-    item.usage = [{ id: 3, model: 'model-a', input_tokens: 1, output_tokens: 1, actual_cost: 0, timings: { ttft_mode: 'first_output', upstream_stream: true, values: { attempt_number: 2, upstream_started_ms: 40 } } }]
+    item.usage = [
+      {
+        id: 3,
+        model: 'model-a',
+        input_tokens: 1,
+        output_tokens: 1,
+        actual_cost: 0,
+        timings: {
+          ttft_mode: 'first_output',
+          upstream_stream: true,
+          values: { attempt_number: 2, upstream_started_ms: 40 },
+        },
+      },
+    ]
     const wrapper = renderDetail(item)
     expect(wrapper.find('section h3').text()).toBe('Timing')
     expect(wrapper.text()).toContain('Failure timing')

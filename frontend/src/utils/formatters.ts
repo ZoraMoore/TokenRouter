@@ -24,9 +24,10 @@ export function formatMultiplier(val: number): string {
  * @returns 格式化后的字符串，如 "950", "272k", "1.5m"
  */
 export function formatCompactTokenCount(value: number): string {
-  const compact = (divided: number): string => new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: divided >= 100 ? 0 : 1,
-  }).format(divided)
+  const compact = (divided: number): string =>
+    new Intl.NumberFormat(undefined, {
+      maximumFractionDigits: divided >= 100 ? 0 : 1,
+    }).format(divided)
   if (value >= 1_000_000) {
     return `${compact(value / 1_000_000)}m`
   }

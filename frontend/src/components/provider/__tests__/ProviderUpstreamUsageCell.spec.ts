@@ -11,34 +11,36 @@ vi.mock('vue-i18n', async () => {
       t: (key: string, params?: Record<string, unknown>) => {
         if (!params) return key
         return `${key}:${Object.values(params).join('|')}`
-      }
-    })
+      },
+    }),
   }
 })
 
 const IconStub = defineComponent({
   props: ['name'],
-  template: '<span :data-icon="name" />'
+  template: '<span :data-icon="name" />',
 })
 
 const UsageProgressBarStub = defineComponent({
   props: ['label', 'utilization', 'resetsAt'],
-  template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ resetsAt }}</div>'
+  template: '<div class="usage-bar">{{ label }}|{{ utilization }}|{{ resetsAt }}</div>',
 })
 
-const provider = (extra: Record<string, unknown> = {}) => ({
-  id: 17,
-  name: 'API key',
-  platform: 'openai',
-  type: 'apikey',
-  extra,
-  credentials: { base_url: 'https://gateway.example.test' }
-}) as any
+const provider = (extra: Record<string, unknown> = {}) =>
+  ({
+    id: 17,
+    name: 'API key',
+    platform: 'openai',
+    type: 'apikey',
+    extra,
+    credentials: { base_url: 'https://gateway.example.test' },
+  }) as any
 
-const mountCell = (props: Record<string, unknown> = {}) => mount(ProviderUpstreamUsageCell, {
-  props: { provider: provider(), ...props },
-  global: { stubs: { Icon: IconStub, UsageProgressBar: UsageProgressBarStub } }
-})
+const mountCell = (props: Record<string, unknown> = {}) =>
+  mount(ProviderUpstreamUsageCell, {
+    props: { provider: provider(), ...props },
+    global: { stubs: { Icon: IconStub, UsageProgressBar: UsageProgressBarStub } },
+  })
 
 describe('ProviderUpstreamUsageCell', () => {
   it('只在手动点击时触发强制查询', async () => {
@@ -63,7 +65,7 @@ describe('ProviderUpstreamUsageCell', () => {
         limits: [
           { name: '5h', used: 2, limit: 10, remaining: 8, reset_at: '2026-08-20T05:00:00Z' },
           { name: '1d', used: 3, limit: 20, remaining: 17 },
-          { name: '7d', used: 4, limit: 30, remaining: 26 }
+          { name: '7d', used: 4, limit: 30, remaining: 26 },
         ],
         subscription: {
           plan_name: 'Pro',
@@ -72,11 +74,11 @@ describe('ProviderUpstreamUsageCell', () => {
           limits: [
             { name: 'daily', used: 1, limit: 10, remaining: 9 },
             { name: 'weekly', used: 2, limit: 20, remaining: 18 },
-            { name: 'monthly', used: 3, limit: 30, remaining: 27 }
-          ]
+            { name: 'monthly', used: 3, limit: 30, remaining: 27 },
+          ],
         },
-        expires_at: '2026-09-01T00:00:00Z'
-      }
+        expires_at: '2026-09-01T00:00:00Z',
+      },
     })
 
     expect(wrapper.text()).toContain('admin.providers.upstreamUsage.remainingLine:75 USD')
@@ -85,8 +87,12 @@ describe('ProviderUpstreamUsageCell', () => {
     expect(wrapper.findAll('.usage-bar')).toHaveLength(6)
     expect(wrapper.text()).toContain('Pro')
     expect(wrapper.text()).toContain('admin.providers.upstreamUsage.expiresAt')
-    expect(wrapper.get('[data-testid="upstream-subscription-row"]').classes()).toContain('justify-end')
-    expect(wrapper.get('[data-testid="upstream-subscription-row"]').classes()).toContain('lg:justify-start')
+    expect(wrapper.get('[data-testid="upstream-subscription-row"]').classes()).toContain(
+      'justify-end',
+    )
+    expect(wrapper.get('[data-testid="upstream-subscription-row"]').classes()).toContain(
+      'lg:justify-start',
+    )
   })
 
   it('查询中的骨架在移动端卡片里与结果一样靠右', () => {
@@ -100,7 +106,7 @@ describe('ProviderUpstreamUsageCell', () => {
     const request = vi.fn()
     const wrapper = mountCell({
       request,
-      error: { code: 'UPSTREAM_USAGE_TIMEOUT', message: 'timeout' }
+      error: { code: 'UPSTREAM_USAGE_TIMEOUT', message: 'timeout' },
     })
     expect(wrapper.text()).toContain('admin.providers.upstreamUsage.errors.UPSTREAM_USAGE_TIMEOUT')
     await wrapper.find('button').trigger('click')
@@ -116,9 +122,9 @@ describe('ProviderUpstreamUsageCell', () => {
           provider: 'sub2api',
           mode: 'subscription',
           unit: 'USD',
-          subscription: { plan_name: 'Unlimited', unlimited: true, expires_at: null }
-        }
-      }
+          subscription: { plan_name: 'Unlimited', unlimited: true, expires_at: null },
+        },
+      },
     })
     expect(wrapper.text()).toContain('admin.providers.upstreamUsage.unlimited:Unlimited')
   })
@@ -134,14 +140,14 @@ describe('ProviderUpstreamUsageCell', () => {
         unit: 'USD',
         balance: { remaining: 1264.28 },
         limits: [
-          { name: 'token_quota', used: 3954.5655, limit: 100000000, remaining: 99996045.4345 }
+          { name: 'token_quota', used: 3954.5655, limit: 100000000, remaining: 99996045.4345 },
         ],
         subscription: {
           plan_name: 'New API',
           unlimited: false,
-          remaining: 99996045.4345
-        }
-      }
+          remaining: 99996045.4345,
+        },
+      },
     })
 
     const button = wrapper.find('button')
@@ -167,8 +173,8 @@ describe('ProviderUpstreamUsageCell', () => {
         unit: 'USD',
         balance: { used: 171.76, total: 1436.04, remaining: 1264.28 },
         limits: [{ name: 'token_quota', used: 171.76, limit: 1436.04, remaining: 1264.28 }],
-        subscription: { plan_name: 'Default Token', unlimited: false, remaining: 1264.28 }
-      }
+        subscription: { plan_name: 'Default Token', unlimited: false, remaining: 1264.28 },
+      },
     })
 
     expect(wrapper.text().replaceAll(',', '')).toContain('1264.28 USD')
@@ -185,8 +191,8 @@ describe('ProviderUpstreamUsageCell', () => {
         mode: 'balance',
         unit: 'USD',
         balance: { remaining: 1264.28 },
-        subscription: { plan_name: 'tf', unlimited: true }
-      }
+        subscription: { plan_name: 'tf', unlimited: true },
+      },
     })
 
     expect(wrapper.text().replaceAll(',', '')).toContain('1264.28 USD')
@@ -205,8 +211,8 @@ describe('ProviderUpstreamUsageCell', () => {
         unit: 'USD',
         balance: { used: 22460.664473, total: 23361.154657, remaining: 900.490184 },
         limits: [{ name: 'key_quota', used: 206.4, limit: 1000, remaining: 793.6 }],
-        subscription: { plan_name: 'cc b', unlimited: false, remaining: 793.6 }
-      }
+        subscription: { plan_name: 'cc b', unlimited: false, remaining: 793.6 },
+      },
     })
 
     expect(wrapper.text().replaceAll(',', '')).toContain('900.49 USD')
@@ -231,8 +237,8 @@ describe('ProviderUpstreamUsageCell', () => {
         provider: 'sub2api',
         mode: 'balance',
         unit: 'USD',
-        balance: { remaining: 10 }
-      }
+        balance: { remaining: 10 },
+      },
     })
     expect(wrapper.find('[data-testid="provider-upstream-usage"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('10 USD')
@@ -243,7 +249,7 @@ describe('ProviderUpstreamUsageCell', () => {
       provider: {
         ...provider(),
         platform: 'kimi',
-        credentials: { provider_mode: 'coding' }
+        credentials: { provider_mode: 'coding' },
       },
       result: {
         provider_id: 17,
@@ -252,8 +258,8 @@ describe('ProviderUpstreamUsageCell', () => {
         provider: 'kimi',
         mode: 'limits',
         unit: 'PERCENT',
-        limits: [{ name: '5h', used: 75, limit: 100, remaining: 25 }]
-      }
+        limits: [{ name: '5h', used: 75, limit: 100, remaining: 25 }],
+      },
     })
     expect(wrapper.text()).toContain('5h|75|')
     expect(wrapper.text()).not.toContain('PERCENT')
@@ -262,7 +268,7 @@ describe('ProviderUpstreamUsageCell', () => {
       provider: {
         ...provider(),
         platform: 'deepseek',
-        credentials: { provider_mode: 'payg' }
+        credentials: { provider_mode: 'payg' },
       },
       result: {
         provider_id: 17,
@@ -274,9 +280,9 @@ describe('ProviderUpstreamUsageCell', () => {
         balance: { remaining: 12.5 },
         balances: [
           { currency: 'CNY', remaining: 12.5 },
-          { currency: 'USD', remaining: 1.25 }
-        ]
-      }
+          { currency: 'USD', remaining: 1.25 },
+        ],
+      },
     })
     expect(wrapper.text()).toContain('CNY 12.5 · USD 1.25')
   })
@@ -297,10 +303,10 @@ describe('ProviderUpstreamUsageCell', () => {
             mode: 'balance',
             unit: 'CNY',
             balance: { remaining: 9.5 },
-            observed_at: '2026-08-23T00:00:00Z'
-          }
-        }
-      }
+            observed_at: '2026-08-23T00:00:00Z',
+          },
+        },
+      },
     })
     expect(wrapper.text()).toContain('9.5 CNY')
     expect(request).not.toHaveBeenCalled()
@@ -311,8 +317,8 @@ describe('ProviderUpstreamUsageCell', () => {
       provider: {
         ...provider(),
         platform: 'zhipu',
-        credentials: { provider_mode: 'payg' }
-      }
+        credentials: { provider_mode: 'payg' },
+      },
     })
     expect(wrapper.find('[data-testid="provider-upstream-usage"]').exists()).toBe(false)
     expect(wrapper.find('button').exists()).toBe(false)

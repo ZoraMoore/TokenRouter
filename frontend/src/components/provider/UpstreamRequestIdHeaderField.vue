@@ -22,7 +22,7 @@ const OFFICIAL_REQUEST_ID_HEADERS: Record<string, { platform: string; header: st
   anthropic: { platform: 'Anthropic', header: 'request-id' },
   gemini: { platform: 'Gemini', header: 'x-goog-request-id' },
   antigravity: { platform: 'Antigravity', header: 'x-goog-request-id' },
-  grok: { platform: 'Grok', header: 'xai-request-id' }
+  grok: { platform: 'Grok', header: 'xai-request-id' },
 }
 
 // 只有 API Key 接入可能指向第三方中继；OAuth / Bedrock / Service Account 都直连官方。
@@ -33,15 +33,17 @@ const examples = computed<HeaderExample[]>(() => {
     items.push({
       label: 'Sub2API',
       header: 'X-Client-Request-ID',
-      note: t('admin.providers.upstreamRequestIdHeaderHelp.sub2apiNote')
+      note: t('admin.providers.upstreamRequestIdHeaderHelp.sub2apiNote'),
     })
     items.push({ label: 'new-api / one-api', header: 'X-Oneapi-Request-Id' })
   }
   const official = props.platform ? OFFICIAL_REQUEST_ID_HEADERS[props.platform] : undefined
   if (official) {
     items.push({
-      label: t('admin.providers.upstreamRequestIdHeaderHelp.official', { platform: official.platform }),
-      header: official.header
+      label: t('admin.providers.upstreamRequestIdHeaderHelp.official', {
+        platform: official.platform,
+      }),
+      header: official.header,
     })
   }
   return items
@@ -55,12 +57,17 @@ const examples = computed<HeaderExample[]>(() => {
       <HelpTooltip width-class="w-80">
         <p>{{ t('admin.providers.upstreamRequestIdHeaderHelp.intro') }}</p>
         <template v-if="examples.length">
-          <p class="mt-2 font-medium">{{ t('admin.providers.upstreamRequestIdHeaderHelp.examplesTitle') }}</p>
+          <p class="mt-2 font-medium">{{
+            t('admin.providers.upstreamRequestIdHeaderHelp.examplesTitle')
+          }}</p>
           <ul class="mt-1 space-y-1.5">
             <li v-for="item in examples" :key="item.label">
               <div class="flex items-center justify-between gap-3">
                 <span class="text-gray-300">{{ item.label }}</span>
-                <code class="select-all rounded-compact bg-white/10 px-1.5 py-0.5 font-mono text-xs text-white">{{ item.header }}</code>
+                <code
+                  class="select-all rounded-compact bg-white/10 px-1.5 py-0.5 font-mono text-xs text-white"
+                  >{{ item.header }}</code
+                >
               </div>
               <p v-if="item.note" class="mt-0.5 text-gray-400">{{ item.note }}</p>
             </li>

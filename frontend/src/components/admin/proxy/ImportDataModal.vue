@@ -126,7 +126,7 @@ watch(
         fileInput.value.value = ''
       }
     }
-  }
+  },
 )
 
 const openFilePicker = () => {
@@ -179,7 +179,7 @@ const handleImport = async () => {
     const msgParams: Record<string, unknown> = {
       proxy_created: res.proxy_created,
       proxy_reused: res.proxy_reused,
-      proxy_failed: res.proxy_failed
+      proxy_failed: res.proxy_failed,
     }
 
     if (res.proxy_failed > 0) {

@@ -21,7 +21,9 @@
         @rowClick="(row) => emit('openErrorDetail', row.id)"
       >
         <template #cell-created_at="{ row }">
-          <span class="text-sm text-gray-600 dark:text-gray-400">{{ formatDateTime(row.created_at) }}</span>
+          <span class="text-sm text-gray-600 dark:text-gray-400">{{
+            formatDateTime(row.created_at)
+          }}</span>
         </template>
 
         <template #cell-request_id="{ row }">
@@ -29,7 +31,10 @@
         </template>
 
         <template #cell-type="{ row }">
-          <span class="inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium" :class="getTypeBadge(row).className">
+          <span
+            class="inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium"
+            :class="getTypeBadge(row).className"
+          >
             {{ getTypeBadge(row).label }}
           </span>
         </template>
@@ -37,11 +42,15 @@
         <template #cell-endpoint="{ row }">
           <div class="max-w-[320px] space-y-1 text-xs">
             <div class="break-all text-gray-700 dark:text-gray-300">
-              <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.inbound') }}:</span>
+              <span class="font-medium text-gray-500 dark:text-gray-400"
+                >{{ t('usage.inbound') }}:</span
+              >
               <span class="ml-1">{{ row.inbound_endpoint?.trim() || '-' }}</span>
             </div>
             <div v-if="row.upstream_endpoint" class="break-all text-gray-700 dark:text-gray-300">
-              <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.upstream') }}:</span>
+              <span class="font-medium text-gray-500 dark:text-gray-400"
+                >{{ t('usage.upstream') }}:</span
+              >
               <span class="ml-1">{{ row.upstream_endpoint?.trim() || '-' }}</span>
             </div>
           </div>
@@ -53,10 +62,18 @@
 
         <template #cell-model="{ row }">
           <div v-if="hasModelMapping(row)" class="space-y-0.5 text-xs">
-            <div class="break-all font-medium text-gray-900 dark:text-white">{{ row.requested_model }}</div>
-            <div class="break-all text-gray-500 dark:text-gray-400"><span class="mr-0.5">↳</span>{{ row.upstream_model }}</div>
+            <div class="break-all font-medium text-gray-900 dark:text-white">{{
+              row.requested_model
+            }}</div>
+            <div class="break-all text-gray-500 dark:text-gray-400"
+              ><span class="mr-0.5">↳</span>{{ row.upstream_model }}</div
+            >
           </div>
-          <span v-else-if="displayModel(row)" class="text-sm font-medium text-gray-900 dark:text-white">{{ displayModel(row) }}</span>
+          <span
+            v-else-if="displayModel(row)"
+            class="text-sm font-medium text-gray-900 dark:text-white"
+            >{{ displayModel(row) }}</span
+          >
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
 
@@ -81,7 +98,9 @@
             >
               {{ row.user_email }}
             </button>
-            <span v-else class="font-medium text-gray-900 dark:text-white">{{ row.user_email || '-' }}</span>
+            <span v-else class="font-medium text-gray-900 dark:text-white">{{
+              row.user_email || '-'
+            }}</span>
             <span class="ml-1 text-gray-500 dark:text-gray-400">#{{ row.user_id }}</span>
           </div>
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
@@ -89,11 +108,14 @@
 
         <template #cell-api_key="{ row }">
           <div v-if="row.api_key_id || row.api_key_name" class="text-sm">
-            <span class="text-gray-900 dark:text-white">{{ row.api_key_name || '#' + row.api_key_id }}</span>
+            <span class="text-gray-900 dark:text-white">{{
+              row.api_key_name || '#' + row.api_key_id
+            }}</span>
             <span
               v-if="row.api_key_deleted"
               class="ml-1 inline-flex items-center rounded-compact px-1 py-px text-xs font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30"
-            >{{ t('admin.ops.errorLog.keyDeletedBadge') }}</span>
+              >{{ t('admin.ops.errorLog.keyDeletedBadge') }}</span
+            >
           </div>
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
@@ -103,7 +125,8 @@
             v-if="row.provider_id"
             class="text-sm text-gray-900 dark:text-white"
             :title="t('admin.ops.errorLog.providerId') + ' ' + row.provider_id"
-          >{{ row.provider_name || '#' + row.provider_id }}</span>
+            >{{ row.provider_name || '#' + row.provider_id }}</span
+          >
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
 
@@ -115,17 +138,25 @@
 
         <template #cell-status="{ row }">
           <div class="flex items-center gap-1.5">
-            <span class="inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium" :class="getStatusClass(row.status_code)">
+            <span
+              class="inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium"
+              :class="getStatusClass(row.status_code)"
+            >
               {{ row.status_code }}
             </span>
             <span
               v-if="row.severity"
-              :class="['rounded-compact px-1.5 py-0.5 text-xs font-medium', getSeverityClass(row.severity)]"
-            >{{ row.severity }}</span>
+              :class="[
+                'rounded-compact px-1.5 py-0.5 text-xs font-medium',
+                getSeverityClass(row.severity),
+              ]"
+              >{{ row.severity }}</span
+            >
             <span
               v-if="row.request_type != null && row.request_type > 0"
               class="inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-800 dark:bg-dark-700 dark:text-gray-200"
-            >{{ formatRequestType(row.request_type) }}</span>
+              >{{ formatRequestType(row.request_type) }}</span
+            >
           </div>
         </template>
 
@@ -134,7 +165,8 @@
             v-if="row.message"
             class="block max-w-[280px] truncate text-sm text-gray-600 dark:text-gray-400"
             :title="row.message"
-          >{{ formatSmartMessage(row.message) || '-' }}</span>
+            >{{ formatSmartMessage(row.message) || '-' }}</span
+          >
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
 
@@ -143,14 +175,17 @@
             v-if="row.user_agent"
             class="block max-w-[320px] truncate text-sm text-gray-600 dark:text-gray-400"
             :title="row.user_agent"
-          >{{ row.user_agent }}</span>
+            >{{ row.user_agent }}</span
+          >
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
 
         <template #cell-client_ip="{ row }">
           <div @click.stop>
             <div v-if="row.client_ip">
-              <span class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ row.client_ip }}</span>
+              <span class="text-sm font-mono text-gray-600 dark:text-gray-400">{{
+                row.client_ip
+              }}</span>
               <IpGeoCell :ip="row.client_ip" />
             </div>
             <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
@@ -226,7 +261,7 @@ const allColumns = computed<Column[]>(() => [
 const columns = computed<Column[]>(() =>
   props.visibleColumnKeys
     ? allColumns.value.filter((c) => props.visibleColumnKeys!.includes(c.key))
-    : allColumns.value
+    : allColumns.value,
 )
 
 function isUpstreamRow(log: OpsErrorLog): boolean {
@@ -251,11 +286,16 @@ function displayModel(log: OpsErrorLog): string {
 
 function formatRequestType(type: number | null | undefined): string {
   switch (type) {
-    case 1: return t('admin.ops.errorLog.requestTypeSync')
-    case 2: return t('admin.ops.errorLog.requestTypeStream')
-    case 3: return t('admin.ops.errorLog.requestTypeWs')
-    case 4: return t('admin.ops.errorLog.requestTypeCyber')
-    default: return ''
+    case 1:
+      return t('admin.ops.errorLog.requestTypeSync')
+    case 2:
+      return t('admin.ops.errorLog.requestTypeStream')
+    case 3:
+      return t('admin.ops.errorLog.requestTypeWs')
+    case 4:
+      return t('admin.ops.errorLog.requestTypeCyber')
+    default:
+      return ''
   }
 }
 
@@ -265,26 +305,47 @@ function getTypeBadge(log: OpsErrorLog): { label: string; className: string } {
   const owner = String(log.error_owner || '').toLowerCase()
 
   if (isUpstreamRow(log)) {
-    return { label: t('admin.ops.errorLog.typeUpstream'), className: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' }
+    return {
+      label: t('admin.ops.errorLog.typeUpstream'),
+      className: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+    }
   }
   if (phase === 'request' && owner === 'client') {
-    return { label: t('admin.ops.errorLog.typeRequest'), className: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' }
+    return {
+      label: t('admin.ops.errorLog.typeRequest'),
+      className: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
+    }
   }
   if (phase === 'auth' && owner === 'client') {
-    return { label: t('admin.ops.errorLog.typeAuth'), className: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200' }
+    return {
+      label: t('admin.ops.errorLog.typeAuth'),
+      className: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
+    }
   }
   if (phase === 'provider_auth') {
-    return { label: t('admin.ops.errorLog.typeProviderAuth'), className: 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200' }
+    return {
+      label: t('admin.ops.errorLog.typeProviderAuth'),
+      className: 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200',
+    }
   }
   if (phase === 'routing' && owner === 'platform') {
-    return { label: t('admin.ops.errorLog.typeRouting'), className: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200' }
+    return {
+      label: t('admin.ops.errorLog.typeRouting'),
+      className: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
+    }
   }
   if (phase === 'internal' && owner === 'platform') {
-    return { label: t('admin.ops.errorLog.typeInternal'), className: 'bg-gray-100 text-gray-800 dark:bg-dark-700 dark:text-gray-200' }
+    return {
+      label: t('admin.ops.errorLog.typeInternal'),
+      className: 'bg-gray-100 text-gray-800 dark:bg-dark-700 dark:text-gray-200',
+    }
   }
 
   const fallback = phase || owner || t('common.unknown')
-  return { label: fallback, className: 'bg-gray-100 text-gray-800 dark:bg-dark-700 dark:text-gray-200' }
+  return {
+    label: fallback,
+    className: 'bg-gray-100 text-gray-800 dark:bg-dark-700 dark:text-gray-200',
+  }
 }
 
 interface Props {
@@ -339,9 +400,12 @@ function formatSmartMessage(msg: string): string {
     }
   }
 
-  if (msg.includes('context deadline exceeded')) return t('admin.ops.errorLog.commonErrors.contextDeadlineExceeded')
-  if (msg.includes('connection refused')) return t('admin.ops.errorLog.commonErrors.connectionRefused')
-  if (msg.toLowerCase().includes('rate limit')) return t('admin.ops.errorLog.commonErrors.rateLimit')
+  if (msg.includes('context deadline exceeded'))
+    return t('admin.ops.errorLog.commonErrors.contextDeadlineExceeded')
+  if (msg.includes('connection refused'))
+    return t('admin.ops.errorLog.commonErrors.connectionRefused')
+  if (msg.toLowerCase().includes('rate limit'))
+    return t('admin.ops.errorLog.commonErrors.rateLimit')
 
   return msg.length > 200 ? msg.substring(0, 200) + '...' : msg
 }

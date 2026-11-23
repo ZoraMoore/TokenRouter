@@ -284,7 +284,7 @@ describe('useAppStore', () => {
       await expect(
         store.withLoading(async () => {
           throw new Error('操作失败')
-        })
+        }),
       ).rejects.toThrow('操作失败')
 
       expect(store.loading).toBe(false)
@@ -500,7 +500,7 @@ describe('useAppStore', () => {
         custom_endpoints: [],
         linuxdo_oauth_enabled: false,
         backend_mode_enabled: false,
-        version: '1.0.0'
+        version: '1.0.0',
       })
 
       const store = useAppStore()

@@ -55,7 +55,9 @@ describe('ProviderActionMenu — spark shadow 按钮可见性', () => {
       props: { show: true, provider, position },
       global: { stubs: { teleport: true } },
     })
-    const action = wrapper.findAll('button').find(button => button.text().includes('providerIQ.title'))
+    const action = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('providerIQ.title'))
     expect(action).toBeDefined()
     await action!.trigger('click')
     expect(wrapper.emitted('iq-test')?.[0]).toEqual([provider])
@@ -87,18 +89,27 @@ describe('ProviderActionMenu — spark shadow 按钮可见性', () => {
       attachTo: document.body,
     })
 
-    const scoreButton = getBodyButtons().find(button => button.textContent?.includes('admin.providers.advancedSchedulerScore.action'))
+    const scoreButton = getBodyButtons().find((button) =>
+      button.textContent?.includes('admin.providers.advancedSchedulerScore.action'),
+    )
     expect(scoreButton).toBeDefined()
 
     scoreButton!.click()
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.emitted('advanced-scheduler-score')?.[0]?.[0]).toMatchObject({ id: provider.id, name: provider.name })
+    expect(wrapper.emitted('advanced-scheduler-score')?.[0]?.[0]).toMatchObject({
+      id: provider.id,
+      name: provider.name,
+    })
     wrapper.unmount()
   })
 
   it('普通提供商显示「复制提供商」按钮', () => {
-    const provider = makeProvider({ platform: 'anthropic', type: 'apikey', parent_provider_id: null })
+    const provider = makeProvider({
+      platform: 'anthropic',
+      type: 'apikey',
+      parent_provider_id: null,
+    })
     const wrapper = mount(ProviderActionMenu, {
       props: { show: true, provider, position },
       attachTo: document.body,
@@ -117,24 +128,33 @@ describe('ProviderActionMenu — spark shadow 按钮可见性', () => {
     wrapper.unmount()
   })
 
-  it.each(['oauth', 'setup-token'] as const)('%s 提供商隐藏「复制提供商」按钮，避免共享可轮换令牌', (type) => {
-    const provider = makeProvider({ platform: 'openai', type, parent_provider_id: null })
-    const wrapper = mount(ProviderActionMenu, {
-      props: { show: true, provider, position },
-      attachTo: document.body,
-    })
-    expect(getBodyText()).not.toContain('admin.providers.duplicateProvider')
-    wrapper.unmount()
-  })
+  it.each(['oauth', 'setup-token'] as const)(
+    '%s 提供商隐藏「复制提供商」按钮，避免共享可轮换令牌',
+    (type) => {
+      const provider = makeProvider({ platform: 'openai', type, parent_provider_id: null })
+      const wrapper = mount(ProviderActionMenu, {
+        props: { show: true, provider, position },
+        attachTo: document.body,
+      })
+      expect(getBodyText()).not.toContain('admin.providers.duplicateProvider')
+      wrapper.unmount()
+    },
+  )
 
   it('点击「复制提供商」触发 duplicate 事件并携带 provider', async () => {
-    const provider = makeProvider({ platform: 'anthropic', type: 'apikey', parent_provider_id: null })
+    const provider = makeProvider({
+      platform: 'anthropic',
+      type: 'apikey',
+      parent_provider_id: null,
+    })
     const wrapper = mount(ProviderActionMenu, {
       props: { show: true, provider, position },
       attachTo: document.body,
     })
 
-    const duplicateBtn = getBodyButtons().find(b => b.textContent?.includes('admin.providers.duplicateProvider'))
+    const duplicateBtn = getBodyButtons().find((b) =>
+      b.textContent?.includes('admin.providers.duplicateProvider'),
+    )
     expect(duplicateBtn).toBeDefined()
 
     duplicateBtn!.click()
@@ -167,7 +187,11 @@ describe('ProviderActionMenu — spark shadow 按钮可见性', () => {
   })
 
   it('非 OpenAI 提供商隐藏「创建 spark 影子」按钮', () => {
-    const provider = makeProvider({ platform: 'antigravity', type: 'oauth', parent_provider_id: null })
+    const provider = makeProvider({
+      platform: 'antigravity',
+      type: 'oauth',
+      parent_provider_id: null,
+    })
     const wrapper = mount(ProviderActionMenu, {
       props: { show: true, provider, position },
       attachTo: document.body,
@@ -241,7 +265,9 @@ describe('ProviderActionMenu — spark shadow 按钮可见性', () => {
     })
 
     // Content is teleported to body — find button by text there
-    const sparkBtn = getBodyButtons().find(b => b.textContent?.includes('admin.providers.createSparkShadow'))
+    const sparkBtn = getBodyButtons().find((b) =>
+      b.textContent?.includes('admin.providers.createSparkShadow'),
+    )
     expect(sparkBtn).toBeDefined()
 
     sparkBtn!.click()

@@ -6,7 +6,7 @@
       <span
         :class="[
           'inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5 text-xs font-medium',
-          capacityClass(concurrencyUsed, concurrencyMax)
+          capacityClass(concurrencyUsed, concurrencyMax),
         ]"
       >
         <Icon name="grid" size="md" class="h-2.5 w-2.5" />
@@ -21,7 +21,7 @@
       <span
         :class="[
           'inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5 text-xs font-medium',
-          capacityClass(sessionsUsed, sessionsMax)
+          capacityClass(sessionsUsed, sessionsMax),
         ]"
       >
         <Icon name="users" size="md" class="h-2.5 w-2.5" />
@@ -36,7 +36,7 @@
       <span
         :class="[
           'inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5 text-xs font-medium',
-          capacityClass(rpmUsed, rpmMax)
+          capacityClass(rpmUsed, rpmMax),
         ]"
       >
         <Icon name="clock" size="md" class="h-2.5 w-2.5" />
@@ -69,14 +69,14 @@ const props = withDefaults(defineProps<Props>(), {
   sessionsUsed: 0,
   sessionsMax: 0,
   rpmUsed: 0,
-  rpmMax: 0
+  rpmMax: 0,
 })
 
 // 模型广场需要横向展示，分组管理表格默认保持竖向展示。
 const layoutClass = computed(() =>
   props.layout === 'horizontal'
     ? 'flex flex-row flex-wrap items-center gap-1'
-    : 'flex flex-col gap-1'
+    : 'flex flex-col gap-1',
 )
 
 function capacityClass(used: number, max: number): string {

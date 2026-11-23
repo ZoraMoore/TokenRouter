@@ -42,16 +42,24 @@
       @update:reset-timezone="emit('update:limit', 'resetTimezone', $event)"
       @update:quota-notify-daily-enabled="emit('update:notify', 'daily', 'enabled', $event)"
       @update:quota-notify-daily-threshold="emit('update:notify', 'daily', 'threshold', $event)"
-      @update:quota-notify-daily-threshold-type="emit('update:notify', 'daily', 'thresholdType', $event)"
+      @update:quota-notify-daily-threshold-type="
+        emit('update:notify', 'daily', 'thresholdType', $event)
+      "
       @update:quota-notify-weekly-enabled="emit('update:notify', 'weekly', 'enabled', $event)"
       @update:quota-notify-monthly-enabled="emit('update:notify', 'monthly', 'enabled', $event)"
       @update:quota-notify-weekly-threshold="emit('update:notify', 'weekly', 'threshold', $event)"
       @update:quota-notify-monthly-threshold="emit('update:notify', 'monthly', 'threshold', $event)"
-      @update:quota-notify-weekly-threshold-type="emit('update:notify', 'weekly', 'thresholdType', $event)"
-      @update:quota-notify-monthly-threshold-type="emit('update:notify', 'monthly', 'thresholdType', $event)"
+      @update:quota-notify-weekly-threshold-type="
+        emit('update:notify', 'weekly', 'thresholdType', $event)
+      "
+      @update:quota-notify-monthly-threshold-type="
+        emit('update:notify', 'monthly', 'thresholdType', $event)
+      "
       @update:quota-notify-total-enabled="emit('update:notify', 'total', 'enabled', $event)"
       @update:quota-notify-total-threshold="emit('update:notify', 'total', 'threshold', $event)"
-      @update:quota-notify-total-threshold-type="emit('update:notify', 'total', 'thresholdType', $event)"
+      @update:quota-notify-total-threshold-type="
+        emit('update:notify', 'total', 'thresholdType', $event)
+      "
     />
   </SettingsSection>
 </template>
@@ -79,7 +87,7 @@ const emit = defineEmits<{
   'update:notify': [
     dim: QuotaNotifyDim,
     field: keyof QuotaNotifyDimState,
-    value: QuotaNotifyDimState[keyof QuotaNotifyDimState]
+    value: QuotaNotifyDimState[keyof QuotaNotifyDimState],
   ]
 }>()
 

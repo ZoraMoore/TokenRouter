@@ -3,7 +3,11 @@
     <SettingRow
       id="announcement-targeting"
       :label="t('admin.announcements.form.targetingMode')"
-      :hint="mode === 'all' ? t('admin.announcements.form.targetingAllHint') : t('admin.announcements.form.targetingCustomHint')"
+      :hint="
+        mode === 'all'
+          ? t('admin.announcements.form.targetingAllHint')
+          : t('admin.announcements.form.targetingCustomHint')
+      "
     >
       <SettingsSegmented
         v-model="mode"
@@ -23,7 +27,9 @@
           :max="50"
           :error="validationError"
           variant="card"
-          :item-label="(index) => t('admin.announcements.form.conditionGroupItem', { index: index + 1 })"
+          :item-label="
+            (index) => t('admin.announcements.form.conditionGroupItem', { index: index + 1 })
+          "
           test-id="announcement-groups"
           @add="addOrGroup"
           @remove="removeOrGroup"
@@ -61,8 +67,18 @@
                       :key="plan.id"
                       type="button"
                       :aria-pressed="isPlanSelected(groupIndex, condIndex, plan.id)"
-                      :class="['plan-chip', isPlanSelected(groupIndex, condIndex, plan.id) && 'plan-chip-active']"
-                      @click="togglePlanSelection(groupIndex, condIndex, plan.id, !isPlanSelected(groupIndex, condIndex, plan.id))"
+                      :class="[
+                        'plan-chip',
+                        isPlanSelected(groupIndex, condIndex, plan.id) && 'plan-chip-active',
+                      ]"
+                      @click="
+                        togglePlanSelection(
+                          groupIndex,
+                          condIndex,
+                          plan.id,
+                          !isPlanSelected(groupIndex, condIndex, plan.id),
+                        )
+                      "
                     >
                       <Icon
                         v-if="isPlanSelected(groupIndex, condIndex, plan.id)"
@@ -72,9 +88,14 @@
                         :animate-on-hover="false"
                       />
                       <span>{{ plan.name }}</span>
-                      <span class="plan-chip-meta">{{ plan.validity_days }}{{ t('payment.days') }}</span>
+                      <span class="plan-chip-meta"
+                        >{{ plan.validity_days }}{{ t('payment.days') }}</span
+                      >
                     </button>
-                    <span v-if="plans.length === 0" class="text-sm text-gray-500 dark:text-dark-400">
+                    <span
+                      v-if="plans.length === 0"
+                      class="text-sm text-gray-500 dark:text-dark-400"
+                    >
                       {{ t('admin.announcements.form.noPlans') }}
                     </span>
                   </div>
@@ -94,7 +115,14 @@
                       class="input min-w-0 flex-1"
                       :placeholder="t('admin.announcements.form.balanceValue')"
                       :aria-label="t('admin.announcements.form.balanceValue')"
-                      @input="(e) => setBalanceValue(groupIndex, condIndex, (e.target as HTMLInputElement).value)"
+                      @input="
+                        (e) =>
+                          setBalanceValue(
+                            groupIndex,
+                            condIndex,
+                            (e.target as HTMLInputElement).value,
+                          )
+                      "
                     />
                   </div>
                 </div>
@@ -116,7 +144,7 @@ import type {
   AnnouncementConditionGroup,
   AnnouncementConditionType,
   AnnouncementOperator,
-  SubscriptionPlan
+  SubscriptionPlan,
 } from '@/types'
 
 import Icon from '@/components/icons/Icon.vue'
@@ -124,7 +152,9 @@ import Select from '@/components/common/Select.vue'
 import RuleListEditor from '@/components/common/RuleListEditor.vue'
 import Collapse from '@/components/common/Collapse.vue'
 import SettingRow from '@/components/common/settings/SettingRow.vue'
-import SettingsSegmented, { type SettingsSegmentedOption } from '@/components/common/settings/SettingsSegmented.vue'
+import SettingsSegmented, {
+  type SettingsSegmentedOption,
+} from '@/components/common/settings/SettingsSegmented.vue'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
 
 const { t } = useI18n()
@@ -144,17 +174,17 @@ type Mode = 'all' | 'custom'
 // 条件组为空表示所有用户。切换模式时改写 targeting。
 const mode = computed<Mode>({
   get: () => (anyOf.value.length === 0 ? 'all' : 'custom'),
-  set: setMode
+  set: setMode,
 })
 
 const modeOptions = computed<SettingsSegmentedOption<Mode>[]>(() => [
   { value: 'all', label: t('admin.announcements.form.targetingAll'), icon: 'users' },
-  { value: 'custom', label: t('admin.announcements.form.targetingCustom'), icon: 'filter' }
+  { value: 'custom', label: t('admin.announcements.form.targetingCustom'), icon: 'filter' },
 ])
 
 const conditionTypeOptions = computed(() => [
   { value: 'subscription', label: t('admin.announcements.form.conditionSubscription') },
-  { value: 'balance', label: t('admin.announcements.form.conditionBalance') }
+  { value: 'balance', label: t('admin.announcements.form.conditionBalance') },
 ])
 
 const balanceOperatorOptions = computed(() => [
@@ -162,7 +192,7 @@ const balanceOperatorOptions = computed(() => [
   { value: 'gte', label: t('admin.announcements.operators.gte') },
   { value: 'lt', label: t('admin.announcements.operators.lt') },
   { value: 'lte', label: t('admin.announcements.operators.lte') },
-  { value: 'eq', label: t('admin.announcements.operators.eq') }
+  { value: 'eq', label: t('admin.announcements.operators.eq') },
 ])
 
 function setMode(next: Mode) {
@@ -179,7 +209,7 @@ function defaultSubscriptionCondition(): AnnouncementCondition {
   return {
     type: 'subscription' as AnnouncementConditionType,
     operator: 'in' as AnnouncementOperator,
-    plan_ids: []
+    plan_ids: [],
   }
 }
 
@@ -187,7 +217,7 @@ function defaultBalanceCondition(): AnnouncementCondition {
   return {
     type: 'balance' as AnnouncementConditionType,
     operator: 'gte' as AnnouncementOperator,
-    value: 0
+    value: 0,
   }
 }
 
@@ -257,7 +287,11 @@ function removeAndCondition(groupIndex: number, condIndex: number) {
   })
 }
 
-function setConditionType(groupIndex: number, condIndex: number, nextType: AnnouncementConditionType) {
+function setConditionType(
+  groupIndex: number,
+  condIndex: number,
+  nextType: AnnouncementConditionType,
+) {
   updateTargeting((draft) => {
     const group = draft.any_of[groupIndex]
     if (!group?.all_of) return
@@ -300,14 +334,20 @@ const subscriptionSelections = reactive<Record<number, Record<number, number[]>>
 
 function ensureSelectionPath(groupIndex: number, condIndex: number) {
   if (!subscriptionSelections[groupIndex]) subscriptionSelections[groupIndex] = {}
-  if (!subscriptionSelections[groupIndex][condIndex]) subscriptionSelections[groupIndex][condIndex] = []
+  if (!subscriptionSelections[groupIndex][condIndex])
+    subscriptionSelections[groupIndex][condIndex] = []
 }
 
 function isPlanSelected(groupIndex: number, condIndex: number, planID: number): boolean {
   return subscriptionSelections[groupIndex]?.[condIndex]?.includes(planID) ?? false
 }
 
-function togglePlanSelection(groupIndex: number, condIndex: number, planID: number, checked: boolean) {
+function togglePlanSelection(
+  groupIndex: number,
+  condIndex: number,
+  planID: number,
+  checked: boolean,
+) {
   ensureSelectionPath(groupIndex, condIndex)
   const current = subscriptionSelections[groupIndex][condIndex] ?? []
   subscriptionSelections[groupIndex][condIndex] = checked
@@ -335,7 +375,7 @@ watch(
       }
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Sync from subscriptionSelections to modelValue (one-way: local state -> model)
@@ -370,7 +410,7 @@ watch(
       }
     }, 0)
   },
-  { deep: true }
+  { deep: true },
 )
 
 const validationError = computed(() => {
@@ -388,7 +428,8 @@ const validationError = computed(() => {
 
     for (const c of allOf) {
       if (c.type === 'subscription') {
-        if (!c.plan_ids || c.plan_ids.length === 0) return t('admin.announcements.form.packagesRequired')
+        if (!c.plan_ids || c.plan_ids.length === 0)
+          return t('admin.announcements.form.packagesRequired')
       }
     }
   }

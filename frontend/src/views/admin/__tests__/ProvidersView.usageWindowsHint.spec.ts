@@ -9,13 +9,13 @@ const {
   listWithEtag,
   getBatchTodayStats,
   getAllProxies,
-  getAllGroupsIncludingInactive
+  getAllGroupsIncludingInactive,
 } = vi.hoisted(() => ({
   listProviders: vi.fn(),
   listWithEtag: vi.fn(),
   getBatchTodayStats: vi.fn(),
   getAllProxies: vi.fn(),
-  getAllGroupsIncludingInactive: vi.fn()
+  getAllGroupsIncludingInactive: vi.fn(),
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -27,29 +27,29 @@ vi.mock('@/api/admin', () => ({
       delete: vi.fn(),
       batchClearError: vi.fn(),
       batchRefresh: vi.fn(),
-      toggleSchedulable: vi.fn()
+      toggleSchedulable: vi.fn(),
     },
     proxies: {
-      getAll: getAllProxies
+      getAll: getAllProxies,
     },
     groups: {
-      getOptions: getAllGroupsIncludingInactive
-    }
-  }
+      getOptions: getAllGroupsIncludingInactive,
+    },
+  },
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError: vi.fn(),
     showSuccess: vi.fn(),
-    showInfo: vi.fn()
-  })
+    showInfo: vi.fn(),
+  }),
 }))
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
-    token: 'test-token'
-  })
+    token: 'test-token',
+  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -57,8 +57,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
-    })
+      t: (key: string) => key,
+    }),
   }
 })
 
@@ -73,13 +73,13 @@ const DataTableStub = {
         </div>
       </template>
     </div>
-  `
+  `,
 }
 
 // HelpTooltip 替身直接渲染传入内容。
 const HelpTooltipStub = {
   props: ['content', 'widthClass'],
-  template: '<span data-test="usage-windows-hint">{{ content }}</span>'
+  template: '<span data-test="usage-windows-hint">{{ content }}</span>',
 }
 
 function mountView() {
@@ -88,16 +88,19 @@ function mountView() {
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
         TablePageLayout: {
-          template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+          template:
+            '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
         },
         DataTable: DataTableStub,
         HelpTooltip: HelpTooltipStub,
         Pagination: true,
         ConfirmDialog: true,
-        ProviderTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
+        ProviderTableActions: {
+          template: '<div><slot name="beforeCreate" /><slot name="after" /></div>',
+        },
         ProviderTableFilters: {
           props: ['groups'],
-          template: '<div data-test="provider-filters" :data-group-count="groups.length"></div>'
+          template: '<div data-test="provider-filters" :data-group-count="groups.length"></div>',
         },
         ProviderBulkActionsBar: true,
         ProviderActionMenu: true,
@@ -119,9 +122,9 @@ function mountView() {
         ProviderTodayStatsCell: true,
         ProviderGroupsCell: true,
         ProviderUsageCell: true,
-        Icon: true
-      }
-    }
+        Icon: true,
+      },
+    },
   })
 }
 
@@ -140,12 +143,12 @@ describe('admin ProvidersView usage windows hint', () => {
       total: 0,
       page: 1,
       page_size: 20,
-      pages: 0
+      pages: 0,
     })
     listWithEtag.mockResolvedValue({
       notModified: true,
       etag: null,
-      data: null
+      data: null,
     })
     getBatchTodayStats.mockResolvedValue({ stats: {} })
     getAllProxies.mockResolvedValue([])
@@ -183,16 +186,19 @@ describe('admin ProvidersView usage windows hint', () => {
     await flushPromises()
 
     const columns = wrapper.getComponent(DataTableStub).props('columns') as Array<{ key: string }>
-    expect(columns.filter(column => column.key === 'usage')).toHaveLength(1)
-    expect(columns.some(column => column.key === 'ollama_cloud_usage')).toBe(false)
+    expect(columns.filter((column) => column.key === 'usage')).toHaveLength(1)
+    expect(columns.some((column) => column.key === 'ollama_cloud_usage')).toBe(false)
   })
 
   it('does not expose the removed upstream billing rate column', async () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const columns = wrapper.getComponent(DataTableStub).props('columns') as Array<{ key: string; sortable: boolean }>
-    expect(columns.some(column => column.key === 'upstream_billing_rate')).toBe(false)
+    const columns = wrapper.getComponent(DataTableStub).props('columns') as Array<{
+      key: string
+      sortable: boolean
+    }>
+    expect(columns.some((column) => column.key === 'upstream_billing_rate')).toBe(false)
   })
 })
 

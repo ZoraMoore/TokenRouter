@@ -1,7 +1,11 @@
 <template>
   <div v-if="!isDesktopViewport" class="space-y-4" :aria-busy="loading">
     <template v-if="loading">
-      <div v-for="i in 5" :key="i" class="rounded-surface border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
+      <div
+        v-for="i in 5"
+        :key="i"
+        class="rounded-surface border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900"
+      >
         <div class="space-y-3">
           <div v-for="column in dataColumns" :key="column.key" class="flex justify-between">
             <Skeleton :width="80" :height="16" />
@@ -15,14 +19,12 @@
     </template>
 
     <template v-else-if="!data || data.length === 0">
-      <div class="rounded-surface border border-gray-200 bg-white p-12 text-center dark:border-dark-700 dark:bg-dark-900">
+      <div
+        class="rounded-surface border border-gray-200 bg-white p-12 text-center dark:border-dark-700 dark:bg-dark-900"
+      >
         <slot name="empty">
           <div class="flex flex-col items-center">
-            <Icon
-              name="inbox"
-              size="xl"
-              class="mb-4 h-12 w-12 text-gray-400 dark:text-dark-500"
-            />
+            <Icon name="inbox" size="xl" class="mb-4 h-12 w-12 text-gray-400 dark:text-dark-500" />
             <p class="text-lg font-medium text-gray-900 dark:text-gray-100">
               {{ t('empty.noData') }}
             </p>
@@ -51,7 +53,8 @@
         class="rounded-surface border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900"
         :class="{
           'cursor-pointer': clickableRows,
-          'border-primary-300 bg-primary-50/40 dark:border-primary-700 dark:bg-primary-900/10': selectable && isRowSelected(row, index)
+          'border-primary-300 bg-primary-50/40 dark:border-primary-700 dark:bg-primary-900/10':
+            selectable && isRowSelected(row, index),
         }"
         @click="clickableRows && emit('rowClick', row)"
       >
@@ -78,13 +81,23 @@
               {{ column.label }}
             </span>
             <div class="min-w-0 max-w-full text-right text-sm text-gray-900 dark:text-gray-100">
-              <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]" :expanded="actionsExpanded">
+              <slot
+                :name="`cell-${column.key}`"
+                :row="row"
+                :value="row[column.key]"
+                :expanded="actionsExpanded"
+              >
                 {{ column.formatter ? column.formatter(row[column.key], row) : row[column.key] }}
               </slot>
             </div>
           </div>
           <div v-if="hasActionsColumn" class="border-t border-gray-200 pt-3 dark:border-dark-700">
-            <slot name="cell-actions" :row="row" :value="row['actions']" :expanded="actionsExpanded"></slot>
+            <slot
+              name="cell-actions"
+              :row="row"
+              :value="row['actions']"
+              :expanded="actionsExpanded"
+            ></slot>
           </div>
         </div>
       </div>
@@ -98,7 +111,7 @@
     :aria-busy="loading"
     :class="{
       'actions-expanded': actionsExpanded,
-      'is-scrollable': isScrollable
+      'is-scrollable': isScrollable,
     }"
     @dragover="handleTableDragOver"
     @dragenter="handleTableDragOver"
@@ -107,11 +120,7 @@
     <table class="w-full min-w-max divide-y divide-gray-200 dark:divide-dark-700">
       <thead class="table-header bg-gray-50 dark:bg-dark-900">
         <tr>
-          <th
-            v-if="selectable"
-            scope="col"
-            class="sticky-header-cell table-selection-cell py-2"
-          >
+          <th v-if="selectable" scope="col" class="sticky-header-cell table-selection-cell py-2">
             <input
               type="checkbox"
               class="h-4 w-4"
@@ -122,7 +131,8 @@
               @change="toggleAllVisible(($event.target as HTMLInputElement).checked)"
             />
           </th>
-          <th data-icon-trigger
+          <th
+            data-icon-trigger
             v-for="(column, index) in orderedColumns"
             :key="column.key"
             :data-column-key="column.key"
@@ -134,11 +144,12 @@
               { 'cursor-pointer hover:bg-gray-100 dark:hover:bg-dark-700': column.sortable },
               {
                 'opacity-50': draggingColumn === column.key,
-                'column-drop-before': dropTarget?.key === column.key && dropTarget.side === 'before',
-                'column-drop-after': dropTarget?.key === column.key && dropTarget.side === 'after'
+                'column-drop-before':
+                  dropTarget?.key === column.key && dropTarget.side === 'before',
+                'column-drop-after': dropTarget?.key === column.key && dropTarget.side === 'after',
               },
               getStickyColumnClass(column, index),
-              column.class
+              column.class,
             ]"
             @click="column.sortable && handleSort(column.key)"
             @dragover="handleColumnDragOver($event, column.key)"
@@ -194,13 +205,19 @@
           </th>
         </tr>
       </thead>
-      <tbody class="table-body divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900">
+      <tbody
+        class="table-body divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900"
+      >
         <!-- 表格按列占位，与移动端卡片共用骨架配方。 -->
         <tr v-if="loading" v-for="i in 5" :key="i">
           <td v-if="selectable" class="table-selection-cell py-3">
             <Skeleton :width="16" :height="16" class="mx-auto" />
           </td>
-          <td v-for="column in orderedColumns" :key="column.key" :class="['whitespace-nowrap py-3', getColumnLayoutClass(column)]">
+          <td
+            v-for="column in orderedColumns"
+            :key="column.key"
+            :class="['whitespace-nowrap py-3', getColumnLayoutClass(column)]"
+          >
             <Skeleton
               :width="column.key === 'select' ? 16 : '75%'"
               :height="16"
@@ -233,8 +250,10 @@
         <!-- 数据行：大数据量按窗口渲染，小数据量全量渲染，两种模式共用行和单元格模板 -->
         <template v-else>
           <tr v-if="virtualPaddingTop > 0" aria-hidden="true">
-            <td :colspan="tableColumnCount"
-                :style="{ height: virtualPaddingTop + 'px', padding: 0, border: 'none' }">
+            <td
+              :colspan="tableColumnCount"
+              :style="{ height: virtualPaddingTop + 'px', padding: 0, border: 'none' }"
+            >
             </td>
           </tr>
           <tr
@@ -246,7 +265,8 @@
             class="hover:bg-gray-50 dark:hover:bg-dark-800"
             :class="{
               'cursor-pointer': clickableRows,
-              'bg-primary-50/40 dark:bg-primary-900/10': selectable && isRowSelected(item.row, item.index)
+              'bg-primary-50/40 dark:bg-primary-900/10':
+                selectable && isRowSelected(item.row, item.index),
             }"
             @click="clickableRows && emit('rowClick', item.row)"
           >
@@ -258,7 +278,13 @@
                 :aria-label="getRowSelectionLabel(item.row, item.index)"
                 data-test="select-row"
                 @click.stop
-                @change="toggleRowSelection(item.row, item.index, ($event.target as HTMLInputElement).checked)"
+                @change="
+                  toggleRowSelection(
+                    item.row,
+                    item.index,
+                    ($event.target as HTMLInputElement).checked,
+                  )
+                "
               />
             </td>
             <td
@@ -269,22 +295,28 @@
                 'whitespace-nowrap py-3 text-sm text-gray-900 dark:text-dark-100',
                 getColumnLayoutClass(column),
                 getStickyColumnClass(column, colIndex),
-                column.class
+                column.class,
               ]"
             >
-              <slot :name="`cell-${column.key}`"
-                    :row="item.row"
-                    :value="item.row[column.key]"
-                    :expanded="actionsExpanded">
-                {{ column.formatter
-                   ? column.formatter(item.row[column.key], item.row)
-                   : item.row[column.key] }}
+              <slot
+                :name="`cell-${column.key}`"
+                :row="item.row"
+                :value="item.row[column.key]"
+                :expanded="actionsExpanded"
+              >
+                {{
+                  column.formatter
+                    ? column.formatter(item.row[column.key], item.row)
+                    : item.row[column.key]
+                }}
               </slot>
             </td>
           </tr>
           <tr v-if="virtualPaddingBottom > 0" aria-hidden="true">
-            <td :colspan="tableColumnCount"
-                :style="{ height: virtualPaddingBottom + 'px', padding: 0, border: 'none' }">
+            <td
+              :colspan="tableColumnCount"
+              :style="{ height: virtualPaddingBottom + 'px', padding: 0, border: 'none' }"
+            >
             </td>
           </tr>
         </template>
@@ -295,7 +327,10 @@
 
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
-import { useVirtualizer, observeElementRect as observeElementRectDefault } from '@tanstack/vue-virtual'
+import {
+  useVirtualizer,
+  observeElementRect as observeElementRectDefault,
+} from '@tanstack/vue-virtual'
 import { useI18n } from 'vue-i18n'
 import type { Column } from './types'
 import Icon from '@/components/icons/Icon.vue'
@@ -306,7 +341,7 @@ import { useTableColumnOrder } from '@/composables/useTableColumnOrder'
 const { t, locale } = useI18n()
 
 const isDesktopViewport = ref(
-  typeof window === 'undefined' ? true : window.matchMedia(TABLE_DESKTOP_MEDIA_QUERY).matches
+  typeof window === 'undefined' ? true : window.matchMedia(TABLE_DESKTOP_MEDIA_QUERY).matches,
 )
 
 const emit = defineEmits<{
@@ -337,10 +372,11 @@ const estimatedViewportHeight = () => {
 // 覆写默认 observeElementRect:过滤掉 0 高度读数(根治整表空白的关键)
 const observeElementRectNonZero = (
   instance: any,
-  cb: (rect: { width: number; height: number }) => void
-) => observeElementRectDefault(instance, (rect) => {
-  if (rect.height > 0) cb(rect)
-})
+  cb: (rect: { width: number; height: number }) => void,
+) =>
+  observeElementRectDefault(instance, (rect) => {
+    if (rect.height > 0) cb(rect)
+  })
 
 // 检查是否可滚动
 const checkScrollable = () => {
@@ -518,7 +554,7 @@ const props = withDefaults(defineProps<Props>(), {
   defaultSortOrder: 'asc',
   serverSideSort: false,
   selectable: false,
-  selectedKeys: () => []
+  selectedKeys: () => [],
 })
 
 const sortKey = ref<string>('')
@@ -527,7 +563,7 @@ const actionsExpanded = ref(false)
 
 const { orderedColumns, movableColumns, canReorder, moveColumn } = useTableColumnOrder(
   () => props.columns,
-  computed(() => props.columnOrderStorageKey)
+  computed(() => props.columnOrderStorageKey),
 )
 const draggingColumn = ref<string | null>(null)
 const dropTarget = ref<{ key: string; side: 'before' | 'after' } | null>(null)
@@ -573,7 +609,8 @@ const handleTableDragOver = (event: DragEvent) => {
 }
 
 const handleTableDragLeave = (event: DragEvent) => {
-  if (event.relatedTarget instanceof Node && tableWrapperRef.value?.contains(event.relatedTarget)) return
+  if (event.relatedTarget instanceof Node && tableWrapperRef.value?.contains(event.relatedTarget))
+    return
   dragScrollSpeed = 0
   dropTarget.value = null
 }
@@ -599,13 +636,15 @@ const handleColumnDrop = (event: DragEvent, key: string) => {
 }
 
 const moveColumnByKeyboard = async (key: string, direction: number) => {
-  const index = movableColumns.value.findIndex(column => column.key === key)
+  const index = movableColumns.value.findIndex((column) => column.key === key)
   const target = movableColumns.value[index + direction]
   if (!target || !moveColumn(key, target.key, direction < 0 ? 'before' : 'after')) return
   await nextTick()
   // 移动 DOM 节点后恢复手柄焦点，允许连续用方向键调整。
   const handles = tableWrapperRef.value?.querySelectorAll<HTMLButtonElement>('.column-drag-handle')
-  Array.from(handles ?? []).find(handle => handle.dataset.columnKey === key)?.focus()
+  Array.from(handles ?? [])
+    .find((handle) => handle.dataset.columnKey === key)
+    ?.focus()
 }
 
 watch([() => props.columnOrderStorageKey, isDesktopViewport], endColumnDrag)
@@ -616,10 +655,13 @@ type PersistedSortState = {
   order: 'asc' | 'desc'
 }
 
-const collator = computed(() => new Intl.Collator(locale?.value, {
-  numeric: true,
-  sensitivity: 'base'
-}))
+const collator = computed(
+  () =>
+    new Intl.Collator(locale?.value, {
+      numeric: true,
+      sensitivity: 'base',
+    }),
+)
 
 const getSortableKeys = () => {
   const keys = new Set<string>()
@@ -760,9 +802,11 @@ const resolveStableRowKey = (row: any): string | number | undefined => {
 
 const resolveRowKey = (row: any, index: number) => resolveStableRowKey(row) ?? index
 
-const dataColumns = computed(() => orderedColumns.value.filter((column) => column.key !== 'actions'))
+const dataColumns = computed(() =>
+  orderedColumns.value.filter((column) => column.key !== 'actions'),
+)
 const columnsSignature = computed(() =>
-  orderedColumns.value.map((column) => `${column.key}:${column.sortable ? '1' : '0'}`).join('|')
+  orderedColumns.value.map((column) => `${column.key}:${column.sortable ? '1' : '0'}`).join('|'),
 )
 
 watch(
@@ -773,7 +817,7 @@ watch(
     await nextTick()
     attachDesktopTableTracking()
   },
-  { immediate: true, flush: 'post' }
+  { immediate: true, flush: 'post' },
 )
 
 // 数据/列变化时重新检查滚动状态
@@ -785,7 +829,7 @@ watch(
     checkScrollable()
     checkActionsColumnWidth()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 // 单独监听展开状态变化，只更新滚动状态
@@ -827,17 +871,18 @@ const sortedData = computed(() => {
       if (cmp !== 0) return order === 'asc' ? cmp : -cmp
       return a.index - b.index
     })
-    .map(item => item.row)
+    .map((item) => item.row)
 })
 
 const tableColumnCount = computed(() => props.columns.length + (props.selectable ? 1 : 0))
 const selectedKeySet = computed(() => new Set(props.selectedKeys))
 const visibleRowKeys = computed(() =>
-  (sortedData.value ?? []).map((row, index) => resolveRowKey(row, index))
+  (sortedData.value ?? []).map((row, index) => resolveRowKey(row, index)),
 )
-const allVisibleSelected = computed(() =>
-  visibleRowKeys.value.length > 0
-  && visibleRowKeys.value.every((key) => selectedKeySet.value.has(key))
+const allVisibleSelected = computed(
+  () =>
+    visibleRowKeys.value.length > 0 &&
+    visibleRowKeys.value.every((key) => selectedKeySet.value.has(key)),
 )
 const someVisibleSelected = computed(() => {
   if (allVisibleSelected.value) return false
@@ -879,28 +924,31 @@ const toggleAllVisible = (checked: boolean) => {
 // --- Virtual scrolling ---
 // 是否启用虚拟化:仅桌面端且行数超过阈值时开启。小列表全量渲染,彻底绕开虚拟器的
 // 估算/测量/滚动补偿链路,消除可变行高导致的滚动抖动。
-const shouldVirtualize = computed(() =>
-  isDesktopViewport.value && (sortedData.value?.length ?? 0) > (props.virtualizeThreshold ?? 100)
+const shouldVirtualize = computed(
+  () =>
+    isDesktopViewport.value && (sortedData.value?.length ?? 0) > (props.virtualizeThreshold ?? 100),
 )
 
-const rowVirtualizer = useVirtualizer(computed(() => ({
-  count: shouldVirtualize.value ? (sortedData.value?.length ?? 0) : 0,
-  getScrollElement: () => tableWrapperRef.value,
-  // itemSizeCache 使用与模板 :key 相同的行主键。
-  // 排序、筛选和跨虚拟化阈值切换时，已测行高仍对应同一行，减少高度校正抖动。
-  getItemKey: (index: number) => {
-    const row = sortedData.value?.[index]
-    return row != null ? resolveRowKey(row, index) : index
-  },
-  estimateSize: () => props.estimateRowHeight ?? 56,
-  overscan: props.overscan ?? 5,
-  // 首次测得有效高度前，按一屏高度渲染。
-  initialRect: { width: 0, height: estimatedViewportHeight() },
-  // 关键:过滤 0 高度读数,杜绝 scrollRect 被钉成 0 → calculateRange 返回 null → 整表空白
-  observeElementRect: observeElementRectNonZero,
-  // ResizeObserver 的测量回调合并到 rAF，滚动时按帧处理重排。
-  useAnimationFrameWithResizeObserver: true,
-})))
+const rowVirtualizer = useVirtualizer(
+  computed(() => ({
+    count: shouldVirtualize.value ? (sortedData.value?.length ?? 0) : 0,
+    getScrollElement: () => tableWrapperRef.value,
+    // itemSizeCache 使用与模板 :key 相同的行主键。
+    // 排序、筛选和跨虚拟化阈值切换时，已测行高仍对应同一行，减少高度校正抖动。
+    getItemKey: (index: number) => {
+      const row = sortedData.value?.[index]
+      return row != null ? resolveRowKey(row, index) : index
+    },
+    estimateSize: () => props.estimateRowHeight ?? 56,
+    overscan: props.overscan ?? 5,
+    // 首次测得有效高度前，按一屏高度渲染。
+    initialRect: { width: 0, height: estimatedViewportHeight() },
+    // 关键:过滤 0 高度读数,杜绝 scrollRect 被钉成 0 → calculateRange 返回 null → 整表空白
+    observeElementRect: observeElementRectNonZero,
+    // ResizeObserver 的测量回调合并到 rAF，滚动时按帧处理重排。
+    useAnimationFrameWithResizeObserver: true,
+  })),
+)
 
 const virtualItems = computed(() => rowVirtualizer.value.getVirtualItems())
 
@@ -931,20 +979,17 @@ const rowIdentityKeys = computed<RowIdentityToken[]>(() =>
     // 对象引用在单纯排序时保持不变，但会随分页或筛选结果变化。
     // 原始值行没有稳定标识，因此需要保守地让缓存失效。
     return row !== null && typeof row === 'object' ? row : Symbol('unstable-row')
-  })
+  }),
 )
 
-const hasSameRowIdentitySet = (
-  current: RowIdentityToken[],
-  previous: RowIdentityToken[]
-) => {
+const hasSameRowIdentitySet = (current: RowIdentityToken[], previous: RowIdentityToken[]) => {
   if (current.length !== previous.length) return false
   const currentKeys = new Set(current)
   const previousKeys = new Set(previous)
   // 重复主键会让行与缓存的归属不明确，即使去重后的集合没有变化也必须清理，
   // 例如 [1, 1, 2] 变为 [1, 2, 2]。
   if (currentKeys.size !== current.length || previousKeys.size !== previous.length) return false
-  return [...currentKeys].every(key => previousKeys.has(key))
+  return [...currentKeys].every((key) => previousKeys.has(key))
 }
 
 watch(
@@ -957,7 +1002,7 @@ watch(
     rowVirtualizer.value.measureElement(null)
     rowVirtualizer.value.measure()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 // 统一的渲染行列表:虚拟化开启时只取窗口内的行(需 measure 交给虚拟器测量),
@@ -965,13 +1010,13 @@ watch(
 const renderRows = computed<Array<{ index: number; row: any; measure: boolean }>>(() => {
   const data = sortedData.value ?? []
   if (shouldVirtualize.value) {
-    return virtualItems.value.map(vr => ({ index: vr.index, row: data[vr.index], measure: true }))
+    return virtualItems.value.map((vr) => ({ index: vr.index, row: data[vr.index], measure: true }))
   }
   return data.map((row, index) => ({ index, row, measure: false }))
 })
 
 const hasActionsColumn = computed(() => {
-  return props.columns.some(column => column.key === 'actions')
+  return props.columns.some((column) => column.key === 'actions')
 })
 
 const hasSelectColumn = computed(() => {
@@ -1044,7 +1089,7 @@ watch(
       }
     }
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 watch(
@@ -1056,7 +1101,7 @@ watch(
     if (!key) return
     writePersistedSortState({ key, order: normalizeSortOrder(nextOrder) })
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 defineExpose({
@@ -1220,7 +1265,7 @@ tbody tr:hover .sticky-col {
 }
 
 .table-wrapper::-webkit-scrollbar-thumb {
-  background-color: rgba(107, 114, 128, 0.75) !important; 
+  background-color: rgba(107, 114, 128, 0.75) !important;
   border-radius: 9999px !important;
   border: 2px solid transparent !important;
   background-clip: padding-box !important;
@@ -1237,7 +1282,7 @@ tbody tr:hover .sticky-col {
   background-color: rgba(161, 161, 170, 0.65) !important;
 }
 
-@supports (-moz-appearance:none) {
+@supports (-moz-appearance: none) {
   .table-wrapper {
     scrollbar-width: thin !important;
     scrollbar-color: rgba(156, 163, 175, 0.5) rgba(0, 0, 0, 0.03) !important;

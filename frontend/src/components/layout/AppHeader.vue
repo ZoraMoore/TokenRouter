@@ -15,19 +15,27 @@
         </button>
 
         <!-- 版本标签与首页链接分别渲染为独立控件。 -->
-        <div class="header-brand flex min-w-0 items-center gap-2.5 rounded-control px-1.5 py-1 transition-colors hover:bg-primary-100/70 dark:hover:bg-dark-700">
+        <div
+          class="header-brand flex min-w-0 items-center gap-2.5 rounded-control px-1.5 py-1 transition-colors hover:bg-primary-100/70 dark:hover:bg-dark-700"
+        >
           <router-link
             :to="homePath"
             class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-control bg-primary-100 dark:bg-dark-800"
             :aria-label="siteName"
           >
-            <img v-if="settingsLoaded" :src="siteLogo || '/logo.svg'" :alt="siteName" class="h-full w-full object-contain" />
+            <img
+              v-if="settingsLoaded"
+              :src="siteLogo || '/logo.svg'"
+              :alt="siteName"
+              class="h-full w-full object-contain"
+            />
           </router-link>
           <span class="hidden min-w-0 lg:block">
             <router-link
               :to="homePath"
               class="block max-w-44 truncate text-base font-bold leading-tight text-gray-900 dark:text-white"
-            >{{ siteName }}</router-link>
+              >{{ siteName }}</router-link
+            >
             <VersionBadge :version="siteVersion" />
           </span>
         </div>
@@ -71,7 +79,9 @@
             :title="t('nav.gettingStarted')"
           >
             <Icon name="book" size="md" />
-            <span class="max-w-14 truncate text-xs leading-none sm:max-w-24">{{ t('nav.gettingStarted') }}</span>
+            <span class="max-w-14 truncate text-xs leading-none sm:max-w-24">{{
+              t('nav.gettingStarted')
+            }}</span>
           </a>
 
           <HeaderContactSupport show-label />
@@ -133,7 +143,10 @@
 
           <!-- 用户菜单：账户卡、导航、联系方式和退出登录分区排列，菜单项内缩并使用圆角悬停底色。 -->
           <MotionTransition name="dropdown-fade">
-            <div v-if="dropdownOpen" class="dropdown user-menu-panel right-0 z-50 mt-2 w-72 origin-top-right py-0">
+            <div
+              v-if="dropdownOpen"
+              class="dropdown user-menu-panel right-0 z-50 mt-2 w-72 origin-top-right py-0"
+            >
               <div class="menu-section">
                 <!-- 账户卡同时作为个人资料入口，右侧齿轮提示可进入设置。 -->
                 <router-link to="/profile" @click="closeDropdown" class="user-menu-card">
@@ -144,24 +157,37 @@
                     size-class="h-9 w-9 shrink-0"
                   />
                   <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm font-medium text-primary-900 dark:text-dark-50">
+                    <span
+                      class="block truncate text-sm font-medium text-primary-900 dark:text-dark-50"
+                    >
                       {{ displayName }}
                     </span>
                     <span class="block truncate text-xs text-primary-900/60 dark:text-dark-400">
                       {{ user.email }}
                     </span>
                   </span>
-                  <Icon name="cog" size="sm" class="shrink-0 text-primary-900/45 dark:text-dark-400" />
+                  <Icon
+                    name="cog"
+                    size="sm"
+                    class="shrink-0 text-primary-900/45 dark:text-dark-400"
+                  />
                 </router-link>
 
                 <!-- 窄屏顶栏不显示余额，放在账户卡下方。 -->
                 <div class="flex items-baseline justify-between gap-3 px-2.5 pb-1 pt-2 sm:hidden">
-                  <span class="text-xs text-primary-900/60 dark:text-dark-400">{{ t('common.balance') }}</span>
+                  <span class="text-xs text-primary-900/60 dark:text-dark-400">{{
+                    t('common.balance')
+                  }}</span>
                   <span class="text-right">
-                    <span class="block text-sm font-semibold tabular-nums text-primary-900 dark:text-dark-50">
+                    <span
+                      class="block text-sm font-semibold tabular-nums text-primary-900 dark:text-dark-50"
+                    >
                       {{ formatHeaderMoney(availableBalance) }}
                     </span>
-                    <span v-if="frozenBalance > 0" class="block text-xs text-amber-600 dark:text-amber-300">
+                    <span
+                      v-if="frozenBalance > 0"
+                      class="block text-xs text-amber-600 dark:text-amber-300"
+                    >
                       {{ balanceFrozenLabel }}
                     </span>
                   </span>
@@ -201,7 +227,12 @@
                   {{ t('nav.github') }}
                 </a>
 
-                <button v-if="showOnboardingButton" type="button" @click="handleReplayGuide" class="menu-item">
+                <button
+                  v-if="showOnboardingButton"
+                  type="button"
+                  @click="handleReplayGuide"
+                  class="menu-item"
+                >
                   <Icon name="questionCircle" size="md" class="shrink-0" />
                   {{ t('onboarding.restartTour') }}
                 </button>
@@ -216,7 +247,12 @@
 
               <!-- 主题三段式切换放在菜单底部，使用共用的分段样式，与顶部账户卡同一种灰底。 -->
               <div class="menu-section">
-                <div v-segmented class="segmented grid grid-cols-3 gap-1" role="radiogroup" :aria-label="t('nav.theme')">
+                <div
+                  v-segmented
+                  class="segmented grid grid-cols-3 gap-1"
+                  role="radiogroup"
+                  :aria-label="t('nav.theme')"
+                >
                   <button
                     v-for="option in themeOptions"
                     :key="option.mode"
@@ -226,7 +262,10 @@
                     :aria-label="option.label"
                     :title="option.label"
                     :data-testid="`theme-mode-${option.mode}`"
-                    :class="['segmented-item flex items-center justify-center py-1.5', themeMode === option.mode && 'segmented-item-active']"
+                    :class="[
+                      'segmented-item flex items-center justify-center py-1.5',
+                      themeMode === option.mode && 'segmented-item-active',
+                    ]"
                     @click="setThemeMode(option.mode)"
                   >
                     <Icon :name="option.icon" size="sm" />
@@ -266,7 +305,7 @@ import { useTheme, type ThemeMode } from '@/composables/useTheme'
 
 // 公开页面复用品牌和账户区，只省略侧栏开关并补充访客入口。
 withDefaults(defineProps<{ publicPage?: boolean }>(), {
-  publicPage: false
+  publicPage: false,
 })
 
 const router = useRouter()
@@ -282,7 +321,9 @@ const user = computed(() => authStore.user)
 const isCreativeStudio = computed(() => route.path === '/creative')
 const homePath = '/home'
 const siteName = computed(() => appStore.siteName)
-const siteLogo = computed(() => sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
+const siteLogo = computed(() =>
+  sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }),
+)
 const siteVersion = computed(() => appStore.siteVersion)
 const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 const dropdownOpen = ref(false)
@@ -305,8 +346,8 @@ const menuNavGroups = computed(() => {
         { path: '/dashboard', label: t('nav.dashboard'), icon: 'dashboard' },
         { path: '/usage', label: t('nav.usage'), icon: 'chart' },
         { path: '/keys', label: t('nav.apiKeys'), icon: 'key' },
-        settings?.team_enabled !== false && { path: '/team', label: t('nav.team'), icon: 'users' }
-      ]
+        settings?.team_enabled !== false && { path: '/team', label: t('nav.team'), icon: 'users' },
+      ],
     },
     {
       key: 'billing',
@@ -315,28 +356,36 @@ const menuNavGroups = computed(() => {
         { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: 'creditCard' },
         paymentEnabled && { path: '/orders', label: t('nav.myOrders'), icon: 'orderList' },
         { path: '/redeem', label: t('nav.redeem'), icon: 'gift' },
-        settings?.affiliate_enabled === true && { path: '/affiliate', label: t('nav.affiliate'), icon: 'affiliate' }
-      ]
-    }
+        settings?.affiliate_enabled === true && {
+          path: '/affiliate',
+          label: t('nav.affiliate'),
+          icon: 'affiliate',
+        },
+      ],
+    },
   ]
-  return groups.map(group => ({
+  return groups.map((group) => ({
     key: group.key,
-    items: group.items.filter((item): item is MenuNavItem => Boolean(item))
+    items: group.items.filter((item): item is MenuNavItem => Boolean(item)),
   }))
 })
 
 const themeOptions = computed<Array<{ mode: ThemeMode; icon: IconName; label: string }>>(() => [
   { mode: 'light', icon: 'sun', label: t('nav.lightMode') },
   { mode: 'dark', icon: 'moon', label: t('nav.darkMode') },
-  { mode: 'system', icon: 'monitor', label: t('nav.systemTheme') }
+  { mode: 'system', icon: 'monitor', label: t('nav.systemTheme') },
 ])
 const dropdownRef = ref<HTMLElement | null>(null)
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
 const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
 const availableBalance = computed(() => Number(user.value?.balance || 0))
 const frozenBalance = computed(() => Number(user.value?.frozen_balance || 0))
-const balanceFrozenText = computed(() => t('common.frozenBalance') === 'common.frozenBalance' ? '冻结金额' : t('common.frozenBalance'))
-const balanceFrozenLabel = computed(() => `${balanceFrozenText.value} ${formatHeaderMoney(frozenBalance.value)}`)
+const balanceFrozenText = computed(() =>
+  t('common.frozenBalance') === 'common.frozenBalance' ? '冻结金额' : t('common.frozenBalance'),
+)
+const balanceFrozenLabel = computed(
+  () => `${balanceFrozenText.value} ${formatHeaderMoney(frozenBalance.value)}`,
+)
 
 // 只向管理员显示新手引导按钮
 const showOnboardingButton = computed(() => {

@@ -1,13 +1,19 @@
 <template>
   <AppLayout>
     <div class="space-y-4">
-      <UsageStatsCards :stats="usageStats" :show-provider-cost="false" :show-standard-cost="false" />
+      <UsageStatsCards
+        :stats="usageStats"
+        :show-provider-cost="false"
+        :show-standard-cost="false"
+      />
 
       <div class="space-y-4">
         <div class="card p-4">
           <div class="time-controls flex flex-wrap items-center justify-between gap-2">
             <div class="flex min-w-0 items-center gap-2">
-              <span class="time-control-label text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.timeRange') }}:</span>
+              <span class="time-control-label text-sm font-medium text-gray-700 dark:text-gray-300"
+                >{{ t('admin.dashboard.timeRange') }}:</span
+              >
               <DateRangePicker
                 v-model:start-date="startDate"
                 v-model:end-date="endDate"
@@ -15,9 +21,15 @@
               />
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <span class="time-control-label text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.granularity') }}:</span>
+              <span class="time-control-label text-sm font-medium text-gray-700 dark:text-gray-300"
+                >{{ t('admin.dashboard.granularity') }}:</span
+              >
               <div class="w-28">
-                <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
+                <Select
+                  v-model="granularity"
+                  :options="granularityOptions"
+                  @change="loadChartData"
+                />
               </div>
             </div>
           </div>
@@ -68,25 +80,36 @@
             :start-date="startDate"
             :end-date="endDate"
           />
-          <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" :granularity="granularity" :show-standard-cost="false" />
+          <TokenUsageTrend
+            :trend-data="trendData"
+            :loading="chartsLoading"
+            :granularity="granularity"
+            :show-standard-cost="false"
+          />
         </div>
 
         <div v-if="isTeamOwner && !filters.request_id" data-tour="team-member-usage-charts">
-          <TeamMemberUsageCharts
-            :series="teamMemberSeries"
-            :loading="teamChartsLoading"
-          />
+          <TeamMemberUsageCharts :series="teamMemberSeries" :loading="teamChartsLoading" />
         </div>
       </div>
 
       <div class="card p-4">
         <div class="flex items-center justify-between gap-2">
-          <FilterDropdown :active-count="activeFilterCount" :columns="3" keep-mounted @reset="resetCurrentFilters">
+          <FilterDropdown
+            :active-count="activeFilterCount"
+            :columns="3"
+            keep-mounted
+            @reset="resetCurrentFilters"
+          >
             <!-- 请求 ID 同时筛选使用记录和错误请求，生效后查询不限日期范围 -->
             <RequestIdFilterField v-model="filters.request_id" @search="applyFilters" />
             <template v-if="activeTab === 'errors'">
               <FilterField :label="t('usage.errors.keyName')">
-                <Select v-model="errorFilter.api_key_id" :options="errorKeyOptions" @change="applyErrorFilters" />
+                <Select
+                  v-model="errorFilter.api_key_id"
+                  :options="errorKeyOptions"
+                  @change="applyErrorFilters"
+                />
               </FilterField>
               <FilterField :label="t('usage.errors.model')">
                 <Select
@@ -100,39 +123,83 @@
                 />
               </FilterField>
               <FilterField :label="t('usage.errors.category')">
-                <Select v-model="errorFilter.category" :options="errorCategoryOptions" @change="applyErrorFilters" />
+                <Select
+                  v-model="errorFilter.category"
+                  :options="errorCategoryOptions"
+                  @change="applyErrorFilters"
+                />
               </FilterField>
               <FilterField :label="t('usage.errors.status')">
-                <Select v-model="errorFilter.status_code" :options="errorStatusOptions" @change="applyErrorFilters" />
+                <Select
+                  v-model="errorFilter.status_code"
+                  :options="errorStatusOptions"
+                  @change="applyErrorFilters"
+                />
               </FilterField>
             </template>
             <template v-else>
               <FilterField :label="t('usage.apiKeyFilter')">
-                <Select v-model="filters.api_key_id" :options="apiKeyOptions" @change="applyFilters" />
+                <Select
+                  v-model="filters.api_key_id"
+                  :options="apiKeyOptions"
+                  @change="applyFilters"
+                />
               </FilterField>
               <FilterField :label="t('usage.model')">
-                <Select v-model="filters.model" :options="modelOptions" searchable @change="applyFilters" />
+                <Select
+                  v-model="filters.model"
+                  :options="modelOptions"
+                  searchable
+                  @change="applyFilters"
+                />
               </FilterField>
               <FilterField :label="t('admin.usage.group')">
-                <Select v-model="filters.group_id" :options="groupOptions" searchable @change="applyFilters" />
+                <Select
+                  v-model="filters.group_id"
+                  :options="groupOptions"
+                  searchable
+                  @change="applyFilters"
+                />
               </FilterField>
               <FilterField :label="t('usage.type')">
-                <Select v-model="filters.request_type" :options="requestTypeOptions" @change="applyFilters" />
+                <Select
+                  v-model="filters.request_type"
+                  :options="requestTypeOptions"
+                  @change="applyFilters"
+                />
               </FilterField>
               <FilterField :label="t('admin.usage.billingType')">
-                <Select v-model="filters.billing_type" :options="billingTypeOptions" @change="applyFilters" />
+                <Select
+                  v-model="filters.billing_type"
+                  :options="billingTypeOptions"
+                  @change="applyFilters"
+                />
               </FilterField>
               <FilterField :label="t('admin.usage.billingMode')">
-                <Select v-model="filters.billing_mode" :options="billingModeOptions" @change="applyFilters" />
+                <Select
+                  v-model="filters.billing_mode"
+                  :options="billingModeOptions"
+                  @change="applyFilters"
+                />
               </FilterField>
               <FilterField :label="t('usage.compactionFilter')">
-                <Select v-model="filters.native_compaction_v2" :options="compactionOptions" @change="applyFilters" />
+                <Select
+                  v-model="filters.native_compaction_v2"
+                  :options="compactionOptions"
+                  @change="applyFilters"
+                />
               </FilterField>
             </template>
           </FilterDropdown>
 
           <div class="flex flex-wrap items-center justify-end gap-2">
-            <button type="button" @click="refreshData" :disabled="activeTab === 'errors' ? errorLoading : loading" class="btn btn-secondary btn-icon" :title="t('common.refresh')">
+            <button
+              type="button"
+              @click="refreshData"
+              :disabled="activeTab === 'errors' ? errorLoading : loading"
+              class="btn btn-secondary btn-icon"
+              :title="t('common.refresh')"
+            >
               <Icon
                 name="refresh"
                 size="sm"
@@ -151,7 +218,8 @@
               </button>
               <MotionTransition name="dropdown-fade">
                 <div
-                  v-if="showColumnDropdown" :inert="!(showColumnDropdown) || undefined"
+                  v-if="showColumnDropdown"
+                  :inert="!showColumnDropdown || undefined"
                   class="dropdown right-0 top-full z-50 mt-1 max-h-menu w-48 overflow-y-auto"
                 >
                   <button
@@ -179,7 +247,13 @@
               inline
               @failed="handleIpGeoBatchFailed"
             />
-            <button v-if="activeTab !== 'errors'" type="button" @click="exportToCSV" :disabled="exporting" class="btn btn-primary whitespace-nowrap px-3 sm:px-4">
+            <button
+              v-if="activeTab !== 'errors'"
+              type="button"
+              @click="exportToCSV"
+              :disabled="exporting"
+              class="btn btn-primary whitespace-nowrap px-3 sm:px-4"
+            >
               {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
             </button>
           </div>
@@ -187,16 +261,29 @@
       </div>
 
       <div v-if="errorViewEnabled" class="flex gap-2 border-b border-gray-200 dark:border-dark-700">
-        <button class="tab" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
+        <button
+          class="tab"
+          :class="{ 'tab-active': activeTab === 'usage' }"
+          @click="activeTab = 'usage'"
+        >
           {{ t('usage.tabs.usage') }}
         </button>
-        <button class="tab" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
+        <button
+          class="tab"
+          :class="{ 'tab-active': activeTab === 'errors' }"
+          @click="switchToErrors"
+        >
           {{ t('usage.tabs.errors') }}
         </button>
       </div>
 
       <!-- 表格与分页共用外框，底部分隔线和圆角由卡片统一收口。 -->
-      <div v-if="activeTab === 'usage'" v-content-reveal class="card overflow-hidden" data-tour="team-usage-records">
+      <div
+        v-if="activeTab === 'usage'"
+        v-content-reveal
+        class="card overflow-hidden"
+        data-tour="team-usage-records"
+      >
         <UsageTable
           flat
           column-order-storage-key="user-usage-column-order"
@@ -240,7 +327,6 @@
       />
     </div>
   </AppLayout>
-
 </template>
 
 <script setup lang="ts">
@@ -254,7 +340,13 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { keysAPI, usageAPI, userGroupsAPI } from '@/api'
-import { teamAPI, type TeamAPIKey, type TeamContext, type TeamMembership, type TeamUsageSummary } from '@/api/team'
+import {
+  teamAPI,
+  type TeamAPIKey,
+  type TeamContext,
+  type TeamMembership,
+  type TeamUsageSummary,
+} from '@/api/team'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
@@ -273,7 +365,10 @@ import Icon from '@/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffortMapping } from '@/utils/format'
-import { getBillingModeLabel, getDisplayBillingMode as resolveDisplayBillingMode } from '@/utils/billingMode'
+import {
+  getBillingModeLabel,
+  getDisplayBillingMode as resolveDisplayBillingMode,
+} from '@/utils/billingMode'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
 import { calculateUsageTps } from '@/utils/usageTps'
 import { getUserDisplayRateMultiplier } from '@/utils/userRatePreview'
@@ -319,11 +414,13 @@ function getDisplayUsageRateMultiplier(log: UsageLog): number {
   return getUserDisplayRateMultiplier(viewerID, log.group_id, log.rate_multiplier)
 }
 
-const displayedUsageLogs = computed(() => usageLogs.value.map((log) => {
-  const rate = getDisplayUsageRateMultiplier(log)
-  // 浮层用行对象判断悬停目标，展示记录需要先成为响应式对象。
-  return rate === log.rate_multiplier ? log : reactive({ ...log, rate_multiplier: rate })
-}))
+const displayedUsageLogs = computed(() =>
+  usageLogs.value.map((log) => {
+    const rate = getDisplayUsageRateMultiplier(log)
+    // 浮层用行对象判断悬停目标，展示记录需要先成为响应式对象。
+    return rate === log.rate_multiplier ? log : reactive({ ...log, rate_multiplier: rate })
+  }),
+)
 const trendData = ref<TrendDataPoint[]>([])
 const requestedModelStats = ref<ModelStat[]>([])
 const groupStats = ref<GroupStat[]>([])
@@ -332,7 +429,9 @@ const upstreamEndpointStats = ref<EndpointStat[]>([])
 const endpointPathStats = ref<EndpointStat[]>([])
 const teamContext = ref<TeamContext | null>(null)
 const teamMembers = ref<TeamMembership[]>([])
-const teamMemberSeries = ref<Array<{ userID: number; label: string; summary: TeamUsageSummary }>>([])
+const teamMemberSeries = ref<Array<{ userID: number; label: string; summary: TeamUsageSummary }>>(
+  [],
+)
 
 const loading = ref(false)
 const chartsLoading = ref(false)
@@ -347,7 +446,12 @@ const errorPageSize = ref(20)
 const errorSortBy = ref('created_at')
 const errorSortOrder = ref<'asc' | 'desc'>('desc')
 const errorTotal = ref(0)
-const errorFilter = ref<{ model: string | null; category: string; api_key_id: number | null; status_code: number | null }>({
+const errorFilter = ref<{
+  model: string | null
+  category: string
+  api_key_id: number | null
+  status_code: number | null
+}>({
   model: '',
   category: '',
   api_key_id: null,
@@ -356,7 +460,13 @@ const errorFilter = ref<{ model: string | null; category: string; api_key_id: nu
 // 请求 ID 两个标签页共用，错误请求标签页另外加上它。
 const activeFilterCount = computed(() => {
   const source = activeTab.value === 'errors' ? errorFilter.value : filters.value
-  const count = Object.entries(source).filter(([key, value]) => !['start_date', 'end_date'].includes(key) && value !== null && value !== undefined && String(value) !== '').length
+  const count = Object.entries(source).filter(
+    ([key, value]) =>
+      !['start_date', 'end_date'].includes(key) &&
+      value !== null &&
+      value !== undefined &&
+      String(value) !== '',
+  ).length
   return activeTab.value === 'errors' && filters.value.request_id ? count + 1 : count
 })
 
@@ -378,7 +488,16 @@ const errorModelOptions = computed<SelectOption[]>(() => {
   return opts
 })
 
-const errorCategoryCodes = ['auth', 'rate_limit', 'quota', 'invalid_request', 'service_unavailable', 'upstream', 'internal', 'cyber']
+const errorCategoryCodes = [
+  'auth',
+  'rate_limit',
+  'quota',
+  'invalid_request',
+  'service_unavailable',
+  'upstream',
+  'internal',
+  'cyber',
+]
 
 const errorCategoryOptions = computed<SelectOption[]>(() => [
   { value: '', label: t('usage.errors.allCategories') },
@@ -428,10 +547,15 @@ const groupDistributionMetric = ref<DistributionMetric>('tokens')
 const endpointDistributionMetric = ref<DistributionMetric>('tokens')
 const endpointDistributionSource = ref<EndpointSource>('inbound')
 const activeTab = ref<'usage' | 'errors'>('usage')
-const errorViewEnabled = computed(() => appStore.cachedPublicSettings?.allow_user_view_error_requests ?? false)
+const errorViewEnabled = computed(
+  () => appStore.cachedPublicSettings?.allow_user_view_error_requests ?? false,
+)
 
 // 筛选框的“全部”选项值为 null，这几项必须初始化为 null 才能显示对应文案，发请求前再去掉。
-type UsageFilterState = Omit<UsageQueryParams, 'api_key_id' | 'group_id' | 'model' | 'request_type'> & {
+type UsageFilterState = Omit<
+  UsageQueryParams,
+  'api_key_id' | 'group_id' | 'model' | 'request_type'
+> & {
   api_key_id: number | null
   group_id: number | null
   model: string | null
@@ -676,7 +800,11 @@ const refreshData = () => {
   if (activeTab.value === 'errors') void loadErrors()
 }
 
-const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
+const onDateRangeChange = (range: {
+  startDate: string
+  endDate: string
+  preset: string | null
+}) => {
   startDate.value = range.startDate
   endDate.value = range.endDate
   filters.value.start_date = range.startDate
@@ -718,7 +846,7 @@ const getRequestTypeExportText = (log: UsageLog): string => {
 }
 
 const getDisplayBillingMode = (
-  row: Pick<UsageLog, 'billing_mode' | 'image_count'> | null | undefined
+  row: Pick<UsageLog, 'billing_mode' | 'image_count'> | null | undefined,
 ): string | null | undefined => resolveDisplayBillingMode(row)
 
 const escapeCSVValue = (value: unknown): string => {
@@ -765,30 +893,38 @@ const exportToCSV = async () => {
       t('usage.rate'),
       t('usage.userBilled'),
       t('usage.original'),
-      t('usage.firstToken'), t('usage.ttftMode'),
+      t('usage.firstToken'),
+      t('usage.ttftMode'),
       t('usage.duration'),
       t('usage.tpsExport'),
     ]
-    const rows = allLogs.map((log) => [
-      log.created_at,
-      log.api_key?.name || '',
-      log.model,
-      formatReasoningEffortMapping(log.requested_reasoning_effort, log.reasoning_effort),
-      log.inbound_endpoint || '',
-      log.ip_address || '',
-      getRequestTypeExportText(log),
-      getBillingModeLabel(getDisplayBillingMode(log), t),
-      log.input_tokens,
-      log.output_tokens,
-      log.cache_read_tokens,
-      log.cache_creation_tokens,
-      getDisplayUsageRateMultiplier(log),
-      log.actual_cost.toFixed(8),
-      log.total_cost.toFixed(8),
-      log.ttft_ms ?? '', log.ttft_mode === 'first_event' ? t('usage.latencyFirstEvent') : log.ttft_mode === 'first_output' ? t('usage.latencyFirstToken') : '',
-      log.duration_ms ?? '',
-      calculateUsageTps(log)?.toFixed(1) ?? '',
-    ].map(escapeCSVValue))
+    const rows = allLogs.map((log) =>
+      [
+        log.created_at,
+        log.api_key?.name || '',
+        log.model,
+        formatReasoningEffortMapping(log.requested_reasoning_effort, log.reasoning_effort),
+        log.inbound_endpoint || '',
+        log.ip_address || '',
+        getRequestTypeExportText(log),
+        getBillingModeLabel(getDisplayBillingMode(log), t),
+        log.input_tokens,
+        log.output_tokens,
+        log.cache_read_tokens,
+        log.cache_creation_tokens,
+        getDisplayUsageRateMultiplier(log),
+        log.actual_cost.toFixed(8),
+        log.total_cost.toFixed(8),
+        log.ttft_ms ?? '',
+        log.ttft_mode === 'first_event'
+          ? t('usage.latencyFirstEvent')
+          : log.ttft_mode === 'first_output'
+            ? t('usage.latencyFirstToken')
+            : '',
+        log.duration_ms ?? '',
+        calculateUsageTps(log)?.toFixed(1) ?? '',
+      ].map(escapeCSVValue),
+    )
     const csvContent = [
       headers.map(escapeCSVValue).join(','),
       ...rows.map((row) => row.join(',')),
@@ -814,7 +950,9 @@ const DEFAULT_HIDDEN_COLUMNS = ['user_agent']
 const HIDDEN_COLUMNS_KEY = 'user-usage-hidden-columns'
 
 const allColumns = computed<Column[]>(() => [
-  ...(isTeamOwner.value ? [{ key: 'user', label: t('team.member'), sortable: false, class: 'w-36 min-w-36 max-w-36' }] : []),
+  ...(isTeamOwner.value
+    ? [{ key: 'user', label: t('team.member'), sortable: false, class: 'w-36 min-w-36 max-w-36' }]
+    : []),
   { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
   { key: 'model', label: t('usage.model'), sortable: true },
   { key: 'reasoning_effort', label: t('usage.reasoningEffort'), sortable: false },
@@ -833,9 +971,11 @@ const allColumns = computed<Column[]>(() => [
 ])
 
 const hiddenColumns = reactive<Set<string>>(new Set())
-const toggleableColumns = computed(() => allColumns.value.filter((col) => !ALWAYS_VISIBLE.includes(col.key)))
+const toggleableColumns = computed(() =>
+  allColumns.value.filter((col) => !ALWAYS_VISIBLE.includes(col.key)),
+)
 const visibleColumns = computed(() =>
-  allColumns.value.filter((col) => ALWAYS_VISIBLE.includes(col.key) || !hiddenColumns.has(col.key))
+  allColumns.value.filter((col) => ALWAYS_VISIBLE.includes(col.key) || !hiddenColumns.has(col.key)),
 )
 const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 const toggleColumn = (key: string) => {
@@ -846,7 +986,7 @@ const toggleColumn = (key: string) => {
 const loadSavedColumns = () => {
   try {
     const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY)
-    const values = saved ? JSON.parse(saved) as string[] : DEFAULT_HIDDEN_COLUMNS
+    const values = saved ? (JSON.parse(saved) as string[]) : DEFAULT_HIDDEN_COLUMNS
     values.forEach((key) => hiddenColumns.add(key))
   } catch {
     DEFAULT_HIDDEN_COLUMNS.forEach((key) => hiddenColumns.add(key))
@@ -877,12 +1017,12 @@ const errAllColumns = computed<Column[]>(() => [
 
 const errHiddenColumns = reactive<Set<string>>(new Set())
 const errToggleableColumns = computed(() =>
-  errAllColumns.value.filter((col) => !ERR_ALWAYS_VISIBLE.includes(col.key))
+  errAllColumns.value.filter((col) => !ERR_ALWAYS_VISIBLE.includes(col.key)),
 )
 const errVisibleColumnKeys = computed(() =>
   errAllColumns.value
     .filter((col) => ERR_ALWAYS_VISIBLE.includes(col.key) || !errHiddenColumns.has(col.key))
-    .map((col) => col.key)
+    .map((col) => col.key),
 )
 const isErrColumnVisible = (key: string) => !errHiddenColumns.has(key)
 const toggleErrColumn = (key: string) => {
@@ -902,7 +1042,7 @@ const loadSavedErrColumns = () => {
 
 // 列设置下拉按当前 tab 分发
 const currentToggleableColumns = computed(() =>
-  activeTab.value === 'errors' ? errToggleableColumns.value : toggleableColumns.value
+  activeTab.value === 'errors' ? errToggleableColumns.value : toggleableColumns.value,
 )
 const isCurrentColumnVisible = (key: string) =>
   activeTab.value === 'errors' ? isErrColumnVisible(key) : isColumnVisible(key)
@@ -935,20 +1075,24 @@ const loadFilterOptions = async () => {
       teamKeys = await requests[0]
       teamMembers.value = requests[1] ? await requests[1] : []
     } catch (error: any) {
-      const noTeam = error?.reason === 'TEAM_NOT_FOUND'
-        || error?.reason === 'TEAM_MEMBERSHIP_REQUIRED'
-        || error?.response?.status === 404
+      const noTeam =
+        error?.reason === 'TEAM_NOT_FOUND' ||
+        error?.reason === 'TEAM_MEMBERSHIP_REQUIRED' ||
+        error?.response?.status === 404
       if (!noTeam) throw error
       teamContext.value = null
       teamMembers.value = []
     }
     const uniqueKeys = new Map<number, UsageKeyOption>()
-    for (const key of [...personalKeys.items, ...teamKeys]) uniqueKeys.set(key.id, { id: key.id, name: key.name })
+    for (const key of [...personalKeys.items, ...teamKeys])
+      uniqueKeys.set(key.id, { id: key.id, name: key.name })
     apiKeys.value = [...uniqueKeys.values()]
     const uniqueGroups = new Map<number, UsageGroupOption>()
-    for (const group of availableGroups) uniqueGroups.set(group.id, { id: group.id, name: group.display_name || group.name })
+    for (const group of availableGroups)
+      uniqueGroups.set(group.id, { id: group.id, name: group.display_name || group.name })
     for (const key of teamKeys) {
-      if (key.group_id && key.group_name) uniqueGroups.set(key.group_id, { id: key.group_id, name: key.group_name })
+      if (key.group_id && key.group_name)
+        uniqueGroups.set(key.group_id, { id: key.group_id, name: key.group_name })
     }
     groups.value = [...uniqueGroups.values()]
     await loadTeamMemberUsage()

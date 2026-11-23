@@ -13,14 +13,20 @@
   >
     <span
       class="flex h-8 w-8 shrink-0 items-center justify-center rounded-control"
-      :class="selected ? platformSolidClass(accent ?? '') : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-gray-400'"
+      :class="
+        selected
+          ? platformSolidClass(accent ?? '')
+          : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-gray-400'
+      "
     >
       <PlatformIcon v-if="platform" :platform="platform" size="sm" />
       <Icon v-else-if="icon" :name="icon" size="sm" :animate-on-hover="false" />
     </span>
     <span class="min-w-0 flex-1">
       <span class="block text-sm font-medium text-primary-900 dark:text-dark-50">{{ title }}</span>
-      <span v-if="description" class="block text-xs text-gray-500 dark:text-gray-400">{{ description }}</span>
+      <span v-if="description" class="block text-xs text-gray-500 dark:text-gray-400">{{
+        description
+      }}</span>
       <slot />
     </span>
     <slot name="aside" />

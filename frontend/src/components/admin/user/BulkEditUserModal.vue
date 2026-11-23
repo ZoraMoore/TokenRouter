@@ -10,7 +10,9 @@
         {{ t('admin.users.bulkLimits.selectedCount', { count: selectedIds.length }) }}
       </p>
 
-      <div class="divide-y divide-gray-200 border-y border-gray-200 dark:divide-dark-700 dark:border-dark-700">
+      <div
+        class="divide-y divide-gray-200 border-y border-gray-200 dark:divide-dark-700 dark:border-dark-700"
+      >
         <div class="space-y-3 py-4">
           <div class="flex items-center justify-between gap-4">
             <label for="bulk-concurrency" class="input-label mb-0">
@@ -82,7 +84,9 @@
           :disabled="!canSubmit"
           data-test="submit"
         >
-          {{ submitting ? t('admin.users.bulkLimits.applying') : t('admin.users.bulkLimits.apply') }}
+          {{
+            submitting ? t('admin.users.bulkLimits.applying') : t('admin.users.bulkLimits.apply')
+          }}
         </button>
       </div>
     </template>
@@ -127,25 +131,27 @@ const parseLimit = (value: string | number): number | null | undefined => {
 }
 
 const parsedConcurrency = computed(() =>
-  enableConcurrency.value ? parseLimit(concurrencyValue.value) : undefined
+  enableConcurrency.value ? parseLimit(concurrencyValue.value) : undefined,
 )
 const parsedRPMLimit = computed(() =>
-  enableRPMLimit.value ? parseLimit(rpmLimitValue.value) : undefined
+  enableRPMLimit.value ? parseLimit(rpmLimitValue.value) : undefined,
 )
-const hasInvalidValue = computed(() =>
-  parsedConcurrency.value === null || parsedRPMLimit.value === null
+const hasInvalidValue = computed(
+  () => parsedConcurrency.value === null || parsedRPMLimit.value === null,
 )
-const hasUpdate = computed(() =>
-  (parsedConcurrency.value !== undefined && parsedConcurrency.value !== null)
-  || (parsedRPMLimit.value !== undefined && parsedRPMLimit.value !== null)
+const hasUpdate = computed(
+  () =>
+    (parsedConcurrency.value !== undefined && parsedConcurrency.value !== null) ||
+    (parsedRPMLimit.value !== undefined && parsedRPMLimit.value !== null),
 )
 const selectionTooLarge = computed(() => props.selectedIds.length > MAX_BATCH_USER_IDS)
-const canSubmit = computed(() =>
-  props.selectedIds.length > 0
-  && !selectionTooLarge.value
-  && hasUpdate.value
-  && !hasInvalidValue.value
-  && !submitting.value
+const canSubmit = computed(
+  () =>
+    props.selectedIds.length > 0 &&
+    !selectionTooLarge.value &&
+    hasUpdate.value &&
+    !hasInvalidValue.value &&
+    !submitting.value,
 )
 
 const reset = () => {
@@ -160,7 +166,7 @@ watch(
   () => props.show,
   (show) => {
     if (show) reset()
-  }
+  },
 )
 
 const handleSubmit = async () => {
@@ -168,38 +174,34 @@ const handleSubmit = async () => {
 
   const request: BatchUpdateUserLimitsRequest = {
     user_ids: [...props.selectedIds],
-    all: false
+    all: false,
   }
   const fields: string[] = []
   if (parsedConcurrency.value !== undefined && parsedConcurrency.value !== null) {
     request.concurrency = parsedConcurrency.value
-    fields.push(
-      t('admin.users.bulkLimits.concurrencyValue', { value: parsedConcurrency.value })
-    )
+    fields.push(t('admin.users.bulkLimits.concurrencyValue', { value: parsedConcurrency.value }))
   }
   if (parsedRPMLimit.value !== undefined && parsedRPMLimit.value !== null) {
     request.rpm_limit = parsedRPMLimit.value
     fields.push(
       parsedRPMLimit.value === 0
         ? t('admin.users.bulkLimits.rpmUnlimitedValue')
-        : t('admin.users.bulkLimits.rpmValue', { value: parsedRPMLimit.value })
+        : t('admin.users.bulkLimits.rpmValue', { value: parsedRPMLimit.value }),
     )
   }
 
   const confirmed = window.confirm(
     t('admin.users.bulkLimits.confirm', {
       count: props.selectedIds.length,
-      fields: fields.join(', ')
-    })
+      fields: fields.join(', '),
+    }),
   )
   if (!confirmed) return
 
   submitting.value = true
   try {
     const result = await adminAPI.users.batchUpdateLimits(request)
-    appStore.showSuccess(
-      t('admin.users.bulkLimits.success', { count: result.affected })
-    )
+    appStore.showSuccess(t('admin.users.bulkLimits.success', { count: result.affected }))
     emit('success', result.affected)
     emit('close')
   } catch (error: unknown) {

@@ -10,7 +10,7 @@ import type {
   UpdateRedeemCodeRequest,
   BatchUpdateRedeemCodeFields,
   RedeemCodeType,
-  PaginatedResponse
+  PaginatedResponse,
 } from '@/types'
 import type { RechargeCouponTerms } from '@/types/payment'
 
@@ -26,13 +26,18 @@ export interface RedeemClaimSettings extends RedeemClaimLimit {
 
 // 限领时段由余额码和优惠券码共用。
 export async function getClaimLimit(signal?: AbortSignal): Promise<RedeemClaimSettings> {
-  const { data } = await apiClient.get<RedeemClaimSettings>('/admin/redeem-codes/claim-limit', { signal })
+  const { data } = await apiClient.get<RedeemClaimSettings>('/admin/redeem-codes/claim-limit', {
+    signal,
+  })
   return data
 }
 
 // 开始和结束时间使用 Unix 秒。
 export async function setClaimLimit(limit: RedeemClaimLimit): Promise<RedeemClaimSettings> {
-  const { data } = await apiClient.put<RedeemClaimSettings>('/admin/redeem-codes/claim-limit', limit)
+  const { data } = await apiClient.put<RedeemClaimSettings>(
+    '/admin/redeem-codes/claim-limit',
+    limit,
+  )
   return data
 }
 
@@ -55,15 +60,15 @@ export async function list(
   },
   options?: {
     signal?: AbortSignal
-  }
+  },
 ): Promise<PaginatedResponse<RedeemCode>> {
   const { data } = await apiClient.get<PaginatedResponse<RedeemCode>>('/admin/redeem-codes', {
     params: {
       page,
       page_size: pageSize,
-      ...filters
+      ...filters,
     },
-    signal: options?.signal
+    signal: options?.signal,
   })
   return data
 }
@@ -86,14 +91,14 @@ export async function generate(
   code?: string,
   expiresInDays?: number | null,
   requiresPayment: boolean = false,
-  couponTerms?: RechargeCouponTerms
+  couponTerms?: RechargeCouponTerms,
 ): Promise<RedeemCode[]> {
   const payload: GenerateRedeemCodesRequest = {
     count,
     type,
     value,
     // 由后端在领取时核对付款记录。
-    requires_payment: requiresPayment
+    requires_payment: requiresPayment,
   }
 
   if (maxUses !== undefined && maxUses >= 0) {
@@ -168,7 +173,7 @@ export async function batchDelete(ids: number[]): Promise<{
  */
 export async function batchUpdate(
   ids: number[],
-  fields: BatchUpdateRedeemCodeFields
+  fields: BatchUpdateRedeemCodeFields,
 ): Promise<{
   updated: number
   message: string
@@ -194,7 +199,7 @@ export async function exportCodes(filters?: {
 }): Promise<Blob> {
   const response = await apiClient.get('/admin/redeem-codes/export', {
     params: filters,
-    responseType: 'blob'
+    responseType: 'blob',
   })
   return response.data
 }
@@ -208,7 +213,7 @@ export const redeemAPI = {
   delete: deleteCode,
   batchDelete,
   batchUpdate,
-  exportCodes
+  exportCodes,
 }
 
 export default redeemAPI

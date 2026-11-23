@@ -8,7 +8,7 @@ import type {
   AnnouncementUserReadStatus,
   BasePaginationResponse,
   CreateAnnouncementRequest,
-  UpdateAnnouncementRequest
+  UpdateAnnouncementRequest,
 } from '@/types'
 
 export async function list(
@@ -22,12 +22,15 @@ export async function list(
   },
   options?: {
     signal?: AbortSignal
-  }
+  },
 ): Promise<BasePaginationResponse<Announcement>> {
-  const { data } = await apiClient.get<BasePaginationResponse<Announcement>>('/admin/announcements', {
-    params: { page, page_size: pageSize, ...filters },
-    signal: options?.signal
-  })
+  const { data } = await apiClient.get<BasePaginationResponse<Announcement>>(
+    '/admin/announcements',
+    {
+      params: { page, page_size: pageSize, ...filters },
+      signal: options?.signal,
+    },
+  )
   return data
 }
 
@@ -41,7 +44,10 @@ export async function create(request: CreateAnnouncementRequest): Promise<Announ
   return data
 }
 
-export async function update(id: number, request: UpdateAnnouncementRequest): Promise<Announcement> {
+export async function update(
+  id: number,
+  request: UpdateAnnouncementRequest,
+): Promise<Announcement> {
   const { data } = await apiClient.put<Announcement>(`/admin/announcements/${id}`, request)
   return data
 }
@@ -62,14 +68,14 @@ export async function getReadStatus(
   },
   options?: {
     signal?: AbortSignal
-  }
+  },
 ): Promise<BasePaginationResponse<AnnouncementUserReadStatus>> {
   const { data } = await apiClient.get<BasePaginationResponse<AnnouncementUserReadStatus>>(
     `/admin/announcements/${id}/read-status`,
     {
       params: { page, page_size: pageSize, ...filters },
-      signal: options?.signal
-    }
+      signal: options?.signal,
+    },
   )
   return data
 }
@@ -80,7 +86,7 @@ const announcementsAPI = {
   create,
   update,
   delete: deleteAnnouncement,
-  getReadStatus
+  getReadStatus,
 }
 
 export default announcementsAPI

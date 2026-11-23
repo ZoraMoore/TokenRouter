@@ -8,9 +8,9 @@ const PATH_VARIANTS: Variants = {
     d: 'm12 19-7-7 7-7',
     translateX: [0, 3, 0],
     transition: {
-      duration: 0.4
-    }
-  }
+      duration: 0.4,
+    },
+  },
 }
 
 const SECOND_PATH_VARIANTS: Variants = {
@@ -18,9 +18,9 @@ const SECOND_PATH_VARIANTS: Variants = {
   animate: {
     d: ['M19 12H5', 'M19 12H10', 'M19 12H5'],
     transition: {
-      duration: 0.4
-    }
-  }
+      duration: 0.4,
+    },
+  },
 }
 
 const icon: IconDefinition = {
@@ -35,9 +35,9 @@ const icon: IconDefinition = {
           animate: true,
           d: 'm12 19-7-7 7-7',
           variants: PATH_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
+        () => [],
       ),
       node(
         'path',
@@ -45,11 +45,11 @@ const icon: IconDefinition = {
           animate: true,
           d: 'M19 12H5',
           variants: SECOND_PATH_VARIANTS,
-          initial: 'normal'
+          initial: 'normal',
         },
-        () => []
-      )
-    ])
+        () => [],
+      ),
+    ]),
 }
 
 export default icon
