@@ -55,12 +55,14 @@ Claude Code、Codex、Gemini、Grok、OpenCode 和 CC Switch 的配置，按用�
 
 模型级的 `protocols` 列出该模型在分组里可以请求的客户端协议，取自 `RequestableModel.Protocols`，和用户分组目录的 `model_protocols` 来自同一套可请求解析。`native_protocols` 是其中的原生协议：承接该模型的每个提供商，对这个协议解析出的路线都是协议本身，请求不经过转换；有一个提供商需要转换，这个协议就不算原生。模型广场把协议放进模型名旁的信息浮层：每个协议显示品牌图标和短名，原生协议用绿色描边标出，悬停时显示端点和是否原生；模型有属性或有协议时都会显示信息图标。未登录用户读不到管理员的协议目录，所以客户端协议的顺序、品牌和端点写在前端的 `utils/marketplaceProtocols.ts` 里，单元测试用 `protocol-catalog.json` 夹具核对它和后端目录是否一致。
 
+TypeSafe 品牌键为 `typesafe`，`jev`、`jev-latest` 和 `typesafe/jev-latest` 共用这个品牌的图标与筛选键。SystemOne 协议图标同样使用 TypeSafe。
+
 <a id="model_catalog_metadata_lookup"></a>
 ## 目录元数据查询
 
-`modelcatalog` 解析 models.dev 的统一目录，负责供应商身份索引、属性和内容版本。`modelcatalog/provider.Service` 在应用生命周期内下载、缓存，并原子发布统一目录和它的价格数据；`billing/pricing` 把目录报价归一化为 `CatalogModelPricing` 计费模型，并解释本地补充和计费规则。app 的目录装配只创建一个运行实例，计费和属性的使用方共用它。目录维护的步骤封装在运行时里，对外提供生命周期、查询、快照和强制更新。价格和属性一起更新；候选目录失败时，保留整个旧版本。代理失败的策略和 URL 校验，由现有的出站规则执行。
+`modelcatalog` 解析 models.dev 的统一目录，负责供应商身份索引、属性和内容版本。`modelcatalog/provider.Service` 在应用生命周期内下载、缓存，并原子发布统一目录和它的价格数据；`billing/pricing` 把目录报价归一化为 `CatalogModelPricing` 计费模型，并解释本地补充和计费规则。app 的目录装配只创建一个运行实例，计费和属性的使用方共用它。目录维护的步骤封装在运行时里，对外提供生命周期、查询、快照和强制更新。价格和属性一起更新；候选目录失败时继续使用上一有效版本。成功发布时生成排序后的型号、属性检索和价格分类索引。普通查询复用内存目录，单型号按身份索引查询；管理列表先筛选分页，再复制返回条目。本地补充文件有变化时，目录版本同时包含它的内容指纹。代理失败的策略和 URL 校验，由现有的出站规则执行。
 
-生产环境只使用 models.dev 的加载流程，远程入口是 `https://models.dev/catalog.json`，按 `pricing.check_interval_minutes` 检查（默认每 10 分钟），使用 ETag 条件请求和本地的内容摘要；管理员可以强制更新。程序内嵌了一份经过解析验证的压缩离线快照和官方价格补充，并附上 models.dev 的 MIT 许可。官方补充随二进制一起升级和回退，不依赖外部的资源目录。首次启动和网络故障时，可以使用磁盘上或内嵌的离线目录；缓存文件是 `models_dev_catalog.json`，完整解析成功后，通过临时文件替换。管理员接口返回版本、最近一次成功更新的时间和最近一次更新的错误。本地文件在合并之前，把旧的 `litellm_provider` 归一化为 `provider`，同时有新字段时（包括空值和 `null`）以新字段为准；内部的来源分类是 `catalog`，不会覆盖实际的数据出处。远程返回 304 时，本地层照常校验。
+生产环境只使用 models.dev 的加载流程，远程入口是 `https://models.dev/catalog.json?type=all`，按 `pricing.check_interval_minutes` 检查（默认每 10 分钟），使用 ETag 条件请求和本地的内容摘要；管理员可以强制更新。程序内嵌了一份经过解析验证的压缩离线快照和官方价格补充，并附上 models.dev 的 MIT 许可。官方补充随二进制一起升级和回退，不依赖外部的资源目录。首次启动和网络故障时，可以使用磁盘上或内嵌的离线目录；缓存文件是 `models_dev_catalog.json`，完整解析成功后，通过临时文件替换。管理员接口返回版本、最近一次成功更新的时间和最近一次更新的错误。本地文件在合并之前，把旧的 `litellm_provider` 归一化为 `provider`，同时有新字段时（包括空值和 `null`）以新字段为准；内部的来源分类是 `catalog`，不会覆盖实际的数据出处。远程返回 304 时，本地层照常校验。
 
 裸模型名优先选择原厂的记录。明确的 `canonical_model_id` 归属优先；没有这个关联时，已知的原厂端点（包括 OpenAI、Anthropic、Google、xAI、Mistral 等）仍然可以被识别为原厂，不要求每个模型都出现在公共资料表里。原厂端点托管的其他作者的模型，继续按明确的 canonical 归属识别。Azure、OpenRouter 等独立的供应商，不会通过这条规则获得原厂身份；其他来源无法确定时，保留歧义，不会按遍历顺序挑一个价格。供应商限定的名称先精确匹配，已知的供应商前缀不会在查询时被删掉，从而借用其他来源的数据。只有模型公共资料的记录也能参与属性查询，不要求有价格。
 
@@ -72,13 +74,15 @@ Gemini、OpenAI、Claude 和 Grok 的模型后缀按完整 ID 处理，不生成
 
 GPT-5.6 系列按完整型号查询目录。`gpt-5.6-sol/terra/luna` 与裸的 `gpt-5.6` 分别处理；裸名称的请求资格由白名单决定，价格按该完整名称查询。
 
-展示属性读取 models.dev 的 `modalities.input/output`，支持文字、图片、音频、视频和 PDF。字段缺失和零长度表示未知或不适用；明确的 false 和空的模态数组会保留。本地旧价格 JSON 里的模态推断，只用于兼容价格的使用方，分组的有效属性使用独立的解析器。
+模型属性读取 models.dev 的 `modalities.input/output`，支持文字、图片、音频、视频和 PDF。字段缺失和零长度表示未知或不适用；明确的 false 和空的模态数组会保留。本地旧价格 JSON 里的模态推断，只用于兼容价格的使用方，分组的有效属性使用上述统一解析器。
 
 裸模型名因为有多个供应商的记录而产生歧义时，属性查询在精确查询失败之后，检查这些记录的 `canonical_model_id`。所有记录都明确指向同一个公共模型、并且公共资料存在时，使用这个公共模型的属性；归属缺失、不一致或者公共资料缺失时，保持未知。供应商限定的名称不使用这条回退，已经有精确条目的也不会用公共资料补字段。属性的回退不影响价格索引和价格歧义的状态，不会借用任何中继的报价。
 
 目录和手动配置都没有命中时，返回缺价，不再查询 Go 里的静态价格表；也不会使用日期、系列、Spark 跨型号重定向或默认型号去猜价格。离线启动使用同一份 models.dev 快照，网络失败时保留最近一次有效的目录。价格规则不作为能力查询的继承依据，也不改写公开的模型 ID 或上游的请求 ID。
 
 models.dev 的目录、属性和本地补充在同一个版本里发布，只读快照使用同样的完整身份规则。原厂的裸名和明确的供应商记录，按来源索引查询；手动填写的零价和本地新增的条目保持有效；未知型号不会按目录的遍历顺序选价格。
+
+目录从 `https://models.dev/catalog.json?type=all` 读取，包括 Jev 所属的 decision 类型。TypeSafe 直连型号的缺失属性由模型补充文件填写，渠道条目按完整 ID 查询自己的属性和报价。特殊模型可以进入属性目录和查价索引，网关可请求性仍由提供商配置及协议判断。
 
 ## 目录价格换算
 
@@ -96,7 +100,7 @@ xAI 达到上下文阈值就切换价格。转换层把这类目录阶梯的内�
 
 `source` 和 `price_sources` 区分 models.dev、本地补充和规则补充。补充只填缺失的字段，目录里明确的零价同样优先；自定义补充优先于内嵌补充，媒体尺寸表等复合字段整体选择一个来源，不会因为条目同名而覆盖目录的现价。补充按"提供方加原始模型 ID"，同步到同一个原厂记录的裸名和限定名：先应用精确的键，再填补其他等价名称的空缺；日期版本和中继记录不共享补充。
 
-官方补充的维护源是 `backend/internal/modelcatalog/model_pricing_supplements.json`，通过 `go:embed` 编进二进制；`pricing.fallback_file` 默认为空，只读取手动配置的自定义补充。自定义文件删除后，恢复内嵌的值；文件损坏时，保留上一次有效的目录。官方补充只保留目录没覆盖、当前计费需要、并且能够核实来源的字段，并记录 `source_url` 和 `verified_at`。展示属性来自 models.dev 和分组属性配置；补充文件里旧的属性字段，不会成为新的展示属性来源。型号专属的 Fast/Flex、Max、缓存写入和峰谷数值，不写在 Go 代码里；需要时，通过 `fast_multiplier`、`flex_multiplier`、`max_reasoning_effort_multiplier`、`cache_write_multiplier`、`cache_write_1h_multiplier` 和 `time_pricing` 明确声明。没有规则时，不会根据型号生成加价或折扣。Fast 的缓存写入价格，对所有来源按同一规则缩放 5m 和 1h 两种 TTL 的费用，来源标签和收费无关。
+官方补充的维护源是 `backend/internal/modelcatalog/model_supplements.json`，通过 `go:embed` 编进二进制；`pricing.fallback_file` 默认为空，只读取手动配置的自定义补充。自定义文件删除后，恢复内嵌的值；文件损坏时，保留上一次有效的目录。官方补充按完整型号保存目录缺失的已核实价格和属性，并记录 `source_url` 和 `verified_at`。价格字段放在模型条目内，展示属性放在同一条目的 `attributes` 对象中。内嵌和自定义补充共用该格式，目录已有值优先，其次是自定义补充，最后是内嵌补充。补充属性按字段合并，false 和空模态数组都有明确含义。旧的顶层模态字段继续用于价格兼容解析，展示层读取 `attributes`。型号专属的 Fast/Flex、Max、缓存写入和峰谷数值，不写在 Go 代码里；需要时，通过 `fast_multiplier`、`flex_multiplier`、`max_reasoning_effort_multiplier`、`cache_write_multiplier`、`cache_write_1h_multiplier` 和 `time_pricing` 明确声明。没有规则时，不会根据型号生成加价或折扣。Fast 的缓存写入价格，对所有来源按同一规则缩放 5m 和 1h 两种 TTL 的费用，来源标签和收费无关。
 
 `image_prices` 按 1K、2K、4K 保存美元每张，`video_prices` 按 480p、720p、1080p 保存美元每秒；缺失的维度保持缺价，不套用通用的尺寸倍率。旧的 `output_cost_per_image` 仍然表示不分尺寸的单张价格。操作价格在保留节点 `_billing_defaults` 里，自定义的值按字段叠加到内嵌的默认值上，保留明确的零价，不会进入模型列表；它们和价格、属性一起校验、发布和复制。历史账单和任务的资金快照不会重算。
 
@@ -135,9 +139,7 @@ token 报价的单价对应价格配置分时规则的 1x 时段和非 `max` 档
 
 离线的手动更新和后台的本地重载，使用同一个流程。缓存文件读不了时，优先使用已经加载的内存目录，所以缓存目录只读，不影响本地补充文件生效；候选的价格仍然要完整校验，失败时保留已发布的版本和错误状态。这个流程自己持有更新锁，调用方不需要再加锁。
 
-列表合并同一版目录的属性和价格条目，包含未定价型号。目录或自定义补充成功发布后，列表按发布代数重建型号索引。平台选项来自整份索引，`total` 是筛选后的型号数，页码超过结果范围时返回空数组。Calculator 按同一个请求时刻计算当页价格，采用目录的基础价和分时规则。普通列表查询读取内存数据。更新失败时，列表继续使用最近一次发布的目录，并通过 `last_error` 返回失败原因。`version` 返回主目录的内容摘要，因此仅更新本地补充时，该字段可以保持相同。
-
-价格详情标明 token、图片、视频和倍率的单位，并附带缓存、服务层级和长上下文的规则。明确的零价和未定价分开显示。批量图片和创作台结算各自使用下单时保存的资金和单价。
+列表合并统一目录的属性和价格条目，包含未定价型号。一次查询固定已发布的目录和查询时间，按型号、厂商和计费分类索引筛选分页，再用同一个 Calculator 计算当前页的基础价格与分时倍率；本地补充已经包含在目录里。查询使用目录基础价，分组、用户和订阅倍率在报价与结算阶段应用。价格详情标明 token、图片、视频和倍率的单位，并附带缓存、服务层级和长上下文的规则。明确的零价和未定价分开显示。批量图片和创作台使用任务保存时的资金和单价快照。
 
 输出模态不决定计费模式。默认价格页只在目录有明确的按张价格、或者命中了模型专用的媒体规则时，才展示按张或按秒的价格，历史执行路径里通用的媒体默认价格，不算这个模型的报价。聊天模型附带的图片元数据，不会把它切换到图片计费。只有 token 报价时，按 token 展示；全部缺价时，显示未定价。Gemini Image 系列的图片 token 费率，和计费模式分开解释，Omni 和 Deep Research 使用普通的输出价。按张的报价保留明确的零值和实际来源，价格配置不会改写目录的来源。
 
@@ -146,17 +148,31 @@ token 报价的单价对应价格配置分时规则的 1x 时段和非 `max` 档
 
 属性配置保存在 `model_attribute_configs`，包括名称、描述、启用状态和有序的规则；分组关联表用 `group_id` 唯一约束，保证每个分组最多关联一份配置，一份配置可以供多个分组使用。规则和关联在同一个事务里保存，名称或分组冲突时整体回滚。属性配置和价格配置相互独立，停用、删除或解除关联后，恢复默认属性。
 
-规则匹配可请求解析结果里最终的上游模型，计费模型不参与。先按明确的模型身份候选查找精确规则，再按配置顺序匹配末尾通配符，只使用第一条命中的规则。覆盖按字段进行：缺失的键继承；布尔 false 和空的模态数组有明确的含义；模态数组整体替换；管理员填写的长度需要是正整数。未知的字段不会被当成"不支持"或"零容量"。
+`modelcatalog.View.Resolve` 为每条路线合并属性，顺序是实际服务的完整型号条目、本地缺项补充、平台修正、管理员覆盖、转换器能够编码的格式。`Resolution` 同时返回字段来源和执行规则，协议适配器使用其中的采样条件、推理选项、预算和媒体参数。价格继续由计费解析器查询。模型属性查询读取内存里的目录，不发网络请求。
 
-模型广场先解析可见分组的可请求模型，再用一次数据库查询读取这些分组关联的启用属性档案。共享档案的规则解码一次，结果在本次请求内供各分组使用。控制台的可见分组按分组读取配置。每次展示查询都读取已提交的数据库值，配置写入后发送分组认证的失效通知。属性由展示查询单独读取。分组 DTO 的 `model_attributes` 按公开的模型 ID 索引，市场模型的 `attributes` 和兼容的模态字段来自同一个解析结果。批量属性读取失败时，市场返回模型和价格，属性保持未知。有多条路线时，展示共同的能力和已知的最小上限，`route_differences` 标明路线之间的差异。API Key 别名的导出使用一跳目标的属性，名称和协议资格由可请求目录决定。
+服务身份由平台、认证类型、`provider_mode`、站点和已识别的官方地址确定。Bedrock 按出站区域 ID 查询 `amazon-bedrock`，Anthropic Vertex 按转换后的日期 ID 查询 `google-vertex-anthropic`，Gemini Vertex 使用 `google-vertex`。Kimi 区分国内、国际、PayG 和 Coding，GLM 区分 `zhipuai`、`zai` 及各自的 Coding 服务。自定义中继使用完整型号查询与可靠的公共资料。供应商前缀、日期与档位后缀参与身份匹配；已识别的 Google 资源路径在查询时规范化，出站 ID 保持实际路由结果。
 
-管理员接口在 `/api/v1/admin/model-attributes`：`/configs` 提供分页列表和创建，`/configs/:id` 提供查询、完整更新和删除；`/defaults` 支持按搜索词、厂商、能力筛选和分页，`/defaults/model` 查询单个模型的属性，`/defaults/models` 返回候选名称。`POST /defaults/update` 和价格页调用同一个更新器。默认页不叠加分组的配置，未定价模型的属性也可以查询。
+规则匹配最终上游模型，并可限定平台、认证类型、服务模式、站点、入口协议和上游协议。精确模型先于通配规则，同类按配置顺序使用第一条匹配项。字段缺失表示继承，false 与空数组表示明确的覆盖。推理能力 `reasoning` 与可调选项 `reasoning_options` 分开保存：选项缺失表示未知，空集合表示模型没有可配置的推理控制。`conditions` 表达 temperature、top_p、tool_call 对 effort 或 thinking 状态的要求。管理员可以覆盖这些属性；认证资格、签名与转换器内容格式由平台实现处理。
 
-属性配置编辑器里，添加模型标签、而当前规则还没填属性时，通过单模型接口填入已知的属性；批量添加时查询第一个新增的模型，通配符不触发填充。明确的 false 和空模态数组原样保留，已有的属性不会被覆盖。查询期间修改了模型或属性、移除了规则或关闭了编辑器，旧的查询结果不会再写进表单；未知模型和查询失败时，保留手动填写的方式。
+HTTP 请求和媒体执行使用固定的目录版本，同一分组的配置读取一次并复制到请求快照。故障转移、协议回退和模型映射后，适配器用同一快照重新解析目标路线。相同完整路线在本次会话中复用解析结果，返回副本可独立修改。缓存键按值包含服务、站点、认证、协议、端点和 Ollama 参数上限。WebSocket 每个 turn 创建新快照。下一次请求可以读取配置的启用、停用、删除与修改结果。目录更新失败时使用上一有效版本；运行时配置读取失败会返回不可用错误。
 
-属性只用于展示和配置导出，和 HTTP、WebSocket、实时会话或媒体任务的准入、参数处理、提供商筛选和故障转移都无关。较小的输出上限，或者明确不支持某项能力，都不会让网关新增拒绝、删除参数、截断或注入请求参数。现有的分组策略、提供商能力和协议兼容行为各自独立执行。
+模型广场在目录转换和批量属性查询之间保留完整路线。Compact 路线按运行时的专用映射查询最终型号。展示查询中，服务身份与执行条件相同的路线共用属性解析值；原始中继地址参与服务身份识别，并保留在路线信息中。未识别的中继与官方服务分别缓存，协议、认证、站点、端点和 Ollama 上限差异仍参与区分。随后按完整路线汇总共同能力和已知最小上限，`route_differences` 标明差异。条件能力在界面显示适用状态。市场批量读取分组档案，并在整批查询中使用同一目录版本。属性查询失败时，市场保留模型与价格，属性显示未知。API Key 别名的客户端导出读取一跳目标的属性，目录候选仍来自有限的已保存配置。
 
-OpenCode 的导出包括显示名、附件、推理、温度、工具调用、模态和长度。它的 schema 要求 `limit.context` 和 `limit.output` 同时存在，所以缺少任何一项时，省略整个 `limit`；它不支持的 `structured_output` 和路线差异字段不会写入。Grok 的导出可以使用有效的显示名，其他客户端保持各自现有的配置格式，不加未知的键。
+管理员接口位于 `/api/v1/admin/model-attributes`：`/configs` 管理配置，`/defaults` 查询目录，`POST /defaults/update` 更新目录。`POST /preview` 接受 `group_id`、具体模型、可选入口协议与配置草稿，返回该分组可请求路线的最终属性、条件和来源。预览和运行时共用身份候选，Google 短型号与资源路径按同一规则匹配覆盖。编辑器默认继承目录与平台值，修改过的字段才保存为覆盖。每条规则用第一个非通配模型查询目录默认值，结果显示在继承项的提示和“默认属性参考”里。
+
+OpenCode 导出显示名、附件、推理、温度、工具调用、模态和长度。它要求 `limit.context` 与 `limit.output` 同时存在，缺少其中一项时省略 `limit`。它的 schema 无法表达条件能力，条件温度与工具调用按 false 导出。Grok 模型列表的可调推理档位也读取分组解析结果。
+
+### 平台执行规则
+
+- OpenAI 使用目录的 effort 集合。GPT-5.2/5.4 的采样参数在 effort 为 none 时可用；GPT-6 的 Chat 工具能力依型号与 effort 设置条件。Codex OAuth 禁用采样与输出参数字段，模型的输出容量仍保留。Spark 的当前接入为文本输入。GPT-5.6 Sol/Terra/Luna 的 OAuth Compact 将 max 编码成 xhigh，规则在最终型号确定后执行。
+- Claude thinking 的预算、开关和档位来自服务条目。温度按 thinking 状态处理，adaptive、手动 budget 与 Sonnet 5.5 的 between_tools 分别表达。Bedrock 已登记型号的缓存 TTL、tool search 与 adaptive 编码在 `modelcatalog/bedrock.go`，新增型号需同时修改固定清单和报文测试。
+- Grok 4.7 读取 xhigh，Build 0.1 等会推理但没有可调选项的型号显示空集合。Composer 的 reasoning 参数清理和 4.20 系列的 logprobs 规则单独执行。GLM-5.2/5.3 使用叠加管理员覆盖后的档位集合，已允许的档位按请求值发送，兼容别名在最终集合内转换。Messages 的字段编码在读取这份能力后执行。DeepSeek 的 temperature 与 top_p 分别按 thinking 状态处理。
+- Qoder 的站点路由表在 `modelcatalog/qoder.go`，输入上限写入 `input_limit`。`mmodel` 按站点选择公共身份，动态档位的公共属性保持未知，未知 raw route 使用 200000 输入执行默认值。当前转换器支持文本与工具交互，模态为 text。
+- Antigravity 的 Messages Claude 路线限制输出 64000，其他 Messages 转换限制 65000，Chat 转换限制 64000，并取目录更小值。Gemini 直通入口使用其本身的能力。已登记 Opus 4.6/4.7/4.8 adaptive 请求使用 24576 预算；指定 Gemini 私有路由的采样、stop 与 toolConfig 处理单独保存。
+- Gemini 转换按最终模型的控制集合发送互斥的 thinkingLevel 或 thinkingBudget。客户端控制来自转换前的请求，预算会按目录与当前转换的输出空间处理。已知不允许关闭 thinking 的型号不会被显示为可关闭。
+- 媒体尺寸、参考图数量与细分参数在 `modelcatalog/media.go`。创作台与批量图片按最终路线检查这些值。Responses 的图片工具在请求构造末尾读取工具型号的属性，HTTP 与 WebSocket 共用处理。OAuth 图片接口的构造器不发送 input_fidelity，该路线将此参数标为不可用。Ollama Cloud 的输出参数 clamp 使用解析后的输出上限；提供商配置为非正数时关闭 clamp。
+
+规则依据包括 [OpenAI 模型指南](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.4)、[部署检查](https://developers.openai.com/api/docs/guides/deployment-checklist)、[Claude 协议](https://platform.claude.com/docs/en/claude_api_primer)、[Grok 推理](https://docs.x.ai/developers/model-capabilities/text/reasoning)、[GLM-5.3](https://docs.z.ai/guides/llm/glm-5.3)、[DeepSeek thinking](https://api-docs.deepseek.com/guides/thinking_mode/)、[Gemini GenerateContent thinking](https://ai.google.dev/gemini-api/docs/generate-content/thinking)和 [Kimi Coding 型号](https://www.kimi.com/code/docs/en/kimi-code/models)。Qoder 的实现以当前 1.24.2 适配表为准。
 
 <a id="group_availability_probe"></a>
 ## 容量与可用性

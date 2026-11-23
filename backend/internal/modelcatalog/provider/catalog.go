@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -40,68 +39,18 @@ type AttributeSnapshot struct {
 	LastError   string               `json:"last_error,omitempty"`
 }
 
-// DefaultPricingView 包含同一版目录的价格、属性和查询状态。
-type DefaultPricingView struct {
-	Generation uint64
-	Version    string
-	LastError  string
-	UpdatedAt  time.Time
-	catalog    *modelcatalog.Catalog
-	prices     map[string]*CatalogModelPricing
-	candidates func() func(string) []string
-}
-
-// DefaultPricingView 在一次读锁内取得已发布目录。目录更新会整份替换数据。
-func (s *Service) DefaultPricingView() DefaultPricingView {
+// CapabilityView 固定当前已发布目录，后续查询无需加锁或复制整个目录。
+func (s *Service) CapabilityView() modelcatalog.View {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return DefaultPricingView{
-		Generation: s.generation,
-		Version:    s.localHash,
-		LastError:  s.lastCatalogError,
-		UpdatedAt:  s.lastUpdated,
-		catalog:    s.modelCatalog,
-		prices:     s.pricingData,
-		candidates: s.currentOptions().ModelLookupCandidates,
-	}
-}
-
-// GetModelPricing 按视图版本查价，调用方将条目视为只读。
-func (v DefaultPricingView) GetModelPricing(model string) *CatalogModelPricing {
-	return lookupModelPricing(model, v.catalog, newCatalogQuery(v.prices, v.candidates))
-}
-
-// EachModel 枚举后台价格页的模型，同名时采用价格条目的平台和模式。
-func (v DefaultPricingView) EachModel(visit func(model, platform, mode string)) {
-	for model, value := range v.prices {
-		if value == nil {
-			continue
-		}
-		platform := value.Provider
-		switch platform {
-		case "xai":
-			platform = "grok"
-		case "moonshot":
-			platform = "kimi"
-		case "":
-			platform = "other"
-		}
-		visit(model, platform, value.Mode)
-	}
-	if v.catalog != nil {
-		for model, entry := range v.catalog.Entries {
-			if v.prices[model] == nil {
-				visit(model, entry.Provider, "")
-			}
-		}
-	}
+	return s.modelCatalog.View()
 }
 
 // AttributesSnapshot 返回当前目录的独立属性快照，不触发网络请求。
 func (s *Service) AttributesSnapshot() AttributeSnapshot {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	result := AttributeSnapshot{Items: s.modelCatalog.Rows(), LastUpdated: s.lastUpdated, LastError: s.lastCatalogError}
+	result := AttributeSnapshot{Items: s.attributeIndex.Search(modelcatalog.AttributeQuery{}).Items, LastUpdated: s.lastUpdated, LastError: s.lastCatalogError}
 	if s.modelCatalog != nil {
 		result.Version = s.modelCatalog.Version
 	}
@@ -138,7 +87,7 @@ func (s *Service) buildModelsCatalog(body []byte) (*modelcatalog.Catalog, map[st
 	if err != nil {
 		return nil, nil, pricing.OperationPrices{}, err
 	}
-	builtin, err := decodePricingSupplement(modelcatalog.PricingSupplements(), "embedded pricing supplements")
+	builtin, err := decodeModelSupplement(modelcatalog.Supplements(), "embedded model supplements")
 	if err != nil {
 		return nil, nil, pricing.OperationPrices{}, err
 	}
@@ -185,7 +134,10 @@ func applyModelSupplements(raw map[string]json.RawMessage, catalog *modelcatalog
 		if model == pricing.BillingDefaultsKey {
 			continue
 		}
-		if err := mergeMediaSupplement(raw, model, entry); err != nil {
+		if err := catalog.ApplyAttributeSupplement(model, entry); err != nil {
+			return err
+		}
+		if err := mergePricingSupplement(raw, model, entry); err != nil {
 			return err
 		}
 	}
@@ -197,7 +149,10 @@ func applyModelSupplements(raw map[string]json.RawMessage, catalog *modelcatalog
 			if alias == model {
 				continue
 			}
-			if err := mergeMediaSupplement(raw, alias, entry); err != nil {
+			if err := catalog.ApplyAttributeSupplement(alias, entry); err != nil {
+				return err
+			}
+			if err := mergePricingSupplement(raw, alias, entry); err != nil {
 				return err
 			}
 		}
@@ -205,8 +160,8 @@ func applyModelSupplements(raw map[string]json.RawMessage, catalog *modelcatalog
 	return nil
 }
 
-// mergeMediaSupplement 只填补允许的计费字段，目录已有值和零价均优先。
-func mergeMediaSupplement(raw map[string]json.RawMessage, model string, entry json.RawMessage) error {
+// mergePricingSupplement 只填补允许的计费字段，目录已有值和零价均优先。
+func mergePricingSupplement(raw map[string]json.RawMessage, model string, entry json.RawMessage) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(entry, &fields); err != nil {
 		return fmt.Errorf("invalid pricing supplement %s: %w", model, err)
@@ -284,6 +239,12 @@ func (s *Service) publishModelsCatalog(body []byte, updated time.Time, persist b
 			return fmt.Errorf("custom pricing files changed during catalog update")
 		}
 	}
+	sourceHash := catalog.Version
+	if fingerprint != "" {
+		catalog.Version += ":" + fingerprint
+	}
+	index := modelcatalog.NewIndex(catalog)
+	priceModels := buildPriceModels(catalog, prices)
 	if persist {
 		path := s.catalogFilePath()
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -310,11 +271,12 @@ func (s *Service) publishModelsCatalog(body []byte, updated time.Time, persist b
 	s.mu.Lock()
 	warnDroppedLongContextLadders(s.pricingData, prices)
 	s.modelCatalog, s.pricingData = catalog, prices
+	s.attributeIndex = index
+	s.priceModels = priceModels
 	s.billingDefaults = defaults
 	s.catalogBody = append([]byte(nil), body...)
-	s.lastUpdated, s.localHash, s.lastCatalogError = updated, catalog.Version, ""
+	s.lastUpdated, s.localHash, s.lastCatalogError = updated, sourceHash, ""
 	s.customFilesHash = fingerprint
-	s.generation++
 	s.mu.Unlock()
 	return nil
 }
@@ -374,11 +336,12 @@ func (s *Service) loadModelsCatalog() (err error) {
 		}
 		s.mu.Lock()
 		s.modelCatalog, s.pricingData = bootstrap.modelCatalog, bootstrap.pricingData
+		s.attributeIndex = bootstrap.attributeIndex
+		s.priceModels = bootstrap.priceModels
 		s.billingDefaults = bootstrap.billingDefaults
 		s.catalogBody = bootstrap.catalogBody
 		s.lastUpdated, s.localHash = bootstrap.lastUpdated, bootstrap.localHash
 		s.lastCatalogError = candidateErr.Error()
-		s.generation++
 		s.mu.Unlock()
 		return nil
 	}
@@ -462,14 +425,7 @@ func (s *Service) updateModelsCatalog(force bool) (err error) {
 func (s *Service) ModelIDs() []string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	ids := []string{}
-	if s.modelCatalog != nil {
-		for id := range s.modelCatalog.Entries {
-			ids = append(ids, id)
-		}
-	}
-	slices.Sort(ids)
-	return ids
+	return s.attributeIndex.ModelIDs()
 }
 
 // ModelEntry 按统一身份规则读取名称和厂商，未知型号保留请求 ID。
@@ -499,4 +455,15 @@ func (s *Service) ModelVersion() string {
 		return ""
 	}
 	return s.modelCatalog.Version
+}
+
+// AttributeIndex 返回同一次发布的索引和状态，查询期间更新不会替换该索引。
+func (s *Service) AttributeIndex() (modelcatalog.Index, AttributeSnapshot) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	version := s.localHash
+	if s.modelCatalog != nil {
+		version = s.modelCatalog.Version
+	}
+	return s.attributeIndex, AttributeSnapshot{Version: version, LastUpdated: s.lastUpdated, LastError: s.lastCatalogError}
 }

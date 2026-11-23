@@ -1,7 +1,7 @@
 export default {
   "modelAttributes": {
     "title": "Model Attributes",
-    "description": "Manage model information and client export metadata. Attribute configurations do not change gateway request processing.",
+    "description": "Configure model attributes used by the marketplace, client exports, and request parameter handling.",
     "searchConfigs": "Search attribute configuration names",
     "searchModels": "Search model names",
     "tabs": {
@@ -51,7 +51,11 @@ export default {
       "tool_call": "Tool calling",
       "structured_output": "Structured output",
       "temperature": "Temperature",
-      "attachment": "Attachments"
+      "attachment": "Attachments",
+      "top_p": "Top-p sampling",
+      "reasoning_options": "Reasoning controls",
+      "interleaved": "Reasoning history field",
+      "conditions": "Parameter conditions"
     },
     "modalities": {
       "text": "Text",
@@ -64,8 +68,67 @@ export default {
       "models.dev": "models.dev",
       "local_supplement": "Local supplement",
       "rule_supplement": "Rule supplement",
-      "local_override": "Local override"
+      "local_override": "Local override",
+      "platform": "Platform",
+      "adapter": "Adapter",
+      "config": "Configuration",
+      "execution_default": "Execution default"
     },
-    "configDescription": "Description"
+    "configDescription": "Description",
+    "editorTabs": {
+      "basic": "Basics",
+      "rules": "Model rules",
+      "preview": "Preview"
+    },
+    "inheritValue": "Inherit defaults ({value})",
+    "custom": "Custom",
+    "notAdjustable": "Not adjustable",
+    "configuredCount": "{count} configured",
+    "reasoningSection": "Reasoning and parameter conditions",
+    "thinkingToggle": "Thinking toggle",
+    "efforts": "Reasoning efforts",
+    "vendorDefault": "Vendor default",
+    "tokenBudget": "Reasoning token budget",
+    "budget": {
+      "min": "Minimum budget",
+      "max": "Maximum budget"
+    },
+    "conditionsHint": "Parameters with no effort or state selected have no conditions. Choosing Custom and leaving everything blank also clears the platform default conditions.",
+    "thinkingState": "Thinking state",
+    "anyState": "Any state",
+    "thinkingOn": "While thinking is enabled",
+    "thinkingOff": "While thinking is disabled",
+    "media": "Media parameters",
+    "mediaFields": {
+      "video_operations": "Video operations",
+      "video_parameters": "Video parameters",
+      "input_fidelity": "Input fidelity parameter",
+      "image_sizes": "Image sizes",
+      "aspect_ratios": "Aspect ratios",
+      "qualities": "Quality levels",
+      "background_options": "Background options",
+      "output_formats": "Output formats",
+      "max_reference_images": "Maximum reference images",
+      "max_output_count": "Maximum outputs"
+    },
+    "listHint": "Press Enter or comma to add. Paste to add several at once.",
+    "routeMatch": "Matching routes",
+    "allRoutes": "All routes",
+    "routeFields": {
+      "platform": "Platform",
+      "provider_type": "Authentication type",
+      "provider_mode": "Provider mode",
+      "site": "Site",
+      "client_protocol": "Client protocol",
+      "upstream_protocol": "Upstream protocol"
+    },
+    "protocolsUnavailable": "The protocol list failed to load. Only saved protocols can be selected.",
+    "preview": "Preview effective attributes",
+    "previewModel": "Requested model",
+    "previewEmpty": "No matching requestable routes.",
+    "previewHint": "Preview this draft against saved group and provider routes.",
+    "fieldSource": "Field sources",
+    "conditional": "Conditionally supported",
+    "defaultReference": "Default attribute reference"
   }
 }

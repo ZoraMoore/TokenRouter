@@ -24,9 +24,11 @@ import (
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/session"
 	gatewaytestkit "github.com/TokenFlux/TokenRouter/internal/gateway/testkit"
+	"github.com/TokenFlux/TokenRouter/internal/modelcatalog"
 	"github.com/TokenFlux/TokenRouter/internal/ops"
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 	provideradapter "github.com/TokenFlux/TokenRouter/internal/provider/provider"
+	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	upstreamcore "github.com/TokenFlux/TokenRouter/internal/upstream"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/grok"
@@ -3725,4 +3727,43 @@ func grokMessagesSSECompletedResponse(responseID string, cachedTokens int) *http
 		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
 		Body:       io.NopCloser(strings.NewReader(body)),
 	}
+}
+
+func TestForwardGrokMessagesReasoningOptions(t *testing.T) {
+	for _, tc := range []struct{ model, effort, want string }{
+		{"grok-build-0.1", "", ""},
+		{"grok-4.20-0309-reasoning", "high", ""},
+		{"grok-4.7", "xhigh", "xhigh"},
+		{"grok-private-route", "max", "max"},
+	} {
+		t.Run(tc.model, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			body := []byte(fmt.Sprintf(`{"model":%q,"max_tokens":32,"stream":false,"messages":[{"role":"user","content":"hi"}],"output_config":{"effort":%q}}`, tc.model, tc.effort))
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", bytes.NewReader(body))
+			target := gatewaytestkit.HealthyGrokOAuthProvider(54, "access-token")
+			repo := &grokQuotaProviderRepo{grokFixtureProviders: &grokFixtureProviders{providersByID: map[int64]*gatewayprovider.ExecutionProvider{54: target}}}
+			upstream := &auxiliaryHTTPRecorder{resp: grokMessagesSSECompletedResponse("resp_options", 0)}
+			svc := newResponsesFixture(responsesFixtureInputs{grokTokens: newHTTPGrokTokenFixture(repo, nil), transport: upstream, providers: repo})
+			result, err := svc.Text.Messages(context.Background(), c, target, body, "", "")
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			require.Equal(t, tc.want, gjson.GetBytes(upstream.lastBody, "reasoning.effort").String())
+			require.Equal(t, tc.model, gjson.GetBytes(upstream.lastBody, "model").String())
+		})
+	}
+}
+
+func TestNativeAnthropicGLMUsesResolvedEffortBeforeConversion(t *testing.T) {
+	medium, high := "medium", "high"
+	options := []modelcatalog.ReasoningOption{{Type: "effort", Values: []*string{&medium, &high}}}
+	upstream := &auxiliaryHTTPRecorder{resp: nativeAnthropicBufferedResponse()}
+	svc := newResponsesFixture(responsesFixtureInputs{options: protocolHTTPOptions(), transport: upstream})
+	svc.Requests.Readers.Attributes = &routing.ModelAttributeService{Catalog: routing.ModelAttributeCatalog{Lookup: func(string) modelcatalog.Attributes { return modelcatalog.Attributes{ReasoningOptions: &options} }}}
+	body := []byte(`{"model":"glm-5.3","max_tokens":32,"output_config":{"effort":"medium"},"messages":[{"role":"user","content":"hi"}]}`)
+	result, err := svc.Text.Messages(context.Background(), adaptiveProtocolTestContext("/v1/messages", body), nativeAnthropicGLMTestProvider(), body, "", "")
+	require.NoError(t, err)
+	require.Equal(t, "medium", gjson.GetBytes(upstream.lastBody, "output_config.effort").String())
+	require.Equal(t, "enabled", gjson.GetBytes(upstream.lastBody, "thinking.type").String())
+	require.Equal(t, "medium", *result.ReasoningEffort)
 }

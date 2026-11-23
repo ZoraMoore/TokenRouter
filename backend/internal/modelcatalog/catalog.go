@@ -9,12 +9,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"sort"
 	"strings"
 )
 
-const RemoteURL = "https://models.dev/catalog.json"
+const RemoteURL = "https://models.dev/catalog.json?type=all"
 
 var (
 	// offlineData 保存经过解析验证的 models.dev 发布快照，支持离线首次启动。
@@ -22,10 +23,10 @@ var (
 	//go:embed catalog.json.gz
 	offlineData []byte
 
-	// pricingSupplements 保存随版本发布的官方补充，运行时无需读取外部资源。
+	// modelSupplements 保存随版本发布的官方补充，运行时无需读取外部资源。
 	//
-	//go:embed model_pricing_supplements.json
-	pricingSupplements string
+	//go:embed model_supplements.json
+	modelSupplements string
 )
 
 // Cost 保留源数据的美元/百万 token 单位及缺失值。
@@ -47,15 +48,16 @@ type CostTier struct {
 
 // Entry 同时保存属性与报价，价格缺失不影响属性可见性。
 type Entry struct {
-	Model            string     `json:"model"`
-	Provider         string     `json:"provider"`
-	Canonical        string     `json:"canonical_model_id,omitempty"`
-	Source           string     `json:"source"`
-	Attributes       Attributes `json:"attributes"`
-	Cost             Cost       `json:"-"`
-	Tiers            []CostTier `json:"-"`
-	Fast             *Cost      `json:"-"`
-	FirstParty       bool       `json:"-"`
+	Model            string            `json:"model"`
+	Provider         string            `json:"provider"`
+	Canonical        string            `json:"canonical_model_id,omitempty"`
+	Source           string            `json:"source"`
+	Attributes       Attributes        `json:"attributes"`
+	AttributeSources map[string]string `json:"attribute_sources,omitempty"`
+	Cost             Cost              `json:"-"`
+	Tiers            []CostTier        `json:"-"`
+	Fast             *Cost             `json:"-"`
+	FirstParty       bool              `json:"-"`
 	originalEndpoint bool
 }
 
@@ -67,16 +69,19 @@ type Catalog struct {
 	Ambiguous map[string]bool
 	// attributeFallbacks 保存归属一致的公共模型属性，供属性查询回退使用。
 	attributeFallbacks map[string]Attributes
+	publicEntries      map[string]Entry
 }
 
 type sourceModel struct {
-	Name             string `json:"name"`
-	Canonical        string `json:"canonical_model_id"`
-	Reasoning        *bool  `json:"reasoning"`
-	ToolCall         *bool  `json:"tool_call"`
-	StructuredOutput *bool  `json:"structured_output"`
-	Temperature      *bool  `json:"temperature"`
-	Attachment       *bool  `json:"attachment"`
+	Name             string             `json:"name"`
+	Canonical        string             `json:"canonical_model_id"`
+	Reasoning        *bool              `json:"reasoning"`
+	ReasoningOptions *[]ReasoningOption `json:"reasoning_options"`
+	Interleaved      *Interleaved       `json:"interleaved"`
+	ToolCall         *bool              `json:"tool_call"`
+	StructuredOutput *bool              `json:"structured_output"`
+	Temperature      *bool              `json:"temperature"`
+	Attachment       *bool              `json:"attachment"`
 	Limit            struct {
 		Context int `json:"context"`
 		Input   int `json:"input"`
@@ -94,9 +99,9 @@ type sourceModel struct {
 	Experimental json.RawMessage `json:"experimental"`
 }
 
-// PricingSupplements 返回官方补充正文，调用者负责校验并合并自定义补充。
-func PricingSupplements() []byte {
-	return []byte(pricingSupplements)
+// Supplements 返回官方补充正文，调用者负责校验并合并自定义补充。
+func Supplements() []byte {
+	return []byte(modelSupplements)
 }
 
 // Offline 返回离线目录正文，调用者负责应用本地价格覆盖。
@@ -182,6 +187,7 @@ func Parse(body []byte) (*Catalog, error) {
 		}
 	}
 	publicAttributes := make(map[string]Attributes, len(source.Models))
+	catalog.publicEntries = make(map[string]Entry, len(source.Models))
 	// 模型资料可独立查询，报价按各供应商记录解析。
 	for id, model := range source.Models {
 		entry, err := model.entry(id, strings.SplitN(id, "/", 2)[0])
@@ -189,6 +195,7 @@ func Parse(body []byte) (*Catalog, error) {
 			return nil, err
 		}
 		publicAttributes[normalize(id)] = entry.Attributes
+		catalog.publicEntries[normalize(id)] = entry
 		if _, exists := catalog.Entries[normalize(id)]; !exists {
 			catalog.Entries[normalize(id)] = entry
 		}
@@ -227,7 +234,7 @@ func Parse(body []byte) (*Catalog, error) {
 // 聚合供应商不进入此表；其他来源仍须由明确的模型资料确认归属。
 func firstPartyProviderLab(provider string) (string, bool) {
 	switch provider {
-	case "openai", "anthropic", "google", "xai", "deepseek", "moonshotai", "mistral":
+	case "openai", "anthropic", "google", "xai", "deepseek", "moonshotai", "mistral", "typesafe":
 		return provider, true
 	case "moonshotai-cn":
 		return "moonshotai", true
@@ -274,6 +281,8 @@ func (m sourceModel) entry(id, provider string) (Entry, error) {
 		InputModalities:  m.Modalities.Input,
 		OutputModalities: m.Modalities.Output,
 		Reasoning:        m.Reasoning,
+		ReasoningOptions: m.ReasoningOptions,
+		Interleaved:      m.Interleaved,
 		ToolCall:         m.ToolCall,
 		StructuredOutput: m.StructuredOutput,
 		Temperature:      m.Temperature,
@@ -341,7 +350,8 @@ func (c *Catalog) Lookup(candidates []string) (Entry, bool) {
 	}
 	for _, candidate := range candidates {
 		if entry, ok := c.Entries[normalize(candidate)]; ok {
-			entry.Attributes = Merge(Attributes{}, entry.Attributes)
+			entry.Attributes = entry.Attributes.Clone()
+			entry.AttributeSources = maps.Clone(entry.AttributeSources)
 			return entry, true
 		}
 	}
@@ -361,7 +371,7 @@ func (c *Catalog) LookupAttributes(model string, candidates []string) (Attribute
 	if !found {
 		return Attributes{}, false
 	}
-	return Merge(Attributes{}, attributes), true
+	return attributes.Clone(), true
 }
 
 // Rows 返回稳定排序的可查询索引，明确保留供应商限定名称。
@@ -372,7 +382,8 @@ func (c *Catalog) Rows() []Entry {
 	}
 	for key, value := range c.Entries {
 		value.Model = key
-		value.Attributes = Merge(Attributes{}, value.Attributes)
+		value.Attributes = value.Attributes.Clone()
+		value.AttributeSources = maps.Clone(value.AttributeSources)
 		rows = append(rows, value)
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].Model < rows[j].Model })

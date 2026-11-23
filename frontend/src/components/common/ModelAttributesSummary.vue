@@ -37,23 +37,30 @@
         class="inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5"
         :class="chipClass"
         :data-capability="field"
-        :data-state="capabilityState(attributes[field])"
-        :title="`${t(`admin.modelAttributes.fields.${field}`)} · ${capabilityText(attributes[field])}`"
+        :data-state="capabilityState(attributes[field], field)"
+        :title="`${t(`admin.modelAttributes.fields.${field}`)} · ${capabilityText(attributes[field], field)}`"
       >
         <Icon :name="CAPABILITY_ICONS[field]" size="xs" class="h-3.5 w-3.5" :class="attributes[field] ? labelClass : mutedClass" />
         <span class="whitespace-nowrap" :class="attributes[field] ? valueClass : mutedClass">{{ t(`admin.modelAttributes.fields.${field}`) }}</span>
         <Icon
-          :name="STATE_ICONS[capabilityState(attributes[field])]"
+          :name="STATE_ICONS[capabilityState(attributes[field], field)]"
           size="xs"
           :stroke-width="2.5"
           :animate-on-hover="false"
           class="h-3.5 w-3.5"
-          :class="attributes[field] ? checkClass : mutedClass"
+          :class="stateClass(capabilityState(attributes[field], field))"
           role="img"
-          :aria-label="capabilityText(attributes[field])"
+          :aria-label="capabilityText(attributes[field], field)"
         />
       </li>
     </ul>
+    <!-- 推理、参数条件和媒体参数只列出已知的项。 -->
+    <dl v-if="detailRows.length" class="border-t pt-3" :class="[dividerClass, isTooltip ? 'space-y-1.5' : 'space-y-2']" data-testid="model-attributes-details">
+      <div v-for="row in detailRows" :key="row.key" class="flex items-baseline justify-between gap-4">
+        <dt class="shrink-0" :class="labelClass">{{ row.label }}</dt>
+        <dd class="min-w-0 break-words text-right" :class="row.muted ? mutedClass : valueClass">{{ row.value }}</dd>
+      </div>
+    </dl>
   </div>
 </template>
 
@@ -65,7 +72,7 @@ import Icon from '@/components/icons/Icon.vue'
 import ModalityIcon from '@/components/common/ModalityIcon.vue'
 import type { IconName } from '@/components/icons/registry'
 import type { ModelModality } from '@/utils/modelCapabilities'
-import { attributeCapabilities, attributeLimits, attributeModalities, type ModelAttributes } from '@/types/modelAttributes'
+import { attributeCapabilities, attributeLimits, attributeModalities, conditionalCapabilities, mediaLimitFields, mediaListFields, type ConditionalCapability, type ModelAttributes, type ParameterCondition, type ReasoningOption } from '@/types/modelAttributes'
 
 const props = withDefaults(defineProps<{
   attributes: ModelAttributes
@@ -76,13 +83,14 @@ const props = withDefaults(defineProps<{
 })
 const { t } = useI18n()
 
-type CapabilityState = 'supported' | 'unsupported' | 'unknown'
+type CapabilityState = 'supported' | 'unsupported' | 'unknown' | 'conditional'
 
 const CAPABILITY_ICONS: Record<typeof attributeCapabilities[number], IconName> = {
   reasoning: 'brain',
   tool_call: 'toolCall',
   structured_output: 'structuredOutput',
   temperature: 'temperature',
+  top_p: 'sliders',
   attachment: 'attachment',
 }
 
@@ -90,6 +98,7 @@ const STATE_ICONS: Record<CapabilityState, IconName> = {
   supported: 'check',
   unsupported: 'x',
   unknown: 'minus',
+  conditional: 'exclamationCircle',
 }
 
 const isTooltip = computed(() => props.variant === 'tooltip')
@@ -105,6 +114,7 @@ const mutedClass = computed(() => isTooltip.value ? 'text-gray-500 dark:text-dar
 const dividerClass = computed(() => isTooltip.value ? 'border-white/10 dark:border-dark-700' : 'border-gray-100 dark:border-dark-700')
 const chipClass = computed(() => isTooltip.value ? 'bg-white/5 dark:bg-dark-800' : 'bg-gray-50 dark:bg-dark-800')
 const checkClass = computed(() => isTooltip.value ? 'text-emerald-400' : 'text-emerald-600 dark:text-emerald-400')
+const conditionalClass = computed(() => isTooltip.value ? 'text-amber-300' : 'text-amber-600 dark:text-amber-300')
 const modalityTone = computed(() => isTooltip.value ? 'inverse' : 'auto')
 
 // 按已知模态渲染图标，未知取值跳过。
@@ -125,12 +135,79 @@ function emptyModalityText(value: string[] | undefined) {
   return t(value === undefined ? 'admin.modelAttributes.unknown' : 'admin.modelAttributes.none')
 }
 
-function capabilityState(value: boolean | undefined): CapabilityState {
+type CapabilityField = typeof attributeCapabilities[number]
+
+function isConditional(field: CapabilityField): field is ConditionalCapability {
+  return (conditionalCapabilities as readonly string[]).includes(field)
+}
+
+function capabilityState(value: boolean | undefined, field: CapabilityField): CapabilityState {
   if (value === undefined || value === null) return 'unknown'
+  if (value && isConditional(field) && props.attributes.conditions?.[field]) return 'conditional'
   return value ? 'supported' : 'unsupported'
 }
 
-function capabilityText(value: boolean | undefined) {
-  return t(`admin.modelAttributes.${capabilityState(value)}`)
+function capabilityText(value: boolean | undefined, field: CapabilityField) {
+  return t(`admin.modelAttributes.${capabilityState(value, field)}`)
+}
+
+function stateClass(state: CapabilityState) {
+  if (state === 'supported') return checkClass.value
+  return state === 'conditional' ? conditionalClass.value : mutedClass.value
+}
+
+interface DetailRow { key: string; label: string; value: string; muted?: boolean }
+
+const detailRows = computed<DetailRow[]>(() => [
+  ...reasoningRows(props.attributes.reasoning_options),
+  ...interleavedRows(props.attributes.interleaved),
+  ...conditionalCapabilities.flatMap(field => conditionRows(field, props.attributes.conditions?.[field])),
+  ...mediaRows(props.attributes.media),
+])
+
+// 空数组表示推理强度不可调节，和未知区分显示。
+function reasoningRows(options: ReasoningOption[] | undefined): DetailRow[] {
+  if (options === undefined) return []
+  if (!options.length) return [{ key: 'reasoning_options', label: t('admin.modelAttributes.fields.reasoning_options'), value: t('admin.modelAttributes.notAdjustable'), muted: true }]
+  return options.map(option => {
+    const key = `reasoning.${option.type}`
+    if (option.type === 'toggle') return { key, label: t('admin.modelAttributes.thinkingToggle'), value: t('admin.modelAttributes.supported') }
+    if (option.type === 'effort') {
+      const values = option.values?.map(value => value ?? t('admin.modelAttributes.vendorDefault')).join(', ')
+      return { key, label: t('admin.modelAttributes.efforts'), value: values || t('admin.modelAttributes.none') }
+    }
+    return { key, label: t('admin.modelAttributes.tokenBudget'), value: `${formatValue(option.min)} ~ ${formatValue(option.max)}` }
+  })
+}
+
+function interleavedRows(value: ModelAttributes['interleaved']): DetailRow[] {
+  if (value === undefined) return []
+  return [{ key: 'interleaved', label: t('admin.modelAttributes.fields.interleaved'), value: value === true ? t('admin.modelAttributes.supported') : value.field }]
+}
+
+function conditionRows(field: ConditionalCapability, condition: ParameterCondition | undefined): DetailRow[] {
+  const parts = [
+    condition?.efforts?.length ? `${t('admin.modelAttributes.efforts')} ${condition.efforts.join(', ')}` : '',
+    condition?.thinking === undefined ? '' : t(`admin.modelAttributes.${condition.thinking ? 'thinkingOn' : 'thinkingOff'}`),
+  ].filter(Boolean)
+  if (!parts.length) return []
+  return [{ key: `conditions.${field}`, label: `${t(`admin.modelAttributes.fields.${field}`)} · ${t('admin.modelAttributes.fields.conditions')}`, value: parts.join(' · ') }]
+}
+
+function mediaRows(media: ModelAttributes['media']): DetailRow[] {
+  if (!media) return []
+  const rows: DetailRow[] = []
+  for (const field of mediaListFields) {
+    const values = media[field]
+    if (values?.length) rows.push({ key: `media.${field}`, label: t(`admin.modelAttributes.mediaFields.${field}`), value: values.join(', ') })
+  }
+  for (const field of mediaLimitFields) {
+    const value = media[field]
+    if (value !== undefined) rows.push({ key: `media.${field}`, label: t(`admin.modelAttributes.mediaFields.${field}`), value: formatValue(value) })
+  }
+  if (media.input_fidelity !== undefined) {
+    rows.push({ key: 'media.input_fidelity', label: t('admin.modelAttributes.mediaFields.input_fidelity'), value: t(`admin.modelAttributes.${media.input_fidelity ? 'supported' : 'unsupported'}`) })
+  }
+  return rows
 }
 </script>

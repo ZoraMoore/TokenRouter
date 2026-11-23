@@ -3,12 +3,13 @@ package app
 import (
 	"context"
 	"log/slog"
+	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	"github.com/TokenFlux/TokenRouter/internal/billing"
+	"github.com/TokenFlux/TokenRouter/internal/billing/pricing"
 	pricingprovider "github.com/TokenFlux/TokenRouter/internal/billing/provider"
 	catalogprovider "github.com/TokenFlux/TokenRouter/internal/modelcatalog/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
@@ -28,48 +29,47 @@ func providePricingConfigService(repo *routingpostgres.PricingConfigStore, group
 	}})
 }
 
-// providePricingCatalog 将目录版本与后台分页读取绑定。
 func providePricingCatalog(calculator *billing.Calculator, prices *catalogprovider.Service) *routing.PricingCatalog {
-	var mu sync.Mutex
-	var index *routing.DefaultPricingIndex
-	var generation uint64
-	currentIndex := func() (catalogprovider.DefaultPricingView, *routing.DefaultPricingIndex) {
-		mu.Lock()
-		defer mu.Unlock()
-		// 在索引锁内读取目录，索引按发布代数向前更新。
-		view := prices.DefaultPricingView()
-		if index == nil || generation != view.Generation {
-			index = buildDefaultPricingIndex(view)
-			generation = view.Generation
+	query := func(input routing.DefaultPricingQuery) routing.DefaultPricingPage {
+		view := prices.PricingView()
+		frozen := calculator.WithPriceCatalog(view)
+		result := routing.DefaultPricingPage{Platforms: []string{}, DefaultPricingSnapshot: routing.DefaultPricingSnapshot{
+			UpdatedAt: view.Status.LastUpdated, Version: view.Status.Version, LastError: view.Status.LastError, Prices: []pricing.DefaultModelPrice{},
+		}}
+		platforms := map[string]bool{}
+		search, filterPlatform := strings.ToLower(strings.TrimSpace(input.Search)), strings.ToLower(strings.TrimSpace(input.Platform))
+		for item := range view.Models() {
+			platform := item.Provider
+			switch platform {
+			case "xai":
+				platform = "grok"
+			case "moonshot":
+				platform = "kimi"
+			case "":
+				platform = "other"
+			}
+			platforms[platform] = true
+			if filterPlatform != "" && platform != filterPlatform || search != "" && !strings.Contains(strings.ToLower(item.Model), search) {
+				continue
+			}
+			if input.Mode != "" && item.BillingMode != input.Mode {
+				continue
+			}
+			position := result.Total
+			result.Total++
+			if position < max(0, input.Offset) || input.Limit > 0 && len(result.Prices) >= input.Limit {
+				continue
+			}
+			row := frozen.DefaultModelPrice(item.Model, platform, item.Mode)
+			result.Prices = append(result.Prices, row)
 		}
-		return view, index
-	}
-	return &routing.PricingCatalog{
-		Prices: calculator,
-		Update: calculator.ForceUpdatePricing,
-		List: func(query routing.DefaultPricingQuery) routing.DefaultPricingPage {
-			view, index := currentIndex()
-			frozen := calculator.WithPriceCatalog(view)
-			result := index.Page(query, frozen.DefaultModelPrice)
-			result.UpdatedAt, result.Version, result.LastError = view.UpdatedAt, view.Version, view.LastError
-			return result
-		},
-	}
-}
-
-// buildDefaultPricingIndex 计算与时刻无关的筛选字段。
-func buildDefaultPricingIndex(view catalogprovider.DefaultPricingView) *routing.DefaultPricingIndex {
-	var models []routing.DefaultPricingModel
-	view.EachModel(func(model, platform, mode string) {
-		if strings.Contains(model, "grok-imagine-video") {
-			mode = "video"
+		for platform := range platforms {
+			result.Platforms = append(result.Platforms, platform)
 		}
-		models = append(models, routing.DefaultPricingModel{
-			Model:       model,
-			Platform:    platform,
-			Mode:        mode,
-			BillingMode: billing.DefaultModelBillingMode(model, mode, view.GetModelPricing(model)),
-		})
-	})
-	return routing.NewDefaultPricingIndex(models)
+		sort.Strings(result.Platforms)
+		return result
+	}
+	return &routing.PricingCatalog{Prices: calculator, Update: calculator.ForceUpdatePricing, Query: query, Snapshot: func() routing.DefaultPricingSnapshot {
+		return query(routing.DefaultPricingQuery{}).DefaultPricingSnapshot
+	}}
 }

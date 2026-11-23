@@ -16,7 +16,6 @@ import (
 
 	billingpricing "github.com/TokenFlux/TokenRouter/internal/billing/pricing"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
-	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	xai "github.com/TokenFlux/TokenRouter/internal/upstream/grok"
 )
 
@@ -217,9 +216,6 @@ func TestCatalogLookupOpenAIProductIdentity(t *testing.T) {
 			}})
 			mutatePricingFixture(svc, func(data map[string]*billingpricing.CatalogModelPricing) { data[model] = own })
 			for _, effort := range []string{"none", "minimal", "low", "medium", "high", "xhigh", "max"} {
-				if !capability.OpenAIModelSupportsReasoningEffort(model, effort) {
-					continue
-				}
 				alias := "openai/" + model + "-" + effort
 				require.Nil(t, svc.GetModelPricing(alias), alias)
 				input, _ := svc.GetModelModalities(alias)
@@ -937,7 +933,7 @@ func TestDeepseekDefaultCatalogUsesNativeEntries(t *testing.T) {
 	}{
 		{"deepseek-v4-flash", 0.15e-6, 0.6e-6, 0.003e-6},
 		{"deepseek-v4-flash-vision-exp", 0.15e-6, 0.6e-6, 0.003e-6},
-		{"deepseek-v4-pro", 0.435e-6, 0.87e-6, 0.003625e-6},
+		{"deepseek-v4-pro", 0.66e-6, 1.98e-6, 0.022e-6},
 	} {
 		entry, exists := pricingData["deepseek/"+tc.model]
 		require.True(t, exists, "%s 必须存在于原厂价格目录", tc.model)
@@ -1159,7 +1155,7 @@ func TestModelsCatalogOfflineManualUpdate(t *testing.T) {
 	require.NoError(t, os.WriteFile(patch, []byte(`{"custom-model":{"input_cost_per_token":0.000009}}`), 0o600))
 	require.NoError(t, service.ForceUpdate())
 	require.InDelta(t, 9e-6, service.GetModelPricing("custom-model").InputCostPerToken, 1e-12)
-	require.Equal(t, before.Version, service.AttributesSnapshot().Version)
+	require.NotEqual(t, before.Version, service.AttributesSnapshot().Version)
 	require.Empty(t, service.AttributesSnapshot().LastError)
 	// 本地更新同样完整校验，失败时保留上一次成功价格和属性。
 	require.NoError(t, os.WriteFile(patch, []byte(`{"custom-model":{"input_cost_per_token":"invalid"}}`), 0o600))

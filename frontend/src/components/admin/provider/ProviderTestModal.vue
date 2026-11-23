@@ -111,8 +111,9 @@
           />
         </div>
 
+        <SystemOneTestForm v-if="isDecisionProvider" :key="`${provider?.id}-${show}`" :disabled="busy" @change="decisionPayload = $event" />
         <TextArea
-          v-if="!isCompactTestMode"
+          v-else-if="!isCompactTestMode"
           v-model="testPrompt"
           :label="promptInputLabel"
           :placeholder="promptInputPlaceholder"
@@ -127,8 +128,8 @@
         :aria-label="t('admin.providers.testDialog.results')"
         class="flex min-w-0 flex-col px-4 py-5 sm:px-6 md:min-h-0 md:flex-1"
       >
-        <ProviderTestResultView v-if="testScope === 'single'" :run="singleRun" />
-        <ProviderTestBatchPanel v-else :batch="batch" />
+        <ProviderTestResultView v-if="testScope === 'single'" :run="singleRun" :decision="isDecisionProvider" />
+        <ProviderTestBatchPanel v-else :batch="batch" :decision="isDecisionProvider" />
       </section>
     </div>
 
@@ -171,6 +172,7 @@
           type="button"
           class="btn btn-secondary"
           data-testid="provider-batch-retry"
+          :disabled="isDecisionProvider && !decisionPayload"
           @click="startBatch(batch.failedModels, true)"
         >
           {{ t('admin.providers.testDialog.batch.retry', { count: batch.failedModels.length }) }}
@@ -179,7 +181,7 @@
           type="button"
           class="btn btn-primary"
           data-testid="provider-batch-start"
-          :disabled="batch.selected.size === 0"
+          :disabled="batch.selected.size === 0 || (isDecisionProvider && !decisionPayload)"
           @click="startBatch(selectedBatchModels, false)"
         >
           <Icon name="play" size="sm" />
@@ -192,7 +194,7 @@
 
 <script setup lang="ts">
 import { defaultProviderTestModel } from '@/utils/providerDefaults'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ProviderIcon from '@/components/common/ProviderIcon.vue'
@@ -207,6 +209,8 @@ import { resolveProviderBrand } from '@/utils/providerBrand'
 import type { Provider, ClaudeModel } from '@/types'
 import ProviderTestBatchPanel from './ProviderTestBatchPanel.vue'
 import ProviderTestResultView from './ProviderTestResultView.vue'
+import SystemOneTestForm from './SystemOneTestForm.vue'
+import type { SystemOneTestPayload } from './systemOneTest'
 import {
   defaultProviderTestProtocol,
   providerTestProtocolPlan,
@@ -257,6 +261,9 @@ let lastDefaultPrompt = ''
 
 // Antigravity、Qoder 等未配置品牌图形的平台使用 PlatformIcon。
 const hasProviderBrandIcon = computed(() => Boolean(resolveProviderBrand(props.provider?.platform).iconKey))
+
+const isDecisionProvider = computed(() => props.provider?.platform === 'jev')
+const decisionPayload = ref<SystemOneTestPayload | null>(null)
 
 const isOpenAIProvider = computed(() => props.provider?.platform === 'openai')
 const isCNProvider = computed(() => ['kimi', 'zhipu', 'deepseek'].includes(props.provider?.platform ?? ''))
@@ -333,7 +340,7 @@ const promptInputPlaceholder = computed(() =>
     : t('admin.providers.textPromptPlaceholder')
 )
 
-const canTestSingle = computed(() => !busy.value && !!selectedModelId.value)
+const canTestSingle = computed(() => !busy.value && !!selectedModelId.value && (!isDecisionProvider.value || !!decisionPayload.value))
 
 const singleButtonLabel = computed(() => {
   if (singleRunning.value) return t('admin.providers.testDialog.running')
@@ -346,8 +353,9 @@ const selectedBatchModels = computed(() => batch.models.filter((model) => batch.
 
 // 打开弹窗时重置参数并加载可测试模型。
 watch(
-  () => props.show,
-  async (open) => {
+  () => [props.show, props.provider?.id] as const,
+  async ([open]) => {
+    abortAll()
     if (open && props.provider) {
       testScope.value = 'single'
       testPrompt.value = ''
@@ -359,8 +367,6 @@ watch(
       resetProviderTestRun(singleRun)
       batch.reset([])
       await loadAvailableModels()
-    } else {
-      abortAll()
     }
   }
 )
@@ -388,16 +394,18 @@ const loadAvailableModels = async () => {
 
   loadingModels.value = true
   // 测试型号由管理员从提供商目录选择，也可直接输入 ID。
-  selectedModelId.value = ''
+  selectedModelId.value = props.provider.platform === 'jev' ? 'jev-latest' : ''
   try {
     const models = await adminAPI.providers.getAvailableModels(props.provider.id)
     availableModels.value = models
-    // 按目录选择首选型号，缺少时选择回退型号。
-    selectedModelId.value = defaultProviderTestModel(models)
+    // Jev keeps its fixed default; other platforms pick the preferred catalog model when it exists.
+    if (props.provider.platform !== 'jev') {
+      selectedModelId.value = defaultProviderTestModel(models)
+    }
   } catch (error) {
     console.error('Failed to load available models:', error)
     availableModels.value = []
-    selectedModelId.value = ''
+    selectedModelId.value = props.provider.platform === 'jev' ? 'jev-latest' : ''
   } finally {
     loadingModels.value = false
     batch.reset(availableModels.value.map((model) => model.id))
@@ -406,6 +414,9 @@ const loadAvailableModels = async () => {
 
 // buildRequestBody 按当前左侧参数生成单次测试请求，批量测试每个模型共用同一套参数。
 const buildRequestBody = (model: string): ProviderTestRequestBody => {
+  if (isDecisionProvider.value && decisionPayload.value) {
+    return { model_id: model, test_type: 'decision', systemone: decisionPayload.value }
+  }
   const body: ProviderTestRequestBody = {
     model_id: model,
     prompt: isCompactTestMode.value ? '' : testPrompt.value.trim(),
@@ -446,7 +457,7 @@ const startTest = async () => {
 }
 
 const startBatch = (targets: string[], retry: boolean) => {
-  if (!props.provider || busy.value) return
+  if (!props.provider || busy.value || (isDecisionProvider.value && !decisionPayload.value)) return
   void batch.start({
     targets: [...targets],
     retry,
@@ -455,4 +466,5 @@ const startBatch = (targets: string[], retry: boolean) => {
     buildBody: buildRequestBody
   })
 }
+onBeforeUnmount(abortAll)
 </script>

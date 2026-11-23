@@ -81,6 +81,11 @@ func (s *OpenAIRequests) Build(ctx context.Context, c *gin.Context, provider *ga
 	if err := gatewayprovider.CheckOpenAIOAuthRequestModels(ctx, provider, "", body); err != nil {
 		return nil, err
 	}
+	var err error
+	body, err = s.applyModelAttributes(ctx, provider, body, "openai_responses")
+	if err != nil {
+		return nil, err
+	}
 	return forward.BuildResponsesRequest(ctx, body, promptCacheKey, s.Target(c, provider, false), func(path string) { SetActualOpenAIUpstreamEndpoint(c, path) }, func(b []byte) []byte {
 		return forward.NormalizeCNResponsesBody(provider != nil && gatewayprovider.ExecutionProtocolTarget(provider).UsesNativeCNResponses(), b)
 	}, func(target string) openai.ResponsesRequestOptions {
@@ -97,6 +102,11 @@ func (s *OpenAIRequests) BuildPassthrough(
 	routerMatch ...egress.TLSFingerprintRouterMatchResult,
 ) (*http.Request, error) {
 	if err := gatewayprovider.CheckOpenAIOAuthRequestModels(ctx, provider, "", body); err != nil {
+		return nil, err
+	}
+	var err error
+	body, err = s.applyModelAttributes(ctx, provider, body, "openai_responses")
+	if err != nil {
 		return nil, err
 	}
 	return forward.BuildPassthroughRequest(ctx, body, s.Target(c, provider, true), func(b []byte) []byte {

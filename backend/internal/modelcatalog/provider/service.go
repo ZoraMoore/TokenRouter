@@ -31,13 +31,14 @@ type Service struct {
 	billingDefaults  purepricing.OperationPrices
 	updateMu         sync.Mutex
 	modelCatalog     *modelcatalog.Catalog
+	attributeIndex   modelcatalog.Index
+	priceModels      []PriceModel
 	catalogETag      string
 	lastCatalogError string
 	catalogBody      []byte
 	options          *Options
 	remoteClient     RemoteClient
 	mu               sync.RWMutex
-	generation       uint64
 	pricingData      map[string]*CatalogModelPricing
 	lastUpdated      time.Time
 	localHash        string
@@ -98,6 +99,8 @@ func NewServiceFromSnapshot(options Options, remote RemoteClient, snapshot Snaps
 	s.pricingData = snapshot.Data
 	s.billingDefaults = snapshot.BillingDefaults.Clone()
 	s.modelCatalog = snapshot.catalogIdentity
+	s.attributeIndex = modelcatalog.NewIndex(s.modelCatalog)
+	s.priceModels = buildPriceModels(s.modelCatalog, s.pricingData)
 	s.lastCatalogError = snapshot.LastError
 	s.lastUpdated = snapshot.LastUpdated
 	s.localHash = snapshot.LocalHash
@@ -221,11 +224,11 @@ func loadLocalPricingEntries(path string) (map[string]json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	return decodePricingSupplement(body, path)
+	return decodeModelSupplement(body, path)
 }
 
-// decodePricingSupplement 对内嵌和外部补充使用相同的完整校验。
-func decodePricingSupplement(body []byte, source string) (map[string]json.RawMessage, error) {
+// decodeModelSupplement 对内嵌和外部补充使用相同的完整校验。
+func decodeModelSupplement(body []byte, source string) (map[string]json.RawMessage, error) {
 	entries, err := purepricing.DecodeCatalogEntries(body)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", source, err)
@@ -331,11 +334,26 @@ func (s *Service) validateCatalogURL(raw string) (string, error) {
 	return normalized, nil
 }
 
-// GetModelPricing 按当前目录版本查询完整型号。
+// GetModelPricing 在原有锁边界内调用纯目录查询。
 func (s *Service) GetModelPricing(modelName string) *CatalogModelPricing {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return lookupModelPricing(modelName, s.modelCatalog, s.catalogQuery())
+	query := s.catalogQuery()
+	if s.modelCatalog != nil {
+		candidates := []string{modelName}
+		if query.Candidates != nil {
+			candidates = append(candidates, query.Candidates(modelName)...)
+		}
+		for _, name := range s.modelCatalog.IdentityCandidates(modelName, candidates) {
+			if value := s.pricingData[strings.ToLower(strings.TrimSpace(name))]; value != nil {
+				return value
+			}
+		}
+		if s.modelCatalog.RequiresExact(modelName) {
+			return &CatalogModelPricing{Source: "unpriced", TokenPricingAbsent: true}
+		}
+	}
+	return query.GetModelPricing(modelName)
 }
 
 // GetModelModalities 在原有锁边界内调用纯目录查询。
@@ -353,10 +371,14 @@ func (s *Service) GetModelModalities(modelName string) ([]string, []string) {
 func (s *Service) GetStatus() map[string]any {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	version := s.localHash
+	if s.modelCatalog != nil {
+		version = s.modelCatalog.Version
+	}
 
 	return map[string]any{
 		"model_count":  len(s.pricingData),
-		"version":      s.localHash,
+		"version":      version,
 		"last_error":   s.lastCatalogError,
 		"last_updated": s.lastUpdated,
 		"local_hash":   s.localHash[:min(8, len(s.localHash))],
@@ -427,34 +449,15 @@ func (s *Service) Wait() {
 
 // catalogQuery 为本次查询取得一份完整模型身份候选。
 func (s *Service) catalogQuery() *purepricing.CatalogQuery {
-	return newCatalogQuery(s.pricingData, s.currentOptions().ModelLookupCandidates)
-}
-
-func newCatalogQuery(entries map[string]*CatalogModelPricing, factory func() func(string) []string) *purepricing.CatalogQuery {
-	query := &purepricing.CatalogQuery{Entries: entries}
-	if factory != nil {
-		query.Candidates = factory()
+	options := s.currentOptions()
+	var candidates func(string) []string
+	if options.ModelLookupCandidates != nil {
+		candidates = options.ModelLookupCandidates()
 	}
-	return query
-}
-
-// lookupModelPricing 先查目录身份，再查允许回退到本地补充的型号。
-func lookupModelPricing(modelName string, catalog *modelcatalog.Catalog, query *purepricing.CatalogQuery) *CatalogModelPricing {
-	if catalog != nil {
-		candidates := []string{modelName}
-		if query.Candidates != nil {
-			candidates = append(candidates, query.Candidates(modelName)...)
-		}
-		for _, name := range catalog.IdentityCandidates(modelName, candidates) {
-			if value := query.Entries[strings.ToLower(strings.TrimSpace(name))]; value != nil {
-				return value
-			}
-		}
-		if catalog.RequiresExact(modelName) {
-			return &CatalogModelPricing{Source: "unpriced", TokenPricingAbsent: true}
-		}
+	return &purepricing.CatalogQuery{
+		Entries:    s.pricingData,
+		Candidates: candidates,
 	}
-	return query.GetModelPricing(modelName)
 }
 
 // ReadOnlySnapshot 返回固定目录供一次管理查询使用，不加载文件、不访问网络。

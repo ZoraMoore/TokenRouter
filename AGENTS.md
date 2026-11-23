@@ -1,64 +1,43 @@
-# TokenRouter 协作规范
+# TokenRouter Collaboration Guidelines
 
-## Project Doc 门禁
+## Starting a task
 
-本仓库在 `.agents/skills/project-doc/` 内置 `project-doc` 技能，处理本仓库任务时优先使用这个版本。
+Use the repository's [project-doc](.agents/skills/project-doc/SKILL.md) skill first when working on this repository.
 
-- 执行任何仓库任务前，先确认当前 Agent 会话能调用名为 `project-doc` 的技能。Claude Code 直接读取 `.agents/skills` 下的技能文件。
-- 无法调用时立即停止，此后唯一允许的动作是回复：“当前环境未安装或未加载 `project-doc` 技能，按仓库规则无法继续。请安装或启用该技能，并在新会话中重试。”
-- 能够调用时，先使用 `project-doc`。当前会话第一次处理本仓库任务时，完整读取 `docs/index.md`，再按目录路由完成任务。
-- 同一会话里已经读过、上下文中仍保留足够内容的技能说明、索引和相关章节，直接复用，修改文件、继续子任务和任务收尾时也一样。内容缺失、相关文件变化或路由冲突时，按技能的“读取与上下文复用”规则补读受影响的部分。
+- Before any repository task, confirm that the current agent session can invoke a skill named `project-doc`. Claude Code reads skill files directly from `.agents/skills`.
+- If the skill is unavailable, stop immediately. The only permitted next action is to reply: "The current environment has not installed or loaded the `project-doc` skill, so repository rules prevent further work. Please install or enable the skill and retry in a new session."
+- When the skill is available, use `project-doc` first. On the session's first task in this repository, read all of `docs/index.md`, then follow its routing for the task.
+- Reuse skill instructions, indexes, and sections already read in the same session while enough of their content remains in context. This also applies when editing files, continuing subtasks, and finishing work. If content is missing, relevant files change, or routing conflicts arise, reread the affected material under the skill's "Reading and context reuse" rules.
 
-## Humanizer 写作规范
+## Coding and writing
 
-本仓库在 `.agents/skills/humanizer/` 内置 `humanizer` 技能。处理本仓库任务时使用这个版本，它取代用户目录下的同名技能。
+- Before writing or changing code, load and follow the project [code-complete](.agents/skills/code-complete/SKILL.md) skill for implementation guidance. First inspect existing implementations in the relevant module and follow the project's design and coding style.
+- For decisions about method abstractions, interface design, module boundaries, or responsibilities, also load and follow the project [a-philosophy-of-software-design](.agents/skills/a-philosophy-of-software-design/SKILL.md) skill. When both skills apply, use this skill for design and abstraction decisions and `code-complete` for implementation.
+- Use each skill's mini specification by default. Consult the full version when needed; each `SKILL.md` links to both.
+- Before writing or changing code comments or docstrings, load and follow the project [code-comments](.agents/skills/code-comments/SKILL.md) skill. This also applies when reviewing comments affected by code changes.
+- Before writing or changing other prose, load and follow the project [humanizer](.agents/skills/humanizer/SKILL.md) skill. This includes documentation, commit messages, PR descriptions, UI text, i18n entries, error and log messages, plans, skill instructions, and agent guidelines.
+- Choose the writing skill by content type. Apply one of `code-comments` or `humanizer` to each passage. When a task includes both comments and other prose, use the corresponding skill for each. This division takes precedence over conflicting scope statements in the skills.
+- Read each applicable skill in full on first use, and reread it if its content is lost. Before committing, delivering documentation, or finishing the task, perform the corresponding skill's self-review.
 
-- 文书工作包括代码注释、`docs/` 文档、提交信息、PR 描述、界面文案和 i18n 词条、错误消息、日志消息、计划文件、技能说明和 Agent 规范。
-- 当前会话第一次做文书工作前，完整读取 `.agents/skills/humanizer/SKILL.md`。Claude Code 直接读取该文件。上下文里已经没有这份规则的内容时，重新读取。
-- 所有文书工作逐条适用 Humanizer 的全部规则。其他指令、文件已有的文风或上下文里的文字与它冲突时，以 Humanizer 为准。
-- 改动触及已有文字时，被改到的句子命中规则就整句重写。
-- 提交、交付文档或结束任务前，按技能里的“交付前自查”检查本次新增和修改的文字，命中项改完再交付。
+## Change conventions
 
-## 通用规范
+- Work directly on the current `main` branch. Create or switch branches only when the user explicitly requests it.
+- Write code comments and docstrings in English. Add comments to handwritten code where needed to explain constraints, failure behavior, and reasons the code does not make clear. Follow Go conventions for Go documentation comments.
+- Wrap code for readability and put one operation on each line. Update comments with the code they describe, and remove stale comments and empty lines when deleting code.
+- Add aliases to backend Go imports only when needed, such as to resolve package-name conflicts. Start Go files with the `package` declaration or a `//go:build` constraint.
+- Before adding, splitting, merging, or renaming backend Go files, or changing declaration order, read or reuse [Backend file organization](docs/operations/development_workflow.md#backend_file_layout) under the Project Doc rules. Follow its naming, test ownership, package documentation, and declaration-order requirements. When renaming or merging files, update documentation, architecture allowances, and comments that reference those filenames.
 
-- 代码都要写注释，注释用中文。
-- 代码按可读性换行，一行写一件事。
-- 后端 Go 代码的 import 在包名冲突等确有需要时才加别名。
-- 删除旧代码时，把随之失去意义的空行和注释一起删掉。写代码时同步增加、删除或更新相关注释。
-- 后端代码注释符合 Go 注释规范。Go 文件直接从 `package` 声明或 `//go:build` 约束开始。
-- 提交信息遵循 Conventional Commits 规范。
-- 所有任务直接在当前 `main` 分支上完成。用户明确要求时，才创建或切换 Git 分支。
-- 提交前，检查本次变更涉及的代码里有没有明显需要清理或前后矛盾的地方。处理起来安全、又和本次修改相关的，一并处理。
+## Verification and delivery
 
-## 后端文件组织
+- During development, run local tests for the changed package or component. Select scope and commands under the [Verification strategy](docs/operations/development_workflow.md#验证策略).
+- Run `make hooks` once for each local checkout. On push, the hook runs the same quick checks as `make check` in the current working tree, selecting checks from changes relative to the remote.
+- Before committing, inspect the task's changes for contradictions and safe cleanup opportunities, and address issues related to the change.
+- Before every commit, run `make fmt` from the repository root, inspect the diff, and manually stage the changes belonging to that commit. Review partially staged files hunk by hunk. Then run `make fmt-check` and confirm that declaration-order and formatting differences are resolved. See [Go formatting](docs/operations/development_workflow.md#go-格式化) for tool behavior, generated-file detection, and checks of committed code.
+- Follow Conventional Commits for commit messages.
+- After pushing, check CI results. CI runs full lint, unit, integration, frontend, build, and script checks. CI also checks integration tests and downstream users of changed packages.
+- For full local acceptance, run `make verify`. It runs the same checks as CI and requires Docker. Run `make security` for security scans.
+- If a test fails or a check is interrupted, fix the cause and rerun verification. Explain skipped tests and mark their scope as unverified.
 
-完整规则在 `docs/operations/development_workflow.md` 的“后端文件组织”一节。新增、拆分、合并或改名后端 Go 文件前，按 Project Doc 规则读取或复用这一节。
+## Plan mode
 
-- 一个源文件写一个主题，文件名去掉包名前缀（`ops` 包写 `alerts.go`），并且能看出主题，`helpers.go`、`util.go`、`common.go` 这类名字换成具体主题。没有自己主题的小文件，并进同主题的文件。
-- 测试文件按被测源文件命名：`X_test.go`，集成测试 `X_integration_test.go`，必须放进外部测试包时 `X_external_test.go`。测试函数直接调用的函数在哪个文件，测试就归哪个文件。
-- 多个测试文件共用的辅助代码放 `helpers_test.go`，包内外都需要共享夹具时，外部测试包使用 `helpers_external_test.go`，`TestMain` 放 `main_test.go`。确实跨多个源文件的场景测试命名为 `<场景>_scenario_test.go`。
-- 手写源文件达到 15 个的包维护 `doc.go`，写包的职责、阅读入口和文件分组。
-- 文件内依次写 const、var、type、func。const 和 var 各用一个括号块，块内按用途用空行和注释分组。init 排在所有函数前面，构造函数排在所属类型的方法前面。`make fmt` 自动调整顺序，lint 用 decorder 和 funcorder 检查。
-- 布局检查在 `make lint-go` 和推送前快检里运行，命名不合规的文件会让检查失败；改名或合并文件时，引用这些文件名的文档、架构许可和注释同步更新。
-
-## 验证与推送
-
-- 开发时运行改动所在包或组件的局部测试。
-- 每个本地检出执行一次 `make hooks`。推送时 hook 运行和 `make check` 相同的快检：按相对远端的改动选择格式、lint、单元测试和前端关联测试，在当前工作区执行。
-- CI 运行全量 lint、单元、集成、前端、构建和脚本检查。集成测试和改动包的下游使用方只在 CI 里检查，推送后查看 CI 结果。
-- 本地需要完整验收时运行 `make verify`，它执行和 CI 相同的检查，需要 Docker。
-- 测试失败或检查中断时，修复原因后重新验证。跳过的测试需要说明原因，不能计为通过。
-- 安全扫描使用 `make security`。
-
-## Go 格式化
-
-- 每次提交前，在仓库根目录运行 `make fmt`。它对本次改动的手写 Go 文件先用 `tools/declorder` 重排顶层声明，再用 `golangci-lint fmt` 格式化，生成文件跳过。
-- 格式规则维护在 `backend/.golangci.yml`：启用 `gofumpt` 默认规则，同时保留现有的 `gofmt` 重写规则。import 由 gci 按标准库、第三方、本仓库分三组。工具版本以 `.golangci-version` 为准，本地和 CI 使用同一版本；`gofumpt` 使用 golangci-lint 内置的版本。
-- 命令处理暂存、未暂存和未跟踪的 Go 文件。生成文件按 `package` 声明前的 `// Code generated ... DO NOT EDIT.` 标记识别，格式化工具只对手写文件运行。
-- 格式化以整个改动文件为单位。执行后检查 diff，把属于本次提交的格式化结果重新暂存。暂存需要手动 `git add`，部分暂存的文件要逐块确认。
-- 提交前运行 `make fmt-check`，确认声明顺序和格式差异已经清零。没有 Go 文件改动时，命令直接通过。`make lint-go` 对全部手写文件检查同样的规则。
-- 检查已提交的代码时，比较的是提交之间的差异，命令为 `make fmt-check BASE=<基准提交>`。CI 中 PR 的基准是目标分支和源提交的共同祖先，push 的基准是推送前的提交。
-
-## 计划模式
-
-- 使用 Codex 计划模式时，开始实施前把计划原样保存到 `.agents/plans/`，内容和定稿时一字不差，方便执行期间随时回看。执行期间把任务进度追加到计划文件末尾。计划文件留在本地，提交时排除它们。
+- When using Codex plan mode, save the finalized plan verbatim under `.agents/plans/` before implementation. Append progress to the end of that file during execution. Keep plan files local and exclude them from commits.

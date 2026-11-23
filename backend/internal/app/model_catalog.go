@@ -6,17 +6,24 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	"github.com/TokenFlux/TokenRouter/internal/config"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/provider/modelidentity"
+	"github.com/TokenFlux/TokenRouter/internal/modelcatalog"
 	"github.com/TokenFlux/TokenRouter/internal/modelcatalog/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/postgres"
 )
 
 // provideModelAttributes 为管理和展示接口提供模型属性服务。
-func provideModelAttributes(repo *postgres.ModelAttributeStore, catalog *provider.Service, invalidator apikey.APIKeyAuthCacheInvalidator) *routing.ModelAttributeService {
+func provideModelAttributes(repo *postgres.ModelAttributeStore, catalog *provider.Service, invalidator apikey.APIKeyAuthCacheInvalidator, catalogue *routing.RequestableCatalogue) *routing.ModelAttributeService {
 	return &routing.ModelAttributeService{
 		Repo:        repo,
 		Invalidator: invalidator,
+		Catalogue:   catalogue,
 		Catalog: routing.ModelAttributeCatalog{
+			View: catalog.CapabilityView,
+			Index: func() (modelcatalog.Index, routing.ModelAttributeSnapshot) {
+				index, status := catalog.AttributeIndex()
+				return index, routing.ModelAttributeSnapshot{Version: status.Version, LastUpdated: status.LastUpdated, LastError: status.LastError}
+			},
 			Lookup:     catalog.ModelAttributes,
 			Update:     catalog.ForceUpdate,
 			Candidates: modelidentity.CandidatesFactory,
