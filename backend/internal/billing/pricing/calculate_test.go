@@ -132,14 +132,16 @@ func TestPriorityCacheTTLUsesPricesRegardlessOfSource(t *testing.T) {
 			price, err := ResolveModelPricing("custom", entries["custom"])
 			require.NoError(t, err)
 			for _, tc := range []struct {
-				tokens UsageTokens
-				cost   float64
+				tokens UsageTokens // reported token-bucket test usage
+				cost   float64     // expected USD cache-creation cost
 			}{
 				{UsageTokens{CacheCreationTokens: 100, CacheCreation5mTokens: 100}, 0.00025},
 				{UsageTokens{CacheCreationTokens: 100, CacheCreation1hTokens: 100}, 0.0004},
 				{UsageTokens{CacheCreationTokens: 200, CacheCreation5mTokens: 100, CacheCreation1hTokens: 100}, 0.00065},
 			} {
 				cost := ComputeTokenBreakdown(price, tc.tokens, 1, "priority", true)
+				// Derived TTL rates include the priority input ratio; allow binary rounding
+				// when comparing their USD costs and display amounts.
 				require.InDelta(t, tc.cost, cost.TotalCost, 1e-12)
 			}
 			fast, ok := FastModeDisplayPricing(price)
@@ -151,7 +153,9 @@ func TestPriorityCacheTTLUsesPricesRegardlessOfSource(t *testing.T) {
 	}
 }
 
-// TestPartialImageCardDoesNotDeclareMissingSizesFree leaves missing sizes unpriced for application-level catalog lookup.
+// TestPartialImageCardDoesNotDeclareMissingSizesFree configures only a free 1K
+// image tier. The display result must list that single priced size and retain
+// its zero amount.
 func TestPartialImageCardDoesNotDeclareMissingSizesFree(t *testing.T) {
 	zero := 0.0
 	resolved := ResolvePriceCards(&ModelPricingEntry{BillingMode: BillingModeImage, Intervals: []PricingInterval{{TierLabel: "1K", PerRequestPrice: &zero}}}, nil, PricingSourceUnpriced, true)
@@ -161,7 +165,9 @@ func TestPartialImageCardDoesNotDeclareMissingSizesFree(t *testing.T) {
 	require.Zero(t, shown.ImagePrice1K)
 }
 
-// TestContextTierImageOverrides checks image overrides in costs, display intervals, and catalog copies.
+// TestContextTierImageOverrides applies custom, scaled, zero, and omitted image
+// prices across catalog tiers. Charges and displayed intervals must use the
+// selected image rules, with the supplied base retaining its values.
 func TestContextTierImageOverrides(t *testing.T) {
 	input, imageInput, imageOutput, zero, multiplier := 2e-6, 1e-6, 3e-6, 0.0, 2.0
 	base := &ModelPricing{
@@ -192,9 +198,15 @@ func TestContextTierImageOverrides(t *testing.T) {
 	}
 	before := MultiplyModelPricing(base, 1)
 	for _, tc := range []struct {
-		name                    string
-		config                  ModelPricingEntry
-		imageInput, imageOutput float64
+		name   string            // subtest display case label
+		config ModelPricingEntry // supplied model-card price overrides
+		// imageInput and imageOutput are expected displayed image-token prices for
+		// the same card case. Cost assertions use ordinary input pricing when
+		// imageInput is zero, while imageOutput zero expects no image-output charge.
+		// imageInput: expected image-input display rate.
+		// imageOutput: expected image-output display rate.
+		imageInput,
+		imageOutput float64
 	}{
 		{"custom", ModelPricingEntry{ImageInputPrice: &imageInput, ImageOutputPrice: &imageOutput}, 1e-6, 3e-6},
 		{"scaled", ModelPricingEntry{ImageInputPrice: &imageInput, ImageOutputPrice: &imageOutput, PriceMultiplier: &multiplier}, 2e-6, 6e-6},
@@ -216,6 +228,8 @@ func TestContextTierImageOverrides(t *testing.T) {
 				})
 				require.NoError(t, err)
 				inputPrice := tc.imageInput
+				// A zero displayed image-input rate still charges the reported image-input
+				// tokens at the configured ordinary input rate in this card scenario.
 				if inputPrice == 0 {
 					inputPrice = input
 					if tokens > 200 {
@@ -224,6 +238,8 @@ func TestContextTierImageOverrides(t *testing.T) {
 						inputPrice *= 2
 					}
 				}
+				// Tier charges and displayed overrides share decimal amounts; permit binary
+				// representation residue at the checked catalog boundaries.
 				require.InDelta(t, 10*inputPrice, cost.ImageInputCost, 1e-12)
 				require.InDelta(t, 10*tc.imageOutput, cost.ImageOutputCost, 1e-12)
 			}
@@ -243,7 +259,9 @@ func TestContextTierImageOverrides(t *testing.T) {
 	}
 }
 
-// TestPriceCardsPreserveInputsAndPricePresence checks inherited multipliers and distinguishes free from missing prices.
+// TestPriceCardsPreserveInputsAndPricePresence resolves a modifier card with
+// and without catalog prices. It checks the inherited Fast charge, unchanged
+// inputs, a missing-price error, and successful zero-price configuration.
 func TestPriceCardsPreserveInputsAndPricePresence(t *testing.T) {
 	base := &ModelPricing{InputPricePerToken: 0.000001, SupportsServiceTier: true}
 	pricingConfigMultiplier := 1.5
@@ -251,6 +269,8 @@ func TestPriceCardsPreserveInputsAndPricePresence(t *testing.T) {
 	resolved := ResolvePriceCards(configPricing, base, PricingSourceCatalog, true)
 	cost, err := CalculateCost(resolved, CostInput{Model: "custom", Tokens: UsageTokens{InputTokens: 100}, RateMultiplier: 1, ServiceTier: "priority"})
 	require.NoError(t, err)
+	// The Fast charge combines one hundred tokens and a decimal rate; allow binary
+	// rounding in its USD comparison.
 	require.InDelta(t, 0.00015, cost.ActualCost, 1e-12)
 	require.Nil(t, base.FastMultiplier)
 	require.Equal(t, 1.5, *configPricing.FastMultiplier)
@@ -267,7 +287,9 @@ func TestPriceCardsPreserveInputsAndPricePresence(t *testing.T) {
 	require.Equal(t, PricingSourceConfig, free.Source)
 }
 
-// TestZeroPricingTimeDoesNotEnablePricingTimeMultiplier checks that a zero PricingAt disables card time rules.
+// TestZeroPricingTimeDoesNotEnablePricingTimeMultiplier supplies a clock
+// instant separately from the card's PricingAt. The charge remains standard
+// until PricingAt is set inside the card period, then doubles.
 func TestZeroPricingTimeDoesNotEnablePricingTimeMultiplier(t *testing.T) {
 	at := time.Date(2026, 6, 29, 2, 0, 0, 0, time.UTC)
 	card := &ModelPricingEntry{TimePricing: &TimePricingConfig{Timezone: "UTC", Periods: []TimePricingPeriod{{StartTime: "01:00", EndTime: "04:00", Multiplier: 2}}}}
@@ -275,6 +297,8 @@ func TestZeroPricingTimeDoesNotEnablePricingTimeMultiplier(t *testing.T) {
 	input := CostInput{Model: "custom", Tokens: UsageTokens{InputTokens: 100}, RateMultiplier: 1, ModelPricingAt: at, TimePricingLocation: time.UTC}
 	cost, err := CalculateCost(resolved, input)
 	require.NoError(t, err)
+	// Compare both base and scheduled USD charges within a tolerance for their
+	// decimal per-token amounts.
 	require.InDelta(t, 0.0001, cost.ActualCost, 1e-12)
 	input.PricingAt = at
 	cost, err = CalculateCost(resolved, input)

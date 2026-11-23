@@ -32,6 +32,18 @@ func NormalizeResponsesLiteForProvider(value *providercore.Record, body []byte) 
 	return openai.NormalizeResponsesLiteParallelToolCallsPayload(body)
 }
 
+// NormalizeOpenAIResponsesWebSocketCompatibilityBody prepares OpenAI Responses
+// input through ordered credential-specific compatibility stages. Nil or
+// other-platform providers return the supplied body with false, and any stage
+// error returns that original body with false.
+//
+// OAuth-like input first accepts legacy ingress, then all paths normalize
+// reasoning replay and item IDs. API Key store=false handling differs from
+// OAuth reasoning and internal-field cleanup. OAuth orphan cleanup respects
+// previous_response_id, and schema/image rules run before the final
+// remote-compaction trigger ordering. changed combines adopted stages. Some
+// map-rebuilding stages use ordinary JSON decoding, so callers must not infer
+// byte-exact retention of every unrelated number.
 func NormalizeOpenAIResponsesWebSocketCompatibilityBody(body []byte, provider *providercore.Record, responsesLite bool) ([]byte, bool, error) {
 	return NormalizeOpenAIResponsesCompatibilityBodyWithOptions(body, provider, ResponsesCompatibilityOptions{ResponsesLite: responsesLite})
 }
@@ -43,6 +55,8 @@ func NormalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, provider 
 	}
 	normalized := body
 	changed := false
+	// OAuth-like endpoints accept the legacy ingress repair before replay cleanup;
+	// API Key input retains its native entry shape at this stage.
 	if provider.IsOpenAIOAuthLike() {
 		var err error
 		normalized, changed, err = NormalizeOpenAIResponsesLegacyIngress(body)
@@ -50,12 +64,16 @@ func NormalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, provider 
 			return body, false, err
 		}
 	}
+	// Normalize historical reasoning content before credential-specific replay rules
+	// so those later rules inspect the same accepted Responses representation.
 	if next, normalizedReasoningContent, err := openai.NormalizeOpenAIResponsesReasoningContentReplay(normalized); err != nil {
 		return body, false, err
 	} else if normalizedReasoningContent {
 		normalized = next
 		changed = true
 	}
+	// API Key store=false replay and parallel-call handling are independent of
+	// OAuth internal controls, so apply their rules before general input-ID cleanup.
 	if provider.IsOpenAIApiKey() {
 		if next, normalizedParallel, err := openai.NormalizeOpenAIParallelToolCallsWithoutTools(normalized, options.ResponsesLite); err != nil {
 			return body, false, err
@@ -70,12 +88,16 @@ func NormalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, provider 
 			changed = true
 		}
 	}
+	// Invalid item IDs and non-pair call IDs can reject replay while valid call
+	// pairing remains needed; sanitize fields before the orphan-output pass considers context.
 	if sanitized, idsChanged, err := SanitizeOpenAIResponsesInputItemIDs(normalized); err != nil {
 		return body, false, fmt.Errorf("sanitize websocket Responses input item IDs: %w", err)
 	} else if idsChanged {
 		normalized = sanitized
 		changed = true
 	}
+	// OAuth reasoning mode has an internal endpoint shape. Its normalization follows
+	// replay/ID cleanup so it receives the history that will actually be forwarded.
 	if provider != nil && provider.IsOpenAI() && provider.IsOAuth() {
 		if reasoningBody, reasoningChanged, err := openai.NormalizeOpenAIResponsesReasoningMode(normalized); err != nil {
 			return body, false, err
@@ -103,6 +125,8 @@ func NormalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, provider 
 			changed = true
 		}
 	}
+	// OAuth input may contain tool output whose context was removed by earlier
+	// cleanup; discard that output only when no previous response can supply its calls.
 	needsOrphanCleanup := provider != nil && provider.IsOpenAIOAuthLike() &&
 		gjson.GetBytes(normalized, "input").IsArray()
 	if needsOrphanCleanup {
@@ -135,6 +159,8 @@ func NormalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, provider 
 		normalized = schemaBody
 		changed = true
 	}
+	// The image predicate identifies legacy tool fields requiring map normalization.
+	// Ordinary JSON decoding here can change unrelated numeric representation when the body is rebuilt.
 	if ImageIntent().OpenAIRequestBodyImageGenerationToolNeedsNormalization(normalized) {
 		var reqBody map[string]any
 		if err := json.Unmarshal(normalized, &reqBody); err != nil {

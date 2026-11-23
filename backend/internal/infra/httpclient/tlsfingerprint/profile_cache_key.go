@@ -6,8 +6,19 @@ import (
 	"encoding/json"
 )
 
-// CacheKey 返回 TLS 指纹模板的稳定缓存键。
-// Transport 缓存必须包含完整指纹参数，避免账号切换模板后复用旧握手配置。
+// profile_cache_key.go hashes configured TLS profile fields into transport
+// cache keys.
+// Transport reuse follows the configured TLS profile identity, including its
+// name and ordered handshake lists. JSON serialization retains
+// nil-versus-empty list distinctions before SHA-256 hashing, so raw profile
+// changes can select separate entries even when handshake construction later
+// chooses equivalent defaults.
+
+// CacheKey returns a SHA-256 identity for every configured profile field,
+// using none for nil. JSON list ordering and nil-versus-empty spelling
+// participate before handshake defaults are applied; callers keep profile
+// slices stable while hashing. An unexpected marshal error selects the fixed
+// marshal-error identity.
 func CacheKey(profile *Profile) string {
 	if profile == nil {
 		return "none"
@@ -41,6 +52,8 @@ func CacheKey(profile *Profile) string {
 	}
 	data, err := json.Marshal(payload)
 	if err != nil {
+		// Current payload fields are JSON-supported values. Keep a fixed identity
+		// for an unexpected encoding failure because this cache-key API has no error result.
 		return "marshal-error"
 	}
 	sum := sha256.Sum256(data)

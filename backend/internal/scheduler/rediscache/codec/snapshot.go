@@ -13,6 +13,9 @@ type ProviderCodec struct {
 	OpenAIOAuthModelWhitelist providercore.OpenAIOAuthModelPolicyReader
 }
 
+// Encode returns full and metadata JSON for a record wrapped by WrapRecord.
+// Unsupported snapshot implementations and nil records return errors; the
+// caller keeps the wrapped data stable until encoding finishes.
 func (ProviderCodec) Encode(value scheduler.SnapshotProvider) ([]byte, []byte, error) {
 	v, err := RecordValue(value)
 	if err != nil {
@@ -32,6 +35,9 @@ func (c ProviderCodec) Decode(raw any) (scheduler.SnapshotProvider, error) {
 	return WrapRecord(v), err
 }
 
+// LastUsedAt returns the wrapped record's shared last-used pointer for
+// comparison with the Redis side key. Nil snapshots produce nil, while
+// unsupported snapshot implementations return an error.
 func (ProviderCodec) LastUsedAt(value scheduler.SnapshotProvider) (*time.Time, error) {
 	v, err := RecordValue(value)
 	if err != nil || v == nil {
@@ -40,6 +46,9 @@ func (ProviderCodec) LastUsedAt(value scheduler.SnapshotProvider) (*time.Time, e
 	return v.LastUsedAt, nil
 }
 
+// SetLastUsedAt installs at directly on the wrapped record for a newer Redis
+// side-key observation. Nil snapshots are ignored, and callers treat the
+// installed time pointer as shared.
 func (ProviderCodec) SetLastUsedAt(value scheduler.SnapshotProvider, at *time.Time) error {
 	v, err := RecordValue(value)
 	if err != nil {
@@ -51,10 +60,16 @@ func (ProviderCodec) SetLastUsedAt(value scheduler.SnapshotProvider, at *time.Ti
 	return nil
 }
 
+// Metadata builds the provider data used for candidate filtering before full
+// hydration. New outer maps and membership slices hold retained values;
+// nested mutable values and scalar pointers remain shared with the input.
 func (ProviderCodec) Metadata(value providercore.Record) providercore.Record {
 	return buildSchedulerMetadataProvider(value)
 }
 
+// decodeCachedProvider accepts the string and byte-slice forms returned for
+// Redis provider JSON. Other input types return an error; decoding then uses
+// the complete storage wire representation.
 func decodeCachedProvider(val any) (*providercore.Record, error) {
 	var payload []byte
 	switch raw := val.(type) {
@@ -69,6 +84,9 @@ func decodeCachedProvider(val any) (*providercore.Record, error) {
 	return record, err
 }
 
+// marshalSchedulerCacheProvider encodes the full record and its filtered
+// metadata with the storage wire encoder. A failure in either encoding
+// returns an error, so callers publish only successful payload pairs.
 func marshalSchedulerCacheProvider(provider providercore.Record) ([]byte, []byte, error) {
 	fullPayload, err := MarshalProviderRecord(&provider)
 	if err != nil {
@@ -82,6 +100,17 @@ func marshalSchedulerCacheProvider(provider providercore.Record) ([]byte, []byte
 	return fullPayload, metaPayload, nil
 }
 
+// buildSchedulerMetadataProvider selects the record fields needed by
+// scheduler candidate checks before execution hydration. It retains selected
+// credential and extra values, including api_key, and removes hydrated group
+// graphs.
+//
+// Membership entries keep positive group IDs and scalar identities. The group
+// ID list merges direct IDs with those memberships to keep routing
+// association available when either source is incomplete. Filtering allocates
+// outer maps and slices, but retained nested values and scalar pointers stay
+// shared; consumers need their own recursive copy before mutating that data
+// independently.
 func buildSchedulerMetadataProvider(provider providercore.Record) providercore.Record {
 	return providercore.Record{
 		ID:                      provider.ID,
@@ -114,6 +143,10 @@ func buildSchedulerMetadataProvider(provider providercore.Record) providercore.R
 	}
 }
 
+// filterSchedulerProviderGroups copies positive-ID memberships as scalar
+// provider/group identities and creation times. Empty or wholly invalid input
+// returns nil; hydrated provider and group records are omitted from the new
+// entries.
 func filterSchedulerProviderGroups(providerGroups []providercore.GroupMembership) []providercore.GroupMembership {
 	if len(providerGroups) == 0 {
 		return nil
@@ -136,11 +169,23 @@ func filterSchedulerProviderGroups(providerGroups []providercore.GroupMembership
 	return filtered
 }
 
+// filterSchedulerGroupIDs combines direct group IDs and membership IDs into
+// one positive, duplicate-free routing list. Empty input or a list with no
+// positive identities returns nil.
+//
+// Direct IDs appear first in their supplied order; membership IDs append only
+// when they were not already encountered. A single seen set spans both
+// sources, keeping a provider's group association available when one
+// representation lacks an ID. The output slice is independent of the inputs
+// and preserves first-seen ordering for downstream bucket expansion.
 func filterSchedulerGroupIDs(groupIDs []int64, providerGroups []providercore.GroupMembership) []int64 {
 	if len(groupIDs) == 0 && len(providerGroups) == 0 {
 		return nil
 	}
 
+	// Use one identity set across direct IDs and memberships so the scheduler
+	// can expand groups without duplicate entries or losing membership-only
+	// identities.
 	seen := make(map[int64]struct{}, len(groupIDs)+len(providerGroups))
 	filtered := make([]int64, 0, len(groupIDs)+len(providerGroups))
 	for _, id := range groupIDs {
@@ -169,10 +214,16 @@ func filterSchedulerGroupIDs(groupIDs []int64, providerGroups []providercore.Gro
 	return filtered
 }
 
+// filterSchedulerCredentials copies selected non-nil credential entries into
+// a new outer map for pre-hydration checks. Nested values remain shared,
+// api_key is retained, and empty filtered output returns nil.
 func filterSchedulerCredentials(credentials map[string]any) map[string]any {
 	if len(credentials) == 0 {
 		return nil
 	}
+	// Candidate filtering and Gemini quota prechecks run before full hydration;
+	// retain the configured identity, model and protocol fields their provider
+	// methods consume.
 	keys := []string{
 		"model_mapping",
 		"compact_model_mapping",
@@ -186,7 +237,9 @@ func filterSchedulerCredentials(credentials map[string]any) map[string]any {
 		"api_key",
 		"project_id",
 		"oauth_type",
-		// Gemini quota checks run before hydration and need the third-party source and official tier to choose a quota policy.
+		// Gemini quota checks distinguish third-party providers and official tiers
+		// before hydration, so these credentials select the applicable local quota
+		// policy.
 		"provider_type",
 		"tier_id",
 		"plan_type",
@@ -203,10 +256,16 @@ func filterSchedulerCredentials(credentials map[string]any) map[string]any {
 	return filtered
 }
 
+// filterSchedulerExtra copies selected non-nil runtime and capability entries
+// into a new outer metadata map. Nested values remain shared; empty or wholly
+// unselected input returns nil.
 func filterSchedulerExtra(extra map[string]any) map[string]any {
 	if len(extra) == 0 {
 		return nil
 	}
+	// Metadata consumers evaluate quota windows, session capacity and protocol
+	// capabilities before hydration, so this allowlist carries the runtime
+	// observations used by those checks.
 	keys := []string{
 		"quota_limit",
 		"quota_used",
@@ -252,7 +311,9 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 		"auto_pause_5h_disabled",
 		"auto_pause_7d_disabled",
 		"model_rate_limits",
-		// Media eligibility reads both the administrator override and observed billing state.
+		// Grok media eligibility combines the administrator override with observed
+		// billing access, so retain both sources for pre-hydration candidate
+		// checks.
 		providercore.GrokMediaEligibleExtraKey,
 		"grok_billing_snapshot",
 	}

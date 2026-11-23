@@ -37,10 +37,10 @@ func TestResolveOpenAIWSRoutingModelReloadsOAuthWhitelistBetweenTurns(t *testing
 func TestResolveOpenAIWSRoutingModelForProviderStrictlyFollowsBillingBasis(t *testing.T) {
 	price := 0.01
 	tests := []struct {
-		name           string
-		billingSource  string
-		pricingModel   string
-		expectRejected bool
+		name           string // named restriction scenario
+		billingSource  string // model restriction stage
+		pricingModel   string // admitted price identity
+		expectRejected bool   // expected turn rejection
 	}{
 		{name: "requested", billingSource: routing.BillingModelSourceRequested, pricingModel: "client-alias"},
 		{name: "group_mapped", billingSource: routing.BillingModelSourceGroupMapped, pricingModel: "group-model"},
@@ -91,7 +91,10 @@ func TestResolveOpenAIWSRoutingModelForProviderStrictlyFollowsBillingBasis(t *te
 	}
 }
 
-// TestResolveOpenAIWSRoutingModelForProviderRejectsUnsupportedMappedModel checks that later turns respect the fixed provider's final-model allowlist.
+// TestResolveOpenAIWSRoutingModelForProviderRejectsUnsupportedMappedModel
+// supplies a fixed provider whose final-model allowlist rejects the mapped
+// target. The turn returns an error and no routing model, protecting
+// eligibility after connection selection.
 func TestResolveOpenAIWSRoutingModelForProviderRejectsUnsupportedMappedModel(t *testing.T) {
 	provider := &gatewayprovider.ExecutionProvider{
 		Record: providercore.Record{

@@ -8,11 +8,30 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/billing"
 )
 
+// order.go defines payment order snapshots, clones their supported mutable
+// values, and generates merchant order numbers.
+// An order records the checkout entitlement or plan amount separately from
+// gateway payment and fee quantities, together with the merchant identity used
+// for later confirmation. Payment and refund timestamps describe different
+// stages, and updated_at supplies the version used by conditional completion
+// claims after other work has progressed.
+//
+// Order copies retain those scalar observations while detaching their optional
+// pointers and recognized snapshot collections. Direct recursive copying keeps
+// numeric types and nil/empty representation intact, but arbitrary
+// unrecognized mutable values remain shared with their caller. Newly allocated
+// merchant candidates use the process-local date and random ASCII text; stored
+// historical numbers remain exact lookup identities, with collision checks
+// owned by checkout persistence.
+
 const (
-	// OrderIDPrefix prefixes newly created merchant order numbers.
+	// OrderIDPrefix identifies merchant numbers generated for current checkout,
+	// while existing orders retain the exact number stored when they were created.
 	OrderIDPrefix = "tr_"
 )
 
+// Order retains checkout snapshots, payment progress, and refund observations
+// for one purchase.
 type Order struct {
 	ID                   int64                            `json:"id,omitempty"`
 	UserID               int64                            `json:"user_id,omitempty"`
@@ -67,7 +86,17 @@ type Order struct {
 	Edges struct{} `json:"edges"`
 }
 
-// Clone copies the order and snapshots while retaining JSON number and empty collection types.
+// Clone returns a copied order and detaches every optional scalar pointer
+// declared on Order plus the plan's three quota pointers. Nil receiver returns
+// nil, and snapshot maps recurse through the mutable shapes handled by
+// cloneOrderValue.
+//
+// Those shapes are map[string]any, []any, []string, and map[string]string,
+// with typed nil and nonnil empty collections retained. Supply acyclic
+// recognized collections because recursive traversal tracks no visited
+// references. Other values are copied as interface values, so unsupported
+// mutable objects can remain shared. Direct copying keeps numeric dynamic
+// types for callers inserting arbitrary snapshot values.
 func (o *Order) Clone() *Order {
 	if o == nil {
 		return nil
@@ -165,6 +194,9 @@ func (o *Order) Clone() *Order {
 		value := *o.SrcURL
 		copy.SrcURL = &value
 	}
+	// Copy recognized snapshot collections directly so their numeric dynamic
+	// types and nil/empty distinctions survive the order copy without an encoding
+	// round trip.
 	copy.BillingSnapshot = cloneOrderMap(o.BillingSnapshot)
 	copy.ProviderSnapshot = cloneOrderMap(o.ProviderSnapshot)
 	if o.PlanSnapshot.DailyLimitUSD != nil {
@@ -182,6 +214,9 @@ func (o *Order) Clone() *Order {
 	return &copy
 }
 
+// cloneOrderMap returns nil for nil input or a new string-keyed map populated
+// through cloneOrderValue. Nested ownership follows that helper's recognized
+// shapes, so unsupported values can remain shared with the source.
 func cloneOrderMap(source map[string]any) map[string]any {
 	if source == nil {
 		return nil
@@ -193,6 +228,15 @@ func cloneOrderMap(source map[string]any) map[string]any {
 	return out
 }
 
+// cloneOrderValue copies the recognized JSON map/slice shapes and returns
+// other interface values as supplied. Nested map[string]any and []any recurse,
+// while []string and map[string]string copy their scalar entries.
+//
+// Typed nil collections retain their typed nil result, and nonnil empty
+// collections stay nonnil. Scalars such as json.Number keep their original
+// dynamic type because no encoding round trip occurs. Unsupported mutable
+// values, including other slice or map types, remain shared; callers restrict
+// snapshot data or account for those references when using Order.Clone.
 func cloneOrderValue(value any) any {
 	switch typed := value.(type) {
 	case map[string]any:
@@ -206,6 +250,9 @@ func cloneOrderValue(value any) any {
 			out[i] = cloneOrderValue(v)
 		}
 		return out
+	// Retain the collection's nil versus nonnil-empty representation before
+	// copying entries; response encoding and snapshot compatibility can
+	// distinguish those two forms.
 	case []string:
 		if typed == nil {
 			return []string(nil)
@@ -218,20 +265,30 @@ func cloneOrderValue(value any) any {
 		out := make(map[string]string, len(typed))
 		maps.Copy(out, typed)
 		return out
+	// Values outside the recognized JSON collection shapes retain their interface
+	// value. Their mutable references can therefore stay shared even when the
+	// containing order map was copied.
 	default:
 		return value
 	}
 }
 
-// GenerateOutTradeNo returns "tr_", the current date, and eight random alphanumeric characters.
+// GenerateOutTradeNo returns OrderIDPrefix, the current process-local calendar
+// date, and eight random ASCII alphanumeric characters. The result is a
+// candidate merchant number; checkout storage checks existing numbers and
+// database persistence handles uniqueness conflicts.
 func GenerateOutTradeNo() string {
 	date := time.Now().Format("20060102")
 	rnd := GenerateMerchantRandomString(8)
 	return OrderIDPrefix + date + rnd
 }
 
-// GenerateMerchantRandomString returns n random alphanumeric characters.
+// GenerateMerchantRandomString returns n ASCII alphanumeric characters
+// selected with math/rand/v2. Zero returns empty text and a negative count
+// panics during allocation; merchant-number generation uses a positive fixed
+// count and does not require this helper to supply cryptographic entropy.
 func GenerateMerchantRandomString(n int) string {
+	// Keep generated merchant characters inside the lookup ASCII alphabet.
 	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	b := make([]byte, n)
 	for i := range b {

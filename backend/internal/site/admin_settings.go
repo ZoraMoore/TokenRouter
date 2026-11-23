@@ -7,7 +7,15 @@ import (
 	"strings"
 )
 
-// Storage keys shared by admin and public site settings.
+// admin_settings.go normalizes site administrator settings into values for a
+// shared persistence batch.
+// Administrator site settings combine legacy display values with localized
+// content and login agreements. Preparation returns string values for one
+// settings write, normalizing agreement metadata and pagination choices before
+// handing the resulting map to its caller.
+
+// Frontend link storage uses this key so public-facing links and administrator
+// editing resolve the same deployment URL through their respective readers.
 const (
 	SettingKeyFrontendURL = "frontend_url"
 )
@@ -42,7 +50,11 @@ type AdminSettings struct {
 	TablePageSizeOptions        []int                    `json:"table_page_size_options"`
 }
 
-// PrepareAdminSettings normalizes login agreements and table preferences and prepares stored site values.
+// PrepareAdminSettings returns normalized string values for the supplied site settings.
+// settings is required and its agreement mode and date are updated in place.
+// Non-nil SiteTexts and nonempty DefaultLocale add their keys; other fields
+// produce values even when empty, so partial-update callers filter the result
+// to the submitted fields before persistence.
 func PrepareAdminSettings(settings *AdminSettings) (map[string]string, error) {
 	updates := map[string]string{}
 	if settings.SiteTexts != nil {

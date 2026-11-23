@@ -9,7 +9,23 @@ import (
 	"unicode"
 )
 
-// ModelRulesSnapshot holds model configuration and matching indexes for one query.
+// model_rules.go prepares indexed provider model rules for repeated mapping
+// and eligibility checks.
+// Catalogue and batch queries test many names against the same provider rules.
+// Prepared rules copy mapping entries and index the effective whitelist once,
+// keeping raw mapping precedence separate from trimmed, case-insensitive
+// whitelist membership. Terminal mapping wildcards are sorted by specificity,
+// while exact whitelist keys retain Unicode EqualFold equivalence.
+//
+// Mapping factories and finite platform candidate factories are read during
+// preparation. Later checks reuse their captured values, but provider identity
+// and platform eligibility still come from a borrowed Record and callbacks that
+// may read its live credentials. Callers keep those inputs stable for the query.
+// Returned maps and candidate slices are copied so editing a query result does
+// not change the prepared mapping or candidate names.
+
+// ModelRulesSnapshot holds captured model configuration and matching indexes
+// together with the provider and eligibility callbacks used by a query.
 type ModelRulesSnapshot struct {
 	record          *Record
 	oauthModels     OpenAIOAuthModelPolicy
@@ -22,7 +38,17 @@ type ModelRulesSnapshot struct {
 	configured      []string
 }
 
-// PrepareModelRules reads mappings, whitelist entries, and platform models once for subsequent matches.
+// PrepareModelRules captures mappings, whitelist indexes, and finite configured
+// candidates for repeated model checks. A nil record produces a nonnil snapshot
+// that rejects admission and has empty configuration. Antigravity default
+// selection requires its mapping factory when no usable configured mapping exists.
+//
+// Each supplied factory is read at most once during preparation. Mapping and
+// whitelist collections become detached indexes, while record and eligibility
+// callbacks remain shared for subsequent checks. Callers keep those shared
+// inputs stable, including any credentials read by callbacks, for the query's
+// lifetime. Exact mapping precedence and Unicode whitelist equivalence match
+// the per-call helpers rather than introducing a separate admission policy.
 func PrepareModelRules(record *Record, defaults ModelMappingDefaults, rules ModelPlatformRules) *ModelRulesSnapshot {
 	result := &ModelRulesSnapshot{record: record, rules: rules, exact: map[string]struct{}{}}
 	if record == nil {
@@ -35,6 +61,8 @@ func PrepareModelRules(record *Record, defaults ModelMappingDefaults, rules Mode
 			result.mappingPatterns = append(result.mappingPatterns, pattern)
 		}
 	}
+	// Match the per-call modelmap ordering: longer terminal patterns win, and
+	// lexical ties keep selection independent of the source map's iteration order.
 	sort.Slice(result.mappingPatterns, func(i, j int) bool {
 		left, right := result.mappingPatterns[i], result.mappingPatterns[j]
 		if len(left) != len(right) {
@@ -45,6 +73,8 @@ func PrepareModelRules(record *Record, defaults ModelMappingDefaults, rules Mode
 	var platformModels []string
 	if defaults.Models != nil {
 		platformModels = defaults.Models(record)
+		// Spark scope construction also asks for platform models. Reuse this read so
+		// its whitelist intersection and candidate enumeration see the same names.
 		defaults.Models = func(*Record) []string { return platformModels }
 	}
 	scope := record.effectiveModelScope(defaults, result.mapping)
@@ -65,17 +95,30 @@ func PrepareModelRules(record *Record, defaults ModelMappingDefaults, rules Mode
 	return result
 }
 
-// Mapping returns a caller-owned copy of the mapping.
+// Mapping returns a caller-owned copy of the captured string mapping.
+// A nonnil snapshot is required. Nil mappings remain nil, and changes to the
+// returned map do not change subsequent snapshot matches.
 func (s *ModelRulesSnapshot) Mapping() map[string]string { return maps.Clone(s.mapping) }
 
-// ConfiguredModels returns a copy of the concrete names from configuration and platform rules.
+// ConfiguredModels returns a copied slice of sorted configured candidate names.
+// A nonnil snapshot is required. Nil and empty slice shapes are retained, and
+// callers can edit the returned elements independently of the snapshot.
 func (s *ModelRulesSnapshot) ConfiguredModels() []string { return slices.Clone(s.configured) }
 
-// ResolveMappedModel applies one hop of the mapping captured for this query.
+// ResolveMappedModel returns one captured target and whether its mapping matched.
+// A nonnil snapshot is required, and an empty model cannot match. Stored empty
+// or identity targets still report a match and are returned as stored.
+//
+// The raw spelling completes both exact and wildcard matching before a trimmed
+// spelling is retried. Thus a raw wildcard can outrank a trimmed exact key.
+// Missing rules return the original spelling with false, while matched targets
+// are never fed back through the mapping for another hop.
 func (s *ModelRulesSnapshot) ResolveMappedModel(model string) (string, bool) {
 	if mapped, found := s.resolve(model); found {
 		return mapped, true
 	}
+	// Retry trimming only after raw exact and wildcard checks miss. This retains
+	// the supplied spelling's precedence when whitespace affects a configured key.
 	if trimmed := strings.TrimSpace(model); trimmed != model {
 		if mapped, found := s.resolve(trimmed); found {
 			return mapped, true
@@ -84,6 +127,9 @@ func (s *ModelRulesSnapshot) ResolveMappedModel(model string) (string, bool) {
 	return model, false
 }
 
+// resolve checks a raw model against exact keys and ordered terminal wildcards.
+// A nonnil snapshot is required. Empty input returns false even with an empty
+// key; stored targets are returned unchanged with true, including empty targets.
 func (s *ModelRulesSnapshot) resolve(model string) (string, bool) {
 	if model == "" {
 		return "", false
@@ -99,16 +145,23 @@ func (s *ModelRulesSnapshot) resolve(model string) (string, bool) {
 	return model, false
 }
 
-// ForwardMappedModel retains the requested name when no mapping matches or its target is empty.
+// ForwardMappedModel returns a trimmed captured mapping target for forwarding.
+// A nonnil snapshot is required. When the mapping misses or its target is blank,
+// the model is returned exactly as supplied for downstream platform handling.
 func (s *ModelRulesSnapshot) ForwardMappedModel(model string) string {
 	mapped, matched := s.ResolveMappedModel(model)
+	// A blank target supplies no outbound model. Retain the requested spelling so
+	// forwarding passes the caller's model onward to its platform normalizer.
 	if !matched || strings.TrimSpace(mapped) == "" {
 		return model
 	}
 	return strings.TrimSpace(mapped)
 }
 
-// Supports checks whitelist membership and platform eligibility after mapping.
+// Supports reports whether one mapped model passes the captured whitelist and
+// current platform eligibility. Nil snapshots and nil records reject the model.
+// The captured mapping executes once; supplied callbacks can read the retained
+// record, so its platform and callback state must remain stable during use.
 func (s *ModelRulesSnapshot) Supports(model string) bool {
 	if s == nil || s.record == nil {
 		return false
@@ -117,7 +170,10 @@ func (s *ModelRulesSnapshot) Supports(model string) bool {
 	return s.whitelisted(mapped) && s.record.modelPlatformAllows(mapped, s.rules, s.oauthModels)
 }
 
-// FinalModelWhitelisted checks a final model after platform normalization.
+// FinalModelWhitelisted checks captured scope membership and Qoder site
+// eligibility for a model already selected by the caller. Nil snapshots or records
+// reject it. This method uses model directly; full OpenAI OAuth eligibility is
+// evaluated by Supports when required.
 func (s *ModelRulesSnapshot) FinalModelWhitelisted(model string) bool {
 	if s == nil || s.record == nil {
 		return false
@@ -128,10 +184,15 @@ func (s *ModelRulesSnapshot) FinalModelWhitelisted(model string) bool {
 	return s.whitelisted(model)
 }
 
+// whitelisted reports captured scope membership, including Qoder alias keys.
+// A nonnil snapshot is required. When ordinary membership misses and Qoder keys
+// were prepared, the retained normalizer checks the trimmed model's route key.
 func (s *ModelRulesSnapshot) whitelisted(model string) bool {
 	if s.whitelistMember(model) {
 		return true
 	}
+	// Qoder route aliases can differ from their whitelist spelling. Use the same
+	// normalizer that built qoder so alias checks compare the captured route keys.
 	if s.qoder != nil {
 		_, found := s.qoder[s.rules.NormalizeQoder(strings.TrimSpace(model))]
 		return found
@@ -139,6 +200,9 @@ func (s *ModelRulesSnapshot) whitelisted(model string) bool {
 	return false
 }
 
+// whitelistMember checks trimmed models against exact keys and wildcard prefixes.
+// A nonnil snapshot is required. Empty indexes reject every model; a captured
+// global wildcard has an empty prefix and also accepts an empty model.
 func (s *ModelRulesSnapshot) whitelistMember(model string) bool {
 	model = strings.TrimSpace(model)
 	if !s.oauthModels.Allows(model) {
@@ -156,15 +220,26 @@ func (s *ModelRulesSnapshot) whitelistMember(model string) bool {
 	return false
 }
 
-// modelWhitelistKey assigns the same key to Unicode characters equivalent under EqualFold.
+// modelWhitelistKey gives exact whitelist names a common key under Unicode
+// EqualFold equivalence. It leaves surrounding whitespace intact, so callers
+// trim names before constructing or querying their whitelist indexes.
+//
+// ASCII capitals use lowercase keys. Other runes traverse their SimpleFold cycle
+// to choose one representative, then lowercase an ASCII capital representative.
+// This joins such equivalents as K and the Kelvin sign, or the sigma forms,
+// without treating general lowercasing as equivalent to EqualFold. Wildcard
+// prefixes use their separately documented lowercase comparison.
 func modelWhitelistKey(value string) string {
 	return strings.Map(func(r rune) rune {
+		// ASCII letters can use direct lowercase arithmetic.
 		if r < unicode.MaxASCII {
 			if r >= 'A' && r <= 'Z' {
 				return r + ('a' - 'A')
 			}
 			return r
 		}
+		// SimpleFold can link more than an upper/lower pair. Choose a cycle-wide
+		// representative so every exact-key spelling in that equivalence class agrees.
 		minimum := r
 		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
 			if next < minimum {

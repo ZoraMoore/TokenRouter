@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// These bootstrap text and delegation envelope fixtures provide supported
+// injected-user input for candidate conversion and malformed-shape comparisons.
 const (
 	automationBootstrapPrompt = "Review the project and report any important changes."
 	delegationEnvelope        = `<codex_delegation><source_thread_id>thread-1</source_thread_id><input>do the work</input></codex_delegation>`
@@ -64,12 +66,18 @@ func codexAutomationBootstrap(automationID, lastRun, prompt string) string {
 		"Last run: " + lastRun + "\n\n" + prompt
 }
 
+// codexAutomationBootstrapBody builds a function-call-output request around
+// JSON-encoded output text and a caller-supplied raw call-ID fragment. It marks
+// itself as a helper and relies on mustJSON to encode the text safely.
 func codexAutomationBootstrapBody(t *testing.T, output, callID string) []byte {
 	t.Helper()
 	return []byte(`{"model":"gpt-5","input":[{"type":"function_call_output","namespace":"codex_app","name":"automation_update","output":` +
 		mustJSON(t, output) + callID + `}]}`)
 }
 
+// mustJSON serializes a fixture string and fails the test when encoding fails.
+// It marks itself as a helper and returns the quoted JSON spelling for
+// insertion into raw request fixtures.
 func mustJSON(t *testing.T, value string) string {
 	t.Helper()
 	encoded, err := json.Marshal(value)

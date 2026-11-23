@@ -15,6 +15,21 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/requestlog"
 )
 
+// store.go persists versioned request snapshots and joins retained diagnostic
+// records by request identity.
+// Request snapshots are stored by local ID with nanosecond UpdatedAt revisions,
+// while retained usage, error, and audit rows may outlive their summary.
+// Snapshot upserts retain earlier start and parent identity, combine aliases,
+// and keep saved failure or cancellation states when a later update arrives.
+//
+// Diagnostic lookup resolves candidate IDs once and shares that result with
+// each source's ownership-filtered query. Exact local matches disable
+// external-collision expansion, while historical rows without an indexed
+// summary create Legacy entries using their actual IDs. Source queries run
+// sequentially with their own row limits, so returned details are not one
+// database snapshot or one globally sorted page. Task rows then update matching
+// alias-linked details in place.
+
 const (
 	requestRecordInsert = `INSERT INTO request_records
  (request_id,parent_request_id,user_id,team_id,started_at,updated_at,aliases,record,revision)`
@@ -61,6 +76,9 @@ func (s *Store) Save(ctx context.Context, records []telemetry.RequestRecord) err
 		if err != nil {
 			return fmt.Errorf("%w: %w", requestlog.ErrInvalidRecord, err)
 		}
+		// Keep related-request links in JSON for relationship expansion, while
+		// excluding them from the external alias array used to match independent
+		// identifiers.
 		aliases := make([]string, 0, len(record.Aliases))
 		for _, alias := range record.Aliases {
 			if alias.Kind != "related" {
@@ -115,6 +133,8 @@ func (s *Store) saveRevisions(ctx context.Context, rows []requestRecordRow) erro
 			return classifySaveError(err)
 		}
 	}
+	// Commit after every upsert succeeded so a failed record cannot leave earlier
+	// members of this snapshot batch persisted by this transaction.
 	return tx.Commit()
 }
 
@@ -128,7 +148,8 @@ func classifySaveError(err error) error {
 
 // Find 对每类来源分别检查归属，外部别名可以对应多条请求。
 func (s *Store) Find(ctx context.Context, id string, userID int64, admin bool) ([]requestlog.Detail, error) {
-	// Reuse candidate IDs and the exact-match flag across sources to keep exact queries within the resolved request set.
+	// Resolve candidates and the exact-local match flag once, then pass both through
+	// source queries so external collisions cannot widen an exact summary lookup.
 	var ids []string
 	var exact bool
 	if err := s.db.QueryRowContext(ctx, `SELECT ARRAY(SELECT id FROM request_lookup_ids($1)),
@@ -148,22 +169,31 @@ func (s *Store) Find(ctx context.Context, id string, userID int64, admin bool) (
 	for rows.Next() {
 		var body []byte
 		if err = rows.Scan(&body); err != nil {
+			// Close the summary cursor before returning its scan or decode error;
+			// suppress close errors so the original source failure remains selected.
 			_ = rows.Close()
 			return nil, err
 		}
 		var detail requestlog.Detail
 		if err = json.Unmarshal(body, &detail.RequestRecord); err != nil {
+			// Close the summary cursor before returning its scan or decode error;
+			// suppress close errors so the original source failure remains selected.
 			_ = rows.Close()
 			return nil, err
 		}
 		result = append(result, detail)
 	}
+	// Close summary rows before starting the historical queries, releasing their
+	// connection while keeping the recorded iteration error as the selected
+	// outcome.
 	err = rows.Err()
 	_ = rows.Close()
 	if err != nil {
 		return nil, err
 	}
-	// Build historical usage and error details with their actual IDs; missing snapshots remain marked Legacy.
+	// Index stored summaries before attaching retained sources by their actual
+	// request IDs; missing indexed summaries are appended as inferred Legacy
+	// values.
 	index := make(map[string]int, len(result))
 	for i := range result {
 		index[result[i].RequestID] = i
@@ -185,23 +215,49 @@ func (s *Store) Find(ctx context.Context, id string, userID int64, admin bool) (
 	return result, nil
 }
 
+// findUsage appends up to one hundred one accessible usage references using the
+// resolved candidate IDs. Direct ownership or active team ownership grants
+// ordinary access, while admin bypasses that filter and exact lookup suppresses
+// the raw upstream-ID compatibility match.
+//
+// An indexed summary keeps its request outcome when usage is attached. A
+// missing indexed summary gets a Legacy value with the usage row's actual
+// request ID and usage_recorded state, which does not establish HTTP success.
+// Requested model wins when nonnull. ensureDetail leaves its input index
+// unchanged, so repeated historical rows without a stored summary can create
+// separate details.
 func (s *Store) findUsage(ctx context.Context, ids []string, searchID string, userID int64, admin, exact bool, result *[]requestlog.Detail, index map[string]int) error {
 	rows, err := s.db.QueryContext(ctx, `SELECT id,COALESCE(request_id,''),created_at,user_id,COALESCE(team_id,0),api_key_id,
- COALESCE(requested_model,model),input_tokens,output_tokens,actual_cost,COALESCE(duration_ms,0)
+ COALESCE(requested_model,model),input_tokens,output_tokens,actual_cost,duration_ms,timings
  FROM usage_logs WHERE (request_id = ANY($1::text[]) OR (NOT $5 AND upstream_request_id=$4))
  AND ($3 OR user_id=$2 OR team_id IN (SELECT team_id FROM team_memberships WHERE user_id=$2 AND role='owner' AND left_at IS NULL))
  ORDER BY created_at DESC LIMIT 101`, pq.Array(ids), userID, admin, searchID, exact)
 	if err != nil {
 		return err
 	}
+	// Close this source's cursor on success or iteration failure; a deferred close
+	// error does not replace the selected query or scan outcome.
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var record telemetry.RequestRecord
 		var usage requestlog.Usage
+		var timingsJSON []byte
+		var usageDuration sql.NullInt64
 		if err = rows.Scan(&usage.ID, &record.RequestID, &record.StartedAt, &record.UserID, &record.TeamID, &record.APIKeyID,
-			&usage.Model, &usage.InputTokens, &usage.OutputTokens, &usage.ActualCost, &record.DurationMs); err != nil {
+			&usage.Model, &usage.InputTokens, &usage.OutputTokens, &usage.ActualCost, &usageDuration, &timingsJSON); err != nil {
 			return err
 		}
+		if len(timingsJSON) > 0 {
+			if err := json.Unmarshal(timingsJSON, &usage.Timings); err != nil {
+				return fmt.Errorf("decode request usage timings: %w", err)
+			}
+		}
+		if usageDuration.Valid {
+			elapsed := usageDuration.Int64
+			usage.DurationMs = &elapsed
+		}
+		usage.TTFTMs = usage.Timings.TTFTMs()
+		usage.TPS = usage.Timings.TPS(int(usage.OutputTokens))
 		record.Model = usage.Model
 		record.State = "usage_recorded"
 		i := ensureDetail(result, index, record)
@@ -210,6 +266,16 @@ func (s *Store) findUsage(ctx context.Context, ids []string, searchID string, us
 	return rows.Err()
 }
 
+// findErrors appends newest direct-user or administrator-visible error
+// references using the resolved IDs. exact disables compatibility expansion
+// through client_request_id, preserving the local query's identified scope.
+//
+// Rows with a stored indexed summary add references without replacing that
+// summary's state. Missing summaries create Legacy failed details using the
+// saved request ID or client-ID fallback and the error status. The shared index
+// is not extended by ensureDetail, so multiple retained rows for an absent
+// summary can append multiple inferred details. Scan and row iteration errors
+// propagate.
 func (s *Store) findErrors(ctx context.Context, ids []string, userID int64, admin, exact bool, result *[]requestlog.Detail, index map[string]int) error {
 	rows, err := s.db.QueryContext(ctx, `SELECT id,COALESCE(NULLIF(request_id,''),client_request_id,''),created_at,
  COALESCE(user_id,0),COALESCE(api_key_id,0),COALESCE(model,''),COALESCE(status_code,0),COALESCE(error_phase,'')
@@ -218,6 +284,8 @@ func (s *Store) findErrors(ctx context.Context, ids []string, userID int64, admi
 	if err != nil {
 		return err
 	}
+	// Close this source's cursor on success or iteration failure; a deferred close
+	// error does not replace the selected query or scan outcome.
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var record telemetry.RequestRecord
@@ -233,12 +301,24 @@ func (s *Store) findErrors(ctx context.Context, ids []string, userID int64, admi
 	return rows.Err()
 }
 
+// findAudit attaches newest audit references for resolved request IDs and
+// requires its caller to establish administrator authority. Find calls it only
+// when admin is true; the query itself supplies no per-user ownership filter.
+//
+// Indexed summaries retain their state and receive the audit ID. Missing
+// summaries create Legacy details whose state is inferred from the audit HTTP
+// status, with statuses at least four hundred marked failed. ensureDetail does
+// not index appended historical values, so repeated absent-summary rows can
+// produce separate inferred details. Each query contributes at most one hundred
+// one rows.
 func (s *Store) findAudit(ctx context.Context, ids []string, result *[]requestlog.Detail, index map[string]int) error {
 	rows, err := s.db.QueryContext(ctx, `SELECT id,request_id,created_at,method,path,status_code FROM audit_logs
  WHERE request_id = ANY($1::text[]) ORDER BY created_at DESC LIMIT 101`, pq.Array(ids))
 	if err != nil {
 		return err
 	}
+	// Close this source's cursor on success or iteration failure; a deferred close
+	// error does not replace the selected query or scan outcome.
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var record telemetry.RequestRecord
@@ -247,6 +327,8 @@ func (s *Store) findAudit(ctx context.Context, ids []string, result *[]requestlo
 			return err
 		}
 		record.State = "completed"
+		// Use an unsuccessful audit HTTP status to mark an inferred summary failed;
+		// existing indexed request summaries keep their own recorded state.
 		if record.Status >= 400 {
 			record.State = "failed"
 		}
@@ -256,18 +338,35 @@ func (s *Store) findAudit(ctx context.Context, ids []string, result *[]requestlo
 	return rows.Err()
 }
 
+// ensureDetail returns a position already present in index or appends a new
+// Legacy detail from record. result must be nonnil, and the supplied index
+// identifies persisted summaries; the helper leaves that map unchanged.
+//
+// Using actual source request IDs keeps unrelated historical requests from
+// sharing the searched external alias as their identity. Because appended
+// entries are not inserted into index, a later historical row with the same
+// absent-summary ID appends another detail. Callers can therefore attach to
+// stored summaries but should not infer complete grouping of synthesized
+// entries from this helper.
 func ensureDetail(result *[]requestlog.Detail, index map[string]int, record telemetry.RequestRecord) int {
 	if i, ok := index[record.RequestID]; ok {
 		return i
 	}
 	i := len(*result)
+	// Append under the source record's actual identity, leaving index unchanged; a
+	// later absent-summary row with this ID will create another detail.
 	*result = append(*result, requestlog.Detail{RequestRecord: record, Legacy: true})
 	return i
 }
 
-// Cleanup deletes expired summaries in batches; billing and usage have separate retention jobs.
+// Cleanup deletes summaries with started_at strictly before cutoff in
+// ten-thousand-row statements until fewer rows are removed. Statements commit
+// independently, so a later error leaves earlier deletions applied; other
+// diagnostic tables retain their own lifetimes.
 func (s *Store) Cleanup(ctx context.Context, cutoff time.Time) error {
 	for {
+		// Commit each deletion batch independently so context or storage failure
+		// stops subsequent work while earlier summary removals remain applied.
 		result, err := s.db.ExecContext(ctx, `DELETE FROM request_records WHERE request_id IN
         (SELECT request_id FROM request_records WHERE started_at<$1 ORDER BY started_at LIMIT 10000)`, cutoff)
 		if err != nil {
@@ -277,13 +376,26 @@ func (s *Store) Cleanup(ctx context.Context, cutoff time.Time) error {
 		if err != nil {
 			return err
 		}
+		// Stop when this statement removed fewer than its batch limit.
 		if count < 10000 {
 			return nil
 		}
 	}
 }
 
-// findTasks refreshes states from task tables, including failure and cancellation outcomes.
+// findTasks updates details in place from currently visible creative and
+// image-batch tasks referenced by task aliases. Ordinary creative access
+// requires direct user ownership; image batches also permit active team owners,
+// and admin bypasses each task filter.
+//
+// Every returned task row updates all detail positions registered for its ID.
+// Task states map to completed, failed, canceled, or running; a nonnull finish
+// time replaces FinishedAt and derives milliseconds from that detail's
+// StartedAt. Missing tasks or null finish times retain existing time fields.
+// Creative tasks are read before image batches, so batch observations can
+// replace creative observations for a detail linked to both. Within either
+// source, multiple task aliases overwrite in returned row order, which the
+// queries do not order. Rows close before the next task-source query.
 func (s *Store) findTasks(ctx context.Context, details []requestlog.Detail, userID int64, admin bool) error {
 	creativeIDs, batchIDs := []string{}, []string{}
 	positions := make(map[string][]int)
@@ -302,8 +414,11 @@ func (s *Store) findTasks(ctx context.Context, details []requestlog.Detail, user
 		}
 	}
 	queries := []struct {
-		ids []string
-		sql string
+		// ids and sql pair one task source's candidate list with its
+		// ownership-filtered query. Empty IDs skip that query, and returned rows use
+		// positions for in-place detail updates.
+		ids []string // candidate task identifiers
+		sql string   // ownership-filtered task source query
 	}{
 		{creativeIDs, `SELECT run_id,status,COALESCE(completed_at,cancelled_at) FROM creative_runs WHERE run_id=ANY($1) AND ($3 OR user_id=$2)`},
 		{batchIDs, `SELECT batch_id,status,finished_at FROM batch_image_jobs WHERE batch_id=ANY($1) AND ($3 OR user_id=$2 OR team_id IN (SELECT team_id FROM team_memberships WHERE user_id=$2 AND role='owner' AND left_at IS NULL))`},
@@ -320,10 +435,18 @@ func (s *Store) findTasks(ctx context.Context, details []requestlog.Detail, user
 			var id, state string
 			var finished sql.NullTime
 			if err = rows.Scan(&id, &state, &finished); err != nil {
+				// Release task rows before returning the scan failure, suppressing close
+				// errors so the failing source outcome is still returned to Find.
 				_ = rows.Close()
 				return err
 			}
+			// Apply each authorized task observation to all alias-linked positions;
+			// multiple task rows can successively replace one detail's state and finish
+			// metadata.
 			for _, i := range positions[id] {
+				// Translate each task domain's terminal labels into the common request
+				// outcome strings, leaving unrecognized or active statuses represented as
+				// running.
 				switch state {
 				case "succeeded", "completed", "acked", "output_deleted":
 					details[i].State = "completed"
@@ -334,6 +457,9 @@ func (s *Store) findTasks(ctx context.Context, details []requestlog.Detail, user
 				default:
 					details[i].State = "running"
 				}
+				// Derive elapsed milliseconds from this detail's request start only when
+				// task storage supplies a finish timestamp; missing finish metadata leaves
+				// existing values intact.
 				if finished.Valid {
 					at := finished.Time
 					details[i].FinishedAt = &at
@@ -341,6 +467,8 @@ func (s *Store) findTasks(ctx context.Context, details []requestlog.Detail, user
 				}
 			}
 		}
+		// Release this task cursor before another task-table query begins; retain its
+		// iteration error while suppressing a separate close result.
 		err = rows.Err()
 		_ = rows.Close()
 		if err != nil {

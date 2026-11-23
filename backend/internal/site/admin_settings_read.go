@@ -6,7 +6,14 @@ import (
 	settingvalues "github.com/TokenFlux/TokenRouter/internal/settings"
 )
 
-// AdminReadSettings contains site display and login agreement settings.
+// admin_settings_read.go interprets stored site settings for the administrator
+// content editor.
+// The settings editor needs source content and localization state together.
+// Stored strings are interpreted with editor defaults for branding, consent,
+// and pagination, while raw navigation JSON remains available for later
+// preparation against the same stored content.
+
+// AdminReadSettings contains source display values and localization state for administrator editing.
 type AdminReadSettings struct {
 	APIBaseURL                  string
 	ContactInfo                 string
@@ -36,7 +43,10 @@ type AdminReadSettings struct {
 	TablePageSizeOptions        []int
 }
 
-// ReadAdminSettings parses site display and login agreement settings from stored values.
+// ReadAdminSettings returns administrator display settings parsed from one stored-value map.
+// Missing branding, agreement metadata, default locale, and invalid pagination
+// values select their reader defaults. Raw navigation and frontend URL strings
+// remain source values, while the subscription purchase URL is trimmed.
 func ReadAdminSettings(settings map[string]string) *AdminReadSettings {
 	loginAgreementDocuments := ParseLoginAgreementDocuments(settings[SettingKeyLoginAgreementDocuments])
 	loginAgreementUpdatedAt := strings.TrimSpace(settings[SettingKeyLoginAgreementUpdatedAt])

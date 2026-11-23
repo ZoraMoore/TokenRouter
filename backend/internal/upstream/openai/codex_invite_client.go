@@ -13,6 +13,22 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 )
 
+// codex_invite_client.go sends authenticated Codex invitation requests and
+// classifies unavailable referral responses.
+// Codex invitation operations use ChatGPT backend JSON endpoints with bearer
+// credentials and desktop identity headers. Responses are read within the
+// error-body limit and closed before ownership returns to the provider use
+// case, including decoding and upstream-status failures.
+//
+// Referral-unavailable 403 responses carry a distinct application error because
+// the invitation entry and existing reset credits have different availability.
+// The classifier extracts structured detail when possible and retains
+// status/detail metadata for callers; other status failures retain the generic
+// upstream error category. The fixed backend target is assembled before the
+// authenticated request is sent.
+
+// Invitation constants select the desktop request identity and ChatGPT backend
+// endpoint, and define the application error used for unavailable referral entry.
 const (
 	CodexInviteDefaultUserAgent        = "Codex Desktop/0.0.0 (Linux; x86_64)"
 	codexBackendAPIBaseURL             = "https://chatgpt.com/backend-api"
@@ -20,14 +36,18 @@ const (
 	codexInviteResetUnavailableMessage = "当前 Codex 推荐邀请入口暂不可用，但已有重置次数仍可使用"
 )
 
-// CodexInviteClient holds transport options and reads and closes invitation responses.
+// CodexInviteClient holds credentials and callbacks for ChatGPT invitation
+// exchanges.
 type CodexInviteClient struct {
-	Token           string
-	UserAgent       string
-	ProviderHeaders func(http.Header)
-	Do              func(*http.Request) (*http.Response, error)
+	Token           string                                      // backend bearer access token
+	UserAgent       string                                      // desktop request User-Agent value
+	ProviderHeaders func(http.Header)                           // required provider metadata writer
+	Do              func(*http.Request) (*http.Response, error) // configured HTTP exchange callback
 }
 
+// GetJSON sends an authenticated backend GET with the supplied query values and
+// returns decoded JSON. The context controls the exchange; an empty successful
+// body returns an empty map and transport or status failures propagate.
 func (s *CodexInviteClient) GetJSON(ctx context.Context, path string, query map[string]string) (map[string]any, error) {
 	target, err := BuildCodexBackendURL(path, query)
 	if err != nil {
@@ -41,6 +61,9 @@ func (s *CodexInviteClient) GetJSON(ctx context.Context, path string, query map[
 	return s.doJSON(req)
 }
 
+// PostJSON sends an authenticated backend POST with body encoded as JSON. The
+// context controls the exchange; unsupported body values fail before sending,
+// and response reading and closing are delegated to doJSON.
 func (s *CodexInviteClient) PostJSON(ctx context.Context, path string, body map[string]any) (map[string]any, error) {
 	target, err := BuildCodexBackendURL(path, nil)
 	if err != nil {
@@ -59,6 +82,9 @@ func (s *CodexInviteClient) PostJSON(ctx context.Context, path string, body map[
 	return s.doJSON(req)
 }
 
+// applyHeaders writes the ChatGPT host, bearer token, desktop identity, and
+// request profile into req. ProviderHeaders is required and runs last, allowing
+// its provider-specific metadata to supplement the prepared request.
 func (s *CodexInviteClient) applyHeaders(req *http.Request) {
 	*req = *req.WithContext(upstream.WithHTTPUpstreamProfile(req.Context(), upstream.HTTPUpstreamProfileOpenAI))
 	req.Host = "chatgpt.com"
@@ -77,6 +103,10 @@ func (s *CodexInviteClient) applyHeaders(req *http.Request) {
 	s.ProviderHeaders(req.Header)
 }
 
+// doJSON executes and closes one invitation response, reading at most
+// ImageErrorBodyReadLimit bytes. A missing transport returns an application
+// error, empty success returns an empty map, and non-success statuses are
+// classified before JSON decoding.
 func (s *CodexInviteClient) doJSON(req *http.Request) (map[string]any, error) {
 	if s.Do == nil {
 		return nil, apperror.InternalServer("HTTP_UPSTREAM_NOT_CONFIGURED", "http upstream is not configured")
@@ -93,6 +123,8 @@ func (s *CodexInviteClient) doJSON(req *http.Request) (map[string]any, error) {
 	if err != nil {
 		return nil, uncertain()
 	}
+	// Close the acquired body on status, read, and decode exits so the transport
+	// releases its connection; a close failure leaves the primary result intact.
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		switch resp.StatusCode {

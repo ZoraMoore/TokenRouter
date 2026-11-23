@@ -5,10 +5,18 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/site/content"
 )
 
-// LocalizedTexts is the admin editing format for site text.
+// public.go defines the public settings response with localized navigation and
+// server timezone fields.
+// Browser settings carry typed navigation arrays and localized display values
+// using the public API's JSON field names. Timezone labels and the current
+// offset accompany those values so the browser can identify server-local times
+// when displaying time-sensitive settings.
+
+// LocalizedTexts is the per-field revisioned editing format for administrator site copy.
 type LocalizedTexts = locale.TextUpdates
 
 type (
+	// LoginAgreementDocument identifies selected legal copy in public settings and document reads.
 	LoginAgreementDocument = content.LoginAgreementDocument
 	PublicSettings         struct {
 		Locale                              string                       `json:"locale"`
@@ -98,7 +106,8 @@ type (
 		BalanceLowNotifyThreshold   float64 `json:"balance_low_notify_threshold"`
 		BalanceLowNotifyRechargeURL string  `json:"balance_low_notify_recharge_url"`
 
-		// Allow users to view their own failed requests on the usage page.
-		AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
+		// AllowUserViewErrorRequests carries the service's failed-request permission
+		// switch so the browser can show the account's usage-page error view.
+		AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"` // failed-request view permission
 	}
 )

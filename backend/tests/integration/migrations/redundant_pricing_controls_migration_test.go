@@ -25,6 +25,9 @@ INSERT INTO pricing_config_model_pricing(id,pricing_config_id,platform,models,in
 	require.NoError(t, err)
 	data, err := migrations.FS.ReadFile("276_remove_redundant_pricing_controls.sql")
 	require.NoError(t, err)
+	// The second pass sees the retired column and feature key already
+	// removed. Read the neighboring protocol, mapping, feature, and price
+	// afterwards to detect overbroad cleanup.
 	for range 2 {
 		_, err = tx.ExecContext(ctx, string(data))
 		require.NoError(t, err)

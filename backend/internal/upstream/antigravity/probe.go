@@ -12,14 +12,30 @@ import (
 	protocolanthropic "github.com/TokenFlux/TokenRouter/internal/protocol/anthropic"
 )
 
-// TestConnectionResult contains probe text and the model used.
+// probe.go builds Claude and Gemini probes and executes them through
+// Antigravity retries.
+// Antigravity probes send minimal Claude or Gemini data through the same
+// project envelope and provider-local retry adapter as forwarding. A nonblank
+// first supplied prompt selects probe text, and response extraction joins
+// first-candidate text from individual JSON/SSE lines.
+//
+// Optional lifecycle registration remains held through response closing, while
+// the caller read limit retains a bounded prefix. Truncation can succeed
+// without an oversize error, and extraction skips undecodable lines. Provider
+// switching becomes a fixed test message; the probe owner decides health
+// updates and model qualification from this technical result.
+
+// TestConnectionResult holds extracted probe text and the caller-selected
+// mapped model identity.
 type TestConnectionResult struct {
 	Text            string // 响应文本
 	MappedModel     string // 实际使用的模型
 	ReasoningEffort string // 测智请求实际携带的推理档位
 }
 
-// BuildGeminiTestRequest 为 Gemini 连接测试生成一个 token。
+// BuildGeminiTestRequest wraps a one-output-token Gemini probe with its
+// identity instruction. A blank or absent first prompt uses a dot, later
+// prompts are ignored, and wrapping requires a trimmed project.
 func BuildGeminiTestRequest(projectID, model string, prompts ...string) ([]byte, error) {
 	return buildGeminiTestRequest(projectID, model, testPrompt(prompts), 1)
 }
@@ -34,7 +50,8 @@ func buildGeminiTestRequest(projectID, model, prompt string, maxTokens int) ([]b
 				},
 			},
 		},
-		// Include the identity instruction required by the Antigravity request format.
+		// Include the default platform identity before the minimal probe contents so
+		// probe conversion uses the instruction selected by ordinary forwarding.
 		"systemInstruction": map[string]any{
 			"parts": []map[string]any{
 				{"text": GetDefaultIdentityPatch()},
@@ -44,11 +61,15 @@ func buildGeminiTestRequest(projectID, model, prompt string, maxTokens int) ([]b
 			"maxOutputTokens": maxTokens,
 		},
 	}
+	// Fixed maps and string/numeric values form this probe; encoding cannot
+	// encounter unsupported values or a reference cycle before project wrapping.
 	payloadBytes, _ := json.Marshal(payload)
 	return WrapV1InternalRequest(projectID, model, payloadBytes)
 }
 
-// BuildClaudeTestRequest 将一个 token 的 Claude 连接测试请求转换为 Gemini 格式。
+// BuildClaudeTestRequest converts a one-token Claude probe using default
+// transform options and mappedModel. It trims the first prompt or uses a dot;
+// later prompt values do not participate.
 func BuildClaudeTestRequest(projectID, mappedModel string, prompts ...string) ([]byte, error) {
 	return buildClaudeTestRequest(projectID, mappedModel, testPrompt(prompts), 1)
 }
@@ -104,12 +125,16 @@ func ExtractTextFromSSEResponse(respBody []byte) string {
 			continue
 		}
 
+		// Decode each line independently; a truncated or malformed line is skipped
+		// while text already collected from earlier complete lines remains available.
 		var data map[string]any
 		if err := json.Unmarshal(line, &data); err != nil {
 			continue
 		}
 
-		// Accept both v1internal envelopes and direct Gemini payloads.
+		// Use an object response wrapper when present and otherwise inspect the
+		// direct object, letting local fixtures and platform streams share
+		// first-candidate extraction.
 		response, ok := data["response"].(map[string]any)
 		if !ok {
 			response = data
@@ -147,7 +172,17 @@ func ExtractTextFromSSEResponse(respBody []byte) string {
 	return strings.Join(texts, "")
 }
 
-// Probe runs provider-local retries and extracts a bounded response for connection testing.
+// Probe runs provider-local retries using ctx and extracts text from a
+// caller-bounded response prefix. Optional enter returns a nonnil release
+// callback held through response closing; callers supply limit and applicable
+// retry callbacks.
+//
+// Callers return a positive read limit to bound retained bytes; the reader
+// accepts truncation without detecting oversize.
+// Read and HTTP failures return errors, while provider switching becomes a
+// fixed connection-test message. Successful text can be empty when lines are
+// malformed or nontext. The caller model remains the requested probe identity
+// beside those observations.
 func Probe(ctx context.Context, input RetryInput, options RetryOptions, model string, limit func() int64, enter func() (func(), error)) (*TestConnectionResult, error) {
 	if enter != nil {
 		done, err := enter()
@@ -168,6 +203,9 @@ func Probe(ctx context.Context, input RetryInput, options RetryOptions, model st
 		return nil, errors.New("upstream returned empty response")
 	}
 	defer func() { _ = result.Resp.Body.Close() }()
+	// Read only the caller-selected prefix while lifecycle registration and
+	// response ownership remain active; a truncated successful response can still
+	// yield partial probe text.
 	body, err := io.ReadAll(io.LimitReader(result.Resp.Body, limit()))
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)

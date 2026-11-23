@@ -10,6 +10,25 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 )
 
+// codex_invite_service.go queries Codex invitation and reset-credit status and
+// performs invitation and credit-consumption requests.
+// Codex invitation status queries keep invitation eligibility separate from
+// existing rate-limit reset credits. Eligibility or rule-query failure
+// marks invitation queries unavailable while credit usage remains queryable;
+// failure of the core usage request still fails status retrieval.
+//
+// Credit details enrich usage counts only when credits appear available or
+// known entries exist. A failed detail request retains the usage observation,
+// and a supplied detail count overrides the earlier count even when zero.
+// Email normalization preserves the first spelling while deduplicating
+// case-insensitively and enforcing a five-address limit. Consumption obtains
+// its request ID from the injected callback and returns it with the requested
+// credit choice; no post-consumption cache or health recovery is implemented
+// by this service.
+
+// Codex invitation constants select referral identity, per-operation email
+// count, and nonfatal administrator availability diagnostics used when
+// eligibility requests cannot be completed.
 const (
 	codexInviteEligibilityUnknown      = "CODEX_INVITE_ELIGIBILITY_UNKNOWN"
 	codexReferralConsumer              = "codex_referral_consumer"
@@ -21,26 +40,58 @@ const (
 
 // CodexInviteClient 为本次邀请操作提供平台请求接口。
 type CodexInviteClient interface {
+	// GetJSON reads the selected protocol path and query into a raw object.
+	// The service borrows its returned maps and chooses whether request failure
+	// aborts the operation or degrades invitation availability.
 	GetJSON(context.Context, string, map[string]string) (map[string]any, error)
+	// PostJSON submits the selected account action and returns its raw object.
+	// The service normalizes selected fields while retaining those borrowed maps
+	// for invitation and credit-consumption diagnostics.
 	PostJSON(context.Context, string, map[string]any) (map[string]any, error)
 }
 
-// CodexInviteResetOptions supplies provider reads, platform clients, and random IDs.
+// CodexInviteResetOptions retains record lookup, platform client creation,
+// request identity, and warnings.
 type CodexInviteResetOptions struct {
-	Read   func(context.Context, int64) (*Record, error)
+	// Read is required during account preparation and supplies a stable record.
+	// An absent row fails before client construction, while lookup errors
+	// propagate.
+	Read func(context.Context, int64) (*Record, error)
+	// Client is required after supported account lookup and returns a usable
+	// protocol client. Its selected record remains stable during the account
+	// operation.
 	Client func(context.Context, *Record) (CodexInviteClient, error)
-	NewID  func() string
-	Warn   func(string, ...any)
+	// NewID supplies the redeem identifier after account preparation succeeds.
+	// Consume uses that value in the request and result; the callback provides
+	// uniqueness when needed.
+	NewID func() string
+	// Warn is required for reached eligibility or credit-detail failures.
+	// Those warnings accompany retained usable status instead of aborting
+	// GetStatus.
+	Warn func(string, ...any)
 }
 type (
-	CodexInviteResetService         struct{ Options CodexInviteResetOptions }
+	// CodexInviteResetService binds account invitation and reset-credit requests
+	// to captured options.
+	CodexInviteResetService struct {
+		// Options retains callback values for each account operation. Configure
+		// dependencies before calls and keep shared client/read closures stable
+		// throughout protocol requests.
+		Options CodexInviteResetOptions
+	}
+	// codexInviteResetProviderContext associates a stable account record with its
+	// prepared request client.
 	codexInviteResetProviderContext struct {
-		provider *Record
-		client   CodexInviteClient
+		// provider and client describe one prepared account operation. The
+		// borrowed record remains stable while its client handles eligibility,
+		// invitation, or credit requests selected by this service.
+		provider *Record           // borrowed prepared account record
+		client   CodexInviteClient // prepared account protocol client
 	}
 )
 
-// codexInviteResetInviteState contains invitation eligibility independently of reset-credit queries.
+// codexInviteResetInviteState retains eligibility results independently of
+// existing reset credits.
 type codexInviteResetInviteState struct {
 	eligibility        map[string]any
 	capacity           *int
@@ -49,12 +100,17 @@ type codexInviteResetInviteState struct {
 	unavailableMessage string
 }
 
-// codexInviteResetCreditState combines usage totals with best-effort credit details.
+// codexInviteResetCreditState associates usage counts with optional
+// reset-credit detail observations.
 type codexInviteResetCreditState struct {
 	availableCount int
 	credits        []CodexInviteResetCredit
 }
 
+// prepareProvider loads a nonnil OpenAI OAuth-like record and creates its
+// client. Missing service/reader fails configuration, absent row fails lookup,
+// and unsupported authentication fails before protocol construction; reached
+// Client is required and returns a usable client.
 func (s *CodexInviteResetService) prepareProvider(ctx context.Context, id int64) (*codexInviteResetProviderContext, error) {
 	if id <= 0 {
 		return nil, apperror.BadRequest("CODEX_INVITE_INVALID_PROVIDER", "提供商编号无效")
@@ -82,15 +138,28 @@ func (s *CodexInviteResetService) prepareProvider(ctx context.Context, id int64)
 	return &codexInviteResetProviderContext{provider: value, client: client}, nil
 }
 
+// getJSON delegates prepared account lookup to its platform JSON client.
 func (s *CodexInviteResetService) getJSON(ctx context.Context, value *codexInviteResetProviderContext, path string, query map[string]string) (map[string]any, error) {
 	return value.client.GetJSON(ctx, path, query)
 }
 
+// postJSON delegates the supplied account action to its prepared JSON client.
 func (s *CodexInviteResetService) postJSON(ctx context.Context, value *codexInviteResetProviderContext, path string, body map[string]any) (map[string]any, error) {
 	return value.client.PostJSON(ctx, path, body)
 }
 
-// GetStatus fetches invitation eligibility and available reset credits.
+// GetStatus returns invitation availability alongside reset-credit status for
+// a loaded account. Required options bind record/client access, and reached
+// warning paths need Warn.
+//
+// Eligibility and rules are queried independently of the subsequent core usage
+// read. Either invitation failure produces nonfatal availability diagnostics,
+// while usage failure aborts the result. Credit-detail failure keeps the
+// usage-derived count and entries. Successful details replace the credit list
+// and raw object; a present detail count overrides the initial count, otherwise
+// that initial count remains. Raw objects remain borrowed from protocol results,
+// so callers synchronize any subsequent mutable edits.
+// Missing consent metadata defaults to requiring confirmation.
 func (s *CodexInviteResetService) GetStatus(ctx context.Context, providerID int64) (*CodexInviteResetStatus, error) {
 	providerCtx, err := s.prepareProvider(ctx, providerID)
 	if err != nil {
@@ -199,7 +268,16 @@ func (s *CodexInviteResetService) getInviteState(ctx context.Context, providerCt
 	return state
 }
 
-// getCreditState retains the usage count if credit-detail retrieval fails.
+// getCreditState returns usage totals enriched by optional reset-credit
+// details. Core usage failure propagates, and the prepared client plus reached
+// Warn remain required.
+//
+// A zero usage count first falls back to eligible listed entries. When count
+// is nonpositive and no entries exist, no detail query runs; otherwise its
+// failure retains the initial state. Successful details replace the list/raw
+// object, with an explicit available_count overriding prior count even at
+// zero. Without that count, the prior usage-derived total remains. Returned
+// raw maps and entry objects are borrowed.
 func (s *CodexInviteResetService) getCreditState(ctx context.Context, providerCtx *codexInviteResetProviderContext) (codexInviteResetCreditState, error) {
 	usage, err := s.getJSON(ctx, providerCtx, "/wham/usage", map[string]string{
 		"supports_rewardless_invites": codexInviteResetSupportsRewardless,
@@ -221,6 +299,8 @@ func (s *CodexInviteResetService) getCreditState(ctx context.Context, providerCt
 	}
 
 	details, detailsErr := s.getJSON(ctx, providerCtx, "/wham/rate-limit-reset-credits", nil)
+	// Detail failure keeps the successful core usage observation, so existing
+	// credit count and entries can still be shown despite unavailable enrichment.
 	if detailsErr != nil {
 		s.Options.Warn("codex_invite_reset_credit_details_unavailable", "provider_id", providerCtx.provider.ID)
 		return state, nil
@@ -331,7 +411,9 @@ func (s *CodexInviteResetService) Consume(ctx context.Context, providerID int64,
 	payload := map[string]any{
 		"redeem_request_id": redeemRequestID,
 	}
-	// Send a selected credit ID when supplied; otherwise upstream chooses an available credit.
+	// Include a supplied credit ID in the request. Automatic selection leaves
+	// that field absent and returns the empty input as CreditID; response credit
+	// identity remains in Raw.
 	if creditID != "" {
 		payload["credit_id"] = creditID
 	}
@@ -349,6 +431,16 @@ func (s *CodexInviteResetService) Consume(ctx context.Context, providerID int64,
 	}, nil
 }
 
+// normalizeCodexInviteEmails splits administrator address text and returns
+// unique validated addresses. Whitespace-only pieces are omitted; basic
+// malformed shape, more than five unique addresses, or no retained addresses
+// fails.
+//
+// Case-insensitive keys remove duplicates while preserving the first supplied
+// spelling and order. The limit is checked after a new address is added, so
+// repeated case variants do not consume more slots. The output slice is new,
+// and validation provides only the configured address-shape check rather than
+// proving a mailbox exists.
 func normalizeCodexInviteEmails(emails []string) ([]string, error) {
 	if len(emails) > codexInviteResetMaxEmails {
 		return nil, apperror.BadRequest("CODEX_INVITE_RESET_EMAIL_LIMIT", "最多一次邀请 5 个邮箱")
@@ -361,6 +453,9 @@ func normalizeCodexInviteEmails(emails []string) ([]string, error) {
 			if email == "" {
 				continue
 			}
+			// Lowercase keys identify duplicate addresses while the first spelling
+			// stays in the invitation payload. Later case variants reuse that
+			// address's slot in the five-email limit.
 			key := strings.ToLower(email)
 			if _, exists := seen[key]; exists {
 				continue
@@ -372,6 +467,8 @@ func normalizeCodexInviteEmails(emails []string) ([]string, error) {
 			}
 			seen[key] = struct{}{}
 			result = append(result, email)
+			// Count unique accepted addresses after case-insensitive deduplication,
+			// so repeating an existing spelling cannot consume the per-request limit.
 			if len(result) > codexInviteResetMaxEmails {
 				return nil, apperror.BadRequest("CODEX_INVITE_RESET_EMAIL_LIMIT", fmt.Sprintf("最多一次邀请 %d 个邮箱", codexInviteResetMaxEmails))
 			}
@@ -383,6 +480,8 @@ func normalizeCodexInviteEmails(emails []string) ([]string, error) {
 	return result, nil
 }
 
+// splitCodexInviteEmailInput splits comma, semicolon, newline, carriage
+// return, tab, and space separators.
 func splitCodexInviteEmailInput(input string) []string {
 	return strings.FieldsFunc(input, func(r rune) bool {
 		switch r {
@@ -394,6 +493,10 @@ func splitCodexInviteEmailInput(input string) []string {
 	})
 }
 
+// normalizeCodexInviteResetCredits accepts the first nonempty compatible
+// credit list and skips entries with no ID. Alternate reset/expiry spellings
+// are normalized into new structs; Raw retains each borrowed item object
+// without expiry validation.
 func normalizeCodexInviteResetCredits(raw map[string]any) []CodexInviteResetCredit {
 	items := firstNonEmptyCodexInviteResetMapSlice(raw, "credits", "rate_limit_reset_credits", "items", "data")
 	credits := make([]CodexInviteResetCredit, 0, len(items))
@@ -415,8 +518,13 @@ func normalizeCodexInviteResetCredits(raw map[string]any) []CodexInviteResetCred
 	return credits
 }
 
-// firstNonEmptyCodexInviteResetMapSlice accepts credit containers from multiple response versions.
+// firstNonEmptyCodexInviteResetMapSlice selects the first container with at
+// least one typed object. Empty or incompatible containers permit later-key
+// fallback, and the returned slice contains borrowed map elements.
 func firstNonEmptyCodexInviteResetMapSlice(raw map[string]any, keys ...string) []map[string]any {
+	// Credit normalization supplies alternate response keys in preference order;
+	// empty or incompatible lists let the next spelling supply the credit
+	// entries.
 	for _, key := range keys {
 		if items := codexInviteResetMapSliceFromMap(raw, key); len(items) > 0 {
 			return items
@@ -425,7 +533,8 @@ func firstNonEmptyCodexInviteResetMapSlice(raw map[string]any, keys ...string) [
 	return nil
 }
 
-// countAvailableCodexInviteResetCredits derives the available count when usage supplies only credit details.
+// countAvailableCodexInviteResetCredits counts case-insensitive available
+// status labels from normalized entries.
 func countAvailableCodexInviteResetCredits(credits []CodexInviteResetCredit) int {
 	availableCount := 0
 	for _, credit := range credits {
@@ -436,6 +545,10 @@ func countAvailableCodexInviteResetCredits(credits []CodexInviteResetCredit) int
 	return availableCount
 }
 
+// normalizeCodexInviteResetRules accepts strings or object text from a typed
+// rules array. Object fields use text/description/message/title order, blank
+// values are omitted, and unresolved or differently typed input yields no
+// rules.
 func normalizeCodexInviteResetRules(raw map[string]any) []string {
 	rulesRaw, ok := raw["rules"].([]any)
 	if !ok {
@@ -449,6 +562,9 @@ func normalizeCodexInviteResetRules(raw map[string]any) []string {
 				rules = append(rules, trimmed)
 			}
 		case map[string]any:
+			// Select one nonempty converted value per rule object in preference
+			// order, so multiple supported text fields in that object cannot
+			// produce duplicate rule lines.
 			for _, key := range []string{"text", "description", "message", "title"} {
 				if text := codexInviteResetStringFromMap(value, key); text != "" {
 					rules = append(rules, text)
@@ -460,11 +576,22 @@ func normalizeCodexInviteResetRules(raw map[string]any) []string {
 	return rules
 }
 
-// normalizeCodexInviteResetGrantType maps reward flags and actions to the admin reward enum.
+// normalizeCodexInviteResetGrantType selects an administrator reward enum from
+// presence and action. An explicit false HasRewards wins even when action
+// names a recognized reward.
+//
+// True or absent reward flag both defer to trimmed case-sensitive action text.
+// rate_limit_reset_credit maps to rate_limit_reset and workspace_credits keeps
+// that label; other actions return unknown. This permits the raw action to
+// remain separately visible while the normalized result distinguishes an
+// observed no-reward flag from unavailable or future reward metadata.
 func normalizeCodexInviteResetGrantType(hasRewards *bool, action string) string {
 	if hasRewards != nil && !*hasRewards {
 		return "none"
 	}
+	// Translate reward actions into administrator grant labels while GetStatus
+	// exposes the action separately. Unrecognized action text remains visible
+	// alongside the unknown label.
 	switch strings.TrimSpace(action) {
 	case "rate_limit_reset_credit":
 		return "rate_limit_reset"
@@ -475,12 +602,21 @@ func normalizeCodexInviteResetGrantType(hasRewards *bool, action string) string 
 	}
 }
 
+// codexInviteResetStringFromMap trims string, fmt.Stringer, or formatted
+// scalar/object text. Missing keys and nil interfaces return empty; the fallback
+// formatting supplies diagnostic/display text rather than validating upstream
+// field shape.
 func codexInviteResetStringFromMap(raw map[string]any, key string) string {
 	value, _ := raw[key].(string)
 	return strings.TrimSpace(value)
 }
 
+// codexInviteResetFirstStringFromMap selects the first nonempty converted
+// value in key order. Blank or missing candidates allow later keys to provide
+// display text; unresolved input returns empty.
 func codexInviteResetFirstStringFromMap(raw map[string]any, keys ...string) string {
+	// Credit normalization passes alternate reset and timestamp spellings here;
+	// a blank earlier field lets the later spelling supply the displayed value.
 	for _, key := range keys {
 		if value := codexInviteResetStringFromMap(raw, key); value != "" {
 			return value
@@ -489,7 +625,9 @@ func codexInviteResetFirstStringFromMap(raw map[string]any, keys ...string) stri
 	return ""
 }
 
-// codexInviteResetMapFromMap returns a nested object, or nil for a missing or differently typed field.
+// codexInviteResetMapFromMap returns the borrowed exact map[string]any field
+// or nil when absent or differently typed. Keep its nested values stable while
+// status normalization reads them, or copy supported values before editing.
 func codexInviteResetMapFromMap(raw map[string]any, key string) map[string]any {
 	if raw == nil {
 		return nil
@@ -498,6 +636,16 @@ func codexInviteResetMapFromMap(raw map[string]any, key string) map[string]any {
 	return value
 }
 
+// codexInviteResetIntFromMap converts int, int64, float64, or json.Number
+// fields to int; missing and unsupported types return zero. Finite floats
+// whose truncated values fit int discard their fractions; other floats are
+// converted without validity checks. Integer conversion can narrow to the
+// platform's int width. json.Number.Int64 syntax errors yield zero; range
+// errors retain a signed int64 limit before conversion to int. Callers needing
+// valid counts supply finite, representable numeric values.
+//
+// openai.CodexInviteClient decodes JSON numbers as float64; injected clients may
+// supply json.Number, whose conversion still follows these rules.
 func codexInviteResetIntFromMap(raw map[string]any, key string) int {
 	if n := codexInviteResetOptionalIntFromMap(raw, key); n != nil {
 		return *n
@@ -539,7 +687,9 @@ func codexInviteResetOptionalIntFromMap(raw map[string]any, key string) *int {
 	return &count
 }
 
-// codexInviteResetOptionalBoolFromMap distinguishes missing values from an explicit false.
+// codexInviteResetOptionalBoolFromMap preserves bool or string presence in a
+// new pointer. Trimmed case-insensitive true text sets true; every other
+// string sets false, while missing/nil or other types return nil.
 func codexInviteResetOptionalBoolFromMap(raw map[string]any, key string) *bool {
 	if raw == nil {
 		return nil
@@ -560,6 +710,9 @@ func codexInviteResetOptionalBoolFromMap(raw map[string]any, key string) *bool {
 	return &result
 }
 
+// codexInviteResetBoolFromMapDefault reads an exact boolean or the supplied
+// fallback. Missing, nil, and other types select fallback, which GetStatus
+// uses to require administrator consent when its observation is unavailable.
 func codexInviteResetBoolFromMapDefault(raw map[string]any, key string, fallback bool) bool {
 	if raw == nil {
 		return fallback

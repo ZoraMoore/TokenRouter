@@ -61,7 +61,10 @@ import (
 
 // Injectors from wire.go:
 
-// initializeApplication constructs and registers resources; Application.Run starts them.
+// initializeApplication specifies the complete application graph for Wire
+// generation. The wireinject build contains a placeholder result; generated
+// runtime initialization resolves the providers using cfg, ctx, build
+// metadata, and the supplied lifecycle objects.
 func initializeApplication(ctx context.Context, cfg *config.Config, info BuildInfo, manager *lifecycle.Manager, restarter *lifecycle.Restarter, tasks *lifecycle.Tasks) (*Application, error) {
 	options := provideHTTPOptions(cfg)
 	client, err := provideEnt(ctx, cfg, manager)
@@ -245,7 +248,7 @@ func initializeApplication(ctx context.Context, cfg *config.Config, info BuildIn
 	compatible := provideCompatibleSelection(generic, gemini, reads, shared, cfg, openAIWSStateStore, quotaSettingsCache, runtimeBlockState, modelTransientState, proxyStreamCircuit, appSchedulerSharedState, appSelectionFreeQuotaGates)
 	codexTurnStateHeaders := provideCodexTurnStateHeaders(compatible)
 	reasoningHistory := provideReasoningHistory(gatewayCache)
-	openAIResponseOutput := provideOpenAIResponseOutput(cfg, openAIResponseHealth, grokHealth, upstreamHealth, compiledHeaderFilter, codexTurnStateHeaders, proxyStreamCircuit, runtimeReaders, openAIWSStateStore, compatible, reasoningHistory, executionAgentIdentity)
+	openAIResponseOutput := provideOpenAIResponseOutput(cfg, openAIResponseHealth, grokHealth, upstreamHealth, compiledHeaderFilter, codexTurnStateHeaders, proxyStreamCircuit, openAIWSStateStore, compatible, reasoningHistory, executionAgentIdentity)
 	appGatewayRequestActivity := provideGatewayRequestActivity(manager)
 	grokExecutor := provideGrokExecutor(cfg, requestCredentials, transportClient, openAIResponseOutput, grokHealth, tlsProfiles, runtimeReaders, runtimeBlockState, deferredService, providerExecutionProviderStore, appGatewayRequestActivity, priceResolver, openAIWSConnections)
 	anthropicPromptCache := provideAnthropicPromptCache()
@@ -373,7 +376,8 @@ func initializeApplication(ctx context.Context, cfg *config.Config, info BuildIn
 	archiveHandler := httpapi7.NewArchiveHandler(archive)
 	userAttributeHandler := httpapi5.NewUserAttributeHandler(userAttributeService)
 	upstreamUsageService := provideUpstreamUsage(providerStore, transportClient, cfg, tlsProfiles, manager)
-	upstreamUsageHandler := provideUpstreamUsageHTTP(upstreamUsageService)
+	balanceAlertMonitor := provideBalanceAlertMonitor(providerStore, upstreamUsageService, notificationEmailService, manager)
+	upstreamUsageHandler := provideUpstreamUsageHTTP(upstreamUsageService, balanceAlertMonitor)
 	scheduledTestPlanRepository := postgres11.NewScheduledTestPlanRepository(db)
 	scheduledTestResultRepository := postgres11.NewScheduledTestResultRepository(db)
 	scheduledTestService := provideScheduledTests(scheduledTestPlanRepository, scheduledTestResultRepository)
@@ -518,7 +522,7 @@ func initializeApplication(ctx context.Context, cfg *config.Config, info BuildIn
 	cleanup := provideBatchCleanup(batchImageRepository, providerStore, cfg, batchimageRegistry)
 	batchImageHandler := provideBatchHTTP(batchimagePublic, download, cleanup, appTaskRequestActivity)
 	apiKeyAuthMiddleware := provideAPIKeyAuth(apiKeyService, subscriptionService, cfg, apiActivityTracker)
-	routeMiddleware := provideGatewayRouteMiddleware(apiKeyAuthMiddleware, apiKeyService, subscriptionService, opsService, cfg, errorLogQueue, appMessageHTTPBindings, apiActivityTracker, modelAttributeService)
+	routeMiddleware := provideGatewayRouteMiddleware(apiKeyAuthMiddleware, apiKeyService, subscriptionService, opsService, cfg, errorLogQueue, appMessageHTTPBindings, apiActivityTracker, modelAttributeService, gatewayRuntimeSettings)
 	appGatewayRouteMount := provideGatewayRouteMount(countTokensHandler, qoderCompatibleHandler, compatibleTextHandler, geminiNativeHandler, openAITextHandler, openAITokensHandler, responsesWSHandler, modelsHandler, messagesHandler, mediaHandler, auxiliaryHandler, liveHandler, searchHandler, publicUsageHandler, qoderChatHandler, batchImageHandler, routeMiddleware)
 	paymentHandler := providePaymentHTTP(paymentRuntime, paymentConfigService, plans)
 	paymentWebhookHandler := providePaymentWebhookHTTP(paymentRuntime, paymentRegistry)

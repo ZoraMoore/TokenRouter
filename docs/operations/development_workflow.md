@@ -7,7 +7,7 @@
 - [工具链与本地运行](#工具链与本地运行)：准备环境或更新依赖时读取。
 - [依赖规则](#backend_dependency_rules)：新增后端模块、调整 import 或文件许可时读取。
 - [编码约定](#编码约定)：写注释、修改前端时读取。
-- [后端文件组织](#backend_file_layout)：新增、拆分、合并或改名后端 Go 文件和测试文件时读取，文件内的声明顺序也在这一节。
+- [后端文件组织](#backend_file_layout)：新增、拆分、合并或改名后端 Go 文件和测试文件，或编写文件总览时读取，文件内的声明顺序也在这一节。
 - [生成代码与迁移](#生成代码与迁移)：修改 Ent schema、Wire 或数据库时读取。
 - [验证策略](#验证策略)：实现完成、提交之前读取。
 - [提交与文档](#提交与文档)：形成提交或维护 Project Doc 时读取。
@@ -97,14 +97,16 @@ HTTP、用例、存储和后台资源，由 app 装配各模块的实现。业�
 - notification、site、moderation、search：核心、纯接口和适配层按职责匹配架构规则。邮件凭据留在 identity，阈值留在 billing，通知接收已经确定的事件；审核跨身份的事务使用同一个 SQL 连接；文件读取在 `site/filesystem`；搜索的 HTTP 和 Redis 分开。适配层不复制核心的状态或算法，文件移动时同步清理专用的许可和排除项。角色夹具覆盖新文件、精确的历史 import、非法子包和迁出后的同名文件。
 - gateway：请求值和固定的 `Execute` 接口在 `gateway/execution`，这个叶子包不能反向导入根执行器、text 或适配层。构造 HTTP 时，app 先绑定完成记录器（只有一个），再构造执行器；请求调用只传入明确的状态和同步输出。内部的提供商循环、平台同提供商的恢复和协议转换各只有一个实现，不能再通过新增回调把旧的 handler 整个包起来。执行适配层只提供单步调用和数据整理。
 - creative、batchimage：核心、HTTP、PostgreSQL、Redis 和平台适配层使用各自的角色门禁。任务资金引用的 scope 只在 app 注册，所属的存储参与者不开启、也不提交自己的事务。
-- scheduler：核心、HTTP、Redis、PostgreSQL 分别使用角色门禁。评分、排序、会话和等待不接收旧实体、Gin 或存储客户端；需要的 ProviderSnapshot、RoutePlan、singleflight 和散列依赖，由核心角色和模块关系许可。`scheduler/rediscache/codec` 维护 `sched:v4` 的完整提供商和轻量数据。
+- scheduler：核心、HTTP、Redis、PostgreSQL 分别使用角色门禁。评分、排序、会话和等待不接收旧实体、Gin 或存储客户端；需要的 ProviderSnapshot、RoutePlan、singleflight 和散列依赖，由核心角色和模块关系许可。`scheduler/rediscache/codec` 维护 `sched:v5` 的完整提供商和轻量数据。
 - payment、promotion：依赖门禁覆盖新的核心、HTTP、PostgreSQL 和 app。payment 根包不直接依赖 Ent、config 或 Wire；billing 的值、套餐 HTTP 的复用和微信身份的辅助，分别按实际的文件和 import 许可，新文件和迁出的文件不继承许可。
 - 纯规则包：协议哈希和 Gemini 迭代器使用纯角色的 `crypto/sha256` 和 `iter` 许可；clientmeta 的版本库按纯角色许可；app 的定价装配和目录 HTTP 的接口测试，按对应的角色和模块关系检查。pricing、capability、clientmeta 使用明确的标准库集合，不能增加文件或网络读取。
 - 传输：传输测试随 `gateway/provider/transport` 运行，旧 repository 测试的许可不会随路径迁移被继承。
 
 ## 编码约定
 
-手写代码按需添加英文注释和 docstring，生成文件只由生成命令更新。注释写约束、失败时的行为，或者代码里看不出来的原因，遵循 `.agents/skills/code-comments/` 的规则。文档、提交信息和界面文案等其他文字遵循 `.agents/skills/humanizer/` 的规则。跨模块的不变量同步到 Project Doc，并在关键的手写入口添加唯一的 `@project-doc` 锚点。
+每次编写、修改或审查手写代码时，遵循 [code-comments](../../.agents/skills/code-comments/SKILL.md) 的强制注释规范，包括开始时没有注释的代码。文件总览、声明、字段、测试入口和指定操作的必写范围、最低词数及解释任务分档以该技能为准，私有声明同样适用。注释和 docstring 使用英文，并核对实现中的约束、失败行为和处理原因。生成文件由生成命令更新。
+
+注释检查覆盖本次新增文件、修改的声明和操作，以及受影响的文件总览和调用方说明。先连贯阅读整个文件的说明，确认问题、主要流程和设计原因容易理解，再核对覆盖、长度、位置和准确性。每项通过后，才能报告注释检查完成。文档、提交信息和界面文案等其他文字遵循 [humanizer](../../.agents/skills/humanizer/SKILL.md)。跨模块的不变量同步到 Project Doc，并在关键的手写入口添加唯一的 `@project-doc` 锚点。
 
 前端使用 Vue 3、TypeScript、Pinia、Vue Router、Vue I18n 和项目自己的组件。修改界面时：
 
@@ -142,6 +144,17 @@ HTTP、用例、存储和后台资源，由 app 装配各模块的实现。业�
 decorder 把初始化表达式里函数字面量内的 `var` 当成顶层声明计数，`var x = func() T { var y T; ... }()` 会被误报。这种初始化写成具名函数，例如 `var catalog = loadCatalog()`。
 
 合并文件时，把源文件的声明直接放进目标文件，再运行 `make fmt`，声明会移到对应的位置。
+
+<a id="backend_file_overview"></a>
+### 文件总览
+
+本次新增或修改的手写生产文件需要文件总览。总览放在 import 之后、首个其他声明之前，并与该声明的文档注释隔开一个空行。没有 import 时放在 `package` 子句之后。`doc.go` 使用下一节的包说明结构。
+
+总览第一句以实际文件名（包含扩展名）为主语，用完整句子说明这个文件负责什么，例如 `request_timing.go records request durations and builds Server-Timing headers.`。随后解释背景、主要对象或入口怎样配合，以及设计原因；单独的文件名标题不能代替职责说明。文件自身实现并发协调、信息保留、持久化顺序或多状态计算等设计时，还需要说明关键选择及其条件和后果。篇幅按解释任务分档；代码行数、分支数量和调用库机制的数量不决定注释长度。目的说明与设计说明的判定、最低词数和段落数见 [code-comments](../../.agents/skills/code-comments/SKILL.md#mandatory-coverage-and-minimum-lengths)。
+
+文件总览描述当前文件，`doc.go` 描述整个包；函数调用规则写在函数前，特殊分支的处理原因写在分支旁。文件总览中的解释不能代替这些位置的必写说明。
+
+声明排序后检查总览的位置。`tools/declorder` 会把部分独立注释随声明移动；总览进入 const、var 块或被移到文件中部时，需要恢复到 import 后，再核对格式化结果。当前 `tools/architecture/layout.go` 检查包注释位置，文件总览的覆盖和词数由 Agent 按技能检查。
 
 ### 包说明 doc.go
 
@@ -386,7 +399,7 @@ Vue 的最低版本为 `3.5.42`，该版本修复了 `@vue/server-renderer` 属�
 
 ## 发布
 
-项目内置 [tr-release 技能](../../.agents/skills/tr-release/SKILL.md)，用于准备版本范围、核对英文发布说明和发布验收。在仓库根目录运行 `python3 .agents/skills/tr-release/scripts/tr_release.py --prepare` 获取待发布范围。
+项目内置 [tr-release 技能](../../.agents/skills/tr-release/SKILL.md)，用于准备版本范围、核对发布说明和发布验收。Release 描述默认展示英文；技能在发布流程完成后，将完整的简体中文译文追加到描述最底部的「中文翻译」折叠区，覆盖更新说明、安装和文档部分。在仓库根目录运行 `python3 .agents/skills/tr-release/scripts/tr_release.py --prepare` 获取待发布范围。
 
 `.github/workflows/release.yml` 由 `v*` tag 或手动 dispatch 触发。标准发布只构建一次前端，再把 Linux、Windows 和 macOS 的五个 Go 目标，分配到独立的 runner 并行编译；最后的 job 通过 `tools/goreleaser_prebuilt.sh` 把这些二进制导入 GoReleaser，统一生成 Release 归档、校验和、双架构镜像和 manifest。GoReleaser 使用 `tokenrouter` build ID 生成五个平台归档，每个归档包含 `tokenrouter` 可执行文件，镜像复用其中的 Linux 二进制。
 

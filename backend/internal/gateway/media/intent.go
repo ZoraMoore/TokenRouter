@@ -9,33 +9,85 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/protocol/wirejson"
 )
 
+// intent.go classifies image-generation intent and resolves image billing
+// model and size evidence from request payloads.
+// Image intent can be established by an image endpoint or requested image
+// model before a body is parsed. Valid JSON bodies add tool declarations
+// and tool-choice evidence, with ordinary classification accepting passive
+// image namespaces and explicit classification accepting body image models,
+// native declarations or selected image functions.
+//
+// Root JSON traversal keeps the first occurrence of each relevant member so
+// duplicate fields agree with gjson lookup. Map inputs instead delegate
+// their ordinary tool qualification to injected platform rules. Billing
+// configuration follows its own precedence: the first native image tool, a
+// permitted body-model hint, then the tool default or caller fallback.
+// Those billing choices retain raw size evidence alongside a normalized
+// tier and do not validate execution permission.
+
 const (
-	OpenAIResponsesEndpoint = "/v1/responses"
-	// DefaultOpenAIImageModel 供图片工具省略型号时的网关检查和计费使用。
+	// OpenAIResponsesEndpoint names the canonical Responses route used by
+	// gateway image policy callers and endpoint comparisons.
+	OpenAIResponsesEndpoint = "/v1/responses" // canonical OpenAI Responses route
+	// DefaultOpenAIImageModel is used for gateway checks and billing when an image tool omits its model.
 	DefaultOpenAIImageModel = "gpt-image-2"
 
-	ResponsesLiteHeader              = "X-OpenAI-Internal-Codex-Responses-Lite"
-	ResponsesLiteHeaderKey           = "x-openai-internal-codex-responses-lite"
-	ResponsesLiteWSMetadataKey       = "ws_request_header_x_openai_internal_codex_responses_lite"
-	ImageGenerationPermissionMessage = "Image generation is not enabled for this group"
+	// ResponsesLiteHeader, ResponsesLiteHeaderKey and
+	// ResponsesLiteWSMetadataKey name the same opt-in signal in HTTP headers,
+	// normalized header lookup and tunneled WebSocket request metadata.
+	ResponsesLiteHeader        = "X-OpenAI-Internal-Codex-Responses-Lite"                   // HTTP Responses Lite header name
+	ResponsesLiteHeaderKey     = "x-openai-internal-codex-responses-lite"                   // normalized Responses Lite header key
+	ResponsesLiteWSMetadataKey = "ws_request_header_x_openai_internal_codex_responses_lite" // WebSocket tunneled Lite metadata key
+	// ImageGenerationPermissionMessage is the client-facing denial text used
+	// when the selected group disables image generation permission.
+	ImageGenerationPermissionMessage = "Image generation is not enabled for this group" // group image permission denial message
 )
 
-// ImageToolRules supplies pure platform parsers for image tool declarations.
+// ImageToolRules supplies platform predicates and string extraction for
+// image intent decisions.
 type ImageToolRules struct {
-	IsImageType     func(string) bool
-	IsNamespaceName func(string) bool
-	HasTool         func(map[string]any) bool
-	ToolChoice      func(any) bool
-	FirstString     func(...any) string
+	// IsImageType, IsNamespaceName, HasTool, ToolChoice and FirstString are
+	// retained function bindings. Callers supply each binding used by their
+	// chosen path and keep captured state valid for policy calls.
+	IsImageType     func(string) bool // image-generation type qualification callback
+	IsNamespaceName func(string) bool // image namespace name qualification callback
+	// HasTool is used by ordinary map classification after endpoint and model
+	// checks. Explicit map classification examines native tools directly,
+	// leaving this callback out of that path.
+	HasTool func(map[string]any) bool // ordinary map tool qualification callback
+	// ToolChoice handles ordinary any-valued tool choice and is also consulted
+	// before explicit function-reference checks. The callback determines which
+	// decoded platform shapes qualify.
+	ToolChoice func(any) bool // ordinary arbitrary tool-choice qualifier
+	// FirstString extracts model, type and size hints from map values.
+	// JSON-result methods separately require string-typed values, so custom
+	// callback coercion can make the representations differ.
+	FirstString func(...any) string // injected nonempty-string extraction rule
 }
-type ImageIntentPolicy struct{ rules ImageToolRules }
 
+// ImageIntentPolicy applies configured platform tool rules to gateway image
+// classifications.
+type ImageIntentPolicy struct {
+	// rules retains its function bindings and their captured references by
+	// value. NewImageIntentPolicy performs no callback validation, so callers
+	// configure the paths they invoke.
+	rules ImageToolRules // retained platform image tool rules
+}
+
+// OpenAIResponsesImageBillingConfig carries selected image model and
+// separate billing size evidence.
 type OpenAIResponsesImageBillingConfig struct {
-	Model     string
-	SizeTier  string
-	InputSize string
+	// Model follows the detailed resolver's tool/body/default/fallback
+	// precedence and may be empty. These resolvers select billing evidence
+	// without validating that model for execution.
+	Model     string // selected image billing model
+	SizeTier  string // normalized image billing size tier
+	InputSize string // trimmed selected raw size evidence
 }
 
+// NewImageIntentPolicy retains the supplied platform rule functions in a
+// value policy. It performs no callback validation; callers provide the
+// bindings reached by their JSON, map or billing-configuration paths.
 func NewImageIntentPolicy(rules ImageToolRules) ImageIntentPolicy {
 	return ImageIntentPolicy{rules: rules}
 }
@@ -89,10 +141,17 @@ func SnapshotOpenAIImageToolModels(tools gjson.Result) []string {
 // GroupImagePermission 接收明确的存在性和权限位，保留无分组 Key 的行为。
 func GroupImagePermission(groupPresent, allowed bool) bool { return !groupPresent || allowed }
 
+// IsOpenAIResponsesLiteHeader recognizes the trimmed, case-insensitive
+// string true as the opt-in value. Other values, including empty, return
+// false; callers locate the header before passing its contents.
 func (p ImageIntentPolicy) IsOpenAIResponsesLiteHeader(value string) bool {
 	return strings.EqualFold(strings.TrimSpace(value), "true")
 }
 
+// IsOpenAIResponsesLiteWebSocketPayload checks the tunneled Lite metadata
+// key in a valid JSON payload. Empty or invalid body returns false; the
+// extracted value uses the same trimmed, case-insensitive true recognition
+// as headers.
 func (p ImageIntentPolicy) IsOpenAIResponsesLiteWebSocketPayload(body []byte) bool {
 	if len(body) == 0 || !gjson.ValidBytes(body) {
 		return false
@@ -100,6 +159,17 @@ func (p ImageIntentPolicy) IsOpenAIResponsesLiteWebSocketPayload(body []byte) bo
 	return p.IsOpenAIResponsesLiteHeader(gjson.GetBytes(body, "client_metadata."+ResponsesLiteWSMetadataKey).String())
 }
 
+// IsImageGenerationIntent recognizes image endpoints, requested image
+// models or valid body image declarations. Endpoint/model evidence can
+// return true before body validation; body scanning uses the first root
+// model, tools, input and tool_choice members.
+//
+// Ordinary declarations include native image tools and image namespaces,
+// including input additional_tools entries. Each relevant member is
+// considered once, and scanning stops when positive evidence appears or all
+// four members have been visited. This makes duplicate-root handling agree
+// with gjson GetBytes while keeping the first image signal sufficient for
+// classification.
 func (p ImageIntentPolicy) IsImageGenerationIntent(endpoint string, requestedModel string, body []byte) bool {
 	if p.IsImageGenerationEndpoint(endpoint) {
 		return true
@@ -114,7 +184,8 @@ func (p ImageIntentPolicy) IsImageGenerationIntent(endpoint string, requestedMod
 	var modelSeen, toolsSeen, inputSeen, toolChoiceSeen bool
 	imageIntent := false
 	wirejson.ParseView(body).ForEach(func(key, value gjson.Result) bool {
-		// Visit the root once and use the first duplicate field, matching GetBytes.
+		// Track the first root member for each recognized key, matching GetBytes
+		// so later duplicates cannot replace the evidence already examined.
 		switch key.Str {
 		case "model":
 			if !modelSeen {
@@ -142,6 +213,17 @@ func (p ImageIntentPolicy) IsImageGenerationIntent(endpoint string, requestedMod
 	return imageIntent
 }
 
+// IsExplicitImageGenerationIntent recognizes image endpoints/models, native
+// body tools or selected image functions. Endpoint/model checks precede
+// body validation, and body scanning reads the first model, tools and
+// tool_choice members.
+//
+// Passive namespace declarations and input additional_tools do not supply
+// explicit intent through this root scan. Tool choice can select a
+// namespace or a supported imagegen function reference, including a nested
+// tool object. Tracking seen members prevents later duplicates from
+// changing a field already considered, while positive evidence ends
+// traversal immediately.
 func (p ImageIntentPolicy) IsExplicitImageGenerationIntent(endpoint string, requestedModel string, body []byte) bool {
 	if p.IsImageGenerationEndpoint(endpoint) || IsImageGenerationModel(requestedModel) {
 		return true
@@ -149,6 +231,9 @@ func (p ImageIntentPolicy) IsExplicitImageGenerationIntent(endpoint string, requ
 	if len(body) == 0 || !gjson.ValidBytes(body) {
 		return false
 	}
+	// Track explicit-mode root members independently, so a later duplicate
+	// cannot introduce intent after the first value for that key supplied
+	// none.
 	var modelSeen, toolsSeen, toolChoiceSeen bool
 	imageIntent := false
 	wirejson.ParseView(body).ForEach(func(key, value gjson.Result) bool {
@@ -174,6 +259,10 @@ func (p ImageIntentPolicy) IsExplicitImageGenerationIntent(endpoint string, requ
 	return imageIntent
 }
 
+// IsImageGenerationIntentForPlatform chooses ordinary or explicit
+// classification using explicitOnly. Callers decide that platform flag;
+// ordinary mode accepts passive declarations, while explicit mode uses
+// endpoint/model/native-tool or selected-function evidence.
 func (p ImageIntentPolicy) IsImageGenerationIntentForPlatform(endpoint string, requestedModel string, body []byte, explicitOnly bool) bool {
 	if !explicitOnly {
 		return p.IsImageGenerationIntent(endpoint, requestedModel, body)
@@ -181,6 +270,10 @@ func (p ImageIntentPolicy) IsImageGenerationIntentForPlatform(endpoint string, r
 	return p.IsExplicitImageGenerationIntent(endpoint, requestedModel, body)
 }
 
+// IsImageGenerationIntentMap recognizes endpoint/model evidence before
+// consulting a decoded request map. Nil map returns false after those
+// checks; ordinary map tool and choice qualification delegate to the
+// required injected HasTool and ToolChoice rules.
 func (p ImageIntentPolicy) IsImageGenerationIntentMap(endpoint string, requestedModel string, reqBody map[string]any) bool {
 	if p.IsImageGenerationEndpoint(endpoint) {
 		return true
@@ -200,6 +293,10 @@ func (p ImageIntentPolicy) IsImageGenerationIntentMap(endpoint string, requested
 	return p.OpenAIAnyToolChoiceSelectsImageGeneration(reqBody["tool_choice"])
 }
 
+// IsExplicitImageGenerationIntentMap checks endpoint/model, decoded body
+// model, native tools and explicit tool choice. Nil map supplies no body
+// evidence; passive declaration qualification through HasTool is skipped on
+// this path.
 func (p ImageIntentPolicy) IsExplicitImageGenerationIntentMap(endpoint string, requestedModel string, reqBody map[string]any) bool {
 	if p.IsImageGenerationEndpoint(endpoint) || IsImageGenerationModel(requestedModel) {
 		return true
@@ -216,6 +313,10 @@ func (p ImageIntentPolicy) IsExplicitImageGenerationIntentMap(endpoint string, r
 	return p.OpenAIAnyToolChoiceSelectsExplicitImageGeneration(reqBody["tool_choice"])
 }
 
+// IsImageGenerationEndpoint recognizes generation/edit routes with or
+// without the v1 prefix after normalization. The normalizer accepts the
+// OpenAI HTTPS origin spelling, optional query and trailing slashes; other
+// normalized routes return false.
 func (p ImageIntentPolicy) IsImageGenerationEndpoint(endpoint string) bool {
 	switch p.NormalizeImageGenerationEndpoint(endpoint) {
 	case "/v1/images/generations", "/v1/images/edits", "/images/generations", "/images/edits":
@@ -225,6 +326,10 @@ func (p ImageIntentPolicy) IsImageGenerationEndpoint(endpoint string) bool {
 	}
 }
 
+// NormalizeImageGenerationEndpoint trims and lowercases endpoint text,
+// removes the OpenAI HTTPS origin prefix and query, then drops trailing
+// slashes. Empty input returns empty; it does not generally parse or
+// validate arbitrary URLs.
 func (p ImageIntentPolicy) NormalizeImageGenerationEndpoint(endpoint string) string {
 	endpoint = strings.TrimSpace(strings.ToLower(endpoint))
 	if endpoint == "" {
@@ -237,6 +342,10 @@ func (p ImageIntentPolicy) NormalizeImageGenerationEndpoint(endpoint string) str
 	return strings.TrimRight(endpoint, "/")
 }
 
+// OpenAIJSONToolsContainImageGeneration checks an array for qualified image
+// types or image namespace declarations. Nonarrays return false, and the
+// first qualifying entry ends traversal through the injected type/name
+// rules.
 func (p ImageIntentPolicy) OpenAIJSONToolsContainImageGeneration(tools gjson.Result) bool {
 	if !tools.IsArray() {
 		return false
@@ -256,6 +365,10 @@ func (p ImageIntentPolicy) OpenAIJSONToolsContainImageGeneration(tools gjson.Res
 	return found
 }
 
+// OpenAIJSONToolsContainNativeImageGeneration checks array entries for
+// qualified native image-generation types. Nonarrays return false;
+// namespace declarations alone do not qualify, and the first matching type
+// ends traversal.
 func (p ImageIntentPolicy) OpenAIJSONToolsContainNativeImageGeneration(tools gjson.Result) bool {
 	if !tools.IsArray() {
 		return false
@@ -268,6 +381,11 @@ func (p ImageIntentPolicy) OpenAIJSONToolsContainNativeImageGeneration(tools gjs
 	return found
 }
 
+// OpenAIAnyToolsContainNativeImageGeneration accepts a decoded []any
+// containing map[string]any tools with qualified type strings. Other
+// container/entry shapes are skipped, and the required
+// FirstString/IsImageType callbacks determine qualification during
+// scanning.
 func (p ImageIntentPolicy) OpenAIAnyToolsContainNativeImageGeneration(rawTools any) bool {
 	tools, ok := rawTools.([]any)
 	if !ok {
@@ -282,19 +400,30 @@ func (p ImageIntentPolicy) OpenAIAnyToolsContainNativeImageGeneration(rawTools a
 	return false
 }
 
+// IsOpenAIImageGenerationType delegates type qualification to the
+// configured platform predicate.
 func (p ImageIntentPolicy) IsOpenAIImageGenerationType(value string) bool {
 	return p.rules.IsImageType(value)
 }
 
+// IsOpenAIImageGenNamespaceName delegates namespace-name qualification to
+// the configured platform predicate.
 func (p ImageIntentPolicy) IsOpenAIImageGenNamespaceName(value string) bool {
 	return p.rules.IsNamespaceName(value)
 }
 
+// IsImageGenNamespaceTool recognizes exact namespace type with a qualified
+// image namespace name. JSON values must be strings after trimming, while
+// name recognition follows the configured platform rule.
 func (p ImageIntentPolicy) IsImageGenNamespaceTool(tool gjson.Result) bool {
 	return p.OpenAIJSONString(tool.Get("type")) == "namespace" &&
 		p.IsOpenAIImageGenNamespaceName(p.OpenAIJSONString(tool.Get("name")))
 }
 
+// OpenAIJSONInputContainsImageGenTool checks array entries whose string
+// type is additional_tools for ordinary image declarations. Nonarrays or
+// other item types contribute no evidence, and the first matching nested
+// tools array ends scanning.
 func (p ImageIntentPolicy) OpenAIJSONInputContainsImageGenTool(input gjson.Result) bool {
 	if !input.IsArray() {
 		return false
@@ -310,6 +439,10 @@ func (p ImageIntentPolicy) OpenAIJSONInputContainsImageGenTool(input gjson.Resul
 	return found
 }
 
+// OpenAIRequestBodyHasImageGenerationDeclaration checks tools,
+// additional_tools input and tool_choice in valid JSON. Empty or invalid
+// bytes return false; endpoint and model evidence are handled by other
+// intent entry points.
 func (p ImageIntentPolicy) OpenAIRequestBodyHasImageGenerationDeclaration(body []byte) bool {
 	if len(body) == 0 || !gjson.ValidBytes(body) {
 		return false
@@ -319,6 +452,10 @@ func (p ImageIntentPolicy) OpenAIRequestBodyHasImageGenerationDeclaration(body [
 		p.OpenAIJSONToolChoiceSelectsImageGeneration(gjson.GetBytes(body, "tool_choice"))
 }
 
+// OpenAIRequestBodyImageGenerationToolNeedsNormalization finds exact
+// image_generation tool declarations carrying format or compression
+// members. Empty, invalid or nonarray tools input returns false; member
+// existence qualifies even when its value is null.
 func (p ImageIntentPolicy) OpenAIRequestBodyImageGenerationToolNeedsNormalization(body []byte) bool {
 	if len(body) == 0 || !gjson.ValidBytes(body) {
 		return false
@@ -332,7 +469,9 @@ func (p ImageIntentPolicy) OpenAIRequestBodyImageGenerationToolNeedsNormalizatio
 		if p.OpenAIJSONString(item.Get("type")) != "image_generation" {
 			return true
 		}
-		// Legacy format and compression fields require map-based normalization.
+		// Existing format or compression members require map-based normalization
+		// before forwarding, including null values whose presence still marks the
+		// legacy tool shape.
 		if item.Get("format").Exists() || item.Get("compression").Exists() {
 			needsNormalization = true
 			return false
@@ -343,6 +482,10 @@ func (p ImageIntentPolicy) OpenAIRequestBodyImageGenerationToolNeedsNormalizatio
 	return needsNormalization
 }
 
+// OpenAIJSONToolChoiceSelectsImageGeneration recognizes qualified
+// string/type, namespace and function-name choices, including a nested tool
+// object. Missing or incompatible shapes return false; injected type/name
+// rules determine accepted spellings after JSON string extraction.
 func (p ImageIntentPolicy) OpenAIJSONToolChoiceSelectsImageGeneration(choice gjson.Result) bool {
 	if !choice.Exists() {
 		return false
@@ -371,6 +514,10 @@ func (p ImageIntentPolicy) OpenAIJSONToolChoiceSelectsImageGeneration(choice gjs
 	return false
 }
 
+// OpenAIJSONToolChoiceSelectsExplicitImageGeneration accepts ordinary
+// selected image choices, then additional imagegen function-reference
+// forms. Object choices can nest tool or function objects; incompatible
+// shapes return false after ordinary qualification.
 func (p ImageIntentPolicy) OpenAIJSONToolChoiceSelectsExplicitImageGeneration(choice gjson.Result) bool {
 	if p.OpenAIJSONToolChoiceSelectsImageGeneration(choice) {
 		return true
@@ -396,6 +543,10 @@ func (p ImageIntentPolicy) OpenAIJSONToolChoiceSelectsExplicitImageGeneration(ch
 	return false
 }
 
+// IsOpenAIImageGenFunctionReference recognizes trimmed namespace/name
+// image_gen and imagegen, or the qualified names image_gen.imagegen and
+// image_gen__imagegen. Matching uses those case-sensitive literal
+// spellings; other namespace/name pairs and function names return false.
 func (p ImageIntentPolicy) IsOpenAIImageGenFunctionReference(namespace string, name string) bool {
 	namespace = strings.TrimSpace(namespace)
 	name = strings.TrimSpace(name)
@@ -410,10 +561,16 @@ func (p ImageIntentPolicy) IsOpenAIImageGenFunctionReference(namespace string, n
 	}
 }
 
+// OpenAIAnyToolChoiceSelectsImageGeneration delegates decoded choice
+// qualification to the configured platform rule.
 func (p ImageIntentPolicy) OpenAIAnyToolChoiceSelectsImageGeneration(choice any) bool {
 	return p.rules.ToolChoice(choice)
 }
 
+// OpenAIAnyToolChoiceSelectsExplicitImageGeneration first delegates
+// ordinary qualification, then checks map-based nested tool/function
+// references. Nonmaps return false after that check; callers supply acyclic
+// decoded request maps for recursive tool traversal.
 func (p ImageIntentPolicy) OpenAIAnyToolChoiceSelectsExplicitImageGeneration(choice any) bool {
 	if p.OpenAIAnyToolChoiceSelectsImageGeneration(choice) {
 		return true
@@ -440,6 +597,16 @@ func (p ImageIntentPolicy) OpenAIAnyToolChoiceSelectsExplicitImageGeneration(cho
 	return false
 }
 
+// ResolveOpenAIResponsesImageBillingConfigDetailed chooses image model and
+// raw size from a decoded request map, returning a normalized size tier.
+// The first exact image_generation tool supplies model/size; missing tool
+// size falls back to the body size.
+//
+// A missing image model uses the body model when it is an image billing
+// alias or no native tool exists. Otherwise a present tool defaults to
+// gpt-image-2, followed by trimmed fallbackModel if still empty. Model may
+// remain empty and is not validated; unknown size retains its text while
+// tier normalization uses the shared default. The returned error is nil.
 func (p ImageIntentPolicy) ResolveOpenAIResponsesImageBillingConfigDetailed(reqBody map[string]any, fallbackModel string) (OpenAIResponsesImageBillingConfig, error) {
 	imageModel := ""
 	imageSize := ""
@@ -466,9 +633,14 @@ func (p ImageIntentPolicy) ResolveOpenAIResponsesImageBillingConfigDetailed(reqB
 			imageModel = bodyModel
 		}
 	}
+	// A native image tool with no selected model uses gpt-image-2, separating
+	// its image billing identity from a surrounding text-model request.
 	if imageModel == "" && hasImageTool {
 		imageModel = DefaultOpenAIImageModel
 	}
+	// When tool and body evidence still supply no model, use the caller's
+	// trimmed fallback while retaining an empty result if that fallback is
+	// also blank.
 	if imageModel == "" {
 		imageModel = strings.TrimSpace(fallbackModel)
 	}
@@ -480,6 +652,10 @@ func (p ImageIntentPolicy) ResolveOpenAIResponsesImageBillingConfigDetailed(reqB
 	}, nil
 }
 
+// ResolveOpenAIResponsesImageBillingConfigFromBody returns the selected
+// model and normalized size tier from the detailed byte resolver. Raw
+// selected size evidence is omitted from this pair; fallbackModel
+// participates when body evidence supplies no model.
 func (p ImageIntentPolicy) ResolveOpenAIResponsesImageBillingConfigFromBody(body []byte, fallbackModel string) (string, string, error) {
 	cfg, err := p.ResolveOpenAIResponsesImageBillingConfigDetailedFromBody(body, fallbackModel)
 	if err != nil {
@@ -488,6 +664,16 @@ func (p ImageIntentPolicy) ResolveOpenAIResponsesImageBillingConfigFromBody(body
 	return cfg.Model, cfg.SizeTier, nil
 }
 
+// ResolveOpenAIResponsesImageBillingConfigDetailedFromBody selects image
+// billing evidence from valid JSON, returning model, normalized tier and
+// raw size. The first native image tool supplies model/size; absent tool
+// size uses body size, and the first root members follow gjson lookup.
+//
+// Missing model accepts a body image alias or any body model when no native
+// tool exists. A native tool with no usable model then defaults to
+// gpt-image-2 before caller fallback. Invalid or empty body uses
+// fallbackModel and default size tier. Model selection performs no
+// execution validation, and the returned error is nil.
 func (p ImageIntentPolicy) ResolveOpenAIResponsesImageBillingConfigDetailedFromBody(body []byte, fallbackModel string) (OpenAIResponsesImageBillingConfig, error) {
 	imageModel := ""
 	imageSize := ""
@@ -515,9 +701,14 @@ func (p ImageIntentPolicy) ResolveOpenAIResponsesImageBillingConfigDetailedFromB
 			}
 		}
 	}
+	// A native image tool with no selected model uses gpt-image-2, separating
+	// its image billing identity from a surrounding text-model request.
 	if imageModel == "" && hasImageTool {
 		imageModel = DefaultOpenAIImageModel
 	}
+	// When tool and body evidence still supply no model, use the caller's
+	// trimmed fallback while retaining an empty result if that fallback is
+	// also blank.
 	if imageModel == "" {
 		imageModel = strings.TrimSpace(fallbackModel)
 	}
@@ -528,6 +719,9 @@ func (p ImageIntentPolicy) ResolveOpenAIResponsesImageBillingConfigDetailedFromB
 	}, nil
 }
 
+// IsOpenAIImageBillingModelAlias recognizes trimmed, case-insensitive image
+// model families or names containing image. Empty returns false; this broad
+// billing hint does not validate an upstream image execution model.
 func (p ImageIntentPolicy) IsOpenAIImageBillingModelAlias(model string) bool {
 	normalized := strings.ToLower(strings.TrimSpace(model))
 	if normalized == "" {
@@ -536,6 +730,9 @@ func (p ImageIntentPolicy) IsOpenAIImageBillingModelAlias(model string) bool {
 	return IsImageGenerationModel(normalized) || strings.Contains(normalized, "image")
 }
 
+// OpenAIJSONString returns trimmed content only for a JSON string result.
+// Missing, null and nonstring values return empty, keeping byte-based
+// policy extraction distinct from any coercion supplied by map callbacks.
 func (p ImageIntentPolicy) OpenAIJSONString(value gjson.Result) string {
 	if value.Type != gjson.String {
 		return ""

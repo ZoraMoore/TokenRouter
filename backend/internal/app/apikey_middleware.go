@@ -35,10 +35,14 @@ func newGatewayAuthorization(keys *apikey.APIKeyService, subscriptions *billing.
 				gatewayhttp.MarkOpsClientBusinessLimited(c, reason)
 			},
 			Loaded: func(c *gin.Context, key *apikey.APIKey) {
+				// Save a diagnostic key view when authentication supplies loaded data,
+				// even if group or funding admission rejects this request later.
 				keyhttp.SetOpsFallbackAPIKey(c, apikey.CopyAPIKey(key))
 			},
 		},
 		BindLegacyKey: func(c *gin.Context, key *apikey.APIKey) {
+			// After funding admission, populate the Gin key expected by keyhttp
+			// readers and bind its group for typed request consumers.
 			legacy := apikey.CopyAPIKey(key)
 			c.Set(string(keyhttp.ContextKeyAPIKey), legacy)
 			bindLegacyAuthorizationGroup(c, legacy.Group)
@@ -63,12 +67,20 @@ func provideAPIKeyAuth(keys *apikey.APIKeyService, subscriptions *billing.Subscr
 	return keyhttp.APIKeyAuthMiddleware(newGatewayAuthorization(keys, subscriptions, cfg, false, activity))
 }
 
-// bindLegacyAuthorizationGroup stores a valid group in request state unless the same valid group is already
-// present.
+// bindLegacyAuthorizationGroup makes a hydrated authorization group available
+// to typed request consumers. Nil groups, nonpositive IDs, missing hydration,
+// or empty status text leave the request untouched.
+//
+// A request may already carry the hydrated group selected by an earlier
+// authorization step. Matching IDs retain that existing object, so rebinding
+// the legacy key does not replace the request's group data. A different ID or
+// invalid current group receives the supplied group through a derived context.
 func bindLegacyAuthorizationGroup(c *gin.Context, group *routing.Group) {
 	if !routing.IsGroupContextValid(group) {
 		return
 	}
+	// The legacy key supplies its own group clone. Keep the typed context's
+	// existing object when compatibility binding brings the same hydrated group ID.
 	if current, ok := requeststate.GroupFromContext(c.Request.Context()); ok && current != nil && current.ID == group.ID && routing.IsGroupContextValid(current) {
 		return
 	}

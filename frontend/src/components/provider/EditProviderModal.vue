@@ -636,6 +636,13 @@
             @update:wallet-access-token="upstreamUsageWalletAccessToken = $event"
             @update:wallet-user-id="upstreamUsageWalletUserId = $event"
           />
+          <UpstreamBalanceAlertEditor
+            v-if="provider.type === 'apikey'"
+            v-model="balanceAlert"
+            :supported="balanceAlertSupported"
+            :query-enabled="upstreamUsageEnabled"
+            :provider-id="provider.id"
+          />
 
           <OllamaCloudUsageSettings
             v-if="provider.ollama_cloud_usage?.eligible"
@@ -900,9 +907,6 @@
 <script setup lang="ts">
 import Collapse from '@/components/common/Collapse.vue'
 
-// 协议选择保存提供商支持的协议集合。
-const upstreamProtocols = ref<ProtocolID[] | undefined>(undefined)
-
 import { normalizeLegacyOpenAIExtra, normalizeOpenAICompactMode } from '@/utils/openaiLegacyConfiguration'
 import ProviderProtocolSelector from './ProviderProtocolSelector.vue'
 import { loadProtocolCatalog, nativeProtocolOptions } from '@/api/admin/protocolCapabilities'
@@ -943,6 +947,7 @@ import GrokBaseUrlPresets from '@/components/provider/GrokBaseUrlPresets.vue'
 import CnBaseUrlPresets from '@/components/provider/CnBaseUrlPresets.vue'
 import OllamaCloudUsageSettings from '@/components/provider/OllamaCloudUsageSettings.vue'
 import UpstreamUsageConfigEditor from '@/components/provider/UpstreamUsageConfigEditor.vue'
+import UpstreamBalanceAlertEditor from '@/components/provider/UpstreamBalanceAlertEditor.vue'
 import SettingRow from '@/components/common/settings/SettingRow.vue'
 import SettingsNotice from '@/components/common/settings/SettingsNotice.vue'
 import SettingsSection from '@/components/common/settings/SettingsSection.vue'
@@ -1014,12 +1019,35 @@ import {
   readResponsesWSConnectionMode
 } from '@/utils/responsesWsConnection'
 import {
+  buildUpstreamBalanceAlert,
+  defaultUpstreamBalanceAlert,
+  readUpstreamBalanceAlert,
+  sameUpstreamBalanceAlert,
+  supportsUpstreamBalanceAlert
+} from '@/utils/upstreamBalanceAlert'
+import {
   buildModelMappingObject,
   buildPersistedModelRestriction,
   splitQoderPersistedModelRestriction,
   splitPersistedModelRestriction,
   type QoderSite
 } from '@/composables/useModelWhitelist'
+
+// EditProviderModal.vue loads provider settings into editable drafts and submits
+// credential and configuration updates through the administration API. Platform
+// and authentication type determine the available fields, protocol selections,
+// and defaults. Sensitive credentials are represented by presence flags so an
+// unchanged key can remain stored while other settings are edited.
+//
+// Forwarding addresses and usage-query addresses occupy separate draft values
+// and payload objects. Form hydration temporarily suppresses CN endpoint
+// watchers while stored protocol choices and custom addresses are restored.
+// The save path combines current drafts with preserved provider settings and
+// validates the selected fields before sending the update.
+
+// upstreamProtocols holds the editable native protocol selection restored from
+// stored provider credentials for submission.
+const upstreamProtocols = ref<ProtocolID[] | undefined>(undefined)
 
 interface Props {
   show: boolean
@@ -1079,6 +1107,11 @@ const trafficPushRefreshFailed = useProviderOperationPolling(trafficPushOperatio
 const editBaseUrl = ref('https://api.anthropic.com')
 const editApiKey = ref('')
 const upstreamUsageEnabled = ref(true)
+// balanceAlert is the policy being edited and savedBalanceAlert the one loaded
+// from the provider. Submission writes balanceAlert into Extra only when the two
+// differ, so providers without a policy do not gain a disabled default object.
+const balanceAlert = ref(defaultUpstreamBalanceAlert())
+const savedBalanceAlert = ref(defaultUpstreamBalanceAlert())
 const upstreamUsageAdapter = ref<UpstreamUsageAdapter>('sub2api')
 const upstreamUsageBaseUrl = ref('')
 const upstreamUsageWalletAccessToken = ref('')
@@ -1118,6 +1151,12 @@ const cnPresetPlatform = computed<'kimi' | 'zhipu' | 'deepseek'>(() => {
 })
 const editApiProtocol = ref<CnApiProtocol>('adaptive')
 const editProviderMode = ref<CnProviderMode>('payg')
+// Balance reminders need a wallet-balance query; editing the CN provider mode re-evaluates it.
+const balanceAlertSupported = computed(() => supportsUpstreamBalanceAlert(
+  props.provider?.type ?? '',
+  props.provider?.platform ?? '',
+  editProviderMode.value
+))
 // 智谱团队版 Coding Plan 的组织/项目 ID，清空后随完整凭据更新一并移除。
 const editZhipuOrganization = ref('')
 const editZhipuProject = ref('')
@@ -1671,6 +1710,16 @@ const applyOpenAIModelMappingCredentials = (credentials: Record<string, unknown>
   }
 }
 
+// syncFormFromProvider restores editable settings from a provider response.
+// Null input clears the native protocol selection and leaves other drafts
+// unchanged. Credential presence flags preserve redacted secrets, while query
+// configuration restores its adapter and management address independently of
+// forwarding credentials.
+//
+// Platform-specific restoration chooses protocol defaults and reconstructs
+// stored model restrictions. CN endpoint watchers stay suspended until the next
+// Vue tick so those restored choices are not replaced during hydration. Later
+// user changes use the normal watcher behavior.
 const syncFormFromProvider = (newProvider: Provider | null) => {
   upstreamProtocols.value = Array.isArray(newProvider?.credentials?.upstream_protocols) ? [...newProvider.credentials.upstream_protocols] as ProtocolID[] : undefined
 
@@ -1718,6 +1767,8 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
   allowOverages.value = false
   const extra = newProvider.extra as Record<string, unknown> | undefined
   upstreamUsageEnabled.value = newProvider.platform !== 'jev'
+  savedBalanceAlert.value = readUpstreamBalanceAlert(extra)
+  balanceAlert.value = { ...savedBalanceAlert.value }
   upstreamUsageAdapter.value = 'sub2api'
   upstreamUsageBaseUrl.value = ''
   upstreamUsageWalletAccessToken.value = ''
@@ -1726,7 +1777,7 @@ const syncFormFromProvider = (newProvider: Provider | null) => {
     const rawUsageConfig = extra?.upstream_usage_query as Record<string, unknown> | undefined
     if (rawUsageConfig && typeof rawUsageConfig === 'object') {
       upstreamUsageEnabled.value = typeof rawUsageConfig.enabled === 'boolean' ? rawUsageConfig.enabled : newProvider.platform !== 'jev'
-      if (rawUsageConfig.adapter === 'new_api' || rawUsageConfig.adapter === 'zivv') {
+      if (rawUsageConfig.adapter === 'new_api' || rawUsageConfig.adapter === 'zivv' || rawUsageConfig.adapter === 'derouter') {
         upstreamUsageAdapter.value = rawUsageConfig.adapter
       }
       if (typeof rawUsageConfig.base_url === 'string') upstreamUsageBaseUrl.value = rawUsageConfig.base_url
@@ -3213,6 +3264,11 @@ const handleSubmit = async () => {
           upstreamConfig.base_url = upstreamUsageBaseUrl.value.trim()
         }
         newExtra.upstream_usage_query = upstreamConfig
+        // newExtra already carries the stored policy; replace it only after an edit.
+        const alert = buildUpstreamBalanceAlert(balanceAlert.value, balanceAlertSupported.value)
+        if (!sameUpstreamBalanceAlert(alert, savedBalanceAlert.value)) {
+          newExtra.upstream_balance_alert = alert
+        }
       }
       updatePayload.extra = newExtra
     }

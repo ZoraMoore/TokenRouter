@@ -19,6 +19,17 @@ func HasUniqueJSONMembers(body []byte) bool {
 	return err == io.EOF
 }
 
+// ConsumeUniqueJSONValue reads one JSON value from a nonnil decoder and reports
+// complete structure with no duplicate object members. The decoder's numeric
+// configuration controls token reading, and failure can leave it partially
+// consumed.
+//
+// Each object owns a set of decoded keys and recursively validates its values
+// before accepting the closing delimiter. Arrays recursively validate each
+// entry; scalars succeed after their token is read. This helper does not check
+// trailing EOF, so callers such as HasUniqueJSONMembers perform that additional
+// check before treating the complete body as a safe candidate for object
+// rewriting.
 func ConsumeUniqueJSONValue(decoder *json.Decoder) bool {
 	token, err := decoder.Token()
 	if err != nil {
@@ -80,6 +91,7 @@ func ValidCodexAutomationBootstrap(value string) bool {
 		return false
 	}
 	lines := strings.Split(normalized, "\n")
+	// Headers need a blank separator and at least one following prompt line.
 	if len(lines) < 6 {
 		return false
 	}
@@ -101,6 +113,10 @@ func ValidCodexAutomationBootstrap(value string) bool {
 	return strings.TrimSpace(strings.Join(lines[5:], "\n")) != ""
 }
 
+// CodexAutomationHeaderValue reads an exact prefix followed by nonempty
+// unpadded text. A wrong prefix or surrounding whitespace reports false,
+// allowing the bootstrap parser to reject ambiguous header framing before
+// inspecting prompt content.
 func CodexAutomationHeaderValue(line, prefix string) (string, bool) {
 	if !strings.HasPrefix(line, prefix) {
 		return "", false
@@ -109,7 +125,12 @@ func CodexAutomationHeaderValue(line, prefix string) (string, bool) {
 	return value, value != "" && strings.TrimSpace(value) == value
 }
 
+// ValidCodexAutomationID recognizes a nonempty ASCII automation identifier of
+// at most 128 bytes. Letters, digits, hyphen, underscore and dot are accepted,
+// while dot/dot-dot alone and other bytes fail the relative memory-path
+// identity check.
 func ValidCodexAutomationID(value string) bool {
+	// Bound the identifier used inside the relative automation memory path.
 	if value == "" || len(value) > 128 || value == "." || value == ".." {
 		return false
 	}
@@ -123,6 +144,15 @@ func ValidCodexAutomationID(value string) bool {
 	return true
 }
 
+// ValidCodexAutomationLastRun checks whether the header names one last-run
+// instant. The literal never is accepted; other input needs an RFC3339Nano
+// timestamp followed by a space and parenthesized signed decimal milliseconds.
+//
+// The timestamp is reduced with UnixMilli before comparison, so submillisecond
+// digits can differ while representing the same accepted millisecond. A
+// malformed timestamp, integer, or suffix returns false. This agreement checks
+// the two representations supplied in the header; it does not establish that
+// the run occurred or how recent it was.
 func ValidCodexAutomationLastRun(value string) bool {
 	if value == "never" {
 		return true
@@ -131,6 +161,8 @@ func ValidCodexAutomationLastRun(value string) bool {
 	if separator <= 0 || !strings.HasSuffix(value, ")") {
 		return false
 	}
+	// The timestamp and parenthesized integer describe the same last-run moment.
+	// Compare milliseconds so fractional timestamp precision follows the bootstrap header format.
 	runAt, err := time.Parse(time.RFC3339Nano, value[:separator])
 	if err != nil {
 		return false
@@ -139,6 +171,16 @@ func ValidCodexAutomationLastRun(value string) bool {
 	return err == nil && runAt.UnixMilli() == epochMillis
 }
 
+// ValidCodexAutomationHeartbeat recognizes one unadorned heartbeat root
+// containing one automation_id with a valid unpadded identifier. Whitespace
+// outside the identifier is tolerated, while extra/nested elements, attributes,
+// namespaces and comments or directives fail.
+//
+// The parser tracks root presence, child presence and depth until EOF so a
+// fragment or additional structure cannot be treated as a complete heartbeat.
+// Identifier character data is joined across decoder tokens and checked after
+// the tree closes. This exact shape supports bootstrap classification without
+// promoting arbitrary XML tool output to user input or proving its origin.
 func ValidCodexAutomationHeartbeat(value string) bool {
 	decoder := xml.NewDecoder(strings.NewReader(value))
 	var rootSeen, automationIDSeen bool
@@ -189,6 +231,16 @@ func ValidCodexAutomationHeartbeat(value string) bool {
 	}
 }
 
+// ValidCodexDelegationEnvelope recognizes one codex_delegation root containing
+// exactly one nonblank source_thread_id and one nonblank input. Either child
+// order is accepted, while attributes, namespaces, nested elements, comments,
+// directives and extra outside text fail.
+//
+// The parser accumulates character data until each child closes, then records
+// that child once. Duplicate children or an incomplete root fail before EOF can
+// establish a complete envelope. This preserves a narrow delegation-text shape
+// for candidate classification; it validates supplied structure and does not
+// verify thread existence, authorization, or the authenticity of its source.
 func ValidCodexDelegationEnvelope(value string) bool {
 	decoder := xml.NewDecoder(strings.NewReader(value))
 	var rootSeen, sourceSeen, inputSeen bool

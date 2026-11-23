@@ -8,17 +8,48 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/protocol/wirejson"
 )
 
-// ToolContinuationSignals holds input signals collected in one scan for tool continuation checks.
+// tool_continuation.go evaluates tool-result history and checks whether call or
+// reference identities cover continuation outputs.
+// A tool result can depend on a prior upstream response even when the request
+// contains some tool-call context. Preliminary validation asks whether an
+// output and any nonblank call context exist; that decision can accept
+// unrelated context. Moving or rebuilding a continuation needs a stronger
+// comparison in which every output ID has call or reference evidence.
+//
+// Decoded-map scans require actual string IDs, while raw byte scans use gjson
+// string forms and borrowed request storage. The full raw coverage scan
+// accepts an input array or one object and examines all outputs. Coarse scans
+// can stop early, so their missing-ID and reference flags describe the items
+// inspected under their individual rules; callers retain continuation state or
+// reject recovery using the appropriate result.
+
+// ToolContinuationSignals records decoded-array observations used by WebSocket
+// continuation inference. FunctionCallOutput field names cover all four
+// recognized Codex output types, and their flags have independent evidence
+// rules.
 type ToolContinuationSignals struct {
-	HasFunctionCallOutput              bool
-	HasFunctionCallOutputMissingCallID bool
-	HasToolCallContext                 bool
-	HasItemReference                   bool
-	HasItemReferenceForAllCallIDs      bool
-	FunctionCallOutputCallIDs          []string
+	// HasFunctionCallOutput records any recognized output, while
+	// HasFunctionCallOutputMissingCallID marks an output with no nonblank string
+	// call ID. Those observations remain independent of reference coverage for
+	// other outputs.
+	HasFunctionCallOutput              bool // recognized output item observed
+	HasFunctionCallOutputMissingCallID bool // observed output lacks string ID
+	// HasToolCallContext means some recognized call has a nonblank string
+	// call_id; that call can be unrelated to the output IDs.
+	HasToolCallContext bool // nonblank call context observed
+	// HasItemReference records the literal item_reference type even when its id
+	// is blank or has another decoded type.
+	HasItemReference bool // literal reference item observed
+	// HasItemReferenceForAllCallIDs covers the unique nonblank IDs in
+	// FunctionCallOutputCallIDs. Missing output IDs are tracked separately and do
+	// not force this flag false; the returned slice has unspecified order.
+	HasItemReferenceForAllCallIDs bool     // nonblank outputs fully referenced
+	FunctionCallOutputCallIDs     []string // unique trimmed output call IDs
 }
 
-// FunctionCallOutputValidation holds preliminary context checks for Codex tool outputs.
+// FunctionCallOutputValidation records coarse output/context evidence for
+// preliminary HTTP-style gates. Its scanners can stop early and do not
+// establish identity coverage for every output.
 type FunctionCallOutputValidation struct {
 	HasDesktopContext   bool
 	UnmatchedInputIndex int64
@@ -32,18 +63,18 @@ type FunctionCallOutputValidation struct {
 	MissingCallIDInputIndex int64
 }
 
-// ToolCallOutputContextCoverage describes whether input contains the context needed for each tool output
-// when a caller considers removing previous_response_id.
+// ToolCallOutputContextCoverage reports raw-input identity matching before
+// callers discard an upstream continuation chain.
 type ToolCallOutputContextCoverage struct {
-	HasFunctionCallOutput bool
-	// ContextCoversAllCallIDs requires at least one tool output and a nonempty call_id on every output.
-	// Each call_id must match a tool call context call_id or an item_reference id in input.
-	// Missing coverage means removing previous_response_id can leave an output unresolved,
-	// causing upstream rejection with "No tool call found for function call output".
-	ContextCoversAllCallIDs bool
+	HasFunctionCallOutput bool // recognized output item observed
+	// ContextCoversAllCallIDs requires an output and a nonblank call_id on every
+	// output. Each distinct trimmed ID must match a call-context call_id or
+	// literal item_reference id from the same input.
+	ContextCoversAllCallIDs bool // every observed output ID matched
 }
 
-// IsCodexToolCallContextItemType recognizes item types that carry tool call context.
+// IsCodexToolCallContextItemType recognizes the supported call-context labels
+// after trimming surrounding whitespace.
 func IsCodexToolCallContextItemType(typ string) bool {
 	switch strings.TrimSpace(typ) {
 	case "tool_call",
@@ -58,7 +89,8 @@ func IsCodexToolCallContextItemType(typ string) bool {
 	}
 }
 
-// IsCodexToolCallOutputItemType recognizes Codex tool output item types.
+// IsCodexToolCallOutputItemType recognizes the four supported output labels
+// after trimming surrounding whitespace.
 func IsCodexToolCallOutputItemType(typ string) bool {
 	switch strings.TrimSpace(typ) {
 	case "function_call_output",
@@ -71,9 +103,10 @@ func IsCodexToolCallOutputItemType(typ string) bool {
 	}
 }
 
-// NeedsToolContinuation reports whether a request contains continuation signals.
-// Signals include previous_response_id, tool calls or outputs, item_reference,
-// and nonempty tools or tool_choice declarations.
+// NeedsToolContinuation reports a nonblank string previous ID, nonempty
+// decoded tools/choice, or exact Codex call/output/reference labels in an
+// input array. Unsupported input shapes contribute no item signal; this
+// classification does not validate a continuation chain.
 func NeedsToolContinuation(reqBody map[string]any) bool {
 	if reqBody == nil {
 		return false
@@ -104,9 +137,17 @@ func NeedsToolContinuation(reqBody map[string]any) bool {
 	return false
 }
 
-// AnalyzeToolContinuationSignals scans input once for tool outputs, call context, and item references.
-// Fields named FunctionCallOutput cover every Codex output type:
-// function_call_output, tool_search_output, custom_tool_call_output, and mcp_tool_call_output.
+// AnalyzeToolContinuationSignals scans a decoded []any input array for output,
+// context, and reference evidence. Unsupported request/item shapes produce no
+// observation, and ID fields must be actual strings. Output IDs are trimmed,
+// deduplicated, and returned in unspecified order.
+//
+// Any call with a nonblank ID establishes context presence, even if unrelated
+// to an output. Reference coverage compares the unique nonblank output IDs
+// with literal item_reference IDs; outputs lacking IDs set their own flag and
+// do not force that coverage flag false. Callers combine these observations
+// according to their continuation policy rather than treating context presence
+// as a matched history.
 func AnalyzeToolContinuationSignals(reqBody map[string]any) ToolContinuationSignals {
 	signals := ToolContinuationSignals{}
 	if reqBody == nil {
@@ -178,7 +219,17 @@ func AnalyzeToolContinuationSignals(reqBody map[string]any) ToolContinuationSign
 	return signals
 }
 
-// ValidateFunctionCallOutputContextBytes 检查每个客户端工具结果的编号和历史引用。
+// ValidateFunctionCallOutputContextBytes collects coarse flags from a raw
+// input array using gjson string forms. Empty or unsupported containers
+// produce zero flags, and complete-document validation belongs to the caller.
+// Keep body bytes unchanged during the synchronous borrowed-view scan.
+//
+// The scan can stop after observing an output and some nonblank call context.
+// Missing output IDs encountered before that stop remain recorded; later items
+// may be unexamined. Without context, nonblank output IDs are compared against
+// reference IDs, while missing IDs remain a separate result. This preliminary
+// gate does not establish all-output context coverage, and its coercion or
+// early missing-ID observations can differ from the decoded-map helper.
 func ValidateFunctionCallOutputContextBytes(body []byte) FunctionCallOutputValidation {
 	input := wirejson.ParseView(body).Get("input")
 	if !input.IsArray() {
@@ -287,14 +338,24 @@ func (v *FunctionCallOutputValidation) noteMissingHTTPCallID(index int64, itemTy
 	}
 }
 
-// HasFunctionCallOutput reports whether input contains a Codex tool output requiring continuation checks.
-// It recognizes function_call_output and the other Codex output types.
+// HasFunctionCallOutput delegates decoded-array signal collection and reports
+// any recognized Codex output type. Nil requests and unsupported input
+// containers return false; the result is presence evidence, independent of IDs
+// or matching context.
 func HasFunctionCallOutput(reqBody map[string]any) bool {
 	return AnalyzeToolContinuationSignals(reqBody).HasFunctionCallOutput
 }
 
-// HasItemReferenceForCallIDs reports whether references cover every supplied call ID.
-// It supports continuation checks for requests relying on reference items.
+// HasItemReferenceForCallIDs matches every supplied trimmed call ID against
+// trimmed literal item_reference IDs in a decoded input array. Nil requests,
+// empty ID lists, unsupported input, or no nonblank references return false.
+// Repeated requested IDs can share one reference entry.
+//
+// The helper compares the provided ID list rather than deriving output IDs or
+// checking their call contexts. A blank requested ID fails because blank
+// references are excluded. Matching establishes string-set coverage only; the
+// caller determines whether those references belong to valid upstream objects
+// and whether other continuation requirements are satisfied.
 func HasItemReferenceForCallIDs(reqBody map[string]any, callIDs []string) bool {
 	if reqBody == nil || len(callIDs) == 0 {
 		return false
@@ -331,13 +392,16 @@ func HasItemReferenceForCallIDs(reqBody map[string]any, callIDs []string) bool {
 	return true
 }
 
-// HasNonEmptyString reports whether value is a string with non-whitespace content.
+// HasNonEmptyString reports whether the value is a string containing
+// non-whitespace text.
 func HasNonEmptyString(value any) bool {
 	stringValue, ok := value.(string)
 	return ok && strings.TrimSpace(stringValue) != ""
 }
 
-// HasToolsSignal reports whether tools is a nonempty []any.
+// HasToolsSignal reports a nonempty []any value under tools in the decoded
+// request map. Missing, nil, empty, and differently typed collections return
+// false; the signal does not validate individual tool declarations.
 func HasToolsSignal(reqBody map[string]any) bool {
 	raw, exists := reqBody["tools"]
 	if !exists || raw == nil {
@@ -349,7 +413,9 @@ func HasToolsSignal(reqBody map[string]any) bool {
 	return false
 }
 
-// HasToolChoiceSignal reports whether tool_choice is a nonempty string or map.
+// HasToolChoiceSignal reports a nonblank string or nonempty decoded map under
+// tool_choice. Any such string, including none, supplies this signal; absent,
+// nil, empty, and other typed values return false.
 func HasToolChoiceSignal(reqBody map[string]any) bool {
 	raw, exists := reqBody["tool_choice"]
 	if !exists || raw == nil {

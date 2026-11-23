@@ -1,10 +1,11 @@
 import type { LocalizedUpdate } from '@/i18n/content'
 import type { ModelAttributes } from './modelAttributes'
-/**
- * Core Type Definitions for TokenRouter Frontend
- */
-
 import type { SubscriptionPlan } from './payment'
+
+// index.ts defines shared frontend API records and their optional observations.
+// Usage timing keeps stage durations, event offsets and applicability metadata
+// separate; absent fields remain optional so historical responses do not imply
+// measured zero when the backend never collected that observation.
 
 // ==================== Common Types ====================
 
@@ -1461,11 +1462,12 @@ export interface ProviderUsageInfo {
   error?: string            // usage 获取失败时的错误信息
 }
 
-// API Key 提供商的上游用量查询协议配置与归一化结果。
+// UpstreamUsageAdapter identifies registered API Key balance and quota query formats.
 export type UpstreamUsageAdapter =
   | 'sub2api'
   | 'new_api'
   | 'zivv'
+  | 'derouter'
   | 'kimi_balance'
   | 'kimi_coding'
   | 'zhipu_coding'
@@ -1537,6 +1539,30 @@ export interface UpstreamUsageQueryError {
 export interface BatchUpstreamUsageResponse {
   usage: Record<string, UpstreamUsageQueryResult>
   errors: Record<string, UpstreamUsageQueryError>
+}
+
+// UpstreamBalanceAlertConfig is the reminder policy stored in extra.upstream_balance_alert.
+// The backend rejects unknown keys and null values, so forms send all four fields.
+export interface UpstreamBalanceAlertConfig {
+  enabled: boolean // scheduled reminder switch
+  threshold: number // compared with balance.remaining
+  interval_minutes: number // minutes, 5 to 1440
+  recipient_email: string // single recipient address
+}
+
+// UpstreamBalanceAlertStatus is the latest persisted reminder attempt for one provider.
+// Before the first check, or after the saved configuration changes, only
+// provider_id is present.
+export interface UpstreamBalanceAlertStatus {
+  provider_id: number // monitored provider
+  round?: number // increasing attempt number
+  last_checked_at?: string // UTC
+  next_check_at?: string // UTC
+  balance?: number // observed primary balance
+  unit?: string // upstream display unit
+  observed_at?: string // UTC
+  sent_at?: string // UTC SMTP confirmation time
+  error_code?: string // sanitized failure code
 }
 
 // OpenAI Codex usage snapshot (from response headers)
@@ -1813,7 +1839,9 @@ export interface UsageLog {
   openai_ws_mode?: boolean
   native_compaction_v2?: boolean
   duration_ms: number | null
-  first_token_ms: number | null
+  ttft_ms: number | null
+  tps?: number | null
+  ttft_mode?: string
 
   // 图片生成字段
   image_count: number
@@ -1871,22 +1899,49 @@ export interface AdminUsageLog extends UsageLog {
   provider?: UsageLogProviderSummary
 }
 
+// UsageLogTiming carries optional admission durations and ingress-relative transport observations.
 export interface UsageLogTiming {
-  request_content_length?: number | null
-  provider_slot_acquired_ms?: number | null
-  upstream_get_conn_ms?: number | null
-  upstream_got_conn_ms?: number | null
-  upstream_wrote_request_ms?: number | null
-  upstream_first_response_byte_ms?: number | null
-  upstream_first_sse_data_ms?: number | null
-  first_visible_output_ms?: number | null
-  first_downstream_flush_ms?: number | null
-  upstream_get_conn_count?: number | null
-  upstream_got_conn_count?: number | null
-  upstream_attempt_count?: number | null
-  upstream_first_response_byte_count?: number | null
-  upstream_connection_reused?: boolean
-  upstream_wrote_request_error?: boolean
+  upstream_stream?: boolean // Actual upstream streaming mode.
+  upstream_complete?: boolean // Successful upstream terminal observed.
+  usage_complete?: boolean // Final output usage observed.
+  upstream_started_ms?: number | null // Milliseconds from request ingress.
+  upstream_first_output_ms?: number | null // Milliseconds from request ingress.
+  upstream_last_output_ms?: number | null // Milliseconds from request ingress.
+  upstream_completed_ms?: number | null // Milliseconds from request ingress.
+  upstream_finished_ms?: number | null // Milliseconds from request ingress.
+  attempt_number?: number | null // Usage-producing exchange ordinal.
+  // Request metadata preserves absent body length and unknown stream or admission state.
+  request_content_length?: number | null // Observed request body bytes.
+  timing_stream?: number | null // Client streaming flag, zero or one.
+  timing_admitted?: number | null // Initial admission flag, zero or one.
+
+  // Initial admission durations freeze together; subsequent provider waits remain a separate measurement.
+  request_body_read_ms?: number | null // Milliseconds spent in stage.
+  preprocess_ms?: number | null // Milliseconds spent in stage.
+  user_slot_wait_ms?: number | null // Milliseconds spent in stage.
+  provider_slot_wait_ms?: number | null // Milliseconds spent in stage.
+  // Later attempts accumulate this duration without changing the four initial admission measurements.
+  retry_provider_slot_wait_ms?: number | null // Milliseconds spent in stage.
+
+  // Event observations are ingress-relative offsets and must never be added as durations.
+  provider_slot_acquired_ms?: number | null // Milliseconds from request ingress.
+  upstream_get_conn_ms?: number | null // Milliseconds from request ingress.
+  upstream_got_conn_ms?: number | null // Milliseconds from request ingress.
+  upstream_wrote_request_ms?: number | null // Milliseconds from request ingress.
+  upstream_first_response_byte_ms?: number | null // Milliseconds from request ingress.
+  upstream_first_event_ms?: number | null // Milliseconds from request ingress.
+  first_visible_output_ms?: number | null // Milliseconds from request ingress.
+  first_downstream_flush_ms?: number | null // Milliseconds from request ingress.
+
+  // Transport counters retain measured zero while missing values remain absent from historical records.
+  upstream_get_conn_count?: number | null // Observed transport event count.
+  upstream_got_conn_count?: number | null // Observed transport event count.
+  upstream_attempt_count?: number | null // Observed transport event count.
+  upstream_first_response_byte_count?: number | null // Observed transport event count.
+
+  // Connection flags describe observed transport behavior separately from elapsed time and event counts.
+  upstream_connection_reused?: boolean // Observed connection reuse flag.
+  upstream_wrote_request_error?: boolean // Observed request write-error flag.
 }
 
 export interface RedeemCode {

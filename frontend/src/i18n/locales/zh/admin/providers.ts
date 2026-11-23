@@ -293,6 +293,30 @@ export default {
         }
       },
       usageWindowsHint: 'OAuth 提供商显示上游官方用量窗口；API Key 提供商显示本地用量，以及管理员手动查询得到的上游余额和限额。',
+      balanceAlert: {
+        title: '上游余额提醒',
+        hint: '按设定间隔查询钱包余额。余额低于阈值时，每次检查都会发送一封提醒邮件。',
+        unsupported: '仅支持能查询钱包余额的 API Key 提供商，Coding Plan 和智谱按量计费不支持。',
+        queryDisabled: '上游用量查询已关闭，开启后才会按计划检查余额。',
+        threshold: '余额阈值',
+        thresholdHint: '直接与上游返回的余额比较，币种只用于显示。',
+        interval: '检查间隔',
+        intervalHint: '5 至 1440 分钟。',
+        email: '收件邮箱',
+        status: '最近检查',
+        refresh: '刷新检查状态',
+        loadFailed: '无法读取检查状态，请稍后刷新重试。',
+        notChecked: '当前设置还没有检查记录，保存后从下一轮扫描开始检查。',
+        checkedAt: '检查时间',
+        balance: '余额',
+        sentAt: '邮件',
+        notSent: '未发送',
+        nextCheckAt: '下次检查',
+        errors: {
+          UPSTREAM_BALANCE_ALERT_HOST_DENIED: '查询地址不在后台访问白名单中，本次检查已跳过',
+          UPSTREAM_BALANCE_ALERT_EMAIL_FAILED: '提醒邮件发送失败'
+        }
+      },
       upstreamUsage: {
         title: '上游用量查询',
         hint: '仅供管理员展示，不影响转发、调度或本地配额。',
@@ -318,6 +342,7 @@ export default {
         baseUrl: '查询 Base URL 覆盖',
         baseUrlPlaceholder: '留空则使用提供商转发 Base URL',
         baseUrlHint: '所选适配器会固定请求路径和格式。留空即可复用提供商的 Base URL。',
+        derouterBaseUrlHint: '使用提供商的 Account Key 查询可用余额（USD）。留空使用 https://cf-api.derouter.ai，也可填写管理接口的根地址。',
         walletAccessToken: 'New API 用户访问令牌（可选）',
         walletAccessTokenPlaceholder: '留空则尝试使用 API Key 钱包端点',
         walletAccessTokenHint: '官方 New API 的钱包接口需要用户级 Access Token；该令牌仅用于管理员查询，不参与转发。',
@@ -327,7 +352,8 @@ export default {
         adapters: {
           sub2api: 'Sub2API / TokenRouter',
           newApi: 'New API',
-          zivv: 'Zivv'
+          zivv: 'Zivv',
+          derouter: 'derouter.ai (Account Key)'
         },
         errors: {
           UPSTREAM_USAGE_UNAVAILABLE: '上游用量查询服务不可用',

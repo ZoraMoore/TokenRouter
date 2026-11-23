@@ -6,14 +6,41 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/billing/pricing"
 )
 
-// PublicQuoteInput supplies model pricing and rates; FreeFastApplicable permits the free-Fast display policy.
+// public_quote.go builds marketplace price quotes with eligible free-Fast
+// display pricing.
+// Marketplace prices represent the user charge for a group and model,
+// including the Standard rate for eligible free-Fast requests. A free-Fast
+// quote requires the effective billing setting, the caller's applicability
+// decision, and resolved Fast display prices to agree before Standard
+// prices are shown for accelerated requests.
+//
+// The quote first resolves ordinary model prices, then applies an eligible
+// Fast override to a local resolved value. ApplyPricingModifiers copies
+// the base pricing and card it changes, keeping the supplied pricing
+// metadata available for other calculations. The final display calculation
+// still uses the requested group multiplier and retains the calculator's
+// priced-versus-unpriced and media-price rules.
+
+// PublicQuoteInput selects a model quote, user multiplier, and caller-confirmed Fast applicability.
 type PublicQuoteInput struct {
-	PricingInput
-	RateMultiplier     float64
+	PricingInput           // model and group selection
+	RateMultiplier float64 // user pricing multiplier
+	// FreeFastApplicable supplies the caller's applicability decision for this
+	// model quote. It permits the display override only when the effective
+	// settings enable free Fast and resolved prices contain Fast display data.
 	FreeFastApplicable bool
 }
 
-// PublicQuote resolves shared prices and applies free Fast to a display copy when the model supports Fast pricing.
+// PublicQuote resolves model prices and returns display amounts using
+// the requested rate multiplier. Call with a resolver that has a calculator.
+// FreeFastApplicable supplies the caller's eligibility decision; the free
+// Fast setting and resolved Fast display data are also required.
+//
+// When all three conditions hold, the quote uses a Standard Fast multiplier
+// on a copied resolved value. ApplyPricingModifiers copies the base pricing
+// and card before changing their modifier metadata, so other pricing
+// calculations can retain their resolved sources. The calculator then
+// formats this choice using its ordinary model and media display rules.
 func (r *PriceResolver) PublicQuote(ctx context.Context, input PublicQuoteInput) ModelDisplayPricing {
 	resolved := r.Resolve(ctx, input.PricingInput)
 	settings := r.BillingSettings(ctx, input.GroupID)

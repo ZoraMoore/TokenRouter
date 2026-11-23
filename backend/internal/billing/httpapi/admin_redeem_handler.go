@@ -19,14 +19,58 @@ import (
 	response "github.com/TokenFlux/TokenRouter/internal/server/httpx"
 )
 
-// RedeemAdministrator provides the redemption management operations used by HTTP handlers.
+// admin_redeem_handler.go handles administrator redemption-code queries,
+// mutations, exports, and create-and-redeem requests.
+// Administrator redemption requests distinguish expiry omission, clearing and
+// future timestamps, while generation accepts either absolute seconds or
+// relative UTC days. List and CSV export share Unicode search normalization
+// and service sorting. The HTTP adapters map administrator records and pass
+// entitlement validation to billing, with the route owner supplying
+// administrator authorization.
+//
+// Create-and-redeem can find a code from an earlier request or from a
+// concurrent creator. Its recovery checks the code's latest UsedBy summary
+// before attempting redemption again, and the creation and grant phases have
+// separate persistence lifetimes. Command replay uses the bound executor; a
+// nil redemption service rejects only the endpoints that require that service.
+
+// RedeemAdministrator supplies credential administration and filtered rows for
+// HTTP response mapping.
 type RedeemAdministrator interface {
+	// ListRedeemCodes returns filtered page rows and the matching total for
+	// administrator listing or export. Callers supply normalized search text and
+	// sorting; the total describes all matches rather than the returned page
+	// length.
 	ListRedeemCodes(ctx context.Context, page, pageSize int, codeType, status, search string, sortBy, sortOrder string) ([]billing.RedeemCode, int64, error)
+	// GetRedeemCode returns the credential selected by its record ID for
+	// administrator mapping. A missing record returns the billing not-found
+	// error; hydration and effective status belong to the administrator's
+	// repository.
 	GetRedeemCode(ctx context.Context, id int64) (*billing.RedeemCode, error)
+	// GenerateRedeemCodes validates supplied count, code text and entitlement
+	// terms before creating credentials. The concrete administrator creates
+	// sequentially, so a later create failure can leave earlier credentials
+	// persisted even though this call returns an error.
 	GenerateRedeemCodes(ctx context.Context, input *billing.GenerateRedeemCodesInput) ([]billing.RedeemCode, error)
+	// UpdateRedeemCode applies optional editable terms and returns the refreshed
+	// credential. Expiry presence distinguishes clearing from omission, used
+	// grant values stay immutable, and the concrete administrator owns mutation
+	// transaction scope and response rereading.
 	UpdateRedeemCode(ctx context.Context, id int64, input *billing.UpdateRedeemCodeInput) (*billing.RedeemCode, error)
+	// DeleteRedeemCode removes a credential eligible for administration deletion
+	// and returns a read or delete error otherwise. The concrete administrator
+	// reads before deleting, so callers do not receive a locked read/delete
+	// guarantee.
 	DeleteRedeemCode(ctx context.Context, id int64) error
+	// BatchDeleteRedeemCodes attempts the supplied record sequence and returns
+	// the number deleted. The concrete administrator skips unreadable, used or
+	// failed records, so a successful reply can contain a partial count and
+	// repeated IDs remain repeated attempts.
 	BatchDeleteRedeemCodes(ctx context.Context, ids []int64) (int64, error)
+	// ExpireRedeemCode marks the selected record's stored status expired and
+	// returns its updated view. The concrete administrator performs a read then
+	// update, propagating either error without a locked transaction around the
+	// pair.
 	ExpireRedeemCode(ctx context.Context, id int64) (*billing.RedeemCode, error)
 }
 
@@ -38,13 +82,20 @@ type redeemClaimLimitRequest struct {
 
 // AdminRedeemHandler handles admin redeem code management.
 type AdminRedeemHandler struct {
+	// Executor uses the app-bound coordinator for generation and
+	// create-and-redeem replay. Bind before serving requests; unbound fixtures
+	// invoke their callbacks directly with default retention periods.
 	idempotencyhttp.Executor
 
-	adminService  RedeemAdministrator
-	redeemService *billing.RedeemService
+	adminService RedeemAdministrator // credential administration and listing dependency
+	// redeemService is required by CreateAndRedeem and BatchUpdate. Those
+	// endpoints return an internal error when it is nil; other administration
+	// endpoints use adminService.
+	redeemService *billing.RedeemService // optional grant and batch-update service
 }
 
-// GenerateRedeemCodesRequest supplies redemption code generation parameters.
+// GenerateRedeemCodesRequest supplies bounded creation count, optional code
+// and credential grant terms.
 type GenerateRedeemCodesRequest struct {
 	RequiresPayment bool                         `json:"requires_payment"` // 默认允许所有用户领取
 	Code            string                       `json:"code" binding:"omitempty,max=32"`
@@ -58,7 +109,8 @@ type GenerateRedeemCodesRequest struct {
 	CouponTerms     *billing.RechargeCouponTerms `json:"coupon_terms"`
 }
 
-// UpdateRedeemCodeRequest supplies optional redemption code changes.
+// UpdateRedeemCodeRequest represents optional single-credential terms with
+// distinct expiry omission and clearing.
 type UpdateRedeemCodeRequest struct {
 	RequiresPayment *bool                        `json:"requires_payment"` // 省略时保持领取条件
 	Value           *float64                     `json:"value"`
@@ -68,8 +120,8 @@ type UpdateRedeemCodeRequest struct {
 	CouponTerms     *billing.RechargeCouponTerms `json:"coupon_terms"`
 }
 
-// CreateAndRedeemCodeRequest represents creating a fixed code and redeeming it for a target user.
-// An omitted Type defaults to balance.
+// CreateAndRedeemCodeRequest names a fixed credential, target recipient and
+// proposed creation terms.
 type CreateAndRedeemCodeRequest struct {
 	Code          string                       `json:"code" binding:"required,min=3,max=128"`
 	Type          string                       `json:"type" binding:"omitempty,oneof=balance concurrency subscription invitation coupon"` // 省略时默认 balance
@@ -82,7 +134,10 @@ type CreateAndRedeemCodeRequest struct {
 	ExpiresInDays *int                         `json:"expires_in_days" binding:"omitempty,min=1,max=3650"`
 }
 
-// NewAdminRedeemHandler constructs the administrator redemption handler.
+// NewAdminRedeemHandler binds a usable administrator and an optional
+// redemption service with an unbound executor. The route owner supplies
+// authorization, app construction binds command replay, and missing redemption
+// service is handled by its two dependent endpoints.
 func NewAdminRedeemHandler(adminService RedeemAdministrator, redeemService *billing.RedeemService) *AdminRedeemHandler {
 	return &AdminRedeemHandler{
 		adminService:  adminService,
@@ -90,8 +145,17 @@ func NewAdminRedeemHandler(adminService RedeemAdministrator, redeemService *bill
 	}
 }
 
-// ResolveRedeemCodeExpiresAt accepts either Unix seconds or days from now and returns UTC. Zero or omitted expiry
-// returns nil.
+// ResolveRedeemCodeExpiresAt returns an optional UTC expiry from one
+// absolute-seconds or relative-day input. Missing or zero absolute seconds
+// return nil, and supplying both pointers is a conflict even when the absolute
+// value is zero. Negative seconds and relative days outside one through
+// 3,650 are rejected.
+//
+// Relative days use calendar addition from current UTC time; absolute seconds
+// have whole-second precision and must be strictly future at this call. Each
+// invocation uses its own wall-clock observation, so callers resolving
+// relative expiry retain the returned value through their subsequent create or
+// grant operation.
 func ResolveRedeemCodeExpiresAt(expiresAt *int64, expiresInDays *int) (*time.Time, error) {
 	if expiresAt != nil && *expiresAt < 0 {
 		return nil, apperror.BadRequest("REDEEM_CODE_EXPIRES_AT_INVALID", "expires_at must be greater than or equal to zero")
@@ -102,6 +166,7 @@ func ResolveRedeemCodeExpiresAt(expiresAt *int64, expiresInDays *int) (*time.Tim
 
 	now := time.Now().UTC()
 	if expiresInDays != nil {
+		// Match the JSON binding range for direct helper callers too.
 		if *expiresInDays <= 0 || *expiresInDays > 3650 {
 			return nil, apperror.BadRequest("REDEEM_CODE_EXPIRES_IN_DAYS_INVALID", "expires_in_days must be between 1 and 3650")
 		}
@@ -112,6 +177,8 @@ func ResolveRedeemCodeExpiresAt(expiresAt *int64, expiresInDays *int) (*time.Tim
 		return nil, nil
 	}
 
+	// Absolute input represents whole seconds since the epoch and is returned in
+	// UTC.
 	expires := time.Unix(*expiresAt, 0).UTC()
 	if !expires.After(now) {
 		return nil, apperror.BadRequest("REDEEM_CODE_EXPIRES_AT_INVALID", "expires_at must be in the future")
@@ -170,11 +237,19 @@ func (h *AdminRedeemHandler) List(c *gin.Context) {
 	response.Paginated(c, out, total, page, pageSize)
 }
 
-// normalizeRedeemSearch trims surrounding whitespace and keeps at most 100 Unicode code points.
+// normalizeRedeemSearch trims outer whitespace and keeps the first one hundred
+// Unicode code points for both listing and export. Go string iteration yields
+// each character's starting byte index, so truncation ends before the next
+// whole character rather than at a guessed byte limit. Empty or all-whitespace
+// input returns an empty string. Shorter inputs retain their trimmed text, and
+// the same helper gives both endpoints identical search terms for their
+// service queries.
 func normalizeRedeemSearch(search string) string {
 	search = strings.TrimSpace(search)
 	count := 0
 	for index := range search {
+		// The shared list/export search limit ends at a character's starting byte
+		// index, keeping valid Unicode text intact.
 		if count == 100 {
 			return search[:index]
 		}
@@ -183,7 +258,9 @@ func normalizeRedeemSearch(search string) string {
 	return search
 }
 
-// GetByID handles getting a redeem code by ID
+// GetByID parses a signed decimal record ID and maps the administrator's
+// credential response. Malformed text returns bad request; zero and negative
+// values reach the service, and read failures use shared error mapping.
 // GET /api/v1/admin/redeem-codes/:id
 func (h *AdminRedeemHandler) GetByID(c *gin.Context) {
 	codeID, err := strconv.ParseInt(c.Param("id"), 10, 64)
@@ -201,7 +278,17 @@ func (h *AdminRedeemHandler) GetByID(c *gin.Context) {
 	response.Success(c, RedeemCodeFromServiceAdmin(code))
 }
 
-// Update applies optional changes to a redemption code.
+// Update applies optional single-code terms while retaining the difference
+// between omitted expiry and an explicit clear. Invalid signed ID text or JSON
+// stops before the administrator call; other validation and mutation errors
+// use shared HTTP mapping. A missing expiry pointer leaves ExpiresAtSet false,
+// while zero sets the flag with a nil time and positive seconds supply a time
+// value.
+//
+// The administrator owns used-value, plan, capacity and future-expiry checks
+// plus transaction handling. Request pointers pass through for synchronous
+// consumption, and success maps the administrator's refreshed credential
+// rather than constructing a response from requested fields.
 // PUT /api/v1/admin/redeem-codes/:id
 func (h *AdminRedeemHandler) Update(c *gin.Context) {
 	codeID, err := strconv.ParseInt(c.Param("id"), 10, 64)
@@ -225,7 +312,9 @@ func (h *AdminRedeemHandler) Update(c *gin.Context) {
 		ExpiresAtSet:    req.ExpiresAt != nil,
 	}
 	if req.ExpiresAt != nil && *req.ExpiresAt > 0 {
-		// Zero clears expiry; omission leaves it unchanged.
+		// Convert positive Unix seconds after recording presence separately; an
+		// explicit zero therefore reaches the service as a clear rather than
+		// omission.
 		t := time.Unix(*req.ExpiresAt, 0)
 		input.ExpiresAt = &t
 	}
@@ -239,7 +328,11 @@ func (h *AdminRedeemHandler) Update(c *gin.Context) {
 	response.Success(c, RedeemCodeFromServiceAdmin(code))
 }
 
-// Generate handles generating new redeem codes
+// Generate binds bounded count and category, trims custom code text and
+// resolves optional expiry before command execution. The executor hashes the
+// normalized request with its supplied expiry inputs; the resolved time is
+// retained for this callback, and administrator validation/creation errors use
+// the command response helper.
 // POST /api/v1/admin/redeem-codes/generate
 func (h *AdminRedeemHandler) Generate(c *gin.Context) {
 	var req GenerateRedeemCodesRequest
@@ -278,7 +371,18 @@ func (h *AdminRedeemHandler) Generate(c *gin.Context) {
 	})
 }
 
-// CreateAndRedeem creates a fixed redeem code and redeems it for a target user in one step.
+// CreateAndRedeem creates a fixed single-use credential when missing and
+// redeems it for the requested recipient. Missing redemption service or
+// invalid request/expiry stops first; omitted type becomes balance, and
+// subscription input requires a positive plan ID before command replay or code
+// lookup.
+//
+// Existing credentials use their stored terms and the latest UsedBy summary
+// for recovery. Creation failure triggers a reread that can resolve a
+// concurrent creator's record; if that reread fails, the original create error
+// returns. Credential creation and redemption are separate service operations,
+// so failed redemption can leave a newly created code for a later request.
+// Bound command replay determines whether the callback runs again.
 // POST /api/v1/admin/redeem-codes/create-and-redeem
 func (h *AdminRedeemHandler) CreateAndRedeem(c *gin.Context) {
 	if h.redeemService == nil {
@@ -311,6 +415,9 @@ func (h *AdminRedeemHandler) CreateAndRedeem(c *gin.Context) {
 	}
 
 	h.ExecuteAdminIdempotentJSON(c, "admin.redeem_codes.create_and_redeem", req, h.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
+		// Resolve an existing record before creation so a repeated fixed-code
+		// request can continue from persisted creation or a completed recipient
+		// summary.
 		existing, err := h.redeemService.GetByCode(ctx, req.Code)
 		if err == nil {
 			return h.resolveCreateAndRedeemExisting(ctx, existing, req)
@@ -319,6 +426,9 @@ func (h *AdminRedeemHandler) CreateAndRedeem(c *gin.Context) {
 			return nil, err
 		}
 
+		// Persist the credential before redemption starts. If grant processing later
+		// fails, this created record remains available to the existing-code recovery
+		// path.
 		createErr := h.redeemService.CreateCode(ctx, &billing.RedeemCode{
 			Code:        req.Code,
 			Type:        req.Type,
@@ -331,7 +441,8 @@ func (h *AdminRedeemHandler) CreateAndRedeem(c *gin.Context) {
 			CouponTerms: req.CouponTerms,
 		})
 		if createErr != nil {
-			// A concurrent creator may have won the unique-code race. Re-read and check used_by for idempotent success.
+			// Reread after any create error to resolve a record another creator may
+			// have supplied; if rereading fails, keep the original creation error.
 			existingAfterCreateErr, getErr := h.redeemService.GetByCode(ctx, req.Code)
 			if getErr == nil {
 				return h.resolveCreateAndRedeemExisting(ctx, existingAfterCreateErr, req)
@@ -362,7 +473,9 @@ func (h *AdminRedeemHandler) resolveCreateAndRedeemExisting(ctx context.Context,
 		return gin.H{"redeem_code": RedeemCodeFromServiceAdmin(existing)}, nil
 	}
 
-	// Resume redemption when an earlier request created the code but stopped before redeeming it.
+	// A nonmatching recipient summary can still describe an incomplete creation.
+	// Expiry and CanUse decide whether attempting its grant can continue that
+	// request.
 	if existing.IsExpired() {
 		return nil, billing.ErrRedeemCodeExpired
 	}
@@ -376,6 +489,9 @@ func (h *AdminRedeemHandler) resolveCreateAndRedeemExisting(ctx context.Context,
 			!errors.Is(err, billing.ErrRedeemCodeAlreadyUsed) {
 			return nil, err
 		}
+		// Usage-related failures can follow another completed attempt. Inspect the
+		// latest recipient summary; a failed reread stays a conflict instead of
+		// replacing it with a lookup error.
 		if latest, getErr := h.redeemService.GetByCode(ctx, existing.Code); getErr == nil && latest != nil {
 			if latest.UsedBy != nil && *latest.UsedBy == userID {
 				return gin.H{"redeem_code": RedeemCodeFromServiceAdmin(latest)}, nil
@@ -386,7 +502,10 @@ func (h *AdminRedeemHandler) resolveCreateAndRedeemExisting(ctx context.Context,
 	return nil, apperror.Conflict("REDEEM_CODE_CONFLICT", "redeem code already used by another user")
 }
 
-// Delete handles deleting a redeem code
+// Delete parses a signed record ID and delegates eligible credential deletion
+// to the administrator. Malformed text returns bad request; service failures
+// use shared error mapping, and completion returns the existing success
+// message.
 // DELETE /api/v1/admin/redeem-codes/:id
 func (h *AdminRedeemHandler) Delete(c *gin.Context) {
 	codeID, err := strconv.ParseInt(c.Param("id"), 10, 64)
@@ -404,11 +523,17 @@ func (h *AdminRedeemHandler) Delete(c *gin.Context) {
 	response.Success(c, gin.H{"message": "Redeem code deleted successfully"})
 }
 
-// BatchDelete handles batch deleting redeem codes
+// BatchDelete requires a nonempty record ID sequence and returns the
+// administrator's deleted count. Invalid JSON returns bad request; the
+// concrete administrator permits partial independent deletion, so a successful
+// reply can report fewer deletes than supplied IDs.
 // POST /api/v1/admin/redeem-codes/batch-delete
 func (h *AdminRedeemHandler) BatchDelete(c *gin.Context) {
 	var req struct {
-		IDs []int64 `json:"ids" binding:"required,min=1"`
+		// IDs retain requested order and duplicates for the administrator's
+		// independent delete attempts. The nonempty binding requirement does not
+		// validate individual IDs or promise an aggregate transaction.
+		IDs []int64 `json:"ids" binding:"required,min=1"` // requested credential deletion sequence
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid request: "+err.Error())
@@ -427,7 +552,10 @@ func (h *AdminRedeemHandler) BatchDelete(c *gin.Context) {
 	})
 }
 
-// BatchUpdate applies batch field changes through the redemption service.
+// BatchUpdate requires its redemption service, binds IDs and optional fields,
+// and delegates validated changes through that service. Missing configuration
+// or invalid JSON stops first; service errors use shared mapping, and success
+// reports the updated count.
 // POST /api/v1/admin/redeem-codes/batch-update
 func (h *AdminRedeemHandler) BatchUpdate(c *gin.Context) {
 	if h.redeemService == nil {
@@ -456,6 +584,16 @@ func (h *AdminRedeemHandler) BatchUpdate(c *gin.Context) {
 	})
 }
 
+// RedeemBatchUpdateFieldsFromDTO carries optional field pointers and the
+// expiry presence/value pair into billing input. An omitted expiry stays
+// unset, an explicit null carries Set true with a nil time, and a parsed
+// timestamp retains its pointer. Keeping presence distinct lets the service
+// separate an unchanged expiry from a requested clear.
+//
+// Other pointers are shared for synchronous validation and mutation; callers
+// keep them unchanged while the service consumes the returned fields. This
+// conversion performs no entitlement validation, so the service decides which
+// batch fields are supported.
 func RedeemBatchUpdateFieldsFromDTO(in BatchUpdateRedeemCodeFields) billing.RedeemCodeBatchUpdateFields {
 	out := billing.RedeemCodeBatchUpdateFields{
 		Status:      in.Status,
@@ -472,7 +610,9 @@ func RedeemBatchUpdateFieldsFromDTO(in BatchUpdateRedeemCodeFields) billing.Rede
 	return out
 }
 
-// Expire handles expiring a redeem code
+// Expire parses a signed record ID and asks the administrator to mark its
+// stored status expired. Invalid numeric text returns bad request; service
+// failures use shared mapping, and success maps the resulting credential view.
 // POST /api/v1/admin/redeem-codes/:id/expire
 func (h *AdminRedeemHandler) Expire(c *gin.Context) {
 	codeID, err := strconv.ParseInt(c.Param("id"), 10, 64)
@@ -490,7 +630,11 @@ func (h *AdminRedeemHandler) Expire(c *gin.Context) {
 	response.Success(c, RedeemCodeFromServiceAdmin(code))
 }
 
-// Export handles exporting redeem codes to CSV
+// Export returns the first ten thousand matching credentials as CSV using the
+// same search and sort inputs as List. Sorting defaults to ID descending;
+// finite values use two decimal places and timestamps omit offsets. Service or CSV
+// write/flush failures return before attachment output, and optional
+// recipient/time fields use empty cells.
 // GET /api/v1/admin/redeem-codes/export
 func (h *AdminRedeemHandler) Export(c *gin.Context) {
 	codeType := c.Query("type")
@@ -499,7 +643,8 @@ func (h *AdminRedeemHandler) Export(c *gin.Context) {
 	sortBy := c.DefaultQuery("sort_by", "id")
 	sortOrder := c.DefaultQuery("sort_order", "desc")
 
-	// Export at most 10000 matching codes using the first page.
+	// Limit the download to one page of ten thousand matches; any additional
+	// matching credentials remain outside this CSV response.
 	codes, _, err := h.adminService.ListRedeemCodes(c.Request.Context(), 1, 10000, codeType, status, search, sortBy, sortOrder)
 	if err != nil {
 		response.ErrorFrom(c, err)
@@ -539,6 +684,8 @@ func (h *AdminRedeemHandler) Export(c *gin.Context) {
 		if code.User != nil {
 			usedByEmail = code.User.Email
 		}
+		// CSV timestamps use second precision and omit zone offsets, exposing each
+		// stored time's wall-clock text to spreadsheet readers.
 		usedAt := ""
 		if code.UsedAt != nil {
 			usedAt = code.UsedAt.Format("2006-01-02 15:04:05")
@@ -575,6 +722,8 @@ func (h *AdminRedeemHandler) Export(c *gin.Context) {
 		}
 	}
 
+	// Flush before setting download headers so buffered CSV errors become a JSON
+	// failure instead of a partially published attachment.
 	writer.Flush()
 	if err := writer.Error(); err != nil {
 		response.InternalError(c, "Failed to export redeem codes: "+err.Error())

@@ -6,6 +6,15 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/billing"
 )
 
+// checkout_types.go defines purchase inputs and the order or OAuth
+// continuation returned to checkout clients.
+// Checkout can return either a newly created local order or a WeChat
+// OAuth step required before creating it. Monetary fields describe the
+// base or credited entitlement and the separate channel amount, while
+// provider-specific payloads carry the next action expected by the
+// checkout frontend.
+
+// CreateOrderRequest supplies buyer, product, channel, and client context for checkout.
 type CreateOrderRequest struct {
 	UserID          int64
 	Amount          float64
@@ -26,6 +35,10 @@ type CreateOrderRequest struct {
 
 	couponSnapshot *billing.RechargeCouponSnapshot
 }
+
+// CreateOrderResponse returns checkout amounts and the provider-specific next action.
+// ResultType selects that action; an OAuth-required response precedes
+// order creation and leaves OrderID and stored-order status unset.
 type CreateOrderResponse struct {
 	OrderID                       int64                           `json:"order_id"`
 	Amount                        float64                         `json:"amount"`

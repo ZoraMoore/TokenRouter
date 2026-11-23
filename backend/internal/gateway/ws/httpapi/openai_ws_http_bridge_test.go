@@ -35,7 +35,22 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
 )
 
-// TestGrokWSModelUsesCanonicalID checks the bridge's final model normalization.
+// A WS continuation executed over HTTP removes previous_response_id after
+// ingress reconstructs its retained input. Function-only upstream requests
+// lower custom and namespace tools, then restore client tool forms in output
+// and retain declaration mappings for later omitted-tool turns.
+//
+// A terminal event can provide usage and a failed result even when the adapter
+// returns no ordinary error. Bare-error synthesis, pre-output failover and
+// already delivered partial output therefore have different asserted results.
+// Current-turn replay after a later 429 carries matching call context to a
+// replacement provider while the client keeps its earlier response. Buffered
+// worker outcomes let network fixtures inspect completion and continuation
+// separately from reading client events.
+
+// TestGrokWSModelUsesCanonicalID resolves an explicitly named Grok model and
+// an omitted model through bridge helpers. The named ID remains grok; omission
+// selects the upstream default while leaving the billing model empty.
 func TestGrokWSModelUsesCanonicalID(t *testing.T) {
 	provider := &gatewayprovider.ExecutionProvider{Record: providercore.Record{LoadLocation: time.LoadLocation, Platform: capability.PlatformGrok, Type: capability.ProviderTypeOAuth, Credentials: map[string]any{}}}
 	require.Equal(t, "grok", resolveGrokWSUpstreamModel(provider, []byte(`{"model":"grok"}`), "grok"))
@@ -50,6 +65,10 @@ func TestGrokWSModelUsesCanonicalID(t *testing.T) {
 	require.Equal(t, xai.DefaultResponsesModel, upstreamModel)
 }
 
+// TestGrokContentPolicySSEErrorDoesNotMutateOrFailover supplies a
+// new_sensitive error inside Grok HTTP 200 SSE. The client receives that code
+// with a nonnil result and ordinary error, while failover, provider blocking
+// and repository mutation counters remain absent.
 func TestGrokContentPolicySSEErrorDoesNotMutateOrFailover(t *testing.T) {
 	repo := &grokQuotaProviderRepo{}
 	upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
@@ -88,6 +107,9 @@ func TestGrokContentPolicySSEErrorDoesNotMutateOrFailover(t *testing.T) {
 	require.False(t, wsFixtureProviderBlocked(svc, provider))
 }
 
+// wsFixtureRuntimeOptions returns the fixture's WS settings pointer or nil
+// when options are absent. The pointer aliases the original WS field, so
+// subsequent fixture writes are visible through the returned configuration.
 func wsFixtureRuntimeOptions(options *wsFixtureOptions) *OpenAIWSOptions {
 	if options == nil {
 		return nil
@@ -95,6 +117,10 @@ func wsFixtureRuntimeOptions(options *wsFixtureOptions) *OpenAIWSOptions {
 	return &options.WS
 }
 
+// TestResolveOpenAIWSClientFirstMessageTimeout compares absent settings,
+// zero-valued settings and an explicit 120-second override. The first two
+// select thirty seconds and the positive override becomes the returned
+// duration.
 func TestResolveOpenAIWSClientFirstMessageTimeout(t *testing.T) {
 	defaultTimeout := time.Duration(30) * time.Second
 	require.Equal(t, defaultTimeout, ResolveOpenAIWSClientFirstMessageTimeout(nil))
@@ -106,6 +132,10 @@ func TestResolveOpenAIWSClientFirstMessageTimeout(t *testing.T) {
 	require.Equal(t, 120*time.Second, ResolveOpenAIWSClientFirstMessageTimeout(wsFixtureRuntimeOptions(options)))
 }
 
+// TestPrepareOpenAIWSHTTPBridgeBodyStripsWSFields converts a WS request
+// carrying transport controls and a large integer. Conversion removes type,
+// generate and continuation, forces streaming, retains model/input and exact
+// integer bytes, and rejects trailing JSON.
 func TestPrepareOpenAIWSHTTPBridgeBodyStripsWSFields(t *testing.T) {
 	body, err := prepareOpenAIWSHTTPBridgeBody(nil, []byte(`{"type":"response.create","generate":true,"model":"gpt-5","stream":false,"previous_response_id":"resp_prev","input":"hi","sequence":900719925474099312345}`))
 	require.NoError(t, err)
@@ -120,6 +150,10 @@ func TestPrepareOpenAIWSHTTPBridgeBodyStripsWSFields(t *testing.T) {
 	require.Error(t, err)
 }
 
+// TestPrepareOpenAIWSHTTPBridgeBodyPreservesUnknownModelReasoning supplies
+// explicit none effort for an unknown model to custom and official API Key
+// providers. Both bridge-body conversions retain none, limiting this test to
+// conversion before later model preparation.
 func TestPrepareOpenAIWSHTTPBridgeBodyPreservesUnknownModelReasoning(t *testing.T) {
 	payload := []byte(`{"type":"response.create","model":"company-coding-model","reasoning":{"effort":"none"},"input":"hi"}`)
 	compatible := &gatewayprovider.ExecutionProvider{Record: providercore.Record{LoadLocation: time.LoadLocation, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey, Credentials: map[string]any{
@@ -135,6 +169,10 @@ func TestPrepareOpenAIWSHTTPBridgeBodyPreservesUnknownModelReasoning(t *testing.
 	require.Equal(t, "none", gjson.GetBytes(officialBody, "reasoning.effort").String())
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurn_KeepsOutboundAndObservedServiceTiersSeparate
+// sends priority while the terminal declares default. The upstream request and
+// result ServiceTier retain priority, while UpstreamResponseServiceTier and
+// UpstreamResponseModel retain the observed response values.
 func TestProxyOpenAIWSHTTPBridgeTurn_KeepsOutboundAndObservedServiceTiersSeparate(t *testing.T) {
 	// 上游在建立响应时回显请求档位，完成时单独声明实际档位。
 	sse := `data: {"type":"response.created","response":{"id":"resp_tier","model":"gpt-5.5","service_tier":"priority"}}
@@ -169,6 +207,10 @@ data: {"type":"response.completed","response":{"id":"resp_tier","status":"comple
 	require.Equal(t, "gpt-5.5", result.UpstreamResponseModel)
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurn_NormalizesFastWithoutLosingObservedDefault
+// sends the fast alias and receives an upstream default declaration. The
+// result records canonical priority for the outbound tier and separately keeps
+// default and the observed model.
 func TestProxyOpenAIWSHTTPBridgeTurn_NormalizesFastWithoutLosingObservedDefault(t *testing.T) {
 	// The client alias fast is canonicalized to priority while the local observer
 	// independently captures the upstream default declaration.
@@ -199,6 +241,11 @@ func TestProxyOpenAIWSHTTPBridgeTurn_NormalizesFastWithoutLosingObservedDefault(
 	require.Equal(t, "gpt-5.5", result.UpstreamResponseModel)
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnAPIKeyAdaptsClientTools sends a custom tool
+// declaration and matching historical call/output through an API Key bridge.
+// Upstream bytes use function tools. The output-item event restores custom
+// input and omits arguments; completed output and saved replay retain the same
+// client call type and input.
 func TestProxyOpenAIWSHTTPBridgeTurnAPIKeyAdaptsClientTools(t *testing.T) {
 	sse := strings.Join([]string{
 		`data: {"type":"response.output_item.added","sequence_number":0,"output_index":0,"item":{"type":"function_call","id":"item_exec","call_id":"call_exec","name":"exec","status":"in_progress"}}`,
@@ -270,6 +317,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnAPIKeyAdaptsClientTools(t *testing.T) {
 	require.Equal(t, "pwd", gjson.GetBytes(replayInput[0], "input").String())
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnAPIKeyRestoresClientToolsInResponseDone ends
+// a lowered custom-tool stream with response.done. Four returned events
+// include a resequenced terminal with restored custom call input and no
+// arguments; retained tool replay also uses custom_tool_call.
 func TestProxyOpenAIWSHTTPBridgeTurnAPIKeyRestoresClientToolsInResponseDone(t *testing.T) {
 	sse := strings.Join([]string{
 		`data: {"type":"response.output_item.added","sequence_number":0,"output_index":0,"item":{"type":"function_call","id":"item_exec","call_id":"call_exec","name":"exec","status":"in_progress"}}`,
@@ -320,6 +371,11 @@ func TestProxyOpenAIWSHTTPBridgeTurnAPIKeyRestoresClientToolsInResponseDone(t *t
 	require.Equal(t, "custom_tool_call", gjson.GetBytes(replayInput[0], "type").String())
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnGrokPromotesDiscoveryAndRestoresNamespaceSSE
+// supplies tool_search discoveries containing a namespace function. Grok
+// receives a flattened declaration and sanitized output, while stored mapping
+// and emitted added, done and terminal items restore namespace and function
+// names.
 func TestProxyOpenAIWSHTTPBridgeTurnGrokPromotesDiscoveryAndRestoresNamespaceSSE(t *testing.T) {
 	sse := strings.Join([]string{
 		`data: {"type":"response.output_item.added","sequence_number":0,"output_index":0,"item":{"type":"function_call","id":"item_spawn","call_id":"call_spawn","name":"multi_agent_v1__spawn_agent","status":"in_progress"}}`,
@@ -386,6 +442,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnGrokPromotesDiscoveryAndRestoresNamespaceSSE
 	require.Equal(t, "multi_agent_v1", gjson.GetBytes(events[3], "response.output.0.namespace").String())
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnGrokInheritsToolSearchAndPromotesFollowupDiscovery
+// first declares tool_search then omits tools on a discovery turn. The second
+// request inherits search, promotes the namespace function, retains cache
+// identity and restores that function in terminal output.
 func TestProxyOpenAIWSHTTPBridgeTurnGrokInheritsToolSearchAndPromotesFollowupDiscovery(t *testing.T) {
 	firstSSE := "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_first\",\"output\":[],\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"
 	secondSSE := "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_second\",\"output\":[{\"type\":\"function_call\",\"id\":\"item_spawn\",\"call_id\":\"call_spawn\",\"name\":\"multi_agent_v1__spawn_agent\",\"arguments\":\"{}\"}],\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"
@@ -439,9 +499,13 @@ func TestProxyOpenAIWSHTTPBridgeTurnGrokInheritsToolSearchAndPromotesFollowupDis
 	require.Equal(t, "multi_agent_v1", gjson.GetBytes(events[0], "response.output.0.namespace").String())
 }
 
+// TestOpenAIWSHTTPBridgeAPIKeyReusesClientToolMappingWhenFollowupOmitsTools
+// declares a custom tool before a later output-only request. Both HTTP bodies
+// contain the lowered function, and the followup output becomes
+// function_call_output with its client item ID removed.
 func TestOpenAIWSHTTPBridgeAPIKeyReusesClientToolMappingWhenFollowupOmitsTools(t *testing.T) {
 	response := func(id string) *http.Response {
-		body := `data: {"type":"response.completed","response":{"id":"` + id + `","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\n"
+		body := `data: {"type":"response.completed","response":{"id":"` + id + `","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\n" // scripted successful terminal SSE bytes
 		return &http.Response{
 			StatusCode: http.StatusOK,
 			Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
@@ -482,6 +546,11 @@ func TestOpenAIWSHTTPBridgeAPIKeyReusesClientToolMappingWhenFollowupOmitsTools(t
 	require.False(t, gjson.GetBytes(upstream.bodies[1], "input.0.id").Exists())
 }
 
+// TestOpenAIWSHTTPBridgeFullCustomToolHistoryWithoutPreviousResponseIDDoesNotReplay
+// sends anchored continuation followed by repeated unanchored complete tool
+// history. The anchored body keeps its surviving prior input; each complete
+// history contains its three supplied items once, with matching call and
+// output IDs.
 func TestOpenAIWSHTTPBridgeFullCustomToolHistoryWithoutPreviousResponseIDDoesNotReplay(t *testing.T) {
 	completed := func(responseID string, output string) string {
 		return "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"" + responseID + "\",\"model\":\"gpt-5.1\",\"output\":" + output + ",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"
@@ -509,6 +578,8 @@ func TestOpenAIWSHTTPBridgeFullCustomToolHistoryWithoutPreviousResponseIDDoesNot
 		},
 	}
 
+	// Buffer session return while four client responses are consumed, then
+	// inspect completed HTTP bodies for repeated history under that same execution.
 	errCh := make(chan error, 1)
 	wsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := coderws.Accept(w, r, nil)
@@ -577,6 +648,10 @@ func TestOpenAIWSHTTPBridgeFullCustomToolHistoryWithoutPreviousResponseIDDoesNot
 	}
 }
 
+// TestOpenAIWSHTTPBridgeObjectToolOutputWithoutPreviousResponseIDReplaysMatchingCall
+// receives a custom call then supplies an unanchored output object. The second
+// HTTP input expands to three entries containing the prior call and the output
+// with the same call_id.
 func TestOpenAIWSHTTPBridgeObjectToolOutputWithoutPreviousResponseIDReplaysMatchingCall(t *testing.T) {
 	completed := func(responseID string, output string) string {
 		return "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"" + responseID + "\",\"model\":\"gpt-5.1\",\"output\":" + output + ",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"
@@ -602,6 +677,8 @@ func TestOpenAIWSHTTPBridgeObjectToolOutputWithoutPreviousResponseIDReplaysMatch
 		},
 	}
 
+	// Retain the server outcome until both client terminals arrive, making the
+	// second recorded input available after matching-call replay has finished.
 	errCh := make(chan error, 1)
 	wsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := coderws.Accept(w, r, nil)
@@ -661,6 +738,10 @@ func TestOpenAIWSHTTPBridgeObjectToolOutputWithoutPreviousResponseIDReplaysMatch
 	require.Equal(t, "call_1", secondInput[2].Get("call_id").String())
 }
 
+// TestOpenAIWSHTTPBridgeDecisionKeepsSmallFramesOnWS compares sizes below and
+// at the threshold plus a supplied continuation. Only the unanchored equality
+// case bridges for ordinary providers; Grok selects HTTP even for a small
+// anchored payload.
 func TestOpenAIWSHTTPBridgeDecisionKeepsSmallFramesOnWS(t *testing.T) {
 	svc := newWSFixture(wsFixtureInputs{options: &wsFixtureOptions{WS: OpenAIWSOptions{HTTPBridgeThresholdBytes: 100}}})
 
@@ -671,16 +752,22 @@ func TestOpenAIWSHTTPBridgeDecisionKeepsSmallFramesOnWS(t *testing.T) {
 	require.True(t, svc.shouldBridgeOpenAIWSHTTP(&gatewayprovider.ExecutionProvider{Record: providercore.Record{LoadLocation: time.LoadLocation, Platform: capability.PlatformGrok}}, 1, "resp_existing"))
 }
 
+// TestOpenAIWSPassthroughFirstMessageBridgeDecision compares size, event type,
+// duplicate keys and malformed JSON before dedicated dialing. Large valid
+// unanchored creates bridge, including absent/null/blank type; small,
+// anchored, duplicate, nonstring and other-event inputs remain outside that
+// choice.
 func TestOpenAIWSPassthroughFirstMessageBridgeDecision(t *testing.T) {
+	// Build an exact-size frame to exercise the inclusive bridge threshold.
 	const threshold = 100
 	svc := newWSFixture(wsFixtureInputs{options: &wsFixtureOptions{WS: OpenAIWSOptions{HTTPBridgeThresholdBytes: threshold}}})
 	exactThresholdPayload := `{"type":"response.create","input":"` +
 		strings.Repeat("x", threshold-len(`{"type":"response.create","input":""}`)) + `"}`
 
 	tests := []struct {
-		name    string
-		payload string
-		want    bool
+		name    string // bridge scenario diagnostic label
+		payload string // client WebSocket request JSON
+		want    bool   // expected bridge selection result
 	}{
 		{name: "oversized without previous response id bridges", payload: `{"type":"response.create","input":"` + strings.Repeat("x", 100) + `"}`, want: true},
 		{name: "omitted type bridges as response create", payload: `{"input":"` + strings.Repeat("x", 100) + `"}`, want: true},
@@ -703,12 +790,19 @@ func TestOpenAIWSPassthroughFirstMessageBridgeDecision(t *testing.T) {
 	}
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnTransportErrorFailoverSafety injects EOF into
+// first and later HTTP exchanges. The first produces a diagnostic 502 failover
+// before client writes; the later turn returns an ordinary failure and writes
+// one 502 error event.
 func TestProxyOpenAIWSHTTPBridgeTurnTransportErrorFailoverSafety(t *testing.T) {
 	tests := []struct {
-		name         string
-		turn         int
-		wantFailover bool
-		wantWrites   int
+		// turn chooses first or later execution; wantFailover selects typed upstream
+		// failure versus ordinary error assertions. Positive wantWrites additionally
+		// checks the emitted error event type and HTTP status.
+		name         string // bridge scenario diagnostic label
+		turn         int    // local bridge execution turn number
+		wantFailover bool   // expected upstream failure marker presence
+		wantWrites   int    // expected client event write count
 	}{
 		{name: "first_turn_fails_over_before_downstream_event", turn: 1, wantFailover: true},
 		{name: "later_turn_does_not_replay_completed_turns", turn: 2, wantWrites: 1},
@@ -760,13 +854,20 @@ func TestProxyOpenAIWSHTTPBridgeTurnTransportErrorFailoverSafety(t *testing.T) {
 	}
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnHTTPStatusFailoverSafety supplies first-turn
+// 401, 429 and 500 responses alongside a later 500. Initial failures retain
+// their status in failover with no writes; later 500 produces one client event
+// and an ordinary error.
 func TestProxyOpenAIWSHTTPBridgeTurnHTTPStatusFailoverSafety(t *testing.T) {
 	tests := []struct {
-		name         string
-		turn         int
-		status       int
-		wantFailover bool
-		wantWrites   int
+		// turn and status supply one failed exchange. wantFailover selects typed
+		// error assertions that retain status; wantWrites records whether that outcome
+		// has already produced a client event for this turn.
+		name         string // bridge scenario diagnostic label
+		turn         int    // local bridge execution turn number
+		status       int    // scripted upstream HTTP failure status
+		wantFailover bool   // expected upstream failure marker presence
+		wantWrites   int    // expected client event write count
 	}{
 		{name: "first_turn_401", turn: 1, status: http.StatusUnauthorized, wantFailover: true},
 		{name: "first_turn_429", turn: 1, status: http.StatusTooManyRequests, wantFailover: true},
@@ -811,6 +912,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnHTTPStatusFailoverSafety(t *testing.T) {
 	}
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnRetriesRejectedFieldBeforeClientOutput
+// scripts an explicit truncation rejection before a completed stream. Two HTTP
+// bodies show truncation present then removed, and the client writer receives
+// only the final completion event.
 func TestProxyOpenAIWSHTTPBridgeTurnRetriesRejectedFieldBeforeClientOutput(t *testing.T) {
 	upstream := &httpUpstreamSequenceRecorder{responses: []*http.Response{
 		{
@@ -855,6 +960,9 @@ func TestProxyOpenAIWSHTTPBridgeTurnRetriesRejectedFieldBeforeClientOutput(t *te
 	require.Equal(t, "response.completed", gjson.GetBytes(writes[0], "type").String())
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnSSEErrorFailoverSafety supplies a rate-limit
+// error inside HTTP 200 for first and second turns. Both return a 429 upstream
+// failure with nil result and no client writes.
 func TestProxyOpenAIWSHTTPBridgeTurnSSEErrorFailoverSafety(t *testing.T) {
 	for _, turn := range []int{1, 2} {
 		t.Run(fmt.Sprintf("turn_%d", turn), func(t *testing.T) {
@@ -891,6 +999,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnSSEErrorFailoverSafety(t *testing.T) {
 	}
 }
 
+// TestBuildOpenAIWSCurrentTurnRetryPayloadRejectsOrphanToolOutput supplies
+// replay containing an output whose call context is missing. Retry
+// construction returns no error but reports unsafe and supplies no replacement
+// payload.
 func TestBuildOpenAIWSCurrentTurnRetryPayloadRejectsOrphanToolOutput(t *testing.T) {
 	payload := []byte(`{"type":"response.create","model":"mapped-model","previous_response_id":"resp_old"}`)
 	fullInput := []json.RawMessage{
@@ -904,6 +1016,10 @@ func TestBuildOpenAIWSCurrentTurnRetryPayloadRejectsOrphanToolOutput(t *testing.
 	require.Nil(t, retryPayload)
 }
 
+// TestBuildOpenAIWSCurrentTurnRetryPayloadRebuildsChainWithoutPreviousResponseID
+// supplies matching call/output replay for provider replacement. The safe
+// result removes the old continuation, restores the client model and retains
+// both input items.
 func TestBuildOpenAIWSCurrentTurnRetryPayloadRebuildsChainWithoutPreviousResponseID(t *testing.T) {
 	payload := []byte(`{"type":"response.create","model":"mapped-model","previous_response_id":"resp_old","input":"continue"}`)
 	fullInput := []json.RawMessage{
@@ -920,6 +1036,10 @@ func TestBuildOpenAIWSCurrentTurnRetryPayloadRebuildsChainWithoutPreviousRespons
 	require.Len(t, gjson.GetBytes(retryPayload, "input").Array(), 2)
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnLaterTurn429FailsOverBeforeClientWrite
+// supplies OAuth 429 on turn 281 with an old continuation. The adapter returns
+// a typed 429 failover and nil result while the client writer count remains
+// zero.
 func TestProxyOpenAIWSHTTPBridgeTurnLaterTurn429FailsOverBeforeClientWrite(t *testing.T) {
 	upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
 		StatusCode: http.StatusTooManyRequests,
@@ -950,6 +1070,11 @@ func TestProxyOpenAIWSHTTPBridgeTurnLaterTurn429FailsOverBeforeClientWrite(t *te
 	require.Zero(t, writes)
 }
 
+// TestOpenAIWSHTTPBridgeLaterTurn429CarriesCurrentTurnReplayPayload completes
+// one turn, fails its tool-output continuation and retries on another
+// provider. Retry bytes remove previous_response_id, retain four conversation
+// items and one matching call, and the client receives the second response
+// without replaying the first turn.
 func TestOpenAIWSHTTPBridgeLaterTurn429CarriesCurrentTurnReplayPayload(t *testing.T) {
 	options := &wsFixtureOptions{}
 	options.Request.URLPolicy.Enabled = false
@@ -995,6 +1120,8 @@ func TestOpenAIWSHTTPBridgeLaterTurn429CarriesCurrentTurnReplayPayload(t *testin
 	nextProvider.Record.Name = "replacement"
 
 	serverErrCh := make(chan error, 1)
+	// Retain one current-turn replay while replacement execution sends its terminal;
+	// the main test can inspect retry bytes after reading that client completion.
 	retryPayloadCh := make(chan []byte, 1)
 	wsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := coderws.Accept(w, r, nil)
@@ -1024,6 +1151,8 @@ func TestOpenAIWSHTTPBridgeLaterTurn429CarriesCurrentTurnReplayPayload(t *testin
 			serverErrCh <- errors.New("missing current-turn retry payload")
 			return
 		}
+		// Send this later turn's replay before invoking the replacement provider, so
+		// assertions inspect the same full-input request that produces the second response.
 		retryPayloadCh <- retryPayload
 		serverErrCh <- svc.ProxyResponsesWebSocketFromClient(
 			r.Context(), ginCtx, conn, &nextProvider, "access-token-b", retryPayload, nil,
@@ -1089,14 +1218,16 @@ func TestOpenAIWSHTTPBridgeLaterTurn429CarriesCurrentTurnReplayPayload(t *testin
 	require.Contains(t, string(upstream.bodies[2]), "second")
 }
 
-// TestProxyOpenAIWSHTTPBridgeTurnRewritesCapacityShedCodeForClient checks retryable server_error output for capacity shedding.
-// Provider policy still receives the unmodified event.
+// TestProxyOpenAIWSHTTPBridgeTurnRewritesCapacityShedCodeForClient compares
+// later bare error and failed-terminal overload frames. Each writes one
+// server_error representation retaining the message; bare-error stream end
+// returns an error while the supplied failed terminal returns nil.
 func TestProxyOpenAIWSHTTPBridgeTurnRewritesCapacityShedCodeForClient(t *testing.T) {
 	tests := []struct {
-		name    string
-		turn    int
-		body    string
-		wantErr bool
+		name    string // bridge scenario diagnostic label
+		turn    int    // local bridge execution turn number
+		body    string // scripted upstream SSE failure bytes
+		wantErr bool   // expected final ordinary error presence
 	}{
 		{
 			name:    "turn2_error_frame",
@@ -1105,7 +1236,8 @@ func TestProxyOpenAIWSHTTPBridgeTurnRewritesCapacityShedCodeForClient(t *testing
 			wantErr: true,
 		},
 		{
-			// Later turns return the rewritten capacity error for the client to retry.
+			// A supplied failed terminal ends the later turn directly, while a bare
+			// error ending at EOF selects synthesis and retains an ordinary error result.
 			name: "turn2_bare_response_failed",
 			turn: 2,
 			body: "data: {\"type\":\"response.failed\",\"response\":{\"id\":\"resp_shed\",\"status\":\"failed\",\"error\":{\"code\":\"server_is_overloaded\",\"message\":\"Our servers are currently overloaded. Please try again later.\"}}}\n\n",
@@ -1148,6 +1280,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnRewritesCapacityShedCodeForClient(t *testing
 	}
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnBareErrorUsesAuthoritativeFailed sends
+// partial text, a structured 403 error and its failed terminal. The result
+// retains terminal usage with nil ordinary error, the client receives text
+// then failure, and provider error writes occur once.
 func TestProxyOpenAIWSHTTPBridgeTurnBareErrorUsesAuthoritativeFailed(t *testing.T) {
 	body := strings.Join([]string{
 		`data: {"type":"response.output_text.delta","response_id":"resp_failed","delta":"partial"}`,
@@ -1182,6 +1318,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnBareErrorUsesAuthoritativeFailed(t *testing.
 	require.Equal(t, "response.failed", gjson.GetBytes(writes[1], "type").String())
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnBareErrorEOFSynthesizesFailed ends after
+// created and a bare invalid-request error. The adapter returns bad request
+// alongside a failed result and synthesizes a failed terminal using the
+// already observed response ID.
 func TestProxyOpenAIWSHTTPBridgeTurnBareErrorEOFSynthesizesFailed(t *testing.T) {
 	body := "data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_eof\",\"status\":\"in_progress\"}}\n\n" +
 		"data: {\"type\":\"error\",\"error\":{\"code\":\"invalid_request\",\"message\":\"bad request\"}}\n\n"
@@ -1208,6 +1348,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnBareErrorEOFSynthesizesFailed(t *testing.T) 
 	require.Equal(t, "resp_eof", gjson.GetBytes(writes[1], "response.id").String())
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnBareErrorFollowedByCompletedUsesCompleted
+// places a recoverable bare error before successful completion. Only created
+// and completed reach the writer, and the result records response.completed
+// with eight input tokens and four output tokens.
 func TestProxyOpenAIWSHTTPBridgeTurnBareErrorFollowedByCompletedUsesCompleted(t *testing.T) {
 	body := strings.Join([]string{
 		`data: {"type":"response.created","response":{"id":"resp_recovered","status":"in_progress"}}`,
@@ -1241,6 +1385,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnBareErrorFollowedByCompletedUsesCompleted(t 
 	require.Equal(t, "response.completed", gjson.GetBytes(writes[1], "type").String())
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnStagesMetadataBeforeCapacityFailover supplies
+// created and in-progress metadata before an overload terminal. The first
+// attempt returns request-scoped retryable failover with nil result and leaves
+// every staged event outside client delivery.
 func TestProxyOpenAIWSHTTPBridgeTurnStagesMetadataBeforeCapacityFailover(t *testing.T) {
 	body := strings.Join([]string{
 		`data: {"type":"response.created","response":{"id":"resp_shed"}}`,
@@ -1280,6 +1428,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnStagesMetadataBeforeCapacityFailover(t *test
 	require.Empty(t, writes)
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnDoesNotReplayCapacityAfterSemanticOutput
+// delivers text before overload failure. Three events reach the writer with
+// rewritten server_error, result remains present and error nil, and the
+// captured log identifies suppressed failover on ws_http_bridge.
 func TestProxyOpenAIWSHTTPBridgeTurnDoesNotReplayCapacityAfterSemanticOutput(t *testing.T) {
 	logSink, restore := captureHandlerStructuredLog(t)
 	defer restore()
@@ -1324,12 +1476,19 @@ func TestProxyOpenAIWSHTTPBridgeTurnDoesNotReplayCapacityAfterSemanticOutput(t *
 	require.True(t, logSink.ContainsFieldValue("path", "ws_http_bridge"))
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnRequiresTerminalEvent ends first-turn streams
+// with DONE alone or after created progress. Both return nil result and
+// upstream failover while the writer receives no staged events, so DONE cannot
+// substitute for response completion.
 func TestProxyOpenAIWSHTTPBridgeTurnRequiresTerminalEvent(t *testing.T) {
 	tests := []struct {
-		name         string
-		body         string
-		wantFailover bool
-		wantWrites   int
+		// body ends at DONE without a response terminal. Both exercised rows expect
+		// wantFailover with no result, while wantWrites checks that progress buffered
+		// before this failure remains outside client delivery.
+		name         string // bridge scenario diagnostic label
+		body         string // scripted upstream SSE failure bytes
+		wantFailover bool   // expected upstream failure marker presence
+		wantWrites   int    // expected client event write count
 	}{
 		{name: "done_without_events_fails_over", body: "data: [DONE]\n\n", wantFailover: true},
 		{
@@ -1377,6 +1536,11 @@ func TestProxyOpenAIWSHTTPBridgeTurnRequiresTerminalEvent(t *testing.T) {
 	}
 }
 
+// TestOpenAIWSHTTPBridgeRelaysSSEFramesAsWebSocketMessages sends created, text
+// and completion through an actual client socket. Client reads check event
+// types, while the result records response ID and usage. The captured HTTP
+// request forces stream, removes WS controls and applies Lite header and
+// parallel-tool rules.
 func TestOpenAIWSHTTPBridgeRelaysSSEFramesAsWebSocketMessages(t *testing.T) {
 	sseBody := strings.Join([]string{
 		`data: {"type":"response.created","response":{"id":"resp_bridge","model":"gpt-5"}}`,
@@ -1407,10 +1571,16 @@ func TestOpenAIWSHTTPBridgeRelaysSSEFramesAsWebSocketMessages(t *testing.T) {
 	}
 	payload := []byte(`{"type":"response.create","generate":true,"model":"gpt-5","stream":true,"parallel_tool_calls":true,"client_metadata":{"ws_request_header_x_openai_internal_codex_responses_lite":"true"},"input":"hi"}`)
 
+	// bridgeResult keeps the HTTP turn result and worker error in one channel value.
 	type bridgeResult struct {
-		result *forwardcore.OpenAIResult
-		err    error
+		// result and err are the outcome of the same bridge invocation. The buffered
+		// send lets the handler publish its outcome while client reads events before inspecting
+		// these values; a nonnil result can coexist with an error.
+		result *forwardcore.OpenAIResult // observed bridge result metadata
+		err    error                     // final bridge invocation error
 	}
+	// Buffer the one bridge outcome while the main test reads three socket events;
+	// reporting the result therefore does not depend on the main test selecting it first.
 	resultCh := make(chan bridgeResult, 1)
 	wsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := coderws.Accept(w, r, &coderws.AcceptOptions{CompressionMode: coderws.CompressionContextTakeover})
@@ -1496,6 +1666,10 @@ func TestOpenAIWSHTTPBridgeRelaysSSEFramesAsWebSocketMessages(t *testing.T) {
 	require.False(t, gjson.GetBytes(upstream.lastBody, "parallel_tool_calls").Bool())
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnForGrokDefaultsEmptyModelTo45 executes a Grok
+// request that omits model. The HTTP body and result UpstreamModel select the
+// configured code default, BillingModel remains empty, and two upstream events
+// reach the writer.
 func TestProxyOpenAIWSHTTPBridgeTurnForGrokDefaultsEmptyModelTo45(t *testing.T) {
 	upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
 		StatusCode: http.StatusOK,
@@ -1540,8 +1714,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnForGrokDefaultsEmptyModelTo45(t *testing.T) 
 	require.Len(t, events, 2)
 }
 
-// TestProxyOpenAIWSHTTPBridgeTurnForGrokDefaultModelErrorUsesCanonicalKey checks that error policy
-// uses the default model actually sent to xAI when the client omits model.
+// TestProxyOpenAIWSHTTPBridgeTurnForGrokDefaultModelErrorUsesCanonicalKey
+// supplies model_not_found after a model-less Grok request. The adapter
+// returns nil result and failover, and exactly one model cooldown uses the
+// default model actually selected for sending.
 func TestProxyOpenAIWSHTTPBridgeTurnForGrokDefaultModelErrorUsesCanonicalKey(t *testing.T) {
 	upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
 		StatusCode: http.StatusNotFound,
@@ -1577,8 +1753,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnForGrokDefaultModelErrorUsesCanonicalKey(t *
 	require.Equal(t, xai.DefaultResponsesModel, repo.modelRateLimitCalls[0].scope)
 }
 
-// TestProxyOpenAIWSHTTPBridgeTurnForGrokFreeFunctionToolsUsesMixedRoute checks the bridge
-// uses the Free function-tool cache route shared with native Responses.
+// TestProxyOpenAIWSHTTPBridgeTurnForGrokFreeFunctionToolsUsesMixedRoute
+// submits client lookup and search declarations for a Free Grok provider. The
+// recorded HTTP body contains lookup plus native web and X search tools and
+// retains auto choice.
 func TestProxyOpenAIWSHTTPBridgeTurnForGrokFreeFunctionToolsUsesMixedRoute(t *testing.T) {
 	upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
 		StatusCode: http.StatusOK,
@@ -1632,6 +1810,11 @@ func TestProxyOpenAIWSHTTPBridgeTurnForGrokFreeFunctionToolsUsesMixedRoute(t *te
 	require.Equal(t, "auto", gjson.GetBytes(upstream.lastBody, "tool_choice").String())
 }
 
+// TestProxyOpenAIWSHTTPBridgeTurnPromotesCodexAdditionalToolsForMixedCache
+// supplies Codex additional_tools and a cache preference header. The body
+// promotes supported declarations, removes additional_tools, custom and
+// namespace forms, and shares the supplied cache identity with the Grok
+// conversation header while consuming the local preference header.
 func TestProxyOpenAIWSHTTPBridgeTurnPromotesCodexAdditionalToolsForMixedCache(t *testing.T) {
 	upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
 		StatusCode: http.StatusOK,
@@ -1703,6 +1886,11 @@ func TestProxyOpenAIWSHTTPBridgeTurnPromotesCodexAdditionalToolsForMixedCache(t 
 	require.Empty(t, upstream.lastReq.Header.Get("X-TokenRouter-Grok-Client-Tool-Cache"))
 }
 
+// TestProxyResponsesWebSocketFromClientForGrokUsesXAIHTTPBridge executes three
+// socket turns with changing model and temperature capability. HTTP requests
+// use Grok headers, retain model spelling, enable temperature only for turn
+// two and reuse cache identity until the model changes, with WS-only controls
+// removed.
 func TestProxyResponsesWebSocketFromClientForGrokUsesXAIHTTPBridge(t *testing.T) {
 	bridgeResponse := func(responseID, requestID string, cachedTokens int) *http.Response {
 		sseBody := strings.Join([]string{
@@ -1742,6 +1930,8 @@ func TestProxyResponsesWebSocketFromClientForGrokUsesXAIHTTPBridge(t *testing.T)
 		},
 	}
 
+	// Buffer final session return while three client turns run, then inspect
+	// HTTP bodies after their sequential context and cache-identity decisions complete.
 	errCh := make(chan error, 1)
 	wsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := coderws.Accept(w, r, &coderws.AcceptOptions{CompressionMode: coderws.CompressionContextTakeover})
@@ -1770,6 +1960,8 @@ func TestProxyResponsesWebSocketFromClientForGrokUsesXAIHTTPBridge(t *testing.T)
 		ginCtx.Request = req
 		ginCtx.Set("api_key", &apikey.APIKey{ID: 7101})
 
+		// Keep the server-abort signal while bridge request construction detaches client
+		// cancellation; each cached turn context supplies its own attribute capability.
 		requestCtx, abort := requestcontext.WithAbort(r.Context())
 		defer abort()
 		turnContexts := map[int]context.Context{}
@@ -1777,6 +1969,8 @@ func TestProxyResponsesWebSocketFromClientForGrokUsesXAIHTTPBridge(t *testing.T)
 			if current, exists := turnContexts[turn]; exists {
 				return current
 			}
+			// Change capability for only the middle turn, making refreshed logical-turn
+			// context visible as temperature presence in that HTTP body alone.
 			enabled := turn == 2
 			attributes := &routing.ModelAttributeService{Catalog: routing.ModelAttributeCatalog{Lookup: func(string) modelcatalog.Attributes {
 				return modelcatalog.Attributes{Temperature: &enabled}
@@ -1882,6 +2076,11 @@ func TestProxyResponsesWebSocketFromClientForGrokUsesXAIHTTPBridge(t *testing.T)
 	require.False(t, gjson.GetBytes(upstream.lastBody, "prompt_cache_retention").Exists())
 }
 
+// TestOpenAIWSHTTPBridgeAcceptsFirstFrameAboveLegacy16MiB sends a padded
+// seventeen-MiB input below the client read limit and above the bridge
+// threshold. The client receives completion and AfterTurn records usage; the
+// captured HTTP body remains above sixteen MiB but below the bridge threshold,
+// loses WS controls and uses the configured provider endpoint.
 func TestOpenAIWSHTTPBridgeAcceptsFirstFrameAboveLegacy16MiB(t *testing.T) {
 	sseBody := strings.Join([]string{
 		`data: {"type":"response.created","response":{"id":"resp_large_bridge","model":"gpt-5"}}`,
@@ -1919,16 +2118,25 @@ func TestOpenAIWSHTTPBridgeAcceptsFirstFrameAboveLegacy16MiB(t *testing.T) {
 		},
 	}
 
+	// Leading whitespace raises the incoming size over the chosen threshold.
+	// The recorded HTTP body is checked below that threshold and above sixteen MiB,
+	// separating incoming frame sizing from the converted HTTP request size.
 	payload := []byte(strings.Repeat(" ", 1024) + `{"type":"response.create","generate":true,"model":"gpt-5","stream":true,"input":"` + strings.Repeat("x", 17*1024*1024) + `"}`)
 	require.Greater(t, len(payload), 16*1024*1024)
 	require.GreaterOrEqual(t, int64(len(payload)), options.WS.HTTPBridgeThresholdBytes)
 	require.Less(t, int64(len(payload)), ResolveOpenAIWSClientReadLimitBytes(wsFixtureRuntimeOptions(options)))
 
+	// turnOutcome retains the logical turn and result reported by AfterTurn.
 	type turnOutcome struct {
-		turn   int
-		result *forwardcore.OpenAIResult
-		err    error
+		// turn, result and err are captured together by AfterTurn before channel
+		// publication. The main test receives this outcome after the client terminal
+		// and server exit, keeping the result associated with its local turn.
+		turn   int                       // local bridge execution turn number
+		result *forwardcore.OpenAIResult // observed bridge result metadata
+		err    error                     // final bridge invocation error
 	}
+	// Keep AfterTurn nonblocking until the large client frame has completed and
+	// the main test can inspect the captured turn ID, usage and terminal outcome.
 	turnOutcomeCh := make(chan turnOutcome, 1)
 	hooks := &ws.OpenAIIngressHooks{
 		AfterTurn: func(capture ws.OpenAITurnCapture) {
@@ -1936,6 +2144,8 @@ func TestOpenAIWSHTTPBridgeAcceptsFirstFrameAboveLegacy16MiB(t *testing.T) {
 		},
 	}
 
+	// Keep session return buffered while the client consumes its large-frame
+	// response; that outcome puts worker completion before the retained usage check.
 	errCh := make(chan error, 1)
 	wsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := coderws.Accept(w, r, &coderws.AcceptOptions{CompressionMode: coderws.CompressionContextTakeover})
@@ -1944,6 +2154,8 @@ func TestOpenAIWSHTTPBridgeAcceptsFirstFrameAboveLegacy16MiB(t *testing.T) {
 			return
 		}
 		defer func() { _ = conn.CloseNow() }()
+		// Apply the fixture client limit before reading so the padded large frame
+		// reaches ingress transport selection rather than failing WebSocket admission.
 		conn.SetReadLimit(ResolveOpenAIWSClientReadLimitBytes(wsFixtureRuntimeOptions(options)))
 
 		readCtx, cancelRead := context.WithTimeout(r.Context(), 10*time.Second)
@@ -2031,6 +2243,11 @@ func TestOpenAIWSHTTPBridgeAcceptsFirstFrameAboveLegacy16MiB(t *testing.T) {
 	require.Equal(t, "gpt-5", gjson.GetBytes(upstream.lastBody, "model").String())
 }
 
+// TestOpenAIWSHTTPBridgeKeepsContinuationFramesOnHTTPWithoutPreviousResponseID
+// completes an HTTP bridge turn that returns a function call, then sends its
+// output continuation. Both HTTP bodies omit previous_response_id, the second
+// input contains prior input/call/output, and the configured WS dialer and
+// writer stay unused.
 func TestOpenAIWSHTTPBridgeKeepsContinuationFramesOnHTTPWithoutPreviousResponseID(t *testing.T) {
 	firstSSEBody := `data: {"type":"response.completed","response":{"id":"resp_bridge_first","model":"gpt-5.1","output":[{"type":"function_call","id":"fc_bridge_1","call_id":"call_bridge_1","name":"shell","arguments":"{}"}],"usage":{"input_tokens":9,"output_tokens":1}}}` + "\n" + ""
 	secondSSEBody := `data: {"type":"response.completed","response":{"id":"resp_bridge_second","model":"gpt-5.1","usage":{"input_tokens":1,"output_tokens":1}}}` + "\n" + ""
@@ -2085,6 +2302,8 @@ func TestOpenAIWSHTTPBridgeKeepsContinuationFramesOnHTTPWithoutPreviousResponseI
 		},
 	}
 
+	// Retain server return while the client reads both bridged turns, then
+	// inspect HTTP replay and unused WS captures after session execution has finished.
 	errCh := make(chan error, 1)
 	wsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := coderws.Accept(w, r, &coderws.AcceptOptions{CompressionMode: coderws.CompressionContextTakeover})
@@ -2169,6 +2388,10 @@ func TestOpenAIWSHTTPBridgeKeepsContinuationFramesOnHTTPWithoutPreviousResponseI
 	require.Empty(t, captureConn.writes)
 }
 
+// TestOpenAIWSHTTPBridge_IdleTimeoutClosesClientSession completes one bridged
+// request then leaves the client idle. Client and server observe normal
+// closure with websocket idle timeout, and exactly one HTTP body shows no
+// later continuation was submitted.
 func TestOpenAIWSHTTPBridge_IdleTimeoutClosesClientSession(t *testing.T) {
 	sseBody := `data: {"type":"response.completed","response":{"id":"resp_bridge_idle","model":"gpt-5.1","usage":{"input_tokens":1,"output_tokens":1}}}` + "\n" + ""
 	upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
@@ -2202,6 +2425,8 @@ func TestOpenAIWSHTTPBridge_IdleTimeoutClosesClientSession(t *testing.T) {
 		},
 	}
 
+	// Buffer idle-session return while the client reads completion and close,
+	// then inspect the final HTTP count after the server confirms normal timeout.
 	errCh := make(chan error, 1)
 	wsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := coderws.Accept(w, r, &coderws.AcceptOptions{CompressionMode: coderws.CompressionContextTakeover})
@@ -2262,7 +2487,10 @@ func TestOpenAIWSHTTPBridge_IdleTimeoutClosesClientSession(t *testing.T) {
 	require.Len(t, upstream.bodies, 1, "an idle client must not leave a continuation request running")
 }
 
-// TestHTTPBridgeWarmupDoesNotGenerate checks empty local warmup output before a generating turn.
+// TestHTTPBridgeWarmupDoesNotGenerate executes generate=false against a
+// prepared HTTP fixture. No HTTP request is recorded; usage and output stay
+// empty, and two local events include completion correlated to the result's
+// response ID.
 func TestHTTPBridgeWarmupDoesNotGenerate(t *testing.T) {
 	upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
 		StatusCode: http.StatusOK,
@@ -2287,7 +2515,10 @@ func TestHTTPBridgeWarmupDoesNotGenerate(t *testing.T) {
 	require.Empty(t, gjson.GetBytes(events[1], "response.output").Array())
 }
 
-// TestHTTPBridgeWarmupContinuation checks retained warmup input and one generation when continuing from its ID.
+// TestHTTPBridgeWarmupContinuation warms OpenAI and Grok API Key bridge
+// sessions with custom declarations before an anchored generating request.
+// Warmup stays local; one later HTTP call inherits input and lowered tools,
+// restores custom terminal output and records generated usage.
 func TestHTTPBridgeWarmupContinuation(t *testing.T) {
 	for _, platform := range []string{capability.PlatformOpenAI, capability.PlatformGrok} {
 		t.Run(platform, func(t *testing.T) {
@@ -2303,6 +2534,8 @@ func TestHTTPBridgeWarmupContinuation(t *testing.T) {
 				LoadLocation: time.LoadLocation, ID: 7001, Platform: platform, Type: capability.ProviderTypeAPIKey, Concurrency: 1,
 				Credentials: map[string]any{"api_key": "test", providercore.UpstreamProtocolsKey: []string{"openai_responses"}},
 			}}
+			// Buffer both turn captures and final session return so warmup and generating
+			// callbacks can complete while the client reads their corresponding terminal events.
 			captures := make(chan ws.OpenAITurnCapture, 2)
 			finished := make(chan error, 1)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2339,6 +2572,8 @@ func TestHTTPBridgeWarmupContinuation(t *testing.T) {
 				}
 			}
 			require.NotEmpty(t, warmID)
+			// Observe local warmup completion before sending its continuation, so the
+			// second turn can inherit retained input and tools without an earlier HTTP call.
 			first := <-captures
 			require.NoError(t, first.Err)
 			require.True(t, first.Result.LocalWarmup)
@@ -2368,7 +2603,9 @@ func TestHTTPBridgeWarmupContinuation(t *testing.T) {
 	}
 }
 
-// TestHTTPBridgeWarmupWriteFailure checks that failed warmup delivery ends the turn before an upstream call.
+// TestHTTPBridgeWarmupWriteFailure injects failure on each of the two local
+// warmup event writes. The helper returns the same cause and nil result
+// immediately, with its write count ending at the failing event.
 func TestHTTPBridgeWarmupWriteFailure(t *testing.T) {
 	for _, failAt := range []int{1, 2} {
 		writes := 0
@@ -2386,6 +2623,10 @@ func TestHTTPBridgeWarmupWriteFailure(t *testing.T) {
 	}
 }
 
+// TestOpenAIWSHTTPBridgeGrok429PersistsRateLimit supplies a Grok 429 with
+// Retry-After 45. The result is nil with error, one provider cooldown expires
+// near forty-five seconds, temporary blocks remain absent and runtime blocking
+// is observed.
 func TestOpenAIWSHTTPBridgeGrok429PersistsRateLimit(t *testing.T) {
 	repo := &grokQuotaProviderRepo{}
 	upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
@@ -2412,6 +2653,10 @@ func TestOpenAIWSHTTPBridgeGrok429PersistsRateLimit(t *testing.T) {
 	require.True(t, wsFixtureProviderBlocked(svc, provider))
 }
 
+// TestOpenAIWSHTTPBridgeSSEErrorSideEffectsRunOncePerPlatform supplies a
+// rate-limit SSE error to OpenAI and Grok OAuth fixtures. Each returns nil
+// result and 429 failover before writes, while exactly one repository
+// rate-limit call records provider effects.
 func TestOpenAIWSHTTPBridgeSSEErrorSideEffectsRunOncePerPlatform(t *testing.T) {
 	for _, platform := range []string{capability.PlatformOpenAI, capability.PlatformGrok} {
 		t.Run(platform, func(t *testing.T) {
@@ -2454,8 +2699,14 @@ func TestOpenAIWSHTTPBridgeSSEErrorSideEffectsRunOncePerPlatform(t *testing.T) {
 	}
 }
 
+// TestOpenAIWSHTTPBridgeGrokExhaustedSuccessPersistsRateLimit completes an
+// HTTP 200 stream whose headers report zero remaining requests. The result
+// succeeds, but one cooldown retains the supplied reset timestamp and the
+// provider becomes runtime blocked.
 func TestOpenAIWSHTTPBridgeGrokExhaustedSuccessPersistsRateLimit(t *testing.T) {
 	repo := &grokQuotaProviderRepo{}
+	// Match integer-second rate headers so the expected reset has no fractional
+	// part before provider health reads it and records the exhausted request window.
 	resetAt := time.Now().Add(20 * time.Minute).UTC().Truncate(time.Second)
 	resp := grokMessagesSSECompletedResponse("resp_ws_limited", 0)
 	resp.Header.Set("X-Ratelimit-Limit-Requests", "10")
@@ -2479,6 +2730,10 @@ func TestOpenAIWSHTTPBridgeGrokExhaustedSuccessPersistsRateLimit(t *testing.T) {
 	require.True(t, wsFixtureProviderBlocked(svc, provider))
 }
 
+// grokMessagesSSECompletedResponse returns a fresh HTTP 200 SSE response
+// ending in completion and DONE. Supplied response ID and cached-token count
+// are encoded into fixed usage; callers own closing the newly constructed
+// response body.
 func grokMessagesSSECompletedResponse(responseID string, cachedTokens int) *http.Response {
 	body := strings.Join([]string{
 		fmt.Sprintf(`data: {"type":"response.completed","response":{"id":%q,"object":"response","model":"grok-4.3","status":"completed","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}],"usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7,"input_tokens_details":{"cached_tokens":%d}}}}`, responseID, cachedTokens),
@@ -2493,8 +2748,17 @@ func grokMessagesSSECompletedResponse(responseID string, cachedTokens int) *http
 	}
 }
 
+// TestProxyOpenAIWSHTTPBridgeGrokReasoningOptions applies offline attributes
+// to known and private Grok models. Reading reasoning.effort from captured
+// bodies yields empty for Build, xhigh for the known reasoning model and max
+// for the private model with no catalog metadata.
 func TestProxyOpenAIWSHTTPBridgeGrokReasoningOptions(t *testing.T) {
-	for _, tc := range []struct{ model, effort, want string }{{"grok-build-0.1", "high", ""}, {"grok-4.7", "xhigh", "xhigh"}, {"grok-private-route", "max", "max"}} {
+	// model selects offline attribute rules, effort supplies client intent, and
+	// want records the sent parameter after preparation. Empty want marks the
+	// known unsupported knob; unknown model metadata retains its supplied level.
+	for _, tc := range []struct {
+		model, effort, want string /* requested model identifier; supplied client effort; expected outbound effort */
+	}{{"grok-build-0.1", "high", ""}, {"grok-4.7", "xhigh", "xhigh"}, {"grok-private-route", "max", "max"}} {
 		t.Run(tc.model, func(t *testing.T) {
 			upstream := &auxiliaryHTTPRecorder{resp: &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(`data: {"type":"response.completed","response":{"id":"resp_options","model":"` + tc.model + `","usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\n"))}}
 			svc := newWSFixture(wsFixtureInputs{transport: upstream})

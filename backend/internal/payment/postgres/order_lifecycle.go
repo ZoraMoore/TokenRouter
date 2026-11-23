@@ -15,6 +15,32 @@ import (
 	infraerrors "github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 )
 
+// order_lifecycle.go selects orders for recovery and expiration and commits
+// forced expiration together with its audit record.
+// Background recovery first reads order IDs and later rereads selected
+// processing rows, so status changes can remove candidates before provider
+// queries. Fulfillment candidates require payment confirmation time and an
+// elapsed retry or stale-lease delay, while pending reconciliation chooses
+// older unexpired Alipay/WeChat references.
+//
+// Ordinary timeout handling reads expired pending rows and lets the lifecycle
+// query upstream before closing. Administrator force expiration instead owns a
+// short conditional update and mandatory reason audit transaction, with no
+// provider request. Losing pending status is a conflict, and audit failure
+// returns before commit. TouchPending records cancellation retry time only for
+// current pending rows; upstream reference saving has its separate
+// unconditioned update and is used before notification processing.
+
+// RecoverableFulfillmentIDs returns ascending paid_at-bearing order IDs whose
+// update time reaches the delay selected by their current state. Paid/failed
+// states use retryDelay, while recharging uses leaseDuration; both time
+// comparisons are inclusive.
+//
+// This query observes candidates before fulfillment claims them. The later
+// ClaimFulfillment update checks paid/failed state or recharging staleness, but
+// does not repeat this query's paid_at or paid/failed retry-delay predicates.
+// A candidate changed after this read is therefore handled by that narrower
+// claim and the fulfillment executor's current-state reread.
 func (s *OrderStore) RecoverableFulfillmentIDs(ctx context.Context, now time.Time, retryDelay, leaseDuration time.Duration) ([]int64, error) {
 	return s.client.PaymentOrder.Query().
 		Where(
@@ -34,6 +60,8 @@ func (s *OrderStore) RecoverableFulfillmentIDs(ctx context.Context, now time.Tim
 		IDs(ctx)
 }
 
+// ProcessingIDs returns all currently provider-processing order IDs in
+// ascending order.
 func (s *OrderStore) ProcessingIDs(ctx context.Context) ([]int64, error) {
 	return s.client.PaymentOrder.Query().
 		Where(paymentorder.StatusEQ(payment.OrderStatusProcessing)).
@@ -41,6 +69,9 @@ func (s *OrderStore) ProcessingIDs(ctx context.Context) ([]int64, error) {
 		IDs(ctx)
 }
 
+// ProcessingOrders returns selected IDs still in processing state, sorted by
+// local ID. The status predicate rereads current membership after the
+// lifecycle's earlier ID page selection, and conversion uses OrderFromEntity.
 func (s *OrderStore) ProcessingOrders(ctx context.Context, pageIDs []int64) ([]*payment.Order, error) {
 	rows, err := s.client.PaymentOrder.Query().
 		Where(
@@ -52,11 +83,18 @@ func (s *OrderStore) ProcessingOrders(ctx context.Context, pageIDs []int64) ([]*
 	return orderValues(rows), err
 }
 
+// ExpiredPending reads pending orders whose expiration is at or before now. It
+// applies no row bound or sort order here; lifecycle still checks retry
+// cooldown and provider state before closing them.
 func (s *OrderStore) ExpiredPending(ctx context.Context, now time.Time) ([]*payment.Order, error) {
 	rows, err := s.client.PaymentOrder.Query().Where(paymentorder.StatusEQ(payment.OrderStatusPending), paymentorder.ExpiresAtLTE(now)).All(ctx)
 	return orderValues(rows), err
 }
 
+// PendingReconciliation reads unexpired pending Alipay/WeChat method or
+// provider rows, oldest creation first and bounded by the supplied limit.
+// Canonical or underscore-prefixed labels qualify; lifecycle queries each
+// candidate before deciding payment progress.
 func (s *OrderStore) PendingReconciliation(ctx context.Context, now time.Time, limit int) ([]*payment.Order, error) {
 	rows, err := s.client.PaymentOrder.Query().
 		Where(
@@ -105,8 +143,14 @@ func (s *OrderStore) ForceExpire(ctx context.Context, orderID int64, reason stri
 	if err != nil {
 		return fmt.Errorf("begin force expire transaction: %w", err)
 	}
+	// This store owns state and mandatory administrator audit in one transaction.
+	// Keep rollback cleanup for early returns so an audit failure cannot publish
+	// the preceding expiration update.
 	defer func() { _ = tx.Rollback() }()
 
+	// Claim the still-pending state before writing its force-expiration audit. A
+	// lost condition rereads the row only to distinguish absence from an
+	// intervening status change.
 	updated, err := tx.PaymentOrder.Update().
 		Where(paymentorder.IDEQ(orderID), paymentorder.StatusEQ(payment.OrderStatusPending)).
 		SetStatus(payment.OrderStatusExpired).
@@ -132,6 +176,9 @@ func (s *OrderStore) ForceExpire(ctx context.Context, orderID int64, reason stri
 	if err != nil {
 		return fmt.Errorf("marshal force expiration audit detail: %w", err)
 	}
+	// Persist the reason with conditional expiration before committing.
+	// CountForcedExpiredByProvider reads this text-keyed action to retain the
+	// instance for late-payment recovery during ConfigService deletion.
 	if _, err := tx.PaymentAuditLog.Create().
 		SetOrderID(strconv.FormatInt(orderID, 10)).
 		SetAction("ORDER_FORCE_EXPIRED").
@@ -140,17 +187,27 @@ func (s *OrderStore) ForceExpire(ctx context.Context, orderID int64, reason stri
 		Save(ctx); err != nil {
 		return fmt.Errorf("write force expiration audit log: %w", err)
 	}
+	// Publish expiration and its required audit together after both writes
+	// succeed. Commit errors propagate while deferred cleanup attempts to finish
+	// the owned transaction.
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit force expire transaction: %w", err)
 	}
 	return nil
 }
 
+// TouchPending updates the supplied timestamp only while the addressed order
+// remains pending. The affected count is discarded, so a changed or absent row
+// can yield nil error while cancellation recovery proceeds.
 func (s *OrderStore) TouchPending(ctx context.Context, id int64, now time.Time) error {
 	_, err := s.client.PaymentOrder.Update().Where(paymentorder.IDEQ(id), paymentorder.StatusEQ(payment.OrderStatusPending)).SetUpdatedAt(now).Save(ctx)
 	return err
 }
 
+// SaveUpstreamTradeNumber writes the supplied provider reference for the
+// addressed order without a status condition. Its affected count is discarded;
+// reconciliation uses the error result before passing an accepted observation
+// to notification handling.
 func (s *OrderStore) SaveUpstreamTradeNumber(ctx context.Context, id int64, trade string) error {
 	_, err := s.client.PaymentOrder.Update().Where(paymentorder.IDEQ(id)).SetPaymentTradeNo(trade).Save(ctx)
 	return err

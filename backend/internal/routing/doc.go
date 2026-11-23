@@ -1,17 +1,15 @@
-// Package routing manages group policies, model catalogs, and pricing configurations and builds request route
-// plans.
+// Package routing keeps group model permissions and client admission separate
+// from provider execution and shared price configuration. It resolves saved
+// candidates into request routes and public model views, while administration
+// persists group settings, memberships, and reusable billing rules through
+// injected storage.
 //
-// Entry points:
-//   - plan.go builds routes from the request group and protocol and resolves provider candidates.
-//   - group_admin.go creates, updates, and deletes groups and queries available models.
-//   - requestable.go resolves models from provider configuration, group mappings, and allowlists.
-//
-// 文件分组：
-//   - group*.go、client_group.go：分组配置、管理、容量查询和可用性探测。
-//   - pelican_tests.go 和 pelican_runner.go 管理分组测智计划与定时执行。pelican_state_probe.go 整理会话续接观测，pelican_showcase.go 管理作品展示与读取权限。
-//   - plan.go、reasoning.go：请求模型映射、候选协议和推理强度规则。
-//   - model*.go、requestable*.go：模型属性、可用性诊断、目录缓存和请求模型解析。
-//   - pricing*.go：价格目录、价格配置的读写和缓存、分时计费设置。
-//   - marketplace.go、availability_window.go：模型市场展示、报价和可用性时间窗口。
-//   - admin*.go、runtime_settings.go：后台模型目录、路由设置的读写和运行时读取。
+// Start with plan.go for request routing, group_admin.go for group mutations,
+// and requestable.go for finite configured model catalogs. group*.go and
+// client_group.go cover policy, capacity, and probe lifetimes; model*.go and
+// requestable*.go cover attributes and eligibility. pricing*.go cover shared
+// settings, card lookup, and cache publication. marketplace.go and
+// availability_window.go assemble public quotes and probe windows, and
+// admin*.go plus runtime_settings.go handle administrative catalogs and stored
+// routing settings.
 package routing

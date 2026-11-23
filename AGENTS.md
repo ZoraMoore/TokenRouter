@@ -14,7 +14,7 @@ Use the repository's [project-doc](.agents/skills/project-doc/SKILL.md) skill fi
 - Before writing or changing code, load and follow the project [code-complete](.agents/skills/code-complete/SKILL.md) skill for implementation guidance. First inspect existing implementations in the relevant module and follow the project's design and coding style.
 - For decisions about method abstractions, interface design, module boundaries, or responsibilities, also load and follow the project [a-philosophy-of-software-design](.agents/skills/a-philosophy-of-software-design/SKILL.md) skill. When both skills apply, use this skill for design and abstraction decisions and `code-complete` for implementation.
 - Use each skill's mini specification by default. Consult the full version when needed; each `SKILL.md` links to both.
-- Before writing or changing code comments or docstrings, load and follow the project [code-comments](.agents/skills/code-comments/SKILL.md) skill. This also applies when reviewing comments affected by code changes.
+- Before writing, changing, or reviewing handwritten code, load and follow the project [code-comments](.agents/skills/code-comments/SKILL.md) skill, including changes that initially contain no comments. Meet its mandatory coverage, length, placement, and accuracy requirements for the task's scope.
 - Before writing or changing other prose, load and follow the project [humanizer](.agents/skills/humanizer/SKILL.md) skill. This includes documentation, commit messages, PR descriptions, UI text, i18n entries, error and log messages, plans, skill instructions, and agent guidelines.
 - Choose the writing skill by content type. Apply one of `code-comments` or `humanizer` to each passage. When a task includes both comments and other prose, use the corresponding skill for each. This division takes precedence over conflicting scope statements in the skills.
 - Read each applicable skill in full on first use, and reread it if its content is lost. Before committing, delivering documentation, or finishing the task, perform the corresponding skill's self-review.
@@ -22,7 +22,7 @@ Use the repository's [project-doc](.agents/skills/project-doc/SKILL.md) skill fi
 ## Change conventions
 
 - Work directly on the current `main` branch. Create or switch branches only when the user explicitly requests it.
-- Write code comments and docstrings in English. Add comments to handwritten code where needed to explain constraints, failure behavior, and reasons the code does not make clear. Follow Go conventions for Go documentation comments.
+- Write code comments and docstrings in English. Cover the files, declarations, fields, tests, and operations required by `code-comments`, including private declarations. Follow Go documentation conventions and the repository's file-overview and `doc.go` placement rules.
 - Wrap code for readability and put one operation on each line. Update comments with the code they describe, and remove stale comments and empty lines when deleting code.
 - Add aliases to backend Go imports only when needed, such as to resolve package-name conflicts. Start Go files with the `package` declaration or a `//go:build` constraint.
 - Before adding, splitting, merging, or renaming backend Go files, or changing declaration order, read or reuse [Backend file organization](docs/operations/development_workflow.md#backend_file_layout) under the Project Doc rules. Follow its naming, test ownership, package documentation, and declaration-order requirements. When renaming or merging files, update documentation, architecture allowances, and comments that reference those filenames.
@@ -33,7 +33,7 @@ Use the repository's [project-doc](.agents/skills/project-doc/SKILL.md) skill fi
 - Run `make hooks` once for each local checkout. On push, the hook runs the same quick checks as `make check` in the current working tree, selecting checks from changes relative to the remote.
 - Before committing, inspect the task's changes for contradictions and safe cleanup opportunities, and address issues related to the change.
 - Before every commit, run `make fmt` from the repository root, inspect the diff, and manually stage the changes belonging to that commit. Review partially staged files hunk by hunk. Then run `make fmt-check` and confirm that declaration-order and formatting differences are resolved. See [Go formatting](docs/operations/development_workflow.md#go-格式化) for tool behavior, generated-file detection, and checks of committed code.
-- Follow Conventional Commits for commit messages.
+- Write commit message subjects and bodies in English and follow Conventional Commits.
 - After pushing, check CI results. CI runs full lint, unit, integration, frontend, build, and script checks. CI also checks integration tests and downstream users of changed packages.
 - For full local acceptance, run `make verify`. It runs the same checks as CI and requires Docker. Run `make security` for security scans.
 - If a test fails or a check is interrupted, fix the cause and rerun verification. Explain skipped tests and mark their scope as unverified.
