@@ -35,10 +35,10 @@ func NormalizeResponsesStreamingTerminalOutput(data []byte, acc *BufferedRespons
 	return updated, true
 }
 
-// CollectRawResponsesOutputItemsFromSSE 按到达顺序收集 output_item.done 中的原始 item。
-// 已产出结果的图片项会修正进行中状态，其余字段保留原始 JSON 字节，包括 encrypted_content、
-// summary、opaque 等压缩字段（#3777 问题 2）。done 缺少 compaction 时，再从 added 收集，
-// 部分上游的 compaction 完整结果仅出现在 added 中。
+// CollectRawResponsesOutputItemsFromSSE collects raw done items in arrival order.
+// It repairs completed image status while retaining fields such as encrypted_content,
+// summary, and opaque (#3777 issue 2). If done events lack compaction, it also reads
+// compaction items from added events, where some upstreams send the complete result.
 func CollectRawResponsesOutputItemsFromSSE(bodyText string) ([]byte, bool) {
 	observed := NewResponsesStreamOutputItems()
 	var addedCompaction []json.RawMessage
@@ -86,12 +86,10 @@ func CollectRawResponsesOutputItemsFromSSE(bodyText string) ([]byte, bool) {
 	return outputJSON, true
 }
 
-// ReconstructResponseOutputFromSSE 扫描原始 SSE 正文，为 output 为空的终止
-// 事件重建 JSON output 数组。优先使用 output_item.done 中的原始条目，因为
-// Responses 协议将其定义为条目的最终形态；delta 累加仅覆盖文本、函数调用和
-// reasoning 内容，会静默丢弃 compaction 等未知类型，进而导致 Codex remote
-// compact v2 报告没有拿到唯一的 compaction 条目（#3887）。无法重建时返回
-// (nil, false)。
+// ReconstructResponseOutputFromSSE rebuilds output from raw SSE, preferring completed items.
+// Delta accumulation covers text, function calls, and reasoning but loses unknown types
+// such as compaction. Missing that item breaks Codex remote compact v2 (#3887).
+// It returns (nil, false) when no output can be reconstructed.
 func ReconstructResponseOutputFromSSE(bodyText string) ([]byte, bool) {
 	if outputJSON, ok := CollectRawResponsesOutputItemsFromSSE(bodyText); ok {
 		return outputJSON, true

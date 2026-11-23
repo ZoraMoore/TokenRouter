@@ -1,9 +1,9 @@
-// Package httpapi 处理提供商管理、授权、用量查询和连接测试的 HTTP 请求。
+// Package httpapi handles provider administration, authorization, usage queries, and connection tests over HTTP.
 //
-// 阅读入口：
-//   - routes_admin.go：注册管理接口与各平台授权接口。
-//   - management.go：定义管理接口依赖和请求处理器。
-//   - test_handler.go：执行连接测试并输出事件流。
+// Reading entry points:
+//   - routes_admin.go registers administrator and platform authorization endpoints.
+//   - management.go defines management dependencies and handlers.
+//   - test_handler.go runs connection tests and streams their events.
 //
 // 文件分组：
 //   - management*.go、archive.go、runtime_presenter.go：管理提供商、导入导出数据并生成状态响应。

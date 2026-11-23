@@ -22,7 +22,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/migrations"
 )
 
-// TestUserActivityTransactions 对照原始记录检查回退、归属变更、去重和回滚。
+// TestUserActivityTransactions compares summaries with raw logs after deletion, reassignment, deduplication, and rollback.
 func TestUserActivityTransactions(t *testing.T) {
 	client := testEntClient(t)
 	ctx := context.Background()
@@ -70,7 +70,7 @@ func TestUserActivityTransactions(t *testing.T) {
 	assertActivityMatchesLogs(t, integrationDB)
 }
 
-// TestUserActivityConcurrentWrites 覆盖不同连接对同用户的批量插入和清理交错。
+// TestUserActivityConcurrentWrites interleaves batch inserts and cleanup for one user across connections.
 func TestUserActivityConcurrentWrites(t *testing.T) {
 	client := testEntClient(t)
 	u := mustCreateUser(t, client, &identity.User{Email: "activity-concurrent@test.local"})
@@ -107,7 +107,7 @@ func TestUserActivityConcurrentWrites(t *testing.T) {
 	assertActivityMatchesLogs(t, integrationDB)
 }
 
-// assertActivityMatchesLogs 比较全部用户，缺行和多余汇总行都会失败。
+// assertActivityMatchesLogs checks all users for missing and extra summary rows.
 func assertActivityMatchesLogs(t *testing.T, db *sql.DB) {
 	t.Helper()
 	var differences int

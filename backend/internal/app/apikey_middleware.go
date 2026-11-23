@@ -63,7 +63,8 @@ func provideAPIKeyAuth(keys *apikey.APIKeyService, subscriptions *billing.Subscr
 	return keyhttp.APIKeyAuthMiddleware(newGatewayAuthorization(keys, subscriptions, cfg, false, activity))
 }
 
-// bindLegacyAuthorizationGroup 将有效分组写入请求状态，已有相同有效分组时保持原值。
+// bindLegacyAuthorizationGroup stores a valid group in request state unless the same valid group is already
+// present.
 func bindLegacyAuthorizationGroup(c *gin.Context, group *routing.Group) {
 	if !routing.IsGroupContextValid(group) {
 		return

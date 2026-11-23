@@ -1,9 +1,9 @@
-// Package payment 管理支付配置、订单、渠道选择、付款确认、权益发放和退款。
+// Package payment manages payment settings, orders, provider selection, confirmation, fulfillment, and refunds.
 //
-// 阅读入口：
-//   - runtime.go：汇集下单、订单查询、退款、订单状态处理和渠道绑定服务。
-//   - checkout.go：校验下单请求，调用支付渠道并生成下单响应。
-//   - fulfillment.go：校验支付通知，确认付款并发放余额或订阅权益。
+// Entry points:
+//   - runtime.go assembles checkout, queries, refunds, order lifecycle, and provider bindings.
+//   - checkout.go validates requests, calls providers, and builds checkout responses.
+//   - fulfillment.go validates notifications, confirms payment, and grants balance or subscriptions.
 //
 // 文件分组：
 //   - configuration*.go、settings_participant.go：读取和保存支付配置，管理渠道实例。

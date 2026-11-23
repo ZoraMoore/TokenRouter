@@ -1,6 +1,6 @@
 package provider
 
-// 邀请重置结果使用公开的数据格式，交换操作由注入的执行接口完成。
+// CodexInviteResetStatus exposes invitation eligibility and available rate-limit resets.
 type CodexInviteResetStatus struct {
 	AvailableInvites *int     `json:"available_invites"`
 	ReferralKey      string   `json:"referral_key"`
@@ -11,15 +11,15 @@ type CodexInviteResetStatus struct {
 	GrantAction string `json:"grant_action,omitempty"`
 	// GrantAmount 表示活动发给邀请人的奖励数量。
 	GrantAmount *int `json:"grant_amount,omitempty"`
-	// HasRewards 表示当前邀请活动是否会发放奖励，nil 表示上游没有返回该字段。
+	// HasRewards reports whether invitations grant rewards; nil means the field was absent upstream.
 	HasRewards *bool `json:"has_rewards,omitempty"`
-	// GrantType 是管理端使用的稳定奖励类型枚举。
+	// GrantType is the normalized reward type used by the admin UI.
 	GrantType string `json:"grant_type,omitempty"`
-	// InviteAvailable 表示当前提供商是否还能继续通过推荐入口发送 Codex 邀请。
+	// InviteAvailable reports whether this provider can send further Codex referral invitations.
 	InviteAvailable bool `json:"invite_available"`
-	// InviteUnavailableReason 是推荐入口不可用时返回给前端判断的稳定原因码。
+	// InviteUnavailableReason is a stable reason code for an unavailable invitation entry point.
 	InviteUnavailableReason string `json:"invite_unavailable_reason,omitempty"`
-	// InviteUnavailableMessage 是推荐入口不可用时展示给管理员的非致命提示。
+	// InviteUnavailableMessage is a nonfatal explanation displayed to the administrator.
 	InviteUnavailableMessage string                   `json:"invite_unavailable_message,omitempty"`
 	RequiresConsent          bool                     `json:"requires_consent"`
 	AvailableCount           int                      `json:"available_count"`

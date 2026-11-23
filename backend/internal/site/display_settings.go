@@ -44,7 +44,7 @@ func (s *DisplaySettings) GetFrontendURL(ctx context.Context) string {
 	return ReadFrontendURL(ctx, s.store, s.frontend)
 }
 
-// GetCustomMenuItemsRaw 返回保存的菜单内容，读取失败时返回空列表。
+// GetCustomMenuItemsRaw returns stored menu JSON, or "[]" when the read fails.
 func (s *DisplaySettings) GetCustomMenuItemsRaw(ctx context.Context) string {
 	value, err := s.store.GetValue(ctx, SettingKeyCustomMenuItems)
 	if err != nil {

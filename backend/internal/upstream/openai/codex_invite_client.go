@@ -20,7 +20,7 @@ const (
 	codexInviteResetUnavailableMessage = "当前 Codex 推荐邀请入口暂不可用，但已有重置次数仍可使用"
 )
 
-// CodexInviteClient 只拥有一次邀请请求的传输参数与响应体。
+// CodexInviteClient holds transport options and reads and closes invitation responses.
 type CodexInviteClient struct {
 	Token           string
 	UserAgent       string

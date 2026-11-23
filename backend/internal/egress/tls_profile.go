@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// TLSFingerprintProfile TLS 指纹配置模板
-// 包含完整的 ClientHello 参数，用于模拟特定客户端的 TLS 握手特征。
+// TLSFingerprintProfile configures TLS ClientHello parameters
+// used to reproduce a client's handshake fingerprint.
 type TLSFingerprintProfile struct {
 	ID                      int64     `json:"id"`
 	Name                    string    `json:"name"`

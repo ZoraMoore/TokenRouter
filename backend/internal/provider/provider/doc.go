@@ -1,9 +1,9 @@
-// Package provider 将供应商客户端接入提供商管理、测试和健康状态处理。
+// Package provider connects upstream clients to provider management, probes, and health updates.
 //
-// 阅读入口：
-//   - test_targets.go：选择各平台的测试执行器。
-//   - upstream_health.go：解析上游错误并调用提供商健康状态规则。
-//   - usage_http.go：为用量查询构造请求、代理和 TLS 选项。
+// Entry points:
+//   - test_targets.go selects platform probe executors.
+//   - upstream_health.go classifies upstream errors and invokes provider health rules.
+//   - usage_http.go builds usage requests with proxy and TLS options.
 //
 // 文件分组：
 //   - openai*.go、codex*.go、claude*.go 和 anthropic*.go：OpenAI 与 Anthropic 的授权、身份和测试请求。

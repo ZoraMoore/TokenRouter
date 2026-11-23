@@ -1,9 +1,9 @@
-// Package provider 管理提供商配置、凭据刷新、额度查询和调度健康状态。
+// Package provider manages provider configuration, credential refresh, quota queries, and scheduling health.
 //
-// 阅读入口：
-//   - record.go：提供商记录及其配置读取方法。
-//   - admin_contracts.go：管理服务所需的存储、分组和平台操作。
-//   - refresh.go：请求期间的凭据刷新、锁协调和条件保存。
+// Start with:
+//   - record.go: provider records and configuration accessors.
+//   - admin_contracts.go: storage, group, and platform operations used by administration.
+//   - refresh.go: request-time credential refresh, lock coordination, and conditional persistence.
 //
 // 文件分组：
 //   - admin*.go、create*.go、management*.go：提供商的创建、编辑、查询和管理操作。

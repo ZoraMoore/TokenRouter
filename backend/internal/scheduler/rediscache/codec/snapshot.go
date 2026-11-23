@@ -186,7 +186,7 @@ func filterSchedulerCredentials(credentials map[string]any) map[string]any {
 		"api_key",
 		"project_id",
 		"oauth_type",
-		// Gemini 配额预检在补全凭据前执行，需要第三方来源和官方等级来选择配额策略。
+		// Gemini quota checks run before hydration and need the third-party source and official tier to choose a quota policy.
 		"provider_type",
 		"tier_id",
 		"plan_type",
@@ -252,7 +252,7 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 		"auto_pause_5h_disabled",
 		"auto_pause_7d_disabled",
 		"model_rate_limits",
-		// 媒体资格检查使用管理员覆盖值和计费观测，调度缓存同时保存这两项。
+		// Media eligibility reads both the administrator override and observed billing state.
 		providercore.GrokMediaEligibleExtraKey,
 		"grok_billing_snapshot",
 	}

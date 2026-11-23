@@ -1,9 +1,9 @@
-// Package bridge 转换 Anthropic、OpenAI 和 Gemini 的请求、响应与流式事件。
+// Package bridge converts Anthropic, OpenAI, and Gemini requests, responses, and stream events.
 //
-// 阅读入口：
-//   - anthropic_to_responses.go：把 Anthropic 请求转换为 OpenAI Responses 请求。
-//   - chatcompletions_responses_bridge.go：转换 Chat Completions 与 Responses 的消息和工具调用。
-//   - gemini_native.go：处理 Gemini 请求内容、工具名称和用量。
+// Reading entry points:
+//   - anthropic_to_responses.go converts Messages requests to Responses requests.
+//   - chatcompletions_responses_bridge.go converts Chat/Responses messages and tool calls.
+//   - gemini_native.go handles Gemini content, tool names, and usage.
 //
 // 文件分组：
 //   - anthropic_to_responses*.go、responses_to_anthropic*.go：转换 Anthropic 与 Responses 请求、响应和流状态。

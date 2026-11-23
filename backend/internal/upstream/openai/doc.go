@@ -1,9 +1,9 @@
-// Package openai 处理 OpenAI 和 ChatGPT 上游的认证、请求转换、响应读取和用量查询。
+// Package openai handles OpenAI and ChatGPT authentication, request conversion, response reading and usage queries.
 //
-// 阅读入口：
-//   - request_headers.go：构造 Responses HTTP 请求并设置请求头。
-//   - response_stream.go：读取 Responses 流并输出客户端事件。
-//   - codex_transform.go：转换 Codex 请求中的输入项、工具和指令。
+// Reading entry points:
+//   - request_headers.go builds Responses HTTP requests and headers.
+//   - response_stream.go reads Responses streams and emits client events.
+//   - codex_transform.go normalizes Codex input, tools and instructions.
 //
 // 文件分组：
 //   - agent_identity*.go、oauth*.go、pat_client.go：Agent Identity、OAuth 和个人访问令牌认证。

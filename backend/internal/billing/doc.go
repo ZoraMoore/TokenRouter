@@ -1,9 +1,9 @@
-// Package billing 计算请求费用，管理余额、订阅和兑换码。
+// Package billing calculates request costs and manages balances, subscriptions, and redemption codes.
 //
-// 阅读入口：
-//   - calculator.go：按模型价卡和请求用量计算费用。
-//   - settlement.go：定义用量结算和任务资金预占、扣款、释放的数据。
-//   - subscription_service.go：分配、延长、撤销订阅并维护额度窗口。
+// Reading entry points:
+//   - calculator.go: calculates costs from model price cards and request usage.
+//   - settlement.go: defines request settlement and task fund reservation, capture, and release data.
+//   - subscription_service.go: assigns, extends, and revokes subscriptions and maintains quota windows.
 //
 // 文件分组：
 //   - calculator.go、price_resolver.go、default_catalog.go：查询价格配置和模型目录，计算费用。

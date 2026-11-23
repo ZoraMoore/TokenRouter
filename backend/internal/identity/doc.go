@@ -1,9 +1,9 @@
-// Package identity 管理用户身份、注册登录、会话和认证设置。
+// Package identity manages users, registration, login, sessions, and authentication settings.
 //
-// 阅读入口：
-//   - auth_service.go：注册、登录、验证码校验和密码重置。
-//   - user_service.go：用户资料、身份绑定和通知邮箱。
-//   - session_service.go：访问令牌、刷新令牌和会话撤销。
+// Reading entry points:
+//   - auth_service.go: registration, login, CAPTCHA, and password reset.
+//   - user_service.go: profiles, identity binding, and notification email.
+//   - session_service.go: access tokens, refresh tokens, and session revocation.
 //
 // 文件分组：
 //   - api_activity.go：API 活动跟踪、三节点快照和活跃用户去重。

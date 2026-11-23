@@ -28,8 +28,8 @@ type DataPayload struct {
 	ExportedAt string         `json:"exported_at"`
 	Proxies    []DataProxy    `json:"proxies"`
 	Providers  []DataProvider `json:"providers"`
-	// SkippedShadows 记录导出时被排除的 spark 影子提供商数量(见 ExportData)。仅作可见性提示,
-	// 导入侧忽略该字段;omitempty 保持向后兼容。
+	// SkippedShadows reports how many Spark shadow providers export excluded.
+	// Import ignores this informational count; zero is omitted for compatibility.
 	SkippedShadows int `json:"skipped_shadows,omitempty"`
 }
 
@@ -95,7 +95,7 @@ func (a *DataProvider) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// ValidateHeader 校验导入的类型、版本和字段，接受兼容的品牌名称。
+// ValidateHeader checks archive type, version, and required collections, accepting the legacy brand name.
 // @project-doc docs/interfaces/http_api.md#product_name_compatibility
 func ValidateHeader(payload DataPayload) error {
 	if payload.Type != DataType && payload.Type != LegacyDataType {

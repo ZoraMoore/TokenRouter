@@ -91,7 +91,7 @@ func TestResolveOpenAIWSRoutingModelForProviderStrictlyFollowsBillingBasis(t *te
 	}
 }
 
-// TestResolveOpenAIWSRoutingModelForProviderRejectsUnsupportedMappedModel 验证后续 turn 不能绕过固定提供商的最终白名单。
+// TestResolveOpenAIWSRoutingModelForProviderRejectsUnsupportedMappedModel checks that later turns respect the fixed provider's final-model allowlist.
 func TestResolveOpenAIWSRoutingModelForProviderRejectsUnsupportedMappedModel(t *testing.T) {
 	provider := &gatewayprovider.ExecutionProvider{
 		Record: providercore.Record{

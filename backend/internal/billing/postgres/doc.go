@@ -1,9 +1,10 @@
-// Package postgres 持久化计费余额、套餐、订阅和兑换码，并执行请求与任务的资金结算。
+// Package postgres persists billing balances, plans, subscriptions, and redemption codes, and settles request and
+// task funds.
 //
-// 阅读入口：
-//   - settlement.go：扣减请求费用，预占、结算和释放任务资金。
-//   - plans.go：读取套餐，事务内维护套餐与分组映射。
-//   - user_subscription_repo.go：查询订阅，写入状态、有效期和额度窗口。
+// Reading entry points:
+//   - settlement.go: charges requests and reserves, captures, and releases task funds.
+//   - plans.go: reads plans and updates plan/group mappings in transactions.
+//   - user_subscription_repo.go: queries subscriptions and writes status, validity, and quota windows.
 //
 // 文件分组：
 //   - balance.go、available_balance.go：余额更新、初始余额写入和可用余额扣减。

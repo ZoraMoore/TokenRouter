@@ -1,9 +1,10 @@
-// Package routing 管理分组策略、模型目录和价格配置，并生成请求路由计划。
+// Package routing manages group policies, model catalogs, and pricing configurations and builds request route
+// plans.
 //
-// 阅读入口：
-//   - plan.go：根据请求分组和协议生成路由计划，解析候选提供商。
-//   - group_admin.go：创建、更新和删除分组，查询可选模型。
-//   - requestable.go：按提供商模型、分组映射和白名单解析可请求的模型。
+// Entry points:
+//   - plan.go builds routes from the request group and protocol and resolves provider candidates.
+//   - group_admin.go creates, updates, and deletes groups and queries available models.
+//   - requestable.go resolves models from provider configuration, group mappings, and allowlists.
 //
 // 文件分组：
 //   - group*.go、client_group.go：分组配置、管理、容量查询和可用性探测。

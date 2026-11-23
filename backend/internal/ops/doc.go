@@ -1,9 +1,9 @@
-// Package ops 采集运维指标和错误，查询监控数据，执行告警、报告与历史清理任务。
+// Package ops collects operational metrics and errors, serves monitoring queries, and runs alerts, reports, and historical cleanup.
 //
-// 阅读入口：
-//   - service.go：错误记录写入、查询及运行设置快照。
-//   - metrics_collector.go：主机、连接池和提供商并发指标的周期采样。
-//   - dashboard.go：仪表盘概览的数据查询与健康汇总。
+// Reading entry points:
+//   - service.go: error persistence, queries, and runtime settings snapshots.
+//   - metrics_collector.go: periodic host, connection pool, and provider concurrency sampling.
+//   - dashboard.go: overview queries and health summaries.
 //
 // 文件分组：
 //   - cluster_resources.go：各节点的资源心跳、在线状态和容量汇总。

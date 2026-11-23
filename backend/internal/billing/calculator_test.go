@@ -101,7 +101,7 @@ func TestPerRequestContextPricingIgnoresModelName(t *testing.T) {
 	}
 }
 
-// TestPerRequestLabelStillPrecedesContext 检查按次标签优先于上下文区间和默认价。
+// TestPerRequestLabelStillPrecedesContext checks that labels take precedence over context intervals and default prices.
 func TestPerRequestLabelStillPrecedesContext(t *testing.T) {
 	labelPrice, contextPrice, defaultPrice := 0.07, 0.10, 0.05
 	card := &ModelPricingEntry{

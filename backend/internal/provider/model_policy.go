@@ -18,7 +18,7 @@ type ModelPlatformRules struct {
 	OpenAIOAuthServable func(string, OpenAIOAuthModelPolicy) bool
 }
 
-// IsModelSupported 在提供商映射后检查白名单和平台执行资格。
+// IsModelSupported applies provider mapping before checking the whitelist and platform eligibility.
 func (r *Record) IsModelSupported(requestedModel string, defaults ModelMappingDefaults, rules ModelPlatformRules) bool {
 	return r.SupportsModel(context.Background(), requestedModel, defaults, rules)
 }
@@ -78,7 +78,7 @@ func (r *Record) modelPlatformAllows(model string, rules ModelPlatformRules, glo
 	return true
 }
 
-// FinalModelWhitelisted 直接检查已映射的上游模型名是否在白名单中。
+// FinalModelWhitelisted checks an already mapped model against the whitelist and Qoder site eligibility.
 func (r *Record) FinalModelWhitelisted(model string, defaults ModelMappingDefaults, rules ModelPlatformRules) bool {
 	if r == nil {
 		return false
@@ -90,10 +90,10 @@ func (r *Record) FinalModelWhitelisted(model string, defaults ModelMappingDefaul
 		r.OpenAIOAuthFinalModelPolicy(context.Background()).Allows(strings.TrimSpace(model))
 }
 
-// effectiveModelScope 空白名单允许任意型号，Spark 影子使用独立的硬限制。
+// effectiveModelScope treats an empty whitelist as unrestricted except for Spark shadows.
 func (r *Record) effectiveModelScope(defaults ModelMappingDefaults, mapping map[string]string) map[string]struct{} {
 	whitelist, explicit := ResolveFinalModelWhitelist(r.Platform, r.Credentials, mapping)
-	// Spark 影子只有独立模型配额，明确的通配符也不能扩大其硬能力。
+	// Spark shadows are limited to their independently quota-limited models, even with a wildcard whitelist.
 	if r.IsShadow() && r.Platform == PlatformOpenAI {
 		scope := make(map[string]struct{})
 		if defaults.Models != nil {
@@ -111,7 +111,7 @@ func (r *Record) effectiveModelScope(defaults ModelMappingDefaults, mapping map[
 	return map[string]struct{}{"*": {}}
 }
 
-// GetConfiguredRequestModels 枚举配置中的具体型号和执行路由别名。
+// GetConfiguredRequestModels lists concrete configured model names and platform route aliases.
 func (r *Record) GetConfiguredRequestModels(defaults ModelMappingDefaults) []string {
 	if r == nil {
 		return nil
@@ -128,8 +128,8 @@ func (r *Record) GetConfiguredRequestModels(defaults ModelMappingDefaults) []str
 	})
 }
 
-// ResolveMappedModel 获取映射后的模型名，并返回是否命中了提供商级映射。
-// matched=true 表示命中了精确映射或通配符映射，即使映射结果与原模型名相同。
+// ResolveMappedModel returns the mapped name and whether an exact or wildcard mapping matched.
+// A match is reported even when the target equals the requested name.
 func ResolveMappedModel(mapping map[string]string, requestedModel string) (mappedModel string, matched bool) {
 	if len(mapping) == 0 {
 		return requestedModel, false
@@ -146,7 +146,7 @@ func ResolveMappedModel(mapping map[string]string, requestedModel string) (mappe
 	return requestedModel, false
 }
 
-// ModelInFinalWhitelist 检查最终模型是否命中白名单，Qoder 按路由键比较别名。
+// ModelInFinalWhitelist matches final model names, comparing Qoder aliases by normalized route key.
 func ModelInFinalWhitelist(platform, model string, whitelist map[string]struct{}, normalizeQoder func(string) string) bool {
 	if len(whitelist) == 0 {
 		return false
@@ -164,7 +164,7 @@ func ModelInFinalWhitelist(platform, model string, whitelist map[string]struct{}
 	return false
 }
 
-// HasUnrestrictedModelScope 判断当前提供商是否允许任意型号。
+// HasUnrestrictedModelScope reports whether the provider's effective scope contains the global wildcard.
 func (r *Record) HasUnrestrictedModelScope(defaults ModelMappingDefaults) bool {
 	if r == nil {
 		return false

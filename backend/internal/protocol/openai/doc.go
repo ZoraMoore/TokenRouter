@@ -1,9 +1,9 @@
-// Package openai 解析和生成 OpenAI Responses、Chat Completions 及 WebSocket 报文。
+// Package openai parses and generates OpenAI Responses, Chat Completions, and WebSocket messages.
 //
-// 阅读入口：
-//   - types.go：请求、响应、流事件的数据结构与 JSON 编解码。
-//   - response_forward_wire.go：响应模型回填、SSE 帧解析和用量提取。
-//   - tool_continuation.go：工具输出续接所需的调用上下文检查。
+// Starting points:
+//   - types.go: request, response, and stream event types and JSON codecs.
+//   - response_forward_wire.go: response model replacement, SSE parsing, and usage extraction.
+//   - tool_continuation.go: context checks for continuing tool calls.
 //
 // 文件分组：
 //   - types.go、responses_stream_event_wire.go、compatibility_fields.go：协议字段与 JSON 编解码。

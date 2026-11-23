@@ -12,7 +12,7 @@ import (
 	protocolanthropic "github.com/TokenFlux/TokenRouter/internal/protocol/anthropic"
 )
 
-// TestConnectionResult 测试连接结果。
+// TestConnectionResult contains probe text and the model used.
 type TestConnectionResult struct {
 	Text            string // 响应文本
 	MappedModel     string // 实际使用的模型
@@ -34,7 +34,7 @@ func buildGeminiTestRequest(projectID, model, prompt string, maxTokens int) ([]b
 				},
 			},
 		},
-		// Antigravity 上游要求必须包含身份提示词
+		// Include the identity instruction required by the Antigravity request format.
 		"systemInstruction": map[string]any{
 			"parts": []map[string]any{
 				{"text": GetDefaultIdentityPatch()},
@@ -95,27 +95,23 @@ func ExtractTextFromSSEResponse(respBody []byte) string {
 			continue
 		}
 
-		// 跳过 SSE 前缀
 		if after, ok := bytes.CutPrefix(line, []byte("data:")); ok {
 			line = after
 			line = bytes.TrimSpace(line)
 		}
 
-		// 跳过非 JSON 行
 		if len(line) == 0 || line[0] != '{' {
 			continue
 		}
 
-		// 解析 JSON
 		var data map[string]any
 		if err := json.Unmarshal(line, &data); err != nil {
 			continue
 		}
 
-		// 尝试从 response.candidates[0].content.parts[].text 提取
+		// Accept both v1internal envelopes and direct Gemini payloads.
 		response, ok := data["response"].(map[string]any)
 		if !ok {
-			// 尝试直接从 candidates 提取（某些响应格式）
 			response = data
 		}
 
@@ -151,7 +147,7 @@ func ExtractTextFromSSEResponse(respBody []byte) string {
 	return strings.Join(texts, "")
 }
 
-// Probe 复用平台提供商内重试；不取得调度槽或注册计费会话。
+// Probe runs provider-local retries and extracts a bounded response for connection testing.
 func Probe(ctx context.Context, input RetryInput, options RetryOptions, model string, limit func() int64, enter func() (func(), error)) (*TestConnectionResult, error) {
 	if enter != nil {
 		done, err := enter()

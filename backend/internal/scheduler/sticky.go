@@ -64,7 +64,7 @@ type StickyOptions struct {
 	DefaultTTL      time.Duration
 }
 
-// StickySession 使用平台入口传入的粘性配置。
+// StickySession applies sticky options supplied by the platform entry point.
 type StickySession struct {
 	cache   StickyCache
 	options StickyOptions
@@ -227,7 +227,7 @@ func (s *StickySession) Delete(ctx context.Context, groupID int64, sessionHash, 
 	return err
 }
 
-// ShouldEscapeSticky 使用本次请求的策略和共享反馈，先检查 TTFT。
+// ShouldEscapeSticky checks shared feedback against request policy, testing TTFT before error rate.
 func ShouldEscapeSticky(stats *RuntimeStats, providerID int64, cfg policy.StickyEscapeConfig) (reason string, errorRate float64, ttft float64, shouldEscape bool) {
 	if !cfg.Enabled || stats == nil || providerID <= 0 {
 		return "", 0, 0, false

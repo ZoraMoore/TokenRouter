@@ -63,7 +63,7 @@ func TestSaveClassifiesInvalidRecords(t *testing.T) {
 	}
 }
 
-// TestSaveRejectsUnencodableRecord 超出 JSON 时间范围的快照可以被队列识别为无效。
+// TestSaveRejectsUnencodableRecord marks timestamps outside JSON's range as invalid snapshots.
 func TestSaveRejectsUnencodableRecord(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
@@ -132,7 +132,7 @@ func TestFindResolvesIDsOnce(t *testing.T) {
 	}
 }
 
-// TestFindStopsWhenLookupIsCanceled ID 解析被取消时结束查询，后续来源不继续读库。
+// TestFindStopsWhenLookupIsCanceled checks that canceled ID resolution prevents further source queries.
 func TestFindStopsWhenLookupIsCanceled(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)

@@ -51,7 +51,7 @@ func BuildProviderForCreate(ctx context.Context, input *CreateProviderInput, pro
 	if err := NormalizeProviderProtocols(provider); err != nil {
 		return nil, err
 	}
-	// 预计算固定时间重置的下次重置时间
+	// Validate fixed reset settings before calculating the next reset time.
 	if provider.Extra != nil {
 		if err := ValidateQuotaResetConfig(provider.Extra, options.LoadLocation); err != nil {
 			return nil, err

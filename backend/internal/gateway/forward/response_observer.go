@@ -7,7 +7,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 )
 
-// ResponseObserver 分别保存模型声明与实际服务档位，不改变出站请求和计费模型。
+// ResponseObserver records upstream model and service-tier declarations separately.
 type ResponseObserver struct {
 	model protocol.ResponseModelObserver
 
@@ -49,7 +49,7 @@ func (o *ResponseObserver) ObserveAnthropic(payload []byte) {
 	o.ObserveServiceTier(tier, false)
 }
 
-// ObserveServiceTier 记录上游声明的档位，终态优先；非终态声明相互冲突时清除该观测。
+// ObserveServiceTier gives terminal declarations precedence and tracks conflicting nonterminal tiers.
 func (o *ResponseObserver) ObserveServiceTier(tier string, terminal bool) {
 	if o == nil || tier == "" {
 		return
@@ -67,7 +67,7 @@ func (o *ResponseObserver) ObserveServiceTier(tier string, terminal bool) {
 	}
 }
 
-// ServiceTier 返回无歧义的上游实际服务档位；没有声明或声明冲突时返回空。
+// ServiceTier returns the terminal tier, or an unambiguous nonterminal tier; otherwise it returns empty.
 func (o *ResponseObserver) ServiceTier() string {
 	if o == nil {
 		return ""
@@ -81,7 +81,7 @@ func (o *ResponseObserver) ServiceTier() string {
 	return o.firstTier
 }
 
-// NormalizeObservedOpenAIServiceTier 仅接受上游已知档位，保留 fast 的标准化规则。
+// NormalizeObservedOpenAIServiceTier accepts known tiers and normalizes fast to priority.
 func NormalizeObservedOpenAIServiceTier(raw string) string {
 	return openai.ObservedServiceTier(raw)
 }

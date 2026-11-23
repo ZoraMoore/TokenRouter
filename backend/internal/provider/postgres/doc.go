@@ -1,9 +1,9 @@
-// Package postgres 读写提供商 PostgreSQL 记录，维护凭据、调度状态和用量观测。
+// Package postgres stores provider records, credentials, scheduling state, and usage observations in PostgreSQL.
 //
-// 阅读入口：
-//   - provider_store.go：存储构造、配置和事务上下文。
-//   - provider_data.go：提供商创建、加载和 Ent 记录转换。
-//   - provider_queries.go：筛选、分页和调度候选查询。
+// Reading entry points:
+//   - provider_store.go constructs the store and supplies configuration and transaction context.
+//   - provider_data.go creates and loads providers and converts Ent records.
+//   - provider_queries.go implements filtering, pagination, and scheduler candidate queries.
 //
 // 文件分组：
 //   - provider_*.go、configuration_write.go：提供商记录、分组关系和配置写入。
