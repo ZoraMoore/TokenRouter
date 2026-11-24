@@ -143,7 +143,7 @@ func initializeApplication(ctx context.Context, cfg *config.Config, info BuildIn
 	refreshTokenCache := rediscache4.NewRefreshTokenCache(redisClient)
 	identityRuntimeSettings := provideIdentitySettings(store)
 	instanceStore := postgres4.NewInstanceStore(client)
-	plans := provideBillingPlans(client, instanceStore)
+	plans := provideBillingPlans(client, instanceStore, groupStore)
 	grantSettings := provideGrantSettings(store, cfg, plans)
 	promotionRuntimeSettings := providePromotionSettings(store)
 	appIdentityAuthSettings := provideIdentityAuthSettings(identityRuntimeSettings, grantSettings, displaySettings, oAuthSettings, promotionRuntimeSettings)
@@ -360,7 +360,7 @@ func initializeApplication(ctx context.Context, cfg *config.Config, info BuildIn
 	managementList := provideProviderManagementList(admin, ollamaCloudUsageService, concurrencyService, postgresStore, sessionLimitCache, rpmCache, quotaSettingsCache, appSchedulerSharedState, store, cfg)
 	adminCatalog := provideAdminModelCatalog(providerService)
 	tierManagement := provideProviderTier(admin, geminiAuthorization, manager)
-	modelSyncService := provideProviderModelSync(providerStore, transportClient, claudeTokenSource, geminiTokenSource, grokTokenSource, antigravityTokenSource, tlsProfiles, probeTasks, gatewayRuntimeSettings, cfg, manager)
+	modelSyncService := provideProviderModelSync(providerService, providerStore, transportClient, claudeTokenSource, geminiTokenSource, grokTokenSource, antigravityTokenSource, tlsProfiles, probeTasks, gatewayRuntimeSettings, cfg, manager)
 	managementHandler := provideProviderManagement(admin, runtimePresenter, ollamaCloudUsageService, privacyService, grokImportProbeScheduler, grokQuotaService, managedRefreshService, tasks, recoveryService, managementList, adminCatalog, tierManagement, modelSyncService, postgresStore, calendar)
 	operationHandler := provideProviderOperations(db, redisClient, providerStore, groupStore, admin, concurrencyCache, quotaSettingsCache, manager)
 	maintenanceHandler := provideProviderMaintenance(db, providerStore, groupStore, testService, concurrencyService, cfg, manager)
@@ -525,7 +525,7 @@ func initializeApplication(ctx context.Context, cfg *config.Config, info BuildIn
 	routeMiddleware := provideGatewayRouteMiddleware(apiKeyAuthMiddleware, apiKeyService, subscriptionService, opsService, cfg, errorLogQueue, appMessageHTTPBindings, apiActivityTracker, modelAttributeService, gatewayRuntimeSettings)
 	appGatewayRouteMount := provideGatewayRouteMount(countTokensHandler, qoderCompatibleHandler, compatibleTextHandler, geminiNativeHandler, openAITextHandler, openAITokensHandler, responsesWSHandler, modelsHandler, messagesHandler, mediaHandler, auxiliaryHandler, liveHandler, searchHandler, publicUsageHandler, qoderChatHandler, batchImageHandler, routeMiddleware)
 	paymentHandler := providePaymentHTTP(paymentRuntime, paymentConfigService, plans)
-	paymentWebhookHandler := providePaymentWebhookHTTP(paymentRuntime, paymentRegistry)
+	paymentWebhookHandler := providePaymentWebhookHTTP(paymentRuntime)
 	httpapiAdminHandler := providePaymentAdminHTTP(paymentRuntime, paymentConfigService, plans, calendar)
 	planHandler := httpapi2.NewPlanHandler(plans)
 	appPaymentRouteMount := providePaymentRouteMount(paymentHandler, paymentWebhookHandler, httpapiAdminHandler, planHandler)
@@ -534,10 +534,19 @@ func initializeApplication(ctx context.Context, cfg *config.Config, info BuildIn
 	idempotencyCleanupService := provideIdempotencyCleanupService(idempotencyRepository, cfg)
 	appHttpRouteMount := provideHTTPRouteMount(appAuthRouteMount, appUserRouteMount, appAdminRouteMount, appGatewayRouteMount, appPaymentRouteMount, idempotencyCoordinator, idempotencyCleanupService)
 	jwtAuthMiddleware := provideJWTAuth(appIdentityAuthGraph, userService, identityRuntimeSettings, auditLogService)
-	adminAuthMiddleware := provideAdminAuth(appIdentityAuthGraph, userService, identityRuntimeSettings, auditLogService)
+	mcpoAuthServer, err := provideMCPOAuth(db, userService, cfg, store, manager)
+	if err != nil {
+		return nil, err
+	}
+	mcpTokenService := provideMCPTokens(db, userService, secretEncryptor, cfg, mcpoAuthServer)
+	adminAuthMiddleware := provideAdminAuth(appIdentityAuthGraph, userService, identityRuntimeSettings, auditLogService, mcpTokenService)
 	v := provideAuditMiddleware(auditLogService, redactor)
 	stepUpAuthMiddleware := provideStepUpAuth(totpService, userService, identityRuntimeSettings)
-	routerRuntime, err := provideRouterRuntime(service, publicService, pageHandler, backendMode, store, redisClient, manager, cfg, appHttpRouteMount, panelSettings, opsService, jwtAuthMiddleware, adminAuthMiddleware, v, stepUpAuthMiddleware)
+	handler3, err := provideMCPHTTP(mcpoAuthServer, mcpTokenService, redisClient, secretEncryptor, totpService, userService, identityRuntimeSettings, store, cfg)
+	if err != nil {
+		return nil, err
+	}
+	routerRuntime, err := provideRouterRuntime(service, publicService, pageHandler, backendMode, store, redisClient, manager, cfg, appHttpRouteMount, panelSettings, opsService, jwtAuthMiddleware, adminAuthMiddleware, v, stepUpAuthMiddleware, handler3)
 	if err != nil {
 		return nil, err
 	}
@@ -551,7 +560,7 @@ func initializeApplication(ctx context.Context, cfg *config.Config, info BuildIn
 	subscriptionExpiryService := provideSubscriptionExpiry(subscriptionStore, store, notificationEmailService, leaderLock, db)
 	announcementExpiryService := provideAnnouncementExpiry(announcementRepository)
 	scheduledTestRunnerService := provideScheduledTestRunner(scheduledTestPlanRepository, scheduledTestService, testService, recoveryService, cfg)
-	groupAvailabilityProbeRunnerService := provideGroupProbeRunner(groupAvailabilityProbeRepository, testService, generic, compatible, gemini, cfg)
+	groupAvailabilityProbeRunnerService := provideGroupProbeRunner(groupAvailabilityProbeRepository, testService, generic, compatible, gemini, cfg, modelAttributeService)
 	appMaintenanceRuntimeReady := provideMaintenanceRuntime(backgroundRefreshService, expiryService, proxyExpiryService, subscriptionExpiryService, announcementExpiryService, scheduledTestRunnerService, groupAvailabilityProbeRunnerService, cfg, manager, concurrencyService, userMessageQueueService)
 	opsMetricsCollector := provideOpsCollector(opsRepository, store, providerStore, concurrencyService, db, redisClient, opsOptions)
 	opsAlertEvaluatorService := provideOpsEvaluator(opsService, opsRepository, mailer, notificationEmailService, redisClient, opsOptions, proxyStore)
@@ -560,10 +569,10 @@ func initializeApplication(ctx context.Context, cfg *config.Config, info BuildIn
 	opsIngressRejectAggregator := provideOpsIngress(opsRepository, opsService)
 	appOpsRuntimeReady := provideOpsRuntime(opsMetricsCollector, opsAggregationService, opsAlertEvaluatorService, opsCleanupService, opsScheduledReportService, opsSystemLogSink, opsService, opsIngressRejectAggregator, manager, dashboardAggregationService)
 	appQueuesRuntimeReady := provideQueuesRuntime(emailQueueService, eligibility, usageRecordWorkerPool, ollamaCloudUsageService, auditLogService, grokQuotaService, openAIQuotaService, manager, deferredService, contentModerationService)
-	appBatchCleanupRuntime := provideBatchCleanupRuntime(cleanup, cfg)
+	appBatchCleanupRuntime := provideBatchCleanupRuntime(cleanup)
 	batchimageRuntime := provideBatchRuntime(service, batchImageRepository, providerStore, batchImageQueue, funds, usageLogRepository, pricing, apiKeyAuthCacheInvalidator, cfg, batchimageRegistry)
-	cnUsageMonitor := provideCNUsageMonitor(providerStore, upstreamUsageService, cfg, leaderLock, db)
-	appJobsRuntimeReady := provideJobsRuntime(appBatchCleanupRuntime, batchimageRuntime, creativeWorkerRuntime, cnUsageMonitor, manager)
+	usageMonitor := provideUsageMonitor(providerStore, upstreamUsageService, cfg, leaderLock, db)
+	appJobsRuntimeReady := provideJobsRuntime(appBatchCleanupRuntime, batchimageRuntime, creativeWorkerRuntime, usageMonitor, manager)
 	orderExpiry := providePaymentExpiry(paymentRuntime, leaderLock, db)
 	appCoreRuntimeReady := provideCoreRuntime(authCacheInvalidationWorker, snapshotService, usageCleanupService, idempotencyCleanupService, orderExpiry, tlsFingerprintCollectorService, manager, wheel, digestSessionStore, usageLogRepository, tasks, transportClient, appGatewayBillingRates)
 	appIdempotencyHTTPReady := provideIdempotencyHTTP(idempotencyCoordinator, managementHandler, archiveHandler, codexImportHandler, apiKeyHandler, adminRedeemHandler, adminSubscriptionHandler, proxyHandler, adminUserHandler, groupHandler, systemHandler, adminUsageHandler, paymentHandler)

@@ -58,6 +58,9 @@ export default {
     systemLogs: {
       host: 'Host',
       empty: 'No system logs',
+      loadFailed: 'Failed to load system logs',
+      saveConfigFailed: 'Failed to save logging configuration',
+      resetConfigFailed: 'Failed to reset logging configuration',
       cleanupFilterRequired:
         'Cleanup requires at least one filter condition (start/end time or another field)',
       cleanupFailed: 'Failed to clean up system logs',
@@ -79,7 +82,7 @@ export default {
     errorCount: 'Error Count',
     upstreamErrors: 'Upstream Errors',
     errorCountExcl429529: 'Error Count (excl 429/529)',
-    sla: 'SLA (excl business limits)',
+    sla: 'SLA',
     businessLimited: 'business_limited:',
     errors: 'Errors',
     errorRate: 'error_rate:',

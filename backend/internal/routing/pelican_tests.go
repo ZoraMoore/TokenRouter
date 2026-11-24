@@ -376,7 +376,7 @@ func (p *GroupPolicyView) PelicanProtocols(ctx context.Context, model string, ca
 	if p == nil {
 		return nil
 	}
-	query := requestableQuery{policy: p, providers: []CatalogueProvider{candidate}, protocols: []capability.ProviderProtocols{candidate.Protocols()}}
+	query := requestableQuery{policy: p, providers: []CatalogueProvider{candidate}}
 	resolved, ok := query.resolve(ctx, model)
 	if !ok {
 		return nil

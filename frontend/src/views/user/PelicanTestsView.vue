@@ -48,7 +48,7 @@
           class="flex flex-wrap items-center gap-2 break-words text-lg font-semibold text-gray-900 dark:text-dark-50"
         >
           <Icon
-            :name="question.drawing ? 'batchImage' : 'document'"
+            :name="question.drawing ? 'creative' : 'document'"
             size="md"
             class="shrink-0 text-primary-600 dark:text-primary-400"
           />

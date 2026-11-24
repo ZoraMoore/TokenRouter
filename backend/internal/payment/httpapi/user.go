@@ -175,29 +175,55 @@ type ResolveOrderByResumeTokenRequest struct {
 // PublicOrderResult exposes selected order and refund fields after signed
 // public session resolution.
 type PublicOrderResult struct {
-	ID                  int64                           `json:"id"`
-	OutTradeNo          string                          `json:"out_trade_no"`
-	Amount              float64                         `json:"amount"`
-	PayAmount           float64                         `json:"pay_amount"`
-	FeeRate             float64                         `json:"fee_rate"`
-	FeeFixed            float64                         `json:"fee_fixed"`
-	FeeRateAmount       float64                         `json:"fee_rate_amount"`
-	FeeAmount           float64                         `json:"fee_amount"`
-	CouponSnapshot      *billing.RechargeCouponSnapshot `json:"coupon_snapshot,omitempty"`
-	Currency            string                          `json:"currency"`
-	PaymentType         string                          `json:"payment_type"`
-	OrderType           string                          `json:"order_type"`
-	Status              string                          `json:"status"`
-	CreatedAt           time.Time                       `json:"created_at"`
-	ExpiresAt           time.Time                       `json:"expires_at"`
-	PaidAt              *time.Time                      `json:"paid_at,omitempty"`
-	CompletedAt         *time.Time                      `json:"completed_at,omitempty"`
-	RefundAmount        float64                         `json:"refund_amount"`
-	RefundReason        *string                         `json:"refund_reason,omitempty"`
-	RefundRequestedAt   *time.Time                      `json:"refund_requested_at,omitempty"`
-	RefundRequestedBy   *string                         `json:"refund_requested_by,omitempty"`
-	RefundRequestReason *string                         `json:"refund_request_reason,omitempty"`
-	PlanID              *int64                          `json:"plan_id,omitempty"`
+	// AmountCurrency labels subscription Amount; balance quantities use the
+	// site's configurable unit and therefore omit this monetary currency field.
+	AmountCurrency string  `json:"amount_currency,omitempty"`
+	ID             int64   `json:"id"`           // local payment order identity
+	OutTradeNo     string  `json:"out_trade_no"` // exact merchant order number
+	Amount         float64 `json:"amount"`       // credited points or plan price
+	PayAmount      float64 `json:"pay_amount"`   // gateway amount including fees
+	FeeRate        float64 `json:"fee_rate"`     // applied percentage fee rate
+	FeeFixed       float64 `json:"fee_fixed"`    // fixed gateway currency fee
+	// percentage component fee amount.
+	FeeRateAmount  float64                         `json:"fee_rate_amount"`
+	FeeAmount      float64                         `json:"fee_amount"` // total gateway currency fees
+	CouponSnapshot *billing.RechargeCouponSnapshot `json:"coupon_snapshot,omitempty"`
+	Currency       string                          `json:"currency"`     // resolved order payment currency
+	PaymentType    string                          `json:"payment_type"` // stored visible payment method
+	OrderType      string                          `json:"order_type"`   // stored purchase category label
+	Status         string                          `json:"status"`       // stored payment workflow state
+	CreatedAt      time.Time                       `json:"created_at"`   // local order creation time
+	ExpiresAt      time.Time                       `json:"expires_at"`   // saved payment expiration time
+	// PaidAt retains the order's optional payment-confirmation pointer. Response
+	// serialization shares that observation and does not itself infer or update
+	// payment state.
+	PaidAt *time.Time `json:"paid_at,omitempty"`
+	// CompletedAt retains the order's optional entitlement-completion pointer. It
+	// describes stored fulfillment progress and remains shared with the source
+	// order observation.
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
+	// local recorded refund quantity.
+	RefundAmount float64 `json:"refund_amount"`
+	// RefundReason retains the source order's optional processing reason pointer.
+	// The response publishes its saved text while its nil value omits the JSON
+	// field.
+	RefundReason *string `json:"refund_reason,omitempty"`
+	// RefundRequestedAt retains the source order's optional buyer-request
+	// timestamp pointer. It describes the saved request and remains shared
+	// through response serialization.
+	RefundRequestedAt *time.Time `json:"refund_requested_at,omitempty"`
+	// RefundRequestedBy retains the source order's optional requester label
+	// pointer. It publishes saved request attribution and remains shared through
+	// response serialization.
+	RefundRequestedBy *string `json:"refund_requested_by,omitempty"`
+	// RefundRequestReason retains the source order's optional buyer reason
+	// pointer. It publishes saved request text and remains shared through
+	// response serialization.
+	RefundRequestReason *string `json:"refund_request_reason,omitempty"`
+	// PlanID retains the source order's optional plan identity pointer.
+	// Balance-like orders can leave it nil; response construction does not copy
+	// the pointed-to value.
+	PlanID *int64 `json:"plan_id,omitempty"`
 }
 
 // PublicOrderVerifyResult exposes minimal state for anonymous order-number lookup; the number is not a credential.
@@ -223,31 +249,60 @@ type PublicOrderVerifyResult struct {
 // PaymentOrderResult exposes selected persisted order fields to an
 // authenticated buyer.
 type PaymentOrderResult struct {
-	ID                  int64                           `json:"id"`
-	UserID              int64                           `json:"user_id"`
-	Amount              float64                         `json:"amount"`
-	PayAmount           float64                         `json:"pay_amount"`
-	FeeRate             float64                         `json:"fee_rate"`
-	FeeFixed            float64                         `json:"fee_fixed"`
-	FeeRateAmount       float64                         `json:"fee_rate_amount"`
-	FeeAmount           float64                         `json:"fee_amount"`
-	CouponSnapshot      *billing.RechargeCouponSnapshot `json:"coupon_snapshot,omitempty"`
-	Currency            string                          `json:"currency"`
-	PaymentType         string                          `json:"payment_type"`
-	OutTradeNo          string                          `json:"out_trade_no"`
-	Status              string                          `json:"status"`
-	OrderType           string                          `json:"order_type"`
-	CreatedAt           time.Time                       `json:"created_at"`
-	ExpiresAt           time.Time                       `json:"expires_at"`
-	PaidAt              *time.Time                      `json:"paid_at,omitempty"`
-	CompletedAt         *time.Time                      `json:"completed_at,omitempty"`
-	RefundAmount        float64                         `json:"refund_amount"`
-	RefundReason        *string                         `json:"refund_reason,omitempty"`
-	RefundRequestedAt   *time.Time                      `json:"refund_requested_at,omitempty"`
-	RefundRequestedBy   *string                         `json:"refund_requested_by,omitempty"`
-	RefundRequestReason *string                         `json:"refund_request_reason,omitempty"`
-	PlanID              *int64                          `json:"plan_id,omitempty"`
-	ProviderInstanceID  *string                         `json:"provider_instance_id,omitempty"`
+	// AmountCurrency labels subscription Amount; balance quantities use the
+	// site's configurable unit and therefore omit this monetary currency field.
+	AmountCurrency string  `json:"amount_currency,omitempty"`
+	ID             int64   `json:"id"`         // local payment order identity
+	UserID         int64   `json:"user_id"`    // owning buyer numeric identity
+	Amount         float64 `json:"amount"`     // credited points or plan price
+	PayAmount      float64 `json:"pay_amount"` // gateway amount including fees
+	FeeRate        float64 `json:"fee_rate"`   // applied percentage fee rate
+	FeeFixed       float64 `json:"fee_fixed"`  // fixed gateway currency fee
+	// percentage component fee amount.
+	FeeRateAmount  float64                         `json:"fee_rate_amount"`
+	FeeAmount      float64                         `json:"fee_amount"` // total gateway currency fees
+	CouponSnapshot *billing.RechargeCouponSnapshot `json:"coupon_snapshot,omitempty"`
+	Currency       string                          `json:"currency"`     // resolved order payment currency
+	PaymentType    string                          `json:"payment_type"` // stored visible payment method
+	OutTradeNo     string                          `json:"out_trade_no"` // exact merchant order number
+	Status         string                          `json:"status"`       // stored payment workflow state
+	OrderType      string                          `json:"order_type"`   // stored purchase category label
+	CreatedAt      time.Time                       `json:"created_at"`   // local order creation time
+	ExpiresAt      time.Time                       `json:"expires_at"`   // saved payment expiration time
+	// PaidAt retains the order's optional payment-confirmation pointer. Response
+	// serialization shares that observation and does not itself infer or update
+	// payment state.
+	PaidAt *time.Time `json:"paid_at,omitempty"`
+	// CompletedAt retains the order's optional entitlement-completion pointer. It
+	// describes stored fulfillment progress and remains shared with the source
+	// order observation.
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
+	// local recorded refund quantity.
+	RefundAmount float64 `json:"refund_amount"`
+	// RefundReason retains the source order's optional processing reason pointer.
+	// The response publishes its saved text while its nil value omits the JSON
+	// field.
+	RefundReason *string `json:"refund_reason,omitempty"`
+	// RefundRequestedAt retains the source order's optional buyer-request
+	// timestamp pointer. It describes the saved request and remains shared
+	// through response serialization.
+	RefundRequestedAt *time.Time `json:"refund_requested_at,omitempty"`
+	// RefundRequestedBy retains the source order's optional requester label
+	// pointer. It publishes saved request attribution and remains shared through
+	// response serialization.
+	RefundRequestedBy *string `json:"refund_requested_by,omitempty"`
+	// RefundRequestReason retains the source order's optional buyer reason
+	// pointer. It publishes saved request text and remains shared through
+	// response serialization.
+	RefundRequestReason *string `json:"refund_request_reason,omitempty"`
+	// PlanID retains the source order's optional plan identity pointer.
+	// Balance-like orders can leave it nil; response construction does not copy
+	// the pointed-to value.
+	PlanID *int64 `json:"plan_id,omitempty"`
+	// ProviderInstanceID exposes the saved instance column for buyer eligibility
+	// display. Its pointer is shared from the order and does not expose provider
+	// credentials or merchant snapshot fields.
+	ProviderInstanceID *string `json:"provider_instance_id,omitempty"`
 }
 
 // NewPaymentHandler creates a new PaymentHandler.
@@ -673,11 +728,12 @@ func (h *PaymentHandler) VerifyOrder(c *gin.Context) {
 }
 
 // UserBuildPublicOrderResult builds selected public order/refund fields from a
-// nonnil order after token resolution. Currency follows PaymentOrderCurrency;
-// optional pointers remain shared with the source observation and
+// nonnil order after token resolution. Price and payment currencies are
+// resolved separately; optional pointers remain shared with the source observation and
 // credentials/merchant snapshot fields are omitted from this shape.
 func UserBuildPublicOrderResult(order *payment.Order) PublicOrderResult {
 	return PublicOrderResult{
+		AmountCurrency:      payment.PaymentOrderAmountCurrency(order),
 		ID:                  order.ID,
 		OutTradeNo:          order.OutTradeNo,
 		Amount:              order.Amount,
@@ -816,14 +872,15 @@ func UserSanitizePaymentOrdersForResponse(orders []*payment.Order) []PaymentOrde
 }
 
 // UserSanitizePaymentOrderForResponse selects buyer-visible fields from an
-// order, returning nil for nil input. Currency is resolved from the order, and
-// optional timestamps/reasons/IDs remain shared; this is field selection
+// order, returning nil for nil input. Price and payment currencies are resolved
+// separately, and optional timestamps/reasons/IDs remain shared; this is field selection
 // rather than a deep copy of mutable values.
 func UserSanitizePaymentOrderForResponse(order *payment.Order) *PaymentOrderResult {
 	if order == nil {
 		return nil
 	}
 	return &PaymentOrderResult{
+		AmountCurrency:      payment.PaymentOrderAmountCurrency(order),
 		ID:                  order.ID,
 		UserID:              order.UserID,
 		Amount:              order.Amount,

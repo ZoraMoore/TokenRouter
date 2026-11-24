@@ -57,6 +57,9 @@ export default {
     systemLogs: {
       host: 'Host',
       empty: '暂无系统日志',
+      loadFailed: '系统日志加载失败',
+      saveConfigFailed: '保存日志配置失败',
+      resetConfigFailed: '回滚日志配置失败',
       cleanupFilterRequired: '清理需要至少一个筛选条件（起止时间或其他字段）',
       cleanupFailed: '清理系统日志失败',
     },
@@ -77,7 +80,7 @@ export default {
     errorCount: '错误数',
     upstreamErrors: '上游错误',
     errorCountExcl429529: '错误数（排除429/529）',
-    sla: 'SLA（排除业务限制）',
+    sla: 'SLA',
     businessLimited: '业务限制：',
     errors: '错误',
     errorRate: '错误率：',

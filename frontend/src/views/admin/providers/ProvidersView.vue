@@ -643,7 +643,12 @@
       @close="closeReAuthModal"
       @reauthorized="handleProviderUpdated"
     />
-    <ProviderTestModal :show="showTest" :provider="testingAcc" @close="closeTestModal" />
+    <ProviderTestModal
+      :show="showTest"
+      :provider="testingAcc"
+      :initial-group-id="Number(params.group) || undefined"
+      @close="closeTestModal"
+    />
     <ProviderIQTestModal
       v-if="iqProvider"
       :show="true"
@@ -840,7 +845,11 @@ import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 import { sanitizeUrl } from '@/utils/url'
 import { getFloatingPanelPosition } from '@/utils/floatingPanel'
 import { MIN_COMFORTABLE_PANEL_HEIGHT } from '@/constants/overlay'
-import type { Provider, ProviderPlatform, ProviderSchedulerGroupScore } from '@/api/admin/providers.types'
+import type {
+  Provider,
+  ProviderPlatform,
+  ProviderSchedulerGroupScore,
+} from '@/api/admin/providers.types'
 import type { Proxy as ProviderProxy } from '@/api/admin/proxies.types'
 import type { AdminGroupOption } from '@/api/groups.types'
 import type { ClaudeModel } from '@/api/models.types'

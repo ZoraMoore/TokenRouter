@@ -98,10 +98,11 @@ type OpenAIProviderTestStore interface {
 // before image or text selection.
 //
 // Automatic probe type follows declared final-model output, while explicit
-// image tests require the same capability and explicit text retains its route. OAuth and shadows resolve their credential owner for
-// authentication, keeping the selected record's proxy, concurrency, and
-// state-write ID. API-key text routes use the requested protocol when supplied
-// for OpenAI, otherwise their resolved configuration.
+// image tests require the same capability and explicit text retains its route.
+// OAuth and shadows resolve their credential owner for authentication, keeping
+// the selected record's proxy, concurrency, and state-write ID. API-key text
+// routes use the requested protocol when supplied for OpenAI, otherwise their
+// resolved configuration.
 //
 // Text Agent Identity failures can recover the currently recorded task and
 // replay once, retaining the run's start-event state. Responses are closed
@@ -141,9 +142,16 @@ func (s *OpenAIProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 	}
 
 	// Explicit type selection determines whether the image endpoint is tested.
-	// Automatic selection reads declared output for calls that omit a type,
-	// while explicit text keeps the text route.
-	testType, capabilityErr := resolveProbeType(ctx, s.Attributes, value, testModelID, "openai_responses", testTypes...)
+	// Automatic selection reads the group's declared output for each endpoint.
+	// Text protocol selection also determines which protocol-specific profile rules match.
+	textProtocol := providercore.TextProtocolResponses
+	if value.Type == providercore.ProviderTypeAPIKey {
+		textProtocol = providercore.ResolveUpstreamTextProtocol(value.Extra, providercore.TextProtocolResponses)
+		if requested := c.RequestedProtocol; requested != "" && value.IsOpenAI() {
+			textProtocol = requested
+		}
+	}
+	testType, capabilityErr := resolveProbeType(ctx, s.Attributes, value, c.GroupID, testModelID, string(providercore.TestProtocolID(string(textProtocol))), testTypes...)
 	if capabilityErr != nil {
 		return (TestStreamOutput{}).Error(c, capabilityErr.Error())
 	}
@@ -202,11 +210,7 @@ func (s *OpenAIProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 		if err != nil {
 			return (TestStreamOutput{}).Error(c, fmt.Sprintf("Invalid base URL: %s", err.Error()))
 		}
-		protocol := providercore.ResolveUpstreamTextProtocol(value.Extra, providercore.TextProtocolResponses)
-		if requested := c.RequestedProtocol; requested != "" && value.IsOpenAI() {
-			protocol = requested
-		}
-		if protocol == providercore.TextProtocolChatCompletions {
+		if textProtocol == providercore.TextProtocolChatCompletions {
 			return s.executeChat(c, value, testModelID, prompt, normalizedBaseURL, authToken)
 		}
 		apiURL = httpclient.BuildOpenAIEndpointURL(normalizedBaseURL, "/v1/responses")
@@ -224,6 +228,9 @@ func (s *OpenAIProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 		upstreamTestModelID = strings.TrimSpace(testModelID)
 	}
 	payload := openai.TestResponsesPayload(upstreamTestModelID, prompt, isOAuth)
+	if err := applyProbeSampling(c, s.Attributes, value, upstreamTestModelID, "openai_responses", payload); err != nil {
+		return (TestStreamOutput{}).Error(c, err.Error())
+	}
 	if c.FullAnswer {
 		if c.IQMode == "modeltrace" {
 			if !isOAuth {
@@ -237,6 +244,9 @@ func (s *OpenAIProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 			payload["reasoning"] = map[string]string{"effort": c.ReasoningEffort}
 		}
 	}
+	// Platform probe payloads contain JSON-compatible strings, numbers, and
+	// collections. Their fixed shape allows direct encoding before the request
+	// body is constructed.
 	payloadBytes, _ := json.Marshal(payload)
 
 	// Task recovery reuses this run for its replay. Emit the start event before
@@ -277,7 +287,7 @@ func (s *OpenAIProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 		} else {
 			req.Header.Set("User-Agent", openai.CodexCanonicalUserAgent())
 		}
-		setTestChatGPTHeaders(req.Header, credentialProvider)
+		SetChatGPTAccountHeaders(req.Header, credentialProvider)
 	}
 	s.ApplyRouting(c, value, req, isOAuth)
 	if value.Type == capability.ProviderTypeOAuth {
@@ -290,7 +300,7 @@ func (s *OpenAIProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 	// Routing has selected client identity before permitted provider overrides
 	// run. Apply the shared header filter here so blocked authentication and
 	// session headers cannot replace probe credentials.
-	applyGrokQuotaHeaders(credentialProvider, req.Header)
+	ApplyProviderHeaderOverrides(credentialProvider, req.Header)
 
 	proxyURL := ""
 	if value.ProxyID != nil && value.Proxy != nil {
@@ -377,16 +387,22 @@ func (s *OpenAIProviderTest) executeChat(
 	c.Begin(true)
 
 	payload := openai.TestChatCompletionsPayload(testModelID, prompt)
+	if err := applyProbeSampling(c, s.Attributes, value, testModelID, "openai_chat_completions", payload); err != nil {
+		return (TestStreamOutput{}).Error(c, err.Error())
+	}
 	if c.IQMode == "modeltrace" {
 		payload["max_completion_tokens"] = 4096
 	}
 	if c.FullAnswer && c.ReasoningEffort != "" {
 		payload["reasoning_effort"] = c.ReasoningEffort
 	}
+	// Platform probe payloads contain JSON-compatible strings, numbers, and
+	// collections. Their fixed shape allows direct encoding before the request
+	// body is constructed.
 	payloadBytes, _ := json.Marshal(payload)
 
 	(TestStreamOutput{}).SendEvent(c, providercore.TestEvent{Type: "test_start", Model: testModelID})
-	(TestStreamOutput{}).SendEvent(c, providercore.TestEvent{Type: "status", Text: "正在通过 /v1/chat/completions 测试连接"})
+	(TestStreamOutput{}).SendEvent(c, providercore.TestEvent{Type: "status", Text: "Testing connection through /v1/chat/completions"})
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiURL, bytes.NewReader(payloadBytes))
 	if err != nil {
@@ -401,7 +417,7 @@ func (s *OpenAIProviderTest) executeChat(
 	// Routing has selected client identity before permitted provider overrides
 	// run. Apply the shared header filter here so blocked authentication and
 	// session headers cannot replace probe credentials.
-	applyGrokQuotaHeaders(value, req.Header)
+	ApplyProviderHeaderOverrides(value, req.Header)
 
 	proxyURL := ""
 	if value.ProxyID != nil && value.Proxy != nil {
@@ -544,7 +560,7 @@ func (s *OpenAIProviderTest) executeNativeCompaction(c *TestRun, value *provider
 
 	if isOAuth {
 		req.Host = "chatgpt.com"
-		setTestChatGPTHeaders(req.Header, credentialProvider)
+		SetChatGPTAccountHeaders(req.Header, credentialProvider)
 		if fingerprintIDs := testCodexFingerprint(value, req.Header); fingerprintIDs != nil {
 			openai.ApplyCodexFingerprintHeaders(req.Header, fingerprintIDs)
 		}
@@ -554,7 +570,7 @@ func (s *OpenAIProviderTest) executeNativeCompaction(c *TestRun, value *provider
 	// Permitted overrides can alter negotiation headers after initial
 	// construction. Restore remote-compaction V2 selection last so the probe still
 	// tests the intended endpoint capability.
-	applyGrokQuotaHeaders(value, req.Header)
+	ApplyProviderHeaderOverrides(value, req.Header)
 	openai.EnsureRemoteCompactionV2Header(req.Header)
 
 	proxyURL := ""
@@ -721,7 +737,7 @@ func (s *OpenAIProviderTest) executeLegacyCompact(c *TestRun, value *providercor
 
 	if isOAuth {
 		req.Host = "chatgpt.com"
-		setTestChatGPTHeaders(req.Header, credentialProvider)
+		SetChatGPTAccountHeaders(req.Header, credentialProvider)
 		// Automatic routing can replace the initially selected User-Agent. Rebuild
 		// its Codex companion headers before this compact request reaches transport.
 		openai.EnforceCodexIdentityHeaders(req.Header)
@@ -730,7 +746,7 @@ func (s *OpenAIProviderTest) executeLegacyCompact(c *TestRun, value *providercor
 	// Routing has selected client identity before permitted provider overrides
 	// run. Apply the shared header filter here so blocked authentication and
 	// session headers cannot replace probe credentials.
-	applyGrokQuotaHeaders(value, req.Header)
+	ApplyProviderHeaderOverrides(value, req.Header)
 
 	proxyURL := ""
 	if value.ProxyID != nil && value.Proxy != nil {
@@ -850,7 +866,9 @@ func (s *OpenAIProviderTest) reconcileOpenAI429State(ctx context.Context, value 
 // ExecuteImageAPIKey requests one image using the supplied model and prompt
 // with API-key authentication. It validates the configured root, applies route
 // and header policy, closes the response, and requires HTTP 200 with decodable
-// image entries.
+// image entries. The configured generation capability selects the outgoing
+// mode; native streams aggregate through the shared Images reader with partial
+// previews disabled. Conversion failures end this probe without another POST.
 //
 // A base64 value wins over an entry's URL. Otherwise HTTPS or data:image/
 // values are displayable, and revised prompts can be emitted before their
@@ -887,6 +905,14 @@ func (s *OpenAIProviderTest) ExecuteImageAPIKey(c *TestRun, ctx context.Context,
 	// collections. Their fixed shape allows direct encoding before the request
 	// body is constructed.
 	payloadBytes, _ := json.Marshal(payload)
+	mode, err := value.ImageStreamMode(capability.ProtocolImagesGenerations)
+	if err != nil {
+		return (TestStreamOutput{}).Error(c, err.Error())
+	}
+	payloadBytes, _, err = upstream.RewriteImageRequest(payloadBytes, "application/json", modelID, mode, false)
+	if err != nil {
+		return (TestStreamOutput{}).Error(c, "Failed to prepare image request")
+	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiURL, bytes.NewReader(payloadBytes))
 	if err != nil {
@@ -900,7 +926,7 @@ func (s *OpenAIProviderTest) ExecuteImageAPIKey(c *TestRun, ctx context.Context,
 	// Routing has selected client identity before permitted provider overrides
 	// run. Apply the shared header filter here so blocked authentication and
 	// session headers cannot replace probe credentials.
-	applyGrokQuotaHeaders(value, req.Header)
+	ApplyProviderHeaderOverrides(value, req.Header)
 
 	proxyURL := ""
 	if value.ProxyID != nil && value.Proxy != nil {
@@ -913,7 +939,24 @@ func (s *OpenAIProviderTest) ExecuteImageAPIKey(c *TestRun, ctx context.Context,
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	body, err := io.ReadAll(resp.Body)
+	download := openai.ImageBackfillOptions{
+		ValidateURL: s.ValidateURL,
+		Do: func(req *http.Request) (*http.Response, error) {
+			return s.Transport.DoWithTLS(req, proxyURL, value.ID, value.Concurrency, s.ResolveTLS(c, value))
+		},
+	}
+	options := openai.ImageResponseOptions{
+		ExpectedImages: 1,
+		ReadLimit:      func() int64 { return 64 << 20 },
+		ReadBody:       func(reader io.Reader) ([]byte, error) { return httpclient.ReadResponseBodyLimited(reader, 64<<20) },
+		FetchImage:     func(rawURL string) (string, error) { return download.FetchBase64(ctx, rawURL) },
+	}
+	var body []byte
+	if resp.StatusCode >= 400 {
+		body, err = options.ReadBody(resp.Body)
+	} else {
+		body, _, err = openai.ReadImagesBufferedResponse(ctx, resp, options, "b64_json")
+	}
 	if err != nil {
 		return (TestStreamOutput{}).Error(c, fmt.Sprintf("Failed to read response: %s", err.Error()))
 	}
@@ -976,7 +1019,7 @@ func (s *OpenAIProviderTest) ExecuteImageAPIKey(c *TestRun, ctx context.Context,
 // concurrency, and TLS choices while account headers follow the credential
 // owner.
 //
-// The image builder supplies platform defaults and the outbound agent is paired
+// The selected provider supplies the image driver and the outbound agent is paired
 // with Codex identity before sending. Failed statuses return a redacted
 // diagnostic from a capped body; successful replies are collected into image
 // results before previews are emitted. No result is a probe failure, and this
@@ -1003,9 +1046,13 @@ func (s *OpenAIProviderTest) ExecuteImageOAuth(c *TestRun, ctx context.Context, 
 	}
 
 	c.Begin(true)
+	mainModel := value.CodexImageResponsesModel()
 
 	(TestStreamOutput{}).SendEvent(c, providercore.TestEvent{Type: "test_start", Model: modelID})
-	(TestStreamOutput{}).SendEvent(c, providercore.TestEvent{Type: "content", Text: "Calling Codex /responses image tool...\n"})
+	(TestStreamOutput{}).SendEvent(c, providercore.TestEvent{
+		Type: "content",
+		Text: fmt.Sprintf("Calling Codex /responses image tool (main model: %s, image model: %s)...\n", mainModel, modelID),
+	})
 
 	parsed := &upstream.ImageRequest{
 		Endpoint: upstream.OpenAIImagesGenerationsEndpoint,
@@ -1014,7 +1061,7 @@ func (s *OpenAIProviderTest) ExecuteImageOAuth(c *TestRun, ctx context.Context, 
 	}
 	upstream.ApplyOpenAIImagesDefaults(parsed)
 
-	responsesBody, err := openai.BuildOpenAIImagesResponsesRequest(parsed, parsed.Model)
+	responsesBody, err := openai.BuildOpenAIImagesResponsesRequest(parsed, parsed.Model, mainModel)
 	if err != nil {
 		return (TestStreamOutput{}).Error(c, fmt.Sprintf("Failed to build image request: %s", err.Error()))
 	}
@@ -1048,7 +1095,7 @@ func (s *OpenAIProviderTest) ExecuteImageOAuth(c *TestRun, ctx context.Context, 
 		req.Header.Set("User-Agent", openai.CodexCanonicalUserAgent())
 	}
 	s.ApplyRouting(c, value, req, true)
-	setTestChatGPTHeaders(req.Header, credentialProvider)
+	SetChatGPTAccountHeaders(req.Header, credentialProvider)
 	// Routing can replace the initial User-Agent. Pair its Codex companion
 	// headers with that final value before preparing transport for this image
 	// probe.
@@ -1073,6 +1120,9 @@ func (s *OpenAIProviderTest) ExecuteImageOAuth(c *TestRun, ctx context.Context, 
 		// the message.
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 		body = RedactAgentIdentityBody(ctx, s.read, credentialProvider, body)
+		if driverErr := openai.OpenAIImagesMainModelError(resp.StatusCode, body, mainModel, parsed.Model); driverErr != nil {
+			return (TestStreamOutput{}).Error(c, driverErr.Message)
+		}
 		message := strings.TrimSpace(upstream.ExtractErrorMessage(body))
 		if message == "" {
 			message = fmt.Sprintf("Responses API returned %d", resp.StatusCode)
@@ -1122,17 +1172,6 @@ func (s *OpenAIProviderTest) read(ctx context.Context, id int64) (*providercore.
 func (s *OpenAIProviderTest) agentHeaders(ctx context.Context, value *providercore.Record) (http.Header, error) {
 	headers, _, err := AgentIdentityHeaders(ctx, value, s.EnsureTask)
 	return headers, err
-}
-
-// setTestChatGPTHeaders applies account and FedRAMP headers for OpenAI
-// OAuth-like credentials. Nil maps, nil records, and unsupported authentication
-// leave headers untouched; callers pass the resolved credential owner for
-// shadow probes.
-func setTestChatGPTHeaders(headers http.Header, value *providercore.Record) {
-	if headers == nil || value == nil || !value.IsOpenAIOAuthLike() {
-		return
-	}
-	openai.SetChatGPTAccountHeaders(headers, value.GetChatGPTAccountID(), value.IsChatGPTAccountFedRAMP())
 }
 
 // mergeTestExtraUpdates returns a new shallow map combining both patches, with

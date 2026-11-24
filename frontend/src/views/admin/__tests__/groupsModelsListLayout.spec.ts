@@ -25,12 +25,13 @@ describe('groups models list layout', () => {
   it('keeps the toolbar outside of the scrolling list content', () => {
     const panel = list.elements.find((element) => classes(element).includes('overflow-hidden'))!
     expect(classes(panel)).toEqual(expect.arrayContaining(['rounded-surface', 'border']))
+    // Status rows share the panel; the toolbar and the virtualized list remain direct siblings.
     const children = panel.children.filter((child) => child.type === 1)
-    expect(children).toHaveLength(2)
-    expect(classes(children[0])).toEqual(expect.arrayContaining(['border-b']))
-    expect(classes(children[1])).toEqual(
-      expect.arrayContaining(['max-h-64', 'divide-y', 'divide-gray-200', 'overflow-y-auto']),
-    )
+    const toolbar = children.findIndex((child) => classes(child).includes('border-b'))
+    const scroller = children.findIndex((child) => classes(child).includes('overflow-y-auto'))
+    expect(toolbar).toBeGreaterThanOrEqual(0)
+    expect(scroller).toBeGreaterThan(toolbar)
+    expect(classes(children[scroller])).toEqual(expect.arrayContaining(['max-h-64']))
     expect(
       groups.elements.some(
         (element) => classes(element).includes('sticky') && classes(element).includes('top-0'),

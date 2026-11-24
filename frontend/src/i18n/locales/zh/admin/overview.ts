@@ -82,8 +82,6 @@ export default {
     viewUserAccounts: '查看和管理用户账户',
     manageProviders: '管理提供商',
     configureAiProviders: '配置 AI 平台提供商',
-    batchImage: '批量生图',
-    batchImageDesc: '提交任务、复制 Agent 调用说明',
     groupPricing: '分组定价',
     groupPricingDesc: '设置批量折扣和冻结比例',
     systemSettings: '系统设置',
@@ -646,6 +644,11 @@ export default {
     settings: {
       allowedModels: '允许的模型',
       billingAndStatus: '计费与状态',
+      marketplace: '模型广场展示',
+      showMaxDiscount: '显示「最高优惠」标签',
+      showMaxDiscountHint: '在模型广场的分组标题处显示最高优惠，有有效折扣时展示。',
+      showRateMultiplier: '显示「倍率」标签',
+      showRateMultiplierHint: '在模型广场的分组标题处显示分组倍率。',
       providerSelection: '提供商来源与筛选',
       scheduling: '调度与会话',
       fallbacks: '分组回退',
@@ -951,12 +954,10 @@ export default {
     },
     imagePricing: {
       allowImageGeneration: '允许当前分组生图',
-      allowBatchImageGeneration: '允许当前分组批量生图',
       batchDiscountMultiplier: '批量生图折扣倍率',
       batchHoldMultiplier: '批量冻结价格比例',
       batchSectionHint:
         '批量生图仅影响批量任务：结算价格会叠加批量折扣倍率，提交时冻结金额按普通生图原价 × 批量冻结价格比例计算。参考图也会产生上游输入 token 消耗，建议批量生图折扣倍率设置大于 0.5。',
-      batchDisabledHint: '请先开启当前分组生图，才能开启批量生图。',
     },
     explicitPricing: {
       title: 'Grok 搜索与 Voice 定价',
@@ -1006,6 +1007,9 @@ export default {
       empty: '暂无可展示模型',
     },
     availabilityProbe: {
+      protocol: '探针协议',
+      automatic: '自动',
+      protocolUnavailable: '请选择分组允许且支持测试的协议，或关闭探针。',
       title: '分组可用性探测',
       hint: '按固定间隔对该分组主动发起轻量请求，模型广场将按配置的公开窗口展示可用率。',
       model: '探测模型',

@@ -13,7 +13,7 @@ Use the repository's [project-doc](.agents/skills/project-doc/SKILL.md) skill fi
 
 - Before writing or changing code, load and follow the project [code-complete](.agents/skills/code-complete/SKILL.md) skill for implementation guidance. First inspect existing implementations in the relevant module and follow the project's design and coding style.
 - For decisions about method abstractions, interface design, module boundaries, or responsibilities, also load and follow the project [a-philosophy-of-software-design](.agents/skills/a-philosophy-of-software-design/SKILL.md) skill. When both skills apply, use this skill for design and abstraction decisions and `code-complete` for implementation.
-- Use each skill's mini specification by default. Consult the full version when needed; each `SKILL.md` links to both.
+- Read the `code-complete` and `a-philosophy-of-software-design` skills' `SKILL.md` files in full and apply their rules.
 - Before writing, changing, or reviewing handwritten code, load and follow the project [code-comments](.agents/skills/code-comments/SKILL.md) skill, including changes that initially contain no comments. Meet its mandatory coverage, length, placement, and accuracy requirements for the task's scope.
 - Before writing or changing other prose, load and follow the project [humanizer](.agents/skills/humanizer/SKILL.md) skill. This includes documentation, commit messages, PR descriptions, UI text, i18n entries, error and log messages, plans, skill instructions, and agent guidelines.
 - Choose the writing skill by content type. Apply one of `code-comments` or `humanizer` to each passage. When a task includes both comments and other prose, use the corresponding skill for each. This division takes precedence over conflicting scope statements in the skills.
@@ -22,6 +22,7 @@ Use the repository's [project-doc](.agents/skills/project-doc/SKILL.md) skill fi
 ## Change conventions
 
 - Work directly on the current `main` branch. Create or switch branches only when the user explicitly requests it.
+- Use the project's designated brand-color token wherever the UI calls for brand color. Identify the correct token from the user-approved reference component and its theme and interaction state. Do not substitute another color or shade, darken or lighten it, or reduce its opacity for readability, contrast, aesthetics, skill recommendations, or other reasons unless the user explicitly requests that color change. This rule applies when following `oil-ui-pro` and all other UI skills. Resolve readability issues through layout, typography, or surrounding surfaces while preserving the brand color.
 - Write code comments and docstrings in English. Cover the files, declarations, fields, tests, and operations required by `code-comments`, including private declarations. Follow Go documentation conventions and the repository's file-overview and `doc.go` placement rules.
 - Wrap code for readability and put one operation on each line.
 - Treat comment maintenance as part of every code change. When behavior, names, parameters, return values, constraints, or execution order change, update affected comments in the same edit. Check file overviews, declaration comments, field comments, and inline comments against the resulting implementation.

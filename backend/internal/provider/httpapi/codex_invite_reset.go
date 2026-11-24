@@ -57,6 +57,13 @@ func (h *CodexInviteResetHandler) GetStatus(c *gin.Context) {
 	response.Success(c, result)
 }
 
+// codexInviteResetConsumeRequest documents the optional reset-credit selection
+// accepted by Consume. The handler decodes a strict object so explicit nulls and
+// unknown fields cannot trigger consumption.
+type codexInviteResetConsumeRequest struct {
+	CreditID string `json:"credit_id,omitempty"` // optional upstream credit identifier
+}
+
 // SendInvite binds a required email collection and requests invitations for the
 // path-selected provider. The use case validates addresses and upstream
 // eligibility, and this handler returns its result with the shared response

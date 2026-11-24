@@ -40,35 +40,50 @@ type CreateOrderRequest struct {
 // ResultType selects that action; an OAuth-required response precedes
 // order creation and leaves OrderID and stored-order status unset.
 type CreateOrderResponse struct {
-	OrderID                       int64                           `json:"order_id"`
-	Amount                        float64                         `json:"amount"`
-	PayAmount                     float64                         `json:"pay_amount"`
-	FeeRate                       float64                         `json:"fee_rate"`
-	FeeFixed                      float64                         `json:"fee_fixed"`
-	FeeRateAmount                 float64                         `json:"fee_rate_amount"`
-	FeeAmount                     float64                         `json:"fee_amount"`
-	CouponSnapshot                *billing.RechargeCouponSnapshot `json:"coupon_snapshot,omitempty"`
-	Status                        string                          `json:"status"`
-	ResultType                    CreatePaymentResultType         `json:"result_type,omitempty"`
-	PaymentType                   string                          `json:"payment_type"`
-	OutTradeNo                    string                          `json:"out_trade_no,omitempty"`
-	PayURL                        string                          `json:"pay_url,omitempty"`
-	QRCode                        string                          `json:"qr_code,omitempty"`
-	ClientSecret                  string                          `json:"client_secret,omitempty"`
-	CustomerID                    string                          `json:"customer_id,omitempty"`
-	InvoiceID                     string                          `json:"invoice_id,omitempty"`
-	InvoiceURL                    string                          `json:"invoice_url,omitempty"`
-	InvoicePDF                    string                          `json:"invoice_pdf,omitempty"`
-	InvoiceStatus                 string                          `json:"invoice_status,omitempty"`
-	IntentID                      string                          `json:"intent_id,omitempty"`
-	Currency                      string                          `json:"currency,omitempty"`
-	CountryCode                   string                          `json:"country_code,omitempty"`
-	PaymentEnv                    string                          `json:"payment_env,omitempty"`
-	OAuth                         *WechatOAuthInfo                `json:"oauth,omitempty"`
-	JSAPI                         *WechatJSAPIPayload             `json:"jsapi,omitempty"`
-	JSAPIPayload                  *WechatJSAPIPayload             `json:"jsapi_payload,omitempty"`
-	ExpiresAt                     time.Time                       `json:"expires_at"`
-	PaymentMode                   string                          `json:"payment_mode,omitempty"`
-	ResumeToken                   string                          `json:"resume_token,omitempty"`
-	AlipayMobilePrecreateDeepLink bool                            `json:"alipay_mobile_precreate_deep_link,omitempty"`
+	OrderID int64 `json:"order_id"` // created local order identifier
+	// AmountCurrency identifies a persisted subscription's face amount. Balance
+	// quantities and pre-creation authorization responses leave this field absent.
+	AmountCurrency string `json:"amount_currency,omitempty"`
+	// Amount is the created order's entitlement amount in the ordinary
+	// response. The pre-creation WeChat OAuth response instead returns
+	// the checkout base supplied to that authorization step.
+	Amount         float64                         `json:"amount"`          // returned entitlement or base
+	PayAmount      float64                         `json:"pay_amount"`      // channel amount including fees
+	FeeRate        float64                         `json:"fee_rate"`        // supplied fee percentage
+	FeeFixed       float64                         `json:"fee_fixed"`       // calculated fixed fee
+	FeeRateAmount  float64                         `json:"fee_rate_amount"` // calculated percentage fee
+	FeeAmount      float64                         `json:"fee_amount"`      // combined channel fees
+	CouponSnapshot *billing.RechargeCouponSnapshot `json:"coupon_snapshot,omitempty"`
+	Status         string                          `json:"status"`                   // returned local order state
+	ResultType     CreatePaymentResultType         `json:"result_type,omitempty"`    // checkout next-action variant
+	PaymentType    string                          `json:"payment_type"`             // selected payment method
+	OutTradeNo     string                          `json:"out_trade_no,omitempty"`   // merchant order number
+	PayURL         string                          `json:"pay_url,omitempty"`        // hosted checkout URL
+	QRCode         string                          `json:"qr_code,omitempty"`        // payment QR payload
+	ClientSecret   string                          `json:"client_secret,omitempty"`  // provider client-side secret
+	CustomerID     string                          `json:"customer_id,omitempty"`    // provider customer identifier
+	InvoiceID      string                          `json:"invoice_id,omitempty"`     // provider invoice identifier
+	InvoiceURL     string                          `json:"invoice_url,omitempty"`    // hosted invoice URL
+	InvoicePDF     string                          `json:"invoice_pdf,omitempty"`    // invoice PDF URL
+	InvoiceStatus  string                          `json:"invoice_status,omitempty"` // recorded invoice state
+	IntentID       string                          `json:"intent_id,omitempty"`      // provider payment intent
+	Currency       string                          `json:"currency,omitempty"`       // provider payment currency
+	CountryCode    string                          `json:"country_code,omitempty"`   // provider checkout region
+	PaymentEnv     string                          `json:"payment_env,omitempty"`    // provider frontend environment
+	OAuth          *WechatOAuthInfo                `json:"oauth,omitempty"`          // WeChat authorization next step
+	// JSAPI and JSAPIPayload are compatible response names assigned the
+	// same provider JSAPI pointer by BuildCreateOrderResponse. Callers
+	// treat their payload as shared when accessing either field.
+	JSAPI        *WechatJSAPIPayload `json:"jsapi,omitempty"`         // WeChat invocation payload
+	JSAPIPayload *WechatJSAPIPayload `json:"jsapi_payload,omitempty"` // compatible WeChat invocation payload
+	ExpiresAt    time.Time           `json:"expires_at"`              // created order deadline
+	PaymentMode  string              `json:"payment_mode,omitempty"`  // selected channel mode
+	// ResumeToken is populated when checkout can sign a resume token for
+	// a nonempty canonical return page. It binds the local order and
+	// selected channel to the continuation flow.
+	ResumeToken string `json:"resume_token,omitempty"` // signed order-resume token
+	// AlipayMobilePrecreateDeepLink signals that the selected mobile
+	// Alipay precreate flow returned a nonblank QR code. Checkout fills
+	// it after building the ordinary created-order response.
+	AlipayMobilePrecreateDeepLink bool `json:"alipay_mobile_precreate_deep_link,omitempty"` // Alipay mobile-link availability
 }

@@ -143,7 +143,7 @@ func (t openaiTestTarget) prepareProbeSession(ctx context.Context, model string)
 	headers.Set("Accept", "text/event-stream")
 	headers.Set("Content-Type", "application/json")
 	headers.Set("Authorization", "Bearer "+token)
-	setTestChatGPTHeaders(headers, t.record)
+	SetChatGPTAccountHeaders(headers, t.record)
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		return nil, "upstream_error"

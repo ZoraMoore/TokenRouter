@@ -61,6 +61,7 @@ export interface ProtocolCatalog {
    * records.
    */
   groups: {
+    probe_protocols: ProtocolID[] // Supported availability probe entries.
     protocols: ProtocolID[] // Protocol identifier list.
     defaults: ProtocolID[] // Default protocol choices.
     fallback_targets: Partial<Record<ProtocolID, ProtocolID[]>> // Permitted target protocol map.
@@ -169,4 +170,13 @@ export function nativeProtocolOptions(platform: string, type: string, authMode =
         profile.platform === platform && profile.type === type && profile.auth_mode === mode,
     )?.protocols ?? []
   )
+}
+
+/**
+ * protocolName returns the catalog display name of a protocol ID. Before the
+ * catalog loads, or for an ID it does not list, the ID itself is returned so
+ * labels stay readable.
+ */
+export function protocolName(id: ProtocolID): string {
+  return protocolCatalog.value?.protocols.find((item) => item.id === id)?.name ?? id
 }

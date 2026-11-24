@@ -271,7 +271,6 @@ import {
   PELICAN_VISIBILITY_INTERVAL,
   readPelicanVisibility,
 } from '@/composables/usePelicanVisibility'
-import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 
 // AppSidebar.vue builds role-specific navigation from public and administrator settings.
 // Feature predicates filter optional destinations, custom links retain their configured
@@ -298,7 +297,7 @@ interface NavItem {
   children?: NavItem[] // Nested navigation entries
 }
 
-// Translation, routing, role, settings, onboarding, and batch-image access state
+// Translation, routing, role, settings, and onboarding state
 // determine which destinations the sidebar renders for the current account.
 const { t } = useI18n()
 
@@ -308,7 +307,6 @@ const appStore = useAppStore()
 const authStore = useAuthStore()
 const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
-const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 
 // Sidebar width and mobile visibility come from shared application state, allowing the
 // header toggle and layout offsets to follow the same values.
@@ -333,9 +331,8 @@ const sidebarNavRef = ref<HTMLElement | null>(null)
 // route activity, while a recorded false keeps even the active group collapsed.
 const groupExpandOverrides = ref<Map<string, boolean>>(new Map())
 
-// 批量图片入口还需要用户 API Key 和分组权限同时满足。
+// flagPelicanShowcase reports whether the Pelican showcase entry is visible.
 const flagPelicanShowcase = () => pelicanVisibility.value?.enabled === true
-const flagBatchImageAccess = () => canUseBatchImage.value
 // flagCreativeStudioAccess permits creative navigation unless the public setting is
 // false. An omitted setting leaves the entry visible; the creative page resolves its
 // available models independently after navigation.
@@ -372,10 +369,10 @@ const userNavItems = computed((): NavItem[] => {
     },
     { path: '/keys', label: t('nav.apiKeys'), icon: 'key' as const },
     {
-      path: '/batch-image',
-      label: t('nav.batchImage'),
-      icon: 'batchImage' as const,
-      featureFlag: flagBatchImageAccess,
+      path: '/creative',
+      label: t('nav.creative'),
+      icon: 'creative' as const,
+      featureFlag: flagCreativeStudioAccess,
     },
     { path: '/usage', label: t('nav.usage'), icon: 'chart' as const },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: 'creditCard' as const },
@@ -446,10 +443,10 @@ const personalNavItems = computed((): NavItem[] => {
     },
     { path: '/keys', label: t('nav.apiKeys'), icon: 'key' as const },
     {
-      path: '/batch-image',
-      label: t('nav.batchImage'),
-      icon: 'batchImage' as const,
-      featureFlag: flagBatchImageAccess,
+      path: '/creative',
+      label: t('nav.creative'),
+      icon: 'creative' as const,
+      featureFlag: flagCreativeStudioAccess,
     },
     { path: '/usage', label: t('nav.usage'), icon: 'chart' as const },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: 'creditCard' as const },
@@ -618,6 +615,7 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/admin/usage', label: t('nav.usage'), icon: 'chart' as const },
     { path: '/admin/requests', label: t('requests.title'), icon: 'search' as const },
     { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: 'shieldCheck' as const },
+    { path: '/admin/mcp', label: t('admin.mcp.title'), icon: 'key' as const },
   ]
 
   const visibleItems = baseItems.filter((item) => item.featureFlag?.() !== false)
@@ -640,15 +638,13 @@ function closeMobile() {
   appStore.setMobileOpen(false)
 }
 
-// handleMenuItemClick closes current-route drawers and advances matching onboarding
-// steps.
-//
-// Other route changes close through the route watcher; supported tour destinations
-// schedule the next step with a delay for the destination to appear.
+// handleMenuItemClick closes the mobile drawer before navigation and advances matching
+// onboarding steps. Destination views can replace this sidebar before its route watcher
+// runs, so the click settles shared drawer state while the current instance still owns it.
 function handleMenuItemClick(itemPath: string) {
-  // A click on the current route produces no route change, so close the drawer here when
-  // the watcher cannot observe navigation.
-  if (mobileOpen.value && itemPath === route.path) {
+  // Closing on selection covers both same-route links and route transitions that unmount
+  // this instance before its watcher can remove the overlay from shared application state.
+  if (mobileOpen.value) {
     appStore.setMobileOpen(false)
   }
 
@@ -752,7 +748,6 @@ watch(
 // Mount refreshes batch-image eligibility and administrator settings, then restores any
 // saved sidebar scroll position after Vue has rendered the navigation container.
 onMounted(() => {
-  void refreshBatchImageAccess()
   if (isAdmin.value) {
     adminSettingsStore.fetch()
   }

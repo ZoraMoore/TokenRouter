@@ -357,6 +357,31 @@
             />
           </BulkApplyField>
 
+          <template
+            v-if="
+              targetSelectedPlatforms.length === 1 &&
+              targetSelectedPlatforms[0] === 'openai' &&
+              targetSelectedTypes.length === 1 &&
+              targetSelectedTypes[0] === 'apikey'
+            "
+          >
+            <BulkApplyField
+              v-for="field in IMAGE_MODE_FIELDS"
+              :id="`bulk-${field.key}`"
+              :key="field.key"
+              v-model="applyImageModes[field.key]"
+              :label="t(`admin.protocols.imageModes.${field.label}`)"
+              :hint="t('admin.protocols.imageModes.hint')"
+            >
+              <SettingsSegmented
+                :model-value="imageModes[field.key]"
+                :options="imageModeOptions"
+                :ariaLabel="t(`admin.protocols.imageModes.${field.label}`)"
+                @update:model-value="imageModes[field.key] = $event ?? 'both'"
+              />
+            </BulkApplyField>
+          </template>
+
           <BulkApplyField
             v-if="allHeaderOverrideCapable"
             id="bulk-edit-header-override"
@@ -519,6 +544,23 @@
             </BulkApplyField>
           </template>
 
+          <BulkApplyField
+            v-if="allOpenAIOAuth"
+            id="bulk-edit-image-responses-model"
+            v-model="enableCodexImageResponsesModel"
+            :label="t('admin.providers.openai.imageResponsesModel')"
+            :hint="t('admin.providers.openai.imageResponsesModelDesc')"
+          >
+            <input
+              v-model="codexImageResponsesModel"
+              data-testid="bulk-edit-image-responses-model-input"
+              aria-labelledby="bulk-edit-image-responses-model-label"
+              type="text"
+              class="input"
+              :placeholder="t('admin.providers.openai.imageResponsesModelDefault')"
+            />
+          </BulkApplyField>
+
           <template v-if="allOpenAIPassthroughCapable">
             <BulkApplyField
               id="bulk-edit-codex-image-tool"
@@ -666,8 +708,13 @@ import { vContentReveal } from '@/directives/contentReveal'
 import Collapse from '@/components/common/Collapse.vue'
 
 import ProviderProtocolSelector from '../../../../components/provider/ProviderProtocolSelector.vue'
+import {
+  IMAGE_MODE_FIELDS,
+  imageStreamModeOptions,
+  readImageStreamModes,
+} from '@/components/provider/form/imageStreamModes'
 import type { ProtocolID } from '@/api/protocols.types'
-import { ref, watch, computed } from 'vue'
+import { reactive, ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -726,7 +773,11 @@ import {
 import GrokBaseUrlPresets from '@/components/provider/GrokBaseUrlPresets.vue'
 import { RESPONSES_WS_POOLED, responsesWSConnectionHint } from '@/utils/responsesWsConnection'
 import type { ResponsesWSConnectionMode } from '@/utils/responsesWsConnection'
-import { applyCodexImageToolMode, type CodexImageToolMode } from '@/utils/codexImageToolMode'
+import {
+  applyCodexImageToolMode,
+  applyCodexImageResponsesModel,
+  type CodexImageToolMode,
+} from '@/utils/codexImageToolMode'
 
 /**
  * BulkEditProviderModal.vue constructs opt-in patches for explicitly selected providers or a
@@ -1012,13 +1063,24 @@ const enableGroups = ref(false)
 const enableOpenAIPassthrough = ref(false)
 const enableOpenAIFlattenNamespaces = ref(false)
 const enableCodexImageToolMode = ref(false)
+// These drafts apply an image driver only when selected OAuth targets opt into the patch.
+const enableCodexImageResponsesModel = ref(false)
+const codexImageResponsesModel = ref('')
 const enableUpstreamProtocols = ref(false)
 const upstreamProtocols = ref<ProtocolID[] | undefined>(undefined)
+// Image modes and their application flags are independent per endpoint. Selection
+// changes clear application flags so hidden fields cannot affect another provider type.
+const imageModes = ref(readImageStreamModes())
+const applyImageModes = reactive({ images_generations_mode: false, images_edits_mode: false })
+const imageModeOptions = computed(() => imageStreamModeOptions(t))
 watch(
   () => [targetSelectedPlatforms.value.join(','), targetSelectedTypes.value.join(',')],
   () => {
     enableUpstreamProtocols.value = false
     upstreamProtocols.value = undefined
+    imageModes.value = readImageStreamModes()
+    applyImageModes.images_generations_mode = false
+    applyImageModes.images_edits_mode = false
   },
 )
 /**
@@ -1514,6 +1576,10 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
     extra.openai_responses_flatten_namespaces = openaiFlattenNamespacesEnabled.value
   }
 
+  if (enableCodexImageResponsesModel.value && allOpenAIOAuth.value) {
+    applyCodexImageResponsesModel(ensureExtra(), codexImageResponsesModel.value)
+  }
+
   if (enableCodexImageToolMode.value) {
     const extra = ensureExtra()
     applyCodexImageToolMode(extra, codexImageToolMode.value, 'null')
@@ -1678,6 +1744,20 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
     credentialsChanged = true
   }
 
+  if (
+    targetSelectedPlatforms.value.length === 1 &&
+    targetSelectedPlatforms.value[0] === 'openai' &&
+    targetSelectedTypes.value.length === 1 &&
+    targetSelectedTypes.value[0] === 'apikey'
+  ) {
+    for (const field of IMAGE_MODE_FIELDS) {
+      if (applyImageModes[field.key]) {
+        credentials[field.key] = imageModes.value[field.key]
+        credentialsChanged = true
+      }
+    }
+  }
+
   if (credentialsChanged) {
     updates.credentials = credentials
   }
@@ -1704,11 +1784,14 @@ const handleSubmit = async () => {
   }
 
   const hasAnyFieldEnabled =
+    applyImageModes.images_generations_mode ||
+    applyImageModes.images_edits_mode ||
     enableUpstreamProtocols.value ||
     (enableBaseUrl.value && allBaseUrlCapable.value) ||
     enableOpenAIPassthrough.value ||
     enableOpenAIFlattenNamespaces.value ||
     enableCodexImageToolMode.value ||
+    (enableCodexImageResponsesModel.value && allOpenAIOAuth.value) ||
     enableOpenAIResponsesContinuationSupported.value ||
     enableModelRestriction.value ||
     enableCustomErrorCodes.value ||
@@ -1836,8 +1919,13 @@ const resetBulkEditFormState = () => {
   enableOpenAIPassthrough.value = false
   enableOpenAIFlattenNamespaces.value = false
   enableCodexImageToolMode.value = false
+  enableCodexImageResponsesModel.value = false
+  codexImageResponsesModel.value = ''
   enableUpstreamProtocols.value = false
   upstreamProtocols.value = undefined
+  imageModes.value = readImageStreamModes()
+  applyImageModes.images_generations_mode = false
+  applyImageModes.images_edits_mode = false
   enableOpenAIResponsesContinuationSupported.value = false
   enableResponsesWSConnectionMode.value = false
   enableOpenAIAPIKeyWSMode.value = false

@@ -75,7 +75,7 @@ HTTP 文本请求在鉴权之前安装请求级计时，覆盖复合 Key 提前�
 - 模型权限、分组白名单和提供商资格，都用逐层解析后对应那一层的模型名判断；客户端别名和最终路由模型是两个不同的名字。
 - 统一文本入口和 Gemini 的生成动作在提供商确定后检查计费模型是否有价格，每次换号都重新检查。Responses WebSocket 每轮执行相同检查。缺价时返回本地错误，手动零价可以放行；适用范围和配置方式见[缺价处理](../domains/routing_and_billing.md#missing_model_pricing)。
 - 上游成功后才增加 RPM 软计数，并安排正常的用量结算。本地拦截、内容拒绝和上游失败分别写各自的审计和运维记录。
-- HTTP 200 里出现的失败事件，按事件表达的实际状态执行提供商策略。WS 桥已经执行过的副作用，通过本请求的 `ResponseFailureEffects` 交给输出端，输出端只处理一次。HTTP 提交、重试窗口和实际输出三者分开记录。
+- HTTP 200 里出现的失败事件，按事件表达的实际状态执行提供商策略。HTTP 转换和 WS 桥已执行健康策略时，将状态码和停调结果通过 `httpapi.AppliedOpenAIResponseEffects` 显式传给输出端，输出端复用这些结果；未传入证据时，输出端执行终态健康策略。HTTP 提交、重试窗口和实际输出三者分开记录。
 - 响应里的模型别名恢复只修改协议的元数据字段，正文里恰好相同的字符串保持原样。工具恢复状态由 `requeststate.ResponseTools` 按请求和 turn 持有，WS 会话更新时，还在输出的 turn 保持自己的状态。协议算法在 `protocol/bridge`，HTTP 输出适配在 `gateway/httpapi`。
 
 ### 执行器装配
@@ -152,7 +152,7 @@ client_model
 
 `routing.RoutePlan` 保存本次的最终分组、入口协议和从 Key 到分组的模型链，handler 把它传给后续的候选解析。模型链快照还保存分组白名单的 `RestrictModels`、`RestrictionModelSource` 和单独的计费模型来源，转换为 `GroupMappingResult` 时全部带上。候选仍然按当前提供商快照和最终分组复核协议；提供商映射在使用时才读取，attempt 的结果只属于当前请求。分组发生回退时要重新授权，平台请求改写和响应模型恢复仍由执行链负责。
 
-`requeststate.AttemptRoute` 记录本次的候选结果和协议，`RoutingState.ResolveAttempt` 在 fresh 复核或数据库复核后重新解析。这个状态只存在于请求中，提供商的持久记录不保存它。协议相关的地址和 CN 适配规则由 `provider.ProtocolTarget` 根据协议和提供商记录计算。执行适配层使用的 `ExecutionProvider` 由提供商记录和本次路线组成；模型映射在调用时读取，上一次尝试的结果不会写回共享的提供商缓存。
+`requeststate.AttemptRoute` 记录本次的候选结果和协议，`RoutingState.ResolveAttempt` 在 fresh 复核或数据库复核后重新解析。这个状态只存在于请求中，提供商的持久记录不保存它。协议相关的地址和 Kimi、Zhipu、DeepSeek 的适配规则由 `provider.ProtocolTarget` 根据协议和提供商记录计算。执行适配层使用的 `ExecutionProvider` 由提供商记录和本次路线组成；模型映射在调用时读取，上一次尝试的结果不会写回共享的提供商缓存。
 
 候选协议快照、协议准入和模型冷却判断，都由 `gateway/provider.ModelPolicy` 根据提供商记录和本次 `AttemptRoute` 计算。选择和诊断按"协议、提供商状态、模型窗口"的顺序检查。原始窗口是否在冷却、允许 overages 时是否可调度、剩余时间，这三项分别计算。模型目录和候选协议复核使用同一份快照，动态模型映射在需要时才读取。
 
@@ -188,13 +188,13 @@ Codex 身份和指纹的请求内状态只由 HTTP 适配层持有。提供商�
 
 ### 计数与辅助入口
 
-Messages 的 `count_tokens` 由 app 直接构造 HTTP Handler。HTTP 只持有受控的计数目标和去掉凭据的提供商快照，选择和平台执行由 app 连接。流程是先做资金预检，再无槽选择，按实际提供商的平台执行计数，每次尝试都从原始报文重新做分组映射。Anthropic 和 OpenAI 使用已有的执行器，Gemini 在 OAuth scope 不足时回退，Grok 和 CN 平台在本地计数；Qoder、Antigravity 和 Bedrock 返回不支持。Responses 的 `input_tokens` 同样不占提供商槽。计数既不提交费用，也不完成任务。文本入口和计数入口共用兼容指标的采样计数器。
+Messages 的 `count_tokens` 由 app 直接构造 HTTP Handler。HTTP 只持有受控的计数目标和去掉凭据的提供商快照，选择和平台执行由 app 连接。流程是先做资金预检，再无槽选择，按实际提供商的平台执行计数，每次尝试都从原始报文重新做分组映射。Anthropic 和 OpenAI 使用已有的执行器，Gemini 在 OAuth scope 不足时回退，Grok、Kimi、Zhipu、DeepSeek 在本地计数；Qoder、Antigravity 和 Bedrock 返回不支持。Responses 的 `input_tokens` 同样不占提供商槽。计数既不提交费用，也不完成任务。文本入口和计数入口共用兼容指标的采样计数器。
 
 OpenAI 兼容计数、Grok 本地估算和 Responses 输入 token 预检，由 app 单独构造的 `OpenAITokensHandler` 处理，绑定同一个请求生命周期屏障。计数先做分组路由规划，再检查资金，然后做一次无槽选择。Responses 预检先检查资金，再做分组路由规划，选择器交来的每个提供商槽都会释放。Grok 本地估算完全在本地完成，跳过资金检查、选号和上游请求。这些入口不生成请求，所以也没有完成提交接口。计数执行绑定 `OpenAIAuxiliary`，路由计划和选择分别使用 `RoutePlanner` 和 `Compatible`；提供商目标只在受控的转发方法内部携带凭据。
 
 AlphaSearch 和 Embeddings 也复用固定的请求实例和响应实例，搜索授权的元数据由 `provider.OpenAIAuthorization` 提供。
 
-Live 和 sideband 的 HTTP 入口由 app 直接构造，`LivePorts` 共用审核、资金准入和并发服务。分组的协议和功能门禁在读取请求体之前执行；先审核，再检查资金，然后立即拿用户槽。会话创建、身份归属和 relay 绑定 `OpenAILiveExecutor`；纯会话编排在 `gateway/live`，存储、租约和拨号器与其他入口共用。observer 的取消表和等待计数由这个执行器持有，app 把它登记在对应的关闭阶段。Live 记录的用量费用为零。报文之外的模型重定向由 HTTP 适配层的一个函数统一提供，Live 和 WS 使用同样的一跳映射和追踪规则。
+Live 和 sideband 的 HTTP 入口由 app 直接构造，`LivePorts` 共用审核、资金准入和并发服务。分组的协议和功能门禁在读取请求体之前执行；先审核，再检查资金，然后立即拿用户槽。会话创建、身份归属和 relay 绑定 `OpenAILiveExecutor`；纯会话编排在 `gateway/live`，存储、租约和拨号器与其他入口共用。observer 的取消表和等待计数由 `gateway/live.ObserverManager` 持有，`OpenAILiveExecutor` 和它创建的运行时引用同一个管理器；app 把执行器登记在对应的关闭阶段。Live 记录的用量费用为零。报文之外的模型重定向由 HTTP 适配层的一个函数统一提供，Live 和 WS 使用同样的一跳映射和追踪规则。
 
 ### 会话哈希
 
@@ -320,7 +320,7 @@ OpenAI 兼容文本的单次执行由 `OpenAITextExecutor` 组合各协议执行
 
 上游风控警告统一用 `gateway/forward.UpstreamWarning` 传递，HTTP、WS 和 Grok 适配层共用这个值类型和错误链格式。收到警告不代表请求可以结算，完成资格、失败状态和通知按各入口的规则决定。
 
-Compact、图片的前置 SSE 注释心跳、非流式图片 JSON 的空白心跳，以及扣除心跳字节后的输出判定，由 `gateway/httpapi` 管理。流式图片取得提供商槽后，在实际 HTTP 发送前开始保活；上游 SSE 在返回响应头后交给流读取器接续，普通 JSON 和 HTTP 错误则继续保活到有大小限制的读体结束。标准图片 JSON 的每个 `data[]` 条目转换成相应的完成事件，图片和 usage 从原始文档观察一次，总 usage 只随最后一张图片输出。跨尝试保留的注释字节不算实际输出。首次心跳提交 200 后，流式图片错误以 SSE 错误事件写回，非流式图片仍以合法 JSON 写回。TTFT 由统一性能快照按全局首事件／首有效内容设置派生，它与 HTTP 提交、重试窗口分别判断。完成任务把完整性能和 usage 一次写入；请求摘要保留生命周期和失败诊断，详情按请求 ID 关联 usage。写入包装器只在 HTTP 内部使用，停止和写入之间互斥。
+Compact、图片的前置 SSE 注释心跳、非流式图片 JSON 的空白心跳，以及扣除心跳字节后的输出判定，由 `gateway/httpapi` 管理。流式图片取得提供商槽后，在实际 HTTP 发送前开始保活；上游 SSE 在返回响应头后交给流读取器接续，普通 JSON 和 HTTP 错误则继续保活到有大小限制的读体结束。OpenAI API Key 的客户端模式与提供商端点模式分别解析。标准图片 JSON 的每个 `data[]` 条目转换成相应的完成事件，只有 URL 时先下载为 Base64；SSE 也能聚合为非流式 JSON。图片和 usage 从原始响应观察一次，总 usage 只随最后一张图片输出，转换失败后已经观测到的完成图片仍参与完成处理。跨尝试保留的注释字节不算实际输出。首次心跳提交 200 后，流式图片错误以 SSE 错误事件写回，非流式图片仍以合法 JSON 写回。TTFT 由统一性能快照按全局首事件／首有效内容设置派生，它与 HTTP 提交、重试窗口分别判断。完成任务把完整性能和 usage 一次写入；请求摘要保留生命周期和失败诊断，详情按请求 ID 关联 usage。写入包装器只在 HTTP 内部使用，停止和写入之间互斥。
 
 OpenAI `cyber_policy` 事件的识别在 gateway/provider，当前 HTTP 或 WS turn 的第一个标记和清除由 `gateway/httpapi` 管理，直接调用 `moderationflow.Mark`。标记键、正文截断和已观测的用量照原样记录；清除之后，下一个 turn 才能接受新的证据。已经透传的错误通过 forward 的哨兵错误通知收尾，换号、响应写入和扣费资格都不受影响。
 

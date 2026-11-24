@@ -75,8 +75,8 @@ const (
 	// These values supply WeChat Open-mode and frontend callback defaults while
 	// normalization resolves omitted deployment text and maps supported legacy
 	// credentials.
-	defaultWeChatConnectMode             = "open"
-	defaultWeChatConnectScopes           = "snsapi_login"
+	defaultWeChatConnectMode             = authconfig.DefaultWeChatConnectMode
+	defaultWeChatConnectScopes           = authconfig.DefaultWeChatConnectScopes
 	defaultWeChatConnectFrontendRedirect = "/auth/wechat/callback"
 
 	// MaxForwardedClientIPHeaders shares the discovery-source limit with the policy
@@ -113,6 +113,8 @@ type RequestLogConfig struct {
 // application construction. Load normalizes and validates these values, while
 // the forwarded-IP accessors separately publish copied live policy snapshots.
 type Config struct {
+	MCPOAuthSigningSecret string `mapstructure:"-" json:"-"` // Bootstrap-resolved hexadecimal OAuth signing key.
+
 	// request summary retention settings
 	RequestLog RequestLogConfig `mapstructure:"request_log"`
 	// HTTP ingress and listener settings
@@ -325,17 +327,11 @@ type IdempotencyConfig struct {
 	CleanupBatchSize int `mapstructure:"cleanup_batch_size"`
 }
 
-// BatchImageConfig holds deployment inputs for batch image access, storage,
+// BatchImageConfig holds deployment inputs for batch image limits, storage,
 // queueing, and cleanup.
 type BatchImageConfig struct {
-	// batch image API availability switch
-	Enabled bool `mapstructure:"enabled"`
 	// ordinary job item count limit
 	MaxItemsPerJobDefault int `mapstructure:"max_items_per_job_default"`
-	// MaxItemsPerJobTrial is parsed and defaulted by this loader. Current batch
-	// application construction does not pass this field to PublicOptions, so it
-	// has no named runtime reader there.
-	MaxItemsPerJobTrial int `mapstructure:"max_items_per_job_trial"`
 	// total output image count limit
 	MaxOutputImagesPerJob int `mapstructure:"max_output_images_per_job"`
 	// per-item output image count limit
@@ -364,16 +360,10 @@ type BatchImageConfig struct {
 	InputRetentionAfterTerminalHours int `mapstructure:"input_retention_after_terminal_hours"`
 	// terminal job output retention hours
 	OutputRetentionAfterTerminalHours int `mapstructure:"output_retention_after_terminal_hours"`
-	// OutputRetentionMaxDays is decoded and defaulted by this loader. Current
-	// batch application cleanup options do not reference this field, so its parsed
-	// day value does not control that cleanup.
-	OutputRetentionMaxDays int `mapstructure:"output_retention_max_days"`
 	// batch cleanup polling minutes
 	CleanupIntervalMinutes int `mapstructure:"cleanup_interval_minutes"`
 	// cleanup job batch size
 	CleanupBatchSize int `mapstructure:"cleanup_batch_size"`
-	// batch queue worker availability switch
-	QueueEnabled bool `mapstructure:"queue_enabled"`
 	// Redis ready-queue key name
 	QueueReadyKey string `mapstructure:"queue_ready_key"`
 	// Redis delayed-queue key name
@@ -384,8 +374,6 @@ type BatchImageConfig struct {
 	InflightKeyPrefix string `mapstructure:"inflight_key_prefix"`
 	// Redis job-lock key prefix
 	LockKeyPrefix string `mapstructure:"lock_key_prefix"`
-	// Redis submission idempotency prefix
-	IdempotencyKeyPrefix string `mapstructure:"idempotency_key_prefix"`
 	// active-task marker lifetime seconds
 	InflightTTLSeconds int `mapstructure:"inflight_ttl_seconds"`
 	// job-lock lifetime in seconds
@@ -406,8 +394,6 @@ type BatchImageConfig struct {
 	DelayedMoveLimit int `mapstructure:"delayed_move_limit"`
 	// active-task recovery batch count
 	RecoverLimit int `mapstructure:"recover_limit"`
-	// Vertex batch adapter availability switch
-	VertexEnabled bool `mapstructure:"vertex_enabled"`
 	// Vertex batch project identifier
 	VertexProjectID string `mapstructure:"vertex_project_id"`
 	// Vertex batch region identifier
@@ -420,10 +406,6 @@ type BatchImageConfig struct {
 	// {batch_id} while Vertex is enabled. That placeholder separates objects
 	// belonging to different batch jobs in the managed bucket.
 	VertexManagedGCSPrefix string `mapstructure:"vertex_managed_gcs_prefix"`
-	// managed input retention hours
-	VertexInputRetentionHours int `mapstructure:"vertex_input_retention_hours"`
-	// managed output retention hours
-	VertexOutputRetentionHours int `mapstructure:"vertex_output_retention_hours"`
 	// Vertex batch endpoint override URL
 	VertexBatchPredictionBaseURL string `mapstructure:"vertex_batch_prediction_base_url"`
 	// Cloud Storage endpoint override URL
@@ -570,7 +552,7 @@ type ServerConfig struct {
 	// Gin debug or release mode
 	Mode               string `mapstructure:"mode"`
 	EnableServerTiming bool   `mapstructure:"enable_server_timing"` // Return Server-Timing for admin page requests.
-	FrontendURL        string `mapstructure:"frontend_url"`         // Frontend base URL used for external links in email.
+	FrontendURL        string `mapstructure:"frontend_url"`         // Default frontend address for email links and MCP OAuth.
 	ReadHeaderTimeout  int    `mapstructure:"read_header_timeout"`  // Request-header read timeout, in seconds.
 	MaxHeaderBytes     int    `mapstructure:"max_header_bytes"`     // Header size limit in bytes; maps to the HTTP/2 header-list limit.
 	IdleTimeout        int    `mapstructure:"idle_timeout"`         // Idle connection timeout, in seconds.
@@ -967,8 +949,10 @@ type GatewayConfig struct {
 	// Grok configures Grok/xAI scheduling and the free-tier quota gate.
 	Grok GatewayGrokConfig `mapstructure:"grok"`
 
-	// CNProviders configures usage monitoring for Chinese OpenAI-compatible suppliers.
-	CNProviders GatewayCNProvidersConfig `mapstructure:"cn_providers"`
+	// UsageMonitor configures balance and quota polling for Kimi, Zhipu, and
+	// DeepSeek. The mapstructure key keeps existing deployment configuration
+	// valid.
+	UsageMonitor GatewayUsageMonitorConfig `mapstructure:"cn_providers"`
 }
 
 // GatewayGrokConfig supplies Grok password authorization and its free-tier
@@ -999,11 +983,10 @@ type GatewayGrokConfig struct {
 	FreeQuotaStatsCacheSeconds int `mapstructure:"free_quota_stats_cache_seconds"`
 }
 
-// GatewayCNProvidersConfig configures periodic balance and quota probes for
-// Chinese suppliers.
-// Disabled by default; when enabled it probes active API-key providers. Manual
-// queries run independently.
-type GatewayCNProvidersConfig struct {
+// GatewayUsageMonitorConfig configures periodic balance and quota probes for
+// Kimi, Zhipu, and DeepSeek API-key providers. Disabled by default; when
+// enabled it probes active API-key providers. Manual queries run independently.
+type GatewayUsageMonitorConfig struct {
 	// MonitorEnabled selects periodic supplier probes, while the deployment
 	// default leaves that monitor disabled. Administrator-initiated usage queries
 	// remain separate from this background availability choice.
@@ -1678,97 +1661,6 @@ func firstNonEmptyString(values ...string) string {
 	return ""
 }
 
-// normalizeWeChatConnectMode returns mp or mobile for trimmed case-insensitive
-// matches, otherwise the default open mode. Unknown and empty input share that
-// default before stored-mode availability is considered.
-func normalizeWeChatConnectMode(raw string) string {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "mp":
-		return "mp"
-	case "mobile":
-		return "mobile"
-	default:
-		return defaultWeChatConnectMode
-	}
-}
-
-// normalizeWeChatConnectStoredMode selects a display mode consistent with the
-// available WeChat mode flags. The normalized requested mode wins when its
-// corresponding flag is enabled.
-//
-// If that mode is disabled, available modes are tried in Open, MP, then Mobile
-// order. With no enabled mode the normalized request is returned, allowing
-// later validation and feature availability to handle the inactive
-// configuration. This keeps mode selection separate from the overall Enabled
-// value used by its caller.
-func normalizeWeChatConnectStoredMode(openEnabled, mpEnabled, mobileEnabled bool, mode string) string {
-	mode = normalizeWeChatConnectMode(mode)
-	switch mode {
-	case "open":
-		if openEnabled {
-			return "open"
-		}
-	case "mp":
-		if mpEnabled {
-			return "mp"
-		}
-	case "mobile":
-		if mobileEnabled {
-			return "mobile"
-		}
-	}
-	// The requested mode has no enabled path. Select an available login path in
-	// priority order so the stored display mode follows usable mode flags.
-	switch {
-	case openEnabled:
-		return "open"
-	case mpEnabled:
-		return "mp"
-	case mobileEnabled:
-		return "mobile"
-	default:
-		return mode
-	}
-}
-
-// defaultWeChatConnectScopesForMode returns the built-in scope text for the
-// normalized login mode. MP uses snsapi_userinfo, Mobile uses empty text, and
-// Open or unknown input uses snsapi_login.
-func defaultWeChatConnectScopesForMode(mode string) string {
-	switch normalizeWeChatConnectMode(mode) {
-	case "mp":
-		return "snsapi_userinfo"
-	case "mobile":
-		return ""
-	default:
-		return defaultWeChatConnectScopes
-	}
-}
-
-// normalizeWeChatConnectScopes selects scope text accepted for the normalized
-// mode. MP retains snsapi_base or snsapi_userinfo exactly after trimming and
-// otherwise uses its default; Mobile clears scopes and Open uses the fixed
-// login scope.
-func normalizeWeChatConnectScopes(raw, mode string) string {
-	switch normalizeWeChatConnectMode(mode) {
-	case "mp":
-		switch strings.TrimSpace(raw) {
-		case "snsapi_base":
-			return "snsapi_base"
-		case "snsapi_userinfo":
-			return "snsapi_userinfo"
-		default:
-			// MP accepts the two recognized consent scopes exactly. Replace unsupported
-			// scope text with the mode default before this value reaches login settings.
-			return defaultWeChatConnectScopesForMode(mode)
-		}
-	case "mobile":
-		return ""
-	default:
-		return defaultWeChatConnectScopes
-	}
-}
-
 // shouldApplyLegacyWeChatEnv reports whether a retired variable may supply this
 // current field. YAML presence blocks compatibility, and any current
 // environment presence also blocks it, including an explicitly empty variable.
@@ -1877,9 +1769,9 @@ func applyLegacyWeChatConnectEnvCompatibility(cfg *WeChatConnectConfig) {
 	if shouldApplyLegacyWeChatEnv("wechat_connect.scopes", "WECHAT_CONNECT_SCOPES") {
 		switch {
 		case hasLegacyMP && !hasLegacyOpen:
-			cfg.Scopes = defaultWeChatConnectScopesForMode("mp")
+			cfg.Scopes = authconfig.DefaultWeChatConnectScopesForMode("mp")
 		case hasLegacyOpen:
-			cfg.Scopes = defaultWeChatConnectScopesForMode("open")
+			cfg.Scopes = authconfig.DefaultWeChatConnectScopesForMode("open")
 		}
 	}
 }
@@ -1909,7 +1801,7 @@ func normalizeWeChatConnectConfig(cfg *WeChatConnectConfig) {
 	cfg.MPAppSecret = strings.TrimSpace(cfg.MPAppSecret)
 	cfg.MobileAppID = strings.TrimSpace(cfg.MobileAppID)
 	cfg.MobileAppSecret = strings.TrimSpace(cfg.MobileAppSecret)
-	cfg.Mode = normalizeWeChatConnectMode(cfg.Mode)
+	cfg.Mode = authconfig.NormalizeWeChatConnectMode(cfg.Mode)
 	cfg.RedirectURL = strings.TrimSpace(cfg.RedirectURL)
 	cfg.FrontendRedirectURL = strings.TrimSpace(cfg.FrontendRedirectURL)
 
@@ -1938,8 +1830,8 @@ func normalizeWeChatConnectConfig(cfg *WeChatConnectConfig) {
 			cfg.OpenEnabled = true
 		}
 	}
-	cfg.Mode = normalizeWeChatConnectStoredMode(cfg.OpenEnabled, cfg.MPEnabled, cfg.MobileEnabled, cfg.Mode)
-	cfg.Scopes = normalizeWeChatConnectScopes(cfg.Scopes, cfg.Mode)
+	cfg.Mode = authconfig.NormalizeWeChatConnectStoredMode(cfg.OpenEnabled, cfg.MPEnabled, cfg.MobileEnabled, cfg.Mode)
+	cfg.Scopes = authconfig.NormalizeWeChatConnectScopes(cfg.Scopes, cfg.Mode)
 	if cfg.FrontendRedirectURL == "" {
 		cfg.FrontendRedirectURL = defaultWeChatConnectFrontendRedirect
 	}
@@ -2640,9 +2532,7 @@ func setDefaults() {
 	viper.SetDefault("redis.enable_tls", false)
 
 	// Batch Image queue
-	viper.SetDefault("batch_image.enabled", false)
 	viper.SetDefault("batch_image.max_items_per_job_default", 200)
-	viper.SetDefault("batch_image.max_items_per_job_trial", 50)
 	viper.SetDefault("batch_image.max_output_images_per_job", 200)
 	viper.SetDefault("batch_image.max_output_images_per_item", 4)
 	viper.SetDefault("batch_image.max_prompt_chars_per_item", 8000)
@@ -2656,16 +2546,13 @@ func setDefaults() {
 	viper.SetDefault("batch_image.max_download_concurrency_per_user", 1)
 	viper.SetDefault("batch_image.input_retention_after_terminal_hours", 24)
 	viper.SetDefault("batch_image.output_retention_after_terminal_hours", 72)
-	viper.SetDefault("batch_image.output_retention_max_days", 7)
 	viper.SetDefault("batch_image.cleanup_interval_minutes", 30)
 	viper.SetDefault("batch_image.cleanup_batch_size", 100)
-	viper.SetDefault("batch_image.queue_enabled", false)
 	viper.SetDefault("batch_image.queue_ready_key", "batch_image:queue:ready")
 	viper.SetDefault("batch_image.queue_delayed_key", "batch_image:queue:delayed")
 	viper.SetDefault("batch_image.queue_active_key", "batch_image:queue:active")
 	viper.SetDefault("batch_image.inflight_key_prefix", "batch_image:queue:inflight:")
 	viper.SetDefault("batch_image.lock_key_prefix", "batch_image:queue:lock:")
-	viper.SetDefault("batch_image.idempotency_key_prefix", "batch_image:queue:idem:")
 	viper.SetDefault("batch_image.inflight_ttl_seconds", 604800)
 	viper.SetDefault("batch_image.job_lock_ttl_seconds", 300)
 	viper.SetDefault("batch_image.default_requeue_delay_seconds", 30)
@@ -2676,13 +2563,10 @@ func setDefaults() {
 	viper.SetDefault("batch_image.recovery_interval_seconds", 300)
 	viper.SetDefault("batch_image.delayed_move_limit", 100)
 	viper.SetDefault("batch_image.recover_limit", 100)
-	viper.SetDefault("batch_image.vertex_enabled", false)
 	viper.SetDefault("batch_image.vertex_project_id", "")
 	viper.SetDefault("batch_image.vertex_location", "global")
 	viper.SetDefault("batch_image.vertex_managed_gcs_bucket", "")
 	viper.SetDefault("batch_image.vertex_managed_gcs_prefix", "batch-image/{env}/{batch_id}")
-	viper.SetDefault("batch_image.vertex_input_retention_hours", 24)
-	viper.SetDefault("batch_image.vertex_output_retention_hours", 72)
 	viper.SetDefault("batch_image.vertex_batch_prediction_base_url", "")
 	viper.SetDefault("batch_image.vertex_gcs_base_url", "")
 
@@ -3192,53 +3076,8 @@ func (c *Config) Validate() error {
 	if len([]byte(jwtSecret)) < 32 {
 		return fmt.Errorf("jwt.secret must be at least 32 bytes")
 	}
-	switch c.Log.Level {
-	case "debug", "info", "warn", "error":
-	case "":
-		return fmt.Errorf("log.level is required")
-	default:
-		return fmt.Errorf("log.level must be one of: debug/info/warn/error")
-	}
-	switch c.Log.Format {
-	case "json", "console":
-	case "":
-		return fmt.Errorf("log.format is required")
-	default:
-		return fmt.Errorf("log.format must be one of: json/console")
-	}
-	switch c.Log.StacktraceLevel {
-	case "none", "error", "fatal":
-	case "":
-		return fmt.Errorf("log.stacktrace_level is required")
-	default:
-		return fmt.Errorf("log.stacktrace_level must be one of: none/error/fatal")
-	}
-	if !c.Log.Output.ToStdout && !c.Log.Output.ToFile {
-		return fmt.Errorf("log.output.to_stdout and log.output.to_file cannot both be false")
-	}
-	if c.Log.Rotation.MaxSizeMB <= 0 {
-		return fmt.Errorf("log.rotation.max_size_mb must be positive")
-	}
-	if c.Log.Rotation.MaxBackups < 0 {
-		return fmt.Errorf("log.rotation.max_backups must be non-negative")
-	}
-	if c.Log.Rotation.MaxAgeDays < 0 {
-		return fmt.Errorf("log.rotation.max_age_days must be non-negative")
-	}
-	if c.Log.Sampling.Enabled {
-		if c.Log.Sampling.Initial <= 0 {
-			return fmt.Errorf("log.sampling.initial must be positive when sampling is enabled")
-		}
-		if c.Log.Sampling.Thereafter <= 0 {
-			return fmt.Errorf("log.sampling.thereafter must be positive when sampling is enabled")
-		}
-	} else {
-		if c.Log.Sampling.Initial < 0 {
-			return fmt.Errorf("log.sampling.initial must be non-negative")
-		}
-		if c.Log.Sampling.Thereafter < 0 {
-			return fmt.Errorf("log.sampling.thereafter must be non-negative")
-		}
+	if err := c.validateLog(); err != nil {
+		return err
 	}
 
 	// Gemini client selection uses a credential pair. Reject a partial trimmed
@@ -3266,49 +3105,8 @@ func (c *Config) Validate() error {
 		}
 		warnIfInsecureURL("server.frontend_url", c.Server.FrontendURL)
 	}
-	// Normalize the configured relying-party identity before comparing browser
-	// origins. Accepted origins keep scheme and host spelling after the host has
-	// been checked against the configured relying-party domain.
-	if c.WebAuthn.Enabled {
-		c.WebAuthn.RPDisplayName = strings.TrimSpace(c.WebAuthn.RPDisplayName)
-		c.WebAuthn.RPID = strings.ToLower(strings.TrimSpace(c.WebAuthn.RPID))
-		c.WebAuthn.RPOrigins = normalizeStringSlice(c.WebAuthn.RPOrigins)
-		if c.WebAuthn.RPDisplayName == "" {
-			return fmt.Errorf("webauthn.rp_display_name is required when passkeys are enabled")
-		}
-		if c.WebAuthn.RPID == "" {
-			return fmt.Errorf("webauthn.rp_id is required when passkeys are enabled")
-		}
-		if strings.Contains(c.WebAuthn.RPID, "://") || strings.ContainsAny(c.WebAuthn.RPID, "/:") {
-			return fmt.Errorf("webauthn.rp_id must be a domain without scheme, port, or path")
-		}
-		if len(c.WebAuthn.RPOrigins) == 0 {
-			return fmt.Errorf("webauthn.rp_origins must contain at least one origin when passkeys are enabled")
-		}
-		for i, origin := range c.WebAuthn.RPOrigins {
-			u, err := url.Parse(origin)
-			if err != nil || u.Scheme == "" || u.Host == "" {
-				return fmt.Errorf("webauthn.rp_origins contains invalid origin %q", origin)
-			}
-			if u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" {
-				return fmt.Errorf("webauthn.rp_origins entry %q must not include userinfo, path, query, or fragment", origin)
-			}
-			u.Scheme = strings.ToLower(u.Scheme)
-			u.Host = strings.ToLower(u.Host)
-			host := strings.ToLower(u.Hostname())
-			localDevelopment := host == "localhost" || host == "127.0.0.1" || host == "::1"
-			// Passkey origins require HTTPS in the deployment rule. Permit HTTP for the
-			// exact localhost and loopback host forms so a local development relying
-			// party
-			// can use a plain HTTP origin.
-			if u.Scheme != "https" && (u.Scheme != "http" || !localDevelopment) {
-				return fmt.Errorf("webauthn.rp_origins entry %q must use HTTPS (HTTP is allowed only for localhost)", origin)
-			}
-			if host != c.WebAuthn.RPID && !strings.HasSuffix(host, "."+c.WebAuthn.RPID) {
-				return fmt.Errorf("webauthn.rp_origins entry %q is not within relying party ID %q", origin, c.WebAuthn.RPID)
-			}
-			c.WebAuthn.RPOrigins[i] = u.Scheme + "://" + u.Host
-		}
+	if err := c.validateWebAuthn(); err != nil {
+		return err
 	}
 	if c.JWT.ExpireHour <= 0 {
 		return fmt.Errorf("jwt.expire_hour must be positive")
@@ -3435,85 +3233,8 @@ func (c *Config) Validate() error {
 		}
 		warnIfInsecureURL("wechat_connect.frontend_redirect_url", weChat.FrontendRedirectURL)
 	}
-	if c.OIDC.Enabled {
-		if strings.TrimSpace(c.OIDC.ClientID) == "" {
-			return fmt.Errorf("oidc_connect.client_id is required when oidc_connect.enabled=true")
-		}
-		if strings.TrimSpace(c.OIDC.IssuerURL) == "" {
-			return fmt.Errorf("oidc_connect.issuer_url is required when oidc_connect.enabled=true")
-		}
-		if strings.TrimSpace(c.OIDC.RedirectURL) == "" {
-			return fmt.Errorf("oidc_connect.redirect_url is required when oidc_connect.enabled=true")
-		}
-		if strings.TrimSpace(c.OIDC.FrontendRedirectURL) == "" {
-			return fmt.Errorf("oidc_connect.frontend_redirect_url is required when oidc_connect.enabled=true")
-		}
-		if !scopeContainsOpenID(c.OIDC.Scopes) {
-			return fmt.Errorf("oidc_connect.scopes must contain openid")
-		}
-
-		method := strings.ToLower(strings.TrimSpace(c.OIDC.TokenAuthMethod))
-		switch method {
-		case "", "client_secret_post", "client_secret_basic", "none":
-		default:
-			return fmt.Errorf("oidc_connect.token_auth_method must be one of: client_secret_post/client_secret_basic/none")
-		}
-		if (method == "" || method == "client_secret_post" || method == "client_secret_basic") &&
-			strings.TrimSpace(c.OIDC.ClientSecret) == "" {
-			return fmt.Errorf("oidc_connect.client_secret is required when oidc_connect.enabled=true and token_auth_method is client_secret_post/client_secret_basic")
-		}
-		// Enabled OIDC bounds this tolerance even when ID-token validation is
-		// disabled.
-		if c.OIDC.ClockSkewSeconds < 0 || c.OIDC.ClockSkewSeconds > 600 {
-			return fmt.Errorf("oidc_connect.clock_skew_seconds must be between 0 and 600")
-		}
-		if c.OIDC.ValidateIDToken && strings.TrimSpace(c.OIDC.AllowedSigningAlgs) == "" {
-			return fmt.Errorf("oidc_connect.allowed_signing_algs is required when oidc_connect.validate_id_token=true")
-		}
-
-		if err := ValidateAbsoluteHTTPURL(c.OIDC.IssuerURL); err != nil {
-			return fmt.Errorf("oidc_connect.issuer_url invalid: %w", err)
-		}
-		if v := strings.TrimSpace(c.OIDC.DiscoveryURL); v != "" {
-			if err := ValidateAbsoluteHTTPURL(v); err != nil {
-				return fmt.Errorf("oidc_connect.discovery_url invalid: %w", err)
-			}
-		}
-		if v := strings.TrimSpace(c.OIDC.AuthorizeURL); v != "" {
-			if err := ValidateAbsoluteHTTPURL(v); err != nil {
-				return fmt.Errorf("oidc_connect.authorize_url invalid: %w", err)
-			}
-		}
-		if v := strings.TrimSpace(c.OIDC.TokenURL); v != "" {
-			if err := ValidateAbsoluteHTTPURL(v); err != nil {
-				return fmt.Errorf("oidc_connect.token_url invalid: %w", err)
-			}
-		}
-		if v := strings.TrimSpace(c.OIDC.UserInfoURL); v != "" {
-			if err := ValidateAbsoluteHTTPURL(v); err != nil {
-				return fmt.Errorf("oidc_connect.userinfo_url invalid: %w", err)
-			}
-		}
-		if v := strings.TrimSpace(c.OIDC.JWKSURL); v != "" {
-			if err := ValidateAbsoluteHTTPURL(v); err != nil {
-				return fmt.Errorf("oidc_connect.jwks_url invalid: %w", err)
-			}
-		}
-		if err := ValidateAbsoluteHTTPURL(c.OIDC.RedirectURL); err != nil {
-			return fmt.Errorf("oidc_connect.redirect_url invalid: %w", err)
-		}
-		if err := ValidateFrontendRedirectURL(c.OIDC.FrontendRedirectURL); err != nil {
-			return fmt.Errorf("oidc_connect.frontend_redirect_url invalid: %w", err)
-		}
-
-		warnIfInsecureURL("oidc_connect.issuer_url", c.OIDC.IssuerURL)
-		warnIfInsecureURL("oidc_connect.discovery_url", c.OIDC.DiscoveryURL)
-		warnIfInsecureURL("oidc_connect.authorize_url", c.OIDC.AuthorizeURL)
-		warnIfInsecureURL("oidc_connect.token_url", c.OIDC.TokenURL)
-		warnIfInsecureURL("oidc_connect.userinfo_url", c.OIDC.UserInfoURL)
-		warnIfInsecureURL("oidc_connect.jwks_url", c.OIDC.JWKSURL)
-		warnIfInsecureURL("oidc_connect.redirect_url", c.OIDC.RedirectURL)
-		warnIfInsecureURL("oidc_connect.frontend_redirect_url", c.OIDC.FrontendRedirectURL)
+	if err := c.validateOIDC(); err != nil {
+		return err
 	}
 	if c.Billing.CircuitBreaker.Enabled {
 		if c.Billing.CircuitBreaker.FailureThreshold <= 0 {
@@ -3568,62 +3289,54 @@ func (c *Config) Validate() error {
 	if c.Redis.MinIdleConns > c.Redis.PoolSize {
 		return fmt.Errorf("redis.min_idle_conns cannot exceed redis.pool_size")
 	}
-	if c.BatchImage.QueueEnabled {
-		if strings.TrimSpace(c.BatchImage.QueueReadyKey) == "" {
-			return fmt.Errorf("batch_image.queue_ready_key must not be empty")
-		}
-		if strings.TrimSpace(c.BatchImage.QueueDelayedKey) == "" {
-			return fmt.Errorf("batch_image.queue_delayed_key must not be empty")
-		}
-		if strings.TrimSpace(c.BatchImage.QueueActiveKey) == "" {
-			return fmt.Errorf("batch_image.queue_active_key must not be empty")
-		}
-		if strings.TrimSpace(c.BatchImage.InflightKeyPrefix) == "" {
-			return fmt.Errorf("batch_image.inflight_key_prefix must not be empty")
-		}
-		if strings.TrimSpace(c.BatchImage.LockKeyPrefix) == "" {
-			return fmt.Errorf("batch_image.lock_key_prefix must not be empty")
-		}
-		if c.BatchImage.InflightTTLSeconds <= 0 {
-			return fmt.Errorf("batch_image.inflight_ttl_seconds must be positive")
-		}
-		if c.BatchImage.JobLockTTLSeconds <= 0 {
-			return fmt.Errorf("batch_image.job_lock_ttl_seconds must be positive")
-		}
-		if c.BatchImage.StaleActiveAfterSeconds <= 0 {
-			return fmt.Errorf("batch_image.stale_active_after_seconds must be positive")
-		}
-		if c.BatchImage.DelayedMoveLimit <= 0 {
-			return fmt.Errorf("batch_image.delayed_move_limit must be positive")
-		}
-		if c.BatchImage.RecoverLimit <= 0 {
-			return fmt.Errorf("batch_image.recover_limit must be positive")
-		}
+	// Batch workers start with the application, so queue settings must support
+	// processing and recovery even when every group currently closes new submissions.
+	if strings.TrimSpace(c.BatchImage.QueueReadyKey) == "" {
+		return fmt.Errorf("batch_image.queue_ready_key must not be empty")
 	}
+	if strings.TrimSpace(c.BatchImage.QueueDelayedKey) == "" {
+		return fmt.Errorf("batch_image.queue_delayed_key must not be empty")
+	}
+	if strings.TrimSpace(c.BatchImage.QueueActiveKey) == "" {
+		return fmt.Errorf("batch_image.queue_active_key must not be empty")
+	}
+	if strings.TrimSpace(c.BatchImage.InflightKeyPrefix) == "" {
+		return fmt.Errorf("batch_image.inflight_key_prefix must not be empty")
+	}
+	if strings.TrimSpace(c.BatchImage.LockKeyPrefix) == "" {
+		return fmt.Errorf("batch_image.lock_key_prefix must not be empty")
+	}
+	if c.BatchImage.InflightTTLSeconds <= 0 {
+		return fmt.Errorf("batch_image.inflight_ttl_seconds must be positive")
+	}
+	if c.BatchImage.JobLockTTLSeconds <= 0 {
+		return fmt.Errorf("batch_image.job_lock_ttl_seconds must be positive")
+	}
+	if c.BatchImage.StaleActiveAfterSeconds <= 0 {
+		return fmt.Errorf("batch_image.stale_active_after_seconds must be positive")
+	}
+	if c.BatchImage.DelayedMoveLimit <= 0 {
+		return fmt.Errorf("batch_image.delayed_move_limit must be positive")
+	}
+	if c.BatchImage.RecoverLimit <= 0 {
+		return fmt.Errorf("batch_image.recover_limit must be positive")
+	}
+
 	// Managed Vertex objects require a bucket name and a batch-specific prefix.
 	// Validate the per-batch identity placeholder before these settings are passed
 	// to the managed batch adapter.
-	if c.BatchImage.VertexEnabled {
-		if strings.TrimSpace(c.BatchImage.VertexManagedGCSBucket) == "" {
-			return fmt.Errorf("batch_image.vertex_managed_gcs_bucket must not be empty when vertex is enabled")
-		}
+	if strings.TrimSpace(c.BatchImage.VertexManagedGCSBucket) != "" {
 		if strings.Contains(c.BatchImage.VertexManagedGCSBucket, "://") {
 			return fmt.Errorf("batch_image.vertex_managed_gcs_bucket must be a bucket name, not a URI")
 		}
 		if strings.TrimSpace(c.BatchImage.VertexLocation) == "" {
-			return fmt.Errorf("batch_image.vertex_location must not be empty when vertex is enabled")
+			return fmt.Errorf("batch_image.vertex_location must not be empty when a Vertex bucket is configured")
 		}
 		if strings.TrimSpace(c.BatchImage.VertexManagedGCSPrefix) == "" {
-			return fmt.Errorf("batch_image.vertex_managed_gcs_prefix must not be empty when vertex is enabled")
+			return fmt.Errorf("batch_image.vertex_managed_gcs_prefix must not be empty when a Vertex bucket is configured")
 		}
 		if !strings.Contains(c.BatchImage.VertexManagedGCSPrefix, "{batch_id}") {
 			return fmt.Errorf("batch_image.vertex_managed_gcs_prefix must contain {batch_id}")
-		}
-		if c.BatchImage.VertexInputRetentionHours <= 0 {
-			return fmt.Errorf("batch_image.vertex_input_retention_hours must be positive")
-		}
-		if c.BatchImage.VertexOutputRetentionHours <= 0 {
-			return fmt.Errorf("batch_image.vertex_output_retention_hours must be positive")
 		}
 	}
 	// Creative input limits are checked when its API is enabled, while queue
@@ -4350,6 +4063,206 @@ func (c *OpsConfig) validateNodeIdentity() error {
 	return nil
 }
 
+// validateLog checks logger formats, destinations, rotation, and sampling
+// controls in their startup order. It returns the first invalid field and leaves
+// configured values unchanged, including sampling values while sampling is
+// disabled.
+func (c *Config) validateLog() error {
+	switch c.Log.Level {
+	case "debug", "info", "warn", "error":
+	case "":
+		return fmt.Errorf("log.level is required")
+	default:
+		return fmt.Errorf("log.level must be one of: debug/info/warn/error")
+	}
+	switch c.Log.Format {
+	case "json", "console":
+	case "":
+		return fmt.Errorf("log.format is required")
+	default:
+		return fmt.Errorf("log.format must be one of: json/console")
+	}
+	switch c.Log.StacktraceLevel {
+	case "none", "error", "fatal":
+	case "":
+		return fmt.Errorf("log.stacktrace_level is required")
+	default:
+		return fmt.Errorf("log.stacktrace_level must be one of: none/error/fatal")
+	}
+	if !c.Log.Output.ToStdout && !c.Log.Output.ToFile {
+		return fmt.Errorf("log.output.to_stdout and log.output.to_file cannot both be false")
+	}
+	if c.Log.Rotation.MaxSizeMB <= 0 {
+		return fmt.Errorf("log.rotation.max_size_mb must be positive")
+	}
+	if c.Log.Rotation.MaxBackups < 0 {
+		return fmt.Errorf("log.rotation.max_backups must be non-negative")
+	}
+	if c.Log.Rotation.MaxAgeDays < 0 {
+		return fmt.Errorf("log.rotation.max_age_days must be non-negative")
+	}
+	if c.Log.Sampling.Enabled {
+		if c.Log.Sampling.Initial <= 0 {
+			return fmt.Errorf("log.sampling.initial must be positive when sampling is enabled")
+		}
+		if c.Log.Sampling.Thereafter <= 0 {
+			return fmt.Errorf("log.sampling.thereafter must be positive when sampling is enabled")
+		}
+	} else {
+		if c.Log.Sampling.Initial < 0 {
+			return fmt.Errorf("log.sampling.initial must be non-negative")
+		}
+		if c.Log.Sampling.Thereafter < 0 {
+			return fmt.Errorf("log.sampling.thereafter must be non-negative")
+		}
+	}
+	return nil
+}
+
+// validateWebAuthn checks the enabled relying-party identity and browser origins.
+// Disabled passkey settings remain untouched. For enabled settings, it trims the
+// display name, lowercases the relying-party ID, and replaces nonempty origin
+// input with a trimmed list before checking required fields.
+//
+// The method then canonicalizes accepted origins in order. A failure leaves
+// these mutations visible, including earlier accepted origins, while later
+// origins retain their trimmed input spelling. Callers serialize access to the
+// receiver during validation.
+func (c *Config) validateWebAuthn() error {
+	if c.WebAuthn.Enabled {
+		c.WebAuthn.RPDisplayName = strings.TrimSpace(c.WebAuthn.RPDisplayName)
+		c.WebAuthn.RPID = strings.ToLower(strings.TrimSpace(c.WebAuthn.RPID))
+		c.WebAuthn.RPOrigins = normalizeStringSlice(c.WebAuthn.RPOrigins)
+		if c.WebAuthn.RPDisplayName == "" {
+			return fmt.Errorf("webauthn.rp_display_name is required when passkeys are enabled")
+		}
+		if c.WebAuthn.RPID == "" {
+			return fmt.Errorf("webauthn.rp_id is required when passkeys are enabled")
+		}
+		if strings.Contains(c.WebAuthn.RPID, "://") || strings.ContainsAny(c.WebAuthn.RPID, "/:") {
+			return fmt.Errorf("webauthn.rp_id must be a domain without scheme, port, or path")
+		}
+		if len(c.WebAuthn.RPOrigins) == 0 {
+			return fmt.Errorf("webauthn.rp_origins must contain at least one origin when passkeys are enabled")
+		}
+		for i, origin := range c.WebAuthn.RPOrigins {
+			u, err := url.Parse(origin)
+			if err != nil || u.Scheme == "" || u.Host == "" {
+				return fmt.Errorf("webauthn.rp_origins contains invalid origin %q", origin)
+			}
+			if u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" {
+				return fmt.Errorf("webauthn.rp_origins entry %q must not include userinfo, path, query, or fragment", origin)
+			}
+			u.Scheme = strings.ToLower(u.Scheme)
+			u.Host = strings.ToLower(u.Host)
+			host := strings.ToLower(u.Hostname())
+			localDevelopment := host == "localhost" || host == "127.0.0.1" || host == "::1"
+			// Passkey origins require HTTPS in the deployment rule. Permit HTTP for the
+			// exact localhost and loopback host forms so a local development relying
+			// party can use a plain HTTP origin.
+			if u.Scheme != "https" && (u.Scheme != "http" || !localDevelopment) {
+				return fmt.Errorf("webauthn.rp_origins entry %q must use HTTPS (HTTP is allowed only for localhost)", origin)
+			}
+			if host != c.WebAuthn.RPID && !strings.HasSuffix(host, "."+c.WebAuthn.RPID) {
+				return fmt.Errorf("webauthn.rp_origins entry %q is not within relying party ID %q", origin, c.WebAuthn.RPID)
+			}
+			c.WebAuthn.RPOrigins[i] = u.Scheme + "://" + u.Host
+		}
+	}
+	return nil
+}
+
+// validateOIDC checks enabled login credentials, scopes, and endpoints in their
+// startup order. Disabled settings pass unchanged. Validation reads trimmed
+// views of strings, keeps the configured values, and emits HTTP warnings only
+// after all OIDC checks succeed.
+func (c *Config) validateOIDC() error {
+	if c.OIDC.Enabled {
+		if strings.TrimSpace(c.OIDC.ClientID) == "" {
+			return fmt.Errorf("oidc_connect.client_id is required when oidc_connect.enabled=true")
+		}
+		if strings.TrimSpace(c.OIDC.IssuerURL) == "" {
+			return fmt.Errorf("oidc_connect.issuer_url is required when oidc_connect.enabled=true")
+		}
+		if strings.TrimSpace(c.OIDC.RedirectURL) == "" {
+			return fmt.Errorf("oidc_connect.redirect_url is required when oidc_connect.enabled=true")
+		}
+		if strings.TrimSpace(c.OIDC.FrontendRedirectURL) == "" {
+			return fmt.Errorf("oidc_connect.frontend_redirect_url is required when oidc_connect.enabled=true")
+		}
+		if !scopeContainsOpenID(c.OIDC.Scopes) {
+			return fmt.Errorf("oidc_connect.scopes must contain openid")
+		}
+
+		method := strings.ToLower(strings.TrimSpace(c.OIDC.TokenAuthMethod))
+		switch method {
+		case "", "client_secret_post", "client_secret_basic", "none":
+		default:
+			return fmt.Errorf("oidc_connect.token_auth_method must be one of: client_secret_post/client_secret_basic/none")
+		}
+		if (method == "" || method == "client_secret_post" || method == "client_secret_basic") &&
+			strings.TrimSpace(c.OIDC.ClientSecret) == "" {
+			return fmt.Errorf("oidc_connect.client_secret is required when oidc_connect.enabled=true and token_auth_method is client_secret_post/client_secret_basic")
+		}
+		// Enabled OIDC bounds this tolerance even when ID-token validation is
+		// disabled.
+		if c.OIDC.ClockSkewSeconds < 0 || c.OIDC.ClockSkewSeconds > 600 {
+			return fmt.Errorf("oidc_connect.clock_skew_seconds must be between 0 and 600")
+		}
+		if c.OIDC.ValidateIDToken && strings.TrimSpace(c.OIDC.AllowedSigningAlgs) == "" {
+			return fmt.Errorf("oidc_connect.allowed_signing_algs is required when oidc_connect.validate_id_token=true")
+		}
+
+		if err := ValidateAbsoluteHTTPURL(c.OIDC.IssuerURL); err != nil {
+			return fmt.Errorf("oidc_connect.issuer_url invalid: %w", err)
+		}
+		if v := strings.TrimSpace(c.OIDC.DiscoveryURL); v != "" {
+			if err := ValidateAbsoluteHTTPURL(v); err != nil {
+				return fmt.Errorf("oidc_connect.discovery_url invalid: %w", err)
+			}
+		}
+		if v := strings.TrimSpace(c.OIDC.AuthorizeURL); v != "" {
+			if err := ValidateAbsoluteHTTPURL(v); err != nil {
+				return fmt.Errorf("oidc_connect.authorize_url invalid: %w", err)
+			}
+		}
+		if v := strings.TrimSpace(c.OIDC.TokenURL); v != "" {
+			if err := ValidateAbsoluteHTTPURL(v); err != nil {
+				return fmt.Errorf("oidc_connect.token_url invalid: %w", err)
+			}
+		}
+		if v := strings.TrimSpace(c.OIDC.UserInfoURL); v != "" {
+			if err := ValidateAbsoluteHTTPURL(v); err != nil {
+				return fmt.Errorf("oidc_connect.userinfo_url invalid: %w", err)
+			}
+		}
+		if v := strings.TrimSpace(c.OIDC.JWKSURL); v != "" {
+			if err := ValidateAbsoluteHTTPURL(v); err != nil {
+				return fmt.Errorf("oidc_connect.jwks_url invalid: %w", err)
+			}
+		}
+		if err := ValidateAbsoluteHTTPURL(c.OIDC.RedirectURL); err != nil {
+			return fmt.Errorf("oidc_connect.redirect_url invalid: %w", err)
+		}
+		if err := ValidateFrontendRedirectURL(c.OIDC.FrontendRedirectURL); err != nil {
+			return fmt.Errorf("oidc_connect.frontend_redirect_url invalid: %w", err)
+		}
+
+		warnIfInsecureURL("oidc_connect.issuer_url", c.OIDC.IssuerURL)
+		warnIfInsecureURL("oidc_connect.discovery_url", c.OIDC.DiscoveryURL)
+		warnIfInsecureURL("oidc_connect.authorize_url", c.OIDC.AuthorizeURL)
+		warnIfInsecureURL("oidc_connect.token_url", c.OIDC.TokenURL)
+		warnIfInsecureURL("oidc_connect.userinfo_url", c.OIDC.UserInfoURL)
+		warnIfInsecureURL("oidc_connect.jwks_url", c.OIDC.JWKSURL)
+		warnIfInsecureURL("oidc_connect.redirect_url", c.OIDC.RedirectURL)
+		warnIfInsecureURL("oidc_connect.frontend_redirect_url", c.OIDC.FrontendRedirectURL)
+	}
+	return nil
+}
+
+// normalizeStringSlice returns trimmed nonblank entries in their supplied
+// order. Empty input retains its nil or allocated-empty shape; nonempty input
+// gets new outer storage and can return an allocated empty result.
 func normalizeStringSlice(values []string) []string {
 	if len(values) == 0 {
 		return values

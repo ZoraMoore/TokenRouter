@@ -366,7 +366,7 @@ func pelicanServiceForHTTP(record *provider.Record, transport *pelicanHTTPFixtur
 		OpenAI: oa, Anthropic: &AnthropicProviderTest{Transport: transport, ValidateURL: validate},
 		Gemini: &GeminiProviderTest{Transport: transport, ValidateURL: validate},
 		Grok:   &GrokProviderTest{Transport: transport, OperatorValidator: validate},
-		CN:     &CNProviderTest{Transport: transport, ValidateURL: validate, Responses: oa},
+		Native: &NativeProtocolTest{Transport: transport, ValidateURL: validate, Responses: oa},
 	}, provider.TestOptions{})
 }
 

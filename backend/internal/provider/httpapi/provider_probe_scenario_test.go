@@ -43,38 +43,38 @@ import (
 
 // Provider probes select their upstream protocol, credential source and client
 // identity before emitting test events. Scenarios cover test_events.go and the
-// TestService invoked by test_handler.go, using provider/provider OpenAI, CN,
-// Grok and Qoder executors with controlled streams and health-write
-// observations. Explicit test kinds and protocols override compatibility
-// selection without replacing stored provider configuration.
+// TestService invoked by test_handler.go, using provider/provider OpenAI, Kimi,
+// Zhipu, and DeepSeek, Grok and Qoder executors with controlled streams and
+// health-write observations. Explicit test kinds and protocols override
+// compatibility selection without replacing stored provider configuration.
 //
 // Fixture records, requests and profile pointers have different copy rules:
-// store reads clone supported provider containers, some CN reads are shallow,
-// captured request bytes are copied and configured response bodies are consumed
-// once. Automatic TLS-route fixtures warm local caches from stable records
-// and register Stop callbacks; their nil cache backends create no subscription
-// for those callbacks to stop. Rate-limit and task-recovery assertions inspect
-// logical fixture dispatch and mutated observations. Actual persistence and
-// concurrent-store guarantees remain with the corresponding use cases and store
-// tests.
+// store reads clone supported provider containers, some Kimi, Zhipu, and
+// DeepSeek reads are shallow, captured request bytes are copied and configured
+// response bodies are consumed once. Automatic TLS-route fixtures warm local
+// caches from stable records and register Stop callbacks; their nil cache
+// backends create no subscription for those callbacks to stop. Rate-limit and
+// task-recovery assertions inspect logical fixture dispatch and mutated
+// observations. Actual persistence and concurrent-store guarantees remain with
+// the corresponding use cases and store tests.
 
 // compactionTestV2SSESuccessBody supplies native compaction output plus its
 // terminal event, allowing manual-probe scenarios to exercise complete stream validation.
 const compactionTestV2SSESuccessBody = "data: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"compaction\",\"id\":\"cmp_probe\",\"encrypted_content\":\"blob\"}}\n\n" +
 	"data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_probe\",\"output\":[]}}\n\n"
 
-// cnProviderTestRepo supplies one nonnil provider through shallow serial record
+// textAPIKeyTestRepo supplies one nonnil provider through shallow serial record
 // reads.
-type cnProviderTestRepo struct {
+type textAPIKeyTestRepo struct {
 	// provider is borrowed and required by GetByID's shallow copy. Configure this
 	// record before serial calls and keep its nested values stable while readers
 	// use them.
 	provider *providercore.Record // selected provider fixture record
 }
 
-// cnProviderTestHTTP captures one admitted protocol request and returns a
+// textAPIKeyTestHTTP captures one admitted protocol request and returns a
 // controlled stopping error.
-type cnProviderTestHTTP struct {
+type textAPIKeyTestHTTP struct {
 	// request is a metadata clone of the captured HTTP request. Request.Clone
 	// copies headers and URL, while its Body remains the consumed original reader.
 	request *http.Request // captured HTTP metadata clone
@@ -348,11 +348,11 @@ type qoderTargetFixture struct {
 // endpoint credentials and URLs match configuration, and one start plus one
 // completion encloses the two successful checks.
 func TestProviderTestService_AdaptiveChatOnlyProvidersTestChatAndAnthropicEndpoints(t *testing.T) {
-	provider := adaptiveCNProviderTestProvider(301, capability.PlatformZhipu)
-	svc, upstream := adaptiveCNProviderTestService(
+	provider := adaptiveNativeProtocolTestProvider(301, capability.PlatformZhipu)
+	svc, upstream := adaptiveNativeProtocolTestService(
 		provider,
-		adaptiveCNChatTestResponse(),
-		adaptiveCNAnthropicTestResponse(),
+		adaptiveTextAPIKeyChatTestResponse(),
+		adaptiveTextAPIKeyAnthropicTestResponse(),
 	)
 	c, recorder := newTestContext()
 
@@ -366,7 +366,7 @@ func TestProviderTestService_AdaptiveChatOnlyProvidersTestChatAndAnthropicEndpoi
 	require.Equal(t, "sk-adaptive-test", anthropic.GetHeaderRaw(upstream.requests[1].Header, "x-api-key"))
 	require.Equal(t, 1, strings.Count(recorder.Body.String(), `"type":"test_start"`))
 	require.Equal(t, 1, strings.Count(recorder.Body.String(), `"type":"test_complete"`))
-	require.Contains(t, recorder.Body.String(), "已通过原生 /v1/messages 验证")
+	require.Contains(t, recorder.Body.String(), "Verified through native /v1/messages")
 }
 
 // TestProviderTestService_AdaptiveDeepSeekAlsoTestsResponsesEndpoint runs
@@ -374,12 +374,12 @@ func TestProviderTestService_AdaptiveChatOnlyProvidersTestChatAndAnthropicEndpoi
 // Responses request uses the provider-specific path, OpenAI transport profile
 // and stream fields, with one final completion event.
 func TestProviderTestService_AdaptiveDeepSeekAlsoTestsResponsesEndpoint(t *testing.T) {
-	provider := adaptiveCNProviderTestProvider(302, capability.PlatformDeepseek)
-	svc, upstream := adaptiveCNProviderTestService(
+	provider := adaptiveNativeProtocolTestProvider(302, capability.PlatformDeepseek)
+	svc, upstream := adaptiveNativeProtocolTestService(
 		provider,
-		adaptiveCNChatTestResponse(),
-		adaptiveCNAnthropicTestResponse(),
-		adaptiveCNResponsesTestResponse(),
+		adaptiveTextAPIKeyChatTestResponse(),
+		adaptiveTextAPIKeyAnthropicTestResponse(),
+		adaptiveTextAPIKeyResponsesTestResponse(),
 	)
 	c, recorder := newTestContext()
 
@@ -394,7 +394,7 @@ func TestProviderTestService_AdaptiveDeepSeekAlsoTestsResponsesEndpoint(t *testi
 	require.False(t, gjson.GetBytes(upstream.bodies[2], "store").Bool())
 	require.False(t, gjson.GetBytes(upstream.bodies[2], "instructions").Exists())
 	require.Equal(t, 1, strings.Count(recorder.Body.String(), `"type":"test_complete"`))
-	require.Contains(t, recorder.Body.String(), "已通过原生 /responses 验证")
+	require.Contains(t, recorder.Body.String(), "Verified through native /responses")
 }
 
 // TestProviderTestService_AdaptiveKimiAlsoTestsResponsesEndpoint runs adaptive
@@ -402,12 +402,12 @@ func TestProviderTestService_AdaptiveDeepSeekAlsoTestsResponsesEndpoint(t *testi
 // the v1 path and expected stream fields, with one final successful completion
 // event.
 func TestProviderTestService_AdaptiveKimiAlsoTestsResponsesEndpoint(t *testing.T) {
-	provider := adaptiveCNProviderTestProvider(306, capability.PlatformKimi)
-	svc, upstream := adaptiveCNProviderTestService(
+	provider := adaptiveNativeProtocolTestProvider(306, capability.PlatformKimi)
+	svc, upstream := adaptiveNativeProtocolTestService(
 		provider,
-		adaptiveCNChatTestResponse(),
-		adaptiveCNAnthropicTestResponse(),
-		adaptiveCNResponsesTestResponse(),
+		adaptiveTextAPIKeyChatTestResponse(),
+		adaptiveTextAPIKeyAnthropicTestResponse(),
+		adaptiveTextAPIKeyResponsesTestResponse(),
 	)
 	c, recorder := newTestContext()
 
@@ -422,7 +422,7 @@ func TestProviderTestService_AdaptiveKimiAlsoTestsResponsesEndpoint(t *testing.T
 	require.False(t, gjson.GetBytes(upstream.bodies[2], "store").Bool())
 	require.False(t, gjson.GetBytes(upstream.bodies[2], "instructions").Exists())
 	require.Equal(t, 1, strings.Count(recorder.Body.String(), `"type":"test_complete"`))
-	require.Contains(t, recorder.Body.String(), "已通过原生 /responses 验证")
+	require.Contains(t, recorder.Body.String(), "Verified through native /responses")
 }
 
 // TestProviderTestService_AdaptiveStopsAndNamesFailingEndpoint injects a
@@ -430,10 +430,10 @@ func TestProviderTestService_AdaptiveKimiAlsoTestsResponsesEndpoint(t *testing.T
 // two requests and emits an endpoint-specific error with no terminal success
 // event.
 func TestProviderTestService_AdaptiveStopsAndNamesFailingEndpoint(t *testing.T) {
-	provider := adaptiveCNProviderTestProvider(303, capability.PlatformDeepseek)
-	svc, upstream := adaptiveCNProviderTestService(
+	provider := adaptiveNativeProtocolTestProvider(303, capability.PlatformDeepseek)
+	svc, upstream := adaptiveNativeProtocolTestService(
 		provider,
-		adaptiveCNChatTestResponse(),
+		adaptiveTextAPIKeyChatTestResponse(),
 		newJSONResponse(http.StatusNotFound, `{"error":{"message":"missing messages route"}}`),
 	)
 	c, recorder := newTestContext()
@@ -452,10 +452,10 @@ func TestProviderTestService_AdaptiveStopsAndNamesFailingEndpoint(t *testing.T) 
 // makes the check fail after two requests, and SSE output reports failure
 // rather than completion.
 func TestProviderTestService_AdaptiveRejectsInvalidAnthropicSuccessBody(t *testing.T) {
-	provider := adaptiveCNProviderTestProvider(305, capability.PlatformKimi)
-	svc, upstream := adaptiveCNProviderTestService(
+	provider := adaptiveNativeProtocolTestProvider(305, capability.PlatformKimi)
+	svc, upstream := adaptiveNativeProtocolTestService(
 		provider,
-		adaptiveCNChatTestResponse(),
+		adaptiveTextAPIKeyChatTestResponse(),
 		newJSONResponse(http.StatusOK, `<html>not an Anthropic stream</html>`),
 	)
 	c, recorder := newTestContext()
@@ -469,14 +469,14 @@ func TestProviderTestService_AdaptiveRejectsInvalidAnthropicSuccessBody(t *testi
 	require.NotContains(t, recorder.Body.String(), `"type":"test_complete"`)
 }
 
-// TestProviderTestService_FixedCNChatProtocolStillTestsOnlyChatEndpoint selects
-// a fixed Chat protocol on a Zhipu record. The test sends one request to its
-// configured Chat path and emits one successful completion.
-func TestProviderTestService_FixedCNChatProtocolStillTestsOnlyChatEndpoint(t *testing.T) {
-	provider := adaptiveCNProviderTestProvider(304, capability.PlatformZhipu)
+// TestProviderTestService_FixedTextAPIKeyChatProtocolStillTestsOnlyChatEndpoint
+// selects a fixed Chat protocol on a Zhipu record. The test sends one request
+// to its configured Chat path and emits one successful completion.
+func TestProviderTestService_FixedTextAPIKeyChatProtocolStillTestsOnlyChatEndpoint(t *testing.T) {
+	provider := adaptiveNativeProtocolTestProvider(304, capability.PlatformZhipu)
 	provider.Credentials["api_protocol"] = providercore.APIProtocolChatCompletions
 	provider.Credentials["base_url"] = "http://fixed-chat.example/v1"
-	svc, upstream := adaptiveCNProviderTestService(provider, adaptiveCNChatTestResponse())
+	svc, upstream := adaptiveNativeProtocolTestService(provider, adaptiveTextAPIKeyChatTestResponse())
 	c, recorder := newTestContext()
 
 	err := executeOpenAIProbeRequest(t, svc, c, provider.ID, "glm-4.7", "", providercore.ProviderTestModeDefault)
@@ -487,15 +487,15 @@ func TestProviderTestService_FixedCNChatProtocolStillTestsOnlyChatEndpoint(t *te
 	require.Equal(t, 1, strings.Count(recorder.Body.String(), `"type":"test_complete"`))
 }
 
-// TestProviderTestService_FixedCNAnthropicUsesNativeEndpointWithoutBetaQuery
+// TestProviderTestService_FixedTextAPIKeyAnthropicUsesNativeEndpointWithoutBetaQuery
 // selects fixed Anthropic protocol and its configured Zhipu base URL. The
 // request uses the native Messages path and API-key header with no beta query
 // string.
-func TestProviderTestService_FixedCNAnthropicUsesNativeEndpointWithoutBetaQuery(t *testing.T) {
-	provider := adaptiveCNProviderTestProvider(306, capability.PlatformZhipu)
+func TestProviderTestService_FixedTextAPIKeyAnthropicUsesNativeEndpointWithoutBetaQuery(t *testing.T) {
+	provider := adaptiveNativeProtocolTestProvider(306, capability.PlatformZhipu)
 	provider.Credentials["api_protocol"] = providercore.APIProtocolAnthropic
 	provider.Credentials["base_url"] = "https://open.bigmodel.cn/api/anthropic"
-	svc, upstream := adaptiveCNProviderTestService(provider, adaptiveCNAnthropicTestResponse())
+	svc, upstream := adaptiveNativeProtocolTestService(provider, adaptiveTextAPIKeyAnthropicTestResponse())
 	c, recorder := newTestContext()
 
 	err := executeOpenAIProbeRequest(t, svc, c, provider.ID, "glm-4.7", "", providercore.ProviderTestModeDefault)
@@ -508,14 +508,15 @@ func TestProviderTestService_FixedCNAnthropicUsesNativeEndpointWithoutBetaQuery(
 	require.Contains(t, recorder.Body.String(), `"type":"test_complete"`)
 }
 
-// TestProviderTestService_FixedCNAnthropicUsesProviderDefault selects Anthropic
-// protocol while removing protocol-specific base URLs from a Zhipu record. One
-// request uses the platform's fixed Messages default and the test succeeds.
-func TestProviderTestService_FixedCNAnthropicUsesProviderDefault(t *testing.T) {
-	provider := adaptiveCNProviderTestProvider(307, capability.PlatformZhipu)
+// TestProviderTestService_FixedTextAPIKeyAnthropicUsesProviderDefault selects
+// Anthropic protocol while removing protocol-specific base URLs from a Zhipu
+// record. One request uses the platform's fixed Messages default and the test
+// succeeds.
+func TestProviderTestService_FixedTextAPIKeyAnthropicUsesProviderDefault(t *testing.T) {
+	provider := adaptiveNativeProtocolTestProvider(307, capability.PlatformZhipu)
 	provider.Credentials["api_protocol"] = providercore.APIProtocolAnthropic
 	delete(provider.Credentials, "api_base_urls")
-	svc, upstream := adaptiveCNProviderTestService(provider, adaptiveCNAnthropicTestResponse())
+	svc, upstream := adaptiveNativeProtocolTestService(provider, adaptiveTextAPIKeyAnthropicTestResponse())
 	c, _ := newTestContext()
 
 	err := executeOpenAIProbeRequest(t, svc, c, provider.ID, "glm-4.7", "", providercore.ProviderTestModeDefault)
@@ -525,16 +526,16 @@ func TestProviderTestService_FixedCNAnthropicUsesProviderDefault(t *testing.T) {
 	require.Equal(t, "https://open.bigmodel.cn/api/anthropic/v1/messages", upstream.requests[0].URL.String())
 }
 
-// TestProviderTestService_FixedCNAnthropicRejectsOpenAIBaseURLAndMarksAuthErrors
+// TestProviderTestService_FixedTextAPIKeyAnthropicRejectsOpenAIBaseURLAndMarksAuthErrors
 // checks a misconfigured Zhipu URL and a separate forbidden response. URL
 // mismatch sends no request, while an admitted 403 records provider error state
 // through the fixture store.
-func TestProviderTestService_FixedCNAnthropicRejectsOpenAIBaseURLAndMarksAuthErrors(t *testing.T) {
+func TestProviderTestService_FixedTextAPIKeyAnthropicRejectsOpenAIBaseURLAndMarksAuthErrors(t *testing.T) {
 	t.Run("misconfigured base URL", func(t *testing.T) {
-		provider := adaptiveCNProviderTestProvider(308, capability.PlatformZhipu)
+		provider := adaptiveNativeProtocolTestProvider(308, capability.PlatformZhipu)
 		provider.Credentials["api_protocol"] = providercore.APIProtocolAnthropic
 		provider.Credentials["base_url"] = "https://open.bigmodel.cn/api/paas/v4"
-		svc, upstream := adaptiveCNProviderTestService(provider)
+		svc, upstream := adaptiveNativeProtocolTestService(provider)
 		c, recorder := newTestContext()
 
 		err := executeOpenAIProbeRequest(t, svc, c, provider.ID, "glm-4.7", "", providercore.ProviderTestModeDefault)
@@ -545,10 +546,10 @@ func TestProviderTestService_FixedCNAnthropicRejectsOpenAIBaseURLAndMarksAuthErr
 	})
 
 	t.Run("forbidden marks provider error", func(t *testing.T) {
-		provider := adaptiveCNProviderTestProvider(309, capability.PlatformZhipu)
+		provider := adaptiveNativeProtocolTestProvider(309, capability.PlatformZhipu)
 		provider.Credentials["api_protocol"] = providercore.APIProtocolAnthropic
 		provider.Credentials["base_url"] = "https://open.bigmodel.cn/api/anthropic"
-		svc, _ := adaptiveCNProviderTestService(provider, newJSONResponse(http.StatusForbidden, `{"error":{"message":"invalid key"}}`))
+		svc, _ := adaptiveNativeProtocolTestService(provider, newJSONResponse(http.StatusForbidden, `{"error":{"message":"invalid key"}}`))
 		c, _ := newTestContext()
 
 		err := executeOpenAIProbeRequest(t, svc, c, provider.ID, "glm-4.7", "", providercore.ProviderTestModeDefault)
@@ -564,8 +565,8 @@ func TestProviderTestService_FixedCNAnthropicRejectsOpenAIBaseURLAndMarksAuthErr
 // request runs inside one start/completion pair, protecting per-test protocol
 // selection from full adaptive enumeration.
 func TestProviderTestService_AdaptiveSelectedProtocolTestsOnlyThatEndpoint(t *testing.T) {
-	provider := adaptiveCNProviderTestProvider(310, capability.PlatformDeepseek)
-	svc, upstream := adaptiveCNProviderTestService(provider, adaptiveCNAnthropicTestResponse())
+	provider := adaptiveNativeProtocolTestProvider(310, capability.PlatformDeepseek)
+	svc, upstream := adaptiveNativeProtocolTestService(provider, adaptiveTextAPIKeyAnthropicTestResponse())
 	c, recorder := newTestContext()
 
 	err := executeOpenAIProbeRequestType(t, svc, c, provider.ID, "deepseek-chat", "", providercore.ProviderTestTypeText, providercore.ProviderTestModeDefault, providercore.APIProtocolAnthropic)
@@ -581,9 +582,9 @@ func TestProviderTestService_AdaptiveSelectedProtocolTestsOnlyThatEndpoint(t *te
 // Zhipu provider whose enabled set contains only Chat. Preparation rejects the
 // selection locally and captures no upstream request.
 func TestProviderTestService_SelectedProtocolMustBeEnabled(t *testing.T) {
-	provider := adaptiveCNProviderTestProvider(311, capability.PlatformZhipu)
+	provider := adaptiveNativeProtocolTestProvider(311, capability.PlatformZhipu)
 	provider.Credentials[providercore.UpstreamProtocolsKey] = []any{string(protocol.ProtocolOpenAIChatCompletions)}
-	svc, upstream := adaptiveCNProviderTestService(provider)
+	svc, upstream := adaptiveNativeProtocolTestService(provider)
 	c, recorder := newTestContext()
 
 	err := executeOpenAIProbeRequestType(t, svc, c, provider.ID, "glm-4.7", "", providercore.ProviderTestTypeText, providercore.ProviderTestModeDefault, providercore.APIProtocolAnthropic)
@@ -593,11 +594,11 @@ func TestProviderTestService_SelectedProtocolMustBeEnabled(t *testing.T) {
 	require.Contains(t, recorder.Body.String(), "Test protocol anthropic is not supported for this provider")
 }
 
-// TestProviderTestServiceCNProviderUsesConfiguredProtocol varies Kimi Chat,
-// Zhipu Messages and DeepSeek Responses provider configuration. The injected
-// 400 response stops execution after capture, whose URL, auth header and model
-// match the selected protocol.
-func TestProviderTestServiceCNProviderUsesConfiguredProtocol(t *testing.T) {
+// TestProviderTestServiceKimiZhipuDeepSeekUsesConfiguredProtocol varies Kimi
+// Chat, Zhipu Messages and DeepSeek Responses provider configuration. The
+// injected 400 response stops execution after capture, whose URL, auth header
+// and model match the selected protocol.
+func TestProviderTestServiceKimiZhipuDeepSeekUsesConfiguredProtocol(t *testing.T) {
 	tests := []struct {
 		name       string               // scenario description text
 		provider   *providercore.Record // selected provider fixture record
@@ -640,9 +641,9 @@ func TestProviderTestServiceCNProviderUsesConfiguredProtocol(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			repo := &cnProviderTestRepo{provider: test.provider}
-			upstream := &cnProviderTestHTTP{}
-			service := newCNProtocolTestCore(repo.GetByID, upstream)
+			repo := &textAPIKeyTestRepo{provider: test.provider}
+			upstream := &textAPIKeyTestHTTP{}
+			service := newTextAPIKeyProtocolTestCore(repo.GetByID, upstream)
 			recorder := httptest.NewRecorder()
 			require.Error(t, service.Test(t.Context(), providercore.TestRequest{ProviderID: test.provider.ID, Model: test.wantModel, Prompt: "hi", Mode: providercore.ProviderTestModeDefault, Type: func() *string { kind := providercore.ProviderTestTypeText; return &kind }()}, NewTestEventSink(recorder)))
 
@@ -696,7 +697,7 @@ func TestProviderTestService_TestProviderConnection_GrokUsesXAIResponses(t *test
 
 	rec := httptest.NewRecorder()
 
-	err := executeGrokProviderTest(t, svc, provider, rec, "grok", "hi", providercore.ProviderTestModeDefault)
+	err := executeGrokProviderTest(t, svc, provider, rec, "grok", "hi", providercore.ProviderTestModeDefault, providercore.ProviderTestTypeText)
 	require.NoError(t, err)
 
 	require.Equal(t, "https://cli-chat-proxy.grok.com/v1/responses", upstream.lastReq.URL.String())
@@ -770,7 +771,15 @@ func TestProviderTestService_TestProviderConnection_GrokExplicitImageUsesMediaEn
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       io.NopCloser(strings.NewReader(`{"data":[{"b64_json":"aGVsbG8=","mime_type":"image/png"}]}`)),
 	}}
-	svc := &provideradapter.GrokProviderTest{Store: repo, Transport: upstream, OperatorValidator: (egress.OperatorURLPolicy{}).Validate}
+	svc := &provideradapter.GrokProviderTest{
+		Store: repo, Transport: upstream, OperatorValidator: (egress.OperatorURLPolicy{}).Validate,
+		Attributes: func(_ context.Context, value *providercore.Record, _ int64, model, protocol string) (modelcatalog.Resolution, error) {
+			require.Equal(t, "custom-image-alias", model)
+			require.Equal(t, "openai_images_generations", protocol)
+			image := []string{"image"}
+			return testkit.OfflineView().Resolve(value.ModelAttributeTarget(model, protocol), modelcatalog.Attributes{OutputModalities: &image}), nil
+		},
+	}
 	recorder := httptest.NewRecorder()
 
 	err := executeGrokProviderTest(t, svc, provider, recorder, "custom-image-alias", "draw a lighthouse", providercore.ProviderTestModeDefault, providercore.ProviderTestTypeImage)
@@ -858,7 +867,7 @@ func TestProviderTestService_Grok429PersistsRateLimitReset(t *testing.T) {
 	}
 	recorder := httptest.NewRecorder()
 
-	err := executeGrokProviderTest(t, svc, provider, recorder, "grok", "", providercore.ProviderTestModeDefault)
+	err := executeGrokProviderTest(t, svc, provider, recorder, "grok", "", providercore.ProviderTestModeDefault, providercore.ProviderTestTypeText)
 
 	require.Error(t, err)
 	require.Equal(t, 1, repo.rateLimitedCalls)
@@ -890,7 +899,7 @@ func TestProviderTestService_Grok429WithoutQuotaHeadersUsesFallback(t *testing.T
 	recorder := httptest.NewRecorder()
 	before := time.Now()
 
-	err := executeGrokProviderTest(t, svc, provider, recorder, "grok", "", providercore.ProviderTestModeDefault)
+	err := executeGrokProviderTest(t, svc, provider, recorder, "grok", "", providercore.ProviderTestModeDefault, providercore.ProviderTestTypeText)
 
 	require.Error(t, err)
 	require.Equal(t, 1, repo.rateLimitedCalls)
@@ -1406,6 +1415,7 @@ func TestProviderTestService_OpenAIImageOAuthHandlesOutputItemDoneFallback(t *te
 	provider := &providercore.Record{
 		ID:       53,
 		Name:     "openai-oauth",
+		Extra:    map[string]any{providercore.CodexImageResponsesModelKey: "gpt-6.1-sol"},
 		Platform: capability.PlatformOpenAI,
 		Type:     capability.ProviderTypeOAuth,
 		Credentials: map[string]any{
@@ -1416,6 +1426,8 @@ func TestProviderTestService_OpenAIImageOAuthHandlesOutputItemDoneFallback(t *te
 	err := executeOpenAIImageOAuthProbe(t, svc, c, context.Background(), provider, "gpt-image-2", "draw a cat")
 	require.NoError(t, err)
 	require.NotNil(t, upstream.lastReq)
+	require.Equal(t, "gpt-6.1-sol", gjson.GetBytes(upstream.lastBody, "model").String())
+	require.Equal(t, "gpt-image-2", gjson.GetBytes(upstream.lastBody, "tools.0.model").String())
 	require.Equal(t, upstreamcore.HTTPUpstreamProfileOpenAI, upstreamcore.HTTPUpstreamProfileFromContext(upstream.lastReq.Context()))
 	require.Contains(t, rec.Body.String(), "Calling Codex /responses image tool")
 	require.Contains(t, rec.Body.String(), "data:image/png;base64,aGVsbG8=")
@@ -1528,9 +1540,9 @@ func TestProviderTestService_OpenAIExplicitImageTypeDoesNotInspectModelName(t *t
 		},
 	}
 	svc := &provideradapter.OpenAIProviderTest{
-		Attributes: func(context.Context, *providercore.Record, string, string) (modelcatalog.Attributes, error) {
+		Attributes: func(context.Context, *providercore.Record, int64, string, string) (modelcatalog.Resolution, error) {
 			image := []string{"image"}
-			return modelcatalog.Attributes{OutputModalities: &image}, nil
+			return modelcatalog.Resolution{Attributes: modelcatalog.Attributes{OutputModalities: &image}}, nil
 		},
 		Transport:   upstream,
 		ValidateURL: (egress.OperatorURLPolicy{}).Validate,
@@ -1596,9 +1608,9 @@ func TestProviderTestService_OpenAIExplicitTextTypeDoesNotInspectModelName(t *te
 }
 
 // TestProviderTestService_OpenAIImageAPIKeyHandlesURLAndEmptyImages returns a
-// valid HTTPS image URL, missing image data or an invalid URL. Valid output
-// emits image and success, while unusable results report the expected
-// empty-image failure.
+// valid HTTPS image URL, malformed native JSON, or an invalid URL. Valid output
+// emits image and success. Shared validation rejects malformed image arrays and
+// error envelopes before preview output, while URL presentation rejects unsupported schemes.
 func TestProviderTestService_OpenAIImageAPIKeyHandlesURLAndEmptyImages(t *testing.T) {
 	cases := []struct {
 		name    string // scenario description text
@@ -1607,7 +1619,10 @@ func TestProviderTestService_OpenAIImageAPIKeyHandlesURLAndEmptyImages(t *testin
 		want    string // expected event body text
 	}{
 		{"url 返回", `{"data":[{"url":"https://cdn.example/cat.png"}]}`, false, `"image_url":"https://cdn.example/cat.png"`},
-		{"没有图片数据", `{"data":[{"revised_prompt":"draw a cat"}]}`, true, "Upstream returned no image data"},
+		{"没有图片数据", `{"data":[{"revised_prompt":"draw a cat"}]}`, true, "invalid_upstream_response"},
+		{"空图片数组", `{"data":[]}`, true, "invalid_upstream_response"},
+		{"后续图片损坏", `{"data":[{"b64_json":"image"},{"url":7}]}`, true, "invalid_upstream_response"},
+		{"HTTP 200 错误体", `{"error":{"type":"server_error","code":"server_error","message":"failed"}}`, true, "server_error"},
 		{"拒绝非 https 链接", `{"data":[{"url":"javascript:alert(1)"}]}`, true, "Upstream returned no image data"},
 	}
 	for _, tc := range cases {
@@ -1635,6 +1650,10 @@ func TestProviderTestService_OpenAIImageAPIKeyHandlesURLAndEmptyImages(t *testin
 			require.Equal(t, tc.wantErr, err != nil)
 			require.Contains(t, rec.Body.String(), tc.want)
 			require.Equal(t, !tc.wantErr, strings.Contains(rec.Body.String(), `"success":true`))
+			if tc.wantErr {
+				require.Contains(t, rec.Body.String(), `"type":"error"`)
+				require.NotContains(t, rec.Body.String(), `"type":"image"`)
+			}
 		})
 	}
 }
@@ -1852,11 +1871,11 @@ func TestProviderTestService_OpenAIStreamEOFBeforeCompletedFails(t *testing.T) {
 	require.NotContains(t, recorder.Body.String(), `"success":true`)
 }
 
-// TestProviderTestService_RunTestBackgroundWithPromptAndUserAgentOverridesHeader
+// TestProviderTestService_RunTestBackgroundRequestOverridesHeader
 // runs the background test use case with an explicit prompt and agent string.
 // The result reports success and transport headers retain the supplied agent
 // and recognized originator.
-func TestProviderTestService_RunTestBackgroundWithPromptAndUserAgentOverridesHeader(t *testing.T) {
+func TestProviderTestService_RunTestBackgroundRequestOverridesHeader(t *testing.T) {
 	resp := newJSONResponse(http.StatusOK, "")
 	resp.Body = io.NopCloser(strings.NewReader(`data: {"type":"response.completed"}
 
@@ -1878,7 +1897,7 @@ func TestProviderTestService_RunTestBackgroundWithPromptAndUserAgentOverridesHea
 		Transport:  upstream,
 	}
 
-	result, err := openAIProbeCore(svc).RunTestBackgroundWithPromptAndUserAgent(context.Background(), provider.ID, "gpt-5.4", "hi", "codex-tui/9.9.1 test-terminal")
+	result, err := openAIProbeCore(svc).RunTestBackgroundRequest(context.Background(), providercore.TestRequest{ProviderID: provider.ID, Model: "gpt-5.4", Prompt: "hi", UserAgent: "codex-tui/9.9.1 test-terminal"})
 
 	require.NoError(t, err)
 	require.Equal(t, "success", result.Status)
@@ -2171,7 +2190,7 @@ func TestProviderTestService_OpenAIAPIKeySelectedChatUsesChatCompletionsPath(t *
 	require.False(t, gjson.GetBytes(upstream.lastBody, "input").Exists())
 	body := recorder.Body.String()
 	require.Contains(t, body, "pong")
-	require.Contains(t, body, "已通过 /v1/chat/completions 验证")
+	require.Contains(t, body, "Verified through /v1/chat/completions")
 	require.Contains(t, body, `"success":true`)
 	require.NotContains(t, body, "当前测试接口仅支持 Responses API 路径")
 }
@@ -2349,7 +2368,7 @@ func TestProviderTestService_AutomaticOpenAIProbeUsesMatchedRoute(t *testing.T) 
 		nil,
 	)
 
-	result, err := svc.RunTestBackgroundWithPromptAndUserAgent(context.Background(), provider.ID, "gpt-5.4", "hi", "probe-client/1.0")
+	result, err := svc.RunTestBackgroundRequest(context.Background(), providercore.TestRequest{ProviderID: provider.ID, Model: "gpt-5.4", Prompt: "hi", UserAgent: "probe-client/1.0"})
 
 	require.NoError(t, err)
 	require.Equal(t, "success", result.Status)
@@ -2433,7 +2452,7 @@ func TestProviderTestService_AutomaticOpenAIProbeRejectsClientPolicyLocally(t *t
 			if test.runDefault {
 				result, err = svc.RunTestBackground(context.Background(), provider.ID, "gpt-5.4")
 			} else {
-				result, err = svc.RunTestBackgroundWithPromptAndUserAgent(context.Background(), provider.ID, "gpt-5.4", "hi", test.userAgent)
+				result, err = svc.RunTestBackgroundRequest(context.Background(), providercore.TestRequest{ProviderID: provider.ID, Model: "gpt-5.4", Prompt: "hi", UserAgent: test.userAgent})
 			}
 
 			require.NoError(t, err)
@@ -2483,7 +2502,7 @@ func TestProviderTestService_AutomaticOpenAIProbeFallsBackToProviderTLSProfile(t
 		nil,
 	)
 
-	result, err := svc.RunTestBackgroundWithPromptAndUserAgent(context.Background(), provider.ID, "gpt-5.4", "hi", "unmatched-client/1.0")
+	result, err := svc.RunTestBackgroundRequest(context.Background(), providercore.TestRequest{ProviderID: provider.ID, Model: "gpt-5.4", Prompt: "hi", UserAgent: "unmatched-client/1.0"})
 
 	require.NoError(t, err)
 	require.Equal(t, "success", result.Status)
@@ -2633,7 +2652,7 @@ func TestProviderTestService_AutomaticOpenAIProbeMissingRouteProfileFallsBack(t 
 		nil,
 	)
 
-	result, err := svc.RunTestBackgroundWithPromptAndUserAgent(context.Background(), provider.ID, "gpt-5.4", "hi", "route-client/1.0")
+	result, err := svc.RunTestBackgroundRequest(context.Background(), providercore.TestRequest{ProviderID: provider.ID, Model: "gpt-5.4", Prompt: "hi", UserAgent: "route-client/1.0"})
 
 	require.NoError(t, err)
 	require.Equal(t, "success", result.Status)
@@ -2679,7 +2698,7 @@ func TestProviderTestService_AutomaticOpenAIProbeRoutesChatCompletionsAndImages(
 		cfg := &egress.OperatorURLPolicy{}
 		svc := newOpenAIAutomaticProbeTestService(t, []providercore.Record{provider}, upstream, router, nil, cfg)
 
-		result, err := svc.RunTestBackgroundWithPromptAndUserAgent(context.Background(), provider.ID, "gpt-5.4", "hi", "chat-client/1.0")
+		result, err := svc.RunTestBackgroundRequest(context.Background(), providercore.TestRequest{ProviderID: provider.ID, Model: "gpt-5.4", Prompt: "hi", UserAgent: "chat-client/1.0"})
 
 		require.NoError(t, err)
 		require.Equal(t, "success", result.Status)
@@ -2729,7 +2748,7 @@ func TestProviderTestService_AutomaticOpenAIProbeRoutesChatCompletionsAndImages(
 			nil,
 		)
 
-		result, err := svc.RunTestBackgroundWithPromptAndUserAgent(context.Background(), provider.ID, "gpt-image-2", "draw", "image-client/1.0")
+		result, err := svc.RunTestBackgroundRequest(context.Background(), providercore.TestRequest{ProviderID: provider.ID, Model: "gpt-image-2", Prompt: "draw", UserAgent: "image-client/1.0"})
 
 		require.NoError(t, err)
 		require.Equal(t, "success", result.Status)
@@ -3090,11 +3109,11 @@ func TestProviderTestService_QoderUserInfoProbeRedactsSensitiveErrorBody(t *test
 	require.Contains(t, body, "***")
 }
 
-// adaptiveCNProviderTestProvider constructs an active API-key fixture with
+// adaptiveNativeProtocolTestProvider constructs an active API-key fixture with
 // independent protocol root selections. Its returned credential maps remain
 // mutable for each scenario to choose fixed or adaptive endpoint behavior
 // before execution.
-func adaptiveCNProviderTestProvider(id int64, platform string) *providercore.Record {
+func adaptiveNativeProtocolTestProvider(id int64, platform string) *providercore.Record {
 	return &providercore.Record{
 		ID:          id,
 		Name:        "adaptive-cn-test",
@@ -3114,11 +3133,11 @@ func adaptiveCNProviderTestProvider(id int64, platform string) *providercore.Rec
 	}
 }
 
-// adaptiveCNProviderTestService binds one provider to the controlled queued
+// adaptiveNativeProtocolTestService binds one provider to the controlled queued
 // transport and permits its HTTP fixture roots. Supplied response pointers are
 // consumed in order, and the returned executor delegates preparation through
 // the shared probe helpers.
-func adaptiveCNProviderTestService(provider *providercore.Record, responses ...*http.Response) (*provideradapter.OpenAIProviderTest, *openAIProbeTransport) {
+func adaptiveNativeProtocolTestService(provider *providercore.Record, responses ...*http.Response) (*provideradapter.OpenAIProviderTest, *openAIProbeTransport) {
 	repo := &openAIProbeStore{
 		openAIProbeRecords: openAIProbeRecords{
 			providersByID: map[int64]*providercore.Record{provider.ID: provider},
@@ -3133,10 +3152,10 @@ func adaptiveCNProviderTestService(provider *providercore.Record, responses ...*
 	}, upstream
 }
 
-// adaptiveCNChatTestResponse constructs a fresh successful Chat stream with
-// visible text and termination. The executor consumes and closes this body, so
-// each expected request needs its own response instance.
-func adaptiveCNChatTestResponse() *http.Response {
+// adaptiveTextAPIKeyChatTestResponse constructs a fresh successful Chat stream
+// with visible text and termination. The executor consumes and closes this
+// body, so each expected request needs its own response instance.
+func adaptiveTextAPIKeyChatTestResponse() *http.Response {
 	return &http.Response{
 		StatusCode: http.StatusOK,
 		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
@@ -3148,10 +3167,11 @@ data: [DONE]
 	}
 }
 
-// adaptiveCNAnthropicTestResponse constructs a fresh successful Messages stream
-// ending with message_stop. Its executor consumes and closes the body, so
-// queued scenarios supply one response instance per expected request.
-func adaptiveCNAnthropicTestResponse() *http.Response {
+// adaptiveTextAPIKeyAnthropicTestResponse constructs a fresh successful
+// Messages stream ending with message_stop. Its executor consumes and closes
+// the body, so queued scenarios supply one response instance per expected
+// request.
+func adaptiveTextAPIKeyAnthropicTestResponse() *http.Response {
 	return &http.Response{
 		StatusCode: http.StatusOK,
 		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
@@ -3163,10 +3183,11 @@ data: {"type":"message_stop"}
 	}
 }
 
-// adaptiveCNResponsesTestResponse constructs a fresh successful Responses
-// stream ending with response.completed. The executor consumes and closes its
-// body, so callers allocate another response for any later probe request.
-func adaptiveCNResponsesTestResponse() *http.Response {
+// adaptiveTextAPIKeyResponsesTestResponse constructs a fresh successful
+// Responses stream ending with response.completed. The executor consumes and
+// closes its body, so callers allocate another response for any later probe
+// request.
+func adaptiveTextAPIKeyResponsesTestResponse() *http.Response {
 	return &http.Response{
 		StatusCode: http.StatusOK,
 		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
@@ -3181,7 +3202,7 @@ data: {"type":"response.completed"}
 // GetByID returns a shallow copy of the configured nonnil provider regardless
 // of requested ID. Credential and Extra maps remain borrowed, and this serial
 // fixture captures protocol dispatch rather than storage lookup semantics.
-func (r *cnProviderTestRepo) GetByID(context.Context, int64) (*providercore.Record, error) {
+func (r *textAPIKeyTestRepo) GetByID(context.Context, int64) (*providercore.Record, error) {
 	copy := *r.provider
 	return &copy, nil
 }
@@ -3189,14 +3210,14 @@ func (r *cnProviderTestRepo) GetByID(context.Context, int64) (*providercore.Reco
 // Do delegates protocol-request capture to the TLS-capable fixture path with no
 // profile. The request needs a readable body, and returned response body
 // ownership follows that controlled capture operation.
-func (h *cnProviderTestHTTP) Do(req *http.Request, proxyURL string, providerID int64, concurrency int) (*http.Response, error) {
+func (h *textAPIKeyTestHTTP) Do(req *http.Request, proxyURL string, providerID int64, concurrency int) (*http.Response, error) {
 	return h.DoWithTLS(req, proxyURL, providerID, concurrency, nil)
 }
 
 // DoWithTLS consumes and captures the request body and a cloned request before
 // returning a fixed 400. Body-read failure is ignored, and the nonnil request
 // body is required by this serial capture fixture.
-func (h *cnProviderTestHTTP) DoWithTLS(
+func (h *textAPIKeyTestHTTP) DoWithTLS(
 	req *http.Request,
 	_ string,
 	_ int64,
@@ -3269,10 +3290,13 @@ func (l grokTestTargetLoader) LoadTestTarget(context.Context, providercore.TestR
 }
 
 // executeGrokProviderTest runs a fixed Grok target through the shared test
-// service and HTTP sink. Only the first optional test kind is supplied, while
-// the test context controls execution and result events.
+// service and HTTP sink. Missing lookup dependencies use the offline catalogue,
+// and the first optional kind selects explicit execution when the scenario needs it.
 func executeGrokProviderTest(t *testing.T, executor *provideradapter.GrokProviderTest, value *providercore.Record, recorder *httptest.ResponseRecorder, model, prompt, mode string, types ...string) error {
 	t.Helper()
+	if executor.Attributes == nil {
+		executor.Attributes = probeModelAttributes
+	}
 	core := providercore.NewTestService(grokTestTargetLoader{target: executor.Target(value)}, providercore.TestOptions{Now: time.Now, Error: func(string) {}, WriteError: func(error) {}})
 	request := providercore.TestRequest{ProviderID: value.ID, Model: model, Prompt: prompt, Mode: mode}
 	if len(types) > 0 {
@@ -3327,7 +3351,7 @@ func (f *grokTestFailureStoreFixture) SetTempUnschedulable(context.Context, int6
 }
 
 // executeGrokProbe creates a derived TestRun using the fixture request context
-// and headers. It executes Grok directly, reports the run's output-aware result
+// and headers. It executes an explicit text test, reports the output-aware result
 // and cancels its derived context before returning.
 func executeGrokProbe(t *testing.T, executor *provideradapter.GrokProviderTest, output *openAIProbeOutput, value *providercore.Record, model string) error {
 	t.Helper()
@@ -3335,7 +3359,7 @@ func executeGrokProbe(t *testing.T, executor *provideradapter.GrokProviderTest, 
 	// Each helper owns the derived TestRun context. Release that cancellation
 	// ownership after execution so the fixture request and output writer stay bounded to the call.
 	defer run.Cancel()
-	return run.Result(executor.Execute(run, value, model))
+	return run.Result(executor.Execute(run, value, model, "", providercore.ProviderTestTypeText))
 }
 
 // newProbeAgentKey generates local Ed25519 signing material with fixed runtime
@@ -3577,12 +3601,13 @@ func executeOpenAIImageOAuthProbe(t *testing.T, executor *provideradapter.OpenAI
 	return run.Result(executor.ExecuteImageOAuth(run, ctx, value, model, prompt))
 }
 
-// openAIProbeCore connects provider reads and OpenAI/CN execution to one shared
-// test service. A usable Store is required for request dispatch, and supplied
-// policy callbacks are retained through configureOpenAIProbe.
+// openAIProbeCore connects provider reads and OpenAI/Kimi, Zhipu, and DeepSeek
+// execution to one shared test service. A usable Store is required for request
+// dispatch, and supplied policy callbacks are retained through
+// configureOpenAIProbe.
 func openAIProbeCore(executor *provideradapter.OpenAIProviderTest) *providercore.TestService {
 	configureOpenAIProbe(executor)
-	targets := &provideradapter.TestTargets{Read: executor.Store.GetByID, OpenAI: executor, CN: &provideradapter.CNProviderTest{Transport: executor.Transport, Store: executor.Store, ValidateURL: executor.ValidateURL, Responses: executor}}
+	targets := &provideradapter.TestTargets{Read: executor.Store.GetByID, OpenAI: executor, Native: &provideradapter.NativeProtocolTest{Transport: executor.Transport, Store: executor.Store, ValidateURL: executor.ValidateURL, Responses: executor}}
 	return providercore.NewTestService(targets, providercore.TestOptions{Now: time.Now, Error: func(string) {}, WriteError: func(error) {}})
 }
 
@@ -3637,15 +3662,15 @@ func (f *openAIProbeTransport) DoWithTLS(req *http.Request, _ string, _ int64, _
 	return f.resp, nil
 }
 
-// newCNProtocolTestCore binds supplied record lookup to CN dispatch with the
-// production URL policy and OpenAI Responses executor. Empty observation
-// callbacks keep tests focused on protocol requests and event results from the
-// controlled transport.
-func newCNProtocolTestCore(read func(context.Context, int64) (*providercore.Record, error), transport provideradapter.QoderTransport) *providercore.TestService {
+// newTextAPIKeyProtocolTestCore binds supplied record lookup to Kimi, Zhipu,
+// and DeepSeek dispatch with the production URL policy and OpenAI Responses
+// executor. Empty observation callbacks keep tests focused on protocol requests
+// and event results from the controlled transport.
+func newTextAPIKeyProtocolTestCore(read func(context.Context, int64) (*providercore.Record, error), transport provideradapter.QoderTransport) *providercore.TestService {
 	policy := egress.OperatorURLPolicy{}
 	openaiExecutor := &provideradapter.OpenAIProviderTest{Attributes: probeModelAttributes, Transport: transport, ValidateURL: policy.Validate}
 	configureOpenAIProbe(openaiExecutor)
-	targets := &provideradapter.TestTargets{Read: read, CN: &provideradapter.CNProviderTest{Transport: transport, ValidateURL: policy.Validate, Responses: openaiExecutor}}
+	targets := &provideradapter.TestTargets{Read: read, Native: &provideradapter.NativeProtocolTest{Transport: transport, ValidateURL: policy.Validate, Responses: openaiExecutor}}
 	return providercore.NewTestService(targets, providercore.TestOptions{Now: time.Now, Error: func(string) {}, WriteError: func(error) {}})
 }
 
@@ -3857,6 +3882,6 @@ func executeQoderTest(t *testing.T, output *qoderTestOutputFixture, executor *pr
 // probeModelAttributes resolves fixture provider models against the embedded
 // catalog. Probe tests keep authentication and transport stubs independent of
 // capability data while unknown identities retain an absent output declaration.
-func probeModelAttributes(_ context.Context, value *providercore.Record, model, protocol string) (modelcatalog.Attributes, error) {
-	return testkit.OfflineView().Resolve(value.ModelAttributeTarget(model, protocol), modelcatalog.Attributes{}).Attributes, nil
+func probeModelAttributes(_ context.Context, value *providercore.Record, _ int64, model, protocol string) (modelcatalog.Resolution, error) {
+	return testkit.OfflineView().Resolve(value.ModelAttributeTarget(model, protocol), modelcatalog.Attributes{}), nil
 }

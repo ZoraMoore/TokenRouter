@@ -328,7 +328,7 @@ export default {
     customCodeTooLong: 'Redeem codes must be 32 characters or fewer',
     customCodeCountHint: 'When a custom code is set, the count is fixed at 1.',
     codeType: 'Code Type',
-    amount: 'Amount',
+    amount: 'Amount ({unitName})',
     coupon: {
       currency: 'Currency',
       minimum: 'Minimum recharge',

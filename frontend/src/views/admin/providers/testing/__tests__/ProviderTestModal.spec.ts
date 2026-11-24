@@ -159,6 +159,38 @@ describe('ProviderTestModal', () => {
     vi.restoreAllMocks()
   })
 
+  // A provider belongs to two groups with different model profiles. The list filter
+  // selects the initial group, and switching the selector changes single and batch requests.
+  it('carries the selected group into single and batch tests', async () => {
+    const wrapper = mountModal({
+      id: 42,
+      name: 'Grouped provider',
+      platform: 'gemini',
+      type: 'apikey',
+      group_ids: [59, 60],
+      groups: [
+        { id: 59, name: 'Images' },
+        { id: 60, name: 'Text' },
+      ],
+    })
+    await wrapper.setProps({ show: true, initialGroupId: 60 } as any)
+    await flushPromises()
+    expect(wrapper.getComponent('[data-testid="provider-test-group"]').props('modelValue')).toBe(60)
+    await chooseModel(wrapper, 'gemini-2.5-flash-image')
+    await (wrapper.vm as any).startTest()
+    expect(JSON.parse((global.fetch as any).mock.calls[0][1].body).group_id).toBe(60)
+    wrapper.getComponent('[data-testid="provider-test-group"]').vm.$emit('update:modelValue', 59)
+    await wrapper.vm.$nextTick()
+    ;(wrapper.vm as any).startBatch(['gemini-2.5-flash-image'], false)
+    await flushPromises()
+    expect(JSON.parse((global.fetch as any).mock.calls[1][1].body).group_id).toBe(59)
+    await wrapper.setProps({ show: false })
+    await wrapper.setProps({ show: true, initialGroupId: 99 } as any)
+    await flushPromises()
+    expect(wrapper.getComponent('[data-testid="provider-test-group"]').props('modelValue')).toBe(59)
+    wrapper.unmount()
+  })
+
   // A Jev run submits mixed decision questions and returns valid usage with
   // zero output tokens. Answers retain submitted questions, and structured,
   // JSON, log, and copy views expose the response.
@@ -655,6 +687,36 @@ describe('ProviderTestModal', () => {
     expect(JSON.parse((global.fetch as any).mock.calls[0][1].body)).not.toHaveProperty('protocol')
   })
 
+  // An OpenCode provider has disabled Responses, Chat, and Gemini. The choices must list
+  // Auto followed only by the enabled protocols, because the server rejects tests for
+  // disabled ones; choosing SystemOne switches to the decision form by protocol.
+  it('offers OpenCode Auto plus enabled protocols and opens SystemOne by protocol', async () => {
+    getAvailableModels.mockResolvedValue([{ id: 'minimax-m3' }])
+    const wrapper = mountModal({
+      id: 9,
+      name: 'OpenCode',
+      platform: 'opencode',
+      type: 'apikey',
+      status: 'active',
+      credentials: { upstream_protocols: ['anthropic_messages', 'systemone'] },
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+
+    expect(
+      (wrapper.vm as any).protocolOptions.map(
+        (item: { value: string /* selected option identifier */ }) => item.value,
+      ),
+    ).toEqual(['native', 'anthropic', 'systemone'])
+    expect((wrapper.vm as any).testProtocol).toBe('native')
+    expect(wrapper.find('[data-testid="systemone-test-form"]').exists()).toBe(false)
+
+    ;(wrapper.vm as any).testProtocol = 'systemone'
+    await flushPromises()
+    expect(wrapper.find('[data-testid="systemone-test-form"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   // Stream events report the actual model, status log, content, and
   // completion. The dialog records timings, displays the answer and mapped
   // model, and exposes the status in log view.
@@ -665,7 +727,7 @@ describe('ProviderTestModal', () => {
       .mockResolvedValue(
         createStreamResponse([
           'data: {"type":"test_start","model":"gpt-5.4-mapped"}\n',
-          'data: {"type":"status","text":"正在通过 /v1/chat/completions 测试连接"}\n',
+          'data: {"type":"status","text":"Testing connection through /v1/chat/completions"}\n',
           'data: {"type":"content","text":"hello"}\n',
           'data: {"type":"test_complete","success":true}\n',
         ]),

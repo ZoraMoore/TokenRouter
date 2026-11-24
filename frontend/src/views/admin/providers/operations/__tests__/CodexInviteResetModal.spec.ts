@@ -211,7 +211,7 @@ describe('CodexInviteResetModal', () => {
     await wrapper.setProps({ show: true })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('当前 Codex 推荐邀请入口暂不可用，但已有重置次数仍可使用')
+    expect(wrapper.text()).toContain('admin.providers.inviteResetInviteUnavailable')
 
     const buttons = wrapper.findAll('button')
     const consumeButton = buttons.find((button) =>

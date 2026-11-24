@@ -20,7 +20,8 @@ import (
 // while explicit image selection resets compact mode and checks platform support
 // before execution. Legacy argument spellings retain their selected kind and
 // mode during normalization, and protocol selection is checked against provider
-// metadata.
+// metadata. Group probes retain their resolved entry and upstream protocols,
+// revalidate provider enablement, and choose their operation from the entry.
 //
 // Execution writes through one guarded sink. Its first output failure cancels
 // the test context and is exposed even when a target ignores the write error.
@@ -32,17 +33,18 @@ import (
 // TestRoute values identify execution families selected from provider metadata
 // before a prepared test request reaches its platform target.
 const (
-	TestRouteClaude TestRoute = iota
-	TestRouteCNAdaptive
-	TestRouteCNResponses
-	TestRouteCNChat
-	TestRouteCNAnthropic
-	TestRouteOpenAI
-	TestRouteGemini
-	TestRouteGrok
-	TestRouteAntigravity
-	TestRouteQoder
-	TestRouteJev
+	TestRouteClaude              TestRoute = iota // default Anthropic execution family
+	TestRouteTextAPIKeyAdaptive                   // Kimi/Zhipu/DeepSeek configured-protocol adaptive test
+	TestRouteTextAPIKeyResponses                  // Kimi/Zhipu/DeepSeek shared Responses execution
+	TestRouteTextAPIKeyChat                       // Kimi/Zhipu/DeepSeek fixed Chat execution
+	TestRouteTextAPIKeyMessages                   // Kimi/Zhipu/DeepSeek fixed Messages execution
+	TestRouteOpenAI                               // OpenAI platform execution family
+	TestRouteGemini                               // Gemini platform execution family
+	TestRouteGrok                                 // Grok platform execution family
+	TestRouteAntigravity                          // Antigravity platform execution family
+	TestRouteQoder                                // Qoder platform execution family
+	TestRouteJev                                  // Jev SystemOne execution family
+	TestRouteOpenCode                             // OpenCode per-model protocol family
 
 	ProviderTestTypeDecision      = "decision"
 	ProviderTestTypeText          = "text"
@@ -79,12 +81,18 @@ type TestEvent struct {
 // test. Its pointed kind and SystemOne bytes remain caller-owned and stable
 // until Test returns.
 type TestRequest struct {
+	// ProtocolRoute fixes a group probe's entry and upstream endpoint together.
+	// Its zero value retains the standalone Protocol selector and type inference.
+	ProtocolRoute TestProtocolRoute
 	// SystemOne carries structured decision input by shared byte storage. Nonempty
-	// input requires a Jev provider, and the caller keeps its bytes stable through
-	// execution.
+	// input requires a provider whose native protocols include SystemOne, and the
+	// caller keeps its bytes stable through execution.
 	SystemOne json.RawMessage
 
 	ProviderID int64 // selected provider record identifier
+	// GroupID selects the model attribute profile for this test. Zero uses
+	// catalogue defaults; the supplied model still follows provider mapping.
+	GroupID int64
 	// Model, Prompt, and Mode carry raw caller text into loading. Preparation
 	// writes normalized Mode into the copied request, with Model and Prompt passed
 	// to the target for its platform-specific handling.
@@ -181,6 +189,9 @@ type TestEventSink interface {
 // TestOptions supplies background timing and optional service failure diagnostic
 // callbacks.
 type TestOptions struct {
+	// PrepareContext creates per-test attribute state before loading the target.
+	// Nil retains the supplied context; the callback must preserve cancellation.
+	PrepareContext func(context.Context) context.Context
 	// Now is required by background test methods and sampled around the whole Test
 	// call. Its owner supports concurrent calls when tests share this service.
 	Now func() time.Time
@@ -287,7 +298,7 @@ func ResolveProviderTestModeAndType(mode string, testTypes ...string) (string, s
 		}
 	}
 	// Keep an empty kind for omitted input so platform targets can apply
-	// model-based legacy inference; the normalized text default alone would hide
+	// attribute-based automatic selection; the normalized text default alone would hide
 	// that missing selection.
 	if !explicit {
 		testType = ""
@@ -382,6 +393,9 @@ func (s *TestService) ObserveScheduledAuth(ctx context.Context, id int64, model 
 
 // testTarget 让手动检测在刚校验过的账号快照上执行一次。
 func (s *TestService) testTarget(ctx context.Context, target TestTarget, request TestRequest, sink TestEventSink) error {
+	if s.options.PrepareContext != nil {
+		ctx = s.options.PrepareContext(ctx)
+	}
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	guarded := &testGuardedSink{next: sink, cancel: cancel}
@@ -419,53 +433,78 @@ func (s *TestService) execute(ctx context.Context, target TestTarget, request Te
 	if request.FullAnswer && request.ReasoningEffort != "" && info.Platform != PlatformOpenAI && !claudeIQ {
 		return ErrTestAnswerEffort
 	}
-	if (kind == ProviderTestTypeDecision || len(request.SystemOne) > 0) && info.Platform != PlatformJev {
-		return s.fail(ctx, sink, "Decision tests require a Jev provider")
+	if request.ProtocolRoute != (TestProtocolRoute{}) {
+		if request.Protocol != "" || mode != ProviderTestModeDefault || !request.ProtocolRoute.SupportsProvider(info.ProviderSnapshot, request.Model) {
+			return s.fail(ctx, sink, fmt.Sprintf("Provider test cannot execute route %s -> %s", request.ProtocolRoute.ClientProtocol, request.ProtocolRoute.UpstreamProtocol))
+		}
+		ctx = WithTestProtocolRoute(ctx, request.ProtocolRoute)
+		// Routed probes select their operation from the client entry. Text entries
+		// cannot switch to an Images endpoint because a model also declares images.
+		kind, explicit = ProviderTestTypeText, true
+		switch request.ProtocolRoute.ClientProtocol {
+		case capability.ProtocolImagesGenerations:
+			kind = ProviderTestTypeImage
+		case capability.ProtocolSystemOne:
+			kind = ProviderTestTypeDecision
+		case capability.ProtocolGeminiGenerateContent:
+			if info.Platform == PlatformGemini {
+				kind, explicit = "", false
+			}
+		}
+	}
+	native := capability.NativeProtocolOptions(info.Platform, info.Type, info.AuthMode)
+	if (kind == ProviderTestTypeDecision || len(request.SystemOne) > 0) && !slices.Contains(native, capability.ProtocolSystemOne) {
+		return s.fail(ctx, sink, "Decision tests require a provider with SystemOne support")
 	}
 	if explicit && kind == ProviderTestTypeImage && info.Platform != PlatformOpenAI && info.Platform != PlatformGemini && info.Platform != PlatformGrok {
 		return s.fail(ctx, sink, fmt.Sprintf("Image tests are not supported for platform %s", info.Platform))
 	}
 	if request.Protocol != "" && kind != ProviderTestTypeImage {
 		disabled := request.FullAnswer && !slices.Contains(info.EnabledProtocols, TestProtocolID(request.Protocol))
-		if disabled || !testProtocolAllowed(info, request.Protocol) {
+		if disabled || !testProtocolAllowed(info, native, request.Protocol) {
 			return s.fail(ctx, sink, fmt.Sprintf("Test protocol %s is not supported for this provider", request.Protocol))
 		}
 	}
 	prepared := PreparedTestRequest{TestRequest: request, TestType: kind, ExplicitType: explicit}
-	// CN target execution consumes Route together with its configured protocol.
-	// Choose that combination after eligibility validation; other platform targets
-	// receive their corresponding prepared family.
+	// Kimi, Zhipu, and DeepSeek target execution consumes Route together with
+	// its configured protocol. Choose that combination after eligibility
+	// validation; other platform targets receive their corresponding prepared
+	// family.
 	prepared.Mode = mode
 	imageRequest := kind == ProviderTestTypeImage || (!explicit && (strings.Contains(strings.ToLower(request.Model), "image") || strings.Contains(strings.ToLower(request.Model), "imagen")))
 	if mode == ProviderTestModeDefault && !imageRequest && strings.TrimSpace(prepared.Prompt) == "" {
 		prepared.Prompt = DefaultProviderTestPrompt()
 	}
-	switch info.Platform {
-	case PlatformKimi, PlatformZhipu, PlatformDeepseek:
+	if platformRuleRegistry[info.Platform].text != nil {
 		switch info.APIProtocol {
 		case APIProtocolAdaptive:
-			prepared.Route = TestRouteCNAdaptive
+			prepared.Route = TestRouteTextAPIKeyAdaptive
 		case APIProtocolResponses:
-			prepared.Route = TestRouteCNResponses
+			prepared.Route = TestRouteTextAPIKeyResponses
 		case APIProtocolChatCompletions:
-			prepared.Route = TestRouteCNChat
+			prepared.Route = TestRouteTextAPIKeyChat
 		default:
-			prepared.Route = TestRouteCNAnthropic
+			prepared.Route = TestRouteTextAPIKeyMessages
 		}
-	case PlatformOpenAI:
-		prepared.Route = TestRouteOpenAI
-	case PlatformGemini:
-		prepared.Route = TestRouteGemini
-	case PlatformGrok:
-		prepared.Route = TestRouteGrok
-	case PlatformAntigravity:
-		prepared.Route = TestRouteAntigravity
-	case PlatformJev:
-		prepared.Route = TestRouteJev
-	case PlatformQoder:
-		prepared.Route = TestRouteQoder
-	default:
-		prepared.Route = TestRouteClaude
+	} else {
+		switch info.Platform {
+		case PlatformOpenAI:
+			prepared.Route = TestRouteOpenAI
+		case PlatformGemini:
+			prepared.Route = TestRouteGemini
+		case PlatformGrok:
+			prepared.Route = TestRouteGrok
+		case PlatformAntigravity:
+			prepared.Route = TestRouteAntigravity
+		case PlatformJev:
+			prepared.Route = TestRouteJev
+		case PlatformQoder:
+			prepared.Route = TestRouteQoder
+		case PlatformOpenCode:
+			prepared.Route = TestRouteOpenCode
+		default:
+			prepared.Route = TestRouteClaude
+		}
 	}
 	return target.Execute(ctx, prepared, sink)
 }
@@ -476,6 +515,8 @@ func (s *TestService) execute(ctx context.Context, target TestTarget, request Te
 // provider loading.
 func TestProtocolID(protocol string) capability.ProtocolID {
 	switch protocol {
+	case "gemini":
+		return capability.ProtocolGeminiGenerateContent
 	case APIProtocolSystemOne:
 		return capability.ProtocolSystemOne
 	case APIProtocolAnthropic:
@@ -490,26 +531,30 @@ func TestProtocolID(protocol string) capability.ProtocolID {
 }
 
 // testProtocolAllowed reports whether provider metadata permits a selected test
-// protocol. Jev requires enabled SystemOne, while CN providers require the
-// corresponding ID in EnabledProtocols. OpenAI API keys allow Responses or Chat
-// regardless of that slice; other OpenAI types permit Responses.
+// protocol. OpenAI API keys allow Responses or Chat regardless of enabled
+// protocols, and other OpenAI types permit Responses. Jev, OpenCode, and Kimi,
+// Zhipu, and DeepSeek targets honor the selection, so they allow a protocol
+// that is both enabled and among the supplied native options for the provider's
+// type.
 //
-// Platform determines which metadata contributes to this decision, so one
-// enabled-protocol rule cannot replace these branches. Other platforms reject
-// explicit text protocol selection. execute calls this helper after spelling
-// validation and image eligibility; explicit images skip this check once their
-// protocol spelling is known.
-func testProtocolAllowed(info TestTargetInfo, protocol string) bool {
+// Remaining platforms run one fixed probe and reject explicit text protocol
+// selection. execute calls this helper after spelling validation and image
+// eligibility; explicit images skip this check once their protocol spelling is
+// known.
+func testProtocolAllowed(info TestTargetInfo, native []capability.ProtocolID, protocol string) bool {
+	if platformRuleRegistry[info.Platform].text != nil {
+		selected := TestProtocolID(protocol)
+		return slices.Contains(info.EnabledProtocols, selected) && slices.Contains(native, selected)
+	}
 	switch info.Platform {
-	case PlatformJev:
-		return protocol == APIProtocolSystemOne && slices.Contains(info.EnabledProtocols, capability.ProtocolSystemOne)
 	case PlatformOpenAI:
 		if info.Type == ProviderTypeAPIKey {
 			return protocol == APIProtocolResponses || protocol == APIProtocolChatCompletions
 		}
 		return protocol == APIProtocolResponses
-	case PlatformKimi, PlatformZhipu, PlatformDeepseek:
-		return slices.Contains(info.EnabledProtocols, TestProtocolID(protocol))
+	case PlatformJev, PlatformOpenCode:
+		selected := TestProtocolID(protocol)
+		return slices.Contains(info.EnabledProtocols, selected) && slices.Contains(native, selected)
 	default:
 		return false
 	}
@@ -578,11 +623,12 @@ func (s *testGuardedSink) failure() error { s.mu.Lock(); defer s.mu.Unlock(); re
 // model. It supplies empty prompt and user agent, and execution failures become
 // failed result data with a nil Go error.
 func (s *TestService) RunTestBackground(ctx context.Context, id int64, model string) (*ScheduledTestResult, error) {
-	return s.RunTestBackgroundWithPromptAndUserAgent(ctx, id, model, "", "")
+	return s.RunTestBackgroundRequest(ctx, TestRequest{ProviderID: id, Model: model})
 }
 
-// RunTestBackgroundWithPromptAndUserAgent returns a timed automatic default-mode
-// result using the supplied prompt and user agent. Now is required and sampled
+// RunTestBackgroundRequest returns a timed automatic default-mode
+// result using the supplied model, group, prompt, and user agent. Mode is set to
+// default and Automatic is enabled. Now is required and sampled
 // before and after Test; latency is their difference in whole milliseconds. Test
 // failures are represented in result data with a nil Go error.
 //
@@ -591,10 +637,12 @@ func (s *TestService) RunTestBackground(ctx context.Context, id int64, model str
 // returns nil; any returned execution error still selects failed status and
 // supplies its text if that message is empty. Image and completion events
 // contribute no response text or status decision to this collector.
-func (s *TestService) RunTestBackgroundWithPromptAndUserAgent(ctx context.Context, id int64, model, prompt, userAgent string) (*ScheduledTestResult, error) {
+func (s *TestService) RunTestBackgroundRequest(ctx context.Context, request TestRequest) (*ScheduledTestResult, error) {
 	started := s.options.Now()
 	sink := &testResultSink{}
-	testErr := s.Test(ctx, TestRequest{ProviderID: id, Model: model, Prompt: prompt, Mode: ProviderTestModeDefault, Automatic: true, UserAgent: userAgent}, sink)
+	request.Mode = ProviderTestModeDefault
+	request.Automatic = true
+	testErr := s.Test(ctx, request, sink)
 	finished := s.options.Now()
 	text, message := sink.result()
 	status := "success"

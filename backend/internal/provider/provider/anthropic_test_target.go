@@ -44,6 +44,7 @@ func (t anthropicTestTarget) Execute(ctx context.Context, request provider.Prepa
 	headers := make(http.Header)
 	headers.Set("User-Agent", request.UserAgent)
 	run := NewTestRun(ctx, headers, sink)
+	run.GroupID = request.GroupID
 	run.FullAnswer = request.FullAnswer
 	run.SVGAnswer = request.SVGAnswer
 	run.IQMode = request.IQMode

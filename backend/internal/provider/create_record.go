@@ -39,7 +39,7 @@ func BuildProviderForCreate(ctx context.Context, input *CreateProviderInput, pro
 	delete(providerExtra, OllamaCloudUsageSessionExtraKey)
 	delete(providerExtra, OllamaCloudUsageAutoRefreshExtraKey)
 	delete(providerExtra, OllamaCloudUsageSnapshotExtraKey)
-	delete(providerExtra, CNUsageMonitorSnapshotExtraKey)
+	delete(providerExtra, UsageMonitorSnapshotExtraKey)
 	// Fingerprint preparation strips caller-supplied seeds and creates a seed only
 	// for modes requiring one, so its value comes from the creation factory rather
 	// than an imported seed entry.
@@ -61,7 +61,7 @@ func BuildProviderForCreate(ctx context.Context, input *CreateProviderInput, pro
 	if err := ApplyOpenAICreationModels(ctx, provider, options.ReadOpenAIOAuthModels); err != nil {
 		return nil, err
 	}
-	if err := NormalizeCNProviderCredentials(provider, true); err != nil {
+	if err := NormalizeTextEndpointCredentials(provider, true); err != nil {
 		return nil, err
 	}
 	if err := NormalizeOpenAIAPIKeyConfiguration(provider); err != nil {

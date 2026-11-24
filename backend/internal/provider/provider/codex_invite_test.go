@@ -169,7 +169,7 @@ func TestCodexInviteResetServiceSendInviteMapsUnavailableInvite(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, http.StatusForbidden, httpx.ErrorCode(err))
 	require.Equal(t, "CODEX_INVITE_RESET_REFERRAL_UNAVAILABLE", apperror.Reason(err))
-	require.Equal(t, "当前 Codex 推荐邀请入口暂不可用，但已有重置次数仍可使用", apperror.Message(err))
+	require.Equal(t, "Codex referral invitations are temporarily unavailable; existing resets can still be used", apperror.Message(err))
 	require.Empty(t, apperror.FromError(err).Metadata)
 }
 

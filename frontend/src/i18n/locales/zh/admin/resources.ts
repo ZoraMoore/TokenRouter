@@ -326,7 +326,7 @@ export default {
     customCodeTooLong: '兑换码最长为 32 个字符',
     customCodeCountHint: '设置了自定义兑换码后，数量固定为 1。',
     codeType: '类型',
-    amount: '金额 ($)',
+    amount: '金额 ({unitName})',
     coupon: {
       currency: '币种',
       minimum: '充值满',

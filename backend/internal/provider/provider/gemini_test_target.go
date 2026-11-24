@@ -43,6 +43,7 @@ func (t geminiTestTarget) Execute(ctx context.Context, request provider.Prepared
 	headers := make(http.Header)
 	headers.Set("User-Agent", request.UserAgent)
 	run := NewTestRun(ctx, headers, sink)
+	run.GroupID = request.GroupID
 	run.FullAnswer = request.FullAnswer
 	run.SVGAnswer = request.SVGAnswer
 	defer run.Cancel()

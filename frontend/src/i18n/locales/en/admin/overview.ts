@@ -82,8 +82,6 @@ export default {
     viewUserAccounts: 'View and manage user accounts',
     manageProviders: 'Manage Providers',
     configureAiProviders: 'Configure AI platform providers',
-    batchImage: 'Batch Image',
-    batchImageDesc: 'Submit jobs and copy agent instructions',
     groupPricing: 'Group Pricing',
     groupPricingDesc: 'Configure batch discount and hold ratio',
     systemSettings: 'System Settings',
@@ -662,6 +660,12 @@ export default {
     settings: {
       allowedModels: 'Allowed models',
       billingAndStatus: 'Billing & status',
+      marketplace: 'Model marketplace display',
+      showMaxDiscount: 'Show maximum discount tag',
+      showMaxDiscountHint:
+        'Show the maximum discount in the marketplace group header when a discount is available.',
+      showRateMultiplier: 'Show multiplier tag',
+      showRateMultiplierHint: 'Show the group multiplier in the marketplace group header.',
       providerSelection: 'Provider sources & filters',
       scheduling: 'Scheduling & sessions',
       fallbacks: 'Group fallbacks',
@@ -973,13 +977,10 @@ export default {
     },
     imagePricing: {
       allowImageGeneration: 'Allow image generation for this group',
-      allowBatchImageGeneration: 'Allow batch image generation for this group',
       batchDiscountMultiplier: 'Batch image discount',
       batchHoldMultiplier: 'Batch hold price ratio',
       batchSectionHint:
         'Batch image settings only apply to batch jobs: settlement applies the batch discount, and the upfront hold is normal image price × batch hold price ratio. Reference images also create upstream input-token usage, so a batch image discount above 0.5 is recommended.',
-      batchDisabledHint:
-        'Enable image generation for this group before enabling batch image generation.',
     },
     explicitPricing: {
       title: 'Grok Search & Voice Pricing',
@@ -1030,6 +1031,10 @@ export default {
       empty: 'No displayable models',
     },
     availabilityProbe: {
+      protocol: 'Probe Protocol',
+      automatic: 'Automatic',
+      protocolUnavailable:
+        'Select a supported protocol allowed by this group, or disable the probe.',
       title: 'Group Availability Probe',
       hint: 'Send lightweight active probes to this group on a fixed interval. The marketplace shows availability using the configured public window.',
       model: 'Probe Model',

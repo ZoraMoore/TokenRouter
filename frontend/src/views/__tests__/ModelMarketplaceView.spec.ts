@@ -486,6 +486,35 @@ describe('ModelMarketplaceView', () => {
     expect(sections().text()).toContain('marketplace.maxDiscountOff 60')
   })
 
+  // Four groups use every combination of the two display flags, including absent flags.
+  // Each header hides its selected tags while the group's model cards remain available.
+  it('最高优惠和倍率标签按分组独立关闭，旧配置默认显示', async () => {
+    const fixture = marketplaceFixture()
+    fixture[0] = { ...fixture[0], hide_max_discount: true, hide_rate_multiplier: false }
+    fixture[1] = { ...fixture[1], hide_max_discount: false, hide_rate_multiplier: true }
+    fixture[2] = { ...fixture[2], hide_max_discount: true, hide_rate_multiplier: true }
+    getMarketplaceModels.mockResolvedValue(fixture)
+
+    const wrapper = await mountMarketplace()
+    // The marketplace shows one selected group at a time, so each fixture group is selected
+    // from the sidebar before its header tags are inspected.
+    const discount: boolean[] = []
+    const multiplier: boolean[] = []
+    for (const group of fixture.slice(0, 4)) {
+      const button = wrapper
+        .findAll('aside button[aria-pressed]')
+        .find((item) => item.text().includes(group.name))!
+      await button.trigger('click')
+      const section = wrapper.get('[data-testid="marketplace-group-section"]')
+      discount.push(section.find('[data-testid="group-max-discount-tag"]').exists())
+      multiplier.push(section.find('[data-testid="group-rate-multiplier-tag"]').exists())
+      expect(section.text()).toContain('GPT 5.5')
+    }
+    expect(discount).toEqual([false, true, false, true])
+    expect(multiplier).toEqual([true, false, false, true])
+    wrapper.unmount()
+  })
+
   // A priced model combines an omitted zero-price default interval with a paid successor.
   // Its card summary retains the free amount and both context-range labels.
   it('模型卡片摘要保留免费默认区间', async () => {

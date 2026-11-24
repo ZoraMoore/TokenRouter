@@ -46,6 +46,7 @@ func (t qoderTestTarget) Execute(ctx context.Context, request provider.PreparedT
 	headers.Set("User-Agent", request.UserAgent)
 	headers.Set("originator", request.Originator)
 	run := NewTestRun(ctx, headers, sink)
+	run.GroupID = request.GroupID
 	run.FullAnswer = request.FullAnswer
 	run.SVGAnswer = request.SVGAnswer
 	defer run.Cancel()

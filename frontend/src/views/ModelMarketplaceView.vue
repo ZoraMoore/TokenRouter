@@ -173,9 +173,12 @@
                     <ProviderIcon :brand="groupBrandSource(selectedGroup)" size="14px" />
                     {{ groupBrandLabel(selectedGroup) }}
                   </span>
-                  <!-- Show the official-price discount only when valid; its explanation supports both click and hover activation. -->
+                  <!-- A group can hide its discount tag; visible discounts require a valid ratio and offer click or hover explanations. -->
                   <HelpTooltip
-                    v-if="formatMaxDiscountOff(selectedGroup.official_price_ratio)"
+                    v-if="
+                      !selectedGroup.hide_max_discount &&
+                      formatMaxDiscountOff(selectedGroup.official_price_ratio)
+                    "
                     trigger="both"
                     width-class="w-72"
                     :closable="false"
@@ -191,6 +194,7 @@
                     </template>
                   </HelpTooltip>
                   <HelpTooltip
+                    v-if="!selectedGroup.hide_rate_multiplier"
                     trigger="both"
                     width-class="w-72"
                     :closable="false"
@@ -263,7 +267,7 @@
               <article
                 v-for="model in selectedGroup.models"
                 :key="`${selectedGroup.id}-${model.id}`"
-                class="group min-w-0 max-w-full rounded-surface border border-gray-100 bg-gray-50/80 p-4 transition hover:-translate-y-0.5 hover:border-black/20 hover:shadow-sm dark:border-dark-700 dark:bg-dark-950/80 dark:hover:border-primary-500/50"
+                class="group min-w-0 max-w-full rounded-surface border border-gray-100 bg-gray-50/80 p-4 transition-colors hover:border-black/20 dark:border-dark-700 dark:bg-dark-950/80 dark:hover:border-primary-500/50"
               >
                 <div class="flex min-w-0 flex-wrap items-start justify-between gap-2">
                   <div class="flex min-w-0 flex-1 basis-32 items-center">

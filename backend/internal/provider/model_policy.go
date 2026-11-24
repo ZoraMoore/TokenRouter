@@ -74,8 +74,17 @@ func (r *Record) OpenAIOAuthTargetFilter(policy OpenAIOAuthModelPolicy, defaults
 	}
 }
 
-// modelPlatformAllows 检查型号的站点和账号资格。
+// modelPlatformAllows reports whether a final model passes supplied platform
+// callbacks for a nonnil record. A record with per-model protocol declarations
+// requires the model to be declared; Qoder site and OpenAI OAuth checks use
+// their supplied callbacks and the global OpenAI OAuth policy. Missing callbacks
+// leave those checks to callers.
 func (r *Record) modelPlatformAllows(model string, rules ModelPlatformRules, global OpenAIOAuthModelPolicy) bool {
+	if protocols := r.ModelProtocols(); protocols != nil {
+		if _, declared := protocols[model]; !declared {
+			return false
+		}
+	}
 	if r.Platform == PlatformQoder && rules.QoderCompatible != nil && !rules.QoderCompatible(model) {
 		return false
 	}

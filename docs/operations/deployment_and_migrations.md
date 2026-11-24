@@ -15,7 +15,9 @@
 
 标准发布先生成一次前端静态资源，再由独立的 runner 把同一份前端嵌进各平台的 Go 二进制，并行交叉编译；最后的发布阶段统一归档二进制，并用 Linux `amd64` 和 `arm64` 的产物组装多架构镜像和必要的运行时工具。GitHub Release 同时发布 Linux `amd64`、Linux `arm64` 等产物，具体的矩阵以 [release workflow](../../.github/workflows/release.yml) 为准。
 
-源码镜像的前端阶段校验 `.node-version`，再按 `frontend/package.json` 的 `packageManager` 字段安装 pnpm，本地和 CI 读取同样的版本声明。默认 Node 镜像使用 26.10.0，覆盖 `NODE_IMAGE` 时仍需满足完整版本检查。Node 26 镜像通过 npm 安装声明的 pnpm 版本，冻结安装前复制 workspace 配置。
+源码镜像的前端阶段校验 `.node-version`，再按 `frontend/package.json` 的 `packageManager` 字段安装 pnpm，本地和 CI 读取同样的版本声明。默认 Node 镜像使用 26.12.1，覆盖 `NODE_IMAGE` 时仍需满足完整版本检查。Node 26 镜像通过 npm 安装声明的 pnpm 版本，冻结安装前复制 workspace 配置。
+
+Go 构建使用 1.27.3，后端模块、两个开发工具模块和三份源码 Dockerfile 同步声明该版本。Go 标准库的安全修复需要重新编译并部署应用二进制才能生效。Node.js 用于依赖安装、前端构建和开发工具；标准生产镜像由 Go 进程提供嵌入的静态资源。
 
 前端构建会导入 `backend/internal/pkg/locale/manifest.json`、`error_messages.json` 和 `backend/internal/provider/openai_defaults.json`。根目录和 `deploy/` 的 Dockerfile 在前端构建阶段将这些文件复制到 `/app/backend/` 下对应的目录，与源码中的相对导入路径一致。
 
@@ -233,3 +235,15 @@ sudo scienceedu-lb enable primary
 HAProxy 使用 master-worker 模式。检查配置通过后，向 `sub2api-load-balancer` 发送 `SIGUSR2` 可平滑加载节点配置，旧 worker 继续处理已有连接。重载期间的统计 socket 展示新 worker 的数据；更新应用前，还需要确认旧 worker 已退出，避免遗漏其在途请求。
 
 应用有五秒的 HTTP 关闭预算，容器的停止等待时间不能代替请求排空。更新使用与其他节点兼容的数据库迁移。PostgreSQL、Redis、HTTPS 入口和负载均衡仍位于 primary 主机；应用容器可以分别更新，主节点整机停机会中断共享服务。
+
+## MCP 管理接入
+
+迁移 300 创建独立的 MCP 令牌表，保存认证摘要和加密凭据，迁移 301 增加默认关闭的跳过浏览器确认设置。服务沿用现有 PostgreSQL、Redis 和持久加密密钥；创建与复制令牌要求配置固定的 `TOTP_ENCRYPTION_KEY`（或 `totp.encryption_key`），所有实例使用相同值，并与数据库一起备份。入口与网页使用同一监听端口，反向代理需要允许 `/mcp`。浏览器确认链接使用 `frontend_url`，原生客户端通过专用 Bearer 令牌连接，部署时按需限制管理入口的网络可达范围。令牌迁移、回退和临时数据规则见 [MCP 管理接口](../interfaces/mcp_management.md#client_setup)。
+
+### MCP OAuth 部署
+
+迁移 302 创建 OAuth 客户端、应用授权、短期请求和凭据表。单实例部署同步升级前后端；已有有效 `frontend_url` 的部署升级后即可使用 OAuth，无需新增环境变量。地址缺失或无效时，在原系统设置中补全前端地址即可，无需重启。MCP 接入配置显示当前地址或需要修正的原因，手工 Token 表及接入方式保持原结构。
+
+`frontend_url` 对应的公开入口必须将 `/mcp`、`/mcp/oauth/*` 和 `/.well-known/oauth-*` 转发到后端，并提供 `/admin/mcp/authorize` 网页。即使前后端物理分开部署，也使用这个统一公开入口。嵌入前端的发行构建保留这些后端路径；跨域浏览器接入按 CORS 配置放行 Origin，并暴露 `WWW-Authenticate`。
+
+备份包含 OAuth 表及 `security_secrets` 内独立的 `mcp_oauth_secret`。该密钥在后端重启后继续使用；固定 TOTP 加密密钥缺省时，MCP 临时文件加密密钥从该持久值独立派生。固定 TOTP 密钥已配置时沿用原文件加密方式。变更前端 origin 后，旧地址的 OAuth 凭据被拒绝，客户端需要重新连接。回退到不支持 OAuth 的版本时保留新增表。ChatGPT 联调需要可公开访问的 HTTPS 部署，不能由本地协议夹具测试代替。

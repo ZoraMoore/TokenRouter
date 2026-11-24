@@ -28,7 +28,8 @@ import (
 //
 // Automatic test types come from declared output modalities, while explicit
 // image probes require positive capability and explicit text retains its route. API-key and
-// service-account mappings choose the model before payload construction. Code
+// service-account mappings choose the model before payload construction. Routed
+// group probes use the shared one-hop mapping for all credential types. Code
 // Assist wraps the same payload with its project and model identifiers, while
 // the other routes send the payload directly to their model-action endpoint.
 
@@ -60,7 +61,8 @@ type GeminiProviderTest struct {
 
 // Execute prepares and streams a Gemini text or image probe for one provider.
 // A blank model uses the platform test default. API-key and service-account
-// models apply exact saved mappings; OAuth keeps the supplied name. Transport
+// models apply exact saved mappings; standalone OAuth keeps the supplied name.
+// Routed group probes apply the shared provider mapping for every credential type. Transport
 // responses are closed on return, and non-200 bodies become test errors before
 // the shared Gemini event reader is invoked.
 func (s *GeminiProviderTest) Execute(c *TestRun, value *providercore.Record, modelID string, prompt string, testTypes ...string) error {
@@ -71,8 +73,11 @@ func (s *GeminiProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 		testModelID = geminicli.DefaultTestModel
 	}
 
-	// 测智题和网关按同一映射选模型。静态凭据的连接测试按精确模型名查找。
-	if c.FullAnswer {
+	// Routed probes apply the same one-hop provider rules used during selection,
+	// including wildcard aliases and OAuth mappings. Standalone tests retain their
+	// credential-specific model preparation below. Answer collection uses the
+	// gateway mapping as well.
+	if c.FullAnswer || c.ProtocolRoute.ClientProtocol != "" {
 		testModelID = mappedTestModel(value, testModelID)
 	} else if value.Type == capability.ProviderTypeAPIKey || value.Type == capability.ProviderTypeServiceAccount {
 		mapping := providercore.ResolveModelMapping(value, ModelDefaults())
@@ -85,7 +90,7 @@ func (s *GeminiProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 
 	c.Begin(true)
 
-	testType, capabilityErr := resolveProbeType(ctx, s.Attributes, value, testModelID, "gemini_generate_content", testTypes...)
+	testType, capabilityErr := resolveProbeType(ctx, s.Attributes, value, c.GroupID, testModelID, "gemini_generate_content", testTypes...)
 	if capabilityErr != nil {
 		return (TestStreamOutput{}).Error(c, capabilityErr.Error())
 	}
@@ -149,7 +154,7 @@ func (s *GeminiProviderTest) buildGeminiAPIKeyRequest(ctx context.Context, value
 		return nil, fmt.Errorf("no API key available")
 	}
 
-	baseURL := value.GetCredential("base_url")
+	baseURL := value.GetGeminiBaseURL(geminicli.AIStudioBaseURL)
 	if baseURL == "" {
 		baseURL = geminicli.AIStudioBaseURL
 	}
@@ -171,6 +176,7 @@ func (s *GeminiProviderTest) buildGeminiAPIKeyRequest(ctx context.Context, value
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-goog-api-key", apiKey)
 	s.applyUserAgent(req)
+	ApplyProviderHeaderOverrides(value, req.Header)
 
 	return req, nil
 }

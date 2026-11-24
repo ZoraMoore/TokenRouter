@@ -126,6 +126,9 @@ export interface PaymentOrder {
   id: number // Record numeric identifier.
   user_id: number // Owning account identifier.
   amount: number // Purchased resource face amount.
+  // Subscription face amounts use their saved plan currency. Balance orders omit
+  // this field because the site settings define their display unit.
+  amount_currency?: string // Subscription price currency.
   pay_amount: number // Provider charge amount.
   currency?: string // Payment currency code.
   fee_rate: number // Proportional payment fee.
@@ -329,7 +332,8 @@ export interface WechatJSAPIPayload {
 // flow.
 export interface CreateOrderResult {
   order_id: number // Created order identifier.
-  amount: number // Monetary payment amount.
+  amount: number // Credited balance or subscription face amount.
+  amount_currency?: string // Persisted subscription price currency.
   coupon_snapshot?: RechargeCouponSnapshot // Recharge coupon applied to the order.
   pay_url?: string // Hosted checkout URL.
   qr_code?: string // QR-code payment content.
@@ -403,12 +407,13 @@ export interface DashboardStats {
   today_count: number // Today's completed order count.
   total_count: number // Cumulative payment order count.
   avg_amount: CurrencyAmounts // Average purchase by currency.
-  avg_reasoning_point_purchase_unit_price: number // Average reasoning point purchase unit price.
+  avg_reasoning_point_purchase_unit_price: CurrencyAmounts // Weighted unit prices by payment currency.
   reasoning_point_purchase_order_count: number // Reasoning point purchase order count.
   daily_series: DailyPaymentStats[] // Daily payment totals.
   payment_methods: PaymentMethodStats[] // Totals by payment method.
   purchase_distribution: {
     type: OrderType // Record kind discriminator.
+    currency: string // Recorded payment currency.
     label: string // Human-readable display label.
     plan_id?: number // Subscription plan identifier.
     amount: number // Monetary payment amount.
