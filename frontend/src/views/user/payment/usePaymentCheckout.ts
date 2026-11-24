@@ -44,6 +44,8 @@ import {
  * carries selection in its return URL, and its resume query is removed before
  * another create request. Mobile gateway failures can create a desktop QR order;
  * only a QR reply becomes the displayed recovery state for that attempt.
+ * Unconfirmed GMPay creation keeps the committed order in the waiting panel
+ * with no cashier link until its signed callback resolves payment.
  */
 
 /** CheckoutInputs supplies reactive selection and billing data owned by the page. */
@@ -394,9 +396,10 @@ export function usePaymentCheckout(inputs: CheckoutInputs) {
 
   /**
    * createOrder creates an order and executes the launch action chosen from its reply.
-   * Callers validate editable billing data before calling; resume options can supply an
-   * authorization token or OpenID and override the selected method. The waiting state is
-   * published and persisted before opening a payment destination.
+   * Callers validate editable billing data before calling. Resume options can supply an
+   * authorization token or OpenID and override the selected method. If the selection is
+   * cleared while a subscription check is pending, the missing method stops order creation.
+   * The waiting state is published and persisted before opening a payment destination.
    *
    * WeChat cancellation returns to selection, successful JSAPI replies navigate to result
    * verification, and supported mobile failures can retry with desktop QR parameters. Error-
@@ -410,13 +413,14 @@ export function usePaymentCheckout(inputs: CheckoutInputs) {
     planId?: number,
     options: CreateOrderOptions = {},
   ) {
-    submitting.value = true
-    errorMessage.value = ''
-    errorHintMessage.value = ''
     const requestType =
       normalizeVisibleMethod(options.paymentType || selectedMethod.value) ||
       options.paymentType ||
       selectedMethod.value
+    if (!requestType) return
+    submitting.value = true
+    errorMessage.value = ''
+    errorHintMessage.value = ''
     const couponId = orderType === 'balance' ? (options.couponId ?? selectedCouponID.value) : 0
     try {
       const payload = buildCreateOrderPayload({
@@ -573,15 +577,15 @@ export function usePaymentCheckout(inputs: CheckoutInputs) {
             const fallbackApplied =
               !result.coupon_snapshot &&
               (await attemptMobileQrFallback(
-              { reason: 'WECHAT_JSAPI_FAILED', message: errMsg },
-              {
-                orderAmount,
-                orderType,
-                planId,
-                paymentType: visibleMethod,
-                attempted: options.mobileQrFallbackAttempted === true,
-              },
-            ))
+                { reason: 'WECHAT_JSAPI_FAILED', message: errMsg },
+                {
+                  orderAmount,
+                  orderType,
+                  planId,
+                  paymentType: visibleMethod,
+                  attempted: options.mobileQrFallbackAttempted === true,
+                },
+              ))
             if (!fallbackApplied) {
               applyScenarioError({ reason: 'WECHAT_JSAPI_FAILED', message: errMsg }, visibleMethod)
             }
@@ -620,6 +624,31 @@ export function usePaymentCheckout(inputs: CheckoutInputs) {
         const metadata = apiErr.metadata as Record<string, unknown> | undefined
         errorMessage.value = t('payment.errors.tooManyPending', { max: metadata?.max || '' })
         errorHintMessage.value = ''
+      } else if (apiErr.reason === 'PAYMENT_CREATE_UNCONFIRMED') {
+        const metadata = apiErr.metadata as Record<string, unknown> | undefined
+        const orderId = Number(metadata?.order_id)
+        errorMessage.value = t('payment.crypto.creationUnconfirmed')
+        errorHintMessage.value = ''
+        if (Number.isSafeInteger(orderId) && orderId > 0) {
+          // An uncertain gateway reply still names a committed local order. Enter its
+          // waiting panel instead of submitting another checkout for the same purchase.
+          paymentState.value = {
+            ...emptyPaymentState(),
+            orderId,
+            amount: Number(metadata?.amount) || orderAmount,
+            payAmount: Number(metadata?.pay_amount) || orderAmount,
+            currency: String(metadata?.currency || ''),
+            outTradeNo: String(metadata?.out_trade_no || ''),
+            expiresAt: String(metadata?.expires_at || ''),
+            paymentType: 'epusdt',
+            orderType,
+            paymentMode: 'popup',
+            createdAt: Date.now(),
+          }
+          persistRecoverySnapshot(paymentState.value)
+          paymentPhase.value = 'paying'
+          return
+        }
       } else if (apiErr.reason === 'CANCEL_RATE_LIMITED') {
         errorMessage.value = t('payment.errors.cancelRateLimited')
         errorHintMessage.value = ''

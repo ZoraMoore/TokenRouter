@@ -11,6 +11,8 @@ import (
 	"github.com/tidwall/gjson"
 	"go.uber.org/zap"
 
+	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	protocolanthropic "github.com/TokenFlux/TokenRouter/internal/protocol/anthropic"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/bridge"
 	protocolopenai "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
@@ -58,7 +60,7 @@ func MessagesViaRawChat(ctx context.Context, body []byte, defaultMappedModel str
 		p.Error(http.StatusBadRequest, "invalid_request_error", "model is required")
 		return nil, fmt.Errorf("missing model in request")
 	}
-	if err := p.ValidateEffort(body, originalModel); err != nil {
+	if err := requeststate.ValidateOpenAIReasoningEffort(body, originalModel); err != nil {
 		p.Error(http.StatusBadRequest, "invalid_request_error", err.Error())
 		return nil, err
 	}
@@ -87,7 +89,7 @@ func MessagesViaRawChat(ctx context.Context, body []byte, defaultMappedModel str
 
 	convertedEffort := chatReq.ReasoningEffort
 	reasoningEffort := &convertedEffort
-	reasoningEffort = p.ThinkingFallback(reasoningEffort, body, billingModel)
+	reasoningEffort = gatewayprovider.ApplyThinkingEnabledFallback(reasoningEffort, body, billingModel)
 
 	chatBody, err := json.Marshal(chatReq)
 	if err != nil {
@@ -117,7 +119,7 @@ func MessagesViaRawChat(ctx context.Context, body []byte, defaultMappedModel str
 		return nil, err
 	}
 	// 协议转换和分组策略都可能改动档位，结算时保留最后发出的值。
-	serviceTier := p.ServiceTier(chatBody)
+	serviceTier := requeststate.ExtractOpenAIServiceTierFromBody(chatBody)
 
 	p.Debug("openai messages: forwarding via raw chat completions",
 		zap.Int64("provider_id", profile.ID),
@@ -223,11 +225,11 @@ func ResponsesViaRawChat(ctx context.Context, body []byte, p RawFallbackPorts) (
 		return nil, err
 	}
 	// Usage records use effort from the final Chat request after conversion and policy processing.
-	reasoningEffort := p.EffectiveEffort(chatBody, body, upstreamModel, billingModel, originalModel)
+	reasoningEffort := requeststate.ExtractOpenAIReasoningEffortFromBody(chatBody)
 	// Record a default display effort for supported Kimi, Zhipu, and DeepSeek
 	// models with thinking enabled and no explicit effort.
-	reasoningEffort = p.ThinkingFallback(reasoningEffort, chatBody, billingModel)
-	serviceTier := p.ServiceTier(chatBody)
+	reasoningEffort = gatewayprovider.ApplyThinkingEnabledFallback(reasoningEffort, chatBody, billingModel)
+	serviceTier := requeststate.ExtractOpenAIServiceTierFromBody(chatBody)
 
 	p.Debug("openai responses: forwarding via raw chat completions",
 		zap.Int64("provider_id", profile.ID),

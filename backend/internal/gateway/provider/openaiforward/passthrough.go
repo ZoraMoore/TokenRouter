@@ -10,10 +10,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 
+	"github.com/TokenFlux/TokenRouter/internal/gateway/compact"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
+	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/timing"
+	"github.com/TokenFlux/TokenRouter/internal/pkg/logredact"
+	protocolbridge "github.com/TokenFlux/TokenRouter/internal/protocol/bridge"
 	wire "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
+	"github.com/TokenFlux/TokenRouter/internal/protocol/wirejson"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
 )
@@ -49,6 +57,12 @@ type PassthroughInput struct {
 	ReasoningEffort        *string   // previously recorded effective effort
 	Stream                 bool      // incoming streaming mode choice
 	StartedAt              time.Time // request arrival timestamp
+	// SanitizedToolSchemasPlatform, SanitizedReasoningReplay, and SanitizedInputItemIDs
+	// forward prelude completion state so CompatibilityBodyWithSkip avoids repeating
+	// multi-megabyte scans when input and tool schemas remain unchanged.
+	SanitizedToolSchemasPlatform string // platform whose tool schemas were sanitized
+	SanitizedReasoningReplay     bool   // reasoning.content replay already sanitized
+	SanitizedInputItemIDs        bool   // input item IDs already sanitized
 }
 
 // ImageBilling carries the image charge identity and its output/input size tiers.
@@ -70,59 +84,98 @@ type ImageBilling struct {
 // provenance is observed at successful headers, while ownership and usage
 // snapshots follow successful reading. The result keeps the incoming response
 // model; UpstreamModel records initial mapping or Compact replacement and can
-// remain empty, and observed images supply the image billing fields.
+// remain empty, and observed images supply the image billing fields. Compact
+// recovery reapplies instruction preparation for the replacement model before
+// sending it, including when the first model did not require a default prompt.
 func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts) (*Result, error) {
 	profile := p.Profile()
 	body, canonicalImageIntentBody, reqModel := in.Body, in.CanonicalImageIntentBody, in.Model
 	attemptImageIntentInvalidated, reasoningEffort, reqStream, startTime := in.ImageIntentInvalidated, in.ReasoningEffort, in.Stream, in.StartedAt
+	skipSchemasPlatform := in.SanitizedToolSchemasPlatform
+	skipReasoningReplay := in.SanitizedReasoningReplay
+	skipInputItemIDs := in.SanitizedInputItemIDs
+	prepareRecorded := false
+	defer func() {
+		if !prepareRecorded && !startTime.IsZero() {
+			timing.ObserveProviderPrepare(ctx, time.Since(startTime))
+		}
+	}()
 	requestedModel := reqModel
 	upstreamPassthroughModel := ""
-	// Patch the model field in raw bytes so large bodies and unknown extension
-	// fields retain their existing JSON representation through provider mapping.
-	policyInputModel := p.ForwardModel(reqModel, p.CompactPath())
-	if policyInputModel == "" {
-		policyInputModel = reqModel
-	}
-	if policyInputModel != reqModel {
-		nextBody, setErr := sjson.SetBytes(body, "model", policyInputModel)
-		if setErr != nil {
-			return nil, fmt.Errorf("set passthrough model: %w", setErr)
+	responsesLite := profile.OpenAI && ((p.HasContext() && p.LiteHeader()) || gatewayprovider.ImageIntent().IsOpenAIResponsesLiteWebSocketPayload(body))
+	defaultInstructions := ""
+	prepareInstructions := func(body []byte, model string) ([]byte, error) {
+		// An existing gateway prompt belongs to the previous model. Replace only
+		// that segment, then reuse the prepared body on same-model retries.
+		if defaultInstructions != "" {
+			updated, err := openai.RefreshCodexDefaultInstructions(body, defaultInstructions, model)
+			if err != nil {
+				return nil, fmt.Errorf("refresh Compact default instructions: %w", err)
+			}
+			return updated, nil
 		}
-		body = nextBody
-		upstreamPassthroughModel = policyInputModel
-		attemptImageIntentInvalidated = true
-	}
-
-	if profile.UsesCodex {
-		if rejectReason := p.InstructionsRejection(policyInputModel, body); rejectReason != "" {
+		if rejectReason := openai.DetectOpenAIPassthroughInstructionsRejectReason(model, body); rejectReason != "" {
 			rejectMsg := "OpenAI codex passthrough requires a non-empty instructions field"
 			p.PolicyDenied()
 			p.LogInstructionsRejected(ctx, reqModel, rejectReason, body)
 			p.Reject(403, "forbidden_error", rejectMsg, "")
 			return nil, fmt.Errorf("openai passthrough rejected before upstream: %s", rejectReason)
 		}
-		// Synthesize omitted Codex instructions before OAuth preparation; invalid
-		// supplied values have already been rejected, so explicit text keeps its
-		// caller-provided instruction content.
-		if p.CodexModel(policyInputModel) && !gjson.GetBytes(body, "instructions").Exists() {
-			nextBody, setErr := sjson.SetBytes(body, "instructions", openai.DefaultCodexSynthInstructions(policyInputModel))
+		// Lite clients can send their instructions as developer input. Synthesize
+		// only when both that input and the top-level field are absent, and retain
+		// the generated text for possible Compact recovery.
+		if openai.IsOpenAICodexModel(model) && !wirejson.ParseView(body).Get("instructions").Exists() &&
+			(!responsesLite || !openai.HasResponsesLiteDeveloperInstructions(body)) {
+			defaultInstructions = openai.DefaultCodexSynthInstructions(model)
+			nextBody, setErr := sjson.SetBytes(body, "instructions", defaultInstructions)
 			if setErr != nil {
 				return nil, fmt.Errorf("set passthrough codex instructions: %w", setErr)
 			}
-			body = nextBody
+			return nextBody, nil
 		}
+		return body, nil
+	}
+
+	// Patch the model field in raw bytes so large bodies and unknown extension
+	// fields retain their existing JSON representation through provider mapping.
+	instructionModel := p.ForwardModel(reqModel, p.CompactPath())
+	if instructionModel == "" {
+		instructionModel = reqModel
+	}
+	if instructionModel != reqModel {
+		nextBody, setErr := sjson.SetBytes(body, "model", instructionModel)
+		if setErr != nil {
+			return nil, fmt.Errorf("set passthrough model: %w", setErr)
+		}
+		body = nextBody
+		upstreamPassthroughModel = instructionModel
+		attemptImageIntentInvalidated = true
+	}
+
+	if profile.UsesCodex {
+		preparedBody, instructionErr := prepareInstructions(body, instructionModel)
+		if instructionErr != nil {
+			return nil, instructionErr
+		}
+		body = preparedBody
 
 		// Apply Codex body compatibility before reading its stream flag and scoping
 		// metadata, so subsequent request identity handling uses the adopted OAuth
 		// representation.
-		normalizedBody, normalized, err := p.OAuthBody(body, p.CompactPath())
+		normalizedBody, normalized, err := openai.NormalizeOpenAIPassthroughOAuthBody(body, p.CompactPath())
 		if err != nil {
 			return nil, err
 		}
 		if normalized {
 			body = normalizedBody
+			// OAuth normalization can move prompt arrays (including additional_tools)
+			// into input or wrap scalar input into an array, so all input-dependent
+			// prelude checks must run again on the transformed payload.
+			skipSchemasPlatform = ""
+			skipReasoningReplay = false
+			skipInputItemIDs = false
 		}
-		reqStream = gjson.GetBytes(body, "stream").Bool()
+		reqStream = wirejson.ParseView(body).Get("stream").Bool()
 
 		// Namespace raw metadata before deriving the fingerprint; header construction
 		// later consumes the staged IDs for the same selected provider attempt.
@@ -142,7 +195,7 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 		if !p.CompactPath() {
 			fingerprintIDs := p.Fingerprint()
 			if fingerprintIDs != nil {
-				updatedBody, changed, fingerprintErr := p.FingerprintBody(body, fingerprintIDs)
+				updatedBody, changed, fingerprintErr := openai.ApplyCodexFingerprintClientMetadataRaw(body, fingerprintIDs)
 				if fingerprintErr != nil {
 					return nil, fingerprintErr
 				}
@@ -159,12 +212,7 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 	// reserved names are then aliased for OAuth-like credentials with reverse
 	// names retained for output restoration.
 	if profile.OpenAI {
-		responsesLite := false
-		if p.HasContext() {
-			responsesLite = p.LiteHeader()
-		}
-		responsesLite = responsesLite || p.LitePayloadFlag(body)
-		normalizedBody, normalized, normalizeErr := p.CompatibilityBody(body, responsesLite)
+		normalizedBody, normalized, normalizeErr := p.CompatibilityBodyWithSkip(body, responsesLite, skipSchemasPlatform, skipReasoningReplay, skipInputItemIDs)
 		if normalizeErr != nil {
 			return nil, fmt.Errorf("normalize passthrough Responses compatibility: %w", normalizeErr)
 		}
@@ -172,7 +220,7 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 			body = normalizedBody
 		}
 		if profile.OAuthLike {
-			aliasedBody, reverse, aliased, aliasErr := p.ReservedToolNames(body)
+			aliasedBody, reverse, aliased, aliasErr := openai.AliasOpenAIOAuthReservedToolNamesBody(body)
 			if aliasErr != nil {
 				return nil, aliasErr
 			}
@@ -187,7 +235,7 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 	// retaining request-local mappings so response wrappers can restore the
 	// caller's tool representation.
 	if profile.OpenAI && profile.APIKey &&
-		!p.CompactPath() && p.NeedsClientTools(body) {
+		!p.CompactPath() && protocolbridge.NeedsOpenAIResponsesClientToolAdaptation(body) {
 		adaptedBody, adaptErr := p.AdaptClientTools(body)
 		if adaptErr != nil {
 			return nil, adaptErr
@@ -216,7 +264,7 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 		}
 	}
 
-	policyModel := strings.TrimSpace(gjson.GetBytes(body, "model").String())
+	policyModel := strings.Clone(strings.TrimSpace(wirejson.ParseView(body).Get("model").String()))
 	if policyModel == "" {
 		policyModel = reqModel
 	}
@@ -234,10 +282,10 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 	// explicit intent checks the prepared request and selected model before the
 	// group permission decision.
 	imageIntent := p.ImageIntent(reqModel, canonicalImageIntentBody, policyModel, body, attemptImageIntentInvalidated) || attributes.Attributes.OutputOnly("image")
-	explicitImageIntent := attributes.Attributes.OutputOnly("image") || p.ExplicitImageIntent(policyModel, body)
+	explicitImageIntent := attributes.Attributes.OutputOnly("image") || gatewayprovider.ImageIntent().IsExplicitImageGenerationIntent(media.OpenAIResponsesEndpoint, policyModel, body)
 	if explicitImageIntent && !p.ImageAllowed() {
 		p.FeatureDenied()
-		p.Reject(403, "permission_error", p.ImagePermissionMessage(), "")
+		p.Reject(403, "permission_error", media.ImageGenerationPermissionMessage, "")
 		return nil, errors.New("image generation disabled for group")
 	}
 	imageBillingModel := ""
@@ -254,7 +302,8 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 		imageInputSize = imageCfg.InputSize
 	}
 
-	p.Log(
+	logging.LegacyPrintf(
+		"service.openai_gateway",
 		"[OpenAI auto passthrough] Selected automatic passthrough: provider=%d name=%s type=%s model=%s stream=%v",
 		profile.ID,
 		profile.Name,
@@ -282,20 +331,36 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 
 	responseID := ""
 	imageCount := 0
+	imageFrameCount := 0
+	var deliveryErr error
 	var imageOutputSizes []string
 	for {
-		actualModel := strings.TrimSpace(gjson.GetBytes(body, "model").String())
+		// Every Compact recovery reenters this loop. Apply the replacement model's
+		// instruction rules once, even if the first model left the field absent.
+		if profile.UsesCodex && compactModelFallbackRetried && instructionModel != upstreamPassthroughModel {
+			retryBody, instructionErr := prepareInstructions(body, upstreamPassthroughModel)
+			if instructionErr != nil {
+				return nil, instructionErr
+			}
+			body = retryBody
+			instructionModel = upstreamPassthroughModel
+		}
+		actualModel := strings.Clone(strings.TrimSpace(wirejson.ParseView(body).Get("model").String()))
 		if actualModel == "" {
 			actualModel = reqModel
 		}
 		p.UpstreamModelObserved(actualModel)
-		upstreamCtx, releaseUpstreamCtx := p.UpstreamContext(ctx)
+		upstreamCtx, releaseUpstreamCtx := gatewayprovider.DetachUpstreamContext(ctx)
 		upstreamReq, buildErr := p.BuildPass(upstreamCtx, body, token)
 		releaseUpstreamCtx()
 		if buildErr != nil {
 			return nil, buildErr
 		}
 
+		if !prepareRecorded && !startTime.IsZero() {
+			prepareRecorded = true
+			timing.ObserveProviderPrepare(ctx, time.Since(startTime))
+		}
 		upstreamStart := time.Now()
 		resp, err = p.SendPass(upstreamReq)
 		p.Latency(time.Since(upstreamStart))
@@ -317,33 +382,34 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 				return nil, fmt.Errorf("normalize passthrough rejected Responses field retry body: %w", retryErr)
 			} else if changed && rejectedFieldRetryState.Allow(retryBody) {
 				body = retryBody
-				p.Log("[OpenAI] Retrying passthrough request after %s (provider: %s)", reason, profile.Name)
+				logging.LegacyPrintf("service.openai_gateway", "[OpenAI] Retrying passthrough request after %s (provider: %s)", reason, profile.Name)
 				continue
 			}
 			// Spend the separate agent-task budget before replay so repeated task
 			// rejection can proceed to Compact or final failure handling on a later
 			// response.
-			if !agentTaskRecoveryTried && p.IsAgentIdentity(ctx) && p.InvalidAgentTask(resp.StatusCode, probeBody) {
+			if !agentTaskRecoveryTried && p.IsAgentIdentity(ctx) && openai.IsAgentTaskInvalidHTTPResponse(resp.StatusCode, probeBody) {
 				agentTaskRecoveryTried = true
 				if recoveryErr := p.RecoverAgentTask(ctx); recoveryErr != nil {
 					return nil, fmt.Errorf("agent identity task recovery failed: %w", recoveryErr)
 				}
 				continue
 			}
-			upstreamMsg := p.ErrorMessage(probeBody)
+			upstreamMsg := logredact.SanitizeUpstreamQueries(strings.TrimSpace(upstream.ExtractErrorMessage(probeBody)))
 			// A captured Compact HTTP failure can replace the body and vendor model
 			// once; record the adopted model before restarting exchange with the spent-
 			// budget flag.
 			if retryBody, fallbackModel, retry := p.CompactRetry(requestedModel, body, resp.StatusCode, upstreamMsg, probeBody, compactModelFallbackRetried); retry {
 				p.CompactObserved(resp, probeBody, upstreamMsg)
-				fromModel := strings.TrimSpace(gjson.GetBytes(body, "model").String())
+				fromModel := strings.Clone(strings.TrimSpace(wirejson.ParseView(body).Get("model").String()))
 				body = retryBody
 				upstreamPassthroughModel = fallbackModel
 				compactModelFallbackRetried = true
 				p.UpstreamModelObserved(fallbackModel)
-				p.Log(
+				logging.LegacyPrintf(
+					"service.openai_gateway",
 					"[OpenAI passthrough] Retrying explicit compact request once with fallback model (provider: %s, from: %s, to: %s, upstream_code: %s)",
-					profile.Name, fromModel, fallbackModel, p.ErrorCode(probeBody),
+					profile.Name, fromModel, fallbackModel, upstream.ExtractErrorCode(probeBody),
 				)
 				continue
 			}
@@ -361,7 +427,7 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 
 		if reqStream {
 			result, handleErr := openai.ReadPassthroughStreaming(ctx, resp, upstream.NewOutputContext(p.Sink()), p.ResponseOptions(ctx), startTime, reqModel, upstreamPassthroughModel)
-			if handleErr != nil {
+			if handleErr != nil && !errors.Is(handleErr, wire.ErrGIFResultInvalid) {
 				// The installed Compact signal helper closes a rejected response when it
 				// adopts recovery, releasing its body before this loop constructs the
 				// replacement exchange.
@@ -374,9 +440,9 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 				// An unrecovered Compact reader failure becomes HTTP-like evidence after
 				// closing the original body, allowing ordinary passthrough failover
 				// classification or final error presentation.
-				if signal, ok := p.CompactSignal(handleErr); ok {
+				if failure, ok := compact.AsFailure(handleErr); ok {
 					_ = resp.Body.Close()
-					compactResp, compactBody := p.CompactErrorResponse(resp, signal)
+					compactResp, compactBody := p.CompactErrorResponse(resp, CompactFailure{Message: failure.Message, Payload: failure.Payload})
 					if p.ShouldFailover(compactResp.StatusCode, compactBody) {
 						return nil, p.FailoverError(ctx, compactResp, body, compactBody)
 					}
@@ -385,14 +451,16 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 				_ = resp.Body.Close()
 				return nil, handleErr
 			}
+			deliveryErr = handleErr
 			usage = result.Usage
 
 			responseID = strings.TrimSpace(result.ResponseID)
 			imageCount = result.ImageCount
+			imageFrameCount = result.ImageFrameCount
 			imageOutputSizes = result.ImageOutputSizes
 		} else {
 			result, handleErr := openai.ReadPassthroughNonStreaming(ctx, resp, p.Sink(), p.ResponseOptions(ctx), reqModel, upstreamPassthroughModel)
-			if handleErr != nil {
+			if handleErr != nil && !errors.Is(handleErr, wire.ErrGIFResultInvalid) {
 				// The installed Compact signal helper closes a rejected response when it
 				// adopts recovery, releasing its body before this loop constructs the
 				// replacement exchange.
@@ -405,9 +473,9 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 				// An unrecovered Compact reader failure becomes HTTP-like evidence after
 				// closing the original body, allowing ordinary passthrough failover
 				// classification or final error presentation.
-				if signal, ok := p.CompactSignal(handleErr); ok {
+				if failure, ok := compact.AsFailure(handleErr); ok {
 					_ = resp.Body.Close()
-					compactResp, compactBody := p.CompactErrorResponse(resp, signal)
+					compactResp, compactBody := p.CompactErrorResponse(resp, CompactFailure{Message: failure.Message, Payload: failure.Payload})
 					if p.ShouldFailover(compactResp.StatusCode, compactBody) {
 						return nil, p.FailoverError(ctx, compactResp, body, compactBody)
 					}
@@ -416,15 +484,17 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 				_ = resp.Body.Close()
 				return nil, handleErr
 			}
+			deliveryErr = handleErr
 			usage = result.Usage
 			responseID = strings.TrimSpace(result.ResponseID)
 			imageCount = result.ImageCount
+			imageFrameCount = result.ImageFrameCount
 			imageOutputSizes = result.ImageOutputSizes
 		}
 		break
 	}
 	defer func() { _ = resp.Body.Close() }()
-	serviceTier := p.ServiceTier(body)
+	serviceTier := requeststate.ExtractOpenAIServiceTierFromBody(body)
 	p.BindOwner(ctx, responseID)
 
 	if !profile.Shadow {
@@ -458,10 +528,11 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 	// count.
 	if imageCount > 0 {
 		forwardResult.ImageCount = imageCount
+		forwardResult.ImageFrameCount = imageFrameCount
 		forwardResult.ImageSize = imageSizeTier
 		forwardResult.ImageInputSize = imageInputSize
 		forwardResult.ImageOutputSizes = imageOutputSizes
 		forwardResult.BillingModel = imageBillingModel
 	}
-	return forwardResult, nil
+	return forwardResult, deliveryErr
 }

@@ -21,6 +21,7 @@ var (
 		{Name: "is_composite", Type: field.TypeBool, Default: false},
 		{Name: "status", Type: field.TypeString, Size: 20, Default: "active"},
 		{Name: "fast_mode_policy", Type: field.TypeString, Size: 32, Default: "follow_request"},
+		{Name: "force_claude_1h_cache", Type: field.TypeBool, Default: false},
 		{Name: "billing_mode", Type: field.TypeString, Size: 32, Default: "auto"},
 		{Name: "preferred_subscription_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "model_mapping", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
@@ -55,19 +56,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "api_keys_groups_api_keys",
-				Columns:    []*schema.Column{APIKeysColumns[32]},
+				Columns:    []*schema.Column{APIKeysColumns[33]},
 				RefColumns: []*schema.Column{GroupsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "api_keys_teams_api_keys",
-				Columns:    []*schema.Column{APIKeysColumns[33]},
+				Columns:    []*schema.Column{APIKeysColumns[34]},
 				RefColumns: []*schema.Column{TeamsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "api_keys_users_api_keys",
-				Columns:    []*schema.Column{APIKeysColumns[34]},
+				Columns:    []*schema.Column{APIKeysColumns[35]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -76,17 +77,17 @@ var (
 			{
 				Name:    "apikey_user_id",
 				Unique:  false,
-				Columns: []*schema.Column{APIKeysColumns[34]},
+				Columns: []*schema.Column{APIKeysColumns[35]},
 			},
 			{
 				Name:    "apikey_team_id",
 				Unique:  false,
-				Columns: []*schema.Column{APIKeysColumns[33]},
+				Columns: []*schema.Column{APIKeysColumns[34]},
 			},
 			{
 				Name:    "apikey_group_id",
 				Unique:  false,
-				Columns: []*schema.Column{APIKeysColumns[32]},
+				Columns: []*schema.Column{APIKeysColumns[33]},
 			},
 			{
 				Name:    "apikey_status",
@@ -101,17 +102,17 @@ var (
 			{
 				Name:    "apikey_last_used_at",
 				Unique:  false,
-				Columns: []*schema.Column{APIKeysColumns[13]},
+				Columns: []*schema.Column{APIKeysColumns[14]},
 			},
 			{
 				Name:    "apikey_quota_quota_used",
 				Unique:  false,
-				Columns: []*schema.Column{APIKeysColumns[16], APIKeysColumns[17]},
+				Columns: []*schema.Column{APIKeysColumns[17], APIKeysColumns[18]},
 			},
 			{
 				Name:    "apikey_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{APIKeysColumns[18]},
+				Columns: []*schema.Column{APIKeysColumns[19]},
 			},
 		},
 	}
@@ -552,6 +553,8 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "frame_count", Type: field.TypeInt, Default: 0},
+		{Name: "frame_duration_ms", Type: field.TypeInt, Default: 0},
 		{Name: "run_id", Type: field.TypeString, Size: 64},
 		{Name: "user_id", Type: field.TypeInt64},
 		{Name: "workspace_id", Type: field.TypeString, Nullable: true, Size: 64},
@@ -604,22 +607,22 @@ var (
 			{
 				Name:    "creativerun_run_id",
 				Unique:  true,
-				Columns: []*schema.Column{CreativeRunsColumns[3]},
+				Columns: []*schema.Column{CreativeRunsColumns[5]},
 			},
 			{
 				Name:    "creativerun_user_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{CreativeRunsColumns[4], CreativeRunsColumns[1]},
+				Columns: []*schema.Column{CreativeRunsColumns[6], CreativeRunsColumns[1]},
 			},
 			{
 				Name:    "creativerun_user_id_workspace_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{CreativeRunsColumns[4], CreativeRunsColumns[5], CreativeRunsColumns[1]},
+				Columns: []*schema.Column{CreativeRunsColumns[6], CreativeRunsColumns[7], CreativeRunsColumns[1]},
 			},
 			{
 				Name:    "creativerun_status",
 				Unique:  false,
-				Columns: []*schema.Column{CreativeRunsColumns[20]},
+				Columns: []*schema.Column{CreativeRunsColumns[22]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "status IN ('queued', 'running')",
 				},
@@ -627,7 +630,7 @@ var (
 			{
 				Name:    "creativerun_user_id_workspace_id_idempotency_key",
 				Unique:  true,
-				Columns: []*schema.Column{CreativeRunsColumns[4], CreativeRunsColumns[5], CreativeRunsColumns[19]},
+				Columns: []*schema.Column{CreativeRunsColumns[6], CreativeRunsColumns[7], CreativeRunsColumns[21]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "workspace_id IS NOT NULL AND idempotency_key IS NOT NULL AND idempotency_key <> ''",
 				},
@@ -676,6 +679,7 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "frame_count", Type: field.TypeInt, Default: 0},
 		{Name: "run_id", Type: field.TypeString, Size: 64},
 		{Name: "output_index", Type: field.TypeInt},
 		{Name: "status", Type: field.TypeString, Size: 20, Default: "pending"},
@@ -695,17 +699,17 @@ var (
 			{
 				Name:    "creativerunoutput_run_id_output_index",
 				Unique:  true,
-				Columns: []*schema.Column{CreativeRunOutputsColumns[3], CreativeRunOutputsColumns[4]},
+				Columns: []*schema.Column{CreativeRunOutputsColumns[4], CreativeRunOutputsColumns[5]},
 			},
 			{
 				Name:    "creativerunoutput_run_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{CreativeRunOutputsColumns[3], CreativeRunOutputsColumns[5]},
+				Columns: []*schema.Column{CreativeRunOutputsColumns[4], CreativeRunOutputsColumns[6]},
 			},
 			{
 				Name:    "creativerunoutput_transient_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{CreativeRunOutputsColumns[8]},
+				Columns: []*schema.Column{CreativeRunOutputsColumns[9]},
 			},
 		},
 	}
@@ -1872,9 +1876,60 @@ var (
 			},
 		},
 	}
+	// UsageExportTasksColumns holds the columns for the "usage_export_tasks" table.
+	UsageExportTasksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "scope", Type: field.TypeString, Size: 16},
+		{Name: "status", Type: field.TypeString, Size: 20},
+		{Name: "filters", Type: field.TypeJSON},
+		{Name: "created_by", Type: field.TypeInt64},
+		{Name: "total_rows", Type: field.TypeInt64, Default: 0},
+		{Name: "exported_rows", Type: field.TypeInt64, Default: 0},
+		{Name: "file_name", Type: field.TypeString, Nullable: true},
+		{Name: "file_path", Type: field.TypeString, Nullable: true},
+		{Name: "file_size_bytes", Type: field.TypeInt64, Default: 0},
+		{Name: "error_message", Type: field.TypeString, Nullable: true},
+		{Name: "canceled_by", Type: field.TypeInt64, Nullable: true},
+		{Name: "canceled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "started_at", Type: field.TypeTime, Nullable: true},
+		{Name: "finished_at", Type: field.TypeTime, Nullable: true},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
+	}
+	// UsageExportTasksTable holds the schema information for the "usage_export_tasks" table.
+	UsageExportTasksTable = &schema.Table{
+		Name:       "usage_export_tasks",
+		Columns:    UsageExportTasksColumns,
+		PrimaryKey: []*schema.Column{UsageExportTasksColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "usageexporttask_status_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{UsageExportTasksColumns[4], UsageExportTasksColumns[1]},
+			},
+			{
+				Name:    "usageexporttask_scope_created_by_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{UsageExportTasksColumns[3], UsageExportTasksColumns[6], UsageExportTasksColumns[1]},
+			},
+			{
+				Name:    "usageexporttask_scope_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{UsageExportTasksColumns[3], UsageExportTasksColumns[1]},
+			},
+			{
+				Name:    "usageexporttask_status_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{UsageExportTasksColumns[4], UsageExportTasksColumns[17]},
+			},
+		},
+	}
 	// UsageLogsColumns holds the columns for the "usage_logs" table.
 	UsageLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "image_frame_count", Type: field.TypeInt, Default: 0},
+		{Name: "image_cache_read_tokens", Type: field.TypeInt, Default: 0},
 		{Name: "request_source", Type: field.TypeString, Size: 32, Default: "user"},
 		{Name: "system_usage", Type: field.TypeJSON, Nullable: true},
 		{Name: "billing_user_id", Type: field.TypeInt64, Nullable: true},
@@ -1896,6 +1951,8 @@ var (
 		{Name: "cache_read_tokens", Type: field.TypeInt, Default: 0},
 		{Name: "cache_creation_5m_tokens", Type: field.TypeInt, Default: 0},
 		{Name: "cache_creation_1h_tokens", Type: field.TypeInt, Default: 0},
+		{Name: "cache_creation_30m_tokens", Type: field.TypeInt, Nullable: true},
+		{Name: "cache_creation_12h_tokens", Type: field.TypeInt, Nullable: true},
 		{Name: "input_cost", Type: field.TypeFloat64, Default: 0, SchemaType: map[string]string{"postgres": "decimal(20,10)"}},
 		{Name: "output_cost", Type: field.TypeFloat64, Default: 0, SchemaType: map[string]string{"postgres": "decimal(20,10)"}},
 		{Name: "cache_creation_cost", Type: field.TypeFloat64, Default: 0, SchemaType: map[string]string{"postgres": "decimal(20,10)"}},
@@ -1940,37 +1997,37 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "usage_logs_api_keys_usage_logs",
-				Columns:    []*schema.Column{UsageLogsColumns[51]},
+				Columns:    []*schema.Column{UsageLogsColumns[55]},
 				RefColumns: []*schema.Column{APIKeysColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "usage_logs_groups_usage_logs",
-				Columns:    []*schema.Column{UsageLogsColumns[52]},
+				Columns:    []*schema.Column{UsageLogsColumns[56]},
 				RefColumns: []*schema.Column{GroupsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "usage_logs_providers_usage_logs",
-				Columns:    []*schema.Column{UsageLogsColumns[53]},
+				Columns:    []*schema.Column{UsageLogsColumns[57]},
 				RefColumns: []*schema.Column{ProvidersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "usage_logs_teams_usage_logs",
-				Columns:    []*schema.Column{UsageLogsColumns[54]},
+				Columns:    []*schema.Column{UsageLogsColumns[58]},
 				RefColumns: []*schema.Column{TeamsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "usage_logs_users_usage_logs",
-				Columns:    []*schema.Column{UsageLogsColumns[55]},
+				Columns:    []*schema.Column{UsageLogsColumns[59]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "usage_logs_user_subscriptions_usage_logs",
-				Columns:    []*schema.Column{UsageLogsColumns[56]},
+				Columns:    []*schema.Column{UsageLogsColumns[60]},
 				RefColumns: []*schema.Column{UserSubscriptionsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1979,72 +2036,72 @@ var (
 			{
 				Name:    "usagelog_user_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[55]},
+				Columns: []*schema.Column{UsageLogsColumns[59]},
 			},
 			{
 				Name:    "usagelog_billing_user_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[3]},
+				Columns: []*schema.Column{UsageLogsColumns[5]},
 			},
 			{
 				Name:    "usagelog_team_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[54]},
+				Columns: []*schema.Column{UsageLogsColumns[58]},
 			},
 			{
 				Name:    "usagelog_api_key_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[51]},
+				Columns: []*schema.Column{UsageLogsColumns[55]},
 			},
 			{
 				Name:    "usagelog_provider_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[53]},
+				Columns: []*schema.Column{UsageLogsColumns[57]},
 			},
 			{
 				Name:    "usagelog_group_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[52]},
+				Columns: []*schema.Column{UsageLogsColumns[56]},
 			},
 			{
 				Name:    "usagelog_subscription_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[56]},
+				Columns: []*schema.Column{UsageLogsColumns[60]},
 			},
 			{
 				Name:    "usagelog_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[50]},
+				Columns: []*schema.Column{UsageLogsColumns[54]},
 			},
 			{
 				Name:    "usagelog_model",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[7]},
+				Columns: []*schema.Column{UsageLogsColumns[9]},
 			},
 			{
 				Name:    "usagelog_requested_model",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[8]},
+				Columns: []*schema.Column{UsageLogsColumns[10]},
 			},
 			{
 				Name:    "usagelog_request_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[6]},
+				Columns: []*schema.Column{UsageLogsColumns[8]},
 			},
 			{
 				Name:    "usagelog_user_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[55], UsageLogsColumns[50]},
+				Columns: []*schema.Column{UsageLogsColumns[59], UsageLogsColumns[54]},
 			},
 			{
 				Name:    "usagelog_api_key_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[51], UsageLogsColumns[50]},
+				Columns: []*schema.Column{UsageLogsColumns[55], UsageLogsColumns[54]},
 			},
 			{
 				Name:    "usagelog_group_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{UsageLogsColumns[52], UsageLogsColumns[50]},
+				Columns: []*schema.Column{UsageLogsColumns[56], UsageLogsColumns[54]},
 			},
 		},
 	}
@@ -2059,6 +2116,7 @@ var (
 		{Name: "role", Type: field.TypeString, Size: 20, Default: "user"},
 		{Name: "balance", Type: field.TypeFloat64, Default: 0, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
 		{Name: "frozen_balance", Type: field.TypeFloat64, Default: 0, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
+		{Name: "balance_recharge_multiplier", Type: field.TypeFloat64, Nullable: true, SchemaType: map[string]string{"postgres": "double precision"}},
 		{Name: "concurrency", Type: field.TypeInt, Default: 5},
 		{Name: "status", Type: field.TypeString, Size: 20, Default: "active"},
 		{Name: "preferred_locale", Type: field.TypeString, Nullable: true, Size: 35},
@@ -2087,7 +2145,7 @@ var (
 			{
 				Name:    "user_status",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[10]},
+				Columns: []*schema.Column{UsersColumns[11]},
 			},
 			{
 				Name:    "user_deleted_at",
@@ -2268,6 +2326,7 @@ var (
 		{Name: "monthly_usage_usd", Type: field.TypeFloat64, Default: 0, SchemaType: map[string]string{"postgres": "decimal(20,10)"}},
 		{Name: "assigned_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "source_order_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "refund_hold_operation_id", Type: field.TypeString, Nullable: true},
 		{Name: "notes", Type: field.TypeString, Nullable: true, SchemaType: map[string]string{"postgres": "text"}},
 		{Name: "plan_id", Type: field.TypeInt64},
 		{Name: "user_id", Type: field.TypeInt64},
@@ -2281,19 +2340,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "user_subscriptions_subscription_plans_subscriptions",
-				Columns:    []*schema.Column{UserSubscriptionsColumns[19]},
+				Columns:    []*schema.Column{UserSubscriptionsColumns[20]},
 				RefColumns: []*schema.Column{SubscriptionPlansColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "user_subscriptions_users_subscriptions",
-				Columns:    []*schema.Column{UserSubscriptionsColumns[20]},
+				Columns:    []*schema.Column{UserSubscriptionsColumns[21]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "user_subscriptions_users_assigned_subscriptions",
-				Columns:    []*schema.Column{UserSubscriptionsColumns[21]},
+				Columns:    []*schema.Column{UserSubscriptionsColumns[22]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -2302,12 +2361,12 @@ var (
 			{
 				Name:    "usersubscription_user_id",
 				Unique:  false,
-				Columns: []*schema.Column{UserSubscriptionsColumns[20]},
+				Columns: []*schema.Column{UserSubscriptionsColumns[21]},
 			},
 			{
 				Name:    "usersubscription_plan_id",
 				Unique:  false,
-				Columns: []*schema.Column{UserSubscriptionsColumns[19]},
+				Columns: []*schema.Column{UserSubscriptionsColumns[20]},
 			},
 			{
 				Name:    "usersubscription_status",
@@ -2332,17 +2391,17 @@ var (
 			{
 				Name:    "usersubscription_user_id_status_starts_at_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{UserSubscriptionsColumns[20], UserSubscriptionsColumns[6], UserSubscriptionsColumns[4], UserSubscriptionsColumns[5]},
+				Columns: []*schema.Column{UserSubscriptionsColumns[21], UserSubscriptionsColumns[6], UserSubscriptionsColumns[4], UserSubscriptionsColumns[5]},
 			},
 			{
 				Name:    "usersubscription_assigned_by",
 				Unique:  false,
-				Columns: []*schema.Column{UserSubscriptionsColumns[21]},
+				Columns: []*schema.Column{UserSubscriptionsColumns[22]},
 			},
 			{
 				Name:    "usersubscription_user_id_plan_id_starts_at",
 				Unique:  false,
-				Columns: []*schema.Column{UserSubscriptionsColumns[20], UserSubscriptionsColumns[19], UserSubscriptionsColumns[4]},
+				Columns: []*schema.Column{UserSubscriptionsColumns[21], UserSubscriptionsColumns[20], UserSubscriptionsColumns[4]},
 			},
 			{
 				Name:    "usersubscription_deleted_at",
@@ -2390,6 +2449,7 @@ var (
 		TeamMembershipsTable,
 		TeamOwnershipTransfersTable,
 		UsageCleanupTasksTable,
+		UsageExportTasksTable,
 		UsageLogsTable,
 		UsersTable,
 		UserAllowedGroupsTable,
@@ -2539,6 +2599,9 @@ func init() {
 	}
 	UsageCleanupTasksTable.Annotation = &entsql.Annotation{
 		Table: "usage_cleanup_tasks",
+	}
+	UsageExportTasksTable.Annotation = &entsql.Annotation{
+		Table: "usage_export_tasks",
 	}
 	UsageLogsTable.ForeignKeys[0].RefTable = APIKeysTable
 	UsageLogsTable.ForeignKeys[1].RefTable = GroupsTable

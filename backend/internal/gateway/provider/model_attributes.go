@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -11,10 +12,14 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/modelcatalog"
+	"github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
+	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/bridge"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/wirejson"
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/provider/modelrules"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
+	"github.com/TokenFlux/TokenRouter/internal/upstream"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/ollama"
 )
 
@@ -38,7 +43,7 @@ import (
 // group, and current client/upstream protocols. The first optional protocol
 // overrides the attempt route; request sessions are reused, otherwise
 // service.NewSession supplies one for the lookup.
-func ResolveModelAttributes(ctx context.Context, value *ExecutionProvider, model string, service *routing.ModelAttributeService, protocols ...string) (modelcatalog.Resolution, error) {
+func ResolveModelAttributes(ctx context.Context, value *ExecutionProvider, model string, service *routing.ModelAttributeService, protocols ...string) (modelrules.Resolution, error) {
 	upstreamProtocol := ""
 	if value != nil {
 		upstreamProtocol = string(value.Route.Protocol())
@@ -78,7 +83,7 @@ func ExecutionModelAttributes(value *ExecutionProvider, model string) modelcatal
 // ModelConversionOptions supplies known sampling restrictions and max-effort
 // support to protocol conversion. Unknown temperature/top_p remain allowed,
 // and unknown max support also permits the converter to retain that effort.
-func ModelConversionOptions(result modelcatalog.Resolution) bridge.RequestOptions {
+func ModelConversionOptions(result modelrules.Resolution) bridge.RequestOptions {
 	attrs := result.Attributes
 	max := attrs.EffortSupport("max")
 	return bridge.RequestOptions{
@@ -92,7 +97,7 @@ func ModelConversionOptions(result modelcatalog.Resolution) bridge.RequestOption
 // client thinking controls. The bridge resolves toggle, effort, budget bounds,
 // output space, and Antigravity Claude force-budget behavior into its
 // configuration or validation error.
-func GeminiThinking(result modelcatalog.Resolution, body []byte) (*bridge.GeminiThinkingConfig, error) {
+func GeminiThinking(result modelrules.Resolution, body []byte) (*bridge.GeminiThinkingConfig, error) {
 	attrs := result.Attributes
 	minimum, maximum := attrs.ReasoningBudget()
 	options := bridge.GeminiThinkingOptions{
@@ -118,7 +123,7 @@ func GeminiThinking(result modelcatalog.Resolution, body []byte) (*bridge.Gemini
 // with these same resolved attributes. Field-edit errors can return nil, while
 // final adaptive edits can return partial bytes with an error; callers adopt
 // the result only when successful.
-func ApplyModelAttributeParameters(body []byte, result modelcatalog.Resolution) ([]byte, error) {
+func ApplyModelAttributeParameters(body []byte, result modelrules.Resolution) ([]byte, error) {
 	result = result.ForRequest(ModelRequestState(body))
 	remove := append([]string(nil), result.Rules.DropFields...)
 	if value := result.Attributes.Temperature; value != nil && !*value {
@@ -209,7 +214,7 @@ func ApplyModelAttributeParameters(body []byte, result modelcatalog.Resolution) 
 // budget meaning disabled. Effort strings are copied away from parsed body
 // storage. Parsing is lenient and does not validate the full request, so
 // ingress validation remains the caller's responsibility.
-func ModelRequestState(body []byte) modelcatalog.RequestState {
+func ModelRequestState(body []byte) modelrules.RequestState {
 	var reasoning, effort, output, thinking, camelConfig, snakeConfig gjson.Result
 	// Read the controls in one pass so large inputs are skipped once. Each
 	// path keeps its first match, including null, as gjson.GetBytes does.
@@ -234,7 +239,7 @@ func ModelRequestState(body []byte) modelcatalog.RequestState {
 		}
 		return true
 	})
-	state := modelcatalog.RequestState{}
+	state := modelrules.RequestState{}
 	for _, value := range []gjson.Result{reasoning, effort, output} {
 		if value.Type == gjson.String && strings.TrimSpace(value.String()) != "" {
 			effort := strings.Clone(strings.ToLower(strings.TrimSpace(value.String())))
@@ -291,6 +296,9 @@ func ModelRequestState(body []byte) modelcatalog.RequestState {
 // retains the main model's resolution; named and default image tool models are
 // validated independently against the same request attribute session.
 func PrepareModelAttributeParameters(ctx context.Context, value *ExecutionProvider, model string, body []byte, service *routing.ModelAttributeService, protocols ...string) ([]byte, error) {
+	if err := upstream.ValidateGIFJSONControls(body); err != nil {
+		return nil, apperror.BadRequest("IMAGE_GIF_PARAMS_INVALID", err.Error())
+	}
 	if routing.ModelAttributesFromContext(ctx) == nil {
 		ctx = routing.WithModelAttributes(ctx, service)
 	}
@@ -322,6 +330,42 @@ func PrepareModelAttributeParameters(ctx context.Context, value *ExecutionProvid
 		}
 		if err := routing.RequireImageOutput(image.Attributes); err != nil {
 			return nil, err
+		}
+		// Lifecycle streaming belongs to Responses, while frame controls belong
+		// to its image tool. Normalize only the tool so OAuth event delivery remains intact.
+		if strings.EqualFold(tool.Get("output_format").String(), "gif") || tool.Get("frame_count").Exists() || tool.Get("frame_duration_ms").Exists() {
+			parsed := &upstream.ImageRequest{OutputFormat: tool.Get("output_format").String(), Size: tool.Get("size").String(), HasMask: tool.Get("input_image_mask").Exists()}
+			for _, field := range []struct {
+				name   string // numeric image control name
+				target **int  // parsed optional integer destination
+			}{{"frame_count", &parsed.FrameCount}, {"frame_duration_ms", &parsed.FrameDurationMS}, {"output_compression", &parsed.OutputCompression}} {
+				raw := tool.Get(field.name)
+				if raw.Exists() {
+					number, parseErr := strconv.Atoi(raw.Raw)
+					if raw.Type != gjson.Number || parseErr != nil {
+						return nil, apperror.BadRequest("IMAGE_GIF_PARAMS_INVALID", field.name+" must be an integer")
+					}
+					*field.target = &number
+				}
+			}
+			if raw := tool.Get("partial_images"); raw.Exists() && raw.Raw != "0" {
+				return nil, apperror.BadRequest("IMAGE_GIF_PARAMS_INVALID", "GIF output does not support partial images")
+			}
+			if err := parsed.NormalizeGIF(); err != nil {
+				return nil, apperror.BadRequest("IMAGE_GIF_PARAMS_INVALID", err.Error())
+			}
+			if err := RequireImageGIF(value, protocol.ProtocolOpenAIResponses, image.Attributes); err != nil {
+				return nil, err
+			}
+			prefix := "tools." + strconv.Itoa(index) + "."
+			body, err = sjson.SetBytes(body, prefix+"frame_count", *parsed.FrameCount)
+			if err != nil {
+				return nil, err
+			}
+			body, err = sjson.SetBytes(body, prefix+"frame_duration_ms", *parsed.FrameDurationMS)
+			if err != nil {
+				return nil, err
+			}
 		}
 		media := image.Attributes.Media
 		if media != nil && media.InputFidelity != nil && !*media.InputFidelity {
@@ -426,4 +470,15 @@ func ResolvedImageOutput(ctx context.Context, record *providercore.Record, model
 	}
 	supported := resolution.Attributes.OutputSupport("image")
 	return supported != nil && *supported
+}
+
+// RequireImageGIF checks provider transport policy and final model capabilities.
+// Administrators can declare formats for aliases through model attributes, but
+// those declarations cannot override a provider's disabled GIF switch or native
+// streaming-only endpoint. Unknown output formats do not establish GIF support.
+func RequireImageGIF(value *ExecutionProvider, operation protocol.ProtocolID, attrs modelcatalog.Attributes) error {
+	if value == nil || !ExecutionProtocolRecord(value).SupportsImageGIF(operation) || attrs.Media == nil || !slices.Contains(attrs.Media.OutputFormats, "gif") {
+		return apperror.BadRequest("IMAGE_GIF_UNSUPPORTED", "the selected provider or model does not support GIF output")
+	}
+	return nil
 }

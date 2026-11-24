@@ -35,6 +35,48 @@ func (_u *UsageLogUpdate) Where(ps ...predicate.UsageLog) *UsageLogUpdate {
 	return _u
 }
 
+// SetImageFrameCount sets the "image_frame_count" field.
+func (_u *UsageLogUpdate) SetImageFrameCount(v int) *UsageLogUpdate {
+	_u.mutation.ResetImageFrameCount()
+	_u.mutation.SetImageFrameCount(v)
+	return _u
+}
+
+// SetNillableImageFrameCount sets the "image_frame_count" field if the given value is not nil.
+func (_u *UsageLogUpdate) SetNillableImageFrameCount(v *int) *UsageLogUpdate {
+	if v != nil {
+		_u.SetImageFrameCount(*v)
+	}
+	return _u
+}
+
+// AddImageFrameCount adds value to the "image_frame_count" field.
+func (_u *UsageLogUpdate) AddImageFrameCount(v int) *UsageLogUpdate {
+	_u.mutation.AddImageFrameCount(v)
+	return _u
+}
+
+// SetImageCacheReadTokens sets the "image_cache_read_tokens" field.
+func (_u *UsageLogUpdate) SetImageCacheReadTokens(v int) *UsageLogUpdate {
+	_u.mutation.ResetImageCacheReadTokens()
+	_u.mutation.SetImageCacheReadTokens(v)
+	return _u
+}
+
+// SetNillableImageCacheReadTokens sets the "image_cache_read_tokens" field if the given value is not nil.
+func (_u *UsageLogUpdate) SetNillableImageCacheReadTokens(v *int) *UsageLogUpdate {
+	if v != nil {
+		_u.SetImageCacheReadTokens(*v)
+	}
+	return _u
+}
+
+// AddImageCacheReadTokens adds value to the "image_cache_read_tokens" field.
+func (_u *UsageLogUpdate) AddImageCacheReadTokens(v int) *UsageLogUpdate {
+	_u.mutation.AddImageCacheReadTokens(v)
+	return _u
+}
+
 // SetRequestSource sets the "request_source" field.
 func (_u *UsageLogUpdate) SetRequestSource(v string) *UsageLogUpdate {
 	_u.mutation.SetRequestSource(v)
@@ -554,6 +596,60 @@ func (_u *UsageLogUpdate) SetNillableCacheCreation1hTokens(v *int) *UsageLogUpda
 // AddCacheCreation1hTokens adds value to the "cache_creation_1h_tokens" field.
 func (_u *UsageLogUpdate) AddCacheCreation1hTokens(v int) *UsageLogUpdate {
 	_u.mutation.AddCacheCreation1hTokens(v)
+	return _u
+}
+
+// SetCacheCreation30mTokens sets the "cache_creation_30m_tokens" field.
+func (_u *UsageLogUpdate) SetCacheCreation30mTokens(v int) *UsageLogUpdate {
+	_u.mutation.ResetCacheCreation30mTokens()
+	_u.mutation.SetCacheCreation30mTokens(v)
+	return _u
+}
+
+// SetNillableCacheCreation30mTokens sets the "cache_creation_30m_tokens" field if the given value is not nil.
+func (_u *UsageLogUpdate) SetNillableCacheCreation30mTokens(v *int) *UsageLogUpdate {
+	if v != nil {
+		_u.SetCacheCreation30mTokens(*v)
+	}
+	return _u
+}
+
+// AddCacheCreation30mTokens adds value to the "cache_creation_30m_tokens" field.
+func (_u *UsageLogUpdate) AddCacheCreation30mTokens(v int) *UsageLogUpdate {
+	_u.mutation.AddCacheCreation30mTokens(v)
+	return _u
+}
+
+// ClearCacheCreation30mTokens clears the value of the "cache_creation_30m_tokens" field.
+func (_u *UsageLogUpdate) ClearCacheCreation30mTokens() *UsageLogUpdate {
+	_u.mutation.ClearCacheCreation30mTokens()
+	return _u
+}
+
+// SetCacheCreation12hTokens sets the "cache_creation_12h_tokens" field.
+func (_u *UsageLogUpdate) SetCacheCreation12hTokens(v int) *UsageLogUpdate {
+	_u.mutation.ResetCacheCreation12hTokens()
+	_u.mutation.SetCacheCreation12hTokens(v)
+	return _u
+}
+
+// SetNillableCacheCreation12hTokens sets the "cache_creation_12h_tokens" field if the given value is not nil.
+func (_u *UsageLogUpdate) SetNillableCacheCreation12hTokens(v *int) *UsageLogUpdate {
+	if v != nil {
+		_u.SetCacheCreation12hTokens(*v)
+	}
+	return _u
+}
+
+// AddCacheCreation12hTokens adds value to the "cache_creation_12h_tokens" field.
+func (_u *UsageLogUpdate) AddCacheCreation12hTokens(v int) *UsageLogUpdate {
+	_u.mutation.AddCacheCreation12hTokens(v)
+	return _u
+}
+
+// ClearCacheCreation12hTokens clears the value of the "cache_creation_12h_tokens" field.
+func (_u *UsageLogUpdate) ClearCacheCreation12hTokens() *UsageLogUpdate {
+	_u.mutation.ClearCacheCreation12hTokens()
 	return _u
 }
 
@@ -1322,6 +1418,18 @@ func (_u *UsageLogUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.ImageFrameCount(); ok {
+		_spec.SetField(usagelog.FieldImageFrameCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedImageFrameCount(); ok {
+		_spec.AddField(usagelog.FieldImageFrameCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ImageCacheReadTokens(); ok {
+		_spec.SetField(usagelog.FieldImageCacheReadTokens, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedImageCacheReadTokens(); ok {
+		_spec.AddField(usagelog.FieldImageCacheReadTokens, field.TypeInt, value)
+	}
 	if value, ok := _u.mutation.RequestSource(); ok {
 		_spec.SetField(usagelog.FieldRequestSource, field.TypeString, value)
 	}
@@ -1441,6 +1549,24 @@ func (_u *UsageLogUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedCacheCreation1hTokens(); ok {
 		_spec.AddField(usagelog.FieldCacheCreation1hTokens, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.CacheCreation30mTokens(); ok {
+		_spec.SetField(usagelog.FieldCacheCreation30mTokens, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCacheCreation30mTokens(); ok {
+		_spec.AddField(usagelog.FieldCacheCreation30mTokens, field.TypeInt, value)
+	}
+	if _u.mutation.CacheCreation30mTokensCleared() {
+		_spec.ClearField(usagelog.FieldCacheCreation30mTokens, field.TypeInt)
+	}
+	if value, ok := _u.mutation.CacheCreation12hTokens(); ok {
+		_spec.SetField(usagelog.FieldCacheCreation12hTokens, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCacheCreation12hTokens(); ok {
+		_spec.AddField(usagelog.FieldCacheCreation12hTokens, field.TypeInt, value)
+	}
+	if _u.mutation.CacheCreation12hTokensCleared() {
+		_spec.ClearField(usagelog.FieldCacheCreation12hTokens, field.TypeInt)
 	}
 	if value, ok := _u.mutation.InputCost(); ok {
 		_spec.SetField(usagelog.FieldInputCost, field.TypeFloat64, value)
@@ -1807,6 +1933,48 @@ type UsageLogUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *UsageLogMutation
+}
+
+// SetImageFrameCount sets the "image_frame_count" field.
+func (_u *UsageLogUpdateOne) SetImageFrameCount(v int) *UsageLogUpdateOne {
+	_u.mutation.ResetImageFrameCount()
+	_u.mutation.SetImageFrameCount(v)
+	return _u
+}
+
+// SetNillableImageFrameCount sets the "image_frame_count" field if the given value is not nil.
+func (_u *UsageLogUpdateOne) SetNillableImageFrameCount(v *int) *UsageLogUpdateOne {
+	if v != nil {
+		_u.SetImageFrameCount(*v)
+	}
+	return _u
+}
+
+// AddImageFrameCount adds value to the "image_frame_count" field.
+func (_u *UsageLogUpdateOne) AddImageFrameCount(v int) *UsageLogUpdateOne {
+	_u.mutation.AddImageFrameCount(v)
+	return _u
+}
+
+// SetImageCacheReadTokens sets the "image_cache_read_tokens" field.
+func (_u *UsageLogUpdateOne) SetImageCacheReadTokens(v int) *UsageLogUpdateOne {
+	_u.mutation.ResetImageCacheReadTokens()
+	_u.mutation.SetImageCacheReadTokens(v)
+	return _u
+}
+
+// SetNillableImageCacheReadTokens sets the "image_cache_read_tokens" field if the given value is not nil.
+func (_u *UsageLogUpdateOne) SetNillableImageCacheReadTokens(v *int) *UsageLogUpdateOne {
+	if v != nil {
+		_u.SetImageCacheReadTokens(*v)
+	}
+	return _u
+}
+
+// AddImageCacheReadTokens adds value to the "image_cache_read_tokens" field.
+func (_u *UsageLogUpdateOne) AddImageCacheReadTokens(v int) *UsageLogUpdateOne {
+	_u.mutation.AddImageCacheReadTokens(v)
+	return _u
 }
 
 // SetRequestSource sets the "request_source" field.
@@ -2328,6 +2496,60 @@ func (_u *UsageLogUpdateOne) SetNillableCacheCreation1hTokens(v *int) *UsageLogU
 // AddCacheCreation1hTokens adds value to the "cache_creation_1h_tokens" field.
 func (_u *UsageLogUpdateOne) AddCacheCreation1hTokens(v int) *UsageLogUpdateOne {
 	_u.mutation.AddCacheCreation1hTokens(v)
+	return _u
+}
+
+// SetCacheCreation30mTokens sets the "cache_creation_30m_tokens" field.
+func (_u *UsageLogUpdateOne) SetCacheCreation30mTokens(v int) *UsageLogUpdateOne {
+	_u.mutation.ResetCacheCreation30mTokens()
+	_u.mutation.SetCacheCreation30mTokens(v)
+	return _u
+}
+
+// SetNillableCacheCreation30mTokens sets the "cache_creation_30m_tokens" field if the given value is not nil.
+func (_u *UsageLogUpdateOne) SetNillableCacheCreation30mTokens(v *int) *UsageLogUpdateOne {
+	if v != nil {
+		_u.SetCacheCreation30mTokens(*v)
+	}
+	return _u
+}
+
+// AddCacheCreation30mTokens adds value to the "cache_creation_30m_tokens" field.
+func (_u *UsageLogUpdateOne) AddCacheCreation30mTokens(v int) *UsageLogUpdateOne {
+	_u.mutation.AddCacheCreation30mTokens(v)
+	return _u
+}
+
+// ClearCacheCreation30mTokens clears the value of the "cache_creation_30m_tokens" field.
+func (_u *UsageLogUpdateOne) ClearCacheCreation30mTokens() *UsageLogUpdateOne {
+	_u.mutation.ClearCacheCreation30mTokens()
+	return _u
+}
+
+// SetCacheCreation12hTokens sets the "cache_creation_12h_tokens" field.
+func (_u *UsageLogUpdateOne) SetCacheCreation12hTokens(v int) *UsageLogUpdateOne {
+	_u.mutation.ResetCacheCreation12hTokens()
+	_u.mutation.SetCacheCreation12hTokens(v)
+	return _u
+}
+
+// SetNillableCacheCreation12hTokens sets the "cache_creation_12h_tokens" field if the given value is not nil.
+func (_u *UsageLogUpdateOne) SetNillableCacheCreation12hTokens(v *int) *UsageLogUpdateOne {
+	if v != nil {
+		_u.SetCacheCreation12hTokens(*v)
+	}
+	return _u
+}
+
+// AddCacheCreation12hTokens adds value to the "cache_creation_12h_tokens" field.
+func (_u *UsageLogUpdateOne) AddCacheCreation12hTokens(v int) *UsageLogUpdateOne {
+	_u.mutation.AddCacheCreation12hTokens(v)
+	return _u
+}
+
+// ClearCacheCreation12hTokens clears the value of the "cache_creation_12h_tokens" field.
+func (_u *UsageLogUpdateOne) ClearCacheCreation12hTokens() *UsageLogUpdateOne {
+	_u.mutation.ClearCacheCreation12hTokens()
 	return _u
 }
 
@@ -3126,6 +3348,18 @@ func (_u *UsageLogUpdateOne) sqlSave(ctx context.Context) (_node *UsageLog, err 
 			}
 		}
 	}
+	if value, ok := _u.mutation.ImageFrameCount(); ok {
+		_spec.SetField(usagelog.FieldImageFrameCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedImageFrameCount(); ok {
+		_spec.AddField(usagelog.FieldImageFrameCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ImageCacheReadTokens(); ok {
+		_spec.SetField(usagelog.FieldImageCacheReadTokens, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedImageCacheReadTokens(); ok {
+		_spec.AddField(usagelog.FieldImageCacheReadTokens, field.TypeInt, value)
+	}
 	if value, ok := _u.mutation.RequestSource(); ok {
 		_spec.SetField(usagelog.FieldRequestSource, field.TypeString, value)
 	}
@@ -3245,6 +3479,24 @@ func (_u *UsageLogUpdateOne) sqlSave(ctx context.Context) (_node *UsageLog, err 
 	}
 	if value, ok := _u.mutation.AddedCacheCreation1hTokens(); ok {
 		_spec.AddField(usagelog.FieldCacheCreation1hTokens, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.CacheCreation30mTokens(); ok {
+		_spec.SetField(usagelog.FieldCacheCreation30mTokens, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCacheCreation30mTokens(); ok {
+		_spec.AddField(usagelog.FieldCacheCreation30mTokens, field.TypeInt, value)
+	}
+	if _u.mutation.CacheCreation30mTokensCleared() {
+		_spec.ClearField(usagelog.FieldCacheCreation30mTokens, field.TypeInt)
+	}
+	if value, ok := _u.mutation.CacheCreation12hTokens(); ok {
+		_spec.SetField(usagelog.FieldCacheCreation12hTokens, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCacheCreation12hTokens(); ok {
+		_spec.AddField(usagelog.FieldCacheCreation12hTokens, field.TypeInt, value)
+	}
+	if _u.mutation.CacheCreation12hTokensCleared() {
+		_spec.ClearField(usagelog.FieldCacheCreation12hTokens, field.TypeInt)
 	}
 	if value, ok := _u.mutation.InputCost(); ok {
 		_spec.SetField(usagelog.FieldInputCost, field.TypeFloat64, value)

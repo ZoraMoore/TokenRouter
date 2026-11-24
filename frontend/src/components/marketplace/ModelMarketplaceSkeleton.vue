@@ -52,11 +52,32 @@ const { t } = useI18n()
           :key="model"
           class="min-w-0 rounded-surface border border-gray-200 p-4 dark:border-dark-600"
         >
-          <Skeleton width="65%" :height="20" />
-          <div class="mt-3 space-y-4">
-            <Skeleton width="40%" :height="12" />
-            <Skeleton :height="36" />
-            <Skeleton width="50%" :height="12" />
+          <div class="flex items-center justify-between gap-2">
+            <Skeleton width="45%" :height="20" />
+            <div class="flex gap-1">
+              <Skeleton v-for="tag in 3" :key="tag" :width="20" :height="20" />
+            </div>
+          </div>
+          <div class="mt-1 flex items-center gap-1.5">
+            <Skeleton :width="24" :height="18" />
+            <Skeleton :width="62" :height="12" />
+            <Skeleton :width="12" :height="12" />
+          </div>
+          <div class="mt-4 space-y-2">
+            <div
+              v-for="quote in 2"
+              :key="quote"
+              class="flex min-h-5 items-center justify-between gap-3"
+            >
+              <Skeleton :width="68" :height="14" />
+              <Skeleton :width="86" :height="14" />
+            </div>
+          </div>
+          <div
+            class="mt-3 flex min-h-8 items-center justify-between gap-2 border-t border-gray-100 pt-3 dark:border-dark-700"
+          >
+            <Skeleton :width="144" :height="16" />
+            <Skeleton :width="12" :height="12" />
           </div>
         </div>
       </div>

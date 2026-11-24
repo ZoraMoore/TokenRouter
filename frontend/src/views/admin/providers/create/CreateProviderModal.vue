@@ -372,7 +372,7 @@
                   <p>{{ t('admin.providers.gemini.providerType.apiKeyNote') }}</p>
                   <a
                     :href="geminiHelpLinks.apiKey"
-                    class="font-medium text-primary-600 hover:underline dark:text-primary-500"
+                    class="font-medium text-link"
                     target="_blank"
                     rel="noreferrer"
                   >
@@ -419,7 +419,7 @@
                       {{ t('admin.providers.gemini.oauthType.codeAssistRequirement') }}
                       <a
                         :href="geminiHelpLinks.gcpProject"
-                        class="ml-1 text-primary-600 hover:underline dark:text-primary-500"
+                        class="ml-1 text-link"
                         target="_blank"
                         rel="noreferrer"
                         @click.stop
@@ -968,9 +968,11 @@
             :allowed-models="allowedModels"
             v-model:mappings="modelMappings"
             :models="
-              isOpenAIOAuthCategory && openAIOAuthWhitelist?.configured
-                ? openAIOAuthWhitelist.models
-                : undefined
+              form.platform === 'qoder'
+                ? []
+                : isOpenAIOAuthCategory && openAIOAuthWhitelist?.configured
+                  ? openAIOAuthWhitelist.models
+                  : undefined
             "
             :hint="
               isOpenAIOAuthCategory
@@ -1317,6 +1319,13 @@
                 :hint="t('admin.providers.openai.flattenNamespacesDesc')"
                 testid="create-openai-flatten-namespaces-toggle"
               />
+              <SettingToggleRow
+                v-if="isOpenAIOAuthCategory || providerCategory === 'apikey'"
+                id="create-openai-images-gif"
+                v-model="openAIImagesGIFEnabled"
+                :label="t('admin.providers.openai.imagesGIFEnabled')"
+                :hint="t('admin.providers.openai.imagesGIFEnabledDesc')"
+              />
               <template v-if="providerCategory === 'apikey'">
                 <SettingToggleRow
                   id="create-openai-continuation-supported"
@@ -1632,7 +1641,7 @@
                 href="https://policies.google.com/terms"
                 target="_blank"
                 rel="noreferrer"
-                class="text-sm text-primary-600 hover:underline dark:text-primary-500"
+                class="text-sm text-link"
               >
                 {{ t('admin.providers.gemini.setupGuide.links.countryCheck') }}
               </a>
@@ -1641,7 +1650,7 @@
                 href="https://policies.google.com/country-association-form"
                 target="_blank"
                 rel="noreferrer"
-                class="text-sm text-primary-600 hover:underline dark:text-primary-500"
+                class="text-sm text-link"
               >
                 修改归属地
               </a>
@@ -1650,7 +1659,7 @@
                 href="https://gemini.google.com/gems/create?hl=en-US&pli=1"
                 target="_blank"
                 rel="noreferrer"
-                class="text-sm text-primary-600 hover:underline dark:text-primary-500"
+                class="text-sm text-link"
               >
                 {{ t('admin.providers.gemini.setupGuide.links.geminiWebActivation') }}
               </a>
@@ -1659,7 +1668,7 @@
                 href="https://console.cloud.google.com"
                 target="_blank"
                 rel="noreferrer"
-                class="text-sm text-primary-600 hover:underline dark:text-primary-500"
+                class="text-sm text-link"
               >
                 {{ t('admin.providers.gemini.setupGuide.links.gcpProject') }}
               </a>
@@ -1755,7 +1764,7 @@
             :href="geminiQuotaDocs.codeAssist"
             target="_blank"
             rel="noreferrer"
-            class="text-sm text-primary-600 hover:underline dark:text-primary-500"
+            class="text-sm text-link"
           >
             {{ t('admin.providers.gemini.quotaPolicy.docs.codeAssist') }}
           </a>
@@ -1763,7 +1772,7 @@
             :href="geminiQuotaDocs.aiStudio"
             target="_blank"
             rel="noreferrer"
-            class="text-sm text-primary-600 hover:underline dark:text-primary-500"
+            class="text-sm text-link"
           >
             {{ t('admin.providers.gemini.quotaPolicy.docs.aiStudio') }}
           </a>
@@ -1771,7 +1780,7 @@
             :href="geminiQuotaDocs.vertex"
             target="_blank"
             rel="noreferrer"
-            class="text-sm text-primary-600 hover:underline dark:text-primary-500"
+            class="text-sm text-link"
           >
             {{ t('admin.providers.gemini.quotaPolicy.docs.vertex') }}
           </a>
@@ -1788,7 +1797,7 @@
             :href="geminiHelpLinks.apiKey"
             target="_blank"
             rel="noreferrer"
-            class="text-sm text-primary-600 hover:underline dark:text-primary-500"
+            class="text-sm text-link"
           >
             {{ t('admin.providers.gemini.providerType.apiKeyLink') }}
           </a>
@@ -1796,7 +1805,7 @@
             :href="geminiHelpLinks.aiStudioPricing"
             target="_blank"
             rel="noreferrer"
-            class="text-sm text-primary-600 hover:underline dark:text-primary-500"
+            class="text-sm text-link"
           >
             {{ t('admin.providers.gemini.providerType.quotaLink') }}
           </a>
@@ -2470,6 +2479,8 @@ const openAINativeCompactionV2Mode = ref<OpenAICompactMode>('force_on')
 // HTTP continuation starts disabled and is enabled only by the administrator for upstream previous_response_id support.
 const openAIResponsesContinuationSupported = ref(false)
 // Image URL backfill starts disabled and is serialized only for OpenAI API Key providers.
+/** GIF defaults to enabled for each new OpenAI provider draft. */
+const openAIImagesGIFEnabled = ref(true)
 const openAIImagesURLToB64JSON = ref(false)
 const responsesWSConnectionMode = ref<ResponsesWSConnectionMode>(RESPONSES_WS_POOLED)
 const codexCLIOnlyAllowClaudeCodeEnabled = ref(false)
@@ -3161,6 +3172,7 @@ watch(
       openAIResponseTierBillingEnabled.value = false
       openaiFlattenNamespacesEnabled.value = false
       openAIResponsesContinuationSupported.value = false
+      openAIImagesGIFEnabled.value = true
       openAIImagesURLToB64JSON.value = false
       responsesWSConnectionMode.value = RESPONSES_WS_POOLED
       codexCLIOnlyAllowClaudeCodeEnabled.value = false
@@ -3580,6 +3592,7 @@ const resetForm = () => {
   openAICompactMode.value = 'force_on'
   openAINativeCompactionV2Mode.value = 'force_on'
   openAIResponsesContinuationSupported.value = false
+  openAIImagesGIFEnabled.value = true
   openAIImagesURLToB64JSON.value = false
   responsesWSConnectionMode.value = RESPONSES_WS_POOLED
   codexCLIOnlyAllowClaudeCodeEnabled.value = false
@@ -3685,6 +3698,7 @@ const buildOpenAIExtra = (base?: Record<string, unknown>) =>
       codexImageResponsesModel: codexImageResponsesModel.value,
       openAICompactMode: openAICompactMode.value,
       openAINativeCompactionV2Mode: openAINativeCompactionV2Mode.value,
+      openAIImagesGIFEnabled: openAIImagesGIFEnabled.value,
       openAIImagesURLToB64JSON: openAIImagesURLToB64JSON.value,
       openAIResponsesContinuationSupported: openAIResponsesContinuationSupported.value,
     },

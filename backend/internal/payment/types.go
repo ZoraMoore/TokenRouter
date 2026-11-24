@@ -23,18 +23,25 @@ import (
 // stages rather than one interchangeable status value.
 
 const (
+	// CodePaymentCreateUnconfirmed identifies uncertain external creation so callers
+	// keep the committed merchant order available for signed callback recovery.
+	CodePaymentCreateUnconfirmed = "PAYMENT_CREATE_UNCONFIRMED"
+
 	// Payment method labels include canonical visible methods, historical
 	// aliases, and adapter identities interpreted by configuration and dispatch.
 	TypeAlipay PaymentType = "alipay" // visible Alipay method
 	TypeWxpay  PaymentType = "wxpay"  // visible WeChat method
 	// historical official Alipay alias.
 	TypeAlipayDirect PaymentType = "alipay_direct"
-	TypeWxpayDirect  PaymentType = "wxpay_direct"
-	TypeStripe       PaymentType = "stripe"
-	TypeCard         PaymentType = "card"
-	TypeLink         PaymentType = "link"
-	TypeEasyPay      PaymentType = "easypay"
-	TypeAirwallex    PaymentType = "airwallex"
+	// historical official WeChat alias.
+	TypeWxpayDirect PaymentType = "wxpay_direct"
+	TypeStripe      PaymentType = "stripe"  // hosted Stripe checkout method
+	TypeCard        PaymentType = "card"    // historical Stripe card alias
+	TypeLink        PaymentType = "link"    // historical Stripe Link alias
+	TypeEasyPay     PaymentType = "easypay" // EasyPay adapter identity
+	TypeEPUSDT      PaymentType = "epusdt"  // EPUSDT EPay cryptocurrency checkout
+	// Airwallex checkout adapter identity.
+	TypeAirwallex PaymentType = "airwallex"
 
 	// Order status constants shared across payment and service layers.
 	OrderStatusPending    = "PENDING"
@@ -287,6 +294,11 @@ type RefundQueryRequest struct {
 	OrderID  string // stored merchant order number
 	RefundID string // known provider refund identity
 	Amount   string // supplied formatted query amount
+	Currency string // expected gateway currency
+	// EarliestCreatedAt bounds Stripe discovery and verification of an
+	// administrator-supplied ID. A saved ID uses a zero value because it has
+	// already been bound to this local refund.
+	EarliestCreatedAt time.Time
 }
 
 // RefundResponse carries the provider refund identity and normalized

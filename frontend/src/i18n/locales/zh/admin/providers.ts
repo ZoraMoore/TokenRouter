@@ -130,7 +130,6 @@ export default {
     editProvider: '编辑提供商',
     deleteProvider: '删除提供商',
     searchProviders: '搜索提供商...',
-    filterHint: '按平台、类型、状态、Privacy 或分组筛选',
     privacyFilter: 'Privacy 状态',
     notes: '备注',
     notesPlaceholder: '请输入备注',
@@ -1041,6 +1040,8 @@ export default {
       ultrafastBilling: 'UltraFast 档位计费',
       ultrafastBillingDesc:
         '按上游响应的 service_tier 结算。响应未给出可识别的档位时，采用发往上游的请求档位。最终档位为 ultrafast 时，输入、输出、缓存读写均按各自标准 Token 单价的 6 倍计费。',
+      imagesGIFEnabled: 'GIF 生成',
+      imagesGIFEnabledDesc: '默认开启。上游不支持 GIF 动画输出时，请关闭此开关。',
       imagesURLToB64JSON: '自动补全图片 Base64',
       imagesURLToB64JSONDesc:
         '非流式生图结果只有 URL 时，下载图片并补全 b64_json。明确请求 URL 格式时不转换；下载失败仍返回原始 URL。',
@@ -1866,6 +1867,21 @@ export default {
     qoderProvider: 'Qoder 提供商',
     grokProvider: 'Grok 提供商',
     qoder: {
+      catalogTitle: '上游模型属性（{count}）',
+      emptyCatalog: '上游返回的模型目录为空。',
+      defaultModel: '默认模型',
+      alias: '请求别名',
+      identity: '公共型号',
+      inputOutput: '输入 / 输出上限（tokens）',
+      windows: '可选上下文（tokens）',
+      defaultWindow: '默认上下文（tokens）',
+      efforts: '推理档位',
+      defaultThinking: '默认推理',
+      canDisable: '允许关闭推理',
+      upstreamVision: '上游支持视觉输入',
+      modelsNotObserved: '当前账号目录未返回这些名称：{models}',
+      viewUpstreamUsage: '查看上游用量',
+      enterpriseUsage: '用量由上游企业账号管理。',
       site: {
         label: 'Qoder 站点',
         global: '国际站',

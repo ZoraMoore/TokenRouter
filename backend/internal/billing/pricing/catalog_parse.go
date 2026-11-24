@@ -197,6 +197,9 @@ func ParsePricingEntries(rawData map[string]json.RawMessage) (map[string]*Catalo
 
 		pricing := &CatalogModelPricing{
 			InputPricePresent:           entry.InputCostPerToken != nil,
+			CacheCreation30mPrice:       entry.CacheCreation30mPrice,
+			CacheCreation12hPrice:       entry.CacheCreation12hPrice,
+			OutputPricePresent:          entry.OutputCostPerToken != nil,
 			CatalogRules:                entry.Clone(),
 			CacheCreation1hPricePresent: entry.CacheCreationInputTokenCostAbove1hr != nil,
 			PriorityInputPresent:        entry.Source != "" && entry.InputCostPerTokenPriority != nil,
@@ -208,6 +211,7 @@ func ParsePricingEntries(rawData map[string]json.RawMessage) (map[string]*Catalo
 			ContextPrices:               entry.ContextPrices,
 			CacheCreationPricePresent:   entry.CacheCreationInputTokenCost != nil,
 			CacheReadPricePresent:       entry.CacheReadInputTokenCost != nil,
+			ImageCacheReadPricePresent:  entry.CacheReadInputImageTokenCost != nil,
 			ImagePricePresent:           entry.OutputCostPerImage != nil,
 			ImageInputPricePresent:      entry.InputCostPerImageToken != nil,
 			ImageOutputPricePresent:     entry.OutputCostPerImageToken != nil,
@@ -226,7 +230,11 @@ func ParsePricingEntries(rawData map[string]json.RawMessage) (map[string]*Catalo
 		// models.dev publishes independent text buckets; an absent side keeps text
 		// settlement unavailable while separately declared media amounts remain usable.
 		if entry.Source == "models.dev" && (entry.InputCostPerToken == nil || entry.OutputCostPerToken == nil) {
-			pricing.TokenPricingAbsent = true
+			// An image-only output can supply a complete token quote without any
+			// text-output amount. Mixed-output entries still require both text sides.
+			completeImageRates := entry.Mode == "image_generation" && entry.OutputCostPerImageToken != nil &&
+				(entry.InputCostPerToken != nil || entry.InputCostPerImageToken != nil)
+			pricing.TokenPricingAbsent = !completeImageRates
 		}
 		// Legacy files may use supported_input_modalities. Use that list when the
 		// preferred list is empty so compatibility modality lookup can still identify inputs.
@@ -254,6 +262,9 @@ func ParsePricingEntries(rawData map[string]json.RawMessage) (map[string]*Catalo
 		}
 		if entry.CacheCreationInputTokenCostAbove1hr != nil {
 			pricing.CacheCreationInputTokenCostAbove1hr = *entry.CacheCreationInputTokenCostAbove1hr
+		}
+		if entry.CacheReadInputImageTokenCost != nil {
+			pricing.CacheReadInputImageTokenCost = *entry.CacheReadInputImageTokenCost
 		}
 		if entry.CacheReadInputTokenCost != nil {
 			pricing.CacheReadInputTokenCost = *entry.CacheReadInputTokenCost

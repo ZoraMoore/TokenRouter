@@ -10,11 +10,12 @@ import (
 	creativeprovider "github.com/TokenFlux/TokenRouter/internal/creative/provider"
 	"github.com/TokenFlux/TokenRouter/internal/egress"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/provider/selection"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
-	"github.com/TokenFlux/TokenRouter/internal/modelcatalog"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/provider/modelrules"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 )
@@ -65,7 +66,7 @@ func provideCreativeExecutor(cfg *config.Config, groups creativeprovider.Executi
 		}
 		value := result.Provider
 		selection := &creative.Selection{ProviderID: value.Record.ID, Platform: value.Record.Platform, Acquired: result.Acquired, Waiting: result.WaitPlan != nil, Release: result.ReleaseFunc}
-		selection.ResolveAttributes = func(ctx context.Context, model string) (modelcatalog.Resolution, error) {
+		selection.ResolveAttributes = func(ctx context.Context, model string) (modelrules.Resolution, error) {
 			return gatewayprovider.ResolveModelAttributes(ctx, value, model, attributes)
 		}
 		selection.ResolveModel = func(ctx context.Context, model string) string {
@@ -79,6 +80,15 @@ func provideCreativeExecutor(cfg *config.Config, groups creativeprovider.Executi
 			// 任务排队期间，管理员可能已经从 OAuth 名单中移除了这个图片型号。
 			if err := gatewayprovider.CheckOpenAIOAuthRequestModels(ctx, value, model, nil); err != nil {
 				return nil, err
+			}
+			if run.FrameCount > 0 {
+				resolved, err := gatewayprovider.ResolveModelAttributes(ctx, value, model, attributes)
+				if err != nil {
+					return nil, err
+				}
+				if err := gatewayprovider.RequireImageGIF(value, creative.OperationProtocol(value.Record.Platform, run.Operation), resolved.Attributes); err != nil {
+					return nil, creative.CreativeNonRetryableError("GIF output is unavailable on the selected provider")
+				}
 			}
 			return targets.ForProvider(value).ExecutePlatform(ctx, value.Record.Platform, run, payload, model)
 		}
@@ -102,6 +112,7 @@ func provideCreativeExecutor(cfg *config.Config, groups creativeprovider.Executi
 	if targets != nil {
 		out.OpenAI = func(ctx context.Context, run creative.CreativeRun) (*creative.Selection, error) {
 			id := run.GroupID
+			ctx = media.WithImageGIFRequirement(ctx, run.FrameCount > 0)
 			value, _, err := choices.SelectProviderWithSchedulerForImages(ctx, &id, "", run.Model, nil, provider.OpenAIImagesCapabilityNative)
 			return project(value, err)
 		}
@@ -128,12 +139,13 @@ func provideCreativeExecutor(cfg *config.Config, groups creativeprovider.Executi
 func provideCreativeTargets(cfg *config.Config, auxiliary *gatewayhttp.OpenAIAuxiliary, tokens *provider.GeminiTokenSource, activity *gatewayRequestActivity) *gatewayprovider.CreativeTargets {
 	requests := auxiliary.Requests
 	return &gatewayprovider.CreativeTargets{
-		Requests:     requests,
-		Credentials:  requests.Credentials,
-		Identity:     requests.Identity,
-		Transport:    requests.Transport,
-		Routes:       provideGrokRoutes(cfg, nil),
-		GeminiTokens: tokens,
-		Enter:        activity.Enter,
+		Requests:       requests,
+		ImageResponses: requests.BuildImageResponses,
+		Credentials:    requests.Credentials,
+		Identity:       requests.Identity,
+		Transport:      requests.Transport,
+		Routes:         provideGrokRoutes(cfg, nil),
+		GeminiTokens:   tokens,
+		Enter:          activity.Enter,
 	}
 }

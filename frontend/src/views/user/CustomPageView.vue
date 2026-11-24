@@ -65,7 +65,7 @@
 
           <div
             ref="markdownContainer"
-            class="markdown-page-content flex-1 h-full overflow-auto p-6 md:p-10"
+            class="markdown-page-content text-link-content flex-1 h-full overflow-auto p-6 md:p-10"
             v-html="renderedHtml"
             @scroll="onContentScroll"
           ></div>
@@ -313,9 +313,11 @@ async function fetchAndRenderMarkdown(slug: string) {
         : match,
     )
 
-    // Sanitize parser output before adding anchors; configured embedded frames
-    // retain the explicitly allowed attributes used by this page's content format.
-    const html = marked.parse(raw) as string
+    // Pass the parser options with the call, so single newlines stay line breaks
+    // whichever other view last changed the shared marked defaults. Sanitize the
+    // output before adding anchors; configured embedded frames retain the
+    // explicitly allowed attributes used by this page's content format.
+    const html = marked.parse(raw, { async: false, breaks: true, gfm: true })
     const sanitized = DOMPurify.sanitize(html, {
       ADD_TAGS: ['iframe'],
       ADD_ATTR: ['allowfullscreen', 'frameborder', 'src'],
@@ -655,9 +657,6 @@ onUnmounted(() => {
 }
 .markdown-page-content li {
   @apply mb-1;
-}
-.markdown-page-content a {
-  @apply text-primary-500 hover:text-primary-600 underline;
 }
 .markdown-page-content blockquote {
   @apply border-l-4 border-gray-300 dark:border-dark-500 pl-4 italic text-gray-600 dark:text-dark-300 my-4;

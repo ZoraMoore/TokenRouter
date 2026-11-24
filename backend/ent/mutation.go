@@ -50,6 +50,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/ent/tlsfingerprintprofile"
 	"github.com/TokenFlux/TokenRouter/ent/tlsfingerprintrouter"
 	"github.com/TokenFlux/TokenRouter/ent/usagecleanuptask"
+	"github.com/TokenFlux/TokenRouter/ent/usageexporttask"
 	"github.com/TokenFlux/TokenRouter/ent/usagelog"
 	"github.com/TokenFlux/TokenRouter/ent/user"
 	"github.com/TokenFlux/TokenRouter/ent/userallowedgroup"
@@ -111,6 +112,7 @@ const (
 	TypeTeamMembership           = "TeamMembership"
 	TypeTeamOwnershipTransfer    = "TeamOwnershipTransfer"
 	TypeUsageCleanupTask         = "UsageCleanupTask"
+	TypeUsageExportTask          = "UsageExportTask"
 	TypeUsageLog                 = "UsageLog"
 	TypeUser                     = "User"
 	TypeUserAllowedGroup         = "UserAllowedGroup"
@@ -135,6 +137,7 @@ type APIKeyMutation struct {
 	is_composite                    *bool
 	status                          *string
 	fast_mode_policy                *string
+	force_claude_1h_cache           *bool
 	billing_mode                    *string
 	preferred_subscription_id       *int64
 	addpreferred_subscription_id    *int64
@@ -755,6 +758,42 @@ func (m *APIKeyMutation) OldFastModePolicy(ctx context.Context) (v string, err e
 // ResetFastModePolicy resets all changes to the "fast_mode_policy" field.
 func (m *APIKeyMutation) ResetFastModePolicy() {
 	m.fast_mode_policy = nil
+}
+
+// SetForceClaude1hCache sets the "force_claude_1h_cache" field.
+func (m *APIKeyMutation) SetForceClaude1hCache(b bool) {
+	m.force_claude_1h_cache = &b
+}
+
+// ForceClaude1hCache returns the value of the "force_claude_1h_cache" field in the mutation.
+func (m *APIKeyMutation) ForceClaude1hCache() (r bool, exists bool) {
+	v := m.force_claude_1h_cache
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldForceClaude1hCache returns the old "force_claude_1h_cache" field's value of the APIKey entity.
+// If the APIKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APIKeyMutation) OldForceClaude1hCache(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldForceClaude1hCache is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldForceClaude1hCache requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldForceClaude1hCache: %w", err)
+	}
+	return oldValue.ForceClaude1hCache, nil
+}
+
+// ResetForceClaude1hCache resets all changes to the "force_claude_1h_cache" field.
+func (m *APIKeyMutation) ResetForceClaude1hCache() {
+	m.force_claude_1h_cache = nil
 }
 
 // SetBillingMode sets the "billing_mode" field.
@@ -2142,7 +2181,7 @@ func (m *APIKeyMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *APIKeyMutation) Fields() []string {
-	fields := make([]string, 0, 34)
+	fields := make([]string, 0, 35)
 	if m.created_at != nil {
 		fields = append(fields, apikey.FieldCreatedAt)
 	}
@@ -2178,6 +2217,9 @@ func (m *APIKeyMutation) Fields() []string {
 	}
 	if m.fast_mode_policy != nil {
 		fields = append(fields, apikey.FieldFastModePolicy)
+	}
+	if m.force_claude_1h_cache != nil {
+		fields = append(fields, apikey.FieldForceClaude1hCache)
 	}
 	if m.billing_mode != nil {
 		fields = append(fields, apikey.FieldBillingMode)
@@ -2277,6 +2319,8 @@ func (m *APIKeyMutation) Field(name string) (ent.Value, bool) {
 		return m.Status()
 	case apikey.FieldFastModePolicy:
 		return m.FastModePolicy()
+	case apikey.FieldForceClaude1hCache:
+		return m.ForceClaude1hCache()
 	case apikey.FieldBillingMode:
 		return m.BillingMode()
 	case apikey.FieldPreferredSubscriptionID:
@@ -2354,6 +2398,8 @@ func (m *APIKeyMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldStatus(ctx)
 	case apikey.FieldFastModePolicy:
 		return m.OldFastModePolicy(ctx)
+	case apikey.FieldForceClaude1hCache:
+		return m.OldForceClaude1hCache(ctx)
 	case apikey.FieldBillingMode:
 		return m.OldBillingMode(ctx)
 	case apikey.FieldPreferredSubscriptionID:
@@ -2490,6 +2536,13 @@ func (m *APIKeyMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetFastModePolicy(v)
+		return nil
+	case apikey.FieldForceClaude1hCache:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetForceClaude1hCache(v)
 		return nil
 	case apikey.FieldBillingMode:
 		v, ok := value.(string)
@@ -2939,6 +2992,9 @@ func (m *APIKeyMutation) ResetField(name string) error {
 		return nil
 	case apikey.FieldFastModePolicy:
 		m.ResetFastModePolicy()
+		return nil
+	case apikey.FieldForceClaude1hCache:
+		m.ResetForceClaude1hCache()
 		return nil
 	case apikey.FieldBillingMode:
 		m.ResetBillingMode()
@@ -13883,6 +13939,10 @@ type CreativeRunMutation struct {
 	id                                  *int64
 	created_at                          *time.Time
 	updated_at                          *time.Time
+	frame_count                         *int
+	addframe_count                      *int
+	frame_duration_ms                   *int
+	addframe_duration_ms                *int
 	run_id                              *string
 	user_id                             *int64
 	adduser_id                          *int64
@@ -14116,6 +14176,118 @@ func (m *CreativeRunMutation) OldUpdatedAt(ctx context.Context) (v time.Time, er
 // ResetUpdatedAt resets all changes to the "updated_at" field.
 func (m *CreativeRunMutation) ResetUpdatedAt() {
 	m.updated_at = nil
+}
+
+// SetFrameCount sets the "frame_count" field.
+func (m *CreativeRunMutation) SetFrameCount(i int) {
+	m.frame_count = &i
+	m.addframe_count = nil
+}
+
+// FrameCount returns the value of the "frame_count" field in the mutation.
+func (m *CreativeRunMutation) FrameCount() (r int, exists bool) {
+	v := m.frame_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFrameCount returns the old "frame_count" field's value of the CreativeRun entity.
+// If the CreativeRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CreativeRunMutation) OldFrameCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFrameCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFrameCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFrameCount: %w", err)
+	}
+	return oldValue.FrameCount, nil
+}
+
+// AddFrameCount adds i to the "frame_count" field.
+func (m *CreativeRunMutation) AddFrameCount(i int) {
+	if m.addframe_count != nil {
+		*m.addframe_count += i
+	} else {
+		m.addframe_count = &i
+	}
+}
+
+// AddedFrameCount returns the value that was added to the "frame_count" field in this mutation.
+func (m *CreativeRunMutation) AddedFrameCount() (r int, exists bool) {
+	v := m.addframe_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFrameCount resets all changes to the "frame_count" field.
+func (m *CreativeRunMutation) ResetFrameCount() {
+	m.frame_count = nil
+	m.addframe_count = nil
+}
+
+// SetFrameDurationMs sets the "frame_duration_ms" field.
+func (m *CreativeRunMutation) SetFrameDurationMs(i int) {
+	m.frame_duration_ms = &i
+	m.addframe_duration_ms = nil
+}
+
+// FrameDurationMs returns the value of the "frame_duration_ms" field in the mutation.
+func (m *CreativeRunMutation) FrameDurationMs() (r int, exists bool) {
+	v := m.frame_duration_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFrameDurationMs returns the old "frame_duration_ms" field's value of the CreativeRun entity.
+// If the CreativeRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CreativeRunMutation) OldFrameDurationMs(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFrameDurationMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFrameDurationMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFrameDurationMs: %w", err)
+	}
+	return oldValue.FrameDurationMs, nil
+}
+
+// AddFrameDurationMs adds i to the "frame_duration_ms" field.
+func (m *CreativeRunMutation) AddFrameDurationMs(i int) {
+	if m.addframe_duration_ms != nil {
+		*m.addframe_duration_ms += i
+	} else {
+		m.addframe_duration_ms = &i
+	}
+}
+
+// AddedFrameDurationMs returns the value that was added to the "frame_duration_ms" field in this mutation.
+func (m *CreativeRunMutation) AddedFrameDurationMs() (r int, exists bool) {
+	v := m.addframe_duration_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFrameDurationMs resets all changes to the "frame_duration_ms" field.
+func (m *CreativeRunMutation) ResetFrameDurationMs() {
+	m.frame_duration_ms = nil
+	m.addframe_duration_ms = nil
 }
 
 // SetRunID sets the "run_id" field.
@@ -16171,12 +16343,18 @@ func (m *CreativeRunMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CreativeRunMutation) Fields() []string {
-	fields := make([]string, 0, 44)
+	fields := make([]string, 0, 46)
 	if m.created_at != nil {
 		fields = append(fields, creativerun.FieldCreatedAt)
 	}
 	if m.updated_at != nil {
 		fields = append(fields, creativerun.FieldUpdatedAt)
+	}
+	if m.frame_count != nil {
+		fields = append(fields, creativerun.FieldFrameCount)
+	}
+	if m.frame_duration_ms != nil {
+		fields = append(fields, creativerun.FieldFrameDurationMs)
 	}
 	if m.run_id != nil {
 		fields = append(fields, creativerun.FieldRunID)
@@ -16316,6 +16494,10 @@ func (m *CreativeRunMutation) Field(name string) (ent.Value, bool) {
 		return m.CreatedAt()
 	case creativerun.FieldUpdatedAt:
 		return m.UpdatedAt()
+	case creativerun.FieldFrameCount:
+		return m.FrameCount()
+	case creativerun.FieldFrameDurationMs:
+		return m.FrameDurationMs()
 	case creativerun.FieldRunID:
 		return m.RunID()
 	case creativerun.FieldUserID:
@@ -16413,6 +16595,10 @@ func (m *CreativeRunMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldCreatedAt(ctx)
 	case creativerun.FieldUpdatedAt:
 		return m.OldUpdatedAt(ctx)
+	case creativerun.FieldFrameCount:
+		return m.OldFrameCount(ctx)
+	case creativerun.FieldFrameDurationMs:
+		return m.OldFrameDurationMs(ctx)
 	case creativerun.FieldRunID:
 		return m.OldRunID(ctx)
 	case creativerun.FieldUserID:
@@ -16519,6 +16705,20 @@ func (m *CreativeRunMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUpdatedAt(v)
+		return nil
+	case creativerun.FieldFrameCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFrameCount(v)
+		return nil
+	case creativerun.FieldFrameDurationMs:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFrameDurationMs(v)
 		return nil
 	case creativerun.FieldRunID:
 		v, ok := value.(string)
@@ -16822,6 +17022,12 @@ func (m *CreativeRunMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *CreativeRunMutation) AddedFields() []string {
 	var fields []string
+	if m.addframe_count != nil {
+		fields = append(fields, creativerun.FieldFrameCount)
+	}
+	if m.addframe_duration_ms != nil {
+		fields = append(fields, creativerun.FieldFrameDurationMs)
+	}
 	if m.adduser_id != nil {
 		fields = append(fields, creativerun.FieldUserID)
 	}
@@ -16878,6 +17084,10 @@ func (m *CreativeRunMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *CreativeRunMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case creativerun.FieldFrameCount:
+		return m.AddedFrameCount()
+	case creativerun.FieldFrameDurationMs:
+		return m.AddedFrameDurationMs()
 	case creativerun.FieldUserID:
 		return m.AddedUserID()
 	case creativerun.FieldGroupID:
@@ -16919,6 +17129,20 @@ func (m *CreativeRunMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *CreativeRunMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case creativerun.FieldFrameCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFrameCount(v)
+		return nil
+	case creativerun.FieldFrameDurationMs:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFrameDurationMs(v)
+		return nil
 	case creativerun.FieldUserID:
 		v, ok := value.(int64)
 		if !ok {
@@ -17144,6 +17368,12 @@ func (m *CreativeRunMutation) ResetField(name string) error {
 		return nil
 	case creativerun.FieldUpdatedAt:
 		m.ResetUpdatedAt()
+		return nil
+	case creativerun.FieldFrameCount:
+		m.ResetFrameCount()
+		return nil
+	case creativerun.FieldFrameDurationMs:
+		m.ResetFrameDurationMs()
 		return nil
 	case creativerun.FieldRunID:
 		m.ResetRunID()
@@ -18239,6 +18469,8 @@ type CreativeRunOutputMutation struct {
 	id                   *int64
 	created_at           *time.Time
 	updated_at           *time.Time
+	frame_count          *int
+	addframe_count       *int
 	run_id               *string
 	output_index         *int
 	addoutput_index      *int
@@ -18424,6 +18656,62 @@ func (m *CreativeRunOutputMutation) OldUpdatedAt(ctx context.Context) (v time.Ti
 // ResetUpdatedAt resets all changes to the "updated_at" field.
 func (m *CreativeRunOutputMutation) ResetUpdatedAt() {
 	m.updated_at = nil
+}
+
+// SetFrameCount sets the "frame_count" field.
+func (m *CreativeRunOutputMutation) SetFrameCount(i int) {
+	m.frame_count = &i
+	m.addframe_count = nil
+}
+
+// FrameCount returns the value of the "frame_count" field in the mutation.
+func (m *CreativeRunOutputMutation) FrameCount() (r int, exists bool) {
+	v := m.frame_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFrameCount returns the old "frame_count" field's value of the CreativeRunOutput entity.
+// If the CreativeRunOutput object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CreativeRunOutputMutation) OldFrameCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFrameCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFrameCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFrameCount: %w", err)
+	}
+	return oldValue.FrameCount, nil
+}
+
+// AddFrameCount adds i to the "frame_count" field.
+func (m *CreativeRunOutputMutation) AddFrameCount(i int) {
+	if m.addframe_count != nil {
+		*m.addframe_count += i
+	} else {
+		m.addframe_count = &i
+	}
+}
+
+// AddedFrameCount returns the value that was added to the "frame_count" field in this mutation.
+func (m *CreativeRunOutputMutation) AddedFrameCount() (r int, exists bool) {
+	v := m.addframe_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFrameCount resets all changes to the "frame_count" field.
+func (m *CreativeRunOutputMutation) ResetFrameCount() {
+	m.frame_count = nil
+	m.addframe_count = nil
 }
 
 // SetRunID sets the "run_id" field.
@@ -18903,12 +19191,15 @@ func (m *CreativeRunOutputMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CreativeRunOutputMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 12)
 	if m.created_at != nil {
 		fields = append(fields, creativerunoutput.FieldCreatedAt)
 	}
 	if m.updated_at != nil {
 		fields = append(fields, creativerunoutput.FieldUpdatedAt)
+	}
+	if m.frame_count != nil {
+		fields = append(fields, creativerunoutput.FieldFrameCount)
 	}
 	if m.run_id != nil {
 		fields = append(fields, creativerunoutput.FieldRunID)
@@ -18949,6 +19240,8 @@ func (m *CreativeRunOutputMutation) Field(name string) (ent.Value, bool) {
 		return m.CreatedAt()
 	case creativerunoutput.FieldUpdatedAt:
 		return m.UpdatedAt()
+	case creativerunoutput.FieldFrameCount:
+		return m.FrameCount()
 	case creativerunoutput.FieldRunID:
 		return m.RunID()
 	case creativerunoutput.FieldOutputIndex:
@@ -18980,6 +19273,8 @@ func (m *CreativeRunOutputMutation) OldField(ctx context.Context, name string) (
 		return m.OldCreatedAt(ctx)
 	case creativerunoutput.FieldUpdatedAt:
 		return m.OldUpdatedAt(ctx)
+	case creativerunoutput.FieldFrameCount:
+		return m.OldFrameCount(ctx)
 	case creativerunoutput.FieldRunID:
 		return m.OldRunID(ctx)
 	case creativerunoutput.FieldOutputIndex:
@@ -19020,6 +19315,13 @@ func (m *CreativeRunOutputMutation) SetField(name string, value ent.Value) error
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUpdatedAt(v)
+		return nil
+	case creativerunoutput.FieldFrameCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFrameCount(v)
 		return nil
 	case creativerunoutput.FieldRunID:
 		v, ok := value.(string)
@@ -19092,6 +19394,9 @@ func (m *CreativeRunOutputMutation) SetField(name string, value ent.Value) error
 // this mutation.
 func (m *CreativeRunOutputMutation) AddedFields() []string {
 	var fields []string
+	if m.addframe_count != nil {
+		fields = append(fields, creativerunoutput.FieldFrameCount)
+	}
 	if m.addoutput_index != nil {
 		fields = append(fields, creativerunoutput.FieldOutputIndex)
 	}
@@ -19106,6 +19411,8 @@ func (m *CreativeRunOutputMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *CreativeRunOutputMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case creativerunoutput.FieldFrameCount:
+		return m.AddedFrameCount()
 	case creativerunoutput.FieldOutputIndex:
 		return m.AddedOutputIndex()
 	case creativerunoutput.FieldByteSize:
@@ -19119,6 +19426,13 @@ func (m *CreativeRunOutputMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *CreativeRunOutputMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case creativerunoutput.FieldFrameCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFrameCount(v)
+		return nil
 	case creativerunoutput.FieldOutputIndex:
 		v, ok := value.(int)
 		if !ok {
@@ -19204,6 +19518,9 @@ func (m *CreativeRunOutputMutation) ResetField(name string) error {
 		return nil
 	case creativerunoutput.FieldUpdatedAt:
 		m.ResetUpdatedAt()
+		return nil
+	case creativerunoutput.FieldFrameCount:
+		m.ResetFrameCount()
 		return nil
 	case creativerunoutput.FieldRunID:
 		m.ResetRunID()
@@ -51946,12 +52263,1546 @@ func (m *UsageCleanupTaskMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown UsageCleanupTask edge %s", name)
 }
 
+// UsageExportTaskMutation represents an operation that mutates the UsageExportTask nodes in the graph.
+type UsageExportTaskMutation struct {
+	config
+	op                 Op
+	typ                string
+	id                 *int64
+	created_at         *time.Time
+	updated_at         *time.Time
+	scope              *string
+	status             *string
+	filters            *jsontext.Value
+	appendfilters      jsontext.Value
+	created_by         *int64
+	addcreated_by      *int64
+	total_rows         *int64
+	addtotal_rows      *int64
+	exported_rows      *int64
+	addexported_rows   *int64
+	file_name          *string
+	file_path          *string
+	file_size_bytes    *int64
+	addfile_size_bytes *int64
+	error_message      *string
+	canceled_by        *int64
+	addcanceled_by     *int64
+	canceled_at        *time.Time
+	started_at         *time.Time
+	finished_at        *time.Time
+	expires_at         *time.Time
+	clearedFields      map[string]struct{}
+	done               bool
+	oldValue           func(context.Context) (*UsageExportTask, error)
+	predicates         []predicate.UsageExportTask
+}
+
+var _ ent.Mutation = (*UsageExportTaskMutation)(nil)
+
+// usageexporttaskOption allows management of the mutation configuration using functional options.
+type usageexporttaskOption func(*UsageExportTaskMutation)
+
+// newUsageExportTaskMutation creates new mutation for the UsageExportTask entity.
+func newUsageExportTaskMutation(c config, op Op, opts ...usageexporttaskOption) *UsageExportTaskMutation {
+	m := &UsageExportTaskMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeUsageExportTask,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withUsageExportTaskID sets the ID field of the mutation.
+func withUsageExportTaskID(id int64) usageexporttaskOption {
+	return func(m *UsageExportTaskMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *UsageExportTask
+		)
+		m.oldValue = func(ctx context.Context) (*UsageExportTask, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().UsageExportTask.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withUsageExportTask sets the old UsageExportTask of the mutation.
+func withUsageExportTask(node *UsageExportTask) usageexporttaskOption {
+	return func(m *UsageExportTaskMutation) {
+		m.oldValue = func(context.Context) (*UsageExportTask, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m UsageExportTaskMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m UsageExportTaskMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *UsageExportTaskMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *UsageExportTaskMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().UsageExportTask.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *UsageExportTaskMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *UsageExportTaskMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *UsageExportTaskMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *UsageExportTaskMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *UsageExportTaskMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *UsageExportTaskMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetScope sets the "scope" field.
+func (m *UsageExportTaskMutation) SetScope(s string) {
+	m.scope = &s
+}
+
+// Scope returns the value of the "scope" field in the mutation.
+func (m *UsageExportTaskMutation) Scope() (r string, exists bool) {
+	v := m.scope
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScope returns the old "scope" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldScope(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScope is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScope requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScope: %w", err)
+	}
+	return oldValue.Scope, nil
+}
+
+// ResetScope resets all changes to the "scope" field.
+func (m *UsageExportTaskMutation) ResetScope() {
+	m.scope = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *UsageExportTaskMutation) SetStatus(s string) {
+	m.status = &s
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *UsageExportTaskMutation) Status() (r string, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldStatus(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *UsageExportTaskMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetFilters sets the "filters" field.
+func (m *UsageExportTaskMutation) SetFilters(j jsontext.Value) {
+	m.filters = &j
+	m.appendfilters = nil
+}
+
+// Filters returns the value of the "filters" field in the mutation.
+func (m *UsageExportTaskMutation) Filters() (r jsontext.Value, exists bool) {
+	v := m.filters
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFilters returns the old "filters" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldFilters(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFilters is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFilters requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFilters: %w", err)
+	}
+	return oldValue.Filters, nil
+}
+
+// AppendFilters adds j to the "filters" field.
+func (m *UsageExportTaskMutation) AppendFilters(j jsontext.Value) {
+	m.appendfilters = append(m.appendfilters, j...)
+}
+
+// AppendedFilters returns the list of values that were appended to the "filters" field in this mutation.
+func (m *UsageExportTaskMutation) AppendedFilters() (jsontext.Value, bool) {
+	if len(m.appendfilters) == 0 {
+		return nil, false
+	}
+	return m.appendfilters, true
+}
+
+// ResetFilters resets all changes to the "filters" field.
+func (m *UsageExportTaskMutation) ResetFilters() {
+	m.filters = nil
+	m.appendfilters = nil
+}
+
+// SetCreatedBy sets the "created_by" field.
+func (m *UsageExportTaskMutation) SetCreatedBy(i int64) {
+	m.created_by = &i
+	m.addcreated_by = nil
+}
+
+// CreatedBy returns the value of the "created_by" field in the mutation.
+func (m *UsageExportTaskMutation) CreatedBy() (r int64, exists bool) {
+	v := m.created_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedBy returns the old "created_by" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldCreatedBy(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedBy: %w", err)
+	}
+	return oldValue.CreatedBy, nil
+}
+
+// AddCreatedBy adds i to the "created_by" field.
+func (m *UsageExportTaskMutation) AddCreatedBy(i int64) {
+	if m.addcreated_by != nil {
+		*m.addcreated_by += i
+	} else {
+		m.addcreated_by = &i
+	}
+}
+
+// AddedCreatedBy returns the value that was added to the "created_by" field in this mutation.
+func (m *UsageExportTaskMutation) AddedCreatedBy() (r int64, exists bool) {
+	v := m.addcreated_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCreatedBy resets all changes to the "created_by" field.
+func (m *UsageExportTaskMutation) ResetCreatedBy() {
+	m.created_by = nil
+	m.addcreated_by = nil
+}
+
+// SetTotalRows sets the "total_rows" field.
+func (m *UsageExportTaskMutation) SetTotalRows(i int64) {
+	m.total_rows = &i
+	m.addtotal_rows = nil
+}
+
+// TotalRows returns the value of the "total_rows" field in the mutation.
+func (m *UsageExportTaskMutation) TotalRows() (r int64, exists bool) {
+	v := m.total_rows
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTotalRows returns the old "total_rows" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldTotalRows(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTotalRows is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTotalRows requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTotalRows: %w", err)
+	}
+	return oldValue.TotalRows, nil
+}
+
+// AddTotalRows adds i to the "total_rows" field.
+func (m *UsageExportTaskMutation) AddTotalRows(i int64) {
+	if m.addtotal_rows != nil {
+		*m.addtotal_rows += i
+	} else {
+		m.addtotal_rows = &i
+	}
+}
+
+// AddedTotalRows returns the value that was added to the "total_rows" field in this mutation.
+func (m *UsageExportTaskMutation) AddedTotalRows() (r int64, exists bool) {
+	v := m.addtotal_rows
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTotalRows resets all changes to the "total_rows" field.
+func (m *UsageExportTaskMutation) ResetTotalRows() {
+	m.total_rows = nil
+	m.addtotal_rows = nil
+}
+
+// SetExportedRows sets the "exported_rows" field.
+func (m *UsageExportTaskMutation) SetExportedRows(i int64) {
+	m.exported_rows = &i
+	m.addexported_rows = nil
+}
+
+// ExportedRows returns the value of the "exported_rows" field in the mutation.
+func (m *UsageExportTaskMutation) ExportedRows() (r int64, exists bool) {
+	v := m.exported_rows
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExportedRows returns the old "exported_rows" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldExportedRows(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExportedRows is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExportedRows requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExportedRows: %w", err)
+	}
+	return oldValue.ExportedRows, nil
+}
+
+// AddExportedRows adds i to the "exported_rows" field.
+func (m *UsageExportTaskMutation) AddExportedRows(i int64) {
+	if m.addexported_rows != nil {
+		*m.addexported_rows += i
+	} else {
+		m.addexported_rows = &i
+	}
+}
+
+// AddedExportedRows returns the value that was added to the "exported_rows" field in this mutation.
+func (m *UsageExportTaskMutation) AddedExportedRows() (r int64, exists bool) {
+	v := m.addexported_rows
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetExportedRows resets all changes to the "exported_rows" field.
+func (m *UsageExportTaskMutation) ResetExportedRows() {
+	m.exported_rows = nil
+	m.addexported_rows = nil
+}
+
+// SetFileName sets the "file_name" field.
+func (m *UsageExportTaskMutation) SetFileName(s string) {
+	m.file_name = &s
+}
+
+// FileName returns the value of the "file_name" field in the mutation.
+func (m *UsageExportTaskMutation) FileName() (r string, exists bool) {
+	v := m.file_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFileName returns the old "file_name" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldFileName(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFileName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFileName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFileName: %w", err)
+	}
+	return oldValue.FileName, nil
+}
+
+// ClearFileName clears the value of the "file_name" field.
+func (m *UsageExportTaskMutation) ClearFileName() {
+	m.file_name = nil
+	m.clearedFields[usageexporttask.FieldFileName] = struct{}{}
+}
+
+// FileNameCleared returns if the "file_name" field was cleared in this mutation.
+func (m *UsageExportTaskMutation) FileNameCleared() bool {
+	_, ok := m.clearedFields[usageexporttask.FieldFileName]
+	return ok
+}
+
+// ResetFileName resets all changes to the "file_name" field.
+func (m *UsageExportTaskMutation) ResetFileName() {
+	m.file_name = nil
+	delete(m.clearedFields, usageexporttask.FieldFileName)
+}
+
+// SetFilePath sets the "file_path" field.
+func (m *UsageExportTaskMutation) SetFilePath(s string) {
+	m.file_path = &s
+}
+
+// FilePath returns the value of the "file_path" field in the mutation.
+func (m *UsageExportTaskMutation) FilePath() (r string, exists bool) {
+	v := m.file_path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFilePath returns the old "file_path" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldFilePath(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFilePath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFilePath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFilePath: %w", err)
+	}
+	return oldValue.FilePath, nil
+}
+
+// ClearFilePath clears the value of the "file_path" field.
+func (m *UsageExportTaskMutation) ClearFilePath() {
+	m.file_path = nil
+	m.clearedFields[usageexporttask.FieldFilePath] = struct{}{}
+}
+
+// FilePathCleared returns if the "file_path" field was cleared in this mutation.
+func (m *UsageExportTaskMutation) FilePathCleared() bool {
+	_, ok := m.clearedFields[usageexporttask.FieldFilePath]
+	return ok
+}
+
+// ResetFilePath resets all changes to the "file_path" field.
+func (m *UsageExportTaskMutation) ResetFilePath() {
+	m.file_path = nil
+	delete(m.clearedFields, usageexporttask.FieldFilePath)
+}
+
+// SetFileSizeBytes sets the "file_size_bytes" field.
+func (m *UsageExportTaskMutation) SetFileSizeBytes(i int64) {
+	m.file_size_bytes = &i
+	m.addfile_size_bytes = nil
+}
+
+// FileSizeBytes returns the value of the "file_size_bytes" field in the mutation.
+func (m *UsageExportTaskMutation) FileSizeBytes() (r int64, exists bool) {
+	v := m.file_size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFileSizeBytes returns the old "file_size_bytes" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldFileSizeBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFileSizeBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFileSizeBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFileSizeBytes: %w", err)
+	}
+	return oldValue.FileSizeBytes, nil
+}
+
+// AddFileSizeBytes adds i to the "file_size_bytes" field.
+func (m *UsageExportTaskMutation) AddFileSizeBytes(i int64) {
+	if m.addfile_size_bytes != nil {
+		*m.addfile_size_bytes += i
+	} else {
+		m.addfile_size_bytes = &i
+	}
+}
+
+// AddedFileSizeBytes returns the value that was added to the "file_size_bytes" field in this mutation.
+func (m *UsageExportTaskMutation) AddedFileSizeBytes() (r int64, exists bool) {
+	v := m.addfile_size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFileSizeBytes resets all changes to the "file_size_bytes" field.
+func (m *UsageExportTaskMutation) ResetFileSizeBytes() {
+	m.file_size_bytes = nil
+	m.addfile_size_bytes = nil
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (m *UsageExportTaskMutation) SetErrorMessage(s string) {
+	m.error_message = &s
+}
+
+// ErrorMessage returns the value of the "error_message" field in the mutation.
+func (m *UsageExportTaskMutation) ErrorMessage() (r string, exists bool) {
+	v := m.error_message
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldErrorMessage returns the old "error_message" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldErrorMessage(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldErrorMessage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldErrorMessage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldErrorMessage: %w", err)
+	}
+	return oldValue.ErrorMessage, nil
+}
+
+// ClearErrorMessage clears the value of the "error_message" field.
+func (m *UsageExportTaskMutation) ClearErrorMessage() {
+	m.error_message = nil
+	m.clearedFields[usageexporttask.FieldErrorMessage] = struct{}{}
+}
+
+// ErrorMessageCleared returns if the "error_message" field was cleared in this mutation.
+func (m *UsageExportTaskMutation) ErrorMessageCleared() bool {
+	_, ok := m.clearedFields[usageexporttask.FieldErrorMessage]
+	return ok
+}
+
+// ResetErrorMessage resets all changes to the "error_message" field.
+func (m *UsageExportTaskMutation) ResetErrorMessage() {
+	m.error_message = nil
+	delete(m.clearedFields, usageexporttask.FieldErrorMessage)
+}
+
+// SetCanceledBy sets the "canceled_by" field.
+func (m *UsageExportTaskMutation) SetCanceledBy(i int64) {
+	m.canceled_by = &i
+	m.addcanceled_by = nil
+}
+
+// CanceledBy returns the value of the "canceled_by" field in the mutation.
+func (m *UsageExportTaskMutation) CanceledBy() (r int64, exists bool) {
+	v := m.canceled_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCanceledBy returns the old "canceled_by" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldCanceledBy(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCanceledBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCanceledBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCanceledBy: %w", err)
+	}
+	return oldValue.CanceledBy, nil
+}
+
+// AddCanceledBy adds i to the "canceled_by" field.
+func (m *UsageExportTaskMutation) AddCanceledBy(i int64) {
+	if m.addcanceled_by != nil {
+		*m.addcanceled_by += i
+	} else {
+		m.addcanceled_by = &i
+	}
+}
+
+// AddedCanceledBy returns the value that was added to the "canceled_by" field in this mutation.
+func (m *UsageExportTaskMutation) AddedCanceledBy() (r int64, exists bool) {
+	v := m.addcanceled_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearCanceledBy clears the value of the "canceled_by" field.
+func (m *UsageExportTaskMutation) ClearCanceledBy() {
+	m.canceled_by = nil
+	m.addcanceled_by = nil
+	m.clearedFields[usageexporttask.FieldCanceledBy] = struct{}{}
+}
+
+// CanceledByCleared returns if the "canceled_by" field was cleared in this mutation.
+func (m *UsageExportTaskMutation) CanceledByCleared() bool {
+	_, ok := m.clearedFields[usageexporttask.FieldCanceledBy]
+	return ok
+}
+
+// ResetCanceledBy resets all changes to the "canceled_by" field.
+func (m *UsageExportTaskMutation) ResetCanceledBy() {
+	m.canceled_by = nil
+	m.addcanceled_by = nil
+	delete(m.clearedFields, usageexporttask.FieldCanceledBy)
+}
+
+// SetCanceledAt sets the "canceled_at" field.
+func (m *UsageExportTaskMutation) SetCanceledAt(t time.Time) {
+	m.canceled_at = &t
+}
+
+// CanceledAt returns the value of the "canceled_at" field in the mutation.
+func (m *UsageExportTaskMutation) CanceledAt() (r time.Time, exists bool) {
+	v := m.canceled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCanceledAt returns the old "canceled_at" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldCanceledAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCanceledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCanceledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCanceledAt: %w", err)
+	}
+	return oldValue.CanceledAt, nil
+}
+
+// ClearCanceledAt clears the value of the "canceled_at" field.
+func (m *UsageExportTaskMutation) ClearCanceledAt() {
+	m.canceled_at = nil
+	m.clearedFields[usageexporttask.FieldCanceledAt] = struct{}{}
+}
+
+// CanceledAtCleared returns if the "canceled_at" field was cleared in this mutation.
+func (m *UsageExportTaskMutation) CanceledAtCleared() bool {
+	_, ok := m.clearedFields[usageexporttask.FieldCanceledAt]
+	return ok
+}
+
+// ResetCanceledAt resets all changes to the "canceled_at" field.
+func (m *UsageExportTaskMutation) ResetCanceledAt() {
+	m.canceled_at = nil
+	delete(m.clearedFields, usageexporttask.FieldCanceledAt)
+}
+
+// SetStartedAt sets the "started_at" field.
+func (m *UsageExportTaskMutation) SetStartedAt(t time.Time) {
+	m.started_at = &t
+}
+
+// StartedAt returns the value of the "started_at" field in the mutation.
+func (m *UsageExportTaskMutation) StartedAt() (r time.Time, exists bool) {
+	v := m.started_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartedAt returns the old "started_at" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldStartedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartedAt: %w", err)
+	}
+	return oldValue.StartedAt, nil
+}
+
+// ClearStartedAt clears the value of the "started_at" field.
+func (m *UsageExportTaskMutation) ClearStartedAt() {
+	m.started_at = nil
+	m.clearedFields[usageexporttask.FieldStartedAt] = struct{}{}
+}
+
+// StartedAtCleared returns if the "started_at" field was cleared in this mutation.
+func (m *UsageExportTaskMutation) StartedAtCleared() bool {
+	_, ok := m.clearedFields[usageexporttask.FieldStartedAt]
+	return ok
+}
+
+// ResetStartedAt resets all changes to the "started_at" field.
+func (m *UsageExportTaskMutation) ResetStartedAt() {
+	m.started_at = nil
+	delete(m.clearedFields, usageexporttask.FieldStartedAt)
+}
+
+// SetFinishedAt sets the "finished_at" field.
+func (m *UsageExportTaskMutation) SetFinishedAt(t time.Time) {
+	m.finished_at = &t
+}
+
+// FinishedAt returns the value of the "finished_at" field in the mutation.
+func (m *UsageExportTaskMutation) FinishedAt() (r time.Time, exists bool) {
+	v := m.finished_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFinishedAt returns the old "finished_at" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldFinishedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFinishedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFinishedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFinishedAt: %w", err)
+	}
+	return oldValue.FinishedAt, nil
+}
+
+// ClearFinishedAt clears the value of the "finished_at" field.
+func (m *UsageExportTaskMutation) ClearFinishedAt() {
+	m.finished_at = nil
+	m.clearedFields[usageexporttask.FieldFinishedAt] = struct{}{}
+}
+
+// FinishedAtCleared returns if the "finished_at" field was cleared in this mutation.
+func (m *UsageExportTaskMutation) FinishedAtCleared() bool {
+	_, ok := m.clearedFields[usageexporttask.FieldFinishedAt]
+	return ok
+}
+
+// ResetFinishedAt resets all changes to the "finished_at" field.
+func (m *UsageExportTaskMutation) ResetFinishedAt() {
+	m.finished_at = nil
+	delete(m.clearedFields, usageexporttask.FieldFinishedAt)
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *UsageExportTaskMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *UsageExportTaskMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the UsageExportTask entity.
+// If the UsageExportTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageExportTaskMutation) OldExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (m *UsageExportTaskMutation) ClearExpiresAt() {
+	m.expires_at = nil
+	m.clearedFields[usageexporttask.FieldExpiresAt] = struct{}{}
+}
+
+// ExpiresAtCleared returns if the "expires_at" field was cleared in this mutation.
+func (m *UsageExportTaskMutation) ExpiresAtCleared() bool {
+	_, ok := m.clearedFields[usageexporttask.FieldExpiresAt]
+	return ok
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *UsageExportTaskMutation) ResetExpiresAt() {
+	m.expires_at = nil
+	delete(m.clearedFields, usageexporttask.FieldExpiresAt)
+}
+
+// Where appends a list predicates to the UsageExportTaskMutation builder.
+func (m *UsageExportTaskMutation) Where(ps ...predicate.UsageExportTask) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the UsageExportTaskMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *UsageExportTaskMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.UsageExportTask, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *UsageExportTaskMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *UsageExportTaskMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (UsageExportTask).
+func (m *UsageExportTaskMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *UsageExportTaskMutation) Fields() []string {
+	fields := make([]string, 0, 17)
+	if m.created_at != nil {
+		fields = append(fields, usageexporttask.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, usageexporttask.FieldUpdatedAt)
+	}
+	if m.scope != nil {
+		fields = append(fields, usageexporttask.FieldScope)
+	}
+	if m.status != nil {
+		fields = append(fields, usageexporttask.FieldStatus)
+	}
+	if m.filters != nil {
+		fields = append(fields, usageexporttask.FieldFilters)
+	}
+	if m.created_by != nil {
+		fields = append(fields, usageexporttask.FieldCreatedBy)
+	}
+	if m.total_rows != nil {
+		fields = append(fields, usageexporttask.FieldTotalRows)
+	}
+	if m.exported_rows != nil {
+		fields = append(fields, usageexporttask.FieldExportedRows)
+	}
+	if m.file_name != nil {
+		fields = append(fields, usageexporttask.FieldFileName)
+	}
+	if m.file_path != nil {
+		fields = append(fields, usageexporttask.FieldFilePath)
+	}
+	if m.file_size_bytes != nil {
+		fields = append(fields, usageexporttask.FieldFileSizeBytes)
+	}
+	if m.error_message != nil {
+		fields = append(fields, usageexporttask.FieldErrorMessage)
+	}
+	if m.canceled_by != nil {
+		fields = append(fields, usageexporttask.FieldCanceledBy)
+	}
+	if m.canceled_at != nil {
+		fields = append(fields, usageexporttask.FieldCanceledAt)
+	}
+	if m.started_at != nil {
+		fields = append(fields, usageexporttask.FieldStartedAt)
+	}
+	if m.finished_at != nil {
+		fields = append(fields, usageexporttask.FieldFinishedAt)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, usageexporttask.FieldExpiresAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *UsageExportTaskMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case usageexporttask.FieldCreatedAt:
+		return m.CreatedAt()
+	case usageexporttask.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case usageexporttask.FieldScope:
+		return m.Scope()
+	case usageexporttask.FieldStatus:
+		return m.Status()
+	case usageexporttask.FieldFilters:
+		return m.Filters()
+	case usageexporttask.FieldCreatedBy:
+		return m.CreatedBy()
+	case usageexporttask.FieldTotalRows:
+		return m.TotalRows()
+	case usageexporttask.FieldExportedRows:
+		return m.ExportedRows()
+	case usageexporttask.FieldFileName:
+		return m.FileName()
+	case usageexporttask.FieldFilePath:
+		return m.FilePath()
+	case usageexporttask.FieldFileSizeBytes:
+		return m.FileSizeBytes()
+	case usageexporttask.FieldErrorMessage:
+		return m.ErrorMessage()
+	case usageexporttask.FieldCanceledBy:
+		return m.CanceledBy()
+	case usageexporttask.FieldCanceledAt:
+		return m.CanceledAt()
+	case usageexporttask.FieldStartedAt:
+		return m.StartedAt()
+	case usageexporttask.FieldFinishedAt:
+		return m.FinishedAt()
+	case usageexporttask.FieldExpiresAt:
+		return m.ExpiresAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *UsageExportTaskMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case usageexporttask.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case usageexporttask.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case usageexporttask.FieldScope:
+		return m.OldScope(ctx)
+	case usageexporttask.FieldStatus:
+		return m.OldStatus(ctx)
+	case usageexporttask.FieldFilters:
+		return m.OldFilters(ctx)
+	case usageexporttask.FieldCreatedBy:
+		return m.OldCreatedBy(ctx)
+	case usageexporttask.FieldTotalRows:
+		return m.OldTotalRows(ctx)
+	case usageexporttask.FieldExportedRows:
+		return m.OldExportedRows(ctx)
+	case usageexporttask.FieldFileName:
+		return m.OldFileName(ctx)
+	case usageexporttask.FieldFilePath:
+		return m.OldFilePath(ctx)
+	case usageexporttask.FieldFileSizeBytes:
+		return m.OldFileSizeBytes(ctx)
+	case usageexporttask.FieldErrorMessage:
+		return m.OldErrorMessage(ctx)
+	case usageexporttask.FieldCanceledBy:
+		return m.OldCanceledBy(ctx)
+	case usageexporttask.FieldCanceledAt:
+		return m.OldCanceledAt(ctx)
+	case usageexporttask.FieldStartedAt:
+		return m.OldStartedAt(ctx)
+	case usageexporttask.FieldFinishedAt:
+		return m.OldFinishedAt(ctx)
+	case usageexporttask.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown UsageExportTask field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *UsageExportTaskMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case usageexporttask.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case usageexporttask.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case usageexporttask.FieldScope:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScope(v)
+		return nil
+	case usageexporttask.FieldStatus:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case usageexporttask.FieldFilters:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFilters(v)
+		return nil
+	case usageexporttask.FieldCreatedBy:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedBy(v)
+		return nil
+	case usageexporttask.FieldTotalRows:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTotalRows(v)
+		return nil
+	case usageexporttask.FieldExportedRows:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExportedRows(v)
+		return nil
+	case usageexporttask.FieldFileName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFileName(v)
+		return nil
+	case usageexporttask.FieldFilePath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFilePath(v)
+		return nil
+	case usageexporttask.FieldFileSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFileSizeBytes(v)
+		return nil
+	case usageexporttask.FieldErrorMessage:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetErrorMessage(v)
+		return nil
+	case usageexporttask.FieldCanceledBy:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCanceledBy(v)
+		return nil
+	case usageexporttask.FieldCanceledAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCanceledAt(v)
+		return nil
+	case usageexporttask.FieldStartedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartedAt(v)
+		return nil
+	case usageexporttask.FieldFinishedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFinishedAt(v)
+		return nil
+	case usageexporttask.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown UsageExportTask field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *UsageExportTaskMutation) AddedFields() []string {
+	var fields []string
+	if m.addcreated_by != nil {
+		fields = append(fields, usageexporttask.FieldCreatedBy)
+	}
+	if m.addtotal_rows != nil {
+		fields = append(fields, usageexporttask.FieldTotalRows)
+	}
+	if m.addexported_rows != nil {
+		fields = append(fields, usageexporttask.FieldExportedRows)
+	}
+	if m.addfile_size_bytes != nil {
+		fields = append(fields, usageexporttask.FieldFileSizeBytes)
+	}
+	if m.addcanceled_by != nil {
+		fields = append(fields, usageexporttask.FieldCanceledBy)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *UsageExportTaskMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case usageexporttask.FieldCreatedBy:
+		return m.AddedCreatedBy()
+	case usageexporttask.FieldTotalRows:
+		return m.AddedTotalRows()
+	case usageexporttask.FieldExportedRows:
+		return m.AddedExportedRows()
+	case usageexporttask.FieldFileSizeBytes:
+		return m.AddedFileSizeBytes()
+	case usageexporttask.FieldCanceledBy:
+		return m.AddedCanceledBy()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *UsageExportTaskMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case usageexporttask.FieldCreatedBy:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCreatedBy(v)
+		return nil
+	case usageexporttask.FieldTotalRows:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTotalRows(v)
+		return nil
+	case usageexporttask.FieldExportedRows:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddExportedRows(v)
+		return nil
+	case usageexporttask.FieldFileSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFileSizeBytes(v)
+		return nil
+	case usageexporttask.FieldCanceledBy:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCanceledBy(v)
+		return nil
+	}
+	return fmt.Errorf("unknown UsageExportTask numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *UsageExportTaskMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(usageexporttask.FieldFileName) {
+		fields = append(fields, usageexporttask.FieldFileName)
+	}
+	if m.FieldCleared(usageexporttask.FieldFilePath) {
+		fields = append(fields, usageexporttask.FieldFilePath)
+	}
+	if m.FieldCleared(usageexporttask.FieldErrorMessage) {
+		fields = append(fields, usageexporttask.FieldErrorMessage)
+	}
+	if m.FieldCleared(usageexporttask.FieldCanceledBy) {
+		fields = append(fields, usageexporttask.FieldCanceledBy)
+	}
+	if m.FieldCleared(usageexporttask.FieldCanceledAt) {
+		fields = append(fields, usageexporttask.FieldCanceledAt)
+	}
+	if m.FieldCleared(usageexporttask.FieldStartedAt) {
+		fields = append(fields, usageexporttask.FieldStartedAt)
+	}
+	if m.FieldCleared(usageexporttask.FieldFinishedAt) {
+		fields = append(fields, usageexporttask.FieldFinishedAt)
+	}
+	if m.FieldCleared(usageexporttask.FieldExpiresAt) {
+		fields = append(fields, usageexporttask.FieldExpiresAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *UsageExportTaskMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *UsageExportTaskMutation) ClearField(name string) error {
+	switch name {
+	case usageexporttask.FieldFileName:
+		m.ClearFileName()
+		return nil
+	case usageexporttask.FieldFilePath:
+		m.ClearFilePath()
+		return nil
+	case usageexporttask.FieldErrorMessage:
+		m.ClearErrorMessage()
+		return nil
+	case usageexporttask.FieldCanceledBy:
+		m.ClearCanceledBy()
+		return nil
+	case usageexporttask.FieldCanceledAt:
+		m.ClearCanceledAt()
+		return nil
+	case usageexporttask.FieldStartedAt:
+		m.ClearStartedAt()
+		return nil
+	case usageexporttask.FieldFinishedAt:
+		m.ClearFinishedAt()
+		return nil
+	case usageexporttask.FieldExpiresAt:
+		m.ClearExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown UsageExportTask nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *UsageExportTaskMutation) ResetField(name string) error {
+	switch name {
+	case usageexporttask.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case usageexporttask.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case usageexporttask.FieldScope:
+		m.ResetScope()
+		return nil
+	case usageexporttask.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case usageexporttask.FieldFilters:
+		m.ResetFilters()
+		return nil
+	case usageexporttask.FieldCreatedBy:
+		m.ResetCreatedBy()
+		return nil
+	case usageexporttask.FieldTotalRows:
+		m.ResetTotalRows()
+		return nil
+	case usageexporttask.FieldExportedRows:
+		m.ResetExportedRows()
+		return nil
+	case usageexporttask.FieldFileName:
+		m.ResetFileName()
+		return nil
+	case usageexporttask.FieldFilePath:
+		m.ResetFilePath()
+		return nil
+	case usageexporttask.FieldFileSizeBytes:
+		m.ResetFileSizeBytes()
+		return nil
+	case usageexporttask.FieldErrorMessage:
+		m.ResetErrorMessage()
+		return nil
+	case usageexporttask.FieldCanceledBy:
+		m.ResetCanceledBy()
+		return nil
+	case usageexporttask.FieldCanceledAt:
+		m.ResetCanceledAt()
+		return nil
+	case usageexporttask.FieldStartedAt:
+		m.ResetStartedAt()
+		return nil
+	case usageexporttask.FieldFinishedAt:
+		m.ResetFinishedAt()
+		return nil
+	case usageexporttask.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown UsageExportTask field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *UsageExportTaskMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *UsageExportTaskMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *UsageExportTaskMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *UsageExportTaskMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *UsageExportTaskMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *UsageExportTaskMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *UsageExportTaskMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown UsageExportTask unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *UsageExportTaskMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown UsageExportTask edge %s", name)
+}
+
 // UsageLogMutation represents an operation that mutates the UsageLog nodes in the graph.
 type UsageLogMutation struct {
 	config
 	op                           Op
 	typ                          string
 	id                           *int64
+	image_frame_count            *int
+	addimage_frame_count         *int
+	image_cache_read_tokens      *int
+	addimage_cache_read_tokens   *int
 	request_source               *string
 	system_usage                 *map[string]interface{}
 	billing_user_id              *int64
@@ -51981,6 +53832,10 @@ type UsageLogMutation struct {
 	addcache_creation_5m_tokens  *int
 	cache_creation_1h_tokens     *int
 	addcache_creation_1h_tokens  *int
+	cache_creation_30m_tokens    *int
+	addcache_creation_30m_tokens *int
+	cache_creation_12h_tokens    *int
+	addcache_creation_12h_tokens *int
 	input_cost                   *float64
 	addinput_cost                *float64
 	output_cost                  *float64
@@ -52140,6 +53995,118 @@ func (m *UsageLogMutation) IDs(ctx context.Context) ([]int64, error) {
 	default:
 		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
 	}
+}
+
+// SetImageFrameCount sets the "image_frame_count" field.
+func (m *UsageLogMutation) SetImageFrameCount(i int) {
+	m.image_frame_count = &i
+	m.addimage_frame_count = nil
+}
+
+// ImageFrameCount returns the value of the "image_frame_count" field in the mutation.
+func (m *UsageLogMutation) ImageFrameCount() (r int, exists bool) {
+	v := m.image_frame_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImageFrameCount returns the old "image_frame_count" field's value of the UsageLog entity.
+// If the UsageLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageLogMutation) OldImageFrameCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImageFrameCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImageFrameCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImageFrameCount: %w", err)
+	}
+	return oldValue.ImageFrameCount, nil
+}
+
+// AddImageFrameCount adds i to the "image_frame_count" field.
+func (m *UsageLogMutation) AddImageFrameCount(i int) {
+	if m.addimage_frame_count != nil {
+		*m.addimage_frame_count += i
+	} else {
+		m.addimage_frame_count = &i
+	}
+}
+
+// AddedImageFrameCount returns the value that was added to the "image_frame_count" field in this mutation.
+func (m *UsageLogMutation) AddedImageFrameCount() (r int, exists bool) {
+	v := m.addimage_frame_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetImageFrameCount resets all changes to the "image_frame_count" field.
+func (m *UsageLogMutation) ResetImageFrameCount() {
+	m.image_frame_count = nil
+	m.addimage_frame_count = nil
+}
+
+// SetImageCacheReadTokens sets the "image_cache_read_tokens" field.
+func (m *UsageLogMutation) SetImageCacheReadTokens(i int) {
+	m.image_cache_read_tokens = &i
+	m.addimage_cache_read_tokens = nil
+}
+
+// ImageCacheReadTokens returns the value of the "image_cache_read_tokens" field in the mutation.
+func (m *UsageLogMutation) ImageCacheReadTokens() (r int, exists bool) {
+	v := m.image_cache_read_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImageCacheReadTokens returns the old "image_cache_read_tokens" field's value of the UsageLog entity.
+// If the UsageLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageLogMutation) OldImageCacheReadTokens(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImageCacheReadTokens is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImageCacheReadTokens requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImageCacheReadTokens: %w", err)
+	}
+	return oldValue.ImageCacheReadTokens, nil
+}
+
+// AddImageCacheReadTokens adds i to the "image_cache_read_tokens" field.
+func (m *UsageLogMutation) AddImageCacheReadTokens(i int) {
+	if m.addimage_cache_read_tokens != nil {
+		*m.addimage_cache_read_tokens += i
+	} else {
+		m.addimage_cache_read_tokens = &i
+	}
+}
+
+// AddedImageCacheReadTokens returns the value that was added to the "image_cache_read_tokens" field in this mutation.
+func (m *UsageLogMutation) AddedImageCacheReadTokens() (r int, exists bool) {
+	v := m.addimage_cache_read_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetImageCacheReadTokens resets all changes to the "image_cache_read_tokens" field.
+func (m *UsageLogMutation) ResetImageCacheReadTokens() {
+	m.image_cache_read_tokens = nil
+	m.addimage_cache_read_tokens = nil
 }
 
 // SetRequestSource sets the "request_source" field.
@@ -53482,6 +55449,146 @@ func (m *UsageLogMutation) AddedCacheCreation1hTokens() (r int, exists bool) {
 func (m *UsageLogMutation) ResetCacheCreation1hTokens() {
 	m.cache_creation_1h_tokens = nil
 	m.addcache_creation_1h_tokens = nil
+}
+
+// SetCacheCreation30mTokens sets the "cache_creation_30m_tokens" field.
+func (m *UsageLogMutation) SetCacheCreation30mTokens(i int) {
+	m.cache_creation_30m_tokens = &i
+	m.addcache_creation_30m_tokens = nil
+}
+
+// CacheCreation30mTokens returns the value of the "cache_creation_30m_tokens" field in the mutation.
+func (m *UsageLogMutation) CacheCreation30mTokens() (r int, exists bool) {
+	v := m.cache_creation_30m_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCacheCreation30mTokens returns the old "cache_creation_30m_tokens" field's value of the UsageLog entity.
+// If the UsageLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageLogMutation) OldCacheCreation30mTokens(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCacheCreation30mTokens is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCacheCreation30mTokens requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCacheCreation30mTokens: %w", err)
+	}
+	return oldValue.CacheCreation30mTokens, nil
+}
+
+// AddCacheCreation30mTokens adds i to the "cache_creation_30m_tokens" field.
+func (m *UsageLogMutation) AddCacheCreation30mTokens(i int) {
+	if m.addcache_creation_30m_tokens != nil {
+		*m.addcache_creation_30m_tokens += i
+	} else {
+		m.addcache_creation_30m_tokens = &i
+	}
+}
+
+// AddedCacheCreation30mTokens returns the value that was added to the "cache_creation_30m_tokens" field in this mutation.
+func (m *UsageLogMutation) AddedCacheCreation30mTokens() (r int, exists bool) {
+	v := m.addcache_creation_30m_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearCacheCreation30mTokens clears the value of the "cache_creation_30m_tokens" field.
+func (m *UsageLogMutation) ClearCacheCreation30mTokens() {
+	m.cache_creation_30m_tokens = nil
+	m.addcache_creation_30m_tokens = nil
+	m.clearedFields[usagelog.FieldCacheCreation30mTokens] = struct{}{}
+}
+
+// CacheCreation30mTokensCleared returns if the "cache_creation_30m_tokens" field was cleared in this mutation.
+func (m *UsageLogMutation) CacheCreation30mTokensCleared() bool {
+	_, ok := m.clearedFields[usagelog.FieldCacheCreation30mTokens]
+	return ok
+}
+
+// ResetCacheCreation30mTokens resets all changes to the "cache_creation_30m_tokens" field.
+func (m *UsageLogMutation) ResetCacheCreation30mTokens() {
+	m.cache_creation_30m_tokens = nil
+	m.addcache_creation_30m_tokens = nil
+	delete(m.clearedFields, usagelog.FieldCacheCreation30mTokens)
+}
+
+// SetCacheCreation12hTokens sets the "cache_creation_12h_tokens" field.
+func (m *UsageLogMutation) SetCacheCreation12hTokens(i int) {
+	m.cache_creation_12h_tokens = &i
+	m.addcache_creation_12h_tokens = nil
+}
+
+// CacheCreation12hTokens returns the value of the "cache_creation_12h_tokens" field in the mutation.
+func (m *UsageLogMutation) CacheCreation12hTokens() (r int, exists bool) {
+	v := m.cache_creation_12h_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCacheCreation12hTokens returns the old "cache_creation_12h_tokens" field's value of the UsageLog entity.
+// If the UsageLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageLogMutation) OldCacheCreation12hTokens(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCacheCreation12hTokens is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCacheCreation12hTokens requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCacheCreation12hTokens: %w", err)
+	}
+	return oldValue.CacheCreation12hTokens, nil
+}
+
+// AddCacheCreation12hTokens adds i to the "cache_creation_12h_tokens" field.
+func (m *UsageLogMutation) AddCacheCreation12hTokens(i int) {
+	if m.addcache_creation_12h_tokens != nil {
+		*m.addcache_creation_12h_tokens += i
+	} else {
+		m.addcache_creation_12h_tokens = &i
+	}
+}
+
+// AddedCacheCreation12hTokens returns the value that was added to the "cache_creation_12h_tokens" field in this mutation.
+func (m *UsageLogMutation) AddedCacheCreation12hTokens() (r int, exists bool) {
+	v := m.addcache_creation_12h_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearCacheCreation12hTokens clears the value of the "cache_creation_12h_tokens" field.
+func (m *UsageLogMutation) ClearCacheCreation12hTokens() {
+	m.cache_creation_12h_tokens = nil
+	m.addcache_creation_12h_tokens = nil
+	m.clearedFields[usagelog.FieldCacheCreation12hTokens] = struct{}{}
+}
+
+// CacheCreation12hTokensCleared returns if the "cache_creation_12h_tokens" field was cleared in this mutation.
+func (m *UsageLogMutation) CacheCreation12hTokensCleared() bool {
+	_, ok := m.clearedFields[usagelog.FieldCacheCreation12hTokens]
+	return ok
+}
+
+// ResetCacheCreation12hTokens resets all changes to the "cache_creation_12h_tokens" field.
+func (m *UsageLogMutation) ResetCacheCreation12hTokens() {
+	m.cache_creation_12h_tokens = nil
+	m.addcache_creation_12h_tokens = nil
+	delete(m.clearedFields, usagelog.FieldCacheCreation12hTokens)
 }
 
 // SetInputCost sets the "input_cost" field.
@@ -55212,7 +57319,13 @@ func (m *UsageLogMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UsageLogMutation) Fields() []string {
-	fields := make([]string, 0, 56)
+	fields := make([]string, 0, 60)
+	if m.image_frame_count != nil {
+		fields = append(fields, usagelog.FieldImageFrameCount)
+	}
+	if m.image_cache_read_tokens != nil {
+		fields = append(fields, usagelog.FieldImageCacheReadTokens)
+	}
 	if m.request_source != nil {
 		fields = append(fields, usagelog.FieldRequestSource)
 	}
@@ -55293,6 +57406,12 @@ func (m *UsageLogMutation) Fields() []string {
 	}
 	if m.cache_creation_1h_tokens != nil {
 		fields = append(fields, usagelog.FieldCacheCreation1hTokens)
+	}
+	if m.cache_creation_30m_tokens != nil {
+		fields = append(fields, usagelog.FieldCacheCreation30mTokens)
+	}
+	if m.cache_creation_12h_tokens != nil {
+		fields = append(fields, usagelog.FieldCacheCreation12hTokens)
 	}
 	if m.input_cost != nil {
 		fields = append(fields, usagelog.FieldInputCost)
@@ -55389,6 +57508,10 @@ func (m *UsageLogMutation) Fields() []string {
 // schema.
 func (m *UsageLogMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case usagelog.FieldImageFrameCount:
+		return m.ImageFrameCount()
+	case usagelog.FieldImageCacheReadTokens:
+		return m.ImageCacheReadTokens()
 	case usagelog.FieldRequestSource:
 		return m.RequestSource()
 	case usagelog.FieldSystemUsage:
@@ -55443,6 +57566,10 @@ func (m *UsageLogMutation) Field(name string) (ent.Value, bool) {
 		return m.CacheCreation5mTokens()
 	case usagelog.FieldCacheCreation1hTokens:
 		return m.CacheCreation1hTokens()
+	case usagelog.FieldCacheCreation30mTokens:
+		return m.CacheCreation30mTokens()
+	case usagelog.FieldCacheCreation12hTokens:
+		return m.CacheCreation12hTokens()
 	case usagelog.FieldInputCost:
 		return m.InputCost()
 	case usagelog.FieldOutputCost:
@@ -55510,6 +57637,10 @@ func (m *UsageLogMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *UsageLogMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case usagelog.FieldImageFrameCount:
+		return m.OldImageFrameCount(ctx)
+	case usagelog.FieldImageCacheReadTokens:
+		return m.OldImageCacheReadTokens(ctx)
 	case usagelog.FieldRequestSource:
 		return m.OldRequestSource(ctx)
 	case usagelog.FieldSystemUsage:
@@ -55564,6 +57695,10 @@ func (m *UsageLogMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldCacheCreation5mTokens(ctx)
 	case usagelog.FieldCacheCreation1hTokens:
 		return m.OldCacheCreation1hTokens(ctx)
+	case usagelog.FieldCacheCreation30mTokens:
+		return m.OldCacheCreation30mTokens(ctx)
+	case usagelog.FieldCacheCreation12hTokens:
+		return m.OldCacheCreation12hTokens(ctx)
 	case usagelog.FieldInputCost:
 		return m.OldInputCost(ctx)
 	case usagelog.FieldOutputCost:
@@ -55631,6 +57766,20 @@ func (m *UsageLogMutation) OldField(ctx context.Context, name string) (ent.Value
 // type.
 func (m *UsageLogMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case usagelog.FieldImageFrameCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImageFrameCount(v)
+		return nil
+	case usagelog.FieldImageCacheReadTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImageCacheReadTokens(v)
+		return nil
 	case usagelog.FieldRequestSource:
 		v, ok := value.(string)
 		if !ok {
@@ -55819,6 +57968,20 @@ func (m *UsageLogMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCacheCreation1hTokens(v)
+		return nil
+	case usagelog.FieldCacheCreation30mTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCacheCreation30mTokens(v)
+		return nil
+	case usagelog.FieldCacheCreation12hTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCacheCreation12hTokens(v)
 		return nil
 	case usagelog.FieldInputCost:
 		v, ok := value.(float64)
@@ -56031,6 +58194,12 @@ func (m *UsageLogMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *UsageLogMutation) AddedFields() []string {
 	var fields []string
+	if m.addimage_frame_count != nil {
+		fields = append(fields, usagelog.FieldImageFrameCount)
+	}
+	if m.addimage_cache_read_tokens != nil {
+		fields = append(fields, usagelog.FieldImageCacheReadTokens)
+	}
 	if m.addbilling_user_id != nil {
 		fields = append(fields, usagelog.FieldBillingUserID)
 	}
@@ -56054,6 +58223,12 @@ func (m *UsageLogMutation) AddedFields() []string {
 	}
 	if m.addcache_creation_1h_tokens != nil {
 		fields = append(fields, usagelog.FieldCacheCreation1hTokens)
+	}
+	if m.addcache_creation_30m_tokens != nil {
+		fields = append(fields, usagelog.FieldCacheCreation30mTokens)
+	}
+	if m.addcache_creation_12h_tokens != nil {
+		fields = append(fields, usagelog.FieldCacheCreation12hTokens)
 	}
 	if m.addinput_cost != nil {
 		fields = append(fields, usagelog.FieldInputCost)
@@ -56108,6 +58283,10 @@ func (m *UsageLogMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *UsageLogMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case usagelog.FieldImageFrameCount:
+		return m.AddedImageFrameCount()
+	case usagelog.FieldImageCacheReadTokens:
+		return m.AddedImageCacheReadTokens()
 	case usagelog.FieldBillingUserID:
 		return m.AddedBillingUserID()
 	case usagelog.FieldPricingConfigID:
@@ -56124,6 +58303,10 @@ func (m *UsageLogMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedCacheCreation5mTokens()
 	case usagelog.FieldCacheCreation1hTokens:
 		return m.AddedCacheCreation1hTokens()
+	case usagelog.FieldCacheCreation30mTokens:
+		return m.AddedCacheCreation30mTokens()
+	case usagelog.FieldCacheCreation12hTokens:
+		return m.AddedCacheCreation12hTokens()
 	case usagelog.FieldInputCost:
 		return m.AddedInputCost()
 	case usagelog.FieldOutputCost:
@@ -56163,6 +58346,20 @@ func (m *UsageLogMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *UsageLogMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case usagelog.FieldImageFrameCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddImageFrameCount(v)
+		return nil
+	case usagelog.FieldImageCacheReadTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddImageCacheReadTokens(v)
+		return nil
 	case usagelog.FieldBillingUserID:
 		v, ok := value.(int64)
 		if !ok {
@@ -56218,6 +58415,20 @@ func (m *UsageLogMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddCacheCreation1hTokens(v)
+		return nil
+	case usagelog.FieldCacheCreation30mTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCacheCreation30mTokens(v)
+		return nil
+	case usagelog.FieldCacheCreation12hTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCacheCreation12hTokens(v)
 		return nil
 	case usagelog.FieldInputCost:
 		v, ok := value.(float64)
@@ -56380,6 +58591,12 @@ func (m *UsageLogMutation) ClearedFields() []string {
 	if m.FieldCleared(usagelog.FieldSubscriptionID) {
 		fields = append(fields, usagelog.FieldSubscriptionID)
 	}
+	if m.FieldCleared(usagelog.FieldCacheCreation30mTokens) {
+		fields = append(fields, usagelog.FieldCacheCreation30mTokens)
+	}
+	if m.FieldCleared(usagelog.FieldCacheCreation12hTokens) {
+		fields = append(fields, usagelog.FieldCacheCreation12hTokens)
+	}
 	if m.FieldCleared(usagelog.FieldBillingAllocations) {
 		fields = append(fields, usagelog.FieldBillingAllocations)
 	}
@@ -56481,6 +58698,12 @@ func (m *UsageLogMutation) ClearField(name string) error {
 	case usagelog.FieldSubscriptionID:
 		m.ClearSubscriptionID()
 		return nil
+	case usagelog.FieldCacheCreation30mTokens:
+		m.ClearCacheCreation30mTokens()
+		return nil
+	case usagelog.FieldCacheCreation12hTokens:
+		m.ClearCacheCreation12hTokens()
+		return nil
 	case usagelog.FieldBillingAllocations:
 		m.ClearBillingAllocations()
 		return nil
@@ -56528,6 +58751,12 @@ func (m *UsageLogMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *UsageLogMutation) ResetField(name string) error {
 	switch name {
+	case usagelog.FieldImageFrameCount:
+		m.ResetImageFrameCount()
+		return nil
+	case usagelog.FieldImageCacheReadTokens:
+		m.ResetImageCacheReadTokens()
+		return nil
 	case usagelog.FieldRequestSource:
 		m.ResetRequestSource()
 		return nil
@@ -56608,6 +58837,12 @@ func (m *UsageLogMutation) ResetField(name string) error {
 		return nil
 	case usagelog.FieldCacheCreation1hTokens:
 		m.ResetCacheCreation1hTokens()
+		return nil
+	case usagelog.FieldCacheCreation30mTokens:
+		m.ResetCacheCreation30mTokens()
+		return nil
+	case usagelog.FieldCacheCreation12hTokens:
+		m.ResetCacheCreation12hTokens()
 		return nil
 	case usagelog.FieldInputCost:
 		m.ResetInputCost()
@@ -56867,91 +59102,93 @@ func (m *UsageLogMutation) ResetEdge(name string) error {
 // UserMutation represents an operation that mutates the User nodes in the graph.
 type UserMutation struct {
 	config
-	op                            Op
-	typ                           string
-	id                            *int64
-	created_at                    *time.Time
-	updated_at                    *time.Time
-	deleted_at                    *time.Time
-	email                         *string
-	password_hash                 *string
-	role                          *string
-	balance                       *float64
-	addbalance                    *float64
-	frozen_balance                *float64
-	addfrozen_balance             *float64
-	concurrency                   *int
-	addconcurrency                *int
-	status                        *string
-	preferred_locale              *string
-	username                      *string
-	notes                         *string
-	totp_secret_encrypted         *string
-	totp_enabled                  *bool
-	totp_enabled_at               *time.Time
-	signup_source                 *string
-	last_login_at                 *time.Time
-	last_active_at                *time.Time
-	balance_notify_enabled        *bool
-	balance_notify_threshold_type *string
-	balance_notify_threshold      *float64
-	addbalance_notify_threshold   *float64
-	balance_notify_extra_emails   *string
-	total_recharged               *float64
-	addtotal_recharged            *float64
-	rpm_limit                     *int
-	addrpm_limit                  *int
-	api_key_limit                 *int
-	addapi_key_limit              *int
-	clearedFields                 map[string]struct{}
-	api_keys                      map[int64]struct{}
-	removedapi_keys               map[int64]struct{}
-	clearedapi_keys               bool
-	redeem_codes                  map[int64]struct{}
-	removedredeem_codes           map[int64]struct{}
-	clearedredeem_codes           bool
-	redeem_code_usages            map[int64]struct{}
-	removedredeem_code_usages     map[int64]struct{}
-	clearedredeem_code_usages     bool
-	subscriptions                 map[int64]struct{}
-	removedsubscriptions          map[int64]struct{}
-	clearedsubscriptions          bool
-	assigned_subscriptions        map[int64]struct{}
-	removedassigned_subscriptions map[int64]struct{}
-	clearedassigned_subscriptions bool
-	announcement_reads            map[int64]struct{}
-	removedannouncement_reads     map[int64]struct{}
-	clearedannouncement_reads     bool
-	allowed_groups                map[int64]struct{}
-	removedallowed_groups         map[int64]struct{}
-	clearedallowed_groups         bool
-	disabled_public_groups        map[int64]struct{}
-	removeddisabled_public_groups map[int64]struct{}
-	cleareddisabled_public_groups bool
-	usage_logs                    map[int64]struct{}
-	removedusage_logs             map[int64]struct{}
-	clearedusage_logs             bool
-	attribute_values              map[int64]struct{}
-	removedattribute_values       map[int64]struct{}
-	clearedattribute_values       bool
-	promo_code_usages             map[int64]struct{}
-	removedpromo_code_usages      map[int64]struct{}
-	clearedpromo_code_usages      bool
-	payment_orders                map[int64]struct{}
-	removedpayment_orders         map[int64]struct{}
-	clearedpayment_orders         bool
-	auth_identities               map[int64]struct{}
-	removedauth_identities        map[int64]struct{}
-	clearedauth_identities        bool
-	pending_auth_sessions         map[int64]struct{}
-	removedpending_auth_sessions  map[int64]struct{}
-	clearedpending_auth_sessions  bool
-	team_memberships              map[int64]struct{}
-	removedteam_memberships       map[int64]struct{}
-	clearedteam_memberships       bool
-	done                          bool
-	oldValue                      func(context.Context) (*User, error)
-	predicates                    []predicate.User
+	op                             Op
+	typ                            string
+	id                             *int64
+	created_at                     *time.Time
+	updated_at                     *time.Time
+	deleted_at                     *time.Time
+	email                          *string
+	password_hash                  *string
+	role                           *string
+	balance                        *float64
+	addbalance                     *float64
+	frozen_balance                 *float64
+	addfrozen_balance              *float64
+	balance_recharge_multiplier    *float64
+	addbalance_recharge_multiplier *float64
+	concurrency                    *int
+	addconcurrency                 *int
+	status                         *string
+	preferred_locale               *string
+	username                       *string
+	notes                          *string
+	totp_secret_encrypted          *string
+	totp_enabled                   *bool
+	totp_enabled_at                *time.Time
+	signup_source                  *string
+	last_login_at                  *time.Time
+	last_active_at                 *time.Time
+	balance_notify_enabled         *bool
+	balance_notify_threshold_type  *string
+	balance_notify_threshold       *float64
+	addbalance_notify_threshold    *float64
+	balance_notify_extra_emails    *string
+	total_recharged                *float64
+	addtotal_recharged             *float64
+	rpm_limit                      *int
+	addrpm_limit                   *int
+	api_key_limit                  *int
+	addapi_key_limit               *int
+	clearedFields                  map[string]struct{}
+	api_keys                       map[int64]struct{}
+	removedapi_keys                map[int64]struct{}
+	clearedapi_keys                bool
+	redeem_codes                   map[int64]struct{}
+	removedredeem_codes            map[int64]struct{}
+	clearedredeem_codes            bool
+	redeem_code_usages             map[int64]struct{}
+	removedredeem_code_usages      map[int64]struct{}
+	clearedredeem_code_usages      bool
+	subscriptions                  map[int64]struct{}
+	removedsubscriptions           map[int64]struct{}
+	clearedsubscriptions           bool
+	assigned_subscriptions         map[int64]struct{}
+	removedassigned_subscriptions  map[int64]struct{}
+	clearedassigned_subscriptions  bool
+	announcement_reads             map[int64]struct{}
+	removedannouncement_reads      map[int64]struct{}
+	clearedannouncement_reads      bool
+	allowed_groups                 map[int64]struct{}
+	removedallowed_groups          map[int64]struct{}
+	clearedallowed_groups          bool
+	disabled_public_groups         map[int64]struct{}
+	removeddisabled_public_groups  map[int64]struct{}
+	cleareddisabled_public_groups  bool
+	usage_logs                     map[int64]struct{}
+	removedusage_logs              map[int64]struct{}
+	clearedusage_logs              bool
+	attribute_values               map[int64]struct{}
+	removedattribute_values        map[int64]struct{}
+	clearedattribute_values        bool
+	promo_code_usages              map[int64]struct{}
+	removedpromo_code_usages       map[int64]struct{}
+	clearedpromo_code_usages       bool
+	payment_orders                 map[int64]struct{}
+	removedpayment_orders          map[int64]struct{}
+	clearedpayment_orders          bool
+	auth_identities                map[int64]struct{}
+	removedauth_identities         map[int64]struct{}
+	clearedauth_identities         bool
+	pending_auth_sessions          map[int64]struct{}
+	removedpending_auth_sessions   map[int64]struct{}
+	clearedpending_auth_sessions   bool
+	team_memberships               map[int64]struct{}
+	removedteam_memberships        map[int64]struct{}
+	clearedteam_memberships        bool
+	done                           bool
+	oldValue                       func(context.Context) (*User, error)
+	predicates                     []predicate.User
 }
 
 var _ ent.Mutation = (*UserMutation)(nil)
@@ -57391,6 +59628,76 @@ func (m *UserMutation) AddedFrozenBalance() (r float64, exists bool) {
 func (m *UserMutation) ResetFrozenBalance() {
 	m.frozen_balance = nil
 	m.addfrozen_balance = nil
+}
+
+// SetBalanceRechargeMultiplier sets the "balance_recharge_multiplier" field.
+func (m *UserMutation) SetBalanceRechargeMultiplier(f float64) {
+	m.balance_recharge_multiplier = &f
+	m.addbalance_recharge_multiplier = nil
+}
+
+// BalanceRechargeMultiplier returns the value of the "balance_recharge_multiplier" field in the mutation.
+func (m *UserMutation) BalanceRechargeMultiplier() (r float64, exists bool) {
+	v := m.balance_recharge_multiplier
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBalanceRechargeMultiplier returns the old "balance_recharge_multiplier" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldBalanceRechargeMultiplier(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBalanceRechargeMultiplier is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBalanceRechargeMultiplier requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBalanceRechargeMultiplier: %w", err)
+	}
+	return oldValue.BalanceRechargeMultiplier, nil
+}
+
+// AddBalanceRechargeMultiplier adds f to the "balance_recharge_multiplier" field.
+func (m *UserMutation) AddBalanceRechargeMultiplier(f float64) {
+	if m.addbalance_recharge_multiplier != nil {
+		*m.addbalance_recharge_multiplier += f
+	} else {
+		m.addbalance_recharge_multiplier = &f
+	}
+}
+
+// AddedBalanceRechargeMultiplier returns the value that was added to the "balance_recharge_multiplier" field in this mutation.
+func (m *UserMutation) AddedBalanceRechargeMultiplier() (r float64, exists bool) {
+	v := m.addbalance_recharge_multiplier
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearBalanceRechargeMultiplier clears the value of the "balance_recharge_multiplier" field.
+func (m *UserMutation) ClearBalanceRechargeMultiplier() {
+	m.balance_recharge_multiplier = nil
+	m.addbalance_recharge_multiplier = nil
+	m.clearedFields[user.FieldBalanceRechargeMultiplier] = struct{}{}
+}
+
+// BalanceRechargeMultiplierCleared returns if the "balance_recharge_multiplier" field was cleared in this mutation.
+func (m *UserMutation) BalanceRechargeMultiplierCleared() bool {
+	_, ok := m.clearedFields[user.FieldBalanceRechargeMultiplier]
+	return ok
+}
+
+// ResetBalanceRechargeMultiplier resets all changes to the "balance_recharge_multiplier" field.
+func (m *UserMutation) ResetBalanceRechargeMultiplier() {
+	m.balance_recharge_multiplier = nil
+	m.addbalance_recharge_multiplier = nil
+	delete(m.clearedFields, user.FieldBalanceRechargeMultiplier)
 }
 
 // SetConcurrency sets the "concurrency" field.
@@ -59064,7 +61371,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 26)
+	fields := make([]string, 0, 27)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -59088,6 +61395,9 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.frozen_balance != nil {
 		fields = append(fields, user.FieldFrozenBalance)
+	}
+	if m.balance_recharge_multiplier != nil {
+		fields = append(fields, user.FieldBalanceRechargeMultiplier)
 	}
 	if m.concurrency != nil {
 		fields = append(fields, user.FieldConcurrency)
@@ -59167,6 +61477,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.Balance()
 	case user.FieldFrozenBalance:
 		return m.FrozenBalance()
+	case user.FieldBalanceRechargeMultiplier:
+		return m.BalanceRechargeMultiplier()
 	case user.FieldConcurrency:
 		return m.Concurrency()
 	case user.FieldStatus:
@@ -59228,6 +61540,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldBalance(ctx)
 	case user.FieldFrozenBalance:
 		return m.OldFrozenBalance(ctx)
+	case user.FieldBalanceRechargeMultiplier:
+		return m.OldBalanceRechargeMultiplier(ctx)
 	case user.FieldConcurrency:
 		return m.OldConcurrency(ctx)
 	case user.FieldStatus:
@@ -59328,6 +61642,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetFrozenBalance(v)
+		return nil
+	case user.FieldBalanceRechargeMultiplier:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBalanceRechargeMultiplier(v)
 		return nil
 	case user.FieldConcurrency:
 		v, ok := value.(int)
@@ -59469,6 +61790,9 @@ func (m *UserMutation) AddedFields() []string {
 	if m.addfrozen_balance != nil {
 		fields = append(fields, user.FieldFrozenBalance)
 	}
+	if m.addbalance_recharge_multiplier != nil {
+		fields = append(fields, user.FieldBalanceRechargeMultiplier)
+	}
 	if m.addconcurrency != nil {
 		fields = append(fields, user.FieldConcurrency)
 	}
@@ -59496,6 +61820,8 @@ func (m *UserMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedBalance()
 	case user.FieldFrozenBalance:
 		return m.AddedFrozenBalance()
+	case user.FieldBalanceRechargeMultiplier:
+		return m.AddedBalanceRechargeMultiplier()
 	case user.FieldConcurrency:
 		return m.AddedConcurrency()
 	case user.FieldBalanceNotifyThreshold:
@@ -59528,6 +61854,13 @@ func (m *UserMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddFrozenBalance(v)
+		return nil
+	case user.FieldBalanceRechargeMultiplier:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBalanceRechargeMultiplier(v)
 		return nil
 	case user.FieldConcurrency:
 		v, ok := value.(int)
@@ -59575,6 +61908,9 @@ func (m *UserMutation) ClearedFields() []string {
 	if m.FieldCleared(user.FieldDeletedAt) {
 		fields = append(fields, user.FieldDeletedAt)
 	}
+	if m.FieldCleared(user.FieldBalanceRechargeMultiplier) {
+		fields = append(fields, user.FieldBalanceRechargeMultiplier)
+	}
 	if m.FieldCleared(user.FieldPreferredLocale) {
 		fields = append(fields, user.FieldPreferredLocale)
 	}
@@ -59609,6 +61945,9 @@ func (m *UserMutation) ClearField(name string) error {
 	switch name {
 	case user.FieldDeletedAt:
 		m.ClearDeletedAt()
+		return nil
+	case user.FieldBalanceRechargeMultiplier:
+		m.ClearBalanceRechargeMultiplier()
 		return nil
 	case user.FieldPreferredLocale:
 		m.ClearPreferredLocale()
@@ -59659,6 +61998,9 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldFrozenBalance:
 		m.ResetFrozenBalance()
+		return nil
+	case user.FieldBalanceRechargeMultiplier:
+		m.ResetBalanceRechargeMultiplier()
 		return nil
 	case user.FieldConcurrency:
 		m.ResetConcurrency()
@@ -62802,47 +65144,48 @@ func (m *UserDisabledPublicGroupMutation) ResetEdge(name string) error {
 // UserSubscriptionMutation represents an operation that mutates the UserSubscription nodes in the graph.
 type UserSubscriptionMutation struct {
 	config
-	op                      Op
-	typ                     string
-	id                      *int64
-	created_at              *time.Time
-	updated_at              *time.Time
-	deleted_at              *time.Time
-	starts_at               *time.Time
-	expires_at              *time.Time
-	status                  *string
-	daily_window_start      *time.Time
-	weekly_window_start     *time.Time
-	monthly_window_start    *time.Time
-	daily_limit_usd         *float64
-	adddaily_limit_usd      *float64
-	weekly_limit_usd        *float64
-	addweekly_limit_usd     *float64
-	monthly_limit_usd       *float64
-	addmonthly_limit_usd    *float64
-	daily_usage_usd         *float64
-	adddaily_usage_usd      *float64
-	weekly_usage_usd        *float64
-	addweekly_usage_usd     *float64
-	monthly_usage_usd       *float64
-	addmonthly_usage_usd    *float64
-	assigned_at             *time.Time
-	source_order_id         *int64
-	addsource_order_id      *int64
-	notes                   *string
-	clearedFields           map[string]struct{}
-	user                    *int64
-	cleareduser             bool
-	plan                    *int64
-	clearedplan             bool
-	assigned_by_user        *int64
-	clearedassigned_by_user bool
-	usage_logs              map[int64]struct{}
-	removedusage_logs       map[int64]struct{}
-	clearedusage_logs       bool
-	done                    bool
-	oldValue                func(context.Context) (*UserSubscription, error)
-	predicates              []predicate.UserSubscription
+	op                       Op
+	typ                      string
+	id                       *int64
+	created_at               *time.Time
+	updated_at               *time.Time
+	deleted_at               *time.Time
+	starts_at                *time.Time
+	expires_at               *time.Time
+	status                   *string
+	daily_window_start       *time.Time
+	weekly_window_start      *time.Time
+	monthly_window_start     *time.Time
+	daily_limit_usd          *float64
+	adddaily_limit_usd       *float64
+	weekly_limit_usd         *float64
+	addweekly_limit_usd      *float64
+	monthly_limit_usd        *float64
+	addmonthly_limit_usd     *float64
+	daily_usage_usd          *float64
+	adddaily_usage_usd       *float64
+	weekly_usage_usd         *float64
+	addweekly_usage_usd      *float64
+	monthly_usage_usd        *float64
+	addmonthly_usage_usd     *float64
+	assigned_at              *time.Time
+	source_order_id          *int64
+	addsource_order_id       *int64
+	refund_hold_operation_id *string
+	notes                    *string
+	clearedFields            map[string]struct{}
+	user                     *int64
+	cleareduser              bool
+	plan                     *int64
+	clearedplan              bool
+	assigned_by_user         *int64
+	clearedassigned_by_user  bool
+	usage_logs               map[int64]struct{}
+	removedusage_logs        map[int64]struct{}
+	clearedusage_logs        bool
+	done                     bool
+	oldValue                 func(context.Context) (*UserSubscription, error)
+	predicates               []predicate.UserSubscription
 }
 
 var _ ent.Mutation = (*UserSubscriptionMutation)(nil)
@@ -63924,6 +66267,55 @@ func (m *UserSubscriptionMutation) ResetSourceOrderID() {
 	delete(m.clearedFields, usersubscription.FieldSourceOrderID)
 }
 
+// SetRefundHoldOperationID sets the "refund_hold_operation_id" field.
+func (m *UserSubscriptionMutation) SetRefundHoldOperationID(s string) {
+	m.refund_hold_operation_id = &s
+}
+
+// RefundHoldOperationID returns the value of the "refund_hold_operation_id" field in the mutation.
+func (m *UserSubscriptionMutation) RefundHoldOperationID() (r string, exists bool) {
+	v := m.refund_hold_operation_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRefundHoldOperationID returns the old "refund_hold_operation_id" field's value of the UserSubscription entity.
+// If the UserSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserSubscriptionMutation) OldRefundHoldOperationID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRefundHoldOperationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRefundHoldOperationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRefundHoldOperationID: %w", err)
+	}
+	return oldValue.RefundHoldOperationID, nil
+}
+
+// ClearRefundHoldOperationID clears the value of the "refund_hold_operation_id" field.
+func (m *UserSubscriptionMutation) ClearRefundHoldOperationID() {
+	m.refund_hold_operation_id = nil
+	m.clearedFields[usersubscription.FieldRefundHoldOperationID] = struct{}{}
+}
+
+// RefundHoldOperationIDCleared returns if the "refund_hold_operation_id" field was cleared in this mutation.
+func (m *UserSubscriptionMutation) RefundHoldOperationIDCleared() bool {
+	_, ok := m.clearedFields[usersubscription.FieldRefundHoldOperationID]
+	return ok
+}
+
+// ResetRefundHoldOperationID resets all changes to the "refund_hold_operation_id" field.
+func (m *UserSubscriptionMutation) ResetRefundHoldOperationID() {
+	m.refund_hold_operation_id = nil
+	delete(m.clearedFields, usersubscription.FieldRefundHoldOperationID)
+}
+
 // SetNotes sets the "notes" field.
 func (m *UserSubscriptionMutation) SetNotes(s string) {
 	m.notes = &s
@@ -64155,7 +66547,7 @@ func (m *UserSubscriptionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserSubscriptionMutation) Fields() []string {
-	fields := make([]string, 0, 21)
+	fields := make([]string, 0, 22)
 	if m.created_at != nil {
 		fields = append(fields, usersubscription.FieldCreatedAt)
 	}
@@ -64216,6 +66608,9 @@ func (m *UserSubscriptionMutation) Fields() []string {
 	if m.source_order_id != nil {
 		fields = append(fields, usersubscription.FieldSourceOrderID)
 	}
+	if m.refund_hold_operation_id != nil {
+		fields = append(fields, usersubscription.FieldRefundHoldOperationID)
+	}
 	if m.notes != nil {
 		fields = append(fields, usersubscription.FieldNotes)
 	}
@@ -64267,6 +66662,8 @@ func (m *UserSubscriptionMutation) Field(name string) (ent.Value, bool) {
 		return m.AssignedAt()
 	case usersubscription.FieldSourceOrderID:
 		return m.SourceOrderID()
+	case usersubscription.FieldRefundHoldOperationID:
+		return m.RefundHoldOperationID()
 	case usersubscription.FieldNotes:
 		return m.Notes()
 	}
@@ -64318,6 +66715,8 @@ func (m *UserSubscriptionMutation) OldField(ctx context.Context, name string) (e
 		return m.OldAssignedAt(ctx)
 	case usersubscription.FieldSourceOrderID:
 		return m.OldSourceOrderID(ctx)
+	case usersubscription.FieldRefundHoldOperationID:
+		return m.OldRefundHoldOperationID(ctx)
 	case usersubscription.FieldNotes:
 		return m.OldNotes(ctx)
 	}
@@ -64468,6 +66867,13 @@ func (m *UserSubscriptionMutation) SetField(name string, value ent.Value) error 
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSourceOrderID(v)
+		return nil
+	case usersubscription.FieldRefundHoldOperationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRefundHoldOperationID(v)
 		return nil
 	case usersubscription.FieldNotes:
 		v, ok := value.(string)
@@ -64620,6 +67026,9 @@ func (m *UserSubscriptionMutation) ClearedFields() []string {
 	if m.FieldCleared(usersubscription.FieldSourceOrderID) {
 		fields = append(fields, usersubscription.FieldSourceOrderID)
 	}
+	if m.FieldCleared(usersubscription.FieldRefundHoldOperationID) {
+		fields = append(fields, usersubscription.FieldRefundHoldOperationID)
+	}
 	if m.FieldCleared(usersubscription.FieldNotes) {
 		fields = append(fields, usersubscription.FieldNotes)
 	}
@@ -64663,6 +67072,9 @@ func (m *UserSubscriptionMutation) ClearField(name string) error {
 		return nil
 	case usersubscription.FieldSourceOrderID:
 		m.ClearSourceOrderID()
+		return nil
+	case usersubscription.FieldRefundHoldOperationID:
+		m.ClearRefundHoldOperationID()
 		return nil
 	case usersubscription.FieldNotes:
 		m.ClearNotes()
@@ -64734,6 +67146,9 @@ func (m *UserSubscriptionMutation) ResetField(name string) error {
 		return nil
 	case usersubscription.FieldSourceOrderID:
 		m.ResetSourceOrderID()
+		return nil
+	case usersubscription.FieldRefundHoldOperationID:
+		m.ResetRefundHoldOperationID()
 		return nil
 	case usersubscription.FieldNotes:
 		m.ResetNotes()

@@ -4,15 +4,15 @@ import { createPinia } from 'pinia'
 
 import UsageView from '../UsageView.vue'
 
-// UsageView.spec.ts tests user usage filters, error visibility, team scope, and CSV export.
-// API substitutes expose the parameters sent by real page loaders, while child-control
-// stubs reveal column permissions and export assertions compare the complete user-facing
-// record format across pages.
+// UsageView.spec.ts tests user usage filters, error visibility, team scope, and background
+// CSV export panel integration. API substitutes expose the parameters sent by real page
+// loaders, while child-control stubs verify column permissions, inherited filter chips, and
+// active background export badge state.
 
 enableAutoUnmount(afterEach)
 
 // User and team API substitutes record queries and control membership, public error
-// visibility, translated options, chart data, and notification effects for the page.
+// visibility, translated options, chart data, background export tasks, and notifications.
 const {
   authState,
   query,
@@ -20,6 +20,7 @@ const {
   getDashboardModels,
   getDashboardSnapshotV2,
   listMyErrorRequests,
+  listExportTasks,
   publicSettings,
   list,
   getAvailable,
@@ -38,6 +39,7 @@ const {
   getDashboardModels: vi.fn(),
   getDashboardSnapshotV2: vi.fn(),
   listMyErrorRequests: vi.fn(),
+  listExportTasks: vi.fn(),
   publicSettings: { allow_user_view_error_requests: undefined as boolean | undefined },
   list: vi.fn(),
   getAvailable: vi.fn(),
@@ -97,13 +99,12 @@ const messages: Record<string, string> = {
   'usage.ws': 'WS',
   'usage.stream': 'Stream',
   'usage.sync': 'Sync',
-  'usage.exporting': 'Exporting',
   'usage.exportCsv': 'Export',
+  'usage.compactionFilter': 'Compaction',
+  'usage.nativeCompactionV2': 'Native compaction',
+  'usage.legacyCompaction': 'Legacy compaction',
+  'requests.id': 'Request ID',
   'usage.failedToLoad': 'Failed to load',
-  'usage.noDataToExport': 'No data',
-  'usage.preparingExport': 'Preparing export',
-  'usage.exportSuccess': 'Export success',
-  'usage.exportFailed': 'Export failed',
   'common.refresh': 'Refresh',
   'common.reset': 'Reset',
 }
@@ -115,12 +116,24 @@ vi.mock('@/api', () => ({
     getDashboardModels,
     getDashboardSnapshotV2,
     listMyErrorRequests,
+    listExportTasks,
   },
   keysAPI: {
     list,
   },
   userGroupsAPI: {
     getAvailable,
+  },
+}))
+
+vi.mock('@/api/usage', () => ({
+  usageAPI: {
+    query,
+    getStats,
+    getDashboardModels,
+    getDashboardSnapshotV2,
+    listMyErrorRequests,
+    listExportTasks,
   },
 }))
 
@@ -164,7 +177,12 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => messages[key] ?? key,
+      t: (key: string, params?: Record<string, unknown>) => {
+        if (key === 'usage.exportPanel.activeCountLabel') {
+          return `Export (${params?.count ?? 0})`
+        }
+        return messages[key] ?? key
+      },
     }),
   }
 })
@@ -193,6 +211,21 @@ const UsageCellsStub = {
       </div>
     </div>
   `,
+}
+// UsageExportDialogStub captures inherited date, filter, and chip props and exposes events
+// used to drive active background export badge transitions.
+const UsageExportDialogStub = {
+  name: 'UsageExportDialog',
+  props: [
+    'show', // modal visibility flag
+    'mode', // user or administrator mode
+    'startDate', // inherited inclusive start date
+    'endDate', // inherited inclusive end date
+    'filters', // inherited filter object
+    'filterLabels', // human-readable filter summary chips
+  ],
+  emits: ['close', 'tasksChanged', 'activeIdsChanged'],
+  template: '<div data-test="usage-export-dialog" />',
 }
 
 // usageLog supplies representative usage measurements reused by rendering cases, with each
@@ -238,12 +271,14 @@ function mountUsageView({ renderUsageTable = false } = {}) {
         AppLayout: simpleStub,
         Pagination: true,
         Select: true,
+        FilterOptions: true,
         DateRangePicker: true,
         Icon: true,
         UsageStatsCards: chartStub,
         UsageTable: renderUsageTable ? false : UsageTableStub,
         DataTable: UsageCellsStub,
         Teleport: true,
+        UsageExportDialog: UsageExportDialogStub,
         ModelDistributionChart: chartStub,
         GroupDistributionChart: chartStub,
         EndpointDistributionChart: chartStub,
@@ -264,6 +299,13 @@ describe('user UsageView', () => {
     getDashboardModels.mockReset()
     getDashboardSnapshotV2.mockReset()
     listMyErrorRequests.mockReset().mockResolvedValue({ items: [], total: 0, pages: 0 })
+    listExportTasks.mockReset().mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 10,
+      pages: 0,
+    })
     publicSettings.allow_user_view_error_requests = undefined
     list.mockReset()
     getAvailable.mockReset()
@@ -422,9 +464,11 @@ describe('user UsageView', () => {
     ])
     const wrapper = mountUsageView()
     await flushPromises()
-    // options collects option objects exposed by every mounted Select stub in the page.
+    // options collects option objects exposed by every mounted filter option list stub.
     const options = () =>
-      wrapper.findAllComponents({ name: 'Select' }).flatMap((item) => item.props('options') || [])
+      wrapper
+        .findAllComponents({ name: 'FilterOptions' })
+        .flatMap((item) => item.props('options') || [])
     expect(options()).toContainEqual(expect.objectContaining({ value: 1, label: 'English group' }))
     expect(options()).toContainEqual(expect.objectContaining({ value: 2, label: 'Legacy group' }))
     getAvailable.mockResolvedValue([{ id: 1, name: 'business-group', display_name: '中文分组' }])
@@ -527,9 +571,9 @@ describe('user UsageView', () => {
     expect(showError).not.toHaveBeenCalled()
   })
 
-  // Main selectors start with unselected null values in the UI. The test protects their
-  // all-option presentation and omitting those predicates from the normalized usage query.
-  it('主筛选框初始值为 null，显示“全部”选项，请求参数不带未选条件', async () => {
+  // Main filter lists start with unselected null values in the UI. The test protects their
+  // leading all-option and omitting those predicates from the normalized usage query.
+  it('主筛选项初始值为 null，首项是“全部”，请求参数不带未选条件', async () => {
     const wrapper = mountUsageView()
     await flushPromises()
 
@@ -540,10 +584,10 @@ describe('user UsageView', () => {
       'admin.usage.allTypes',
     ]
     for (const label of labels) {
-      const select = wrapper
-        .findAllComponents({ name: 'Select' })
+      const filterOptions = wrapper
+        .findAllComponents({ name: 'FilterOptions' })
         .find((item) => item.props('options')?.[0]?.label === (messages[label] ?? label))
-      expect(select?.props('modelValue')).toBeNull()
+      expect(filterOptions?.props('modelValue')).toBeNull()
     }
     const params = query.mock.calls[0][0]
     for (const key of ['api_key_id', 'group_id', 'model', 'request_type']) {
@@ -744,121 +788,49 @@ describe('user UsageView', () => {
     query.mockResolvedValue({ items: [usageLog], total: 103, pages: 2 })
     const wrapper = mountUsageView()
     await flushPromises()
-    query
-      .mockReset()
-      .mockResolvedValueOnce({
-        items: Array.from({ length: 100 }, () => usageLog),
-        total: 103,
-        pages: 2,
-      })
-      .mockResolvedValueOnce({
-        items: [
-          { ...usageLog, output_tokens: 23, duration_ms: 21000, ttft_ms: 1000, tps: 1.2 },
-          { ...usageLog, output_tokens: 469, duration_ms: 21000, ttft_ms: 1000, tps: 23.5 },
-          { ...usageLog, ttft_ms: null, tps: null },
-        ],
-        total: 103,
-        pages: 2,
-      })
-    let csvContent = ''
-    const OriginalBlob = globalThis.Blob
-    vi.stubGlobal(
-      'Blob',
-      vi.fn(function (parts: BlobPart[], options?: BlobPropertyBag) {
-        csvContent = parts.map(String).join('')
-        return new OriginalBlob(parts, options)
-      }),
-    )
-    const originalCreateObjectURL = window.URL.createObjectURL
-    const originalRevokeObjectURL = window.URL.revokeObjectURL
-    window.URL.createObjectURL = vi.fn(() => 'blob:usage-tps')
-    window.URL.revokeObjectURL = vi.fn()
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    try {
-      await (wrapper.vm as any).exportToCSV()
-      expect(query.mock.calls.map((call) => call[0].page)).toEqual([1, 2])
-      const lines = csvContent
-        .slice(1)
-        .split('\n')
-        .map((line) => line.split(','))
-      const tpsIndex = lines[0].indexOf('TPS (tok/s)')
-      expect(tpsIndex).toBe(lines[0].indexOf('Duration (ms)') + 1)
-      expect(lines).toHaveLength(104)
-      expect(lines[1][tpsIndex]).toBe('303.3')
-      expect(lines[100][tpsIndex]).toBe('303.3')
-      expect(lines[101][tpsIndex]).toBe('1.2')
-      expect(lines[102][tpsIndex]).toBe('23.5')
-      expect(lines[103][tpsIndex]).toBe('')
-      expect(lines.every((line) => line.length === lines[0].length)).toBe(true)
-    } finally {
-      window.URL.createObjectURL = originalCreateObjectURL
-      window.URL.revokeObjectURL = originalRevokeObjectURL
-      vi.unstubAllGlobals()
-      clickSpy.mockRestore()
-    }
+
+    const dialog = wrapper.findComponent(UsageExportDialogStub)
+    expect(dialog.props('show')).toBe(false)
+
+    await wrapper.get('[data-testid="user-usage-export-btn"]').trigger('click')
+    expect(dialog.props('show')).toBe(true)
+    expect(dialog.props('mode')).toBe('user')
+    expect(dialog.props('startDate')).toBe('2026-03-01')
+    expect(dialog.props('endDate')).toBe('2026-03-08')
+    expect(dialog.props('filterLabels')).toEqual([
+      { key: 'api_key_id', label: 'API Key', value: 'demo-key' },
+      { key: 'model', label: 'Model', value: 'gpt-5.4' },
+      { key: 'group_id', label: 'Group', value: 'VIP Group' },
+      { key: 'billing_type', label: 'Billing type', value: 'Balance' },
+      { key: 'native_compaction_v2', label: 'Compaction', value: 'Legacy compaction' },
+    ])
   })
 
-  // A historical exported row has image count but no explicit billing mode. The test
-  // protects deriving image billing and retaining the final empty measurement cell in CSV.
-  it('exports historical image rows with image billing mode derived from image_count', async () => {
-    query.mockResolvedValue({
+  // Mounting the user Usage view with pending and running background exports populates the
+  // active count on the toolbar button. The button stays enabled so users can reopen
+  // UsageExportDialog to monitor progress or cancel tasks.
+  it('displays active background export count on the toolbar button without disabling it', async () => {
+    listExportTasks.mockResolvedValueOnce({
       items: [
-        {
-          ...usageLog,
-          request_id: 'req-user-export-legacy-image',
-          ttft_ms: null,
-          ttft_mode: null,
-          tps: null,
-          actual_cost: 0.2,
-          total_cost: 0.2,
-          input_cost: 0,
-          output_cost: 0,
-          cache_creation_cost: 0,
-          cache_read_cost: 0,
-          input_tokens: 0,
-          output_tokens: 0,
-          cache_creation_tokens: 0,
-          cache_read_tokens: 0,
-          image_count: 1,
-          model: 'gpt-image-2',
-          billing_mode: null,
-          ip_address: null,
-        },
+        { id: 21, status: 'running' },
+        { id: 20, status: 'pending' },
       ],
-      total: 1,
+      total: 2,
+      page: 1,
+      page_size: 10,
       pages: 1,
     })
 
     const wrapper = mountUsageView()
     await flushPromises()
 
-    let csvContent = ''
-    const OriginalBlob = globalThis.Blob
-    vi.stubGlobal(
-      'Blob',
-      vi.fn(function (parts: BlobPart[], options?: BlobPropertyBag) {
-        csvContent = parts.map((part) => String(part)).join('')
-        return new OriginalBlob(parts, options)
-      }),
-    )
-    const originalCreateObjectURL = window.URL.createObjectURL
-    const originalRevokeObjectURL = window.URL.revokeObjectURL
-    window.URL.createObjectURL = vi.fn(
-      () => 'blob:usage-export',
-    ) as typeof window.URL.createObjectURL
-    window.URL.revokeObjectURL = vi.fn(() => {}) as typeof window.URL.revokeObjectURL
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const exportBtn = wrapper.get('[data-testid="user-usage-export-btn"]')
+    expect(exportBtn.attributes('disabled')).toBeUndefined()
+    expect(exportBtn.text()).toBe('Export (2)')
 
-    await (wrapper.vm as any).exportToCSV()
-
-    expect(csvContent).toContain('Billing mode')
-    expect(csvContent).toContain('Image')
-    expect(csvContent).not.toContain(',Token,0,0,0,0,')
-    expect(csvContent.split('\n')[1].endsWith(',')).toBe(true)
-
-    window.URL.createObjectURL = originalCreateObjectURL
-    window.URL.revokeObjectURL = originalRevokeObjectURL
-    vi.unstubAllGlobals()
-    clickSpy.mockRestore()
+    const dialog = wrapper.findComponent(UsageExportDialogStub)
+    dialog.vm.$emit('tasksChanged', 0)
+    await flushPromises()
+    expect(exportBtn.text()).toBe('Export')
   })
 })

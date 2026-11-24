@@ -260,6 +260,9 @@ func ProviderFromRecordShallow(a *provider.Record) *Provider {
 		}
 	}
 
+	if a.IsQoderCosy() {
+		out.QoderModelCatalogStatus = a.QoderCatalogStatus(time.Now())
+	}
 	return out
 }
 
@@ -271,6 +274,10 @@ func RedactProviderManagedExtra(extra map[string]any) map[string]any {
 	redacted := make(map[string]any, len(extra))
 	for key, value := range extra {
 		switch key {
+		case provider.QoderCatalogExtraKey, provider.QoderUsageQuotaSnapshotExtraKey, provider.QoderUsageQuotaUpdatedAtExtraKey:
+			// The catalog status and usage endpoints validate account ownership before
+			// displaying observations. Raw snapshots also contain the account digest.
+			continue
 		case provider.OllamaCloudUsageSessionExtraKey,
 			provider.OllamaCloudUsageAutoRefreshExtraKey,
 			provider.OllamaCloudUsageSnapshotExtraKey:

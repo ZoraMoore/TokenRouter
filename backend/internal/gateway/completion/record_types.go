@@ -84,6 +84,7 @@ type Result struct {
 	// VideoDurationSeconds: producer duration seconds. WebSearchCalls: Alpha search calls.
 	// SearchCount: additional search operations. ImageCount may be a model-derived
 	// estimate; video duration and dimensions are normalized before cost calculation.
+	ImageFrameCount                                                           int // encoded output frame billing units
 	ImageCount, VideoCount, VideoDurationSeconds, WebSearchCalls, SearchCount int
 	// ImageSize: current billing tier. ImageInputSize: caller dimension evidence.
 	// ImageOutputSize: selected output dimensions. ImageSizeSource: chosen dimension source.
@@ -101,6 +102,8 @@ type Result struct {
 // TokenUsage carries protocol usage buckets. Entrypoints determine whether
 // input is total or uncached.
 type TokenUsage struct {
+	CacheCreation30mTokens *int // thirty-minute write count
+	CacheCreation12hTokens *int // twelve-hour write count
 	// InputTokens, CacheCreationInputTokens, and CacheReadInputTokens overlap for
 	// ordinary OpenAI total-input results; RecordOpenAI subtracts both cache buckets.
 	// NativeUsage and Anthropic results already report separate billable input.
@@ -111,6 +114,7 @@ type TokenUsage struct {
 	// ImageInputTokens: image input subset. ImageOutputTokens: image output subset.
 	// TTL detail sits beneath aggregate writes; image subsets let pricing select
 	// modality-specific rates without adding the same reported tokens twice.
+	ImageCacheReadTokens                                                              int // explicit cached image token subset
 	CacheCreation5mTokens, CacheCreation1hTokens, ImageInputTokens, ImageOutputTokens int
 	Speed                                                                             string // Anthropic processing speed
 }

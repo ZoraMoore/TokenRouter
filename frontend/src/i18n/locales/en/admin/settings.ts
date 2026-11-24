@@ -762,7 +762,7 @@ export default {
       ttftModeFirstEvent: 'First upstream event',
       ttftModeFirstOutput: 'First useful output',
       ttftModeHint:
-        'Applies to all text streaming platforms and protocols, measured from the upstream attempt start. Changes affect new requests; TPS always uses the useful-content interval.',
+        'Applies to all text streaming platforms and protocols, measured from the upstream attempt start. Changes affect new requests. TPS is independent of this setting and measures average output speed from the upstream call start to its last useful content.',
       fingerprintUnification: 'Fingerprint Unification',
       fingerprintUnificationHint:
         "Unify X-Stainless-* headers across users sharing the same OAuth provider. Disabling passes through each client's original headers.",
@@ -861,6 +861,16 @@ export default {
       testNoResults: 'No results found',
     },
     site: {
+      socialSharing: 'Social sharing',
+      socialSharingHint:
+        'Use this title, description, and cover for Twitter Card and Open Graph previews.',
+      shareTitleHint:
+        'Leave blank to use the homepage title, or the site name when no title is set.',
+      shareDescriptionHint: 'Leave blank to use the site subtitle.',
+      shareCover: 'Share cover',
+      shareCoverHint:
+        'PNG, JPEG, or WebP, up to 2 MiB and 4096 × 4096 pixels. Suggested size: 1200 × 630. Published when you save settings. Social platforms may cache earlier previews.',
+
       title: 'Site Settings',
       description: 'Customize site branding',
       backendMode: 'Backend Mode',
@@ -1018,9 +1028,11 @@ export default {
       orderTimeout: 'Order Timeout',
       orderTimeoutHint: 'In minutes, minimum 1',
       maxPendingOrders: 'Max Pending Orders',
+      maxPendingOrdersHint:
+        'Counts orders awaiting payment or still processing. Users who reach their limit cannot place new orders.',
       cancelRateLimit: 'Limit Cancel Rate',
       cancelRateLimitHint:
-        'When enabled, users who exceed the cancel limit within the time window cannot create new orders',
+        'When enabled, users who reach the cancellation limit within the configured time window cannot place new orders.',
       cancelRateLimitEvery: 'Every',
       cancelRateLimitAllowMax: 'allow max',
       cancelRateLimitTimes: 'cancels',
@@ -1053,6 +1065,9 @@ export default {
       providerWxpay: 'WeChat Pay (Direct)',
       providerStripe: 'Stripe',
       providerAirwallex: 'Airwallex',
+      providerEPUSDT: 'EPUSDT / GMPay (EPay protocol)',
+      field_epusdtApiBaseHint:
+        'Enter the EPUSDT HTTPS base URL, such as https://pay.example.com. Uses the EPay submit.php flow with MD5 signatures and the merchant API key secret.',
       typeDisabled: 'type disabled',
       enableTypesFirst: 'Enable at least one payment type above first',
       easypayRedirect: 'Redirect',
@@ -1111,6 +1126,9 @@ export default {
       field_cidAlipay: 'Alipay Channel ID',
       field_cidWxpay: 'WeChat Channel ID',
       easypayCustomMethods: 'Custom EasyPay methods',
+      easypayMerchantOrderNoCompatibility: 'Accept merchant order number at checkout',
+      easypayMerchantOrderNoCompatibilityHint:
+        'Enable only if the provider returns the merchant order number as the transaction number at checkout. The first payment confirmation uses the transaction number verified by an order lookup.',
       easypayCustomMethodsHint:
         'Add provider-specific methods supported by this EasyPay endpoint. The payment type is stored on TokenRouter orders; the upstream type is sent as EasyPay type.',
       addCustomMethod: 'Add method',
@@ -1138,6 +1156,8 @@ export default {
       productNameSuffix: 'Product Name Suffix',
       preview: 'Preview',
       loadBalanceStrategy: 'Load Balance Strategy',
+      loadBalanceStrategyHint:
+        'Round Robin rotates among eligible provider instances. Least Daily Amount favors the instance with the lowest total order amount today.',
       strategyRoundRobin: 'Round Robin',
       strategyLeastAmount: 'Least Daily Amount',
       providerManagement: 'Provider Management',
@@ -1263,6 +1283,8 @@ export default {
       enterRecipientHint: 'Please enter a recipient email address',
     },
     emailTemplates: {
+      listUnavailable: 'Could not load the email template list.',
+      templateUnavailable: 'Could not load this email template.',
       title: 'Email Templates',
       description:
         'Customize notification email subjects and HTML content for each event and locale.',

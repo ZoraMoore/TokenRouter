@@ -74,14 +74,14 @@ MCP 与普通管理 HTTP 共用业务 handler。app 装配专用令牌读取、R
 
 `app/http_transport.go` 把传输相关配置整理给下游，`gateway/provider/transport` 组合请求策略和各平台的传输能力。`infra/httpclient.UpstreamPool` 持有客户端缓存和请求占用计数，成功的请求在响应体关闭时归还占用。OpenAI 的 HTTP/2 回退由 egress 处理，Grok CLI Header 和可重放的 403 策略由 upstream/grok 处理。隐私请求使用共享的 req 客户端池，超时 30 秒，使用 Chrome 指纹。
 
-`cmd/server` 负责参数解析、构建版本变量和 `go generate ./cmd/server` 入口。配置只加载一次，日志、数据库引导和应用依赖图共用这份配置；JWT secret 在数据库引导后补齐，然后重新校验配置。修改 Wire provider 后通过这个生成入口更新结果；只改装配时无需运行 Ent 生成。
+`cmd/server` 负责参数解析、构建版本变量和 `go generate ./cmd/server` 入口。配置只加载一次，先执行文件版本升级、未知键检查和显式环境引用解析，日志、数据库引导和应用依赖图共用结果；JWT secret 在数据库引导后补齐，然后重新校验配置。`app/upstream_identity.go` 在依赖图构造前发布 Anthropic、Antigravity 和 Grok 的启动身份参数。修改 Wire provider 后通过这个生成入口更新结果；只改装配时无需运行 Ent 生成。
 
 <a id="startup_and_shutdown"></a>
 ## 启动与关闭
 
 ### 启动顺序
 
-主入口先处理 `-version` 和 `-setup`：前者输出构建信息后退出，后者执行命令行安装。正常启动时，尚未安装就执行 AUTO_SETUP 或启动独立的 setup server，已经配置好就构造完整应用。setup 里的迁移调用精简版 bootstrap，业务 worker 留到完整应用启动后再构造。
+主入口先处理 `-version`、`-migrate-config` 和 `-setup`，分别用于构建信息、离线配置迁移和命令行安装。正常启动时，尚未安装就执行 AUTO_SETUP 或启动独立的 setup server，已经配置好就构造完整应用。setup 里的迁移调用精简版 bootstrap，业务 worker 留到完整应用启动后再构造。
 
 完整应用启动时：
 
@@ -167,7 +167,7 @@ Live 观察：停止时只关闭本地资源，远端会话的状态以远端为
 | --- | --- | --- |
 | PostgreSQL | 用户、身份、团队、Key、分组、价格配置、提供商、设置、订单、订阅、持久任务、用量和审计的主数据 | 连接、迁移或密钥初始化失败时，完整应用无法启动；写入失败时如实返回失败 |
 | Redis | 缓存、限流、并发槽、会话和粘性、任务锁、调度快照、队列和缓存失效通知；少数短期任务按 TTL 存在 Redis | 影响因功能而异：安全入口可以直接拒绝请求，调度可以按设计回源，缓存可以重建，在途的短期任务可能丢失；每个功能的具体行为写在对应文档里 |
-| 本地数据目录 | 定价快照、日志、前端覆盖文件和部分部署配置 | 属于当前部署，升级时需要保留；容器部署需要挂载持久卷，并在备份计划里列出 |
+| 本地数据目录 | 定价快照、日志、短期用量导出 CSV、前端覆盖文件和部分部署配置 | 属于当前部署，升级时需要保留；容器部署需要挂载持久卷，并在备份计划里列出 |
 | S3 兼容存储 | 备份等可选大对象 | 备份客户端每次按运行时设置构造，修改凭据后立即生效；对象的可用性需要和数据库里的元数据同步管理 |
 | Google Cloud Storage | Vertex 批量图片的输入、输出和中间 JSONL | 由 Vertex 批量图片 provider 按作业前缀管理；内部 URI 对 API 用户隐藏 |
 | 创作台临时数据 | Redis 的 `creative:payload:`、`creative:input:`、`creative:mask:`、`creative:output:` 键（TTL 默认 30 分钟）和 `creative:queue:*` 队列；PostgreSQL 的 `creative_runs`、`creative_run_outputs` 元数据和 `creative_run_outbox` 持久动作 | 素材和 prompt 明文只存在 Redis，所以也不在数据库备份里；临时输出过期后无法恢复，任务标记为 `result_lost`；客户端确认时先写元数据再删除输出键，删除失败由 reconciler 补做 |
@@ -183,7 +183,7 @@ app 把进程配置整理成 `server.Options`，并提供装配好的全局 midd
 
 Gin engine 的中间件顺序：Recovery、可信代理设置、全局日志、客户端指纹、CORS、CSP、Server-Timing、可选的嵌入前端 middleware。之后注册健康检查、`/api/v1` 面板 API，以及不带面板前缀的网关入口。嵌入前端 middleware 会放行 API 和协议路径。`/models` 既是模型广场页面也是 API，按请求方法、认证信息、查询参数和 `Accept` 头区分。
 
-`embed` 构建从 `backend/internal/web/dist/` 提供静态资源，在 HTML 里注入公开设置和 CSP nonce，`data/public` 下的文件可以覆盖静态文件。非 `embed` 构建不注册 SPA middleware，API 进程可以和 Vite 或外部静态服务器分开部署。
+`embed` 构建从 `backend/internal/web/dist/` 提供静态资源，在 HTML 里注入公开设置和 CSP nonce，`data/public` 下的文件可以覆盖静态文件。社交分享标签在语言缓存之外补齐请求地址，最终 ETag 包含这些地址，具体配置见[社交分享](../interfaces/configuration.md#社交分享)。非 `embed` 构建不注册 SPA middleware，API 进程可以和 Vite 或外部静态服务器分开部署。
 
 <a id="deployment_and_failures"></a>
 ## 单实例部署与故障处理

@@ -123,7 +123,7 @@ OpenAI 兼容非流式响应的 usage，按 `usage`、`response.usage`、`data.u
 
 图片入口由 `gateway/httpapi.OpenAIImagesExecutor` 组合请求和输出能力，app 把同一个实例直接绑定到媒体运行时。API Key 和 OAuth 两个分支各有协议转换、实际产出计数和失败资格。图片请求在原位置和客户端的取消脱钩，读取完成后才交付已观测的用量；JSON 心跳不算实际的图片输出。结构化的"图片工具不可用"事件，由 `provider/provider.ImageToolCooldown` 写入模型级冷却；模型改用文字回复时，不触发这项写入。
 
-`stream=true` 的图片请求，在每次实际发送上游 HTTP 请求前启动 SSE 注释心跳，覆盖等待响应头的阶段。API Key 和 OAuth 使用同一个 `gateway.image_stream_keepalive_interval`，默认 10 秒，设为 `0` 关闭。首个周期到达前可以直接返回原有 HTTP 错误；上游返回 SSE 时，取得响应头后交给 SSE 读取器接续保活。上游返回普通 JSON 或 HTTP 错误时，等待心跳持续到有大小限制的读体结束，再停止并交给输出逻辑。心跳字节和已提交的响应格式跨尝试保留，仅有注释时仍按现有规则决定是否重试。
+`stream=true` 的图片请求，在每次实际发送上游 HTTP 请求前启动 SSE 注释心跳，覆盖等待响应头的阶段。API Key 和 OAuth 使用同一个 `gateway.images.stream_keepalive_interval_seconds`，默认 10 秒，设为 `0` 关闭。首个周期到达前可以直接返回原有 HTTP 错误；上游返回 SSE 时，取得响应头后交给 SSE 读取器接续保活。上游返回普通 JSON 或 HTTP 错误时，等待心跳持续到有大小限制的读体结束，再停止并交给输出逻辑。心跳字节和已提交的响应格式跨尝试保留，仅有注释时仍按现有规则决定是否重试。
 
 OpenAI API Key 的生成和编辑分别读取 `credentials.images_generations_mode`、`credentials.images_edits_mode`。`both` 跟随客户端；`non_streaming` 从 JSON 或 multipart 中移除 `stream` 和 `partial_images`；`streaming` 设置 `stream=true`，客户端要求非流式时另设 `partial_images=0`。每次提供商尝试都从原始请求构造出站载荷，上传图片、mask、其他字段和客户端模式独立保留。未配置的旧提供商按 `both` 处理。JSON 顶层重复键先收拢为唯一键，再应用模型和模式改写；关闭流式时全部移除 `stream`、`partial_images`，强制流式时写入唯一的目标值。嵌套字段和大整数保留其 JSON 值。
 
@@ -131,7 +131,7 @@ OpenAI API Key 的生成和编辑分别读取 `credentials.images_generations_mo
 
 SSE 转 JSON 收集、去重完成图片，输出 `created`、`data[]` 和 usage。非流式汇总跳过预览图片字段校验和下载，同时继续校验 SSE 帧与 JSON 结构；错误事件、读体失败、帧中断、字节超限和完成图片少于请求张数都会结束尝试。客户端要求 `response_format=url` 而结果只有 Base64 时，沿用 data URL 格式。原生 SSE 的逐帧转发与聚合共用读取器；事件多行 data 会合并，声明 SSE 却返回完整 Images JSON 的兼容上游也会转换成客户端要求的格式。
 
-图片数量、尺寸和 usage 从上游原始结果观察，转换后的内容不再次参与结算。HTTP 200 中的 `error` 对象按失败处理。转换和下载失败不会再次提交生图；已经观测到的原生完成图片和用量在失败时保留，包括非流式客户端聚合到一半的情况。客户端断开后，原生流停止下游写入并继续收集上游结果；等待心跳和实际输出仍分别决定 HTTP 提交与重试窗口。诊断记录客户端模式、出站模式、响应格式和是否转换。错误提交规则见[网关错误响应策略](gateway_error_policy.md#处理位置)。
+图片数量、尺寸和 usage 从上游原始结果观察，转换后的内容不再次参与结算。原生 Images 未提供可选的 `output_tokens_details` 时，已报告的输出 token 按图片输出计费；显式细分（包括零）优先。Responses 主控模型的用量不使用这项 Images 推断。HTTP 200 中的 `error` 对象按失败处理。转换和下载失败不会再次提交生图；已经观测到的原生完成图片和用量在失败时保留，包括非流式客户端聚合到一半的情况。客户端断开后，原生流停止下游写入并继续收集上游结果；等待心跳和实际输出仍分别决定 HTTP 提交与重试窗口。诊断记录客户端模式、出站模式、响应格式和是否转换。错误提交规则见[网关错误响应策略](gateway_error_policy.md#处理位置)。
 
 流式客户端在已发送图片或 SSE 心跳后遇到上游错误，会收到一个 `error` 事件，网关同时记录失败状态；错误后不发送 `[DONE]`。尚未提交响应时使用 HTTP JSON 错误。
 
@@ -145,13 +145,29 @@ OpenAI API Key 提供商可以通过 `extra.images_url_to_b64_json=true` 开启�
 
 ### 创作台的 Images 请求
 
-创作台的异步执行器读取同一套端点模式能力，流式上游由共享 Images 读取器汇总为最终图片。`generate` 使用 `/v1/images/generations` 的 JSON，`edit` 和 `inpaint` 使用 `/v1/images/edits` 的 multipart；固定发送 PNG、单张 `n=1`，并按最终模型的能力透传尺寸、质量和背景。GPT Image 模型不发送 `response_format`，只有 DALL-E 模型带 `response_format=b64_json`。inpaint 的 mask 需要是和源图同尺寸、4 MiB 以内的 PNG，透明像素表示需要重绘的区域。
+创作台的异步执行器读取同一套端点模式能力，流式上游由共享 Images 读取器汇总为最终图片。`generate` 使用 `/v1/images/generations` 的 JSON，`edit` 和 `inpaint` 使用 `/v1/images/edits` 的 multipart；默认发送 PNG、单份 `n=1`，GPT Image 2.6 可选择 GIF，并按最终模型的能力透传尺寸、质量和背景。GPT Image 模型不发送 `response_format`，只有 DALL-E 模型带 `response_format=b64_json`。inpaint 的 mask 需要是和源图同尺寸、4 MiB 以内的 PNG，透明像素表示需要重绘的区域。
 
 兼容上游可能只返回 `data[].url`。创作台优先解析可用的 `b64_json`，没有可用的 Base64 时下载 URL 图片；这条路径一定要拿到图片的字节，不依赖普通 API 的 `images_url_to_b64_json` 开关。下载复用上面的回填下载器和提供商代理，保留签名 URL，不带生图的认证和自定义请求头，并应用相同的公网、重定向、格式、20 MiB 大小和单次 60 秒的限制。生图的响应在下载之前关闭，释放连接。
 
 下载最多尝试三次，间隔一秒，受任务执行 context 的限制；最终失败时返回 `IMAGE_DOWNLOAD_FAILED`。HTTP 成功、但响应里没有可以解析的图片时，返回 `INVALID_IMAGE_RESPONSE`。这两类错误会结束任务，按失败路径释放预占，生图请求不会被重新排队；上游的 HTTP 错误按已有的重试规则处理。下载错误的正文和签名地址不会写进任务的错误消息。
 
 分组可以按协议开放 Messages、Responses 和 Chat，新建时默认开放这三个文本入口，三项都可以关闭。旧字段 `allow_messages_dispatch` 是 Messages 已弃用的兼容镜像；迁移时，只有这个旧字段开启的分组才加入 Messages。Messages 的模型改写，统一使用分组的 `routing_policy.model_mapping` 和提供商的模型规则。Responses WebSocket 是 OpenAI 和 Grok 的原生传输能力，其他平台启用了兼容 Responses，也不会因此开放它。
+
+### GPT Image 2.6 与 GIF
+
+`gpt-image-2.6-sunburst` 与 `gpt-image-2.6-flare` 使用内嵌目录补充，并开放 `xhigh`、`max` 质量选项。GIF 使用 `output_format=gif`，`frame_count` 为 2 至 16，缺省 9；`frame_duration_ms` 为 20 至 2000，缺省 200，按 10 毫秒舍入。尺寸为 `auto` 或两边均为 16 倍数的正整数，供应商负责总像素预算校验。
+
+原生 Images JSON 的 `frame_count` 和 `frame_duration_ms` 接受 `null`，与省略字段相同：GIF 请求使用对应默认值，静态图片请求不设置动画参数；显式整数继续按范围校验。
+
+OpenAI OAuth 和 API Key 提供商的 `extra.images_gif_enabled` 缺省开启，显式 false 关闭。调度、粘性复核和实际发送都检查开关与最终模型的 GIF 格式能力；API Key 的对应 Images 端点配置为仅流式时不接收 GIF。创建、编辑、批量编辑和导入导出保留该设置，缓存快照保留显式 false。
+
+Images GIF 请求不接受 `stream=true`、`partial_images`、mask 或 `output_compression`。OAuth 通过 Responses 图片工具发送动画参数，承载请求继续使用生命周期事件流，工具不发送中间图片帧。创作台 OAuth 复用相同的请求构造与身份头。
+
+GIF 的 MIME、尺寸和帧数读取返回字节，下载及本地保存保留原始动画。返回帧数可以与请求不同，单帧或超过请求帧数范围的有效 GIF 也会接受；按图片计费使用实际帧数，token 和按次计费保持各自的计费单位。URL 结果使用现有的安全下载器取得字节，即使未启用普通 URL 回填也需要验证动画。无法下载或容器不完整时结束结果处理，不重新提交生成；已观测用量仍保留。文件数量与计费帧数分别记录，计费规则见[路由与结算](../domains/routing_and_billing.md#group_model_pricing)。
+
+Responses 的 HTTP、SSE 和 WebSocket 结果同样按完整 GIF 容器校验并记录实际帧数，不把请求的 2 至 16 帧限制用于返回结果。GIF 容器不完整或缺少图像帧记录时仍作为结果失败处理。
+
+Images 响应中的 GIF 项按实际字节校正 `data[].size`。当全部输出都是同尺寸 GIF 时，顶层 `size` 同步为该尺寸；尺寸不一致或混有其他格式时移除顶层 `size`，各项保留自己的尺寸信息。成功的 GIF 原生 JSON 和 SSE 汇总响应都使用校正后的条目尺寸计费。仅含静态图片的响应保持原有元数据。
 
 <a id="openai_fast_policy"></a>
 ### Fast 与 Ultra Fast 策略
@@ -162,7 +178,9 @@ OpenAI API Key 提供商可以通过 `extra.images_url_to_b64_json=true` 开启�
 
 OpenAI OAuth 提供商的 `credentials.plan_type` 为 `edu_plus` 时，账号按 `force_off` 处理。判断使用去除首尾空白并转为小写的套餐标识。客户端的 `priority`、`fast` 和 `ultrafast` 会被移除，分组、全局规则和 Key 也无法为该账号注入加速档位。全局规则中的过滤和阻断仍按请求档位执行。`flex`、`auto`、`default` 和 `scale` 按请求传递。HTTP 和 WebSocket 共用这项判断，关闭响应档位计费时，被移除的加速档位按普通价结算。商业 Pro 和其他套餐继续执行分组、全局和 Key 的策略。
 
-其他账号的分组强制意图先经过全局规则。全局的过滤、阻断、强制 Fast 或 Ultra Fast 优先于分组和 Key。Key 的 `force_off` 可以移除全局放行的分组级加速，`force_on` 保持分组级的 Ultra Fast 档位。全局规则匹配已有的合法 tier，主动作和其他模型动作都支持 `force_ultrafast`。
+分组的强制档位先经过全局规则。全局的过滤、阻断和强制档位优先。全局规则只匹配已有的合法 tier，主动作和其他模型动作都支持 `force_ultrafast`。全局放行后，分组的 `force_off` 会结束判定并移除请求中的加速档位。
+
+Key 的 `force_off` 可以移除全局放行的分组级加速，`force_on` 会保留分组强制的 Ultra Fast。Key 的 `force_ultrafast` 只在 OpenAI 上游且所选分组的模型定价声明了 Ultrafast 时生效，可以把全局放行的 Fast 改成 Ultrafast。Key 改写后的新档位会再经过一次全局规则。Claude 请求按客户端原有的加速信号处理。
 
 新字段优先于旧的 `force_openai_fast`：旧值 true 映射为强制 Fast，false 映射为跟随请求，更新时两个字段都省略则保留现值。其他平台的提供商不应用这项策略，公开的分组接口不返回管理用的策略。迁移 269 保留旧开关的行为；新字段随分组复制、仓储和认证快照传递，认证快照版本为 46，版本不一致时重建快照。
 
@@ -184,6 +202,10 @@ OpenAI OAuth 提供商的 `credentials.plan_type` 为 `edu_plus` 时，账号按
 OpenAI 和其他平台一样，统一保存 `credentials.upstream_protocols`。API Key 可以分别启用 Responses、Chat、Embeddings、Images 生成和编辑、Responses WebSocket、Compact 和 Alpha Search；OAuth 的原生选项按 PAT 和 Agent Identity 的认证能力收窄，不显示 Messages、Chat 和 Images 的原生复选框。完整的矩阵见[统一协议能力](protocol_capabilities.md#account_native_protocols)。
 
 分组的 `allowed_protocols` 控制客户端入口，`protocol_fallbacks` 为每个源指定单步的目标。提供商已经启用原协议时直接转发，否则只使用分组配置的目标；运行时由协议集合决定目标，`openai_text_route_mode` 不再参与。OAuth Images、PAT Alpha Search 和 WebSocket HTTP bridge 按各自的适用条件执行。`extra.openai_responses_continuation_supported` 和两个压缩开关各自独立，会话能力不算文本协议。
+
+Chat 请求使用普通 `function` 工具或旧式 `functions` 时，网关在模型映射后跳过 `gpt-6.2-astra` 和 `gpt-6.2-sol` 的原厂 Chat 路线。支持 Chat 函数调用的同名中转可继续参与选路。纯文本和仅含 `custom` 工具的请求仍可走原厂 Chat。协议桥接按分组和提供商配置选定，跳过原厂候选不会触发对该候选的协议转换。因工具不兼容耗尽候选时，网关返回 `400 invalid_request_error`，提示改用 `/v1/responses`。[OpenAI API 更新日志](https://developers.openai.com/api/docs/changelog)
+
+函数工具诊断只考虑通过分组限制的路线。对同一提供商，完整记录和数据库复核的结果依次优先于候选列表里的记录。复核发现提供商已被其他硬限制排除时，早先记录的工具能力不再参与诊断。
 
 提供商的创建、更新、复制和批量更新不会自动探测协议。旧的工作负载和路由字段在接收输入时转换并清除，历史上的探测状态直接丢弃。Responses 图片工具使用分组独立的四态策略，优先于提供商和全局设置，独立的 Images 入口不受分组的这项策略影响。
 
@@ -235,7 +257,7 @@ HTTP 入口在配对校验前把每个独立条目原位改写为用户消息。
 
 提供商的 `extra.responses_ws_connection_mode` 在 `pooled` 和 `per_session` 中选择，缺省为 `pooled`。页面分别显示“优先复用已有连接”和“每个会话新建连接”。连接方式与协议许可分别保存。HTTP 转换由分组配置，超大首帧也要通过上游 HTTP 能力和分组转换检查。
 
-管理员在“网关设置 → OpenAI → 长连接与连接池”修改参数。管理员设置 GET/PUT 的 `responses_ws` 保存覆盖对象，GET 和保存响应的 `responses_ws_effective` 返回有效值。字段省略表示不修改，字段为 null 时清除该项覆盖，整个对象为 null 时恢复全部部署默认值。0 和 false 按参数定义保存。管理端覆盖优先于环境变量、YAML 和代码默认值。
+管理员在“网关设置 → OpenAI → 长连接与连接池”修改参数。管理员设置 GET/PUT 的 `responses_ws` 保存覆盖对象，GET 和保存响应的 `responses_ws_effective` 返回有效值。字段省略表示不修改，字段为 null 时清除该项覆盖，整个对象为 null 时恢复全部部署默认值。0 和 false 按参数定义保存。管理端覆盖优先于版本化 YAML 和代码默认值；环境值只有在 YAML 中显式引用时才参与加载。
 
 `gateway/ws.Runtime` 保存一份不可变快照。综合设置完成校验和原子持久化后，运行时立即发布配置；后台每五秒回源刷新，读取失败继续使用最后一次有效快照。发布代次阻止较早的回源覆盖新保存值。启动时首次读取失败使用部署默认值。保存成功但运行时应用失败时，接口返回 `SETTINGS_APPLY_FAILED`，metadata 的 `persisted=true` 表示参数已写入数据库。
 
@@ -294,6 +316,10 @@ Messages 转发到 GPT-6.2 Codex 时，纯文本或直接引用模型字段的�
 
 OAuth passthrough 的 Codex 请求可以省略 `instructions`，网关按请求的模型补上内置的 Codex 基础指令；明确提供的非空字符串保持不变，空白或非字符串的值在本地拒绝。这条规则同时适用于 Responses SSE 和旧版 Compact 请求。
 
+OpenAI OAuth 转发按最终上游模型补齐默认 `instructions`。模型选择会应用提供商映射和旧版 Compact 的模型覆盖。Compact 换模型重试时，网关按备用模型补齐或更新默认提示词，保留客户端指令和其他附加内容。Codex 和下文列出的 GPT-6 型号走 OAuth passthrough 时，可以省略 `instructions`，显式提供的非空字符串保持不变，空白或非字符串的值在本地拒绝。这条规则适用于 Responses SSE 和旧版 Compact。
+
+网关补齐默认指令时，`gpt-6`、`gpt-6-astra` 和 `gpt-6-astra-*` 使用 Astra 提示词。`gpt-6.1-sol` 和 `gpt-6.1-terra` 使用各自的提示词，并识别推理档位和 `-openai-compact` 后缀。这些模型名都接受供应商前缀。这里的别名匹配用于识别指令规则，出站模型名和推理档位由各自的映射规则决定。其余模型继续按 Codex、GPT-5.1 和 GPT-5.2 规则选择，未命中专用提示词时回退到 GPT-5.5。
+
 Responses Lite 由 HTTP 的 `X-OpenAI-Internal-Codex-Responses-Lite: true`，或者 WebSocket `client_metadata` 里对应的标记识别，模型名不参与判断。所有向 OpenAI 上游转发这个标记的 HTTP、passthrough、旧版 Compact 和 WebSocket 请求，都强制设置顶层的 `parallel_tool_calls=false`。OAuth 提供商还统一设置 `reasoning.context=all_turns`，并把私有的 namespace 工具声明移到 `input.additional_tools`；API Key 提供商在这之外保持标准的 Responses 请求。不带 Lite 标记的普通 Responses、Grok 和专用的 Images 请求，不应用这些约束。Responses Lite 的报文重建和工具校验只在 `upstream/openai` 实现，执行适配按提供商资格，选择完整转换或只禁用并行工具。
 
 <a id="openai_web_search_history"></a>
@@ -304,6 +330,8 @@ OpenAI OAuth 的 Responses 请求回放 `web_search_call` 历史时，需要同�
 普通 HTTP 转发、HTTP 透传和 WebSocket 共用 `upstream/openai.EnsureWebSearchToolForHistory`。它检查顶层 `tools` 和每个 `additional_tools` 项，已有 `web_search` 或 preview 声明时直接使用。需要补全时，标准 Responses 把声明追加到顶层 `tools`；Responses Lite 把声明追加到第一个 `additional_tools`，缺少该项时创建一个，并放在末尾的 `compaction_trigger` 之前。搜索历史、来源、推理密文和其他历史项按请求中的值传递。
 
 补入的声明使用 `external_web_access=false`。调用方原本没有声明工具，且 `tool_choice` 缺省、为 null、`auto` 或 `none` 时，补全同时设置 `tool_choice=none`。原本声明了工具的请求保持调用方的工具选择；无工具却要求 `required` 或指定工具的请求交给已有校验处理。独立 `/responses/compact` 端点和 API Key 提供商使用各自已有的请求格式。
+
+OAuth 的 Responses Lite 请求可以通过 `input` 里的 developer 消息提供基础指令。消息已有非空文本时，网关保留客户端省略的顶层 `instructions`。
 
 ### Anthropic count_tokens
 

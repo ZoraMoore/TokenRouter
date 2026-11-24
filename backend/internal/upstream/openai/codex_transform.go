@@ -11,6 +11,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/modelcatalog"
 	protocolopenai "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
+	"github.com/TokenFlux/TokenRouter/internal/provider/modelrules"
 )
 
 // codex_transform.go normalizes Codex OAuth requests, tool history,
@@ -109,7 +110,7 @@ type CodexTransformResult struct {
 // for one decoded OAuth request.
 type CodexOAuthTransformOptions struct {
 	Attributes                          *modelcatalog.Attributes
-	Rules                               *modelcatalog.ExecutionRules
+	Rules                               *modelrules.ExecutionRules
 	IsMessagesBridge                    func(map[string]any) bool
 	IsCodexCLI                          bool
 	IsCompact                           bool
@@ -366,7 +367,7 @@ func ApplyCodexOAuthTransformWithOptions(reqBody map[string]any, opts CodexOAuth
 			result.Modified = true
 		}
 	}
-	rules := (modelcatalog.View{}).Resolve(modelcatalog.Target{Platform: "openai", ProviderType: "oauth", Model: normalizedModel}, modelcatalog.Attributes{}).Rules
+	rules := (modelrules.View{}).Resolve(modelrules.Target{Platform: "openai", ProviderType: "oauth", Model: normalizedModel}, modelcatalog.Attributes{}).Rules
 	if opts.Rules != nil {
 		rules = *opts.Rules
 	}

@@ -16,6 +16,8 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/usage"
 )
 
+// usage_log_repo_query_test.go verifies usage query filters and positional row decoding.
+//
 // Raw usage decoding must keep positional fields aligned while transport
 // compatibility and display-model selection interpret older records. SQL-mock
 // cases check filter precedence, request-ID lookup, internal-model predicates,
@@ -178,7 +180,9 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullInt64{},
 			sql.NullInt64{},
 			0, 0, 0, 0, 0, 0,
-			0, 0.0, // Image output tokens and cost
+			sql.NullInt64{},
+			sql.NullInt64{}, // GPT cache lifetime counts.
+			0, 0.0,          // Image output tokens and cost
 			0, 0.0, // Image input tokens and cost
 			0.0, 0.0, 0.0, 0.0, 0.8, 0.8,
 			0.0, 0.0, []byte("[]"),
@@ -193,6 +197,7 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{},
 			sql.NullString{},
 			2,
+			0, 0, // Animation frames and explicit image-cache tokens.
 			sql.NullString{Valid: true, String: "4K"},
 			sql.NullString{Valid: true, String: "1024x1024"},
 			sql.NullString{Valid: true, String: "3840x2160"},
@@ -247,15 +252,17 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{Valid: true, String: "req-1"},
 			"gpt-5", // model
 			sql.NullString{Valid: true, String: "gpt-5"}, // requested_model
-			sql.NullString{},  // upstream_model
-			sql.NullInt64{},   // group_id
-			sql.NullInt64{},   // subscription_id
-			1,                 // input_tokens
-			2,                 // output_tokens
-			3,                 // cache_creation_tokens
-			4,                 // cache_read_tokens
-			5,                 // cache_creation_5m_tokens
-			6,                 // cache_creation_1h_tokens
+			sql.NullString{}, // upstream_model
+			sql.NullInt64{},  // group_id
+			sql.NullInt64{},  // subscription_id
+			1,                // input_tokens
+			2,                // output_tokens
+			3,                // cache_creation_tokens
+			4,                // cache_read_tokens
+			5,                // cache_creation_5m_tokens
+			6,                // cache_creation_1h_tokens
+			sql.NullInt64{},
+			sql.NullInt64{},   // GPT cache lifetime counts.
 			0,                 // image_output_tokens
 			0.0,               // image_output_cost
 			0,                 // image_input_tokens
@@ -280,6 +287,7 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{},
 			sql.NullString{},
 			0,
+			0, 0, // Animation frames and explicit image-cache tokens.
 			sql.NullString{},
 			sql.NullString{}, // image_input_size
 			sql.NullString{}, // image_output_size
@@ -333,7 +341,9 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullInt64{},
 			sql.NullInt64{},
 			1, 2, 3, 4, 5, 6,
-			0, 0.0, // Image output tokens and cost
+			sql.NullInt64{},
+			sql.NullInt64{}, // GPT cache lifetime counts.
+			0, 0.0,          // Image output tokens and cost
 			0, 0.0, // Image input tokens and cost
 			0.1, 0.2, 0.3, 0.4, 1.0, 0.9,
 			0.0, 0.0, []byte("[]"),
@@ -348,6 +358,7 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{},
 			sql.NullString{},
 			0,
+			0, 0, // Animation frames and explicit image-cache tokens.
 			sql.NullString{},
 			sql.NullString{}, // image_input_size
 			sql.NullString{}, // image_output_size
@@ -401,7 +412,9 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullInt64{},
 			sql.NullInt64{},
 			1, 2, 3, 4, 5, 6,
-			0, 0.0, // Image output tokens and cost
+			sql.NullInt64{},
+			sql.NullInt64{}, // GPT cache lifetime counts.
+			0, 0.0,          // Image output tokens and cost
 			0, 0.0, // Image input tokens and cost
 			0.1, 0.2, 0.3, 0.4, 1.0, 0.9,
 			0.0, 0.0, []byte("[]"),
@@ -416,6 +429,7 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{},
 			sql.NullString{},
 			0,
+			0, 0, // Animation frames and explicit image-cache tokens.
 			sql.NullString{},
 			sql.NullString{}, // image_input_size
 			sql.NullString{}, // image_output_size

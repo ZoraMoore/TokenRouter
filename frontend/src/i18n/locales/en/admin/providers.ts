@@ -133,7 +133,6 @@ export default {
     editProvider: 'Edit Provider',
     deleteProvider: 'Delete Provider',
     searchProviders: 'Search providers...',
-    filterHint: 'Filter by platform, type, status, Privacy, or group',
     privacyFilter: 'Privacy status',
     notes: 'Notes',
     notesPlaceholder: 'Enter notes',
@@ -984,6 +983,9 @@ export default {
       ultrafastBilling: 'UltraFast tier billing',
       ultrafastBillingDesc:
         'Use the service_tier from the upstream response for billing. If it is missing or unrecognized, use the tier sent upstream. If the final tier is ultrafast, input, output, cache reads and cache writes each cost 6× their standard token rate.',
+      imagesGIFEnabled: 'GIF generation',
+      imagesGIFEnabledDesc:
+        'Enabled by default. Disable this for upstreams that do not support animated GIF output.',
       imagesURLToB64JSON: 'Fill image Base64 from URL',
       imagesURLToB64JSONDesc:
         'For non-streaming image results that only contain a URL, download the image and fill b64_json. Explicit URL-format requests are preserved; failed downloads keep the original URL.',
@@ -1865,6 +1867,21 @@ export default {
     qoderProvider: 'Qoder Provider',
     grokProvider: 'Grok Provider',
     qoder: {
+      catalogTitle: 'Upstream model properties ({count})',
+      emptyCatalog: 'The upstream returned an empty model catalog.',
+      defaultModel: 'Default model',
+      alias: 'Request alias',
+      identity: 'Public model',
+      inputOutput: 'Input / output limit (tokens)',
+      windows: 'Context options (tokens)',
+      defaultWindow: 'Default context (tokens)',
+      efforts: 'Reasoning levels',
+      defaultThinking: 'Default reasoning',
+      canDisable: 'Can disable reasoning',
+      upstreamVision: 'Upstream vision support',
+      modelsNotObserved: 'Names absent from this account catalog: {models}',
+      viewUpstreamUsage: 'View upstream usage',
+      enterpriseUsage: 'Usage is managed by the upstream enterprise account.',
       site: {
         label: 'Qoder Site',
         global: 'International',

@@ -24,7 +24,8 @@ import (
 // Usage observations need independent precedence rules: nested cache presence
 // can preserve zero, hosted-image details fill exact zero image buckets, and
 // reasoning uses the total gap to avoid overlap. The two stream usage entry
-// points differ on all-zero terminal objects and separate labels. Image
+// points differ on all-zero terminal objects and separate labels. Progressive
+// image-cache observations remain separate from aggregate cache counts. Image
 // integer parsing keeps decimal scaling exact instead of converting through
 // float64; callers choose the appropriate observation and validation scope
 // before using these values.
@@ -294,12 +295,13 @@ func ParseSSEUsageBytes(data []byte, usage *ForwardUsage) {
 	if !bytes.Contains(data, []byte(`"usage"`)) {
 		return
 	}
-	parsedUsage, ok := ExtractOpenAIUsageFromJSONBytes(data)
+	parsedUsage, usageObject, ok := extractOpenAIUsage(data)
 	if !ok {
 		return
 	}
 	// Terminal object presence replaces earlier progressive counts as one unit,
 	// including zero fields; merging here would keep stale categories from earlier events.
+	applyObservedCacheWriteDetails(usage, &parsedUsage, usageObject)
 	if OpenAIStreamEventTypeIsTerminal(strings.TrimSpace(gjson.GetBytes(data, "type").String())) {
 		*usage = parsedUsage
 		return
@@ -307,10 +309,11 @@ func ParseSSEUsageBytes(data []byte, usage *ForwardUsage) {
 	MergeOpenAIUsageNonZero(usage, parsedUsage)
 }
 
-// MergeOpenAIUsageNonZero replaces each aggregate field with a positive source
+// MergeOpenAIUsageNonZero replaces each token counter with a positive source
 // count independently. Nil destinations do nothing, while zero and negative
 // source fields retain their earlier destination values; callers serialize
-// this in-place update.
+// this in-place update. Explicit image-cache counts remain distinct from the
+// aggregate cache bucket; absent subdivisions do not infer a cache modality.
 func MergeOpenAIUsageNonZero(dst *ForwardUsage, src ForwardUsage) {
 	if dst == nil {
 		return
@@ -324,11 +327,15 @@ func MergeOpenAIUsageNonZero(dst *ForwardUsage, src ForwardUsage) {
 	if src.OutputTokens > 0 {
 		dst.OutputTokens = src.OutputTokens
 	}
-	if src.CacheCreationInputTokens > 0 {
+	if src.CacheCreationInputTokens > 0 || src.CacheWriteDetails != nil {
 		dst.CacheCreationInputTokens = src.CacheCreationInputTokens
+		dst.CacheWriteDetails = src.CacheWriteDetails
 	}
 	if src.CacheReadInputTokens > 0 {
 		dst.CacheReadInputTokens = src.CacheReadInputTokens
+	}
+	if src.ImageCacheReadTokens > 0 {
+		dst.ImageCacheReadTokens = src.ImageCacheReadTokens
 	}
 	if src.ImageOutputTokens > 0 {
 		dst.ImageOutputTokens = src.ImageOutputTokens
@@ -346,8 +353,16 @@ func MergeOpenAIUsageNonZero(dst *ForwardUsage, src ForwardUsage) {
 // and the alias helpers, so true means an object was observed rather than
 // fully validated nonnegative token accounting.
 func ExtractOpenAIUsageFromJSONBytes(body []byte) (ForwardUsage, bool) {
+	usage, _, ok := extractOpenAIUsage(body)
+	return usage, ok
+}
+
+// extractOpenAIUsage returns parsed counters and the selected raw usage object.
+// The raw observation distinguishes omitted and explicit zero cache writes on
+// sparse frames. Source order keeps hosted images paired with their envelope.
+func extractOpenAIUsage(body []byte) (ForwardUsage, gjson.Result, bool) {
 	if len(body) == 0 || !gjson.ValidBytes(body) {
-		return ForwardUsage{}, false
+		return ForwardUsage{}, gjson.Result{}, false
 	}
 	// Envelopes select both main and hosted-image usage locations. Return the
 	// first object-shaped candidate, so tool details stay paired with that same response scope.
@@ -364,12 +379,13 @@ func ExtractOpenAIUsageFromJSONBytes(body []byte) (ForwardUsage, bool) {
 		{usagePath: "data.response.usage", imageUsagePath: "data.response.tool_usage.image_gen"},
 	}
 	for _, candidate := range candidates {
-		if usage, ok := OpenAIUsageFromGJSON(gjson.GetBytes(body, candidate.usagePath)); ok {
+		value := gjson.GetBytes(body, candidate.usagePath)
+		if usage, ok := OpenAIUsageFromGJSON(value); ok {
 			MergeHostedImageGenToolUsage(gjson.GetBytes(body, candidate.imageUsagePath), &usage)
-			return usage, true
+			return usage, value, true
 		}
 	}
-	return ForwardUsage{}, false
+	return ForwardUsage{}, gjson.Result{}, false
 }
 
 // OpenAIResponsesCompletedEventIsEmpty checks content/usage/error evidence in
@@ -482,7 +498,7 @@ func OpenAIUsageFromGJSON(value gjson.Result) (ForwardUsage, bool) {
 		)
 	}
 	cacheReadTokens := OpenAICacheReadTokensFromUsage(value)
-	cacheCreationTokens := OpenAICacheCreationTokensFromUsage(value)
+	cacheCreationTokens, cacheWriteDetails := ObserveCacheWriteDetails(value, 0, nil)
 	// Canonical image output can retain negative observations. The Chat detail
 	// alias fills zero values; image input selects positive observations independently.
 	imageOutputTokens := value.Get("output_tokens_details.image_tokens").Int()
@@ -498,8 +514,10 @@ func OpenAIUsageFromGJSON(value gjson.Result) (ForwardUsage, bool) {
 	return ForwardUsage{
 		InputTokens:              int(inputTokens),
 		ImageInputTokens:         imageInputTokens,
+		ImageCacheReadTokens:     OpenAIImageCacheReadTokens(value),
 		OutputTokens:             int(outputTokens),
 		CacheCreationInputTokens: cacheCreationTokens,
+		CacheWriteDetails:        cacheWriteDetails,
 		CacheReadInputTokens:     cacheReadTokens,
 		ImageOutputTokens:        int(imageOutputTokens),
 	}, true
@@ -1105,10 +1123,11 @@ func ParseSSEUsageBytesWithType(data []byte, eventType string, usage *ForwardUsa
 	if usage == nil || len(data) == 0 || bytes.Equal(bytes.TrimSpace(data), []byte("[DONE]")) {
 		return false
 	}
-	parsedUsage, ok := ExtractOpenAIUsageFromJSONBytes(data)
+	parsedUsage, usageObject, ok := extractOpenAIUsage(data)
 	if !ok {
 		return false
 	}
+	applyObservedCacheWriteDetails(usage, &parsedUsage, usageObject)
 	if OpenAIStreamEventTypeIsTerminal(EffectiveOpenAISSEEventType(data, eventType)) {
 		// A terminal object can be an all-zero placeholder after progressive usage.
 		// Keep earlier counters until a positive terminal observation can replace the complete aggregate.
@@ -1144,4 +1163,22 @@ func ReplaceModelInResponseBody(body []byte, fromModel, toModel string) []byte {
 		return newBody
 	}
 	return body
+}
+
+// OpenAIImageCacheReadTokens reads only explicitly separated cached image input.
+// Aggregate cache hits do not establish their modality. Invalid, missing, and
+// negative subdivisions return zero; reported image hits cannot exceed total hits.
+func OpenAIImageCacheReadTokens(value gjson.Result) int {
+	for _, path := range []string{"input_tokens_details.cached_tokens_details.image_tokens", "prompt_tokens_details.cached_tokens_details.image_tokens"} {
+		raw := value.Get(path)
+		if !raw.Exists() {
+			continue
+		}
+		count, ok := BoundedJSONNonNegativeInt(raw)
+		if !ok {
+			return 0
+		}
+		return min(count, OpenAICacheReadTokensFromUsage(value))
+	}
+	return 0
 }

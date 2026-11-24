@@ -37,6 +37,10 @@ func (UsageLog) Annotations() []schema.Annotation {
 // schema and preserve supplied historical attribution.
 func (UsageLog) Fields() []ent.Field {
 	return []ent.Field{
+		// Actual frame billing units for animated output; zero denotes static output.
+		field.Int("image_frame_count").Default(0),
+		// Explicit cached image input; absent upstream subdivision remains zero.
+		field.Int("image_cache_read_tokens").Default(0),
 		// Recorded customer or internal execution source.
 		field.String("request_source").MaxLen(32).Default("user"),
 		// Internal execution attribution and measurement completeness.
@@ -133,6 +137,10 @@ func (UsageLog) Fields() []ent.Field {
 		// One-hour cache-creation token count.
 		field.Int("cache_creation_1h_tokens").
 			Default(0),
+		// Reported thirty-minute writes, or NULL when the split is unavailable.
+		field.Int("cache_creation_30m_tokens").Optional().Nillable(),
+		// Reported twelve-hour writes, or NULL when the split is unavailable.
+		field.Int("cache_creation_12h_tokens").Optional().Nillable(),
 
 		// USD input-token cost.
 		field.Float("input_cost").

@@ -343,6 +343,13 @@ describe('admin UsageTable detailed timing tooltip', () => {
             ...baseImageRow,
             detailed_timing: {
               request_content_length: 8360000,
+              request_raw_bytes: 2097152,
+              request_decoded_bytes: 8360000,
+              request_compressed: 1,
+              upstream_request_bytes: 8388608,
+              request_body_decode_ms: 5,
+              bootstrap_ms: 14,
+              provider_prepare_ms: 21,
               provider_slot_acquired_ms: 120,
               upstream_got_conn_ms: 200,
               upstream_get_conn_ms: 180,
@@ -368,7 +375,14 @@ describe('admin UsageTable detailed timing tooltip', () => {
     await nextTick()
 
     expect(wrapper.text()).toContain('requests.timingNames.provider_slot_acquired_ms')
+    expect(wrapper.text()).toContain('2.00MB')
     expect(wrapper.text()).toContain('7.97MB')
+    expect(wrapper.text()).toContain('8.00MB')
+    expect(wrapper.text()).toContain('requests.timing.compressedYes')
+    expect(wrapper.text()).toContain('requests.timing.preprocessSteps')
+    expect(wrapper.text()).toContain('requests.timing.afterSlot')
+    expect(wrapper.text()).toContain('requests.timingNames.bootstrap_ms')
+    expect(wrapper.text()).toContain('requests.timingNames.provider_prepare_ms')
     expect(wrapper.text()).toContain('120ms')
     expect(wrapper.text()).toContain('requests.timingNames.upstream_first_event_ms')
     expect(wrapper.text()).toContain('1.02s')
@@ -1188,4 +1202,76 @@ describe('admin UsageTable deleted-user badge', () => {
     expect(wrapper.text()).not.toContain('Deleted')
     expect(wrapper.text()).toContain('a***e')
   })
+})
+
+// Known lifetimes, mixed counts, and legacy aggregates use the same usage cell.
+// A partial split shows its untagged remainder, and inconsistent detail
+// cannot increase the displayed total or introduce an unsupported lifetime.
+it.each([
+  { ttl: [['5m', '687']], counts: { cache_creation_5m_tokens: 687 }, total: 687 },
+  { ttl: [['1h', '687']], counts: { cache_creation_1h_tokens: 687 }, total: 687 },
+  {
+    ttl: [
+      ['5m', '80'],
+      ['1h', '20'],
+    ],
+    counts: { cache_creation_5m_tokens: 80, cache_creation_1h_tokens: 20 },
+    total: 100,
+  },
+  {
+    ttl: [
+      ['30m', '100'],
+      ['12h', '200'],
+    ],
+    counts: { cache_creation_30m_tokens: 100, cache_creation_12h_tokens: 200 },
+    total: 300,
+  },
+  {
+    ttl: [['12h', '200']],
+    counts: { cache_creation_30m_tokens: 0, cache_creation_12h_tokens: 200 },
+    total: 200,
+  },
+  {
+    ttl: [
+      ['1h', '20'],
+      ['unknown', '80'],
+    ],
+    counts: { cache_creation_1h_tokens: 20 },
+    total: 100,
+  },
+  { ttl: [['unknown', '100']], counts: {}, total: 100 },
+  {
+    ttl: [['unknown', '100']],
+    counts: { cache_creation_5m_tokens: 120 },
+    total: 100,
+  },
+  { ttl: [], counts: {}, total: 0 },
+])('shows the reported write lifetime for each positive bucket %#', ({ total, counts, ttl }) => {
+  const wrapper = mount(UsageTable, {
+    props: {
+      data: [
+        {
+          ...baseImageRow,
+          billing_mode: 'token',
+          image_count: 0,
+          cache_creation_tokens: total,
+          ...counts,
+        },
+      ],
+      columns: [{ key: 'tokens', label: 'Tokens' }],
+      loading: false,
+    },
+    global: {
+      stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true },
+    },
+  })
+
+  const written = wrapper.findAll('[data-testid="cache-write-bucket"]')
+  expect(
+    written.map((bucket) => {
+      const tag = bucket.find('[data-cache-write-ttl]')
+      return [tag.exists() ? tag.text() : 'unknown', bucket.get('span').text()]
+    }),
+  ).toEqual(ttl)
+  wrapper.unmount()
 })

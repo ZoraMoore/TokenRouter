@@ -29,6 +29,34 @@ type UsageLogCreate struct {
 	conflict []sql.ConflictOption
 }
 
+// SetImageFrameCount sets the "image_frame_count" field.
+func (_c *UsageLogCreate) SetImageFrameCount(v int) *UsageLogCreate {
+	_c.mutation.SetImageFrameCount(v)
+	return _c
+}
+
+// SetNillableImageFrameCount sets the "image_frame_count" field if the given value is not nil.
+func (_c *UsageLogCreate) SetNillableImageFrameCount(v *int) *UsageLogCreate {
+	if v != nil {
+		_c.SetImageFrameCount(*v)
+	}
+	return _c
+}
+
+// SetImageCacheReadTokens sets the "image_cache_read_tokens" field.
+func (_c *UsageLogCreate) SetImageCacheReadTokens(v int) *UsageLogCreate {
+	_c.mutation.SetImageCacheReadTokens(v)
+	return _c
+}
+
+// SetNillableImageCacheReadTokens sets the "image_cache_read_tokens" field if the given value is not nil.
+func (_c *UsageLogCreate) SetNillableImageCacheReadTokens(v *int) *UsageLogCreate {
+	if v != nil {
+		_c.SetImageCacheReadTokens(*v)
+	}
+	return _c
+}
+
 // SetRequestSource sets the "request_source" field.
 func (_c *UsageLogCreate) SetRequestSource(v string) *UsageLogCreate {
 	_c.mutation.SetRequestSource(v)
@@ -371,6 +399,34 @@ func (_c *UsageLogCreate) SetCacheCreation1hTokens(v int) *UsageLogCreate {
 func (_c *UsageLogCreate) SetNillableCacheCreation1hTokens(v *int) *UsageLogCreate {
 	if v != nil {
 		_c.SetCacheCreation1hTokens(*v)
+	}
+	return _c
+}
+
+// SetCacheCreation30mTokens sets the "cache_creation_30m_tokens" field.
+func (_c *UsageLogCreate) SetCacheCreation30mTokens(v int) *UsageLogCreate {
+	_c.mutation.SetCacheCreation30mTokens(v)
+	return _c
+}
+
+// SetNillableCacheCreation30mTokens sets the "cache_creation_30m_tokens" field if the given value is not nil.
+func (_c *UsageLogCreate) SetNillableCacheCreation30mTokens(v *int) *UsageLogCreate {
+	if v != nil {
+		_c.SetCacheCreation30mTokens(*v)
+	}
+	return _c
+}
+
+// SetCacheCreation12hTokens sets the "cache_creation_12h_tokens" field.
+func (_c *UsageLogCreate) SetCacheCreation12hTokens(v int) *UsageLogCreate {
+	_c.mutation.SetCacheCreation12hTokens(v)
+	return _c
+}
+
+// SetNillableCacheCreation12hTokens sets the "cache_creation_12h_tokens" field if the given value is not nil.
+func (_c *UsageLogCreate) SetNillableCacheCreation12hTokens(v *int) *UsageLogCreate {
+	if v != nil {
+		_c.SetCacheCreation12hTokens(*v)
 	}
 	return _c
 }
@@ -822,6 +878,14 @@ func (_c *UsageLogCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *UsageLogCreate) defaults() {
+	if _, ok := _c.mutation.ImageFrameCount(); !ok {
+		v := usagelog.DefaultImageFrameCount
+		_c.mutation.SetImageFrameCount(v)
+	}
+	if _, ok := _c.mutation.ImageCacheReadTokens(); !ok {
+		v := usagelog.DefaultImageCacheReadTokens
+		_c.mutation.SetImageCacheReadTokens(v)
+	}
 	if _, ok := _c.mutation.RequestSource(); !ok {
 		v := usagelog.DefaultRequestSource
 		_c.mutation.SetRequestSource(v)
@@ -922,6 +986,12 @@ func (_c *UsageLogCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *UsageLogCreate) check() error {
+	if _, ok := _c.mutation.ImageFrameCount(); !ok {
+		return &ValidationError{Name: "image_frame_count", err: errors.New(`ent: missing required field "UsageLog.image_frame_count"`)}
+	}
+	if _, ok := _c.mutation.ImageCacheReadTokens(); !ok {
+		return &ValidationError{Name: "image_cache_read_tokens", err: errors.New(`ent: missing required field "UsageLog.image_cache_read_tokens"`)}
+	}
 	if _, ok := _c.mutation.RequestSource(); !ok {
 		return &ValidationError{Name: "request_source", err: errors.New(`ent: missing required field "UsageLog.request_source"`)}
 	}
@@ -1123,6 +1193,14 @@ func (_c *UsageLogCreate) createSpec() (*UsageLog, *sqlgraph.CreateSpec) {
 		_spec = sqlgraph.NewCreateSpec(usagelog.Table, sqlgraph.NewFieldSpec(usagelog.FieldID, field.TypeInt64))
 	)
 	_spec.OnConflict = _c.conflict
+	if value, ok := _c.mutation.ImageFrameCount(); ok {
+		_spec.SetField(usagelog.FieldImageFrameCount, field.TypeInt, value)
+		_node.ImageFrameCount = value
+	}
+	if value, ok := _c.mutation.ImageCacheReadTokens(); ok {
+		_spec.SetField(usagelog.FieldImageCacheReadTokens, field.TypeInt, value)
+		_node.ImageCacheReadTokens = value
+	}
 	if value, ok := _c.mutation.RequestSource(); ok {
 		_spec.SetField(usagelog.FieldRequestSource, field.TypeString, value)
 		_node.RequestSource = value
@@ -1206,6 +1284,14 @@ func (_c *UsageLogCreate) createSpec() (*UsageLog, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CacheCreation1hTokens(); ok {
 		_spec.SetField(usagelog.FieldCacheCreation1hTokens, field.TypeInt, value)
 		_node.CacheCreation1hTokens = value
+	}
+	if value, ok := _c.mutation.CacheCreation30mTokens(); ok {
+		_spec.SetField(usagelog.FieldCacheCreation30mTokens, field.TypeInt, value)
+		_node.CacheCreation30mTokens = &value
+	}
+	if value, ok := _c.mutation.CacheCreation12hTokens(); ok {
+		_spec.SetField(usagelog.FieldCacheCreation12hTokens, field.TypeInt, value)
+		_node.CacheCreation12hTokens = &value
 	}
 	if value, ok := _c.mutation.InputCost(); ok {
 		_spec.SetField(usagelog.FieldInputCost, field.TypeFloat64, value)
@@ -1432,7 +1518,7 @@ func (_c *UsageLogCreate) createSpec() (*UsageLog, *sqlgraph.CreateSpec) {
 // of the `INSERT` statement. For example:
 //
 //	client.UsageLog.Create().
-//		SetRequestSource(v).
+//		SetImageFrameCount(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -1441,7 +1527,7 @@ func (_c *UsageLogCreate) createSpec() (*UsageLog, *sqlgraph.CreateSpec) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.UsageLogUpsert) {
-//			SetRequestSource(v+v).
+//			SetImageFrameCount(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *UsageLogCreate) OnConflict(opts ...sql.ConflictOption) *UsageLogUpsertOne {
@@ -1476,6 +1562,42 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetImageFrameCount sets the "image_frame_count" field.
+func (u *UsageLogUpsert) SetImageFrameCount(v int) *UsageLogUpsert {
+	u.Set(usagelog.FieldImageFrameCount, v)
+	return u
+}
+
+// UpdateImageFrameCount sets the "image_frame_count" field to the value that was provided on create.
+func (u *UsageLogUpsert) UpdateImageFrameCount() *UsageLogUpsert {
+	u.SetExcluded(usagelog.FieldImageFrameCount)
+	return u
+}
+
+// AddImageFrameCount adds v to the "image_frame_count" field.
+func (u *UsageLogUpsert) AddImageFrameCount(v int) *UsageLogUpsert {
+	u.Add(usagelog.FieldImageFrameCount, v)
+	return u
+}
+
+// SetImageCacheReadTokens sets the "image_cache_read_tokens" field.
+func (u *UsageLogUpsert) SetImageCacheReadTokens(v int) *UsageLogUpsert {
+	u.Set(usagelog.FieldImageCacheReadTokens, v)
+	return u
+}
+
+// UpdateImageCacheReadTokens sets the "image_cache_read_tokens" field to the value that was provided on create.
+func (u *UsageLogUpsert) UpdateImageCacheReadTokens() *UsageLogUpsert {
+	u.SetExcluded(usagelog.FieldImageCacheReadTokens)
+	return u
+}
+
+// AddImageCacheReadTokens adds v to the "image_cache_read_tokens" field.
+func (u *UsageLogUpsert) AddImageCacheReadTokens(v int) *UsageLogUpsert {
+	u.Add(usagelog.FieldImageCacheReadTokens, v)
+	return u
+}
 
 // SetRequestSource sets the "request_source" field.
 func (u *UsageLogUpsert) SetRequestSource(v string) *UsageLogUpsert {
@@ -1942,6 +2064,54 @@ func (u *UsageLogUpsert) UpdateCacheCreation1hTokens() *UsageLogUpsert {
 // AddCacheCreation1hTokens adds v to the "cache_creation_1h_tokens" field.
 func (u *UsageLogUpsert) AddCacheCreation1hTokens(v int) *UsageLogUpsert {
 	u.Add(usagelog.FieldCacheCreation1hTokens, v)
+	return u
+}
+
+// SetCacheCreation30mTokens sets the "cache_creation_30m_tokens" field.
+func (u *UsageLogUpsert) SetCacheCreation30mTokens(v int) *UsageLogUpsert {
+	u.Set(usagelog.FieldCacheCreation30mTokens, v)
+	return u
+}
+
+// UpdateCacheCreation30mTokens sets the "cache_creation_30m_tokens" field to the value that was provided on create.
+func (u *UsageLogUpsert) UpdateCacheCreation30mTokens() *UsageLogUpsert {
+	u.SetExcluded(usagelog.FieldCacheCreation30mTokens)
+	return u
+}
+
+// AddCacheCreation30mTokens adds v to the "cache_creation_30m_tokens" field.
+func (u *UsageLogUpsert) AddCacheCreation30mTokens(v int) *UsageLogUpsert {
+	u.Add(usagelog.FieldCacheCreation30mTokens, v)
+	return u
+}
+
+// ClearCacheCreation30mTokens clears the value of the "cache_creation_30m_tokens" field.
+func (u *UsageLogUpsert) ClearCacheCreation30mTokens() *UsageLogUpsert {
+	u.SetNull(usagelog.FieldCacheCreation30mTokens)
+	return u
+}
+
+// SetCacheCreation12hTokens sets the "cache_creation_12h_tokens" field.
+func (u *UsageLogUpsert) SetCacheCreation12hTokens(v int) *UsageLogUpsert {
+	u.Set(usagelog.FieldCacheCreation12hTokens, v)
+	return u
+}
+
+// UpdateCacheCreation12hTokens sets the "cache_creation_12h_tokens" field to the value that was provided on create.
+func (u *UsageLogUpsert) UpdateCacheCreation12hTokens() *UsageLogUpsert {
+	u.SetExcluded(usagelog.FieldCacheCreation12hTokens)
+	return u
+}
+
+// AddCacheCreation12hTokens adds v to the "cache_creation_12h_tokens" field.
+func (u *UsageLogUpsert) AddCacheCreation12hTokens(v int) *UsageLogUpsert {
+	u.Add(usagelog.FieldCacheCreation12hTokens, v)
+	return u
+}
+
+// ClearCacheCreation12hTokens clears the value of the "cache_creation_12h_tokens" field.
+func (u *UsageLogUpsert) ClearCacheCreation12hTokens() *UsageLogUpsert {
+	u.SetNull(usagelog.FieldCacheCreation12hTokens)
 	return u
 }
 
@@ -2494,6 +2664,48 @@ func (u *UsageLogUpsertOne) Update(set func(*UsageLogUpsert)) *UsageLogUpsertOne
 	return u
 }
 
+// SetImageFrameCount sets the "image_frame_count" field.
+func (u *UsageLogUpsertOne) SetImageFrameCount(v int) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetImageFrameCount(v)
+	})
+}
+
+// AddImageFrameCount adds v to the "image_frame_count" field.
+func (u *UsageLogUpsertOne) AddImageFrameCount(v int) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddImageFrameCount(v)
+	})
+}
+
+// UpdateImageFrameCount sets the "image_frame_count" field to the value that was provided on create.
+func (u *UsageLogUpsertOne) UpdateImageFrameCount() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateImageFrameCount()
+	})
+}
+
+// SetImageCacheReadTokens sets the "image_cache_read_tokens" field.
+func (u *UsageLogUpsertOne) SetImageCacheReadTokens(v int) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetImageCacheReadTokens(v)
+	})
+}
+
+// AddImageCacheReadTokens adds v to the "image_cache_read_tokens" field.
+func (u *UsageLogUpsertOne) AddImageCacheReadTokens(v int) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddImageCacheReadTokens(v)
+	})
+}
+
+// UpdateImageCacheReadTokens sets the "image_cache_read_tokens" field to the value that was provided on create.
+func (u *UsageLogUpsertOne) UpdateImageCacheReadTokens() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateImageCacheReadTokens()
+	})
+}
+
 // SetRequestSource sets the "request_source" field.
 func (u *UsageLogUpsertOne) SetRequestSource(v string) *UsageLogUpsertOne {
 	return u.Update(func(s *UsageLogUpsert) {
@@ -3037,6 +3249,62 @@ func (u *UsageLogUpsertOne) AddCacheCreation1hTokens(v int) *UsageLogUpsertOne {
 func (u *UsageLogUpsertOne) UpdateCacheCreation1hTokens() *UsageLogUpsertOne {
 	return u.Update(func(s *UsageLogUpsert) {
 		s.UpdateCacheCreation1hTokens()
+	})
+}
+
+// SetCacheCreation30mTokens sets the "cache_creation_30m_tokens" field.
+func (u *UsageLogUpsertOne) SetCacheCreation30mTokens(v int) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetCacheCreation30mTokens(v)
+	})
+}
+
+// AddCacheCreation30mTokens adds v to the "cache_creation_30m_tokens" field.
+func (u *UsageLogUpsertOne) AddCacheCreation30mTokens(v int) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddCacheCreation30mTokens(v)
+	})
+}
+
+// UpdateCacheCreation30mTokens sets the "cache_creation_30m_tokens" field to the value that was provided on create.
+func (u *UsageLogUpsertOne) UpdateCacheCreation30mTokens() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateCacheCreation30mTokens()
+	})
+}
+
+// ClearCacheCreation30mTokens clears the value of the "cache_creation_30m_tokens" field.
+func (u *UsageLogUpsertOne) ClearCacheCreation30mTokens() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearCacheCreation30mTokens()
+	})
+}
+
+// SetCacheCreation12hTokens sets the "cache_creation_12h_tokens" field.
+func (u *UsageLogUpsertOne) SetCacheCreation12hTokens(v int) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetCacheCreation12hTokens(v)
+	})
+}
+
+// AddCacheCreation12hTokens adds v to the "cache_creation_12h_tokens" field.
+func (u *UsageLogUpsertOne) AddCacheCreation12hTokens(v int) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddCacheCreation12hTokens(v)
+	})
+}
+
+// UpdateCacheCreation12hTokens sets the "cache_creation_12h_tokens" field to the value that was provided on create.
+func (u *UsageLogUpsertOne) UpdateCacheCreation12hTokens() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateCacheCreation12hTokens()
+	})
+}
+
+// ClearCacheCreation12hTokens clears the value of the "cache_creation_12h_tokens" field.
+func (u *UsageLogUpsertOne) ClearCacheCreation12hTokens() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearCacheCreation12hTokens()
 	})
 }
 
@@ -3763,7 +4031,7 @@ func (_c *UsageLogCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.UsageLogUpsert) {
-//			SetRequestSource(v+v).
+//			SetImageFrameCount(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *UsageLogCreateBulk) OnConflict(opts ...sql.ConflictOption) *UsageLogUpsertBulk {
@@ -3837,6 +4105,48 @@ func (u *UsageLogUpsertBulk) Update(set func(*UsageLogUpsert)) *UsageLogUpsertBu
 		set(&UsageLogUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetImageFrameCount sets the "image_frame_count" field.
+func (u *UsageLogUpsertBulk) SetImageFrameCount(v int) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetImageFrameCount(v)
+	})
+}
+
+// AddImageFrameCount adds v to the "image_frame_count" field.
+func (u *UsageLogUpsertBulk) AddImageFrameCount(v int) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddImageFrameCount(v)
+	})
+}
+
+// UpdateImageFrameCount sets the "image_frame_count" field to the value that was provided on create.
+func (u *UsageLogUpsertBulk) UpdateImageFrameCount() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateImageFrameCount()
+	})
+}
+
+// SetImageCacheReadTokens sets the "image_cache_read_tokens" field.
+func (u *UsageLogUpsertBulk) SetImageCacheReadTokens(v int) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetImageCacheReadTokens(v)
+	})
+}
+
+// AddImageCacheReadTokens adds v to the "image_cache_read_tokens" field.
+func (u *UsageLogUpsertBulk) AddImageCacheReadTokens(v int) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddImageCacheReadTokens(v)
+	})
+}
+
+// UpdateImageCacheReadTokens sets the "image_cache_read_tokens" field to the value that was provided on create.
+func (u *UsageLogUpsertBulk) UpdateImageCacheReadTokens() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateImageCacheReadTokens()
+	})
 }
 
 // SetRequestSource sets the "request_source" field.
@@ -4382,6 +4692,62 @@ func (u *UsageLogUpsertBulk) AddCacheCreation1hTokens(v int) *UsageLogUpsertBulk
 func (u *UsageLogUpsertBulk) UpdateCacheCreation1hTokens() *UsageLogUpsertBulk {
 	return u.Update(func(s *UsageLogUpsert) {
 		s.UpdateCacheCreation1hTokens()
+	})
+}
+
+// SetCacheCreation30mTokens sets the "cache_creation_30m_tokens" field.
+func (u *UsageLogUpsertBulk) SetCacheCreation30mTokens(v int) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetCacheCreation30mTokens(v)
+	})
+}
+
+// AddCacheCreation30mTokens adds v to the "cache_creation_30m_tokens" field.
+func (u *UsageLogUpsertBulk) AddCacheCreation30mTokens(v int) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddCacheCreation30mTokens(v)
+	})
+}
+
+// UpdateCacheCreation30mTokens sets the "cache_creation_30m_tokens" field to the value that was provided on create.
+func (u *UsageLogUpsertBulk) UpdateCacheCreation30mTokens() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateCacheCreation30mTokens()
+	})
+}
+
+// ClearCacheCreation30mTokens clears the value of the "cache_creation_30m_tokens" field.
+func (u *UsageLogUpsertBulk) ClearCacheCreation30mTokens() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearCacheCreation30mTokens()
+	})
+}
+
+// SetCacheCreation12hTokens sets the "cache_creation_12h_tokens" field.
+func (u *UsageLogUpsertBulk) SetCacheCreation12hTokens(v int) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetCacheCreation12hTokens(v)
+	})
+}
+
+// AddCacheCreation12hTokens adds v to the "cache_creation_12h_tokens" field.
+func (u *UsageLogUpsertBulk) AddCacheCreation12hTokens(v int) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddCacheCreation12hTokens(v)
+	})
+}
+
+// UpdateCacheCreation12hTokens sets the "cache_creation_12h_tokens" field to the value that was provided on create.
+func (u *UsageLogUpsertBulk) UpdateCacheCreation12hTokens() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateCacheCreation12hTokens()
+	})
+}
+
+// ClearCacheCreation12hTokens clears the value of the "cache_creation_12h_tokens" field.
+func (u *UsageLogUpsertBulk) ClearCacheCreation12hTokens() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearCacheCreation12hTokens()
 	})
 }
 

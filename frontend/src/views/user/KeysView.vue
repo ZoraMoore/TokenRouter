@@ -13,19 +13,28 @@
               />
               <FilterDropdown
                 :active-count="activeFilterCount"
-                :columns="2"
                 keep-mounted
                 @reset="resetKeyFilters"
               >
-                <FilterField :label="t('keys.group')">
-                  <Select
+                <FilterField :label="t('keys.group')" icon="folder">
+                  <FilterOptions
                     :model-value="filterGroupId"
                     :options="groupFilterOptions"
+                    searchable
                     @update:model-value="onGroupFilterChange"
-                  />
+                  >
+                    <template #icon="{ option }">
+                      <ProviderIcon
+                        v-if="option?.brand"
+                        :brand="String(option.brand)"
+                        size="16px"
+                        hide-fallback
+                      />
+                    </template>
+                  </FilterOptions>
                 </FilterField>
-                <FilterField :label="t('common.status')">
-                  <Select
+                <FilterField :label="t('common.status')" icon="checkCircle">
+                  <FilterOptions
                     :model-value="filterStatus"
                     :options="statusFilterOptions"
                     @update:model-value="onStatusFilterChange"
@@ -621,14 +630,24 @@
         </div>
 
         <div class="space-y-3">
-          <label class="input-label">{{ t('keys.billing.modeLabel') }}</label>
-          <Select
-            v-model="formData.billing_mode"
-            :options="billingModeOptions"
-            :placeholder="t('keys.billing.modeLabel')"
-            data-test="api-key-billing-mode"
-            @change="onBillingModeChange"
-          />
+          <div>
+            <label class="input-label">{{ t('keys.billing.modeLabel') }}</label>
+            <Select
+              v-model="formData.billing_mode"
+              :options="billingModeOptions"
+              :placeholder="t('keys.billing.modeLabel')"
+              :aria-label="t('keys.billing.modeLabel')"
+              aria-describedby="key-billing-mode-hint"
+              data-test="api-key-billing-mode"
+              @change="onBillingModeChange"
+            />
+            <p id="key-billing-mode-hint" class="input-hint">
+              {{
+                billingModeOptions.find((option) => option.value === formData.billing_mode)
+                  ?.description
+              }}
+            </p>
+          </div>
 
           <div v-if="formData.billing_mode === 'subscription'">
             <label class="input-label">{{ t('keys.billing.subscriptionLabel') }}</label>
@@ -653,6 +672,8 @@
             :searchable="true"
             :search-placeholder="t('keys.searchGroup')"
             :disabled="formGroupsLoading"
+            :aria-label="t('keys.groupLabel')"
+            aria-describedby="key-group-hint"
             data-tour="key-form-group"
           >
             <template #selected="{ option }">
@@ -676,6 +697,7 @@
               />
             </template>
           </Select>
+          <p id="key-group-hint" class="input-hint">{{ t('keys.groupHint') }}</p>
         </div>
 
         <RuleListEditor
@@ -728,14 +750,49 @@
             v-model="formData.fast_mode_policy"
             :options="fastModePolicyOptions"
             :placeholder="t('keys.fastModePolicyLabel')"
+            :aria-label="t('keys.fastModePolicyLabel')"
+            aria-describedby="key-fast-mode-hint"
             data-test="fast-mode-policy-select"
           />
+          <p id="key-fast-mode-hint" class="input-hint">
+            {{
+              fastModePolicyOptions.find((option) => option.value === formData.fast_mode_policy)
+                ?.description
+            }}
+          </p>
         </div>
 
         <!-- This switch allows request routing to fall back when the chosen group is unavailable. -->
-        <div class="flex items-center justify-between">
-          <label class="input-label mb-0">{{ t('keys.fallbackWhenGroupUnavailable') }}</label>
-          <Toggle v-model="formData.fallback_when_group_unavailable" size="sm" />
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <label for="key-group-fallback" class="input-label mb-0">{{
+              t('keys.fallbackWhenGroupUnavailable')
+            }}</label>
+            <p id="key-group-fallback-hint" class="input-hint">{{
+              t('keys.fallbackWhenGroupUnavailableHint')
+            }}</p>
+          </div>
+          <Toggle
+            id="key-group-fallback"
+            v-model="formData.fallback_when_group_unavailable"
+            size="sm"
+            aria-describedby="key-group-fallback-hint"
+          />
+        </div>
+
+        <!-- This switch rewrites Claude ephemeral prompt-cache lifetimes on this key from 5m to 1h. -->
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <label class="input-label mb-0">{{ t('keys.forceClaude1hCache') }}</label>
+            <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
+              {{ t('keys.forceClaude1hCacheHint') }}
+            </p>
+          </div>
+          <Toggle
+            v-model="formData.force_claude_1h_cache"
+            size="sm"
+            data-test="force-claude-1h-cache-toggle"
+          />
         </div>
 
         <!-- Model redirects are edited as rows; removing every row submits an empty mapping object during update. -->
@@ -761,9 +818,20 @@
 
         <!-- Custom Key Section (only for create) -->
         <div v-if="!showEditModal" class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.customKeyLabel') }}</label>
-            <Toggle v-model="formData.use_custom_key" size="sm" off-tone="soft" />
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <label for="key-use-custom" class="input-label mb-0">{{
+                t('keys.customKeyLabel')
+              }}</label>
+              <p id="key-use-custom-hint" class="input-hint">{{ t('keys.useCustomKeyHint') }}</p>
+            </div>
+            <Toggle
+              id="key-use-custom"
+              v-model="formData.use_custom_key"
+              size="sm"
+              off-tone="soft"
+              aria-describedby="key-use-custom-hint"
+            />
           </div>
           <div v-if="formData.use_custom_key">
             <input
@@ -780,13 +848,18 @@
 
         <div v-if="showEditModal" class="space-y-3">
           <div class="flex items-center justify-between gap-4">
-            <label class="input-label mb-0">{{ t('keys.statusLabel') }}</label>
+            <div>
+              <label class="input-label mb-0">{{ t('keys.statusLabel') }}</label>
+              <p id="key-status-hint" class="input-hint">{{ t('keys.statusHint') }}</p>
+            </div>
             <Toggle
               :model-value="formData.status === 'active'"
               :disabled="Boolean(selectedKey?.team_owner_disabled)"
               :aria-label="t('keys.statusLabel')"
               :aria-describedby="
-                selectedKey?.team_owner_disabled ? 'team-owner-disabled-hint' : undefined
+                selectedKey?.team_owner_disabled
+                  ? 'key-status-hint team-owner-disabled-hint'
+                  : 'key-status-hint'
               "
               data-test="key-status-toggle"
               @update:model-value="onStatusToggle"
@@ -804,9 +877,22 @@
 
         <!-- IP Restriction Section -->
         <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.ipRestriction') }}</label>
-            <Toggle v-model="formData.enable_ip_restriction" size="sm" off-tone="soft" />
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <label for="key-ip-restriction" class="input-label mb-0">{{
+                t('keys.ipRestriction')
+              }}</label>
+              <p id="key-ip-restriction-hint" class="input-hint">{{
+                t('keys.ipRestrictionHint')
+              }}</p>
+            </div>
+            <Toggle
+              id="key-ip-restriction"
+              v-model="formData.enable_ip_restriction"
+              size="sm"
+              off-tone="soft"
+              aria-describedby="key-ip-restriction-hint"
+            />
           </div>
 
           <div v-if="formData.enable_ip_restriction" class="space-y-4 pt-2">
@@ -923,13 +1009,23 @@
 
         <!-- Rate Limit Section -->
         <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.rateLimitSection') }}</label>
-            <Toggle v-model="formData.enable_rate_limit" size="sm" off-tone="soft" />
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <label for="key-spending-limits" class="input-label mb-0">{{
+                t('keys.rateLimitSection')
+              }}</label>
+              <p id="key-spending-limits-hint" class="input-hint">{{ t('keys.rateLimitHint') }}</p>
+            </div>
+            <Toggle
+              id="key-spending-limits"
+              v-model="formData.enable_rate_limit"
+              size="sm"
+              off-tone="soft"
+              aria-describedby="key-spending-limits-hint"
+            />
           </div>
 
           <div v-if="formData.enable_rate_limit" class="space-y-4 pt-2">
-            <p class="input-hint -mt-2">{{ t('keys.rateLimitHint') }}</p>
             <!-- 5-Hour Limit -->
             <div>
               <label class="input-label">{{ t('keys.rateLimit5h') }}</label>
@@ -1142,9 +1238,20 @@
 
         <!-- Expiration Section -->
         <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.expiration') }}</label>
-            <Toggle v-model="formData.enable_expiration" size="sm" off-tone="soft" />
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <label for="key-expiration" class="input-label mb-0">{{
+                t('keys.expiration')
+              }}</label>
+              <p id="key-expiration-hint" class="input-hint">{{ t('keys.expirationHint') }}</p>
+            </div>
+            <Toggle
+              id="key-expiration"
+              v-model="formData.enable_expiration"
+              size="sm"
+              off-tone="soft"
+              aria-describedby="key-expiration-hint"
+            />
           </div>
 
           <div v-if="formData.enable_expiration" class="space-y-4 pt-2">
@@ -1460,7 +1567,7 @@ import {
   type ComponentPublicInstance,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useOnboardingStore } from '@/stores/onboarding'
@@ -1480,6 +1587,9 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import Select from '@/components/common/Select.vue'
 import FilterDropdown from '@/components/common/FilterDropdown.vue'
 import FilterField from '@/components/common/FilterField.vue'
+import FilterOptions from '@/components/common/FilterOptions.vue'
+import type { FilterOption } from '@/components/common/filterPanel'
+import ProviderIcon from '@/components/common/ProviderIcon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import RuleListEditor from '@/components/common/RuleListEditor.vue'
@@ -1572,6 +1682,7 @@ interface GroupOption {
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const route = useRoute()
+const router = useRouter()
 const scope = ref<DataScope>(route?.query?.scope === 'team' ? 'team' : 'personal')
 const onboardingStore = useOnboardingStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
@@ -1911,6 +2022,7 @@ const formData = ref({
   composite_groups: [] as Array<ReturnType<typeof newCompositeBinding>>, // Stable prefix-to-group draft rows.
   status: 'active' as 'active' | 'inactive', // Editable active/inactive selection.
   fast_mode_policy: 'follow_request' as ApiKeyFastModePolicy, // Request Fast-mode override policy.
+  force_claude_1h_cache: false, // Forced Claude 1h cache override flag.
   // billing_mode selects how preferred_subscription_id is submitted: subscription
   // mode sends the chosen ID, and other modes send null. Editing omits both
   // fields when their draft values match the selected key's stored billing values.
@@ -1999,20 +2111,48 @@ const customKeyError = computed(() => {
   return ''
 })
 
-// fastModePolicyOptions offers request-following, forced-on, and forced-off policies while
-// the shared Select component owns keyboard and popup interaction.
+// fastModePolicyOptions pairs each stored acceleration policy with a localized
+// option label and an explanation of how it affects requests.
 const fastModePolicyOptions = computed(() => [
-  { value: 'follow_request', label: t('keys.fastModePolicy.followRequest') },
-  { value: 'force_on', label: t('keys.fastModePolicy.forceOn') },
-  { value: 'force_off', label: t('keys.fastModePolicy.forceOff') },
+  {
+    value: 'follow_request',
+    label: t('keys.fastModePolicy.followRequest'),
+    description: t('keys.fastModePolicy.followRequestHint'),
+  },
+  {
+    value: 'force_on',
+    label: t('keys.fastModePolicy.forceOn'),
+    description: t('keys.fastModePolicy.forceOnHint'),
+  },
+  {
+    value: 'force_ultrafast',
+    label: t('keys.fastModePolicy.forceUltrafast'),
+    description: t('keys.fastModePolicy.forceUltrafastHint'),
+  },
+  {
+    value: 'force_off',
+    label: t('keys.fastModePolicy.forceOff'),
+    description: t('keys.fastModePolicy.forceOffHint'),
+  },
 ])
 
-// billingModeOptions retains auto alongside subscription and balance choices so existing
-// keys can display and restore automatic billing before server validation.
+// billingModeOptions supplies localized labels and funding rules for the billing selector.
 const billingModeOptions = computed(() => [
-  { value: 'auto', label: t('keys.billing.modes.auto') },
-  { value: 'subscription', label: t('keys.billing.modes.subscription') },
-  { value: 'balance', label: t('keys.billing.modes.balance') },
+  {
+    value: 'auto',
+    label: t('keys.billing.modes.auto'),
+    description: t('keys.billing.modeHints.auto'),
+  },
+  {
+    value: 'subscription',
+    label: t('keys.billing.modes.subscription'),
+    description: t('keys.billing.modeHints.subscription'),
+  },
+  {
+    value: 'balance',
+    label: t('keys.billing.modes.balance'),
+    description: t('keys.billing.modeHints.balance'),
+  },
 ])
 
 // billingSubscriptionOptions presents eligible subscription records and retains an
@@ -2065,20 +2205,21 @@ const shouldSubmitEditStatus = (key: ApiKey, status: 'active' | 'inactive') => {
 }
 
 // List filter options include unrestricted choices, numeric-zero ungrouped selection,
-// visible groups, and server key statuses used by the list endpoint.
+// visible groups with the display brand drawn as their row icon, and server key
+// statuses used by the list endpoint.
 const groupFilterOptions = computed(() => [
   { value: '', label: t('keys.allGroups') },
   { value: 0, label: t('keys.noGroup') },
-  ...groups.value.map((g) => ({ value: g.id, label: g.name })),
+  ...groups.value.map((g) => ({ value: g.id, label: g.name, brand: g.display_brand })),
 ])
 
-const statusFilterOptions = computed(() => [
+const statusFilterOptions = computed<FilterOption[]>(() => [
   { value: '', label: t('keys.allStatus') },
-  { value: 'active', label: t('keys.status.active') },
-  { value: 'inactive', label: t('keys.status.inactive') },
-  { value: 'disabled', label: t('keys.status.disabled') },
-  { value: 'quota_exhausted', label: t('keys.status.quota_exhausted') },
-  { value: 'expired', label: t('keys.status.expired') },
+  { value: 'active', label: t('keys.status.active'), dot: 'green' },
+  { value: 'inactive', label: t('keys.status.inactive'), dot: 'gray' },
+  { value: 'disabled', label: t('keys.status.disabled'), dot: 'gray' },
+  { value: 'quota_exhausted', label: t('keys.status.quota_exhausted'), dot: 'amber' },
+  { value: 'expired', label: t('keys.status.expired'), dot: 'red' },
 ])
 
 // activeFilterCount counts selected group and status filters for the toolbar badge,
@@ -2578,6 +2719,20 @@ const openCreateModal = () => {
   void Promise.all([loadBillingOptions(), loadFormGroups()])
 }
 
+// openCreateFromRoute opens the create dialog when the URL carries create=1, as the global
+// search "Create API key" action does, then removes the parameter so reloading the page
+// or navigating back does not open the dialog again.
+const openCreateFromRoute = () => {
+  if (route?.query?.create !== '1') return
+  openCreateModal()
+  const { create: _create, ...query } = route.query
+  void router.replace({ query })
+}
+
+// The action can run while this page is already open, which changes only the query on
+// the mounted instance; mount handles the first visit after the list loads.
+watch(() => route?.query?.create, openCreateFromRoute)
+
 // editKey converts a persisted key into the shared edit draft and loads its billing choices.
 // Composite bindings receive stable local IDs, model mappings become sorted rows, and expiry
 // uses browser-local datetime text. Server terminal statuses display as inactive, with
@@ -2598,6 +2753,7 @@ const editKey = (key: ApiKey) => {
     // Terminal server states display as inactive in this two-state editor; submission separately decides whether a status update is allowed for the persisted state.
     status: key.status === 'active' ? 'active' : 'inactive',
     fast_mode_policy: key.fast_mode_policy ?? 'follow_request',
+    force_claude_1h_cache: key.force_claude_1h_cache ?? false,
     billing_mode: key.billing_mode ?? 'auto',
     preferred_subscription_id: key.preferred_subscription_id ?? null,
     model_mapping_rows: Object.entries(key.model_mapping ?? {})
@@ -2834,6 +2990,7 @@ const submitKeyForm = async () => {
             }))
           : undefined,
         fast_mode_policy: formData.value.fast_mode_policy,
+        force_claude_1h_cache: formData.value.force_claude_1h_cache,
         model_mapping: modelMapping,
         ip_whitelist: ipWhitelist,
         ip_blacklist: ipBlacklist,
@@ -2877,6 +3034,7 @@ const submitKeyForm = async () => {
             }))
           : undefined,
         fast_mode_policy: formData.value.fast_mode_policy,
+        force_claude_1h_cache: formData.value.force_claude_1h_cache,
         billing_mode: formData.value.billing_mode,
         preferred_subscription_id:
           formData.value.billing_mode === 'subscription'
@@ -3028,6 +3186,7 @@ const closeModals = () => {
     composite_groups: [],
     status: 'active',
     fast_mode_policy: 'follow_request',
+    force_claude_1h_cache: false,
     billing_mode: 'auto',
     preferred_subscription_id: null,
     model_mapping_rows: [],
@@ -3258,6 +3417,7 @@ onMounted(async () => {
     loadBillingOptions(),
     loadFormGroups(),
   ])
+  openCreateFromRoute()
 })
 
 onUnmounted(() => {

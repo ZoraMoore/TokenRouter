@@ -185,38 +185,37 @@ type Snapshot struct {
 	GoogleOAuthRedirectURL            string // Google registered backend callback URL
 	GoogleOAuthFrontendRedirectURL    string // Google frontend authorization completion destination
 
-	LocalizedSettings           settings.LocalizedTexts `json:"localized_settings"`
-	SiteTexts                   site.LocalizedTexts     `json:"site_texts"`
-	DefaultLocale               string                  `json:"default_locale"`
-	SiteName                    string
-	SiteLogo                    string
-	SiteSubtitle                string
-	APIBaseURL                  string
-	ContactInfo                 string
-	DocURL                      string
-	HomeContent                 string
-	HideCcsImportButton         bool
-	PurchaseSubscriptionEnabled bool
-	PurchaseSubscriptionURL     string
-	TableDefaultPageSize        int
-	TablePageSizeOptions        []int
-	UsageRankingLimit           int
-	UsageRankingEnabled         bool
-	UsageRankingSortBy          string
-	UsageRankingShowTotalTokens bool
-	UsageRankingShowRequests    bool
-	UsageRankingShowActualCost  bool
-	CustomMenuItems             string // JSON array of custom menu items
-	CustomEndpoints             string // JSON array of custom endpoints
-	FooterLinks                 string // JSON array of footer link groups
-	FooterText                  string // Extra footer text (ICP number etc.)
-	HomeFeaturedModels          string // JSON array of model IDs featured on the home page
+	LocalizedSettings           settings.LocalizedTexts `json:"localized_settings"` // localized operational text editor updates
+	SiteTexts                   site.LocalizedTexts     `json:"site_texts"`         // localized site text editor updates
+	DefaultLocale               string                  `json:"default_locale"`     // default user-facing language code
+	SiteName                    string                  // source site display name
+	SiteLogo                    string                  // site logo reference text
+	SiteShareImage              string                  `json:"site_share_image"` // Saved cover image data URL.
+	SiteSubtitle                string                  // source site subtitle text
+	APIBaseURL                  string                  // displayed gateway API address
+	ContactInfo                 string                  // source administrator contact text
+	DocURL                      string                  // source documentation destination text
+	HomeContent                 string                  // source custom homepage content
+	HideCcsImportButton         bool                    // CCS import control visibility switch
+	PurchaseSubscriptionEnabled bool                    // subscription purchase entry switch
+	PurchaseSubscriptionURL     string                  // subscription purchase destination address
+	TableDefaultPageSize        int                     // default table row count
+	TablePageSizeOptions        []int                   // selectable table row counts
+	UsageRankingLimit           int                     // maximum user ranking row count
+	UsageRankingEnabled         bool                    // user usage ranking availability switch
+	UsageRankingSortBy          string                  // selected user ranking metric
+	UsageRankingShowTotalTokens bool                    // ranking token metric visibility
+	UsageRankingShowRequests    bool                    // ranking request metric visibility
+	UsageRankingShowActualCost  bool                    // ranking cost metric visibility
+	CustomMenuItems             string                  // saved custom menu JSON
+	CustomEndpoints             string                  // saved custom endpoint JSON
+	FooterLinks                 string                  // saved footer group JSON
+	FooterText                  string                  // source footer display text
+	HomeFeaturedModels          string                  // saved featured model JSON
 	ShowPublicHomeStats         bool
 	PublicHomeStatsMetrics      []string
-	// CreativeModelSettings 是创作台允许使用的全局分组+模型+能力白名单 JSON。
-	CreativeModelSettings []creative.CreativeModelSetting
-	// CreativeWorkerCount is the task worker count, resolved to the default when missing.
-	CreativeWorkerCount int
+	CreativeModelSettings       []creative.CreativeModelSetting // Creative group/model operation selections
+	CreativeWorkerCount         int                             // configured Creative task worker count
 
 	DefaultConcurrency          int     // default registration concurrency allowance
 	DefaultBalance              float64 // default registration balance grant amount

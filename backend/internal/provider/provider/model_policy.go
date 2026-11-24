@@ -6,12 +6,11 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/antigravity"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
-	"github.com/TokenFlux/TokenRouter/internal/upstream/qoder"
 )
 
 // model_policy.go supplies platform model defaults and eligibility callbacks
 // for provider admission. Antigravity defaults are read through a callback,
-// Qoder compatibility follows the credential site at check time, and Grok
+// Qoder compatibility follows the account observation at check time, and Grok
 // endpoint checks can consult media-generation eligibility only when needed.
 
 // ModelDefaults returns callbacks for finite provider candidates and
@@ -24,31 +23,23 @@ func ModelDefaults() provider.ModelMappingDefaults {
 	}
 }
 
-// ModelRules returns Qoder normalization, Qoder site admission, and OpenAI
-// OAuth eligibility callbacks. Qoder compatibility reads the captured record's
-// current credentials on each call; nil records and invalid sites reject that
-// model.
+// ModelRules returns account-scoped Qoder normalization and OpenAI OAuth
+// eligibility callbacks. Qoder checks the captured record's catalog identity,
+// and enabled routes once. Missing observations reject actual admission.
 func ModelRules(value *provider.Record) provider.ModelPlatformRules {
-	return provider.ModelPlatformRules{
-		NormalizeQoder: qoder.NormalizeModelForWhitelist,
-		OpenAIOAuthServable: func(model string, global provider.OpenAIOAuthModelPolicy) bool {
-			// Codex calls the image tool through a Responses text model, so GPT image
-			// names follow the same OAuth target policy as that main model.
-			if global.Configured() && strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), "gpt-image-") && !value.AllowsOpenAIOAuthTarget(global, openai.ImagesResponsesMainModel, ModelDefaults()) {
-				return false
-			}
-			return provider.IsOpenAIOAuthServableModel(model)
-		},
-		QoderCompatible: func(model string) bool {
-			if value == nil {
-				return false
-			}
-			// A site parse failure becomes failed model admission because no recognized
-			// Qoder route can establish compatibility for this credential configuration.
-			site, err := qoder.ParseSite(value.GetCredential("site"))
-			return err == nil && qoder.ModelCompatibleWithSite(site, model)
-		},
+	var rules provider.ModelPlatformRules
+	if value != nil && value.IsQoder() {
+		rules = value.QoderModelRules()
 	}
+	rules.OpenAIOAuthServable = func(model string, global provider.OpenAIOAuthModelPolicy) bool {
+		// Codex calls the image tool through a Responses text model, so GPT image
+		// names follow the same OAuth target policy as that main model.
+		if global.Configured() && strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), "gpt-image-") && !value.AllowsOpenAIOAuthTarget(global, openai.ImagesResponsesMainModel, ModelDefaults()) {
+			return false
+		}
+		return provider.IsOpenAIOAuthServableModel(model)
+	}
+	return rules
 }
 
 // SupportsOpenAIEndpoint reports endpoint eligibility using provider rules and

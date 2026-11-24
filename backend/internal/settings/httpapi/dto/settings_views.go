@@ -162,36 +162,37 @@ type SystemSettings struct {
 	GoogleOAuthRedirectURL            string `json:"google_oauth_redirect_url"`             // Google registered backend callback URL
 	GoogleOAuthFrontendRedirectURL    string `json:"google_oauth_frontend_redirect_url"`    // Google frontend authorization completion destination
 
-	LocalizedSettings           locale.TextUpdates              `json:"localized_settings"`
-	SiteTexts                   sitedto.LocalizedTexts          `json:"site_texts"`
-	DefaultLocale               string                          `json:"default_locale"`
-	SiteName                    string                          `json:"site_name"`
-	SiteLogo                    string                          `json:"site_logo"`
-	SiteSubtitle                string                          `json:"site_subtitle"`
-	APIBaseURL                  string                          `json:"api_base_url"`
-	ContactInfo                 string                          `json:"contact_info"`
-	DocURL                      string                          `json:"doc_url"`
-	HomeContent                 string                          `json:"home_content"`
-	HideCcsImportButton         bool                            `json:"hide_ccs_import_button"`
-	PurchaseSubscriptionEnabled bool                            `json:"purchase_subscription_enabled"`
-	PurchaseSubscriptionURL     string                          `json:"purchase_subscription_url"`
-	TableDefaultPageSize        int                             `json:"table_default_page_size"`
-	TablePageSizeOptions        []int                           `json:"table_page_size_options"`
-	UsageRankingLimit           int                             `json:"usage_ranking_limit"`
-	UsageRankingEnabled         bool                            `json:"usage_ranking_enabled"`
-	UsageRankingSortBy          string                          `json:"usage_ranking_sort_by"`
-	UsageRankingShowTotalTokens bool                            `json:"usage_ranking_show_total_tokens"`
-	UsageRankingShowRequests    bool                            `json:"usage_ranking_show_requests"`
-	UsageRankingShowActualCost  bool                            `json:"usage_ranking_show_actual_cost"`
-	CustomMenuItems             []sitedto.CustomMenuItem        `json:"custom_menu_items"`
-	CustomEndpoints             []sitedto.CustomEndpoint        `json:"custom_endpoints"`
-	FooterLinks                 []sitedto.FooterLinkGroup       `json:"footer_links"`
-	FooterText                  string                          `json:"footer_text"`
-	HomeFeaturedModels          []string                        `json:"home_featured_models"`
+	LocalizedSettings           locale.TextUpdates              `json:"localized_settings"`              // localized operational text editor updates
+	SiteTexts                   sitedto.LocalizedTexts          `json:"site_texts"`                      // localized site text editor updates
+	DefaultLocale               string                          `json:"default_locale"`                  // default user-facing language code
+	SiteName                    string                          `json:"site_name"`                       // source site display name
+	SiteLogo                    string                          `json:"site_logo"`                       // site logo reference text
+	SiteShareImage              string                          `json:"site_share_image"`                // Saved cover image data URL.
+	SiteSubtitle                string                          `json:"site_subtitle"`                   // source site subtitle text
+	APIBaseURL                  string                          `json:"api_base_url"`                    // displayed gateway API address
+	ContactInfo                 string                          `json:"contact_info"`                    // source administrator contact text
+	DocURL                      string                          `json:"doc_url"`                         // source documentation destination text
+	HomeContent                 string                          `json:"home_content"`                    // source custom homepage content
+	HideCcsImportButton         bool                            `json:"hide_ccs_import_button"`          // CCS import control visibility switch
+	PurchaseSubscriptionEnabled bool                            `json:"purchase_subscription_enabled"`   // subscription purchase entry switch
+	PurchaseSubscriptionURL     string                          `json:"purchase_subscription_url"`       // subscription purchase destination address
+	TableDefaultPageSize        int                             `json:"table_default_page_size"`         // default table row count
+	TablePageSizeOptions        []int                           `json:"table_page_size_options"`         // selectable table row counts
+	UsageRankingLimit           int                             `json:"usage_ranking_limit"`             // maximum user ranking row count
+	UsageRankingEnabled         bool                            `json:"usage_ranking_enabled"`           // user usage ranking availability switch
+	UsageRankingSortBy          string                          `json:"usage_ranking_sort_by"`           // selected user ranking metric
+	UsageRankingShowTotalTokens bool                            `json:"usage_ranking_show_total_tokens"` // ranking token metric visibility
+	UsageRankingShowRequests    bool                            `json:"usage_ranking_show_requests"`     // ranking request metric visibility
+	UsageRankingShowActualCost  bool                            `json:"usage_ranking_show_actual_cost"`  // ranking cost metric visibility
+	CustomMenuItems             []sitedto.CustomMenuItem        `json:"custom_menu_items"`               // custom administrator menu entries
+	CustomEndpoints             []sitedto.CustomEndpoint        `json:"custom_endpoints"`                // custom endpoint description entries
+	FooterLinks                 []sitedto.FooterLinkGroup       `json:"footer_links"`                    // footer groups and link entries
+	FooterText                  string                          `json:"footer_text"`                     // source footer display text
+	HomeFeaturedModels          []string                        `json:"home_featured_models"`            // ordered featured model identifier list
 	ShowPublicHomeStats         bool                            `json:"show_public_home_stats"`
 	PublicHomeStatsMetrics      []string                        `json:"public_home_stats_metrics"`
-	CreativeModelSettings       []creative.CreativeModelSetting `json:"creative_model_settings"`
-	CreativeWorkerCount         int                             `json:"creative_worker_count"`
+	CreativeModelSettings       []creative.CreativeModelSetting `json:"creative_model_settings"` // Creative group/model operation selections
+	CreativeWorkerCount         int                             `json:"creative_worker_count"`   // configured Creative task worker count
 
 	DefaultConcurrency                   int                                      `json:"default_concurrency"`                     // default registration concurrency allowance
 	DefaultBalance                       float64                                  `json:"default_balance"`                         // default registration balance grant amount

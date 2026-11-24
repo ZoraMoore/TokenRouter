@@ -14,6 +14,10 @@ const (
 	Label = "usage_log"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
+	// FieldImageFrameCount holds the string denoting the image_frame_count field in the database.
+	FieldImageFrameCount = "image_frame_count"
+	// FieldImageCacheReadTokens holds the string denoting the image_cache_read_tokens field in the database.
+	FieldImageCacheReadTokens = "image_cache_read_tokens"
 	// FieldRequestSource holds the string denoting the request_source field in the database.
 	FieldRequestSource = "request_source"
 	// FieldSystemUsage holds the string denoting the system_usage field in the database.
@@ -68,6 +72,10 @@ const (
 	FieldCacheCreation5mTokens = "cache_creation_5m_tokens"
 	// FieldCacheCreation1hTokens holds the string denoting the cache_creation_1h_tokens field in the database.
 	FieldCacheCreation1hTokens = "cache_creation_1h_tokens"
+	// FieldCacheCreation30mTokens holds the string denoting the cache_creation_30m_tokens field in the database.
+	FieldCacheCreation30mTokens = "cache_creation_30m_tokens"
+	// FieldCacheCreation12hTokens holds the string denoting the cache_creation_12h_tokens field in the database.
+	FieldCacheCreation12hTokens = "cache_creation_12h_tokens"
 	// FieldInputCost holds the string denoting the input_cost field in the database.
 	FieldInputCost = "input_cost"
 	// FieldOutputCost holds the string denoting the output_cost field in the database.
@@ -187,6 +195,8 @@ const (
 // Columns holds all SQL columns for usagelog fields.
 var Columns = []string{
 	FieldID,
+	FieldImageFrameCount,
+	FieldImageCacheReadTokens,
 	FieldRequestSource,
 	FieldSystemUsage,
 	FieldUserID,
@@ -214,6 +224,8 @@ var Columns = []string{
 	FieldCacheReadTokens,
 	FieldCacheCreation5mTokens,
 	FieldCacheCreation1hTokens,
+	FieldCacheCreation30mTokens,
+	FieldCacheCreation12hTokens,
 	FieldInputCost,
 	FieldOutputCost,
 	FieldCacheCreationCost,
@@ -256,6 +268,10 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultImageFrameCount holds the default value on creation for the "image_frame_count" field.
+	DefaultImageFrameCount int
+	// DefaultImageCacheReadTokens holds the default value on creation for the "image_cache_read_tokens" field.
+	DefaultImageCacheReadTokens int
 	// DefaultRequestSource holds the default value on creation for the "request_source" field.
 	DefaultRequestSource string
 	// RequestSourceValidator is a validator for the "request_source" field. It is called by the builders before save.
@@ -348,6 +364,16 @@ type OrderOption func(*sql.Selector)
 // ByID orders the results by the id field.
 func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
+}
+
+// ByImageFrameCount orders the results by the image_frame_count field.
+func ByImageFrameCount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageFrameCount, opts...).ToFunc()
+}
+
+// ByImageCacheReadTokens orders the results by the image_cache_read_tokens field.
+func ByImageCacheReadTokens(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageCacheReadTokens, opts...).ToFunc()
 }
 
 // ByRequestSource orders the results by the request_source field.
@@ -478,6 +504,16 @@ func ByCacheCreation5mTokens(opts ...sql.OrderTermOption) OrderOption {
 // ByCacheCreation1hTokens orders the results by the cache_creation_1h_tokens field.
 func ByCacheCreation1hTokens(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCacheCreation1hTokens, opts...).ToFunc()
+}
+
+// ByCacheCreation30mTokens orders the results by the cache_creation_30m_tokens field.
+func ByCacheCreation30mTokens(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCacheCreation30mTokens, opts...).ToFunc()
+}
+
+// ByCacheCreation12hTokens orders the results by the cache_creation_12h_tokens field.
+func ByCacheCreation12hTokens(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCacheCreation12hTokens, opts...).ToFunc()
 }
 
 // ByInputCost orders the results by the input_cost field.

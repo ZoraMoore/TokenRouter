@@ -3,6 +3,7 @@
     <div class="space-y-4">
       <UsageStatsCards
         :stats="usageStats"
+        :loading="endpointStatsLoading"
         :show-provider-cost="false"
         :show-standard-cost="false"
       />
@@ -95,40 +96,42 @@
         <div class="flex items-center justify-between gap-2">
           <FilterDropdown
             :active-count="activeFilterCount"
-            :columns="3"
             keep-mounted
             @reset="resetCurrentFilters"
           >
             <!-- The request identifier filters usage and errors together, and removes date bounds from both queries. -->
             <RequestIdFilterField v-model="filters.request_id" @search="applyFilters" />
             <template v-if="activeTab === 'errors'">
-              <FilterField :label="t('usage.errors.keyName')">
-                <Select
+              <FilterField :label="t('usage.errors.keyName')" icon="key">
+                <FilterOptions
                   v-model="errorFilter.api_key_id"
                   :options="errorKeyOptions"
                   @change="applyErrorFilters"
                 />
               </FilterField>
-              <FilterField :label="t('usage.errors.model')">
-                <Select
+              <FilterField :label="t('usage.errors.model')" icon="cube">
+                <FilterOptions
                   v-model="errorFilter.model"
                   :options="errorModelOptions"
                   searchable
                   creatable
-                  clearable
-                  :placeholder="t('usage.errors.modelPlaceholder')"
+                  :search-placeholder="t('usage.errors.modelPlaceholder')"
                   @change="applyErrorFilters"
-                />
+                >
+                  <template #icon="{ value }">
+                    <ModelIcon :model="String(value)" size="16px" hide-fallback />
+                  </template>
+                </FilterOptions>
               </FilterField>
-              <FilterField :label="t('usage.errors.category')">
-                <Select
+              <FilterField :label="t('usage.errors.category')" icon="tag">
+                <FilterOptions
                   v-model="errorFilter.category"
                   :options="errorCategoryOptions"
                   @change="applyErrorFilters"
                 />
               </FilterField>
-              <FilterField :label="t('usage.errors.status')">
-                <Select
+              <FilterField :label="t('usage.errors.status')" icon="exclamationCircle">
+                <FilterOptions
                   v-model="errorFilter.status_code"
                   :options="errorStatusOptions"
                   @change="applyErrorFilters"
@@ -136,52 +139,65 @@
               </FilterField>
             </template>
             <template v-else>
-              <FilterField :label="t('usage.apiKeyFilter')">
-                <Select
+              <FilterField :label="t('usage.apiKeyFilter')" icon="key">
+                <FilterOptions
                   v-model="filters.api_key_id"
                   :options="apiKeyOptions"
                   @change="applyFilters"
                 />
               </FilterField>
-              <FilterField :label="t('usage.model')">
-                <Select
+              <FilterField :label="t('usage.model')" icon="cube">
+                <FilterOptions
                   v-model="filters.model"
                   :options="modelOptions"
                   searchable
                   @change="applyFilters"
-                />
+                >
+                  <template #icon="{ value }">
+                    <ModelIcon :model="String(value)" size="16px" hide-fallback />
+                  </template>
+                </FilterOptions>
               </FilterField>
-              <FilterField :label="t('admin.usage.group')">
-                <Select
+              <FilterField :label="t('admin.usage.group')" icon="folder">
+                <FilterOptions
                   v-model="filters.group_id"
                   :options="groupOptions"
                   searchable
                   @change="applyFilters"
-                />
+                >
+                  <template #icon="{ option }">
+                    <ProviderIcon
+                      v-if="option?.brand"
+                      :brand="String(option.brand)"
+                      size="16px"
+                      hide-fallback
+                    />
+                  </template>
+                </FilterOptions>
               </FilterField>
-              <FilterField :label="t('usage.type')">
-                <Select
+              <FilterField :label="t('usage.type')" icon="bolt">
+                <FilterOptions
                   v-model="filters.request_type"
                   :options="requestTypeOptions"
                   @change="applyFilters"
                 />
               </FilterField>
-              <FilterField :label="t('admin.usage.billingType')">
-                <Select
+              <FilterField :label="t('admin.usage.billingType')" icon="creditCard">
+                <FilterOptions
                   v-model="filters.billing_type"
                   :options="billingTypeOptions"
                   @change="applyFilters"
                 />
               </FilterField>
-              <FilterField :label="t('admin.usage.billingMode')">
-                <Select
+              <FilterField :label="t('admin.usage.billingMode')" icon="calculator">
+                <FilterOptions
                   v-model="filters.billing_mode"
                   :options="billingModeOptions"
                   @change="applyFilters"
                 />
               </FilterField>
-              <FilterField :label="t('usage.compactionFilter')">
-                <Select
+              <FilterField :label="t('usage.compactionFilter')" icon="minimize">
+                <FilterOptions
                   v-model="filters.native_compaction_v2"
                   :options="compactionOptions"
                   @change="applyFilters"
@@ -248,11 +264,24 @@
             <button
               v-if="activeTab !== 'errors'"
               type="button"
+              data-testid="user-usage-export-btn"
               @click="exportToCSV"
-              :disabled="exporting"
               class="btn btn-primary whitespace-nowrap px-3 sm:px-4"
             >
-              {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
+              <Icon
+                v-if="activeExportCount > 0"
+                name="loader"
+                size="sm"
+                class="animate-spin"
+                :animate-on-hover="false"
+              />
+              <span>
+                {{
+                  activeExportCount > 0
+                    ? t('usage.exportPanel.activeCountLabel', { count: activeExportCount })
+                    : t('usage.exportCsv')
+                }}
+              </span>
             </button>
           </div>
         </div>
@@ -325,6 +354,17 @@
       />
     </div>
   </AppLayout>
+  <UsageExportDialog
+    :show="showExportDialog"
+    mode="user"
+    :start-date="startDate"
+    :end-date="endDate"
+    :filters="filters"
+    :filter-labels="exportFilterLabels"
+    @close="showExportDialog = false"
+    @tasks-changed="handleDialogTasksChanged"
+    @active-ids-changed="handleDialogActiveIdsChanged"
+  />
 </template>
 
 <script setup lang="ts">
@@ -351,6 +391,17 @@ import Select, { type SelectOption } from '@/components/common/Select.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import FilterDropdown from '@/components/common/FilterDropdown.vue'
 import FilterField from '@/components/common/FilterField.vue'
+import FilterOptions from '@/components/common/FilterOptions.vue'
+import {
+  BILLING_MODE_ICONS,
+  BILLING_TYPE_ICONS,
+  COMPACTION_ICONS,
+  ERROR_CATEGORY_ICONS,
+  REQUEST_TYPE_ICONS,
+  withOptionIcons,
+} from '@/components/common/filterOptionIcons'
+import ModelIcon from '@/components/common/ModelIcon.vue'
+import ProviderIcon from '@/components/common/ProviderIcon.vue'
 import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
@@ -360,6 +411,7 @@ import EndpointDistributionChart from '@/components/charts/EndpointDistributionC
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import TeamMemberUsageCharts from '@/components/charts/TeamMemberUsageCharts.vue'
 import Icon from '@/components/icons/Icon.vue'
+import UsageExportDialog from '@/components/usage/UsageExportDialog.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -371,6 +423,7 @@ import {
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
 import { calculateUsageTps } from '@/utils/usageTps'
 import { getUserDisplayRateMultiplier } from '@/utils/userRatePreview'
+import { useUsageExportIndicator } from '@/composables/useUsageExportIndicator'
 import type {
   EndpointStat,
   GroupStat,
@@ -383,23 +436,24 @@ import type {
   UserErrorRequest,
 } from '@/api/usage.types'
 import type { Column } from '@/components/common/table/types'
+import type { UsageExportFilterLabel } from '@/types/ui'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 
 // UsageView.vue loads personal and team usage with summaries, charts, error records, and
-// CSV export. Nullable selector values are normalized before querying, and request-ID
-// searches omit date limits while skipping distribution queries. Team owners receive the
-// member column and aggregate member history.
+// background CSV exports. Nullable selector values are normalized before querying, and
+// request-ID searches omit date limits while skipping distribution queries. Team owners
+// receive the member column and aggregate member history.
 //
 // Usage lists cancel superseded requests, and statistics loaders compare request sequences
 // before publishing results. Error retrieval checks the public visibility setting before
 // sending, with separate pagination and preferences. Locale refresh reloads visible errors
-// or clears inactive rows for the next visit. Export uses the user API and user-visible
-// fields, and browser column preferences remain separate from administrator settings.
+// or clears inactive rows for the next visit. Export opens UsageExportDialog with inherited
+// date bounds and filter chips, while browser column preferences remain separate from
+// administrator settings.
 
 // Translation and application notifications provide labels and request feedback for usage
 // records, filters, and export actions.
 const { t } = useI18n()
-// Export headers identify account charges and standard costs with their respective units.
 const { balanceUnitName, usdUnitName } = useBalanceDisplay()
 const appStore = useAppStore()
 const authStore = useAuthStore()
@@ -412,6 +466,8 @@ type EndpointSource = 'inbound' | 'upstream' | 'path'
 // Usage display state stores the current summary and page separately from trend and
 // distribution responses used by charts.
 const usageStats = ref<UsageStatsResponse | null>(null)
+// The summary scope identifies the filters that own the displayed numeric totals.
+let usageStatsScope = ''
 const usageLogs = ref<UsageLog[]>([])
 // 使用记录与 CSV 按付款用户选择倍率预览，金额字段使用查询结果。
 function getDisplayUsageRateMultiplier(log: UsageLog): number {
@@ -445,14 +501,17 @@ const teamMemberSeries = ref<
   }>
 >([])
 
-// Loading flags distinguish the records table, chart requests, and export operation so each
-// section can render its own progress.
+// Loading flags distinguish the records table and chart requests so each section can render
+// its own progress while showExportDialog coordinates background CSV export tasks.
 const loading = ref(false)
 const chartsLoading = ref(false)
 const modelStatsLoading = ref(false)
-const endpointStatsLoading = ref(false)
+const endpointStatsLoading = ref(true)
 const teamChartsLoading = ref(false)
 const exporting = ref(false)
+const showExportDialog = ref(false)
+const { activeExportCount, handleDialogTasksChanged, handleDialogActiveIdsChanged } =
+  useUsageExportIndicator('user', showExportDialog)
 // Error request state owns separate paging, sort, filters, loading, and totals so switching
 // tabs does not reuse usage pagination.
 const errorRows = ref<UserErrorRequest[]>([])
@@ -527,10 +586,15 @@ const errorCategoryCodes = [
 
 // errorCategoryOptions translates queryable error categories and supplies the empty string
 // that clears the selected category predicate.
-const errorCategoryOptions = computed<SelectOption[]>(() => [
-  { value: '', label: t('usage.errors.allCategories') },
-  ...errorCategoryCodes.map((c) => ({ value: c, label: t('usage.errors.categories.' + c) })),
-])
+const errorCategoryOptions = computed<SelectOption[]>(() =>
+  withOptionIcons(
+    [
+      { value: '', label: t('usage.errors.allCategories') },
+      ...errorCategoryCodes.map((c) => ({ value: c, label: t('usage.errors.categories.' + c) })),
+    ],
+    ERROR_CATEGORY_ICONS,
+  ),
+)
 
 // errorStatusOptions uses common status codes shared with administrator filters, keeping
 // codes selectable even when absent from the current page.
@@ -612,8 +676,8 @@ type UsageFilterState = Omit<
   request_type: UsageRequestType | null
 }
 
-// filters owns the mutable usage query selection; page changes and exports combine these
-// values with sorting and paging.
+// filters owns the mutable usage query selection; page changes combine these values with
+// sorting and paging, while background exports inherit active predicates.
 const filters = ref<UsageFilterState>({
   start_date: startDate.value,
   end_date: endDate.value,
@@ -633,8 +697,7 @@ const pagination = reactive({
   page_size: getPersistedPageSize(),
   total: 0,
 })
-// sortState holds the server sort column and direction used consistently by displayed pages
-// and exports.
+// sortState holds the server sort column and direction used by displayed usage pages.
 const sortState = reactive({
   sort_by: 'created_at',
   sort_order: 'desc' as 'asc' | 'desc',
@@ -648,43 +711,65 @@ const granularityOptions = computed<SelectOption[]>(() => [
 ])
 // requestTypeOptions lists canonical usage request modes plus the null selection that
 // clears mode filtering in the query.
-const requestTypeOptions = computed<SelectOption[]>(() => [
-  { value: null, label: t('admin.usage.allTypes') },
-  { value: 'ws_v2', label: t('usage.ws') },
-  { value: 'live', label: t('usage.live') },
-  { value: 'stream', label: t('usage.stream') },
-  { value: 'sync', label: t('usage.sync') },
-])
+const requestTypeOptions = computed<SelectOption[]>(() =>
+  withOptionIcons(
+    [
+      { value: null, label: t('admin.usage.allTypes') },
+      { value: 'ws_v2', label: t('usage.ws') },
+      { value: 'live', label: t('usage.live') },
+      { value: 'stream', label: t('usage.stream') },
+      { value: 'sync', label: t('usage.sync') },
+    ],
+    REQUEST_TYPE_ICONS,
+  ),
+)
 // billingTypeOptions distinguishes balance and subscription usage while retaining null for
 // the unfiltered dropdown selection.
-const billingTypeOptions = computed<SelectOption[]>(() => [
-  { value: null, label: t('admin.usage.allBillingTypes') },
-  { value: 0, label: t('admin.usage.billingTypeBalance') },
-  { value: 1, label: t('admin.usage.billingTypeSubscription') },
-])
+const billingTypeOptions = computed<SelectOption[]>(() =>
+  withOptionIcons(
+    [
+      { value: null, label: t('admin.usage.allBillingTypes') },
+      { value: 0, label: t('admin.usage.billingTypeBalance') },
+      { value: 1, label: t('admin.usage.billingTypeSubscription') },
+    ],
+    BILLING_TYPE_ICONS,
+  ),
+)
 // billingModeOptions supplies translated token, per-request, image, and video choices for
 // the shared usage filter controls.
-const billingModeOptions = computed<SelectOption[]>(() => [
-  { value: null, label: t('admin.usage.allBillingModes') },
-  { value: 'token', label: t('admin.usage.billingModeToken') },
-  { value: 'per_request', label: t('admin.usage.billingModePerRequest') },
-  { value: 'image', label: t('admin.usage.billingModeImage') },
-  { value: 'video', label: t('admin.usage.billingModeVideo') },
-])
+const billingModeOptions = computed<SelectOption[]>(() =>
+  withOptionIcons(
+    [
+      { value: null, label: t('admin.usage.allBillingModes') },
+      { value: 'token', label: t('admin.usage.billingModeToken') },
+      { value: 'per_request', label: t('admin.usage.billingModePerRequest') },
+      { value: 'image', label: t('admin.usage.billingModeImage') },
+      { value: 'video', label: t('admin.usage.billingModeVideo') },
+    ],
+    BILLING_MODE_ICONS,
+  ),
+)
 // compactionOptions distinguishes native and legacy compaction and supplies a null choice
 // for requests without that predicate.
-const compactionOptions = computed<SelectOption[]>(() => [
-  { value: null, label: t('usage.allCompactions') },
-  { value: true, label: t('usage.nativeCompactionV2') },
-  { value: false, label: t('usage.legacyCompaction') },
-])
+const compactionOptions = computed<SelectOption[]>(() =>
+  withOptionIcons(
+    [
+      { value: null, label: t('usage.allCompactions') },
+      { value: true, label: t('usage.nativeCompactionV2') },
+      { value: false, label: t('usage.legacyCompaction') },
+    ],
+    COMPACTION_ICONS,
+  ),
+)
 
 // UsageKeyOption keeps key identity and name for the usage selectors.
 type UsageKeyOption = Pick<TeamAPIKey, 'id' | 'name'>
-// UsageGroupOption keeps group identity and display name for usage selectors.
+// UsageGroupOption keeps group identity, display name, and display brand for usage
+// selectors; the brand draws the group's filter-row icon.
 type UsageGroupOption = {
   id: number // selector record numeric identity
   name: string // selector option display name
+  brand?: string // group badge brand, absent for team key groups
 }
 // Filter option state combines available personal and team keys, their groups, and model
 // names accumulated from statistics.
@@ -702,10 +787,10 @@ const apiKeyOptions = computed<SelectOption[]>(() => [
   ...apiKeys.value.map((key) => ({ value: key.id, label: key.name })),
 ])
 // groupOptions prepends the unfiltered selection to available personal and team group
-// choices using their loaded display names.
+// choices using their loaded display names and brands.
 const groupOptions = computed<SelectOption[]>(() => [
   { value: null, label: t('admin.usage.allGroups') },
-  ...groups.value.map((group) => ({ value: group.id, label: group.name })),
+  ...groups.value.map((group) => ({ value: group.id, label: group.name, brand: group.brand })),
 ])
 // modelOptions prepends the unfiltered selection to accumulated model names while
 // preserving the selected model after later refreshes.
@@ -735,8 +820,7 @@ const normalizedFilters = computed<UsageQueryParams>(() => {
 })
 
 // buildUsageListParams combines pagination, normalized filters, and the current server
-// sort. Displayed pages and CSV retrieval share this builder so their query selection and
-// ordering follow the same rules.
+// sort for the displayed usage record table.
 const buildUsageListParams = (page: number, pageSize: number): UsageQueryParams => ({
   page,
   page_size: pageSize,
@@ -783,25 +867,29 @@ const loadLogs = async () => {
 // summary can publish results.
 //
 // Current success replaces summary and inbound endpoint counts, clearing unsupported
-// upstream and raw-path arrays. Current failure clears endpoint arrays but retains the
-// earlier summary. The same sequence protects the loading flag, preventing a late
+// upstream and raw-path arrays. Current failure clears endpoint arrays and retains the
+// earlier summary only when its filtered scope matches. The same sequence protects the loading flag, preventing a late
 // completion from ending progress for a newer summary request.
 const loadStats = async () => {
   // Capture summary ownership before fetching so current statistics and
   // endpoint arrays publish together, with loading cleanup under the same
   // generation.
   const seq = ++statsReqSeq
+  const params = normalizedFilters.value
+  const scope = JSON.stringify(params)
+  if (scope !== usageStatsScope) usageStats.value = null
   endpointStatsLoading.value = true
   try {
-    const stats = await usageAPI.getStats(normalizedFilters.value)
+    const stats = await usageAPI.getStats(params)
     if (seq !== statsReqSeq) return
+    usageStatsScope = scope
     usageStats.value = stats
     inboundEndpointStats.value = stats.endpoints || []
     upstreamEndpointStats.value = []
     endpointPathStats.value = []
   } catch (error) {
-    // Only the newest failed summary clears endpoint arrays; the earlier summary total
-    // remains visible until another successful response replaces it.
+    // Only the active request clears charts when it fails; a matching summary
+    // remains available because its totals came from the same queried filters.
     if (seq !== statsReqSeq) return
     console.error('Failed to load usage stats:', error)
     inboundEndpointStats.value = []
@@ -992,6 +1080,86 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
 const handleIpGeoBatchFailed = () => {
   appStore.showError(t('usage.ipGeo.batchFailed'))
 }
+
+// exportFilterLabels summarizes active usage predicates into human-readable chips for
+// UsageExportDialog, preserving zero-valued balance billing and false-valued compaction.
+const exportFilterLabels = computed<UsageExportFilterLabel[]>(() => {
+  const chips: UsageExportFilterLabel[] = []
+  const current = filters.value
+
+  if (typeof current.request_id === 'string' && current.request_id.trim() !== '') {
+    chips.push({
+      key: 'request_id',
+      label: t('requests.id'),
+      value: current.request_id.trim(),
+    })
+  }
+  if (typeof current.api_key_id === 'number' && current.api_key_id > 0) {
+    const keyName = apiKeys.value.find((item) => item.id === current.api_key_id)?.name
+    chips.push({
+      key: 'api_key_id',
+      label: t('usage.apiKeyFilter'),
+      value: keyName || `#${current.api_key_id}`,
+    })
+  }
+  if (typeof current.model === 'string' && current.model.trim() !== '') {
+    chips.push({
+      key: 'model',
+      label: t('usage.model'),
+      value: current.model.trim(),
+    })
+  }
+  if (typeof current.group_id === 'number' && current.group_id > 0) {
+    const groupName = groups.value.find((item) => item.id === current.group_id)?.name
+    chips.push({
+      key: 'group_id',
+      label: t('admin.usage.group'),
+      value: groupName || `#${current.group_id}`,
+    })
+  }
+  if (typeof current.request_type === 'string' && current.request_type.trim() !== '') {
+    const typeLabel = requestTypeOptions.value.find(
+      (item) => item.value === current.request_type,
+    )?.label
+    chips.push({
+      key: 'request_type',
+      label: t('usage.type'),
+      value: typeLabel || current.request_type,
+    })
+  }
+  if (typeof current.billing_type === 'number' && !Number.isNaN(current.billing_type)) {
+    const billingLabel = billingTypeOptions.value.find(
+      (item) => item.value === current.billing_type,
+    )?.label
+    chips.push({
+      key: 'billing_type',
+      label: t('admin.usage.billingType'),
+      value: billingLabel || String(current.billing_type),
+    })
+  }
+  if (typeof current.billing_mode === 'string' && current.billing_mode.trim() !== '') {
+    const modeLabel = billingModeOptions.value.find(
+      (item) => item.value === current.billing_mode,
+    )?.label
+    chips.push({
+      key: 'billing_mode',
+      label: t('admin.usage.billingMode'),
+      value: modeLabel || current.billing_mode,
+    })
+  }
+  if (typeof current.native_compaction_v2 === 'boolean') {
+    const compactionLabel = compactionOptions.value.find(
+      (item) => item.value === current.native_compaction_v2,
+    )?.label
+    chips.push({
+      key: 'native_compaction_v2',
+      label: t('usage.compactionFilter'),
+      value: compactionLabel || String(current.native_compaction_v2),
+    })
+  }
+
+  return chips
+})
 
 // getRequestTypeExportText translates the resolved request mode for a CSV cell. Unknown
 // modes use a translated unknown label after the shared resolver handles historical stream
@@ -1328,7 +1496,11 @@ const loadFilterOptions = async () => {
     apiKeys.value = [...uniqueKeys.values()]
     const uniqueGroups = new Map<number, UsageGroupOption>()
     for (const group of availableGroups)
-      uniqueGroups.set(group.id, { id: group.id, name: group.display_name || group.name })
+      uniqueGroups.set(group.id, {
+        id: group.id,
+        name: group.display_name || group.name,
+        brand: group.display_brand,
+      })
     for (const key of teamKeys) {
       if (key.group_id && key.group_name)
         uniqueGroups.set(key.group_id, { id: key.group_id, name: key.group_name })

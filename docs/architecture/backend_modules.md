@@ -25,6 +25,8 @@ backend/
 │   └── server/                                          服务器参数、版本信息与 app 启动
 ├── internal/                                            应用内部包；受 Go 导入范围约束
 │   ├── provider/                                         上游提供商、凭据、授权、健康和维护
+│   │   ├── modelrules/                                  内置提供商的路由身份、型号属性、执行约束和分组合并解析
+│   │   ├── qodermodel/                                  Qoder 账号模型别名、快照索引和原生约束
 │   │   ├── httpapi/                                     HTTP 路由、鉴权接入与输入输出适配
 │   │   │   └── dto/                                     HTTP 展示值、请求值及脱敏映射
 │   │   ├── postgres/                                    PostgreSQL 持久化及事务适配
@@ -48,7 +50,9 @@ backend/
 │   │   ├── httpapi/                                     安装管理、配置、额度和日志接口
 │   │   ├── postgres/                                    安装快照与索引源持久化
 │   │   └── provider/                                    子进程、gRPC 回调、日志和安装包存储
-│   │       └── testdata/hostdeath/                      Linux 父进程异常退出测试宿主
+│   │       └── testdata/
+│   │           ├── configuration/                       插件配置与密钥注入测试宿主
+│   │           └── hostdeath/                           Linux 父进程异常退出测试宿主
 │   ├── audit/                                           管理员操作审计与审计数据清理
 │   │   ├── httpapi/                                     HTTP 路由、鉴权接入与输入输出适配
 │   │   └── postgres/                                    PostgreSQL 持久化及事务适配
@@ -70,7 +74,7 @@ backend/
 │   │   └── testkit/                                     该模块测试所需的替身与夹具
 │   ├── bstats/                                          安装统计设置、持久实例标识和官方上报调度
 │   │   └── provider/                                    bStats HTTPS 协议与系统信息采集
-│   ├── config/                                          启动配置加载、默认值、规范化和校验
+│   ├── config/                                          版本化配置升级、加载、显式引用、默认值和校验
 │   ├── creative/                                        创作台任务、临时素材、结果交付和资金恢复
 │   │   ├── httpapi/                                     HTTP 路由、鉴权接入与输入输出适配
 │   │   ├── postgres/                                    PostgreSQL 持久化及事务适配
@@ -89,7 +93,7 @@ backend/
 │   │   ├── compact/                                     压缩请求恢复、流观察与回退规则
 │   │   ├── completion/                                  完成快照、结算、记录和有界任务池
 │   │   ├── errorpolicy/                                 最终错误规则匹配、改写与配置快照
-│   │   ├── execution/                                   Qoder 请求执行的输入、输出和接口定义
+│   │   ├── execution/                                   同步文本请求执行的输入、输出和接口定义
 │   │   ├── failover/                                    切号状态、重试预算与退避
 │   │   ├── forward/                                     转发结果、协议准备、输出观察和失败类型
 │   │   ├── httpapi/                                     HTTP 路由、鉴权接入与输入输出适配
@@ -97,7 +101,7 @@ backend/
 │   │   │   ├── mediaentry/                              图片、视频、音频、嵌入及搜索入口的请求适配
 │   │   │   ├── openaiattempt/                           OpenAI 兼容文本入口的逐次尝试绑定
 │   │   │   ├── testkit/                                 该模块测试所需的替身与夹具
-│   │   │   ├── textattempt/                             Messages、通用文本与 Gemini 入口的尝试绑定
+│   │   │   ├── textattempt/                             Messages 与 Gemini 入口的逐次尝试绑定
 │   │   ├── live/                                        Live 创建、会话身份、模型状态和观察者编排
 │   │   ├── media/                                       媒体生成、视频归属、搜索与 Realtime 用例
 │   │   │   └── provider/                                媒体归属与异步计量的任务适配
@@ -152,7 +156,8 @@ backend/
 │   │   │   └── tlsfingerprint/                          TLS ClientHello、ALPN、指纹拨号与缓存键
 │   │   ├── postgres/                                    SQL 连接、事务上下文、迁移及底层查询工具
 │   │   ├── redis/                                       Redis 客户端、固定窗口、leader 锁和耗时观测
-│   │   │   └── session/                                 临时会话的存取与一次性消费
+│   │   │   ├── session/                                 临时会话的存取与一次性消费
+│   │   │   └── taskqueue/                               异步任务队列的 Lua 入队、租约续期、超时恢复与任务锁
 │   │   ├── telemetry/                                   请求关联上下文
 │   │   │   ├── logevent/                                技术日志事件值
 │   │   │   ├── logging/                                 日志后端、slog 适配与文件管理
@@ -203,8 +208,9 @@ backend/
 │   │   ├── openai/                                      Responses、Chat、媒体、WS、Codex 与用量报文
 │   │   ├── systemone/                                   SystemOne 请求、答案与用量的纯校验
 │   │   └── wirejson/                                    保持报文结构的 JSON 读取与修改
-│   ├── modelcatalog/                                    models.dev 目录、内嵌官方补充、供应商身份索引、路线能力解析与平台执行规则
-│   │   └── provider/                                   统一目录加载、条件同步、内嵌与自定义补充、价格和属性原子快照
+│   ├── modelcatalog/                                    models.dev 目录、内嵌官方补充、供应商身份索引、目录查表和属性合并
+│   │   ├── provider/                                    统一目录加载、条件同步、内嵌与自定义补充、价格和属性原子快照
+│   │   └── testkit/                                     该模块测试所需的替身与夹具
 │   ├── routing/                                         分组、价格配置、模型目录和请求路线
 │   │   ├── accessview/                                  分组访问、能力、模型和调度配置的只读视图
 │   │   ├── capability/                                  平台、提供商、协议准入与单步转换纯规则
@@ -287,13 +293,14 @@ backend/
 │   │   ├── usageview/                                   用量、额度、订阅档位和归一化校验
 │   │   ├── vertex/                                      Vertex 服务账号、区域请求与批处理客户端
 │   │   └── zhipu/                                       智谱模型及用量查询
-│   ├── usage/                                           用量记录、统计、仪表盘、聚合与清理
+│   ├── usage/                                           用量记录、统计、仪表盘、聚合、清理与导出
 │   │   ├── httpapi/                                     HTTP 路由、鉴权接入与输入输出适配
 │   │   │   ├── admin/                                   管理员用量、仪表盘、快照与查询缓存
 │   │   │   ├── dto/                                     HTTP 展示值、请求值及脱敏映射
 │   │   │   └── ports/                                   用量 HTTP 层的调用方读取接口
 │   │   ├── postgres/                                    PostgreSQL 持久化及事务适配
 │   │   │   └── query/                                   用户活动、Key 最近 IP 与团队统计的事务内查询
+│   │   ├── provider/                                    受根目录约束的本地导出文件存储适配
 │   │   └── rediscache/                                  Redis 缓存、计数或会话适配
 │   └── web/                                             嵌入前端、静态覆盖与 SPA 交付
 ├── ent/                                                 Ent 生成模型与客户端；仅手写 schema 展开
@@ -312,6 +319,8 @@ backend/
 │       ├── mcp/                                         MCP 管理输出与业务 DTO 的跨模块测试
 │       ├── migrations/                                  数据库迁移集成测试
 │       ├── payment/                                     外部支付订单、渠道、履约与退款集成测试
+│       ├── plugins/                                     插件目录、签名安装、配置与进程生命周期集成测试
+│       │   └── testdata/installation/                   插件安装与版本恢复集成测试宿主
 │       ├── pricing_contract/                            跨模块定价集成测试
 │       ├── promotion/                                   邀请、优惠码、返利和转入余额集成测试
 │       ├── routing/                                     分组、价格配置、模型目录和请求路线集成测试
@@ -326,7 +335,7 @@ backend/
 
 业务根包定义用例、状态和所需的接口。`httpapi` 处理请求与响应；`postgres`、`rediscache` 实现持久化和运行状态；`provider` 适配供应商或其他模块提供的能力。模块只创建实际需要的适配包，测试替身放在 `testkit`。
 
-`provider` 的具体用途随模块而异：提供商 provider 负责授权、凭据、健康及导入协作；modelcatalog provider 加载统一模型目录，billing provider 处理计费回退告警和时区；payment provider 对接支付机构；backup provider 执行归档与存储；gateway provider 组合路由、选号、传输与平台调用。业务规则仍写在所属模块的核心包里。
+`provider` 的具体用途随模块而异：提供商 provider 负责授权、凭据、健康及导入协作；modelcatalog provider 加载统一模型目录，billing provider 处理计费回退告警和时区；payment provider 对接支付机构；backup provider 执行归档与存储；usage provider 管理受根目录约束的本地导出文件；gateway provider 组合路由、选号、传输与平台调用。业务规则仍写在所属模块的核心包里。
 
 `app` 注入生产实例、各模块需要的配置和跨模块接口实现，并登记资源启停。模块通过接口接收能力，依赖方向始终指向 app 之外。跨模块的资金事务由各存储共用同一个连接完成；数据库访问集中在存储子包里，HTTP 层通过用例访问数据。`billing/pricing`、`routing/capability`、`scheduler/policy` 等纯规则子包可以被多个模块直接引用，规则只写一份。
 

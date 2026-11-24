@@ -152,9 +152,11 @@
 
   /*
    * Native checkbox inputs retain their checked and indeterminate states while these
-   * rules provide the shared marks and transitions for both states.
+   * rules provide the shared marks and transitions for both states. The .check-mark
+   * span reuses the same box and mark when a whole row acts as the control, such as
+   * filter options, and data-checked='true' selects its checked appearance.
    */
-  :where(input[type='checkbox']) {
+  :where(input[type='checkbox'], .check-mark) {
     --checkbox-fill: theme('colors.primary.700');
     appearance: none;
     display: inline-grid;
@@ -172,7 +174,8 @@
       border-color var(--motion-fast) var(--motion-ease);
   }
 
-  input[type='checkbox']::before {
+  input[type='checkbox']::before,
+  .check-mark::before {
     content: '';
     width: 100%;
     height: 100%;
@@ -191,13 +194,15 @@
   }
 
   input[type='checkbox']:checked,
-  input[type='checkbox']:indeterminate {
+  input[type='checkbox']:indeterminate,
+  .check-mark[data-checked='true'] {
     border-color: var(--checkbox-fill);
     background-color: var(--checkbox-fill);
   }
 
   input[type='checkbox']:checked::before,
-  input[type='checkbox']:indeterminate::before {
+  input[type='checkbox']:indeterminate::before,
+  .check-mark[data-checked='true']::before {
     opacity: 1;
     transform: scale(1);
   }
@@ -216,14 +221,16 @@
     opacity: 0.5;
   }
 
-  html.dark input[type='checkbox'] {
+  html.dark input[type='checkbox'],
+  html.dark .check-mark {
     --checkbox-fill: theme('colors.primary.600');
     border-color: theme('borderColor.dark.500');
     background-color: theme('colors.dark.950');
   }
 
   html.dark input[type='checkbox']:checked,
-  html.dark input[type='checkbox']:indeterminate {
+  html.dark input[type='checkbox']:indeterminate,
+  html.dark .check-mark[data-checked='true'] {
     border-color: var(--checkbox-fill);
     background-color: var(--checkbox-fill);
   }
@@ -240,6 +247,25 @@
 
     input[type='checkbox']::before {
       display: none;
+    }
+
+    /*
+     * The decorative mark has no native rendering to fall back on, so it paints
+     * itself with system colors that keep the checked state visible.
+     */
+    .check-mark {
+      forced-color-adjust: none;
+      border-color: CanvasText;
+      background-color: Canvas;
+    }
+
+    .check-mark[data-checked='true'] {
+      border-color: Highlight;
+      background-color: Highlight;
+    }
+
+    .check-mark::before {
+      background-color: HighlightText;
     }
   }
 
@@ -526,6 +552,21 @@
 }
 
 @layer components {
+  /*
+   * Text links share the same affordance in templates and rendered documents.
+   * A linked card can apply the style to its label while the anchor owns focus.
+   */
+  .text-link,
+  :where(.text-link-content) a[href] {
+    @apply text-black underline underline-offset-2 transition-colors duration-fast dark:text-white;
+  }
+
+  .text-link:is(:hover, :focus-visible),
+  :where(.text-link-content) a[href]:is(:hover, :focus-visible),
+  :where(.text-link-area:is(:hover, :focus-visible)) .text-link {
+    @apply text-primary-600 dark:text-primary-500;
+  }
+
   /*
    * Buttons share geometry, focus indication, and disabled behavior before their
    * semantic color variants are applied.
@@ -980,8 +1021,18 @@
   }
 
   /*
-   * AppHeader and its support and language controls share this icon-button size and
-   * interaction styling so the utility group stays aligned.
+   * Key caps show keyboard shortcuts in compact monospace text with a faint border.
+   * The global search trigger and palette use them for their shortcut hints.
+   */
+  .kbd {
+    @apply inline-flex shrink-0 items-center rounded-compact border px-1.5 font-mono text-xs leading-5;
+    @apply border-primary-900/10 bg-white text-primary-900/50;
+    @apply dark:border-dark-600 dark:bg-dark-900 dark:text-dark-400;
+  }
+
+  /*
+   * AppHeader icon actions, such as the guest theme toggle, share this icon-button
+   * size and interaction styling so the utility group stays aligned.
    */
   .header-status-icon-button {
     @apply flex h-9 w-9 items-center justify-center rounded-control text-primary-900 transition-colors hover:bg-primary-100 dark:text-dark-100 dark:hover:bg-dark-700 dark:hover:text-white;
@@ -992,8 +1043,29 @@
     @apply relative flex h-12 w-auto min-w-12 flex-col items-center justify-center gap-1 rounded-control px-2 text-primary-900 transition-colors hover:bg-primary-100 disabled:cursor-not-allowed disabled:opacity-60 dark:text-dark-100 dark:hover:bg-dark-700 dark:hover:text-white;
   }
 
-  /* 内缩菜单:面板配 .dropdown py-0,内容按 .menu-section 分区,相邻分区自动加分隔线。
-     菜单项四周留白、悬停显示圆角底色,用于顶栏用户菜单、联系客服、语言切换这类导航型浮层。 */
+  /*
+   * Header navigation entries show text labels from md upward and collapse to the
+   * 36px icon-button square below md, so callers swap label and icon with md
+   * utilities. They follow the .text-link colors without its underline: black or white
+   * at rest, and the brand color while hovered, keyboard focused, or holding an open
+   * dropdown. No background is painted in any state.
+   */
+  .header-nav-link {
+    @apply flex h-9 w-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-control text-sm font-medium transition-colors duration-fast;
+    @apply text-black dark:text-white;
+    @apply md:w-auto md:px-3;
+    @apply disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .header-nav-link:is(:hover, :focus-visible, [aria-expanded='true']) {
+    @apply text-primary-600 dark:text-primary-500;
+  }
+
+  /*
+   * Inset menus combine dropdown with py-0 and menu-section groups. Section padding
+   * keeps rounded item hover backgrounds inside the panel, while adjacent groups
+   * receive separators.
+   */
   .menu-section {
     @apply p-1.5;
   }

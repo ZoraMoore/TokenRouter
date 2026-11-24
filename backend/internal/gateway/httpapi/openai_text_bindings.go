@@ -195,6 +195,8 @@ func (p openAITextHTTPBackend) PolicyDenied(c *gin.Context) {
 	MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalPolicyDenied)
 }
 
+// NormalizeClientItems rewrites standalone Codex client items without call IDs
+// into user messages and reports each rewritten item for request logging.
 func (p openAITextHTTPBackend) NormalizeClientItems(body []byte) ([]byte, []requeststate.CodexClientItem) {
 	return requeststate.NormalizeCodexClientItems(body)
 }

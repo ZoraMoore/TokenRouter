@@ -32,7 +32,7 @@ Claude 浏览器 OAuth 从 `https://claude.com/cai/oauth/authorize` 发起授权
 
 ## 协议分派
 
-Anthropic 的报文类型和 Beta 常量在 `protocol/anthropic`，Responses 和 Chat 之间的转换只在 `protocol/bridge` 实现。`gateway/clientmeta` 只解析客户端字符串和版本；CLI 版本的环境变量覆盖、默认 Header 和平台指纹常量在 `upstream/anthropic`，在进程初始化时解析一次。入站许可由调用方判断。
+Anthropic 的报文类型和 Beta 常量在 `protocol/anthropic`，Responses 和 Chat 之间的转换只在 `protocol/bridge` 实现。`gateway/clientmeta` 只解析客户端字符串和版本；`provider.anthropic.claude_cli_version` 覆盖、默认 Header 和平台指纹常量在 `upstream/anthropic`，在进程初始化时解析一次。入站许可由调用方判断。
 
 Anthropic 的原生入口是 `POST /v1/messages` 和 `POST /v1/messages/count_tokens`。客户端也可以从 OpenAI Chat Completions 和 Responses 入口发来请求：处理器先把请求归一化成 Anthropic 格式，每次 attempt 选提供商并转发，再把非流式或 SSE 结果转回客户端的协议。分组是否开放这三个入口，由分组的 `allowed_protocols` 决定，见[统一协议能力](protocol_capabilities.md)。被关闭的协议，在读取正文和提供商调度之前，就返回对应客户端格式的 `403`，不会产生上游 attempt 或结算。
 
@@ -61,6 +61,16 @@ Anthropic 的请求策略包括：
 - prompt caching、cache TTL 注入和消息缓存的改写；缓存读写的 token 计入用量和定价。
 - 可选的 web search 模拟、Claude Code 客户端约束、metadata 和 header 策略，以及长上下文计价。
 
+<a id="claude_cache_ttl_policy"></a>
+### Claude 缓存 TTL 策略
+
+网关的 1 小时缓存改写（`InjectAnthropicCacheControlTTL1h`）只把请求里已有的 `ephemeral` `cache_control`（覆盖顶层 `cache_control`、`system`、`tools` 和 `messages` 内容块）设为 `"ttl": "1h"`，原本未携带缓存断点的块保持无缓存。两个触发入口分别是：
+
+- 全局运行设置 `enable_anthropic_cache_ttl_1h_injection`：只作用于 Anthropic 平台的 `oauth` 和 `setup-token` 提供商。提供商 `Extra` 未启用 `cache_ttl_override_enabled` 时，响应侧默认把缓存创建 token 归入 `5m` 分档计费。
+- API Key 的 `force_claude_1h_cache`（默认 `false`，迁移 `313_api_key_force_claude_1h_cache.sql`）：随认证快照版本 48 下发，作用于该 Key 发起的 Claude 请求。原生 `/v1/messages` 覆盖 Anthropic 平台（`oauth`、`setup-token`、`apikey` 普通与直通、Vertex `service_account`、Bedrock），以及 OpenCode 和 OpenAI 兼容平台的原生 Messages 链路；OpenAI Responses 和 Chat Completions 转 Anthropic 仅在 Anthropic `oauth` 伪装（`Mimic`）注入 `cache_control` 断点后改写为 `1h`，其余非 OAuth 转换产物不含 `cache_control`，保持无缓存转发。
+
+`ShouldForceClaude1hCache` 按最终映射后的上游模型判断资格：GLM、Kimi、DeepSeek、MiniMax、Qwen Thinking 等原样回传家族，以及 Kimi、Zhipu、DeepSeek 等非 Claude 平台保持原有 `cache_control` 不变。Bedrock 在注入后继续执行型号能力清理，Claude 4.5 及以上保留 `1h`，不支持 TTL 的旧型号剥离 `ttl` 字段。仅由 Key 的 `force_claude_1h_cache` 触发的 1 小时缓存不覆盖响应分档，按上游实际返回的 1 小时缓存写入单价结算。
+
 <a id="bedrock_region_routing"></a>
 ### Bedrock 模型与来源区域
 
@@ -79,7 +89,7 @@ Claude Code-only 约束在 CLI UA 之后，校验必需的 Header、metadata 和
 
 Auto mode 的安全分类请求，可以在监视器提示词前后带上独立的会话上下文块。校验器遍历所有文本 system 块，查找同时满足固定前缀、最小长度和全部结构标记的提示词；附加的上下文不会导致误拒，但光有上下文块也通不过校验。
 
-Messages 和 CountTokens 的 OAuth 出站请求里，`x-anthropic-billing-header` 的 `cc_version` 需要和最终的 User-Agent 一致。开启 Claude Code 伪装时，使用运行时的 CLI 默认头（包括合法的 CLI 版本环境变量覆盖），即使没有提供商指纹服务、或者指纹统一功能被关闭，也要同步版本；普通的指纹转发使用提供商缓存的 UA。三位十六进制的指纹后缀由版本和用户消息计算得出，版本同步时要重新计算，重复处理的结果相同，用户消息保持不变；这一步在构造最终的出站请求体之前完成。
+Messages 和 CountTokens 的 OAuth 出站请求里，`x-anthropic-billing-header` 的 `cc_version` 需要和最终的 User-Agent 一致。开启 Claude Code 伪装时，使用运行时的 CLI 默认头（包括合法的 CLI 版本配置覆盖），即使没有提供商指纹服务、或者指纹统一功能被关闭，也要同步版本；普通的指纹转发使用提供商缓存的 UA。三位十六进制的指纹后缀由版本和用户消息计算得出，版本同步时要重新计算，重复处理的结果相同，用户消息保持不变；这一步在构造最终的出站请求体之前完成。
 
 这些功能是否启用，可能来自全局运行设置、分组或提供商的 extra。各层的分工见[网关策略控制](../domains/gateway_policy_controls.md)。
 

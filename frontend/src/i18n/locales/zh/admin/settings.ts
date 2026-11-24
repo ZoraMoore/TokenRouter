@@ -711,7 +711,7 @@ export default {
       ttftModeFirstEvent: '首包（首个上游事件）',
       ttftModeFirstOutput: '首字（首个有效内容）',
       ttftModeHint:
-        '适用于所有文本流平台和协议，从本次上游请求发起计时。设置影响新请求，TPS 始终按有效内容区间计算。',
+        '适用于所有文本流平台和协议，从本次上游请求发起计时。设置影响新请求。TPS 不受此设置影响，按本次上游调用开始至最后有效内容的时间计算平均输出速度。',
       fingerprintUnification: '指纹统一化',
       fingerprintUnificationHint:
         '统一共享同一 OAuth 提供商的用户的 X-Stainless-* 请求头。关闭后透传客户端原始请求头。',
@@ -807,6 +807,14 @@ export default {
       testNoResults: '无搜索结果',
     },
     site: {
+      socialSharing: '社交分享',
+      socialSharingHint: '配置 Twitter Card 和 Open Graph 链接预览的标题、简介和封面。',
+      shareTitleHint: '留空使用首页标题；首页标题为空时使用站点名称。',
+      shareDescriptionHint: '留空使用站点副标题。',
+      shareCover: '分享封面',
+      shareCoverHint:
+        '支持 PNG、JPEG、WebP，最大 2 MiB、4096 × 4096 像素。建议尺寸 1200 × 630。保存设置后生效，社交平台可能仍缓存旧预览。',
+
       title: '站点设置',
       description: '自定义站点品牌',
       backendMode: 'Backend 模式',
@@ -952,8 +960,9 @@ export default {
       orderTimeout: '订单超时时间',
       orderTimeoutHint: '单位：分钟，至少 1 分钟',
       maxPendingOrders: '最大待支付订单数',
+      maxPendingOrdersHint: '按用户统计待支付和处理中的订单。达到上限后，该用户无法创建新订单。',
       cancelRateLimit: '限制取消频率',
-      cancelRateLimitHint: '启用后，用户在时间窗口内取消订单次数超限将无法创建新订单',
+      cancelRateLimitHint: '启用后，用户在设定的时间窗口内取消订单达到上限时，无法创建新订单。',
       cancelRateLimitEvery: '每',
       cancelRateLimitAllowMax: '最多',
       cancelRateLimitTimes: '次',
@@ -986,6 +995,9 @@ export default {
       providerWxpay: '微信官方',
       providerStripe: 'Stripe',
       providerAirwallex: 'Airwallex',
+      providerEPUSDT: 'EPUSDT / GMPay（EPay 协议）',
+      field_epusdtApiBaseHint:
+        '填写 EPUSDT HTTPS 基础地址，例如 https://pay.example.com。使用 EPay submit.php 跳转协议和 MD5 签名，密钥填写商户 API Key 的 secret。',
       typeDisabled: '类型已禁用',
       enableTypesFirst: '请先在上方启用至少一种服务商',
       easypayRedirect: '跳转',
@@ -1042,6 +1054,9 @@ export default {
       field_cidAlipay: '支付宝渠道 ID',
       field_cidWxpay: '微信渠道 ID',
       easypayCustomMethods: '易支付自定义支付方式',
+      easypayMerchantOrderNoCompatibility: '兼容下单时返回商户订单号',
+      easypayMerchantOrderNoCompatibilityHint:
+        '仅当服务商下单时把商户订单号作为交易号返回时开启。首次确认付款时，使用查单核验的交易号。',
       easypayCustomMethodsHint:
         '添加当前易支付服务商额外支持的支付方式。支付方式会记录到 TokenRouter 订单中，上游 type 会作为易支付 type 参数提交。',
       addCustomMethod: '添加方式',
@@ -1069,6 +1084,8 @@ export default {
       productNameSuffix: '商品名后缀',
       preview: '预览',
       loadBalanceStrategy: '负载均衡策略',
+      loadBalanceStrategyHint:
+        '轮询：在可用实例间轮流分配订单。最少金额：选择今日订单总金额最低的实例。',
       strategyRoundRobin: '轮询',
       strategyLeastAmount: '最少金额',
       providerManagement: '服务商管理',
@@ -1183,6 +1200,8 @@ export default {
       enterRecipientHint: '请输入收件人邮箱地址',
     },
     emailTemplates: {
+      listUnavailable: '无法加载邮件模板列表。',
+      templateUnavailable: '无法加载此邮件模板。',
       title: '邮件模板',
       description: '按事件和语言自定义通知邮件主题与 HTML 内容。',
       event: '事件',

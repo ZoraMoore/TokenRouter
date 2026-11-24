@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TokenFlux/TokenRouter/internal/modelcatalog"
+	"github.com/TokenFlux/TokenRouter/internal/provider/modelrules"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 )
 
@@ -48,9 +48,9 @@ type Selection struct {
 	// publishing the execution target; callers keep this selection stable afterward.
 	// ResolveAttributes optionally resolves the selected model after admission;
 	// failures release the acquired slot and stop preparation with that error.
-	ResolveAttributes func(context.Context, string) (modelcatalog.Resolution, error)
+	ResolveAttributes func(context.Context, string) (modelrules.Resolution, error)
 	// resolved selected model attributes
-	attributes       *modelcatalog.Resolution
+	attributes       *modelrules.Resolution
 	attributeContext context.Context // captured model attribute session
 	// captured group request context callback
 	configureContext func(context.Context) context.Context
@@ -257,6 +257,9 @@ func (t *preparedExecution) Execute(ctx context.Context, run CreativeRun, payloa
 	}
 	if resolved := t.selection.attributes; resolved != nil {
 		if media := resolved.Attributes.Media; media != nil {
+			if run.FrameCount > 0 && !slices.Contains(media.OutputFormats, "gif") {
+				return nil, CreativeNonRetryableError("GIF output is not supported by the selected model")
+			}
 			imageSize := payload.ImageSize
 			if imageSize == "" {
 				imageSize = run.ImageSize
@@ -296,6 +299,9 @@ func (t *preparedExecution) Execute(ctx context.Context, run CreativeRun, payloa
 	outputs, err := s.Execute(ctx, run, payload, model)
 	if err == nil {
 		outputs, err = NormalizeCreativeOutputs(outputs)
+	}
+	if err == nil && run.FrameCount > 0 && (len(outputs) != 1 || outputs[0].Mime != "image/gif") {
+		err = CreativeImageResultError("INVALID_IMAGE_RESPONSE", "platform did not return GIF output")
 	}
 	if s.Report != nil {
 		s.Report(model, err == nil)

@@ -729,33 +729,34 @@ export interface SystemSettings {
   auth_source_default_google_grant_on_first_bind?: boolean // Auth source default google grant on first bind.
   force_email_on_third_party_signup?: boolean // Force email on third party signup.
   // OEM settings
-  localized_settings: Record<string, LocalizedUpdate<string>>
-  site_texts: Record<string, LocalizedUpdate<string>>
-  default_locale: string
-  site_name: string
-  site_logo: string
-  site_subtitle: string
-  api_base_url: string
-  contact_info: string
-  doc_url: string
-  home_content: string
+  localized_settings: Record<string, LocalizedUpdate<string>> // Configured localized settings.
+  site_texts: Record<string, LocalizedUpdate<string>> // Configured site texts.
+  default_locale: string // Configured default locale.
+  site_name: string // Configured site name.
+  site_logo: string // Configured site logo.
+  site_share_image: string // Saved cover image data URL.
+  site_subtitle: string // Configured site subtitle.
+  api_base_url: string // API base URL.
+  contact_info: string // Configured contact info.
+  doc_url: string // Configured doc url.
+  home_content: string // Configured home content.
   show_public_home_stats: boolean
   public_home_stats_metrics: PublicHomeStatsMetric[]
-  hide_ccs_import_button: boolean
-  table_default_page_size: number
-  table_page_size_options: number[]
-  usage_ranking_limit: number
-  usage_ranking_enabled: boolean
-  usage_ranking_sort_by: UsageRankingSortBy
-  usage_ranking_show_total_tokens: boolean
-  usage_ranking_show_requests: boolean
-  usage_ranking_show_actual_cost: boolean
-  backend_mode_enabled: boolean
-  custom_menu_items: CustomMenuItem[]
-  custom_endpoints: CustomEndpoint[]
-  footer_links: FooterLinkGroup[]
-  footer_text: string
-  home_featured_models: string[]
+  hide_ccs_import_button: boolean // Hide ccs import button.
+  table_default_page_size: number // Table default page size.
+  table_page_size_options: number[] // Table page size options.
+  usage_ranking_limit: number // Usage ranking limit.
+  usage_ranking_enabled: boolean // Usage ranking enabled.
+  usage_ranking_sort_by: UsageRankingSortBy // Usage ranking sort by.
+  usage_ranking_show_total_tokens: boolean // Usage ranking show total tokens.
+  usage_ranking_show_requests: boolean // Usage ranking show requests.
+  usage_ranking_show_actual_cost: boolean // Usage ranking show actual cost.
+  backend_mode_enabled: boolean // Backend mode enabled.
+  custom_menu_items: CustomMenuItem[] // Custom menu items.
+  custom_endpoints: CustomEndpoint[] // Configured custom endpoints.
+  footer_links: FooterLinkGroup[] // Configured footer links.
+  footer_text: string // Configured footer text.
+  home_featured_models: string[] // Home featured models.
   // SMTP settings
   smtp_host: string // Configured smtp host.
   smtp_port: number // Configured smtp port.
@@ -1009,230 +1010,248 @@ export interface SystemSettings {
  * partial request.
  */
 export interface UpdateSettingsRequest {
-  responses_ws?: ResponsesWSOverrides | null
-  registration_enabled?: boolean
-  email_verify_enabled?: boolean
-  registration_email_suffix_whitelist?: string[]
-  registration_email_normalization?: boolean
-  registration_email_domain_quota_enabled?: boolean
-  user_email_change_enabled?: boolean // 是否允许已有邮箱的用户换绑主邮箱
-  promo_code_enabled?: boolean
-  password_reset_enabled?: boolean
-  frontend_url?: string
-  invitation_code_enabled?: boolean
-  totp_enabled?: boolean // TOTP 双因素认证
-  session_binding_enabled?: boolean // 会话 IP/UA 绑定
-  step_up_enabled?: boolean // 敏感操作 step-up 2FA
-  audit_log_retention_days?: number // 审计日志保留天数
-  login_agreement_enabled?: boolean
-  login_agreement_mode?: 'modal' | 'checkbox' | string
-  login_agreement_updated_at?: string
-  login_agreement_documents?: LoginAgreementDocument[]
-  default_balance?: number
-  affiliate_enabled?: boolean
-  affiliate_rebate_rate?: number
-  affiliate_rebate_freeze_hours?: number
-  affiliate_rebate_duration_days?: number
-  affiliate_rebate_per_invitee_cap?: number
-  affiliate_admin_recharge_enabled?: boolean
-  default_concurrency?: number
-  default_user_rpm_limit?: number
-  default_user_api_key_limit?: number
-  default_subscriptions?: DefaultSubscriptionSetting[]
-  balance_unit_name?: string
-  balance_unit_symbol?: string
-  balance_icon_svg?: string
-  reasoning_point_rmb_unit_price?: number
-  usd_exchange_rate?: number
-  marketplace_availability_window_days?: number
-  marketplace_availability_bucket_minutes?: number
-  auth_source_default_email_balance?: number
-  auth_source_default_email_concurrency?: number
-  auth_source_default_email_subscriptions?: DefaultSubscriptionSetting[]
-  auth_source_default_email_grant_on_signup?: boolean
-  auth_source_default_email_grant_on_first_bind?: boolean
-  auth_source_default_linuxdo_balance?: number
-  auth_source_default_linuxdo_concurrency?: number
-  auth_source_default_linuxdo_subscriptions?: DefaultSubscriptionSetting[]
-  auth_source_default_linuxdo_grant_on_signup?: boolean
-  auth_source_default_linuxdo_grant_on_first_bind?: boolean
-  auth_source_default_oidc_balance?: number
-  auth_source_default_oidc_concurrency?: number
-  auth_source_default_oidc_subscriptions?: DefaultSubscriptionSetting[]
-  auth_source_default_oidc_grant_on_signup?: boolean
-  auth_source_default_oidc_grant_on_first_bind?: boolean
-  auth_source_default_wechat_balance?: number
-  auth_source_default_wechat_concurrency?: number
-  auth_source_default_wechat_subscriptions?: DefaultSubscriptionSetting[]
-  auth_source_default_wechat_grant_on_signup?: boolean
-  auth_source_default_wechat_grant_on_first_bind?: boolean
-  auth_source_default_dingtalk_balance?: number
-  auth_source_default_dingtalk_concurrency?: number
-  auth_source_default_dingtalk_subscriptions?: DefaultSubscriptionSetting[]
-  auth_source_default_dingtalk_grant_on_signup?: boolean
-  auth_source_default_dingtalk_grant_on_first_bind?: boolean
-  auth_source_default_github_balance?: number
-  auth_source_default_github_concurrency?: number
-  auth_source_default_github_subscriptions?: DefaultSubscriptionSetting[]
-  auth_source_default_github_grant_on_signup?: boolean
-  auth_source_default_github_grant_on_first_bind?: boolean
-  auth_source_default_google_balance?: number
-  auth_source_default_google_concurrency?: number
-  auth_source_default_google_subscriptions?: DefaultSubscriptionSetting[]
-  auth_source_default_google_grant_on_signup?: boolean
-  auth_source_default_google_grant_on_first_bind?: boolean
-  force_email_on_third_party_signup?: boolean
-  // ── 平台限额（嵌套 JSON，系统层 + 7 auth-source 层）────────────────────────────────
-  localized_settings?: Record<string, LocalizedUpdate<string>>
-  site_texts?: Record<string, LocalizedUpdate<string>>
-  default_locale?: string
-  site_name?: string
-  site_logo?: string
-  site_subtitle?: string
-  api_base_url?: string
-  contact_info?: string
-  doc_url?: string
-  home_content?: string
+  /**
+   * The settings panel can submit nullable overrides to clear individual
+   * parameters; omission leaves this section outside the current partial save.
+   */
+  responses_ws?: ResponsesWSOverrides | null // Requested responses ws.
+  registration_enabled?: boolean // Requested registration enabled.
+  email_verify_enabled?: boolean // Email verify enabled.
+  registration_email_suffix_whitelist?: string[] // Registration email suffix whitelist.
+  registration_email_normalization?: boolean // Registration email normalization.
+  registration_email_domain_quota_enabled?: boolean // Registration email domain quota enabled.
+  user_email_change_enabled?: boolean /**
+   * Existing-email replacement permission.
+   */
+  promo_code_enabled?: boolean // Promo code enabled.
+  password_reset_enabled?: boolean // Password reset enabled.
+  frontend_url?: string // Requested frontend url.
+  invitation_code_enabled?: boolean // Invitation code enabled.
+  totp_enabled?: boolean /**
+   * TOTP authentication settings.
+   */
+  session_binding_enabled?: boolean /**
+   * Session IP and user-agent binding.
+   */
+  step_up_enabled?: boolean /**
+   * Sensitive-operation step-up authentication.
+   */
+  audit_log_retention_days?: number /**
+   * Audit-log retention in days.
+   */
+  login_agreement_enabled?: boolean // Login agreement enabled.
+  login_agreement_mode?: 'modal' | 'checkbox' | string // Login agreement mode.
+  login_agreement_updated_at?: string // Login agreement updated at.
+  login_agreement_documents?: LoginAgreementDocument[] // Login agreement documents.
+  default_balance?: number // Requested default balance.
+  affiliate_enabled?: boolean // Requested affiliate enabled.
+  affiliate_rebate_rate?: number // Affiliate rebate rate.
+  affiliate_rebate_freeze_hours?: number // Affiliate rebate freeze hours.
+  affiliate_rebate_duration_days?: number // Affiliate rebate duration days.
+  affiliate_rebate_per_invitee_cap?: number // Affiliate rebate per invitee cap.
+  affiliate_admin_recharge_enabled?: boolean // Affiliate admin recharge enabled.
+  default_concurrency?: number // Requested default concurrency.
+  default_user_rpm_limit?: number // Default user RPM limit.
+  default_user_api_key_limit?: number // Default user API key limit.
+  default_subscriptions?: DefaultSubscriptionSetting[] // Requested default subscriptions.
+  balance_unit_name?: string // Balance unit name.
+  balance_unit_symbol?: string // Balance unit symbol.
+  balance_icon_svg?: string // Balance icon svg.
+  reasoning_point_rmb_unit_price?: number // Reasoning point rmb unit price.
+  usd_exchange_rate?: number // USD exchange rate.
+  marketplace_availability_window_days?: number // Marketplace availability window days.
+  marketplace_availability_bucket_minutes?: number // Marketplace availability bucket minutes.
+  auth_source_default_email_balance?: number // Auth source default email balance.
+  auth_source_default_email_concurrency?: number // Auth source default email concurrency.
+  auth_source_default_email_subscriptions?: DefaultSubscriptionSetting[] // Auth source default email subscriptions.
+  auth_source_default_email_grant_on_signup?: boolean // Auth source default email grant on signup.
+  auth_source_default_email_grant_on_first_bind?: boolean // Auth source default email grant on first bind.
+  auth_source_default_linuxdo_balance?: number // Auth source default linuxdo balance.
+  auth_source_default_linuxdo_concurrency?: number // Auth source default linuxdo concurrency.
+  auth_source_default_linuxdo_subscriptions?: DefaultSubscriptionSetting[] // Auth source default linuxdo subscriptions.
+  auth_source_default_linuxdo_grant_on_signup?: boolean // Auth source default linuxdo grant on signup.
+  auth_source_default_linuxdo_grant_on_first_bind?: boolean // Auth source default linuxdo grant on first bind.
+  auth_source_default_oidc_balance?: number // Auth source default oidc balance.
+  auth_source_default_oidc_concurrency?: number // Auth source default oidc concurrency.
+  auth_source_default_oidc_subscriptions?: DefaultSubscriptionSetting[] // Auth source default oidc subscriptions.
+  auth_source_default_oidc_grant_on_signup?: boolean // Auth source default oidc grant on signup.
+  auth_source_default_oidc_grant_on_first_bind?: boolean // Auth source default oidc grant on first bind.
+  auth_source_default_wechat_balance?: number // Auth source default wechat balance.
+  auth_source_default_wechat_concurrency?: number // Auth source default wechat concurrency.
+  auth_source_default_wechat_subscriptions?: DefaultSubscriptionSetting[] // Auth source default wechat subscriptions.
+  auth_source_default_wechat_grant_on_signup?: boolean // Auth source default wechat grant on signup.
+  auth_source_default_wechat_grant_on_first_bind?: boolean // Auth source default wechat grant on first bind.
+  auth_source_default_dingtalk_balance?: number // Auth source default dingtalk balance.
+  auth_source_default_dingtalk_concurrency?: number // Auth source default dingtalk concurrency.
+  auth_source_default_dingtalk_subscriptions?: DefaultSubscriptionSetting[] // Auth source default dingtalk subscriptions.
+  auth_source_default_dingtalk_grant_on_signup?: boolean // Auth source default dingtalk grant on signup.
+  auth_source_default_dingtalk_grant_on_first_bind?: boolean // Auth source default dingtalk grant on first bind.
+  auth_source_default_github_balance?: number // Auth source default github balance.
+  auth_source_default_github_concurrency?: number // Auth source default github concurrency.
+  auth_source_default_github_subscriptions?: DefaultSubscriptionSetting[] // Auth source default github subscriptions.
+  auth_source_default_github_grant_on_signup?: boolean // Auth source default github grant on signup.
+  auth_source_default_github_grant_on_first_bind?: boolean // Auth source default github grant on first bind.
+  auth_source_default_google_balance?: number // Auth source default google balance.
+  auth_source_default_google_concurrency?: number // Auth source default google concurrency.
+  auth_source_default_google_subscriptions?: DefaultSubscriptionSetting[] // Auth source default google subscriptions.
+  auth_source_default_google_grant_on_signup?: boolean // Auth source default google grant on signup.
+  auth_source_default_google_grant_on_first_bind?: boolean // Auth source default google grant on first bind.
+  force_email_on_third_party_signup?: boolean // Force email on third party signup.
+  localized_settings?: Record<string, LocalizedUpdate<string>> // Requested localized settings.
+  site_texts?: Record<string, LocalizedUpdate<string>> // Requested site texts.
+  default_locale?: string // Requested default locale.
+  site_name?: string // Requested site name.
+  site_logo?: string // Requested site logo.
+  site_share_image?: string // Uploaded cover; empty removes it.
+  site_subtitle?: string // Requested site subtitle.
+  api_base_url?: string // API base URL.
+  contact_info?: string // Requested contact info.
+  doc_url?: string // Requested doc url.
+  home_content?: string // Requested home content.
   show_public_home_stats?: boolean
   public_home_stats_metrics?: PublicHomeStatsMetric[]
-  hide_ccs_import_button?: boolean
-  table_default_page_size?: number
-  table_page_size_options?: number[]
-  usage_ranking_limit?: number
-  usage_ranking_enabled?: boolean
-  usage_ranking_sort_by?: UsageRankingSortBy
-  usage_ranking_show_total_tokens?: boolean
-  usage_ranking_show_requests?: boolean
-  usage_ranking_show_actual_cost?: boolean
-  backend_mode_enabled?: boolean
-  custom_menu_items?: CustomMenuItem[]
-  custom_endpoints?: CustomEndpoint[]
-  footer_links?: FooterLinkGroup[]
-  footer_text?: string
-  home_featured_models?: string[]
-  creative_model_settings?: CreativeModelSetting[]
-  smtp_host?: string
-  smtp_port?: number
-  smtp_username?: string
-  smtp_password?: string
-  smtp_from_email?: string
-  smtp_from_name?: string
-  smtp_use_tls?: boolean
-  turnstile_enabled?: boolean
-  turnstile_site_key?: string
-  turnstile_secret_key?: string
-  tencent_captcha_enabled?: boolean
-  tencent_captcha_app_id?: string
-  tencent_captcha_app_secret_key?: string
-  tencent_captcha_cloud_secret_id?: string
-  tencent_captcha_cloud_secret_key?: string
-  tencent_captcha_region?: string
-  aliyun_captcha_enabled?: boolean
-  aliyun_captcha_access_key_id?: string
-  aliyun_captcha_access_key_secret?: string
-  aliyun_captcha_scene_id?: string
-  aliyun_captcha_prefix?: string
-  aliyun_captcha_region?: string
-  api_key_acl_trust_forwarded_ip?: boolean
-  forwarded_client_ip_headers?: string[]
-  linuxdo_connect_enabled?: boolean
-  linuxdo_connect_client_id?: string
-  linuxdo_connect_client_secret?: string
-  linuxdo_connect_redirect_url?: string
-  dingtalk_connect_enabled?: boolean
-  dingtalk_connect_client_id?: string
-  dingtalk_connect_client_secret?: string
-  dingtalk_connect_redirect_url?: string
-  dingtalk_connect_corp_restriction_policy?: string
-  dingtalk_connect_internal_corp_id?: string
-  dingtalk_connect_bypass_registration?: boolean
-  dingtalk_connect_sync_corp_email?: boolean
-  dingtalk_connect_sync_display_name?: boolean
-  dingtalk_connect_sync_dept?: boolean
-  dingtalk_connect_sync_corp_email_attr_key?: string
-  dingtalk_connect_sync_display_name_attr_key?: string
-  dingtalk_connect_sync_dept_attr_key?: string
-  dingtalk_connect_sync_corp_email_attr_name?: string
-  dingtalk_connect_sync_display_name_attr_name?: string
-  dingtalk_connect_sync_dept_attr_name?: string
-  wechat_connect_enabled?: boolean
-  wechat_connect_app_id?: string
-  wechat_connect_app_secret?: string
-  wechat_connect_open_app_id?: string
-  wechat_connect_open_app_secret?: string
-  wechat_connect_mp_app_id?: string
-  wechat_connect_mp_app_secret?: string
-  wechat_connect_mobile_app_id?: string
-  wechat_connect_mobile_app_secret?: string
-  wechat_connect_open_enabled?: boolean
-  wechat_connect_mp_enabled?: boolean
-  wechat_connect_mobile_enabled?: boolean
-  wechat_connect_mode?: string
-  wechat_connect_scopes?: string
-  wechat_connect_redirect_url?: string
-  wechat_connect_frontend_redirect_url?: string
-  oidc_connect_enabled?: boolean
-  oidc_connect_provider_name?: string
-  oidc_connect_client_id?: string
-  oidc_connect_client_secret?: string
-  oidc_connect_issuer_url?: string
-  oidc_connect_discovery_url?: string
-  oidc_connect_authorize_url?: string
-  oidc_connect_token_url?: string
-  oidc_connect_userinfo_url?: string
-  oidc_connect_jwks_url?: string
-  oidc_connect_scopes?: string
-  oidc_connect_redirect_url?: string
-  oidc_connect_frontend_redirect_url?: string
-  oidc_connect_token_auth_method?: string
-  oidc_connect_use_pkce?: boolean
-  oidc_connect_validate_id_token?: boolean
-  oidc_connect_allowed_signing_algs?: string
-  oidc_connect_clock_skew_seconds?: number
-  oidc_connect_require_email_verified?: boolean
-  oidc_connect_userinfo_email_path?: string
-  oidc_connect_userinfo_id_path?: string
-  oidc_connect_userinfo_username_path?: string
-  github_oauth_enabled?: boolean
-  github_oauth_client_id?: string
-  github_oauth_client_secret?: string
-  github_oauth_redirect_url?: string
-  github_oauth_frontend_redirect_url?: string
-  google_oauth_enabled?: boolean
-  google_one_tap_enabled?: boolean
-  google_oauth_client_id?: string
-  google_oauth_client_secret?: string
-  google_oauth_redirect_url?: string
-  google_oauth_frontend_redirect_url?: string
-  enable_model_fallback?: boolean
-  fallback_model_anthropic?: string
-  fallback_model_openai?: string
-  fallback_model_gemini?: string
-  fallback_model_antigravity?: string
-  grok_default_text_model?: string
-  grok_default_base_url_mode?: string
-  provider_scheduling_thresholds?: ProviderSchedulingThresholdsMap
-  enable_identity_patch?: boolean
-  identity_patch_prompt?: string
-  ops_monitoring_enabled?: boolean
-  ops_realtime_monitoring_enabled?: boolean
-  ops_metrics_interval_seconds?: number
-  min_claude_code_version?: string
-  max_claude_code_version?: string
-  ttft_mode?: string
-  enable_fingerprint_unification?: boolean
-  enable_metadata_passthrough?: boolean
-  enable_cch_signing?: boolean
-  enable_claude_oauth_system_prompt_injection?: boolean
-  claude_oauth_system_prompt?: string
-  claude_oauth_system_prompt_blocks?: string
-  enable_anthropic_cache_ttl_1h_injection?: boolean
-  rewrite_message_cache_control?: boolean
-  enable_client_dateline_normalization?: boolean
-  antigravity_user_agent_version?: string
-  openai_codex_user_agent?: string
-  openai_allow_claude_code_codex_plugin?: boolean
-  user_prompt_replacement_config?: UserPromptReplacementConfig
+  hide_ccs_import_button?: boolean // Hide ccs import button.
+  table_default_page_size?: number // Table default page size.
+  table_page_size_options?: number[] // Table page size options.
+  usage_ranking_limit?: number // Usage ranking limit.
+  usage_ranking_enabled?: boolean // Usage ranking enabled.
+  usage_ranking_sort_by?: UsageRankingSortBy // Usage ranking sort by.
+  usage_ranking_show_total_tokens?: boolean // Usage ranking show total tokens.
+  usage_ranking_show_requests?: boolean // Usage ranking show requests.
+  usage_ranking_show_actual_cost?: boolean // Usage ranking show actual cost.
+  backend_mode_enabled?: boolean // Backend mode enabled.
+  custom_menu_items?: CustomMenuItem[] // Custom menu items.
+  custom_endpoints?: CustomEndpoint[] // Requested custom endpoints.
+  footer_links?: FooterLinkGroup[] // Requested footer links.
+  footer_text?: string // Requested footer text.
+  home_featured_models?: string[] // Home featured models.
+  creative_model_settings?: CreativeModelSetting[] // Creative model settings.
+  smtp_host?: string // Requested smtp host.
+  smtp_port?: number // Requested smtp port.
+  smtp_username?: string // Requested smtp username.
+  /**
+   * Administrator updates trim this password; empty or whitespace-only input
+   * retains the saved SMTP secret instead of clearing it.
+   */
+  smtp_password?: string // Submitted SMTP password.
+  smtp_from_email?: string // Smtp from email.
+  smtp_from_name?: string // Smtp from name.
+  smtp_use_tls?: boolean // Smtp use TLS.
+  turnstile_enabled?: boolean // Requested turnstile enabled.
+  turnstile_site_key?: string // Turnstile site key.
+  turnstile_secret_key?: string // Turnstile secret key.
+  tencent_captcha_enabled?: boolean // Tencent captcha enabled.
+  tencent_captcha_app_id?: string // Tencent captcha app ID.
+  tencent_captcha_app_secret_key?: string // Tencent captcha app secret key.
+  tencent_captcha_cloud_secret_id?: string // Tencent captcha cloud secret ID.
+  tencent_captcha_cloud_secret_key?: string // Tencent captcha cloud secret key.
+  tencent_captcha_region?: string // Tencent captcha region.
+  aliyun_captcha_enabled?: boolean // Aliyun captcha enabled.
+  aliyun_captcha_access_key_id?: string // Aliyun captcha access key ID.
+  aliyun_captcha_access_key_secret?: string // Aliyun captcha access key secret.
+  aliyun_captcha_scene_id?: string // Aliyun captcha scene ID.
+  aliyun_captcha_prefix?: string // Aliyun captcha prefix.
+  aliyun_captcha_region?: string // Aliyun captcha region.
+  api_key_acl_trust_forwarded_ip?: boolean // API key acl trust forwarded ip.
+  forwarded_client_ip_headers?: string[] // Forwarded client ip headers.
+  linuxdo_connect_enabled?: boolean // Linuxdo connect enabled.
+  linuxdo_connect_client_id?: string // Linuxdo connect client ID.
+  linuxdo_connect_client_secret?: string // Linuxdo connect client secret.
+  linuxdo_connect_redirect_url?: string // Linuxdo connect redirect URL.
+  dingtalk_connect_enabled?: boolean // Dingtalk connect enabled.
+  dingtalk_connect_client_id?: string // Dingtalk connect client ID.
+  dingtalk_connect_client_secret?: string // Dingtalk connect client secret.
+  dingtalk_connect_redirect_url?: string // Dingtalk connect redirect URL.
+  dingtalk_connect_corp_restriction_policy?: string // Dingtalk connect corp restriction policy.
+  dingtalk_connect_internal_corp_id?: string // Dingtalk connect internal corp ID.
+  dingtalk_connect_bypass_registration?: boolean // Dingtalk connect bypass registration.
+  dingtalk_connect_sync_corp_email?: boolean // Dingtalk connect sync corp email.
+  dingtalk_connect_sync_display_name?: boolean // Dingtalk connect sync display name.
+  dingtalk_connect_sync_dept?: boolean // Dingtalk connect sync dept.
+  dingtalk_connect_sync_corp_email_attr_key?: string // Dingtalk connect sync corp email attr key.
+  dingtalk_connect_sync_display_name_attr_key?: string // Dingtalk connect sync display name attr key.
+  dingtalk_connect_sync_dept_attr_key?: string // Dingtalk connect sync dept attr key.
+  dingtalk_connect_sync_corp_email_attr_name?: string // Dingtalk connect sync corp email attr name.
+  dingtalk_connect_sync_display_name_attr_name?: string // Dingtalk connect sync display name attr name.
+  dingtalk_connect_sync_dept_attr_name?: string // Dingtalk connect sync dept attr name.
+  wechat_connect_enabled?: boolean // Wechat connect enabled.
+  wechat_connect_app_id?: string // Wechat connect app ID.
+  wechat_connect_app_secret?: string // Wechat connect app secret.
+  wechat_connect_open_app_id?: string // Wechat connect open app ID.
+  wechat_connect_open_app_secret?: string // Wechat connect open app secret.
+  wechat_connect_mp_app_id?: string // Wechat connect mp app ID.
+  wechat_connect_mp_app_secret?: string // Wechat connect mp app secret.
+  wechat_connect_mobile_app_id?: string // Wechat connect mobile app ID.
+  wechat_connect_mobile_app_secret?: string // Wechat connect mobile app secret.
+  wechat_connect_open_enabled?: boolean // Wechat connect open enabled.
+  wechat_connect_mp_enabled?: boolean // Wechat connect mp enabled.
+  wechat_connect_mobile_enabled?: boolean // Wechat connect mobile enabled.
+  wechat_connect_mode?: string // Wechat connect mode.
+  wechat_connect_scopes?: string // Wechat connect scopes.
+  wechat_connect_redirect_url?: string // Wechat connect redirect URL.
+  wechat_connect_frontend_redirect_url?: string // Wechat connect frontend redirect URL.
+  oidc_connect_enabled?: boolean // Oidc connect enabled.
+  oidc_connect_provider_name?: string // Oidc connect provider name.
+  oidc_connect_client_id?: string // Oidc connect client ID.
+  oidc_connect_client_secret?: string // Oidc connect client secret.
+  oidc_connect_issuer_url?: string // Oidc connect issuer URL.
+  oidc_connect_discovery_url?: string // Oidc connect discovery URL.
+  oidc_connect_authorize_url?: string // Oidc connect authorize URL.
+  oidc_connect_token_url?: string // Oidc connect token URL.
+  oidc_connect_userinfo_url?: string // Oidc connect userinfo URL.
+  oidc_connect_jwks_url?: string // Oidc connect jwks URL.
+  oidc_connect_scopes?: string // Oidc connect scopes.
+  oidc_connect_redirect_url?: string // Oidc connect redirect URL.
+  oidc_connect_frontend_redirect_url?: string // Oidc connect frontend redirect URL.
+  oidc_connect_token_auth_method?: string // Oidc connect token auth method.
+  oidc_connect_use_pkce?: boolean // Oidc connect use pkce.
+  oidc_connect_validate_id_token?: boolean // Oidc connect validate ID token.
+  oidc_connect_allowed_signing_algs?: string // Oidc connect allowed signing algs.
+  oidc_connect_clock_skew_seconds?: number // Oidc connect clock skew seconds.
+  oidc_connect_require_email_verified?: boolean // Oidc connect require email verified.
+  oidc_connect_userinfo_email_path?: string // Oidc connect userinfo email path.
+  oidc_connect_userinfo_id_path?: string // Oidc connect userinfo ID path.
+  oidc_connect_userinfo_username_path?: string // Oidc connect userinfo username path.
+  github_oauth_enabled?: boolean // Github OAuth enabled.
+  github_oauth_client_id?: string // Github OAuth client ID.
+  github_oauth_client_secret?: string // Github OAuth client secret.
+  github_oauth_redirect_url?: string // Github OAuth redirect URL.
+  github_oauth_frontend_redirect_url?: string // Github OAuth frontend redirect URL.
+  google_oauth_enabled?: boolean // Google OAuth enabled.
+  google_one_tap_enabled?: boolean // Google one tap enabled.
+  google_oauth_client_id?: string // Google OAuth client ID.
+  google_oauth_client_secret?: string // Google OAuth client secret.
+  google_oauth_redirect_url?: string // Google OAuth redirect URL.
+  google_oauth_frontend_redirect_url?: string // Google OAuth frontend redirect URL.
+  enable_model_fallback?: boolean // Enable model fallback.
+  fallback_model_anthropic?: string // Fallback model anthropic.
+  fallback_model_openai?: string // Fallback model openai.
+  fallback_model_gemini?: string // Fallback model gemini.
+  fallback_model_antigravity?: string // Fallback model antigravity.
+  grok_default_text_model?: string // Grok default text model.
+  grok_default_base_url_mode?: string // Grok default base URL mode.
+  provider_scheduling_thresholds?: ProviderSchedulingThresholdsMap // Provider scheduling thresholds.
+  enable_identity_patch?: boolean // Enable identity patch.
+  identity_patch_prompt?: string // Identity patch prompt.
+  ops_monitoring_enabled?: boolean // Ops monitoring enabled.
+  ops_realtime_monitoring_enabled?: boolean // Ops realtime monitoring enabled.
+  ops_metrics_interval_seconds?: number // Ops metrics interval seconds.
+  min_claude_code_version?: string // Min claude code version.
+  max_claude_code_version?: string // Max claude code version.
+  ttft_mode?: string // Requested ttft mode.
+  enable_fingerprint_unification?: boolean // Enable fingerprint unification.
+  enable_metadata_passthrough?: boolean // Enable metadata passthrough.
+  enable_cch_signing?: boolean // Enable cch signing.
+  enable_claude_oauth_system_prompt_injection?: boolean // Enable claude OAuth system prompt injection.
+  claude_oauth_system_prompt?: string // Claude OAuth system prompt.
+  claude_oauth_system_prompt_blocks?: string // Claude OAuth system prompt blocks.
+  enable_anthropic_cache_ttl_1h_injection?: boolean // Enable anthropic cache ttl 1h injection.
+  rewrite_message_cache_control?: boolean // Rewrite message cache control.
+  enable_client_dateline_normalization?: boolean // Enable client dateline normalization.
+  antigravity_user_agent_version?: string // Antigravity user agent version.
+  openai_codex_user_agent?: string // Openai codex user agent.
+  openai_allow_claude_code_codex_plugin?: boolean // Openai allow claude code codex plugin.
+  user_prompt_replacement_config?: UserPromptReplacementConfig // User prompt replacement config.
   // Payment configuration
   payment_enabled?: boolean // Requested payment enabled.
   /**

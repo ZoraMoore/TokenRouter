@@ -23,7 +23,7 @@ type ModelPlatformRules struct {
 // so an alias is tested through its target rather than its request spelling.
 //
 // The effective scope distinguishes ordinary explicit whitelists from finite
-// OpenAI shadow models. Qoder site compatibility and OpenAI OAuth eligibility
+// OpenAI shadow models. Qoder account eligibility and OpenAI OAuth eligibility
 // apply to the mapped target after membership succeeds. Supplied callbacks can
 // read live record state, so callers keep configuration stable during a check.
 func (r *Record) IsModelSupported(requestedModel string, defaults ModelMappingDefaults, rules ModelPlatformRules) bool {
@@ -94,7 +94,7 @@ func (r *Record) modelPlatformAllows(model string, rules ModelPlatformRules, glo
 	return true
 }
 
-// FinalModelWhitelisted checks effective whitelist membership and Qoder site
+// FinalModelWhitelisted checks effective whitelist membership and Qoder account
 // eligibility for an already selected final model. Nil records are rejected and
 // model is used directly, so callers perform their intended mapping beforehand.
 //

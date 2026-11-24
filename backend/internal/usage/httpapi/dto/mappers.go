@@ -6,19 +6,20 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/usage"
 )
 
-// mappers.go maps usage records and cleanup tasks into user and administrator
-// HTTP responses.
+// mappers.go maps usage records, cleanup tasks, and export tasks into user and
+// administrator HTTP responses.
 // Usage detail responses display the client model while administrator
 // responses add outbound observations and provider costs. Request categories
 // also supply older transport flags, so converting a record resolves those
 // representations before filling the response.
 //
 // The mappers keep absent observations absent and restrict administrator
-// additions to AdminUsageLog. Billing allocations receive their own entries
-// and copied subscription and plan identifiers. TTFT, TPS and detailed timing
-// use copied scalar values derived from the usage snapshot. Other optional log
-// values and image-size maps retain their source references, which callers
-// treat as immutable while a response is being encoded.
+// additions to AdminUsageLog and administrator-scoped export filters. Billing
+// allocations receive their own entries and copied subscription and plan
+// identifiers. TTFT, TPS and detailed timing use copied scalar values derived
+// from the usage snapshot. Other optional log values and image-size maps
+// retain their source references, which callers treat as immutable while a
+// response is being encoded.
 
 // usageLogFromServiceUser builds the common usage response from a nonnil
 // record and optional display language. It selects RequestedModel when
@@ -60,6 +61,8 @@ func usageLogFromServiceUser(l *usage.UsageLog, language ...string) UsageLog {
 		CacheReadTokens:           l.CacheReadTokens,
 		CacheCreation5mTokens:     l.CacheCreation5mTokens,
 		CacheCreation1hTokens:     l.CacheCreation1hTokens,
+		CacheCreation30mTokens:    l.CacheCreation30mTokens,
+		CacheCreation12hTokens:    l.CacheCreation12hTokens,
 		InputCost:                 l.InputCost,
 		OutputCost:                l.OutputCost,
 		CacheCreationCost:         l.CacheCreationCost,
@@ -81,10 +84,12 @@ func usageLogFromServiceUser(l *usage.UsageLog, language ...string) UsageLog {
 		TPS:                       l.Timings.TPS(l.OutputTokens),
 		TTFTMode:                  recordedTimingMode(l),
 		ImageCount:                l.ImageCount,
+		ImageFrameCount:           l.ImageFrameCount,
 		ImageSize:                 l.ImageSize,
 		ImageInputSize:            l.ImageInputSize,
 		ImageOutputSize:           l.ImageOutputSize,
 		ImageInputTokens:          l.ImageInputTokens,
+		ImageCacheReadTokens:      l.ImageCacheReadTokens,
 		ImageInputCost:            l.ImageInputCost,
 		ImageOutputTokens:         l.ImageOutputTokens,
 		ImageOutputCost:           l.ImageOutputCost,
@@ -185,6 +190,7 @@ func CleanupFromUsage(task *usage.UsageCleanupTask) *UsageCleanupTask {
 			APIKeyID:      task.Filters.APIKeyID,
 			ProviderID:    task.Filters.ProviderID,
 			GroupID:       task.Filters.GroupID,
+			TeamID:        task.Filters.TeamID,
 			Model:         task.Filters.Model,
 			RequestType:   RequestTypeStringPtr(task.Filters.RequestType),
 			Stream:        task.Filters.Stream,
@@ -199,6 +205,113 @@ func CleanupFromUsage(task *usage.UsageCleanupTask) *UsageCleanupTask {
 		FinishedAt:   task.FinishedAt,
 		CreatedAt:    task.CreatedAt,
 		UpdatedAt:    task.UpdatedAt,
+	}
+}
+
+// ExportFromUsage builds an export-task response, returning nil for a nil task.
+// User-scope responses omit internal actor pinning and administrator-only
+// selectors from Filters, and internal FilePath keys are never copied.
+func ExportFromUsage(task *usage.UsageExportTask) *UsageExportTask {
+	if task == nil {
+		return nil
+	}
+	filters := UsageExportFilters{
+		StartTime:          task.Filters.StartTime,
+		EndTime:            task.Filters.EndTime,
+		Timezone:           task.Filters.Timezone,
+		Locale:             task.Filters.Locale,
+		BalanceUnitName:    task.Filters.BalanceUnitName,
+		APIKeyID:           task.Filters.APIKeyID,
+		GroupID:            task.Filters.GroupID,
+		TeamID:             task.Filters.TeamID,
+		PersonalOnly:       task.Filters.PersonalOnly,
+		RequestID:          task.Filters.RequestID,
+		Model:              task.Filters.Model,
+		ModelFilterSource:  task.Filters.ModelFilterSource,
+		RequestType:        RequestTypeStringPtr(task.Filters.RequestType),
+		Stream:             task.Filters.Stream,
+		NativeCompactionV2: task.Filters.NativeCompactionV2,
+		BillingType:        task.Filters.BillingType,
+		BillingMode:        task.Filters.BillingMode,
+	}
+	if task.Scope == usage.UsageExportScopeAdmin {
+		// Expose user, provider, and request-source selectors only on admin tasks;
+		// user tasks pin UserID internally for ownership rather than explicit filtering.
+		filters.RequestSource = task.Filters.RequestSource
+		filters.UserID = task.Filters.UserID
+		filters.ProviderID = task.Filters.ProviderID
+	}
+	return &UsageExportTask{
+		ID:            task.ID,
+		Scope:         task.Scope,
+		Status:        task.Status,
+		Filters:       filters,
+		CreatedBy:     task.CreatedBy,
+		TotalRows:     task.TotalRows,
+		ExportedRows:  task.ExportedRows,
+		FileName:      task.FileName,
+		FileSizeBytes: task.FileSizeBytes,
+		ErrorMessage:  task.ErrorMsg,
+		CanceledBy:    task.CanceledBy,
+		CanceledAt:    task.CanceledAt,
+		StartedAt:     task.StartedAt,
+		FinishedAt:    task.FinishedAt,
+		ExpiresAt:     task.ExpiresAt,
+		CreatedAt:     task.CreatedAt,
+		UpdatedAt:     task.UpdatedAt,
+	}
+}
+
+// ExportPageFromUsage converts a UsageExportTaskListResult into a paginated DTO
+// carrying scope-wide active task IDs and any off-page watched task snapshots.
+func ExportPageFromUsage(res *usage.UsageExportTaskListResult, page, pageSize int) UsageExportTaskPage {
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if res == nil {
+		return UsageExportTaskPage{
+			Items:     []UsageExportTask{},
+			Page:      page,
+			PageSize:  pageSize,
+			Pages:     1,
+			ActiveIDs: []int64{},
+		}
+	}
+	items := make([]UsageExportTask, 0, len(res.Items))
+	for i := range res.Items {
+		items = append(items, *ExportFromUsage(&res.Items[i]))
+	}
+	var watched []UsageExportTask
+	if len(res.WatchedItems) > 0 {
+		watched = make([]UsageExportTask, 0, len(res.WatchedItems))
+		for i := range res.WatchedItems {
+			watched = append(watched, *ExportFromUsage(&res.WatchedItems[i]))
+		}
+	}
+	var total int64
+	if res.Pagination != nil {
+		total = res.Pagination.Total
+	}
+	pages := 1
+	if total > 0 {
+		pages = int((total + int64(pageSize) - 1) / int64(pageSize))
+	}
+	activeIDs := res.ActiveIDs
+	if activeIDs == nil {
+		activeIDs = []int64{}
+	}
+	return UsageExportTaskPage{
+		Items:        items,
+		Total:        total,
+		Page:         page,
+		PageSize:     pageSize,
+		Pages:        pages,
+		ActiveCount:  res.ActiveCount,
+		ActiveIDs:    activeIDs,
+		WatchedItems: watched,
 	}
 }
 
@@ -247,10 +360,22 @@ func TimingFromUsage(log *usage.UsageLog) *UsageLogTiming {
 		UpstreamCompletedMs:            value("upstream_completed_ms"),
 		AttemptNumber:                  value("attempt_number"),
 		RequestContentLength:           value("request_content_length"),
+		RequestRawBytes:                value("request_raw_bytes"),
+		RequestDecodedBytes:            value("request_decoded_bytes"),
+		RequestCompressed:              value("request_compressed"),
+		UpstreamRequestBytes:           value("upstream_request_bytes"),
 		TimingStream:                   value("timing_stream"),
 		TimingAdmitted:                 value("timing_admitted"),
 		RequestBodyReadMs:              value("request_body_read_ms"),
+		RequestBodyDecodeMs:            value("request_body_decode_ms"),
 		PreprocessMs:                   value("preprocess_ms"),
+		IngressValidateMs:              value("ingress_validate_ms"),
+		BootstrapMs:                    value("bootstrap_ms"),
+		ModerationExtractMs:            value("moderation_extract_ms"),
+		ModerationExternalMs:           value("moderation_external_ms"),
+		SessionMs:                      value("session_ms"),
+		SchedulerSelectMs:              value("scheduler_select_ms"),
+		ProviderPrepareMs:              value("provider_prepare_ms"),
 		UserSlotWaitMs:                 value("user_slot_wait_ms"),
 		ProviderSlotWaitMs:             value("provider_slot_wait_ms"),
 		RetryProviderSlotWaitMs:        value("retry_provider_slot_wait_ms"),

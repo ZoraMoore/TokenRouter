@@ -46,6 +46,8 @@ API Key 提供商可以在管理员列表里配置并手动查询上游用量。
 
 协议能力、地址选择和 Responses 状态策略分别判断。支持原生 Responses 的平台可以保留或去掉续接状态；协议地址槽和 DeepSeek 的 `/responses` 路径由端点规则选择。DeepSeek 的客户端工具转换由自己的操作策略启用。模型别名是否要求显式 Claude 价格、成功后是否清除 403 计数，作为两个独立字段进入完成快照。
 
+DeepSeek 的平台规则为原生 Chat Completions 登记了请求体转换。发送时，网关按本次选中的提供商执行规则，将 `developer` 指令转成 `system`，并保留消息的位置。文本分片按原顺序用空行连接成字符串，符合该端点的系统消息格式。故障转移时，下一次尝试从原请求准备报文。
+
 模式读取保留历史配置的解释方式，保存时再执行平台的校验规则。例如 DeepSeek 的历史 `coding` 值仍能读取原有端点，但没有用量适配器，重新保存时返回既有错误码。配置键、监控快照键和错误码保留原有格式。
 
 Kimi、Zhipu 和 DeepSeek 只接受 `type=apikey`。提供商模式和原生协议集合互相独立：DeepSeek 只有 `payg`，Kimi 和 Zhipu 支持 `payg` 和 `coding`。DeepSeek 和 Kimi 的原生集合包括 Messages、Responses、Chat；Zhipu 只有 Messages 和 Chat。原生集合统一保存在 `credentials.upstream_protocols`，可以全部关闭；非法组合被拒绝。
@@ -76,7 +78,7 @@ Jev 的公开入口为 `POST /v1/systemone`，原生协议、模型同步和用�
 | --- | --- | --- |
 | Anthropic Messages：`/v1/messages` | 分组允许 Messages 后，从组内选出能处理这个模型的提供商，再按实际的提供商转换或原生转发 | 各平台文档；共同链路见[网关请求生命周期](../architecture/gateway_request_lifecycle.md) |
 | Anthropic token count：`/v1/messages/count_tokens`、`/messages/count_tokens` | Anthropic、OpenAI、Gemini 走各自的统计路径，Grok、OpenCode、Kimi、Zhipu、DeepSeek 在本地估算；Antigravity 和 Qoder 返回 `404`，Anthropic 的 Bedrock 提供商也不支持 | 各平台文档；客户端应保留本地估算作为回退 |
-| OpenAI Responses：`/v1/responses`、`/responses` 和允许的子路径 | 最终分组允许 Responses 时，按选中的提供商进入十一个平台各自的适配；Kimi 和 Zhipu 不要求提供商有上游原生的 Responses，DeepSeek 可以手动使用它的 `/responses`；Qoder 不支持 Responses 子路径和 WebSocket | 各平台文档；WebSocket 和 Realtime 见 [OpenAI 上游](openai_upstream.md) |
+| OpenAI Responses：`/v1/responses`、`/responses` 和允许的子路径 | 最终分组允许 Responses 时，按选中的提供商进入除 Jev 外的十个平台各自的适配；Kimi 和 Zhipu 不要求提供商有上游原生的 Responses，DeepSeek 可以手动使用它的 `/responses`；Qoder 不支持 Responses 子路径和 WebSocket | 各平台文档；WebSocket 和 Realtime 见 [OpenAI 上游](openai_upstream.md) |
 | OpenAI Chat Completions：`/v1/chat/completions`、`/chat/completions` | 最终分组允许 Chat 后，按组内候选的原生能力和允许的转换路线选择提供商 | 各平台文档 |
 | 模型和用量：`/v1/models`、`/models`、`/v1/usage` | 按 Key、分组和提供商解析可以请求的模型和本地额度；返回的是 TokenRouter 的结果，不是上游模型列表或账单的原样转发 | [模型目录与市场](model_catalog_and_marketplace.md) 和各平台文档 |
 | Embeddings：`/v1/embeddings`、`/embeddings` | 分组允许 Embeddings，并且候选提供商具备 OpenAI Embeddings 能力 | [OpenAI 上游](openai_upstream.md) |

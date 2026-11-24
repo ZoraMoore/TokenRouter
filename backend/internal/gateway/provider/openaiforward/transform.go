@@ -9,8 +9,12 @@ import (
 
 	"github.com/tidwall/gjson"
 
+	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
+	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	protocolopenai "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
+	"github.com/TokenFlux/TokenRouter/internal/protocol/wirejson"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
 )
 
@@ -23,8 +27,9 @@ import (
 // when serialization finishes. The installed decoder and marshaler retain JSON
 // number values through object rewriting.
 //
-// Model resolution keeps requested, billing, and vendor identities separate,
-// while canonical image intent is checked before later tool policy changes.
+// Model resolution keeps requested, billing, and vendor identities separate.
+// Canonical image intent is checked before later tool policy changes, and
+// synthesized Codex instructions follow the resolved vendor identity.
 // OAuth preparation saves the client cache seed before provider namespace
 // changes and derives fingerprint values for the later header stage. Final
 // serialization rebuilds the view and then moves the compaction trigger after
@@ -53,6 +58,9 @@ type TransformResult struct {
 	// Fingerprint carries this attempt's derived IDs for header construction; the
 	// caller stages them with the same selected provider.
 	Fingerprint *openai.FingerprintIDs
+	// DefaultInstructions retains the exact synthesized prompt for Compact
+	// recovery. An empty value prevents replacement of client-supplied content.
+	DefaultInstructions string
 }
 
 // FastDecision describes fast-tier edits or a policy rejection before request serialization.
@@ -73,11 +81,12 @@ type FastDecision struct {
 // Object mutation disables patch queuing, while successful byte patching
 // rebuilds the view and clears the decoded cache. Image admission separates
 // explicit declarations from broad billing intent, and selected-model
-// attributes precede OAuth compatibility transformation. Client cache identity
-// is retained before provider-scoped metadata changes so header isolation can
-// use the caller seed. Final serialization and trigger ordering rebuild the
-// returned view; patch or encoding errors stop preparation before an exchange
-// can use inconsistent bytes.
+// attributes precede OAuth compatibility transformation. Default Codex
+// instructions use the resolved vendor model before image guidance is added.
+// Client cache identity is retained before provider-scoped metadata changes so
+// header isolation can use the caller seed. Final serialization and trigger
+// ordering rebuild the returned view; patch or encoding errors stop preparation
+// before an exchange can use inconsistent bytes.
 func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p TransformPorts) (*TransformResult, error) {
 	body := prepared.Body
 	requestView := prepared.View
@@ -89,6 +98,7 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 	bodyModified := false
 	imageMainModelAdapted := false
 	clientPromptCacheKey := promptCacheKey
+	defaultInstructions := ""
 	var reqBody map[string]any
 	// Apply and adopt queued byte edits before exposing a decoded map; otherwise
 	// later object transformations would read fields from the earlier body and
@@ -107,7 +117,7 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 		if reqBody != nil {
 			return reqBody, nil
 		}
-		decoded, decodeErr := p.Decode(requestView.Bytes())
+		decoded, decodeErr := requeststate.DecodeOpenAIRequestBody(requestView.Bytes())
 		if decodeErr != nil {
 			return nil, decodeErr
 		}
@@ -150,8 +160,9 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 
 	codexImageGenerationExplicitToolPolicy = p.GroupImagePolicy(codexImageGenerationExplicitToolPolicy)
 	imageGenerationAllowed := p.ImageAllowed()
+	liteHeader := p.LiteHeader()
 	codexImageGenerationBridgeEnabled := isCodexCLI &&
-		!p.LiteHeader() &&
+		!liteHeader &&
 		imageGenerationAllowed &&
 		codexImageGenerationExplicitToolPolicy != "strip" &&
 		p.BridgeEnabled(ctx)
@@ -160,7 +171,7 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 	// Explicit declarations decide image admission, while broad intent also
 	// controls bridge handling and billing; retain both observations when provider
 	// policy strips image tools.
-	explicitImageIntent := p.IsExplicitImageGenerationIntent("/v1/responses", reqModel, canonicalImageIntentBody)
+	explicitImageIntent := gatewayprovider.ImageIntent().IsExplicitImageGenerationIntent("/v1/responses", reqModel, canonicalImageIntentBody)
 	// Strip provider-blocked image declarations on the decoded representation,
 	// then reevaluate both intent kinds against that adopted body before checking
 	// group admission.
@@ -171,15 +182,15 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 		}
 		if openai.StripOpenAIImageGenerationTools(decoded) {
 			markDecodedModified()
-			p.Log("[OpenAI] Stripped /responses image_generation tool for Codex client by provider policy")
+			logging.LegacyPrintf("service.openai_gateway", "[OpenAI] Stripped /responses image_generation tool for Codex client by provider policy")
 		}
-		imageIntent = p.IsImageGenerationIntentMap("/v1/responses", reqModel, decoded)
-		explicitImageIntent = p.IsExplicitImageGenerationIntentMap("/v1/responses", reqModel, decoded)
+		imageIntent = gatewayprovider.ImageIntent().IsImageGenerationIntentMap("/v1/responses", reqModel, decoded)
+		explicitImageIntent = gatewayprovider.ImageIntent().IsExplicitImageGenerationIntentMap("/v1/responses", reqModel, decoded)
 	} else {
 		imageIntent = canonicalImageIntent
 	}
 	if explicitImageIntent && !imageGenerationAllowed {
-		p.Reject(Rejection{Status: 403, Type: "permission_error", Message: p.ImagePermissionMessage(), FeatureDenied: true})
+		p.Reject(Rejection{Status: 403, Type: "permission_error", Message: media.ImageGenerationPermissionMessage, FeatureDenied: true})
 		return nil, errors.New("image generation disabled for group")
 	}
 
@@ -196,11 +207,6 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 	gpt62Codex := profile.OAuth && profile.UsesCodex && openai.UsesGPT62CodexCachePrefix(upstreamModel)
 	isNativeCompaction := gpt62Codex && !isCompactRequest && protocolopenai.HasCompactionTriggerInInput(body)
 	cacheableInstructions := gpt62Codex && !isCompactRequest && !isNativeCompaction
-	instructions := gjson.GetBytes(body, "instructions")
-	instructionsEmpty := instructions.Type != gjson.String || strings.TrimSpace(instructions.String()) == ""
-	if instructionsEmpty && profile.UsesCodex && !compatMessagesBridge && !statelessResponses && !cacheableInstructions {
-		markPatchSet("instructions", openai.DefaultCodexSynthInstructions(requestedModel))
-	}
 	attributes, attributesErr := p.ModelAttributes(ctx, upstreamModel, body, isCompactRequest)
 	if attributesErr != nil {
 		return nil, attributesErr
@@ -225,7 +231,7 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 		markPatchDelete("top_p")
 	}
 	if billingModel != requestedModel {
-		p.Log("[OpenAI] Model mapping applied: %s -> %s (provider: %s, isCodexCLI: %v)", requestedModel, billingModel, profile.Name, isCodexCLI)
+		logging.LegacyPrintf("service.openai_gateway", "[OpenAI] Model mapping applied: %s -> %s (provider: %s, isCodexCLI: %v)", requestedModel, billingModel, profile.Name, isCodexCLI)
 	}
 	reqModel = billingModel
 	if upstreamModel != requestedModel {
@@ -233,9 +239,9 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 	}
 	if upstreamModel != billingModel {
 		if isCompactRequest {
-			p.Log("[OpenAI] Compact model mapping applied: %s -> %s (provider: %s, isCodexCLI: %v)", requestedModel, upstreamModel, profile.Name, isCodexCLI)
+			logging.LegacyPrintf("service.openai_gateway", "[OpenAI] Compact model mapping applied: %s -> %s (provider: %s, isCodexCLI: %v)", requestedModel, upstreamModel, profile.Name, isCodexCLI)
 		} else {
-			p.Log("[OpenAI] Upstream model resolved: %s -> %s (provider: %s, type: %s, isCodexCLI: %v)", billingModel, upstreamModel, profile.Name, profile.Type, isCodexCLI)
+			logging.LegacyPrintf("service.openai_gateway", "[OpenAI] Upstream model resolved: %s -> %s (provider: %s, type: %s, isCodexCLI: %v)", billingModel, upstreamModel, profile.Name, profile.Type, isCodexCLI)
 		}
 	}
 	// Structured output schemas need object-level normalization, so adopt pending
@@ -249,36 +255,36 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 		}
 		if openai.NormalizeOpenAIResponseFormatSchemas(decoded) {
 			markDecodedModified()
-			p.Log("[OpenAI] Normalized Responses JSON schema compatibility")
+			logging.LegacyPrintf("service.openai_gateway", "[OpenAI] Normalized Responses JSON schema compatibility")
 		}
 	}
 
-	imageIntent = imageIntent || p.IsImageGenerationIntent("/v1/responses", reqModel, nil) || attributes.Attributes.OutputOnly("image")
-	explicitImageIntent = explicitImageIntent || p.IsExplicitImageGenerationIntent("/v1/responses", reqModel, nil) || attributes.Attributes.OutputOnly("image")
+	imageIntent = imageIntent || gatewayprovider.ImageIntent().IsImageGenerationIntent("/v1/responses", reqModel, nil) || attributes.Attributes.OutputOnly("image")
+	explicitImageIntent = explicitImageIntent || gatewayprovider.ImageIntent().IsExplicitImageGenerationIntent("/v1/responses", reqModel, nil) || attributes.Attributes.OutputOnly("image")
 	if explicitImageIntent && !imageGenerationAllowed {
-		p.Reject(Rejection{Status: 403, Type: "permission_error", Message: p.ImagePermissionMessage(), FeatureDenied: true})
+		p.Reject(Rejection{Status: 403, Type: "permission_error", Message: media.ImageGenerationPermissionMessage, FeatureDenied: true})
 		return nil, errors.New("image generation disabled for group")
 	}
 
 	// Bridge insertion and image-only model migration share the decoded path,
 	// allowing model validation and instruction preparation to inspect the same
 	// normalized image tool declaration.
-	if imageGenerationAllowed && !isCompactRequest && (codexImageGenerationBridgeEnabled || attributes.Attributes.OutputOnly("image") || p.OpenAIRequestBodyImageGenerationToolNeedsNormalization(body)) {
+	if imageGenerationAllowed && !isCompactRequest && (codexImageGenerationBridgeEnabled || attributes.Attributes.OutputOnly("image") || gatewayprovider.ImageIntent().OpenAIRequestBodyImageGenerationToolNeedsNormalization(body)) {
 		decoded, decodeErr := ensureReqBody()
 		if decodeErr != nil {
 			return nil, decodeErr
 		}
-		if codexImageGenerationBridgeEnabled && p.EnsureOpenAIResponsesImageGenerationTool(decoded) {
+		if codexImageGenerationBridgeEnabled && gatewayprovider.EnsureOpenAIResponsesImageGenerationTool(decoded) {
 			markDecodedModified()
-			p.Log("[OpenAI] Injected /responses image_generation tool for Codex client")
+			logging.LegacyPrintf("service.openai_gateway", "[OpenAI] Injected /responses image_generation tool for Codex client")
 		}
-		if codexImageGenerationBridgeEnabled && p.EnsureOpenAIResponsesImageGenerationToolChoiceAuto(decoded) {
+		if codexImageGenerationBridgeEnabled && gatewayprovider.EnsureOpenAIResponsesImageGenerationToolChoiceAuto(decoded) {
 			markDecodedModified()
-			p.Log("[OpenAI] Set /responses image_generation tool_choice=auto for Codex client")
+			logging.LegacyPrintf("service.openai_gateway", "[OpenAI] Set /responses image_generation tool_choice=auto for Codex client")
 		}
 		if openai.NormalizeOpenAIResponsesImageGenerationTools(decoded) {
 			markDecodedModified()
-			p.Log("[OpenAI] Normalized /responses image_generation tool payload")
+			logging.LegacyPrintf("service.openai_gateway", "[OpenAI] Normalized /responses image_generation tool payload")
 		}
 		if openai.NormalizeOpenAIResponsesImageOnlyModel(decoded, attributes.Attributes.OutputOnly("image"), profile.ImageResponsesModel) {
 			imageMainModelAdapted = true
@@ -286,7 +292,7 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 			if model, ok := decoded["model"].(string); ok {
 				upstreamModel = strings.TrimSpace(model)
 			}
-			p.Log("[OpenAI] Normalized /responses image-only model request inbound_model=%s image_model=%s upstream_model=%s", requestView.Model, billingModel, upstreamModel)
+			logging.LegacyPrintf("service.openai_gateway", "[OpenAI] Normalized /responses image-only model request inbound_model=%s image_model=%s upstream_model=%s", requestView.Model, billingModel, upstreamModel)
 		}
 		if err := openai.ValidateOpenAIResponsesImageModel(decoded, upstreamModel, upstreamModel == attributes.Target.Model && attributes.Attributes.OutputOnly("image")); err != nil {
 			p.Reject(Rejection{Status: 400, Type: "invalid_request_error", Message: err.Error(), Param: "model", PolicyDenied: true})
@@ -294,15 +300,37 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 		}
 		if openai.HasOpenAIImageGenerationTool(decoded) {
 			imageIntent = true
-			p.Log("[OpenAI] /responses image_generation request inbound_model=%s mapped_model=%s provider_type=%s", requestView.Model, upstreamModel, profile.Type)
+			logging.LegacyPrintf("service.openai_gateway", "[OpenAI] /responses image_generation request inbound_model=%s mapped_model=%s provider_type=%s", requestView.Model, upstreamModel, profile.Type)
 		}
-		if codexImageGenerationBridgeEnabled && !cacheableInstructions && p.ApplyCodexImageGenerationBridgeInstructions(decoded) {
-			markDecodedModified()
-			p.Log("[OpenAI] Added Codex image_generation bridge instructions")
-		}
-	} else if imageGenerationAllowed && imageIntent && p.OpenAIRequestBodyHasImageGenerationDeclaration(body) {
+	} else if imageGenerationAllowed && imageIntent && gatewayprovider.ImageIntent().OpenAIRequestBodyHasImageGenerationDeclaration(body) {
 		// A complete image tool declaration can be read from raw JSON; validation, bridging, or legacy migration requires decoding input.
-		p.Log("[OpenAI] /responses image_generation request inbound_model=%s mapped_model=%s provider_type=%s", requestView.Model, upstreamModel, profile.Type)
+		logging.LegacyPrintf("service.openai_gateway", "[OpenAI] /responses image_generation request inbound_model=%s mapped_model=%s provider_type=%s", requestView.Model, upstreamModel, profile.Type)
+	}
+
+	// Wait until provider, Compact, and image driver mapping have resolved the
+	// outgoing model. The image bridge appends its guidance after the default
+	// prompt so it cannot suppress synthesis by filling an empty field first.
+	instructions := gjson.GetBytes(body, "instructions")
+	instructionsEmpty := !instructions.Exists() || instructions.Type != gjson.String || strings.TrimSpace(instructions.String()) == ""
+	// Lite clients may omit the top-level field because developer input already
+	// carries their base instructions. Both synthesis steps honor that choice.
+	liteDeveloperInstructions := profile.OpenAI && liteHeader && !instructions.Exists() &&
+		openai.HasResponsesLiteDeveloperInstructions(body)
+	// GPT-6.2 Codex keeps a cacheable instruction prefix; the Codex transform
+	// decides its base prompt and image bridge guidance later.
+	if instructionsEmpty && profile.UsesCodex && !compatMessagesBridge && !statelessResponses && !liteDeveloperInstructions && !cacheableInstructions {
+		defaultInstructions = openai.DefaultCodexSynthInstructions(upstreamModel)
+		markPatchSet("instructions", defaultInstructions)
+	}
+	if codexImageGenerationBridgeEnabled && !isCompactRequest && !cacheableInstructions {
+		decoded, decodeErr := ensureReqBody()
+		if decodeErr != nil {
+			return nil, decodeErr
+		}
+		if gatewayprovider.ApplyCodexImageGenerationBridgeInstructions(decoded) {
+			markDecodedModified()
+			logging.LegacyPrintf("service.openai_gateway", "[OpenAI] Added Codex image_generation bridge instructions")
+		}
 	}
 
 	imageToolsDisabled := attributes.Rules.ImageGenerationTool != nil && !*attributes.Rules.ImageGenerationTool
@@ -314,7 +342,7 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 		if decodeErr != nil {
 			return nil, decodeErr
 		}
-		if err := p.ValidateCodexSparkInput(decoded, upstreamModel); err != nil {
+		if err := gatewayprovider.ValidateCodexSparkInput(decoded, upstreamModel); err != nil {
 			p.Reject(Rejection{Status: 400, Type: "invalid_request_error", Message: err.Error(), Param: "input", ObserveUpstream: true})
 			return nil, err
 		}
@@ -323,7 +351,7 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 	// Resolved platform rules can disallow image tools after group admission and
 	// bridge preparation; remove declarations from the current map before OAuth
 	// serialization.
-	if imageToolsDisabled && p.OpenAIRequestBodyHasImageGenerationDeclaration(body) {
+	if imageToolsDisabled && gatewayprovider.ImageIntent().OpenAIRequestBodyHasImageGenerationDeclaration(body) {
 		decoded, decodeErr := ensureReqBody()
 		if decodeErr != nil {
 			return nil, decodeErr
@@ -355,13 +383,14 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 				PreserveToolCallIDs:                 true,
 				OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
 			})
-			p.EnsureCodexOAuthInstructionsField(decoded)
+			protocolopenai.EnsureCodexInstructionsField(decoded)
 			markDecodedModified()
 		} else {
 			codexResult = p.CodexTransform(decoded, openai.CodexOAuthTransformOptions{
 				IsCodexCLI:                          isCodexCLI,
 				IsCompact:                           isCompactRequest,
 				IsNativeCompaction:                  isNativeCompaction,
+				SkipDefaultInstructions:             liteDeveloperInstructions,
 				OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
 			})
 		}
@@ -374,9 +403,9 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 			markDecodedModified()
 		}
 		// 先根据客户端的 instructions 决定是否补基础提示，再追加生图工具说明。
-		if cacheableInstructions && codexImageGenerationBridgeEnabled && p.ApplyCodexImageGenerationBridgeInstructions(decoded) {
+		if cacheableInstructions && codexImageGenerationBridgeEnabled && gatewayprovider.ApplyCodexImageGenerationBridgeInstructions(decoded) {
 			markDecodedModified()
-			p.Log("[OpenAI] Added Codex image_generation bridge instructions")
+			logging.LegacyPrintf("service.openai_gateway", "[OpenAI] Added Codex image_generation bridge instructions")
 		}
 		// 本次 Forward 使用独立的指纹 ID，failover 后按新提供商重新取得。
 		// 提供商带有 device_id 时补齐 client_metadata 的安装标识，compact 请求跳过此步骤。
@@ -475,10 +504,16 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 		// Remove the compatibility fields handled by this non-Codex route after
 		// output-limit translation, keeping later request construction from
 		// forwarding unsupported retention and identity controls.
-		for _, unsupportedField := range []string{"prompt_cache_retention", "safety_identifier", "prompt_cache_options"} {
+		for _, unsupportedField := range []string{"prompt_cache_retention", "safety_identifier"} {
 			if gjson.GetBytes(body, unsupportedField).Exists() {
 				markPatchDelete(unsupportedField)
 			}
+		}
+		// Native Responses accepts the cache options without translation.
+		// Keep converted requests and Compact on their existing field allowlists.
+		if (!profile.OpenAI || profile.ResolvedChat || compatMessagesBridge || isCompactRequest) &&
+			gjson.GetBytes(body, "prompt_cache_options").Exists() {
+			markPatchDelete("prompt_cache_options")
 		}
 	}
 	// Native HTTP continuation and WSv2 retain their upstream response reference.
@@ -521,10 +556,10 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 		if decodeErr != nil {
 			return nil, decodeErr
 		}
-		if input, ok := decoded["input"].([]any); ok && p.SanitizeOpenAIResponsesOrphanToolOutputs(
+		if input, ok := decoded["input"].([]any); ok && gatewayprovider.SanitizeOpenAIResponsesOrphanToolOutputs(
 			decoded,
 			input,
-			strings.TrimSpace(p.FirstNonEmptyString(decoded["previous_response_id"])) != "",
+			strings.TrimSpace(openai.FirstNonEmptyString(decoded["previous_response_id"])) != "",
 		) {
 			markDecodedModified()
 		}
@@ -556,7 +591,7 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 				return nil, decodeErr
 			}
 			var marshalErr error
-			body, marshalErr = p.Marshal(decoded)
+			body, marshalErr = wirejson.Marshal(decoded)
 			if marshalErr != nil {
 				return nil, fmt.Errorf("serialize request body: %w", marshalErr)
 			}
@@ -575,7 +610,7 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 		}
 	}
 	// 所有请求体重建完成后，把压缩触发器放到历史输入末尾。
-	if normalizedBody, changed, normalizeErr := p.NormalizeTrigger(body); normalizeErr != nil {
+	if normalizedBody, changed, normalizeErr := protocolopenai.NormalizeCompactionTriggerInputOrder(body); normalizeErr != nil {
 		return nil, fmt.Errorf("normalize compaction trigger order: %w", normalizeErr)
 	} else if changed {
 		body = normalizedBody
@@ -589,6 +624,6 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 		BillingModel: billingModel, UpstreamModel: upstreamModel,
 		PromptCacheKey: promptCacheKey, ClientPromptCacheKey: clientPromptCacheKey,
 		ImageIntent: imageIntent, ImageMainModelAdapted: imageMainModelAdapted,
-		Fingerprint: fingerprintIDs,
+		Fingerprint: fingerprintIDs, DefaultInstructions: defaultInstructions,
 	}, nil
 }

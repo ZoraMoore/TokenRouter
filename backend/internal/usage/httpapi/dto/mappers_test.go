@@ -3,6 +3,7 @@ package dto
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -14,6 +15,40 @@ import (
 // user and administrator field visibility, inspect timing values and retain
 // absent historical image metadata, so mapping expectations stay tied to
 // encoded responses.
+
+// TestUsageLogFromService_AverageSpeedUsesStoredAttempt restores a buffered stream's
+// persisted observations. User and administrator responses expose the same rounded
+// TPS, while historical rows without timing retain an explicit JSON null.
+func TestUsageLogFromService_AverageSpeedUsesStoredAttempt(t *testing.T) {
+	var row usage.UsageLog
+	require.NoError(t, json.Unmarshal([]byte(`{"Timings":{
+		"ttft_mode":"first_event",
+		"upstream_stream":true,
+		"upstream_complete":true,
+		"usage_complete":true,
+		"values":{
+			"upstream_started_ms":11103,
+			"upstream_first_output_ms":26297,
+			"upstream_last_output_ms":26297,
+			"upstream_output_event_count":1
+		}
+	}}`), &row))
+	row.OutputTokens = 119
+	for _, got := range []*UsageLog{FromUsage(&row), &FromUsageAdmin(&row).UsageLog} {
+		require.NotNil(t, got.TPS)
+		require.Equal(t, 7.8, *got.TPS)
+		body, marshalErr := json.Marshal(got)
+		require.NoError(t, marshalErr)
+		require.Contains(t, string(body), `"tps":7.8`)
+	}
+	row.Timings = nil
+	for _, got := range []*UsageLog{FromUsage(&row), &FromUsageAdmin(&row).UsageLog} {
+		require.Nil(t, got.TPS)
+		body, marshalErr := json.Marshal(got)
+		require.NoError(t, marshalErr)
+		require.Contains(t, string(body), `"tps":null`)
+	}
+}
 
 // TestUsageLogFromService_IncludesOpenAIWSMode supplies WebSocket and
 // ordinary HTTP legacy flags. It requires user and administrator mappers to
@@ -98,6 +133,28 @@ func TestUsageCleanupTaskFromService_RequestTypeMapping(t *testing.T) {
 	require.NotNil(t, dtoTask)
 	require.NotNil(t, dtoTask.Filters.RequestType)
 	require.Equal(t, "stream", *dtoTask.Filters.RequestType)
+}
+
+// TestUsageCleanupTaskFromService_PreservesTeamID converts a cleanup task carrying
+// an optional team filter into its HTTP DTO representation. It requires the
+// mapped task filters to retain the team identifier pointer so cleanup task cards
+// can display team-scoped deletion tasks accurately.
+func TestUsageCleanupTaskFromService_PreservesTeamID(t *testing.T) {
+	t.Parallel()
+
+	teamID := int64(42)
+	task := &usage.UsageCleanupTask{
+		ID:     2,
+		Status: usage.UsageCleanupStatusPending,
+		Filters: usage.UsageCleanupFilters{
+			TeamID: &teamID,
+		},
+	}
+
+	dtoTask := CleanupFromUsage(task)
+	require.NotNil(t, dtoTask)
+	require.NotNil(t, dtoTask.Filters.TeamID)
+	require.Equal(t, teamID, *dtoTask.Filters.TeamID)
 }
 
 // TestRequestTypeStringPtrNil calls the request-type display wrapper with
@@ -343,6 +400,72 @@ func TestUsageLogFromService_PreservesHistoricalMissingImageSize(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(body), `"image_size":null`)
 	require.NotContains(t, string(body), `"image_size":"2K"`)
+}
+
+// TestExportFromUsage_ScopesUserAndAdminFiltersWithoutLeakingFilePath maps both
+// user-scoped and administrator-scoped export tasks into HTTP DTOs. It verifies
+// that user responses omit internal actor pinning and administrator selectors,
+// administrator responses preserve them, and neither exposes FilePath.
+func TestExportFromUsage_ScopesUserAndAdminFiltersWithoutLeakingFilePath(t *testing.T) {
+	t.Parallel()
+
+	require.Nil(t, ExportFromUsage(nil))
+
+	start := time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC)
+	uid := int64(42)
+	providerID := int64(7)
+	keyID := int64(9)
+	reqType := int16(usage.RequestTypeStream)
+	fileName := "usage_export.csv"
+	filePath := "user/task_11.csv"
+
+	userTask := &usage.UsageExportTask{
+		ID:            11,
+		Scope:         usage.UsageExportScopeUser,
+		Status:        usage.UsageExportStatusSucceeded,
+		CreatedBy:     uid,
+		TotalRows:     120,
+		ExportedRows:  120,
+		FileName:      &fileName,
+		FilePath:      &filePath,
+		FileSizeBytes: 8192,
+		Filters: usage.UsageExportFilters{
+			StartTime:       start,
+			EndTime:         end,
+			Timezone:        "Asia/Shanghai",
+			Locale:          usage.UsageExportLocaleZH,
+			BalanceUnitName: "USD",
+			RequestSource:   "system",
+			UserID:          &uid,
+			APIKeyID:        &keyID,
+			ProviderID:      &providerID,
+			RequestType:     &reqType,
+		},
+	}
+
+	userDTO := ExportFromUsage(userTask)
+	require.NotNil(t, userDTO)
+	require.Nil(t, userDTO.Filters.UserID)
+	require.Nil(t, userDTO.Filters.ProviderID)
+	require.Empty(t, userDTO.Filters.RequestSource)
+	require.Equal(t, &keyID, userDTO.Filters.APIKeyID)
+	require.Equal(t, requestTypeStringPtr(&reqType), userDTO.Filters.RequestType)
+	userJSON, err := json.Marshal(userDTO)
+	require.NoError(t, err)
+	require.NotContains(t, string(userJSON), "file_path")
+	require.NotContains(t, string(userJSON), `"user_id"`)
+
+	adminTask := *userTask
+	adminTask.Scope = usage.UsageExportScopeAdmin
+	adminDTO := ExportFromUsage(&adminTask)
+	require.NotNil(t, adminDTO)
+	require.Equal(t, &uid, adminDTO.Filters.UserID)
+	require.Equal(t, &providerID, adminDTO.Filters.ProviderID)
+	require.Equal(t, "system", adminDTO.Filters.RequestSource)
+	adminJSON, err := json.Marshal(adminDTO)
+	require.NoError(t, err)
+	require.NotContains(t, string(adminJSON), "file_path")
 }
 
 // f64Ptr returns independent pointer storage for a floating-point mapper

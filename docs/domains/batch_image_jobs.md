@@ -168,11 +168,11 @@ Redis 用于唤醒、重试、worker 协调、单作业锁和下载限制。Post
 
 Redis 结构：
 
-- 就绪队列：`batch_image.queue_ready_key`
-- 延迟队列：`batch_image.queue_delayed_key`
-- 活跃集合：`batch_image.queue_active_key`
-- 执行中键：`batch_image.inflight_key_prefix`
-- 单作业锁键：`batch_image.lock_key_prefix`
+- 就绪队列：`batch_image.queue.ready_key`
+- 延迟队列：`batch_image.queue.delayed_key`
+- 活跃集合：`batch_image.queue.active_key`
+- 执行中键：`batch_image.queue.inflight_key_prefix`
+- 单作业锁键：`batch_image.queue.lock_key_prefix`
 - 由下载限流器管理的下载限制键
 
 `batchimage.Public` 负责提交、目录、查询和取消，`PipelineProcessor` 推进轮询、索引和结算，`Cleanup` 和 `Download` 分别负责清理和读取输出。HTTP 在 `batchimage/httpapi`，元数据和队列在 PostgreSQL 和 Redis 适配层，平台操作在 `batchimage/provider`。app 直接构造 Gemini 和 Vertex 的 provider，把 `batchimage.Registry`（只有一个实例）注入提交、轮询、下载和清理；Vertex 需要的配置也由 app 整理好传入。
@@ -275,14 +275,14 @@ API Key 路径：
 
 ## 配置
 
-以下配置键定义在 `backend/internal/config/config.go`：
+以下配置键定义在 `backend/internal/config/runtime_domains.go`（默认值在 `backend/internal/config/defaults.go`）：
 
 ```yaml
 batch_image:
-  max_items_per_job_default: 200
+  max_items_per_job: 200
   max_output_images_per_job: 200
   max_output_images_per_item: 4
-  max_prompt_chars_per_item: 8000
+  max_prompt_bytes_per_item: 8000
   max_reference_images_per_job: 1000
   max_reference_inline_bytes_per_job: 134217728
   default_response_mime_type: "image/png"
@@ -298,28 +298,30 @@ batch_image:
   cleanup_interval_minutes: 30
   cleanup_batch_size: 100
 
-  queue_ready_key: "batch_image:queue:ready"
-  queue_delayed_key: "batch_image:queue:delayed"
-  queue_active_key: "batch_image:queue:active"
-  inflight_key_prefix: "batch_image:queue:inflight:"
-  lock_key_prefix: "batch_image:queue:lock:"
-  inflight_ttl_seconds: 604800
-  job_lock_ttl_seconds: 300
-  default_requeue_delay_seconds: 30
-  error_retry_delay_seconds: 60
-  lock_conflict_delay_seconds: 5
-  stale_active_after_seconds: 600
-  delayed_mover_interval_seconds: 5
-  recovery_interval_seconds: 300
-  delayed_move_limit: 100
-  recover_limit: 100
+  queue:
+    ready_key: "batch_image:queue:ready"
+    delayed_key: "batch_image:queue:delayed"
+    active_key: "batch_image:queue:active"
+    inflight_key_prefix: "batch_image:queue:inflight:"
+    lock_key_prefix: "batch_image:queue:lock:"
+    inflight_ttl_seconds: 604800
+    job_lock_ttl_seconds: 300
+    default_requeue_delay_seconds: 30
+    error_retry_delay_seconds: 60
+    lock_conflict_delay_seconds: 5
+    stale_active_after_seconds: 600
+    delayed_mover_interval_seconds: 5
+    recovery_interval_seconds: 300
+    delayed_move_limit: 100
+    recover_limit: 100
 
-  vertex_project_id: ""
-  vertex_location: "global"
-  vertex_managed_gcs_bucket: ""
-  vertex_managed_gcs_prefix: "batch-image/{env}/{batch_id}"
-  vertex_batch_prediction_base_url: ""
-  vertex_gcs_base_url: ""
+  vertex:
+    project_id: ""
+    location: "global"
+    managed_gcs_bucket: ""
+    managed_gcs_prefix: "batch-image/{env}/{batch_id}"
+    batch_prediction_base_url: ""
+    gcs_base_url: ""
 ```
 
 worker、恢复和清理随应用生命周期运行。关闭分组或提供商的批量协议只限制新建，已提交作业继续使用保存的提供商与资金快照。Vertex 存储桶为空时允许启动；非空时校验存储桶、区域和包含 `{batch_id}` 的前缀。

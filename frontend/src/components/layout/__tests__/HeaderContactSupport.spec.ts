@@ -15,7 +15,6 @@ vi.mock('vue-i18n', () => ({
 describe('顶栏客服文字', () => {
   it('展示文字并保留联系方式弹层', async () => {
     const wrapper = mount(HeaderContactSupport, {
-      props: { showLabel: true },
       global: { stubs: { Icon: true, MotionTransition: { template: '<div><slot /></div>' } } },
     })
     const button = wrapper.get('[data-testid="contact-support-toggle"]')

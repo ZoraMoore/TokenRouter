@@ -30,8 +30,9 @@ import (
 // headers directly so retry metadata does not depend on early client exposure.
 //
 // NativeOpenAI selects this reader's bare-error terminal mode. Error evidence
-// is observed before client trimming, and a missing response.failed can be
-// synthesized after a retained bare error. Ordinary content delivery releases
+// is observed before client trimming, a subsequent response.completed clears
+// any withheld bare error, and a missing response.failed is synthesized at EOF
+// when a bare error remains unresolved. Ordinary content delivery releases
 // pending lines through the HTTP output boundary; synthetic EOF and deferred
 // flush paths retain their own terminal and usage decisions. Returned
 // streaming results contain usage/timing/ID/image observations, while the
@@ -109,23 +110,12 @@ func ReadPassthroughStreaming(ctx context.Context, resp *http.Response, c *upstr
 	clientDisconnected := false
 	sawTerminalEvent := false
 	stopAtSentinel := false
-	sawFailedEvent := false
-	sawBareError := false
-	sawResponseFailed := false
 	terminalEventType := ""
 	semanticOutputSeen := false
 	capacityFailoverSuppressedLogged := false
-	failedMessage := ""
-	// Failed-return warning classification receives a nil body in this reader;
-	// live failure processing observes its actual payload and retains the message separately.
-	var failedPayload []byte
 	clientOutputStarted := false
-	codexFailureTerminal := options.NativeOpenAI
+	lifecycle := newResponseStreamLifecycleTracker(options.NativeOpenAI)
 	failureDelivered := false
-	suppressCurrentEvent := false
-	responseFailedPending := false
-	var bareErrorPayload []byte
-	bareErrorProviderSideEffectsPending := false
 	upstreamRequestID := strings.TrimSpace(resp.Header.Get("x-request-id"))
 	// Hold preamble lines before content, so caller output policy can classify
 	// empty terminal failure while semantic delivery remains eligible for request recovery.
@@ -134,7 +124,6 @@ func ReadPassthroughStreaming(ctx context.Context, resp *http.Response, c *upstr
 	// Retain the pending flush decision across lines until an event separator
 	// or return; disconnected sinks skip that delivery while usage observations remain available.
 	flushPending := false
-	pendingSSEEventType := ""
 	flushPendingOutput := func() {
 		if clientDisconnected || !flushPending {
 			return
@@ -166,20 +155,20 @@ func ReadPassthroughStreaming(ctx context.Context, resp *http.Response, c *upstr
 	// A retained bare error can end without response.failed; settle pending
 	// provider effects and emit a failed terminal before final stream flushing.
 	ensureResponseFailedTerminal := func() {
-		if !sawBareError || sawResponseFailed || failureDelivered || ctx.Err() != nil {
+		if !lifecycle.HasUnresolvedBareError() || failureDelivered || ctx.Err() != nil {
 			return
 		}
-		if bareErrorProviderSideEffectsPending {
-			options.TerminalSideEffects(bareErrorPayload, failedMessage, resp.Header, mappedModel)
-			bareErrorProviderSideEffectsPending = false
-		}
+		lifecycle.FlushBareErrorSideEffects(func(payload []byte, message string) {
+			options.TerminalSideEffects(payload, message, resp.Header, mappedModel)
+		})
 		if clientDisconnected || !writePendingLines() {
 			return
 		}
-		if _, err := fmt.Fprint(w, options.BuildOpenAIResponseFailedSSE(responseID, originalModel, bareErrorPayload, failedMessage)); err != nil {
+		if _, err := fmt.Fprint(w, options.BuildOpenAIResponseFailedSSE(responseID, originalModel, lifecycle.bareErrorPayload, lifecycle.failedMessage)); err != nil {
 			clientDisconnected = true
 			return
 		}
+		lifecycle.MarkBareErrorSynthesized()
 		clientOutputStarted = true
 		failureDelivered = true
 		flushPending = true
@@ -210,12 +199,11 @@ func ReadPassthroughStreaming(ctx context.Context, resp *http.Response, c *upstr
 			Usage:            usage,
 			ResponseID:       responseID,
 			ImageCount:       imageCounter.Count(),
+			ImageFrameCount:  imageCounter.FrameCount(),
 			ImageOutputSizes: imageCounter.Sizes(),
 		}
 	}
 
-	var lifecycleNormalizer wire.ResponseLifecycleNormalizer
-	pendingLifecycleHeader := ""
 	var heartbeatFilter upstream.SSEHeartbeatLineFilter
 	// Preserve incomplete candidates at EOF, while complete heartbeat frames never
 	// enter protocol output or establish the reader's client-content commitment.
@@ -230,17 +218,8 @@ scan:
 		}
 		for _, rawLine := range lines {
 			line := strings.TrimSuffix(string(rawLine), "\n")
-			if eventType, ok := wire.ExtractSSEEventLine(line); ok {
-				pendingSSEEventType = eventType
-				eventType = strings.TrimSpace(eventType)
-				suppressCurrentEvent = codexFailureTerminal && (eventType == "error" || (sawBareError && !sawResponseFailed && eventType != "response.failed"))
-				if wire.IsResponseLifecycleEvent(eventType) {
-					// Retain lifecycle headers with their data until normalization decides
-					// type and duplication, preventing an orphaned header when its terminal
-					// payload is suppressed.
-					pendingLifecycleHeader = line
-					continue
-				}
+			if lifecycle.ObserveEventHeader(line) {
+				continue
 			}
 			lineStartsClientOutput := false
 			forceFlushFailedEvent := false
@@ -249,14 +228,14 @@ scan:
 				trimmedData := strings.TrimSpace(data)
 				if trimmedData == "[DONE]" && !sawTerminalEvent {
 					stopAtSentinel = true
-					options.ObserveTerminal("done_without_terminal")
+					options.observeTerminal("done_without_terminal")
 					break scan
 				}
-				rawEventType := wire.EffectiveOpenAISSEEventType(dataBytes, pendingSSEEventType)
+				rawEventType := lifecycle.RawEventType(dataBytes)
 				if options.ObserveModel != nil {
 					options.ObserveModel(dataBytes, rawEventType)
 				}
-				normalizedData, normalizedType, duplicateTerminal := lifecycleNormalizer.Normalize(dataBytes, rawEventType)
+				normalizedData, normalizedType, duplicateTerminal := lifecycle.NormalizeData(dataBytes, rawEventType)
 				if !bytes.Equal(normalizedData, dataBytes) {
 					dataBytes = normalizedData
 					data = string(dataBytes)
@@ -268,7 +247,7 @@ scan:
 					if duplicateTerminal || (!sawTerminalEvent && rawEventType == "response.done") {
 						wire.ParseSSEUsageBytesWithType(dataBytes, rawEventType, usage)
 					}
-					suppressCurrentEvent = true
+					lifecycle.suppressCurrentEvent = true
 					continue
 				}
 				if needModelReplace && strings.Contains(data, mappedModel) {
@@ -301,9 +280,7 @@ scan:
 					}
 				}
 				eventType := wire.EffectiveOpenAISSEEventType(dataBytes, rawEventType)
-				// Lifecycle normalization can turn done into failed; recompute suppression
-				// using that terminal identity so a stale event-line decision cannot hide the failure.
-				suppressCurrentEvent = codexFailureTerminal && (eventType == "error" || (sawBareError && !sawResponseFailed && eventType != "response.failed"))
+				lifecycle.ResolveNormalizedEvent(eventType)
 				if !capacityFailoverSuppressedLogged && options.NativeOpenAI &&
 					(eventType == "error" || eventType == "response.failed") &&
 					options.ClientOutputStarted(clientOutputStarted) &&
@@ -313,18 +290,7 @@ scan:
 				}
 				cyberHit := false
 				if eventType == "response.failed" || eventType == "error" {
-					if codexFailureTerminal && eventType == "error" {
-						sawBareError = true
-						bareErrorPayload = append(bareErrorPayload[:0], dataBytes...)
-						suppressCurrentEvent = true
-					} else if codexFailureTerminal && eventType == "response.failed" {
-						sawResponseFailed = true
-					}
-					responseFailedPending = !codexFailureTerminal || eventType == "response.failed"
-					failedMessage = ExtractOpenAISSEErrorMessage(dataBytes)
-					if failedMessage == "" {
-						failedMessage = "Upstream response failed"
-					}
+					failedMessage := lifecycle.BeginFailureEvent(eventType, dataBytes)
 					// Observe terminal usage before policy recording and client trimming,
 					// retaining consumed-token evidence even when the failure copy later loses its usage field.
 					wire.ParseSSEUsageBytesWithType(dataBytes, eventType, usage)
@@ -345,16 +311,9 @@ scan:
 							return resultWithUsage(), compactErr
 						}
 					}
-					if outputStarted && !cyberHit {
-						if codexFailureTerminal && eventType == "error" {
-							// Retain provider effects until the authoritative failed terminal
-							// arrives, or apply them during bare-error EOF synthesis if no such terminal follows.
-							bareErrorProviderSideEffectsPending = true
-						} else {
-							options.TerminalSideEffects(dataBytes, failedMessage, resp.Header, mappedModel)
-							bareErrorProviderSideEffectsPending = false
-						}
-					}
+					lifecycle.RecordFailureSideEffects(eventType, outputStarted, cyberHit, func() {
+						options.TerminalSideEffects(dataBytes, failedMessage, resp.Header, mappedModel)
+					})
 					if !outputStarted {
 						shouldFailover := false
 						if !cyberHit {
@@ -368,7 +327,7 @@ scan:
 							return resultWithUsage(),
 								options.PassthroughFailoverWithModel(upstreamRequestID, dataBytes, failedMessage, mappedModel, resp.Header)
 						}
-						if !cyberHit && !sawBareError {
+						if !cyberHit && !lifecycle.sawBareError {
 							if status, errType, errMsg, matched := options.ErrorRule(dataBytes, failedMessage); matched {
 								// A matched rule commits its JSON client error after recording
 								// upstream evidence, keeping observation available despite customized
@@ -387,10 +346,10 @@ scan:
 						}
 					}
 					forceFlushFailedEvent = true
-					sawFailedEvent = true
+					lifecycle.CommitFailureEvent(eventType, dataBytes)
 				}
 				if wire.IsResponsesTerminalType(eventType) {
-					options.ObserveTerminal(eventType)
+					options.observeTerminal(eventType)
 					sawTerminalEvent = true
 					terminalEventType = eventType
 				}
@@ -417,6 +376,10 @@ scan:
 					line = "data: " + data
 					eventType = strings.TrimSpace(gjson.GetBytes(dataBytes, "type").String())
 				}
+				if err := wire.ValidateGIFImageOutputs(dataBytes); err != nil {
+					wire.ParseSSEUsageBytes(dataBytes, usage)
+					return resultWithUsage(), err
+				}
 				imageCounter.AddSSEData(dataBytes)
 				if sanitizedData, sanitized := SanitizeOpenAIResponseFailedEventForClient(
 					dataBytes,
@@ -435,32 +398,18 @@ scan:
 				// content commitment, so a lifecycle-only empty completion cannot settle as
 				// an ordinary success.
 				if (eventType == "response.completed" || eventType == "response.done") &&
-					!sawFailedEvent && !semanticOutputSeen && !clientOutputStarted &&
+					!lifecycle.sawFailedEvent && !semanticOutputSeen && !clientOutputStarted &&
 					wire.OpenAIResponsesCompletedEventIsEmpty(dataBytes, usage) {
 					return resultWithUsage(), options.EmptyCompleted(upstreamRequestID)
 				}
 				wire.ParseSSEUsageBytesWithType(dataBytes, eventType, usage)
-				if pendingLifecycleHeader != "" {
-					header := pendingLifecycleHeader
-					if eventType != strings.TrimSpace(pendingSSEEventType) {
-						header = "event: " + eventType
-					}
-					line = header + "\n" + line
-					pendingLifecycleHeader = ""
-				}
-				suppressCurrentEvent = suppressCurrentEvent || duplicateTerminal
+				line = lifecycle.ApplyLifecycleHeaderAndDuplicate(line, eventType, duplicateTerminal)
 			}
-			if line == "" {
-				pendingLifecycleHeader = ""
-				pendingSSEEventType = ""
-				if suppressCurrentEvent {
-					suppressCurrentEvent = false
-					responseFailedPending = false
-					continue
-				}
+			if line == "" && lifecycle.BeginEventSeparator(failureDelivered) {
+				continue
 			}
 
-			if !clientDisconnected && !failureDelivered && !suppressCurrentEvent {
+			if !clientDisconnected && !failureDelivered && !lifecycle.suppressCurrentEvent {
 				if !clientOutputStarted && !lineStartsClientOutput {
 					pendingLines = append(pendingLines, line)
 					continue
@@ -481,8 +430,7 @@ scan:
 					}
 				}
 			}
-			if line == "" && responseFailedPending {
-				responseFailedPending = false
+			if line == "" && lifecycle.ConsumeTerminalFailurePending() {
 				failureDelivered = true
 			}
 		}
@@ -497,7 +445,7 @@ scan:
 			return
 		}
 		_, err := fmt.Fprint(w, options.readFailureFrame(responseID, originalModel, code))
-		options.MarkStreamFailure(code, err)
+		options.markStreamFailure(code, err)
 		if err != nil {
 			clientDisconnected = true
 			options.Logf("write response.failed: %v", err)
@@ -508,13 +456,13 @@ scan:
 	}
 	ensureResponseFailedTerminal()
 	if err := documentScanner.Err(); err != nil {
-		if sawTerminalEvent && !sawFailedEvent {
+		if sawTerminalEvent && !lifecycle.sawFailedEvent {
 			options.ClearDisconnect()
 			return resultWithUsage(), nil
 		}
-		if sawFailedEvent {
-			err := fmt.Errorf("upstream response failed: %s", failedMessage)
-			return resultWithUsage(), options.WrapOpenAIUpstreamWarningIfCyber(resp.StatusCode, failedPayload, failedMessage, err)
+		if lifecycle.sawFailedEvent {
+			err := fmt.Errorf("upstream response failed: %s", lifecycle.failedMessage)
+			return resultWithUsage(), options.WrapOpenAIUpstreamWarningIfCyber(resp.StatusCode, lifecycle.failedPayload, lifecycle.failedMessage, err)
 		}
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return resultWithUsage(), fmt.Errorf("stream usage incomplete: %w", ctxErr)
@@ -546,9 +494,9 @@ scan:
 		)
 		return resultWithUsage(), fmt.Errorf("stream read error: %w", err)
 	}
-	if sawFailedEvent {
-		err := fmt.Errorf("upstream response failed: %s", failedMessage)
-		return resultWithUsage(), options.WrapOpenAIUpstreamWarningIfCyber(resp.StatusCode, failedPayload, failedMessage, err)
+	if lifecycle.sawFailedEvent {
+		err := fmt.Errorf("upstream response failed: %s", lifecycle.failedMessage)
+		return resultWithUsage(), options.WrapOpenAIUpstreamWarningIfCyber(resp.StatusCode, lifecycle.failedPayload, lifecycle.failedMessage, err)
 	}
 	if !sawTerminalEvent && ctx.Err() != nil {
 		return resultWithUsage(), fmt.Errorf("stream usage incomplete: %w", ctx.Err())
@@ -567,7 +515,7 @@ scan:
 		writeReadFailure(code)
 		return resultWithUsage(), errors.New("stream usage incomplete: missing terminal event")
 	}
-	if sawTerminalEvent && !sawFailedEvent {
+	if sawTerminalEvent && !lifecycle.sawFailedEvent {
 		options.ClearDisconnect()
 	}
 	options.MissingUsage(resp, usage, terminalEventType, clientDisconnected)
@@ -614,6 +562,9 @@ func ReadPassthroughNonStreaming(ctx context.Context, resp *http.Response, sink 
 		usage = wire.ParseSSEUsageFromBody(string(body))
 	}
 	options.MissingUsage(resp, usage, "json", false)
+	if err := wire.ValidateGIFImageOutputs(body); err != nil {
+		return &NonStreamingResult{Usage: usage}, err
+	}
 
 	c := upstream.NewOutputContext(sink)
 	options.Headers(c.Writer.Header(), resp.Header)
@@ -636,6 +587,7 @@ func ReadPassthroughNonStreaming(ctx context.Context, resp *http.Response, sink 
 		Usage:            usage,
 		ResponseID:       wire.ExtractOpenAIResponseIDFromJSONBytes(body),
 		ImageCount:       wire.CountOpenAIResponseImageOutputsFromJSONBytes(body),
+		ImageFrameCount:  wire.CountOpenAIImageFramesFromJSON(body),
 		ImageOutputSizes: wire.CollectOpenAIResponseImageOutputSizesFromJSONBytes(body),
 	}, nil
 }
@@ -654,6 +606,9 @@ func ReadPassthroughNonStreaming(ctx context.Context, resp *http.Response, sink 
 // the returned response ID follows delivered body extraction. Served and
 // SearchCount remain zero in this result.
 func ReadPassthroughSSEAsJSON(resp *http.Response, sink upstream.OutputSink, options PassthroughOptions, body []byte, originalModel, mappedModel string) (*NonStreamingResult, error) {
+	if err := wire.ValidateGIFSSEOutputs(string(body)); err != nil {
+		return &NonStreamingResult{Usage: wire.ParseSSEUsageFromBody(string(body))}, err
+	}
 	bodyText := string(body)
 	terminalType, terminalPayload, terminalOK := wire.ExtractOpenAISSETerminalEvent(bodyText)
 	if terminalOK && (terminalType == "response.failed" || terminalType == "error") {
@@ -718,6 +673,7 @@ func ReadPassthroughSSEAsJSON(resp *http.Response, sink upstream.OutputSink, opt
 		Usage:            usage,
 		ResponseID:       wire.ExtractOpenAIResponseIDFromJSONBytes(body),
 		ImageCount:       wire.CountOpenAIImageOutputsFromSSEBody(bodyText),
+		ImageFrameCount:  wire.CountOpenAIImageFramesFromSSE(bodyText),
 		ImageOutputSizes: wire.CollectOpenAIImageOutputSizesFromSSEBody(bodyText),
 	}, nil
 }

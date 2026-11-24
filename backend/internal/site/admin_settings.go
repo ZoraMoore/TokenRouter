@@ -22,32 +22,48 @@ const (
 
 // AdminSettings contains site display and login agreement settings.
 type AdminSettings struct {
-	APIBaseURL                  string                   `json:"api_base_url"`
-	ContactInfo                 string                   `json:"contact_info"`
-	CustomEndpoints             string                   `json:"custom_endpoints"`
-	CustomMenuItems             string                   `json:"custom_menu_items"`
-	DocURL                      string                   `json:"doc_url"`
-	FooterLinks                 string                   `json:"footer_links"`
-	FooterText                  string                   `json:"footer_text"`
-	FrontendURL                 string                   `json:"frontend_url"`
-	HideCcsImportButton         bool                     `json:"hide_ccs_import_button"`
-	HomeContent                 string                   `json:"home_content"`
-	HomeFeaturedModels          string                   `json:"home_featured_models"`
-	ShowPublicHomeStats         bool                     `json:"show_public_home_stats"`
-	PublicHomeStatsMetrics      []string                 `json:"public_home_stats_metrics"`
-	LoginAgreementDocuments     []LoginAgreementDocument `json:"login_agreement_documents"`
-	LoginAgreementEnabled       bool                     `json:"login_agreement_enabled"`
-	LoginAgreementMode          string                   `json:"login_agreement_mode"`
-	LoginAgreementUpdatedAt     string                   `json:"login_agreement_updated_at"`
-	PurchaseSubscriptionEnabled bool                     `json:"purchase_subscription_enabled"`
-	PurchaseSubscriptionURL     string                   `json:"purchase_subscription_url"`
-	SiteLogo                    string                   `json:"site_logo"`
-	SiteTexts                   LocalizedTexts           `json:"site_texts"`
-	DefaultLocale               string                   `json:"default_locale"`
-	SiteName                    string                   `json:"site_name"`
-	SiteSubtitle                string                   `json:"site_subtitle"`
-	TableDefaultPageSize        int                      `json:"table_default_page_size"`
-	TablePageSizeOptions        []int                    `json:"table_page_size_options"`
+	APIBaseURL             string   `json:"api_base_url"`           // advertised API base
+	ContactInfo            string   `json:"contact_info"`           // displayed contact details
+	CustomEndpoints        string   `json:"custom_endpoints"`       // configured endpoint JSON
+	CustomMenuItems        string   `json:"custom_menu_items"`      // configured menu JSON
+	DocURL                 string   `json:"doc_url"`                // documentation link URL
+	FooterLinks            string   `json:"footer_links"`           // configured footer JSON
+	FooterText             string   `json:"footer_text"`            // additional footer text
+	FrontendURL            string   `json:"frontend_url"`           // deployment frontend address
+	HideCcsImportButton    bool     `json:"hide_ccs_import_button"` // hide import action
+	HomeContent            string   `json:"home_content"`           // homepage HTML or link
+	HomeFeaturedModels     string   `json:"home_featured_models"`   // featured model JSON
+	ShowPublicHomeStats    bool     `json:"show_public_home_stats"`
+	PublicHomeStatsMetrics []string `json:"public_home_stats_metrics"`
+	// LoginAgreementDocuments supplies the agreement list; marshaling normalizes
+	// identifiers and blank entries, and an empty normalized list selects built-in documents.
+	LoginAgreementDocuments []LoginAgreementDocument `json:"login_agreement_documents"` // configured legal documents
+	LoginAgreementEnabled   bool                     `json:"login_agreement_enabled"`   // consent prompt switch
+	// LoginAgreementMode selects consent presentation; preparation trims and
+	// lowercases the value, selecting the default mode for an unsupported setting.
+	LoginAgreementMode string `json:"login_agreement_mode"` // consent presentation mode
+	// LoginAgreementUpdatedAt labels the agreement revision; preparation trims
+	// it and substitutes the built-in date when the submitted string is blank.
+	LoginAgreementUpdatedAt     string `json:"login_agreement_updated_at"`    // agreement revision label
+	PurchaseSubscriptionEnabled bool   `json:"purchase_subscription_enabled"` // subscription purchase switch
+	PurchaseSubscriptionURL     string `json:"purchase_subscription_url"`     // subscription purchase destination
+	SiteLogo                    string `json:"site_logo"`                     // branding image location
+	// SiteShareImage is validated by SettingsParticipant when supplied. Its
+	// derived descriptor is stored in that same batch, and empty input removes it.
+	SiteShareImage string `json:"site_share_image"` // Saved cover image data URL.
+	// SiteTexts carries per-field localization updates; nil omits the grouped
+	// setting from the returned write map and leaves preparation to its caller.
+	SiteTexts LocalizedTexts `json:"site_texts"` // localized source content
+	// DefaultLocale is written when nonempty. SettingsParticipant validates the
+	// submitted language before this value reaches the string-map preparation step.
+	DefaultLocale string `json:"default_locale"` // default display language
+	SiteName      string `json:"site_name"`      // legacy branding name
+	SiteSubtitle  string `json:"site_subtitle"`  // legacy branding subtitle
+	// TableDefaultPageSize and TablePageSizeOptions are normalized together for
+	// storage. Out-of-range defaults and unusable option collections select their
+	// built-in values; valid options are deduplicated and sorted.
+	TableDefaultPageSize int   `json:"table_default_page_size"` // default rows per page
+	TablePageSizeOptions []int `json:"table_page_size_options"` // selectable page row counts
 }
 
 // PrepareAdminSettings returns normalized string values for the supplied site settings.

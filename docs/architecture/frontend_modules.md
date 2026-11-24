@@ -28,6 +28,8 @@
 
 列表工具栏的范围下拉使用 `components/common/ScopeSelector.vue`，桌面显示图标和当前范围，窄屏显示带无障碍名称的图标按钮。`components/team/ScopeDropdown.vue` 负责个人和团队密钥的 URL 状态，MCP 管理页复用相同控件切换手工令牌和已授权应用。
 
+侧栏和全局搜索的导航入口都来自 `components/layout/navigationItems.ts`，各角色的入口列表、功能开关、自定义菜单和插件菜单只在这里定义，侧栏负责渲染，`components/layout/search/` 负责搜索和排序。模型广场和全局搜索共用 `utils/marketplaceCatalog.ts` 的分组排序和品牌来源规则，全局搜索还用它把各分组的模型合并成按模型去重的索引，见[全局搜索](frontend_ui_conventions.md#global_search)。
+
 设置页面保留 `views/admin/SettingsView.vue` 入口，`settings/` 持有领域面板、控制器、草稿、校验和持久化编排。根页面在 setup 时建立领域控制器；bulk 设置分区按字段范围访问同一份 `form`。联网搜索保留自己的草稿，由保存编排按顺序持久化；管理员 API Key 和支付提供商配置使用各自的即时接口。面板隐藏与卸载有不同效果，保存登记、轮询和草稿保留继续遵循 [设置表单](frontend_ui_conventions.md#settings_form) 的规则。
 
 提供商页面的列表、选择、用量、缓存、创建、编辑和操作组件放在 `views/admin/providers/`。创建和编辑各自拥有授权或草稿生命周期，共同依赖 `components/provider/` 的字段与编辑器。模型白名单选择器也被风控页面使用，因此继续作为领域共享组件维护。
@@ -59,6 +61,10 @@ API 记录按所属领域维护在 `api/*.types.ts` 或 `api/admin/*.types.ts`�
 宿主通过源码路径引用本地 Web SDK 类型；Vite 只将共享错误类和常量映射到运行时源码。生产插件仍把 SDK 和 Vue 外置，不携带宿主实现。根目录及 deploy Docker 构建在前端安装依赖前复制 Web SDK 源码，后端编译前复制 Go SDK；独立 `backend/Dockerfile` 同样使用仓库根目录作为构建上下文。
 
 ## 启动与验证约束
+
+前端开发、构建和预览命令显式使用 `vite.config.ts`。旧检出目录可能保留此前 TypeScript 编译生成的 `vite.config.js`；即使该文件仍在，项目命令也不加载它。Node 配置编译产物位于 `node_modules/.cache/tsconfig-node`，避免在源码旁生成会遮蔽配置的文件。
+
+Vite 配置中的相对 TypeScript 导入显式写 `.ts` 后缀，以兼容原生配置加载。`tsconfig.node.json` 启用 `rewriteRelativeImportExtensions`，编译输出时将这些导入改写为对应的 JavaScript 扩展名。
 
 应用先设置主题和 viewport，再安装 Pinia 并读取注入配置。语言初始化及公开设置的语言匹配完成后安装路由和 i18n，等待初次路由就绪后挂载。CLI 导入会话的 fragment 在创建浏览器 history 前清理，导航进度在鉴权守卫前安装。
 

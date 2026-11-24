@@ -7,6 +7,7 @@
 - [全局入口](#全局入口)：所有请求共同经过的处理顺序。
 - [路由族](#路由族)：URL 前缀、认证方式和负责的模块。
 - [支付管理恢复](#payment_admin_recovery)：订单强制过期和退款查单。
+- [用户专属充值倍率](#personal_recharge_multiplier_api)：管理员覆盖值、排序和用户充值预览。
 - [身份登录接口](#身份登录接口)：修改 OAuth start、人机验证和 One Tap 时读取。
 - [创作台接口](#创作台接口)：修改工作区、任务和输出交付时读取。
 - [提供商管理接口](#提供商管理接口)：修改批量管理、测试、诊断和导入时读取。
@@ -93,6 +94,13 @@ RequestLogger
 
 `GET /api/v1/marketplace/stats` 在 `show_public_home_stats` 开启时返回管理员选中的计数，可选字段为 `today_tokens`、`total_tokens` 和 `total_users`。勾选已接入模型数时，响应包含 `show_supported_models: true`，首页按公开模型广场各分组的模型条目求和。全部取消勾选时，`data` 是空对象。总开关缺失、关闭或读取失败时，服务端在查询统计前返回 HTTP 403，`reason` 为 `PUBLIC_HOME_STATS_DISABLED`。响应使用 `Cache-Control: no-store`。历史 Token 从用量日聚合表汇总。关闭用量预聚合时，历史 Token 按用量日志保留天数查询。
 
+<a id="social_share_image"></a>
+### 社交分享封面
+
+`GET/HEAD /api/v1/settings/share-image/:hash` 无须登录，返回当前已保存封面的图片字节，继承公开设置接口的限流。地址中的 SHA-256 摘要必须与当前图片一致；图片已替换、已移除或摘要错误时返回 404，存储故障返回错误响应。
+
+成功响应包含实际图片 Content-Type、`X-Content-Type-Options: nosniff`、摘要 ETag，以及 `public, max-age=3600, must-revalidate`。支持条件请求与 HEAD。错误响应使用 `no-store`。更换图片生成新地址；移除图片后源站停止提供旧内容，但客户端和平台此前缓存的图片可能仍然显示。
+
 <a id="site_pages"></a>
 ### 站点页面
 
@@ -106,6 +114,26 @@ Markdown 正文需要 JWT，并且菜单可见；管理员页面只对管理员�
 - `POST /api/v1/subscriptions/:id/revoke` 需要用户 JWT。服务端只接受当前用户本人的、处于 `active`、并且最高层有限额度已经用完的订阅。成功时在事务里撤销当前记录，让同一套餐的下一份 pending 订阅提前生效，并自动改绑指定了这个订阅的 Key。
 - 成功响应的 `data` 是 `{ revoked_subscription_id, replacement_subscription_id, rebound_api_key_count }`；没有接续的订阅时，`replacement_subscription_id` 为 `null`，改绑数量为 `0`。
 - 订阅不属于当前用户或不存在，返回 `SUBSCRIPTION_NOT_FOUND`；不是当前 active 的记录，返回 `SUBSCRIPTION_NOT_ACTIVE`（409）；最高层额度还有剩余或套餐不限额，返回 `SUBSCRIPTION_QUOTA_NOT_EXHAUSTED`（409）。撤销不退款，用户端也没有恢复接口。
+
+<a id="usage_export_tasks_api"></a>
+### 使用记录后台导出
+
+使用记录的用户侧和管理员侧导出统一通过后台任务执行，生成带 UTF-8 BOM 的 `.csv` 文件：
+
+- 用户入口位于 `/api/v1/usage/export-tasks`（列表 `GET`、创建 `POST`、取消 `POST /:id/cancel`、换取下载票据 `POST /:id/download-ticket` 和流式下载 `GET /:id/download`），直接挂在用户认证分组上，创建、轮询和换票不占用重查询限流配额。管理员入口位于 `/api/v1/admin/usage/export-tasks` 的对应子路径，经过管理员认证、面板限流和审计中间件。列表响应除当前页记录外，还返回作用域内全量活动任务计数 `active_count`、`active_ids`，并支持 `watch_ids` 查询跨分页任务的终态变化（`watched_items`）。
+- 创建请求提交左闭右开时间区间 `[start_time, end_time)`、必填 IANA `timezone` 和筛选条件，接入面板命令幂等执行器（支持 `Idempotency-Key`）。起止时间支持带偏移的 RFC3339 或按 `timezone` 解析的秒级本地时间 `YYYY-MM-DDTHH:mm:ss`；活动任务（`pending` 与 `running`）在入库事务内校验配额，超限时返回 `429 USAGE_EXPORT_ACTIVE_LIMIT_EXCEEDED`，功能关闭时返回 `503 USAGE_EXPORT_DISABLED`。
+- 浏览器下载先通过 `POST .../export-tasks/:id/download-ticket` 获取 60 秒有效期的 HMAC-SHA256 签名票据，再访问公共路由 `GET /api/v1/usage/export-downloads/:ticket` 原生流式下载；票据绑定任务 ID、调用作用域、请求者用户 ID 和过期时间戳。API 与 MCP 客户端也可直接使用带 Bearer 凭据的 `GET .../export-tasks/:id/download`。文件超过保留期或本地产物缺失时返回 `410 USAGE_EXPORT_EXPIRED`，任务未完成时返回 `409 USAGE_EXPORT_NOT_READY`。
+
+<a id="personal_recharge_multiplier_api"></a>
+## 用户专属充值倍率
+
+管理员用户列表、详情和更新响应包含可空数字 `balance_recharge_multiplier`。`PUT /api/v1/admin/users/:id` 省略该字段时保留原值，传 null 时清除覆盖，传有限正数时设置覆盖；其他数值返回 `INVALID_BALANCE_RECHARGE_MULTIPLIER`。普通用户的资料更新没有这个可写字段。
+
+`GET /api/v1/admin/users` 支持 `sort_by=balance_recharge_multiplier` 和 `sort_order=asc|desc`，数值排序后按同方向用户 ID 排序，NULL 始终末尾。MCP 的 `users.update` 使用相同字段与语义。
+
+`GET /api/v1/payment/checkout-info` 需要当前用户身份，返回 `balance_recharge_multiplier`（实际倍率）、`default_balance_recharge_multiplier`（全局倍率）和 `user_balance_recharge_multiplier`（可空的专属倍率）。下单接口不接收用户指定的倍率，服务端读取当前条款。资金快照规则见[用户专属充值倍率](../domains/payments_and_entitlements.md#personal_recharge_multiplier)。
+
+创建订单的 `order_type` 省略或空串表示 `balance`，其他有效值只有 `subscription`。未知值返回 `INVALID_CHECKOUT_ORDER_TYPE`。余额到账金额舍入后为零、非有限值或达到 1 万亿时，返回 `INVALID_CREDITED_AMOUNT`；两类错误均在订单保存和渠道支付创建之前返回 HTTP 400。
 
 <a id="payment_admin_recovery"></a>
 ## 余额充值券
@@ -126,10 +154,13 @@ Markdown 正文需要 JWT，并且菜单可见；管理员页面只对管理员�
 
 ## 支付管理恢复
 
+`GET/POST /api/v1/payment/webhook/epusdt` 接收 EPay（易支付）MD5 签名的 query 或 form，成功返回 HTTP 200 和纯文本 `success`。该路由通过商户验签、收银台付款查询和订单绑定授权。下单返回 `PAYMENT_CREATE_UNCONFIRMED`（503）时，`metadata` 提供 `order_id`、`out_trade_no`、`amount`、`pay_amount`、`currency` 和 `expires_at`，购买页使用它们继续查看已创建订单，规则见 [EPUSDT 加密货币支付（EPay 协议）](../domains/payments_and_entitlements.md#epusdt_payments)。
+
 支付、推广和 Promo 的路由分别绑定 `payment/httpapi` 和 `promotion/httpapi`。Webhook 按原始的 body、query 和 Header 验签。
 
 管理员可以用以下接口恢复支付订单，它们都经过管理员认证、面板限流和审计中间件：
 
+- `POST /api/v1/admin/payment/orders/{id}/refund` 和 `POST /api/v1/admin/payment/orders/{id}/refund/query` 的退款结果增加 `status`，取值为 `succeeded`、`pending`、`failed` 或 `requires_force`。原有 `success`、`warning`、`require_force` 字段继续可用。订阅金额按订单价格币种校验，部分退款返回 `SUBSCRIPTION_REFUND_FULL_ONLY`。订阅订单的 `deduct_balance` 表示是否暂停并撤销原订阅。待确认和结果未知的订单走退款查单入口。查单请求体可省略。收到 `REFUND_REFERENCE_REQUIRED` 后，可传 `{"refund_id":"re_…"}`，由 Stripe 核验所属支付、金额、币种和创建时间。此操作仅用于待恢复且缺少渠道参考的 Stripe 退款，已经保存的退款 ID 禁止替换。
 - `POST /api/v1/admin/payment/orders/{id}/force-expire`：必填 JSON 字段 `reason`（1 到 500 个字符）。只有当前为 `PENDING` 的订单可以被改成 `EXPIRED`，整个过程不调用上游，成功时 `data.message=force_expired`。订单不存在返回 `NOT_FOUND`，状态被并发修改返回 `ORDER_STATUS_CHANGED`（409）。之后迟到的付款仍可以通过正常的 webhook 恢复。
 - 退款查单：同时接受 `REFUND_PENDING`，以及带有有效准备记录的 `REFUNDING`。页面上是同一个查单按钮；接口只查询已经发起过的渠道退款，渠道退款只发起那一次。恢复记录不完整、互相矛盾或渠道无法确认时，返回要求人工核实的错误，调用方不能据此认为退款没发生。
 - `POST /api/v1/admin/payment/providers/test`：接受 `provider_key`、`config` 和可选的 `instance_id`，目前只支持 `easypay`。带实例 ID 时，服务端按更新规则合并请求里没回传的敏感字段，再用随机订单号做一次只读查单。接口不保存草稿，也不创建订单；成功时只返回 `data.reachable=true`，上游的 body、URL 细节和凭据都不会出现在响应里。
@@ -312,6 +343,8 @@ Ollama Cloud 的设置、状态、会话、自动刷新和主动刷新路由绑�
 
 `POST /api/v1/keys` 和 `PUT /api/v1/keys/{id}` 接受 `billing_mode`（`auto`、`subscription`、`balance`）和可空的 `preferred_subscription_id`。省略模式或使用 `auto` 时，先用订阅，不足的部分由余额补足；`balance` 会清除指定的订阅；`subscription` 需要指定当前付款主体的一份有效订阅。个人 Key 的付款主体是本人，团队 Key 的付款主体是 Team Owner。
 
+创建和更新接口也接受 `fast_mode_policy`，取值为 `follow_request`、`force_on`、`force_ultrafast` 或 `force_off`。创建时省略该字段或传空字符串，默认跟随请求。更新时省略字段会保留原值，传空字符串会恢复为 `follow_request`。适用模型和优先级见 [Fast 与 Ultra Fast 策略](openai_upstream.md#openai_fast_policy)。
+
 创建和更新 API Key 时，`quota`、`rate_limit_5h`、`rate_limit_1d`、`rate_limit_7d` 要求是有限的、非负的、小于 `1e12` 的 USD 数值，以适配数据库的 `DECIMAL(20,8)`；`0` 表示不限额。创建时省略 `expires_in_days` 表示永不过期，提供时要大于 0；更新时用空的 `expires_at` 清除到期时间，用合法的 RFC3339 时间设置到期点。handler 的早期校验和 service 的最终校验使用同一套规则，内部调用同样要经过校验。
 
 `GET /api/v1/keys/billing-options?scope=personal|team` 返回当前作用域下可以指定的有效订阅摘要，包括 `id`、`plan_id`、`plan_name`、`expires_at`、`groups_restricted` 和 `applicable_groups`。`GET /api/v1/groups/available?scope=personal|team&subscription_id={id}` 带 `subscription_id` 时，返回付款主体已有的分组权限和这个订阅套餐分组的交集；不带时返回普通的可用分组列表。两个接口在团队作用域下都不会返回成员自己的订阅。可见分组的 `models` 和 `model_protocols` 来自有限模型目录，供客户端配置时选择型号，权限由请求时的分组策略校验。`include_models` 默认为 `true`；传 `false` 时保留作用域、套餐和分组权限过滤，跳过模型、协议和模型属性计算。使用记录及仪表盘的筛选项使用轻量查询，Key 配置导出使用完整查询。非法的 `include_models` 值返回 400。
@@ -437,11 +470,13 @@ app 为所有需要幂等的用户和管理员 HTTP 处理器绑定同一个协�
 
 `request_body_read_ms`、`preprocess_ms`、`user_slot_wait_ms`、`provider_slot_wait_ms` 分解 HTTP 首次准入前的耗时。原始 Body 的读取才计入读取时间，容量检查执行时间属于其他处理，等待只统计检查之间的排队。`retry_provider_slot_wait_ms` 单列后续等待。`provider_slot_acquired_ms` 是首次取得执行资格的时刻；它与连接、发送、响应和输出事件都不能作为时长相加。
 
+为细化准备阶段与载荷体积诊断，`detailed_timing` 与失败阶段快照还会按实际执行路径附带可选字段：`request_raw_bytes`（入站原始读取字节）、`request_decoded_bytes`（解压与宽容 JSON 规范化后的字节）、`request_compressed`（入站压缩标记，`0` 或 `1`）、`upstream_request_bytes`（当次上游尝试实际发送字节），以及 `request_body_decode_ms`、`ingress_validate_ms`、`bootstrap_ms`、`moderation_extract_ms`、`moderation_external_ms`、`session_ms`、`scheduler_select_ms`、`provider_prepare_ms` 等子阶段耗时。其中准入前子阶段属于 `preprocess_ms` 的细分观测，`provider_prepare_ms` 记录取得提供商槽位后到当次上游交换开始前的报文准备耗时，不改变前述四段准入耗时的求和关系。
+
 启用 HTTP 文本计时的请求在尝试适配器接收调度器已取得的槽位或排队取得槽位后记录准入，先于后续的粘性绑定和上游执行。首次成功将 `timing_admitted` 置为 `1`，冻结前述四段耗时和槽位时刻；重试取得槽位不会移动这个时刻。始终未取得槽位的请求保留 `timing_admitted=0`，不生成槽位时刻。原生 Gemini 和 Antigravity 专用入口遵循同一规则。
 
 首事件允许正常元数据，排除心跳和空的保活 delta。有效内容包含正文、明文思考、工具名称及实际参数，排除单独的角色、ID、空占位、签名和密文；重复的完整终态不延长内容输出区间。`first_visible_output_ms` 表示成功写入最终下游 writer，`first_downstream_flush_ms` 表示包含上游事件的首次 HTTP Flush，可由元数据触发。二者不证明客户端已经收到或渲染内容，本地产生的错误与排队心跳不建立这些交付指标。
 
-TPS 使用同一上游尝试的 `输出 token × 1000 /（最后有效内容时刻 − 首个有效内容时刻）`，由服务端统一保留一位小数。上游须正常完成、usage 完整、输出 token 为正、至少有两次新增有效内容且时间区间为正，否则没有 TPS。它按数据块估算，受网络、背压、合并发送及未明文输出的思考影响，首字／首包设置不改变它的计算。
+TPS 表示平均输出速度，使用同一上游尝试的 `输出 token × 1000 /（最后有效内容时刻 − 上游调用开始时刻）`，由服务端统一保留一位小数。上游须为流式并正常完成、usage 完整、输出 token 为正、起止观测齐全且时间区间为正，否则没有 TPS。单块输出也可计算。区间包含本次调用的连接、上游等待、预填充、思考及内容传输时间，排除客户端上传、网关准入排队和之前失败的尝试；最后有效内容之后的 usage、重复完成快照和连接关闭不延长区间。该指标受网络和背压影响，不代表模型内部解码速度，首字／首包设置不改变它的计算。已有完整计时的历史记录在查询时按同一公式计算，缺失观测的记录仍显示未记录。
 
 Chat 流的非空 `finish_reason` 或最终输出 usage 可以确认完成，不要求额外的 `[DONE]`；缺少最终计数时仍不生成 TPS。Responses 的工具名称和输入参数分别记录是否已经到达，因此参数首次出现在 `.done`、完整 item 或完成快照中时仍计入有效输出，之后重复的同类字段不延长区间。
 

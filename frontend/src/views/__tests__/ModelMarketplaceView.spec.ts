@@ -1,5 +1,5 @@
 import { defineComponent, nextTick, reactive } from 'vue'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { routeLocationKey } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModelMarketplaceView from '../ModelMarketplaceView.vue'
@@ -22,6 +22,14 @@ const copyToClipboard = vi.hoisted(() => vi.fn())
 vi.mock('@/api/marketplace', () => ({
   getAvailableMarketplaceModels,
   getMarketplaceModels,
+}))
+
+// routeState is the current route; tests set its `q` query before mounting the page.
+const routeState = reactive({ path: '/models', query: {} as Record<string, string> })
+
+vi.mock('vue-router', async () => ({
+  ...(await vi.importActual<typeof import('vue-router')>('vue-router')),
+  useRoute: () => routeState,
 }))
 
 vi.mock('@/composables/useClipboard', () => ({
@@ -90,39 +98,6 @@ vi.mock('vue-i18n', async () => {
       },
     }),
   }
-})
-
-// SelectStub renders each option as an actionable button and emits both selected
-// value events expected by the marketplace filters, retaining original option values.
-const SelectStub = defineComponent({
-  name: 'TokenSelectStub',
-  props: {
-    // Current selected option value.
-    modelValue: {
-      type: [String, Number, Boolean, null],
-      default: null,
-    },
-    // Available option records with labels and values; omission produces no selectable buttons.
-    options: {
-      type: Array,
-      default: () => [],
-    },
-  },
-  // Selection publishes the model value, then the change event with its option record.
-  emits: ['update:modelValue', 'change'],
-  template: `
-    <div class="select-stub">
-      <button
-        v-for="option in options"
-        :key="String(option.value)"
-        type="button"
-        :data-testid="'select-option-' + String(option.value)"
-        @click="$emit('update:modelValue', option.value); $emit('change', option.value, option)"
-      >
-        {{ option.label }}
-      </button>
-    </div>
-  `,
 })
 
 // SearchInputStub forwards native input text immediately through the model event
@@ -230,6 +205,19 @@ function marketplaceModel(
   }
 }
 
+// chooseFilterOption opens the toolbar filter panel when it is closed and clicks the
+// option row with the given value inside the named field. The marketplace panel has three
+// fields, so every field is expanded and no heading needs a click.
+async function chooseFilterOption(wrapper: VueWrapper, fieldLabel: string, value: string) {
+  const trigger = wrapper.get('button[aria-label="common.filter"]')
+  if (trigger.attributes('aria-expanded') !== 'true') await trigger.trigger('click')
+  const field = wrapper
+    .findAll('section')
+    .find((section) => section.get('button').text() === fieldLabel)
+  expect(field).toBeDefined()
+  await field!.get(`[role="option"][data-value="${value}"]`).trigger('click')
+}
+
 // mountMarketplace mounts the real catalog page with inert layout collaborators.
 // Filter substitutes retain user events, while model cards remain real components.
 // The helper drains pending promises before returning the wrapper to its caller.
@@ -245,7 +233,6 @@ async function mountMarketplace() {
         LocaleSwitcher: { template: '<span />' },
         GroupCapacityBadge: { template: '<span data-testid="group-capacity" />' },
         SearchInput: SearchInputStub,
-        Select: SelectStub,
       },
     },
   })
@@ -265,6 +252,7 @@ function visibleTooltips() {
 describe('ModelMarketplaceView', () => {
   beforeEach(() => {
     localStorage.clear()
+    routeState.query = {}
     authState.isAuthenticated = true
     authState.user = { id: 7 }
     getAvailableMarketplaceModels.mockReset()
@@ -279,6 +267,25 @@ describe('ModelMarketplaceView', () => {
     checkAuth.mockClear()
     fetchPublicSettings.mockClear()
     copyToClipboard.mockClear()
+  })
+
+  // The global search palette opens the page with q set to a model ID. The page applies it
+  // as the search text, scrolls to that model's first card, and highlights every group's
+  // copy of the model, while other models are filtered out.
+  it('applies the q query and highlights the requested model', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    routeState.query = { q: 'gpt-5.5' }
+    const wrapper = await mountMarketplace()
+
+    expect(
+      (wrapper.get('[data-testid="marketplace-search"]').element as HTMLInputElement).value,
+    ).toBe('gpt-5.5')
+    const cards = wrapper.findAll('[data-model-id="gpt-5.5"]')
+    expect(cards).toHaveLength(4)
+    expect(cards.every((card) => card.classes('marketplace-card-flash'))).toBe(true)
+    expect(scrollIntoView).toHaveBeenCalledOnce()
+    expect(wrapper.find('[data-model-id="legacy-unpriced"]').exists()).toBe(false)
   })
 
   // Guest browsing stays on the public endpoint even though personal browsing exists.
@@ -358,7 +365,7 @@ describe('ModelMarketplaceView', () => {
       { ...marketplaceFixture()[0], is_exclusive: true },
     ])
     const wrapper = await mountMarketplace()
-    await wrapper.get('[data-testid="select-option-1"]').trigger('click')
+    await chooseFilterOption(wrapper, 'marketplace.filterGroup', '1')
     let resolveNew!: (groups: MarketplaceGroup[]) => void
     getAvailableMarketplaceModels.mockImplementationOnce(
       () =>
@@ -922,7 +929,7 @@ it('shows and filters custom video prices', async () => {
   const wrapper = await mountMarketplace()
   expect(wrapper.text()).toContain('768p')
   expect(wrapper.text()).toContain('marketplace.perSecond')
-  await wrapper.get('[data-testid="select-option-video"]').trigger('click')
+  await chooseFilterOption(wrapper, 'marketplace.filterPricingMode', 'video')
   expect(wrapper.text()).toContain('Custom Video')
   expect(wrapper.text()).not.toContain('Text Model')
   wrapper.unmount()

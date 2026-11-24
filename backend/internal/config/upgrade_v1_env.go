@@ -16,7 +16,9 @@ import (
 // Candidate order is frozen with the historical schema. Explicit empty proxy
 // lists retain their presence, while ordinary empty variables remain absent.
 // Sensitive inputs become variable references so the upgraded configuration
-// never serializes their resolved values into the deployment's file.
+// never serializes their resolved values into the deployment's file. Database
+// and Redis host inputs also remain references because container restarts can
+// assign new dependency addresses while retaining the installed configuration.
 //
 // WeChat compatibility considers current file and environment presence before
 // accepting retired credential pairs. Additional module-owned variables follow
@@ -25,9 +27,10 @@ import (
 // permissive legacy options instead retain defaults and record names only.
 
 var (
-	// v1SecretKeys identifies historical inputs that must remain explicit references
-	// when imported, including proxy URLs that can embed authentication credentials.
-	v1SecretKeys = map[string]bool{
+	// v1ReferenceKeys retains credentials and container dependency addresses as
+	// explicit references so secrets stay private and discovered hosts remain current.
+	v1ReferenceKeys = map[string]bool{
+		"database.host": true, "redis.host": true,
 		"database.password": true, "redis.password": true, "jwt.secret": true, "totp.encryption_key": true,
 		"linuxdo_connect.client_secret": true, "wechat_connect.app_secret": true, "wechat_connect.open_app_secret": true,
 		"wechat_connect.mp_app_secret": true, "wechat_connect.mobile_app_secret": true, "oidc_connect.client_secret": true,
@@ -106,12 +109,18 @@ func hasV1Environment(lookup func(string) (string, bool)) bool {
 // importV1Environment overlays historical file values with eligible environment input.
 // Candidate names follow the frozen precedence table, preserving false and zero
 // while ordinary empty values fall through to later candidates. The two client-IP
-// lists use presence alone, and empty OIDC security variables retain explicit
-// default-valued fields. Secret inputs become references to the selected name;
-// ordinary strings escape reference-looking text before entering the document.
+// lists use presence alone, and empty OIDC security variables retain existing
+// file values or materialize defaults when absent. Credentials and dependency
+// hosts become references to the selected name; ordinary strings escape
+// reference-looking text before entering the document.
+//
+// Null sections suppress ordinary implicit bindings as Viper's key enumeration
+// did. Explicitly bound fields remain eligible, and direct OIDC presence checks
+// retain their defaults before those sections become ordinary mappings.
 // Unsupported aggregate bindings warn by name, and malformed typed scalars fail
 // before the upgrade framework can write the changed document.
 func importV1Environment(root *yaml.Node, lookup func(string) (string, bool), report *upgradeReport) error {
+	nullParents := v1NullParentKeys(root)
 	for _, key := range v1Keys {
 		for _, name := range key.Env {
 			raw, present := lookup(name)
@@ -120,6 +129,14 @@ func importV1Environment(root *yaml.Node, lookup func(string) (string, bool), re
 			}
 			explicitList := name == "SERVER_TRUSTED_PROXIES" || name == "SECURITY_FORWARDED_CLIENT_IP_HEADERS"
 			explicitOIDC := name == "OIDC_CONNECT_USE_PKCE" || name == "OIDC_CONNECT_VALIDATE_ID_TOKEN"
+			if nullParents[key.Path] && len(key.Env) == 1 && !explicitList {
+				if !explicitOIDC {
+					continue
+				}
+				// Null sections hid implicit value decoding, but OIDC still observed the
+				// variable's presence directly and retained its default true security flag.
+				raw = ""
+			}
 			if name == "TZ" {
 				raw = strings.TrimSpace(raw)
 			}
@@ -132,8 +149,13 @@ func importV1Environment(root *yaml.Node, lookup func(string) (string, bool), re
 			case explicitList:
 				value = normalizeStringSlice(strings.Split(raw, ","))
 			case explicitOIDC && raw == "":
+				// Viper ignored empty scalar overrides, so a file's explicit false must
+				// survive; only an omitted field needs its default persisted for presence.
+				if configPath(root, key.Path) != nil {
+					continue
+				}
 				value = true
-			case v1SecretKeys[key.Path]:
+			case v1ReferenceKeys[key.Path]:
 				value = "${" + name + "}"
 			default:
 				switch key.Kind {
@@ -167,6 +189,29 @@ func importV1Environment(root *yaml.Node, lookup func(string) (string, bool), re
 		}
 	}
 	return importLegacyWeChatEnvironment(root, lookup, report)
+}
+
+// v1NullParentKeys records fields hidden by a null section before import mutates it.
+// Viper enumerated such sections as single keys, so their default descendants
+// could not discover ordinary implicit environment overrides. Explicit bindings
+// remained enumerated: the frozen multi-name entries and two client-IP lists
+// retain that distinction in importV1Environment, while OIDC has separate presence rules.
+//
+// Snapshotting every affected field first prevents an earlier imported child
+// from accidentally enabling implicit overrides for its remaining sibling fields.
+func v1NullParentKeys(root *yaml.Node) map[string]bool {
+	hidden := map[string]bool{}
+	for _, key := range v1Keys {
+		parts := strings.Split(key.Path, ".")
+		for index := 1; index < len(parts); index++ {
+			parent := configPath(root, strings.Join(parts[:index], "."))
+			if parent != nil && parent.Tag == "!!null" {
+				hidden[key.Path] = true
+				break
+			}
+		}
+	}
+	return hidden
 }
 
 // importLegacyWeChatEnvironment retains the retired Open and MP credential rules.

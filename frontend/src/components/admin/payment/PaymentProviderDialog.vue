@@ -39,6 +39,7 @@
           @toggle="form.enabled = !form.enabled"
         />
         <ToggleSwitch
+          v-if="form.provider_key !== 'epusdt'"
           :label="t('admin.settings.payment.refundEnabled')"
           :checked="form.refund_enabled"
           @toggle="
@@ -328,6 +329,18 @@
         </div>
       </div>
 
+      <!-- Remove the inline switch's baseline gap so its track centers against the full text block. -->
+      <SettingToggleRow
+        v-if="form.provider_key === 'easypay'"
+        id="easypay-merchant-order-number"
+        testid="easypay-merchant-order-number"
+        class="!items-center [&_[role=switch]]:align-top"
+        :label="t('admin.settings.payment.easypayMerchantOrderNoCompatibility')"
+        :hint="t('admin.settings.payment.easypayMerchantOrderNoCompatibilityHint')"
+        :model-value="config.allowMerchantOrderNoAsTradeNo === 'true'"
+        @update:model-value="config.allowMerchantOrderNoAsTradeNo = String($event)"
+      />
+
       <div v-if="limitableTypes.length" class="border-t border-gray-200 pt-4 dark:border-dark-700">
         <button
           type="button"
@@ -459,6 +472,7 @@ import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import RuleListEditor from '@/components/common/RuleListEditor.vue'
 import Select from '@/components/common/Select.vue'
 import type { SelectOption } from '@/components/common/Select.vue'
+import SettingToggleRow from '@/components/common/settings/SettingToggleRow.vue'
 import ToggleSwitch from '@/components/payment/ToggleSwitch.vue'
 import type { ProviderInstance } from '@/api/payment.types'
 import type { EasyPayCustomMethod, TypeOption } from './providerConfig'
@@ -485,6 +499,8 @@ import {
 // public configuration, so absent sensitive values remain blank and are omitted from the
 // emitted configuration. Fields marked clearable retain an empty string when the
 // administrator clears them.
+// EasyPay compatibility is submitted as an explicit string boolean so disabling
+// the switch replaces its persisted value during partial configuration merging.
 //
 // Callback URLs are split into independently editable origins and fixed provider paths,
 // then recombined for submission. EasyPay custom methods keep their identifiers and
@@ -494,9 +510,10 @@ import {
 // requests.
 
 // defaultPaymentMode returns the initial mode for the selected provider key. EasyPay
-// starts with QR checkout, and other providers use the empty mode interpreted by their own
-// checkout implementation.
+// starts with QR checkout, GMPay uses hosted checkout, and other providers use the
+// empty mode interpreted by their own checkout implementation.
 function defaultPaymentMode(providerKey: string): string {
+  if (providerKey === 'epusdt') return PAYMENT_MODE_POPUP
   if (providerKey === 'easypay') return PAYMENT_MODE_QRCODE
   return ''
 }
@@ -509,8 +526,9 @@ function providerSupportsPaymentMode(providerKey: string): boolean {
 
 // isValidPaymentMode checks a stored mode against the selected provider's supported
 // choices. Empty mode is accepted for Alipay and providers without mode controls, while
-// EasyPay requires a named mode.
+// EasyPay requires a named mode, while GMPay always uses hosted popup mode.
 function isValidPaymentMode(providerKey: string, mode: string): boolean {
+  if (providerKey === 'epusdt') return mode === PAYMENT_MODE_POPUP
   if (providerKey === 'easypay') {
     return mode === PAYMENT_MODE_QRCODE || mode === PAYMENT_MODE_POPUP
   }
@@ -948,7 +966,12 @@ function handleSave() {
     name: form.name,
     supported_types: form.supported_types,
     enabled: form.enabled,
-    payment_mode: supportsPaymentMode.value ? form.payment_mode : '',
+    payment_mode:
+      form.provider_key === 'epusdt'
+        ? PAYMENT_MODE_POPUP
+        : supportsPaymentMode.value
+          ? form.payment_mode
+          : '',
     refund_enabled: form.refund_enabled,
     allow_user_refund: form.refund_enabled ? form.allow_user_refund : false,
     config: filteredConfig,
@@ -1014,6 +1037,8 @@ function buildProviderConfig(): Record<string, string> {
   }
   if (form.provider_key === 'easypay') {
     filteredConfig.customMethods = serializeEasyPayCustomMethods(normalizedEasyPayCustomMethods())
+    filteredConfig.allowMerchantOrderNoAsTradeNo =
+      config.allowMerchantOrderNoAsTradeNo === 'true' ? 'true' : 'false'
   }
 
   const paths = PROVIDER_CALLBACK_PATHS[form.provider_key]

@@ -16,11 +16,10 @@
               />
             </div>
             <FilterDropdown :active-count="activeFilterCount" @reset="resetGroupFilters">
-              <FilterField :label="t('admin.groups.columns.status')">
-                <Select
+              <FilterField :label="t('admin.groups.columns.status')" icon="checkCircle">
+                <FilterOptions
                   v-model="filters.status"
                   :options="statusOptions"
-                  :placeholder="t('admin.groups.allStatus')"
                   @change="loadGroups"
                 />
               </FilterField>
@@ -183,7 +182,27 @@
           </template>
 
           <template #cell-usage="{ row }">
-            <div v-if="usageLoading" class="text-xs text-gray-400">—</div>
+            <div
+              v-if="usageLoading && !usageMap.has(row.id)"
+              class="space-y-1"
+              :aria-label="t('common.loading')"
+              aria-busy="true"
+              data-loading-skeleton
+            >
+              <Skeleton
+                v-for="line in 3"
+                :key="line"
+                :width="96"
+                :height="12"
+                class="max-w-full max-lg:ml-auto"
+              />
+            </div>
+            <span
+              v-else-if="!usageMap.has(row.id) && !usageLoaded"
+              class="text-xs text-gray-500 dark:text-dark-400"
+              :title="t('usage.summaryUnavailable')"
+              >—</span
+            >
             <div v-else class="space-y-0.5 text-xs">
               <div class="text-gray-500 dark:text-gray-400">
                 <span class="text-gray-400 dark:text-gray-500">{{
@@ -568,15 +587,17 @@ import type { ProtocolID } from '@/api/protocols.types'
 import type { Column } from '@/components/common/table/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import Skeleton from '@/components/common/Skeleton.vue'
 import DataTable from '@/components/common/table/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ContentSkeleton from '@/components/common/ContentSkeleton.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import Select from '@/components/common/Select.vue'
 import FilterDropdown from '@/components/common/FilterDropdown.vue'
 import FilterField from '@/components/common/FilterField.vue'
+import FilterOptions from '@/components/common/FilterOptions.vue'
+import type { FilterOption } from '@/components/common/filterPanel'
 import ProviderIcon from '@/components/common/ProviderIcon.vue'
 import Icon from '@/components/icons/Icon.vue'
 import GroupRateMultipliersModal from '@/components/admin/group/GroupRateMultipliersModal.vue'
@@ -848,11 +869,11 @@ if (typeof window !== 'undefined') {
 }
 
 // statusOptions supplies translated activation choices for filtering records, including the
-// empty choice that clears filtering.
-const statusOptions = computed(() => [
+// empty choice that clears filtering; dot colors match the status column badges.
+const statusOptions = computed<FilterOption[]>(() => [
   { value: '', label: t('admin.groups.allStatus') },
-  { value: 'active', label: t('admin.providers.status.active') },
-  { value: 'inactive', label: t('admin.providers.status.inactive') },
+  { value: 'active', label: t('admin.providers.status.active'), dot: 'green' },
+  { value: 'inactive', label: t('admin.providers.status.inactive'), dot: 'red' },
 ])
 
 // cloneAdvancedSchedulerOverrides copies the optional scheduler override record for editing.
@@ -1022,11 +1043,15 @@ const copyProvidersGroupOptionsForEdit = computed(() => {
 const groups = ref<AdminGroupTableRow[]>([])
 // 不可用回退分组需要跨分页选择，因此单独保存全量 active 分组选项来源。
 const unavailableFallbackGroups = ref<AdminGroupOption[]>([])
-const loading = ref(false)
+const loading = ref(true)
 const usageMap = ref<
   Map<number, { today_cost: number; yesterday_cost: number; total_cost: number }>
 >(new Map())
 const usageLoading = ref(false)
+// usageLoaded records whether a successful response can confirm an omitted group's zero costs.
+const usageLoaded = ref(false)
+// usageRequest keeps overlapping table refreshes from replacing the latest cost query.
+let usageRequest = 0
 const capacityMap = ref<
   Map<
     number,
@@ -1801,9 +1826,13 @@ const loadUsageSummary = async () => {
     usageLoading.value = false
     return
   }
+  // Claim the group-cost read before dispatch so a late completion cannot
+  // release the current indicator or overwrite the new response's totals.
+  const request = ++usageRequest
   usageLoading.value = true
   try {
     const data = await adminAPI.groups.getUsageSummary()
+    if (request !== usageRequest) return
     const map = new Map<
       number,
       {
@@ -1820,10 +1849,11 @@ const loadUsageSummary = async () => {
       })
     }
     usageMap.value = map
+    usageLoaded.value = true
   } catch (error) {
-    console.error('Error loading group usage summary:', error)
+    if (request === usageRequest) console.error('Error loading group usage summary:', error)
   } finally {
-    usageLoading.value = false
+    if (request === usageRequest) usageLoading.value = false
   }
 }
 
