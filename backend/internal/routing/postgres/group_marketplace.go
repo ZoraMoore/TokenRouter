@@ -9,18 +9,19 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 )
 
-// ListMarketplaceGroups 批量读取公开分组的展示字段和模型策略。
+// ListMarketplaceGroups reads display fields and model policy for active groups.
+// Exclusive groups are included; the marketplace keeps them only for granted users.
 func (r *GroupStore) ListMarketplaceGroups(ctx context.Context) ([]routing.Group, error) {
 	rows, err := r.sqlExecutorFromContext(ctx).QueryContext(ctx, `
 		SELECT row_to_json(g)
 		FROM (
 			SELECT id, name, description, display_brand, localization, rate_multiplier,
-			       sort_order, allowed_protocols, protocol_fallbacks, require_oauth_only,
+			       sort_order, is_exclusive, allowed_protocols, protocol_fallbacks, require_oauth_only,
 			       routing_policy, availability_probe_config,
 			       CASE WHEN models_list_config->'enabled' = 'true'::jsonb
 			            THEN models_list_config ELSE '{}'::jsonb END AS models_list_config
 			FROM groups
-			WHERE deleted_at IS NULL AND status = 'active' AND is_exclusive = false
+			WHERE deleted_at IS NULL AND status = 'active'
 		) AS g
 		ORDER BY g.sort_order, g.id`)
 	if err != nil {

@@ -51,13 +51,23 @@
 
 ### 网关和时区
 
-网关的静态参数（请求体大小、等待、切换上限和完成执行器参数），由 app 整理成单独的 Options 传给网关，核心代码不接收完整的 Config。HTTP 请求、平台尝试和完成队列使用同一个应用依赖图。用户提示词替换和错误规则，按各自的设置来源和生效时机读取，运行状态分别由 `gateway/promptpolicy` 和 `gateway/errorpolicy` 持有。错误规则的管理写入、回源和发布只在单个服务进程内协调，多个实例之间的一致性靠各自回源。
+网关的静态参数（请求体大小、等待、切换上限和完成执行器参数），由 app 整理成单独的 Options 传给网关，核心代码不接收完整的 Config。HTTP 请求、平台尝试和完成队列使用同一个应用依赖图。用户提示词替换和错误规则，按各自的设置来源和生效时机读取，运行状态分别由 `gateway/promptpolicy` 和 `gateway/errorpolicy` 持有。错误规则的管理写入、回源和发布通过进程内协调器控制顺序，缓存加载与失效通知见[网关错误响应策略](gateway_error_policy.md#缓存一致性)。
 
 时区的优先级：标准的 `TZ`、兼容的 `TIMEZONE`、配置文件、默认值 `Asia/Shanghai`。`TZ` 非空时覆盖 `TIMEZONE`，容器运行时、应用的本地日统计和 PostgreSQL 连接的时区因此保持一致；无效的 IANA 名称在启动校验时失败。
+
+文本 SSE 的下游空闲心跳使用 `gateway.stream_keepalive_interval`，默认 10 秒，允许 5 至 30 秒，0 关闭统一文本保活。`gateway.stream_data_interval_timeout` 默认 180 秒，允许 30 至 300 秒，0 关闭正文停滞上限；收到上游响应头后，统一组件按上游活动与 handler 字节写入中较晚的时间判断停滞，超过上限后停止发心跳。等待上游响应头期间由传输层响应头超时和首输出保护限制，心跳不会因正文停滞上限而中断，读取器仍执行自己的超时处理。排队心跳和图片专用配置分别保留，Compact 的专用 SSE 控制器继续复用文本间隔。提前提交 200 的条件、错误格式和心跳计数见[SSE 保活](../architecture/gateway_request_lifecycle.md#sse_keepalive)。
 
 ### 请求记录
 
 `request_log.retention_days` 控制请求摘要保留天数，默认 30，环境变量为 `REQUEST_LOG_RETENTION_DAYS`。内存批写、失败处理和关闭排空见[请求 ID 与请求查询](../operations/request_lookup.md#request_storage)。
+
+### 插件运行时
+
+`plugins` 是需要重启生效的进程配置，环境变量使用 `PLUGINS_` 前缀。`enabled` 默认 true，`max_running` 默认 20；`dev_mode` 默认 false，只有显式开启后才读取 `dev_dirs`。开发目录中的代码按 manifest 授予权限，不使用正式安装的二进制摘要校验。`enabled=false` 不启动插件进程或 KV 维护，贡献 API、UI 描述和资源路由返回 503 `PLUGINS_DISABLED`；管理员仍可查看和卸载。
+
+`dir` 显式值优先；缺省时取 `DATA_DIR/plugins`，没有 DATA_DIR 时取 `pricing.data_dir/plugins`，两者都未提供时用 `./data/plugins`。默认官方索引是 `https://raw.githubusercontent.com/TokenFlux/tokenrouter-plugins/dist/v1/index.json`。`download_proxy` 只代理索引与包下载，`download_url_prefix` 供 GitHub 下载前缀使用，`plugin_http_proxy` 才传给子进程的 HTTP_PROXY/HTTPS_PROXY。分发 URL 必须使用 HTTPS，代理支持 HTTP、HTTPS 或 SOCKS5。内置来源保留管理员启用选择，宿主配置改变其 URL 时清除旧缓存；官方验签公钥由项目方配置到源码，空集合会拒绝内置索引。自定义来源的固定公钥通过管理接口保存，来源和缓存规则见[插件运维](../operations/plugin_operations.md#distribution)。
+
+Compose 变体会传递这些环境变量。Apple container 入口保留整份应用环境文件，因此同样支持这些键。插件信任模型和生命周期见[插件系统](../architecture/plugin_system.md)。
 
 ### 模型目录与价格补充
 
@@ -120,6 +130,17 @@
 
 迁移 283 只在站点名称、站点标题、发件人名称和支付商品前缀去掉首尾空白后恰好等于旧产品名时，把它们改成 TokenRouter。自定义的值、历史订单、邮件记录和已经绑定的 TOTP 密钥都保持不变。新绑定的 TOTP 显示 TokenRouter，旧的绑定继续用原来的密钥验证。
 
+<a id="site_link_addresses"></a>
+### 站点链接与客户端 API 地址
+
+`frontend_url` 是邮件链接的公开站点地址；后端优先读取数据库中的非空值，未填写或读取失败时使用部署配置 `server.frontend_url`。退订链接每次生成时读取当前设置，保留地址中的路径前缀，再追加 `/api/v1/settings/email-unsubscribe`。公开入口需要把该请求转发到后端；两处前端地址都为空时保留相对链接。
+
+OAuth 服务端回调必须接收发起阶段写入的状态 Cookie。微信登录和支付 OAuth 的自动回调使用当前请求的公开 origin 和固定的 `/api/v1/auth/oauth/...` 路径，不读取站点前端地址或模型 API 地址；反向代理继续负责提供可信的 Host 和协议转发头。微信登录的显式回调配置保持优先。这样前端站点与面板 API 分域，或前端站点自身带路径前缀时，不会把状态 Cookie 留在另一个域名或路径上。
+
+管理页面为 LinuxDo、GitHub、Google、微信和 OIDC 提供的回调建议使用浏览器实际的面板 API 入口，与 OAuth 发起请求采用同一 `VITE_API_BASE_URL`，默认 `/api/v1`；相对入口按当前浏览器 origin 解析。建议不会自动覆盖已填写的回调字段。自定义反向代理 API 路径时，代理还需保持对外回调路径和 Cookie Path 一致。
+
+`api_base_url` 用于客户端接入展示和配置导出，可以包含模型 API 的 `/v1` 前缀，不参与上述站点链接和 OAuth 回调生成。修改这些地址来源不会重写已发送的邮件或已保存的回调地址。MCP OAuth 的站点地址校验和读取失败处理另有下述约束。
+
 ### MCP OAuth
 
 MCP OAuth 的公开地址使用现有 `frontend_url`，后台保存的非空值优先，部署 `server.frontend_url` 其次。仅接受不含路径、查询、片段或用户信息的 HTTPS origin，回环 HTTP 可用于本地开发。地址缺失或不适用时 OAuth 不可用，管理员可以在 MCP 接入配置中查看原因并前往原前端地址设置。`api_base_url` 继续用于客户端接入展示。
@@ -136,7 +157,7 @@ setup 按 `DATA_DIR`、可写的 `/app/data`、当前目录的顺序，选择 `c
 
 setup 的数据库和 Redis 连接测试由精简版 bootstrap 执行，输入字段、DSN 生成、超时和文件写入的顺序保持不变；首次管理员由 identity 的初始化能力写入，初始化不会创建默认分组。
 
-主服务使用 `LoadForBootstrap`，只在引导阶段允许 `jwt.secret` 暂时为空。`app/bootstrap` 初始化时，从 `security_secrets` 读取已有的 JWT secret，或者原子地生成并持久化一个新的，然后重新执行完整的配置校验。多个实例共用这一个持久化的 JWT key；明确配置的值和数据库里已有的 secret 不一致时，以数据库里已持久化的值为准，滚动部署因此不会让会话随机失效。
+主服务使用 `LoadForBootstrap`，只在引导阶段允许 `jwt.secret` 暂时为空。`app/bootstrap` 初始化时，从 `security_secrets` 读取已有的 JWT secret，或者原子地生成并持久化一个新的，然后重新执行完整的配置校验。重启和升级沿用这个持久化的 JWT key；明确配置的值和数据库里已有的 secret 不一致时，以数据库里已持久化的值为准，已有会话不会因重启时重新生成密钥而失效。
 
 <a id="runtime_settings"></a>
 ## 数据库运行时设置
@@ -157,13 +178,24 @@ usage、audit 和 ops 的静态参数，由 app 整理成各模块的 Options；
 
 生产网关使用所属模块的设置读取器。执行适配器的 `RuntimeReaders` 只持有网关、提供商、配额、路由、审核和搜索的实例，以及调度的读取接口，它不解释设置，也不缓存或启动任务。提示词替换由 HTTP 和 WS 在构造时注入同一个 promptpolicy 实例。Antigravity 的日志和流预算由 app 传入静态值；身份补丁每个请求都读取，失败时默认开启，空提示词时使用回退值。HTTP 客户端版本和余额的展示单位，分别直接从 gateway 和 billing 读取。可选的指针为 nil 时，中间件、路由和存储按原有的认证规则处理。
 
-网关的 backend mode 运行快照在 `gateway/admission`，正常时缓存六十秒，查询故障时缓存五秒，回源预算单独为五秒。管理端发布新值时，推进本实例的发布代次；之前开始的回源和它的等待者，无法用旧值覆盖新值。HTML 注入缓存也绑定失效代次：旧的渲染可以结束自己的响应，但不会把结果写回失效之后的缓存；响应的 ETag 和 HTML 来自同一次渲染。这两处都没有数据库版本或跨进程的协调，其他实例按缓存 TTL 看到新值。
+网关的 backend mode 运行快照在 `gateway/admission`，正常时缓存六十秒，查询故障时缓存五秒，回源预算单独为五秒。管理端发布新值时，推进进程内的发布代次；之前开始的回源和它的等待者，无法用旧值覆盖新值。HTML 注入缓存也绑定失效代次：旧的渲染可以结束自己的响应，但不会把结果写回失效之后的缓存；响应的 ETag 和 HTML 来自同一次渲染。这两处的发布代次都保存在进程内，不写入数据库。
 
 ### 综合设置的保存
 
 综合设置 `PUT /api/v1/admin/settings` 在读取旧值之前，先进入实例内的更新保护。app 为综合输入的字段静态登记了各自的业务所有者、持久化的键和顺序，构造时拒绝重复登记，装配测试检查遗漏和重复。系统设置、认证默认值、Fast 策略和支付设置，先完成校验和整理，再做一次原子的批量写入。提交之前任何一步失败，运行状态和成功通知都不会发布。提交之后，如果必要的运行时应用失败，返回 `SETTINGS_APPLY_FAILED`，metadata 里标明 `persisted=true` 和失败的模块；配置已经保存，系统不会假装回滚，也不会自动重写或重试。
 
 专用的设置入口各有自己的写入范围和通知行为。业务更新按“校验、批量原子写入、刷新缓存、发送通知”的顺序执行。业务调用方在持久化和缓存刷新完成后调用 `Store.NotifyUpdated`。`Subscribe` 按登记顺序同步通知订阅者，并返回幂等的注销函数。注销会阻止尚未领取的回调，已领取的回调可以完成一次。版本字段按应用版本赋值，JSON 中可以省略。运营内容另有持久化 `revision`，保存时在事务内比较已读取的版本，冲突返回 409。综合设置读取同时保存数据库原始值，参与者从同一快照校验文案版本。设置更新通知在单个应用实例内发布。公开设置、CSP、search 配置运行时和动态 worker 的回调由 app 装配。公开 API、embed 注入和 CSP 由 site 统一提供，各自保持字段格式：公开来源一次批量查询，认证、团队和用量分别解释自己需要的字段，site 只把公开的键和安全处理过的数据交给渲染层；OAuth secret 不会进入 web。
+
+<a id="bstats_reporting"></a>
+### bStats 安装统计
+
+管理员在“系统设置 → 功能开关”的 bStats 卡片管理安装统计。`bstats_enabled` 缺键时默认开启；`bstats_log_errors`、`bstats_log_sent_data`、`bstats_log_response_status_text` 缺键时默认关闭。四个布尔字段由综合设置 GET/PUT 读写，省略字段保留原值，保存后热生效。关闭时取消并等待在途上报；重新开启重新执行首次随机延迟。只修改日志选项不会重置调度，关闭统计也不会清除日志选项。
+
+上报使用 bStats 的 `server-implementation` 平台，TokenRouter 项目 ID 固定为 `35120`。`bstats_server_uuid` 是首次启用时生成并持久保存的随机 UUIDv4，不属于管理或公开设置接口，重启和升级继续复用。数据库备份恢复也会恢复此标识。标识读取、校验或持久化失败时暂停统计，后续设置发布或进程重启会重试；错误不会阻止网关启动。启动时读取配置和初始化标识共用 5 秒预算；运行时首次初始化标识同样最多等待 5 秒，调用方更短的截止时间优先。
+
+数据只包含随机实例标识、操作系统及版本、CPU 架构和核数、TokenRouter 与 Go 版本，以及 bStats 协议元数据。国家分布由 bStats 根据连接来源推导。版本通过 `tokenrouter_version`、`go_version` 两个 Simple pie 图表上报。账户、API Key、站点域名、提示词、请求记录、用量和支付数据不进入报文。开启上报内容日志会把含 UUID 的完整报文写入服务端日志。
+
+调度和 gzip JSON 协议参考官方 [MetricsBase v3.2.1](https://github.com/Bastian/bstats-metrics/blob/v3.2.1/base/src/main/java/org/bstats/MetricsBase.java)，设置默认值和图表格式分别参考同版本 `MetricsConfig`、`SimplePie`。首次延迟为 `[3,6)` 分钟，第二次在首次计划时间之后再延迟 `[0,30)` 分钟，此后每 30 分钟固定执行。HTTP 请求最长 10 秒，失败不即时重试，不提供手动上报或自定义频率。实现保留官方协议和调度，并增加 Go context 取消、有界响应读取和禁止重定向；MIT 许可证位于 `backend/internal/bstats/LICENSE`。
 
 ### 用户可见文案
 
@@ -181,7 +213,7 @@ usage、audit 和 ops 的静态参数，由 app 整理成各模块的 Options；
 
 - 原子快照，更新成功后立即替换；安全客户端 IP 策略属于这一类。
 - 带 TTL 的进程缓存，或者 stale-while-revalidate，避免每个请求都访问数据库。
-- Redis 或跨实例的失效通知，让多个进程最终看到同一份设置。
+- 通过更新通知使相关缓存失效，再按模块规则重新加载设置。
 - 只在启动时加载；这类设置要注明需要重启，界面上也不能让人以为会立即生效。
 
 ### 注册、邮箱和登录
@@ -238,7 +270,7 @@ SMTP 的测试连接和实际发送共用同一条建连路径和超时：
 
 `usage_ranking_enabled`、`usage_ranking_sort_by`、`usage_ranking_show_total_tokens`、`usage_ranking_show_requests`、`usage_ranking_show_actual_cost` 和已有的 `usage_ranking_limit` 共同控制用户侧的用量排行。排行行里的 `user_id` 是付款主体：团队 Key 的请求按 `billing_user_id` 归到团队 Owner，Usage 明细里的 `user_id` 仍是实际行为的成员。
 
-这些键存在 `settings` 表里，不需要迁移或重启。排行请求在查询前一次读取这些键，所以保存后立即对本实例生效，其他实例读取同一个数据库，最终也会一致。缺少新键时，按升级兼容的默认值处理：排行开启，按 `total_tokens` 排序，三项都显示，名次上限 20。排序值只允许 `total_tokens`、`requests` 和 `actual_cost`；排序用的指标必须显示，其他字段可以单独关闭。
+这些键存在 `settings` 表里，不需要迁移或重启。排行请求在查询前一次读取这些键，所以保存后的新排行请求读取新值。缺少新键时，按升级兼容的默认值处理：排行开启，按 `total_tokens` 排序，三项都显示，名次上限 20。排序值只允许 `total_tokens`、`requests` 和 `actual_cost`；排序用的指标必须显示，其他字段可以单独关闭。
 
 管理端"通用设置"的用量排行卡片和公开设置，都返回这组有效配置。关闭总开关后，用户侧的导航和路由不再提供入口，`GET /api/v1/usage/ranking` 在查询前返回 `403`；管理员仪表盘的消费排行不受影响。关闭某个显示字段后，用户排行的响应里省略对应的行字段和总计，关闭 Token 时还要省略输入、输出和缓存 Token 的明细；这些字段在服务端就被去掉，浏览器端隐藏是不够的。普通明细查询和预聚合查询，都按所选指标大于零入榜，并用其余指标和付款主体 ID 作为稳定的并列顺序。
 
@@ -303,7 +335,7 @@ Vite 在构建和 dev server 启动时读取 `VITE_API_BASE_URL`、`VITE_DEV_PRO
 - 判断它属于进程、bootstrap、数据库运行时、领域实体还是前端构建，并确定唯一的来源。
 - 进程字段：添加 `mapstructure`、代码默认值、环境变量可达性、规范化和 `Validate`；需要时更新部署样例。
 - 写清楚环境变量名、YAML 的点分键和优先级；新增旧键兼容时，写明弃用说明和新键优先的条件。
-- 写清楚是否热生效、多实例之间是否一致、缓存怎么失效、失败时 fail-open 还是 fail-close。
+- 写清楚是否热生效、运行时快照何时更新、缓存怎么失效、失败时 fail-open 还是 fail-close。
 - secret 使用只写和掩码，并覆盖日志脱敏；它不能出现在 `VITE_*` 或普通的设置响应里。
 - 更新配置和环境变量可达性、校验、setup 往返、设置读取器和 HTTP，以及部署冒烟测试。
 

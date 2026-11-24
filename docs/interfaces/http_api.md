@@ -31,7 +31,7 @@
 
 ## 全局入口
 
-`SetupRouter` 在一个 Gin engine 上安装 app 提供的共同中间件和注册函数。common 路由由 server 注册；app 按顺序挂载 auth、user、admin、gateway、payment 和 page 路由，各模块的注册函数在各自的 HTTP 适配层里。综合设置的 GET 和 PUT 属于 `settings/httpapi`，预聚合有自己的处理器，创作模型候选和 worker 状态属于 `creative/httpapi`。输出格式的映射由所属的 HTTP 模块提供。主要的全局顺序：
+`SetupRouter` 在一个 Gin engine 上安装 app 提供的共同中间件和注册函数。common 路由由 server 注册；app 按顺序挂载 auth、user、admin、plugin、gateway、payment 和 page 路由，各模块的注册函数在各自的 HTTP 适配层里。综合设置的 GET 和 PUT 属于 `settings/httpapi`，预聚合有自己的处理器，创作模型候选和 worker 状态属于 `creative/httpapi`。输出格式的映射由所属的 HTTP 模块提供。主要的全局顺序：
 
 ```text
 RequestLogger
@@ -55,6 +55,10 @@ RequestLogger
 | `/api/event_logging/batch` | 无 | 兼容 Claude Code 遥测的空接收端，固定返回成功 |
 | `/api/v1/auth/*` | 大多公开，账户管理的子流程按路由加 JWT 或短期状态 | `app/http_routes.go`；注册、登录、刷新、找回密码、OAuth、Passkey 登录和身份补全 |
 | `/api/v1/user/*`、`/keys`、`/team`、`/groups`、`/subscriptions`、`/redeem` 等 | 用户 JWT | `app/http_routes.go`；用户面板的资源、团队、Key、用量和权益查询 |
+| `/api/v1/marketplace/models`、`/api/v1/marketplace/stats` | 无 | `routing/httpapi`；公开模型分组和首页汇总 |
+| `/api/v1/marketplace/models/available` | 用户 JWT | `routing/httpapi`；公开分组和当前用户获授权的专属分组，使用私有、不缓存的响应 |
+| `/api/v1/admin/plugins*`、`/api/v1/admin/plugin-catalog*`、`/api/v1/admin/plugin-indexes*` | 管理员，执行代码与来源变更另需 step-up | `plugin/httpapi`；安装、更新回滚、市场与索引来源，见[安装管理](plugin_contracts.md#administration) |
+| `/api/v1/plugins/*` | UI 描述要求用户 JWT，资源公开，API 按 manifest 选择认证 | `plugin/httpapi`；插件页面描述、版本化静态资源和非流式 HTTP 代理，见[插件契约](plugin_contracts.md#http_contributions) |
 | `/api/v1/admin/*` | 管理员 JWT 或受限的管理密钥；部分操作还需要 step-up | `app/http_routes_admin.go`；用户、分组、提供商、价格配置、设置、运维、备份、支付和安全管理 |
 | `/mcp` | 专用 MCP Bearer 令牌 | 四个通用管理工具，按具体操作授权；协议为 MCP JSON-RPC，见 [MCP 管理接口](mcp_management.md) |
 | `/api/v1/payment/*` | 用户 JWT | `app/http_routes.go`；读取配置和套餐、下单、查单、取消、invoice 和申请退款 |
@@ -70,7 +74,7 @@ RequestLogger
 
 - 提供商：管理端展示值和脱敏映射在 `provider/httpapi/dto`，代理展示值在 `egress/httpapi/dto`。敏感字段、省略和空集合的处理、代理管理员字段的范围都按既定格式输出；非敏感的嵌套 map、slice 和时间指针各用独立副本，修改展示结果不会影响提供商配置。提供商备份、即时和计划测试、API Key 上游用量查询使用 `provider/httpapi`；提供商的增删改查、列表、复制和恢复、批量管理、凭据字段更新、刷新和重新授权、隐私、调度开关、额度重置和健康恢复绑定 `provider/httpapi.ManagementHandler`；模型目录、实时模型同步、tier 和详细统计也走这里。高级调度诊断绑定 `scheduler/httpapi.DiagnosticsHandler`。
 - 设置：综合设置由 `settings/httpapi` 组合各领域的端点；SMTP、预聚合和创作状态分别调用各自的处理器。备份导出需要 step-up，导入使用管理员的幂等 helper。
-- 订阅、兑换和套餐：用户端和管理端的 handler 和 DTO 在 `billing/httpapi`。URL、认证和幂等中间件的顺序、reason、CSV、分页排序都按既定格式。用户兑换历史 `GET /api/v1/redeem/history` 按 `page`、`page_size` 返回标准分页结构，按使用时间倒序，普通用户看到的数据不含 `notes`。管理员看到的套餐保持 Ent 的字段省略和 `edges` 格式，公开套餐使用单独整理过的数据。
+- 订阅、兑换和套餐：用户端和管理端的 handler 和 DTO 在 `billing/httpapi`。URL、认证和幂等中间件的顺序、reason、CSV、分页排序都按既定格式。用户兑换历史 `GET /api/v1/redeem/history` 按 `page`、`page_size` 返回标准分页结构，按使用时间倒序，用户历史对管理员调账和插件余额调整返回可见的 `notes`，其中插件记录包含插件 ID 和操作原因；其他兑换码隐藏内部备注。管理员看到的套餐保持 Ent 的字段省略和 `edges` 格式，公开套餐使用单独整理过的数据。
 - 身份、团队和 Key：用户资料、会话、七类身份、强认证和用户管理在 `identity/httpapi`，团队在 `team/httpapi`，Key 的生命周期和凭据在 `apikey/httpapi`。app 组装同一组身份处理器；微信支付 OAuth 在 `payment/httpapi` 里单独接入。HTTP 适配层保持历史的 DTO 格式和凭据差异，安全的 `Principal` 表示身份，Key 的 `AccessSnapshot` 表示付款和成员上下文。
 
 `GET /api/v1/admin/users/activity-stats` 返回全站 API 活跃人数：`active_users`、`window_seconds`、`reporting_nodes`、`total_nodes`、`complete` 和 `generated_at`。统计按五分钟活动窗口及仍在处理的请求去重，使用管理路由的认证和权限检查，详见 [API 活跃用户人数](../domains/identity_and_tenancy.md#api_user_activity)。
@@ -421,6 +425,8 @@ app 为所有需要幂等的用户和管理员 HTTP 处理器绑定同一个协�
 }
 ```
 
+插件 API 代理的有效响应保留插件原始 body 和 HTTP 状态，不使用宿主 envelope；代理自身的鉴权、路由和传输错误仍使用面板错误格式。UI 描述和插件管理接口继续使用普通 envelope。
+
 业务错误由 `ApplicationError` 映射成 HTTP status，可以带 `reason` 和字符串 `metadata`。未知错误按 500 处理，详情脱敏后只记在服务端。分页数据使用 `items`、`total`、`page`、`page_size` 和 `pages`；创建和异步接受分别可以返回 201 和 202。
 
 错误实体只在 `pkg/apperror` 定义，HTTP 映射和面板 envelope 在 `server/httpx`。使用方直接使用具名的错误类别，code 数值、字段、`errors.Is/As`、cause 和 metadata 的复制方式都保持兼容；自定义状态码按原值映射。
@@ -430,6 +436,8 @@ app 为所有需要幂等的用户和管理员 HTTP 处理器绑定同一个协�
 `timings` 保存当次模式、上游流式与完成状态、usage 完整性，以及 `values` 中的毫秒观测。事件时刻以所属逻辑请求的入口为参考；`upstream_started_ms`、`upstream_first_event_ms`、`upstream_first_output_ms`、`upstream_last_output_ms` 和 `upstream_finished_ms` 属于产生该条 usage 的同一次尝试。首包和首字分别减去本次上游开始时刻，排队和之前提供商的失败不会进入该提供商的延迟。`duration_ms` 是该次上游尝试耗时，请求摘要里的总耗时则覆盖整个逻辑请求。
 
 `request_body_read_ms`、`preprocess_ms`、`user_slot_wait_ms`、`provider_slot_wait_ms` 分解 HTTP 首次准入前的耗时。原始 Body 的读取才计入读取时间，容量检查执行时间属于其他处理，等待只统计检查之间的排队。`retry_provider_slot_wait_ms` 单列后续等待。`provider_slot_acquired_ms` 是首次取得执行资格的时刻；它与连接、发送、响应和输出事件都不能作为时长相加。
+
+启用 HTTP 文本计时的请求在尝试适配器接收调度器已取得的槽位或排队取得槽位后记录准入，先于后续的粘性绑定和上游执行。首次成功将 `timing_admitted` 置为 `1`，冻结前述四段耗时和槽位时刻；重试取得槽位不会移动这个时刻。始终未取得槽位的请求保留 `timing_admitted=0`，不生成槽位时刻。原生 Gemini 和 Antigravity 专用入口遵循同一规则。
 
 首事件允许正常元数据，排除心跳和空的保活 delta。有效内容包含正文、明文思考、工具名称及实际参数，排除单独的角色、ID、空占位、签名和密文；重复的完整终态不延长内容输出区间。`first_visible_output_ms` 表示成功写入最终下游 writer，`first_downstream_flush_ms` 表示包含上游事件的首次 HTTP Flush，可由元数据触发。二者不证明客户端已经收到或渲染内容，本地产生的错误与排队心跳不建立这些交付指标。
 

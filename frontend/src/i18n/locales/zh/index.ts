@@ -9,6 +9,7 @@ import requests from './requests'
 import pelicanTests from './pelicanTests'
 import providerIQ from './providerIQ'
 import scheduledTasks from './scheduledTasks'
+import plugins from './plugins'
 
 // index.ts assembles the Simplified Chinese interface catalog from domain
 // dictionaries and shared legal and localization messages. Named request and
@@ -19,6 +20,7 @@ export default {
   providerIQ,
   pelicanTests,
   scheduledTasks,
+  plugins,
   requests,
   legal: {
     login: '登录',
@@ -45,7 +47,7 @@ export default {
     back: '返回上一页',
     dashboard: '前往控制台',
     help: '需要帮助？',
-    support: '联系客服',
+    support: '联系我们',
   },
 
   localization: {

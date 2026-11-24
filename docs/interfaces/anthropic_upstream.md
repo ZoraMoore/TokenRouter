@@ -46,6 +46,8 @@ Messages 上游转 Responses 或 Chat Completions 时，流式和非流式客户
 
 单帧累计大小使用部署配置的 `MaxLineSize`，未配置时为 500 MiB。转换器在缓存每行之前累计字节数，data、event、注释和换行符均计入限制，空行结束帧后重置。超限时释放帧缓冲并返回错误，已读取的用量随错误结果保留。 HTTP 输出层在完整 JSON 或流式终态写出成功后标记交付状态，外层据此跳过补发错误。读取错误继续返回给日志和用量处理，调用方可用 `errors.Is` 检查原始错误。
 
+转换读取器先归一化兼容缓存别名和 `cache_creation` 的 5 分钟、1 小时分档，再把累计用量交给客户端转换与计费。只有缓存读取或写入、普通输入与输出都为零的观察同样有效；没有正数写入总量时由已报告分档补齐，已有聚合数不再与分档相加。OpenAI 输出的总输入包含普通输入、缓存读取和缓存写入，详见[客户端用量与缓存](protocol_capabilities.md#client_usage_cache)。
+
 Responses 请求转换成 Anthropic Messages 时，只发送 Anthropic 入站协议认识的内容块。OpenAI 的 `reasoning`、`reasoning_text`、未知的专有分片、空内容的消息和纯空白的文本块会被过滤；空白文本和合法的图片在一起时，只删掉坏的文本，图片保留。`function_call` 和 `function_call_output` 仍按调用 ID 转成相邻的 `tool_use` 和 `tool_result`，过滤之后，工具调用的配对、角色交替和历史顺序都保持完整。
 
 ## 模型与请求策略
@@ -100,7 +102,7 @@ API Key 和 Bedrock 可以配置本地的提供商配额和亲和策略。可用
 
 请求指纹由 `upstream/anthropic.RequestFingerprint` 和它的 Redis 适配层持有，app 直接注入 Messages 的执行器。提供商 ID、masking 开关和请求 Header 在每次执行时传入，用户的登录身份由 identity 负责。Redis 的 `fingerprint:` 和 `masked_session:` 键、TTL、UA 升级和遮罩规则都保持兼容。Claude 的授权会话和完成编排由 `provider.ClaudeAuthorization` 持有，app 直接构造它并绑定生命周期；provider 组合协议参数，OAuth 的 HTTP handler 在 `provider/httpapi`。管理、CRS 和刷新使用同一个授权实例；实际的交换和 usage 的 HTTP 客户端在平台包里。
 
-`gateway/forward` 安排请求准备、转换和错误策略的顺序；`gateway/httpapi` 负责同步输出和协议错误，`gateway/completion` 负责完成处理。动态设置、凭据和提供商观测，通过固定的单步适配层传入。流处理在事件的位置读取缓存分类数据，64 KiB 的 Scanner 缓冲由一个技术池复用。输出适配器带上已有的 Header 和提交状态，等待心跳之后，重试窗口仍然有效。应用登记每次同步的尝试，并等待它释放响应体；超时时不会报告已排空。
+`gateway/forward` 安排请求准备、转换和错误策略的顺序；`gateway/httpapi` 负责同步输出和协议错误，`gateway/completion` 负责完成处理。动态设置、凭据和提供商观测，通过固定的单步适配层传入。流处理在事件的位置读取缓存分类数据，64 KiB 的 Scanner 缓冲由一个技术池复用。输出适配器分别记录 HTTP 提交和正文交付，只有心跳时保留重试窗口；下游计时、Claude Code 空 delta 和上游心跳消费见[SSE 保活](../architecture/gateway_request_lifecycle.md#sse_keepalive)。应用登记每次同步的尝试，并等待它释放响应体；超时时不会报告已排空。
 
 ### 请求规则与执行观测
 

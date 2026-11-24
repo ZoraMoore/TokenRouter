@@ -975,6 +975,11 @@ func (_u *PaymentOrderUpdate) check() error {
 			return &ValidationError{Name: "payment_invoice_status", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.payment_invoice_status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.CouponSnapshot(); ok {
+		if err := v.Validate(); err != nil {
+			return &ValidationError{Name: "coupon_snapshot", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.coupon_snapshot": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.OrderType(); ok {
 		if err := paymentorder.OrderTypeValidator(v); err != nil {
 			return &ValidationError{Name: "order_type", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.order_type": %w`, err)}
@@ -2273,6 +2278,11 @@ func (_u *PaymentOrderUpdateOne) check() error {
 	if v, ok := _u.mutation.PaymentInvoiceStatus(); ok {
 		if err := paymentorder.PaymentInvoiceStatusValidator(v); err != nil {
 			return &ValidationError{Name: "payment_invoice_status", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.payment_invoice_status": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.CouponSnapshot(); ok {
+		if err := v.Validate(); err != nil {
+			return &ValidationError{Name: "coupon_snapshot", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.coupon_snapshot": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.OrderType(); ok {

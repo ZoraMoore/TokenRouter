@@ -22,7 +22,7 @@ TokenRouter 支持长时间运行的 SSE 和 WebSocket 请求。入口保护不�
 - `gateway.max_body_size: 268435456` 继续供多模态、Gemini、图片、视频和批量图片端点使用。
 - `gateway.text_max_body_size: 33554432` 把已知纯文本 `/embeddings` 和 `/alpha/search` 端点限制为 32 MiB。
 - H2C 默认每条连接最多 50 个并发流，连接上传窗口为 2 MiB，单流上传窗口为 512 KiB。
-- 进程内按可信客户端 IP 限制无效凭据滥用，IPv6 聚合到 `/64`：60 秒内允许 120 次失败，超过后封禁 60 秒。这只是单实例安全网，多实例强制限制仍应由负载均衡器、CDN 或 WAF 完成。
+- 进程内按可信客户端 IP 限制无效凭据滥用，IPv6 聚合到 `/64`：60 秒内允许 120 次失败，超过后封禁 60 秒。该限制在请求到达应用后生效；连接和入口流量限制由反向代理、CDN 或 WAF 完成。
 
 不要增加全应用共用的请求信号量，因为一个 SSE 请求可能正常占用它数分钟。连接和未认证请求限制应放在边缘；已认证用户或 API Key 的并发仍由应用负责。
 
@@ -56,6 +56,8 @@ server:
     - 127.0.0.1/32
     - ::1/128
 ```
+
+TokenRouter 对文本 SSE 默认在下游空闲 10 秒后发送心跳，可维持配置为 100 秒或 60 秒读空闲窗口的 Cloudflare／Nginx 连接；代理必须及时转发 SSE，心跳不会延长绝对请求时限。收到上游响应头后，正文活动停滞超过 `stream_data_interval_timeout` 才停止发送；响应头等待期继续保活，由传输层与首输出预算限制，具体条件见[SSE 保活](../architecture/gateway_request_lifecycle.md#sse_keepalive)。
 
 ## Nginx 基线
 

@@ -764,6 +764,11 @@ func (_c *PaymentOrderCreate) check() error {
 			return &ValidationError{Name: "payment_invoice_status", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.payment_invoice_status": %w`, err)}
 		}
 	}
+	if v, ok := _c.mutation.CouponSnapshot(); ok {
+		if err := v.Validate(); err != nil {
+			return &ValidationError{Name: "coupon_snapshot", err: fmt.Errorf(`ent: validator failed for field "PaymentOrder.coupon_snapshot": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.OrderType(); !ok {
 		return &ValidationError{Name: "order_type", err: errors.New(`ent: missing required field "PaymentOrder.order_type"`)}
 	}

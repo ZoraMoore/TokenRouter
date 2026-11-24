@@ -283,6 +283,7 @@ export default {
       coupon: '优惠卷',
       affiliate_balance: '邀请返利转余额',
       // Records created by balance or concurrency adjustments in user administration
+      plugin_balance: '插件',
       admin_balance: '余额（管理员）',
       admin_concurrency: '并发数（管理员）',
     },
@@ -551,6 +552,17 @@ export default {
   },
   // Usage Records
   usage: {
+    requestSource: '请求来源',
+    sourcesAll: '全部请求',
+    requestSources: {
+      user: '用户请求',
+      system: '系统请求',
+      group_probe: '分组探针',
+      provider_test: '手动提供商测试',
+      scheduled_test: '定时提供商测试',
+      quota_probe: '额度探测',
+    },
+    costStatus: '费用完整性',
     title: '使用记录',
     description: '查看和管理所有用户的使用记录',
     userFilter: '用户',

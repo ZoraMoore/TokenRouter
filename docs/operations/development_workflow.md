@@ -10,7 +10,7 @@
 - [后端文件组织](#backend_file_layout)：新增、拆分、合并或改名后端 Go 文件和测试文件，或编写文件总览时读取，文件内的声明顺序也在这一节。
 - [生成代码与迁移](#生成代码与迁移)：修改 Ent schema、Wire 或数据库时读取。
 - [验证策略](#验证策略)：实现完成、提交之前读取。
-- [提交与文档](#提交与文档)：形成提交或维护 Project Doc 时读取。
+- [提交与文档](#提交与文档)：形成提交、创建 Issue 或 PR、维护 Project Doc 时读取。
 - [同步上游](#同步上游)：引入 upstream 的 PR 或 commit 时读取。
 - [发布](#发布)：创建版本 tag 之前读取。
 
@@ -89,6 +89,8 @@ HTTP、用例、存储和后台资源，由 app 装配各模块的实现。业�
 角色检查识别不了"通过接口绕过业务用例"，也识别不了"借着已有的 import 增加耦合"，这两项仍然需要代码审查。
 
 ### 各模块的依赖规则
+
+- plugin：核心可以引用独立 SDK 的 manifest、索引和生成协议类型。go-plugin、gRPC 服务、进程、包文件与测试宿主属于适配或测试层；SDK 使用主仓库的导入前缀，架构检查仍单独禁止核心引用 SDK 的运行时和文件实现。
 
 - creative：`provider/openai.go` 可以读取 `upstream/openai` 的共享 Images 响应解析器，让非流式任务使用仅流式的提供商；这项依赖按文件限制，其余创作台代码沿用已有范围。
 
@@ -280,13 +282,14 @@ Testcontainers 的启动函数可能同时返回已创建的容器和错误。�
 | 任意文件 | `git diff --check` |
 | `backend/**/*.go` | Go 格式、arch-go，改动包的 golangci-lint（`--new-from-rev`，带 integration 标签）和 `go test` |
 | `backend/go.mod`、`backend/go.sum` | 同上，lint 和测试范围扩大到整个模块 |
+| `tools/architecture/` | 重新扫描后端源码，执行架构和文件布局检查，禁用 Go 测试结果缓存 |
 | `frontend/src`、`frontend/public` | 全量前端格式、ESLint、注释、依赖、UI token、类型和检查脚本测试；应用测试使用 `vitest related`，删除源文件时运行完整 Vitest |
 | `frontend` 下的其他文件 | 完整前端静态检查、检查脚本测试和 Vitest；package、锁文件或 workspace 配置改动时先冻结安装 |
 | `backend/internal/pkg/locale/*.json` | 引用这些文件的前端测试 |
 | `deploy/`、`tools/goreleaser*` | `make test-scripts` |
 | `tools/*.py`、`tools/declorder/`、`.githooks/` | `make test-tools` |
 
-快检使用 Go 测试缓存，没有改动的包直接复用上次结果。集成测试、前端生产构建和改动包的下游使用方由 CI 检查。快检失败会阻止推送，修复后重新推送；确需跳过时使用 `git push --no-verify`。手动执行 `make check` 时，基准默认取上游分支的共同祖先，也可以传 `BASE=<提交>`。
+包级单元测试使用 Go 测试缓存，没有改动的包直接复用上次结果。架构测试跨模块读取后端源码，以 `-count=1` 每次重新扫描；架构规则自身变化也会触发这项检查。集成测试、前端生产构建和改动包的下游使用方由 CI 检查。快检失败会阻止推送，修复后重新推送；确需跳过时使用 `git push --no-verify`。手动执行 `make check` 时，基准默认取上游分支的共同祖先，也可以传 `BASE=<提交>`。
 
 ### CI
 
@@ -295,6 +298,7 @@ Testcontainers 的启动函数可能同时返回已创建的容器和错误。�
 | job | 内容 |
 | --- | --- |
 | go-lint | `make lint-go`、`make test-tools`、`make fmt-go-check` |
+| plugin-sdk | 独立 Go SDK 的 lint、测试和 proto 重生成检查，Web SDK 的格式、类型、构建测试及最小 Vue SFC 消费夹具 |
 | go-test | `make test-go` |
 | go-integration | 安装 PostgreSQL 18 客户端，再执行 `make test-integration` |
 | frontend | `make lint-frontend`、`make test-frontend` |
@@ -359,6 +363,8 @@ make build
 
 Vue 的最低版本为 `3.5.42`，该版本修复了 `@vue/server-renderer` 属性名检查中的 XSS 漏洞。`frontend/pnpm-workspace.yaml` 将低于 `1.2.2` 的 `source-map-js` 依赖提升到修复版本，覆盖 Vue 编译器和 i18n 引入的索引偏移 DoS 漏洞。更新这些依赖时同步维护锁文件，并运行前端测试、生产构建和安全扫描。
 
+Vue I18n 的最低版本为 `11.4.16`，消息编译器 `@intlify/message-compiler` 固定为同一版本。该版本包含 [GHSA-83rm-6c8r-g728](https://github.com/advisories/GHSA-83rm-6c8r-g728) 的 `srcdoc` 转义修复；9.x 和 10.x 已停止维护，没有对应补丁。应用使用 Composition API，Vite 沿用 runtime 分发，11.x 默认启用 JIT，不再设置旧的 `__INTLIFY_JIT_COMPILATION__` 开关。升级时验证真实中英文词条、占位符、HTML 转义、语言切换和生产构建，并确认锁文件不再保留受影响的旧版 `@intlify` 包。
+
 Axios 的 Node 重定向依赖 `follow-redirects` 通过 workspace override 固定低版本的替换值为 `1.16.1`，修复数组形式请求头和特殊字符敏感请求头在跨域重定向时的剥离问题。对应公告为 [GHSA-q3jh-wrc6-jgq8](https://github.com/advisories/GHSA-q3jh-wrc6-jgq8) 和 [GHSA-8r9p-f939-6h3c](https://github.com/advisories/GHSA-8r9p-f939-6h3c)；安全检查继续使用现有高危例外规则。
 
 DOMPurify 用于 Markdown 页面、公告、支付说明和 SVG 图标的内容清理。直接依赖和 workspace override 的最低版本均为 `3.4.17`，包含 [GHSA-cg2g-xh64-v4q7](https://github.com/advisories/GHSA-cg2g-xh64-v4q7) 和 [GHSA-mrv2-3pqr-j5jr](https://github.com/advisories/GHSA-mrv2-3pqr-j5jr) 的修复。更新时同步锁文件，并验证 HTML 内容清理、SVG 图形与滤镜保留、前端构建和安全审计。
@@ -369,6 +375,14 @@ DOMPurify 用于 Markdown 页面、公告、支付说明和 SVG 图标的内容�
 ## 提交与文档
 
 提交信息遵循 Conventional Commits，例如 `feat(gateway): ...`、`fix(billing): ...`、`docs(project): ...`。一次提交围绕一个可以验证的目的，生成文件、迁移和接口测试，和它们的源码变更一起提交。
+
+### GitHub Issue 与 PR
+
+人工提交 Issue 使用 [`.github/ISSUE_TEMPLATE/`](../../.github/ISSUE_TEMPLATE/) 中的英文 Bug 或功能请求表单，空白 Issue 入口关闭。普通 PR 使用[英文模板](../../.github/PULL_REQUEST_TEMPLATE.md)。Issue 与 PR 的撰写内容统一使用英文，不使用 emoji；用户原话引用保留原文。新功能先关联 Issue，较大或方向性变更先与维护者达成一致；验证记录需要实际命令或操作与观察结果，UI 变更附截图或录屏，Bug 修复说明复现过程和修复后的表现。
+
+普通模板里的隐藏说明将 Agent 引导到 [Issue 专用模板](../../.agents/github/ISSUE.md)和 [PR 专用模板](../../.agents/github/PR.md)，入口规则同时写在 [AGENTS.md](../../AGENTS.md)。Agent 模板保留工具信息、用户原始请求及后续纠正、调查证据、验证结果和未验证范围；缺少必需事实时，Agent 应先追问，不能猜测后提交。为项目所有者创建 PR 时，默认使用普通英文模板，只有所有者明确要求时才用 Agent 模板。外部贡献者由 Agent 创建 PR 时，需要声明 AI 参与。
+
+受理范围依据[提供商能力矩阵](../interfaces/upstream_provider_matrix.md)和各平台文档。受支持的 Codex、OAuth 或 coding 模式，以及 TokenRouter 自身的转发和错误处理问题，仍按模板受理；仅原样转发的上游报错和第三方服务独有的问题，应先交由对应提供方处理。验证命令按本文的[验证策略](#验证策略)选择，记录实际执行范围。模板的来源、适配记录和许可见[模板说明](../../.github/NOTICE.templates.md)。
 
 ### 前端格式化与静态检查
 
@@ -419,6 +433,10 @@ DOMPurify 用于 Markdown 页面、公告、支付说明和 SVG 图标的内容�
 
 项目内置 [tr-release 技能](../../.agents/skills/tr-release/SKILL.md)，用于准备版本范围、核对发布说明和发布验收。Release 描述默认展示英文；技能在发布流程完成后，将完整的简体中文译文追加到描述最底部的「中文翻译」折叠区，覆盖更新说明、安装和文档部分。在仓库根目录运行 `python3 .agents/skills/tr-release/scripts/tr_release.py --prepare` 获取待发布范围。
 
+技能在发布网关前分别检查 Go SDK 和 Web SDK 相对各自最近已发布版本的有效变化，由技能直接完成必要的 SDK 发布，不使用 SDK 发布 CI。两个 SDK 独立保持 `0.x.y`，兼容修复递增 y，新增能力或不兼容变化递增 x。发布工具列出完整路径差异，审阅者逐项说明交付影响；纯测试、格式和开发文档变化不单独发版。
+
+SDK 版本准备先提交并通过 CI，再固定网关与 SDK 的发布 SHA。Go SDK 使用模块标签和非 Latest 的 GitHub Release；Web SDK 发布到 npm 并记录独立来源标签。网关发布命令必须携带 SDK 审阅文件，脚本重新检查远端版本、来源提交、Go 公共下载和 npm 完整性；缺失、冲突或部分发布均阻止创建网关标签。已完成的 SDK 发布在重试时复用，不覆盖旧标签或重复发布已被接受的 npm 包。审阅文件保留在仓库外，详细命令见技能的 SDK 发布引用文档。
+
 `.github/workflows/release.yml` 由 `v*` tag 或手动 dispatch 触发。标准发布只构建一次前端，再把 Linux、Windows 和 macOS 的五个 Go 目标，分配到独立的 runner 并行编译；最后的 job 通过 `tools/goreleaser_prebuilt.sh` 把这些二进制导入 GoReleaser，统一生成 Release 归档、校验和、双架构镜像和 manifest。GoReleaser 使用 `tokenrouter` build ID 生成五个平台归档，每个归档包含 `tokenrouter` 可执行文件，镜像复用其中的 Linux 二进制。
 
 每个镜像架构只构建一次，同时打上 GHCR 和可选的 DockerHub 标签；没有配置 DockerHub 时，不会创建占位镜像。simple release 跳过二进制矩阵，只构建精简的镜像集合。workflow 从 annotated tag 的 body 读取 release notes，成功后把 `backend/cmd/server/VERSION` 同步回默认分支。
@@ -427,6 +445,6 @@ DOMPurify 用于 Markdown 页面、公告、支付说明和 SVG 图标的内容�
 
 缺少 Secret 时通知步骤输出警告并跳过。发送失败会显示警告，发布结果仍为成功。脚本等待 Discord 返回消息回执；网络超时后由维护者检查频道，确认消息是否送达。重跑已成功的通知会再发送一条消息。GitHub feed 的提交动态使用仓库 push Webhook，发布公告由 Release workflow 发送。
 
-发布之前，确认目标提交已经推送、CI 通过、数据库迁移可以滚动升级，并且备份已经验证。发布之后，检查 Release、镜像、二进制、VERSION 的回写和部署的冒烟测试；tag 只标识代码版本，迁移和恢复的检查仍然要做。
+发布之前，确认目标提交已经推送、CI 通过、数据库迁移符合单实例前后端整体升级流程，并且备份已经验证。发布之后，检查 Release、镜像、二进制、VERSION 的回写和部署的冒烟测试；tag 只标识代码版本，迁移和恢复的检查仍然要做。
 
 相关文档：[项目总览](../project_overview.md)、[系统架构](../architecture/system_architecture.md)、[配置](../interfaces/configuration.md)、[部署与数据库迁移](deployment_and_migrations.md)、[版本升级说明](upgrade_notes.md)、[运维目录](index.md)。

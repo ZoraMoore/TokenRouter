@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
+	"github.com/TokenFlux/TokenRouter/internal/usage"
 )
 
 // testing.go normalizes provider test requests, coordinates guarded execution,
@@ -81,6 +82,9 @@ type TestEvent struct {
 // test. Its pointed kind and SystemOne bytes remain caller-owned and stable
 // until Test returns.
 type TestRequest struct {
+	RequestSource  string // internal caller source, never upstream controlled
+	RequestedModel string // original model before group mapping
+	OperatorUserID *int64 // optional initiating administrator identifier
 	// ProtocolRoute fixes a group probe's entry and upstream endpoint together.
 	// Its zero value retains the standalone Protocol selector and type inference.
 	ProtocolRoute TestProtocolRoute
@@ -88,6 +92,9 @@ type TestRequest struct {
 	// input requires a provider whose native protocols include SystemOne, and the
 	// caller keeps its bytes stable through execution.
 	SystemOne json.RawMessage
+	// SystemOneImages carries the caller's explicit TypeSafe image opt-in header.
+	// Scheduled probes leave it empty and retain their text-only request behavior.
+	SystemOneImages string
 
 	ProviderID int64 // selected provider record identifier
 	// GroupID selects the model attribute profile for this test. Zero uses
@@ -393,6 +400,21 @@ func (s *TestService) ObserveScheduledAuth(ctx context.Context, id int64, model 
 
 // testTarget 让手动检测在刚校验过的账号快照上执行一次。
 func (s *TestService) testTarget(ctx context.Context, target TestTarget, request TestRequest, sink TestEventSink) error {
+	if _, exists := usage.SystemRequestFromContext(ctx); !exists {
+		source := request.RequestSource
+		if source == "" {
+			source = usage.SourceProviderTest
+			if request.Automatic {
+				source = usage.SourceScheduledTest
+			}
+		}
+		requestedModel := request.RequestedModel
+		if requestedModel == "" {
+			requestedModel = request.Model
+		}
+		ctx = usage.WithSystemRequest(ctx, usage.SystemRequest{MappedModel: request.Model, Source: source, OperatorUserID: request.OperatorUserID, GroupID: request.GroupID, RequestedModel: requestedModel, Automatic: request.Automatic})
+	}
+
 	if s.options.PrepareContext != nil {
 		ctx = s.options.PrepareContext(ctx)
 	}

@@ -39,7 +39,7 @@ type pelicanTargets struct {
 func pelicanReadAuth(keys *apikey.APIKeyService, cfg *config.Config) gin.HandlerFunc {
 	options := keyhttp.AuthenticationOptions{
 		ClientIP: func(c *gin.Context) string {
-			return clientip.GetSecurityClientIP(c, cfg.TrustForwardedIPForAPIKeyACL())
+			return clientip.GetSecurityClientIP(c, cfg.TrustForwardedHeaders())
 		},
 		AbuseClientKey: middleware.InvalidAuthClientKey,
 		NonConsuming:   func(*gin.Context) bool { return true },

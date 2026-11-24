@@ -10,6 +10,7 @@ import type { RechargeCoupon, RechargeCouponTerms, SubscriptionPlan } from '@/ap
 export type RedeemCodeType =
   | 'balance'
   | 'admin_balance'
+  | 'plugin_balance'
   | 'concurrency'
   | 'admin_concurrency'
   | 'subscription'
@@ -37,7 +38,9 @@ export interface RedeemCode {
   plan_id?: number | null // Subscription plan identifier.
   coupon_terms?: RechargeCouponTerms // Recharge coupon terms.
   coupon?: RechargeCoupon // Claimed recharge coupon.
-  notes?: string | null // Administrator record notes.
+  // A present day count freezes subscription duration; missing or null retains the plan default at redemption.
+  validity_days?: number | null
+  notes?: string | null // Visible adjustment reason.
   user?: User // Expanded account details.
   plan?: SubscriptionPlan // Granted subscription plan details.
 }

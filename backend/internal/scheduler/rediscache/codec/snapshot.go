@@ -225,6 +225,10 @@ func filterSchedulerCredentials(credentials map[string]any) map[string]any {
 	// retain the configured identity, model and protocol fields their provider
 	// methods consume.
 	keys := []string{
+		// Attribute lookup distinguishes relay models from the platform's official
+		// service before hydration; omitting the address can reject valid image
+		// references.
+		"base_url",
 		"model_mapping",
 		"compact_model_mapping",
 		"model_whitelist",

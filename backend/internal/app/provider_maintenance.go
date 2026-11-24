@@ -26,7 +26,7 @@ func provideProviderMaintenance(
 	manager *lifecycle.Manager,
 ) *providerhttp.MaintenanceHandler {
 	ops := providerpostgres.NewOperationStore(db)
-	store := providerpostgres.NewMaintenanceStore(db, providers, time.Duration(cfg.RateLimit.OAuth401CooldownMinutes)*time.Minute)
+	store := providerpostgres.NewMaintenanceStore(db, providers, time.Duration(cfg.Provider.Cooldown.OAuth401Minutes)*time.Minute)
 	targets := maintenanceTargets{providers: providers, groups: groups}
 	location := time.Local
 	if zone, err := time.LoadLocation(cfg.Timezone); cfg.Timezone != "" && err == nil {

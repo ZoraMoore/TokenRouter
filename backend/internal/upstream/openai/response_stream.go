@@ -67,11 +67,9 @@ type StreamOptions struct {
 	// FirstOutputTimeout measures an elapsed budget from startTime and needs staged
 	// progress completion to stop its deadline. StreamInterval checks inactivity
 	// from producer read arrival, independently of time spent in client conversion.
-	// KeepaliveInterval checks successful downstream write inactivity and skips
-	// heartbeat insertion while an SSE event remains open. Nonpositive values
-	// disable each respective timer; the first uses one deadline, while the other
-	// two use ticks and their independently updated activity clocks.
-	FirstOutputTimeout, StreamInterval, KeepaliveInterval time.Duration
+	// Nonpositive values disable the respective timer. The first uses one
+	// deadline; the read-idle timer uses independently updated arrival evidence.
+	FirstOutputTimeout, StreamInterval time.Duration
 	// MaxLineSize sets scanner token growth in bytes; the initial pooled
 	// sixty-four-KiB buffer can accept a token larger than a smaller configured
 	// budget.
@@ -81,10 +79,6 @@ type StreamOptions struct {
 	// client headers; its returned attempt header map stays available until a
 	// progress-event commit opportunity.
 	PrepareHeaders func(http.Header, bool, http.Header) http.Header
-	// StagedHeadersCommitted observes header application during progress completion
-	// when the staged map is nonempty and the writer is still uncommitted; it has
-	// no independent once guard.
-	StagedHeadersCommitted func(http.Header)
 	// Observe sees raw upstream data and effective event type before lifecycle
 	// normalization, model rewriting, client-tool restoration, or delivery trimming
 	// occurs.
@@ -187,10 +181,6 @@ type StreamOptions struct {
 	// and queued-event acknowledgment; it receives start, model, reasoning level,
 	// budget, label, and headers.
 	FirstOutputError func(time.Time, string, string, time.Duration, string, http.Header) error
-	// KeepaliveBytes records actual comment-write bytes outside the native attempt
-	// stage, allowing caller output policy to distinguish heartbeat commitment from
-	// content.
-	KeepaliveBytes func(int)
 	// BuildOpenAIResponseFailedSSE builds a failed terminal for a retained Codex
 	// bare error when no authoritative response.failed arrived, using its retained
 	// error evidence.
@@ -264,7 +254,7 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 	c.Header("Connection", "keep-alive")
 	c.Header("X-Accel-Buffering", "no")
 
-	// Unstaged attempts can expose request ID immediately; staged headers wait
+	// Unstaged attempts prepare request ID immediately; staged headers wait
 	// for progress and cannot be applied after the client writer has committed.
 	if !stageFirstOutput && resp.Header.Get("x-request-id") != "" {
 		v := resp.Header.Get("x-request-id")
@@ -279,7 +269,6 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 				c.Writer.Header().Add(key, value)
 			}
 		}
-		options.StagedHeadersCommitted(attemptResponseHeaders)
 		// Reapply framing headers after approved provider values, preventing
 		// an upstream content type or cache setting from replacing the gateway's SSE format.
 		c.Header("Content-Type", "text/event-stream")
@@ -365,19 +354,6 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 		intervalCh = intervalTicker.C
 	}
 
-	keepaliveInterval := options.KeepaliveInterval
-	// Client heartbeat ticks use successful downstream writes as their clock,
-	// allowing activity during upstream preamble staging without redefining retry commitment.
-	var keepaliveTicker *time.Ticker
-	if keepaliveInterval > 0 {
-		keepaliveTicker = time.NewTicker(keepaliveInterval)
-		defer keepaliveTicker.Stop()
-	}
-	var keepaliveCh <-chan time.Time
-	if keepaliveTicker != nil {
-		keepaliveCh = keepaliveTicker.C
-	}
-
 	var firstOutputTimer *time.Timer
 	var firstOutputCh <-chan time.Time
 	if firstOutputTimeout > 0 {
@@ -406,11 +382,6 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 		firstOutputTimer = nil
 		firstOutputCh = nil
 	}
-	// Track downstream writes separately from upstream reads: pre-output failover
-	// can buffer response.created / response.in_progress, so keepalive must be
-	// based on downstream idle time.
-	lastDownstreamWriteAt := time.Now()
-
 	// Latch error delivery before flushing/writing a Responses-shaped event,
 	// so another read or timeout failure cannot attempt a duplicate error after partial delivery.
 	errorEventSent := false
@@ -474,7 +445,6 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 					options.Logf("Client disconnected during streaming flush, continuing to drain upstream for billing")
 				} else {
 					clientOutputStarted = true
-					lastDownstreamWriteAt = time.Now()
 				}
 			}
 		}
@@ -512,7 +482,6 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 			return
 		}
 		clientOutputStarted = true
-		lastDownstreamWriteAt = time.Now()
 	}
 
 	needModelReplace := originalModel != mappedModel
@@ -566,7 +535,6 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 			return
 		}
 		clientOutputStarted = true
-		lastDownstreamWriteAt = time.Now()
 	}
 	synthesizeBareErrorFailure := func() bool {
 		if !codexFailureTerminal || !sawBareError || sawResponseFailed || clientDisconnected || ctx.Err() != nil {
@@ -588,7 +556,11 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 		failureDelivered = true
 		return true
 	}
+	var flushHeartbeatFrames func()
 	finalizeStream := func() (*StreamingResult, error) {
+		if flushHeartbeatFrames != nil {
+			flushHeartbeatFrames()
+		}
 		if stageFirstOutput && eventInProgress {
 			// EOF can finish data without a separator; complete its staged state
 			// before terminal selection so available event evidence is not left waiting
@@ -632,6 +604,9 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 		return resultWithUsage(), nil
 	}
 	handleScanErr := func(scanErr error) (*StreamingResult, error, bool) {
+		if scanErr != nil && flushHeartbeatFrames != nil {
+			flushHeartbeatFrames()
+		}
 		if scanErr == nil {
 			return nil, nil, false
 		}
@@ -692,7 +667,7 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 	}
 	var lifecycleNormalizer wire.ResponseLifecycleNormalizer
 	pendingLifecycleHeader := ""
-	processSSELine := func(line string, queueDrained bool) {
+	processOutputLine := func(line string, queueDrained bool) {
 		if streamEarlyErr != nil {
 			return
 		}
@@ -1021,8 +996,8 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 			}
 			return
 		}
-		// Non-guarded streams retain upstream's event-boundary flushing: a keepalive
-		// or queue-drain flush must never split an open SSE event.
+		// Non-guarded streams retain upstream's event-boundary flushing: a
+		// queue-drain flush must never split an open SSE event.
 		shouldFlush := false
 		if line == "" {
 			pendingLifecycleHeader = ""
@@ -1053,7 +1028,6 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 						options.Logf("Client disconnected during streaming flush, continuing to drain upstream for billing")
 					} else {
 						clientOutputStarted = true
-						lastDownstreamWriteAt = time.Now()
 					}
 				}
 			}
@@ -1064,9 +1038,23 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 		}
 	}
 
+	var heartbeatFilter upstream.SSEHeartbeatLineFilter
+	// Parse only retained lines so upstream heartbeats cannot close the first-output
+	// retry window. Scanner arrival timestamps still include all upstream reads.
+	processSSELine := func(line string, queueDrained bool) {
+		for _, filtered := range heartbeatFilter.Push([]byte(line + "\n")) {
+			processOutputLine(strings.TrimSuffix(string(filtered), "\n"), queueDrained)
+		}
+	}
+	flushHeartbeatFrames = func() {
+		for _, filtered := range heartbeatFilter.Flush() {
+			processOutputLine(strings.TrimSuffix(string(filtered), "\n"), true)
+		}
+	}
+
 	// With all timers disabled, direct scanning uses the same processing and
 	// failure machinery while returning its pooled buffer only after the synchronous reader exits.
-	if streamInterval <= 0 && keepaliveInterval <= 0 && firstOutputTimeout <= 0 {
+	if streamInterval <= 0 && firstOutputTimeout <= 0 {
 		defer httpclient.PutSSEScannerBuf64K(scanBuf)
 		for documentScanner.Scan() {
 			processSSELine(documentScanner.Text(), true)
@@ -1229,43 +1217,6 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 			return resultWithUsage(), options.FirstOutputError(startTime, originalModel, reasoningEffort,
 				firstOutputTimeout, "semantic_output", resp.Header,
 			)
-
-		case <-keepaliveCh:
-			if clientDisconnected {
-				continue
-			}
-			if eventInProgress {
-				continue
-			}
-			if time.Since(lastDownstreamWriteAt) < keepaliveInterval {
-				continue
-			}
-			if stageFirstOutput {
-				// Send stable comments outside attempt storage and record actual bytes;
-				// caller retry policy excludes them, while physical HTTP commitment can
-				// prevent later provider-header application.
-				n, err := w.Write([]byte(":\n\n"))
-				options.KeepaliveBytes(n)
-				if err != nil {
-					clientDisconnected = true
-					options.Logf("Client disconnected during streaming, continuing to drain upstream for billing")
-					continue
-				}
-				flusher.Flush()
-				lastDownstreamWriteAt = time.Now()
-				continue
-			}
-			if _, err := writePendingString(":\n\n"); err != nil {
-				clientDisconnected = true
-				options.Logf("Client disconnected during streaming, continuing to drain upstream for billing")
-				continue
-			}
-			if err := flushBuffered(); err != nil {
-				clientDisconnected = true
-				options.Logf("Client disconnected during keepalive flush, continuing to drain upstream for billing")
-			} else {
-				lastDownstreamWriteAt = time.Now()
-			}
 		}
 	}
 }

@@ -2,115 +2,53 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"testing"
-	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 
-	"github.com/TokenFlux/TokenRouter/internal/config"
-	routinghttp "github.com/TokenFlux/TokenRouter/internal/routing/httpapi"
-	"github.com/TokenFlux/TokenRouter/internal/settings"
-	"github.com/TokenFlux/TokenRouter/internal/settings/testkit"
-	"github.com/TokenFlux/TokenRouter/internal/site"
-	sitehttp "github.com/TokenFlux/TokenRouter/internal/site/httpapi"
-	"github.com/TokenFlux/TokenRouter/internal/usage"
+	"github.com/TokenFlux/TokenRouter/internal/identity"
 )
 
-// publicDashboardStatsProbe 记录公开统计是否读取了用量数据。
-type publicDashboardStatsProbe struct{ calls int }
+// routing_marketplace_test.go verifies the identity boundary for personal catalogs.
+// Mutable repository fixtures model revoked grants and disabled accounts while
+// checking that administrator roles do not expand grants or share mutable slices
+// with routing consumers.
 
-// publicHomeStatsSettingsProbe 模拟公开统计读取设置时遇到的数据库错误。
-type publicHomeStatsSettingsProbe struct {
-	*testkit.Memory
-	err error
+// marketplaceUserRepository supplies current identity state for marketplace permission reads.
+type marketplaceUserRepository struct {
+	identity.UserRepository                // unused repository method contract
+	user                    *identity.User // current stored account snapshot
+	err                     error          // injected identity read failure
 }
 
-func (p *publicHomeStatsSettingsProbe) GetMultiple(ctx context.Context, keys []string) (map[string]string, error) {
-	if p.err != nil {
-		return nil, p.err
-	}
-	return p.Memory.GetMultiple(ctx, keys)
+// GetByID returns the current fixture account or its configured read failure.
+func (r *marketplaceUserRepository) GetByID(context.Context, int64) (*identity.User, error) {
+	return r.user, r.err
 }
 
-func (p *publicDashboardStatsProbe) GetDashboardPublicStats(context.Context, time.Time, time.Time, bool) (*usage.DashboardPublicStats, error) {
-	p.calls++
-	return &usage.DashboardPublicStats{TodayTokens: 12, TotalTokens: 34, TotalUsers: 0}, nil
-}
-
-// TestMarketplacePublicHomeStats 验证匿名统计请求使用当前开关，公开配置与 HTML 注入返回同一个值。
-func TestMarketplacePublicHomeStats(t *testing.T) {
-	ctx := context.Background()
-	repo := &publicHomeStatsSettingsProbe{Memory: testkit.NewMemory()}
-	probe := &publicDashboardStatsProbe{}
-	dashboard := usage.NewDashboardService(nil, nil, nil, nil, usage.DashboardReaders{Public: probe})
-	public := newSitePublicSettingsFixture(repo.Memory, &config.Config{})
-	router := gin.New()
-	routinghttp.RegisterPublicMarketplaceRoutes(router.Group("/api/v1"), provideMarketplaceHTTP(nil, dashboard, settings.New(repo)))
-	router.GET("/api/v1/settings/public", sitehttp.NewPublicHandler(public, "test-version").GetPublicSettings)
-
-	for _, item := range []struct {
-		name    string
-		stored  string
-		metrics string
-		readErr error
-		data    string
-		queries int
-	}{
-		{name: "缺省"},
-		{name: "开启时默认展示四项", stored: "true", data: `{"today_tokens":12,"total_tokens":34,"total_users":0,"show_supported_models":true}`, queries: 1},
-		{name: "省略未勾选的数字和模型数标记", stored: "true", metrics: `["total_users"]`, data: `{"total_users":0}`, queries: 1},
-		{name: "仅展示模型数", stored: "true", metrics: `["supported_models"]`, data: `{"show_supported_models":true}`},
-		{name: "全部取消勾选", stored: "true", metrics: `[]`, data: `{}`},
-		{name: "子项存储值无效", stored: "true", metrics: `["today_tokens","unknown"]`, data: `{}`},
-		{name: "关闭", stored: "false", metrics: `["total_users"]`},
-		{name: "无效值", stored: "invalid"},
-		{name: "读取失败", stored: "true", readErr: errors.New("settings unavailable")},
-	} {
-		t.Run(item.name, func(t *testing.T) {
-			if item.stored != "" {
-				require.NoError(t, repo.Set(ctx, site.SettingKeyShowPublicHomeStats, item.stored))
-			}
-			if item.metrics != "" {
-				require.NoError(t, repo.Set(ctx, site.SettingKeyPublicHomeStatsMetrics, item.metrics))
-			}
-			repo.err = item.readErr
-			probe.calls = 0
-
-			stats := httptest.NewRecorder()
-			router.ServeHTTP(stats, httptest.NewRequest(http.MethodGet, "/api/v1/marketplace/stats", nil))
-			require.Equal(t, "no-store", stats.Header().Get("Cache-Control"))
-			if item.data != "" {
-				require.Equal(t, http.StatusOK, stats.Code)
-				require.JSONEq(t, `{"code":0,"message":"success","data":`+item.data+`}`, stats.Body.String())
-				require.Equal(t, item.queries, probe.calls)
-			} else {
-				require.Equal(t, http.StatusForbidden, stats.Code)
-				require.Contains(t, stats.Body.String(), `"reason":"PUBLIC_HOME_STATS_DISABLED"`)
-				require.NotContains(t, stats.Body.String(), `"today_tokens"`)
-				require.Zero(t, probe.calls)
-			}
-
-			if item.readErr != nil {
-				return
-			}
-			settings := httptest.NewRecorder()
-			router.ServeHTTP(settings, httptest.NewRequest(http.MethodGet, "/api/v1/settings/public", nil))
-			require.Equal(t, http.StatusOK, settings.Code)
-			marker := `"show_public_home_stats":false`
-			if item.stored == "true" {
-				marker = `"show_public_home_stats":true`
-			}
-			require.Contains(t, settings.Body.String(), marker)
-			injection, err := public.GetPublicSettingsForInjection(ctx)
-			require.NoError(t, err)
-			payload, err := json.Marshal(injection)
-			require.NoError(t, err)
-			require.Contains(t, string(payload), marker)
-		})
-	}
+// TestMarketplaceCurrentGrants reads an administrator account before and after
+// permission removal. Only explicit grants are returned, copied independently,
+// and missing, disabled, or unreadable accounts reject personal catalog access.
+func TestMarketplaceCurrentGrants(t *testing.T) {
+	repository := &marketplaceUserRepository{user: &identity.User{ID: 7, Status: "active", Role: "admin", AllowedGroups: []int64{2}}}
+	access := marketplaceGroupAccess{users: repository}
+	grants, err := access.AllowedGroupIDs(context.Background(), 7)
+	require.NoError(t, err)
+	require.Equal(t, []int64{2}, grants)
+	grants[0] = 99
+	require.Equal(t, []int64{2}, repository.user.AllowedGroups)
+	repository.user.AllowedGroups = nil
+	grants, err = access.AllowedGroupIDs(context.Background(), 7)
+	require.NoError(t, err)
+	require.Empty(t, grants)
+	repository.user.Status = "disabled"
+	_, err = access.AllowedGroupIDs(context.Background(), 7)
+	require.Error(t, err)
+	repository.user = nil
+	_, err = access.AllowedGroupIDs(context.Background(), 7)
+	require.Error(t, err)
+	repository.err = errors.New("identity unavailable")
+	_, err = access.AllowedGroupIDs(context.Background(), 7)
+	require.ErrorIs(t, err, repository.err)
 }

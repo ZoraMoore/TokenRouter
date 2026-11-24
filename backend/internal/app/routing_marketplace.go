@@ -9,6 +9,8 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/billing"
 	"github.com/TokenFlux/TokenRouter/internal/billing/pricing"
 	"github.com/TokenFlux/TokenRouter/internal/config"
+	"github.com/TokenFlux/TokenRouter/internal/identity"
+	identitypostgres "github.com/TokenFlux/TokenRouter/internal/identity/postgres"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	routinghttp "github.com/TokenFlux/TokenRouter/internal/routing/httpapi"
@@ -24,7 +26,8 @@ import (
 // receives current attributes and availability probes. Its statistics adapter
 // exposes dashboard token/user totals, while price and modality calls delegate
 // to shared billing components so public presentation uses the assembled
-// pricing readers.
+// pricing readers. Personal browsing reads explicit grants from current user
+// storage without passing identity records into routing or changing public visibility.
 
 // marketplacePrices adapts billing quotes and model modalities for marketplace
 // presentation.
@@ -38,6 +41,25 @@ type marketplacePrices struct {
 type marketplaceStats struct {
 	source *usage.DashboardService // public dashboard totals
 	store  *settings.Store         // public homepage statistics settings
+}
+
+// marketplaceGroupAccess narrows current user storage to exclusive group grants.
+type marketplaceGroupAccess struct {
+	users identity.UserRepository // current identity storage reader
+}
+
+// AllowedGroupIDs reads explicit exclusive grants without administrator bypass.
+// Missing or inactive accounts fail closed. Returned IDs are copied so callers
+// cannot mutate the identity repository's loaded permission slice.
+func (a marketplaceGroupAccess) AllowedGroupIDs(ctx context.Context, userID int64) ([]int64, error) {
+	user, err := a.users.GetByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if user == nil || !user.IsActive() {
+		return nil, apperror.Unauthorized("UNAUTHORIZED", "User not active")
+	}
+	return slices.Clone(user.AllowedGroups), nil
 }
 
 // provideMarketplace binds groups, settings, requestable models, and
@@ -93,7 +115,9 @@ func (p marketplacePrices) GetModelModalities(model string) ([]string, []string)
 	return p.calculator.GetModelModalities(model)
 }
 
-// provideMarketplaceHTTP 为市场 Handler 绑定公开统计查询。
-func provideMarketplaceHTTP(core *routing.Marketplace, dashboard *usage.DashboardService, store *settings.Store) *routinghttp.MarketplaceHandler {
-	return routinghttp.NewMarketplaceHandler(core, marketplaceStats{source: dashboard, store: store})
+// provideMarketplaceHTTP combines the marketplace with public statistics and grants.
+// The identity store supplies fresh personal permissions independently of the
+// homepage reader; the same handler serves separately registered visibility scopes.
+func provideMarketplaceHTTP(core *routing.Marketplace, dashboard *usage.DashboardService, store *settings.Store, users *identitypostgres.UserStore) *routinghttp.MarketplaceHandler {
+	return routinghttp.NewMarketplaceHandler(core, marketplaceStats{source: dashboard, store: store}, marketplaceGroupAccess{users: users})
 }

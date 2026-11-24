@@ -9,6 +9,7 @@ import requests from './requests'
 import pelicanTests from './pelicanTests'
 import providerIQ from './providerIQ'
 import scheduledTasks from './scheduledTasks'
+import plugins from './plugins'
 
 // index.ts assembles the English interface catalog from domain dictionaries and
 // shared legal and localization messages. Named request and administrator
@@ -19,6 +20,7 @@ export default {
   providerIQ,
   pelicanTests,
   scheduledTasks,
+  plugins,
   requests,
   legal: {
     login: 'Log in',
@@ -45,7 +47,7 @@ export default {
     back: 'Go back',
     dashboard: 'Go to dashboard',
     help: 'Need help?',
-    support: 'Contact support',
+    support: 'Contact Us',
   },
 
   localization: {

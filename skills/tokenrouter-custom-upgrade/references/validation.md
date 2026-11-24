@@ -52,7 +52,7 @@ Use an immutable custom tag that includes the upstream version and customization
 
 ```bash
 docker build \
-  --file deploy/Dockerfile \
+  --file Dockerfile \
   --build-arg VERSION="$target_version" \
   --build-arg COMMIT="$source_commit" \
   --build-arg DATE="$build_date" \

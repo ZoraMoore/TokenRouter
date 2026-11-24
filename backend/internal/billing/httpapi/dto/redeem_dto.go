@@ -11,7 +11,7 @@ import (
 // redeem_dto.go defines redemption responses and decodes presence-aware expiry
 // updates.
 // Redeem responses expose entitlement amounts and the most recent successful
-// use, with ordinary users receiving notes for administrator adjustments.
+// use, with ordinary users receiving reasons for administrator and plugin adjustments.
 // Administrator responses add the full internal notes field. Batch expiry
 // updates also need to distinguish an omitted value from clearing an expiry
 // with JSON null.
@@ -22,8 +22,7 @@ import (
 // presence change. The handler decodes a fresh request and checks Set when
 // building the domain update, so omitted fields leave saved expiry in place.
 
-// RedeemCode is the user response for a redemption or administrator adjustment
-// record.
+// RedeemCode is the user response for a redemption or account adjustment record.
 type RedeemCode struct {
 	// RequiresPayment records whether redemption needs qualifying paid-order
 	// history. The service checks that condition inside the redemption
@@ -50,14 +49,20 @@ type RedeemCode struct {
 	UsedAt    *time.Time `json:"used_at"`    // latest successful redemption time
 	CreatedAt time.Time  `json:"created_at"` // redemption record creation time
 
-	PlanID      *int64                       `json:"plan_id"`
-	CouponTerms *billing.RechargeCouponTerms `json:"coupon_terms,omitempty"`
-	Coupon      *billing.RechargeCoupon      `json:"coupon,omitempty"`
+	// PlanID selects the plan for subscription entitlement codes. The response
+	// mapper retains this optional pointer from the service record for read-only
+	// consumption.
+	PlanID *int64 `json:"plan_id"` // subscription grant plan identifier
+	// ValidityDays exposes a frozen issued duration when present; omission keeps
+	// the legacy contract in which redemption uses the current plan's duration.
+	ValidityDays *int                         `json:"validity_days,omitempty"`
+	CouponTerms  *billing.RechargeCouponTerms `json:"coupon_terms,omitempty"` // recharge coupon issue terms
+	Coupon       *billing.RechargeCoupon      `json:"coupon,omitempty"`       // claimed recharge coupon
 
 	// Notes references the service record's reason for nonempty administrator
-	// balance or concurrency adjustments. Callers keep this shared string
+	// balance/concurrency adjustments and plugin balance adjustments. Callers keep this shared string
 	// unchanged; other types omit internal notes from the user response.
-	Notes *string `json:"notes,omitempty"` // visible administrator adjustment reason
+	Notes *string `json:"notes,omitempty"` // visible account adjustment reason
 
 	User *UserSummaryResponse `json:"user,omitempty"` // hydrated latest recipient details
 }

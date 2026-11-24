@@ -549,6 +549,7 @@ export default {
     typeBalance: 'Balance (Redeem)',
     typeCoupon: 'Recharge Coupon (Redeem)',
     typeAffiliateBalance: 'Balance (Affiliate Rebate)',
+    typePluginBalance: 'Balance (Plugin)',
     typeAdminBalance: 'Balance (Admin)',
     typeConcurrency: 'Concurrency (Redeem)',
     typeAdminConcurrency: 'Concurrency (Admin)',
