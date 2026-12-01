@@ -168,10 +168,11 @@ describe('AppHeader controls', () => {
     const wrapper = mountHeader()
     for (const [selector, label] of [
       ['router-link-stub[to="/models"]', 'nav.modelMarketplace'],
-      ['a[href="https://docs.example.com/"]', 'nav.docs'],
+      ['a[href="https://docs.example.com/"]', 'nav.gettingStarted'],
     ]) {
       const entry = wrapper.get(selector)
       expect(entry.classes()).toContain('header-nav-link')
+      expect(entry.attributes('aria-label')).toBe(label)
       expect(entry.get('span').text()).toBe(label)
       expect(entry.findAll('icon-stub')).toHaveLength(1)
     }

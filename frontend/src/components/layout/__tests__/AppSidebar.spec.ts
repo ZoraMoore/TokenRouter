@@ -17,10 +17,7 @@ import {
   variableInitializer,
 } from '@/__tests__/helpers/sourceSyntax'
 import AppSidebar from '../AppSidebar.vue'
-import { readFileSync } from 'node:fs'
-
-// componentSource holds the component text for source-structure checks.
-const componentSource = readFileSync('src/components/layout/AppSidebar.vue', 'utf8')
+import { pelicanVisibility } from '@/composables/usePelicanVisibility'
 import type { PluginUI } from '@/api/plugins.types'
 
 // AppSidebar.spec.ts exercises navigation visibility, width selection, and
@@ -39,7 +36,7 @@ const state = vi.hoisted(() => ({
 }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ path: '/dashboard', fullPath: '/dashboard' }),
+  useRoute: () => ({ path: '/dashboard', fullPath: '/dashboard', meta: {} }),
   useRouter: () => ({ replace: vi.fn() }),
 }))
 vi.mock('@/stores/plugins', () => ({ usePluginsStore: () => ({ plugins: state.plugins }) }))
@@ -67,7 +64,7 @@ vi.mock('@/stores', () => ({
     fetch: vi.fn(),
   }),
 }))
-// Pelican visibility stays closed so these tests do not reach the API client.
+// Pelican visibility comes from a local ref and never reaches the API client.
 vi.mock('@/composables/usePelicanVisibility', async () => {
   const { ref } = await import('vue')
   return {
@@ -85,6 +82,7 @@ beforeEach(() => {
   state.collapsed = false
   state.scrollTop = 0
   state.settings = {}
+  pelicanVisibility.value = null
   state.closeMobile.mockClear()
 })
 
@@ -255,30 +253,47 @@ describe('AppSidebar styling', () => {
 })
 
 describe('AppSidebar admin personal menu', () => {
-  it.each(['userNavItems', 'personalNavItems'])('%s 将团队和创作台紧接在兑换之后', (name) => {
-    const start = componentSource.indexOf(`const ${name} = computed`)
-    const menu = componentSource.slice(start, componentSource.indexOf('const visibleItems', start))
-    const paths = Array.from(menu.matchAll(/path: '([^']+)'/g), (match) => match[1])
+  // Both roles render their personal routes with Team and Creative Studio directly after Redeem.
+  // The same ordering is required when the administrator management sections are also visible.
+  it.each([false, true])('places Team and Creative Studio after Redeem for admin=%s', (isAdmin) => {
+    state.isAdmin = isAdmin
+    const paths = mountSidebar()
+      .findAll('router-link-stub')
+      .map((link) => link.attributes('to'))
     const redeem = paths.indexOf('/redeem')
     expect(redeem).toBeGreaterThanOrEqual(0)
     expect(paths.slice(redeem, redeem + 3)).toEqual(['/redeem', '/team', '/creative'])
   })
 
-  it('在智能运维分区显示管理入口，个人菜单和用户菜单显示样本入口', () => {
-    const section = componentSource.match(
-      /<div class="sidebar-section"[^>]*>[\s\S]*?t\('pelicanTests.smartOps'\)[\s\S]*?to="\/admin\/pelican-tests"/,
-    )
-    expect(section).not.toBeNull()
-    expect(
-      componentSource.match(/path: '\/pelican-tests',[^}]*?featureFlag: flagPelicanShowcase/g),
-    ).toHaveLength(2)
+  // Both roles receive the personal showcase link after the visibility setting becomes enabled.
+  // This change does not grant ordinary users access to the Pelican administration link.
+  it.each([false, true])('gates the personal Pelican showcase for admin=%s', async (isAdmin) => {
+    state.isAdmin = isAdmin
+    const wrapper = mountSidebar()
+    expect(wrapper.find('router-link-stub[to="/pelican-tests"]').exists()).toBe(false)
+
+    pelicanVisibility.value = { enabled: true, api_enabled: false }
+    await nextTick()
+
+    expect(wrapper.findAll('router-link-stub[to="/pelican-tests"]')).toHaveLength(1)
+    expect(wrapper.find('router-link-stub[to="/admin/pelican-tests"]').exists()).toBe(isAdmin)
   })
 
-  it('在智能运维分区显示管理员的定时任务入口', () => {
-    const section = componentSource
-      .split("t('pelicanTests.smartOps')")[1]
-      ?.split('<!-- 管理员的个人功能区 -->')[0]
-    expect(section).toContain('to="/admin/scheduled-tasks"')
+  // Administrators can reach Pelican management and scheduled tasks from Smart Ops.
+  // The section stays available when the user-facing showcase is disabled.
+  it('renders the two administration links in Smart Ops', () => {
+    state.isAdmin = true
+    const section = mountSidebar()
+      .findAll('.sidebar-section')
+      .find((item) =>
+        item.element
+          .querySelector('.sidebar-section-title')
+          ?.textContent?.includes('pelicanTests.smartOps'),
+      )
+    expect(section).toBeDefined()
+    expect(section?.findAll('router-link-stub').map((link) => link.attributes('to'))).toEqual(
+      expect.arrayContaining(['/admin/pelican-tests', '/admin/scheduled-tasks']),
+    )
   })
 })
 

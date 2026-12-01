@@ -14,7 +14,6 @@ import (
 	"github.com/tidwall/gjson"
 
 	"github.com/TokenFlux/TokenRouter/internal/infra/httpclient"
-	"github.com/TokenFlux/TokenRouter/internal/protocol/bridge"
 	wire "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 )
@@ -183,8 +182,8 @@ func ReadPassthroughStreaming(ctx context.Context, resp *http.Response, c *upstr
 	documentScanner := wire.NewSSEJSONDocumentScanner(scanner)
 
 	needModelReplace := strings.TrimSpace(originalModel) != "" && strings.TrimSpace(mappedModel) != "" && strings.TrimSpace(originalModel) != strings.TrimSpace(mappedModel)
-	responseAccumulator := bridge.NewBufferedResponseAccumulator()
-	streamDoneItems := bridge.NewResponsesStreamOutputItems()
+	responseAccumulator := wire.NewBufferedResponseAccumulator()
+	streamDoneItems := wire.NewResponsesStreamOutputItems()
 	defer func() {
 		if count := streamDoneItems.ConflictCount(); count > 0 {
 			options.Logf("Responses tool identity conflict: provider=%d count=%d", options.ProviderID, count)
@@ -369,7 +368,7 @@ scan:
 					trimmedData = strings.TrimSpace(data)
 					line = "data: " + data
 				}
-				if normalizedData, normalized := bridge.NormalizeResponsesStreamingTerminalOutput(dataBytes, responseAccumulator, streamDoneItems, streamImageOutputs); normalized {
+				if normalizedData, normalized := wire.NormalizeResponsesStreamingTerminalOutput(dataBytes, responseAccumulator, streamDoneItems, streamImageOutputs); normalized {
 					dataBytes = normalizedData
 					data = string(normalizedData)
 					trimmedData = strings.TrimSpace(data)
@@ -632,7 +631,7 @@ func ReadPassthroughSSEAsJSON(resp *http.Response, sink upstream.OutputSink, opt
 			*usage = parsedUsage
 		}
 
-		finalResponse = bridge.RepairBufferedResponsesOutput(finalResponse, bodyText)
+		finalResponse = wire.RepairBufferedResponsesOutput(finalResponse, bodyText)
 		finalResponse = options.NonStream.SupplementCompaction(finalResponse, bodyText)
 		body = finalResponse
 		if originalModel != "" && mappedModel != "" && originalModel != mappedModel {

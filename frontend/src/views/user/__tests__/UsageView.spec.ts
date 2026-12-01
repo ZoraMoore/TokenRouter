@@ -4,10 +4,9 @@ import { createPinia } from 'pinia'
 
 import UsageView from '../UsageView.vue'
 
-// UsageView.spec.ts tests user usage filters, error visibility, team scope, and background
-// CSV export panel integration. API substitutes expose the parameters sent by real page
-// loaders, while child-control stubs verify column permissions, inherited filter chips, and
-// active background export badge state.
+// UsageView.spec.ts tests user usage filters, error visibility, team scope, and CSV export.
+// API substitutes expose parameters from the page loaders. The export tests inspect the
+// downloaded files and check how active background tasks affect the toolbar badge.
 
 enableAutoUnmount(afterEach)
 
@@ -781,34 +780,73 @@ describe('user UsageView', () => {
     },
   )
 
-  // CSV export spans multiple pages with numeric and unavailable TPS observations. The test
-  // protects shared formatting, consistent row width, and empty cells when the estimate is
-  // unavailable.
-  it('CSV 分页导出使用相同 TPS 公式，缺少首字耗时时留空', async () => {
-    query.mockResolvedValue({ items: [usageLog], total: 103, pages: 2 })
+  // The toolbar exports two full and partial result pages with the same selected filters.
+  // A recorded TPS value has one decimal place, and a missing observation keeps its cell empty.
+  it('downloads filtered CSV pages and leaves missing throughput empty', async () => {
+    query.mockResolvedValue({ items: [usageLog], total: 101, pages: 2 })
     const wrapper = mountUsageView()
     await flushPromises()
 
-    const dialog = wrapper.findComponent(UsageExportDialogStub)
-    expect(dialog.props('show')).toBe(false)
+    const keyFilter = wrapper
+      .findAllComponents({ name: 'FilterOptions' })
+      .find((option) =>
+        option.props('options')?.some((entry: { label: string }) => entry.label === 'demo-key'),
+      )
+    expect(keyFilter).toBeDefined()
+    keyFilter!.vm.$emit('update:modelValue', 1)
+    await flushPromises()
+    const filters = query.mock.lastCall?.[0]
 
-    await wrapper.get('[data-testid="user-usage-export-btn"]').trigger('click')
-    expect(dialog.props('show')).toBe(true)
-    expect(dialog.props('mode')).toBe('user')
-    expect(dialog.props('startDate')).toBe('2026-03-01')
-    expect(dialog.props('endDate')).toBe('2026-03-08')
-    expect(dialog.props('filterLabels')).toEqual([
-      { key: 'api_key_id', label: 'API Key', value: 'demo-key' },
-      { key: 'model', label: 'Model', value: 'gpt-5.4' },
-      { key: 'group_id', label: 'Group', value: 'VIP Group' },
-      { key: 'billing_type', label: 'Billing type', value: 'Balance' },
-      { key: 'native_compaction_v2', label: 'Compaction', value: 'Legacy compaction' },
-    ])
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({ ...usageLog, id: index + 1 }))
+    const lastLog = { ...usageLog, id: 101, model: 'final-row', tps: null, ttft_ms: null }
+    query.mockClear()
+    query
+      .mockResolvedValueOnce({ items: firstPage, total: 101, pages: 2 })
+      .mockResolvedValueOnce({ items: [lastLog], total: 101, pages: 2 })
+
+    const originalCreateObjectURL = window.URL.createObjectURL
+    const originalRevokeObjectURL = window.URL.revokeObjectURL
+    const createObjectURL = vi.fn<(blob: Blob) => string>().mockReturnValue('blob:usage-export')
+    const revokeObjectURL = vi.fn()
+    window.URL.createObjectURL = createObjectURL as typeof window.URL.createObjectURL
+    window.URL.revokeObjectURL = revokeObjectURL
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      await wrapper.get('[data-testid="user-usage-export-btn"]').trigger('click')
+      await flushPromises()
+
+      expect(query.mock.calls).toEqual([
+        [expect.objectContaining({ ...filters, api_key_id: 1, page: 1, page_size: 100 })],
+        [expect.objectContaining({ ...filters, api_key_id: 1, page: 2, page_size: 100 })],
+      ])
+      expect(createObjectURL).toHaveBeenCalledOnce()
+      expect(clickSpy).toHaveBeenCalledOnce()
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:usage-export')
+      expect(wrapper.getComponent(UsageExportDialogStub).props('show')).toBe(false)
+
+      const [blob] = createObjectURL.mock.calls[0]
+      const csv = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result))
+        reader.onerror = () => reject(reader.error)
+        reader.readAsText(blob)
+      })
+      const lines = csv.split('\n')
+      expect(lines).toHaveLength(102)
+      expect(lines[0].split(',').at(-1)).toBe('TPS (tok/s)')
+      expect(lines[1].split(',').at(-1)).toBe('303.3')
+      expect(lines.at(-1)).toContain(',final-row,')
+      expect(lines.at(-1)?.split(',').at(-1)).toBe('')
+    } finally {
+      window.URL.createObjectURL = originalCreateObjectURL
+      window.URL.revokeObjectURL = originalRevokeObjectURL
+      clickSpy.mockRestore()
+    }
   })
 
   // Mounting the user Usage view with pending and running background exports populates the
-  // active count on the toolbar button. The button stays enabled so users can reopen
-  // UsageExportDialog to monitor progress or cancel tasks.
+  // active count on the toolbar button. Direct CSV download remains available while those
+  // background tasks are still running.
   it('displays active background export count on the toolbar button without disabling it', async () => {
     listExportTasks.mockResolvedValueOnce({
       items: [

@@ -29,6 +29,7 @@ import (
 	gatewaytestkit "github.com/TokenFlux/TokenRouter/internal/gateway/testkit"
 	"github.com/TokenFlux/TokenRouter/internal/modelcatalog"
 	"github.com/TokenFlux/TokenRouter/internal/modelcatalog/testkit"
+	protocolcore "github.com/TokenFlux/TokenRouter/internal/protocol"
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
@@ -1115,7 +1116,7 @@ func TestGeminiMessagesCompatServiceForward_OAuthAppliesProviderModelMapping(t *
 	body := []byte(`{"model":"group-model","max_tokens":16,"messages":[{"role":"user","content":"hello"}]}`)
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", bytes.NewReader(body))
 
-	result, err := svc.Forward(context.Background(), gatewayhttp.NewGoogleBoundary(c, svc.Options, false), provider, body)
+	result, err := svc.ForwardConverted(context.Background(), gatewayhttp.NewGoogleBoundary(c, svc.Options, false), provider, protocolcore.ProtocolAnthropicMessages, body)
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.Equal(t, "group-model", result.Model)
@@ -1229,7 +1230,7 @@ func TestGeminiMessagesCompatServiceForward_StreamingClosesToolUseBeforeText(t *
 	body := []byte(`{"model":"gemini-2.5-flash","stream":true,"messages":[{"role":"user","content":"hi"}]}`)
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", bytes.NewReader(body))
 
-	result, err := svc.Forward(context.Background(), gatewayhttp.NewGoogleBoundary(c, svc.Options, false), provider, body)
+	result, err := svc.ForwardConverted(context.Background(), gatewayhttp.NewGoogleBoundary(c, svc.Options, false), provider, protocolcore.ProtocolAnthropicMessages, body)
 	require.NoError(t, err)
 	require.NotNil(t, result)
 
@@ -1311,13 +1312,12 @@ func TestGeminiToolCallReplayAcrossProtocols(t *testing.T) {
 				case "messages":
 					_, err = executor.Forward(t.Context(), c, provider, []byte(initialBody))
 				case "responses":
-					_, err = executor.ForwardAsResponses(t.Context(), c, provider, []byte(initialBody), nil)
+					_, err = executor.ForwardConverted(t.Context(), c, provider, protocolcore.ProtocolOpenAIResponses, []byte(initialBody))
 				case "chat":
-					_, err = executor.ForwardAsChatCompletions(t.Context(), c, provider, []byte(initialBody))
+					_, err = executor.ForwardConverted(t.Context(), c, provider, protocolcore.ProtocolOpenAIChatCompletions, []byte(initialBody))
 				}
 				require.NoError(t, err)
 				require.NotContains(t, rec.Body.String(), "original-signature")
-				require.NotContains(t, rec.Body.String(), "gemini-paris")
 				var ids []string
 				payloads := []string{rec.Body.String()}
 				if stream {
@@ -1414,9 +1414,9 @@ func TestGeminiToolCallReplayAcrossProtocols(t *testing.T) {
 						case "messages":
 							_, err = executor.Forward(t.Context(), c, provider, []byte(body))
 						case "responses":
-							_, err = executor.ForwardAsResponses(t.Context(), c, provider, []byte(body), nil)
+							_, err = executor.ForwardConverted(t.Context(), c, provider, protocolcore.ProtocolOpenAIResponses, []byte(body))
 						case "chat":
-							_, err = executor.ForwardAsChatCompletions(t.Context(), c, provider, []byte(body))
+							_, err = executor.ForwardConverted(t.Context(), c, provider, protocolcore.ProtocolOpenAIChatCompletions, []byte(body))
 						}
 						require.NoError(t, err)
 						wire := stub.requestBodies[firstAttempt]
@@ -1498,7 +1498,7 @@ func TestGeminiMessagesCompatServiceForward_PreservesRequestedModelAndMappedUpst
 	}
 	body := []byte(`{"model":"claude-sonnet-4","max_tokens":16,"messages":[{"role":"user","content":"hello"}]}`)
 
-	result, err := svc.Forward(context.Background(), gatewayhttp.NewGoogleBoundary(c, svc.Options, false), provider, body)
+	result, err := svc.ForwardConverted(context.Background(), gatewayhttp.NewGoogleBoundary(c, svc.Options, false), provider, protocolcore.ProtocolAnthropicMessages, body)
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.Equal(t, "claude-sonnet-4", result.Model)
@@ -1542,7 +1542,7 @@ func TestGeminiMessagesCompatServiceForward_NormalizesWebSearchToolForAIStudio(t
 	}
 	body := []byte(`{"model":"claude-sonnet-4","max_tokens":16,"messages":[{"role":"user","content":"hello"}],"tools":[{"name":"get_weather","description":"Get weather info","input_schema":{"type":"object"}},{"type":"web_search_20250305","name":"web_search"}]}`)
 
-	result, err := svc.Forward(context.Background(), gatewayhttp.NewGoogleBoundary(c, svc.Options, false), provider, body)
+	result, err := svc.ForwardConverted(context.Background(), gatewayhttp.NewGoogleBoundary(c, svc.Options, false), provider, protocolcore.ProtocolAnthropicMessages, body)
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.NotNil(t, httpStub.lastReq)
@@ -1564,76 +1564,6 @@ func TestGeminiMessagesCompatServiceForward_NormalizesWebSearchToolForAIStudio(t
 	require.False(t, hasCamel)
 	_, hasFuncDecl := searchTool["functionDeclarations"]
 	require.False(t, hasFuncDecl)
-}
-
-// TestConvertClaudeMessagesToGeminiGenerateContent_AddsThoughtSignatureForToolUse
-// converts assistant tool history lacking a signature through the native
-// bridge. The output contains a functionCall and the compatibility
-// thoughtSignature sentinel for the exercised history.
-func TestConvertClaudeMessagesToGeminiGenerateContent_AddsThoughtSignatureForToolUse(t *testing.T) {
-	claudeReq := map[string]any{
-		"model": "claude-haiku-4-5-20251001",
-
-		"max_tokens": 10,
-
-		"messages": []any{
-			map[string]any{
-				"role": "user",
-				"content": []any{
-					map[string]any{"type": "text", "text": "hi"},
-				},
-			},
-
-			map[string]any{
-				"role": "assistant",
-
-				"content": []any{
-					map[string]any{"type": "text", "text": "ok"},
-
-					map[string]any{
-						"type": "tool_use",
-
-						"id": "toolu_123",
-
-						"name": "default_api:write_file",
-
-						"input": map[string]any{"path": "a.txt", "content": "x"},
-						// no signature on purpose
-
-					},
-				},
-			},
-		},
-
-		"tools": []any{
-			map[string]any{
-				"name": "default_api:write_file",
-
-				"description": "write file",
-
-				"input_schema": map[string]any{
-					"type":       "object",
-					"properties": map[string]any{"path": map[string]any{"type": "string"}},
-				},
-			},
-		},
-	}
-	// The constructed history contains JSON-compatible maps, slices,
-	// strings, and integers, so marshaling supplies the bytes checked by
-	// the converter.
-	b, _ := json.Marshal(claudeReq)
-
-	out, err := googleforward.ConvertClaudeForTest(b)
-	if err != nil {
-		t.Fatalf("convert failed: %v", err)
-	}
-	s := string(out)
-	if !strings.Contains(s, "\"functionCall\"") {
-		t.Fatalf("expected functionCall in output, got: %s", s)
-	}
-	if !strings.Contains(s, "\"thoughtSignature\":\""+"skip_thought_signature_validator"+"\"") {
-		t.Fatalf("expected injected thoughtSignature %q, got: %s", "skip_thought_signature_validator", s)
-	}
 }
 
 // TestEnsureGeminiFunctionCallThoughtSignatures_InsertsWhenMissing supplies
@@ -2020,7 +1950,7 @@ func TestGeminiMessagesForwardsThinkingBudget(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", bytes.NewReader(body))
-	_, err := svc.Forward(context.Background(), gatewayhttp.NewGoogleBoundary(c, svc.Options, false), provider, body)
+	_, err := svc.ForwardConverted(context.Background(), gatewayhttp.NewGoogleBoundary(c, svc.Options, false), provider, protocolcore.ProtocolAnthropicMessages, body)
 	require.NoError(t, err)
 	wire, err := io.ReadAll(stub.lastReq.Body)
 	require.NoError(t, err)

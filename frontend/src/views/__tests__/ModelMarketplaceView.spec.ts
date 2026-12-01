@@ -1,5 +1,11 @@
 import { defineComponent, nextTick, reactive } from 'vue'
-import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import {
+  DOMWrapper,
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+  type VueWrapper,
+} from '@vue/test-utils'
 import { routeLocationKey } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModelMarketplaceView from '../ModelMarketplaceView.vue'
@@ -205,21 +211,26 @@ function marketplaceModel(
   }
 }
 
-// chooseFilterOption opens the toolbar filter panel when it is closed and clicks the
-// option row with the given value inside the named field. The marketplace panel has three
-// fields, so every field is expanded and no heading needs a click.
-async function chooseFilterOption(wrapper: VueWrapper, fieldLabel: string, value: string) {
+// chooseSelectOption opens a real Select and clicks its teleported option by visible label.
+// The menu renders under document.body so the interaction works in both the toolbar and sidebar.
+async function chooseSelectOption(trigger: DOMWrapper<Element>, label: string) {
+  await trigger.trigger('click')
+  const option = Array.from(
+    document.body.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]'),
+  ).find((item) => item.textContent?.trim() === label)
+  expect(option, `Selectable option ${label}`).toBeDefined()
+  await new DOMWrapper(option!).trigger('click')
+}
+
+// chooseFilterOption opens the toolbar filter when needed and delegates to its named select.
+async function chooseFilterOption(wrapper: VueWrapper, fieldLabel: string, label: string) {
   const trigger = wrapper.get('button[aria-label="common.filter"]')
   if (trigger.attributes('aria-expanded') !== 'true') await trigger.trigger('click')
-  const field = wrapper
-    .findAll('section')
-    .find((section) => section.get('button').text() === fieldLabel)
-  expect(field).toBeDefined()
-  await field!.get(`[role="option"][data-value="${value}"]`).trigger('click')
+  await chooseSelectOption(wrapper.get(`button[aria-label="${fieldLabel}"]`), label)
 }
 
 // mountMarketplace mounts the real catalog page with inert layout collaborators.
-// Filter substitutes retain user events, while model cards remain real components.
+// Real select controls and model cards retain their user interaction paths.
 // The helper drains pending promises before returning the wrapper to its caller.
 async function mountMarketplace() {
   const wrapper = mount(ModelMarketplaceView, {
@@ -269,9 +280,8 @@ describe('ModelMarketplaceView', () => {
     copyToClipboard.mockClear()
   })
 
-  // The global search palette opens the page with q set to a model ID. The page applies it
-  // as the search text, scrolls to that model's first card, and highlights every group's
-  // copy of the model, while other models are filtered out.
+  // The global search palette opens a model available in the default group. The page keeps
+  // that group selected, filters out unrelated cards, and scrolls to the highlighted model.
   it('applies the q query and highlights the requested model', async () => {
     const scrollIntoView = vi.fn()
     Element.prototype.scrollIntoView = scrollIntoView
@@ -281,11 +291,29 @@ describe('ModelMarketplaceView', () => {
     expect(
       (wrapper.get('[data-testid="marketplace-search"]').element as HTMLInputElement).value,
     ).toBe('gpt-5.5')
-    const cards = wrapper.findAll('[data-model-id="gpt-5.5"]')
-    expect(cards).toHaveLength(4)
-    expect(cards.every((card) => card.classes('marketplace-card-flash'))).toBe(true)
+    expect(wrapper.get('[data-testid="marketplace-group-section"] h2').text()).toBe('Plus')
+    expect(wrapper.get('[data-model-id="gpt-5.5"]').classes()).toContain('marketplace-card-flash')
     expect(scrollIntoView).toHaveBeenCalledOnce()
     expect(wrapper.find('[data-model-id="legacy-unpriced"]').exists()).toBe(false)
+  })
+
+  // A model opened from global search is offered in another group. The page switches to
+  // that matching group before scrolling and highlighting its model card.
+  it('opens the matching group when a q model is outside the selected group', async () => {
+    const fixture = marketplaceFixture()
+    fixture[1].models = [marketplaceModel('pro-only', 'Pro Only', tokenPricing)]
+    getAvailableMarketplaceModels.mockResolvedValueOnce(fixture)
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const wrapper = await mountMarketplace()
+    expect(wrapper.get('[data-testid="marketplace-group-section"] h2').text()).toBe('Plus')
+
+    routeState.query = { q: 'pro-only' }
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="marketplace-group-section"] h2').text()).toBe('Pro')
+    expect(wrapper.get('[data-model-id="pro-only"]').classes()).toContain('marketplace-card-flash')
+    expect(scrollIntoView).toHaveBeenCalledOnce()
   })
 
   // Guest browsing stays on the public endpoint even though personal browsing exists.
@@ -361,11 +389,14 @@ describe('ModelMarketplaceView', () => {
   // Switching accounts clears rendered private data before the new read completes.
   // A selected group absent from the new account resets so its catalog remains visible.
   it('clears prior account groups and resets an unavailable group filter', async () => {
+    const fixture = marketplaceFixture()
     getAvailableMarketplaceModels.mockResolvedValueOnce([
-      { ...marketplaceFixture()[0], is_exclusive: true },
+      { ...fixture[0], is_exclusive: true },
+      { ...fixture[1], is_exclusive: true },
     ])
     const wrapper = await mountMarketplace()
-    await chooseFilterOption(wrapper, 'marketplace.filterGroup', '1')
+    await wrapper.findAll('aside button[aria-pressed]')[1].trigger('click')
+    expect(wrapper.get('[data-testid="marketplace-group-section"] h2').text()).toBe('Pro')
     let resolveNew!: (groups: MarketplaceGroup[]) => void
     getAvailableMarketplaceModels.mockImplementationOnce(
       () =>
@@ -377,7 +408,7 @@ describe('ModelMarketplaceView', () => {
     await nextTick()
     expect(wrapper.find('[data-testid="group-exclusive-tag"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="marketplace-skeleton"]').exists()).toBe(true)
-    resolveNew([{ ...marketplaceFixture()[1], name: 'New account', is_exclusive: true }])
+    resolveNew([{ ...fixture[2], name: 'New account', is_exclusive: true }])
     await flushPromises()
     expect(wrapper.get('[data-testid="marketplace-group-section"] h2').text()).toBe('New account')
   })
@@ -480,6 +511,8 @@ describe('ModelMarketplaceView', () => {
     },
   )
 
+  // Manual keyword search preserves the current group when it has no matches. Mobile group
+  // selection and toolbar filters apply to the same selected group and preserve its identity.
   it('搜索和筛选显示各组的匹配数，手动切组后才显示其他组的结果', async () => {
     const fixture = marketplaceFixture()
     fixture[1].search_terms = ['Domestic Models']
@@ -499,15 +532,14 @@ describe('ModelMarketplaceView', () => {
     expect(buttons[1].text()).toContain('Pro')
     expect(buttons[1].text()).toContain('1')
 
-    // 窄屏的分组选择框和左栏按钮选择同一个分组。
-    await wrapper.get('aside [data-testid="select-option-2"]').trigger('click')
+    await chooseSelectOption(wrapper.get('aside button[aria-label="Plus"]'), 'Pro (1)')
     expect(section().get('h2').text()).toBe('Pro')
     expect(section().get('[role="status"]').text()).toBe('marketplace.modelCount 1')
     expect(section().get('article h3').text()).toBe('GPT 5.5')
 
     await search.setValue(' GPT-5.5 ')
-    await wrapper.get('[data-testid="select-option-智谱"]').trigger('click')
-    await wrapper.get('[data-testid="select-option-unpriced"]').trigger('click')
+    await chooseFilterOption(wrapper, 'marketplace.filterBrand', '智谱')
+    await chooseFilterOption(wrapper, 'marketplace.filterPricingMode', 'marketplace.unpriced')
     expect(section().text()).toContain('marketplace.emptyTitle')
     expect(section().text()).not.toContain('marketplace.otherGroupsMatch')
     await wrapper.get('[data-testid="filter-reset"]').trigger('click')
@@ -929,7 +961,7 @@ it('shows and filters custom video prices', async () => {
   const wrapper = await mountMarketplace()
   expect(wrapper.text()).toContain('768p')
   expect(wrapper.text()).toContain('marketplace.perSecond')
-  await chooseFilterOption(wrapper, 'marketplace.filterPricingMode', 'video')
+  await chooseFilterOption(wrapper, 'marketplace.filterPricingMode', 'marketplace.videoPricing')
   expect(wrapper.text()).toContain('Custom Video')
   expect(wrapper.text()).not.toContain('Text Model')
   wrapper.unmount()

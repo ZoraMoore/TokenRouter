@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/TokenFlux/TokenRouter/internal/protocol/bridge"
 	wire "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 )
@@ -210,7 +209,7 @@ func ReadSSEAsJSON(ctx context.Context, resp *http.Response, c *upstream.OutputC
 		// When the terminal event has an empty output array, reconstruct
 		// output from accumulated delta events so the client gets full content.
 		// gjson Array() returns empty slice for null, missing, or empty arrays.
-		finalResponse = bridge.RepairBufferedResponsesOutput(finalResponse, bodyText)
+		finalResponse = wire.RepairBufferedResponsesOutput(finalResponse, bodyText)
 		finalResponse = options.SupplementCompaction(finalResponse, bodyText)
 		body = finalResponse
 		if originalModel != mappedModel {

@@ -142,6 +142,7 @@
             </div>
           </aside>
           <section
+            ref="modelSectionRef"
             id="marketplace-models"
             class="card min-w-0"
             aria-labelledby="marketplace-group-name"
@@ -366,6 +367,7 @@ import ProviderIcon from '@/components/common/ProviderIcon.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
+import Select from '@/components/common/Select.vue'
 import FilterDropdown from '@/components/common/FilterDropdown.vue'
 import FilterField from '@/components/common/FilterField.vue'
 import { BILLING_MODE_ICONS, withOptionIcons } from '@/components/common/filterOptionIcons'
@@ -589,10 +591,10 @@ function resetFilters() {
   resetPanelFilters()
 }
 
-// highlightModelId holds a model ID from the `q` query until the catalog has rendered
-// and its cards can be scrolled to and highlighted inside groupListRef.
+// highlightModelId holds the model requested by the route until the catalog is ready,
+// and modelSectionRef locates its card inside the currently displayed group.
 const highlightModelId = ref<string | null>(null)
-const groupListRef = ref<HTMLElement | null>(null)
+const modelSectionRef = ref<HTMLElement | null>(null)
 
 // The global search palette opens `/models?q=<model id>`, including while this page is
 // already shown. Each new `q` replaces the text query and clears the select filters,
@@ -621,23 +623,32 @@ function flashModelCard(card: HTMLElement) {
   })
 }
 
-// After the catalog finishes loading, scroll the first card whose model ID equals the
-// requested term into the middle of the viewport and highlight every group's copy of
-// that model. Terms that are not an exact model ID only filter the list. The request is
-// consumed either way, so later catalog refreshes do not scroll the page again.
+// An exact model link from global search keeps the current group if it contains the
+// model. Otherwise select the first ordered group that offers it before scrolling.
+// The menu's free-text search route also passes q, so unmatched IDs leave the current
+// group selected. Consume the highlight after rendering so refreshes do not replay it.
 watch(
   [highlightModelId, loading],
   async ([modelId, isLoading]) => {
     if (!modelId || isLoading) return
+    // hasModel checks for an exact ID, limiting automatic group changes to model links.
+    const hasModel = (group: MarketplaceGroup) => group.models.some((model) => model.id === modelId)
+    if (!selectedGroup.value || !hasModel(selectedGroup.value)) {
+      const match = filteredGroups.value.find(hasModel)
+      if (match) selectedGroupId.value = match.id
+    }
+
+    // Group selection updates the rendered cards on the next tick. A newer query or a
+    // catalog reload can take ownership before the new target is available to scroll.
     await nextTick()
-    if (highlightModelId.value !== modelId) return
+    if (highlightModelId.value !== modelId || loading.value) return
     highlightModelId.value = null
-    const cards = Array.from(
-      groupListRef.value?.querySelectorAll<HTMLElement>('[data-model-id]') ?? [],
-    ).filter((card) => card.dataset.modelId === modelId)
-    if (cards.length === 0) return
-    cards[0].scrollIntoView({ block: 'center' })
-    cards.forEach(flashModelCard)
+    const card = Array.from(
+      modelSectionRef.value?.querySelectorAll<HTMLElement>('[data-model-id]') ?? [],
+    ).find((element) => element.dataset.modelId === modelId)
+    if (!card) return
+    card.scrollIntoView({ block: 'center' })
+    flashModelCard(card)
   },
   { flush: 'post' },
 )
