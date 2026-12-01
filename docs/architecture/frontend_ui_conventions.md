@@ -131,7 +131,7 @@
 
 - 下拉容器：菜单和搜索建议列表用 `.dropdown`（含圆角、边框、阴影、深色背景，默认绝对定位与 `py-1`；需固定定位补 `fixed`，自带留白补 `py-0`）。行内 4 个 `*ActionMenu` 用 `.action-menu`（fixed 定位与面板样式），宽度类（`w-48`/`w-52`）与 `action-menu-content` 写在调用处。
 - 菜单项与导航浮层：常规项分 `.dropdown-item`（`px-4`）和 `.dropdown-item-sm`（`px-3`）。用户菜单、联系我们、语言切换等导航浮层用内缩结构：`.dropdown py-0`、`.menu-section`（`p-1.5` 带自动分隔线）、`.menu-heading`、`.menu-item`（`rounded-control` 悬停色同 `.sidebar-link`）与 `.menu-item-danger`。
-- 顶栏导航按钮：文字入口用 `.header-nav-link`（`md` 起显文字，配色同 `.text-link` 无下划线，悬停/聚焦/展开变品牌色且无底色；`md` 以下收为 36px 图标按钮）。侧栏开关 `lg` 以下保持 36px 方形点击区；纯图标按钮用 `.header-status-icon-button`。
+- 顶栏导航按钮：文字入口用 `.header-nav-link`（`md` 起显文字，常态字重与配色同 `.menu-item`（`font-medium`，浅色 `primary-900` / 深色 `dark-100`，与顶栏图标和余额同色），悬停/聚焦/展开变品牌色且无底色；`md` 以下收为 36px 图标按钮）。侧栏开关 `lg` 以下保持 36px 方形点击区；纯图标按钮用 `.header-status-icon-button`。
 - 信息提示浮层：深底提示（`HelpTooltip`、表格悬停明细等）统一用 `.tooltip-panel`（浅色 `gray-900` 白字；深色 `dark-900` 底、`dark-100` 字、`dark-600` 描边），内部分隔线用 `dark-600`。
 - 提示箭头：箭头用 `.tooltip-caret` 旋转方块，调用处补定位与朝外两边（向下 `border-b border-r`、向上 `border-l border-t`、向左 `border-b border-l`、向右 `border-r border-t`）。
 - 创作台画布浮层：顶部工具条、设置、历史、输入框和空画布胶囊用 `.canvas-island`（85% 不透明白底或 `dark-900`、淡描边、背景模糊、柔和阴影）；32px 按钮用 `.canvas-tool-btn` / `.canvas-tool-btn-active`，分隔线 `.canvas-tool-divider`；展开菜单用实底 `.dropdown`。
@@ -340,7 +340,7 @@
 - 全局过渡类：写在 Tailwind `@layer` 外防裁剪，含 `fade`/`fade-slow`（纯透明）、`dropdown-fade`/`pop-float`（透明+位移，向上用 `--dropdown-shift`）、`modal`/`pop-fade`（遮罩+面板 `0.98` 缩放）。`top`/`left`/`bottom` 不参与过渡，带定位 `transform` 的提示仅用 `fade`。
 - `MotionTransition`：透传 Vue Transition 属性，退出时给旧节点设 `inert`；仅暂禁校验失败的表单控件防打断原生校验，避免其他控件闪灰。`v-show` 须传 `persisted`。菜单点击捕获层关闭时即删，面板等退出完再删。
 - 浮层跟随与外部点击：`Select`、`HelpTooltip` 等经 `useFloatingMotion` 跟随折叠/隐藏/`inert` 祖先自动关闭。`Select`、日期选择器和 `FilterDropdown` 在 `document` 捕获阶段监听外部点击，兼容弹窗内停止冒泡的场景。
-- 折叠与展开：`Collapse`（`open`/`unmountOnHide`/`animate=false`/`appear`/`after-enter`/`after-leave`）以 Grid 自适应高度，收起设 `inert`。表格明细用 `ExpandableTableRow`，原生 `<details>` 改用 `Disclosure`。`form-field-reveal` 与 `onboarding-reveal` 跳过动画即刻定位。
+- 折叠与展开：`Collapse`（`open`/`lazy`/`unmountOnHide`/`animate=false`/`appear`/`after-enter`/`after-leave`）以 Grid 自适应高度，收起设 `inert`。表格明细用 `ExpandableTableRow`，原生 `<details>` 改用 `Disclosure`。`form-field-reveal` 与 `onboarding-reveal` 跳过动画即刻定位。
 - 分段与内容显现：`vSegmented` 驱动轨道 `::before` 平滑过渡，经 `ResizeObserver` 响应尺寸变化，不增聚焦节点。`vContentReveal` 对已有容器做 150ms 淡入（`AppLayout` main、`AuthLayout` 内容区及公开页），按 `route.path` 触发，忽略 query/hash 变化。
 - 弹窗与短列表：`useDialogLifecycle` 保持滚动锁到退出完成，防重入计数和焦点抢占，Esc 只关最上层 `BaseDialog`；安全凭证弹窗用 `useLeavingPresence` 等 `after-leave` 卸载。Toast 和用户增删短列表用 `motion-list`（稳定业务 key）；分页表、虚拟列表和轮询结果不做逐行动效。
 - 减少动态效果：开启后普通变量缩为 `1ms`、位移归零，动态切换偏好取消进行中的淡入；完成与清理依赖动画事件，不用定时器。主题切换时临时关闭过渡。

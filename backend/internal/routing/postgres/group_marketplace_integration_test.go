@@ -32,7 +32,7 @@ func TestListMarketplaceGroups(t *testing.T) {
 	require.Len(t, items, 2)
 	require.Equal(t, "enabled-list", items[0].Name)
 	require.Equal(t, []string{"b", "a"}, items[0].ModelsListConfig.Models)
-	require.Equal(t, "target", items[0].ModelPolicyView().ResolveModel("b"))
+	require.Equal(t, "target", routing.BuildGroupPolicyView(&items[0]).ResolveModel("b"))
 	require.Equal(t, "disabled-list", items[1].Name)
 	require.Empty(t, items[1].ModelsListConfig.Models)
 }

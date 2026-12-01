@@ -137,6 +137,7 @@ func NewAPIKeyAuthorization(apiKeyService *apikey.APIKeyService, subscriptionSer
 		apiKey := access.KeyView()
 		var err error
 
+		ensureRequestValidationMemo(c)
 		apiKey, err = ResolveCompositeAPIKeyRequest(c, apiKeyService, apiKey)
 		if err != nil {
 			AbortCompositeKeyError(c, err)
@@ -262,6 +263,7 @@ func NewGoogleAPIKeyAuthorization(apiKeyService *apikey.APIKeyService, subscript
 		apiKey := access.KeyView()
 		var err error
 
+		ensureRequestValidationMemo(c)
 		apiKey, err = ResolveCompositeAPIKeyRequest(c, apiKeyService, apiKey)
 		if err != nil {
 			AbortCompositeKeyGoogleError(c, err)

@@ -201,6 +201,13 @@ func (p openAITextHTTPBackend) NormalizeClientItems(body []byte) ([]byte, []requ
 	return requeststate.NormalizeCodexClientItems(body)
 }
 
+// NormalizeBootstraps repairs recognized Codex automation and delegation
+// bootstraps and, when isCodexClient is true, normalizes remaining standalone
+// missing-call-ID function_call_output items in one shared pass.
+func (p openAITextHTTPBackend) NormalizeBootstraps(body []byte, isCodexClient bool) ([]byte, requeststate.CodexBootstrapNormalizationResult) {
+	return requeststate.NormalizeCodexBootstrapsForClient(body, isCodexClient)
+}
+
 // ValidateTier delegates service-tier field validation before route execution
 // and provider policy.
 func (p openAITextHTTPBackend) ValidateTier(body []byte) error {

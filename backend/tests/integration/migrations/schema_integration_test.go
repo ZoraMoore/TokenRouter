@@ -84,8 +84,8 @@ func TestMigrationsRunner_IsIdempotent_AndSchemaIsUpToDate(t *testing.T) {
 	requireColumn(t, tx, "providers", "session_window_status", "character varying", 20, true)
 	requireIndex(t, tx, "providers", "idx_providers_autopause_expiry_due")
 
-	// Live access belongs to groups; free Fast pricing belongs to
-	// pricing_configs.
+	// Live access belongs to groups. The fork keeps Standard-priced Fast on
+	// pricing configurations after separating the two settings.
 	requireColumn(t, tx, "groups", "allow_live", "boolean", 0, false)
 	requireNoColumn(t, tx, "groups", "free_openai_fast")
 	requireColumn(t, tx, "pricing_configs", "free_openai_fast", "boolean", 0, false)

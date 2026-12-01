@@ -91,14 +91,15 @@
 - <a id="provider_effort_model_mapping"></a>提供商组合映射（`Credentials["effort_model_mapping"]`，`sourceModel -> canonicalEffort -> targetModel`）：当请求显式携带 `output_config.effort`、`reasoning.effort`、`reasoning_effort` 或 Gemini `thinkingLevel`（规范化为 `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`）时，先在对应档位表内按精确键与最长末尾 `*` 前缀单跳匹配，未命中或无 effort 时回退到普通 `model_mapping`；命中后与普通映射一样进入 `model_whitelist`、协议能力、模型冷却键、计费与 `model_mapping_chain`。开启 `Credentials["effort_model_mapping_strip_effort"]` 且本次命中组合映射时，出站请求体移除对应 wire effort 字段，同时在 Usage Log 保留原始与生效档位。
 - OpenAI 兼容 Messages 请求在响应尚未提交给客户端前，若提供商错误命中管理员配置的临时不可调度规则，即使该状态码通常不触发换号也会提升为 failover；命中模型范围规则时先写入模型级临时排除再换号。请求内容或 Grok 内容策略拒绝走各自处理，不进入此路径。
 
+<a id="openai_fast_settlement"></a>
 ### Fast、推理档位与提供商观测
 
-Fast 档位与 `free_openai_fast`：
+Fast 与服务档位结算：
 
 - 分组通过 `openai_fast_policy` 配置跟随请求、强制 Fast、强制 Ultra Fast 或关闭加速；全局、分组与 Key 级完整优先级及旧布尔字段兼容见 [Fast 与 Ultra Fast 策略](../interfaces/openai_upstream.md#openai_fast_policy)。
 - OpenAI 计费档位从低到高为 Flex、Standard、Fast、Ultrafast。上游明确报告较低档位时按该档位结算，Codex OAuth 的 `default` 回显通常沿用出站档位。提供商开启[响应档位计费](../interfaces/openai_upstream.md#openai_fast_policy)后，上游声明可用于升档，OAuth 的 `default` 按普通档结算。
-- 价格配置开启 `free_openai_fast` 且最终命中 OpenAI 提供商 `priority`/`fast` 档位时，上游仍发 Fast，用户扣款按同规则以 Standard 重算：Usage Log `total_cost`、提供商统计与额度保留 Fast 成本，`actual_cost`、余额/订阅分配和 Key 配额用 Standard 价。
-- 缺 Standard 价时按缺价零成本流程记录且上游保持 Fast；其他平台、普通档位和不可信认证上下文忽略此开关。
+- 免费 Fast 由关联价格配置的 `free_openai_fast` 控制，默认关闭。可信的认证和计费上下文确认开关已启用，且 OpenAI 最终按 `priority` 或 `fast` 计价时，用户扣款按同一模型、价卡、长上下文、分时和高峰规则重算为 Standard。出站档位沿用路由策略。Usage Log 的 `total_cost`、提供商统计与额度仍记 Fast 成本，`actual_cost`、余额、订阅分配和 Key 配额用 Standard 价。
+- 缺少 Standard 价格时按缺价零成本流程记录。此开关只适用于 OpenAI 路线的 Fast 结算。
 
 推理档位上限与映射：
 
@@ -154,7 +155,7 @@ Fast 档位与 `free_openai_fast`：
 
 1. 先查分组关联的共享价格配置（配置级设置无论是否命中模型条目都生效）。
 2. 未命中、未关联配置或配置已停用/删除时，回退统一默认设置与统一模型目录定价。
-3. 默认配置值：内置长上下文开启、高峰关闭、`free_openai_fast` 关闭、批量图片折扣 `0.5`、预扣倍率 `0.6`；可空搜索与语音单价读取目录 `_billing_defaults`（手填 0 为免费）。
+3. 默认开启内置长上下文，关闭高峰和免费 Fast。批量图片折扣为 `0.5`，预扣倍率为 `0.6`。可空的搜索与语音单价读取目录 `_billing_defaults`，手填 0 表示免费。
 
 `reference_model` 与单价继承：
 

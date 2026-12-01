@@ -19,12 +19,14 @@ import (
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/session"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/logredact"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	protocolanthropic "github.com/TokenFlux/TokenRouter/internal/protocol/anthropic"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/convert"
+	"github.com/TokenFlux/TokenRouter/internal/protocol/ir"
 	protocolopenai "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/grok"
@@ -35,12 +37,12 @@ import (
 // compatible Responses upstreams for both Anthropic Messages and OpenAI Chat
 // Completions clients.
 // Cross-protocol Responses execution requires coordinated model mapping,
-// lossless prompt-cache seeding, Codex OAuth adaptation, continuation recovery,
+// lossless prompt-cache seeding, Codex OAuth adaptation, signature recovery,
 // and deferred stream commitment without round-tripping client JSON through
 // subset structs that discard unmodeled Extra fields.
 //
-// RunConvertedResponses parameterizes client-specific admission, continuation
-// trimming, and Grok cache routing by source protocol while sharing one
+// RunConvertedResponses parameterizes client-specific admission, full-history
+// conversion, and Grok cache routing by source protocol while sharing one
 // convert.Exchange request pipeline and the merged ReadConvertedStreaming and
 // ReadConvertedBuffered response readers. Cursor Chat requests carrying top-
 // level input without messages preserve native Responses payloads on Responses
@@ -74,14 +76,14 @@ type rawConvertedMember struct {
 // convertedResponsesBodyPatch specifies lossless top-level JSON edits applied
 // after convert.Exchange.UpstreamRequest or on raw Cursor Responses bodies.
 type convertedResponsesBodyPatch struct {
-	Model                string                        // target upstream model when non-empty
-	ForceStream          bool                          // sets top-level stream=true when enabled
-	DeleteFields         []string                      // top-level member names to remove
-	SetServiceTier       string                        // explicit service_tier value to set when non-empty
-	NormalizeServiceTier bool                          // canonicalizes existing service_tier via ServiceTierValue
-	PreviousResponseID   string                        // previous_response_id value to attach when non-empty
-	InjectPromptCacheKey string                        // prompt_cache_key injected when absent or blank
-	ReconcileEffort      func(converted string) string // optional callback rewriting reasoning.effort
+	Model                string                                  // target upstream model when non-empty
+	ForceStream          bool                                    // sets top-level stream=true when enabled
+	DeleteFields         []string                                // top-level member names to remove
+	OnDeleteField        func(key string, rawVal jsontext.Value) // optional observer invoked before removing an existing DeleteFields member
+	SetServiceTier       string                                  // explicit service_tier value to set when non-empty
+	NormalizeServiceTier bool                                    // canonicalizes existing service_tier via ServiceTierValue
+	InjectPromptCacheKey string                                  // prompt_cache_key injected when absent or blank
+	ReconcileEffort      func(converted string) string           // optional callback rewriting reasoning.effort
 }
 
 // RunConvertedResponses dispatches or converts a Messages or Chat request onto
@@ -92,8 +94,8 @@ type convertedResponsesBodyPatch struct {
 // Responses conversion, converting Cursor input-shaped Chat bodies into Chat
 // Completions bytes when targeting non-Responses endpoints. Provider-local
 // recoveries rebuild from the original client body with context guards, while
-// continuation IDs, digest prefixes, billing controls, and Codex quota headers
-// commit only after response reading succeeds without cyber-policy rejection.
+// turn state, digest prefixes, billing controls, and Codex quota headers commit
+// only after response reading succeeds without cyber-policy rejection.
 func RunConvertedResponses(
 	ctx context.Context,
 	source protocol.ProtocolID,
@@ -105,7 +107,7 @@ func RunConvertedResponses(
 ) (*Result, error) {
 	switch source {
 	case protocol.ProtocolAnthropicMessages:
-		return runConvertedMessagesToResponses(ctx, body, promptCacheKey, defaultMappedModel, p)
+		return runConvertedMessagesToResponses(ctx, body, promptCacheKey, defaultMappedModel, protocolanthropic.SignatureRetryLosses{}, p)
 	case protocol.ProtocolOpenAIChatCompletions:
 		return runConvertedChatToResponses(ctx, body, promptCacheKey, defaultMappedModel, compatPromptCacheTenantIsolated, p)
 	default:
@@ -114,21 +116,23 @@ func RunConvertedResponses(
 }
 
 // runConvertedMessagesToResponses executes the Messages-source branch of
-// RunConvertedResponses using lossless jsontext cache seeds, replay guards, and
-// continuation input trimming. Non-Responses routes delegate before parsing,
-// while invalid incoming effort strings write a client 400 rejection.
+// RunConvertedResponses over the full client messages history using lossless
+// jsontext cache seeds and leading developer task guards. Non-Responses routes
+// delegate before parsing, while invalid incoming effort strings write a client
+// 400 rejection.
 //
 // Outgoing requests always stream SSE from the Responses upstream while
 // honoring clientStream for downstream Messages SSE or buffered JSON delivery.
 // Provider-local recoveries retry Grok invalid encrypted_content once in place
 // and recursively rebuild from callerPromptCacheKey on Agent Identity task
-// expiration, unavailable previous_response_id, or Grok thinking-signature
-// rejection before binding response IDs and digest chains on success.
+// expiration or Grok thinking-signature rejection before binding turn state
+// and digest chains on success.
 func runConvertedMessagesToResponses(
 	ctx context.Context,
 	body []byte,
 	promptCacheKey string,
 	defaultMappedModel string,
+	sourceLosses protocolanthropic.SignatureRetryLosses,
 	p ConvertedResponsesPorts,
 ) (*Result, error) {
 	profile, route, err := p.PrepareMessages(ctx)
@@ -194,30 +198,14 @@ func runConvertedMessagesToResponses(
 		compatPromptCacheInjected = promptCacheKey != ""
 	}
 
-	compatReplayTrimmed := false
-	compatMessagesAfterTrim := 0
-	compatReplayGuardEnabled := gatewayprovider.ShouldAutoInjectPromptCacheKeyForCompat(upstreamModel)
-	compatContinuationEnabled := p.ContinuationEnabled(upstreamModel)
-	previousResponseID := ""
-	if compatContinuationEnabled {
-		previousResponseID = p.ResponseID(ctx, promptCacheKey)
-	}
-	compatContinuationDisabled := compatContinuationEnabled &&
-		p.ContinuationDisabled(ctx, promptCacheKey)
+	compatTodoGuardEnabled := gatewayprovider.ShouldAutoInjectPromptCacheKeyForCompat(upstreamModel)
 	compatTurnState := ""
 
-	effectiveBody := body
-	// Preserve full history on Codex OAuth so session_id and turn-state caching
-	// grow across turns; trim stateless non-Codex replays losslessly via jsontext.
-	if compatReplayGuardEnabled && !profile.UsesCodex && previousResponseID == "" && !compatContinuationDisabled {
-		effectiveBody, compatMessagesAfterTrim, compatReplayTrimmed = gatewayprovider.ApplyAnthropicCompatFullReplayGuardBytes(body)
-	}
-
-	dialect, err := p.ResolveResponsesDialect(upstreamModel, effectiveBody)
+	dialect, err := p.ResolveResponsesDialect(upstreamModel, body)
 	if err != nil {
 		return nil, fmt.Errorf("resolve responses dialect: %w", err)
 	}
-	exchange, err := convert.NewExchange(effectiveBody, convert.Options{
+	exchange, err := convert.NewExchange(body, convert.Options{
 		Route: convert.Route{
 			Client:   protocol.ProtocolAnthropicMessages,
 			Upstream: protocol.ProtocolOpenAIResponses,
@@ -235,6 +223,12 @@ func runConvertedMessagesToResponses(
 		p.SourceError(protocol.ProtocolAnthropicMessages, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return nil, apperror.BadRequest("MODEL_CAPABILITY_UNSUPPORTED", err.Error()).WithCause(fmt.Errorf("encode converted responses request: %w", err))
 	}
+	// A recursive Grok recovery may already have stripped the client Messages
+	// body. Those losses belong to this rebuilt request across retry attempts.
+	if sourceLosses.Tokens > 0 || sourceLosses.Reasoning > 0 {
+		exchange.SetSignatureRetryLosses(sourceLosses.Tokens, sourceLosses.Reasoning)
+	}
+	upstream.ObserveExchangeConversion(ctx, exchange)
 
 	tierOverride := ""
 	if p.BetaFast() {
@@ -249,23 +243,17 @@ func runConvertedMessagesToResponses(
 		}
 	}
 	responsesBody, _, err = patchConvertedResponsesBody(responsesBody, convertedResponsesBodyPatch{
-		Model:              upstreamModel,
-		ForceStream:        true,
-		SetServiceTier:     tierOverride,
-		PreviousResponseID: previousResponseID,
-		ReconcileEffort:    reconcileEffort,
+		Model:           upstreamModel,
+		ForceStream:     true,
+		SetServiceTier:  tierOverride,
+		ReconcileEffort: reconcileEffort,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("patch converted responses request: %w", err)
 	}
 	isStream := true
 
-	// Continuation attaches previous_response_id and trims input[] losslessly to
-	// the newest turn and its paired function calls.
-	if previousResponseID != "" {
-		responsesBody, _ = gatewayprovider.TrimCompatResponsesInputToLatestTurnBytes(responsesBody)
-	}
-	if compatReplayGuardEnabled && !profile.UsesCodex {
+	if compatTodoGuardEnabled && !profile.UsesCodex {
 		responsesBody, _ = gatewayprovider.AppendOpenAICompatClaudeCodeTodoGuardBytes(responsesBody)
 	}
 
@@ -304,24 +292,11 @@ func runConvertedMessagesToResponses(
 		zap.String("billing_model", billingModel),
 		zap.String("upstream_model", upstreamModel),
 		zap.Bool("stream", isStream),
-		zap.Bool("compat_continuation_supported", profile.ContinuationSupported),
 	}
 	if compatPromptCacheInjected {
 		logFields = append(logFields,
 			zap.Bool("compat_prompt_cache_key_injected", true),
 			zap.String("compat_prompt_cache_key_sha256", upstream.HashSensitiveValueForLog(promptCacheKey)),
-		)
-	}
-	if compatReplayTrimmed {
-		logFields = append(logFields,
-			zap.Bool("compat_full_replay_trimmed", true),
-			zap.Int("compat_messages_after_trim", compatMessagesAfterTrim),
-		)
-	}
-	if previousResponseID != "" {
-		logFields = append(logFields,
-			zap.Bool("compat_previous_response_id_attached", true),
-			zap.String("compat_previous_response_id", gatewayprovider.TruncateOpenAIWSLogValue(previousResponseID, gatewayprovider.OpenAIWSIDValueMaxLen)),
 		)
 	}
 	if compatTurnState != "" {
@@ -411,6 +386,7 @@ func runConvertedMessagesToResponses(
 	// Retry once on Grok HTTP 400 after stripping invalid replayed encrypted
 	// reasoning content before treating the error as terminal or switching providers.
 	var resp *http.Response
+	var droppedCiphertexts int
 	for attempt := 0; ; attempt++ {
 		if attempt > 0 {
 			if profile.Platform != "grok" {
@@ -422,6 +398,7 @@ func runConvertedMessagesToResponses(
 			if err != nil {
 				return nil, fmt.Errorf("build grok retry request: %w", err)
 			}
+			upstream.StageSignatureRetry(ctx, exchange, sourceLosses.Tokens+droppedCiphertexts, sourceLosses.Reasoning)
 		}
 		resp, err = p.Send(upstreamReq)
 		if err != nil {
@@ -440,12 +417,13 @@ func runConvertedMessagesToResponses(
 			resp.Body = io.NopCloser(bytes.NewReader(respBody))
 			break
 		}
-		retryBody, changed := protocolopenai.StripResponsesEncryptedReasoningBytes(responsesBody)
+		retryBody, changed, dropped := protocolopenai.StripResponsesEncryptedReasoningWithCount(responsesBody)
 		if !changed {
 			resp.Body = io.NopCloser(bytes.NewReader(respBody))
 			break
 		}
 		responsesBody = retryBody
+		droppedCiphertexts = dropped
 		logging.L().Info("openai messages (ir): retrying after stripping invalid Grok encrypted_content",
 			zap.Int64("provider_id", profile.ID),
 			zap.Bool("cache_identity_present", strings.TrimSpace(grokCacheIdentity) != ""),
@@ -457,42 +435,30 @@ func runConvertedMessagesToResponses(
 	if resp.StatusCode >= 400 {
 		respBody, _ := p.ReadUpstreamError(resp)
 		// Spend the single per-request Agent Identity task recovery before rebuilding
-		// from client bytes so repeated task errors proceed to standard error handling.
+		// from client bytes in a fresh conversion scope so repeated task errors
+		// proceed to standard error handling without summing prior attempt losses.
 		if !requeststate.AgentTaskRecoveryTried(ctx) && p.IsAgentIdentity(ctx) && openai.IsAgentTaskInvalidHTTPResponse(resp.StatusCode, respBody) {
 			if err := p.RecoverAgentTask(ctx); err != nil {
 				return nil, fmt.Errorf("agent identity task recovery failed: %w", err)
 			}
-			return RunConvertedResponses(requeststate.WithAgentTaskRecovery(ctx), protocol.ProtocolAnthropicMessages, body, callerPromptCacheKey, defaultMappedModel, false, p)
+			retryCtx := telemetry.WithProtocolConversionScope(requeststate.WithAgentTaskRecovery(ctx))
+			return runConvertedMessagesToResponses(retryCtx, body, callerPromptCacheKey, defaultMappedModel, sourceLosses, p)
 		}
 		respBody = p.RedactErrorBody(ctx, respBody)
 		resp.Body = io.NopCloser(bytes.NewReader(respBody))
 		upstreamMsg := logredact.SanitizeUpstreamQueries(strings.TrimSpace(upstream.ExtractErrorMessage(respBody)))
-		// Clear or disable rejected previous_response_id state before re-running
-		// full history conversion from the original Messages payload.
-		if previousResponseID != "" && (gatewayprovider.CompatPreviousResponseNotFound(resp.StatusCode, upstreamMsg, respBody) || gatewayprovider.CompatPreviousResponseUnsupported(resp.StatusCode, upstreamMsg, respBody)) {
-			if gatewayprovider.CompatPreviousResponseUnsupported(resp.StatusCode, upstreamMsg, respBody) {
-				p.DisableContinuation(ctx, promptCacheKey)
-			} else {
-				p.DeleteResponseID(ctx, promptCacheKey)
-			}
-			logging.L().Info("openai messages (ir): previous_response_id unavailable, retrying without continuation",
-				zap.Int64("provider_id", profile.ID),
-				zap.String("previous_response_id", gatewayprovider.TruncateOpenAIWSLogValue(previousResponseID, gatewayprovider.OpenAIWSIDValueMaxLen)),
-				zap.String("upstream_model", upstreamModel),
-				zap.Bool("compat_continuation_supported", profile.ContinuationSupported),
-			)
-			return RunConvertedResponses(ctx, protocol.ProtocolAnthropicMessages, body, callerPromptCacheKey, defaultMappedModel, false, p)
-		}
 		if profile.Platform == "grok" &&
 			gatewayprovider.GrokBodyCodec().IsGrokInvalidEncryptedContentResponse(resp.StatusCode, respBody) &&
 			!gatewayprovider.GrokBodyCodec().GrokEncryptedContentStripRetried(ctx) {
 			// Strip rejected thinking signatures and empty redacted blocks losslessly via
-			// jsontext so a subsequent Grok replay retains readable thinking text and integers.
-			if strippedBody, strippedOK := protocolanthropic.StripMessagesSignatureBlocksForRetryBytes(body, true); strippedOK {
+			// jsontext in an isolated conversion scope so a subsequent Grok replay
+			// retains readable thinking text without summing prior attempt losses.
+			if strippedBody, strippedOK, losses := protocolanthropic.StripMessagesSignatureBlocksWithLosses(body, true); strippedOK {
 				logging.L().Info("openai messages (ir): stripping thinking signatures for Grok failover retry",
 					zap.Int64("provider_id", profile.ID),
 				)
-				return RunConvertedResponses(gatewayprovider.GrokBodyCodec().MarkGrokEncryptedContentStripRetried(ctx), protocol.ProtocolAnthropicMessages, strippedBody, callerPromptCacheKey, defaultMappedModel, false, p)
+				retryCtx := telemetry.WithProtocolConversionScope(gatewayprovider.GrokBodyCodec().MarkGrokEncryptedContentStripRetried(ctx))
+				return runConvertedMessagesToResponses(retryCtx, strippedBody, callerPromptCacheKey, defaultMappedModel, losses, p)
 			}
 		}
 		if foErr := p.FailoverHTTP(ctx, resp, respBody, upstreamMsg, upstreamModel); foErr != nil {
@@ -512,6 +478,11 @@ func runConvertedMessagesToResponses(
 
 	output := upstream.NewDeferredOutputContext(p.Sink())
 	convOpts := p.ConvertedResponseOptions(resp, protocol.ProtocolAnthropicMessages, originalModel, billingModel, upstreamModel, len(body))
+	if ctx != nil {
+		// Pass the active retry context so FinalizeExchangeConversion updates this
+		// attempt's isolated scope even when resp.Request is synthetic in tests.
+		convOpts.RequestContext = ctx
+	}
 	var nativeResult *openai.CompatResponseResult
 	var handleErr error
 	if clientStream {
@@ -533,9 +504,6 @@ func runConvertedMessagesToResponses(
 		result.ServiceTier = p.ResolvedServiceTier(requeststate.ExtractOpenAIServiceTierFromBody(responsesBody))
 	}
 	if handleErr == nil && result != nil {
-		if compatContinuationEnabled && promptCacheKey != "" && result.ResponseID != "" {
-			p.BindResponseID(ctx, promptCacheKey, result.ResponseID)
-		}
 		if promptCacheKey != "" && anthropicDigestChain != "" {
 			p.BindDigestKey(apiKeyID, anthropicDigestChain, promptCacheKey, anthropicMatchedDigestChain)
 		}
@@ -707,17 +675,27 @@ func runConvertedChatToResponses(
 	if isResponsesShape {
 		// Cursor input-shaped requests targeting Responses upstream preserve raw
 		// Responses fields, force stream=true for SSE response readers, strip
-		// incompatible Cursor extensions, and normalize service_tier via jsontext.
+		// incompatible Cursor extensions, normalize service_tier via jsontext, and
+		// collect deleted-field losses during the same single top-level parse.
+		var cursorLosses []ir.Loss
 		responsesBody, _, err = patchConvertedResponsesBody(body, convertedResponsesBodyPatch{
 			Model:                upstreamModel,
 			ForceStream:          true,
 			DeleteFields:         CursorResponsesUnsupportedFields,
 			NormalizeServiceTier: true,
+			OnDeleteField: func(key string, rawVal jsontext.Value) {
+				if loss, ok := cursorDeletedFieldLoss(key, rawVal); ok {
+					cursorLosses = append(cursorLosses, loss)
+				}
+			},
 		})
 		if err != nil {
 			p.SourceError(protocol.ProtocolOpenAIChatCompletions, http.StatusBadRequest, "invalid_request_error", err.Error())
 			return nil, apperror.BadRequest("MODEL_CAPABILITY_UNSUPPORTED", err.Error()).WithCause(fmt.Errorf("patch responses-shape chat body: %w", err))
 		}
+		// Replace Exchange's unused re-encoded request losses with losses from the
+		// raw Cursor body actually sent upstream while preserving response losses.
+		exchange.ReplaceRequestLosses(cursorLosses)
 	} else {
 		responsesBody, err = exchange.UpstreamRequest()
 		if err != nil {
@@ -733,6 +711,7 @@ func runConvertedChatToResponses(
 			return nil, fmt.Errorf("patch converted responses request: %w", err)
 		}
 	}
+	upstream.ObserveExchangeConversion(ctx, exchange)
 
 	logFields := []zap.Field{
 		zap.Int64("provider_id", profile.ID),
@@ -823,12 +802,14 @@ func runConvertedChatToResponses(
 	if resp.StatusCode >= 400 {
 		respBody, _ := p.ReadUpstreamError(resp)
 		// Spend the single Agent Identity recovery guard before recursively
-		// rebuilding the converted Chat attempt from client bytes.
+		// rebuilding the converted Chat attempt from client bytes in a fresh
+		// conversion scope so retry losses never sum with the rejected attempt.
 		if !requeststate.AgentTaskRecoveryTried(ctx) && p.IsAgentIdentity(ctx) && openai.IsAgentTaskInvalidHTTPResponse(resp.StatusCode, respBody) {
 			if err := p.RecoverAgentTask(ctx); err != nil {
 				return nil, fmt.Errorf("agent identity task recovery failed: %w", err)
 			}
-			return RunConvertedResponses(requeststate.WithAgentTaskRecovery(ctx), protocol.ProtocolOpenAIChatCompletions, body, promptCacheKey, defaultMappedModel, compatPromptCacheTenantIsolated, p)
+			retryCtx := telemetry.WithProtocolConversionScope(requeststate.WithAgentTaskRecovery(ctx))
+			return RunConvertedResponses(retryCtx, protocol.ProtocolOpenAIChatCompletions, body, promptCacheKey, defaultMappedModel, compatPromptCacheTenantIsolated, p)
 		}
 		respBody = p.RedactErrorBody(ctx, respBody)
 		resp.Body = io.NopCloser(bytes.NewReader(respBody))
@@ -841,6 +822,11 @@ func runConvertedChatToResponses(
 
 	output := upstream.NewDeferredOutputContext(p.Sink())
 	convOpts := p.ConvertedResponseOptions(resp, protocol.ProtocolOpenAIChatCompletions, originalModel, billingModel, upstreamModel, len(body))
+	if ctx != nil {
+		// Pass the active retry context so FinalizeExchangeConversion updates this
+		// attempt's isolated scope even when resp.Request is synthetic in tests.
+		convOpts.RequestContext = ctx
+	}
 	var nativeResult *openai.CompatResponseResult
 	var handleErr error
 	if clientStream {
@@ -956,11 +942,58 @@ func isConvertedThinkingDisabledBytes(rawObj jsontext.Value) bool {
 	return disabled
 }
 
-// patchConvertedResponsesBody applies model, stream, service_tier, effort,
-// continuation, and prompt_cache_key edits onto ordered raw JSON object members
-// without decoding unmodeled fields or rounding large integers. It returns the
-// updated JSON bytes alongside any resolved canonical service_tier string, or
-// an error when body is not a valid JSON object.
+// cursorDeletedFieldLoss classifies one stripped Cursor extension member into
+// an extra_dropped ir.Loss record. Consumed stream_options.include_usage
+// toggles and null stream_options values return false because Exchange applies
+// include_usage during response encoding without losing request semantics.
+func cursorDeletedFieldLoss(key string, rawVal jsontext.Value) (ir.Loss, bool) {
+	if key == "stream_options" && !cursorStreamOptionsHasDroppedKeys(rawVal) {
+		return ir.Loss{}, false
+	}
+	return ir.Loss{
+		Kind:   ir.LossExtraDropped,
+		Path:   key,
+		Detail: key,
+	}, true
+}
+
+// cursorStreamOptionsHasDroppedKeys reports whether rawVal carries any
+// stream_options content other than null or the consumed include_usage toggle
+// without copying nested values.
+func cursorStreamOptionsHasDroppedKeys(rawVal jsontext.Value) bool {
+	trimmed := bytes.TrimSpace(rawVal)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return false
+	}
+	if trimmed[0] != '{' {
+		return true
+	}
+	dec := jsontext.NewDecoder(bytes.NewReader(trimmed), jsontext.AllowInvalidUTF8(true))
+	tok, err := dec.ReadToken()
+	if err != nil || tok.Kind() != '{' {
+		return true
+	}
+	for dec.PeekKind() != '}' {
+		kTok, err := dec.ReadToken()
+		if err != nil || kTok.Kind() != '"' {
+			return true
+		}
+		if kTok.String() != "include_usage" {
+			return true
+		}
+		if err := dec.SkipValue(); err != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// patchConvertedResponsesBody applies model, stream, service_tier, effort, and
+// prompt_cache_key edits onto ordered raw JSON object members without decoding
+// unmodeled fields or rounding large integers. When patch.OnDeleteField is set,
+// it observes each matched DeleteFields member before removal during the same
+// parse. It returns the updated JSON bytes alongside any resolved canonical
+// service_tier string, or an error when body is not a valid JSON object.
 func patchConvertedResponsesBody(body []byte, patch convertedResponsesBodyPatch) ([]byte, string, error) {
 	members, err := readConvertedObjectMembers(body)
 	if err != nil {
@@ -968,6 +1001,13 @@ func patchConvertedResponsesBody(body []byte, patch convertedResponsesBodyPatch)
 	}
 
 	for _, delKey := range patch.DeleteFields {
+		rawVal, ok := findConvertedMember(members, delKey)
+		if !ok {
+			continue
+		}
+		if patch.OnDeleteField != nil {
+			patch.OnDeleteField(delKey, rawVal)
+		}
 		members = deleteConvertedMember(members, delKey)
 	}
 
@@ -1038,14 +1078,6 @@ func patchConvertedResponsesBody(body []byte, patch convertedResponsesBodyPatch)
 				}
 			}
 		}
-	}
-
-	if patch.PreviousResponseID != "" {
-		rawPrev, err := jsonv2.Marshal(patch.PreviousResponseID, jsontext.AllowInvalidUTF8(true))
-		if err != nil {
-			return nil, "", err
-		}
-		members = upsertConvertedMember(members, "previous_response_id", rawPrev)
 	}
 
 	if patch.InjectPromptCacheKey != "" {

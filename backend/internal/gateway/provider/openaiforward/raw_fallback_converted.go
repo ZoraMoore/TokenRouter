@@ -15,6 +15,7 @@ import (
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
+	"github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/convert"
 	protocolopenai "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
@@ -199,13 +200,14 @@ func RunConvertedRawChat(
 	})
 	if err != nil {
 		p.SourceError(source, http.StatusBadRequest, "invalid_request_error", err.Error())
-		return nil, fmt.Errorf("convert %s to chat completions: %w", source, err)
+		return nil, apperror.BadRequest("MODEL_CAPABILITY_UNSUPPORTED", err.Error()).WithCause(fmt.Errorf("convert %s to chat completions: %w", source, err))
 	}
 	chatBody, err := exchange.UpstreamRequest()
 	if err != nil {
 		p.SourceError(source, http.StatusBadRequest, "invalid_request_error", err.Error())
-		return nil, fmt.Errorf("encode converted chat completions request: %w", err)
+		return nil, apperror.BadRequest("MODEL_CAPABILITY_UNSUPPORTED", err.Error()).WithCause(fmt.Errorf("encode converted chat completions request: %w", err))
 	}
+	upstream.ObserveExchangeConversion(ctx, exchange)
 
 	var deleteFields []string
 	// Grok Chat Completions endpoints reject Responses-only prompt_cache_key

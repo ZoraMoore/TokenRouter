@@ -1,4 +1,4 @@
-import { defineComponent, nextTick, reactive } from 'vue'
+import { defineComponent, nextTick, reactive, ref } from 'vue'
 import {
   DOMWrapper,
   enableAutoUnmount,
@@ -9,6 +9,7 @@ import {
 import { routeLocationKey } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModelMarketplaceView from '../ModelMarketplaceView.vue'
+import * as marketplaceCatalog from '@/utils/marketplaceCatalog'
 import { modelIconData } from '@/utils/modelIconData'
 import type { MarketplaceGroup, MarketplaceModelPricing } from '@/api/marketplace.types'
 
@@ -73,19 +74,28 @@ vi.mock('@/composables/useTheme', () => ({
   useTheme: () => ({ isDark: { value: true }, toggleTheme: vi.fn() }),
 }))
 
+// balanceUnitState exposes a mutable unit ref so individual tests can verify
+// formatted currency labels while sharing the default Chinese unit across suites.
+const balanceUnitState = ref('点')
+
 vi.mock('@/composables/useBalanceDisplay', () => ({
   // useBalanceDisplay fixes the unit name so price assertions remain deterministic.
   useBalanceDisplay: () => ({
-    balanceUnitName: { value: '点' },
+    balanceUnitName: balanceUnitState,
   }),
 }))
+
+// localeState exposes a reactive locale ref so computed search and pricing caches
+// track language changes without a separate manual generation counter.
+const localeState = ref('zh-CN')
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
-    // useI18n provides observable translation arguments for group pricing labels.
+    // useI18n provides observable translation arguments and reactive locale state.
     useI18n: () => ({
+      locale: localeState,
       t: (key: string, params?: Record<string, string> | number) => {
         if (typeof params === 'number') {
           return `${key} ${params}`
@@ -263,6 +273,8 @@ function visibleTooltips() {
 describe('ModelMarketplaceView', () => {
   beforeEach(() => {
     localStorage.clear()
+    balanceUnitState.value = '点'
+    localeState.value = 'zh-CN'
     routeState.query = {}
     authState.isAuthenticated = true
     authState.user = { id: 7 }
@@ -280,21 +292,51 @@ describe('ModelMarketplaceView', () => {
     copyToClipboard.mockClear()
   })
 
-  // The global search palette opens a model available in the default group. The page keeps
-  // that group selected, filters out unrelated cards, and scrolls to the highlighted model.
-  it('applies the q query and highlights the requested model', async () => {
+  // A model available in the current group stays there and scrolls into view. Its initial
+  // highlight needs no layout read, while reopening it restarts the pulse with one read.
+  it('highlights linked models and only reads layout when restarting a flash', async () => {
     const scrollIntoView = vi.fn()
     Element.prototype.scrollIntoView = scrollIntoView
-    routeState.query = { q: 'gpt-5.5' }
-    const wrapper = await mountMarketplace()
+    let offsetWidthReads = 0
+    const originalOffsetWidth = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'offsetWidth',
+    )
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get() {
+        offsetWidthReads++
+        return 240
+      },
+    })
 
-    expect(
-      (wrapper.get('[data-testid="marketplace-search"]').element as HTMLInputElement).value,
-    ).toBe('gpt-5.5')
-    expect(wrapper.get('[data-testid="marketplace-group-section"] h2').text()).toBe('Plus')
-    expect(wrapper.get('[data-model-id="gpt-5.5"]').classes()).toContain('marketplace-card-flash')
-    expect(scrollIntoView).toHaveBeenCalledOnce()
-    expect(wrapper.find('[data-model-id="legacy-unpriced"]').exists()).toBe(false)
+    try {
+      routeState.query = { q: 'gpt-5.5' }
+      const wrapper = await mountMarketplace()
+
+      expect(
+        (wrapper.get('[data-testid="marketplace-search"]').element as HTMLInputElement).value,
+      ).toBe('gpt-5.5')
+      expect(wrapper.get('[data-testid="marketplace-group-section"] h2').text()).toBe('Plus')
+      const card = wrapper.get('[data-model-id="gpt-5.5"]')
+      expect(card.classes()).toContain('marketplace-card-flash')
+      expect(offsetWidthReads).toBe(0)
+      expect(scrollIntoView).toHaveBeenCalledOnce()
+      expect(wrapper.find('[data-model-id="legacy-unpriced"]').exists()).toBe(false)
+
+      routeState.query = { q: ' ' }
+      await nextTick()
+      routeState.query = { q: 'gpt-5.5' }
+      await flushPromises()
+      await nextTick()
+
+      expect(offsetWidthReads).toBe(1)
+      expect(card.classes()).toContain('marketplace-card-flash')
+    } finally {
+      if (originalOffsetWidth) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalOffsetWidth)
+      }
+    }
   })
 
   // A model opened from global search is offered in another group. The page switches to
@@ -942,6 +984,159 @@ describe('ModelMarketplaceView', () => {
     expect(wrapper.get('[data-testid="model-pricing-toggle"]').attributes('aria-expanded')).toBe(
       'false',
     )
+  })
+
+  // Typing into the search input updates results immediately on each keystroke while
+  // reusing precomputed lowercase index terms and keeping collapsed pricing panels
+  // unmounted across visible cards.
+  it('filters immediately per keystroke using prebuilt search terms and keeps collapsed pricing unmounted', async () => {
+    const fixture = marketplaceFixture()
+    fixture[0].models.push({
+      ...marketplaceModel('claude-4-sonnet', 'Claude 4 Sonnet', tokenPricing),
+      attributes: { search_terms: ['Anthropic Flagship'] },
+    })
+    getAvailableMarketplaceModels.mockResolvedValueOnce(fixture)
+
+    const wrapper = await mountMarketplace()
+    expect(wrapper.findAll('[data-testid="pricing-rows"]')).toHaveLength(0)
+
+    const searchInput = wrapper.get('[data-testid="marketplace-search"]')
+    const toLowerCaseSpy = vi.spyOn(String.prototype, 'toLowerCase')
+    toLowerCaseSpy.mockClear()
+
+    await searchInput.setValue('Flagship')
+    const normalizedDuringKeystroke = new Set(toLowerCaseSpy.mock.instances.map(String))
+    toLowerCaseSpy.mockRestore()
+
+    expect(normalizedDuringKeystroke.has('Flagship')).toBe(true)
+    for (const catalogText of [
+      'Plus',
+      'OpenAI',
+      'gpt-5.5',
+      'GPT 5.5',
+      'claude-4-sonnet',
+      'Claude 4 Sonnet',
+      'Anthropic Flagship',
+    ]) {
+      expect(normalizedDuringKeystroke.has(catalogText)).toBe(false)
+    }
+    expect(wrapper.findAll('[data-model-id="claude-4-sonnet"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-model-id="gpt-5.5"]')).toHaveLength(0)
+  })
+
+  // Switching the interface language updates locale.value and dispatches locale-changed
+  // while the filter dropdown remains mounted. The catalog index must rebuild at most once
+  // for the existing catalog while awaiting the replacement response, then once when the
+  // replacement catalog resolves.
+  it('rebuilds the search index once per catalog and locale state across language switches', async () => {
+    const brandSourceSpy = vi.spyOn(marketplaceCatalog, 'groupBrandSource')
+    try {
+      await mountMarketplace()
+      expect(brandSourceSpy).toHaveBeenCalledTimes(4)
+
+      brandSourceSpy.mockClear()
+      let resolveReload!: (groups: MarketplaceGroup[]) => void
+      getAvailableMarketplaceModels.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveReload = resolve
+          }),
+      )
+
+      localeState.value = 'en-US'
+      window.dispatchEvent(new Event('locale-changed'))
+      await flushPromises()
+      await nextTick()
+
+      expect(brandSourceSpy).toHaveBeenCalledTimes(4)
+
+      resolveReload(marketplaceFixture())
+      await flushPromises()
+      await nextTick()
+
+      expect(brandSourceSpy).toHaveBeenCalledTimes(8)
+    } finally {
+      brandSourceSpy.mockRestore()
+    }
+  })
+
+  // Expanding a priced card in en-US, selecting fast mode, and switching the runtime
+  // default locale to de-DE via languagechange updates both the card summary and the
+  // expanded detail rows in lockstep, preserves the selected tier across collapse and
+  // re-expand, and constructs zero extra Intl.NumberFormat instances during search typing.
+  it('synchronizes card summaries and expanded pricing details on languagechange without per-keystroke formatter construction', async () => {
+    const OriginalNumberFormat = Intl.NumberFormat
+    let activeDefaultLocale = 'en-US'
+    const numberFormatSpy = vi
+      .spyOn(Intl, 'NumberFormat')
+      .mockImplementation(function (locales, options) {
+        return new OriginalNumberFormat(locales ?? activeDefaultLocale, options)
+      })
+
+    try {
+      balanceUnitState.value = 'Credits'
+      getAvailableMarketplaceModels.mockResolvedValueOnce([
+        marketplaceGroup(1, 'Plus', [
+          marketplaceModel('gpt-5.5', 'GPT 5.5', {
+            pricing_mode: 'token',
+            price_status: 'priced',
+            input_price_per_token: 0.0012345,
+            fast_input_price_per_token: 0.0012345,
+            fast_output_price_per_token: 0.0023455,
+          }),
+        ]),
+      ])
+
+      const wrapper = await mountMarketplace()
+      const card = wrapper.get('[data-model-id="gpt-5.5"]')
+      expect(card.get('dl').text()).toContain('1,234.50 Credits')
+
+      await card.get('[data-testid="model-pricing-toggle"]').trigger('click')
+      await nextTick()
+
+      const fastSwitch = card.get('[data-testid="pricing-fast-switch"]')
+      await fastSwitch.findAll('button')[1].trigger('click')
+      await nextTick()
+
+      expect(card.get('[data-testid="pricing-rows"]').text()).toContain('marketplace.fastInput')
+      expect(card.get('[data-testid="pricing-rows"]').text()).toContain('1,234.50 Credits')
+      expect(card.get('[data-testid="pricing-rows"]').text()).toContain('2,345.50 Credits')
+
+      const countBeforeTyping = numberFormatSpy.mock.calls.length
+      const searchInput = wrapper.get('[data-testid="marketplace-search"]')
+      await searchInput.setValue('g')
+      await searchInput.setValue('gp')
+      await searchInput.setValue('gpt')
+      expect(numberFormatSpy.mock.calls.length).toBe(countBeforeTyping)
+
+      activeDefaultLocale = 'de-DE'
+      window.dispatchEvent(new Event('languagechange'))
+      await nextTick()
+
+      const updatedCard = wrapper.get('[data-model-id="gpt-5.5"]')
+      expect(updatedCard.get('dl').text()).toContain('1.234,50 Credits')
+      expect(updatedCard.get('dl').text()).not.toContain('1,234.50 Credits')
+      expect(updatedCard.get('[data-testid="pricing-rows"]').text()).toContain(
+        'marketplace.fastInput',
+      )
+      expect(updatedCard.get('[data-testid="pricing-rows"]').text()).toContain('1.234,50 Credits')
+      expect(updatedCard.get('[data-testid="pricing-rows"]').text()).toContain('2.345,50 Credits')
+      expect(updatedCard.get('[data-testid="pricing-rows"]').text()).not.toContain(
+        '1,234.50 Credits',
+      )
+
+      await updatedCard.get('[data-testid="model-pricing-toggle"]').trigger('click')
+      await nextTick()
+      await updatedCard.get('[data-testid="model-pricing-toggle"]').trigger('click')
+      await nextTick()
+
+      expect(updatedCard.get('[data-testid="pricing-rows"]').text()).toContain(
+        'marketplace.fastInput',
+      )
+      expect(updatedCard.get('[data-testid="pricing-rows"]').text()).toContain('1.234,50 Credits')
+    } finally {
+      numberFormatSpy.mockRestore()
+    }
   })
 })
 

@@ -53,6 +53,9 @@ type Result struct {
 	// Timings owns the frozen observations of the exchange producing this usage.
 	// Completion clones it before asynchronous processing and never mutates its values.
 	Timings *timing.Performance
+	// ProtocolConversion carries bounded protocol transformation diagnostics for
+	// administrator usage logs; nil indicates pure lossless native passthrough.
+	ProtocolConversion *telemetry.ProtocolConversion
 
 	// UpstreamResponseModel retains the pre-conversion declaration; an empty
 	// value yields unknown mismatch evidence rather than a requested-model substitute.
@@ -161,7 +164,8 @@ type ProviderSnapshot struct {
 	ResetForbiddenCounterOnSuccess bool
 	// OpenAIResponseTierBillingEnabled 取自本次请求选中的 OpenAI 提供商。
 	OpenAIResponseTierBillingEnabled bool
-	// CredentialProviderID 用于读取影子的母提供商。
+	// CredentialProviderID names a shadow's credential parent. The parent's OAuth
+	// credentials determine how to interpret a default tier echoed by the upstream.
 	CredentialProviderID *int64
 	Notification         *billing.QuotaNotifyProvider // captured quota notification settings
 }
@@ -301,8 +305,8 @@ type RateReader interface {
 // ProviderReader resolves the credential owner used by OpenAI billing policy.
 type ProviderReader interface {
 	// CredentialProvider returns the selected provider or its credential parent for
-	// OpenAI tier eligibility. A nil successful result supplies no OAuth or free-Fast
-	// eligibility; errors stop RecordOpenAI before cost calculation and settlement.
+	// OpenAI tier resolution. A nil result uses ordinary tier comparison. Lookup
+	// errors stop RecordOpenAI before cost calculation and settlement.
 	CredentialProvider(context.Context, ProviderSnapshot) (*ProviderSnapshot, error)
 }
 type (

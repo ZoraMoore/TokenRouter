@@ -189,7 +189,7 @@ func maintenanceTargetModel(ctx context.Context, draft provider.MaintenanceDraft
 		if group.RequirePrivacySet && !record.IsPrivacySet() {
 			return "", ""
 		}
-		policy := group.ModelPolicyView()
+		policy := routing.BuildGroupPolicyView(group)
 		mapped := strings.TrimSpace(policy.ResolveModel(requested))
 		actual := modelPolicy.Mapped(mapped)
 		if !provider.ValidStateProbeModelName(mapped) || !provider.SupportsStateProbeModel(actual) {

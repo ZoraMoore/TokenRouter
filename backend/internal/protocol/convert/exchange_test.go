@@ -1943,3 +1943,576 @@ func TestExchange_MapUpstreamToolNameComposesWithLoweredTools(t *testing.T) {
 	require.Contains(t, string(unaryJSON), `"type":"custom_tool_call","status":"completed","call_id":"call_bash_1","name":"bash","input":"pwd"`)
 	require.Contains(t, string(unaryJSON), `"type":"function_call","status":"completed","call_id":"call_ns_fn_1","namespace":"ops","name":"read_log"`)
 }
+
+// TestExchange_DiagnosticRouteLossCountsAndAbnormalClose verifies that Exchange
+// exposes detached Route copies, aggregates request and response losses by
+// LossKind, replaces request losses cleanly on retry adoption, and retains
+// response-side losses when Stream.Close or Buffer.Close terminates with an error.
+func TestExchange_DiagnosticRouteLossCountsAndAbnormalClose(t *testing.T) {
+	var nilEx *Exchange
+	require.Equal(t, Route{}, nilEx.Route())
+	require.Nil(t, nilEx.LossCounts())
+	require.Nil(t, nilEx.Losses())
+
+	reqBody := []byte(`{
+		"model":"claude-sonnet-4-5",
+		"max_tokens":256,
+		"temperature":0.7,
+		"messages":[{"role":"user","content":[{"type":"text","text":"hi","cache_control":{"type":"ephemeral"}}]}]
+	}`)
+	ex, err := NewExchange(reqBody, Options{
+		Route: Route{
+			Client:   protocol.ProtocolOpenAIChatCompletions,
+			Upstream: protocol.ProtocolOpenAIChatCompletions,
+		},
+	})
+	require.NoError(t, err)
+	require.Nil(t, ex.LossCounts())
+
+	msgToChat, err := NewExchange(reqBody, Options{
+		Route: Route{
+			Client:   protocol.ProtocolAnthropicMessages,
+			Upstream: protocol.ProtocolOpenAIChatCompletions,
+			Dialect: Dialect{
+				Name:            "openai",
+				DropTemperature: true,
+			},
+		},
+		ClientModel: "claude-sonnet-4-5",
+		Runtime:     newDeterministicRuntime(),
+	})
+	require.NoError(t, err)
+
+	gotRoute := msgToChat.Route()
+	require.Equal(t, protocol.ProtocolAnthropicMessages, gotRoute.Client)
+	require.Equal(t, protocol.ProtocolOpenAIChatCompletions, gotRoute.Upstream)
+	require.Equal(t, "openai", gotRoute.Dialect.Name)
+
+	_, err = msgToChat.UpstreamRequest()
+	require.NoError(t, err)
+	reqCounts := msgToChat.LossCounts()
+	require.Equal(t, 1, reqCounts[string(ir.LossSamplingDropped)])
+	require.Equal(t, 1, reqCounts[string(ir.LossCacheMarkDropped)])
+
+	// ReplaceRequestLosses swaps request-stage losses without dropping subsequent response losses.
+	msgToChat.ReplaceRequestLosses([]ir.Loss{{Kind: ir.LossReplayTokenDropped, Path: "messages[0]"}})
+	require.Equal(t, map[string]int{string(ir.LossReplayTokenDropped): 1}, msgToChat.LossCounts())
+
+	// Abnormal Stream.Close(cause) and Buffer.Close(cause) commit sealer losses onto Exchange.
+	geminiStreamFrames := []sse.Frame{
+		{Data: []byte(`{"candidates":[{"content":{"role":"model","parts":[{"text":"answer","thoughtSignature":"sig_gem_1"}]}}]}`)},
+	}
+	chatToGem, err := NewExchange([]byte(`{"model":"gpt-5","stream":true,"messages":[{"role":"user","content":"hi"}]}`), Options{
+		Route: Route{
+			Client:   protocol.ProtocolOpenAIChatCompletions,
+			Upstream: protocol.ProtocolGeminiGenerateContent,
+			Dialect: Dialect{
+				Name:         "gemini",
+				ReplayScheme: ir.SchemeGemini,
+			},
+		},
+		Runtime: newDeterministicRuntime(),
+	})
+	require.NoError(t, err)
+	st := chatToGem.Stream()
+	for _, f := range geminiStreamFrames {
+		_, wErr := st.Write(f)
+		require.NoError(t, wErr)
+	}
+	_, closeErr := st.Close(errors.New("upstream transport reset"))
+	require.NoError(t, closeErr)
+	require.GreaterOrEqual(t, chatToGem.LossCounts()[string(ir.LossReplayTokenDropped)], 1)
+
+	// Re-observing the same wire retry must preserve the response-side loss
+	// exactly once. An independently re-encoded request replaces all wire counts.
+	beforeRetry := chatToGem.LossCounts()[string(ir.LossReplayTokenDropped)]
+	chatToGem.SetSignatureRetryLosses(2, 1)
+	chatToGem.SetSignatureRetryLosses(2, 1)
+	require.Equal(t, beforeRetry+2, chatToGem.LossCounts()[string(ir.LossReplayTokenDropped)])
+	require.Equal(t, 1, chatToGem.LossCounts()[string(ir.LossReasoningTextDropped)])
+	chatToGem.ReplaceRequestLosses(nil)
+	require.Equal(t, beforeRetry, chatToGem.LossCounts()[string(ir.LossReplayTokenDropped)])
+	require.Zero(t, chatToGem.LossCounts()[string(ir.LossReasoningTextDropped)])
+
+	// Abnormal Buffer.Close(cause) returns cause while still committing response-side losses.
+	chatToGemBuf, err := NewExchange([]byte(`{"model":"gpt-5","stream":false,"messages":[{"role":"user","content":"hi"}]}`), Options{
+		Route: Route{
+			Client:   protocol.ProtocolOpenAIChatCompletions,
+			Upstream: protocol.ProtocolGeminiGenerateContent,
+			Dialect: Dialect{
+				Name:         "gemini",
+				ReplayScheme: ir.SchemeGemini,
+			},
+		},
+		Runtime: newDeterministicRuntime(),
+	})
+	require.NoError(t, err)
+	buf := chatToGemBuf.Buffer()
+	for _, f := range geminiStreamFrames {
+		require.NoError(t, buf.Write(f))
+	}
+	_, bufErr := buf.Close(errors.New("upstream read timeout"))
+	require.Error(t, bufErr)
+	require.GreaterOrEqual(t, chatToGemBuf.LossCounts()[string(ir.LossReplayTokenDropped)], 1)
+
+	// ReencodeUpstreamLosses remaps recovery losses via ReencodeEditor and
+	// updates source coordinates when parts are removed or replaced before encoding.
+	reBytes, reLosses, changed, reErr := chatToGemBuf.ReencodeUpstreamLosses(func(req *ir.Request, _ *Dialect, edit *ReencodeEditor) (bool, error) {
+		req.Messages[0].Parts[0].Cache = &ir.CacheMark{}
+		edit.RecordPartLoss(0, 0, ir.LossReplayTokenDropped)
+		return true, nil
+	})
+	require.NoError(t, reErr)
+	require.True(t, changed)
+	require.NotEmpty(t, reBytes)
+	require.Contains(t, reLosses, ir.Loss{Kind: ir.LossReplayTokenDropped, Path: "messages[0].parts[0]"})
+	require.Contains(t, reLosses, ir.Loss{Kind: ir.LossCacheMarkDropped, Path: "messages[0].parts[0]"})
+
+	// Removing parts[0] during recovery must shift coordinates so post-mutation
+	// encoder losses on the surviving part still point to original parts[1],
+	// while synthetic placeholder parts omit synthetic encoder losses.
+	encOnlyCarrier, err := ir.FormatCarrier(ir.Carrier{
+		Scheme: ir.SchemeAntigravityClaude,
+		Data:   "enc_secret_sig",
+	})
+	require.NoError(t, err)
+	msgWithEncryptedAndCachedText := []byte(`{
+		"model":"claude-sonnet-4-5",
+		"max_tokens":256,
+		"messages":[
+			{"role":"user","content":"continue"},
+			{"role":"assistant","content":[
+				{"type":"thinking","thinking":"","signature":"` + encOnlyCarrier + `"},
+				{"type":"text","text":"cached answer","cache_control":{"type":"ephemeral"}}
+			]},
+			{"role":"user","content":"next"}
+		]
+	}`)
+	shiftedEx, err := NewExchange(msgWithEncryptedAndCachedText, Options{
+		Route: Route{
+			Client:   protocol.ProtocolAnthropicMessages,
+			Upstream: protocol.ProtocolGeminiGenerateContent,
+			Dialect: Dialect{
+				Name:          "antigravity",
+				ReplayScheme:  ir.SchemeAntigravityClaude,
+				SchemaDialect: SchemaAntigravity,
+			},
+		},
+		Runtime: newDeterministicRuntime(),
+	})
+	require.NoError(t, err)
+	shiftedBytes, shiftedLosses, shiftedChanged, shiftedErr := shiftedEx.ReencodeUpstreamLosses(func(req *ir.Request, _ *Dialect, edit *ReencodeEditor) (bool, error) {
+		edit.RecordPartLoss(1, 0, ir.LossReplayTokenDropped)
+		edit.SetMessageParts(1, []ir.Part{req.Messages[1].Parts[1]}, []ReencodePartSource{{Part: 1}})
+		return true, nil
+	})
+	require.NoError(t, shiftedErr)
+	require.True(t, shiftedChanged)
+	require.NotEmpty(t, shiftedBytes)
+	require.Contains(t, shiftedLosses, ir.Loss{Kind: ir.LossReplayTokenDropped, Path: "messages[1].parts[0]"})
+	foundShiftedCache := false
+	for _, loss := range shiftedLosses {
+		if loss.Kind == ir.LossCacheMarkDropped {
+			require.True(t, strings.HasPrefix(loss.Path, "messages[1].parts[1]"), "expected shifted cache_mark_dropped on messages[1].parts[1], got %q", loss.Path)
+			foundShiftedCache = true
+		}
+	}
+	require.True(t, foundShiftedCache, "expected cache_mark_dropped loss on surviving cached text part")
+
+	// Synthetic replacement parts tagged with source index -1 must suppress
+	// encoder losses rather than emitting negative indices.
+	synthBytes, synthLosses, synthChanged, synthErr := shiftedEx.ReencodeUpstreamLosses(func(_ *ir.Request, _ *Dialect, edit *ReencodeEditor) (bool, error) {
+		edit.RecordPartLoss(1, 0, ir.LossReplayTokenDropped)
+		edit.SetMessageParts(1, []ir.Part{{Kind: ir.PartText, Text: "(content removed)", Cache: &ir.CacheMark{}}}, []ReencodePartSource{{Part: -1}})
+		return true, nil
+	})
+	require.NoError(t, synthErr)
+	require.True(t, synthChanged)
+	require.NotEmpty(t, synthBytes)
+	for _, loss := range synthLosses {
+		require.NotContains(t, loss.Path, "[-1]")
+		require.NotEqual(t, ir.LossCacheMarkDropped, loss.Kind)
+	}
+}
+
+// TestNewExchange_RejectsPreviousResponseIDOnCursorChatAndStatelessTargets
+// submits previous_response_id on Cursor input-shaped Chat Completions and on
+// OpenAI Responses conversions targeting stateless upstreams. Every non-Qoder
+// stateless or Cursor Chat target fails closed during NewExchange while native
+// Responses-to-Responses preserves continuation state.
+func TestNewExchange_RejectsPreviousResponseIDOnCursorChatAndStatelessTargets(t *testing.T) {
+	respBody := []byte(`{"model":"gpt-5.4","previous_response_id":"resp_prev_42","input":"continue"}`)
+	for _, upstream := range []protocol.ProtocolID{
+		protocol.ProtocolOpenAIChatCompletions,
+		protocol.ProtocolAnthropicMessages,
+		protocol.ProtocolGeminiGenerateContent,
+	} {
+		t.Run("responses_to_"+string(upstream), func(t *testing.T) {
+			_, err := NewExchange(respBody, Options{
+				Route: Route{
+					Client:   protocol.ProtocolOpenAIResponses,
+					Upstream: upstream,
+				},
+			})
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "previous_response_id is not supported when converting to a stateless upstream protocol")
+		})
+	}
+
+	// Same-protocol Responses -> Responses continues to allow previous_response_id.
+	sameEx, sameErr := NewExchange(respBody, Options{
+		Route: Route{
+			Client:   protocol.ProtocolOpenAIResponses,
+			Upstream: protocol.ProtocolOpenAIResponses,
+		},
+	})
+	require.NoError(t, sameErr)
+	sameUp, sameUpErr := sameEx.UpstreamRequest()
+	require.NoError(t, sameUpErr)
+	require.Contains(t, string(sameUp), `"previous_response_id":"resp_prev_42"`)
+
+	cursorBody := []byte(`{"model":"gpt-5.4","previous_response_id":"resp_cursor_1","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"hi"}]}]}`)
+	for _, upstream := range []protocol.ProtocolID{
+		protocol.ProtocolOpenAIResponses,
+		protocol.ProtocolOpenAIChatCompletions,
+		protocol.ProtocolAnthropicMessages,
+		protocol.ProtocolGeminiGenerateContent,
+	} {
+		t.Run("cursor_chat_to_"+string(upstream), func(t *testing.T) {
+			_, err := NewExchange(cursorBody, Options{
+				Route: Route{
+					Client:   protocol.ProtocolOpenAIChatCompletions,
+					Upstream: upstream,
+				},
+			})
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "previous_response_id is not supported on /v1/chat/completions")
+		})
+	}
+}
+
+// TestExchangeMessagesToolReferenceCrossProtocolAndHistory reproduces Claude
+// Code client ToolSearch flows returning Anthropic tool_reference blocks inside
+// tool_result.content when routed to GPT OpenAI Responses and all other
+// cross-protocol targets. Upstream requests must pair function_call and
+// function_call_output with the resolved tool name, strip defer_loading from
+// declared schemas without re-registering removed historical tools, and pass
+// Laws Q3, Q4, and Q5.
+func TestExchangeMessagesToolReferenceCrossProtocolAndHistory(t *testing.T) {
+	reproBody := []byte(`{
+		"model": "gpt-6.2-astra",
+		"max_tokens": 1024,
+		"tools": [
+			{
+				"name": "ToolSearch",
+				"description": "Search deferred client tools.",
+				"input_schema": {
+					"type": "object",
+					"properties": {"query": {"type": "string"}},
+					"required": ["query"]
+				}
+			},
+			{
+				"name": "lookup_ticket",
+				"description": "Look up support ticket by ID.",
+				"defer_loading": true,
+				"input_schema": {
+					"type": "object",
+					"properties": {"ticket_id": {"type": "string"}},
+					"required": ["ticket_id"]
+				}
+			}
+		],
+		"messages": [
+			{"role": "user", "content": "Look up ticket T-100."},
+			{
+				"role": "assistant",
+				"content": [
+					{"type": "tool_use", "id": "toolu_search", "name": "ToolSearch", "input": {"query": "ticket"}}
+				]
+			},
+			{
+				"role": "user",
+				"content": [
+					{
+						"type": "tool_result",
+						"tool_use_id": "toolu_search",
+						"content": [
+							{"type": "tool_reference", "tool_name": "lookup_ticket"}
+						]
+					}
+				]
+			}
+		]
+	}`)
+
+	ex, err := NewExchange(reproBody, Options{
+		Route: Route{
+			Client:   protocol.ProtocolAnthropicMessages,
+			Upstream: protocol.ProtocolOpenAIResponses,
+			Dialect: Dialect{
+				Name:             "openai",
+				Tools:            ToolSupportAllResponses,
+				ToolNameMaxBytes: 64,
+				ReplayScheme:     ir.SchemeOpenAI,
+			},
+		},
+		Runtime: newDeterministicRuntime(),
+	})
+	require.NoError(t, err)
+	upBytes, err := ex.UpstreamRequest()
+	require.NoError(t, err)
+	require.Empty(t, testkit.ValidateResponsesRequest(upBytes, testkit.RequestValidationOptions{}))
+	upStr := string(upBytes)
+	require.Contains(t, upStr, `"type":"function_call","call_id":"toolu_search","name":"ToolSearch"`)
+	require.Contains(t, upStr, `"type":"function_call_output","call_id":"toolu_search","output":"lookup_ticket"`)
+	require.Contains(t, upStr, `"name":"lookup_ticket"`)
+	require.NotContains(t, upStr, `"defer_loading"`)
+
+	srcReq, err := DecodeRequest(protocol.ProtocolAnthropicMessages, reproBody)
+	require.NoError(t, err)
+	dstReq, err := DecodeUpstreamRequest(protocol.ProtocolOpenAIResponses, upBytes)
+	require.NoError(t, err)
+	require.NoError(t, ir.Validate(dstReq))
+	diffs, err := testkit.VerifyEssence(ir.Essence(srcReq), ir.Essence(dstReq), ex.Losses())
+	require.NoError(t, err)
+	require.Empty(t, diffs, testkit.FormatJSONDiff(diffs))
+
+	// targetSpec bundles an upstream target protocol, dialect, and wire rule options.
+	type targetSpec struct {
+		name     string                           // subtest target route label
+		upstream protocol.ProtocolID              // target upstream protocol identifier
+		dialect  Dialect                          // target endpoint capability descriptor
+		vOpts    testkit.RequestValidationOptions // wire request validation options
+	}
+	targets := []targetSpec{
+		{
+			name:     "messages_same_protocol",
+			upstream: protocol.ProtocolAnthropicMessages,
+			dialect:  Dialect{Name: "anthropic", ReplayScheme: ir.SchemeAnthropic},
+			vOpts:    testkit.RequestValidationOptions{StrictTopLevel: true},
+		},
+		{
+			name:     "responses_function_only",
+			upstream: protocol.ProtocolOpenAIResponses,
+			dialect: Dialect{
+				Name:             "openai_oauth",
+				Tools:            ToolSupportFunction | ToolSupportHostedWebSearch,
+				ToolNameMaxBytes: 64,
+				ReplayScheme:     ir.SchemeOpenAI,
+			},
+			vOpts: testkit.RequestValidationOptions{DialectRules: []string{"function-only"}, ToolNameMaxBytes: 64},
+		},
+		{
+			name:     "chat_completions",
+			upstream: protocol.ProtocolOpenAIChatCompletions,
+			dialect: Dialect{
+				Name:             "openai_chat",
+				Tools:            ToolSupportFunction,
+				ToolNameMaxBytes: 64,
+			},
+			vOpts: testkit.RequestValidationOptions{ToolNameMaxBytes: 64},
+		},
+		{
+			name:     "gemini_generate_content",
+			upstream: protocol.ProtocolGeminiGenerateContent,
+			dialect: Dialect{
+				Name:             "gemini",
+				Tools:            ToolSupportFunction | ToolSupportHostedWebSearch,
+				ToolNameMaxBytes: 64,
+				SchemaDialect:    SchemaGemini,
+				ReplayScheme:     ir.SchemeGemini,
+				PlaceholderToken: "skip_thought_signature_validator",
+			},
+			vOpts: testkit.RequestValidationOptions{DialectRules: []string{"gemini-signature"}, ToolNameMaxBytes: 64},
+		},
+		{
+			name:     "qoder_chat",
+			upstream: protocol.ProtocolQoderChat,
+			dialect: Dialect{
+				Name:             "qoder",
+				Tools:            ToolSupportFunction,
+				ToolNameMaxBytes: 64,
+			},
+		},
+	}
+
+	// 1. Exact reproduction + mixed [text, tool_reference, image, tool_reference] across every target.
+	mixedBody := []byte(`{
+		"model": "gpt-6.2-astra",
+		"max_tokens": 1024,
+		"tools": [
+			{"name": "ToolSearch", "input_schema": {"type": "object"}},
+			{"name": "lookup_ticket", "defer_loading": true, "input_schema": {"type": "object"}},
+			{"name": "close_ticket", "defer_loading": true, "input_schema": {"type": "object"}}
+		],
+		"messages": [
+			{"role": "user", "content": "Find and inspect ticket tools."},
+			{"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_mix", "name": "ToolSearch", "input": {"query": "ticket"}}]},
+			{"role": "user", "content": [{
+				"type": "tool_result",
+				"tool_use_id": "toolu_mix",
+				"content": [
+					{"type": "text", "text": "Discovered:"},
+					{"type": "tool_reference", "tool_name": "lookup_ticket", "cache_control": {"type": "ephemeral", "ttl": "5m"}, "x_ref": "a"},
+					{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "` + testkit.SyntheticPNGDataBase64 + `"}},
+					{"type": "tool_reference", "tool_name": "close_ticket"}
+				]
+			}]}
+		]
+	}`)
+	srcMixed, err := DecodeRequest(protocol.ProtocolAnthropicMessages, mixedBody)
+	require.NoError(t, err)
+
+	for _, tgt := range targets {
+		t.Run("repro_and_mixed/"+tgt.name, func(t *testing.T) {
+			for _, pair := range []struct {
+				label string
+				raw   []byte
+				src   *ir.Request
+			}{
+				{label: "single", raw: reproBody, src: srcReq},
+				{label: "mixed", raw: mixedBody, src: srcMixed},
+			} {
+				exT, exErr := NewExchange(pair.raw, Options{
+					Route:   Route{Client: protocol.ProtocolAnthropicMessages, Upstream: tgt.upstream, Dialect: tgt.dialect},
+					Runtime: newDeterministicRuntime(),
+				})
+				require.NoError(t, exErr, pair.label)
+				encT, encErr := exT.UpstreamRequest()
+				require.NoError(t, encErr, pair.label)
+
+				if tgt.upstream == protocol.ProtocolQoderChat {
+					_, qErr := qoder.DecodePayload(encT)
+					require.NoError(t, qErr, pair.label)
+				} else {
+					require.Empty(t, testkit.ValidateRequestRules(tgt.upstream, encT, tgt.vOpts), pair.label)
+				}
+
+				if tgt.upstream == protocol.ProtocolAnthropicMessages {
+					require.Contains(t, string(encT), `"type":"tool_reference"`, pair.label)
+				} else {
+					require.NotContains(t, string(encT), `"tool_reference"`, pair.label)
+				}
+
+				dstT, decErr := DecodeUpstreamRequest(tgt.upstream, encT)
+				require.NoError(t, decErr, pair.label)
+				require.NoError(t, ir.Validate(dstT), pair.label)
+				vDiffs, vErr := testkit.VerifyEssence(ir.Essence(pair.src), ir.Essence(dstT), exT.Losses())
+				require.NoError(t, vErr, pair.label)
+				require.Empty(t, vDiffs, "%s:\n%s", pair.label, testkit.FormatJSONDiff(vDiffs))
+			}
+
+			// Verify exact element order on OpenAIResponses for mixed [text, tool_reference, image, tool_reference].
+			if tgt.upstream == protocol.ProtocolOpenAIResponses {
+				exOrder, oErr := NewExchange(mixedBody, Options{
+					Route:   Route{Client: protocol.ProtocolAnthropicMessages, Upstream: tgt.upstream, Dialect: tgt.dialect},
+					Runtime: newDeterministicRuntime(),
+				})
+				require.NoError(t, oErr)
+				encOrder, oErr := exOrder.UpstreamRequest()
+				require.NoError(t, oErr)
+				dstOrder, oErr := DecodeUpstreamRequest(protocol.ProtocolOpenAIResponses, encOrder)
+				require.NoError(t, oErr)
+				content := dstOrder.Messages[2].Parts[0].Result.Content
+				require.Len(t, content, 4)
+				require.Equal(t, ir.PartText, content[0].Kind)
+				require.Equal(t, "Discovered:", content[0].Text)
+				require.Equal(t, ir.PartText, content[1].Kind)
+				require.Equal(t, "lookup_ticket", content[1].Text)
+				require.Equal(t, ir.PartMedia, content[2].Kind)
+				require.Equal(t, ir.PartText, content[3].Kind)
+				require.Equal(t, "close_ticket", content[3].Text)
+			}
+		})
+	}
+
+	// 2. Old history replay referencing removed tools (short and >64-byte) must NOT re-register removed tools in tools[].
+	removedLongTool := "mcp__legacy_ticketing_connector__removed_historical_workflow_audit_inspector_tool_v1"
+	historyBodies := []struct {
+		name string
+		body []byte
+	}{
+		{
+			name: "with_active_tools_declared",
+			body: []byte(`{
+				"model": "gpt-6.2-astra",
+				"max_tokens": 512,
+				"tools": [{"name": "ToolSearch", "input_schema": {"type": "object"}}],
+				"messages": [
+					{"role": "user", "content": "Check legacy tool"},
+					{"role": "assistant", "content": [
+						{"type": "tool_use", "id": "toolu_hist_1", "name": "ToolSearch", "input": {"query": "legacy"}},
+						{"type": "tool_use", "id": "toolu_hist_2", "name": "` + removedLongTool + `", "input": {}}
+					]},
+					{"role": "user", "content": [
+						{"type": "tool_result", "tool_use_id": "toolu_hist_1", "content": [
+							{"type": "tool_reference", "tool_name": "removed_short_tool"},
+							{"type": "tool_reference", "tool_name": "` + removedLongTool + `"}
+						]},
+						{"type": "tool_result", "tool_use_id": "toolu_hist_2", "content": "done"},
+						{"type": "text", "text": "Continue with active tools only."}
+					]}
+				]
+			}`),
+		},
+		{
+			name: "without_tools_declared_toolless_history",
+			body: []byte(`{
+				"model": "gpt-6.2-astra",
+				"max_tokens": 512,
+				"messages": [
+					{"role": "user", "content": "Check legacy tool"},
+					{"role": "assistant", "content": [
+						{"type": "tool_use", "id": "toolu_hist_1", "name": "ToolSearch", "input": {"query": "legacy"}},
+						{"type": "tool_use", "id": "toolu_hist_2", "name": "` + removedLongTool + `", "input": {}}
+					]},
+					{"role": "user", "content": [
+						{"type": "tool_result", "tool_use_id": "toolu_hist_1", "content": [
+							{"type": "tool_reference", "tool_name": "removed_short_tool"},
+							{"type": "tool_reference", "tool_name": "` + removedLongTool + `"}
+						]},
+						{"type": "tool_result", "tool_use_id": "toolu_hist_2", "content": "done"},
+						{"type": "text", "text": "Summarize without tools."}
+					]}
+				]
+			}`),
+		},
+	}
+
+	for _, hb := range historyBodies {
+		srcHist, decErr := DecodeRequest(protocol.ProtocolAnthropicMessages, hb.body)
+		require.NoError(t, decErr)
+		for _, tgt := range targets[1:] {
+			t.Run("removed_history/"+hb.name+"/"+tgt.name, func(t *testing.T) {
+				exH, exErr := NewExchange(hb.body, Options{
+					Route:   Route{Client: protocol.ProtocolAnthropicMessages, Upstream: tgt.upstream, Dialect: tgt.dialect},
+					Runtime: newDeterministicRuntime(),
+				})
+				require.NoError(t, exErr)
+				encH, encErr := exH.UpstreamRequest()
+				require.NoError(t, encErr)
+
+				if tgt.upstream == protocol.ProtocolQoderChat {
+					_, qErr := qoder.DecodePayload(encH)
+					require.NoError(t, qErr)
+				} else {
+					require.Empty(t, testkit.ValidateRequestRules(tgt.upstream, encH, tgt.vOpts))
+				}
+
+				dstH, dErr := DecodeUpstreamRequest(tgt.upstream, encH)
+				require.NoError(t, dErr)
+				for _, decl := range dstH.Tools {
+					require.Equal(t, "ToolSearch", decl.Name, "removed historical tool_reference must never re-register in tools[]")
+				}
+				if hb.name == "without_tools_declared_toolless_history" {
+					require.Empty(t, dstH.Tools)
+				}
+
+				vDiffs, vErr := testkit.VerifyEssence(ir.Essence(srcHist), ir.Essence(dstH), exH.Losses())
+				require.NoError(t, vErr)
+				require.Empty(t, vDiffs, testkit.FormatJSONDiff(vDiffs))
+			})
+		}
+	}
+}

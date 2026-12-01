@@ -155,7 +155,7 @@ func (t pelicanTargets) validate(ctx context.Context, plan routing.PelicanPlan) 
 		if err != nil {
 			return err
 		}
-		if !pelicanProbeTarget(record, plan, group.ModelPolicyView()) {
+		if !pelicanProbeTarget(record, plan, routing.BuildGroupPolicyView(group)) {
 			return apperror.BadRequest("PELICAN_PROBE_UNSUPPORTED", "这个账号或映射后的模型不支持 Codex 探针")
 		}
 	}
@@ -185,7 +185,7 @@ func (t pelicanTargets) candyCandidates(ctx context.Context, plan routing.Pelica
 	if err != nil {
 		return nil, err
 	}
-	candidates := pelicanCandidates(ctx, plan, group, group.ModelPolicyView(), records)
+	candidates := pelicanCandidates(ctx, plan, group, routing.BuildGroupPolicyView(group), records)
 	ids := make(map[int64]struct{})
 	for _, protocol := range group.AllowedProtocols {
 		for id := range candidates[protocol] {
@@ -213,7 +213,7 @@ func (t pelicanTargets) acquire(ctx context.Context, plan routing.PelicanPlan) (
 	if err != nil {
 		return routing.PelicanTarget{}, nil, err
 	}
-	policy := group.ModelPolicyView()
+	policy := routing.BuildGroupPolicyView(group)
 	candidates := pelicanCandidates(ctx, plan, group, policy, records)
 	mapped := policy.ResolveModel(plan.ModelID)
 	ctx = requeststate.WithGroup(ctx, group)

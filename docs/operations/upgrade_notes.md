@@ -18,6 +18,28 @@
 
 ## 未发布与近期升级
 
+### 迁移 339：使用记录来源归属约束校验
+
+`339_validate_usage_source_attribution.sql` 校验本地迁移 321 添加的 `usage_logs_source_attribution_check`。校验以 `SHARE UPDATE EXCLUSIVE` 锁扫描历史使用记录，校验通过后全局峰值查询可按 `user_id IS NOT NULL` 使用覆盖索引。升级前先在副本核查历史不合规行，记录扫描和锁等待时间。
+
+上线后确认 `pg_constraint.convalidated=true`。校验失败时依据 `321_system_model_usage.sql` 中的完整条件核对来源、用户、付款用户、API Key 和 `system_usage`，以及系统记录中应为空或为零的团队、订阅和用户扣费字段。修正异常后可继续迁移。完成校验后，已经兼容迁移 321 表结构的应用仍可运行。
+
+### 迁移 338：清理闲置索引
+
+`338_drop_unused_indexes_notx.sql` 并发删除三条闲置索引，迁移执行器按 `_notx` 约定在事务外执行。语句使用 `IF EXISTS`，执行中断后可以继续迁移。
+
+### 迁移 337：保留价格配置的免费 Fast
+
+`337_preserve_pricing_config_free_openai_fast.sql` 保留 `pricing_configs.free_openai_fast` 列及存量配置。升级后按同一价格配置核对开关读写、Fast 用户费用与提供商成本。模型广场仍按可执行路线裁剪服务档位。[Fast 结算](../domains/routing_and_billing.md#openai_fast_settlement) · [服务档位展示](../interfaces/model_catalog_and_marketplace.md#marketplace_service_tiers)
+
+### 迁移 335、336：Ops 错误状态码
+
+`335_ops_error_logs_client_status_code.sql` 增加实际发给客户端的 HTTP 状态字段。`336_ops_error_log_status_fallback.sql` 区分旧记录回退到逻辑码的情形与新记录中确实缺失 HTTP 状态的情形。两步保留已有记录。历史 SSE 若只存推断值，无法还原当时的响应头。[错误状态码](ops_monitoring_and_alerting.md#ops_http_status_codes)
+
+### 迁移 334：协议转换用量诊断
+
+`334_usage_protocol_conversion.sql` 增加可空的 `usage_logs.protocol_conversion`。只有产出用量的尝试实际经过跨协议转换、Responses 客户端工具适配或原生重放解封时才写入诊断。历史记录与原样透传的记录保留空值。[协议转换管线](../architecture/protocol_conversion.md#conversion_pipeline)
+
 <a id="pelican_and_coupons_upgrade"></a>
 ### 鹈鹕测智与充值券
 
@@ -33,14 +55,14 @@
 2026 年 11 月 19 日的三节点发布验证了 303 迁移、鹈鹕原文呈现和发布前后关键业务表计数。发布源码为 `1f59a24769834e18121a4a4bc2d43919d4662bb3`，旧版本可忽略新列，应用回退保留该列和迁移记录，仅适用于这次加列。验收记录见 [当次 CI](https://github.com/ZoraMoore/TokenRouter/actions/runs/44403072765)。
 
 <a id="ir_protocol_conversion"></a>
-### 未发布：协议转换引擎统一为 IR 管线（无数据库迁移）
+### 协议转换引擎统一为 IR 管线
 
 - 转换引擎替换：四个文本协议跨协议转换、Antigravity 与 Qoder 转换，以及同协议 Responses 客户端工具轻量适配（OpenAI API Key、Grok、DeepSeek 与 WS HTTP 桥）统一切换至 `internal/protocol/convert` 与 `internal/protocol/codec/*`（见[协议转换与中间表示](../architecture/protocol_conversion.md)）。
 - 无运行时回退开关：旧 `internal/protocol/bridge` 与成对串联转换代码随同一版本删除；不设运行时配置项、环境变量或请求头引擎开关，升级与回退均按单实例前后端同版本整体切换执行。
 - 旧会话裸签名边界：升级前旧引擎写入客户端历史的裸签名或密文（如曾写入 Messages `thinking.signature` 的 Grok 或 OpenAI `encrypted_content`）不含 `trc1:` 前缀，升级后首轮跨协议请求将其标为 `unknown` 并在本地丢弃、补齐合法消息结构，请求正常完成但不延续该段历史推理（同协议透传路径继续原样转发裸令牌）。
 - 旧会话推理缓存与直连边界：升级前生成且仅含 `encrypted_content`（`summary` 为空）的历史 Responses 推理条目，升级后转往 Chat 上游时不再从 Redis 取回旧明文推理，表现等同于此前缓存未命中（新无令牌推理改由 `trc1:plain` 信封携带）。包含 `trc1:` 信封的会话历史若绕过网关直连官方 API 会被拒绝校验，与此前含异源裸令牌时的边界一致。
 - 首轮提示缓存命中：存量长会话在升级后的首轮请求中，若遇到降级工具名变化、消息块原序保留或确定性 JSON 成员序列化差异，上游前缀可能出现一次提示缓存未命中；后续轮次对相同输入生成逐字节确定的请求体，恢复稳定命中。
-- 数据库、Redis 与进程内状态：无 PostgreSQL schema 迁移，`config.yaml` 版本和字段以及 `TokenUsage`、`usage_logs` 各缓存分档计费口径不变；Redis 存量 `reasoning_content:` 前缀旧键停止读写并随原有 7 天 TTL 自然过期，无需手工清理；进程内 `GeminiToolCalls`（1 小时 TTL）与 WS 连接内 `ToolMap` 重启后清空并随新请求自动建立。
+- IR 转换沿用现有配置文件与缓存分档计费口径。迁移 334 单独保存用量诊断。Redis 中早期 `reasoning_content:` 键随原有 7 天 TTL 过期。进程内 `GeminiToolCalls` 和 WS 连接内 `ToolMap` 在重启后由新请求重建。
 - 回退限制：停止新进程并切回上一版前后端二进制即可回退。旧版二进制不识别 `trc1:` 信封；升级期间已写入 `trc1:` 信封的活跃跨协议或混合分组会话在回退后会被当作无法校验的裸签名或密文处理，按各上游既有容错触发一次签名剥离重试或需由客户端新开会话，不会损坏数据库或 Redis 数据。
 
 客户端与运维可感知的行为差异摘要如下：
@@ -121,7 +143,7 @@
 ### 迁移 321：系统模型使用记录
 
 - 停机要求：必须先停旧后端再迁移。迁移允许 `usage_logs` 的用户/Key 列为空（旧扫描器无法读取系统记录），新增 `NOT VALID` 归属 CHECK 与系统记录部分索引，并重建小时/日聚合主键（需预留停机窗口）。
-- 上线抽检分组探针和手动测试的归属、提供商限额和用户资金。全表验证之前在副本核查历史不合规行，记录扫描和锁等待时间。回退需恢复升级前备份或先切兼容版本。
+- 上线抽检分组探针和手动测试的归属、提供商限额与用户资金。迁移 339 负责扫描历史行并校验约束。回退至早于 321 的版本需恢复升级前备份或先切换兼容版本。
 
 ### 迁移 320：模型配置引用
 
@@ -258,7 +280,7 @@ WHERE p.platform = 'openai'
 | 270–271 | OpenAI 能力探测下线 | 整体升级；压缩与协议探测固定为显式开关，清理历史探测字段 | 有效 |
 | 269 | 分组 Fast 与 Ultra Fast 策略 | 整体升级；新增四值 `openai_fast_policy`，旧布尔列保留兼容镜像 | 有效 |
 | 265 | 数据共享功能下线 | 停机；删除共享表、列、索引与 9 项设置，`/api/v1/data-sharing/*` 返回 404；旧对象存储文件与配置需人工清理 | 有效 |
-| 264 | 分组 OpenAI Fast 按 Standard 计费 | 整体升级；新增 `free_openai_fast` | 字段已由 281 移至价格配置 |
+| 264 | 分组 OpenAI Fast 按 Standard 计费 | 整体升级，新增 `free_openai_fast` | 二开迁移 282 将开关移至价格配置，337 保留该列 |
 | 263 | 分组推理强度超限动作 | 整体升级；新增 `max_reasoning_effort_over_limit`（默认 `downgrade`） | 平台限制已由 277 取消 |
 | 262 | 分组 OpenAI Fast 强制策略 | 整体升级；新增 `force_openai_fast` | 被 269 取代 |
 | 261 | 缓存写入 1 小时分档 | 整体升级；价卡与区间新增可空 `cache_write_1h_price`（NULL 沿用旧价、0 免费） | 有效（表已由 274 改名） |

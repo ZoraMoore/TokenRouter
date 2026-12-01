@@ -106,6 +106,18 @@ func ReadPassthroughStreaming(ctx context.Context, resp *http.Response, c *upstr
 	imageCounter := wire.NewOpenAIImageOutputCounter()
 
 	responseID := ""
+	publishedResponseID := ""
+	publishResponseID := func() {
+		if options.OnResponseID == nil {
+			return
+		}
+		trimmedID := strings.TrimSpace(responseID)
+		if trimmedID == "" || trimmedID == publishedResponseID {
+			return
+		}
+		publishedResponseID = trimmedID
+		options.OnResponseID(trimmedID)
+	}
 	clientDisconnected := false
 	sawTerminalEvent := false
 	stopAtSentinel := false
@@ -141,6 +153,11 @@ func ReadPassthroughStreaming(ctx context.Context, resp *http.Response, c *upstr
 			providerHeadersCommitted = true
 		}
 
+		if len(pendingLines) > 0 {
+			// Publish response identity before releasing buffered preamble lines to w
+			// so immediate downstream continuations see stored ownership and affinity.
+			publishResponseID()
+		}
 		for _, pending := range pendingLines {
 			if _, err := fmt.Fprintln(w, pending); err != nil {
 				clientDisconnected = true
@@ -163,6 +180,7 @@ func ReadPassthroughStreaming(ctx context.Context, resp *http.Response, c *upstr
 		if clientDisconnected || !writePendingLines() {
 			return
 		}
+		publishResponseID()
 		if _, err := fmt.Fprint(w, options.BuildOpenAIResponseFailedSSE(responseID, originalModel, lifecycle.bareErrorPayload, lifecycle.failedMessage)); err != nil {
 			clientDisconnected = true
 			return
@@ -418,6 +436,7 @@ scan:
 						continue
 					}
 				}
+				publishResponseID()
 				if _, err := fmt.Fprintln(w, line); err != nil {
 					clientDisconnected = true
 					options.Logf("[OpenAI passthrough] Client disconnected during streaming, continue draining upstream for usage: provider=%d", options.ProviderID)
@@ -579,12 +598,22 @@ func ReadPassthroughNonStreaming(ctx context.Context, resp *http.Response, sink 
 	if err != nil {
 		return nil, err
 	}
+	responseID := wire.ExtractOpenAIResponseIDFromJSONBytes(body)
+	// Publish response ownership before delivering buffered JSON so immediate
+	// follow-up continuations observe stored affinity and owner metadata.
+	if trimmedID := strings.TrimSpace(responseID); trimmedID != "" {
+		if options.NonStream.OnResponseID != nil {
+			options.NonStream.OnResponseID(trimmedID)
+		} else if options.OnResponseID != nil {
+			options.OnResponseID(trimmedID)
+		}
+	}
 	if !options.NonStream.WriteCompactBridge(resp.StatusCode, body) {
 		c.Data(resp.StatusCode, contentType, body)
 	}
 	return &NonStreamingResult{
 		Usage:            usage,
-		ResponseID:       wire.ExtractOpenAIResponseIDFromJSONBytes(body),
+		ResponseID:       responseID,
 		ImageCount:       wire.CountOpenAIResponseImageOutputsFromJSONBytes(body),
 		ImageFrameCount:  wire.CountOpenAIImageFramesFromJSON(body),
 		ImageOutputSizes: wire.CollectOpenAIResponseImageOutputSizesFromJSONBytes(body),
@@ -664,13 +693,23 @@ func ReadPassthroughSSEAsJSON(resp *http.Response, sink upstream.OutputSink, opt
 			contentType = "text/event-stream"
 		}
 	}
+	responseID := wire.ExtractOpenAIResponseIDFromJSONBytes(body)
+	// Publish response ownership before delivering buffered SSE/JSON bytes so an
+	// immediate client continuation cannot race post-delivery metadata binding.
+	if trimmedID := strings.TrimSpace(responseID); trimmedID != "" {
+		if options.NonStream.OnResponseID != nil {
+			options.NonStream.OnResponseID(trimmedID)
+		} else if options.OnResponseID != nil {
+			options.OnResponseID(trimmedID)
+		}
+	}
 	if !options.NonStream.WriteCompactBridge(resp.StatusCode, body) {
 		c.Data(resp.StatusCode, contentType, body)
 	}
 
 	return &NonStreamingResult{
 		Usage:            usage,
-		ResponseID:       wire.ExtractOpenAIResponseIDFromJSONBytes(body),
+		ResponseID:       responseID,
 		ImageCount:       wire.CountOpenAIImageOutputsFromSSEBody(bodyText),
 		ImageFrameCount:  wire.CountOpenAIImageFramesFromSSE(bodyText),
 		ImageOutputSizes: wire.CollectOpenAIImageOutputSizesFromSSEBody(bodyText),

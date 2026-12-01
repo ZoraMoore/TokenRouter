@@ -11,8 +11,9 @@ import type { BillingSettings } from '@/api/admin/pricing.types'
 // failed rule; null means that the numeric, reservation, and enabled peak-period checks passed.
 
 // defaultBillingSettings returns a fresh shared billing draft. Peak pricing starts disabled,
-// its multiplier starts at one, batch settlement and reservation use 0.5 and 0.6, and optional
-// service prices begin unconfigured.
+// its multiplier starts at one, and OpenAI Fast uses its configured tier unless the waiver
+// is enabled. Batch settlement and reservation use 0.5 and 0.6, and optional service prices
+// begin unconfigured.
 export const defaultBillingSettings = (): BillingSettings => ({
   image_rate_independent: false,
   image_rate_multiplier: 1,

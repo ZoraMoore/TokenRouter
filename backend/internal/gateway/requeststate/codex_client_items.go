@@ -84,7 +84,7 @@ func codexClientItemMessage(item gjson.Result) ([]byte, CodexClientItem, bool) {
 	info := CodexClientItem{
 		Namespace: namespace,
 		Name:      name,
-		Known:     IsCodexDelegationTool(namespace, name) || IsCodexAutomationTool(namespace, name),
+		Known:     IsCodexDelegationTool(namespace, name) || (namespace == "codex_app" && name == "automation_update"),
 	}
 
 	text, parts, textOnly := codexClientItemParts(item.Get("output"))

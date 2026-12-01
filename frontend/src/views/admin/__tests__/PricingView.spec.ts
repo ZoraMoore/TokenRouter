@@ -126,7 +126,6 @@ function mountView() {
         Select: SelectStub,
         Icon: true,
         PlatformIcon: true,
-        Toggle: true,
         DefaultPricingPanel: true,
         PricingEntryCard: true,
       },
@@ -204,8 +203,8 @@ describe('PricingView billing settings', () => {
   })
 
   // A new configuration has shared billing settings and selected groups but no model price
-  // cards. Submission includes those settings and accepts the configuration through the create
-  // endpoint.
+  // cards. Enable the OpenAI Fast surcharge waiver and edit the service prices to confirm
+  // those shared settings are accepted through the create endpoint.
   it('creates shared settings even without model pricing entries', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -217,6 +216,9 @@ describe('PricingView billing settings', () => {
     vm.form.sections[0].group_ids = [7]
     await wrapper.get('#pricing-tab-billing').trigger('click')
     expect(wrapper.get('[data-testid="billing-settings"]').isVisible()).toBe(true)
+    const freeFast = wrapper.get('#pricing-free_openai_fast')
+    expect(freeFast.attributes('aria-checked')).toBe('false')
+    await freeFast.trigger('click')
     await wrapper.get('#pricing-search_price_per_1k').setValue('0')
     await wrapper.get('#pricing-batch_image_discount_multiplier').setValue('0.4')
     await wrapper.get('#pricing-form').trigger('submit')
@@ -228,6 +230,7 @@ describe('PricingView billing settings', () => {
         search_price_per_1k: 0,
         batch_image_discount_multiplier: 0.4,
         long_context_pricing_enabled: true,
+        free_openai_fast: true,
       }),
     )
     wrapper.unmount()
@@ -249,9 +252,11 @@ describe('PricingView billing settings', () => {
       model_pricing: [],
       provider_stats_pricing_rules: [],
       web_search_price_per_call: 0.2,
+      long_context_pricing_enabled: false,
       free_openai_fast: true,
     })
     await wrapper.get('#pricing-tab-billing').trigger('click')
+    expect(wrapper.get('#pricing-free_openai_fast').attributes('aria-checked')).toBe('true')
     expect(
       (wrapper.get('#pricing-web_search_price_per_call').element as HTMLInputElement).value,
     ).toBe('0.2')
@@ -264,6 +269,7 @@ describe('PricingView billing settings', () => {
       9,
       expect.objectContaining({
         web_search_price_per_call: null,
+        long_context_pricing_enabled: false,
         free_openai_fast: true,
       }),
     )

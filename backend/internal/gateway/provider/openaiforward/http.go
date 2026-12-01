@@ -16,6 +16,7 @@ import (
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/timing"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/logredact"
@@ -38,9 +39,9 @@ import (
 // Error responses are read and their network bodies closed before replay or
 // presentation. Successful response bodies stay owned by the runner while
 // stream or buffered readers use them; Compact signals can close a failed
-// reader body before selecting another exchange. Completion metadata is
-// assembled after reading succeeds, using the final exchanged model and any
-// observed image usage.
+// reader body before selecting another exchange. Response ownership publishes
+// once before client output exposes response.id, and completion metadata is
+// assembled after reading succeeds with the final exchanged model and image usage.
 
 // HTTPInput contains the request snapshot after group and provider processing.
 type HTTPInput struct {
@@ -117,9 +118,10 @@ type Result struct {
 	Duration                     time.Duration // elapsed request duration
 	// Timings is captured from the shared observer after response processing.
 	// Callers retain this immutable exchange snapshot until completion copies it for persistence.
-	Timings         *timing.Performance
-	ImageCount      int // observed generated images
-	ImageFrameCount int // encoded output frame billing units
+	Timings            *timing.Performance
+	ProtocolConversion *telemetry.ProtocolConversion // bounded protocol transformation diagnostics
+	ImageCount         int                           // observed generated images
+	ImageFrameCount    int                           // encoded output frame billing units
 	// ImageSize is the generated-image tier; ImageInputSize is the input-image
 	// tier.
 	ImageSize, ImageInputSize string
@@ -177,7 +179,7 @@ type HTTPOptions struct {
 	// headers and before response reading; repair callbacks retain their own
 	// required state.
 	ReleaseDecodedRequest func()
-	BindResponseOwner     func(context.Context, string)      // completed response ownership binder
+	BindResponseOwner     func(context.Context, string)      // response ownership and affinity binder
 	UpdateUsageSnapshot   func(context.Context, http.Header) // OAuth rate-limit snapshot observer
 	ObserveUpstreamModel  func(string)                       // adopted recovery model observer
 	ObservedServiceTier   func() string                      // vendor declared tier reader
@@ -215,16 +217,34 @@ func readHTTPAttemptResponse(ctx context.Context, resp *http.Response, body []by
 	}
 
 	var (
-		usage           *wire.ForwardUsage
-		responseID      string
-		imageCount      int
-		imageFrameCount int
-		imageSizes      []string
-		readErr         error
-		performance     *timing.Performance
+		usage               *wire.ForwardUsage
+		responseID          string
+		imageCount          int
+		imageFrameCount     int
+		imageSizes          []string
+		readErr             error
+		performance         *timing.Performance
+		streamOutputExposed bool
 	)
+	boundResponseID := ""
+	bindResponseOnce := func(id string) {
+		trimmed := strings.TrimSpace(id)
+		if trimmed == "" || trimmed == boundResponseID || o.BindResponseOwner == nil {
+			return
+		}
+		boundResponseID = trimmed
+		o.BindResponseOwner(ctx, trimmed)
+	}
 	if input.Stream {
-		streamResult, err := openai.ReadStreamingResponse(ctx, resp, upstream.NewOutputContext(o.Sink), o.StreamOptions(), input.StartedAt, input.OriginalModel, upstreamModel, input.ReasoningEffortValue)
+		streamOpts := o.StreamOptions()
+		priorOnResponseID := streamOpts.OnResponseID
+		streamOpts.OnResponseID = func(id string) {
+			if priorOnResponseID != nil {
+				priorOnResponseID(id)
+			}
+			bindResponseOnce(id)
+		}
+		streamResult, err := openai.ReadStreamingResponse(ctx, resp, upstream.NewOutputContext(o.Sink), streamOpts, input.StartedAt, input.OriginalModel, upstreamModel, input.ReasoningEffortValue)
 		readErr = err
 		performance = timing.PerformanceFromContext(ctx)
 		if streamResult != nil {
@@ -233,9 +253,18 @@ func readHTTPAttemptResponse(ctx context.Context, resp *http.Response, body []by
 			imageCount = streamResult.ImageCount
 			imageFrameCount = streamResult.ImageFrameCount
 			imageSizes = streamResult.ImageOutputSizes
+			streamOutputExposed = streamResult.HttpCommitted || streamResult.ClientDisconnected
 		}
 	} else {
-		nonStreamResult, err := openai.ReadNonStreamingResponse(ctx, resp, upstream.NewOutputContext(o.Sink), o.NonStreamOptions(), input.OriginalModel, upstreamModel)
+		nonStreamOpts := o.NonStreamOptions()
+		priorOnResponseID := nonStreamOpts.OnResponseID
+		nonStreamOpts.OnResponseID = func(id string) {
+			if priorOnResponseID != nil {
+				priorOnResponseID(id)
+			}
+			bindResponseOnce(id)
+		}
+		nonStreamResult, err := openai.ReadNonStreamingResponse(ctx, resp, upstream.NewOutputContext(o.Sink), nonStreamOpts, input.OriginalModel, upstreamModel)
 		readErr = err
 		if nonStreamResult != nil {
 			usage = nonStreamResult.Usage
@@ -270,12 +299,15 @@ func readHTTPAttemptResponse(ctx context.Context, resp *http.Response, body []by
 			}
 			return httpAttemptReadOutcome{err: o.ErrorResponse(compactResp, body, gatewayprovider.ErrorSchedulingModel(input.BillingModel, upstreamModel))}
 		}
+		// Retain continuation bindings when downstream output already exposed
+		// responseID before a mid-stream disconnect or missing-terminal error.
+		if streamOutputExposed {
+			bindResponseOnce(responseID)
+		}
 		return httpAttemptReadOutcome{err: readErr}
 	}
 
-	if o.BindResponseOwner != nil {
-		o.BindResponseOwner(ctx, responseID)
-	}
+	bindResponseOnce(responseID)
 	if input.OAuth && !input.Shadow && o.UpdateUsageSnapshot != nil {
 		o.UpdateUsageSnapshot(ctx, resp.Header)
 	}

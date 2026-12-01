@@ -55,16 +55,16 @@ func TestPelicanCandidatesHonorAccountAndModel(t *testing.T) {
 		}},
 	}
 	plan := routing.PelicanPlan{GroupID: group.ID, ModelID: "public-model"}
-	candidates := pelicanCandidates(t.Context(), plan, group, group.ModelPolicyView(), records)
+	candidates := pelicanCandidates(t.Context(), plan, group, routing.BuildGroupPolicyView(group), records)
 	require.Equal(t, map[int64]struct{}{31: {}}, candidates[capability.ProtocolOpenAIResponses])
 
 	plan.ProviderID = &records[1].ID
-	require.Empty(t, pelicanCandidates(t.Context(), plan, group, group.ModelPolicyView(), records))
+	require.Empty(t, pelicanCandidates(t.Context(), plan, group, routing.BuildGroupPolicyView(group), records))
 	plan.ProviderID = &records[0].ID
-	require.NotEmpty(t, pelicanCandidates(t.Context(), plan, group, group.ModelPolicyView(), records))
+	require.NotEmpty(t, pelicanCandidates(t.Context(), plan, group, routing.BuildGroupPolicyView(group), records))
 
 	group.AllowedProtocols = []capability.ProtocolID{capability.ProtocolEmbeddings}
-	require.Empty(t, pelicanCandidates(t.Context(), plan, group, group.ModelPolicyView(), records))
+	require.Empty(t, pelicanCandidates(t.Context(), plan, group, routing.BuildGroupPolicyView(group), records))
 }
 
 // TestPelicanStateProbeCandidates 验证定时执行时会重新检查账号类型与两层模型映射。
@@ -83,7 +83,7 @@ func TestPelicanStateProbeCandidates(t *testing.T) {
 	}
 	plan := routing.PelicanPlan{QuestionKind: routing.PelicanStateProbe, GroupID: group.ID, ModelID: "public"}
 	candidates := func() map[capability.ProtocolID]map[int64]struct{} {
-		return pelicanCandidates(t.Context(), plan, group, group.ModelPolicyView(), rows)
+		return pelicanCandidates(t.Context(), plan, group, routing.BuildGroupPolicyView(group), rows)
 	}
 	require.Empty(t, candidates())
 	plan.ProviderID = &rows[0].ID
@@ -94,5 +94,5 @@ func TestPelicanStateProbeCandidates(t *testing.T) {
 	require.Empty(t, candidates())
 	group.RoutingPolicy.ModelMapping["public"] = "invalid!"
 	rows[2].Credentials["model_mapping"] = map[string]any{"invalid!": "gpt-6-astra"}
-	require.False(t, pelicanProbeTarget(&rows[2], plan, group.ModelPolicyView()))
+	require.False(t, pelicanProbeTarget(&rows[2], plan, routing.BuildGroupPolicyView(group)))
 }

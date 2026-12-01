@@ -49,7 +49,7 @@ func (c *RequestableCatalogue) ResolveMarketplaceGroup(ctx context.Context, grou
 		}
 		return RequestableModelsResult{Restricted: true}
 	}
-	return c.Resolver.resolveWithGroup(ctx, group, providers)
+	return c.Resolver.ResolveWithGroupPolicy(ctx, &group.ID, BuildGroupPolicyView(group), "", nil, providers)
 }
 
 // ResolveRequestableModels 合并目录与配置，并用当前提供商复核候选。
@@ -105,7 +105,7 @@ func (c *RequestableCatalogue) AttributeTargets(ctx context.Context, groupID int
 	if err != nil {
 		return nil, err
 	}
-	query := c.Resolver.prepare(ctx, &groupID, nil, "", nil, providers)
+	query := c.Resolver.prepare(ctx, &groupID, "", nil, providers)
 	if query.err != nil {
 		return nil, query.err
 	}

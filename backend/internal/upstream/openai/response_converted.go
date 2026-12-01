@@ -15,6 +15,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	logger "github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/convert"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/ir"
@@ -38,7 +39,8 @@ import (
 // still recover on a subsequent response.completed event and empty completions
 // remain eligible for retry. Response headers stay deferred via OutputContext
 // until actual client frames flush, while early-committed HTTP 200 SSE streams
-// receive untimed client-protocol terminal error events on failure or timeout.
+// and unrecoverable stream or buffer conversion conflicts emit explicit terminal
+// failures instead of skipping frames.
 
 // CompatResponseResult carries reader-specific usage and upstream/request
 // metadata for inbound result adaptation.
@@ -62,10 +64,11 @@ type CompatResponseResult struct {
 	RequestID, Model, UpstreamModel, UpstreamResponseModel, ServiceTier string
 	// UpstreamHeaders shares the response header map with the executor; callers
 	// clone it before edits that would alter another consumer's observation.
-	UpstreamHeaders http.Header
-	Usage           wire.ForwardUsage // observed upstream billing usage
-	Stream          bool              // client streaming response mode
-	Duration        time.Duration     // total response handling duration
+	UpstreamHeaders    http.Header
+	Usage              wire.ForwardUsage             // observed upstream billing usage
+	Stream             bool                          // client streaming response mode
+	Duration           time.Duration                 // total response handling duration
+	ProtocolConversion *telemetry.ProtocolConversion // bounded protocol transformation diagnostics
 
 	SearchCount int // observed native search calls
 }
@@ -188,7 +191,7 @@ func ReadConvertedBuffered(
 	options ConvertedResponseOptions,
 	originalModel, upstreamModel string,
 	startTime time.Time,
-) (*CompatResponseResult, error) {
+) (result *CompatResponseResult, err error) {
 	if resp == nil || resp.Body == nil {
 		return nil, errors.New("upstream response body is nil")
 	}
@@ -196,8 +199,32 @@ func ReadConvertedBuffered(
 		return nil, errors.New("conversion exchange is nil")
 	}
 
+	reqCtx := convertedRequestContext(options.RequestContext, resp)
 	requestID := firstNonEmptyConvertedHeader(resp.Header, "x-request-id", "xai-request-id")
 	buf := exchange.Buffer()
+	bufClosed := false
+	closeBufferOnce := func(cause error) ([]byte, error) {
+		if bufClosed {
+			return nil, cause
+		}
+		bufClosed = true
+		out, closeErr := buf.Close(cause)
+		logExchangeLossesDebug(exchange, requestID)
+		return out, closeErr
+	}
+	defer func() {
+		snap := upstream.FinalizeExchangeConversion(reqCtx, exchange)
+		if result != nil {
+			result.ProtocolConversion = snap
+		}
+	}()
+	defer func() {
+		if err != nil {
+			// Ensure buffered sealer losses commit onto exchange and emit debug logs
+			// once before FinalizeExchangeConversion snapshots cumulative LossCounts.
+			_, _ = closeBufferOnce(err)
+		}
+	}()
 	lifecycle := newResponseStreamLifecycleTracker(options.CodexFailureTerminal)
 	var modelTracker convertedResponseModelTracker
 	var usage wire.ForwardUsage
@@ -355,6 +382,11 @@ func ReadConvertedBuffered(
 				zap.Error(err),
 				zap.String("request_id", requestID),
 			)
+			_, _ = closeBufferOnce(err)
+			errType := defaultConvertedErrorType(options.DefaultErrorType, exchange.Info())
+			writeConvertedUnstartedError(c, options, http.StatusBadGateway, errType, "stream_conversion_error", "Failed to convert upstream response")
+			failedImmediateErr = fmt.Errorf("openai converted buffered stream failed: %w", err)
+			return true
 		}
 
 		if IsCompatResponsesTerminalEvent(eventType) {
@@ -486,13 +518,12 @@ scanLoop:
 		}
 	}
 
-	clientJSON, err := buf.Close(nil)
+	clientJSON, err := closeBufferOnce(nil)
 	if err != nil {
 		errType := defaultConvertedErrorType(options.DefaultErrorType, exchange.Info())
 		writeConvertedUnstartedError(c, options, http.StatusBadGateway, errType, "", "Failed to convert upstream response")
 		return nil, err
 	}
-	logExchangeLossesDebug(exchange, requestID)
 
 	if options.CountSearch && searchCount == 0 && options.JSONSearch != nil && finalResponse != nil {
 		if rawFinal, marshalErr := json.Marshal(finalResponse); marshalErr == nil {
@@ -532,7 +563,7 @@ func ReadConvertedStreaming(
 	options ConvertedResponseOptions,
 	originalModel, upstreamModel string,
 	startTime time.Time,
-) (*CompatResponseResult, error) {
+) (result *CompatResponseResult, err error) {
 	if resp == nil || resp.Body == nil {
 		return nil, errors.New("upstream response body is nil")
 	}
@@ -540,6 +571,7 @@ func ReadConvertedStreaming(
 		return nil, errors.New("conversion exchange is nil")
 	}
 
+	reqCtx := convertedRequestContext(options.RequestContext, resp)
 	requestID := firstNonEmptyConvertedHeader(resp.Header, "x-request-id", "xai-request-id")
 	writeStreamHeaders := NewCompatStreamHeaderWriter(c, resp.Header, func(dst, src http.Header) {
 		if options.Headers != nil {
@@ -548,6 +580,19 @@ func ReadConvertedStreaming(
 	})
 
 	stream := exchange.Stream()
+	defer func() {
+		snap := upstream.FinalizeExchangeConversion(reqCtx, exchange)
+		if result != nil {
+			result.ProtocolConversion = snap
+		}
+	}()
+	defer func() {
+		if err != nil {
+			// Flush any unclosed stream sealer losses onto exchange before
+			// FinalizeExchangeConversion snapshots cumulative LossCounts.
+			_, _ = stream.Close(err)
+		}
+	}()
 	lifecycle := newResponseStreamLifecycleTracker(options.CodexFailureTerminal)
 	var modelTracker convertedResponseModelTracker
 	var usage wire.ForwardUsage
@@ -674,30 +719,30 @@ func ReadConvertedStreaming(
 	}
 
 	deliverFailure := func(status int, errType, errCode, errMsg string) {
-		if clientDisconnected {
-			return
-		}
 		if errType == "" {
 			errType = defaultConvertedErrorType(options.DefaultErrorType, exchange.Info())
 		}
 		if status <= 0 {
 			status = http.StatusBadGateway
 		}
-		if clientOutputStarted {
-			emitStartedAbortFrames(&ir.StreamError{
-				Type:    errType,
-				Code:    errCode,
-				Message: errMsg,
-				Status:  status,
-			})
-			return
-		}
-		_, _ = stream.Close(&ir.StreamError{
+		streamErr := &ir.StreamError{
 			Type:    errType,
 			Code:    errCode,
 			Message: errMsg,
 			Status:  status,
-		})
+		}
+		if clientDisconnected {
+			// Finalize stream state without writing to the disconnected client so
+			// summary metadata and accumulated losses commit before resultWithUsage.
+			_, _ = stream.Close(streamErr)
+			logExchangeLossesDebug(exchange, requestID)
+			return
+		}
+		if clientOutputStarted {
+			emitStartedAbortFrames(streamErr)
+			return
+		}
+		_, _ = stream.Close(streamErr)
 		logExchangeLossesDebug(exchange, requestID)
 		if isSSECommitted() && options.WriteLocalTerminalError != nil {
 			options.WriteLocalTerminalError(status, errType, errCode, errMsg)
@@ -943,9 +988,50 @@ func ReadConvertedStreaming(
 				zap.Error(convErr),
 				zap.String("request_id", requestID),
 			)
-			return isTerminal
+			// Fail explicitly on unrecoverable stream-conversion conflicts rather than
+			// dropping frames and returning a silently truncated completion.
+			lifecycle.RecordFailureSideEffects(eventType, isContentWritten(), false, func() {
+				if options.TerminalSideEffects != nil {
+					options.TerminalSideEffects(normalizedData, convErr.Error(), resp.Header, upstreamModel)
+				}
+			})
+			failure := ConvertedFailure{
+				Status:  http.StatusBadGateway,
+				Type:    defaultConvertedErrorType(options.DefaultErrorType, exchange.Info()),
+				Code:    "stream_conversion_error",
+				Message: "Failed to convert upstream stream event",
+			}
+			if options.StreamFailure != nil {
+				classified := options.StreamFailure(normalizedData, convErr.Error(), isContentWritten(), false)
+				if !isContentWritten() && classified.Failover != nil {
+					lifecycle.MarkEarlyFailure()
+					streamFailoverErr = classified.Failover
+					return true
+				}
+				if classified.Status > 0 {
+					failure.Status = classified.Status
+				}
+				if classified.Type != "" {
+					failure.Type = classified.Type
+				}
+				if classified.Code != "" {
+					failure.Code = classified.Code
+				}
+			}
+			deliverFailure(failure.Status, failure.Type, failure.Code, failure.Message)
+			streamNonFailoverErr = fmt.Errorf("openai converted stream failed: %w", convErr)
+			return true
 		}
 		stageOrWriteClientFrames(clientFrames)
+		if sumErr := stream.Summary().Err; sumErr != nil {
+			if !clientDisconnected && len(stagedFrames) > 0 {
+				if flushStagedFrames() {
+					c.Writer.Flush()
+				}
+			}
+			streamNonFailoverErr = fmt.Errorf("upstream response failed: %s", sumErr.Message)
+			return true
+		}
 		return isTerminal
 	}
 
@@ -1467,6 +1553,27 @@ func logExchangeLossesDebug(exchange *convert.Exchange, requestID string) {
 		zap.String("request_id", requestID),
 		zap.Int("loss_count", len(losses)),
 	)
+}
+
+// convertedRequestContext prefers resp.Request.Context() when the dispatched
+// upstream request carries an active attempt reference or conversion scope so
+// recursive retries finalize response losses on the actual retry attempt rather
+// than a stale outer Gin context. Otherwise it selects ctx when non-nil,
+// falling back to resp's request context or context.Background.
+func convertedRequestContext(ctx context.Context, resp *http.Response) context.Context {
+	if resp != nil && resp.Request != nil {
+		if reqCtx := resp.Request.Context(); telemetry.RequestAttemptFromContext(reqCtx).Number > 0 ||
+			telemetry.ProtocolConversionFromContext(reqCtx) != nil {
+			return reqCtx
+		}
+	}
+	if ctx != nil {
+		return ctx
+	}
+	if resp != nil && resp.Request != nil {
+		return resp.Request.Context()
+	}
+	return context.Background()
 }
 
 // firstNonEmptyConvertedHeader returns the first trimmed non-empty header value
