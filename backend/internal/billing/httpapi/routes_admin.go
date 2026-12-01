@@ -15,7 +15,7 @@ import (
 // auditing.
 
 // RegisterRedeemCodeRoutes binds credential list/export, generation,
-// adjustment and mutation methods below the supplied administrator group. The
+// adjustment, claim limits, and mutation methods below the supplied group. The
 // caller provides initialized dependencies and authentication, request limits
 // and auditing middleware; selected write methods use the handler's own
 // command executor.
@@ -32,8 +32,8 @@ func RegisterRedeemCodeRoutes(admin *gin.RouterGroup, endpoint *AdminRedeemHandl
 		adminapi.Register(codes, ManagementOperations["redeem_codes.batch_delete.create"], endpoint.BatchDelete)
 		adminapi.Register(codes, ManagementOperations["redeem_codes.batch_update.create"], endpoint.BatchUpdate)
 		adminapi.Register(codes, ManagementOperations["redeem_codes.expire.create"], endpoint.Expire)
-		codes.GET("/claim-limit", endpoint.GetClaimLimit)
-		codes.PUT("/claim-limit", endpoint.SetClaimLimit)
+		adminapi.Register(codes, ManagementOperations["redeem_codes.claim_limit.list"], endpoint.GetClaimLimit)
+		adminapi.Register(codes, ManagementOperations["redeem_codes.claim_limit.update"], endpoint.SetClaimLimit)
 	}
 }
 

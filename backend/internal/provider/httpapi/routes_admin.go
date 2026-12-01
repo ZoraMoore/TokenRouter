@@ -126,10 +126,10 @@ func RegisterScheduledTestRoutes(admin *gin.RouterGroup, endpoint *ScheduledTest
 	adminapi.Register(admin, ManagementOperations["providers.scheduled_test_plans.list"], endpoint.ListByProvider)
 }
 
-// RegisterProviderRoutes mounts provider administration and invokes the
-// supplied scheduler diagnostics registration. All endpoint pointers and
-// registration callbacks are required by the routes that use them; the caller
-// supplies the protected administrator group and raw-export step-up middleware.
+// RegisterProviderRoutes mounts provider administration, operations, and
+// diagnostic tests, then delegates registration of scheduler diagnostics.
+// The caller supplies every endpoint and registration callback along with the
+// protected administrator group and step-up middleware for raw exports.
 func RegisterProviderRoutes(admin *gin.RouterGroup, endpoints ProviderRouteEndpoints, stepUp gin.HandlerFunc, registerDiagnostics func(*gin.RouterGroup)) {
 	providers := admin.Group("/providers")
 	{
@@ -143,11 +143,11 @@ func RegisterProviderRoutes(admin *gin.RouterGroup, endpoints ProviderRouteEndpo
 		adminapi.Register(providers, ManagementOperations["providers.sync.crs.create"], endpoints.ProviderCRS.SyncFromCRS)
 		adminapi.Register(providers, ManagementOperations["providers.sync.crs.preview.create"], endpoints.ProviderCRS.PreviewFromCRS)
 		adminapi.Register(providers, ManagementOperations["providers.update"], endpoints.ProviderManagement.Update)
-		providers.POST("/relogin/preview", endpoints.ProviderOperations.PreviewRelogin)
-		providers.POST("/relogin", endpoints.ProviderOperations.StartRelogin)
-		providers.POST("/:id/traffic-push", endpoints.ProviderOperations.StartTrafficPush)
-		providers.GET("/operations", endpoints.ProviderOperations.List)
-		providers.GET("/operations/:id", endpoints.ProviderOperations.Get)
+		adminapi.Register(providers, ManagementOperations["providers.relogin.preview.create"], endpoints.ProviderOperations.PreviewRelogin)
+		adminapi.Register(providers, ManagementOperations["providers.relogin.create"], endpoints.ProviderOperations.StartRelogin)
+		adminapi.Register(providers, ManagementOperations["providers.traffic_push.create"], endpoints.ProviderOperations.StartTrafficPush)
+		adminapi.Register(providers, ManagementOperations["providers.operations.list"], endpoints.ProviderOperations.List)
+		adminapi.Register(providers, ManagementOperations["providers.operations.get"], endpoints.ProviderOperations.Get)
 		registerDiagnostics(providers)
 		adminapi.Register(providers, ManagementOperations["providers.ollama_cloud_usage.list"], endpoints.ProviderOllama.GetOllamaCloudUsage)
 		adminapi.Register(providers, ManagementOperations["providers.ollama_cloud_usage.session.update"], endpoints.ProviderOllama.SaveOllamaCloudUsageSession)
@@ -160,7 +160,6 @@ func RegisterProviderRoutes(admin *gin.RouterGroup, endpoints ProviderRouteEndpo
 		adminapi.Register(providers, ManagementOperations["providers.refresh.create"], endpoints.ProviderManagement.Refresh)
 		adminapi.Register(providers, ManagementOperations["providers.apply_oauth_credentials.create"], endpoints.ProviderManagement.ApplyOAuthCredentials)
 		adminapi.Register(providers, ManagementOperations["providers.set_privacy.create"], endpoints.ProviderManagement.SetPrivacy)
-		adminapi.Register(providers, ManagementOperations["providers.refresh_tier.create"], endpoints.ProviderManagement.RefreshTier)
 		adminapi.Register(providers, ManagementOperations["providers.stats.list"], endpoints.ProviderManagement.GetStats)
 		adminapi.Register(providers, ManagementOperations["providers.clear_error.create"], endpoints.ProviderManagement.ClearError)
 		adminapi.Register(providers, ManagementOperations["providers.revert_proxy_fallback.create"], endpoints.ProviderManagement.RevertProxyFallback)
@@ -181,16 +180,15 @@ func RegisterProviderRoutes(admin *gin.RouterGroup, endpoints ProviderRouteEndpo
 		adminapi.Register(providers, ManagementOperations["providers.models.list"], endpoints.ProviderManagement.GetAvailableModels)
 		adminapi.Register(providers, ManagementOperations["providers.models.sync_upstream.create"], endpoints.ProviderManagement.SyncUpstreamModels)
 		adminapi.Register(providers, ManagementOperations["providers.batch.create"], endpoints.ProviderManagement.BatchCreate)
-		providers.POST("/:id/iq-test", endpoints.ProviderTests.IQQuestion)
-		providers.POST("/:id/iq-test/quality", endpoints.ProviderTests.IQQuality)
-		providers.POST("/:id/iq-test/modeltrace", endpoints.ProviderTests.ModelTrace)
-		providers.POST("/:id/state-probe", endpoints.ProviderTests.StateProbe)
+		adminapi.Register(providers, ManagementOperations["providers.iq_test.create"], endpoints.ProviderTests.IQQuestion)
+		adminapi.Register(providers, ManagementOperations["providers.iq_test.quality.create"], endpoints.ProviderTests.IQQuality)
+		adminapi.Register(providers, ManagementOperations["providers.iq_test.modeltrace.create"], endpoints.ProviderTests.ModelTrace)
+		adminapi.Register(providers, ManagementOperations["providers.state_probe.create"], endpoints.ProviderTests.StateProbe)
 		// Raw provider and proxy secrets are part of the backup format. Add the
 		// supplied step-up middleware here before the archive exporter can return those values.
 		adminapi.Register(providers, ManagementOperations["providers.data.list"], stepUp, endpoints.ProviderArchive.ExportData)
 		adminapi.Register(providers, ManagementOperations["providers.data.create"], endpoints.ProviderArchive.ImportData)
 		adminapi.Register(providers, ManagementOperations["providers.batch_update_credentials.create"], endpoints.ProviderManagement.BatchUpdateCredentials)
-		adminapi.Register(providers, ManagementOperations["providers.batch_refresh_tier.create"], endpoints.ProviderManagement.BatchRefreshTier)
 		adminapi.Register(providers, ManagementOperations["providers.bulk_update.create"], endpoints.ProviderManagement.BulkUpdate)
 		adminapi.Register(providers, ManagementOperations["providers.batch_delete.create"], endpoints.ProviderManagement.BatchDelete)
 		adminapi.Register(providers, ManagementOperations["providers.batch_clear_error.create"], endpoints.ProviderManagement.BatchClearError)

@@ -44,11 +44,11 @@ func TestProviderBalanceAlertMigration(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	require.NoError(t, postgres.ApplyMigrations(ctx, db, migrations.FS))
 	require.NoError(t, postgres.ApplyMigrations(ctx, db, migrations.FS))
-	raw, err := migrations.FS.ReadFile("297_provider_balance_alert_state.sql")
+	raw, err := migrations.FS.ReadFile("314_provider_balance_alert_state.sql")
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, string(raw))
 	require.NoError(t, err)
 	var count int
-	require.NoError(t, db.QueryRowContext(ctx, "SELECT count(*) FROM schema_migrations WHERE filename='297_provider_balance_alert_state.sql'").Scan(&count))
+	require.NoError(t, db.QueryRowContext(ctx, "SELECT count(*) FROM schema_migrations WHERE filename='314_provider_balance_alert_state.sql'").Scan(&count))
 	require.Equal(t, 1, count)
 }

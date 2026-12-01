@@ -17,7 +17,7 @@ import (
 // default for force_claude_1h_cache and that auth-cache invalidation watches
 // edits to the new column alongside existing fields.
 func TestAPIKeyForceClaude1hCacheMigration(t *testing.T) {
-	content, err := FS.ReadFile("313_api_key_force_claude_1h_cache.sql")
+	content, err := FS.ReadFile("330_api_key_force_claude_1h_cache.sql")
 	require.NoError(t, err)
 
 	sql := strings.Join(strings.Fields(string(content)), " ")

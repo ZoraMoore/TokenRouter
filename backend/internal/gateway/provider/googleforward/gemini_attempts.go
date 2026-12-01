@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -19,7 +18,9 @@ import (
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/session"
+	logger "github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	"github.com/TokenFlux/TokenRouter/internal/ops"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/logredact"
 	protocolcore "github.com/TokenFlux/TokenRouter/internal/protocol"
@@ -172,6 +173,10 @@ func (s *Gemini) Forward(ctx context.Context, output Output, provider *gatewaypr
 	if err != nil {
 		return nil, c.ClaudeError(http.StatusBadRequest, "invalid_request_error", err.Error())
 	}
+	stripWireEffort := gatewayprovider.ExecutionModelPolicy(provider).ShouldStripWireEffort(ctx, originalModel)
+	if stripWireEffort {
+		geminiReq = requeststate.StripWireReasoningEffort(geminiReq, protocolcore.ProtocolGeminiGenerateContent)
+	}
 	originalClaudeBody := body
 
 	proxyURL := ""
@@ -221,6 +226,9 @@ func (s *Gemini) Forward(ctx context.Context, output Output, provider *gatewaypr
 		if err == nil && attributes.Attributes.HasReasoningOption("toggle") {
 			converted, err = sjson.SetBytes(converted, "generationConfig.thinkingConfig", bridge.GeminiThinkingConfig{BudgetSet: true})
 		}
+		if err == nil && stripWireEffort {
+			converted = requeststate.StripWireReasoningEffort(converted, protocolcore.ProtocolGeminiGenerateContent)
+		}
 		return converted, err
 	}
 	options.ReplaceBody = func(value []byte) { geminiReq = value }
@@ -261,7 +269,7 @@ func (s *Gemini) Forward(ctx context.Context, output Output, provider *gatewaypr
 						Detail:             s.upstreamErrorDetail(respBody),
 					})
 					if outcome.googleConfigError {
-						log.Printf("[Gemini] status=400 google_config_error failover=true upstream_message=%q provider=%d", upstreamMsg, provider.Record.ID)
+						logger.LegacyPrintf("gateway.gemini", "[Gemini] status=400 google_config_error failover=true upstream_message=%q provider=%d", upstreamMsg, provider.Record.ID)
 					}
 					return nil, outcome.failover
 				}
@@ -384,6 +392,9 @@ func (s *Gemini) ForwardNative(ctx context.Context, output Output, provider *gat
 	if err != nil {
 		return nil, err
 	}
+	if gatewayprovider.ExecutionModelPolicy(provider).ShouldStripWireEffort(ctx, originalModel) {
+		body = requeststate.StripWireReasoningEffort(body, protocolcore.ProtocolGeminiGenerateContent)
+	}
 
 	proxyURL := ""
 	if provider.Record.ProxyID != nil && provider.Record.Proxy != nil {
@@ -488,7 +499,7 @@ func (s *Gemini) ForwardNative(ctx context.Context, output Output, provider *gat
 						Detail:             s.upstreamErrorDetail(evBody),
 					})
 					if outcome.googleConfigError {
-						log.Printf("[Gemini] status=400 google_config_error failover=true upstream_message=%q provider=%d", upstreamMsg, provider.Record.ID)
+						logger.LegacyPrintf("gateway.gemini", "[Gemini] status=400 google_config_error failover=true upstream_message=%q provider=%d", upstreamMsg, provider.Record.ID)
 					}
 					return nil, outcome.failover
 				}

@@ -1,12 +1,12 @@
 import { ref, reactive, computed, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api'
-import { SCHEDULING_THRESHOLD_PLATFORMS } from '@/api/admin/settings'
+import { SCHEDULING_THRESHOLD_PLATFORMS } from './settingsFormHelpers'
 import type {
   OpenAIFastPolicyRule,
   OpenAIOAuthModelWhitelist,
   UserPromptReplacementConfig,
-} from '@/api/admin/settings'
+} from '@/api/admin/settings.types'
 import { isValidOpenAIModelID } from '@/utils/modelMappingRules'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { useAppStore } from '@/stores'

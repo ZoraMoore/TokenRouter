@@ -2,9 +2,9 @@ package ops
 
 import (
 	"context"
-	"log"
 	"time"
 
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	infraerrors "github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 )
 
@@ -57,21 +57,21 @@ func (s *OpsService) GetDashboardOverview(ctx context.Context, filter *OpsDashbo
 		}
 		overview.SystemMetrics = metrics
 	} else if err != nil && !s.isNotFound(err) {
-		log.Printf("[Ops] GetLatestSystemMetrics failed: %v", err)
+		logging.LegacyPrintf("service.ops", "[Ops] GetLatestSystemMetrics failed: %v", err)
 	}
 
 	if s.cfg != nil && s.cfg.ReadDisks != nil {
 		if disks, err := s.cfg.ReadDisks(ctx); err == nil {
 			overview.Disks = disks
 		} else {
-			log.Printf("[Ops] ReadDisks failed: %v", err)
+			logging.LegacyPrintf("service.ops", "[Ops] ReadDisks failed: %v", err)
 		}
 	}
 
 	if heartbeats, err := s.opsRepo.ListJobHeartbeats(ctx); err == nil {
 		overview.JobHeartbeats = heartbeats
 	} else {
-		log.Printf("[Ops] ListJobHeartbeats failed: %v", err)
+		logging.LegacyPrintf("service.ops", "[Ops] ListJobHeartbeats failed: %v", err)
 	}
 
 	overview.ClusterResources = s.readClusterResources(ctx)

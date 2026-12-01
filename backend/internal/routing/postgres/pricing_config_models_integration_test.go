@@ -28,7 +28,7 @@ func TestPriceReferenceMigrationAndRoundTrip(t *testing.T) {
 	require.NoError(t, db.QueryRowContext(ctx, `INSERT INTO pricing_configs(name) VALUES ('reference-test') RETURNING id`).Scan(&configID))
 	_, err = db.ExecContext(ctx, `INSERT INTO pricing_config_model_pricing(pricing_config_id,models,billing_mode,input_price) VALUES ($1,'["existing"]','token',0)`, configID)
 	require.NoError(t, err)
-	migration, err := migrations.FS.ReadFile("303_model_price_references.sql")
+	migration, err := migrations.FS.ReadFile("320_model_price_references.sql")
 	require.NoError(t, err)
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
@@ -82,7 +82,7 @@ func TestGPTCacheWriteMigrationAndRoundTrip(t *testing.T) {
 	_, err = db.ExecContext(ctx, `INSERT INTO pricing_config_model_pricing(pricing_config_id,models,billing_mode,cache_write_price) VALUES ($1,'["legacy"]','token',0.000006)`, configID)
 	require.NoError(t, err)
 
-	migration, err := migrations.FS.ReadFile("314_gpt_cache_write_lifetimes.sql")
+	migration, err := migrations.FS.ReadFile("331_gpt_cache_write_lifetimes.sql")
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, string(migration))
 	require.NoError(t, err)

@@ -17,7 +17,7 @@ import (
 // counters, artifact metadata columns, and four operational indexes exist
 // without altering or scanning usage_logs.
 func TestUsageExportTasksMigrationDefinesTableAndIndexes(t *testing.T) {
-	content, err := FS.ReadFile("312_usage_export_tasks.sql")
+	content, err := FS.ReadFile("329_usage_export_tasks.sql")
 	require.NoError(t, err)
 
 	sql := strings.ToUpper(string(content))

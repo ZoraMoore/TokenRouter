@@ -10,8 +10,8 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/server/httpx"
 )
 
-// runtime_settings.go binds provider health-policy HTTP requests and returns
-// effective settings after updates.
+// runtime_settings.go binds provider health and model policy HTTP requests
+// and returns the effective settings after updates.
 // Runtime health settings are validated and stored before the administrator
 // receives their effective display values. Most update endpoints reread
 // settings after persistence, so a readback failure can return an error after
@@ -75,8 +75,13 @@ type UpdateOpenAI403CooldownSettingsRequest struct {
 	ThresholdWindowMinutes  *int  `json:"threshold_window_minutes"`   // minutes
 }
 
+// openAIOAuthModelWhitelistRequest contains the full site-wide OAuth model list.
+type openAIOAuthModelWhitelistRequest struct {
+	Models []string `json:"models"` // permitted final model IDs
+}
+
 // NewRuntimeSettingsHandler borrows the provider runtime settings service for
-// administrator health-policy routes. The supplied instance owns default
+// administrator health and model policy routes. The supplied instance owns default
 // selection and storage access, and stays available while mounted reads or
 // writes execute.
 func NewRuntimeSettingsHandler(service *provider.RuntimeSettings) *RuntimeSettingsHandler {
@@ -92,11 +97,12 @@ func (h *RuntimeSettingsHandler) GetOpenAIOAuthModelWhitelist(c *gin.Context) {
 	httpx.Success(c, list)
 }
 
-// UpdateOpenAIOAuthModelWhitelist 保存站点允许 OpenAI OAuth 账号使用的最终模型 ID。
+// UpdateOpenAIOAuthModelWhitelist replaces the site-wide list of final model
+// IDs allowed for OpenAI OAuth. The service validates the submitted list and
+// returns the effective configuration after saving it.
 func (h *RuntimeSettingsHandler) UpdateOpenAIOAuthModelWhitelist(c *gin.Context) {
-	var request struct {
-		Models []string `json:"models"`
-	}
+	var request openAIOAuthModelWhitelistRequest
+	// The request limit matches the stored policy size limit.
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, provider.OpenAIOAuthModelWhitelistMaxBytes)
 	if err := httpx.BindJSONStrict(c, &request); err != nil {
 		httpx.BadRequest(c, "Expected a JSON object with a models array.")

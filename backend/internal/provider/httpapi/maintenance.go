@@ -8,32 +8,47 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/server/adminapi"
 	"github.com/TokenFlux/TokenRouter/internal/server/httpx"
 )
 
-// MaintenanceHandler 提供管理员的计划编辑、预览和运行记录。
+// maintenance.go registers and serves administrator routes for scheduled
+// provider maintenance. Draft previews validate target selection, while saved
+// plans and queued runs delegate to the maintenance service. The routes use
+// private, non-cacheable responses for plan and provider progress data.
+
+// MaintenanceHandler adapts the provider maintenance service to administrator requests.
 type MaintenanceHandler struct {
 	service *provider.MaintenanceService
 }
 
+// maintenanceRecheckRequest identifies a saved Pelican sample for a targeted recheck.
+type maintenanceRecheckRequest struct {
+	ResultID int64 `json:"pelican_result_id" binding:"gt=0"` // saved Pelican result ID
+}
+
+// NewMaintenanceHandler binds the maintenance service to its HTTP handlers.
 func NewMaintenanceHandler(service *provider.MaintenanceService) *MaintenanceHandler {
 	return &MaintenanceHandler{service: service}
 }
 
-// RegisterMaintenanceRoutes 在管理员路由下挂载定时任务。
+// RegisterMaintenanceRoutes mounts scheduled task administration and its
+// management descriptions. The caller supplies the authenticated administrator
+// group, and the nested group disables caching for requests that read plans
+// and captured run results.
 func RegisterMaintenanceRoutes(admin *gin.RouterGroup, h *MaintenanceHandler) {
 	tasks := admin.Group("/scheduled-tasks", func(c *gin.Context) {
 		c.Header("Cache-Control", "private, no-store")
 		c.Next()
 	})
-	tasks.GET("/plans", h.plans)
-	tasks.POST("/plans", h.save)
-	tasks.PUT("/plans/:id", h.save)
-	tasks.POST("/preview", h.preview)
-	tasks.POST("/iq-rechecks", h.recheck)
-	tasks.POST("/plans/:id/run", h.runNow)
-	tasks.GET("/plans/:id/runs", h.runs)
-	tasks.GET("/runs/:id", h.run)
+	adminapi.Register(tasks, ManagementOperations["scheduled_tasks.plans.list"], h.plans)
+	adminapi.Register(tasks, ManagementOperations["scheduled_tasks.plans.create"], h.save)
+	adminapi.Register(tasks, ManagementOperations["scheduled_tasks.plans.update"], h.save)
+	adminapi.Register(tasks, ManagementOperations["scheduled_tasks.preview.create"], h.preview)
+	adminapi.Register(tasks, ManagementOperations["scheduled_tasks.iq_rechecks.create"], h.recheck)
+	adminapi.Register(tasks, ManagementOperations["scheduled_tasks.plans.run.create"], h.runNow)
+	adminapi.Register(tasks, ManagementOperations["scheduled_tasks.plans.runs.list"], h.runs)
+	adminapi.Register(tasks, ManagementOperations["scheduled_tasks.runs.get"], h.run)
 }
 
 func (h *MaintenanceHandler) plans(c *gin.Context) {
@@ -89,12 +104,13 @@ func (h *MaintenanceHandler) runNow(c *gin.Context) {
 	}
 }
 
-// recheck 按已落库的分组样本返回定向复检的运行编号。
+// recheck queues a targeted maintenance run from a saved group sample.
+// It requires a positive sample ID and responds with the accepted run ID for
+// polling its progress.
 func (h *MaintenanceHandler) recheck(c *gin.Context) {
+	// A recheck body has only one numeric ID.
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1024)
-	var request struct {
-		ResultID int64 `json:"pelican_result_id" binding:"gt=0"`
-	}
+	var request maintenanceRecheckRequest
 	if err := httpx.BindJSONStrict(c, &request); err != nil {
 		httpx.ErrorFrom(c, provider.ErrMaintenanceInvalid)
 		return

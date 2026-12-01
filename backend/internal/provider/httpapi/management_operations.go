@@ -3,6 +3,7 @@ package httpapi
 import (
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/provider/httpapi/dto"
+	"github.com/TokenFlux/TokenRouter/internal/provider/operation"
 	"github.com/TokenFlux/TokenRouter/internal/provider/transfer"
 	"github.com/TokenFlux/TokenRouter/internal/server/adminapi"
 )
@@ -11,6 +12,13 @@ import (
 // MCP discovery and permission selection. Request schemas reference the same input
 // types decoded by handlers; metadata records query arguments, side effects, and
 // browser confirmation requirements before the shared executor admits a call.
+
+const (
+	// providerToolsBrowserPath opens the provider list with the general handoff
+	// message. The MCP executor reserves the exact /admin/providers path
+	// for upstream OAuth authorization instructions.
+	providerToolsBrowserPath = "/admin/providers/"
+)
 
 // ManagementOperations supplies stable permission identities and parameter descriptions
 // for this module. Registrars mount these descriptions together with existing HTTP handlers.
@@ -489,20 +497,6 @@ var ManagementOperations = map[string]*adminapi.Operation{
 		BrowserPath: "/admin/providers",
 		Input:       adminapi.Arguments("/api/v1/admin/providers/batch-refresh", []string{}, (*ProviderBatchRefreshRequest)(nil)),
 	}),
-	"providers.batch_refresh_tier.create": adminapi.Define(adminapi.Operation{
-		ID:     "providers.batch_refresh_tier.create",
-		Module: "providers",
-		Title:  "Batch Refresh Tier",
-		Description: "BatchRefreshTier refreshes supplied provider IDs or the core's Google One selection. " +
-			"Malformed JSON and an empty selection both choose that population query, and individual " +
-			"errors remain alongside successful counts. Omitted body fields follow the HTTP handler " +
-			"defaults; explicit null and empty collections retain their documented meanings.",
-		Method:      "POST",
-		Path:        "/api/v1/admin/providers/batch-refresh-tier",
-		Response:    "json",
-		BrowserPath: "/admin/providers",
-		Input:       adminapi.Arguments("/api/v1/admin/providers/batch-refresh-tier", []string{}, (*BatchRefreshTierRequest)(nil)),
-	}),
 	"providers.batch_update_credentials.create": adminapi.Define(adminapi.Operation{
 		ID:     "providers.batch_update_credentials.create",
 		Module: "providers",
@@ -784,6 +778,48 @@ var ManagementOperations = map[string]*adminapi.Operation{
 		Idempotent:  true,
 		Input:       adminapi.Arguments("/api/v1/admin/providers/import/codex-session", []string{}, (*provider.CodexSessionImportRequest)(nil)),
 	}),
+	"providers.iq_test.create": adminapi.Define(adminapi.Operation{
+		ID:      "providers.iq_test.create",
+		Module:  "providers",
+		Title:   "Test a provider with a question",
+		TitleZH: "运行提供商题目测试",
+		Description: "Open IQ Test from the provider row, choose a model and question, and submit it there. " +
+			"The request uses upstream quota.",
+		Method:      "POST",
+		Path:        "/api/v1/admin/providers/:id/iq-test",
+		Sensitive:   true,
+		Response:    adminapi.ResponseBrowser,
+		BrowserPath: providerToolsBrowserPath,
+		Input:       adminapi.Arguments("/api/v1/admin/providers/:id/iq-test", nil, (*provider.IQTestRequest)(nil)),
+	}),
+	"providers.iq_test.modeltrace.create": adminapi.Define(adminapi.Operation{
+		ID:      "providers.iq_test.modeltrace.create",
+		Module:  "providers",
+		Title:   "Run a ModelTrace fingerprint test",
+		TitleZH: "运行 ModelTrace 指纹测试",
+		Description: "Open IQ Test from the provider row and select ModelTrace to run the fingerprint questions and watch the streamed results. " +
+			"The test uses upstream quota.",
+		Method:      "POST",
+		Path:        "/api/v1/admin/providers/:id/iq-test/modeltrace",
+		Sensitive:   true,
+		Response:    adminapi.ResponseBrowser,
+		BrowserPath: providerToolsBrowserPath,
+		Input:       adminapi.Arguments("/api/v1/admin/providers/:id/iq-test/modeltrace", nil, (*iqModelTestRequest)(nil)),
+	}),
+	"providers.iq_test.quality.create": adminapi.Define(adminapi.Operation{
+		ID:      "providers.iq_test.quality.create",
+		Module:  "providers",
+		Title:   "Run a provider quality test",
+		TitleZH: "运行提供商质量检测",
+		Description: "Open IQ Test from the provider row and select Quality Test to compare the model's answers with the reference answers. " +
+			"The test uses upstream quota.",
+		Method:      "POST",
+		Path:        "/api/v1/admin/providers/:id/iq-test/quality",
+		Sensitive:   true,
+		Response:    adminapi.ResponseBrowser,
+		BrowserPath: providerToolsBrowserPath,
+		Input:       adminapi.Arguments("/api/v1/admin/providers/:id/iq-test/quality", nil, (*iqModelTestRequest)(nil)),
+	}),
 	"providers.list": adminapi.Define(adminapi.Operation{
 		ID:      "providers.list",
 		Module:  "providers",
@@ -949,6 +985,32 @@ var ManagementOperations = map[string]*adminapi.Operation{
 		BrowserPath: "/admin/providers",
 		Input:       adminapi.Arguments("/api/v1/admin/providers/ollama-cloud-usage/settings", []string{}, (*provider.OllamaCloudUsageSettings)(nil)),
 	}),
+	"providers.operations.get": adminapi.Define(adminapi.Operation{
+		ID:          "providers.operations.get",
+		Module:      "providers",
+		Title:       "Get a provider operation",
+		TitleZH:     "查询提供商操作详情",
+		Description: "Read progress and results for one stored relogin or traffic push job by its operation UUID.",
+		Method:      "GET",
+		Path:        "/api/v1/admin/providers/operations/:id",
+		ReadOnly:    true,
+		Input:       adminapi.Arguments("/api/v1/admin/providers/operations/:id", nil, nil),
+		Output:      adminapi.JSONResponse(operation.Job{}),
+	}),
+	"providers.operations.list": adminapi.Define(adminapi.Operation{
+		ID:          "providers.operations.list",
+		Module:      "providers",
+		Title:       "List provider operations",
+		TitleZH:     "查询提供商操作记录",
+		Description: "List recent relogin and traffic push jobs. Use provider_id to filter by the provider's numeric ID.",
+		Method:      "GET",
+		Path:        "/api/v1/admin/providers/operations",
+		ReadOnly:    true,
+		Input:       adminapi.Arguments("/api/v1/admin/providers/operations", []string{"provider_id"}, nil),
+		Output: adminapi.JSONResponse(struct {
+			Operations []operation.Job `json:"operations"`
+		}{}),
+	}),
 	"providers.recover_state.create": adminapi.Define(adminapi.Operation{
 		ID:     "providers.recover_state.create",
 		Module: "providers",
@@ -975,18 +1037,35 @@ var ManagementOperations = map[string]*adminapi.Operation{
 		BrowserPath: "/admin/providers",
 		Input:       adminapi.Arguments("/api/v1/admin/providers/:id/refresh", []string{}, nil),
 	}),
-	"providers.refresh_tier.create": adminapi.Define(adminapi.Operation{
-		ID:     "providers.refresh_tier.create",
-		Module: "providers",
-		Title:  "Refresh Tier",
-		Description: "RefreshTier loads a provider and returns tier plus Drive storage display fields after " +
-			"maintenance. Lookup failure maps to 404; the core handles eligibility and identity-checked " +
-			"configuration writes before producing its result.",
+	"providers.relogin.create": adminapi.Define(adminapi.Operation{
+		ID:      "providers.relogin.create",
+		Module:  "providers",
+		Title:   "Start provider relogin",
+		TitleZH: "启动提供商一键重登",
+		Description: "Select the provider rows and open One-click Relogin. " +
+			"Review eligibility before submitting the jobs, which can remove old upstream bindings and replace provider accounts. " +
+			"Use providers.operations.list to check progress.",
 		Method:      "POST",
-		Path:        "/api/v1/admin/providers/:id/refresh-tier",
-		Response:    "json",
-		BrowserPath: "/admin/providers",
-		Input:       adminapi.Arguments("/api/v1/admin/providers/:id/refresh-tier", []string{}, nil),
+		Path:        "/api/v1/admin/providers/relogin",
+		Sensitive:   true,
+		Response:    adminapi.ResponseBrowser,
+		BrowserPath: providerToolsBrowserPath,
+		Input:       adminapi.Arguments("/api/v1/admin/providers/relogin", nil, (*reloginSelection)(nil)),
+	}),
+	"providers.relogin.preview.create": adminapi.Define(adminapi.Operation{
+		ID:      "providers.relogin.preview.create",
+		Module:  "providers",
+		Title:   "Preview provider relogin eligibility",
+		TitleZH: "预览提供商重登资格",
+		Description: "Check relogin eligibility for 1 to 10,000 positive provider IDs supplied as provider_ids. " +
+			"The preview reports each provider's eligibility and any available reason before submission.",
+		Method:   "POST",
+		Path:     "/api/v1/admin/providers/relogin/preview",
+		ReadOnly: true,
+		Input:    adminapi.Arguments("/api/v1/admin/providers/relogin/preview", nil, (*reloginSelection)(nil)),
+		Output: adminapi.JSONResponse(struct {
+			Items []operation.PreviewItem `json:"items"`
+		}{}),
 	}),
 	"providers.reset_quota.create": adminapi.Define(adminapi.Operation{
 		ID:     "providers.reset_quota.create",
@@ -1080,6 +1159,22 @@ var ManagementOperations = map[string]*adminapi.Operation{
 		Response:    "json",
 		BrowserPath: "/admin/providers",
 		Input:       adminapi.Arguments("/api/v1/admin/providers/:id/shadow", []string{}, (*CreateShadowRequest)(nil)),
+	}),
+	"providers.state_probe.create": adminapi.Define(adminapi.Operation{
+		ID:      "providers.state_probe.create",
+		Module:  "providers",
+		Title:   "Run a Codex continuation probe",
+		TitleZH: "运行 Codex 续接探针",
+		Description: "Open Probe Test from the provider row and choose a supported text model. " +
+			"The probe sends two live upstream requests to measure continuation state.",
+		Method:      "POST",
+		Path:        "/api/v1/admin/providers/:id/state-probe",
+		Sensitive:   true,
+		Response:    adminapi.ResponseBrowser,
+		BrowserPath: providerToolsBrowserPath,
+		Input: adminapi.Arguments("/api/v1/admin/providers/:id/state-probe", nil, (*struct {
+			ModelID string `json:"model_id"`
+		})(nil)),
 	}),
 	"providers.stats.list": adminapi.Define(adminapi.Operation{
 		ID:     "providers.stats.list",
@@ -1206,6 +1301,21 @@ var ManagementOperations = map[string]*adminapi.Operation{
 		Response:    "json",
 		BrowserPath: "/admin/providers",
 		Input:       adminapi.Arguments("/api/v1/admin/providers/:id/today-stats", []string{}, nil),
+	}),
+	"providers.traffic_push.create": adminapi.Define(adminapi.Operation{
+		ID:      "providers.traffic_push.create",
+		Module:  "providers",
+		Title:   "Start a provider traffic push",
+		TitleZH: "启动提供商推流",
+		Description: "Open Edit Provider, go to Scheduling and Failover, select the source groups, and enable traffic push when saving. " +
+			"The job migrates eligible live sessions. " +
+			"Use providers.operations.list to check progress.",
+		Method:      "POST",
+		Path:        "/api/v1/admin/providers/:id/traffic-push",
+		Sensitive:   true,
+		Response:    adminapi.ResponseBrowser,
+		BrowserPath: providerToolsBrowserPath,
+		Input:       adminapi.Arguments("/api/v1/admin/providers/:id/traffic-push", nil, (*trafficPushRequest)(nil)),
 	}),
 	"providers.update": adminapi.Define(adminapi.Operation{
 		ID:      "providers.update",
@@ -1334,6 +1444,116 @@ var ManagementOperations = map[string]*adminapi.Operation{
 		BrowserPath: "/admin/providers",
 		Input:       adminapi.Arguments("/api/v1/admin/qoder/oauth/poll", []string{}, (*QoderPollRequest)(nil)),
 	}),
+	"scheduled_tasks.iq_rechecks.create": adminapi.Define(adminapi.Operation{
+		ID:      "scheduled_tasks.iq_rechecks.create",
+		Module:  "scheduled-tasks",
+		Title:   "Queue a Pelican sample recheck",
+		TitleZH: "提交鹈鹕样本复检",
+		Description: "Open the saved sample in Pelican Tests and submit its recheck. " +
+			"The job calls the upstream provider and can suspend scheduling after a confirmed wrong answer.",
+		Method:      "POST",
+		Path:        "/api/v1/admin/scheduled-tasks/iq-rechecks",
+		Sensitive:   true,
+		Response:    adminapi.ResponseBrowser,
+		BrowserPath: "/admin/pelican-tests",
+		Input:       adminapi.Arguments("/api/v1/admin/scheduled-tasks/iq-rechecks", nil, (*maintenanceRecheckRequest)(nil)),
+	}),
+	"scheduled_tasks.plans.create": adminapi.Define(adminapi.Operation{
+		ID:      "scheduled_tasks.plans.create",
+		Module:  "scheduled-tasks",
+		Title:   "Create a scheduled maintenance plan",
+		TitleZH: "创建定时运维计划",
+		Description: "Create a 401 recheck or account IQ test plan from Scheduled Tasks. " +
+			"Enabling the plan lets later runs use upstream quota and change provider scheduling.",
+		Method:      "POST",
+		Path:        "/api/v1/admin/scheduled-tasks/plans",
+		Sensitive:   true,
+		Response:    adminapi.ResponseBrowser,
+		BrowserPath: "/admin/scheduled-tasks",
+		Input:       adminapi.Arguments("/api/v1/admin/scheduled-tasks/plans", nil, (*provider.MaintenanceDraft)(nil)),
+	}),
+	"scheduled_tasks.plans.list": adminapi.Define(adminapi.Operation{
+		ID:      "scheduled_tasks.plans.list",
+		Module:  "scheduled-tasks",
+		Title:   "List scheduled maintenance plans",
+		TitleZH: "查询定时运维计划",
+		Description: "List saved maintenance plans with their last run and next scheduled time. " +
+			"The response includes the server timezone used to evaluate cron expressions.",
+		Method:   "GET",
+		Path:     "/api/v1/admin/scheduled-tasks/plans",
+		ReadOnly: true,
+		Input:    adminapi.Arguments("/api/v1/admin/scheduled-tasks/plans", nil, nil),
+		Output: adminapi.JSONResponse(struct {
+			Items    []provider.MaintenancePlan `json:"items"`
+			Timezone string                     `json:"timezone"`
+		}{}),
+	}),
+	"scheduled_tasks.plans.run.create": adminapi.Define(adminapi.Operation{
+		ID:      "scheduled_tasks.plans.run.create",
+		Module:  "scheduled-tasks",
+		Title:   "Run a maintenance plan now",
+		TitleZH: "立即运行定时运维计划",
+		Description: "Select the plan in Scheduled Tasks and choose Run Now. " +
+			"A run can use upstream quota, repair authentication, or suspend provider scheduling.",
+		Method:      "POST",
+		Path:        "/api/v1/admin/scheduled-tasks/plans/:id/run",
+		Sensitive:   true,
+		Response:    adminapi.ResponseBrowser,
+		BrowserPath: "/admin/scheduled-tasks",
+		Input:       adminapi.Arguments("/api/v1/admin/scheduled-tasks/plans/:id/run", nil, nil),
+	}),
+	"scheduled_tasks.plans.runs.list": adminapi.Define(adminapi.Operation{
+		ID:          "scheduled_tasks.plans.runs.list",
+		Module:      "scheduled-tasks",
+		Title:       "List maintenance plan runs",
+		TitleZH:     "查询定时运维运行记录",
+		Description: "List stored runs for this maintenance plan with the trigger, status, and target progress.",
+		Method:      "GET",
+		Path:        "/api/v1/admin/scheduled-tasks/plans/:id/runs",
+		ReadOnly:    true,
+		Input:       adminapi.Arguments("/api/v1/admin/scheduled-tasks/plans/:id/runs", nil, nil),
+		Output: adminapi.JSONResponse(struct {
+			Items []provider.MaintenanceRun `json:"items"`
+		}{}),
+	}),
+	"scheduled_tasks.plans.update": adminapi.Define(adminapi.Operation{
+		ID:      "scheduled_tasks.plans.update",
+		Module:  "scheduled-tasks",
+		Title:   "Update a scheduled maintenance plan",
+		TitleZH: "更新定时运维计划",
+		Description: "Edit the plan in Scheduled Tasks to change its scope, schedule, model or enabled state. " +
+			"Saving can cancel work in the current run before it submits relogin jobs.",
+		Method:      "PUT",
+		Path:        "/api/v1/admin/scheduled-tasks/plans/:id",
+		Sensitive:   true,
+		Response:    adminapi.ResponseBrowser,
+		BrowserPath: "/admin/scheduled-tasks",
+		Input:       adminapi.Arguments("/api/v1/admin/scheduled-tasks/plans/:id", nil, (*provider.MaintenanceDraft)(nil)),
+	}),
+	"scheduled_tasks.preview.create": adminapi.Define(adminapi.Operation{
+		ID:          "scheduled_tasks.preview.create",
+		Module:      "scheduled-tasks",
+		Title:       "Preview maintenance plan targets",
+		TitleZH:     "预览定时运维目标",
+		Description: "Validate a maintenance draft and inspect its target providers, selected groups, and eligibility before saving or running the plan.",
+		Method:      "POST",
+		Path:        "/api/v1/admin/scheduled-tasks/preview",
+		ReadOnly:    true,
+		Input:       adminapi.Arguments("/api/v1/admin/scheduled-tasks/preview", nil, (*provider.MaintenanceDraft)(nil)),
+		Output:      adminapi.JSONResponse(provider.MaintenancePreview{}),
+	}),
+	"scheduled_tasks.runs.get": adminapi.Define(adminapi.Operation{
+		ID:          "scheduled_tasks.runs.get",
+		Module:      "scheduled-tasks",
+		Title:       "Get maintenance run details",
+		TitleZH:     "查询定时运维运行详情",
+		Description: "Read a stored maintenance run and the recorded outcome for each targeted provider.",
+		Method:      "GET",
+		Path:        "/api/v1/admin/scheduled-tasks/runs/:id",
+		ReadOnly:    true,
+		Input:       adminapi.Arguments("/api/v1/admin/scheduled-tasks/runs/:id", nil, nil),
+		Output:      adminapi.JSONResponse(provider.MaintenanceRunDetail{}),
+	}),
 	"scheduled_test_plans.create": adminapi.Define(adminapi.Operation{
 		ID:      "scheduled_test_plans.create",
 		Module:  "scheduled-test-plans",
@@ -1453,6 +1673,33 @@ var ManagementOperations = map[string]*adminapi.Operation{
 		Response:    "json",
 		BrowserPath: "/admin/settings",
 		Input:       adminapi.Arguments("/api/v1/admin/settings/openai-images-oauth-unavailable-cooldown", []string{}, (*UpdateOpenAIImagesOAuthUnavailableCooldownSettingsRequest)(nil)),
+	}),
+	"settings.openai_oauth_model_whitelist.list": adminapi.Define(adminapi.Operation{
+		ID:      "settings.openai_oauth_model_whitelist.list",
+		Module:  "settings",
+		Title:   "Get the OpenAI OAuth model allowlist",
+		TitleZH: "查询 OpenAI OAuth 模型白名单",
+		Description: "Read the site-wide OpenAI OAuth model allowlist. " +
+			"When configured is false, models contains the suggested defaults for new providers.",
+		Method:   "GET",
+		Path:     "/api/v1/admin/settings/openai-oauth-model-whitelist",
+		ReadOnly: true,
+		Input:    adminapi.Arguments("/api/v1/admin/settings/openai-oauth-model-whitelist", nil, nil),
+		Output:   adminapi.JSONResponse(provider.OpenAIOAuthModelWhitelist{}),
+	}),
+	"settings.openai_oauth_model_whitelist.update": adminapi.Define(adminapi.Operation{
+		ID:      "settings.openai_oauth_model_whitelist.update",
+		Module:  "settings",
+		Title:   "Update the OpenAI OAuth model allowlist",
+		TitleZH: "更新 OpenAI OAuth 模型白名单",
+		Description: "Open Settings and edit the OpenAI OAuth model allowlist. " +
+			"Saving replaces the site-wide list of permitted final model IDs for OpenAI OAuth providers.",
+		Method:      "PUT",
+		Path:        "/api/v1/admin/settings/openai-oauth-model-whitelist",
+		Sensitive:   true,
+		Response:    adminapi.ResponseBrowser,
+		BrowserPath: "/admin/settings",
+		Input:       adminapi.Arguments("/api/v1/admin/settings/openai-oauth-model-whitelist", nil, (*openAIOAuthModelWhitelistRequest)(nil)),
 	}),
 	"settings.overload_cooldown.list": adminapi.Define(adminapi.Operation{
 		ID:     "settings.overload_cooldown.list",

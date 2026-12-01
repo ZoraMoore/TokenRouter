@@ -15,10 +15,28 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/server/httpx"
 )
 
+// iq_test_handler.go serves provider question tests, quality comparisons,
+// continuation probes, and ModelTrace fingerprints. Every request is tied to a
+// provider selected in the administrator URL. The interactive tests use
+// bounded JSON bodies, and the probe accepts only an optional model selector
+// because its upstream authentication and continuation state stay in the
+// service.
+//
+// Question and quality tests write JSON after the upstream run. ModelTrace
+// sends successive question results while upstream work proceeds in another
+// goroutine. The HTTP request goroutine owns response writes, sends keepalives
+// between events, and cancels the work if the browser disconnects.
+
 // iqStreamEvent 同时用于题目、样本及整轮结果。
 type iqStreamEvent struct {
 	Type string `json:"type"`
 	Data any    `json:"data,omitempty"`
+}
+
+// iqModelTestRequest selects a model for tests with predefined questions.
+type iqModelTestRequest struct {
+	ModelID         string `json:"model_id" binding:"required"` // requested model ID
+	ReasoningEffort string `json:"reasoning_effort"`            // optional reasoning effort
 }
 
 // IQQuestion 将题面发给选定的账号，返回该次回答和耗时。
@@ -163,22 +181,22 @@ func iqProviderID(c *gin.Context) (int64, bool) {
 	return id, true
 }
 
-// bindIQTest 接收答题参数，质量检测和指纹各自生成题面。
+// bindIQTest reads the provider ID and the model options for a test.
+// Question mode also accepts a custom prompt, while quality and ModelTrace
+// supply preset prompts and only accept model configuration.
 func bindIQTest(c *gin.Context, customQuestion bool) (int64, provider.IQTestRequest, bool) {
 	var req provider.IQTestRequest
 	id, ok := iqProviderID(c)
 	if !ok {
 		return 0, req, false
 	}
+	// The test body limit also bounds custom prompts and reference answers.
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
 	var err error
 	if customQuestion {
 		err = httpx.BindJSONStrict(c, &req)
 	} else {
-		var options struct {
-			ModelID         string `json:"model_id" binding:"required"`
-			ReasoningEffort string `json:"reasoning_effort"`
-		}
+		var options iqModelTestRequest
 		err = httpx.BindJSONStrict(c, &options)
 		req.ModelID = options.ModelID
 		req.ReasoningEffort = options.ReasoningEffort

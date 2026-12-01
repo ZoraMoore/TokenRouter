@@ -3,6 +3,7 @@ package httpapi
 import (
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"github.com/TokenFlux/TokenRouter/internal/identity"
 	"github.com/TokenFlux/TokenRouter/internal/server/adminapi"
 )
 
@@ -146,6 +147,18 @@ var ManagementOperations = map[string]*adminapi.Operation{
 		Response:    "json",
 		BrowserPath: "/admin/user-attributes",
 		Input:       adminapi.Arguments("/api/v1/admin/user-attributes/:id", []string{}, (*UpdateAttributeDefinitionRequest)(nil)),
+	}),
+	"users.activity_stats.list": adminapi.Define(adminapi.Operation{
+		ID:          "users.activity_stats.list",
+		Module:      "users",
+		Title:       "Get API activity statistics",
+		TitleZH:     "查询 API 活跃用户统计",
+		Description: "Read the site-wide distinct active user count for the reported window, with reporting-node coverage and the snapshot time.",
+		Method:      "GET",
+		Path:        "/api/v1/admin/users/activity-stats",
+		ReadOnly:    true,
+		Input:       adminapi.Arguments("/api/v1/admin/users/activity-stats", nil, nil),
+		Output:      adminapi.JSONResponse(identity.APIActivityStats{}),
 	}),
 	"users.api_keys.list": adminapi.Define(adminapi.Operation{
 		ID:     "users.api_keys.list",

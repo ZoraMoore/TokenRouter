@@ -49,6 +49,9 @@ vi.mock('@/api/admin', () => ({
     tlsFingerprintProfiles: {
       list: vi.fn().mockResolvedValue([]),
     },
+    tlsFingerprintRouters: {
+      list: vi.fn().mockResolvedValue([]),
+    },
   },
 }))
 
@@ -294,7 +297,8 @@ describe('CreateProviderModal OpenAI provider options', () => {
 
   // The draft switches from API Key configuration to Antigravity. Credential
   // visibility must follow the new platform instead of retaining the previous
-  // authentication category controls.
+  // authentication category controls, while AI Credits overage forwarding stays
+  // under the request tab.
   it('shows only OAuth credentials for Antigravity after switching from API Key', async () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')
@@ -302,6 +306,12 @@ describe('CreateProviderModal OpenAI provider options', () => {
     await selectButtonByText(wrapper, 'Antigravity')
     await flushPromises()
     expect(wrapper.find('#create-antigravity-project-id').exists()).toBe(true)
+    expect(
+      wrapper
+        .get('#create-provider-allow-overages')
+        .element.closest('[data-settings-tab]')
+        ?.getAttribute('data-settings-tab'),
+    ).toBe('request')
     expect(wrapper.find('#create-upstream-base-url').exists()).toBe(false)
     expect(wrapper.find('#create-upstream-api-key').exists()).toBe(false)
     expect(wrapper.findAll('button').some((button) => button.text().trim() === 'API Key')).toBe(
@@ -1192,6 +1202,38 @@ describe('OpenCode provider creation', () => {
         opencode_catalog_protocols: { payg: { 'new-model': 'anthropic_messages' }, go: {} },
       }),
     )
+    wrapper.unmount()
+  })
+
+  // Mounting the create dialog in its closed state on the provider list page must
+  // defer global settings lookups until the administrator actually opens the modal.
+  it('defers global feature settings reads while the modal stays closed', async () => {
+    const { adminAPI } = await import('@/api/admin')
+    vi.mocked(adminAPI.settings.getWebSearchEmulationConfig).mockClear()
+    vi.mocked(adminAPI.settings.getSettings).mockClear()
+
+    const wrapper = mount(CreateProviderModal, {
+      props: { show: false, proxies: [], groups: [] },
+      global: {
+        stubs: {
+          BaseDialog: BaseDialogStub,
+          Select: SelectStub,
+          ModelWhitelistSelector: ModelWhitelistSelectorStub,
+          OAuthAuthorizationFlow: OAuthAuthorizationFlowStub,
+          ProxySelector: true,
+          GroupSelector: true,
+          Icon: true,
+          PlatformIcon: true,
+        },
+      },
+    })
+    await flushPromises()
+    expect(adminAPI.settings.getWebSearchEmulationConfig).not.toHaveBeenCalled()
+    expect(adminAPI.settings.getSettings).not.toHaveBeenCalled()
+
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    expect(adminAPI.settings.getWebSearchEmulationConfig).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 })

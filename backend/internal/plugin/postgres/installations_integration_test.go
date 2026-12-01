@@ -156,7 +156,7 @@ func TestPurgeIsAtomicAndLedgerAlwaysSurvives(t *testing.T) {
 // Repetition preserves retained KV, and unknown future fields remain available without breaking installation listing.
 func TestPluginMigrationRepeatAndFutureManifestRead(t *testing.T) {
 	store, _, db := persistenceFixture(t)
-	script, err := migrations.FS.ReadFile("305_plugins.sql")
+	script, err := migrations.FS.ReadFile("322_plugins.sql")
 	require.NoError(t, err)
 	_, err = db.ExecContext(t.Context(), string(script))
 	require.NoError(t, err)
@@ -190,7 +190,7 @@ func TestVersionExceptionPersistence(t *testing.T) {
 	item.Previous = &previous
 	item.IgnoreHostVersion = true
 	require.NoError(t, store.Save(t.Context(), item))
-	script, err := migrations.FS.ReadFile("307_plugin_install_overrides.sql")
+	script, err := migrations.FS.ReadFile("324_plugin_install_overrides.sql")
 	require.NoError(t, err)
 	_, err = db.ExecContext(t.Context(), string(script))
 	require.NoError(t, err)

@@ -194,7 +194,7 @@ func TestUserRechargeMultiplierPersistenceAndOrdering(t *testing.T) {
 		_, err := db.Exec("UPDATE users SET balance_recharge_multiplier=$1::double precision WHERE id=$2", value, account.ID)
 		require.Error(t, err, value)
 	}
-	script, err := migrations.FS.ReadFile("308_user_balance_recharge_multiplier.sql")
+	script, err := migrations.FS.ReadFile("325_user_balance_recharge_multiplier.sql")
 	require.NoError(t, err)
 	_, err = db.Exec(string(script))
 	require.NoError(t, err)

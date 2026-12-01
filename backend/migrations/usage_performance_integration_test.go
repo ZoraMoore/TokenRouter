@@ -18,9 +18,9 @@ import (
 	"github.com/TokenFlux/TokenRouter/migrations"
 )
 
-// TestUsagePerformanceMigration preserves populated heap and partition storage while
-// retiring historical latency. Lock contention must roll back within the configured
-// budget, and retrying after the lock releases must apply the same migration.
+// TestUsagePerformanceMigration preserves populated heaps and partitions along
+// with their historical latency data. It also checks lock timeout and repeat
+// execution so a failed attempt can be retried without rewriting either relation.
 func TestUsagePerformanceMigration(t *testing.T) {
 	ctx := context.Background()
 	pg, err := tcpostgres.Run(ctx, "postgres:18.1-alpine3.23", tcpostgres.WithDatabase("performance"), tcpostgres.WithUsername("postgres"), tcpostgres.WithPassword("postgres"), tcpostgres.BasicWaitStrategies())
@@ -42,7 +42,7 @@ func TestUsagePerformanceMigration(t *testing.T) {
 	db, err := sql.Open("postgres", dsn)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
-	content, err := migrations.FS.ReadFile("298_unify_usage_performance.sql")
+	content, err := migrations.FS.ReadFile("315_unify_usage_performance.sql")
 	require.NoError(t, err)
 
 	for _, partitioned := range []bool{false, true} {
@@ -83,15 +83,18 @@ func TestUsagePerformanceMigration(t *testing.T) {
 			scopedDB, err := sql.Open("postgres", scopedDSN)
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, scopedDB.Close()) })
-			migrationFS := fstest.MapFS{"298_unify_usage_performance.sql": &fstest.MapFile{Data: content}}
+			migrationFS := fstest.MapFS{"315_unify_usage_performance.sql": &fstest.MapFile{Data: content}}
 			require.NoError(t, postgres.ApplyMigrations(ctx, scopedDB, migrationFS))
 			require.NoError(t, postgres.ApplyMigrations(ctx, scopedDB, migrationFS))
 			require.Equal(t, before, performanceRelationFiles(t, conn, name))
-			var count, markers, timed int64
-			require.NoError(t, conn.QueryRowContext(ctx, "SELECT count(*),sum(marker),count(timings) FROM usage_logs").Scan(&count, &markers, &timed))
+			var count, markers, timed, legacyLatency int64
+			require.NoError(t, conn.QueryRowContext(ctx, "SELECT count(*),sum(marker),count(timings),sum(legacy_first_token_ms) FROM usage_logs").Scan(&count, &markers, &timed, &legacyLatency))
 			require.Equal(t, int64(5000), count)
 			require.Equal(t, int64(12502500), markers)
 			require.Zero(t, timed)
+			require.Equal(t, int64(615000), legacyLatency)
+			require.NoError(t, conn.QueryRowContext(ctx, "SELECT legacy_time_to_first_token_ms FROM ops_error_logs").Scan(&legacyLatency))
+			require.Equal(t, int64(456), legacyLatency)
 			var mode string
 			require.NoError(t, conn.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='ttft_mode'").Scan(&mode))
 			if partitioned {
@@ -102,9 +105,10 @@ func TestUsagePerformanceMigration(t *testing.T) {
 			for _, table := range []string{"ops_system_metrics", "ops_metrics_hourly", "ops_metrics_daily"} {
 				var retained int
 				var latency sql.NullInt64
-				require.NoError(t, conn.QueryRowContext(ctx, "SELECT retained,ttft_p50_ms FROM "+table).Scan(&retained, &latency))
+				require.NoError(t, conn.QueryRowContext(ctx, "SELECT retained,ttft_p50_ms,legacy_ttft_p50_ms FROM "+table).Scan(&retained, &latency, &legacyLatency))
 				require.Equal(t, 42, retained)
 				require.False(t, latency.Valid)
+				require.Equal(t, int64(123), legacyLatency)
 			}
 		})
 	}
@@ -126,7 +130,7 @@ func createPerformanceMigrationFixture(t *testing.T, conn *sql.Conn, partitioned
 		_, err = conn.ExecContext(ctx, "CREATE TABLE usage_p0 PARTITION OF usage_logs FOR VALUES FROM (0) TO (2501); CREATE TABLE usage_p1 PARTITION OF usage_logs FOR VALUES FROM (2501) TO (10000)")
 		require.NoError(t, err)
 	}
-	_, err = conn.ExecContext(ctx, "INSERT INTO usage_logs SELECT n,n,123 FROM generate_series(1,5000) n; CREATE TABLE ops_error_logs(time_to_first_token_ms BIGINT); CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL); INSERT INTO settings VALUES('openai_ttft_mode','semantic')")
+	_, err = conn.ExecContext(ctx, "INSERT INTO usage_logs SELECT n,n,123 FROM generate_series(1,5000) n; CREATE TABLE ops_error_logs(time_to_first_token_ms BIGINT); INSERT INTO ops_error_logs VALUES(456); CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL); INSERT INTO settings VALUES('openai_ttft_mode','semantic')")
 	require.NoError(t, err)
 	for _, table := range []string{"ops_system_metrics", "ops_metrics_hourly", "ops_metrics_daily"} {
 		_, err = conn.ExecContext(ctx, "CREATE TABLE "+table+"(retained INT,ttft_p50_ms INT,ttft_p90_ms INT,ttft_p95_ms INT,ttft_p99_ms INT,ttft_avg_ms DOUBLE PRECISION,ttft_max_ms INT,ttft_sample_count BIGINT NOT NULL DEFAULT 0); INSERT INTO "+table+"(retained,ttft_p50_ms) VALUES(42,123)")

@@ -1,6 +1,6 @@
 # TokenRouter 上游更新与二开合并方案（2026-12-02）
 
-状态为待评审。实施时在现有 `merge/upstream-20261121` 分支上，先补齐 TokenFlux 的 `main` 到 `72943f4ee5bf`，再把生产镜像中的二开接到合并后的实现。源码合并、数据库演练和生产切换分别记录结果。M6c 及以前的操作见[上一份交接](upstream-merge-20261121.md)。
+合并正在实施。使用现有 `merge/upstream-20261121` 分支，先补齐 TokenFlux 的 `main` 到 `72943f4ee5bf`，再把生产镜像中的二开接到合并后的实现。源码合并、数据库演练和生产切换分别记录结果。M6c 及以前的操作见[上一份交接](upstream-merge-20261121.md)。
 
 ## 合并从哪里开始
 
@@ -102,7 +102,7 @@ M6c 已引入上游 297 至 315，其中 297 至 313 有 17 组编号与二开�
 | `308_user_balance_recharge_multiplier.sql` | 325 | `321_drop_unused_indexes_notx.sql` | 338 |
 | `309_image_gif_frames.sql` | 326 | `322_validate_usage_source_attribution.sql` | 339 |
 
-同步更新按文件名匹配的执行器例外、迁移测试和升级说明。315 会删除旧首 Token 延迟列并重建延迟聚合字段。为保留历史，在删列前归档原始延迟值和旧聚合，在副本核对非空记录及原值。321 先以 `NOT VALID` 加入用量归属约束，339 才扫描历史记录做验证；提前核查不合规行，实测扫描和锁等待时间。337 按上面的收费规则适配，338 保留 `_notx` 执行方式。[旧延迟字段](../../backend/migrations/298_unify_usage_performance.sql) · [上游历史用量验证](https://github.com/TokenFlux/TokenRouter/blob/v0.8.1/backend/migrations/322_validate_usage_source_attribution.sql)
+同步更新按文件名匹配的执行器例外、迁移测试和升级说明。315 把旧首 Token 延迟和旧聚合字段改名为 `legacy_*`，再添加新字段。这样可在副本核对非空记录和原值，无需重写历史表。321 先以 `NOT VALID` 加入用量归属约束，339 才扫描历史记录做验证；提前核查不合规行，实测扫描和锁等待时间。337 按上面的收费规则适配，338 保留 `_notx` 执行方式。[旧延迟字段](../../backend/migrations/315_unify_usage_performance.sql) · [上游历史用量验证](https://github.com/TokenFlux/TokenRouter/blob/v0.8.1/backend/migrations/322_validate_usage_source_attribution.sql)
 
 分别跑一次空库全新安装和一次从 313 副本升级。用各节点的配置副本离线运行 `-migrate-config`，核对节点 ID、集群列表、生图并发、支付加密及订单恢复配置。验证重登服务能从预期位置取得 `REVIVE_API_KEY`，用本地服务替身执行重登。迁移前后对照支付实例、订单和券、计划与历史、余额、价格设置、用量及延迟记录。演练结果记录行数、差异项和耗时，商户参数及密钥留在隔离环境内。[配置升级说明](../operations/upgrade_notes.md) · [数据库恢复](../operations/deployment_and_migrations.md)
 
@@ -124,4 +124,4 @@ TOKENROUTER_CLIENTLAB_MODE=scripted make test-clientlab
 
 每个合并提交按仓库规则做格式检查。最终运行前端类型检查、`make check-docs`、`make verify`、`make security` 和修正路径后的定制检查脚本。交付记录附各阶段提交、未采用的上游行为及原因、测试结果和副本对账结果。候选镜像使用最终提交标识，启动后核对版本、管理路由和健康状态。[开发与验证流程](../operations/development_workflow.md)
 
-生产切换另行安排。先验证可恢复的 PostgreSQL 备份、各节点的旧配置和旧镜像，再排空请求、停旧节点，由一个新节点完成迁移后接入其余节点。315 执行后旧版本仍依赖已删除的列，此时回退需要恢复数据库和配置，单独换回旧镜像不足以恢复写入。
+生产切换另行安排。先验证可恢复的 PostgreSQL 备份、各节点的旧配置和旧镜像，再排空请求、停旧节点，由一个新节点完成迁移后接入其余节点。315 执行后旧版本仍依赖已改名的列，此时回退需要恢复数据库和配置，单独换回旧镜像不足以恢复写入。

@@ -32,10 +32,10 @@ func RegisterPricingRoutes(admin *gin.RouterGroup, endpoint *PricingHandler) {
 	}
 }
 
-// RegisterGroupRoutes binds group administration, duplication, summaries,
-// linked keys, and per-user rate or RPM changes. The caller installs
-// administrator authentication, rate limits, and auditing on admin before
-// these routes serve requests.
+// RegisterGroupRoutes binds group administration, selector options,
+// duplication, summaries, linked keys, and per-user rate or RPM changes.
+// The caller installs administrator authentication, rate limits, and auditing
+// on admin before these routes serve requests.
 func RegisterGroupRoutes(admin *gin.RouterGroup, endpoint *GroupHandler) {
 	groups := admin.Group("/groups")
 	{
@@ -57,6 +57,6 @@ func RegisterGroupRoutes(admin *gin.RouterGroup, endpoint *GroupHandler) {
 		adminapi.Register(groups, ManagementOperations["groups.rpm_overrides.update"], endpoint.BatchSetGroupRPMOverrides)
 		adminapi.Register(groups, ManagementOperations["groups.rpm_overrides.delete"], endpoint.ClearGroupRPMOverrides)
 		adminapi.Register(groups, ManagementOperations["groups.api_keys.list"], endpoint.GetGroupAPIKeys)
-		groups.GET("/options", endpoint.GetOptions)
+		adminapi.Register(groups, ManagementOperations["groups.options.list"], endpoint.GetOptions)
 	}
 }

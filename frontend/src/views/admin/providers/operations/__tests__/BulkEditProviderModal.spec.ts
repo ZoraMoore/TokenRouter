@@ -362,6 +362,8 @@ describe('BulkEditProviderModal', () => {
     expect(adminAPI.providers.bulkUpdate).toHaveBeenCalledWith([1, 2], {
       credentials: {
         model_mapping: {},
+        effort_model_mapping: {},
+        effort_model_mapping_strip_effort: false,
         model_whitelist: [],
       },
     })
@@ -386,6 +388,8 @@ describe('BulkEditProviderModal', () => {
     expect(adminAPI.providers.bulkUpdate).toHaveBeenCalledWith([1, 2], {
       credentials: {
         model_mapping: {},
+        effort_model_mapping: {},
+        effort_model_mapping_strip_effort: false,
         model_whitelist: ['claude-sonnet-4-5'],
       },
     })
@@ -440,6 +444,8 @@ describe('BulkEditProviderModal', () => {
         model_mapping: {
           ultimate: 'ultimate',
         },
+        effort_model_mapping: {},
+        effort_model_mapping_strip_effort: false,
         model_whitelist: [],
       },
     })
@@ -459,7 +465,69 @@ describe('BulkEditProviderModal', () => {
     await flushPromises()
 
     expect(adminAPI.providers.bulkUpdate).toHaveBeenCalledWith([1, 2], {
-      credentials: { model_mapping: {}, model_whitelist: [] },
+      credentials: {
+        model_mapping: {},
+        effort_model_mapping: {},
+        effort_model_mapping_strip_effort: false,
+        model_whitelist: [],
+      },
+    })
+  })
+
+  // Both selected Anthropic API-key providers share identical effort_model_mapping
+  // rules and wire-effort stripping settings. Bulk editing must hydrate those rules
+  // and submit both effort_model_mapping and effort_model_mapping_strip_effort intact.
+  it('hydrates and submits shared effort_model_mapping rules in bulk edit', async () => {
+    const sharedCredentials = {
+      model_whitelist: ['claude-opus-5-5-high'],
+      effort_model_mapping: {
+        'claude-opus-5-5': {
+          high: 'claude-opus-5-5-high',
+        },
+      },
+      effort_model_mapping_strip_effort: true,
+    }
+    vi.mocked(adminAPI.providers.getById)
+      .mockResolvedValueOnce(
+        createProvider({
+          id: 1,
+          platform: 'anthropic',
+          type: 'apikey',
+          credentials: sharedCredentials,
+        }),
+      )
+      .mockResolvedValueOnce(
+        createProvider({
+          id: 2,
+          platform: 'anthropic',
+          type: 'apikey',
+          credentials: sharedCredentials,
+        }),
+      )
+
+    const wrapper = mountModal({
+      show: false,
+      selectedPlatforms: ['anthropic'],
+      selectedTypes: ['apikey'],
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+
+    await wrapper.get('#bulk-edit-model-restriction-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-provider-form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(adminAPI.providers.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      credentials: {
+        model_mapping: {},
+        effort_model_mapping: {
+          'claude-opus-5-5': {
+            high: 'claude-opus-5-5-high',
+          },
+        },
+        effort_model_mapping_strip_effort: true,
+        model_whitelist: ['claude-opus-5-5-high'],
+      },
     })
   })
 
@@ -1201,7 +1269,12 @@ describe('BulkEditProviderModal', () => {
 
     expect(adminAPI.providers.bulkUpdate).toHaveBeenCalledTimes(1)
     expect(adminAPI.providers.bulkUpdate).toHaveBeenCalledWith([1, 2], {
-      credentials: { model_mapping: {}, model_whitelist: [] },
+      credentials: {
+        model_mapping: {},
+        effort_model_mapping: {},
+        effort_model_mapping_strip_effort: false,
+        model_whitelist: [],
+      },
       extra: {
         openai_passthrough: true,
       },
@@ -1412,6 +1485,60 @@ describe('BulkEditProviderModal', () => {
     await flushPromises()
     expect(adminAPI.providers.bulkUpdate).toHaveBeenCalledWith([1, 2], {
       extra: { codex_image_responses_model: model },
+    })
+    wrapper.unmount()
+  })
+
+  // Preloaded current-page rows satisfy model-restriction prefill without issuing
+  // redundant getById requests, and filtered-target mode skips individual reads.
+  it('reuses selectedProviders rows and skips getById in filtered mode', async () => {
+    vi.mocked(adminAPI.providers.getById).mockClear()
+    const wrapper = mountModal({
+      selectedPlatforms: ['anthropic'],
+      selectedTypes: ['apikey'],
+      selectedProviders: [
+        createProvider({ id: 1, credentials: { model_whitelist: ['claude-sonnet-4-5'] } }),
+        createProvider({ id: 2, credentials: { model_whitelist: ['claude-sonnet-4-5'] } }),
+      ],
+    })
+    await flushPromises()
+    expect(adminAPI.providers.getById).not.toHaveBeenCalled()
+    expect(wrapper.getComponent(ModelWhitelistSelector).props('modelValue')).toEqual([
+      'claude-sonnet-4-5',
+    ])
+    wrapper.unmount()
+
+    vi.mocked(adminAPI.providers.getById).mockClear()
+    const filteredWrapper = mountModal({
+      providerIds: [1, 2],
+      selectedPlatforms: ['anthropic'],
+      selectedTypes: ['apikey'],
+      target: {
+        mode: 'filtered',
+        filters: { platform: 'anthropic' },
+        previewCount: 20,
+        selectedPlatforms: ['anthropic'],
+        selectedTypes: ['apikey'],
+      },
+    })
+    await flushPromises()
+    expect(adminAPI.providers.getById).not.toHaveBeenCalled()
+    filteredWrapper.unmount()
+  })
+
+  // Enabling the custom-error-codes apply checkbox while keeping its switch off
+  // clears custom error codes across the selected providers.
+  it('supports bulk disabling custom error codes with an explicit false flag', async () => {
+    const wrapper = mountModal({ selectedPlatforms: ['anthropic'], selectedTypes: ['apikey'] })
+    await flushPromises()
+    await wrapper.get('#bulk-edit-custom-error-codes-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-provider-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.providers.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      credentials: {
+        custom_error_codes_enabled: false,
+        custom_error_codes: [],
+      },
     })
     wrapper.unmount()
   })

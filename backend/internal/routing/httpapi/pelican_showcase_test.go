@@ -43,11 +43,14 @@ func (*pelicanSettingsHTTPFixture) Result(context.Context, int64, []int64) (*rou
 	}, nil
 }
 
+// TestPelicanAdminShowcaseSettingsAndVisibility exercises the administrator
+// settings route and authenticated visibility read together. A valid write is
+// reflected in user visibility, while invalid payloads are rejected.
 func TestPelicanAdminShowcaseSettingsAndVisibility(t *testing.T) {
 	repo := &pelicanSettingsHTTPFixture{settings: routing.PelicanShowcaseSettings{APIEnabled: true, MaxItems: 20, AutoCleanup: true, RetentionDays: 7}}
 	h := NewPelicanHandler(routing.NewPelicanService(repo, routing.PelicanOptions{}))
 	mux := gin.New()
-	RegisterPelicanAdminRoutes(mux.Group("/admin"), h)
+	RegisterPelicanAdminRoutes(mux.Group("/api/v1/admin"), h)
 	users := mux.Group("/user")
 	users.Use(func(c *gin.Context) {
 		if c.GetHeader("X-Test-User") != "" {
@@ -64,7 +67,7 @@ func TestPelicanAdminShowcaseSettingsAndVisibility(t *testing.T) {
 		mux.ServeHTTP(rec, req)
 		return rec
 	}
-	const settings = "/admin/pelican-showcase/settings"
+	const settings = "/api/v1/admin/pelican-showcase/settings"
 	const visibility = "/user/pelican-tests/visibility"
 	require.Equal(t, http.StatusUnauthorized, request(http.MethodGet, visibility, "", false).Code)
 	read := request(http.MethodGet, visibility, "", true)

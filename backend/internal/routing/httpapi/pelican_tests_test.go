@@ -76,26 +76,30 @@ func TestPelicanShowcasePermission(t *testing.T) {
 	}
 }
 
-// TestPelicanPlanRejectsServerFields 管理页面提交的任务状态和执行记录由服务端填写。
+// TestPelicanPlanRejectsServerFields submits an execution state and an
+// incomplete draft to the administrator route. Both requests are rejected
+// before reaching the plan service.
 func TestPelicanPlanRejectsServerFields(t *testing.T) {
 	router := gin.New()
-	RegisterPelicanAdminRoutes(router.Group("/admin"), NewPelicanHandler(nil))
+	RegisterPelicanAdminRoutes(router.Group("/api/v1/admin"), NewPelicanHandler(nil))
 	for _, body := range []string{
 		`{"group_id":3,"enabled":true,"run_state":"running"}`,
 		`{"group_id":3,"model_id":"text","cron_expression":"* * * * *","question_kind":"pelican"}`,
 	} {
 		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/admin/pelican-tests/plans", strings.NewReader(body)))
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/admin/pelican-tests/plans", strings.NewReader(body)))
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	}
 }
 
-// TestPelicanQuestionDefaults 检查计划编辑器可以读取两道内置题的初始字段。
+// TestPelicanQuestionDefaults calls the administrator route used by the
+// plan editor. It returns the built-in Pelican and candy questions with prompt
+// and reference answer fields.
 func TestPelicanQuestionDefaults(t *testing.T) {
 	router := gin.New()
-	RegisterPelicanAdminRoutes(router.Group("/admin"), NewPelicanHandler(nil))
+	RegisterPelicanAdminRoutes(router.Group("/api/v1/admin"), NewPelicanHandler(nil))
 	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/pelican-tests/question-defaults", nil))
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/pelican-tests/question-defaults", nil))
 	require.Equal(t, http.StatusOK, rec.Code)
 	var response struct {
 		Data []map[string]string `json:"data"`

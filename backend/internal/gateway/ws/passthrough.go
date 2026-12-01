@@ -16,6 +16,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/timing"
 	wire "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
+	"github.com/TokenFlux/TokenRouter/internal/protocol/wirejson"
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
@@ -330,6 +331,9 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 			if msgType != TextFrame && msgType != 2 {
 				return payload, nil, nil
 			}
+			if err := wirejson.ValidateRequestObject(payload); err != nil {
+				return payload, nil, p.CloseError(1008, "invalid websocket request payload", err)
+			}
 			// Apply user replacements before later-frame policy checks, so moderation
 			// and provider normalization inspect the content selected for forwarding.
 			payload = p.PromptReplace(ctx, payload)
@@ -502,6 +506,9 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 					hooks.TurnStarted(turnNo, responseCreateAt)
 				}
 				acceptedTurn = true
+				// Strip wire effort only on the outbound copy after usageMeta and
+				// turnPayloads have recorded the intact effective effort for accounting.
+				out = stripOutboundEffort(ctx, p, routingModel, out)
 			}
 			return out, blocked, policyErr
 		},
@@ -558,7 +565,8 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 	firstPerformance := beginPerformance(1, time.Now())
 	upstreamFirstMessageSent := false
 	firstWriteCtx, cancelFirstWrite := context.WithTimeout(ctx, o.WriteTimeout)
-	firstWriteErr := relayUpstreamFrameConn.WriteFrame(firstWriteCtx, TextFrame, firstClientMessage)
+	outboundFirstMessage := stripOutboundEffort(ctx, p, firstRoutingModel, firstClientMessage)
+	firstWriteErr := relayUpstreamFrameConn.WriteFrame(firstWriteCtx, TextFrame, outboundFirstMessage)
 	cancelFirstWrite()
 	if firstWriteErr != nil {
 		return WrapIngressTurnError(

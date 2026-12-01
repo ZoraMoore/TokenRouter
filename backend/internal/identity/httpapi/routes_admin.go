@@ -29,10 +29,10 @@ func RegisterUserAttributeRoutes(admin *gin.RouterGroup, endpoint *UserAttribute
 	}
 }
 
-// RegisterUserManagementRoutes adds account administration and per-user
-// attribute endpoints to the supplied group. The caller installs administrator
-// authentication and common limits and auditing before invoking this
-// registrar.
+// RegisterUserManagementRoutes adds account administration, activity
+// statistics, and per-user attributes to the supplied group. The caller
+// installs administrator authentication, request limits, and auditing before
+// invoking this registrar.
 func RegisterUserManagementRoutes[K any](admin *gin.RouterGroup, endpoint *AdminUserHandler[K], attributes *UserAttributeHandler) {
 	users := admin.Group("/users")
 	{
@@ -50,7 +50,7 @@ func RegisterUserManagementRoutes[K any](admin *gin.RouterGroup, endpoint *Admin
 		adminapi.Register(users, ManagementOperations["users.balance_history.list"], endpoint.GetBalanceHistory)
 		adminapi.Register(users, ManagementOperations["users.replace_group.create"], endpoint.ReplaceGroup)
 		adminapi.Register(users, ManagementOperations["users.rpm_status.list"], endpoint.GetUserRPMStatus)
-		users.GET("/activity-stats", endpoint.GetAPIActivity)
+		adminapi.Register(users, ManagementOperations["users.activity_stats.list"], endpoint.GetAPIActivity)
 
 		// User attribute values.
 		adminapi.Register(users, ManagementOperations["users.attributes.list"], attributes.GetUserAttributes)

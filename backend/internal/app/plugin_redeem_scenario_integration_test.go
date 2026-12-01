@@ -290,7 +290,7 @@ func TestRedeemDurationMigrationKeepsExistingRowsNull(t *testing.T) {
 	_, err = f.db.ExecContext(t.Context(), `INSERT INTO redeem_codes(code,type,value,status,max_uses,plan_id)
 VALUES('LEGACY-BEFORE-MIGRATION','subscription',0,'unused',1,$1)`, f.planID)
 	require.NoError(t, err)
-	data, err := migrations.FS.ReadFile("306_redeem_code_validity_days.sql")
+	data, err := migrations.FS.ReadFile("323_redeem_code_validity_days.sql")
 	require.NoError(t, err)
 	_, err = f.db.ExecContext(t.Context(), string(data))
 	require.NoError(t, err)

@@ -6,17 +6,22 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/server/adminapi"
 )
 
-// routes_settings.go registers administrator routes for provider cooldown and
-// stream-timeout policies.
-// Provider health policy endpoints share the administrator settings group with
-// authentication and auditing installed by the caller. Each GET displays an
-// effective policy and each PUT delegates validation and storage to its
-// handler, keeping duration units aligned with that policy's response shape.
+// routes_settings.go registers administrator routes for provider cooldown,
+// stream-timeout, and OpenAI OAuth model policies. The routes inherit the
+// authentication and auditing of the settings group. GET displays effective
+// policies and PUT delegates validation and storage to the same HTTP handlers
+// used by the settings page.
 
 // ProviderSettingsEndpoints supplies paired read and update handlers for
-// provider health policies.
+// provider health and OpenAI OAuth model policies.
 type ProviderSettingsEndpoints interface {
+	// GetOpenAIOAuthModelWhitelist reads the configured OAuth model policy for
+	// OpenAI OAuth providers. Before the first save, the response shows the
+	// default model suggestions and marks them as unconfigured.
 	GetOpenAIOAuthModelWhitelist(*gin.Context)
+	// UpdateOpenAIOAuthModelWhitelist validates and replaces the model list
+	// used for OpenAI OAuth providers across the site. The response contains
+	// the effective list saved by the runtime settings service.
 	UpdateOpenAIOAuthModelWhitelist(*gin.Context)
 	GetStreamTimeoutSettings(*gin.Context)
 	// UpdateStreamTimeoutSettings binds the timeout policy and validates it before
@@ -62,10 +67,9 @@ type ProviderSettingsEndpoints interface {
 	UpdateOpenAIImagesOAuthUnavailableCooldownSettings(*gin.Context)
 }
 
-// RegisterProviderSettingsRoutes mounts provider health policy reads and
-// updates on the supplied settings group. The caller installs authentication
-// and auditing first and keeps the handler implementation available throughout
-// mounted requests.
+// RegisterProviderSettingsRoutes mounts provider health and model policy
+// reads and updates on the settings group. The caller installs authentication
+// and auditing first and keeps the handlers available for mounted requests.
 func RegisterProviderSettingsRoutes(adminSettings *gin.RouterGroup, endpoint ProviderSettingsEndpoints) {
 	adminapi.Register(adminSettings, ManagementOperations["settings.stream_timeout.list"], endpoint.GetStreamTimeoutSettings)
 	adminapi.Register(adminSettings, ManagementOperations["settings.stream_timeout.update"], endpoint.UpdateStreamTimeoutSettings)
@@ -77,6 +81,6 @@ func RegisterProviderSettingsRoutes(adminSettings *gin.RouterGroup, endpoint Pro
 	adminapi.Register(adminSettings, ManagementOperations["settings.rate_limit_429_cooldown.update"], endpoint.UpdateRateLimit429CooldownSettings)
 	adminapi.Register(adminSettings, ManagementOperations["settings.openai_images_oauth_unavailable_cooldown.list"], endpoint.GetOpenAIImagesOAuthUnavailableCooldownSettings)
 	adminapi.Register(adminSettings, ManagementOperations["settings.openai_images_oauth_unavailable_cooldown.update"], endpoint.UpdateOpenAIImagesOAuthUnavailableCooldownSettings)
-	adminSettings.GET("/openai-oauth-model-whitelist", endpoint.GetOpenAIOAuthModelWhitelist)
-	adminSettings.PUT("/openai-oauth-model-whitelist", endpoint.UpdateOpenAIOAuthModelWhitelist)
+	adminapi.Register(adminSettings, ManagementOperations["settings.openai_oauth_model_whitelist.list"], endpoint.GetOpenAIOAuthModelWhitelist)
+	adminapi.Register(adminSettings, ManagementOperations["settings.openai_oauth_model_whitelist.update"], endpoint.UpdateOpenAIOAuthModelWhitelist)
 }

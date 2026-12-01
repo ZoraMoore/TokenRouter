@@ -693,7 +693,10 @@ func TestOpenAIGatewayForwardRetriesExplicitNativeCompactHTTPFailureOnce(t *test
 			}
 			MarkOpenAINativeCompactionV2(c)
 
-			completed := `{"id":"resp_compact","status":"completed","model":"gpt-6.1-terra","output":[],"usage":{"input_tokens":1,"output_tokens":1}}`
+			// A successful native compaction needs a compaction item. The
+			// passthrough verifier rejects an empty terminal output before the
+			// test can inspect which model and instructions reached the retry.
+			completed := `{"id":"resp_compact","status":"completed","model":"gpt-6.1-terra","output":[{"id":"cmp_retry","type":"compaction","encrypted_content":"opaque-fixture"}],"usage":{"input_tokens":1,"output_tokens":1}}`
 			contentType := "application/json"
 			if tc.passthrough {
 				completed = `data: {"type":"response.output_text.delta","item_id":"msg_1","output_index":0,"content_index":0,"delta":"hi"}` + "\n\n" +

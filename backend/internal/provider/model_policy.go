@@ -18,25 +18,42 @@ type ModelPlatformRules struct {
 	OpenAIOAuthServable func(string, OpenAIOAuthModelPolicy) bool
 }
 
-// IsModelSupported reports whether a requested model passes provider admission.
-// Nil records are rejected. Mapping executes once before whitelist membership,
-// so an alias is tested through its target rather than its request spelling.
+// IsModelSupported reports whether a requested model passes provider admission
+// without a request reasoning effort. It delegates to IsModelSupportedForEffort
+// with an empty effort so ordinary admission evaluates model_mapping only.
+func (r *Record) IsModelSupported(requestedModel string, defaults ModelMappingDefaults, rules ModelPlatformRules) bool {
+	return r.IsModelSupportedForEffort(requestedModel, "", defaults, rules)
+}
+
+// IsModelSupportedForEffort reports whether a requested model and optional
+// reasoning effort pass provider admission. Nil records are rejected. Mapping
+// executes once (checking effort_model_mapping when effort is nonblank before
+// falling back to model_mapping), so an alias is tested through its final
+// target rather than its request spelling.
 //
 // The effective scope distinguishes ordinary explicit whitelists from finite
 // OpenAI shadow models. Qoder account eligibility and OpenAI OAuth eligibility
 // apply to the mapped target after membership succeeds. Supplied callbacks can
 // read live record state, so callers keep configuration stable during a check.
-func (r *Record) IsModelSupported(requestedModel string, defaults ModelMappingDefaults, rules ModelPlatformRules) bool {
-	return r.SupportsModel(context.Background(), requestedModel, defaults, rules)
+func (r *Record) IsModelSupportedForEffort(requestedModel, effort string, defaults ModelMappingDefaults, rules ModelPlatformRules) bool {
+	return r.SupportsModelForEffort(context.Background(), requestedModel, effort, defaults, rules)
 }
 
-// SupportsModel 用当前请求的上下文读取全局设置，再按最终型号检查账号资格。
+// SupportsModel evaluates ordinary admission with the live OAuth allowlist.
+// The caller supplies the request context used to read the global policy.
 func (r *Record) SupportsModel(ctx context.Context, requestedModel string, defaults ModelMappingDefaults, rules ModelPlatformRules) bool {
+	return r.SupportsModelForEffort(ctx, requestedModel, "", defaults, rules)
+}
+
+// SupportsModelForEffort checks the mapped model against current provider and OAuth policy.
+// It gives a matching effort-specific rule precedence over the ordinary rule
+// and reads the OAuth allowlist with the caller's context after mapping.
+func (r *Record) SupportsModelForEffort(ctx context.Context, requestedModel, effort string, defaults ModelMappingDefaults, rules ModelPlatformRules) bool {
 	if r == nil {
 		return false
 	}
 	mapping := ResolveModelMapping(r, defaults)
-	model, _ := ResolveMappedModel(mapping, requestedModel)
+	model, _, _ := ResolveMappedModelForEffort(mapping, ResolveEffortModelMapping(r), requestedModel, effort)
 	scope := r.effectiveModelScope(defaults, mapping)
 	if !ModelInFinalWhitelist(r.Platform, model, scope, rules.NormalizeQoder) {
 		return false
@@ -157,13 +174,14 @@ func (r *Record) GetConfiguredRequestModels(defaults ModelMappingDefaults) []str
 		return nil
 	}
 	mapping := ResolveModelMapping(r, defaults)
+	effortMapping := ResolveEffortModelMapping(r)
 	scope := r.effectiveModelScope(defaults, mapping)
 	var platformModels []string
 	if defaults.Models != nil {
 		platformModels = defaults.Models(r)
 	}
 	global := r.OpenAIOAuthFinalModelPolicy(context.Background())
-	return configuredRequestModels(mapping, scope, platformModels, global, func(model string) bool {
+	return configuredRequestModels(mapping, effortMapping, scope, platformModels, global, func(model string) bool {
 		return global.Allows(model) && ModelInFinalWhitelist(r.Platform, model, scope, nil)
 	})
 }

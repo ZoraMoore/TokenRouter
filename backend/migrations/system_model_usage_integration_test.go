@@ -70,9 +70,9 @@ func TestSystemModelUsageMigration(t *testing.T) {
 	}
 	var before, after int64
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT pg_relation_filenode('usage_logs')`).Scan(&before))
-	content, err := migrations.FS.ReadFile("304_system_model_usage.sql")
+	content, err := migrations.FS.ReadFile("321_system_model_usage.sql")
 	require.NoError(t, err)
-	fs := fstest.MapFS{"304_system_model_usage.sql": &fstest.MapFile{Data: content}}
+	fs := fstest.MapFS{"321_system_model_usage.sql": &fstest.MapFile{Data: content}}
 	require.NoError(t, postgres.ApplyMigrations(ctx, db, fs))
 	require.NoError(t, postgres.ApplyMigrations(ctx, db, fs))
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT pg_relation_filenode('usage_logs')`).Scan(&after))

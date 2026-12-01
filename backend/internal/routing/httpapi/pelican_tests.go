@@ -10,10 +10,16 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/identity/httpapi/authctx"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
+	"github.com/TokenFlux/TokenRouter/internal/server/adminapi"
 	"github.com/TokenFlux/TokenRouter/internal/server/httpx"
 )
 
-// PelicanHandler 将管理员的测试计划和用户可见的作品接到分组测试服务。
+// pelican_tests.go mounts Pelican test plan, review, and showcase HTTP
+// routes for administrators and signed-in users. The administrator routes
+// include management descriptions for plan and showcase settings. User routes
+// resolve only the samples available through the caller's group access.
+
+// PelicanHandler adapts the group test service for administrators and users.
 type PelicanHandler struct {
 	service *routing.PelicanService
 }
@@ -32,25 +38,33 @@ type pelicanPlanInput struct {
 	SuspendOnWrongAnswer bool   `json:"suspend_on_wrong_answer,omitempty"`
 }
 
+// pelicanReviewInput carries the administrator's status for a saved sample.
+type pelicanReviewInput struct {
+	Status string `json:"status"` // reviewed sample status
+}
+
+// NewPelicanHandler binds the group test service to its HTTP handlers.
 func NewPelicanHandler(service *routing.PelicanService) *PelicanHandler {
 	return &PelicanHandler{service: service}
 }
 
-// RegisterPelicanAdminRoutes 在智能运维下管理计划和复核结果。
+// RegisterPelicanAdminRoutes mounts Pelican plan, sample, and showcase
+// administration on the protected group. MCP hands off paid tests and edits
+// to the controls in the administrator browser.
 func RegisterPelicanAdminRoutes(admin *gin.RouterGroup, h *PelicanHandler) {
-	admin.GET("/pelican-showcase/settings", h.ShowcaseSettings)
-	admin.PUT("/pelican-showcase/settings", h.SaveShowcaseSettings)
+	adminapi.Register(admin, ManagementOperations["pelican_showcase.settings.list"], h.ShowcaseSettings)
+	adminapi.Register(admin, ManagementOperations["pelican_showcase.settings.update"], h.SaveShowcaseSettings)
 	tests := admin.Group("/pelican-tests")
-	tests.GET("/question-defaults", h.QuestionDefaults)
-	tests.GET("/groups/:id/providers", h.Providers)
-	tests.GET("/plans", h.Plans)
-	tests.POST("/plans", h.Save)
-	tests.PUT("/plans/:id", h.Save)
-	tests.DELETE("/plans/:id", h.Delete)
-	tests.POST("/plans/:id/run", h.Run)
-	tests.GET("/plans/:id/results", h.History)
-	tests.GET("/results/:id", h.AdminResult)
-	tests.PUT("/results/:id/review", h.Review)
+	adminapi.Register(tests, ManagementOperations["pelican_tests.question_defaults.list"], h.QuestionDefaults)
+	adminapi.Register(tests, ManagementOperations["pelican_tests.groups.providers.list"], h.Providers)
+	adminapi.Register(tests, ManagementOperations["pelican_tests.plans.list"], h.Plans)
+	adminapi.Register(tests, ManagementOperations["pelican_tests.plans.create"], h.Save)
+	adminapi.Register(tests, ManagementOperations["pelican_tests.plans.update"], h.Save)
+	adminapi.Register(tests, ManagementOperations["pelican_tests.plans.delete"], h.Delete)
+	adminapi.Register(tests, ManagementOperations["pelican_tests.plans.run.create"], h.Run)
+	adminapi.Register(tests, ManagementOperations["pelican_tests.plans.results.list"], h.History)
+	adminapi.Register(tests, ManagementOperations["pelican_tests.results.get"], h.AdminResult)
+	adminapi.Register(tests, ManagementOperations["pelican_tests.results.review.update"], h.Review)
 }
 
 // RegisterPelicanUserRoutes 绑定已登录用户的分组测试状态和作品。
@@ -152,14 +166,16 @@ func (h *PelicanHandler) AdminResult(c *gin.Context) {
 	pelicanReadByID(c, h.service.AdminResult)
 }
 
+// Review stores the administrator's decision about a saved sample. The
+// request selects a valid sample ID and sets its status to passed or suspected.
+// A successful review returns the success envelope.
 func (h *PelicanHandler) Review(c *gin.Context) {
 	id, ok := pelicanID(c)
 	if !ok {
 		return
 	}
-	var req struct {
-		Status string `json:"status"`
-	}
+	var req pelicanReviewInput
+	// Review accepts only a short status field in the body.
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 128)
 	if err := httpx.BindJSONStrict(c, &req); err != nil {
 		httpx.ErrorFrom(c, routing.ErrPelicanInvalid)

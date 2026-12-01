@@ -16,6 +16,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/infra/httpclient/tlsfingerprint"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/provider/qodermodel"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/qoder"
@@ -339,12 +340,31 @@ func (f *pelicanQoderFixture) StreamRequestContext(_ context.Context, _ *qoder.S
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(f.stream))}, nil
 }
 
+// pelicanQoderRecord publishes the fixture model for the selected COSY identity.
+// Scheduled probes require a valid account catalog before preparing requests,
+// so the fixture supplies the same observation used by ordinary model admission.
+func pelicanQoderRecord(id int64, key, alias string) *provider.Record {
+	record := &provider.Record{
+		ID:          id,
+		Platform:    provider.PlatformQoder,
+		Type:        provider.ProviderTypeCosy,
+		Credentials: map[string]any{"site": "global"},
+	}
+	record.Extra = map[string]any{provider.QoderCatalogExtraKey: &provider.QoderCatalogSnapshot{
+		Identity:  provider.QoderCatalogIdentity(record),
+		Version:   "fixture",
+		FetchedAt: time.Now(),
+		Models:    []qodermodel.Model{{Key: key, Alias: alias, Enabled: true}},
+	}}
+	return record
+}
+
 func TestPelicanQoderKeepsOnlyCompletedText(t *testing.T) {
 	for _, reason := range []string{"stop", "length", ""} {
 		body, err := json.Marshal(map[string]any{"body": `{"choices":[{"delta":{"content":"21"},"finish_reason":"` + reason + `"}]}`})
 		require.NoError(t, err)
 		f := &pelicanQoderFixture{stream: "data: " + string(body) + "\n"}
-		record := &provider.Record{ID: 6, Platform: provider.PlatformQoder, Type: provider.ProviderTypeCosy, Credentials: map[string]any{"site": "global"}}
+		record := pelicanQoderRecord(6, "custom-model", "custom-model")
 		service := provider.NewTestService(&TestTargets{Read: func(context.Context, int64) (*provider.Record, error) { return record, nil }, Qoder: &QoderProviderTest{Client: f, UserInfo: f, Sessions: f}}, provider.TestOptions{})
 		evidence := service.RunPelican(t.Context(), record.ID, "custom-model", "candy", "round", "")
 		require.Equal(t, "custom-model", f.model)
@@ -436,9 +456,16 @@ func TestPelicanModelRejectsSentEffort(t *testing.T) {
 	require.Empty(t, ev.Answer)
 }
 
+// TestPelicanQoderReportsImplicitEffort supplies a catalog model whose reasoning
+// default is off. The generated payload and the recorded evidence must both
+// report the provider's disabled effort.
 func TestPelicanQoderReportsImplicitEffort(t *testing.T) {
 	f := &pelicanQoderFixture{stream: "data: [DONE]\n"}
-	record := &provider.Record{ID: 6, Platform: provider.PlatformQoder, Type: provider.ProviderTypeCosy, Credentials: map[string]any{"site": "global"}}
+	record := pelicanQoderRecord(6, "qmodel_38max", "qwen3.8-max")
+	reasoning := &record.Extra[provider.QoderCatalogExtraKey].(*provider.QoderCatalogSnapshot).Models[0]
+	reasoning.Reasoning = new(true)
+	reasoning.CanDisable = new(true)
+	reasoning.Efforts = []string{"medium"}
 	service := provider.NewTestService(&TestTargets{Read: func(context.Context, int64) (*provider.Record, error) { return record, nil }, Qoder: &QoderProviderTest{Client: f, Sessions: f}}, provider.TestOptions{})
 	ev := service.RunPelican(t.Context(), record.ID, "qwen3.8-max", "candy", "round", "")
 	require.Equal(t, "none", gjson.Get(f.request, "parameters.reasoning_effort").String())
@@ -720,7 +747,7 @@ func TestPelicanQoderDrawingRequiresStopReason(t *testing.T) {
 		{stop + snapshot + `data: {"body":"[DONE]"}` + "\n", "", drawing},
 	} {
 		f := &pelicanQoderFixture{stream: first + tt.tail}
-		record := &provider.Record{ID: 2, Platform: provider.PlatformQoder, Type: provider.ProviderTypeCosy, Credentials: map[string]any{"site": "global"}}
+		record := pelicanQoderRecord(2, "selected", "selected")
 		s := provider.NewTestService(&TestTargets{Read: func(context.Context, int64) (*provider.Record, error) { return record, nil }, Qoder: &QoderProviderTest{Client: f, UserInfo: f, Sessions: f}}, provider.TestOptions{})
 		ev := s.RunPelican(t.Context(), record.ID, "selected", "pelican", "round", "")
 		require.Equal(t, tt.detail, ev.DetailCode)

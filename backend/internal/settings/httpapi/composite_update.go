@@ -39,6 +39,7 @@ import (
 	runtimesettings "github.com/TokenFlux/TokenRouter/internal/settings"
 	"github.com/TokenFlux/TokenRouter/internal/settings/composite"
 	settingsdto "github.com/TokenFlux/TokenRouter/internal/settings/httpapi/dto"
+	"github.com/TokenFlux/TokenRouter/internal/site"
 	sitedto "github.com/TokenFlux/TokenRouter/internal/site/httpapi/dto"
 	"github.com/TokenFlux/TokenRouter/internal/usage"
 )
@@ -1231,7 +1232,7 @@ func (h *Handler) UpdateSettings(c *gin.Context) {
 		normalized := strings.TrimSpace(*req.AntigravityUserAgentVersion)
 		req.AntigravityUserAgentVersion = &normalized
 		if normalized != "" && !semverPattern.MatchString(normalized) {
-			httpx.Error(c, http.StatusBadRequest, "antigravity_user_agent_version must be empty or a valid semver (e.g. 1.23.2)")
+			httpx.Error(c, http.StatusBadRequest, "antigravity_user_agent_version must be empty or a valid semver (e.g. 2.33.0)")
 			return
 		}
 	}
@@ -1896,6 +1897,15 @@ func (h *Handler) UpdateSettings(c *gin.Context) {
 	if err := mergeNormalizedSettingsFields(fields, settings.SiteAdminSettings(), sentFields); err != nil {
 		httpx.ErrorFrom(c, err)
 		return
+	}
+	// The site projection contains the values used for readback even when
+	// these fields were absent or null. Filter them before preparing writes so
+	// a different node's recent edit cannot be overwritten by a stale snapshot.
+	if req.ShowPublicHomeStats == nil {
+		delete(fields, site.SettingKeyShowPublicHomeStats)
+	}
+	if req.PublicHomeStatsMetrics == nil {
+		delete(fields, site.SettingKeyPublicHomeStatsMetrics)
 	}
 	for name, value := range map[string]any{"provider_quota_notify_enabled": settings.ProviderQuotaNotifyEnabled, "provider_quota_notify_emails": settings.ProviderQuotaNotifyEmails, "provider_scheduling_thresholds": settings.ProviderSchedulingThresholds} {
 		raw, marshalErr := json.Marshal(value)

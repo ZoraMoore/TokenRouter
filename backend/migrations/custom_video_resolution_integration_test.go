@@ -38,7 +38,7 @@ func TestCustomVideoResolutionMigration(t *testing.T) {
 		})
 	}
 	require.NoError(t, err)
-	content, err := migrations.FS.ReadFile("299_custom_video_resolution.sql")
+	content, err := migrations.FS.ReadFile("316_custom_video_resolution.sql")
 	require.NoError(t, err)
 	for _, partitioned := range []bool{false, true} {
 		t.Run(fmt.Sprintf("partitioned_%t", partitioned), func(t *testing.T) {
@@ -62,7 +62,7 @@ func TestCustomVideoResolutionMigration(t *testing.T) {
 			}
 			_, err = db.ExecContext(ctx, "INSERT INTO usage_logs VALUES (1,'720p',15,0.12345678)")
 			require.NoError(t, err)
-			fs := fstest.MapFS{"299_custom_video_resolution.sql": &fstest.MapFile{Data: content}}
+			fs := fstest.MapFS{"316_custom_video_resolution.sql": &fstest.MapFile{Data: content}}
 			require.NoError(t, postgres.ApplyMigrations(ctx, db, fs))
 			require.NoError(t, postgres.ApplyMigrations(ctx, db, fs))
 			label := strings.Repeat("界", 50)

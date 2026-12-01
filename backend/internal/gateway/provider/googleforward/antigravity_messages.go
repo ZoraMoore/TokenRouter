@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -124,6 +123,10 @@ func (s *Antigravity) Forward(ctx context.Context, output Output, provider *gate
 	if err != nil {
 		return nil, c.ClaudeError(http.StatusBadRequest, "invalid_request_error", "Invalid request")
 	}
+	stripWireEffort := gatewayprovider.ExecutionModelPolicy(provider).ShouldStripWireEffort(modelCtx, originalModel)
+	if stripWireEffort {
+		geminiBody = requeststate.StripWireReasoningEffort(geminiBody, protocol.ProtocolGeminiGenerateContent)
+	}
 
 	// Both client modes consume the v1internal streaming action; response
 	// adaptation emits Claude events for streaming callers and collects
@@ -181,6 +184,9 @@ func (s *Antigravity) Forward(ctx context.Context, output Output, provider *gate
 		options := antigravity.ClaudeRecoveryOptions{
 			Retry: func(body []byte) (*http.Response, error) {
 				next := params
+				if stripWireEffort {
+					body = requeststate.StripWireReasoningEffort(body, protocol.ProtocolGeminiGenerateContent)
+				}
 				next.Body = body
 				value, err := retry.AntigravityRetryLoop(next)
 				if err != nil {
@@ -260,7 +266,7 @@ func (s *Antigravity) Forward(ctx context.Context, output Output, provider *gate
 				if upstream.IsGoogleProjectConfigError(msg) {
 					upstreamMsg := logredact.SanitizeUpstreamQueries(strings.TrimSpace(googlewire.ExtractPlatformMessage(respBody)))
 					upstreamDetail := s.getUpstreamErrorDetail(respBody)
-					log.Printf("%s status=400 google_config_error failover=true upstream_message=%q provider=%d", prefix, upstreamMsg, provider.Record.ID)
+					logging.LegacyPrintf("gateway.antigravity", "%s status=400 google_config_error failover=true upstream_message=%q provider=%d", prefix, upstreamMsg, provider.Record.ID)
 					c.Observe(ops.OpsUpstreamErrorEvent{
 						Platform:           provider.Record.Platform,
 						ProviderID:         provider.Record.ID,
