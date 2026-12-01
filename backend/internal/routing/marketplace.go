@@ -999,7 +999,14 @@ func (s *Marketplace) resolveGroupModelsWithProviders(ctx context.Context, group
 	if s == nil || s.models == nil || group == nil {
 		return nil, nil
 	}
-	resolution := s.requestable.ResolveWithGroupPolicy(ctx, &group.ID, BuildGroupPolicyView(group), "", nil, providers)
+	var resolution RequestableModelsResult
+	// A pricing service without a group reader has an unrestricted nil policy.
+	// Passing it a group view would turn an absent protocol list into an empty one.
+	if svc, ok := s.requestable.GroupPolicies.(*PricingConfigService); ok && !svc.HasGroupReader() {
+		resolution = s.requestable.ResolveWithProviders(ctx, &group.ID, "", nil, providers)
+	} else {
+		resolution = s.requestable.ResolveWithGroupPolicy(ctx, &group.ID, BuildGroupPolicyView(group), "", nil, providers)
+	}
 	if resolution.Err != nil {
 		return nil, resolution.Err
 	}

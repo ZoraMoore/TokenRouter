@@ -3108,7 +3108,8 @@ func TestResponsesDelegationReplay(t *testing.T) {
 					require.Contains(t, text, `<codex_client_item namespace="codex_app" name="`+tc.tool+`">`)
 					require.Contains(t, text, tc.wrapped)
 				}
-				stream := `data: {"type":"response.completed","response":{"id":"resp_delegation","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\n"
+				stream := `data: {"type":"response.output_text.delta","item_id":"msg_delegation","output_index":0,"content_index":0,"delta":"ok"}` + "\n\n" +
+					`data: {"type":"response.completed","response":{"id":"resp_delegation","status":"completed","output":[{"type":"message","id":"msg_delegation","role":"assistant","content":[{"type":"output_text","text":"ok"}]}],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\n"
 				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(stream))}, nil
 			})
 			provider := gatewayprovider.ExecutionProvider{Record: providercore.Record{

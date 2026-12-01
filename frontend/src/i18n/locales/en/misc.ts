@@ -585,6 +585,7 @@ export default {
     },
     methods: {
       epusdt: 'Cryptocurrency',
+      infini: 'Infini',
       easypay: 'EasyPay',
       alipay: 'Alipay',
       wxpay: 'WeChat Pay',

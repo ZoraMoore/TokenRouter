@@ -570,6 +570,7 @@ export default {
     },
     methods: {
       epusdt: '加密货币',
+      infini: 'Infini',
       easypay: '易支付',
       alipay: '支付宝',
       wxpay: '微信支付',
