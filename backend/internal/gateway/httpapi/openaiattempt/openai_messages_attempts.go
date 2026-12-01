@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
+	"github.com/tidwall/gjson"
 	"go.uber.org/zap"
 
 	"github.com/TokenFlux/TokenRouter/internal/egress"
@@ -17,6 +19,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
+	"github.com/TokenFlux/TokenRouter/internal/upstream/anthropic"
 )
 
 // openai_messages_attempts.go manages Messages attempt models, retry readiness
@@ -237,10 +240,14 @@ func (b *openAIMessageAttemptBridge) Complete() {
 	if res == nil {
 		return
 	}
+	// Messages can request Fast through speed or its beta header before adaptation fills OpenAI's tier.
+	clientRequestedFast := strings.EqualFold(strings.TrimSpace(gjson.GetBytes(b.body, "speed").String()), "fast") ||
+		anthropic.ContainsBetaToken(b.c.GetHeader("anthropic-beta"), anthropic.BetaFastMode)
 	completionInput := b.captureCompletion(gatewaycapture.OpenAICapture{
-		Result:             res,
-		RequestPayloadHash: b.payloadHash(),
-		PricingUsageFields: b.groupMappingMsg.ToUsageFields(b.reqModel, res.UpstreamModel),
+		ClientRequestedFast: &clientRequestedFast,
+		Result:              res,
+		RequestPayloadHash:  b.payloadHash(),
+		PricingUsageFields:  b.groupMappingMsg.ToUsageFields(b.reqModel, res.UpstreamModel),
 	})
 	completionUserID := b.subject.UserID
 	completionModel := b.reqModel

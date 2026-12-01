@@ -1231,14 +1231,16 @@ func scanInputItemObjectAdaptation(
 		if err != nil {
 			return false, err
 		}
-		switch kTok.String() {
+		// Read the key before advancing the decoder, which invalidates the token.
+		key := kTok.String()
+		switch key {
 		case "type", "execution":
 			if dec.PeekKind() == '"' {
 				vTok, err := dec.ReadToken()
 				if err != nil {
 					return false, err
 				}
-				if kTok.String() == "type" {
+				if key == "type" {
 					typ = vTok.String()
 				} else {
 					execution = vTok.String()

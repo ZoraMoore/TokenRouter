@@ -10,8 +10,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/completion"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/moderation"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/requestcontext"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
@@ -83,6 +85,15 @@ type codexCaptureTarget struct {
 type codexCaptureEntry struct {
 	*keyLimitEntry                     // embedded base fixture entry
 	captureTarget  *codexCaptureTarget // target capturing Run first-frame bytes
+}
+
+// fastReplayEntry observes the completed Fast selection after replacing a provider.
+type fastReplayEntry struct {
+	*keyLimitEntry             // shared admission fixture operations
+	*keyLimitTarget            // shared provider fixture operations
+	retryPayload        []byte // policy-applied later-turn replay body
+	clientRequestedFast bool   // original later-turn client intent
+	completed           []bool // Fast selections received by completion
 }
 
 // With discards supplied diagnostic fields and returns the fixture's quiet
@@ -426,6 +437,90 @@ func TestEntryKeyLimits(t *testing.T) {
 			} else if mode != "lost_lease" {
 				require.Equal(t, 1, p.authorized)
 			}
+		})
+	}
+}
+
+// Select preserves the base fixture's admission decisions and returns the
+// scripted current-turn replay target with a distinct provider ID per attempt.
+func (p *fastReplayEntry) Select(ctx context.Context, model, previousID, hash string, excluded map[int64]struct{}, image, wsBridge bool, preference string) (*EntrySelection, EntryDecision, error) {
+	selection, decision, err := p.keyLimitEntry.Select(ctx, model, previousID, hash, excluded, image, wsBridge, preference)
+	selection.Provider.ID = int64(p.attempts + 1)
+	selection.Target = p
+	return selection, decision, err
+}
+
+// Run reports a later-turn failure with the fixture's rewritten replay
+// payload. The replacement attempt supplies its local view of that payload
+// to completion, which lets the test observe entry's retained intent.
+func (p *fastReplayEntry) Run(_ context.Context, _ ClientSocket, body []byte, hooks *EntryHooks) error {
+	p.attempts++
+	if p.attempts == 1 {
+		hooks.AfterTurn(TurnCapture{Turn: 1, Result: &ForwardResult{LocalWarmup: true, RequestID: "resp_warmup"}})
+		require.NoError(p.t, hooks.BeforeTurn(2))
+		hooks.AfterTurn(TurnCapture{
+			Turn:                2,
+			ClientRequestedFast: p.clientRequestedFast,
+			RequestBody:         p.retryPayload,
+			Err:                 errKeyLimitRetry,
+		})
+		return NewCurrentTurnFailoverError(errKeyLimitRetry, p.retryPayload)
+	}
+
+	require.JSONEq(p.t, string(p.retryPayload), string(body))
+	hooks.AfterTurn(TurnCapture{
+		Turn:                1,
+		ClientRequestedFast: requeststate.ClientRequestedOpenAIFast(body),
+		RequestBody:         body,
+		Result:              &ForwardResult{RequestID: "resp_replay", UpstreamModel: "test"},
+	})
+	return nil
+}
+
+// Report discards health feedback for the fixture's completed attempt.
+func (*fastReplayEntry) Report(string, bool, *int) {}
+
+// PrepareCompletion records the value entry supplies after replay and creates
+// the test completion input.
+func (p *fastReplayEntry) PrepareCompletion(_ context.Context, _ *ForwardResult, capture TurnCapture, _ string, _ routing.GroupMappingResult, _ []byte, _ bool) *completion.Input {
+	p.completed = append(p.completed, capture.ClientRequestedFast)
+	return &completion.Input{ClientRequestedFast: capture.ClientRequestedFast}
+}
+
+// CompletionRecorder returns no recorder because the fixture skips settlement.
+func (*fastReplayEntry) CompletionRecorder() EntryCompletion { return nil }
+
+// CompletionObserver returns no observer because no settlement can fail.
+func (*fastReplayEntry) CompletionObserver() func(int64, string, error) { return nil }
+
+// SubmitCompletion stops at capture and leaves settlement to other tests.
+func (*fastReplayEntry) SubmitCompletion(context.Context, *ForwardResult, func(context.Context)) {}
+
+// TestEntryKeepsFastSelectionAcrossLaterTurnRetry replays a failed later turn
+// with a service tier that differs from the client intent. Completion must
+// retain the original selection for both filtered and injected Fast tiers.
+func TestEntryKeepsFastSelectionAcrossLaterTurnRetry(t *testing.T) {
+	for _, scenario := range []struct {
+		name       string // test scenario name
+		payload    string // policy-applied replay body
+		clientFast bool   // original client choice
+	}{
+		{name: "filtered", payload: `{"type":"response.create","model":"test"}`, clientFast: true},
+		{name: "injected", payload: `{"type":"response.create","model":"test","service_tier":"priority"}`},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			base := &keyLimitEntry{t: t}
+			base.target = &keyLimitTarget{root: base}
+			p := &fastReplayEntry{
+				keyLimitEntry:       base,
+				keyLimitTarget:      base.target,
+				retryPayload:        []byte(scenario.payload),
+				clientRequestedFast: scenario.clientFast,
+			}
+			RunEntry(context.Background(), p, EntryInput{Key: &EntryKey{ID: 1}, MaxProviderSwitches: 1}, nil, []byte(`{"model":"test","type":"response.create"}`))
+			require.Equal(t, []bool{scenario.clientFast}, p.completed)
+			require.Equal(t, 2, p.attempts)
+			require.Zero(t, p.active)
 		})
 	}
 }

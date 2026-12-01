@@ -120,9 +120,12 @@ type TurnCapture struct {
 	// RequestBody is copied by sequential ingress before AfterTurn. Passthrough
 	// supplies its queue-owned snapshot instead; callback consumers treat either
 	// captured payload as immutable.
-	RequestBody        []byte // captured forwarded request bytes
-	OriginalModel      string // client requested model identifier
-	PreviousResponseID string // forwarded continuation response identifier
+	RequestBody []byte // captured forwarded request bytes
+	// ClientRequestedFast records the client's explicit Fast selection before
+	// routing and forwarding policies can change the service tier.
+	ClientRequestedFast bool
+	OriginalModel       string // client requested model identifier
+	PreviousResponseID  string // forwarded continuation response identifier
 	// Result can be nil on a failed or missing turn. Err and image observations
 	// together determine whether entry handles partial output and whether
 	// completion can be submitted.

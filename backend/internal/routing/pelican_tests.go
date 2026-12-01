@@ -371,12 +371,19 @@ func pelicanGroupIDs(groups []Group) []int64 {
 	return ids
 }
 
-// PelicanProtocols 按当前分组和提供商的模型规则检查输入型号，返回可用于答题的对话协议。
+// PelicanProtocols resolves the model for a single candidate and returns its
+// supported text protocols. It prepares the same per-provider routing evidence
+// used by marketplace resolution so maintenance and live admission agree.
 func (p *GroupPolicyView) PelicanProtocols(ctx context.Context, model string, candidate CatalogueProvider) []capability.ProtocolID {
 	if p == nil {
 		return nil
 	}
-	query := requestableQuery{policy: p, providers: []CatalogueProvider{candidate}}
+	providers := []CatalogueProvider{candidate}
+	query := requestableQuery{
+		policy:         p,
+		providers:      providers,
+		providerRoutes: prepareProviderProtocols(providers, p),
+	}
 	resolved, ok := query.resolve(ctx, model)
 	if !ok {
 		return nil

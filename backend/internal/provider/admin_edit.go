@@ -35,7 +35,7 @@ import (
 // Callers supply a nonnil input. In ordinary edits, empty credential maps skip
 // replacement, while explicit empty shadow credentials clear model mapping.
 // Extra distinguishes omission, explicit empty replacement, and deprecated-only
-// input.
+// input. Replacement preserves omitted OpenAI pricing flags.
 //
 // Configuration-aware stores merge selected fields and omitted secrets against
 // their latest locked record. ExpectedCredentials and nonnil raw maintenance
@@ -229,6 +229,20 @@ func (s *Admin) UpdateProvider(ctx context.Context, id int64, input *UpdateProvi
 				if value, ok := provider.Extra[ExtraKeyResponsesContinuationSupported]; ok {
 					normalizedExtra[ExtraKeyResponsesContinuationSupported] = value
 				}
+			}
+		}
+		if provider.supportsOpenAIBillingConfiguration() {
+			// Omitted pricing flags retain their current values in plain stores.
+			// The locked writer reads the latest values so model edits cannot
+			// overwrite a pricing switch changed after the initial read.
+			for _, field := range openAIBillingFields {
+				if _, provided := input.Extra[field.key]; provided {
+					continue
+				}
+				if value, exists := provider.Extra[field.key]; exists {
+					normalizedExtra[field.key] = value
+				}
+				change.PreserveExtraKeys = append(change.PreserveExtraKeys, field.key)
 			}
 		}
 		normalizedExtra = PrepareCodexFingerprintExtraForUpdate(provider, normalizedExtra, s.options.Creation.NewSeed)
@@ -444,10 +458,11 @@ func (s *Admin) UpdateProvider(ctx context.Context, id int64, input *UpdateProvi
 }
 
 // UpdateProviderExtra validates and merges a configuration key patch through
-// storage. It filters managed snapshots and caller fingerprint seeds; an empty
-// effective patch succeeds without reading the provider, while OpenAI
-// protocol-related patches require an OpenAI API Key target. Normalization
-// leaves the caller's top-level map unchanged and retains shared nested values.
+// storage. It filters managed snapshots and caller fingerprint seeds. An empty
+// effective patch succeeds without reading the provider. OpenAI protocol
+// settings require an API Key target, and pricing flags also support OAuth.
+// Normalization leaves the caller's top-level map unchanged and retains shared
+// nested values.
 func (s *Admin) UpdateProviderExtra(ctx context.Context, id int64, updates map[string]any) error {
 	updates, err := normalizeProviderExtraPatch(updates)
 	if err != nil {
@@ -458,7 +473,7 @@ func (s *Admin) UpdateProviderExtra(ctx context.Context, id int64, updates map[s
 		if err != nil {
 			return err
 		}
-		if !provider.supportsOpenAIResponseTierBilling() || (hasOpenAIProtocolPatch(nil, updates) && !IsOpenAIAPIKeyProvider(provider)) {
+		if !provider.supportsOpenAIBillingConfiguration() || (hasOpenAIProtocolPatch(nil, updates) && !IsOpenAIAPIKeyProvider(provider)) {
 			return infraerrors.BadRequest(
 				"OPENAI_CONFIGURATION_TARGET_INVALID",
 				"provider type does not support the requested OpenAI settings",
@@ -544,7 +559,8 @@ func (s *Admin) BulkUpdateProviders(ctx context.Context, input *BulkUpdateProvid
 	}
 
 	var cachedTargets []*Record
-	hasOpenAIConfigPatch := HasOpenAIConfigurationPatch(input.Credentials, input.Extra)
+	hasOpenAIProtocolSettings := hasOpenAIProtocolPatch(input.Credentials, input.Extra)
+	hasOpenAIConfigPatch := hasOpenAIProtocolSettings || hasOpenAIBillingPatch(input.Extra)
 	_, hasBalanceAlertPatch := input.Extra[UpstreamBalanceAlertExtraKey]
 	if len(input.Credentials) > 0 || input.ProxyID != nil || hasOpenAIConfigPatch || hasBalanceAlertPatch {
 		loaded, err := s.providerRepo.GetByIDs(ctx, input.ProviderIDs)
@@ -586,11 +602,8 @@ func (s *Admin) BulkUpdateProviders(ctx context.Context, input *BulkUpdateProvid
 			if !ok || provider == nil {
 				return nil, invalidBulkOpenAITarget(providerID, "provider does not exist")
 			}
-			if !provider.supportsOpenAIResponseTierBilling() {
-				return nil, infraerrors.BadRequest(
-					"OPENAI_CONFIGURATION_TARGET_INVALID",
-					"provider type does not support the requested OpenAI settings",
-				)
+			if !provider.supportsOpenAIBillingConfiguration() || (hasOpenAIProtocolSettings && !IsOpenAIAPIKeyProvider(provider)) {
+				return nil, invalidBulkOpenAITarget(providerID, "provider type does not support the requested OpenAI settings")
 			}
 		}
 		if err := validateBulkOpenAISettingsTargets(input, openAISettings, targetsByID); err != nil {
@@ -649,9 +662,9 @@ func (s *Admin) BulkUpdateProviders(ctx context.Context, input *BulkUpdateProvid
 	}
 	// Normalize a prospective copy for every target before writing common keys.
 	// Store its protocol patch alongside the common update so legacy fields
-	// converge together.
+	// converge together. Pricing-only edits leave protocol credentials intact.
 	protocolUpdates := map[int64]map[string]any{}
-	if len(input.Credentials) > 0 || hasOpenAIProtocolPatch(nil, input.Extra) {
+	if len(input.Credentials) > 0 || hasOpenAIProtocolSettings {
 		for _, provider := range cachedTargets {
 			if provider == nil {
 				continue

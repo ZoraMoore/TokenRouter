@@ -400,8 +400,8 @@ func (s wsStrictTurn) Keep(a []byte, b string, c bool) (bool, string, error) {
 
 // wsIngressHooks converts optional HTTP execution hooks into the gateway turn
 // callbacks. Nil hooks return nil. AfterTurn converts result representation
-// while retaining request and replay metadata; payload bytes and hook
-// references keep their existing sharing and lifetime.
+// while retaining request, replay and client Fast metadata. Payload bytes
+// and hook references keep their existing sharing and lifetime.
 func wsIngressHooks(h *gatewayws.OpenAIIngressHooks) *gatewayws.IngressHooks {
 	if h == nil {
 		return nil
@@ -409,7 +409,17 @@ func wsIngressHooks(h *gatewayws.OpenAIIngressHooks) *gatewayws.IngressHooks {
 	out := &gatewayws.IngressHooks{TurnStarted: h.TurnStarted, BeforeTurn: h.BeforeTurn, BeforeRequest: h.BeforeRequest}
 	if h.AfterTurn != nil {
 		out.AfterTurn = func(c gatewayws.TurnCapture) {
-			h.AfterTurn(gatewayws.OpenAITurnCapture{Turn: c.Turn, StartedAt: c.StartedAt, RequestBody: c.RequestBody, OriginalModel: c.OriginalModel, PreviousResponseID: c.PreviousResponseID, Result: gatewayprovider.ForwardResultFromWS(c.Result), Err: c.Err, PayloadSource: c.PayloadSource})
+			h.AfterTurn(gatewayws.OpenAITurnCapture{
+				Turn:                c.Turn,
+				StartedAt:           c.StartedAt,
+				RequestBody:         c.RequestBody,
+				ClientRequestedFast: c.ClientRequestedFast,
+				OriginalModel:       c.OriginalModel,
+				PreviousResponseID:  c.PreviousResponseID,
+				Result:              gatewayprovider.ForwardResultFromWS(c.Result),
+				Err:                 c.Err,
+				PayloadSource:       c.PayloadSource,
+			})
 		}
 	}
 	return out

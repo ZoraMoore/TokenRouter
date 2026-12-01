@@ -95,6 +95,12 @@ type deprecatedProviderExtraRepoStub struct {
 	lastBulkExtraUpdate map[string]any
 }
 
+// lockedOpenAIBillingEditRepo simulates a newer provider row during a configuration write.
+type lockedOpenAIBillingEditRepo struct {
+	deprecatedProviderExtraRepoStub                      // initial provider view and saved fixture record
+	latest                          *providercore.Record // row observed at the locked write
+}
+
 // ollamaManagedExtraUpdateRepo records cloned edits for managed Ollama setting
 // preservation tests.
 type ollamaManagedExtraUpdateRepo struct {
@@ -204,27 +210,110 @@ func TestAdminServiceBulkUpdateProvidersNormalizesOpenAIContinuationCapability(t
 	require.Equal(t, true, repo.lastBulkUpdate.Extra[providercore.ExtraKeyResponsesContinuationSupported])
 }
 
-// TestAdminOAuthResponseTierBilling 检查单个和批量更新 OAuth 计费开关时写入的字段。
-func TestAdminOAuthResponseTierBilling(t *testing.T) {
-	ctx := context.Background()
-	account := &providercore.Record{ID: 1, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth}
-	extra := map[string]any{providercore.OpenAIResponseTierBillingEnabledKey: true}
+// TestAdminOpenAIBillingFlags submits the production boolean settings through
+// the single-key and bulk edit entry points. Accepted patches remain isolated
+// from protocol configuration, and invalid input stops both kinds of write.
+func TestAdminOpenAIBillingFlags(t *testing.T) {
+	const tierKey = providercore.OpenAIResponseTierBillingEnabledKey
+	const fastKey = providercore.OpenAIDefaultFastPricingEnabledKey
+	for _, test := range []struct {
+		name     string         // administrative patch fixture name
+		platform string         // target provider platform
+		kind     string         // target authentication type
+		extra    map[string]any // submitted configuration values
+		reason   string         // expected bad-request reason
+	}{
+		{name: "oauth", platform: capability.PlatformOpenAI, kind: capability.ProviderTypeOAuth, extra: map[string]any{tierKey: true, fastKey: false}},
+		{name: "api key", platform: capability.PlatformOpenAI, kind: capability.ProviderTypeAPIKey, extra: map[string]any{fastKey: true}},
+		{name: "other OpenAI type", platform: capability.PlatformOpenAI, kind: capability.ProviderTypeSetupToken, extra: map[string]any{fastKey: true}, reason: "OPENAI_CONFIGURATION_TARGET_INVALID"},
+		{name: "other platform", platform: capability.PlatformAnthropic, kind: capability.ProviderTypeOAuth, extra: map[string]any{tierKey: true}, reason: "OPENAI_CONFIGURATION_TARGET_INVALID"},
+		{name: "string fast flag", platform: capability.PlatformOpenAI, kind: capability.ProviderTypeOAuth, extra: map[string]any{fastKey: "true"}, reason: "OPENAI_DEFAULT_FAST_PRICING_INVALID"},
+		{name: "null response tier flag", platform: capability.PlatformOpenAI, kind: capability.ProviderTypeAPIKey, extra: map[string]any{tierKey: nil}, reason: "OPENAI_RESPONSE_TIER_BILLING_INVALID"},
+		{name: "OAuth continuation", platform: capability.PlatformOpenAI, kind: capability.ProviderTypeOAuth, extra: map[string]any{fastKey: true, providercore.ExtraKeyResponsesContinuationSupported: true}, reason: "OPENAI_CONFIGURATION_TARGET_INVALID"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			account := &providercore.Record{ID: 1, Platform: test.platform, Type: test.kind}
+			single := &deprecatedProviderExtraRepoStub{provider: account}
+			singleErr := newProviderEditorForTest(single).UpdateProviderExtra(t.Context(), account.ID, maps.Clone(test.extra))
+			bulk := &providerRepoStubForBulkUpdate{getByIDsProviders: []*providercore.Record{account}}
+			result, bulkErr := newProviderEditorForTest(bulk).BulkUpdateProviders(t.Context(), &providercore.BulkUpdateProvidersInput{
+				ProviderIDs: []int64{account.ID},
+				Extra:       maps.Clone(test.extra),
+			})
 
-	single := &deprecatedProviderExtraRepoStub{provider: account}
-	require.NoError(t, newProviderEditorForTest(single).UpdateProviderExtra(ctx, account.ID, maps.Clone(extra)))
-	require.Equal(t, extra, single.lastExtraUpdates)
-
-	batch := &providerRepoStubForBulkUpdate{getByIDsProviders: []*providercore.Record{account}}
-	result, err := newProviderEditorForTest(batch).BulkUpdateProviders(ctx, &providercore.BulkUpdateProvidersInput{
-		ProviderIDs: []int64{account.ID},
-		Extra:       maps.Clone(extra),
-	})
-	require.NoError(t, err)
-	require.Equal(t, 1, result.Success)
-	require.Equal(t, extra, batch.lastBulkUpdate.Extra)
-	require.Empty(t, batch.lastBulkUpdate.ProtocolUpdates)
+			if test.reason != "" {
+				for _, err := range []error{singleErr, bulkErr} {
+					var appErr *apperror.ApplicationError
+					require.ErrorAs(t, err, &appErr)
+					require.Equal(t, test.reason, appErr.Reason)
+				}
+				require.Zero(t, single.updateExtraCalls)
+				require.Empty(t, bulk.bulkUpdateIDs)
+				return
+			}
+			require.NoError(t, singleErr)
+			require.Equal(t, test.extra, single.lastExtraUpdates)
+			require.NoError(t, bulkErr)
+			require.Equal(t, 1, result.Success)
+			require.Equal(t, test.extra, bulk.lastBulkUpdate.Extra)
+			require.Empty(t, bulk.lastBulkUpdate.ProtocolUpdates)
+		})
+	}
 }
 
+// TestAdminUpdateRetainsOpenAIBillingFlags edits the model and replaces Extra
+// while a newer billing choice exists in the locked row. Omitted switches
+// keep that latest value, and an explicit false can disable Fast pricing.
+func TestAdminUpdateRetainsOpenAIBillingFlags(t *testing.T) {
+	const tierKey = providercore.OpenAIResponseTierBillingEnabledKey
+	const fastKey = providercore.OpenAIDefaultFastPricingEnabledKey
+	current := &providercore.Record{
+		ID:           3,
+		LoadLocation: time.LoadLocation,
+		Platform:     capability.PlatformOpenAI,
+		Type:         capability.ProviderTypeAPIKey,
+		Extra:        map[string]any{tierKey: true, fastKey: false, providercore.ExtraKeyResponsesContinuationSupported: true},
+	}
+	latest := providercore.CloneRecord(current)
+	latest.Extra[tierKey] = false
+	latest.Extra[fastKey] = true
+	repo := &lockedOpenAIBillingEditRepo{
+		deprecatedProviderExtraRepoStub: deprecatedProviderExtraRepoStub{provider: current},
+		latest:                          latest,
+	}
+	editor := newProviderEditorForTest(repo)
+	updated, err := editor.UpdateProvider(t.Context(), 3, &providercore.UpdateProviderInput{
+		Credentials: map[string]any{"model_mapping": map[string]any{"public": "gpt-5.4"}},
+		Extra:       map[string]any{"privacy_mode": "limited"},
+	})
+	require.NoError(t, err)
+	require.Equal(t, false, updated.Extra[tierKey])
+	require.Equal(t, true, updated.Extra[fastKey])
+	require.Equal(t, true, updated.Extra[providercore.ExtraKeyResponsesContinuationSupported])
+
+	updated, err = editor.UpdateProvider(t.Context(), 3, &providercore.UpdateProviderInput{
+		Extra: map[string]any{fastKey: false},
+	})
+	require.NoError(t, err)
+	require.Equal(t, false, updated.Extra[fastKey])
+}
+
+// UpdateConfiguration applies the declared edit to the fixture's latest row.
+// The first write uses the separately supplied version to reproduce a concurrent
+// settings change. Later writes use the record saved by the fixture.
+func (r *lockedOpenAIBillingEditRepo) UpdateConfiguration(_ context.Context, desired *providercore.Record, change providercore.ConfigurationChange) error {
+	updated, err := providercore.ApplyConfigurationChange(r.latest, desired, change)
+	if err != nil {
+		return err
+	}
+	r.provider = updated
+	r.latest = updated
+	return nil
+}
+
+// TestAdminServiceBulkUpdateProvidersRejectsContinuationForNonOpenAIAPIKey
+// targets OpenAI OAuth with an API Key continuation setting. Validation returns
+// the target-specific structured error and prevents the fixture's bulk write.
 func TestAdminServiceBulkUpdateProvidersRejectsContinuationForNonOpenAIAPIKey(t *testing.T) {
 	repo := &providerRepoStubForBulkUpdate{getByIDsProviders: []*providercore.Record{
 		{ID: 1, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth},

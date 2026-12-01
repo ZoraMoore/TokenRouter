@@ -43,6 +43,10 @@ type ResponseOptions struct {
 	// Its callback leaves borrowed input unchanged and copies bytes retained after returning.
 	ObserveRaw func([]byte) // raw payload observation callback
 
+	// observeStream records the reader outcome after stream consumption and
+	// worker cleanup, including partial stream state on failure.
+	observeStream func(upstream.GeminiStreamResult)
+
 	GoogleError  func(int, string) error         // native response error mapping
 	ReadBody     func(io.Reader) ([]byte, error) // caller-bounded response body reader
 	WriteHeaders func(http.Header, http.Header)  // response header forwarding callback
@@ -136,6 +140,9 @@ func (s *ResponseAdapter) collectSSE(resp *http.Response, isOAuth bool) (map[str
 		options.Unwrap = UnwrapGeminiResponse
 	}
 	collected, observed, err := upstream.CollectGeminiStream(s.Options.Context, resp, options, s.observeRaw)
+	if s.Options.observeStream != nil {
+		s.Options.observeStream(observed)
+	}
 	usage := ExtractGeminiUsage(observed.UsageJSON)
 	if usage == nil {
 		usage = &upstream.TokenUsage{}
@@ -151,7 +158,11 @@ func (s *ResponseAdapter) readStream(resp *http.Response, wrapped bool, consume 
 	if wrapped {
 		options.Unwrap = UnwrapGeminiResponse
 	}
-	return upstream.ReadGeminiStream(s.Options.Context, resp, options, consume)
+	observed, err := upstream.ReadGeminiStream(s.Options.Context, resp, options, consume)
+	if s.Options.observeStream != nil {
+		s.Options.observeStream(observed)
+	}
+	return observed, err
 }
 
 // HandleNativeNonStreamingResponse reads through the caller body limiter,

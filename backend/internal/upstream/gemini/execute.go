@@ -99,7 +99,8 @@ func (t *Target) GoString() string { return t.String() }
 // from billed usage. Deferred timing and cancellation annotate failures after
 // the attempt timing origin has been selected. Counting returns output errors,
 // including count-shape validation from a compatibility sink; generation retains
-// its independently observed usage after a client delivery failure.
+// its independently observed usage after a client delivery failure. The
+// usage audit records the completed reader state and final accounting totals.
 // @project-doc docs/interfaces/gemini_upstream.md#gemini_native_execution
 func (Executor) Execute(ctx context.Context, input upstream.AttemptInput, sink upstream.OutputSink) (result upstream.AttemptResult, failure error) {
 	defer func() { result.Finish(ctx, failure) }()
@@ -174,6 +175,12 @@ func (Executor) Execute(ctx context.Context, input upstream.AttemptInput, sink u
 	} else if resp.StatusCode >= 400 {
 		return result, fmt.Errorf("gemini upstream status %d", resp.StatusCode)
 	}
+	// Register the audit after failed HTTP responses and local count estimates
+	// are handled, so its read counters describe the response adapter's input.
+	var usageAudit responseUsageAudit
+	resp.Body = &auditedResponseBody{ReadCloser: resp.Body, audit: &usageAudit}
+	defer func() { usageAudit.record(ctx, target.ProviderID, &result, failure) }()
+
 	var output *upstream.OutputContext
 	if target.Mode == ConvertedResponse {
 		// Defer initializing sink headers and commitment until converted frames or
@@ -187,6 +194,7 @@ func (Executor) Execute(ctx context.Context, input upstream.AttemptInput, sink u
 	}
 	response := target.Response
 	response.Context = ctx
+	response.observeStream = usageAudit.observeStream
 	response.Stream.Candidates = exchange.CandidateCount
 	var modelObserver protocol.ResponseModelObserver
 	defer func() { result.UpstreamResponseModel = modelObserver.Model() }()
@@ -195,6 +203,7 @@ func (Executor) Execute(ctx context.Context, input upstream.AttemptInput, sink u
 	// independently of numerical counts so explicit zero usage and later semantic
 	// output remain distinguishable.
 	response.ObserveRaw = func(payload []byte) {
+		usageAudit.observe(payload)
 		if priorRaw != nil {
 			priorRaw(payload)
 		}

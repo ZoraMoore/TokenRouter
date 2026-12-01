@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -318,6 +319,55 @@ func TestUnifiedNativeUsageSurvivesCaptureAndRecord(t *testing.T) {
 	require.NoError(t, recorder.Record(context.Background(), input, true))
 	require.Len(t, logs.rows, 2)
 	require.Equal(t, 58, logs.rows[1].InputTokens)
+}
+
+// TestUnifiedGeminiPartialUsageReachesCompletion streams content and sparse
+// cache usage through the actual Gemini IR dispatch before a transport
+// failure. The Responses client receives one failed terminal and completion
+// retains an independent copy of the partial native billing counters.
+func TestUnifiedGeminiPartialUsageReachesCompletion(t *testing.T) {
+	const payload = "data: " + `{"candidates":[{"content":{"parts":[{"text":"partial"}]}}],"usageMetadata":{"promptTokenCount":100,"cachedContentTokenCount":60}}` + "\n\n" +
+		"data: " + `{"usageMetadata":{"cachedContentTokenCount":null,"candidatesTokenCount":10}}` + "\n\n"
+	body := io.MultiReader(strings.NewReader(payload), iotest.ErrReader(io.ErrUnexpectedEOF))
+	transport := &auxiliaryHTTPRecorder{resp: &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": {"text/event-stream"}},
+		Body:       io.NopCloser(body),
+	}}
+	target := gatewayadapter.NewExecutionProvider(&provider.Record{
+		ID: 42, Platform: provider.PlatformGemini, Type: provider.ProviderTypeAPIKey, Concurrency: 1,
+		Credentials: map[string]any{"api_key": "fixture-key", "pool_mode": true},
+	})
+	executor := &UnifiedTextExecutor{Gemini: &GeminiExecutor{Runtime: &googleforward.Gemini{
+		Transport: transport,
+		Options:   googleforward.Options{Configured: true, ResponseReadLimit: 1 << 20},
+	}}}
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+
+	result, err := executor.Responses(t.Context(), c, target, []byte(`{"model":"gemini-2.5-flash","input":"hello","stream":true}`))
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	require.NotNil(t, result)
+	require.NotNil(t, result.NativeUsage)
+	require.Equal(t, 40, result.NativeUsage.InputTokens)
+	require.Equal(t, 60, result.NativeUsage.CacheReadInputTokens)
+	require.Equal(t, 10, result.NativeUsage.OutputTokens)
+
+	user := &identity.User{ID: 1}
+	captured := gatewayadapter.CaptureOpenAI(t.Context(), &gatewayadapter.OpenAICapture{
+		Result: result, APIKey: &apikey.APIKey{ID: 2, User: user}, User: user, Provider: &target.Record,
+	})
+	require.True(t, captured.Result.NativeUsage)
+	require.Equal(t, 40, captured.Result.Usage.InputTokens)
+	require.Equal(t, 10, captured.Result.Usage.OutputTokens)
+	result.NativeUsage.CacheReadInputTokens = 0
+	require.Equal(t, 60, captured.Result.Usage.CacheReadInputTokens)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	require.Contains(t, recorder.Body.String(), "partial")
+	require.Equal(t, 1, strings.Count(recorder.Body.String(), "event: response.failed\n"))
+	require.NotContains(t, recorder.Body.String(), "event: response.completed\n")
 }
 
 // Current reports no external searcher for native dispatch fixture execution.

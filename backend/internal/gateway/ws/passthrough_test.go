@@ -126,7 +126,7 @@ func (*passthroughReplayTestPort) ScopeIdentity(body []byte) ([]byte, bool, erro
 }
 
 // FastPolicy permits every turn without modifying service-tier bytes.
-func (*passthroughReplayTestPort) FastPolicy(_ context.Context, _ int, _ string, body []byte, _ bool) ([]byte, *PolicyBlocked, error) {
+func (*passthroughReplayTestPort) FramePolicy(_ context.Context, _ int, _ string, body []byte, _ bool) ([]byte, *PolicyBlocked, error) {
 	return body, nil, nil
 }
 

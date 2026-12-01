@@ -10,6 +10,7 @@ import (
 
 	"github.com/tidwall/gjson"
 
+	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	wire "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 )
 
@@ -18,8 +19,8 @@ import (
 // A Responses connection must retain the correct request history and upstream
 // connection while later turns refer to earlier response IDs. The first
 // normalized payload fixes HTTP-bridge versus pooled execution for this Run
-// invocation; both paths keep the client model and requested effort with each
-// forwarded turn.
+// invocation. Both paths keep the client model, requested effort, and
+// pre-policy Fast intent with each forwarded turn.
 //
 // HTTP bridging expands ordinary replay history and a separate
 // replacement-provider history from immutable item bodies. Pooled execution
@@ -51,8 +52,9 @@ func payloadString(body []byte, key string) string {
 // continuation is present. A missing-response error or pre-output transport
 // failure can use its bounded recovery path while skipping repeated admission
 // callbacks. Idle ping recovery separately requires sufficient tool-call
-// context before dropping continuation. AfterTurn observes final local outcomes
-// before affinity writes; deferred cleanup releases any held lease.
+// context before dropping continuation. AfterTurn receives the original Fast
+// intent with final local outcomes before affinity writes. Deferred cleanup
+// releases any held lease.
 func (s *IngressSession) Run(ctx context.Context, firstMessage []byte) error {
 	p, codec, o, state := s.Port, s.Codec, s.Options, s.State
 	refresh := func() {
@@ -68,6 +70,7 @@ func (s *IngressSession) Run(ctx context.Context, firstMessage []byte) error {
 	hooks, stateStore, groupID := s.Hooks, s.Store, s.Options.GroupID
 	debugEnabled := o.Debug
 	storeDisabledConnMode := o.StoreDisabledMode
+	clientRequestedFast := requeststate.ClientRequestedOpenAIFast(firstMessage)
 	firstPayload, err := p.Parse(firstMessage, false, 1)
 	if err != nil {
 		return err
@@ -225,14 +228,15 @@ func (s *IngressSession) Run(ctx context.Context, firstMessage []byte) error {
 			}
 			if hooks != nil && hooks.AfterTurn != nil {
 				hooks.AfterTurn(TurnCapture{
-					Turn:               turn,
-					StartedAt:          turnStartedAt,
-					RequestBody:        append([]byte(nil), bridgePayloadRaw...),
-					OriginalModel:      currentBridgePayload.OriginalModel,
-					PreviousResponseID: currentBridgePayload.PreviousResponseID,
-					Result:             result,
-					Err:                bridgeErr,
-					PayloadSource:      "http_bridge",
+					Turn:                turn,
+					StartedAt:           turnStartedAt,
+					RequestBody:         append([]byte(nil), bridgePayloadRaw...),
+					ClientRequestedFast: clientRequestedFast,
+					OriginalModel:       currentBridgePayload.OriginalModel,
+					PreviousResponseID:  currentBridgePayload.PreviousResponseID,
+					Result:              result,
+					Err:                 bridgeErr,
+					PayloadSource:       "http_bridge",
 				})
 			}
 			if bridgeErr != nil {
@@ -312,6 +316,7 @@ func (s *IngressSession) Run(ctx context.Context, firstMessage []byte) error {
 				}
 				return fmt.Errorf("read client websocket request: %w", readErr)
 			}
+			clientRequestedFast = requeststate.ClientRequestedOpenAIFast(nextClientMessage)
 			nextPayload, parseErr := p.Parse(nextClientMessage, true, turn+1)
 			if parseErr != nil {
 				return parseErr
@@ -931,13 +936,14 @@ func (s *IngressSession) Run(ctx context.Context, firstMessage []byte) error {
 			}
 			if hooks != nil && hooks.AfterTurn != nil {
 				hooks.AfterTurn(TurnCapture{
-					Turn:               turn,
-					StartedAt:          turnStartedAt,
-					RequestBody:        append([]byte(nil), currentPayload...),
-					OriginalModel:      currentOriginalModel,
-					PreviousResponseID: currentPreviousResponseID,
-					Err:                finalErr,
-					PayloadSource:      "ctx_pool",
+					Turn:                turn,
+					StartedAt:           turnStartedAt,
+					RequestBody:         append([]byte(nil), currentPayload...),
+					ClientRequestedFast: clientRequestedFast,
+					OriginalModel:       currentOriginalModel,
+					PreviousResponseID:  currentPreviousResponseID,
+					Err:                 finalErr,
+					PayloadSource:       "ctx_pool",
 				})
 			}
 			sessionLease.MarkBroken()
@@ -949,13 +955,14 @@ func (s *IngressSession) Run(ctx context.Context, firstMessage []byte) error {
 		lastTurnClean = true
 		if hooks != nil && hooks.AfterTurn != nil {
 			hooks.AfterTurn(TurnCapture{
-				Turn:               turn,
-				StartedAt:          turnStartedAt,
-				RequestBody:        append([]byte(nil), currentPayload...),
-				OriginalModel:      currentOriginalModel,
-				PreviousResponseID: currentPreviousResponseID,
-				Result:             result,
-				PayloadSource:      "ctx_pool",
+				Turn:                turn,
+				StartedAt:           turnStartedAt,
+				RequestBody:         append([]byte(nil), currentPayload...),
+				ClientRequestedFast: clientRequestedFast,
+				OriginalModel:       currentOriginalModel,
+				PreviousResponseID:  currentPreviousResponseID,
+				Result:              result,
+				PayloadSource:       "ctx_pool",
 			})
 		}
 		if result == nil {
@@ -1031,6 +1038,7 @@ func (s *IngressSession) Run(ctx context.Context, firstMessage []byte) error {
 			return fmt.Errorf("read client websocket request: %w", readErr)
 		}
 
+		clientRequestedFast = requeststate.ClientRequestedOpenAIFast(nextClientMessage)
 		nextPayload, parseErr := p.Parse(nextClientMessage, true, turn+1)
 		if parseErr != nil {
 			return parseErr

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -5023,6 +5024,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_UpstreamRequestIgnoresClientCance
 // legacy Compact requests after provider mapping and passthrough preparation.
 // It checks that the upstream model selects the default prompt and that
 // supplied instructions survive both top-level and Responses Lite input.
+// A fixed digest checks the exact prompt bytes sent for mapped models.
 func TestOpenAIGatewayService_OAuthDefaultInstructions(t *testing.T) {
 	const liteDeveloperInput = `[{"type":"additional_tools","role":"developer","tools":[]},{"type":"message","role":"developer","content":[{"type":"input_text","text":"Client base instructions."}]},{"type":"message","role":"user","content":"hi"}]`
 	const liteToolsOnlyInput = `[{"type":"additional_tools","role":"developer","tools":[]},{"type":"message","role":"user","content":"hi"}]`
@@ -5036,14 +5038,27 @@ func TestOpenAIGatewayService_OAuthDefaultInstructions(t *testing.T) {
 		compact      bool   // legacy Compact request
 		liteInput    string // raw input for Lite requests
 		omitPrompt   bool   // expected absent top-level prompt
+		wantSHA256   string // expected synthesized prompt digest
 	}{
 		{name: "codex-passthrough", model: "gpt-5.1-codex-max", passthrough: true},
 		{name: "codex-passthrough-compact", model: "gpt-5.1-codex-max", passthrough: true, compact: true},
 		{name: "astra-passthrough", model: "gpt-6-astra", passthrough: true},
 		{name: "sol-passthrough-mapped", model: "client-model", mappedModel: "gpt-6.1-sol", passthrough: true},
 		{name: "terra-passthrough-compact", model: "gpt-6.1-terra", passthrough: true, compact: true},
-		{name: "sol-transform-mapped", model: "client-model", mappedModel: "gpt-6.1-sol"},
+		{
+			name:        "sol-transform-mapped",
+			model:       "gpt-5.6-sol",
+			mappedModel: "gpt-6.1-sol",
+			wantSHA256:  "3c43dfaabb60f17def6b94fb672f4600b08b4f35ca4e27912595947329fe9da2",
+		},
 		{name: "terra-transform-compact", model: "gpt-6.1-sol", compactModel: "gpt-6.1-terra", compact: true},
+		{
+			name:         "astra-transform-compact",
+			model:        "gpt-5.6-sol",
+			compactModel: "gpt-6.2-astra-openai-compact",
+			compact:      true,
+			wantSHA256:   "6c8bdad0f92784f908323ae3bcf7cb12c2fcd15fd7fbb36bc67d608da826165e",
+		},
 		{name: "mapped-with-client-instructions", model: "client-model", mappedModel: "gpt-6.1-sol", instructions: " Client instructions. "},
 		{name: "passthrough-with-client-instructions", model: "gpt-6-astra", instructions: " Client instructions. ", passthrough: true},
 		{name: "lite-passthrough-developer-input", model: "gpt-6-astra", passthrough: true, liteInput: liteDeveloperInput, omitPrompt: true},
@@ -5117,11 +5132,17 @@ func TestOpenAIGatewayService_OAuthDefaultInstructions(t *testing.T) {
 				require.Equal(t, "Client base instructions.", gjson.GetBytes(upstream.lastBody, `input.#(type=="message").content.0.text`).String())
 				return
 			}
+			instructions := gjson.GetBytes(upstream.lastBody, "instructions").String()
+			if tc.wantSHA256 != "" {
+				sum := sha256.Sum256([]byte(instructions))
+				require.Equal(t, tc.wantSHA256, fmt.Sprintf("%x", sum))
+				return
+			}
 			wantInstructions := tc.instructions
 			if wantInstructions == "" {
 				wantInstructions = openaicore.DefaultCodexSynthInstructions(wantModel)
 			}
-			require.Equal(t, wantInstructions, gjson.GetBytes(upstream.lastBody, "instructions").String())
+			require.Equal(t, wantInstructions, instructions)
 		})
 	}
 }

@@ -64,8 +64,8 @@ func (codexNormalizePort) ImageIntent(_, _ string, body []byte) ([]byte, bool, b
 	return body, false, false
 }
 
-// FastPolicy returns the frame unchanged with no policy block.
-func (codexNormalizePort) FastPolicy(_ context.Context, _ int, _ string, body []byte, _ bool) ([]byte, *PolicyBlocked, error) {
+// FramePolicy returns the frame unchanged with no policy block.
+func (codexNormalizePort) FramePolicy(_ context.Context, _ int, _ string, body []byte, _ bool) ([]byte, *PolicyBlocked, error) {
 	return body, nil, nil
 }
 

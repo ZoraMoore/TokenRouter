@@ -113,6 +113,9 @@ type OpenAICapture struct {
 	// RequestBody is read synchronously for requested reasoning effort. Keep these
 	// bytes stable during capture; they are not retained by the completion snapshot.
 	RequestBody []byte // original requested reasoning body
+	// ClientRequestedFast overrides extraction from RequestBody on protocols
+	// that express Fast through a different field, such as Messages speed.
+	ClientRequestedFast *bool
 	// PricingAt supplies the WS turn start for time-sensitive prices; zero makes
 	// completion use its recording time, as ordinary HTTP capture callers intend.
 	PricingAt time.Time
@@ -267,6 +270,11 @@ func CaptureOpenAI(ctx context.Context, in *OpenAICapture) *completion.Input {
 		PricingAt:                in.PricingAt,
 		PricingUsageFields:       in.PricingUsageFields,
 		RequestedReasoningEffort: requeststate.CanonicalRequestedReasoningEffort(in.RequestBody),
+	}
+	if in.ClientRequestedFast != nil {
+		out.ClientRequestedFast = *in.ClientRequestedFast
+	} else if out.Provider != nil && out.Provider.OpenAIDefaultFastPricingEnabled {
+		out.ClientRequestedFast = requeststate.ClientRequestedOpenAIFast(in.RequestBody)
 	}
 	if out.Result != nil && out.Result.Timings == nil {
 		if observed := timing.PerformanceFromContext(ctx); observed != nil {

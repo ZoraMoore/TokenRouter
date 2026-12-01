@@ -18,7 +18,7 @@ const mockListCleanupTasks = vi.fn()
 const mockCreateCleanupTask = vi.fn()
 const mockCancelCleanupTask = vi.fn()
 const mockTeamsList = vi.fn()
-const mockGroupsList = vi.fn()
+const mockGroupOptions = vi.fn()
 const mockShowSuccess = vi.fn()
 const mockShowError = vi.fn()
 
@@ -36,7 +36,7 @@ vi.mock('@/api/admin', () => ({
       searchUsers: vi.fn().mockResolvedValue([]),
       searchApiKeys: vi.fn().mockResolvedValue([]),
     },
-    groups: { list: (...args: unknown[]) => mockGroupsList(...args) },
+    groups: { getOptions: (...args: unknown[]) => mockGroupOptions(...args) },
     teams: { list: (...args: unknown[]) => mockTeamsList(...args) },
     providers: { list: vi.fn().mockResolvedValue({ items: [] }) },
   },
@@ -141,9 +141,9 @@ describe('UsageCleanupDialog', () => {
       pages: 0,
     })
     mockTeamsList.mockResolvedValue([{ id: 7, name: 'Platform Team' }])
-    mockGroupsList.mockResolvedValue({
-      items: [{ id: 12, name: 'Anthropic Pro', display_brand: 'anthropic' }],
-    })
+    mockGroupOptions.mockResolvedValue([
+      { id: 12, name: 'Anthropic Pro', display_brand: 'anthropic' },
+    ])
   })
 
   afterEach(() => {

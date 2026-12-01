@@ -164,6 +164,9 @@ type ProviderSnapshot struct {
 	ResetForbiddenCounterOnSuccess bool
 	// OpenAIResponseTierBillingEnabled 取自本次请求选中的 OpenAI 提供商。
 	OpenAIResponseTierBillingEnabled bool
+	// OpenAIDefaultFastPricingEnabled selects catalog token pricing when this
+	// provider executes a client-requested Fast turn at its premium tier.
+	OpenAIDefaultFastPricingEnabled bool
 	// CredentialProviderID names a shadow's credential parent. The parent's OAuth
 	// credentials determine how to interpret a default tier echoed by the upstream.
 	CredentialProviderID *int64
@@ -242,6 +245,9 @@ type Input struct {
 	// RecordOpenAI maps CyberBlocked to RequestType and copies NativeCompactionV2 into
 	// its row; RecordAnthropic leaves both classifications unset in its analysis row.
 	ForceCacheBilling, QuotaUpdates, CyberBlocked, NativeCompactionV2 bool
+	// ClientRequestedFast captures the original request, before gateway policy
+	// can force or remove a tier. RecordOpenAI uses it with the executed tier.
+	ClientRequestedFast bool
 	// PricingAt fixes OpenAI turn pricing when nonzero; RecordAnthropic chooses
 	// recording time independently, so callers use the protocol-specific timing rule.
 	PricingAt          time.Time

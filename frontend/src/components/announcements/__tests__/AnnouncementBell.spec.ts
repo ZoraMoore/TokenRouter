@@ -84,15 +84,18 @@ describe('AnnouncementBell', () => {
     setActivePinia(createPinia())
   })
 
+  // The header trigger uses the announcement title for its visible and accessible labels.
+  // Activating that labeled control opens the teleported announcement list.
   it('顶栏标识展示公告文字并继续打开列表', async () => {
     const wrapper = mount(AnnouncementBell, {
       props: { variant: 'text' },
       attachTo: document.body,
     })
-    expect(wrapper.find('button').text()).toContain('nav.announcements')
-    await wrapper.find('button').trigger('click')
+    const trigger = wrapper.get('button[aria-label="announcements.title"]')
+    expect(trigger.text()).toBe('announcements.title')
+    await trigger.trigger('click')
     await nextTick()
-    expect(document.body.querySelector('[data-testid="announcement-list-dialog"]')).not.toBeNull()
+    expect(findByTestId('announcement-list-dialog')).not.toBeNull()
     wrapper.unmount()
   })
 

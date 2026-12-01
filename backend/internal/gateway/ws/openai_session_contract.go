@@ -71,9 +71,12 @@ type OpenAITurnCapture struct {
 	// RequestBody can share the dedicated relay's queued snapshot. Completion
 	// consumers keep those bytes immutable while capturing or retaining the
 	// request for settlement.
-	RequestBody        []byte // captured accepted request bytes
-	OriginalModel      string // client requested model identifier
-	PreviousResponseID string // captured continuation response identifier
+	RequestBody []byte // captured accepted request bytes
+	// ClientRequestedFast carries the pre-policy client selection to the entry
+	// adapter even when the accepted payload includes a different tier.
+	ClientRequestedFast bool
+	OriginalModel       string // client requested model identifier
+	PreviousResponseID  string // captured continuation response identifier
 	// Result and Err describe the observed outcome; a failure can have no result.
 	// HTTP adapters translate from gateway capture without promising independent
 	// copies of every nested reference.

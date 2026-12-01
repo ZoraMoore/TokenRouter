@@ -8,13 +8,20 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"github.com/tidwall/gjson"
+	"go.uber.org/zap"
 
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/convert"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
@@ -199,11 +206,11 @@ func TestExecuteGeminiStreamingProgressAndPartial(t *testing.T) {
 					if partial {
 						w.Header().Set("Content-Length", "10000")
 					}
-					_, _ = io.WriteString(w, "data: {\"usageMetadata\":{\"promptTokenCount\":0}}\n\n")
+					_, _ = io.WriteString(w, "data: {\"usageMetadata\":{\"promptTokenCount\":100,\"cachedContentTokenCount\":60}}\n\n")
 					_ = http.NewResponseController(w).Flush()
-					_, _ = io.WriteString(w, "data: {\"modelVersion\":\"gemini-runtime\",\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"visible\"}]}}],\"usageMetadata\":{\"promptTokenCount\":2,\"candidatesTokenCount\":1}}\n\n")
+					_, _ = io.WriteString(w, "data: {\"modelVersion\":\"gemini-runtime\",\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"visible\"}]}}],\"usageMetadata\":{\"candidatesTokenCount\":1}}\n\n")
 					if !partial {
-						_, _ = io.WriteString(w, "data: {\"modelVersion\":\"gemini-runtime\",\"candidates\":[{\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":2,\"candidatesTokenCount\":3}}\n\ndata: [DONE]\n\n")
+						_, _ = io.WriteString(w, "data: {\"modelVersion\":\"gemini-runtime\",\"candidates\":[{\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"cachedContentTokenCount\":null,\"candidatesTokenCount\":3}}\n\ndata: [DONE]\n\n")
 					}
 				}))
 				defer server.Close()
@@ -245,6 +252,8 @@ func TestExecuteGeminiStreamingProgressAndPartial(t *testing.T) {
 					require.Equal(t, 3, result.Usage.OutputTokens)
 				}
 				require.True(t, result.HasUsage)
+				require.Equal(t, 40, result.Usage.InputTokens)
+				require.Equal(t, 60, result.Usage.CacheReadInputTokens)
 				require.True(t, result.Served)
 				require.Nil(t, result.Timings.TTFTMs())
 				require.Contains(t, sink.body.String(), "visible")
@@ -252,13 +261,126 @@ func TestExecuteGeminiStreamingProgressAndPartial(t *testing.T) {
 				semantic := false
 				for _, event := range sink.events {
 					semantic = semantic || event.Semantic
-					if strings.Contains(string(event.Data), "promptTokenCount\":0") {
+					if strings.Contains(string(event.Data), "promptTokenCount\":100") {
 						require.False(t, event.Semantic)
 					}
 				}
 				require.True(t, semantic)
 			})
 		}
+	}
+}
+
+// TestExecuteGeminiUsageAuditRetainsCompletionAndCounterEvidence runs native
+// and converted attempts with sparse usage, terminal data, and transport
+// truncation. The bounded audit must record the upstream completion separately
+// from EOF and billing while keeping response content out of its fields.
+func TestExecuteGeminiUsageAuditRetainsCompletionAndCounterEvidence(t *testing.T) {
+	const first = `{"candidates":[{"content":{"parts":[{"text":"private-fixture-response"}]}}],"usageMetadata":{"promptTokenCount":100,"cachedContentTokenCount":60,"totalTokenCount":110}}`
+	const nullCache = `{"usageMetadata":{"candidatesTokenCount":10,"cachedContentTokenCount":null}}`
+	const missingCache = `{"usageMetadata":{"candidatesTokenCount":10}}`
+	const terminal = `{"candidates":[{"finishReason":"STOP"}],"usageMetadata":{"cachedContentTokenCount":0}}`
+	for _, tc := range []struct {
+		name     string // response scenario label
+		client   string // gateway client protocol fixture
+		stream   bool   // streaming client output
+		terminal bool   // upstream terminal present
+		truncate bool   // transport incomplete at EOF
+	}{
+		{name: "buffered completion", client: "native", terminal: true},
+		{name: "stream before completion", client: "responses", stream: true, truncate: true},
+		{name: "stream after completion", client: "responses", stream: true, terminal: true, truncate: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			firstFrame := first
+			if tc.client == "native" {
+				firstFrame = strings.Replace(first, `"totalTokenCount":110`, `"totalTokenCount":"private-fixture-counter"`, 1)
+			}
+			payload := "data: " + firstFrame + "\n\n" +
+				strings.Repeat("data: "+nullCache+"\n\n", 8) + "data: " + missingCache + "\n\n"
+			if tc.terminal {
+				payload += "data: " + terminal + "\n\n"
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				w.Header().Set("X-Request-Id", "upstream-gemini")
+				if tc.truncate {
+					w.Header().Set("Content-Length", strconv.Itoa(len(payload)+1))
+				}
+				_, _ = io.WriteString(w, payload)
+			}))
+			defer server.Close()
+
+			logPath := filepath.Join(t.TempDir(), "usage.log")
+			config := zap.NewProductionConfig()
+			config.OutputPaths = []string{logPath}
+			logger, err := config.Build()
+			require.NoError(t, err)
+			ctx := logging.IntoContext(t.Context(), logger)
+			ctx = context.WithValue(ctx, telemetry.RequestID, "local-gemini")
+			var closes atomic.Int32
+			target, input := localTarget(t, server, tc.client, tc.stream, &closes)
+			target.UpstreamStream = true
+			result, err := (Executor{}).Execute(ctx, input, &executeSink{})
+			if tc.terminal {
+				require.NoError(t, err)
+				require.Equal(t, 100, result.Usage.InputTokens)
+				require.Zero(t, result.Usage.CacheReadInputTokens)
+			} else {
+				require.Error(t, err)
+				require.Equal(t, 40, result.Usage.InputTokens)
+				require.Equal(t, 60, result.Usage.CacheReadInputTokens)
+			}
+			require.Equal(t, 10, result.Usage.OutputTokens)
+			require.EqualValues(t, 1, closes.Load())
+
+			require.NoError(t, logger.Sync())
+			encoded, err := os.ReadFile(logPath)
+			require.NoError(t, err)
+			var entries []gjson.Result
+			for line := range strings.SplitSeq(string(encoded), "\n") {
+				entry := gjson.Parse(line)
+				if entry.Get("msg").String() == "Gemini usage observation" {
+					entries = append(entries, entry)
+				}
+			}
+			require.Len(t, entries, 1)
+			audit := entries[0]
+			require.Equal(t, "audit.gemini_usage", audit.Get("component").String())
+			require.Equal(t, "local-gemini", audit.Get("request_id").String())
+			require.Equal(t, "upstream-gemini", audit.Get("upstream_request_id").String())
+			require.Equal(t, int64(41), audit.Get("provider_id").Int())
+			require.Equal(t, int64(result.Usage.CacheReadInputTokens), audit.Get("cache_read_tokens").Int())
+			require.Equal(t, !tc.terminal, audit.Get("upstream_failed").Bool())
+			read := audit.Get("usage_observation")
+			require.Equal(t, int64(len(payload)), read.Get("bytes").Int())
+			require.Equal(t, !tc.truncate, read.Get("eof").Bool())
+			require.Equal(t, tc.truncate, read.Get("read_error").Bool())
+			require.True(t, read.Get("stream").Bool())
+			require.Equal(t, tc.terminal, read.Get("stream_completed").Bool())
+			require.Equal(t, tc.terminal && tc.truncate, read.Get("tail_incomplete").Bool())
+			require.Len(t, read.Get("samples").Array(), 8)
+			counter := read.Get("samples.0.fields.totalTokenCount")
+			if tc.client == "native" {
+				require.Equal(t, "String", counter.Get("type").String())
+				require.False(t, counter.Get("value").Exists())
+			} else {
+				require.Equal(t, "Number", counter.Get("type").String())
+				require.Equal(t, "110", counter.Get("value").String())
+			}
+			require.Equal(t, int64(8), read.Get("cache_null").Int())
+			require.Equal(t, int64(1), read.Get("cache_missing").Int())
+			require.Equal(t, int64(1), read.Get("cache_positive").Int())
+			if tc.terminal {
+				require.Equal(t, int64(11), read.Get("last.frame").Int())
+				require.Equal(t, int64(1), read.Get("cache_zero").Int())
+				require.Equal(t, int64(1), read.Get("cache_resets").Int())
+			} else {
+				require.Equal(t, int64(10), read.Get("last.frame").Int())
+				require.Zero(t, read.Get("cache_zero").Int())
+			}
+			require.NotContains(t, audit.Raw, "private-fixture")
+		})
 	}
 }
 

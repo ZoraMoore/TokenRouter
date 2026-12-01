@@ -95,6 +95,7 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 	if hooks != nil && hooks.TurnStarted != nil {
 		hooks.TurnStarted(1, firstTurnStartedAt)
 	}
+	firstClientRequestedFast := requeststate.ClientRequestedOpenAIFast(firstClientMessage)
 	if p.IsLite(firstClientMessage) {
 		liteFirstMessage, liteErr := p.NormalizeLite(firstClientMessage)
 		if liteErr != nil {
@@ -231,6 +232,7 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 	turnPayloads.Push(TurnPayload{
 		StartedAt:                firstTurnStartedAt,
 		RequestBody:              firstClientMessage,
+		ClientRequestedFast:      firstClientRequestedFast,
 		OriginalModel:            requestModel,
 		RoutingModel:             firstRoutingModel,
 		UpstreamModel:            firstUpstreamModel,
@@ -351,6 +353,7 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 			if err := wirejson.ValidateRequestObject(payload); err != nil {
 				return payload, nil, p.CloseError(1008, "invalid websocket request payload", err)
 			}
+			clientRequestedFast := requeststate.ClientRequestedOpenAIFast(payload)
 			// Apply user replacements before later-frame policy checks, so moderation
 			// and provider normalization inspect the content selected for forwarding.
 			payload = p.PromptReplace(ctx, payload)
@@ -520,6 +523,7 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 				turnPayloads.Push(TurnPayload{
 					StartedAt:                responseCreateAt,
 					RequestBody:              out,
+					ClientRequestedFast:      clientRequestedFast,
 					OriginalModel:            requestModelForThisFrame,
 					RoutingModel:             routingModel,
 					UpstreamModel:            model,
@@ -724,13 +728,14 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 				))
 				if hooks != nil && hooks.AfterTurn != nil {
 					hooks.AfterTurn(TurnCapture{
-						Turn:               turnNo,
-						StartedAt:          turnPayload.StartedAt,
-						RequestBody:        turnPayload.RequestBody,
-						OriginalModel:      turnPayload.OriginalModel,
-						PreviousResponseID: turnPayload.PreviousResponseID,
-						Result:             turnResult,
-						PayloadSource:      turnPayload.Source,
+						Turn:                turnNo,
+						StartedAt:           turnPayload.StartedAt,
+						RequestBody:         turnPayload.RequestBody,
+						ClientRequestedFast: turnPayload.ClientRequestedFast,
+						OriginalModel:       turnPayload.OriginalModel,
+						PreviousResponseID:  turnPayload.PreviousResponseID,
+						Result:              turnResult,
+						PayloadSource:       turnPayload.Source,
 					})
 				}
 			},
@@ -863,13 +868,14 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 		if turnCount == 0 && hooks != nil && hooks.AfterTurn != nil {
 			turnPayload := turnPayloads.Pop()
 			hooks.AfterTurn(TurnCapture{
-				Turn:               1,
-				StartedAt:          turnPayload.StartedAt,
-				RequestBody:        turnPayload.RequestBody,
-				OriginalModel:      turnPayload.OriginalModel,
-				PreviousResponseID: turnPayload.PreviousResponseID,
-				Result:             result,
-				PayloadSource:      turnPayload.Source,
+				Turn:                1,
+				StartedAt:           turnPayload.StartedAt,
+				RequestBody:         turnPayload.RequestBody,
+				ClientRequestedFast: turnPayload.ClientRequestedFast,
+				OriginalModel:       turnPayload.OriginalModel,
+				PreviousResponseID:  turnPayload.PreviousResponseID,
+				Result:              result,
+				PayloadSource:       turnPayload.Source,
 			})
 		}
 		return nil
@@ -931,13 +937,14 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 	if hooks != nil && hooks.AfterTurn != nil && turnPayloads.Len() > 0 {
 		turnPayload := turnPayloads.Pop()
 		hooks.AfterTurn(TurnCapture{
-			Turn:               turnCount + 1,
-			StartedAt:          turnPayload.StartedAt,
-			RequestBody:        turnPayload.RequestBody,
-			OriginalModel:      turnPayload.OriginalModel,
-			PreviousResponseID: turnPayload.PreviousResponseID,
-			Err:                turnErr,
-			PayloadSource:      turnPayload.Source,
+			Turn:                turnCount + 1,
+			StartedAt:           turnPayload.StartedAt,
+			RequestBody:         turnPayload.RequestBody,
+			ClientRequestedFast: turnPayload.ClientRequestedFast,
+			OriginalModel:       turnPayload.OriginalModel,
+			PreviousResponseID:  turnPayload.PreviousResponseID,
+			Err:                 turnErr,
+			PayloadSource:       turnPayload.Source,
 		})
 	}
 	return turnErr

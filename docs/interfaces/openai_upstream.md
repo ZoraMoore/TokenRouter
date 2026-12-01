@@ -220,7 +220,7 @@ TokenRouter 同时支持原生 Remote Compaction V2 与旧版 `/responses/compac
 ### TTFT、Codex 基础指令与 Responses Lite
 
 - TTFT 统计：HTTP/SSE、Chat/Messages 转换和文本 WS 使用全局 `ttft_mode`（首包取首个非心跳事件，首字取首个有效内容），不影响 HTTP 提交、首输出超时与重试判定，也不为非流式、图片或纯 usage 终态补造时间。
-- 默认 `instructions`：OpenAI OAuth 按最终上游模型（含提供商映射与 Compact 覆盖）补齐默认指令。`gpt-6` / `gpt-6-astra*` 用 Astra 提示词，`gpt-6.1-sol` / `gpt-6.1-terra` 用各自提示词（识别推理档位、`-openai-compact` 与供应商前缀），其余按 Codex / GPT-5.1 / GPT-5.2 匹配并回退 GPT-5.5。OAuth passthrough 允许省略 `instructions`，非空字符串原样保留，空白或非字符串在本地拒绝。
+- 默认 `instructions`。OpenAI OAuth 按最终上游模型选择提示词，包含提供商映射、Compact 覆盖和图片主控选择。具名 GPT-6、6.1 和 6.2 变体使用对应的生产模板，通用 Codex 型号使用 Codex 模板，其他型号回退到 GPT-5.6。识别型号时去掉受支持的供应商前缀、推理档位和 Compact 后缀。OAuth 透传允许省略顶层指令，有效的显式指令仍按调用方提供的内容处理。
 
 普通 Codex 转发按最终上游模型选择指令的位置。GPT-6.2、Sol 和 Astra 把 `input` 里的 `system` 原位转成 `developer`。请求缺少逐轮指令、允许补默认且未携带 `previous_response_id` 时，网关把内置基础指令放在第一条 `developer`，供全量历史重放时匹配相同的前缀。顶层 `instructions` 用于本轮指令，也可携带图片工具的桥接说明。
 

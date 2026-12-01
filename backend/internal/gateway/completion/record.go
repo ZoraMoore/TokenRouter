@@ -365,8 +365,6 @@ func (s *Recorder) RecordOpenAI(ctx context.Context, input *Input) error {
 	multiplier, imageMultiplier := ComputePeakAwareMultipliers(apiKey, baseMultiplier, rateNow)
 	videoMultiplier := baseMultiplier
 
-	var cost *CostBreakdown
-	var err error
 	billingModel := OpenAIUsageBillingModel(result, input.PricingUsageFields)
 	billingModels := s.models.Candidates(billingModel, result.BillingModel, input.GroupMappedModel, input.OriginalModel, result.UpstreamModel, result.Model)
 	billingModels = s.FilterCompatibleClaudeBillingCandidates(ctx, provider, apiKey, billingModels)
@@ -374,19 +372,11 @@ func (s *Recorder) RecordOpenAI(ctx context.Context, input *Input) error {
 	if result.ServiceTier != nil {
 		serviceTier = strings.TrimSpace(*result.ServiceTier)
 	}
-	cost, err = s.CalculateOpenAIRecordUsageCostAt(
-		ctx,
-		result,
-		apiKey,
-		billingModels,
-		multiplier,
-		imageMultiplier,
-		videoMultiplier,
-		baseMultiplier,
-		tokens,
-		serviceTier,
-		rateNow,
-	)
+	calculateCost := func(tier string, source openAITokenPriceSource) (*CostBreakdown, error) {
+		return s.calculateOpenAIRecordUsageCostAt(ctx, result, apiKey, billingModels, multiplier,
+			imageMultiplier, videoMultiplier, baseMultiplier, tokens, tier, rateNow, source)
+	}
+	cost, err := calculateCost(serviceTier, openAIGroupTokenPrice)
 	if err != nil {
 		if !IsUsagePricingUnavailableError(err) {
 			return err
@@ -401,37 +391,40 @@ func (s *Recorder) RecordOpenAI(ctx context.Context, input *Input) error {
 		cost = &CostBreakdown{BillingMode: mode}
 	}
 
-	// Recalculate a standard user base independently of the premium model cost,
-	// then pass that base to subscription/balance allocation while statistics retain TotalCost.
-	var billingBaseAmountUSD *float64
-	if GroupBillsOpenAIFastAtStandard(apiKey, billingProvider, serviceTier) && cost != nil {
-		standardCost, standardErr := s.CalculateOpenAIRecordUsageCostAt(
-			ctx,
-			result,
-			apiKey,
-			billingModels,
-			multiplier,
-			imageMultiplier,
-			videoMultiplier,
-			baseMultiplier,
-			tokens,
-			"",
-			rateNow,
-		)
+	// Client-selected Fast can use catalog token rates on the executed provider.
+	// A missing catalog quote falls through to the group's Standard-priced Fast
+	// rule. Provider statistics keep the group-priced TotalCost in both cases.
+	var userCost *CostBreakdown
+	if cost != nil && cost.BillingMode == string(BillingModeToken) && provider.OpenAIDefaultFastPricingEnabled &&
+		input.ClientRequestedFast && isOpenAIFastBillingTier(serviceTier) {
+		var catalogErr error
+		userCost, catalogErr = calculateCost(serviceTier, openAICatalogTokenPrice)
+		if catalogErr != nil {
+			if !IsUsagePricingUnavailableError(catalogErr) {
+				return catalogErr
+			}
+			userCost = nil
+		}
+	}
+	if userCost == nil && cost != nil && GroupBillsOpenAIFastAtStandard(apiKey, billingProvider, serviceTier) {
+		var standardErr error
+		userCost, standardErr = calculateCost("", openAIGroupTokenPrice)
 		if standardErr != nil {
 			if !IsUsagePricingUnavailableError(standardErr) {
 				return standardErr
 			}
-			// A missing standard price makes the user allocation base zero; premium TotalCost
-			// remains available to provider statistics and its separate quota-cost calculation.
+			// No Standard price means a zero user allocation. Provider costs
+			// remain available for statistics and provider quota settlement.
 			s.observeEvent(BillingEvent{Kind: "standard_pricing_missing", Component: "service.openai_gateway", RequestID: input.RequestID, Err: standardErr})
-			standardCost = &CostBreakdown{}
+			userCost = &CostBreakdown{}
 		}
-		standardBase := standardCost.TotalCost
-		billingBaseAmountUSD = &standardBase
-		cost.ActualCost = standardCost.ActualCost
-		if standardCost.CacheWrite != nil {
-			cost.CacheWrite = standardCost.CacheWrite
+	}
+	var billingBaseAmountUSD *float64
+	if userCost != nil {
+		billingBaseAmountUSD = &userCost.TotalCost
+		cost.ActualCost = userCost.ActualCost
+		if userCost.CacheWrite != nil {
+			cost.CacheWrite = userCost.CacheWrite
 		}
 	}
 

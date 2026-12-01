@@ -72,6 +72,7 @@ func ProjectCompletionProvider(v *provider.Record) *completion.ProviderSnapshot 
 		RateMultiplier:                   v.BillingRateMultiplier(),
 		OpenAI:                           v.IsOpenAI(),
 		OpenAIResponseTierBillingEnabled: v.OpenAIResponseTierBillingEnabled(),
+		OpenAIDefaultFastPricingEnabled:  v.OpenAIDefaultFastPricingEnabled(),
 		ResetForbiddenCounterOnSuccess:   v.UsesCountedForbiddenPolicy(),
 		RequiresExplicitClaudePricing:    v.RequiresExplicitClaudePricing(),
 		OAuthLike:                        v.IsOpenAIOAuthLike(),

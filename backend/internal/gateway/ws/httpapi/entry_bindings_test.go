@@ -301,12 +301,15 @@ func TestPrepareCompletionKeepsTurnIdentity(t *testing.T) {
 		root:     &openAIWSEntryAdapter{bindings: Bindings{Common: openaiattempt.Bindings{Support: &openaiattempt.Support{}}}, c: c, key: &apikey.APIKey{ID: 1, UserID: 2, User: &identity.User{ID: 2}}},
 		provider: &gatewayprovider.ExecutionProvider{Record: provider.Record{ID: 3, Platform: "openai"}},
 	}
-	for _, id := range []string{"first-turn", "second-turn"} {
+	for i, id := range []string{"first-turn", "second-turn"} {
 		ctx := telemetry.WithChildRequest(root, telemetry.RequestRecord{RequestID: id, State: "running", StartedAt: time.Now()})
 		result := &gatewayws.ForwardResult{RequestID: "response-" + id, Model: "model", OpenAIWSMode: true}
-		input := target.PrepareCompletion(ctx, result, gatewayws.TurnCapture{Turn: 1, StartedAt: time.Now()}, "model", routing.GroupMappingResult{}, nil, false)
+		requestedFast := i == 0
+		capture := gatewayws.TurnCapture{Turn: i + 1, StartedAt: time.Now(), ClientRequestedFast: requestedFast}
+		input := target.PrepareCompletion(ctx, result, capture, "model", routing.GroupMappingResult{}, nil, false)
 		require.Equal(t, id, input.RequestID)
 		require.Equal(t, "response-"+id, input.BillingKey)
+		require.Equal(t, requestedFast, input.ClientRequestedFast)
 	}
 	require.Equal(t, "connection", telemetry.RequestIDValue(c.Request.Context()))
 }

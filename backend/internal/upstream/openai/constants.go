@@ -2,22 +2,24 @@ package openai
 
 import (
 	_ "embed"
+	"encoding/json"
 	"strings"
 )
 
-// constants.go selects embedded Codex instructions by model and defines default
-// provider probe models. GPT-6 Astra, GPT-6.1 Sol, and GPT-6.1 Terra share their
-// alias lookup with passthrough, where recognizing a model also controls
-// whether the gateway fills omitted instructions or rejects an invalid value.
+// constants.go selects the embedded Codex prompt for an outbound model and
+// defines default provider probe models. Provider prefixes, reasoning
+// suffixes, and legacy Compact names can refer to the same template. The
+// selector normalizes those spellings for lookup, preserving the model
+// chosen by routing and the template bytes used by request assembly.
 //
-// The lookup identifies a family independently of prompt availability. A
-// recognized model still requires instructions if its embedded text is blank,
-// so selection then uses the general fallback. For other models, Codex names
-// take precedence over GPT-5 version prefixes, and GPT-5.5 supplies the
-// fallback for models without dedicated text.
+// The versioned model descriptors are loaded at startup. Each descriptor
+// names the model and provides its instruction text separately. Selection
+// accepts that text only for the expected model and uses the GPT-5.6 fallback
+// for unmatched names or invalid dedicated templates. OAuth passthrough
+// validates instruction presence through its own model rules.
 
-// Probe models select ordinary inference and quota-query compatibility targets;
-// callers may override the inference model when testing a configured provider.
+// Probe models select ordinary inference and quota-query compatibility targets.
+// Callers may override the inference model when testing a configured provider.
 const (
 	// DefaultTestModel is the default model for OpenAI provider probes.
 	DefaultTestModel = "gpt-5.4"
@@ -26,135 +28,150 @@ const (
 	CodexUsageProbeModel = "codex-auto-review"
 )
 
-// Embedded instruction strings retain their authored contents; model selection
-// checks availability and returns the prompt appropriate to the requested family.
+// Embedded prompts retain the production template bytes so request paths
+// can draw identical instructions from the same model selection.
 var (
 	// DefaultInstructions contains the embedded GPT-5-Codex base prompt.
 	//
 	//go:embed instructions.txt
 	DefaultInstructions string
 
-	// instructionsGPT51 is the embedded GPT-5.1 coding prompt. Model selection also
-	// uses the GPT-5.2 and GPT-5.5 prompts below; GPT-5.5 covers models without a dedicated prompt.
-	//
-	//go:embed instructions_gpt5_1.txt
-	instructionsGPT51 string
+	// Plaintext prompts come from the production Codex rust-v0.172.0 resources.
+	// GPT-5.6 is the fallback for models without a matching model-specific prompt.
 
-	//go:embed instructions_gpt5_2.txt
-	instructionsGPT52 string
+	//go:embed instructions_gpt5_6.txt
+	instructionsGPT56 string
 
-	//go:embed instructions_gpt5_5.txt
-	instructionsGPT55 string
-
-	// instructionsGPT6Astra comes from openai/codex models.json at 121f91fd5d9d,
-	// as vendored in sub2api's instructions_gpt6_astra.txt.
-	//
 	//go:embed instructions_gpt6_astra.txt
 	instructionsGPT6Astra string
 
-	// instructionsGPT61Sol is model_messages.instructions_template from
-	// openai/codex models.json at b1e72963c3b71a9265a551e54beff078384efed9,
-	// extracted from sub2api's codex_gpt61_sol.json for direct embedding.
-	//
-	//go:embed instructions_gpt6_1_sol.txt
-	instructionsGPT61Sol string
+	//go:embed instructions_gpt6_sol.txt
+	instructionsGPT6Sol string
 
-	// instructionsGPT61Terra is model_messages.instructions_template from
-	// openai/codex models.json at 126a0ee92ed2c5e73cd8a8f7e37563e8527552d7,
-	// extracted from sub2api's codex_gpt61_terra.json for direct embedding.
-	//
-	//go:embed instructions_gpt6_1_terra.txt
-	instructionsGPT61Terra string
+	//go:embed instructions_gpt6_luna.txt
+	instructionsGPT6Luna string
+
+	// Model descriptors retain their slugs and source templates so startup can
+	// verify the association before storing each prompt with its canonical ID.
+
+	//go:embed codex_gpt61_sol.json
+	codexGPT61Sol string
+
+	//go:embed codex_gpt61_terra.json
+	codexGPT61Terra string
+
+	//go:embed codex_gpt62_sol.json
+	codexGPT62Sol string
+
+	//go:embed codex_gpt62_astra.json
+	codexGPT62Astra string
+
+	// codexBasePrompts maps canonical model IDs to the raw templates read during
+	// package initialization. Selection handles descriptors with unavailable text.
+	codexBasePrompts = map[string]string{
+		"codex":         DefaultInstructions,
+		"gpt-5.6":       instructionsGPT56,
+		"gpt-6-astra":   instructionsGPT6Astra,
+		"gpt-6-sol":     instructionsGPT6Sol,
+		"gpt-6-luna":    instructionsGPT6Luna,
+		"gpt-6.1-sol":   codexTemplateFromDescriptor("gpt-6.1-sol", codexGPT61Sol),
+		"gpt-6.1-terra": codexTemplateFromDescriptor("gpt-6.1-terra", codexGPT61Terra),
+		"gpt-6.2-sol":   codexTemplateFromDescriptor("gpt-6.2-sol", codexGPT62Sol),
+		"gpt-6.2-astra": codexTemplateFromDescriptor("gpt-6.2-astra", codexGPT62Astra),
+	}
 )
 
-// latestCodexInstructions returns the latest embedded prompt, selecting
-// DefaultInstructions when it is blank. The selected string is returned as
-// embedded, so whitespace checking does not rewrite prompt content.
-func latestCodexInstructions() string {
-	if v := strings.TrimSpace(instructionsGPT55); v != "" {
-		return instructionsGPT55
+// CodexBaseInstructionsForModel returns the raw embedded template selected for
+// the supplied outbound model. Unknown names and unavailable dedicated
+// templates use GPT-5.6, followed by the generic Codex prompt if the GPT-5.6
+// text is blank. Callers that synthesize instructions trim their outer space.
+func CodexBaseInstructionsForModel(model string) string {
+	if prompt := codexBasePrompts[codexPromptModelID(model)]; strings.TrimSpace(prompt) != "" {
+		return prompt
 	}
-	// A blank latest prompt still needs usable synthesized instructions; the
-	// Codex base prompt supplies that recovery value without altering embedded text.
+	// Use a stable fallback for unmatched models and invalid descriptors so
+	// repeated requests for those models share the same synthesized prefix.
+	if strings.TrimSpace(instructionsGPT56) != "" {
+		return instructionsGPT56
+	}
 	return DefaultInstructions
 }
 
-// CodexBaseInstructionsForModel selects an embedded prompt for the supplied
-// model name. GPT-6 Astra, GPT-6.1 Sol, and GPT-6.1 Terra accept provider
-// prefixes and use their dedicated text when available. For the remaining names,
-// a Codex name takes precedence over the GPT-5 version prefixes. Unknown models
-// and matched families with missing dedicated text use latestCodexInstructions
-// so callers can still synthesize the request's instructions.
-func CodexBaseInstructionsForModel(model string) string {
-	m := strings.ToLower(strings.TrimSpace(model))
-	if instructions, matched := gpt6CodexInstructions(m); matched {
-		if strings.TrimSpace(instructions) != "" {
-			return instructions
+// codexPromptModelID resolves a model name to its embedded template identity.
+// It accepts recognized effort and Compact suffixes for named models. An
+// empty result selects the general fallback, and model capabilities still
+// determine whether a particular effort or endpoint is allowed.
+func codexPromptModelID(model string) string {
+	model = canonicalCodexPromptModel(model)
+	for _, base := range [...]string{
+		"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna",
+	} {
+		if model == base {
+			return base
 		}
-		// A matched family with a blank prompt still needs usable instructions,
-		// so use the same fallback as for models without dedicated text.
-		return latestCodexInstructions()
+		suffix, ok := strings.CutPrefix(model, base+"-")
+		if !ok {
+			continue
+		}
+		switch suffix {
+		case "none", "low", "medium", "high", "xhigh", "max", "openai-compact":
+			return base
+		case "minimal":
+			if strings.HasPrefix(base, "gpt-6.") {
+				return base
+			}
+		}
+		break
 	}
-
 	switch {
-	case strings.Contains(m, "codex"):
-		return DefaultInstructions
-	case strings.HasPrefix(m, "gpt-5.5"):
-		return latestCodexInstructions()
-	case strings.HasPrefix(m, "gpt-5.2"):
-		if v := strings.TrimSpace(instructionsGPT52); v != "" {
-			return instructionsGPT52
-		}
-	case strings.HasPrefix(m, "gpt-5.1"):
-		if v := strings.TrimSpace(instructionsGPT51); v != "" {
-			return instructionsGPT51
-		}
+	case model == "gpt-6", model == "gpt-6-astra", strings.HasPrefix(model, "gpt-6-astra-"):
+		return "gpt-6-astra"
+	case strings.Contains(model, "codex"):
+		return "codex"
+	case strings.HasPrefix(model, "gpt-5.6"):
+		return "gpt-5.6"
+	default:
+		return ""
 	}
-	// Unknown families and blank GPT-5 prompts use the latest available
-	// instruction body so OAuth requests still receive a usable default.
-	return latestCodexInstructions()
 }
 
-// gpt6CodexInstructions returns the embedded prompt and whether a lowercase
-// name belongs to a supported GPT-6 family. The match remains true for empty
-// embedded text so passthrough still requires instructions for that model.
-func gpt6CodexInstructions(model string) (string, bool) {
-	// Normalize GPT-6 spellings in this lookup so callers keep the original
-	// name for existing GPT-5 and Codex matching.
-	model = strings.TrimSpace(model[strings.LastIndexByte(model, '/')+1:])
+// canonicalCodexPromptModel normalizes the last model-name segment for
+// template lookup. It collapses spelling differences in provider-prefixed
+// aliases, retaining suffixes so the caller can decide how to match them.
+func canonicalCodexPromptModel(model string) string {
+	if slash := strings.LastIndexByte(model, '/'); slash >= 0 {
+		model = model[slash+1:]
+	}
+	model = strings.ToLower(strings.TrimSpace(model))
 	model = strings.ReplaceAll(model, "_", "-")
 	model = strings.Join(strings.Fields(model), "-")
 	for strings.Contains(model, "--") {
 		model = strings.ReplaceAll(model, "--", "-")
 	}
-
-	switch {
-	case isGPT61InstructionModel(model, "gpt-6.1-sol"):
-		return instructionsGPT61Sol, true
-	case isGPT61InstructionModel(model, "gpt-6.1-terra"):
-		return instructionsGPT61Terra, true
-	case model == "gpt-6", model == "gpt-6-astra", strings.HasPrefix(model, "gpt-6-astra-"):
-		return instructionsGPT6Astra, true
-	default:
-		return "", false
+	if suffix, ok := strings.CutPrefix(model, "gpt5"); ok {
+		return "gpt-5" + suffix
 	}
+	return model
 }
 
-// isGPT61InstructionModel reports whether a normalized name selects the prompt
-// for the supplied GPT-6.1 base model. It recognizes the effort and Compact
-// suffixes used by sub2api for identification, independently of effort validation.
-func isGPT61InstructionModel(model, base string) bool {
-	if model == base {
-		return true
+// codexTemplateFromDescriptor extracts the verbatim template for the expected
+// model slug. Invalid JSON, mismatched model identity, and blank prompt text
+// yield an empty value so the selector can use its fallback.
+func codexTemplateFromDescriptor(model string, descriptor string) string {
+	var metadata struct {
+		Slug          string `json:"slug"` // embedded model identifier
+		ModelMessages struct {
+			InstructionsTemplate string `json:"instructions_template"` // unmodified instruction text
+		} `json:"model_messages"` // model-specific message settings
 	}
-	suffix, ok := strings.CutPrefix(model, base+"-")
-	if !ok {
-		return false
+	// An unreadable descriptor or a mismatched slug leaves the model mapped to
+	// the common fallback instead of giving callers an empty or unrelated prefix.
+	if err := json.Unmarshal([]byte(descriptor), &metadata); err != nil || metadata.Slug != model {
+		return ""
 	}
-	switch suffix {
-	case "none", "minimal", "low", "medium", "high", "xhigh", "max", "openai-compact":
-		return true
-	default:
-		return false
+	prompt := metadata.ModelMessages.InstructionsTemplate
+	if strings.TrimSpace(prompt) == "" {
+		return ""
 	}
+	return prompt
 }

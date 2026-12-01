@@ -10,6 +10,15 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/billing/pricing"
 )
 
+const (
+	openAIGroupTokenPrice openAITokenPriceSource = iota
+	openAICatalogTokenPrice
+)
+
+// openAITokenPriceSource controls which token card is used. Search and
+// independent media charges always use the configured group amounts.
+type openAITokenPriceSource uint8
+
 // pricing.go selects charge modes and calculates costs from captured token,
 // media, and search usage. Observed media counts do not by themselves select
 // the charge mode. An effective configured token card can charge image or video
@@ -314,6 +323,23 @@ func (s *Recorder) CalculateOpenAIRecordUsageCostAt(
 	serviceTier string,
 	pricingAt time.Time,
 ) (*CostBreakdown, error) {
+	return s.calculateOpenAIRecordUsageCostAt(ctx, result, apiKey, billingModels, multiplier, imageMultiplier, videoMultiplier, webSearchMultiplier, tokens, serviceTier, pricingAt, openAIGroupTokenPrice)
+}
+
+func (s *Recorder) calculateOpenAIRecordUsageCostAt(
+	ctx context.Context,
+	result *Result,
+	apiKey *KeySnapshot,
+	billingModels []string,
+	multiplier float64,
+	imageMultiplier float64,
+	videoMultiplier float64,
+	webSearchMultiplier float64,
+	tokens UsageTokens,
+	serviceTier string,
+	pricingAt time.Time,
+	priceSource openAITokenPriceSource,
+) (*CostBreakdown, error) {
 	billingModel := firstUsageBillingModel(billingModels)
 	if result != nil && result.WebSearchCalls > 0 {
 		// Alpha Search calls select their dedicated operation charge even if other
@@ -362,7 +388,7 @@ func (s *Recorder) CalculateOpenAIRecordUsageCostAt(
 			if candidate == "" {
 				continue
 			}
-			cost, err := s.CalculateOpenAIRecordUsageTokenCostAt(
+			cost, err := s.calculateOpenAIRecordUsageTokenCostAt(
 				ctx,
 				apiKey,
 				candidate,
@@ -371,6 +397,7 @@ func (s *Recorder) CalculateOpenAIRecordUsageCostAt(
 				tokens,
 				serviceTier,
 				ForwardResultReasoningEffort(result),
+				priceSource,
 			)
 			if err == nil {
 				tokenCost = cost
@@ -455,28 +482,40 @@ func (s *Recorder) CalculateOpenAIRecordUsageTokenCostAt(
 	serviceTier string,
 	reasoningEffort string,
 ) (*CostBreakdown, error) {
-	if s.resolver != nil && apiKey.Group != nil {
-		gid := apiKey.Group.ID
-		return s.billingService.CalculateCostUnified(CostInput{
-			Ctx:     ctx,
-			Model:   billingModel,
-			GroupID: &gid,
+	return s.calculateOpenAIRecordUsageTokenCostAt(ctx, apiKey, billingModel, multiplier, pricingAt, tokens, serviceTier, reasoningEffort, openAIGroupTokenPrice)
+}
 
-			Tokens:                  tokens,
-			RequestCount:            1,
-			RateMultiplier:          multiplier,
-			PricingAt:               pricingAt,
-			ServiceTier:             serviceTier,
-			ReasoningEffort:         reasoningEffort,
-			DefaultCacheWriteFamily: pricing.CacheWriteFamilyOpenAI,
-			Resolver:                s.resolver,
-		})
-	}
-	return s.billingService.CalculateCostUnified(CostInput{
+// calculateOpenAIRecordUsageTokenCostAt only supplies a group ID for group
+// quotes. A catalog quote keeps the exact tier, time, cache family, and effort
+// while the resolver skips the configured group token card.
+func (s *Recorder) calculateOpenAIRecordUsageTokenCostAt(
+	ctx context.Context,
+	apiKey *KeySnapshot,
+	billingModel string,
+	multiplier float64,
+	pricingAt time.Time,
+	tokens UsageTokens,
+	serviceTier string,
+	reasoningEffort string,
+	priceSource openAITokenPriceSource,
+) (*CostBreakdown, error) {
+	input := CostInput{
 		Ctx: ctx, Model: billingModel, Tokens: tokens, RateMultiplier: multiplier,
 		PricingAt: pricingAt, ServiceTier: serviceTier, ReasoningEffort: reasoningEffort,
 		DefaultCacheWriteFamily: pricing.CacheWriteFamilyOpenAI,
-	})
+	}
+	if s.resolver != nil {
+		if priceSource == openAICatalogTokenPrice {
+			input.Resolver = s.resolver
+			input.RequestCount = 1
+		} else if apiKey.Group != nil {
+			gid := apiKey.Group.ID
+			input.GroupID = &gid
+			input.Resolver = s.resolver
+			input.RequestCount = 1
+		}
+	}
+	return s.billingService.CalculateCostUnified(input)
 }
 
 // defaultCompletionCacheWriteFamily selects the protocol fallback cache-write
@@ -718,6 +757,11 @@ func GroupBillsOpenAIFastAtStandard(apiKey *KeySnapshot, provider *ProviderSnaps
 	if provider == nil || !provider.OpenAI || !apiKey.Group.SupportsOpenAIFast {
 		return false
 	}
+	return isOpenAIFastBillingTier(serviceTier)
+}
+
+// isOpenAIFastBillingTier recognizes both spellings of the premium Fast tier.
+func isOpenAIFastBillingTier(serviceTier string) bool {
 	switch normalizeBillingServiceTier(serviceTier) {
 	case "priority", "fast":
 		return true

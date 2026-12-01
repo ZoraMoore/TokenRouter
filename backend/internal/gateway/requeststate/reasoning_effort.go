@@ -340,3 +340,9 @@ func nestedMapString(root map[string]any, keys ...string) string {
 	}
 	return strings.TrimSpace(leaf)
 }
+
+// ClientRequestedOpenAIFast reports explicit Fast or priority in a pre-policy
+// OpenAI request. Missing, malformed, or standard tiers leave the flag false.
+func ClientRequestedOpenAIFast(body []byte) bool {
+	return openai.ServiceTierValue(gjson.GetBytes(body, "service_tier").String()) == openai.ServiceTierPriority
+}

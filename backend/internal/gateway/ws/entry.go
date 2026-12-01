@@ -41,8 +41,10 @@ import (
 // triggers an internal session abort that also reaches HTTP bridge work
 // detached from ordinary client cancellation. Provider replacement retains
 // request-record identity and requires a safe current-turn payload after a
-// later failure; local policy and preemption exits keep their distinct close
-// and health-reporting behavior.
+// later failure. It carries the client's Fast selection independently because
+// that replay payload can contain the previous route's policy-applied tier.
+// Local policy and preemption exits keep their distinct close and
+// health-reporting behavior.
 
 // RunEntry performs upgraded connection admission, provider attempts, and
 // per-turn completion through the supplied bindings. Callers supply a nonnil
@@ -59,7 +61,8 @@ import (
 // AfterTurn records completed connection response IDs, releases resources, and
 // captures accounting or risk outcomes, skipping normal submission for local
 // warmup. Later-turn failover requires a self-contained retry payload so
-// replacement cannot repeat the initial request.
+// replacement cannot repeat the initial request. It carries the captured Fast
+// selection separately from that rewritten payload.
 func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSocket, firstMessage []byte) {
 	// A lost Key turn lease signals the separate session abort, reaching HTTP
 	// bridge work that detached itself from ordinary client cancellation.
@@ -74,6 +77,7 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 		p.Close(1008, "invalid JSON payload")
 		return
 	}
+	attemptClientRequestedFast := requeststate.ClientRequestedOpenAIFast(firstMessage)
 	// Apply user replacements before model parsing and moderation, then rewrite
 	// additional tool models with Key rules so session hashing sees the same
 	// accepted first request.
@@ -549,6 +553,8 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 		contextForAttempt := func() context.Context {
 			return telemetry.WithRequestProvider(ctx, provider.ID, provider.RequestIDHeader)
 		}
+		initialClientRequestedFast := attemptClientRequestedFast
+		var retryClientRequestedFast bool
 		hooks := &EntryHooks{
 			ContextForTurn:              func(turn int) context.Context { return attemptRecords.context(contextForAttempt(), turn) },
 			TurnStarted:                 func(turn int, _ time.Time) { _ = attemptRecords.context(contextForAttempt(), turn) },
@@ -731,6 +737,11 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 			},
 			AfterTurn: func(capture TurnCapture) {
 				turn := capture.Turn
+				// A replacement provider can execute the original later turn as its
+				// local first turn with a payload rebuilt from the failed route.
+				if turn == 1 {
+					capture.ClientRequestedFast = initialClientRequestedFast
+				}
 				result := capture.Result
 				turnErr := capture.Err
 				if turnErr == nil && result != nil {
@@ -740,6 +751,9 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 				// failed attempt that can select another provider retains the same logical
 				// turn identity and allowance.
 				_, requestRetry := p.Failover(turnErr)
+				if turnErr != nil && requestRetry {
+					retryClientRequestedFast = capture.ClientRequestedFast
+				}
 				requestCtx := attemptRecords.finish(contextForAttempt(), capture, provider.ID, provider.Platform, turnErr != nil && requestRetry)
 				if turnErr == nil || !requestRetry {
 					releaseKey()
@@ -861,6 +875,9 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 				}
 				wsAttemptMessage = nextAttemptMessage
 				if retryCurrentTurn {
+					// The replay body can reflect the failed provider's tier policy.
+					// Carry the captured client selection into the replacement attempt.
+					attemptClientRequestedFast = retryClientRequestedFast
 					previousResponseID = ""
 					reqLog.Warn("openai.websocket_current_turn_failover_retry",
 						EntryInt64("provider_id", provider.ID),

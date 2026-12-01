@@ -429,8 +429,8 @@ func (r *gatewayTTLSettingRepo) Delete(_ context.Context, key string) error {
 
 // TestWSResponseCreate_IngressFiltersServiceTierBeforeUpstream sends fast
 // through a configured priority filter over a real socket. The client receives
-// completion and the single captured request retains type/model while omitting
-// service_tier before upstream delivery.
+// completion and the upstream request omits service_tier. The turn capture
+// retains the client's Fast selection for settlement.
 func TestWSResponseCreate_IngressFiltersServiceTierBeforeUpstream(t *testing.T) {
 	options := &wsFixtureOptions{}
 	options.Request.URLPolicy.Enabled = false
@@ -480,6 +480,7 @@ func TestWSResponseCreate_IngressFiltersServiceTierBeforeUpstream(t *testing.T) 
 	// then close the client before waiting for return. The captured upstream
 	// map is inspected after that return so filtering has finished.
 	serverErrCh := make(chan error, 1)
+	turns := make(chan ws.OpenAITurnCapture, 1)
 	wsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 			CompressionMode: websocket.CompressionContextTakeover,
@@ -504,7 +505,8 @@ func TestWSResponseCreate_IngressFiltersServiceTierBeforeUpstream(t *testing.T) 
 			serverErrCh <- readErr
 			return
 		}
-		serverErrCh <- svc.ProxyResponsesWebSocketFromClient(r.Context(), ginCtx, conn, provider, "sk-test", firstMessage, nil)
+		hooks := &ws.OpenAIIngressHooks{AfterTurn: func(capture ws.OpenAITurnCapture) { turns <- capture }}
+		serverErrCh <- svc.ProxyResponsesWebSocketFromClient(r.Context(), ginCtx, conn, provider, "sk-test", firstMessage, hooks)
 	}))
 	defer wsServer.Close()
 
@@ -539,6 +541,12 @@ func TestWSResponseCreate_IngressFiltersServiceTierBeforeUpstream(t *testing.T) 
 	require.False(t, hasServiceTier, "上游收到的 response.create 不应包含 service_tier 字段（已被 fast policy filter 删除）")
 	require.Equal(t, "response.create", upstream["type"])
 	require.Equal(t, "gpt-5.5", upstream["model"])
+	select {
+	case capture := <-turns:
+		require.True(t, capture.ClientRequestedFast, "turn capture should retain the filtered client Fast tier")
+	case <-time.After(2 * time.Second):
+		t.Fatal("missing pooled turn capture")
+	}
 }
 
 // TestWSResponseCreate_IngressBlockSendsErrorEventAndSkipsUpstream submits a
@@ -2100,7 +2108,8 @@ func TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_PassthroughModeR
 // routes a client alias through an HTTP bridge provider mapping. The client
 // receives delta and response.done with repaired image status, while the
 // result records mapped model, max effort, cached usage and observed timing
-// from one streaming HTTP request.
+// from one streaming HTTP request. The captured Fast selection survives
+// removal of the out-of-policy service tier from that request.
 func TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_HTTPBridgeModeRelaysHTTPStream(t *testing.T) {
 	options := &wsFixtureOptions{}
 	options.Request.URLPolicy.Enabled = false
@@ -2147,9 +2156,10 @@ func TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_HTTPBridgeModeRe
 	// done frames. After server exit, those captures identify the one mapped
 	// HTTP request used by this turn.
 	serverErrCh := make(chan error, 1)
-	resultCh := make(chan *forwardcore.OpenAIResult, 1)
+	resultCh := make(chan ws.OpenAITurnCapture, 1)
 	routingCallCh := make(chan string, 1)
 	hooks := &ws.OpenAIIngressHooks{
+		ResolveFastModePolicy: func(int) string { return "force_off" },
 		ResolveRoutingModel: func(turn int, requestedModel string, _ []byte) (string, error) {
 			routingCallCh <- fmt.Sprintf("%d:%s", turn, requestedModel)
 			if turn != 1 || requestedModel != "client-bridge-model" {
@@ -2159,7 +2169,7 @@ func TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_HTTPBridgeModeRe
 		},
 		AfterTurn: func(capture ws.OpenAITurnCapture) {
 			if capture.Err == nil && capture.Result != nil {
-				resultCh <- capture.Result
+				resultCh <- capture
 			}
 		},
 	}
@@ -2208,7 +2218,7 @@ func TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_HTTPBridgeModeRe
 	}()
 
 	writeCtx, cancelWrite := context.WithTimeout(context.Background(), 3*time.Second)
-	err = clientConn.Write(writeCtx, websocket.MessageText, []byte(`{"type":"response.create","model":"client-bridge-model","reasoning":{"effort":"max"},"stream":false}`))
+	err = clientConn.Write(writeCtx, websocket.MessageText, []byte(`{"type":"response.create","model":"client-bridge-model","reasoning":{"effort":"max"},"stream":false,"service_tier":"fast"}`))
 	cancelWrite()
 	require.NoError(t, err)
 
@@ -2239,7 +2249,9 @@ func TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_HTTPBridgeModeRe
 	}
 
 	select {
-	case result := <-resultCh:
+	case capture := <-resultCh:
+		require.True(t, capture.ClientRequestedFast)
+		result := capture.Result
 		require.Equal(t, "resp_http_bridge_1", result.RequestID)
 		require.Equal(t, "client-bridge-model", result.Model)
 		require.Equal(t, "upstream-bridge-model", result.UpstreamModel)
@@ -2261,6 +2273,7 @@ func TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_HTTPBridgeModeRe
 	require.Equal(t, "https://api.openai.com/v1/responses", upstream.lastReq.URL.String())
 	require.True(t, gjson.GetBytes(upstream.lastBody, "stream").Bool())
 	require.False(t, gjson.GetBytes(upstream.lastBody, "type").Exists())
+	require.False(t, gjson.GetBytes(upstream.lastBody, "service_tier").Exists())
 }
 
 // TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_PassthroughBridgeBoundaries
@@ -8047,6 +8060,61 @@ func startPassthroughLifecycleServerWithHooks(
 		serverErr <- svc.ProxyResponsesWebSocketFromClient(controlCtx, ginCtx, conn, provider, "sk-test", firstMessage, hooks)
 	}))
 	return server, serverErr
+}
+
+// TestPassthroughLifecycleTracksClientFastPerTurn sends three turns through
+// the dedicated relay, selecting Fast only on the second. Every terminal
+// callback retains its own client choice and the forwarded tier.
+func TestPassthroughLifecycleTracksClientFastPerTurn(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	upstream := newStagedPassthroughConn()
+	options := passthroughLifecycleConfig()
+	svc := newPassthroughLifecycleService(options, upstream)
+	captures := make(chan ws.OpenAITurnCapture, 3)
+	server, serverErr := startPassthroughLifecycleServerWithHooks(
+		t, ctx, svc, passthroughLifecycleProvider(), func(*gin.Context) *ws.OpenAIIngressHooks {
+			return &ws.OpenAIIngressHooks{AfterTurn: func(capture ws.OpenAITurnCapture) { captures <- capture }}
+		},
+	)
+	defer server.Close()
+	conn := dialPassthroughLifecycleClient(t, server)
+	defer func() { _ = conn.CloseNow() }()
+
+	for i, tier := range []struct {
+		client    string // service tier sent by client
+		forwarded string // service tier sent upstream
+	}{
+		{},
+		{client: "fast", forwarded: "priority"},
+		{client: "flex", forwarded: "flex"},
+	} {
+		if i > 0 {
+			frame := fmt.Appendf(nil, `{"type":"response.create","model":"gpt-5.1","service_tier":%q}`, tier.client)
+			require.NoError(t, conn.Write(ctx, websocket.MessageText, frame))
+		}
+		body := requirePassthroughUpstreamWrite(t, upstream, time.Second)
+		require.Equal(t, tier.forwarded, gjson.GetBytes(body, "service_tier").String())
+		upstream.Send(fmt.Sprintf(`{"type":"response.completed","response":{"id":"resp_fast_%d","model":"gpt-5.1","usage":{"input_tokens":2,"output_tokens":1}}}`, i))
+		_, err := readPassthroughLifecycleFrame(t, conn, time.Second)
+		require.NoError(t, err)
+		select {
+		case capture := <-captures:
+			require.NoError(t, capture.Err)
+			require.Equal(t, i+1, capture.Turn)
+			require.Equal(t, tier.client == "fast", capture.ClientRequestedFast)
+		case <-ctx.Done():
+			t.Fatal("missing dedicated turn capture")
+		}
+	}
+
+	require.NoError(t, conn.Close(websocket.StatusNormalClosure, "done"))
+	select {
+	case err := <-serverErr:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		t.Fatal("dedicated connection did not close")
+	}
 }
 
 // TestPassthroughLifecycle_CyberTerminalEventsMarkBeforeAfterTurn stages

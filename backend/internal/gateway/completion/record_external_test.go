@@ -5067,3 +5067,82 @@ func TestV2GPTImageMiniUsesMeasuredImageTokenPrices(t *testing.T) {
 	require.InDelta(t, 0.0016, cost.ImageOutputCost, 1e-12)
 	require.InDelta(t, 0.002007, cost.ActualCost, 1e-12)
 }
+
+// TestOpenAIGatewayServiceRecordUsage_ProviderDefaultFastPricing compares
+// client-selected and policy-forced Fast on providers with different settings.
+// Usage reports the same group cost while settlement uses the selected user base.
+func TestOpenAIGatewayServiceRecordUsage_ProviderDefaultFastPricing(t *testing.T) {
+	const model = "gpt-5.6-sol"
+	usageRepo := &completiontestkit.UsageLogStore{Inserted: true}
+	svc := newOpenAIRecordUsageServiceForTest(usageRepo, &completiontestkit.UserStore{}, &completiontestkit.SubscriptionStore{}, nil)
+	svc.Dependencies.Prices = billingtestkit.PriceResolver(nil, svc.Dependencies.Calculator)
+	groupID := int64(77)
+	inputPrice, fastMultiplier := 0.001, 3.0
+	apiKey := &apikey.APIKey{
+		ID:      1020,
+		GroupID: &groupID,
+		Group: configureBillingGroup(svc, &routing.Group{
+			ID:             groupID,
+			Status:         billing.StatusActive,
+			Hydrated:       true,
+			RateMultiplier: 0.5,
+		}, pricing.BillingSettings{
+			FreeOpenAIFast:               true,
+			LongContextPricingEnabled:    true,
+			PeakRateMultiplier:           1,
+			BatchImageDiscountMultiplier: 0.5,
+			BatchImageHoldMultiplier:     0.6,
+		}, []routing.ModelPricingEntry{{
+			Models:         []string{model},
+			BillingMode:    routing.BillingModeToken,
+			InputPrice:     &inputPrice,
+			FastMultiplier: &fastMultiplier,
+		}}),
+	}
+	standardTotal := 100 * inputPrice
+	fastCost, err := svc.Dependencies.Calculator.CalculateCostWithServiceTier(model, pricing.UsageTokens{InputTokens: 100}, 0.5, "priority")
+	require.NoError(t, err)
+	require.Greater(t, fastCost.TotalCost, 0.0)
+
+	for _, tc := range []struct {
+		name, requestBody, observedTier, wantTier string
+		enabled                                   bool
+		wantTotal, wantBase                       float64
+	}{
+		{"explicit_fast", `{"service_tier":"fast"}`, "priority", "priority", true, standardTotal * fastMultiplier, fastCost.TotalCost},
+		{"explicit_priority", `{"service_tier":"priority"}`, "priority", "priority", true, standardTotal * fastMultiplier, fastCost.TotalCost},
+		{"other_provider", `{"service_tier":"fast"}`, "priority", "priority", false, standardTotal * fastMultiplier, standardTotal},
+		{"system_fast", `{"service_tier":"auto"}`, "priority", "priority", true, standardTotal * fastMultiplier, standardTotal},
+		{"upstream_downgrade", `{"service_tier":"fast"}`, "default", "default", true, standardTotal, standardTotal},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			serviceTier := "priority"
+			err := svc.RecordOpenAI(context.Background(), &gatewaycapture.OpenAICapture{
+				Result: &forwardcore.OpenAIResult{
+					RequestID:                   "resp_" + tc.name,
+					ServiceTier:                 &serviceTier,
+					UpstreamResponseServiceTier: tc.observedTier,
+					Usage:                       openai.ForwardUsage{InputTokens: 100},
+					Model:                       model,
+				},
+				APIKey: apiKey,
+				User:   &identity.User{ID: 2020},
+				Provider: &providercore.Record{
+					ID:       3020,
+					Platform: capability.PlatformOpenAI,
+					Type:     capability.ProviderTypeAPIKey,
+					Extra:    map[string]any{providercore.OpenAIDefaultFastPricingEnabledKey: tc.enabled},
+				},
+				RequestBody: []byte(tc.requestBody),
+			})
+			require.NoError(t, err)
+			require.NotNil(t, usageRepo.LastLog.ServiceTier)
+			require.Equal(t, tc.wantTier, *usageRepo.LastLog.ServiceTier)
+			require.InDelta(t, tc.wantTotal, usageRepo.LastLog.TotalCost, 1e-10)
+			require.InDelta(t, tc.wantBase*0.5, usageRepo.LastLog.ActualCost, 1e-10)
+			billingRepo := requireOpenAIRecordUsageBillingRepoStub(t, svc)
+			require.InDelta(t, tc.wantBase, billingRepo.LastCmd.BaseAmountUSD, 1e-10)
+			require.InDelta(t, tc.wantBase*0.5, billingRepo.LastCmd.BillableAmountUSD, 1e-10)
+		})
+	}
+}

@@ -71,6 +71,49 @@ func TestProviderCodecQoderCatalogSurvivesCredentialFiltering(t *testing.T) {
 	require.Empty(t, decoded.QoderRequestModelIDs())
 }
 
+// TestProviderCodecKeepsOpenAIBillingFlags round-trips OpenAI pricing
+// choices in both snapshot forms. Cache readers receive stored booleans,
+// including false, while an older snapshot has both settings disabled.
+func TestProviderCodecKeepsOpenAIBillingFlags(t *testing.T) {
+	const tierKey = provider.OpenAIResponseTierBillingEnabledKey
+	const fastKey = provider.OpenAIDefaultFastPricingEnabledKey
+	codec := ProviderCodec{}
+	for _, kind := range []string{provider.ProviderTypeAPIKey, provider.ProviderTypeOAuth} {
+		t.Run(kind, func(t *testing.T) {
+			tierEnabled := kind == provider.ProviderTypeOAuth
+			fastEnabled := !tierEnabled
+			value := &provider.Record{
+				ID:       17,
+				Platform: provider.PlatformOpenAI,
+				Type:     kind,
+				Extra:    map[string]any{tierKey: tierEnabled, fastKey: fastEnabled},
+			}
+			full, metadata, err := codec.Encode(WrapRecord(value))
+			require.NoError(t, err)
+			for _, payload := range [][]byte{full, metadata} {
+				wrapped, err := codec.Decode(payload)
+				require.NoError(t, err)
+				decoded, err := RecordValue(wrapped)
+				require.NoError(t, err)
+				require.Equal(t, tierEnabled, decoded.Extra[tierKey])
+				require.Equal(t, fastEnabled, decoded.Extra[fastKey])
+				require.Equal(t, tierEnabled, decoded.OpenAIResponseTierBillingEnabled())
+				require.Equal(t, fastEnabled, decoded.OpenAIDefaultFastPricingEnabled())
+			}
+
+			value.Extra = nil
+			_, legacyMetadata, err := codec.Encode(WrapRecord(value))
+			require.NoError(t, err)
+			wrapped, err := codec.Decode(legacyMetadata)
+			require.NoError(t, err)
+			decoded, err := RecordValue(wrapped)
+			require.NoError(t, err)
+			require.False(t, decoded.OpenAIResponseTierBillingEnabled())
+			require.False(t, decoded.OpenAIDefaultFastPricingEnabled())
+		})
+	}
+}
+
 // GetModelUsage counts the fixture query and returns an empty result for the
 // configured minute start. Other windows return 1510 daily requests,
 // exceeding the tested free-tier allowance.

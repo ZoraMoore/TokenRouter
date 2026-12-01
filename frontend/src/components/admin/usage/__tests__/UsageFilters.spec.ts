@@ -481,9 +481,9 @@ describe('UsageFilters — cleanup inline mode', () => {
   beforeEach(() => {
     catalogI18n.global.locale.value = 'en'
     mockTeamsList.mockResolvedValue([{ id: 7, name: 'Core Team' }])
-    mockGroupsList.mockResolvedValue({
-      items: [{ id: 12, name: 'Claude Group', display_brand: 'anthropic' }],
-    })
+    mockGroupOptions.mockResolvedValue([
+      { id: 12, name: 'Claude Group', display_brand: 'anthropic' },
+    ])
   })
 
   // Mounting UsageFilters with mode="cleanup" and variant="inline" embeds only the
@@ -527,6 +527,7 @@ describe('UsageFilters — cleanup inline mode', () => {
     })
     await flushPromises()
 
+    expect(mockGroupOptions).toHaveBeenCalledWith({ includeInactive: true })
     expect(wrapper.findComponent({ name: 'FilterDropdown' }).exists()).toBe(false)
     expect(wrapper.findComponent({ name: 'RequestIdFilterField' }).exists()).toBe(false)
 

@@ -7,8 +7,8 @@ import (
 	infraerrors "github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 )
 
-// openai_configuration.go normalizes OpenAI API-key workload and route
-// configuration from current and legacy input.
+// openai_configuration.go validates OpenAI billing flags and normalizes API
+// Key workload and route configuration from current and legacy input.
 // OpenAI API-key compatibility input can name workloads through current or
 // legacy fields, and an omitted field differs from a configured empty set.
 // Full-record normalization supplies defaults when unified protocols are
@@ -20,19 +20,32 @@ import (
 // edits. Current route strings require exact supported values; legacy route
 // values tolerate unknown or mistyped input by selecting the
 // protocol-preserving mode. Compaction switches are normalized for every
-// OpenAI provider before the API-key-specific work. These compatibility values
-// feed later provider-protocol normalization; each caller decides whether to
-// discard a partially normalized record after validation fails.
+// OpenAI provider. API Key and OAuth records also validate their independent
+// boolean billing flags before API-key-specific normalization. These values
+// feed later provider-protocol normalization. Callers decide whether to discard
+// a partially normalized record after validation fails.
 
 // Compatibility keys identify workload and route settings received from older
 // clients before normalization rewrites them into the current provider configuration fields.
 const (
-	LegacyOpenAICapabilitiesCredentialKey = "openai_capabilities"
-	LegacyOpenAIResponsesModeExtraKey     = "openai_responses_mode"
+	LegacyOpenAICapabilitiesCredentialKey = "openai_capabilities"   // legacy workload selection key
+	LegacyOpenAIResponsesModeExtraKey     = "openai_responses_mode" // legacy text route key
 
-	// OpenAIResponseTierBillingEnabledKey 控制 OpenAI API Key 或 OAuth 账号是否按上游返回的档位结算。
+	// OpenAIResponseTierBillingEnabledKey opts in to billing from a provider's response tier.
 	OpenAIResponseTierBillingEnabledKey = "openai_response_tier_billing_enabled"
+	// OpenAIDefaultFastPricingEnabledKey opts in to catalog pricing for client-requested Fast.
+	OpenAIDefaultFastPricingEnabledKey = "openai_default_fast_pricing_enabled"
 )
+
+// openAIBillingFields lists the independently editable pricing switches and
+// their validation reasons.
+var openAIBillingFields = [...]struct {
+	key    string // stored pricing configuration key
+	reason string // invalid-type error reason
+}{
+	{OpenAIResponseTierBillingEnabledKey, "OPENAI_RESPONSE_TIER_BILLING_INVALID"},
+	{OpenAIDefaultFastPricingEnabledKey, "OPENAI_DEFAULT_FAST_PRICING_INVALID"},
+}
 
 // IsOpenAIAPIKeyProvider reports whether a nonnil record uses OpenAI API-key
 // authentication.
@@ -40,35 +53,43 @@ func IsOpenAIAPIKeyProvider(provider *Record) bool {
 	return provider != nil && provider.Platform == PlatformOpenAI && provider.Type == ProviderTypeAPIKey
 }
 
-// OpenAIResponseTierBillingEnabled 只在管理员明确开启时采信该账号的响应档位。
+// OpenAIResponseTierBillingEnabled reports whether this OpenAI API Key or
+// OAuth provider opts in to response-tier billing. The switch requires a
+// stored boolean true, with missing and mistyped settings disabled.
 func (r *Record) OpenAIResponseTierBillingEnabled() bool {
-	if !r.supportsOpenAIResponseTierBilling() {
-		return false
-	}
-	enabled, _ := r.Extra[OpenAIResponseTierBillingEnabledKey].(bool)
-	return enabled
+	return r.supportsOpenAIBillingConfiguration() && r.GetExtraBool(OpenAIResponseTierBillingEnabledKey)
 }
 
-// supportsOpenAIResponseTierBilling 判断账号能否按响应档位结算。
-func (r *Record) supportsOpenAIResponseTierBilling() bool {
-	return r != nil && r.IsOpenAI() && (r.Type == ProviderTypeOAuth || r.Type == ProviderTypeAPIKey)
+// OpenAIDefaultFastPricingEnabled reports whether this OpenAI API Key or OAuth
+// provider opts in to catalog pricing for client-requested Fast. The switch
+// requires a stored boolean true and defaults to false.
+func (r *Record) OpenAIDefaultFastPricingEnabled() bool {
+	return r.supportsOpenAIBillingConfiguration() && r.GetExtraBool(OpenAIDefaultFastPricingEnabledKey)
 }
 
-func validateOpenAIResponseTierBilling(extra map[string]any) error {
-	if value, exists := extra[OpenAIResponseTierBillingEnabledKey]; exists {
-		if _, ok := value.(bool); !ok {
-			return infraerrors.BadRequest("OPENAI_RESPONSE_TIER_BILLING_INVALID", "openai_response_tier_billing_enabled must be a boolean")
+// supportsOpenAIBillingConfiguration reports whether the record can use OpenAI billing flags.
+func (r *Record) supportsOpenAIBillingConfiguration() bool {
+	return r != nil && r.IsOpenAI() && (r.Type == ProviderTypeAPIKey || r.Type == ProviderTypeOAuth)
+}
+
+// HasOpenAIConfigurationPatch reports whether a patch supplies an OpenAI
+// billing, workload, text-route, or continuation key. Presence includes null
+// and invalid values so callers validate their targets and supplied input.
+func HasOpenAIConfigurationPatch(credentials, extra map[string]any) bool {
+	return hasOpenAIBillingPatch(extra) || hasOpenAIProtocolPatch(credentials, extra)
+}
+
+// hasOpenAIBillingPatch reports whether the patch supplied an OpenAI pricing flag.
+func hasOpenAIBillingPatch(extra map[string]any) bool {
+	for _, field := range openAIBillingFields {
+		if _, ok := extra[field.key]; ok {
+			return true
 		}
 	}
-	return nil
+	return false
 }
 
-func HasOpenAIConfigurationPatch(credentials, extra map[string]any) bool {
-	_, billing := extra[OpenAIResponseTierBillingEnabledKey]
-	return billing || hasOpenAIProtocolPatch(credentials, extra)
-}
-
-// hasOpenAIProtocolPatch 识别由 OpenAI API Key 账号管理的协议字段。
+// hasOpenAIProtocolPatch reports whether the patch changes OpenAI API Key protocol settings.
 func hasOpenAIProtocolPatch(credentials, extra map[string]any) bool {
 	if credentials != nil {
 		if _, ok := credentials[OpenAIWorkloadCapabilitiesCredentialKey]; ok {
@@ -93,10 +114,25 @@ func hasOpenAIProtocolPatch(credentials, extra map[string]any) bool {
 	return false
 }
 
+// validateOpenAIBillingConfiguration rejects supplied nonboolean pricing flags.
+// It reads the map without mutation. Missing values preserve their existing
+// defaults, and each supplied field has its own bad-request reason.
+func validateOpenAIBillingConfiguration(extra map[string]any) error {
+	for _, field := range openAIBillingFields {
+		if value, supplied := extra[field.key]; supplied {
+			if _, ok := value.(bool); !ok {
+				return infraerrors.BadRequest(field.reason, field.key+" must be a boolean")
+			}
+		}
+	}
+	return nil
+}
+
 // NormalizeOpenAIAPIKeyConfiguration prepares an OpenAI record's compaction
 // and API-key compatibility settings in place. Nil and other-platform records
 // return nil. OpenAI records validate image-driver overrides and normalize
-// compaction switches before the API-key-specific configuration is processed.
+// compaction switches first. OpenAI API Key and OAuth records also validate
+// their supplied billing switches before API-key-specific processing.
 //
 // API-key credentials and Extra are shallow-copied before compatibility
 // validation. Merely having UpstreamProtocolsKey suppresses workload and
@@ -119,8 +155,8 @@ func NormalizeOpenAIAPIKeyConfiguration(provider *Record) error {
 		provider.Extra["openai_compact_mode"] = provider.GetOpenAICompactMode()
 		provider.Extra[OpenAINativeCompactionV2ModeExtraKey] = provider.GetOpenAINativeCompactionV2Mode()
 	}
-	if provider.supportsOpenAIResponseTierBilling() {
-		if err := validateOpenAIResponseTierBilling(provider.Extra); err != nil {
+	if provider.supportsOpenAIBillingConfiguration() {
+		if err := validateOpenAIBillingConfiguration(provider.Extra); err != nil {
 			return err
 		}
 	}
@@ -151,7 +187,8 @@ func NormalizeOpenAIAPIKeyConfiguration(provider *Record) error {
 // NormalizeOpenAIAPIKeyConfigurationPatch validates and rewrites supplied
 // compatibility fields in the caller's maps. Nil maps and absent settings are
 // skipped, while explicit null workload or continuation values receive their
-// defined defaults.
+// defined defaults. Billing switches require booleans and are checked before
+// compatibility changes.
 //
 // Legacy keys take priority in an edit: their presence deletes echoed current
 // workload or text-route keys before normalization. Full-record normalization
@@ -160,11 +197,11 @@ func NormalizeOpenAIAPIKeyConfiguration(provider *Record) error {
 // leave preceding edits applied. Callers preserve any desired input snapshot
 // before invoking this mutating operation.
 func NormalizeOpenAIAPIKeyConfigurationPatch(credentials, extra map[string]any) error {
-	if err := validateOpenAIResponseTierBilling(extra); err != nil {
+	if err := validateOpenAIBillingConfiguration(extra); err != nil {
 		return err
 	}
-	// 增量中出现旧键表示旧客户端正在主动修改该项；即使它回传了不认识的新键，
-	// 也应让本次旧字段修改生效。完整持久化数据仍由全量规范化优先采用新键。
+	// Older clients can echo current fields alongside their edited legacy keys;
+	// remove the echoed selections so those legacy edits reach the normalizers.
 	if _, found := credentials[LegacyOpenAICapabilitiesCredentialKey]; found {
 		delete(credentials, OpenAIWorkloadCapabilitiesCredentialKey)
 	}

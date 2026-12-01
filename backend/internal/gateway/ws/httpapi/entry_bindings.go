@@ -803,8 +803,8 @@ func (t *openAIWSEntryTarget) UpdateUsage(ctx context.Context, headers map[strin
 // provider record, the supplied group mapping, and the actual upstream model.
 // PricingAt comes from this turn's StartedAt. CaptureOpenAI constructs the
 // completion snapshot with client endpoint, upstream endpoint, client session
-// and network metadata; result must be nonnil because mapping reads its
-// UpstreamModel.
+// and network metadata. The Fast intent comes from the turn capture. Result
+// must be nonnil because mapping reads its UpstreamModel.
 func (t *openAIWSEntryTarget) PrepareCompletion(ctx context.Context, result *gatewayws.ForwardResult, capture gatewayws.TurnCapture, model string, mapping routing.GroupMappingResult, body []byte, cyber bool) *completion.Input {
 	p := t.root
 	legacy := gatewayprovider.ForwardResultFromWS(result)
@@ -815,12 +815,14 @@ func (t *openAIWSEntryTarget) PrepareCompletion(ctx context.Context, result *gat
 		captureContext = context.WithValue(captureContext, telemetry.RequestID, id)
 	}
 	captureContext = telemetry.CopyRequestCapture(captureContext, ctx)
-	return gatewayprovider.CaptureOpenAI(captureContext, &gatewayprovider.OpenAICapture{
+	input := gatewayprovider.CaptureOpenAI(captureContext, &gatewayprovider.OpenAICapture{
 		Result: legacy, APIKey: p.key, User: p.key.User, Provider: gatewayprovider.ExecutionCompletionRecord(t.provider), Subscription: p.subscription,
 		InboundEndpoint: gatewayhttp.GetInboundEndpoint(p.c), UpstreamEndpoint: openaiattempt.ResolveOpenAIUpstreamEndpoint(p.c, t.provider, legacy), UserAgent: p.call.UserAgent, IPAddress: p.call.ClientIP,
 		RequestPayloadHash: billing.HashUsageRequestPayload(body), RequestBody: append([]byte(nil), body...), PricingAt: capture.StartedAt, APIKeyService: p.bindings.Common.Support.Quota,
 		ClientSessionID: gatewayhttp.ExtractClientSessionID(p.c), PricingUsageFields: mapping.ToUsageFields(model, result.UpstreamModel), CyberBlocked: cyber,
 	})
+	input.ClientRequestedFast = capture.ClientRequestedFast
+	return input
 }
 
 // BeginPreemption delegates scoped registration for this provider and first
@@ -835,7 +837,7 @@ func (t *openAIWSEntryTarget) BeginPreemption(ctx context.Context, first []byte)
 // token. Client must be the value-form WSClientFrames adapter; an unsupported
 // transport returns an error. Hooks is required, and optional AfterTurn
 // converts each HTTP forward result back into the gateway capture while
-// retaining request, model and replay metadata.
+// retaining request, model, replay and client Fast metadata.
 func (t *openAIWSEntryTarget) Run(ctx context.Context, client gatewayws.ClientSocket, first []byte, hooks *gatewayws.EntryHooks) error {
 	frames, ok := client.(gatewayhttp.WSClientFrames)
 	if !ok {
@@ -858,7 +860,17 @@ func (t *openAIWSEntryTarget) Run(ctx context.Context, client gatewayws.ClientSo
 	}
 	if hooks.AfterTurn != nil {
 		old.AfterTurn = func(c gatewayws.OpenAITurnCapture) {
-			hooks.AfterTurn(gatewayws.TurnCapture{Turn: c.Turn, StartedAt: c.StartedAt, RequestBody: c.RequestBody, OriginalModel: c.OriginalModel, PreviousResponseID: c.PreviousResponseID, Result: gatewayprovider.ProjectWSResult(c.Result), Err: c.Err, PayloadSource: c.PayloadSource})
+			hooks.AfterTurn(gatewayws.TurnCapture{
+				Turn:                c.Turn,
+				StartedAt:           c.StartedAt,
+				RequestBody:         c.RequestBody,
+				ClientRequestedFast: c.ClientRequestedFast,
+				OriginalModel:       c.OriginalModel,
+				PreviousResponseID:  c.PreviousResponseID,
+				Result:              gatewayprovider.ProjectWSResult(c.Result),
+				Err:                 c.Err,
+				PayloadSource:       c.PayloadSource,
+			})
 		}
 	}
 	return t.root.bindings.Relay(ctx, t.root.c, frames.Conn, t.provider, t.token, first, old)

@@ -768,15 +768,19 @@ func DetectOpenAIPassthroughInstructionsRejectReason(reqModel string, body []byt
 }
 
 // IsOpenAICodexModel reports whether OAuth passthrough requires instructions
-// for the model. It accepts Codex names and the GPT-6 families recognized by
-// the embedded prompt lookup, including their supported aliases.
+// for the requested model. The rule covers names containing Codex and the
+// GPT-6 Astra, GPT-6.1 Sol, and GPT-6.1 Terra families with their recognized
+// aliases.
 func IsOpenAICodexModel(model string) bool {
-	model = strings.ToLower(strings.TrimSpace(model))
-	if strings.Contains(model, "codex") {
+	if strings.Contains(strings.ToLower(model), "codex") {
 		return true
 	}
-	_, matched := gpt6CodexInstructions(model)
-	return matched
+	switch codexPromptModelID(model) {
+	case "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra":
+		return true
+	default:
+		return false
+	}
 }
 
 // HasResponsesLiteDeveloperInstructions reports whether Lite input carries

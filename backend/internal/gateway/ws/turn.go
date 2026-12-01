@@ -10,7 +10,8 @@ import (
 // A passthrough terminal event can arrive after the client-side reader has
 // already captured request metadata. Matching completion to the oldest accepted
 // response.create retains that turn's client model, upstream model, acceptance
-// time, and policy values while later session defaults change independently.
+// time, pre-policy Fast selection, and accepted policy values while later
+// session defaults change independently.
 //
 // TurnPayloadQueue freezes mutable input bytes and optional string values on
 // insertion, then orders them under one mutex. Peek leaves the first turn
@@ -26,10 +27,13 @@ type TurnPayload struct {
 	StartedAt time.Time // client frame acceptance time
 	// RequestBody is copied by Push. Peek and Pop expose that stored slice, which
 	// completion and response-rewriting consumers must treat as immutable.
-	RequestBody   []byte // accepted upstream request bytes
-	OriginalModel string // client requested model identifier
-	RoutingModel  string // group resolved model identifier
-	UpstreamModel string // provider resolved model identifier
+	RequestBody []byte // accepted upstream request bytes
+	// ClientRequestedFast is copied with the accepted turn so terminal
+	// callbacks retain the client selection while later frames are processed.
+	ClientRequestedFast bool
+	OriginalModel       string // client requested model identifier
+	RoutingModel        string // group resolved model identifier
+	UpstreamModel       string // provider resolved model identifier
 	// ServiceTier, ReasoningEffort, and RequestedReasoningEffort are copied by
 	// Push when present. Nil retains absence; retrieval shares these stored
 	// pointers with read-only consumers.

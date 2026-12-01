@@ -340,10 +340,14 @@ func TransformRequest(ctx context.Context, prepared *Prelude, profile Profile, p
 	// carries their base instructions. Both synthesis steps honor that choice.
 	liteDeveloperInstructions := profile.OpenAI && liteHeader && !instructions.Exists() &&
 		openai.HasResponsesLiteDeveloperInstructions(body)
-	// GPT-6.2 Codex keeps a cacheable instruction prefix; the Codex transform
-	// decides its base prompt and image bridge guidance later.
 	if instructionsEmpty && profile.UsesCodex && !compatMessagesBridge && !statelessResponses && !liteDeveloperInstructions && !cacheableInstructions {
-		defaultInstructions = openai.DefaultCodexSynthInstructions(upstreamModel)
+		promptModel := upstreamModel
+		// Use the caller's model to select guidance if model resolution leaves the
+		// outbound identity blank. The fallback only supplies the prompt selector.
+		if strings.TrimSpace(promptModel) == "" {
+			promptModel = requestedModel
+		}
+		defaultInstructions = openai.DefaultCodexSynthInstructions(promptModel)
 		markPatchSet("instructions", defaultInstructions)
 	}
 	if codexImageGenerationBridgeEnabled && !isCompactRequest && !cacheableInstructions {
