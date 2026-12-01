@@ -17,6 +17,17 @@ type crsOAuthFixture struct {
 	created []*Record
 }
 
+// crsExporterStub returns a preconfigured CRS export payload for sync tests.
+type crsExporterStub struct {
+	response *transfer.CRSExportResponse // configured export payload
+}
+
+// crsProviderStoreStub extends crsShadowStore with CRS account ID lookups for
+// SyncFromCRS and PreviewFromCRS unit tests.
+type crsProviderStoreStub struct {
+	*crsShadowStore // embedded shadow and configuration store
+}
+
 func (f *crsOAuthFixture) Fetch(context.Context, string, string, string) (*transfer.CRSExportResponse, error) {
 	result := &transfer.CRSExportResponse{Success: true}
 	result.Data.OpenAIOAuthProviders = []transfer.CRSOpenAIOAuthProvider{
@@ -54,17 +65,6 @@ func TestCRSSyncUsesSiteOAuthModels(t *testing.T) {
 	require.Equal(t, 1, result.Failed)
 	require.Contains(t, result.Items[0].Error, readErr.Error())
 	require.Len(t, f.created, 1)
-}
-
-// crsExporterStub returns a preconfigured CRS export payload for sync tests.
-type crsExporterStub struct {
-	response *transfer.CRSExportResponse // configured export payload
-}
-
-// crsProviderStoreStub extends crsShadowStore with CRS account ID lookups for
-// SyncFromCRS and PreviewFromCRS unit tests.
-type crsProviderStoreStub struct {
-	*crsShadowStore // embedded shadow and configuration store
 }
 
 // TestBuildSelectedSet supplies absent, empty, populated, and duplicate

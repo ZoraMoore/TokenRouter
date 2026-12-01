@@ -37,6 +37,13 @@ type CodexInviteResetHandler struct {
 	service CodexInviteResetCommands // borrowed invitation reset use case
 }
 
+// codexInviteResetConsumeRequest documents the optional reset-credit selection
+// accepted by Consume. The handler decodes a strict object so explicit nulls and
+// unknown fields cannot trigger consumption.
+type codexInviteResetConsumeRequest struct {
+	CreditID string `json:"credit_id,omitempty"` // optional upstream credit identifier
+}
+
 // NewCodexInviteResetHandler 创建 Codex 邀请重置管理处理器。
 func NewCodexInviteResetHandler(service CodexInviteResetCommands) *CodexInviteResetHandler {
 	return &CodexInviteResetHandler{service: service}
@@ -55,13 +62,6 @@ func (h *CodexInviteResetHandler) GetStatus(c *gin.Context) {
 		return
 	}
 	response.Success(c, result)
-}
-
-// codexInviteResetConsumeRequest documents the optional reset-credit selection
-// accepted by Consume. The handler decodes a strict object so explicit nulls and
-// unknown fields cannot trigger consumption.
-type codexInviteResetConsumeRequest struct {
-	CreditID string `json:"credit_id,omitempty"` // optional upstream credit identifier
 }
 
 // SendInvite binds a required email collection and requests invitations for the

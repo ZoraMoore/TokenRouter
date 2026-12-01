@@ -462,7 +462,9 @@ func TestPelicanModelRejectsSentEffort(t *testing.T) {
 func TestPelicanQoderReportsImplicitEffort(t *testing.T) {
 	f := &pelicanQoderFixture{stream: "data: [DONE]\n"}
 	record := pelicanQoderRecord(6, "qmodel_38max", "qwen3.8-max")
-	reasoning := &record.Extra[provider.QoderCatalogExtraKey].(*provider.QoderCatalogSnapshot).Models[0]
+	snapshot, ok := record.Extra[provider.QoderCatalogExtraKey].(*provider.QoderCatalogSnapshot)
+	require.True(t, ok)
+	reasoning := &snapshot.Models[0]
 	reasoning.Reasoning = new(true)
 	reasoning.CanDisable = new(true)
 	reasoning.Efforts = []string{"medium"}

@@ -73,7 +73,7 @@ require_pattern \
 require_pattern \
   'Docker frontend build heap remains 4096 MiB' \
   'ENV NODE_OPTIONS=--max-old-space-size=4096' \
-  'deploy/Dockerfile'
+  'Dockerfile'
 
 require_pattern \
   'Standalone docs site is excluded from the main image context' \
@@ -98,6 +98,9 @@ require_pattern 'Future platform default remains unknown' "ALTER COLUMN platform
 require_pattern 'Platform backfill skips matching rows' 'ul.platform IS DISTINCT FROM g.platform' 'backend/migrations/278_platform_independent_groups.sql'
 require_pattern 'Image settlement preserves independent plan rates' 'cmd.DisablePlanGroupRateMultiplier = true' 'backend/internal/gateway/completion/settlement.go'
 require_pattern 'Public image quotes retain independent rates' 'settings.ImageRateIndependent' 'backend/internal/billing/public_quote.go'
+require_pattern 'Fast settlement retains catalog pricing for explicit requests' 'input.ClientRequestedFast && isOpenAIFastBillingTier' 'backend/internal/gateway/completion/record.go'
+require_pattern 'Fast pricing remains in provider scheduler metadata' 'key: OpenAIDefaultFastPricingEnabledKey, policy: ExtraFieldPolicy\{IncludeInSchedulerMeta: true\}' 'backend/internal/provider/field_policy.go'
+require_file 'The upgrade preserves stored Standard-priced Fast values' 'backend/migrations/337_preserve_pricing_config_free_openai_fast.sql'
 require_pattern 'Vite avoids a duplicate production typecheck' 'enableBuild: false' 'frontend/vite.config.ts'
 
 version_file="$repo_root/backend/cmd/server/VERSION"

@@ -37,9 +37,9 @@ Large service suites can emit extensive simulated upstream-error logs. Use `go t
 Use the lockfile-compatible pnpm version:
 
 ```bash
-npx --yes pnpm@9 --dir frontend install --frozen-lockfile
+pnpm --dir frontend install --frozen-lockfile
 make test-frontend
-npx --yes pnpm@9 --dir frontend run build
+pnpm --dir frontend run build
 ```
 
 Also run tests added or materially changed by the target release, especially Creative Studio, model marketplace, settings, subscriptions, and the EasyPay UI flow. Build `website-docs/` separately when it is part of the fork and audit production dependencies separately from build-only development dependencies.
