@@ -102,11 +102,9 @@ describe('账号状态探针接口', () => {
   }
 
   it('按账号发送模型和取消信号，从响应中提取可展示的观察值', async () => {
-    const post = vi
-      .spyOn(apiClient, 'post')
-      .mockResolvedValue({
-        data: { ...observed, detail: 'private upstream content', state: 'private state' },
-      })
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({
+      data: { ...observed, detail: 'private upstream content', state: 'private state' },
+    })
     const signal = new AbortController().signal
     const data = await runIQStateProbe(22, { model_id: 'selected' }, signal)
     expect(post).toHaveBeenCalledWith(

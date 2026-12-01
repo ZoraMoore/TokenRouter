@@ -1,5 +1,16 @@
 import { apiClient } from './client'
-import type { PaymentConfig, SubscriptionPlan, MethodLimitsResponse, CheckoutInfoResponse, CreateOrderRequest, CreateOrderResult, PaymentDocument, RechargeCoupon, RechargeCouponQuote, PaymentOrder } from '@/api/payment.types'
+import type {
+  PaymentConfig,
+  SubscriptionPlan,
+  MethodLimitsResponse,
+  CheckoutInfoResponse,
+  CreateOrderRequest,
+  CreateOrderResult,
+  PaymentDocument,
+  RechargeCoupon,
+  RechargeCouponQuote,
+  PaymentOrder,
+} from '@/api/payment.types'
 import type { BasePaginationResponse } from '@/api/common.types'
 
 /**

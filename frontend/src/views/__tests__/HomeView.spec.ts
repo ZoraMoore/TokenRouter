@@ -7,14 +7,12 @@ const { getMarketplaceModels, getMarketplaceStats, appStore } = vi.hoisted(() =>
   getMarketplaceModels: vi
     .fn()
     .mockResolvedValue([{ id: 1, name: 'OpenAI', models: [{ id: 'gpt-test' }] }]),
-  getMarketplaceStats: vi
-    .fn()
-    .mockResolvedValue({
-      today_tokens: 1200,
-      total_tokens: 23000,
-      total_users: 42,
-      show_supported_models: true,
-    }),
+  getMarketplaceStats: vi.fn().mockResolvedValue({
+    today_tokens: 1200,
+    total_tokens: 23000,
+    total_users: 42,
+    show_supported_models: true,
+  }),
   appStore: {
     publicSettingsLoaded: true,
     cachedPublicSettings: {} as { show_public_home_stats?: boolean; home_content?: string },

@@ -1,5 +1,11 @@
 import { apiClient } from '../client'
-import type { AdminGroup, AdminGroupOption, AdminGroupTableRow, CreateGroupRequest, UpdateGroupRequest } from '@/api/groups.types'
+import type {
+  AdminGroup,
+  AdminGroupOption,
+  AdminGroupTableRow,
+  CreateGroupRequest,
+  UpdateGroupRequest,
+} from '@/api/groups.types'
 import type { PaginatedResponse } from '@/api/common.types'
 
 /**

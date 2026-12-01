@@ -180,11 +180,9 @@ describe('ImportDataModal', () => {
       setInputFiles(input.element, [makeJsonFile('sub2api-batch-001.json', payload)])
       await input.trigger('change')
     } else {
-      await wrapper
-        .find('.border-dashed')
-        .trigger('drop', {
-          dataTransfer: { files: [makeJsonFile('sub2api-batch-001.json', payload)] },
-        })
+      await wrapper.find('.border-dashed').trigger('drop', {
+        dataTransfer: { files: [makeJsonFile('sub2api-batch-001.json', payload)] },
+      })
     }
     await wrapper.find('form').trigger('submit')
     await flushPromises()
