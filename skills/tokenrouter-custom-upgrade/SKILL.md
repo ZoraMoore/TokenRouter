@@ -10,7 +10,7 @@ Keep the custom fork reproducible while advancing it to an explicit upstream rel
 ## Start
 
 1. Discover the repository root, deployment root, active branch, remotes, running image, and current application/database versions. Paths such as `/opt/sub2api` are hints from the current deployment, not universal assumptions.
-2. Follow repository instructions before reading or changing business files. If the repository requires `project-doc`, load it and route through `docs/index.md` and the relevant operations documents.
+2. Follow repository instructions before reading or changing business files. Load `project-doc`, read `docs/index.md`, then use the [fork customization guide](../../docs/fork_customizations.md) to identify affected behavior and regression tests.
 3. Determine the authorized mode from the user's request:
    - **Audit:** inspect differences and risk; do not modify source or production.
    - **Sync:** merge a selected upstream release and preserve custom source; do not deploy.
@@ -42,7 +42,7 @@ Preserve these behaviors unless the user explicitly changes them:
 - Migration 337 preserves the Standard-priced Fast setting on existing pricing configurations. Migration 315 retains prior latency measurements in the original tables under `legacy_*` column names.
 - Migration 278 uses PostgreSQL's constant default for OpenAI history, restores the future default to `unknown`, and updates differing platform values. Rehearsals include every historical table and compare all usage fields, platform totals, balances, prices, and TLS settings before production cutover.
 
-This list is a guardrail, not the complete customization inventory. Derive the full inventory from Git history and the diff against the upstream base. If the customization contract intentionally evolves, update this skill and its checker in the same change.
+Use Git history and the diff against the recorded upstream commit to check for changes outside these items. Keep the [fork customization guide](../../docs/fork_customizations.md) current. Update the checker and its expectations when a rule it checks changes.
 
 ## Non-Negotiable Invariants
 

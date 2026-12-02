@@ -399,6 +399,8 @@ make security
 
 ## 同步上游
 
+合并前先查[云桥词元二开功能与上游合并指南](../fork_customizations.md)。按受影响的功能核对官方变更和本分支的代码、迁移、回归用例，做完验证再更新基线和交接记录。
+
 以 upstream 单个 PR 或 commit 为最小审查单位，逐项保留 fork 在产品、计费、安全与部署上的设计。解决冲突后运行对应测试并按 Conventional Commits 提交，`SYNC.md` 仅留本地。
 
 两条 fork 专属规则：

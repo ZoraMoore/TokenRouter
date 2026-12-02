@@ -1,0 +1,105 @@
+# 云桥词元二开功能与上游合并指南
+
+云桥词元基于 TokenFlux/TokenRouter。做功能优化或同步上游前，先按下表找到受影响的行为，再到对应实现和测试核对。最近一次比对以二开 `3dbd1abb33` 和官方 `72943f4ee5` 为准。官方基线包含 `v0.8.1`（`14f8cb902b`）及标签后的三个提交。两棵源码树相差 1,074 个路径，其中包括迁移改名、生成代码和界面素材。[二开与官方源码差异](https://github.com/ZoraMoore/TokenRouter/compare/72943f4ee5bfa51ff6c730792949c29b11271a98...3dbd1abb33d206ec5739ffe6921bc9253eded683) · [该轮合并和验收记录](handoff/upstream-merge-20261202.md)
+
+| 这次准备改什么 | 先读哪里 |
+| --- | --- |
+| 收费、报价、充值、兑换 | [计费与支付](#billing_and_payment) |
+| Codex、HTTP/WS、协议转换、流式用量 | [网关与协议](#gateway_and_protocol) |
+| 号池、重登、推流、维护计划、鹈鹕测智 | [账号与智能运维](#provider_operations) |
+| 前端、用户可见范围、集群监控、镜像和文档站 | [站点与部署](#site_and_operations) |
+| SQL、配置升级、旧部署兼容 | [数据与迁移](#data_compatibility) |
+| 功能已经进入官方实现，或来源于旧版定制 | [沿用上游与历史兼容](#upstream_ownership) |
+| 选择新的官方提交、判断冲突、更新本清单 | [下一次上游合并](#upstream_merge) |
+
+<a id="billing_and_payment"></a>
+## 计费与支付
+
+| 功能 | 相对官方基线要保留的行为 | 核对入口 |
+| --- | --- | --- |
+| 两个 Fast 开关 | 提供商启用 `openai_default_fast_pricing_enabled`、客户主动选 Fast、最终按 Fast 做 Token 计费且目录有价时，用户费用取模型目录 Fast 价。否则回到分组规则，关联价格配置开启 `free_openai_fast` 后，符合条件的 OpenAI Fast 按同组 Standard 向用户结算。提供商统计仍取分组成本。重试后取最终提供商，WebSocket 逐轮记录客户原始选择。 | [结算规则](domains/routing_and_billing.md#openai_fast_settlement) · [双开关、强制提档与缺价用例](../backend/internal/gateway/completion/record_external_test.go) |
+| 响应档位、Ultra Fast 与长上下文 | 在上游档位策略上保留 EDU 的加速限制，以及提供商选配的响应档位计费。Ultra Fast 的 Token 费用按命中档的标准价乘 6。长上下文分别按输入、输出和缓存各自的目录比例换算，显式零价有效。公开报价和实际结算共用换算规则。 | [档位准入](interfaces/openai_upstream.md#openai_fast_policy) · [长上下文价格用例](../backend/internal/billing/pricing/models_dev_test.go) |
+| 独立图片倍率 | `image_rate_independent` 开启时，图片使用价格配置的 `image_rate_multiplier`，覆盖普通分组、用户和套餐倍率。改价需一起核对公开报价、同步图片结算、创作台和批量任务的预占快照。 | [计费设置](domains/routing_and_billing.md#group_model_pricing) · [报价](../backend/internal/billing/public_quote.go) · [结算](../backend/internal/gateway/completion/settlement.go) |
+| 易支付查单 | 官方基线使用 POST 查单。本分支主动查单使用 `GET /api.php`，下单和退款仍走 POST。传输失败保留取消和超时语义，其余错误返回固定说明，避免携带含商户凭据的 URL。回调沿用签名、金额校验与幂等处理。 | [查单实现](../backend/internal/payment/provider/easypay.go) · [传输与回调用例](../backend/internal/payment/provider/easypay_test.go) |
+| 满减券、限领和迟到付款 | 达门槛的充值订单在下单事务中占券，按折后实付计渠道费用，按充值面额算到账权益。取消或过期按渠道确认结果退券。迟到付款时原券已被另一订单占用或核销，订单进入 `PAYMENT_REVIEW`。余额码和充值券共用同一时段的主动领取额度。 | [支付与权益](domains/payments_and_entitlements.md) · [竞争占券、迟付、跨类型限领集成测试](../backend/tests/integration/payment/recharge_coupons_integration_test.go) |
+| 个人倍率显示和 CSV | 特定付款用户与分组的使用明细、倍率浮层、个人及本人团队的 Key 页面沿用展示倍率。用户使用记录页的前端 CSV 与页面取同一展示值，余额、订单金额、后台和服务端使用实际账务数据。 | [展示规则](../frontend/src/utils/userRatePreview.ts) · [用户用量页与导出](../frontend/src/views/user/UsageView.vue) |
+
+<a id="gateway_and_protocol"></a>
+## 网关与协议
+
+| 功能 | 上游与二开的分工 | 核对入口 |
+| --- | --- | --- |
+| Codex 工具结果与桌面条目 | 协议转换采用官方 IR 管线。二开按结构识别夹在历史中的桌面、跨任务和自动化条目，HTTP 配对前逐条还原。普通工具结果须与本项 `call_id` 或获准的续接引用匹配，服务端托管搜索允许显式空编号。HTTP、WS、流式工具名称与终态重建要一起覆盖。 | [请求历史用例](../backend/internal/gateway/requeststate/codex_client_items_test.go) · [HTTP 配对](../backend/internal/gateway/httpapi/openai_tool_output_validation_test.go) · [转换与还原](../backend/internal/protocol/convert/tools_responses_test.go) |
+| 指令与缓存前缀 | OAuth 按最终出站模型选择生产模板，覆盖映射、Compact 与生图主控。GPT-6.2 系列在适用的全量历史请求中将默认基础指令放到首条 `developer` 消息，保留显式指令和续接语义。 | [按模型选模板](../backend/internal/upstream/openai/constants_test.go) · [OpenAI 接口约定](interfaces/openai_upstream.md) |
+| 会话身份与生图 | 下游 Key 轮换可沿用设备身份，会话、线程和缓存键按 Key 隔离。OAuth 生图及编辑为同一请求的重试保留会话种子，图片工具模型和文字主控各自接受资格检查。 | [会话隔离用例](../backend/internal/upstream/openai/provider_identity_test.go) · [生图请求入口](../backend/internal/gateway/httpapi/openai_images_responses_execution.go) |
+| 搜索历史、原生压缩与流终态 | 回放搜索历史时按需补工具声明。原生 Compact 核对压缩输出并保留原有条目。收到 `[DONE]` 却缺少正式终态时，尚未交付业务事件的请求按预算处理重试，已写出内容的流在可写时发送一次失败终态。日志区分终态缺失与发送失败。 | [搜索回放](../backend/internal/upstream/openai/web_search_history_test.go) · [原生压缩场景](../backend/internal/gateway/httpapi/native_compaction_scenario_test.go) · [终态处理](architecture/gateway_request_lifecycle.md) |
+| Gemini 缓存用量 | 早到的缓存计数、结束帧和中途断流由官方共用读流器处理。二开在同一读取结果上补充 `audit.gemini_usage` 有界数值审计，以便对照最终结算与流是否完整。审计只记录数值和状态。 | [缓存用量矩阵](../backend/internal/upstream/gemini/cache_usage_scenario_test.go) · [审计实现](../backend/internal/upstream/gemini/response_usage_audit.go) · [审计回归](../backend/internal/upstream/gemini/execute_test.go) |
+
+<a id="provider_operations"></a>
+## 账号与智能运维
+
+| 功能 | 本分支保留的行为 | 核对入口 |
+| --- | --- | --- |
+| OAuth 模型策略与导入导出 | 全局最终型号白名单按映射后的 ID 检查，账号自己的名单、原生协议与 Spark 限制继续生效。生图路线同时核对主控和图片型号。新建、复制、导入及 CRS 同步要采用相应默认值。Sub2API 账号文件支持可选代理引用，目标实例管理分组。 | [OAuth 全局名单](interfaces/openai_upstream.md#oauth_final_model_whitelist) · [名单回归](../backend/internal/provider/openai_model_whitelist_test.go) · [导入格式用例](../backend/internal/provider/transfer/archive_test.go) |
+| 401 重登与维护计划 | 对明确记录 401 的合资格 OAuth 账号核对外部档案，通过持久任务记录阶段、新旧账号和幂等键。手动重登恢复已核对的调度配置，定时复检须取得完整的成功响应后再启用替换账号。暂停、重启和账号替换后可追踪计划目标与运行历史。 | [维护计划](operations/provider_maintenance.md#maintenance_schedules) · [手动与定时重登](../backend/internal/provider/relogin_test.go) · [暂停与替换集成测试](../backend/internal/provider/postgres/maintenance_integration_test.go) |
+| 保存后推流 | 可从多个启用分组迁移符合模型资格的普通 HTTP Responses 粘性会话，保留剩余 TTL，执行中的请求留在原账号。按 EDU/Gmail 来源配对、目标并发和新请求实测结果继续加量。WS 续接归属有独立约束。 | [账号操作与进度](operations/provider_maintenance.md#provider_operations) · [推流选择](../backend/internal/provider/operation/traffic/push_test.go) · [原子迁移与重试](../backend/internal/scheduler/rediscache/sticky_move_test.go) |
+| 测智、复检与作品展示 | 管理端支持单账号、批量探针和 ModelTrace。分组鹈鹕、糖果及自定义题保留题面、原始回答和历史判定。绘图完成后在隔离预览中显示。糖果初错触发定向复检，确认答错才停调，限流或上游错误保留未判定。网页和 Key 读取作品分别受展示开关与分组权限控制。 | [分组计划与画廊](operations/provider_maintenance.md#pelican_group_tests) · [复检集成测试](../backend/internal/provider/postgres/maintenance_recheck_integration_test.go) · [作品访问用例](../backend/internal/routing/pelican_showcase_test.go) |
+| 邀请、次数与额度重置 | 管理员可查询合资格 OpenAI OAuth 主账号的活动与可用次数，确认后邀请或消费重置次数。发送结果不确定时保留状态供核对，重置成功后的恢复尊重人工调度开关。 | [提供商运维](operations/provider_maintenance.md) · [邀请与重置用例](../backend/internal/provider/provider/codex_invite_test.go) |
+
+上述自定义管理操作同时登记到上游的 MCP 管理操作目录。新增或移动路由时一并核对权限、确认流程及路由清单，确保应用可完成启动。[路由登记回归](../backend/internal/app/http_routes_registration_scenario_test.go) · [MCP 接口约定](interfaces/mcp_management.md)
+
+<a id="site_and_operations"></a>
+## 站点与部署
+
+| 范围 | 本分支保留的行为 | 核对入口 |
+| --- | --- | --- |
+| 首页、模型广场与控制台 | 匿名首页只显示已开启的统计项，保存其他设置须保留原选择。模型广场按当前可见分组展示型号和价格，支持桌面及移动切组。管理端模型候选和图标动画按需加载。 | [首页场景](../frontend/src/views/__tests__/HomeView.spec.ts) · [广场场景](../frontend/src/views/__tests__/ModelMarketplaceView.spec.ts) · [界面规范](architecture/frontend_ui_conventions.md) |
+| 活跃用户与集群容量 | API 活跃人数按真实调用用户跨 Key 和节点去重，覆盖在途长请求。节点资源快照分别统计整机、应用额度及去重后的磁盘，集群 CPU 按核心数加权。下线节点和缺失指标单独表示。 | [活跃人数用例](../backend/internal/identity/api_activity_test.go) · [容量聚合用例](../backend/internal/ops/cluster_resources_test.go) |
+| 出站 TLS 模板 | 出站模板区分扩展 13 和扩展 50 的签名算法。历史入站及 CONNECT 来源的采集模板须经验证和批准才进入候选列表及运行缓存。管理员的显式采集和手工模板仍可使用。 | [传输规则](operations/upstream_transport_security.md) · [模板存储筛选](../backend/internal/egress/postgres/tls_profile_repo.go) |
+| 镜像、静态资源与用户文档 | 定制镜像由根 Dockerfile 构建，前端构建堆 4096 MiB。独立 `website-docs/` 使用 VitePress 单独发布，排除在主镜像构建上下文之外。多节点共用数据库与 Redis，UI 静态资源按内容校验后增量发布，滚动更新前先排空节点。 | [用户文档站](../website-docs/README.md) · [多节点部署](operations/deployment_and_migrations.md#multi_node_deployment) · [资源发布回归](../deploy/tests/publish-ui-assets-test.sh) |
+
+<a id="data_compatibility"></a>
+## 数据与迁移
+
+| 官方变更 | 二开账本及验收点 |
+| --- | --- |
+| 迁移文件按编号顺序执行 | 二开 `259` 记录 TLS 模板验证元数据。官方 `259–296` 对应二开 `260–297`。二开 `298–313` 包含独立图片倍率、鹈鹕题库和计划、充值券、账号操作、限领和重登复检。保留已经执行的文件名与内容。 |
+| 官方 `297–322` | 对应二开 `314–339`。迁移按完整文件名和校验和识别。后续先核对分支已有编号与目标库账本，再为新增文件按顺序分配编号，并同步测试、执行器的文件名例外及升级说明。[完整映射](handoff/upstream-merge-20261202.md#数据迁移与配置-v2) |
+| 用量字段与计费配置 | 二开 `315` 将旧延迟字段保存在 `legacy_*` 列，`321` 添加用量归属约束，`339` 验证历史记录。官方 `320` 删除 `free_openai_fast`，本分支 `337` 保留列和已有值。空库安装、从旧账本升级及存量布尔值各有独立验收。[升级说明](operations/upgrade_notes.md) · [迁移 337 回归](../backend/migrations/pricing_config_free_openai_fast_migration_test.go) |
+| 配置 v2 | 沿用官方配置升级器，核对各节点身份、集群成员、生图并发、支付配置和重登环境引用。使用同一配置副本比较升级前后生效值。[配置 v2](operations/upgrade_notes.md#config_version_2) |
+
+<a id="upstream_ownership"></a>
+## 沿用上游与历史兼容
+
+| 归属 | 同步时如何处理 |
+| --- | --- |
+| 官方实现 | 协议转换 IR、插件、MCP 框架、Infini 支付和 DeepSeek Harness 随官方主线维护。涉及协议重构时将本分支的工具回放接到新入口，涉及 MCP 的管理操作继续覆盖自定义路由。[协议转换](architecture/protocol_conversion.md) · [插件系统](architecture/plugin_system.md) |
+| 两边已有相同行为 | 在这两个基线提交中，PostgreSQL 请求快照批写的实现相同，分支仍保留相关集成测试。Gemini 读流同样使用官方实现，二开维护的是审计扩展。[快照集成测试](../backend/internal/requestlog/postgres/store_integration_test.go) · [Gemini 读流器](../backend/internal/upstream/gemini_stream.go) |
+| 已退役的部署组件 | 自动入站 TLS 采集和 Excel sidecar 已退役。新版本继续读取旧模板验证元数据，网关对既有 Excel BPS 认证错误有专门处理。后续合并保留这些兼容行为即可。[历史升级与 TLS 配置](operations/upgrade_notes.md) · [提供商错误处理](operations/provider_maintenance.md) |
+
+<a id="upstream_merge"></a>
+## 下一次上游合并
+
+1. **固定两个提交。** 在二开工作分支上确认 `git remote -v`，区分 `TokenFlux/TokenRouter` 与 `ZoraMoore/TokenRouter`。获取选定的官方标签或提交，记录其完整 SHA 和改动前的二开 SHA。下面的示例以官方 `main` 为目标，只获取对象和查看两侧差异。
+
+   ```sh
+   git fetch --no-tags https://github.com/TokenFlux/TokenRouter.git refs/heads/main
+   fork_before=$(git rev-parse HEAD)
+   upstream_target=$(git rev-parse 'FETCH_HEAD^{commit}')
+   common_base=$(git merge-base "$fork_before" "$upstream_target")
+   git diff --name-status --find-renames "$common_base" "$fork_before"
+   git diff --name-status --find-renames "$common_base" "$upstream_target"
+   ```
+
+2. **按行为审查两侧改动。** 既看同名文件，也沿输入、结算、存储及前端调用检查自动合并和文件移动。二开专有功能保留整条入口，上游重构按新接口接回业务规则。官方已有等价实现时保留业务回归用例，记录取代旧实现的提交。Ent 和 Wire 先处理输入，再根据合并后的源码重新生成。[同步工作流](operations/development_workflow.md#同步上游)
+3. **用相同样例验收。** 计费对照用户扣款、提供商成本及 Key 配额，迁移核对券状态、Fast 开关、用量归属及历史延迟。以下是计费与支付的定向回归，支付集成测试使用 Docker。其他改动按上表选用例，再执行 `make verify` 和 `make security`。现有定制检查脚本只检查列出的约定，需要在 `.git` 为目录的普通克隆中运行。[验证矩阵](../skills/tokenrouter-custom-upgrade/references/validation.md)
+
+   ```sh
+   go -C backend test ./internal/gateway/completion -run '(ProviderDefaultFastPricing|FreeOpenAIFastChargesStandard)$' -count=1
+   go -C backend test -tags=integration ./tests/integration/payment -run 'Test(RechargeCouponOrderCompetitionAndLatePayment|RedeemClaimLimitAcrossTypesAndPaidFulfillment)$' -count=1
+   make check-docs
+   ```
+
+4. **更新二开记录。** 新增、改变或退役的二开行为及其回归入口在本文件同步更新。本次目标 SHA、冲突取舍、实测结果和待验证项记入交接文档。2026-12-02 的本地验收覆盖空库和合成 313 夹具升级，`make verify` 当时停在前端注释检查。Docker 集成套件和生产副本对账在该次交接中列为待办。[该次验收范围](handoff/upstream-merge-20261202.md#实施记录2026-12-02)
+
+2026-12-02 核对的官方 `50d1befeb0` 比本分支已合入的官方基线多 7 个提交。该段新增多币种汇率、DeepSeek 搜索与抓取计价、金额精度迁移，官方编号为 `323–325`，这三个编号在本分支已占用。接入这批更新时先分配迁移编号，再用券后实付、迟到付款、退款及按千次请求计价样例核对金额、币种与单位。[该段官方差异](https://github.com/TokenFlux/TokenRouter/compare/72943f4ee5bfa51ff6c730792949c29b11271a98...50d1befeb0471c8df21858f45095762e23a8c21a)
