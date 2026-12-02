@@ -7,7 +7,7 @@ Use this reference for audit or source-sync work. It does not authorize producti
 Inspect, without exposing secrets:
 
 - repository and deployment roots;
-- `AGENTS.md`, the Project Doc root, and upstream-sync documentation;
+- `AGENTS.md`, the Project Doc root, and the target checkout's [fork customization guide](../../../docs/fork_customizations.md#maintain_customizations);
 - current branch, worktree status, remotes, tags, and recent commits;
 - current source `VERSION`, deployed image tag/ID, and highest applied migration;
 - diff between the fork and its upstream base;
@@ -55,6 +55,8 @@ Merge the exact release with a reviewable merge commit. Resolve conflicts by pre
 - the documentation site and its Project Doc description remain present;
 - upstream README additions are routed into the repository's maintained docs according to local instructions;
 - generated code and lockfiles match the merged source.
+
+Reconcile the affected guide entries with the merged implementation and its tests. Commit new and revised customizations and remove obsolete entries as specified in the guide.
 
 Run the bundled checker after the merge:
 

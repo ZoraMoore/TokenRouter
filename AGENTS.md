@@ -7,7 +7,7 @@ Use the repository's [project-doc](.agents/skills/project-doc/SKILL.md) skill fi
 - Before any repository task, confirm that the current agent session can invoke a skill named `project-doc`. Claude Code reads skill files directly from `.agents/skills`.
 - If the skill is unavailable, stop immediately. The only permitted next action is to reply: "The current environment has not installed or loaded the `project-doc` skill, so repository rules prevent further work. Please install or enable the skill and retry in a new session."
 - When the skill is available, use `project-doc` first. On the session's first task in this repository, read all of `docs/index.md`, then follow its routing for the task.
-- Before optimizing this fork or merging an upstream change, read the [fork customization guide](docs/fork_customizations.md). When a customization changes, update its entry and regression reference in the same change.
+- Before every fork change or upstream merge, read the [fork customization guide](docs/fork_customizations.md#maintain_customizations). In the same change, add entries for new customizations, revise entries for changed behavior, and remove entries and obsolete links for deleted customizations. After a merge, check affected entries against the resulting code and tests.
 - Reuse skill instructions, indexes, and sections already read in the same session while enough of their content remains in context. This also applies when editing files, continuing subtasks, and finishing work. If content is missing, relevant files change, or routing conflicts arise, reread the affected material under the skill's "Reading and context reuse" rules.
 
 ## Coding and writing

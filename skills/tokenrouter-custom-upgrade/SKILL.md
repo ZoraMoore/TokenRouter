@@ -10,13 +10,23 @@ Keep the custom fork reproducible while advancing it to an explicit upstream rel
 ## Start
 
 1. Discover the repository root, deployment root, active branch, remotes, running image, and current application/database versions. Paths such as `/opt/sub2api` are hints from the current deployment, not universal assumptions.
-2. Follow repository instructions before reading or changing business files. Load `project-doc`, read `docs/index.md`, then use the [fork customization guide](../../docs/fork_customizations.md) to identify affected behavior and regression tests.
+2. Follow repository instructions before reading or changing business files. Load `project-doc` and read `docs/index.md`.
 3. Determine the authorized mode from the user's request:
    - **Audit:** inspect differences and risk; do not modify source or production.
    - **Sync:** merge a selected upstream release and preserve custom source; do not deploy.
    - **Build:** sync if requested, run validation, and build a custom image; do not deploy.
    - **Deploy:** perform the full backup, cutover, migration, verification, and rollback-ready workflow. Production mutation requires an explicit upgrade/deploy request.
 4. Use an exact upstream tag and an exact custom image tag. Never substitute `latest` for a requested release.
+
+## Maintain the fork customization guide
+
+Before every fork change or upstream merge, read `docs/fork_customizations.md` in the target checkout. Check the proposed changes against the affected entries.
+
+- Add each new customization in the same change. Record the difference from upstream, the implementation entry point, and how to verify it.
+- Update the existing entry in the same change when its behavior, implementation path, or regression coverage changes.
+- When a customization is deleted, remove its entry and obsolete links in the same change. For a partial removal, document the behavior that still applies.
+
+After a merge, check the affected entries against the merged code and tests. Investigate unexpected losses as regressions. Once upstream covers a customization in full, remove its entry if the fork has no remaining difference. [Guide maintenance rules](../../docs/fork_customizations.md#maintain_customizations)
 
 ## Route To Details
 
@@ -42,7 +52,7 @@ Preserve these behaviors unless the user explicitly changes them:
 - Migration 337 preserves the Standard-priced Fast setting on existing pricing configurations. Migration 315 retains prior latency measurements in the original tables under `legacy_*` column names.
 - Migration 278 uses PostgreSQL's constant default for OpenAI history, restores the future default to `unknown`, and updates differing platform values. Rehearsals include every historical table and compare all usage fields, platform totals, balances, prices, and TLS settings before production cutover.
 
-Use Git history and the diff against the recorded upstream commit to check for changes outside these items. Keep the [fork customization guide](../../docs/fork_customizations.md) current. Update the checker and its expectations when a rule it checks changes.
+Use Git history and the diff against the recorded upstream commit to check for changes outside these items. Update the checker and its expectations when a rule it checks changes.
 
 ## Non-Negotiable Invariants
 

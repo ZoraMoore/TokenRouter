@@ -4,13 +4,25 @@
 
 | 这次准备改什么 | 先读哪里 |
 | --- | --- |
+| 新增、修改或删除二开功能 | [每次二开如何维护本清单](#maintain_customizations) |
 | 收费、报价、充值、兑换 | [计费与支付](#billing_and_payment) |
 | Codex、HTTP/WS、协议转换、流式用量 | [网关与协议](#gateway_and_protocol) |
 | 号池、重登、推流、维护计划、鹈鹕测智 | [账号与智能运维](#provider_operations) |
 | 前端、用户可见范围、集群监控、镜像和文档站 | [站点与部署](#site_and_operations) |
 | SQL、配置升级、旧部署兼容 | [数据与迁移](#data_compatibility) |
-| 功能已经进入官方实现，或来源于旧版定制 | [沿用上游与历史兼容](#upstream_ownership) |
+| 官方实现与本地扩展共用的代码 | [上游实现与二开接入点](#upstream_ownership) |
 | 选择新的官方提交、判断冲突、更新本清单 | [下一次上游合并](#upstream_merge) |
+
+<a id="maintain_customizations"></a>
+## 每次二开如何维护本清单
+
+每次二开或合并上游前，先读当前分支的这份清单，对照本次改动找出受影响的功能和回归用例。
+
+1. 新增二开时，在同一次变更中写入与上游的差异、实现入口和验证方法。
+2. 修改二开时，在同一次变更中更新原条目，写明现在的行为，并更新实现和测试链接。
+3. 删除二开时，在同一次变更中从本清单删除对应条目、专属目录项和失效链接。只删除部分行为时，保留仍然生效的部分。
+
+每次合并完成后，用最终代码和测试复核受影响的条目。上游已完整覆盖的功能，在确认本分支没有额外差异后移出清单。意外丢失的二开行为先按回归排查。删除原因和历史取舍可从 Git 提交或当次交接记录追溯。
 
 <a id="billing_and_payment"></a>
 ## 计费与支付
@@ -45,6 +57,7 @@
 | 保存后推流 | 可从多个启用分组迁移符合模型资格的普通 HTTP Responses 粘性会话，保留剩余 TTL，执行中的请求留在原账号。按 EDU/Gmail 来源配对、目标并发和新请求实测结果继续加量。WS 续接归属有独立约束。 | [账号操作与进度](operations/provider_maintenance.md#provider_operations) · [推流选择](../backend/internal/provider/operation/traffic/push_test.go) · [原子迁移与重试](../backend/internal/scheduler/rediscache/sticky_move_test.go) |
 | 测智、复检与作品展示 | 管理端支持单账号、批量探针和 ModelTrace。分组鹈鹕、糖果及自定义题保留题面、原始回答和历史判定。绘图完成后在隔离预览中显示。糖果初错触发定向复检，确认答错才停调，限流或上游错误保留未判定。网页和 Key 读取作品分别受展示开关与分组权限控制。 | [分组计划与画廊](operations/provider_maintenance.md#pelican_group_tests) · [复检集成测试](../backend/internal/provider/postgres/maintenance_recheck_integration_test.go) · [作品访问用例](../backend/internal/routing/pelican_showcase_test.go) |
 | 邀请、次数与额度重置 | 管理员可查询合资格 OpenAI OAuth 主账号的活动与可用次数，确认后邀请或消费重置次数。发送结果不确定时保留状态供核对，重置成功后的恢复尊重人工调度开关。 | [提供商运维](operations/provider_maintenance.md) · [邀请与重置用例](../backend/internal/provider/provider/codex_invite_test.go) |
+| OpenAI API Key 的 BPS 认证错误 | 上游返回 401 且命中指定的 Excel BPS 错误码和消息时，当前请求可以换用其他提供商，账号保留原状态和调度开关。其他 401 继续走凭据错误处理。 | [提供商错误处理](operations/provider_maintenance.md) · [调度资格回归](../backend/internal/provider/provider/upstream_health_test.go) |
 
 上述自定义管理操作同时登记到上游的 MCP 管理操作目录。新增或移动路由时一并核对权限、确认流程及路由清单，确保应用可完成启动。[路由登记回归](../backend/internal/app/http_routes_registration_scenario_test.go) · [MCP 接口约定](interfaces/mcp_management.md)
 
@@ -69,13 +82,12 @@
 | 配置 v2 | 沿用官方配置升级器，核对各节点身份、集群成员、生图并发、支付配置和重登环境引用。使用同一配置副本比较升级前后生效值。[配置 v2](operations/upgrade_notes.md#config_version_2) |
 
 <a id="upstream_ownership"></a>
-## 沿用上游与历史兼容
+## 上游实现与二开接入点
 
 | 归属 | 同步时如何处理 |
 | --- | --- |
 | 官方实现 | 协议转换 IR、插件、MCP 框架、Infini 支付和 DeepSeek Harness 随官方主线维护。涉及协议重构时将本分支的工具回放接到新入口，涉及 MCP 的管理操作继续覆盖自定义路由。[协议转换](architecture/protocol_conversion.md) · [插件系统](architecture/plugin_system.md) |
 | 两边已有相同行为 | 在这两个基线提交中，PostgreSQL 请求快照批写的实现相同，分支仍保留相关集成测试。Gemini 读流同样使用官方实现，二开维护的是审计扩展。[快照集成测试](../backend/internal/requestlog/postgres/store_integration_test.go) · [Gemini 读流器](../backend/internal/upstream/gemini_stream.go) |
-| 已退役的部署组件 | 自动入站 TLS 采集和 Excel sidecar 已退役。新版本继续读取旧模板验证元数据，网关对既有 Excel BPS 认证错误有专门处理。后续合并保留这些兼容行为即可。[历史升级与 TLS 配置](operations/upgrade_notes.md) · [提供商错误处理](operations/provider_maintenance.md) |
 
 <a id="upstream_merge"></a>
 ## 下一次上游合并
@@ -100,6 +112,6 @@
    make check-docs
    ```
 
-4. **更新二开记录。** 新增、改变或退役的二开行为及其回归入口在本文件同步更新。本次目标 SHA、冲突取舍、实测结果和待验证项记入交接文档。2026-12-02 的本地验收覆盖空库和合成 313 夹具升级，`make verify` 当时停在前端注释检查。Docker 集成套件和生产副本对账在该次交接中列为待办。[该次验收范围](handoff/upstream-merge-20261202.md#实施记录2026-12-02)
+4. **更新二开记录。** 按[清单维护规则](#maintain_customizations)复核本次增改和删除，和代码一并提交。目标 SHA、冲突取舍、实测结果和待验证项记入交接文档。2026-12-02 的本地验收覆盖空库和合成 313 夹具升级，`make verify` 当时停在前端注释检查。Docker 集成套件和生产副本对账在该次交接中列为待办。[该次验收范围](handoff/upstream-merge-20261202.md#实施记录2026-12-02)
 
 2026-12-02 核对的官方 `50d1befeb0` 比本分支已合入的官方基线多 7 个提交。该段新增多币种汇率、DeepSeek 搜索与抓取计价、金额精度迁移，官方编号为 `323–325`，这三个编号在本分支已占用。接入这批更新时先分配迁移编号，再用券后实付、迟到付款、退款及按千次请求计价样例核对金额、币种与单位。[该段官方差异](https://github.com/TokenFlux/TokenRouter/compare/72943f4ee5bfa51ff6c730792949c29b11271a98...50d1befeb0471c8df21858f45095762e23a8c21a)
