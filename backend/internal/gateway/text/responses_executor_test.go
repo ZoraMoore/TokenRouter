@@ -59,6 +59,12 @@ type hookedResponseRuntime struct {
 	session *hookedResponseSession // session returned by Open
 }
 
+// capacityResponseRuntime exposes one admission-race fixture through the normal
+// executor interface so final error and upstream-attempt observations are tested.
+type capacityResponseRuntime struct {
+	session *capacityResponseFixture // request-local admission fixture
+}
+
 // Select delegates fixture selection and copies the supplied plan into the
 // returned candidate when present. The copy captures scalar plan identity
 // before Forward mutates the shared source pointer for the test.
@@ -271,4 +277,25 @@ func TestResponsesExecutorForwardsLifecycleFallbackAndPrepareRetry(t *testing.T)
 	require.Equal(t, 3, session.fallbackCalls)
 	require.Equal(t, []bool{true, false}, session.prepareRetries)
 	require.Equal(t, []int64{1, 1, 1, 2}, session.providers)
+}
+
+// Open supplies the configured session without taking external resources.
+func (r *capacityResponseRuntime) Open(context.Context, execution.Request, upstream.OutputSink) (ResponsePorts, error) {
+	return r.session, nil
+}
+
+// TestResponsesExecutorQueueFullRecoveryClearsRejection recovers a local queue
+// rejection before the first upstream exchange. Execution reports one actual
+// attempt and a nil final error after the replacement succeeds.
+func TestResponsesExecutorQueueFullRecoveryClearsRejection(t *testing.T) {
+	p := &capacityResponseFixture{responseFixture: &responseFixture{
+		outcomes: []ResponseOutcome{{Outcome: Outcome{HasResult: true}}},
+	}}
+	runtime := &capacityResponseRuntime{session: p}
+	executor := NewResponsesExecutor(runtime, ResponseOptions{MaxSwitches: 1}, ResponseOptions{MaxSwitches: 1})
+	result, err := executor.Execute(context.Background(), execution.Request{}, nil)
+	require.NoError(t, err)
+	require.Equal(t, 1, result.Attempts)
+	require.Equal(t, int64(2), result.Provider.ID)
+	require.Equal(t, 1, p.completed)
 }

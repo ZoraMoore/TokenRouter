@@ -106,7 +106,7 @@ func (p *heartbeatRetryPorts) Select(excluded map[int64]struct{}) (textflow.Resp
 }
 
 // Acquire supplies immediate capacity for the selected local provider fixture.
-func (p *heartbeatRetryPorts) Acquire() bool { return true }
+func (p *heartbeatRetryPorts) Acquire() (bool, error) { return true, nil }
 
 // Forward fails the first provider after a heartbeat and completes the second.
 // Both attempts share one HTTP response, reproducing the output boundary that
@@ -481,7 +481,7 @@ func (p *heartbeatFailurePorts) Select(excluded map[int64]struct{}) (textflow.Re
 }
 
 // Acquire grants immediate capacity for the local failure fixture.
-func (p *heartbeatFailurePorts) Acquire() bool { return true }
+func (p *heartbeatFailurePorts) Acquire() (bool, error) { return true, nil }
 
 // Forward commits HTTP 200 text/event-stream with one heartbeat without setting
 // streamStarted, then returns either a 502 failover error or a non-failover error.

@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // voicePortsStub scripts voice outcomes and counts selection, release and
@@ -24,6 +25,11 @@ type voicePortsStub struct {
 	outcomes []VoiceOutcome // shared ordered voice outcome script
 }
 
+// capacityVoicePortsStub refuses the first target before any upstream execution.
+type capacityVoicePortsStub struct {
+	*voicePortsStub // embedded existing success and cleanup fixture
+}
+
 // SelectVoice advances selection count and returns that count as provider
 // ID. It ignores exclusions and context so the fixture isolates attempt
 // accounting from real routing and cancellation behavior.
@@ -35,8 +41,8 @@ func (p *voicePortsStub) SelectVoice(context.Context, map[int64]struct{}) (provi
 // AcquireVoice returns a callable release that increments the fixture
 // observation count. Admission succeeds for each candidate, and the
 // callback owns no real provider resource in these serial tests.
-func (p *voicePortsStub) AcquireVoice(context.Context, provider.ProviderSnapshot) (func(), bool) {
-	return func() { p.released++ }, true
+func (p *voicePortsStub) AcquireVoice(context.Context, provider.ProviderSnapshot) (func(), bool, error) {
+	return func() { p.released++ }, true, nil
 }
 
 // ForwardVoice returns the scripted outcome for the preceding selection
@@ -69,4 +75,22 @@ func TestVoiceRetryUsesOriginalFourAttemptBudget(t *testing.T) {
 	require.Nil(t, RunVoice(context.Background(), VoiceRequest{Endpoint: "tts"}, success))
 	require.Equal(t, 2, success.released)
 	require.Equal(t, 1, success.completed)
+}
+
+// AcquireVoice returns a local queue refusal before admitting the next target.
+func (p *capacityVoicePortsStub) AcquireVoice(ctx context.Context, selected provider.ProviderSnapshot) (func(), bool, error) {
+	if p.selected == 1 {
+		return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+	}
+	return p.voicePortsStub.AcquireVoice(ctx, selected)
+}
+
+// TestVoiceQueueFullReselects verifies that the four-candidate voice budget
+// includes local admission refusal and still completes on an idle replacement.
+func TestVoiceQueueFullReselects(t *testing.T) {
+	p := &capacityVoicePortsStub{voicePortsStub: &voicePortsStub{outcomes: []VoiceOutcome{{}, {Result: &VoiceResult{}}}}}
+	require.Nil(t, RunVoice(context.Background(), VoiceRequest{}, p))
+	require.Equal(t, 2, p.selected)
+	require.Equal(t, 1, p.released)
+	require.Equal(t, 1, p.completed)
 }

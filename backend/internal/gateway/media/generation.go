@@ -2,6 +2,7 @@ package media
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/timing"
 	protocolopenai "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // generation.go runs image and Grok media attempts and snapshots generation
@@ -181,10 +183,10 @@ type GenerationPorts interface {
 	// true, excluding a rejected provider and spending transition allowance
 	// without acquiring its slot.
 	GenerationEligible(context.Context, GenerationSelection) (bool, string, error)
-	// AcquireGeneration waits for the selected provider slot and reports
-	// admission. False ends the loop with adapter-owned handling; any nonnil
-	// release runs after forwarding and before feedback or completion.
-	AcquireGeneration(context.Context, GenerationSelection) (func(), bool)
+	// AcquireGeneration returns provider ownership and admission evidence. A
+	// provider WaitQueueFullError permits bounded recovery before forwarding;
+	// false with nil error means the adapter has handled the final response.
+	AcquireGeneration(context.Context, GenerationSelection) (func(), bool, error)
 	// StartGenerationKeepalive starts nonstream image output activity and
 	// returns its stopper. Return a usable stop function for started activity;
 	// RunImages retains it across attempts and invokes it on exit.
@@ -246,6 +248,7 @@ func RunImages(ctx context.Context, request GenerationRequest, p GenerationPorts
 	retries := map[int64]int{}
 	switches := 0
 	var last GenerationOutcome
+	var capacityErr error
 	var stopKeepalive func()
 	// Keep nonstream output activity alive across attempts, then invoke its
 	// retained stopper on every exit after any forwarding slot has been
@@ -258,6 +261,14 @@ func RunImages(ctx context.Context, request GenerationRequest, p GenerationPorts
 	for {
 		p.ObserveGeneration(GenerationEvent{Kind: "selecting", Excluded: len(excluded)})
 		selected, present, err := p.SelectGeneration(ctx, excluded)
+		if capacityErr != nil && (err != nil || !present) {
+			if err == nil || errors.Is(err, scheduler.ErrNoAvailableProviders) {
+				err = capacityErr
+			}
+			p.EndGeneration(GenerationFailure{Stage: "capacity", Err: err})
+			return
+		}
+
 		if err != nil {
 			if p.GenerationClientGone() {
 				p.ObserveGeneration(GenerationEvent{Kind: "select_canceled", Outcome: GenerationOutcome{Err: err}})
@@ -272,10 +283,28 @@ func RunImages(ctx context.Context, request GenerationRequest, p GenerationPorts
 			return
 		}
 		p.ActivateGeneration(selected)
-		release, acquired := p.AcquireGeneration(ctx, selected)
+		release, acquired, acquireErr := p.AcquireGeneration(ctx, selected)
+		if acquireErr != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			queueFull, capacity := errors.AsType[*scheduler.WaitQueueFullError](acquireErr)
+			if !capacity || queueFull.SlotType != "provider" || switches >= request.MaxSwitches || request.BoundProviderID > 0 || request.VideoLookup {
+				p.EndGeneration(GenerationFailure{Stage: "capacity", Err: acquireErr})
+				return
+			}
+			// Local admission refusal has no upstream attempt or health feedback.
+			// Its replacement shares the existing switch budget and must acquire idle capacity.
+			excluded[selected.Provider.ID] = struct{}{}
+			switches++
+			capacityErr = acquireErr
+			ctx = scheduler.WithImmediateProviderSlot(ctx)
+			continue
+		}
 		if !acquired {
 			return
 		}
+		capacityErr = nil
 		p.ObserveGeneration(GenerationEvent{Kind: "routing", Elapsed: time.Since(request.RoutingStarted)})
 		// Start a nonstream keepalive only while no stopper has been retained, so
 		// a valid returned callback spans recovery and is closed by the loop
@@ -390,11 +419,20 @@ func RunGrokMedia(ctx context.Context, request GenerationRequest, p GenerationPo
 	switches := 0
 	rejected := false
 	var last GenerationOutcome
+	var capacityErr error
 	for {
 		if p.GenerationClientGone() {
 			return
 		}
 		selected, present, err := p.SelectGeneration(ctx, excluded)
+		if capacityErr != nil && (err != nil || !present) {
+			if err == nil || errors.Is(err, scheduler.ErrNoAvailableProviders) {
+				err = capacityErr
+			}
+			p.EndGeneration(GenerationFailure{Stage: "capacity", Err: err})
+			return
+		}
+
 		if err != nil {
 			if p.GenerationClientGone() {
 				p.ObserveGeneration(GenerationEvent{Kind: "select_canceled", Outcome: GenerationOutcome{Err: err}})
@@ -431,10 +469,28 @@ func RunGrokMedia(ctx context.Context, request GenerationRequest, p GenerationPo
 			}
 		}
 		p.ActivateGeneration(selected)
-		release, acquired := p.AcquireGeneration(ctx, selected)
+		release, acquired, acquireErr := p.AcquireGeneration(ctx, selected)
+		if acquireErr != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			queueFull, capacity := errors.AsType[*scheduler.WaitQueueFullError](acquireErr)
+			if !capacity || queueFull.SlotType != "provider" || switches >= request.MaxSwitches || request.BoundProviderID > 0 || request.VideoLookup {
+				p.EndGeneration(GenerationFailure{Stage: "capacity", Err: acquireErr})
+				return
+			}
+			// Local admission refusal has no upstream attempt or health feedback.
+			// Its replacement shares the existing switch budget and must acquire idle capacity.
+			excluded[selected.Provider.ID] = struct{}{}
+			switches++
+			capacityErr = acquireErr
+			ctx = scheduler.WithImmediateProviderSlot(ctx)
+			continue
+		}
 		if !acquired {
 			return
 		}
+		capacityErr = nil
 		p.ObserveGeneration(GenerationEvent{Kind: "routing", Elapsed: time.Since(request.RoutingStarted)})
 		started := time.Now()
 		// Release attempt admission as forwarding returns, before result

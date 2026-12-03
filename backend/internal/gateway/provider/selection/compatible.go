@@ -47,10 +47,10 @@ func (s *Compatible) BindStickySession(ctx context.Context, groupID *int64, sess
 
 // BindStickySessionWithTTL writes a compatible session binding with the
 // supplied lifetime. Empty sessions, nonpositive provider IDs, and
-// guardian-parent preservation hints return nil so child review requests leave
-// the parent's affinity intact.
+// guardian-parent or capacity-recovery preservation hints return nil so temporary
+// account selection leaves the existing session affinity intact.
 func (s *Compatible) BindStickySessionWithTTL(ctx context.Context, groupID *int64, sessionHash string, providerID int64, ttl time.Duration) error {
-	if sessionHash == "" || providerID <= 0 || requeststate.PreserveGuardianParentBinding(ctx, sessionHash) {
+	if sessionHash == "" || providerID <= 0 || schedulercore.PreserveStickyFromContext(ctx) || requeststate.PreserveGuardianParentBinding(ctx, sessionHash) {
 		return nil
 	}
 	return s.setStickySessionProviderID(ctx, groupID, sessionHash, providerID, ttl)

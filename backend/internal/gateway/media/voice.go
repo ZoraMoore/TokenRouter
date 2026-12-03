@@ -2,11 +2,13 @@ package media
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // voice.go runs voice provider attempts with bounded candidate selection and
@@ -75,10 +77,10 @@ type VoicePorts interface {
 	// IDs. Error or absence ends the loop; RunVoice returns its prior
 	// forwarding error rather than the selection error.
 	SelectVoice(context.Context, map[int64]struct{}) (provider.ProviderSnapshot, bool, error)
-	// AcquireVoice reports whether the selected provider slot was acquired.
-	// True requires a callable release function, invoked after forwarding and
-	// before completion; false leaves request output with the adapter.
-	AcquireVoice(context.Context, provider.ProviderSnapshot) (func(), bool)
+	// AcquireVoice returns provider ownership and admission evidence. A
+	// provider WaitQueueFullError permits bounded recovery before forwarding;
+	// false with nil error means the adapter has handled the final response.
+	AcquireVoice(context.Context, provider.ProviderSnapshot) (func(), bool, error)
 	// ForwardVoice performs one admitted voice attempt with the shared request
 	// payload. Its outcome owns retry eligibility and optional result
 	// observations; nonretryable failures are already handled by the request
@@ -120,9 +122,27 @@ func RunVoice(ctx context.Context, request VoiceRequest, ports VoicePorts) *Voic
 		// leaving the selection error itself unreported because VoiceFailure
 		// models candidate exhaustion for its HTTP consumer.
 		if err != nil || !present {
+			if _, capacity := errors.AsType[*scheduler.WaitQueueFullError](last); capacity && err != nil && !errors.Is(err, scheduler.ErrNoAvailableProviders) {
+				return &VoiceFailure{Last: err}
+			}
 			return &VoiceFailure{NoProviders: last == nil, Last: last}
 		}
-		release, acquired := ports.AcquireVoice(ctx, selected)
+		release, acquired, acquireErr := ports.AcquireVoice(ctx, selected)
+		if acquireErr != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			full, capacity := errors.AsType[*scheduler.WaitQueueFullError](acquireErr)
+			if !capacity || full.SlotType != "provider" {
+				return &VoiceFailure{Last: acquireErr}
+			}
+			// The next bounded selection skips this unserved target and requires
+			// usable capacity before opening another upstream voice attempt.
+			excluded[selected.ID] = struct{}{}
+			last = acquireErr
+			ctx = scheduler.WithImmediateProviderSlot(ctx)
+			continue
+		}
 		if !acquired {
 			return nil
 		}

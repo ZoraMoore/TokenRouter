@@ -63,11 +63,15 @@ func (b *geminiMessageAttemptBridge) Select(excluded map[int64]struct{}) (textfl
 	return gatewaycapture.CaptureTextSelection(b.provider), nil
 }
 
-// FirstSelectionFailure presents an initial Gemini routing failure after
+// FirstSelectionFailure presents an Gemini routing or admission failure after
 // checking business errors. Model-not-found retains diagnosis, while other
 // failures record applicable capacity limitation and provider-unavailability
 // details; the unused bool does not alter this path.
 func (b *geminiMessageAttemptBridge) FirstSelectionFailure(err error, _ bool) {
+	if _, queueFull := errors.AsType[*scheduler.WaitQueueFullError](err); queueFull {
+		b.binding().handleConcurrencyError(b.c, err, "provider", *b.streamStarted)
+		return
+	}
 	if handleGroupSelectionBusinessError(b.c, err, *b.streamStarted, func(status int, errType string, message string, responseStarted bool) {
 		b.binding().handleStreamingAwareError(b.c, status, errType, message, responseStarted)
 	}) {
@@ -97,16 +101,30 @@ func (b *geminiMessageAttemptBridge) FirstSelectionFailure(err error, _ bool) {
 // Acceptance freezes initial HTTP admission before sticky persistence; retries
 // retain the first acquisition endpoint and record their waiting separately.
 //
-// Registration errors permit uncounted waiting and explicit queue refusal
-// rejects before slot polling. Counted ownership is released after acquisition
+// Registration errors permit uncounted waiting. Explicit queue refusal
+// returns a typed error before output so the loop can select another provider. Counted ownership is released after acquisition
 // or failure, then provider cleanup is wrapped for cancellation. Unlike base
 // Messages, this method does not attach that callback to SessionAttempts;
 // Forward owns its explicit release when the attempt returns.
-func (b *geminiMessageAttemptBridge) Acquire() bool {
+func (b *geminiMessageAttemptBridge) Acquire() (bool, error) {
 	// Preserve a selection-owned lease; waiting is used only when selection did
 	// not acquire the provider resource and supplied its explicit wait plan.
 	b.providerReleaseFunc = b.selection.ReleaseFunc
-	if b.selection.Acquired {
+	acquired := b.selection.Acquired
+	if !acquired && scheduler.RequiresImmediateProviderSlot(b.c.Request.Context()) {
+		// Some selectors return unreserved candidates. During capacity recovery,
+		// acquire once and leave busy targets for exclusion instead of joining their queue.
+		var err error
+		b.providerReleaseFunc, acquired, err = b.binding().concurrencyHelper.TryAcquireProviderSlot(b.c.Request.Context(), b.provider.Record.ID, b.provider.Record.Concurrency)
+		if err != nil {
+			b.binding().handleConcurrencyError(b.c, err, "provider", *b.streamStarted)
+			return false, nil
+		}
+		if !acquired {
+			return false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+		}
+	}
+	if acquired {
 		gatewayhttp.MarkOpsProviderSlotAcquired(b.c)
 	} else {
 		if b.selection.WaitPlan == nil {
@@ -117,7 +135,7 @@ func (b *geminiMessageAttemptBridge) Acquire() bool {
 				zap.String("platform", b.platform),
 			)
 			b.binding().handleStreamingAwareError(b.c, http.StatusServiceUnavailable, "api_error", "No available providers", *b.streamStarted)
-			return false
+			return false, nil
 		}
 		providerWaitCounted := false
 		waitEntry, err := b.binding().concurrencyHelper.EnterProviderWait(b.c.Request.Context(), b.provider.Record.ID, b.selection.WaitPlan.MaxWaiting)
@@ -131,8 +149,19 @@ func (b *geminiMessageAttemptBridge) Acquire() bool {
 				zap.Int64("provider_id", b.provider.Record.ID),
 				zap.Int("max_waiting", b.selection.WaitPlan.MaxWaiting),
 			)
+			// This admission rejection precedes forwarding to the selected target.
+			// Uncommitted output permits idle-capacity recovery while retaining stored affinity.
+			ctx := b.c.Request.Context()
+			if ctx.Err() == nil && ((!*b.streamStarted && !b.c.Writer.Written()) || gatewayhttp.StreamHasOnlyHeartbeats(b.c)) {
+				ctx = scheduler.WithImmediateProviderSlot(ctx)
+				if b.hasBoundSession {
+					ctx = scheduler.WithPreservedSticky(ctx)
+				}
+				b.c.Request = b.c.Request.WithContext(ctx)
+				return false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+			}
 			b.binding().handleStreamingAwareErrorWithCode(b.c, http.StatusTooManyRequests, "rate_limit_error", gatewayhttp.GatewayQueueFullCode, "Too many pending requests, please retry later", *b.streamStarted)
-			return false
+			return false, nil
 		}
 		if err == nil && canWait {
 			providerWaitCounted = true
@@ -158,7 +187,7 @@ func (b *geminiMessageAttemptBridge) Acquire() bool {
 			b.reqLog.Warn("gateway.provider_slot_acquire_failed", zap.Int64("provider_id", b.provider.Record.ID), zap.Error(err))
 			releaseWait()
 			b.binding().handleConcurrencyError(b.c, err, "provider", *b.streamStarted)
-			return false
+			return false, nil
 		}
 		// Stop counting this request as waiting once its slot is acquired.
 		releaseWait()
@@ -171,7 +200,7 @@ func (b *geminiMessageAttemptBridge) Acquire() bool {
 	// lease wrapper, keeping either path from returning the acquired slot twice.
 	b.providerReleaseFunc = scheduler.WrapRelease(b.c.Request.Context(), scheduler.ReleaseOnCancel, b.providerReleaseFunc)
 
-	return true
+	return true, nil
 }
 
 // Forward dispatches retained Gemini input through the selected platform and

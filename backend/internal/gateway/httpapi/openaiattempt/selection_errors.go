@@ -2,12 +2,15 @@ package openaiattempt
 
 import (
 	"context"
+	"errors"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/text"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // selection_errors.go classifies provider-selection failures using effective
@@ -92,4 +95,19 @@ func ClassifyOpenAICompatibleNoProviderErrorFromGin(
 		displayModel,
 		gatewayhttp.OpenAICompatibleRequestPlatform(apiKey),
 	)
+}
+
+// providerQueueRejection retains local admission failure when replacement
+// capacity is exhausted. Business, transport, and cancellation errors remain
+// available to their normal handlers instead of being rewritten as queue pressure.
+func providerQueueRejection(err error, last *text.AttemptFailure) error {
+	var queueFull *scheduler.WaitQueueFullError
+	if errors.As(err, &queueFull) && queueFull.SlotType == "provider" {
+		return err
+	}
+	if errors.Is(err, scheduler.ErrNoAvailableProviders) && last != nil &&
+		errors.As(last.Cause, &queueFull) && queueFull.SlotType == "provider" {
+		return last.Cause
+	}
+	return nil
 }

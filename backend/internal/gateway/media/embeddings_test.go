@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // embeddingPortsStub scripts embedding attempts and records observable
@@ -44,6 +45,11 @@ type embeddingPortsStub struct {
 	selectErr error // optional injected selection error
 }
 
+// capacityEmbeddingStub rejects initial provider admission before forwarding.
+type capacityEmbeddingStub struct {
+	*embeddingPortsStub
+}
+
 // SelectEmbedding copies exclusions and advances the candidate and script
 // index. It returns selectErr when injected; otherwise the selection count
 // supplies the provider ID without enforcing the exclusion set.
@@ -64,12 +70,12 @@ func (p *embeddingPortsStub) SelectEmbedding(_ context.Context, excluded map[int
 // admission. Otherwise its release callback records both a count and
 // release event, allowing serial ordering assertions without a real
 // provider slot.
-func (p *embeddingPortsStub) AcquireEmbedding(context.Context, provider.ProviderSnapshot) (func(), bool) {
+func (p *embeddingPortsStub) AcquireEmbedding(context.Context, provider.ProviderSnapshot) (func(), bool, error) {
 	if p.denyAcquire {
-		return nil, false
+		return nil, false, nil
 	}
 	p.acquired++
-	return func() { p.released++; p.events = append(p.events, "release") }, true
+	return func() { p.released++; p.events = append(p.events, "release") }, true, nil
 }
 
 // ForwardEmbedding copies the supplied body, records a forward event and
@@ -167,4 +173,26 @@ func TestEmbeddingsWaitCancellationAndExhaustion(t *testing.T) {
 		require.Equal(t, 2, ports.released)
 		require.Zero(t, ports.completed)
 	})
+}
+
+// AcquireEmbedding admits the replacement target after an initial queue refusal.
+func (p *capacityEmbeddingStub) AcquireEmbedding(ctx context.Context, selected provider.ProviderSnapshot) (func(), bool, error) {
+	if p.selected == 1 {
+		return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+	}
+	return p.embeddingPortsStub.AcquireEmbedding(ctx, selected)
+}
+
+// TestEmbeddingsProviderQueueFullReselects verifies provider-local refusal can
+// switch targets without reporting an upstream failure or duplicate completion.
+func TestEmbeddingsProviderQueueFullReselects(t *testing.T) {
+	p := &capacityEmbeddingStub{embeddingPortsStub: &embeddingPortsStub{outcomes: []EmbeddingOutcome{{}, {Result: &EmbeddingResult{Model: "final"}}}}}
+	failure := RunEmbeddings(context.Background(), []byte("input"), 1, p)
+	require.Nil(t, failure)
+	require.Equal(t, 2, p.selected)
+	require.Equal(t, 1, p.acquired)
+	require.Equal(t, 1, p.released)
+	require.Equal(t, 1, p.reported)
+	require.Equal(t, 1, p.completed)
+	require.Len(t, p.bodies, 1)
 }

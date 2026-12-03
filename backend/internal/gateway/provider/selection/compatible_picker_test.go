@@ -4411,3 +4411,67 @@ func TestSystemOneSelectionHonorsProtocol(t *testing.T) {
 		})
 	}
 }
+
+// TestAdvancedImmediateProviderSlotRecovery exercises advanced recovery with a
+// busy preferred provider and another account's spare slot. Hard response owners
+// retain their account while ordinary requests can consume alternate capacity.
+func TestAdvancedImmediateProviderSlotRecovery(t *testing.T) {
+	for _, tc := range []struct {
+		name       string // descriptive recovery case
+		pinned     bool   // fixed prior response owner
+		allBusy    bool   // every physical slot occupied
+		httpPinned bool   // HTTP continuation owner required
+	}{
+		{name: "other-account-idle"},
+		{name: "all-accounts-busy", allBusy: true},
+		{name: "response-owner-busy", pinned: true},
+		{name: "http-response-owner-busy", pinned: true, httpPinned: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			groupID := int64(30901)
+			ctx := schedulercore.WithImmediateProviderSlot(withAdvancedSchedulerTestGroup(t.Context(), groupID))
+			providers := []gatewayprovider.ExecutionProvider{}
+			for id := int64(1); id <= 2; id++ {
+				providers = append(providers, gatewayprovider.ExecutionProvider{Record: providercore.Record{
+					ID: id, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey,
+					Credentials: map[string]any{"model_whitelist": []string{"*"}}, LoadLocation: time.LoadLocation,
+					Status: billing.StatusActive, Schedulable: true, Concurrency: 1, Priority: int(id),
+					GroupIDs: []int64{groupID}, Extra: map[string]any{"openai_apikey_responses_websockets_v2_enabled": true, "openai_responses_continuation_supported": true},
+				}})
+			}
+			cfg := &config.Config{}
+			cfg.Scheduling.SessionAffinity.ResponseIDTTLSeconds = 3600
+			svc := newCompatibleSelectionForTest(CompatibleDependencies{
+				Reads: Reads{Providers: schedulerTestOpenAIProviderRepo{providers: providers}},
+				Shared: Shared{
+					Cache: &schedulerTestGatewayCache{},
+					Concurrency: schedulercore.NewConcurrencyService(schedulerTestConcurrencyCache{
+						acquireResults: map[int64]bool{1: false, 2: !tc.allBusy},
+					}, schedulercore.Diagnostics{}),
+					Health:     gatewaytestkit.NewHealthObserver(gatewaytestkit.HealthInput{}),
+					Parameters: newAdvancedSchedulerParametersForTest(cfg, "true"),
+				},
+			}, cfg)
+			if tc.httpPinned {
+				ctx = requeststate.WithClientProtocol(ctx, protocol.ProtocolOpenAIResponses)
+			}
+			previous := ""
+			if tc.pinned {
+				previous = "resp_capacity_owner"
+				require.NoError(t, svc.ResponseStateStore().BindResponseProvider(ctx, groupID, previous, 1, time.Hour))
+			}
+			selection, _, err := svc.SelectProviderWithScheduler(ctx, &groupID, previous, "", "gpt-5.1", nil, egress.OpenAIUpstreamTransportAny, false)
+			if tc.pinned || tc.allBusy {
+				require.ErrorIs(t, err, schedulercore.ErrNoAvailableProviders)
+				require.Nil(t, selection)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, selection)
+			require.True(t, selection.Acquired)
+			require.Nil(t, selection.WaitPlan)
+			require.Equal(t, int64(2), selection.Provider.Record.ID)
+			selection.ReleaseFunc()
+		})
+	}
+}

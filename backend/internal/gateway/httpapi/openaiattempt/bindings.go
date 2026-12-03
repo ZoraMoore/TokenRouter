@@ -220,7 +220,8 @@ type openAIExecutionDependencies struct {
 	updateCodexUsageSnapshotFromHeaders func(ctx context.Context, providerID int64, headers http.Header)
 	// acquireResponsesProviderSlot owns selected capacity admission and
 	// returns its cleanup. Forward invokes the returned cleanup before
-	// reporting outcomes to the text loop.
+	// reporting outcomes to the text loop. Queue rejection returns an error
+	// before HTTP output so the loop can try another eligible account.
 	acquireResponsesProviderSlot func(
 		c *gin.Context,
 		groupID *int64,
@@ -229,7 +230,7 @@ type openAIExecutionDependencies struct {
 		reqStream bool,
 		streamStarted *bool,
 		reqLog *zap.Logger,
-	) (func(), bool)
+	) (func(), bool, error)
 	// Messages streaming-aware error writer
 	anthropicStreamingAwareError func(c *gin.Context, status int, errType, message string, streamStarted bool)
 	// deriveOpenAIForwardAttemptBody derives current-provider input from
@@ -297,7 +298,7 @@ func New(b Bindings) *Runtime {
 		selectProviderWithSchedulerForCapability:                b.Selection.SelectProviderWithSchedulerForCapability,
 		selectProviderWithSchedulerForCapabilityAndRoutingModel: b.Selection.SelectProviderWithSchedulerForCapabilityAndRoutingModel,
 		updateCodexUsageSnapshotFromHeaders:                     b.Selection.UpdateCodexUsageSnapshotFromHeaders,
-		acquireResponsesProviderSlot:                            support.AcquireResponsesProviderSlot,
+		acquireResponsesProviderSlot:                            support.AcquireResponsesProviderSlotWithError,
 		ensureAnthropicErrorResponse:                            support.EnsureAnthropicErrorResponse,
 		ensureOpenAIStreamReadErrorResponse:                     support.EnsureOpenAIStreamReadErrorResponse,
 		handleAnthropicFailoverExhausted:                        support.HandleAnthropicFailoverExhausted,

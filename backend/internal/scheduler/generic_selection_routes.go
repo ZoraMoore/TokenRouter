@@ -248,7 +248,7 @@ func (s *GenericSelector) SelectPlatform(ctx context.Context, groupID *int64, se
 		}
 
 		if selected != nil {
-			if sessionHash != "" && s.cache != nil {
+			if sessionHash != "" && s.cache != nil && !PreserveStickyFromContext(ctx) {
 				// The binding is attempted before execution hydration. A cache failure is
 				// logged, while this eligible metadata choice remains available to the
 				// caller.
@@ -379,7 +379,7 @@ func (s *GenericSelector) SelectPlatform(ctx context.Context, groupID *int64, se
 		return nil, ErrNoAvailableProviders
 	}
 
-	if sessionHash != "" && s.cache != nil {
+	if sessionHash != "" && s.cache != nil && !PreserveStickyFromContext(ctx) {
 		// The binding is attempted before execution hydration. A cache failure is
 		// logged, while this eligible metadata choice remains available to the
 		// caller.

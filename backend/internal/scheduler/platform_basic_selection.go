@@ -3,6 +3,7 @@ package scheduler
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 
@@ -66,7 +67,7 @@ func (s *PlatformSelector) selectBasicOnlyRoutes(ctx context.Context, groupID *i
 		return nil, err
 	}
 
-	if sessionHash != "" {
+	if sessionHash != "" && !PreserveStickyFromContext(ctx) {
 		// This ordinary auxiliary choice has already passed hydration. Binding
 		// failure leaves that provider available, and request callers may acquire
 		// its capacity afterward.
@@ -152,7 +153,9 @@ func (s *PlatformSelector) tryBasicSticky(ctx context.Context, groupID *int64, p
 	// The binding is eligible for this request after current-record checks. A
 	// failed lifetime refresh leaves that returned provider usable until later
 	// requests re-evaluate affinity.
-	_ = s.ports.RefreshSticky(ctx, groupID, sessionHash, s.ports.BasicStickyTTL)
+	if !PreserveStickyFromContext(ctx) {
+		_ = s.ports.RefreshSticky(ctx, groupID, sessionHash, s.ports.BasicStickyTTL)
+	}
 	return provider
 }
 
@@ -254,7 +257,8 @@ func (s *PlatformSelector) isBetterBasic(candidate, current *FlowProvider) bool 
 // acquisition failure can become a wait plan.
 //
 // With batch loads, hard affinity attempts current capacity before queue
-// comparison. A full sticky queue sets stickySpillover, suppressing rebinding
+// comparison. Immediate-capacity recovery skips waiting and probes remaining
+// eligible accounts. A full sticky queue sets stickySpillover, suppressing rebinding
 // after another provider successfully completes. Ordinary candidates compare
 // priority, observed load, and last use, with slot acquisition using the
 // physical limit rather than the load denominator. CompleteAcquired owns
@@ -288,37 +292,52 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 	// afterward; errors or denied capacity select a wait policy rather than
 	// undoing that earlier binding.
 	if s.concurrency == nil || !cfg.LoadBatchEnabled {
-		provider, err := s.selectBasicOnlyRoutes(ctx, groupID, platform, sessionHash, requestedModel, routingModel, excludedIDs, requireCompact, stickyProviderID, requiredCapability)
-		if err != nil {
-			return nil, err
+		localExcluded := maps.Clone(excludedIDs)
+		if localExcluded == nil {
+			localExcluded = make(map[int64]struct{})
 		}
-		if !s.ports.PrivacyAllowed(ctx, groupID, provider) {
-			return nil, s.ports.Unavailable(ctx, requestedModel, routingModel, false, "", nil)
-		}
-		result, err := s.ports.Acquire(ctx, provider.ID, provider.Concurrency)
-		if err == nil && result != nil && result.Acquired {
-			return s.ports.CompleteAcquired(ctx, provider, result.ReleaseFunc)
-		}
-		if stickyProviderID > 0 && stickyProviderID == provider.ID && s.concurrency != nil {
-			// Compare the returned queue count despite a read error; Redis failures
-			// yield zero. Later waiting still admits the plan under its count and
-			// capacity limits.
-			waitingCount, _ := s.concurrency.GetProviderWaitingCount(ctx, provider.ID)
-			if waitingCount < cfg.StickySessionMaxWaiting {
-				return s.ports.Complete(ctx, provider, false, nil, &ProviderWaitPlan{
-					ProviderID:     provider.ID,
-					MaxConcurrency: provider.Concurrency,
-					Timeout:        cfg.StickySessionWaitTimeout,
-					MaxWaiting:     cfg.StickySessionMaxWaiting,
-				})
+		for {
+			provider, err := s.selectBasicOnlyRoutes(ctx, groupID, platform, sessionHash, requestedModel, routingModel, localExcluded, requireCompact, stickyProviderID, requiredCapability)
+			if err != nil {
+				return nil, err
 			}
+			if !s.ports.PrivacyAllowed(ctx, groupID, provider) {
+				return nil, s.ports.Unavailable(ctx, requestedModel, routingModel, false, "", nil)
+			}
+			result, err := s.ports.Acquire(ctx, provider.ID, provider.Concurrency)
+			if err == nil && result != nil && result.Acquired {
+				return s.ports.CompleteAcquired(ctx, provider, result.ReleaseFunc)
+			}
+			// Recovery only accepts acquired slots. Excluding a busy choice makes the
+			// existing selector advance through eligible candidates without queueing.
+			if RequiresImmediateProviderSlot(ctx) {
+				if err != nil {
+					return nil, err
+				}
+				localExcluded[provider.ID] = struct{}{}
+				continue
+			}
+			if stickyProviderID > 0 && stickyProviderID == provider.ID && s.concurrency != nil {
+				// Compare the returned queue count despite a read error; Redis failures
+				// yield zero. Later waiting still admits the plan under its count and
+				// capacity limits.
+				waitingCount, _ := s.concurrency.GetProviderWaitingCount(ctx, provider.ID)
+				if waitingCount < cfg.StickySessionMaxWaiting {
+					return s.ports.Complete(ctx, provider, false, nil, &ProviderWaitPlan{
+						ProviderID:     provider.ID,
+						MaxConcurrency: provider.Concurrency,
+						Timeout:        cfg.StickySessionWaitTimeout,
+						MaxWaiting:     cfg.StickySessionMaxWaiting,
+					})
+				}
+			}
+			return s.ports.Complete(ctx, provider, false, nil, &ProviderWaitPlan{
+				ProviderID:     provider.ID,
+				MaxConcurrency: provider.Concurrency,
+				Timeout:        cfg.FallbackWaitTimeout,
+				MaxWaiting:     cfg.FallbackMaxWaiting,
+			})
 		}
-		return s.ports.Complete(ctx, provider, false, nil, &ProviderWaitPlan{
-			ProviderID:     provider.ID,
-			MaxConcurrency: provider.Concurrency,
-			Timeout:        cfg.FallbackWaitTimeout,
-			MaxWaiting:     cfg.FallbackMaxWaiting,
-		})
 	}
 
 	providers, err := s.ports.ListCandidates(ctx, groupID, platform)
@@ -347,7 +366,7 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 	// When current sticky capacity and its bounded queue cannot serve this
 	// request, remember spillover. Later successful ordinary acquisition skips
 	// SetSticky so subsequent requests can reuse the existing binding.
-	stickySpillover := false
+	stickySpillover := PreserveStickyFromContext(ctx)
 	if sessionHash != "" {
 		providerID := stickyProviderID
 		if providerID > 0 && !isExcluded(providerID) {
@@ -385,7 +404,9 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 							// Execution completion succeeded before this expiry update. Failed
 							// refresh leaves the accepted slot usable and its cleanup attached to
 							// the selection result.
-							_ = s.ports.RefreshSticky(ctx, groupID, sessionHash, s.ports.BasicStickyTTL)
+							if !PreserveStickyFromContext(ctx) {
+								_ = s.ports.RefreshSticky(ctx, groupID, sessionHash, s.ports.BasicStickyTTL)
+							}
 							return selection, nil
 						}
 
@@ -393,7 +414,7 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 						// returned count even on error; Redis failures yield zero. Observed
 						// queue fullness sets spillover before ordinary selection.
 						waitingCount, _ := s.concurrency.GetProviderWaitingCount(ctx, providerID)
-						if waitingCount < cfg.StickySessionMaxWaiting {
+						if !RequiresImmediateProviderSlot(ctx) && waitingCount < cfg.StickySessionMaxWaiting {
 							return s.ports.Complete(ctx, provider, false, nil, &ProviderWaitPlan{
 								ProviderID:     providerID,
 								MaxConcurrency: provider.Concurrency,
@@ -492,9 +513,9 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 				loadInfo = &ProviderLoadInfo{ProviderID: acc.ID}
 			}
 			// The observation denominator can differ from physical Concurrency. Keep
-			// sub-full samples for immediate basic probing; acquisition still checks
-			// the selected provider's actual slot limit.
-			if loadInfo.LoadRate < 100 {
+			// sub-full samples for ordinary probing. Recovery also checks observed full
+			// candidates because physical acquisition can discover newly released slots.
+			if RequiresImmediateProviderSlot(ctx) || loadInfo.LoadRate < 100 {
 				available = append(available, FlowLoad{
 					Provider: acc,
 					LoadInfo: loadInfo,
@@ -639,6 +660,12 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 
 	// All immediate choices failed or appeared full. Build an ordinary wait plan
 	// only after fresh and database eligibility checks in priority/LRU order.
+	// All physical acquisition attempts have completed. Capacity recovery stops
+	// here instead of selecting another full provider for a new waiting queue.
+	if RequiresImmediateProviderSlot(ctx) {
+		return nil, ErrNoAvailableProviders
+	}
+
 	flowSortProvidersByPriorityAndLastUsed(candidates, false)
 	if requireCompact {
 		candidates = s.prioritizeBasicCompact(candidates)

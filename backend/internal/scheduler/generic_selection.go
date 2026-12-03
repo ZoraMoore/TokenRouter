@@ -448,6 +448,16 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 				return s.ports.NewSelectionResult(ctx, provider, true, result.ReleaseFunc, nil)
 			}
 
+			// Capacity recovery rejects a busy target before session registration.
+			// The private exclusions let existing route selection advance to another account.
+			if RequiresImmediateProviderSlot(ctx) {
+				if err != nil {
+					return nil, err
+				}
+				localExcluded[provider.ID] = struct{}{}
+				continue
+			}
+
 			if !s.ports.CheckAndRegisterSession(ctx, provider, sessionHash) {
 				localExcluded[provider.ID] = struct{}{}
 				continue
@@ -458,7 +468,7 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 				// comparison. Redis failures return zero; the later waiting layer still
 				// admits the plan under its limits.
 				waitingCount, _ := s.concurrencyService.GetProviderWaitingCount(ctx, provider.ID)
-				if waitingCount < cfg.StickySessionMaxWaiting {
+				if !RequiresImmediateProviderSlot(ctx) && waitingCount < cfg.StickySessionMaxWaiting {
 					return s.ports.NewSelectionResult(ctx, provider, false, nil, &ProviderWaitPlan{
 						ProviderID:     provider.ID,
 						MaxConcurrency: provider.Concurrency,
@@ -674,7 +684,7 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 								// failures return zero. Later queue admission still enforces the
 								// plan's capacity and count limits.
 								waitingCount, _ := s.concurrencyService.GetProviderWaitingCount(ctx, stickyProviderID)
-								if waitingCount < cfg.StickySessionMaxWaiting {
+								if !RequiresImmediateProviderSlot(ctx) && waitingCount < cfg.StickySessionMaxWaiting {
 									if !s.ports.CheckAndRegisterSession(ctx, stickyProvider, sessionHash) {
 										stickyCacheMissReason = "session_limit"
 									} else {
@@ -724,7 +734,12 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 				} else if ok {
 					return selection, nil
 				}
-				return nil, ErrNoAvailableProviders
+				if !RequiresImmediateProviderSlot(ctx) {
+					return nil, ErrNoAvailableProviders
+				}
+				// Recovery exhausted preferred routed capacity. Empty that local pool
+				// so ordinary candidates from this same authorized group can be tried.
+				routingCandidates = nil
 			}
 
 			routingLoads := make([]ProviderWithConcurrency, 0, len(routingCandidates))
@@ -737,7 +752,10 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 			// A routed batch read failure leaves load samples unknown. Basic selection
 			// synthesizes zero load; advanced scoring uses its neutral missing-load
 			// factor.
-			routingLoadMap, _ := s.concurrencyService.GetProvidersLoadBatch(ctx, routingLoads)
+			var routingLoadMap map[int64]*ProviderLoadInfo
+			if len(routingLoads) > 0 {
+				routingLoadMap, _ = s.concurrencyService.GetProvidersLoadBatch(ctx, routingLoads)
+			}
 
 			var routingAvailable []FlowLoad
 			for _, acc := range routingCandidates {
@@ -748,10 +766,9 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 				if loadInfo == nil && !usesAdvancedScheduler {
 					loadInfo = &ProviderLoadInfo{ProviderID: acc.ID}
 				}
-				// The observation denominator can differ from physical Concurrency. Basic
-				// selection admits sub-full samples for immediate probing, while advanced
-				// scoring retains every hard-eligible candidate.
-				if usesAdvancedScheduler || loadInfo == nil || loadInfo.LoadRate < 100 {
+				// The observation denominator can differ from physical Concurrency. Recovery
+				// and advanced selection probe physical slots even when stored load is full.
+				if RequiresImmediateProviderSlot(ctx) || usesAdvancedScheduler || loadInfo == nil || loadInfo.LoadRate < 100 {
 					routingAvailable = append(routingAvailable, FlowLoad{Provider: acc, LoadInfo: loadInfo})
 				}
 			}
@@ -766,7 +783,10 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 					} else if ok {
 						return selection, nil
 					}
-					return nil, ErrNoAvailableProviders
+					if !RequiresImmediateProviderSlot(ctx) {
+						return nil, ErrNoAvailableProviders
+					}
+					routingAvailable = nil
 				}
 
 				sort.SliceStable(routingAvailable, func(i, j int) bool {
@@ -800,7 +820,7 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 							result.ReleaseFunc()
 							continue
 						}
-						if sessionHash != "" && s.cache != nil {
+						if sessionHash != "" && s.cache != nil && !PreserveStickyFromContext(ctx) {
 							// Binding is best effort after routed session admission. A failed cache
 							// write keeps the slot selected while the completion adapter hydrates
 							// its target.
@@ -817,6 +837,11 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 				// waiting. Session denial advances the order before any routed wait plan
 				// is returned.
 				for _, item := range routingAvailable {
+					// Recovery continues into the ordinary eligible pool when this routed
+					// pool has no physical slot, rather than registering another wait.
+					if RequiresImmediateProviderSlot(ctx) {
+						break
+					}
 					if !s.ports.CheckAndRegisterSession(ctx, item.Provider, sessionHash) {
 						continue
 					}
@@ -918,7 +943,7 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 					// Redis failures return zero, and a returned wait plan defers actual
 					// queue admission to the waiting layer.
 					waitingCount, _ := s.concurrencyService.GetProviderWaitingCount(ctx, providerID)
-					if waitingCount < cfg.StickySessionMaxWaiting {
+					if !RequiresImmediateProviderSlot(ctx) && waitingCount < cfg.StickySessionMaxWaiting {
 						if !s.ports.CheckAndRegisterSession(ctx, provider, sessionHash) {
 						} else {
 							s.diagnostics.event("debug", "sticky.layer1_5_no_routing_hit",
@@ -1037,7 +1062,7 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 			// Load percentages use EffectiveLoadFactor, which can differ from the
 			// physical slot limit. Advanced scoring keeps full observations for later
 			// admission; basic probing starts with sub-full observations.
-			if usesAdvancedScheduler || loadInfo == nil || loadInfo.LoadRate < 100 {
+			if RequiresImmediateProviderSlot(ctx) || usesAdvancedScheduler || loadInfo == nil || loadInfo.LoadRate < 100 {
 				available = append(available, FlowLoad{
 					Provider: acc,
 					LoadInfo: loadInfo,
@@ -1079,7 +1104,7 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 				if !s.ports.CheckAndRegisterSession(ctx, selected.Provider, sessionHash) {
 					result.ReleaseFunc()
 				} else {
-					if sessionHash != "" && s.cache != nil {
+					if sessionHash != "" && s.cache != nil && !PreserveStickyFromContext(ctx) {
 						// The basic acquired candidate becomes the binding before hydration. A
 						// failed cache write leaves capacity and session admission accepted.
 						_ = s.cache.SetSessionProviderID(ctx, derefGroupID(groupID), sessionHash, selected.Provider.ID, stickySessionTTL)
@@ -1102,6 +1127,9 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 	// Immediate basic acquisition exhausted its eligible order. Reorder all
 	// hard-eligible candidates for ordinary waiting, then require session
 	// admission before producing the plan.
+	if RequiresImmediateProviderSlot(ctx) {
+		return nil, ErrNoAvailableProviders
+	}
 	s.SortCandidatesForFallback(candidates, preferOAuth, cfg.FallbackSelectionMode)
 	for _, acc := range candidates {
 		if !s.ports.CheckAndRegisterSession(ctx, acc, sessionHash) {
@@ -1143,15 +1171,17 @@ func (s *GenericSelector) TryAdvancedWithoutLoad(
 }
 
 // TryAdvanced scores eligible metadata with the current request's effective
-// settings and tries its sampled Top-K order. Empty or entirely nil candidates
+// settings and tries its sampled Top-K order. Immediate-capacity recovery then
+// probes remaining eligible candidates. Empty or entirely nil candidates
 // return ok=false. Acquisition errors, missing results, and denied capacity
 // advance the order; rejected sessions return acquired capacity.
 //
 // After a successful slot, binding is attempted unless escape preserved the
 // prior binding, then the adapter completes execution data. Completion errors
 // return ok=true because this path handled selection, and the physical cleanup
-// is invoked. If every slot attempt fails, the same order can produce a wait
-// plan after session admission. Both successful result forms capture feedback
+// is invoked. If every slot attempt fails, ordinary selection can produce a
+// wait plan after session admission; immediate recovery returns no choice.
+// Both successful result forms capture feedback
 // alpha values from these effective settings.
 func (s *GenericSelector) TryAdvanced(
 	ctx context.Context,
@@ -1204,7 +1234,20 @@ func (s *GenericSelector) TryAdvanced(
 		StickyWeighted:   effectiveSettings.StickyWeightedEnabled,
 		TopK:             effectiveSettings.TopK,
 	})
-	// The sampled order is the complete advanced acquisition pool. Acquisition
+	if RequiresImmediateProviderSlot(ctx) {
+		// Prefer the sampled candidates, then inspect other eligible targets for
+		// immediate capacity instead of waiting behind a saturated Top-K sample.
+		seen := make(map[int64]struct{}, len(selectionOrder))
+		for _, candidate := range selectionOrder {
+			seen[candidate.Provider.ID] = struct{}{}
+		}
+		for _, candidate := range candidates {
+			if _, exists := seen[candidate.Provider.ID]; !exists {
+				selectionOrder = append(selectionOrder, candidate)
+			}
+		}
+	}
+	// The resulting order is the complete advanced acquisition pool. Acquisition
 	// failures advance it, session failures return capacity, and accepted binding
 	// precedes adapter hydration.
 	for _, candidate := range selectionOrder {
@@ -1236,6 +1279,9 @@ func (s *GenericSelector) TryAdvanced(
 		feedback := effectiveSettings.Feedback
 		selection.AdvancedSchedulerFeedback = &feedback
 		return selection, true, nil
+	}
+	if RequiresImmediateProviderSlot(ctx) {
+		return nil, false, nil
 	}
 	// No sampled provider supplied usable capacity. The same order now admits
 	// sessions for wait plans, preserving the selected advanced pool and captured
@@ -1286,7 +1332,7 @@ func (s *GenericSelector) TryLegacyOrder(ctx context.Context, candidates []*Flow
 				result.ReleaseFunc()
 				continue
 			}
-			if sessionHash != "" && s.cache != nil {
+			if sessionHash != "" && s.cache != nil && !PreserveStickyFromContext(ctx) {
 				// Load failure selected this candidate by priority/LRU. Binding failure
 				// leaves the selected capacity usable while execution completion can still
 				// fail.

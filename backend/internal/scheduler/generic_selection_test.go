@@ -305,3 +305,33 @@ func genericPoolCalls(id int64, sticky bool) []string {
 		fmt.Sprintf("window:%d:%t", id, sticky), fmt.Sprintf("rpm:%d:%t", id, sticky),
 	}
 }
+
+// TestGenericImmediateProviderSlotChecksRemainingCandidates recovers after a
+// previous provider was excluded while the preferred remaining target is busy.
+// Recovery must inspect other eligible candidates and never return waiting work.
+func TestGenericImmediateProviderSlotChecksRemainingCandidates(t *testing.T) {
+	for _, allBusy := range []bool{false, true} {
+		t.Run(fmt.Sprintf("all_busy=%t", allBusy), func(t *testing.T) {
+			fixture := newGenericPoolFixture(true)
+			fixture.providers = append(fixture.providers, FlowProvider{ID: 3, PrivacySet: true})
+			selector := fixture.selector(t)
+			selector.ports.TryAcquireProviderSlot = func(_ context.Context, id int64, _ int) (*AcquireResult, error) {
+				return &AcquireResult{Acquired: id == 3 && !allBusy, ReleaseFunc: func() {}}, nil
+			}
+			selection, err := selector.Select(WithImmediateProviderSlot(t.Context()), SelectionInput{
+				GroupID: &fixture.group.ID, RequestedModel: "model", ExcludedIDs: map[int64]struct{}{1: {}},
+			})
+			if allBusy {
+				require.ErrorIs(t, err, ErrNoAvailableProviders)
+				require.Nil(t, selection)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, selection)
+			require.True(t, selection.Acquired)
+			require.Nil(t, selection.WaitPlan)
+			require.Equal(t, int64(3), selection.Provider.ID)
+			selection.ReleaseFunc()
+		})
+	}
+}

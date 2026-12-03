@@ -10,6 +10,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // alphaPortsStub scripts search outcomes while counting adapter callback
@@ -33,6 +34,11 @@ type alphaPortsStub struct {
 	cancel context.CancelFunc // optional retry-observer cancellation callback
 }
 
+// capacityAlphaPortsStub refuses the first target before any upstream execution.
+type capacityAlphaPortsStub struct {
+	*alphaPortsStub // embedded existing success and cleanup fixture
+}
+
 // SelectAlpha records a copied exclusion set and returns provider one with
 // retry limit one. It observes exclusions for assertions but keeps choosing
 // that provider, using selected to advance the outcome script.
@@ -49,8 +55,8 @@ func (p *alphaPortsStub) SelectAlpha(_ context.Context, excluded map[int64]struc
 // AcquireAlpha returns a fixture release callback and reports successful
 // admission. Calling release increments the observation count; this stub
 // acquires no external provider resource and runs under serial tests.
-func (p *alphaPortsStub) AcquireAlpha(context.Context, AlphaSelection) (func(), bool) {
-	return func() { p.released++ }, true
+func (p *alphaPortsStub) AcquireAlpha(context.Context, AlphaSelection) (func(), bool, error) {
+	return func() { p.released++ }, true, nil
 }
 
 // ForwardAlpha returns the outcome indexed by the preceding SelectAlpha
@@ -136,4 +142,30 @@ func TestAlphaSearchOutputFailureAndUnbillableResponse(t *testing.T) {
 	require.Nil(t, RunAlphaSearch(context.Background(), nil, 3, p))
 	require.Equal(t, 1, p.reported)
 	require.Zero(t, p.completed, "成功透传但无搜索计量不生成完成任务")
+}
+
+// AcquireAlpha returns a local queue refusal before admitting the next target.
+func (p *capacityAlphaPortsStub) AcquireAlpha(ctx context.Context, selected AlphaSelection) (func(), bool, error) {
+	if p.selected == 1 {
+		return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+	}
+	return p.alphaPortsStub.AcquireAlpha(ctx, selected)
+}
+
+// TestAlphaQueueFullReselects verifies one upstream completion after a rejected
+// local admission, with failure reporting reserved for actual upstream attempts.
+func TestAlphaQueueFullReselects(t *testing.T) {
+	p := &capacityAlphaPortsStub{alphaPortsStub: &alphaPortsStub{outcomes: []AlphaOutcome{{}, {Result: &AlphaResult{}}}}}
+	require.Nil(t, RunAlphaSearch(context.Background(), nil, 1, p))
+	require.Equal(t, 2, p.selected)
+	require.Equal(t, 1, p.released)
+	require.Equal(t, 1, p.reported)
+	require.Equal(t, 1, p.completed)
+}
+
+// SelectAlpha supplies a distinct replacement while retaining exclusion observations.
+func (p *capacityAlphaPortsStub) SelectAlpha(ctx context.Context, excluded map[int64]struct{}) (AlphaSelection, bool, error) {
+	selected, present, err := p.alphaPortsStub.SelectAlpha(ctx, excluded)
+	selected.Provider.ID = int64(p.selected)
+	return selected, present, err
 }

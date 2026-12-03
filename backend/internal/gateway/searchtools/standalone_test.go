@@ -19,6 +19,7 @@ type standaloneStub struct {
 	failures       int      // number of initial execution failures
 	selectionError bool     // force initial candidate selection error
 	acquireError   bool     // force provider admission error
+	queueFullFor   int      // initial providers rejecting queue admission
 }
 
 // Select returns a numbered candidate and checks the previous provider's
@@ -43,6 +44,9 @@ func (s *standaloneStub) Select(_ context.Context, _ string, excluded map[int64]
 // error. Tests provide a request lease that owns successful releases, allowing
 // event order and repeated cleanup calls to be asserted.
 func (s *standaloneStub) Acquire(context.Context, Selection) (func(), bool, error) {
+	if s.selected <= s.queueFullFor {
+		return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+	}
 	if s.acquireError {
 		return nil, false, errors.New("slot failed")
 	}
@@ -108,4 +112,49 @@ func TestStandaloneFourAttemptsAndFirstFailureKinds(t *testing.T) {
 			require.Equal(t, 1, p.selected)
 		})
 	}
+}
+
+// TestStandaloneProviderQueueFullReselects verifies that local admission
+// failure excludes the busy provider before forwarding on another target.
+// Only the acquired target contributes an execution and owns a release.
+func TestStandaloneProviderQueueFullReselects(t *testing.T) {
+	ports := &standaloneStub{queueFullFor: 1}
+	lease := scheduler.NewLease(context.Background(), scheduler.ReleaseOnCompletion)
+	defer lease.Release()
+	result, err := RunStandalone(context.Background(), StandaloneRequest{Query: "q"}, "model", 5, ports, lease)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), result.ProviderID)
+	require.Equal(t, []string{"select", "select", "acquire", "execute"}, ports.events)
+}
+
+// TestStandaloneProviderQueueFullExhaustion verifies that repeated local
+// admission failures respect the existing selection bound and retain their
+// concurrency classification without forwarding or reporting an upstream error.
+func TestStandaloneProviderQueueFullExhaustion(t *testing.T) {
+	ports := &standaloneStub{queueFullFor: 4}
+	lease := scheduler.NewLease(context.Background(), scheduler.ReleaseOnCompletion)
+	defer lease.Release()
+	_, err := RunStandalone(context.Background(), StandaloneRequest{Query: "q"}, "model", 5, ports, lease)
+	var failure *StandaloneFailure
+	require.ErrorAs(t, err, &failure)
+	require.Equal(t, "concurrency", failure.Stage)
+	var full *scheduler.WaitQueueFullError
+	require.ErrorAs(t, err, &full)
+	require.Equal(t, 4, ports.selected)
+	require.Equal(t, []string{"select", "select", "select", "select"}, ports.events)
+}
+
+// TestStandaloneQueueFullPreservesLaterAdmissionError follows a local queue
+// rejection with an independent slot error. The loop must stop at that error
+// rather than hiding infrastructure failure behind the preceding 429 cause.
+func TestStandaloneQueueFullPreservesLaterAdmissionError(t *testing.T) {
+	ports := &standaloneStub{queueFullFor: 1, acquireError: true}
+	lease := scheduler.NewLease(context.Background(), scheduler.ReleaseOnCompletion)
+	defer lease.Release()
+	_, err := RunStandalone(context.Background(), StandaloneRequest{}, "model", 5, ports, lease)
+	var failure *StandaloneFailure
+	require.ErrorAs(t, err, &failure)
+	require.Equal(t, "concurrency", failure.Stage)
+	require.EqualError(t, failure.Cause, "slot failed")
+	require.Equal(t, 2, ports.selected)
 }

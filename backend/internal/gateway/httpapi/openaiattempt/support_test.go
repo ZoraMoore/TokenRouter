@@ -13,6 +13,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
+	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	"github.com/TokenFlux/TokenRouter/internal/egress"
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
@@ -20,6 +21,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // Compatible text entries can dispatch through Chat or Responses independently
@@ -229,4 +231,83 @@ func TestAppendOpenAIProviderProxyLogFields_FallsBackToProxyID(t *testing.T) {
 	fields := entries[0].ContextMap()
 	require.EqualValues(t, proxyID, fields["proxy_id"])
 	require.Len(t, fields, 1)
+}
+
+// TestResponsesProviderQueueFullUsesImmediateCapacity models admission losing
+// the final waiting position. A portable request exposes the queue error and
+// marks its next selection for immediate capacity while retaining affinity.
+func TestResponsesProviderQueueFullUsesImmediateCapacity(t *testing.T) {
+	for _, bound := range []bool{false, true} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+		started := false
+		b := &responsesAttemptBridge{
+			c: c, apiKey: &apikey.APIKey{}, streamStarted: &started,
+			selectionCtx: c.Request.Context(), reqLog: zap.NewNop(), hasBoundSession: bound,
+			provider: &gatewayprovider.ExecutionProvider{Record: providercore.Record{ID: 7}},
+			fixed: &openAIExecutionDependencies{acquireResponsesProviderSlot: func(*gin.Context, *int64, string, *gatewayprovider.SelectionResult, bool, *bool, *zap.Logger) (func(), bool, error) {
+				return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+			}},
+		}
+		acquired, err := b.Acquire()
+		require.False(t, acquired)
+		var queueFull *scheduler.WaitQueueFullError
+		require.ErrorAs(t, err, &queueFull)
+		require.False(t, c.Writer.Written())
+		require.True(t, scheduler.RequiresImmediateProviderSlot(c.Request.Context()))
+		require.True(t, scheduler.RequiresImmediateProviderSlot(b.selectionCtx))
+		require.Equal(t, bound, scheduler.PreserveStickyFromContext(c.Request.Context()))
+	}
+}
+
+// TestResponsesProviderQueueFullKeepsHTTPContinuationPinned rejects a busy
+// response owner before forwarding. The continuation ends with queue-full 429
+// and does not become eligible for a different credential's response state.
+func TestResponsesProviderQueueFullKeepsHTTPContinuationPinned(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+	started := false
+	b := &responsesAttemptBridge{
+		c: c, apiKey: &apikey.APIKey{}, streamStarted: &started,
+		selectionCtx: c.Request.Context(), reqLog: zap.NewNop(), previousResponseID: "resp_owned",
+		provider: &gatewayprovider.ExecutionProvider{Record: providercore.Record{ID: 7}},
+		fixed: &openAIExecutionDependencies{acquireResponsesProviderSlot: func(*gin.Context, *int64, string, *gatewayprovider.SelectionResult, bool, *bool, *zap.Logger) (func(), bool, error) {
+			return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+		}},
+	}
+	acquired, err := b.Acquire()
+	require.False(t, acquired)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusTooManyRequests, recorder.Code)
+	require.Contains(t, recorder.Body.String(), "gateway_queue_full")
+	require.False(t, scheduler.RequiresImmediateProviderSlot(c.Request.Context()))
+}
+
+// TestResponsesQueueFullAfterOnlyHeartbeatCanReselect reproduces an earlier
+// user-queue heartbeat before provider admission. An SSE comment can commit
+// headers while the request remains portable to another provider.
+func TestResponsesQueueFullAfterOnlyHeartbeatCanReselect(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+	c.Header("Content-Type", "text/event-stream")
+	written, err := c.Writer.Write([]byte(": queued\n\n"))
+	require.NoError(t, err)
+	gatewayhttp.RecordStreamHeartbeat(c, written)
+	c.Writer.Flush()
+	started := true
+	b := &responsesAttemptBridge{
+		c: c, apiKey: &apikey.APIKey{}, streamStarted: &started,
+		selectionCtx: c.Request.Context(), reqLog: zap.NewNop(),
+		provider: &gatewayprovider.ExecutionProvider{Record: providercore.Record{ID: 7}},
+		fixed: &openAIExecutionDependencies{acquireResponsesProviderSlot: func(*gin.Context, *int64, string, *gatewayprovider.SelectionResult, bool, *bool, *zap.Logger) (func(), bool, error) {
+			return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+		}},
+	}
+	acquired, err := b.Acquire()
+	require.False(t, acquired)
+	var queueFull *scheduler.WaitQueueFullError
+	require.ErrorAs(t, err, &queueFull)
+	require.True(t, scheduler.RequiresImmediateProviderSlot(c.Request.Context()))
+	require.True(t, gatewayhttp.StreamHasOnlyHeartbeats(c))
 }

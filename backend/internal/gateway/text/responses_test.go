@@ -10,6 +10,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // responseFixture supplies serial Responses outcomes and records retries,
@@ -26,6 +27,18 @@ type responseFixture struct {
 	selected, forwarded, completed, switched, waited, partial, exhausted int     // selection callback invocations, forwarding callback invocations, completion capture calls, switch observation calls, retry delay observations, partial-image handling calls and exhaustion handling calls
 	providers                                                            []int64 // selected provider identifiers in order
 	failures, failed, successes                                          int     // OtherFailure callback invocations, Failed callback invocations and Success callback invocations
+}
+
+// capacityResponseFixture rejects the first selected provider before forwarding,
+// then permits a later provider to use the normal successful response script.
+type capacityResponseFixture struct {
+	*responseFixture
+	acquisitions                int             // provider admission attempts observed
+	rejectAll                   bool            // all selected providers reject admission
+	selectionErr                error           // later selection's terminal failure
+	terminalErr                 error           // final error presented by loop
+	terminalFailure             *AttemptFailure // last selected attempt's failure
+	selectionErrorAfterAcquires int             // admission count before selection failure
 }
 
 // Context returns an active background context for Responses fixture waiting.
@@ -58,7 +71,7 @@ func (*responseFixture) SelectionFailure(error, int, *AttemptFailure) {}
 
 // Acquire permits fixture forwarding while no external provider resource is
 // owned.
-func (*responseFixture) Acquire() bool { return true }
+func (*responseFixture) Acquire() (bool, error) { return true, nil }
 
 // Forward advances the supplied outcome cursor and returns its retained value.
 // Running past that script yields Stop, so unexpected continuation ends safely
@@ -166,4 +179,93 @@ func TestResponsesFirstOutputRecoveryHasSeparateBudget(t *testing.T) {
 	require.Equal(t, 1, p.switched)
 	require.Equal(t, 1, p.exhausted)
 	require.Zero(t, p.completed)
+}
+
+// Acquire reproduces queue rejection before any upstream work is performed.
+// The next selected provider has capacity available for the request.
+func (p *capacityResponseFixture) Acquire() (bool, error) {
+	p.acquisitions++
+	if p.acquisitions == 1 || p.rejectAll {
+		return false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+	}
+	return true, nil
+}
+
+// TestResponsesQueueFullSelectsAnotherProvider reproduces a queue filling after
+// selection. The original provider receives no upstream call and the available
+// replacement completes the request exactly once.
+func TestResponsesQueueFullSelectsAnotherProvider(t *testing.T) {
+	p := &capacityResponseFixture{responseFixture: &responseFixture{
+		outcomes: []ResponseOutcome{{Outcome: Outcome{HasResult: true}}},
+	}}
+	RunResponses(ResponseOptions{MaxSwitches: 1}, p)
+	require.Equal(t, []int64{1, 2}, p.providers)
+	require.Equal(t, 1, p.forwarded)
+	require.Equal(t, 1, p.completed)
+	require.Zero(t, p.switched)
+}
+
+// Select optionally exhausts alternatives after the first captured candidate.
+// Other fixtures retain the ordinary deterministic two-provider selection order.
+func (p *capacityResponseFixture) Select(excluded map[int64]struct{}) (ResponseSelection, error) {
+	if p.selected > 0 && p.selectionErr != nil && p.acquisitions >= p.selectionErrorAfterAcquires {
+		return ResponseSelection{}, p.selectionErr
+	}
+	return p.responseFixture.Select(excluded)
+}
+
+// SelectionFailure captures final admission evidence without writing protocol output.
+func (p *capacityResponseFixture) SelectionFailure(err error, _ int, last *AttemptFailure) {
+	p.terminalErr = err
+	p.terminalFailure = last
+}
+
+// TestResponsesQueueFullUsesExistingSwitchBudget fills every selected queue.
+// The loop spends its configured switch allowance and returns capacity failure
+// without forwarding or reporting an upstream health failure.
+func TestResponsesQueueFullUsesExistingSwitchBudget(t *testing.T) {
+	for _, allowance := range []int{0, 1} {
+		p := &capacityResponseFixture{responseFixture: &responseFixture{}, rejectAll: true}
+		RunResponses(ResponseOptions{MaxSwitches: allowance}, p)
+		require.Equal(t, allowance+1, p.acquisitions)
+		require.Zero(t, p.forwarded)
+		require.Zero(t, p.completed)
+		require.Zero(t, p.switched)
+		var queueFull *scheduler.WaitQueueFullError
+		require.ErrorAs(t, p.terminalErr, &queueFull)
+		require.Equal(t, "provider", queueFull.SlotType)
+	}
+}
+
+// TestResponsesQueueFullRetainsCauseWhenAlternativesExhaust preserves admission
+// evidence across an empty replacement pool. Protocol adapters can render the
+// original 429 instead of interpreting exclusion as an upstream 502.
+func TestResponsesQueueFullRetainsCauseWhenAlternativesExhaust(t *testing.T) {
+	p := &capacityResponseFixture{responseFixture: &responseFixture{}, selectionErr: scheduler.ErrNoAvailableProviders}
+	RunResponses(ResponseOptions{MaxSwitches: 2}, p)
+	require.ErrorIs(t, p.terminalErr, scheduler.ErrNoAvailableProviders)
+	require.NotNil(t, p.terminalFailure)
+	var queueFull *scheduler.WaitQueueFullError
+	require.ErrorAs(t, p.terminalFailure.Cause, &queueFull)
+	require.Zero(t, p.forwarded)
+}
+
+// TestResponsesAcquiredReplacementClearsQueueFailure recovers local queue
+// pressure before a later upstream retry fails selection. The prior local
+// admission cause must not relabel that later failure as queue-full 429.
+func TestResponsesAcquiredReplacementClearsQueueFailure(t *testing.T) {
+	cause := errors.New("upstream unavailable")
+	failure := &AttemptFailure{Cause: cause, Policy: &failover.FailureInfo{
+		StatusCode: 503, RetryNext: true, RetryableOnSameProvider: true,
+		SameProviderRetryMax: 1, SameProviderRetryDelay: time.Millisecond,
+	}}
+	p := &capacityResponseFixture{
+		responseFixture: &responseFixture{outcomes: []ResponseOutcome{{Outcome: Outcome{Err: cause, Failure: failure}}}},
+		selectionErr:    scheduler.ErrNoAvailableProviders, selectionErrorAfterAcquires: 2,
+	}
+	RunResponses(ResponseOptions{MaxSwitches: 2}, p)
+	require.Equal(t, 1, p.forwarded)
+	require.Equal(t, 1, p.waited)
+	require.ErrorIs(t, p.terminalErr, scheduler.ErrNoAvailableProviders)
+	require.Nil(t, p.terminalFailure)
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/moderation"
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/search/contract"
 	"github.com/TokenFlux/TokenRouter/internal/server/clientip"
 )
@@ -229,20 +230,41 @@ func (r *gatewayStandaloneSearchRun) Execute(ctx context.Context, _ int64, reque
 // Acquire obtains selected search capacity and returns cleanup for attachment
 // to the caller's request lease. Already acquired selection passes its
 // release through. Otherwise a wait plan and usable concurrency service are
-// needed; absence or rejected queue admission returns false.
+// needed. Rejected queue admission returns a provider WaitQueueFullError so
+// the request loop can select another target before writing a final response.
 //
 // A wait-counter error is logged and slot waiting proceeds uncounted. An
 // admitted counter is released after the slot wait returns, including an
 // acquisition error, while acquired capacity is left to request cleanup.
 // Queue admission uses ctx and slot waiting uses the retained Gin request
 // context, so callers keep those request contexts aligned. Waiting remains
-// nonstreaming and emits no SSE keepalive.
+// nonstreaming and emits no SSE keepalive. Recovery contexts require one immediate
+// acquisition attempt and return occupied capacity before registering a waiter.
 func (r *gatewayStandaloneSearchRun) Acquire(ctx context.Context, selected searchtools.Selection) (func(), bool, error) {
+	// Keep HTTP observations written during selection while carrying the loop's
+	// capacity-recovery mode into provider admission and later request operations.
+	if scheduler.RequiresImmediateProviderSlot(ctx) {
+		requestCtx := scheduler.WithImmediateProviderSlot(r.c.Request.Context())
+		if scheduler.PreserveStickyFromContext(ctx) {
+			requestCtx = scheduler.WithPreservedSticky(requestCtx)
+		}
+		r.c.Request = r.c.Request.WithContext(requestCtx)
+		ctx = requestCtx
+	}
 	if selected.Acquired {
 		return selected.Release, true, nil
 	}
 	if selected.WaitPlan == nil || r.ports.Concurrency == nil {
 		return nil, false, nil
+	}
+	// Recovery can receive an unreserved wait plan from an adapter. Try that
+	// target once and report occupied capacity instead of joining its waiting queue.
+	if scheduler.RequiresImmediateProviderSlot(ctx) {
+		release, acquired, err := r.ports.Concurrency.TryAcquireProviderSlot(ctx, selected.ProviderID, selected.WaitPlan.MaxConcurrency)
+		if err != nil || acquired {
+			return release, acquired, err
+		}
+		return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
 	}
 	counted := false
 	wait, err := r.ports.Concurrency.EnterProviderWait(ctx, selected.ProviderID, selected.WaitPlan.MaxWaiting)
@@ -252,7 +274,7 @@ func (r *gatewayStandaloneSearchRun) Acquire(ctx context.Context, selected searc
 	if err != nil {
 		logging.L().Warn("gateway.web_search.provider_wait_counter_increment_failed", zap.Int64("provider_id", selected.ProviderID), zap.Error(err))
 	} else if !wait.Allowed {
-		return nil, false, nil
+		return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
 	} else {
 		counted = true
 	}

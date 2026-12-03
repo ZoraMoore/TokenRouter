@@ -11,6 +11,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 )
 
@@ -31,22 +32,33 @@ type runProbe struct {
 	// usage, released counts cleanup, slots counts held leases, and switches counts
 	// outer recovery. Tests inspect these serial counters after Run returns.
 	calls, completed, warnings, released, slots, switches int
+	queueFullFor                                          int   // initial selection count with full provider queues
+	selectionErr                                          error // selection failure after the initial queue rejection
 }
 
 // Select records a fixture provider ID derived from the current exchange
 // count.
 func (p *runProbe) Select(context.Context, map[int64]struct{}) (provider.ProviderSnapshot, error) {
 	id := int64(p.calls + 1)
+	if p.queueFullFor > 0 {
+		id = int64(len(p.selected) + 1)
+	}
 	p.selected = append(p.selected, id)
+	if p.selectionErr != nil && len(p.selected) > 1 {
+		return provider.ProviderSnapshot{}, p.selectionErr
+	}
 	return provider.ProviderSnapshot{ID: id}, nil
 }
 
 // Acquire counts a held fixture slot and returns its release callback with
 // success. Callers invoke that callback once; each invocation decrements slots
 // and increments the recorded release total.
-func (p *runProbe) Acquire(context.Context) (func(), bool) {
+func (p *runProbe) Acquire(context.Context) (func(), bool, error) {
+	if len(p.selected) <= p.queueFullFor {
+		return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+	}
 	p.slots++
-	return func() { p.slots--; p.released++ }, true
+	return func() { p.slots--; p.released++ }, true, nil
 }
 
 // Forward records the current selected provider and consumes the next preset
@@ -180,4 +192,40 @@ func TestRunPoolRetryCancellation(t *testing.T) {
 		require.Zero(t, p.completed)
 		require.Zero(t, p.slots)
 	})
+}
+
+// TestRunProviderQueueFullReselects requires a locally rejected target to
+// be excluded before another provider acquires capacity. Only the successful
+// provider may forward, report usage, and release an acquired slot.
+func TestRunProviderQueueFullReselects(t *testing.T) {
+	p := &runProbe{queueFullFor: 1, outcomes: []Outcome{{Result: upstream.AttemptResult{Served: true, HasUsage: true}}}}
+	require.NoError(t, Run(context.Background(), 2, p))
+	require.Equal(t, []int64{1, 2}, p.selected)
+	require.Equal(t, []int64{2}, p.forwarded)
+	require.Equal(t, 1, p.completed)
+	require.Equal(t, 1, p.released)
+	require.Zero(t, p.slots)
+}
+
+// TestRunProviderQueueFullExhaustion checks that the existing outer budget
+// bounds local retries and preserves the admission cause. No rejected target
+// owns an execution slot or invokes upstream inference.
+func TestRunProviderQueueFullExhaustion(t *testing.T) {
+	p := &runProbe{queueFullFor: 3}
+	var full *scheduler.WaitQueueFullError
+	require.ErrorAs(t, Run(context.Background(), 2, p), &full)
+	require.Equal(t, []int64{1, 2, 3}, p.selected)
+	require.Empty(t, p.forwarded)
+	require.Zero(t, p.released)
+	require.Zero(t, p.slots)
+}
+
+// TestRunQueueFullPreservesSelectionInfrastructureError rejects local admission
+// before selection encounters an independent infrastructure failure. The final
+// cause must identify that failure instead of reporting the earlier full queue.
+func TestRunQueueFullPreservesSelectionInfrastructureError(t *testing.T) {
+	failure := errors.New("selection storage unavailable")
+	ports := &runProbe{queueFullFor: 1, selectionErr: failure}
+	require.ErrorIs(t, Run(context.Background(), 2, ports), failure)
+	require.Empty(t, ports.forwarded)
 }

@@ -464,3 +464,16 @@ func TestGenerationRequestAdapter_ReportGenerationSkipsClientCancel(t *testing.T
 		})
 	}
 }
+
+// TestGenerationQueueFullResponse preserves local queue attribution when the
+// media loop exhausts idle replacements before it can execute an upstream task.
+func TestGenerationQueueFullResponse(t *testing.T) {
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/images/generations", nil)
+	started := false
+	adapter := &generationRequestAdapter{c: c, streamStarted: &started}
+	adapter.EndGeneration(media.GenerationFailure{Stage: "capacity", Err: &scheduler.WaitQueueFullError{SlotType: "provider"}})
+	require.Equal(t, http.StatusTooManyRequests, rec.Code)
+	require.Contains(t, rec.Body.String(), "gateway_queue_full")
+}

@@ -410,6 +410,11 @@ func (h *AuxiliaryHandler) GrokRealtime(c *gin.Context) {
 	}
 	p := h.ports.NewRealtime(c, log)
 	admitted := media.OpenRealtime(c.Request.Context(), model, h.ports.RealtimeDialTimeout(), p)
+	if admitted.Err != nil {
+		status, kind, code, message := ConcurrencyErrorResponse(admitted.Err, "provider")
+		DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(c, status, kind, code, message, false, false)
+		return
+	}
 	if admitted.WaitRejected {
 		return
 	}

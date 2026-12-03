@@ -2,10 +2,12 @@ package media
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 )
 
@@ -35,11 +37,10 @@ type RealtimePorts interface {
 	// provider IDs. Error or absence ends admission with accumulated candidate
 	// evidence; the returned result carries no selection error.
 	SelectRealtime(context.Context, map[int64]struct{}) (provider.ProviderSnapshot, bool, error)
-	// AcquireRealtime waits for the selected provider slot and returns
-	// admission. True requires a callable release for subsequent
-	// credential/dial failure; false sets WaitRejected and ends admission
-	// before any handshake.
-	AcquireRealtime(context.Context, provider.ProviderSnapshot) (func(), bool)
+	// AcquireRealtime returns provider ownership and admission evidence. A
+	// provider WaitQueueFullError permits bounded recovery before forwarding;
+	// false with nil error means the adapter has handled the final response.
+	AcquireRealtime(context.Context, provider.ProviderSnapshot) (func(), bool, error)
 	// RealtimeCredential supplies authorization after a provider slot has been
 	// acquired. Failure releases that slot and excludes the provider, allowing
 	// another candidate within the fixed four-selection allowance.
@@ -79,10 +80,11 @@ type RealtimeLease struct {
 type RealtimeAdmission struct {
 	// Lease is nonnil after usable connection and release results have been
 	// obtained. Its caller owns Close; a nil lease requires interpreting
-	// CandidateSeen and WaitRejected for final handling.
+	// Err, CandidateSeen and WaitRejected for final handling.
 	Lease         *RealtimeLease // optional admitted upstream connection lease
 	CandidateSeen bool           // at least one candidate selected
 	WaitRejected  bool           // selected provider admission was rejected
+	Err           error          // final unpresented provider admission error
 }
 
 // Close releases a nonnil realtime lease after its upstream connection
@@ -116,7 +118,7 @@ func (l *RealtimeLease) Close() error {
 //
 // Each acquired slot requires a usable release callback for credential or
 // dial errors. Those errors release and exclude the provider, while wait
-// rejection returns immediately. Nil-error dialing requires nonnil
+// rejection permits another bounded selection before a handshake. Nil-error dialing requires nonnil
 // connection and release results; malformed success returns a nil lease
 // without cleaning those results. A successful lease keeps upstream
 // transport and slot ownership until Close.
@@ -127,14 +129,34 @@ func OpenRealtime(ctx context.Context, model string, dialTimeout time.Duration, 
 	for range 4 {
 		candidate, present, err := ports.SelectRealtime(ctx, excluded)
 		if err != nil || !present {
+			if result.Err != nil && err != nil && !errors.Is(err, scheduler.ErrNoAvailableProviders) {
+				result.Err = err
+			}
 			break
 		}
 		result.CandidateSeen = true
-		release, acquired := ports.AcquireRealtime(ctx, candidate)
+		release, acquired, acquireErr := ports.AcquireRealtime(ctx, candidate)
+		if acquireErr != nil {
+			if ctx.Err() != nil {
+				result.WaitRejected = true
+				return result
+			}
+			result.Err = acquireErr
+			full, capacity := errors.AsType[*scheduler.WaitQueueFullError](acquireErr)
+			if !capacity || full.SlotType != "provider" {
+				return result
+			}
+			// No handshake has started, so the existing four-selection allowance
+			// can try an idle provider without creating or replaying connection state.
+			excluded[candidate.ID] = struct{}{}
+			ctx = scheduler.WithImmediateProviderSlot(ctx)
+			continue
+		}
 		if !acquired {
 			result.WaitRejected = true
 			return result
 		}
+		result.Err = nil
 		token, err := ports.RealtimeCredential(ctx, candidate)
 		// Credential failure leaves no usable upstream session, so release its
 		// admitted provider slot and exclude that provider before selecting

@@ -67,16 +67,17 @@ type ProviderSlotHooks struct {
 //
 // A waiting selection gets an immediate acquisition attempt before queue
 // admission. Queue-counter failure is logged and acquisition continues; denied
-// admission ends with 429. Successful waiting removes its owned wait count
-// before reporting acquisition and binding stickiness. Sticky-binding failure
+// admission returns a provider WaitQueueFullError before response output.
+// Successful waiting removes its owned wait count before reporting acquisition
+// and binding stickiness. Sticky-binding failure
 // remains diagnostic, and an already acquired selection keeps the scheduler's
 // existing binding. Nonnil returned releases are idempotent across cancellation
 // and explicit cleanup; an adopted nil source callback remains nil.
-func AcquireSelectedProviderSlot(c *gin.Context, groupID *int64, sessionHash string, selection *SelectedProviderSlot, reqStream bool, streamStarted *bool, reqLog *zap.Logger, writeError func(int, string, string, string), concurrency *ConcurrencyHelper, sticky SlotStickyBinder, hooks ProviderSlotHooks) (func(), bool) {
+func AcquireSelectedProviderSlot(c *gin.Context, groupID *int64, sessionHash string, selection *SelectedProviderSlot, reqStream bool, streamStarted *bool, reqLog *zap.Logger, writeError func(int, string, string, string), concurrency *ConcurrencyHelper, sticky SlotStickyBinder, hooks ProviderSlotHooks) (func(), bool, error) {
 	if selection == nil {
 		hooks.CapacityLimited(c)
 		writeError(http.StatusServiceUnavailable, "api_error", "", "No available providers")
-		return nil, false
+		return nil, false, nil
 	}
 
 	ctx := c.Request.Context()
@@ -90,12 +91,12 @@ func AcquireSelectedProviderSlot(c *gin.Context, groupID *int64, sessionHash str
 	providerID := selection.ProviderID
 	if selection.Acquired {
 		hooks.Acquired(c)
-		return scheduler.WrapRelease(ctx, mode, selection.ReleaseFunc), true
+		return scheduler.WrapRelease(ctx, mode, selection.ReleaseFunc), true, nil
 	}
 	if selection.WaitPlan == nil {
 		hooks.CapacityLimited(c)
 		writeError(http.StatusServiceUnavailable, "api_error", "", "No available providers")
-		return nil, false
+		return nil, false, nil
 	}
 
 	fastReleaseFunc, fastAcquired, err := concurrency.TryAcquireProviderSlot(
@@ -107,7 +108,7 @@ func AcquireSelectedProviderSlot(c *gin.Context, groupID *int64, sessionHash str
 		reqLog.Warn("openai.provider_slot_quick_acquire_failed", zap.Int64("provider_id", providerID), zap.Error(err))
 		status, errType, code, message := ConcurrencyErrorResponse(err, "provider")
 		writeError(status, errType, code, message)
-		return nil, false
+		return nil, false, nil
 	}
 	// Bind stickiness after obtaining usable capacity; a failed affinity write is
 	// logged while this request still retains its acquired slot.
@@ -116,7 +117,13 @@ func AcquireSelectedProviderSlot(c *gin.Context, groupID *int64, sessionHash str
 		if err := sticky.BindStickySession(ctx, groupID, sessionHash, providerID); err != nil {
 			reqLog.Warn("openai.bind_sticky_session_failed", zap.Int64("provider_id", providerID), zap.Error(err))
 		}
-		return scheduler.WrapRelease(ctx, mode, fastReleaseFunc), true
+		return scheduler.WrapRelease(ctx, mode, fastReleaseFunc), true, nil
+	}
+
+	// Recovery requires an immediately usable slot. If capacity changed after
+	// selection, return the admission failure for another eligible candidate instead of queuing.
+	if scheduler.RequiresImmediateProviderSlot(ctx) {
+		return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
 	}
 
 	waitEntry, waitErr := concurrency.EnterProviderWait(ctx, providerID, selection.WaitPlan.MaxWaiting)
@@ -130,8 +137,7 @@ func AcquireSelectedProviderSlot(c *gin.Context, groupID *int64, sessionHash str
 			zap.Int64("provider_id", providerID),
 			zap.Int("max_waiting", selection.WaitPlan.MaxWaiting),
 		)
-		writeError(http.StatusTooManyRequests, "rate_limit_error", GatewayQueueFullCode, "Too many pending requests, please retry later")
-		return nil, false
+		return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
 	}
 
 	providerWaitCounted := waitErr == nil && canWait
@@ -157,7 +163,7 @@ func AcquireSelectedProviderSlot(c *gin.Context, groupID *int64, sessionHash str
 		reqLog.Warn("openai.provider_slot_acquire_failed", zap.Int64("provider_id", providerID), zap.Error(err))
 		status, errType, code, message := ConcurrencyErrorResponse(err, "provider")
 		writeError(status, errType, code, message)
-		return nil, false
+		return nil, false, nil
 	}
 
 	// Remove confirmed queue occupancy before acquired hooks and sticky writes,
@@ -169,5 +175,5 @@ func AcquireSelectedProviderSlot(c *gin.Context, groupID *int64, sessionHash str
 	if err := sticky.BindStickySession(ctx, groupID, sessionHash, providerID); err != nil {
 		reqLog.Warn("openai.bind_sticky_session_failed", zap.Int64("provider_id", providerID), zap.Error(err))
 	}
-	return scheduler.WrapRelease(ctx, mode, providerReleaseFunc), true
+	return scheduler.WrapRelease(ctx, mode, providerReleaseFunc), true, nil
 }

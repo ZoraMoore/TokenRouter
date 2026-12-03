@@ -9,6 +9,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // messageFixture supplies serial Messages outcomes and records loop progress,
@@ -24,6 +25,17 @@ type messageFixture struct {
 	// stream argument; the fixture records those separate callback pairs
 	// serially.
 	finished, served, exhausted, forcedStream bool // Finish callback ran, request marked served, terminal exhaustion observed and captured exhaustion stream flag
+}
+
+// queueMessageFixture rejects the first provider before forwarding and records
+// cleanup so capacity recovery can be verified independently of upstream errors.
+type queueMessageFixture struct {
+	*messageFixture
+	abandoned   []int64 // providers retired before another selection
+	unavailable bool    // replacement candidate pool exhausted
+	queueScope  string  // overridden queue rejection scope
+	finalErr    error   // terminal local admission error
+	penalties   int     // upstream health suppression calls
 }
 
 // Context returns an active background context for Messages fixture retries.
@@ -70,7 +82,7 @@ func (p *messageFixture) Exhausted(_ *AttemptFailure, _ string, stream bool) {
 func (*messageFixture) Intercept() bool { return false }
 
 // Acquire permits forwarding while the fixture owns no external resources.
-func (*messageFixture) Acquire() bool { return true }
+func (*messageFixture) Acquire() (bool, error) { return true, nil }
 
 // Forward advances the fixture outcome cursor and returns the retained value.
 // Reading past supplied outcomes yields Stop, preventing an unexpected loop
@@ -161,4 +173,107 @@ func TestMessagesWrittenFailureCannotSwitchOrComplete(t *testing.T) {
 	require.True(t, p.exhausted)
 	require.True(t, p.forcedStream)
 	require.True(t, p.finished)
+}
+
+// Acquire refuses the first candidate and admits the following provider.
+func (p *queueMessageFixture) Acquire() (bool, error) {
+	if p.selected == 1 {
+		scope := p.queueScope
+		if scope == "" {
+			scope = "provider"
+		}
+		return false, &scheduler.WaitQueueFullError{SlotType: scope}
+	}
+	return true, nil
+}
+
+// Abandon records capacity-only retirement without applying upstream feedback.
+func (p *queueMessageFixture) Abandon(id int64) {
+	p.abandoned = append(p.abandoned, id)
+}
+
+// TestMessagesProviderQueueFullSelectsAnotherProvider verifies that rejected
+// provider admission can select a new target before any upstream call occurs.
+func TestMessagesProviderQueueFullSelectsAnotherProvider(t *testing.T) {
+	p := &queueMessageFixture{messageFixture: &messageFixture{outcomes: []Outcome{{HasResult: true}}}}
+	RunMessages(MessageOptions{MaxSwitches: 1}, p)
+	require.Equal(t, 2, p.selected)
+	require.Equal(t, 1, p.forwards)
+	require.Equal(t, 1, p.completed)
+	require.Equal(t, []int64{1}, p.abandoned)
+	require.True(t, p.served)
+}
+
+// Select reports exhausted replacement capacity when the scripted pool has
+// no other provider; otherwise its next numbered provider is available.
+func (p *queueMessageFixture) Select(excluded map[int64]struct{}) (Selection, error) {
+	if p.unavailable && p.selected > 0 {
+		return Selection{}, scheduler.ErrNoAvailableProviders
+	}
+	return p.messageFixture.Select(excluded)
+}
+
+// FirstSelectionFailure retains the final local error for protocol assertions.
+func (p *queueMessageFixture) FirstSelectionFailure(err error, _ bool) {
+	p.finalErr = err
+}
+
+// TempUnscheduleRetryableError records any upstream penalty applied to local rejection.
+func (p *queueMessageFixture) TempUnscheduleRetryableError(context.Context, int64, *AttemptFailure) {
+	p.penalties++
+}
+
+// TestMessagesProviderQueueFullRetainsTerminalCause checks budget exhaustion
+// and an empty replacement pool. Both stop with local capacity attribution and
+// perform no forwarding, completion, or upstream health suppression.
+func TestMessagesProviderQueueFullRetainsTerminalCause(t *testing.T) {
+	for _, tc := range []struct {
+		name        string // capacity exhaustion scenario label
+		maxSwitches int    // allowed provider replacement count
+		unavailable bool   // replacement candidate pool exhausted
+	}{
+		{name: "budget", maxSwitches: 0},
+		{name: "no_candidate", maxSwitches: 2, unavailable: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &queueMessageFixture{messageFixture: &messageFixture{}, unavailable: tc.unavailable}
+			observed := &messageExecutionObservation{MessagePorts: p}
+			RunMessages(MessageOptions{MaxSwitches: tc.maxSwitches}, observed)
+			var full *scheduler.WaitQueueFullError
+			require.ErrorAs(t, p.finalErr, &full)
+			require.Equal(t, "provider", full.SlotType)
+			require.ErrorIs(t, observed.err, p.finalErr)
+			require.Zero(t, p.forwards)
+			require.Zero(t, p.completed)
+			require.Zero(t, p.penalties)
+			require.False(t, p.served)
+		})
+	}
+}
+
+// TestMessagesUserQueueFullDoesNotReselect protects user admission from being
+// treated as provider capacity. The request stops on its first selected target.
+func TestMessagesUserQueueFullDoesNotReselect(t *testing.T) {
+	p := &queueMessageFixture{messageFixture: &messageFixture{}, queueScope: "user"}
+	RunMessages(MessageOptions{MaxSwitches: 3}, p)
+	require.Equal(t, 1, p.selected)
+	require.Empty(t, p.abandoned)
+	require.Zero(t, p.forwards)
+	require.Zero(t, p.penalties)
+	var full *scheduler.WaitQueueFullError
+	require.ErrorAs(t, p.finalErr, &full)
+	require.Equal(t, "user", full.SlotType)
+}
+
+// TestMessagesQueueRecoveryClearsRejectedObservation exercises the executor
+// wrapper so an intermediate refusal cannot survive a successful replacement.
+func TestMessagesQueueRecoveryClearsRejectedObservation(t *testing.T) {
+	p := &queueMessageFixture{messageFixture: &messageFixture{outcomes: []Outcome{{HasResult: true}}}}
+	observed := &messageExecutionObservation{MessagePorts: p}
+	RunMessages(MessageOptions{MaxSwitches: 1}, observed)
+	require.NoError(t, observed.err)
+	require.Equal(t, 1, observed.result.Attempts)
+	require.Equal(t, int64(2), observed.result.Provider.ID)
+	require.Equal(t, 1, p.completed)
+	require.Zero(t, p.penalties)
 }

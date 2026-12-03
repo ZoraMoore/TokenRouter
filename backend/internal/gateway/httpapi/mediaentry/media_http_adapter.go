@@ -19,6 +19,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/identity/httpapi/authctx"
 	"github.com/TokenFlux/TokenRouter/internal/moderation"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/grok"
 	"github.com/TokenFlux/TokenRouter/internal/usage"
 )
@@ -409,10 +410,19 @@ func (p mediaHTTPAdapter) EndVoice(c *gin.Context, f *media.VoiceFailure) {
 	if f == nil {
 		return
 	}
+	if _, full := errors.AsType[*scheduler.WaitQueueFullError](f.Last); full {
+		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(f.Last, "provider")
+		gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(c, status, kind, code, message, false, false)
+		return
+	}
+
 	if last, ok := errors.AsType[*forwardcore.UpstreamFailoverError](f.Last); ok {
 		p.h.bindings.Common.Support.HandleFailoverExhausted(c, last, false)
 	} else if f.NoProviders {
 		gatewayhttp.DefaultOpenAIErrorOutput().WriteError(c, 503, "api_error", "No available Grok providers")
+	} else if f.Last != nil {
+		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(f.Last, "provider")
+		gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(c, status, kind, code, message, false, false)
 	}
 }
 

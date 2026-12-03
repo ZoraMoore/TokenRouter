@@ -23,6 +23,7 @@ import (
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/server/clientip"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/grok"
@@ -183,9 +184,19 @@ func (p *grokRealtimeAdapter) SelectRealtime(ctx context.Context, excluded map[i
 // through the HTTP support adapter. It ignores context/snapshot arguments,
 // uses the active request and requires SelectRealtime to have captured a
 // provider.
-func (p *grokRealtimeAdapter) AcquireRealtime(_ context.Context, _ providercore.ProviderSnapshot) (func(), bool) {
+func (p *grokRealtimeAdapter) AcquireRealtime(ctx context.Context, _ providercore.ProviderSnapshot) (func(), bool, error) {
+	if scheduler.RequiresImmediateProviderSlot(ctx) {
+		requestCtx := scheduler.WithImmediateProviderSlot(p.c.Request.Context())
+		p.c.Request = p.c.Request.WithContext(requestCtx)
+	}
 	var started bool
-	return p.h.bindings.Common.Support.AcquireResponsesProviderSlot(p.c, p.apiKey.GroupID, "", p.selection, false, &started, p.reqLog)
+	release, acquired, err := p.h.bindings.Common.Support.AcquireResponsesProviderSlotWithError(p.c, p.apiKey.GroupID, "", p.selection, false, &started, p.reqLog)
+	if err != nil && p.c.Writer.Written() && !gatewayhttp.StreamHasOnlyHeartbeats(p.c) {
+		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(err, "provider")
+		gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(p.c, status, kind, code, message, started, false)
+		return release, false, nil
+	}
+	return release, acquired, err
 }
 
 // RealtimeCredential resolves credentials for the provider saved by successful
@@ -236,9 +247,19 @@ func (p *grokVoiceAdapter) SelectVoice(ctx context.Context, excluded map[int64]s
 // AcquireVoice acquires or waits for the saved Voice selection's provider
 // slot. It uses the active HTTP request and ignores supplied context/snapshot
 // arguments, so callers first complete successful SelectVoice execution.
-func (p *grokVoiceAdapter) AcquireVoice(_ context.Context, _ providercore.ProviderSnapshot) (func(), bool) {
+func (p *grokVoiceAdapter) AcquireVoice(ctx context.Context, _ providercore.ProviderSnapshot) (func(), bool, error) {
+	if scheduler.RequiresImmediateProviderSlot(ctx) {
+		requestCtx := scheduler.WithImmediateProviderSlot(p.c.Request.Context())
+		p.c.Request = p.c.Request.WithContext(requestCtx)
+	}
 	var started bool
-	return p.h.bindings.Common.Support.AcquireResponsesProviderSlot(p.c, p.apiKey.GroupID, "", p.selection, false, &started, p.reqLog)
+	release, acquired, err := p.h.bindings.Common.Support.AcquireResponsesProviderSlotWithError(p.c, p.apiKey.GroupID, "", p.selection, false, &started, p.reqLog)
+	if err != nil && p.c.Writer.Written() && !gatewayhttp.StreamHasOnlyHeartbeats(p.c) {
+		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(err, "provider")
+		gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(p.c, status, kind, code, message, started, false)
+		return release, false, nil
+	}
+	return release, acquired, err
 }
 
 // ForwardVoice invokes the saved provider with endpoint, body and Content-Type

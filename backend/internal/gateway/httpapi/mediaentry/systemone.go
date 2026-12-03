@@ -23,6 +23,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	wire "github.com/TokenFlux/TokenRouter/internal/protocol/systemone"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/server/clientip"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 )
@@ -100,11 +101,22 @@ func (p *systemOneRun) Select(ctx context.Context, excluded map[int64]struct{}) 
 }
 
 // Acquire reuses or waits for the captured selection's provider slot through
-// shared HTTP support. Its context argument is unused; decision execution
-// calls this after Select and releases the returned callback after completion
-// capture.
-func (p *systemOneRun) Acquire(_ context.Context) (func(), bool) {
-	return p.h.bindings.Common.Support.AcquireResponsesProviderSlot(p.c, p.key.GroupID, "", p.selection, false, p.stream, p.log)
+// shared HTTP support. Recovery markers from the loop are applied to the current
+// HTTP context so selected-provider observations survive. Decision execution
+// calls this after Select and releases returned ownership after completion.
+// Provider queue rejection returns to the decision loop before
+// any final HTTP error is written, allowing another target to acquire capacity.
+func (p *systemOneRun) Acquire(ctx context.Context) (func(), bool, error) {
+	// Selection may enrich HTTP observations after the loop captures its context.
+	// Apply recovery markers to that current context before shared admission reads it.
+	if scheduler.RequiresImmediateProviderSlot(ctx) {
+		requestCtx := scheduler.WithImmediateProviderSlot(p.c.Request.Context())
+		if scheduler.PreserveStickyFromContext(ctx) {
+			requestCtx = scheduler.WithPreservedSticky(requestCtx)
+		}
+		p.c.Request = p.c.Request.WithContext(requestCtx)
+	}
+	return p.h.bindings.Common.Support.AcquireResponsesProviderSlotWithError(p.c, p.key.GroupID, "", p.selection, false, p.stream, p.log)
 }
 
 // Forward rechecks captured request funding with RPM accumulation skipped
@@ -241,6 +253,11 @@ func (p *systemOneRun) End(err error) {
 	// observe client disconnect consistently across protocols.
 	if gatewayhttp.FailoverClientGone(p.c) {
 		p.log.Info("systemone.client_disconnected", zap.Error(err))
+		return
+	}
+	if full, ok := errors.AsType[*scheduler.WaitQueueFullError](err); ok && full.SlotType == "provider" {
+		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(err, "provider")
+		gatewayhttp.WriteSystemOneError(p.c, status, kind, code, "", message)
 		return
 	}
 	if failure, ok := errors.AsType[*forward.UpstreamFailoverError](err); ok {

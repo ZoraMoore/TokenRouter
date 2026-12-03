@@ -3,7 +3,7 @@ package scheduler
 import "context"
 
 // selection_context.go carries select-only and sticky-binding preservation
-// flags through scheduler request contexts.
+// flags and immediate-capacity requirements through scheduler request contexts.
 // Auxiliary requests can choose providers while leaving request slots and
 // session registration untouched. Selection markers travel with the request
 // context. A separate marker lets advanced selection temporarily escape an
@@ -12,6 +12,8 @@ import "context"
 // Selection context keys keep auxiliary selection and retained-affinity
 // markers separate from ordinary request metadata.
 type (
+	// immediateProviderSlotKey identifies capacity recovery requiring a physical slot.
+	immediateProviderSlotKey struct{}
 	// selectOnlyKey identifies slot-free selection at the scheduler call
 	// site.
 	selectOnlyKey struct{}
@@ -60,4 +62,22 @@ func PreserveStickyFromContext(ctx context.Context) bool {
 	}
 	v, _ := ctx.Value(preservedStickyKey{}).(bool)
 	return v
+}
+
+// WithImmediateProviderSlot requires selection to return acquired provider capacity.
+// Busy candidates are skipped instead of returning waiting plans. The marker
+// remains scoped to the derived request context and preserves its deadline.
+func WithImmediateProviderSlot(ctx context.Context) context.Context {
+	return context.WithValue(ctx, immediateProviderSlotKey{}, true)
+}
+
+// RequiresImmediateProviderSlot reports whether selection must acquire capacity now.
+// Unmarked contexts retain normal waiting behavior. A nil context carries no
+// recovery requirement and returns false.
+func RequiresImmediateProviderSlot(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	required, _ := ctx.Value(immediateProviderSlotKey{}).(bool)
+	return required
 }

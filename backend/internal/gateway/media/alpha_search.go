@@ -2,11 +2,13 @@ package media
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // alpha_search.go runs Alpha Search provider attempts with bounded retries,
@@ -87,10 +89,10 @@ type AlphaPorts interface {
 	// An error or absent candidate ends selection; the loop consults
 	// AlphaClientGone before returning a selection failure.
 	SelectAlpha(context.Context, map[int64]struct{}) (AlphaSelection, bool, error)
-	// AcquireAlpha waits for the selected provider slot and reports admission.
-	// False ends execution with adapter-owned handling; a nonnil release is
-	// invoked after ForwardAlpha, before any feedback or completion.
-	AcquireAlpha(context.Context, AlphaSelection) (func(), bool)
+	// AcquireAlpha returns provider ownership and admission evidence. A
+	// provider WaitQueueFullError permits bounded recovery before forwarding;
+	// false with nil error means the adapter has handled the final response.
+	AcquireAlpha(context.Context, AlphaSelection) (func(), bool, error)
 	// ForwardAlpha performs one search attempt with the shared request body
 	// and selected provider. It returns observed output and recovery
 	// classification; the loop leaves byte ownership and response emission
@@ -151,10 +153,18 @@ func RunAlphaSearch(ctx context.Context, body []byte, maxSwitches int, ports Alp
 	excluded := make(map[int64]struct{})
 	retries := make(map[int64]int)
 	var last AlphaOutcome
+	var capacityErr error
 	switches := 0
 	routingStarted := time.Now()
 	for {
 		selection, present, err := ports.SelectAlpha(ctx, excluded)
+		if capacityErr != nil && (err != nil || !present) {
+			if err == nil || errors.Is(err, scheduler.ErrNoAvailableProviders) {
+				err = capacityErr
+			}
+			return &AlphaFailure{Stage: "capacity", Err: err}
+		}
+
 		// When selection fails or yields no candidate, client departure
 		// suppresses final HTTP error handling because the adapter no longer has
 		// a usable recipient.
@@ -167,10 +177,27 @@ func RunAlphaSearch(ctx context.Context, body []byte, maxSwitches int, ports Alp
 		}
 		selected := selection.Provider
 		ports.ObserveAlpha(AlphaEvent{Kind: "selected", Provider: selected})
-		release, acquired := ports.AcquireAlpha(ctx, selection)
+		release, acquired, acquireErr := ports.AcquireAlpha(ctx, selection)
+		if acquireErr != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			queueFull, capacity := errors.AsType[*scheduler.WaitQueueFullError](acquireErr)
+			if !capacity || queueFull.SlotType != "provider" || switches >= maxSwitches {
+				return &AlphaFailure{Stage: "capacity", Err: acquireErr}
+			}
+			// Local admission refusal has no upstream attempt or health feedback.
+			// Its replacement shares the existing switch budget and must acquire idle capacity.
+			excluded[selection.Provider.ID] = struct{}{}
+			switches++
+			capacityErr = acquireErr
+			ctx = scheduler.WithImmediateProviderSlot(ctx)
+			continue
+		}
 		if !acquired {
 			return nil
 		}
+		capacityErr = nil
 		ports.ObserveAlpha(AlphaEvent{Kind: "routing", Elapsed: time.Since(routingStarted)})
 		started := time.Now()
 		// Keep the acquired slot around forwarding only; deferred release finishes

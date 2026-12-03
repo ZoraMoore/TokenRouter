@@ -42,7 +42,8 @@ const HTTPResponsesContinuationUnsupportedMessage = providercore.HTTPResponsesCo
 // Owner authorization runs at HTTP admission before this lookup. Provider
 // affinity then keeps the reference on its recorded upstream provider,
 // including when basic scheduling or failover would otherwise choose another
-// provider. The selected target carries a revalidated route for the attempt.
+// provider. Immediate-capacity recovery rejects a busy owner. The selected
+// target carries a revalidated route for the attempt.
 func (s *Compatible) selectHTTPResponseContinuation(ctx context.Context, req schedulercore.PlatformSelectionInput) (*gatewayprovider.SelectionResult, error) {
 	if s.CheckGroupModelRestriction(ctx, req.GroupID, req.RequestedModel) {
 		return nil, schedulercore.ErrNoAvailableProviders
@@ -74,6 +75,11 @@ func (s *Compatible) selectHTTPResponseContinuation(ctx context.Context, req sch
 		if selected.ReleaseFunc != nil {
 			selected.ReleaseFunc()
 		}
+		return nil, schedulercore.ErrNoAvailableProviders
+	}
+	// Capacity recovery must retain the response owner and cannot hand a busy
+	// owner's waiting plan back as an immediately executable alternative.
+	if schedulercore.RequiresImmediateProviderSlot(ctx) && !selected.Acquired {
 		return nil, schedulercore.ErrNoAvailableProviders
 	}
 	selected.Provider = target

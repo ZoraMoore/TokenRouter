@@ -22,6 +22,7 @@ import (
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/server/clientip"
 )
 
@@ -44,7 +45,8 @@ import (
 // alphaRequestAdapter retains request identity and the current provider
 // across serial AlphaSearch attempts.
 type alphaRequestAdapter struct {
-	h *Runtime // shared application media bindings
+	hasBoundSession bool     // affinity exists before the first selection
+	h               *Runtime // shared application media bindings
 	// c, apiKey and subscription retain admitted HTTP authentication and funding.
 	// Completion captures their recording values synchronously before submission,
 	// leaving request-local state with the HTTP owner throughout serial attempts.
@@ -141,6 +143,14 @@ func (h *Runtime) recordAlphaSearchUsage(
 // false with any error; successful results include that target's configured
 // same-provider retry allowance.
 func (p *alphaRequestAdapter) SelectAlpha(ctx context.Context, excluded map[int64]struct{}) (gatewaymedia.AlphaSelection, bool, error) {
+	// Capture prior affinity before selection can create a fresh binding. Capacity
+	// overflow retains only an existing session's owner across temporary replacements.
+	if p.selection == nil && p.sessionHash != "" && p.h.bindings.Common.Sessions.StickyProviderID != nil {
+		p.hasBoundSession = p.h.bindings.Common.Sessions.StickyProviderID(ctx, p.apiKey.GroupID, p.sessionHash) > 0
+	}
+	if scheduler.RequiresImmediateProviderSlot(ctx) && p.hasBoundSession {
+		ctx = scheduler.WithPreservedSticky(ctx)
+	}
 	selected, _, err := p.h.bindings.Common.Selection.SelectProviderWithSchedulerForCapability(ctx, p.apiKey.GroupID, "", p.sessionHash, p.requestedModel, excluded, egress.OpenAIUpstreamTransportHTTPSSE, providercore.OpenAIEndpointCapabilityAlphaSearch, false, false, capability.PlatformOpenAI)
 	p.selection = selected
 	if selected == nil || selected.Provider == nil {
@@ -153,8 +163,21 @@ func (p *alphaRequestAdapter) SelectAlpha(ctx context.Context, excluded map[int6
 // selection. The snapshot parameter is informational; the media loop releases
 // returned cleanup when forwarding ends before scheduling feedback or
 // completion.
-func (p *alphaRequestAdapter) AcquireAlpha(_ context.Context, _ gatewaymedia.AlphaSelection) (func(), bool) {
-	return p.h.bindings.Common.Support.AcquireResponsesProviderSlot(p.c, p.apiKey.GroupID, p.sessionHash, p.selection, false, p.streamStarted, p.reqLog)
+func (p *alphaRequestAdapter) AcquireAlpha(ctx context.Context, _ gatewaymedia.AlphaSelection) (func(), bool, error) {
+	if scheduler.RequiresImmediateProviderSlot(ctx) {
+		requestCtx := scheduler.WithImmediateProviderSlot(p.c.Request.Context())
+		if p.hasBoundSession {
+			requestCtx = scheduler.WithPreservedSticky(requestCtx)
+		}
+		p.c.Request = p.c.Request.WithContext(requestCtx)
+	}
+	release, acquired, err := p.h.bindings.Common.Support.AcquireResponsesProviderSlotWithError(p.c, p.apiKey.GroupID, p.sessionHash, p.selection, false, p.streamStarted, p.reqLog)
+	if err != nil && p.c.Writer.Written() && !gatewayhttp.StreamHasOnlyHeartbeats(p.c) {
+		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(err, "provider")
+		gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(p.c, status, kind, code, message, *p.streamStarted, false)
+		return release, false, nil
+	}
+	return release, acquired, err
 }
 
 // ForwardAlpha executes the retained target after applying current client
@@ -272,6 +295,15 @@ func (p *alphaRequestAdapter) renderFailure(f *gatewaymedia.AlphaFailure) {
 	if f == nil {
 		return
 	}
+	if f.Stage == "capacity" {
+		if gatewayhttp.FailoverClientGone(p.c) {
+			return
+		}
+		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(f.Err, "provider")
+		gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(p.c, status, kind, code, message, *p.streamStarted, false)
+		return
+	}
+
 	switch f.Stage {
 	case "selection":
 		if f.Excluded == 0 {

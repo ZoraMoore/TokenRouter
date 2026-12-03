@@ -2,11 +2,13 @@ package media
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	protocolopenai "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // embeddings.go runs embedding attempts with provider switching, slot cleanup
@@ -79,10 +81,10 @@ type EmbeddingsPorts interface {
 	// error can return the last switched outcome through selection failure,
 	// while absent selection has its own empty-selection stage.
 	SelectEmbedding(context.Context, map[int64]struct{}) (provider.ProviderSnapshot, bool, error)
-	// AcquireEmbedding waits for the selected provider and reports whether
-	// forwarding may start. False leaves final handling with the adapter; any
-	// nonnil release runs before scheduling feedback and completion.
-	AcquireEmbedding(context.Context, provider.ProviderSnapshot) (func(), bool)
+	// AcquireEmbedding returns provider ownership and admission evidence. A
+	// provider WaitQueueFullError permits bounded recovery before forwarding;
+	// false with nil error means the adapter has handled the final response.
+	AcquireEmbedding(context.Context, provider.ProviderSnapshot) (func(), bool, error)
 	// ForwardEmbedding sends one request using shared body bytes and returns
 	// result plus recovery evidence. The adapter owns output emission and sets
 	// OutputChanged when its writer observation forbids failover.
@@ -137,10 +139,18 @@ func RunEmbeddings(ctx context.Context, body []byte, maxSwitches int, ports Embe
 	}
 	excluded := make(map[int64]struct{})
 	var last EmbeddingOutcome
+	var capacityErr error
 	switches := 0
 	routingStart := time.Now()
 	for {
 		selected, present, err := ports.SelectEmbedding(ctx, excluded)
+		if capacityErr != nil && (err != nil || !present) {
+			if err == nil || errors.Is(err, scheduler.ErrNoAvailableProviders) {
+				err = capacityErr
+			}
+			return &EmbeddingFailure{Stage: "capacity", Err: err}
+		}
+
 		// Selection errors reach final handling only while the client remains
 		// available; departure turns this path into an adapter-handled return
 		// instead of another response.
@@ -156,10 +166,27 @@ func RunEmbeddings(ctx context.Context, body []byte, maxSwitches int, ports Embe
 			return &EmbeddingFailure{Stage: "empty_selection"}
 		}
 		ports.ObserveEmbedding(EmbeddingEvent{Kind: "selected", Provider: selected})
-		release, acquired := ports.AcquireEmbedding(ctx, selected)
+		release, acquired, acquireErr := ports.AcquireEmbedding(ctx, selected)
+		if acquireErr != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			queueFull, capacity := errors.AsType[*scheduler.WaitQueueFullError](acquireErr)
+			if !capacity || queueFull.SlotType != "provider" || switches >= maxSwitches {
+				return &EmbeddingFailure{Stage: "capacity", Err: acquireErr}
+			}
+			// Local admission refusal has no upstream attempt or health feedback.
+			// Its replacement shares the existing switch budget and must acquire idle capacity.
+			excluded[selected.ID] = struct{}{}
+			switches++
+			capacityErr = acquireErr
+			ctx = scheduler.WithImmediateProviderSlot(ctx)
+			continue
+		}
 		if !acquired {
 			return nil
 		}
+		capacityErr = nil
 		ports.ObserveEmbedding(EmbeddingEvent{Kind: "routing", Elapsed: time.Since(routingStart)})
 		started := time.Now()
 		// Release the provider slot as forwarding returns, allowing later report

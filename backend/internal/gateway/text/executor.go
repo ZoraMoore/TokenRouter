@@ -118,15 +118,24 @@ func (o *messageExecutionObservation) Select(excluded map[int64]struct{}) (Selec
 	return s, err
 }
 
-// Acquire delegates attempt admission and records ErrExecutionRejected on
-// false. It returns the adapter's decision unchanged, leaving resource
-// ownership and any specific client error with that adapter.
-func (o *messageExecutionObservation) Acquire() bool {
-	ok := o.MessagePorts.Acquire()
-	if !ok {
+// Acquire retains the adapter's admission error while bounded recovery may
+// still select another target. A later successful acquisition clears that error;
+// false with nil error records the adapter's already-presented rejection.
+func (o *messageExecutionObservation) Acquire() (bool, error) {
+	ok, err := o.MessagePorts.Acquire()
+	o.err = err
+	if !ok && err == nil {
 		o.err = ErrExecutionRejected
 	}
-	return ok
+	return ok, err
+}
+
+// FirstSelectionFailure records the final routing or local admission cause
+// before delegating protocol presentation. This replaces a later candidate
+// exhaustion error with the queue refusal selected by the execution loop.
+func (o *messageExecutionObservation) FirstSelectionFailure(err error, fallbackUsed bool) {
+	o.err = err
+	o.MessagePorts.FirstSelectionFailure(err, fallbackUsed)
 }
 
 // Forward delegates one attempt and captures provider, plan, result and

@@ -2,6 +2,7 @@ package searchtools
 
 import (
 	"context"
+	"errors"
 
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/search/contract"
@@ -15,6 +16,7 @@ import (
 // terminal-error execution; callers release that parent on request exit. Four
 // selection iterations bound this orchestration, including rejected
 // acquisition, while initial selection/concurrency failures retain their stage.
+// Local provider queue rejections retry other targets within that allowance.
 // Later selection/acquisition failures can leave earlier execution evidence for
 // final error handling. Search request fields are retained by value with shared
 // slices/pointers, and forwarding policy decides whether an error permits
@@ -126,8 +128,11 @@ func (noAvailableProvidersError) Error() string { return "No available providers
 // stable request fields and a nonnil request lease that they release on every
 // request-exit path.
 //
-// Initial selection or rejected acquisition with an error returns its specific
-// stage. Later failures can end with retained execute evidence, including a
+// Initial selection and terminal acquisition failures return their specific
+// stages. Provider queue rejection excludes that target and requires immediate
+// capacity on subsequent selections within the same iteration allowance.
+// Exhausted local admission keeps its concurrency error. Later forwarding
+// failures can end with retained execute evidence, including a
 // nil-cause generic failure when no response was produced. Successful
 // acquisition attaches an attempt lease to the parent before Execute.
 // Replayable failure releases that attempt early and clears current provider
@@ -138,11 +143,12 @@ func RunStandalone(ctx context.Context, request StandaloneRequest, model string,
 	var result StandaloneResult
 	hasProvider := false
 	var lastErr error
+	var admissionErr error
 	// Bound selection iterations, including candidates rejected during provider admission.
 	for attempt := range 4 {
 		selection, present, err := ports.Select(ctx, model, failed)
 		if err != nil {
-			if attempt == 0 {
+			if attempt == 0 || (admissionErr != nil && !errors.Is(err, scheduler.ErrNoAvailableProviders)) {
 				return result, &StandaloneFailure{Stage: "selection", Cause: err}
 			}
 			break
@@ -155,7 +161,18 @@ func RunStandalone(ctx context.Context, request StandaloneRequest, model string,
 		}
 		release, ok, err := ports.Acquire(ctx, selection)
 		if !ok {
-			if attempt == 0 && err != nil {
+			// A local provider rejection consumes this selection iteration and
+			// selects another immediately usable target without upstream feedback.
+			if full, queueFull := errors.AsType[*scheduler.WaitQueueFullError](err); queueFull && full.SlotType == "provider" {
+				if ctx.Err() != nil {
+					return result, &StandaloneFailure{Stage: "concurrency", Cause: ctx.Err()}
+				}
+				admissionErr = err
+				failed[selection.ProviderID] = struct{}{}
+				ctx = scheduler.WithImmediateProviderSlot(scheduler.WithPreservedSticky(ctx))
+				continue
+			}
+			if err != nil && (attempt == 0 || admissionErr != nil) {
 				return result, &StandaloneFailure{Stage: "concurrency", Cause: err}
 			}
 			failed[selection.ProviderID] = struct{}{}
@@ -163,6 +180,7 @@ func RunStandalone(ctx context.Context, request StandaloneRequest, model string,
 		}
 		// Attach cleanup before executing so successful and terminal-error paths
 		// retain provider ownership until the caller has captured completion and finished output.
+		admissionErr = nil
 		attemptLease := scheduler.NewAttemptLease(lease, nil, release)
 		result.ProviderID = selection.ProviderID
 		hasProvider = true
@@ -179,6 +197,9 @@ func RunStandalone(ctx context.Context, request StandaloneRequest, model string,
 		attemptLease.Release()
 		result.ProviderID = 0
 		hasProvider = false
+	}
+	if admissionErr != nil {
+		return result, &StandaloneFailure{Stage: "concurrency", Cause: admissionErr}
 	}
 	if lastErr != nil || result.Response == nil {
 		return result, &StandaloneFailure{Stage: "execute", Cause: lastErr}

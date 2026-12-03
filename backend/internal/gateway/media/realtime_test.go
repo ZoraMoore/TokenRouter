@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 )
 
@@ -44,6 +45,11 @@ type realtimePortsStub struct {
 	deadline time.Duration // observed handshake deadline remaining duration
 }
 
+// capacityRealtimePortsStub refuses the first target before any upstream execution.
+type capacityRealtimePortsStub struct {
+	*realtimePortsStub // embedded existing success and cleanup fixture
+}
+
 // ReadFrame returns a text-frame kind and an injected cancellation error.
 // It ignores context and reads no data; admission tests use the fixture for
 // cleanup rather than message exchange.
@@ -73,11 +79,11 @@ func (p *realtimePortsStub) SelectRealtime(_ context.Context, _ map[int64]struct
 // AcquireRealtime rejects when denyWait is set and otherwise returns a
 // counting release callback. Release appends the order event used to
 // compare failed-attempt cleanup with successful lease cleanup.
-func (p *realtimePortsStub) AcquireRealtime(context.Context, provider.ProviderSnapshot) (func(), bool) {
+func (p *realtimePortsStub) AcquireRealtime(context.Context, provider.ProviderSnapshot) (func(), bool, error) {
 	if p.denyWait {
-		return nil, false
+		return nil, false, nil
 	}
-	return func() { p.released++; p.order = append(p.order, "release") }, true
+	return func() { p.released++; p.order = append(p.order, "release") }, true, nil
 }
 
 // RealtimeCredential returns an injected credential error or the fixture
@@ -151,4 +157,25 @@ func TestRealtimeAdmissionCredentialFailureAndWaiting(t *testing.T) {
 	require.True(t, result.WaitRejected)
 	require.Zero(t, waiting.opened)
 	require.Zero(t, waiting.released)
+}
+
+// AcquireRealtime returns a local queue refusal before admitting the next target.
+func (p *capacityRealtimePortsStub) AcquireRealtime(ctx context.Context, selected provider.ProviderSnapshot) (func(), bool, error) {
+	if p.selected == 1 {
+		return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+	}
+	return p.realtimePortsStub.AcquireRealtime(ctx, selected)
+}
+
+// TestRealtimeQueueFullReselects verifies local refusal can select another
+// provider before opening an upstream connection or upgrading the client.
+func TestRealtimeQueueFullReselects(t *testing.T) {
+	p := &capacityRealtimePortsStub{realtimePortsStub: &realtimePortsStub{}}
+	result := OpenRealtime(context.Background(), "voice", time.Second, p)
+	require.NotNil(t, result.Lease)
+	require.NoError(t, result.Err)
+	require.False(t, result.WaitRejected)
+	require.Equal(t, 2, p.selected)
+	require.NoError(t, result.Lease.Close())
+	require.Equal(t, 1, p.released)
 }

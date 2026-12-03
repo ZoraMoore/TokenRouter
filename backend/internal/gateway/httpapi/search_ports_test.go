@@ -2,8 +2,12 @@ package httpapi
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 
@@ -19,6 +23,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // searchFundingProbe counts accepted funding preflight calls during native
@@ -41,6 +46,14 @@ type searchTargetProbe struct {
 	// assertions inspect its tool choice after synchronous HTTP handling has
 	// returned.
 	body []byte // copied last upstream request
+}
+
+// immediateSearchCapacity records whether recovery attempts capacity immediately
+// or incorrectly enter the provider's waiting queue before trying another target.
+type immediateSearchCapacity struct {
+	scheduler.ConcurrencyCache     // unused shared-cache methods
+	acquisitions               int // immediate provider admission attempts
+	queued                     int // provider waiting registrations attempted
 }
 
 // Check counts one funding preflight and permits the fixture request.
@@ -136,4 +149,37 @@ func TestSearchNativePortsCompleteEachRequestOnce(t *testing.T) {
 			}
 		})
 	}
+}
+
+// AcquireProviderSlot records one occupied provider without creating a lease.
+func (p *immediateSearchCapacity) AcquireProviderSlot(context.Context, int64, int, string) (bool, error) {
+	p.acquisitions++
+	return false, nil
+}
+
+// IncrementProviderWaitCount records the unwanted waiting path and rejects it.
+func (p *immediateSearchCapacity) IncrementProviderWaitCount(context.Context, int64, int) (bool, error) {
+	p.queued++
+	return false, nil
+}
+
+// TestSearchImmediateCapacitySkipsWaiting reproduces a replacement selector
+// returning an unreserved wait plan. Recovery tries its capacity once and
+// returns queue rejection without registering a waiter.
+func TestSearchImmediateCapacitySkipsWaiting(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/search", nil)
+	cache := &immediateSearchCapacity{}
+	concurrency := NewConcurrencyHelper(scheduler.NewConcurrencyService(cache), SSEPingFormatNone, 0)
+	p := &gatewayStandaloneSearchRun{c: c, ports: SearchPorts{Concurrency: concurrency}}
+	ctx := scheduler.WithImmediateProviderSlot(c.Request.Context())
+	release, acquired, err := p.Acquire(ctx, searchtools.Selection{
+		ProviderID: 7, WaitPlan: &scheduler.ProviderWaitPlan{ProviderID: 7, MaxConcurrency: 1, MaxWaiting: 1, Timeout: time.Second},
+	})
+	require.False(t, acquired)
+	require.Nil(t, release)
+	var queueFull *scheduler.WaitQueueFullError
+	require.ErrorAs(t, err, &queueFull)
+	require.Equal(t, 1, cache.acquisitions)
+	require.Zero(t, cache.queued)
 }

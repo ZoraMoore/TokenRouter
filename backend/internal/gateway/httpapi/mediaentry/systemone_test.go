@@ -42,6 +42,10 @@ type systemOneRPM struct {
 	calls                  int // serial RPM admission count
 }
 
+// systemOneCapacityContextKey identifies HTTP observations installed after the
+// decision loop captured its original context for provider selection.
+type systemOneCapacityContextKey struct{}
+
 // TestSystemOneFailoverRules exhausts a Jev request under Jev, unrelated and
 // unrestricted response rules. It checks applicable rewrite/monitoring
 // behavior and preserves Retry-After for every platform fixture.
@@ -154,4 +158,31 @@ func TestSystemOneEndClientDisconnectMarks499(t *testing.T) {
 	run.End(context.Canceled)
 	require.Equal(t, gatewayhttp.StatusClientClosedRequest, c.Writer.Status())
 	require.Empty(t, recorder.Body.String())
+}
+
+// TestSystemOneAcquirePropagatesCapacityMarkers retains current HTTP context
+// observations while adding recovery markers from the loop. Both immediate
+// admission and affinity preservation must reach the common slot helper.
+func TestSystemOneAcquirePropagatesCapacityMarkers(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/systemone", nil)
+	loopCtx := scheduler.WithImmediateProviderSlot(scheduler.WithPreservedSticky(c.Request.Context()))
+	requestCtx := context.WithValue(c.Request.Context(), systemOneCapacityContextKey{}, "selected")
+	c.Request = c.Request.WithContext(requestCtx)
+	started := false
+	p := &systemOneRun{
+		h: &Runtime{bindings: Bindings{Common: openaiattempt.Bindings{Support: &openaiattempt.Support{}}}},
+		c: c, key: &apikey.APIKey{}, log: zap.NewNop(), stream: &started,
+		selection: &gatewayprovider.SelectionResult{
+			Provider: &gatewayprovider.ExecutionProvider{Record: provider.Record{ID: 7}},
+			Acquired: true, ReleaseFunc: func() {},
+		},
+	}
+	release, acquired, err := p.Acquire(loopCtx)
+	require.NoError(t, err)
+	require.True(t, acquired)
+	release()
+	require.True(t, scheduler.RequiresImmediateProviderSlot(c.Request.Context()))
+	require.True(t, scheduler.PreserveStickyFromContext(c.Request.Context()))
+	require.Equal(t, "selected", c.Request.Context().Value(systemOneCapacityContextKey{}))
 }

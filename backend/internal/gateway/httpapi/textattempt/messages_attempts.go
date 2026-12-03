@@ -170,11 +170,15 @@ func (b *messageAttemptBridge) Select(excluded map[int64]struct{}) (textflow.Sel
 	return gatewaycapture.CaptureTextSelection(b.provider), nil
 }
 
-// FirstSelectionFailure presents an initial routing error using current
+// FirstSelectionFailure presents an routing or final admission error using current
 // funding and model context. Business errors take precedence over availability
 // diagnosis; model-not-found retains its diagnostic message, while other cases
 // record applicable capacity limitation and provider-unavailability details.
 func (b *messageAttemptBridge) FirstSelectionFailure(err error, fallbackUsed bool) {
+	if _, queueFull := errors.AsType[*scheduler.WaitQueueFullError](err); queueFull {
+		b.binding().handleConcurrencyError(b.c, err, "provider", *b.streamStarted)
+		return
+	}
 	if handleGroupSelectionBusinessError(b.c, err, *b.streamStarted, func(status int, errType string, message string, responseStarted bool) {
 		b.binding().handleStreamingAwareError(b.c, status, errType, message, responseStarted)
 	}) {
@@ -232,17 +236,31 @@ func (b *messageAttemptBridge) Intercept() bool {
 // execution. Acceptance freezes the initial HTTP admission timing before sticky
 // persistence; later acquisitions retain that first endpoint.
 //
-// Queue registration errors allow uncounted waiting, but an explicit full
-// queue rejects before slot polling. Only counted entries are released after
+// Queue registration errors allow uncounted waiting. An explicit full queue
+// returns a typed error before output so the loop can select another provider. Only counted entries are released after
 // timed acquisition or failure. Slot cleanup is wrapped for cancellation and
 // attached to any tracked session attempt, sharing cleanup with early
 // forwarding return and final session outcome handling.
-func (b *messageAttemptBridge) Acquire() bool {
+func (b *messageAttemptBridge) Acquire() (bool, error) {
 	// Preserve the selection’s acquired lease; only a missing lease path
 	// joins its explicit wait plan before provider forwarding can use the
 	// resource.
 	b.providerReleaseFunc = b.selection.ReleaseFunc
-	if b.selection.Acquired {
+	acquired := b.selection.Acquired
+	if !acquired && scheduler.RequiresImmediateProviderSlot(b.c.Request.Context()) {
+		// Some selectors return unreserved candidates. During capacity recovery,
+		// acquire once and leave busy targets for exclusion instead of joining their queue.
+		var err error
+		b.providerReleaseFunc, acquired, err = b.binding().concurrencyHelper.TryAcquireProviderSlot(b.c.Request.Context(), b.provider.Record.ID, b.provider.Record.Concurrency)
+		if err != nil {
+			b.binding().handleConcurrencyError(b.c, err, "provider", *b.streamStarted)
+			return false, nil
+		}
+		if !acquired {
+			return false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+		}
+	}
+	if acquired {
 		gatewayhttp.MarkOpsProviderSlotAcquired(b.c)
 	} else {
 		if b.selection.WaitPlan == nil {
@@ -253,7 +271,7 @@ func (b *messageAttemptBridge) Acquire() bool {
 				zap.String("platform", b.platform),
 			)
 			b.binding().handleStreamingAwareError(b.c, http.StatusServiceUnavailable, "api_error", "No available providers", *b.streamStarted)
-			return false
+			return false, nil
 		}
 		providerWaitCounted := false
 		waitEntry, err := b.binding().concurrencyHelper.EnterProviderWait(b.c.Request.Context(), b.provider.Record.ID, b.selection.WaitPlan.MaxWaiting)
@@ -268,8 +286,19 @@ func (b *messageAttemptBridge) Acquire() bool {
 				zap.Int64("provider_id", b.provider.Record.ID),
 				zap.Int("max_waiting", b.selection.WaitPlan.MaxWaiting),
 			)
+			// This admission rejection precedes forwarding to the selected target.
+			// Uncommitted output permits idle-capacity recovery while retaining stored affinity.
+			ctx := b.c.Request.Context()
+			if ctx.Err() == nil && ((!*b.streamStarted && !b.c.Writer.Written()) || gatewayhttp.StreamHasOnlyHeartbeats(b.c)) {
+				ctx = scheduler.WithImmediateProviderSlot(ctx)
+				if b.hasBoundSession {
+					ctx = scheduler.WithPreservedSticky(ctx)
+				}
+				b.c.Request = b.c.Request.WithContext(ctx)
+				return false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+			}
 			b.binding().handleStreamingAwareErrorWithCode(b.c, http.StatusTooManyRequests, "rate_limit_error", gatewayhttp.GatewayQueueFullCode, "Too many pending requests, please retry later", *b.streamStarted)
-			return false
+			return false, nil
 		}
 		if err == nil && canWait {
 			providerWaitCounted = true
@@ -296,7 +325,7 @@ func (b *messageAttemptBridge) Acquire() bool {
 			b.reqLog.Warn("gateway.provider_slot_acquire_failed", zap.Int64("provider_id", b.provider.Record.ID), zap.Error(err))
 			releaseWait()
 			b.binding().handleConcurrencyError(b.c, err, "provider", *b.streamStarted)
-			return false
+			return false, nil
 		}
 		// Stop counting this request as waiting once its slot is
 		// acquired.
@@ -316,7 +345,7 @@ func (b *messageAttemptBridge) Acquire() bool {
 	b.providerReleaseFunc = scheduler.WrapRelease(b.c.Request.Context(), scheduler.ReleaseOnCancel, b.providerReleaseFunc)
 	b.sessionAttempts.Own(b.provider.Record.ID, b.providerReleaseFunc)
 
-	return true
+	return true, nil
 }
 
 // Forward applies queue policy and compatibility before dispatching the

@@ -11,6 +11,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/timing"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // generationStub scripts media outcomes and observes serial lifecycle
@@ -40,6 +41,13 @@ type generationStub struct {
 	rejected, gone bool // fixture rejects eligibility and adapter reports departure
 }
 
+// capacityGenerationStub refuses the first provider before any media execution.
+type capacityGenerationStub struct {
+	*generationStub
+	alwaysFull    bool // every selected provider refuses admission
+	noReplacement bool // selection exhausts after initial refusal
+}
+
 // SelectGeneration returns provider one with retry limit one while
 // advancing the script index. It ignores exclusions, so tests measure loop
 // accounting and do not enforce routing eligibility through this fixture.
@@ -62,9 +70,9 @@ func (p *generationStub) GenerationEligible(context.Context, GenerationSelection
 // AcquireGeneration admits every reached call and returns a counting
 // release callback. Release also appends its event so tests can compare
 // slot cleanup with reporting, completion and keepalive shutdown.
-func (p *generationStub) AcquireGeneration(context.Context, GenerationSelection) (func(), bool) {
+func (p *generationStub) AcquireGeneration(context.Context, GenerationSelection) (func(), bool, error) {
 	p.acquired++
-	return func() { p.released++; p.events = append(p.events, "release") }, true
+	return func() { p.released++; p.events = append(p.events, "release") }, true, nil
 }
 
 // StartGenerationKeepalive returns a stopper that records its count and
@@ -234,4 +242,75 @@ func TestGenerationSnapshotIsolatesMutableObservedFields(t *testing.T) {
 	require.Equal(t, 1, snapshot.ImageSizeBreakdown["1K"])
 	require.Equal(t, "old", snapshot.Headers["X-Request-Id"][0])
 	require.NotNil(t, snapshot.ResponseHeaders["Empty"])
+}
+
+// SelectGeneration supplies a distinct target after the first capacity refusal.
+func (p *capacityGenerationStub) SelectGeneration(ctx context.Context, excluded map[int64]struct{}) (GenerationSelection, bool, error) {
+	if p.noReplacement && p.selected > 0 {
+		return GenerationSelection{}, false, scheduler.ErrNoAvailableProviders
+	}
+	selected, present, err := p.generationStub.SelectGeneration(ctx, excluded)
+	selected.Provider.ID = int64(p.selected)
+	return selected, present, err
+}
+
+// AcquireGeneration admits only the replacement target to reproduce queue refusal.
+func (p *capacityGenerationStub) AcquireGeneration(ctx context.Context, selected GenerationSelection) (func(), bool, error) {
+	if p.selected == 1 || p.alwaysFull {
+		return nil, false, &scheduler.WaitQueueFullError{SlotType: "provider"}
+	}
+	return p.generationStub.AcquireGeneration(ctx, selected)
+}
+
+// TestGenerationProviderQueueFullReselects runs both media loops through a
+// first-target admission refusal. The replacement alone forwards and completes.
+func TestGenerationProviderQueueFullReselects(t *testing.T) {
+	for _, tc := range []struct {
+		name string                                                    // media execution entry label
+		run  func(context.Context, GenerationRequest, GenerationPorts) // generation loop entry
+	}{
+		{name: "images", run: RunImages},
+		{name: "grok", run: RunGrokMedia},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &capacityGenerationStub{generationStub: &generationStub{outcomes: []GenerationOutcome{{}, {Result: &GenerationResult{ImageCount: 1}}}}}
+			tc.run(context.Background(), GenerationRequest{MaxSwitches: 1}, p)
+			require.Equal(t, 2, p.selected)
+			require.Equal(t, 1, p.acquired)
+			require.Equal(t, 1, p.released)
+			require.Equal(t, 1, p.completed)
+			require.Nil(t, p.terminal)
+		})
+	}
+}
+
+// TestGenerationQueueExhaustionPreservesLocalCause covers unavailable replacements,
+// a consumed switch allowance and account-bound task lookup. None forwards or
+// reports a provider failure for rejected local admission.
+func TestGenerationQueueExhaustionPreservesLocalCause(t *testing.T) {
+	for _, tc := range []struct {
+		name          string            // local exhaustion scenario label
+		request       GenerationRequest // bounded media execution request
+		allFull       bool              // every selected target refuses admission
+		noReplacement bool              // replacement selection has no candidate
+		wantSelected  int               // expected selected provider count
+	}{
+		{name: "all_busy", request: GenerationRequest{MaxSwitches: 1}, allFull: true, wantSelected: 2},
+		{name: "no_replacement", request: GenerationRequest{MaxSwitches: 1}, noReplacement: true, wantSelected: 1},
+		{name: "bound_task", request: GenerationRequest{MaxSwitches: 3, BoundProviderID: 1, VideoLookup: true}, wantSelected: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &capacityGenerationStub{generationStub: &generationStub{}, alwaysFull: tc.allFull, noReplacement: tc.noReplacement}
+			RunGrokMedia(context.Background(), tc.request, p)
+			require.NotNil(t, p.terminal)
+			require.Equal(t, "capacity", p.terminal.Stage)
+			var full *scheduler.WaitQueueFullError
+			require.ErrorAs(t, p.terminal.Err, &full)
+			require.Equal(t, "provider", full.SlotType)
+			require.Equal(t, tc.wantSelected, p.selected)
+			require.Zero(t, p.acquired)
+			require.Zero(t, p.completed)
+			require.Empty(t, p.reports)
+		})
+	}
 }

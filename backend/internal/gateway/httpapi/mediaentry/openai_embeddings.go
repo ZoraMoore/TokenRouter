@@ -21,6 +21,7 @@ import (
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/server/clientip"
 )
 
@@ -80,8 +81,18 @@ func (p *embeddingRequestAdapter) SelectEmbedding(ctx context.Context, excluded 
 // AcquireEmbedding obtains capacity for the retained target after selection
 // succeeds. The snapshot parameter is informational, and the media loop
 // releases returned cleanup as forwarding ends before feedback or completion.
-func (p *embeddingRequestAdapter) AcquireEmbedding(_ context.Context, _ providercore.ProviderSnapshot) (func(), bool) {
-	return p.h.bindings.Common.Support.AcquireResponsesProviderSlot(p.c, p.apiKey.GroupID, "", p.selection, false, p.streamStarted, p.reqLog)
+func (p *embeddingRequestAdapter) AcquireEmbedding(ctx context.Context, _ providercore.ProviderSnapshot) (func(), bool, error) {
+	if scheduler.RequiresImmediateProviderSlot(ctx) {
+		requestCtx := scheduler.WithImmediateProviderSlot(p.c.Request.Context())
+		p.c.Request = p.c.Request.WithContext(requestCtx)
+	}
+	release, acquired, err := p.h.bindings.Common.Support.AcquireResponsesProviderSlotWithError(p.c, p.apiKey.GroupID, "", p.selection, false, p.streamStarted, p.reqLog)
+	if err != nil && p.c.Writer.Written() && !gatewayhttp.StreamHasOnlyHeartbeats(p.c) {
+		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(err, "provider")
+		gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(p.c, status, kind, code, message, *p.streamStarted, false)
+		return release, false, nil
+	}
+	return release, acquired, err
 }
 
 // ForwardEmbedding executes the retained target using group-mapped bytes
@@ -198,6 +209,15 @@ func (p *embeddingRequestAdapter) renderFailure(f *gatewaymedia.EmbeddingFailure
 	if f == nil {
 		return
 	}
+	if f.Stage == "capacity" {
+		if gatewayhttp.FailoverClientGone(p.c) {
+			return
+		}
+		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(f.Err, "provider")
+		gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(p.c, status, kind, code, message, *p.streamStarted, false)
+		return
+	}
+
 	switch f.Stage {
 	case "selection":
 		if f.Excluded == 0 {

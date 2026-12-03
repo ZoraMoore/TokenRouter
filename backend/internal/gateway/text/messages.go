@@ -2,10 +2,12 @@ package text
 
 import (
 	"context"
+	"errors"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 )
 
@@ -17,7 +19,8 @@ import (
 // The loop invokes adapter operations in preparation, selection, interception,
 // acquisition and forwarding order. It delegates provider-resource ownership
 // and HTTP error formatting to those operations, and failover state owns
-// same-provider delays, temporary exclusions and switch accounting. Stop and
+// same-provider delays, temporary exclusions and switch accounting. Local queue
+// refusal spends the same switch allowance without recording an upstream failure. Stop and
 // skipped outcomes take precedence over ordinary error handling; policy refusal
 // ends immediately, and prompt-too-long recovery relies on the adapter honoring
 // the passed fallback-used flag. Finish receives the served decision after the
@@ -127,9 +130,9 @@ type MessagePorts interface {
 	// selection errors enter initial-failure or exhaustion handling according to
 	// prior exclusions.
 	Select(map[int64]struct{}) (Selection, error)
-	// FirstSelectionFailure handles selection failure for the current group before
-	// any excluded provider is present. It receives the group-fallback-used flag
-	// and owns the client response for that request-stage failure.
+	// FirstSelectionFailure formats initial routing failure or final local
+	// admission failure. It receives the group-fallback-used flag, and queue-full
+	// errors retain their capacity response even after rejected candidates were excluded.
 	FirstSelectionFailure(error, bool)
 	// SingleProviderRetry observes that failover reopened a single-provider
 	// selection opportunity. The loop prepares and selects again afterward, while
@@ -148,9 +151,9 @@ type MessagePorts interface {
 	// leaving the intercepted response with the adapter.
 	Intercept() bool
 	// Acquire obtains resources for the captured selected target and reports
-	// whether forwarding can proceed. False stops execution; the adapter owns
-	// acquired-resource release on its subsequent forwarding and exit paths.
-	Acquire() bool
+	// whether forwarding can proceed. A provider WaitQueueFullError allows bounded
+	// reselection before output; false with nil error stops after adapter handling.
+	Acquire() (bool, error)
 	// Forward executes one captured provider attempt using switch and
 	// cache-billing evidence. It returns observed output and failure decisions,
 	// while the adapter retains responsibility for the attempt's acquired
@@ -232,6 +235,7 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 	for {
 		state := failover.NewFailoverState[*AttemptFailure](options.MaxSwitches, options.HasBoundSession, options.Observe)
 		retryWithFallback := false
+		var capacityErr error
 		for {
 			if options.StopOnCanceledContext && p.Context().Err() != nil {
 				return
@@ -241,6 +245,19 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 			}
 			selected, err := p.Select(state.FailedProviderIDs)
 			if err != nil {
+				if capacityErr != nil && p.Context().Err() != nil {
+					p.Canceled()
+					return
+				}
+				if capacityErr != nil {
+					// Candidate exhaustion after rejected admission retains the local
+					// capacity cause. Other selection failures keep their own classification.
+					if errors.Is(err, scheduler.ErrNoAvailableProviders) {
+						err = capacityErr
+					}
+					p.FirstSelectionFailure(err, fallbackUsed)
+					return
+				}
 				if len(state.FailedProviderIDs) == 0 {
 					p.FirstSelectionFailure(err, fallbackUsed)
 					return
@@ -262,9 +279,33 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 			if p.Intercept() {
 				return
 			}
-			if !p.Acquire() {
+			acquired, acquireErr := p.Acquire()
+			if acquireErr != nil {
+				if p.Context().Err() != nil {
+					p.Canceled()
+					return
+				}
+				queueFull, localCapacity := errors.AsType[*scheduler.WaitQueueFullError](acquireErr)
+				if !localCapacity || queueFull.SlotType != "provider" {
+					p.FirstSelectionFailure(acquireErr, fallbackUsed)
+					return
+				}
+				// Rejected admission owns no upstream attempt. Retire its session and
+				// consume the existing switch allowance without health or billing feedback.
+				p.Abandon(selected.Provider.ID)
+				if state.SwitchCount >= state.MaxSwitches {
+					p.FirstSelectionFailure(acquireErr, fallbackUsed)
+					return
+				}
+				state.FailedProviderIDs[selected.Provider.ID] = struct{}{}
+				state.SwitchCount++
+				capacityErr = acquireErr
+				continue
+			}
+			if !acquired {
 				return
 			}
+			capacityErr = nil
 			attempt := AttemptState{SwitchCount: state.SwitchCount, ForceCacheBilling: state.ForceCacheBilling}
 			outcome := p.Forward(attempt)
 			if outcome.Stop {

@@ -2,6 +2,7 @@ package openaiattempt
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -12,8 +13,10 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/text"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // A group lacking configured model support needs a different client error from
@@ -367,4 +370,17 @@ func TestClassifySelectionFailureError_StillUpgradesNonModelNotFoundFallback(t *
 	require.Equal(t, http.StatusTooManyRequests, got.Status)
 	require.Equal(t, "rate_limit_error", got.ErrType)
 	require.False(t, got.ModelNotFound)
+}
+
+// TestProviderQueueRejectionPreservesOnlyCapacityFailures distinguishes queue
+// rejection from subsequent cancellation and infrastructure faults. Only an
+// exhausted replacement pool retains the earlier admission error for output.
+func TestProviderQueueRejectionPreservesOnlyCapacityFailures(t *testing.T) {
+	queueFull := &scheduler.WaitQueueFullError{SlotType: "provider"}
+	last := &text.AttemptFailure{Cause: queueFull}
+	require.Same(t, queueFull, providerQueueRejection(queueFull, nil))
+	require.Same(t, queueFull, providerQueueRejection(fmt.Errorf("replacement exhausted: %w", scheduler.ErrNoAvailableProviders), last))
+	require.Nil(t, providerQueueRejection(context.Canceled, last))
+	require.Nil(t, providerQueueRejection(errors.New("redis unavailable"), last))
+	require.Nil(t, providerQueueRejection(&scheduler.WaitQueueFullError{SlotType: "user"}, nil))
 }

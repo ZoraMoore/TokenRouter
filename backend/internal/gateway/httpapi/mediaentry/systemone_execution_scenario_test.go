@@ -91,8 +91,8 @@ func (p *systemOnePoolRun) Select(_ context.Context, excluded map[int64]struct{}
 // Acquire supplies one fixture release callback and reports successful
 // admission. The callback increments the serial release counter, letting the
 // scenario inspect release after both pool exchanges have finished.
-func (p *systemOnePoolRun) Acquire(context.Context) (func(), bool) {
-	return func() { p.released++ }, true
+func (p *systemOnePoolRun) Acquire(context.Context) (func(), bool, error) {
+	return func() { p.released++ }, true, nil
 }
 
 // Report accepts fixture scheduling feedback while leaving its counters

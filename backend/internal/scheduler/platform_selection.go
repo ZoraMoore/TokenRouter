@@ -668,6 +668,7 @@ func (s *PlatformSelector) Select(
 	ctx context.Context,
 	req PlatformSelectionInput,
 ) (selectionResult *FlowSelection, decision PlatformDecision, selectErr error) {
+	req.PreserveStickyBinding = req.PreserveStickyBinding || PreserveStickyFromContext(ctx)
 	if s != nil && s.ports.Available {
 		effective := s.ports.Effective(ctx, req.GroupID)
 		req.AdvancedSchedulerFeedbackConfig = NormalizeFeedbackConfig(effective.Feedback)
@@ -723,12 +724,18 @@ func (s *PlatformSelector) Select(
 				selection = nil
 			}
 		}
+		// Stateful continuation keeps its owner during capacity recovery. A busy
+		// or excluded owner must not fall through into an unrelated provider pool.
+		if RequiresImmediateProviderSlot(ctx) && !req.PreviousResponseCanMove &&
+			(selection == nil || !selection.Acquired) {
+			return nil, decision, ErrNoAvailableProviders
+		}
 		if selection != nil && selection.Provider != nil {
 			decision.Layer = openAIProviderScheduleLayerPreviousResponse
 			decision.StickyPreviousHit = true
 			decision.SelectedProviderID = selection.Provider.ID
 			decision.SelectedProviderType = selection.Provider.Type
-			if req.SessionHash != "" {
+			if req.SessionHash != "" && !req.PreserveStickyBinding {
 				// The previous-response result passed current request checks. Session
 				// binding is best effort after acceptance; cache failure leaves its
 				// acquired or waiting result usable.
@@ -921,6 +928,12 @@ func (s *PlatformSelector) SelectBySessionHash(
 		}, false, nil
 	}
 
+	// Recovery can temporarily escape ordinary affinity when physical capacity
+	// is unavailable; its binding remains owned by the original session target.
+	if RequiresImmediateProviderSlot(ctx) {
+		return nil, true, acquireErr
+	}
+
 	cfg := s.ports.Options()
 	// Capacity errors and denied slots can reach waiting. Confirmed denied
 	// capacity with escape enabled instead selects another provider; waiting uses
@@ -964,7 +977,8 @@ func (s *PlatformSelector) SelectBySessionHash(
 // optional current-record retry. Previous-response bonus is cleared when
 // responses cannot move because Select handles that case as hard affinity. The
 // resulting order retains each provider's invocation association; an empty
-// enabled subset may still have snapshot-backed compact retry choices.
+// enabled subset may still have snapshot-backed compact retry choices. Capacity
+// recovery appends remaining ranked candidates after the preferred sample.
 func (s *PlatformSelector) BuildPlan(
 	ctx context.Context,
 	req PlatformSelectionInput,
@@ -1058,6 +1072,19 @@ func (s *PlatformSelector) BuildPlan(
 	}
 
 	plan.selectionOrder = s.buildOpenAISelectionOrder(req, plan)
+	if RequiresImmediateProviderSlot(ctx) {
+		// Preserve the preferred sample, then probe remaining ranked candidates.
+		// Physical attempts still pass through the shared request probe budget.
+		seen := make(map[int64]struct{}, len(plan.selectionOrder))
+		for _, candidate := range plan.selectionOrder {
+			seen[candidate.Provider.ID] = struct{}{}
+		}
+		for _, candidate := range platformTopK(plan.candidates, len(plan.candidates)) {
+			if _, exists := seen[candidate.Provider.ID]; !exists {
+				plan.selectionOrder = append(plan.selectionOrder, candidate)
+			}
+		}
+	}
 	return plan
 }
 
@@ -1355,7 +1382,7 @@ func (s *PlatformSelector) trySelectByLoadBalancePool(
 // Each candidate gets Fresh, request/transport checks, and an admitted
 // database recheck before compact qualification. The result describes physical
 // capacity and ordinary queue limits; it creates no slot or queue membership
-// itself.
+// itself. Immediate-capacity recovery reports exhaustion instead of waiting.
 func (s *PlatformSelector) finishLoadBalanceSelectionFallback(
 	ctx context.Context,
 	req PlatformSelectionInput,
@@ -1366,6 +1393,11 @@ func (s *PlatformSelector) finishLoadBalanceSelectionFallback(
 	candidateCount := attempt.candidateCount
 	topK := attempt.topK
 	loadSkew := attempt.loadSkew
+	// Recovery has already tried its physical acquisition order. Returning a wait
+	// plan here would send the caller back to a saturated provider queue.
+	if RequiresImmediateProviderSlot(ctx) {
+		return nil, candidateCount, topK, loadSkew, ErrNoAvailableProviders
+	}
 
 	if len(attempt.selectionOrder) == 0 {
 		return nil, candidateCount, topK, loadSkew, s.ports.Unavailable(ctx, req.RequestedModel, req.routingModel(), attempt.compactBlocked, filterStats.Summary("selection_order_empty"))

@@ -191,15 +191,35 @@ func (h *Support) AcquireResponsesProviderSlot(
 	streamStarted *bool,
 	reqLog *zap.Logger,
 ) (func(), bool) {
-	release, result := h.AcquireOpenAIProviderSlot(c, groupID, sessionHash, selection, reqStream, streamStarted, reqLog, nil)
-	return release, result
+	release, acquired, err := h.AcquireResponsesProviderSlotWithError(c, groupID, sessionHash, selection, reqStream, streamStarted, reqLog)
+	if err != nil {
+		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(err, "provider")
+		gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(c, status, kind, code, message, *streamStarted, false)
+	}
+	return release, acquired
+}
+
+// AcquireResponsesProviderSlotWithError returns local queue rejection to callers
+// that can reselect providers. Other admission failures retain their handled
+// response, and the caller owns cleanup for any acquired provider slot.
+func (h *Support) AcquireResponsesProviderSlotWithError(
+	c *gin.Context,
+	groupID *int64,
+	sessionHash string,
+	selection *gatewayprovider.SelectionResult,
+	reqStream bool,
+	streamStarted *bool,
+	reqLog *zap.Logger,
+) (func(), bool, error) {
+	return h.AcquireOpenAIProviderSlot(c, groupID, sessionHash, selection, reqStream, streamStarted, reqLog, nil)
 }
 
 // AcquireOpenAIProviderSlot adopts or waits for the selected provider's
 // capacity. Callers supply the active request, stream marker, logger, and
 // shared concurrency services. A nil error writer selects OpenAI output;
 // returned cleanup is owned by forwarding, with Qoder streams retained until
-// explicit completion cleanup.
+// explicit completion cleanup. Queue rejection returns an error before output
+// so execution loops can use another provider under their existing allowance.
 func (h *Support) AcquireOpenAIProviderSlot(
 	c *gin.Context,
 	groupID *int64,
@@ -209,7 +229,7 @@ func (h *Support) AcquireOpenAIProviderSlot(
 	streamStarted *bool,
 	reqLog *zap.Logger,
 	writeError func(int, string, string, string),
-) (func(), bool) {
+) (func(), bool, error) {
 	if writeError == nil {
 		writeError = func(status int, errType, code, message string) {
 			gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(c, status, errType, code, message, *streamStarted, false)
@@ -222,11 +242,7 @@ func (h *Support) AcquireOpenAIProviderSlot(
 	if selection != nil && selection.Provider != nil {
 		projected = &gatewayhttp.SelectedProviderSlot{CompleteBeforeRelease: reqStream && selection.Provider.Record.Platform == capability.PlatformQoder, ProviderID: selection.Provider.Record.ID, Acquired: selection.Acquired, ReleaseFunc: selection.ReleaseFunc, WaitPlan: selection.WaitPlan}
 	}
-	release, ok := gatewayhttp.AcquireSelectedProviderSlot(c, groupID, sessionHash, projected, reqStream, streamStarted, reqLog, writeError, h.Concurrency, h.Sticky, gatewayhttp.ProviderSlotHooks{Acquired: gatewayhttp.MarkOpsProviderSlotAcquired, CapacityLimited: gatewayhttp.MarkOpsRoutingCapacityLimited})
-	if !ok {
-		return release, false
-	}
-	return release, true
+	return gatewayhttp.AcquireSelectedProviderSlot(c, groupID, sessionHash, projected, reqStream, streamStarted, reqLog, writeError, h.Concurrency, h.Sticky, gatewayhttp.ProviderSlotHooks{Acquired: gatewayhttp.MarkOpsProviderSlotAcquired, CapacityLimited: gatewayhttp.MarkOpsRoutingCapacityLimited})
 }
 
 // GetContextInt64 reads a numeric HTTP observation as an int64 value. It

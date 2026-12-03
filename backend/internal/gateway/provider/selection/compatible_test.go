@@ -3,6 +3,7 @@ package selection
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -2089,5 +2090,58 @@ func TestOpenAINewAcquiredSelectionResult_ReleasesSlotWhenHydrationFails(t *test
 	}
 	if releaseCalls != 1 {
 		t.Fatalf("expected release to be called once, got %d", releaseCalls)
+	}
+}
+
+// TestOpenAIImmediateProviderSlotSkipsBusyCandidates marks a capacity recovery
+// after provider one has been excluded. Both basic acquisition strategies must
+// skip a busy sticky provider and return only physically acquired capacity.
+func TestOpenAIImmediateProviderSlotSkipsBusyCandidates(t *testing.T) {
+	for _, loadBatch := range []bool{false, true} {
+		for _, allBusy := range []bool{false, true} {
+			t.Run(fmt.Sprintf("batch=%t/all_busy=%t", loadBatch, allBusy), func(t *testing.T) {
+				groupID := int64(1)
+				session := "capacity-recovery"
+				providers := make([]gatewayprovider.ExecutionProvider, 0, 3)
+				for id := int64(1); id <= 3; id++ {
+					providers = append(providers, gatewayprovider.ExecutionProvider{Record: providercore.Record{
+						ID: id, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth,
+						Credentials:  map[string]any{"model_whitelist": []string{"*"}},
+						LoadLocation: time.LoadLocation, Status: billing.StatusActive,
+						Schedulable: true, Concurrency: 1, Priority: int(id), GroupIDs: []int64{groupID},
+					}})
+				}
+				cache := &schedulerTestGatewayCache{sessionBindings: map[string]int64{"openai:" + session: 2}}
+				concurrency := selectionConcurrencyFixture{
+					acquireResults: map[int64]bool{1: true, 2: false, 3: !allBusy},
+					waitCounts:     map[int64]int{2: 0},
+					loadMap: map[int64]*schedulercore.ProviderLoadInfo{
+						2: {ProviderID: 2, LoadRate: 0},
+						3: {ProviderID: 3, LoadRate: 0},
+					},
+				}
+				cfg := &config.Config{}
+				cfg.Scheduling.LoadBatch.Enabled = loadBatch
+				cfg.Scheduling.StickyProviderWait.MaxWaiting = 3
+				svc := newCompatibleSelectionForTest(CompatibleDependencies{
+					Reads:  Reads{Providers: selectionProviderFixture{providers: providers}},
+					Shared: Shared{Cache: cache, Concurrency: schedulercore.NewConcurrencyService(concurrency, schedulercore.Diagnostics{})},
+				}, cfg)
+				ctx := schedulercore.WithImmediateProviderSlot(schedulercore.WithPreservedSticky(t.Context()))
+				selection, err := svc.SelectProviderWithLoadAwareness(ctx, &groupID, session, "gpt-4", map[int64]struct{}{1: {}})
+				if allBusy {
+					require.ErrorIs(t, err, schedulercore.ErrNoAvailableProviders)
+					require.Nil(t, selection)
+				} else {
+					require.NoError(t, err)
+					require.NotNil(t, selection)
+					require.True(t, selection.Acquired)
+					require.Nil(t, selection.WaitPlan)
+					require.Equal(t, int64(3), selection.Provider.Record.ID)
+					selection.ReleaseFunc()
+				}
+				require.Equal(t, int64(2), cache.sessionBindings["openai:"+session])
+			})
+		}
 	}
 }

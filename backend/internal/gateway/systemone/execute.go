@@ -6,6 +6,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 )
 
@@ -18,9 +19,9 @@ import (
 // policy, then switch within an independent outer budget if response commitment
 // still permits it. Reporting and completion run before the acquired provider
 // release callback. Same-provider backoff is cancellable, and the outer loop
-// checks cancellation before selection and switching. Acquisition refusal
-// returns the current context error; the HTTP adapter can already have
-// presented a local slot error while that context remains live.
+// checks cancellation before selection and switching. Provider queue rejection
+// selects another target with immediate capacity within the outer allowance.
+// Terminal acquisition refusal keeps its error or adapter-owned response.
 
 // ErrNoProvider reports that selection returned no usable SystemOne provider
 // for the request.
@@ -43,9 +44,9 @@ type Ports interface {
 	// cause.
 	Select(context.Context, map[int64]struct{}) (provider.ProviderSnapshot, error)
 	// Acquire obtains the selected provider slot and its release callback. A
-	// false result ends Run with ctx.Err, which can be nil when an adapter has
-	// already handled the local refusal response.
-	Acquire(context.Context) (func(), bool)
+	// provider queue error permits selection of another target. Other errors end
+	// Run; false with no error retains adapter-owned terminal handling.
+	Acquire(context.Context) (func(), bool, error)
 	// Forward exchanges once on the currently acquired provider and returns
 	// observed output, usage, and failure decisions. The loop can call it
 	// repeatedly within that lease when same-provider retries remain eligible.
@@ -74,10 +75,10 @@ type Ports interface {
 // Each held slot remains active through reporting and served-result completion
 // before release. A later selection failure returns the prior eligible
 // upstream error when one exists. Output commitment or served work ends replay
-// even when the error is otherwise retryable. Acquire refusal returns ctx.Err
-// directly, including nil when that context remains live. The HTTP slot
-// adapter can already have written a local error, so nil alone does not prove
-// that an upstream exchange occurred.
+// even when the error is otherwise retryable. Provider queue rejection consumes
+// an outer selection attempt, requests immediate capacity, and keeps its local
+// error when alternatives run out. A terminal acquisition error returns directly;
+// false with no error retains adapter-owned handling and returns ctx.Err.
 // @project-doc docs/interfaces/jev_upstream.md#systemone_usage
 func Run(ctx context.Context, maxSwitches int, ports Ports) error {
 	excluded := make(map[int64]struct{})
@@ -88,6 +89,12 @@ func Run(ctx context.Context, maxSwitches int, ports Ports) error {
 		}
 		selected, err := ports.Select(ctx, excluded)
 		if err != nil {
+			// Capacity exhaustion retains the rejected admission cause; an
+			// independent selection failure must report its own infrastructure error.
+			_, localCapacity := errors.AsType[*scheduler.WaitQueueFullError](last)
+			if localCapacity && !errors.Is(err, scheduler.ErrNoAvailableProviders) && !errors.Is(err, ErrNoProvider) {
+				return err
+			}
 			if last != nil {
 				return last
 			}
@@ -99,8 +106,19 @@ func Run(ctx context.Context, maxSwitches int, ports Ports) error {
 			}
 			return ErrNoProvider
 		}
-		release, ok := ports.Acquire(ctx)
+		release, ok, acquireErr := ports.Acquire(ctx)
 		if !ok {
+			// Queue rejection occurs before inference and consumes only this
+			// selection attempt. Keep the cause if no later target has capacity.
+			if full, queueFull := errors.AsType[*scheduler.WaitQueueFullError](acquireErr); queueFull && full.SlotType == "provider" {
+				last = acquireErr
+				excluded[selected.ID] = struct{}{}
+				ctx = scheduler.WithImmediateProviderSlot(scheduler.WithPreservedSticky(ctx))
+				continue
+			}
+			if acquireErr != nil {
+				return acquireErr
+			}
 			return ctx.Err()
 		}
 		// Keep one acquired slot through every same-provider retry and completion

@@ -65,6 +65,9 @@ func (b *openAIChatAttemptBridge) Select(excluded map[int64]struct{}) (textflow.
 		return textflow.ResponseSelection{}, err
 	}
 	if b.selection == nil || b.selection.Provider == nil {
+		if scheduler.RequiresImmediateProviderSlot(b.c.Request.Context()) {
+			return textflow.ResponseSelection{}, scheduler.ErrNoAvailableProviders
+		}
 		cls := ClassifyOpenAICompatibleNoProviderErrorFromGin(b.c, b.binding().diagnoser, b.apiKey, b.reqModel, b.reqModel)
 		if !cls.ModelNotFound {
 			gatewayhttp.MarkOpsRoutingCapacityLimited(b.c)
@@ -86,7 +89,18 @@ func (b *openAIChatAttemptBridge) Select(excluded map[int64]struct{}) (textflow.
 // diagnosis and scheduler refinement. After provider exclusions, a captured
 // upstream failure uses exhausted handling; missing failure evidence writes the
 // default upstream error.
+// Local queue rejection retains its capacity response after replacement
+// selection exhausts eligible accounts, while other failures keep their classification.
 func (b *openAIChatAttemptBridge) SelectionFailure(err error, excludedCount int, last *textflow.AttemptFailure) {
+	if queueErr := providerQueueRejection(err, last); queueErr != nil {
+		if gatewayhttp.FailoverClientGone(b.c) {
+			return
+		}
+		gatewayhttp.MarkOpsRoutingCapacityLimited(b.c)
+		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(queueErr, "provider")
+		gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(b.c, status, kind, code, message, *b.streamStarted, false)
+		return
+	}
 	var lastFailoverErr *forwardcore.UpstreamFailoverError
 	if last != nil {
 		errors.As(last.Cause, &lastFailoverErr)

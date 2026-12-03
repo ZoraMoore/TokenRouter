@@ -85,6 +85,9 @@ func (b *openAIMessageAttemptBridge) Select(excluded map[int64]struct{}) (textfl
 		return textflow.ResponseSelection{}, err
 	}
 	if b.selection == nil || b.selection.Provider == nil {
+		if scheduler.RequiresImmediateProviderSlot(b.c.Request.Context()) {
+			return textflow.ResponseSelection{}, scheduler.ErrNoAvailableProviders
+		}
 		cls := ClassifyOpenAICompatibleNoProviderErrorFromGin(b.c, b.binding().resolvedDiagnoser, b.apiKey, b.providerLayerModel, b.reqModel)
 		if !cls.ModelNotFound {
 			gatewayhttp.MarkOpsRoutingCapacityLimited(b.c)
@@ -106,7 +109,18 @@ func (b *openAIMessageAttemptBridge) Select(excluded map[int64]struct{}) (textfl
 // routed-model diagnosis. After exclusions, captured failover evidence uses
 // Anthropic exhaustion output; missing evidence writes the default upstream
 // failure.
+// Local queue rejection retains its capacity response after replacement
+// selection exhausts eligible accounts, while other failures keep their classification.
 func (b *openAIMessageAttemptBridge) SelectionFailure(err error, excludedCount int, last *textflow.AttemptFailure) {
+	if queueErr := providerQueueRejection(err, last); queueErr != nil {
+		if gatewayhttp.FailoverClientGone(b.c) {
+			return
+		}
+		gatewayhttp.MarkOpsRoutingCapacityLimited(b.c)
+		status, kind, _, message := gatewayhttp.ConcurrencyErrorResponse(queueErr, "provider")
+		b.binding().anthropicStreamingAwareError(b.c, status, kind, message, *b.streamStarted)
+		return
+	}
 	var lastFailoverErr *forwardcore.UpstreamFailoverError
 	if last != nil {
 		errors.As(last.Cause, &lastFailoverErr)

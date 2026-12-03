@@ -175,15 +175,16 @@ func (o *responseExecutionObservation) Select(excluded map[int64]struct{}) (Resp
 	return s, err
 }
 
-// Acquire delegates resource admission and records ErrExecutionRejected on
-// false. It returns the decision unchanged, and the underlying session owns any
-// resource cleanup and specific client-facing rejection.
-func (o *responseExecutionObservation) Acquire() bool {
-	ok := o.ResponsePorts.Acquire()
-	if !ok {
+// Acquire captures an admission error while leaving the retry decision to the
+// loop. Later selection and forwarding replace this observation when recovery
+// succeeds; a handled rejection without an error remains ErrExecutionRejected.
+func (o *responseExecutionObservation) Acquire() (bool, error) {
+	ok, err := o.ResponsePorts.Acquire()
+	o.err = err
+	if !ok && err == nil {
 		o.err = ErrExecutionRejected
 	}
-	return ok
+	return ok, err
 }
 
 // Forward delegates one selected attempt and captures its result, provider/plan

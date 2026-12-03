@@ -137,8 +137,9 @@ func (b *responsesAttemptBridge) payloadHash() string {
 }
 
 // Select resolves the current request under transport, capability, and
-// continuation constraints. Selection errors return to the text loop; an absent
-// target writes diagnosed client output and returns unavailable. A selected
+// continuation constraints. Selection errors return to the text loop. An absent
+// target during immediate-capacity recovery returns selection exhaustion so the
+// loop can retain its admission cause; other absence writes diagnosed output. A selected
 // target is retained for acquisition, forwarding, scheduling observations, and
 // cleanup.
 //
@@ -171,6 +172,9 @@ func (b *responsesAttemptBridge) Select(excluded map[int64]struct{}) (textflow.R
 		return textflow.ResponseSelection{}, err
 	}
 	if b.selection == nil || b.selection.Provider == nil {
+		if scheduler.RequiresImmediateProviderSlot(b.c.Request.Context()) {
+			return textflow.ResponseSelection{}, scheduler.ErrNoAvailableProviders
+		}
 		cls := ClassifyOpenAICompatibleNoProviderErrorFromGin(b.c, b.binding().diagnoser, b.apiKey, b.reqModel, b.reqModel)
 		if !cls.ModelNotFound {
 			gatewayhttp.MarkOpsRoutingCapacityLimited(b.c)
@@ -228,8 +232,18 @@ func (b *responsesAttemptBridge) Select(excluded map[int64]struct{}) (textflow.R
 // other initial errors use group-model diagnosis and scheduler refinement.
 // Local capability failures retain their own status and reason. After provider
 // exclusions, the last classified upstream failure takes
-// precedence over a simple 502 fallback.
+// precedence over a simple 502 fallback. Local queue rejection retains its 429
+// response when immediate replacement selection reports no available providers.
 func (b *responsesAttemptBridge) SelectionFailure(err error, excludedCount int, last *textflow.AttemptFailure) {
+	if queueErr := providerQueueRejection(err, last); queueErr != nil {
+		if gatewayhttp.FailoverClientGone(b.c) {
+			return
+		}
+		gatewayhttp.MarkOpsRoutingCapacityLimited(b.c)
+		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(queueErr, "provider")
+		gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(b.c, status, kind, code, message, *b.streamStarted, false)
+		return
+	}
 	if gatewayhttp.WriteOpenAIModelAttributeError(b.c, err, *b.streamStarted) {
 		return
 	}
@@ -287,14 +301,40 @@ func (b *responsesAttemptBridge) skipIncompatible(reason forwardcore.GatewayFail
 	return picked
 }
 
-// Acquire 取得当前提供商的并发槽位。
-func (b *responsesAttemptBridge) Acquire() bool {
+// Acquire obtains provider capacity after tracking the selected session. A
+// rejected queue is returned to the loop before business output so it can try an
+// immediately available account; response-bound or output-bearing requests end with
+// the same capacity error. Abandoned session registrations are released before
+// another selection, and temporary capacity spillover retains existing affinity.
+// New sessions can bind their replacement account through normal selection,
+// while response-owner continuations remain pinned to their original credential.
+func (b *responsesAttemptBridge) Acquire() (bool, error) {
 	if b.sessionAttempts != nil && b.binding().sessions.Track != nil {
 		b.binding().sessions.Track(b.sessionAttempts, b.provider, b.sessionHash)
 	}
 	var acquired bool
-	b.providerReleaseFunc, acquired = b.binding().acquireResponsesProviderSlot(b.c, b.apiKey.GroupID, b.sessionHash, b.selection, b.reqStream, b.streamStarted, b.reqLog)
-	return acquired
+	var err error
+	b.providerReleaseFunc, acquired, err = b.binding().acquireResponsesProviderSlot(b.c, b.apiKey.GroupID, b.sessionHash, b.selection, b.reqStream, b.streamStarted, b.reqLog)
+	if queueErr := providerQueueRejection(err, nil); queueErr != nil {
+		// A rejected attempt owns no provider slot. Remove its session registration
+		// before the loop captures another account, and preserve ordinary sticky affinity.
+		if b.sessionAttempts != nil {
+			b.sessionAttempts.Abandon(b.provider.Record.ID)
+		}
+		outputStarted := (*b.streamStarted || b.c.Writer.Written()) && !gatewayhttp.StreamHasOnlyHeartbeats(b.c)
+		if b.previousResponseID != "" || outputStarted || b.Context().Err() != nil {
+			b.SelectionFailure(queueErr, 0, nil)
+			return false, nil
+		}
+		ctx := scheduler.WithImmediateProviderSlot(b.c.Request.Context())
+		if b.hasBoundSession {
+			ctx = scheduler.WithPreservedSticky(ctx)
+		}
+		b.c.Request = b.c.Request.WithContext(ctx)
+		b.selectionCtx = ctx
+		b.reqLog.Info("openai.provider_queue_reselect", zap.Int64("provider_id", b.provider.Record.ID))
+	}
+	return acquired, err
 }
 
 // Forward executes canonical-derived Responses input and returns observed

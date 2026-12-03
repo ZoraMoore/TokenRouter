@@ -31,10 +31,16 @@ import (
 
 // admissionTimingAttempt exposes acquisition and its current release for shared assertions.
 type admissionTimingAttempt struct {
-	acquire func() bool // adapter acquisition operation
+	acquire func() (bool, error) // adapter acquisition operation
 	// release points to the adapter's current cleanup callback. Acquisition can
 	// replace it on retries, so tests read it after each successful call.
 	release *func()
+}
+
+// admissionQueueFullCache refuses provider waiting without acquiring a counter.
+type admissionQueueFullCache struct {
+	testkit.ConcurrencySequence     // shared slot operation recording fixture
+	waitAttempts                int // attempted provider queue registrations
 }
 
 // testProviderAdmissionTiming checks acquisition, retry classification and failed
@@ -43,20 +49,27 @@ type admissionTimingAttempt struct {
 func testProviderAdmissionTiming(t *testing.T, path string, build func(messageAttemptBridge) admissionTimingAttempt) {
 	t.Helper()
 	for _, scenario := range []struct {
-		name     string // acquisition scenario name
-		selected bool   // scheduler already acquired capacity
-		wait     bool   // selection supplies wait plan
-		queued   bool   // first capacity check fails
-		timeout  bool   // all capacity checks fail
-		canceled bool   // request canceled during waiting
-		storeErr bool   // capacity store returns error
-		admitted bool   // expected acquisition success
+		name      string // acquisition scenario name
+		selected  bool   // scheduler already acquired capacity
+		wait      bool   // selection supplies wait plan
+		queued    bool   // first capacity check fails
+		timeout   bool   // all capacity checks fail
+		queueFull bool   // provider queue admission denied
+		immediate bool   // require an immediately available provider slot
+		canceled  bool   // request canceled during waiting
+		storeErr  bool   // capacity store returns error
+		admitted  bool   // expected acquisition success
 	}{
 		{name: "selected", selected: true, admitted: true},
 		{name: "wait_immediate", wait: true, admitted: true},
 		{name: "wait_queued", wait: true, queued: true, admitted: true},
 		{name: "missing_plan"},
 		{name: "wait_timeout", wait: true, timeout: true},
+		{name: "queue_full", wait: true, queueFull: true},
+		{name: "queue_full_fresh", wait: true, queueFull: true},
+		{name: "queue_full_heartbeat", wait: true, queueFull: true},
+		{name: "immediate_available", immediate: true, admitted: true},
+		{name: "immediate_busy", immediate: true, queueFull: true},
 		{name: "wait_canceled", wait: true, canceled: true},
 		{name: "wait_store_error", wait: true, storeErr: true},
 	} {
@@ -70,6 +83,9 @@ func testProviderAdmissionTiming(t *testing.T, path string, build func(messageAt
 					require.NotNil(t, stages)
 					ctx, cancel := context.WithCancel(c.Request.Context())
 					defer cancel()
+					if scenario.immediate {
+						ctx = scheduler.WithImmediateProviderSlot(scheduler.WithPreservedSticky(ctx))
+					}
 					c.Request = c.Request.WithContext(ctx)
 					cache := &testkit.ConcurrencySequence{ProviderSeq: []bool{true}}
 					if scenario.queued {
@@ -79,6 +95,9 @@ func testProviderAdmissionTiming(t *testing.T, path string, build func(messageAt
 						cache.ProviderSeq = nil
 					}
 					var store scheduler.ConcurrencyCache = cache
+					if scenario.queueFull {
+						store = &admissionQueueFullCache{}
+					}
 					if scenario.storeErr {
 						store = &testkit.ConcurrencySequenceWithError{Err: errors.New("capacity store unavailable")}
 					}
@@ -101,7 +120,7 @@ func testProviderAdmissionTiming(t *testing.T, path string, build func(messageAt
 						}},
 					})
 					key := &apikey.APIKey{}
-					target := gatewayprovider.NewExecutionProvider(&provider.Record{ID: 7})
+					target := gatewayprovider.NewExecutionProvider(&provider.Record{ID: 7, Concurrency: 1})
 					selection := &gatewayprovider.SelectionResult{Provider: target, Acquired: scenario.selected}
 					var selectionReleases atomic.Int32
 					if scenario.selected {
@@ -122,6 +141,7 @@ func testProviderAdmissionTiming(t *testing.T, path string, build func(messageAt
 						c:               c,
 						apiKey:          key,
 						currentAPIKey:   key,
+						hasBoundSession: scenario.name != "queue_full_fresh",
 						provider:        target,
 						selection:       selection,
 						reqLog:          zap.NewNop(),
@@ -144,11 +164,35 @@ func testProviderAdmissionTiming(t *testing.T, path string, build func(messageAt
 						// the interrupted queue interval without granting this request a slot.
 						time.AfterFunc(10*time.Millisecond, cancel)
 					}
-					require.Equal(t, scenario.admitted, attempt.acquire())
+					if scenario.name == "queue_full_heartbeat" {
+						written, writeErr := c.Writer.Write([]byte(":\n\n"))
+						require.NoError(t, writeErr)
+						httpapi.RecordStreamHeartbeat(c, written)
+						c.Writer.Flush()
+						started = true
+					}
+					admitted, err := attempt.acquire()
+					if scenario.queueFull {
+						var full *scheduler.WaitQueueFullError
+						require.ErrorAs(t, err, &full)
+						require.Equal(t, "provider", full.SlotType)
+						require.Equal(t, scenario.name == "queue_full_heartbeat", c.Writer.Written())
+						require.True(t, scheduler.RequiresImmediateProviderSlot(c.Request.Context()))
+						require.Equal(t, scenario.name != "queue_full_fresh", scheduler.PreserveStickyFromContext(c.Request.Context()))
+					} else {
+						require.NoError(t, err)
+					}
+					require.Equal(t, scenario.admitted, admitted)
 					initial := stages.Snapshot()
 					if !scenario.admitted {
 						require.Zero(t, initial["timing_admitted"])
 						require.NotContains(t, initial, "provider_slot_acquired_ms")
+						if scenario.immediate {
+							full, ok := store.(*admissionQueueFullCache)
+							require.True(t, ok)
+							require.Equal(t, 1, full.ProviderAcquireCalls)
+							require.Zero(t, full.waitAttempts)
+						}
 						if scenario.timeout || scenario.canceled {
 							require.Positive(t, initial["provider_slot_wait_ms"])
 						}
@@ -174,6 +218,10 @@ func testProviderAdmissionTiming(t *testing.T, path string, build func(messageAt
 					(*attempt.release)()
 					require.Equal(t, int32(1), selectionReleases.Load()+int32(cache.ProviderReleaseCalls))
 
+					if scenario.immediate {
+						return
+					}
+
 					// Retry with another provider after releasing the first attempt.
 					// Its real queue interval belongs only to retry waiting, regardless
 					// of whether the initial selection acquired immediately or queued.
@@ -183,7 +231,9 @@ func testProviderAdmissionTiming(t *testing.T, path string, build func(messageAt
 					selection.WaitPlan = plan
 					plan.ProviderID = 8
 					cache.ProviderSeq = []bool{false, true}
-					require.True(t, attempt.acquire())
+					admitted, err = attempt.acquire()
+					require.NoError(t, err)
+					require.True(t, admitted)
 					afterRetry := stages.Snapshot()
 					for _, field := range []string{
 						"provider_slot_acquired_ms",
@@ -213,4 +263,10 @@ func testProviderAdmissionTiming(t *testing.T, path string, build func(messageAt
 			})
 		})
 	}
+}
+
+// IncrementProviderWaitCount models another request occupying the final queue entry.
+func (c *admissionQueueFullCache) IncrementProviderWaitCount(context.Context, int64, int) (bool, error) {
+	c.waitAttempts++
+	return false, nil
 }

@@ -9,12 +9,14 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // responses.go runs Responses attempts with separate first-output recovery,
 // same-provider retry, and switching budgets. Partial native output and
 // observed partial images can still reach completion, while pricing rejection
-// and closed replay windows end execution.
+// and closed replay windows end execution. Local provider queue rejection
+// returns to selection before any upstream exchange or health feedback.
 //
 // Unsupported HTTP continuation candidates are excluded without consuming the
 // ordinary switch counter. Group fallback resets excluded IDs and same-provider
@@ -23,7 +25,9 @@ import (
 // same-provider retry decision, and the adapter decides whether actual output
 // still permits replay. Completion, provider resources and HTTP responses
 // remain adapter operations; optional lifecycle hooks receive the observed
-// served decision after the chosen terminal path.
+// served decision after the chosen terminal path. Local provider queue rejection
+// uses the same bounded exclusion loop while upstream failure feedback remains
+// attached to actual forwarding outcomes.
 
 // ResponseSelection carries a candidate and availability,
 // unsupported-continuation and OAuth-limiting evidence.
@@ -78,10 +82,11 @@ type ResponsePorts interface {
 	// the most recent classified failure. The adapter owns final response
 	// formatting, and the loop returns after this operation.
 	SelectionFailure(error, int, *AttemptFailure)
-	// Acquire obtains resources for the captured candidate and reports whether
-	// forwarding may proceed. False stops execution, while the adapter owns
-	// release for acquired resources on its forwarding or request-exit paths.
-	Acquire() bool
+	// Acquire obtains resources for the captured candidate. Provider queue
+	// rejection returns WaitQueueFullError before output, allowing bounded
+	// reselection; false with nil error ends an already handled response.
+	// The adapter owns cleanup for acquired resources and abandoned registrations.
+	Acquire() (bool, error)
 	// Forward executes the current captured target and returns observed result,
 	// partial-output and recovery evidence. The adapter owns upstream and provider
 	// resource cleanup, while the loop chooses subsequent retry or completion
@@ -186,8 +191,30 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 			last = selected.Skip
 			continue
 		}
-		if !p.Acquire() {
+		acquired, acquireErr := p.Acquire()
+		if acquireErr != nil {
+			queueFull, isQueueFull := errors.AsType[*scheduler.WaitQueueFullError](acquireErr)
+			if isQueueFull && queueFull.SlotType == "provider" && p.Context().Err() == nil {
+				// Local admission has not executed an upstream attempt. Spend the
+				// existing switch allowance without applying upstream health or billing feedback.
+				last = &AttemptFailure{Cause: acquireErr}
+				if switches < options.MaxSwitches {
+					excluded[selected.Provider.ID] = struct{}{}
+					switches++
+					continue
+				}
+			}
+			p.SelectionFailure(acquireErr, len(excluded), last)
 			return
+		}
+		if !acquired {
+			return
+		}
+		// Successful admission resolves earlier local capacity pressure. A subsequent
+		// upstream retry must retain its own error classification when selection fails.
+		var previousQueueFull *scheduler.WaitQueueFullError
+		if last != nil && errors.As(last.Cause, &previousQueueFull) {
+			last = nil
 		}
 		outcome := p.Forward()
 		// Preparation can return a pricing rejection after writing its local client
