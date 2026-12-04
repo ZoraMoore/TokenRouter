@@ -255,8 +255,25 @@ func (s *Compatible) selectProviderWithLoadAwareness(ctx context.Context, groupI
 // selectProviderWithLoadAwarenessForRouting invokes basic load-aware selection
 // for an already mapped routing model. Group validation and forced-platform
 // filtering precede candidate policy capture, and the returned scope restores
-// the provider with its resource decision.
-func (s *Compatible) selectProviderWithLoadAwarenessForRouting(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, routingModel string, excludedIDs map[int64]struct{}, requireCompact bool, requiredCapability providercore.OpenAIEndpointCapability) (*gatewayprovider.SelectionResult, error) {
+// the provider with its resource decision. Selection consumes the shared admission
+// allowance and releases any result returned after that deadline expires.
+func (s *Compatible) selectProviderWithLoadAwarenessForRouting(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, routingModel string, excludedIDs map[int64]struct{}, requireCompact bool, requiredCapability providercore.OpenAIEndpointCapability) (selection *gatewayprovider.SelectionResult, selectErr error) {
+	ctx = withProviderAdmission(ctx)
+	ctx, finishAdmission := schedulercore.BeginAdmission(ctx)
+	defer finishAdmission()
+	defer func() {
+		// Selection adapters can finish after cancellation when a reader ignores
+		// context. Reject and release that late capacity before returning the deadline.
+		if err := ctx.Err(); err != nil {
+			if selection != nil && selection.ReleaseFunc != nil {
+				selection.ReleaseFunc()
+			}
+			selection, selectErr = nil, providerAdmissionError(ctx)
+		} else if readErr := providerSelectionReadError(ctx); selection == nil && readErr != nil {
+			selectErr = readErr
+		}
+	}()
+
 	resolvedCtx, _, groupErr := s.resolveOpenAISchedulerGroup(ctx, groupID)
 	if groupErr != nil {
 		return nil, groupErr
@@ -267,7 +284,13 @@ func (s *Compatible) selectProviderWithLoadAwarenessForRouting(ctx context.Conte
 	}
 	ctx = s.withCandidatePolicy(ctx, groupID, sessionHash)
 	core, scope := (&compatiblePicker{service: s}).platformSelectorForContext(ctx)
-	selected, err := core.SelectBasic(ctx, schedulercore.PlatformSelectionInput{GroupID: groupID, Platform: platform, SessionHash: sessionHash, RequestedModel: requestedModel, RoutingModel: routingModel, ExcludedIDs: excludedIDs, RequireCompact: requireCompact, RequiredCapability: requiredCapability})
+	input := schedulercore.PlatformSelectionInput{GroupID: groupID, Platform: platform, SessionHash: sessionHash, RequestedModel: requestedModel, RoutingModel: routingModel, ExcludedIDs: excludedIDs, RequireCompact: requireCompact, RequiredCapability: requiredCapability}
+	selected, err := core.SelectBasic(ctx, input)
+	if err == nil {
+		selected, err = awaitProviderSelection(ctx, selected, s.concurrencyService, func(retryCtx context.Context) (*schedulercore.FlowSelection, error) {
+			return core.SelectBasic(retryCtx, input)
+		})
+	}
 	return scope.restore(selected), err
 }
 
@@ -332,6 +355,7 @@ func (s *Compatible) resolveFreshSchedulableOpenAIProvider(ctx context.Context, 
 		// this candidate rather than letting its older snapshot supply execution data.
 		current, err := s.getSchedulableProvider(ctx, provider.Record.ID)
 		if err != nil || current == nil {
+			rememberAdmissionReadError(ctx, err)
 			return nil
 		}
 		fresh = current
@@ -362,23 +386,34 @@ func (s *Compatible) resolveFreshSchedulableOpenAIProvider(ctx context.Context, 
 }
 
 // parentProviderLookup returns a repository callback for shadow parent health
-// checks. Missing repositories return nil; each read returns its record value
-// and discards the error, leaving parent health to evaluate that value or nil.
+// checks. Ranking contexts reuse their invocation-scoped parent observation,
+// preferring an existing snapshot. Final execution contexts bypass that cache
+// and read the database, preserving current parent health and protocol checks.
+// Missing repositories return nil; unavailable records fail parent eligibility.
+//
+// Ranking may compare many shadows sharing one parent, so those lookups reuse
+// the same observation. Execution callbacks omit the cache marker and retain
+// authoritative reads; storage errors remain visible to bounded admission.
 func (s *Compatible) parentProviderLookup(ctx context.Context) func(int64) *gatewayprovider.ExecutionProvider {
 	return func(id int64) *gatewayprovider.ExecutionProvider {
+		if parents, _ := ctx.Value(parentSelectionCacheKey{}).(*parentSelectionCache); parents != nil {
+			return (&compatiblePicker{service: s}).lookupShadowParentProvider(ctx, id)
+		}
 		if s.providerRepo == nil {
 			return nil
 		}
-		// Parent health consumes the reader's record result, including nil when
-		// unavailable. The lookup error is discarded because the shared gate evaluates that result.
-		a, _ := s.providerRepo.GetByID(ctx, id)
+		// Parent health consumes the current record, including nil when unavailable.
+		// Retain storage errors so admission cannot mistake failed validation for occupied capacity.
+		a, err := s.providerRepo.GetByID(ctx, id)
+		rememberAdmissionReadError(ctx, err)
 		return a
 	}
 }
 
 // recheckSelectedOpenAIProviderFromDB returns the target that passes the
 // selected-provider revalidation, or nil on rejection. With snapshots and a
-// repository, it reads the latest database record before applying membership,
+// repository, or a real admission request with a repository, it reads the
+// latest database record before applying membership,
 // privacy, platform eligibility, shadow policy, runtime blocks, thresholds, and
 // quarantine.
 //
@@ -393,7 +428,8 @@ func (s *Compatible) recheckSelectedOpenAIProviderFromDB(ctx context.Context, pr
 	}
 	resetChatToolObservation(ctx, provider.Record.ID, chatToolRechecked)
 	platform = strings.TrimSpace(platform)
-	if s.schedulerSnapshot == nil || s.providerRepo == nil {
+	requestScoped, _ := ctx.Value(providerAdmissionKey{}).(bool)
+	if s.providerRepo == nil || s.schedulerSnapshot == nil && !requestScoped {
 		if !s.openAIProviderMatchesSchedulingGroup(provider, groupID) {
 			return nil
 		}
@@ -424,6 +460,7 @@ func (s *Compatible) recheckSelectedOpenAIProviderFromDB(ctx context.Context, pr
 	// Check its current record before returning the execution target chosen from snapshots.
 	latest, err := s.providerRepo.GetByID(ctx, provider.Record.ID)
 	if err != nil || latest == nil {
+		rememberAdmissionReadError(ctx, err)
 		return nil
 	}
 	if !s.openAIProviderMatchesSchedulingGroup(latest, groupID) {

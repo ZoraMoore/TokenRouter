@@ -2,6 +2,7 @@ package openaiattempt
 
 import (
 	"context"
+	"net/http"
 
 	"go.uber.org/zap"
 
@@ -47,22 +48,29 @@ type SessionPorts struct {
 // the upstream failure explicitly requests it.
 //
 // When selected, the adjustment is stored on the bridge and request context,
-// then selectionCtx is replaced with that same context. Later selection and
+// then selectionCtx is replaced with that same context. HTTP 429 switches also
+// require an immediately available replacement slot. Later selection and
 // native completion therefore see the decision made before the retry rather
 // than an unrelated request's affinity state.
 func (b *responsesAttemptBridge) PrepareRetry(failure *text.AttemptFailure, sameProvider bool) {
 	if failure == nil {
 		return
 	}
+	ctx := b.Context()
+	// Outer rate-limit recovery excludes the failed account. Require an atomic
+	// free slot on its replacement so another saturated account adds no queue.
+	if !sameProvider && failure.Policy != nil && failure.Policy.StatusCode == http.StatusTooManyRequests {
+		ctx = scheduler.WithImmediateProviderSlot(ctx)
+	}
 	// A switch can lose the bound provider's cache benefit, and an upstream
 	// failure can request this treatment independently. Publish the
 	// selected decision before the next attempt.
 	if failover.NeedForceCacheBilling(b.hasBoundSession, failure.Policy, sameProvider) {
 		b.forceCacheBilling = true
-		ctx := requeststate.WithForceCacheBilling(b.Context())
-		b.c.Request = b.c.Request.WithContext(ctx)
-		b.selectionCtx = ctx
+		ctx = requeststate.WithForceCacheBilling(ctx)
 	}
+	b.c.Request = b.c.Request.WithContext(ctx)
+	b.selectionCtx = ctx
 }
 
 // Begin initializes sticky-prefetch and optional session tracking for this

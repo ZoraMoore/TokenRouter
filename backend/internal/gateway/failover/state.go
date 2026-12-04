@@ -2,22 +2,27 @@ package failover
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // state.go tracks request-local retry budgets and decides whether to retry,
 // switch providers, or stop. Same-provider eligibility combines a retry opt-in
 // with an optional time deadline and an error-specific count cap; a deadline
-// alone replaces the ordinary provider count window.
+// alone replaces the ordinary provider count window. HTTP 429 bypasses local
+// retries so provider selection can recover without waiting on a throttled target.
 //
 // Retry counts and exclusions stay local to one request loop. A bound session
 // changes cache billing when the next attempt switches provider, while an
 // explicit error flag can enable that billing even on a same-provider retry.
 // Cancellation interrupts waits and ends recovery; temporary unscheduling is
 // delegated before a provider enters the failed set. Selection exhaustion can
-// reopen that set after a bounded-delay 503 recovery.
+// reopen that set after a bounded-delay 503 recovery. Request admission bounds
+// active waits cumulatively while leaving completed upstream execution outside
+// that allowance, and exhausted waiting retains the failure for client output.
 
 // Failover actions drive the outer request loop; retry durations and limits
 // govern waits within one provider and recovery after the candidate set is
@@ -48,7 +53,7 @@ const (
 type FailureInfo struct {
 	StatusCode              int  // classified upstream HTTP status
 	ForceCacheBilling       bool // explicit cache-read billing request
-	RetryableOnSameProvider bool // same-provider retry permission flag
+	RetryableOnSameProvider bool // upstream retry and health classification
 	RequestScopedTransient  bool // request-local transient backoff classification
 	// SameProviderRetryDelay overrides computed backoff when positive. That supplied
 	// duration is used directly, including values above the exponential delay cap.
@@ -139,6 +144,7 @@ func SameProviderRetryDelayFor(failoverErr *FailureInfo, retryCount int) time.Du
 // SameProviderRetryAllowed reports whether the failure permits another
 // same-provider attempt at retryCount. A missing failure, missing retry opt-in, or
 // elapsed deadline rejects the attempt before count limits are considered.
+// HTTP 429 always rejects local replay, retaining its metadata for health attribution.
 //
 // A positive error-specific maximum requires a positive caller limit and
 // narrows it when smaller. A deadline without that maximum uses the remaining
@@ -146,7 +152,7 @@ func SameProviderRetryDelayFor(failoverErr *FailureInfo, retryCount int) time.Du
 // either special rule, the positive caller limit governs admission using a
 // strict retryCount comparison.
 func SameProviderRetryAllowed(failoverErr *FailureInfo, retryCount, retryLimit int) bool {
-	if failoverErr == nil || !failoverErr.RetryableOnSameProvider {
+	if failoverErr == nil || failoverErr.StatusCode == http.StatusTooManyRequests || !failoverErr.RetryableOnSameProvider {
 		return false
 	}
 	if !SameProviderRetryDeadlineAllows(failoverErr) {
@@ -205,7 +211,10 @@ func NewFailoverState[E Failure](maxSwitches int, hasBoundSession bool, observer
 // Admitted retries increment only their provider counter and wait with
 // cancellation. Otherwise the adapter applies retryable cooldown, the provider
 // enters the failed set, and the outer switch count advances when budget
-// remains. Antigravity adds a switch-count delay before continuing.
+// remains. Antigravity adds a switch-count delay for failures other than 429;
+// rate limits retain health attribution without imposing retry-exhaustion cooldown.
+// Admission exhaustion returns FailoverExhausted while the original request
+// remains live, allowing its caller to deliver the retained upstream failure.
 func (s *FailoverState[E]) HandleFailoverError(
 	ctx context.Context,
 	gatewayService TempUnscheduler[E],
@@ -241,6 +250,9 @@ func (s *FailoverState[E]) HandleFailoverError(
 		retryDelay := SameProviderRetryDelayFor(failure, s.SameProviderRetryCount[providerID])
 		s.emit(ctx, "gateway.failover_same_provider_retry", map[string]any{"provider_id": providerID, "upstream_status": failure.StatusCode, "same_provider_retry_count": s.SameProviderRetryCount[providerID], "same_provider_retry_max": retryLimit, "retry_delay": retryDelay})
 		if !SleepWithContext(ctx, retryDelay) {
+			if ctx.Err() == nil {
+				return FailoverExhausted
+			}
 			return FailoverCanceled
 		}
 		return FailoverContinue
@@ -248,7 +260,9 @@ func (s *FailoverState[E]) HandleFailoverError(
 
 	// Apply the adapter's retryable cooldown before excluding the provider locally,
 	// so later selection sees the health decision when this retry opportunity ends.
-	if failure.RetryableOnSameProvider {
+	// HTTP 429 already received classified health effects without exhausting a
+	// local retry window, so it must not trigger this additional cooldown.
+	if failure.RetryableOnSameProvider && failure.StatusCode != http.StatusTooManyRequests {
 		gatewayService.TempUnscheduleRetryableError(ctx, providerID, failoverErr)
 	}
 
@@ -262,10 +276,14 @@ func (s *FailoverState[E]) HandleFailoverError(
 	s.emit(ctx, "gateway.failover_switch_provider", map[string]any{"provider_id": providerID, "upstream_status": failure.StatusCode, "switch_count": s.SwitchCount, "max_switches": s.MaxSwitches})
 
 	// Pace Antigravity reselection using the consumed outer switch count; the first
-	// switch has no delay, and cancellation stops a later scheduled wait.
-	if platform == capability.PlatformAntigravity {
+	// switch has no delay, and cancellation stops a later scheduled wait. Rate
+	// limits bypass this pacing so another eligible provider can be tried immediately.
+	if platform == capability.PlatformAntigravity && failure.StatusCode != http.StatusTooManyRequests {
 		delay := time.Duration(s.SwitchCount-1) * time.Second
 		if !SleepWithContext(ctx, delay) {
+			if ctx.Err() == nil {
+				return FailoverExhausted
+			}
 			return FailoverCanceled
 		}
 	}
@@ -297,6 +315,9 @@ func (s *FailoverState[E]) HandleSelectionExhausted(ctx context.Context) Failove
 		s.SwitchCount <= s.MaxSwitches {
 		s.emit(ctx, "gateway.failover_single_provider_backoff", map[string]any{"backoff_delay": SingleProviderBackoffDelay, "switch_count": s.SwitchCount, "max_switches": s.MaxSwitches})
 		if !SleepWithContext(ctx, SingleProviderBackoffDelay) {
+			if ctx.Err() == nil {
+				return FailoverExhausted
+			}
 			return FailoverCanceled
 		}
 		s.emit(ctx, "gateway.failover_single_provider_retry", map[string]any{"switch_count": s.SwitchCount, "max_switches": s.MaxSwitches})
@@ -323,18 +344,30 @@ func NeedForceCacheBilling(hasBoundSession bool, failoverErr *FailureInfo, sameP
 
 // SleepWithContext waits for a positive duration and reports whether its timer
 // wins over cancellation. Nonpositive durations return true immediately, even
-// for canceled contexts; positive waits require a nonnil context.
+// for canceled contexts; positive waits require a nonnil context. A request
+// admission budget bounds active waiting without canceling upstream execution
+// or the original context used to deliver an exhausted failure.
 func SleepWithContext(ctx context.Context, d time.Duration) bool {
 	if d <= 0 {
 		return true
 	}
-	// Cancellation interrupts the caller's backoff so another upstream attempt
-	// cannot start merely because its normal retry delay has yet to elapse.
+	// Count only this active delay against the existing request allowance. Finish
+	// the temporary scope before any caller starts another upstream execution.
+	waitCtx := ctx
+	if scheduler.HasAdmissionBudget(ctx) {
+		var finish func()
+		waitCtx, finish = scheduler.BeginAdmission(ctx)
+		defer finish()
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	// Cancellation or exhausted admission ends recovery while the original
+	// request can remain available to receive its final classified error.
 	select {
-	case <-ctx.Done():
+	case <-waitCtx.Done():
 		return false
-	case <-time.After(d):
-		return true
+	case <-timer.C:
+		return waitCtx.Err() == nil
 	}
 }
 

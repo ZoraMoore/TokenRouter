@@ -255,7 +255,7 @@ func (p *systemOneRun) End(err error) {
 		p.log.Info("systemone.client_disconnected", zap.Error(err))
 		return
 	}
-	if full, ok := errors.AsType[*scheduler.WaitQueueFullError](err); ok && full.SlotType == "provider" {
+	if scheduler.IsProviderCapacityError(err) {
 		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(err, "provider")
 		gatewayhttp.WriteSystemOneError(p.c, status, kind, code, "", message)
 		return

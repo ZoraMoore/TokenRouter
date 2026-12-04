@@ -89,3 +89,37 @@ func TestLiveLeaseExpiresWithoutRefresh(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, refreshed)
 }
+
+// TestLiveLeaseRespectsProviderFIFO queues ordinary owners beside an existing
+// Live lease. New Live leases obey FIFO while renewal retains already-owned
+// capacity.
+func TestLiveLeaseRespectsProviderFIFO(t *testing.T) {
+	cache, server := newConcurrencyBatchTestCache(t)
+	server.SetTime(time.Unix(1_700_000_000, 0))
+	queue, ok := any(cache).(scheduler.OrderedProviderWaitQueue)
+	require.True(t, ok)
+	ctx := context.Background()
+	acquired, err := cache.AcquireLiveLease(ctx, 10, 2, 20, 4, 30, "existing", false)
+	require.NoError(t, err)
+	require.True(t, acquired)
+	admitted, err := queue.EnqueueProviderWait(ctx, 10, "queued", 2, time.Second)
+	require.NoError(t, err)
+	require.True(t, admitted)
+	for _, replacing := range []bool{false, true} {
+		acquired, err = cache.AcquireLiveLease(ctx, 10, 2, 20, 4, 30, "new-live", replacing)
+		require.NoError(t, err)
+		require.False(t, acquired)
+	}
+	refreshed, err := cache.RefreshLiveLease(ctx, 10, 20, 30, "existing")
+	require.NoError(t, err)
+	require.True(t, refreshed)
+	acquired, err = cache.AcquireLiveLease(ctx, 10, 2, 20, 4, 30, "existing", false)
+	require.NoError(t, err)
+	require.True(t, acquired)
+	acquired, err = cache.AcquireLiveLease(ctx, 10, 2, 20, 4, 30, "queued", false)
+	require.NoError(t, err)
+	require.True(t, acquired)
+	count, err := cache.GetProviderWaitingCount(ctx, 10)
+	require.NoError(t, err)
+	require.Zero(t, count)
+}

@@ -19,7 +19,7 @@ type delayedSlotCache struct {
 
 // AcquireProviderSlot consumes cache latency before returning the next admission result.
 func (c *delayedSlotCache) AcquireProviderSlot(context.Context, int64, int, string) (bool, error) {
-	time.Sleep(time.Second)
+	time.Sleep(10 * time.Millisecond)
 	c.checks--
 	return c.checks < 0, nil
 }
@@ -48,7 +48,7 @@ func TestWaitObservationExcludesCapacityChecks(t *testing.T) {
 					release, err := core.WaitForSlot(ctx, kind, 1, 1, time.Minute, immediate, WaitObserver{})
 					require.NoError(t, err)
 					release()
-					require.Equal(t, time.Since(start)-time.Duration(denied+1)*time.Second, waited)
+					require.Equal(t, time.Since(start)-time.Duration(denied+1)*10*time.Millisecond, waited)
 					if immediate && denied == 0 {
 						require.Zero(t, waited)
 					} else {
@@ -212,4 +212,17 @@ func TestWaitObservationReportsCancellation(t *testing.T) {
 	require.ErrorIs(t, err, context.Canceled)
 	require.GreaterOrEqual(t, waited, time.Millisecond)
 	require.NoError(t, core.StopContext(t.Context()))
+}
+
+// TestWaitForSlotHasOneSecondLimit verifies that long configured waits cannot
+// retain a blocked request past the shared admission allowance. It uses virtual
+// time so timeout ordering is tested without a wall-clock sleep.
+func TestWaitForSlotHasOneSecondLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		core := NewConcurrencyService(&runtimeSlotCache{})
+		start := time.Now()
+		_, err := core.WaitForSlot(t.Context(), "provider", 1, 1, 120*time.Second, true, WaitObserver{})
+		require.Error(t, err)
+		require.LessOrEqual(t, time.Since(start), time.Second)
+	})
 }

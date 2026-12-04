@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"net/http"
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
@@ -357,17 +358,18 @@ func RunImages(ctx context.Context, request GenerationRequest, p GenerationPorts
 				return
 			}
 			retryLimit := failover.EffectiveSameProviderRetryLimit(result.Failure, selected.RetryLimit)
-			// Spend this provider's repeat allowance before switching, then wait on
-			// its delay and ctx.Done together; when cancellation wins that select,
-			// return before another selection.
+			// Spend the provider repeat allowance within the shared admission budget.
+			// Canceled callers stop silently; live callers receive the last failure
+			// when active waiting uses the remaining allowance.
 			if result.Failure.RetryableOnSameProvider && failover.SameProviderRetryAllowed(result.Failure, retries[selected.Provider.ID], retryLimit) {
 				retries[selected.Provider.ID]++
 				delay := failover.SameProviderRetryDelayFor(result.Failure, retries[selected.Provider.ID])
 				p.ObserveGeneration(GenerationEvent{Kind: "retry", Selection: selected, Outcome: result, RetryCount: retries[selected.Provider.ID], RetryLimit: retryLimit, Delay: delay})
-				select {
-				case <-ctx.Done():
+				if !failover.SleepWithContext(ctx, delay) {
+					if ctx.Err() == nil {
+						p.EndGeneration(GenerationFailure{Stage: "exhausted", Outcome: result})
+					}
 					return
-				case <-time.After(delay):
 				}
 				continue
 			}
@@ -377,6 +379,11 @@ func RunImages(ctx context.Context, request GenerationRequest, p GenerationPorts
 			p.SwitchGeneration(selected)
 			excluded[selected.Provider.ID] = struct{}{}
 			last = result
+			// Rate-limit recovery must acquire a free replacement slot, so another
+			// saturated provider cannot turn immediate failover into a queued retry.
+			if result.Failure.StatusCode == http.StatusTooManyRequests {
+				ctx = scheduler.WithImmediateProviderSlot(ctx)
+			}
 			if switches >= request.MaxSwitches {
 				p.EndGeneration(GenerationFailure{Stage: "exhausted", Outcome: result})
 				return
@@ -524,17 +531,18 @@ func RunGrokMedia(ctx context.Context, request GenerationRequest, p GenerationPo
 				return
 			}
 			retryLimit := failover.EffectiveSameProviderRetryLimit(result.Failure, selected.RetryLimit)
-			// Spend this provider's repeat allowance before switching, then wait on
-			// its delay and ctx.Done together; when cancellation wins that select,
-			// return before another selection.
+			// Spend the provider repeat allowance within the shared admission budget.
+			// Canceled callers stop silently; live callers receive the last failure
+			// when active waiting uses the remaining allowance.
 			if result.Failure.RetryableOnSameProvider && failover.SameProviderRetryAllowed(result.Failure, retries[selected.Provider.ID], retryLimit) {
 				retries[selected.Provider.ID]++
 				delay := failover.SameProviderRetryDelayFor(result.Failure, retries[selected.Provider.ID])
 				p.ObserveGeneration(GenerationEvent{Kind: "retry", Selection: selected, Outcome: result, RetryCount: retries[selected.Provider.ID], RetryLimit: retryLimit, Delay: delay})
-				select {
-				case <-ctx.Done():
+				if !failover.SleepWithContext(ctx, delay) {
+					if ctx.Err() == nil {
+						p.EndGeneration(GenerationFailure{Stage: "exhausted", Outcome: result})
+					}
 					return
-				case <-time.After(delay):
 				}
 				continue
 			}
@@ -544,6 +552,11 @@ func RunGrokMedia(ctx context.Context, request GenerationRequest, p GenerationPo
 			p.SwitchGeneration(selected)
 			excluded[selected.Provider.ID] = struct{}{}
 			last = result
+			// Rate-limit recovery must acquire a free replacement slot, so another
+			// saturated provider cannot turn immediate failover into a queued retry.
+			if result.Failure.StatusCode == http.StatusTooManyRequests {
+				ctx = scheduler.WithImmediateProviderSlot(ctx)
+			}
 			if switches >= request.MaxSwitches {
 				p.EndGeneration(GenerationFailure{Stage: "exhausted", Outcome: result})
 				return

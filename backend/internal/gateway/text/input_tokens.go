@@ -59,11 +59,10 @@ type InputTokensPorts interface {
 //
 // Policy-free errors stop immediately and RetryNext false produces exhaustion.
 // Same-provider counts increase before a context-aware fixed delay, whose
-// observed cancellation stops the loop without another terminal callback. After that
-// allowance ends, the provider is excluded and the last classified failure is
-// retained for selection errors. This loop uses the selected RetryLimit
-// directly and leaves provider health effects, request output and resources to
-// adapters.
+// observed cancellation stops the loop without another terminal callback. Active
+// admission exhaustion instead formats the retained failure. The selected count
+// limit always bounds local retries; rate limits bypass them and prepare idle
+// replacement selection. Provider health, output and resources remain adapter-owned.
 func RunInputTokens(p InputTokensPorts, maxSwitches int) {
 	excluded := make(map[int64]struct{})
 	same := make(map[int64]int)
@@ -87,14 +86,27 @@ func RunInputTokens(p InputTokensPorts, maxSwitches int) {
 			p.Exhausted(failure)
 			return
 		}
-		if failure.Policy.RetryableOnSameProvider && same[selected.Provider.ID] < selected.RetryLimit {
+		if same[selected.Provider.ID] < selected.RetryLimit && failover.SameProviderRetryAllowed(failure.Policy, same[selected.Provider.ID], selected.RetryLimit) {
 			same[selected.Provider.ID]++
 			// Forward has already released its selected provider resource. When the wait
-			// observes cancellation, return before selecting or forwarding another count attempt.
+			// observes cancellation or admission exhaustion, stop before another count.
+			// A live original context can still receive the retained failure.
 			if !failover.SleepWithContext(p.Context(), failover.SameProviderRetryDelay) {
+				if p.Context().Err() == nil {
+					p.Exhausted(failure)
+				}
 				return
 			}
 			continue
+		}
+		// Prepare replacement selection after the failed attempt is retired;
+		// the adapter carries immediate-slot policy into its next routing call.
+		if observer, ok := p.(interface {
+			// PrepareRetry publishes request routing changes before another provider
+			// is selected. False indicates that this recovery excludes the old target.
+			PrepareRetry(*AttemptFailure, bool)
+		}); ok {
+			observer.PrepareRetry(failure, false)
 		}
 		excluded[selected.Provider.ID] = struct{}{}
 		last = failure

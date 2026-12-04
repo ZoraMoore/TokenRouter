@@ -256,7 +256,7 @@ func TestResponsesProviderQueueFullUsesImmediateCapacity(t *testing.T) {
 		require.False(t, c.Writer.Written())
 		require.True(t, scheduler.RequiresImmediateProviderSlot(c.Request.Context()))
 		require.True(t, scheduler.RequiresImmediateProviderSlot(b.selectionCtx))
-		require.Equal(t, bound, scheduler.PreserveStickyFromContext(c.Request.Context()))
+		require.False(t, scheduler.PreserveStickyFromContext(c.Request.Context()))
 	}
 }
 

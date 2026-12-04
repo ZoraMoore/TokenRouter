@@ -14,6 +14,7 @@ import (
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	textflow "github.com/TokenFlux/TokenRouter/internal/gateway/text"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // openai_input_token_attempt.go adapts input-token provider selection and
@@ -47,6 +48,18 @@ func (p OpenAITokenPorts) InputTokensExecution(c *gin.Context, call InputTokensC
 // Context returns the HTTP request context used for counting and retry
 // cancellation.
 func (p *inputTokensAttemptBridge) Context() context.Context { return p.c.Request.Context() }
+
+// PrepareRetry requires an immediately available count target after HTTP 429.
+// The loop excludes the throttled provider before its next selection; other
+// failures keep their existing admission and account ownership requirements.
+func (p *inputTokensAttemptBridge) PrepareRetry(failure *textflow.AttemptFailure, sameProvider bool) {
+	if sameProvider || failure == nil || failure.Policy == nil || failure.Policy.StatusCode != http.StatusTooManyRequests {
+		return
+	}
+	// Count forwarding has released the previous slot. Require a free replacement
+	// slot so recovery cannot queue behind a second provider's active work.
+	p.c.Request = p.c.Request.WithContext(scheduler.WithImmediateProviderSlot(p.Context()))
+}
 
 // Select captures a usable target and exposes its provider and same-provider
 // retry limit. It records routing latency even on errors. Failed or absent

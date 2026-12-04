@@ -212,11 +212,10 @@ func TestIsCreditsExhausted_UsesAICreditsKey(t *testing.T) {
 	})
 }
 
-// TestHandleSmartRetry_QuotaExhausted_UsesCreditsAndStoresIndependentState
-// retries an overage-enabled quota failure with AI credits. It checks enabled
-// credit types, retained user agent and no ordinary model-limit writes on the
-// returned response path.
-func TestHandleSmartRetry_QuotaExhausted_UsesCreditsAndStoresIndependentState(t *testing.T) {
+// TestHandleSmartRetry_QuotaExhaustedReturnsWithoutCredits
+// supplies an overage-enabled quota failure. It preserves the original 429
+// response without spending credits or creating an unrelated model window.
+func TestHandleSmartRetry_QuotaExhaustedReturnsWithoutCredits(t *testing.T) {
 	successResp := &http.Response{
 		StatusCode: http.StatusOK,
 		Header:     http.Header{},
@@ -273,16 +272,15 @@ func TestHandleSmartRetry_QuotaExhausted_UsesCreditsAndStoresIndependentState(t 
 	require.Equal(t, antigravity.SmartRetryActionBreakWithResp, result.Action)
 	require.NotNil(t, result.Resp)
 	require.Nil(t, result.SwitchError)
-	require.Len(t, upstream.requestBodies, 1)
-	require.Contains(t, string(upstream.requestBodies[0]), "enabledCreditTypes")
-	require.Equal(t, "probe-client/9.9", upstream.userAgents[0])
-	require.Empty(t, repo.modelRateLimitCalls, "overages 成功后不应写入普通 model_rate_limits")
+	require.Empty(t, upstream.requestBodies)
+	require.Equal(t, http.StatusTooManyRequests, result.Resp.StatusCode)
+	require.NoError(t, result.Resp.Body.Close())
+	require.Empty(t, repo.modelRateLimitCalls, "quota failure retains generic health classification")
 }
 
-// TestHandleSmartRetry_RateLimited_DoesNotUseCredits retries a short
-// RATE_LIMIT_EXCEEDED response through the ordinary request path. The
-// successful request contains no credit selection and produces no health
-// persistence calls.
+// TestHandleSmartRetry_RateLimited_DoesNotUseCredits supplies a short
+// RATE_LIMIT_EXCEEDED response with overages enabled. It returns the original
+// rate limit without another exchange and preserves its model-scoped window.
 func TestHandleSmartRetry_RateLimited_DoesNotUseCredits(t *testing.T) {
 	successResp := &http.Response{
 		StatusCode: http.StatusOK,
@@ -340,10 +338,10 @@ func TestHandleSmartRetry_RateLimited_DoesNotUseCredits(t *testing.T) {
 	require.NotNil(t, result)
 	require.Equal(t, antigravity.SmartRetryActionBreakWithResp, result.Action)
 	require.NotNil(t, result.Resp)
-	require.Len(t, upstream.requestBodies, 1)
-	require.NotContains(t, string(upstream.requestBodies[0]), "enabledCreditTypes")
-	require.Empty(t, repo.extraUpdateCalls)
-	require.Empty(t, repo.modelRateLimitCalls)
+	require.Empty(t, upstream.requestBodies)
+	require.Equal(t, http.StatusTooManyRequests, result.Resp.StatusCode)
+	require.NoError(t, result.Resp.Body.Close())
+	require.NotEmpty(t, repo.modelRateLimitCalls)
 }
 
 // TestAntigravityRetryLoop_ModelRateLimited_InjectsCredits starts with an
@@ -765,8 +763,8 @@ func TestRetryLoop_ErrorPolicy_TempUnschedulable(t *testing.T) {
 }
 
 // TestRetryLoop_ErrorPolicy_NilRateLimitService leaves the policy service
-// unset while repeatedly receiving generic HTTP 429 responses. The default
-// backoff remains usable and exits with the context deadline.
+// unset while receiving a generic HTTP 429 response. The attempt returns that
+// response immediately without waiting for the caller deadline or retrying.
 func TestRetryLoop_ErrorPolicy_NilRateLimitService(t *testing.T) {
 	saveAndSetBaseURLs(t)
 
@@ -782,8 +780,8 @@ func TestRetryLoop_ErrorPolicy_NilRateLimitService(t *testing.T) {
 		Concurrency: 1,
 	}
 
-	// Bound the generic backoff with a short deadline so the nil-policy case
-	// observes context termination instead of waiting for all default retries.
+	// A short deadline would interrupt the former backoff path. Immediate rate-limit
+	// handling must return its response while this request is still live.
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 
@@ -791,22 +789,23 @@ func TestRetryLoop_ErrorPolicy_NilRateLimitService(t *testing.T) {
 	})
 	p.Context = ctx
 
-	// The unset policy service leaves the default retry path intact;
-	// cancellation returns its deadline error after at least one upstream
-	// exchange.
+	// A missing custom policy does not consume the rate limit. The common
+	// response path preserves the failure for outer provider selection.
 	adapter, input := svc.Bind(p)
 	result, err := adapter.AntigravityRetryLoop(input)
 
-	require.Nil(t, result)
-	require.ErrorIs(t, err, context.DeadlineExceeded)
-	require.GreaterOrEqual(t, upstream.calls, 1)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, http.StatusTooManyRequests, result.Resp.StatusCode)
+	require.NoError(t, result.Resp.Body.Close())
+	require.Equal(t, 1, upstream.calls)
 }
 
-// TestRetryLoop_ErrorPolicy_NoPolicy_OriginalBehavior supplies a health
+// TestRetryLoop_ErrorPolicy_NoPolicy_ReturnsRateLimitImmediately supplies a health
 // service without custom error or temporary-unschedulable rules. Generic HTTP
-// 429 exhausts the outer attempt budget before one error callback handles the
-// returned response.
-func TestRetryLoop_ErrorPolicy_NoPolicy_OriginalBehavior(t *testing.T) {
+// 429 invokes its health callback once and returns immediately, leaving the
+// outer provider loop to decide whether another account is eligible.
+func TestRetryLoop_ErrorPolicy_NoPolicy_ReturnsRateLimitImmediately(t *testing.T) {
 	saveAndSetBaseURLs(t)
 
 	upstream := &epFixedUpstream{statusCode: 429, body: `{"error":"rate limited"}`}
@@ -816,8 +815,8 @@ func TestRetryLoop_ErrorPolicy_NoPolicy_OriginalBehavior(t *testing.T) {
 	svc.Policy = rlSvc
 
 	// This active OAuth fixture configures no policy rules; generic HTTP 429
-	// therefore follows the outer retry budget before the final error
-	// callback.
+	// therefore reaches the ordinary health callback and outer provider loop
+	// after a single exchange.
 	provider := &acct.Record{
 		ID:          400,
 		Type:        capability.ProviderTypeOAuth,
@@ -844,8 +843,8 @@ func TestRetryLoop_ErrorPolicy_NoPolicy_OriginalBehavior(t *testing.T) {
 	defer func() { _ = result.Resp.Body.Close() }()
 
 	require.Equal(t, http.StatusTooManyRequests, result.Resp.StatusCode)
-	require.Equal(t, antigravity.AntigravityMaxRetries, upstream.calls, "should exhaust all retries")
-	require.Equal(t, 1, handleErrorCount, "handleError should be called once after retries exhausted")
+	require.Equal(t, 1, upstream.calls, "rate limits return before local retry")
+	require.Equal(t, 1, handleErrorCount, "health classification should run once")
 }
 
 // TestCustomErrorCode599_SkippedErrors_Return500_NoRateLimit configures only
@@ -1157,9 +1156,8 @@ func TestApplyErrorPolicy_GeminiRateLimitBypassesCustomSkip(t *testing.T) {
 }
 
 // TestAntigravityRetryLoop_NoURLFallback_UsesConfiguredBaseURL makes the first
-// configured endpoint fail while other URLs would succeed. Every outer attempt
-// stays on the configured endpoint, and its availability ordering remains
-// unchanged.
+// configured endpoint return HTTP 429 while other URLs would succeed. One
+// exchange returns the rate limit, leaving endpoint availability unchanged.
 func TestAntigravityRetryLoop_NoURLFallback_UsesConfiguredBaseURL(t *testing.T) {
 	// Clear the forwarding override so endpoint resolution uses this case's
 	// configured base list; testing restores the previous environment value
@@ -1222,7 +1220,7 @@ func TestAntigravityRetryLoop_NoURLFallback_UsesConfiguredBaseURL(t *testing.T) 
 	defer func() { _ = result.Resp.Body.Close() }()
 	require.Equal(t, http.StatusTooManyRequests, result.Resp.StatusCode)
 	require.True(t, handleErrorCalled)
-	require.Len(t, upstream.calls, antigravity.AntigravityMaxRetries)
+	require.Len(t, upstream.calls, 1)
 	for _, callURL := range upstream.calls {
 		require.True(t, strings.HasPrefix(callURL, base1))
 	}
@@ -1232,11 +1230,11 @@ func TestAntigravityRetryLoop_NoURLFallback_UsesConfiguredBaseURL(t *testing.T) 
 	require.Equal(t, base1, available[0])
 }
 
-// TestAntigravityRetryLoop_PaidTierFallsBackFromDailyToProdOn404AndURLRateLimit
+// TestAntigravityRetryLoop_PaidTierFallsBackOn404ButReturns429
 // configures a paid Pro Antigravity provider with [daily, prod] candidate
-// endpoints. It verifies 404 Not Found and URL-level 429 on daily advance the
-// request to prod within the same retry loop.
-func TestAntigravityRetryLoop_PaidTierFallsBackFromDailyToProdOn404AndURLRateLimit(t *testing.T) {
+// endpoints. HTTP 404 advances to prod, while HTTP 429 returns immediately
+// so provider selection can move to another account.
+func TestAntigravityRetryLoop_PaidTierFallsBackOn404ButReturns429(t *testing.T) {
 	oldBaseURLs := append([]string(nil), antigravity.BaseURLs...)
 	oldAvailability := antigravity.DefaultURLAvailability
 	defer func() {
@@ -1297,7 +1295,8 @@ func TestAntigravityRetryLoop_PaidTierFallsBackFromDailyToProdOn404AndURLRateLim
 	require.True(t, strings.HasPrefix(calls404[0], dailyURL))
 	require.True(t, strings.HasPrefix(calls404[1], prodURL))
 
-	// Case 2: URL-level 429 on daily marks daily unavailable and falls back to prod.
+	// A URL-level rate limit still belongs to the selected account. Return it
+	// without probing another endpoint that would reuse the same credentials.
 	antigravity.DefaultURLAvailability = antigravity.NewURLAvailability(time.Minute)
 	var calls429 []string
 	adapter429, input429 := svc.Bind(AntigravityRetryRequest{
@@ -1329,10 +1328,9 @@ func TestAntigravityRetryLoop_PaidTierFallsBackFromDailyToProdOn404AndURLRateLim
 	require.NoError(t, err)
 	require.NotNil(t, res429)
 	defer func() { _ = res429.Resp.Body.Close() }()
-	require.Equal(t, http.StatusOK, res429.Resp.StatusCode)
-	require.Len(t, calls429, 2)
+	require.Equal(t, http.StatusTooManyRequests, res429.Resp.StatusCode)
+	require.Len(t, calls429, 1)
 	require.True(t, strings.HasPrefix(calls429[0], dailyURL))
-	require.True(t, strings.HasPrefix(calls429[1], prodURL))
 }
 
 // TestAntigravityRetryLoop_PreCheck_SwitchesWhenRateLimited starts with a
@@ -1578,10 +1576,11 @@ func TestHandleSmartRetry_503_LongDelay_NoSingleProviderRetry_StillSwitches(t *t
 	require.Equal(t, "antigravity:gemini", repo.modelRateLimitCalls[1].modelKey)
 }
 
-// TestHandleSmartRetry_429_LongDelay_SingleProviderRetry_StillSwitches enables
+// TestHandleSmartRetry_429_LongDelay_SingleProviderRetry_Returns429 enables
 // single-provider mode but receives a long HTTP 429 model limit. The HTTP 503
-// exception does not apply, so handling switches and records the model.
-func TestHandleSmartRetry_429_LongDelay_SingleProviderRetry_StillSwitches(t *testing.T) {
+// exception does not apply, so handling returns the original status and
+// records the model without an additional local exchange.
+func TestHandleSmartRetry_429_LongDelay_SingleProviderRetry_Returns429(t *testing.T) {
 	repo := &antigravityRetryStoreFixture{}
 	provider := &acct.Record{
 		ID:       3,
@@ -1626,7 +1625,10 @@ func TestHandleSmartRetry_429_LongDelay_SingleProviderRetry_StillSwitches(t *tes
 
 	require.NotNil(t, result)
 	require.Equal(t, antigravity.SmartRetryActionBreakWithResp, result.Action)
-	require.NotNil(t, result.SwitchError, "429 should still return switchError even with SingleProviderRetry")
+	require.Nil(t, result.SwitchError)
+	require.NotNil(t, result.Resp)
+	require.Equal(t, http.StatusTooManyRequests, result.Resp.StatusCode)
+	require.NoError(t, result.Resp.Body.Close())
 	require.Len(t, repo.modelRateLimitCalls, 1,
 		"429 should still set model rate limit even with SingleProviderRetry")
 }
@@ -2301,8 +2303,8 @@ func TestAntigravityRetryLoop_503_SingleProvider_InPlaceRetryUsed_E2E(t *testing
 }
 
 // TestHandleSmartRetry_URLLevelRateLimit submits generic resource exhaustion
-// while another URL remains in the attempt input. Handling requests URL
-// continuation without a response, provider switch or terminal error.
+// while another URL remains in the attempt input. Handling returns the
+// original rate-limit response without local URL continuation or another call.
 func TestHandleSmartRetry_URLLevelRateLimit(t *testing.T) {
 	provider := &acct.Record{
 		ID:       1,
@@ -2336,8 +2338,10 @@ func TestHandleSmartRetry_URLLevelRateLimit(t *testing.T) {
 	result := adapter.HandleSmartRetry(input, resp, respBody, "https://ag-1.test", 0, availableURLs)
 
 	require.NotNil(t, result)
-	require.Equal(t, antigravity.SmartRetryActionContinueURL, result.Action)
-	require.Nil(t, result.Resp)
+	require.Equal(t, antigravity.SmartRetryActionBreakWithResp, result.Action)
+	require.NotNil(t, result.Resp)
+	require.Equal(t, http.StatusTooManyRequests, result.Resp.StatusCode)
+	require.NoError(t, result.Resp.Body.Close())
 	require.Nil(t, result.Err)
 	require.Nil(t, result.SwitchError)
 }
@@ -2364,8 +2368,10 @@ func TestHandleSmartRetry_LongDelay_ReturnsSwitchError(t *testing.T) {
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -2433,8 +2439,10 @@ func TestHandleSmartRetry_ShortDelay_SmartRetrySuccess(t *testing.T) {
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -2485,7 +2493,7 @@ func TestHandleSmartRetry_ShortDelay_SmartRetryFailed_ReturnsSwitchError(t *test
 		}
 	}`
 	failResp1 := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(strings.NewReader(failRespBody)),
 	}
@@ -2512,8 +2520,10 @@ func TestHandleSmartRetry_ShortDelay_SmartRetryFailed_ReturnsSwitchError(t *test
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -2705,8 +2715,10 @@ func TestHandleSmartRetry_NonAntigravityProvider_ContinuesDefaultLogic(t *testin
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -2756,8 +2768,10 @@ func TestHandleSmartRetry_NonModelRateLimit_ContinuesDefaultLogic(t *testing.T) 
 			"message": "Quota exceeded"
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -2808,8 +2822,10 @@ func TestHandleSmartRetry_ExactlyAtThreshold_ReturnsSwitchError(t *testing.T) {
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -2853,7 +2869,7 @@ func TestAntigravityRetryLoop_HandleSmartRetry_SwitchError_Propagates(t *testing
 		}
 	}`)
 	rateLimitResp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -2929,8 +2945,10 @@ func TestHandleSmartRetry_NetworkError_ExhaustsRetry(t *testing.T) {
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -2991,8 +3009,10 @@ func TestHandleSmartRetry_NoRetryDelay_UsesDefaultRateLimit(t *testing.T) {
 			"message": "You have exhausted your capacity on this model."
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -3050,7 +3070,7 @@ func TestHandleSmartRetry_ShortDelay_StickySession_FailedRetry_ClearsSession(t *
 		}
 	}`
 	failResp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(strings.NewReader(failRespBody)),
 	}
@@ -3077,8 +3097,10 @@ func TestHandleSmartRetry_ShortDelay_StickySession_FailedRetry_ClearsSession(t *
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -3140,7 +3162,7 @@ func TestHandleSmartRetry_ShortDelay_NonStickySession_FailedRetry_NoDeleteSessio
 		}
 	}`
 	failResp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(strings.NewReader(failRespBody)),
 	}
@@ -3167,8 +3189,10 @@ func TestHandleSmartRetry_ShortDelay_NonStickySession_FailedRetry_NoDeleteSessio
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -3217,7 +3241,7 @@ func TestHandleSmartRetry_ShortDelay_StickySession_FailedRetry_NilCache_NoPanic(
 		}
 	}`
 	failResp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(strings.NewReader(failRespBody)),
 	}
@@ -3243,8 +3267,10 @@ func TestHandleSmartRetry_ShortDelay_StickySession_FailedRetry_NilCache_NoPanic(
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -3310,8 +3336,10 @@ func TestHandleSmartRetry_ShortDelay_StickySession_SuccessRetry_NoDeleteSession(
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -3373,8 +3401,10 @@ func TestHandleSmartRetry_LongDelay_StickySession_ClearsSession(t *testing.T) {
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -3440,8 +3470,10 @@ func TestHandleSmartRetry_ShortDelay_NetworkError_StickySession_ClearsSession(t 
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -3500,7 +3532,7 @@ func TestHandleSmartRetry_ShortDelay_503_StickySession_FailedRetry_ClearsSession
 		}
 	}`
 	failResp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(strings.NewReader(failRespBody)),
 	}
@@ -3528,8 +3560,10 @@ func TestHandleSmartRetry_ShortDelay_503_StickySession_FailedRetry_ClearsSession
 			]
 		}
 	}`)
+	// HTTP 503 retains bounded same-provider recovery; HTTP 429 is tested by
+	// immediate-return scenarios and must never enter these local retry sequences.
 	resp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(respBody)),
 	}
@@ -3589,7 +3623,7 @@ func TestAntigravityRetryLoop_SmartRetryFailed_StickySession_SwitchErrorPropagat
 		}
 	}`)
 	initialResp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(bytes.NewReader(initialRespBody)),
 	}
@@ -3604,7 +3638,7 @@ func TestAntigravityRetryLoop_SmartRetryFailed_StickySession_SwitchErrorPropagat
 		}
 	}`
 	retryResp := &http.Response{
-		StatusCode: http.StatusTooManyRequests,
+		StatusCode: http.StatusServiceUnavailable,
 		Header:     http.Header{},
 		Body:       io.NopCloser(strings.NewReader(retryRespBody)),
 	}

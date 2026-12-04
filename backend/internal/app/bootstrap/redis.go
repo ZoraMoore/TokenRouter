@@ -15,13 +15,14 @@ import (
 // Redis deployment settings determine credentials, pool sizing, and connection
 // timeouts for the shared application client. Timeout values become durations
 // in seconds, and enabling TLS sets the configured host as the server name
-// with a TLS 1.2 minimum.
+// with a TLS 1.2 minimum. Command socket I/O also respects earlier context
+// deadlines so bounded admission does not wait for longer network timeouts.
 
 // InitRedis constructs a Redis client using cfg's connection settings and
 // optional command timing. Supply a nonnil cfg, own client shutdown, and check
 // connectivity through subsequent operations. Construction performs no readiness
-// check, and command contexts are not strict socket-I/O budgets under the
-// client policy established by buildRedisOptions.
+// check; command deadlines shorten socket-I/O budgets under the client policy
+// established by buildRedisOptions.
 //
 // Ordinary commands retain go-redis's three retries after the initial attempt.
 // A returned write error does not establish that Redis made no mutation, and
@@ -35,11 +36,11 @@ func InitRedis(cfg *config.Config) *redis.Client {
 // Timeout fields are interpreted as seconds. Enabling TLS supplies the
 // configured host as ServerName and requires TLS 1.2 or later.
 //
-// ContextTimeoutEnabled retains its false zero value. go-redis then uses a
-// background context for command socket reads and writes, applying its client
-// and command timeout rules rather than shortening them to a caller deadline.
-// Pool waits and retry delays still receive the command context, so their
-// cancellation policy remains separate from the socket read/write budgets.
+// ContextTimeoutEnabled lets an earlier caller deadline cap command socket
+// reads and writes. Background contexts retain configured network timeouts,
+// while pool waits and retry delays continue observing the command context.
+// An expired client deadline cannot undo a command already received by Redis,
+// so admission and cleanup still require owner-aware recovery after write errors.
 //
 // MaxRetries is also omitted: go-redis resolves zero to three retries, for an
 // initial attempt plus eligible retry attempts. EOF, unexpected EOF, and eligible
@@ -58,6 +59,9 @@ func buildRedisOptions(cfg *config.Config) *redis.Options {
 		WriteTimeout: time.Duration(cfg.Redis.WriteTimeoutSeconds) * time.Second,
 		PoolSize:     cfg.Redis.PoolSize,
 		MinIdleConns: cfg.Redis.MinIdleConns,
+		// Short request deadlines must also bound command I/O so admission cannot
+		// block until a longer deployment-level socket timeout expires.
+		ContextTimeoutEnabled: true,
 	}
 
 	if cfg.Redis.EnableTLS {

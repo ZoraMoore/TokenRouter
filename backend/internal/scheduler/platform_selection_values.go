@@ -160,9 +160,10 @@ func (s *PlatformSelector) TryOrder(ctx context.Context, req PlatformSelectionIn
 		candidates[i].LoadKnown = v.LoadKnown
 	}
 	// Adopt all selection attempts under one completion owner before acquiring
-	// slots. An existing request lease can then release that owner if later
+	// slots using the request lifetime rather than its temporary admission deadline.
+	// An existing request lease can then release that owner if later
 	// preparation or request cleanup ends execution.
-	owner := NewLease(ctx, ReleaseOnCompletion)
+	owner := NewLease(AdmissionParent(ctx), ReleaseOnCompletion)
 	if parent := RequestLease(ctx); parent != nil {
 		parent.Own(owner.Release)
 	}

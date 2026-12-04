@@ -81,6 +81,7 @@ type timingFrames struct {
 // @project-doc docs/interfaces/http_api.md#response_errors
 func TextRequestTiming() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		c.Request = c.Request.WithContext(scheduler.WithAdmissionBudget(c.Request.Context()))
 		path := strings.TrimSuffix(c.Request.URL.Path, "/")
 		text := strings.HasSuffix(path, "/messages") || strings.HasSuffix(path, "/responses") || strings.HasSuffix(path, "/responses/compact") || strings.HasSuffix(path, "/chat/completions") || strings.HasSuffix(path, "/systemone") || strings.HasSuffix(path, ":generateContent") || strings.HasSuffix(path, ":streamGenerateContent")
 		if c.Request.Method != http.MethodPost || !text {

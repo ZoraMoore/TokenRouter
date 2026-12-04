@@ -110,7 +110,16 @@ func newDefaultOpenAIProviderScheduler(service *Compatible, stats *schedulercore
 // release or wait handles from the returned scheduler result.
 func (s *compatiblePicker) Select(ctx context.Context, req schedulercore.PlatformSelectionInput) (*gatewayprovider.SelectionResult, schedulercore.PlatformDecision, error) {
 	core, scope := s.platformSelectorForContext(ctx)
-	v, decision, err := core.Select(ctx, cloneSelectionInput(req))
+	input := cloneSelectionInput(req)
+	v, decision, err := core.Select(ctx, input)
+	if err == nil {
+		v, err = awaitProviderSelection(ctx, v, s.service.concurrencyService, func(retryCtx context.Context) (*schedulercore.FlowSelection, error) {
+			var selected *schedulercore.FlowSelection
+			var retryErr error
+			selected, decision, retryErr = core.Select(retryCtx, input)
+			return selected, retryErr
+		})
+	}
 	return scope.restore(v), decision, err
 }
 
@@ -159,9 +168,24 @@ func (s *compatiblePicker) isProviderTransportCompatible(provider *gatewayprovid
 
 // lookupShadowParentProvider returns a successfully read snapshot parent or
 // uses the repository result. Missing services or repositories return nil;
-// repository errors are discarded while their record value passes to
-// parent-health checks.
-func (s *compatiblePicker) lookupShadowParentProvider(ctx context.Context, id int64) *gatewayprovider.ExecutionProvider {
+// repository errors are retained for request admission while their record
+// value passes to parent-health checks. Ranking contexts reuse one parent
+// observation within their scope; final rechecks use uncached database reads.
+//
+// The platform adapter installs this cache only around ranking callbacks. A
+// missing snapshot can still fall back to the repository, while successful
+// acquisition validates parent health and protocol policy through separate
+// execution callbacks before returning usable capacity.
+func (s *compatiblePicker) lookupShadowParentProvider(ctx context.Context, id int64) (result *gatewayprovider.ExecutionProvider) {
+	parents, _ := ctx.Value(parentSelectionCacheKey{}).(*parentSelectionCache)
+	if parents != nil {
+		if value, ok := parents.providers[id]; ok {
+			return value
+		}
+		// Ranking candidates share one parent observation for this scope, including
+		// absent parents. Final execution rechecks bypass this cache with their original context.
+		defer func() { parents.providers[id] = result }()
+	}
 	if s == nil || s.service == nil {
 		return nil
 	}
@@ -177,7 +201,8 @@ func (s *compatiblePicker) lookupShadowParentProvider(ctx context.Context, id in
 	}
 	// Parent health evaluates the repository's record result even when that read
 	// reports an error. A nil result rejects the shadow through the shared gate.
-	provider, _ := s.service.providerRepo.GetByID(ctx, id)
+	provider, err := s.service.providerRepo.GetByID(ctx, id)
+	rememberAdmissionReadError(ctx, err)
 	return provider
 }
 
@@ -468,7 +493,9 @@ func (s *Compatible) selectProviderWithScheduler(
 // selectProviderWithSchedulerForRouting chooses an eligible target for an
 // already resolved model while validating final-group admission.
 // Model-preferred providers are tried within the group before the full pool,
-// except when continuing a previous response.
+// except when continuing a previous response. Preferred passes require immediate
+// capacity so they cannot defer an idle peer behind a busy route. All passes
+// share one admission allowance and release results returned after cancellation.
 //
 // A private exclusion map lets session registration reject a chosen target
 // after its slot was acquired. That capacity is released before retrying
@@ -491,6 +518,21 @@ func (s *Compatible) selectProviderWithSchedulerForRouting(
 	platform string,
 	previousResponseCanMove bool,
 ) (selection *gatewayprovider.SelectionResult, decision schedulercore.PlatformDecision, err error) {
+	ctx = withProviderAdmission(ctx)
+	ctx, finishAdmission := schedulercore.BeginAdmission(ctx)
+	defer finishAdmission()
+	defer func() {
+		// Nested preferred passes share this deadline. A late acquired result must
+		// return its capacity before the outer caller receives admission exhaustion.
+		if admissionErr := ctx.Err(); admissionErr != nil {
+			if selection != nil && selection.ReleaseFunc != nil {
+				selection.ReleaseFunc()
+			}
+			selection, err = nil, providerAdmissionError(ctx)
+		} else if readErr := providerSelectionReadError(ctx); selection == nil && readErr != nil {
+			err = readErr
+		}
+	}()
 	ctx, capabilities := withCapabilitySelection(ctx)
 	// Retain typed admission failures until candidate selection has exhausted the
 	// pool; a supported route leaves capacity errors under scheduler control.
@@ -535,7 +577,7 @@ func (s *Compatible) selectProviderWithSchedulerForRouting(
 				for _, id := range ids {
 					preferred[id] = struct{}{}
 				}
-				result, decision, preferredErr := s.selectProviderWithSchedulerForRouting(context.WithValue(ctx, preferredProvidersKey{}, preferred), groupID, previousResponseID, sessionHash, requestedModel, routingModel, excludedIDs, requiredTransport, requiredCapability, requiredImageCapability, requireCompact, platform, previousResponseCanMove)
+				result, decision, preferredErr := s.selectProviderWithSchedulerForRouting(schedulercore.WithImmediateProviderSlot(context.WithValue(ctx, preferredProvidersKey{}, preferred)), groupID, previousResponseID, sessionHash, requestedModel, routingModel, excludedIDs, requiredTransport, requiredCapability, requiredImageCapability, requireCompact, platform, previousResponseCanMove)
 				if preferredErr == nil {
 					return result, decision, preferredErr
 				}

@@ -121,7 +121,8 @@ func (l *RealtimeLease) Close() error {
 // rejection permits another bounded selection before a handshake. Nil-error dialing requires nonnil
 // connection and release results; malformed success returns a nil lease
 // without cleaning those results. A successful lease keeps upstream
-// transport and slot ownership until Close.
+// transport and slot ownership until Close. Initial provider-capacity errors
+// retain their typed timeout cause for HTTP 429 formatting.
 func OpenRealtime(ctx context.Context, model string, dialTimeout time.Duration, ports RealtimePorts) RealtimeAdmission {
 	excluded := make(map[int64]struct{})
 	result := RealtimeAdmission{}
@@ -129,7 +130,7 @@ func OpenRealtime(ctx context.Context, model string, dialTimeout time.Duration, 
 	for range 4 {
 		candidate, present, err := ports.SelectRealtime(ctx, excluded)
 		if err != nil || !present {
-			if result.Err != nil && err != nil && !errors.Is(err, scheduler.ErrNoAvailableProviders) {
+			if scheduler.IsProviderCapacityError(err) || (result.Err != nil && err != nil && !errors.Is(err, scheduler.ErrNoAvailableProviders)) {
 				result.Err = err
 			}
 			break

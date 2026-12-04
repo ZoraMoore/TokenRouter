@@ -16,6 +16,8 @@ import (
 // Ordinary admission scripts prune expired members against Redis TIME and count
 // ordinary and Live sets together before recording or refreshing a request ID,
 // while Go updates active discovery indexes separately after confirmed writes.
+// Provider admission additionally grants free capacity only to the oldest valid
+// FIFO owner, removing that owner's waiting identity atomically on success.
 //
 // Batch concurrency and load readers share one Redis TIME observation across a
 // pipeline, pruning ordinary and sixty-second Live sets before reading ZCARD
@@ -29,38 +31,56 @@ var (
 	// acquireScript prunes ordinary and Live scores, then admits a new request
 	// below their combined limit or refreshes an existing ordinary member. It
 	// returns admission and Redis seconds so Go can index confirmed writes.
-	acquireScript = redis.NewScript(`
-		-- 兼容 3.2-4.x：脚本使用 TIME，需启用按效果复制，确保写入能同步到从库。
-		-- 5.0 及以上默认按效果复制；保留调用不改变行为。
+	// Provider callers supply FIFO keys; user admission retains counter waiting.
+	acquireScript = redis.NewScript(pruneProviderWaitLua + `
+		-- Effects replication supports TIME and writes on older Redis servers.
 		redis.replicate_commands()
 		local key = KEYS[1]
 		local liveKey = KEYS[2]
+		local orderKey = KEYS[3]
+		local expiryKey = KEYS[4]
 		local maxConcurrency = tonumber(ARGV[1])
 		local ttl = tonumber(ARGV[2])
 		local requestID = ARGV[3]
 
-		-- 使用 Redis 服务器时间，确保多实例时钟一致
 		local timeResult = redis.call('TIME')
 		local now = tonumber(timeResult[1])
 		local expireBefore = now - ttl
 
-		-- 清理过期槽位
+		-- Shared-clock pruning keeps expired ordinary and Live members from
+		-- consuming provider capacity during this same atomic admission decision.
 		redis.call('ZREMRANGEBYSCORE', key, '-inf', expireBefore)
 		redis.call('ZREMRANGEBYSCORE', liveKey, '-inf', now - 60)
 
-		-- 检查是否已存在（支持重试场景刷新时间戳）
+		-- An existing owner retains capacity even when later requests queue;
+		-- renewing its slot does not compete for a new provider admission.
 		local exists = redis.call('ZSCORE', key, requestID)
 		if exists ~= false then
 			redis.call('ZADD', key, now, requestID)
 			redis.call('EXPIRE', key, ttl)
+			if orderKey then
+				redis.call('ZREM', orderKey, requestID)
+				redis.call('ZREM', expiryKey, requestID)
+			end
 			return {1, now}
 		end
 
-		-- 检查是否达到并发上限
+		if orderKey then
+			local nowMilliseconds = now * 1000 + math.floor(tonumber(timeResult[2]) / 1000)
+			local head = pruneProviderWait(orderKey, expiryKey, nowMilliseconds)
+			if head and head ~= requestID then return {0, now} end
+		end
+
 		local count = redis.call('ZCARD', key) + redis.call('ZCARD', liveKey)
 		if count < maxConcurrency then
+			-- Commit occupancy with owner removal so another contender cannot
+			-- consume this capacity between the FIFO check and the slot write.
 			redis.call('ZADD', key, now, requestID)
 			redis.call('EXPIRE', key, ttl)
+			if orderKey then
+				redis.call('ZREM', orderKey, requestID)
+				redis.call('ZREM', expiryKey, requestID)
+			end
 			return {1, now}
 		end
 
@@ -187,7 +207,7 @@ type loadBatchEntry struct {
 type loadBatchObservation struct {
 	id                 int64 // observed provider or user identity
 	currentConcurrency int   // combined ordinary and Live slot count
-	waitingCount       int   // parsed stored waiting count
+	waitingCount       int   // legacy and unexpired FIFO waiters
 	loadRate           int   // integer load percentage including queue pressure
 }
 
@@ -197,9 +217,19 @@ type loadBatchObservation struct {
 // ordinary/Live capacity, or refreshes its existing member. Nonpositive
 // limits reject new IDs; callers release confirmed ownership using the same
 // request ID.
+//
+// When FIFO waiters remain, only their oldest unexpired owner can
+// create occupancy; existing owners retain their slots when retrying admission.
+// Successful acquisition removes the same request ID from the provider queue
+// atomically, so callers may safely repeat owner-specific wait cleanup later.
 func (c *concurrencyCache) AcquireProviderSlot(ctx context.Context, providerID int64, maxConcurrency int, requestID string) (bool, error) {
 	key := providerSlotKey(providerID)
-	result, now, err := runScriptInt64Pair(ctx, c.rdb, acquireScript, []string{key, liveProviderSlotKey(providerID)}, maxConcurrency, c.slotTTLSeconds, requestID)
+	result, now, err := runScriptInt64Pair(ctx, c.rdb, acquireScript, []string{
+		key,
+		liveProviderSlotKey(providerID),
+		providerWaitOrderKey(providerID),
+		providerWaitExpiryKey(providerID),
+	}, maxConcurrency, c.slotTTLSeconds, requestID)
 	if err != nil {
 		return false, err
 	}
@@ -446,34 +476,50 @@ func (c *concurrencyCache) DecrementProviderWaitCount(ctx context.Context, provi
 	return err
 }
 
-// GetProviderWaitingCount returns the stored provider waiting count, with
-// zero for a missing key. Redis and integer-conversion errors propagate so
-// callers can distinguish missing load from unavailable observation.
+// GetProviderWaitingCount sums live FIFO owners and the legacy numeric counter.
+// A missing counter contributes zero; Redis and integer-conversion errors
+// propagate so callers can distinguish missing load from unavailable observation.
+//
+// FIFO owners are counted only when their individual deadline exceeds the
+// sampled Redis time, even when queue keys have not yet expired. New admission
+// never increments the legacy counter, so adding these independent populations
+// preserves legacy observations without counting one new waiter twice.
 func (c *concurrencyCache) GetProviderWaitingCount(ctx context.Context, providerID int64) (int, error) {
-	key := providerWaitKey(providerID)
-	val, err := c.rdb.Get(ctx, key).Int()
+	now, err := c.rdb.Time(ctx).Result()
+	if err != nil {
+		return 0, fmt.Errorf("redis TIME: %w", err)
+	}
+	pipe := c.rdb.Pipeline()
+	legacyCmd := pipe.Get(ctx, providerWaitKey(providerID))
+	// An exclusive deadline excludes owners exactly at timeout; key expiry may
+	// be later because another owner can join with a different remaining budget.
+	queueCmd := pipe.ZCount(ctx, providerWaitExpiryKey(providerID), "("+strconv.FormatInt(now.UnixMilli(), 10), "+inf")
+	if err := execPipelineAllowingNil(ctx, pipe); err != nil {
+		return 0, err
+	}
+	val, err := legacyCmd.Int()
 	if err != nil && !errors.Is(err, redis.Nil) {
 		return 0, err
 	}
-	// An absent wait key supplies a zero queue observation, letting load
-	// consumers distinguish a provider with no stored waiters from a failed
-	// read.
+	// An absent legacy counter contributes no legacy waiters while preserving
+	// valid FIFO observations, allowing queue reads throughout the representation transition.
 	if errors.Is(err, redis.Nil) {
-		return 0, nil
+		val = 0
 	}
-	return val, nil
+	return val + int(queueCmd.Val()), nil
 }
 
-// GetProvidersLoadBatch reports occupied ordinary/Live slots, stored waiter
-// counts and integer load percentages for the supplied provider capacities.
+// GetProvidersLoadBatch reports occupied ordinary/Live slots, valid FIFO owners,
+// legacy waiter counts and integer load percentages for provider capacities.
 // Empty input returns an empty map; nonpositive capacities produce a zero
 // percentage. For duplicate IDs, later input entries replace earlier result
 // entries and supply their own percentage denominator.
 //
 // One Redis clock sample drives the two score-pruning windows before
-// per-provider commands read both slot sets and wait counters. Missing or
-// unparsable waits contribute zero, while any command or pipeline error other
-// than redis.Nil aborts the batch so failed slot reads cannot report zero load.
+// per-provider commands read both slot sets, FIFO deadlines, and wait counters.
+// Missing or unparsable waits contribute zero, while any command or pipeline
+// error other than redis.Nil aborts the batch so failed slot reads cannot report
+// zero load.
 func (c *concurrencyCache) GetProvidersLoadBatch(ctx context.Context, providers []scheduler.ProviderWithConcurrency) (map[int64]*scheduler.ProviderLoadInfo, error) {
 	if len(providers) == 0 {
 		return map[int64]*scheduler.ProviderLoadInfo{}, nil
@@ -536,6 +582,10 @@ func (c *concurrencyCache) GetUsersLoadBatch(ctx context.Context, users []schedu
 // sample, reads slot cardinalities and wait counters for entries in order, and
 // computes integer load percentages. Callers pass non-empty entries; any
 // command error other than redis.Nil aborts the batch.
+//
+// Provider observations additionally count FIFO deadlines later than that
+// clock sample. Legacy counters and FIFO entries represent disjoint waiters,
+// so their sum measures queue pressure without double counting new requests.
 func (c *concurrencyCache) execLoadBatch(
 	ctx context.Context,
 	entries []loadBatchEntry,
@@ -561,6 +611,9 @@ func (c *concurrencyCache) execLoadBatch(
 		zcardCmd       *redis.IntCmd    // queued ordinary slot count
 		liveCmd        *redis.IntCmd    // queued Live lease count
 		getCmd         *redis.StringCmd // queued wait counter observation
+		// queueCmd counts only unexpired FIFO owners for provider observations;
+		// user observations leave it nil because their waiting policy uses counters.
+		queueCmd *redis.IntCmd
 	}
 	cmds := make([]entryCmds, 0, len(entries))
 	for _, entry := range entries {
@@ -573,13 +626,19 @@ func (c *concurrencyCache) execLoadBatch(
 		// expiration windows.
 		pipe.ZRemRangeByScore(ctx, slotKey, "-inf", strconv.FormatInt(cutoffTime, 10))
 		pipe.ZRemRangeByScore(ctx, liveKey, "-inf", strconv.FormatInt(liveCutoff, 10))
-		cmds = append(cmds, entryCmds{
+		commands := entryCmds{
 			id:             entry.id,
 			maxConcurrency: entry.maxConcurrency,
 			zcardCmd:       pipe.ZCard(ctx, slotKey),
 			liveCmd:        pipe.ZCard(ctx, liveKey),
 			getCmd:         pipe.Get(ctx, waitKey),
-		})
+		}
+		if waitKeyPrefix == providerWaitKeyPrefix {
+			// Keep legacy counters and FIFO ownership as independent populations;
+			// new enqueue operations never mirror an owner into the numeric counter.
+			commands.queueCmd = pipe.ZCount(ctx, providerWaitExpiryKey(entry.id), "("+strconv.FormatInt(now.UnixMilli(), 10), "+inf")
+		}
+		cmds = append(cmds, commands)
 	}
 
 	if err := execPipelineAllowingNil(ctx, pipe); err != nil {
@@ -594,6 +653,9 @@ func (c *concurrencyCache) execLoadBatch(
 		// absent or unparsable, allowing successful slot counts to determine load.
 		if v, err := ec.getCmd.Int(); err == nil {
 			waitingCount = v
+		}
+		if ec.queueCmd != nil {
+			waitingCount += int(ec.queueCmd.Val())
 		}
 		loadRate := 0
 		if ec.maxConcurrency > 0 {

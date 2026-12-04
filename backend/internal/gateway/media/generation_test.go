@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -25,7 +26,9 @@ type generationStub struct {
 	// outcomes retains one entry per selection and its result pointers. Tests
 	// provide sufficient entries for reached forwarding calls and keep the
 	// script stable until assertions.
-	outcomes []GenerationOutcome // shared ordered media outcome script
+	outcomes  []GenerationOutcome // shared ordered media outcome script
+	immediate []bool              // immediate-slot selection observations
+	excluded  []bool              // original provider exclusion observations
 	// reports appends each ReportGeneration success flag in call order. The
 	// slice belongs to the serial fixture and remains available to inspect
 	// user-error versus provider-failure feedback.
@@ -51,8 +54,11 @@ type capacityGenerationStub struct {
 // SelectGeneration returns provider one with retry limit one while
 // advancing the script index. It ignores exclusions, so tests measure loop
 // accounting and do not enforce routing eligibility through this fixture.
-func (p *generationStub) SelectGeneration(context.Context, map[int64]struct{}) (GenerationSelection, bool, error) {
+func (p *generationStub) SelectGeneration(ctx context.Context, excluded map[int64]struct{}) (GenerationSelection, bool, error) {
 	p.selected++
+	p.immediate = append(p.immediate, scheduler.RequiresImmediateProviderSlot(ctx))
+	_, blocked := excluded[1]
+	p.excluded = append(p.excluded, blocked)
 	return GenerationSelection{Provider: provider.ProviderSnapshot{ID: 1}, RetryLimit: 1}, true, nil
 }
 
@@ -311,6 +317,55 @@ func TestGenerationQueueExhaustionPreservesLocalCause(t *testing.T) {
 			require.Zero(t, p.acquired)
 			require.Zero(t, p.completed)
 			require.Empty(t, p.reports)
+		})
+	}
+}
+
+// TestGenerationRateLimitSelectsIdleReplacement covers image and video recovery
+// before output. A rate limit excludes the first account and requests an
+// immediately available replacement without a same-account retry.
+func TestGenerationRateLimitSelectsIdleReplacement(t *testing.T) {
+	for _, video := range []bool{false, true} {
+		t.Run(map[bool]string{false: "image", true: "video"}[video], func(t *testing.T) {
+			p := &generationStub{outcomes: []GenerationOutcome{{Err: errors.New("rate limited"), Failure: &failover.FailureInfo{StatusCode: 429, RetryableOnSameProvider: true, RetryNext: true, SameProviderRetryDelay: time.Millisecond}}, {Result: &GenerationResult{ImageCount: 1}}}}
+			request := GenerationRequest{MaxSwitches: 1}
+			if video {
+				RunGrokMedia(context.Background(), request, p)
+			} else {
+				RunImages(context.Background(), request, p)
+			}
+			require.Equal(t, []bool{false, true}, p.excluded)
+			require.Equal(t, []bool{false, true}, p.immediate)
+			require.Equal(t, 1, p.switched)
+			require.Equal(t, 2, p.released)
+			require.Equal(t, 1, p.completed)
+		})
+	}
+}
+
+// TestGenerationBudgetExhaustionDeliversLastFailure receives a transient failure
+// with a longer retry delay than the remaining request allowance. Images and
+// Grok media deliver that failure after one second without another dispatch.
+func TestGenerationBudgetExhaustionDeliversLastFailure(t *testing.T) {
+	for _, grok := range []bool{false, true} {
+		t.Run(map[bool]string{false: "images", true: "grok"}[grok], func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				cause := errors.New("overloaded")
+				p := &generationStub{outcomes: []GenerationOutcome{{Err: cause, Failure: &failover.FailureInfo{StatusCode: 503, RetryNext: true, RetryableOnSameProvider: true, SameProviderRetryDelay: 2 * time.Second}}, {Result: &GenerationResult{ImageCount: 1}}}}
+				ctx := scheduler.WithAdmissionBudget(context.Background())
+				started := time.Now()
+				if grok {
+					RunGrokMedia(ctx, GenerationRequest{MaxSwitches: 3}, p)
+				} else {
+					RunImages(ctx, GenerationRequest{MaxSwitches: 3}, p)
+				}
+				require.NotNil(t, p.terminal)
+				require.Equal(t, "exhausted", p.terminal.Stage)
+				require.ErrorIs(t, p.terminal.Outcome.Err, cause)
+				require.Equal(t, 1, p.selected)
+				require.Equal(t, time.Second, time.Since(started))
+				require.NoError(t, ctx.Err())
+			})
 		})
 	}
 }

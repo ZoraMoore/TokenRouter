@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
@@ -67,7 +68,8 @@ type VoiceOutcome struct {
 	// RetryNext is consulted when Err is nonnil. True excludes the current
 	// provider and saves its error; false leaves final protocol handling with
 	// the forwarding adapter.
-	RetryNext bool // adapter permits another provider attempt
+	RetryNext  bool // adapter permits another provider attempt
+	StatusCode int  // observed upstream HTTP status
 }
 
 // VoicePorts supplies voice provider admission, forwarding and usage
@@ -119,9 +121,12 @@ func RunVoice(ctx context.Context, request VoiceRequest, ports VoicePorts) *Voic
 	for range 4 {
 		selected, present, err := ports.SelectVoice(ctx, excluded)
 		// Selection error or absence reports the saved forwarding history,
-		// leaving the selection error itself unreported because VoiceFailure
-		// models candidate exhaustion for its HTTP consumer.
+		// while typed provider-capacity failures retain their own timeout or queue
+		// cause for the HTTP consumer instead of becoming candidate exhaustion.
 		if err != nil || !present {
+			if scheduler.IsProviderCapacityError(err) {
+				return &VoiceFailure{Last: err}
+			}
 			if _, capacity := errors.AsType[*scheduler.WaitQueueFullError](last); capacity && err != nil && !errors.Is(err, scheduler.ErrNoAvailableProviders) {
 				return &VoiceFailure{Last: err}
 			}
@@ -160,6 +165,11 @@ func RunVoice(ctx context.Context, request VoiceRequest, ports VoicePorts) *Voic
 		if outcome.RetryNext {
 			excluded[selected.ID] = struct{}{}
 			last = outcome.Err
+			// Voice failures arrive before output and release their provider slot.
+			// A rate limit selects only idle replacements within the existing allowance.
+			if outcome.StatusCode == http.StatusTooManyRequests {
+				ctx = scheduler.WithImmediateProviderSlot(ctx)
+			}
 			continue
 		}
 		return nil

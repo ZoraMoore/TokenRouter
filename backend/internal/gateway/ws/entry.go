@@ -64,6 +64,7 @@ import (
 // replacement cannot repeat the initial request. It carries the captured Fast
 // selection separately from that rewritten payload.
 func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSocket, firstMessage []byte) {
+	ctx = scheduler.WithAdmissionBudget(ctx)
 	// A lost Key turn lease signals the separate session abort, reaching HTTP
 	// bridge work that detached itself from ordinary client cancellation.
 	ctx, abortSession := requestcontext.WithAbort(ctx)
@@ -219,6 +220,11 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 		p.Close(1008, p.ImageDeniedMessage())
 		return
 	}
+
+	// Keep one allowance for the logical turn even when a provider fails and the
+	// outer loop reselects. Later turns install their own fresh allowance.
+	var currentAdmissionCtx atomic.Pointer[context.Context]
+	currentAdmissionCtx.Store(&initialSchedulingCtx)
 
 	var currentUserRelease func()
 	var currentProviderRelease func()
@@ -439,9 +445,16 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 		// Selection and forwarding belong to the same logical turn. Reuse its
 		// attribute session before inspecting candidates, including after provider failover.
 		attemptRecords := requestRecords.attempt()
-		selectionCtx := attemptRecords.context(initialSchedulingCtx, 1)
+		selectionCtx := attemptRecords.context(*currentAdmissionCtx.Load(), 1)
+		if lastFailoverErr != nil && lastFailoverErr.StatusCode == 429 {
+			selectionCtx = scheduler.WithImmediateProviderSlot(selectionCtx)
+		}
 		selectionCtx = media.WithResponsesImageSelection(selectionCtx, wsAttemptMessage, in.Codex)
 		selection, scheduleDecision, err := p.Select(selectionCtx, previousResponseID, sessionHash, reqModel, failedProviderIDs, requiredCapability, previousResponseCanMove, requestPlatform)
+		if scheduler.IsProviderCapacityError(err) {
+			p.Close(1013, "too many concurrent requests, please retry later")
+			return
+		}
 		if err != nil {
 			reqLog.Warn("openai.websocket_provider_select_failed",
 				EntryError(p.SelectionLogError(err, requestPlatform)),
@@ -686,7 +699,9 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 				// replacing stored callbacks cannot abandon an earlier reservation during
 				// this admission sequence.
 				releaseTurnSlots()
-				userReleaseFunc, userAcquired, err := p.AcquireUser(ctx)
+				admissionCtx := scheduler.NewAdmissionBudget(initialSchedulingCtx)
+				currentAdmissionCtx.Store(&admissionCtx)
+				userReleaseFunc, userAcquired, err := p.AcquireUser(admissionCtx)
 				if err != nil {
 					return p.CloseError(1011, "failed to acquire user concurrency slot", err)
 				}
@@ -696,7 +711,7 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 				// After waiting for the user slot, reauthenticate identity, protocol
 				// permission, and funding before Key or provider admission; release that
 				// user slot if verification fails.
-				if err := p.AuthorizeTurn(ctx); err != nil {
+				if err := p.AuthorizeTurn(admissionCtx); err != nil {
 					if userReleaseFunc != nil {
 						userReleaseFunc()
 					}
@@ -711,7 +726,7 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 					}
 					return err
 				}
-				providerReleaseFunc, providerAcquired, err := p.AcquireProvider(ctx, provider.ID, providerMaxConcurrency)
+				providerReleaseFunc, providerAcquired, err := p.AcquireProvider(admissionCtx, provider.ID, providerMaxConcurrency)
 				if err != nil {
 					if userReleaseFunc != nil {
 						userReleaseFunc()

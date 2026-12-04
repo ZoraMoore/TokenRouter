@@ -3,7 +3,9 @@ package searchtools
 import (
 	"context"
 	"errors"
+	"net/http"
 
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/search/contract"
 )
@@ -147,6 +149,9 @@ func RunStandalone(ctx context.Context, request StandaloneRequest, model string,
 	// Bound selection iterations, including candidates rejected during provider admission.
 	for attempt := range 4 {
 		selection, present, err := ports.Select(ctx, model, failed)
+		if scheduler.IsProviderCapacityError(err) {
+			return result, &StandaloneFailure{Stage: "concurrency", Cause: err}
+		}
 		if err != nil {
 			if attempt == 0 || (admissionErr != nil && !errors.Is(err, scheduler.ErrNoAvailableProviders)) {
 				return result, &StandaloneFailure{Stage: "selection", Cause: err}
@@ -169,7 +174,7 @@ func RunStandalone(ctx context.Context, request StandaloneRequest, model string,
 				}
 				admissionErr = err
 				failed[selection.ProviderID] = struct{}{}
-				ctx = scheduler.WithImmediateProviderSlot(scheduler.WithPreservedSticky(ctx))
+				ctx = scheduler.WithImmediateProviderSlot(ctx)
 				continue
 			}
 			if err != nil && (attempt == 0 || admissionErr != nil) {
@@ -195,6 +200,18 @@ func RunStandalone(ctx context.Context, request StandaloneRequest, model string,
 		// This error permits replay. Release the preceding attempt before another
 		// selection can acquire resources for a different provider on the same request.
 		attemptLease.Release()
+		// Classified rate limits need an idle replacement after the original
+		// lease ends; generic replayable failures retain their existing admission policy.
+		var classified interface {
+			// RetryFailure exposes request retry metadata without transferring captured
+			// response ownership. A nil policy leaves ordinary search admission unchanged.
+			RetryFailure() *failover.FailureInfo
+		}
+		if errors.As(lastErr, &classified) {
+			if failure := classified.RetryFailure(); failure != nil && failure.StatusCode == http.StatusTooManyRequests {
+				ctx = scheduler.WithImmediateProviderSlot(ctx)
+			}
+		}
 		result.ProviderID = 0
 		hasProvider = false
 	}

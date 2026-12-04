@@ -68,7 +68,7 @@ func (b *geminiMessageAttemptBridge) Select(excluded map[int64]struct{}) (textfl
 // failures record applicable capacity limitation and provider-unavailability
 // details; the unused bool does not alter this path.
 func (b *geminiMessageAttemptBridge) FirstSelectionFailure(err error, _ bool) {
-	if _, queueFull := errors.AsType[*scheduler.WaitQueueFullError](err); queueFull {
+	if scheduler.IsProviderCapacityError(err) {
 		b.binding().handleConcurrencyError(b.c, err, "provider", *b.streamStarted)
 		return
 	}
@@ -154,9 +154,6 @@ func (b *geminiMessageAttemptBridge) Acquire() (bool, error) {
 			ctx := b.c.Request.Context()
 			if ctx.Err() == nil && ((!*b.streamStarted && !b.c.Writer.Written()) || gatewayhttp.StreamHasOnlyHeartbeats(b.c)) {
 				ctx = scheduler.WithImmediateProviderSlot(ctx)
-				if b.hasBoundSession {
-					ctx = scheduler.WithPreservedSticky(ctx)
-				}
 				b.c.Request = b.c.Request.WithContext(ctx)
 				return false, &scheduler.WaitQueueFullError{SlotType: "provider"}
 			}

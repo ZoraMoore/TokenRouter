@@ -335,3 +335,24 @@ func TestGenericImmediateProviderSlotChecksRemainingCandidates(t *testing.T) {
 		})
 	}
 }
+
+// TestGenericIdleFirstSelectionChecksBeyondTopK saturates the preferred advanced
+// candidate while another eligible provider is idle. Selection must inspect the
+// remaining pool before creating any deferred provider waiting plan.
+func TestGenericIdleFirstSelectionChecksBeyondTopK(t *testing.T) {
+	for _, routed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("routed=%t", routed), func(t *testing.T) {
+			fixture := newGenericPoolFixture(routed)
+			selector := fixture.selector(t)
+			selector.ports.TryAcquireProviderSlot = func(_ context.Context, id int64, _ int) (*AcquireResult, error) {
+				return &AcquireResult{Acquired: id == 2, ReleaseFunc: func() {}}, nil
+			}
+			selection, err := selector.Select(t.Context(), SelectionInput{GroupID: &fixture.group.ID, RequestedModel: "model"})
+			require.NoError(t, err)
+			require.True(t, selection.Acquired)
+			require.Equal(t, int64(2), selection.Provider.ID)
+			require.Nil(t, selection.WaitPlan)
+			selection.ReleaseFunc()
+		})
+	}
+}

@@ -107,11 +107,11 @@ func TestLoadDefaultSchedulingConfig(t *testing.T) {
 	if cfg.Scheduling.StickyProviderWait.MaxWaiting != 3 {
 		t.Fatalf("StickySessionMaxWaiting = %d, want 3", cfg.Scheduling.StickyProviderWait.MaxWaiting)
 	}
-	if cfg.Scheduling.StickyProviderWait.TimeoutSeconds != 120 {
-		t.Fatalf("StickySessionWaitTimeout = %v, want 120s", cfg.Scheduling.StickyProviderWait.TimeoutSeconds)
+	if cfg.Scheduling.StickyProviderWait.TimeoutSeconds != 1 {
+		t.Fatalf("StickySessionWaitTimeout = %v, want 1s", cfg.Scheduling.StickyProviderWait.TimeoutSeconds)
 	}
-	if cfg.Scheduling.AlternateProviderWait.TimeoutSeconds != 30 {
-		t.Fatalf("FallbackWaitTimeout = %v, want 30s", cfg.Scheduling.AlternateProviderWait.TimeoutSeconds)
+	if cfg.Scheduling.AlternateProviderWait.TimeoutSeconds != 1 {
+		t.Fatalf("FallbackWaitTimeout = %v, want 1s", cfg.Scheduling.AlternateProviderWait.TimeoutSeconds)
 	}
 	if cfg.Scheduling.AlternateProviderWait.MaxWaiting != 100 {
 		t.Fatalf("FallbackMaxWaiting = %d, want 100", cfg.Scheduling.AlternateProviderWait.MaxWaiting)
@@ -123,7 +123,7 @@ func TestLoadDefaultSchedulingConfig(t *testing.T) {
 		t.Fatalf("LoadBatchCacheTTLMS = %d, want 200", cfg.Scheduling.LoadBatch.CacheTTLMS)
 	}
 	if cfg.Scheduling.SlotCleanupIntervalSeconds != 30 {
-		t.Fatalf("SlotCleanupInterval = %v, want 30s", cfg.Scheduling.SlotCleanupIntervalSeconds)
+		t.Fatalf("SlotCleanupInterval = %v, want 1s", cfg.Scheduling.SlotCleanupIntervalSeconds)
 	}
 }
 
@@ -911,7 +911,7 @@ func TestLoad_DefaultGatewayImageStreamConfig(t *testing.T) {
 	if cfg.Gateway.Images.Concurrency.OverflowMode != ImageConcurrencyOverflowModeReject {
 		t.Fatalf("image_concurrency.overflow_mode = %q, want %q", cfg.Gateway.Images.Concurrency.OverflowMode, ImageConcurrencyOverflowModeReject)
 	}
-	if cfg.Gateway.Images.Concurrency.WaitTimeoutSeconds != 30 {
+	if cfg.Gateway.Images.Concurrency.WaitTimeoutSeconds != 1 {
 		t.Fatalf("image_concurrency.wait_timeout_seconds = %d, want 30", cfg.Gateway.Images.Concurrency.WaitTimeoutSeconds)
 	}
 	if cfg.Gateway.Images.Concurrency.MaxWaitingRequests != 100 {

@@ -282,8 +282,12 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 						delay := failover.SameProviderRetryDelayFor(failure.Policy, sameProvider[selected.Provider.ID])
 						p.RetryWait(failure, retryLimit, sameProvider[selected.Provider.ID], delay)
 						// Attempt cleanup belongs to the adapter before this delay. If the wait
-						// observes cancellation, return before another selection can start this recovery.
+						// observes cancellation or admission exhaustion, stop before another attempt.
+						// A live original context receives the retained failure through Exhausted.
 						if !failover.SleepWithContext(p.Context(), delay) {
+							if p.Context().Err() == nil {
+								p.Exhausted(failure)
+							}
 							return
 						}
 						continue

@@ -276,8 +276,14 @@ func (a *geminiExecutionAdapter) Unwrap(body []byte) ([]byte, error) {
 }
 
 // Health delegates provider observation using original model, group, and sticky
-// session context.
+// session context. A rate limit already classified by the retry adapter keeps
+// its existing model windows and affinity effects without applying them twice.
 func (a *geminiExecutionAdapter) Health(ctx context.Context, status int, headers map[string][]string, body []byte, in forwardcore.GeminiExecution) {
+	// Retry handling returns the original 429 after its health effects. Reusing
+	// that observation prevents duplicate model writes and sticky-session deletion.
+	if a.retry.RateLimitHealthHandled(status) {
+		return
+	}
 	a.s.handleUpstreamError(ctx, a.prefix, a.provider, status, headers, body, in.OriginalModel, in.GroupID, in.SessionHash, in.Sticky)
 }
 

@@ -20,7 +20,8 @@ import (
 type runProbe struct {
 	// outcomes supplies successive Forward results indexed by calls. Tests provide
 	// enough entries for their retry scenario and serialize all probe observations.
-	outcomes []Outcome // preset ordered exchange outcomes
+	outcomes  []Outcome // preset ordered exchange outcomes
+	immediate []bool    // immediate-slot selection observations
 	// selected and forwarded retain selection and exchange provider histories.
 	// Selection derives IDs from the exchange count, so same-provider retries
 	// append another forwarded ID before the next outer selection receives its ID.
@@ -38,7 +39,8 @@ type runProbe struct {
 
 // Select records a fixture provider ID derived from the current exchange
 // count.
-func (p *runProbe) Select(context.Context, map[int64]struct{}) (provider.ProviderSnapshot, error) {
+func (p *runProbe) Select(ctx context.Context, _ map[int64]struct{}) (provider.ProviderSnapshot, error) {
+	p.immediate = append(p.immediate, scheduler.RequiresImmediateProviderSlot(ctx))
 	id := int64(p.calls + 1)
 	if p.queueFullFor > 0 {
 		id = int64(len(p.selected) + 1)
@@ -228,4 +230,19 @@ func TestRunQueueFullPreservesSelectionInfrastructureError(t *testing.T) {
 	ports := &runProbe{queueFullFor: 1, selectionErr: failure}
 	require.ErrorIs(t, Run(context.Background(), 2, ports), failure)
 	require.Empty(t, ports.forwarded)
+}
+
+// TestRunRateLimitSelectsIdleReplacement supplies a pool rate limit with a long
+// retry delay. The decision loop releases that lease and selects an idle
+// replacement immediately without spending a same-provider attempt.
+func TestRunRateLimitSelectsIdleReplacement(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := &runProbe{outcomes: []Outcome{{Err: errors.New("rate limited"), Failure: &failover.FailureInfo{StatusCode: 429, RetryNext: true, RetryableOnSameProvider: true, SameProviderRetryDelay: 7 * time.Second}, RetryLimit: 2}, {Result: upstream.AttemptResult{Served: true, HasUsage: true}}}}
+		started := time.Now()
+		require.NoError(t, Run(context.Background(), 1, p))
+		require.Equal(t, []int64{1, 2}, p.forwarded)
+		require.Equal(t, []bool{false, true}, p.immediate)
+		require.Zero(t, time.Since(started))
+		require.Equal(t, 2, p.released)
+	})
 }

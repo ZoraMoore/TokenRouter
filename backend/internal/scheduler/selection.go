@@ -12,8 +12,8 @@ import (
 // A ranked candidate still needs a physical provider slot and current
 // eligibility before execution. Selection acquires capacity first, then asks
 // the adapter for fresh metadata and a database recheck. Snapshot load
-// observations can skip already-full candidates, but a successful acquisition
-// remains the admission decision for candidates that proceed.
+// observations order candidates, while atomic acquisition decides current
+// capacity even when a cached count still reports that provider as full.
 //
 // Each acquired slot immediately belongs to an AttemptLease under the request
 // lease. Rejected rechecks, exhausted budgets, and Compact failures release
@@ -57,7 +57,7 @@ type SelectionInput struct {
 	RequireCompact bool                 // Compact capability requirement switch
 	SessionHash    string               // request session binding key
 	// PreserveStickyBinding suppresses BindSticky after successful selection.
-	// Higher-level sticky escape or parent reuse sets it so a temporary choice
+	// Explicit parent reuse or owner protection sets it so a temporary choice
 	// leaves that binding available for subsequent requests.
 	PreserveStickyBinding bool // existing binding preservation switch
 }
@@ -138,9 +138,6 @@ func (l *Lease) Select(ctx context.Context, input SelectionInput, ports AttemptS
 		if _, excluded := input.ExcludedIDs[candidate.Snapshot.ID]; excluded {
 			continue
 		}
-		if candidate.LoadKnown && candidate.Snapshot.Concurrency > 0 && candidate.Load.CurrentConcurrency >= candidate.Snapshot.Concurrency {
-			continue
-		}
 		acquired, attempted, err := ports.Acquire(ctx, candidate.Snapshot.ID, candidate.Snapshot.Concurrency)
 		if !attempted {
 			break
@@ -203,7 +200,7 @@ func (l *Lease) Select(ctx context.Context, input SelectionInput, ports AttemptS
 			attempt = NewAttemptLease(l, nil, acquired.ReleaseFunc)
 		}
 		// Publish affinity after the final eligibility and admission checks succeed.
-		// Escape and parent-reuse requests preserve their earlier binding so later
+		// Explicit preservation and parent reuse retain their earlier binding so later
 		// requests can continue to use it.
 		if input.SessionHash != "" && !input.PreserveStickyBinding && ports.BindSticky != nil {
 			ports.BindSticky(ctx, fresh)

@@ -346,8 +346,16 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 					}
 					switch state.HandleFailoverError(p.Context(), p, selected.Provider.ID, selected.Provider.Platform, selected.RetryLimit, outcome.Failure) {
 					case failover.FailoverContinue:
-						// Retire the preceding provider state before preparation selects another
-						// target, so acquired attempt resources stay owned by their adapter.
+						// Publish the selected recovery before preparing another attempt. The
+						// adapter carries immediate-slot policy into rate-limit reselection.
+						if observer, ok := p.(interface {
+							// PrepareRetry publishes request routing changes before another provider
+							// is selected. False indicates that this recovery excludes the old target.
+							PrepareRetry(*AttemptFailure, bool)
+						}); ok {
+							_, switching := state.FailedProviderIDs[selected.Provider.ID]
+							observer.PrepareRetry(outcome.Failure, !switching)
+						}
 						p.Switched()
 						p.Abandon(selected.Provider.ID)
 						continue

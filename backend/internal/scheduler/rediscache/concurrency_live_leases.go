@@ -18,6 +18,8 @@ import (
 // the lease identifier to remain present in all three sorted sets after pruning
 // before extending any score, and release removes all three entries in one
 // transaction.
+// New provider occupancy also respects the ordinary-request FIFO queue, while
+// renewing an existing Live identity preserves already-admitted capacity.
 
 // Live lease Lua scripts coordinate multi-key pruning, capacity checks against
 // ordinary sets, and all-or-nothing renewal across provider, user, and API-key
@@ -26,20 +28,23 @@ var (
 	// acquireLiveLeaseScript prunes three Live sets and checks provider/user
 	// capacity including ordinary ZCARD values. A provider-side duplicate
 	// returns success before renewal; replacement permits one extra member, and
-	// new leases write all three Live sets.
-	acquireLiveLeaseScript = redis.NewScript(`
+	// new leases honor provider FIFO before writing all three Live sets.
+	acquireLiveLeaseScript = redis.NewScript(pruneProviderWaitLua + `
 		redis.replicate_commands()
 		local providerRegular = KEYS[1]
 		local providerLive = KEYS[2]
 		local userRegular = KEYS[3]
 		local userLive = KEYS[4]
 		local apiLive = KEYS[5]
+		local orderKey = KEYS[6]
+		local expiryKey = KEYS[7]
 		local providerMax = tonumber(ARGV[1])
 		local userMax = tonumber(ARGV[2])
 		local ttl = tonumber(ARGV[3])
 		local leaseID = ARGV[4]
 		local replacing = tonumber(ARGV[5])
-		local now = tonumber(redis.call('TIME')[1])
+		local clock = redis.call('TIME')
+		local now = tonumber(clock[1])
 		local liveExpireBefore = now - ttl
 		redis.call('ZREMRANGEBYSCORE', providerLive, '-inf', liveExpireBefore)
 		redis.call('ZREMRANGEBYSCORE', userLive, '-inf', liveExpireBefore)
@@ -47,6 +52,11 @@ var (
 		if redis.call('ZSCORE', providerLive, leaseID) ~= false then
 			return 1
 		end
+		-- Existing Live identities keep their leases, but every new provider
+		-- membership must respect queued owners even during regular-slot transfer.
+		local nowMilliseconds = now * 1000 + math.floor(tonumber(clock[2]) / 1000)
+		local head = pruneProviderWait(orderKey, expiryKey, nowMilliseconds)
+		if head and head ~= leaseID then return 0 end
 		local providerCount = redis.call('ZCARD', providerRegular) + redis.call('ZCARD', providerLive)
 		local userCount = redis.call('ZCARD', userRegular) + redis.call('ZCARD', userLive)
 		local allowance = 0
@@ -59,6 +69,8 @@ var (
 		redis.call('EXPIRE', providerLive, ttl)
 		redis.call('EXPIRE', userLive, ttl)
 		redis.call('EXPIRE', apiLive, ttl)
+		redis.call('ZREM', orderKey, leaseID)
+		redis.call('ZREM', expiryKey, leaseID)
 		return 1
 	`)
 
@@ -92,7 +104,9 @@ var (
 // prunes Live scores but counts ordinary sets as stored. A provider-side
 // duplicate returns success without refreshing the three memberships; callers
 // use RefreshLiveLease for renewal and release all three memberships after
-// the session ends.
+// the session ends. New lease identities must own the oldest valid provider
+// wait entry when one exists, including when replacing regular slots; successful
+// acquisition removes that wait entry in the same Redis operation.
 func (c *concurrencyCache) AcquireLiveLease(
 	ctx context.Context,
 	providerID int64,
@@ -116,6 +130,8 @@ func (c *concurrencyCache) AcquireLiveLease(
 		userSlotKey(userID),
 		liveUserSlotKey(userID),
 		liveAPIKeySlotKey(apiKeyID),
+		providerWaitOrderKey(providerID),
+		providerWaitExpiryKey(providerID),
 	}, providerMax, userMax, liveLeaseTTLSeconds, leaseID, replacing).Int()
 	return result == 1, err
 }

@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
@@ -234,17 +235,18 @@ func RunAlphaSearch(ctx context.Context, body []byte, maxSwitches int, ports Alp
 			ports.ObserveAlpha(AlphaEvent{Kind: "forward_canceled", Provider: selected, Outcome: outcome})
 			return nil
 		}
-		// Retryable classification and remaining provider allowance select a wait
-		// on delay and ctx.Done; when cancellation wins that select, return
-		// before the next selection.
+		// Eligible retries share active waiting with request admission. Cancellation
+		// stops silently, while exhausted admission retains the failure so a live
+		// caller receives an error without another provider attempt.
 		if outcome.Failure.RetryableOnSameProvider && failover.SameProviderRetryAllowed(outcome.Failure, retries[selected.ID], selection.RetryLimit) {
 			retries[selected.ID]++
 			delay := failover.SameProviderRetryDelayFor(outcome.Failure, retries[selected.ID])
 			ports.ObserveAlpha(AlphaEvent{Kind: "retry", Provider: selected, Outcome: outcome, RetryLimit: selection.RetryLimit, RetryCount: retries[selected.ID], RetryDelay: delay})
-			select {
-			case <-ctx.Done():
+			if !failover.SleepWithContext(ctx, delay) {
+				if ctx.Err() == nil {
+					return &AlphaFailure{Stage: "exhausted", Outcome: outcome}
+				}
 				return nil
-			case <-time.After(delay):
 			}
 			continue
 		}
@@ -254,6 +256,11 @@ func RunAlphaSearch(ctx context.Context, body []byte, maxSwitches int, ports Alp
 		ports.SwitchAlpha(selection)
 		excluded[selected.ID] = struct{}{}
 		last = outcome
+		// Rate-limit recovery must acquire a free replacement slot, so another
+		// saturated provider cannot turn immediate failover into a queued retry.
+		if outcome.Failure.StatusCode == http.StatusTooManyRequests {
+			ctx = scheduler.WithImmediateProviderSlot(ctx)
+		}
 		if switches >= maxSwitches {
 			return &AlphaFailure{Stage: "exhausted", Outcome: outcome}
 		}

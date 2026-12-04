@@ -3,6 +3,7 @@ package systemone
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
@@ -113,7 +114,7 @@ func Run(ctx context.Context, maxSwitches int, ports Ports) error {
 			if full, queueFull := errors.AsType[*scheduler.WaitQueueFullError](acquireErr); queueFull && full.SlotType == "provider" {
 				last = acquireErr
 				excluded[selected.ID] = struct{}{}
-				ctx = scheduler.WithImmediateProviderSlot(scheduler.WithPreservedSticky(ctx))
+				ctx = scheduler.WithImmediateProviderSlot(ctx)
 				continue
 			}
 			if acquireErr != nil {
@@ -144,6 +145,11 @@ func Run(ctx context.Context, maxSwitches int, ports Ports) error {
 		// finishes; the separate outer switch counter bounds how often this
 		// selection transition can occur.
 		excluded[selected.ID] = struct{}{}
+		// Rate-limit recovery already released its previous lease. Require an idle
+		// replacement so the next provider does not add another capacity queue.
+		if outcome.Failure.StatusCode == http.StatusTooManyRequests {
+			ctx = scheduler.WithImmediateProviderSlot(ctx)
+		}
 		ports.Switch()
 	}
 	return last
@@ -178,9 +184,13 @@ func runSelected(ctx context.Context, ports Ports) Outcome {
 		}
 		// Wait under the same provider slot after retry admission, with cancellation
 		// preventing another inference call even when the ordinary retry count would
-		// still permit it.
+		// still permit it. Admission exhaustion retains the upstream error while
+		// leaving the original request live for terminal formatting.
 		delay := failover.SameProviderRetryDelayFor(outcome.Failure, retries+1)
 		if !failover.SleepWithContext(ctx, delay) {
+			if ctx.Err() == nil {
+				return Outcome{Err: outcome.Err}
+			}
 			return Outcome{Err: ctx.Err()}
 		}
 	}

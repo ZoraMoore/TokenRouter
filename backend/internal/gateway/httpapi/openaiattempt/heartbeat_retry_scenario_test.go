@@ -15,6 +15,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
@@ -22,6 +23,7 @@ import (
 	textflow "github.com/TokenFlux/TokenRouter/internal/gateway/text"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // heartbeat_retry_scenario_test.go covers openai_chat_attempts.go,
@@ -523,4 +525,18 @@ func assertValidSSEStreamOnly(t *testing.T, body string) {
 		payload := strings.TrimPrefix(line, "data: ")
 		require.True(t, json.Valid([]byte(payload)), "invalid JSON in SSE data line: %q", payload)
 	}
+}
+
+// TestPrepareRateLimitRetryRequiresImmediateSlot covers a pre-output provider
+// switch without existing sticky affinity. Selection and execution receive the
+// same immediate-slot context while retaining the original health metadata.
+func TestPrepareRateLimitRetryRequiresImmediateSlot(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+	b := &responsesAttemptBridge{c: c, selectionCtx: c.Request.Context()}
+	failure := &textflow.AttemptFailure{Policy: &failover.FailureInfo{StatusCode: 429, RetryableOnSameProvider: true}}
+	b.PrepareRetry(failure, false)
+	require.True(t, scheduler.RequiresImmediateProviderSlot(b.Context()))
+	require.True(t, scheduler.RequiresImmediateProviderSlot(b.selectionCtx))
+	require.True(t, failure.Policy.RetryableOnSameProvider)
 }

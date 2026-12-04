@@ -3,6 +3,7 @@ package googleforward
 import (
 	"net/http"
 
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/ops"
@@ -23,7 +24,8 @@ import (
 // These are synchronous reference assignments within an attempt. Credential
 // selection occurs before retry binding; each request keeps the application
 // services, prepared bytes, context, and diagnostic output usable until retries
-// and response processing finish.
+// and response processing finish. Active retry waits use the same request
+// admission allowance as selection; upstream exchange time remains outside it.
 
 // antigravityRetryAdapter binds one attempt to the shared provider retry
 // service. Callers keep the selected provider, output, context, prepared bytes,
@@ -38,7 +40,7 @@ import (
 func (s *Antigravity) antigravityRetryAdapter(p antigravityRetryLoopParams) (*antigravity.RetryAdapter, antigravity.RetryInput) {
 	value := gatewayprovider.ExecutionRecord(p.provider)
 	factory := s.Retry
-	return factory.Bind(provideradapter.AntigravityRetryRequest{
+	adapter, input := factory.Bind(provideradapter.AntigravityRetryRequest{
 		Context:             p.ctx,
 		Provider:            value,
 		ModelStore:          p.providerRepo,
@@ -98,4 +100,8 @@ func (s *Antigravity) antigravityRetryAdapter(p antigravityRetryLoopParams) (*an
 
 		ClearSticky: func() { s.clearStickySession(p.ctx, p.groupID, p.sessionHash) },
 	})
+	// Gateway waits share the request's admission allowance, while upstream
+	// exchange time retains its original context and never consumes that allowance.
+	adapter.Options.Wait = failover.SleepWithContext
+	return adapter, input
 }

@@ -26,6 +26,7 @@ type mediaFrameStub struct {
 // realtimePortsStub injects credential, wait and handshake behavior for
 // admission assertions.
 type realtimePortsStub struct {
+	selectionErr error // injected initial selection failure
 	// selected supplies candidate IDs; released records slot cleanup, opened
 	// records handshake calls and failed records reporting. Serial tests
 	// compare these separate counts across failed and successful admission
@@ -72,6 +73,9 @@ func (f *mediaFrameStub) Close() error { f.closed++; *f.order = append(*f.order,
 // admission ownership rather than enforce actual routing eligibility or
 // cancellation.
 func (p *realtimePortsStub) SelectRealtime(_ context.Context, _ map[int64]struct{}) (provider.ProviderSnapshot, bool, error) {
+	if p.selectionErr != nil {
+		return provider.ProviderSnapshot{}, false, p.selectionErr
+	}
 	p.selected++
 	return provider.ProviderSnapshot{ID: int64(p.selected)}, true, nil
 }
@@ -178,4 +182,15 @@ func TestRealtimeQueueFullReselects(t *testing.T) {
 	require.Equal(t, 2, p.selected)
 	require.NoError(t, result.Lease.Close())
 	require.Equal(t, 1, p.released)
+}
+
+// TestRealtimeInitialCapacityFailurePreservesTimeout supplies a typed provider
+// timeout before any candidate is returned. The loop retains that exact error
+// for HTTP 429 rendering instead of replacing it with provider exhaustion.
+func TestRealtimeInitialCapacityFailurePreservesTimeout(t *testing.T) {
+	failure := &scheduler.ConcurrencyError{SlotType: "provider", IsTimeout: true}
+	p := &realtimePortsStub{selectionErr: failure}
+	result := OpenRealtime(context.Background(), "voice", time.Second, p)
+	require.ErrorIs(t, result.Err, failure)
+	require.Zero(t, p.opened)
 }

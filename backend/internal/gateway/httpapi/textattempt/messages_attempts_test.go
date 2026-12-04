@@ -10,9 +10,12 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
+	textflow "github.com/TokenFlux/TokenRouter/internal/gateway/text"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // messages_attempts_test.go verifies admission timing and client-disconnect
@@ -76,5 +79,20 @@ func TestMessagesAttemptBridge_ClientDisconnectSkipsFallback(t *testing.T) {
 			require.Equal(t, gatewayhttp.StatusClientClosedRequest, c.Writer.Status())
 			require.Zero(t, rec.Body.Len())
 		}
+	}
+}
+
+// TestMessagesPrepareRateLimitRetryRequiresImmediateSlot exercises the shared
+// adapter inherited by native and converted Gemini requests. A rate-limit
+// switch publishes immediate-slot policy without changing other failure classes.
+func TestMessagesPrepareRateLimitRetryRequiresImmediateSlot(t *testing.T) {
+	for _, status := range []int{429, 503} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+			bridge := &messageAttemptBridge{c: c}
+			bridge.PrepareRetry(&textflow.AttemptFailure{Policy: &failover.FailureInfo{StatusCode: status}}, false)
+			require.Equal(t, status == 429, scheduler.RequiresImmediateProviderSlot(bridge.Context()))
+		})
 	}
 }

@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
@@ -221,6 +222,11 @@ func RunEmbeddings(ctx context.Context, body []byte, maxSwitches int, ports Embe
 				ports.SwitchEmbedding(selected)
 				excluded[selected.ID] = struct{}{}
 				last = outcome
+				// Rate-limit recovery must acquire a free replacement slot, so another
+				// saturated provider cannot turn immediate failover into a queued retry.
+				if outcome.StatusCode == http.StatusTooManyRequests {
+					ctx = scheduler.WithImmediateProviderSlot(ctx)
+				}
 				if switches >= maxSwitches {
 					return &EmbeddingFailure{Stage: "exhausted", Outcome: outcome}
 				}

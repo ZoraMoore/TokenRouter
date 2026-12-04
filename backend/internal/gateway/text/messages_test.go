@@ -15,6 +15,7 @@ import (
 // messageFixture supplies serial Messages outcomes and records loop progress,
 // completion and final service evidence.
 type messageFixture struct {
+	rateLimitPrepared bool // rate-limit selection callback observed
 	// outcomes is retained as a read-only script whose entries Forward selects by
 	// its invocation counter. Mutable references inside each supplied outcome
 	// stay shared with the test.
@@ -276,4 +277,21 @@ func TestMessagesQueueRecoveryClearsRejectedObservation(t *testing.T) {
 	require.Equal(t, int64(2), observed.result.Provider.ID)
 	require.Equal(t, 1, p.completed)
 	require.Zero(t, p.penalties)
+}
+
+// PrepareRetry records rate-limit switching preparation for the next selection.
+func (p *messageFixture) PrepareRetry(failure *AttemptFailure, sameProvider bool) {
+	p.rateLimitPrepared = failure.Policy.StatusCode == 429 && !sameProvider
+}
+
+// TestMessagesRateLimitPreparesReplacementSelection supplies a rate limit before
+// output begins. The loop prepares immediate replacement selection before the
+// next attempt and completes only the successful provider.
+func TestMessagesRateLimitPreparesReplacementSelection(t *testing.T) {
+	cause := errors.New("rate limited")
+	p := &messageFixture{outcomes: []Outcome{{Err: cause, Failure: &AttemptFailure{Cause: cause, Policy: &failover.FailureInfo{StatusCode: 429, RetryNext: true, RetryableOnSameProvider: true}}}, {HasResult: true}}}
+	RunMessages(MessageOptions{MaxSwitches: 1}, p)
+	require.True(t, p.rateLimitPrepared)
+	require.Equal(t, 2, p.selected)
+	require.Equal(t, 1, p.completed)
 }

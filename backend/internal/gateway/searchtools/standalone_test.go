@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/search/contract"
 )
@@ -14,6 +15,8 @@ import (
 // standaloneStub supplies numbered providers and records
 // acquisition/execution/release ordering with configurable failures.
 type standaloneStub struct {
+	failureError   error    // optional scripted forwarding failure
+	immediate      []bool   // immediate-slot selection observations
 	selected       int      // current numbered provider fixture index
 	events         []string // observed selection and resource event order
 	failures       int      // number of initial execution failures
@@ -26,8 +29,9 @@ type standaloneStub struct {
 // exclusion on later invocations. A configured selection error returns
 // unavailable; otherwise a missing expected exclusion panics to expose
 // incorrect loop state.
-func (s *standaloneStub) Select(_ context.Context, _ string, excluded map[int64]struct{}) (Selection, bool, error) {
+func (s *standaloneStub) Select(ctx context.Context, _ string, excluded map[int64]struct{}) (Selection, bool, error) {
 	s.selected++
+	s.immediate = append(s.immediate, scheduler.RequiresImmediateProviderSlot(ctx))
 	s.events = append(s.events, "select")
 	if s.selectionError {
 		return Selection{}, false, errors.New("selection failed")
@@ -60,6 +64,9 @@ func (s *standaloneStub) Acquire(context.Context, Selection) (func(), bool, erro
 func (s *standaloneStub) Execute(context.Context, int64, StandaloneRequest, string, int) (*contract.SearchResponse, string, error) {
 	s.events = append(s.events, "execute")
 	if s.selected <= s.failures {
+		if s.failureError != nil {
+			return nil, "", s.failureError
+		}
 		return nil, "", errors.New("upstream failed")
 	}
 	return &contract.SearchResponse{}, "grok-native", nil
@@ -157,4 +164,18 @@ func TestStandaloneQueueFullPreservesLaterAdmissionError(t *testing.T) {
 	require.Equal(t, "concurrency", failure.Stage)
 	require.EqualError(t, failure.Cause, "slot failed")
 	require.Equal(t, 2, ports.selected)
+}
+
+// TestStandaloneRateLimitSelectsIdleReplacement returns a recoverable rate
+// limit from the first search. The failed provider is excluded and released
+// before selection requires immediate capacity from its replacement.
+func TestStandaloneRateLimitSelectsIdleReplacement(t *testing.T) {
+	p := &standaloneStub{failures: 1, failureError: &forwardcore.UpstreamFailoverError{StatusCode: 429}}
+	lease := scheduler.NewLease(context.Background(), scheduler.ReleaseOnCompletion)
+	defer lease.Release()
+	result, err := RunStandalone(context.Background(), StandaloneRequest{Query: "q"}, "model", 5, p, lease)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), result.ProviderID)
+	require.Equal(t, []bool{false, true}, p.immediate)
+	require.Equal(t, []string{"select", "acquire", "execute", "release", "select", "acquire", "execute"}, p.events)
 }

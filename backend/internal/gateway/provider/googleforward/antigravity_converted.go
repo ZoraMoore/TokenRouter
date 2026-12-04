@@ -384,6 +384,7 @@ func (s *Antigravity) ForwardConverted(
 				prefix,
 				isStickySession,
 				resp,
+				retry,
 			)
 		},
 		OutputError: func(outErr error) {
@@ -1014,6 +1015,7 @@ func (s *Antigravity) handleAntigravityConvertedTransportError(
 // PromptTooLongError before health observation, Google project-configuration
 // HTTP 400 requests retryable failover, OpenAI HTTP 401 attaches credential
 // rejection metadata, and terminal errors render in source's client format.
+// Retry-applied rate-limit health effects are reused instead of repeated.
 func (s *Antigravity) handleAntigravityConvertedHTTPError(
 	ctx context.Context,
 	c *attempt,
@@ -1022,6 +1024,7 @@ func (s *Antigravity) handleAntigravityConvertedHTTPError(
 	originalModel, prefix string,
 	isStickySession bool,
 	resp *http.Response,
+	retry *antigravity.RetryAdapter,
 ) error {
 	respBody := s.readUpstreamErrorBody(resp)
 	requestID := resp.Header.Get("x-request-id")
@@ -1061,7 +1064,11 @@ func (s *Antigravity) handleAntigravityConvertedHTTPError(
 		}
 	}
 
-	s.handleUpstreamError(ctx, prefix, targetProvider, resp.StatusCode, resp.Header, respBody, originalModel, 0, "", isStickySession)
+	// Retry handling may already have classified this exact rate-limit response.
+	// Preserve its health effects while the client error path retains the original status.
+	if !retry.RateLimitHealthHandled(resp.StatusCode) {
+		s.handleUpstreamError(ctx, prefix, targetProvider, resp.StatusCode, resp.Header, respBody, originalModel, 0, "", isStickySession)
+	}
 
 	// Recognized Google project-configuration HTTP 400 errors request replayable
 	// failover after health observation so the outer loop can retry or switch.

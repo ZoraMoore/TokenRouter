@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // inputTokenFixture supplies input-count outcomes and records selection,
@@ -16,7 +19,8 @@ import (
 type inputTokenFixture struct {
 	// ctx is returned for same-provider waiting. Tests supply a nonnil context,
 	// including an already canceled one to stop before the next scripted count.
-	ctx context.Context // context used for retry waiting
+	ctx               context.Context // context used for retry waiting
+	rateLimitPrepared bool            // replacement-selection preparation observed
 	// results retains the test's failure pointers. Forward advances its local
 	// queue and requires enough entries for the requested number of count
 	// invocations.
@@ -93,5 +97,45 @@ func TestInputTokensRetryBoundaries(t *testing.T) {
 		RunInputTokens(p, 1)
 		require.Equal(t, []bool{false, true}, p.excluded)
 		require.Equal(t, 2, p.forwarded)
+	})
+}
+
+// TestInputTokensRateLimitExcludesProviderBeforeRetry supplies a retryable pool
+// rate limit. Counting switches providers immediately and keeps its existing
+// switch allowance instead of retrying the exhausted account.
+func TestInputTokensRateLimitExcludesProviderBeforeRetry(t *testing.T) {
+	p := &inputTokenFixture{ctx: context.Background(), results: []*AttemptFailure{{Cause: errors.New("rate limited"), Policy: &failover.FailureInfo{StatusCode: 429, RetryNext: true, RetryableOnSameProvider: true}}, nil}}
+	RunInputTokens(p, 1)
+	require.Equal(t, []bool{false, true}, p.excluded)
+	require.Equal(t, 2, p.forwarded)
+}
+
+// PrepareRetry records rate-limit switching preparation for the next count.
+func (p *inputTokenFixture) PrepareRetry(failure *AttemptFailure, sameProvider bool) {
+	p.rateLimitPrepared = failure.Policy.StatusCode == 429 && !sameProvider
+}
+
+// TestInputTokensRateLimitPreparesReplacementSelection supplies an upstream
+// rate limit without any output. The adapter receives switching preparation
+// before the next counting request selects its replacement account.
+func TestInputTokensRateLimitPreparesReplacementSelection(t *testing.T) {
+	p := &inputTokenFixture{ctx: context.Background(), results: []*AttemptFailure{{Cause: errors.New("rate limited"), Policy: &failover.FailureInfo{StatusCode: 429, RetryNext: true}}, nil}}
+	RunInputTokens(p, 1)
+	require.True(t, p.rateLimitPrepared)
+	require.Equal(t, 2, p.selected)
+}
+
+// TestInputTokensAdmissionBudgetExhaustionDeliversFailure starts after earlier
+// admission consumed most of the shared allowance. A retry wait ends with the
+// existing failure while the original request remains available for error output.
+func TestInputTokensAdmissionBudgetExhaustionDeliversFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := scheduler.WithAdmissionBudget(context.Background())
+		require.True(t, failover.SleepWithContext(ctx, 750*time.Millisecond))
+		p := &inputTokenFixture{ctx: ctx, results: []*AttemptFailure{{Cause: errors.New("overloaded"), Policy: &failover.FailureInfo{StatusCode: 503, RetryNext: true, RetryableOnSameProvider: true}}}}
+		RunInputTokens(p, 3)
+		require.True(t, p.exhausted)
+		require.Equal(t, 1, p.forwarded)
+		require.NoError(t, ctx.Err())
 	})
 }

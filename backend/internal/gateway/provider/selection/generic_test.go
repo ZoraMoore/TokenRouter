@@ -497,7 +497,7 @@ func TestGatewayAdvancedSchedulerWeightedStickyKeepsStickyOnlyProvider(t *testin
 // TestGatewayAdvancedSchedulerEscapesNonOpenAIHardSticky raises failure
 // feedback beyond the group's escape threshold for a Gemini binding. Advanced
 // choice uses the healthy member while retaining the stored affinity,
-// protecting request-local escape.
+// protecting migration to the accepted healthy provider.
 func TestGatewayAdvancedSchedulerEscapesNonOpenAIHardSticky(t *testing.T) {
 	overrides := advancedSchedulerRegressionOverrides()
 	overrides.StickyWeightedEnabled = advancedSchedulerRegressionBool(false)
@@ -541,7 +541,7 @@ func TestGatewayAdvancedSchedulerEscapesNonOpenAIHardSticky(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, selection)
 	require.Equal(t, int64(16012), selection.Provider.Record.ID)
-	require.Equal(t, int64(16011), cache.sessionBindings["sticky"], "逃逸时保留原粘性绑定")
+	require.Equal(t, int64(16012), cache.sessionBindings["sticky"], "accepted migration publishes the latest sticky binding")
 	require.True(t, selection.AdvancedScheduler)
 }
 
@@ -1923,7 +1923,7 @@ func TestGatewayService_SelectProviderWithLoadAwareness(t *testing.T) {
 		require.NotNil(t, result)
 		require.NotNil(t, result.WaitPlan)
 		require.Equal(t, int64(1), result.Provider.Record.ID)
-		require.Equal(t, 0, concurrencyCache.loadBatchCalls)
+		require.Equal(t, 1, concurrencyCache.loadBatchCalls, "inspect peer capacity before accepting the sticky wait")
 	})
 
 	t.Run("负载批量查询失败-降级旧顺序选择", func(t *testing.T) {
@@ -1965,7 +1965,7 @@ func TestGatewayService_SelectProviderWithLoadAwareness(t *testing.T) {
 		require.Equal(t, int64(2), cache.sessionBindings["legacy"])
 	})
 
-	t.Run("模型路由-粘性提供商等待计划", func(t *testing.T) {
+	t.Run("model route migrates busy affinity to idle peer", func(t *testing.T) {
 		groupID := int64(20)
 		sessionHash := "route-sticky"
 
@@ -2024,8 +2024,11 @@ func TestGatewayService_SelectProviderWithLoadAwareness(t *testing.T) {
 		result, err := svc.SelectProviderWithLoadAwareness(ctx, &groupID, sessionHash, "claude-3-5-sonnet-20241022", nil)
 		require.NoError(t, err)
 		require.NotNil(t, result)
-		require.NotNil(t, result.WaitPlan)
-		require.Equal(t, int64(1), result.Provider.Record.ID)
+		require.Nil(t, result.WaitPlan)
+		require.True(t, result.Acquired)
+		require.Equal(t, int64(2), result.Provider.Record.ID)
+		require.Equal(t, int64(2), cache.sessionBindings[sessionHash])
+		result.ReleaseFunc()
 	})
 
 	t.Run("模型路由-粘性提供商命中", func(t *testing.T) {
@@ -2303,6 +2306,7 @@ func TestGatewayService_SelectProviderWithLoadAwareness(t *testing.T) {
 		cfg.Scheduling.LoadBatch.Enabled = true
 
 		concurrencyCache := &mockConcurrencyCache{
+			acquireResults: map[int64]bool{1: false, 2: false, 3: true},
 			loadMap: map[int64]*schedulercore.ProviderLoadInfo{
 				1: {ProviderID: 1, LoadRate: 100},
 				2: {ProviderID: 2, LoadRate: 100},

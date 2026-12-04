@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
@@ -120,26 +119,6 @@ func concurrencyBatchEntries() []concurrencyBatchEntry {
 			count:          (*concurrencyCache).GetAPIKeyConcurrencyBatch,
 		},
 	}
-}
-
-// newConcurrencyBatchTestCache returns a cache with a two-minute ordinary window.
-// The fixture owns its client and Redis server; both close after the test,
-// while the shorter Live window remains the production sixty-second value.
-func newConcurrencyBatchTestCache(t *testing.T) (*concurrencyCache, *miniredis.Miniredis) {
-	t.Helper()
-	server := miniredis.RunT(t)
-	client := redis.NewClient(&redis.Options{Addr: server.Addr()})
-	// The fixture owns this client, so close it before miniredis teardown and
-	// report cleanup failures alongside the test's command assertions.
-	t.Cleanup(func() {
-		require.NoError(t, client.Close())
-	})
-	// Client initialization sends metadata in its own pipeline; complete it
-	// before hooks record the adapter's TIME and batch commands.
-	require.NoError(t, client.Ping(context.Background()).Err())
-	cache, ok := NewConcurrencyCache(client, 2, 30).(*concurrencyCache)
-	require.True(t, ok)
-	return cache, server
 }
 
 // TestConcurrencyBatchOrdinaryAndLiveCounts seeds members around both expiration

@@ -37,9 +37,10 @@ import (
 // is released by the media loop. Result conversion clones upstream headers
 // and retains separate parsed, billing and upstream model values. Completion
 // reads client endpoint and network metadata synchronously, then captures
-// funding and provider data before worker submission. A failed selection uses
-// local model diagnosis, while forwarding failure appends a generic error
-// only before output changes.
+// funding and provider data before worker submission. Typed provider capacity
+// failures retain their local concurrency response before other selection
+// failures use model diagnosis. Forwarding failure appends a generic error only
+// before output changes.
 
 // embeddingRequestAdapter retains admitted request facts and current target
 // for serial Embeddings attempts.
@@ -198,6 +199,8 @@ func (p *embeddingRequestAdapter) ObserveEmbedding(event gatewaymedia.EmbeddingE
 // upstream failure when available.
 //
 // Capacity marking remains separate from an unavailable-model result.
+// Typed provider capacity failures take precedence over selection diagnosis,
+// including failures returned before a provider or wait plan was selected.
 // Exhausted classified failures pass their output-change state to terminal
 // handling. Client disconnections stop in the forward stage before generic
 // error synthesis, preserving committed output or selecting 499 via
@@ -209,7 +212,7 @@ func (p *embeddingRequestAdapter) renderFailure(f *gatewaymedia.EmbeddingFailure
 	if f == nil {
 		return
 	}
-	if f.Stage == "capacity" {
+	if f.Stage == "capacity" || scheduler.IsProviderCapacityError(f.Err) {
 		if gatewayhttp.FailoverClientGone(p.c) {
 			return
 		}

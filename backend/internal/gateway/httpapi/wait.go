@@ -30,7 +30,7 @@ import (
 // heartbeat encodings used by synchronous HTTP wait observers.
 const (
 	gatewayStreamHeartbeatBytesKey = "gateway_stream_heartbeat_bytes" // request heartbeat byte count
-	maxConcurrencyWait             = 30 * time.Second                 // default slot waiting budget
+	maxConcurrencyWait             = scheduler.AdmissionLimit         // default slot waiting budget
 	DefaultPingInterval            = 10 * time.Second                 // default wait heartbeat interval
 
 	// SSEPingFormatClaude is the Claude/Anthropic SSE ping format.
@@ -150,6 +150,8 @@ func (h *ConcurrencyHelper) TryAcquireUserSlot(ctx context.Context, userID int64
 // Successful callers release the combined callback after work, which ends user
 // admission before the auxiliary Key count.
 func (h *ConcurrencyHelper) TryAcquireUserSlotForAPIKey(ctx context.Context, userID int64, maxConcurrency int, apiKeyID int64) (func(), bool, error) {
+	ctx, finishAdmission := scheduler.BeginAdmission(ctx)
+	defer finishAdmission()
 	releaseFunc, acquired, err := h.TryAcquireUserSlot(ctx, userID, maxConcurrency)
 	if err != nil || !acquired {
 		return releaseFunc, acquired, err
@@ -183,7 +185,7 @@ func (h *ConcurrencyHelper) TryAcquireProviderSlot(ctx context.Context, provider
 }
 
 // AcquireUserSlotWithWait waits for user capacity using the default
-// thirty-second budget. It delegates Key-statistics tracking and request-lease
+// shared one-second budget. It delegates Key-statistics tracking and request-lease
 // publication; callers release accepted work at completion, while streaming
 // waits can commit keepalive output.
 func (h *ConcurrencyHelper) AcquireUserSlotWithWait(c *gin.Context, userID int64, maxConcurrency int, isStream bool, streamStarted *bool) (func(), error) {

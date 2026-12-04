@@ -603,7 +603,10 @@ func (s *ConcurrencyService) acquireProviderSlot(ctx context.Context, providerID
 		}, nil
 	}
 
-	requestID := GenerateRequestID()
+	requestID := providerWaiter(ctx, providerID, false)
+	if requestID == "" {
+		requestID = GenerateRequestID()
+	}
 
 	acquired, err := s.cache.AcquireProviderSlot(ctx, providerID, maxConcurrency, requestID)
 	if err != nil {
@@ -1124,18 +1127,41 @@ func (s *ConcurrencyService) EnterUserWait(ctx context.Context, id int64, limit 
 // underlying ownership policy decides whether a count was confirmed;
 // unconfirmed increments do not remove another request's waiting count.
 func (s *ConcurrencyService) EnterProviderWait(ctx context.Context, id int64, limit int) (WaitResult, error) {
+	requestScoped := HasAdmissionBudget(ctx)
+	ctx, finishAdmission := BeginAdmission(ctx)
+	defer finishAdmission()
 	operation, done, err := s.runtime.Enter(ctx, "EnterProviderWait")
 	if err != nil {
 		return WaitResult{}, err
+	}
+	if queue, ok := s.cache.(OrderedProviderWaitQueue); ok && requestScoped {
+		member := providerWaiter(operation, id, true)
+		allowed, err := queue.EnqueueProviderWait(operation, id, member, limit, AdmissionRemaining(operation))
+		if err != nil || !allowed {
+			clearProviderWaiter(operation, id, member)
+			done()
+			return WaitResult{}, err
+		}
+		// Queue expiry bounds cleanup after budget exhaustion. A live scope removes
+		// its own member immediately; runtime completion follows resource cleanup.
+		cleanup := func() {
+			remaining := AdmissionRemaining(operation)
+			if remaining > 0 {
+				cleanupCtx, cancel := context.WithTimeout(context.Background(), remaining)
+				defer cancel()
+				if err := queue.RemoveProviderWait(cleanupCtx, id, member); err != nil {
+					s.diagnostics.printf("service.concurrency", "Provider queue cleanup failed for %d: %v", id, err)
+				}
+			}
+			clearProviderWaiter(operation, id, member)
+		}
+		return WaitResult{Allowed: true, Ownership: WaitCounted, resource: NewLease(context.Background(), ReleaseOnCompletion, done, cleanup)}, nil
 	}
 	result, err := EnterProviderWait(operation, s.cache, id, limit, s.diagnostics)
 	if err != nil || !result.Allowed {
 		done()
 		return result, err
 	}
-	// Allowed waiting retains runtime ownership after admission I/O. Adopt the
-	// previous cleanup before done so Stop keeps waiting until the wait resource
-	// has finished release.
 	previous := result.resource
 	var release func()
 	if previous != nil {
@@ -1169,6 +1195,8 @@ func (s *ConcurrencyService) LiveLeases() LiveConcurrencyCache {
 // chosen release mode; an uncertain cache acquisition error cannot prove
 // whether a remote member was created.
 func (s *ConcurrencyService) AcquireProviderSlot(ctx context.Context, providerID int64, limit int) (*AcquireResult, error) {
+	ctx, finishAdmission := BeginAdmission(ctx)
+	defer finishAdmission()
 	operation, done, err := s.runtime.Enter(ctx, fmt.Sprintf("provider-slot:%d", providerID))
 	if err != nil {
 		return nil, err
@@ -1179,6 +1207,14 @@ func (s *ConcurrencyService) AcquireProviderSlot(ctx context.Context, providerID
 		return result, err
 	}
 	release := NewLease(context.Background(), ReleaseOnCompletion, done, result.ReleaseFunc).Release
+	if limit > 0 && operation.Err() != nil {
+		release()
+		if original := AdmissionParent(ctx).Err(); original != nil {
+			return nil, original
+		}
+		return nil, &ConcurrencyError{SlotType: "provider", IsTimeout: true}
+	}
+
 	// Return capacity when shutdown won after acquisition. Client cancellation
 	// still follows the caller's chosen release mode through request ownership.
 	if stopErr := s.runtime.Context().Err(); stopErr != nil {
@@ -1202,6 +1238,8 @@ func (s *ConcurrencyService) AcquireProviderSlot(ctx context.Context, providerID
 // without automatically attaching it to a request lease, so higher-level user
 // admission adopts that resource.
 func (s *ConcurrencyService) AcquireUserSlot(ctx context.Context, userID int64, limit int) (*AcquireResult, error) {
+	ctx, finishAdmission := BeginAdmission(ctx)
+	defer finishAdmission()
 	operation, done, err := s.runtime.Enter(ctx, fmt.Sprintf("user-slot:%d", userID))
 	if err != nil {
 		return nil, err
@@ -1212,6 +1250,14 @@ func (s *ConcurrencyService) AcquireUserSlot(ctx context.Context, userID int64, 
 		return result, err
 	}
 	release := NewLease(context.Background(), ReleaseOnCompletion, done, result.ReleaseFunc).Release
+	if limit > 0 && operation.Err() != nil {
+		release()
+		if original := AdmissionParent(ctx).Err(); original != nil {
+			return nil, original
+		}
+		return nil, &ConcurrencyError{SlotType: "user", IsTimeout: true}
+	}
+
 	// Return capacity when shutdown won after acquisition. Client cancellation
 	// still follows the caller's chosen release mode through request ownership.
 	if stopErr := s.runtime.Context().Err(); stopErr != nil {
@@ -1222,7 +1268,7 @@ func (s *ConcurrencyService) AcquireUserSlot(ctx context.Context, userID int64, 
 	return result, nil
 }
 
-// TrackAPIKeySlot records statistics within a detached runtime operation and
+// TrackAPIKeySlot records statistics within the request admission allowance and
 // returns idempotent cleanup. Missing receiver or stopped runtime produces a
 // no-op callback, while allowed tracking retains runtime registration until
 // its cleanup is released by the request owner.
@@ -1230,7 +1276,15 @@ func (s *ConcurrencyService) TrackAPIKeySlot(ctx context.Context, id int64) func
 	if s == nil {
 		return func() {}
 	}
-	operation, done, err := s.runtime.Enter(context.WithoutCancel(nonNilContext(ctx)), fmt.Sprintf("apikey-slot:%d", id))
+	ctx = nonNilContext(ctx)
+	if HasAdmissionBudget(ctx) {
+		var finishAdmission func()
+		ctx, finishAdmission = BeginAdmission(ctx)
+		defer finishAdmission()
+	} else {
+		ctx = context.WithoutCancel(ctx)
+	}
+	operation, done, err := s.runtime.Enter(ctx, fmt.Sprintf("apikey-slot:%d", id))
 	if err != nil {
 		// Shutdown rejected statistics work before tracking began. Return an empty
 		// cleanup callback so this monitoring failure supplies no owned member.

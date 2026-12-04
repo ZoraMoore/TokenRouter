@@ -2572,11 +2572,10 @@ func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionSticky(t *testi
 	}
 }
 
-// TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyBusyKeepsSticky
-// fills the hard-bound advanced target with sticky escape disabled. Selection
-// returns its wait plan despite another target's capacity, protecting
-// configured affinity retention under load.
-func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyBusyKeepsSticky(t *testing.T) {
+// TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyBusyMigratesToIdle
+// fills the bound provider while an eligible peer remains idle. The peer must
+// receive the request immediately and become its latest persisted session binding.
+func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyBusyMigratesToIdle(t *testing.T) {
 	ctx := context.Background()
 	groupID := int64(10100)
 	ctx = withAdvancedSchedulerTestGroup(ctx, groupID)
@@ -2621,7 +2620,7 @@ func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyBusyKeeps
 	concurrencyCache := schedulerTestConcurrencyCache{
 		acquireResults: map[int64]bool{
 			21001: false, // The sticky provider is full.
-			21002: true,  // The alternative is available while hard session affinity keeps the bound target preferred.
+			21002: true,  // The idle alternative receives capacity before any waiting begins.
 		},
 		waitCounts: map[int64]int{
 			21001: 999,
@@ -2659,18 +2658,19 @@ func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyBusyKeeps
 	require.NoError(t, err)
 	require.NotNil(t, selection)
 	require.NotNil(t, selection.Provider)
-	require.Equal(t, int64(21001), selection.Provider.Record.ID, "busy sticky provider should remain selected")
-	require.False(t, selection.Acquired)
-	require.NotNil(t, selection.WaitPlan)
-	require.Equal(t, int64(21001), selection.WaitPlan.ProviderID)
-	require.Equal(t, "session_hash", decision.Layer)
-	require.True(t, decision.StickySessionHit)
+	require.Equal(t, int64(21002), selection.Provider.Record.ID)
+	require.True(t, selection.Acquired)
+	require.Nil(t, selection.WaitPlan)
+	require.Equal(t, openAIProviderScheduleLayerLoadBalance, decision.Layer)
+	require.False(t, decision.StickySessionHit)
+	require.Equal(t, int64(21002), cache.sessionBindings["openai:session_hash_sticky_busy"])
+	selection.ReleaseFunc()
 }
 
 // TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyEscapeByTTFT
 // first keeps latency feedback below the escape threshold, then raises its EWMA
 // through slower samples. Choice moves this request to the backup while
-// retaining the stored session binding.
+// publishing the accepted provider as the latest session binding.
 func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyEscapeByTTFT(t *testing.T) {
 	ctx := context.Background()
 	groupID := int64(10101)
@@ -2750,7 +2750,7 @@ func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyEscapeByT
 	require.Equal(t, int64(21102), selection.Provider.Record.ID)
 	require.Equal(t, openAIProviderScheduleLayerLoadBalance, decision.Layer)
 	require.False(t, decision.StickySessionHit)
-	require.Equal(t, int64(21101), cache.sessionBindings["openai:session_hash_sticky_ttft"])
+	require.Equal(t, int64(21102), cache.sessionBindings["openai:session_hash_sticky_ttft"])
 	if selection.ReleaseFunc != nil {
 		selection.ReleaseFunc()
 	}
@@ -2758,7 +2758,7 @@ func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyEscapeByT
 
 // TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyEscapeByErrorRate
 // accumulates failures across the configured EWMA threshold. Choice retains
-// affinity below the limit and escapes afterward while keeping the binding,
+// affinity below the limit and publishes the accepted backup after escape,
 // protecting threshold-sensitive request behavior.
 func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyEscapeByErrorRate(t *testing.T) {
 	ctx := context.Background()
@@ -2810,7 +2810,7 @@ func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyEscapeByE
 	require.Equal(t, int64(21202), selection.Provider.Record.ID)
 	require.Equal(t, openAIProviderScheduleLayerLoadBalance, decision.Layer)
 	require.False(t, decision.StickySessionHit)
-	require.Equal(t, int64(21201), cache.sessionBindings["openai:session_hash_sticky_error_rate"])
+	require.Equal(t, int64(21202), cache.sessionBindings["openai:session_hash_sticky_error_rate"])
 	if selection.ReleaseFunc != nil {
 		selection.ReleaseFunc()
 	}
@@ -2869,11 +2869,10 @@ func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyBusyEscap
 	}
 }
 
-// TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyEscapeDisabledKeepsLegacyBehavior
-// supplies slow and failed feedback with escape disabled. Advanced choice
-// retains the bound provider's wait plan, protecting the configured switch over
-// observed performance.
-func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyEscapeDisabledKeepsLegacyBehavior(t *testing.T) {
+// TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyEscapeDisabledStillPrefersIdleCapacity
+// supplies slow and failed feedback with escape disabled. Capacity selection
+// still migrates to an eligible idle peer before any provider waiting begins.
+func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyEscapeDisabledStillPrefersIdleCapacity(t *testing.T) {
 	ctx := context.Background()
 	groupID := int64(10104)
 	ctx = withAdvancedSchedulerTestGroup(ctx, groupID)
@@ -2920,11 +2919,12 @@ func TestOpenAIGatewayService_SelectProviderWithScheduler_SessionStickyEscapeDis
 	require.NoError(t, err)
 	require.NotNil(t, selection)
 	require.NotNil(t, selection.Provider)
-	require.Equal(t, int64(21401), selection.Provider.Record.ID)
-	require.NotNil(t, selection.WaitPlan)
-	require.Equal(t, int64(21401), selection.WaitPlan.ProviderID)
-	require.Equal(t, "session_hash", decision.Layer)
-	require.True(t, decision.StickySessionHit)
+	require.Equal(t, int64(21402), selection.Provider.Record.ID)
+	require.True(t, selection.Acquired)
+	require.Nil(t, selection.WaitPlan)
+	require.Equal(t, openAIProviderScheduleLayerLoadBalance, decision.Layer)
+	require.False(t, decision.StickySessionHit)
+	selection.ReleaseFunc()
 }
 
 // TestOpenAIGatewayService_SelectProviderWithScheduler_SubscriptionPriorityChoosesSubscriptionPoolFirst
@@ -4097,11 +4097,10 @@ func TestDefaultOpenAIProviderScheduler_IsProviderTransportCompatible_Branches(t
 	require.False(t, scheduler.isProviderTransportCompatible(provider, egress.OpenAIUpstreamTransportResponsesWebsocketV2Ingress))
 }
 
-// TestOpenAIGatewayService_SelectProviderWithScheduler_StickyWeightedDoesNotFallbackOutsideTopK
-// binds a lower-scoring provider outside a one-member Top-K pool. A busy Top-K
-// target returns its own wait plan, protecting weighted affinity from adding an
-// out-of-pool fallback.
-func TestOpenAIGatewayService_SelectProviderWithScheduler_StickyWeightedDoesNotFallbackOutsideTopK(t *testing.T) {
+// TestOpenAIGatewayService_SelectProviderWithScheduler_StickyWeightedUsesIdleProviderOutsideTopK
+// binds a lower-scoring provider outside a one-member Top-K sample. A busy
+// preferred target must yield to that eligible idle provider before waiting.
+func TestOpenAIGatewayService_SelectProviderWithScheduler_StickyWeightedUsesIdleProviderOutsideTopK(t *testing.T) {
 	ctx := context.Background()
 	groupID := int64(101081)
 	ctx = withAdvancedSchedulerTestGroup(ctx, groupID)
@@ -4145,6 +4144,10 @@ func TestOpenAIGatewayService_SelectProviderWithScheduler_StickyWeightedDoesNotF
 	}}
 	concurrencyCache := schedulerTestConcurrencyCache{
 		acquireResults: map[int64]bool{38001: false, 38002: true},
+		loadMap: map[int64]*schedulercore.ProviderLoadInfo{
+			38001: {ProviderID: 38001, CurrentConcurrency: 1, LoadRate: 100},
+			38002: {ProviderID: 38002, CurrentConcurrency: 1, LoadRate: 100},
+		},
 	}
 	svc := newCompatibleSelectionForTest(CompatibleDependencies{
 		Reads: Reads{Providers: schedulerGroupAwareOpenAIProviderRepo{schedulerTestOpenAIProviderRepo{providers: providers}}},
@@ -4167,13 +4170,12 @@ func TestOpenAIGatewayService_SelectProviderWithScheduler_StickyWeightedDoesNotF
 	require.NoError(t, err)
 	require.NotNil(t, selection)
 	require.NotNil(t, selection.Provider)
-	// A full Top-K candidate 38001 returns its own wait plan.
-	require.Equal(t, int64(38001), selection.Provider.Record.ID)
-	require.False(t, selection.Acquired)
-	require.NotNil(t, selection.WaitPlan)
-	require.Equal(t, int64(38001), selection.WaitPlan.ProviderID)
+	require.Equal(t, int64(38002), selection.Provider.Record.ID)
+	require.True(t, selection.Acquired)
+	require.Nil(t, selection.WaitPlan)
 	require.Equal(t, openAIProviderScheduleLayerLoadBalance, decision.Layer)
-	require.False(t, decision.StickySessionHit)
+	require.True(t, decision.StickySessionHit)
+	selection.ReleaseFunc()
 }
 
 // TestOpenAIGatewayService_SelectProviderWithScheduler_SubscriptionPriorityWaitsOnBusySubscriptionWhenRegularUnusable

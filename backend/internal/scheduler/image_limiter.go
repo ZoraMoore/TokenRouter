@@ -53,6 +53,12 @@ func (l *ImageConcurrencyLimiter) TryAcquire(enabled bool, limit int) (func(), b
 // idempotent release callback; a failed wait returns false with nil release,
 // and nil ctx uses a background context.
 func (l *ImageConcurrencyLimiter) Acquire(ctx context.Context, enabled bool, limit int, wait bool, timeout time.Duration, maxWaiting int) (func(), bool) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx, finishAdmission := BeginAdmission(ctx)
+	defer finishAdmission()
+	timeout = min(timeout, AdmissionLimit)
 	return l.acquire(ctx, enabled, limit, wait, timeout, maxWaiting)
 }
 

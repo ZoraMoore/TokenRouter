@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -16,6 +17,7 @@ import (
 // responseFixture supplies serial Responses outcomes and records retries,
 // partial handling and completion callbacks.
 type responseFixture struct {
+	ctx context.Context // optional request admission context
 	// outcomes is retained and read by the Forward cursor. Mutable result
 	// references inside its entries remain shared, and exhausted scripts yield
 	// Stop for terminal fixture handling.
@@ -41,8 +43,15 @@ type capacityResponseFixture struct {
 	selectionErrorAfterAcquires int             // admission count before selection failure
 }
 
-// Context returns an active background context for Responses fixture waiting.
-func (*responseFixture) Context() context.Context { return context.Background() }
+// Context supplies the fixture request lifetime used for Responses waiting.
+// An omitted context uses a live background context so existing scenarios
+// exercise ordinary retry behavior without installing admission state.
+func (p *responseFixture) Context() context.Context {
+	if p.ctx != nil {
+		return p.ctx
+	}
+	return context.Background()
+}
 
 // CanAttempt permits each scripted Responses fixture execution to select again.
 func (*responseFixture) CanAttempt() bool { return true }
@@ -268,4 +277,34 @@ func TestResponsesAcquiredReplacementClearsQueueFailure(t *testing.T) {
 	require.Equal(t, 1, p.waited)
 	require.ErrorIs(t, p.terminalErr, scheduler.ErrNoAvailableProviders)
 	require.Nil(t, p.terminalFailure)
+}
+
+// TestResponsesRateLimitSwitchesBeforeSameProviderRetry supplies a pool failure
+// with a live retry window. The next attempt selects another provider without
+// consuming the original provider's delay or retry count.
+func TestResponsesRateLimitSwitchesBeforeSameProviderRetry(t *testing.T) {
+	cause := errors.New("rate limited")
+	failure := &AttemptFailure{Cause: cause, Policy: &failover.FailureInfo{StatusCode: 429, RetryNext: true, RetryableOnSameProvider: true, SameProviderRetryDelay: time.Millisecond, SameProviderRetryDeadline: time.Now().Add(2 * time.Minute)}}
+	p := &responseFixture{outcomes: []ResponseOutcome{{Outcome: Outcome{Err: cause, Failure: failure}}, {Outcome: Outcome{HasResult: true}}}}
+	RunResponses(ResponseOptions{MaxSwitches: 1}, p)
+	require.Equal(t, []int64{1, 2}, p.providers)
+	require.Zero(t, p.waited)
+	require.Equal(t, 1, p.completed)
+}
+
+// TestResponsesAdmissionBudgetExhaustionDeliversFailure supplies a retry delay
+// longer than the request's shared allowance. The loop formats the existing
+// failure after one second without canceling the original request or forwarding again.
+func TestResponsesAdmissionBudgetExhaustionDeliversFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cause := errors.New("overloaded")
+		ctx := scheduler.WithAdmissionBudget(context.Background())
+		p := &responseFixture{ctx: ctx, outcomes: []ResponseOutcome{{Outcome: Outcome{Err: cause, Failure: &AttemptFailure{Cause: cause, Policy: &failover.FailureInfo{StatusCode: 503, RetryNext: true, RetryableOnSameProvider: true, SameProviderRetryDelay: 2 * time.Second}}}}}}
+		started := time.Now()
+		RunResponses(ResponseOptions{MaxSwitches: 3}, p)
+		require.Equal(t, 1, p.exhausted)
+		require.Equal(t, 1, p.forwarded)
+		require.Equal(t, time.Second, time.Since(started))
+		require.NoError(t, ctx.Err())
+	})
 }

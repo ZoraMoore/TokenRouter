@@ -175,7 +175,7 @@ func (b *messageAttemptBridge) Select(excluded map[int64]struct{}) (textflow.Sel
 // diagnosis; model-not-found retains its diagnostic message, while other cases
 // record applicable capacity limitation and provider-unavailability details.
 func (b *messageAttemptBridge) FirstSelectionFailure(err error, fallbackUsed bool) {
-	if _, queueFull := errors.AsType[*scheduler.WaitQueueFullError](err); queueFull {
+	if scheduler.IsProviderCapacityError(err) {
 		b.binding().handleConcurrencyError(b.c, err, "provider", *b.streamStarted)
 		return
 	}
@@ -291,9 +291,6 @@ func (b *messageAttemptBridge) Acquire() (bool, error) {
 			ctx := b.c.Request.Context()
 			if ctx.Err() == nil && ((!*b.streamStarted && !b.c.Writer.Written()) || gatewayhttp.StreamHasOnlyHeartbeats(b.c)) {
 				ctx = scheduler.WithImmediateProviderSlot(ctx)
-				if b.hasBoundSession {
-					ctx = scheduler.WithPreservedSticky(ctx)
-				}
 				b.c.Request = b.c.Request.WithContext(ctx)
 				return false, &scheduler.WaitQueueFullError{SlotType: "provider"}
 			}
@@ -733,6 +730,18 @@ func (b *messageAttemptBridge) PolicyFailure(err error) {
 		gatewayhttp.MarkOpsClientBusinessLimited(b.c, gatewayhttp.OpsClientBusinessLimitedReasonLocalPolicyDenied)
 		b.binding().errorResponse(b.c, http.StatusBadRequest, "invalid_request_error", original.Message)
 	}
+}
+
+// PrepareRetry applies rate-limit admission policy before another provider is
+// selected. The loop invokes it only after output safety and switch admission
+// succeed; other failures retain the request's existing selection context.
+func (b *messageAttemptBridge) PrepareRetry(failure *textflow.AttemptFailure, sameProvider bool) {
+	if sameProvider || failure == nil || failure.Policy == nil || failure.Policy.StatusCode != http.StatusTooManyRequests {
+		return
+	}
+	// The next candidate must have an available slot because queueing on another
+	// saturated account would delay a rate-limit switch after its upstream failure.
+	b.c.Request = b.c.Request.WithContext(scheduler.WithImmediateProviderSlot(b.Context()))
 }
 
 // Switched delegates provider-switch observation for the current retained

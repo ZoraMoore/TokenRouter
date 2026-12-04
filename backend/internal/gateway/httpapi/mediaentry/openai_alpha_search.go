@@ -45,8 +45,7 @@ import (
 // alphaRequestAdapter retains request identity and the current provider
 // across serial AlphaSearch attempts.
 type alphaRequestAdapter struct {
-	hasBoundSession bool     // affinity exists before the first selection
-	h               *Runtime // shared application media bindings
+	h *Runtime // shared application media bindings
 	// c, apiKey and subscription retain admitted HTTP authentication and funding.
 	// Completion captures their recording values synchronously before submission,
 	// leaving request-local state with the HTTP owner throughout serial attempts.
@@ -143,14 +142,6 @@ func (h *Runtime) recordAlphaSearchUsage(
 // false with any error; successful results include that target's configured
 // same-provider retry allowance.
 func (p *alphaRequestAdapter) SelectAlpha(ctx context.Context, excluded map[int64]struct{}) (gatewaymedia.AlphaSelection, bool, error) {
-	// Capture prior affinity before selection can create a fresh binding. Capacity
-	// overflow retains only an existing session's owner across temporary replacements.
-	if p.selection == nil && p.sessionHash != "" && p.h.bindings.Common.Sessions.StickyProviderID != nil {
-		p.hasBoundSession = p.h.bindings.Common.Sessions.StickyProviderID(ctx, p.apiKey.GroupID, p.sessionHash) > 0
-	}
-	if scheduler.RequiresImmediateProviderSlot(ctx) && p.hasBoundSession {
-		ctx = scheduler.WithPreservedSticky(ctx)
-	}
 	selected, _, err := p.h.bindings.Common.Selection.SelectProviderWithSchedulerForCapability(ctx, p.apiKey.GroupID, "", p.sessionHash, p.requestedModel, excluded, egress.OpenAIUpstreamTransportHTTPSSE, providercore.OpenAIEndpointCapabilityAlphaSearch, false, false, capability.PlatformOpenAI)
 	p.selection = selected
 	if selected == nil || selected.Provider == nil {
@@ -162,13 +153,11 @@ func (p *alphaRequestAdapter) SelectAlpha(ctx context.Context, excluded map[int6
 // AcquireAlpha obtains capacity for the retained target after successful
 // selection. The snapshot parameter is informational; the media loop releases
 // returned cleanup when forwarding ends before scheduling feedback or
-// completion.
+// completion. Immediate recovery keeps the shared request budget while allowing
+// ordinary session bindings to move to the newly accepted provider.
 func (p *alphaRequestAdapter) AcquireAlpha(ctx context.Context, _ gatewaymedia.AlphaSelection) (func(), bool, error) {
 	if scheduler.RequiresImmediateProviderSlot(ctx) {
 		requestCtx := scheduler.WithImmediateProviderSlot(p.c.Request.Context())
-		if p.hasBoundSession {
-			requestCtx = scheduler.WithPreservedSticky(requestCtx)
-		}
 		p.c.Request = p.c.Request.WithContext(requestCtx)
 	}
 	release, acquired, err := p.h.bindings.Common.Support.AcquireResponsesProviderSlotWithError(p.c, p.apiKey.GroupID, p.sessionHash, p.selection, false, p.streamStarted, p.reqLog)
@@ -291,11 +280,13 @@ func (p *alphaRequestAdapter) ObserveAlpha(e gatewaymedia.AlphaEvent) {
 // Capacity marking remains separate from model denial, and logging uses the
 // retained selected target. A usable shared stream-state pointer and request
 // logger are required by these presentation paths.
+// Typed provider capacity failures precede model diagnosis even when they arise
+// during selection, preserving local queue and concurrency response codes.
 func (p *alphaRequestAdapter) renderFailure(f *gatewaymedia.AlphaFailure) {
 	if f == nil {
 		return
 	}
-	if f.Stage == "capacity" {
+	if f.Stage == "capacity" || scheduler.IsProviderCapacityError(f.Err) {
 		if gatewayhttp.FailoverClientGone(p.c) {
 			return
 		}

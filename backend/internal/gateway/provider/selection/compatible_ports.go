@@ -26,7 +26,18 @@ import (
 // Protocol, privacy, parent health, model, and transport callbacks read their
 // associated target at the stage the core requests. Credential hydration and
 // result conversion use the same lookup, carrying release handles and wait
-// plans back to the gateway after selection.
+// plans back to the gateway after selection. Ranking shares parent snapshots
+// across candidates, while final Fresh and Recheck callbacks keep uncached
+// parent health and protocol reads before accepting execution capacity.
+
+// parentSelectionCacheKey identifies parent observations used only by ranking callbacks.
+type parentSelectionCacheKey struct{}
+
+// parentSelectionCache retains parent records within one serial selection scope.
+// Fresh and Recheck callbacks receive the original context and bypass these observations.
+type parentSelectionCache struct {
+	providers map[int64]*gatewayprovider.ExecutionProvider // parent observations by identity
+}
 
 // platformSelector builds a compatible scheduler adapter using a background
 // context when no request context is supplied.
@@ -66,6 +77,13 @@ func (s *compatiblePicker) platformSelectorForContext(reqCtx context.Context) (*
 			slog.Debug(event, args...)
 		}
 	}
+	// One admission scope can poll capacity repeatedly. Retain each bucket's
+	// snapshot while successful acquisition still invokes uncached execution revalidation.
+	pools := make(map[admissionPoolKey]admissionPool)
+	parents := &parentSelectionCache{providers: make(map[int64]*gatewayprovider.ExecutionProvider)}
+	parentContext := func(ctx context.Context) context.Context {
+		return context.WithValue(ctx, parentSelectionCacheKey{}, parents)
+	}
 	ports := schedulercore.PlatformSelectionPorts{
 		BasicStickyTTL: openaiStickySessionTTL, CheckPricing: s.service.CheckGroupModelRestriction,
 		Hydrate: func(ctx context.Context, a *schedulercore.FlowProvider) (*schedulercore.FlowProvider, error) {
@@ -77,7 +95,7 @@ func (s *compatiblePicker) platformSelectorForContext(reqCtx context.Context) (*
 			return s.service.openAIProviderPassesPrivacyRequirement(ctx, id, scope.oldProvider(a))
 		},
 		ShadowAllowed: func(ctx context.Context, a *schedulercore.FlowProvider) bool {
-			return s.service.shadowProtocolsAllowed(ctx, scope.oldProvider(a))
+			return s.service.shadowProtocolsAllowed(parentContext(ctx), scope.oldProvider(a))
 		},
 		ParentHealthy: func(a *schedulercore.FlowProvider, lookup func(int64) *schedulercore.FlowProvider) bool {
 			return provider.ParentHealthyForShadow(gatewayprovider.ExecutionRecord(scope.oldProvider(a)), func(id int64) *provider.Record {
@@ -85,7 +103,7 @@ func (s *compatiblePicker) platformSelectorForContext(reqCtx context.Context) (*
 			})
 		},
 		ParentLookup: func(ctx context.Context) func(int64) *schedulercore.FlowProvider {
-			lookup := s.service.parentProviderLookup(ctx)
+			lookup := s.service.parentProviderLookup(parentContext(ctx))
 			return func(id int64) *schedulercore.FlowProvider { return scope.provider(lookup(id)) }
 		},
 		NeedsGroupCheck: s.service.NeedsUpstreamGroupRestriction,
@@ -93,10 +111,10 @@ func (s *compatiblePicker) platformSelectorForContext(reqCtx context.Context) (*
 			return s.service.UpstreamRoutingModelRestricted(ctx, id, scope.oldProvider(a), model, compact)
 		},
 		BasicEligible: func(ctx context.Context, a *schedulercore.FlowProvider, platform, model string, compact bool, capability provider.OpenAIEndpointCapability) bool {
-			return s.service.basicCandidateEligibilityReason(ctx, scope.oldProvider(a), platform, model, compact, capability) == ""
+			return s.service.basicCandidateEligibilityReason(parentContext(ctx), scope.oldProvider(a), platform, model, compact, capability) == ""
 		},
 		BasicFailureReason: func(ctx context.Context, a *schedulercore.FlowProvider, platform, model string, compact bool, capability provider.OpenAIEndpointCapability) string {
-			return s.service.basicCandidateEligibilityReason(ctx, scope.oldProvider(a), platform, model, compact, capability)
+			return s.service.basicCandidateEligibilityReason(parentContext(ctx), scope.oldProvider(a), platform, model, compact, capability)
 		},
 		CompleteAcquired: func(ctx context.Context, a *schedulercore.FlowProvider, release func()) (*schedulercore.FlowSelection, error) {
 			v, err := s.service.newAcquiredSelectionResult(ctx, scope.oldProvider(a), release)
@@ -116,7 +134,7 @@ func (s *compatiblePicker) platformSelectorForContext(reqCtx context.Context) (*
 			return scope.selection(v), err
 		},
 		RequestCompatible: func(ctx context.Context, a *schedulercore.FlowProvider, input schedulercore.PlatformSelectionInput) (bool, string) {
-			return s.isProviderRequestCompatibleReason(ctx, scope.oldProvider(a), input)
+			return s.isProviderRequestCompatibleReason(parentContext(ctx), scope.oldProvider(a), input)
 		},
 		TransportCompatible: func(a *schedulercore.FlowProvider, transport string) bool {
 			return s.isProviderTransportCompatible(scope.oldProvider(a), egress.OpenAIUpstreamTransport(transport))
@@ -131,6 +149,7 @@ func (s *compatiblePicker) platformSelectorForContext(reqCtx context.Context) (*
 		},
 		GetSchedulable: func(ctx context.Context, id int64) (*schedulercore.FlowProvider, error) {
 			v, err := s.service.getSchedulableProvider(ctx, id)
+			rememberAdmissionReadError(ctx, err)
 			return scope.provider(v), err
 		},
 		ClearSticky: func(a *schedulercore.FlowProvider, model string) bool {
@@ -153,10 +172,25 @@ func (s *compatiblePicker) platformSelectorForContext(reqCtx context.Context) (*
 		TeamLimited: func(a *schedulercore.FlowProvider, model string, now time.Time) bool {
 			return isGrokTeamModelRateLimited(scope.oldProvider(a), model, now)
 		},
-		ModelQuotaBlocked: provider.IsGrokModelQuotaBlocked, Acquire: s.service.tryAcquireProviderSlot,
+		ModelQuotaBlocked: provider.IsGrokModelQuotaBlocked,
+		Acquire: func(ctx context.Context, id int64, limit int) (*schedulercore.AcquireResult, error) {
+			result, err := s.service.tryAcquireProviderSlot(ctx, id, limit)
+			rememberAdmissionReadError(ctx, err)
+			return result, err
+		},
 		ListCandidates: func(ctx context.Context, id *int64, platform string) ([]schedulercore.FlowProvider, error) {
+			key := admissionPoolKey{groupID: derefGroupID(id), platform: platform}
+			if cached, ok := pools[key]; ok {
+				return cached.providers, nil
+			}
 			v, err := s.service.listSchedulableProviders(ctx, id, platform)
-			return scope.values(v), err
+			values := scope.values(v)
+			// Capacity polling shares one initial pool snapshot. Fresh and Recheck
+			// remain uncached so accepted slots cannot bypass current provider eligibility.
+			if err == nil {
+				pools[key] = admissionPool{providers: values}
+			}
+			return values, err
 		},
 		RuntimeBlocked: func(a *schedulercore.FlowProvider, model string) bool {
 			return s.service.isOpenAIProviderRequestRuntimeBlocked(reqCtx, scope.oldProvider(a), model)
@@ -186,8 +220,8 @@ func (s *compatiblePicker) platformSelectorForContext(reqCtx context.Context) (*
 	}
 	if available && s.service.providerRepo != nil {
 		ports.ReadProviderDB = func(ctx context.Context, id int64) (*schedulercore.FlowProvider, error) {
-			v, err := s.service.providerRepo.GetByID(ctx, id)
-			return scope.provider(v), err
+			v := s.lookupShadowParentProvider(parentContext(ctx), id)
+			return scope.provider(v), nil
 		}
 	}
 	var concurrency *schedulercore.ConcurrencyService

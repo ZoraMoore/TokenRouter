@@ -197,7 +197,7 @@ func (h prefixHook) prefixCmd(cmd redisclient.Cmder) {
 	// fixture setup and subsequent reads address the same test-owned Redis data.
 	case "get", "getdel", "set", "setnx", "setex", "psetex", "incr", "decr", "incrby", "expire", "pexpire", "ttl", "pttl",
 		"hgetall", "hget", "hset", "hdel", "hincrbyfloat", "exists",
-		"zadd", "zcard", "zrange", "zrangebyscore", "zrem", "zremrangebyscore", "zrevrange", "zrevrangebyscore", "zscore":
+		"zadd", "zcard", "zcount", "zrange", "zrangebyscore", "zrem", "zremrangebyscore", "zrevrange", "zrevrangebyscore", "zscore":
 		prefixOne(1)
 	// Prefix each MGET key individually because one batch result must retain the
 	// original order of values requested inside this test namespace.

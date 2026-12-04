@@ -101,12 +101,11 @@ func ClassifyOpenAICompatibleNoProviderErrorFromGin(
 // capacity is exhausted. Business, transport, and cancellation errors remain
 // available to their normal handlers instead of being rewritten as queue pressure.
 func providerQueueRejection(err error, last *text.AttemptFailure) error {
-	var queueFull *scheduler.WaitQueueFullError
-	if errors.As(err, &queueFull) && queueFull.SlotType == "provider" {
+	if scheduler.IsProviderCapacityError(err) {
 		return err
 	}
 	if errors.Is(err, scheduler.ErrNoAvailableProviders) && last != nil &&
-		errors.As(last.Cause, &queueFull) && queueFull.SlotType == "provider" {
+		scheduler.IsProviderCapacityError(last.Cause) {
 		return last.Cause
 	}
 	return nil

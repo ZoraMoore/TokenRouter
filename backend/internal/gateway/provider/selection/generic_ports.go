@@ -201,6 +201,9 @@ func (s *Generic) genericSelector() (*schedulercore.GenericSelector, *projection
 			slog.Debug(event, args...)
 		}
 	}
+	// One admission scope can poll capacity repeatedly. Retain each bucket's
+	// snapshot while successful acquisition still invokes uncached execution revalidation.
+	pools := make(map[admissionPoolKey]admissionPool)
 	ports := schedulercore.GenericSelectionPorts{
 		ForcePlatform: func(ctx context.Context) (string, bool) {
 			value, ok := apikey.ForcePlatformFromContext(ctx)
@@ -221,6 +224,7 @@ func (s *Generic) genericSelector() (*schedulercore.GenericSelector, *projection
 		RoutingProviderIDsForRequest: s.routingProviderIDsForRequest,
 		GetSchedulableProvider: func(ctx context.Context, id int64) (*schedulercore.FlowProvider, error) {
 			v, err := s.getSchedulableProvider(ctx, id)
+			rememberAdmissionReadError(ctx, err)
 			return scope.provider(v), err
 		},
 		IsProviderInGroup: func(a *schedulercore.FlowProvider, id *int64) bool {
@@ -237,8 +241,12 @@ func (s *Generic) genericSelector() (*schedulercore.GenericSelector, *projection
 		GroupMappedModelForProviderLayer:   s.groupMappedModelForProviderLayer,
 		DebugModelRoutingEnabled:           s.debugModelRoutingEnabled,
 		NeedsUpstreamGroupRestrictionCheck: s.needsUpstreamGroupRestrictionCheck,
-		TryAcquireProviderSlot:             s.tryAcquireProviderSlot,
-		PrefetchedSticky:                   prefetchedStickyProviderIDFromContext,
+		TryAcquireProviderSlot: func(ctx context.Context, id int64, limit int) (*schedulercore.AcquireResult, error) {
+			result, err := s.tryAcquireProviderSlot(ctx, id, limit)
+			rememberAdmissionReadError(ctx, err)
+			return result, err
+		},
+		PrefetchedSticky: prefetchedStickyProviderIDFromContext,
 		SetProviderError: func(ctx context.Context, id int64, message string) error {
 			return s.setProviderError(ctx, id, message)
 		},
@@ -257,8 +265,18 @@ func (s *Generic) genericSelector() (*schedulercore.GenericSelector, *projection
 			return s.resolvePlatform(ctx, id, scope.oldGroup(g))
 		},
 		ListSchedulableProviders: func(ctx context.Context, id *int64, platform string, forced bool) ([]schedulercore.FlowProvider, bool, error) {
+			key := admissionPoolKey{groupID: derefGroupID(id), platform: platform, forced: forced}
+			if cached, ok := pools[key]; ok {
+				return cached.providers, cached.mixed, nil
+			}
 			v, mixed, err := s.listSchedulableProviders(ctx, id, platform, forced)
-			return scope.values(v), mixed, err
+			values := scope.values(v)
+			// Waiting sweeps reuse their initial candidate snapshot to avoid repeated
+			// pool reads. Acquired execution still hydrates and rechecks its current record.
+			if err == nil {
+				pools[key] = admissionPool{providers: values, mixed: mixed}
+			}
+			return values, mixed, err
 		},
 		WithRPMPrefetch: func(ctx context.Context, v []schedulercore.FlowProvider) context.Context {
 			return s.withRPMPrefetch(ctx, scope.oldValues(v))

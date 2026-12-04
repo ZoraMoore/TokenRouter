@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
@@ -16,10 +18,10 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/scheduler/rediscache/codec"
 )
 
-// Snapshot tests work with provider Records while the Redis cache stores
-// SnapshotProvider values through its codec. Thin adapters expose those
-// records for assertions, and fixed historical JSON fixtures compare storage
-// bytes after whitespace compaction.
+// helpers_test.go supplies shared snapshot adapters and isolated concurrency
+// fixtures for Redis adapter tests. Snapshot adapters expose provider records
+// and historical JSON assertions, while concurrency fixtures own their Redis
+// clients and use the same short ordinary-slot lifetime across admission tests.
 
 // schedulerCache adapts core snapshot values to provider Records for storage
 // test assertions.
@@ -115,4 +117,24 @@ func historicalSchedulerPayload(t *testing.T, kind string) []byte {
 	var compact bytes.Buffer
 	require.NoError(t, json.Compact(&compact, value))
 	return compact.Bytes()
+}
+
+// newConcurrencyBatchTestCache returns a cache with a two-minute ordinary window.
+// The fixture owns its client and Redis server; both close after the test,
+// while the shorter Live window remains the production sixty-second value.
+func newConcurrencyBatchTestCache(t *testing.T) (*concurrencyCache, *miniredis.Miniredis) {
+	t.Helper()
+	server := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: server.Addr()})
+	// The fixture owns this client, so close it before miniredis teardown and
+	// report cleanup failures alongside the test's command assertions.
+	t.Cleanup(func() {
+		require.NoError(t, client.Close())
+	})
+	// Client initialization sends metadata in its own pipeline; complete it
+	// before hooks record the adapter's TIME and batch commands.
+	require.NoError(t, client.Ping(context.Background()).Err())
+	cache, ok := NewConcurrencyCache(client, 2, 30).(*concurrencyCache)
+	require.True(t, ok)
+	return cache, server
 }

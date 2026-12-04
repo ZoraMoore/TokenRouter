@@ -101,7 +101,7 @@ func (b *nativeGeminiAttemptBridge) Select(excluded map[int64]struct{}) (textflo
 // failures retain selection details in their message and may record routing
 // capacity limitation before Google error output.
 func (b *nativeGeminiAttemptBridge) FirstSelectionFailure(err error, _ bool) {
-	if _, queueFull := errors.AsType[*scheduler.WaitQueueFullError](err); queueFull {
+	if scheduler.IsProviderCapacityError(err) {
 		status, _, _, message := gatewayhttp.ConcurrencyErrorResponse(err, "provider")
 		gatewayhttp.WriteGoogleError(b.c, status, message)
 		return
@@ -178,9 +178,6 @@ func (b *nativeGeminiAttemptBridge) Acquire() (bool, error) {
 			ctx := b.c.Request.Context()
 			if ctx.Err() == nil && ((!*b.streamStarted && !b.c.Writer.Written()) || gatewayhttp.StreamHasOnlyHeartbeats(b.c)) {
 				ctx = scheduler.WithImmediateProviderSlot(ctx)
-				if b.hasBoundSession {
-					ctx = scheduler.WithPreservedSticky(ctx)
-				}
 				b.c.Request = b.c.Request.WithContext(ctx)
 				return false, &scheduler.WaitQueueFullError{SlotType: "provider"}
 			}

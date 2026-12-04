@@ -178,7 +178,7 @@ func testProviderAdmissionTiming(t *testing.T, path string, build func(messageAt
 						require.Equal(t, "provider", full.SlotType)
 						require.Equal(t, scenario.name == "queue_full_heartbeat", c.Writer.Written())
 						require.True(t, scheduler.RequiresImmediateProviderSlot(c.Request.Context()))
-						require.Equal(t, scenario.name != "queue_full_fresh", scheduler.PreserveStickyFromContext(c.Request.Context()))
+						require.Equal(t, scenario.immediate, scheduler.PreserveStickyFromContext(c.Request.Context()))
 					} else {
 						require.NoError(t, err)
 					}

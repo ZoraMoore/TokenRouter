@@ -14,10 +14,12 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	"github.com/TokenFlux/TokenRouter/internal/billing"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	gatewaysession "github.com/TokenFlux/TokenRouter/internal/gateway/session"
 	textflow "github.com/TokenFlux/TokenRouter/internal/gateway/text"
 	"github.com/TokenFlux/TokenRouter/internal/identity/httpapi/authctx"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // Count entry fixtures record routing, funding, selection, and forwarding
@@ -264,4 +266,19 @@ func TestResponsesInputTokens_PreviousResponseIDValidation(t *testing.T) {
 		require.Contains(t, p.events, "input-select:resp_owned_7")
 		require.Contains(t, p.events, "input-forward")
 	})
+}
+
+// TestInputTokensPrepareRateLimitRetryRequiresImmediateSlot supplies a classified
+// count failure before replacement selection. Only a rate-limit switch marks
+// the HTTP context for immediately available provider admission.
+func TestInputTokensPrepareRateLimitRetryRequiresImmediateSlot(t *testing.T) {
+	for _, status := range []int{429, 503} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses/input_tokens", nil)
+			bridge := &inputTokensAttemptBridge{c: c}
+			bridge.PrepareRetry(&textflow.AttemptFailure{Policy: &failover.FailureInfo{StatusCode: status}}, false)
+			require.Equal(t, status == 429, scheduler.RequiresImmediateProviderSlot(bridge.Context()))
+		})
+	}
 }

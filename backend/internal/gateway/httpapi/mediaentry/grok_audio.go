@@ -282,6 +282,7 @@ func (p *grokVoiceAdapter) ForwardVoice(ctx context.Context, _ providercore.Prov
 	}
 	if failure, ok := errors.AsType[*forwardcore.UpstreamFailoverError](err); ok {
 		outcome.RetryNext = failure.ShouldRetryNextProvider()
+		outcome.StatusCode = failure.StatusCode
 	}
 	return outcome
 }

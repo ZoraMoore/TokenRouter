@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -34,6 +35,22 @@ import (
 type noSlotSchedulerTestConcurrencyCache struct {
 	schedulerTestConcurrencyCache     // base compatible capacity fixture
 	acquireCalls                  int // forbidden acquisition call count
+}
+
+// admissionMigrationCache makes a peer available after the request joins the
+// preferred provider's queue. All mutation belongs to one serial selection.
+type admissionMigrationCache struct {
+	schedulerTestConcurrencyCache       // shared load and release behavior
+	queued                        bool  // request owns a queue position
+	queuedID                      int64 // selected waiting provider identity
+	removedID                     int64 // released waiting provider identity
+}
+
+// admissionOwnedCapacityCache exposes one atomic physical slot across requests.
+// Its occupancy detects premature release from an expired admission scope.
+type admissionOwnedCapacityCache struct {
+	schedulerTestConcurrencyCache             // shared load observation implementation
+	occupied                      atomic.Bool // one held provider slot
 }
 
 // groupAwareStubOpenAIProviderRepo supplies compatible records with explicit
@@ -645,11 +662,10 @@ func TestOpenAISelectProviderWithLoadAwareness_StickyWaitPlan(t *testing.T) {
 	}
 }
 
-// TestOpenAISelectProviderWithLoadAwareness_StickyCapacitySpilloverKeepsBinding
-// fills both the bound target's slot and its permitted queue. Another target
-// serves this request while the stored binding remains unchanged, protecting
-// temporary spillover affinity.
-func TestOpenAISelectProviderWithLoadAwareness_StickyCapacitySpilloverKeepsBinding(t *testing.T) {
+// TestOpenAISelectProviderWithLoadAwareness_StickyCapacitySpilloverMigratesBinding
+// fills the bound target's slot while its queue still has room. Another target
+// serves the request immediately and becomes the stored binding for later calls.
+func TestOpenAISelectProviderWithLoadAwareness_StickyCapacitySpilloverMigratesBinding(t *testing.T) {
 	sessionHash := "sticky-spillover"
 	groupID := int64(1)
 	repo := selectionProviderFixture{
@@ -663,7 +679,7 @@ func TestOpenAISelectProviderWithLoadAwareness_StickyCapacitySpilloverKeepsBindi
 	}
 	concurrencyCache := selectionConcurrencyFixture{
 		acquireResults: map[int64]bool{1: false, 2: true},
-		waitCounts:     map[int64]int{1: 1},
+		waitCounts:     map[int64]int{1: 0},
 		loadMap: map[int64]*schedulercore.ProviderLoadInfo{
 			1: {ProviderID: 1, LoadRate: 100},
 			2: {ProviderID: 2, LoadRate: 10},
@@ -689,7 +705,7 @@ func TestOpenAISelectProviderWithLoadAwareness_StickyCapacitySpilloverKeepsBindi
 	require.NotNil(t, selection.Provider)
 	require.Equal(t, int64(2), selection.Provider.Record.ID, "capacity spillover should use the other provider for this request")
 	require.True(t, selection.Acquired)
-	require.Equal(t, int64(1), cache.sessionBindings["openai:"+sessionHash], "capacity spillover must not migrate the durable sticky binding")
+	require.Equal(t, int64(2), cache.sessionBindings["openai:"+sessionHash], "successful capacity migration updates session affinity")
 	if selection.ReleaseFunc != nil {
 		selection.ReleaseFunc()
 	}
@@ -857,7 +873,8 @@ func TestOpenAISelectProviderWithLoadAwareness_NoCandidates(t *testing.T) {
 }
 
 // TestOpenAISelectProviderWithLoadAwareness_AllFullWaitPlan supplies an
-// eligible pool reporting full load. Selection returns a wait plan, protecting
+// eligible pool with full load and denied physical capacity. Selection returns
+// a wait plan, protecting
 // temporary capacity handling when the provider's hard qualification still
 // passes.
 func TestOpenAISelectProviderWithLoadAwareness_AllFullWaitPlan(t *testing.T) {
@@ -869,6 +886,7 @@ func TestOpenAISelectProviderWithLoadAwareness_AllFullWaitPlan(t *testing.T) {
 	}
 	cache := &schedulerTestGatewayCache{}
 	concurrencyCache := selectionConcurrencyFixture{
+		acquireResults: map[int64]bool{1: false},
 		loadMap: map[int64]*schedulercore.ProviderLoadInfo{
 			1: {ProviderID: 1, LoadRate: 100},
 		},
@@ -2144,4 +2162,201 @@ func TestOpenAIImmediateProviderSlotSkipsBusyCandidates(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestOpenAIIdleFirstSelectionMigratesSticky marks a capacity recovery
+// after provider one has been excluded. Both basic acquisition strategies must
+// prefer the idle peer, retain migration, and wait only when all peers are busy.
+func TestOpenAIIdleFirstSelectionMigratesSticky(t *testing.T) {
+	for _, loadBatch := range []bool{false, true} {
+		for _, allBusy := range []bool{false, true} {
+			t.Run(fmt.Sprintf("batch=%t/all_busy=%t", loadBatch, allBusy), func(t *testing.T) {
+				groupID := int64(1)
+				session := "capacity-recovery"
+				providers := make([]gatewayprovider.ExecutionProvider, 0, 3)
+				for id := int64(1); id <= 3; id++ {
+					providers = append(providers, gatewayprovider.ExecutionProvider{Record: providercore.Record{
+						ID: id, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth,
+						Credentials:  map[string]any{"model_whitelist": []string{"*"}},
+						LoadLocation: time.LoadLocation, Status: billing.StatusActive,
+						Schedulable: true, Concurrency: 1, Priority: int(id), GroupIDs: []int64{groupID},
+					}})
+				}
+				cache := &schedulerTestGatewayCache{sessionBindings: map[string]int64{"openai:" + session: 2}}
+				concurrency := selectionConcurrencyFixture{
+					acquireResults: map[int64]bool{1: true, 2: false, 3: !allBusy},
+					waitCounts:     map[int64]int{2: 0},
+					loadMap: map[int64]*schedulercore.ProviderLoadInfo{
+						2: {ProviderID: 2, LoadRate: 0},
+						3: {ProviderID: 3, LoadRate: 0},
+					},
+				}
+				cfg := &config.Config{}
+				cfg.Scheduling.LoadBatch.Enabled = loadBatch
+				cfg.Scheduling.StickyProviderWait.MaxWaiting = 3
+				svc := newCompatibleSelectionForTest(CompatibleDependencies{
+					Reads:  Reads{Providers: selectionProviderFixture{providers: providers}},
+					Shared: Shared{Cache: cache, Concurrency: schedulercore.NewConcurrencyService(concurrency, schedulercore.Diagnostics{})},
+				}, cfg)
+				ctx := t.Context()
+				selection, err := svc.SelectProviderWithLoadAwareness(ctx, &groupID, session, "gpt-4", map[int64]struct{}{1: {}})
+				if allBusy {
+					require.NoError(t, err)
+					require.NotNil(t, selection.WaitPlan)
+				} else {
+					require.NoError(t, err)
+					require.NotNil(t, selection)
+					require.True(t, selection.Acquired)
+					require.Nil(t, selection.WaitPlan)
+					require.Equal(t, int64(3), selection.Provider.Record.ID)
+					selection.ReleaseFunc()
+				}
+				if allBusy {
+					require.Equal(t, int64(2), cache.sessionBindings["openai:"+session])
+				} else {
+					require.Equal(t, int64(3), cache.sessionBindings["openai:"+session])
+					concurrency.acquireResults[2] = true
+					again, againErr := svc.SelectProviderWithLoadAwareness(ctx, &groupID, session, "gpt-4", map[int64]struct{}{1: {}})
+					require.NoError(t, againErr)
+					require.Equal(t, int64(3), again.Provider.Record.ID)
+					again.ReleaseFunc()
+				}
+			})
+		}
+	}
+}
+
+// TestOpenAIAdmissionWaitUsesNewlyIdleProvider starts with every provider busy.
+// Once the request queues on its old binding, an idle peer must serve it and
+// become the new binding while the original queue position is released.
+func TestOpenAIAdmissionWaitUsesNewlyIdleProvider(t *testing.T) {
+	for _, advanced := range []bool{false, true} {
+		t.Run(fmt.Sprintf("advanced=%t", advanced), func(t *testing.T) {
+			groupID := int64(71)
+			ctx := schedulercore.WithAdmissionBudget(t.Context())
+			if advanced {
+				ctx = withAdvancedSchedulerTestGroup(ctx, groupID)
+			}
+			providers := []gatewayprovider.ExecutionProvider{}
+			for id := int64(1); id <= 2; id++ {
+				providers = append(providers, gatewayprovider.ExecutionProvider{Record: providercore.Record{
+					ID: id, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey,
+					Status: billing.StatusActive, Schedulable: true, Concurrency: 1, Priority: int(id),
+					GroupIDs: []int64{groupID}, Credentials: map[string]any{"model_whitelist": []string{"*"}},
+				}})
+			}
+			cache := &schedulerTestGatewayCache{sessionBindings: map[string]int64{"openai:queue-move": 1}}
+			var released []int64
+			capacity := &admissionMigrationCache{schedulerTestConcurrencyCache: schedulerTestConcurrencyCache{releasedIDs: &released}}
+			cfg := &config.Config{}
+			cfg.Scheduling.LoadBatch.Enabled = true
+			cfg.Scheduling.StickyProviderWait.MaxWaiting = 3
+			svc := newCompatibleSelectionForTest(CompatibleDependencies{
+				Reads:  Reads{Providers: selectionProviderFixture{providers: providers}},
+				Shared: Shared{Cache: cache, Concurrency: schedulercore.NewConcurrencyService(capacity, schedulercore.Diagnostics{})},
+			}, cfg)
+			var selected *gatewayprovider.SelectionResult
+			var err error
+			if advanced {
+				selected, _, err = svc.SelectProviderWithScheduler(ctx, &groupID, "", "queue-move", "gpt-4", nil, "", false)
+			} else {
+				selected, err = svc.SelectProviderWithLoadAwareness(ctx, &groupID, "queue-move", "gpt-4", nil)
+			}
+			require.NoError(t, err)
+			require.NotNil(t, selected)
+			require.True(t, selected.Acquired)
+			require.Nil(t, selected.WaitPlan)
+			require.Equal(t, int64(2), selected.Provider.Record.ID)
+			require.Equal(t, int64(2), cache.sessionBindings["openai:queue-move"])
+			require.Equal(t, int64(1), capacity.queuedID)
+			require.Equal(t, int64(1), capacity.removedID)
+			require.Empty(t, released, "admission scope cancellation must not release active execution capacity")
+			selected.ReleaseFunc()
+			require.Equal(t, []int64{2}, released)
+		})
+	}
+}
+
+// AcquireProviderSlot exposes the peer only after queue admission has occurred.
+// The original provider stays busy so the result proves cross-provider migration.
+func (c *admissionMigrationCache) AcquireProviderSlot(_ context.Context, id int64, _ int, _ string) (bool, error) {
+	return c.queued && id == 2, nil
+}
+
+// IncrementProviderWaitCount admits one request and records its original provider.
+// The following selection sweep observes the newly available peer without sleeping.
+func (c *admissionMigrationCache) IncrementProviderWaitCount(_ context.Context, id int64, _ int) (bool, error) {
+	c.queued = true
+	c.queuedID = id
+	return true, nil
+}
+
+// DecrementProviderWaitCount records cleanup after migration or waiting failure.
+// Clearing queued state makes duplicate or missing ownership observable in tests.
+func (c *admissionMigrationCache) DecrementProviderWaitCount(_ context.Context, id int64) error {
+	c.queued = false
+	c.removedID = id
+	return nil
+}
+
+// TestProviderSelectionLeaseSurvivesAdmissionAllowance acquires through the actual
+// basic and advanced selection entry points, then outlives the admission limit.
+// A separate request must remain blocked until execution explicitly releases its slot.
+func TestProviderSelectionLeaseSurvivesAdmissionAllowance(t *testing.T) {
+	for _, advanced := range []bool{false, true} {
+		t.Run(fmt.Sprintf("advanced=%t", advanced), func(t *testing.T) {
+			groupID := int64(72)
+			ctx := schedulercore.WithAdmissionBudget(t.Context())
+			if advanced {
+				ctx = withAdvancedSchedulerTestGroup(ctx, groupID)
+			}
+			providers := []gatewayprovider.ExecutionProvider{{Record: providercore.Record{
+				ID: 1, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey,
+				Status: billing.StatusActive, Schedulable: true, Concurrency: 1, GroupIDs: []int64{groupID},
+				Credentials: map[string]any{"model_whitelist": []string{"*"}},
+			}}}
+			capacity := &admissionOwnedCapacityCache{}
+			service := schedulercore.NewConcurrencyService(capacity, schedulercore.Diagnostics{})
+			cfg := &config.Config{}
+			cfg.Scheduling.LoadBatch.Enabled = true
+			svc := newCompatibleSelectionForTest(CompatibleDependencies{
+				Reads:  Reads{Providers: selectionProviderFixture{providers: providers}},
+				Shared: Shared{Concurrency: service},
+			}, cfg)
+			var selected *gatewayprovider.SelectionResult
+			var err error
+			if advanced {
+				selected, _, err = svc.SelectProviderWithScheduler(ctx, &groupID, "", "", "gpt-4", nil, "", false)
+			} else {
+				selected, err = svc.SelectProviderWithLoadAwareness(ctx, &groupID, "", "gpt-4", nil)
+			}
+			require.NoError(t, err)
+			require.True(t, selected.Acquired)
+			defer selected.ReleaseFunc()
+			// Let the temporary admission deadline pass before a distinct request probes
+			// the same physical slot; execution ownership must remain independently live.
+			time.Sleep(schedulercore.AdmissionLimit + 50*time.Millisecond)
+			blocked, err := service.AcquireProviderSlot(t.Context(), 1, 1)
+			require.NoError(t, err)
+			require.False(t, blocked.Acquired)
+			selected.ReleaseFunc()
+			accepted, err := service.AcquireProviderSlot(t.Context(), 1, 1)
+			require.NoError(t, err)
+			require.True(t, accepted.Acquired)
+			accepted.ReleaseFunc()
+		})
+	}
+}
+
+// AcquireProviderSlot atomically admits only one request to the physical slot.
+// A competing request observes the occupied state until the lease calls release.
+func (c *admissionOwnedCapacityCache) AcquireProviderSlot(context.Context, int64, int, string) (bool, error) {
+	return c.occupied.CompareAndSwap(false, true), nil
+}
+
+// ReleaseProviderSlot makes the physical slot available to a later request.
+// Atomic storage keeps context-driven cleanup and explicit release safe to observe.
+func (c *admissionOwnedCapacityCache) ReleaseProviderSlot(context.Context, int64, string) error {
+	c.occupied.Store(false)
+	return nil
 }

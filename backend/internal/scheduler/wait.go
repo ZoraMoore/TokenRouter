@@ -28,6 +28,13 @@ const (
 	WaitUncertain                       // admission with unconfirmed increment
 )
 
+// OrderedProviderWaitQueue gives each confirmed waiter a stable, expiring FIFO identity.
+// Implementations order admissions at the shared store and remove only the supplied member.
+type OrderedProviderWaitQueue interface {
+	EnqueueProviderWait(context.Context, int64, string, int, time.Duration) (bool, error)
+	RemoveProviderWait(context.Context, int64, string) error
+}
+
 // WaitCounters reads and updates user and provider wait counts.
 type WaitCounters interface {
 	// IncrementWaitCount admits one user waiter below maxWait and reports

@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"time"
@@ -26,8 +27,8 @@ import (
 // with jitter so concurrent waiters distribute repeated acquisition attempts
 // over time.
 const (
-	InitialBackoff    = 100 * time.Millisecond
-	MaxBackoff        = 2 * time.Second
+	InitialBackoff    = 40 * time.Millisecond
+	MaxBackoff        = 60 * time.Millisecond
 	backoffMultiplier = 1.5
 )
 
@@ -130,6 +131,9 @@ func ObserveAdmission(ctx context.Context) {
 // its own completion registration. Timing observers receive the queued interval
 // minus capacity-check execution, keeping slow cache operations in processing.
 func (s *ConcurrencyService) WaitForSlot(parent context.Context, slotType string, id int64, limit int, timeout time.Duration, immediate bool, observer WaitObserver) (func(), error) {
+	parent, finishAdmission := BeginAdmission(parent)
+	defer finishAdmission()
+	timeout = min(timeout, AdmissionLimit)
 	operation, finish, err := s.runtime.Enter(parent, "slot-wait")
 	if err != nil {
 		return nil, err
@@ -149,6 +153,10 @@ func (s *ConcurrencyService) WaitForSlot(parent context.Context, slotType string
 			return nil, err
 		}
 		if result.Acquired {
+			if ctx.Err() != nil {
+				result.ReleaseFunc()
+				return nil, &ConcurrencyError{SlotType: slotType, IsTimeout: true}
+			}
 			return result.ReleaseFunc, nil
 		}
 	}
@@ -179,11 +187,11 @@ func (s *ConcurrencyService) WaitForSlot(parent context.Context, slotType string
 	for {
 		select {
 		case <-ctx.Done():
-			if err := parent.Err(); err != nil {
+			if err := AdmissionParent(parent).Err(); err != nil {
 				return nil, err
 			}
-			if operation.Err() != nil {
-				return nil, operation.Err()
+			if s.runtime.Context().Err() != nil {
+				return nil, s.runtime.Context().Err()
 			}
 			return nil, &ConcurrencyError{SlotType: slotType, IsTimeout: true}
 		case <-ping:
@@ -204,6 +212,10 @@ func (s *ConcurrencyService) WaitForSlot(parent context.Context, slotType string
 				return nil, err
 			}
 			if result.Acquired {
+				if ctx.Err() != nil {
+					result.ReleaseFunc()
+					return nil, &ConcurrencyError{SlotType: slotType, IsTimeout: true}
+				}
 				return result.ReleaseFunc, nil
 			}
 			backoff = NextBackoff(backoff)
@@ -223,6 +235,8 @@ func (s *ConcurrencyService) WaitForSlot(parent context.Context, slotType string
 // callback returns user capacity before key statistics, and options.Mode
 // determines whether client cancellation can invoke that cleanup.
 func (s *ConcurrencyService) AcquireUser(ctx context.Context, options UserAcquireOptions) (*Lease, WaitResult, error) {
+	ctx, finishAdmission := BeginAdmission(ctx)
+	defer finishAdmission()
 	result, err := s.AcquireUserSlot(ctx, options.UserID, options.Limit)
 	if err != nil {
 		return nil, WaitResult{}, err
@@ -258,7 +272,7 @@ func (s *ConcurrencyService) AcquireUser(ctx context.Context, options UserAcquir
 		// callback. Their release order is user first, followed by key
 		// statistics, regardless of the outer cancellation cleanup
 		// trigger.
-		combined := NewLease(ctx, options.Mode, func() {
+		combined := NewLease(AdmissionParent(ctx), options.Mode, func() {
 			lease.Release()
 			if keyRelease != nil {
 				keyRelease()
@@ -266,7 +280,7 @@ func (s *ConcurrencyService) AcquireUser(ctx context.Context, options UserAcquir
 		})
 		return combined, waited, nil
 	}
-	return NewLease(ctx, options.Mode, lease.Release), waited, nil
+	return NewLease(AdmissionParent(ctx), options.Mode, lease.Release), waited, nil
 }
 
 // NextBackoff returns the next slot-poll delay after growing the previous
@@ -295,4 +309,24 @@ func NextBackoff(current time.Duration) time.Duration {
 		return MaxBackoff
 	}
 	return jittered
+}
+
+// IsProviderCapacityError identifies local provider queue refusal and wait expiry.
+// User admission and infrastructure failures retain their separate classifications.
+func IsProviderCapacityError(err error) bool {
+	if full, ok := errors.AsType[*WaitQueueFullError](err); ok {
+		return full.SlotType == "provider"
+	}
+	if timeout, ok := errors.AsType[*ConcurrencyError](err); ok {
+		return timeout.SlotType == "provider"
+	}
+	return false
+}
+
+// ObserveProviderWait records time spent waiting between capacity probes. Selectors
+// call it when they own pool-wide waiting instead of the fixed-slot polling loop.
+func ObserveProviderWait(ctx context.Context, elapsed time.Duration) {
+	if observe, ok := ctx.Value(waitObservationKey{}).(func(string, time.Duration)); ok && elapsed > 0 {
+		observe("provider", elapsed)
+	}
 }

@@ -89,13 +89,43 @@ func (s *Generic) SelectProviderForModelWithExclusions(ctx context.Context, grou
 // resources or a wait plan for the admitted group. Callers await capacity
 // before forwarding and release acquired resources after the attempt.
 // Excluded provider IDs apply to this selection without changing group policy.
+// The shared admission allowance bounds selection I/O; late results are released
+// before cancellation is returned, while accepted leases retain request lifetime.
 // @project-doc docs/architecture/gateway_request_lifecycle.md#account_selection_and_failover
-func (s *Generic) SelectProviderWithLoadAwareness(ctx context.Context, groupID *int64, sessionHash string, requestedModel string, excludedIDs map[int64]struct{}) (*gatewayprovider.SelectionResult, error) {
+func (s *Generic) SelectProviderWithLoadAwareness(ctx context.Context, groupID *int64, sessionHash string, requestedModel string, excludedIDs map[int64]struct{}) (selection *gatewayprovider.SelectionResult, selectErr error) {
+	ctx = withProviderAdmission(ctx)
+	ctx, finishAdmission := schedulercore.BeginAdmission(ctx)
+	defer finishAdmission()
+	defer func() {
+		// A dependency may ignore cancellation and return acquired capacity late.
+		// Release that result before exposing the exhausted admission deadline to callers.
+		if err := ctx.Err(); err != nil {
+			if selection != nil && selection.ReleaseFunc != nil {
+				selection.ReleaseFunc()
+			}
+			selection, selectErr = nil, providerAdmissionError(ctx)
+		} else if readErr := providerSelectionReadError(ctx); selection == nil && readErr != nil {
+			selectErr = readErr
+		}
+	}()
+
 	ctx = withSelectionRequest(ctx, groupID, requestedModel)
 	ctx, capabilities := withCapabilitySelection(ctx)
 	core, scope := s.genericSelector()
 	plan, _ := requeststate.RoutePlanFromContext(ctx)
-	result, err := core.Select(ctx, schedulercore.SelectionInput{RoutePlan: plan, GroupID: groupID, SessionHash: sessionHash, RequestedModel: requestedModel, ExcludedIDs: excludedIDs})
+	input := schedulercore.SelectionInput{RoutePlan: plan, GroupID: groupID, SessionHash: sessionHash, RequestedModel: requestedModel, ExcludedIDs: excludedIDs}
+	result, err := core.Select(ctx, input)
+	if err == nil {
+		waiting := result
+		result, err = awaitProviderSelection(ctx, result, s.concurrencyService, func(retryCtx context.Context) (*schedulercore.FlowSelection, error) {
+			return core.Select(retryCtx, input)
+		})
+		if waiting != nil && waiting.WaitPlan != nil && (err != nil || result != nil && result.Provider.ID != waiting.Provider.ID) {
+			// An abandoned waiting target has not served this request. Release its
+			// Anthropic session registration when migration accepts a peer or admission fails.
+			s.ReleaseProviderSession(ctx, scope.oldProvider(waiting.Provider), sessionHash)
+		}
+	}
 	if err != nil {
 		if local := capabilities.failure(); local != nil {
 			err = local
@@ -614,8 +644,9 @@ func (s *Generic) isProviderBlockedBySchedulingThreshold(ctx context.Context, pr
 }
 
 // hydrateSelectedProvider obtains the full target after selecting from a
-// scheduling snapshot. Nil targets or an absent snapshot return the input;
-// otherwise the repository is preferred and missing records return
+// scheduling snapshot. Real admission requests also refresh repository-listed
+// candidates retained during polling; auxiliary calls without snapshots keep
+// their supplied target. The repository is preferred and missing records return
 // ErrNoAvailableProviders.
 //
 // When selectionRequest was captured, hydration checks the final request group
@@ -624,7 +655,8 @@ func (s *Generic) isProviderBlockedBySchedulingThreshold(ctx context.Context, pr
 // reconfigured since candidate ranking cannot become an execution target merely
 // because the lightweight record passed.
 func (s *Generic) hydrateSelectedProvider(ctx context.Context, provider *gatewayprovider.ExecutionProvider) (*gatewayprovider.ExecutionProvider, error) {
-	if provider == nil || s.schedulerSnapshot == nil {
+	requestScoped, _ := ctx.Value(providerAdmissionKey{}).(bool)
+	if provider == nil || s.schedulerSnapshot == nil && (!requestScoped || s.providerRepo == nil) {
 		return provider, nil
 	}
 	var hydrated *gatewayprovider.ExecutionProvider

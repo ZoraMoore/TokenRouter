@@ -19,7 +19,8 @@ type alphaPortsStub struct {
 	// outcomes is indexed by the one-based selection count. Each test supplies
 	// enough entries and keeps referenced results stable while the loop
 	// executes serially.
-	outcomes []AlphaOutcome // shared ordered search outcome script
+	outcomes  []AlphaOutcome // shared ordered search outcome script
+	immediate []bool         // immediate-slot selection observations
 	// selected advances the scripted outcome index; released, reported,
 	// completed and switched count their respective callbacks. Serial tests
 	// compare these observations to distinguish retry, switch and completion
@@ -42,8 +43,9 @@ type capacityAlphaPortsStub struct {
 // SelectAlpha records a copied exclusion set and returns provider one with
 // retry limit one. It observes exclusions for assertions but keeps choosing
 // that provider, using selected to advance the outcome script.
-func (p *alphaPortsStub) SelectAlpha(_ context.Context, excluded map[int64]struct{}) (AlphaSelection, bool, error) {
+func (p *alphaPortsStub) SelectAlpha(ctx context.Context, excluded map[int64]struct{}) (AlphaSelection, bool, error) {
 	p.selected++
+	p.immediate = append(p.immediate, scheduler.RequiresImmediateProviderSlot(ctx))
 	snapshot := make(map[int64]struct{}, len(excluded))
 	for id := range excluded {
 		snapshot[id] = struct{}{}
@@ -168,4 +170,16 @@ func (p *capacityAlphaPortsStub) SelectAlpha(ctx context.Context, excluded map[i
 	selected, present, err := p.alphaPortsStub.SelectAlpha(ctx, excluded)
 	selected.Provider.ID = int64(p.selected)
 	return selected, present, err
+}
+
+// TestAlphaRateLimitSelectsIdleReplacement returns a rate limit before output.
+// Search immediately excludes the original account and requires a free slot
+// on the next candidate while preserving completion cleanup.
+func TestAlphaRateLimitSelectsIdleReplacement(t *testing.T) {
+	p := &alphaPortsStub{outcomes: []AlphaOutcome{{Err: errors.New("rate limited"), Failure: &failover.FailureInfo{StatusCode: 429, RetryableOnSameProvider: true, RetryNext: true, SameProviderRetryDelay: time.Millisecond}}, {Result: &AlphaResult{Calls: 1}}}}
+	require.Nil(t, RunAlphaSearch(context.Background(), nil, 1, p))
+	require.Contains(t, p.exclusions[1], int64(1))
+	require.Equal(t, []bool{false, true}, p.immediate)
+	require.Equal(t, 1, p.completed)
+	require.Equal(t, 2, p.released)
 }

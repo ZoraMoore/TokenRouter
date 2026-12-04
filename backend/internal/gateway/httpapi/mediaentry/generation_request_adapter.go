@@ -50,7 +50,6 @@ import (
 // generationRequestAdapter retains request identity and current media target
 // across serial attempts.
 type generationRequestAdapter struct {
-	hasBoundSession bool // affinity exists before the first selection
 	// grok restricts explicit Grok entry selection. Ordinary Images instead use
 	// SelectImages, and usesGrok reads each current target to select execution.
 	grok bool
@@ -107,14 +106,6 @@ type generationRequestAdapter struct {
 // returns false with any selection error, and later callbacks use this
 // retained target.
 func (p *generationRequestAdapter) SelectGeneration(ctx context.Context, excluded map[int64]struct{}) (gatewaymedia.GenerationSelection, bool, error) {
-	// Capture prior affinity before selection can create a fresh binding. Capacity
-	// overflow retains only an existing session's owner across temporary replacements.
-	if p.selection == nil && p.sessionHash != "" && p.h.bindings.Common.Sessions.StickyProviderID != nil {
-		p.hasBoundSession = p.h.bindings.Common.Sessions.StickyProviderID(ctx, p.apiKey.GroupID, p.sessionHash) > 0
-	}
-	if scheduler.RequiresImmediateProviderSlot(ctx) && p.hasBoundSession {
-		ctx = scheduler.WithPreservedSticky(ctx)
-	}
 	var err error
 	if p.parsed != nil {
 		ctx = gatewaymedia.WithImageGIFRequirement(ctx, strings.EqualFold(p.parsed.OutputFormat, "gif"))
@@ -166,13 +157,11 @@ func (p *generationRequestAdapter) GenerationEligible(ctx context.Context, _ gat
 // AcquireGeneration obtains the retained target's provider capacity using
 // parsed image stream mode when available. Call it after selection and
 // activation; false means HTTP admission handled rejection, while the media
-// loop owns returned cleanup.
+// loop owns returned cleanup. Immediate recovery retains the shared request
+// budget and allows ordinary session bindings to follow the accepted provider.
 func (p *generationRequestAdapter) AcquireGeneration(ctx context.Context, _ gatewaymedia.GenerationSelection) (func(), bool, error) {
 	if scheduler.RequiresImmediateProviderSlot(ctx) {
 		requestCtx := scheduler.WithImmediateProviderSlot(p.c.Request.Context())
-		if p.hasBoundSession {
-			requestCtx = scheduler.WithPreservedSticky(requestCtx)
-		}
 		p.c.Request = p.c.Request.WithContext(requestCtx)
 	}
 	stream := false
@@ -370,8 +359,10 @@ func (p *generationRequestAdapter) ObserveGeneration(e gatewaymedia.GenerationEv
 // requests retain their existing lifecycle classification.
 // Call after provider recovery ends; successfully retained image results use
 // CompleteGeneration, including partial output with a tail error.
+// Typed provider capacity errors use the local concurrency response before
+// unavailable-model diagnosis, including errors produced during selection.
 func (p *generationRequestAdapter) EndGeneration(f gatewaymedia.GenerationFailure) {
-	if f.Stage == "capacity" {
+	if f.Stage == "capacity" || scheduler.IsProviderCapacityError(f.Err) {
 		if gatewayhttp.FailoverClientGone(p.c) {
 			return
 		}

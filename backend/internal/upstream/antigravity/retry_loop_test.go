@@ -2,6 +2,7 @@ package antigravity
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -709,4 +710,228 @@ func TestAntigravityRetryLoop_ClientCanceledSkipsObserveAndSetError(t *testing.T
 	require.Equal(t, 1, doCalls)
 	require.Zero(t, observeCalls)
 	require.Zero(t, setErrorCalls)
+}
+
+// TestAntigravityRateLimitReturnsBeforeLocalRecovery covers URL, quota, model
+// and shared-capacity limits. Every 429 keeps its original response and health
+// scope while leaving provider migration to the outer request loop.
+func TestAntigravityRateLimitReturnsBeforeLocalRecovery(t *testing.T) {
+	cases := []struct {
+		name          string // classified rate-limit scenario name
+		body          string // captured upstream failure bytes
+		modelWindow   bool   // model-scoped cooldown expected
+		genericHealth bool   // generic health callback expected
+	}{
+		{name: "url", body: `{"error":{"status":"RESOURCE_EXHAUSTED","message":"Resource has been exhausted (e.g. check quota)."}}`, genericHealth: true},
+		{name: "quota", body: `{"error":{"status":"RESOURCE_EXHAUSTED","message":"QUOTA_EXHAUSTED"}}`, genericHealth: true},
+		{name: "short model", body: `{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"RATE_LIMIT_EXCEEDED","metadata":{"model":"gemini-test"}},{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"2s"}]}}`, modelWindow: true},
+		{name: "long model", body: `{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"RATE_LIMIT_EXCEEDED","metadata":{"model":"gemini-test"}},{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"120s"}]}}`, modelWindow: true},
+		{name: "capacity", body: `{"error":{"status":"UNAVAILABLE","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"MODEL_CAPACITY_EXHAUSTED","metadata":{"model":"gemini-test"}}]}}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				attempts, modelWrites, healthCalls := 0, 0, 0
+				adapter := &RetryAdapter{Options: RetryOptions{
+					CreditsModel: func(model string) string { return model },
+					ClearCredits: func() {},
+					Do: func(*http.Request) (*http.Response, error) {
+						attempts++
+						return &http.Response{StatusCode: 200, Body: http.NoBody}, nil
+					},
+					ApplyHeaders: func(*http.Request) {},
+					SetModelLimits: func(string, int, time.Time, bool) bool {
+						modelWrites++
+						return true
+					},
+					HandleError:    func(int, http.Header, []byte) { healthCalls++ },
+					ClearSticky:    func() {},
+					TruncateForLog: func(body []byte, _ int) string { return string(body) },
+				}}
+				started := time.Now()
+				result := adapter.HandleSmartRetry(RetryInput{Ctx: context.Background(), Native: true, OveragesEnabled: true, SingleProvider: true, Body: []byte(`{"request":{}}`), Action: "generateContent", CreditsExhausted: func() bool { return false }}, &http.Response{StatusCode: 429, Header: http.Header{"Retry-After": []string{"120"}}}, []byte(tc.body), "https://daily.test", 0, []string{"https://daily.test", "https://prod.test"})
+				require.Equal(t, SmartRetryActionBreakWithResp, result.Action)
+				require.NoError(t, result.Err)
+				require.Nil(t, result.SwitchError)
+				require.NotNil(t, result.Resp)
+				require.Equal(t, 429, result.Resp.StatusCode)
+				require.Equal(t, "120", result.Resp.Header.Get("Retry-After"))
+				body, err := io.ReadAll(result.Resp.Body)
+				require.NoError(t, err)
+				require.Equal(t, tc.body, string(body))
+				require.NoError(t, result.Resp.Body.Close())
+				require.Zero(t, attempts)
+				require.Zero(t, time.Since(started))
+				require.Equal(t, tc.modelWindow, modelWrites > 0)
+				require.Equal(t, tc.genericHealth, healthCalls > 0)
+			})
+		})
+	}
+}
+
+// TestAntigravityRetryStopsWhenRecoveryReceives429 starts recovery from HTTP
+// 503 and then receives HTTP 429. Both smart and single-provider paths return
+// that new failure without dispatching or waiting again.
+func TestAntigravityRetryStopsWhenRecoveryReceives429(t *testing.T) {
+	for _, single := range []bool{false, true} {
+		t.Run(map[bool]string{false: "smart", true: "single"}[single], func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				attempts := 0
+				adapter := &RetryAdapter{Options: RetryOptions{
+					ApplyHeaders: func(*http.Request) {},
+					Do: func(*http.Request) (*http.Response, error) {
+						attempts++
+						return &http.Response{StatusCode: 429, Header: http.Header{"Retry-After": []string{"120"}}, Body: io.NopCloser(strings.NewReader(`{"error":"limited"}`))}, nil
+					},
+					HandleError:    func(int, http.Header, []byte) {},
+					TruncateForLog: func(body []byte, _ int) string { return string(body) },
+					SetModelLimits: func(string, int, time.Time, bool) bool { return true },
+					ClearSticky:    func() {},
+				}}
+				input := RetryInput{Ctx: context.Background(), Native: true, SingleProvider: single, Action: "generateContent", Body: []byte(`{}`)}
+				body := []byte(`{"error":{"status":"UNAVAILABLE","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"MODEL_CAPACITY_EXHAUSTED","metadata":{"model":"gemini-test"}}]}}`)
+				initial := &http.Response{StatusCode: 503}
+				started := time.Now()
+				var result *SmartRetryResult
+				if single {
+					result = adapter.HandleSingleProviderRetryInPlace(input, initial, body, "https://ag.test", time.Second, "gemini-test")
+				} else {
+					result = adapter.HandleSmartRetry(input, initial, body, "https://ag.test", 0, nil)
+				}
+				require.NoError(t, result.Err)
+				require.Nil(t, result.SwitchError)
+				require.NotNil(t, result.Resp)
+				require.Equal(t, 429, result.Resp.StatusCode)
+				require.Equal(t, "120", result.Resp.Header.Get("Retry-After"))
+				require.NoError(t, result.Resp.Body.Close())
+				require.Equal(t, 1, attempts)
+				require.Equal(t, time.Second, time.Since(started))
+			})
+		})
+	}
+}
+
+// TestAntigravityRateLimitHealthObservationResetsBetweenInvocations reuses an
+// adapter for two serial exchanges. Only the invocation returning HTTP 429
+// suppresses duplicate health effects; later successful recovery clears that evidence.
+func TestAntigravityRateLimitHealthObservationResetsBetweenInvocations(t *testing.T) {
+	calls := 0
+	adapter := &RetryAdapter{Options: RetryOptions{
+		BaseURL:      func() string { return "https://ag.test" },
+		ApplyHeaders: func(*http.Request) {},
+		Do: func(*http.Request) (*http.Response, error) {
+			calls++
+			status := 200
+			if calls == 1 {
+				status = 429
+			}
+			return &http.Response{StatusCode: status, Body: http.NoBody}, nil
+		},
+		ReadErrorBody:    func(*http.Response) []byte { return []byte(`{"error":"limited"}`) },
+		ApplyErrorPolicy: func(status int, _ http.Header, _ []byte) (bool, int, error) { return false, status, nil },
+		HandleError:      func(int, http.Header, []byte) {},
+		ResetInternal500: func() {},
+	}}
+	input := RetryInput{Ctx: context.Background(), Action: "generateContent", Body: []byte(`{}`)}
+	result, err := adapter.AntigravityRetryLoop(input)
+	require.NoError(t, err)
+	require.True(t, adapter.RateLimitHealthHandled(result.Resp.StatusCode))
+	require.False(t, adapter.RateLimitHealthHandled(503))
+	require.NoError(t, result.Resp.Body.Close())
+	result, err = adapter.AntigravityRetryLoop(input)
+	require.NoError(t, err)
+	require.False(t, adapter.RateLimitHealthHandled(429))
+	require.NoError(t, result.Resp.Body.Close())
+}
+
+// TestAntigravityRetryWaitExhaustionReturnsOriginalFailure rejects local wait
+// admission without canceling the request. Ordinary HTTP, transport, capacity
+// and single-provider paths retain their failure instead of returning nil.
+func TestAntigravityRetryWaitExhaustionReturnsOriginalFailure(t *testing.T) {
+	for _, kind := range []string{"generic", "server", "transport", "capacity", "single"} {
+		t.Run(kind, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				attempts, waits := 0, 0
+				transportErr := errors.New("connection unavailable")
+				body := `{"error":"overloaded"}`
+				if kind == "capacity" {
+					body = `{"error":{"status":"UNAVAILABLE","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"MODEL_CAPACITY_EXHAUSTED","metadata":{"model":"gemini-test"}}]}}`
+				}
+				if kind == "single" {
+					body = `{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"RATE_LIMIT_EXCEEDED","metadata":{"model":"gemini-test"}},{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"20s"}]}}`
+				}
+				status := 503
+				if kind == "server" {
+					status = 502
+				}
+				adapter := &RetryAdapter{Options: RetryOptions{
+					Wait: func(context.Context, time.Duration) bool {
+						waits++
+						return false
+					},
+					BaseURL:      func() string { return "https://ag.test" },
+					ApplyHeaders: func(*http.Request) {},
+					Do: func(*http.Request) (*http.Response, error) {
+						attempts++
+						if kind == "transport" {
+							return nil, transportErr
+						}
+						return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
+					},
+					ReadErrorBody: func(resp *http.Response) []byte {
+						v, _ := io.ReadAll(resp.Body)
+						return v
+					},
+					ApplyErrorPolicy: func(status int, _ http.Header, _ []byte) (bool, int, error) { return false, status, nil },
+					HandleError:      func(int, http.Header, []byte) {},
+					Observe:          func(RetryObservation) {},
+					SetError:         func(int, string, string) {},
+					SafeURL:          func(value string) string { return value },
+					TruncateForLog:   func(value []byte, _ int) string { return string(value) },
+					SetModelLimits:   func(string, int, time.Time, bool) bool { return true },
+					ClearSticky:      func() {},
+				}}
+				ctx := context.Background()
+				result, err := adapter.AntigravityRetryLoop(RetryInput{Ctx: ctx, Native: true, SingleProvider: kind == "single", Action: "generateContent", Body: []byte(`{}`)})
+				if kind == "transport" {
+					require.ErrorIs(t, err, transportErr)
+				} else {
+					require.NoError(t, err)
+					require.NotNil(t, result)
+					require.Equal(t, status, result.Resp.StatusCode)
+					require.NoError(t, result.Resp.Body.Close())
+				}
+				require.Equal(t, 1, attempts)
+				require.Equal(t, 1, waits)
+				require.NoError(t, ctx.Err())
+			})
+		})
+	}
+}
+
+// TestAntigravityBudgetExhaustionRetainsLatestResponse completes one local retry
+// before the next wait is rejected. The returned failure keeps the latest
+// captured body and headers for downstream classification and error delivery.
+func TestAntigravityBudgetExhaustionRetainsLatestResponse(t *testing.T) {
+	waits := 0
+	adapter := &RetryAdapter{Options: RetryOptions{
+		Wait: func(context.Context, time.Duration) bool {
+			waits++
+			return waits == 1
+		},
+		ApplyHeaders: func(*http.Request) {},
+		Do: func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: 503, Header: http.Header{"Retry-After": []string{"9"}}, Body: io.NopCloser(strings.NewReader(`{"error":"latest failure"}`))}, nil
+		},
+		TruncateForLog: func(body []byte, _ int) string { return string(body) },
+	}}
+	body := []byte(`{"error":{"status":"UNAVAILABLE","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"MODEL_CAPACITY_EXHAUSTED","metadata":{"model":"gemini-test"}}]}}`)
+	result := adapter.HandleSmartRetry(RetryInput{Ctx: context.Background(), Native: true, Action: "generateContent", Body: []byte(`{}`)}, &http.Response{StatusCode: 503}, body, "https://ag.test", 0, nil)
+	require.NoError(t, result.Err)
+	require.NotNil(t, result.Resp)
+	captured, err := io.ReadAll(result.Resp.Body)
+	require.NoError(t, err)
+	require.Equal(t, `{"error":"latest failure"}`, string(captured))
+	require.Equal(t, "9", result.Resp.Header.Get("Retry-After"))
+	require.NoError(t, result.Resp.Body.Close())
 }

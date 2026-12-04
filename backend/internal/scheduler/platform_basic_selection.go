@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"sort"
@@ -19,13 +20,12 @@ import (
 // available for current-record rechecks, allowing an administrator's
 // reenablement to become visible during selection.
 //
-// Load-aware hard affinity can spill one request to another provider when its
-// sticky queue is full. That path remembers the spillover and suppresses later
-// rebinding. Accepted ordinary acquisitions complete execution data before
-// writing stickiness, relying on CompleteAcquired to return capacity if
-// hydration fails. The path without batch load observations begins with
-// auxiliary selection, whose binding effects can already have happened before
-// request acquisition or waiting.
+// Hard affinity receives the first capacity attempt, then busy bindings defer
+// waiting until every eligible alternative has been inspected. Accepted
+// ordinary acquisitions complete execution data before publishing the new
+// binding, so later requests prefer the migrated provider. Explicit preserved
+// bindings retain their owner. Auxiliary selection used by the non-batch path
+// suppresses its own writes until physical admission succeeds.
 
 // selectBasicOnlyRoutes returns basic provider metadata after pricing and
 // current eligibility checks, with no capacity acquisition. A usable sticky
@@ -252,23 +252,21 @@ func (s *PlatformSelector) isBetterBasic(candidate, current *FlowProvider) bool 
 
 // selectBasicRoutes returns an acquired basic provider or a rechecked wait
 // plan for the admitted group. Pricing restrictions stop selection before
-// provider reads. When batch loads are unavailable, auxiliary selection runs
-// first and may bind or refresh a session before physical acquisition;
-// acquisition failure can become a wait plan.
+// provider reads. Auxiliary selection preserves the stored binding until a
+// physical slot and hydrated execution target have both been accepted.
 //
-// With batch loads, hard affinity attempts current capacity before queue
-// comparison. Immediate-capacity recovery skips waiting and probes remaining
-// eligible accounts. A full sticky queue sets stickySpillover, suppressing rebinding
-// after another provider successfully completes. Ordinary candidates compare
-// priority, observed load, and last use, with slot acquisition using the
-// physical limit rather than the load denominator. CompleteAcquired owns
-// cleanup when execution hydration fails.
+// Hard affinity receives the first capacity attempt. Busy affinity becomes a
+// deferred wait choice while ordinary candidates compare priority, observed
+// load, and last use. Physical acquisition decides current capacity even when
+// a load observation reports full usage. Accepted alternatives publish their
+// session binding unless the caller explicitly preserves another owner.
+// CompleteAcquired owns cleanup when execution hydration fails.
 //
-// Load-read failure falls back to priority/LRU acquisition. Failed attempts
-// against an available observed pool permit one fresh batch-load retry; absent
-// available candidates proceed to waiting directly. Both acquisition and final
-// waiting recheck current records, including stale compact-disabled metadata,
-// before returning a result.
+// Load-read failure falls back to priority/LRU acquisition. Every candidate is
+// attempted once before returning a bounded wait plan. Current
+// record checks retain model, group, and compact eligibility throughout both
+// acquisition and waiting, including stale compact-disabled metadata.
+
 func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, routingModel string, excludedIDs map[int64]struct{}, requireCompact bool, requiredCapability provider.OpenAIEndpointCapability) (*FlowSelection, error) {
 	platform = strings.TrimSpace(platform)
 	if s.ports.CheckPricing(ctx, groupID, requestedModel) {
@@ -288,17 +286,23 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 			stickyProviderID = providerID
 		}
 	}
-	// The auxiliary choice can already write stickiness. Try physical acquisition
-	// afterward; errors or denied capacity select a wait policy rather than
-	// undoing that earlier binding.
-	if s.concurrency == nil || !cfg.LoadBatchEnabled {
+	// Auxiliary lookup must not publish a candidate that has no capacity. Keep
+	// the original binding until an acquired result finishes execution hydration.
+	if s.concurrency == nil {
 		localExcluded := maps.Clone(excludedIDs)
 		if localExcluded == nil {
 			localExcluded = make(map[int64]struct{})
 		}
+		var waitingProvider *FlowProvider
 		for {
-			provider, err := s.selectBasicOnlyRoutes(ctx, groupID, platform, sessionHash, requestedModel, routingModel, localExcluded, requireCompact, stickyProviderID, requiredCapability)
+			provider, err := s.selectBasicOnlyRoutes(WithPreservedSticky(ctx), groupID, platform, sessionHash, requestedModel, routingModel, localExcluded, requireCompact, stickyProviderID, requiredCapability)
 			if err != nil {
+				if waitingProvider != nil && errors.Is(err, ErrNoAvailableProviders) && !RequiresImmediateProviderSlot(ctx) {
+					return s.ports.Complete(ctx, waitingProvider, false, nil, &ProviderWaitPlan{
+						ProviderID: waitingProvider.ID, MaxConcurrency: waitingProvider.Concurrency,
+						Timeout: cfg.FallbackWaitTimeout, MaxWaiting: cfg.FallbackMaxWaiting,
+					})
+				}
 				return nil, err
 			}
 			if !s.ports.PrivacyAllowed(ctx, groupID, provider) {
@@ -306,37 +310,26 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 			}
 			result, err := s.ports.Acquire(ctx, provider.ID, provider.Concurrency)
 			if err == nil && result != nil && result.Acquired {
-				return s.ports.CompleteAcquired(ctx, provider, result.ReleaseFunc)
-			}
-			// Recovery only accepts acquired slots. Excluding a busy choice makes the
-			// existing selector advance through eligible candidates without queueing.
-			if RequiresImmediateProviderSlot(ctx) {
-				if err != nil {
-					return nil, err
+				selection, selectErr := s.ports.CompleteAcquired(ctx, provider, result.ReleaseFunc)
+				if selectErr != nil {
+					return nil, selectErr
 				}
-				localExcluded[provider.ID] = struct{}{}
-				continue
-			}
-			if stickyProviderID > 0 && stickyProviderID == provider.ID && s.concurrency != nil {
-				// Compare the returned queue count despite a read error; Redis failures
-				// yield zero. Later waiting still admits the plan under its count and
-				// capacity limits.
-				waitingCount, _ := s.concurrency.GetProviderWaitingCount(ctx, provider.ID)
-				if waitingCount < cfg.StickySessionMaxWaiting {
-					return s.ports.Complete(ctx, provider, false, nil, &ProviderWaitPlan{
-						ProviderID:     provider.ID,
-						MaxConcurrency: provider.Concurrency,
-						Timeout:        cfg.StickySessionWaitTimeout,
-						MaxWaiting:     cfg.StickySessionMaxWaiting,
-					})
+				// Publish only the accepted execution target. Failed binding persistence
+				// leaves this acquired result usable and its existing cleanup unchanged.
+				if sessionHash != "" && !PreserveStickyFromContext(ctx) {
+					_ = s.ports.SetSticky(ctx, groupID, sessionHash, provider.ID, s.ports.BasicStickyTTL)
 				}
+				return selection, nil
 			}
-			return s.ports.Complete(ctx, provider, false, nil, &ProviderWaitPlan{
-				ProviderID:     provider.ID,
-				MaxConcurrency: provider.Concurrency,
-				Timeout:        cfg.FallbackWaitTimeout,
-				MaxWaiting:     cfg.FallbackMaxWaiting,
-			})
+			if err != nil {
+				return nil, err
+			}
+			// Remember one eligible waiting target while exclusions advance to every
+			// remaining candidate; no busy choice may hide an idle peer.
+			if waitingProvider == nil {
+				waitingProvider = provider
+			}
+			localExcluded[provider.ID] = struct{}{}
 		}
 	}
 
@@ -363,11 +356,10 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 		return excluded
 	}
 
-	// When current sticky capacity and its bounded queue cannot serve this
-	// request, remember spillover. Later successful ordinary acquisition skips
-	// SetSticky so subsequent requests can reuse the existing binding.
-	stickySpillover := PreserveStickyFromContext(ctx)
-	if sessionHash != "" {
+	// Keep a busy sticky target only as the eventual waiting choice. Other
+	// eligible providers receive capacity attempts before this plan can be used.
+	var stickyWaitProvider *FlowProvider
+	if sessionHash != "" && !RequiresImmediateProviderSlot(ctx) {
 		providerID := stickyProviderID
 		if providerID > 0 && !isExcluded(providerID) {
 			// A sticky record read failure leaves the ordinary pool usable. Current
@@ -410,19 +402,12 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 							return selection, nil
 						}
 
-						// Denied or failed acquisition reaches queue policy. Compare the
-						// returned count even on error; Redis failures yield zero. Observed
-						// queue fullness sets spillover before ordinary selection.
-						waitingCount, _ := s.concurrency.GetProviderWaitingCount(ctx, providerID)
-						if !RequiresImmediateProviderSlot(ctx) && waitingCount < cfg.StickySessionMaxWaiting {
-							return s.ports.Complete(ctx, provider, false, nil, &ProviderWaitPlan{
-								ProviderID:     providerID,
-								MaxConcurrency: provider.Concurrency,
-								Timeout:        cfg.StickySessionWaitTimeout,
-								MaxWaiting:     cfg.StickySessionMaxWaiting,
-							})
+						// A denied slot can reflect capacity or queue fairness. Defer waiting
+						// until ordinary candidates have had their immediate capacity attempts.
+						if err != nil {
+							return nil, err
 						}
-						stickySpillover = true
+						stickyWaitProvider = provider
 					}
 				}
 			}
@@ -498,10 +483,58 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 		})
 	}
 
+	// Capacity precedes fresh record reads so a busy candidate does not incur
+	// database work on every waiting sweep. Accepted slots still require every
+	// current eligibility check, and changed limits require atomic reacquisition.
+	tryCandidate := func(candidate *FlowProvider) (*FlowSelection, error) {
+		result, err := s.ports.Acquire(ctx, candidate.ID, candidate.Concurrency)
+		if err != nil || result == nil || !result.Acquired {
+			return nil, err
+		}
+		release := result.ReleaseFunc
+		accepted := false
+		defer func() {
+			// Fresh eligibility and hydration can reject already acquired capacity.
+			// Return only untransferred ownership; completion errors already release their slot.
+			if !accepted && release != nil {
+				release()
+			}
+		}()
+		fresh := s.ports.Fresh(ctx, candidate, platform, routingModel, false, requiredCapability)
+		if fresh == nil {
+			return nil, ctx.Err()
+		}
+		fresh = s.ports.Recheck(ctx, fresh, groupID, platform, routingModel, requireCompact, requiredCapability)
+		if fresh == nil || needsUpstreamCheck && s.ports.GroupModelRestricted(ctx, *groupID, fresh, routingModel, requireCompact) {
+			return nil, ctx.Err()
+		}
+		if fresh.Concurrency != candidate.Concurrency {
+			// Authoritative metadata changed the limit after acquisition. Return the
+			// initial slot before admitting against the fresh limit to prevent overbooking.
+			release()
+			release = nil
+			result, err = s.ports.Acquire(ctx, fresh.ID, fresh.Concurrency)
+			if err != nil || result == nil || !result.Acquired {
+				return nil, err
+			}
+			release = result.ReleaseFunc
+		}
+		selection, err := s.ports.CompleteAcquired(ctx, fresh, release)
+		accepted = true
+		if err != nil {
+			return nil, err
+		}
+		// Hydration completed before publishing this migration. A failed cache write
+		// leaves execution capacity usable and the returned release function unchanged.
+		if sessionHash != "" && !PreserveStickyFromContext(ctx) {
+			_ = s.ports.SetSticky(ctx, groupID, sessionHash, fresh.ID, s.ports.BasicStickyTTL)
+		}
+		return selection, nil
+	}
+
 	// Observed availability produces an acquisition attempt even when every
-	// current-record check later rejects it. The attempted flag permits one fresh
-	// load retry, while successful completion binds only when no sticky spillover
-	// occurred.
+	// current-record check later rejects it. Successful completion publishes ordinary
+	// session migration, and physical capacity checks include cached-full candidates.
 	tryAcquireFromLoadMap := func(loadMap map[int64]*ProviderLoadInfo) (*FlowSelection, bool, error) {
 		var available []FlowLoad
 		for _, acc := range candidates {
@@ -512,15 +545,12 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 			if loadInfo == nil {
 				loadInfo = &ProviderLoadInfo{ProviderID: acc.ID}
 			}
-			// The observation denominator can differ from physical Concurrency. Keep
-			// sub-full samples for ordinary probing. Recovery also checks observed full
-			// candidates because physical acquisition can discover newly released slots.
-			if RequiresImmediateProviderSlot(ctx) || loadInfo.LoadRate < 100 {
-				available = append(available, FlowLoad{
-					Provider: acc,
-					LoadInfo: loadInfo,
-				})
-			}
+			// Observed load only orders candidates: physical admission can discover a
+			// released slot even when its cached observation still reports full capacity.
+			available = append(available, FlowLoad{
+				Provider: acc,
+				LoadInfo: loadInfo,
+			})
 		}
 
 		if len(available) == 0 {
@@ -566,34 +596,10 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 			selectionOrder = append(selectionOrder, available...)
 		}
 
-		// The ordered pool can change before acquisition. Fresh and Recheck retain
-		// current eligibility; failed acquisitions advance the order, and
-		// CompleteAcquired returns capacity on hydration failure.
 		for _, item := range selectionOrder {
-			fresh := s.ports.Fresh(ctx, item.Provider, platform, routingModel, false, requiredCapability)
-			if fresh == nil {
-				continue
-			}
-			fresh = s.ports.Recheck(ctx, fresh, groupID, platform, routingModel, requireCompact, requiredCapability)
-			if fresh == nil {
-				continue
-			}
-			if needsUpstreamCheck && s.ports.GroupModelRestricted(ctx, *groupID, fresh, routingModel, requireCompact) {
-				continue
-			}
-			result, err := s.ports.Acquire(ctx, fresh.ID, fresh.Concurrency)
-			if err == nil && result != nil && result.Acquired {
-				selection, selectErr := s.ports.CompleteAcquired(ctx, fresh, result.ReleaseFunc)
-				if selectErr != nil {
-					return nil, true, selectErr
-				}
-				if sessionHash != "" && !stickySpillover {
-					// Completion has produced a usable execution result. Rebinding is
-					// suppressed after sticky spillover; otherwise a failed cache write
-					// leaves this acquired result accepted.
-					_ = s.ports.SetSticky(ctx, groupID, sessionHash, fresh.ID, s.ports.BasicStickyTTL)
-				}
-				return selection, true, nil
+			selection, err := tryCandidate(item.Provider)
+			if err != nil || selection != nil {
+				return selection, true, err
 			}
 		}
 		return nil, true, nil
@@ -602,7 +608,10 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 	// If batch observations fail, the basic path probes a priority/LRU order
 	// instead. Current eligibility checks and physical limits still apply to each
 	// resulting acquisition.
-	loadMap, err := s.concurrency.GetProvidersLoadBatch(ctx, providerLoads)
+	loadMap := map[int64]*ProviderLoadInfo{}
+	if cfg.LoadBatchEnabled {
+		loadMap, err = s.concurrency.GetProvidersLoadBatch(ctx, providerLoads)
+	}
 	if err != nil {
 		ordered := append([]*FlowProvider(nil), candidates...)
 		flowSortProvidersByPriorityAndLastUsed(ordered, false)
@@ -613,48 +622,14 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 		// probing. Acquisition errors or denied capacity advance this order;
 		// completion failure returns the slot through the adapter.
 		for _, acc := range ordered {
-			fresh := s.ports.Fresh(ctx, acc, platform, routingModel, false, requiredCapability)
-			if fresh == nil {
-				continue
-			}
-			fresh = s.ports.Recheck(ctx, fresh, groupID, platform, routingModel, requireCompact, requiredCapability)
-			if fresh == nil {
-				continue
-			}
-			if needsUpstreamCheck && s.ports.GroupModelRestricted(ctx, *groupID, fresh, routingModel, requireCompact) {
-				continue
-			}
-			result, err := s.ports.Acquire(ctx, fresh.ID, fresh.Concurrency)
-			if err == nil && result != nil && result.Acquired {
-				selection, selectErr := s.ports.CompleteAcquired(ctx, fresh, result.ReleaseFunc)
-				if selectErr != nil {
-					return nil, selectErr
-				}
-				if sessionHash != "" && !stickySpillover {
-					// Completion has produced a usable execution result. Rebinding is
-					// suppressed after sticky spillover; otherwise a failed cache write
-					// leaves this acquired result accepted.
-					_ = s.ports.SetSticky(ctx, groupID, sessionHash, fresh.ID, s.ports.BasicStickyTTL)
-				}
-				return selection, nil
+			selection, err := tryCandidate(acc)
+			if err != nil || selection != nil {
+				return selection, err
 			}
 		}
 	} else {
-		if selection, attempted, selectErr := tryAcquireFromLoadMap(loadMap); selectErr != nil {
-			return nil, selectErr
-		} else if selection != nil {
-			return selection, nil
-		} else if attempted {
-			// An observed available pool failed to produce a result. Refresh its load
-			// sample once before waiting; a refresh error leaves the final wait
-			// fallback available.
-			if freshLoadMap, loadErr := s.concurrency.GetProvidersLoadBatchFresh(ctx, providerLoads); loadErr == nil {
-				if selection, _, selectErr := tryAcquireFromLoadMap(freshLoadMap); selectErr != nil {
-					return nil, selectErr
-				} else if selection != nil {
-					return selection, nil
-				}
-			}
+		if selection, _, selectErr := tryAcquireFromLoadMap(loadMap); selectErr != nil || selection != nil {
+			return selection, selectErr
 		}
 	}
 
@@ -664,6 +639,13 @@ func (s *PlatformSelector) selectBasicRoutes(ctx context.Context, groupID *int64
 	// here instead of selecting another full provider for a new waiting queue.
 	if RequiresImmediateProviderSlot(ctx) {
 		return nil, ErrNoAvailableProviders
+	}
+
+	if stickyWaitProvider != nil {
+		return s.ports.Complete(ctx, stickyWaitProvider, false, nil, &ProviderWaitPlan{
+			ProviderID: stickyWaitProvider.ID, MaxConcurrency: stickyWaitProvider.Concurrency,
+			Timeout: cfg.StickySessionWaitTimeout, MaxWaiting: cfg.StickySessionMaxWaiting,
+		})
 	}
 
 	flowSortProvidersByPriorityAndLastUsed(candidates, false)

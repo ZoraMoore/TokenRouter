@@ -21,8 +21,8 @@ import (
 // affinity is weighted. The selector checks that result against the admitted
 // group, requested capability, and transport before accepting its capacity. A
 // guardian-parent request can borrow its parent's provider with binding
-// preservation, while ordinary hard session affinity can escape for this
-// request when shared feedback or confirmed capacity policy requires it.
+// preservation, while ordinary hard session affinity yields to an idle peer
+// when its capacity is occupied and publishes the successful migration.
 //
 // Load balance ranks the current eligible pool, but a rank does not establish
 // physical capacity. Observed load uses an effective denominator, actual
@@ -71,8 +71,8 @@ type PlatformSelectionInput struct {
 	StickyWeighted           bool  // affinity contributes numeric bonuses
 	SubscriptionPriority     bool  // subscription pool preference enabled
 	// PreserveStickyBinding suppresses hard-session deletion and TTL refresh and
-	// later load-balance rebinding. Feedback escape and guardian-parent reuse set
-	// it for the selected request path.
+	// later load-balance rebinding. Explicit owner protection and guardian-parent
+	// reuse set it for the selected request path.
 	PreserveStickyBinding bool // suppress session binding mutations
 	// RequirePrivacySet is strengthened by GroupRequiresPrivacy in Select before
 	// affinity and candidate filtering, so supplied false cannot bypass that
@@ -372,9 +372,9 @@ type PlatformLoadPlan struct {
 	allCandidates             []PlatformCandidateScore // entire hard-eligible observation pool
 	candidates                []PlatformCandidateScore // pool selected for scoring
 	staleSnapshotCompactRetry []PlatformCandidateScore // disabled snapshot compact retry pool
-	// selectionOrder starts with sampled ranked Top-K candidates. Snapshot-backed
-	// compact requests can append disabled metadata beyond Top-K for
-	// current-record retries.
+	// selectionOrder starts with sampled ranked Top-K candidates, then retains
+	// remaining eligible candidates. Snapshot-backed compact requests can also
+	// append disabled metadata for current-record retries.
 	selectionOrder []PlatformCandidateScore // ranked and stale retry order
 	candidateCount int                      // currently ranked candidate count
 	topK           int                      // ranked pool Top-K count
@@ -655,9 +655,8 @@ func (s PlatformFilterStats) Summary(extra string) string {
 // A previous response that cannot move remains hard-bound even with weighting
 // enabled. Returned capacity is released if current group, request, or
 // transport checks reject that result. Guardian-parent reuse sets preservation
-// for its session attempt, and ordinary sticky escape carries preservation
-// into load balance so this request can select another provider while
-// retaining affinity.
+// for its session attempt. Ordinary hard affinity probes capacity immediately,
+// then load balance can publish a successful migration to another provider.
 //
 // The returned decision identifies the accepted layer or failed load-balance
 // attempt. Deferred metrics record every completed call and elapsed
@@ -730,6 +729,11 @@ func (s *PlatformSelector) Select(
 			(selection == nil || !selection.Acquired) {
 			return nil, decision, ErrNoAvailableProviders
 		}
+		// Movable continuations prefer their existing owner only while it has
+		// capacity; a busy owner must not hide idle members of the admitted pool.
+		if selection != nil && !selection.Acquired && req.PreviousResponseCanMove {
+			selection = nil
+		}
 		if selection != nil && selection.Provider != nil {
 			decision.Layer = openAIProviderScheduleLayerPreviousResponse
 			decision.StickyPreviousHit = true
@@ -756,6 +760,11 @@ func (s *PlatformSelector) Select(
 		if err != nil {
 			return nil, decision, err
 		}
+		// Guardian ownership remains fixed during queued capacity polling. Exhausted
+		// parent capacity must not fall through into an unrelated provider pool.
+		if RequiresImmediateProviderSlot(ctx) && (selection == nil || !selection.Acquired) {
+			return nil, decision, ErrNoAvailableProviders
+		}
 		if selection != nil && selection.Provider != nil {
 			decision.Layer = openAIProviderScheduleLayerGuardianParent
 			decision.StickySessionHit = true
@@ -765,24 +774,24 @@ func (s *PlatformSelector) Select(
 		}
 	}
 
-	if !req.StickyWeighted {
-		selection, escapedSticky, err := s.SelectBySessionHash(ctx, req)
+	var stickyWait *FlowSelection
+	if !req.StickyWeighted && !RequiresImmediateProviderSlot(ctx) {
+		selection, _, err := s.SelectBySessionHash(ctx, req)
 		if err != nil {
 			return nil, decision, err
 		}
-		if selection != nil && selection.Provider != nil {
+		if selection != nil && selection.WaitPlan != nil {
+			// Preserve the bound account as the eventual queue target while every
+			// eligible peer receives an immediate capacity attempt before waiting begins.
+			stickyWait = selection
+		} else if selection != nil && selection.Provider != nil {
 			decision.Layer = openAIProviderScheduleLayerSessionSticky
 			decision.StickySessionHit = true
 			decision.SelectedProviderID = selection.Provider.ID
 			decision.SelectedProviderType = selection.Provider.Type
 			return selection, decision, nil
 		}
-		// Hard-session escape affects this request's later pool choice. Carry
-		// preservation into load balance so successful alternative acquisition does
-		// not rewrite the existing binding.
-		if escapedSticky {
-			req.PreserveStickyBinding = true
-		}
+
 	}
 
 	selection, candidateCount, topK, loadSkew, err := s.SelectByLoadBalance(ctx, req)
@@ -790,6 +799,11 @@ func (s *PlatformSelector) Select(
 	decision.CandidateCount = candidateCount
 	decision.TopK = topK
 	decision.LoadSkew = loadSkew
+	if stickyWait != nil && (err == nil && selection != nil && selection.WaitPlan != nil || errors.Is(err, ErrNoAvailableProviders)) {
+		selection, err = stickyWait, nil
+		decision.Layer = openAIProviderScheduleLayerSessionSticky
+		decision.StickySessionHit = true
+	}
 	if err != nil {
 		return nil, decision, err
 	}
@@ -816,9 +830,9 @@ func (s *PlatformSelector) Select(
 //
 // Current group, provider status, transport, database, free-quota, team-model,
 // and model-quota checks precede capacity. Shared feedback can escape the
-// binding before acquisition. Confirmed denied capacity also escapes when
-// enabled and a concurrency service exists; an acquisition error can instead
-// produce a sticky wait plan. Returned plans use physical Concurrency and
+// binding before acquisition. Denied capacity produces a deferred sticky wait
+// choice that Select uses only after immediate peer capacity is exhausted.
+// Returned plans use physical Concurrency and
 // defer actual bounded queue admission to the waiting layer.
 func (s *PlatformSelector) SelectBySessionHash(
 	ctx context.Context,
@@ -928,6 +942,10 @@ func (s *PlatformSelector) SelectBySessionHash(
 		}, false, nil
 	}
 
+	if acquireErr != nil {
+		return nil, false, acquireErr
+	}
+
 	// Recovery can temporarily escape ordinary affinity when physical capacity
 	// is unavailable; its binding remains owned by the original session target.
 	if RequiresImmediateProviderSlot(ctx) {
@@ -935,20 +953,10 @@ func (s *PlatformSelector) SelectBySessionHash(
 	}
 
 	cfg := s.ports.Options()
-	// Capacity errors and denied slots can reach waiting. Confirmed denied
-	// capacity with escape enabled instead selects another provider; waiting uses
-	// physical Concurrency and later queue admission.
+	// Denied capacity retains a deferred sticky queue choice. Select tries the
+	// eligible peer pool before returning that choice for actual bounded admission.
 	if s.concurrency != nil {
-		if escapeCfg.Enabled && acquireErr == nil && result != nil && !result.Acquired {
-			errorRate, ttft, _ := s.stats.Snapshot(providerID)
-			s.diagnostics.event("info", "sticky_escape_triggered",
-				"provider_id", providerID,
-				"reason", "concurrency_full",
-				"error_rate", errorRate,
-				"ttft", ttft,
-			)
-			return nil, true, nil
-		}
+
 		return &FlowSelection{
 			Provider: provider,
 			WaitPlan: &ProviderWaitPlan{
@@ -978,7 +986,7 @@ func (s *PlatformSelector) SelectBySessionHash(
 // responses cannot move because Select handles that case as hard affinity. The
 // resulting order retains each provider's invocation association; an empty
 // enabled subset may still have snapshot-backed compact retry choices. Capacity
-// recovery appends remaining ranked candidates after the preferred sample.
+// selection appends remaining ranked candidates after the preferred sample.
 func (s *PlatformSelector) BuildPlan(
 	ctx context.Context,
 	req PlatformSelectionInput,
@@ -1072,7 +1080,7 @@ func (s *PlatformSelector) BuildPlan(
 	}
 
 	plan.selectionOrder = s.buildOpenAISelectionOrder(req, plan)
-	if RequiresImmediateProviderSlot(ctx) {
+	{
 		// Preserve the preferred sample, then probe remaining ranked candidates.
 		// Physical attempts still pass through the shared request probe budget.
 		seen := make(map[int64]struct{}, len(plan.selectionOrder))

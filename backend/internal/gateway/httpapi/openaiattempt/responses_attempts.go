@@ -305,7 +305,7 @@ func (b *responsesAttemptBridge) skipIncompatible(reason forwardcore.GatewayFail
 // rejected queue is returned to the loop before business output so it can try an
 // immediately available account; response-bound or output-bearing requests end with
 // the same capacity error. Abandoned session registrations are released before
-// another selection, and temporary capacity spillover retains existing affinity.
+// another selection, and successful capacity recovery makes the selected account the ordinary affinity.
 // New sessions can bind their replacement account through normal selection,
 // while response-owner continuations remain pinned to their original credential.
 func (b *responsesAttemptBridge) Acquire() (bool, error) {
@@ -327,9 +327,6 @@ func (b *responsesAttemptBridge) Acquire() (bool, error) {
 			return false, nil
 		}
 		ctx := scheduler.WithImmediateProviderSlot(b.c.Request.Context())
-		if b.hasBoundSession {
-			ctx = scheduler.WithPreservedSticky(ctx)
-		}
 		b.c.Request = b.c.Request.WithContext(ctx)
 		b.selectionCtx = ctx
 		b.reqLog.Info("openai.provider_queue_reselect", zap.Int64("provider_id", b.provider.Record.ID))

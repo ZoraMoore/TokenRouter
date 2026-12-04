@@ -402,15 +402,21 @@ func (p mediaHTTPAdapter) NewVoice(c *gin.Context, _ gatewayhttp.AuxiliaryHTTPIn
 	return &grokVoiceAdapter{h: p.h, c: c, apiKey: key, subscription: subscription, reqLog: log}
 }
 
-// EndVoice presents classified Voice failover exhaustion or a no-provider
-// failure. Nil leaves successful output intact; another terminal failure
-// causes no additional HTTP write in this adapter, so its caller retains
-// existing output.
+// EndVoice presents terminal Voice capacity, classified upstream, or no-provider
+// errors. Typed provider capacity evidence takes precedence over NoProviders,
+// so selection timeouts retain the local concurrency response. Nil leaves
+// successful output intact.
+//
+// Classified upstream failures use the runtime's failover presenter. A
+// NoProviders result without typed capacity or classified upstream evidence
+// receives the existing unavailable response; remaining nonnil errors use the
+// shared concurrency fallback, preserving its cancellation and infrastructure
+// classifications instead of assuming every terminal error means a full queue.
 func (p mediaHTTPAdapter) EndVoice(c *gin.Context, f *media.VoiceFailure) {
 	if f == nil {
 		return
 	}
-	if _, full := errors.AsType[*scheduler.WaitQueueFullError](f.Last); full {
+	if scheduler.IsProviderCapacityError(f.Last) {
 		status, kind, code, message := gatewayhttp.ConcurrencyErrorResponse(f.Last, "provider")
 		gatewayhttp.DefaultOpenAIErrorOutput().WriteStreamingErrorWithCode(c, status, kind, code, message, false, false)
 		return
