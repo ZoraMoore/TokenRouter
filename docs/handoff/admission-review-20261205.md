@@ -2,6 +2,8 @@
 
 This branch contains work in progress for local review. The integrated final regression, full race checks, final static analysis and production build have not completed. The running production release remains `05da5aa85994495fc3678bf6fae58eefe32a31a4`.
 
+The full agreed design is recorded in [the idle-first and one-second fair-admission plan](one-second-fair-admission-plan-20261205.md).
+
 ## Changes to review
 
 - Prefer eligible accounts with immediately available capacity before queueing.
