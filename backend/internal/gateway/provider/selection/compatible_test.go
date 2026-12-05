@@ -2312,45 +2312,47 @@ func (c *admissionMigrationCache) DecrementProviderWaitCount(_ context.Context, 
 func TestProviderSelectionLeaseSurvivesAdmissionAllowance(t *testing.T) {
 	for _, advanced := range []bool{false, true} {
 		t.Run(fmt.Sprintf("advanced=%t", advanced), func(t *testing.T) {
-			groupID := int64(72)
-			ctx := schedulercore.WithAdmissionBudget(t.Context())
-			if advanced {
-				ctx = withAdvancedSchedulerTestGroup(ctx, groupID)
-			}
-			providers := []gatewayprovider.ExecutionProvider{{Record: providercore.Record{
-				ID: 1, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey,
-				Status: billing.StatusActive, Schedulable: true, Concurrency: 1, GroupIDs: []int64{groupID},
-				Credentials: map[string]any{"model_whitelist": []string{"*"}},
-			}}}
-			capacity := &admissionOwnedCapacityCache{}
-			service := schedulercore.NewConcurrencyService(capacity, schedulercore.Diagnostics{})
-			cfg := &config.Config{}
-			cfg.Scheduling.LoadBatch.Enabled = true
-			svc := newCompatibleSelectionForTest(CompatibleDependencies{
-				Reads:  Reads{Providers: selectionProviderFixture{providers: providers}},
-				Shared: Shared{Concurrency: service},
-			}, cfg)
-			var selected *gatewayprovider.SelectionResult
-			var err error
-			if advanced {
-				selected, _, err = svc.SelectProviderWithScheduler(ctx, &groupID, "", "", "gpt-4", nil, "", false)
-			} else {
-				selected, err = svc.SelectProviderWithLoadAwareness(ctx, &groupID, "", "gpt-4", nil)
-			}
-			require.NoError(t, err)
-			require.True(t, selected.Acquired)
-			defer selected.ReleaseFunc()
-			// Let the temporary admission deadline pass before a distinct request probes
-			// the same physical slot; execution ownership must remain independently live.
-			time.Sleep(schedulercore.AdmissionLimit + 50*time.Millisecond)
-			blocked, err := service.AcquireProviderSlot(t.Context(), 1, 1)
-			require.NoError(t, err)
-			require.False(t, blocked.Acquired)
-			selected.ReleaseFunc()
-			accepted, err := service.AcquireProviderSlot(t.Context(), 1, 1)
-			require.NoError(t, err)
-			require.True(t, accepted.Acquired)
-			accepted.ReleaseFunc()
+			synctest.Test(t, func(t *testing.T) {
+				groupID := int64(72)
+				ctx := schedulercore.WithAdmissionBudget(t.Context())
+				if advanced {
+					ctx = withAdvancedSchedulerTestGroup(ctx, groupID)
+				}
+				providers := []gatewayprovider.ExecutionProvider{{Record: providercore.Record{
+					ID: 1, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey,
+					Status: billing.StatusActive, Schedulable: true, Concurrency: 1, GroupIDs: []int64{groupID},
+					Credentials: map[string]any{"model_whitelist": []string{"*"}},
+				}}}
+				capacity := &admissionOwnedCapacityCache{}
+				service := schedulercore.NewConcurrencyService(capacity, schedulercore.Diagnostics{})
+				cfg := &config.Config{}
+				cfg.Scheduling.LoadBatch.Enabled = true
+				svc := newCompatibleSelectionForTest(CompatibleDependencies{
+					Reads:  Reads{Providers: selectionProviderFixture{providers: providers}},
+					Shared: Shared{Concurrency: service},
+				}, cfg)
+				var selected *gatewayprovider.SelectionResult
+				var err error
+				if advanced {
+					selected, _, err = svc.SelectProviderWithScheduler(ctx, &groupID, "", "", "gpt-4", nil, "", false)
+				} else {
+					selected, err = svc.SelectProviderWithLoadAwareness(ctx, &groupID, "", "gpt-4", nil)
+				}
+				require.NoError(t, err)
+				require.True(t, selected.Acquired)
+				defer selected.ReleaseFunc()
+				// Let the temporary admission deadline pass before a distinct request probes
+				// the same physical slot; execution ownership must remain independently live.
+				time.Sleep(schedulercore.AdmissionLimit + 50*time.Millisecond)
+				blocked, err := service.AcquireProviderSlot(t.Context(), 1, 1)
+				require.NoError(t, err)
+				require.False(t, blocked.Acquired)
+				selected.ReleaseFunc()
+				accepted, err := service.AcquireProviderSlot(t.Context(), 1, 1)
+				require.NoError(t, err)
+				require.True(t, accepted.Acquired)
+				accepted.ReleaseFunc()
+			})
 		})
 	}
 }

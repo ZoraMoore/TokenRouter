@@ -184,10 +184,8 @@ func (h *ConcurrencyHelper) TryAcquireProviderSlot(ctx context.Context, provider
 	return result.ReleaseFunc, true, nil
 }
 
-// AcquireUserSlotWithWait waits for user capacity using the default
-// shared one-second budget. It delegates Key-statistics tracking and request-lease
-// publication; callers release accepted work at completion, while streaming
-// waits can commit keepalive output.
+// AcquireUserSlotWithWait 在共享准入预算内等待用户并发槽。
+// 请求完成时由调用方释放槽位。流式请求等待期间可以发送心跳。
 func (h *ConcurrencyHelper) AcquireUserSlotWithWait(c *gin.Context, userID int64, maxConcurrency int, isStream bool, streamStarted *bool) (func(), error) {
 	return h.AcquireUserSlotWithWaitTimeout(c, userID, maxConcurrency, maxConcurrencyWait, isStream, streamStarted)
 }

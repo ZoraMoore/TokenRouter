@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -137,28 +138,30 @@ func TestProviderAdmissionStopsOnStorageFailure(t *testing.T) {
 // until the shared request allowance expires. The helper reports provider
 // timeout, releases its queue position, and records actual polling sleep time.
 func TestProviderAdmissionTimeoutCountsOnlyQueueSleep(t *testing.T) {
-	var waited time.Duration
-	ctx := schedulercore.WithAdmissionBudget(t.Context())
-	ctx = schedulercore.WithWaitObservation(ctx, func(_ string, elapsed time.Duration) { waited += elapsed })
-	ctx = withProviderAdmission(ctx)
-	ctx, finish := schedulercore.BeginAdmission(ctx)
-	defer finish()
-	capacity := &admissionMigrationCache{}
-	service := schedulercore.NewConcurrencyService(capacity, schedulercore.Diagnostics{})
-	started := time.Now()
-	selected, err := awaitProviderSelection(ctx, &schedulercore.FlowSelection{
-		Provider: &schedulercore.FlowProvider{ID: 1},
-		WaitPlan: &schedulercore.ProviderWaitPlan{ProviderID: 1, MaxConcurrency: 1, MaxWaiting: 3},
-	}, service, func(context.Context) (*schedulercore.FlowSelection, error) {
-		return nil, schedulercore.ErrNoAvailableProviders
+	synctest.Test(t, func(t *testing.T) {
+		var waited time.Duration
+		ctx := schedulercore.WithAdmissionBudget(t.Context())
+		ctx = schedulercore.WithWaitObservation(ctx, func(_ string, elapsed time.Duration) { waited += elapsed })
+		ctx = withProviderAdmission(ctx)
+		ctx, finish := schedulercore.BeginAdmission(ctx)
+		defer finish()
+		capacity := &admissionMigrationCache{}
+		service := schedulercore.NewConcurrencyService(capacity, schedulercore.Diagnostics{})
+		started := time.Now()
+		selected, err := awaitProviderSelection(ctx, &schedulercore.FlowSelection{
+			Provider: &schedulercore.FlowProvider{ID: 1},
+			WaitPlan: &schedulercore.ProviderWaitPlan{ProviderID: 1, MaxConcurrency: 1, MaxWaiting: 3},
+		}, service, func(context.Context) (*schedulercore.FlowSelection, error) {
+			return nil, schedulercore.ErrNoAvailableProviders
+		})
+		var concurrencyErr *schedulercore.ConcurrencyError
+		require.ErrorAs(t, err, &concurrencyErr)
+		require.True(t, concurrencyErr.IsTimeout)
+		require.Nil(t, selected)
+		require.Equal(t, schedulercore.AdmissionLimit, time.Since(started))
+		require.Greater(t, waited, schedulercore.AdmissionLimit-time.Second)
+		require.Equal(t, int64(1), capacity.removedID)
 	})
-	var concurrencyErr *schedulercore.ConcurrencyError
-	require.ErrorAs(t, err, &concurrencyErr)
-	require.True(t, concurrencyErr.IsTimeout)
-	require.Nil(t, selected)
-	require.Less(t, time.Since(started), 1200*time.Millisecond)
-	require.Greater(t, waited, 800*time.Millisecond)
-	require.Equal(t, int64(1), capacity.removedID)
 }
 
 // TestProviderSelectionSharesShadowParentReads gives twenty shadow candidates one

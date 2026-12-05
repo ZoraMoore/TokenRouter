@@ -214,15 +214,14 @@ func TestWaitObservationReportsCancellation(t *testing.T) {
 	require.NoError(t, core.StopContext(t.Context()))
 }
 
-// TestWaitForSlotHasOneSecondLimit verifies that long configured waits cannot
-// retain a blocked request past the shared admission allowance. It uses virtual
-// time so timeout ordering is tested without a wall-clock sleep.
-func TestWaitForSlotHasOneSecondLimit(t *testing.T) {
+// TestWaitForSlotRespectsAdmissionLimit 检查长等待在共享准入预算到期时结束。
+// 虚拟时钟固定了测试中的计时顺序。
+func TestWaitForSlotRespectsAdmissionLimit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		core := NewConcurrencyService(&runtimeSlotCache{})
 		start := time.Now()
 		_, err := core.WaitForSlot(t.Context(), "provider", 1, 1, 120*time.Second, true, WaitObserver{})
 		require.Error(t, err)
-		require.LessOrEqual(t, time.Since(start), time.Second)
+		require.Equal(t, AdmissionLimit, time.Since(start))
 	})
 }

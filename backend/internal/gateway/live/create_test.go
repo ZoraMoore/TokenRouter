@@ -332,7 +332,7 @@ func TestLiveOpenAIRateLimitStopsWithoutReplayAuthority(t *testing.T) {
 		t.Run(fmt.Sprintf("permit=%t", permit), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				leases := &createLeaseFixture{}
-				ports := &liveRateLimitFixture{createAdmissionFixture: &createAdmissionFixture{retry: true}, failure: &failover.FailureInfo{StatusCode: 429, RetryNext: true, RetryableOnSameProvider: permit, RetryAfterMinimum: 2 * time.Second}}
+				ports := &liveRateLimitFixture{createAdmissionFixture: &createAdmissionFixture{retry: true}, failure: &failover.FailureInfo{StatusCode: 429, RetryNext: true, RetryableOnSameProvider: permit, RetryAfterMinimum: scheduler.AdmissionLimit + time.Second}}
 				core := New(&createRuntimeFixture{leases: leases}, time.Second, 1024)
 				_, err := NewCreator(core, ports, time.Hour).Create(scheduler.WithAdmissionBudget(t.Context()), &session.LiveCallRequest{SDP: "v=0", Session: []byte(`{}`)}, session.LiveCallIdentity{UserID: 20, APIKeyID: 30}, 1)
 				require.EqualError(t, err, "upstream 429")
