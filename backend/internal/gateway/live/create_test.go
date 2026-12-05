@@ -136,7 +136,7 @@ func (f *createAdmissionFixture) ShouldFailover(error) bool { return f.retry && 
 // both the late Live reservation and ordinary selection must be released.
 func TestCreateRejectsLiveLeaseAfterAdmissionDeadline(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		leases := &createLeaseFixture{delay: 2 * time.Second}
+		leases := &createLeaseFixture{delay: scheduler.AdmissionLimit + time.Second}
 		ports := &createAdmissionFixture{}
 		core := New(&createRuntimeFixture{leases: leases}, time.Second, 1024)
 		ctx := scheduler.WithAdmissionBudget(t.Context())
@@ -182,7 +182,7 @@ func TestCreateAccountsLeaseTimeOutsideUpstreamExecution(t *testing.T) {
 		_, err := NewCreator(core, ports, time.Hour).Create(ctx, &session.LiveCallRequest{SDP: "v=0", Session: []byte(`{}`)}, session.LiveCallIdentity{UserID: 20, APIKeyID: 30}, 1)
 		require.Error(t, err)
 		require.Equal(t, []error{nil}, ports.executionErrors)
-		require.Equal(t, 800*time.Millisecond, scheduler.AdmissionRemaining(ctx))
+		require.Equal(t, scheduler.AdmissionLimit-200*time.Millisecond, scheduler.AdmissionRemaining(ctx))
 		require.Equal(t, 1, leases.releases)
 	})
 }
@@ -211,7 +211,7 @@ func TestCreateReacquiresUserForFailedTransferRetry(t *testing.T) {
 // is returned, and no second provider selection or upstream call can proceed.
 func TestCreateRetryUserRejectsLateGrant(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		leases := &createLeaseFixture{userDelay: 2 * time.Second}
+		leases := &createLeaseFixture{userDelay: scheduler.AdmissionLimit + time.Second}
 		ports := &createAdmissionFixture{retry: true}
 		core := New(&createRuntimeFixture{leases: leases}, time.Second, 1024)
 		ctx := scheduler.WithAdmissionBudget(t.Context())

@@ -49,15 +49,15 @@ func TestRateLimitSwitchSkipsSameProviderWait(t *testing.T) {
 }
 
 // TestRetryWaitSharesAdmissionAllowance spends two waits against one request.
-// Their combined active delay stops at one second while the original request
+// Their combined active delay stops at the admission limit while the original request
 // context remains live for final upstream error delivery.
 func TestRetryWaitSharesAdmissionAllowance(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx := scheduler.WithAdmissionBudget(context.Background())
 		started := time.Now()
-		require.True(t, failover.SleepWithContext(ctx, 600*time.Millisecond))
+		require.True(t, failover.SleepWithContext(ctx, scheduler.AdmissionLimit-400*time.Millisecond))
 		require.False(t, failover.SleepWithContext(ctx, 600*time.Millisecond))
-		require.Equal(t, time.Second, time.Since(started))
+		require.Equal(t, scheduler.AdmissionLimit, time.Since(started))
 		require.NoError(t, ctx.Err())
 		require.Zero(t, scheduler.AdmissionRemaining(ctx))
 	})
@@ -69,7 +69,7 @@ func TestRetryWaitSharesAdmissionAllowance(t *testing.T) {
 func TestFailoverBudgetExhaustionPreservesTerminalFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx := scheduler.WithAdmissionBudget(context.Background())
-		failure := &forwardcore.UpstreamFailoverError{StatusCode: 503, RetryableOnSameProvider: true, SameProviderRetryDelay: 2 * time.Second}
+		failure := &forwardcore.UpstreamFailoverError{StatusCode: 503, RetryableOnSameProvider: true, SameProviderRetryDelay: scheduler.AdmissionLimit + time.Second}
 		state := failover.NewFailoverState[*forwardcore.UpstreamFailoverError](3, false)
 		require.Equal(t, failover.FailoverExhausted, state.HandleFailoverError(ctx, nil, 42, "openai", 3, failure))
 		require.Same(t, failure, state.LastFailoverErr)

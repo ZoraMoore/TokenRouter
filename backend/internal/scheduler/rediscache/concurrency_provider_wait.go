@@ -6,10 +6,12 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // concurrency_provider_wait.go maintains owner-specific provider FIFO queues
-// with a maximum one-second lifetime. Queue order follows atomic Redis enqueue
+// Queue order follows atomic Redis enqueue
 // execution, including requests received during the same clock tick. Separate
 // sorted sets retain arrival order and individual expiry deadlines because
 // callers can have different remaining wait budgets. Legacy numeric counters
@@ -20,14 +22,14 @@ import (
 // Successful acquisition removes that owner's queue entries in the same script.
 // Cancellation removes only its owner, while retrying an existing enqueue keeps
 // its original position and deadline. Queue keys expire independently of the
-// ordinary-slot discovery index so abandoned one-second waits need no sweeper.
+// ordinary-slot discovery index.
 
 // Provider FIFO namespaces keep ordered ownership separate from legacy numeric
 // counters; the shared Lua routine removes deadlines before any queue decision.
 const (
 	providerWaitOrderKeyPrefix  = "concurrency:provider_wait:order:"
 	providerWaitExpiryKeyPrefix = "concurrency:provider_wait:expiry:"
-	providerWaitMaxTTL          = time.Second
+	providerWaitMaxTTL          = scheduler.AdmissionLimit
 	// pruneProviderWaitLua defines the queue invariant for each atomic caller.
 	// Expiry is inclusive so a request cannot retain priority at its deadline.
 	pruneProviderWaitLua = `
@@ -84,7 +86,7 @@ var (
 )
 
 // EnqueueProviderWait admits a uniquely identified request to this provider's
-// queue, bounded by maxWait and the smaller of ttl or one second. Empty owners,
+// queue, bounded by maxWait and the smaller of ttl or the shared admission limit. Empty owners,
 // invalid providers, nonpositive caps, and submillisecond lifetimes are rejected.
 //
 // Callers retain the same request ID for acquisition and cleanup. A duplicate
@@ -96,8 +98,7 @@ func (c *concurrencyCache) EnqueueProviderWait(ctx context.Context, providerID i
 	if c == nil || c.rdb == nil || providerID <= 0 || requestID == "" || maxWait <= 0 || ttl < time.Millisecond {
 		return false, nil
 	}
-	// Clamp before converting units so queued priority cannot outlive the
-	// request's one-second budget even when a caller supplies a longer duration.
+	// 等待资格最多保留一个准入预算周期，再转换为 Redis 使用的毫秒。
 	ttl = min(ttl, providerWaitMaxTTL)
 	result, err := enqueueProviderWaitScript.Run(ctx, c.rdb, []string{
 		providerWaitOrderKey(providerID),

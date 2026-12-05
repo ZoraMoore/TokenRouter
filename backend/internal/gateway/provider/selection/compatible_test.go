@@ -2382,7 +2382,7 @@ func TestCompatibleGroupMappingSharesAdmissionBudget(t *testing.T) {
 						ctx = withAdvancedSchedulerTestGroup(ctx, groupID)
 					}
 					initial, finish := schedulercore.BeginAdmission(ctx)
-					time.Sleep(800 * time.Millisecond)
+					time.Sleep(schedulercore.AdmissionLimit - 200*time.Millisecond)
 					require.NoError(t, initial.Err())
 					finish()
 					reads := 0

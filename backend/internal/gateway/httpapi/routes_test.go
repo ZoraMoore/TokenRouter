@@ -61,7 +61,7 @@ func TestGatewayAliasesShareAdmissionBudget(t *testing.T) {
 						_, finish := scheduler.BeginAdmission(c.Request.Context())
 						// Virtual time isolates budget sharing from host scheduling; the
 						// next middleware must retain this completed stage's consumption.
-						time.Sleep(800 * time.Millisecond)
+						time.Sleep(scheduler.AdmissionLimit - 200*time.Millisecond)
 						finish()
 						wrapped := scheduler.WithAdmissionBudget(c.Request.Context())
 						require.Equal(t, 200*time.Millisecond, scheduler.AdmissionRemaining(wrapped))

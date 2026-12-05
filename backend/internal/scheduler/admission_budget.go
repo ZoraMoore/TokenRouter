@@ -17,8 +17,8 @@ import (
 // lifetime after a stage finishes. A completed stage subtracts its elapsed
 // duration once, so repeated cleanup cannot consume the next stage's allowance.
 
-// AdmissionLimit is the cumulative allowance for choosing and waiting for capacity.
-const AdmissionLimit = time.Second
+// AdmissionLimit 限定请求选号和等待可用并发槽的累计时长。
+const AdmissionLimit = 30 * time.Second
 
 // admissionBudgetKey and admissionScopeKey isolate request budget and active stage ownership.
 type (

@@ -94,7 +94,7 @@ func TestProviderWaitCancellationAndExpiry(t *testing.T) {
 
 // TestProviderWaitBoundedOwnership retries an owner, reaches the queue cap, and
 // advances Redis time. Retries preserve deadlines and requested lifetimes never
-// exceed one second.
+// exceed 30 seconds.
 func TestProviderWaitBoundedOwnership(t *testing.T) {
 	cache, server := newConcurrencyBatchTestCache(t)
 	now := time.Unix(1_700_000_000, 0)
@@ -111,11 +111,14 @@ func TestProviderWaitBoundedOwnership(t *testing.T) {
 	admitted, err = queue.EnqueueProviderWait(ctx, 10, "blocked", 1, time.Second)
 	require.NoError(t, err)
 	require.False(t, admitted)
-	server.SetTime(now.Add(900 * time.Millisecond))
+	server.SetTime(now.Add(29 * time.Second))
+	count, err = cache.GetProviderWaitingCount(ctx, 10)
+	require.NoError(t, err)
+	require.Equal(t, 1, count)
 	admitted, err = queue.EnqueueProviderWait(ctx, 10, "first", 1, time.Second)
 	require.NoError(t, err)
 	require.True(t, admitted)
-	server.SetTime(now.Add(time.Second))
+	server.SetTime(now.Add(30 * time.Second))
 	count, err = cache.GetProviderWaitingCount(ctx, 10)
 	require.NoError(t, err)
 	require.Zero(t, count)

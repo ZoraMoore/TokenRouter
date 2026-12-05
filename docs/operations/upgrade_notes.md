@@ -22,7 +22,7 @@
 
 1. 共享 Redis 的活动节点依次排空并替换。新版本按 Redis 到期时间回收普通槽，崩溃进程的未释放槽在有效期内仍计入上限。
 2. 含旧启动清理逻辑的节点重启时会删除其他进程仍持有的普通槽。混合版本期间如有节点需要重启，应以新版本启动。需要回退到旧版时，先排空共享这套 Redis 的所有网关。
-3. 全部节点换新后再验证跨节点 FIFO。Redis 并发统计、等待人数和租约规则见[粘性与等待](../architecture/provider_scheduling_and_cache.md#session_lifecycle)。
+3. 共享准入预算为 30 秒。滚动切换时，仍在运行的一秒版本可能缩短共享等待键的有效期。全部节点换新后验证跨节点 FIFO。Redis 并发统计、等待人数和租约规则见[粘性与等待](../architecture/provider_scheduling_and_cache.md#session_lifecycle)。
 
 ### 迁移 339：使用记录来源归属约束校验
 

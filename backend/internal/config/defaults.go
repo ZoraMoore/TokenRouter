@@ -475,7 +475,7 @@ func defaultConfig() Config {
 	cfg.Gateway.Images.Concurrency.Enabled = false
 	cfg.Gateway.Images.Concurrency.MaxConcurrentRequests = 0
 	cfg.Gateway.Images.Concurrency.OverflowMode = ImageConcurrencyOverflowModeReject
-	cfg.Gateway.Images.Concurrency.WaitTimeoutSeconds = 1
+	cfg.Gateway.Images.Concurrency.WaitTimeoutSeconds = 30
 	cfg.Gateway.Images.Concurrency.MaxWaitingRequests = 100
 	cfg.Gateway.MaxRequestBodyBytes = 256 * 1024 * 1024
 	cfg.Gateway.TextMaxRequestBodyBytes = 32 * 1024 * 1024
@@ -499,8 +499,8 @@ func defaultConfig() Config {
 	cfg.Gateway.Images.NonstreamKeepaliveIntervalSeconds = 0
 	cfg.Gateway.MaxSSELineBytes = 500 * 1024 * 1024
 	cfg.Scheduling.StickyProviderWait.MaxWaiting = 3
-	cfg.Scheduling.StickyProviderWait.TimeoutSeconds = 1
-	cfg.Scheduling.AlternateProviderWait.TimeoutSeconds = 1
+	cfg.Scheduling.StickyProviderWait.TimeoutSeconds = 30
+	cfg.Scheduling.AlternateProviderWait.TimeoutSeconds = 30
 	cfg.Scheduling.AlternateProviderWait.MaxWaiting = 100
 	cfg.Scheduling.AlternateSelectionMode = "last_used"
 	cfg.Scheduling.PreferSoonestReset = false

@@ -494,7 +494,7 @@ gateway:
       # concurrency limit is reached.
       overflow_mode: "reject"
       # Wait timeout for overflow_mode=wait (seconds), 0=do not wait
-      wait_timeout_seconds: 1
+      wait_timeout_seconds: 30
       # Max image requests waiting in this process when overflow_mode=wait, 0=unlimited
       max_waiting_requests: 100
   upstream_error_body_log:
@@ -572,7 +572,7 @@ scheduling:
     dual_write_legacy_hash: true
   sticky_provider_wait:
     # Sticky waits share the request admission budget (seconds).
-    timeout_seconds: 1
+    timeout_seconds: 30
     # Sticky session max waiting queue size
     max_waiting: 3
   grok_free_quota:
@@ -592,7 +592,7 @@ scheduling:
     enabled: true
   alternate_provider_wait:
     # Alternate-provider waits use the remaining admission budget (seconds).
-    timeout_seconds: 1
+    timeout_seconds: 30
     # Fallback max waiting queue size
     max_waiting: 100
   # Slot cleanup interval (duration)
