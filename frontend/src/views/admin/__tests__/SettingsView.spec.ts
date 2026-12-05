@@ -2663,7 +2663,8 @@ describe('admin SettingsView payment visible method controls', () => {
     const generalCard = wrapper.get('[data-testid="gateway-scheduling-general"]')
     expect(generalCard.isVisible()).toBe(true)
     expect(advancedCard.isVisible()).toBe(true)
-    // settings-section 类让它和前一个分区之间显示分隔线。
+    // The settings-section class displays a divider between this section and
+    // the previous section, preserving the settings page's visual grouping.
     expect(advancedCard.classes()).toContain('settings-section')
     expect(advancedCard.find('h4').text()).toBe('通用高级调度器')
     expect(

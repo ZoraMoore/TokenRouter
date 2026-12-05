@@ -1,4 +1,18 @@
-// 模型有时先写草稿再给出最终代码。识别最后一份作品，包括还没写完的代码块。
+// pelicanMarkup.ts extracts artwork from model answers that may contain drafts,
+// explanations, and fenced source. The last supported artwork candidate wins,
+// allowing a final drawing to supersede an earlier draft. Unfenced tag mentions
+// inside prose are not sufficient to replace a standalone artwork candidate.
+//
+// Completeness is checked against the original source before a browser can
+// repair truncated markup. Document closing tags and balanced SVG depth define
+// the accepted boundary, while script, style, title, and textarea bodies are
+// skipped because their text can resemble document tags without closing the
+// surrounding artwork.
+
+// artworkBlock selects the last artwork candidate from a model answer
+// containing prose or fenced drafts. Supported code fences permit inline
+// artwork tags, while unfenced prose requires a standalone tag, reducing
+// accidental selection of explanatory mentions.
 function artworkBlock(answer: string) {
   const fence = /^[ \t]*```([^\s`]*)[ \t]*\r?$/gm
   const artworkTag = /<(?:!doctype\s+html|html|svg|canvas)(?=[\s/>]|$)/i
@@ -7,7 +21,8 @@ function artworkBlock(answer: string) {
   let start = 0
   let language: string | null = null
   function consider(block: string) {
-    // 围栏外的说明可以提到 <svg>。另起一行的作品可替换前面的草稿。
+    // Explanations outside fences may mention <svg>; artwork starting on a new
+    // line can replace an earlier draft.
     if (language && !/^(?:html|svg|xml)$/i.test(language)) return
     const tag = language === null ? standaloneTag : artworkTag
     if (tag.test(block)) last = block
@@ -23,7 +38,15 @@ function artworkBlock(answer: string) {
   return last
 }
 
-// 浏览器会补齐截断的 HTML。先定位原文中的文档或 SVG 结束标签，再把作品交给沙盒。
+// extractPelicanMarkup returns complete artwork markup from the last candidate,
+// or an empty string when closing structure is missing. Scanning runs on
+// original model text because browser parsing can repair truncated HTML and
+// conceal an unfinished answer.
+//
+// Document closing tags determine the returned document range, while SVG depth
+// must balance before standalone artwork can be accepted. Bodies of scripts,
+// styles, titles, and textareas are skipped because their contents can contain
+// tag-like strings that do not close the surrounding artwork.
 export function extractPelicanMarkup(answer: string): string {
   const text = artworkBlock(answer)
   const tags =
@@ -71,7 +94,8 @@ export function extractPelicanMarkup(answer: string): string {
       /^(script|style|textarea|title)$/.test(name) &&
       !(svgDepth && tag[0].endsWith('/>'))
     ) {
-      // 这些元素的正文里可以出现看似文档标签的字符串。
+      // These elements may contain strings that resemble document tags, so
+      // scanning skips their bodies when locating the artwork boundary.
       const end = new RegExp('</' + name + '\\s*>', 'ig')
       end.lastIndex = tags.lastIndex
       if (!end.exec(text)) return ''

@@ -41,7 +41,7 @@ interface GroupListFilters {
   sort_order?: 'asc' | 'desc'
 }
 
-/** 分页读取含编辑配置的分组。 */
+/** list retrieves paginated groups with the configuration needed for editing. */
 export function list(
   page = 1,
   pageSize = 20,
@@ -51,7 +51,7 @@ export function list(
   return listGroups<AdminGroup>(page, pageSize, filters, options?.signal)
 }
 
-/** 分页读取分组表格所需的字段。 */
+/** listTable retrieves paginated fields used by the administrator group table. */
 export function listTable(
   page: number,
   pageSize: number,
@@ -75,7 +75,7 @@ async function listGroups<T>(
   return data
 }
 
-/** 读取绑定、筛选和排序使用的分组选项。 */
+// getOptions retrieves group choices used for binding, filtering, and sorting.
 export async function getOptions(options?: {
   includeInactive?: boolean
 }): Promise<AdminGroupOption[]> {
@@ -85,7 +85,7 @@ export async function getOptions(options?: {
   return data
 }
 
-/** 读取分组的编辑配置。 */
+// getById retrieves the configuration used to edit one group.
 export async function getById(id: number, options?: { signal?: AbortSignal }): Promise<AdminGroup> {
   const { data } = await apiClient.get<AdminGroup>(`/admin/groups/${id}`, {
     signal: options?.signal,

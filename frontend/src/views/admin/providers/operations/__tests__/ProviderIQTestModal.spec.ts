@@ -4,6 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Provider } from '@/api/admin/providers.types'
 import ProviderIQTestModal from '../ProviderIQTestModal.vue'
 
+/**
+ * ProviderIQTestModal.spec.ts verifies provider IQ dialog behavior with
+ * controlled test responses and stored history. Mounted interactions cover
+ * question choices, reasoning effort, cancellation, and artwork handling so
+ * rendered controls and downloads follow the actual selected provider and
+ * recorded answer.
+ */
+
 const api = vi.hoisted(() => ({
   runIQQuestion: vi.fn(),
   runIQQuality: vi.fn(),

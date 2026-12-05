@@ -5,6 +5,13 @@ import type { IQStateProbeResult } from '@/api/admin/providerIQ'
 
 import ProvidersView from '../ProvidersView.vue'
 
+/**
+ * ProvidersView.selectAllResults.spec.ts verifies selecting every provider
+ * across paginated results using the production page. Controlled list responses
+ * distinguish visible rows from the full selection, protecting bulk-operation
+ * target identifiers when the selected result set spans more than one page.
+ */
+
 const {
   listProviders,
   listWithEtag,

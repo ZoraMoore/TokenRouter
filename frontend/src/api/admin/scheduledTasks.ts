@@ -1,10 +1,18 @@
 import { apiClient } from '../client'
 
+/**
+ * scheduledTasks.ts defines scheduled-task plans, previews, runs, and account
+ * results for administrator requests. Scope determines applicable target fields,
+ * while individual run items retain stage and evidence details used to explain
+ * account maintenance progress.
+ */
+
 export type ScheduledTaskKind = 'relogin' | 'iq'
 export type ScheduledTaskScope = 'all' | 'groups' | 'providers'
 export type ScheduledTaskRunStatus = 'queued' | 'running' | 'finished' | 'cancelled'
 
-// 计划的范围由 scope 决定，另外两种范围的数据不会随表单提交。
+// The scope selects which plan targets are submitted; data for the other two
+// scopes is omitted from the form payload.
 export interface ScheduledTaskDraft {
   name: string
   kind: ScheduledTaskKind
@@ -54,7 +62,8 @@ export interface ScheduledTaskRun {
   remaining: number
 }
 
-// 账号结果可包含重登操作编号、认证响应状态及测智的证据摘要。
+// Account results may include a relogin operation identifier, authentication
+// response status, and the evidence summary from an IQ test.
 export interface ScheduledTaskItem extends ScheduledTaskTarget {
   state: ScheduledTaskRunStatus
   stage?: string

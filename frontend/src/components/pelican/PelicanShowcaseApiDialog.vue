@@ -96,6 +96,13 @@ import SettingsSegmented from '@/components/common/settings/SettingsSegmented.vu
 import Icon from '@/components/icons/Icon.vue'
 import { useClipboard } from '@/composables/useClipboard'
 
+/**
+ * PelicanShowcaseApiDialog.vue builds artwork API examples from the deployment's
+ * configured API address. Examples retain replaceable credential and sample
+ * placeholders so callers can copy the request structure and supply their own
+ * key and artwork identifier.
+ */
+
 const props = defineProps<{ enabled: boolean; itemId?: number }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
@@ -107,7 +114,8 @@ const exampleOptions = computed(() =>
     label: t(`pelicanTests.showcase.example.${value}`),
   })),
 )
-// 示例使用部署配置中的 API 地址，调用者自行替换密钥与作品编号。
+// Examples use the deployment's configured API address; callers replace the
+// sample key and artwork identifier before making requests.
 const manifestUrl = new URL(buildApiUrl('/public/pelican-showcase'), window.location.origin).href
 const itemUrl = computed(
   () =>

@@ -34,6 +34,13 @@ import {
   type IQSlot,
 } from './providerIQHistory'
 
+/**
+ * useProviderIQTest.ts coordinates provider IQ drafts, requests, and
+ * per-provider history. One run shares its prompt and identifier across samples,
+ * while a shared abort signal ends active work when the provider changes,
+ * navigation leaves, or the administrator cancels.
+ */
+
 const modeNames: IQMode[] = ['question', 'probe', 'quality', 'modeltrace']
 const questionKinds = ['candy', 'pelican', 'custom_text', 'custom_svg'] as const
 type QuestionKind = (typeof questionKinds)[number]
@@ -199,7 +206,8 @@ export function useProviderIQTest(props: { show: boolean; provider: Provider | n
       ? 'providerIQ.traceTextOnly'
       : ''
   })
-  // 单独选择鹈鹕题时使用题库的推理强度。手选“模型默认”同样属于已选档位。
+  // Selecting only the pelican question uses the question bank's reasoning
+  // effort; explicitly choosing model default also counts as a selected tier.
   const effort = computed({
     get: () => {
       if (selectedEffort.value !== null) return selectedEffort.value
@@ -371,7 +379,8 @@ export function useProviderIQTest(props: { show: boolean; provider: Provider | n
         traceSamples.value = result.samples
         save(key, { ...record, mode: 'modeltrace', result })
       } else {
-        // 同轮各请求共享题面和编号，切换页面或取消时由同一信号撤销。
+        // Requests in one round share the prompt and identifier; navigation or
+        // cancellation aborts them through the same signal.
         const input: IQQuestionInput = {
           ...modelInput,
           question_kind: kind.value,

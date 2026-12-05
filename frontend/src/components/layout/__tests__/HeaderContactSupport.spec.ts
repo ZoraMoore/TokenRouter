@@ -2,6 +2,13 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import HeaderContactSupport from '../HeaderContactSupport.vue'
 
+/**
+ * HeaderContactSupport.spec.ts verifies header contact-support rendering through
+ * controlled public settings. Component assertions inspect the available support
+ * entry and its configured destination, preserving the relationship between
+ * administrator configuration and the action exposed in the application header.
+ */
+
 vi.mock('@/stores', () => ({
   useAppStore: () => ({ contactInfo: '客服：https://example.com/support' }),
 }))

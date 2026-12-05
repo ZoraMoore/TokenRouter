@@ -113,6 +113,13 @@ import PelicanArtworkPreview from './PelicanArtworkPreview.vue'
 import PelicanStatus from './PelicanStatus.vue'
 import { usePelicanResource } from './usePelicanResource'
 
+/**
+ * PelicanSampleCard.vue renders an artwork or answer card and opens its detail
+ * preview. Visibility observers release offscreen animations, while keyboard
+ * focus can request a preview and textual answers retain distinct presentation
+ * for short answers and longer derivations.
+ */
+
 const props = defineProps<{
   sample: PelicanResult | PelicanCandyAnswer
   loadPreview: (id: number, signal: AbortSignal) => Promise<PelicanArtworkBody | null>
@@ -123,7 +130,8 @@ const drawing = computed(() => isPelicanArtwork(props.sample.question_kind))
 const answerPreview = computed(() =>
   'answer_preview' in props.sample ? props.sample.answer_preview : '',
 )
-// 单行短答案放大显示，较长的推导按正文换行。
+// Short single-line answers use larger text, while longer derivations wrap as
+// body text so the full answer remains readable.
 const shortAnswer = computed(
   () => answerPreview.value.length <= 12 && !/[\r\n]/.test(answerPreview.value),
 )
@@ -151,7 +159,8 @@ function requestPreview() {
   if (failed.value) refresh()
 }
 
-// 观察视口和横向滚动容器。作品离开视口时卸载动画，键盘聚焦时也能打开预览。
+// Observe the viewport and horizontal scroll container; offscreen artwork
+// unmounts animations, while keyboard focus can also open the preview.
 onMounted(() => {
   if (!drawing.value || !card.value || typeof IntersectionObserver === 'undefined') return
   observer = new IntersectionObserver((entries) => {

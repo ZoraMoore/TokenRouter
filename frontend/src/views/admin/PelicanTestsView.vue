@@ -353,6 +353,14 @@ import { pelicanPollDelay, usePelicanResource } from '@/components/pelican/usePe
 import { overriddenQuestionName } from '@/i18n/pelicanQuestionNames'
 import { formatDateTime, formatDateTimeToMinute } from '@/utils/format'
 
+/**
+ * PelicanTestsView.vue manages administrator pelican plans, their execution
+ * history, and question editing. Selected plan identifiers load run records,
+ * while ongoing plan progress refreshes open history and queued starts
+ * immediately disable duplicate execution controls until server progress
+ * arrives.
+ */
+
 const props = defineProps<{ scheduleQuery?: LocationQuery }>()
 const { t } = useI18n()
 const {
@@ -391,7 +399,8 @@ const {
   refresh: refreshHistory,
 } = usePelicanResource(() => historyPlanId.value, listResults)
 
-// 已打开的运行记录跟随计划进度更新。刚选中计划时，由计划编号触发首次读取。
+// Open run history follows plan progress; selecting a plan initially triggers
+// loading through the selected plan identifier.
 watch(
   [
     () => historyPlan.value?.id,
@@ -404,7 +413,8 @@ watch(
   },
 )
 
-// 智商测试的链接指向一个账号。分组成员关系在打开编辑器后读取。
+// IQ-test links identify one account; group membership is loaded only after the
+// editor opens so targeting uses current membership.
 watch(
   () => props.scheduleQuery,
   (query) => {
@@ -478,7 +488,8 @@ async function perform(plan: PelicanPlan, action: PlanAction) {
   try {
     if (action === 'run') {
       await runPlan(plan.id)
-      // 排队响应到达后就锁定运行按钮，下一次读取会返回服务端的当前进度。
+      // A queued response locks the run button immediately; the next read
+      // supplies current server progress without permitting duplicate starts.
       plans.value = (plans.value || []).map((item) =>
         item.id === plan.id ? { ...item, run_state: 'queued' } : item,
       )

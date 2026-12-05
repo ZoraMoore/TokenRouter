@@ -837,7 +837,8 @@ let lastPlaced: {
  * position observes the preceding image placement.
  */
 let outputPlacementQueue: Promise<void> = Promise.resolve()
-// mask 笔迹撤销栈（LIFO，上限见 MASK_UNDO_LIMIT）：记录笔迹新增与整体清除
+// The mask undo stack records added strokes and complete clears in LIFO order,
+// bounded by MASK_UNDO_LIMIT.
 type MaskUndoEntry = { type: 'add'; path: FabricObject } | { type: 'clear'; paths: FabricObject[] }
 const maskUndoStack: MaskUndoEntry[] = []
 /**

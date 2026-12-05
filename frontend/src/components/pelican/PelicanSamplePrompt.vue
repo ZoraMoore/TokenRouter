@@ -30,7 +30,15 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PelicanResultDetail } from '@/api/pelicanTests'
 
-// 展开题面与判据时，作品仍在同一详情页中播放。
+/**
+ * PelicanSamplePrompt.vue displays the question prompt and grading criteria
+ * beside its result. Expanding supporting text leaves artwork playback in the
+ * same detail context, allowing users to read the original task while continuing
+ * to inspect the answer.
+ */
+
+// Expanding the prompt and grading criteria leaves the artwork playing within
+// the same detail page, preserving its current playback context.
 const props = defineProps<{ sample: PelicanResultDetail; collapsible?: boolean }>()
 const { t } = useI18n()
 const isProbe = computed(() => props.sample.question_kind === 'state_probe')

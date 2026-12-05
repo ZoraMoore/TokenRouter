@@ -4,7 +4,14 @@ import { artworkFocusAttrs, renderStaticIconNode } from './renderIconNode'
 import type { AnimatedIconDefinition, RenderIconNode } from './types'
 import type { IconAnimationPhase } from './useIconAnimation'
 
-/** 启动逐元素动画并在复位结束后通知外层换回静态图形。 */
+/**
+ * AnimatedIconArtwork.ts renders animated icon children and coordinates the
+ * return to static artwork after reset. Interaction state is replayed once child
+ * controllers subscribe, and a renewed interaction cancels the previous sequence
+ * before starting another playback cycle.
+ */
+
+/** AnimatedIconArtwork starts per-element animation and notifies the wrapper after reset so static artwork can replace it.*/
 export default defineComponent({
   name: 'AnimatedIconArtwork',
   props: {
@@ -48,8 +55,10 @@ export default defineComponent({
     }
 
     onMounted(() => {
-      // 子节点订阅控制器后重放触发挂载的悬停、聚焦或业务状态。
-      // 同一轮事件内离开并返回时，取消先前的序列并重新播放。
+      // Replay the hover, focus, or activity state that triggered mounting
+      // after child nodes subscribe to the animation controller.
+      // Leaving and returning within one event cycle cancels the previous
+      // sequence and starts playback again for the current interaction.
       watch(() => props.phase(), update, { immediate: true, flush: 'sync' })
     })
     onBeforeUnmount(() => {

@@ -3,6 +3,14 @@ import { describe, expect, it, vi } from 'vitest'
 import zhOps from '@/i18n/locales/zh/admin/ops'
 import OpsDashboardHeader from '../OpsDashboardHeader.vue'
 
+/**
+ * OpsDashboardHeader.spec.ts verifies dashboard resource summaries through
+ * controlled operations responses. Mounted assertions protect the displayed
+ * measurements and their relationship to cluster and node data, allowing missing
+ * or partial resource observations to be exercised independently of live
+ * telemetry.
+ */
+
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {

@@ -1181,7 +1181,8 @@ const loadInitialSortState = (): {
 // independently of current-page usage sorting.
 const sortState = reactive(loadInitialSortState())
 
-// 分组列和已有“授权分组”筛选器使用的分组数据（仅启用）。
+// Enabled group data supplies both the group column and the existing
+// authorized-group filter, keeping their available choices consistent.
 const allGroups = ref<AdminGroupOption[]>([])
 const loadAllGroups = async () => {
   if (allGroups.value.length > 0) return
@@ -1194,7 +1195,8 @@ const loadAllGroups = async () => {
   }
 }
 
-// API Key 分组筛选器使用的分组数据；包含禁用分组，方便定位 Key 仍绑定在禁用分组上的用户。
+// API-key group filtering includes disabled groups so administrators can find
+// users whose keys still reference a disabled group.
 const allGroupsForApiKeyFilter = ref<AdminGroupOption[]>([])
 const loadAllGroupsForApiKeyFilter = async () => {
   if (allGroupsForApiKeyFilter.value.length > 0) return
@@ -1873,8 +1875,8 @@ const loadUsers = async () => {
 
     if (response.items.length > 0) {
       const userIds = response.items.map((u) => u.id)
-      // Advance optional-data ownership before dispatch so an older lookup cannot
-      // publish into the refreshed current-page usage or attribute maps.
+      // Advance optional-data ownership before dispatch so an older lookup cannot publish
+      // into the refreshed current-page usage or attribute maps.
       const seq = ++secondaryDataSeq
       // Defer optional lookups for fifty milliseconds so primary rows can render
       // first; the captured signal and generation still gate the delayed callback.

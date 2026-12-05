@@ -11,6 +11,13 @@ vi.mock('@/api/client', () => ({
 
 import { createCollectorSession, list } from '@/api/admin/tlsFingerprintProfile'
 
+/**
+ * admin.tlsFingerprintProfile.spec.ts verifies administrator TLS fingerprint
+ * requests using a substituted HTTP client. The tests protect the list
+ * endpoint's absence of query parameters and the empty request body used when
+ * creating a diagnostic collection session.
+ */
+
 describe('管理员 TLS 指纹模板 API', () => {
   beforeEach(() => {
     get.mockReset()

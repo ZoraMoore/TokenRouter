@@ -63,7 +63,8 @@ export const createModelsListCandidatesTracker = (): ModelsListCandidatesTracker
       }
       return currentRequestID
     },
-    // 关闭表单后，响应序号随该表单失效。
+    // Closing a form invalidates its response sequence, preventing a late
+    // candidate response from updating a later form session.
     invalidate(mode) {
       delete currentByMode[mode]
     },

@@ -242,13 +242,21 @@ import {
 import { pelicanPollDelay, usePelicanResource } from '@/components/pelican/usePelicanResource'
 import { formatDateTimeToMinute, formatRelativeTime } from '@/utils/format'
 
+/**
+ * PelicanTestsView.vue presents artwork and test results available to the
+ * signed-in user's groups. Localized group lists refresh on language changes,
+ * and preview bodies are cached only while their samples remain in the
+ * accessible list; losing showcase access invalidates all visible result data.
+ */
+
 const { t, locale } = useI18n()
 const sampleId = ref<number | null>(null)
 const apiOpen = ref(false)
 const accessLost = ref(false)
 const maxCachedPreviews = 16
 const previews = new Map<number, PelicanArtworkBody | null>()
-// 分组名由服务端按显示语言返回，切换语言时重新读取。
+// The server localizes group names for the display language, so changing the
+// interface language reloads the group list.
 const {
   data: groups,
   loading,
@@ -265,7 +273,8 @@ const {
 const questions = computed(() => pelicanQuestionSections(groups.value || []))
 const emptyGroups = computed(() => groups.value?.filter((group) => !group.models.length))
 
-// 缓存保存最近看过的作品正文。列表移除的样本随即清出缓存。
+// Cache recently viewed artwork bodies, and remove a sample from the cache as
+// soon as it disappears from the list.
 const drawings = computed(() =>
   questions.value
     .filter((question) => question.drawing)
@@ -311,7 +320,10 @@ async function refreshSamples() {
   refresh()
 }
 
-// 用户失去分组权限、作品已移除或展示被关闭时，列表、打开的详情和缩略图同时失效。
+// readWithinGallery reads gallery data and propagates loss of showcase access
+// to local presentation. Missing permissions, removed artwork, or disabled
+// visibility invalidate list data, open details, and preview thumbnails
+// together instead of retaining inaccessible results.
 async function readWithinGallery<T>(signal: AbortSignal, fetch: () => Promise<T>): Promise<T> {
   const viewer = pelicanViewerId.value
   try {
@@ -365,7 +377,7 @@ async function loadPreview(id: number, signal: AbortSignal): Promise<PelicanArtw
 </script>
 
 <style scoped>
-/* 保留可拖动的原生滚动条，鼠标和触屏都可向后翻阅。 */
+/*Keep a draggable native scrollbar so mouse and touch users can browse further artwork beyond the currently visible cards.*/
 .artwork-strip {
   scrollbar-width: thin;
   scrollbar-color: theme('colors.gray.400') transparent;

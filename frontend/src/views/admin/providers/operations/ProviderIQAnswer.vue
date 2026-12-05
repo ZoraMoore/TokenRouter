@@ -77,6 +77,13 @@ import { durationLabel, pelicanArtworkBody } from '@/components/pelican/pelicanA
 import PelicanStatus from '@/components/pelican/PelicanStatus.vue'
 import { formatDateTimeToMinute } from '@/utils/format'
 
+/**
+ * ProviderIQAnswer.vue presents provider IQ answers and their available artwork
+ * previews. Drawing downloads retain the complete original answer, including
+ * scripts and styles outside SVG, while missing or incomplete artwork produces
+ * the corresponding textual result explanation.
+ */
+
 const props = defineProps<{ result: IQQuestionResult; index: number }>()
 const { t } = useI18n()
 const reasons = new Set([
@@ -109,7 +116,9 @@ function effortText(value: string) {
   return value === 'default' || value === 'none' ? t('pelicanTests.effort.' + value) : value
 }
 
-// 绘图下载包含模型写在 SVG 外的脚本和样式。
+// downloadAnswer saves the selected drawing's complete original answer when
+// available. Scripts and styles outside SVG remain in the download so the
+// exported file retains content needed by the model's artwork.
 function downloadAnswer() {
   if (!answerText.value) return
   saveAs(

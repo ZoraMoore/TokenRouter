@@ -1,6 +1,19 @@
 import { ref, shallowRef } from 'vue'
 import { getPelicanVisibility, type PelicanVisibility } from '@/api/pelicanShowcase'
 
+/**
+ * usePelicanVisibility.ts shares showcase visibility between navigation guards,
+ * the sidebar, and settings consumers. Reads are scoped to the current account,
+ * so replacing that identity cancels pending transport and rejects obsolete
+ * responses before they can publish another session's settings. Successful
+ * writes publish the server-confirmed values used by the interface.
+ *
+ * Consumers reuse the same pending read rather than issuing competing requests
+ * for one session. This keeps access decisions and navigation presentation tied
+ * to the same visibility record while allowing a later account to begin its own
+ * independent loading lifecycle.
+ */
+
 export const PELICAN_VISIBILITY_INTERVAL = 30_000
 export const pelicanViewerId = ref<number | null>(null)
 export const pelicanVisibility = shallowRef<PelicanVisibility | null>(null)
@@ -20,7 +33,10 @@ export function clearPelicanVisibility() {
   checkedAt = 0
 }
 
-// PUT 成功后，侧栏和 API 说明立即使用服务端确认的值。
+// setPelicanVisibility publishes server-confirmed showcase settings and cancels
+// pending visibility reads. API visibility requires the showcase itself to be
+// enabled, and the refreshed timestamp lets later readers reuse the confirmed
+// value.
 export function setPelicanVisibility(settings: PelicanVisibility) {
   cancelRead()
   pelicanVisibility.value = {
@@ -30,7 +46,15 @@ export function setPelicanVisibility(settings: PelicanVisibility) {
   checkedAt = Date.now()
 }
 
-// 路由守卫和侧栏共享同一次读取。账号变更时撤销旧请求，旧响应无法写入新会话。
+// readPelicanVisibility returns account-scoped showcase settings, sharing an
+// active read between guards and sidebar consumers. A different user clears old
+// settings and cancels the previous read; a fresh cached value is reused unless
+// force requests a refresh.
+//
+// Only a nonaborted request publishes settings. Responses for a replaced
+// account return null instead of that account's data, and failures also return
+// null unless cancellation can reuse the current account's already confirmed
+// visibility. Completion clears only the matching pending request.
 export function readPelicanVisibility(
   userId: number,
   force = false,

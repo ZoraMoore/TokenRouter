@@ -1,3 +1,9 @@
+/**
+ * scheduledTasks.ts supplies Chinese scheduled-task interface messages for plan
+ * editing and execution history. Interpolation fields label target counts and
+ * progress values supplied by consumers, keeping task configuration and run
+ * presentation within one translation namespace.
+ */
 export default {
   title: '定时任务',
   description: '定期复检上游 401，检查账号作答质量。',

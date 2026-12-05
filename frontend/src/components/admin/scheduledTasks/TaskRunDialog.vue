@@ -268,6 +268,13 @@ import Icon from '@/components/icons/Icon.vue'
 import { useKeyedResource } from '@/composables/useKeyedResource'
 import { ACTIVE_RUN_POLL_MS, formatRunTime, isActiveRun, runBadge } from './taskPresentation'
 
+/**
+ * TaskRunDialog.vue displays a scheduled-task run and its account-level
+ * progress. Run identifiers select server records, while the dialog presents
+ * state, stage, and available evidence so administrators can inspect execution
+ * separately from editing the plan.
+ */
+
 const props = defineProps<{
   plan: ScheduledTaskPlan | null
   initialRunId: number | null

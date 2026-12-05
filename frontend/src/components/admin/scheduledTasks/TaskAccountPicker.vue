@@ -66,7 +66,7 @@
           </label>
         </li>
       </ul>
-      <!-- 页码按钮位于计划表单内，分页点击需要拦截按钮的默认提交。 -->
+      <!--Pagination buttons live inside the plan form, so pagination clicks prevent the button's default submission behavior. -->
       <Pagination
         v-if="pageData.total > PAGE_SIZE"
         v-model:page="page"
@@ -89,6 +89,13 @@ import SettingsNotice from '@/components/common/settings/SettingsNotice.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useKeyedResource } from '@/composables/useKeyedResource'
 import { SEARCH_DEBOUNCE_MS } from '@/constants/ui'
+
+/**
+ * TaskAccountPicker.vue selects provider accounts for scheduled-task plans while
+ * browsing paginated search results. Selected identifiers and names survive
+ * candidate replacement, and pagination prevents native form submission because
+ * the picker is embedded inside the plan editor.
+ */
 
 const props = defineProps<{
   modelValue: number[]
@@ -131,7 +138,8 @@ watch(search, (value, _previous, onCleanup) => {
   onCleanup(() => window.clearTimeout(timer))
 })
 
-// 搜索或翻页只替换候选项，已选账号及其名称独立保留。
+// Searching or paging replaces candidates only; selected accounts and their
+// names remain independently stored for later submission.
 watch(pageData, (data) => {
   for (const account of data?.items ?? []) names.set(account.id, account.name)
 })

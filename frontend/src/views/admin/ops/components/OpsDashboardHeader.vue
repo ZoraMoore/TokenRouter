@@ -1693,7 +1693,7 @@ function handleToolbarRefresh() {
           </div>
         </div>
 
-        <!-- 磁盘 -->
+        <!--Disk -->
         <div
           v-if="!overview.cluster_resources"
           class="rounded-surface bg-gray-50 p-3 dark:bg-dark-950"

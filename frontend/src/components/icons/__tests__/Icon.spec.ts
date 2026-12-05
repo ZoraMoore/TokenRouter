@@ -4,12 +4,20 @@ import { useAnimationControls } from 'motion-v'
 import Icon from '../Icon.vue'
 import { icons, type IconName } from '../registry'
 
+/**
+ * Icon.spec.ts verifies registered icon names and the shared SVG wrapper's
+ * interaction behavior. Legacy names remain renderable, while animation and
+ * focus assertions protect the wrapper's accessibility boundary and prevent
+ * decorative child shapes from becoming keyboard targets.
+ */
+
 vi.mock('motion-v', async (importOriginal) => {
   const motion = await importOriginal<typeof import('motion-v')>()
   return { ...motion, useAnimationControls: vi.fn(motion.useAnimationControls) }
 })
 
-// 这些名称是既有页面接口，迁移图形不能让旧调用静默丢失。
+// Existing pages depend on these registered names; migrating artwork must
+// preserve them so existing callers continue rendering icons.
 const existingNames: IconName[] = [
   'play',
   'refresh',

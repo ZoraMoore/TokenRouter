@@ -154,7 +154,7 @@
           </router-link>
         </div>
 
-        <!-- 管理员的个人功能区 -->
+        <!--Administrator personal features -->
         <div class="sidebar-section">
           <div
             class="sidebar-section-title"
@@ -400,7 +400,8 @@ watch(
   { immediate: true },
 )
 
-// 账号切换时清除上一个会话的展示状态。重新查看标签页也会同步管理员刚保存的设置。
+// Account changes clear the previous session's display state; returning to the
+// tab also refreshes settings recently saved by administrators.
 watch(
   () => authStore.user?.id,
   (id, _previous, onCleanup) => {

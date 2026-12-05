@@ -13,7 +13,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <!-- 窄屏的分组选择框和宽屏的左栏分别在控件位置占位。 -->
+  <!--Narrow-screen group selectors and wide-screen sidebars each reserve space at their actual control position. -->
   <div
     class="grid min-w-0 items-start gap-4 md:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]"
     role="status"

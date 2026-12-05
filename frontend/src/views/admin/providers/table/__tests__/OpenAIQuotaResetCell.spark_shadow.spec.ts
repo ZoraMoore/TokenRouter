@@ -102,7 +102,8 @@ describe('OpenAIQuotaResetCell', () => {
     expect(wrapper.text()).toContain('admin.providers.openaiQuotaReset.count2')
     expect(wrapper.text()).toContain('admin.providers.openaiQuotaReset.expiresAt')
     expect(wrapper.text()).toContain('+1')
-    // 明细按钮用于展开到期信息。
+    // The details button expands expiry information, so the test opens it
+    // before asserting the displayed expiration timestamp.
     expect(wrapper.findAll('button')).toHaveLength(4)
     wrapper.unmount()
   })

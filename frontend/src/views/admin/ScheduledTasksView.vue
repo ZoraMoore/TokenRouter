@@ -188,6 +188,13 @@ import { frequencyForCron } from '@/components/pelican/pelicanFrequency'
 import { useKeyedResource } from '@/composables/useKeyedResource'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
+/**
+ * ScheduledTasksView.vue manages scheduled-task plans and displays their run
+ * progress for administrators. Creating, editing, previewing, and running use
+ * the task API, while a newly returned run identifier appears before later reads
+ * fill in execution counts.
+ */
+
 const { t } = useI18n()
 const {
   data: listData,
@@ -280,7 +287,8 @@ async function handleRun(plan: ScheduledTaskPlan) {
   actionError.value = ''
   try {
     const runId = await runPlan(plan.id)
-    // 立即显示本轮编号，后续读取填入真实进度。
+    // Display this run's identifier immediately, then populate actual progress
+    // from subsequent reads so the queued run is visible at once.
     replacePlan({ ...plan, last_run_id: runId, last_run_status: 'queued' })
     openHistory(plan, runId)
   } catch (error) {

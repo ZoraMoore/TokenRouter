@@ -1,5 +1,12 @@
 import { apiClient } from './client'
 
+/**
+ * pelicanShowcase.ts validates showcase visibility and administrator retention
+ * settings at the HTTP boundary. Reads and writes use one settings shape,
+ * retaining cleanup parameters when switches are disabled so subsequent edits
+ * preserve the saved configuration.
+ */
+
 export interface PelicanVisibility {
   enabled: boolean
   api_enabled: boolean
@@ -13,7 +20,10 @@ export interface PelicanShowcaseSettings extends PelicanVisibility {
 
 const settingsPath = '/admin/pelican-showcase/settings'
 
-// 读取和提交都使用这五个字段，布尔开关和数字范围与设置表单一致。
+// showcaseSettings validates the complete showcase settings object and returns
+// only its five supported fields. Invalid booleans, noninteger limits, or
+// out-of-range retention values throw before callers can publish or submit the
+// settings.
 function showcaseSettings(value: PelicanShowcaseSettings): PelicanShowcaseSettings {
   if (
     !value ||
@@ -45,7 +55,10 @@ export async function getShowcaseSettings(signal: AbortSignal): Promise<PelicanS
   return showcaseSettings(data)
 }
 
-// 服务端按整份设置保存，关闭天数清理时仍保存天数，供下次开启使用。
+// updateShowcaseSettings validates and submits the complete showcase
+// configuration, then returns validated server settings. Disabling age-based
+// cleanup retains the day count so enabling cleanup later can reuse the saved
+// interval.
 export async function updateShowcaseSettings(
   input: PelicanShowcaseSettings,
 ): Promise<PelicanShowcaseSettings> {

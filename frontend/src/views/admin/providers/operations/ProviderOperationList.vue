@@ -83,11 +83,19 @@ import type { ProviderOperation } from '@/api/admin/providers'
 import { isProviderOperationPending } from '@/composables/useProviderOperationPolling'
 import ProviderTrafficPushProgress from './ProviderTrafficPushProgress.vue'
 
+/**
+ * ProviderOperationList.vue renders provider operation states, details, and
+ * traffic-push progress. State labels combine text with color, and started
+ * traffic pushes that return to a waiting queue retain running presentation
+ * while their observations are collected.
+ */
+
 defineProps<{ operations: ProviderOperation[]; flat?: boolean }>()
 
 const { t, te } = useI18n()
 
-// 任务状态同时使用文字与颜色，执行中的状态使用品牌色。
+// Task states use both text and color, with the brand color reserved for
+// running states in this list.
 const stateClasses: Record<ProviderOperation['state'], string> = {
   queued: 'bg-gray-100 text-gray-700 dark:bg-dark-700 dark:text-dark-200',
   running: 'bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300',
@@ -96,7 +104,9 @@ const stateClasses: Record<ProviderOperation['state'], string> = {
   needs_action: 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200',
 }
 
-// 已开始的推流会回到队列等观测结果，操作记录显示为执行中。
+// displayState returns the state shown for one provider operation. A traffic
+// push with a recorded stage remains visually running while queued for
+// observations; other operations retain their reported state.
 function displayState(operation: ProviderOperation): ProviderOperation['state'] {
   return operation.kind === 'traffic_push' && operation.state === 'queued' && operation.stage
     ? 'running'

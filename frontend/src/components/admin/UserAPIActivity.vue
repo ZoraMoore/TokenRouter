@@ -3,6 +3,13 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getAPIActivity, type APIActivityStats } from '@/api/admin/users'
 
+/**
+ * UserAPIActivity.vue displays the site-wide count of active API users
+ * independently of user-table pagination. Visible-page refreshes share one
+ * pending request, and component teardown removes its timer and listener and
+ * aborts outstanding transport work.
+ */
+
 const { t } = useI18n()
 const stats = ref<APIActivityStats | null>(null)
 const unavailable = ref(false)
@@ -11,7 +18,10 @@ let timer: ReturnType<typeof setInterval> | null = null
 let disposed = false
 let loading = false
 
-// 统计独立于表格筛选和分页，页面卸载后停止轮询并取消未完成请求。
+// refresh loads the global active-user count independently of table filters or
+// pagination. Concurrent refreshes and disposed components do nothing; failures
+// mark statistics unavailable, and teardown aborts transport and prevents
+// publication.
 async function refresh() {
   if (disposed || loading) return
   loading = true

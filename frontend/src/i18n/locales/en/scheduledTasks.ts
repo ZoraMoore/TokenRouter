@@ -1,3 +1,9 @@
+/**
+ * scheduledTasks.ts supplies English scheduled-task interface messages for plan
+ * editing and execution history. Interpolation fields label target counts and
+ * progress values supplied by consumers, keeping task configuration and run
+ * presentation within one translation namespace.
+ */
 export default {
   title: 'Scheduled Tasks',
   description: 'Recheck upstream 401 errors and test account response quality.',

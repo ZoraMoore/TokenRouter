@@ -135,6 +135,13 @@ import {
 } from '@/composables/useProviderOperationPolling'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
+/**
+ * ProviderOperationsDialog.vue previews relogin targets and displays provider
+ * operation history in one dialog. Preview and history pagination affect visible
+ * rows only; confirmation uses the complete eligible account set captured from
+ * the selection when the dialog opened.
+ */
+
 const props = defineProps<{
   show: boolean
   providerIds: number[] | null
@@ -158,7 +165,8 @@ const eligibleIds = computed(() =>
   previewItems.value.filter((item) => item.eligible).map((item) => item.provider_id),
 )
 const displayedPreview = computed(() => (submitted.value ? skipped.value : previewItems.value))
-// 两张列表分页显示，确认仍使用整份预览里的账号。
+// Both lists paginate independently; confirmation still uses every account from
+// the complete preview rather than the visible page alone.
 const visiblePreview = computed(() =>
   displayedPreview.value.slice((previewPage.value - 1) * pageSize, previewPage.value * pageSize),
 )
@@ -169,7 +177,8 @@ const refreshFailed = useProviderOperationPolling(operations, () => props.show)
 
 let loadController: AbortController | undefined
 
-// 关闭弹窗后停止读取预览和历史。提交请求返回前保持弹窗打开。
+// Closing stops preview and history reads; keep the dialog open until
+// submission returns so its result remains associated with the action.
 const close = () => {
   if (!submitting.value) emit('close')
 }
@@ -220,7 +229,8 @@ const confirmRelogin = async () => {
   }
 }
 
-// 每次打开都从服务端读取，预览固定使用打开时的选中账号。
+// Read fresh server data on every opening; the preview keeps the account
+// selection captured when the dialog opened.
 watch(
   () => [props.show, props.providerIds] as const,
   ([show]) => {

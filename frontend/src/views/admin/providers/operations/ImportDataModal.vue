@@ -334,7 +334,8 @@ const readFileAsText = async (sourceFile: File): Promise<string> => {
 const SUPPORTED_DATA_TYPES = ['tokenrouter-data', 'sub2api-data']
 const SUPPORTED_DATA_VERSION = 2
 
-// 旧账号文件先转换为提供商集合，多文件合并使用同一种格式。
+// Convert legacy account files to provider collections first so merging
+// multiple files operates on one consistent import format.
 const normalizeDataPayload = (payload: unknown): AdminDataPayload | null => {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
   const candidate = payload as Record<string, unknown>
@@ -424,7 +425,8 @@ const handleImport = async () => {
 
     let dataPayload: AdminDataPayload
     if (pastedText) {
-      // 粘贴内容优先，便于用户覆盖已选择的文件内容。
+      // Pasted content takes precedence, allowing users to override already
+      // selected file content without clearing the file selection first.
       const parsed = normalizeDataPayload(JSON.parse(pastedText))
       if (!parsed) {
         appStore.showError(t('admin.providers.dataImportInvalidFile', { name: 'JSON' }))

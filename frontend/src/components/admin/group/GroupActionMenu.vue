@@ -74,6 +74,13 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import type { AdminGroupTableRow } from '@/api/groups.types'
 
+/**
+ * GroupActionMenu.vue renders the selected group's available actions and emits
+ * the chosen group to its parent. The page retains responsibility for dialogs
+ * and persistence, while the menu closes after an action and handles its own
+ * dismissal lifecycle.
+ */
+
 // props supplies parent-owned editor values and display controls consumed by the fields below.
 const props = defineProps<{
   show: boolean

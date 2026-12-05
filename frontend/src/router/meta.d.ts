@@ -44,34 +44,34 @@ declare module 'vue-router' {
     requiresPayment?: boolean
 
     /**
-     * 是否要求风控中心功能开关已启用
+     * Whether the risk-control feature must be enabled for this route.
      * @default false
      */
     requiresRiskControl?: boolean
 
     /**
-     * 是否要求团队功能开关已启用
+     * Whether the team feature must be enabled for this route.
      * @default false
      */
     requiresTeam?: boolean
 
     /**
-     * 是否要求用量排行功能开关已启用
+     * Whether the usage-ranking feature must be enabled for this route.
      * @default false
      */
     requiresUsageRanking?: boolean
 
-    /** 用户作品画廊要求管理员开放展示。 */
+    /** User artwork galleries require administrator-enabled showcase visibility. */
     requiresPelicanShowcase?: boolean
 
     /**
-     * 是否要求创作台功能开关已启用
+     * Whether the creative workspace feature must be enabled for this route.
      * @default false
      */
     requiresCreative?: boolean
 
     /**
-     * 是否要求邀请返利功能开关已启用
+     * Whether the affiliate feature must be enabled for this route.
      * @default false
      */
     requiresAffiliate?: boolean
@@ -87,12 +87,12 @@ declare module 'vue-router' {
     descriptionKey?: string
 
     /**
-     * 页面自身已经提供标题区时，隐藏 AppLayout 的通用标题。
+     * Hide AppLayout's shared title when the page provides its own title area.
      */
     hidePageHeading?: boolean
 
     /**
-     * 全屏工作区页面（如创作台）隐藏侧栏，内容区占满可用宽度。
+     * Hide the sidebar for full-screen workspaces such as the creative canvas, allowing content to use the available width.
      */
     hideSidebar?: boolean
   }

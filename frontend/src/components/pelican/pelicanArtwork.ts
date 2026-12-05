@@ -11,9 +11,18 @@ import {
 import { overriddenQuestionName } from '@/i18n/pelicanQuestionNames'
 import { extractPelicanMarkup } from './pelicanMarkup'
 
+/**
+ * pelicanArtwork.ts extracts artwork bodies and formats metadata for cards and
+ * detail views. Historical records may hold standalone SVG, while current
+ * records retain original source; question grouping uses recorded metadata so
+ * later plan edits do not hide older artwork.
+ */
+
 export type PelicanArtworkBody = { html: string; image?: never } | { image: string; html?: never }
 
-// 卡片和详情共用原文。早期记录只保存了可以独立显示的 SVG。
+// pelicanArtworkBody returns previewable artwork for a drawing result, or null
+// when it is unavailable. Current records use extracted original source; legacy
+// records without raw answers may use a standalone SVG image instead.
 export function pelicanArtworkBody(
   sample: Pick<PelicanResultDetail, 'question_kind' | 'status' | 'raw_answer'> & {
     answer?: string
@@ -28,7 +37,9 @@ export function pelicanArtworkBody(
   return image ? { image } : null
 }
 
-// 模型可能用 HTML 包住 SVG。取出 SVG 后，通过 img 的图片解码器显示。
+// pelicanImageSource extracts SVG from an answer and returns an encoded image
+// URL. Missing closing markup or encoding failure returns an empty string,
+// while SVG without a namespace receives the standard SVG namespace.
 export function pelicanImageSource(answer: string): string {
   const start = answer.search(/<svg(?=[\s>])/i)
   const end = answer.lastIndexOf('</svg')
@@ -52,7 +63,9 @@ export function effortLabel(effort: PelicanResult['reasoning_effort']): string {
   return 'pelicanTests.effort.' + (effort && recordedEfforts.has(effort) ? effort : 'unknown')
 }
 
-// 短于 0.1 秒的采样显示原始毫秒数，其余耗时保留一位小数。
+// durationLabel formats elapsed time for translated result labels. Durations
+// below one hundred milliseconds keep their millisecond value; other durations
+// display seconds rounded to one decimal place.
 export function durationLabel(
   t: (key: string, params: Record<string, unknown>) => string,
   ms: number,
@@ -75,7 +88,15 @@ interface QuestionSection {
   rows: QuestionRow[]
 }
 
-// 计划按当前题目展示状态。作品按作答时的题名归组，以便管理员改题后仍能找到旧画。
+// pelicanQuestionSections groups plans and answers by recorded question kind
+// and name for gallery presentation. A plan contributes its current
+// configuration, while historical drawings contribute their original question
+// identity, preserving access after administrators edit the plan.
+//
+// Each group maintains a separate row within the shared question section. Candy
+// answers and artwork enter those rows through their respective fields; omitted
+// artwork collections may fall back to the latest usable result. Samples sort
+// newest first, and drawing sections precede textual sections.
 export function pelicanQuestionSections(groups: PelicanGroup[]): QuestionSection[] {
   const questions = new Map<string, QuestionSection>()
   for (const group of groups) {
@@ -102,7 +123,8 @@ export function pelicanQuestionSections(groups: PelicanGroup[]): QuestionSection
       if (model.question_kind === 'candy' && model.answers) {
         row.samples.push(...model.answers)
       }
-      // 清单省略作品集时，使用最近一次可预览的绘图作答。
+      // When a list omits its artwork collection, use the latest previewable
+      // drawing answer so older list responses still display artwork.
       const latest = model.latest
       const artworks =
         model.artworks ?? (latest && latest.status !== 'inconclusive' ? [latest] : [])
@@ -120,7 +142,8 @@ export function pelicanQuestionSections(groups: PelicanGroup[]): QuestionSection
 function newestSampleFirst(a: PelicanResult, b: PelicanResult): number {
   const millis = Date.parse(b.tested_at) - Date.parse(a.tested_at)
   if (millis) return millis
-  // Date.parse 只保留毫秒，数据库中同一毫秒内的作答还可能相差几微秒。
+  // Date.parse retains only milliseconds, but database answers recorded within
+  // the same millisecond can still differ by several microseconds.
   const fraction = (time: string) => Number(time.match(/\.\d+/)?.[0] || 0)
   return fraction(b.tested_at) - fraction(a.tested_at) || b.id - a.id
 }

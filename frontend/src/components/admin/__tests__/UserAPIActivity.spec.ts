@@ -3,6 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getAPIActivity } from '@/api/admin/users'
 import UserAPIActivity from '../UserAPIActivity.vue'
 
+/**
+ * UserAPIActivity.spec.ts verifies active-user statistics with controlled API
+ * results and timers. Mounted-component assertions protect periodic count
+ * updates, unavailable-state rendering after failures, and the absence of
+ * further polling requests once the component has been unmounted.
+ */
+
 vi.mock('@/api/admin/users', () => ({ getAPIActivity: vi.fn() }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 

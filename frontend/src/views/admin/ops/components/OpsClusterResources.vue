@@ -2,10 +2,19 @@
 import { useI18n } from 'vue-i18n'
 import type { OpsClusterResources } from '@/api/admin/ops'
 
+/**
+ * OpsClusterResources.vue displays cluster resource capacity and usage returned
+ * by the operations API. Capacity fields arrive in MiB and display as MiB or GiB, while unavailable
+ * measurements retain a placeholder so the summary does not imply a measured
+ * zero capacity.
+ */
+
 defineProps<{ cluster: OpsClusterResources }>()
 const { t } = useI18n()
 
-// 资源接口的容量字段使用 MiB，展示单位与原始刻度保持一致。
+// capacity formats MiB input as MiB below 1024 and GiB otherwise. Missing,
+// nonfinite, or negative values return a dash; MiB values round to integers,
+// while GiB values retain one decimal place.
 function capacity(value?: number | null): string {
   if (value == null || !Number.isFinite(value) || value < 0) return '-'
   if (value < 1024) return `${Math.round(value)} MiB`

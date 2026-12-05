@@ -157,6 +157,13 @@ import Icon from '@/components/icons/Icon.vue'
 import { setPelicanVisibility } from '@/composables/usePelicanVisibility'
 import PelicanShowcaseApiDialog from './PelicanShowcaseApiDialog.vue'
 
+/**
+ * PelicanShowcaseSettings.vue edits public artwork visibility, API availability,
+ * and retention settings. Refreshes preserve unsaved local drafts, while API
+ * instructions use the last server-confirmed settings so displayed integration
+ * details reflect the configuration already stored.
+ */
+
 const { t } = useI18n()
 const emit = defineEmits<{ configured: [enabled: boolean] }>()
 const saved = ref<PelicanShowcaseSettings | null>(null)
@@ -187,7 +194,8 @@ async function refresh() {
   try {
     const current = await getShowcaseSettings(controller.signal)
     if (controller.signal.aborted) return
-    // 刷新时保留本地尚未保存的编辑，API 说明始终使用上一次服务端确认的设置。
+    // Refresh preserves unsaved local edits, while API instructions always use
+    // the last settings confirmed by the server.
     if (!dirty.value) draft.value = { ...current }
     saved.value = current
     emit('configured', current.enabled)

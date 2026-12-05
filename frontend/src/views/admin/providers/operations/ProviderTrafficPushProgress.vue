@@ -43,13 +43,21 @@ import { useI18n } from 'vue-i18n'
 import type { ProviderOperation } from '@/api/admin/providers'
 import { isProviderOperationPending } from '@/composables/useProviderOperationPolling'
 
+/**
+ * ProviderTrafficPushProgress.vue displays traffic-push attainment using the
+ * operation's recorded peak concurrency. The target caps the visible progress,
+ * and later drops in live concurrency retain the previously achieved level so
+ * observed success remains visible to administrators.
+ */
+
 const props = defineProps<{ operation: ProviderOperation }>()
 const { t } = useI18n()
 const pending = computed(() => isProviderOperationPending(props.operation))
 const target = computed(() => Math.max(0, props.operation.result?.target_concurrency ?? 0))
 const unconfirmed = computed(() => props.operation.result?.unconfirmed_sessions)
 
-// 用任务观察到的峰值显示达标程度，实时并发下降时保留已经达成的进度。
+// Display attainment using the task's observed peak, preserving achieved
+// progress when the current concurrency later falls below that peak.
 const reached = computed(() =>
   Math.min(target.value, Math.max(0, props.operation.result?.peak_concurrency ?? 0)),
 )

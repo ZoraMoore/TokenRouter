@@ -468,7 +468,8 @@ const creditExpirations = computed(() => {
  */
 const canConsume = computed(() => {
   if (!supported.value || busy.value || availableCount.value <= 0) return false
-  // usage 有次数但明细不可用时，允许不带 credit_id 使用上游自动选择模式。
+  // When usage reports available credits without details, allow upstream
+  // automatic selection by omitting credit_id from the consumption request.
   return availableCredits.value.length === 0 || Boolean(selectedCreditId.value)
 })
 
@@ -722,7 +723,9 @@ const handleSendInvite = async () => {
     await loadStatus(false)
   } catch (error) {
     if (current === generation) {
-      // 请求可能已经送达，重新查询资格后才允许再次提交。
+      // The request may already have arrived upstream; refresh eligibility
+      // before allowing another submission to avoid blindly repeating the
+      // operation.
       if (status.value) status.value = { ...status.value, available_invites: null }
       consentConfirmed.value = false
       setMessage('error', errorMessage(error, 'admin.providers.inviteResetSendUnknown'))
@@ -817,7 +820,8 @@ watch(
   { immediate: true, flush: 'sync' },
 )
 
-// 收件人改变后，管理员需要为新的邮箱重新确认同意。
+// Changing recipients requires the administrator to confirm consent again for
+// the new email addresses before sending another invitation.
 watch(
   emailInput,
   () => {

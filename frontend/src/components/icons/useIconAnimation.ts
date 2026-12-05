@@ -74,7 +74,8 @@ export function useIconAnimation(
         return
       }
 
-      // 控件进入反馈状态后才观察减少动态效果、禁用和 inert 的变化。
+      // Observe reduced-motion, disabled, and inert changes only after the
+      // control enters a feedback state, when those changes affect playback.
       if (!observer) {
         media = window.matchMedia('(prefers-reduced-motion: reduce)')
         media.addEventListener('change', check)

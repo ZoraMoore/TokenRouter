@@ -1,6 +1,13 @@
 import type { ScheduledTaskDraft, ScheduledTaskRunStatus } from '@/api/admin/scheduledTasks'
 import { formatDateTime, formatDateTimeToMinute } from '@/utils/format'
 
+/**
+ * taskPresentation.ts prepares scheduled-task edit payloads and display labels
+ * for task history. Group order preserves the administrator's model matching
+ * order, and displayed timestamps use the server scheduling timezone with
+ * browser handling for legacy Local values.
+ */
+
 export const ACTIVE_RUN_POLL_MS = 2500
 
 export function isActiveRun(status: ScheduledTaskRunStatus | null | undefined): boolean {
@@ -12,7 +19,9 @@ export function runBadge(status: ScheduledTaskRunStatus): string {
   return isActiveRun(status) ? 'badge-primary' : 'badge-gray'
 }
 
-// 更新计划时提交可编辑字段。分组按管理员选中顺序匹配测试模型。
+// taskDraft copies editable task fields into a submission payload and trims
+// textual input. Only the selected scope retains its target identifiers, copied
+// arrays preserve selection order, and Cron whitespace is normalized.
 export function taskDraft(form: ScheduledTaskDraft): ScheduledTaskDraft {
   return {
     name: form.name.trim(),
@@ -26,7 +35,9 @@ export function taskDraft(form: ScheduledTaskDraft): ScheduledTaskDraft {
   }
 }
 
-// 计划按服务端时区触发，时间列用同一时区显示。旧系统返回 Local 时使用浏览器时间。
+// formatRunTime renders a run timestamp using the supplied server scheduling
+// timezone. Invalid timezone names, including legacy Local values, fall back to
+// browser-local minute formatting; errors other than RangeError propagate.
 export function formatRunTime(value: string, timezone: string): string {
   try {
     return formatDateTime(value, {

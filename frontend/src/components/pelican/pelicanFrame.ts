@@ -1,3 +1,16 @@
+/**
+ * pelicanFrame.ts constructs isolated artwork documents and measures their
+ * rendered bounds for responsive previews. The outer shell constrains navigation
+ * while the inner artwork runs with an opaque origin; parsed artwork nodes are
+ * inserted only into sandbox documents. Layout must establish the initial
+ * viewport before answer scripts read its dimensions.
+ *
+ * Measurement retains the largest observed bounds so moving animation does not
+ * continuously resize gallery cards. Viewport units use the original artwork
+ * viewport, while author media queries still see the fixed iframe dimensions.
+ * Percentage baselines remain fixed to make repeated measurements converge after
+ * scaling.
+ */
 export interface PelicanCanvas {
   width: number
   height: number
@@ -72,7 +85,10 @@ export function readPelicanCanvas(
   return { width, height }
 }
 
-// 外层 CSP 限制内部作品框架的跳转。作品框架对本站使用不透明源，动画脚本在其中执行。
+// createPelicanFrame creates the outer isolated preview document for artwork
+// rendering. Its CSP constrains the inner frame's navigation, while the artwork
+// frame uses an opaque origin so answer scripts execute outside the site's
+// origin.
 export function createPelicanFrame(markup: string, interactive = false) {
   const channel = Array.from(crypto.getRandomValues(new Uint8Array(16)), (value) =>
     value.toString(16).padStart(2, '0'),
@@ -80,7 +96,8 @@ export function createPelicanFrame(markup: string, interactive = false) {
   const pageNonce = document.head.querySelector<HTMLScriptElement>('script[nonce]')?.nonce || ''
   const nonce = noncePattern.test(pageNonce) ? pageNonce : channel
   const doc = new DOMParser().parseFromString(markup, 'text/html')
-  // DOMParser 使用独立文档。作品节点只进入沙盒文档，当前页面用它们读取视口尺寸。
+  // DOMParser uses a separate document; artwork nodes enter only the sandbox
+  // document, while the current page reads their viewport dimensions.
   for (const node of doc.querySelectorAll(
     'base, meta[http-equiv], link, iframe, frame, object, embed',
   ))
@@ -144,7 +161,9 @@ export function createPelicanFrame(markup: string, interactive = false) {
   return { srcdoc, viewport, channel }
 }
 
-// 隔离外壳在布局后挂载作品，确保作答脚本首读的视口已有尺寸。
+// mountPelicanArtwork inserts artwork into an already laid-out isolation shell.
+// The caller must establish the shell's viewport first so answer scripts
+// observe initialized dimensions when their initial rendering code executes.
 function mountPelicanArtwork(token: string) {
   const template = document.querySelector('template')
   const artwork = template?.content.querySelector('iframe')
@@ -166,7 +185,16 @@ function mountPelicanArtwork(token: string) {
   })
 }
 
-// 此函数序列化后在作品框架中运行。它通过参数接收视口与上限，并按同一像素基准测量全部显示模式。
+// measurePelicanDocument measures artwork bounds inside the serialized
+// artwork-frame runtime. Arguments provide the viewport and dimension limits
+// because the function executes independently of its original module scope. All
+// display modes share one pixel baseline so their measurements remain
+// comparable.
+//
+// The measurement retains previously discovered bounds as animation moves
+// content, preventing repeated gallery resizing. Fixed percentage baselines
+// make scaled layouts converge, and viewport units use the initial artwork
+// viewport while media queries continue using the fixed iframe dimensions.
 function measurePelicanDocument(
   target: Window & typeof globalThis,
   token: string,
@@ -205,7 +233,8 @@ function measurePelicanDocument(
       translateX = translation[0]
       translateY = translation[1] || '0px'
     }
-    // 固定百分比的计算基准，使压缩后的画布测量收敛。
+    // Fix the percentage sizing baseline so measurements converge after the
+    // canvas is scaled down to fit its bounded viewport.
     setRootPixels('width', style.width, viewport.width)
     setRootPixels('height', style.height, viewport.height)
     if (target.ResizeObserver) resizeObserver = new target.ResizeObserver(schedule)
@@ -269,7 +298,8 @@ function measurePelicanDocument(
       )
     }
 
-    // 每次测量保留已发现的绘制范围，动画移动时画廊尺寸保持稳定。
+    // Each measurement retains previously discovered drawing bounds, keeping
+    // gallery dimensions stable as animation moves content around the frame.
     const width = Math.min(dimensionLimit, Math.max(lastWidth, Math.ceil(maxX + originX)))
     const height = Math.min(dimensionLimit, Math.max(lastHeight, Math.ceil(maxY + originY)))
     if (width === lastWidth && height === lastHeight) return
@@ -282,13 +312,15 @@ function measurePelicanDocument(
   }
 
   function freezeStyleRules() {
-    // 视口单位按作品的初始视口计算。作者写入的媒体查询仍由固定尺寸的 iframe 求值。
+    // Viewport units use the artwork's initial viewport; author-provided media
+    // queries still evaluate against the iframe's fixed dimensions.
     freezeUnits(root.style)
     for (const sheet of doc.styleSheets) {
       try {
         freezeRules(sheet.cssRules)
       } catch {
-        // 浏览器可以限制部分样式表的读取权限。
+        // Browsers may restrict access to some stylesheets; skip inaccessible
+        // rules while continuing to inspect stylesheets that remain readable.
       }
     }
   }

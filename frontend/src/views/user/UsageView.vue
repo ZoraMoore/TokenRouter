@@ -473,7 +473,9 @@ const usageStats = ref<UsageStatsResponse | null>(null)
 // The summary scope identifies the filters that own the displayed numeric totals.
 let usageStatsScope = ''
 const usageLogs = ref<UsageLog[]>([])
-// 使用记录与 CSV 按付款用户选择倍率预览，金额字段使用查询结果。
+// getDisplayUsageRateMultiplier selects the paying user's display multiplier
+// for a usage record. Both the table and CSV use this presentation value, while
+// monetary amounts remain those returned by the query.
 function getDisplayUsageRateMultiplier(log: UsageLog): number {
   const viewerID = authStore.user?.id
   if (log.user_id !== viewerID) return log.rate_multiplier
@@ -483,7 +485,8 @@ function getDisplayUsageRateMultiplier(log: UsageLog): number {
 const displayedUsageLogs = computed(() =>
   usageLogs.value.map((log) => {
     const rate = getDisplayUsageRateMultiplier(log)
-    // 浮层用行对象判断悬停目标，展示记录需要先成为响应式对象。
+    // The popover identifies its hover target by row identity, so display
+    // records must become reactive before the table uses them.
     return rate === log.rate_multiplier ? log : reactive({ ...log, rate_multiplier: rate })
   }),
 )

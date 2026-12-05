@@ -11,10 +11,18 @@
 import { useI18n } from 'vue-i18n'
 import type { PelicanStatus } from '@/api/pelicanTests'
 
+/**
+ * PelicanStatus.vue maps pelican result states to translated labels and visual
+ * treatments. Pending review and inconclusive observations remain distinct,
+ * allowing the same result status presentation to be reused in administrator
+ * tests and user artwork views.
+ */
+
 defineProps<{ status: PelicanStatus; probe?: boolean }>()
 const { t } = useI18n()
 
-// 待复核样本和无法判断的样本分别使用提示色和中性色。
+// Samples awaiting review use a warning color; inconclusive samples use a
+// neutral color to distinguish the two states.
 const colors: Record<PelicanStatus, string> = {
   pending_review: 'badge-warning',
   passed: 'badge-success',

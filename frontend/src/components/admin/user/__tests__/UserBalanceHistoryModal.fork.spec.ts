@@ -3,6 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminUser } from '@/api/admin/users.types'
 import UserBalanceHistoryModal from '../UserBalanceHistoryModal.vue'
 
+/**
+ * UserBalanceHistoryModal.fork.spec.ts checks coupon redemption records in the
+ * mounted balance-history dialog. Fixtures carry coupon terms separately from
+ * zero-valued quota changes, protecting discount presentation while
+ * component-owned loading supplies the records displayed to the user.
+ */
+
 const { getUserBalanceHistory } = vi.hoisted(() => ({
   getUserBalanceHistory: vi.fn(),
 }))
@@ -30,7 +37,8 @@ const user = {
   created_at: '2026-11-19T00:00:00Z',
 } as AdminUser
 
-// 优惠券通过 coupon_terms 返回满减金额，value 为零。
+// Coupon fixtures return threshold and discount amounts through coupon_terms
+// while value is zero, reproducing the wire representation.
 const couponRecord = {
   id: 1,
   code: 'RECHARGE-COUPON',
@@ -40,7 +48,10 @@ const couponRecord = {
   coupon_terms: { currency: 'CNY', minimum_minor: 3000, discount_minor: 500 },
 }
 
-// 打开弹窗后由组件加载记录。
+// openHistory mounts and opens the balance-history dialog, then waits for
+// component-owned record loading. Tests observe rendered coupon data after the
+// request completes rather than injecting records directly into component
+// state.
 async function openHistory() {
   const wrapper = mount(UserBalanceHistoryModal, {
     props: { show: false, user, hideActions: true },

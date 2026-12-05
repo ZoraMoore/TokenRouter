@@ -9,6 +9,13 @@ import {
   type IQTraceResult,
 } from '@/api/admin/providerIQ'
 
+/**
+ * providerIQHistory.ts stores provider IQ history in browser storage and
+ * validates records before reuse. Bounded history evicts older entries when
+ * necessary, while an answer that cannot fit remains available in the current
+ * page session for inspection.
+ */
+
 export type IQMode = 'question' | 'probe' | 'quality' | 'modeltrace'
 export type IQRecord = { id: string; at: string; model: string; effort: string } & (
   | { mode: 'question'; samples: IQQuestionResult[] }
@@ -71,7 +78,16 @@ export function readIQHistory(key: string): IQRecord[] {
   }
 }
 
-// 浏览器空间有限，较大的作答优先占用最早记录的空间。单条也放不下时，页面仍能查看本轮。
+// saveIQHistory writes validated round history within the browser's storage
+// budget and reports whether persistence succeeded. It retries with fewer
+// oldest records after write failures, keeping the newest rounds when space
+// permits. Callers retain the current round in memory even if no record can
+// fit.
+//
+// Each retry removes the oldest retained record before trying storage again, so
+// shrinking the list preserves the order of the remaining history. A failed
+// write never establishes a durable record merely because the current page can
+// still display that answer.
 export function saveIQHistory(
   key: string,
   entry: IQRecord,
@@ -86,7 +102,8 @@ export function saveIQHistory(
       localStorage.setItem(key, JSON.stringify(kept))
       return { items: kept, stored: true }
     } catch {
-      /* 尝试缩短浏览器保存的记录。 */
+      // Try shortening the records retained in browser storage after a failed
+      // write so the remaining history may still fit.
     }
   }
   return { items, stored: false }

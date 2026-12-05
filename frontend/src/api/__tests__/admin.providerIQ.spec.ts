@@ -3,6 +3,13 @@ import { ADMIN_UI_REQUEST_HEADER } from '@/api/adminUIRequest'
 import { apiClient } from '@/api/client'
 import { runIQQuality, runIQQuestion, runIQStateProbe, runIQTrace } from '@/api/admin/providerIQ'
 
+/**
+ * admin.providerIQ.spec.ts verifies administrator IQ requests and streamed
+ * result parsing against controlled HTTP responses. Chunked response fixtures
+ * exercise real client functions so malformed responses, completion boundaries,
+ * cancellation, and provider-specific request fields remain covered.
+ */
+
 const bank = { sha256: 'example', algorithm: 'modeltrace', models: ['a', 'b'] }
 const sample = {
   challenge: { id: 'q1', prompt: '挑选数字', expected_count: 50 },

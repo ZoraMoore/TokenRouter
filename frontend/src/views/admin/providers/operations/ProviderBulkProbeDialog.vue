@@ -147,6 +147,13 @@ import type { Provider } from '@/api/admin/providers.types'
 import { extractApiErrorCode } from '@/utils/apiError'
 import ProviderIQProbeResult from './ProviderIQProbeResult.vue'
 
+/**
+ * ProviderBulkProbeDialog.vue runs protocol probes across selected providers and
+ * displays their individual outcomes. A shared abort signal cancels pending work
+ * and rejects late results after stopping, keeping the visible batch consistent
+ * with the administrator's cancellation.
+ */
+
 const PROBE_CONCURRENCY = 3
 const RESULTS_PAGE_SIZE = 50
 const probeStates = [
@@ -242,7 +249,9 @@ async function runQueue() {
 }
 
 function stop() {
-  // 同一个信号取消在途请求，并阻止迟到的响应覆盖停止后的结果。
+  // One signal cancels pending requests and prevents late responses from
+  // replacing the stopped results, keeping cancellation consistent across
+  // workers.
   controller.abort()
   for (const row of rows) {
     if (row.state === 'queued' || row.state === 'running') row.state = 'cancelled'

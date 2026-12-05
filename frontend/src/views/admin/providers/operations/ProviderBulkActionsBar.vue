@@ -159,6 +159,13 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { getFloatingPanelPosition, type FloatingPanelPosition } from '@/utils/floatingPanel'
 
+/**
+ * ProviderBulkActionsBar.vue renders bulk actions for the provider selection
+ * held by its parent page. Common actions remain directly available while
+ * maintenance and deletion use the overflow menu, and emitted actions preserve
+ * the owner's selected account set.
+ */
+
 type MenuAction =
   | 'reset-status'
   | 'refresh-token'

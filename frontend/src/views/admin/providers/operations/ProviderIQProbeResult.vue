@@ -106,6 +106,13 @@ import SettingsNotice from '@/components/common/settings/SettingsNotice.vue'
 import PelicanStatus from '@/components/pelican/PelicanStatus.vue'
 import { formatDateTime } from '@/utils/format'
 
+/**
+ * ProviderIQProbeResult.vue displays the evidence collected by a provider state
+ * probe across its two requests. Missing completion observations remain distinct
+ * from negative results, preventing interrupted continuation from being
+ * presented as a definitive absence of a new ticket.
+ */
+
 const props = defineProps<{ result: IQStateProbeResult }>()
 const { t } = useI18n()
 const models = computed(() => [
@@ -133,7 +140,8 @@ function stepCompletion(step: { status: number; complete?: boolean }) {
   if (!step.status || step.complete == null) return 'providerIQ.probe.unobserved'
   return step.complete ? 'providerIQ.probe.received' : 'providerIQ.probe.notReceived'
 }
-// 续接中断时 new_ticket 也是 false，需要完整观察才能显示“否”。
+// Interrupted continuation also reports new_ticket as false; display a negative
+// result only after the observation has completed.
 const newStateLabel = computed(() => {
   if (props.result.verdict === 'inconclusive') return 'providerIQ.probe.unobserved'
   return props.result.new_ticket ? 'providerIQ.probe.yes' : 'providerIQ.probe.no'

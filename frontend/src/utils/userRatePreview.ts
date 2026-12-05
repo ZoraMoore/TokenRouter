@@ -1,4 +1,11 @@
-// getUserDisplayRateMultiplier 返回账号 233 在分组 8 的测试展示倍率。
+/**
+ * userRatePreview.ts selects the display-only rate multiplier for the designated
+ * account and group combination. Other inputs retain their supplied rate,
+ * allowing consuming key and usage views to apply the preview without changing
+ * monetary values returned by the server.
+ */
+// getUserDisplayRateMultiplier returns the test display multiplier for account
+// 233 in group 8, leaving other account and group combinations unchanged.
 export function getUserDisplayRateMultiplier(
   userID: number | null | undefined,
   groupID: number | null | undefined,

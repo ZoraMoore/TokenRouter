@@ -1,8 +1,16 @@
 import { apiClient } from './client'
 
+/**
+ * pelicanTests.ts defines pelican question kinds and result records shared by
+ * user and administrator views. Results retain their original question metadata
+ * and reasoning effort, allowing historical artwork and candy answers to remain
+ * interpretable after plan edits.
+ */
+
 export const pelicanQuestionKinds = ['pelican', 'candy', 'custom_svg', 'custom_text'] as const
 export type PelicanQuestionKind = (typeof pelicanQuestionKinds)[number]
-// 协议探针可单独排期，答题弹窗只使用上面的四种题型。
+// Protocol probes can have their own schedules; the answer dialog uses only the
+// four question types above.
 export const pelicanPlanKinds = [...pelicanQuestionKinds, 'state_probe'] as const
 export type PelicanPlanKind = (typeof pelicanPlanKinds)[number]
 export const pelicanEfforts = ['low', 'medium', 'high', 'xhigh'] as const
@@ -11,7 +19,8 @@ export type PelicanReviewStatus = 'passed' | 'suspected'
 export type PelicanStatus = 'pending_review' | PelicanReviewStatus | 'inconclusive'
 export type PelicanRunState = 'idle' | 'queued' | 'running'
 
-// 摘要保留作答时的强度。历史样本可能没有记录，default 表示这次请求使用了模型默认值。
+// Summaries retain the reasoning effort used for the answer. Older samples may
+// omit it; default means that request used model defaults.
 export interface PelicanResult {
   id: number
   model_id: string
@@ -32,7 +41,8 @@ export interface PelicanResultDetail extends PelicanResult {
   raw_answer?: string
 }
 
-// 用户列表随糖果作答返回纯文本预览，详情接口提供完整作答。
+// User lists include a plain-text candy answer preview, while the detail
+// endpoint returns the complete answer.
 export interface PelicanCandyAnswer extends PelicanResult {
   question_kind: 'candy'
   answer_preview: string
@@ -43,7 +53,8 @@ export interface PelicanModel {
   question_kind: PelicanPlanKind
   question_name?: string
   reasoning_effort?: PelicanEffort | ''
-  // 作品保留作答时的题型和模型，计划改题后仍可在原题下查看。
+  // Artwork retains the question type and model used when answering, so
+  // changing a plan's question does not regroup old artwork incorrectly.
   artworks?: PelicanResult[]
   answers?: PelicanCandyAnswer[]
   enabled: boolean

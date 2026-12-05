@@ -200,6 +200,13 @@ import PelicanSamplePrompt from './PelicanSamplePrompt.vue'
 import { effortLabel, pelicanArtworkBody } from './pelicanArtwork'
 import { PELICAN_SLOW_POLL_MS, usePelicanResource } from './usePelicanResource'
 
+/**
+ * PelicanResultDialog.vue displays a selected pelican result with its answer and
+ * review information. Sample identifiers retain the relationship to historical
+ * administrator judgments even when the selected artwork has already moved out
+ * of the plan's latest results.
+ */
+
 const props = defineProps<{
   resultId: number | null
   loadResult: (id: number, signal: AbortSignal) => Promise<AdminPelicanResultDetail>
@@ -211,7 +218,8 @@ const emit = defineEmits<{
   reviewed: [id: number, status: PelicanReviewStatus]
 }>()
 const { t } = useI18n()
-// 用户打开的作品可能已移入历史记录，按样本编号读取管理员给出的结论。
+// Opened artwork may already belong to history; retrieve the administrator's
+// judgment by sample identifier rather than the current plan result.
 const {
   data: sample,
   loading,

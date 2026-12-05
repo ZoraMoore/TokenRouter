@@ -9,6 +9,13 @@ import {
   type PelicanRunState,
 } from '../pelicanTests'
 
+/**
+ * pelicanTests.ts defines administrator pelican plans and sends their management
+ * requests. Plan configuration carries question-specific overrides, while run
+ * records identify the provider actually sampled and preserve evidence
+ * independently of later changes to plan targets.
+ */
+
 const base = '/admin/pelican-tests'
 
 export interface PelicanPlanInput {
@@ -25,7 +32,8 @@ export interface PelicanPlanInput {
   suspend_on_wrong_answer?: boolean
 }
 
-// 从账号的智商测试建立计划时，可带入模型和题型。
+// Plans created from an account IQ test can carry the selected model and
+// question type into the editor.
 export type PelicanPlanTarget = Pick<
   PelicanPlanInput,
   'model_id' | 'question_kind' | 'reasoning_effort'
@@ -53,7 +61,8 @@ export interface PelicanQuestionDefault {
   expected_answer?: string
 }
 
-// 运行记录里的提供商是本次实际取样的提供商，计划可以配置为自动调度。
+// Run records identify the provider actually sampled for that run; the plan
+// itself may select providers through automatic scheduling.
 export interface AdminPelicanResult extends PelicanResult {
   provider_id?: number | null
   provider_name?: string
@@ -63,7 +72,9 @@ export interface AdminPelicanResult extends PelicanResult {
 
 export type AdminPelicanResultDetail = AdminPelicanResult & PelicanResultDetail
 
-// 切换定时开关时也要提交完整计划。题型决定哪些题面和答案字段可以发送。
+// planPayload constructs the complete plan payload for saves and scheduling
+// toggles. Question kind selects the applicable prompt and answer overrides,
+// preventing fields belonging to a different kind from being submitted.
 function planPayload(plan: PelicanPlanInput): PelicanPlanInput {
   const { group_id, provider_id, model_id, question_kind, cron_expression, enabled } = plan
   const input: PelicanPlanInput = {
@@ -85,7 +96,9 @@ function planPayload(plan: PelicanPlanInput): PelicanPlanInput {
   return input
 }
 
-// 两种内置题由服务端提供题面，糖果题同时提供判分用的参考答案。
+// listQuestionDefaults retrieves server-owned defaults for the built-in pelican
+// and candy questions. Candy defaults include the reference answer used for
+// grading; callers may pass cancellation for editor-owned requests.
 export async function listQuestionDefaults(signal: AbortSignal): Promise<PelicanQuestionDefault[]> {
   const { data } = await apiClient.get<PelicanQuestionDefault[]>(`${base}/question-defaults`, {
     signal,

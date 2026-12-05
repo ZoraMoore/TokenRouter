@@ -1,3 +1,9 @@
+/**
+ * providerIQ.ts supplies Chinese provider IQ interface messages for questions,
+ * probes, and fingerprint results. Message keys separate observation outcomes
+ * and request failures so consuming components can present the evidence
+ * available for each supported test mode.
+ */
 export default {
   title: '智商测试',
   modeLabel: '测试方式',

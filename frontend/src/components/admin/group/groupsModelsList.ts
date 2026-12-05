@@ -90,7 +90,8 @@ export const setModelsListCandidates = (state: ModelsListState, candidates: stri
   }))
 }
 
-// 初始化候选可以预选型号。表单只记录用户对开关或清单的操作。
+// Initial candidates may preselect models; the form records only the user's
+// changes to the switch or list.
 export const setModelsListEnabled = (state: ModelsListState, enabled: boolean) => {
   if (state.enabled === enabled) return
   state.enabled = enabled
@@ -156,7 +157,8 @@ export const buildModelsListConfig = (state: ModelsListState): ModelsListConfig 
       : [...state.savedModels],
 })
 
-// 新建关闭时发送空清单。编辑时省略未触碰的配置，存储中已有的顺序由服务端保管。
+// Creation sends an empty list when disabled. Editing omits untouched
+// configuration, leaving the server responsible for the stored ordering.
 export const buildCreateModelsListConfig = (state: ModelsListState): ModelsListConfig =>
   state.enabled ? buildModelsListConfig(state) : { enabled: false, models: [] }
 

@@ -1,6 +1,13 @@
 import { formatPaymentAmount, paymentCurrencyFractionDigits } from '@/utils/payment/currency'
 import type { RechargeCouponTerms } from '@/api/payment.types'
 
+/**
+ * rechargeCoupon.ts converts recharge-coupon monetary input into integer minor
+ * units. Parsing preserves decimal precision through strings and rejects excess
+ * fractional digits, allowing the form to request a corrected amount rather than
+ * silently rounding the user's input.
+ */
+
 export interface RechargeCouponInput {
   currency: string
   minimum: string
@@ -11,7 +18,10 @@ export function emptyRechargeCouponInput(): RechargeCouponInput {
   return { currency: 'CNY', minimum: '', discount: '' }
 }
 
-// 按字符串转成整数，超出币种小数位的金额由表单提示修改。
+// parseRechargeCouponTerms validates coupon input and returns integer
+// minor-unit terms or null. Currency names are normalized, excess decimal
+// precision is rejected, and the positive discount must remain below the
+// positive minimum amount.
 export function parseRechargeCouponTerms(input: RechargeCouponInput): RechargeCouponTerms | null {
   const currency = input.currency.trim().toUpperCase()
   if (!/^[A-Z]{3}$/.test(currency)) return null

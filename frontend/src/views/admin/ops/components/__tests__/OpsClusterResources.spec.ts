@@ -3,6 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import zhOps from '@/i18n/locales/zh/admin/ops'
 import OpsClusterResources from '../OpsClusterResources.vue'
 
+/**
+ * OpsClusterResources.spec.ts verifies cluster-resource presentation with
+ * controlled operations snapshots. Component assertions cover capacity and usage
+ * values and their units, keeping the rendered cluster summary aligned with the
+ * resource fields returned by the operations API.
+ */
+
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key: string, params: Record<string, string | number> = {}) => {

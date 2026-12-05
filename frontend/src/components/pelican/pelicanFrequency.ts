@@ -1,4 +1,11 @@
-// 预设和自定义频率共用计划的五字段 Cron，执行时间采用服务器时区。
+/**
+ * pelicanFrequency.ts converts preset and custom plan frequencies to five-field
+ * Cron expressions. Scheduling uses the server timezone, and the same conversion
+ * rules let the editor display recognized presets while retaining custom
+ * expressions for other frequencies.
+ */
+// Preset and custom frequencies share the plan's five-field Cron expression;
+// execution times use the server timezone.
 export const pelicanFrequencies = {
   every15m: '*/15 * * * *',
   every30m: '*/30 * * * *',

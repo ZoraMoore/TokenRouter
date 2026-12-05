@@ -99,6 +99,13 @@ import SettingToggleRow from '@/components/common/settings/SettingToggleRow.vue'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime, formatDateTimeLocalInput, parseDateTimeLocalInput } from '@/utils/format'
 
+/**
+ * RedeemClaimLimitDialog.vue edits the shared claim-limit interval for balance
+ * and coupon redemption codes. Timestamp inputs preserve seconds supplied
+ * through the API, allowing administrators to reopen existing limits without
+ * silently reducing their saved precision.
+ */
+
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -114,7 +121,9 @@ const startsBeforeTracking = computed(() => {
   return form.enabled && startsAt !== null && startsAt < (settings.value?.tracking_since ?? 0)
 })
 
-// 兼容通过 API 保存的秒级时段，重新打开后可按原精度保存。
+// formatClaimTime formats an existing claim timestamp for the local datetime
+// input. Seconds remain present when needed so reopening an API-created
+// interval can preserve its original precision when saved.
 function formatClaimTime(value: number | null) {
   const minute = formatDateTimeLocalInput(value)
   if (!minute || value === null) return minute

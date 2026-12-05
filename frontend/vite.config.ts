@@ -162,8 +162,10 @@ export default defineConfig(({ mode }) => {
       vue(),
       checker({
         vueTsc: true,
-        // `pnpm build` 已先执行 vue-tsc -b；生产构建不再并行启动第二个检查进程，
-        // 避免在小内存部署机上把 Vite 与重复类型检查叠加到同一峰值。
+        // `pnpm build` already runs vue-tsc -b; avoid starting a second
+        // parallel checker during production builds,
+        // which would add duplicate type-check memory to Vite's peak usage on
+        // deployment hosts with limited memory.
         enableBuild: false,
       }),
       injectPublicSettings(backendUrl, `http://localhost:${devPort}`),

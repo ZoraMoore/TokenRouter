@@ -26,7 +26,9 @@ export interface RedeemClaimSettings extends RedeemClaimLimit {
   tracking_since: number
 }
 
-// 限领时段由余额码和优惠券码共用。
+// getClaimLimit reads the claim-limit settings shared by balance and coupon
+// codes. Both redemption kinds consume the common period allowance, so callers
+// use this endpoint for the shared administration form.
 export async function getClaimLimit(signal?: AbortSignal): Promise<RedeemClaimSettings> {
   const { data } = await apiClient.get<RedeemClaimSettings>('/admin/redeem-codes/claim-limit', {
     signal,
@@ -34,7 +36,9 @@ export async function getClaimLimit(signal?: AbortSignal): Promise<RedeemClaimSe
   return data
 }
 
-// 开始和结束时间使用 Unix 秒。
+// setClaimLimit saves the shared redemption claim interval and returns
+// server-confirmed settings. Start and end timestamps are Unix seconds; callers
+// submit the complete interval rather than browser-local date strings.
 export async function setClaimLimit(limit: RedeemClaimLimit): Promise<RedeemClaimSettings> {
   const { data } = await apiClient.put<RedeemClaimSettings>(
     '/admin/redeem-codes/claim-limit',

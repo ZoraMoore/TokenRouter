@@ -15,6 +15,13 @@ import AdminPelicanTestsView from '@/views/admin/PelicanTestsView.vue'
 import UserPelicanTestsView from '@/views/user/PelicanTestsView.vue'
 import { createPelicanFrame, readPelicanCanvas } from '@/components/pelican/pelicanFrame'
 
+/**
+ * pelicanTests.spec.ts exercises administrator plan editing and user artwork
+ * access through mounted page entry points. Real API clients construct requests
+ * while HTTP transport is replaced, covering target persistence, sample
+ * selection, and artwork presentation at the page boundary.
+ */
+
 const language = ref('zh-Hans')
 const http = vi.hoisted(() => ({
   get: vi.fn(),
@@ -109,7 +116,10 @@ const global = {
   },
 }
 
-// 测试从页面入口使用实际 API 客户端函数，仅替换 HTTP 传输。
+// mockReads installs HTTP responses for the integration fixture's requested
+// plan and result data. Page entry points still invoke real API clients, so
+// these replacements preserve request construction while isolating network
+// transport.
 function mockReads(
   read: (path: string) => unknown,
   defaults: () => unknown = () => builtinQuestions,

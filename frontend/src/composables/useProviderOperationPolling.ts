@@ -2,15 +2,27 @@ import { ref, watch, type Ref } from 'vue'
 import { adminAPI } from '@/api/admin'
 import type { ProviderOperation } from '@/api/admin/providers'
 
+/**
+ * useProviderOperationPolling.ts polls queued and running provider operations
+ * while their owner is active. Requests are batched to bound concurrency for
+ * large cross-page selections, and hiding the owner cancels pending requests and
+ * timers until it becomes visible again.
+ */
+
 const POLL_INTERVAL_MS = 2500
 const POLL_CONCURRENCY = 8
 
-// 需要处理的任务由管理员接手，轮询排队中和执行中的任务。
+// isProviderOperationPending reports whether an operation remains queued or
+// running. Tasks needing administrator attention are excluded because further
+// action belongs to the administrator rather than automatic polling.
 export function isProviderOperationPending(operation: ProviderOperation): boolean {
   return operation.state === 'queued' || operation.state === 'running'
 }
 
-// 弹窗可见时刷新任务，收起后取消请求和计时器。
+// useProviderOperationPolling refreshes the owner's queued and running
+// operations while active. Hiding the owner cancels requests and timers;
+// visible refreshes batch identifiers to bound concurrency for large selections
+// spanning multiple provider pages.
 export function useProviderOperationPolling(
   operations: Ref<ProviderOperation[]>,
   enabled: () => boolean,
@@ -35,7 +47,8 @@ export function useProviderOperationPolling(
           .map((operation, index) => ({ operation, index }))
           .filter(({ operation }) => isProviderOperationPending(operation))
         let failed = false
-        // 跨页重登可以选中大量账号，分批读取任务以限制并发请求数。
+        // Relogin selections can span many pages, so load operations in batches
+        // to bound the number of concurrent requests.
         for (
           let offset = 0;
           offset < pending.length && !controller.signal.aborted;

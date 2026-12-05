@@ -50,6 +50,13 @@ import {
   type PelicanPreviewMode,
 } from './pelicanFrame'
 
+/**
+ * PelicanArtworkPreview.vue presents artwork in a sandboxed preview scaled to
+ * the available container. The inner frame measures content within its fixed
+ * viewport, and the outer presentation applies the resulting scale while
+ * preserving the artwork's layout baseline.
+ */
+
 const props = withDefaults(
   defineProps<{
     artwork: PelicanArtworkBody
@@ -95,7 +102,8 @@ const surfaceStyle = computed(() =>
 )
 const renderStyle = computed(() => ({
   ...pixelSize(viewport.value.width, viewport.value.height),
-  // 作品框架在固定视口内缩小溢出内容。外层恢复该比例，再按容器缩放。
+  // The artwork frame shrinks overflowing content within a fixed viewport; the
+  // outer frame restores that ratio before scaling to its container.
   transform: 'scale(' + scale.value / fitPelicanCanvas(canvas.value, viewport.value) + ')',
 }))
 

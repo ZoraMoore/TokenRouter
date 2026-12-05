@@ -111,14 +111,25 @@ import { useI18n } from 'vue-i18n'
 import type { IQTraceResult, IQTraceSample } from '@/api/admin/providerIQ'
 import { durationLabel } from '@/components/pelican/pelicanArtwork'
 
+/**
+ * ProviderIQTraceResults.vue displays fingerprint sample progress and completed
+ * model comparisons. Fractional model scores are formatted as percentages, while
+ * known sampling errors map to local translations and upstream response bodies
+ * remain handled by the server.
+ */
+
 defineProps<{ result: IQTraceResult | null; samples: IQTraceSample[] }>()
 const { t } = useI18n()
-// 模型库返回 0 到 1 之间的占比，界面以百分比显示。
+// percent formats a model-library fraction as a percentage string. Scores use a
+// zero-to-one scale at the API boundary, and display conversion retains one
+// decimal place.
 function percent(value: number) {
   return (value * 100).toFixed(1) + '%'
 }
 
-// 指纹采样的错误代码对应本站提示，上游报错正文由服务端处理。
+// errorLabel selects a local translation key for a fingerprint sampling error.
+// Known result reasons share pelican messages, recognized sampling failures use
+// IQ messages, and unknown codes use the generic failure label.
 function errorLabel(code: string) {
   const labels: Record<string, string> = {
     too_few_numbers: 'traceTooFew',

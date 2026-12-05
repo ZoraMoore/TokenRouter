@@ -260,7 +260,7 @@
 
     <RedeemClaimLimitDialog v-if="showClaimLimitDialog" @close="showClaimLimitDialog = false" />
 
-    <!-- 删除确认弹窗 -->
+    <!--Deletion confirmation dialog -->
     <ConfirmDialog
       :show="showDeleteDialog"
       :title="t('admin.redeem.deleteCode')"
@@ -317,7 +317,7 @@
           />
         </div>
 
-        <!-- 余额/并发类型：显示数值输入 -->
+        <!--Balance and concurrency code types show numeric input -->
         <RechargeCouponFields v-if="generateForm.type === 'coupon'" v-model="generateForm.coupon" />
         <div v-else-if="generateForm.type !== 'subscription' && generateForm.type !== 'invitation'">
           <label class="input-label">

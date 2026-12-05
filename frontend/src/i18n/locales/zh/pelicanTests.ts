@@ -1,5 +1,12 @@
 import { pelicanBuiltinNames } from '@/i18n/pelicanQuestionNames'
 
+/**
+ * pelicanTests.ts supplies Chinese pelican testing and artwork interface
+ * messages. The nested catalog describes plan configuration, answer states,
+ * grading, and previews, preserving interpolation placeholders used by shared
+ * components and administrator and user page consumers.
+ */
+
 export default {
   title: '鹈鹕测智',
   smartOps: '智能运维',

@@ -8,6 +8,13 @@ import {
 import type { Provider } from '@/api/admin/providers.types'
 import { isValidOpenAIModelID } from '@/utils/modelMappingRules'
 
+/**
+ * providerIQ.ts sends provider IQ requests and validates their returned
+ * observations. Question, quality, state-probe, and fingerprint results retain
+ * distinct shapes so callers can distinguish completed evidence from partial
+ * observations before storing or displaying a result.
+ */
+
 export interface IQModelInput {
   model_id: string
   reasoning_effort: string
@@ -49,7 +56,8 @@ export interface IQQualityResult {
 }
 
 export const stateProbeDefaultModel = 'gpt-6-astra'
-// 手动探针和定时探针共用同一套状态标签。
+// Manual probes and scheduled probes share the same status labels so their
+// results use consistent presentation.
 export const stateProbeStatus = {
   healthy: 'passed',
   degraded: 'suspected',
@@ -101,7 +109,9 @@ export function isSpecialOpenAIAuth(provider: Pick<Provider, 'credentials'>): bo
   return authMode === 'agentidentity' || pat.includes(authMode) || pat.includes(legacyMode)
 }
 
-// 未配置协议字段的 OpenAI OAuth 账号默认启用 Responses，空数组表示已停用。
+// isStateProbeProvider reports whether an OpenAI OAuth provider permits a
+// Responses state probe. An omitted protocol field enables Responses by
+// default, while an explicit empty protocol array disables it.
 export function isStateProbeProvider(
   provider:
     Pick<Provider, 'platform' | 'type' | 'credentials' | 'parent_provider_id'> | null | undefined,
@@ -120,7 +130,9 @@ export function isStateProbeProvider(
   )
 }
 
-// 模型别名先按精确映射查找，再匹配最长通配前缀。
+// mappedIQModel resolves a requested identifier through the provider's model
+// mappings. Exact aliases take precedence over wildcard matches; among wildcard
+// matches, the longest prefix wins, and an unmatched identifier is retained.
 function mappedIQModel(provider: Pick<Provider, 'credentials'>, requested: string): string {
   const mapping = provider.credentials?.model_mapping
   if (!mapping || typeof mapping !== 'object') return requested
@@ -230,7 +242,9 @@ export type IQTraceEvent =
   | { type: 'modeltrace_sample'; data: IQTraceSample }
   | { type: 'modeltrace_complete'; data: IQTraceResult }
 
-// 题目和质量检测使用服务端执行时限，管理员可以在请求结束前取消。
+// runIQQuestion submits one provider's question and returns a validated answer
+// result. The server owns the execution deadline, the caller's signal supports
+// cancellation, and malformed response data throws IQ_INVALID_RESULT.
 export async function runIQQuestion(
   providerId: number,
   input: IQQuestionInput,
@@ -274,7 +288,10 @@ function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object'
 }
 
-// 历史和导出使用同一份摘要，逐项读取可展示的字段。
+// readIQStateProbe validates a probe summary and returns its displayable fields
+// for history and export. Invalid required fields return null; optional
+// completion observations remain absent when unavailable, and unknown failure
+// codes normalize to unknown.
 export function readIQStateProbe(value: unknown): IQStateProbeResult | null {
   if (!record(value)) return null
   const {
@@ -468,7 +485,15 @@ function decodeTraceEvent(raw: string): IQTraceEvent | undefined {
     throw new Error('IQ_INVALID_EVENT')
 }
 
-// 心跳和单题进度都可能出现在连接中断前，指纹历史在收到完成事件后才可写入。
+// runIQTrace consumes fingerprint events and returns the validated completion
+// result. The caller owns cancellation and may observe challenge and sample
+// progress before completion. Heartbeats or individual samples do not establish
+// a completed result, so interruption without the final event rejects instead
+// of returning progress as history.
+//
+// The reader buffers event data across transport chunks and checks decoded
+// payloads before passing progress to consumers. Only the completion event
+// establishes the result that callers may persist.
 export async function runIQTrace(
   providerId: number,
   input: IQModelInput,

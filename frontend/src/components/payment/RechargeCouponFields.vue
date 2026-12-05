@@ -42,6 +42,13 @@
 import { useI18n } from 'vue-i18n'
 import type { RechargeCouponInput } from './rechargeCoupon'
 
+/**
+ * RechargeCouponFields.vue renders the coupon fields used by the recharge flow
+ * and forwards draft changes to its owner. Display and validation inputs remain
+ * tied to the selected currency so the owning form can submit the intended
+ * discount terms.
+ */
+
 const input = defineModel<RechargeCouponInput>({ required: true })
 const { t } = useI18n()
 </script>

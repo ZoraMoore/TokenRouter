@@ -245,6 +245,13 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import TaskAccountPicker from './TaskAccountPicker.vue'
 import { taskDraft } from './taskPresentation'
 
+/**
+ * TaskPlanEditor.vue edits scheduled-task configuration and previews the
+ * accounts selected by its scope. Scope and query changes invalidate obsolete
+ * preview work, while submission derives the target payload from the currently
+ * selected scheduling mode.
+ */
+
 const props = defineProps<{ show: boolean; plan: ScheduledTaskPlan | null; timezone: string }>()
 const emit = defineEmits<{ close: []; saved: [ScheduledTaskPlan] }>()
 const { t, te } = useI18n()
@@ -317,7 +324,8 @@ watch(
   { immediate: true },
 )
 
-// 范围或查询条件变化时，旧的预览和仍在途的响应都作废。
+// Scope or query changes invalidate both the existing preview and pending
+// responses, preventing obsolete targets from appearing in the form.
 watch([previewKey, previewRequest], async ([key, request], previous, onCleanup) => {
   previewData.value = null
   previewLoading.value = false

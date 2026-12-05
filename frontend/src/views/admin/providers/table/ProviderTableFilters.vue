@@ -86,6 +86,13 @@ import SearchInput from '@/components/common/SearchInput.vue'
 import type { AdminGroupOption } from '@/api/groups.types'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 
+/**
+ * ProviderTableFilters.vue renders provider search and the supported filter
+ * controls while emitting updated values to its owner. The active badge counts
+ * the recognized filters only, leaving search text and unrelated parent fields
+ * outside that count.
+ */
+
 const props = defineProps<{
   searchQuery: string
   filters: Record<string, any>

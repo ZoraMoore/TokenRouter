@@ -1059,7 +1059,7 @@
     @apply flex h-9 w-9 items-center justify-center rounded-control text-primary-900 transition-colors hover:bg-primary-100 dark:text-dark-100 dark:hover:bg-dark-700 dark:hover:text-white;
   }
 
-  /* 顶栏标识在图标下方，窄屏保留原有入口显隐规则。 */
+  /*The header label sits below its icon; narrow screens retain the existing rules for showing and hiding navigation entries.*/
   .header-status-labeled-button {
     @apply relative flex h-12 w-auto min-w-12 flex-col items-center justify-center gap-1 rounded-control px-2 text-primary-900 transition-colors hover:bg-primary-100 disabled:cursor-not-allowed disabled:opacity-60 dark:text-dark-100 dark:hover:bg-dark-700 dark:hover:text-white;
   }

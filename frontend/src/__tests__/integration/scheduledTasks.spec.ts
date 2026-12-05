@@ -5,9 +5,17 @@ import pelicanTests from '@/i18n/locales/zh/pelicanTests'
 import ScheduledTasksView from '@/views/admin/ScheduledTasksView.vue'
 import scheduledTasks from '@/i18n/locales/zh/scheduledTasks'
 
+/**
+ * scheduledTasks.spec.ts verifies scheduled-task editing and run progress
+ * through the administrator page. HTTP substitutes retain the production request
+ * clients, while the full translation compiler checks rendered Chinese
+ * interpolation alongside plan payloads and current run counts.
+ */
+
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }))
 vi.mock('@/api/client', () => ({ apiClient: http }))
-// Vitest 的运行时别名不含消息编译器，这里用完整包验证实际中文插值。
+// Vitest's runtime alias omits the message compiler, so the full package
+// verifies interpolation of actual Chinese messages here.
 vi.mock('vue-i18n', () => import('../../../node_modules/vue-i18n/dist/vue-i18n.mjs'))
 
 const base = '/admin/scheduled-tasks'

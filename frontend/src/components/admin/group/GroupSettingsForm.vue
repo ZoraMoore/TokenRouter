@@ -577,7 +577,8 @@ const tabs = computed(() =>
 const tabsRef = ref<InstanceType<typeof SettingsTabs> | null>(null)
 const reasoningRef = ref<InstanceType<typeof ReasoningEffortPolicyFields> | null>(null)
 
-// 候选在对应页签可见且设置开启时读取。
+// Candidates load only when their tab is visible and the corresponding setting
+// is enabled, avoiding unused candidate requests.
 watch(
   () =>
     (tabsRef.value?.activeTab === 'models' && props.modelsList.enabled) ||

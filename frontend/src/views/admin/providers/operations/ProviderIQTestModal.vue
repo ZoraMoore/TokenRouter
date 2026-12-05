@@ -330,6 +330,13 @@ import ProviderIQProbeResult from './ProviderIQProbeResult.vue'
 import ProviderIQTraceResults from './ProviderIQTraceResults.vue'
 import { useProviderIQTest } from './useProviderIQTest'
 
+/**
+ * ProviderIQTestModal.vue presents question, quality, state-probe, and
+ * fingerprint controls for one provider. The composable owns execution and
+ * history, while closing the dialog cancels the active request so the provider's
+ * test does not outlive its controls.
+ */
+
 const props = defineProps<{ show: boolean; provider: Provider | null }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
@@ -381,7 +388,9 @@ const {
   completed,
   downloadRound,
 } = useProviderIQTest(props)
-// 关闭窗口也会终止当前提供商的上游请求。
+// close cancels the current provider's active test before asking the parent to
+// hide the dialog. This prevents the upstream request from continuing after its
+// visible test controls are dismissed.
 function close() {
   cancel()
   emit('close')

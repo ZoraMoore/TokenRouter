@@ -72,7 +72,7 @@
         </div>
       </section>
 
-      <!-- 默认首页的统计数值由公开统计接口和模型广场提供。 -->
+      <!--Default homepage statistics combine the public statistics endpoint with the model marketplace's available model catalog. -->
       <dl
         v-if="showHomeStats && homeStatsCards.length"
         class="mx-auto mt-16 grid max-w-4xl gap-4 text-center"
@@ -885,7 +885,8 @@ const totalModelCount = computed(() =>
   marketplaceGroups.value.reduce((total, group) => total + group.models.length, 0),
 )
 
-// Token 用紧凑格式，用户数和模型数按当前语言显示完整数字。
+// Tokens use compact formatting; user and model counts use full numbers
+// formatted for the current interface language.
 const homeStatsCards = computed(() => {
   const stats = homeStats.value
   if (!stats) return []
@@ -924,7 +925,8 @@ const homeStatsCards = computed(() => {
   return cards
 })
 
-// 管理员在「系统设置 - 通用设置 - 首页模型展示」配置的模型 ID 列表（公开设置注入或接口返回）
+// Model identifiers come from the administrator's homepage model settings,
+// delivered through injected public settings or the settings endpoint.
 const homeFeaturedModelIds = computed<string[]>(() => {
   const configured = appStore.cachedPublicSettings?.home_featured_models
   return Array.isArray(configured) ? configured : []
@@ -1173,7 +1175,8 @@ async function fetchHomeMarketplace() {
   }
 }
 
-// 开关或首页类型变化时撤销当前请求，防止迟到的响应再次显示统计。
+// Switch or homepage-type changes cancel the active request, preventing a late
+// response from making disabled statistics visible again.
 watch(
   showHomeStats,
   async (enabled, _, onCleanup) => {
