@@ -127,6 +127,9 @@ type openAIHTTPPassthroughFailoverUpstream struct {
 // openAIHTTPPassthroughAuthFailoverUpstream distinguishes the healthy provider
 // from scripted authentication failures.
 type openAIHTTPPassthroughAuthFailoverUpstream struct {
+	// afterCall updates fixture ranking after dispatch, before the next selection.
+	afterCall func(int64)
+
 	// UpstreamTransport supplies unimplemented methods through embedding;
 	// tests use the ordinary and fingerprinted execution methods overridden below.
 	httpclient.
@@ -143,6 +146,9 @@ type openAIHTTPPassthroughAuthFailoverUpstream struct {
 // openAIHTTPPassthroughSSERateLimitUpstream records calls and emits rate-limit
 // failures inside HTTP 200 streams.
 type openAIHTTPPassthroughSSERateLimitUpstream struct {
+	// afterCall updates fixture ranking after dispatch, before the next selection.
+	afterCall func(int64)
+
 	// UpstreamTransport supplies unimplemented methods through embedding;
 	// tests use the ordinary and fingerprinted execution methods overridden below.
 	httpclient.
@@ -187,6 +193,14 @@ type openAIResponsesFailoverCancelUpstream struct {
 type mixedHTTPNoSearch struct{}
 
 type responsesWireTransport func(*http.Request, int64) (*http.Response, error)
+
+// openAIRetryCapacityCache supplies a real local slot refusal after the selected
+// account returns its upstream rate limit. Other accounts retain free capacity.
+type openAIRetryCapacityCache struct {
+	fakeConcurrencyCache             // unlimited ordinary fixture operations
+	blocked              atomic.Bool // selected account's local capacity became occupied
+	blockedID            int64       // account whose atomic slot acquisition is refused
+}
 
 // TestChatCompletionsChecksFinalOutput validates each selected provider target
 // before forwarding. Image-only declarations reject Chat, while a provider
@@ -1914,6 +1928,9 @@ func (u *openAIHTTPPassthroughAuthFailoverUpstream) Do(_ *http.Request, _ string
 	u.mu.Lock()
 	u.providerIDs = append(u.providerIDs, providerID)
 	u.mu.Unlock()
+	if u.afterCall != nil {
+		u.afterCall(providerID)
+	}
 	if providerID == 9911 {
 		return &http.Response{
 			StatusCode: http.StatusOK,
@@ -1945,7 +1962,7 @@ func (u *openAIHTTPPassthroughAuthFailoverUpstream) calls() []int64 {
 }
 
 // Do records the selected provider and returns an HTTP 200 event stream with a
-// rate-limit failed event. Retry-After is one second, and the caller owns and
+// rate-limit failed event. Retry-After permits immediate retry, and the caller owns and
 // closes the response body.
 func (u *openAIHTTPPassthroughSSERateLimitUpstream) Do(_ *http.Request, _ string, providerID int64, _ int) (*http.Response, error) {
 	// Append the selected identity under the observation lock so concurrent
@@ -1953,6 +1970,9 @@ func (u *openAIHTTPPassthroughSSERateLimitUpstream) Do(_ *http.Request, _ string
 	u.mu.Lock()
 	u.providerIDs = append(u.providerIDs, providerID)
 	u.mu.Unlock()
+	if u.afterCall != nil {
+		u.afterCall(providerID)
+	}
 	body := strings.Join([]string{
 		"event: response.created",
 		`data: {"type":"response.created","response":{"id":"resp_rate_limited"}}`,
@@ -1965,7 +1985,7 @@ func (u *openAIHTTPPassthroughSSERateLimitUpstream) Do(_ *http.Request, _ string
 		StatusCode: http.StatusOK,
 		Header: http.Header{
 			"Content-Type": []string{"text/event-stream"},
-			"Retry-After":  []string{"1"},
+			"Retry-After":  []string{"0"},
 		},
 		Body: io.NopCloser(strings.NewReader(body)),
 	}, nil
@@ -2200,11 +2220,11 @@ func TestOpenAIResponses_APIKeyPassthroughPoolAuthFailureRetriesThenSwitchesToHe
 	}
 }
 
-// TestOpenAIResponses_APIKeyPassthroughSSERateLimitUsesConfiguredPoolRetry
-// returns an HTTP 200 stream containing a rate-limit failure. It checks two
-// calls to the pooled provider, no provider rate-limit mutation, and a safe
+// TestOpenAIResponses_APIKeyPassthroughSSERateLimitRetriesOnlySelectedAccount
+// returns an HTTP 200 stream containing a rate-limit failure. It checks retries
+// on the selected account despite another idle account, no provider mutation, and a safe
 // HTTP 429 with Retry-After.
-func TestOpenAIResponses_APIKeyPassthroughSSERateLimitUsesConfiguredPoolRetry(t *testing.T) {
+func TestOpenAIResponses_APIKeyPassthroughSSERateLimitRetriesOnlySelectedAccount(t *testing.T) {
 	groupID := int64(4204)
 	providers := []gatewayprovider.ExecutionProvider{
 		{
@@ -2222,15 +2242,25 @@ func TestOpenAIResponses_APIKeyPassthroughSSERateLimitUsesConfiguredPoolRetry(t 
 			},
 		},
 	}
+	peer := providers[0]
+	peer.Record.ID = 9913
+	peer.Record.Priority = 2
+	providers = append(providers, peer)
 	cfg := &config.Config{}
 	cfg.Billing.FallbackRateMultiplier = 1
 	cfg.Security.URLAllowlist.Enabled = false
-	// Allow one provider switch after any same-provider pool retry; the
-	// recorded call sequence distinguishes these two budgets.
+	// An available switch allowance and idle peer cannot turn upstream rate
+	// limiting into permission to leave the selected account.
 	cfg.Gateway.Failover.MaxProviderSwitches = 1
 
 	providerRepo := &openAIWSFailoverHandlerProviderRepoStub{providers: providers}
 	upstream := &openAIHTTPPassthroughSSERateLimitUpstream{}
+	// Reorder eligible accounts after A returns its upstream failure. This makes
+	// an ordinary no-sticky reselection prefer B, proving retry ownership is explicit.
+	upstream.afterCall = func(int64) {
+		providerRepo.providers[0].Record.Priority = 10
+		providerRepo.providers[1].Record.Priority = 0
+	}
 	billingCacheSvc := newBillingEligibilityFixture(cfg)
 	billingCacheSvc.Start()
 	t.Cleanup(billingCacheSvc.Stop)
@@ -2287,9 +2317,134 @@ func TestOpenAIResponses_APIKeyPassthroughSSERateLimitUsesConfiguredPoolRetry(t 
 	require.Equal(t, []int64{9912, 9912}, upstream.calls())
 	require.Empty(t, providerRepo.rateLimitedIDs)
 	require.Equal(t, http.StatusTooManyRequests, rec.Code)
-	require.Equal(t, "1", rec.Header().Get("Retry-After"))
+	require.Equal(t, "0", rec.Header().Get("Retry-After"))
 	require.Equal(t, "rate_limit_error", gjson.GetBytes(rec.Body.Bytes(), "error.type").String())
 	require.Equal(t, "Upstream rate limit exceeded, please retry later", gjson.GetBytes(rec.Body.Bytes(), "error.message").String())
+}
+
+// TestOpenAIResponses_APIKeyPassthroughHTTPRateLimitRetriesOnlySelectedAccount
+// returns an HTTP 429 response before any client output. It checks retries
+// on the selected account despite another idle account, no provider mutation, and a safe
+// HTTP 429 with Retry-After.
+func TestOpenAIResponses_APIKeyPassthroughHTTPRateLimitRetriesOnlySelectedAccount(t *testing.T) {
+	for _, entry := range []string{"responses", "chat", "messages", "local_capacity_busy"} {
+		t.Run(entry, func(t *testing.T) {
+			groupID := int64(4204)
+			providers := []gatewayprovider.ExecutionProvider{
+				{
+					Record: providercore.Record{
+						LoadLocation: time.LoadLocation, ID: 9910, Name: "pool-sse-rate-limit", Platform: capability.PlatformOpenAI,
+						Type: capability.ProviderTypeAPIKey, Status: billing.StatusActive, Schedulable: true, Priority: 1, Concurrency: 1,
+						Credentials: map[string]any{
+							"api_key":                      "sk-pool",
+							"base_url":                     "https://api.example.test",
+							"pool_mode":                    true,
+							"pool_mode_retry_count":        float64(1),
+							"pool_mode_retry_status_codes": []any{float64(http.StatusTooManyRequests)},
+						},
+						Extra: map[string]any{"openai_passthrough": true},
+					},
+				},
+			}
+			peer := providers[0]
+			peer.Record.ID = 9911
+			peer.Record.Priority = 2
+			providers = append(providers, peer)
+			cfg := &config.Config{}
+			cfg.Billing.FallbackRateMultiplier = 1
+			cfg.Security.URLAllowlist.Enabled = false
+			// An available switch allowance and idle peer cannot turn upstream rate
+			// limiting into permission to leave the selected account.
+			cfg.Gateway.Failover.MaxProviderSwitches = 1
+
+			providerRepo := &openAIWSFailoverHandlerProviderRepoStub{providers: providers}
+			upstream := &openAIHTTPPassthroughAuthFailoverUpstream{statusCode: http.StatusTooManyRequests}
+			capacity := &openAIRetryCapacityCache{blockedID: 9910}
+			concurrency := scheduler.NewConcurrencyService(capacity, scheduler.Diagnostics{})
+			// Reorder eligible accounts after A returns its upstream failure. This makes
+			// an ordinary no-sticky reselection prefer B, proving retry ownership is explicit.
+			upstream.afterCall = func(int64) {
+				if entry == "local_capacity_busy" {
+					capacity.blocked.Store(true)
+				}
+				providerRepo.providers[0].Record.Priority = 10
+				providerRepo.providers[1].Record.Priority = 0
+			}
+			billingCacheSvc := newBillingEligibilityFixture(cfg)
+			billingCacheSvc.Start()
+			t.Cleanup(billingCacheSvc.Stop)
+			completionInput8 := billingtestkit.Calculator(nil, nil)
+			completionInput9 := &providercore.DeferredService{}
+			gatewaySvc, gatewaySvcChoices, gatewaySvcCredentialPort := newOpenAIExecutionAndSelectionFixture(
+				providerRepo,
+				nil,
+				cfg,
+				nil,
+				concurrency, nil,
+
+				upstream,
+				nil, completionInput9, newOpenAIExecutionCredentialsForTest(providerRepo,
+
+					nil), nil,
+				nil,
+				nil,
+
+				nil,
+				nil, responseHeaderFilterForTest(cfg), nil, nil, nil,
+			)
+			gatewaySvc.Recorder = newHTTPCompletionFixture(cfg, nil, completionInput8, billingCacheSvc, completionInput9, nil, nil, true)
+
+			h := newGatewayHTTPEndpointsFromDeps(
+				gatewaySvc, gatewaySvcCredentialPort, scheduler.NewConcurrencyService(nil, scheduler.Diagnostics{
+					Logf: logging.LegacyPrintf,
+
+					Event: logging.Event,
+				},
+				), newFundingAdmissionFixture(billingCacheSvc, cfg), testkit.NewService(nil, nil, nil, nil, nil, nil, cfg),
+				nil,
+				nil,
+				nil,
+				nil,
+				cfg, nil, newExecutionAvailabilityForTest(providerRepo,
+
+					nil, cfg), gatewaySvcChoices,
+			)
+
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest(http.MethodPost, "/openai/v1/responses", strings.NewReader(`{"model":"gpt-5.2","input":"hello","stream":false}`))
+			c.Request.Header.Set("Content-Type", "application/json")
+			c.Set(string(keyhttp.ContextKeyAPIKey), &apikey.APIKey{
+				ID: 1804, GroupID: &groupID,
+				User:  &identity.User{ID: 1704, Status: billing.StatusActive},
+				Group: &routing.Group{ID: groupID, Status: billing.StatusActive, AllowedProtocols: []protocol.ProtocolID{protocol.ProtocolAnthropicMessages, protocol.ProtocolOpenAIResponses, protocol.ProtocolOpenAIChatCompletions}},
+			})
+			c.Set(string(authctx.ContextKeyUser), authctx.AuthSubject{UserID: 1704, Concurrency: 0})
+
+			switch entry {
+			case "chat":
+				c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{"model":"gpt-5.2","messages":[{"role":"user","content":"hello"}]}`))
+				h.ChatCompletions(c)
+			case "messages":
+				c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(`{"model":"gpt-5.2","max_tokens":16,"messages":[{"role":"user","content":"hello"}]}`))
+				h.Messages(c)
+			default:
+				h.Responses(c)
+			}
+
+			if entry == "local_capacity_busy" {
+				require.Equal(t, []int64{9910, 9911}, upstream.calls(), rec.Body.String())
+				require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+				return
+			}
+			require.Equal(t, []int64{9910, 9910}, upstream.calls(), rec.Body.String())
+			require.Empty(t, providerRepo.rateLimitedIDs)
+			require.Equal(t, http.StatusTooManyRequests, rec.Code)
+
+			require.Equal(t, "rate_limit_error", gjson.GetBytes(rec.Body.Bytes(), "error.type").String())
+			require.Equal(t, "Upstream rate limit exceeded, please retry later", gjson.GetBytes(rec.Body.Bytes(), "error.message").String())
+		})
+	}
 }
 
 // TestOpenAIHTTPResourceBindingSharesImageCapacity binds supplied concurrency
@@ -3196,4 +3351,9 @@ func TestResponsesDisconnectReplay(t *testing.T) {
 			}
 		})
 	}
+}
+
+// AcquireProviderSlot grants capacity unless this request's selected account became busy.
+func (c *openAIRetryCapacityCache) AcquireProviderSlot(_ context.Context, id int64, _ int, _ string) (bool, error) {
+	return id != c.blockedID || !c.blocked.Load(), nil
 }

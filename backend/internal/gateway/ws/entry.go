@@ -209,12 +209,6 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 	mappedFirstMessage, routingModelWS, _ := p.ImageIntent(reqModel, firstMessage, groupMappingWS)
 	imageIntent := p.ExplicitImage(routingModelWS, mappedFirstMessage)
 	initialSchedulingCtx := ctx
-	if imageIntent {
-		// Attach the image admission scope before provider selection, so explicit
-		// first-turn image intent participates in model-level rate-limit eligibility
-		// for that selection.
-		initialSchedulingCtx = p.ImageContext(initialSchedulingCtx)
-	}
 	if imageIntent && !p.ImagesAllowed() {
 		p.FeatureDenied()
 		p.Close(1008, p.ImageDeniedMessage())
@@ -261,7 +255,9 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 		if currentUserRelease != nil {
 			return true
 		}
-		userReleaseFunc, userAcquired, err := p.AcquireUser(ctx)
+		// A later-turn retry must keep that turn's remaining allowance rather than
+		// borrowing the first turn's budget retained by the connection context.
+		userReleaseFunc, userAcquired, err := p.AcquireUser(*currentAdmissionCtx.Load())
 		if err != nil {
 			reqLog.Warn("openai.websocket_user_slot_reacquire_failed", EntryError(err))
 			p.Close(1011, "failed to acquire user concurrency slot")
@@ -294,7 +290,7 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 		if keyRelease != nil {
 			return nil
 		}
-		admitted, release, err := p.AcquireKey(ctx)
+		admitted, release, err := p.AcquireKey(*currentAdmissionCtx.Load())
 		if err != nil {
 			return err
 		}
@@ -384,22 +380,26 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 		}
 	}
 	ctx = p.Guardian(ctx, firstMessage, reqModel)
+	// Retry selection needs both Guardian ownership and the original image scope
+	// when a WebSocket request qualifies its target under both constraints.
+	initialSchedulingCtx = ctx
+	if imageIntent {
+		initialSchedulingCtx = p.ImageContext(ctx)
+	}
 	maxProviderSwitches := in.MaxProviderSwitches
 	switchCount := 0
 	failedProviderIDs := make(map[int64]struct{})
 	var lastFailoverErr *EntryFailure
 	var oauth429FailoverState failover.OAuth429State
+	retries := make(map[int64]int)
+	var retryTurn *context.Context
+	var throttled *EntrySelection
+	var throttleFailure *EntryFailure
 	wsAttemptMessage := append([]byte(nil), firstMessage...)
 	// Provider replacement releases its slot before another selection but
 	// preserves the logical request's Key reservation; cancellation and the switch
 	// budget decide whether selection continues.
-	handleWSFailover := func(selection *EntrySelection, provider *EntryProvider, failoverErr *EntryFailure) bool {
-		if ctx.Err() != nil {
-			return false
-		}
-		if failoverErr.ReportScheduleFailure {
-			selection.Target.Report(selection.Target.MappedModel(groupMappingWS.MappedModel), false, nil)
-		}
+	switchProvider := func(selection *EntrySelection, provider *EntryProvider, failoverErr *EntryFailure) bool {
 		releaseProviderSlot()
 		if !failoverErr.RetryNext {
 			p.CloseFailover(failoverErr)
@@ -432,6 +432,39 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 		return ensureUserSlotHeld()
 	}
 
+	// A replayable OpenAI throttle retains the original target until a new
+	// physical capacity probe refuses it. Other failures use the normal switch
+	// policy. Each logical turn owns its retry counts and admission time.
+	handleWSFailover := func(selection *EntrySelection, provider *EntryProvider, failure *EntryFailure) bool {
+		if ctx.Err() != nil {
+			return false
+		}
+		if failure.ReportScheduleFailure {
+			selection.Target.Report(selection.Target.MappedModel(groupMappingWS.MappedModel), false, nil)
+		}
+		if !failover.IsOpenAIRateLimit(provider.Platform, failure.StatusCode) {
+			return switchProvider(selection, provider, failure)
+		}
+		releaseProviderSlot()
+		turn := currentAdmissionCtx.Load()
+		if turn != retryTurn {
+			clear(retries)
+			retryTurn = turn
+		}
+		if !failure.RetryNext || !failover.OpenAIRateLimitRetryAllowed(failure.RetryFailure, retries[provider.ID], provider.RetryLimit) {
+			p.CloseFailover(failure)
+			return false
+		}
+		retries[provider.ID]++
+		delay := failover.ProviderRetryDelayFor(provider.Platform, failure.RetryFailure, retries[provider.ID])
+		if !failover.SleepWithContext(*turn, delay) || !failover.SameProviderRetryDeadlineAllows(failure.RetryFailure) {
+			p.CloseFailover(failure)
+			return false
+		}
+		throttled, throttleFailure = selection, failure
+		return ensureUserSlotHeld()
+	}
+
 	// Explicit image intent in the OpenAI platform requires Responses capability.
 	// Group-model detection keeps passive tool namespaces on ordinary text
 	// eligibility rather than treating every namespace as image generation.
@@ -450,7 +483,30 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 			selectionCtx = scheduler.WithImmediateProviderSlot(selectionCtx)
 		}
 		selectionCtx = media.WithResponsesImageSelection(selectionCtx, wsAttemptMessage, in.Codex)
+		if throttled != nil {
+			selectionCtx = scheduler.WithOpenAIRateLimitProvider(selectionCtx, throttled.Provider.ID)
+		}
 		selection, scheduleDecision, err := p.Select(selectionCtx, previousResponseID, sessionHash, reqModel, failedProviderIDs, requiredCapability, previousResponseCanMove, requestPlatform)
+		if throttled != nil {
+			owner, failure := throttled, throttleFailure
+			throttled, throttleFailure = nil, nil
+			// A deadline during selection or a lost owner must not turn a failed
+			// replay into a provider switch. Release any late slot before replying.
+			expired := ctx.Err() != nil || scheduler.AdmissionRemaining(selectionCtx) <= 0 || !failover.SameProviderRetryDeadlineAllows(failure.RetryFailure)
+			if expired || err != nil || selection == nil || selection.Provider == nil || selection.Provider.ID != owner.Provider.ID || !selection.Acquired {
+				if selection != nil && selection.ReleaseFunc != nil {
+					selection.ReleaseFunc()
+				}
+				if !expired && errors.Is(err, scheduler.ErrOpenAIRetryProviderBusy) && (previousResponseID == "" || previousResponseCanMove) {
+					if switchProvider(owner, owner.Provider, failure) {
+						continue
+					}
+					return
+				}
+				p.CloseFailover(failure)
+				return
+			}
+		}
 		if scheduler.IsProviderCapacityError(err) {
 			p.Close(1013, "too many concurrent requests, please retry later")
 			return
@@ -493,7 +549,7 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 				return
 			}
 			fastReleaseFunc, fastAcquired, err := p.AcquireProvider(
-				ctx,
+				selectionCtx,
 				provider.ID,
 				selection.WaitPlan.MaxConcurrency,
 			)

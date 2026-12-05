@@ -971,14 +971,29 @@ func (s *openAIWSUsageHandlerPricingConfigRepoStub) GetGroupPlatforms(ctx contex
 	return out, nil
 }
 
-// TestOpenAIResponsesWebSocket_FailoverOnUpstreamUsageLimitEvent returns a
-// usage-limit event from the first provider. It checks completion from the
-// second provider, delivery to both upstreams, and rate-limit marking of the
-// first.
-func TestOpenAIResponsesWebSocket_FailoverOnUpstreamUsageLimitEvent(t *testing.T) {
+// TestOpenAIResponsesWebSocket_UsageLimitDoesNotSwitchProvider sends a quota
+// event without retry permission. The client receives a rate-limit close, B
+// remains unused, and health records the limit on the original provider.
+func TestOpenAIResponsesWebSocket_UsageLimitDoesNotSwitchProvider(t *testing.T) {
+	testOpenAIWSRateLimitRecovery(t, false)
+}
+
+// TestOpenAIResponsesWebSocket_Retryable429ReusesOriginalProvider sends a
+// replayable rate limit before business output. A receives both requests and
+// emits one completion, while the otherwise idle B receives no replay.
+func TestOpenAIResponsesWebSocket_Retryable429ReusesOriginalProvider(t *testing.T) {
+	testOpenAIWSRateLimitRecovery(t, true)
+}
+
+// testOpenAIWSRateLimitRecovery drives real upgraded sockets for quota and
+// replayable throttles. The retry scenario opts into one pool retry and requires
+// the same account's new exchange to complete without exposing its first error.
+func testOpenAIWSRateLimitRecovery(t *testing.T, retry bool) {
+	t.Helper()
+	var originalRequests atomic.Int32
 	// Buffer one request per upstream so its handler can send the terminal
 	// event before the test consumes the forwarding observations after client completion.
-	firstHitCh := make(chan []byte, 1)
+	firstHitCh := make(chan []byte, 2)
 	secondHitCh := make(chan []byte, 1)
 
 	firstUpstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -997,10 +1012,22 @@ func TestOpenAIResponsesWebSocket_FailoverOnUpstreamUsageLimitEvent(t *testing.T
 			firstHitCh <- payload
 		}
 
+		attempt := originalRequests.Add(1)
+		if retry && attempt == 2 {
+			writeCtx, cancelWrite := context.WithTimeout(r.Context(), 3*time.Second)
+			defer cancelWrite()
+			_ = conn.Write(writeCtx, coderws.MessageText, []byte(`{"type":"response.completed","response":{"id":"resp_ws_retry_a","model":"gpt-5.4","usage":{"input_tokens":1,"output_tokens":1}}}`))
+			_ = conn.Close(coderws.StatusNormalClosure, "done")
+			return
+		}
 		writeCtx, cancelWrite := context.WithTimeout(r.Context(), 3*time.Second)
 		// Emit the scripted terminal event; downstream completion and timeout
 		// assertions detect delivery failure, so this fixture discards the write error.
-		_ = conn.Write(writeCtx, coderws.MessageText, []byte(`{"type":"error","error":{"code":"rate_limit_exceeded","type":"usage_limit_reached","message":"The usage limit has been reached"}}`))
+		event := []byte(`{"type":"error","error":{"code":"rate_limit_exceeded","type":"usage_limit_reached","message":"The usage limit has been reached"}}`)
+		if retry {
+			event = []byte(`{"type":"error","error":{"code":"rate_limit_exceeded","type":"rate_limit_error","message":"rate limited"}}`)
+		}
+		_ = conn.Write(writeCtx, coderws.MessageText, event)
 		cancelWrite()
 	}))
 	defer firstUpstream.Close()
@@ -1076,6 +1103,12 @@ func TestOpenAIResponsesWebSocket_FailoverOnUpstreamUsageLimitEvent(t *testing.T
 		},
 	}
 
+	if retry {
+		providers[0].Record.Credentials["pool_mode"] = true
+		providers[0].Record.Credentials["pool_mode_retry_count"] = 1
+		providers[0].Record.Credentials["pool_mode_retry_status_codes"] = []int{429}
+	}
+
 	cfg := &config.Config{}
 
 	cfg.Billing.FallbackRateMultiplier = 1
@@ -1147,7 +1180,8 @@ func TestOpenAIResponsesWebSocket_FailoverOnUpstreamUsageLimitEvent(t *testing.T
 		c.Set(string(authctx.ContextKeyUser), authctx.AuthSubject{UserID: apiKey.User.ID, Concurrency: 1})
 		c.Next()
 	})
-	router.GET("/openai/v1/responses", h.ResponsesWebSocket)
+	handlerDone := make(chan struct{})
+	router.GET("/openai/v1/responses", func(c *gin.Context) { defer close(handlerDone); h.ResponsesWebSocket(c) })
 	handlerServer := httptest.NewServer(router)
 	defer handlerServer.Close()
 
@@ -1171,12 +1205,33 @@ func TestOpenAIResponsesWebSocket_FailoverOnUpstreamUsageLimitEvent(t *testing.T
 	readCtx, cancelRead := context.WithTimeout(context.Background(), 5*time.Second)
 	_, event, err := clientConn.Read(readCtx)
 	cancelRead()
-	require.NoError(t, err)
-	require.Equal(t, "response.completed", gjson.GetBytes(event, "type").String())
-	require.Equal(t, "resp_ws_failover_ok", gjson.GetBytes(event, "response.id").String())
+	if retry {
+		require.NoError(t, err)
+		require.Equal(t, "response.completed", gjson.GetBytes(event, "type").String())
+		require.Equal(t, "resp_ws_retry_a", gjson.GetBytes(event, "response.id").String())
+		closeCtx, cancelClose := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancelClose()
+		_, extra, closeErr := clientConn.Read(closeCtx)
+		require.Equal(t, coderws.StatusNormalClosure, coderws.CloseStatus(closeErr), string(extra))
+		require.Equal(t, int32(2), originalRequests.Load())
+	} else {
+		require.Equal(t, coderws.StatusTryAgainLater, coderws.CloseStatus(err))
+		require.Contains(t, err.Error(), "upstream rate limit exceeded")
+		require.Equal(t, int32(1), originalRequests.Load())
+	}
 
-	// Both upstreams must receive a request; bounded independent waits distinguish
-	// successful recovery from a client event produced without the expected provider switch.
+	// Join handler completion before inspecting its unsynchronized health fixture.
+	// Receiving a close frame establishes client output, while this channel also
+	// establishes that all gateway-side writes and cleanup have completed.
+	select {
+	case <-handlerDone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("websocket rate-limit handler did not finish")
+	}
+
+	// Observe the upstream failure before asserting the idle peer received no
+	// replay. The gateway terminates the upgraded request with its original 429
+	// classification instead of treating quota exhaustion as capacity migration.
 	select {
 	case <-firstHitCh:
 	case <-time.After(3 * time.Second):
@@ -1184,10 +1239,12 @@ func TestOpenAIResponsesWebSocket_FailoverOnUpstreamUsageLimitEvent(t *testing.T
 	}
 	select {
 	case <-secondHitCh:
-	case <-time.After(3 * time.Second):
-		t.Fatal("等待第二个上游收到重放首帧超时")
+		t.Fatal("nonretryable OpenAI quota failure was replayed on the second account")
+	default:
 	}
-	require.Equal(t, []int64{int64(9902)}, providerRepo.rateLimitedIDs)
+	if !retry {
+		require.Equal(t, []int64{int64(9902)}, providerRepo.rateLimitedIDs)
+	}
 }
 
 // TestOpenAIResponsesWebSocket_FirstOutputTimeoutWithoutDownstreamReusesClientForOneFailover

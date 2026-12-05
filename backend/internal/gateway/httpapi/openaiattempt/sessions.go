@@ -48,8 +48,9 @@ type SessionPorts struct {
 // the upstream failure explicitly requests it.
 //
 // When selected, the adjustment is stored on the bridge and request context,
-// then selectionCtx is replaced with that same context. HTTP 429 switches also
-// require an immediately available replacement slot. Later selection and
+// then selectionCtx is replaced with that same context. OpenAI rate-limit
+// retries pin the selected account in a temporary selection context; local
+// capacity transitions require an immediately available replacement slot. Later selection and
 // native completion therefore see the decision made before the retry rather
 // than an unrelated request's affinity state.
 func (b *responsesAttemptBridge) PrepareRetry(failure *text.AttemptFailure, sameProvider bool) {
@@ -57,6 +58,10 @@ func (b *responsesAttemptBridge) PrepareRetry(failure *text.AttemptFailure, same
 		return
 	}
 	ctx := b.Context()
+	b.openAIRetryProvider = 0
+	if sameProvider && b.provider != nil && failure.Policy != nil && failover.IsOpenAIRateLimit(b.provider.Record.Platform, failure.Policy.StatusCode) {
+		b.openAIRetryProvider = b.provider.Record.ID
+	}
 	// Outer rate-limit recovery excludes the failed account. Require an atomic
 	// free slot on its replacement so another saturated account adds no queue.
 	if !sameProvider && failure.Policy != nil && failure.Policy.StatusCode == http.StatusTooManyRequests {

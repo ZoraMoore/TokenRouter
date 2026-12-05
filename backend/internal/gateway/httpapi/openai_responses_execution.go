@@ -3,6 +3,8 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -49,6 +51,8 @@ type OpenAIResponsesExecutor struct {
 	Lineage *OpenAIEncryptedLineage
 	// Responses image injection policy
 	ImageBridge *gatewayprovider.ResponseImagePolicy
+	// EncryptedHistorySource reads the current recovery setting of the last eligible session hop.
+	EncryptedHistorySource func(ctx context.Context, keyID, groupID int64, sessionID string, before time.Time, targetID int64) (int64, error)
 }
 
 // Forward prepares and executes one selected Responses provider attempt,
@@ -72,6 +76,7 @@ func (s *OpenAIResponsesExecutor) Forward(ctx context.Context, c *gin.Context, p
 	if routeErr != nil {
 		return nil, routeErr
 	}
+	clientHistory := body
 	profile := openAIForwardProfile(provider)
 	attemptPrepStart := time.Now()
 	prepared, err := openaiexecution.PreparePrelude(ctx, body, profile, openAIForwardPreludeAdapter{s: s, c: c, provider: provider, ctx: ctx})
@@ -228,12 +233,28 @@ func (s *OpenAIResponsesExecutor) Forward(ctx context.Context, c *gin.Context, p
 		DefaultInstructions:   transformed.DefaultInstructions,
 		Stream:                reqStream, OAuth: provider.View().IsOAuth(), Shadow: provider.View().IsShadow(), Grok: provider.View().IsGrok(), StartedAt: startTime,
 	}
+	// Keep the builder's replay handle when native OAuth can repair history.
+	// Error paths use it to resolve positions against the body that was sent.
+	// @project-doc docs/interfaces/openai_upstream.md#oauth_encrypted_history_recovery
+	canRepairHistory := input.OAuth && input.Platform == capability.PlatformOpenAI &&
+		GetOpenAIClientTransport(c) == OpenAIClientTransportHTTP && !prepared.Compact
+	var sentBody func() (io.ReadCloser, error)
+	replayingHistory := false
 	exchange := openai.HTTPExchangeOptions{
 		StartedAt:          startTime,
 		FirstOutputTimeout: firstOutputTimeout,
 		RequestContext:     gatewayprovider.DetachUpstreamContext,
 		Build: func(ctx context.Context, body []byte) (*http.Request, error) {
-			return s.Requests.Build(ctx, c, provider, body, token, reqStream, promptCacheKey, isCodexCLI, tlsRouterMatch)
+			// An adopted repair changes one item after preparation. Reapply headers
+			// with the same provider and token without reevaluating model policy.
+			if replayingHistory {
+				return s.Requests.buildPreparedResponses(ctx, c, provider, body, token, promptCacheKey, isCodexCLI, tlsRouterMatch)
+			}
+			req, err := s.Requests.Build(ctx, c, provider, body, token, reqStream, promptCacheKey, isCodexCLI, tlsRouterMatch)
+			if err == nil && canRepairHistory {
+				sentBody = req.GetBody
+			}
+			return req, err
 		},
 		ApplyHeaders: func(headers http.Header) { openai.ApplyCodexFingerprintHeaders(headers, fingerprintIDs) },
 		Do: func(request *http.Request) (*http.Response, error) {
@@ -286,6 +307,23 @@ func (s *OpenAIResponsesExecutor) Forward(ctx context.Context, c *gin.Context, p
 	// The HTTP runner clears this explicit map reference after a successful
 	// response and before reading output; byte/view state remains available for later recovery decoding.
 	options.ReleaseDecodedRequest = func() { reqBody = nil }
+	if canRepairHistory {
+		options.RetryAgentHistory = func(resp *http.Response, rejection []byte) ([]byte, bool) {
+			repaired, targeted := s.agentHistoryRecovery(ctx, c, provider, resp, clientHistory, rejection, sentBody)
+			replayingHistory = repaired != nil
+			return repaired, targeted
+		}
+		options.TerminalHistoryError = func(resp *http.Response, body []byte, model string) error {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if TerminalSSEDelivered(c) {
+				return fmt.Errorf("upstream history retry failed after terminal output (status %d)", resp.StatusCode)
+			}
+			_, err := s.Output.responseError(ctx, resp, c, provider, body, false, model)
+			return err
+		}
+	}
 	result, err := openaiexecution.RunHTTP(ctx, input, options)
 	return openaiexecution.ToForwardResult(result), err
 }

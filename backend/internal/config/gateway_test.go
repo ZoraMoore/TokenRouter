@@ -123,7 +123,7 @@ func TestLoadDefaultSchedulingConfig(t *testing.T) {
 		t.Fatalf("LoadBatchCacheTTLMS = %d, want 200", cfg.Scheduling.LoadBatch.CacheTTLMS)
 	}
 	if cfg.Scheduling.SlotCleanupIntervalSeconds != 30 {
-		t.Fatalf("SlotCleanupInterval = %v, want 1s", cfg.Scheduling.SlotCleanupIntervalSeconds)
+		t.Fatalf("SlotCleanupInterval = %v, want 30s", cfg.Scheduling.SlotCleanupIntervalSeconds)
 	}
 }
 
@@ -912,7 +912,7 @@ func TestLoad_DefaultGatewayImageStreamConfig(t *testing.T) {
 		t.Fatalf("image_concurrency.overflow_mode = %q, want %q", cfg.Gateway.Images.Concurrency.OverflowMode, ImageConcurrencyOverflowModeReject)
 	}
 	if cfg.Gateway.Images.Concurrency.WaitTimeoutSeconds != 1 {
-		t.Fatalf("image_concurrency.wait_timeout_seconds = %d, want 30", cfg.Gateway.Images.Concurrency.WaitTimeoutSeconds)
+		t.Fatalf("image_concurrency.wait_timeout_seconds = %d, want 1", cfg.Gateway.Images.Concurrency.WaitTimeoutSeconds)
 	}
 	if cfg.Gateway.Images.Concurrency.MaxWaitingRequests != 100 {
 		t.Fatalf("image_concurrency.max_waiting_requests = %d, want 100", cfg.Gateway.Images.Concurrency.MaxWaitingRequests)

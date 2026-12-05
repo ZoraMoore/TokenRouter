@@ -267,3 +267,67 @@ func (s *UsageLogRepoSuite) TestListWithFilters_SortByModelAsc() {
 	s.Require().Equal("a-model", logs[0].RequestedModel)
 	s.Require().Equal("z-model", logs[1].RequestedModel)
 }
+
+// TestOpenAIEncryptedHistorySourceUsesLastCompletedScopedHop exercises the real
+// query against independent API keys, groups, provider types and completion times.
+// A disabled latest hop blocks older opt-ins and saving true takes effect immediately.
+func TestOpenAIEncryptedHistorySourceUsesLastCompletedScopedHop(t *testing.T) {
+	ctx := t.Context()
+	tx, err := integrationDB.BeginTx(ctx, nil)
+	require.NoError(t, err)
+	// Isolate the provider history from shared fixtures so each case can reuse
+	// the same session string and toggle the live setting within the transaction.
+	defer func() { _ = tx.Rollback() }()
+	_, err = tx.ExecContext(ctx, `
+CREATE TEMP TABLE usage_logs (
+	id BIGINT, provider_id BIGINT, api_key_id BIGINT, group_id BIGINT, session_id TEXT, request_id TEXT
+) ON COMMIT DROP;
+CREATE TEMP TABLE request_records (
+	request_id TEXT, started_at TIMESTAMPTZ, record JSONB
+) ON COMMIT DROP;
+CREATE TEMP TABLE providers (
+	id BIGINT, platform TEXT, type TEXT, deleted_at TIMESTAMPTZ, extra JSONB
+) ON COMMIT DROP;
+INSERT INTO providers VALUES
+	(11, 'openai', 'apikey', NULL, '{"openai_ignore_encrypted_history":true}'),
+	(12, 'openai', 'apikey', NULL, '{"openai_ignore_encrypted_history":false}'),
+	(13, 'openai', 'oauth', NULL, '{"openai_ignore_encrypted_history":true}'),
+	(14, 'other', 'apikey', NULL, '{"openai_ignore_encrypted_history":true}');
+INSERT INTO usage_logs VALUES
+	(1,11,17,23,'shared','first'),
+	(2,12,17,23,'shared','second'),
+	(3,13,17,23,'shared','same-provider'),
+	(4,14,18,23,'shared','other-key'),
+	(5,14,17,24,'shared','other-group'),
+	(6,14,17,23,'other','other-session'),
+	(7,14,17,23,'shared','finished-late'),
+	(8,14,17,23,'shared','failed');
+INSERT INTO request_records
+	SELECT request_id, '2026-12-05T00:00:00Z'::timestamptz,
+		jsonb_build_object('api_key_id',api_key_id,'state',CASE WHEN id=8 THEN 'failed' ELSE 'completed' END,
+			'finished_at','2026-12-05T00:00:00Z'::timestamptz + make_interval(mins => CASE WHEN id=7 THEN 60 ELSE id::integer END))
+	FROM usage_logs;
+SET LOCAL search_path TO pg_temp, public;`)
+	require.NoError(t, err)
+	store := &Store{sql: tx}
+	before := time.Date(2026, 12, 5, 0, 30, 0, 0, time.UTC)
+	source, err := store.OpenAIEncryptedHistorySource(ctx, 17, 23, "shared", before, 13)
+	require.NoError(t, err)
+	require.Zero(t, source)
+
+	_, err = tx.ExecContext(ctx, `UPDATE providers SET extra = '{"openai_ignore_encrypted_history":true}' WHERE id = 12`)
+	require.NoError(t, err)
+	source, err = store.OpenAIEncryptedHistorySource(ctx, 17, 23, "shared", before, 13)
+	require.NoError(t, err)
+	require.EqualValues(t, 12, source)
+
+	_, err = tx.ExecContext(ctx, `UPDATE providers SET extra = '{"openai_ignore_encrypted_history":"true"}' WHERE id = 12`)
+	require.NoError(t, err)
+	source, err = store.OpenAIEncryptedHistorySource(ctx, 17, 23, "shared", before, 13)
+	require.NoError(t, err)
+	require.Zero(t, source)
+
+	source, err = store.OpenAIEncryptedHistorySource(ctx, 17, 23, "shared", before, 12)
+	require.NoError(t, err)
+	require.Zero(t, source)
+}

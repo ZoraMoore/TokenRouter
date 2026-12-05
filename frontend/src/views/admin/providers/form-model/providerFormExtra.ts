@@ -473,6 +473,7 @@ export function applyProviderExtraPatch(
     tlsFingerprintRouterId,
     openaiPassthroughEnabled,
     openAIResponseTierBillingEnabled,
+    openAIIgnoreEncryptedHistory,
     openaiFlattenNamespacesEnabled,
     editPlanType,
     openAICompactMode,
@@ -661,6 +662,10 @@ export function applyProviderExtraPatch(
       delete newExtra.images_url_to_b64_json
     }
     if (provider.type === 'apikey') {
+      // Persist false explicitly so a settings merge also disables the previously stored switch.
+      if (openAIIgnoreEncryptedHistory.value || 'openai_ignore_encrypted_history' in currentExtra) {
+        newExtra.openai_ignore_encrypted_history = openAIIgnoreEncryptedHistory.value
+      }
       delete newExtra.openai_responses_mode
       newExtra.openai_responses_continuation_supported = openAIResponsesContinuationSupported.value
     }

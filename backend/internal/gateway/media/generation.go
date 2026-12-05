@@ -242,7 +242,8 @@ type GenerationPorts interface {
 // failure-reporting branch. Otherwise image exceptions end after health
 // feedback, classified failures stop recovery on changed output or client
 // departure, and permitted same-provider retries wait under ctx
-// cancellation before switching. Completion can receive nil after nil-error
+// cancellation before switching. OpenAI 429 retries revalidate the same account;
+// only local capacity denial permits another account. Completion can receive nil after nil-error
 // forwarding, so the adapter owns that case.
 func RunImages(ctx context.Context, request GenerationRequest, p GenerationPorts) {
 	excluded := map[int64]struct{}{}
@@ -250,6 +251,8 @@ func RunImages(ctx context.Context, request GenerationRequest, p GenerationPorts
 	switches := 0
 	var last GenerationOutcome
 	var capacityErr error
+	var retryProvider int64
+	var retrySelection GenerationSelection
 	var stopKeepalive func()
 	// Keep nonstream output activity alive across attempts, then invoke its
 	// retained stopper on every exit after any forwarding slot has been
@@ -260,8 +263,36 @@ func RunImages(ctx context.Context, request GenerationRequest, p GenerationPorts
 		}
 	}()
 	for {
+		if ctx.Err() != nil {
+			return
+		}
+		selectionCtx := ctx
+		if retryProvider > 0 {
+			if !failover.OpenAIRateLimitRetryAllowed(last.Failure, retries[retryProvider]-1, retrySelection.RetryLimit) {
+				p.EndGeneration(GenerationFailure{Stage: "exhausted", Outcome: last})
+				return
+			}
+			selectionCtx = scheduler.WithOpenAIRateLimitProvider(ctx, retryProvider)
+		}
 		p.ObserveGeneration(GenerationEvent{Kind: "selecting", Excluded: len(excluded)})
-		selected, present, err := p.SelectGeneration(ctx, excluded)
+		selected, present, err := p.SelectGeneration(selectionCtx, excluded)
+		if retryProvider > 0 && (err != nil || !present) {
+			if errors.Is(err, scheduler.ErrOpenAIRetryProviderBusy) && switches < request.MaxSwitches && request.BoundProviderID == 0 && !request.VideoLookup {
+				// Only physical capacity or FIFO denial permits leaving the rate-limited
+				// account. Expiry, policy rejection, or another upstream 429 ends recovery.
+				excluded[retryProvider] = struct{}{}
+				switches++
+				p.SwitchGeneration(retrySelection)
+				retryProvider = 0
+				ctx = scheduler.WithImmediateProviderSlot(ctx)
+				continue
+			}
+			if ctx.Err() == nil {
+				p.EndGeneration(GenerationFailure{Stage: "exhausted", Outcome: last})
+			}
+			return
+		}
+
 		if capacityErr != nil && (err != nil || !present) {
 			if err == nil || errors.Is(err, scheduler.ErrNoAvailableProviders) {
 				err = capacityErr
@@ -299,6 +330,7 @@ func RunImages(ctx context.Context, request GenerationRequest, p GenerationPorts
 			excluded[selected.Provider.ID] = struct{}{}
 			switches++
 			capacityErr = acquireErr
+			retryProvider = 0
 			ctx = scheduler.WithImmediateProviderSlot(ctx)
 			continue
 		}
@@ -306,6 +338,7 @@ func RunImages(ctx context.Context, request GenerationRequest, p GenerationPorts
 			return
 		}
 		capacityErr = nil
+		retryProvider = 0
 		p.ObserveGeneration(GenerationEvent{Kind: "routing", Elapsed: time.Since(request.RoutingStarted)})
 		// Start a nonstream keepalive only while no stopper has been retained, so
 		// a valid returned callback spans recovery and is closed by the loop
@@ -356,6 +389,27 @@ func RunImages(ctx context.Context, request GenerationRequest, p GenerationPorts
 			if p.GenerationClientGone() {
 				p.ObserveGeneration(GenerationEvent{Kind: "forward_canceled", Selection: selected, Outcome: result})
 				return
+			}
+			if failover.IsOpenAIRateLimit(selected.Provider.Platform, result.Failure.StatusCode) {
+				if !failover.OpenAIRateLimitRetryAllowed(result.Failure, retries[selected.Provider.ID], selected.RetryLimit) {
+					p.EndGeneration(GenerationFailure{Stage: "exhausted", Outcome: result})
+					return
+				}
+				retries[selected.Provider.ID]++
+				delay := failover.ProviderRetryDelayFor(selected.Provider.Platform, result.Failure, retries[selected.Provider.ID])
+				p.ObserveGeneration(GenerationEvent{Kind: "retry", Selection: selected, Outcome: result, RetryCount: retries[selected.Provider.ID], RetryLimit: selected.RetryLimit, Delay: delay})
+				if !failover.SleepWithContext(ctx, delay) {
+					if ctx.Err() == nil {
+						p.EndGeneration(GenerationFailure{Stage: "exhausted", Outcome: result})
+					}
+					return
+				}
+				// Retain only account identity, never its released capacity. The original
+				// selector revalidates credentials and hard gates before atomically readmitting A.
+				retryProvider = selected.Provider.ID
+				retrySelection = selected
+				last = result
+				continue
 			}
 			retryLimit := failover.EffectiveSameProviderRetryLimit(result.Failure, selected.RetryLimit)
 			// Spend the provider repeat allowance within the shared admission budget.

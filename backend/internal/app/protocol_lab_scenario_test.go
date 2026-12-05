@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -943,7 +944,7 @@ func TestProtocolLabIRChatUpstreamMatrix(t *testing.T) {
 	t.Run("http200_sse_leading_frame_staging_failover", func(t *testing.T) {
 		chatSpec := findLabProviderKind("openai_chat")
 		primarySSE := "data: {\"id\":\"chatcmpl_p1\",\"object\":\"chat.completion.chunk\",\"created\":1760000010,\"model\":\"gpt-4o\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n" +
-			"data: {\"error\":{\"type\":\"server_error\",\"code\":\"rate_limit_exceeded\",\"message\":\"primary chat overloaded\"}}\n\n"
+			"data: {\"error\":{\"type\":\"server_error\",\"code\":\"internal_server_error\",\"message\":\"primary chat overloaded\"}}\n\n"
 		secondarySSE := "data: {\"id\":\"chatcmpl_p2\",\"object\":\"chat.completion.chunk\",\"created\":1760000011,\"model\":\"gpt-4o\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"chat-fallback-p2-ok\"},\"finish_reason\":\"stop\"}]}\n\n" +
 			"data: {\"id\":\"chatcmpl_p2\",\"object\":\"chat.completion.chunk\",\"created\":1760000011,\"model\":\"gpt-4o\",\"choices\":[],\"usage\":{\"prompt_tokens\":14,\"completion_tokens\":4,\"total_tokens\":18}}\n\n" +
 			"data: [DONE]\n\n"
@@ -6157,6 +6158,11 @@ func antigravityDedicatedMessagesClient() labClientSpec {
 // single-hop Cursor input-shaped Chat turns, live identity_patch_prompt updates,
 // and mixed-group native/converted carrier continuity and isolation.
 func TestProtocolLabIRAntigravityUpstreamMatrix(t *testing.T) {
+	// Load OpenCode defaults before protocol requests. Race instrumentation makes
+	// the one-time catalog parse exceed the selector's real one-second budget;
+	// this matrix exercises protocol interoperability after fixture initialization.
+	require.NotEmpty(t, (&provider.Record{Platform: capability.PlatformOpenCode}).ModelProtocols())
+
 	corpus := testkit.DefaultCorpus()
 	agSpecs := antigravityLabProviderSpecs()
 	agDedicatedClient := antigravityDedicatedMessagesClient()
@@ -6477,14 +6483,23 @@ func runAntigravityFailoverSuite(t *testing.T, clients []labClientSpec, agSpecs 
 					status: http.StatusBadRequest,
 					body:   `{"error":{"code":400,"message":"Invalid project resource name projects/bad-proj","status":"INVALID_ARGUMENT"}}`,
 				},
+				{
+					name:   "sse_google_project_config_400",
+					status: http.StatusOK,
+					body:   "data: {\"error\":{\"code\":400,\"message\":\"Invalid project resource name projects/bad-proj\",\"status\":\"INVALID_ARGUMENT\"}}\n\n",
+				},
 			} {
 				t.Run(provSpec.kind+"_"+errCase.name, func(t *testing.T) {
+					turn := testkit.Turn{Fault: &testkit.Fault{Status: errCase.status, ErrorBody: errCase.body}}
+					if errCase.status == http.StatusOK {
+						// Deliver a successful HTTP stream containing only an error frame, so the
+						// gateway can replace its provider before any business output is committed.
+						turn = testkit.Turn{Reply: testkit.Reply{Raw: errCase.body}}
+					}
 					p1Mock := mockupstream.NewWithConfig(mockupstream.Config{
 						Script: testkit.Script{
-							Name: "ag_p1_" + errCase.name,
-							Turns: []testkit.Turn{{
-								Fault: &testkit.Fault{Status: errCase.status, ErrorBody: errCase.body},
-							}},
+							Name:  "ag_p1_" + errCase.name,
+							Turns: []testkit.Turn{turn},
 						},
 						Validation: provSpec.validation,
 					})
@@ -6515,7 +6530,7 @@ func runAntigravityFailoverSuite(t *testing.T, clients []labClientSpec, agSpecs 
 					)
 					require.Equal(t, http.StatusOK, status, string(respBytes))
 					require.Contains(t, string(respBytes), "antigravity-fallback-p2-ok")
-					require.NotEmpty(t, p1Srv.Requests())
+					require.Len(t, p1Srv.Requests(), 1)
 					require.Len(t, p2Srv.Requests(), 1)
 					require.Len(t, lab.UsageLogs(), 1)
 					require.Equal(t, int64(2), lab.UsageLogs()[0].ProviderID)
@@ -8329,4 +8344,136 @@ func TestProtocolLab_ProtocolConversionDiagnostics(t *testing.T) {
 		require.Equal(t, int64(16), rec.Attempts[1].ProviderID)
 		require.Nil(t, rec.Attempts[1].ProtocolConversion, "winning native attempt must stay nil")
 	})
+}
+
+// TestProtocolLabGemini429SwitchesAccounts exercises official Google accounts
+// through real gateway selection, native and converted generation, and both
+// public count entry points. A
+// throttled account must be called once before an idle peer serves the request.
+func TestProtocolLabGemini429SwitchesAccounts(t *testing.T) {
+	for _, mode := range []string{"converted", "native", "messages_count", "native_count"} {
+		t.Run(mode, func(t *testing.T) {
+			var firstCalls atomic.Int64
+			first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				firstCalls.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusTooManyRequests)
+				_, _ = io.WriteString(w, `{"error":{"code":429,"message":"Quota exceeded","status":"RESOURCE_EXHAUSTED"}}`)
+			}))
+			defer first.Close()
+			var secondCalls atomic.Int64
+			second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				secondCalls.Add(1)
+				if strings.Contains(mode, "count") {
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = io.WriteString(w, `{"totalTokens":7}`)
+					return
+				}
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = io.WriteString(w, "data: {\"responseId\":\"gemini_recovered\",\"candidates\":[{\"index\":0,\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"idle-peer-served\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":3,\"candidatesTokenCount\":2,\"totalTokenCount\":5}}\n\n")
+			}))
+			defer second.Close()
+			spec := findLabProviderKind("gemini")
+			lab := newProtocolLabRouter(t, labOptions{Providers: []labProvider{
+				makeLabProviderSpec(1, 0, first.URL, spec),
+				makeLabProviderSpec(2, 1, second.URL, spec),
+			}, MaxProviderSwitches: 1})
+			gateway := httptest.NewServer(lab)
+			defer gateway.Close()
+			path := "/v1/responses"
+			body := `{"model":"gpt-5","stream":true,"input":"recover"}`
+			if mode == "native" || mode == "native_count" {
+				path = "/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse"
+				body = `{"contents":[{"role":"user","parts":[{"text":"recover"}]}]}`
+			}
+			switch mode {
+			case "messages_count":
+				path = "/v1/messages/count_tokens"
+				body = `{"model":"claude-sonnet-4-5","max_tokens":16,"messages":[{"role":"user","content":"recover"}]}`
+			case "native_count":
+				path = "/v1beta/models/gemini-2.5-pro:countTokens"
+			}
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, gateway.URL+path, strings.NewReader(body))
+			require.NoError(t, err)
+			req.Header.Set("Authorization", "Bearer "+lab.APIKey)
+			req.Header.Set("Content-Type", "application/json")
+			res, err := gateway.Client().Do(req)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, res.Body.Close()) }()
+			payload, err := io.ReadAll(res.Body)
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, res.StatusCode, string(payload))
+			switch mode {
+			case "messages_count":
+				require.JSONEq(t, `{"input_tokens":7}`, string(payload))
+			case "native_count":
+				require.JSONEq(t, `{"totalTokens":7}`, string(payload))
+			default:
+				require.Contains(t, string(payload), "idle-peer-served")
+			}
+			require.Equal(t, int64(1), firstCalls.Load())
+			require.Equal(t, int64(1), secondCalls.Load())
+			failed, err := lab.providers.GetByID(t.Context(), 1)
+			require.NoError(t, err)
+			require.NotNil(t, failed.Record.RateLimitResetAt)
+		})
+	}
+}
+
+// TestProtocolLabOpenAICount429RetainsSelectedAccount exercises both public
+// count routes against local upstreams without sticky affinity. Messages counts
+// retain the selected account on upstream 429; custom stateless Responses counts
+// retain their local-estimation contract without executing either credential.
+func TestProtocolLabOpenAICount429RetainsSelectedAccount(t *testing.T) {
+	for _, messages := range []bool{false, true} {
+		t.Run(fmt.Sprintf("messages=%t", messages), func(t *testing.T) {
+			var firstCalls, peerCalls atomic.Int64
+			first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				firstCalls.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusTooManyRequests)
+				_, _ = io.WriteString(w, `{"error":{"type":"rate_limit_error","message":"limited"}}`)
+			}))
+			defer first.Close()
+			peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				peerCalls.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, `{"input_tokens":7}`)
+			}))
+			defer peer.Close()
+			spec := findLabProviderKind("openai")
+			a := makeLabProviderSpec(101, 0, first.URL, spec)
+			a.Credentials = map[string]any{"pool_mode": true, "pool_mode_retry_count": float64(1), "pool_mode_retry_status_codes": []any{float64(429)}}
+			b := makeLabProviderSpec(102, 1, peer.URL, spec)
+			lab := newProtocolLabRouter(t, labOptions{Providers: []labProvider{a, b}, MaxProviderSwitches: 2})
+			server := httptest.NewServer(lab)
+			defer server.Close()
+			path := "/v1/responses/input_tokens"
+			body := `{"model":"gpt-5","input":"hello"}`
+			if messages {
+				path = "/v1/messages/count_tokens"
+				body = `{"model":"claude-sonnet-4-5","max_tokens":16,"messages":[{"role":"user","content":"hello"}]}`
+			}
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+path, strings.NewReader(body))
+			require.NoError(t, err)
+			req.Header.Set("Authorization", "Bearer "+lab.APIKey)
+			req.Header.Set("Content-Type", "application/json")
+			response, err := server.Client().Do(req)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, response.Body.Close()) }()
+			raw, err := io.ReadAll(response.Body)
+			require.NoError(t, err)
+			if !messages {
+				// Custom API-key endpoints count stateless Responses input locally by
+				// contract; neither selected nor peer credentials perform an exchange.
+				require.Equal(t, http.StatusOK, response.StatusCode, string(raw))
+				require.Zero(t, firstCalls.Load())
+				require.Zero(t, peerCalls.Load())
+				return
+			}
+			require.Equal(t, http.StatusTooManyRequests, response.StatusCode, string(raw))
+			require.Equal(t, int64(2), firstCalls.Load(), string(raw))
+			require.Zero(t, peerCalls.Load(), string(raw))
+		})
+	}
 }

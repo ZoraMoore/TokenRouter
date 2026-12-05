@@ -229,7 +229,7 @@ func TestAcquireUserSlotWithWait_WaitSuccessDecrementsBeforeReturn(t *testing.T)
 
 	require.Equal(t, 2, cache.UserAcquireCalls)
 	require.Equal(t, 1, cache.WaitIncrementCalls)
-	require.GreaterOrEqual(t, stages.Snapshot()["user_slot_wait_ms"], int64(100))
+	require.GreaterOrEqual(t, stages.Snapshot()["user_slot_wait_ms"], scheduler.InitialBackoff.Milliseconds())
 	require.Equal(t, int64(0), stages.Snapshot()["provider_slot_wait_ms"])
 	require.Equal(t, 20, cache.WaitMaxWait)
 	require.Equal(t, 1, cache.WaitDecrementCalls)

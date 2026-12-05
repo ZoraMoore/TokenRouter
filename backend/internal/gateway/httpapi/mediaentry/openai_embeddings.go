@@ -103,7 +103,9 @@ func (p *embeddingRequestAdapter) AcquireEmbedding(ctx context.Context, _ provid
 //
 // Result conversion preserves media model and usage observations while
 // cloning upstream headers. A classified upstream failure sets the failover
-// flag and status for the loop; ordinary errors keep their direct value.
+// flag, status, and account retry evidence for the loop; ordinary errors retain
+// their direct value. Retry permission comes from the captured failure, while
+// the configured count comes from the selected account.
 // Callers perform selection and acquisition first and keep the shared request
 // body stable through forwarding.
 func (p *embeddingRequestAdapter) ForwardEmbedding(ctx context.Context, _ providercore.ProviderSnapshot, body []byte) gatewaymedia.EmbeddingOutcome {
@@ -121,6 +123,8 @@ func (p *embeddingRequestAdapter) ForwardEmbedding(ctx context.Context, _ provid
 	if failure, ok := errors.AsType[*forwardcore.UpstreamFailoverError](err); ok {
 		outcome.Failover = true
 		outcome.StatusCode = failure.StatusCode
+		outcome.Failure = failure.RetryFailure()
+		outcome.RetryLimit = p.selection.Provider.View().GetPoolModeRetryCount()
 	}
 	return outcome
 }

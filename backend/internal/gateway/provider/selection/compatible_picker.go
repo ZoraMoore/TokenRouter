@@ -429,9 +429,6 @@ func (s *Compatible) SelectProviderWithSchedulerForCapabilityAndRoutingModel(
 		platform = platformOverride[0]
 	}
 	routingModel = strings.TrimSpace(routingModel)
-	if routingModel == "" {
-		routingModel = s.resolveGroupRoutingModel(ctx, groupID, requestedModel)
-	}
 	return s.selectProviderWithSchedulerForRouting(ctx, groupID, previousResponseID, sessionHash, requestedModel, routingModel, excludedIDs, requiredTransport, requiredCapability, "", requireCompact, platform, previousResponseCanMove)
 }
 
@@ -468,10 +465,10 @@ func (s *Compatible) SelectProviderWithSchedulerForImages(
 	return selection, decision, err
 }
 
-// selectProviderWithScheduler applies one group mapping to the client model
-// before the routing-aware selection flow. Exclusions and continuation,
-// transport, endpoint, image, Compact, and platform requirements pass through
-// with the resulting identity.
+// selectProviderWithScheduler delegates the client model to admission-scoped
+// group mapping and selection. Exclusions and continuation, transport,
+// endpoint, image, Compact, and platform requirements remain attached to the
+// request while the routing-aware flow resolves its provider-layer identity.
 func (s *Compatible) selectProviderWithScheduler(
 	ctx context.Context,
 	groupID *int64,
@@ -486,12 +483,12 @@ func (s *Compatible) selectProviderWithScheduler(
 	platform string,
 	previousResponseCanMove bool,
 ) (*gatewayprovider.SelectionResult, schedulercore.PlatformDecision, error) {
-	routingModel := s.resolveGroupRoutingModel(ctx, groupID, requestedModel)
-	return s.selectProviderWithSchedulerForRouting(ctx, groupID, previousResponseID, sessionHash, requestedModel, routingModel, excludedIDs, requiredTransport, requiredCapability, requiredImageCapability, requireCompact, platform, previousResponseCanMove)
+	return s.selectProviderWithSchedulerForRouting(ctx, groupID, previousResponseID, sessionHash, requestedModel, "", excludedIDs, requiredTransport, requiredCapability, requiredImageCapability, requireCompact, platform, previousResponseCanMove)
 }
 
-// selectProviderWithSchedulerForRouting chooses an eligible target for an
-// already resolved model while validating final-group admission.
+// selectProviderWithSchedulerForRouting chooses an eligible target for a
+// routing model while validating final-group admission. Blank routing input
+// resolves the client's group model under the shared admission deadline.
 // Model-preferred providers are tried within the group before the full pool,
 // except when continuing a previous response. Preferred passes require immediate
 // capacity so they cannot defer an idle peer behind a busy route. All passes
@@ -518,6 +515,18 @@ func (s *Compatible) selectProviderWithSchedulerForRouting(
 	platform string,
 	previousResponseCanMove bool,
 ) (selection *gatewayprovider.SelectionResult, decision schedulercore.PlatformDecision, err error) {
+	// Immutable response history and Guardian affinity retain their owner even
+	// when its slot is busy. Do not expose migration permission to the attempt loop.
+	if schedulercore.OpenAIRateLimitProvider(ctx) != 0 {
+		_, guardian := requeststate.GuardianParentAffinityFromContext(ctx)
+		if guardian || strings.TrimSpace(previousResponseID) != "" && !previousResponseCanMove {
+			defer func() {
+				if errors.Is(err, schedulercore.ErrOpenAIRetryProviderBusy) {
+					err = schedulercore.ErrNoAvailableProviders
+				}
+			}()
+		}
+	}
 	ctx = withProviderAdmission(ctx)
 	ctx, finishAdmission := schedulercore.BeginAdmission(ctx)
 	defer finishAdmission()
@@ -529,7 +538,7 @@ func (s *Compatible) selectProviderWithSchedulerForRouting(
 				selection.ReleaseFunc()
 			}
 			selection, err = nil, providerAdmissionError(ctx)
-		} else if readErr := providerSelectionReadError(ctx); selection == nil && readErr != nil {
+		} else if readErr := providerSelectionFailure(ctx); selection == nil && readErr != nil {
 			err = readErr
 		}
 	}()
@@ -554,6 +563,11 @@ func (s *Compatible) selectProviderWithSchedulerForRouting(
 			}
 		}
 	}()
+	// Mapping may require a group storage read, so resolve it after entering the
+	// shared scope rather than leaving that selection work outside the allowance.
+	if routingModel == "" {
+		routingModel = s.resolveGroupRoutingModel(ctx, groupID, requestedModel)
+	}
 	if forced, ok := apikey.ForcePlatformFromContext(ctx); ok && strings.TrimSpace(forced) != "" {
 		platform = forced
 	}

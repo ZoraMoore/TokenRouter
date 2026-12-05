@@ -1,5 +1,12 @@
 import { DEFAULT_PROVIDER_TEST_PROMPT } from '@/utils/providerDefaults'
 
+/**
+ * providers.ts supplies English administrator-provider interface messages.
+ * Nested keys cover filters, account editing, and maintenance actions, while
+ * interpolation placeholders remain aligned with the corresponding Chinese
+ * catalog and the values supplied by their consuming components.
+ */
+
 export default {
   // Providers
   providers: {
@@ -984,6 +991,9 @@ export default {
       textRouteForceChatCompletions: 'Force Chat Completions',
       textRouteTextDisabledHint:
         'Text protocol routing is not applicable when text generation is disabled.',
+      ignoreEncryptedHistory: 'Automatically ignore rejected encrypted history',
+      ignoreEncryptedHistoryDesc:
+        'After switching from this provider to native OAuth, retain readable history and tool results and retry once if OAuth rejects an older agent message’s encrypted content.',
       ultrafastBilling: 'UltraFast tier billing',
       ultrafastBillingDesc:
         'Use the service_tier from the upstream response for billing. If it is missing or unrecognized, use the tier sent upstream. If the final tier is ultrafast, input, output, cache reads and cache writes each cost 6× their standard token rate.',

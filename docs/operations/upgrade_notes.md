@@ -18,6 +18,12 @@
 
 ## 未发布与近期升级
 
+### 网关并发槽与滚动更新
+
+1. 共享 Redis 的活动节点依次排空并替换。新版本按 Redis 到期时间回收普通槽，崩溃进程的未释放槽在有效期内仍计入上限。
+2. 含旧启动清理逻辑的节点重启时会删除其他进程仍持有的普通槽。混合版本期间如有节点需要重启，应以新版本启动。需要回退到旧版时，先排空共享这套 Redis 的所有网关。
+3. 全部节点换新后再验证跨节点 FIFO。Redis 并发统计、等待人数和租约规则见[粘性与等待](../architecture/provider_scheduling_and_cache.md#session_lifecycle)。
+
 ### 迁移 339：使用记录来源归属约束校验
 
 `339_validate_usage_source_attribution.sql` 校验本地迁移 321 添加的 `usage_logs_source_attribution_check`。校验以 `SHARE UPDATE EXCLUSIVE` 锁扫描历史使用记录，校验通过后全局峰值查询可按 `user_id IS NOT NULL` 使用覆盖索引。升级前先在副本核查历史不合规行，记录扫描和锁等待时间。

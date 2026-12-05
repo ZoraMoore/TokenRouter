@@ -146,7 +146,7 @@ func (s *OpenAIImagesExecutor) handleOpenAIImagesErrorResponse(
 			return decision.ShouldFailover(gatewayprovider.ExecutionErrorPolicy(provider), resp.StatusCode, gatewayprovider.ShouldFailoverOpenAIResponse(resp.StatusCode, upstreamMsg, body))
 		},
 		NewFailover: func() error {
-			return &forwardcore.UpstreamFailoverError{StatusCode: resp.StatusCode, ResponseBody: body, RetryableOnSameProvider: decision.RetryableOnSameProvider(gatewayprovider.ExecutionErrorPolicy(provider), resp.StatusCode)}
+			return &forwardcore.UpstreamFailoverError{Platform: provider.Record.Platform, StatusCode: resp.StatusCode, ResponseHeaders: resp.Header.Clone(), ResponseBody: body, RetryableOnSameProvider: decision.RetryableOnSameProvider(gatewayprovider.ExecutionErrorPolicy(provider), resp.StatusCode)}
 		},
 		Rewrite: func() (gatewaymedia.ErrorResponse, bool) {
 			status, typ, message, matched := ApplyErrorPassthroughRule(c, provider.Record.Platform, resp.StatusCode, body, http.StatusBadGateway, "upstream_error", "Upstream request failed")

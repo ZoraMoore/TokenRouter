@@ -51,6 +51,7 @@ import (
 // provider-attempt state. The serial text loop changes provider resources and
 // results while shared runtime services remain bound through fixed.
 type responsesAttemptBridge struct {
+	openAIRetryProvider                                                      int64 // request-local upstream-429 account ownership
 	sessionAttempts                                                          *scheduler.SessionAttempts
 	hasBoundSession                                                          bool
 	forceCacheBilling                                                        bool
@@ -155,7 +156,7 @@ func (b *responsesAttemptBridge) Select(excluded map[int64]struct{}) (textflow.R
 	var err error
 	selectStart := time.Now()
 	b.selection, scheduleDecision, err = b.binding().selectProviderWithSchedulerForCapability(
-		b.selectionCtx,
+		scheduler.WithOpenAIRateLimitProvider(b.selectionCtx, b.openAIRetryProvider),
 		b.apiKey.GroupID,
 		b.previousResponseID,
 		b.sessionHash,

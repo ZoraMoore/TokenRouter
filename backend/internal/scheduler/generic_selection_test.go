@@ -356,3 +356,48 @@ func TestGenericIdleFirstSelectionChecksBeyondTopK(t *testing.T) {
 		})
 	}
 }
+
+// TestGenericStickyRequiresGroupPrivacy supplies an existing binding to a
+// provider without privacy qualification. Required privacy must reject that
+// target before slot acquisition, while groups without the requirement retain
+// affinity.
+func TestGenericStickyRequiresGroupPrivacy(t *testing.T) {
+	for _, routed := range []bool{false, true} {
+		for _, mode := range []string{"basic", "advanced_hard", "advanced_weighted"} {
+			for _, requirePrivacy := range []bool{false, true} {
+				t.Run(fmt.Sprintf("routed=%t/%s/privacy=%t", routed, mode, requirePrivacy), func(t *testing.T) {
+					fixture := newGenericPoolFixture(routed)
+					fixture.group.RequirePrivacySet = requirePrivacy
+					fixture.providers[0].PrivacySet = false
+					fixture.stickyID = 1
+					fixture.settings.StickyWeightedEnabled = mode == "advanced_weighted"
+					if mode == "basic" {
+						fixture.group.SchedulerType = routing.GroupSchedulerTypeBasic
+					}
+					selector := fixture.selector(t)
+					if mode == "basic" {
+						selector.ports.SchedulingConfig = func() FlowOptions { return FlowOptions{LoadBatchEnabled: true} }
+						selector.concurrencyService = NewConcurrencyService(&stubConcurrencyCacheForTest{}, Diagnostics{})
+					}
+					selector.ports.ShouldClearStickySessionForProviderLayer = func(context.Context, *FlowProvider, string) bool { return false }
+					var acquired []int64
+					selector.ports.TryAcquireProviderSlot = func(_ context.Context, id int64, _ int) (*AcquireResult, error) {
+						acquired = append(acquired, id)
+						return &AcquireResult{Acquired: true, ReleaseFunc: func() {}}, nil
+					}
+					selected, err := selector.Select(t.Context(), SelectionInput{GroupID: &fixture.group.ID, RequestedModel: "model", SessionHash: "sticky"})
+					require.NoError(t, err)
+					require.NotNil(t, selected)
+					defer selected.ReleaseFunc()
+					if requirePrivacy {
+						require.Equal(t, int64(2), selected.Provider.ID)
+						require.NotContains(t, acquired, int64(1), "privacy is required before physical capacity is attempted")
+						require.Contains(t, fixture.calls, "privacy:1")
+					} else {
+						require.Equal(t, int64(1), selected.Provider.ID)
+					}
+				})
+			}
+		}
+	}
+}

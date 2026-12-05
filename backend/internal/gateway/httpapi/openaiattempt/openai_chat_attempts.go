@@ -51,7 +51,7 @@ func (b *openAIChatAttemptBridge) Select(excluded map[int64]struct{}) (textflow.
 	var scheduleDecision scheduler.PlatformDecision
 	var err error
 	b.selection, scheduleDecision, err = b.binding().selectProviderWithSchedulerForCapability(
-		b.c.Request.Context(),
+		scheduler.WithOpenAIRateLimitProvider(b.c.Request.Context(), b.openAIRetryProvider),
 		b.apiKey.GroupID,
 		"",
 		b.sessionHash,

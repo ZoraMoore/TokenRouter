@@ -3,6 +3,7 @@ package anthropic
 import (
 	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"time"
 
@@ -36,6 +37,8 @@ import (
 // cancellation during that wait returns its error. Transport errors pass
 // through TransportError after closing any accompanying body. Context release
 // occurs after Build and before Do, requiring a still-usable request context.
+// An optional Wait callback may stop status retries while ctx remains live;
+// that outcome restores the captured error response for normal caller policy.
 func ExchangePassthrough(ctx context.Context, body []byte, options ExchangeOptions) (*http.Response, []byte, error) {
 	var resp *http.Response
 	lastWireBody := body
@@ -117,7 +120,17 @@ func ExchangePassthrough(ctx context.Context, body []byte, options ExchangeOptio
 				// response cleanup, preventing another dispatch while
 				// preserving the latest constructed wire body for the failure
 				// result.
-				if err := upstream.WaitContext(ctx, delay); err != nil {
+				if options.Wait != nil {
+					if !options.Wait(ctx, delay) {
+						if ctx.Err() != nil {
+							return nil, lastWireBody, ctx.Err()
+						}
+						// Admission stopped active waiting without ending model execution or
+						// client output. Restore the captured failure for ordinary health policy.
+						resp.Body = io.NopCloser(bytes.NewReader(respBody))
+						break
+					}
+				} else if err := upstream.WaitContext(ctx, delay); err != nil {
 					return nil, lastWireBody, err
 				}
 				continue

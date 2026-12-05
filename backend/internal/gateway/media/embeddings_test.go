@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
@@ -48,6 +50,13 @@ type embeddingPortsStub struct {
 // capacityEmbeddingStub rejects initial provider admission before forwarding.
 type capacityEmbeddingStub struct {
 	*embeddingPortsStub
+}
+
+// openAIEmbeddingStub changes only platform identity in the existing fixture.
+// Error handling still receives the native embedding loop's limited retry evidence.
+type openAIEmbeddingStub struct {
+	*embeddingPortsStub
+	pins []int64
 }
 
 // SelectEmbedding copies exclusions and advances the candidate and script
@@ -195,4 +204,43 @@ func TestEmbeddingsProviderQueueFullReselects(t *testing.T) {
 	require.Equal(t, 1, p.reported)
 	require.Equal(t, 1, p.completed)
 	require.Len(t, p.bodies, 1)
+}
+
+// SelectEmbedding marks the chosen account as actual OpenAI for recovery policy.
+// The existing fixture supplies increasing identities to expose unwanted switching.
+func (p *openAIEmbeddingStub) SelectEmbedding(ctx context.Context, excluded map[int64]struct{}) (provider.ProviderSnapshot, bool, error) {
+	selected, present, err := p.embeddingPortsStub.SelectEmbedding(ctx, excluded)
+	selected.Platform = provider.PlatformOpenAI
+	pinned := scheduler.OpenAIRateLimitProvider(ctx)
+	p.pins = append(p.pins, pinned)
+	if pinned > 0 {
+		selected.ID = pinned
+	}
+	return selected, present, err
+}
+
+// TestEmbeddingOpenAI429ReturnsWithoutUnsafeSwitch supplies a throttle without
+// same-account retry opt-in or count metadata. Native embedding handling must
+// return that response safely instead of inventing replay permission on B.
+func TestEmbeddingOpenAI429ReturnsWithoutUnsafeSwitch(t *testing.T) {
+	cause := errors.New("429")
+	p := &openAIEmbeddingStub{embeddingPortsStub: &embeddingPortsStub{outcomes: []EmbeddingOutcome{{Err: cause, Failover: true, StatusCode: 429}, {Result: &EmbeddingResult{}}}}}
+	failure := RunEmbeddings(t.Context(), nil, 3, p)
+	require.Equal(t, 1, p.selected)
+	require.Zero(t, p.switches)
+	require.NotNil(t, failure)
+	require.ErrorIs(t, failure.Outcome.Err, cause)
+}
+
+// TestEmbeddingOpenAI429UsesConfiguredRetryEvidence supplies explicit retry
+// permission and a one-repeat account allowance. Both attempts must remain on
+// A, and a second throttle terminates without falling through to another account.
+func TestEmbeddingOpenAI429UsesConfiguredRetryEvidence(t *testing.T) {
+	failure := EmbeddingOutcome{Err: errors.New("429"), Failover: true, StatusCode: 429, RetryLimit: 1, Failure: &failover.FailureInfo{StatusCode: 429, RetryableOnSameProvider: true, SameProviderRetryDelay: time.Millisecond}}
+	p := &openAIEmbeddingStub{embeddingPortsStub: &embeddingPortsStub{outcomes: []EmbeddingOutcome{failure, failure, {Result: &EmbeddingResult{}}}}}
+	terminal := RunEmbeddings(scheduler.WithAdmissionBudget(t.Context()), nil, 3, p)
+	require.Equal(t, []int64{0, 1}, p.pins)
+	require.Zero(t, p.switches)
+	require.NotNil(t, terminal)
+	require.Same(t, failure.Failure, terminal.Outcome.Failure)
 }

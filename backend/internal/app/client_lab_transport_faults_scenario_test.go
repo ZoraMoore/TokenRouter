@@ -256,7 +256,11 @@ func TestClientLabTransportAndFaultScenarios(t *testing.T) {
 		}
 		t.Run("failover/openai_apikey_passthrough", func(t *testing.T) {
 			enableClientLabParallel(t, mode)
-			runTransportCodexWSFailoverCell(t, labRoot, stage5OpenAIAPIKeyPassthroughLabSpec())
+			runTransportCodexWSFailoverCell(t, labRoot, stage5OpenAIAPIKeyPassthroughLabSpec(), true)
+		})
+		t.Run("retry_original/openai_apikey_passthrough", func(t *testing.T) {
+			enableClientLabParallel(t, mode)
+			runTransportCodexWSFailoverCell(t, labRoot, stage5OpenAIAPIKeyPassthroughLabSpec(), false)
 		})
 	})
 }
@@ -752,24 +756,25 @@ func runTransportCodexWSReasoningCell(t *testing.T, labRoot string, provSpec lab
 	require.Equal(t, len(mockH.Requests()), len(lab.UsageLogs()))
 }
 
-// runTransportCodexWSFailoverCell tests pre-first-byte HTTP 429 failover across
-// two providers behind the Codex Responses WebSocket HTTP bridge, verifying
-// Codex succeeds transparently and usage settles to Provider 102.
-func runTransportCodexWSFailoverCell(t *testing.T, labRoot string, provSpec labProviderKindSpec) {
+// runTransportCodexWSFailoverCell exercises a retryable upstream 429 through the
+// Codex WebSocket HTTP bridge. Only a local slot refusal permits the peer to
+// finish the request, and usage must settle to the account that replied.
+func runTransportCodexWSFailoverCell(t *testing.T, labRoot string, provSpec labProviderKindSpec, originalBusy bool) {
 	t.Helper()
 	prof := findClientLabProfile("codex")
 	token := generateClientLabMarker(t, clientLabModeScripted, "codex_ws_failover", clientLabScenarioCodexWSExtended)
+	capacity := &openAIRetryCapacityCache{blockedID: 101}
 
 	primaryH := mockupstream.NewWithConfig(mockupstream.Config{
 		Script: testkit.Script{
 			Name: "ws_failover_primary",
-			Turns: []testkit.Turn{{
-				Fault: &testkit.Fault{
+			Turns: []testkit.Turn{
+				{Fault: &testkit.Fault{
 					Status:    http.StatusTooManyRequests,
 					ErrorBody: formatUpstreamJSONError(provSpec.upstreamProtocol, http.StatusTooManyRequests, "ws primary rate limited"),
-				},
-			}},
-			Default: testkit.Reply{Raw: formatUpstreamJSONError(provSpec.upstreamProtocol, http.StatusTooManyRequests, "ws primary rate limited")},
+				}},
+				{Reply: testkit.Reply{Raw: buildUpstreamTextSSE(provSpec.upstreamProtocol, provSpec.upstreamModel, "ws_fo_1", token)}},
+			},
 		},
 		Validation: provSpec.validation,
 	})
@@ -781,14 +786,22 @@ func runTransportCodexWSFailoverCell(t *testing.T, labRoot string, provSpec labP
 		},
 		Validation: provSpec.validation,
 	})
-	p1Srv := httptest.NewServer(primaryH)
+	p1Srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The first attempt already owns its slot. A competitor can take the
+		// next slot before the gateway returns to selection for this replay.
+		capacity.blocked.Store(originalBusy)
+		primaryH.ServeHTTP(w, r)
+	}))
 	defer p1Srv.Close()
 	p2Srv := httptest.NewServer(secondaryH)
 	defer p2Srv.Close()
 
+	original := makeLabProviderSpec(101, 0, p1Srv.URL, provSpec)
+	original.Credentials = map[string]any{"pool_mode": true, "pool_mode_retry_count": 1, "pool_mode_retry_status_codes": []int{429}}
 	lab := newProtocolLabRouter(t, labOptions{
+		ConcurrencyCache: capacity,
 		Providers: []labProvider{
-			makeLabProviderSpec(101, 0, p1Srv.URL, provSpec),
+			original,
 			makeLabProviderSpec(102, 1, p2Srv.URL, provSpec),
 		},
 		AllowedProtocols: []protocol.ProtocolID{
@@ -808,8 +821,15 @@ func runTransportCodexWSFailoverCell(t *testing.T, labRoot string, provSpec labP
 	res := runClientLabSubprocess(t.Context(), inv, clientLabScriptedTimeout)
 
 	gw5xx, _, _ := gwRec.summary()
-	require.NotEmpty(t, primaryH.Requests())
-	require.NotEmpty(t, secondaryH.Requests())
+	wantProvider := int64(101)
+	if originalBusy {
+		require.Equal(t, 1, len(primaryH.Requests()))
+		require.Equal(t, 1, len(secondaryH.Requests()))
+		wantProvider = 102
+	} else {
+		require.Equal(t, 2, len(primaryH.Requests()))
+		require.Zero(t, len(secondaryH.Requests()))
+	}
 	require.Zero(t, gw5xx)
 	require.Zero(t, res.exitCode, "stderr=%s stdout=%s", res.stderr, res.stdout)
 	require.True(t, res.completed)
@@ -818,7 +838,7 @@ func runTransportCodexWSFailoverCell(t *testing.T, labRoot string, provSpec labP
 	logs := lab.UsageLogs()
 	require.NotEmpty(t, logs)
 	for _, lg := range logs {
-		require.Equal(t, int64(102), lg.ProviderID)
+		require.Equal(t, wantProvider, lg.ProviderID)
 	}
 }
 

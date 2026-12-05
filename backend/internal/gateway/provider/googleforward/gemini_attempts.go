@@ -131,7 +131,9 @@ func (s *Gemini) validateUpstreamBaseURL(raw string) (string, error) {
 // empty result usage, before custom error policy handling. Other HTTP failures
 // use provider policy and protocol presentation, while successful generation
 // returns separate logical model, wire model, token usage, recorded reasoning
-// effort, and image observations.
+// effort, and image observations. Count output may explicitly declare an outer
+// provider loop; budgeted rate limits then return for migration. Fixed official
+// counts estimate locally when their active waiting allowance is exhausted.
 // @project-doc docs/interfaces/gemini_upstream.md#gemini_native_execution
 func (s *Gemini) ForwardNative(ctx context.Context, output Output, provider *gatewayprovider.ExecutionProvider, originalModel string, action string, stream bool, body []byte) (*forwardcore.MessagesResult, error) {
 	c := &attempt{Output: output}
@@ -215,7 +217,15 @@ func (s *Gemini) ForwardNative(ctx context.Context, output Output, provider *gat
 		return gemininative.BuildRequest(ctx, body, plan)
 	}
 
-	options := s.geminiExchangeOptions(c, provider, mappedModel)
+	fixedCount := action == "countTokens"
+	if owner, ok := output.(interface {
+		// CanFailoverCountTokens reports whether an outer request loop can replace
+		// the throttled provider before writing any token count result.
+		CanFailoverCountTokens() bool
+	}); ok && owner.CanFailoverCountTokens() {
+		fixedCount = false
+	}
+	options := s.geminiExchangeOptions(ctx, c, provider, mappedModel, fixedCount)
 	options.Build = buildReq
 	options.RequestIDHeader = requestIDHeader
 	options.Do = func(req *http.Request) (*http.Response, error) {

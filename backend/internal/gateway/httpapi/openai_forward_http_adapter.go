@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/compact"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	forward "github.com/TokenFlux/TokenRouter/internal/gateway/provider/openaiforward"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/ops"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/logredact"
 	openaicore "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
@@ -187,4 +189,56 @@ func prepareOpenAIHTTPEncryptedRetry(body []byte, decode func([]byte) (map[strin
 		return nil, false, fmt.Errorf("serialize invalid_encrypted_content retry body: %w", err)
 	}
 	return result, true, nil
+}
+
+// agentHistoryRecovery binds the native OAuth rejection to authenticated request
+// identity and a read of the previous provider's current setting. The lookup
+// only runs for an inline repair with a validated client session and a live
+// request that has sent no business output. The callback records the first
+// upstream failure only when the replacement is adopted, leaving the normal
+// presenter to record and deliver rejections that cannot be recovered.
+func (s *OpenAIResponsesExecutor) agentHistoryRecovery(
+	ctx context.Context, c *gin.Context, provider *gatewayprovider.ExecutionProvider,
+	resp *http.Response, original, rejection []byte, sentBody func() (io.ReadCloser, error),
+) ([]byte, bool) {
+	if sentBody == nil || wirejson.ParseView(rejection).Get("error.code").String() != "invalid_encrypted_content" {
+		return nil, false
+	}
+	wire, err := sentBody()
+	if err != nil {
+		return nil, false
+	}
+	// Read a private reader supplied by the request builder so the original
+	// exhausted network request body remains owned by its HTTP transport.
+	defer func() { _ = wire.Close() }()
+	body, err := io.ReadAll(wire)
+	if err != nil {
+		return nil, false
+	}
+	repaired, targeted := openaicore.PrepareRejectedAgentHistory(original, body, rejection)
+	if repaired == nil || s.EncryptedHistorySource == nil || ctx.Err() != nil || HeartbeatAdjustedWrittenSize(c) > 0 || TerminalSSEDelivered(c) {
+		return nil, targeted
+	}
+	keyID := APIKeyIDFromContext(c)
+	effectiveKey, _ := EffectiveAPIKey(c)
+	sessionID := ExtractClientSessionID(c)
+	startedAt, _ := c.Request.Context().Value(telemetry.RequestStartedAt).(time.Time)
+	// Composite admission and group fallback publish the current group on
+	// the effective key view while keeping the credential's authenticated ID.
+	if keyID <= 0 || effectiveKey == nil || effectiveKey.ID != keyID || effectiveKey.GroupID == nil ||
+		*effectiveKey.GroupID <= 0 || sessionID == "" || startedAt.IsZero() {
+		return nil, true
+	}
+	source, err := s.EncryptedHistorySource(ctx, keyID, *effectiveKey.GroupID, sessionID, startedAt, provider.Record.ID)
+	// Missing or unavailable policy leaves the upstream rejection intact. A
+	// cancellation during the lookup must also stop the detaching HTTP exchange.
+	if err != nil || source <= 0 || ctx.Err() != nil || HeartbeatAdjustedWrittenSize(c) > 0 || TerminalSSEDelivered(c) {
+		return nil, true
+	}
+	AppendOpsUpstreamError(c, ops.OpsUpstreamErrorEvent{
+		Platform: provider.Record.Platform, ProviderID: provider.Record.ID, ProviderName: provider.Record.Name,
+		UpstreamStatusCode: resp.StatusCode, UpstreamRequestID: resp.Header.Get("x-request-id"),
+		Kind: "encrypted_history_retry", Message: fmt.Sprintf("Retrying rejected agent history after handoff from provider %d", source),
+	}, telemetry.RequestAttemptFromResponse(resp))
+	return repaired, true
 }

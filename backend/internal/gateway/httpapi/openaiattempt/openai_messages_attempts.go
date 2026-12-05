@@ -70,7 +70,7 @@ func (b *openAIMessageAttemptBridge) Select(excluded map[int64]struct{}) (textfl
 	var scheduleDecision scheduler.PlatformDecision
 	var err error
 	b.selection, scheduleDecision, err = b.binding().selectProviderWithSchedulerForCapabilityAndRoutingModel(
-		b.c.Request.Context(),
+		scheduler.WithOpenAIRateLimitProvider(b.c.Request.Context(), b.openAIRetryProvider),
 		b.apiKey.GroupID,
 		"", // no previous_response_id
 		b.sessionHash,

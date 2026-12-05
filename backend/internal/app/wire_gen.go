@@ -518,7 +518,7 @@ func initializeApplication(ctx context.Context, cfg *config.Config, info BuildIn
 	geminiNativeHandler := provideGeminiNativeHTTP(appMessageHTTPBindings, digestSessionStore, textattemptRuntime, appGatewayRequestActivity, generic)
 	openAIEncryptedLineage := provideOpenAIEncryptedLineage(openAIWSStateStore, compatible)
 	responseImagePolicy := provideOpenAIImageBridgePolicy(cfg)
-	openAIResponsesExecutor := provideOpenAIResponses(openAITextExecutor, compatible, openAIEncryptedLineage, responseImagePolicy)
+	openAIResponsesExecutor := provideOpenAIResponses(openAITextExecutor, compatible, openAIEncryptedLineage, responseImagePolicy, postgresStore)
 	openAIHTTPResources := provideOpenAIHTTPResources(concurrencyService, cfg)
 	cyberBlocks := provideCyberBlocks(gatewayCache, moderationRuntimeSettings)
 	errorLogQueue := provideOpsErrorQueue(manager)

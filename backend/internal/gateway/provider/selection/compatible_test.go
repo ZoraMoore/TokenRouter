@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -29,6 +30,12 @@ import (
 	settingstestkit "github.com/TokenFlux/TokenRouter/internal/settings/testkit"
 	"github.com/TokenFlux/TokenRouter/internal/usage"
 )
+
+// compatible_test.go verifies compatible provider selection against controlled
+// candidate records, group policy readers, and physical capacity fixtures.
+// Assertions cover affinity, capability gates, cumulative admission time, and
+// execution ownership without contacting live upstream providers or shared
+// production infrastructure.
 
 // noSlotSchedulerTestConcurrencyCache records forbidden generation-slot
 // acquisition in auxiliary selection tests.
@@ -2359,4 +2366,126 @@ func (c *admissionOwnedCapacityCache) AcquireProviderSlot(context.Context, int64
 func (c *admissionOwnedCapacityCache) ReleaseProviderSlot(context.Context, int64, string) error {
 	c.occupied.Store(false)
 	return nil
+}
+
+// TestCompatibleGroupMappingSharesAdmissionBudget delays the initial group-model
+// policy read after earlier stages leave two hundred milliseconds. Mapping must
+// consume that allowance, reject exhaustion, and preserve an accepted execution lease.
+func TestCompatibleGroupMappingSharesAdmissionBudget(t *testing.T) {
+	for _, entry := range []string{"basic", "scheduler", "routing_fallback"} {
+		for _, exhausted := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/exhausted=%t", entry, exhausted), func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					groupID := int64(73)
+					ctx := schedulercore.WithAdmissionBudget(t.Context())
+					if entry != "basic" {
+						ctx = withAdvancedSchedulerTestGroup(ctx, groupID)
+					}
+					initial, finish := schedulercore.BeginAdmission(ctx)
+					time.Sleep(800 * time.Millisecond)
+					require.NoError(t, initial.Err())
+					finish()
+					reads := 0
+					policies := routing.NewPricingConfigService(probePricingStore{}, nil, routing.PricingConfigOptions{ReadGroup: func(readCtx context.Context, id int64) (*routing.Group, error) {
+						reads++
+						if reads == 1 {
+							delay := 100 * time.Millisecond
+							if exhausted {
+								delay = 300 * time.Millisecond
+							}
+							select {
+							case <-time.After(delay):
+							case <-readCtx.Done():
+								return nil, readCtx.Err()
+							}
+						}
+						return &routing.Group{ID: id, Status: billing.StatusActive}, nil
+					}})
+					capacity := &admissionOwnedCapacityCache{}
+					service := schedulercore.NewConcurrencyService(capacity, schedulercore.Diagnostics{})
+					cfg := &config.Config{}
+					cfg.Scheduling.LoadBatch.Enabled = true
+					svc := newCompatibleSelectionForTest(CompatibleDependencies{
+						Reads: Reads{Providers: selectionProviderFixture{providers: []gatewayprovider.ExecutionProvider{{Record: providercore.Record{
+							ID: 1, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey,
+							Status: billing.StatusActive, Schedulable: true, Concurrency: 1, GroupIDs: []int64{groupID},
+							Credentials: map[string]any{"model_whitelist": []string{"*"}},
+						}}}}},
+						Shared: Shared{Concurrency: service, GroupPolicies: policies},
+					}, cfg)
+					var selected *gatewayprovider.SelectionResult
+					var err error
+					switch entry {
+					case "basic":
+						selected, err = svc.SelectProviderWithLoadAwareness(ctx, &groupID, "", "gpt-4", nil)
+					case "scheduler":
+						selected, _, err = svc.SelectProviderWithScheduler(ctx, &groupID, "", "", "gpt-4", nil, "", false)
+					case "routing_fallback":
+						selected, _, err = svc.SelectProviderWithSchedulerForCapabilityAndRoutingModel(ctx, &groupID, "", "", "gpt-4", "", nil, "", "", false, false)
+					}
+					if selected != nil && selected.ReleaseFunc != nil {
+						defer selected.ReleaseFunc()
+					}
+					if exhausted {
+						require.True(t, schedulercore.IsProviderCapacityError(err), "mapping must share the remaining deadline: %v", err)
+						require.Nil(t, selected)
+						require.Zero(t, schedulercore.AdmissionRemaining(ctx))
+						require.False(t, capacity.occupied.Load())
+						return
+					}
+					require.NoError(t, err)
+					require.NotNil(t, selected)
+					require.True(t, selected.Acquired)
+					require.Equal(t, 100*time.Millisecond, schedulercore.AdmissionRemaining(ctx))
+					// Execution outlives admission without surrendering its physical slot;
+					// only the explicit completion release permits a subsequent request.
+					time.Sleep(2 * time.Second)
+					require.True(t, capacity.occupied.Load())
+					require.NoError(t, ctx.Err())
+					selected.ReleaseFunc()
+					require.False(t, capacity.occupied.Load())
+				})
+			})
+		}
+	}
+}
+
+// TestOpenAIRateLimitRetrySelection checks retry ownership with an idle peer
+// ranked ahead of the throttled account. Only a real capacity refusal permits
+// the caller to lift the pin; an excluded account cannot produce that signal.
+func TestOpenAIRateLimitRetrySelection(t *testing.T) {
+	for _, advanced := range []bool{false, true} {
+		t.Run(fmt.Sprintf("advanced=%t", advanced), func(t *testing.T) {
+			group := int64(5)
+			ctx := schedulercore.WithAdmissionBudget(t.Context())
+			if advanced {
+				ctx = withAdvancedSchedulerTestGroup(ctx, group)
+			}
+			pool := []gatewayprovider.ExecutionProvider{}
+			for id := int64(1); id <= 2; id++ {
+				pool = append(pool, gatewayprovider.ExecutionProvider{Record: providercore.Record{ID: id, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey, Priority: int(id), GroupIDs: []int64{group}, Concurrency: 1, Schedulable: true, Status: billing.StatusActive}})
+			}
+			cache := selectionConcurrencyFixture{acquireResults: map[int64]bool{1: true, 2: true}}
+			cfg := &config.Config{}
+			cfg.Scheduling.LoadBatch.Enabled = true
+			svc := newCompatibleSelectionForTest(CompatibleDependencies{Reads: Reads{Providers: selectionProviderFixture{providers: pool}}, Shared: Shared{Cache: &schedulerTestGatewayCache{}, Concurrency: schedulercore.NewConcurrencyService(cache)}}, cfg)
+			ctx = schedulercore.WithOpenAIRateLimitProvider(ctx, 2)
+			pick := func(excluded map[int64]struct{}) (*gatewayprovider.SelectionResult, error) {
+				result, _, err := svc.SelectProviderWithScheduler(ctx, &group, "", "", "gpt-4", excluded, "", false)
+				return result, err
+			}
+			sel, err := pick(nil)
+			require.NoError(t, err)
+			require.Equal(t, int64(2), sel.Provider.Record.ID)
+			sel.ReleaseFunc()
+			cache.acquireResults[2] = false
+			sel, err = pick(nil)
+			require.Nil(t, sel)
+			require.ErrorIs(t, err, schedulercore.ErrOpenAIRetryProviderBusy)
+			sel, err = pick(map[int64]struct{}{2: {}})
+			require.Nil(t, sel)
+			require.Error(t, err)
+			require.NotErrorIs(t, err, schedulercore.ErrOpenAIRetryProviderBusy)
+		})
+	}
 }

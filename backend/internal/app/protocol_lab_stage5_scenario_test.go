@@ -61,7 +61,7 @@ const (
 	scenarioStage5ToolCollision400     = "tool_name_collision_local_400"           // colliding tool names rejected locally with 400 and zero failover/penalty
 	scenarioStage5WSWarmupContinuation = "ws_warmup_continuation_custom_namespace" // WS generate=false warmup + omitted tools/model + custom/namespace replay
 	scenarioStage5WSExplicitToolsReset = "ws_explicit_tools_empty_reset"           // WS explicit tools:[] clears inherited session LoweredTools
-	scenarioStage5WSPrebyteFailover    = "ws_prebyte_failover_toolmap_isolation"   // WS Turn 1 additional_tools and Turn 2 HTTP 429 failover isolation
+	scenarioStage5WSPrebyteFailover    = "ws_prebyte_failover_toolmap_isolation"   // WS additional_tools and local-capacity failover preserve per-turn ToolMap
 	scenarioStage5WSScopedCustom       = "ws_scoped_custom_in_namespace"           // WS bridge restoration of custom child inside namespace
 	scenarioStage5WSNativeCarrier      = "ws_native_carrier_replay"                // WS bridge PrepareNativeReplay same-account unpack and foreign strip
 	scenarioStage5WSToolCollision1008  = "ws_tool_conflict_1008_no_penalty"        // WS bridge collision closes with 1008 and zero upstream/health side effects
@@ -75,6 +75,14 @@ const (
 	ruleCollisionPenalizedHealth   = "collision_penalized_health"   // local tool collision recorded provider error or cooldown penalty
 	ruleWSStaleToolsLeaked         = "ws_stale_tools_leaked"        // cleared or duplicate WS session tools leaked to upstream request
 )
+
+// stage5RetryCapacity models an independent request occupying the original
+// provider after its second-turn throttle, without changing upstream policy.
+type stage5RetryCapacity struct {
+	fakeConcurrencyCache            // shared ordinary lab capacity behavior
+	mu                   sync.Mutex // protects provider admission attempts
+	originalAttempts     int        // provider eleven's physical acquisition attempts
+}
 
 // TestProtocolLabIRStage5ResponsesClientToolsMatrix exercises Stage 5's
 // same-protocol OpenAI Responses client-tool lowering and restoration across OpenAI API Key passthrough, DeepSeek API Key
@@ -1652,10 +1660,24 @@ func runStage5WSExplicitToolsResetCell(t *testing.T, prov labProviderKindSpec) l
 	return entry
 }
 
+// AcquireProviderSlot refuses provider eleven only after its warmup and second
+// turn have run. The subsequent retry observes real local admission denial,
+// allowing the selector to migrate without treating the 429 itself as permission.
+func (c *stage5RetryCapacity) AcquireProviderSlot(_ context.Context, id int64, _ int, _ string) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if id == 11 {
+		c.originalAttempts++
+		return c.originalAttempts <= 2, nil
+	}
+	return true, nil
+}
+
 // runStage5WSPrebyteFailoverIsolationCell exercises pre-output provider
 // failover on the WebSocket HTTP bridge across both Turn 1 additional_tools
 // requests (preventing duplicate tool promotion on Provider 2) and Turn 2
-// omitted-tools HTTP 429 failovers (preserving Turn 1's inherited ToolMap).
+// omitted-tools retries where a local slot refusal permits leaving the
+// throttled account while preserving the inherited ToolMap.
 // Leaked primary error text, duplicated declarations, or misattributed UsageLog
 // entries mark the returned cell failed.
 func runStage5WSPrebyteFailoverIsolationCell(t *testing.T, prov labProviderKindSpec) labCellResult {
@@ -1693,8 +1715,8 @@ func runStage5WSPrebyteFailoverIsolationCell(t *testing.T, prov labProviderKindS
 			Default: testkit.Reply{Raw: patchSSE},
 			Turns: []testkit.Turn{{
 				Fault: &testkit.Fault{
-					Status:    http.StatusTooManyRequests,
-					ErrorBody: formatUpstreamJSONError(protocol.ProtocolOpenAIResponses, http.StatusTooManyRequests, "ws-primary-429-sentinel"),
+					Status:    http.StatusServiceUnavailable,
+					ErrorBody: formatUpstreamJSONError(protocol.ProtocolOpenAIResponses, http.StatusServiceUnavailable, "ws-primary-503-sentinel"),
 				},
 			}},
 		},
@@ -1709,7 +1731,9 @@ func runStage5WSPrebyteFailoverIsolationCell(t *testing.T, prov labProviderKindS
 	secondarySrv := httptest.NewServer(secondaryH)
 	defer secondarySrv.Close()
 
+	capacity := &stage5RetryCapacity{}
 	lab := newProtocolLabRouter(t, labOptions{
+		ConcurrencyCache: capacity,
 		Providers: []labProvider{
 			makeLabProviderSpec(1, 0, primarySrv.URL, prov),
 			makeLabProviderSpec(2, 1, secondarySrv.URL, prov),
@@ -1725,7 +1749,7 @@ func runStage5WSPrebyteFailoverIsolationCell(t *testing.T, prov labProviderKindS
 
 	var rules []string
 
-	// Subcase A: Turn 1 with additional_tools hits 429 on Provider 1 and fails over to Provider 2
+	// Subcase A: Turn 1 with additional_tools hits 503 on Provider 1 and fails over to Provider 2
 	// without duplicating promoted additional_tools declarations.
 	connA, cancelA := dialStage5LabWS(t, gwSrv)
 	eventsA, errA := sendAndReadStage5WSTurn(t.Context(), connA, []byte(`{
@@ -1743,7 +1767,7 @@ func runStage5WSPrebyteFailoverIsolationCell(t *testing.T, prov labProviderKindS
 		rules = appendUniqueLabRule(rules, "ws_failover_turn1_error")
 	}
 	joinedA := string(bytes.Join(eventsA, []byte("\n")))
-	if strings.Contains(joinedA, "ws-primary-429-sentinel") {
+	if strings.Contains(joinedA, "ws-primary-503-sentinel") {
 		rules = appendUniqueLabRule(rules, "primary_content_leaked")
 	}
 	if !strings.Contains(joinedA, `"type":"custom_tool_call"`) {
@@ -1763,8 +1787,9 @@ func runStage5WSPrebyteFailoverIsolationCell(t *testing.T, prov labProviderKindS
 		}
 	}
 
-	// Subcase B: Turn 1 local warmup on Provider 1, then Turn 2 omits tools and hits 429 on
-	// Provider 1 before failing over to Provider 2 while preserving Turn 1's ToolMap.
+	// Subcase B: Turn 2 retains omitted tools from the local warmup. Its explicit
+	// retryable 429 rechecks A, then a competing local slot owner permits B while
+	// preserving the inherited ToolMap and the replacement's usage attribution.
 	primaryB := mockupstream.NewWithConfig(mockupstream.Config{
 		Script: testkit.Script{
 			Name: "ws_fo_primary_t2",
@@ -1786,8 +1811,15 @@ func runStage5WSPrebyteFailoverIsolationCell(t *testing.T, prov labProviderKindS
 	sSrvB := httptest.NewServer(secondaryB)
 	defer sSrvB.Close()
 
+	retryProvider := makeLabProviderSpec(11, 0, pSrvB.URL, prov)
+	if retryProvider.Credentials == nil {
+		retryProvider.Credentials = map[string]any{}
+	}
+	retryProvider.Credentials["pool_mode"] = true
+	retryProvider.Credentials["pool_mode_retry_count"] = 1
+	retryProvider.Credentials["pool_mode_retry_status_codes"] = []int{429}
 	lab.SetProviders(t, []labProvider{
-		makeLabProviderSpec(11, 0, pSrvB.URL, prov),
+		retryProvider,
 		makeLabProviderSpec(12, 1, sSrvB.URL, prov),
 	})
 	lab.ResetUsageLogs()
@@ -1798,7 +1830,7 @@ func runStage5WSPrebyteFailoverIsolationCell(t *testing.T, prov labProviderKindS
 		"model":"gpt-5",
 		"generate":false,
 		"tools":[{"type":"custom","name":"apply_patch"}],
-		"input":[{"type":"message","role":"user","content":"warmup before 429"}]
+		"input":[{"type":"message","role":"user","content":"warmup before local capacity migration"}]
 	}`))
 	if wErrB != nil {
 		rules = appendUniqueLabRule(rules, "ws_warmup_b_error")
@@ -1814,6 +1846,14 @@ func runStage5WSPrebyteFailoverIsolationCell(t *testing.T, prov labProviderKindS
 
 	if errB != nil {
 		rules = appendUniqueLabRule(rules, "ws_failover_turn2_error")
+	}
+	if prov.platform == capability.PlatformOpenAI {
+		capacity.mu.Lock()
+		attempts := capacity.originalAttempts
+		capacity.mu.Unlock()
+		if attempts < 3 {
+			rules = appendUniqueLabRule(rules, "429_migrated_without_original_capacity_probe")
+		}
 	}
 	joinedB := string(bytes.Join(eventsB, []byte("\n")))
 	if !strings.Contains(joinedB, `"type":"custom_tool_call"`) {

@@ -3769,3 +3769,26 @@ func TestForwardImagesGIFBothCredentials(t *testing.T) {
 		})
 	}
 }
+
+// TestOpenAIImagesAPIKey429RetainsRetryAfter receives an API-key image throttle
+// with an explicit retry floor. Failure evidence must retain the actual platform
+// and original headers before the image loop decides whether another attempt fits.
+func TestOpenAIImagesAPIKey429RetainsRetryAfter(t *testing.T) {
+	body := []byte(`{"model":"gpt-image-2","prompt":"draw a cat"}`)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/images/generations", bytes.NewReader(body))
+	c.Request.Header.Set("Content-Type", "application/json")
+	svc := newImagesFixture(imagesFixtureInputs{transport: &auxiliaryHTTPRecorder{resp: &http.Response{
+		StatusCode: http.StatusTooManyRequests,
+		Header:     http.Header{"Retry-After": []string{"2"}},
+		Body:       io.NopCloser(strings.NewReader(`{"error":{"type":"rate_limit_error","message":"rate limited"}}`)),
+	}}})
+	selected := gatewayprovider.NewExecutionProvider(&providerimages.Record{ID: 22, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey, Credentials: map[string]any{"api_key": "fixture"}})
+	parsed, err := media.ParseImageRequest(c.Request.URL.Path, c.GetHeader("Content-Type"), body, true)
+	require.NoError(t, err)
+	_, err = svc.ForwardImages(t.Context(), c, selected, body, parsed, "")
+	var failure *forwardcore.UpstreamFailoverError
+	require.ErrorAs(t, err, &failure)
+	require.Equal(t, capability.PlatformOpenAI, failure.Platform)
+	require.Equal(t, "2", http.Header(failure.ResponseHeaders).Get("Retry-After"))
+}

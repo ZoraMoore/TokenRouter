@@ -37,6 +37,8 @@ import (
 // RepairToolReplay once before CheckPolicy evaluates general status rules.
 // Scope-rejected 403 responses return without backoff, 429 responses notify
 // OnStatus before sleeping, and caller context cancellation aborts immediately.
+// An optional Wait callback can exhaust active waiting without canceling the
+// request; the last HTTP failure remains readable for outer health and failover.
 func ExchangeConverted(ctx context.Context, options ExchangeOptions) (ExchangeResult, error) {
 	maxAttempts := options.MaxRetries
 	// External retry ownership delegates ordinary HTTP and transport retries to the
@@ -90,8 +92,13 @@ func ExchangeConverted(ctx context.Context, options ExchangeOptions) (ExchangeRe
 					maxAttempts,
 					err,
 				)
-				if !SleepGeminiBackoff(ctx, attempt) {
-					return ExchangeResult{}, ctx.Err()
+				if !sleepGeminiBackoff(ctx, attempt, options.Wait) {
+					if ctx.Err() != nil {
+						return ExchangeResult{}, ctx.Err()
+					}
+					// A live request exhausted its active-wait allowance. Preserve the
+					// transport failure for presentation without dispatching another attempt.
+					return ExchangeResult{}, options.FinalError("Upstream request failed: " + safeErr)
 				}
 				continue
 			}
@@ -227,10 +234,15 @@ func ExchangeConverted(ctx context.Context, options ExchangeOptions) (ExchangeRe
 					attempt,
 					maxAttempts,
 				)
-				if !SleepGeminiBackoff(ctx, attempt) {
-					return ExchangeResult{}, ctx.Err()
+				if !sleepGeminiBackoff(ctx, attempt, options.Wait) {
+					if ctx.Err() != nil {
+						return ExchangeResult{}, ctx.Err()
+					}
+					// The request remains live after wait exhaustion. Reconstruct its last
+					// HTTP failure below so outer policy retains status, headers, and body.
+				} else {
+					continue
 				}
-				continue
 			}
 			// Reconstruct a readable error body on retry exhaustion so the caller's
 			// BeforeResponse handler can classify and render the final HTTP failure.

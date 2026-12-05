@@ -27,7 +27,7 @@ Gemini 正式支持三类提供商（其余通用导入类型无正式转发实�
 - 原生协议集合：三类提供商均支持 GenerateContent；API Key 另支持 Gemini Batch，Vertex Service Account 另支持 Vertex Batch。分组开放 `image_batches` 后通过提供商绑定走对应批量协议（见[统一协议能力](protocol_capabilities.md)）。
 - 凭据与 project 解析：手动 project 优先级、历史凭据字段与按模型选择 location 在调用时从提供商记录解析；服务账号 JSON 校验与 project 提取只在 `upstream/vertex` 执行。提供商测试、批量任务与在线转发共用该按需解析逻辑。
 - Code Assist 项目发现与免重登补填：换码阶段依次尝试 `loadCodeAssist`（携带可选 `cloudaicompanionProject` 与 `metadata.duetProject`）、`onboardUser`（默认兜底 `legacy-tier`，长任务经 `GET /v1internal/{name}` 轮询）及 Cloud Resource Manager ACTIVE 项目回退。遇到缺少 `project_id`、`SERVICE_DISABLED` 或 `VALIDATION_REQUIRED` 时，会话在原 TTL 内按 `session_id + state + sha256(code)` 缓存已换取令牌，管理员补填 GCP Project ID 或完成验证后可直接重试换码；`UNSUPPORTED_CLIENT` 与 `TOS_VIOLATION` 立即销毁会话并返回诊断说明。
-- 第三方 API Key 差异：无 Google 等级，不写 `tier_id`，不参与按洛杉矶日界计算的本地 RPD/RPM 预检与用量窗口；收到 `429` 时走通用冷却，不按 Google 日配额重置解析；普通重试、传输故障换号与 `Retry-After` 上限（8 秒）交由外层网关接管（`ExternalRetry`），不走 Google 官方账号本地 5 次退避重试与 GCP 项目配置 `400` 换号。
+- 第三方 API Key 差异：无 Google 等级，不写 `tier_id`，不参与按洛杉矶日界计算的本地 RPD/RPM 预检与用量窗口；收到 `429` 时走通用冷却，不按 Google 日配额重置解析；普通重试、传输故障换号与 `Retry-After` 上限（8 秒）交由外层网关接管（`ExternalRetry`），不使用 Google 官方账号的本地重试与 GCP 项目配置 `400` 换号策略。
 - 非 Google 账户差异：OpenCode 等非 Google 提供商仅复用 Gemini 报文处理，不走 Google 项目换号、`countTokens` 估算兜底与本地重试；健康状态用共享错误策略与 Retry-After，同提供商重试最多等 8 秒（普通重试受外层预算限制，签名修复单独有界执行）。
 - OAuth 刷新：刷新支持重试并兼容历史 client 元数据；token provider 在过期前提前刷新，并通过并发锁避免同一提供商重复刷新。
 
@@ -69,7 +69,7 @@ Gemini 正式支持三类提供商（其余通用导入类型无正式转发实�
 
 ## 配额、调度与错误处理
 
-- 配额与限流：Gemini tier、上游配额与按模型 reset 信息作为资格与容量信号。普通提供商遇 `429` 更新提供商或模型 `rate_limited_until`，恢复前被调度排除；公共池提供商的 `429` 走请求级同提供商重试或换号，不写默认本地限流（管理员自定义错误策略优先）。实时配额查询失败时剩余额度显示为未知。
+- 配额与限流：Gemini tier、上游配额与按模型 reset 信息作为资格与容量信号。普通提供商遇 `429` 更新提供商或模型 `rate_limited_until`，恢复前被调度排除；带准入预算的生成请求及支持切号的计数入口遇到可重试 `429` 立即交给外层选其他账号，其他允许的主动退避共用剩余预算。固定 Google 账号的计数请求用尽预算时沿用本地估算，不记作上游用量。公共池的拒绝不写默认本地限流（管理员自定义错误策略优先）。实时配额查询失败时剩余额度显示为未知。
 - 跨平台同组：Antigravity 可与 Gemini 提供商同组调度，遵循相同的分组、模型、endpoint、额度、并发和凭据约束；普通 Gemini 请求按 Gemini 协议处理且计费归属不变，Antigravity 专用路由只选 Antigravity。
 - 错误分类：OAuth 刷新、Service Account 换令牌、project/tier 发现与上游请求错误分别记录。`401`/`403` 区分凭据、project/region、API 未启用与策略拒绝；`429` 解析 reset 时间并更新限流；网络与 `5xx` 仅在响应输出前换号。
 - 响应格式与脱敏：原生入口返回 Google 格式错误，Anthropic/OpenAI 入口返回对应客户端格式，并可应用[网关错误响应策略](gateway_error_policy.md)；project、service account JSON、token、API key 与上游内部响应默认不透传。

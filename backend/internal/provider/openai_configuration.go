@@ -35,6 +35,8 @@ const (
 	OpenAIResponseTierBillingEnabledKey = "openai_response_tier_billing_enabled"
 	// OpenAIDefaultFastPricingEnabledKey opts in to catalog pricing for client-requested Fast.
 	OpenAIDefaultFastPricingEnabledKey = "openai_default_fast_pricing_enabled"
+	// OpenAIIgnoreEncryptedHistoryKey controls recovery when this API Key provider precedes OAuth.
+	OpenAIIgnoreEncryptedHistoryKey = "openai_ignore_encrypted_history"
 )
 
 // openAIBillingFields lists the independently editable pricing switches and
@@ -73,8 +75,8 @@ func (r *Record) supportsOpenAIBillingConfiguration() bool {
 }
 
 // HasOpenAIConfigurationPatch reports whether a patch supplies an OpenAI
-// billing, workload, text-route, or continuation key. Presence includes null
-// and invalid values so callers validate their targets and supplied input.
+// billing, workload, route, continuation, or encrypted-history key. Presence
+// includes null and invalid values so callers validate the target and supplied input.
 func HasOpenAIConfigurationPatch(credentials, extra map[string]any) bool {
 	return hasOpenAIBillingPatch(extra) || hasOpenAIProtocolPatch(credentials, extra)
 }
@@ -89,7 +91,9 @@ func hasOpenAIBillingPatch(extra map[string]any) bool {
 	return false
 }
 
-// hasOpenAIProtocolPatch reports whether the patch changes OpenAI API Key protocol settings.
+// hasOpenAIProtocolPatch reports whether a patch supplies OpenAI API Key
+// protocol or historical replay settings. The caller uses this to restrict
+// keys that require API Key authentication on the source provider.
 func hasOpenAIProtocolPatch(credentials, extra map[string]any) bool {
 	if credentials != nil {
 		if _, ok := credentials[OpenAIWorkloadCapabilitiesCredentialKey]; ok {
@@ -105,6 +109,7 @@ func hasOpenAIProtocolPatch(credentials, extra map[string]any) bool {
 	for _, key := range []string{
 		ExtraKeyTextRouteMode,
 		ExtraKeyResponsesContinuationSupported,
+		OpenAIIgnoreEncryptedHistoryKey,
 		LegacyOpenAIResponsesModeExtraKey,
 	} {
 		if _, ok := extra[key]; ok {
@@ -133,6 +138,7 @@ func validateOpenAIBillingConfiguration(extra map[string]any) error {
 // return nil. OpenAI records validate image-driver overrides and normalize
 // compaction switches first. OpenAI API Key and OAuth records also validate
 // their supplied billing switches before API-key-specific processing.
+// OpenAI API Keys also validate the optional encrypted history setting.
 //
 // API-key credentials and Extra are shallow-copied before compatibility
 // validation. Merely having UpstreamProtocolsKey suppresses workload and
@@ -173,6 +179,9 @@ func NormalizeOpenAIAPIKeyConfiguration(provider *Record) error {
 		provider.Extra = make(map[string]any)
 	}
 
+	if err := validateOpenAIIgnoreEncryptedHistory(provider.Extra); err != nil {
+		return err
+	}
 	_, unified := provider.Credentials[UpstreamProtocolsKey]
 	if err := NormalizeOpenAIWorkloadCapabilities(provider.Credentials, !unified); err != nil {
 		return err
@@ -187,8 +196,8 @@ func NormalizeOpenAIAPIKeyConfiguration(provider *Record) error {
 // NormalizeOpenAIAPIKeyConfigurationPatch validates and rewrites supplied
 // compatibility fields in the caller's maps. Nil maps and absent settings are
 // skipped, while explicit null workload or continuation values receive their
-// defined defaults. Billing switches require booleans and are checked before
-// compatibility changes.
+// defined defaults. Billing and encrypted-history switches require booleans
+// and are checked before compatibility changes.
 //
 // Legacy keys take priority in an edit: their presence deletes echoed current
 // workload or text-route keys before normalization. Full-record normalization
@@ -197,6 +206,9 @@ func NormalizeOpenAIAPIKeyConfiguration(provider *Record) error {
 // leave preceding edits applied. Callers preserve any desired input snapshot
 // before invoking this mutating operation.
 func NormalizeOpenAIAPIKeyConfigurationPatch(credentials, extra map[string]any) error {
+	if err := validateOpenAIIgnoreEncryptedHistory(extra); err != nil {
+		return err
+	}
 	if err := validateOpenAIBillingConfiguration(extra); err != nil {
 		return err
 	}
@@ -397,5 +409,16 @@ func NormalizeOpenAIResponsesContinuationSupported(extra map[string]any, applyDe
 		)
 	}
 	extra[ExtraKeyResponsesContinuationSupported] = supported
+	return nil
+}
+
+// validateOpenAIIgnoreEncryptedHistory requires a boolean when the source
+// provider supplies the recovery setting. An omitted value remains disabled.
+func validateOpenAIIgnoreEncryptedHistory(extra map[string]any) error {
+	if value, supplied := extra[OpenAIIgnoreEncryptedHistoryKey]; supplied {
+		if _, ok := value.(bool); !ok {
+			return infraerrors.BadRequest("OPENAI_IGNORE_ENCRYPTED_HISTORY_INVALID", OpenAIIgnoreEncryptedHistoryKey+" must be a boolean")
+		}
+	}
 	return nil
 }

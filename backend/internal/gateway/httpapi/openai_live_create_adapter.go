@@ -2,18 +2,23 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/tidwall/gjson"
 	"go.uber.org/zap"
 
 	"github.com/TokenFlux/TokenRouter/internal/egress"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
+	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewaylive "github.com/TokenFlux/TokenRouter/internal/gateway/live"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/modeltrace"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/session"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
+	provideradapter "github.com/TokenFlux/TokenRouter/internal/provider/provider"
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
@@ -72,6 +77,8 @@ func (p *liveCreatePorts) Select(ctx context.Context, groupID *int64, model stri
 	result := &gatewaylive.Candidate{Acquired: selection.Acquired, ReleaseFunc: selection.ReleaseFunc}
 	if selection.Provider != nil {
 		result.ID = selection.Provider.Record.ID
+		result.Platform = selection.Provider.Record.Platform
+		result.RetryLimit = selection.Provider.View().GetPoolModeRetryCount()
 		result.Concurrency = selection.Provider.Record.Concurrency
 		result.Target = &liveCreateTarget{service: p.service, provider: selection.Provider, groupID: groupID}
 	}
@@ -159,4 +166,31 @@ func (t *liveCreateTarget) Create(ctx context.Context, request *session.LiveCall
 		return nil, err
 	}
 	return &gatewaylive.Created{SDP: created.SDP, CallID: created.CallID, Location: created.Location}, nil
+}
+
+// RetryFailure returns explicit replay permission for a known HTTP rejection.
+// Live creation lacks an OAuth health-derived retry window here; an existing
+// classified opt-in or configured pool rule is required before repeating it.
+// Transport errors remain outside this same-account rate-limit classification.
+func (t *liveCreateTarget) RetryFailure(err error) *failover.FailureInfo {
+	var upstreamErr *forwardcore.UpstreamFailoverError
+	if !errors.As(err, &upstreamErr) {
+		return nil
+	}
+	retained := *upstreamErr
+	retained.Platform = t.provider.Record.Platform
+	if failover.IsOpenAIRateLimit(t.provider.Record.Platform, retained.StatusCode) {
+		disposition, _ := provideradapter.ClassifyOpenAI429(retained.ResponseHeaders, retained.ResponseBody)
+		quotaType := gjson.GetBytes(retained.ResponseBody, "error.type").String()
+		quotaCode := gjson.GetBytes(retained.ResponseBody, "error.code").String()
+		if disposition != providercore.OpenAI429Transient || quotaType == "usage_limit_reached" || quotaCode == "insufficient_quota" {
+			// Confirmed quota exhaustion cannot acquire replay permission from pool
+			// configuration; retain the response while closing same-account recovery.
+			retained.RetryableOnSameProvider = false
+			return retained.RetryFailure()
+		}
+	}
+	retained.RetryableOnSameProvider = retained.RetryableOnSameProvider ||
+		t.provider.View().IsPoolMode() && t.provider.View().IsPoolModeRetryableStatus(retained.StatusCode)
+	return retained.RetryFailure()
 }

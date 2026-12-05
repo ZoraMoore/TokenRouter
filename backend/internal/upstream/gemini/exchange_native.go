@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	logger "github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 )
@@ -72,10 +73,13 @@ type ExchangeOptions struct {
 	// handling, including a nonnil replacement when matched. It owns any original
 	// stream consumed or replaced during evaluation.
 	CheckPolicy func(context.Context, *http.Response) (bool, *http.Response) // error-policy evaluation and response replacement
-	ShouldRetry func(int) bool                                               // HTTP status retry eligibility
-	OnStatus    func(context.Context, int, http.Header, []byte)              // early throttle observation callback
-	Observe     func(ExchangeNotice)                                         // exchange diagnostic observation callback
-	SetError    func(int, string, string)                                    // terminal error state callback
+	// Wait optionally limits active retry waiting with a caller-owned allowance.
+	// False stops retries; a live context preserves HTTP failure or configured count estimation.
+	Wait        func(context.Context, time.Duration) bool
+	ShouldRetry func(int) bool                                  // HTTP status retry eligibility
+	OnStatus    func(context.Context, int, http.Header, []byte) // early throttle observation callback
+	Observe     func(ExchangeNotice)                            // exchange diagnostic observation callback
+	SetError    func(int, string, string)                       // terminal error state callback
 	// Message extracts error text; Detail extracts diagnostic body text.
 	Message, Detail func([]byte) string
 	Sanitize        func(string) string // diagnostic text redaction callback
@@ -106,7 +110,9 @@ type ExchangeResult struct {
 // Transport retries use the same attempt count and a cancellable backoff
 // wait. Native fallback can instead return an independent estimated token
 // count after eligible retry exhaustion; that result is separate from server
-// usage. ExternalRetry disables local retries and count estimates.
+// usage. ExternalRetry disables local retries and count estimates. An optional
+// Wait callback can end local waiting while the request remains live; HTTP
+// failures then retain their status and readable body for caller policy.
 func ExchangeNative(ctx context.Context, options ExchangeOptions) (ExchangeResult, error) {
 	maxAttempts := options.MaxRetries
 	// External retry ownership limits this exchange to one dispatch, returning
@@ -155,8 +161,17 @@ func ExchangeNative(ctx context.Context, options ExchangeOptions) (ExchangeResul
 			// dispatch loop.
 			if attempt < maxAttempts {
 				logger.LegacyPrintf("service.gemini_messages_compat", "Gemini provider %d: upstream request failed, retry %d/%d: %v", options.ProviderID, attempt, maxAttempts, err)
-				if !SleepGeminiBackoff(ctx, attempt) {
-					return ExchangeResult{}, ctx.Err()
+				if !sleepGeminiBackoff(ctx, attempt, options.Wait) {
+					if ctx.Err() != nil {
+						return ExchangeResult{}, ctx.Err()
+					}
+					// Counting can still produce its established local estimate after active
+					// waiting ends; transport failure does not become observed server usage.
+					if options.CountFallback {
+						estimated := options.EstimateCount()
+						return ExchangeResult{EstimatedTokens: &estimated}, nil
+					}
+					return ExchangeResult{}, options.FinalError("Upstream request failed: " + safeErr)
 				}
 				continue
 			}
@@ -222,10 +237,15 @@ func ExchangeNative(ctx context.Context, options ExchangeOptions) (ExchangeResul
 				})
 
 				logger.LegacyPrintf("service.gemini_messages_compat", "Gemini provider %d: upstream status %d, retry %d/%d", options.ProviderID, resp.StatusCode, attempt, maxAttempts)
-				if !SleepGeminiBackoff(ctx, attempt) {
-					return ExchangeResult{}, ctx.Err()
+				if !sleepGeminiBackoff(ctx, attempt, options.Wait) {
+					if ctx.Err() != nil {
+						return ExchangeResult{}, ctx.Err()
+					}
+					// The request remains live after wait exhaustion. Reconstruct its last
+					// HTTP failure below so outer policy retains status, headers, and body.
+				} else {
+					continue
 				}
-				continue
 			}
 			// After the eligible HTTP retry budget ends, return the configured count
 			// estimate separately from usage; policy matches and recognized scope

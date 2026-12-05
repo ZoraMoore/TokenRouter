@@ -181,6 +181,7 @@ export function createProviderFormDraft(mode: ProviderFormMode = 'edit') {
     customBaseUrlEnabled: ref(false), // Anthropic relay address switch.
     customBaseUrl: ref(''), // Anthropic custom relay address.
     openaiPassthroughEnabled: ref(false), // OpenAI direct forwarding switch.
+    openAIIgnoreEncryptedHistory: ref(false), // API Key handoff recovery switch.
     openAIResponseTierBillingEnabled: ref(false), // OpenAI response-tier billing switch.
     openaiFlattenNamespacesEnabled: ref(false), // OAuth namespace flattening switch.
     editPlanType: ref<string>(''), // Manual subscription tier override.
@@ -280,6 +281,7 @@ export function resetAnthropicOAuthControlDraft(draft: ProviderFormDraft) {
 // resetOpenAIScopedDraft restores OpenAI-specific billing, client, image, and compatibility fields.
 export function resetOpenAIScopedDraft(draft: ProviderFormDraft) {
   draft.openaiPassthroughEnabled.value = false
+  draft.openAIIgnoreEncryptedHistory.value = false
   draft.openAIResponseTierBillingEnabled.value = false
   draft.openaiFlattenNamespacesEnabled.value = false
   draft.editPlanType.value = ''

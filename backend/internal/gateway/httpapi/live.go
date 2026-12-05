@@ -156,12 +156,14 @@ func NewLiveHandler(ports LiveHTTPPorts) *LiveHandler { return &LiveHandler{port
 // Key model redirects and additional tool-model redirects are applied before
 // moderation, and funding succeeds before immediate user-slot acquisition.
 //
-// The ordinary user slot is released when this HTTP call returns. Create
-// receives captured creator identity, subscription and mapping rules,
-// allowing its separate Live lease to account for the session afterward. The
-// public Location follows the matched route family, while upstream SDP
-// remains the returned answer. Creation failures are translated through
-// WriteLiveCreateError before any success response.
+// The ordinary user slot is released when this HTTP call returns. Routes must
+// run TextRequestTiming first: its admission budget records that user slot so
+// Create can transfer it into the session lease. Create receives captured
+// creator identity, subscription and mapping rules, allowing its separate Live
+// lease to account for the session afterward. The public Location follows the
+// matched route family, while upstream SDP remains the returned answer.
+// Creation failures are translated through WriteLiveCreateError before any
+// success response.
 func (h *LiveHandler) Live(c *gin.Context) {
 	done, accepted := h.BeginRequest(c, "openai")
 	if !accepted {

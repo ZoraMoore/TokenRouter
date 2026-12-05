@@ -1,6 +1,7 @@
 package openai
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -231,4 +232,50 @@ func TestStripResponsesEncryptedReasoningBytes_LosslessCleanup(t *testing.T) {
 		assert.False(t, changed)
 		assert.Equal(t, string(raw), string(stripped))
 	})
+}
+
+// TestPrepareRejectedAgentHistoryMatchesOutboundEvidence covers a removed ID and
+// a nested encrypted field. It preserves summaries and number literals, and rejects
+// ambiguous identity, remote history, and a message belonging to the current task.
+func TestPrepareRejectedAgentHistoryMatchesOutboundEvidence(t *testing.T) {
+	old := `{"type":"agent_message","author":"worker","recipient":"parent","content":[{"type":"encrypted_content","encrypted_content":"secret"},{"type":"text","text":"visible"}],"summary":"summary"}`
+	named := strings.Replace(old, `"type":`, `"id":"amsg_old","type":`, 1)
+	user := `{"type":"message","role":"user","content":"new task","extra":9007199254740993}`
+	rejectedID := `{"error":{"code":"invalid_encrypted_content","message":"Could not read amsg_old."}}`
+	rejectedField := `{"error":{"code":"invalid_encrypted_content","param":"input[0].content[0].encrypted_content"}}`
+	request := func(items ...string) []byte {
+		return []byte(`{"input":[` + strings.Join(items, ",") + `]}`)
+	}
+	for _, test := range []struct {
+		name     string // rejection or history scenario
+		original []byte // client request before OAuth preparation
+		outbound []byte // prepared bytes sent upstream
+		rejected string // upstream structured rejection
+		repair   bool   // whether changed bytes are safe
+	}{
+		{"removed ID", request(named, user), request(old, user), rejectedID, true},
+		{"nested field", request(named, user), request(old, user), rejectedField, true},
+		{"ambiguous ID", request(named, old, user), request(old, old, user), rejectedID, false},
+		{"current task", request(user, named), request(user, old), rejectedID, false},
+		{"remote reference", request(named, `{"type":"item_reference","id":"amsg_old"}`, user), request(old, user), rejectedID, false},
+		{"unpaired tool output", request(named, user), request(old, `{"type":"function_call_output","call_id":"call_missing","output":"result"}`, user), rejectedID, false},
+		{"other fragment", request(named, user), request(old, user), strings.Replace(rejectedField, "content[0]", "content[1]", 1), false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got, targeted := PrepareRejectedAgentHistory(test.original, test.outbound, []byte(test.rejected))
+			require.True(t, targeted)
+			if !test.repair {
+				require.Nil(t, got)
+				return
+			}
+			require.Contains(t, string(got), user)
+			require.Contains(t, string(got), "visible")
+			require.Contains(t, string(got), "summary")
+			require.NotContains(t, string(got), "secret")
+			require.Contains(t, string(test.outbound), "secret")
+		})
+	}
+	_, targeted := PrepareRejectedAgentHistory(request(named, user), request(old, user),
+		[]byte(`{"error":{"code":"invalid_encrypted_content","message":"Could not decrypt reasoning."}}`))
+	require.False(t, targeted)
 }

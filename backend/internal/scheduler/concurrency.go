@@ -154,12 +154,6 @@ type ConcurrencyCache interface {
 	// separately, so callers retain normal release and expiry handling alongside
 	// this discovery path.
 	CleanupExpiredProviderSlotKeys(ctx context.Context) error
-
-	// CleanupStaleProcessSlots removes ordinary members outside
-	// activeRequestPrefix and resets stale waiting state under the Redis
-	// adapter's startup sweep. Callers supply this process prefix; multi-instance
-	// startup coordination is outside this method's interface.
-	CleanupStaleProcessSlots(ctx context.Context, activeRequestPrefix string) error
 }
 
 // APIKeyConcurrencyCache supplies active-request statistics and their
@@ -469,12 +463,6 @@ func initRequestIDPrefix() string {
 	return "r" + strconv.FormatUint(fallback, 36)
 }
 
-// RequestIDPrefix returns the stable process prefix used by internal
-// cache-member identities.
-func RequestIDPrefix() string {
-	return requestIDPrefix
-}
-
 // GenerateRequestID combines the fixed process prefix with an atomically
 // allocated base36 sequence. Concurrent calls share that sequence; these IDs
 // identify owned cache members, while gateway request correlation uses its
@@ -501,17 +489,6 @@ func NewConcurrencyService(cache ConcurrencyCache, options ...Diagnostics) *Conc
 	}
 	svc.SetProviderLoadBatchCacheTTL(defaultProviderLoadBatchCacheTTL)
 	return svc
-}
-
-// CleanupStaleProcessSlots delegates startup cleanup using this process's
-// request prefix. Missing receiver or cache skips the sweep; the Redis adapter
-// removes other prefixes, so callers coordinate startup consistently with
-// their deployment's process ownership.
-func (s *ConcurrencyService) CleanupStaleProcessSlots(ctx context.Context) error {
-	if s == nil || s.cache == nil {
-		return nil
-	}
-	return s.cache.CleanupStaleProcessSlots(ctx, RequestIDPrefix())
 }
 
 // AcquireOpenAIWSIngressLease reserves an API-key ingress member and starts
@@ -614,9 +591,11 @@ func (s *ConcurrencyService) acquireProviderSlot(ctx context.Context, providerID
 	}
 
 	if acquired {
+		forget := rememberOrdinarySlot(ctx, "provider", providerID, requestID)
 		return &AcquireResult{
 			Acquired: true,
 			ReleaseFunc: func() {
+				forget()
 				bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
 				// Cleanup uses an independent request budget because the original context
@@ -655,9 +634,11 @@ func (s *ConcurrencyService) acquireUserSlot(ctx context.Context, userID int64, 
 	}
 
 	if acquired {
+		forget := rememberOrdinarySlot(ctx, "user", userID, requestID)
 		return &AcquireResult{
 			Acquired: true,
 			ReleaseFunc: func() {
+				forget()
 				bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
 				// Cleanup uses an independent request budget because the original context

@@ -699,6 +699,8 @@ func (s *Antigravity) classifyAntigravityConvertedStreamFailure(
 		s.handleUpstreamError(ctx, prefix, targetProvider, streamErr.Status, upstreamHeaders, body, originalModel, 0, "", isStickySession)
 
 		if !committed {
+			// An error-only stream leaves the client replayable. Switch directly for
+			// unchanged project parameters, preserving time to select a replacement.
 			if streamErr.Status == http.StatusBadRequest && upstream.IsGoogleProjectConfigError(strings.ToLower(upstreamMsg)) {
 				logging.LegacyPrintf(
 					"gateway.antigravity",
@@ -719,10 +721,9 @@ func (s *Antigravity) classifyAntigravityConvertedStreamFailure(
 				})
 				return antigravity.ConvertedStreamFailure{
 					Failover: &forwardcore.UpstreamFailoverError{
-						StatusCode:              streamErr.Status,
-						ResponseBody:            body,
-						ResponseHeaders:         upstreamHeaders.Clone(),
-						RetryableOnSameProvider: true,
+						StatusCode:      streamErr.Status,
+						ResponseBody:    body,
+						ResponseHeaders: upstreamHeaders.Clone(),
 					},
 				}, false
 			}
@@ -1013,7 +1014,7 @@ func (s *Antigravity) handleAntigravityConvertedTransportError(
 // response across Anthropic Messages, OpenAI Responses, and OpenAI Chat
 // Completions. Messages prompt-length HTTP 400 returns a typed
 // PromptTooLongError before health observation, Google project-configuration
-// HTTP 400 requests retryable failover, OpenAI HTTP 401 attaches credential
+// HTTP 400 requests a provider switch, OpenAI HTTP 401 attaches credential
 // rejection metadata, and terminal errors render in source's client format.
 // Retry-applied rate-limit health effects are reused instead of repeated.
 func (s *Antigravity) handleAntigravityConvertedHTTPError(
@@ -1070,8 +1071,10 @@ func (s *Antigravity) handleAntigravityConvertedHTTPError(
 		s.handleUpstreamError(ctx, prefix, targetProvider, resp.StatusCode, resp.Header, respBody, originalModel, 0, "", isStickySession)
 	}
 
-	// Recognized Google project-configuration HTTP 400 errors request replayable
-	// failover after health observation so the outer loop can retry or switch.
+	// Recognized Google project-configuration HTTP 400 errors retain health
+	// observation and switch providers directly. Replaying unchanged project
+	// credentials cannot repair this error and would consume the shared admission
+	// budget before a healthy replacement provider can execute.
 	if resp.StatusCode == http.StatusBadRequest && upstream.IsGoogleProjectConfigError(strings.ToLower(upstreamMsg)) {
 		logging.LegacyPrintf(
 			"gateway.antigravity",
@@ -1091,10 +1094,9 @@ func (s *Antigravity) handleAntigravityConvertedHTTPError(
 			Detail:             upstreamDetail,
 		})
 		return &forwardcore.UpstreamFailoverError{
-			StatusCode:              resp.StatusCode,
-			ResponseBody:            respBody,
-			ResponseHeaders:         resp.Header.Clone(),
-			RetryableOnSameProvider: true,
+			StatusCode:      resp.StatusCode,
+			ResponseBody:    respBody,
+			ResponseHeaders: resp.Header.Clone(),
 		}
 	}
 

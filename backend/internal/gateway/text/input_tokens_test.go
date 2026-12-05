@@ -3,6 +3,7 @@ package text
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -17,6 +18,7 @@ import (
 // inputTokenFixture supplies input-count outcomes and records selection,
 // exclusions and terminal handling.
 type inputTokenFixture struct {
+	platform string // selected count provider platform
 	// ctx is returned for same-provider waiting. Tests supply a nonnil context,
 	// including an already canceled one to stop before the next scripted count.
 	ctx               context.Context // context used for retry waiting
@@ -40,7 +42,7 @@ func (p *inputTokenFixture) Select(ids map[int64]struct{}) (Selection, bool, err
 	p.selected++
 	_, yes := ids[1]
 	p.excluded = append(p.excluded, yes)
-	return Selection{Provider: provider.ProviderSnapshot{ID: 1}, RetryLimit: 1}, true, nil
+	return Selection{Provider: provider.ProviderSnapshot{ID: 1, Platform: p.platform}, RetryLimit: 1}, true, nil
 }
 
 // SelectionFailed records terminal input-count selection handling for fixture
@@ -138,4 +140,36 @@ func TestInputTokensAdmissionBudgetExhaustionDeliversFailure(t *testing.T) {
 		require.Equal(t, 1, p.forwarded)
 		require.NoError(t, ctx.Err())
 	})
+}
+
+// TestOpenAIInputTokenRateLimitExhaustionRetainsAccount rejects upstream local
+// replay on an OpenAI count request. Another selectable provider cannot turn
+// exhausted upstream retries into authorization to change credentials.
+func TestOpenAIInputTokenRateLimitExhaustionRetainsAccount(t *testing.T) {
+	p := &inputTokenFixture{platform: "openai", ctx: context.Background(), results: []*AttemptFailure{{Cause: errors.New("limited"), Policy: &failover.FailureInfo{StatusCode: 429, RetryNext: true}}, nil}}
+	RunInputTokens(p, 2)
+	require.Equal(t, 1, p.forwarded)
+	require.True(t, p.exhausted)
+}
+
+// TestOpenAIInputTokenRateLimitWaitCannotRenewBudget supplies a provider wait
+// beyond the request allowance and a deadline shorter than its wait. Neither
+// condition authorizes dispatch to the selected or another account afterward.
+func TestOpenAIInputTokenRateLimitWaitCannotRenewBudget(t *testing.T) {
+	for _, budget := range []bool{false, true} {
+		t.Run(fmt.Sprintf("budget=%t", budget), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx := context.Background()
+				if budget {
+					ctx = scheduler.WithAdmissionBudget(ctx)
+				}
+				failure := &AttemptFailure{Cause: errors.New("limited"), Policy: &failover.FailureInfo{StatusCode: 429, RetryNext: true, RetryableOnSameProvider: true, SameProviderRetryDelay: time.Millisecond, RetryAfterMinimum: 2 * time.Second, SameProviderRetryDeadline: time.Now().Add(time.Second)}}
+				p := &inputTokenFixture{platform: "openai", ctx: ctx, results: []*AttemptFailure{failure, nil}}
+				RunInputTokens(p, 2)
+				require.Equal(t, 1, p.forwarded)
+				require.True(t, p.exhausted)
+				require.Equal(t, []bool{false}, p.excluded)
+			})
+		})
+	}
 }

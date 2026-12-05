@@ -23,6 +23,7 @@ import (
 	provideradapter "github.com/TokenFlux/TokenRouter/internal/provider/provider"
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	openaiws "github.com/TokenFlux/TokenRouter/internal/upstream/openai/ws"
+	usagepg "github.com/TokenFlux/TokenRouter/internal/usage/postgres"
 )
 
 // gateway_openai_text_execution.go constructs shared OpenAI text, Responses,
@@ -98,9 +99,16 @@ func provideOpenAIWebSockets(runtime *ws.Runtime, cfg *config.Config, connection
 
 // provideOpenAIResponses binds Responses execution to the text runtime's
 // request and output instances. text is required, and the assembled lineage and
-// image policy are retained for continuation and response-image decisions.
-func provideOpenAIResponses(text *gatewayhttp.OpenAITextExecutor, choices *selection.Compatible, lineage *gatewayhttp.OpenAIEncryptedLineage, imagePolicy *gatewayadapter.ResponseImagePolicy) *gatewayhttp.OpenAIResponsesExecutor {
-	return &gatewayhttp.OpenAIResponsesExecutor{Requests: text.Requests, Output: text.Output, Text: text, Grok: text.Grok, Lineage: lineage, ImageBridge: imagePolicy}
+// image policy support continuation and response-image decisions. The shared
+// usage store supplies the prior provider policy only on an eligible rejection.
+func provideOpenAIResponses(text *gatewayhttp.OpenAITextExecutor, choices *selection.Compatible, lineage *gatewayhttp.OpenAIEncryptedLineage, imagePolicy *gatewayadapter.ResponseImagePolicy, usageStore *usagepg.Store) *gatewayhttp.OpenAIResponsesExecutor {
+	executor := &gatewayhttp.OpenAIResponsesExecutor{
+		Requests: text.Requests, Output: text.Output, Text: text, Grok: text.Grok, Lineage: lineage, ImageBridge: imagePolicy,
+	}
+	if usageStore != nil {
+		executor.EncryptedHistorySource = usageStore.OpenAIEncryptedHistorySource
+	}
+	return executor
 }
 
 // provideOpenAIAuxiliary constructs auxiliary execution using the text

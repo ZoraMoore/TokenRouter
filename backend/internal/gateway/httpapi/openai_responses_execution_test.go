@@ -38,6 +38,7 @@ import (
 	gatewaytestkit "github.com/TokenFlux/TokenRouter/internal/gateway/testkit"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/tierpolicy"
 	"github.com/TokenFlux/TokenRouter/internal/infra/httpclient/tlsfingerprint"
+	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/ops"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/ir"
 	protocolopenai "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
@@ -8059,4 +8060,152 @@ func TestOpenAIResponsesForward_DeepSeekPreludeIRClientToolsAndLocalRejection(t 
 		require.Equal(t, "tools", gjson.Get(rec.Body.String(), "error.param").String())
 		require.Empty(t, up.bodies)
 	})
+}
+
+// TestOpenAIOAuthAgentHistoryRecovery exercises a source handoff with inline tool history.
+// Only final OAuth output reaches the caller, and the second request changes just the rejected item.
+func TestOpenAIOAuthAgentHistoryRecovery(t *testing.T) {
+	for _, test := range []struct {
+		name         string // rejection or response scenario
+		stream       bool   // downstream uses SSE
+		firstSuccess bool   // initial ciphertext accepted
+		disabled     bool   // source lookup denies replay
+		retryFailure bool   // replacement receives a new HTTP failure
+		busyWriter   bool   // downstream has already seen business data
+		heartbeat    bool   // queue has written only an SSE heartbeat
+		lookupError  bool   // source policy read fails
+		cancelLookup bool   // client leaves during source policy lookup
+	}{
+		{name: "JSON"},
+		{name: "SSE", stream: true},
+		{name: "initial success", firstSuccess: true},
+		{name: "source disabled", disabled: true},
+		{name: "final upstream failure", retryFailure: true},
+		{name: "business output exposed", busyWriter: true},
+		{name: "queue heartbeat", stream: true, heartbeat: true},
+		{name: "source lookup unavailable", lookupError: true},
+		{name: "client canceled during source lookup", cancelLookup: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			stream := test.stream
+			body := []byte(fmt.Sprintf(`{"model":"gpt-5.6-sol","stream":%t,"input":[{"type":"agent_message","id":"amsg_fixture","author":"worker","recipient":"parent","encrypted_content":"opaque","summary":[{"type":"summary_text","text":"kept summary"}]},{"type":"reasoning","encrypted_content":"other-secret"},{"type":"function_call","name":"fetch","call_id":"call_fixture","arguments":"{\"n\":9007199254740993}"},{"type":"function_call_output","call_id":"call_fixture","output":"done"},{"type":"message","role":"user","content":[{"type":"input_text","text":"Continue the task"}]}]}`, stream))
+			success := `{"id":"resp_final","usage":{"input_tokens":1,"output_tokens":2}}`
+			contentType := "application/json"
+			if stream {
+				contentType = "text/event-stream"
+				success = "data: {\"type\":\"response.output_text.delta\",\"delta\":\"final answer\"}\n\n" +
+					"data: {\"type\":\"response.completed\",\"response\":" + success + "}\n\n"
+			}
+			upstream := &auxiliaryHTTPRecorder{responses: []*http.Response{
+				{StatusCode: http.StatusBadRequest, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"error":{"code":"invalid_encrypted_content","type":"invalid_request_error","message":"Cannot decrypt item 'amsg_fixture'."}}`))},
+				{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {contentType}}, Body: io.NopCloser(strings.NewReader(success))},
+			}}
+			if test.firstSuccess {
+				upstream.responses = upstream.responses[1:]
+			}
+			if test.retryFailure {
+				upstream.responses[1] = &http.Response{
+					StatusCode: http.StatusTooManyRequests, Header: http.Header{},
+					Body: io.NopCloser(strings.NewReader(`{"error":{"code":"rate_limit","message":"retry rate limited"}}`)),
+				}
+			}
+			svc := newResponsesFixture(responsesFixtureInputs{options: &responsesFixtureOptions{}, transport: upstream})
+			queries := 0
+			started := time.Now()
+			clientCtx, cancel := context.WithCancel(t.Context())
+			t.Cleanup(cancel)
+			svc.EncryptedHistorySource = func(_ context.Context, keyID, groupID int64, sessionID string, before time.Time, targetID int64) (int64, error) {
+				queries++
+				require.Equal(t, int64(17), keyID)
+				require.Equal(t, int64(23), groupID)
+				require.Equal(t, "shared-session", sessionID)
+				require.Equal(t, started, before)
+				require.Equal(t, int64(42), targetID)
+				if test.disabled {
+					return 0, nil
+				}
+				if test.lookupError {
+					return 0, errors.New("fixture lookup error")
+				}
+				if test.cancelLookup {
+					cancel()
+				}
+				return 31, nil
+			}
+			provider := &gatewayprovider.ExecutionProvider{Record: providercore.Record{
+				ID: 42, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth, Concurrency: 1,
+				Credentials: map[string]any{"access_token": "test"},
+			}}
+			ctx := context.WithValue(clientCtx, telemetry.RequestStartedAt, started)
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil).WithContext(ctx)
+			c.Request.Header.Set("session_id", "shared-session")
+			initialGroupID, effectiveGroupID := int64(19), int64(23)
+			c.Set("api_key", &apikey.APIKey{ID: 17, GroupID: &initialGroupID})
+			c.Set("gateway_effective_key", &apikey.APIKey{ID: 17, GroupID: &effectiveGroupID})
+			SetOpenAIClientTransport(c, OpenAIClientTransportHTTP)
+
+			if test.busyWriter {
+				_, writeErr := c.Writer.WriteString("earlier business output")
+				require.NoError(t, writeErr)
+			}
+			if test.heartbeat {
+				c.Writer.Header().Set("Content-Type", "text/event-stream")
+				count, writeErr := c.Writer.WriteString(": waiting\n\n")
+				require.NoError(t, writeErr)
+				RecordStreamHeartbeat(c, count)
+			}
+			result, err := svc.Forward(ctx, c, provider, body)
+			switch {
+			case test.firstSuccess:
+				require.NoError(t, err)
+				require.Contains(t, rec.Body.String(), "resp_final")
+				require.Len(t, upstream.bodies, 1)
+				require.Zero(t, queries)
+				require.Equal(t, "opaque", gjson.GetBytes(upstream.bodies[0], "input.0.encrypted_content").String())
+				return
+			case test.disabled || test.busyWriter || test.lookupError || test.cancelLookup:
+				require.Error(t, err)
+				require.Len(t, upstream.bodies, 1)
+				if test.busyWriter {
+					require.Zero(t, queries)
+				} else {
+					require.Equal(t, 1, queries)
+					require.Equal(t, http.StatusBadRequest, rec.Code)
+				}
+				return
+			case test.retryFailure:
+				require.Error(t, err)
+				var failover *forwardcore.UpstreamFailoverError
+				require.False(t, errors.As(err, &failover))
+				require.Nil(t, result)
+				require.Equal(t, 1, queries)
+				require.Len(t, upstream.bodies, 2)
+				require.Equal(t, http.StatusTooManyRequests, rec.Code)
+				require.NotContains(t, rec.Body.String(), "invalid_encrypted_content")
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			require.Equal(t, 1, queries)
+			require.Len(t, upstream.bodies, 2)
+			first, second := upstream.bodies[0], upstream.bodies[1]
+			require.Equal(t, "amsg_fixture", gjson.GetBytes(first, "input.0.id").String())
+			require.Equal(t, "opaque", gjson.GetBytes(first, "input.0.encrypted_content").String())
+			require.False(t, gjson.GetBytes(second, "input.0.encrypted_content").Exists())
+			require.Equal(t, "assistant", gjson.GetBytes(second, "input.0.role").String())
+			for _, value := range []string{"kept summary", "worker", "parent"} {
+				require.Contains(t, gjson.GetBytes(second, "input.0.content.0.text").String(), value)
+			}
+			for _, path := range []string{"model", "input.1", "input.2", "input.3", "input.4"} {
+				require.Equal(t, gjson.GetBytes(first, path).Raw, gjson.GetBytes(second, path).Raw)
+			}
+			require.Equal(t, http.StatusOK, rec.Code)
+			require.Contains(t, rec.Body.String(), "resp_final")
+			require.Equal(t, 1, strings.Count(rec.Body.String(), "resp_final"))
+			require.NotContains(t, rec.Body.String(), "invalid_encrypted_content")
+			require.NotContains(t, rec.Body.String(), "call_fixture")
+		})
+	}
 }

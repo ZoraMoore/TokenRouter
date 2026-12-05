@@ -3,11 +3,13 @@ package googleforward_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -20,6 +22,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/gateway/provider/googleforward"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // TestOpenCodeGeminiRetriesUseOuterBudget returns quota failures on repeated
@@ -284,5 +287,97 @@ func TestThirdPartyGeminiAPIKeyUsesExternalRetry(t *testing.T) {
 			require.Equal(t, pool, failure.RetryableOnSameProvider)
 			require.Zero(t, writer.Body.Len())
 		})
+	}
+}
+
+// TestGeminiGenerationBackoffSharesAdmissionBudget retains slow upstream execution
+// outside the retry allowance. Native and converted calls share one cumulative
+// second of active waiting across repeated attempts on the same request.
+func TestGeminiGenerationBackoffSharesAdmissionBudget(t *testing.T) {
+	for _, native := range []bool{false, true} {
+		t.Run(map[bool]string{false: "converted", true: "native"}[native], func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				stub := &queuedHTTPUpstreamStub{}
+				for range 10 {
+					stub.responses = append(stub.responses, &http.Response{StatusCode: 503, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"error":{"code":503,"message":"busy"}}`))})
+				}
+				// Model execution consumes two seconds per dispatch; only the gaps
+				// between those exchanges may consume the request's admission allowance.
+				stub.onCall = func(*http.Request, *queuedHTTPUpstreamStub) { time.Sleep(2 * time.Second) }
+				svc := newGeminiFixture(geminiDependencies{httpUpstream: stub, cfg: &googleforward.Options{}})
+				value := &gatewayprovider.ExecutionProvider{Record: providercore.Record{ID: 45, Platform: providercore.PlatformGemini, Type: providercore.ProviderTypeAPIKey, Credentials: map[string]any{"api_key": "fixture"}}}
+				ctx := scheduler.WithAdmissionBudget(t.Context())
+				started := time.Now()
+				for range 2 {
+					c, _ := gin.CreateTestContext(httptest.NewRecorder())
+					c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil).WithContext(ctx)
+					output := gatewayhttp.NewGoogleBoundary(c, svc.Options, false)
+					var err error
+					if native {
+						_, err = svc.ForwardNative(ctx, output, value, "gemini-2.5-flash", "generateContent", false, []byte(`{"contents":[{"parts":[{"text":"hi"}]}]}`))
+					} else {
+						_, err = svc.ForwardConverted(ctx, output, value, protocol.ProtocolOpenAIResponses, []byte(`{"model":"gemini-2.5-flash","input":"hi"}`))
+					}
+					var failure *forward.UpstreamFailoverError
+					require.ErrorAs(t, err, &failure)
+					require.Equal(t, 503, failure.StatusCode)
+					require.Contains(t, string(failure.ResponseBody), "busy")
+				}
+				waiting := time.Since(started) - time.Duration(stub.callCount)*2*time.Second
+				require.LessOrEqual(t, waiting, time.Second)
+				require.LessOrEqual(t, stub.callCount, 3)
+			})
+		})
+	}
+}
+
+// TestGeminiCountTokensRetainsFallbackWithAdmissionBudget compares fixed counting
+// with and without a request allowance. Both return an estimate with empty usage;
+// only the request-scoped path must stop active waiting within one second.
+func TestGeminiCountTokensRetainsFallbackWithAdmissionBudget(t *testing.T) {
+	for _, budget := range []bool{false, true} {
+		for _, status := range []int{0, 429, 503} {
+			t.Run(fmt.Sprintf("budget=%t/status=%d", budget, status), func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					stub := &queuedHTTPUpstreamStub{}
+					for range 5 {
+						if status == 0 {
+							stub.errors = append(stub.errors, io.ErrUnexpectedEOF)
+							continue
+						}
+						stub.responses = append(stub.responses, &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"busy"}}`))})
+					}
+					svc := newGeminiFixture(geminiDependencies{httpUpstream: stub, cfg: &googleforward.Options{}, providerRepo: &rateLimit429ProviderRepoStub{}})
+					value := &gatewayprovider.ExecutionProvider{Record: providercore.Record{ID: 46, Platform: providercore.PlatformGemini, Type: providercore.ProviderTypeAPIKey, Credentials: map[string]any{"api_key": "fixture"}}}
+					ctx := t.Context()
+					if budget {
+						ctx = scheduler.WithAdmissionBudget(ctx)
+						// Earlier request admission already consumed three quarters of a second.
+						// Counting must share the remainder rather than install a fresh allowance.
+						previousStage, finish := scheduler.BeginAdmission(ctx)
+						time.Sleep(750 * time.Millisecond)
+						require.NoError(t, previousStage.Err())
+						finish()
+					}
+					rec := httptest.NewRecorder()
+					c, _ := gin.CreateTestContext(rec)
+					c.Request = httptest.NewRequest(http.MethodPost, "/v1beta/models/gemini-2.5-flash:countTokens", nil).WithContext(ctx)
+					started := time.Now()
+					result, err := svc.ForwardNative(ctx, gatewayhttp.NewGoogleBoundary(c, svc.Options, false), value, "gemini-2.5-flash", "countTokens", false, []byte(`{"contents":[{"parts":[{"text":"hello world"}]}]}`))
+					require.NoError(t, err)
+					require.NotNil(t, result)
+					require.Zero(t, result.Usage)
+					require.Equal(t, http.StatusOK, rec.Code)
+					require.JSONEq(t, `{"totalTokens":3}`, rec.Body.String())
+					if budget {
+						require.LessOrEqual(t, time.Since(started), 250*time.Millisecond)
+						require.Equal(t, 1, stub.callCount)
+					} else {
+						require.Equal(t, 5, stub.callCount)
+						require.Greater(t, time.Since(started), time.Second)
+					}
+				})
+			})
+		}
 	}
 }

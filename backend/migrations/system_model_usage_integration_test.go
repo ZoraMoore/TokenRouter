@@ -19,7 +19,7 @@ import (
 )
 
 // system_model_usage_integration_test.go upgrades historical customer rows with
-// migration 304 and checks its write constraints and index eligibility. Minimal
+// migration 321 and checks its write constraints and index eligibility. Minimal
 // pre-migration tables isolate heap preservation, source defaults, and generic
 // query plans from unrelated application schema changes.
 
@@ -116,7 +116,7 @@ func TestSystemModelUsageMigration(t *testing.T) {
 		require.Contains(t, plan, index)
 	}
 
-	// Verify zero rows violate source attribution before applying migration 322,
+	// Verify zero rows violate source attribution before applying migration 339,
 	// then confirm VALIDATE CONSTRAINT flips convalidated without rewriting the heap
 	// and remains idempotent across repeated migration runs.
 	var mismatches int
@@ -125,8 +125,10 @@ func TestSystemModelUsageMigration(t *testing.T) {
 
 	validateContent, err := migrations.FS.ReadFile("339_validate_usage_source_attribution.sql")
 	require.NoError(t, err)
+	// Reuse the first stage's filename because the migration ledger identifies
+	// applied SQL by filename; an alias would rerun its non-idempotent DDL.
 	validateFS := fstest.MapFS{
-		"304_system_model_usage.sql":                &fstest.MapFile{Data: content},
+		"321_system_model_usage.sql":                &fstest.MapFile{Data: content},
 		"339_validate_usage_source_attribution.sql": &fstest.MapFile{Data: validateContent},
 	}
 	require.NoError(t, postgres.ApplyMigrations(ctx, db, validateFS))

@@ -30,7 +30,9 @@ func TestProviderWaitRealRedisClients(t *testing.T) {
 		// Each connection belongs to this test and closes after the later
 		// namespace cleanup has removed any slots surviving a failed assertion.
 		t.Cleanup(func() { require.NoError(t, rdb.Close()) })
-		clients = append(clients, NewConcurrencyCache(rdb, 2, 30).(*concurrencyCache))
+		cache, ok := NewConcurrencyCache(rdb, 2, 30).(*concurrencyCache)
+		require.True(t, ok)
+		clients = append(clients, cache)
 	}
 	t.Cleanup(func() {
 		// Explicit keys cover this test's ordinary admissions and queue writes;
@@ -54,14 +56,12 @@ func TestProviderWaitRealRedisClients(t *testing.T) {
 	results := make([]bool, len(clients))
 	errors := make([]error, len(clients))
 	for i, client := range clients {
-		workers.Add(1)
 		// Workers write separate result cells and finish before assertions;
 		// the channel barrier makes all clients contend for the same free slot.
-		go func() {
-			defer workers.Done()
+		workers.Go(func() {
 			<-start
 			results[i], errors[i] = client.AcquireProviderSlot(ctx, 10, 1, owners[i])
-		}()
+		})
 	}
 	close(start)
 	workers.Wait()

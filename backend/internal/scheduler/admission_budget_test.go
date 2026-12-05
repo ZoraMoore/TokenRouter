@@ -2,10 +2,11 @@ package scheduler
 
 import (
 	"context"
-	"github.com/stretchr/testify/require"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // TestAdmissionBudgetIsShared verifies that serial user and provider stages

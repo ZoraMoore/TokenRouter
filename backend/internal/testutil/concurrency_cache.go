@@ -135,9 +135,3 @@ func (c StubConcurrencyCache) CleanupExpiredProviderSlots(_ context.Context, _ i
 func (c StubConcurrencyCache) CleanupExpiredProviderSlotKeys(_ context.Context) error {
 	return nil
 }
-
-// CleanupStaleProcessSlots accepts process cleanup calls and returns a nil
-// fixture error.
-func (c StubConcurrencyCache) CleanupStaleProcessSlots(_ context.Context, _ string) error {
-	return nil
-}

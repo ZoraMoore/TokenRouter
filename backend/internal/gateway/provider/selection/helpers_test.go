@@ -705,13 +705,6 @@ func (m *mockConcurrencyCache) CleanupExpiredProviderSlotKeys(ctx context.Contex
 	return nil
 }
 
-// CleanupStaleProcessSlots accepts process-slot maintenance and returns success
-// in this fixture. Process ownership is unmodeled, so the requested prefix does
-// not alter the provider outcomes used by later selection calls.
-func (m *mockConcurrencyCache) CleanupStaleProcessSlots(ctx context.Context, activeRequestPrefix string) error {
-	return nil
-}
-
 // GetUsersLoadBatch returns newly allocated idle load values for requested user
 // IDs. The fixture supplies zero occupancy, waiting, and load rate, keeping
 // user load independent of configured provider-capacity scenarios.

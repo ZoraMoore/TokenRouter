@@ -791,7 +791,6 @@ func (s *PlatformSelector) Select(
 			decision.SelectedProviderType = selection.Provider.Type
 			return selection, decision, nil
 		}
-
 	}
 
 	selection, candidateCount, topK, loadSkew, err := s.SelectByLoadBalance(ctx, req)
@@ -956,7 +955,6 @@ func (s *PlatformSelector) SelectBySessionHash(
 	// Denied capacity retains a deferred sticky queue choice. Select tries the
 	// eligible peer pool before returning that choice for actual bounded admission.
 	if s.concurrency != nil {
-
 		return &FlowSelection{
 			Provider: provider,
 			WaitPlan: &ProviderWaitPlan{

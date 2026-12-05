@@ -2,8 +2,10 @@ package text
 
 import (
 	"context"
+	"errors"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // count_tokens.go runs Anthropic-style token-count attempts with provider
@@ -79,12 +81,26 @@ type CountPorts interface {
 // funds work.
 func RunCountTokens(p CountPorts, maxSwitches int, observe failover.Observe) {
 	state := failover.NewFailoverState[*AttemptFailure](maxSwitches, false, observe)
+	var retrySelection Selection
+	var openAIRetryID int64
 	for {
 		selected, err := p.Select(state.FailedProviderIDs)
 		if err != nil {
+			if openAIRetryID > 0 {
+				if errors.Is(err, scheduler.ErrOpenAIRetryProviderBusy) && state.SwitchCount < state.MaxSwitches {
+					state.FailedProviderIDs[openAIRetryID] = struct{}{}
+					state.SwitchCount++
+					prepareAttemptRetry(p, state.LastFailoverErr, false)
+					openAIRetryID = 0
+					continue
+				}
+				p.Exhausted(retrySelection, state.LastFailoverErr)
+				return
+			}
 			p.SelectionFailed(err, state.LastFailoverErr)
 			return
 		}
+		openAIRetryID = 0
 		if !p.Prepare(selected) {
 			return
 		}
@@ -103,6 +119,11 @@ func RunCountTokens(p CountPorts, maxSwitches int, observe failover.Observe) {
 		p.ReleaseSession(selected)
 		switch action {
 		case failover.FailoverContinue:
+			_, switching := state.FailedProviderIDs[selected.Provider.ID]
+			prepareAttemptRetry(p, failure, !switching)
+			if !switching && failover.IsOpenAIRateLimit(selected.Provider.Platform, failure.Policy.StatusCode) {
+				openAIRetryID, retrySelection = selected.Provider.ID, selected
+			}
 			continue
 		case failover.FailoverCanceled:
 			p.Canceled()

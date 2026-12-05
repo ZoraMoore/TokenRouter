@@ -369,13 +369,13 @@ func (s *Gemini) ForwardConverted(
 // exhaustion, whereas Google accounts render source's client error format.
 func (s *Gemini) geminiConvertedExchangeOptions(
 	c *attempt,
-	_ context.Context,
+	ctx context.Context,
 	targetProvider *gatewayprovider.ExecutionProvider,
 	model string,
 	source protocol.ProtocolID,
 	originalModel string,
 ) gemini.ExchangeOptions {
-	options := s.geminiExchangeOptions(c, targetProvider, model)
+	options := s.geminiExchangeOptions(ctx, c, targetProvider, model, false)
 	options.BuildError = func(err error) error {
 		status := http.StatusBadGateway
 		kind := "upstream_error"

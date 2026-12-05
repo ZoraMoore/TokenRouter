@@ -83,6 +83,7 @@ type EntryProvider struct {
 	provider.ProviderSnapshot        // selected provider eligibility snapshot
 	Name                      string // selected provider display name
 	Shadow                    bool   // OAuth shadow provider marker
+	RetryLimit                int    // configured same-provider retry count
 }
 
 // EntrySelection carries the selected provider target and its admission
@@ -116,11 +117,12 @@ type EntryDecision struct {
 type EntryFailure struct {
 	Err        error // underlying provider failure marker
 	StatusCode int   // classified upstream HTTP status
-	// ReportScheduleFailure selects negative feedback before release. RetryNext
-	// separately permits replacement; RunEntry still checks cancellation, the
-	// switch budget, and OAuth 429 stopping policy.
-	ReportScheduleFailure bool // provider health failure feedback
-	RetryNext             bool // replacement provider attempt permitted
+	// ReportScheduleFailure requests negative feedback for this failed attempt.
+	// RetryNext allows recovery before output. RetryFailure carries account-local
+	// replay permission and timing when the upstream OpenAI account returns 429.
+	ReportScheduleFailure bool                  // provider health failure feedback
+	RetryNext             bool                  // replacement provider attempt permitted
+	RetryFailure          *failover.FailureInfo // same-provider retry timing and opt-in metadata
 }
 
 // EntryClose records a recognized client close instruction for entry error

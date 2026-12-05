@@ -3,6 +3,7 @@ package ws
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -18,7 +19,13 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/pkg/requestcontext"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
+
+// entry_test.go exercises WebSocket turn admission and provider replacement
+// with controlled execution callbacks. Fixtures retain real entry orchestration
+// while substituting transport and accounting, allowing tests to observe turn
+// budgets, resource cleanup, and continuation replay without upstream requests.
 
 // errKeyLimitRetry drives the fixture's first-attempt failure so tests can
 // observe one Key reservation retained while entry selects a replacement
@@ -94,6 +101,40 @@ type fastReplayEntry struct {
 	retryPayload        []byte // policy-applied later-turn replay body
 	clientRequestedFast bool   // original later-turn client intent
 	completed           []bool // Fast selections received by completion
+}
+
+// turnBudgetEntry records budgets passed to later-turn retry admission. The
+// inherited target completes one warmup and retries the second logical turn.
+type turnBudgetEntry struct {
+	*fastReplayEntry                // existing replay and completion fixture
+	firstSpend        time.Duration // first-turn admission duration
+	laterSpend        time.Duration // second-turn admission duration
+	fallback          bool          // replacement selection requires explicit provider acquisition
+	userCalls         int           // successful user acquisition count
+	retryRemaining    time.Duration // allowance observed by replacement user acquisition
+	providerRemaining time.Duration // allowance observed by replacement provider acquisition
+}
+
+// openAIRateEntry observes physical reacquisition and provider selection while
+// a scripted upstream reports a retryable OpenAI rate limit before any output.
+type openAIRateEntry struct {
+	*keyLimitEntry                       // shared logical turn admission fixture
+	selected       []int64               // selected provider sequence
+	executions     []int64               // actually executed provider sequence
+	busy           bool                  // physical original capacity is unavailable
+	failure        *failover.FailureInfo // explicit retry metadata override
+	alwaysFail     bool                  // every upstream attempt returns the rate limit
+	selectErr      error                 // pinned qualification failure
+	cancel         context.CancelFunc    // cancellation after the first upstream failure
+	closedFailure  int                   // final classified failure presentations
+	pinDelay       time.Duration         // simulated pinned selection latency
+}
+
+// openAIRateTarget emits one retryable failure before completing the logical turn.
+type openAIRateTarget struct {
+	*keyLimitTarget                  // shared entry target methods
+	entry           *openAIRateEntry // retry and physical capacity observations
+	id              int64            // selected provider identity
 }
 
 // With discards supplied diagnostic fields and returns the fixture's quiet
@@ -628,4 +669,195 @@ func (p *codexCaptureEntry) Select(context.Context, string, string, string, map[
 		ReleaseFunc: func() {},
 		Target:      p.captureTarget,
 	}, EntryDecision{}, nil
+}
+
+// AcquireUser consumes scripted admission time and records the retry allowance.
+// The third acquisition belongs to the failed second turn, so it must use that
+// turn's balance even though the connection's first budget remains reachable.
+func (p *turnBudgetEntry) AcquireUser(ctx context.Context) (func(), bool, error) {
+	p.userCalls++
+	delay := p.firstSpend
+	if p.userCalls == 2 {
+		delay = p.laterSpend
+	}
+	if p.userCalls == 3 {
+		p.retryRemaining = scheduler.AdmissionRemaining(ctx)
+		delay = 50 * time.Millisecond
+	}
+	admission, finish := scheduler.BeginAdmission(ctx)
+	time.Sleep(delay)
+	require.NoError(p.t, admission.Err())
+	finish()
+	return func() {}, true, nil
+}
+
+// AcquireProvider records the fallback's allowance after replacement user
+// acquisition. It returns successful capacity without changing the allowance,
+// leaving assertions to distinguish the second turn from the initial budget.
+func (p *turnBudgetEntry) AcquireProvider(ctx context.Context, _ int64, _ int) (func(), bool, error) {
+	if p.userCalls == 3 {
+		p.providerRemaining = scheduler.AdmissionRemaining(ctx)
+	}
+	return func() {}, true, nil
+}
+
+// Select optionally returns an unacquired replacement with a fixed wait plan.
+// This exercises fallback admission without changing the target selected by the
+// inherited replay fixture or permitting a different continuation owner.
+func (p *turnBudgetEntry) Select(ctx context.Context, previous, hash, model string, excluded map[int64]struct{}, capability, canMove bool, platform string) (*EntrySelection, EntryDecision, error) {
+	selected, decision, err := p.fastReplayEntry.Select(ctx, previous, hash, model, excluded, capability, canMove, platform)
+	if p.fallback && p.userCalls == 3 {
+		selected.Acquired = false
+		selected.WaitPlan = &scheduler.ProviderWaitPlan{ProviderID: selected.Provider.ID, MaxConcurrency: 1}
+	}
+	return selected, decision, err
+}
+
+// TestEntryLaterTurnRetrySharesAdmissionBudget gives consecutive turns distinct
+// allowances before a provider retry. Retry user and fallback-provider admission
+// must retain the current turn's balance rather than borrowing the first turn's.
+func TestEntryLaterTurnRetrySharesAdmissionBudget(t *testing.T) {
+	for _, laterSpend := range []time.Duration{800 * time.Millisecond, 100 * time.Millisecond} {
+		for _, fallback := range []bool{false, true} {
+			t.Run(fmt.Sprintf("later=%s/fallback=%t", laterSpend, fallback), func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					base := &keyLimitEntry{t: t}
+					base.target = &keyLimitTarget{root: base}
+					replay := &fastReplayEntry{keyLimitEntry: base, keyLimitTarget: base.target, retryPayload: []byte(`{"type":"response.create","model":"test"}`)}
+					p := &turnBudgetEntry{fastReplayEntry: replay, firstSpend: 900*time.Millisecond - laterSpend, laterSpend: laterSpend, fallback: fallback}
+					RunEntry(t.Context(), p, EntryInput{Key: &EntryKey{ID: 1}, MaxProviderSwitches: 1}, nil, []byte(`{"model":"test","type":"response.create"}`))
+					require.Equal(t, 3, p.userCalls)
+					require.Equal(t, scheduler.AdmissionLimit-laterSpend, p.retryRemaining)
+					if fallback {
+						require.Equal(t, scheduler.AdmissionLimit-laterSpend-50*time.Millisecond, p.providerRemaining)
+					}
+					require.Equal(t, 2, p.attempts)
+					require.Zero(t, p.active)
+				})
+			})
+		}
+	}
+}
+
+// Select returns a second provider only when the original has been excluded.
+// Recording selections distinguishes retrying the admitted target from entering
+// scheduler eligibility again after upstream rate-limit health changes.
+func (p *openAIRateEntry) Select(ctx context.Context, _ string, _ string, _ string, excluded map[int64]struct{}, _ bool, _ bool, _ string) (*EntrySelection, EntryDecision, error) {
+	id := int64(1)
+	if _, ok := excluded[id]; ok {
+		id = 2
+	}
+	p.selected = append(p.selected, id)
+	if scheduler.OpenAIRateLimitProvider(ctx) > 0 {
+		time.Sleep(p.pinDelay)
+		if p.selectErr != nil {
+			return nil, EntryDecision{}, p.selectErr
+		}
+		if p.busy {
+			return nil, EntryDecision{}, scheduler.ErrOpenAIRetryProviderBusy
+		}
+	}
+	return &EntrySelection{Provider: &EntryProvider{ProviderSnapshot: provider.ProviderSnapshot{ID: id, Platform: "openai", Concurrency: 1, Type: "apikey"}, RetryLimit: 3}, Acquired: true, ReleaseFunc: func() {}, Target: &openAIRateTarget{keyLimitTarget: p.target, entry: p, id: id}}, EntryDecision{}, nil
+}
+
+// Failover classifies the scripted rate limit for logical retry handling.
+func (p *openAIRateEntry) Failover(err error) (*EntryFailure, bool) {
+	if errors.Is(err, errKeyLimitRetry) {
+		failure := p.failure
+		if failure == nil {
+			failure = &failover.FailureInfo{StatusCode: 429, RetryableOnSameProvider: true, SameProviderRetryDelay: time.Millisecond}
+		}
+		return &EntryFailure{Err: err, StatusCode: 429, RetryNext: true, RetryFailure: failure}, true
+	}
+	return nil, false
+}
+
+// AcquireProvider reports only local physical capacity for the original account.
+func (p *openAIRateEntry) AcquireProvider(context.Context, int64, int) (func(), bool, error) {
+	return func() {}, !p.busy, nil
+}
+
+// Run fails once before output and completes the second attempt successfully.
+// Each attempt reports its capture so ordinary resource cleanup follows the
+// same entry hooks as native and HTTP-bridged WebSocket forwarding.
+func (p *openAIRateTarget) Run(ctx context.Context, _ ClientSocket, _ []byte, hooks *EntryHooks) error {
+	p.entry.executions = append(p.entry.executions, p.id)
+	require.NoError(p.entry.t, hooks.BeforeTurn(1))
+	if len(p.entry.executions) == 1 || p.entry.alwaysFail {
+		if p.entry.cancel != nil {
+			p.entry.cancel()
+		}
+		hooks.AfterTurn(TurnCapture{Turn: 1, Err: errKeyLimitRetry})
+		return errKeyLimitRetry
+	}
+	hooks.AfterTurn(TurnCapture{Turn: 1})
+	return nil
+}
+
+// TestOpenAIWebSocketRateLimitRetainsOriginalProvider rejects an upstream 429
+// while local capacity remains available. The same logical request must execute
+// again on provider one instead of selecting provider two through health policy.
+func TestOpenAIWebSocketRateLimitRetainsOriginalProvider(t *testing.T) {
+	base := &keyLimitEntry{t: t, mode: "retry"}
+	base.target = &keyLimitTarget{root: base}
+	ports := &openAIRateEntry{keyLimitEntry: base}
+	RunEntry(t.Context(), ports, EntryInput{Key: &EntryKey{ID: 1}, MaxProviderSwitches: 2}, nil, []byte(`{"model":"test","type":"response.create"}`))
+	require.Equal(t, []int64{1, 1}, ports.executions)
+	require.Equal(t, []int64{1, 1}, ports.selected)
+	require.Equal(t, 1, base.acquired)
+	require.Zero(t, base.active)
+}
+
+// CloseFailover records final provider-error presentation without transport I/O.
+func (p *openAIRateEntry) CloseFailover(*EntryFailure) { p.closedFailure++ }
+
+// TestOpenAIWebSocketRateLimitMovesOnlyForPhysicalBusy distinguishes positive
+// capacity denial from qualification failures, retry refusal, expired budgets,
+// and cancellation. Only the explicit busy sentinel may select provider two.
+func TestOpenAIWebSocketRateLimitMovesOnlyForPhysicalBusy(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		busy          bool
+		qualification bool
+		optOut        bool
+		exhausted     bool
+		cancelled     bool
+		expired       bool
+		expected      []int64
+	}{
+		{name: "physical busy", busy: true, expected: []int64{1, 2}},
+		{name: "qualification rejection", qualification: true, expected: []int64{1}},
+		{name: "upstream opt out", optOut: true, expected: []int64{1}},
+		{name: "retry exhausted", exhausted: true, expected: []int64{1, 1}},
+		{name: "cancelled", cancelled: true, expected: []int64{1}},
+		{name: "retry after exceeds allowance", expired: true, expected: []int64{1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				base := &keyLimitEntry{t: t, mode: "retry"}
+				base.target = &keyLimitTarget{root: base}
+				ports := &openAIRateEntry{keyLimitEntry: base, busy: tc.busy, alwaysFail: tc.exhausted}
+				ports.failure = &failover.FailureInfo{StatusCode: 429, RetryableOnSameProvider: !tc.optOut, SameProviderRetryDelay: time.Millisecond, SameProviderRetryMax: 1}
+				if tc.qualification {
+					ports.selectErr = errors.New("provider no longer eligible")
+				}
+				if tc.cancelled {
+					ports.cancel = cancel
+				}
+				if tc.expired {
+					ports.failure.SameProviderRetryDelay = 2 * time.Second
+				}
+				RunEntry(ctx, ports, EntryInput{Key: &EntryKey{ID: 1}, MaxProviderSwitches: 2}, nil, []byte(`{"model":"test","type":"response.create"}`))
+				require.Equal(t, tc.expected, ports.executions)
+				require.Zero(t, base.active)
+				for _, id := range ports.selected {
+					if !tc.busy {
+						require.EqualValues(t, 1, id)
+					}
+				}
+			})
+		})
+	}
 }

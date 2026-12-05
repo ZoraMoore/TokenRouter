@@ -236,6 +236,7 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 		state := failover.NewFailoverState[*AttemptFailure](options.MaxSwitches, options.HasBoundSession, options.Observe)
 		retryWithFallback := false
 		var capacityErr error
+		var openAIRetryID int64
 		for {
 			if options.StopOnCanceledContext && p.Context().Err() != nil {
 				return
@@ -245,6 +246,17 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 			}
 			selected, err := p.Select(state.FailedProviderIDs)
 			if err != nil {
+				if openAIRetryID > 0 {
+					if errors.Is(err, scheduler.ErrOpenAIRetryProviderBusy) && state.SwitchCount < state.MaxSwitches {
+						state.FailedProviderIDs[openAIRetryID] = struct{}{}
+						state.SwitchCount++
+						prepareAttemptRetry(p, state.LastFailoverErr, false)
+						openAIRetryID = 0
+						continue
+					}
+					p.Exhausted(state.LastFailoverErr, "openai", false)
+					return
+				}
 				if capacityErr != nil && p.Context().Err() != nil {
 					p.Canceled()
 					return
@@ -290,6 +302,14 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 					p.FirstSelectionFailure(acquireErr, fallbackUsed)
 					return
 				}
+				if openAIRetryID > 0 {
+					if state.SwitchCount >= state.MaxSwitches {
+						p.Exhausted(state.LastFailoverErr, "openai", false)
+						return
+					}
+					prepareAttemptRetry(p, state.LastFailoverErr, false)
+					openAIRetryID = 0
+				}
 				// Rejected admission owns no upstream attempt. Retire its session and
 				// consume the existing switch allowance without health or billing feedback.
 				p.Abandon(selected.Provider.ID)
@@ -306,6 +326,7 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 				return
 			}
 			capacityErr = nil
+			openAIRetryID = 0
 			attempt := AttemptState{SwitchCount: state.SwitchCount, ForceCacheBilling: state.ForceCacheBilling}
 			outcome := p.Forward(attempt)
 			if outcome.Stop {
@@ -356,7 +377,11 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 							_, switching := state.FailedProviderIDs[selected.Provider.ID]
 							observer.PrepareRetry(outcome.Failure, !switching)
 						}
-						p.Switched()
+						if failover.IsOpenAIRateLimit(selected.Provider.Platform, outcome.Failure.Policy.StatusCode) {
+							openAIRetryID = selected.Provider.ID
+						} else {
+							p.Switched()
+						}
 						p.Abandon(selected.Provider.ID)
 						continue
 					case failover.FailoverExhausted:

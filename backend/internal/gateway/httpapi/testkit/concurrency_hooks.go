@@ -149,12 +149,6 @@ func (m *ConcurrencyHooks) CleanupExpiredProviderSlotKeys(ctx context.Context) e
 	return nil
 }
 
-// CleanupStaleProcessSlots reports success without tracking fixture process
-// slot ownership.
-func (m *ConcurrencyHooks) CleanupStaleProcessSlots(ctx context.Context, activeRequestPrefix string) error {
-	return nil
-}
-
 // AcquireOpenAIWSIngressLease invokes the configured connection admission hook
 // when present. An absent hook reports no lease with no error, allowing tests
 // to inject ingress capacity independently of user and provider slots.

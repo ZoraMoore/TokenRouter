@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 	sqlutil "github.com/TokenFlux/TokenRouter/internal/infra/postgres"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/pagination"
+	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/usage"
 )
 
@@ -1099,4 +1101,45 @@ func setToSlice(set map[int64]struct{}) []int64 {
 		out = append(out, id)
 	}
 	return out
+}
+
+// OpenAIEncryptedHistorySource returns the immediately preceding different
+// provider ID when its current API Key settings permit history recovery. Callers
+// supply the authenticated key, effective group, validated client session and
+// request start. Completed request records define ordering, so a delayed usage
+// write does not change which overlapping request finished last.
+//
+// The query first selects the prior hop across provider types and then reads
+// its current setting. A disabled or deleted hop cannot expose an older enabled
+// hop. Missing evidence or a disabled setting returns zero.
+func (r *Store) OpenAIEncryptedHistorySource(ctx context.Context, keyID, groupID int64, sessionID string, before time.Time, targetID int64) (int64, error) {
+	// Bound the optional PostgreSQL read so a delayed history store cannot hold
+	// up final error presentation for more than the lookup budget.
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	const query = `
+WITH previous_hop AS MATERIALIZED (
+	SELECT u.provider_id
+	FROM usage_logs u
+	JOIN request_records r ON r.request_id = u.request_id
+	WHERE u.api_key_id = $1 AND u.group_id = $2 AND u.session_id = $3
+		AND r.record->>'state' = 'completed' AND r.record->>'api_key_id' = $1::bigint::text
+		AND r.started_at < $4 AND (r.record->>'finished_at')::timestamptz < $4
+		AND u.provider_id <> $5
+	ORDER BY (r.record->>'finished_at')::timestamptz DESC, u.id DESC
+	LIMIT 1
+)
+SELECT p.id
+FROM previous_hop h
+JOIN providers p ON p.id = h.provider_id
+WHERE p.deleted_at IS NULL AND p.platform = 'openai' AND p.type = 'apikey'
+	AND p.extra->$6::text = 'true'::jsonb
+`
+	var sourceID int64
+	err := sqlutil.ScanSingleRow(ctx, r.sql, query,
+		[]any{keyID, groupID, sessionID, before, targetID, provider.OpenAIIgnoreEncryptedHistoryKey}, &sourceID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return sourceID, err
 }

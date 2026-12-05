@@ -173,6 +173,7 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 	sameProvider := make(map[int64]int)
 	switches, firstOutputSwitches := 0, 0
 	var last *AttemptFailure
+	var openAIRetryID int64
 	var oauth failover.OAuth429State
 	for {
 		if !p.CanAttempt() {
@@ -180,6 +181,19 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 		}
 		selected, err := p.Select(excluded)
 		if err != nil {
+			if openAIRetryID > 0 {
+				if errors.Is(err, scheduler.ErrOpenAIRetryProviderBusy) && switches < options.MaxSwitches {
+					// Only a failed atomic local slot claim permits leaving the account.
+					// Other eligibility failures and exhausted retry budgets retain its 429.
+					excluded[openAIRetryID] = struct{}{}
+					switches++
+					prepareAttemptRetry(p, last, false)
+					openAIRetryID = 0
+					continue
+				}
+				p.Exhausted(last)
+				return
+			}
 			p.SelectionFailure(err, len(excluded), last)
 			return
 		}
@@ -187,6 +201,10 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 			return
 		}
 		if selected.Skip != nil {
+			if openAIRetryID > 0 {
+				p.Exhausted(last)
+				return
+			}
 			excluded[selected.Provider.ID] = struct{}{}
 			last = selected.Skip
 			continue
@@ -195,6 +213,14 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 		if acquireErr != nil {
 			queueFull, isQueueFull := errors.AsType[*scheduler.WaitQueueFullError](acquireErr)
 			if isQueueFull && queueFull.SlotType == "provider" && p.Context().Err() == nil {
+				if openAIRetryID > 0 {
+					if switches >= options.MaxSwitches {
+						p.Exhausted(last)
+						return
+					}
+					prepareAttemptRetry(p, last, false)
+					openAIRetryID = 0
+				}
 				// Local admission has not executed an upstream attempt. Spend the
 				// existing switch allowance without applying upstream health or billing feedback.
 				last = &AttemptFailure{Cause: acquireErr}
@@ -210,6 +236,7 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 		if !acquired {
 			return
 		}
+		openAIRetryID = 0
 		// Successful admission resolves earlier local capacity pressure. A subsequent
 		// upstream retry must retain its own error classification when selection fails.
 		var previousQueueFull *scheduler.WaitQueueFullError
@@ -228,7 +255,7 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 				// decisions. Handled false leaves ordinary failure processing available;
 				// handled true either restarts local candidate state or ends the request.
 				TryGroupFallback(error) (bool, bool)
-			}); ok && !outcome.NativePartial {
+			}); ok && !outcome.NativePartial && (outcome.Failure == nil || outcome.Failure.Policy == nil || !failover.IsOpenAIRateLimit(selected.Provider.Platform, outcome.Failure.Policy.StatusCode)) {
 				handled, retry := fallback.TryGroupFallback(outcome.Err)
 				if handled {
 					if !retry {
@@ -268,7 +295,21 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 						return
 					}
 					retryLimit := failover.EffectiveSameProviderRetryLimit(failure.Policy, selected.RetryLimit)
-					if failure.Policy.RetryableOnSameProvider && failover.SameProviderRetryAllowed(failure.Policy, sameProvider[selected.Provider.ID], retryLimit) {
+					openAIRateLimit := failover.IsOpenAIRateLimit(selected.Provider.Platform, failure.Policy.StatusCode)
+					retryAllowed := failover.SameProviderRetryAllowed(failure.Policy, sameProvider[selected.Provider.ID], retryLimit)
+					if openAIRateLimit {
+						retryAllowed = failover.OpenAIRateLimitRetryAllowed(failure.Policy, sameProvider[selected.Provider.ID], retryLimit)
+						// Upstream rate limiting cannot authorize a different OpenAI credential.
+						// Only a later local admission refusal may enter capacity failover.
+						if !retryAllowed {
+							p.Exhausted(failure)
+							return
+						}
+					}
+					if retryAllowed {
+						if openAIRateLimit {
+							openAIRetryID, last = selected.Provider.ID, failure
+						}
 						if observer, ok := p.(interface {
 							// PrepareRetry observes classified recovery before waiting or switching,
 							// with true selecting same-provider recovery. OpenAI adapters use this
@@ -279,7 +320,7 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 							observer.PrepareRetry(failure, true)
 						}
 						sameProvider[selected.Provider.ID]++
-						delay := failover.SameProviderRetryDelayFor(failure.Policy, sameProvider[selected.Provider.ID])
+						delay := failover.ProviderRetryDelayFor(selected.Provider.Platform, failure.Policy, sameProvider[selected.Provider.ID])
 						p.RetryWait(failure, retryLimit, sameProvider[selected.Provider.ID], delay)
 						// Attempt cleanup belongs to the adapter before this delay. If the wait
 						// observes cancellation or admission exhaustion, stop before another attempt.
@@ -288,6 +329,10 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 							if p.Context().Err() == nil {
 								p.Exhausted(failure)
 							}
+							return
+						}
+						if openAIRateLimit && !failover.SameProviderRetryDeadlineAllows(failure.Policy) {
+							p.Exhausted(failure)
 							return
 						}
 						continue
@@ -352,4 +397,16 @@ func RequiredResponsesCapability(imageIntent bool, nativeCompactionV2 bool, lega
 		return providercore.OpenAIEndpointCapabilityResponses
 	}
 	return ResponsesCapability(imageIntent, platform)
+}
+
+// prepareAttemptRetry publishes request-local account ownership before selection.
+// Adapters without retry preparation retain their existing loop-only behavior;
+// concrete HTTP adapters use the callback to isolate a temporary pinned selection.
+func prepareAttemptRetry(p any, failure *AttemptFailure, same bool) {
+	if observer, ok := p.(interface {
+		// PrepareRetry updates account ownership before another serial selection.
+		PrepareRetry(*AttemptFailure, bool)
+	}); ok {
+		observer.PrepareRetry(failure, same)
+	}
 }

@@ -1,5 +1,12 @@
 import { DEFAULT_PROVIDER_TEST_PROMPT } from '@/utils/providerDefaults'
 
+/**
+ * providers.ts supplies Chinese administrator-provider interface messages.
+ * Nested keys cover filters, account editing, and maintenance actions, while
+ * interpolation placeholders remain aligned with the corresponding English
+ * catalog and the values supplied by their consuming components.
+ */
+
 export default {
   // Providers Management
   providers: {
@@ -1039,6 +1046,9 @@ export default {
       textRouteForceResponses: '强制 Responses',
       textRouteForceChatCompletions: '强制 Chat Completions',
       textRouteTextDisabledHint: '关闭文本生成能力后，文本协议路由设置不适用。',
+      ignoreEncryptedHistory: '自动忽略加密历史',
+      ignoreEncryptedHistoryDesc:
+        '从此提供商切回原生 OAuth 后，若旧代理消息的密文被拒绝，自动保留可读历史和工具结果，并重试一次。',
       ultrafastBilling: 'UltraFast 档位计费',
       ultrafastBillingDesc:
         '按上游响应的 service_tier 结算。响应未给出可识别的档位时，采用发往上游的请求档位。最终档位为 ultrafast 时，输入、输出、缓存读写均按各自标准 Token 单价的 6 倍计费。',

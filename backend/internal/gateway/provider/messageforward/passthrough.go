@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/timing"
@@ -51,6 +52,9 @@ func (a *anthropicPassthroughAdapter) MarkPassthrough() {
 // executor closes the successful exchange response before returning.
 func (a *anthropicPassthroughAdapter) ExecutePassthrough(ctx context.Context, in *forwardcore.APIKeyInput, h forwardcore.MessageHooks) (upstream.AttemptResult, error) {
 	options := a.s.passthroughExchange(a.c, a.state, a.provider, a.token, a.proxyURL, in)
+	// Share active retry waits with earlier admission stages when a budget is
+	// present. The upstream exchange itself keeps the original request lifetime.
+	options.Wait = failover.SleepWithContext
 	target := &claude.Target{
 		ProviderID: a.provider.Record.ID, Model: in.RequestModel, Passthrough: true, Exchange: options,
 		Response: a.s.responseOptions(ctx, a.c, a.state, a.provider, in.RequestModel, true), StartedAt: in.StartTime,

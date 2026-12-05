@@ -5,7 +5,9 @@ import (
 	"errors"
 	"time"
 
+	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	schedulercore "github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
@@ -29,10 +31,11 @@ type providerAdmissionKey struct{}
 // admissionReadErrorKey separates mutable read-failure state from request policy markers.
 type admissionReadErrorKey struct{}
 
-// admissionReadError retains storage failure across callbacks that return nil metadata.
-// One selection scope invokes these callbacks serially and keeps the first failure.
+// admissionReadError retains errors hidden by optional reads or candidate fallback.
+// Storage failure takes precedence over a pinned account's observed capacity refusal.
 type admissionReadError struct {
-	err error // first provider read failure
+	err           error // first provider storage failure
+	retrySlotBusy bool  // latest physical admission result for the pinned account
 }
 
 // admissionPoolKey identifies the admitted candidate bucket within one selection scope.
@@ -58,7 +61,7 @@ func withProviderAdmission(ctx context.Context) context.Context {
 	}
 	enabled := schedulercore.HasAdmissionBudget(ctx)
 	ctx = context.WithValue(ctx, providerAdmissionKey{}, enabled)
-	if enabled {
+	if enabled || schedulercore.OpenAIRateLimitProvider(ctx) != 0 {
 		ctx = context.WithValue(ctx, admissionReadErrorKey{}, &admissionReadError{})
 	}
 	return ctx
@@ -70,20 +73,24 @@ func withProviderAdmission(ctx context.Context) context.Context {
 func rememberAdmissionReadError(ctx context.Context, err error) {
 	// A deleted provider invalidates one stale candidate rather than indicating
 	// storage failure; eligible peers must remain available to the same selection.
-	if errors.Is(err, provider.ErrProviderNotFound) {
+	if err == nil || errors.Is(err, provider.ErrProviderNotFound) || errors.Is(err, schedulercore.ErrOpenAIRetryProviderBusy) {
 		return
 	}
 	state, _ := ctx.Value(admissionReadErrorKey{}).(*admissionReadError)
-	if state != nil && state.err == nil && err != nil {
+	if state != nil && state.err == nil {
 		state.err = err
 	}
 }
 
-// providerSelectionReadError returns the first recorded provider storage failure.
-func providerSelectionReadError(ctx context.Context) error {
+// providerSelectionFailure returns the first storage failure or, if all reads
+// succeeded, the most recent physical slot refusal for a pinned account.
+func providerSelectionFailure(ctx context.Context) error {
 	state, _ := ctx.Value(admissionReadErrorKey{}).(*admissionReadError)
 	if state == nil {
 		return nil
+	}
+	if state.err == nil && state.retrySlotBusy {
+		return schedulercore.ErrOpenAIRetryProviderBusy
 	}
 	return state.err
 }
@@ -110,9 +117,9 @@ func providerAdmissionError(ctx context.Context) error {
 func awaitProviderSelection(ctx context.Context, initial *schedulercore.FlowSelection, capacity *schedulercore.ConcurrencyService, retry func(context.Context) (*schedulercore.FlowSelection, error)) (*schedulercore.FlowSelection, error) {
 	requestScoped, _ := ctx.Value(providerAdmissionKey{}).(bool)
 	if requestScoped {
-		if readErr := providerSelectionReadError(ctx); readErr != nil {
-			// A prior provider read failed even if another callback found capacity.
-			// Return any acquired result before propagating the storage failure to callers.
+		if readErr := providerSelectionFailure(ctx); readErr != nil {
+			// Nested callbacks can hide a storage failure or a pinned slot refusal.
+			// Return any outstanding grant before surfacing the final decision.
 			if initial != nil && initial.ReleaseFunc != nil {
 				initial.ReleaseFunc()
 			}
@@ -154,7 +161,7 @@ func awaitProviderSelection(ctx context.Context, initial *schedulercore.FlowSele
 			}
 			return nil, providerAdmissionError(ctx)
 		}
-		if readErr := providerSelectionReadError(ctx); readErr != nil {
+		if readErr := providerSelectionFailure(ctx); readErr != nil {
 			if selected != nil && selected.ReleaseFunc != nil {
 				selected.ReleaseFunc()
 			}
@@ -175,4 +182,46 @@ func awaitProviderSelection(ctx context.Context, initial *schedulercore.FlowSele
 			waited += time.Since(waitStarted)
 		}
 	}
+}
+
+// openAIRetryPool restricts the normal group query before eligibility and
+// capacity ranking. A missing original provider leaves an empty pool: group
+// membership and health changes cannot be mistaken for physical contention.
+func openAIRetryPool(ctx context.Context, pool []gatewayprovider.ExecutionProvider) []gatewayprovider.ExecutionProvider {
+	id := schedulercore.OpenAIRateLimitProvider(ctx)
+	if id == 0 {
+		return pool
+	}
+	for i := range pool {
+		if pool[i].Record.ID == id && pool[i].Record.Platform == capability.PlatformOpenAI {
+			return pool[i : i+1 : i+1]
+		}
+	}
+	return nil
+}
+
+// acquireRetryAwareSlot reserves the candidate's actual provider capacity.
+// For a pinned retry, a negative atomic acquisition is the only signal
+// permitting a different account. Retain that signal across scheduler paths
+// that ordinarily convert busy slots into pool exhaustion or wait plans.
+func acquireRetryAwareSlot(ctx context.Context, service *schedulercore.ConcurrencyService, id int64, limit int) (*schedulercore.AcquireResult, error) {
+	pinned := schedulercore.OpenAIRateLimitProvider(ctx)
+	if pinned != 0 && pinned != id {
+		return nil, schedulercore.ErrNoAvailableProviders
+	}
+	if schedulercore.IsSelectOnly(ctx) || service == nil {
+		return &schedulercore.AcquireResult{Acquired: true, ReleaseFunc: func() {}}, nil
+	}
+	result, err := service.AcquireProviderSlot(ctx, id, limit)
+	if pinned != 0 && err == nil && result != nil {
+		// Ranking may probe the same account twice. A newer grant supersedes
+		// the earlier refusal while preserving any independent read failure.
+		if state, _ := ctx.Value(admissionReadErrorKey{}).(*admissionReadError); state != nil {
+			state.retrySlotBusy = !result.Acquired
+		}
+		if !result.Acquired {
+			return result, schedulercore.ErrOpenAIRetryProviderBusy
+		}
+	}
+	return result, err
 }

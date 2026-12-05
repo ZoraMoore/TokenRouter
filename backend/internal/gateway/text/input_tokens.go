@@ -2,8 +2,10 @@ package text
 
 import (
 	"context"
+	"errors"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // input_tokens.go runs Responses input-token counting with separate
@@ -61,19 +63,33 @@ type InputTokensPorts interface {
 // Same-provider counts increase before a context-aware fixed delay, whose
 // observed cancellation stops the loop without another terminal callback. Active
 // admission exhaustion instead formats the retained failure. The selected count
-// limit always bounds local retries; rate limits bypass them and prepare idle
-// replacement selection. Provider health, output and resources remain adapter-owned.
+// limit bounds local retries. OpenAI upstream rate limits retain account
+// ownership until local capacity explicitly refuses its next claim; other
+// platforms retain their idle replacement policy. Provider health, output and resources remain adapter-owned.
 func RunInputTokens(p InputTokensPorts, maxSwitches int) {
 	excluded := make(map[int64]struct{})
 	same := make(map[int64]int)
 	var last *AttemptFailure
 	switches := 0
+	var openAIRetryID int64
 	for {
 		selected, available, err := p.Select(excluded)
 		if err != nil || !available {
+			if openAIRetryID > 0 {
+				if errors.Is(err, scheduler.ErrOpenAIRetryProviderBusy) && switches < maxSwitches {
+					excluded[openAIRetryID] = struct{}{}
+					switches++
+					prepareAttemptRetry(p, last, false)
+					openAIRetryID = 0
+					continue
+				}
+				p.Exhausted(last)
+				return
+			}
 			p.SelectionFailed(err, last, available)
 			return
 		}
+		openAIRetryID = 0
 		failure := p.Forward(selected)
 		if failure == nil {
 			return
@@ -86,15 +102,42 @@ func RunInputTokens(p InputTokensPorts, maxSwitches int) {
 			p.Exhausted(failure)
 			return
 		}
-		if same[selected.Provider.ID] < selected.RetryLimit && failover.SameProviderRetryAllowed(failure.Policy, same[selected.Provider.ID], selected.RetryLimit) {
+		retryAllowed := same[selected.Provider.ID] < selected.RetryLimit && failover.SameProviderRetryAllowed(failure.Policy, same[selected.Provider.ID], selected.RetryLimit)
+		if failover.IsOpenAIRateLimit(selected.Provider.Platform, failure.Policy.StatusCode) {
+			retryAllowed = failover.OpenAIRateLimitRetryAllowed(failure.Policy, same[selected.Provider.ID], selected.RetryLimit)
+			// Exhaustion retains this account's failure. It cannot authorize another
+			// credential merely because counting exhausted its upstream retry allowance.
+			if !retryAllowed {
+				p.Exhausted(failure)
+				return
+			}
+		}
+		if retryAllowed {
+			if failover.IsOpenAIRateLimit(selected.Provider.Platform, failure.Policy.StatusCode) {
+				openAIRetryID, last = selected.Provider.ID, failure
+			}
+			if observer, ok := p.(interface {
+				// PrepareRetry retains account ownership before repeated count selection.
+				PrepareRetry(*AttemptFailure, bool)
+			}); ok {
+				observer.PrepareRetry(failure, true)
+			}
 			same[selected.Provider.ID]++
 			// Forward has already released its selected provider resource. When the wait
 			// observes cancellation or admission exhaustion, stop before another count.
 			// A live original context can still receive the retained failure.
-			if !failover.SleepWithContext(p.Context(), failover.SameProviderRetryDelay) {
+			delay := failover.SameProviderRetryDelay
+			if failover.IsOpenAIRateLimit(selected.Provider.Platform, failure.Policy.StatusCode) {
+				delay = failover.ProviderRetryDelayFor(selected.Provider.Platform, failure.Policy, same[selected.Provider.ID])
+			}
+			if !failover.SleepWithContext(p.Context(), delay) {
 				if p.Context().Err() == nil {
 					p.Exhausted(failure)
 				}
+				return
+			}
+			if failover.IsOpenAIRateLimit(selected.Provider.Platform, failure.Policy.StatusCode) && !failover.SameProviderRetryDeadlineAllows(failure.Policy) {
+				p.Exhausted(failure)
 				return
 			}
 			continue

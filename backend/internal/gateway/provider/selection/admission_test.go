@@ -30,19 +30,19 @@ type admissionReadRepository struct {
 	reads                    map[int64]int // full record reads by provider
 }
 
+// admissionReadSnapshot counts candidate list and full snapshot reads independently.
+type admissionReadSnapshot struct {
+	mixedSnapshot               // source candidate snapshot fixture
+	lists         int           // candidate bucket read count
+	reads         map[int64]int // snapshot reads by provider
+}
+
 // GetByID records the requested identifier before delegating to the prepared fixture.
 // The counter observes final credential and parent validation without changing
 // which mutable test record the repository returns.
 func (r *admissionReadRepository) GetByID(ctx context.Context, id int64) (*gatewayprovider.ExecutionProvider, error) {
 	r.reads[id]++
 	return r.selectionProviderFixture.GetByID(ctx, id)
-}
-
-// admissionReadSnapshot counts candidate list and full snapshot reads independently.
-type admissionReadSnapshot struct {
-	mixedSnapshot               // source candidate snapshot fixture
-	lists         int           // candidate bucket read count
-	reads         map[int64]int // snapshot reads by provider
 }
 
 // ListProviders records candidate pool reads without calling a real external store.
@@ -83,6 +83,29 @@ func TestProviderAdmissionRejectsLateCapacity(t *testing.T) {
 	require.Nil(t, selected)
 	require.True(t, released)
 	require.Equal(t, int64(1), capacity.removedID)
+}
+
+// TestOpenAIRetryUsesLatestSlotGrant exercises two capacity checks in the same
+// pinned selection. Once the account acquires its slot, an older refusal must
+// not release the new grant or authorize migration to an idle peer.
+func TestOpenAIRetryUsesLatestSlotGrant(t *testing.T) {
+	const id = int64(41)
+	ctx := schedulercore.WithOpenAIRateLimitProvider(schedulercore.WithAdmissionBudget(t.Context()), id)
+	ctx = withProviderAdmission(ctx)
+	outcomes := map[int64]bool{id: false}
+	var released []int64
+	capacity := schedulercore.NewConcurrencyService(schedulerTestConcurrencyCache{acquireResults: outcomes, releasedIDs: &released}, schedulercore.Diagnostics{})
+	_, err := acquireRetryAwareSlot(ctx, capacity, id, 1)
+	require.ErrorIs(t, err, schedulercore.ErrOpenAIRetryProviderBusy)
+	outcomes[id] = true
+	slot, err := acquireRetryAwareSlot(ctx, capacity, id, 1)
+	require.NoError(t, err)
+	require.True(t, slot.Acquired)
+	selected, err := awaitProviderSelection(ctx, &schedulercore.FlowSelection{Acquired: true, ReleaseFunc: slot.ReleaseFunc}, capacity, nil)
+	require.NoError(t, err)
+	require.Empty(t, released)
+	selected.ReleaseFunc()
+	require.Equal(t, []int64{id}, released)
 }
 
 // TestProviderAdmissionStopsOnStorageFailure simulates a metadata callback that
@@ -213,7 +236,6 @@ func TestProviderSelectionSharesShadowParentReads(t *testing.T) {
 				require.ErrorIs(t, err, schedulercore.ErrNoAvailableProviders)
 				require.Nil(t, selected)
 				require.Greater(t, repo.reads[parentID], 4)
-
 			})
 		}
 	}

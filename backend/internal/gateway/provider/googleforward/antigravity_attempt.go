@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
@@ -201,10 +202,23 @@ func (a *geminiExecutionAdapter) SwitchError(err error) (bool, bool) {
 }
 
 // Failover constructs an outer provider-loop error with retry and sticky
-// billing hints. The body bytes remain shared with their supplied input, and
-// the caller decides subsequent provider selection.
+// billing hints. Recognized project-configuration HTTP 400 errors always switch
+// providers because the native replay retains the same project parameters. The
+// body bytes remain shared with their supplied input, and the caller decides
+// subsequent provider selection.
 func (a *geminiExecutionAdapter) Failover(status int, body []byte, retry, sticky bool) error {
-	return &forwardcore.UpstreamFailoverError{StatusCode: status, ResponseBody: body, RetryableOnSameProvider: retry, ForceCacheBilling: sticky}
+	// The shared native executor requests retries for project errors; Antigravity
+	// skips that replay to preserve its admission budget for a healthy replacement.
+	if status == http.StatusBadRequest &&
+		upstream.IsGoogleProjectConfigError(strings.ToLower(google.ExtractPlatformMessage(body))) {
+		retry = false
+	}
+	return &forwardcore.UpstreamFailoverError{
+		StatusCode:              status,
+		ResponseBody:            body,
+		RetryableOnSameProvider: retry,
+		ForceCacheBilling:       sticky,
+	}
 }
 
 // ClientCanceled reports whether the active inbound HTTP request context has

@@ -40,6 +40,13 @@ type capacityAlphaPortsStub struct {
 	*alphaPortsStub // embedded existing success and cleanup fixture
 }
 
+// alphaOpenAIStub records the original-account hint passed to search selection.
+// Its inherited transport remains fully scripted and owns no external resource.
+type alphaOpenAIStub struct {
+	*alphaPortsStub         // existing admission and forwarding fixture
+	pins            []int64 // account constraints observed by selection
+}
+
 // SelectAlpha records a copied exclusion set and returns provider one with
 // retry limit one. It observes exclusions for assertions but keeps choosing
 // that provider, using selected to advance the outcome script.
@@ -182,4 +189,27 @@ func TestAlphaRateLimitSelectsIdleReplacement(t *testing.T) {
 	require.Equal(t, []bool{false, true}, p.immediate)
 	require.Equal(t, 1, p.completed)
 	require.Equal(t, 2, p.released)
+}
+
+// SelectAlpha observes each retry constraint and identifies actual OpenAI.
+// The underlying fixture keeps account A so assertions distinguish an explicit
+// pin from a coincidental same-account result from an unconstrained selection.
+func (p *alphaOpenAIStub) SelectAlpha(ctx context.Context, excluded map[int64]struct{}) (AlphaSelection, bool, error) {
+	p.pins = append(p.pins, scheduler.OpenAIRateLimitProvider(ctx))
+	selected, present, err := p.alphaPortsStub.SelectAlpha(ctx, excluded)
+	selected.Provider.Platform = provider.PlatformOpenAI
+	return selected, present, err
+}
+
+// TestAlphaOpenAI429PinsRetryAndStopsAtLimit scripts two rate-limit responses.
+// Search must pin its single allowed retry to A and return the second response
+// without falling through to unconstrained provider selection.
+func TestAlphaOpenAI429PinsRetryAndStopsAtLimit(t *testing.T) {
+	failure := AlphaOutcome{Err: errors.New("429"), Failure: &failover.FailureInfo{StatusCode: 429, RetryNext: true, RetryableOnSameProvider: true, SameProviderRetryDelay: time.Millisecond}}
+	p := &alphaOpenAIStub{alphaPortsStub: &alphaPortsStub{outcomes: []AlphaOutcome{failure, failure, {Result: &AlphaResult{}}}}}
+	terminal := RunAlphaSearch(scheduler.WithAdmissionBudget(t.Context()), nil, 3, p)
+	require.Equal(t, []int64{0, 1}, p.pins)
+	require.Zero(t, p.switched)
+	require.NotNil(t, terminal)
+	require.Same(t, failure.Failure, terminal.Outcome.Failure)
 }

@@ -591,6 +591,14 @@
               :hint="t('admin.providers.openai.ultrafastBillingDesc')"
               testid="edit-openai-ultrafast-billing-toggle"
             />
+            <SettingToggleRow
+              v-if="provider.platform === 'openai' && provider.type === 'apikey'"
+              id="edit-openai-ignore-encrypted-history"
+              v-model="openAIIgnoreEncryptedHistory"
+              :label="t('admin.providers.openai.ignoreEncryptedHistory')"
+              :hint="t('admin.providers.openai.ignoreEncryptedHistoryDesc')"
+              testid="edit-openai-ignore-encrypted-history-toggle"
+            />
             <template v-if="supportsProviderSchedulingThresholdOverride">
               <SettingToggleRow
                 id="edit-provider-scheduling-threshold"
@@ -1323,6 +1331,7 @@ const {
   customBaseUrl,
   openaiPassthroughEnabled,
   openAIResponseTierBillingEnabled,
+  openAIIgnoreEncryptedHistory,
   openaiFlattenNamespacesEnabled,
   editPlanType,
   openAICompactMode,
@@ -2228,7 +2237,8 @@ const submitUpdateProvider = async (
       return
     }
 
-    // 配置保存成功后消耗开关。推流提交失败时显示已保存的结果。
+    // Consume the switch after configuration saves successfully; a failed
+    // traffic-push submission still displays that the configuration was saved.
     trafficPushEnabled.value = false
     trafficPushError.value = false
     trafficPushErrorMessage.value = ''

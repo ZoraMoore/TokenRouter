@@ -21,8 +21,9 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 )
 
-// Embedding aliases and batch content travel through a compatible OpenAI
-// endpoint while completion retains separate client and provider model
+// openai_auxiliary_embeddings_test.go checks how embedding aliases and batch
+// content travel through a compatible OpenAI endpoint. Completion retains
+// separate client and provider model
 // identities. These fixtures check endpoint assembly, image/cache usage
 // parsing, and retry metadata for access-state and ordinary rate-limit failures
 // before client output.
@@ -195,11 +196,10 @@ func TestForwardEmbeddings_AccessStateUsesTypedFailover(t *testing.T) {
 	require.False(t, c.Writer.Written())
 }
 
-// TestForwardEmbeddings_NonAccessFailoverKeepsLegacyShape returns a generic 429
-// from embedding execution. It checks retry evidence retains empty typed
-// access-state metadata and leaves the client response available for provider
-// recovery.
-func TestForwardEmbeddings_NonAccessFailoverKeepsLegacyShape(t *testing.T) {
+// TestForwardEmbeddings_NonAccessFailoverRetainsRetryHeaders returns an API-key
+// embedding 429 with a server retry floor. Recovery retains response headers
+// while access-state metadata stays empty and client output remains uncommitted.
+func TestForwardEmbeddings_NonAccessFailoverRetainsRetryHeaders(t *testing.T) {
 	reqBody := []byte(`{"model":"text-embedding-3-small","input":"hello"}`)
 	rec := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(rec)
@@ -207,7 +207,7 @@ func TestForwardEmbeddings_NonAccessFailoverKeepsLegacyShape(t *testing.T) {
 
 	upstream := &auxiliaryHTTPRecorder{resp: &http.Response{
 		StatusCode: http.StatusTooManyRequests,
-		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Header:     http.Header{"Content-Type": []string{"application/json"}, "Retry-After": []string{"2"}},
 		Body:       io.NopCloser(strings.NewReader(`{"error":{"message":"rate limited"}}`)),
 	}}
 	svc := newAuxiliaryFixture(auxiliaryFixtureInputs{transport: upstream})
@@ -233,6 +233,7 @@ func TestForwardEmbeddings_NonAccessFailoverKeepsLegacyShape(t *testing.T) {
 	require.Empty(t, failoverErr.Reason)
 	require.Zero(t, failoverErr.ClientStatusCode)
 	require.Empty(t, failoverErr.ClientMessage)
-	require.Nil(t, failoverErr.ResponseHeaders)
+	require.Equal(t, capability.PlatformOpenAI, failoverErr.Platform)
+	require.Equal(t, "2", http.Header(failoverErr.ResponseHeaders).Get("Retry-After"))
 	require.False(t, c.Writer.Written())
 }

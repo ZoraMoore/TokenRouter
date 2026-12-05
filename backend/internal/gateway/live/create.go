@@ -4,30 +4,35 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/session"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	wire "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
 // create.go creates upstream Live calls and saves their ownership records
 // under persistent concurrency leases.
-// Creating a Live call transfers concurrency accounting from ordinary request
-// slots to a persistent session lease. The caller holds its user slot while
+// Creating a Live call atomically transfers concurrency accounting from ordinary
+// request slots to a persistent session lease. The caller holds its user slot while
 // selection supplies an acquired provider slot; model and client qualification
 // precede lease acquisition, and upstream creation runs while that lease
 // reserves the call.
 //
-// The ordinary provider slot is released when creation returns. Failed
-// creation releases the Live lease before any eligible reselection, and
+// Transfer consumes the ordinary memberships while their cleanup callbacks
+// remain safe to invoke. Failed creation releases the Live lease and obtains
+// fresh user capacity before any eligible reselection, and
 // failure to save a successful call also releases that lease without closing
 // the already created upstream call here. Saving precedes request-alias
 // recording and observer startup. The record retains model and identity
@@ -61,12 +66,13 @@ type CreateTarget interface {
 	Create(context.Context, *session.LiveCallRequest, string) (*Created, error)
 }
 
-// Candidate owns the ordinary provider slot released after the Live lease is
-// acquired and creation returns.
+// Candidate retains cleanup for the ordinary provider slot offered for Live transfer.
 type Candidate struct {
-	ID          int64 // selected creation provider identifier
-	Concurrency int   // provider concurrency allowance for lease
-	Acquired    bool  // ordinary provider slot is held
+	Platform    string // selected account platform identity
+	RetryLimit  int    // same-account retry allowance for known upstream rejections
+	ID          int64  // selected creation provider identifier
+	Concurrency int    // provider concurrency allowance for lease
+	Acquired    bool   // ordinary provider slot is held
 	// ReleaseFunc is required for a valid acquired candidate. Creator releases
 	// the ordinary slot when qualification or creation finishes, and the
 	// persistent Live lease has separate cleanup.
@@ -142,10 +148,15 @@ func liveGroupID(id *int64) int64 {
 // missing session model selects gpt-live, and usable selected candidates
 // provide an acquired ordinary provider slot with cleanup.
 //
-// The persistent lease is acquired with ordinary-slot replacement allowance
-// before upstream creation. The ordinary provider slot then releases; failed
-// creation releases the Live lease before eligible reselection, with at most
-// four selection iterations. Successful creation saves its mapping before
+// The persistent lease atomically consumes ordinary ownership before upstream
+// creation. Lease exchange consumes the remaining shared admission allowance;
+// upstream execution keeps the original request lifetime. Failed creation
+// releases the Live lease and reacquires fresh user capacity before eligible
+// reselection, with at most
+// four selection iterations. An explicitly retryable OpenAI 429 retains its
+// selected account; only a proven local slot refusal permits leaving it.
+// Retry waits share admission time and do not extend execution cancellation.
+// Successful creation saves its mapping before
 // alias recording and observer startup. Save failure releases the lease but
 // does not close the created upstream call here, and an observer adapter can
 // reject startup during shutdown.
@@ -175,15 +186,41 @@ func (s *Creator) Create(
 		model = "gpt-live"
 	}
 
+	ctx = scheduler.WithAdmissionBudget(ctx)
+	executionCtx := scheduler.AdmissionParent(ctx)
+	var retryUserID string
 	excluded := make(map[int64]struct{})
 	var lastErr error
+	var pinnedID int64
+	retries := make(map[int64]int)
 	// Bound provider reselection while retaining the most recent qualification or
 	// creation error, so a later selection miss returns the failure already
 	// observed for this call.
-	for range 4 {
-		selection, selectErr := s.ports.Select(ctx, identity.GroupID, model, excluded)
+	for attempt := range 4 {
+		admissionCtx, finishAdmission := scheduler.BeginAdmission(ctx)
+		defer finishAdmission()
+		if admissionCtx.Err() != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			if pinnedID > 0 && lastErr != nil {
+				return nil, lastErr
+			}
+			return nil, &scheduler.ConcurrencyError{SlotType: "provider", IsTimeout: true}
+		}
+		selectionCtx := admissionCtx
+		if pinnedID > 0 {
+			selectionCtx = scheduler.WithOpenAIRateLimitProvider(admissionCtx, pinnedID)
+		}
+		selection, selectErr := s.ports.Select(selectionCtx, identity.GroupID, model, excluded)
 
 		if selectErr != nil {
+			if pinnedID > 0 && errors.Is(selectErr, scheduler.ErrOpenAIRetryProviderBusy) {
+				excluded[pinnedID] = struct{}{}
+				pinnedID = 0
+				finishAdmission()
+				continue
+			}
 			if lastErr != nil {
 				return nil, lastErr
 			}
@@ -199,16 +236,26 @@ func (s *Creator) Create(
 			return nil, session.ErrLiveConcurrencyFull
 		}
 
+		if pinnedID > 0 && selection.ID != pinnedID {
+			// The pinned identity must survive adapter selection. Reject and release
+			// an unrelated result before model qualification or persistent lease transfer.
+			selection.ReleaseFunc()
+			return nil, lastErr
+		}
 		provider := selection
-		routingModel, upstreamModel, routingErr := provider.Target.ResolveModel(ctx, model)
+		routingModel, upstreamModel, routingErr := provider.Target.ResolveModel(admissionCtx, model)
 
 		// Release the admitted provider slot before excluding a model-resolution
 		// failure, so the next candidate cannot accumulate ordinary reservations
 		// from unsuccessful Live qualification.
 		if routingErr != nil {
 			selection.ReleaseFunc()
+			if pinnedID > 0 {
+				return nil, lastErr
+			}
 			excluded[provider.ID] = struct{}{}
 			lastErr = routingErr
+			finishAdmission()
 			continue
 		}
 		// Use the resolved routing name when provider mapping supplies no upstream
@@ -227,45 +274,106 @@ func (s *Creator) Create(
 		// Reject this client before acquiring its long-lived session lease; ordinary
 		// slot cleanup permits trying another eligible provider under the same
 		// bounded creation loop.
-		if !provider.Target.AllowsClient(ctx, identity) {
+		if !provider.Target.AllowsClient(admissionCtx, identity) {
 			selection.ReleaseFunc()
+			if pinnedID > 0 {
+				return nil, lastErr
+			}
 			excluded[provider.ID] = struct{}{}
 			lastErr = session.ErrLiveClientPolicyDenied
+			finishAdmission()
 			continue
 		}
 		leaseID := s.ports.NewLeaseID()
-		// Reserve the persistent call while both ordinary slots remain held. The
-		// replacement allowance accounts for those slots, preventing admission from
-		// counting this transfer as another independent request.
+		transfer := scheduler.LiveSlotTransferFromContext(admissionCtx, provider.ID, identity.UserID)
+		if retryUserID != "" {
+			transfer.UserRequestID = retryUserID
+		}
+		// Transfer the exact ordinary members into one persistent reservation. Redis
+		// consumes their ownership atomically, so later waiters cannot revoke prior
+		// admission and the same members cannot authorize a second Live session.
 		acquired, acquireErr := liveCache.AcquireLiveLease(
-			ctx,
+			admissionCtx,
 			provider.ID,
 			provider.Concurrency,
 			identity.UserID,
 			userMaxConcurrency,
 			identity.APIKeyID,
 			leaseID,
-			true,
+			transfer,
 		)
 		if acquireErr != nil || !acquired {
 			selection.ReleaseFunc()
 			if acquireErr != nil {
+				// A timed-out command may have committed the unique Live identity.
+				// Detached cleanup removes only this attempt, leaving unrelated leases intact.
+				s.runtime.ReleaseLease(provider.ID, identity.UserID, identity.APIKeyID, leaseID)
 				return nil, acquireErr
 			}
 			return nil, session.ErrLiveConcurrencyFull
 		}
 
-		// Hold the Live lease through creation, then release the ordinary provider
-		// slot. A failed exchange releases the Live reservation before any eligible
-		// next-provider attempt.
-		created, createErr := provider.Target.Create(ctx, upstreamRequest, attestation)
+		// Storage can acknowledge a grant after cancellation. Return that exact
+		// lease before any upstream call starts so expired admission cannot execute.
+		if admissionCtx.Err() != nil {
+			selection.ReleaseFunc()
+			s.runtime.ReleaseLease(provider.ID, identity.UserID, identity.APIKeyID, leaseID)
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, &scheduler.ConcurrencyError{SlotType: "provider", IsTimeout: true}
+		}
+		finishAdmission()
+
+		// Keep Live capacity through execution and complete the old ordinary cleanup
+		// callback afterward. Its physical member was already consumed by transfer,
+		// so it cannot release this independently identified Live reservation.
+		created, createErr := provider.Target.Create(executionCtx, upstreamRequest, attestation)
 		selection.ReleaseFunc()
 		if createErr != nil {
 			s.runtime.ReleaseLease(provider.ID, identity.UserID, identity.APIKeyID, leaseID)
-			if !s.ports.ShouldFailover(createErr) {
+			if !s.ports.ShouldFailover(createErr) || attempt == 3 {
 				return nil, createErr
 			}
-			excluded[provider.ID] = struct{}{}
+			var failure *failover.FailureInfo
+			if classified, ok := provider.Target.(interface {
+				// RetryFailure exposes known HTTP rejection policy; uncertain creation
+				// errors provide no same-account replay authorization through this hook.
+				RetryFailure(error) *failover.FailureInfo
+			}); ok {
+				failure = classified.RetryFailure(createErr)
+			}
+			if failure != nil && failover.IsOpenAIRateLimit(provider.Platform, failure.StatusCode) {
+				// A returned call identity can represent a partially successful creation.
+				// Preserve its error without replaying a potentially committed Live session.
+				if created != nil {
+					return nil, createErr
+				}
+				if !failure.RetryNext || !failover.OpenAIRateLimitRetryAllowed(failure, retries[provider.ID], provider.RetryLimit) {
+					return nil, createErr
+				}
+				retries[provider.ID]++
+				// The failed Live lease has already been removed. Wait without reviving
+				// consumed ordinary members, then acquire fresh user ownership for retry.
+				if !failover.SleepWithContext(ctx, failover.ProviderRetryDelayFor(provider.Platform, failure, retries[provider.ID])) || !failover.SameProviderRetryDeadlineAllows(failure) {
+					return nil, createErr
+				}
+				pinnedID = provider.ID
+			} else {
+				pinnedID = 0
+			}
+			// Transfer consumed the original user member. A retry obtains a
+			// fresh owned member under the remaining allowance instead of reviving
+			// a member whose original HTTP cleanup may already have run.
+			userID, releaseUser, userErr := s.acquireRetryUser(ctx, liveCache, identity.UserID, userMaxConcurrency)
+			if userErr != nil {
+				return nil, userErr
+			}
+			defer releaseUser()
+			retryUserID = userID
+			if pinnedID == 0 {
+				excluded[provider.ID] = struct{}{}
+			}
 			lastErr = createErr
 			continue
 		}
@@ -304,7 +412,7 @@ func (s *Creator) Create(
 		// Publish the call record before aliases and observation can reference it.
 		// Save failure relinquishes lease accounting, while this path has no
 		// upstream-close compensation for the created call.
-		if saveErr := store.SaveLiveCall(ctx, record, mappingTTL); saveErr != nil {
+		if saveErr := store.SaveLiveCall(executionCtx, record, mappingTTL); saveErr != nil {
 			s.runtime.ReleaseLease(provider.ID, identity.UserID, identity.APIKeyID, leaseID)
 			return nil, fmt.Errorf("save live call mapping: %w", saveErr)
 		}
@@ -326,4 +434,50 @@ func cloneModelMapping(mapping map[string]string) map[string]string {
 	result := make(map[string]string, len(mapping))
 	maps.Copy(result, mapping)
 	return result
+}
+
+// acquireRetryUser obtains fresh ordinary user capacity after a failed Live call.
+// The caller retains the returned cleanup until creation ends; cancellation or
+// a late grant is cleaned independently instead of restoring a spent identity.
+// Cleanup runs at most once with its own timeout, allowing release after the
+// request context ends. Each retry uses a new member ID. Removing a member
+// already consumed by a transfer leaves the Live reservation intact.
+func (s *Creator) acquireRetryUser(ctx context.Context, cache scheduler.LiveConcurrencyCache, userID int64, limit int) (string, func(), error) {
+	if limit <= 0 {
+		return "", func() {}, nil
+	}
+	admissionCtx, finish := scheduler.BeginAdmission(ctx)
+	defer finish()
+	if admissionCtx.Err() != nil {
+		if ctx.Err() != nil {
+			return "", nil, ctx.Err()
+		}
+		return "", nil, &scheduler.ConcurrencyError{SlotType: "user", IsTimeout: true}
+	}
+	member := s.ports.NewLeaseID()
+	var once sync.Once
+	release := func() {
+		once.Do(func() {
+			cleanupCtx, cancel := context.WithTimeout(context.Background(), liveRedisOperationTimeout)
+			defer cancel()
+			// Releasing a spent transfer member is harmless; a late or uncertain
+			// acquisition still needs independent cleanup when the request has stopped.
+			_ = cache.ReleaseUserSlot(cleanupCtx, userID, member)
+		})
+	}
+	acquired, err := cache.AcquireUserSlot(admissionCtx, userID, limit, member)
+	if err != nil || admissionCtx.Err() != nil || !acquired {
+		release()
+		if err != nil {
+			return "", nil, err
+		}
+		if ctx.Err() != nil {
+			return "", nil, ctx.Err()
+		}
+		if admissionCtx.Err() != nil {
+			return "", nil, &scheduler.ConcurrencyError{SlotType: "user", IsTimeout: true}
+		}
+		return "", nil, session.ErrLiveConcurrencyFull
+	}
+	return member, release, nil
 }

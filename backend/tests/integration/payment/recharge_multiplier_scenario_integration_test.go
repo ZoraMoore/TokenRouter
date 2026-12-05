@@ -132,6 +132,10 @@ func TestPersonalRechargeRateCheckoutAndSettlement(t *testing.T) {
 
 			// Reject credits that cannot become a positive redeem code or fit its wallet
 			// precision before saving an order, so no paid purchase is left unfulfillable.
+			// Other cases retain independent order records in the shared database, so
+			// compare the baseline count rather than assuming the whole table is empty.
+			initialOrderCount, err := client.PaymentOrder.Query().Count(ctx)
+			require.NoError(t, err)
 			for _, invalidRate := range []float64{1e-8, 1e11, 1e308} {
 				_, err := client.User.UpdateOneID(buyer.ID).SetBalanceRechargeMultiplier(invalidRate).Save(ctx)
 				require.NoError(t, err)
@@ -139,7 +143,7 @@ func TestPersonalRechargeRateCheckoutAndSettlement(t *testing.T) {
 				require.Equal(t, "INVALID_CREDITED_AMOUNT", apperror.Reason(err))
 				count, err := client.PaymentOrder.Query().Count(ctx)
 				require.NoError(t, err)
-				require.Zero(t, count)
+				require.Equal(t, initialOrderCount, count)
 			}
 			update := client.User.UpdateOneID(buyer.ID)
 			if rate == nil {

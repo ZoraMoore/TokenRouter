@@ -185,6 +185,23 @@ func (p *OpenAIResponseOutput) ResponseError(
 	requestBody []byte,
 	requestedModel ...string,
 ) (*forwardcore.OpenAIResult, error) {
+	return p.responseError(ctx, resp, c, provider, requestBody, true, requestedModel...)
+}
+
+// responseError applies the Responses HTTP error contract after reading captured
+// upstream bytes. A terminal replay failure can still update provider health;
+// allowFailover controls whether a health decision may request another exchange.
+// When switching is forbidden, the current upstream failure reaches the existing
+// presentation rules directly so the last attempt supplies the client error.
+func (p *OpenAIResponseOutput) responseError(
+	ctx context.Context,
+	resp *http.Response,
+	c *gin.Context,
+	provider *gatewayprovider.ExecutionProvider,
+	requestBody []byte,
+	allowFailover bool,
+	requestedModel ...string,
+) (*forwardcore.OpenAIResult, error) {
 	body := p.ReadErrorBody(resp)
 	body = p.redact(ctx, provider, body)
 
@@ -329,7 +346,7 @@ func (p *OpenAIResponseOutput) ResponseError(
 	} else {
 		decision = gatewayprovider.ApplyOpenAIResponseHealth(ctx, p.Health, provider, resp.StatusCode, resp.Header, body, false, reqModel)
 	}
-	if decision.ShouldReturnGenericError() {
+	if allowFailover && decision.ShouldReturnGenericError() {
 		AppendOpsUpstreamError(c, ops.OpsUpstreamErrorEvent{
 			Platform:           provider.Record.Platform,
 			ProviderID:         provider.Record.ID,
@@ -353,7 +370,7 @@ func (p *OpenAIResponseOutput) ResponseError(
 	if provider != nil && provider.Record.Platform == capability.PlatformGrok {
 		defaultFailover = gatewayprovider.ShouldFailoverGrokResponse(resp.StatusCode, body)
 	}
-	if decision.ShouldFailoverWithDefaults(gatewayprovider.ExecutionErrorPolicy(provider), resp.StatusCode, decision.StopScheduling, defaultFailover) {
+	if allowFailover && decision.ShouldFailoverWithDefaults(gatewayprovider.ExecutionErrorPolicy(provider), resp.StatusCode, decision.StopScheduling, defaultFailover) {
 		kind = "failover"
 	}
 	AppendOpsUpstreamError(c, ops.OpsUpstreamErrorEvent{

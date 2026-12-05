@@ -245,6 +245,7 @@ export function hydrateProviderFormDraft(
     customBaseUrl,
     openaiPassthroughEnabled,
     openAIResponseTierBillingEnabled,
+    openAIIgnoreEncryptedHistory,
     openaiFlattenNamespacesEnabled,
     editPlanType,
     openAICompactMode,
@@ -513,6 +514,7 @@ export function hydrateProviderFormDraft(
   autoPause7dDisabled.value = extra?.auto_pause_7d_disabled === true
   upstreamRequestIdHeader.value = readUpstreamRequestIdHeader(extra)
   openaiPassthroughEnabled.value = false
+  openAIIgnoreEncryptedHistory.value = false
   openAIResponseTierBillingEnabled.value = false
   openaiFlattenNamespacesEnabled.value = false
   editPlanType.value = ''
@@ -555,6 +557,7 @@ export function hydrateProviderFormDraft(
       extra?.openai_native_compaction_v2_mode,
     )
     if (newProvider.type === 'apikey') {
+      openAIIgnoreEncryptedHistory.value = extra?.openai_ignore_encrypted_history === true
       openAIResponsesContinuationSupported.value =
         extra?.openai_responses_continuation_supported === true
       openAIImagesURLToB64JSON.value = extra?.images_url_to_b64_json === true

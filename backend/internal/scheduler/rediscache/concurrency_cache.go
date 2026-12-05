@@ -21,8 +21,8 @@ import (
 //
 // Lua scripts commit primary slot or wait writes before Go updates discovery
 // indexes used by periodic and startup maintenance. Index updates log failures
-// without rolling back primary admissions, and startup cleanup retains only the
-// supplied process prefix in indexed ordinary sets while resetting wait keys.
+// without rolling back primary admissions, and startup prunes only expired
+// members. Live peers keep their slots and wait counters during rolling restarts.
 // Pipeline observations inspect every queued command error so an earlier
 // redis.Nil wait lookup cannot hide a later slot-count failure.
 
@@ -83,10 +83,6 @@ const (
 	// activeIndexPipelineChunkSize bounds candidate identities per load-reading
 	// pipeline while each candidate queues pruning and count operations.
 	activeIndexPipelineChunkSize = 500
-
-	// legacyWaitSweepMarkerKey persists successful completion of the startup
-	// wait-prefix sweep, allowing a failed or absent-marker sweep to retry.
-	legacyWaitSweepMarkerKey = "concurrency:startup:legacy_wait_sweep:v1"
 )
 
 // Maintenance scripts prune ordinary sets during periodic reconciliation and
@@ -111,29 +107,6 @@ var (
 			redis.call('EXPIRE', key, ttl)
 		end
 		return 1
-	`)
-
-	// startupCleanupSlotScript removes ordinary members outside the supplied
-	// current-process prefix, then returns removed/remaining counts for Go's
-	// separate wait reset and index maintenance.
-	startupCleanupSlotScript = redis.NewScript(`
-		local key = KEYS[1]
-		local activePrefix = ARGV[1]
-		local slotTTL = tonumber(ARGV[2])
-		local removed = 0
-		local members = redis.call('ZRANGE', key, 0, -1)
-		for _, member in ipairs(members) do
-			if string.sub(member, 1, string.len(activePrefix)) ~= activePrefix then
-				removed = removed + redis.call('ZREM', key, member)
-			end
-		end
-		local remaining = redis.call('ZCARD', key)
-		if remaining == 0 then
-			redis.call('DEL', key)
-		else
-			redis.call('EXPIRE', key, slotTTL)
-		end
-		return {removed, remaining}
 	`)
 
 	// providerSlotIndex associates provider discovery members with ordinary
@@ -600,160 +573,6 @@ func (c *concurrencyCache) reconcileExpiredIndexCandidates(ctx context.Context, 
 	// Publish refreshed discovery scores after reading all selected primary
 	// loads; indexing errors are logged so stale-member removal can still run in
 	// this pass.
-	if len(refreshed) > 0 {
-		if err := c.rdb.ZAdd(ctx, spec.indexKey, refreshed...).Err(); err != nil {
-			logger.LegacyPrintf("repository.concurrency", "Warning: refresh %d active index members in %s failed: %v", len(refreshed), spec.indexKey, err)
-		}
-	}
-	c.removeActiveIndexMembers(ctx, spec.indexKey, staleMembers)
-	return nil
-}
-
-// CleanupStaleProcessSlots removes indexed ordinary members outside
-// activeRequestPrefix and resets their wait counters. Empty prefixes skip
-// startup cleanup; API-key statistics and Live sets are outside this
-// operation.
-//
-// A successful first-startup prefix sweep writes a persistent marker before
-// indexed provider and user cleanup. Every index member is considered,
-// including expired scores, so crash leftovers remain discoverable after a
-// long shutdown. Prefix matching treats other processes' ordinary members as
-// removable, even when that process is still live; callers account for this
-// startup scope when sharing Redis between instances.
-func (c *concurrencyCache) CleanupStaleProcessSlots(ctx context.Context, activeRequestPrefix string) error {
-	if activeRequestPrefix == "" {
-		return nil
-	}
-	if err := c.sweepLegacyWaitKeysOnce(ctx); err != nil {
-		return err
-	}
-	now, err := c.redisUnixSeconds(ctx)
-	if err != nil {
-		return err
-	}
-
-	providerMembers, err := c.allIndexMembers(ctx, providerActiveIndexKey)
-	if err != nil {
-		return err
-	}
-	if err := c.cleanupStaleProcessSlotsForIndex(ctx, providerSlotIndex, providerMembers, activeRequestPrefix, now); err != nil {
-		return err
-	}
-
-	userMembers, err := c.allIndexMembers(ctx, userActiveIndexKey)
-	if err != nil {
-		return err
-	}
-	return c.cleanupStaleProcessSlotsForIndex(ctx, userSlotIndex, userMembers, activeRequestPrefix, now)
-}
-
-// sweepLegacyWaitKeysOnce scans and deletes both wait-key prefixes when the
-// successful-sweep marker is absent. An existing marker skips scanning; a
-// failure stops the sweep and leaves its marker unwritten.
-//
-// The prefixes include indexed and unindexed counters because old keys can
-// keep refreshing under traffic and cannot all be discovered through an
-// index. Deletions complete in cursor batches before the persistent marker is
-// written. Concurrent starts can both see an absent marker, and current wait
-// activity inside those prefixes can be removed; this marker records
-// completion rather than providing mutual exclusion.
-func (c *concurrencyCache) sweepLegacyWaitKeysOnce(ctx context.Context) error {
-	exists, err := c.rdb.Exists(ctx, legacyWaitSweepMarkerKey).Result()
-	if err != nil {
-		return fmt.Errorf("check legacy wait sweep marker: %w", err)
-	}
-	if exists > 0 {
-		return nil
-	}
-	// Sweep both wait prefixes before recording completion so unindexed legacy
-	// counters are reached even when no discovery entry identifies their owner.
-	for _, pattern := range []string{providerWaitKeyPrefix + "*", waitQueueKeyPrefix + "*"} {
-		var cursor uint64
-		for {
-			// SCAN's count is a cursor-work hint for the wait-prefix sweep.
-			keys, next, err := c.rdb.Scan(ctx, cursor, pattern, 200).Result()
-			if err != nil {
-				return fmt.Errorf("scan legacy wait keys %s: %w", pattern, err)
-			}
-			if len(keys) > 0 {
-				if err := c.rdb.Del(ctx, keys...).Err(); err != nil {
-					return fmt.Errorf("delete legacy wait keys: %w", err)
-				}
-			}
-			cursor = next
-			if cursor == 0 {
-				break
-			}
-		}
-	}
-	// Write the persistent marker after every scan/delete batch succeeds so a
-	// failed startup sweep can retry its undiscovered wait counters later.
-	if err := c.rdb.Set(ctx, legacyWaitSweepMarkerKey, "1", 0).Err(); err != nil {
-		return fmt.Errorf("set legacy wait sweep marker: %w", err)
-	}
-	return nil
-}
-
-// allIndexMembers returns all stored discovery members, including entries
-// whose expiry scores are past. Startup cleanup needs that complete list to
-// find ordinary process leftovers after a prolonged shutdown.
-func (c *concurrencyCache) allIndexMembers(ctx context.Context, indexKey string) ([]string, error) {
-	members, err := c.rdb.ZRange(ctx, indexKey, 0, -1).Result()
-	if err != nil {
-		return nil, fmt.Errorf("read active index %s: %w", indexKey, err)
-	}
-	return members, nil
-}
-
-// cleanupStaleProcessSlotsForIndex processes supplied provider/user discovery
-// members using current-prefix ordinary cleanup and wait reset. Invalid
-// member identities are retained for later index removal, and primary
-// operation errors stop the sequence.
-//
-// The script's remaining ordinary count determines whether each discovery
-// member is rescheduled after its wait key is deleted. A failure can leave
-// earlier slot removal or wait resets completed; discovery refresh/removal
-// runs only after candidate processing reaches the end. Index maintenance
-// errors are logged, and separate primary/index commands leave room for
-// concurrent activity to change the observed state.
-func (c *concurrencyCache) cleanupStaleProcessSlotsForIndex(
-	ctx context.Context,
-	spec slotIndexSpec,
-	members []string,
-	activeRequestPrefix string,
-	now int64,
-) error {
-	staleMembers := make([]string, 0)
-	refreshed := make([]redis.Z, 0)
-	for _, member := range members {
-		id, err := strconv.ParseInt(member, 10, 64)
-		if err != nil || id <= 0 {
-			staleMembers = append(staleMembers, member)
-			continue
-		}
-
-		_, remaining, err := runScriptInt64Pair(ctx, c.rdb, startupCleanupSlotScript, []string{spec.slotKey(id)}, activeRequestPrefix, c.slotTTLSeconds)
-		if err != nil {
-			return fmt.Errorf("cleanup stale process slots %s: %w", spec.slotKey(id), err)
-		}
-		// Reset the wait counter after current-prefix slot cleanup so the script's
-		// remaining ordinary count decides which startup discovery entries are
-		// retained.
-		if err := c.rdb.Del(ctx, spec.waitKey(id)).Err(); err != nil {
-			return fmt.Errorf("delete stale wait key %s: %w", spec.waitKey(id), err)
-		}
-		if remaining > 0 {
-			refreshed = append(refreshed, redis.Z{
-				Score:  float64(now + int64(c.slotTTLSeconds)),
-				Member: member,
-			})
-		} else {
-			staleMembers = append(staleMembers, member)
-		}
-	}
-	// Publish retained-prefix discovery scores after primary cleanup reaches the
-	// end; logged index failures do not restore removed ordinary members or
-	// reset wait counters.
 	if len(refreshed) > 0 {
 		if err := c.rdb.ZAdd(ctx, spec.indexKey, refreshed...).Err(); err != nil {
 			logger.LegacyPrintf("repository.concurrency", "Warning: refresh %d active index members in %s failed: %v", len(refreshed), spec.indexKey, err)

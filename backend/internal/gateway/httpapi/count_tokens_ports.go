@@ -10,6 +10,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	"github.com/TokenFlux/TokenRouter/internal/billing"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/telemetry"
@@ -18,6 +19,7 @@ import (
 	openaiprotocol "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/usage"
 )
 
@@ -91,9 +93,10 @@ type CountHTTPPorts struct {
 
 // countAttempt retains one HTTP count request across selection and prepared attempts.
 type countAttempt struct {
-	ports CountHTTPPorts // bound count dependencies
-	c     *gin.Context   // current HTTP request context
-	key   *apikey.APIKey // copied request key view
+	openAIRetryProvider int64          // request-local upstream-429 account ownership
+	ports               CountHTTPPorts // bound count dependencies
+	c                   *gin.Context   // current HTTP request context
+	key                 *apikey.APIKey // copied request key view
 	// parsed is the entry's base request, and attempt is replaced by Prepare
 	// for each selected target. Unchanged bytes and session metadata can remain shared through shallow parsed copies.
 	parsed, attempt *requeststate.ParsedRequest // parsed: original prepared input; attempt: current mapped input
@@ -257,7 +260,7 @@ func (b *countAttempt) Context() context.Context { return b.c.Request.Context() 
 // Errors leave the previous target stored. Success records provider observations
 // and returns its snapshot and retry limit; later operations use this selected target.
 func (b *countAttempt) Select(excluded map[int64]struct{}) (textflow.Selection, error) {
-	target, err := b.ports.Executor.SelectCountTarget(b.Context(), b.key.GroupID, b.hash, b.parsed.Model, excluded)
+	target, err := b.ports.Executor.SelectCountTarget(scheduler.WithOpenAIRateLimitProvider(b.Context(), b.openAIRetryProvider), b.key.GroupID, b.hash, b.parsed.Model, excluded)
 	if err != nil {
 		return textflow.Selection{}, err
 	}
@@ -383,4 +386,17 @@ func (p CountHTTPPorts) ResolveClientGroup(ctx context.Context, key *apikey.APIK
 		return nil, nil, routing.ErrClaudeCodeOnly
 	}
 	return p.ClientGroupFallback(ctx, key, source)
+}
+
+// PrepareRetry retains OpenAI upstream-rate-limit account ownership for the next
+// count selection. The marker affects one selection context and is cleared when
+// an actual local-capacity refusal permits an outer provider transition.
+func (b *countAttempt) PrepareRetry(failure *textflow.AttemptFailure, sameProvider bool) {
+	b.openAIRetryProvider = 0
+	if sameProvider && b.target != nil && failure != nil && failure.Policy != nil {
+		target := b.target.Snapshot()
+		if failover.IsOpenAIRateLimit(target.Platform, failure.Policy.StatusCode) {
+			b.openAIRetryProvider = target.ID
+		}
+	}
 }

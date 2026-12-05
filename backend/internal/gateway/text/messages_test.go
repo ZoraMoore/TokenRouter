@@ -15,7 +15,8 @@ import (
 // messageFixture supplies serial Messages outcomes and records loop progress,
 // completion and final service evidence.
 type messageFixture struct {
-	rateLimitPrepared bool // rate-limit selection callback observed
+	platform          string // optional selected provider platform override
+	rateLimitPrepared bool   // rate-limit selection callback observed
 	// outcomes is retained as a read-only script whose entries Forward selects by
 	// its invocation counter. Mutable references inside each supplied outcome
 	// stay shared with the test.
@@ -57,7 +58,7 @@ func (p *messageFixture) PrepareAttempt() bool { p.prepares++; return true }
 // invocation.
 func (p *messageFixture) Select(map[int64]struct{}) (Selection, error) {
 	p.selected++
-	return Selection{Provider: provider.ProviderSnapshot{ID: int64(p.selected), Platform: "anthropic"}}, nil
+	return Selection{Provider: provider.ProviderSnapshot{ID: int64(p.selected), Platform: fixturePlatform(p.platform)}}, nil
 }
 
 // FirstSelectionFailure accepts initial fixture failure without producing
@@ -294,4 +295,23 @@ func TestMessagesRateLimitPreparesReplacementSelection(t *testing.T) {
 	require.True(t, p.rateLimitPrepared)
 	require.Equal(t, 2, p.selected)
 	require.Equal(t, 1, p.completed)
+}
+
+// fixturePlatform returns an explicit provider platform or the original Anthropic fixture default.
+func fixturePlatform(platform string) string {
+	if platform == "" {
+		return "anthropic"
+	}
+	return platform
+}
+
+// TestOpenAIMessagesRateLimitExhaustionRetainsAccount rejects replay after an
+// official OpenAI rate limit. Exhaustion terminates the Messages request before
+// a second credential can be selected or used.
+func TestOpenAIMessagesRateLimitExhaustionRetainsAccount(t *testing.T) {
+	cause := errors.New("limited")
+	p := &messageFixture{platform: "openai", outcomes: []Outcome{{Err: cause, Failure: &AttemptFailure{Cause: cause, Policy: &failover.FailureInfo{StatusCode: 429, RetryNext: true}}}, {HasResult: true}}}
+	RunMessages(MessageOptions{MaxSwitches: 2}, p)
+	require.Equal(t, 1, p.forwards)
+	require.True(t, p.exhausted)
 }

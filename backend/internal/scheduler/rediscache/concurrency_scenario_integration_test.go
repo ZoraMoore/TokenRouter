@@ -18,7 +18,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
-// End-to-end Redis concurrency scenarios spanning concurrency_cache.go,
+// concurrency_scenario_integration_test.go exercises Redis operations spanning concurrency_cache.go,
 // concurrency_slots.go, concurrency_ws_ingress.go, and
 // concurrency_live_leases.go. Discovery scores can be due while ordinary
 // members are still live, and unindexed primary sets can remain outside
@@ -173,7 +173,7 @@ func (s *ConcurrencyCacheSuite) TestLiveLease_CountsTowardRegularProviderAndUser
 		1,
 		apiKeyID,
 		"live-integration",
-		false,
+		scheduler.LiveSlotTransfer{},
 	)
 	require.NoError(s.T(), err)
 	require.True(s.T(), acquired)
@@ -614,85 +614,6 @@ func (s *ConcurrencyCacheSuite) TestProviderWaitQueue_IncrementAndDecrement() {
 	require.Equal(s.T(), 1, val, "expected provider wait count 1")
 }
 
-// TestCleanupStaleProcessSlots seeds indexed provider/user members with old
-// and retained prefixes while the sweep marker is present. It checks prefix
-// cleanup and wait reset while API-key statistics and unindexed provider data
-// remain.
-func (s *ConcurrencyCacheSuite) TestCleanupStaleProcessSlots() {
-	// Seed the completed-sweep marker so this scenario exercises indexed prefix
-	// cleanup while unindexed wait counters remain available for the scope
-	// assertions.
-	require.NoError(s.T(), s.rdb.Set(s.ctx, legacyWaitSweepMarkerKey, "1", 0).Err())
-	providerID := int64(901)
-	userID := int64(902)
-	apiKeyID := int64(903)
-	unindexedProviderID := int64(1901)
-	providerKey := fmt.Sprintf("%s%d", providerSlotKeyPrefix, providerID)
-	userKey := fmt.Sprintf("%s%d", userSlotKeyPrefix, userID)
-	apiKeyKey := fmt.Sprintf("%s%d", apiKeySlotKeyPrefix, apiKeyID)
-	unindexedProviderKey := fmt.Sprintf("%s%d", providerSlotKeyPrefix, unindexedProviderID)
-	userWaitKey := fmt.Sprintf("%s%d", waitQueueKeyPrefix, userID)
-	providerWaitKey := fmt.Sprintf("%s%d", providerWaitKeyPrefix, providerID)
-	unindexedProviderWaitKey := fmt.Sprintf("%s%d", providerWaitKeyPrefix, unindexedProviderID)
-
-	now, err := s.rawCache.redisUnixSeconds(s.ctx)
-	require.NoError(s.T(), err)
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, providerKey,
-		redis.Z{Score: float64(now), Member: "oldproc-1"},
-		redis.Z{Score: float64(now), Member: "keep-1"},
-	).Err())
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, userKey,
-		redis.Z{Score: float64(now), Member: "oldproc-2"},
-		redis.Z{Score: float64(now), Member: "keep-2"},
-	).Err())
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, unindexedProviderKey,
-		redis.Z{Score: float64(now), Member: "oldproc-unindexed"},
-	).Err())
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, apiKeyKey,
-		redis.Z{Score: float64(now), Member: "oldproc-3"},
-		redis.Z{Score: float64(now), Member: "keep-3"},
-	).Err())
-	require.NoError(s.T(), s.rdb.Set(s.ctx, userWaitKey, 3, time.Minute).Err())
-	require.NoError(s.T(), s.rdb.Set(s.ctx, providerWaitKey, 2, time.Minute).Err())
-	require.NoError(s.T(), s.rdb.Set(s.ctx, unindexedProviderWaitKey, 2, time.Minute).Err())
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, providerActiveIndexKey, redis.Z{
-		Score:  float64(now + 60),
-		Member: strconv.FormatInt(providerID, 10),
-	}).Err())
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, userActiveIndexKey, redis.Z{
-		Score:  float64(now + 60),
-		Member: strconv.FormatInt(userID, 10),
-	}).Err())
-
-	require.NoError(s.T(), s.cache.CleanupStaleProcessSlots(s.ctx, "keep-"))
-
-	providerMembers, err := s.rdb.ZRange(s.ctx, providerKey, 0, -1).Result()
-	require.NoError(s.T(), err)
-	require.Equal(s.T(), []string{"keep-1"}, providerMembers)
-
-	userMembers, err := s.rdb.ZRange(s.ctx, userKey, 0, -1).Result()
-	require.NoError(s.T(), err)
-	require.Equal(s.T(), []string{"keep-2"}, userMembers)
-
-	// Startup's indexed ordinary cleanup leaves API-key statistics alone, so
-	// both old and retained fixture prefixes remain present for the assertion.
-	apiKeyMembers, err := s.rdb.ZRange(s.ctx, apiKeyKey, 0, -1).Result()
-	require.NoError(s.T(), err)
-	require.ElementsMatch(s.T(), []string{"keep-3", "oldproc-3"}, apiKeyMembers)
-
-	_, err = s.rdb.Get(s.ctx, userWaitKey).Result()
-	require.True(s.T(), errors.Is(err, redis.Nil))
-
-	_, err = s.rdb.Get(s.ctx, providerWaitKey).Result()
-	require.True(s.T(), errors.Is(err, redis.Nil))
-
-	unindexedMembers, err := s.rdb.ZRange(s.ctx, unindexedProviderKey, 0, -1).Result()
-	require.NoError(s.T(), err)
-	require.Equal(s.T(), []string{"oldproc-unindexed"}, unindexedMembers)
-	_, err = s.rdb.Get(s.ctx, unindexedProviderWaitKey).Result()
-	require.NoError(s.T(), err)
-}
-
 // TestGetProviderConcurrency_Missing queries a provider with no stored slot
 // members in its fixture namespace. It checks a successful zero observation
 // through the Redis concurrency adapter.
@@ -938,168 +859,6 @@ func (s *ConcurrencyCacheSuite) TestCleanupExpiredProviderSlotKeys_ReapsUserInde
 
 	_, err = s.rdb.ZScore(s.ctx, userActiveIndexKey, "not-a-user-id").Result()
 	require.ErrorIs(s.T(), err, redis.Nil, "invalid member should be reaped")
-}
-
-// TestCleanupStaleProcessSlots_LegacyWaitSweepRunsOnce seeds unindexed wait
-// counters before the completion marker exists. It checks first-startup
-// deletion, a stored marker and retention of a newly seeded unindexed counter
-// on the second call.
-func (s *ConcurrencyCacheSuite) TestCleanupStaleProcessSlots_LegacyWaitSweepRunsOnce() {
-	unindexedProviderWaitKey := fmt.Sprintf("%s%d", providerWaitKeyPrefix, 2901)
-	unindexedUserWaitKey := fmt.Sprintf("%s%d", waitQueueKeyPrefix, 2902)
-	require.NoError(s.T(), s.rdb.Set(s.ctx, unindexedProviderWaitKey, 5, time.Minute).Err())
-	require.NoError(s.T(), s.rdb.Set(s.ctx, unindexedUserWaitKey, 3, time.Minute).Err())
-
-	// Run startup with no completion marker so the wait-prefix scan must
-	// discover and remove both unindexed counters seeded by this fixture.
-	require.NoError(s.T(), s.cache.CleanupStaleProcessSlots(s.ctx, "keep-"))
-
-	_, err := s.rdb.Get(s.ctx, unindexedProviderWaitKey).Result()
-	require.ErrorIs(s.T(), err, redis.Nil, "legacy provider wait key should be swept on first startup")
-	_, err = s.rdb.Get(s.ctx, unindexedUserWaitKey).Result()
-	require.ErrorIs(s.T(), err, redis.Nil, "legacy user wait key should be swept on first startup")
-
-	exists, err := s.rdb.Exists(s.ctx, legacyWaitSweepMarkerKey).Result()
-	require.NoError(s.T(), err)
-	require.EqualValues(s.T(), 1, exists, "sweep marker should be set after first run")
-
-	// Seed new unindexed activity after the successful sweep marker is written;
-	// the second startup call must leave that newly recorded counter intact.
-	require.NoError(s.T(), s.rdb.Set(s.ctx, unindexedProviderWaitKey, 5, time.Minute).Err())
-	require.NoError(s.T(), s.cache.CleanupStaleProcessSlots(s.ctx, "keep-"))
-	val, err := s.rdb.Get(s.ctx, unindexedProviderWaitKey).Int()
-	require.NoError(s.T(), err, "sweep must not run twice")
-	require.Equal(s.T(), 5, val)
-}
-
-// TestCleanupStaleProcessSlots_ProcessesExpiredIndexMembers seeds old-prefix
-// members behind already due provider/user discovery scores. It checks
-// startup still reaches those entries, removes their slot keys and clears the
-// associated indexes and provider wait.
-func (s *ConcurrencyCacheSuite) TestCleanupStaleProcessSlots_ProcessesExpiredIndexMembers() {
-	// Seed the completed-sweep marker before due index entries so startup must
-	// find old-prefix ordinary members through its full indexed cleanup path.
-	require.NoError(s.T(), s.rdb.Set(s.ctx, legacyWaitSweepMarkerKey, "1", 0).Err())
-	providerID := int64(3901)
-	userID := int64(3902)
-	providerKey := fmt.Sprintf("%s%d", providerSlotKeyPrefix, providerID)
-	userKey := fmt.Sprintf("%s%d", userSlotKeyPrefix, userID)
-	providerWaitKey := fmt.Sprintf("%s%d", providerWaitKeyPrefix, providerID)
-
-	now, err := s.rawCache.redisUnixSeconds(s.ctx)
-	require.NoError(s.T(), err)
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, providerKey,
-		redis.Z{Score: float64(now), Member: "oldproc-1"},
-	).Err())
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, userKey,
-		redis.Z{Score: float64(now), Member: "oldproc-2"},
-	).Err())
-	require.NoError(s.T(), s.rdb.Set(s.ctx, providerWaitKey, 4, time.Minute).Err())
-	// Give the indexed old-prefix sets past discovery scores, requiring
-	// startup's full index read to reach members a future-only query would skip.
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, providerActiveIndexKey, redis.Z{
-		Score:  float64(now - 100),
-		Member: strconv.FormatInt(providerID, 10),
-	}).Err())
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, userActiveIndexKey, redis.Z{
-		Score:  float64(now - 100),
-		Member: strconv.FormatInt(userID, 10),
-	}).Err())
-
-	require.NoError(s.T(), s.cache.CleanupStaleProcessSlots(s.ctx, "keep-"))
-
-	exists, err := s.rdb.Exists(s.ctx, providerKey).Result()
-	require.NoError(s.T(), err)
-	require.EqualValues(s.T(), 0, exists, "stale slot key of expired index member should be purged")
-
-	exists, err = s.rdb.Exists(s.ctx, userKey).Result()
-	require.NoError(s.T(), err)
-	require.EqualValues(s.T(), 0, exists)
-
-	_, err = s.rdb.Get(s.ctx, providerWaitKey).Result()
-	require.ErrorIs(s.T(), err, redis.Nil, "wait counter of expired index member should be deleted")
-
-	_, err = s.rdb.ZScore(s.ctx, providerActiveIndexKey, strconv.FormatInt(providerID, 10)).Result()
-	require.ErrorIs(s.T(), err, redis.Nil, "emptied member should be removed from index")
-	_, err = s.rdb.ZScore(s.ctx, userActiveIndexKey, strconv.FormatInt(userID, 10)).Result()
-	require.ErrorIs(s.T(), err, redis.Nil)
-}
-
-// TestCleanupStaleProcessSlots_RemovesOldPrefixesAndWaitCounters seeds
-// indexed old and active process members with the sweep marker present. It
-// checks only active-prefix members remain and both indexed wait counters are
-// removed.
-func (s *ConcurrencyCacheSuite) TestCleanupStaleProcessSlots_RemovesOldPrefixesAndWaitCounters() {
-	// Seed the completed-sweep marker to select indexed cleanup, then retain
-	// active-prefix ordinary members while checking that their wait counters are
-	// reset.
-	require.NoError(s.T(), s.rdb.Set(s.ctx, legacyWaitSweepMarkerKey, "1", 0).Err())
-	providerID := int64(901)
-	userID := int64(902)
-	providerSlotKey := fmt.Sprintf("%s%d", providerSlotKeyPrefix, providerID)
-	userSlotKey := fmt.Sprintf("%s%d", userSlotKeyPrefix, userID)
-	userWaitKey := fmt.Sprintf("%s%d", waitQueueKeyPrefix, userID)
-	providerWaitKey := fmt.Sprintf("%s%d", providerWaitKeyPrefix, providerID)
-
-	now, err := s.rawCache.redisUnixSeconds(s.ctx)
-	require.NoError(s.T(), err)
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, providerSlotKey,
-		redis.Z{Score: float64(now), Member: "oldproc-1"},
-		redis.Z{Score: float64(now), Member: "activeproc-1"},
-	).Err())
-	require.NoError(s.T(), s.rdb.Expire(s.ctx, providerSlotKey, testSlotTTL).Err())
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, userSlotKey,
-		redis.Z{Score: float64(now), Member: "oldproc-2"},
-		redis.Z{Score: float64(now), Member: "activeproc-2"},
-	).Err())
-	require.NoError(s.T(), s.rdb.Expire(s.ctx, userSlotKey, testSlotTTL).Err())
-	require.NoError(s.T(), s.rdb.Set(s.ctx, userWaitKey, 3, testSlotTTL).Err())
-	require.NoError(s.T(), s.rdb.Set(s.ctx, providerWaitKey, 2, testSlotTTL).Err())
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, providerActiveIndexKey, redis.Z{
-		Score:  float64(now + 60),
-		Member: strconv.FormatInt(providerID, 10),
-	}).Err())
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, userActiveIndexKey, redis.Z{
-		Score:  float64(now + 60),
-		Member: strconv.FormatInt(userID, 10),
-	}).Err())
-
-	require.NoError(s.T(), s.cache.CleanupStaleProcessSlots(s.ctx, "activeproc-"))
-
-	providerMembers, err := s.rdb.ZRange(s.ctx, providerSlotKey, 0, -1).Result()
-	require.NoError(s.T(), err)
-	require.Equal(s.T(), []string{"activeproc-1"}, providerMembers)
-
-	userMembers, err := s.rdb.ZRange(s.ctx, userSlotKey, 0, -1).Result()
-	require.NoError(s.T(), err)
-	require.Equal(s.T(), []string{"activeproc-2"}, userMembers)
-
-	_, err = s.rdb.Get(s.ctx, userWaitKey).Result()
-	require.ErrorIs(s.T(), err, redis.Nil)
-	_, err = s.rdb.Get(s.ctx, providerWaitKey).Result()
-	require.ErrorIs(s.T(), err, redis.Nil)
-}
-
-// TestCleanupStaleProcessSlots_DeletesEmptySlotKeys seeds one indexed
-// ordinary provider member outside the active prefix. It checks that startup
-// deletes its primary set after removing the last member.
-func (s *ConcurrencyCacheSuite) TestCleanupStaleProcessSlots_DeletesEmptySlotKeys() {
-	providerID := int64(903)
-	providerSlotKey := fmt.Sprintf("%s%d", providerSlotKeyPrefix, providerID)
-	now, err := s.rawCache.redisUnixSeconds(s.ctx)
-	require.NoError(s.T(), err)
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, providerSlotKey, redis.Z{Score: float64(now), Member: "oldproc-1"}).Err())
-	require.NoError(s.T(), s.rdb.Expire(s.ctx, providerSlotKey, testSlotTTL).Err())
-	require.NoError(s.T(), s.rdb.ZAdd(s.ctx, providerActiveIndexKey, redis.Z{
-		Score:  float64(now + 60),
-		Member: strconv.FormatInt(providerID, 10),
-	}).Err())
-
-	require.NoError(s.T(), s.cache.CleanupStaleProcessSlots(s.ctx, "activeproc-"))
-
-	exists, err := s.rdb.Exists(s.ctx, providerSlotKey).Result()
-	require.NoError(s.T(), err)
-	require.EqualValues(s.T(), 0, exists)
 }
 
 // IncrementWaitCount returns an admission error without incrementing the

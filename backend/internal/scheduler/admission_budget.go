@@ -14,7 +14,8 @@ import (
 // Provider waiter identities live with this request so polling uses the same
 // FIFO member as queue admission. Scope cancellation bounds admission I/O;
 // acquired execution leases use AdmissionParent and retain the original request
-// lifetime after a stage finishes.
+// lifetime after a stage finishes. A completed stage subtracts its elapsed
+// duration once, so repeated cleanup cannot consume the next stage's allowance.
 
 // AdmissionLimit is the cumulative allowance for choosing and waiting for capacity.
 const AdmissionLimit = time.Second
@@ -25,11 +26,17 @@ type (
 	admissionScopeKey  struct{}
 )
 
-// admissionBudget retains remaining serial stage time and active provider waiter identities.
+// admissionBudget retains remaining admission time, queue identities, and ordinary transfer ownership.
 type admissionBudget struct {
-	mu        sync.Mutex       // protects remaining allowance and queue identities
+	// mu serializes remaining, waiters, and ordinarySlots. Deadline accounting,
+	// stable wait identities, and Live ownership snapshots share one request-wide
+	// lock; datastore operations run after unlocking.
+	mu        sync.Mutex       // protects all admission state
 	remaining time.Duration    // admission time available to later stages
 	waiters   map[int64]string // provider IDs mapped to this request's FIFO members
+	// ordinarySlots tracks confirmed request members until matching release
+	// cleanup forgets them; Redis independently validates physical ownership.
+	ordinarySlots map[ordinarySlotIdentity]string
 }
 
 // admissionScope holds the parent lifetime outside a temporary admission deadline.
@@ -55,13 +62,20 @@ func NewAdmissionBudget(ctx context.Context) context.Context {
 
 // BeginAdmission bounds a serial admission stage by the request's remaining time.
 // Nested calls reuse the active deadline and return a no-op finisher. The owner
-// calls finish exactly once after I/O and cleanup, before upstream execution begins.
+// calls finish after I/O and cleanup, before upstream execution begins.
+//
+// The finisher subtracts elapsed time once and cancels only the temporary
+// admission context. Repeated calls leave the remaining allowance unchanged.
+// Acquired execution leases must use AdmissionParent so finishing selection
+// does not cancel work already admitted by the scheduler.
 func BeginAdmission(ctx context.Context) (context.Context, func()) {
 	if _, ok := ctx.Value(admissionScopeKey{}).(*admissionScope); ok {
 		return ctx, func() {}
 	}
 	ctx = WithAdmissionBudget(ctx)
-	budget := ctx.Value(admissionBudgetKey{}).(*admissionBudget)
+	// WithAdmissionBudget installs this private key before retrieval, so the
+	// assertion is guaranteed for contexts following the context.Context contract.
+	budget, _ := ctx.Value(admissionBudgetKey{}).(*admissionBudget)
 	budget.mu.Lock()
 	remaining := max(budget.remaining, 0)
 	budget.mu.Unlock()
@@ -70,6 +84,8 @@ func BeginAdmission(ctx context.Context) (context.Context, func()) {
 	bounded = context.WithValue(bounded, admissionScopeKey{}, &admissionScope{parent: ctx})
 	var once sync.Once
 	return bounded, func() {
+		// Charge the outer stage once before cancellation, keeping repeated cleanup
+		// from deducting time that belongs to a later stage.
 		once.Do(func() {
 			budget.mu.Lock()
 			budget.remaining = max(0, budget.remaining-time.Since(started))

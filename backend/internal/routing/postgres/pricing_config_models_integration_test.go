@@ -3,6 +3,7 @@
 package postgres
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -39,6 +40,7 @@ func TestPriceReferenceMigrationAndRoundTrip(t *testing.T) {
 	store := NewPricingConfigStore(db)
 	old, err := store.ListModelPricing(ctx, configID)
 	require.NoError(t, err)
+	require.Len(t, old, 1)
 	require.Empty(t, old[0].ReferenceModel)
 	require.NotNil(t, old[0].InputPrice)
 	require.Zero(t, *old[0].InputPrice)
@@ -46,12 +48,18 @@ func TestPriceReferenceMigrationAndRoundTrip(t *testing.T) {
 	require.NoError(t, store.CreateModelPricing(ctx, &entry))
 	loaded, err := store.GetByID(ctx, configID)
 	require.NoError(t, err)
+	require.Len(t, loaded.ModelPricing, 2)
 	require.Equal(t, "target", loaded.ModelPricing[1].ReferenceModel)
 	entry.ReferenceModel = "replacement"
 	require.NoError(t, store.UpdateModelPricing(ctx, &entry))
 	all, err := store.ListAll(ctx)
 	require.NoError(t, err)
-	require.Equal(t, "replacement", all[0].ModelPricing[1].ReferenceModel)
+	// Migration-seeded configurations precede this fixture in ListAll; locate
+	// its own ID before checking the updated child reference.
+	index := slices.IndexFunc(all, func(item routing.PricingConfig) bool { return item.ID == configID })
+	require.NotEqual(t, -1, index)
+	require.Len(t, all[index].ModelPricing, 2)
+	require.Equal(t, "replacement", all[index].ModelPricing[1].ReferenceModel)
 	require.NoError(t, store.ReplaceModelPricing(ctx, configID, []routing.ModelPricingEntry{entry}))
 	rows, err := store.ListModelPricing(ctx, configID)
 	require.NoError(t, err)

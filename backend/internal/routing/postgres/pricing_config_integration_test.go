@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"database/sql"
+	"slices"
 	"testing"
 	"time"
 
@@ -29,6 +30,8 @@ func TestListAllReadsConsistentRepeatableReadSnapshotAcrossConcurrentUpdate(t *t
 	db := postgrescontainer.New(t)
 	ctx := t.Context()
 	store := NewPricingConfigStore(db)
+	baseline, err := store.ListAll(ctx)
+	require.NoError(t, err)
 
 	v1Input := 0.000010
 	v1Output := 0.000030
@@ -108,17 +111,25 @@ func TestListAllReadsConsistentRepeatableReadSnapshotAcrossConcurrentUpdate(t *t
 		t.Fatal("timed out waiting for in-flight ListAll after V2 commit")
 	}
 	require.NoError(t, firstRead.err)
-	require.Len(t, firstRead.configs, 1)
-	require.True(t, firstRead.configs[0].LongContextPricingEnabled, "in-flight ListAll must retain V1 long_context_pricing_enabled")
-	require.Len(t, firstRead.configs[0].ModelPricing, 1)
-	require.NotNil(t, firstRead.configs[0].ModelPricing[0].InputPrice)
-	require.InDelta(t, v1Input, *firstRead.configs[0].ModelPricing[0].InputPrice, 1e-12, "in-flight ListAll must not mix V1 settings with V2 unit prices")
+	require.Len(t, firstRead.configs, len(baseline)+1)
+	// Migrations seed unrelated price configurations; identify the concurrent
+	// update target by its returned ID rather than its position.
+	firstIndex := slices.IndexFunc(firstRead.configs, func(item routing.PricingConfig) bool { return item.ID == created.ID })
+	require.NotEqual(t, -1, firstIndex)
+	firstConfig := firstRead.configs[firstIndex]
+	require.True(t, firstConfig.LongContextPricingEnabled, "in-flight ListAll must retain V1 long_context_pricing_enabled")
+	require.Len(t, firstConfig.ModelPricing, 1)
+	require.NotNil(t, firstConfig.ModelPricing[0].InputPrice)
+	require.InDelta(t, v1Input, *firstConfig.ModelPricing[0].InputPrice, 1e-12, "in-flight ListAll must not mix V1 settings with V2 unit prices")
 
 	secondConfigs, err := store.ListAll(ctx)
 	require.NoError(t, err)
-	require.Len(t, secondConfigs, 1)
-	require.False(t, secondConfigs[0].LongContextPricingEnabled)
-	require.Len(t, secondConfigs[0].ModelPricing, 1)
-	require.NotNil(t, secondConfigs[0].ModelPricing[0].InputPrice)
-	require.InDelta(t, v2Input, *secondConfigs[0].ModelPricing[0].InputPrice, 1e-12)
+	require.Len(t, secondConfigs, len(baseline)+1)
+	secondIndex := slices.IndexFunc(secondConfigs, func(item routing.PricingConfig) bool { return item.ID == created.ID })
+	require.NotEqual(t, -1, secondIndex)
+	secondConfig := secondConfigs[secondIndex]
+	require.False(t, secondConfig.LongContextPricingEnabled)
+	require.Len(t, secondConfig.ModelPricing, 1)
+	require.NotNil(t, secondConfig.ModelPricing[0].InputPrice)
+	require.InDelta(t, v2Input, *secondConfig.ModelPricing[0].InputPrice, 1e-12)
 }

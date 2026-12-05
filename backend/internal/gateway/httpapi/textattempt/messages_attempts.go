@@ -12,6 +12,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	"github.com/TokenFlux/TokenRouter/internal/billing"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/clientmeta"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
 	gatewaycapture "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
@@ -51,8 +52,9 @@ import (
 // messageAttemptBridge retains request-local Messages selection, resources and
 // completion state for serial attempts.
 type messageAttemptBridge struct {
-	fixed *messageExecutionDependencies // shared bound execution services
-	c     *gin.Context                  // active Gin request context
+	openAIRetryProvider int64                         // request-local upstream-429 account ownership
+	fixed               *messageExecutionDependencies // shared bound execution services
+	c                   *gin.Context                  // active Gin request context
 	// apiKey and currentAPIKey begin with the admitted Key; fallback
 	// replaces both with its authorized group snapshot. Completion reads
 	// currentAPIKey with currentSubscription, while subject remains the
@@ -147,7 +149,7 @@ func (b *messageAttemptBridge) Select(excluded map[int64]struct{}) (textflow.Sel
 	)
 	var err error
 	selectStart := time.Now()
-	b.selection, err = b.binding().selectProvider(b.c.Request.Context(), b.currentAPIKey.GroupID, b.sessionKey, b.reqModel, excluded)
+	b.selection, err = b.binding().selectProvider(scheduler.WithOpenAIRateLimitProvider(b.c.Request.Context(), b.openAIRetryProvider), b.currentAPIKey.GroupID, b.sessionKey, b.reqModel, excluded)
 	timing.ObserveSubstage(b.c.Request.Context(), "scheduler_select_ms", time.Since(selectStart))
 	if err != nil {
 		return textflow.Selection{}, err
@@ -736,6 +738,10 @@ func (b *messageAttemptBridge) PolicyFailure(err error) {
 // selected. The loop invokes it only after output safety and switch admission
 // succeed; other failures retain the request's existing selection context.
 func (b *messageAttemptBridge) PrepareRetry(failure *textflow.AttemptFailure, sameProvider bool) {
+	b.openAIRetryProvider = 0
+	if sameProvider && b.provider != nil && failure != nil && failure.Policy != nil && failover.IsOpenAIRateLimit(b.provider.Record.Platform, failure.Policy.StatusCode) {
+		b.openAIRetryProvider = b.provider.Record.ID
+	}
 	if sameProvider || failure == nil || failure.Policy == nil || failure.Policy.StatusCode != http.StatusTooManyRequests {
 		return
 	}

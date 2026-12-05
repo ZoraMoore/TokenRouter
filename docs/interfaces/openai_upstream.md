@@ -229,6 +229,14 @@ Messages 转发到 GPT-6.2 Codex 时，纯文本或直接引用模型字段的�
 - Responses Lite：仅由 HTTP 头 `X-OpenAI-Internal-Codex-Responses-Lite: true` 或 WS `client_metadata` 标记识别（不看模型名）。所有带 Lite 标记的 OpenAI 请求强制 `parallel_tool_calls=false`；OAuth 额外设置 `reasoning.context=all_turns` 并将私有 namespace 工具移入 `input.additional_tools`。OAuth Lite 若已在 `input` 的 developer 消息提供非空指令，允许省略顶层 `instructions`。
 - 预检计数与回退：Anthropic `count_tokens` 在 OAuth 提供商调用 Responses `input_tokens` 端点，遇缺少 scope、端点不存在或代理返回 HTML 403 时回退本地估算并返回成功（不冷却或标错提供商）。原生 `/v1/responses/input_tokens` 携带 `previous_response_id` 时先校验前缀与用户归属，再绑定支持 HTTP continuation 的来源提供商向其上游端点原样转发该字段；未开启 continuation 或上游返回 404/不支持时直接返回 HTTP `400 invalid_request_error`，避免仅按当前轮增量给出偏小计数。
 
+<a id="oauth_encrypted_history_recovery"></a>
+### 切回 OAuth 后恢复旧代理消息
+
+1. 在来源 OpenAI API Key 提供商的「编辑 → 调度与容错」开启「自动忽略加密历史」。只有 `extra.openai_ignore_encrypted_history` 为布尔值 `true` 时才启用，默认关闭。
+2. 原生 OAuth HTTP Responses 返回 HTTP 400 和结构化错误码 `invalid_encrypted_content`，并明确定位一条旧 `agent_message` 时，才查询共享 PostgreSQL。查询按已认证的下游 Key、有效分组和显式客户端会话，取本请求开始前最近已完成且不同于当前 OAuth 账号的一跳，再读该来源的当前开关。查询失败、上一跳无法确定或开关关闭时返回原错误。
+3. 当客户端尚未收到业务输出，且出站历史保留可读的后续用户任务和可配对的工具结果时，网关把被拒项原位换成普通助手历史。替换保留作者、接收者、可读正文和摘要，并标记密文已省略。依赖远端引用的请求沿用原错误处理。
+4. 重试沿用原 OAuth 账号、模型和请求，只交付最终结果。若最后一次失败，则按现有错误输出规则结束本次请求。正常首发成功时没有来源查询。WebSocket 和 Compact 沿用各自的恢复路径。
+
 <a id="openai_web_search_history"></a>
 ### 搜索历史的工具声明
 
@@ -297,11 +305,11 @@ Spark 影子账号仍受自身可用型号限制。通过 OAuth 的 Responses �
 
 - CAS 状态保护：提供商健康更新携带凭据快照与 CAS，令牌刷新后旧请求无法封禁提供商。
 - 分类与 HTML 403 例外：401/403、429、endpoint 不支持、内容策略、网络错误与 5xx 分别处理。代理或 CDN 返回的 HTML 403 允许 failover，但不累增连续 403 计数、不临时停调或禁用提供商；结构化 JSON/纯文本 403 走正常提供商策略。
-- 池模式重试与确定性 400：可迁移的上游 429 在业务输出前直接切换到同组空闲提供商。API Key passthrough 池模式的其他已配置错误按 `pool_mode_retry_status_codes` 和现有同账号次数执行恢复。原生 Responses 的确定性 400 在未命中重试/改写规则时直接透传脱敏后的 `message` 与 `type`/`code`/`param`。
+- 池模式重试与确定性 400：OpenAI 账号遇到允许重放的上游 429 时，在业务输出前优先重试同一账号。只有本地确认该账号无法立即取得并发槽才允许切号，详见[准入预算与等待](../architecture/provider_scheduling_and_cache.md#session_lifecycle)。API Key passthrough 池模式的其他已配置错误按 `pool_mode_retry_status_codes` 和现有同账号次数执行恢复。原生 Responses 的确定性 400 在未命中重试/改写规则时直接透传脱敏后的 `message` 与 `type`/`code`/`param`。
 - 端点错用与加密密文恢复：图片模型在 Codex 文本端点收到 plan-gated 400 时只换号、不写模型冷却（专用 Images 端点同类拒绝与 `404 model_not_found` 照常冷却）。Responses 遇 `invalid_encrypted_content` 时在同提供商内最多清理绑定密文并重试 1 次，保留未加密 compaction。
 - 瞬时失败累计：按提供商+模型组合累计（第 1 次仅计数、第 2 次短冷却、第 3 次及以上长冷却），任意成功立即清零；TTL 仅回收长期不活跃条目，不作为短时间重置条件。
 - 流内错误与静默拒绝：
-  - HTTP 200 SSE 含 `rate_limit_exceeded` 视作 429，按相同的空闲账号切换规则执行恢复，不用正常配额头写默认冷却。
+  - HTTP 200 SSE 含 `rate_limit_exceeded` 视作 429，按上述同账号重试规则恢复，不用正常配额头写默认冷却。
   - `server_is_overloaded` 与 `slow_down` 在未输出业务内容前留在缓冲并触发同提供商重试或换号，不冷却提供商；已输出或重试耗尽后，发给客户端的副本改写为可重试的 `server_error`（原始事件保留给观测）。
   - 仅含心跳字节的流仍允许未提交前重试，最终失败追加 `response.failed`（详见[SSE 保活](../architecture/gateway_request_lifecycle.md#sse_keepalive)）。
   - Responses 流若只收到前导事件和不含 output/usage/error 的空终态且未写出业务内容，按静默拒绝换号，不记 0/0 成功。

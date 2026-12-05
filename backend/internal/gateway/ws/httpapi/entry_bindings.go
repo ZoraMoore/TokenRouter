@@ -553,6 +553,7 @@ func (p *openAIWSEntryAdapter) Select(ctx context.Context, previous, hash, model
 			ProviderSnapshot: provider.ProviderSnapshot{ID: a.Record.ID, Platform: a.Record.Platform, Type: a.Record.Type, Concurrency: a.Record.Concurrency, RequestIDHeader: provider.UpstreamRequestIDHeaderName(a.View())},
 			Name:             a.Record.Name,
 			Shadow:           a.View().IsShadow(),
+			RetryLimit:       a.View().GetPoolModeRetryCount(),
 		}
 		out.Target = &openAIWSEntryTarget{root: p, provider: a, selection: selection}
 	}
@@ -600,7 +601,7 @@ func (p *openAIWSEntryAdapter) Failover(err error) (*gatewayws.EntryFailure, boo
 	if !errors.As(err, &failure) || failure == nil {
 		return nil, false
 	}
-	return &gatewayws.EntryFailure{Err: failure, StatusCode: failure.StatusCode, ReportScheduleFailure: failure.ShouldReportProviderScheduleFailure(), RetryNext: failure.ShouldRetryNextProvider()}, true
+	return &gatewayws.EntryFailure{Err: failure, StatusCode: failure.StatusCode, ReportScheduleFailure: failure.ShouldReportProviderScheduleFailure(), RetryNext: failure.ShouldRetryNextProvider(), RetryFailure: failure.RetryFailure()}, true
 }
 
 // CloseFailover translates a typed upstream failure into Responses WS client

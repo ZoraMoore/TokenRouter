@@ -1,6 +1,9 @@
 package scheduler
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // selection_context.go carries select-only and sticky-binding preservation
 // flags and immediate-capacity requirements through scheduler request contexts.
@@ -9,9 +12,16 @@ import "context"
 // context. A separate marker lets advanced selection temporarily escape an
 // unhealthy sticky provider while retaining its stored binding.
 
-// Selection context keys keep auxiliary selection and retained-affinity
-// markers separate from ordinary request metadata.
+// ErrOpenAIRetryProviderBusy identifies an observed physical slot refusal for
+// the original OpenAI account. It is distinct from a failed eligibility check,
+// missing credentials, storage failures and cancellation.
+var ErrOpenAIRetryProviderBusy = errors.New("original OpenAI provider has no immediate capacity")
+
+// Selection context keys distinguish one-account recovery from auxiliary selection,
+// retained affinity and ordinary requests that may wait for provider capacity.
 type (
+	// openAIRateLimitProviderKey restricts one retry selection to its original account.
+	openAIRateLimitProviderKey struct{}
 	// immediateProviderSlotKey identifies capacity recovery requiring a physical slot.
 	immediateProviderSlotKey struct{}
 	// selectOnlyKey identifies slot-free selection at the scheduler call
@@ -80,4 +90,24 @@ func RequiresImmediateProviderSlot(ctx context.Context) bool {
 	}
 	required, _ := ctx.Value(immediateProviderSlotKey{}).(bool)
 	return required
+}
+
+// WithOpenAIRateLimitProvider restricts one immediate selection to the account
+// that returned a throttle. Callers derive this context for one attempt so later
+// capacity recovery can use the original request and its remaining allowance.
+func WithOpenAIRateLimitProvider(ctx context.Context, id int64) context.Context {
+	if id <= 0 {
+		return ctx
+	}
+	return context.WithValue(WithImmediateProviderSlot(WithPreservedSticky(ctx)), openAIRateLimitProviderKey{}, id)
+}
+
+// OpenAIRateLimitProvider returns the original account required for this retry.
+// Zero identifies ordinary selection with the usual candidate set and eligibility checks.
+func OpenAIRateLimitProvider(ctx context.Context) int64 {
+	if ctx == nil {
+		return 0
+	}
+	id, _ := ctx.Value(openAIRateLimitProviderKey{}).(int64)
+	return id
 }

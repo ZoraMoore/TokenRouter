@@ -20,15 +20,17 @@ import (
 // reader while serial admission scopes share one budget across middleware and
 // downstream execution, including when the context is wrapped again.
 
-// TestGatewayAliasesShareAdmissionBudget exercises versioned and bare media
-// routes before their handlers run. Each route installs timing exactly once
-// and retains only two hundred milliseconds after an earlier admission stage.
+// TestGatewayAliasesShareAdmissionBudget exercises versioned and bare media and
+// Live routes before their handlers run. Each route installs timing exactly once
+// and retains only two hundred milliseconds after an earlier admission stage;
+// Live creation relies on that budget to record the user slot it transfers.
 func TestGatewayAliasesShareAdmissionBudget(t *testing.T) {
 	paths := map[string][]string{
 		http.MethodPost: {
 			"/embeddings", "/v1/embeddings", "/alpha/search", "/v1/alpha/search", "/backend-api/codex/alpha/search",
 			"/images/generations", "/images/edits", "/v1/images/generations", "/videos", "/videos/generations", "/videos/edits", "/videos/extensions",
 			"/tts", "/stt", "/custom-voices", "/v1/tts", "/web_search", "/x_search", "/messages/count_tokens",
+			"/v1/live", "/backend-api/codex/realtime/calls",
 		},
 		http.MethodGet: {
 			"/realtime", "/v1/realtime", "/custom-voices", "/custom-voices/voice/audio", "/custom-voices/voice",

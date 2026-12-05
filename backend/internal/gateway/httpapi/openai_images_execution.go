@@ -297,7 +297,7 @@ func (s *OpenAIImagesExecutor) forwardOpenAIImagesAPIKey(
 					if gatewayprovider.IsOpenAIHTTPUpstreamAccessStateError(resp.StatusCode, upstreamMsg, respBody) {
 						return gatewayprovider.NewOpenAIUpstreamFailure(resp.StatusCode, resp.Header, respBody, upstreamMsg, retryableOnSameProvider)
 					}
-					return &forwardcore.UpstreamFailoverError{StatusCode: resp.StatusCode, ResponseBody: respBody, RetryableOnSameProvider: retryableOnSameProvider}
+					return &forwardcore.UpstreamFailoverError{Platform: provider.Record.Platform, StatusCode: resp.StatusCode, ResponseHeaders: resp.Header.Clone(), ResponseBody: respBody, RetryableOnSameProvider: retryableOnSameProvider}
 				},
 				Handle: func() error {
 					var failure error

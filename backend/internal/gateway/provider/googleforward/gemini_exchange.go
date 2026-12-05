@@ -5,10 +5,12 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/ops"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/logredact"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 	gemininative "github.com/TokenFlux/TokenRouter/internal/upstream/gemini"
 )
@@ -21,8 +23,12 @@ import (
 // geminiExchangeOptions binds retry, policy, health, and diagnostic callbacks
 // for one native Gemini provider attempt. Missing-project build errors present
 // HTTP 400 Google errors, while external relays return failover signals on
-// final transport exhaustion.
-func (s *Gemini) geminiExchangeOptions(c *attempt, provider *gatewayprovider.ExecutionProvider, model string) gemininative.ExchangeOptions {
+// final transport exhaustion. Generation requests with admission state return
+// rate limits to outer selection and share active retry waiting with that
+// allowance. Fixed token counts retain local fallback under the same waiting
+// allowance, while count loops that can migrate return throttled accounts.
+func (s *Gemini) geminiExchangeOptions(ctx context.Context, c *attempt, provider *gatewayprovider.ExecutionProvider, model string, fixedCount bool) gemininative.ExchangeOptions {
+	requestRetryBudget := scheduler.HasAdmissionBudget(ctx)
 	options := gemininative.ExchangeOptions{
 		ProviderID:   provider.Record.ID,
 		ProviderName: provider.Record.Name,
@@ -34,7 +40,14 @@ func (s *Gemini) geminiExchangeOptions(c *attempt, provider *gatewayprovider.Exe
 		CheckPolicy: func(ctx context.Context, resp *http.Response) (bool, *http.Response) {
 			return s.checkErrorPolicyInLoop(ctx, provider, resp, model)
 		},
-		ShouldRetry: func(code int) bool { return s.shouldRetryGeminiUpstreamError(provider, code) },
+		ShouldRetry: func(code int) bool {
+			// Migratable HTTP attempts return rate limits directly to selection. Fixed
+			// counts retain local estimation when their bounded waiting allowance ends.
+			if requestRetryBudget && !fixedCount && code == http.StatusTooManyRequests {
+				return false
+			}
+			return s.shouldRetryGeminiUpstreamError(provider, code)
+		},
 		OnStatus: func(ctx context.Context, status int, header http.Header, body []byte) {
 			s.observeHealth(ctx, provider, status, header, body)
 		},
@@ -53,6 +66,9 @@ func (s *Gemini) geminiExchangeOptions(c *attempt, provider *gatewayprovider.Exe
 		SetError: func(code int, message, detail string) { c.SetError(code, message, detail) },
 		Detail:   s.upstreamErrorDetail,
 	}
+	// Retry waits consume any remaining admission allowance. Without one, the
+	// wait uses the request's cancellation signal and the ordinary backoff timer.
+	options.Wait = failover.SleepWithContext
 	if usesExternalGeminiRetry(provider) {
 		// The outer gateway owns a relay's ordinary attempts and retry budget,
 		// including third-party Gemini API Keys.

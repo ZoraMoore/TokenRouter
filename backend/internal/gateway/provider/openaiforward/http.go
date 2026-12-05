@@ -153,7 +153,12 @@ type HTTPOptions struct {
 	RecoverAgentTask func(context.Context) error          // provider task-recovery callback
 	RedactErrorBody  func(context.Context, []byte) []byte // provider-specific error-body redactor
 	ErrorDetails     func([]byte) (string, string)        // optional vendor message and code extractor override
-	RetryEncrypted   func([]byte) ([]byte, bool, error)   // ciphertext-removal repair callback
+	// RetryAgentHistory and TerminalHistoryError jointly enable targeted history
+	// recovery. The first resolves an HTTP 400 before generic reasoning cleanup;
+	// the second presents errors from its adopted resend without provider switching.
+	RetryAgentHistory    func(*http.Response, []byte) ([]byte, bool) // targeted repair decision
+	TerminalHistoryError func(*http.Response, []byte, string) error  // final failure presenter
+	RetryEncrypted       func([]byte) ([]byte, bool, error)          // ciphertext-removal repair callback
 	// MarkInvalidLineage receives LineageEntryBody after a ciphertext repair is
 	// adopted; it records the rejected history for later requests.
 	MarkInvalidLineage func([]byte)
@@ -391,9 +396,10 @@ func logHTTPRecovery(custom func(string, ...any), format string, args ...any) {
 // ciphertext removal, rejected-field normalization, and Compact model recovery
 // have separate state.
 //
-// Repairs adopt a new body before another exchange; ciphertext recovery also
-// marks the entry lineage, and Compact recovery updates the effective upstream
-// model and refreshes a synthesized prompt before sending the replacement.
+// Repairs adopt a new body before another exchange. Targeted agent history
+// uses a terminal resend and keeps reasoning lineage separate. Generic
+// ciphertext recovery marks the entry lineage. Compact recovery updates the
+// effective upstream model and refreshes a synthesized prompt before replay.
 // Rejected-field state prevents replay of a remembered payload. Health
 // handling can decline an HTTP failover by returning nil, after which final
 // presentation uses the current response. A reader error returns before
@@ -404,6 +410,7 @@ func RunHTTP(ctx context.Context, input HTTPInput, o HTTPOptions) (*Result, erro
 	upstreamModel := input.UpstreamModel
 	defaultInstructions := input.DefaultInstructions
 	encryptedRetried, compactRetried, agentRetried := false, false, false
+	historyRetried := false
 	rejected := openai.NewOpenAIResponsesRejectedFieldRetryState(body)
 	for {
 		// A Compact recovery can come from an HTTP status or a response reader.
@@ -416,8 +423,16 @@ func RunHTTP(ctx context.Context, input HTTPInput, o HTTPOptions) (*Result, erro
 			body = retryBody
 			defaultInstructions = ""
 		}
+		// The transport detaches from downstream cancellation during an active
+		// exchange. Check again before beginning the optional lossy resend.
+		if historyRetried && ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		resp, err := openai.ExchangeHTTP(ctx, body, o.Exchange)
 		if err != nil {
+			if historyRetried {
+				err = terminalHistoryFailure(err, body, input.BillingModel, o)
+			}
 			return nil, err
 		}
 		if resp.StatusCode >= 400 {
@@ -426,6 +441,23 @@ func RunHTTP(ctx context.Context, input HTTPInput, o HTTPOptions) (*Result, erro
 			// replacement reader retains captured bytes for final error presentation.
 			_ = resp.Body.Close()
 			resp.Body = io.NopCloser(bytes.NewReader(payload))
+			// The lossy resend is final, so its rejection cannot start agent-task,
+			// reasoning, Compact, or provider failover recovery.
+			if historyRetried {
+				return nil, o.TerminalHistoryError(resp, body, input.BillingModel)
+			}
+			// Process a targeted rejection before agent-task or reasoning recovery so
+			// that an unrelated normalization cannot consume another upstream exchange.
+			if !encryptedRetried && resp.StatusCode == http.StatusBadRequest && o.RetryAgentHistory != nil && o.TerminalHistoryError != nil {
+				if replacement, targeted := o.RetryAgentHistory(resp, payload); targeted {
+					if replacement == nil {
+						return nil, o.ErrorResponse(resp, body, input.BillingModel)
+					}
+					body = replacement
+					historyRetried = true
+					continue
+				}
+			}
 			// Agent-task rejection spends its own one-recovery budget before replay, so
 			// repeated task failures reach ordinary error handling on the next response.
 			if !agentRetried && o.IsAgentIdentity != nil && o.IsAgentIdentity(ctx) && isHTTPInvalidAgentTask(resp.StatusCode, payload, o.InvalidAgentTask) {
@@ -498,7 +530,17 @@ func RunHTTP(ctx context.Context, input HTTPInput, o HTTPOptions) (*Result, erro
 			}
 			return nil, o.ErrorResponse(resp, body, input.BillingModel)
 		}
+		// A successful-status response after the lossy resend can still fail while
+		// being read. Disable Compact and provider recovery for that final exchange.
+		if historyRetried {
+			o.CompactRetry = nil
+			o.ShouldFailover = func(int, string, []byte) bool { return false }
+			o.ErrorResponse = o.TerminalHistoryError
+		}
 		outcome := readHTTPAttemptResponse(ctx, resp, body, upstreamModel, compactRetried, input, o)
+		if historyRetried {
+			outcome.err = terminalHistoryFailure(outcome.err, body, input.BillingModel, o)
+		}
 		if outcome.retryCompactOnce {
 			body = outcome.retryBody
 			upstreamModel = outcome.retryModel
@@ -507,4 +549,20 @@ func RunHTTP(ctx context.Context, input HTTPInput, o HTTPOptions) (*Result, erro
 		}
 		return outcome.result, outcome.err
 	}
+}
+
+// terminalHistoryFailure presents a typed transport or reader failure from the
+// final exchange using the actual failure status and payload. Other errors keep
+// their existing cancellation, read, or already-written output semantics.
+func terminalHistoryFailure(err error, body []byte, model string, o HTTPOptions) error {
+	var failover *forwardcore.UpstreamFailoverError
+	if !errors.As(err, &failover) {
+		return err
+	}
+	resp := &http.Response{
+		StatusCode: failover.StatusCode,
+		Header:     failover.ResponseHeaders,
+		Body:       io.NopCloser(bytes.NewReader(failover.ResponseBody)),
+	}
+	return o.TerminalHistoryError(resp, body, model)
 }

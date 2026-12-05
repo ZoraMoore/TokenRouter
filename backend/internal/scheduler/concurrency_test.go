@@ -101,13 +101,6 @@ type ingressLeaseCacheForTest struct {
 	releaseIngressCalls int                                        // ingress cleanup invocation count
 }
 
-// trackingConcurrencyCache records the startup prefix forwarded by the
-// concurrency service.
-type trackingConcurrencyCache struct {
-	stubConcurrencyCacheForTest        // inherited ordinary cache behavior
-	cleanupPrefix               string // recorded active process prefix
-}
-
 // TestStartSlotCleanupWorker_UsesCacheWideCleanupWithoutProviderRepo starts a
 // long-interval cleanup worker with a cache-wide recording fixture. It waits
 // for an immediate cleanup call, protecting startup maintenance that uses the
@@ -132,25 +125,6 @@ func TestStartSlotCleanupWorker_UsesCacheWideCleanupWithoutProviderRepo(t *testi
 		case <-ticker.C:
 		}
 	}
-}
-
-// TestCleanupStaleProcessSlots_NilCache uses a service without a cache and
-// invokes startup cleanup. It requires no error, protecting the
-// optional-adapter bypass before any stale-member sweep can run.
-func TestCleanupStaleProcessSlots_NilCache(t *testing.T) {
-	svc := &ConcurrencyService{cache: nil}
-	require.NoError(t, svc.CleanupStaleProcessSlots(context.Background()))
-}
-
-// TestCleanupStaleProcessSlots_DelegatesPrefix invokes startup cleanup through
-// a prefix-recording adapter. It checks that the service forwards its actual
-// process prefix, keeping cleanup ownership consistent with generated member
-// IDs.
-func TestCleanupStaleProcessSlots_DelegatesPrefix(t *testing.T) {
-	cache := &trackingConcurrencyCache{}
-	svc := NewConcurrencyService(cache)
-	require.NoError(t, svc.CleanupStaleProcessSlots(context.Background()))
-	require.Equal(t, RequestIDPrefix(), cache.cleanupPrefix)
 }
 
 // TestAcquireProviderSlot_Success uses a cache reporting successful provider
@@ -1074,18 +1048,5 @@ func (c *stubConcurrencyCacheForTest) CleanupExpiredProviderSlots(_ context.Cont
 // CleanupExpiredProviderSlotKeys returns configured maintenance failure for
 // the cache-wide cleanup path.
 func (c *stubConcurrencyCacheForTest) CleanupExpiredProviderSlotKeys(_ context.Context) error {
-	return c.cleanupErr
-}
-
-// CleanupStaleProcessSlots returns configured maintenance failure for the
-// startup cleanup path.
-func (c *stubConcurrencyCacheForTest) CleanupStaleProcessSlots(_ context.Context, _ string) error {
-	return c.cleanupErr
-}
-
-// CleanupStaleProcessSlots records the supplied process prefix before
-// returning the configured cleanup error.
-func (c *trackingConcurrencyCache) CleanupStaleProcessSlots(_ context.Context, prefix string) error {
-	c.cleanupPrefix = prefix
 	return c.cleanupErr
 }

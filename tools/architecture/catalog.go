@@ -19,7 +19,7 @@ var (
 	roleLibraries = map[string]dependencySet{
 		"assembly": {Production: `entgo.io/ent/dialect entgo.io/ent/dialect/sql github.com/gin-gonic/gin github.com/google/uuid
 github.com/google/wire github.com/imroc/req/v3 github.com/lib/pq github.com/redis/go-redis/v9
-go.uber.org/zap golang.org/x/term gopkg.in/yaml.v3`, Tests: `github.com/coder/websocket github.com/stretchr/testify/assert github.com/stretchr/testify/require
+go.uber.org/zap golang.org/x/term gopkg.in/yaml.v3`, Tests: `github.com/alicebob/miniredis/v2 github.com/alicebob/miniredis/v2/server github.com/coder/websocket github.com/stretchr/testify/assert github.com/stretchr/testify/require
 github.com/testcontainers/testcontainers-go/modules/postgres
 github.com/testcontainers/testcontainers-go/modules/redis github.com/tidwall/gjson
 go.uber.org/zap/zaptest/observer modernc.org/sqlite`},
@@ -434,6 +434,15 @@ internal/upstream/zhipu/...`, Tests: ""},
 	}
 
 	ioFileExceptions = map[string]string{
+		// Retry classifiers read HTTP status constants without opening connections;
+		// these permissions stay limited to the files implementing rate-limit recovery.
+		"internal/gateway/failover/state.go":                 "net/http",
+		"internal/gateway/media/alpha_search.go":             "net/http",
+		"internal/gateway/media/embeddings.go":               "net/http",
+		"internal/gateway/media/generation.go":               "net/http",
+		"internal/gateway/media/voice.go":                    "net/http",
+		"internal/gateway/searchtools/standalone.go":         "net/http",
+		"internal/gateway/systemone/execute.go":              "net/http",
 		"internal/mcp/httpapi/oauth_integration_test.go":     "database/sql",
 		"internal/provider/health_spark.go":                  "net/http",
 		"internal/backup/backup_external_test.go":            "database/sql",
@@ -445,6 +454,9 @@ internal/upstream/zhipu/...`, Tests: ""},
 	// File permissions bind imports to reviewed source files; neighboring files
 	// and target subpackages do not inherit these permissions.
 	filePermissions = []filePermission{
+		// The Redis deadline fixture delays socket replies through miniredis hooks;
+		// production bootstrap files retain their ordinary assembly dependency limits.
+		{Scope: "internal/app", Imports: "github.com/alicebob/miniredis/v2 github.com/alicebob/miniredis/v2/server", Files: "bootstrap/redis_test.go"},
 		// Personal marketplace requests read the JWT subject through the shared identity context.
 		{Scope: "internal/routing/httpapi", Imports: "internal/identity/httpapi/authctx", Files: "marketplace.go marketplace_test.go group_handler_test.go pelican_showcase.go pelican_showcase_test.go pelican_tests.go pelican_tests_test.go"},
 		// The composite-key scenario reads the actual SystemOne envelope after
@@ -564,6 +576,7 @@ internal/routing/testkit`,
 	}
 
 	permissionChildImports = map[string]string{
+		"internal/app":                     "github.com/alicebob/miniredis/v2/server",
 		"internal/mcp/httpapi":             "ent/runtime entgo.io/ent/dialect/sql",
 		"internal/gateway/provider":        "internal/modelcatalog/provider internal/modelcatalog/testkit",
 		"internal/testutil/rediscontainer": "github.com/testcontainers/testcontainers-go/modules/redis github.com/testcontainers/testcontainers-go/wait",

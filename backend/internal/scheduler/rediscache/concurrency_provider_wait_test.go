@@ -28,7 +28,9 @@ func TestProviderWaitFIFOAcrossClients(t *testing.T) {
 		// Each independent client stays available until all acquisitions finish;
 		// fixture cleanup closes its connections before the Redis server stops.
 		t.Cleanup(func() { require.NoError(t, client.Close()) })
-		clients = append(clients, NewConcurrencyCache(client, 2, 30).(*concurrencyCache))
+		independent, ok := NewConcurrencyCache(client, 2, 30).(*concurrencyCache)
+		require.True(t, ok)
+		clients = append(clients, independent)
 	}
 	ctx := context.Background()
 	owners := []string{"z-first", "m-second", "a-third"}
@@ -153,18 +155,16 @@ func TestProviderWaitLastSlotHasOneWinner(t *testing.T) {
 	errors := make(chan error, 4)
 	var workers sync.WaitGroup
 	for _, owner := range []string{"first", "second", "third", "newcomer"} {
-		workers.Add(1)
 		// A common release barrier overlaps all contenders while Redis remains
 		// responsible for serializing queue ownership with the final slot write.
-		go func() {
-			defer workers.Done()
+		workers.Go(func() {
 			<-start
 			acquired, err := cache.AcquireProviderSlot(ctx, 10, 1, owner)
 			errors <- err
 			if acquired {
 				winners <- owner
 			}
-		}()
+		})
 	}
 	close(start)
 	workers.Wait()
@@ -226,7 +226,8 @@ func TestProviderWaitLegacyLoadCounts(t *testing.T) {
 func TestProviderWaitCancelledContext(t *testing.T) {
 	cache, _ := newConcurrencyBatchTestCache(t)
 	ctx := context.Background()
-	queue := any(cache).(scheduler.OrderedProviderWaitQueue)
+	queue, ok := any(cache).(scheduler.OrderedProviderWaitQueue)
+	require.True(t, ok)
 	cancelled, cancel := context.WithCancel(ctx)
 	// Cancel before contacting Redis so this owner never obtains a confirmed
 	// wait entry; cleanup of another confirmed owner uses the independent context.

@@ -22,6 +22,18 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 )
 
+// recharge_coupons_integration_test.go verifies coupon ownership, competing
+// checkouts, cancellation, and delayed payment against the migrated PostgreSQL
+// store. Two concurrent attempts reserve the same coupon, and only the winning
+// order may hold it. A confirmed unpaid cancellation releases that reservation
+// before a later checkout claims it again.
+//
+// Gateway replies come from a local HTTP fixture, while fulfillment uses the
+// persisted transaction identity and real balance mutations. A late payment
+// for the cancelled order enters review when its coupon belongs to another
+// order. Repeated payment confirmation for the current holder credits its
+// balance only once; claim-limit cases exercise separate users and claim windows.
+
 type couponTestUserReader struct{ client *dbent.Client }
 
 // GetByID 读取发券和到账所用的用户余额。
@@ -33,6 +45,9 @@ func (r couponTestUserReader) GetByID(ctx context.Context, id int64) (*billing.U
 	return &billing.UserSummary{ID: user.ID, Balance: user.Balance}, nil
 }
 
+// TestRechargeCouponOrderCompetitionAndLatePayment races two checkouts for one
+// coupon and then reuses it after cancellation. Delayed payment preserves the
+// gateway identity and enters review without granting duplicate balance credit.
 func TestRechargeCouponOrderCompetitionAndLatePayment(t *testing.T) {
 	client := testEntClient(t)
 	ctx := t.Context()
@@ -49,11 +64,14 @@ func TestRechargeCouponOrderCompetitionAndLatePayment(t *testing.T) {
 	require.Len(t, owned, 1)
 	require.Equal(t, couponID, owned[0].ID)
 
+	// checkoutResult pairs a checkout outcome with its reservation failure.
 	type checkoutResult struct {
-		order *payment.Order
-		err   error
+		order *payment.Order // successfully reserved checkout
+		err   error          // checkout reservation failure
 	}
 	concurrent := make(chan checkoutResult, 2)
+	// Collect both committed outcomes before inspecting ownership, so an unfinished
+	// competing checkout cannot alter the reservation after the assertions begin.
 	for range 2 {
 		go func() {
 			order, err := store.CreateCheckout(ctx, draft)
@@ -119,8 +137,11 @@ func TestRechargeCouponOrderCompetitionAndLatePayment(t *testing.T) {
 	require.Equal(t, second.ID, *coupon.OrderID)
 
 	fulfillment := payment.NewFulfillment(store, nil, nil, redeemer, nil, payment.FulfillmentRuntime{})
-	require.Error(t, fulfillment.ConfirmPayment(ctx, first, "late-trade", 79.99, payment.TypeEasyPay, nil))
-	require.NoError(t, fulfillment.ConfirmPayment(ctx, first, "late-trade", 80, payment.TypeEasyPay, nil))
+	// Delayed payment still identifies the gateway transaction created at checkout;
+	// a different transaction must be rejected before fulfillment changes payment state.
+	require.ErrorContains(t, fulfillment.ConfirmPayment(ctx, first, "different-trade", 80, payment.TypeEasyPay, nil), "transaction number conflicts")
+	require.Error(t, fulfillment.ConfirmPayment(ctx, first, "unpaid-gateway-trade", 79.99, payment.TypeEasyPay, nil))
+	require.NoError(t, fulfillment.ConfirmPayment(ctx, first, "unpaid-gateway-trade", 80, payment.TypeEasyPay, nil))
 	late, err := store.Order(ctx, first.ID)
 	require.NoError(t, err)
 	require.Equal(t, payment.OrderStatusPaymentReview, late.Status)

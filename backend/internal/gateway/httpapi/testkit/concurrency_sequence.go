@@ -261,12 +261,6 @@ func (s *ConcurrencySequence) CleanupExpiredProviderSlotKeys(ctx context.Context
 	return nil
 }
 
-// CleanupStaleProcessSlots reports success without tracking fixture process
-// slot records.
-func (s *ConcurrencySequence) CleanupStaleProcessSlots(ctx context.Context, activeRequestPrefix string) error {
-	return nil
-}
-
 // AcquireProviderSlot returns the configured store error and reports no slot.
 // It bypasses the embedded admission sequence and its counters, so tests can
 // exercise the scheduler error path directly.

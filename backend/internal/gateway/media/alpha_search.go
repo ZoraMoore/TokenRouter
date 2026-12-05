@@ -25,7 +25,9 @@ import (
 // output-change decision, and client departure or failed slot acquisition
 // returns nil because the adapter already owns that response. Switching
 // excludes the selected provider before checking exhaustion; nonpositive
-// configured allowance selects three switches.
+// configured allowance selects three switches. Actual OpenAI 429 retries pin
+// the original account for fresh eligibility and atomic admission; only a local
+// capacity refusal permits migration while upstream throttling alone never does.
 
 // AlphaResult carries search response observations into scheduling and
 // usage completion.
@@ -146,7 +148,8 @@ type AlphaFailure struct {
 // cancellation; later switching records exclusion before testing the switch
 // allowance and status-specific stop rule. Selection failures include the
 // prior switched outcome, and a nonnil successful result alone reaches
-// CompleteAlpha.
+// CompleteAlpha. OpenAI 429 recovery uses a temporary account constraint and
+// stops on exhausted retry evidence, deadlines, or non-capacity rejections.
 func RunAlphaSearch(ctx context.Context, body []byte, maxSwitches int, ports AlphaPorts) *AlphaFailure {
 	if maxSwitches <= 0 {
 		maxSwitches = 3
@@ -155,10 +158,38 @@ func RunAlphaSearch(ctx context.Context, body []byte, maxSwitches int, ports Alp
 	retries := make(map[int64]int)
 	var last AlphaOutcome
 	var capacityErr error
+	var retryProvider int64
+	var retrySelection AlphaSelection
 	switches := 0
 	routingStarted := time.Now()
 	for {
-		selection, present, err := ports.SelectAlpha(ctx, excluded)
+		if ctx.Err() != nil {
+			return nil
+		}
+		selectionCtx := ctx
+		if retryProvider > 0 {
+			if !failover.OpenAIRateLimitRetryAllowed(last.Failure, retries[retryProvider]-1, retrySelection.RetryLimit) {
+				return &AlphaFailure{Stage: "exhausted", Outcome: last}
+			}
+			selectionCtx = scheduler.WithOpenAIRateLimitProvider(ctx, retryProvider)
+		}
+		selection, present, err := ports.SelectAlpha(selectionCtx, excluded)
+		if retryProvider > 0 && (err != nil || !present) {
+			if errors.Is(err, scheduler.ErrOpenAIRetryProviderBusy) && switches < maxSwitches {
+				// Physical capacity and FIFO denial permit switching after A's 429; other
+				// admission failures retain the last upstream response without trying B.
+				excluded[retryProvider] = struct{}{}
+				switches++
+				ports.SwitchAlpha(retrySelection)
+				retryProvider = 0
+				ctx = scheduler.WithImmediateProviderSlot(ctx)
+				continue
+			}
+			if ctx.Err() != nil {
+				return nil
+			}
+			return &AlphaFailure{Stage: "exhausted", Outcome: last}
+		}
 		if capacityErr != nil && (err != nil || !present) {
 			if err == nil || errors.Is(err, scheduler.ErrNoAvailableProviders) {
 				err = capacityErr
@@ -192,6 +223,7 @@ func RunAlphaSearch(ctx context.Context, body []byte, maxSwitches int, ports Alp
 			excluded[selection.Provider.ID] = struct{}{}
 			switches++
 			capacityErr = acquireErr
+			retryProvider = 0
 			ctx = scheduler.WithImmediateProviderSlot(ctx)
 			continue
 		}
@@ -199,6 +231,7 @@ func RunAlphaSearch(ctx context.Context, body []byte, maxSwitches int, ports Alp
 			return nil
 		}
 		capacityErr = nil
+		retryProvider = 0
 		ports.ObserveAlpha(AlphaEvent{Kind: "routing", Elapsed: time.Since(routingStarted)})
 		started := time.Now()
 		// Keep the acquired slot around forwarding only; deferred release finishes
@@ -234,6 +267,23 @@ func RunAlphaSearch(ctx context.Context, body []byte, maxSwitches int, ports Alp
 		if ports.AlphaClientGone() {
 			ports.ObserveAlpha(AlphaEvent{Kind: "forward_canceled", Provider: selected, Outcome: outcome})
 			return nil
+		}
+		if failover.IsOpenAIRateLimit(selected.Platform, outcome.Failure.StatusCode) {
+			if !failover.OpenAIRateLimitRetryAllowed(outcome.Failure, retries[selected.ID], selection.RetryLimit) {
+				return &AlphaFailure{Stage: "exhausted", Outcome: outcome}
+			}
+			retries[selected.ID]++
+			delay := failover.ProviderRetryDelayFor(selected.Platform, outcome.Failure, retries[selected.ID])
+			if !failover.SleepWithContext(ctx, delay) {
+				if ctx.Err() != nil {
+					return nil
+				}
+				return &AlphaFailure{Stage: "exhausted", Outcome: outcome}
+			}
+			// The selector receives identity only and must reacquire capacity under its
+			// normal eligibility checks; the previous attempt has already released its slot.
+			retryProvider, retrySelection, last = selected.ID, selection, outcome
+			continue
 		}
 		// Eligible retries share active waiting with request admission. Cancellation
 		// stops silently, while exhausted admission retains the failure so a live

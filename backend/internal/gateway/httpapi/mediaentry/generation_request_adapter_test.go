@@ -477,3 +477,31 @@ func TestGenerationQueueFullResponse(t *testing.T) {
 	require.Equal(t, http.StatusTooManyRequests, rec.Code)
 	require.Contains(t, rec.Body.String(), "gateway_queue_full")
 }
+
+// TestImages429RetryForwardsPinnedContext reloads A through the actual adapter
+// after its previous slot ended. The selector receives the pin and returns a
+// distinct selection object, preventing reuse of the released acquisition handle.
+func TestImages429RetryForwardsPinnedContext(t *testing.T) {
+	calls := 0
+	var selections []*gatewayadapter.SelectionResult
+	runtime := &Runtime{bindings: Bindings{Platform: PlatformPorts{SelectImages: func(ctx context.Context, _ *int64, _, _ string, excluded map[int64]struct{}, _ provider.OpenAIImagesCapability) (*gatewayadapter.SelectionResult, scheduler.PlatformDecision, error) {
+		calls++
+		require.Empty(t, excluded)
+		if calls == 2 {
+			require.Equal(t, int64(7), scheduler.OpenAIRateLimitProvider(ctx))
+		}
+		selected := &gatewayadapter.SelectionResult{Provider: gatewayadapter.NewExecutionProvider(&provider.Record{ID: 7, Platform: provider.PlatformOpenAI}), Acquired: true, ReleaseFunc: func() {}}
+		selections = append(selections, selected)
+		return selected, scheduler.PlatformDecision{}, nil
+	}}}}
+	adapter := &generationRequestAdapter{h: runtime, apiKey: &apikey.APIKey{}, parsed: &media.ImageRequest{RequiredCapability: media.ImageCapabilityBasic}}
+	first, ok, err := adapter.SelectGeneration(t.Context(), nil)
+	require.NoError(t, err)
+	require.True(t, ok)
+	second, ok, err := adapter.SelectGeneration(scheduler.WithOpenAIRateLimitProvider(t.Context(), first.Provider.ID), nil)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, first.Provider.ID, second.Provider.ID)
+	require.NotSame(t, selections[0], selections[1])
+	require.Same(t, selections[1], adapter.selection)
+}

@@ -46,6 +46,13 @@ func IsGeminiSignatureRelatedError(respBody []byte) bool {
 // Attempts are positive and one-based. A false result means cancellation won,
 // and the exchange must return the context error before constructing another request.
 func SleepGeminiBackoff(ctx context.Context, attempt int) bool {
+	return sleepGeminiBackoff(ctx, attempt, nil)
+}
+
+// sleepGeminiBackoff computes the existing jittered delay and delegates an
+// optional caller-owned wait allowance. A false callback result stops dispatch;
+// callers distinguish cancellation from exhausted waiting through ctx.Err().
+func sleepGeminiBackoff(ctx context.Context, attempt int, wait func(context.Context, time.Duration) bool) bool {
 	delay := min(geminiRetryBaseDelay*time.Duration(1<<uint(attempt-1)), geminiRetryMaxDelay)
 
 	// Jitter spreads simultaneous retries around the exponential base. The
@@ -54,6 +61,9 @@ func SleepGeminiBackoff(ctx context.Context, attempt int) bool {
 	r := mathrand.New(mathrand.NewSource(time.Now().UnixNano()))
 	jitter := time.Duration(float64(delay) * 0.2 * (r.Float64()*2 - 1))
 	sleepFor := max(delay+jitter, 0)
+	if wait != nil {
+		return wait(ctx, sleepFor)
+	}
 	// Cancellation ends the retry wait so disconnected clients do not retain
 	// sleeping exchanges or dispatch another request after their budget is gone.
 	timer := time.NewTimer(sleepFor)

@@ -20,7 +20,8 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/testutil/rediscontainer"
 )
 
-// Provider last-used writes reach scheduler cache through the durable outbox
+// scheduler_integration_test.go checks scheduler state across service instances
+// sharing a database or Redis. Provider last-used writes reach scheduler cache through the durable outbox
 // replay path. The scenario preloads a cache entry, runs the application
 // snapshot service, updates provider activity, and waits until Redis exposes
 // the persisted Unix-second timestamp.
@@ -91,4 +92,42 @@ func TestSchedulerSnapshotOutboxReplay(t *testing.T) {
 		record, err := codec.RecordValue(cached)
 		return err == nil && record != nil && record.LastUsedAt != nil && record.LastUsedAt.Unix() == expected
 	}, 5*time.Second, 100*time.Millisecond)
+}
+
+// TestJoiningGatewayPreservesOtherNodesCapacity starts the application concurrency
+// service beside an occupied peer. Startup must retain both ordinary slots and
+// the existing queue until the original owner releases its request.
+func TestJoiningGatewayPreservesOtherNodesCapacity(t *testing.T) {
+	ctx := t.Context()
+	client := rediscontainer.New(t)
+	cache := schedulerredis.NewConcurrencyCache(client, 2, 5)
+	const peer = "other-process-active-request"
+	acquired, err := cache.AcquireProviderSlot(ctx, 101, 1, peer)
+	require.NoError(t, err)
+	require.True(t, acquired)
+	acquired, err = cache.AcquireUserSlot(ctx, 7, 1, peer)
+	require.NoError(t, err)
+	require.True(t, acquired)
+	waiting, err := cache.IncrementWaitCount(ctx, 7, 1)
+	require.NoError(t, err)
+	require.True(t, waiting)
+
+	// A second process has an unrelated request prefix. Its startup maintenance
+	// must not grant a second slot while the peer can still send upstream traffic.
+	second := provideConcurrency(cache, nil)
+	t.Cleanup(second.Stop)
+	acquired, err = cache.AcquireProviderSlot(ctx, 101, 1, "newcomer")
+	require.NoError(t, err)
+	require.False(t, acquired)
+	acquired, err = cache.AcquireUserSlot(ctx, 7, 1, "newcomer")
+	require.NoError(t, err)
+	require.False(t, acquired)
+	waiting, err = cache.IncrementWaitCount(ctx, 7, 1)
+	require.NoError(t, err)
+	require.False(t, waiting)
+
+	require.NoError(t, cache.ReleaseProviderSlot(ctx, 101, peer))
+	acquired, err = cache.AcquireProviderSlot(ctx, 101, 1, "newcomer")
+	require.NoError(t, err)
+	require.True(t, acquired)
 }

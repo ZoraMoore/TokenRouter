@@ -9,6 +9,7 @@ import (
 	"github.com/tidwall/gjson"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
+	"github.com/TokenFlux/TokenRouter/internal/upstream"
 )
 
 // failure.go carries classified upstream failures and translates their retry
@@ -197,13 +198,23 @@ func (e *UpstreamFailoverError) ShouldReportProviderScheduleFailure() bool {
 
 // RetryFailure creates the retry-budget view consumed by request failover state.
 // A nil receiver returns nil; the new value copies scalar retry and cache-billing
-// instructions, leaving captured response data and client-output overrides on
-// this forwarding error.
+// instructions and derives a minimum wait from a retryable throttle response.
+// The captured headers, body and client-output overrides stay on this error.
 func (e *UpstreamFailoverError) RetryFailure() *failover.FailureInfo {
 	if e == nil {
 		return nil
 	}
-	return &failover.FailureInfo{StatusCode: e.StatusCode, ForceCacheBilling: e.ForceCacheBilling, RetryableOnSameProvider: e.RetryableOnSameProvider, RequestScopedTransient: e.RequestScopedTransient, SameProviderRetryDelay: e.SameProviderRetryDelay, SameProviderRetryDeadline: e.SameProviderRetryDeadline, SameProviderRetryMax: e.SameProviderRetryMax, RetryNext: e.ShouldRetryNextProvider()}
+	// A server may request a longer wait than the local pool policy. Preserve
+	// that floor so admission exhaustion returns the throttle before another
+	// dispatch when the request cannot afford the server's requested delay.
+	var retryAfterMinimum time.Duration
+	if e.StatusCode == 429 && e.RetryableOnSameProvider {
+		now := time.Now()
+		if reset := upstream.RetryAfterResetTime(e.ResponseHeaders, now); reset != nil {
+			retryAfterMinimum = reset.Sub(now)
+		}
+	}
+	return &failover.FailureInfo{StatusCode: e.StatusCode, ForceCacheBilling: e.ForceCacheBilling, RetryableOnSameProvider: e.RetryableOnSameProvider, RequestScopedTransient: e.RequestScopedTransient, RetryAfterMinimum: retryAfterMinimum, SameProviderRetryDelay: e.SameProviderRetryDelay, SameProviderRetryDeadline: e.SameProviderRetryDeadline, SameProviderRetryMax: e.SameProviderRetryMax, RetryNext: e.ShouldRetryNextProvider()}
 }
 
 // ProviderPlatform returns the upstream provider identity retained by this failure.

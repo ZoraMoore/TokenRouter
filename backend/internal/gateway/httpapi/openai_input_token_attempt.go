@@ -11,6 +11,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	keyhttp "github.com/TokenFlux/TokenRouter/internal/apikey/httpapi"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	textflow "github.com/TokenFlux/TokenRouter/internal/gateway/text"
@@ -27,10 +28,11 @@ import (
 // inputTokensAttemptBridge retains the current Responses count target and
 // request routing.
 type inputTokensAttemptBridge struct {
-	ports OpenAITokenPorts // shared token operation bindings
-	c     *gin.Context     // current counting HTTP context
-	call  InputTokensCall  // authenticated preflight request inputs
-	key   *apikey.APIKey   // copied effective API key
+	openAIRetryProvider int64            // request-local upstream-429 account ownership
+	ports               OpenAITokenPorts // shared token operation bindings
+	c                   *gin.Context     // current counting HTTP context
+	call                InputTokensCall  // authenticated preflight request inputs
+	key                 *apikey.APIKey   // copied effective API key
 	// selection owns the current target and its optional release callback.
 	// Forward retires that callback before the text loop waits or selects
 	// again.
@@ -49,10 +51,18 @@ func (p OpenAITokenPorts) InputTokensExecution(c *gin.Context, call InputTokensC
 // cancellation.
 func (p *inputTokensAttemptBridge) Context() context.Context { return p.c.Request.Context() }
 
-// PrepareRetry requires an immediately available count target after HTTP 429.
-// The loop excludes the throttled provider before its next selection; other
-// failures keep their existing admission and account ownership requirements.
+// PrepareRetry retains the selected OpenAI account for upstream rate-limit
+// retries. An authorized local-capacity transition clears that pin and requires
+// immediately available replacement capacity; other platforms retain their
+// existing upstream rate-limit switching policy.
 func (p *inputTokensAttemptBridge) PrepareRetry(failure *textflow.AttemptFailure, sameProvider bool) {
+	p.openAIRetryProvider = 0
+	if sameProvider && p.selection.Target != nil && failure != nil && failure.Policy != nil {
+		target := p.selection.Target.Snapshot()
+		if failover.IsOpenAIRateLimit(target.Platform, failure.Policy.StatusCode) {
+			p.openAIRetryProvider = target.ID
+		}
+	}
 	if sameProvider || failure == nil || failure.Policy == nil || failure.Policy.StatusCode != http.StatusTooManyRequests {
 		return
 	}
@@ -67,7 +77,7 @@ func (p *inputTokensAttemptBridge) PrepareRetry(failure *textflow.AttemptFailure
 // current selection.
 func (p *inputTokensAttemptBridge) Select(excluded map[int64]struct{}) (textflow.Selection, bool, error) {
 	start := time.Now()
-	selected, err := p.ports.Execution.SelectInputTokens(p.Context(), p.key.GroupID, p.call.PreviousResponseID, p.call.SessionHash, p.call.Model, p.call.RoutingModel, excluded, p.call.Platform)
+	selected, err := p.ports.Execution.SelectInputTokens(scheduler.WithOpenAIRateLimitProvider(p.Context(), p.openAIRetryProvider), p.key.GroupID, p.call.PreviousResponseID, p.call.SessionHash, p.call.Model, p.call.RoutingModel, excluded, p.call.Platform)
 	SetOpsLatencyMs(p.c, OpsRoutingLatencyMsKey, time.Since(start).Milliseconds())
 	if err != nil {
 		return textflow.Selection{}, false, err

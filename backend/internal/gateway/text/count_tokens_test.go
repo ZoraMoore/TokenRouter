@@ -14,6 +14,7 @@ import (
 // countFixture supplies ordered count outcomes and records selection,
 // preparation and failed-session cleanup.
 type countFixture struct {
+	platform string // optional selected provider platform override
 	// ctx is returned to failover decisions. Tests supply an active or canceled
 	// nonnil context before the scripted failure enters cancellation or retry
 	// handling.
@@ -37,7 +38,7 @@ func (p *countFixture) Select(ids map[int64]struct{}) (Selection, error) {
 	p.selected++
 	_, excluded := ids[1]
 	p.excluded = append(p.excluded, excluded)
-	return Selection{Provider: provider.ProviderSnapshot{ID: int64(p.selected), Platform: "anthropic"}}, nil
+	return Selection{Provider: provider.ProviderSnapshot{ID: int64(p.selected), Platform: fixturePlatform(p.platform)}}, nil
 }
 
 // SelectionFailed records terminal count selection failure for fixture
@@ -107,4 +108,14 @@ func TestCountTokensAttemptBoundaries(t *testing.T) {
 		require.Equal(t, 1, p.selected)
 		require.Equal(t, 1, p.released)
 	})
+}
+
+// TestOpenAICountRateLimitExhaustionRetainsAccount rejects replay after an
+// official OpenAI count rate limit. Exhaustion returns that upstream failure
+// before a different account can count the request.
+func TestOpenAICountRateLimitExhaustionRetainsAccount(t *testing.T) {
+	p := &countFixture{platform: "openai", ctx: context.Background(), outcomes: []*AttemptFailure{{Cause: errors.New("limited"), Policy: &failover.FailureInfo{StatusCode: 429, RetryNext: true}}, nil}}
+	RunCountTokens(p, 2, nil)
+	require.Equal(t, 1, p.selected)
+	require.True(t, p.exhausted)
 }

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	protocolopenai "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
@@ -24,7 +25,9 @@ import (
 // error stops before failure reporting; ordinary forwarding failures are
 // reported and returned directly. Client departure or a failed slot wait
 // returns nil for adapter-owned handling, and nonpositive switch allowance
-// selects three permitted transitions.
+// selects three permitted transitions. Actual OpenAI 429 recovery retains the
+// same account and uses explicit retry evidence; only physical slot or FIFO
+// refusal permits account migration. Missing opt-in ends with the original 429.
 
 // EmbeddingResult carries embedding usage and model observations into
 // gateway completion.
@@ -58,8 +61,10 @@ type EmbeddingOutcome struct {
 	// OutputChanged forbids provider switching when a forwarding error permits
 	// failover. The flag records adapter-observed writer changes, rather than
 	// confirming client receipt of bytes.
-	OutputChanged bool // observed downstream output change
-	StatusCode    int  // observed upstream HTTP status
+	OutputChanged bool                  // observed downstream output change
+	StatusCode    int                   // observed upstream HTTP status
+	Failure       *failover.FailureInfo // retry opt-in, delay and deadline evidence
+	RetryLimit    int                   // selected account's configured repeat allowance
 }
 
 // EmbeddingEvent presents embedding execution stages to the adapter
@@ -133,7 +138,9 @@ type EmbeddingFailure struct {
 // client-departure check, then switch bookkeeping excludes the current
 // provider before exhaustion is tested. A selection error retains the last
 // switched outcome, whereas absent selection returns its own
-// empty-selection stage.
+// empty-selection stage. OpenAI throttles retain the account identity and
+// revalidate it before a permitted retry; only local capacity denial can spend
+// the separate switch allowance to inspect another account.
 func RunEmbeddings(ctx context.Context, body []byte, maxSwitches int, ports EmbeddingsPorts) *EmbeddingFailure {
 	if maxSwitches <= 0 {
 		maxSwitches = 3
@@ -141,10 +148,39 @@ func RunEmbeddings(ctx context.Context, body []byte, maxSwitches int, ports Embe
 	excluded := make(map[int64]struct{})
 	var last EmbeddingOutcome
 	var capacityErr error
+	retries := map[int64]int{}
+	var retryProvider int64
+	var retryLimit int
 	switches := 0
 	routingStart := time.Now()
 	for {
-		selected, present, err := ports.SelectEmbedding(ctx, excluded)
+		if ctx.Err() != nil {
+			return nil
+		}
+		selectionCtx := ctx
+		if retryProvider > 0 {
+			if !failover.OpenAIRateLimitRetryAllowed(last.Failure, retries[retryProvider]-1, retryLimit) {
+				return &EmbeddingFailure{Stage: "exhausted", Outcome: last}
+			}
+			selectionCtx = scheduler.WithOpenAIRateLimitProvider(ctx, retryProvider)
+		}
+		selected, present, err := ports.SelectEmbedding(selectionCtx, excluded)
+		if retryProvider > 0 && (err != nil || !present) {
+			if errors.Is(err, scheduler.ErrOpenAIRetryProviderBusy) && switches < maxSwitches {
+				// Account migration requires confirmed local slot or FIFO refusal. A
+				// throttle alone cannot authorize a different embedding account.
+				excluded[retryProvider] = struct{}{}
+				switches++
+				ports.SwitchEmbedding(provider.ProviderSnapshot{ID: retryProvider, Platform: provider.PlatformOpenAI})
+				retryProvider = 0
+				ctx = scheduler.WithImmediateProviderSlot(ctx)
+				continue
+			}
+			if ctx.Err() != nil {
+				return nil
+			}
+			return &EmbeddingFailure{Stage: "exhausted", Outcome: last}
+		}
 		if capacityErr != nil && (err != nil || !present) {
 			if err == nil || errors.Is(err, scheduler.ErrNoAvailableProviders) {
 				err = capacityErr
@@ -181,6 +217,7 @@ func RunEmbeddings(ctx context.Context, body []byte, maxSwitches int, ports Embe
 			excluded[selected.ID] = struct{}{}
 			switches++
 			capacityErr = acquireErr
+			retryProvider = 0
 			ctx = scheduler.WithImmediateProviderSlot(ctx)
 			continue
 		}
@@ -188,6 +225,7 @@ func RunEmbeddings(ctx context.Context, body []byte, maxSwitches int, ports Embe
 			return nil
 		}
 		capacityErr = nil
+		retryProvider = 0
 		ports.ObserveEmbedding(EmbeddingEvent{Kind: "routing", Elapsed: time.Since(routingStart)})
 		started := time.Now()
 		// Release the provider slot as forwarding returns, allowing later report
@@ -215,6 +253,23 @@ func RunEmbeddings(ctx context.Context, body []byte, maxSwitches int, ports Embe
 				if ports.ClientGone() {
 					ports.ObserveEmbedding(EmbeddingEvent{Kind: "forward_canceled", Provider: selected, Outcome: outcome})
 					return nil
+				}
+				if failover.IsOpenAIRateLimit(selected.Platform, outcome.StatusCode) {
+					if !failover.OpenAIRateLimitRetryAllowed(outcome.Failure, retries[selected.ID], outcome.RetryLimit) {
+						return &EmbeddingFailure{Stage: "exhausted", Outcome: outcome}
+					}
+					retries[selected.ID]++
+					delay := failover.ProviderRetryDelayFor(selected.Platform, outcome.Failure, retries[selected.ID])
+					if !failover.SleepWithContext(ctx, delay) {
+						if ctx.Err() != nil {
+							return nil
+						}
+						return &EmbeddingFailure{Stage: "exhausted", Outcome: outcome}
+					}
+					// Revalidate and atomically reacquire the same account without retaining
+					// the released slot or treating the upstream throttle as migration permission.
+					retryProvider, retryLimit, last = selected.ID, outcome.RetryLimit, outcome
+					continue
 				}
 				// Apply adapter switching state and exclude this provider before
 				// testing exhaustion, so recovery state includes the failed attempt

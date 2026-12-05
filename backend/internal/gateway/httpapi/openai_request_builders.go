@@ -123,6 +123,13 @@ func (s *OpenAIRequests) Build(ctx context.Context, c *gin.Context, provider *ga
 		return nil, err
 	}
 	body = stripOpenAIWireEffortIfMatched(ctx, c, provider, body, protocol.ProtocolOpenAIResponses)
+	return s.buildPreparedResponses(ctx, c, provider, body, token, promptCacheKey, isCodexCLI, routerMatch...)
+}
+
+// buildPreparedResponses resolves the Responses endpoint and headers for a
+// body that already passed model checks. The OAuth encrypted history retry
+// reuses this entry point after changing one input item in the wire body.
+func (s *OpenAIRequests) buildPreparedResponses(ctx context.Context, c *gin.Context, provider *gatewayprovider.ExecutionProvider, body []byte, token, promptCacheKey string, isCodexCLI bool, routerMatch ...egress.TLSFingerprintRouterMatchResult) (*http.Request, error) {
 	return forward.BuildResponsesRequest(ctx, body, promptCacheKey, s.Target(c, provider, false), func(path string) { SetActualOpenAIUpstreamEndpoint(c, path) }, func(b []byte) []byte {
 		return forward.NormalizeStatelessResponsesBody(provider != nil && gatewayprovider.ExecutionProtocolTarget(provider).UsesStatelessResponses(), b)
 	}, func(target string) openai.ResponsesRequestOptions {

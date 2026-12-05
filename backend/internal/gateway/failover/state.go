@@ -12,8 +12,8 @@ import (
 // state.go tracks request-local retry budgets and decides whether to retry,
 // switch providers, or stop. Same-provider eligibility combines a retry opt-in
 // with an optional time deadline and an error-specific count cap; a deadline
-// alone replaces the ordinary provider count window. HTTP 429 bypasses local
-// retries so provider selection can recover without waiting on a throttled target.
+// alone can replace the ordinary provider count window. OpenAI rate limits use
+// a bounded retry on the original account; other platforms can switch directly.
 //
 // Retry counts and exclusions stay local to one request loop. A bound session
 // changes cache billing when the next attempt switches provider, while an
@@ -58,6 +58,9 @@ type FailureInfo struct {
 	// SameProviderRetryDelay overrides computed backoff when positive. That supplied
 	// duration is used directly, including values above the exponential delay cap.
 	SameProviderRetryDelay time.Duration // explicit retry wait duration
+	// RetryAfterMinimum retains the upstream waiting requirement separately from
+	// platform retry pacing. Only OpenAI account-local throttles consume this floor.
+	RetryAfterMinimum time.Duration
 	// SameProviderRetryDeadline and SameProviderRetryMax jointly constrain retries
 	// when a positive maximum is supplied. A deadline alone replaces the ordinary
 	// count limit; an elapsed deadline always refuses another same-provider attempt.
@@ -141,10 +144,37 @@ func SameProviderRetryDelayFor(failoverErr *FailureInfo, retryCount int) time.Du
 	return delay
 }
 
+// ProviderRetryDelayFor applies the selected account's retry pacing. OpenAI
+// throttles honor a longer upstream Retry-After even when the shared admission
+// allowance will expire before that delay; other platforms retain their policy.
+func ProviderRetryDelayFor(platform string, failure *FailureInfo, count int) time.Duration {
+	delay := SameProviderRetryDelayFor(failure, count)
+	if failure != nil && IsOpenAIRateLimit(platform, failure.StatusCode) {
+		return max(delay, failure.RetryAfterMinimum)
+	}
+	return delay
+}
+
+// IsOpenAIRateLimit identifies a throttle returned by the selected OpenAI account.
+// Protocol-compatible providers retain their own recovery rules, even when the
+// incoming route and client error envelope use the OpenAI protocol.
+func IsOpenAIRateLimit(platform string, status int) bool {
+	return platform == capability.PlatformOpenAI && status == http.StatusTooManyRequests
+}
+
+// OpenAIRateLimitRetryAllowed checks the original account's repeat allowance.
+// Both a positive remaining count and an unexpired optional deadline are
+// required. A future recovery deadline cannot create additional attempts once
+// the configured provider budget or smaller failure-specific cap is spent.
+func OpenAIRateLimitRetryAllowed(f *FailureInfo, used, providerLimit int) bool {
+	return f != nil && f.StatusCode == http.StatusTooManyRequests && f.RetryableOnSameProvider &&
+		used < EffectiveSameProviderRetryLimit(f, providerLimit) && SameProviderRetryDeadlineAllows(f)
+}
+
 // SameProviderRetryAllowed reports whether the failure permits another
 // same-provider attempt at retryCount. A missing failure, missing retry opt-in, or
 // elapsed deadline rejects the attempt before count limits are considered.
-// HTTP 429 always rejects local replay, retaining its metadata for health attribution.
+// Platform-neutral callers leave 429 to their platform-specific recovery rule.
 //
 // A positive error-specific maximum requires a positive caller limit and
 // narrows it when smaller. A deadline without that maximum uses the remaining
@@ -239,6 +269,14 @@ func (s *FailoverState[E]) HandleFailoverError(
 	// switches.
 	retryCount := s.SameProviderRetryCount[providerID]
 	sameProviderRetry := SameProviderRetryAllowed(failure, retryCount, retryLimit)
+	if IsOpenAIRateLimit(platform, failure.StatusCode) {
+		sameProviderRetry = OpenAIRateLimitRetryAllowed(failure, retryCount, retryLimit)
+		if !sameProviderRetry {
+			// Retain the upstream throttle for the client. Exhausting this allowance
+			// says nothing about whether another request occupies the local slot.
+			return FailoverExhausted
+		}
+	}
 	if NeedForceCacheBilling(s.HasBoundSession, failure, sameProviderRetry) {
 		s.ForceCacheBilling = true
 	}
@@ -247,9 +285,9 @@ func (s *FailoverState[E]) HandleFailoverError(
 	// exclusions and switch counts remain unchanged until this retry opportunity ends.
 	if sameProviderRetry {
 		s.SameProviderRetryCount[providerID]++
-		retryDelay := SameProviderRetryDelayFor(failure, s.SameProviderRetryCount[providerID])
+		retryDelay := ProviderRetryDelayFor(platform, failure, s.SameProviderRetryCount[providerID])
 		s.emit(ctx, "gateway.failover_same_provider_retry", map[string]any{"provider_id": providerID, "upstream_status": failure.StatusCode, "same_provider_retry_count": s.SameProviderRetryCount[providerID], "same_provider_retry_max": retryLimit, "retry_delay": retryDelay})
-		if !SleepWithContext(ctx, retryDelay) {
+		if !SleepWithContext(ctx, retryDelay) || (IsOpenAIRateLimit(platform, failure.StatusCode) && !SameProviderRetryDeadlineAllows(failure)) {
 			if ctx.Err() == nil {
 				return FailoverExhausted
 			}

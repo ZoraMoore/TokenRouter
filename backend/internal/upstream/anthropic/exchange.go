@@ -28,7 +28,9 @@ import (
 // recovery attempt, whereas subsequent tool-downgrade and status retries remain
 // bounded by MaxElapsed. Successful repaired wire bytes are published through
 // ReplaceBody before the live response is returned; failed recovery retains
-// diagnostic response bytes for downstream handling.
+// diagnostic response bytes for downstream handling. An optional caller wait
+// allowance can stop status retries earlier without canceling the original
+// request; the captured error body remains readable for provider health policy.
 
 // ExchangeNotice contains provider-local recovery or retry details passed to
 // the synchronous observation callback for diagnostics.
@@ -111,6 +113,9 @@ type ExchangeOptions struct {
 	// caller's request state. Passthrough can also invoke it before dispatch
 	// when SynchronizeBody is enabled; its error aborts that path.
 	ReplaceBody func([]byte) error
+	// Wait optionally shares active retry waiting with the caller's allowance.
+	// False preserves the last HTTP response when the original context remains live.
+	Wait func(context.Context, time.Duration) bool
 	// Delay supplies the wait for a status-retry attempt index. Exchange clips
 	// it to the remaining elapsed budget and stops retrying when the selected
 	// wait is nonpositive.
@@ -457,7 +462,17 @@ func Exchange(ctx context.Context, body []byte, options ExchangeOptions) (*http.
 				// The backoff waits on the caller context, allowing
 				// cancellation to stop the next dispatch after the discarded
 				// response has already been released.
-				if err := upstream.WaitContext(ctx, delay); err != nil {
+				if options.Wait != nil {
+					if !options.Wait(ctx, delay) {
+						if ctx.Err() != nil {
+							return nil, lastWireBody, ctx.Err()
+						}
+						// Admission stopped active waiting without ending model execution or
+						// client output. Restore the captured failure for ordinary health policy.
+						resp.Body = io.NopCloser(bytes.NewReader(respBody))
+						break
+					}
+				} else if err := upstream.WaitContext(ctx, delay); err != nil {
 					return nil, lastWireBody, err
 				}
 				continue

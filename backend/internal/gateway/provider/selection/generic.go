@@ -104,7 +104,7 @@ func (s *Generic) SelectProviderWithLoadAwareness(ctx context.Context, groupID *
 				selection.ReleaseFunc()
 			}
 			selection, selectErr = nil, providerAdmissionError(ctx)
-		} else if readErr := providerSelectionReadError(ctx); selection == nil && readErr != nil {
+		} else if readErr := providerSelectionFailure(ctx); selection == nil && readErr != nil {
 			selectErr = readErr
 		}
 	}()
@@ -320,7 +320,7 @@ func (s *Generic) listSchedulableProviders(ctx context.Context, groupID *int64, 
 	if err != nil {
 		return nil, false, err
 	}
-	providers = s.filterProvidersBySchedulingThreshold(ctx, providers)
+	providers = s.filterProvidersBySchedulingThreshold(ctx, openAIRetryPool(ctx, providers))
 	providers = s.filterGrokFreeQuotaProvidersForGateway(ctx, providers)
 	return providers, false, nil
 }
@@ -467,13 +467,7 @@ func (s *Generic) isProviderInGroup(provider *gatewayprovider.ExecutionProvider,
 // successful acquisition with a no-op release; callers invoke the returned
 // release after use.
 func (s *Generic) tryAcquireProviderSlot(ctx context.Context, providerID int64, maxConcurrency int) (*schedulercore.AcquireResult, error) {
-	if schedulercore.IsSelectOnly(ctx) {
-		return &schedulercore.AcquireResult{Acquired: true, ReleaseFunc: func() {}}, nil
-	}
-	if s.concurrencyService == nil {
-		return &schedulercore.AcquireResult{Acquired: true, ReleaseFunc: func() {}}, nil
-	}
-	return s.concurrencyService.AcquireProviderSlot(ctx, providerID, maxConcurrency)
+	return acquireRetryAwareSlot(ctx, s.concurrencyService, providerID, maxConcurrency)
 }
 
 // withWindowCostPrefetch delegates batch cost-window observations for the
@@ -589,6 +583,9 @@ func schedulerSessionBinding(provider *gatewayprovider.ExecutionProvider, sessio
 // Read errors pass through, while scheduling-threshold rejection and a blocked
 // Grok Free OAuth gate return nil without error for candidate selection.
 func (s *Generic) getSchedulableProvider(ctx context.Context, providerID int64) (*gatewayprovider.ExecutionProvider, error) {
+	if pinned := schedulercore.OpenAIRateLimitProvider(ctx); pinned != 0 && pinned != providerID {
+		return nil, nil
+	}
 	var (
 		provider *gatewayprovider.ExecutionProvider
 		err      error

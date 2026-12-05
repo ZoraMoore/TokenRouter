@@ -106,6 +106,9 @@ func (s *PlatformSelector) tryBasicSticky(ctx context.Context, groupID *int64, p
 		}
 	}
 
+	if pinned := OpenAIRateLimitProvider(ctx); pinned != 0 && pinned != providerID {
+		return nil
+	}
 	if _, excluded := excludedIDs[providerID]; excluded {
 		return nil
 	}

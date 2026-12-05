@@ -52,9 +52,15 @@ func (s *GeminiExecutor) Forward(ctx context.Context, c *gin.Context, a *gateway
 
 // ForwardNative delegates one Gemini model action with its explicit stream
 // flag and body. The runtime uses Google-format output, and the caller
-// interprets observed usage and any failure for completion.
+// interprets observed usage and any failure for completion. Count actions
+// declare outer provider-loop ownership so a rate-limited attempt can return
+// before the HTTP adapter commits a local estimate.
 func (s *GeminiExecutor) ForwardNative(ctx context.Context, c *gin.Context, a *gatewayadapter.ExecutionProvider, model, action string, stream bool, body []byte) (*forward.MessagesResult, error) {
-	return s.Runtime.ForwardNative(ctx, NewGoogleBoundary(c, s.Runtime.Options, false), a, model, action, stream, body)
+	output := NewGoogleBoundary(c, s.Runtime.Options, false)
+	// Native HTTP actions run inside the serial provider-attempt loop. A count
+	// failure can therefore switch accounts before any result reaches the client.
+	output.CountTokensFailover = action == "countTokens"
+	return s.Runtime.ForwardNative(ctx, output, a, model, action, stream, body)
 }
 
 // ForwardConverted delegates protocol-agnostic IR conversion for source onto

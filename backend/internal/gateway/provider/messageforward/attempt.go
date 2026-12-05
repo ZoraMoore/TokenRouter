@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/clientmeta"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/provider/modelidentity"
@@ -482,6 +483,9 @@ func (a *attempt) Log(value string) {
 // stream usage; the executor owns successful response closure before returning.
 func (a *attempt) Execute(ctx context.Context, in forwardcore.MessageExecution) (upstream.AttemptResult, error) {
 	exchange := a.s.exchangeOptions(a.c, a.state, a.provider, a.token, a.tokenType, in.Model, in.Stream, in.Mimic, a.proxyURL, a.profile, in.ReplaceBody)
+	// Share active retry waits with earlier admission stages when a budget is
+	// present. The upstream exchange itself keeps the original request lifetime.
+	exchange.Wait = failover.SleepWithContext
 	target := &claude.Target{
 		ProviderID: a.provider.Record.ID, Model: in.Model, Exchange: exchange, Response: a.s.responseOptions(ctx, a.c, a.state, a.provider, in.Model, false), StartedAt: in.StartedAt, MimicClaudeCode: in.Mimic,
 		BeforeResponse: func(ctx context.Context, resp *http.Response, wire []byte) (bool, error) {

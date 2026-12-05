@@ -905,6 +905,9 @@ type labProvider struct {
 // labOptions configures providers, group protocol routing, and timeouts for
 // newProtocolLabRouter.
 type labOptions struct {
+	// ConcurrencyCache supplies shared physical capacity for multi-process HTTP
+	// fixtures. Standard protocol cases use independent in-memory grants.
+	ConcurrencyCache    scheduler.ConcurrencyCache
 	Providers           []labProvider                                         // ordered provider candidates bound to the lab group
 	AllowedProtocols    []protocolcore.ProtocolID                             // optional group allowed_protocols override
 	ProtocolFallbacks   map[protocolcore.ProtocolID][]protocolcore.ProtocolID // optional group protocol_fallbacks map
@@ -1888,10 +1891,6 @@ func (f *fakeConcurrencyCache) CleanupExpiredProviderSlots(context.Context, int6
 // CleanupExpiredProviderSlotKeys acknowledges cleanup without tracking any
 // provider slot keys.
 func (f *fakeConcurrencyCache) CleanupExpiredProviderSlotKeys(context.Context) error { return nil }
-
-// CleanupStaleProcessSlots acknowledges cleanup without tracking any
-// process-owned fixture slots.
-func (f *fakeConcurrencyCache) CleanupStaleProcessSlots(context.Context, string) error { return nil }
 
 // AcquireBucketLease wraps a successful TryLockBucket result in a release
 // handle calling UnlockBucket. The caller releases the returned lease; denied
@@ -3268,7 +3267,7 @@ func newOpenAIExecutionAndSelectionFixture(
 	lineage := provideOpenAIEncryptedLineage(stateStore, choices)
 	imagePolicy := provideOpenAIImageBridgePolicy(cfg)
 	sockets := provideOpenAIWebSockets(nil, cfg, connections, text, prompts, choices, lineage, imagePolicy, cache)
-	responses := provideOpenAIResponses(text, choices, lineage, imagePolicy)
+	responses := provideOpenAIResponses(text, choices, lineage, imagePolicy, nil)
 	var read func(context.Context) (bool, time.Duration)
 	if settingService != nil {
 		read = settingService.Moderation.GetCyberSessionBlockRuntime
@@ -5528,7 +5527,17 @@ func newProtocolLabRouter(tb testing.TB, opts labOptions) *protocolLabRouter {
 		errorRules = gatewaytestkit.ErrorRules(opts.ErrorRules)
 	}
 	health := newAppHealthObserverFixture(providerStore, cfg)
-	concurrency := scheduler.NewConcurrencyService(&fakeConcurrencyCache{})
+	var concurrency *scheduler.ConcurrencyService
+	if opts.ConcurrencyCache == nil {
+		concurrency = scheduler.NewConcurrencyService(&fakeConcurrencyCache{})
+	} else {
+		cfg.Scheduling.StickyProviderWait.MaxWaiting = 3
+		cfg.Scheduling.AlternateProviderWait.MaxWaiting = 100
+		cfg.Scheduling.StickyProviderWait.TimeoutSeconds = 1
+		cfg.Scheduling.AlternateProviderWait.TimeoutSeconds = 1
+		concurrency = provideConcurrency(opts.ConcurrencyCache, cfg)
+		tb.Cleanup(concurrency.Stop)
+	}
 
 	pricingConfigs := routing.NewPricingConfigService(modelCatalogueEmptyPrices{}, nil, routing.PricingConfigOptions{
 		ReadGroup:    groupRepo.GetByID,
@@ -5624,7 +5633,7 @@ func newProtocolLabRouter(tb testing.TB, opts labOptions) *protocolLabRouter {
 	lineage := provideOpenAIEncryptedLineage(stateStore, compatChoices)
 	imagePolicy := provideOpenAIImageBridgePolicy(cfg)
 	sockets := provideOpenAIWebSockets(nil, cfg, connections, text, nil, compatChoices, lineage, imagePolicy, cache)
-	responses := provideOpenAIResponses(text, compatChoices, lineage, imagePolicy)
+	responses := provideOpenAIResponses(text, compatChoices, lineage, imagePolicy, nil)
 	source := &gatewayExecutionFixture{
 		Text:       text,
 		Requests:   text.Requests,

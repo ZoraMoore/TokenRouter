@@ -145,3 +145,25 @@ func TestOpenAIResponseTierBilling(t *testing.T) {
 		}
 	}
 }
+
+// TestOpenAIIgnoreEncryptedHistoryConfiguration checks strict boolean handling
+// on both complete API Key configuration and settings patches. Omission preserves the default.
+func TestOpenAIIgnoreEncryptedHistoryConfiguration(t *testing.T) {
+	for _, value := range []any{true, false, "true", 1, nil} {
+		extra := map[string]any{OpenAIIgnoreEncryptedHistoryKey: value}
+		record := &Record{Platform: PlatformOpenAI, Type: ProviderTypeAPIKey, Extra: extra}
+		require.True(t, HasOpenAIConfigurationPatch(nil, extra))
+		_, valid := value.(bool)
+		for _, err := range []error{
+			NormalizeOpenAIAPIKeyConfiguration(record),
+			NormalizeOpenAIAPIKeyConfigurationPatch(nil, extra),
+		} {
+			if valid {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, "must be a boolean")
+			}
+		}
+	}
+	require.NoError(t, NormalizeOpenAIAPIKeyConfigurationPatch(nil, nil))
+}

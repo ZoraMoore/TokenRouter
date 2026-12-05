@@ -243,20 +243,19 @@ func (s *Compatible) SelectProviderWithLoadAwareness(ctx context.Context, groupI
 	return s.selectProviderWithLoadAwareness(s.withOpenAIQuotaAutoPauseContext(ctx), groupID, "", sessionHash, requestedModel, excludedIDs, false, "")
 }
 
-// selectProviderWithLoadAwareness resolves the client's group model before
-// invoking the routing-aware basic scheduler. It passes exclusions, Compact
-// requirements, and endpoint capability through so provider eligibility uses
-// the same dispatch identity.
+// selectProviderWithLoadAwareness delegates the client's model to the basic
+// scheduler, which resolves group mapping within its admission deadline. It
+// retains exclusions, Compact requirements, and endpoint capability throughout
+// selection so provider eligibility uses the same dispatch identity.
 func (s *Compatible) selectProviderWithLoadAwareness(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, excludedIDs map[int64]struct{}, requireCompact bool, requiredCapability providercore.OpenAIEndpointCapability) (*gatewayprovider.SelectionResult, error) {
-	routingModel := s.resolveGroupRoutingModel(ctx, groupID, requestedModel)
-	return s.selectProviderWithLoadAwarenessForRouting(ctx, groupID, platform, sessionHash, requestedModel, routingModel, excludedIDs, requireCompact, requiredCapability)
+	return s.selectProviderWithLoadAwarenessForRouting(ctx, groupID, platform, sessionHash, requestedModel, "", excludedIDs, requireCompact, requiredCapability)
 }
 
 // selectProviderWithLoadAwarenessForRouting invokes basic load-aware selection
-// for an already mapped routing model. Group validation and forced-platform
-// filtering precede candidate policy capture, and the returned scope restores
-// the provider with its resource decision. Selection consumes the shared admission
-// allowance and releases any result returned after that deadline expires.
+// for a routing model, resolving blank input within admission. Group validation
+// and forced-platform filtering precede candidate policy capture. The scope
+// restores the provider with its resource decision, consumes the shared admission
+// allowance, and releases any result returned after that deadline expires.
 func (s *Compatible) selectProviderWithLoadAwarenessForRouting(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, routingModel string, excludedIDs map[int64]struct{}, requireCompact bool, requiredCapability providercore.OpenAIEndpointCapability) (selection *gatewayprovider.SelectionResult, selectErr error) {
 	ctx = withProviderAdmission(ctx)
 	ctx, finishAdmission := schedulercore.BeginAdmission(ctx)
@@ -269,11 +268,16 @@ func (s *Compatible) selectProviderWithLoadAwarenessForRouting(ctx context.Conte
 				selection.ReleaseFunc()
 			}
 			selection, selectErr = nil, providerAdmissionError(ctx)
-		} else if readErr := providerSelectionReadError(ctx); selection == nil && readErr != nil {
+		} else if readErr := providerSelectionFailure(ctx); selection == nil && readErr != nil {
 			selectErr = readErr
 		}
 	}()
 
+	// Group policy reads are selection work. Resolve missing routing identity
+	// under the same deadline so slow reads cannot replenish later capacity waits.
+	if routingModel == "" {
+		routingModel = s.resolveGroupRoutingModel(ctx, groupID, requestedModel)
+	}
 	resolvedCtx, _, groupErr := s.resolveOpenAISchedulerGroup(ctx, groupID)
 	if groupErr != nil {
 		return nil, groupErr
@@ -315,7 +319,7 @@ func (s *Compatible) listSchedulableProviders(ctx context.Context, groupID *int6
 	if err != nil {
 		return nil, fmt.Errorf("query providers failed: %w", err)
 	}
-	providers = s.filterOpenAIProvidersBySchedulingThreshold(ctx, providers)
+	providers = s.filterOpenAIProvidersBySchedulingThreshold(ctx, openAIRetryPool(ctx, providers))
 	return s.filterGrokFreeQuotaProvidersForOpenAI(ctx, providers), nil
 }
 
@@ -324,13 +328,7 @@ func (s *Compatible) listSchedulableProviders(ctx context.Context, groupID *int6
 // acquired with a no-op release; callers release successful acquired capacity
 // after their attempt.
 func (s *Compatible) tryAcquireProviderSlot(ctx context.Context, providerID int64, maxConcurrency int) (*schedulercore.AcquireResult, error) {
-	if schedulercore.IsSelectOnly(ctx) {
-		return &schedulercore.AcquireResult{Acquired: true, ReleaseFunc: func() {}}, nil
-	}
-	if s.concurrencyService == nil {
-		return &schedulercore.AcquireResult{Acquired: true, ReleaseFunc: func() {}}, nil
-	}
-	return s.concurrencyService.AcquireProviderSlot(ctx, providerID, maxConcurrency)
+	return acquireRetryAwareSlot(ctx, s.concurrencyService, providerID, maxConcurrency)
 }
 
 // resolveFreshSchedulableOpenAIProvider returns a target passing the current
@@ -512,6 +510,9 @@ func (s *Compatible) openAIProviderPassesPrivacyRequirement(ctx context.Context,
 // repository. Read errors pass through, while threshold rejection and a blocked
 // Grok Free OAuth gate return nil without error for candidate selection.
 func (s *Compatible) getSchedulableProvider(ctx context.Context, providerID int64) (*gatewayprovider.ExecutionProvider, error) {
+	if pinned := schedulercore.OpenAIRateLimitProvider(ctx); pinned != 0 && pinned != providerID {
+		return nil, nil
+	}
 	var (
 		provider *gatewayprovider.ExecutionProvider
 		err      error

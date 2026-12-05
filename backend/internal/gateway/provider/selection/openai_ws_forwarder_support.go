@@ -165,6 +165,12 @@ func (s *Compatible) selectProviderByPreviousResponseIDForCapability(
 	// Continuation needs this provider's stored response state. When immediate
 	// acquisition is unavailable, retain this target in the wait plan below.
 	result, acquireErr := s.tryAcquireProviderSlot(ctx, providerID, provider.Record.Concurrency)
+	if acquireErr != nil && schedulercore.OpenAIRateLimitProvider(ctx) != 0 {
+		// A failed cache operation gives no evidence about capacity. Preserve it
+		// for this pinned attempt rather than constructing a wait plan.
+		rememberAdmissionReadError(ctx, acquireErr)
+		return nil, acquireErr
+	}
 	if acquireErr == nil && result.Acquired {
 		// Affinity refresh follows slot acquisition. A write failure is logged while
 		// the selected response-chain target remains usable for the current attempt.
@@ -261,6 +267,11 @@ func (s *Compatible) resolveProviderByPreviousResponseIDForCapability(
 	// yields no continuation target so the caller can evaluate its other selection paths.
 	providerID, err := store.GetResponseProvider(ctx, derefGroupID(groupID), responseID)
 	if err != nil || providerID <= 0 {
+		return 0, nil, "", nil
+	}
+	// An unrelated response owner can still be valid. Ignore it during this
+	// account-specific retry without deleting the persistent response binding.
+	if pinned := schedulercore.OpenAIRateLimitProvider(ctx); pinned != 0 && pinned != providerID {
 		return 0, nil, "", nil
 	}
 	if excludedIDs != nil {

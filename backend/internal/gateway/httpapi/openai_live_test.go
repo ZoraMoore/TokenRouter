@@ -175,8 +175,8 @@ type liveObserverStore struct {
 // liveTestConcurrencyCache accepts Live leases and counts their requested
 // releases.
 type liveTestConcurrencyCache struct {
-	// ConcurrencyCache leaves ordinary request operations unset. The Live fixture
-	// accepts acquisition and refresh, and counts releases through its overrides.
+	// ConcurrencyCache supplies the unused ordinary operations. Explicit user-slot
+	// methods admit fixture retries while only Live releases update the counter.
 	scheduler.ConcurrencyCache
 	// mu protects releases while finalization and test assertions may progress
 	// independently. It keeps the observed cleanup count consistent for assertions.
@@ -564,7 +564,7 @@ func (c *liveTestConcurrencyCache) AcquireLiveLease(
 	int,
 	int64,
 	string,
-	bool,
+	scheduler.LiveSlotTransfer,
 ) (bool, error) {
 	return true, nil
 }
@@ -595,6 +595,19 @@ func (c *liveTestConcurrencyCache) ReleaseLiveLease(
 	c.mu.Lock()
 	c.releases++
 	c.mu.Unlock()
+	return nil
+}
+
+// AcquireUserSlot admits every fixture retry with nil error. Tests in this file
+// observe persistent lease releases and leave ordinary user capacity untracked.
+func (c *liveTestConcurrencyCache) AcquireUserSlot(context.Context, int64, int, string) (bool, error) {
+	return true, nil
+}
+
+// ReleaseUserSlot accepts fixture cleanup without tracking ordinary members.
+// Releasing the user's retry slot leaves the counter reserved for Live lease
+// finalization unchanged.
+func (c *liveTestConcurrencyCache) ReleaseUserSlot(context.Context, int64, string) error {
 	return nil
 }
 
@@ -1442,4 +1455,29 @@ func TestRequestTypeLive(t *testing.T) {
 	parsed, err := usage.ParseUsageRequestType("live")
 	require.NoError(t, err)
 	require.Equal(t, usage.RequestTypeLive, parsed)
+}
+
+// TestLiveCreateRateLimitRequiresExplicitReplayPermission checks known Live
+// HTTP rejections against pool opt-in and real quota evidence. Generic OAuth
+// rate limits and unknown transport failures never obtain new replay authority.
+func TestLiveCreateRateLimitRequiresExplicitReplayPermission(t *testing.T) {
+	for _, pool := range []bool{false, true} {
+		providerType := "oauth"
+		if pool {
+			providerType = "apikey"
+		}
+		target := &liveCreateTarget{provider: &gatewayprovider.ExecutionProvider{Record: providercore.Record{Platform: "openai", Type: providerType, Credentials: map[string]any{"pool_mode": pool}}}}
+		err := &forwardcore.UpstreamFailoverError{StatusCode: 429, ResponseHeaders: http.Header{"Retry-After": {"2"}}}
+		info := target.RetryFailure(err)
+		require.Equal(t, pool, info.RetryableOnSameProvider)
+		if pool {
+			require.Greater(t, info.RetryAfterMinimum, time.Second)
+		} else {
+			require.Zero(t, info.RetryAfterMinimum)
+		}
+		quota := &forwardcore.UpstreamFailoverError{StatusCode: 429, ResponseHeaders: http.Header{"X-Codex-Primary-Used-Percent": {"100"}}}
+		require.False(t, target.RetryFailure(quota).RetryableOnSameProvider)
+		require.False(t, target.RetryFailure(&forwardcore.UpstreamFailoverError{StatusCode: 429, ResponseBody: []byte(`{"error":{"type":"usage_limit_reached"}}`)}).RetryableOnSameProvider)
+		require.Nil(t, target.RetryFailure(errors.New("uncertain create transport")))
+	}
 }

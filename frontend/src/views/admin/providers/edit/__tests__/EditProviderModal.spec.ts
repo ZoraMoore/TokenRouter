@@ -1688,6 +1688,42 @@ describe('EditProviderModal', () => {
     }
   })
 
+  // The source switch follows the saved API Key when the editor changes providers.
+  // A disable patch explicitly clears the effective setting while preserving other extra fields.
+  it('hydrates, saves and disables encrypted history recovery for OpenAI API Keys', async () => {
+    const provider = buildProvider()
+    provider.extra = { openai_ignore_encrypted_history: true, retained: 'value' }
+    updateProviderMock.mockClear().mockResolvedValue(provider)
+    const wrapper = mountModal(provider)
+    const selector = '[data-testid="edit-openai-ignore-encrypted-history-toggle"]'
+    expect(wrapper.get(selector).attributes('aria-checked')).toBe('true')
+    await wrapper.get('#edit-provider-name').setValue('Renamed')
+    await wrapper.get('#edit-provider-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateProviderMock.mock.lastCall?.[1].extra).toMatchObject(provider.extra)
+
+    await wrapper.get(selector).trigger('click')
+    await wrapper.get('#edit-provider-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateProviderMock.mock.lastCall?.[1].extra).toMatchObject({
+      openai_ignore_encrypted_history: false,
+      retained: 'value',
+    })
+
+    await wrapper.setProps({ provider: buildOpenAIOAuthProvider() })
+    expect(wrapper.find(selector).exists()).toBe(false)
+    await wrapper.setProps({
+      provider: { ...buildProvider(), id: 2, extra: { openai_ignore_encrypted_history: 'true' } },
+    })
+    expect(wrapper.get(selector).attributes('aria-checked')).toBe('false')
+    await wrapper.get(selector).trigger('click')
+    await wrapper.get('#edit-provider-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateProviderMock.mock.lastCall?.[1].extra).toMatchObject({
+      openai_ignore_encrypted_history: true,
+    })
+  })
+
   it('refreshes the UltraFast switch when changing providers', async () => {
     const provider = buildProvider()
     provider.extra = { openai_response_tier_billing_enabled: true }

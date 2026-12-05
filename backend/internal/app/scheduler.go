@@ -30,7 +30,7 @@ import (
 //
 // Snapshot, concurrency, session, and message-queue services share application
 // Redis resources and diagnostic callbacks. Concurrency construction attempts
-// stale-process cleanup before periodic lifecycle startup, reporting failure
+// expiry-based cleanup before periodic lifecycle startup, reporting failure
 // while keeping the service available. Feedback, settings, parameters, and
 // sticky statistics are constructed once for shared selection and administrator
 // diagnostics.
@@ -94,7 +94,8 @@ func provideConcurrencyCache(rdb *redis.Client, cfg *config.Config) scheduler.Co
 }
 
 // provideConcurrency constructs shared slot management and immediately attempts
-// stale-process cleanup. Cleanup uses Background and reports failure as a
+// expiry-based cleanup. The cache is required; Wire supplies the Redis adapter
+// from provideConcurrencyCache. Cleanup uses Background and reports failure as a
 // warning; a supplied cfg sets the provider-load batch cache lifetime in
 // milliseconds before the service is returned.
 func provideConcurrency(cache scheduler.ConcurrencyCache, cfg *config.Config) *scheduler.ConcurrencyService {
@@ -104,10 +105,10 @@ func provideConcurrency(cache scheduler.ConcurrencyCache, cfg *config.Config) *s
 		Event: logging.Event,
 	},
 	)
-	// Stale slots can remain from a prior process. Attempt their cleanup during
-	// construction, then warn on failure while leaving periodic lifecycle maintenance available.
-	if err := core.CleanupStaleProcessSlots(context.Background()); err != nil {
-		logging.LegacyPrintf("service.concurrency", "Warning: startup cleanup stale process slots failed: %v", err)
+	// Nodes share ordinary slots and waiters, so a newly started process cannot
+	// infer abandonment from another owner's prefix. Redis time determines expiry.
+	if err := cache.CleanupExpiredProviderSlotKeys(context.Background()); err != nil {
+		logging.LegacyPrintf("service.concurrency", "Warning: startup cleanup of expired slots failed: %v", err)
 	}
 	if cfg != nil {
 		// Provider load reuse receives the configured cache lifetime in milliseconds.

@@ -507,6 +507,11 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 	isUpstreamAllowed := func(provider *FlowProvider) bool {
 		return !needsUpstreamCheck || !s.ports.IsUpstreamModelRestrictedByGroup(ctx, *groupID, provider, requestedModel)
 	}
+	// Privacy is a hard gate for both affinity and pooled candidates. Sticky
+	// cost and RPM allowances cannot waive the admitted group's privacy requirement.
+	isPrivacyAllowed := func(provider *FlowProvider) bool {
+		return group == nil || !group.RequirePrivacySet || provider.IsPrivacySet()
+	}
 	// Routed and ordinary pools stop at the first failed gate, preserving callback and
 	// privacy-write order. Their callers own exclusions, missing routed IDs, and
 	// diagnostic counters; hard affinity retains its separate checks and capacity
@@ -518,7 +523,7 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 		if !s.ports.IsProviderSchedulableForSelection(provider) {
 			return genericCandidateUnschedulable
 		}
-		if group != nil && group.RequirePrivacySet && !provider.IsPrivacySet() {
+		if !isPrivacyAllowed(provider) {
 			// Privacy rejection is effective for this request even if recording the
 			// provider's administrative error fails; that write does not admit the
 			// candidate.
@@ -632,6 +637,7 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 						var stickyCacheMissReason string
 
 						gatePass := s.ports.IsProviderSchedulableForSelection(stickyProvider) &&
+							isPrivacyAllowed(stickyProvider) &&
 							s.ports.IsProviderAllowedForPlatform(stickyProvider, platform, useMixed) &&
 							(requestedModel == "" || s.ports.IsModelSupportedByProviderWithContext(ctx, stickyProvider, requestedModel)) &&
 							isUpstreamAllowed(stickyProvider) &&
@@ -795,7 +801,6 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 						return s.ports.NewSelectionResult(ctx, item.Provider, true, result.ReleaseFunc, nil)
 					}
 				}
-
 			}
 
 			// A preferred basic pool can lack load-eligible or session-eligible
@@ -823,6 +828,7 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 					_ = s.cache.DeleteSessionProviderID(ctx, derefGroupID(groupID), sessionHash)
 				}
 
+				privacyOK := isPrivacyAllowed(provider)
 				platformOK := s.ports.IsProviderAllowedForPlatform(provider, platform, useMixed)
 				modelSupported := requestedModel == "" || s.ports.IsModelSupportedByProviderWithContext(ctx, provider, requestedModel)
 				upstreamAllowed := isUpstreamAllowed(provider)
@@ -837,6 +843,7 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 					"session", shortFlowSessionHash(sessionHash),
 					"clear_sticky", clearSticky,
 					"schedulable", schedulable,
+					"privacy_ok", privacyOK,
 					"platform_ok", platformOK,
 					"model_supported", modelSupported,
 					"upstream_allowed", upstreamAllowed,
@@ -849,7 +856,7 @@ func (s *GenericSelector) Select(ctx context.Context, input SelectionInput) (*Fl
 				// Hard affinity accepts a slot only after session admission. A rejected
 				// session returns capacity; accepted capacity refreshes binding lifetime
 				// best effort before execution completion.
-				if !clearSticky && platformOK && modelSupported && upstreamAllowed && modelSchedulable && quotaOK && windowCostOK && rpmOK && schedulable {
+				if !clearSticky && privacyOK && platformOK && modelSupported && upstreamAllowed && modelSchedulable && quotaOK && windowCostOK && rpmOK && schedulable {
 					result, err := s.ports.TryAcquireProviderSlot(ctx, providerID, provider.Concurrency)
 					if err == nil && result.Acquired {
 						if !s.ports.CheckAndRegisterSession(ctx, provider, sessionHash) {

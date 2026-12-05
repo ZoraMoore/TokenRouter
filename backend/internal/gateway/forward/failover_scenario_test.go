@@ -383,13 +383,13 @@ func TestHandleFailoverError_CacheBilling(t *testing.T) {
 		})
 	})
 
-	t.Run("OAuth deadline存在时不按普通计数切换", func(t *testing.T) {
+	t.Run("非429错误deadline存在时不按普通计数切换", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			mock := &mockTempUnscheduler{}
 			fs := failover.NewFailoverState[*UpstreamFailoverError](3, true, gatewaytelemetry.Failover)
 			fs.SameProviderRetryCount[100] = failover.MaxSameProviderRetries
 
-			err := newTestFailoverErr(429, true, false)
+			err := newTestFailoverErr(503, true, false)
 			err.SameProviderRetryDeadline = time.Now().Add(time.Minute)
 			// A tiny explicit wait isolates deadline eligibility from ordinary backoff.
 			// The future window stays open while this fixture exceeds the pool count
@@ -402,6 +402,26 @@ func TestHandleFailoverError_CacheBilling(t *testing.T) {
 			require.Zero(t, fs.SwitchCount)
 			require.Equal(t, failover.MaxSameProviderRetries+
 				1, fs.SameProviderRetryCount[100])
+			require.Empty(t, mock.calls)
+		})
+	})
+	t.Run("OpenAI 429 在准入预算内保留原账号", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			mock := &mockTempUnscheduler{}
+			fs := failover.NewFailoverState[*UpstreamFailoverError](3, true, gatewaytelemetry.Failover)
+			err := newTestFailoverErr(429, true, false)
+			err.SameProviderRetryDeadline = time.Now().Add(time.Minute)
+			err.SameProviderRetryDelay = 100 * time.Millisecond
+			started := time.Now()
+
+			action := fs.HandleFailoverError(context.Background(), mock, 100, "openai", failover.MaxSameProviderRetries, err)
+
+			require.Equal(t, failover.FailoverContinue, action)
+			require.False(t, fs.ForceCacheBilling)
+			require.Zero(t, fs.SwitchCount)
+			require.Equal(t, 1, fs.SameProviderRetryCount[100])
+			require.Equal(t, 100*time.Millisecond, time.Since(started))
+			require.Empty(t, fs.FailedProviderIDs)
 			require.Empty(t, mock.calls)
 		})
 	})

@@ -15,6 +15,11 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
+// generation_test.go verifies media recovery with scripted forwarding and
+// capacity decisions. Tests distinguish upstream rate limits from local slot
+// denial, retain partial image completion, and inspect cleanup without making
+// real provider requests or modifying shared production capacity.
+
 // generationStub scripts media outcomes and observes serial lifecycle
 // callback order.
 type generationStub struct {
@@ -49,6 +54,16 @@ type capacityGenerationStub struct {
 	*generationStub
 	alwaysFull    bool // every selected provider refuses admission
 	noReplacement bool // selection exhausts after initial refusal
+}
+
+// openAIRetryGenerationStub separates actual dispatches from pool selections
+// so a retry cannot masquerade as a new selection that happens to choose A.
+type openAIRetryGenerationStub struct {
+	*generationStub          // common lifecycle observations
+	dispatches      []int64  // actual upstream account sequence
+	bodies          [][]byte // independent copies of replayed source bodies
+	busyRetry       bool     // A loses local capacity before its retry
+	retryChecks     int      // fixed-account reacquisition requests
 }
 
 // SelectGeneration returns provider one with retry limit one while
@@ -365,6 +380,87 @@ func TestGenerationBudgetExhaustionDeliversLastFailure(t *testing.T) {
 				require.Equal(t, 1, p.selected)
 				require.Equal(t, time.Second, time.Since(started))
 				require.NoError(t, ctx.Err())
+			})
+		})
+	}
+}
+
+// SelectGeneration exposes B whenever pool selection runs after the initial
+// choice. Correct OpenAI retries carry a pin when this callback readmits A.
+func (p *openAIRetryGenerationStub) SelectGeneration(ctx context.Context, excluded map[int64]struct{}) (GenerationSelection, bool, error) {
+	selected, present, err := p.generationStub.SelectGeneration(ctx, excluded)
+	selected.Provider.Platform = provider.PlatformOpenAI
+	if _, blocked := excluded[1]; blocked {
+		selected.Provider.ID = 2
+	}
+	if pinned := scheduler.OpenAIRateLimitProvider(ctx); pinned > 0 {
+		p.retryChecks++
+		if p.busyRetry {
+			return GenerationSelection{}, false, scheduler.ErrOpenAIRetryProviderBusy
+		}
+		selected.Provider.ID = pinned
+	}
+	return selected, present, err
+}
+
+// ForwardGeneration records real account identity independently of selection.
+// Additional calls repeat the last scripted outcome to expose runaway recovery.
+func (p *openAIRetryGenerationStub) ForwardGeneration(_ context.Context, selected GenerationSelection, body []byte) GenerationOutcome {
+	p.dispatches = append(p.dispatches, selected.Provider.ID)
+	p.bodies = append(p.bodies, append([]byte(nil), body...))
+	return p.outcomes[min(len(p.dispatches)-1, len(p.outcomes)-1)]
+}
+
+// TestOpenAIImages429KeepsAccountBeforeCapacityLoss gives A a replayable 429.
+// Success or persistent upstream failure stays on A; only local capacity loss
+// permits B, while output commitment and an exhausted retry count stop replay.
+func TestOpenAIImages429KeepsAccountBeforeCapacityLoss(t *testing.T) {
+	for _, scenario := range []string{"success", "persistent", "local_busy", "output", "no_retry", "budget", "deadline", "deadline_wait", "canceled"} {
+		t.Run(scenario, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				failure := &failover.FailureInfo{StatusCode: 429, RetryNext: true, RetryableOnSameProvider: scenario != "no_retry", SameProviderRetryDelay: time.Millisecond}
+				if scenario == "budget" {
+					failure.SameProviderRetryDelay = 2 * time.Second
+				}
+				if scenario == "deadline_wait" {
+					failure.SameProviderRetryDeadline = time.Now().Add(500 * time.Microsecond)
+				}
+				if scenario == "deadline" {
+					failure.SameProviderRetryDeadline = time.Now().Add(-time.Second)
+				}
+				first := GenerationOutcome{Err: errors.New("upstream 429"), Failure: failure, OutputChanged: scenario == "output"}
+				second := GenerationOutcome{Result: &GenerationResult{ImageCount: 1}}
+				if scenario == "persistent" {
+					second = first
+				}
+				p := &openAIRetryGenerationStub{generationStub: &generationStub{outcomes: []GenerationOutcome{first, second}}, busyRetry: scenario == "local_busy"}
+				ctx, cancel := context.WithCancel(scheduler.WithAdmissionBudget(t.Context()))
+				defer cancel()
+				if scenario == "canceled" {
+					cancel()
+				}
+				RunImages(ctx, GenerationRequest{MaxSwitches: 3, Body: []byte("stable image or multipart body")}, p)
+				want := []int64{1, 1}
+				switch scenario {
+				case "local_busy":
+					want = []int64{1, 2}
+				case "output", "no_retry", "budget", "deadline", "deadline_wait":
+					want = []int64{1}
+				case "canceled":
+					want = nil
+				}
+				require.Equal(t, want, p.dispatches)
+				require.Equal(t, len(p.dispatches), p.released)
+				for _, body := range p.bodies {
+					require.Equal(t, []byte("stable image or multipart body"), body)
+				}
+				if scenario != "local_busy" {
+					require.Zero(t, p.switched)
+				}
+				if scenario == "persistent" || scenario == "no_retry" || scenario == "output" || scenario == "budget" || scenario == "deadline" || scenario == "deadline_wait" {
+					require.NotNil(t, p.terminal)
+					require.Same(t, failure, p.terminal.Outcome.Failure)
+				}
 			})
 		})
 	}

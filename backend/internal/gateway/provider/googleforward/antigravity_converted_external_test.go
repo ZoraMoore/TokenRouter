@@ -525,8 +525,8 @@ func TestAntigravityForwardConverted_ClientValidationAndWhitelistSkipSchedulerPe
 }
 
 // TestAntigravityForwardConverted_UpstreamErrorsStickyFailoverAndStripEffort
-// exercises Messages PromptTooLongError, Google project-config retryable 400
-// failover, OpenAI 401 credential rejection, sticky rate-limit failover,
+// exercises Messages PromptTooLongError, converted and native Google project
+// configuration switches, OpenAI 401 credential rejection, sticky rate-limit failover,
 // pre-committed SSE passthrough rules, custom identity_patch_prompt settings,
 // and StripEffort. Upstream error classification,
 // runtime settings, and billing attribution must match Antigravity platform rules.
@@ -574,7 +574,28 @@ func TestAntigravityForwardConverted_UpstreamErrorsStickyFailoverAndStripEffort(
 		require.Nil(t, res)
 		var failoverErr *forwardcore.UpstreamFailoverError
 		require.ErrorAs(t, err, &failoverErr)
-		require.True(t, failoverErr.RetryableOnSameProvider)
+		require.False(t, failoverErr.RetryableOnSameProvider)
+		require.Equal(t, http.StatusBadRequest, failoverErr.StatusCode)
+	})
+
+	t.Run("native_google_project_config_400_failover", func(t *testing.T) {
+		upstreamStub := &queuedHTTPUpstreamStub{
+			responses: []*http.Response{{
+				StatusCode: http.StatusBadRequest,
+				Header:     http.Header{"X-Request-Id": {"req-cfg-400"}},
+				Body:       io.NopCloser(strings.NewReader(`{"error":{"message":"Invalid project resource name projects/bad-proj"}}`)),
+			}},
+		}
+		svc := newAntigravityCompatibilityFixture(googleforward.Options{}, upstreamStub)
+		body := []byte(`{"contents":[{"role":"user","parts":[{"text":"hello"}]}]}`)
+		c, _ := newAntigravityCompatContext(http.MethodPost, "/v1/responses", body)
+
+		res, err := svc.ForwardGemini(t.Context(), gatewayhttp.NewGoogleBoundary(c, svc.Options, true), newAntigravityCompatProvider(capability.ProviderTypeOAuth), "gemini-3.1-pro-high", "generateContent", false, body, false)
+		require.Nil(t, res)
+		var failoverErr *forwardcore.UpstreamFailoverError
+		require.ErrorAs(t, err, &failoverErr)
+		require.False(t, failoverErr.RetryableOnSameProvider)
+		require.Equal(t, http.StatusBadRequest, failoverErr.StatusCode)
 	})
 
 	t.Run("openai_401_credential_rejected", func(t *testing.T) {

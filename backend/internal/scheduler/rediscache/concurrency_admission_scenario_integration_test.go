@@ -164,8 +164,7 @@ func TestProviderAdmissionServiceSharesPriorStageBudget(t *testing.T) {
 	elapsed := time.Since(started)
 	require.Error(t, err)
 	require.Nil(t, release)
-	var timeout *scheduler.ConcurrencyError
-	if errors.As(err, &timeout) {
+	if timeout, ok := errors.AsType[*scheduler.ConcurrencyError](err); ok {
 		require.True(t, timeout.IsTimeout)
 	} else {
 		require.ErrorIs(t, err, context.DeadlineExceeded)
@@ -225,7 +224,8 @@ func TestProviderAdmissionServiceTracksWaitDuringStop(t *testing.T) {
 // and slot owner before cleanup stops the service and closes the Redis client.
 func newProviderAdmissionTestService(t *testing.T) (*concurrencyCache, *scheduler.ConcurrencyService) {
 	t.Helper()
-	cache := NewConcurrencyCache(testRedis(t), 2, 30).(*concurrencyCache)
+	cache, ok := NewConcurrencyCache(testRedis(t), 2, 30).(*concurrencyCache)
+	require.True(t, ok)
 	service := scheduler.NewConcurrencyService(cache)
 	t.Cleanup(service.Stop)
 	return cache, service

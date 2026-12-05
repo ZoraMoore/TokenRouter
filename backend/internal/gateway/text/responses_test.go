@@ -3,6 +3,7 @@ package text
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -17,7 +18,8 @@ import (
 // responseFixture supplies serial Responses outcomes and records retries,
 // partial handling and completion callbacks.
 type responseFixture struct {
-	ctx context.Context // optional request admission context
+	platform string          // selected provider platform for policy tests
+	ctx      context.Context // optional request admission context
 	// outcomes is retained and read by the Forward cursor. Mutable result
 	// references inside its entries remain shared, and exhausted scripts yield
 	// Stop for terminal fixture handling.
@@ -43,6 +45,13 @@ type capacityResponseFixture struct {
 	selectionErrorAfterAcquires int             // admission count before selection failure
 }
 
+// rateLimitSelectionFixture injects one retry-selection failure after the original
+// upstream rate limit, separating local slot refusal from eligibility exhaustion.
+type rateLimitSelectionFixture struct {
+	*responseFixture       // ordinary scripted responses and callback observations
+	retryError       error // failure for the first pinned retry selection
+}
+
 // Context supplies the fixture request lifetime used for Responses waiting.
 // An omitted context uses a live background context so existing scenarios
 // exercise ordinary retry behavior without installing admission state.
@@ -66,7 +75,7 @@ func (p *responseFixture) Select(excluded map[int64]struct{}) (ResponseSelection
 	if _, ok := excluded[id]; ok {
 		id = 2
 	}
-	selected := ResponseSelection{Selection: Selection{Provider: provider.ProviderSnapshot{ID: id}, RetryLimit: 2}, Available: true}
+	selected := ResponseSelection{Selection: Selection{Provider: provider.ProviderSnapshot{ID: id, Platform: p.platform}, RetryLimit: 2}, Available: true}
 	if p.skipFirst && p.selected == 1 {
 		selected.Skip = &AttemptFailure{Cause: errors.New("HTTP continuation unsupported")}
 	}
@@ -306,5 +315,76 @@ func TestResponsesAdmissionBudgetExhaustionDeliversFailure(t *testing.T) {
 		require.Equal(t, 1, p.forwarded)
 		require.Equal(t, time.Second, time.Since(started))
 		require.NoError(t, ctx.Err())
+	})
+}
+
+// TestOpenAIRateLimitRetainsAccountWithoutStickySession models a retryable upstream
+// rate limit on an official OpenAI account. Its next attempt retains that account
+// even though a second account is eligible and no sticky session exists.
+func TestOpenAIRateLimitRetainsAccountWithoutStickySession(t *testing.T) {
+	cause := errors.New("openai rate limit")
+	failure := &AttemptFailure{Cause: cause, Policy: &failover.FailureInfo{StatusCode: 429, RetryNext: true, RetryableOnSameProvider: true, SameProviderRetryDelay: time.Millisecond}}
+	p := &responseFixture{platform: "openai", outcomes: []ResponseOutcome{{Outcome: Outcome{Err: cause, Failure: failure}}, {Outcome: Outcome{HasResult: true}}}}
+	RunResponses(ResponseOptions{MaxSwitches: 1}, p)
+	require.Equal(t, []int64{1, 1}, p.providers)
+	require.Equal(t, 1, p.waited)
+}
+
+// TestOpenAIRateLimitExhaustionDoesNotSwitch rejects further retries on the
+// selected OpenAI account. Exhaustion returns the original upstream failure
+// without executing another available provider.
+func TestOpenAIRateLimitExhaustionDoesNotSwitch(t *testing.T) {
+	cause := errors.New("openai rate limit")
+	failure := &AttemptFailure{Cause: cause, Policy: &failover.FailureInfo{StatusCode: 429, RetryNext: true}}
+	p := &responseFixture{platform: "openai", outcomes: []ResponseOutcome{{Outcome: Outcome{Err: cause, Failure: failure}}, {Outcome: Outcome{HasResult: true}}}}
+	RunResponses(ResponseOptions{MaxSwitches: 1}, p)
+	require.Equal(t, []int64{1}, p.providers)
+	require.Equal(t, 1, p.exhausted)
+}
+
+// Select fails the first retry selection before delegating later pool choices.
+func (p *rateLimitSelectionFixture) Select(excluded map[int64]struct{}) (ResponseSelection, error) {
+	if p.selected == 1 && p.retryError != nil {
+		err := p.retryError
+		p.retryError = nil
+		return ResponseSelection{}, err
+	}
+	return p.responseFixture.Select(excluded)
+}
+
+// TestOpenAIRateLimitSwitchRequiresLocalCapacityProof compares a busy local slot
+// with unavailable eligibility during pinned retry. Only the local slot refusal
+// permits the idle second provider to execute this request.
+func TestOpenAIRateLimitSwitchRequiresLocalCapacityProof(t *testing.T) {
+	for _, busy := range []bool{false, true} {
+		t.Run(fmt.Sprintf("busy=%t", busy), func(t *testing.T) {
+			cause := errors.New("openai rate limit")
+			failure := &AttemptFailure{Cause: cause, Policy: &failover.FailureInfo{StatusCode: 429, RetryNext: true, RetryableOnSameProvider: true, SameProviderRetryDelay: time.Millisecond}}
+			p := &rateLimitSelectionFixture{responseFixture: &responseFixture{platform: "openai", outcomes: []ResponseOutcome{{Outcome: Outcome{Err: cause, Failure: failure}}, {Outcome: Outcome{HasResult: true}}}}, retryError: scheduler.ErrNoAvailableProviders}
+			if busy {
+				p.retryError = scheduler.ErrOpenAIRetryProviderBusy
+			}
+			RunResponses(ResponseOptions{MaxSwitches: 1}, p)
+			if busy {
+				require.Equal(t, []int64{1, 2}, p.providers)
+			} else {
+				require.Equal(t, []int64{1}, p.providers)
+				require.Equal(t, 1, p.exhausted)
+			}
+		})
+	}
+}
+
+// TestOpenAIRateLimitDeadlineExpiresDuringWait supplies a same-account retry
+// deadline shorter than its required wait. The loop returns the original rate
+// limit without another dispatch after that deadline elapses.
+func TestOpenAIRateLimitDeadlineExpiresDuringWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cause := errors.New("limited")
+		failure := &AttemptFailure{Cause: cause, Policy: &failover.FailureInfo{StatusCode: 429, RetryNext: true, RetryableOnSameProvider: true, SameProviderRetryDelay: time.Millisecond, RetryAfterMinimum: 2 * time.Second, SameProviderRetryDeadline: time.Now().Add(time.Second)}}
+		p := &responseFixture{platform: "openai", outcomes: []ResponseOutcome{{Outcome: Outcome{Err: cause, Failure: failure}}, {Outcome: Outcome{HasResult: true}}}}
+		RunResponses(ResponseOptions{MaxSwitches: 2}, p)
+		require.Equal(t, []int64{1}, p.providers)
+		require.Equal(t, 1, p.exhausted)
 	})
 }

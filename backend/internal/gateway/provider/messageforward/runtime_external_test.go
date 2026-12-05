@@ -33,6 +33,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
+	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/settings"
 	claude "github.com/TokenFlux/TokenRouter/internal/upstream/anthropic"
 )
@@ -94,6 +95,11 @@ type signatureRetryUpstreamStub struct {
 // signatureRoundTripFunc adapts a function to http.RoundTripper for synctest
 // timing.Do transport assertions.
 type signatureRoundTripFunc func(*http.Request) (*http.Response, error)
+
+// admissionAuthProviderStore accepts authentication health writes during retry tests.
+type admissionAuthProviderStore struct {
+	gatewayprovider.ExecutionProviderStore // unused repository methods
+}
 
 // TestGatewayService_AnthropicAPIKeyPassthrough_ForwardStreamPreservesBodyAndAuthReplacement
 // forwards a mapped native API key stream with inbound credentials and
@@ -2113,3 +2119,36 @@ func TestRuntime_SlowSignatureErrorAfterKeepaliveCommitRecoversOnRetry(t *testin
 		require.NotContains(t, rec.Body.String(), `"type":"error"`)
 	})
 }
+
+// TestAnthropicOAuthBackoffSharesAdmissionBudget returns repeated forbidden
+// responses on a live request. Active retry waits must share one second while
+// the upstream execution itself retains its independent lifetime.
+func TestAnthropicOAuthBackoffSharesAdmissionBudget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stub := &signatureRetryUpstreamStub{respond: func(_ int, _ *http.Request, _ []byte) (*http.Response, error) {
+			time.Sleep(2 * time.Second)
+			return &http.Response{StatusCode: 403, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"error":{"type":"permission_error","message":"forbidden"}}`))}, nil
+		}}
+		cfg := &messageforward.Options{Configured: true, PreserveContentType: true, ResponseReadLimit: 134217728, MaxLineSize: defaultMaxLineSize}
+		svc := newHTTPRuntimeFixture(cfg, messageforward.Dependencies{Transport: stub, Health: gatewaytestkit.NewHealthObserver(gatewaytestkit.HealthInput{Store: &admissionAuthProviderStore{}}), Deferred: &providercore.DeferredService{}}, compileResponseHeaderFilter(cfg))
+		target := newAnthropicOAuthProviderForPartialUsageTest()
+		ctx := scheduler.WithAdmissionBudget(t.Context())
+		started := time.Now()
+		for range 2 {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil).WithContext(ctx)
+			raw := []byte(`{"model":"claude-sonnet-4-5","max_tokens":16,"messages":[{"role":"user","content":"hi"}]}`)
+			_, err := svc.Forward(ctx, c, target, &requeststate.ParsedRequest{Body: requeststate.NewRequestBodyRef(raw), Model: "claude-sonnet-4-5"})
+			var failure *forwardcore.UpstreamFailoverError
+			require.ErrorAs(t, err, &failure)
+			require.Equal(t, 403, failure.StatusCode)
+			require.Contains(t, string(failure.ResponseBody), "forbidden")
+		}
+		waiting := time.Since(started) - time.Duration(len(stub.bodies))*2*time.Second
+		require.LessOrEqual(t, waiting, time.Second)
+		require.LessOrEqual(t, len(stub.bodies), 4)
+	})
+}
+
+// SetError accepts the final forbidden observation without changing fixture eligibility.
+func (*admissionAuthProviderStore) SetError(context.Context, int64, string) error { return nil }

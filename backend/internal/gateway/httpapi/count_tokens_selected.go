@@ -104,6 +104,8 @@ func ForwardSelectedCountTokens(ctx context.Context, c *gin.Context, target *gat
 // with ReplayScheme and PlaceholderToken cleared. Request conversion errors
 // write an Anthropic HTTP 400 response, while valid payloads delegate native
 // countTokens execution and OAuth scope fallback estimation to ForwardNative.
+// Its output declares count-loop ownership so budgeted rate limits can migrate
+// to another provider before the response is written.
 func forwardGeminiMessagesCount(
 	ctx context.Context,
 	c *gin.Context,
@@ -159,8 +161,12 @@ func forwardGeminiMessagesCount(
 	if err != nil {
 		return err
 	}
+	boundary := NewGoogleBoundary(c, executor.Runtime.Options, false)
+	// RunCountTokens owns provider exclusions and failover for this HTTP entry,
+	// so Gemini can return a throttled account before committing a count estimate.
+	boundary.CountTokensFailover = true
 	output := &messagesCountGoogleOutput{
-		GoogleBoundary: NewGoogleBoundary(c, executor.Runtime.Options, false),
+		GoogleBoundary: boundary,
 		context:        c,
 		patchedBody:    patchedBody,
 	}

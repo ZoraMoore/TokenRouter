@@ -35,6 +35,9 @@ type GoogleBoundary struct {
 	// UseAntigravity selects ClaudeError and GoogleError. Methods explicitly
 	// naming Antigravity always use Antigravity regardless of this selector.
 	UseAntigravity bool
+	// CountTokensFailover is enabled by count HTTP adapters whose outer loop can
+	// select another provider before writing a token count response.
+	CountTokensFailover bool
 }
 
 // RequestContext returns the active HTTP request context to upstream
@@ -135,6 +138,9 @@ func NewGoogleBoundary(c *gin.Context, options googleforward.Options, antigravit
 		UseAntigravity: antigravity,
 	}
 }
+
+// CanFailoverCountTokens reports whether the owning HTTP count loop can replace providers.
+func (o GoogleBoundary) CanFailoverCountTokens() bool { return o.CountTokensFailover }
 
 // ClaudeError writes a Messages envelope using the selected platform adapter.
 // Each implementation marks the response committed and returns a message error
