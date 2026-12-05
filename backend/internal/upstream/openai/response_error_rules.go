@@ -831,6 +831,22 @@ func DetectOpenAICyberPolicy(payload []byte) (bool, string, string) {
 	return true, "cyber_policy", strings.TrimSpace(msg)
 }
 
+// OpenAICyberModelAuthorizationMessage returns the known model authorization
+// refusal from a structured HTTP 403. A request can fail this entitlement
+// check even while its selected provider remains usable for other requests.
+func OpenAICyberModelAuthorizationMessage(status int, body []byte) string {
+	if status != http.StatusForbidden || !gjson.ValidBytes(body) {
+		return ""
+	}
+	const message = "The requested Cyber access program is not authorized for this model."
+	for _, path := range []string{"detail", "error.message"} {
+		if strings.TrimSpace(gjson.GetBytes(body, path).String()) == message {
+			return message
+		}
+	}
+	return ""
+}
+
 // IsOpenAICyberWarningText recognizes selected cyber-specific phrases or cyber
 // combined with risk/abuse/security-work wording. Blank text returns false.
 // This substring heuristic supplies warning/refusal policy and is broader than

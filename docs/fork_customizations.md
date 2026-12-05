@@ -59,6 +59,7 @@
 | 测智、复检与作品展示 | 管理端支持单账号、批量探针和 ModelTrace。分组鹈鹕、糖果及自定义题保留题面、原始回答和历史判定。绘图完成后在隔离预览中显示。糖果初错触发定向复检，确认答错才停调，限流或上游错误保留未判定。网页和 Key 读取作品分别受展示开关与分组权限控制。 | [分组计划与画廊](operations/provider_maintenance.md#pelican_group_tests) · [复检集成测试](../backend/internal/provider/postgres/maintenance_recheck_integration_test.go) · [作品访问用例](../backend/internal/routing/pelican_showcase_test.go) |
 | 邀请、次数与额度重置 | 管理员可查询合资格 OpenAI OAuth 主账号的活动与可用次数，确认后邀请或消费重置次数。发送结果不确定时保留状态供核对，重置成功后的恢复尊重人工调度开关。 | [提供商运维](operations/provider_maintenance.md) · [邀请与重置用例](../backend/internal/provider/provider/codex_invite_test.go) |
 | OpenAI API Key 的 BPS 认证错误 | 上游返回 401 且命中指定的 Excel BPS 错误码和消息时，当前请求可以换用其他提供商，账号保留原状态和调度开关。其他 401 继续走凭据错误处理。 | [提供商错误处理](operations/provider_maintenance.md) · [调度资格回归](../backend/internal/provider/provider/upstream_health_test.go) |
+| OpenAI Cyber 模型授权拒绝 | 上游 HTTP 403 明确拒绝当前模型的 Cyber 访问计划时，网关向客户端返回拒绝，并跳过重试、换号和账号健康更新。 | [OpenAI 上游错误处理](interfaces/openai_upstream.md) · [授权拒绝回归](../backend/internal/gateway/httpapi/openai_response_errors_test.go) |
 
 上述自定义管理操作同时登记到上游的 MCP 管理操作目录。新增或移动路由时一并核对权限、确认流程及路由清单，确保应用可完成启动。[路由登记回归](../backend/internal/app/http_routes_registration_scenario_test.go) · [MCP 接口约定](interfaces/mcp_management.md)
 
@@ -71,6 +72,7 @@
 | 活跃用户与集群容量 | API 活跃人数按真实调用用户跨 Key 和节点去重，覆盖在途长请求。节点资源快照分别统计整机、应用额度及去重后的磁盘，集群 CPU 按核心数加权。下线节点和缺失指标单独表示。 | [活跃人数用例](../backend/internal/identity/api_activity_test.go) · [容量聚合用例](../backend/internal/ops/cluster_resources_test.go) |
 | 出站 TLS 模板 | 出站模板区分扩展 13 和扩展 50 的签名算法。历史入站及 CONNECT 来源的采集模板须经验证和批准才进入候选列表及运行缓存。管理员的显式采集和手工模板仍可使用。 | [传输规则](operations/upstream_transport_security.md) · [模板存储筛选](../backend/internal/egress/postgres/tls_profile_repo.go) |
 | 镜像、静态资源与用户文档 | 定制镜像由根 Dockerfile 构建，前端构建堆 4096 MiB。独立 `website-docs/` 使用 VitePress 单独发布，排除在主镜像构建上下文之外。多节点共用数据库与 Redis，UI 静态资源按内容校验后增量发布，滚动更新前先排空节点。 | [用户文档站](../website-docs/README.md) · [多节点部署](operations/deployment_and_migrations.md#multi_node_deployment) · [资源发布回归](../deploy/tests/publish-ui-assets-test.sh) |
+| 网关滚动启动 | 共享 Redis 的节点启动时按到期时间回收并发槽，保留其他节点持有的有效用户槽、提供商槽和等待计数。 | [滚动切换](operations/upgrade_notes.md) · [启动并发回归](../backend/internal/app/scheduler_test.go) |
 
 <a id="data_compatibility"></a>
 ## 数据与迁移

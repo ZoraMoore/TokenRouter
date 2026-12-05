@@ -137,6 +137,9 @@ func ShouldFailoverUpstreamStatus(statusCode int) bool {
 // oversized request bodies permit failover, followed by ordinary status rules
 // and OpenAI transient-processing evidence.
 func ShouldFailoverOpenAIResponse(statusCode int, upstreamMsg string, upstreamBody []byte) bool {
+	if openai.OpenAICyberModelAuthorizationMessage(statusCode, upstreamBody) != "" {
+		return false
+	}
 	// A cyber_policy rejection stays a request rejection even when an intermediary wraps it in a 5xx status.
 	if IsOpenAICyberWarningPayload(upstreamBody, upstreamMsg) {
 		return false

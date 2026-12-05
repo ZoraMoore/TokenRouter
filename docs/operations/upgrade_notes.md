@@ -18,6 +18,10 @@
 
 ## 未发布与近期升级
 
+### 共享 Redis 的网关滚动切换
+
+逐台排空、重启并验收网关。网关启动时按 Redis 的槽位到期时间回收已过期的用户和提供商槽，其他节点继续使用已有槽位和等待计数。回退到按进程前缀清理槽位的旧镜像前，需要先排空共享这套 Redis 的全部网关。
+
 ### 迁移 339：使用记录来源归属约束校验
 
 `339_validate_usage_source_attribution.sql` 校验本地迁移 321 添加的 `usage_logs_source_attribution_check`。校验以 `SHARE UPDATE EXCLUSIVE` 锁扫描历史使用记录，校验通过后全局峰值查询可按 `user_id IS NOT NULL` 使用覆盖索引。升级前先在副本核查历史不合规行，记录扫描和锁等待时间。

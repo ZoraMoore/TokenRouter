@@ -98,6 +98,9 @@ func logOpenAIPassthroughInstructionsRejected(
 // retry statuses participate through the provider callback; callers still
 // enforce commitment and output rules before starting another attempt.
 func shouldFailoverOpenAIPassthroughResponse(provider *gatewayprovider.ExecutionProvider, status int, body []byte) bool {
+	if openai.OpenAICyberModelAuthorizationMessage(status, body) != "" {
+		return false
+	}
 	return openaiexecution.ShouldFailoverPassthrough(status, body, openaiexecution.PassthroughFailureOptions{
 		APIKey:        provider != nil && provider.Record.Type == capability.ProviderTypeAPIKey,
 		Cyber:         func(b []byte) bool { hit, _, _ := openai.DetectOpenAICyberPolicy(b); return hit },

@@ -100,6 +100,13 @@ func (s *OpenAIResponseHealth) Apply(ctx context.Context, provider *providercore
 	statusCode, headers, responseBody := input.Observation.Status, input.Observation.Headers, input.Observation.Body
 	canonicalModel, suppressDefaultRateLimitState := input.Models, input.SuppressDefaultRateLimit
 
+	// Resolve model authorization before custom 403 rules so this refusal leaves
+	// the selected account available for unrelated requests.
+	if provider != nil && provider.Platform == capability.PlatformOpenAI &&
+		openai.OpenAICyberModelAuthorizationMessage(statusCode, responseBody) != "" {
+		return providercore.UpstreamErrorDecision{Policy: providercore.ErrorPolicyNone}
+	}
+
 	customStatusMatched := provider != nil && provider.IsCustomErrorCodesEnabled() && provider.ShouldHandleErrorCode(statusCode)
 	if input.ContentRejected {
 		return providercore.UpstreamErrorDecision{Policy: providercore.ErrorPolicyNone}

@@ -161,6 +161,9 @@ func (p *OpenAIResponseOutput) PassthroughError(
 	responseBody []byte,
 ) error {
 	body := p.redact(ctx, provider, responseBody)
+	if err := writeOpenAICyberModelAuthorizationError(c, resp.StatusCode, body, writeOpenAIResponseJSONOrSSE); err != nil {
+		return err
+	}
 
 	// Record cyber_policy from the redacted upstream body for subsequent risk handling and email.
 	// The client error is rebuilt below. Cyber policy rejection is request-scoped,

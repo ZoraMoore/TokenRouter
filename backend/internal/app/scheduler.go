@@ -94,7 +94,7 @@ func provideConcurrencyCache(rdb *redis.Client, cfg *config.Config) scheduler.Co
 }
 
 // provideConcurrency constructs shared slot management and immediately attempts
-// stale-process cleanup. Cleanup uses Background and reports failure as a
+// expiry-based cleanup. Cleanup uses Background and reports failure as a
 // warning; a supplied cfg sets the provider-load batch cache lifetime in
 // milliseconds before the service is returned.
 func provideConcurrency(cache scheduler.ConcurrencyCache, cfg *config.Config) *scheduler.ConcurrencyService {
@@ -104,10 +104,12 @@ func provideConcurrency(cache scheduler.ConcurrencyCache, cfg *config.Config) *s
 		Event: logging.Event,
 	},
 	)
-	// Stale slots can remain from a prior process. Attempt their cleanup during
-	// construction, then warn on failure while leaving periodic lifecycle maintenance available.
-	if err := core.CleanupStaleProcessSlots(context.Background()); err != nil {
-		logging.LegacyPrintf("service.concurrency", "Warning: startup cleanup stale process slots failed: %v", err)
+	// Other gateway processes can still hold slots and wait entries in shared
+	// Redis. The Redis clock and slot lifetime determine which entries are safe to prune.
+	if cache != nil {
+		if err := cache.CleanupExpiredProviderSlotKeys(context.Background()); err != nil {
+			logging.LegacyPrintf("service.concurrency", "Warning: startup cleanup of expired slots failed: %v", err)
+		}
 	}
 	if cfg != nil {
 		// Provider load reuse receives the configured cache lifetime in milliseconds.

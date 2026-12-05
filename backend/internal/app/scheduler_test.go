@@ -5,12 +5,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
 	"github.com/TokenFlux/TokenRouter/internal/app/lifecycle"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/provider/selection"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	schedulerredis "github.com/TokenFlux/TokenRouter/internal/scheduler/rediscache"
 )
 
 // Scheduling consumers share runtime containment and feedback within one
@@ -36,6 +39,40 @@ func TestProviderRuntimeBlockBindingSharesRecoveryFence(t *testing.T) {
 	require.True(t, gateway.ClearProviderSchedulingBlockIfFence(value.Record.ID, fence))
 	require.False(t, state.Blocked(value.Record.ID, func() string { return "" }))
 	require.Greater(t, state.ManagedRecoveryFence(value.Record.ID), fence)
+}
+
+// TestSchedulerStartupPreservesPeerCapacity starts the scheduler while another
+// process owns user and provider slots in Redis. The new process must keep
+// counting those slots and preserve the peer's provider waiter.
+func TestSchedulerStartupPreservesPeerCapacity(t *testing.T) {
+	ctx := t.Context()
+	redisServer := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: redisServer.Addr()})
+	t.Cleanup(func() { require.NoError(t, client.Close()) })
+	cache := schedulerredis.NewConcurrencyCache(client, 10, 120)
+	const providerID, userID = 51, 52
+
+	acquired, err := cache.AcquireProviderSlot(ctx, providerID, 1, "peer-request")
+	require.NoError(t, err)
+	require.True(t, acquired)
+	acquired, err = cache.AcquireUserSlot(ctx, userID, 1, "peer-request")
+	require.NoError(t, err)
+	require.True(t, acquired)
+	waiting, err := cache.IncrementProviderWaitCount(ctx, providerID, 3)
+	require.NoError(t, err)
+	require.True(t, waiting)
+
+	provideConcurrency(cache, nil)
+
+	acquired, err = cache.AcquireProviderSlot(ctx, providerID, 1, "new-request")
+	require.NoError(t, err)
+	require.False(t, acquired)
+	acquired, err = cache.AcquireUserSlot(ctx, userID, 1, "new-request")
+	require.NoError(t, err)
+	require.False(t, acquired)
+	waitCount, err := cache.GetProviderWaitingCount(ctx, providerID)
+	require.NoError(t, err)
+	require.Equal(t, 1, waitCount)
 }
 
 // TestSchedulerSharedStateBindsLegacyConsumers constructs two isolated

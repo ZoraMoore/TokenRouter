@@ -784,3 +784,104 @@ func TestOpenAIHandleErrorResponse_CyberWarningPassesThroughMessage(t *testing.T
 	require.Equal(t, http.StatusForbidden, warning.StatusCode)
 	require.Contains(t, warning.Message, "high-risk cyber")
 }
+
+// TestOpenAICyberModelAuthorization403EndsRequest exercises the model-specific
+// access refusal on native and compatible text routes. Each route returns the
+// refusal without a provider failover or a content-moderation warning.
+func TestOpenAICyberModelAuthorization403EndsRequest(t *testing.T) {
+	const message = "The requested Cyber access program is not authorized for this model."
+	body := []byte(`{"detail":"` + message + `"}`)
+	provider := &gatewayprovider.ExecutionProvider{Record: providercore.Record{
+		ID: 1, Name: "openai", Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth,
+	}}
+
+	for _, route := range []string{"responses", "responses_sse", "passthrough", "compat"} {
+		t.Run(route, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+			output := newResponseOutputForTest(OpenAIResponseOptions{})
+			repo := &openAIAuthPolicyProviderRepo{}
+			output.Health.Health = newUpstreamHealthForTest(repo, nil, nil, providercore.HealthOptions{
+				ForbiddenCounter: &openAIAuthPolicy403Counter{counts: []int64{1}},
+			}, nil)
+			resp := newOpenAIUpstreamErrorResponse(http.StatusForbidden, string(body))
+
+			expectedStatus := http.StatusForbidden
+			if route == "responses_sse" {
+				// A queue heartbeat commits HTTP 200 before upstream authorization.
+				// The refusal must use the existing stream framing.
+				c.Header("Content-Type", "text/event-stream")
+				_, err := c.Writer.WriteString(": queued\n\n")
+				require.NoError(t, err)
+				c.Writer.Flush()
+				expectedStatus = http.StatusOK
+			}
+			var err error
+			switch route {
+			case "responses", "responses_sse":
+				_, err = output.ResponseError(c.Request.Context(), resp, c, provider, nil)
+			case "passthrough":
+				err = output.PassthroughError(c.Request.Context(), resp, c, provider, nil, body)
+			case "compat":
+				_, err = output.CompatError(resp, c, provider, writeOpenAIResponseJSONOrSSE, nil)
+			}
+
+			require.Error(t, err)
+			var failover *forwardcore.UpstreamFailoverError
+			require.False(t, errors.As(err, &failover))
+			require.Equal(t, expectedStatus, rec.Code)
+			require.Contains(t, rec.Body.String(), message)
+			if route == "responses_sse" {
+				require.Contains(t, rec.Body.String(), "response.failed")
+			}
+			require.Zero(t, repo.tempCalls)
+			require.Zero(t, repo.setErrorCalls)
+			require.Nil(t, GetOpsCyberPolicy(c))
+			_, warning := forwardcore.WarningFromError(err)
+			require.False(t, warning)
+		})
+	}
+}
+
+// TestOpenAICyberModelAuthorization403SkipsProviderSelectionRecovery verifies
+// the native HTTP runner's early failover predicate. An unrelated 403 and an
+// echoed detail in the wrong JSON field keep their existing provider handling.
+func TestOpenAICyberModelAuthorization403SkipsProviderSelectionRecovery(t *testing.T) {
+	const message = "The requested Cyber access program is not authorized for this model."
+	require.False(t, gatewayprovider.ShouldFailoverOpenAIResponse(
+		http.StatusForbidden, message, []byte(`{"detail":"`+message+`"}`),
+	))
+	require.True(t, gatewayprovider.ShouldFailoverOpenAIResponse(
+		http.StatusForbidden, "Forbidden", []byte(`{"error":{"message":"Forbidden"},"echo":"`+message+`"}`),
+	))
+	require.True(t, gatewayprovider.ShouldFailoverOpenAIResponse(
+		http.StatusBadGateway, message, []byte(`{"detail":"`+message+`"}`),
+	))
+}
+
+// TestOpenAICyberModelAuthorization403KeepsAccountHealth checks the shared
+// health entry before an error can affect scheduling. Ordinary provider 403
+// errors still use the existing temporary cooldown policy.
+func TestOpenAICyberModelAuthorization403KeepsAccountHealth(t *testing.T) {
+	repo := &openAIAuthPolicyProviderRepo{}
+	output := newResponseOutputForTest(OpenAIResponseOptions{})
+	output.Health.Health = newUpstreamHealthForTest(repo, nil, nil, providercore.HealthOptions{
+		ForbiddenCounter: &openAIAuthPolicy403Counter{counts: []int64{1}},
+	}, nil)
+	provider := &gatewayprovider.ExecutionProvider{Record: providercore.Record{
+		ID: 1, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth, Schedulable: true,
+	}}
+	resp := &http.Response{StatusCode: http.StatusForbidden}
+	body := []byte(`{"detail":"The requested Cyber access program is not authorized for this model."}`)
+
+	decision := output.ApplyHTTPFailure(context.Background(), resp, provider, body)
+	require.False(t, decision.StopScheduling)
+	require.Zero(t, repo.tempCalls)
+	require.Zero(t, repo.setErrorCalls)
+
+	decision = output.ApplyHTTPFailure(context.Background(), resp, provider, []byte(`{"error":{"message":"Forbidden"}}`))
+	require.True(t, decision.StopScheduling)
+	require.Equal(t, 1, repo.tempCalls)
+	require.Zero(t, repo.setErrorCalls)
+}

@@ -187,6 +187,9 @@ func (p *OpenAIResponseOutput) ResponseError(
 ) (*forwardcore.OpenAIResult, error) {
 	body := p.ReadErrorBody(resp)
 	body = p.redact(ctx, provider, body)
+	if err := writeOpenAICyberModelAuthorizationError(c, resp.StatusCode, body, writeOpenAIResponseJSONOrSSE); err != nil {
+		return nil, err
+	}
 
 	// Dedicated cyber evidence belongs to this request. Record it and preserve
 	// its rejection before provider health or administrator presentation can reinterpret it.
@@ -470,6 +473,9 @@ func (p *OpenAIResponseOutput) CompatError(
 ) (*forwardcore.OpenAIResult, error) {
 	body := p.ReadErrorBody(resp)
 	body = p.redact(context.Background(), provider, body)
+	if err := writeOpenAICyberModelAuthorizationError(c, resp.StatusCode, body, writeError); err != nil {
+		return nil, err
+	}
 
 	// Dedicated cyber evidence belongs to this request. Record it and preserve
 	// its rejection before provider health or administrator presentation can reinterpret it.
@@ -675,6 +681,20 @@ func (p *OpenAIResponseOutput) ReadReplayableError(resp *http.Response) ([]byte,
 	upstreamMsg := strings.TrimSpace(upstream.ExtractErrorMessage(respBody))
 	upstreamMsg = logredact.SanitizeUpstreamQueries(upstreamMsg)
 	return respBody, upstreamMsg
+}
+
+// writeOpenAICyberModelAuthorizationError handles the model authorization
+// refusal before provider health or moderation runs. It records the upstream
+// status and uses the caller's protocol writer for the terminal response.
+func writeOpenAICyberModelAuthorizationError(c *gin.Context, status int, body []byte, writeError func(*gin.Context, int, string, string)) error {
+	message := openai.OpenAICyberModelAuthorizationMessage(status, body)
+	if message == "" {
+		return nil
+	}
+	SetOpsUpstreamError(c, status, message, "")
+	MarkResponseCommitted(c)
+	writeError(c, status, "permission_error", message)
+	return fmt.Errorf("upstream error: %d message=%s", status, message)
 }
 
 // writeOpenAIResponseJSONOrSSE writes an OpenAI JSON error envelope, or emits a
