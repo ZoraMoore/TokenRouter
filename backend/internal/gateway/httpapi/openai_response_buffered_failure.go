@@ -41,6 +41,7 @@ func (p *OpenAIResponseOutput) bufferedResponseFailure(
 	provider *gatewayprovider.ExecutionProvider,
 	resp *http.Response,
 	requestID, upstreamModel string,
+	upstreamPayload []byte,
 	finalResponse *wire.ResponsesResponse,
 	usage wire.ForwardUsage,
 	defaultErrorType string,
@@ -49,6 +50,11 @@ func (p *OpenAIResponseOutput) bufferedResponseFailure(
 	// Classification continues if event marshaling fails; the message still comes
 	// from finalResponse, while byte-based cyber detection and rules receive no payload.
 	payload, _ := json.Marshal(map[string]any{"type": "response.failed", "response": finalResponse})
+	// The typed response can lose the bare error object's fields and reset
+	// evidence. Use the original quota event for health and retry classification.
+	if openai.IsAccountUsageLimitReached(upstreamPayload) {
+		payload = upstreamPayload
+	}
 	if hit, code, msg := openai.DetectOpenAICyberPolicy(payload); hit {
 		// Buffered cyber rejection precedes converted client content. Attach observed
 		// usage to its moderation mark before the protocol writer publishes the error.

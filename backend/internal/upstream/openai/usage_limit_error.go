@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/tidwall/gjson"
 )
 
 // usage_limit_error.go extracts quota reset times and plan metadata from
@@ -21,7 +23,14 @@ import (
 // has no duration component. Structured numeric fields are converted as
 // supplied, so callers decide whether a returned reset is future and applicable
 // to their quota window. Plan metadata is read only from the supported OpenAI
-// structured limit types.
+// structured limit types. Confirmed account exhaustion has its own bounded
+// reset reader, which also accepts the nested Responses failure envelope.
+
+// The marker identifies an exhausted account, and the window bounds its reset evidence.
+const (
+	accountUsageLimitCode      = "usage_limit_reached"
+	MaxAccountUsageLimitWindow = 7 * 24 * time.Hour
+)
 
 // These patterns locate the OpenCode Go reset marker and contiguous positive
 // duration components used when structured limit responses omit reset timestamp fields.
@@ -29,6 +38,64 @@ var (
 	openCodeGoUsageLimitResetPattern        = regexp.MustCompile(`(?i)\bresets\s+in\s+`)
 	openCodeGoUsageLimitDurationPartPattern = regexp.MustCompile(`(?i)^([0-9]+(?:\.[0-9]+)?)\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|week|weeks)\b`)
 )
+
+// IsAccountUsageLimitReached reports whether a valid error object carries
+// the exact account quota marker in its type or code. Callers must separately
+// verify upstream status, credential kind, and model scope.
+func IsAccountUsageLimitReached(body []byte) bool {
+	return accountUsageLimitError(body).Exists()
+}
+
+// ParseAccountUsageLimitReset returns the future reset of a confirmed account
+// limit error. The absolute Unix-seconds value wins when valid. Otherwise a
+// positive relative offset may supply the deadline. Both accept base-ten
+// integers and integer strings, and neither may exceed the longest supported
+// Codex quota window. A zero result leaves cooldown timing to the caller.
+func ParseAccountUsageLimitReset(body []byte, now time.Time) time.Time {
+	errObj := accountUsageLimitError(body)
+	deadline := now.Add(MaxAccountUsageLimitWindow)
+	if seconds := accountUsageLimitSeconds(errObj.Get("resets_at")); seconds > now.Unix() && seconds <= deadline.Unix() {
+		return time.Unix(seconds, 0)
+	}
+	// Bound seconds before conversion so malformed large intervals cannot wrap
+	// to a plausible duration or suppress the caller's short fallback cooldown.
+	if seconds := accountUsageLimitSeconds(errObj.Get("resets_in_seconds")); seconds > 0 && seconds <= int64(MaxAccountUsageLimitWindow/time.Second) {
+		return now.Add(time.Duration(seconds) * time.Second)
+	}
+	return time.Time{}
+}
+
+// accountUsageLimitError finds the structured object that establishes account
+// exhaustion. The Responses terminal object takes precedence over a separate
+// top-level error with the same marker. Invalid JSON, arbitrary text, and
+// echoed request fields cannot establish the classification.
+func accountUsageLimitError(body []byte) gjson.Result {
+	if !gjson.ValidBytes(body) {
+		return gjson.Result{}
+	}
+	for _, path := range []string{"response.error", "error"} {
+		obj := gjson.GetBytes(body, path)
+		if obj.IsObject() && (obj.Get("type").Str == accountUsageLimitCode || obj.Get("code").Str == accountUsageLimitCode) {
+			return obj
+		}
+	}
+	return gjson.Result{}
+}
+
+// accountUsageLimitSeconds parses exact integer seconds from a number or string.
+// Decimal, exponent, nonnumeric, and overflowing values contribute zero so
+// they cannot silently round to an apparently usable reset.
+func accountUsageLimitSeconds(value gjson.Result) int64 {
+	raw := value.Raw
+	if value.Type == gjson.String {
+		raw = value.Str
+	}
+	seconds, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return 0
+	}
+	return seconds
+}
 
 // ParseUsageLimitResetTime returns a Unix-seconds reset for recognized
 // structured limit errors. It accepts numeric or integer-string absolute resets

@@ -51,7 +51,7 @@ func (b *openAIChatAttemptBridge) Select(excluded map[int64]struct{}) (textflow.
 	var scheduleDecision scheduler.PlatformDecision
 	var err error
 	b.selection, scheduleDecision, err = b.binding().selectProviderWithSchedulerForCapability(
-		scheduler.WithOpenAIRateLimitProvider(b.c.Request.Context(), b.openAIRetryProvider),
+		b.retrySelectionContext(b.c.Request.Context()),
 		b.apiKey.GroupID,
 		"",
 		b.sessionHash,
@@ -62,6 +62,9 @@ func (b *openAIChatAttemptBridge) Select(excluded map[int64]struct{}) (textflow.
 		b.requestPlatform,
 	)
 	if err != nil {
+		return textflow.ResponseSelection{}, err
+	}
+	if err := b.verifyQuotaReplacementSlot(); err != nil {
 		return textflow.ResponseSelection{}, err
 	}
 	if b.selection == nil || b.selection.Provider == nil {
@@ -145,6 +148,7 @@ func (b *openAIChatAttemptBridge) SelectionFailure(err error, excludedCount int,
 // heartbeat-adjusted writer size before execution becomes RetryReady's baseline for
 // determining whether an error can be replayed through another provider.
 func (b *openAIChatAttemptBridge) Forward() textflow.ResponseOutcome {
+	b.quotaSelectionCtx = nil
 	var err error
 	gatewayhttp.SetOpsLatencyMs(b.c, gatewayhttp.OpsRoutingLatencyMsKey, time.Since(b.routingStart).Milliseconds())
 	forwardStart := time.Now()

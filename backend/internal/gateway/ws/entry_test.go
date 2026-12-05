@@ -847,7 +847,7 @@ func TestOpenAIWebSocketRateLimitMovesOnlyForPhysicalBusy(t *testing.T) {
 					ports.cancel = cancel
 				}
 				if tc.expired {
-					ports.failure.SameProviderRetryDelay = 2 * time.Second
+					ports.failure.SameProviderRetryDelay = scheduler.AdmissionLimit + time.Second
 				}
 				RunEntry(ctx, ports, EntryInput{Key: &EntryKey{ID: 1}, MaxProviderSwitches: 2}, nil, []byte(`{"model":"test","type":"response.create"}`))
 				require.Equal(t, tc.expected, ports.executions)

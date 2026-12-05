@@ -17,14 +17,14 @@ import (
 type GrokRateLimitWriter interface {
 	// SetRateLimited writes the supplied deadline for a provider ID.
 	// Implementations supporting later-only updates expose
-	// grokRateLimitExtensionWriter so persistence can avoid shortening an
+	// rateLimitExtensionWriter so persistence can avoid shortening an
 	// existing pause on that path.
 	SetRateLimited(context.Context, int64, time.Time) error
 }
 
-// grokRateLimitExtensionWriter supports extending an existing stored deadline
+// rateLimitExtensionWriter supports extending an existing stored deadline
 // after another observation.
-type grokRateLimitExtensionWriter interface {
+type rateLimitExtensionWriter interface {
 	// SetRateLimitedIfLater extends the provider deadline when the new
 	// reset is
 	// later. A nil error also permits an unchanged row when its stored
@@ -66,7 +66,7 @@ func PersistGrokRateLimit(ctx context.Context, writer GrokRateLimitWriter, value
 	// Prefer a monotonic deadline update when supported; the basic writer
 	// path
 	// leaves comparison policy to its implementation.
-	if extending, ok := writer.(grokRateLimitExtensionWriter); ok {
+	if extending, ok := writer.(rateLimitExtensionWriter); ok {
 		err = extending.SetRateLimitedIfLater(stateCtx, value.ID, reset)
 	} else {
 		err = writer.SetRateLimited(stateCtx, value.ID, reset)

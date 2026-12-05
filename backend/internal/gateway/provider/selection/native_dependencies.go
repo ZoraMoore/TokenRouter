@@ -21,7 +21,8 @@ import (
 // scheduler inputs carry metadata. Snapshot reads use the gateway constructors
 // to recover full targets, and accessors expose the app-bound block stores,
 // response state, parameters, and platform model rules needed at each call
-// site.
+// site. Quota replacements qualify candidate ownership against complete
+// records before the scheduler can reserve a slot for a credential alias.
 
 // modelRejectionSources converts candidates to model-rejection inputs for routing.
 func modelRejectionSources(providers []gatewayprovider.ExecutionProvider) []routing.ModelRejectionSource {
@@ -42,10 +43,33 @@ func readSnapshotProvider(ctx context.Context, source Snapshots, id int64) (*gat
 }
 
 // readSnapshotProviders decodes the source's candidate records into gateway
-// execution values. Nil and empty slice distinctions, the mixed-scheduling
-// flag, and the source error pass through to the selector consuming the result.
+// execution values. Ordinary selection uses the source's lightweight records.
+//
+// A quota replacement also reads complete identities before ranking because
+// an alias with omitted OAuth credentials can otherwise win and reserve a
+// slot before hydration rejects it. Missing identities are skipped. Storage
+// errors leave the caller's retained upstream failure available for delivery.
 func readSnapshotProviders(ctx context.Context, source Snapshots, group *int64, platform string, forced bool) ([]gatewayprovider.ExecutionProvider, bool, error) {
 	values, mixed, err := source.ListProviders(ctx, group, platform, forced)
+	if err == nil && len(values) > 0 && gatewayprovider.OpenAIQuotaReplacementActive(ctx) {
+		qualified := make([]providercore.Record, 0, len(values))
+		for i := range values {
+			candidate := &values[i]
+			if !gatewayprovider.OpenAIQuotaReplacementAllowed(ctx, candidate) {
+				continue
+			}
+			full, err := source.GetProvider(ctx, candidate.ID)
+			if err != nil {
+				return nil, mixed, err
+			}
+			// Keep the eligibility projection after checking its credential owner
+			// so this prefilter leaves ordinary ranking and execution revalidation intact.
+			if gatewayprovider.OpenAIQuotaReplacementAllowed(ctx, full) {
+				qualified = append(qualified, *candidate)
+			}
+		}
+		values = qualified
+	}
 	return gatewayprovider.ExecutionProviders(values), mixed, err
 }
 

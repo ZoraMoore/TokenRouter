@@ -214,6 +214,9 @@ type StreamingResult struct {
 	// own observation; first visible data, HTTP heartbeat writes, and retry policy
 	// can advance independently, and passthrough readers leave this group zero.
 	Served, HasUsage, HttpCommitted, RetryCommitted, ClientDisconnected, ObservedOnly bool
+	// AccountQuotaTerminal records the exact marker on the final upstream error.
+	// Callers still match the selected credential and model before using it.
+	AccountQuotaTerminal bool
 
 	// Usage shares the attempt's mutable accumulator; HasUsage tracks parsing
 	// evidence separately because zero counters alone cannot establish absence of
@@ -514,11 +517,12 @@ func ReadStreamingResponse(ctx context.Context, resp *http.Response, c *upstream
 	streamSearchSeen := make(map[string]struct{})
 	resultWithUsage := func() *StreamingResult {
 		return &StreamingResult{
-			Served:             semanticOutputSeen,
-			HasUsage:           hasObservedUsage,
-			HttpCommitted:      c.Writer.Written(),
-			RetryCommitted:     options.IsCommitted(),
-			ClientDisconnected: clientDisconnected,
+			Served:               semanticOutputSeen,
+			HasUsage:             hasObservedUsage,
+			HttpCommitted:        c.Writer.Written(),
+			RetryCommitted:       options.IsCommitted(),
+			ClientDisconnected:   clientDisconnected,
+			AccountQuotaTerminal: IsAccountUsageLimitReached(lifecycle.failedPayload),
 
 			Usage: usage,
 

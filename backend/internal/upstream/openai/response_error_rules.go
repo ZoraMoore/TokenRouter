@@ -275,7 +275,7 @@ func SanitizeOpenAICapacityShedErrorCodeForClient(payload []byte) ([]byte, bool)
 // type/code/message. Context-window evidence takes precedence here; then nested
 // status values in the 400-599 range remain authoritative.
 //
-// Selected root status codes and rate-limit evidence precede generic
+// Selected root status codes and structured quota or rate-limit evidence precede generic
 // invalid-request type and authentication/permission inference. Structured
 // access-state failure becomes 403, capacity shedding becomes 503, and unknown
 // evidence uses 502. This semantic mapping differs from
@@ -297,6 +297,9 @@ func OpenAIStreamFailedEventSemanticStatus(payload []byte, message string) int {
 		if status >= http.StatusBadRequest && status <= 599 {
 			return status
 		}
+	}
+	if IsAccountUsageLimitReached(payload) {
+		return http.StatusTooManyRequests
 	}
 
 	code := strings.ToLower(strings.TrimSpace(gjson.GetBytes(payload, "response.error.code").String()))

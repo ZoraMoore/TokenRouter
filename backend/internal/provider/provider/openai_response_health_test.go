@@ -21,6 +21,22 @@ type response429Clock struct {
 	nanos atomic.Int64 // Unix nanoseconds
 }
 
+// TestOpenAIAccountQuotaExhaustedScope checks the same structured error under
+// several credential, model and HTTP status combinations. Only an actual 429
+// on a normal OpenAI OAuth credential qualifies for account replacement.
+func TestOpenAIAccountQuotaExhaustedScope(t *testing.T) {
+	body := []byte(`{"error":{"type":"usage_limit_reached"}}`)
+	value := &providercore.Record{ID: 33, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth}
+	require.True(t, IsOpenAIAccountQuotaExhausted(value, http.StatusTooManyRequests, "gpt-5", body))
+	require.False(t, IsOpenAIAccountQuotaExhausted(value, http.StatusServiceUnavailable, "gpt-5", body))
+	require.False(t, IsOpenAIAccountQuotaExhausted(value, http.StatusTooManyRequests, "gpt-5.3-codex-spark", body))
+	value.ParentProviderID = new(int64(31))
+	require.False(t, IsOpenAIAccountQuotaExhausted(value, http.StatusTooManyRequests, "gpt-5", body))
+	value.ParentProviderID = nil
+	value.Type = capability.ProviderTypeAPIKey
+	require.False(t, IsOpenAIAccountQuotaExhausted(value, http.StatusTooManyRequests, "gpt-5", body))
+}
+
 func TestOpenAIResponseHealthExcelBPSFailureKeepsRuntimeSchedulable(t *testing.T) {
 	repo := &errorPolicyRepoStub{}
 	runtime := providercore.NewRuntimeBlockState(time.Now)

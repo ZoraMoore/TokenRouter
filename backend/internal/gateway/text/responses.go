@@ -28,6 +28,8 @@ import (
 // served decision after the chosen terminal path. Local provider queue rejection
 // uses the same bounded exclusion loop while upstream failure feedback remains
 // attached to actual forwarding outcomes.
+// Confirmed OAuth quota exhaustion has one replacement opportunity. Candidate
+// admission retains that failure until the replacement starts forwarding.
 
 // ResponseSelection carries a candidate and availability,
 // unsupported-continuation and OAuth-limiting evidence.
@@ -175,11 +177,21 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 	var last *AttemptFailure
 	var openAIRetryID int64
 	var oauth failover.OAuth429State
+	var quotaFailure *AttemptFailure
+	quotaPending := false
 	for {
 		if !p.CanAttempt() {
 			return
 		}
 		selected, err := p.Select(excluded)
+		if quotaPending && (err != nil || !selected.Available) {
+			// Selection never reached the backup upstream. Keep the original
+			// failure when candidate reads or remaining admission time run out.
+			if p.CanAttempt() {
+				p.Exhausted(quotaFailure)
+			}
+			return
+		}
 		if err != nil {
 			if openAIRetryID > 0 {
 				if errors.Is(err, scheduler.ErrOpenAIRetryProviderBusy) && switches < options.MaxSwitches {
@@ -206,10 +218,18 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 				return
 			}
 			excluded[selected.Provider.ID] = struct{}{}
-			last = selected.Skip
+			if !quotaPending {
+				last = selected.Skip
+			}
 			continue
 		}
 		acquired, acquireErr := p.Acquire()
+		if quotaPending && (!acquired || acquireErr != nil) {
+			if p.CanAttempt() {
+				p.Exhausted(quotaFailure)
+			}
+			return
+		}
 		if acquireErr != nil {
 			queueFull, isQueueFull := errors.AsType[*scheduler.WaitQueueFullError](acquireErr)
 			if isQueueFull && queueFull.SlotType == "provider" && p.Context().Err() == nil {
@@ -244,6 +264,7 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 			last = nil
 		}
 		outcome := p.Forward()
+		quotaPending = false
 		// Preparation can return a pricing rejection after writing its local client
 		// error. Stop here before retry, provider-success feedback or completion capture.
 		if outcome.Stop || errors.Is(outcome.Err, admission.ErrModelPricingRejected) {
@@ -281,7 +302,32 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 			} else {
 				if outcome.Failure != nil {
 					failure := outcome.Failure
-					if !p.RetryReady(failure) {
+					ready := p.RetryReady(failure)
+					if failure.Policy != nil && failure.Policy.OpenAIAccountQuotaExhausted {
+						if !ready || quotaFailure != nil || !prepareAccountQuotaRetry(p, failure, outcome.Outcome, switches, options.MaxSwitches) {
+							if ready {
+								if quotaFailure != nil && !outcome.Attempt.HasUsage {
+									failure = quotaFailure
+								}
+								p.Exhausted(failure)
+							}
+							if outcome.Attempt.HasUsage {
+								served = true
+								p.Complete()
+							}
+							return
+						}
+						// Forward has released the old slot. Retire its session before using
+						// the request's remaining admission time to claim one idle backup.
+						quotaFailure, quotaPending = failure, true
+						last = failure
+						excluded[selected.Provider.ID] = struct{}{}
+						switches++
+						p.Switched()
+						p.Switching(failure, switches, options.MaxSwitches)
+						continue
+					}
+					if !ready {
 						return
 					}
 					if failure.Policy == nil || !failure.Policy.RetryNext {
@@ -363,6 +409,7 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 				}
 				p.OtherFailure(outcome.Err)
 				p.Complete()
+				served = outcome.Attempt.Served
 				p.Failed()
 				return
 			}
@@ -373,6 +420,23 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 		p.Completed(switches)
 		return
 	}
+}
+
+// prepareAccountQuotaRetry checks request-wide recovery bounds before delegating
+// the HTTP replay proof and selection preparation. A partial result with
+// observed usage, a canceled attempt, or exhausted admission time cannot use
+// the replacement even if the first failure otherwise permits it.
+func prepareAccountQuotaRetry(p interface{ Context() context.Context }, failure *AttemptFailure, outcome Outcome, used, limit int) bool {
+	ctx := p.Context()
+	if used >= limit || !failure.Policy.RetryNext || outcome.Attempt.HasUsage || outcome.OutputChanged ||
+		outcome.Attempt.Cancelled || outcome.Attempt.ClientDisconnect || ctx.Err() != nil || scheduler.AdmissionRemaining(ctx) <= 0 {
+		return false
+	}
+	preparer, ok := p.(interface {
+		// PrepareAccountQuotaRetry validates the retained request and scopes the next selection.
+		PrepareAccountQuotaRetry(*AttemptFailure) bool
+	})
+	return ok && preparer.PrepareAccountQuotaRetry(failure)
 }
 
 // ResponsesCapability requires the Responses endpoint for image intent on the

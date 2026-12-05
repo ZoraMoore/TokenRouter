@@ -39,6 +39,7 @@ const (
 	// for protocol output, request diagnostics, and provider-recovery decisions.
 	OpenAIRequestBodyTooLargeClientMessage     = "Request payload is too large"
 	OpenAIUpstreamAccessStateReason            = GatewayFailureReason("openai_upstream_access_state")
+	OpenAIAccountQuotaExhaustedReason          = GatewayFailureReason("openai_account_quota_exhausted")
 	OpenAIDesktopContextUnsupportedReason      = GatewayFailureReason("openai_desktop_context_unsupported")
 	OpenAIHTTPContinuationUnsupportedReason    = GatewayFailureReason("openai_http_continuation_unsupported")
 	AntigravityCredentialRejectedClientMessage = "Antigravity rejected the OAuth credential after refresh; reauthorize the provider and verify project_id"
@@ -214,7 +215,18 @@ func (e *UpstreamFailoverError) RetryFailure() *failover.FailureInfo {
 			retryAfterMinimum = reset.Sub(now)
 		}
 	}
-	return &failover.FailureInfo{StatusCode: e.StatusCode, ForceCacheBilling: e.ForceCacheBilling, RetryableOnSameProvider: e.RetryableOnSameProvider, RequestScopedTransient: e.RequestScopedTransient, RetryAfterMinimum: retryAfterMinimum, SameProviderRetryDelay: e.SameProviderRetryDelay, SameProviderRetryDeadline: e.SameProviderRetryDeadline, SameProviderRetryMax: e.SameProviderRetryMax, RetryNext: e.ShouldRetryNextProvider()}
+	return &failover.FailureInfo{
+		StatusCode:                  e.StatusCode,
+		ForceCacheBilling:           e.ForceCacheBilling,
+		RetryableOnSameProvider:     e.RetryableOnSameProvider,
+		RequestScopedTransient:      e.RequestScopedTransient,
+		OpenAIAccountQuotaExhausted: e.Reason == OpenAIAccountQuotaExhaustedReason,
+		RetryAfterMinimum:           retryAfterMinimum,
+		SameProviderRetryDelay:      e.SameProviderRetryDelay,
+		SameProviderRetryDeadline:   e.SameProviderRetryDeadline,
+		SameProviderRetryMax:        e.SameProviderRetryMax,
+		RetryNext:                   e.ShouldRetryNextProvider(),
+	}
 }
 
 // ProviderPlatform returns the upstream provider identity retained by this failure.

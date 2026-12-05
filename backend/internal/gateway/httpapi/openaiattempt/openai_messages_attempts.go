@@ -70,7 +70,7 @@ func (b *openAIMessageAttemptBridge) Select(excluded map[int64]struct{}) (textfl
 	var scheduleDecision scheduler.PlatformDecision
 	var err error
 	b.selection, scheduleDecision, err = b.binding().selectProviderWithSchedulerForCapabilityAndRoutingModel(
-		scheduler.WithOpenAIRateLimitProvider(b.c.Request.Context(), b.openAIRetryProvider),
+		b.retrySelectionContext(b.c.Request.Context()),
 		b.apiKey.GroupID,
 		"", // no previous_response_id
 		b.sessionHash,
@@ -82,6 +82,9 @@ func (b *openAIMessageAttemptBridge) Select(excluded map[int64]struct{}) (textfl
 		b.requestPlatform,
 	)
 	if err != nil {
+		return textflow.ResponseSelection{}, err
+	}
+	if err := b.verifyQuotaReplacementSlot(); err != nil {
 		return textflow.ResponseSelection{}, err
 	}
 	if b.selection == nil || b.selection.Provider == nil {
@@ -169,6 +172,7 @@ func (b *openAIMessageAttemptBridge) SelectionFailure(err error, excludedCount i
 // locally; the text loop handles remaining partial-result and completion
 // decisions.
 func (b *openAIMessageAttemptBridge) Forward() textflow.ResponseOutcome {
+	b.quotaSelectionCtx = nil
 	gatewayhttp.BindNativeMessageStreamState(b.c, b.streamStarted)
 	var err error
 	gatewayhttp.SetOpsLatencyMs(b.c, gatewayhttp.OpsRoutingLatencyMsKey, time.Since(b.routingStart).Milliseconds())

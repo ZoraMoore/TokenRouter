@@ -86,6 +86,8 @@ type ImageBilling struct {
 // remain empty, and observed images supply the image billing fields. Compact
 // recovery reapplies instruction preparation for the replacement model before
 // sending it, including when the first model did not require a default prompt.
+// An OAuth account quota failure can also carry measured usage that the
+// outer attempt needs to settle before considering replay.
 func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts) (*Result, error) {
 	profile := p.Profile()
 	body, canonicalImageIntentBody, reqModel := in.Body, in.CanonicalImageIntentBody, in.Model
@@ -467,6 +469,7 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 			bindResponseOnce(id)
 		}
 
+		accountQuotaUsage := profile.OpenAI && profile.Type == "oauth" && !profile.Shadow && !openai.IsCodexSparkModel(upstreamPassthroughModel)
 		if reqStream {
 			result, handleErr := openai.ReadPassthroughStreaming(ctx, resp, upstream.NewOutputContext(p.Sink()), responseOpts, startTime, reqModel, upstreamPassthroughModel)
 			if handleErr != nil && !errors.Is(handleErr, wire.ErrGIFResultInvalid) {
@@ -495,8 +498,12 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 				if result != nil && responseOpts.ClientOutputStarted != nil && responseOpts.ClientOutputStarted(false) {
 					bindResponseOnce(result.ResponseID)
 				}
-				_ = resp.Body.Close()
-				return nil, handleErr
+				// Measured account quota usage survives the failed read. Other
+				// errors keep the existing early body close and failure path.
+				if result == nil || !accountQuotaUsage || !hasOpenAIQuotaPartialUsage(handleErr, result.AccountQuotaTerminal, result.Usage) {
+					_ = resp.Body.Close()
+					return nil, handleErr
+				}
 			}
 			deliveryErr = handleErr
 			usage = result.Usage
@@ -528,8 +535,12 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 					}
 					return nil, p.ErrorResponsePass(ctx, compactResp, body, compactBody)
 				}
-				_ = resp.Body.Close()
-				return nil, handleErr
+				// The buffered terminal can also supply consumed tokens before any
+				// downstream output, so retain that result for quota-aware completion.
+				if result == nil || !accountQuotaUsage || !hasOpenAIQuotaPartialUsage(handleErr, false, result.Usage) {
+					_ = resp.Body.Close()
+					return nil, handleErr
+				}
 			}
 			deliveryErr = handleErr
 			usage = result.Usage
@@ -548,7 +559,7 @@ func RunPassthrough(ctx context.Context, in PassthroughInput, p PassthroughPorts
 		p.BindOwner(ctx, responseID)
 	}
 
-	if !profile.Shadow {
+	if !profile.Shadow && (deliveryErr == nil || errors.Is(deliveryErr, wire.ErrGIFResultInvalid)) {
 		p.UpdateCodexUsage(ctx, resp.Header)
 	}
 

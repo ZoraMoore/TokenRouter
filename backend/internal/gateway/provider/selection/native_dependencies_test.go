@@ -13,6 +13,12 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 )
 
+// quotaIdentitySnapshot supplies separate ranking metadata and full OAuth identities.
+type quotaIdentitySnapshot struct {
+	metadata []providercore.Record          // lightweight ranking records
+	full     map[int64]*providercore.Record // cached full provider identities
+}
+
 // TestResolveProviderUpstreamModel_Antigravity requests Gemini 3.1 Pro High
 // through an Antigravity provider without a saved mapping. Gateway resolution
 // must return the requested model name for forwarding.
@@ -139,4 +145,37 @@ func TestGatewayAnthropicProviderSupportMapsBeforePlatformNormalization(t *testi
 			require.Equal(t, tt.finalModel, resolveProviderUpstreamModel(context.Background(), provider, "group-model"))
 		})
 	}
+}
+
+// ListProviders returns the fixture's lightweight candidate records in rank order.
+func (s quotaIdentitySnapshot) ListProviders(context.Context, *int64, string, bool) ([]providercore.Record, bool, error) {
+	return s.metadata, false, nil
+}
+
+// GetProvider reads the corresponding complete candidate record by provider ID.
+func (s quotaIdentitySnapshot) GetProvider(_ context.Context, id int64) (*providercore.Record, error) {
+	return s.full[id], nil
+}
+
+// TestQuotaReplacementFiltersAliasesFromLightweightSnapshot gives a preferred
+// alias a different provider ID and no OAuth credentials in ranking metadata.
+// Full identity checks must remove it while leaving the independent spare available.
+func TestQuotaReplacementFiltersAliasesFromLightweightSnapshot(t *testing.T) {
+	failed := &providercore.Record{ID: 11, Platform: "openai", Type: "oauth", Credentials: map[string]any{"access_token": "lab-shared-token"}}
+	snapshot := quotaIdentitySnapshot{
+		metadata: []providercore.Record{
+			{ID: 12, Platform: "openai", Type: "oauth", Priority: 1},
+			{ID: 13, Platform: "openai", Type: "oauth", Priority: 2},
+		},
+		full: map[int64]*providercore.Record{
+			12: {ID: 12, Platform: "openai", Type: "oauth", Credentials: map[string]any{"access_token": "lab-shared-token"}},
+			13: {ID: 13, Platform: "openai", Type: "oauth", Credentials: map[string]any{"access_token": "lab-spare-token"}},
+		},
+	}
+	ctx := gatewayprovider.WithOpenAIQuotaReplacement(t.Context(), gatewayprovider.NewExecutionProvider(failed))
+	values, _, err := readSnapshotProviders(ctx, snapshot, new(int64(1)), "openai", true)
+	require.NoError(t, err)
+	require.Len(t, values, 1)
+	require.EqualValues(t, 13, values[0].Record.ID)
+	require.Empty(t, values[0].Record.Credentials)
 }

@@ -133,7 +133,8 @@ func TestInputTokensRateLimitPreparesReplacementSelection(t *testing.T) {
 func TestInputTokensAdmissionBudgetExhaustionDeliversFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx := scheduler.WithAdmissionBudget(context.Background())
-		require.True(t, failover.SleepWithContext(ctx, 750*time.Millisecond))
+		// Leave less time than the ordinary same-provider wait consumes.
+		require.True(t, failover.SleepWithContext(ctx, scheduler.AdmissionLimit-250*time.Millisecond))
 		p := &inputTokenFixture{ctx: ctx, results: []*AttemptFailure{{Cause: errors.New("overloaded"), Policy: &failover.FailureInfo{StatusCode: 503, RetryNext: true, RetryableOnSameProvider: true}}}}
 		RunInputTokens(p, 3)
 		require.True(t, p.exhausted)

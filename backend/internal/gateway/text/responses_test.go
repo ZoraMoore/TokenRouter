@@ -52,6 +52,18 @@ type rateLimitSelectionFixture struct {
 	retryError       error // failure for the first pinned retry selection
 }
 
+// quotaRetryFixture records attempts to prepare a replacement after OAuth quota failure.
+type quotaRetryFixture struct {
+	*responseFixture      // scripted forwarding conditions
+	quotaPreparations int // observed replacement preparation calls
+}
+
+// PrepareAccountQuotaRetry accepts the fixture's quota change and records each preparation.
+func (p *quotaRetryFixture) PrepareAccountQuotaRetry(*AttemptFailure) bool {
+	p.quotaPreparations++
+	return true
+}
+
 // Context supplies the fixture request lifetime used for Responses waiting.
 // An omitted context uses a live background context so existing scenarios
 // exercise ordinary retry behavior without installing admission state.
@@ -303,17 +315,17 @@ func TestResponsesRateLimitSwitchesBeforeSameProviderRetry(t *testing.T) {
 
 // TestResponsesAdmissionBudgetExhaustionDeliversFailure supplies a retry delay
 // longer than the request's shared allowance. The loop formats the existing
-// failure after one second without canceling the original request or forwarding again.
+// failure when the allowance ends, without canceling the request or forwarding again.
 func TestResponsesAdmissionBudgetExhaustionDeliversFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cause := errors.New("overloaded")
 		ctx := scheduler.WithAdmissionBudget(context.Background())
-		p := &responseFixture{ctx: ctx, outcomes: []ResponseOutcome{{Outcome: Outcome{Err: cause, Failure: &AttemptFailure{Cause: cause, Policy: &failover.FailureInfo{StatusCode: 503, RetryNext: true, RetryableOnSameProvider: true, SameProviderRetryDelay: 2 * time.Second}}}}}}
+		p := &responseFixture{ctx: ctx, outcomes: []ResponseOutcome{{Outcome: Outcome{Err: cause, Failure: &AttemptFailure{Cause: cause, Policy: &failover.FailureInfo{StatusCode: 503, RetryNext: true, RetryableOnSameProvider: true, SameProviderRetryDelay: scheduler.AdmissionLimit + time.Second}}}}}}
 		started := time.Now()
 		RunResponses(ResponseOptions{MaxSwitches: 3}, p)
 		require.Equal(t, 1, p.exhausted)
 		require.Equal(t, 1, p.forwarded)
-		require.Equal(t, time.Second, time.Since(started))
+		require.Equal(t, scheduler.AdmissionLimit, time.Since(started))
 		require.NoError(t, ctx.Err())
 	})
 }
@@ -340,6 +352,45 @@ func TestOpenAIRateLimitExhaustionDoesNotSwitch(t *testing.T) {
 	RunResponses(ResponseOptions{MaxSwitches: 1}, p)
 	require.Equal(t, []int64{1}, p.providers)
 	require.Equal(t, 1, p.exhausted)
+}
+
+// TestOpenAIAccountQuotaRetryRequiresLiveAdmission verifies that cancellation
+// and exhausting the shared admission time both stop before replacement
+// preparation, even when another account is otherwise available.
+func TestOpenAIAccountQuotaRetryRequiresLiveAdmission(t *testing.T) {
+	for _, canceled := range []bool{false, true} {
+		t.Run(fmt.Sprintf("canceled=%t", canceled), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				parent, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				ctx := scheduler.WithAdmissionBudget(parent)
+				if canceled {
+					cancel()
+				} else {
+					_, finish := scheduler.BeginAdmission(ctx)
+					// Use virtual time to spend the entire allowance before observing
+					// the request's quota error between attempts.
+					time.Sleep(scheduler.AdmissionLimit)
+					finish()
+				}
+				cause := errors.New("account quota exhausted")
+				failure := &AttemptFailure{Cause: cause, Policy: &failover.FailureInfo{
+					StatusCode: 429, RetryNext: true, OpenAIAccountQuotaExhausted: true,
+				}}
+				p := &quotaRetryFixture{responseFixture: &responseFixture{
+					platform: "openai", ctx: ctx,
+					outcomes: []ResponseOutcome{{Outcome: Outcome{Err: cause, Failure: failure}}},
+				}}
+				RunResponses(ResponseOptions{MaxSwitches: 2}, p)
+				require.Equal(t, []int64{1}, p.providers)
+				require.Zero(t, p.quotaPreparations)
+				require.Zero(t, p.completed)
+				if !canceled {
+					require.Equal(t, 1, p.exhausted)
+				}
+			})
+		})
+	}
 }
 
 // Select fails the first retry selection before delegating later pool choices.

@@ -58,7 +58,7 @@ func (p *OpenAIResponseOutput) failedResponseTerminal(ctx context.Context, c *gi
 		return p.NewStreamPolicyFailureWithModel(
 			c, provider, false, strings.TrimSpace(resp.Header.Get("x-request-id")), resp.Header,
 			terminalPayload, msg,
-			&AppliedOpenAIResponseEffects{StatusCode: policyStatus, StopScheduling: decision.StopScheduling},
+			&AppliedOpenAIResponseEffects{StatusCode: policyStatus, StopScheduling: decision.StopScheduling}, mappedModel,
 		)
 	}
 	err := p.ProtocolError(resp, c, msg)

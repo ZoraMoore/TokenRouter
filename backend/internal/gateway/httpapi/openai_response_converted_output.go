@@ -19,6 +19,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/pkg/logredact"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	wire "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
+	provideradapter "github.com/TokenFlux/TokenRouter/internal/provider/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/grok"
@@ -84,6 +85,9 @@ func (p *OpenAIResponseOutput) convertedStreamFailure(
 		defaultErrType = "api_error"
 	}
 	errStatus, errType, errMsg := http.StatusBadGateway, defaultErrType, message
+	if provideradapter.IsOpenAIAccountQuotaExhausted(provider.View(), policyStatus, upstreamModel, payloadBytes) {
+		errStatus, errType = http.StatusTooManyRequests, "rate_limit_error"
+	}
 	if policyGeneric {
 		errStatus, errMsg = http.StatusInternalServerError, "Upstream gateway error"
 	}
@@ -205,11 +209,16 @@ func (p *OpenAIResponseOutput) ConvertedOptions(
 			return p.convertedStreamFailure(c, provider, resp, source, requestID, upstreamModel, body, message, started, bare)
 		},
 		TerminalSideEffects: func(body []byte, message string, headers http.Header, model string) {
+			// The converted failure handler classifies quota after this callback.
+			// Leave its account cooldown to that handler so one event writes it once.
+			if provideradapter.IsOpenAIAccountQuotaExhausted(provider.View(), openai.OpenAIStreamFailureStatus(body, message), model, body) {
+				return
+			}
 			p.TerminalProviderEffects(c, provider, body, message, headers, model)
 		},
-		BufferedFailure: func(final *wire.ResponsesResponse, usage wire.ForwardUsage) error {
+		BufferedFailure: func(payload []byte, final *wire.ResponsesResponse, usage wire.ForwardUsage) error {
 			return p.bufferedResponseFailure(
-				c, provider, resp, requestID, upstreamModel, final, usage,
+				c, provider, resp, requestID, upstreamModel, payload, final, usage,
 				defaultErrType, writeBufferedErr,
 			)
 		},

@@ -24,7 +24,8 @@ import (
 // skipped outcomes take precedence over ordinary error handling; policy refusal
 // ends immediately, and prompt-too-long recovery relies on the adapter honoring
 // the passed fallback-used flag. Finish receives the served decision after the
-// selected completion path has run.
+// selected completion path has run. An OAuth quota replacement reserves one
+// ordinary switch and keeps the first upstream failure until dispatch.
 
 // Failure kinds select local refusal, prompt-size recovery, or ordinary error
 // handling after an adapter returns a failed forwarding outcome.
@@ -232,20 +233,33 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 	defer func() { p.Finish(served) }()
 	p.Begin()
 	fallbackUsed := false
+	var quotaFailure *AttemptFailure
 	for {
 		state := failover.NewFailoverState[*AttemptFailure](options.MaxSwitches, options.HasBoundSession, options.Observe)
 		retryWithFallback := false
 		var capacityErr error
 		var openAIRetryID int64
+		quotaPending := false
 		for {
-			if options.StopOnCanceledContext && p.Context().Err() != nil {
+			if (options.StopOnCanceledContext || quotaPending) && p.Context().Err() != nil {
 				return
 			}
 			if !p.PrepareAttempt() {
+				if quotaPending && p.Context().Err() == nil {
+					p.Exhausted(quotaFailure, "openai", false)
+				}
 				return
 			}
 			selected, err := p.Select(state.FailedProviderIDs)
 			if err != nil {
+				if quotaPending {
+					if p.Context().Err() != nil {
+						p.Canceled()
+					} else {
+						p.Exhausted(quotaFailure, "openai", false)
+					}
+					return
+				}
 				if openAIRetryID > 0 {
 					if errors.Is(err, scheduler.ErrOpenAIRetryProviderBusy) && state.SwitchCount < state.MaxSwitches {
 						state.FailedProviderIDs[openAIRetryID] = struct{}{}
@@ -288,10 +302,19 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 					return
 				}
 			}
-			if p.Intercept() {
+			if !quotaPending && p.Intercept() {
 				return
 			}
 			acquired, acquireErr := p.Acquire()
+			if quotaPending && (!acquired || acquireErr != nil) {
+				p.Abandon(selected.Provider.ID)
+				if p.Context().Err() != nil {
+					p.Canceled()
+				} else {
+					p.Exhausted(quotaFailure, "openai", false)
+				}
+				return
+			}
 			if acquireErr != nil {
 				if p.Context().Err() != nil {
 					p.Canceled()
@@ -335,9 +358,14 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 			// A skipped candidate has no ordinary failed attempt to account. Exclude
 			// it before selecting again, leaving the switch budget with failover decisions.
 			if outcome.Skip {
+				if quotaPending {
+					p.Exhausted(quotaFailure, "openai", false)
+					return
+				}
 				state.FailedProviderIDs[selected.Provider.ID] = struct{}{}
 				continue
 			}
+			quotaPending = false
 			if outcome.Err != nil {
 				switch outcome.Kind {
 				case FailurePolicy:
@@ -359,6 +387,36 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 					break
 				}
 				if outcome.Failure != nil {
+					failure := outcome.Failure
+					if failure.Policy != nil && failure.Policy.OpenAIAccountQuotaExhausted {
+						if p.Context().Err() != nil {
+							p.Canceled()
+							return
+						}
+						if quotaFailure != nil || !prepareAccountQuotaRetry(p, failure, outcome, state.SwitchCount, state.MaxSwitches) {
+							// Keep the first quota failure across unsuccessful replacements.
+							// Measurable partial usage belongs to the account that produced it.
+							if quotaFailure != nil && !outcome.OutputChanged && !outcome.Attempt.HasUsage {
+								failure = quotaFailure
+							}
+							p.Exhausted(failure, selected.Provider.Platform, outcome.OutputChanged)
+							if options.CompletePartialFailure && outcome.Attempt.HasUsage {
+								p.Complete(attempt)
+								served = true
+							}
+							return
+						}
+						// This transition consumes the existing switch allowance without
+						// sleeping on the exhausted account or replacing the user's lease.
+						quotaFailure, quotaPending = failure, true
+						state.LastFailoverErr = failure
+						state.FailedProviderIDs[selected.Provider.ID] = struct{}{}
+						state.SwitchCount++
+						state.ForceCacheBilling = state.ForceCacheBilling || failover.NeedForceCacheBilling(options.HasBoundSession, failure.Policy, false)
+						p.Switched()
+						p.Abandon(selected.Provider.ID)
+						continue
+					}
 					// This failure followed actual output. Finalize it through the stream-safe
 					// adapter path rather than replaying request content to another provider.
 					if outcome.OutputChanged {
@@ -369,15 +427,9 @@ func RunMessages(options MessageOptions, p MessagePorts) {
 					case failover.FailoverContinue:
 						// Publish the selected recovery before preparing another attempt. The
 						// adapter carries immediate-slot policy into rate-limit reselection.
-						if observer, ok := p.(interface {
-							// PrepareRetry publishes request routing changes before another provider
-							// is selected. False indicates that this recovery excludes the old target.
-							PrepareRetry(*AttemptFailure, bool)
-						}); ok {
-							_, switching := state.FailedProviderIDs[selected.Provider.ID]
-							observer.PrepareRetry(outcome.Failure, !switching)
-						}
-						if failover.IsOpenAIRateLimit(selected.Provider.Platform, outcome.Failure.Policy.StatusCode) {
+						_, switching := state.FailedProviderIDs[selected.Provider.ID]
+						prepareAttemptRetry(p, outcome.Failure, !switching)
+						if !switching && failover.IsOpenAIRateLimit(selected.Provider.Platform, outcome.Failure.Policy.StatusCode) {
 							openAIRetryID = selected.Provider.ID
 						} else {
 							p.Switched()

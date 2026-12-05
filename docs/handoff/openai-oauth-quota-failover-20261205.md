@@ -57,11 +57,11 @@ A 返回上游额度 429
 
 ## 三、回归用例与发布
 
-- [ ] **先更新失败用例**。用合成 OAuth 账号 A、B 还原真实 429。A 返回 `usage_limit_reached` 后，当前行为直接结束。实现后验证 A 只收一次，进入冷却，B 完成请求，用户只看到成功且只结算一次。
-- [ ] **覆盖输入与协议**。原生 Responses HTTP、兼容 Chat、Messages 各验证一条。SSE 覆盖 HTTP 200 下的 `error` 与 `response.failed` 嵌套额度事件、网关心跳前后和已提交业务输出后的处理。结构化标记缺失、普通限流或 Spark 额度仍走各自原有路径。
-- [ ] **覆盖退出和资源归属**。验证无备用、备用满载、预算用尽、客户端取消、原账号续接、Guardian 和带已消耗用量的流。确认首笔 429、终态格式、可用的重试提示、Redis 槽位释放与用量去重。保留 `TestOpenAIRateLimitExhaustionDoesNotSwitch`、`TestOpenAIRateLimitSwitchRequiresLocalCapacityProof` 和 `TestOpenAIMessagesRateLimitExhaustionRetainsAccount` 的普通 429 断言。
-- [ ] **覆盖持久化并发**。复用 `TestSetRateLimitedIfLaterDoesNotShortenReset`，补充两个网关同时写冷却、一个节点已发布而另一个节点仍持有旧快照、写入失败后请求级排除仍然生效的用例。保留 WebSocket 原账号重试测试。
-- [ ] **执行本地检查**。先跑相关 Go 单测，再用本地模拟上游和隔离的 Redis、PostgreSQL 跑双账号端到端测试。验证模型输出与正确的前置状态连线后构建镜像。
+- [x] **先更新失败用例**。用合成 OAuth 账号 A、B 还原真实 429。A 返回 `usage_limit_reached` 后，当前行为直接结束。实现后验证 A 只收一次，进入冷却，B 完成请求，用户只看到成功且只结算一次。
+- [x] **覆盖输入与协议**。原生 Responses HTTP、兼容 Chat、Messages 各验证一条。SSE 覆盖 HTTP 200 下的 `error` 与 `response.failed` 嵌套额度事件、网关心跳前后和已提交业务输出后的处理。结构化标记缺失、普通限流或 Spark 额度仍走各自原有路径。
+- [x] **覆盖退出和资源归属**。验证无备用、备用满载、预算用尽、客户端取消、原账号续接、Guardian 和带已消耗用量的流。确认首笔 429、终态格式、可用的重试提示、Redis 槽位释放与用量去重。保留 `TestOpenAIRateLimitExhaustionDoesNotSwitch`、`TestOpenAIRateLimitSwitchRequiresLocalCapacityProof` 和 `TestOpenAIMessagesRateLimitExhaustionRetainsAccount` 的普通 429 断言。
+- [x] **覆盖持久化并发**。复用 `TestSetRateLimitedIfLaterDoesNotShortenReset`，补充两个网关同时写冷却、一个节点已发布而另一个节点仍持有旧快照、写入失败后请求级排除仍然生效的用例。保留 WebSocket 原账号重试测试。
+- [x] **执行本地检查**。先跑相关 Go 单测，再用本地模拟上游和隔离的 Redis、PostgreSQL 跑双账号端到端测试。验证模型输出与正确的前置状态连线后构建镜像。
 
 ```bash
 go -C backend test ./internal/upstream/openai ./internal/provider/provider \
@@ -70,8 +70,12 @@ go -C backend test ./internal/upstream/openai ./internal/provider/provider \
   ./internal/gateway/httpapi ./internal/gateway/ws
 
 go -C backend test -tags=integration ./tests/integration/provider \
-  -run TestSetRateLimitedIfLaterDoesNotShortenReset -count=1
+  -run 'TestProviderRepoSuite/TestSetRateLimitedIfLaterDoesNotShortenReset' -count=1
+go -C backend test -tags=integration ./internal/app \
+  -run '^TestOpenAIOAuthQuota(MultiNodeCooldown|BusyBackup|WriteFailure)$' -count=1
 ```
+
+本地回归见 [HTTP、SSE 与结算用例](../../backend/internal/app/openai_oauth_quota_scenario_test.go)和[双节点冷却及 Redis 槽位用例](../../backend/internal/app/openai_oauth_quota_scenario_integration_test.go)。本地 `linux/arm64` 镜像 `tokenrouter:oauth-quota-failover-local` 已构建，容器版本检查返回 TokenRouter 0.8.1。生产单节点灰度待执行。
 
 发布时先更新一个节点，沿用原生产镜像作为回退点。用同节点、同分组和模型的请求量作分母，观察明确额度失败数、可换号数、换号成功数、最终客户端 429 和换号请求的 P95。以请求 ID 对照上游 attempt 和最终结果，区分普通限流、账号额度和固定会话。观察到可换号样本实际完成且计费与会话归属符合预期后继续滚动切换。出现重复结算、错误续接或合格请求的 429 增加时，摘除试点节点并切回基线镜像。实现时同步更新 `docs/architecture/provider_scheduling_and_cache.md` 和 `docs/fork_customizations.md`。
 

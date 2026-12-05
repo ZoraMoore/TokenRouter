@@ -384,11 +384,15 @@ func (p *OpenAIResponseOutput) responseError(
 		Detail:             upstreamDetail,
 	}, telemetry.RequestAttemptFromResponse(resp))
 	if kind == "failover" {
-		return nil, &forwardcore.UpstreamFailoverError{
+		failure := &forwardcore.UpstreamFailoverError{
 			StatusCode:              resp.StatusCode,
 			ResponseBody:            body,
 			RetryableOnSameProvider: decision.RetryableOnSameProvider(gatewayprovider.ExecutionErrorPolicy(provider), resp.StatusCode),
 		}
+		if gatewayprovider.MarkOpenAIAccountQuotaExhausted(failure, provider, reqModel).Reason == forwardcore.OpenAIAccountQuotaExhaustedReason {
+			failure.ResponseHeaders = resp.Header.Clone()
+		}
+		return nil, failure
 	}
 
 	// Health and recovery are already decided here. Presentation rules may
@@ -610,11 +614,15 @@ func (p *OpenAIResponseOutput) CompatError(
 		Detail:             upstreamDetail,
 	}, telemetry.RequestAttemptFromResponse(resp))
 	if kind == "failover" {
-		return nil, &forwardcore.UpstreamFailoverError{
+		failure := &forwardcore.UpstreamFailoverError{
 			StatusCode:              resp.StatusCode,
 			ResponseBody:            body,
 			RetryableOnSameProvider: decision.RetryableOnSameProvider(gatewayprovider.ExecutionErrorPolicy(provider), resp.StatusCode),
 		}
+		if gatewayprovider.MarkOpenAIAccountQuotaExhausted(failure, provider, modelForCooldown).Reason == forwardcore.OpenAIAccountQuotaExhaustedReason {
+			failure.ResponseHeaders = resp.Header.Clone()
+		}
+		return nil, failure
 	}
 
 	// Provider effects and retry eligibility precede presentation rules. Use a

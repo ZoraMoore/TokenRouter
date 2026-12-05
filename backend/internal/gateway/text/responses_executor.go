@@ -147,6 +147,23 @@ func (o *responseExecutionObservation) PrepareRetry(failure *AttemptFailure, sam
 	}
 }
 
+// PrepareAccountQuotaRetry forwards replay validation and replacement scope to
+// the HTTP session. A session without this operation cannot prove that the
+// request body and downstream stream permit an account switch.
+func (o *responseExecutionObservation) PrepareAccountQuotaRetry(failure *AttemptFailure) bool {
+	port, ok := o.ResponsePorts.(interface{ PrepareAccountQuotaRetry(*AttemptFailure) bool })
+	return ok && port.PrepareAccountQuotaRetry(failure)
+}
+
+// Exhausted preserves an account quota failure as the execution error when
+// its replacement could not run. The concrete session owns protocol output.
+func (o *responseExecutionObservation) Exhausted(failure *AttemptFailure) {
+	if failure != nil && failure.Policy != nil && failure.Policy.OpenAIAccountQuotaExhausted {
+		o.err = failure.Cause
+	}
+	o.ResponsePorts.Exhausted(failure)
+}
+
 // CanAttempt delegates the next-attempt decision and captures cancellation when
 // execution stops. A false decision with no current context error records
 // ErrExecutionRejected, letting Execute return a rejection rather than apparent

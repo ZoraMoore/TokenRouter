@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -83,7 +84,9 @@ func TestImagesHTTP429UsesOriginalAccountUntilLocallyBusy(t *testing.T) {
 					w.Header().Set("Content-Type", "application/json")
 					if id == 1 && (count == 1 || scenario == "persistent" || scenario == "retry_after") {
 						if scenario == "retry_after" {
-							w.Header().Set("Retry-After", "2")
+							// The upstream delay must exceed the entire shared allowance
+							// so this case still exits before dispatching a second attempt.
+							w.Header().Set("Retry-After", fmt.Sprint(int((scheduler.AdmissionLimit+time.Second)/time.Second)))
 						}
 						w.WriteHeader(http.StatusTooManyRequests)
 						_, _ = io.WriteString(w, `{"error":{"type":"rate_limit_error","message":"rate limited"}}`)

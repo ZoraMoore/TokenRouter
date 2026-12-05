@@ -29,7 +29,8 @@ import (
 // health accounting excludes dedicated recovery, replay, and shared/request
 // scope so those observations do not accumulate as provider outages. Callers
 // also enforce request budgets and the prohibition on replay after actual
-// output begins.
+// output begins. Confirmed account quota retains a stable reason even when
+// the output adapter replaces the captured event with a client error envelope.
 
 // These values identify proxy body-size failures and generic access-state
 // client text, while default and maximum delays bound eligible OAuth 429 retries.
@@ -220,6 +221,26 @@ func NewOpenAIUpstreamFailure(
 		failoverErr.ClientMessage = OpenAICapacityShedClientMessage(upstreamMsg, responseBody)
 	}
 	return failoverErr
+}
+
+// MarkOpenAIAccountQuotaExhausted attaches account-limit recovery to a freshly
+// classified upstream failure. Call before replacing the upstream response
+// body with a client envelope. The retained reason survives that replacement
+// and closes same-provider recovery while the text loop decides whether replay
+// on a backup is safe for this request.
+// @project-doc docs/architecture/provider_scheduling_and_cache.md#openai_oauth_quota_failover
+func MarkOpenAIAccountQuotaExhausted(failure *forwardcore.UpstreamFailoverError, target *ExecutionProvider, model string) *forwardcore.UpstreamFailoverError {
+	if failure == nil || failure.Reason != "" || failure.RequestScopedTransient ||
+		!provideradapter.IsOpenAIAccountQuotaExhausted(target.View(), failure.StatusCode, model, failure.ResponseBody) {
+		return failure
+	}
+	failure.Reason = forwardcore.OpenAIAccountQuotaExhaustedReason
+	failure.Scope = forwardcore.GatewayFailureScopeProvider
+	failure.RetryableOnSameProvider = false
+	failure.SameProviderRetryDeadline = time.Time{}
+	failure.SameProviderRetryDelay = 0
+	failure.SameProviderRetryMax = 0
+	return failure
 }
 
 // NewProviderFailure builds an upstream failure using the same response

@@ -52,9 +52,12 @@ import (
 // messageAttemptBridge retains request-local Messages selection, resources and
 // completion state for serial attempts.
 type messageAttemptBridge struct {
-	openAIRetryProvider int64                         // request-local upstream-429 account ownership
-	fixed               *messageExecutionDependencies // shared bound execution services
-	c                   *gin.Context                  // active Gin request context
+	openAIRetryProvider int64 // request-local upstream-429 account ownership
+	// quotaSelectionCtx limits backup selection; forwarding clears it before
+	// any later ordinary provider selection can reuse the request state.
+	quotaSelectionCtx context.Context
+	fixed             *messageExecutionDependencies // shared bound execution services
+	c                 *gin.Context                  // active Gin request context
 	// apiKey and currentAPIKey begin with the admitted Key; fallback
 	// replaces both with its authorized group snapshot. Completion reads
 	// currentAPIKey with currentSubscription, while subject remains the
@@ -129,7 +132,9 @@ func (b *messageAttemptBridge) PrepareAttempt() bool {
 		b.c.Request.Context(), b.parsedReq, b.body, b.currentAPIKey, b.reqModel,
 	)
 	if err != nil {
-		b.binding().errorResponse(b.c, http.StatusBadRequest, "invalid_request_error", "Failed to parse request body")
+		if b.quotaSelectionCtx == nil {
+			b.binding().errorResponse(b.c, http.StatusBadRequest, "invalid_request_error", "Failed to parse request body")
+		}
 		return false
 	}
 
@@ -149,10 +154,22 @@ func (b *messageAttemptBridge) Select(excluded map[int64]struct{}) (textflow.Sel
 	)
 	var err error
 	selectStart := time.Now()
-	b.selection, err = b.binding().selectProvider(scheduler.WithOpenAIRateLimitProvider(b.c.Request.Context(), b.openAIRetryProvider), b.currentAPIKey.GroupID, b.sessionKey, b.reqModel, excluded)
+	ctx := scheduler.WithOpenAIRateLimitProvider(b.Context(), b.openAIRetryProvider)
+	if b.quotaSelectionCtx != nil {
+		ctx = b.quotaSelectionCtx
+	}
+	b.selection, err = b.binding().selectProvider(ctx, b.currentAPIKey.GroupID, b.sessionKey, b.reqModel, excluded)
 	timing.ObserveSubstage(b.c.Request.Context(), "scheduler_select_ms", time.Since(selectStart))
 	if err != nil {
 		return textflow.Selection{}, err
+	}
+	if b.quotaSelectionCtx != nil && (b.selection == nil || b.selection.Provider == nil || !b.selection.Acquired) {
+		// A quota backup must already own capacity. Leave error presentation to
+		// the loop, which can still deliver the upstream 429 without starting a wait.
+		if b.selection != nil && b.selection.ReleaseFunc != nil {
+			b.selection.ReleaseFunc()
+		}
+		return textflow.Selection{}, scheduler.ErrNoAvailableProviders
 	}
 	b.provider = b.selection.Provider
 	gatewayhttp.SetOpsSelectedProvider(b.c, b.provider.Record.RoutingSnapshot())
@@ -362,6 +379,7 @@ func (b *messageAttemptBridge) Acquire() (bool, error) {
 // returned outcome retains partial observations and distinguishes policy,
 // prompt-too-long and classified failover errors for the outer loop.
 func (b *messageAttemptBridge) Forward(state textflow.AttemptState) textflow.Outcome {
+	b.quotaSelectionCtx = nil
 	var err error
 	// Queue mode determines whether to serialize or apply a soft RPM delay.
 	var queueRelease func()
@@ -720,7 +738,11 @@ func (b *messageAttemptBridge) Exhausted(err *textflow.AttemptFailure, platform 
 		return
 	}
 	if original, ok := errors.AsType[*forwardcore.UpstreamFailoverError](err.Cause); ok {
-		b.binding().handleFailoverExhausted(b.c, original, platform, forceStream || *b.streamStarted)
+		started := forceStream || *b.streamStarted
+		if original.Reason == forwardcore.OpenAIAccountQuotaExhaustedReason {
+			started = started || b.c.Writer.Written()
+		}
+		b.binding().handleFailoverExhausted(b.c, original, platform, started)
 	}
 }
 
@@ -742,12 +764,24 @@ func (b *messageAttemptBridge) PrepareRetry(failure *textflow.AttemptFailure, sa
 	if sameProvider && b.provider != nil && failure != nil && failure.Policy != nil && failover.IsOpenAIRateLimit(b.provider.Record.Platform, failure.Policy.StatusCode) {
 		b.openAIRetryProvider = b.provider.Record.ID
 	}
-	if sameProvider || failure == nil || failure.Policy == nil || failure.Policy.StatusCode != http.StatusTooManyRequests {
+	if sameProvider || failure == nil || failure.Policy == nil || failure.Policy.StatusCode != http.StatusTooManyRequests || failure.Policy.OpenAIAccountQuotaExhausted {
 		return
 	}
 	// The next candidate must have an available slot because queueing on another
 	// saturated account would delay a rate-limit switch after its upstream failure.
 	b.c.Request = b.c.Request.WithContext(scheduler.WithImmediateProviderSlot(b.Context()))
+}
+
+// PrepareAccountQuotaRetry uses the admitted Messages body and current writer
+// to prove replay is possible. The backup selection requires an immediately
+// acquired slot while the request context keeps its ordinary execution lifetime.
+func (b *messageAttemptBridge) PrepareAccountQuotaRetry(failure *textflow.AttemptFailure) bool {
+	if b.provider == nil || !gatewayhttp.OpenAIAccountQuotaReplayAllowed(b.c, b.body) {
+		return false
+	}
+	b.PrepareRetry(failure, false)
+	b.quotaSelectionCtx = gatewaycapture.WithOpenAIQuotaReplacement(scheduler.WithImmediateProviderSlot(b.Context()), b.provider)
+	return true
 }
 
 // Switched delegates provider-switch observation for the current retained

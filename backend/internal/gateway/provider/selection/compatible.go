@@ -605,6 +605,9 @@ func (s *Compatible) newSelectionResult(ctx context.Context, provider *gatewaypr
 	if err != nil {
 		return nil, err
 	}
+	if !gatewayprovider.OpenAIQuotaReplacementAllowed(ctx, hydrated.View()) {
+		return nil, schedulercore.ErrNoAvailableProviders
+	}
 	return &gatewayprovider.SelectionResult{
 		Provider:    hydrated,
 		Acquired:    acquired,

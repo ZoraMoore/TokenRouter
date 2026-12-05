@@ -15,6 +15,9 @@ import (
 // repository call, so a failed write can leave immediate process state
 // different from persisted state. A successful call confirms repository success
 // while row matching and publication remain repository behavior.
+// Confirmed account quota failures install their runtime block with the retry
+// owner and use a later-only persistence path so a shorter concurrent report
+// cannot advance recovery ahead of a longer stored deadline.
 //
 // Session rejection delegates the window calculation to the shared Anthropic
 // helper, and Codex observations use the snapshot builder's raw/normalized
@@ -43,6 +46,26 @@ func (s *HealthService) ApplyObservedRateLimit(ctx context.Context, value *Recor
 		return false
 	}
 	return true
+}
+
+// ExtendObservedRateLimit persists the cooldown already installed by the
+// response health owner. The production store retains any later deadline and
+// synchronizes selection snapshots. Fixture stores without this capability
+// use their ordinary writer, and persistence failure is logged without
+// clearing the active process-local deadline.
+func (s *HealthService) ExtendObservedRateLimit(ctx context.Context, value *Record, reset time.Time) {
+	if s == nil || s.providerRepo == nil || value == nil {
+		return
+	}
+	write := s.providerRepo.SetRateLimited
+	// Prefer the atomic comparison for real stores, where concurrent nodes can
+	// report different deadlines and there is no shared in-process lock.
+	if extending, ok := s.providerRepo.(rateLimitExtensionWriter); ok {
+		write = extending.SetRateLimitedIfLater
+	}
+	if err := write(ctx, value.ID, reset); err != nil {
+		s.options.Warn("openai_account_quota_cooldown_persist_failed", "provider_id", value.ID, "reset_at", reset, "error", err)
+	}
 }
 
 // UpdateRejectedSessionWindow delegates a five-hour rejected-window update

@@ -61,3 +61,35 @@ func ClassifyOpenAI429(headers http.Header, body []byte) (provider.OpenAI429Disp
 	}
 	return provider.OpenAI429Transient, nil
 }
+
+// accountQuotaReset chooses a valid deadline after structured evidence has
+// already established account quota exhaustion. The error's own reset wins.
+// An exhausted Codex header window can fill a missing deadline for a genuine
+// HTTP 429. Future deadlines require positive integer seconds within the
+// supported short or weekly window, checked before duration arithmetic.
+func accountQuotaReset(headers http.Header, body []byte, now time.Time) time.Time {
+	if reset := openai.ParseAccountUsageLimitReset(body, now); !reset.IsZero() {
+		return reset
+	}
+	snapshot := openai.ParseCodexRateLimitHeaders(headers)
+	if snapshot == nil {
+		return time.Time{}
+	}
+	limits := snapshot.Normalize()
+	if limits == nil {
+		return time.Time{}
+	}
+	for _, window := range []struct {
+		used  *float64      // observed utilization percentage
+		reset *int          // supplied reset seconds
+		span  time.Duration // maximum duration of this quota window
+	}{
+		{limits.Used7dPercent, limits.Reset7dSeconds, openai.MaxAccountUsageLimitWindow},
+		{limits.Used5hPercent, limits.Reset5hSeconds, 5 * time.Hour},
+	} {
+		if window.used != nil && *window.used >= 100 && window.reset != nil && *window.reset > 0 && *window.reset <= int(window.span/time.Second) {
+			return now.Add(time.Duration(*window.reset) * time.Second)
+		}
+	}
+	return time.Time{}
+}

@@ -40,8 +40,9 @@ import (
 // presentation. Successful response bodies stay owned by the runner while
 // stream or buffered readers use them; Compact signals can close a failed
 // reader body before selecting another exchange. Response ownership publishes
-// once before client output exposes response.id, and completion metadata is
-// assembled after reading succeeds with the final exchanged model and image usage.
+// once before client output exposes response.id. Completion uses the final
+// exchanged model and usage, including measurable partial usage retained after
+// confirmed OAuth account quota exhaustion.
 
 // HTTPInput contains the request snapshot after group and provider processing.
 type HTTPInput struct {
@@ -230,6 +231,7 @@ func readHTTPAttemptResponse(ctx context.Context, resp *http.Response, body []by
 		readErr             error
 		performance         *timing.Performance
 		streamOutputExposed bool
+		quotaTerminal       bool
 	)
 	boundResponseID := ""
 	bindResponseOnce := func(id string) {
@@ -259,6 +261,7 @@ func readHTTPAttemptResponse(ctx context.Context, resp *http.Response, body []by
 			imageFrameCount = streamResult.ImageFrameCount
 			imageSizes = streamResult.ImageOutputSizes
 			streamOutputExposed = streamResult.HttpCommitted || streamResult.ClientDisconnected
+			quotaTerminal = streamResult.AccountQuotaTerminal
 		}
 	} else {
 		nonStreamOpts := o.NonStreamOptions()
@@ -309,12 +312,19 @@ func readHTTPAttemptResponse(ctx context.Context, resp *http.Response, body []by
 		if streamOutputExposed {
 			bindResponseOnce(responseID)
 		}
-		return httpAttemptReadOutcome{err: readErr}
+		// A pre-output quota failure has a typed reason. After output, the
+		// Responses reader ends the stream itself and retains the terminal marker
+		// separately. Preserve partial usage in either case without recording success.
+		if !input.OAuth || input.Shadow || openai.IsCodexSparkModel(upstreamModel) || !hasOpenAIQuotaPartialUsage(readErr, quotaTerminal, usage) {
+			return httpAttemptReadOutcome{err: readErr}
+		}
 	}
 
-	bindResponseOnce(responseID)
-	if input.OAuth && !input.Shadow && o.UpdateUsageSnapshot != nil {
-		o.UpdateUsageSnapshot(ctx, resp.Header)
+	if readErr == nil || errors.Is(readErr, wire.ErrGIFResultInvalid) {
+		bindResponseOnce(responseID)
+		if input.OAuth && !input.Shadow && o.UpdateUsageSnapshot != nil {
+			o.UpdateUsageSnapshot(ctx, resp.Header)
+		}
 	}
 	// Readers may finish without token observations; supply an empty usage value
 	// so completion receives a consistent result shape for that successful
@@ -347,6 +357,20 @@ func readHTTPAttemptResponse(ctx context.Context, resp *http.Response, body []by
 		result.BillingModel = input.ImageBillingModel
 	}
 	return httpAttemptReadOutcome{result: result, err: readErr}
+}
+
+// hasOpenAIQuotaPartialUsage reports measured token usage on an account quota
+// failure. A typed error retains qualified evidence before output; a stream
+// that already delivered its terminal supplies the original marker instead.
+// Callers separately check the selected provider and model scope.
+func hasOpenAIQuotaPartialUsage(err error, quotaTerminal bool, usage *wire.ForwardUsage) bool {
+	if !wire.OpenAIUsageHasTokens(usage) {
+		return false
+	}
+	if failure, ok := errors.AsType[*forwardcore.UpstreamFailoverError](err); ok {
+		return failure.Reason == forwardcore.OpenAIAccountQuotaExhaustedReason
+	}
+	return quotaTerminal
 }
 
 // extractCompactFailure decodes a reader error using the optional override or

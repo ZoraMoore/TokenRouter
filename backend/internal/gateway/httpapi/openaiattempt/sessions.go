@@ -7,6 +7,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
+	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
 	gatewayadapter "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/text"
@@ -64,7 +65,7 @@ func (b *responsesAttemptBridge) PrepareRetry(failure *text.AttemptFailure, same
 	}
 	// Outer rate-limit recovery excludes the failed account. Require an atomic
 	// free slot on its replacement so another saturated account adds no queue.
-	if !sameProvider && failure.Policy != nil && failure.Policy.StatusCode == http.StatusTooManyRequests {
+	if !sameProvider && failure.Policy != nil && failure.Policy.StatusCode == http.StatusTooManyRequests && !failure.Policy.OpenAIAccountQuotaExhausted {
 		ctx = scheduler.WithImmediateProviderSlot(ctx)
 	}
 	// A switch can lose the bound provider's cache benefit, and an upstream
@@ -76,6 +77,48 @@ func (b *responsesAttemptBridge) PrepareRetry(failure *text.AttemptFailure, same
 	}
 	b.c.Request = b.c.Request.WithContext(ctx)
 	b.selectionCtx = ctx
+}
+
+// PrepareAccountQuotaRetry verifies the admitted request can cross accounts
+// and prepares immediate selection. Compact and continuations keep the
+// original failure. The account restriction applies only during selection;
+// the regular request context still owns execution and completion.
+func (b *responsesAttemptBridge) PrepareAccountQuotaRetry(failure *text.AttemptFailure) bool {
+	if b.provider == nil || b.requireCompact || b.nativeCompactionV2 || b.legacyCompact || b.previousResponseID != "" ||
+		!gatewayhttp.OpenAIAccountQuotaReplayAllowed(b.c, b.body) {
+		return false
+	}
+	b.PrepareRetry(failure, false)
+	b.quotaSelectionCtx = gatewayadapter.WithOpenAIQuotaReplacement(scheduler.WithImmediateProviderSlot(b.selectionCtx), b.provider)
+	return true
+}
+
+// retrySelectionContext returns the account-constrained context for quota
+// replacement. Otherwise it supplies the ordinary same-account retry pin
+// when one is active for this serial request.
+func (b *responsesAttemptBridge) retrySelectionContext(ctx context.Context) context.Context {
+	if b.quotaSelectionCtx != nil {
+		return b.quotaSelectionCtx
+	}
+	return scheduler.WithOpenAIRateLimitProvider(ctx, b.openAIRetryProvider)
+}
+
+// verifyQuotaReplacementSlot accepts only a backup with a confirmed slot.
+// Recovering through a wait plan or a new admission error could overwrite
+// the first upstream 429, so reject those selections before HTTP output.
+func (b *responsesAttemptBridge) verifyQuotaReplacementSlot() error {
+	if b.quotaSelectionCtx == nil {
+		return nil
+	}
+	if b.selection == nil || b.selection.Provider == nil || !b.selection.Acquired {
+		// An incomplete selector result may still carry cleanup. Release that
+		// ownership before the request loop writes its retained upstream error.
+		if b.selection != nil && b.selection.ReleaseFunc != nil {
+			b.selection.ReleaseFunc()
+		}
+		return scheduler.ErrNoAvailableProviders
+	}
+	return nil
 }
 
 // Begin initializes sticky-prefetch and optional session tracking for this

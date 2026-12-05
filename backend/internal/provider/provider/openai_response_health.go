@@ -59,7 +59,8 @@ type OpenAIResponseHealthInput struct {
 	Models []string
 	// SuppressDefaultRateLimit skips the ordinary image-limit and default 429
 	// paths. Model and Spark observations still run before the later default-429
-	// suppression.
+	// suppression. Confirmed account quota still installs its own cooldown when
+	// default stream rate-limit handling is suppressed.
 	SuppressDefaultRateLimit bool
 	// ContentRejected, RequestScoped, SelfBuiltImage, and Transient describe
 	// caller classification at different stages of Apply. Earlier request
@@ -156,6 +157,11 @@ func (s *OpenAIResponseHealth) Apply(ctx context.Context, provider *providercore
 	if s == nil || provider == nil {
 		return providercore.UpstreamErrorDecision{Policy: providercore.ErrorPolicyNone}
 	}
+	effectiveModel := input.Observation.EffectiveModel
+	if effectiveModel == "" && len(canonicalModel) > 0 {
+		effectiveModel = canonicalModel[0]
+	}
+	accountQuota := IsOpenAIAccountQuotaExhausted(provider, statusCode, effectiveModel, responseBody)
 	// Propagate workspace deactivation before later model and temporary-rule
 	// branches return, so an accepted team-level failure reaches the shared
 	// workspace handler.
@@ -184,8 +190,12 @@ func (s *OpenAIResponseHealth) Apply(ctx context.Context, provider *providercore
 	case providercore.ErrorPolicyTempUnscheduled:
 		decision.StopScheduling = true
 		return decision
-	case providercore.ErrorPolicyCustomSkipped, providercore.ErrorPolicyPoolBypassed:
+	case providercore.ErrorPolicyCustomSkipped:
 		return decision
+	case providercore.ErrorPolicyPoolBypassed:
+		if !accountQuota {
+			return decision
+		}
 	}
 
 	if !suppressDefaultRateLimitState && openai.IsImageRateLimitError(statusCode, responseBody) {
@@ -213,6 +223,22 @@ func (s *OpenAIResponseHealth) Apply(ctx context.Context, provider *providercore
 	}
 	if statusCode == http.StatusTooManyRequests && s.Health != nil && len(canonicalModel) > 0 &&
 		s.Health.Models.ObserveSparkRateLimitForEffort(stateCtx, providercore.CloneRecord(provider), canonicalModel[0], observation.Effort, statusCode, headers, responseBody, observation.Thinking) {
+		return decision
+	}
+	if accountQuota {
+		now := time.Now()
+		reset := accountQuotaReset(headers, responseBody, now)
+		// This exact failure already establishes account exhaustion. Install the local
+		// block, then persist the same deadline through the later-only writer instead
+		// of running the default 429 observer and writing a second deadline.
+		until := s.installOAuth429Cooldown(stateCtx, provider, now, reset)
+		if s.Health != nil {
+			s.Health.Core.ExtendObservedRateLimit(stateCtx, provider, until)
+			if s.Health.Limits != nil {
+				providercore.PersistOpenAIObservedPlan(stateCtx, s.Health.Limits.Plans, provider, openai.ParseUsageLimitPlanType(responseBody), slog.Info, slog.Warn)
+				s.Health.Limits.PersistCodexSnapshot(stateCtx, provider, headers)
+			}
+		}
 		return decision
 	}
 	if suppressDefaultRateLimitState && statusCode == http.StatusTooManyRequests {
@@ -253,6 +279,16 @@ func (s *OpenAIResponseHealth) Apply(ctx context.Context, provider *providercore
 	return decision
 }
 
+// IsOpenAIAccountQuotaExhausted reports an upstream-confirmed account limit on
+// a refreshable OpenAI OAuth provider. Shadow, Spark, PAT and image-specific
+// scopes do not use this account-level recovery. Supply the actual upstream
+// status and the effective upstream model when it is available.
+func IsOpenAIAccountQuotaExhausted(value *providercore.Record, status int, model string, body []byte) bool {
+	return status == http.StatusTooManyRequests && value != nil && value.IsOpenAIOAuth() &&
+		!value.IsShadow() && !value.IsOpenAIPersonalAccessToken() && !openai.IsCodexSparkModel(model) &&
+		!openai.IsImageRateLimitError(status, body) && openai.IsAccountUsageLimitReached(body)
+}
+
 // recordActivity queues a coalesced last-used update for an Ollama Cloud usage
 // record. A missing deferred service, nil record, or other provider category
 // skips activity publication.
@@ -279,23 +315,38 @@ func (s *OpenAIResponseHealth) markOAuth429(ctx context.Context, value *provider
 	if disposition == providercore.OpenAI429Transient && s.Runtime.RetryWindowActive(value.ID) {
 		return
 	}
+	var deadline time.Time
+	if reset != nil {
+		deadline = *reset
+	}
+	s.installOAuth429Cooldown(ctx, value, time.Now(), deadline)
+}
+
+// installOAuth429Cooldown closes same-provider retry admission and returns
+// the deadline used for local scheduling. The caller may persist that deadline
+// separately. A missing or stale reset uses the configured bounded fallback
+// or the built-in pause when the policy is unavailable.
+func (s *OpenAIResponseHealth) installOAuth429Cooldown(ctx context.Context, value *providercore.Record, now, reset time.Time) time.Time {
 	// A short default also covers absent Health services, so runtime retry
 	// admission receives a finite block after its transient recovery window closes.
-	until := time.Now().Add(5 * time.Second)
-	if reset != nil && reset.After(time.Now()) {
-		until = *reset
-	} else if s.Health != nil {
+	until := now.Add(providercore.DefaultRateLimit429CooldownSeconds * time.Second)
+	if reset.After(now) {
+		until = reset
+	} else if s.Health != nil && s.Health.Core != nil {
 		// Absent or stale reset signals permit the configured health fallback. A
 		// positive fallback replaces the short default while quota deadlines retain
 		// their precedence.
 		if cooldown, ok := s.Health.Core.Fallback429Cooldown(ctx, providercore.CloneRecord(value)); ok && cooldown > 0 {
-			until = time.Now().Add(cooldown)
+			until = now.Add(cooldown)
 		}
 	}
 	// Install the chosen cooldown before clearing retry admission, so subsequent
 	// scheduling checks see the block after this recovery window is closed.
 	s.Runtime.BlockProviderScheduling(value, until, "429")
-	s.Runtime.ResetRetry(value.ID)
+	if s.Runtime != nil {
+		s.Runtime.ResetRetry(value.ID)
+	}
+	return until
 }
 
 // RetryOAuth429 reports same-provider retry eligibility for an enabled HTTP 429

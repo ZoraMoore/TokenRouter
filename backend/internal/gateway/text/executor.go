@@ -163,3 +163,27 @@ func (o *messageExecutionObservation) Canceled() {
 	o.err = o.Context().Err()
 	o.MessagePorts.Canceled()
 }
+
+// PrepareRetry forwards the chosen retry type to sessions that maintain
+// temporary account ownership or immediate selection requirements. The
+// observation wrapper keeps its current attempt result until execution resumes.
+func (o *messageExecutionObservation) PrepareRetry(failure *AttemptFailure, sameProvider bool) {
+	prepareAttemptRetry(o.MessagePorts, failure, sameProvider)
+}
+
+// PrepareAccountQuotaRetry forwards the request's replay proof and scopes its
+// next selection. Sessions without the HTTP proof operation cannot enter the
+// account quota replacement path.
+func (o *messageExecutionObservation) PrepareAccountQuotaRetry(failure *AttemptFailure) bool {
+	port, ok := o.MessagePorts.(interface{ PrepareAccountQuotaRetry(*AttemptFailure) bool })
+	return ok && port.PrepareAccountQuotaRetry(failure)
+}
+
+// Exhausted retains the original account quota error if selecting or acquiring
+// its backup failed. The session presents the terminal error to the client.
+func (o *messageExecutionObservation) Exhausted(failure *AttemptFailure, platform string, forceStream bool) {
+	if failure != nil && failure.Policy != nil && failure.Policy.OpenAIAccountQuotaExhausted {
+		o.err = failure.Cause
+	}
+	o.MessagePorts.Exhausted(failure, platform, forceStream)
+}

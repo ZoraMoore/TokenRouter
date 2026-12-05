@@ -305,11 +305,11 @@ Spark 影子账号仍受自身可用型号限制。通过 OAuth 的 Responses �
 
 - CAS 状态保护：提供商健康更新携带凭据快照与 CAS，令牌刷新后旧请求无法封禁提供商。
 - 分类与 HTML 403 例外：401/403、429、endpoint 不支持、内容策略、网络错误与 5xx 分别处理。代理或 CDN 返回的 HTML 403 允许 failover，但不累增连续 403 计数、不临时停调或禁用提供商；结构化 JSON/纯文本 403 走正常提供商策略。
-- 池模式重试与确定性 400：OpenAI 账号遇到允许重放的上游 429 时，在业务输出前优先重试同一账号。只有本地确认该账号无法立即取得并发槽才允许切号，详见[准入预算与等待](../architecture/provider_scheduling_and_cache.md#session_lifecycle)。API Key passthrough 池模式的其他已配置错误按 `pool_mode_retry_status_codes` 和现有同账号次数执行恢复。原生 Responses 的确定性 400 在未命中重试/改写规则时直接透传脱敏后的 `message` 与 `type`/`code`/`param`。
+- 池模式重试与确定性 400：普通 OpenAI 上游 429 在业务输出前优先重试同一账号，按[准入预算与等待](../architecture/provider_scheduling_and_cache.md#session_lifecycle)处理。确认 OAuth 账号额度耗尽时，适用[账号额度耗尽规则](../architecture/provider_scheduling_and_cache.md#openai_oauth_quota_failover)。API Key passthrough 池模式的其他已配置错误按 `pool_mode_retry_status_codes` 和同账号次数执行恢复。原生 Responses 的确定性 400 在未命中重试或改写规则时直接透传脱敏后的 `message` 与 `type`、`code`、`param`。
 - 端点错用与加密密文恢复：图片模型在 Codex 文本端点收到 plan-gated 400 时只换号、不写模型冷却（专用 Images 端点同类拒绝与 `404 model_not_found` 照常冷却）。Responses 遇 `invalid_encrypted_content` 时在同提供商内最多清理绑定密文并重试 1 次，保留未加密 compaction。
 - 瞬时失败累计：按提供商+模型组合累计（第 1 次仅计数、第 2 次短冷却、第 3 次及以上长冷却），任意成功立即清零；TTL 仅回收长期不活跃条目，不作为短时间重置条件。
 - 流内错误与静默拒绝：
-  - HTTP 200 SSE 含 `rate_limit_exceeded` 视作 429，按上述同账号重试规则恢复，不用正常配额头写默认冷却。
+  - HTTP 200 SSE 含 `rate_limit_exceeded` 视作普通 429。含结构化 `usage_limit_reached` 的终态按所选提供商和模型判定是否属于 OAuth 账号额度耗尽。流建立时的配额头不决定终态的账号冷却时间。
   - `server_is_overloaded` 与 `slow_down` 在未输出业务内容前留在缓冲并触发同提供商重试或换号，不冷却提供商；已输出或重试耗尽后，发给客户端的副本改写为可重试的 `server_error`（原始事件保留给观测）。
   - 仅含心跳字节的流仍允许未提交前重试，最终失败追加 `response.failed`（详见[SSE 保活](../architecture/gateway_request_lifecycle.md#sse_keepalive)）。
   - Responses 流若只收到前导事件和不含 output/usage/error 的空终态且未写出业务内容，按静默拒绝换号，不记 0/0 成功。

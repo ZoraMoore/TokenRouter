@@ -128,7 +128,7 @@ type ConvertedResponseOptions struct {
 
 	StreamFailure        func(payload []byte, message string, outputStarted, bareError bool) ConvertedFailure                               // classifies stream error/failed frames
 	TerminalSideEffects  func(payload []byte, message string, headers http.Header, upstreamModel string)                                    // records deferred post-output failure side effects
-	BufferedFailure      func(*wire.ResponsesResponse, wire.ForwardUsage) error                                                             // classifies failed buffered terminal objects
+	BufferedFailure      func([]byte, *wire.ResponsesResponse, wire.ForwardUsage) error                                                     // classifies buffered terminals with their upstream payload
 	BufferedReadFailure  func(error) error                                                                                                  // classifies buffered SSE transport read errors
 	ObserveTerminalUsage func(final *wire.ResponsesResponse, usage *wire.ForwardUsage, terminalEvent string, clientDisconnected bool) error // validates or logs terminal usage
 
@@ -320,6 +320,7 @@ func ReadConvertedBuffered(
 	}
 
 	var failedImmediateErr error
+	var failedWithQuotaEvidence bool
 	processFrame := func(frame wire.OpenAICompatSSEFrame) bool {
 		rawPayload := []byte(frame.Data)
 		rawType := wire.EffectiveOpenAISSEEventType(rawPayload, frame.EventType)
@@ -370,7 +371,8 @@ func ReadConvertedBuffered(
 				options.ObserveFinal(termResp)
 			}
 			if options.BufferedFailure != nil {
-				failedImmediateErr = options.BufferedFailure(termResp, usage)
+				failedWithQuotaEvidence = IsAccountUsageLimitReached(normalizedData)
+				failedImmediateErr = options.BufferedFailure(normalizedData, termResp, usage)
 			} else {
 				failedImmediateErr = fmt.Errorf("upstream response failed: %s", lifecycle.failedMessage)
 			}
@@ -490,6 +492,11 @@ scanLoop:
 	}
 
 	if failedImmediateErr != nil {
+		if failedWithQuotaEvidence {
+			// A terminal quota failure may report consumed usage before any
+			// downstream JSON exists. Keep it available to the attempt owner.
+			return resultWithUsage(), failedImmediateErr
+		}
 		return nil, failedImmediateErr
 	}
 	if lifecycle.HasUnresolvedBareError() {
@@ -498,7 +505,13 @@ scanLoop:
 			options.ObserveFinal(synth)
 		}
 		if options.BufferedFailure != nil {
-			return nil, options.BufferedFailure(synth, usage)
+			err := options.BufferedFailure(lifecycle.bareErrorPayload, synth, usage)
+			if IsAccountUsageLimitReached(lifecycle.bareErrorPayload) {
+				// The reader holds bare errors through EOF, but usage captured
+				// before EOF still belongs to the account that produced it.
+				return resultWithUsage(), err
+			}
+			return nil, err
 		}
 		return nil, fmt.Errorf("upstream response failed: %s", lifecycle.failedMessage)
 	}
@@ -616,6 +629,7 @@ func ReadConvertedStreaming(
 
 	var cyberPolicyErr error
 	var streamFailoverErr error
+	var streamFailoverRetainsUsage bool
 	var streamNonFailoverErr error
 
 	resultWithUsage := func() *CompatResponseResult {
@@ -929,6 +943,7 @@ func ReadConvertedStreaming(
 					if probe.Failover != nil {
 						lifecycle.MarkEarlyFailure()
 						streamFailoverErr = probe.Failover
+						streamFailoverRetainsUsage = IsAccountUsageLimitReached(normalizedData)
 						return true
 					}
 				}
@@ -961,6 +976,7 @@ func ReadConvertedStreaming(
 			if failure.Failover != nil {
 				lifecycle.MarkEarlyFailure()
 				streamFailoverErr = failure.Failover
+				streamFailoverRetainsUsage = IsAccountUsageLimitReached(normalizedData)
 				return true
 			}
 			lifecycle.CommitFailureEvent(eventType, normalizedData)
@@ -1040,7 +1056,7 @@ func ReadConvertedStreaming(
 			return resultWithUsage(), cyberPolicyErr
 		}
 		if streamFailoverErr != nil {
-			if !isContentWritten() {
+			if !isContentWritten() && !streamFailoverRetainsUsage {
 				return nil, streamFailoverErr
 			}
 			return resultWithUsage(), streamFailoverErr
@@ -1066,7 +1082,7 @@ func ReadConvertedStreaming(
 				}
 			}
 			if failure.Failover != nil {
-				if !isContentWritten() {
+				if !isContentWritten() && !IsAccountUsageLimitReached(lifecycle.bareErrorPayload) {
 					return nil, failure.Failover
 				}
 				return resultWithUsage(), failure.Failover

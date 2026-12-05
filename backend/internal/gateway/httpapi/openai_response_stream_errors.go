@@ -129,7 +129,7 @@ func (p *OpenAIResponseOutput) PassthroughFailoverError(
 		UpstreamResponseBody: upstreamDetail,
 	})
 	shouldDisable := decision.StopScheduling
-	return (gatewayprovider.OpenAIFailoverPolicy{Health: p.Health}).NewProviderFailure(
+	failure := (gatewayprovider.OpenAIFailoverPolicy{Health: p.Health}).NewProviderFailure(
 		provider,
 		resp.StatusCode,
 		resp.Header,
@@ -138,6 +138,7 @@ func (p *OpenAIResponseOutput) PassthroughFailoverError(
 		shouldDisable,
 		!shouldDisable && provider.View().IsPoolMode() && provider.View().IsPoolModeRetryableStatus(resp.StatusCode),
 	)
+	return gatewayprovider.MarkOpenAIAccountQuotaExhausted(failure, provider, canonicalModel)
 }
 
 // PassthroughError presents a captured passthrough HTTP rejection or returns
@@ -204,13 +205,14 @@ func (p *OpenAIResponseOutput) PassthroughError(
 			return fmt.Errorf("upstream error: %d (not in custom error codes)", resp.StatusCode)
 		}
 		if decision.ShouldFailoverWithDefaults(gatewayprovider.ExecutionErrorPolicy(provider), resp.StatusCode, false, false) {
-			return gatewayprovider.NewOpenAIUpstreamFailure(
+			failure := gatewayprovider.NewOpenAIUpstreamFailure(
 				resp.StatusCode,
 				resp.Header,
 				body,
 				upstreamMsg,
 				decision.RetryableOnSameProvider(gatewayprovider.ExecutionErrorPolicy(provider), resp.StatusCode),
 			)
+			return gatewayprovider.MarkOpenAIAccountQuotaExhausted(failure, provider, canonicalModel)
 		}
 	}
 	MarkResponseCommitted(c)
@@ -447,6 +449,12 @@ func (p *OpenAIResponseOutput) ApplyStreamFailurePolicy(
 	if status < http.StatusBadRequest {
 		status = http.StatusBadGateway
 	}
+	if openai.IsAccountUsageLimitReached(payload) {
+		// Classify the event's own status. A successful transport's quota headers
+		// describe stream establishment, so they cannot supply this failed turn's deadline.
+		status = openai.OpenAIStreamFailureStatus(payload, message)
+		headers = nil
+	}
 	return status, gatewayprovider.ApplyOpenAIResponseHealth(ctx, p.Health, provider, status, headers, payload, true, model)
 }
 
@@ -623,6 +631,13 @@ func (p *OpenAIResponseOutput) NewStreamPolicyFailureWithModel(
 		classificationHeaders = nil
 	}
 	failoverErr := (gatewayprovider.OpenAIFailoverPolicy{Health: p.Health}).NewProviderFailureWithClassificationHeaders(provider, statusCode, headers, classificationHeaders, payload, message, shouldDisable, retryable)
+	model := requeststate.FirstNonEmpty(canonicalModel...)
+	if model == "" {
+		model = requeststate.FirstNonEmpty(gjson.GetBytes(payload, "model").Str, gjson.GetBytes(payload, "response.model").Str)
+	}
+	// The client envelope below replaces upstream error details, so classify the
+	// actual event now and carry its account-quota evidence in the stable reason.
+	failoverErr = gatewayprovider.MarkOpenAIAccountQuotaExhausted(failoverErr, provider, model)
 	if failoverErr.IsCredentialFailure() || failoverErr.RequestScopedTransient {
 		return failoverErr
 	}

@@ -175,9 +175,10 @@ func (p *OpenAIResponseOutput) ConvertedAnthropicOptions(
 
 // convertedAnthropicStreamFailure classifies an upstream Anthropic SSE error
 // event on a compatible Messages endpoint by mapping nested error.type to its
-// semantic HTTP status rather than using OpenAI response.failed rules. Provider
-// health persistence runs only when clientOutputStarted is false so post-output
-// stream errors never apply duplicate or post-commitment health penalties.
+// semantic HTTP status. Ordinary provider health persistence applies before
+// output starts. Confirmed OpenAI account exhaustion is recorded even after
+// commitment, when replacement is unavailable but future requests still need
+// the account cooldown.
 //
 // Pre-semantic retryable statuses return an UpstreamFailoverError carrying the
 // mapped status (including 529 for overloaded_error and 403 for permission_error),
@@ -212,7 +213,17 @@ func (p *OpenAIResponseOutput) convertedAnthropicStreamFailure(
 	}
 
 	decision := providercore.ErrorDecisionWithoutPersistence(gatewayprovider.ExecutionErrorPolicy(provider), semanticStatus)
-	if !clientOutputStarted && p != nil {
+	quotaFailure := gatewayprovider.MarkOpenAIAccountQuotaExhausted(&forwardcore.UpstreamFailoverError{
+		StatusCode:   http.StatusTooManyRequests,
+		ResponseBody: payload,
+	}, provider, upstreamModel)
+	if quotaFailure.Reason == forwardcore.OpenAIAccountQuotaExhaustedReason {
+		semanticStatus = http.StatusTooManyRequests
+		rawErrType = "rate_limit_error"
+		if p != nil {
+			decision = gatewayprovider.ApplyOpenAIResponseHealth(ctx, p.Health, provider, semanticStatus, nil, payload, true, upstreamModel)
+		}
+	} else if !clientOutputStarted && p != nil {
 		upHealth := p.Observer
 		if upHealth == nil && p.Health != nil {
 			upHealth = p.Health.Health
@@ -264,13 +275,13 @@ func (p *OpenAIResponseOutput) convertedAnthropicStreamFailure(
 			})
 		}
 		return forward.ConvertedAnthropicFailure{
-			Failover: gatewayprovider.NewOpenAIUpstreamFailure(
+			Failover: gatewayprovider.MarkOpenAIAccountQuotaExhausted(gatewayprovider.NewOpenAIUpstreamFailure(
 				semanticStatus,
 				respHeaders,
 				payload,
 				cleanMsg,
 				decision.RetryableOnSameProvider(gatewayprovider.ExecutionErrorPolicy(provider), semanticStatus),
-			),
+			), provider, upstreamModel),
 		}
 	}
 

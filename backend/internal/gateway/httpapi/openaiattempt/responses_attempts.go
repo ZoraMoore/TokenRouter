@@ -81,6 +81,9 @@ type responsesAttemptBridge struct {
 	// PrepareRetry, and group fallback publish updates before the next
 	// selection reads it.
 	selectionCtx context.Context
+	// quotaSelectionCtx scopes only backup selection, including candidate skips.
+	// Forward clears it before executing a replacement so later recovery uses ordinary routing.
+	quotaSelectionCtx context.Context
 	// current admitted group mapping
 	groupMapping routing.GroupMappingResult
 	// request routing phase start
@@ -156,7 +159,7 @@ func (b *responsesAttemptBridge) Select(excluded map[int64]struct{}) (textflow.R
 	var err error
 	selectStart := time.Now()
 	b.selection, scheduleDecision, err = b.binding().selectProviderWithSchedulerForCapability(
-		scheduler.WithOpenAIRateLimitProvider(b.selectionCtx, b.openAIRetryProvider),
+		b.retrySelectionContext(b.selectionCtx),
 		b.apiKey.GroupID,
 		b.previousResponseID,
 		b.sessionHash,
@@ -170,6 +173,9 @@ func (b *responsesAttemptBridge) Select(excluded map[int64]struct{}) (textflow.R
 		timing.ObserveSubstage(b.c.Request.Context(), "scheduler_select_ms", time.Since(selectStart))
 	}
 	if err != nil {
+		return textflow.ResponseSelection{}, err
+	}
+	if err := b.verifyQuotaReplacementSlot(); err != nil {
 		return textflow.ResponseSelection{}, err
 	}
 	if b.selection == nil || b.selection.Provider == nil {
@@ -348,6 +354,7 @@ func (b *responsesAttemptBridge) Acquire() (bool, error) {
 // classified retry permission are recorded separately so the outer loop can
 // decide replay or completion.
 func (b *responsesAttemptBridge) Forward() textflow.ResponseOutcome {
+	b.quotaSelectionCtx = nil
 	var err error
 	gatewayhttp.SetOpsLatencyMs(b.c, gatewayhttp.OpsRoutingLatencyMsKey, time.Since(b.routingStart).Milliseconds())
 	forwardStart := time.Now()

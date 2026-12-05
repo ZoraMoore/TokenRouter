@@ -98,11 +98,12 @@ func (s *OpenAITextExecutor) httpFailover(
 		Message:            upstreamMsg,
 		Detail:             upstreamDetail,
 	})
-	return gatewayprovider.NewOpenAIUpstreamFailure(
+	failure := gatewayprovider.NewOpenAIUpstreamFailure(
 		resp.StatusCode,
 		resp.Header,
 		respBody,
 		upstreamMsg,
 		decision.RetryableOnSameProvider(gatewayprovider.ExecutionErrorPolicy(provider), resp.StatusCode),
 	)
+	return gatewayprovider.MarkOpenAIAccountQuotaExhausted(failure, provider, upstreamModel)
 }

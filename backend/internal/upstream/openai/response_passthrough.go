@@ -210,14 +210,16 @@ func ReadPassthroughStreaming(ctx context.Context, resp *http.Response, c *upstr
 	streamImageOutputs := make([]json.RawMessage, 0, 1)
 	streamSeenImages := make(map[string]struct{})
 	// These snapshots populate observation fields only; caller writer/policy
-	// state supplies commitment because the shared StreamingResult flags stay zero here.
+	// state supplies commitment. The terminal marker survives client sanitization
+	// so the forwarding owner can retain usage from an account quota failure.
 	resultWithUsage := func() *StreamingResult {
 		return &StreamingResult{
-			Usage:            usage,
-			ResponseID:       responseID,
-			ImageCount:       imageCounter.Count(),
-			ImageFrameCount:  imageCounter.FrameCount(),
-			ImageOutputSizes: imageCounter.Sizes(),
+			Usage:                usage,
+			ResponseID:           responseID,
+			ImageCount:           imageCounter.Count(),
+			ImageFrameCount:      imageCounter.FrameCount(),
+			ImageOutputSizes:     imageCounter.Sizes(),
+			AccountQuotaTerminal: IsAccountUsageLimitReached(lifecycle.failedPayload),
 		}
 	}
 
@@ -648,6 +650,11 @@ func ReadPassthroughSSEAsJSON(resp *http.Response, sink upstream.OutputSink, opt
 			return nil, compactErr
 		}
 		if failoverErr := options.NonStream.TerminalFailover(resp, terminalType, terminalPayload, msg, mappedModel); failoverErr != nil {
+			if IsAccountUsageLimitReached(terminalPayload) {
+				// Retain partial upstream usage even though the client did not receive
+				// a final response. The request loop uses it to prevent duplicate execution.
+				return &NonStreamingResult{Usage: wire.ParseSSEUsageFromBody(bodyText)}, failoverErr
+			}
 			return nil, failoverErr
 		}
 		return nil, options.NonStream.ProtocolError(resp, msg)

@@ -907,7 +907,10 @@ type labProvider struct {
 type labOptions struct {
 	// ConcurrencyCache supplies shared physical capacity for multi-process HTTP
 	// fixtures. Standard protocol cases use independent in-memory grants.
-	ConcurrencyCache    scheduler.ConcurrencyCache
+	ConcurrencyCache scheduler.ConcurrencyCache
+	// NewProviderHealth optionally binds the lab's process-local blocks to a
+	// persistent observer, while leaving the fixture's provider reads independently controlled.
+	NewProviderHealth   func(*providercore.RuntimeBlockState) *provideradapter.UpstreamHealth
 	Providers           []labProvider                                         // ordered provider candidates bound to the lab group
 	AllowedProtocols    []protocolcore.ProtocolID                             // optional group allowed_protocols override
 	ProtocolFallbacks   map[protocolcore.ProtocolID][]protocolcore.ProtocolID // optional group protocol_fallbacks map
@@ -5527,6 +5530,9 @@ func newProtocolLabRouter(tb testing.TB, opts labOptions) *protocolLabRouter {
 		errorRules = gatewaytestkit.ErrorRules(opts.ErrorRules)
 	}
 	health := newAppHealthObserverFixture(providerStore, cfg)
+	if opts.NewProviderHealth != nil {
+		health = opts.NewProviderHealth(blocks)
+	}
 	var concurrency *scheduler.ConcurrencyService
 	if opts.ConcurrencyCache == nil {
 		concurrency = scheduler.NewConcurrencyService(&fakeConcurrencyCache{})

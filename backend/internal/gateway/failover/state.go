@@ -55,6 +55,9 @@ type FailureInfo struct {
 	ForceCacheBilling       bool // explicit cache-read billing request
 	RetryableOnSameProvider bool // upstream retry and health classification
 	RequestScopedTransient  bool // request-local transient backoff classification
+	// OpenAIAccountQuotaExhausted identifies an upstream-confirmed OAuth account limit.
+	// The HTTP text loops use it to consider a single same-group replacement.
+	OpenAIAccountQuotaExhausted bool
 	// SameProviderRetryDelay overrides computed backoff when positive. That supplied
 	// duration is used directly, including values above the exponential delay cap.
 	SameProviderRetryDelay time.Duration // explicit retry wait duration

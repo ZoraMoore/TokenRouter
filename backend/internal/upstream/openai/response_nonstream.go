@@ -206,6 +206,11 @@ func ReadSSEAsJSON(ctx context.Context, resp *http.Response, c *upstream.OutputC
 			return nil, compactErr
 		}
 		if failoverErr := options.TerminalFailover(resp, terminalType, terminalPayload, msg, mappedModel); failoverErr != nil {
+			if IsAccountUsageLimitReached(terminalPayload) {
+				// Even a bare error can follow measured usage in earlier SSE frames.
+				// Preserve those observations before the attempt owner considers replay.
+				return &NonStreamingResult{Usage: wire.ParseSSEUsageFromBody(bodyText)}, failoverErr
+			}
 			return nil, failoverErr
 		}
 		return nil, options.ProtocolError(resp, msg)
@@ -244,7 +249,13 @@ func ReadSSEAsJSON(ctx context.Context, resp *http.Response, c *upstream.OutputC
 			if compactErr := options.CompactFallback(terminalPayload, msg); compactErr != nil {
 				return nil, compactErr
 			}
-			return nil, options.FailedTerminal(resp, mappedModel, terminalPayload, msg)
+			err := options.FailedTerminal(resp, mappedModel, terminalPayload, msg)
+			if IsAccountUsageLimitReached(terminalPayload) {
+				// The terminal can include partial usage without a successful final
+				// response. Keep it with the failed attempt for settlement and replay decisions.
+				return &NonStreamingResult{Usage: wire.ParseSSEUsageFromBody(bodyText)}, err
+			}
+			return nil, err
 		}
 		usage = wire.ParseSSEUsageFromBody(bodyText)
 		if originalModel != mappedModel {

@@ -103,10 +103,11 @@ func (p ModelPolicy) AllowsProtocol(ctx context.Context, model string) bool {
 }
 
 // Schedulable applies protocol eligibility, provider scheduling state, and
-// applicable model window permission in that order. Nil records fail
-// immediately, and each rejected stage prevents later eligibility work.
+// applicable model window permission. Nil records or targets outside a
+// pending OAuth account replacement's identity constraints fail first.
+// Each rejected stage prevents later eligibility work.
 func (p ModelPolicy) Schedulable(ctx context.Context, model string) bool {
-	if p.Record == nil {
+	if p.Record == nil || !OpenAIQuotaReplacementAllowed(ctx, p.Record) {
 		return false
 	}
 	if !p.AllowsProtocol(ctx, model) || !p.Record.IsSchedulable() {
