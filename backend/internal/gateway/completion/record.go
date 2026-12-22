@@ -8,6 +8,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/billing"
 	"github.com/TokenFlux/TokenRouter/internal/billing/pricing"
+	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	"github.com/TokenFlux/TokenRouter/internal/usage"
 )
 
@@ -391,12 +392,13 @@ func (s *Recorder) RecordOpenAI(ctx context.Context, input *Input) error {
 		cost = &CostBreakdown{BillingMode: mode}
 	}
 
-	// Client-selected Fast can use catalog token rates on the executed provider.
-	// A missing catalog quote falls through to the group's Standard-priced Fast
-	// rule. Provider statistics keep the group-priced TotalCost in both cases.
+	// Enabled API Key providers use catalog Fast rates for the final billing tier,
+	// including acceleration supplied by Key or group policy. OAuth providers
+	// require an explicit client choice. Missing catalog prices fall through to
+	// group pricing, and provider statistics retain the group-priced TotalCost.
 	var userCost *CostBreakdown
 	if cost != nil && cost.BillingMode == string(BillingModeToken) && provider.OpenAIDefaultFastPricingEnabled &&
-		input.ClientRequestedFast && isOpenAIFastBillingTier(serviceTier) {
+		(provider.Type == capability.ProviderTypeAPIKey || input.ClientRequestedFast) && isOpenAIFastBillingTier(serviceTier) {
 		var catalogErr error
 		userCost, catalogErr = calculateCost(serviceTier, openAICatalogTokenPrice)
 		if catalogErr != nil {
@@ -609,7 +611,7 @@ func (s *Recorder) RecordOpenAI(ctx context.Context, input *Input) error {
 }
 
 // resolvePreliminaryFunding selects subscription evidence and the rates used
-// before peak pricing and settlement. Callers supply a nonnil captured key and
+// before peak pricing and settlement. Callers supply a private key copy and
 // the payer identity after loading current billing settings.
 //
 // Funding mode first decides whether to retain, ignore, or infer a subscription.
@@ -635,7 +637,11 @@ func (s *Recorder) resolvePreliminaryFunding(
 		funding.subscriptionMultiplier = groupDefault
 		funding.balanceMultiplier = groupDefault
 		if funding.subscription == nil {
-			funding.balanceMultiplier = s.resolveUserGroupRateMultiplier(ctx, userID, *key.GroupID, groupDefault)
+			// Keep the rate and its origin together for both protocol paths.
+			// A numeric comparison would miss an override equal to the default.
+			selected := s.resolveUserGroupRateMultiplier(ctx, userID, *key.GroupID, groupDefault)
+			funding.balanceMultiplier = selected.Multiplier
+			key.personalRate = selected.Personal
 		}
 	}
 	if key.GroupID != nil && key.Group != nil && funding.subscription == nil {

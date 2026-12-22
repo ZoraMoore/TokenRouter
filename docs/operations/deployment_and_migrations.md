@@ -121,27 +121,26 @@
 <a id="multi_node_deployment"></a>
 ## 多节点部署与应用更新
 
-生产的三个应用节点共用 PostgreSQL 和 Redis。账号、余额、订阅、提供商、调度锁和并发计数通过共享存储协调。启用独立生图并发限制时按进程计数，各节点需分别配置。用户与提供商并发仍按共享调度规则检查。
+生产的两个应用节点共用 PostgreSQL 和 Redis。账号、余额、订阅、提供商、调度锁和并发计数通过共享存储协调。启用独立生图并发限制时按进程计数，各节点需分别配置。用户与提供商并发仍按共享调度规则检查。
 
-| 节点 | Compose 项目 | 编排入口 |
-| --- | --- | --- |
-| `primary` | `sub2api` | `/opt/sub2api/docker-compose.yml` |
-| `secondary` | `scienceedu-node2` | `/opt/sub2api/compose.yaml` |
-| `tertiary` | `scienceedu-node3` | `/opt/sub2api/compose.yaml` |
+| 节点 | Compose 项目 | 应用服务 | 应用容器 | 编排入口 |
+| --- | --- | --- | --- | --- |
+| `primary` | `sub2api` | `sub2api` | `sub2api` | `/opt/sub2api/docker-compose.yml` |
+| `quaternary` | `scienceedu-node4` | `app` | `scienceedu-node4-app` | `/opt/sub2api/compose.yaml` |
 
-更新时使用对应的 `--project-name`，避免 Compose 按目录另建同名容器。各节点本地保存日志、审计文件、模型目录和定价快照。文件配置变更须同步到各节点，数据库运行时设置由部署共享。资源面板按节点 ID 聚合整机容量和容器额度，见[多节点资源采样](../interfaces/configuration.md#多节点资源采样)及[多节点资源容量](ops_monitoring_and_alerting.md#多节点资源容量)。
+更新时使用对应的 `--project-name` 和应用服务名。两个节点的 `ops.cluster_node_ids` 都包含 `primary` 和 `quaternary`。各节点本地保存日志、审计文件、模型目录和定价快照。文件配置变更须同步到各节点，数据库运行时设置由部署共享。资源面板按节点 ID 聚合整机容量和容器额度，见[多节点资源采样](../interfaces/configuration.md#多节点资源采样)及[多节点资源容量](ops_monitoring_and_alerting.md#多节点资源容量)。
 
 ### 负载均衡与共享数据
 
 Nginx 将公共 API 流量交给 primary 上的 HAProxy。HAProxy 按活动连接数分配请求，每三秒检查应用 `/health`，连续两次失败时摘除节点，连续两次成功时恢复。只有在后端连接尚未建立时才改选节点。SSE 与 WebSocket 使用一小时空闲超时。
 
-primary 通过回环连接本机应用，secondary 和 tertiary 通过 WireGuard 接收负载均衡流量。两个副节点通过主节点的 WireGuard 监听访问共享 PostgreSQL 和 Redis。数据代理以 Docker 服务名解析存储地址，重建数据容器后继续跟随 Docker DNS。调整节点、容器额度或连接池时核对 PostgreSQL 总连接上限和两个副节点的内存预算。
+primary 通过回环连接本机应用，quaternary 通过 WireGuard 接收负载均衡流量。副节点通过主节点的 WireGuard 监听访问共享 PostgreSQL 和 Redis。数据代理以 Docker 服务名解析存储地址，重建数据容器后继续跟随 Docker DNS。调整节点、容器额度或连接池时核对 PostgreSQL 总连接上限和副节点的内存预算。
 
 ### 排空节点后更新
 
 1. 使用同一候选镜像的构建产物预发布 UI 资源。入口优先提供按内容哈希命名的资源，未命中再交给应用池。发布脚本校验同名内容和 SHA-256，各版本资源可供仍在运行的节点和已打开的页面使用。[资源发布脚本](../../deploy/publish-ui-assets.sh)
 2. 在主节点运行 `sudo scienceedu-lb drain primary`，再用 `sudo scienceedu-lb status` 等待该节点的 `scur` 降为 0。更新副节点时替换为对应名称。SSE 和 WebSocket 会继续占用旧连接，必要时安排客户端重连。
-3. 在对应主机更新容器，然后检查私有健康接口、运行版本、日志和业务抽样。确认通过后运行 `sudo scienceedu-lb enable primary`，或者将节点名替换为 `secondary` 或 `tertiary`。
+3. 在对应主机更新容器，然后检查私有健康接口、运行版本、日志和业务抽样。确认通过后按更新前的状态恢复各流量池。只有两个池都应接收流量时，才使用 `sudo scienceedu-lb enable primary` 或 `sudo scienceedu-lb enable quaternary`。
 
 HAProxy 的 drain 状态只保存在运行内存，重载后按配置恢复。master-worker 平滑重载期间，统计 socket 只显示新 worker 的连接，更新应用前还要等待旧 worker 退出。应用的五秒 HTTP 关闭预算独立于 HAProxy 排空。只有新旧应用可共享同一数据库结构时才逐节点切换。需要破坏性迁移时先排空并停完旧节点，在备份与恢复演练通过后由一个新节点完成迁移，再接入其余节点。
 

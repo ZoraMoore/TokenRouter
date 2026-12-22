@@ -513,6 +513,11 @@ func (s *Recorder) calculateOpenAIRecordUsageTokenCostAt(
 			input.GroupID = &gid
 			input.Resolver = s.resolver
 			input.RequestCount = 1
+			// Resolve the individual payer's card before the calculator selects
+			// its public default. Catalog-only Fast pricing bypasses this branch.
+			if apiKey.personalRate {
+				input.Resolved = s.resolver.Resolve(ctx, PricingInput{Model: billingModel, GroupID: &gid, PersonalRate: true})
+			}
 		}
 	}
 	return s.billingService.CalculateCostUnified(input)

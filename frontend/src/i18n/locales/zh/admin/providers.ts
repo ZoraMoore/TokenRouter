@@ -1041,7 +1041,7 @@ export default {
       textRouteTextDisabledHint: '关闭文本生成能力后，文本协议路由设置不适用。',
       ultrafastBilling: 'UltraFast 档位计费',
       ultrafastBillingDesc:
-        '按上游响应的 service_tier 结算。响应未给出可识别的档位时，采用发往上游的请求档位。最终档位为 ultrafast 时，输入、输出、缓存读写均按各自标准 Token 单价的 6 倍计费。',
+        '开启后按上游响应的 service_tier 结算。响应缺失或未知时采用出站档位。关闭后，API Key 的 priority/fast 请求遇到 default 回显仍按 Fast 结算。最终档位为 ultrafast 时，输入、输出、缓存读写均按各自标准 Token 单价的 6 倍计费。',
       imagesGIFEnabled: 'GIF 生成',
       imagesGIFEnabledDesc: '默认开启。上游不支持 GIF 动画输出时，请关闭此开关。',
       imagesURLToB64JSON: '自动补全图片 Base64',

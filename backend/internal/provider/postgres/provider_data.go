@@ -468,7 +468,9 @@ func (r *ProviderStore) LoadProviderGroups(ctx context.Context, providerIDs []in
 	return groupsByProvider, groupIDsByProvider, providerGroupsByProvider, nil
 }
 
-// LoadGroups converts existing groups and indexes them by positive unique ID.
+// LoadGroups indexes group views for provider associations by positive ID.
+// Disabled custom lists stay in the group store so cloning a provider and
+// its memberships does not copy those model names into every record.
 // Empty input returns an empty map; each bounded Ent batch uses the
 // configured Group callback, and missing group IDs are omitted.
 func (r *ProviderStore) LoadGroups(ctx context.Context, groupIDs []int64) (map[int64]*accessview.GroupConfig, error) {
@@ -486,6 +488,11 @@ func (r *ProviderStore) LoadGroups(ctx context.Context, groupIDs []int64) (map[i
 			return nil, err
 		}
 		for _, g := range groups {
+			// These query rows belong to this lookup. Drop inactive selections
+			// before each member clones the group through both relation paths.
+			if !g.ModelsListConfig.Enabled {
+				g.ModelsListConfig.Models = nil
+			}
 			groupMap[g.ID] = r.options.Group(g)
 		}
 	}

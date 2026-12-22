@@ -41,7 +41,22 @@
             />
           </button>
           <div
-            v-if="filteredOptions.length === 0"
+            v-if="loading"
+            role="status"
+            class="py-4 text-center text-sm text-gray-400 dark:text-gray-500"
+          >
+            {{ t('common.loading') }}
+          </div>
+          <button
+            v-else-if="failed"
+            type="button"
+            class="btn btn-secondary w-full"
+            @click="emit('retry')"
+          >
+            {{ t('common.retry') }}
+          </button>
+          <div
+            v-else-if="filteredOptions.length === 0"
             class="py-4 text-center text-sm text-gray-400 dark:text-gray-500"
           >
             {{ t('keys.noGroupFound') }}
@@ -68,6 +83,8 @@ import type { KeyGroupSelectOption } from './keysPresentation'
  */
 
 const props = defineProps<{
+  loading?: boolean // Metadata choices are being fetched.
+  failed?: boolean // The metadata request failed and can be retried.
   open: boolean // Whether a key row currently owns the open selector.
   selectedKey: ApiKey | null // Target API key row being reassigned.
   options: KeyGroupSelectOption[] // Available routing group choices.
@@ -79,6 +96,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  retry: [] // Reloads metadata choices after a failed request.
   select: [key: ApiKey, groupId: number | null] // Persists a newly chosen group for selectedKey.
 }>()
 

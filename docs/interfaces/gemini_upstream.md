@@ -36,6 +36,7 @@ Gemini 正式支持三类提供商（其余通用导入类型无正式转发实�
 
 ### 路由与转换入口
 
+- 原生内联图片。Gemini 原生转发会把 `contents[].parts[].inline_data` 和内层 `mime_type` 统一写成 `inlineData` 和 `mimeType`。两层可以混用两种写法。同一对象同时提供两种拼写时，保留驼峰字段。图片数据和顺序保持原样，工具参数中的同名字段也保持原样。
 - 原生路由与目录：Gemini SDK/CLI 使用 `/v1beta/models`、`/v1beta/models/{model}` 与 `{model}:{action}`，按 Google 规范处理。前两个 GET 资源由分组可请求目录过滤生成（仅保留 Gemini 协议模型并补本地元数据），不向上游拉取目录。
 - 原生入口门禁：POST 动作（GenerateContent、StreamGenerateContent、CountTokens）受分组 Gemini 协议开关控制，GET 模型列表不受影响（见[统一协议能力](protocol_capabilities.md#group_protocol_routes)）；强制平台路径与复合 Key 分别校验分组权限和模型范围。
 - 兼容转换入口：Messages、Responses 与 Chat（含带顶层 `input` 的 Cursor 请求）统一经 `protocol/convert` 单跳编码为 Gemini 请求并由合并读取器转回原协议；`/v1/messages/count_tokens` 清空重放方案与占位签名后包装为 `countTokens` 请求。

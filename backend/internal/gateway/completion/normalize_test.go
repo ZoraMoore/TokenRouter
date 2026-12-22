@@ -1,6 +1,7 @@
 package completion
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -98,6 +99,9 @@ func TestResponseTierBillingSelectedProvider(t *testing.T) {
 	require.Equal(t, "ultrafast", events[1].BilledTier)
 }
 
+// TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades checks response
+// billing, OAuth default echoes, and other platforms' cheaper responses. It
+// verifies which paths replace the tier pointer or retain the outbound request.
 func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
 	t.Run("codex exception only covers OpenAI default", func(t *testing.T) {
 		require.True(t, CodexOAuthResponseTierIsNonAuthoritative("default"))
@@ -105,10 +109,11 @@ func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
 		require.False(t, CodexOAuthResponseTierIsNonAuthoritative("flex"))
 	})
 
-	t.Run("openai downgrade rewrites tier", func(t *testing.T) {
+	t.Run("openai response billing accepts default downgrade", func(t *testing.T) {
 		requested := "priority"
 		result := &Result{ServiceTier: &requested, UpstreamResponseServiceTier: "default"}
-		resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: false}, true, nil, "local-request")
+		selected := &ProviderSnapshot{OpenAIResponseTierBillingEnabled: true}
+		resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: false}, true, selected, "local-request")
 		require.True(t, resolution.Downgraded)
 		require.NotNil(t, result.ServiceTier)
 		require.Equal(t, "default", *result.ServiceTier)
@@ -160,7 +165,7 @@ func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
 	t.Run("non-openai oauth still uses the generic response contract", func(t *testing.T) {
 		requested := "priority"
 		result := &Result{ServiceTier: &requested, UpstreamResponseServiceTier: "default"}
-		resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: false}, true, nil, "local-request")
+		resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: false}, false, nil, "local-request")
 		require.True(t, resolution.Downgraded)
 		require.Equal(t, "default", resolution.Billing)
 		require.Equal(t, "default", *result.ServiceTier)
@@ -177,4 +182,38 @@ func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
 		require.False(t, (&Recorder{}).normalizeResult(nil, nil, true, nil, "local-request").Downgraded)
 		require.False(t, (&Recorder{}).normalizeResult(nil, nil, false, nil, "local-request").Downgraded)
 	})
+}
+
+// TestOpenAIAPIKeyDefaultEchoBilling sends a Fast request through the completion
+// normalizer with each response-billing setting. It checks the selected charge
+// tier, preserved raw response evidence, and downgrade event behavior.
+func TestOpenAIAPIKeyDefaultEchoBilling(t *testing.T) {
+	for _, requested := range []string{"priority", "fast", " Priority "} {
+		for _, enabled := range []bool{false, true} {
+			t.Run(requested+"/response_billing="+strconv.FormatBool(enabled), func(t *testing.T) {
+				var events []BillingEvent
+				recorder := &Recorder{emit: func(e BillingEvent) { events = append(events, e) }}
+				selected := &ProviderSnapshot{Type: capability.ProviderTypeAPIKey, OpenAIResponseTierBillingEnabled: enabled}
+				result := &Result{ServiceTier: &requested, UpstreamResponseServiceTier: " DEFAULT "}
+
+				resolution := recorder.normalizeResult(result, selected, true, selected, "req-fast-default")
+
+				want := normalizeBillingServiceTier(requested)
+				if enabled {
+					want = "default"
+				}
+				require.Equal(t, want, resolution.Billing)
+				require.Equal(t, enabled, resolution.Downgraded)
+				require.Equal(t, " DEFAULT ", result.UpstreamResponseServiceTier)
+				if enabled {
+					require.Equal(t, "default", *result.ServiceTier)
+					require.Len(t, events, 1)
+					require.Equal(t, "tier_response", events[0].Kind)
+				} else {
+					require.Same(t, &requested, result.ServiceTier)
+					require.Empty(t, events)
+				}
+			})
+		}
+	}
 }

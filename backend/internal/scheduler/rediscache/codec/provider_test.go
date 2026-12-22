@@ -10,7 +10,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/routing/accessview"
 )
 
-// Stored provider JSON carries credentials that the public Record encoder
+// provider_test.go checks storage of provider credentials that the public Record encoder
 // redacts, and group relations retain compatibility members and collection
 // shape. These fixtures check full round trips, empty membership arrays and
 // an existing nested group record.
@@ -107,4 +107,41 @@ func TestProviderWireRoundTripsEffortModelMapping(t *testing.T) {
 		"claude-opus-5-5": {"low": "claude-opus-5-5-low", "high": "claude-opus-5-5-high"},
 	}, provider.ResolveEffortModelMapping(decodedMeta))
 	require.True(t, provider.StripEffortOnEffortModelMapping(decodedMeta))
+}
+
+// TestProviderWireOmitsDisabledModelLists shares a large catalogue between
+// both group representations. Toggling the source back on must restore the
+// full selection without changing the caller's list or group identity.
+func TestProviderWireOmitsDisabledModelLists(t *testing.T) {
+	group := &accessview.GroupConfig{ID: 45, Name: "fixture"}
+	for range 12154 {
+		group.ModelsListConfig.Models = append(group.ModelsListConfig.Models, "disabled-fixture-model")
+	}
+	record := &provider.Record{
+		ID:             42,
+		Groups:         []*accessview.GroupConfig{group, nil},
+		ProviderGroups: []provider.GroupMembership{{GroupID: group.ID, Group: group}},
+	}
+	raw, err := MarshalProviderRecord(record)
+	require.NoError(t, err)
+	require.Less(t, len(raw), 16000)
+	require.NotContains(t, string(raw), "disabled-fixture-model")
+	decoded, err := UnmarshalProviderRecord(raw)
+	require.NoError(t, err)
+	require.Nil(t, decoded.Groups[1])
+	require.Equal(t, "fixture", decoded.Groups[0].Name)
+	require.Equal(t, group.ID, decoded.ProviderGroups[0].GroupID)
+	require.Empty(t, decoded.Groups[0].ModelsListConfig.Models)
+	require.Empty(t, decoded.ProviderGroups[0].Group.ModelsListConfig.Models)
+	require.Len(t, group.ModelsListConfig.Models, 12154)
+
+	group.ModelsListConfig.Enabled = true
+	enabled, err := MarshalProviderRecord(record)
+	require.NoError(t, err)
+	require.Less(t, len(raw)*20, len(enabled))
+	t.Logf("disabled=%d, enabled=%d bytes", len(raw), len(enabled))
+	restored, err := UnmarshalProviderRecord(enabled)
+	require.NoError(t, err)
+	require.Equal(t, group.ModelsListConfig, restored.Groups[0].ModelsListConfig)
+	require.Equal(t, group.ModelsListConfig, restored.ProviderGroups[0].Group.ModelsListConfig)
 }

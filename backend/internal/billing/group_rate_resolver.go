@@ -14,8 +14,8 @@ import (
 // group_rate_resolver.go resolves user-group billing multipliers with caching
 // and shared concurrent loads.
 // A user override or the supplied group default determines the multiplier for
-// a completed request. Successful reads cache that selected number under the
-// user/group pair, including the default when no override exists. The key
+// a completed request. Successful reads cache the number and its origin under the
+// user/group pair, including defaults when no override exists. The key
 // contains no default or repository identity, so cached results can outlive a
 // change to either input until the entry expires.
 //
@@ -37,17 +37,25 @@ const (
 // separate by default.
 var groupRateMetrics GroupRateMetrics
 
+// GroupRateSelection preserves the origin of a balance rate across cache hits.
+// A stored override can equal the group default and still take precedence
+// over a model discount.
+type GroupRateSelection struct {
+	Multiplier float64 // selected balance multiplier
+	Personal   bool    // explicit user override
+}
+
 // GroupRateResolver reads and caches the effective multiplier for a user/group
 // pair.
 type GroupRateResolver struct {
-	// repo may be nil. Cached float values remain readable, while a miss
+	// repo may be nil. Cached rates remain readable, while a miss
 	// immediately selects the supplied group default without a repository lookup.
 	repo UserGroupRateRepository // user group rate reader
 	// cache stores both overrides and selected defaults by user/group key.
 	// Supplied caches can be shared, so their entries need matching source and
 	// default rules.
-	cache    *querycache.TTLMap[float64] // effective user group multipliers
-	cacheTTL time.Duration               // cached multiplier entry lifetime
+	cache    *querycache.TTLMap[GroupRateSelection] // effective user group multipliers
+	cacheTTL time.Duration                          // cached multiplier entry lifetime
 	// sf shares misses by user/group key and uses the load winner's context.
 	// Waiting callers receive that outcome before applying their own error
 	// fallback.
@@ -75,7 +83,7 @@ type GroupRateMetrics struct {
 // instances; supplied instances are shared and must use matching
 // repository/default rules for their user/group keys. Nil observation disables
 // logging.
-func NewGroupRateResolver(repo UserGroupRateRepository, cache *querycache.TTLMap[float64], cacheTTL time.Duration, sf *singleflight.Group, logComponent string, observe func(string, string, ...any)) *GroupRateResolver {
+func NewGroupRateResolver(repo UserGroupRateRepository, cache *querycache.TTLMap[GroupRateSelection], cacheTTL time.Duration, sf *singleflight.Group, logComponent string, observe func(string, string, ...any)) *GroupRateResolver {
 	if observe == nil {
 		observe = func(string, string, ...any) {}
 	}
@@ -83,7 +91,7 @@ func NewGroupRateResolver(repo UserGroupRateRepository, cache *querycache.TTLMap
 		cacheTTL = defaultUserGroupRateCacheTTL
 	}
 	if cache == nil {
-		cache = querycache.NewTTLMap[float64](cacheTTL)
+		cache = querycache.NewTTLMap[GroupRateSelection](cacheTTL)
 	}
 	if logComponent == "" {
 		logComponent = "service.gateway"
@@ -113,8 +121,20 @@ func NewGroupRateResolver(repo UserGroupRateRepository, cache *querycache.TTLMap
 // receive that shared outcome. A returned read error is observed and remains
 // uncached, and each caller then returns its own supplied default.
 func (r *GroupRateResolver) Resolve(ctx context.Context, userID, groupID int64, groupDefaultMultiplier float64) float64 {
+	return r.ResolveRate(ctx, userID, groupID, groupDefaultMultiplier).Multiplier
+}
+
+// ResolveRate returns the balance multiplier and whether it came from the
+// payer's own group setting. Missing entries and read failures both use the
+// group default. Only successful reads populate the cache.
+//
+// Cache both fields in one value so a concurrent refresh cannot combine a
+// previous override with a new multiplier. Callers sharing a key need the
+// same group default while the cached selection remains valid.
+func (r *GroupRateResolver) ResolveRate(ctx context.Context, userID, groupID int64, groupDefaultMultiplier float64) GroupRateSelection {
+	fallback := GroupRateSelection{Multiplier: groupDefaultMultiplier}
 	if r == nil || userID <= 0 || groupID <= 0 {
-		return groupDefaultMultiplier
+		return fallback
 	}
 
 	key := fmt.Sprintf("%d:%d", userID, groupID)
@@ -125,7 +145,7 @@ func (r *GroupRateResolver) Resolve(ctx context.Context, userID, groupID int64, 
 		}
 	}
 	if r.repo == nil {
-		return groupDefaultMultiplier
+		return fallback
 	}
 	groupRateMetrics.Miss.Add(1)
 
@@ -145,9 +165,9 @@ func (r *GroupRateResolver) Resolve(ctx context.Context, userID, groupID int64, 
 			return nil, repoErr
 		}
 
-		multiplier := groupDefaultMultiplier
+		multiplier := fallback
 		if userRate != nil {
-			multiplier = *userRate
+			multiplier = GroupRateSelection{Multiplier: *userRate, Personal: true}
 		}
 		// Cache the selected default as well as a stored override, so repeated
 		// requests avoid another repository read until this entry expires.
@@ -164,16 +184,16 @@ func (r *GroupRateResolver) Resolve(ctx context.Context, userID, groupID int64, 
 	if err != nil {
 		groupRateMetrics.Fallback.Add(1)
 		r.observe(r.logComponent, "get user group rate failed, fallback to group default: user=%d group=%d err=%v", userID, groupID, err)
-		return groupDefaultMultiplier
+		return fallback
 	}
 
-	multiplier, ok := value.(float64)
+	multiplier, ok := value.(GroupRateSelection)
 	// An unusable singleflight result has no valid multiplier to return; choose
 	// this caller's default without publishing the unexpected value into its
 	// cache.
 	if !ok {
 		groupRateMetrics.Fallback.Add(1)
-		return groupDefaultMultiplier
+		return fallback
 	}
 	return multiplier
 }

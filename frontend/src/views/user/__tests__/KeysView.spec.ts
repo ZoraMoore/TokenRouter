@@ -1189,6 +1189,43 @@ describe('user KeysView column settings', () => {
 
   // A routing group supplies both its internal name and a localized display name. The test
   // protects use of the display name in creation choices.
+  it('分组仍在加载时显示加载状态', async () => {
+    getAvailableGroups.mockReturnValue(new Promise(() => {}))
+    const wrapper = await mountView()
+    await wrapper.get('[title="keys.clickToChangeGroup"]').trigger('click')
+    expect(wrapper.get('[role="status"]').text()).toBe('common.loading')
+    expect(wrapper.text()).not.toContain('keys.noGroupFound')
+    wrapper.unmount()
+  })
+
+  it('配置弹窗按需加载模型目录', async () => {
+    getAvailableGroups.mockResolvedValue([{ id: 42, name: 'OpenAI' }])
+    const wrapper = await mountView()
+    expect(getAvailableGroups).toHaveBeenCalledTimes(1)
+    getAvailableGroups.mockResolvedValue([{ id: 42, name: 'OpenAI', models: ['config-model'] }])
+    wrapper
+      .findComponent({ name: 'KeyActionMenu' })
+      .vm.$emit('use', { ...createApiKey(), group_id: 42 })
+    await flushPromises()
+    expect(getAvailableGroups).toHaveBeenLastCalledWith('personal')
+    expect(wrapper.findComponent({ name: 'UseKeyModal' }).props('group').models).toEqual([
+      'config-model',
+    ])
+    wrapper.unmount()
+  })
+
+  it('分组选择使用轻量查询，加载失败后可重新打开重试', async () => {
+    getAvailableGroups.mockRejectedValueOnce(new Error('timeout'))
+    const wrapper = await mountView()
+    expect(getAvailableGroups).toHaveBeenCalledWith('personal', undefined, false)
+
+    getAvailableGroups.mockResolvedValue([{ id: 42, name: 'Recovered group', rate_multiplier: 1 }])
+    await wrapper.get('[title="keys.clickToChangeGroup"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="group-option-item"]').text()).toBe('Recovered group')
+    wrapper.unmount()
+  })
+
   it('分组选择器优先显示当前语言的展示名称', async () => {
     getAvailableGroups.mockResolvedValue([
       { id: 42, name: 'business-group', display_name: 'English group', rate_multiplier: 1 },
@@ -1301,7 +1338,7 @@ describe('user KeysView column settings', () => {
     expect(groupSelect?.props('options')).not.toEqual(
       expect.arrayContaining([expect.objectContaining({ value: 43 })]),
     )
-    expect(getAvailableGroups).toHaveBeenCalledWith('personal', 71)
+    expect(getAvailableGroups).toHaveBeenCalledWith('personal', 71, false)
   })
 
   // The user changes page size and several filters before sorting by expiry. The test

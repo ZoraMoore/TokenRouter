@@ -3,6 +3,7 @@ package completion_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -2066,6 +2067,58 @@ func TestOpenAIGatewayServiceRecordUsage_MissingPricingRecordsZeroCostUsageLog(t
 	require.Zero(t, billingRepo.LastCmd.APIKeyQuotaCost)
 	require.Zero(t, billingRepo.LastCmd.APIKeyRateLimitCost)
 	require.Zero(t, billingRepo.LastCmd.ProviderQuotaCost)
+}
+
+// TestAstraPersonalRate checks the amount sent to the funds store with and
+// without individual agreements. Repeated calls exercise the cached selection,
+// including a personal rate numerically identical to the public group rate.
+func TestAstraPersonalRate(t *testing.T) {
+	const astra = "gpt-6.3-astra"
+	for _, tc := range []struct {
+		name     string   // pricing policy case
+		model    string   // billing model identity
+		group    int64    // selected group identifier
+		base     float64  // group balance rate
+		discount float64  // model price factor
+		personal *float64 // optional payer rate
+		want     float64  // expected input cost
+	}{
+		{"balanced", astra, 8, 0.15, 0.8, nil, 0.96},
+		{"unrestricted", astra, 24, 0.17, 0.88235294, nil, 1.2},
+		{"api", astra, 45, 0.18, 0.83333333, nil, 1.2},
+		{"personal", astra, 8, 0.15, 0.8, new(0.10), 0.80},
+		{"higher", astra, 8, 0.15, 0.8, new(0.20), 1.60},
+		{"equal", astra, 8, 0.15, 0.8, new(0.15), 1.20},
+		{"personal unrestricted", astra, 24, 0.17, 0.88235294, new(0.12), 0.96},
+		{"personal api", astra, 45, 0.18, 0.83333333, new(0.16), 1.28},
+		{"other model", "gpt-6.2-astra", 8, 0.15, 0.8, new(0.10), 0.64},
+		{"other group", astra, 55, 0.15, 0.8, new(0.10), 0.64},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logs := &completiontestkit.UsageLogStore{Inserted: true}
+			rates := &completiontestkit.GroupRateStore{Rate: tc.personal}
+			svc := newOpenAIRecordUsageServiceForTest(logs, nil, nil, rates)
+			group := configureBillingGroup(svc, &routing.Group{ID: tc.group, RateMultiplier: tc.base},
+				pricing.BillingSettings{}, []routing.ModelPricingEntry{{
+					Models: []string{tc.model}, BillingMode: routing.BillingModeToken,
+					InputPrice: new(8e-6), PriceMultiplier: &tc.discount,
+				}})
+			for i := range 2 {
+				err := svc.RecordOpenAI(context.Background(), &gatewaycapture.OpenAICapture{
+					APIKey: &apikey.APIKey{ID: 1001, GroupID: &tc.group, Group: group},
+					User:   &identity.User{ID: 2001}, Provider: &providercore.Record{ID: 3001},
+					Result: &forwardcore.OpenAIResult{Model: tc.model, RequestID: fmt.Sprintf("price-%d", i),
+						Usage: openai.ForwardUsage{InputTokens: 1000000}},
+				})
+				require.NoError(t, err)
+				// The price card stores the ratio between public and group rates
+				// to eight decimals, so compare within the rounding error.
+				require.InDelta(t, tc.want, logs.LastLog.ActualCost, 1e-8)
+				require.InDelta(t, tc.want, requireOpenAIRecordUsageBillingRepoStub(t, svc).LastCmd.BillableAmountUSD, 1e-8)
+			}
+			require.Equal(t, 1, rates.Calls)
+		})
+	}
 }
 
 // TestOpenAIGatewayServiceRecordUsage_UsesUserSpecificGroupRate supplies
@@ -4411,6 +4464,9 @@ func TestOpenAIGatewayServiceRecordUsage_PricingConfigImageBillingUsesImageCount
 // supplies priority request evidence and a default response on an API-key
 // provider. It checks the recorded default tier and base price matching the
 // standard calculator result.
+// TestOpenAIGatewayServiceRecordUsage_ServiceTierDowngradedByUpstreamResponse
+// enables response billing for an API Key Fast request with a default response.
+// It verifies the persisted tier and calculated Standard charge agree.
 func TestOpenAIGatewayServiceRecordUsage_ServiceTierDowngradedByUpstreamResponse(t *testing.T) {
 	usageRepo := &completiontestkit.UsageLogStore{Inserted: true}
 	userRepo := &completiontestkit.UserStore{}
@@ -4430,7 +4486,7 @@ func TestOpenAIGatewayServiceRecordUsage_ServiceTierDowngradedByUpstreamResponse
 		},
 		APIKey:   &apikey.APIKey{ID: 1017},
 		User:     &identity.User{ID: 2017},
-		Provider: &providercore.Record{ID: 3017, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey},
+		Provider: &providercore.Record{ID: 3017, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey, Extra: map[string]any{"openai_response_tier_billing_enabled": true}},
 	})
 
 	require.NoError(t, err)
@@ -4444,12 +4500,23 @@ func TestOpenAIGatewayServiceRecordUsage_ServiceTierDowngradedByUpstreamResponse
 	require.InDelta(t, baseCost.TotalCost, usageRepo.LastLog.TotalCost, 1e-10, "a request served at default must not pay the priority price")
 }
 
-// TestOpenAIRecordResponseTierBilling 检查用量记录和扣费采用同一个结算档位。
+// TestOpenAIRecordResponseTierBilling varies credential types, outbound tiers,
+// response evidence, and the provider setting. It checks usage prices, the single
+// settlement command, and Key quota charges use the selected billing tier.
 func TestOpenAIRecordResponseTierBilling(t *testing.T) {
 	for _, tt := range []struct {
 		name, platform, kind, requested, observed, billed string
 		enabled                                           bool
 	}{
+		{"API Key 关闭时按出站 Fast 结算", capability.PlatformOpenAI, capability.ProviderTypeAPIKey, "priority", "default", "priority", false},
+		{"API Key 关闭时识别 Fast 别名", capability.PlatformOpenAI, capability.ProviderTypeAPIKey, "fast", "default", "fast", false},
+		{"API Key 开启时按响应默认档结算", capability.PlatformOpenAI, capability.ProviderTypeAPIKey, "priority", "default", "default", true},
+		{"API Key 普通请求仍按默认档结算", capability.PlatformOpenAI, capability.ProviderTypeAPIKey, "default", "default", "default", false},
+		{"API Key 未指定档位仍按普通价结算", capability.PlatformOpenAI, capability.ProviderTypeAPIKey, "", "default", "", false},
+		{"API Key 显式 Flex 仍可降档", capability.PlatformOpenAI, capability.ProviderTypeAPIKey, "priority", "flex", "flex", false},
+		{"API Key UltraFast 仍接受默认档", capability.PlatformOpenAI, capability.ProviderTypeAPIKey, "ultrafast", "default", "default", false},
+		{"OAuth 关闭时保留 Fast", capability.PlatformOpenAI, capability.ProviderTypeOAuth, "priority", "default", "priority", false},
+		{"OAuth 开启时按默认响应结算", capability.PlatformOpenAI, capability.ProviderTypeOAuth, "priority", "default", "default", true},
 		{"未指定档位按上游结算", capability.PlatformOpenAI, capability.ProviderTypeAPIKey, "", "ultrafast", "ultrafast", true},
 		{"认可等价价位的实际档位", capability.PlatformOpenAI, capability.ProviderTypeAPIKey, "default", "scale", "scale", true},
 		{"响应别名按优先档结算", capability.PlatformOpenAI, capability.ProviderTypeAPIKey, "", "fast", "priority", true},
@@ -5069,8 +5136,9 @@ func TestV2GPTImageMiniUsesMeasuredImageTokenPrices(t *testing.T) {
 }
 
 // TestOpenAIGatewayServiceRecordUsage_ProviderDefaultFastPricing compares
-// client-selected and policy-forced Fast on providers with different settings.
-// Usage reports the same group cost while settlement uses the selected user base.
+// client-selected and policy-forced Fast on API Key and OAuth providers.
+// Settlement uses catalog Fast prices for enabled API Key providers, while
+// OAuth policy-forced Fast follows the group's Standard-priced Fast rule.
 func TestOpenAIGatewayServiceRecordUsage_ProviderDefaultFastPricing(t *testing.T) {
 	const model = "gpt-5.6-sol"
 	usageRepo := &completiontestkit.UsageLogStore{Inserted: true}
@@ -5108,12 +5176,22 @@ func TestOpenAIGatewayServiceRecordUsage_ProviderDefaultFastPricing(t *testing.T
 		name, requestBody, observedTier, wantTier string
 		enabled                                   bool
 		wantTotal, wantBase                       float64
+		providerType                              string // selected authentication category
+		responseBilling                           bool   // response tier override
 	}{
-		{"explicit_fast", `{"service_tier":"fast"}`, "priority", "priority", true, standardTotal * fastMultiplier, fastCost.TotalCost},
-		{"explicit_priority", `{"service_tier":"priority"}`, "priority", "priority", true, standardTotal * fastMultiplier, fastCost.TotalCost},
-		{"other_provider", `{"service_tier":"fast"}`, "priority", "priority", false, standardTotal * fastMultiplier, standardTotal},
-		{"system_fast", `{"service_tier":"auto"}`, "priority", "priority", true, standardTotal * fastMultiplier, standardTotal},
-		{"upstream_downgrade", `{"service_tier":"fast"}`, "default", "default", true, standardTotal, standardTotal},
+		{"explicit_fast", `{"service_tier":"fast"}`, "priority", "priority", true, standardTotal * fastMultiplier, fastCost.TotalCost, capability.ProviderTypeAPIKey, false},
+		{"explicit_priority", `{"service_tier":"priority"}`, "priority", "priority", true, standardTotal * fastMultiplier, fastCost.TotalCost, capability.ProviderTypeAPIKey, false},
+		{"other_provider", `{"service_tier":"fast"}`, "priority", "priority", false, standardTotal * fastMultiplier, standardTotal, capability.ProviderTypeAPIKey, false},
+		{"key_forced_fast", `{"service_tier":"auto"}`, "priority", "priority", true, standardTotal * fastMultiplier, fastCost.TotalCost, capability.ProviderTypeAPIKey, false},
+		{"key_forced_fast_without_client_tier", `{}`, "priority", "priority", true, standardTotal * fastMultiplier, fastCost.TotalCost, capability.ProviderTypeAPIKey, false},
+		{"key_forced_fast_from_default", `{"service_tier":"default"}`, "priority", "priority", true, standardTotal * fastMultiplier, fastCost.TotalCost, capability.ProviderTypeAPIKey, false},
+		{"key_forced_fast_disabled", `{}`, "priority", "priority", false, standardTotal * fastMultiplier, standardTotal, capability.ProviderTypeAPIKey, false},
+		{"default_echo_keeps_fast", `{"service_tier":"fast"}`, "default", "priority", true, standardTotal * fastMultiplier, fastCost.TotalCost, capability.ProviderTypeAPIKey, false},
+		{"key_forced_fast_default_echo", `{}`, "default", "priority", true, standardTotal * fastMultiplier, fastCost.TotalCost, capability.ProviderTypeAPIKey, false},
+		{"upstream_downgrade", `{"service_tier":"fast"}`, "default", "default", true, standardTotal, standardTotal, capability.ProviderTypeAPIKey, true},
+		{"key_forced_fast_downgraded", `{}`, "default", "default", true, standardTotal, standardTotal, capability.ProviderTypeAPIKey, true},
+		{"oauth_explicit_fast", `{"service_tier":"fast"}`, "priority", "priority", true, standardTotal * fastMultiplier, fastCost.TotalCost, capability.ProviderTypeOAuth, false},
+		{"oauth_policy_fast", `{}`, "priority", "priority", true, standardTotal * fastMultiplier, standardTotal, capability.ProviderTypeOAuth, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			serviceTier := "priority"
@@ -5130,8 +5208,11 @@ func TestOpenAIGatewayServiceRecordUsage_ProviderDefaultFastPricing(t *testing.T
 				Provider: &providercore.Record{
 					ID:       3020,
 					Platform: capability.PlatformOpenAI,
-					Type:     capability.ProviderTypeAPIKey,
-					Extra:    map[string]any{providercore.OpenAIDefaultFastPricingEnabledKey: tc.enabled},
+					Type:     tc.providerType,
+					Extra: map[string]any{
+						providercore.OpenAIDefaultFastPricingEnabledKey:  tc.enabled,
+						providercore.OpenAIResponseTierBillingEnabledKey: tc.responseBilling,
+					},
 				},
 				RequestBody: []byte(tc.requestBody),
 			})

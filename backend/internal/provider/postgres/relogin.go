@@ -12,6 +12,19 @@ import (
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 )
 
+// relogin.go reads email-scoped provider candidates and restores the settings
+// captured by a workspace relogin task. The service compares each candidate's
+// complete workspace and user identity before choosing a replacement; the
+// repository's email query supplies candidates rather than enforcing a unique
+// account per email. The restoration transaction locks the selected replacement
+// and its group memberships before checking the expected credential and settings.
+//
+// Captured proxy selection is restored with the other scheduling settings,
+// including a captured direct connection. Checkpoints created before proxy
+// capture preserve the replacement's proxy. Group changes and the scheduling
+// event share the transaction, and cache publication follows its successful
+// commit so subsequent requests observe the saved configuration.
+
 // FindReloginProviders 在未删除的 OpenAI OAuth 提供商中按完整邮箱查找。
 func (r *ProviderStore) FindReloginProviders(ctx context.Context, email string) ([]providercore.Record, error) {
 	matches, err := r.client.Provider.Query().
@@ -42,7 +55,13 @@ func (r *ProviderStore) FindReloginProviders(ctx context.Context, email string) 
 	return r.RecordsFromEntities(ctx, confirmed)
 }
 
-// RestoreReloginSettings 在同一事务核对账号、恢复配置与分组，并写入调度事件。
+// RestoreReloginSettings restores one identity-checked replacement under a row
+// lock. The supplied credential version and expected settings must still match
+// the stored record and locked group memberships, otherwise the operation
+// returns false without applying desired settings. A captured proxy participates
+// in both comparison and restoration, while legacy checkpoints retain the
+// replacement's current proxy. The transaction saves provider fields, group
+// associations, and the scheduling event before publishing the refreshed cache.
 func (r *ProviderStore) RestoreReloginSettings(
 	ctx context.Context,
 	id int64,
@@ -97,6 +116,15 @@ func (r *ProviderStore) RestoreReloginSettings(
 		update.ClearLoadFactor()
 	} else {
 		update.SetLoadFactor(*desired.LoadFactor)
+	}
+	// Proxy capture distinguishes intentional direct egress from legacy task
+	// settings, which retain the replacement's current proxy when no observation exists.
+	if desired.ProxyCaptured {
+		if desired.ProxyID == nil {
+			update.ClearProxyID()
+		} else {
+			update.SetProxyID(*desired.ProxyID)
+		}
 	}
 	if desired.ExpiresAt == nil {
 		update.ClearExpiresAt()

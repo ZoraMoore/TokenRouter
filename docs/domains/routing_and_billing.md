@@ -97,8 +97,8 @@
 Fast 与服务档位结算：
 
 - 分组通过 `openai_fast_policy` 配置跟随请求、强制 Fast、强制 Ultra Fast 或关闭加速；全局、分组与 Key 级完整优先级及旧布尔字段兼容见 [Fast 与 Ultra Fast 策略](../interfaces/openai_upstream.md#openai_fast_policy)。
-- OpenAI 计费档位从低到高为 Flex、Standard、Fast、Ultrafast。上游明确报告较低档位时按该档位结算，Codex OAuth 的 `default` 回显通常沿用出站档位。提供商开启[响应档位计费](../interfaces/openai_upstream.md#openai_fast_policy)后，上游声明可用于升档，OAuth 的 `default` 按普通档结算。
-- 提供商开启 `openai_default_fast_pricing_enabled` 后，客户主动选 Fast、最终以 Fast 执行且采用 Token 计费时，用户侧按对应模型的目录 Fast 单价计算。WebSocket 逐轮记录策略前的客户选择，HTTP 记录原始请求字段或 Messages 的 Fast 表达。目录有价时这条规则优先于免费 Fast。查不到目录价时继续按下述分组规则处理，提供商统计始终使用分组费用。
+- OpenAI 计费档位从低到高为 Flex、Standard、Fast、Ultrafast。关闭响应档位计费时，API Key 的 Fast 请求遇到 `default` 回显按出站 Fast 结算，Codex OAuth 的 `default` 回显沿用出站档位。其他明确的较低响应档位按该档位结算。提供商开启[响应档位计费](../interfaces/openai_upstream.md#openai_fast_policy)后，上游声明可用于升档，OAuth 的 `default` 按普通档结算。
+- 提供商开启 `openai_default_fast_pricing_enabled` 且最终按 Fast 做 Token 结算时，API Key 提供商按模型目录的 Fast 单价向用户计费，涵盖客户端、网站 Key、分组和系统策略开启的 Fast。OAuth 提供商还要求客户原始请求明确选择 Fast，WebSocket 按轮次保留这一选择。目录有价时该规则优先于免费 Fast，缺价时按下述分组规则处理。提供商统计使用分组费用。EDU `edu_plus` OAuth 账号在转发前关闭加速，按默认档执行和结算。
 - 免费 Fast 由关联价格配置的 `free_openai_fast` 控制，默认关闭。可信的认证和计费上下文确认开关已启用，且 OpenAI 最终按 `priority` 或 `fast` 计价时，用户扣款按同一模型、价卡、长上下文、分时和高峰规则重算为 Standard。出站档位沿用路由策略。Usage Log 的 `total_cost`、提供商统计与额度仍记 Fast 成本，`actual_cost`、余额、订阅分配和 Key 配额用 Standard 价。
 - 缺少 Standard 价格时按缺价零成本流程记录。此开关只适用于 OpenAI 路线的 Fast 结算。
 
@@ -160,6 +160,7 @@ Fast 与服务档位结算：
 
 `reference_model` 与单价继承：
 
+- 分组 8、24、45 的 `gpt-6.3-astra` 单模型 token 价卡用 `price_multiplier` 调整公开售价。余额付款人已有该分组的专属倍率时，按专属倍率结算，跳过这张价卡的折扣（大于 0 且小于 1）。判断依据是是否设置专属倍率，即使数值与分组基础倍率相同也适用。长上下文、Fast、套餐和其他模型沿用各自规则。
 - 价格条目的 `reference_model` 指向同一配置快照内的具体目标模型，目标的单价、计费模式、区间、分时、缓存和服务层级倍率一并生效。来源支持末尾通配符，目标必须具体且不能命中任何映射来源；映射条目不可叠加覆盖，目标缺价时保持缺价。结算和媒体目录查价使用目标查价型号，Usage Log 保留请求模型链；提供商成本规则独立计算且拒绝 `reference_model`。
 - 手填单价（含 0）覆盖基础价。未填区间桶、区间倍率及未命中区间的请求回退价卡默认价，再回退内置价；仅设 Fast/Flex、Max 或分时倍率的条目继承内置价格桶、来源和模式，不会给缺价模型赋予免费基础价；无基础价的纯倍率区间返回 `ErrModelPricingUnavailable`。
 - 提供商 `rate_multiplier` 只影响提供商成本统计和额度累计，不影响用户扣款；Qoder 沿用同一价格回退规则。`PricingAt` 为零时价格配置分时关闭（目录分时独立算时刻；网关在结算开始时读取配置级设置，认证快照不含分组价格字段）。

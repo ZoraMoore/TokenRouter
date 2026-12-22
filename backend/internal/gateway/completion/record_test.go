@@ -299,12 +299,12 @@ func (r *recordFundingReader) ResolveUsableSubscriptionForGroup(_ context.Contex
 	return r.subscription, r.subscriptionErr
 }
 
-// Resolve traces the payer, group, and supplied group fallback before returning
+// ResolveRate traces the payer, group, and supplied group fallback before returning
 // the configured user multiplier. The shared trace lets tests observe whether
 // subscription selection suppresses or precedes this balance lookup.
-func (r *recordFundingReader) Resolve(_ context.Context, userID, groupID int64, fallback float64) float64 {
+func (r *recordFundingReader) ResolveRate(_ context.Context, userID, groupID int64, fallback float64) billing.GroupRateSelection {
 	*r.events = append(*r.events, fmt.Sprintf("rate(%d,%d,%g)", userID, groupID, fallback))
-	return r.rate
+	return billing.GroupRateSelection{Multiplier: r.rate, Personal: true}
 }
 
 // TestRecordPreliminaryFunding characterizes both protocol entrypoints with

@@ -37,6 +37,9 @@ type ResolvedPricing = purepricing.ResolvedPricing
 // configuration group.
 type PricingInput struct {
 	Model string // full requested model identity
+	// PersonalRate identifies an explicit payer override. Public quotes and
+	// subscription pricing retain the ordinary group discount.
+	PersonalRate bool
 	// GroupID selects shared pricing configuration during Resolve. Nil skips that
 	// lookup; a non-nil value is passed to the reader as supplied.
 	GroupID *int64 // shared price configuration group
@@ -128,7 +131,7 @@ func (r *PriceResolver) Resolve(ctx context.Context, input PricingInput) *Resolv
 	if r != nil && input.GroupID != nil {
 		if source, ok := r.pricingConfigs.(groupPricingSnapshotSource); ok {
 			lookupModel, configPricing, settings, _, _ := source.ResolveGroupModelPricingSnapshot(ctx, *input.GroupID, input.Model, 0)
-			return r.resolveFromSelectedCard(input.Model, lookupModel, configPricing, settings)
+			return r.resolveFromSelectedCard(input.Model, lookupModel, input.cardForRate(configPricing), settings)
 		}
 	}
 	return r.ResolveWithBillingSettings(ctx, input, r.BillingSettings(ctx, input.GroupID))
@@ -156,7 +159,39 @@ func (r *PriceResolver) ResolveWithBillingSettings(
 			configPricing = r.LookupConfigPricingNormalized(ctx, *input.GroupID, input.Model)
 		}
 	}
-	return r.resolveFromSelectedCard(input.Model, lookupModel, configPricing, settings)
+	return r.resolveFromSelectedCard(input.Model, lookupModel, input.cardForRate(configPricing), settings)
+}
+
+// cardForRate keeps a personal balance rate from stacking with the Astra
+// group discount. The three groups sell the same model at different public
+// rates, while a payer with an individual agreement keeps that rate even
+// when it exceeds the public offer.
+//
+// Only the discount on the exact token card is removed. The request keeps
+// the same unit prices, context tiers and service-tier rules. Reference
+// targets, wildcard cards, free prices and markups retain their own terms.
+func (input PricingInput) cardForRate(card *ModelPricingEntry) *ModelPricingEntry {
+	if !input.PersonalRate || input.GroupID == nil || card == nil || card.BillingMode != purepricing.BillingModeToken {
+		return card
+	}
+	// These are the Codex Pro balanced, unrestricted ChatGPT Pro and GPT
+	// API groups. Other groups have independent pricing agreements.
+	switch *input.GroupID {
+	case 8, 24, 45:
+	default:
+		return card
+	}
+	const model = "gpt-6.3-astra"
+	if purepricing.NormalizePriceModelName(input.Model) != model || len(card.Models) != 1 ||
+		purepricing.NormalizePriceModelName(card.Models[0]) != model ||
+		card.PriceMultiplier == nil || *card.PriceMultiplier <= 0 || *card.PriceMultiplier >= 1 {
+		return card
+	}
+	// Replace only the multiplier pointer on a private copy. The shared
+	// snapshot still supplies the public price to concurrent callers.
+	personal := *card
+	personal.PriceMultiplier = nil
+	return &personal
 }
 
 // resolveFromSelectedCard combines an already-selected configured card and

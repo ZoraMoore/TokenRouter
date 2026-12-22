@@ -20,7 +20,7 @@ import (
 // collections distinct from supplied empty collections.
 //
 // Conversion builds relation wrappers around the caller's record and reuses
-// its maps, scalar pointers, proxy and group configuration until JSON
+// its maps, scalar pointers, proxy and active group settings until JSON
 // marshaling finishes. The caller keeps that data stable during encoding.
 // Repeated provider pointers reuse one wire node, but cyclic relations still
 // fail JSON encoding. Decoding reconstructs relation slices and restores
@@ -87,10 +87,10 @@ type providerWire struct {
 }
 
 // groupWire wraps group settings with the ProviderGroups member required by
-// cached JSON. Encoding keeps GroupConfig shared and leaves the compatibility
+// cached JSON. Encoding borrows the provider view and leaves the compatibility
 // relation member nil.
 type groupWire struct {
-	// GroupConfig is the caller's shared group configuration during encoding and
+	// GroupConfig is the group view for provider storage during encoding and
 	// the decoded configuration returned directly by decodeGroup.
 	*accessview.GroupConfig // wrapped routing group configuration
 	// ProviderGroups stays nil in encodeGroup, causing the stored compatibility
@@ -122,11 +122,19 @@ type recordSnapshot struct {
 }
 
 // encodeGroup wraps a group configuration for the cached JSON representation.
-// Nil groups stay nil, and supplied configurations remain shared while the
-// compatibility ProviderGroups field stays nil.
+// Providers can come from a previous cache version or a direct update, so
+// both relation paths omit disabled lists even outside database hydration.
+// Nil groups stay nil and the compatibility ProviderGroups field stays nil.
 func encodeGroup(group *accessview.GroupConfig) *groupWire {
 	if group == nil {
 		return nil
+	}
+	if !group.ModelsListConfig.Enabled && len(group.ModelsListConfig.Models) > 0 {
+		// Only the slice header needs clearing. Copy the outer value so
+		// concurrent readers and the administrator's draft retain their list.
+		view := *group
+		view.ModelsListConfig.Models = nil
+		group = &view
 	}
 	return &groupWire{GroupConfig: group}
 }
@@ -156,7 +164,7 @@ func MarshalProviderRecord(value *provider.Record) ([]byte, error) {
 // Registering a wire node before traversing memberships makes repeated
 // provider pointers reuse the same node. Relation slices are allocated only
 // for non-nil input so empty and absent relations remain distinguishable.
-// Credential maps, scalar pointers, proxies and group configurations stay
+// Credential maps, scalar pointers, proxies and active group settings stay
 // shared until marshaling finishes; this memoization does not make JSON
 // cycles encodable.
 func recordToWire(value *provider.Record, seen map[*provider.Record]*providerWire) *providerWire {

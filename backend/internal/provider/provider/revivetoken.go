@@ -16,6 +16,19 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/provider/operation"
 )
 
+// revivetoken.go performs bounded archive queries and asynchronous pool
+// operations against ReviveToken. Archive discovery sends the selected email,
+// provider ID, and complete workspace ID as filters, then checks the returned
+// ChatGPT user identity locally. Multiple archives for the same binding are
+// reported as ambiguous rather than selected by response order.
+//
+// Pagination retains the initial result count and checks repeated archive IDs
+// for changes to the selected identity. Successful discovery returns an archive ID,
+// which is distinct from the upstream workspace and the local provider ID.
+// Mutations carry durable idempotency keys and accept only their expected HTTP
+// status, while bounded response parsing keeps external response bodies out of
+// public errors.
+
 const (
 	reviveBaseURL   = "https://revivetoken.scienceedu.me"
 	revivePageSize  = 100
@@ -55,14 +68,30 @@ func (c *ReviveClient) Configured() bool {
 	return c != nil && c.apiKey != ""
 }
 
-func (c *ReviveClient) FindAccount(ctx context.Context, email string) (string, error) {
+// FindAccount returns the unique external archive for a selected provider's
+// complete workspace identity. The remote filters reduce the candidate set,
+// and local checks enforce exact membership even when an older service ignores
+// those filters. Repeated identical archive rows across pages are tolerated,
+// while conflicting identities for the selected archive or distinct matching
+// archives produce explicit errors. The initial total controls pagination, and changes
+// to that total require retrying discovery before any external mutation.
+func (c *ReviveClient) FindAccount(ctx context.Context, identity providercore.ReviveAccountIdentity) (string, error) {
+	identity.Email = strings.ToLower(strings.TrimSpace(identity.Email))
+	identity.WorkspaceID = strings.TrimSpace(identity.WorkspaceID)
+	identity.ChatGPTUserID = strings.TrimSpace(identity.ChatGPTUserID)
+	if err := identity.ValidateBinding(); err != nil {
+		return "", err
+	}
 	var match string
+	seen := make(map[string]providercore.ReviveAccountIdentity)
 	firstTotal := -1
 	for page := 1; ; page++ {
 		query := url.Values{
-			"email":     {email},
-			"page":      {strconv.Itoa(page)},
-			"page_size": {strconv.Itoa(revivePageSize)},
+			"email":        {identity.Email},
+			"provider_id":  {strconv.FormatInt(identity.ProviderID, 10)},
+			"workspace_id": {identity.WorkspaceID},
+			"page":         {strconv.Itoa(page)},
+			"page_size":    {strconv.Itoa(revivePageSize)},
 		}
 		var data reviveAccountPage
 		if err := c.request(ctx, http.MethodGet, "/api/v1/accounts?"+query.Encode(), "", http.StatusOK, &data); err != nil {
@@ -82,15 +111,28 @@ func (c *ReviveClient) FindAccount(ctx context.Context, email string) (string, e
 			items = data.Accounts
 		}
 		for _, item := range items {
-			if !strings.EqualFold(strings.TrimSpace(item.Email), email) {
+			id := reviveEntityID(item.ID, item.AccountID)
+			observed := providercore.ReviveAccountIdentity{Email: strings.ToLower(strings.TrimSpace(item.Email)),
+				WorkspaceID: strings.TrimSpace(item.WorkspaceID), ChatGPTUserID: strings.TrimSpace(item.ChatGPTUserID)}
+			if item.ProviderID != nil {
+				observed.ProviderID = *item.ProviderID
+			}
+			matches := item.ProviderID != nil && *item.ProviderID == identity.ProviderID && identity.MatchesWorkspace(item)
+			if !reviveIDPattern.MatchString(id) {
+				if matches {
+					return "", operation.NeedsAction("ReviveToken 返回的匹配档案 ID 无效")
+				}
 				continue
 			}
-			id := reviveEntityID(item.ID, item.AccountID)
-			if !reviveIDPattern.MatchString(id) {
-				return "", operation.NeedsAction("ReviveToken 返回的档案 ID 无效")
+			if previous, exists := seen[id]; exists && previous != observed && (previous == identity || matches) {
+				return "", operation.RetryLater("ReviveToken 档案身份在分页期间发生变化")
+			}
+			seen[id] = observed
+			if !matches {
+				continue
 			}
 			if match != "" && id != match {
-				return "", operation.NeedsAction("相同邮箱匹配多个 ReviveToken 档案")
+				return "", operation.NeedsAction("相同提供商和完整工作区身份匹配多个 ReviveToken 档案")
 			}
 			match = id
 		}
@@ -99,7 +141,7 @@ func (c *ReviveClient) FindAccount(ctx context.Context, email string) (string, e
 		}
 	}
 	if match == "" {
-		return "", operation.NeedsAction("ReviveToken 没有匹配的完整邮箱档案")
+		return "", operation.NeedsAction("ReviveToken 没有匹配当前提供商和完整工作区身份的档案")
 	}
 	return match, nil
 }

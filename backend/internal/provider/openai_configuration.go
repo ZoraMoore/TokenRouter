@@ -33,7 +33,7 @@ const (
 
 	// OpenAIResponseTierBillingEnabledKey opts in to billing from a provider's response tier.
 	OpenAIResponseTierBillingEnabledKey = "openai_response_tier_billing_enabled"
-	// OpenAIDefaultFastPricingEnabledKey opts in to catalog pricing for client-requested Fast.
+	// OpenAIDefaultFastPricingEnabledKey opts in to catalog pricing for eligible Fast turns.
 	OpenAIDefaultFastPricingEnabledKey = "openai_default_fast_pricing_enabled"
 )
 
@@ -61,8 +61,9 @@ func (r *Record) OpenAIResponseTierBillingEnabled() bool {
 }
 
 // OpenAIDefaultFastPricingEnabled reports whether this OpenAI API Key or OAuth
-// provider opts in to catalog pricing for client-requested Fast. The switch
-// requires a stored boolean true and defaults to false.
+// provider opts in to catalog Fast prices. API Key providers use the final Fast
+// tier, while OAuth providers require explicit client Fast. The switch requires
+// a stored boolean true and defaults to false.
 func (r *Record) OpenAIDefaultFastPricingEnabled() bool {
 	return r.supportsOpenAIBillingConfiguration() && r.GetExtraBool(OpenAIDefaultFastPricingEnabledKey)
 }

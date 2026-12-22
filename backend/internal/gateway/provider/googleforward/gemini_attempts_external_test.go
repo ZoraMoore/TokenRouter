@@ -1959,6 +1959,36 @@ func TestGeminiMessagesForwardsThinkingBudget(t *testing.T) {
 	require.Contains(t, recorder.Body.String(), "answer")
 }
 
+// TestGeminiForwardNativeInlineData checks the HTTP body received by a Gemini
+// upstream for a two-image request. Both images must reach the provider with
+// REST field names and the original client buffer must remain reusable.
+func TestGeminiForwardNativeInlineData(t *testing.T) {
+	const request = `{"contents":[{"role":"user","parts":[
+		{"inline_data":{"mime_type":"image/png","data":"YWJj"}},
+		{"text":"Compare the two images."},
+		{"inlineData":{"mime_type":"image/jpeg","data":"ZGVm"}}
+	]}]}`
+	stub := &geminiCompatHTTPUpstreamStub{response: &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{},
+		Body:       io.NopCloser(strings.NewReader(`{"candidates":[{"content":{"parts":[{"text":"answer"}]},"finishReason":"STOP"}]}`)),
+	}}
+	svc := newGeminiFixture(geminiDependencies{httpUpstream: stub, cfg: &googleforward.Options{}})
+	c, _ := newGeminiNativeTestContext(t)
+	body := []byte(request)
+	_, err := svc.ForwardNative(context.Background(), gatewayhttp.NewGoogleBoundary(c, svc.Options, false),
+		geminiPoolModeAPIKeyProvider(), "gemini-4-hydrogen", "generateContent", false, body)
+	require.NoError(t, err)
+	sent, err := io.ReadAll(stub.lastReq.Body)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"contents":[{"role":"user","parts":[
+		{"inlineData":{"mimeType":"image/png","data":"YWJj"}},
+		{"text":"Compare the two images."},
+		{"inlineData":{"mimeType":"image/jpeg","data":"ZGVm"}}
+	]}]}`, string(sent))
+	require.Equal(t, request, string(body))
+}
+
 // TestGeminiForwardNativeSamplingFieldSpellings crosses both config and topP
 // spellings with known support enabled/disabled. Captured topP presence follows
 // capability, temperature remains, and the original client body retains its

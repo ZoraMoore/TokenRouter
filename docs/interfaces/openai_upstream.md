@@ -159,7 +159,7 @@ OpenAI OAuth `credentials.plan_type` 去除首尾空白并忽略大小写后等�
 
 公开分组接口不暴露该管理字段。认证快照缓存与失效见[提供商调度与缓存一致性](../architecture/provider_scheduling_and_cache.md)。
 
-管理员可在 OpenAI OAuth 或 API Key 提供商的“调度与容错”中开启“UltraFast 档位计费”（`extra.openai_response_tier_billing_enabled`，默认关闭）。开启后按上游已知的 `service_tier` 结算，可升档或降档。Responses 流从终态事件读取，Chat Completions 从响应读取。值缺失或无法识别时沿用出站档位。开启时 OAuth 的 `default` 按普通价结算。关闭时不因上游返回 UltraFast 而升档，OAuth 的 `default` 回显沿用出站档位。
+管理员可在 OpenAI OAuth 或 API Key 提供商的“调度与容错”中开启“UltraFast 档位计费”（`extra.openai_response_tier_billing_enabled`，默认关闭）。开启后按上游已知的 `service_tier` 结算，可升档或降档。Responses 流从终态事件读取，Chat Completions 从响应读取。值缺失或无法识别时沿用出站档位。开启时 OAuth 的 `default` 按普通价结算。关闭时，API Key 提供商最终发出的档位为 `priority` 或 `fast` 且上游回显 `default`，仍按出站 Fast 档位结算，适用于客户端和网站 Key 等策略开启的 Fast。OAuth 的 `default` 回显沿用出站档位，API Key 的明确 `flex` 降档和 UltraFast 请求按较低响应档位结算。原始响应档位继续用于诊断。
 
 价格配置可用 `free_openai_fast` 将适用的 Fast 用户费用按 Standard 重算。出站 `service_tier` 继续按上面的路由规则处理。[Fast 结算](../domains/routing_and_billing.md#openai_fast_settlement)
 

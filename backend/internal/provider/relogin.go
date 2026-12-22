@@ -13,6 +13,19 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/provider/operation"
 )
 
+// relogin.go coordinates identity-checked provider replacement through durable
+// ReviveToken operations. One email can own several independent workspaces, so
+// archive discovery and replacement selection compare the complete workspace
+// and ChatGPT user identities. The selected provider ID identifies the old pool
+// binding during discovery, while each later stage verifies its expected old,
+// removed, or replacement binding before progressing.
+//
+// Checkpoints retain the selected identity, external operation keys, and the
+// settings needed for restoration. Provider configuration changes during a run
+// stop restoration through the existing credential and settings checks. Proxy
+// capture is marked separately so older checkpoints keep the replacement's
+// proxy when their stored settings contain no proxy observation.
+
 const (
 	reloginDeletePending = "relogin_delete_pending"
 	reloginWaitDelete    = "relogin_wait_delete"
@@ -50,16 +63,30 @@ type adminReloginProviders struct {
 	*Admin
 }
 
-// ReviveAccount 是 ReviveToken 中保存号池绑定和登录资料状态的档案。
+// ReviveAccount describes an external archive's identity, pool binding, and
+// saved-login availability. WorkspaceID is the complete upstream ChatGPT
+// account ID, while ID and AccountID identify the external archive itself.
 type ReviveAccount struct {
 	ID              string            `json:"id"`
 	AccountID       string            `json:"account_id"`
 	Email           string            `json:"email"`
+	WorkspaceID     string            `json:"workspace_id"`    // complete upstream workspace identity
+	ChatGPTUserID   string            `json:"chatgpt_user_id"` // upstream user identity check
 	CredentialSaved bool              `json:"credentials_saved"`
 	PoolState       string            `json:"pool_state"`
 	ProviderID      *int64            `json:"provider_id"`
 	LastOperation   *ReviveOperation  `json:"last_operation"`
 	Operations      []ReviveOperation `json:"operations"`
+}
+
+// ReviveAccountIdentity identifies one selected provider and its upstream
+// workspace. Email can be shared across workspaces; WorkspaceID and
+// ChatGPTUserID together identify the membership that the operation preserves.
+type ReviveAccountIdentity struct {
+	Email         string // canonical complete account email
+	ProviderID    int64  // selected old provider binding
+	WorkspaceID   string // complete upstream workspace identity
+	ChatGPTUserID string // upstream user identity check
 }
 
 // ReviveOperation 是 ReviveToken 接受的移除或重新登录操作。
@@ -73,7 +100,10 @@ type ReviveOperation struct {
 // ReviveToken 提供档案读取和异步重登操作。
 type ReviveToken interface {
 	Configured() bool
-	FindAccount(context.Context, string) (string, error)
+	// FindAccount returns the unique archive bound to the selected provider,
+	// complete email, workspace, and ChatGPT user. Missing fields or ambiguous
+	// complete bindings return an error before pool mutation.
+	FindAccount(context.Context, ReviveAccountIdentity) (string, error)
 	GetAccount(context.Context, string) (ReviveAccount, error)
 	DeletePoolAccount(context.Context, string, string) (string, error)
 	SyncAccount(context.Context, string, string) (string, error)
@@ -97,12 +127,17 @@ type reloginState struct {
 	ReplacementSettings ReloginSettings `json:"replacement_settings"`
 }
 
-// ReloginSettings 是替换提供商时恢复的分组、调度和到期配置。
+// ReloginSettings captures group, proxy, scheduling, and expiry configuration
+// for restoration after replacing the selected upstream workspace provider.
 type ReloginSettings struct {
-	GroupIDs           []int64    `json:"group_ids"`
-	Concurrency        int        `json:"concurrency"`
-	Priority           int        `json:"priority"`
-	LoadFactor         *int       `json:"load_factor"`
+	GroupIDs    []int64 `json:"group_ids"`
+	Concurrency int     `json:"concurrency"`
+	Priority    int     `json:"priority"`
+	LoadFactor  *int    `json:"load_factor"`
+	ProxyID     *int64  `json:"proxy_id,omitempty"` // captured outbound proxy selection
+	// ProxyCaptured distinguishes an observed direct connection from an older
+	// checkpoint that never recorded a proxy. Older checkpoints retain the current proxy.
+	ProxyCaptured      bool       `json:"proxy_captured,omitempty"`
 	ExpiresAt          *time.Time `json:"expires_at"`
 	AutoPauseOnExpired bool       `json:"auto_pause_on_expired"`
 	Schedulable        bool       `json:"schedulable"`
@@ -243,6 +278,13 @@ func (s *ReloginService) availability() error {
 	return nil
 }
 
+// preflight binds one current upstream 401 to a unique local workspace and
+// external archive. It rejects missing workspace identity before external
+// discovery, and rejects duplicate local memberships even when only one archive
+// was returned. The final detail read verifies the selected provider binding
+// and saved-login availability before returning an eligible preview item.
+// Group validation and archive reads leave the selected provider unchanged.
+// Later stages repeat identity checks against their checkpoint before mutation.
 func (s *ReloginService) preflight(ctx context.Context, providerID int64) (*Record, string, error) {
 	if err := s.availability(); err != nil {
 		return nil, "", err
@@ -261,11 +303,21 @@ func (s *ReloginService) preflight(ctx context.Context, providerID int64) (*Reco
 		}
 		return record, "", operation.RetryLater("无法核对账号分组")
 	}
-	accountID, err := s.remote.FindAccount(ctx, email)
+	identity := ReviveAccountIdentity{Email: email, ProviderID: providerID,
+		WorkspaceID:   strings.TrimSpace(record.GetCredential("chatgpt_account_id")),
+		ChatGPTUserID: strings.TrimSpace(record.GetCredential("chatgpt_user_id"))}
+	if err := identity.ValidateBinding(); err != nil {
+		return record, "", err
+	}
+	state := reloginState{Email: email, ChatGPTAccountID: identity.WorkspaceID, ChatGPTUserID: identity.ChatGPTUserID}
+	if _, err := s.findReloginWorkspace(ctx, state, providerID); err != nil {
+		return record, "", err
+	}
+	accountID, err := s.remote.FindAccount(ctx, identity)
 	if err != nil {
 		return record, "", err
 	}
-	state := reloginState{AccountID: accountID, Email: email}
+	state.AccountID = accountID
 	account, err := s.verifiedAccount(ctx, state)
 	if err != nil {
 		return record, "", err
@@ -394,13 +446,21 @@ func (s *ReloginService) verifyLocalRemoval(ctx context.Context, id int64) error
 	return operation.RetryLater("等待号池确认失效记录已移除")
 }
 
+// verifiedAccount checks the checkpoint's archive and complete workspace
+// identity against a fresh external detail response. Stage-specific callers
+// separately check the changing pool binding, so the same identity check also
+// applies after removal and after synchronization returns a new provider ID.
+// Missing identity evidence is rejected just like a conflicting field. This
+// prevents an archive reassignment from authorizing work on another membership
+// while retaining the same email or external archive ID.
 func (s *ReloginService) verifiedAccount(ctx context.Context, state reloginState) (ReviveAccount, error) {
 	account, err := s.remote.GetAccount(ctx, state.AccountID)
 	if err != nil {
 		return ReviveAccount{}, err
 	}
-	if account.ID != state.AccountID || normalizeReloginEmail(account.Email) != state.Email {
-		return ReviveAccount{}, operation.NeedsAction("ReviveToken 档案与当前账号的邮箱或档案 ID 不一致")
+	identity := ReviveAccountIdentity{Email: state.Email, WorkspaceID: state.ChatGPTAccountID, ChatGPTUserID: state.ChatGPTUserID}
+	if account.ID != state.AccountID || !identity.MatchesWorkspace(account) {
+		return ReviveAccount{}, operation.NeedsAction("ReviveToken 档案与当前账号的邮箱、完整工作区或用户身份不一致")
 	}
 	if !account.CredentialSaved {
 		return ReviveAccount{}, operation.NeedsAction("ReviveToken 档案缺少已保存的登录资料")
@@ -434,21 +494,58 @@ func (s *ReloginService) verifyReloginReplacement(ctx context.Context, state rel
 	return err
 }
 
-func (s *ReloginService) loadReloginReplacement(ctx context.Context, state reloginState, id int64) (*Record, error) {
+// findReloginWorkspace selects one exact workspace membership from all records
+// sharing the checkpoint email. Other workspace IDs are independent candidates
+// and do not contribute to the duplicate count. The expected provider ID must
+// belong to that membership, and duplicate complete identities require operator
+// resolution even when one duplicate has the expected ID. A missing new binding
+// remains retryable, while an existing binding whose identity differs is an
+// explicit identity error rather than a wait for another record.
+func (s *ReloginService) findReloginWorkspace(ctx context.Context, state reloginState, id int64) (*Record, error) {
+	identity := ReviveAccountIdentity{Email: state.Email, WorkspaceID: state.ChatGPTAccountID, ChatGPTUserID: state.ChatGPTUserID}
+	if normalizeReloginEmail(state.Email) == "" || strings.TrimSpace(state.ChatGPTAccountID) == "" || strings.TrimSpace(state.ChatGPTUserID) == "" {
+		return nil, operation.NeedsAction("账号缺少完整工作区或 ChatGPT 用户身份")
+	}
 	matches, err := s.providers.FindReloginProviders(ctx, state.Email)
 	if err != nil {
 		return nil, operation.RetryLater("暂时无法核对重新导入的账号")
 	}
-	if len(matches) == 0 {
-		return nil, operation.RetryLater("等待新账号出现在号池")
+	var selected *Record
+	for i := range matches {
+		candidate := &matches[i]
+		belongs := MatchesReloginEmail(candidate, state.Email) && identity.MatchesWorkspace(ReviveAccount{
+			Email: reloginEmail(candidate), WorkspaceID: candidate.GetCredential("chatgpt_account_id"), ChatGPTUserID: candidate.GetCredential("chatgpt_user_id")})
+		if candidate.ID == id && !belongs {
+			return nil, operation.NeedsAction("选中号池绑定的完整工作区或用户身份不一致")
+		}
+		if !belongs {
+			continue
+		}
+		if selected != nil {
+			return nil, operation.NeedsAction("号池存在多个完全相同的工作区身份绑定")
+		}
+		selected = candidate
 	}
-	if len(matches) != 1 || matches[0].ID != id || !MatchesReloginEmail(&matches[0], state.Email) {
-		return nil, operation.NeedsAction("号池中的完整邮箱没有唯一匹配的新绑定")
+	if selected == nil {
+		return nil, operation.RetryLater("等待对应工作区的新账号出现在号池")
 	}
-	r := &matches[0]
-	if (state.ChatGPTAccountID != "" && state.ChatGPTAccountID != strings.TrimSpace(r.GetCredential("chatgpt_account_id"))) ||
-		(state.ChatGPTUserID != "" && state.ChatGPTUserID != strings.TrimSpace(r.GetCredential("chatgpt_user_id"))) {
-		return nil, operation.NeedsAction("新账号的 OpenAI 身份与失效账号不一致")
+	if selected.ID != id {
+		return nil, operation.NeedsAction("对应工作区的号池绑定与选中的提供商 ID 不一致")
+	}
+	return selected, nil
+}
+
+// loadReloginReplacement verifies an exact workspace binding and its current
+// health after synchronization. Identity and uniqueness errors propagate from
+// the shared selector before the replacement's active status is considered.
+// A replacement that immediately reports another upstream 401 requires
+// operator attention even when synchronization returned success. Active status
+// is required for restoring settings, while the administrator's scheduling
+// switch remains available for the scheduled-versus-manual restoration rules.
+func (s *ReloginService) loadReloginReplacement(ctx context.Context, state reloginState, id int64) (*Record, error) {
+	r, err := s.findReloginWorkspace(ctx, state, id)
+	if err != nil {
+		return nil, err
 	}
 	if verifiedRelogin401(r) || (r.Status == StatusActive && r.TempUnschedulableUntil != nil && time.Now().Before(*r.TempUnschedulableUntil) && relogin401Pattern.MatchString(strings.ToLower(strings.TrimSpace(r.TempUnschedulableReason)))) {
 		return nil, operation.NeedsAction("重新登录的账号再次出现上游 HTTP 401，请人工检查")
@@ -457,6 +554,29 @@ func (s *ReloginService) loadReloginReplacement(ctx context.Context, state relog
 		return nil, operation.NeedsAction("重新登录的账号当前不是启用状态")
 	}
 	return r, nil
+}
+
+// ValidateBinding checks that archive discovery has every selected identity
+// field. Complete workspace and user identifiers are bounded before they enter
+// query parameters, and missing fields require operator correction.
+func (i ReviveAccountIdentity) ValidateBinding() error {
+	if i.ProviderID <= 0 || normalizeReloginEmail(i.Email) == "" ||
+		strings.TrimSpace(i.WorkspaceID) == "" || strings.TrimSpace(i.ChatGPTUserID) == "" ||
+		len(i.WorkspaceID) > 256 || len(i.ChatGPTUserID) > 256 ||
+		strings.ContainsAny(i.WorkspaceID+i.ChatGPTUserID, " \t\r\n") {
+		return operation.NeedsAction("账号缺少有效的提供商 ID、完整邮箱、完整工作区或 ChatGPT 用户身份")
+	}
+	return nil
+}
+
+// MatchesWorkspace compares a complete email, workspace, and ChatGPT user
+// identity with an archive. Empty identifiers never establish a match, while
+// the provider binding remains available for each lifecycle stage to check.
+func (i ReviveAccountIdentity) MatchesWorkspace(account ReviveAccount) bool {
+	email := normalizeReloginEmail(i.Email)
+	workspace, user := strings.TrimSpace(i.WorkspaceID), strings.TrimSpace(i.ChatGPTUserID)
+	return email != "" && workspace != "" && user != "" &&
+		email == normalizeReloginEmail(account.Email) && workspace == strings.TrimSpace(account.WorkspaceID) && user == strings.TrimSpace(account.ChatGPTUserID)
 }
 
 func (s *ReloginService) restoreRelogin(ctx context.Context, state reloginState, scheduled bool) error {
@@ -544,6 +664,9 @@ func normalizeReloginEmail(value string) string {
 	return value
 }
 
+// reloginSettingsOf captures independent group and pointer settings from a
+// provider. Sorted unique group IDs stabilize comparisons, and ProxyCaptured
+// records that even a nil proxy was observed for this snapshot.
 func reloginSettingsOf(p *Record) ReloginSettings {
 	groups := slices.Clone(p.GroupIDs)
 	slices.Sort(groups)
@@ -552,22 +675,39 @@ func reloginSettingsOf(p *Record) ReloginSettings {
 		Concurrency:        p.Concurrency,
 		Priority:           p.Priority,
 		LoadFactor:         clonePointer(p.LoadFactor),
+		ProxyID:            clonePointer(p.ProxyID),
+		ProxyCaptured:      true,
 		ExpiresAt:          clonePointer(p.ExpiresAt),
 		AutoPauseOnExpired: p.AutoPauseOnExpired,
 		Schedulable:        p.Schedulable,
 	}
 }
 
-// Matches 比较恢复任务会写入的分组和调度字段。
+// Matches compares the configuration a restoration task can replace with the
+// provider's current settings. A newly captured proxy is part of that comparison,
+// including nil for direct egress, so an administrator's later proxy edit stops
+// restoration. Older checkpoints omit ProxyCaptured and compare their remaining
+// settings while retaining the current proxy. Group IDs are compared after
+// normalization, and expiry timestamps use instant equality rather than their
+// serialized timezone spelling or pointer identity.
 func (s ReloginSettings) Matches(p *Record) bool {
 	if p == nil {
 		return false
 	}
 	actual := reloginSettingsOf(p)
 	return s.Concurrency == actual.Concurrency && s.Priority == actual.Priority &&
+		(!s.ProxyCaptured || reloginProxyEqual(s.ProxyID, actual.ProxyID)) &&
 		reloginLoadEqual(s.LoadFactor, actual.LoadFactor) && reloginExpiryEqual(s.ExpiresAt, actual.ExpiresAt) &&
 		s.AutoPauseOnExpired == actual.AutoPauseOnExpired && s.Schedulable == actual.Schedulable &&
 		slices.Equal(s.GroupIDs, actual.GroupIDs)
+}
+
+// reloginProxyEqual compares captured proxy choices, including direct connections.
+func reloginProxyEqual(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
 }
 
 func reloginLoadEqual(a, b *int) bool {

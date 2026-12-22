@@ -12,9 +12,10 @@ import (
 // image billing dimensions. An upstream tier declaration can show that a
 // requested premium tier was served at a cheaper level. Billing accepts known
 // downward changes and retains the request for equal, more expensive, unknown,
-// or absent declarations. OAuth-like OpenAI providers treat a default response
-// echo as nonauthoritative, while an explicit cheaper tier still changes the
-// recorded charge category.
+// or absent declarations. With response billing disabled, OpenAI API Key Fast
+// requests keep their outbound tier on a default echo. OAuth-like OpenAI
+// providers retain their outbound tier on that echo for every request tier.
+// Explicit cheaper declarations such as flex still change the charge category.
 //
 // Image dimensions are normalized before cost calculation so decoded output
 // sizes can determine the billing tier. normalizeResult mutates the captured
@@ -161,12 +162,22 @@ func (s *Recorder) normalizeResult(r *Result, a *ProviderSnapshot, openAI bool, 
 	return resolution
 }
 
-// resolveOpenAIServiceTierBilling 处理响应结算开关与 Codex OAuth 的 default 回显。
+// resolveOpenAIServiceTierBilling selects the OpenAI charge tier using the
+// executing provider's response-billing setting and the credential's OAuth rule.
+// With response billing disabled, API Key Fast requests retain their outbound
+// priority or fast tier when the response declares default, and OAuth retains
+// its existing default-echo handling for every outbound tier. Other declarations
+// follow the generic downgrade resolver. Enabling response billing selects a
+// recognized response tier, while a missing or unknown declaration falls back
+// to the outbound tier.
 func resolveOpenAIServiceTierBilling(oauthLike, responseBilling bool, requested, observed string) ServiceTierBillingResolution {
 	if responseBilling {
 		observed = openai.ObservedServiceTier(observed)
 	}
-	if !responseBilling && oauthLike && CodexOAuthResponseTierIsNonAuthoritative(observed) {
+	// Apply the provider's Fast billing choice to final outbound evidence so
+	// website Key policies and client-requested Fast produce the same charge tier.
+	keepOutboundOnDefault := oauthLike || isOpenAIFastBillingTier(requested)
+	if !responseBilling && keepOutboundOnDefault && CodexOAuthResponseTierIsNonAuthoritative(observed) {
 		return ServiceTierBillingResolution{Requested: normalizeBillingServiceTier(requested), Observed: normalizeBillingServiceTier(observed), Billing: normalizeBillingServiceTier(requested)}
 	}
 	resolution := ResolveBillingServiceTier(requested, observed)

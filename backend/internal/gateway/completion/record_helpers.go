@@ -311,15 +311,15 @@ func (s *Recorder) resolveSubscription(ctx context.Context, key *KeySnapshot, cu
 }
 
 // resolveUserGroupRateMultiplier delegates balance pricing to the optional rate
-// reader. An absent reader returns the supplied group default; configured reader
+// reader. An absent reader returns the supplied group default. Configured reader
 // behavior determines how unavailable user overrides resolve to that fallback.
-func (s *Recorder) resolveUserGroupRateMultiplier(ctx context.Context, userID, groupID int64, fallback float64) float64 {
+func (s *Recorder) resolveUserGroupRateMultiplier(ctx context.Context, userID, groupID int64, fallback float64) billing.GroupRateSelection {
 	// Optional balance-rate resolution leaves the group price intact when no
 	// reader was bound; subscription selection is performed independently by callers.
 	if s.rates == nil {
-		return fallback
+		return billing.GroupRateSelection{Multiplier: fallback}
 	}
-	return s.rates.Resolve(ctx, userID, groupID, fallback)
+	return s.rates.ResolveRate(ctx, userID, groupID, fallback)
 }
 
 // resolveConfigPricingForUsage returns a configured card and its catalog identity.
@@ -330,7 +330,7 @@ func (s *Recorder) resolveConfigPricingForUsage(ctx context.Context, model strin
 		return nil, model
 	}
 	gid := key.Group.ID
-	resolved := s.resolver.Resolve(ctx, PricingInput{Model: model, GroupID: &gid})
+	resolved := s.resolver.Resolve(ctx, PricingInput{Model: model, GroupID: &gid, PersonalRate: key.personalRate})
 	if resolved.LookupModel != nil {
 		model = *resolved.LookupModel
 	}

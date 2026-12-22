@@ -1440,7 +1440,7 @@
 
     <KeyCcSwitchImportModal
       :key-row="pendingCcsRow"
-      :groups="groups"
+      :groups="groupsWithModels.length ? groupsWithModels : groups"
       :public-settings="publicSettings"
       @close="closeCcsClientSelect"
     />
@@ -1450,6 +1450,9 @@
       :open="groupSelectorKeyId !== null"
       :selected-key="selectedKeyForGroup"
       :options="allGroupOptions"
+      :loading="groupsLoading"
+      :failed="groupsLoadFailed"
+      @retry="loadGroups"
       :position="dropdownPosition"
       @select="changeGroup"
     />
@@ -1672,6 +1675,12 @@ const columns = computed<Column[]>(() =>
 // subscriptions separately constrain editing choices without narrowing list filters.
 const apiKeys = ref<ApiKey[]>([])
 const groups = ref<Group[]>([])
+// Group metadata loads independently from the model catalog used by client setup.
+const groupsLoading = ref(false)
+const groupsLoadFailed = ref(false)
+const groupsWithModels = ref<Group[]>([])
+let groupsRequestID = 0
+let groupModelsRequest: Promise<void> | null = null
 // formGroups is separate from list-filter groups so a selected subscription narrows form
 // bindings while the table retains all visible routing groups.
 const formGroups = ref<Group[]>([])
@@ -2315,22 +2324,46 @@ const loadUsageStats = async (items: ApiKey[], controller: AbortController) => {
   }
 }
 
-// loadGroups fetches groups visible to the selected ownership scope. Automatic and balance
-// forms reuse them, while subscription forms retain their separately filtered list; failures
-// log the error and keep previous groups.
+// loadGroups retrieves lightweight choices and records failures for the retry control.
 const loadGroups = async () => {
+  const requestID = ++groupsRequestID
+  groupsWithModels.value = []
+  groupModelsRequest = null
+  groupsLoading.value = true
+  groupsLoadFailed.value = false
   try {
-    const available = await userGroupsAPI.getAvailable(scope.value)
+    const available = await userGroupsAPI.getAvailable(scope.value, undefined, false)
+    if (requestID !== groupsRequestID) return
     groups.value = available
-    // Automatic and balance modes reuse the visible scope groups; subscription mode keeps its separately restricted choices when the general list reloads.
+    // Automatic and balance forms use the metadata choices.
     if (formData.value.billing_mode !== 'subscription') {
       formGroups.value = available
     }
   } catch (error) {
-    // Retain the last successful group choices when retrieval fails, allowing
-    // existing list labels and automatic or balance drafts to remain populated.
+    if (requestID === groupsRequestID) groupsLoadFailed.value = true
     console.error('Failed to load groups:', error)
+  } finally {
+    if (requestID === groupsRequestID) groupsLoading.value = false
   }
+}
+
+// Client setup loads the full model catalog; obsolete scope responses are discarded.
+const loadGroupModels = () => {
+  if (groupModelsRequest) return groupModelsRequest
+  const requestID = groupsRequestID
+  const request: Promise<void> = userGroupsAPI
+    .getAvailable(scope.value)
+    .then((available) => {
+      if (requestID === groupsRequestID) groupsWithModels.value = available
+    })
+    .catch((error) => {
+      console.error('Failed to load group models:', error)
+    })
+    .finally(() => {
+      if (groupModelsRequest === request) groupModelsRequest = null
+    })
+  groupModelsRequest = request
+  return groupModelsRequest
 }
 
 // loadFormGroups updates edit choices for the current billing selection using an independent
@@ -2356,7 +2389,7 @@ const loadFormGroups = async () => {
 
   formGroupsLoading.value = true
   try {
-    const available = await userGroupsAPI.getAvailable(scope.value, subscriptionID)
+    const available = await userGroupsAPI.getAvailable(scope.value, subscriptionID, false)
     // Subscription changes and dialog closure invalidate this sequence; discard
     // the obsolete result before pruning bindings in a later form draft.
     if (requestID !== formGroupsRequestID) return
@@ -2440,6 +2473,7 @@ const loadPublicSettings = async () => {
 const openUseKeyModal = (key: ApiKey) => {
   selectedKey.value = key
   showUseKeyModal.value = true
+  void loadGroupModels()
 }
 
 // closeUseKeyModal hides client instructions and releases their selected key record.
@@ -2643,6 +2677,7 @@ const openGroupSelector = (key: ApiKey) => {
       }
     }
     groupSelectorKeyId.value = key.id
+    if (groupsLoadFailed.value && !groupsLoading.value) void loadGroups()
   }
 }
 
@@ -3072,12 +3107,19 @@ const resetRateLimitUsage = async () => {
 
 // Selected single and composite group views combine loaded catalog metadata with key
 // redirects before passing capabilities to client configuration instructions.
-const selectedKeyGroup = computed(() => resolveKeyGroupWithModels(selectedKey.value, groups.value))
+const selectedKeyGroup = computed(() =>
+  resolveKeyGroupWithModels(
+    selectedKey.value,
+    groupsWithModels.value.length ? groupsWithModels.value : groups.value,
+  ),
+)
 const selectedCompositeGroups = computed(() =>
   (selectedKey.value?.composite_groups ?? []).map((binding) => ({
     ...binding,
     group: groupForKeyConfig(
-      groups.value.find((group) => group.id === binding.group_id) ?? binding.group,
+      groupsWithModels.value.find((group) => group.id === binding.group_id) ??
+        binding.group ??
+        groups.value.find((group) => group.id === binding.group_id),
       selectedKey.value?.model_mapping,
     ),
   })),
@@ -3086,6 +3128,7 @@ const selectedCompositeGroups = computed(() =>
 // importToCcswitch selects the target key row to open KeyCcSwitchImportModal.
 const importToCcswitch = (row: ApiKey) => {
   pendingCcsRow.value = row
+  void loadGroupModels()
 }
 
 // closeCcsClientSelect closes KeyCcSwitchImportModal and releases its pending key record.

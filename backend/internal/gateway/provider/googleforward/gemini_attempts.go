@@ -123,8 +123,8 @@ func (s *Gemini) validateUpstreamBaseURL(raw string) (string, error) {
 
 // ForwardNative executes generateContent, streamGenerateContent, or countTokens
 // for a selected provider. Missing model, action, or body receives a local
-// Google error, and native part/signature cleanup precedes attribute
-// preparation.
+// Google error. Inline media field normalization, empty turn removal and
+// signature cleanup precede attribute preparation.
 //
 // Project-bearing OAuth generation can use an upstream stream independently of
 // client mode. Insufficient OAuth counting scope selects a local estimate with
@@ -149,11 +149,10 @@ func (s *Gemini) ForwardNative(ctx context.Context, output Output, provider *gat
 		return nil, c.GoogleError(http.StatusBadRequest, "Request body is empty")
 	}
 
-	// Use filtered native parts when JSON cleanup succeeds; failed cleanup
-	// retains the supplied body so its remaining validation stays with
-	// subsequent request preparation.
-	if filteredBody, err := gemini.FilterEmptyParts(body); err == nil {
-		body = filteredBody
+	// Normalize attachments once before building upstream attempts. On a
+	// decoding error keep the original bytes for subsequent request validation.
+	if normalized, err := gemini.NormalizeNativeParts(body); err == nil {
+		body = normalized
 	}
 
 	switch action {

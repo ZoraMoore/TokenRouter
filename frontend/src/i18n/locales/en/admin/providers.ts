@@ -986,7 +986,7 @@ export default {
         'Text protocol routing is not applicable when text generation is disabled.',
       ultrafastBilling: 'UltraFast tier billing',
       ultrafastBillingDesc:
-        'Use the service_tier from the upstream response for billing. If it is missing or unrecognized, use the tier sent upstream. If the final tier is ultrafast, input, output, cache reads and cache writes each cost 6× their standard token rate.',
+        'When enabled, bill using the upstream response service_tier. A missing or unknown response tier uses the outbound tier. When disabled, API Key priority/fast requests keep Fast billing on a default response. If the final tier is ultrafast, input, output, cache reads and cache writes each cost 6× their standard token rate.',
       imagesGIFEnabled: 'GIF generation',
       imagesGIFEnabledDesc:
         'Enabled by default. Disable this for upstreams that do not support animated GIF output.',
