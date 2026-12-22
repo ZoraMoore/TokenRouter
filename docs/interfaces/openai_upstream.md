@@ -181,6 +181,12 @@ OpenAI OAuth `credentials.plan_type` 去除首尾空白并忽略大小写后等�
 
 提供商显式启用 `extra.openai_astra_audio` 后，Chat 转 Responses 将 WAV、MP3 分别写成 `audio/wav` 和 `audio/mpeg` 的内联 `audio_url`。原生 Chat 保留嵌套结构。HTTP 每请求按解码后音频合计 20 MiB 限制，超限返回 413，非法来源或编码返回 400。音频文件引用在归属与上游可见性验证完成前拒绝。
 
+### Astra MP4 暂存
+
+1. 配置专用 `ASTRA_VIDEO_REDIS_URL`。单机设置 `ASTRA_VIDEO_STORAGE=local`，私有暂存目录可用 `ASTRA_VIDEO_DIR` 指定。每台主机需要 `ffprobe`。两节点使用 `s3` 和同一 Redis，配齐 `ASTRA_VIDEO_BUCKET`、`ASTRA_VIDEO_ENDPOINT`（HTTPS）、`ASTRA_VIDEO_REGION`、`ASTRA_VIDEO_ACCESS_KEY`、`ASTRA_VIDEO_SECRET_KEY`。为私有桶的 `astra/` 前缀设置生命周期清理。
+2. `ASTRA_VIDEO_ENABLED=true` 允许新工作。默认关闭。上传用 `POST /v1/files`，提交 `purpose=user_data` 和一个 MP4。单文件 32 MiB，上传按上限预占，用户最多 64 MiB 或 64 份，集群最多 128 MiB 或 1024 份。每节点最多两个并发读写任务。
+3. 归属按团队、用户、原始 Key 和凭据指纹核对。上传完成 15 分钟后失效，读取不续期。`DELETE /v1/files/:file_id` 停止新读取，保留已有读租约。关闭新工作后仍可删除，物理删除成功后释放配额。
+
 ## 远程压缩协议
 
 TokenRouter 同时支持原生 Remote Compaction V2 与旧版 `/responses/compact`，两者语义相同但链路独立：

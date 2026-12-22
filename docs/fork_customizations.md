@@ -42,6 +42,7 @@
 
 | 功能 | 上游与二开的分工 | 核对入口 |
 | --- | --- | --- |
+| Astra MP4 文件 | 共享配额与租约，按原始 Key 校验归属。 | [入口](../backend/internal/gateway/httpapi/astra_files.go) · [存储](../backend/internal/gateway/video/store.go) · [验证](../backend/internal/gateway/video/store_test.go) |
 | Astra 音频 | Chat 转 Responses 保持音频字节与顺序。 | [编码](../backend/internal/protocol/codec/responses/legalize.go) · [样本验证](../backend/internal/protocol/codec/responses/request_encode_test.go) |
 | Astra 持久推理 | 分组单独允许，按固定上限降级或拒绝，保留请求档位。 | [规则](interfaces/openai_upstream.md#openai_fast_policy) · [策略](../backend/internal/gateway/requeststate/persistent.go) · [验证](../backend/internal/gateway/requeststate/persistent_test.go) |
 | Gemini 原生内联图片 | 部分上游会忽略下划线写法的图片字段。网关转发前统一使用 `inlineData` 和 `mimeType`，兼容客户端混用两种写法。 | [字段规则](interfaces/gemini_upstream.md#gemini_protocol_dispatch) · [请求处理](../backend/internal/protocol/gemini/empty_parts.go) · [双图转发测试](../backend/internal/gateway/provider/googleforward/gemini_attempts_external_test.go) |

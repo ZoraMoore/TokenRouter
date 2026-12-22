@@ -114,6 +114,7 @@ LABEL org.opencontainers.image.source="https://github.com/TokenFlux/TokenRouter"
 # Install runtime dependencies
 RUN apk add --no-cache \
     ca-certificates \
+    ffmpeg \
     tzdata \
     su-exec \
     libpq \

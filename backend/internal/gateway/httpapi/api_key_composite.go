@@ -184,6 +184,9 @@ func GetCompositeModelFromContext(c *gin.Context) (clientModel, actualModel stri
 
 // IsCompositeKeyNoModelEndpoint reports whether an endpoint uses key identity or aggregates all group mappings.
 func IsCompositeKeyNoModelEndpoint(method, path string) bool {
+	if method == http.MethodPost && path == "/v1/files" || videoFileDelete(method, path) {
+		return true
+	}
 	if IsCompositeKeyModelListEndpoint(method, path) || IsAPIKeyUsageRequest(method, path) {
 		return true
 	}
@@ -209,6 +212,9 @@ func IsCompositeKeyModelListEndpoint(method, path string) bool {
 // Usage, batch management, and video task reads can operate after consumption
 // eligibility ends. Model lists still require key quota, balance, and subscription checks.
 func IsCompositeKeyBillingBypassEndpoint(method, path string) bool {
+	if videoFileDelete(method, path) {
+		return true
+	}
 	if IsAPIKeyUsageRequest(method, path) {
 		return true
 	}

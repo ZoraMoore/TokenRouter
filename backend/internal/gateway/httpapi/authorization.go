@@ -160,7 +160,8 @@ func NewAPIKeyAuthorization(apiKeyService *apikey.APIKeyService, subscriptionSer
 		ApplyAPIKeyModelRedirect(c, apiKey)
 		// Existing results and usage remain accessible after consumption eligibility
 		// ends; identity checks still apply before these operations bypass funding enforcement.
-		skipBilling := IsAPIKeyUsageRequest(c.Request.Method, c.Request.URL.Path) ||
+		skipBilling := videoFileDelete(c.Request.Method, c.Request.URL.Path) ||
+			IsAPIKeyUsageRequest(c.Request.Method, c.Request.URL.Path) ||
 			IsBatchImageBillingBypassRequest(c.Request.Method, c.Request.URL.Path) ||
 			(apiKey.IsComposite && IsGrokVideoTaskRead(c.Request.Method, c.Request.URL.Path))
 

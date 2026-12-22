@@ -138,6 +138,12 @@ func RegisterGatewayRoutes(engine *gin.Engine, endpoints RouteEndpoints, options
 		}
 	}
 
+	// File bodies carry no model. Authenticate and reserve key capacity
+	// before parsing multipart data, leaving inference protocol checks to Responses.
+	files := r.Group("/v1/files", clientRequestID, options.APIKeyAuth)
+	files.POST("", astraFile)
+	files.DELETE("/:file_id", astraFile)
+
 	// The /v1 group serves the standard client protocol endpoints.
 	gateway := r.Group("/v1")
 	gateway.Use(bodyLimit)
