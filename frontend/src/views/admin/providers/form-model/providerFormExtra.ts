@@ -51,6 +51,7 @@ export interface OpenAICreateExtraDraft {
   providerCategory: 'oauth-based' | 'apikey' | 'bedrock' | 'service_account' // selected form category
   responsesWSConnectionMode: ResponsesWSConnectionMode // persisted connection policy
   openaiPassthroughEnabled: boolean // direct forwarding toggle
+  astraFeatures?: Record<string, boolean> // Explicit Astra capability settings.
   // openAIResponseTierBillingEnabled selects the response service tier for API Key and OAuth billing.
   openAIResponseTierBillingEnabled: boolean
   openaiFlattenNamespacesEnabled: boolean // OAuth namespace flattening
@@ -114,6 +115,10 @@ export const buildOpenAICreateExtra = (
   } else {
     delete extra.openai_passthrough
     delete extra.openai_oauth_passthrough
+  }
+  for (const feature of ['persistent', 'codex_persistent', 'audio', 'video']) {
+    if (draft.astraFeatures?.[feature]) extra[`openai_astra_${feature}`] = true
+    else delete extra[`openai_astra_${feature}`]
   }
   applyOpenAIResponseTierBilling(extra, draft.type, draft.openAIResponseTierBillingEnabled)
 
@@ -472,6 +477,7 @@ export function applyProviderExtraPatch(
     tlsFingerprintProfileId,
     tlsFingerprintRouterId,
     openaiPassthroughEnabled,
+    astraFeatures,
     openAIResponseTierBillingEnabled,
     openaiFlattenNamespacesEnabled,
     editPlanType,
@@ -646,6 +652,10 @@ export function applyProviderExtraPatch(
     } else {
       delete newExtra.openai_passthrough
       delete newExtra.openai_oauth_passthrough
+    }
+    for (const feature of ['persistent', 'codex_persistent', 'audio', 'video']) {
+      if (astraFeatures.value?.[feature]) newExtra[`openai_astra_${feature}`] = true
+      else delete newExtra[`openai_astra_${feature}`]
     }
     applyOpenAIResponseTierBilling(newExtra, provider.type, openAIResponseTierBillingEnabled.value)
     if (provider.type === 'oauth' && openaiFlattenNamespacesEnabled.value) {

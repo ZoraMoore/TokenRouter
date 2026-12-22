@@ -6,6 +6,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/completion"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/moderation"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
@@ -41,7 +42,8 @@ type EntryKey struct {
 // EntryGroup supplies the group policy values inherited by per-turn execution
 // hooks.
 type EntryGroup struct {
-	Platform string // group compatible request platform
+	Persistent requeststate.PersistentPolicy // authenticated Astra reasoning permissions
+	Platform   string                        // group compatible request platform
 	// MaxReasoningEffort, MaxReasoningEffortOverLimit, and ReasoningEffortMappings
 	// define inherited reasoning policy. These values are passed together to each
 	// selected attempt's normalization hooks.
@@ -144,6 +146,7 @@ type EntryCyberSnapshot struct {
 // EntryHooks supplies the callback sequence used by one selected provider
 // attempt.
 type EntryHooks struct {
+	Persistent requeststate.PersistentPolicy // authenticated Astra reasoning permissions
 	// ContextForTurn shares one logical request's telemetry capture across
 	// retries. The turn number is local to this selected provider attempt.
 	ContextForTurn func(int) context.Context // logical turn context resolver

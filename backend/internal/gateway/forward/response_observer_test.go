@@ -96,3 +96,17 @@ func TestOpenAIResponseObserverAcceptsUltrafast(t *testing.T) {
 	observer.ObserveOpenAI([]byte(`{"type":"response.completed","response":{"model":"gpt-6.2-sol","service_tier":"ultrafast"}}`), "response.completed")
 	require.Equal(t, "ultrafast", observer.ServiceTier())
 }
+
+// TestReasoningDeadlineEvidence distinguishes an ordinary success from an
+// upstream deadline. Expiry belongs to that turn alone and resets on retry.
+func TestReasoningDeadlineEvidence(t *testing.T) {
+	var observer ResponseObserver
+	observer.ObserveOpenAI([]byte(`{"status":"completed"}`), "")
+	require.Empty(t, observer.ReasoningDeadline)
+	observer.ObserveOpenAI([]byte(`{"response":{"output":[{"type":"reasoning_deadline","deadline":12345}],"incomplete_details":{"reason":"reasoning_deadline_exceeded"}}}`), "response.incomplete")
+	require.Equal(t, "12345", observer.ReasoningDeadline)
+	require.True(t, observer.DeadlineExceeded)
+	observer.Reset()
+	require.Empty(t, observer.ReasoningDeadline)
+	require.False(t, observer.DeadlineExceeded)
+}

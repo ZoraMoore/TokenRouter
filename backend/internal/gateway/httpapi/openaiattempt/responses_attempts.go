@@ -17,6 +17,7 @@ import (
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
 	gatewaycapture "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	textflow "github.com/TokenFlux/TokenRouter/internal/gateway/text"
 	"github.com/TokenFlux/TokenRouter/internal/identity/httpapi/authctx"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
@@ -196,6 +197,12 @@ func (b *responsesAttemptBridge) Select(excluded map[int64]struct{}) (textflow.R
 	)
 	b.provider = b.selection.Provider
 	b.attemptBody = b.forwardBody
+	// A cached sticky selection must satisfy the same capability and final
+	// model checks as a newly ranked candidate before any body is forwarded.
+	if feature := requeststate.AstraCapability(b.Context()); feature != "" && (!b.provider.View().SupportsAstra(feature) || !gatewaycapture.ExecutionModelPolicy(b.provider).AllowsProtocol(b.Context(), b.reqModel)) {
+		return b.skipIncompatible(forwardcore.OpenAIHTTPContinuationUnsupportedReason, "No compatible Astra provider for "+feature), nil
+	}
+
 	if b.previousResponseID != "" && !gatewaycapture.ExecutionProtocolTarget(b.provider).SupportsHTTPResponsesContinuation() {
 		return b.skipIncompatible(forwardcore.OpenAIHTTPContinuationUnsupportedReason, "previous_response_id requires a native Responses API-key provider with HTTP continuation enabled"), nil
 	}
@@ -235,6 +242,11 @@ func (b *responsesAttemptBridge) Select(excluded map[int64]struct{}) (textflow.R
 // precedence over a simple 502 fallback. Local queue rejection retains its 429
 // response when immediate replacement selection reports no available providers.
 func (b *responsesAttemptBridge) SelectionFailure(err error, excludedCount int, last *textflow.AttemptFailure) {
+	if feature := requeststate.AstraCapability(b.Context()); feature != "" && errors.Is(err, scheduler.ErrNoAvailableProviders) {
+		b.binding().handleStreamingAwareError(b.c, 503, "server_error", "No compatible Astra provider for "+feature, *b.streamStarted)
+		return
+	}
+
 	if queueErr := providerQueueRejection(err, last); queueErr != nil {
 		if gatewayhttp.FailoverClientGone(b.c) {
 			return
@@ -367,6 +379,14 @@ func (b *responsesAttemptBridge) Forward() textflow.ResponseOutcome {
 		}()
 		return b.binding().forward(b.c.Request.Context(), b.c, b.provider, attemptBody)
 	}()
+	// Disabled is a Codex wire spelling. The audited label describes forwarding
+	// only and does not assert that the provider returned a deadline.
+	if feature := requeststate.AstraCapability(b.Context()); b.result != nil && (feature == requeststate.CodexPersistentCapability || feature == requeststate.PersistentCapability) {
+		mode := "persistent"
+		b.result.ReasoningEffort = &mode
+		b.result.RequestedReasoningEffort = &mode
+	}
+
 	if gatewayhttp.GetOpsCyberPolicy(b.c) != nil {
 		// Compute the payload digest only when a Cyber policy mark is present on
 		// the request context, avoiding eager SHA-256 hashing on ordinary attempts.

@@ -32,6 +32,14 @@ import (
 // nested value permits the flat field; missing, none, minimal or unrecognized
 // reporting values return nil after normalization.
 func ExtractOpenAIReasoningEffortFromBody(body []byte) *string {
+	// Replay can replace a root deadline with fixed effort. Inspect ordered
+	// updates only when the wire contains an experiment or replay input.
+	if gjson.GetBytes(body, "reasoning.experimental.persistent").Exists() || gjson.GetBytes(body, `input.#(type=="configuration_update")`).Exists() {
+		if mode := LastReasoning(body, false); mode != "" {
+			return &mode
+		}
+	}
+
 	reasoningEffort := firstNonBlankStringField(body, "reasoning.effort", "reasoning_effort")
 	if reasoningEffort != "" {
 		normalized := openai.NormalizeRecordedReasoningEffort(reasoningEffort)
@@ -72,6 +80,14 @@ func ExtractGeminiReasoningEffortFromBody(body []byte) *string {
 // nonblank OpenAI, Anthropic output_config, or Gemini thinkingLevel effort;
 // missing or unrecognized values return nil, and model suffixes supply no value.
 func CanonicalRequestedReasoningEffort(body []byte) *string {
+	// Replay can replace a root deadline with fixed effort. Inspect ordered
+	// updates only when the wire contains an experiment or replay input.
+	if gjson.GetBytes(body, "reasoning.experimental.persistent").Exists() || gjson.GetBytes(body, `input.#(type=="configuration_update")`).Exists() {
+		if mode := LastReasoning(body, false); mode != "" {
+			return &mode
+		}
+	}
+
 	raw := firstNonBlankStringField(
 		body,
 		"reasoning.effort",

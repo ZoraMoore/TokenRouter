@@ -265,3 +265,7 @@ API Key 认证缓存版本为 `48`（`KeyApiKeyAuthSnapshotVersion`），快照�
 - 测试与调度差异：管理端提供商测试成功只说明测试所用协议可用，实际调度仍按请求 endpoint 判断能力。
 
 相关文档：[网关请求生命周期](gateway_request_lifecycle.md)、[网关策略控制](../domains/gateway_policy_controls.md)、[提供商维护](../operations/provider_maintenance.md)。
+
+## Astra 提供商资格
+
+调度快照在 `extra` 中保留 `openai_astra_` 前缀下登记的能力布尔值。配置缺失视为关闭。选择时同时检查凭据类型、协议与最终映射型号，沿用提供商编辑后的快照失效流程。具体开关见 [OpenAI 上游](../interfaces/openai_upstream.md#openai_fast_policy)。

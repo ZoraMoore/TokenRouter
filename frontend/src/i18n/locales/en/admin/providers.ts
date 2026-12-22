@@ -984,6 +984,11 @@ export default {
       textRouteForceChatCompletions: 'Force Chat Completions',
       textRouteTextDisabledHint:
         'Text protocol routing is not applicable when text generation is disabled.',
+      astra_persistent: 'Astra · Persistent reasoning',
+      astra_codex_persistent: 'Astra · Codex persistent reasoning',
+      astra_audio: 'Astra · Audio input',
+      astra_video: 'Astra · Hosted video',
+      astraHint: 'Enable only after verifying this account.',
       ultrafastBilling: 'UltraFast tier billing',
       ultrafastBillingDesc:
         'When enabled, bill using the upstream response service_tier. A missing or unknown response tier uses the outbound tier. When disabled, API Key priority/fast requests keep Fast billing on a default response. If the final tier is ultrafast, input, output, cache reads and cache writes each cost 6× their standard token rate.',

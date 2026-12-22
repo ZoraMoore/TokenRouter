@@ -580,6 +580,23 @@
                 <ProviderOperationList :operations="trafficPushOperations" />
               </div>
             </template>
+            <template
+              v-if="provider.platform === 'openai' && ['oauth', 'apikey'].includes(provider.type)"
+            >
+              <SettingToggleRow
+                v-for="feature in [
+                  'persistent',
+                  provider.type === 'oauth' ? 'codex_persistent' : 'video',
+                  'audio',
+                ]"
+                :id="`edit-astra-${feature}`"
+                :key="feature"
+                :model-value="astraFeatures[feature] === true"
+                :label="t(`admin.providers.openai.astra_${feature}`)"
+                :hint="t('admin.providers.openai.astraHint')"
+                @update:model-value="astraFeatures[feature] = $event"
+              />
+            </template>
             <SettingToggleRow
               v-if="
                 provider.platform === 'openai' &&
@@ -1322,6 +1339,7 @@ const {
   customBaseUrlEnabled,
   customBaseUrl,
   openaiPassthroughEnabled,
+  astraFeatures,
   openAIResponseTierBillingEnabled,
   openaiFlattenNamespacesEnabled,
   editPlanType,

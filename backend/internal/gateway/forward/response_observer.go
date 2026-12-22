@@ -3,6 +3,8 @@ package forward
 import (
 	"strings"
 
+	"github.com/tidwall/gjson"
+
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 )
@@ -25,6 +27,11 @@ import (
 
 // ResponseObserver records model and tier evidence for one forwarding attempt or turn.
 type ResponseObserver struct {
+	// ReasoningDeadline retains provider evidence separately from the mode sent
+	// by the gateway. A missing output item leaves confirmation unknown.
+	ReasoningDeadline string
+	DeadlineExceeded  bool // provider reported deadline exhaustion
+
 	model protocol.ResponseModelObserver // protocol model declaration observer
 
 	// firstTier and firstTierConflict retain nonterminal tier agreement, while
@@ -62,6 +69,25 @@ func (o *ResponseObserver) ObserveOpenAI(payload []byte, eventType string) {
 		eventType = openai.OpenAIChatCompletionServiceTierEventType(payload)
 	}
 	o.model.ObserveOpenAI(payload, eventType)
+	// Only an output item carrying a deadline confirms activation. A request
+	// echo or successful status alone cannot establish that execution mode.
+	if eventType == "" || strings.HasPrefix(eventType, "response.output_item.") || isUpstreamResponseModelTerminalEvent(eventType) {
+		root := gjson.ParseBytes(payload)
+		if response := root.Get("response"); response.IsObject() {
+			root = response
+		}
+		if root.Get("incomplete_details.reason").String() == "reasoning_deadline_exceeded" {
+			o.DeadlineExceeded = true
+		}
+		item := root.Get("item")
+		if !item.Exists() {
+			item = root.Get(`output.#(type=="reasoning_deadline")`)
+		}
+		if item.Get("type").String() == "reasoning_deadline" && item.Get("deadline").String() != "" {
+			o.ReasoningDeadline = item.Get("deadline").String()
+		}
+	}
+
 	terminal := isUpstreamResponseModelTerminalEvent(eventType)
 	// Responses 的早期事件会回显请求档位。终态可能只声明实际档位，省略模型。
 	if !terminal && strings.TrimSpace(eventType) != "" {

@@ -80,7 +80,11 @@ func (p ModelPolicy) AllowsProtocol(ctx context.Context, model string) bool {
 	}
 	source, _ := requeststate.ClientProtocolFromContext(ctx)
 	snapshot := p.CandidateSnapshot()
-	if model == "" || snapshot.ModelProtocols == nil {
+	feature := requeststate.AstraCapability(ctx)
+	if feature != "" && !p.Record.SupportsAstra(feature) {
+		return false
+	}
+	if model == "" || (feature == "" && snapshot.ModelProtocols == nil) {
 		if source == "" {
 			return true
 		}
@@ -98,7 +102,10 @@ func (p ModelPolicy) AllowsProtocol(ctx context.Context, model string) bool {
 			}
 		}
 	}
-	_, ok := plan.ResolveCandidate(snapshot)
+	candidate, ok := plan.ResolveCandidate(snapshot)
+	if feature != "" {
+		return ok && candidate.Models.ProviderMappedModel == requeststate.AstraModel && (candidate.UpstreamProtocol == protocol.ProtocolOpenAIResponses || candidate.UpstreamProtocol == protocol.ProtocolResponsesWebSocket || feature == requeststate.AudioCapability && candidate.UpstreamProtocol == protocol.ProtocolOpenAIChatCompletions)
+	}
 	return ok
 }
 

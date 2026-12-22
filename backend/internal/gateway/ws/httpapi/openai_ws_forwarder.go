@@ -104,6 +104,13 @@ func resolveOpenAIWSTurnModels(provider *gatewayprovider.ExecutionProvider, hook
 	if upstreamModel == "" {
 		upstreamModel = routingModel
 	}
+	if hooks != nil {
+		policy := hooks.Persistent
+		policy.Model = requestedModel
+		if requeststate.LastReasoning(payload, policy.Codex && requestedModel == requeststate.AstraModel) == "persistent" && (upstreamModel != requeststate.AstraModel || !provider.View().SupportsAstra(policy.Capability(payload))) {
+			return "", "", gatewayhttp.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "Persistent reasoning unavailable for this provider or mapped model", nil)
+		}
+	}
 	return routingModel, upstreamModel, nil
 }
 

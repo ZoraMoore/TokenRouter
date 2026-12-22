@@ -5,6 +5,7 @@ import (
 	"time"
 
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 )
 
@@ -19,6 +20,7 @@ import (
 // OpenAIIngressHooks carries HTTP-adapter turn policy, logical request context,
 // and lifecycle callbacks.
 type OpenAIIngressHooks struct {
+	Persistent requeststate.PersistentPolicy // authenticated Astra reasoning permissions
 	// ContextForTurn optionally attaches the logical turn's telemetry and model
 	// attributes to execution. Entry supplies it so provider retries share one
 	// child request identity.

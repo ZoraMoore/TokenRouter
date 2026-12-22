@@ -15,6 +15,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/billing"
 	"github.com/TokenFlux/TokenRouter/internal/egress"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/admission"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/clientmeta"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/completion"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/failover"
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
@@ -167,6 +168,11 @@ func (p openAIWSHTTPBackend) Access(c *gin.Context) (*gatewayws.EntryKey, bool) 
 	}
 	if key.Group != nil {
 		out.Group = &gatewayws.EntryGroup{
+			Persistent: requeststate.PersistentPolicy{
+				Allowed: key.Group.RoutingPolicy.Enabled && key.Group.RoutingPolicy.FeaturesConfig["allow_persistent"] == true,
+				Codex:   c.Request != nil && clientmeta.IsCodexOfficialClientByHeaders(c.GetHeader("User-Agent"), c.GetHeader("originator")),
+				Max:     key.Group.MaxReasoningEffort, Action: key.Group.MaxReasoningEffortOverLimit,
+			},
 			MaxReasoningEffort:          key.Group.MaxReasoningEffort,
 			MaxReasoningEffortOverLimit: key.Group.MaxReasoningEffortOverLimit,
 			ReasoningEffortMappings:     append([]routing.ReasoningEffortMapping(nil), key.Group.ReasoningEffortMappings...),
@@ -844,6 +850,7 @@ func (t *openAIWSEntryTarget) Run(ctx context.Context, client gatewayws.ClientSo
 		return errors.New("unsupported websocket HTTP frame adapter")
 	}
 	old := &gatewayws.OpenAIIngressHooks{
+		Persistent:                  hooks.Persistent,
 		ContextForTurn:              hooks.ContextForTurn,
 		ClientLifecycleContext:      hooks.ClientLifecycleContext,
 		InitialRequestModel:         hooks.InitialRequestModel,

@@ -305,13 +305,25 @@ func (s *RequestNormalizer) Normalize(ctx context.Context, raw []byte, applyUser
 }
 
 // ApplyReasoningEffortPolicy applies inherited group caps and mappings to the
-// frame using requestModel. Nil hooks or absent caps and mappings return the
+// frame using requestModel. Nil hooks return the
 // supplied bytes; callers provide the retained client model when a later frame
 // omits it.
 func ApplyReasoningEffortPolicy(payload []byte, hooks *OpenAIIngressHooks, requestModel string) ([]byte, error) {
-	if hooks == nil || (hooks.MaxReasoningEffort == "" && len(hooks.ReasoningEffortMappings) == 0) {
+	if hooks == nil {
 		return payload, nil
 	}
+	policy := hooks.Persistent
+	policy.Model = requestModel
+	policy.Max = hooks.MaxReasoningEffort
+	policy.Action = hooks.MaxReasoningEffortOverLimit
+	next, active, policyErr := policy.Apply(payload)
+	if policyErr != nil {
+		return payload, policyErr
+	}
+	if active {
+		return next, nil
+	}
+	payload = next
 	updated, changed, err := requeststate.ApplyOpenAIReasoningEffortPolicyForModel(
 		payload,
 		hooks.MaxReasoningEffort,

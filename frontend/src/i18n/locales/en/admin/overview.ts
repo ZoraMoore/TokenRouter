@@ -783,6 +783,9 @@ export default {
         'Max requests per minute for each user in this group; 0 = unlimited. Once set, it takes over per-user rate limiting in this group (overrides the user-level rpm_limit fallback).',
       maxReasoningEffort: 'Max reasoning effort',
       maxReasoningEffortUnlimited: 'Unlimited (follow request)',
+      allowPersistent: 'Allow persistent reasoning',
+      allowPersistentHint:
+        'Requires a verified GPT-6.3 Astra provider. A fixed ceiling downgrades or rejects the request.',
       maxReasoningEffortHint:
         'Limits explicit OpenAI or Anthropic reasoning effort requests only. Omitted effort stays omitted. The ceiling takes precedence over reasoning effort mappings.',
       maxReasoningEffortOverLimit: 'Over-limit access control',

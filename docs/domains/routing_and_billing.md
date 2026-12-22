@@ -261,6 +261,8 @@ token 计费支持 `max_reasoning_effort_multiplier`（有限正数，`1` 不加
 <a id="usage_settlement"></a>
 ## 用量结算
 
+Astra 持久推理沿用文本推理价卡。请求值 `requested_reasoning_effort` 保留用户选择，`reasoning_effort` 记录实际转发档位。两列中的 `persistent` 均不表示上游已确认期限。历史空值保持为空。
+
 模块职责与准入顺序：`gateway/completion.Recorder` 归一化供应商用量、选择模型和请求 ID 并构造 Usage Log；billing 负责资金准入、查价、分配和扣费提交。资金准入严格在 scheduler RPM 之前执行（Qoder 等待结束后只复查资金）。用户日/周/月平台额度已移除，余额、订阅、团队、Key 限额和提供商上游额度各自生效。
 
 事务与计费键边界：

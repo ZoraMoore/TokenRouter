@@ -1028,6 +1028,21 @@
                 <p class="input-hint">{{ t('admin.providers.billingRateMultiplierHint') }}</p>
               </div>
             </div>
+            <template v-if="form.platform === 'openai' && ['oauth', 'apikey'].includes(form.type)">
+              <SettingToggleRow
+                v-for="feature in [
+                  'persistent',
+                  form.type === 'oauth' ? 'codex_persistent' : 'video',
+                  'audio',
+                ]"
+                :id="`create-astra-${feature}`"
+                :key="feature"
+                :model-value="astraFeatures[feature] === true"
+                :label="t(`admin.providers.openai.astra_${feature}`)"
+                :hint="t('admin.providers.openai.astraHint')"
+                @update:model-value="astraFeatures[feature] = $event"
+              />
+            </template>
             <SettingToggleRow
               v-if="form.platform === 'openai' && (form.type === 'apikey' || form.type === 'oauth')"
               id="create-openai-ultrafast-billing"
@@ -2043,6 +2058,7 @@ const {
   customBaseUrlEnabled,
   customBaseUrl,
   openaiPassthroughEnabled,
+  astraFeatures,
   openAIResponseTierBillingEnabled,
   openaiFlattenNamespacesEnabled,
   openAICompactMode,
@@ -3300,6 +3316,7 @@ const buildOpenAIExtra = (base?: Record<string, unknown>) =>
       responsesWSConnectionMode: responsesWSConnectionMode.value,
       openaiPassthroughEnabled: openaiPassthroughEnabled.value,
       openaiFlattenNamespacesEnabled: openaiFlattenNamespacesEnabled.value,
+      astraFeatures: astraFeatures.value,
       openAIResponseTierBillingEnabled: openAIResponseTierBillingEnabled.value,
       providerCategory: providerCategory.value,
       openAIOAuthClientPolicy: openAIOAuthClientPolicy.value,

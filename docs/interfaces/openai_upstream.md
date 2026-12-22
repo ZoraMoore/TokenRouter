@@ -171,6 +171,12 @@ OpenAI OAuth `credentials.plan_type` 去除首尾空白并忽略大小写后等�
 - 先执行分组模型范围映射，再按 `minimal < low < medium < high < xhigh < max` 比较（`none` 仅可用于映射，不参与上限排序）。
 - `downgrade` 将超限值压到上限；`deny` 在 HTTP 返回 403 `permission_error`，Messages 返回 `forbidden_error`，Responses WS 以 policy-violation 关闭。
 
+### Astra 持久推理
+
+1. 分组在 `routing_policy.features_config.allow_persistent` 显式开启。仅匹配 `gpt-6.3-astra`。公开 Responses 需提供 `reasoning.experimental.persistent.deadline="24h"` 和 `clock`，省略固定档位。仅识别为 Codex 的客户端可用 `reasoning.effort="disabled"` 表示该模式。
+2. 固定上限按超限动作拒绝或降级。降级保留工具、摘要和其他实验字段。HTTP 和 WS 从请求及 `input` 中的 `configuration_update` 按顺序判定模式。Astra HTTP 暂不支持后台轮询。
+3. 公开模式与 Codex 约定分别检查提供商 `extra.openai_astra_persistent` 和 `extra.openai_astra_codex_persistent`。只给已验证线路开启。用量的 Persistent 表示请求或转发，确认执行要检查输出的 `reasoning_deadline` 及其期限。
+
 ## 远程压缩协议
 
 TokenRouter 同时支持原生 Remote Compaction V2 与旧版 `/responses/compact`，两者语义相同但链路独立：

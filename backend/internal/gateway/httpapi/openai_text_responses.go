@@ -19,6 +19,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/timing"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/wirejson"
+	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/openai"
 )
@@ -164,13 +165,44 @@ func (h *OpenAITextHandler) Responses(c *gin.Context) {
 		return
 	}
 	reqModel := strings.Clone(modelResult.String())
+	if reqModel == requeststate.AstraModel && gjson.GetBytes(body, "background").Bool() {
+		h.errorResponse(c, 400, "invalid_request_error", "background: Astra requires online execution")
+		return
+	}
+
 	apiKey, err = resolveClientGroupForRequest(c, h.backend, apiKey, protocol.ProtocolOpenAIResponses)
 	if err != nil {
 		recordIngressValidate()
 		writeClientGroupFallbackError(c, err, h.errorResponse)
 		return
 	}
-	if cappedBody, changed, policyErr := h.backend.Reasoning(c, apiKey, body); policyErr != nil {
+	policy := requeststate.PersistentPolicy{
+		Model: reqModel,
+		Codex: openai.IsCodexOfficialClientByHeaders(c.GetHeader("User-Agent"), c.GetHeader("originator")),
+	}
+	if group := apiKey.Group; group != nil {
+		policy.Allowed = group.RoutingPolicy.Enabled && group.RoutingPolicy.FeaturesConfig["allow_persistent"] == true
+		policy.Max = group.MaxReasoningEffort
+		policy.Action = group.MaxReasoningEffortOverLimit
+	}
+	updated, active, policyErr := policy.Apply(body)
+	if policyErr != nil {
+		if _, denied := policyErr.(*routing.ReasoningEffortOverLimitError); denied {
+			h.backend.PolicyDenied(c)
+			h.errorResponse(c, 403, "permission_error", policyErr.Error())
+		} else {
+			h.errorResponse(c, 400, "invalid_request_error", policyErr.Error())
+		}
+		return
+	}
+	body = updated
+	if active {
+		ctx := requeststate.WithRequestedReasoningEffort(c.Request.Context(), "persistent")
+		if policy.Max == "" {
+			ctx = requeststate.WithAstraCapability(ctx, policy.Capability(body))
+		}
+		c.Request = c.Request.WithContext(ctx)
+	} else if cappedBody, changed, policyErr := h.backend.Reasoning(c, apiKey, body); policyErr != nil {
 		recordIngressValidate()
 		h.backend.PolicyDenied(c)
 		h.errorResponse(c, http.StatusForbidden, "permission_error", policyErr.Error())

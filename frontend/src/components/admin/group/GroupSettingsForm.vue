@@ -475,6 +475,14 @@
         <p class="input-hint">{{ t('admin.groups.openaiFast.hint') }}</p>
       </SettingsSection>
       <SettingsSection :title="t('admin.groups.settings.reasoning')">
+        <SettingToggleRow
+          :id="`${idPrefix}-persistent`"
+          :model-value="form.routing_policy.features_config.allow_persistent === true"
+          :label="t('admin.groups.form.allowPersistent')"
+          :hint="t('admin.groups.form.allowPersistentHint')"
+          setting="allow_persistent"
+          @update:model-value="form.routing_policy.features_config.allow_persistent = $event"
+        />
         <ReasoningEffortPolicyFields
           ref="reasoningRef"
           data-group-field="reasoning"

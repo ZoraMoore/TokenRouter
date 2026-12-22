@@ -602,3 +602,37 @@ func (p *wsPassthroughAdapter) ClosedError() error { return openai.ErrWSConnClos
 func (p *wsPassthroughAdapter) TruncateReason(message string, limit int) string {
 	return logredact.TruncateUTF8(message, limit)
 }
+
+// RequestedReasoningEffort retains the original Codex convention only for
+// authenticated Astra turns. Plain disabled values from other clients fall
+// through to the standard requested effort decoder.
+func (p *wsPassthroughAdapter) RequestedReasoningEffort(body []byte) *string {
+	if p.codexPersistent(body) {
+		v := "persistent"
+		return &v
+	}
+	return requeststate.CanonicalRequestedReasoningEffort(body)
+}
+
+// ReasoningEffort records the accepted mode after group enforcement and
+// model resolution. A downgraded Codex request already has a fixed effort
+// and follows the normal usage decoder.
+func (p *wsPassthroughAdapter) ReasoningEffort(body []byte) *string {
+	if p.codexPersistent(body) {
+		v := "persistent"
+		return &v
+	}
+	return requeststate.ExtractOpenAIReasoningEffortFromBody(body)
+}
+
+// codexPersistent checks the client identity and explicit or inherited model.
+func (p *wsPassthroughAdapter) codexPersistent(body []byte) bool {
+	if p == nil || p.hooks == nil || !p.hooks.Persistent.Codex {
+		return false
+	}
+	model := gjson.GetBytes(body, "model").String()
+	if model == "" {
+		model = p.hooks.InitialRequestModel
+	}
+	return model == requeststate.AstraModel && requeststate.LastReasoning(body, true) == "persistent"
+}

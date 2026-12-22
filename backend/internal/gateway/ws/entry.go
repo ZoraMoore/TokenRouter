@@ -188,9 +188,24 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 	// or mapped efforts while downstream normalization still preserves requested
 	// effort capture and over-limit close behavior.
 	effortPreview := firstMessage
-	if apiKey.Group != nil && (apiKey.Group.MaxReasoningEffort != "" || len(apiKey.Group.ReasoningEffortMappings) > 0) {
+	var persistent requeststate.PersistentPolicy
+	if apiKey.Group != nil {
+		persistent = apiKey.Group.Persistent
+	}
+	persistent.Model = reqModel
+	preview, active, modeErr := persistent.Apply(firstMessage)
+	if modeErr != nil {
+		p.Close(1008, modeErr.Error())
+		return
+	}
+	effortPreview = preview
+	if active && persistent.Max == "" {
+		ctx = requeststate.WithAstraCapability(ctx, persistent.Capability(preview))
+	}
+
+	if !active && apiKey.Group != nil && (apiKey.Group.MaxReasoningEffort != "" || len(apiKey.Group.ReasoningEffortMappings) > 0) {
 		if updated, changed, policyErr := requeststate.ApplyOpenAIReasoningEffortPolicyForModel(
-			firstMessage,
+			effortPreview,
 			apiKey.Group.MaxReasoningEffort,
 			apiKey.Group.ReasoningEffortMappings,
 			apiKey.Group.MaxReasoningEffortOverLimit,
@@ -561,6 +576,7 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 			ClientLifecycleContext:      clientLifecycleCtx,
 			InitialRequestModel:         reqModel,
 			InitialTurnStartedAt:        firstTurnStartedAt,
+			Persistent:                  persistent,
 			MaxReasoningEffort:          maxReasoningEffort,
 			MaxReasoningEffortOverLimit: maxReasoningEffortOverLimit,
 			ReasoningEffortMappings:     reasoningEffortMappings,

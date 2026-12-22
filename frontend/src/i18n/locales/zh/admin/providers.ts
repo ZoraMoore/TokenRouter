@@ -1039,6 +1039,11 @@ export default {
       textRouteForceResponses: '强制 Responses',
       textRouteForceChatCompletions: '强制 Chat Completions',
       textRouteTextDisabledHint: '关闭文本生成能力后，文本协议路由设置不适用。',
+      astra_persistent: 'Astra · 持久推理',
+      astra_codex_persistent: 'Astra · Codex 持久推理',
+      astra_audio: 'Astra · 音频输入',
+      astra_video: 'Astra · 托管视频',
+      astraHint: '仅在此账号实测通过后开启。',
       ultrafastBilling: 'UltraFast 档位计费',
       ultrafastBillingDesc:
         '开启后按上游响应的 service_tier 结算。响应缺失或未知时采用出站档位。关闭后，API Key 的 priority/fast 请求遇到 default 回显仍按 Fast 结算。最终档位为 ultrafast 时，输入、输出、缓存读写均按各自标准 Token 单价的 6 倍计费。',

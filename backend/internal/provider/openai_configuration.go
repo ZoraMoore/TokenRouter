@@ -37,14 +37,36 @@ const (
 	OpenAIDefaultFastPricingEnabledKey = "openai_default_fast_pricing_enabled"
 )
 
-// openAIBillingFields lists the independently editable pricing switches and
+// openAIBillingFields lists pricing and Astra capability switches and
 // their validation reasons.
 var openAIBillingFields = [...]struct {
 	key    string // stored pricing configuration key
 	reason string // invalid-type error reason
 }{
+	{"openai_astra_persistent", "OPENAI_ASTRA_INVALID"},
+	{"openai_astra_codex_persistent", "OPENAI_ASTRA_INVALID"},
+	{"openai_astra_audio", "OPENAI_ASTRA_INVALID"},
+	{"openai_astra_video", "OPENAI_ASTRA_INVALID"},
 	{OpenAIResponseTierBillingEnabledKey, "OPENAI_RESPONSE_TIER_BILLING_INVALID"},
 	{OpenAIDefaultFastPricingEnabledKey, "OPENAI_DEFAULT_FAST_PRICING_INVALID"},
+}
+
+// SupportsAstra checks the explicit capability flag for the current account.
+// Missing, disabled and mistyped flags fail closed. The Codex convention
+// requires an OAuth account and hosted video requires an API key.
+func (r *Record) SupportsAstra(key string) bool {
+	if !r.supportsOpenAIBillingConfiguration() || !r.GetExtraBool(key) {
+		return false
+	}
+	switch key {
+	case "openai_astra_codex_persistent":
+		return r.IsOAuth()
+	case "openai_astra_video":
+		return r.Type == ProviderTypeAPIKey
+	case "openai_astra_audio", "openai_astra_persistent":
+		return true
+	}
+	return false
 }
 
 // IsOpenAIAPIKeyProvider reports whether a nonnil record uses OpenAI API-key

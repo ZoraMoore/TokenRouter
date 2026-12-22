@@ -244,6 +244,7 @@ export function hydrateProviderFormDraft(
     customBaseUrlEnabled,
     customBaseUrl,
     openaiPassthroughEnabled,
+    astraFeatures,
     openAIResponseTierBillingEnabled,
     openaiFlattenNamespacesEnabled,
     editPlanType,
@@ -513,6 +514,7 @@ export function hydrateProviderFormDraft(
   autoPause7dDisabled.value = extra?.auto_pause_7d_disabled === true
   upstreamRequestIdHeader.value = readUpstreamRequestIdHeader(extra)
   openaiPassthroughEnabled.value = false
+  astraFeatures.value = {}
   openAIResponseTierBillingEnabled.value = false
   openaiFlattenNamespacesEnabled.value = false
   editPlanType.value = ''
@@ -542,6 +544,9 @@ export function hydrateProviderFormDraft(
     // Response-tier billing applies to API Key and OAuth accounts; the full extra is reread on
     // each provider switch so the toggle follows the stored setting.
     if (newProvider.type === 'apikey' || newProvider.type === 'oauth') {
+      for (const feature of ['persistent', 'codex_persistent', 'audio', 'video']) {
+        astraFeatures.value[feature] = extra?.[`openai_astra_${feature}`] === true
+      }
       openAIResponseTierBillingEnabled.value = extra?.openai_response_tier_billing_enabled === true
     }
     openaiFlattenNamespacesEnabled.value =
