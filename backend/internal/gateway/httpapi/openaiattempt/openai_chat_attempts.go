@@ -12,6 +12,7 @@ import (
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
 	gatewaycapture "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	textflow "github.com/TokenFlux/TokenRouter/internal/gateway/text"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
@@ -76,6 +77,10 @@ func (b *openAIChatAttemptBridge) Select(excluded map[int64]struct{}) (textflow.
 		return textflow.ResponseSelection{}, nil
 	}
 	b.provider = b.selection.Provider
+	if requeststate.AstraCapability(b.Context()) == requeststate.AudioCapability && (!b.provider.View().SupportsAstra(requeststate.AudioCapability) || !gatewaycapture.ExecutionModelPolicy(b.provider).AllowsProtocol(b.Context(), b.reqModel)) {
+		return b.skipIncompatible(forwardcore.OpenAIHTTPContinuationUnsupportedReason, "Astra audio unavailable for this provider"), nil
+	}
+
 	b.sessionHash = EnsureOpenAIPoolModeSessionHash(b.sessionHash, b.provider)
 	b.reqLog.Debug("openai_chat_completions.provider_selected", zap.Int64("provider_id", b.provider.Record.ID), zap.String("provider_name", b.provider.Record.Name))
 	_ = scheduleDecision

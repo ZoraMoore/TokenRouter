@@ -177,6 +177,10 @@ OpenAI OAuth `credentials.plan_type` 去除首尾空白并忽略大小写后等�
 2. 固定上限按超限动作拒绝或降级。降级保留工具、摘要和其他实验字段。HTTP 和 WS 从请求及 `input` 中的 `configuration_update` 按顺序判定模式。Astra HTTP 暂不支持后台轮询。
 3. 公开模式与 Codex 约定分别检查提供商 `extra.openai_astra_persistent` 和 `extra.openai_astra_codex_persistent`。只给已验证线路开启。用量的 Persistent 表示请求或转发，确认执行要检查输出的 `reasoning_deadline` 及其期限。
 
+### Astra 音频
+
+提供商显式启用 `extra.openai_astra_audio` 后，Chat 转 Responses 将 WAV、MP3 分别写成 `audio/wav` 和 `audio/mpeg` 的内联 `audio_url`。原生 Chat 保留嵌套结构。HTTP 每请求按解码后音频合计 20 MiB 限制，超限返回 413，非法来源或编码返回 400。音频文件引用在归属与上游可见性验证完成前拒绝。
+
 ## 远程压缩协议
 
 TokenRouter 同时支持原生 Remote Compaction V2 与旧版 `/responses/compact`，两者语义相同但链路独立：

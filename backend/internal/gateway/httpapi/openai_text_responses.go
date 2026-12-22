@@ -165,6 +165,9 @@ func (h *OpenAITextHandler) Responses(c *gin.Context) {
 		return
 	}
 	reqModel := strings.Clone(modelResult.String())
+	if !h.admitAstraMedia(c, body, reqModel, "input") {
+		return
+	}
 	if reqModel == requeststate.AstraModel && gjson.GetBytes(body, "background").Bool() {
 		h.errorResponse(c, 400, "invalid_request_error", "background: Astra requires online execution")
 		return

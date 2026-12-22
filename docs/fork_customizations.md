@@ -42,6 +42,7 @@
 
 | 功能 | 上游与二开的分工 | 核对入口 |
 | --- | --- | --- |
+| Astra 音频 | Chat 转 Responses 保持音频字节与顺序。 | [编码](../backend/internal/protocol/codec/responses/legalize.go) · [样本验证](../backend/internal/protocol/codec/responses/request_encode_test.go) |
 | Astra 持久推理 | 分组单独允许，按固定上限降级或拒绝，保留请求档位。 | [规则](interfaces/openai_upstream.md#openai_fast_policy) · [策略](../backend/internal/gateway/requeststate/persistent.go) · [验证](../backend/internal/gateway/requeststate/persistent_test.go) |
 | Gemini 原生内联图片 | 部分上游会忽略下划线写法的图片字段。网关转发前统一使用 `inlineData` 和 `mimeType`，兼容客户端混用两种写法。 | [字段规则](interfaces/gemini_upstream.md#gemini_protocol_dispatch) · [请求处理](../backend/internal/protocol/gemini/empty_parts.go) · [双图转发测试](../backend/internal/gateway/provider/googleforward/gemini_attempts_external_test.go) |
 | Codex 独立条目与 `call_id` 配对 | HTTP 配对校验前先运行二开的 `NormalizeCodexClientItems`，按结构把跨任务、自动化等独立条目改写为用户消息。随后运行上游的 `NormalizeCodexBootstrapsForClient`，对官方 Codex 客户端剩余符合条件的缺号 `function_call_output` 做兜底。WebSocket 的缺号转写入口使用上游归一化。二开保留服务端托管搜索的配对例外，允许 `execution: "server"` 且显式 `call_id: null`。普通工具结果仍按调用编号或有效续接引用配对。 | [HTTP 处理顺序](../backend/internal/gateway/httpapi/openai_text_responses.go) · [WebSocket 转写](../backend/internal/gateway/ws/normalize.go) · [二开归一化用例](../backend/internal/gateway/requeststate/codex_client_items_test.go) · [上游兜底用例](../backend/internal/gateway/requeststate/codex_bootstrap_test.go) · [工具适配与终态还原](../backend/internal/protocol/convert/tools_responses_test.go) |

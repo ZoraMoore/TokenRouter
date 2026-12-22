@@ -284,3 +284,10 @@ func bytesEqual(a, b []byte) bool {
 	}
 	return true
 }
+
+// TestDecodeInputAudioRejectsBadData submits a malformed base64 fragment.
+// The decoder must fail before conversion can silently omit a user attachment.
+func TestDecodeInputAudioRejectsBadData(t *testing.T) {
+	_, err := decodeInputAudioPart(&wireInputAudio{Format: "wav", Data: "@@@"})
+	require.Error(t, err)
+}

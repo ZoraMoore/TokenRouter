@@ -1036,6 +1036,9 @@ func decodeInputAudioPart(audio *wireInputAudio) (*ir.Media, error) {
 	if audio == nil || strings.TrimSpace(audio.Data) == "" {
 		return nil, errors.New("input_audio requires non-empty base64 data")
 	}
+	if _, err := protocol.AudioBytes(audio.Data, protocol.MaxAudioBytes); err != nil {
+		return nil, err
+	}
 	mime, err := audioFormatToMIME(audio.Format)
 	if err != nil {
 		return nil, err

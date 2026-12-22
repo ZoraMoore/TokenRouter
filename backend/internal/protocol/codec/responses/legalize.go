@@ -151,7 +151,7 @@ func legalizeInputItems(req *ir.Request, dialect ir.Dialect, maxNameBytes int, l
 		mPath := fmt.Sprintf("messages[%d]", mIdx)
 		switch msg.Role {
 		case ir.RoleUser, ir.RoleSystem, ir.RoleDeveloper:
-			item, ok, err := encodeNonAssistantMessageItem(mIdx, msg, mPath, losses)
+			item, ok, err := encodeNonAssistantMessageItem(req.Model, mIdx, msg, mPath, losses)
 			if err != nil {
 				return nil, err
 			}
@@ -545,14 +545,14 @@ func outputTypeForCallType(callType string) string {
 // encodeNonAssistantMessageItem serializes one user, system, or developer Message
 // into a Responses message item while preserving Message.ID and Message.Extra.
 // Source turns whose parts were all dropped return ok=false after recording metadata losses.
-func encodeNonAssistantMessageItem(mIdx int, msg ir.Message, mPath string, losses *[]ir.Loss) (stagedInputItem, bool, error) {
+func encodeNonAssistantMessageItem(model string, mIdx int, msg ir.Message, mPath string, losses *[]ir.Loss) (stagedInputItem, bool, error) {
 	msgUnknown := restoreOrDropExtra(msg.Extra, mPath, losses)
 	blocks := make([]jsontext.Value, 0, len(msg.Parts))
 	hadSourceParts := len(msg.Parts) > 0
 
 	for pIdx, p := range msg.Parts {
 		pPath := fmt.Sprintf("%s.parts[%d]", mPath, pIdx)
-		block, ok, err := encodeInputMessagePart(p, msg.Role, pPath, losses)
+		block, ok, err := encodeInputMessagePart(model, p, msg.Role, pPath, losses)
 		if err != nil {
 			return stagedInputItem{}, false, err
 		}
@@ -597,7 +597,7 @@ func encodeNonAssistantMessageItem(mIdx int, msg ir.Message, mPath string, losse
 // encodeInputMessagePart serializes one content Part inside a message or tool
 // result array according to role. Unsupported media, foreign opaque items, and
 // misplaced reasoning blocks return ok=false after appending their ir.Loss records.
-func encodeInputMessagePart(p ir.Part, role ir.Role, path string, losses *[]ir.Loss) (jsontext.Value, bool, error) {
+func encodeInputMessagePart(model string, p ir.Part, role ir.Role, path string, losses *[]ir.Loss) (jsontext.Value, bool, error) {
 	if p.Cache != nil {
 		*losses = append(*losses, ir.Loss{Kind: ir.LossCacheMarkDropped, Path: path})
 	}
@@ -652,7 +652,7 @@ func encodeInputMessagePart(p ir.Part, role ir.Role, path string, losses *[]ir.L
 		if p.ID != "" {
 			*losses = append(*losses, ir.Loss{Kind: ir.LossIDRewritten, Path: path + ".id"})
 		}
-		wp, supported, err := buildWireMediaPart(*p.Media, pUnknown)
+		wp, supported, err := buildWireMediaPart(model, *p.Media, pUnknown)
 		if err != nil {
 			return nil, false, err
 		}
@@ -711,7 +711,7 @@ func encodeInputMessagePart(p ir.Part, role ir.Role, path string, losses *[]ir.L
 // input_file, or input_audio content block while preserving unknown vendor members.
 // Unsupported video attachments and non-base64 audio sources return supported=false
 // without error so callers can record LossMediaUnsupported.
-func buildWireMediaPart(m ir.Media, unknown map[string]jsontext.Value) (wireContentPart, bool, error) {
+func buildWireMediaPart(model string, m ir.Media, unknown map[string]jsontext.Value) (wireContentPart, bool, error) {
 	switch m.Type {
 	case ir.MediaImage:
 		wp := wireContentPart{
@@ -761,6 +761,18 @@ func buildWireMediaPart(m ir.Media, unknown map[string]jsontext.Value) (wireCont
 	case ir.MediaAudio:
 		if m.Source != ir.MediaSourceBase64 {
 			return wireContentPart{}, false, nil
+		}
+		// Astra consumes a single inline URL. Retain the original base64
+		// bytes and canonicalize the Chat MP3 label to the MPEG MIME type.
+		if model == "gpt-6.3-astra" {
+			mime := m.MIME
+			if mime == "audio/mp3" {
+				mime = "audio/mpeg"
+			}
+			if mime != "audio/mpeg" && mime != "audio/wav" {
+				return wireContentPart{}, false, fmt.Errorf("unsupported Astra audio MIME %q", mime)
+			}
+			return wireContentPart{Type: "input_audio", AudioURL: formatBase64DataURI(mime, "", m.Data), Unknown: unknown}, true, nil
 		}
 		return wireContentPart{
 			Type: "input_audio",
@@ -882,7 +894,7 @@ func encodeAssistantTurnItems(mIdx int, msg ir.Message, dialect ir.Dialect, plan
 					return nil, err
 				}
 			}
-			block, ok, err := encodeInputMessagePart(p, ir.RoleAssistant, pPath, losses)
+			block, ok, err := encodeInputMessagePart("", p, ir.RoleAssistant, pPath, losses)
 			if err != nil {
 				return nil, err
 			}
@@ -1230,7 +1242,7 @@ func encodeToolResultOutputValue(res *ir.ToolResult, path string, losses *[]ir.L
 	blocks := make([]jsontext.Value, 0, len(res.Content))
 	for cIdx, child := range res.Content {
 		cPath := fmt.Sprintf("%s.result.content[%d]", path, cIdx)
-		block, ok, err := encodeInputMessagePart(child, ir.RoleTool, cPath, losses)
+		block, ok, err := encodeInputMessagePart("", child, ir.RoleTool, cPath, losses)
 		if err != nil {
 			return nil, err
 		}

@@ -116,6 +116,9 @@ func (h *OpenAITextHandler) ChatCompletions(c *gin.Context) {
 		return
 	}
 	reqModel := modelResult.String()
+	if !h.admitAstraMedia(c, body, reqModel, "messages") {
+		return
+	}
 	apiKey, err = resolveClientGroupForRequest(c, h.backend, apiKey, protocol.ProtocolOpenAIChatCompletions)
 	if err != nil {
 		writeClientGroupFallbackError(c, err, h.errorResponse)

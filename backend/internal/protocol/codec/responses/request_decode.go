@@ -1113,6 +1113,19 @@ func decodeContentPart(raw []byte, role ir.Role, insideToolResult bool, path str
 		if role == ir.RoleAssistant {
 			return ir.Part{}, fmt.Errorf("decode %s: input_audio is not valid on assistant messages", path)
 		}
+		if wp.AudioURL != "" {
+			if wp.InputAudio != nil || wp.FileID != "" || wp.FileURL != "" {
+				return ir.Part{}, errors.New("input_audio requires one source")
+			}
+			mime, data, err := protocol.SplitAudioURL(wp.AudioURL)
+			if err != nil {
+				return ir.Part{}, err
+			}
+			if _, err = protocol.AudioBytes(data, protocol.MaxAudioBytes); err != nil {
+				return ir.Part{}, err
+			}
+			return ir.Part{Kind: ir.PartMedia, Media: &ir.Media{Type: ir.MediaAudio, MIME: mime, Source: ir.MediaSourceBase64, Data: data}, Extra: toExtra(wp.Unknown)}, nil
+		}
 		if wp.InputAudio == nil || wp.InputAudio.Data == "" {
 			return ir.Part{}, fmt.Errorf("decode %s: input_audio requires non-empty data", path)
 		}
