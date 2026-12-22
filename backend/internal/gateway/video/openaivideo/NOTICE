@@ -1,0 +1,9 @@
+Portions adapted from Wei-Shaw/sub2api, v0.2.32, 2026-12-22.
+https://github.com/Wei-Shaw/sub2api/tree/998890b2d8841464191cea06a297b27d39adb2f6/backend/internal/pkg/openaivideo
+
+The upstream errors, remote transport, turn engine, working-memory accounting
+from files.go and associated tests are distributed under GNU LGPL version 3.
+See the repository LICENSE. Original authors retain their copyrights.
+
+TokenRouter modifications include a lazy leased upload source, node-specific
+working limits, frame counts, Go formatting and a separate gateway adapter.

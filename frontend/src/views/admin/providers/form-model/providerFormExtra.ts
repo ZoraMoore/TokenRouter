@@ -116,7 +116,7 @@ export const buildOpenAICreateExtra = (
     delete extra.openai_passthrough
     delete extra.openai_oauth_passthrough
   }
-  for (const feature of ['persistent', 'codex_persistent', 'audio', 'video']) {
+  for (const feature of ['persistent', 'codex_persistent', 'audio', 'video', 'codex_video']) {
     if (draft.astraFeatures?.[feature]) extra[`openai_astra_${feature}`] = true
     else delete extra[`openai_astra_${feature}`]
   }
@@ -653,7 +653,7 @@ export function applyProviderExtraPatch(
       delete newExtra.openai_passthrough
       delete newExtra.openai_oauth_passthrough
     }
-    for (const feature of ['persistent', 'codex_persistent', 'audio', 'video']) {
+    for (const feature of ['persistent', 'codex_persistent', 'audio', 'video', 'codex_video']) {
       if (astraFeatures.value?.[feature]) newExtra[`openai_astra_${feature}`] = true
       else delete newExtra[`openai_astra_${feature}`]
     }

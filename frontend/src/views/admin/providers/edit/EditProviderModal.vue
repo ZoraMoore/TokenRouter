@@ -586,7 +586,7 @@
               <SettingToggleRow
                 v-for="feature in [
                   'persistent',
-                  provider.type === 'oauth' ? 'codex_persistent' : 'video',
+                  ...(provider.type === 'oauth' ? ['codex_persistent', 'codex_video'] : ['video']),
                   'audio',
                 ]"
                 :id="`edit-astra-${feature}`"

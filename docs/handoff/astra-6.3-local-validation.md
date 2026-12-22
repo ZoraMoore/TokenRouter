@@ -9,7 +9,8 @@
 | 1. Persistent | HTTP、WS 策略测试，普通及复合 Key 的目录与请求分组，降级、拒绝、模拟期限信号和实际用量落库 | 真实公开 API 与 Codex OAuth 的期限、工具续接、新用户回合、客户端预设显示。模型列表扩展字段无法证明客户端识别，期限信号未单独持久化 |
 | 2. 音频 | Chat 到 Responses 的 WAV 和 MP3 字节、顺序、重编码、错误输入。模拟上游按实际请求返回 SSE | 中文数字、升降调、无声对照、原生音频文件引用。当前拒绝音频文件 ID |
 | 3. MP4 | 两个进程交叉访问，共享 Redis 和同一个私有临时目录。两个独立目录与 S3 SDK 客户端另用模拟对象服务验证。租约、定时过期、回收、重新清理、Redis 不可用 | 真实私有 S3 桶、对象存储生命周期、进程被杀后的孤立文件清理、完整内存与延迟压测 |
-| 4. 视频 | API Key 线路的能力筛选、单文件托管上传、引用替换、请求与远端删除。确认单次模型调用按文本用量结算 | 真实画面理解、OAuth 工具预检与桥接、能力探测缓存、跨轮去重和部分结果结算、失败远端副本的自动重清理 |
+| 4. 视频 | API Key 线路的能力筛选、单文件托管上传、引用替换、请求与远端删除。确认单次模型调用按文本用量结算 | 真实账号的画面理解、失败远端副本的自动重清理 |
+| 4. OAuth 桥接 | 模拟工具预检、共享能力缓存、上传、指定时段取帧、审核和回放、失败用量、重复响应去重、分轮计价和单次结算 | 真实 OAuth 工作区是否提供工具、真实模型画面识别与生产账单 |
 
 ## 测试环境与观测
 
@@ -45,3 +46,16 @@ make check BASE=240a14ba54343bbdca8984a3f558ef9a15807c64
 ```
 
 定向回归覆盖 18 个 Go 包和 272 项前端测试。全仓前端注释检查使用相同的检查器对比基线与工作区，基线 239 条，当前 235 条，本次改动的前端文件从 4 条降为 0 条。未执行 Docker 集成套件和 `make verify`。
+
+## OAuth 桥接移植验证
+
+来源是 [Sub2API v0.2.32](https://github.com/Wei-Shaw/sub2api/tree/998890b2d8841464191cea06a297b27d39adb2f6/backend/internal/pkg/openaivideo)。核对时 main 与版本标签解引用到同一提交。TokenRouter 保留原有 Redis 和 S3 文件服务，使用独立的 OAuth 视频开关。配置见 [Astra 视频理解](../interfaces/openai_upstream.md#astra_video)。
+
+| 验证入口 | 结果 |
+| --- | --- |
+| `TestCodexVideoLoop` | 实际 Responses 转发器和模拟传输完成一次上传、两次取帧和三轮推理。累计 30 输入、9 输出、6 缓存读取。缺少工具时未上传 |
+| `TestProbeAcrossNodes` | 两个存储实例共享预检结果，十个同时请求只执行一次远端检查。分别验证正负缓存、瞬时失败和身份切换 |
+| `TestVideoPreflightThenPartialSettlement` | 无能力账号被排除，第二个账号失败时只触发一次部分结算 |
+| `TestVideoRoundsUseSeparateContextWindows` | 两个 15 万 Token 窗口未触发单轮长上下文加价，财务仓库替身只收到一次结算调用 |
+
+用前述 MP4 样本设置 `ASTRA_SAMPLE_DIR` 后执行 `go -C backend test -tags=unit ./internal/gateway/video/... ./internal/gateway/httpapi ./internal/gateway/text ./internal/gateway/completion`。模拟传输用固定帧校验工具协议，未连接真实 OAuth 账号，未验证真实上游返回画面或语音。

@@ -106,6 +106,8 @@ func locate(filename string) location {
 		strings.HasPrefix(dir, "internal/") && (slices.Contains(parts, "dto") || slices.Contains(parts, "contract")),
 		l.leaf != "" && !strings.HasPrefix(l.leaf, "internal/app/"):
 		l.role = "pure"
+	case dir == "internal/gateway/video/openaivideo":
+		l.role = "codexvideo"
 	case dir == "internal/gateway/video":
 		l.role = "video"
 	case l.module == "cmd", l.module == "internal/app", l.module == "internal/setup":
@@ -318,7 +320,7 @@ func rulesFor(filename, standardLibrary string) []*dependencyRule {
 		if !l.test {
 			rules = append(rules, denyProject(append(implementationPaths("postgres", "rediscache"), "ent/...")))
 		}
-	case "redis", "video":
+	case "redis", "video", "codexvideo":
 		blocked = []string{"database/sql"}
 		rules = append(rules, denyProject(append(implementationPaths("postgres"), "ent/...", "internal/infra/postgres/...")))
 	case "postgres":

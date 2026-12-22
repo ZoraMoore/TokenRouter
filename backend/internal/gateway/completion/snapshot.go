@@ -64,6 +64,18 @@ func SnapshotResult(in *Result) *Result {
 		return nil
 	}
 	out := *in
+	// The producer may discard the per-turn ledger after capture. Detach
+	// both the slice and its optional TTL counters before queuing completion.
+	out.VideoTurns = slices.Clone(in.VideoTurns)
+	for i := range out.VideoTurns {
+		tokens := &out.VideoTurns[i].Tokens
+		if tokens.CacheCreation30mTokens != nil {
+			tokens.CacheCreation30mTokens = new(*tokens.CacheCreation30mTokens)
+		}
+		if tokens.CacheCreation12hTokens != nil {
+			tokens.CacheCreation12hTokens = new(*tokens.CacheCreation12hTokens)
+		}
+	}
 	if in.Usage.CacheCreation30mTokens != nil {
 		out.Usage.CacheCreation30mTokens = new(*in.Usage.CacheCreation30mTokens)
 	}

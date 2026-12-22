@@ -19,6 +19,8 @@ import (
 	gatewaycapture "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	textflow "github.com/TokenFlux/TokenRouter/internal/gateway/text"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/video"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/video/openaivideo"
 	"github.com/TokenFlux/TokenRouter/internal/identity/httpapi/authctx"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/logging"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/timing"
@@ -379,6 +381,15 @@ func (b *responsesAttemptBridge) Forward() textflow.ResponseOutcome {
 		}()
 		return b.binding().forward(b.c.Request.Context(), b.c, b.provider, attemptBody)
 	}()
+	// Only preflight failures can exclude an OAuth candidate without billing.
+	// The connector translates later missing-tool failures into terminal errors.
+	if b.result == nil && !b.c.GetBool("astra_video_bound") && (errors.Is(err, openaivideo.ErrVideoToolUnsupported) || errors.Is(err, video.ErrProbe)) {
+		if b.sessionAttempts != nil {
+			b.sessionAttempts.Abandon(b.provider.Record.ID)
+		}
+		return textflow.ResponseOutcome{Outcome: textflow.Outcome{Skip: true, Err: err}}
+	}
+
 	// Disabled is a Codex wire spelling. The audited label describes forwarding
 	// only and does not assert that the provider returned a deadline.
 	if feature := requeststate.AstraCapability(b.Context()); b.result != nil && (feature == requeststate.CodexPersistentCapability || feature == requeststate.PersistentCapability) {
@@ -418,6 +429,11 @@ func (b *responsesAttemptBridge) Forward() textflow.ResponseOutcome {
 
 	out := textflow.ResponseOutcome{Outcome: textflow.Outcome{Attempt: openAIObservedAttempt(b.result, err), Err: err, HasResult: b.result != nil}, Images: b.result != nil && b.result.ImageCount > 0}
 	out.NativePartial = err != nil && b.result != nil && b.result.NativeUsage != nil && (b.result.NativeUsage.HasObservedTokens() || b.result.ImageCount > 0)
+	// OAuth video has inclusive OpenAI counters. Preserve that representation
+	// during partial settlement instead of recasting it as a native token bucket.
+	if err != nil && b.result != nil && b.c.GetBool("astra_video_bound") && requeststate.AstraCapability(b.Context()) == requeststate.VideoCapability {
+		out.NativePartial = true
+	}
 	out.Attempt.HTTPCommitted = b.c.Writer.Written()
 	if retry, ok := errors.AsType[*forwardcore.UpstreamFailoverError](err); ok {
 		out.Failure = &textflow.AttemptFailure{Cause: err, Policy: retry.RetryFailure()}

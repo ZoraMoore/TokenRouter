@@ -21,6 +21,8 @@ func TestDependencyBoundaries(t *testing.T) {
 		imported string // candidate dependency import path
 		allowed  bool   // expected dependency admission result
 	}{
+		{"internal/gateway/video/openaivideo/turn.go", "github.com/MoeForge/moego/ojson", true},
+		{"internal/gateway/video/store.go", "github.com/MoeForge/moego/ojson", false},
 		{"internal/gateway/video/store.go", "github.com/redis/go-redis/v9", true},
 		{"internal/gateway/video/storage.go", "github.com/aws/aws-sdk-go-v2/service/s3", true},
 		{"internal/gateway/video/child/service.go", "github.com/aws/aws-sdk-go-v2/service/s3", false},

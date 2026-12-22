@@ -1046,6 +1046,7 @@ export default {
       astra_persistent: 'Astra · 持久推理',
       astra_codex_persistent: 'Astra · Codex 持久推理',
       astra_audio: 'Astra · 音频输入',
+      astra_codex_video: 'Astra · OAuth 视频桥接',
       astra_video: 'Astra · 托管视频',
       astraHint: '仅在此账号实测通过后开启。',
       ultrafastBilling: 'UltraFast 档位计费',

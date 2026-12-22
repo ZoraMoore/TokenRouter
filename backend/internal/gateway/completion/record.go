@@ -373,61 +373,72 @@ func (s *Recorder) RecordOpenAI(ctx context.Context, input *Input) error {
 	if result.ServiceTier != nil {
 		serviceTier = strings.TrimSpace(*result.ServiceTier)
 	}
-	calculateCost := func(tier string, source openAITokenPriceSource) (*CostBreakdown, error) {
-		return s.calculateOpenAIRecordUsageCostAt(ctx, result, apiKey, billingModels, multiplier,
-			imageMultiplier, videoMultiplier, baseMultiplier, tokens, tier, rateNow, source)
-	}
-	cost, err := calculateCost(serviceTier, openAIGroupTokenPrice)
-	if err != nil {
-		if !IsUsagePricingUnavailableError(err) {
-			return err
+	// Reuse the same price and Fast rules for each distinct inference.
+	// Only token prices are window-sensitive. A per-request card is charged
+	// once using the parent request, independent of the number of reads.
+	quote := func(tokens UsageTokens, serviceTier string) (*CostBreakdown, *float64, error) {
+		calculateCost := func(tier string, source openAITokenPriceSource) (*CostBreakdown, error) {
+			return s.calculateOpenAIRecordUsageCostAt(ctx, result, apiKey, billingModels, multiplier,
+				imageMultiplier, videoMultiplier, baseMultiplier, tokens, tier, rateNow, source)
 		}
-		s.observeEvent(BillingEvent{Kind: "pricing_missing", Component: "service.openai_gateway", Models: billingModels, RequestedModel: input.OriginalModel, MappedModel: input.GroupMappedModel, UpstreamModel: result.UpstreamModel, KeyID: apiKey.ID, ProviderID: provider.ID, Err: err})
-		// Missing selected-model pricing still leaves observed media and tokens to record;
-		// retain the attempted mode and continue with a zero-cost financial command.
-		mode := string(BillingModeToken)
-		if cost != nil && cost.BillingMode != "" {
-			mode = cost.BillingMode
+		cost, err := calculateCost(serviceTier, openAIGroupTokenPrice)
+		if err != nil {
+			if !IsUsagePricingUnavailableError(err) {
+				return nil, nil, err
+			}
+			s.observeEvent(BillingEvent{Kind: "pricing_missing", Component: "service.openai_gateway", Models: billingModels, RequestedModel: input.OriginalModel, MappedModel: input.GroupMappedModel, UpstreamModel: result.UpstreamModel, KeyID: apiKey.ID, ProviderID: provider.ID, Err: err})
+			// Missing selected-model pricing still leaves observed media and tokens to record;
+			// retain the attempted mode and continue with a zero-cost financial command.
+			mode := string(BillingModeToken)
+			if cost != nil && cost.BillingMode != "" {
+				mode = cost.BillingMode
+			}
+			cost = &CostBreakdown{BillingMode: mode}
 		}
-		cost = &CostBreakdown{BillingMode: mode}
-	}
 
-	// Enabled API Key providers use catalog Fast rates for the final billing tier,
-	// including acceleration supplied by Key or group policy. OAuth providers
-	// require an explicit client choice. Missing catalog prices fall through to
-	// group pricing, and provider statistics retain the group-priced TotalCost.
-	var userCost *CostBreakdown
-	if cost != nil && cost.BillingMode == string(BillingModeToken) && provider.OpenAIDefaultFastPricingEnabled &&
-		(provider.Type == capability.ProviderTypeAPIKey || input.ClientRequestedFast) && isOpenAIFastBillingTier(serviceTier) {
-		var catalogErr error
-		userCost, catalogErr = calculateCost(serviceTier, openAICatalogTokenPrice)
-		if catalogErr != nil {
-			if !IsUsagePricingUnavailableError(catalogErr) {
-				return catalogErr
+		// Enabled API Key providers use catalog Fast rates for the final billing tier,
+		// including acceleration supplied by Key or group policy. OAuth providers
+		// require an explicit client choice. Missing catalog prices fall through to
+		// group pricing, and provider statistics retain the group-priced TotalCost.
+		var userCost *CostBreakdown
+		if cost != nil && cost.BillingMode == string(BillingModeToken) && provider.OpenAIDefaultFastPricingEnabled &&
+			(provider.Type == capability.ProviderTypeAPIKey || input.ClientRequestedFast) && isOpenAIFastBillingTier(serviceTier) {
+			var catalogErr error
+			userCost, catalogErr = calculateCost(serviceTier, openAICatalogTokenPrice)
+			if catalogErr != nil {
+				if !IsUsagePricingUnavailableError(catalogErr) {
+					return nil, nil, catalogErr
+				}
+				userCost = nil
 			}
-			userCost = nil
 		}
-	}
-	if userCost == nil && cost != nil && GroupBillsOpenAIFastAtStandard(apiKey, billingProvider, serviceTier) {
-		var standardErr error
-		userCost, standardErr = calculateCost("", openAIGroupTokenPrice)
-		if standardErr != nil {
-			if !IsUsagePricingUnavailableError(standardErr) {
-				return standardErr
+		if userCost == nil && cost != nil && GroupBillsOpenAIFastAtStandard(apiKey, billingProvider, serviceTier) {
+			var standardErr error
+			userCost, standardErr = calculateCost("", openAIGroupTokenPrice)
+			if standardErr != nil {
+				if !IsUsagePricingUnavailableError(standardErr) {
+					return nil, nil, standardErr
+				}
+				// No Standard price means a zero user allocation. Provider costs
+				// remain available for statistics and provider quota settlement.
+				s.observeEvent(BillingEvent{Kind: "standard_pricing_missing", Component: "service.openai_gateway", RequestID: input.RequestID, Err: standardErr})
+				userCost = &CostBreakdown{}
 			}
-			// No Standard price means a zero user allocation. Provider costs
-			// remain available for statistics and provider quota settlement.
-			s.observeEvent(BillingEvent{Kind: "standard_pricing_missing", Component: "service.openai_gateway", RequestID: input.RequestID, Err: standardErr})
-			userCost = &CostBreakdown{}
 		}
+		var billingBaseAmountUSD *float64
+		if userCost != nil {
+			billingBaseAmountUSD = &userCost.TotalCost
+			cost.ActualCost = userCost.ActualCost
+			if userCost.CacheWrite != nil {
+				cost.CacheWrite = userCost.CacheWrite
+			}
+		}
+
+		return cost, billingBaseAmountUSD, nil
 	}
-	var billingBaseAmountUSD *float64
-	if userCost != nil {
-		billingBaseAmountUSD = &userCost.TotalCost
-		cost.ActualCost = userCost.ActualCost
-		if userCost.CacheWrite != nil {
-			cost.CacheWrite = userCost.CacheWrite
-		}
+	cost, billingBaseAmountUSD, err := priceVideoTurns(result.VideoTurns, tokens, serviceTier, billingProvider != nil && billingProvider.OAuthLike, provider.OpenAIResponseTierBillingEnabled, quote)
+	if err != nil {
+		return err
 	}
 
 	// This preliminary subscription choice supplies row metadata before Apply; an

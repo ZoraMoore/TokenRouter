@@ -2107,8 +2107,10 @@ func TestAstraPersonalRate(t *testing.T) {
 				err := svc.RecordOpenAI(context.Background(), &gatewaycapture.OpenAICapture{
 					APIKey: &apikey.APIKey{ID: 1001, GroupID: &tc.group, Group: group},
 					User:   &identity.User{ID: 2001}, Provider: &providercore.Record{ID: 3001},
-					Result: &forwardcore.OpenAIResult{Model: tc.model, RequestID: fmt.Sprintf("price-%d", i),
-						Usage: openai.ForwardUsage{InputTokens: 1000000}},
+					Result: &forwardcore.OpenAIResult{
+						Model: tc.model, RequestID: fmt.Sprintf("price-%d", i),
+						Usage: openai.ForwardUsage{InputTokens: 1000000},
+					},
 				})
 				require.NoError(t, err)
 				// The price card stores the ratio between public and group rates
@@ -5226,4 +5228,27 @@ func TestOpenAIGatewayServiceRecordUsage_ProviderDefaultFastPricing(t *testing.T
 			require.InDelta(t, tc.wantBase*0.5, billingRepo.LastCmd.BillableAmountUSD, 1e-10)
 		})
 	}
+}
+
+// TestVideoRoundsUseSeparateContextWindows prices two independently small
+// windows that exceed the ladder only in aggregate. Both must settle under
+// one parent billing command with no long-context surcharge.
+func TestVideoRoundsUseSeparateContextWindows(t *testing.T) {
+	usageRepo := &completiontestkit.UsageLogStore{Inserted: true}
+	svc := newOpenAIRecordUsageServiceForTest(usageRepo, &completiontestkit.UserStore{}, &completiontestkit.SubscriptionStore{}, nil)
+	swapInOpenAILadderCatalog(t, svc)
+	turn := forwardcore.VideoTurn{Usage: openai.ForwardUsage{InputTokens: 150000, OutputTokens: 1000}}
+	err := svc.RecordOpenAI(t.Context(), &gatewaycapture.OpenAICapture{
+		Result: &forwardcore.OpenAIResult{RequestID: "video_parent", Model: "gpt-5.4", Usage: openai.ForwardUsage{InputTokens: 300000, OutputTokens: 2000}, VideoTurns: []forwardcore.VideoTurn{turn, turn}},
+		APIKey: &apikey.APIKey{ID: 1014}, User: &identity.User{ID: 2014},
+		Provider: &providercore.Record{ID: 3014, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, usageRepo.LastLog)
+	require.False(t, usageRepo.LastLog.LongContextBillingApplied)
+	require.Equal(t, 300000, usageRepo.LastLog.InputTokens)
+	require.InDelta(t, 300000*2.5e-6+2000*15e-6, usageRepo.LastLog.TotalCost, 1e-10)
+	repo := requireOpenAIRecordUsageBillingRepoStub(t, svc)
+	require.Equal(t, 1, repo.Calls)
+	require.InDelta(t, usageRepo.LastLog.ActualCost, repo.LastCmd.BillableAmountUSD, 1e-10)
 }

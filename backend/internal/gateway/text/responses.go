@@ -217,6 +217,14 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 			last = nil
 		}
 		outcome := p.Forward()
+		// A provider can discover missing video tool support only after loading
+		// its OAuth credential. A pre-upload skip releases the slot and excludes
+		// the candidate without consuming a paid inference or completion.
+		if outcome.Skip && !outcome.HasResult && !outcome.Attempt.HTTPCommitted {
+			excluded[selected.Provider.ID] = struct{}{}
+			continue
+		}
+
 		// Preparation can return a pricing rejection after writing its local client
 		// error. Stop here before retry, provider-success feedback or completion capture.
 		if outcome.Stop || errors.Is(outcome.Err, admission.ErrModelPricingRejected) {

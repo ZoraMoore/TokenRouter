@@ -90,14 +90,18 @@ func (s *OpenAIResponsesExecutor) Forward(ctx context.Context, c *gin.Context, p
 			videoFailure(c, video.ErrCapacity)
 			return nil, video.ErrCapacity
 		}
-		store, storeErr := video.Current()
-		if storeErr != nil {
-			videoFailure(c, storeErr)
-			return nil, storeErr
+		bound, _ := c.Get("astra_video_store")
+		store, ok := bound.(*video.Store)
+		if !ok || store == nil {
+			videoFailure(c, video.ErrCapacity)
+			return nil, video.ErrCapacity
 		}
 		token, _, credentialErr := s.Requests.Credentials.Resolve(ctx, gatewayprovider.ExecutionRecord(provider))
 		if credentialErr != nil {
 			return nil, credentialErr
+		}
+		if provider.View().IsOAuth() {
+			return s.forwardCodexVideo(ctx, c, provider, prepared, store, videoOwner(key), token)
 		}
 		target, buildErr := s.Requests.Build(ctx, c, provider, prepared.Body, token, false, "", prepared.CodexCLI, prepared.TLS)
 		if buildErr != nil {
@@ -118,7 +122,7 @@ func (s *OpenAIResponsesExecutor) Forward(ctx context.Context, c *gin.Context, p
 			return nil, hostErr
 		}
 		defer cleanup()
-		c.Set("astra_video_bound", true)
+		c.Set(videoBoundKey, true)
 		prepared.Body = hosted
 		prepared.OriginalBody = hosted
 		prepared.View = requeststate.NewOpenAIRequestView(hosted)

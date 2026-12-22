@@ -991,6 +991,7 @@ export default {
       astra_persistent: 'Astra · Persistent reasoning',
       astra_codex_persistent: 'Astra · Codex persistent reasoning',
       astra_audio: 'Astra · Audio input',
+      astra_codex_video: 'Astra · OAuth video bridge',
       astra_video: 'Astra · Hosted video',
       astraHint: 'Enable only after verifying this account.',
       ultrafastBilling: 'UltraFast tier billing',

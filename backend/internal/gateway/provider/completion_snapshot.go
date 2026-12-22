@@ -5,6 +5,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	"github.com/TokenFlux/TokenRouter/internal/billing"
+	"github.com/TokenFlux/TokenRouter/internal/billing/pricing"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/completion"
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
@@ -238,6 +239,21 @@ func ProjectOpenAICompletionResult(v *forwardcore.OpenAIResult, a *provider.Reco
 			ImageCacheReadTokens:     v.Usage.ImageCacheReadTokens,
 			ImageOutputTokens:        v.Usage.ImageOutputTokens,
 		},
+	}
+	// Preserve distinct context windows. Each turn includes its own cache
+	// tokens, so subtract them before comparing that window with a pricing threshold.
+	for _, turn := range v.VideoTurns {
+		u := turn.Usage
+		tokens := completion.UsageTokens{
+			OutputTokens: u.OutputTokens, CacheReadTokens: u.CacheReadInputTokens, CacheCreationTokens: u.CacheCreationInputTokens,
+			ImageInputTokens: u.ImageInputTokens, ImageOutputTokens: u.ImageOutputTokens, ImageCacheReadTokens: u.ImageCacheReadTokens,
+		}
+		if details := u.CacheWriteDetails; details != nil {
+			tokens.CacheCreation30mTokens = new(details.Tokens30m)
+			tokens.CacheCreation12hTokens = new(details.Tokens12h)
+		}
+		tokens.InputTokens = max(0, u.InputTokens-u.CacheReadInputTokens-pricing.EffectiveCacheWriteTotal(tokens))
+		out.VideoTurns = append(out.VideoTurns, completion.VideoTurn{Tokens: tokens, RequestedTier: turn.RequestedTier, ObservedTier: turn.ObservedTier})
 	}
 	if v.AudioUsage != nil {
 		out.AudioUsage = &completion.AudioUsage{Mode: v.AudioUsage.Mode, DurationOrUnits: v.AudioUsage.DurationOrUnits}

@@ -266,6 +266,11 @@ API Key 认证缓存版本为 `48`（`KeyApiKeyAuthSnapshotVersion`），快照�
 
 相关文档：[网关请求生命周期](gateway_request_lifecycle.md)、[网关策略控制](../domains/gateway_policy_controls.md)、[提供商维护](../operations/provider_maintenance.md)。
 
+<a id="astra_video_probe"></a>
 ## Astra 提供商资格
 
 调度快照在 `extra` 中保留 `openai_astra_` 前缀下登记的能力布尔值。配置缺失视为关闭。选择时同时检查凭据类型、协议与最终映射型号，沿用提供商编辑后的快照失效流程。具体开关见 [OpenAI 上游](../interfaces/openai_upstream.md#openai_fast_policy)。
+
+OAuth 视频工具预检使用视频存储的共享 Redis。缓存键按提供商 ID、记录更新时间、工作区和凭据摘要、账号环境与连接器版本隔离。配置或令牌变化后，新请求使用新键。缓存值只有能力标记，成功保留 30 分钟，明确缺失保留 15 分钟。工具调用确认能力缺失时覆盖原有成功标记。
+
+两个节点并发未命中时由 Redis 短锁合并预检。超时和传输错误均不写入负缓存。锁等待与预检共用 35 秒预算，锁在 40 秒后自动释放。预检阶段尚未上传时可换候选，已上传的请求禁止跨账号回放。详见 [Astra 视频理解](../interfaces/openai_upstream.md#astra_video)。

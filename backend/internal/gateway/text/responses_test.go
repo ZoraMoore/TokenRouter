@@ -269,3 +269,16 @@ func TestResponsesAcquiredReplacementClearsQueueFailure(t *testing.T) {
 	require.ErrorIs(t, p.terminalErr, scheduler.ErrNoAvailableProviders)
 	require.Nil(t, p.terminalFailure)
 }
+
+// TestVideoPreflightThenPartialSettlement skips an unsupported account and
+// captures confirmed usage on the next provider. No paid work is replayed.
+func TestVideoPreflightThenPartialSettlement(t *testing.T) {
+	probe := ResponseOutcome{Outcome: Outcome{Skip: true, Err: errors.New("missing tool")}}
+	partial := ResponseOutcome{Outcome: Outcome{HasResult: true, Err: errors.New("third turn failed")}, NativePartial: true}
+	p := &responseFixture{outcomes: []ResponseOutcome{probe, partial}}
+	RunResponses(ResponseOptions{MaxSwitches: 3}, p)
+	require.Equal(t, []int64{1, 2}, p.providers)
+	require.Equal(t, 1, p.completed)
+	require.Zero(t, p.switched)
+	require.Equal(t, 1, p.failed)
+}

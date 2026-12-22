@@ -42,6 +42,7 @@
 
 | 功能 | 上游与二开的分工 | 核对入口 |
 | --- | --- | --- |
+| Astra OAuth 视频桥接 | 按账号预检视频工具，绑定同一账号取帧，分轮计价，父请求结算一次。 | [规则](interfaces/openai_upstream.md#astra_video) · [桥接](../backend/internal/gateway/httpapi/astra_codex.go) · [回归](../backend/internal/gateway/httpapi/astra_codex_test.go) · [计价](../backend/internal/gateway/completion/video_pricing.go) |
 | Astra 托管视频 | 仅为通过能力筛选的 API Key 账号上传，推理结束后删除远端文件。 | [转发](../backend/internal/gateway/video/hosted.go) · [验证](../backend/internal/gateway/video/hosted_test.go) |
 | Astra MP4 文件 | 共享配额与租约，按原始 Key 校验归属。 | [入口](../backend/internal/gateway/httpapi/astra_files.go) · [存储](../backend/internal/gateway/video/store.go) · [验证](../backend/internal/gateway/video/store_test.go) |
 | Astra 音频 | Chat 转 Responses 保持音频字节与顺序。 | [编码](../backend/internal/protocol/codec/responses/legalize.go) · [样本验证](../backend/internal/gateway/httpapi/astra_media_test.go) |

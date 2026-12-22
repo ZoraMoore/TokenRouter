@@ -37,6 +37,13 @@ type bucket struct {
 	name   string     // private bucket name
 }
 
+// NewLocalStore binds a private staging directory to a metadata client.
+// Callers own the client and schedule Sweep for their node. The directory
+// must exist and have owner-only access before accepting uploaded media.
+func NewLocalStore(dir string, db *redis.Client) *Store {
+	return &Store{db: db, dir: dir, slots: make(chan struct{}, 2), now: time.Now}
+}
+
 // Current returns the node store when configured. Callers check Enabled
 // separately because disabling new work must still allow cleanup and deletion.
 func Current() (*Store, error) { return configured() }
@@ -63,7 +70,7 @@ func openStore() (*Store, error) {
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0o077 != 0 {
 		return nil, ErrCapacity
 	}
-	s := &Store{dir: dir, slots: make(chan struct{}, 2), now: time.Now}
+	s := NewLocalStore(dir, nil)
 	switch os.Getenv("ASTRA_VIDEO_STORAGE") {
 	case "local":
 	case "s3":

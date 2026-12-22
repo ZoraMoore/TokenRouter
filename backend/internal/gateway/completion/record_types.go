@@ -50,6 +50,10 @@ var ErrModelPricingUnavailable = pricing.ErrModelPricingUnavailable
 
 // Result contains observed usage and metadata needed for completion processing.
 type Result struct {
+	// VideoTurns carries the individual context windows for token pricing.
+	// The recorder still submits one parent charge and one aggregate usage row.
+	VideoTurns []VideoTurn
+
 	// Timings owns the frozen observations of the exchange producing this usage.
 	// Completion clones it before asynchronous processing and never mutates its values.
 	Timings *timing.Performance
@@ -100,6 +104,13 @@ type Result struct {
 	ImageOutputSizes   []string       // observed output dimensions
 	ImageSizeBreakdown map[string]int // counts by billing size
 	AudioUsage         *AudioUsage    // observed continuous audio units
+}
+
+// VideoTurn retains independent price inputs for one OAuth video response.
+type VideoTurn struct {
+	Tokens        UsageTokens // per-turn uncached token buckets
+	RequestedTier string      // sent service tier
+	ObservedTier  string      // reported service tier
 }
 
 // TokenUsage carries protocol usage buckets. Entrypoints determine whether

@@ -721,6 +721,13 @@ func TestAstraCandidateQualification(t *testing.T) {
 	record.Extra[requeststate.VideoCapability] = true
 	record.Type = providercore.ProviderTypeOAuth
 	require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
+	record.Extra["openai_astra_codex_video"] = true
+	require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
+	record.Credentials = map[string]any{"chatgpt_account_id": "test-workspace"}
+	require.True(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
+	record.Extra["openai_astra_codex_video"] = false
+	require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
+
 	record.Type = providercore.ProviderTypeAPIKey
 	record.Credentials = map[string]any{"model_mapping": map[string]any{requeststate.AstraModel: "gpt-5"}}
 	require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))

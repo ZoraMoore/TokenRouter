@@ -760,7 +760,7 @@ export default {
       maxReasoningEffortUnlimited: '不限制（跟随请求）',
       allowAstraVideo: '允许 Astra 视频理解',
       allowAstraVideoHint:
-        '需启用视频暂存并配置已验证的 API Key 提供商。仅支持单个 MP4 的非流式请求。',
+        '需开启视频暂存和提供商视频功能。OAuth 线路在上传前检查工具。每次仅支持一个 MP4，需关闭流式输出。',
       allowPersistent: '允许持久推理',
       allowPersistentHint:
         '仅用于已验证的 GPT-6.3 Astra 线路。设置固定上限后，按超限动作降级或拒绝。',

@@ -194,6 +194,7 @@ func buildExtraFieldPolicyEntries() []extraFieldPolicyEntry {
 		{key: "openai_astra_persistent", policy: ExtraFieldPolicy{IncludeInSchedulerMeta: true}},
 		{key: "openai_astra_codex_persistent", policy: ExtraFieldPolicy{IncludeInSchedulerMeta: true}},
 		{key: "openai_astra_audio", policy: ExtraFieldPolicy{IncludeInSchedulerMeta: true}},
+		{key: "openai_astra_codex_video", policy: ExtraFieldPolicy{IncludeInSchedulerMeta: true}},
 		{key: "openai_astra_video", policy: ExtraFieldPolicy{IncludeInSchedulerMeta: true}},
 		{key: OpenAIResponseTierBillingEnabledKey, policy: ExtraFieldPolicy{IncludeInSchedulerMeta: true}},
 		{key: OpenAIDefaultFastPricingEnabledKey, policy: ExtraFieldPolicy{IncludeInSchedulerMeta: true}},

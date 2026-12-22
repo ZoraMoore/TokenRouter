@@ -189,11 +189,21 @@ OpenAI OAuth `credentials.plan_type` 去除首尾空白并忽略大小写后等�
 2. `ASTRA_VIDEO_ENABLED=true` 允许新工作。默认关闭。上传用 `POST /v1/files`，提交 `purpose=user_data` 和一个 MP4。单文件 32 MiB，上传按上限预占，用户最多 64 MiB 或 64 份，集群最多 128 MiB 或 1024 份。每节点最多两个并发读写任务。
 3. 归属按团队、用户、原始 Key 和凭据指纹核对。上传完成 15 分钟后失效，读取不续期。`DELETE /v1/files/:file_id` 停止新读取，保留已有读租约。关闭新工作后仍可删除，物理删除成功后释放配额。
 
-### Astra 托管视频推理
+<a id="astra_video"></a>
+### Astra 视频理解
 
-分组启用 `routing_policy.features_config.allow_astra_video`，API Key 提供商显式设置 `extra.openai_astra_video=true`。仅允许单个 `input_video_reference` 和单个 `video_read`，两者都指定 `execution="server"`。调用 `POST /v1/responses`，关闭流式和后台模式。OAuth 账号不参与托管文件调度。
+| 线路 | 额外开关 | 执行方式 |
+| --- | --- | --- |
+| API Key | `extra.openai_astra_video=true` | 上传到选定账号的 Files 接口，替换引用 ID，在同一账号推理和删除 |
+| 直接 OAuth | `extra.openai_astra_codex_video=true` | 确认工作区提供 `video_understanding.video_view`，上传一次，按模型请求提取画面并继续推理 |
 
-上传到选定账号后，网关只替换引用项中的文件 ID，响应结束时向同一账号请求删除。远端清理连续失败时在 Redis 的 `tr:{astra-video}:pending-remote:<host>` 留下文件 ID，需人工核对并清理。上游完成状态不能证明读取了画面，验收需核对工具调用、输出与帧时间戳。
+1. 配置 MP4 暂存，分组开启 `routing_policy.features_config.allow_astra_video`。新建、编辑和批量修改提供商可分别启用对应线路，默认关闭。API Key 开关不能开启 OAuth 桥接。OAuth 需要直接账号及工作区 ID，排除影子账号和 Agent Identity。
+2. 调用 `POST /v1/responses`，模型为 `gpt-6.3-astra`。仅允许一个 `input_video_reference` 和一个 `video_read`，均指定 `execution="server"`。关闭流式和后台模式。OAuth 限制初始 JSON 为 4 MiB，只接收用户文本和视频引用，不接受历史续接 ID、自定义工具选择或会话。
+3. OAuth 预检无能力或暂时失败时，跳过当前账号，不上传视频。上传后固定账号，内部请求采用 `store=false`，保留加密推理和工具调用 ID。每次提取最多 12 帧，最多取 4 次，另有 1 轮回答。每个请求累计帧数据 URL 最多 16 MiB，每节点同时运行两个桥接请求，工作内存预留总额 64 MiB。
+4. 每批画面在送回模型前经过内容审核。首次取帧为空、工具参数非法、重复调用 ID 或回放画面被修改时终止。最终输出的 `video_read_call` 记录请求时间段、帧率和实际帧数。桥接只处理画面。API Key 托管线路的工具记录由提供商返回。
+5. API Key 远端删除连续失败时，Redis 的 `tr:{astra-video}:pending-remote:<host>` 留下文件 ID，需人工核对。OAuth 沿用上游的上传与 MCP 会话生命周期，关闭 MCP 会话不代表删除了上游文件。暂存文件仍由本地 Files 接口和到期清理管理。
+
+参见[工具缓存](../architecture/provider_scheduling_and_cache.md#astra_video_probe)与[分轮结算](../domains/routing_and_billing.md#usage_settlement)。
 
 ## 远程压缩协议
 

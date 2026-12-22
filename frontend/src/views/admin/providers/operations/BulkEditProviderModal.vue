@@ -1127,7 +1127,7 @@ const astraFeatures = computed(() => {
   if (!allOpenAIPassthroughCapable.value) return []
   const features = ['persistent', 'audio']
   if (allOpenAIAPIKey.value) features.push('video')
-  if (allOpenAIOAuth.value) features.push('codex_persistent')
+  if (allOpenAIOAuth.value) features.push('codex_persistent', 'codex_video')
   return features
 })
 

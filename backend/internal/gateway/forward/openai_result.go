@@ -25,8 +25,19 @@ import (
 // successful, while local warmups and declared unsuccessful WebSocket terminals
 // remain distinct from a billable upstream exchange.
 
+// VideoTurn captures one distinct OAuth inference for per-window token pricing.
+type VideoTurn struct {
+	Usage         protocolopenai.ForwardUsage // inclusive per-turn token counts
+	RequestedTier string                      // outbound service tier
+	ObservedTier  string                      // reported execution tier
+}
+
 // OpenAIResult holds OpenAI-compatible execution observations and private WebSocket replay state.
 type OpenAIResult struct {
+	// VideoTurns holds only chargeable rounds in one parent request. The
+	// aggregate Usage remains the source for the single usage log.
+	VideoTurns []VideoTurn `json:"-"`
+
 	RequestAttempt telemetry.RequestAttemptRef `json:"-"` // originating diagnostic dispatch reference
 	// LocalWarmup marks a locally completed warmup. Gateway turn completion skips
 	// its normal usage and scheduling feedback, and SucceededForScheduling returns false.

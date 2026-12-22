@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,6 +18,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/gateway/session"
 	textflow "github.com/TokenFlux/TokenRouter/internal/gateway/text"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/video"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/video/openaivideo"
 	"github.com/TokenFlux/TokenRouter/internal/identity/httpapi/authctx"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/timing"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
@@ -203,6 +206,9 @@ func (h *OpenAITextHandler) Responses(c *gin.Context) {
 			videoFailure(c, accessErr)
 			return
 		}
+		// Preserve the admitted store across slot acquisition. The connector
+		// verifies the same owner again before taking a fresh read lease.
+		c.Set("astra_video_store", store)
 		c.Request = c.Request.WithContext(requeststate.WithAstraCapability(c.Request.Context(), requeststate.VideoCapability))
 	}
 	policy := requeststate.PersistentPolicy{
@@ -346,6 +352,24 @@ func (h *OpenAITextHandler) Responses(c *gin.Context) {
 		return
 	}
 
+	if ref.ID != "" {
+		// Frames are new user-visible model inputs. Apply the original group's
+		// moderation rules before replaying a batch to the selected account.
+		c.Set(videoModeratorKey, openaivideo.FrameModeratorFunc(func(_ context.Context, frames []string) error {
+			parts := make([]map[string]string, 0, len(frames))
+			for _, frame := range frames {
+				parts = append(parts, map[string]string{"type": "input_image", "image_url": frame})
+			}
+			batch, err := json.Marshal(map[string]any{"model": reqModel, "input": []any{map[string]any{"role": "user", "content": parts}}})
+			if err != nil {
+				return err
+			}
+			if decision := h.backend.Moderate(c, reqLog, apiKey, subject, protocol.ProtocolOpenAIResponses, reqModel, batch); decision != nil && decision.Blocked {
+				return openaivideo.NewModerationError(ModerationHTTPStatus(decision), "Video frame blocked by content policy")
+			}
+			return nil
+		}))
+	}
 	// Capture the post-policy request effort before planning so provider
 	// effort_model_mapping rules participate in route resolution and selection.
 	c.Request = c.Request.WithContext(requeststate.WithRoutingReasoningEffort(

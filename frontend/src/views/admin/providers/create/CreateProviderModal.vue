@@ -1032,7 +1032,7 @@
               <SettingToggleRow
                 v-for="feature in [
                   'persistent',
-                  form.type === 'oauth' ? 'codex_persistent' : 'video',
+                  ...(form.type === 'oauth' ? ['codex_persistent', 'codex_video'] : ['video']),
                   'audio',
                 ]"
                 :id="`create-astra-${feature}`"

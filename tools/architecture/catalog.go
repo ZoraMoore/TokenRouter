@@ -17,6 +17,8 @@ var (
 	// Directory roles and common restrictions remain defined by policy.go.
 
 	roleLibraries = map[string]dependencySet{
+		// Only the ported Codex connector and its fixtures use the upstream JSON document library.
+		"codexvideo": {Production: "github.com/MoeForge/moego/ojson github.com/google/uuid"},
 		// The video adapter owns object storage, upload leases and the provider
 		// Files transport. Its dependencies stay local to this exact gateway package.
 		"video": {Production: `github.com/aws/aws-sdk-go-v2/aws github.com/aws/aws-sdk-go-v2/credentials
