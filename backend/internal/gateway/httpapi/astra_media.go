@@ -28,6 +28,10 @@ func (h *OpenAITextHandler) admitAstraMedia(c *gin.Context, body []byte, model, 
 	gjson.GetBytes(body, field).ForEach(func(_, message gjson.Result) bool {
 		message.Get("content").ForEach(func(_, part gjson.Result) bool {
 			switch part.Get("type").String() {
+			case "input_video_reference":
+				if field != "input" {
+					invalid = errors.New("video references require Responses")
+				}
 			case "video_url", "input_video":
 				invalid = errors.New("upload MP4 to /v1/files and use Responses input_video_reference")
 			case "input_file", "file":

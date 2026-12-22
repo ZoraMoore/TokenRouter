@@ -9,7 +9,9 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	"github.com/TokenFlux/TokenRouter/internal/billing"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/clientmeta"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/modeldisplay"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 )
@@ -213,6 +215,9 @@ func (h *ModelsHandler) Models(c *gin.Context) {
 		return
 	}
 	h.captureModelAttributes(c, groupID, resolution.Models, "")
+	if apiKey != nil {
+		capturePersistentModels(c, apiKey.Group, resolution.Models, "")
+	}
 	availableModels := routing.RequestableModelIDs(resolution.Models)
 	if apiKey != nil && apiKey.Group != nil && customListEnabled(apiKey.Group) {
 		// Intersect before adding aliases so their target needs to remain visible
@@ -321,6 +326,7 @@ func (h *ModelsHandler) CompositeRequestableModels(c *gin.Context, apiKey *apike
 			c.Abort()
 			return nil
 		}
+		capturePersistentModels(c, group, resolution.Models, binding.Prefix+"/")
 		available := routing.RequestableModelIDs(resolution.Models)
 		if customListEnabled(group) {
 			available = FilterModelsByCustomList(available, nil, group.ModelsListConfig.Models)
@@ -387,6 +393,29 @@ func (h *ModelsHandler) primeCompositeGroupAttributes(
 	return ctx
 }
 
+// capturePersistentModels records eligible public IDs without adding models
+// to the catalogue. Each composite prefix has its own group controls.
+// A ceiling removes the preset even when a downgrade would allow the call.
+//
+// Only native providers configured for the detected wire convention can
+// contribute this flag. Plain clients and Codex clients therefore see
+// independent declarations without introducing persistent into the ranked
+// reasoning effort values.
+func capturePersistentModels(c *gin.Context, group *routing.Group, models []routing.RequestableModel, prefix string) {
+	if group == nil || !group.RoutingPolicy.Enabled || group.RoutingPolicy.FeaturesConfig["allow_persistent"] != true || group.MaxReasoningEffort != "" {
+		return
+	}
+	codex := clientmeta.IsCodexOfficialClientByHeaders(c.GetHeader("User-Agent"), c.GetHeader("originator"))
+	for _, model := range models {
+		if model.ID != requeststate.AstraModel {
+			continue
+		}
+		if codex && model.CodexPersistent || !codex && model.Persistent {
+			c.Set("persistent:"+prefix+model.ID, true)
+		}
+	}
+}
+
 // WriteCompositeModelsList writes already-prefixed IDs in the OpenAI list
 // envelope. It uses the public ID as display name, TokenRouter ownership, and
 // empty or zero timestamps because group aggregation supplies no merged
@@ -394,10 +423,14 @@ func (h *ModelsHandler) primeCompositeGroupAttributes(
 func (h *ModelsHandler) WriteCompositeModelsList(c *gin.Context, modelIDs []string) {
 	models := make([]gin.H, 0, len(modelIDs))
 	for _, modelID := range modelIDs {
-		models = append(models, gin.H{
+		item := gin.H{
 			"id": modelID, "object": "model", "type": "model", "created": 0,
 			"created_at": "", "owned_by": "token-router", "display_name": modelID,
-		})
+		}
+		if c.GetBool("persistent:" + modelID) {
+			item["supports_persistent_reasoning"] = true
+		}
+		models = append(models, item)
 	}
 	c.JSON(http.StatusOK, gin.H{"object": "list", "data": models})
 }

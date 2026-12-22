@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
@@ -179,4 +180,22 @@ func TestOpenAITextResponsesHostedSearchHistory(t *testing.T) {
 			require.NotContains(t, w.Body.String(), "WebSocket")
 		})
 	}
+}
+
+// TestPersistentHTTPDowngrade preserves intent through both policy passes.
+// Selected-provider preparation must not replace the original mode with max.
+func TestPersistentHTTPDowngrade(t *testing.T) {
+	probe, handler, c, w, _ := newOpenAITextEntryProbe(t, `{"model":"gpt-6.3-astra","input":"test","reasoning":{"experimental":{"persistent":{"deadline":"24h"}}},"tools":[{"type":"clock"}]}`)
+	probe.key.Group = &routing.Group{}
+	probe.key.Group.RoutingPolicy.Enabled = true
+	probe.key.Group.RoutingPolicy.FeaturesConfig = map[string]any{"allow_persistent": true}
+	probe.key.Group.MaxReasoningEffort = "max"
+	handler.Responses(c)
+	require.Equal(t, 200, w.Code)
+	require.NotNil(t, probe.call)
+	out, changed, err := ApplyOpenAIReasoningEffortPolicyForRequest(c, probe.key, probe.call.Body)
+	require.NoError(t, err)
+	require.False(t, changed)
+	require.Equal(t, "max", *requeststate.ExtractOpenAIReasoningEffortFromBody(out))
+	require.Equal(t, "persistent", *requeststate.RequestedReasoningEffortFromContext(c.Request.Context()))
 }

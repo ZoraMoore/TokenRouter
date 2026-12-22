@@ -115,7 +115,15 @@ func CatalogueProvider(value *provider.Record, route requeststate.AttemptRoute) 
 	for i, g := range value.ProviderGroups {
 		groups[i] = g.GroupID
 	}
-	return routing.CatalogueProvider{ProviderSnapshot: snapshot, GroupIDs: slices.Clone(value.GroupIDs), ProviderGroupIDs: groups, Passthrough: value.IsOpenAIPassthroughEnabled(), Rules: policy.CatalogueRules()}
+	return routing.CatalogueProvider{
+		ProviderSnapshot: snapshot,
+		GroupIDs:         slices.Clone(value.GroupIDs),
+		ProviderGroupIDs: groups,
+		Passthrough:      value.IsOpenAIPassthroughEnabled(),
+		Rules:            policy.CatalogueRules(),
+		Persistent:       value.SupportsAstra(requeststate.PersistentCapability),
+		CodexPersistent:  value.SupportsAstra(requeststate.CodexPersistentCapability),
+	}
 }
 
 // CatalogueProviders prepares each supplied record with an empty attempt route

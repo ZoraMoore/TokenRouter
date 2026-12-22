@@ -55,6 +55,9 @@ func (h *ModelsHandler) WriteUnifiedModelsList(c *gin.Context, ids []string) {
 		if h.grokDisplayModel(c, id, model.OwnedBy) {
 			item = h.unifiedGrokModel(GrokModel{ID: id, Object: "model", Type: "model", OwnedBy: "xai", DisplayName: model.DisplayName}, attributes)
 		}
+		if c.GetBool("persistent:" + id) {
+			item["supports_persistent_reasoning"] = true
+		}
 		models = append(models, item)
 	}
 	c.JSON(http.StatusOK, gin.H{"object": "list", "data": models})

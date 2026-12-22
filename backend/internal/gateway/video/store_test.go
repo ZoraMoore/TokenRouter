@@ -23,7 +23,7 @@ func TestStoreLifecycle(t *testing.T) {
 	now := time.Now()
 	node := func() *Store {
 		db := redis.NewClient(&redis.Options{Addr: redisServer.Addr()})
-		t.Cleanup(func() { db.Close() })
+		t.Cleanup(func() { require.NoError(t, db.Close()) })
 		return &Store{db: db, dir: dir, now: func() time.Time { return now }, slots: make(chan struct{}, 2)}
 	}
 	a, b := node(), node()
@@ -66,7 +66,7 @@ func TestStoreLifecycle(t *testing.T) {
 func TestReservationLimits(t *testing.T) {
 	server := miniredis.RunT(t)
 	db := redis.NewClient(&redis.Options{Addr: server.Addr()})
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	now := time.Now()
 	s := &Store{db: db, dir: t.TempDir(), now: func() time.Time { return now }}
 	ctx := t.Context()

@@ -706,3 +706,22 @@ func TestMixedOutputKeepsTextRequestsOutsideImageCooldown(t *testing.T) {
 		t.Fatal("explicit image intent bypassed the shared image cooldown")
 	}
 }
+
+// TestAstraCandidateQualification checks an explicitly enabled native API key.
+// Disabling support, switching credentials or mapping away from Astra must
+// remove the candidate before remote file creation.
+func TestAstraCandidateQualification(t *testing.T) {
+	ctx := requeststate.WithClientProtocol(t.Context(), protocolcore.ProtocolOpenAIResponses)
+	ctx = requeststate.WithAstraCapability(ctx, requeststate.VideoCapability)
+	record := &providercore.Record{ID: 1, Platform: providercore.PlatformOpenAI, Type: providercore.ProviderTypeAPIKey, Extra: map[string]any{requeststate.VideoCapability: true}}
+	policy := ModelPolicy{Record: record}
+	require.True(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
+	record.Extra[requeststate.VideoCapability] = false
+	require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
+	record.Extra[requeststate.VideoCapability] = true
+	record.Type = providercore.ProviderTypeOAuth
+	require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
+	record.Type = providercore.ProviderTypeAPIKey
+	record.Credentials = map[string]any{"model_mapping": map[string]any{requeststate.AstraModel: "gpt-5"}}
+	require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
+}

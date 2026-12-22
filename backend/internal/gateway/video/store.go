@@ -97,6 +97,7 @@ if op=="publish" and state=="uploading" then
  redis.call("ZADD",index,untilTime,id)
  return 1
 end
+if op=="check" and state=="ready" then return size end
 if op=="read" and state=="ready" then
  redis.call("ZADD",leases,untilTime,arg)
  return size
@@ -178,7 +179,7 @@ func (s *Store) Upload(ctx context.Context, owner Owner, r io.Reader) (string, i
 		return "", 0, ErrCapacity
 	}
 	if s.objects != nil {
-		defer os.Remove(path)
+		defer func() { _ = os.Remove(path) }()
 	}
 	n, err := io.CopyBuffer(file, io.LimitReader(r, MaxBytes+1), make([]byte, 256<<10))
 	closeErr := file.Close()
@@ -206,8 +207,16 @@ func (s *Store) Upload(ctx context.Context, owner Owner, r io.Reader) (string, i
 // randomID generates an opaque identifier for an upload or read lease.
 func randomID() []byte {
 	var id [16]byte
-	rand.Read(id[:])
+	_, _ = rand.Read(id[:])
 	return id[:]
+}
+
+// Check verifies the owner and lifetime before scheduling. This operation
+// grants no read lease, so deletion between admission and forwarding is
+// enforced again when the provider actually needs the bytes.
+func (s *Store) Check(ctx context.Context, owner Owner, id string) error {
+	_, err := s.change(ctx, "check", id, owner, "", 0)
+	return err
 }
 
 // Read holds a short lease and one node slot while consume reads the file.
@@ -246,7 +255,7 @@ func (s *Store) Read(ctx context.Context, owner Owner, id string, consume func(c
 	if err != nil {
 		return ErrCapacity
 	}
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 	return consume(ctx, io.LimitReader(reader, size), size)
 }
 

@@ -145,3 +145,15 @@ func TestProviderWireOmitsDisabledModelLists(t *testing.T) {
 	require.Equal(t, group.ModelsListConfig, restored.Groups[0].ModelsListConfig)
 	require.Equal(t, group.ModelsListConfig, restored.ProviderGroups[0].Group.ModelsListConfig)
 }
+
+// TestAstraSchedulerFlags checks explicitly enabled and disabled capability
+// flags after projection. A metadata round trip must preserve both values.
+func TestAstraSchedulerFlags(t *testing.T) {
+	flags := map[string]any{"openai_astra_video": true, "openai_astra_audio": false, "openai_astra_persistent": true, "openai_astra_codex_persistent": false}
+	record := &provider.Record{ID: 4, Platform: provider.PlatformOpenAI, Type: provider.ProviderTypeAPIKey, Extra: provider.FilterSchedulerExtra(flags)}
+	raw, err := MarshalProviderRecord(record)
+	require.NoError(t, err)
+	restored, err := UnmarshalProviderRecord(raw)
+	require.NoError(t, err)
+	require.Equal(t, flags, restored.Extra)
+}

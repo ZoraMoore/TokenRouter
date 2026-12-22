@@ -483,6 +483,14 @@
           setting="allow_persistent"
           @update:model-value="form.routing_policy.features_config.allow_persistent = $event"
         />
+        <SettingToggleRow
+          :id="`${idPrefix}-astra-video`"
+          :model-value="form.routing_policy.features_config.allow_astra_video === true"
+          :label="t('admin.groups.form.allowAstraVideo')"
+          :hint="t('admin.groups.form.allowAstraVideoHint')"
+          setting="allow_astra_video"
+          @update:model-value="form.routing_policy.features_config.allow_astra_video = $event"
+        />
         <ReasoningEffortPolicyFields
           ref="reasoningRef"
           data-group-field="reasoning"
@@ -585,7 +593,7 @@ const tabs = computed(() =>
 const tabsRef = ref<InstanceType<typeof SettingsTabs> | null>(null)
 const reasoningRef = ref<InstanceType<typeof ReasoningEffortPolicyFields> | null>(null)
 
-// 候选在对应页签可见且设置开启时读取。
+// Fetch candidates only when the tab is visible and its setting is enabled.
 watch(
   () =>
     (tabsRef.value?.activeTab === 'models' && props.modelsList.enabled) ||

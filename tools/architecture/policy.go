@@ -106,6 +106,8 @@ func locate(filename string) location {
 		strings.HasPrefix(dir, "internal/") && (slices.Contains(parts, "dto") || slices.Contains(parts, "contract")),
 		l.leaf != "" && !strings.HasPrefix(l.leaf, "internal/app/"):
 		l.role = "pure"
+	case dir == "internal/gateway/video":
+		l.role = "video"
 	case l.module == "cmd", l.module == "internal/app", l.module == "internal/setup":
 		l.role = "assembly"
 	case l.module == "ent", l.module == "migrations":
@@ -235,6 +237,11 @@ func rulesFor(filename, standardLibrary string) []*dependencyRule {
 	// arch-go classifies golang.org/x as standard, so add only declared libraries instead of permitting every package under that namespace.
 	standard := []string{standardLibrary}
 	var external []string
+	// The application scheduler fixture starts an in-memory Redis instance.
+	// Limit this test dependency to the existing fixture rather than all assembly code.
+	if filename == "internal/app/scheduler_test.go" {
+		external = append(external, expression("github.com/alicebob/miniredis/v2"))
+	}
 	for _, library := range roleLibraries[l.role].paths(l.test) {
 		if (library == "github.com/tidwall/gjson" && !allowsGJSON(l)) ||
 			(library == "github.com/tidwall/sjson" && !allowsSJSON(l)) ||
@@ -302,7 +309,7 @@ func rulesFor(filename, standardLibrary string) []*dependencyRule {
 			for platform := range platformDependencies {
 				forbidden = append(forbidden, platform+"/...")
 			}
-			forbidden = append(forbidden, "internal/gateway/media/provider/...", "internal/notification/smtp/...", "internal/site/filesystem/...", "internal/testutil/...", "internal/web/...")
+			forbidden = append(forbidden, "internal/gateway/video/...", "internal/gateway/media/provider/...", "internal/notification/smtp/...", "internal/site/filesystem/...", "internal/testutil/...", "internal/web/...")
 			forbidden = append(forbidden, serverImplementations()...)
 			rules = append(rules, denyProject(forbidden))
 		}
@@ -311,7 +318,7 @@ func rulesFor(filename, standardLibrary string) []*dependencyRule {
 		if !l.test {
 			rules = append(rules, denyProject(append(implementationPaths("postgres", "rediscache"), "ent/...")))
 		}
-	case "redis":
+	case "redis", "video":
 		blocked = []string{"database/sql"}
 		rules = append(rules, denyProject(append(implementationPaths("postgres"), "ent/...", "internal/infra/postgres/...")))
 	case "postgres":

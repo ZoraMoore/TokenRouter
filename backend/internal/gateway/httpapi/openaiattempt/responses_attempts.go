@@ -503,6 +503,13 @@ func (b *responsesAttemptBridge) PartialImages(err error) {
 // Eligible scheduling failures are reported only after this replay decision
 // accepts another attempt.
 func (b *responsesAttemptBridge) RetryReady(failure *textflow.AttemptFailure) bool {
+	// The remote file and any billed video reads belong to one account.
+	// A failed exchange must terminate without replaying it on another account.
+	if b.c != nil && b.c.GetBool("astra_video_bound") {
+		b.binding().handleFailoverExhaustedSimple(b.c, 502, *b.streamStarted)
+		return false
+	}
+
 	err := failure.Cause
 	var failoverErr *forwardcore.UpstreamFailoverError
 	if !errors.As(err, &failoverErr) {

@@ -102,7 +102,7 @@ func validMP4(ctx context.Context, path string) bool {
 	if err != nil {
 		return false
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	var header [12]byte
 	if _, err = io.ReadFull(file, header[:]); err != nil || string(header[4:8]) != "ftyp" || binary.BigEndian.Uint32(header[:4]) < 16 {
 		return false
@@ -123,7 +123,7 @@ func (b *bucket) put(ctx context.Context, id, path string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	_, err = b.client.PutObject(ctx, &s3.PutObjectInput{Bucket: &b.name, Key: aws.String("astra/" + id), Body: f, ContentType: aws.String("video/mp4")})
 	return err
 }

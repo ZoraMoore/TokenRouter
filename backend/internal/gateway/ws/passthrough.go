@@ -431,9 +431,6 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 				}
 				payload = next
 			}
-			if isResponseCreate {
-				usageMeta.CaptureRequestedReasoningEffort(originalResponseCreate)
-			}
 			// The first request is already accepted. Later request numbering starts at
 			// two even when no completion callback has advanced the shared counter.
 			turnNo := max(int(completedTurns.Load())+1, 2)
@@ -493,9 +490,8 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 				out, policyErr = p.ModelAttributes(ctx, turnNo, model, out)
 			}
 
-			// Publish accepted tier and recorded effort only after policy and admission
-			// succeed. Rejected frames retain those two fields, while requested effort
-			// was captured earlier and can already reflect this rejected request.
+			// Commit requested and effective effort together after admission. A
+			// rejected turn must not change the previous turn's usage metadata.
 			if policyErr == nil && blocked == nil && isResponseCreate {
 				// Validate and prepare outbound trc1 carrier replay on turnNo's context
 				// before turn admission and queue publication so rejected payloads cancel
@@ -509,6 +505,7 @@ func (s *PassthroughSession) Run(ctx context.Context, clientConn ClientSocket, f
 						return payload, nil, err
 					}
 				}
+				usageMeta.CaptureRequestedReasoningEffort(originalResponseCreate)
 				usageMeta.UpdateFromResponseCreate(out)
 				// Capture one parameter value after later-turn admission succeeds, so relay
 				// write selection and upstream read timing use this accepted turn's

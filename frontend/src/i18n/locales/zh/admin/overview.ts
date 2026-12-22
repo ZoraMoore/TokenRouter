@@ -758,6 +758,9 @@ export default {
         '每用户在本分组每分钟最大请求数，0 = 不限制；一旦设置即接管该用户的限流（覆盖用户级 rpm_limit）',
       maxReasoningEffort: '推理强度上限',
       maxReasoningEffortUnlimited: '不限制（跟随请求）',
+      allowAstraVideo: '允许 Astra 视频理解',
+      allowAstraVideoHint:
+        '需启用视频暂存并配置已验证的 API Key 提供商。仅支持单个 MP4 的非流式请求。',
       allowPersistent: '允许持久推理',
       allowPersistentHint:
         '仅用于已验证的 GPT-6.3 Astra 线路。设置固定上限后，按超限动作降级或拒绝。',

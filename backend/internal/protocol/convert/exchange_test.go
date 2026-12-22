@@ -7,9 +7,12 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/tidwall/gjson"
 
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
+	"github.com/TokenFlux/TokenRouter/internal/protocol/codec/chat"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/codec/qoderchat"
+	"github.com/TokenFlux/TokenRouter/internal/protocol/codec/responses"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/ir"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/qoder"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/sse"
@@ -2514,5 +2517,24 @@ func TestExchangeMessagesToolReferenceCrossProtocolAndHistory(t *testing.T) {
 				require.Empty(t, vDiffs, testkit.FormatJSONDiff(vDiffs))
 			})
 		}
+	}
+}
+
+// TestEncodeRequestAstraAudio converts alternating Chat media and text.
+// Responses must retain both original byte strings through decoding and a retry.
+func TestEncodeRequestAstraAudio(t *testing.T) {
+	body := []byte(`{"model":"gpt-6.3-astra","messages":[{"role":"user","content":[{"type":"input_audio","input_audio":{"data":"UklGRg==","format":"wav"}},{"type":"text","text":"between"},{"type":"input_audio","input_audio":{"data":"SUQz","format":"mp3"}}]}]}`)
+	req, err := chat.DecodeRequest(body)
+	require.NoError(t, err)
+	for range 2 {
+		out, _, err := responses.EncodeRequest(req, ir.Dialect{})
+		require.NoError(t, err)
+		items := gjson.GetBytes(out, "input.0.content")
+		require.Equal(t, "data:audio/wav;base64,UklGRg==", items.Get("0.audio_url").String())
+		require.Equal(t, "between", items.Get("1.text").String())
+		require.Equal(t, "data:audio/mpeg;base64,SUQz", items.Get("2.audio_url").String())
+		require.False(t, items.Get("0.input_audio").Exists())
+		req, err = responses.DecodeRequest(out)
+		require.NoError(t, err)
 	}
 }

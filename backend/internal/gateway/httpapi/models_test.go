@@ -15,9 +15,17 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 )
 
+// astraCatalog supplies one display record without accessing an external catalogue.
+type astraCatalog struct {
+	ModelsCatalog // unused catalogue operations
+}
+
 // modelForbiddenBody rejects unexpected body reads during model catalogue
 // requests.
 type modelForbiddenBody struct{}
+
+// Model returns the requested fixture ID unchanged for the unified writer.
+func (astraCatalog) Model(id string) OpenAIModel { return OpenAIModel{ID: id} }
 
 // Read panics on any catalogue request-body access by the handler. The model
 // tests install this body to detect unwanted input consumption before their
@@ -131,4 +139,26 @@ func TestGeminiListPropagatesAttributeError(t *testing.T) {
 	c, w := modelsContext()
 	NewModelsHandler(p, &modelsCatalogStub{}).GeminiV1BetaListModels(c)
 	require.Equal(t, http.StatusServiceUnavailable, w.Code, w.Body.String())
+}
+
+// TestPersistentDiscovery checks that ordinary and Codex clients see only
+// verified routes. A fixed group ceiling hides the preset for both clients.
+func TestPersistentDiscovery(t *testing.T) {
+	key := prefaceKey()
+	key.Group.RoutingPolicy.Enabled = true
+	key.Group.RoutingPolicy.FeaturesConfig = map[string]any{"allow_persistent": true}
+	backend := &modelsBackendStub{key: key, result: routing.RequestableModelsResult{Models: []routing.RequestableModel{{ID: "gpt-6.3-astra", Persistent: true}}}}
+	handler := NewModelsHandler(backend, astraCatalog{})
+	list := func(agent string) string {
+		c, w := modelsContext()
+		c.Request.Header.Set("User-Agent", agent)
+		handler.Models(c)
+		return w.Body.String()
+	}
+	require.Contains(t, list(""), "supports_persistent_reasoning")
+	require.NotContains(t, list("codex_cli_rs/0.112.0"), "supports_persistent_reasoning")
+	backend.result.Models[0].CodexPersistent = true
+	require.Contains(t, list("codex_cli_rs/0.112.0"), "supports_persistent_reasoning")
+	key.Group.MaxReasoningEffort = "max"
+	require.NotContains(t, list(""), "supports_persistent_reasoning")
 }

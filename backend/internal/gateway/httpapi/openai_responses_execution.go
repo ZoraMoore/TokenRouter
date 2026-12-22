@@ -12,6 +12,7 @@ import (
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	openaiexecution "github.com/TokenFlux/TokenRouter/internal/gateway/provider/openaiforward"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/video"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/timing"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
@@ -78,6 +79,49 @@ func (s *OpenAIResponsesExecutor) Forward(ctx context.Context, c *gin.Context, p
 	if err != nil {
 		timing.ObserveProviderPrepare(ctx, time.Since(attemptPrepStart))
 		return nil, err
+	}
+	// Acquire the remote file only after selecting an eligible provider.
+	// Keep the local ID out of upstream requests and retain the concrete
+	// target for cleanup even when inference returns an error.
+	if requeststate.AstraCapability(ctx) == requeststate.VideoCapability {
+		key, ok := EffectiveAPIKey(c)
+		if !ok || key == nil || !video.Enabled() || !provider.View().SupportsAstra(requeststate.VideoCapability) ||
+			(prepared.Route != openaiexecution.DispatchResponses && prepared.Route != openaiexecution.DispatchPassthrough) {
+			videoFailure(c, video.ErrCapacity)
+			return nil, video.ErrCapacity
+		}
+		store, storeErr := video.Current()
+		if storeErr != nil {
+			videoFailure(c, storeErr)
+			return nil, storeErr
+		}
+		token, _, credentialErr := s.Requests.Credentials.Resolve(ctx, gatewayprovider.ExecutionRecord(provider))
+		if credentialErr != nil {
+			return nil, credentialErr
+		}
+		target, buildErr := s.Requests.Build(ctx, c, provider, prepared.Body, token, false, "", prepared.CodexCLI, prepared.TLS)
+		if buildErr != nil {
+			return nil, buildErr
+		}
+		if target.Body != nil {
+			_ = target.Body.Close()
+		}
+		proxy := ""
+		if provider.Record.Proxy != nil {
+			proxy = provider.Record.Proxy.URL()
+		}
+		hosted, cleanup, hostErr := store.Hosted(ctx, videoOwner(key), prepared.Body, target, func(req *http.Request) (*http.Response, error) {
+			return s.Requests.Transport.DoWithTLS(req, proxy, provider.Record.ID, provider.Record.Concurrency, s.Requests.TLSProfile(provider, prepared.TLS))
+		})
+		if hostErr != nil {
+			videoFailure(c, hostErr)
+			return nil, hostErr
+		}
+		defer cleanup()
+		c.Set("astra_video_bound", true)
+		prepared.Body = hosted
+		prepared.OriginalBody = hosted
+		prepared.View = requeststate.NewOpenAIRequestView(hosted)
 	}
 	body = prepared.Body
 	startTime := prepared.StartedAt

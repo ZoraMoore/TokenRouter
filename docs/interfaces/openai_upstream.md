@@ -177,6 +177,8 @@ OpenAI OAuth `credentials.plan_type` 去除首尾空白并忽略大小写后等�
 2. 固定上限按超限动作拒绝或降级。降级保留工具、摘要和其他实验字段。HTTP 和 WS 从请求及 `input` 中的 `configuration_update` 按顺序判定模式。Astra HTTP 暂不支持后台轮询。
 3. 公开模式与 Codex 约定分别检查提供商 `extra.openai_astra_persistent` 和 `extra.openai_astra_codex_persistent`。只给已验证线路开启。用量的 Persistent 表示请求或转发，确认执行要检查输出的 `reasoning_deadline` 及其期限。
 
+普通和复合 Key 的统一模型列表通过 `supports_persistent_reasoning: true` 表示至少一条原生线路已启用对应能力。Codex 请求检查独立的 Codex 标记。分组设置固定上限后隐藏此项。首输出超时沿用高档推理预算。
+
 ### Astra 音频
 
 提供商显式启用 `extra.openai_astra_audio` 后，Chat 转 Responses 将 WAV、MP3 分别写成 `audio/wav` 和 `audio/mpeg` 的内联 `audio_url`。原生 Chat 保留嵌套结构。HTTP 每请求按解码后音频合计 20 MiB 限制，超限返回 413，非法来源或编码返回 400。音频文件引用在归属与上游可见性验证完成前拒绝。
@@ -186,6 +188,12 @@ OpenAI OAuth `credentials.plan_type` 去除首尾空白并忽略大小写后等�
 1. 配置专用 `ASTRA_VIDEO_REDIS_URL`。单机设置 `ASTRA_VIDEO_STORAGE=local`，私有暂存目录可用 `ASTRA_VIDEO_DIR` 指定。每台主机需要 `ffprobe`。两节点使用 `s3` 和同一 Redis，配齐 `ASTRA_VIDEO_BUCKET`、`ASTRA_VIDEO_ENDPOINT`（HTTPS）、`ASTRA_VIDEO_REGION`、`ASTRA_VIDEO_ACCESS_KEY`、`ASTRA_VIDEO_SECRET_KEY`。为私有桶的 `astra/` 前缀设置生命周期清理。
 2. `ASTRA_VIDEO_ENABLED=true` 允许新工作。默认关闭。上传用 `POST /v1/files`，提交 `purpose=user_data` 和一个 MP4。单文件 32 MiB，上传按上限预占，用户最多 64 MiB 或 64 份，集群最多 128 MiB 或 1024 份。每节点最多两个并发读写任务。
 3. 归属按团队、用户、原始 Key 和凭据指纹核对。上传完成 15 分钟后失效，读取不续期。`DELETE /v1/files/:file_id` 停止新读取，保留已有读租约。关闭新工作后仍可删除，物理删除成功后释放配额。
+
+### Astra 托管视频推理
+
+分组启用 `routing_policy.features_config.allow_astra_video`，API Key 提供商显式设置 `extra.openai_astra_video=true`。仅允许单个 `input_video_reference` 和单个 `video_read`，两者都指定 `execution="server"`。调用 `POST /v1/responses`，关闭流式和后台模式。OAuth 账号不参与托管文件调度。
+
+上传到选定账号后，网关只替换引用项中的文件 ID，响应结束时向同一账号请求删除。远端清理连续失败时在 Redis 的 `tr:{astra-video}:pending-remote:<host>` 留下文件 ID，需人工核对并清理。上游完成状态不能证明读取了画面，验收需核对工具调用、输出与帧时间戳。
 
 ## 远程压缩协议
 

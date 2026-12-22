@@ -98,3 +98,23 @@ func TestRequestNormalizerCodexStandaloneFollowupTurn(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(plainPayload.PayloadRaw), `"function_call_output"`)
 }
+
+// TestPersistentTurnPolicy covers an inherited model and a rejected update.
+// The next frame uses its own settings without inheriting the rejected mode.
+func TestPersistentTurnPolicy(t *testing.T) {
+	hooks := &OpenAIIngressHooks{MaxReasoningEffort: "max", MaxReasoningEffortOverLimit: "deny"}
+	hooks.Persistent.Codex = true
+	hooks.Persistent.Allowed = true
+	disabled := []byte(`{"type":"response.create","reasoning":{"effort":"disabled"}}`)
+	out, err := ApplyReasoningEffortPolicy(disabled, hooks, "gpt-6.3-astra")
+	require.Error(t, err)
+	require.Equal(t, disabled, out)
+	low := []byte(`{"type":"response.create","reasoning":{"effort":"low"}}`)
+	out, err = ApplyReasoningEffortPolicy(low, hooks, "gpt-6.3-astra")
+	require.NoError(t, err)
+	require.Equal(t, low, out)
+	hooks.MaxReasoningEffortOverLimit = "downgrade"
+	out, err = ApplyReasoningEffortPolicy(disabled, hooks, "gpt-6.3-astra")
+	require.NoError(t, err)
+	require.JSONEq(t, `{"type":"response.create","reasoning":{"effort":"max"}}`, string(out))
+}

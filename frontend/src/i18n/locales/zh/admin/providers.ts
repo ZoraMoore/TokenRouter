@@ -1,5 +1,9 @@
 import { DEFAULT_PROVIDER_TEST_PROMPT } from '@/utils/providerDefaults'
 
+// providers.ts supplies localized labels and guidance for provider forms.
+// Administrators use the same capability names during creation, individual
+// edits and bulk changes so that each action describes the same provider setting.
+
 export default {
   // Providers Management
   providers: {

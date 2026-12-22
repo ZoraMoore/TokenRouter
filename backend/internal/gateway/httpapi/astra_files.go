@@ -54,6 +54,10 @@ func videoFailure(c *gin.Context, err error) {
 		status, kind = 404, "not_found_error"
 	case errors.Is(err, video.ErrLarge):
 		status, kind = 413, "invalid_request_error"
+	case errors.Is(err, video.ErrRemote):
+		status, kind = 502, "server_error"
+	case errors.Is(err, video.ErrShape):
+		status, kind = 400, "invalid_request_error"
 	case errors.Is(err, video.ErrInvalid):
 		status, kind = 400, "invalid_request_error"
 	case errors.Is(err, video.ErrQuota):

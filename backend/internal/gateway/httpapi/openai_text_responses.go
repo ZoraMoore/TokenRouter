@@ -15,6 +15,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/session"
 	textflow "github.com/TokenFlux/TokenRouter/internal/gateway/text"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/video"
 	"github.com/TokenFlux/TokenRouter/internal/identity/httpapi/authctx"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry/timing"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
@@ -179,6 +180,31 @@ func (h *OpenAITextHandler) Responses(c *gin.Context) {
 		writeClientGroupFallbackError(c, err, h.errorResponse)
 		return
 	}
+	ref, videoErr := video.Parse(body)
+	if videoErr != nil {
+		videoFailure(c, videoErr)
+		return
+	}
+	if ref.ID != "" {
+		if reqModel != requeststate.AstraModel || legacyCompact || nativeCompactionV2 || requeststate.AstraCapability(c.Request.Context()) != "" {
+			videoFailure(c, video.ErrShape)
+			return
+		}
+		if !video.Enabled() || apiKey.Group == nil || !apiKey.Group.RoutingPolicy.Enabled || apiKey.Group.RoutingPolicy.FeaturesConfig["allow_astra_video"] != true {
+			h.errorResponse(c, 403, "permission_error", "Astra video is disabled")
+			return
+		}
+		store, storeErr := video.Current()
+		if storeErr != nil {
+			videoFailure(c, storeErr)
+			return
+		}
+		if accessErr := store.Check(c.Request.Context(), videoOwner(apiKey), ref.ID); accessErr != nil {
+			videoFailure(c, accessErr)
+			return
+		}
+		c.Request = c.Request.WithContext(requeststate.WithAstraCapability(c.Request.Context(), requeststate.VideoCapability))
+	}
 	policy := requeststate.PersistentPolicy{
 		Model: reqModel,
 		Codex: openai.IsCodexOfficialClientByHeaders(c.GetHeader("User-Agent"), c.GetHeader("originator")),
@@ -202,6 +228,10 @@ func (h *OpenAITextHandler) Responses(c *gin.Context) {
 	if active {
 		ctx := requeststate.WithRequestedReasoningEffort(c.Request.Context(), "persistent")
 		if policy.Max == "" {
+			if requeststate.AstraCapability(ctx) != "" {
+				h.errorResponse(c, 400, "invalid_request_error", "Persistent reasoning requires a separate request from media")
+				return
+			}
 			ctx = requeststate.WithAstraCapability(ctx, policy.Capability(body))
 		}
 		c.Request = c.Request.WithContext(ctx)

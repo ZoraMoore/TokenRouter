@@ -634,6 +634,19 @@ describe('BulkEditProviderModal', () => {
     })
   })
 
+  // Hosted video requires API keys across the whole selection. An explicit
+  // change must leave other verified capabilities untouched in the patch.
+  it('仅向 OpenAI API Key 批量写入已勾选的 Astra 视频开关', async () => {
+    const wrapper = mountModal({ selectedPlatforms: ['openai'], selectedTypes: ['apikey'] })
+    await wrapper.get('#bulk-edit-astra-video-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-astra-video-toggle').trigger('click')
+    await wrapper.get('#bulk-edit-provider-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.providers.bulkUpdate).toHaveBeenCalledWith([1, 2], {
+      extra: { openai_astra_video: true },
+    })
+  })
+
   // OpenAI OAuth providers enable automatic passthrough through its apply
   // control and switch. Submission writes the enabled value into extra without
   // requiring model-rule edits.

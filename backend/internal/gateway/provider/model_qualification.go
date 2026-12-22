@@ -104,7 +104,19 @@ func (p ModelPolicy) AllowsProtocol(ctx context.Context, model string) bool {
 	}
 	candidate, ok := plan.ResolveCandidate(snapshot)
 	if feature != "" {
-		return ok && candidate.Models.ProviderMappedModel == requeststate.AstraModel && (candidate.UpstreamProtocol == protocol.ProtocolOpenAIResponses || candidate.UpstreamProtocol == protocol.ProtocolResponsesWebSocket || feature == requeststate.AudioCapability && candidate.UpstreamProtocol == protocol.ProtocolOpenAIChatCompletions)
+		if !ok || candidate.Models.ProviderMappedModel != requeststate.AstraModel {
+			return false
+		}
+		switch candidate.UpstreamProtocol {
+		case protocol.ProtocolOpenAIResponses:
+			return true
+		case protocol.ProtocolResponsesWebSocket:
+			return feature != requeststate.VideoCapability
+		case protocol.ProtocolOpenAIChatCompletions:
+			return feature == requeststate.AudioCapability && source == protocol.ProtocolOpenAIChatCompletions
+		default:
+			return false
+		}
 	}
 	return ok
 }

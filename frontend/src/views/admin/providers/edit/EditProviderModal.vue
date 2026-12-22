@@ -2246,7 +2246,7 @@ const submitUpdateProvider = async (
       return
     }
 
-    // 配置保存成功后消耗开关。推流提交失败时显示已保存的结果。
+    // Reset the switch after saving so a failed traffic push still shows the saved settings.
     trafficPushEnabled.value = false
     trafficPushError.value = false
     trafficPushErrorMessage.value = ''

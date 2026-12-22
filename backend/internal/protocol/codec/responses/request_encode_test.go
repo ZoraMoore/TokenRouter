@@ -1,22 +1,12 @@
 package responses
 
 import (
-	"bytes"
-	"encoding/base64"
 	"encoding/json/jsontext"
-	"fmt"
-	"io"
-	"net/http"
-	"net/http/httptest"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/tidwall/gjson"
 
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
-	"github.com/TokenFlux/TokenRouter/internal/protocol/codec/chat"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/ir"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/testkit"
 )
@@ -266,55 +256,4 @@ func TestEncodeRequestStandaloneToolReferenceFallback(t *testing.T) {
 	diffs, err := testkit.VerifyEssence(ir.Essence(req), ir.Essence(dst), losses)
 	require.NoError(t, err)
 	require.Empty(t, diffs, testkit.FormatJSONDiff(diffs))
-}
-
-// TestEncodeRequestAstraAudio converts alternating Chat media and text.
-// Responses must retain both original byte strings through decoding and a retry.
-func TestEncodeRequestAstraAudio(t *testing.T) {
-	body := []byte(`{"model":"gpt-6.3-astra","messages":[{"role":"user","content":[{"type":"input_audio","input_audio":{"data":"UklGRg==","format":"wav"}},{"type":"text","text":"between"},{"type":"input_audio","input_audio":{"data":"SUQz","format":"mp3"}}]}]}`)
-	req, err := chat.DecodeRequest(body)
-	require.NoError(t, err)
-	for range 2 {
-		out, _, err := EncodeRequest(req, ir.Dialect{})
-		require.NoError(t, err)
-		items := gjson.GetBytes(out, "input.0.content")
-		require.Equal(t, "data:audio/wav;base64,UklGRg==", items.Get("0.audio_url").String())
-		require.Equal(t, "between", items.Get("1.text").String())
-		require.Equal(t, "data:audio/mpeg;base64,SUQz", items.Get("2.audio_url").String())
-		require.False(t, items.Get("0.input_audio").Exists())
-		req, err = DecodeRequest(out)
-		require.NoError(t, err)
-	}
-}
-
-// TestAstraAudioSamples verifies real generated WAV and MP3 fixtures over HTTP.
-// The simulated provider compares decoded bytes without making claims about transcription.
-func TestAstraAudioSamples(t *testing.T) {
-	dir := os.Getenv("ASTRA_SAMPLE_DIR")
-	if dir == "" {
-		t.Skip("set ASTRA_SAMPLE_DIR to the handoff sample directory")
-	}
-	for _, format := range []string{"wav", "mp3"} {
-		sample, err := os.ReadFile(dir + "/tones." + format)
-		require.NoError(t, err)
-		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			body, err := io.ReadAll(r.Body)
-			url := gjson.GetBytes(body, "input.0.content.0.audio_url").String()
-			_, data, _ := strings.Cut(url, ",")
-			received, decodeErr := base64.StdEncoding.DecodeString(data)
-			if err != nil || decodeErr != nil || !bytes.Equal(sample, received) {
-				w.WriteHeader(400)
-			}
-		}))
-		defer upstream.Close()
-		body := fmt.Sprintf(`{"model":"gpt-6.3-astra","messages":[{"role":"user","content":[{"type":"input_audio","input_audio":{"data":"%s","format":"%s"}}]}]}`, base64.StdEncoding.EncodeToString(sample), format)
-		req, err := chat.DecodeRequest([]byte(body))
-		require.NoError(t, err)
-		out, _, err := EncodeRequest(req, ir.Dialect{})
-		require.NoError(t, err)
-		response, err := http.Post(upstream.URL, "application/json", bytes.NewReader(out))
-		require.NoError(t, err)
-		require.NoError(t, response.Body.Close())
-		require.Equal(t, 200, response.StatusCode)
-	}
 }

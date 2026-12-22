@@ -17,6 +17,11 @@ var (
 	// Directory roles and common restrictions remain defined by policy.go.
 
 	roleLibraries = map[string]dependencySet{
+		// The video adapter owns object storage, upload leases and the provider
+		// Files transport. Its dependencies stay local to this exact gateway package.
+		"video": {Production: `github.com/aws/aws-sdk-go-v2/aws github.com/aws/aws-sdk-go-v2/credentials
+github.com/aws/aws-sdk-go-v2/service/s3 github.com/redis/go-redis/v9 github.com/tidwall/gjson github.com/tidwall/sjson`, Tests: "github.com/alicebob/miniredis/v2 github.com/stretchr/testify/require"},
+
 		"assembly": {Production: `entgo.io/ent/dialect entgo.io/ent/dialect/sql github.com/gin-gonic/gin github.com/google/uuid
 github.com/google/wire github.com/imroc/req/v3 github.com/lib/pq github.com/redis/go-redis/v9
 go.uber.org/zap golang.org/x/term gopkg.in/yaml.v3`, Tests: `github.com/coder/websocket github.com/stretchr/testify/assert github.com/stretchr/testify/require

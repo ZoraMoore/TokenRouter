@@ -30,6 +30,11 @@ import (
 // RequestableModel records an eligible client identity, its execution routes,
 // and its public pricing identity.
 type RequestableModel struct {
+	// Persistent and CodexPersistent track distinct verified wire formats.
+	// A native route for one convention does not imply support for the other.
+	Persistent      bool `json:"-"` // public deadline support
+	CodexPersistent bool `json:"-"` // Codex disabled convention
+
 	// AttributeTargets retains service, authentication, endpoint, and
 	// client/upstream protocol identity for attribute resolution. Compact adapters
 	// can select a different final model from UpstreamModels.
@@ -92,6 +97,11 @@ type CatalogueRules interface {
 // stable provider query. Rule adapters can retain the original provider record,
 // so callers keep its configuration unchanged during resolution.
 type CatalogueProvider struct {
+	// Persistent and CodexPersistent track distinct verified wire formats.
+	// A native route for one convention does not imply support for the other.
+	Persistent      bool `json:"-"` // public deadline support
+	CodexPersistent bool `json:"-"` // Codex disabled convention
+
 	provider.ProviderSnapshot // captured provider candidate fields
 	// GroupIDs and ProviderGroupIDs retain the provider's two membership forms for
 	// catalogue readers and prefetch filtering. Resolver methods assume supplied
@@ -516,6 +526,7 @@ func (q *requestableQuery) resolve(ctx context.Context, requestedModel string) (
 	upstreamModels := make([]string, 0, len(providers))
 	var attributeTargets []modelrules.Target
 	var protocols []capability.ProtocolID
+	var persistent, codexPersistent bool
 	// Each client entry combines all contributing provider routes. One converted
 	// route clears its native marker so display consumers do not infer universal
 	// native execution.
@@ -581,6 +592,16 @@ func (q *requestableQuery) resolve(ctx context.Context, requestedModel string) (
 						continue
 					}
 				}
+				// Advertise a mode only after this provider passes the same final
+				// model and protocol filters used to retain its catalogue contribution.
+				if requestedModel == "gpt-6.3-astra" && upstreamModel == requestedModel && targetProtocols[source] == source {
+					if source == capability.ProtocolOpenAIResponses {
+						persistent = persistent || provider.Persistent
+					}
+					if source == capability.ProtocolOpenAIResponses || source == capability.ProtocolResponsesWebSocket {
+						codexPersistent = codexPersistent || provider.CodexPersistent
+					}
+				}
 				attributeTargets = append(attributeTargets, target)
 				contributed = true
 				if source == "" {
@@ -610,7 +631,15 @@ func (q *requestableQuery) resolve(ctx context.Context, requestedModel string) (
 		}
 	}
 	slices.Sort(upstreamModels)
-	resolved := RequestableModel{ID: requestedModel, Protocols: protocols, NativeProtocols: nativeProtocols, UpstreamModels: slices.Compact(upstreamModels), AttributeTargets: attributeTargets}
+	resolved := RequestableModel{
+		Persistent:       persistent,
+		CodexPersistent:  codexPersistent,
+		ID:               requestedModel,
+		Protocols:        protocols,
+		NativeProtocols:  nativeProtocols,
+		UpstreamModels:   slices.Compact(upstreamModels),
+		AttributeTargets: attributeTargets,
+	}
 	switch billingSource {
 	case BillingModelSourceRequested:
 		resolved.PricingModel = requestedModel

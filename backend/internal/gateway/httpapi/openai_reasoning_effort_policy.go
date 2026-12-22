@@ -83,6 +83,15 @@ func AnthropicReasoningEffortPolicyForRequest(c *gin.Context, apiKey *apikey.API
 // the supplied bytes with false change; mapping and limit errors from
 // requeststate reach the HTTP entry for rejection.
 func ApplyOpenAIReasoningEffortPolicyForRequest(c *gin.Context, apiKey *apikey.APIKey, body []byte) ([]byte, bool, error) {
+	// The Responses entry already validated persistent settings and applied
+	// any ceiling. Rebinding the downgraded bytes during provider preparation
+	// would replace client intent and could map the ceiling a second time.
+	if c != nil && c.Request != nil {
+		if requested := requeststate.RequestedReasoningEffortFromContext(c.Request.Context()); requested != nil && *requested == "persistent" {
+			return body, false, nil
+		}
+	}
+
 	model := strings.TrimSpace(gjson.GetBytes(body, "model").String())
 	BindRequestedReasoningEffort(c, body, model)
 	maxEffort, mappings, overLimit, ok := OpenAIReasoningEffortPolicyForRequest(c, apiKey)

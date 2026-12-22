@@ -21,6 +21,13 @@ func TestDependencyBoundaries(t *testing.T) {
 		imported string // candidate dependency import path
 		allowed  bool   // expected dependency admission result
 	}{
+		{"internal/gateway/video/store.go", "github.com/redis/go-redis/v9", true},
+		{"internal/gateway/video/storage.go", "github.com/aws/aws-sdk-go-v2/service/s3", true},
+		{"internal/gateway/video/child/service.go", "github.com/aws/aws-sdk-go-v2/service/s3", false},
+		{"internal/gateway/video/hosted.go", "github.com/alicebob/miniredis/v2", false},
+		{"internal/app/scheduler_test.go", "github.com/alicebob/miniredis/v2", true},
+		{"internal/app/scheduler.go", "github.com/alicebob/miniredis/v2", false},
+
 		{"migrations/platform_independent_pricing_integration_test.go", modulePath + "/internal/billing/pricing", false},
 		{"migrations/helpers_test.go", modulePath + "/internal/billing/pricing", false},
 		{"migrations/pricing_merge_test.go", modulePath + "/internal/billing/pricing", false},

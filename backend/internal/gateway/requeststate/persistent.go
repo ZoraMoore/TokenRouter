@@ -1,6 +1,7 @@
 package requeststate
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -62,10 +63,16 @@ func AstraCapability(ctx context.Context) string {
 // similarly named properties inside arbitrary JSON.
 func reasoningScopes(body []byte) []string {
 	paths := []string{""}
-	if !gjson.GetBytes(body, "input").IsArray() {
+	// Most text requests carry no configuration items. Avoid materializing
+	// the input array unless a marker or escaped JSON string requires inspection.
+	if !bytes.Contains(body, []byte("configuration_update")) && !bytes.Contains(body, []byte(`\u`)) {
 		return paths
 	}
-	gjson.GetBytes(body, "input").ForEach(func(k, v gjson.Result) bool {
+	input := gjson.GetBytes(body, "input")
+	if !input.IsArray() {
+		return paths
+	}
+	input.ForEach(func(k, v gjson.Result) bool {
 		if v.Get("type").String() == "configuration_update" {
 			path := fmt.Sprintf("input.%d.", k.Int())
 			if v.Get("configuration").IsObject() {
@@ -122,6 +129,12 @@ func (p PersistentPolicy) Capability(body []byte) string {
 // already required a downgrade. Clock tools remain in place because they may
 // serve other input items or belong to the caller.
 func (p PersistentPolicy) Apply(body []byte) ([]byte, bool, error) {
+	// Requests without reasoning fields skip mode detection. Escaped
+	// JSON keys still need structured parsing to preserve equivalent settings.
+	if !bytes.Contains(body, []byte("reasoning")) && !bytes.Contains(body, []byte(`\u`)) {
+		return body, false, nil
+	}
+
 	out := body
 	active := false
 	maxEffort := routing.NormalizeMaxReasoningEffort(p.Max)
