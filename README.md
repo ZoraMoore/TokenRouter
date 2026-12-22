@@ -111,6 +111,8 @@ The [deployment guide (Chinese)](docs/guides/deployment/index.md) covers other o
 
 ## Development
 
+For GPT-6.3 Astra, see the [local development plan (Chinese)](docs/handoff/astra-6.3-local-development.md) for setup, code paths, and acceptance tests for persistent reasoning, Chat audio, and MP4 video analysis.
+
 The backend is written in Go and the frontend in Vue 3. To run the full stack from source:
 
 ```bash

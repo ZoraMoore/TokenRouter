@@ -111,6 +111,8 @@ docker compose logs tokenrouter | grep "admin password"
 
 ## 本地开发
 
+开发 GPT-6.3 Astra 的持久推理、Chat 音频和 MP4 视频理解时，请从[本地二开方案](docs/handoff/astra-6.3-local-development.md)开始。文档包含首次启动配置、代码入口和验收脚本。
+
 后端使用 Go，前端用 Vue 3。从源码启动完整环境：
 
 ```bash
