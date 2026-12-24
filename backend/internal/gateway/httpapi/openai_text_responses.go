@@ -169,9 +169,6 @@ func (h *OpenAITextHandler) Responses(c *gin.Context) {
 		return
 	}
 	reqModel := strings.Clone(modelResult.String())
-	if !h.admitAstraMedia(c, body, reqModel, "input") {
-		return
-	}
 	if reqModel == requeststate.AstraModel && gjson.GetBytes(body, "background").Bool() {
 		h.errorResponse(c, 400, "invalid_request_error", "background: Astra requires online execution")
 		return
@@ -181,6 +178,9 @@ func (h *OpenAITextHandler) Responses(c *gin.Context) {
 	if err != nil {
 		recordIngressValidate()
 		writeClientGroupFallbackError(c, err, h.errorResponse)
+		return
+	}
+	if !h.admitAstraMedia(c, body, apiKey.Group, reqModel, "input") {
 		return
 	}
 	ref, videoErr := video.Parse(body)
@@ -193,7 +193,8 @@ func (h *OpenAITextHandler) Responses(c *gin.Context) {
 			videoFailure(c, video.ErrShape)
 			return
 		}
-		if !video.Enabled() || apiKey.Group == nil || !apiKey.Group.RoutingPolicy.Enabled || apiKey.Group.RoutingPolicy.FeaturesConfig["allow_astra_video"] != true {
+		if !video.Enabled() || (!requeststate.GroupAllowsAstra(apiKey.Group, requeststate.VideoCapability) &&
+			!requeststate.GroupAllowsAstra(apiKey.Group, requeststate.CodexVideoCapability)) {
 			h.errorResponse(c, 403, "permission_error", "Astra video is disabled")
 			return
 		}
@@ -216,7 +217,8 @@ func (h *OpenAITextHandler) Responses(c *gin.Context) {
 		Codex: openai.IsCodexOfficialClientByHeaders(c.GetHeader("User-Agent"), c.GetHeader("originator")),
 	}
 	if group := apiKey.Group; group != nil {
-		policy.Allowed = group.RoutingPolicy.Enabled && group.RoutingPolicy.FeaturesConfig["allow_persistent"] == true
+		policy.Allowed = requeststate.GroupAllowsAstra(group, requeststate.PersistentCapability)
+		policy.CodexAllowed = requeststate.GroupAllowsAstra(group, requeststate.CodexPersistentCapability)
 		policy.Max = group.MaxReasoningEffort
 		policy.Action = group.MaxReasoningEffortOverLimit
 	}

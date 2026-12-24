@@ -430,20 +430,17 @@
 
           <template v-if="allOpenAIPassthroughCapable">
             <BulkApplyField
-              v-for="feature in astraFeatures"
-              :key="feature"
-              :id="`bulk-edit-astra-${feature}`"
-              :model-value="applyAstra[feature] === true"
-              :label="t(`admin.providers.openai.astra_${feature}`)"
+              v-if="allOpenAIAPIKey"
+              id="bulk-edit-astra-video"
+              v-model="applyAstraVideo"
+              :label="t('admin.providers.openai.astra_video')"
               :hint="t('admin.providers.openai.astraHint')"
-              @update:model-value="applyAstra[feature] = $event"
             >
               <template #control>
                 <Toggle
-                  :id="`bulk-edit-astra-${feature}-toggle`"
-                  :model-value="astraValues[feature] === true"
-                  :aria-label="t(`admin.providers.openai.astra_${feature}`)"
-                  @update:model-value="astraValues[feature] = $event"
+                  id="bulk-edit-astra-video-toggle"
+                  v-model="astraHostedVideo"
+                  :aria-label="t('admin.providers.openai.astra_video')"
                 />
               </template>
             </BulkApplyField>
@@ -1117,19 +1114,8 @@ const enableStatus = ref(false)
 const enableGroups = ref(false)
 // Bulk changes require a separate apply flag so an unchecked value can
 // explicitly disable a feature without clearing unrelated provider settings.
-const applyAstra = ref<Record<string, boolean>>({})
-const astraValues = ref<Record<string, boolean>>({})
-
-// astraFeatures restricts patches to features common to every selected account.
-// Recomputing on selection changes keeps hidden credential-specific controls
-// out of the submitted patch even when their drafts still contain values.
-const astraFeatures = computed(() => {
-  if (!allOpenAIPassthroughCapable.value) return []
-  const features = ['persistent', 'audio']
-  if (allOpenAIAPIKey.value) features.push('video')
-  if (allOpenAIOAuth.value) features.push('codex_persistent', 'codex_video')
-  return features
-})
+const applyAstraVideo = ref(false)
+const astraHostedVideo = ref(false)
 
 const enableOpenAIPassthrough = ref(false)
 const enableOpenAIFlattenNamespaces = ref(false)
@@ -1661,11 +1647,8 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
     }
   }
 
-  for (const feature of astraFeatures.value) {
-    if (applyAstra.value[feature]) {
-      const extra = ensureExtra()
-      extra[`openai_astra_${feature}`] = astraValues.value[feature] === true
-    }
+  if (allOpenAIAPIKey.value && applyAstraVideo.value) {
+    ensureExtra().openai_astra_video = astraHostedVideo.value
   }
 
   if (enableOpenAIPassthrough.value) {
@@ -1907,7 +1890,7 @@ const handleSubmit = async () => {
     applyImageModes.images_edits_mode ||
     enableUpstreamProtocols.value ||
     (enableBaseUrl.value && allBaseUrlCapable.value) ||
-    astraFeatures.value.some((feature) => applyAstra.value[feature]) ||
+    (allOpenAIAPIKey.value && applyAstraVideo.value) ||
     enableOpenAIPassthrough.value ||
     enableOpenAIFlattenNamespaces.value ||
     enableCodexImageToolMode.value ||
@@ -2044,8 +2027,8 @@ const resetBulkEditFormState = () => {
   enableRateMultiplier.value = false
   enableStatus.value = false
   enableGroups.value = false
-  applyAstra.value = {}
-  astraValues.value = {}
+  applyAstraVideo.value = false
+  astraHostedVideo.value = false
   enableOpenAIPassthrough.value = false
   enableOpenAIFlattenNamespaces.value = false
   enableCodexImageToolMode.value = false

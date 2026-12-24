@@ -9,6 +9,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
+	"github.com/TokenFlux/TokenRouter/internal/routing"
 )
 
 // astra_media.go validates Astra media before admission and provider selection.
@@ -17,9 +18,9 @@ import (
 // and stops unsupported video shapes before conversion drops a content part.
 
 // admitAstraMedia validates all message content in wire order. Only Astra
-// audio requests require a verified audio route. A file identifier cannot
+// audio requests require permission from the resolved group. A file identifier cannot
 // cross providers without ownership and upstream visibility information.
-func (h *OpenAITextHandler) admitAstraMedia(c *gin.Context, body []byte, model, field string) bool {
+func (h *OpenAITextHandler) admitAstraMedia(c *gin.Context, body []byte, group *routing.Group, model, field string) bool {
 	if model != requeststate.AstraModel {
 		return true
 	}
@@ -77,6 +78,10 @@ func (h *OpenAITextHandler) admitAstraMedia(c *gin.Context, body []byte, model, 
 		return false
 	}
 	if remaining != protocol.MaxAudioBytes {
+		if !requeststate.GroupAllowsAstra(group, requeststate.AudioCapability) {
+			h.errorResponse(c, 403, "permission_error", "Astra audio is disabled")
+			return false
+		}
 		c.Request = c.Request.WithContext(requeststate.WithAstraCapability(c.Request.Context(), requeststate.AudioCapability))
 	}
 	return true

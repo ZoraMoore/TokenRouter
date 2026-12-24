@@ -634,18 +634,11 @@ describe('BulkEditProviderModal', () => {
     })
   })
 
-  // An OAuth-only batch uses the connector flag. The API key relay
-  // must remain absent from the patch even when both support video.
-  it('OAuth 视频桥接单独启用，不修改托管视频设置', async () => {
+  // OAuth capabilities belong to the request group. Bulk editing OAuth accounts
+  // must expose neither group permissions nor hosted API key uploads.
+  it('OAuth 批量编辑隐藏分组管理的 Astra 开关', () => {
     const wrapper = mountModal({ selectedPlatforms: ['openai'], selectedTypes: ['oauth'] })
-    expect(wrapper.find('#bulk-edit-astra-video-enabled').exists()).toBe(false)
-    await wrapper.get('#bulk-edit-astra-codex_video-enabled').setValue(true)
-    await wrapper.get('#bulk-edit-astra-codex_video-toggle').trigger('click')
-    await wrapper.get('#bulk-edit-provider-form').trigger('submit.prevent')
-    await flushPromises()
-    expect(adminAPI.providers.bulkUpdate).toHaveBeenCalledWith([1, 2], {
-      extra: { openai_astra_codex_video: true },
-    })
+    expect(wrapper.find('[id^="bulk-edit-astra-"]').exists()).toBe(false)
   })
 
   // Hosted video requires API keys across the whole selection. An explicit

@@ -40,6 +40,12 @@ func TestPersistentPolicy(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, mode)
 	opt.Codex = true
+	_, _, err = opt.Apply(disabled)
+	require.Error(t, err)
+	opt.CodexAllowed = true
+	opt.Allowed = false
+	_, _, err = opt.Apply(body)
+	require.Error(t, err)
 	_, mode, err = opt.Apply(disabled)
 	require.NoError(t, err)
 	require.True(t, mode)

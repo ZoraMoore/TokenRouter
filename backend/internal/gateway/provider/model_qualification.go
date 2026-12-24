@@ -62,6 +62,19 @@ func (p ModelPolicy) ProtocolRoute(group *routing.Group, source protocol.Protoco
 	return capability.ResolveRoute(p.CandidateSnapshot().Protocols(), source, fallbacks)
 }
 
+// AllowsAstra combines the resolved group permission with the selected
+// transport's requirements. Reusing this check immediately before upload
+// prevents an OAuth bridge from borrowing the hosted API key permission.
+func AllowsAstra(group *routing.Group, record *provider.Record, feature string) bool {
+	if !record.SupportsAstra(feature) {
+		return false
+	}
+	if feature == requeststate.VideoCapability && record.IsOAuth() {
+		feature = requeststate.CodexVideoCapability
+	}
+	return requeststate.GroupAllowsAstra(group, feature)
+}
+
 // AllowsProtocol checks group OAuth/privacy requirements and the protocol
 // route for model. Missing provider records fail. An empty model asks only
 // whether the provider can serve the client protocol at all, which pool
@@ -81,7 +94,7 @@ func (p ModelPolicy) AllowsProtocol(ctx context.Context, model string) bool {
 	source, _ := requeststate.ClientProtocolFromContext(ctx)
 	snapshot := p.CandidateSnapshot()
 	feature := requeststate.AstraCapability(ctx)
-	if feature != "" && !p.Record.SupportsAstra(feature) {
+	if feature != "" && !AllowsAstra(group, p.Record, feature) {
 		return false
 	}
 	if model == "" || (feature == "" && snapshot.ModelProtocols == nil) {

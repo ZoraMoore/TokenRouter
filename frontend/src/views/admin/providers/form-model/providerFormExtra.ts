@@ -51,7 +51,7 @@ export interface OpenAICreateExtraDraft {
   providerCategory: 'oauth-based' | 'apikey' | 'bedrock' | 'service_account' // selected form category
   responsesWSConnectionMode: ResponsesWSConnectionMode // persisted connection policy
   openaiPassthroughEnabled: boolean // direct forwarding toggle
-  astraFeatures?: Record<string, boolean> // Explicit Astra capability settings.
+  astraHostedVideo?: boolean // Hosted API key uploads.
   // openAIResponseTierBillingEnabled selects the response service tier for API Key and OAuth billing.
   openAIResponseTierBillingEnabled: boolean
   openaiFlattenNamespacesEnabled: boolean // OAuth namespace flattening
@@ -116,10 +116,8 @@ export const buildOpenAICreateExtra = (
     delete extra.openai_passthrough
     delete extra.openai_oauth_passthrough
   }
-  for (const feature of ['persistent', 'codex_persistent', 'audio', 'video', 'codex_video']) {
-    if (draft.astraFeatures?.[feature]) extra[`openai_astra_${feature}`] = true
-    else delete extra[`openai_astra_${feature}`]
-  }
+  if (draft.type === 'apikey' && draft.astraHostedVideo) extra.openai_astra_video = true
+  else delete extra.openai_astra_video
   applyOpenAIResponseTierBilling(extra, draft.type, draft.openAIResponseTierBillingEnabled)
 
   if (draft.type === 'oauth' && draft.openaiFlattenNamespacesEnabled) {
@@ -477,7 +475,7 @@ export function applyProviderExtraPatch(
     tlsFingerprintProfileId,
     tlsFingerprintRouterId,
     openaiPassthroughEnabled,
-    astraFeatures,
+    astraHostedVideo,
     openAIResponseTierBillingEnabled,
     openaiFlattenNamespacesEnabled,
     editPlanType,
@@ -653,9 +651,9 @@ export function applyProviderExtraPatch(
       delete newExtra.openai_passthrough
       delete newExtra.openai_oauth_passthrough
     }
-    for (const feature of ['persistent', 'codex_persistent', 'audio', 'video', 'codex_video']) {
-      if (astraFeatures.value?.[feature]) newExtra[`openai_astra_${feature}`] = true
-      else delete newExtra[`openai_astra_${feature}`]
+    if (provider.type === 'apikey') {
+      if (astraHostedVideo.value) newExtra.openai_astra_video = true
+      else delete newExtra.openai_astra_video
     }
     applyOpenAIResponseTierBilling(newExtra, provider.type, openAIResponseTierBillingEnabled.value)
     if (provider.type === 'oauth' && openaiFlattenNamespacesEnabled.value) {

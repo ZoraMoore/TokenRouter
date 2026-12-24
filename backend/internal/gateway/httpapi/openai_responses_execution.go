@@ -85,7 +85,7 @@ func (s *OpenAIResponsesExecutor) Forward(ctx context.Context, c *gin.Context, p
 	// target for cleanup even when inference returns an error.
 	if requeststate.AstraCapability(ctx) == requeststate.VideoCapability {
 		key, ok := EffectiveAPIKey(c)
-		if !ok || key == nil || !video.Enabled() || !provider.View().SupportsAstra(requeststate.VideoCapability) ||
+		if !ok || key == nil || !video.Enabled() || !gatewayprovider.AllowsAstra(key.Group, provider.View(), requeststate.VideoCapability) ||
 			(prepared.Route != openaiexecution.DispatchResponses && prepared.Route != openaiexecution.DispatchPassthrough) {
 			videoFailure(c, video.ErrCapacity)
 			return nil, video.ErrCapacity

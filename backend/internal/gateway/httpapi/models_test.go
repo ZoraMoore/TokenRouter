@@ -158,7 +158,11 @@ func TestPersistentDiscovery(t *testing.T) {
 	require.Contains(t, list(""), "supports_persistent_reasoning")
 	require.NotContains(t, list("codex_cli_rs/0.112.0"), "supports_persistent_reasoning")
 	backend.result.Models[0].CodexPersistent = true
+	require.NotContains(t, list("codex_cli_rs/0.112.0"), "supports_persistent_reasoning")
+	key.Group.RoutingPolicy.FeaturesConfig = map[string]any{"allow_codex_persistent": true}
+	require.NotContains(t, list(""), "supports_persistent_reasoning")
 	require.Contains(t, list("codex_cli_rs/0.112.0"), "supports_persistent_reasoning")
 	key.Group.MaxReasoningEffort = "max"
+	require.NotContains(t, list("codex_cli_rs/0.112.0"), "supports_persistent_reasoning")
 	require.NotContains(t, list(""), "supports_persistent_reasoning")
 }

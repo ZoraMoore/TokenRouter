@@ -397,15 +397,19 @@ func (h *ModelsHandler) primeCompositeGroupAttributes(
 // to the catalogue. Each composite prefix has its own group controls.
 // A ceiling removes the preset even when a downgrade would allow the call.
 //
-// Only native providers configured for the detected wire convention can
+// Only native providers compatible with the detected wire convention can
 // contribute this flag. Plain clients and Codex clients therefore see
 // independent declarations without introducing persistent into the ranked
 // reasoning effort values.
 func capturePersistentModels(c *gin.Context, group *routing.Group, models []routing.RequestableModel, prefix string) {
-	if group == nil || !group.RoutingPolicy.Enabled || group.RoutingPolicy.FeaturesConfig["allow_persistent"] != true || group.MaxReasoningEffort != "" {
+	codex := clientmeta.IsCodexOfficialClientByHeaders(c.GetHeader("User-Agent"), c.GetHeader("originator"))
+	feature := requeststate.PersistentCapability
+	if codex {
+		feature = requeststate.CodexPersistentCapability
+	}
+	if !requeststate.GroupAllowsAstra(group, feature) || group.MaxReasoningEffort != "" {
 		return
 	}
-	codex := clientmeta.IsCodexOfficialClientByHeaders(c.GetHeader("User-Agent"), c.GetHeader("originator"))
 	for _, model := range models {
 		if model.ID != requeststate.AstraModel {
 			continue

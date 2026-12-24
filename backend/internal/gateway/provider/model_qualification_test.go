@@ -707,28 +707,46 @@ func TestMixedOutputKeepsTextRequestsOutsideImageCooldown(t *testing.T) {
 	}
 }
 
-// TestAstraCandidateQualification checks an explicitly enabled native API key.
-// Disabling support, switching credentials or mapping away from Astra must
-// remove the candidate before remote file creation.
+// TestAstraCandidateQualification routes a shared provider under separate group
+// policies. Credential restrictions, workspace identity and native model mapping
+// still apply even when the selected group grants permission.
 func TestAstraCandidateQualification(t *testing.T) {
-	ctx := requeststate.WithClientProtocol(t.Context(), protocolcore.ProtocolOpenAIResponses)
-	ctx = requeststate.WithAstraCapability(ctx, requeststate.VideoCapability)
-	record := &providercore.Record{ID: 1, Platform: providercore.PlatformOpenAI, Type: providercore.ProviderTypeAPIKey, Extra: map[string]any{requeststate.VideoCapability: true}}
+	base := requeststate.WithClientProtocol(t.Context(), protocolcore.ProtocolOpenAIResponses)
+	record := &providercore.Record{ID: 1, Platform: providercore.PlatformOpenAI, Type: providercore.ProviderTypeOAuth, Extra: map[string]any{}}
 	policy := ModelPolicy{Record: record}
-	require.True(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
-	record.Extra[requeststate.VideoCapability] = false
-	require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
-	record.Extra[requeststate.VideoCapability] = true
-	record.Type = providercore.ProviderTypeOAuth
-	require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
-	record.Extra["openai_astra_codex_video"] = true
-	require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
+	group := &routing.Group{ID: 1}
+	group.RoutingPolicy.Enabled = true
+	other := &routing.Group{ID: 2}
+	other.RoutingPolicy.Enabled = true
+	for feature, flag := range map[string]string{
+		requeststate.PersistentCapability:      "allow_persistent",
+		requeststate.CodexPersistentCapability: "allow_codex_persistent",
+		requeststate.AudioCapability:           "allow_astra_audio",
+	} {
+		group.RoutingPolicy.FeaturesConfig = map[string]any{flag: true}
+		ctx := requeststate.WithAstraCapability(base, feature)
+		record.Extra[feature] = false
+		require.True(t, policy.AllowsProtocol(requeststate.WithGroup(ctx, group), requeststate.AstraModel), feature)
+		record.Extra[feature] = true
+		require.False(t, policy.AllowsProtocol(requeststate.WithGroup(ctx, other), requeststate.AstraModel), feature)
+		require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
+	}
+
+	group.RoutingPolicy.FeaturesConfig = map[string]any{"allow_astra_codex_video": true}
+	other.RoutingPolicy.FeaturesConfig = map[string]any{"allow_astra_video": true}
+	ctx := requeststate.WithAstraCapability(base, requeststate.VideoCapability)
+	bridge := requeststate.WithGroup(ctx, group)
+	hosted := requeststate.WithGroup(ctx, other)
+	require.False(t, policy.AllowsProtocol(bridge, requeststate.AstraModel))
 	record.Credentials = map[string]any{"chatgpt_account_id": "test-workspace"}
-	require.True(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
-	record.Extra["openai_astra_codex_video"] = false
-	require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
+	require.True(t, policy.AllowsProtocol(bridge, requeststate.AstraModel))
+	require.False(t, policy.AllowsProtocol(hosted, requeststate.AstraModel))
 
 	record.Type = providercore.ProviderTypeAPIKey
+	require.False(t, policy.AllowsProtocol(hosted, requeststate.AstraModel))
+	record.Extra[requeststate.VideoCapability] = true
+	require.True(t, policy.AllowsProtocol(hosted, requeststate.AstraModel))
+	require.False(t, policy.AllowsProtocol(bridge, requeststate.AstraModel))
 	record.Credentials = map[string]any{"model_mapping": map[string]any{requeststate.AstraModel: "gpt-5"}}
-	require.False(t, policy.AllowsProtocol(ctx, requeststate.AstraModel))
+	require.False(t, policy.AllowsProtocol(hosted, requeststate.AstraModel))
 }

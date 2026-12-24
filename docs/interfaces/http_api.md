@@ -258,7 +258,7 @@ RequestLogger
 
 ### 账号智商测试
 
-管理员通过以下接口测试选定的提供商。三个 `iq-test` 接口接受 `model_id` 和可选的 `reasoning_effort`。探针只接受模型名。服务端使用该账号的认证信息并应用模型映射。
+管理员通过以下接口测试选定的提供商。[群体测试](../operations/provider_maintenance.md#provider_iq_tests)按所选方式逐账号调用同一接口。三个 `iq-test` 接口接受 `model_id` 和可选的 `reasoning_effort`。探针只接受模型名。服务端使用该账号的认证信息并应用模型映射。
 
 | 端点 | 请求及结果 |
 | --- | --- |

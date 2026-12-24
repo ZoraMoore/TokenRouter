@@ -116,12 +116,12 @@ func (h *OpenAITextHandler) ChatCompletions(c *gin.Context) {
 		return
 	}
 	reqModel := modelResult.String()
-	if !h.admitAstraMedia(c, body, reqModel, "messages") {
-		return
-	}
 	apiKey, err = resolveClientGroupForRequest(c, h.backend, apiKey, protocol.ProtocolOpenAIChatCompletions)
 	if err != nil {
 		writeClientGroupFallbackError(c, err, h.errorResponse)
+		return
+	}
+	if !h.admitAstraMedia(c, body, apiKey.Group, reqModel, "messages") {
 		return
 	}
 	if cappedBody, changed, policyErr := h.backend.Reasoning(c, apiKey, body); policyErr != nil {

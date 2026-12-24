@@ -43,31 +43,26 @@ var openAIBillingFields = [...]struct {
 	key    string // stored pricing configuration key
 	reason string // invalid-type error reason
 }{
-	{"openai_astra_persistent", "OPENAI_ASTRA_INVALID"},
-	{"openai_astra_codex_persistent", "OPENAI_ASTRA_INVALID"},
-	{"openai_astra_audio", "OPENAI_ASTRA_INVALID"},
-	{"openai_astra_codex_video", "OPENAI_ASTRA_INVALID"},
 	{"openai_astra_video", "OPENAI_ASTRA_INVALID"},
 	{OpenAIResponseTierBillingEnabledKey, "OPENAI_RESPONSE_TIER_BILLING_INVALID"},
 	{OpenAIDefaultFastPricingEnabledKey, "OPENAI_DEFAULT_FAST_PRICING_INVALID"},
 }
 
-// SupportsAstra checks the explicit capability flag for the current account.
-// Missing, disabled and mistyped flags fail closed. The Codex convention
-// requires OAuth. Video has separate opt-ins for hosted API keys and the
-// direct OAuth connector, which also needs a workspace identity.
+// SupportsAstra checks the credential and workspace requirements of a
+// transport. The request group grants access separately. Hosted API keys
+// also need an explicit opt-in before the gateway uploads files upstream.
 func (r *Record) SupportsAstra(key string) bool {
-	if key == "openai_astra_video" && r != nil && r.IsOpenAI() && r.Type == ProviderTypeOAuth {
-		return !r.IsShadow() && !r.IsOpenAIAgentIdentity() && r.GetExtraBool("openai_astra_codex_video") && strings.TrimSpace(r.GetChatGPTAccountID()) != ""
-	}
-	if !r.supportsOpenAIBillingConfiguration() || !r.GetExtraBool(key) {
+	if !r.supportsOpenAIBillingConfiguration() {
 		return false
 	}
 	switch key {
 	case "openai_astra_codex_persistent":
 		return r.IsOAuth()
 	case "openai_astra_video":
-		return r.Type == ProviderTypeAPIKey
+		if r.IsOAuth() {
+			return !r.IsShadow() && !r.IsOpenAIAgentIdentity() && strings.TrimSpace(r.GetChatGPTAccountID()) != ""
+		}
+		return r.GetExtraBool(key)
 	case "openai_astra_audio", "openai_astra_persistent":
 		return true
 	}

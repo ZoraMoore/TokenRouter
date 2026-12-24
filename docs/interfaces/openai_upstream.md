@@ -171,17 +171,30 @@ OpenAI OAuth `credentials.plan_type` 去除首尾空白并忽略大小写后等�
 - 先执行分组模型范围映射，再按 `minimal < low < medium < high < xhigh < max` 比较（`none` 仅可用于映射，不参与上限排序）。
 - `downgrade` 将超限值压到上限；`deny` 在 HTTP 返回 403 `permission_error`，Messages 返回 `forbidden_error`，Responses WS 以 policy-violation 关闭。
 
+<a id="astra_group_permissions"></a>
+### Astra 分组权限
+
+在「分组管理 → 请求策略 → GPT-6.3 Astra」设置。网关按请求最终选中的分组读取 `routing_policy.features_config`。分组策略未启用、字段缺失或值不是布尔值 `true` 时关闭。多个分组共用同一提供商时，各组权限独立。
+
+| 功能 | 字段 | 适用线路 |
+| --- | --- | --- |
+| 持久推理 | `allow_persistent` | OpenAI API Key 或 OAuth |
+| Codex 持久推理 | `allow_codex_persistent` | OpenAI OAuth |
+| OAuth 视频桥接 | `allow_astra_codex_video` | 带工作区的直连 OAuth |
+| 音频输入 | `allow_astra_audio` | OpenAI API Key 或 OAuth |
+| API Key 托管视频 | `allow_astra_video` | 还须在对应 API Key 账号开启托管视频 |
+
 ### Astra 持久推理
 
-1. 分组在 `routing_policy.features_config.allow_persistent` 显式开启。仅匹配 `gpt-6.3-astra`。公开 Responses 需提供 `reasoning.experimental.persistent.deadline="24h"` 和 `clock`，省略固定档位。仅识别为 Codex 的客户端可用 `reasoning.effort="disabled"` 表示该模式。
+1. 仅匹配 `gpt-6.3-astra`。公开 Responses 需提供 `reasoning.experimental.persistent.deadline="24h"` 和 `clock`，省略固定档位。仅识别为 Codex 的客户端可用 `reasoning.effort="disabled"` 表示该模式。
 2. 固定上限按超限动作拒绝或降级。降级保留工具、摘要和其他实验字段。HTTP 和 WS 从请求及 `input` 中的 `configuration_update` 按顺序判定模式。Astra HTTP 暂不支持后台轮询。
-3. 公开模式与 Codex 约定分别检查提供商 `extra.openai_astra_persistent` 和 `extra.openai_astra_codex_persistent`。只给已验证线路开启。用量的 Persistent 表示请求或转发，确认执行要检查输出的 `reasoning_deadline` 及其期限。
+3. 公开模式和 Codex 约定分别检查对应的分组权限。用量的 Persistent 表示请求或转发，确认执行要检查输出的 `reasoning_deadline` 及其期限。
 
 普通和复合 Key 的统一模型列表通过 `supports_persistent_reasoning: true` 表示至少一条原生线路已启用对应能力。Codex 请求检查独立的 Codex 标记。分组设置固定上限后隐藏此项。首输出超时沿用高档推理预算。
 
 ### Astra 音频
 
-提供商显式启用 `extra.openai_astra_audio` 后，Chat 转 Responses 将 WAV、MP3 分别写成 `audio/wav` 和 `audio/mpeg` 的内联 `audio_url`。原生 Chat 保留嵌套结构。HTTP 每请求按解码后音频合计 20 MiB 限制，超限返回 413，非法来源或编码返回 400。音频文件引用在归属与上游可见性验证完成前拒绝。
+分组开启音频输入后，Chat 转 Responses 将 WAV、MP3 分别写成 `audio/wav` 和 `audio/mpeg` 的内联 `audio_url`。原生 Chat 保留嵌套结构。HTTP 每请求按解码后音频合计 20 MiB 限制，超限返回 413，非法来源或编码返回 400。音频文件引用在归属与上游可见性验证完成前拒绝。
 
 ### Astra MP4 暂存
 
@@ -195,9 +208,9 @@ OpenAI OAuth `credentials.plan_type` 去除首尾空白并忽略大小写后等�
 | 线路 | 额外开关 | 执行方式 |
 | --- | --- | --- |
 | API Key | `extra.openai_astra_video=true` | 上传到选定账号的 Files 接口，替换引用 ID，在同一账号推理和删除 |
-| 直接 OAuth | `extra.openai_astra_codex_video=true` | 确认工作区提供 `video_understanding.video_view`，上传一次，按模型请求提取画面并继续推理 |
+| 直接 OAuth | 分组开启 OAuth 视频桥接 | 确认工作区提供 `video_understanding.video_view`，上传一次，按模型请求提取画面并继续推理 |
 
-1. 配置 MP4 暂存，分组开启 `routing_policy.features_config.allow_astra_video`。新建、编辑和批量修改提供商可分别启用对应线路，默认关闭。API Key 开关不能开启 OAuth 桥接。OAuth 需要直接账号及工作区 ID，排除影子账号和 Agent Identity。
+1. 配置 MP4 暂存并开启对应的[分组权限](#astra_group_permissions)。两条线路分别检查权限。OAuth 需要直接账号及工作区 ID，排除影子账号和 Agent Identity。
 2. 调用 `POST /v1/responses`，模型为 `gpt-6.3-astra`。仅允许一个 `input_video_reference` 和一个 `video_read`，均指定 `execution="server"`。关闭流式和后台模式。OAuth 限制初始 JSON 为 4 MiB，只接收用户文本和视频引用，不接受历史续接 ID、自定义工具选择或会话。
 3. OAuth 预检无能力或暂时失败时，跳过当前账号，不上传视频。上传后固定账号，内部请求采用 `store=false`，保留加密推理和工具调用 ID。每次提取最多 12 帧，最多取 4 次，另有 1 轮回答。每个请求累计帧数据 URL 最多 16 MiB，每节点同时运行两个桥接请求，工作内存预留总额 64 MiB。
 4. 每批画面在送回模型前经过内容审核。首次取帧为空、工具参数非法、重复调用 ID 或回放画面被修改时终止。最终输出的 `video_read_call` 记录请求时间段、帧率和实际帧数。桥接只处理画面。API Key 托管线路的工具记录由提供商返回。

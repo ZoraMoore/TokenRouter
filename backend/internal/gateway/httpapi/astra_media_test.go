@@ -16,6 +16,7 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/convert"
+	"github.com/TokenFlux/TokenRouter/internal/routing"
 )
 
 // TestAstraAudioSamples verifies real generated WAV and MP3 fixtures over HTTP.
@@ -63,5 +64,33 @@ func TestAstraMediaRejections(t *testing.T) {
 		handler.ChatCompletions(c)
 		require.Equal(t, 400, w.Code)
 		require.Nil(t, probe.call)
+	}
+}
+
+// TestAstraAudioGroupPermission exercises both HTTP input formats. A group
+// without an audio opt-in must reject valid inline data before forwarding.
+func TestAstraAudioGroupPermission(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		for field, part := range map[string]string{
+			"messages": `{"type":"input_audio","input_audio":{"data":"QQ==","format":"wav"}}`,
+			"input":    `{"type":"input_audio","audio_url":"data:audio/wav;base64,QQ=="}`,
+		} {
+			body := fmt.Sprintf(`{"model":"gpt-6.3-astra","%s":[{"role":"user","content":[%s]}]}`, field, part)
+			probe, handler, c, w, _ := newOpenAITextEntryProbe(t, body)
+			probe.key.Group = &routing.Group{}
+			probe.key.Group.RoutingPolicy.Enabled = true
+			probe.key.Group.RoutingPolicy.FeaturesConfig = map[string]any{"allow_astra_audio": enabled}
+			if field == "messages" {
+				handler.ChatCompletions(c)
+			} else {
+				handler.Responses(c)
+			}
+			if enabled {
+				require.NotNil(t, probe.call, w.Body.String())
+			} else {
+				require.Equal(t, http.StatusForbidden, w.Code)
+				require.Nil(t, probe.call)
+			}
+		}
 	}
 }

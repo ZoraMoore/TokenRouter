@@ -169,9 +169,10 @@ func (p openAIWSHTTPBackend) Access(c *gin.Context) (*gatewayws.EntryKey, bool) 
 	if key.Group != nil {
 		out.Group = &gatewayws.EntryGroup{
 			Persistent: requeststate.PersistentPolicy{
-				Allowed: key.Group.RoutingPolicy.Enabled && key.Group.RoutingPolicy.FeaturesConfig["allow_persistent"] == true,
-				Codex:   c.Request != nil && clientmeta.IsCodexOfficialClientByHeaders(c.GetHeader("User-Agent"), c.GetHeader("originator")),
-				Max:     key.Group.MaxReasoningEffort, Action: key.Group.MaxReasoningEffortOverLimit,
+				Allowed:      requeststate.GroupAllowsAstra(key.Group, requeststate.PersistentCapability),
+				CodexAllowed: requeststate.GroupAllowsAstra(key.Group, requeststate.CodexPersistentCapability),
+				Codex:        c.Request != nil && clientmeta.IsCodexOfficialClientByHeaders(c.GetHeader("User-Agent"), c.GetHeader("originator")),
+				Max:          key.Group.MaxReasoningEffort, Action: key.Group.MaxReasoningEffortOverLimit,
 			},
 			MaxReasoningEffort:          key.Group.MaxReasoningEffort,
 			MaxReasoningEffortOverLimit: key.Group.MaxReasoningEffortOverLimit,

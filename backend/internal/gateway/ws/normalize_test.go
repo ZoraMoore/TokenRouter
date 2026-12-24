@@ -104,7 +104,7 @@ func TestRequestNormalizerCodexStandaloneFollowupTurn(t *testing.T) {
 func TestPersistentTurnPolicy(t *testing.T) {
 	hooks := &OpenAIIngressHooks{MaxReasoningEffort: "max", MaxReasoningEffortOverLimit: "deny"}
 	hooks.Persistent.Codex = true
-	hooks.Persistent.Allowed = true
+	hooks.Persistent.CodexAllowed = true
 	disabled := []byte(`{"type":"response.create","reasoning":{"effort":"disabled"}}`)
 	out, err := ApplyReasoningEffortPolicy(disabled, hooks, "gpt-6.3-astra")
 	require.Error(t, err)

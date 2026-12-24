@@ -435,6 +435,30 @@ describe.each(['create', 'edit'] as const)('GroupsView %s tabs', (mode) => {
     expect(routing.props('rules')[0].providers).toEqual([{ id: 24, name: 'Current result' }])
   })
 
+  // Each Astra permission belongs to the selected group. Creating or editing a
+  // group saves all four controls independently from hosted API key uploads.
+  it('分组请求设置保存四项 Astra 权限，托管视频保持关闭', async () => {
+    const wrapper = await open(mode, 'openai')
+    await tab(wrapper, 'request')
+    const permissions = [
+      'allow_persistent',
+      'allow_codex_persistent',
+      'allow_astra_codex_video',
+      'allow_astra_audio',
+    ]
+    for (const field of permissions) {
+      await wrapper.get('[data-setting="' + field + '"]').trigger('click')
+    }
+    await wrapper.get('#' + mode + '-group-form').trigger('submit')
+    await flushPromises()
+    const payload =
+      mode === 'create' ? groups.create.mock.calls[0]?.[0] : groups.update.mock.calls[0]?.[1]
+    expect(payload.routing_policy.enabled).toBe(true)
+    for (const field of permissions)
+      expect(payload.routing_policy.features_config[field]).toBe(true)
+    expect(payload.routing_policy.features_config.allow_astra_video).not.toBe(true)
+  })
+
   // Fields across tabs are edited before a single submission. The payload includes the base
   // multiplier and Fast policy, and reopening starts navigation at the basic settings tab.
   it('跨页草稿一次提交，基础倍率与 Fast 路由策略保存，重新打开回到基本信息', async () => {

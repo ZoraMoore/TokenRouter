@@ -30,7 +30,7 @@ import (
 // RequestableModel records an eligible client identity, its execution routes,
 // and its public pricing identity.
 type RequestableModel struct {
-	// Persistent and CodexPersistent track distinct verified wire formats.
+	// Persistent and CodexPersistent track credential support for distinct wire formats.
 	// A native route for one convention does not imply support for the other.
 	Persistent      bool `json:"-"` // public deadline support
 	CodexPersistent bool `json:"-"` // Codex disabled convention
@@ -97,7 +97,7 @@ type CatalogueRules interface {
 // stable provider query. Rule adapters can retain the original provider record,
 // so callers keep its configuration unchanged during resolution.
 type CatalogueProvider struct {
-	// Persistent and CodexPersistent track distinct verified wire formats.
+	// Persistent and CodexPersistent track credential support for distinct wire formats.
 	// A native route for one convention does not imply support for the other.
 	Persistent      bool `json:"-"` // public deadline support
 	CodexPersistent bool `json:"-"` // Codex disabled convention

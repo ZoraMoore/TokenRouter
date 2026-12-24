@@ -187,20 +187,18 @@ func RunEntry(ctx context.Context, p EntryPorts, in EntryInput, client ClientSoc
 	// without mutating firstMessage so initial provider selection sees downgraded
 	// or mapped efforts while downstream normalization still preserves requested
 	// effort capture and over-limit close behavior.
-	effortPreview := firstMessage
 	var persistent requeststate.PersistentPolicy
 	if apiKey.Group != nil {
 		persistent = apiKey.Group.Persistent
 	}
 	persistent.Model = reqModel
-	preview, active, modeErr := persistent.Apply(firstMessage)
+	effortPreview, active, modeErr := persistent.Apply(firstMessage)
 	if modeErr != nil {
 		p.Close(1008, modeErr.Error())
 		return
 	}
-	effortPreview = preview
 	if active && persistent.Max == "" {
-		ctx = requeststate.WithAstraCapability(ctx, persistent.Capability(preview))
+		ctx = requeststate.WithAstraCapability(ctx, persistent.Capability(effortPreview))
 	}
 
 	if !active && apiKey.Group != nil && (apiKey.Group.MaxReasoningEffort != "" || len(apiKey.Group.ReasoningEffortMappings) > 0) {

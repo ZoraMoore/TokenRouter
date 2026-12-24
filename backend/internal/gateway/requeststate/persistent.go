@@ -23,13 +23,14 @@ import (
 // usage from the last explicit setting keeps historical modes from replacing
 // the request's final choice when a later update switches back to fixed effort.
 
-// Astra capabilities require independent confirmation on each provider before selection can succeed.
+// Astra capabilities distinguish wire conventions and the two video transports during group admission.
 const (
 	AstraModel                = "gpt-6.3-astra"
 	PersistentCapability      = "openai_astra_persistent"
 	CodexPersistentCapability = "openai_astra_codex_persistent"
 	AudioCapability           = "openai_astra_audio"
 	VideoCapability           = "openai_astra_video"
+	CodexVideoCapability      = "openai_astra_codex_video"
 )
 
 // astraKey isolates the selected capability from fixed effort mapping context.
@@ -37,11 +38,35 @@ type astraKey struct{}
 
 // PersistentPolicy describes one authenticated Responses request before provider mapping.
 type PersistentPolicy struct {
-	Model   string // resolved client model
-	Allowed bool   // explicit group permission
-	Codex   bool   // recognized Codex client
-	Max     string // fixed group ceiling
-	Action  string // ceiling overflow action
+	Model        string // resolved client model
+	Allowed      bool   // public deadline permission
+	CodexAllowed bool   // Codex disabled-effort permission
+	Codex        bool   // recognized Codex client
+	Max          string // fixed group ceiling
+	Action       string // ceiling overflow action
+}
+
+// GroupAllowsAstra reads the resolved group's opt-in for one wire convention.
+// Hosted video and OAuth video share a request shape but require distinct
+// permissions once the scheduler knows the candidate's credential type.
+func GroupAllowsAstra(group *routing.Group, feature string) bool {
+	if group == nil || !group.RoutingPolicy.Enabled {
+		return false
+	}
+	flags := group.RoutingPolicy.FeaturesConfig
+	switch feature {
+	case PersistentCapability:
+		return flags["allow_persistent"] == true
+	case CodexPersistentCapability:
+		return flags["allow_codex_persistent"] == true
+	case AudioCapability:
+		return flags["allow_astra_audio"] == true
+	case VideoCapability:
+		return flags["allow_astra_video"] == true
+	case CodexVideoCapability:
+		return flags["allow_astra_codex_video"] == true
+	}
+	return false
 }
 
 // WithAstraCapability binds a required provider capability for this request.
@@ -105,7 +130,7 @@ func LastReasoning(body []byte, codex bool) string {
 	return last
 }
 
-// Capability selects the required provider flag for a validated persistent
+// Capability selects the required wire convention for a validated persistent
 // request. A public deadline uses its own capability even on a Codex connection.
 func (p PersistentPolicy) Capability(body []byte) string {
 	key := PersistentCapability
@@ -177,7 +202,11 @@ func (p PersistentPolicy) Apply(body []byte) ([]byte, bool, error) {
 			return body, false, errors.New(path + "reasoning_effort conflicts with Codex disabled")
 		}
 		active = true
-		if !p.Allowed || maxEffort != "" && routing.NormalizeMaxReasoningEffortOverLimit(p.Action) == routing.ReasoningEffortOverLimitDeny {
+		allowed := p.Allowed
+		if codex {
+			allowed = p.CodexAllowed
+		}
+		if !allowed || maxEffort != "" && routing.NormalizeMaxReasoningEffortOverLimit(p.Action) == routing.ReasoningEffortOverLimitDeny {
 			return body, false, &routing.ReasoningEffortOverLimitError{Requested: "persistent", Max: maxEffort}
 		}
 		if maxEffort == "" {

@@ -4,6 +4,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { IQStateProbeResult } from '@/api/admin/providerIQ'
 
 import ProvidersView from '../ProvidersView.vue'
+import Select from '@/components/common/Select.vue'
+
+// ProvidersView.selectAllResults.spec.ts exercises bulk operations with a snapshot
+// of checked accounts across pages. Provider requests stay local to each test
+// so refreshing the table or changing selection cannot accidentally redirect a run.
 
 const {
   listProviders,
@@ -19,6 +24,8 @@ const {
   showWarning,
   showError,
   runIQStateProbe,
+  runIQQuestion,
+  runIQTrace,
 } = vi.hoisted(() => ({
   listProviders: vi.fn(),
   listWithEtag: vi.fn(),
@@ -33,11 +40,15 @@ const {
   showWarning: vi.fn(),
   showError: vi.fn(),
   runIQStateProbe: vi.fn(),
+  runIQQuestion: vi.fn(),
+  runIQTrace: vi.fn(),
 }))
 
 vi.mock('@/api/admin/providerIQ', async (original) => ({
   ...(await original<typeof import('@/api/admin/providerIQ')>()),
   runIQStateProbe,
+  runIQQuestion,
+  runIQTrace,
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -239,6 +250,8 @@ describe('admin ProvidersView select all filtered results', () => {
     showError.mockReset()
     showWarning.mockReset()
     runIQStateProbe.mockReset()
+    runIQQuestion.mockReset()
+    runIQTrace.mockReset()
 
     listWithEtag.mockResolvedValue({
       notModified: true,
@@ -429,6 +442,104 @@ describe('admin ProvidersView select all filtered results', () => {
     expect(showError).toHaveBeenCalledWith('admin.providers.bulkActions.selectAllFailed')
   })
 
+  // A custom question needs a prompt before submission. Both accounts must
+  // receive the same question, model and reference in one round without a probe.
+  it('群体题目测试为选中账号提交相同题目，逐行展示作答', async () => {
+    listProviders.mockResolvedValue({ items: makeProviders(2), total: 2, pages: 1 })
+    runIQQuestion.mockImplementation(async (id, input) => ({
+      ...input,
+      requested_model: input.model_id,
+      status: 'passed',
+      answer: 'sample-' + id,
+      latency_ms: 100,
+    }))
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('[data-test="select-page"]').trigger('click')
+    await wrapper.get('[data-test="run-bulk-probe"]').trigger('click')
+    await wrapper.get('[data-testid="bulk-iq-question"]').trigger('click')
+    await wrapper.get('#bulk-iq-model').setValue('gpt-6.3-astra')
+    wrapper.getComponent(Select).vm.$emit('update:modelValue', 'high')
+    wrapper
+      .findAllComponents(Select)
+      .find((item) => item.attributes('data-testid') === 'bulk-iq-kind')!
+      .vm.$emit('update:modelValue', 'custom_text')
+    await flushPromises()
+    const start = wrapper.get('[data-testid="provider-bulk-probe-start"]')
+    expect(start.attributes('disabled')).toBeDefined()
+    await wrapper.get('#bulk-iq-prompt').setValue('2+3?')
+    await wrapper.get('#bulk-iq-expected').setValue('5')
+    expect(runIQQuestion).not.toHaveBeenCalled()
+    await start.trigger('click')
+    await flushPromises()
+    expect(runIQQuestion.mock.calls.map(([id]) => id)).toEqual([1, 2])
+    expect(runIQQuestion.mock.calls[0][1]).toEqual({
+      model_id: 'gpt-6.3-astra',
+      question_kind: 'custom_text',
+      prompt: '2+3?',
+      expected_answer: '5',
+      reasoning_effort: 'high',
+      round_id: expect.any(String),
+    })
+    expect(runIQQuestion.mock.calls[1][1]).toEqual(runIQQuestion.mock.calls[0][1])
+    expect(runIQStateProbe).not.toHaveBeenCalled()
+    const row = wrapper.get('[data-testid="provider-bulk-probe-row-2"]')
+    expect(row.text()).toContain('pelicanTests.status.passed')
+    await row.get('button').trigger('click')
+    expect(row.text()).toContain('sample-2')
+    wrapper.unmount()
+  })
+
+  // The fingerprint endpoint returns a final analysis for one row and too few
+  // samples for another. Neither result should use the probe verdict labels.
+  it('群体 ModelTrace 测试展示指纹概率、采样详情和样本不足', async () => {
+    listProviders.mockResolvedValue({ items: makeProviders(2), total: 2, pages: 1 })
+    runIQTrace.mockImplementation(async (id) => ({
+      status: id === 1 ? 'complete' : 'insufficient',
+      requested_model: 'test-model',
+      samples: [],
+      bank: { models: [], algorithm: 'test', sha256: 'fixture' },
+      analysis:
+        id === 1
+          ? {
+              prediction: 'fixture-model',
+              probability: 0.815,
+              used_outputs: 3,
+              candidates: [],
+              families: [],
+            }
+          : undefined,
+    }))
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('[data-test="select-page"]').trigger('click')
+    await wrapper.get('[data-test="run-bulk-probe"]').trigger('click')
+    await wrapper.get('[data-testid="bulk-iq-modeltrace"]').trigger('click')
+    await wrapper.get('#bulk-iq-model').setValue('test-model')
+    expect(runIQTrace).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="provider-bulk-probe-start"]').trigger('click')
+    await flushPromises()
+    expect(runIQTrace).toHaveBeenCalledTimes(2)
+    expect(runIQTrace).toHaveBeenCalledWith(
+      1,
+      { model_id: 'test-model', reasoning_effort: '' },
+      expect.any(AbortSignal),
+      expect.any(Function),
+    )
+    expect(runIQStateProbe).not.toHaveBeenCalled()
+    expect(runIQQuestion).not.toHaveBeenCalled()
+    const row = wrapper.get('[data-testid="provider-bulk-probe-row-1"]')
+    expect(row.text()).toContain('fixture-model · 81.5%')
+    await row.get('button').trigger('click')
+    expect(row.text()).toContain('providerIQ.traceConclusion')
+    expect(wrapper.get('[data-testid="provider-bulk-probe-row-2"]').text()).toContain(
+      'providerIQ.traceStatus.insufficient',
+    )
+    wrapper.unmount()
+  })
+
+  // The selected accounts span multiple pages. Only three workers may run at
+  // once and changing the table selection must leave the original queue intact.
   it('批量探针使用跨页选择快照，按三个并发处理每个账号并显示各自结果', async () => {
     const allProviders = makeProviders(7)
     listProviders.mockImplementation(async (_page: number, pageSize: number) => ({
@@ -449,6 +560,8 @@ describe('admin ProvidersView select all filtered results', () => {
     await wrapper.get('[data-test="select-all-results"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-test="run-bulk-probe"]').trigger('click')
+    expect(runIQStateProbe).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="provider-bulk-probe-start"]').trigger('click')
     expect(runIQStateProbe).toHaveBeenCalledTimes(3)
     expect(runIQStateProbe).toHaveBeenLastCalledWith(
       3,
@@ -490,6 +603,8 @@ describe('admin ProvidersView select all filtered results', () => {
     await flushPromises()
     await wrapper.get('[data-test="select-page"]').trigger('click')
     await wrapper.get('[data-test="run-bulk-probe"]').trigger('click')
+    expect(runIQStateProbe).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="provider-bulk-probe-start"]').trigger('click')
     await flushPromises()
     expect(runIQStateProbe).toHaveBeenCalledTimes(4)
 
@@ -516,6 +631,8 @@ describe('admin ProvidersView select all filtered results', () => {
     await flushPromises()
     await wrapper.get('[data-test="select-page"]').trigger('click')
     await wrapper.get('[data-test="run-bulk-probe"]').trigger('click')
+    expect(runIQStateProbe).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="provider-bulk-probe-start"]').trigger('click')
     await flushPromises()
 
     expect(runIQStateProbe.mock.calls.map(([id]) => id)).toEqual([1, 2, 3, 4])
@@ -536,6 +653,8 @@ describe('admin ProvidersView select all filtered results', () => {
     await flushPromises()
     await wrapper.get('[data-test="select-page"]').trigger('click')
     await wrapper.get('[data-test="run-bulk-probe"]').trigger('click')
+    expect(runIQStateProbe).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="provider-bulk-probe-start"]').trigger('click')
     expect(runIQStateProbe).toHaveBeenCalledTimes(3)
 
     wrapper.unmount()

@@ -758,12 +758,20 @@ export default {
         '每用户在本分组每分钟最大请求数，0 = 不限制；一旦设置即接管该用户的限流（覆盖用户级 rpm_limit）',
       maxReasoningEffort: '推理强度上限',
       maxReasoningEffortUnlimited: '不限制（跟随请求）',
-      allowAstraVideo: '允许 Astra 视频理解',
-      allowAstraVideoHint:
-        '需开启视频暂存和提供商视频功能。OAuth 线路在上传前检查工具。每次仅支持一个 MP4，需关闭流式输出。',
-      allowPersistent: '允许持久推理',
+      allowPersistent: 'Astra · 持久推理',
       allowPersistentHint:
-        '仅用于已验证的 GPT-6.3 Astra 线路。设置固定上限后，按超限动作降级或拒绝。',
+        '允许带 clock 工具的持久推理请求。设置推理上限后，按超限策略降档或拒绝。',
+      allowCodexPersistent: 'Astra · Codex 持久推理',
+      allowCodexPersistentHint:
+        '允许 Codex 客户端通过 OAuth 账号发起持久推理，同样受推理上限约束。',
+      allowAstraCodexVideo: 'Astra · OAuth 视频桥接',
+      allowAstraCodexVideoHint:
+        '通过带工作区的直连 OAuth 账号处理视频。需开启视频暂存，每次仅支持一个 MP4 和非流式输出。',
+      allowAstraAudio: 'Astra · 音频输入',
+      allowAstraAudioHint: '允许 Chat 和 Responses 请求携带内嵌音频。',
+      allowAstraVideo: 'Astra · API Key 托管视频',
+      allowAstraVideoHint:
+        '需开启视频暂存，并在 API Key 提供商上开启托管视频。每次仅支持一个 MP4 和非流式输出。',
       maxReasoningEffortHint:
         '仅限制客户端主动请求的 OpenAI 或 Anthropic reasoning effort；不会为缺省请求主动开启推理。上限优先级高于推理强度映射。',
       maxReasoningEffortOverLimit: '超限访问控制',

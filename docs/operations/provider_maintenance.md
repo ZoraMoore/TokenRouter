@@ -178,7 +178,15 @@ OpenAI API Key 上游返回 HTTP 401，且 `error.code=basispoints_upstream_erro
 
 在“探针测试”中，选择启用 Responses 的独立 OpenAI OAuth 账号和文字模型。首发取得续接状态后，服务端在同一账号、同一会话中发起第二次请求。参考实现为两次请求各建一个会话 ID，TokenRouter 在一轮内复用同一个会话 ID。两次都返回 HTTP 200 且收到完整结束事件时，续接状态相同或省略显示“状态稳定”，换成新值显示“状态变化”。首发缺少状态、请求被限流或响应中断时显示“无法判断”。每步最多等待 45 秒。面板保留请求状态与耗时，续接值和认证信息只用于当前请求。探针反映会话续接行为，判断答题质量还需结合该模型的作答样本。[参考项目的两次请求及判定逻辑](https://github.com/ranxi2001/sub2api/blob/e687827fcb5c2bbb347dfb1d15f116c0ab0580c9/backend/internal/service/openai_codex_state_probe.go)
 
-在“提供商管理”勾选账号后，从批量“更多”菜单选择“一键群体测试智商”。浏览器固定启动时已选的账号，可跨页。同时最多三个账号使用默认文字模型运行续接探针。面板逐行显示结果、两步请求耗时或无法测试的原因。点击“停止测试”时保留已显示的结果。关闭面板或离开页面时取消在途请求和剩余队列。
+在“提供商管理”勾选账号后，从批量“更多”菜单打开“一键群体测试智商”。面板固定已选账号，支持跨页选择。选好测试方式和请求模型，点击“开始测试”才会发出请求。
+
+| 测试方式 | 每个账号的任务 | 查看结果 |
+| --- | --- | --- |
+| 探针测试 | 检查 Codex 会话续接 | 两步耗时和判定 |
+| 题目测试 | 用同一轮次和题面作答一次，可指定推理强度 | 判定、耗时和原始作答 |
+| ModelTrace 指纹 | 采集一轮数字样本，可指定推理强度 | 采样状态、候选模型和匹配概率 |
+
+同时最多测试三个账号。点击“停止测试”保留已完成的结果。关闭面板或离开页面时取消在途请求和剩余队列。
 
 题目选择和指纹流程参考 [ranxi2001 账号测试](https://github.com/ranxi2001/sub2api/blob/e687827fcb5c2bbb347dfb1d15f116c0ab0580c9/frontend/src/components/admin/account/IQTestModal.vue)和 [ModelTrace 三题指纹](https://github.com/ranxi2001/sub2api/blob/e687827fcb5c2bbb347dfb1d15f116c0ab0580c9/docs/modeltrace-tests.md)。
 

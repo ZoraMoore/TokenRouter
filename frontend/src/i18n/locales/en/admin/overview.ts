@@ -783,12 +783,20 @@ export default {
         'Max requests per minute for each user in this group; 0 = unlimited. Once set, it takes over per-user rate limiting in this group (overrides the user-level rpm_limit fallback).',
       maxReasoningEffort: 'Max reasoning effort',
       maxReasoningEffortUnlimited: 'Unlimited (follow request)',
-      allowAstraVideo: 'Allow Astra video understanding',
-      allowAstraVideoHint:
-        'Requires video storage and an enabled provider. OAuth checks the tool before upload. One MP4 per non-streaming request.',
-      allowPersistent: 'Allow persistent reasoning',
+      allowPersistent: 'Astra · Persistent reasoning',
       allowPersistentHint:
-        'Requires a verified GPT-6.3 Astra provider. A fixed ceiling downgrades or rejects the request.',
+        'Allow persistent requests with the clock tool. The reasoning ceiling can downgrade or reject them.',
+      allowCodexPersistent: 'Astra · Codex persistent reasoning',
+      allowCodexPersistentHint:
+        'Allow Codex clients to use persistent reasoning with OAuth accounts. The reasoning ceiling still applies.',
+      allowAstraCodexVideo: 'Astra · OAuth video bridge',
+      allowAstraCodexVideoHint:
+        'Use direct OAuth accounts with a workspace. Requires video storage and one MP4 per non-streaming request.',
+      allowAstraAudio: 'Astra · Audio input',
+      allowAstraAudioHint: 'Allow inline audio in Chat and Responses requests.',
+      allowAstraVideo: 'Astra · Hosted API key video',
+      allowAstraVideoHint:
+        'Requires video storage and hosted video on the API key provider. One MP4 per non-streaming request.',
       maxReasoningEffortHint:
         'Limits explicit OpenAI or Anthropic reasoning effort requests only. Omitted effort stays omitted. The ceiling takes precedence over reasoning effort mappings.',
       maxReasoningEffortOverLimit: 'Over-limit access control',

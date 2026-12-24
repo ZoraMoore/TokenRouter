@@ -474,7 +474,7 @@
         />
         <p class="input-hint">{{ t('admin.groups.openaiFast.hint') }}</p>
       </SettingsSection>
-      <SettingsSection :title="t('admin.groups.settings.reasoning')">
+      <SettingsSection title="GPT-6.3 Astra">
         <SettingToggleRow
           :id="`${idPrefix}-persistent`"
           :model-value="form.routing_policy.features_config.allow_persistent === true"
@@ -484,6 +484,30 @@
           @update:model-value="form.routing_policy.features_config.allow_persistent = $event"
         />
         <SettingToggleRow
+          :id="`${idPrefix}-codex-persistent`"
+          :model-value="form.routing_policy.features_config.allow_codex_persistent === true"
+          :label="t('admin.groups.form.allowCodexPersistent')"
+          :hint="t('admin.groups.form.allowCodexPersistentHint')"
+          setting="allow_codex_persistent"
+          @update:model-value="form.routing_policy.features_config.allow_codex_persistent = $event"
+        />
+        <SettingToggleRow
+          :id="`${idPrefix}-astra-codex-video`"
+          :model-value="form.routing_policy.features_config.allow_astra_codex_video === true"
+          :label="t('admin.groups.form.allowAstraCodexVideo')"
+          :hint="t('admin.groups.form.allowAstraCodexVideoHint')"
+          setting="allow_astra_codex_video"
+          @update:model-value="form.routing_policy.features_config.allow_astra_codex_video = $event"
+        />
+        <SettingToggleRow
+          :id="`${idPrefix}-astra-audio`"
+          :model-value="form.routing_policy.features_config.allow_astra_audio === true"
+          :label="t('admin.groups.form.allowAstraAudio')"
+          :hint="t('admin.groups.form.allowAstraAudioHint')"
+          setting="allow_astra_audio"
+          @update:model-value="form.routing_policy.features_config.allow_astra_audio = $event"
+        />
+        <SettingToggleRow
           :id="`${idPrefix}-astra-video`"
           :model-value="form.routing_policy.features_config.allow_astra_video === true"
           :label="t('admin.groups.form.allowAstraVideo')"
@@ -491,6 +515,8 @@
           setting="allow_astra_video"
           @update:model-value="form.routing_policy.features_config.allow_astra_video = $event"
         />
+      </SettingsSection>
+      <SettingsSection :title="t('admin.groups.settings.reasoning')">
         <ReasoningEffortPolicyFields
           ref="reasoningRef"
           data-group-field="reasoning"

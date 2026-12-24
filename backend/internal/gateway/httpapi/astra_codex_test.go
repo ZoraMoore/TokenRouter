@@ -24,6 +24,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/gateway/video"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/video/openaivideo"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
+	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
 )
 
@@ -42,7 +43,9 @@ func TestCodexVideoLoop(t *testing.T) {
 			db := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
 			t.Cleanup(func() { require.NoError(t, db.Close()) })
 			store := video.NewLocalStore(t.TempDir(), db)
-			key := &apikey.APIKey{ID: 3, UserID: 3, Key: "fixture"}
+			key := &apikey.APIKey{ID: 3, UserID: 3, Key: "fixture", Group: &routing.Group{}}
+			key.Group.RoutingPolicy.Enabled = true
+			key.Group.RoutingPolicy.FeaturesConfig = map[string]any{"allow_astra_codex_video": true}
 			owner := videoOwner(key)
 			t.Setenv("ASTRA_VIDEO_ENABLED", "true")
 			id, _, err := store.Upload(t.Context(), owner, bytes.NewReader(sample))
@@ -139,7 +142,7 @@ func TestCodexVideoLoop(t *testing.T) {
 				return nil, nil
 			}
 			svc := newResponsesFixture(responsesFixtureInputs{transport: transport})
-			target := &gatewayprovider.ExecutionProvider{Record: provider.Record{ID: 15, Platform: "openai", Type: "oauth", LoadLocation: time.LoadLocation, Concurrency: 1, Credentials: map[string]any{"chatgpt_account_id": "workspace", "access_token": "fixture"}, Extra: map[string]any{"openai_astra_codex_video": true}}}
+			target := &gatewayprovider.ExecutionProvider{Record: provider.Record{ID: 15, Platform: "openai", Type: "oauth", LoadLocation: time.LoadLocation, Concurrency: 1, Credentials: map[string]any{"chatgpt_account_id": "workspace", "access_token": "fixture"}, Extra: map[string]any{}}}
 			if scenario == "passthrough" {
 				target.Record.Extra["openai_passthrough"] = true
 			}
