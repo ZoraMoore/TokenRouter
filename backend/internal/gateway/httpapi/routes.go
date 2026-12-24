@@ -39,6 +39,7 @@ type RouteEndpoints struct {
 	Auxiliary    *AuxiliaryHandler    // auxiliary and voice HTTP handlers
 	Live         *LiveHandler         // Live creation and sideband handlers
 	Search       *SearchHandler       // standalone Web and X handlers
+	KeyBilling   *KeyBillingHandler   // authenticated token rate declaration
 	PublicUsage  gin.HandlerFunc      // authenticated public usage lookup handler
 }
 
@@ -160,6 +161,7 @@ func RegisterGatewayRoutes(engine *gin.Engine, endpoints RouteEndpoints, options
 		gateway.POST("/messages/count_tokens", countTokensProtocolGate, countTokensHandler)
 		gateway.GET("/models", modelsHTTP.Models)
 		gateway.GET("/usage", endpoints.PublicUsage)
+		gateway.GET("/sub2api/billing", endpoints.KeyBilling.Billing)
 		gateway.POST("/live", liveHTTP.Live)
 		gateway.GET("/live/:call_id", liveHTTP.LiveSideband)
 		// Responses execution uses the selected provider's capabilities.

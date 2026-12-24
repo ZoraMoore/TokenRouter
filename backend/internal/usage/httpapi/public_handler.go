@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"errors"
+	"math"
 	"net/http"
 	"time"
 
@@ -149,10 +151,10 @@ func apiKeyUsageSubscriptionPayload(subscription *billingcore.UserSubscription) 
 //
 // A subscription source returns its selected grant when present and keeps a
 // nil wallet result even when the grant is unavailable. Other source values
-// follow the wallet path: a bound reader refreshes subject.UserID, otherwise
+// follow the wallet path. A bound reader refreshes subject.UserID, otherwise
 // the loaded key account supplies its balance or zero remains. Wallet
-// availability is computed from that resulting balance, and reader failures
-// reject funding construction.
+// availability requires a positive balance. Signed debt remains visible, while
+// reader failures and nonfinite amounts reject funding construction.
 func (h *PublicUsageHandler) buildAPIKeyUsageBilling(c *gin.Context, ctx context.Context, apiKey *keycore.APIKey, subject authctx.AuthSubject, balanceUnitName string) (gin.H, *billingcore.UserSubscription, *float64, error) {
 	mode := keycore.APIKeyEffectiveBillingMode(apiKey)
 	billing := gin.H{
@@ -203,6 +205,11 @@ func (h *PublicUsageHandler) buildAPIKeyUsageBilling(c *gin.Context, ctx context
 		// wallet observation for this response; the selected funding source stays balance.
 		balance = apiKey.User.Balance
 	}
+	// JSON cannot represent nonfinite wallet amounts. Reject them before
+	// either response shape sends a success status with an undecodable body.
+	if math.IsNaN(balance) || math.IsInf(balance, 0) {
+		return nil, nil, nil, errors.New("invalid wallet balance")
+	}
 	billing["balance"] = balance
 	billing["remaining"] = balance
 	billing["available"] = balance > 0
@@ -210,9 +217,12 @@ func (h *PublicUsageHandler) buildAPIKeyUsageBilling(c *gin.Context, ctx context
 }
 
 // UsageUnrestricted writes the funding response for keys lacking their own
-// lifetime or spending-window limits. It uses the resolved funding source,
-// keeps unavailable grants in the subscription shape, and includes each
-// nonnil supplied analysis addition.
+// lifetime or spending-window limits. Wallet clients can read the same amount
+// as balance or remaining, both in the configured balance unit.
+//
+// A selected subscription keeps its own remaining allowance and never exposes
+// the wallet, even when the grant is unavailable. Optional analysis results
+// accompany either source when their respective queries succeeded.
 func (h *PublicUsageHandler) UsageUnrestricted(c *gin.Context, ctx context.Context, apiKey *keycore.APIKey, subject authctx.AuthSubject, usageData gin.H, dailyUsage any, modelStats any, balanceUnitName string) {
 	billing, subscription, balance, billingErr := h.buildAPIKeyUsageBilling(c, ctx, apiKey, subject, balanceUnitName)
 	if billingErr != nil {
@@ -269,13 +279,14 @@ func (h *PublicUsageHandler) UsageUnrestricted(c *gin.Context, ctx context.Conte
 	}
 
 	resp := gin.H{
-		"mode":      "unrestricted",
-		"isValid":   billing["available"],
-		"planName":  "钱包余额",
-		"remaining": currentBalance,
-		"unit":      balanceUnitName,
-		"balance":   currentBalance,
-		"billing":   billing,
+		"mode":         "unrestricted",
+		"isValid":      billing["available"],
+		"planName":     "钱包余额",
+		"remaining":    currentBalance,
+		"unit":         balanceUnitName,
+		"balance":      currentBalance,
+		"balance_unit": balanceUnitName,
+		"billing":      billing,
 	}
 	if usageData != nil {
 		resp["usage"] = usageData
@@ -291,8 +302,12 @@ func (h *PublicUsageHandler) UsageUnrestricted(c *gin.Context, ctx context.Conte
 
 // usageQuotaLimited writes key quota and window data alongside resolved
 // funding metadata. Its isValid field accepts active, quota-exhausted and
-// expired stored key statuses for this display; optional window lookup
-// failures leave window metadata absent.
+// expired stored key statuses for this display. A window lookup failure
+// leaves the corresponding counters absent.
+//
+// Clients use balance and balance_unit for the payer's wallet. The top-level
+// remaining and unit pair describes a lifetime key quota and stays absent
+// when only rolling limits apply.
 func (h *PublicUsageHandler) usageQuotaLimited(c *gin.Context, ctx context.Context, apiKey *keycore.APIKey, subject authctx.AuthSubject, usageData gin.H, dailyUsage any, modelStats any, balanceUnitName string) {
 	resp := gin.H{
 		"mode":    "quota_limited",
@@ -314,7 +329,10 @@ func (h *PublicUsageHandler) usageQuotaLimited(c *gin.Context, ctx context.Conte
 		}
 	}
 	if balance != nil {
+		// Window-only keys omit the lifetime quota unit. Keep the wallet's
+		// display unit available to clients that read balance independently.
 		resp["balance"] = *balance
+		resp["balance_unit"] = balanceUnitName
 	}
 
 	// Lifetime key quota.
@@ -501,7 +519,7 @@ func (h *PublicUsageHandler) parseUsageDateRange(c *gin.Context) (time.Time, tim
 // Usage writes CC Switch funding and optional usage data for a
 // gateway-authenticated key and subject. Invalid days returns a public
 // bad-request error; missing authentication returns a public unauthorized
-// error.
+// error. Funding data belongs to this key and must be refreshed on each poll.
 //
 // A positive lifetime quota or configured spending window chooses
 // quota_limited, independently of wallet or subscription funding. Otherwise
@@ -511,6 +529,7 @@ func (h *PublicUsageHandler) parseUsageDateRange(c *gin.Context) (time.Time, tim
 // range therefore describe separate analysis windows.
 // @project-doc docs/operations/observability_and_data_lifecycle.md#usage_query_contracts
 func (h *PublicUsageHandler) Usage(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
 	apiKey, ok := h.request.Key(c)
 	if !ok {
 		h.errorResponse(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")

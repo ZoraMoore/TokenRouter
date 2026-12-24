@@ -31,6 +31,7 @@ var moduleStorageProviders = wire.NewSet(
 	wire.Bind(new(billing.UserSubscriptionRepository), new(*billingpostgres.SubscriptionStore)),
 	billingpostgres.NewUserGroupRateRepository,
 	wire.Bind(new(billing.UserGroupRateRepository), new(*billingpostgres.GroupRateStore)),
+	wire.Bind(new(billing.KeyBillingRateReader), new(*billingpostgres.GroupRateStore)),
 	billingpostgres.NewRedeemCodeRepository,
 	wire.Bind(new(billing.RedeemCodeRepository), new(*billingpostgres.RedeemStore)),
 	billingredis.NewRedeemCache,

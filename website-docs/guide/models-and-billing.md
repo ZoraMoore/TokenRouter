@@ -23,7 +23,7 @@ curl https://api.scienceedu.me/v1/models \
 - 长上下文价格区间；
 - 订阅额度、余额或 Key 指定的计费模式。
 
-发起大批量任务前，建议先用少量请求核对控制台的用量明细。
+要核对这把 Key 的分组倍率、专属倍率和当前高峰倍率，可用 `GET /v1/sub2api/billing` [查询倍率和余额](/api/endpoints#key-billing)。发起大批量任务前，先用少量请求核对控制台的用量明细。
 
 ## 查询 Key 用量
 

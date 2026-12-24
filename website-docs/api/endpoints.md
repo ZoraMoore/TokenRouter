@@ -39,7 +39,8 @@ OpenAI 兼容客户端通常会在 Base URL 后自动追加 `chat/completions`�
 | 方法与路径 | 协议 / 用途 |
 | --- | --- |
 | `GET /v1/models` | 查询当前 Key 可见模型 |
-| `GET /v1/usage` | 查询 Key 额度与计费来源 |
+| `GET /v1/sub2api/billing` | [查询 Token 倍率](#key-billing) |
+| `GET /v1/usage` | [查询余额、Key 额度与计费来源](#key-billing) |
 | `POST /v1/responses` | OpenAI Responses API |
 | `POST /v1/chat/completions` | OpenAI Chat Completions |
 | `POST /v1/embeddings` | OpenAI Embeddings；仅在分组与上游支持时可用 |
@@ -74,6 +75,53 @@ Gemini SDK 也可使用：
 ```http
 x-goog-api-key: sk-YOUR_API_KEY
 ```
+
+## 查询倍率和余额 {#key-billing}
+
+下游探针可用同一把 API Key 查询倍率和余额，无需网站账号、密码或人机验证。要自动同步一个倍率和钱包余额，[创建密钥](/guide/api-key)时选一个分组，结算方式选「仅使用余额」。下面的命令从环境变量 `API_KEY` 读取密钥。
+
+```bash
+curl -fsS 'https://api.scienceedu.me/v1/sub2api/billing' \
+  -H "Authorization: Bearer $API_KEY"
+
+curl -fsS 'https://api.scienceedu.me/v1/usage?days=1&start_date=2026-12-25&end_date=2026-12-25' \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+### 读取倍率
+
+例如分组倍率为 `0.07`，该用户在此组有 `0.03` 的专属倍率，第一条请求会返回以下格式。
+
+```json
+{
+  "object": "sub2api.key_billing",
+  "schema_version": 1,
+  "billing_scope": "token",
+  "group_rate_multiplier": 0.07,
+  "user_rate_multiplier": 0.03,
+  "resolved_rate_multiplier": 0.03,
+  "peak_rate_enabled": false,
+  "effective_rate_multiplier": 0.03,
+  "observed_at": "2026-12-25T01:30:00Z"
+}
+```
+
+| 想查什么 | 读取方式 |
+| --- | --- |
+| 下游同步的倍率 | 读 `resolved_rate_multiplier`。有专属倍率就用专属值，未设置时用分组值，响应中省略 `user_rate_multiplier`。 |
+| 当前时段的倍率 | 读 `effective_rate_multiplier`，它已计入高峰因子。启用高峰计价时，`timezone`、`peak_start`、`peak_end` 和 `peak_rate_multiplier` 给出时区、窗口与倍率。 |
+| 分组名称与描述 | 在倍率路径后加 `?include=group`，读取 `group_name`、`group_description`。 |
+| 一把 Key 绑定多个分组 | `mode=multi_group` 时按 `mappings[].prefix` 读取对应的 `billing`，顶层没有统一倍率。 |
+
+管理员在「分组管理」中点「编辑」，修改「费率倍数」，就能调整所有沿用分组价的用户。只给一个用户改价时，点该分组的「更多」→「专属倍率」，选择用户并保存。探针下次查询就能读取已保存的值。
+
+这里声明的是余额支付的 Token 倍率，具体模型的价卡、订阅套餐和图片计价另按请求计算。
+
+### 读取余额
+
+当第二条请求返回 `billing.source=balance` 时，读顶层 `balance` 和 `balance_unit`。例如 `"balance": 18.125`、`"balance_unit": "USD"` 表示钱包余额为 18.125 美元。日期参数只筛选使用统计。
+
+没有额度限制时，`remaining` 和 `balance` 相等。设置了 Key 总额度后，`remaining` 表示这把 Key 还能用多少，只有滚动限额时该字段可省略。若 `billing.source=subscription`，接口显示订阅余量，钱包余额不会出现在响应里。
 
 ## 请求关联 ID
 

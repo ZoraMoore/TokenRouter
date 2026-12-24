@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,16 +15,21 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	keyhttp "github.com/TokenFlux/TokenRouter/internal/apikey/httpapi"
+	"github.com/TokenFlux/TokenRouter/internal/apikey/testkit"
+	"github.com/TokenFlux/TokenRouter/internal/billing"
 	billinghttp "github.com/TokenFlux/TokenRouter/internal/billing/httpapi"
 	"github.com/TokenFlux/TokenRouter/internal/config"
 	creativehttp "github.com/TokenFlux/TokenRouter/internal/creative/httpapi"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/admission"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
+	"github.com/TokenFlux/TokenRouter/internal/identity"
 	identityhttp "github.com/TokenFlux/TokenRouter/internal/identity/httpapi"
+	"github.com/TokenFlux/TokenRouter/internal/pkg/timezone"
 	promotionhttp "github.com/TokenFlux/TokenRouter/internal/promotion/httpapi"
 	protocolcore "github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
+	routingtestkit "github.com/TokenFlux/TokenRouter/internal/routing/testkit"
 	servermiddleware "github.com/TokenFlux/TokenRouter/internal/server/middleware"
 	sitehttp "github.com/TokenFlux/TokenRouter/internal/site/httpapi"
 	teamhttp "github.com/TokenFlux/TokenRouter/internal/team/httpapi"
@@ -58,6 +65,21 @@ var (
 // groupClientProtocolErrorFormat aliases the production error-envelope choice
 // for route guards.
 type groupClientProtocolErrorFormat = gatewayhttp.GroupClientProtocolErrorFormat
+
+// probeRates supplies one payer's current group rates to the gateway mount.
+type probeRates map[int64]billing.KeyGroupRate
+
+// GetKeyGroupRates returns the matching rows from this test's fixed payer view.
+// Unrequested groups stay absent, mirroring the production query's key scope.
+func (rates probeRates) GetKeyGroupRates(_ context.Context, _ int64, groupIDs []int64) (map[int64]billing.KeyGroupRate, error) {
+	out := make(map[int64]billing.KeyGroupRate, len(groupIDs))
+	for _, id := range groupIDs {
+		if rate, ok := rates[id]; ok {
+			out[id] = rate
+		}
+	}
+	return out, nil
+}
 
 // TestAuthRoutesRateLimitFailCloseWhenRedisUnavailable points Redis at an
 // unavailable local port and requests eight public authentication paths. Every
@@ -522,19 +544,67 @@ func TestGatewayRoutesAsyncImagesPathsAreRemoved(t *testing.T) {
 	}
 }
 
-// TestGatewayRoutesBillingIntrospectionIsRemoved checks the retired public
-// billing endpoint in the route inventory. It then requests that path and
-// requires NotFound, preserving its removal from public API dispatch.
-func TestGatewayRoutesBillingIntrospectionIsRemoved(t *testing.T) {
-	router := newGatewayRoutesTestRouter()
-	for _, route := range router.Routes() {
-		require.False(t, route.Method == http.MethodGet && route.Path == "/v1/sub2api/billing")
+// TestGatewayRoutesKeyBillingAndUsage sends the downstream probe's two GETs
+// through the production gateway mount with a zero-balance account. A bearer
+// key alone must reach both handlers, while missing and invalid keys fail.
+func TestGatewayRoutesKeyBillingAndUsage(t *testing.T) {
+	cfg := &config.Config{}
+	group := &routing.Group{ID: 7, Status: "active", RateMultiplier: 0.07}
+	user := &identity.User{ID: 12, Status: "active"}
+	key := &apikey.APIKey{
+		ID: 8, Key: "probe-key", Status: "active", UserID: user.ID, User: user,
+		GroupID: &group.ID, Group: group, BillingMode: apikey.APIKeyBillingModeBalance,
 	}
+	keys := testkit.NewService(&openCodeHTTPKeys{key: key}, nil, nil, nil, nil, nil, cfg)
+	t.Cleanup(keys.Stop)
+	prices := routingtestkit.NewPricingConfigService(routingtestkit.ConfigRows{}, nil)
+	calendar := timezone.NewCalendar(time.UTC)
+	rate := billing.KeyGroupRate{Name: "Example", Description: "Token plan", GroupRate: 0.03}
+	rates := gatewayhttp.NewKeyBillingHandler(probeRates{group.ID: rate}, prices, calendar)
+	usage := usagehttp.NewPublicUsageHandler(nil, nil, nil, nil, usagehttp.PublicUsageContext{
+		Key: keyhttp.GetAPIKeyFromContext,
+		Billing: func(c *gin.Context) (*billing.APIKeyBillingContext, bool) {
+			return gatewayhttp.GetAPIKeyBillingContext(c)
+		},
+		Subscription: gatewayhttp.SubscriptionFromContext,
+	}, calendar)
+	auth := provideAPIKeyAuth(keys, nil, cfg, nil)
+	guards := provideGatewayRouteMiddleware(auth, keys, nil, nil, cfg, nil, nil, nil, nil, nil)
+	router := gin.New()
+	provideGatewayRouteMount(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, rates, usage, nil, guards)(router)
 
-	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/v1/sub2api/billing", nil)
-	router.ServeHTTP(w, req)
-	require.Equal(t, http.StatusNotFound, w.Code)
+	for _, path := range []string{
+		"/v1/sub2api/billing?include=group",
+		"/v1/usage?days=1&start_date=2026-12-25&end_date=2026-12-25",
+	} {
+		for _, authorization := range []string{"", "Bearer invalid", "Bearer " + key.Key} {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.Header.Set("Authorization", authorization)
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			if authorization != "Bearer "+key.Key {
+				require.Equal(t, http.StatusUnauthorized, w.Code, w.Body.String())
+				require.NotContains(t, w.Body.String(), rate.Description)
+				continue
+			}
+			require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+			require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+			require.NotContains(t, w.Body.String(), key.Key)
+			var body map[string]any
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+			if req.URL.Path == "/v1/sub2api/billing" {
+				require.Equal(t, "sub2api.key_billing", body["object"])
+				require.Equal(t, rate.Description, body["group_description"])
+				require.Equal(t, rate.GroupRate, body["resolved_rate_multiplier"])
+				require.NotContains(t, body, "user_rate_multiplier")
+			} else {
+				require.Equal(t, user.Balance, body["balance"])
+				require.Equal(t, user.Balance, body["remaining"])
+				require.Equal(t, "USD", body["unit"])
+				require.Equal(t, "USD", body["balance_unit"])
+			}
+		}
+	}
 }
 
 // TestGatewayRoutesGrokImagesAndVideosPathsAreRegistered requests image/video
@@ -862,7 +932,7 @@ func TestProtocolAllPublicRoutesDeniedBeforeUpstream(t *testing.T) {
 // generation protocol, while custom-voice deletion retains its dedicated
 // protocol identity.
 func TestProtocolAuxiliaryAndExistingJobs(t *testing.T) {
-	for _, path := range []string{"/v1/videos/id", "/v1/videos/id/content", "/v1/images/batches/id", "/v1/images/batches/id/download", "/v1/live/id", "/models", "/v1/usage"} {
+	for _, path := range []string{"/v1/videos/id", "/v1/videos/id/content", "/v1/images/batches/id", "/v1/images/batches/id/download", "/v1/live/id", "/models", "/v1/usage", "/v1/sub2api/billing"} {
 		require.Empty(t, extendedRouteProtocol(http.MethodGet, path), path)
 	}
 	for _, path := range []string{"/v1/images/batches/id/cancel", "/v1/images/batches/id/outputs"} {

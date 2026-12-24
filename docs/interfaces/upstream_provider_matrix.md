@@ -68,7 +68,7 @@ API Key 上游用量查询摘要（详情见 [API Key 上游用量查询](upstre
 | Anthropic count_tokens（`/v1/messages/count_tokens`） | Anthropic/OpenAI/Gemini 走各自路径；Grok/OpenCode/Kimi/Zhipu/DeepSeek 本地估算；Antigravity/Qoder 返回 404；Bedrock 不支持 | 各平台文档 |
 | OpenAI Responses（`/v1/responses` 及子路径） | 除 Jev 外 10 个平台支持；Kimi/Zhipu 不要求上游原生 Responses；DeepSeek 可选原生 `/responses`；Qoder 不支持子路径与 WS | [OpenAI 上游](openai_upstream.md) |
 | OpenAI Chat（`/v1/chat/completions`） | 分组允许后按候选原生能力与允许转换路由 | 各平台文档 |
-| 模型与用量（`/v1/models`、`/v1/usage`） | 返回 TokenRouter 本地解析结果，非上游原样转发 | [模型目录与市场](model_catalog_and_marketplace.md) |
+| 模型、倍率与用量（`/v1/models`、`/v1/sub2api/billing`、`/v1/usage`） | 由 TokenRouter 在本地查询 | [模型目录与市场](model_catalog_and_marketplace.md)、[下游倍率与余额查询](http_api.md#key_billing_probe) |
 | Embeddings（`/v1/embeddings`） | 仅限启用了 Embeddings 能力的 OpenAI 提供商 | [OpenAI 上游](openai_upstream.md) |
 | Realtime、Live、Alpha Search | 仅 OpenAI 平台，受分组与提供商能力限制 | [OpenAI 上游](openai_upstream.md) |
 | 同步图片生成与编辑 | 仅 OpenAI 与 Grok | [OpenAI 上游](openai_upstream.md)、[Grok 上游](grok_upstream.md) |
@@ -77,7 +77,7 @@ API Key 上游用量查询摘要（详情见 [API Key 上游用量查询](upstre
 | Gemini v1beta（`/v1beta/models/*`） | Gemini、Antigravity 与 OpenCode 支持；模型列表 GET 不受开关限制 | [Gemini 上游](gemini_upstream.md)、[Antigravity 上游](antigravity_upstream.md) |
 | Antigravity 专用（`/antigravity/*`） | 在当前分组内额外限定 Antigravity 提供商 | [Antigravity 上游](antigravity_upstream.md) |
 
-说明：Gemini 已支持正式的非流式与 SSE Responses 转换（保留 reasoning、工具调用、usage、结束原因与首 Token），写出首字节后不 failover。`GET /v1/sub2api/billing` 未注册，返回 404。
+Gemini 支持非流式与 SSE Responses 转换，保留 reasoning、工具调用、usage、结束原因与首 Token。写出首字节后不 failover。
 
 ## 跨层约束
 

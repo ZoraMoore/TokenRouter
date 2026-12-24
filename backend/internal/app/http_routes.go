@@ -108,9 +108,9 @@ func provideAuthRouteMount(eModelMarketplace *routinghttp.MarketplaceHandler,
 }
 
 // provideGatewayRouteMount returns gateway registration with the assembled
-// protocol handlers and middleware. Responses WS and public usage method
-// callbacks are captured, and batch-image routes are added through the gateway
-// registrar callback.
+// protocol handlers and middleware. Usage and token rate queries share gateway
+// key authentication. The batch registrar attaches its own operations to the
+// authenticated group.
 func provideGatewayRouteMount(eCountTokensHTTP *gatewayhttp.CountTokensHandler,
 	eGeminiNativeHTTP *gatewayhttp.GeminiNativeHandler,
 	eOpenAITextHTTP *gatewayhttp.OpenAITextHandler,
@@ -122,12 +122,29 @@ func provideGatewayRouteMount(eCountTokensHTTP *gatewayhttp.CountTokensHandler,
 	eAuxiliaryHTTP *gatewayhttp.AuxiliaryHandler,
 	eLiveHTTP *gatewayhttp.LiveHandler,
 	eSearchHTTP *gatewayhttp.SearchHandler,
+	eKeyBilling *gatewayhttp.KeyBillingHandler,
 	ePublicUsage *usagehttp.PublicUsageHandler,
 	batch *batchhttp.BatchImageHandler,
 	options gatewayhttp.RouteMiddleware,
 ) gatewayRouteMount {
 	return func(r *gin.Engine) {
-		gatewayhttp.RegisterGatewayRoutes(r, gatewayhttp.RouteEndpoints{CountTokens: eCountTokensHTTP, GeminiNative: eGeminiNativeHTTP, OpenAIText: eOpenAITextHTTP, OpenAITokens: eOpenAITokensHTTP, ResponsesWS: eResponsesWSHTTP.ResponsesWebSocket, Models: eModelsHTTP, Messages: eMessagesHTTP, Media: eMediaHTTP, Auxiliary: eAuxiliaryHTTP, Live: eLiveHTTP, Search: eSearchHTTP, PublicUsage: ePublicUsage.Usage}, options, func(group *gin.RouterGroup) { batchhttp.RegisterGatewayRoutes(group, batch) })
+		gatewayhttp.RegisterGatewayRoutes(r, gatewayhttp.RouteEndpoints{
+			CountTokens:  eCountTokensHTTP,
+			GeminiNative: eGeminiNativeHTTP,
+			OpenAIText:   eOpenAITextHTTP,
+			OpenAITokens: eOpenAITokensHTTP,
+			ResponsesWS:  eResponsesWSHTTP.ResponsesWebSocket,
+			Models:       eModelsHTTP,
+			Messages:     eMessagesHTTP,
+			Media:        eMediaHTTP,
+			Auxiliary:    eAuxiliaryHTTP,
+			Live:         eLiveHTTP,
+			Search:       eSearchHTTP,
+			KeyBilling:   eKeyBilling,
+			PublicUsage:  ePublicUsage.Usage,
+		}, options, func(group *gin.RouterGroup) {
+			batchhttp.RegisterGatewayRoutes(group, batch)
+		})
 	}
 }
 

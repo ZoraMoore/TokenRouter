@@ -15,8 +15,9 @@ import (
 // overrides.
 // User billing rates and RPM limits occupy separate nullable columns in the
 // same user/group row. Clearing one column needs to retain the other, while a
-// row with both columns NULL can be removed. User reads omit NULL rates; group
-// reads join non-deleted users for administrator display.
+// row with both columns NULL can be removed. User override lists omit NULL
+// rates. Key billing queries retain each active group even without an override
+// so probes can distinguish inheritance from an explicit, equal multiplier.
 //
 // Replacement operations first clear omitted values, remove empty rows and
 // then upsert supplied values. These writes use the bound SQL database through
@@ -35,6 +36,50 @@ type GroupRateStore struct {
 // statements through this database and do not create a transaction themselves.
 func NewUserGroupRateRepository(sqlDB *sql.DB) *GroupRateStore {
 	return &GroupRateStore{sql: sqlDB}
+}
+
+// GetKeyGroupRates reads the active groups requested for one payer, keyed by
+// group ID. Callers select IDs from the authenticated key, apply membership
+// and subscription restrictions, and restore the configured prefix order.
+//
+// One statement observes each base rate alongside the payer's override.
+// This keeps the two values consistent across edits and avoids a separate
+// query per prefix. A missing or disabled group contributes no entry. Read
+// errors discard the entire result.
+func (r *GroupRateStore) GetKeyGroupRates(ctx context.Context, payerID int64, groupIDs []int64) (map[int64]billing.KeyGroupRate, error) {
+	result := make(map[int64]billing.KeyGroupRate, len(groupIDs))
+	if len(groupIDs) == 0 {
+		return result, nil
+	}
+	// Keep the payer restriction in the join so groups without a matching
+	// override still supply their current rate and display text.
+	rows, err := r.sql.QueryContext(ctx, `
+		SELECT g.id, g.name, COALESCE(g.description, ''), g.is_exclusive,
+		       g.rate_multiplier, u.rate_multiplier
+		FROM groups AS g
+		LEFT JOIN user_group_rate_multipliers AS u
+		    ON u.group_id = g.id AND u.user_id = $1
+		WHERE g.id = ANY($2) AND g.deleted_at IS NULL AND g.status = $3
+	`, payerID, pq.Array(groupIDs), billing.StatusActive)
+	if err != nil {
+		return nil, err
+	}
+	// Rows.Err reports errors after iteration. When scanning fails first, close
+	// the cursor on return and preserve the original decoding error.
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var id int64
+		var rate billing.KeyGroupRate
+		if err := rows.Scan(&id, &rate.Name, &rate.Description, &rate.IsExclusive, &rate.GroupRate, &rate.UserRate); err != nil {
+			return nil, err
+		}
+		result[id] = rate
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 // GetByUserID returns this user's non-NULL billing rates indexed by group ID.

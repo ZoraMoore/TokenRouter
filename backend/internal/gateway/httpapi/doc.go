@@ -17,7 +17,7 @@
 //   - openai_responses_execution.go executes a Responses attempt and dispatches the upstream protocol.
 //
 // File groups:
-//   - authorization.go, api_key*.go, and routes*.go handle authentication, key model rewriting, and protocol admission.
+//   - authorization.go, api_key*.go, and routes*.go handle authentication, key billing queries, model rewriting, and protocol admission.
 //   - messages*.go and gemini_native*.go prepare Antigravity Messages and Gemini entries.
 //   - openai_text*.go and openai_protocol_execution*.go handle OpenAI text entries and protocol execution.
 //   - openai_request*.go, codex*.go, and session_identity.go prepare outbound messages, client identity, and session IDs.

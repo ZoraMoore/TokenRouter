@@ -1137,16 +1137,16 @@ func TestTeamAPIKeyErrorsHaveStableGatewayStatus(t *testing.T) {
 	}
 }
 
-// TestTeamMemberLimitsSkipNonConsumingRequests classifies usage, model listing,
-// batch management, and token counting methods and paths. The represented reads
-// and controls qualify, while generation, submission, and the removed billing
-// path do not.
+// TestTeamMemberLimitsSkipNonConsumingRequests classifies usage, billing,
+// model listing, batch management and token counts. A different verb or a
+// descendant of the billing path still requires normal admission.
 func TestTeamMemberLimitsSkipNonConsumingRequests(t *testing.T) {
 	tests := []struct {
 		method string // request HTTP method
 		path   string // request path under test
 	}{
 		{method: http.MethodGet, path: "/v1/usage"},
+		{method: http.MethodGet, path: "/v1/sub2api/billing"},
 		{method: http.MethodGet, path: "/v1/models"},
 		{method: http.MethodGet, path: "/v1/images/batches"},
 		{method: http.MethodGet, path: "/v1/images/batches/test"},
@@ -1158,7 +1158,8 @@ func TestTeamMemberLimitsSkipNonConsumingRequests(t *testing.T) {
 	for _, test := range tests {
 		require.True(t, isAPIKeyNonConsumingRequest(test.method, test.path), "%s %s", test.method, test.path)
 	}
-	require.False(t, isAPIKeyNonConsumingRequest(http.MethodGet, "/v1/sub2api/billing"))
+	require.False(t, isAPIKeyNonConsumingRequest(http.MethodPost, "/v1/sub2api/billing"))
+	require.False(t, isAPIKeyNonConsumingRequest(http.MethodGet, "/v1/sub2api/billing/extra"))
 	require.False(t, isAPIKeyNonConsumingRequest(http.MethodPost, "/v1/messages"))
 	require.False(t, isAPIKeyNonConsumingRequest(http.MethodPost, "/v1/images/batches"))
 }
@@ -3004,14 +3005,13 @@ func TestAPIKeyAuthTouchesLastUsedInStandardMode(t *testing.T) {
 	require.Equal(t, 1, touchCalls)
 }
 
-// TestAPIKeyAuthRemovedBillingPathUsesNormalQuotaChecks deliberately registers
-// the removed billing path in the authorization fixture. An exhausted key then
-// receives the normal quota rejection, confirming that this path has no
-// consumption bypass.
-func TestAPIKeyAuthRemovedBillingPathUsesNormalQuotaChecks(t *testing.T) {
+// TestAPIKeyAuthBillingAfterQuotaExhaustion uses one exhausted key for both
+// reporting and inference. Its bearer credential can read billing data while
+// inference still returns the original quota rejection.
+func TestAPIKeyAuthBillingAfterQuotaExhaustion(t *testing.T) {
 	user := &identity.User{ID: 7, Role: identity.RoleUser, Status: billingcore.StatusActive, Balance: 10}
 	apiKey := &apikey.APIKey{
-		ID: 100, UserID: user.ID, Key: "removed-billing-path", Status: apikey.StatusAPIKeyQuotaExhausted,
+		ID: 100, UserID: user.ID, Key: "billing-read", Status: apikey.StatusAPIKeyQuotaExhausted,
 		User: user, Quota: 1, QuotaUsed: 1,
 	}
 
@@ -3025,11 +3025,18 @@ func TestAPIKeyAuthRemovedBillingPathUsesNormalQuotaChecks(t *testing.T) {
 	cfg := &config.Config{}
 	apiKeyService := testkit.NewService(apiKeyRepo, nil, nil, nil, nil, nil, cfg)
 	apiKeyService.Start()
+	t.Cleanup(apiKeyService.Stop)
 	router := newAuthTestRouter(apiKeyService, nil, cfg)
 
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/v1/sub2api/billing", nil)
-	req.Header.Set("x-api-key", apiKey.Key)
+	req.Header.Set("Authorization", "Bearer "+apiKey.Key)
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	w = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+	req.Header.Set("Authorization", "Bearer "+apiKey.Key)
 	router.ServeHTTP(w, req)
 
 	require.Equal(t, http.StatusTooManyRequests, w.Code)
@@ -3795,9 +3802,8 @@ func newTestAPIKeyService(repo apikey.APIKeyRepository) *apikey.APIKeyService {
 }
 
 // newAuthTestRouter mounts standard authorization before successful fixture
-// endpoints for generation, usage, model listing, and batch management. It also
-// registers the removed billing path deliberately so classification can be
-// tested apart from production route removal.
+// endpoints for generation, billing, usage, model listing and batch management.
+// The shared response isolates admission decisions from the endpoint payloads.
 func newAuthTestRouter(apiKeyService *apikey.APIKeyService, subscriptionService *billingcore.SubscriptionService, cfg *config.Config) *gin.Engine {
 	router := gin.New()
 	router.Use(gin.HandlerFunc(NewAPIKeyAuthMiddleware(apiKeyService, subscriptionService, cfg)))

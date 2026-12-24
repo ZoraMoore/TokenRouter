@@ -64,6 +64,7 @@ func TestKeyRequestAdmissionHTTP(t *testing.T) {
 			{"rpm", "POST", "/v1/responses", apikey.ErrKeyRPMExceeded, 429, 1, 0},
 			{"unavailable", "POST", "/v1/responses", apikey.ErrKeyLimiterUnavailable, 503, 1, 1},
 			{"usage", "GET", "/v1/usage", apikey.ErrKeyRPMExceeded, 200, 0, 0},
+			{"billing", "GET", "/v1/sub2api/billing", apikey.ErrKeyRPMExceeded, 200, 0, 0},
 			{"models", "GET", "/v1/models", apikey.ErrKeyRPMExceeded, 200, 0, 0},
 			{"cancel", "POST", "/v1/images/batches/1/cancel", apikey.ErrKeyRPMExceeded, 200, 0, 0},
 		} {

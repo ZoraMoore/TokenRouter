@@ -11,6 +11,27 @@ import (
 // synchronization can replace one kind while retaining the other, so
 // administrators can control charging and admission separately.
 
+// KeyGroupRate describes one active group's balance pricing for a payer.
+// The gateway checks the group's current visibility before returning its
+// optional display text or either multiplier.
+type KeyGroupRate struct {
+	Name        string // stored group name
+	Description string // stored group description
+	IsExclusive bool   // membership grant required
+	// GroupRate and UserRate come from one read. A nil UserRate selects the
+	// group rate, while an equal explicit override still has its own source.
+	GroupRate float64  // base group multiplier
+	UserRate  *float64 // optional payer multiplier
+}
+
+// KeyBillingRateReader reads current base rates and optional payer overrides.
+type KeyBillingRateReader interface {
+	// GetKeyGroupRates returns active groups indexed by ID for one payer.
+	// Callers supply only groups bound to the key and check current access
+	// before publishing the returned rates.
+	GetKeyGroupRates(context.Context, int64, []int64) (map[int64]KeyGroupRate, error)
+}
+
 // UserGroupRateEntry combines stored overrides and display data for one group
 // member.
 type UserGroupRateEntry struct {

@@ -37,6 +37,7 @@ var (
 		provideMessagesHTTP,
 		provideGatewayRequestActivity,
 		provideModelsHTTP,
+		gatewayhttp.NewKeyBillingHandler,
 		provideResponsesWSHTTP,
 		provideOpenAITextHTTP,
 		provideOpenAITextAttemptRuntime,

@@ -10,7 +10,7 @@
 - [路由族与模块归属](#路由族与模块归属)：URL 前缀、认证要求、模块边界和通用兼容约定。
 - [认证与安全机制](#认证与安全机制)：各类凭据的授权范围与外部支付管理集成。
 - [关键业务接口约定](#关键业务接口约定)：
-  - [身份登录与 One Tap](#身份登录与-one-tap)、[API Key 结算策略](#api-key-结算策略)、[API Key 凭据轮换](#api_key_rotation)。
+  - [身份登录与 One Tap](#身份登录与-one-tap)、[API Key 结算策略](#api-key-结算策略)、[下游倍率与余额查询](#key_billing_probe)、[API Key 凭据轮换](#api_key_rotation)。
   - [管理员分组读取](#admin_group_reads)、[公开首页统计](#public_home_stats)、[余额充值券](#recharge_coupon_api)、[兑换码时段限领](#redeem_claim_limit_api)。
   - [分组协议、价格与路由策略](#分组协议价格与路由策略)、[提供商管理、测试与调度诊断](#提供商管理测试与调度诊断)、[创作台接口与管理设置](#创作台接口与管理设置)。
   - [支付管理恢复](#payment_admin_recovery)、[用户专属充值倍率与下单校验](#personal_recharge_multiplier_api)、[订阅自助撤销](#subscription_self_revoke_api)、[使用记录后台导出与统计筛选](#usage_export_tasks_api)。
@@ -87,7 +87,7 @@ RequestLogger
 
 - 国际化：网站展示请求使用 `Accept-Language`，语言与回退规则见[用户侧国际化](user_localization.md)。`GET /api/v1/settings/legal/:id` 按语言返回协议，账户资料的 `preferred_locale` 保存用户选择。
 - 短期下载票据：部分大文件下载通过短期签名票据支持浏览器原生下载，票据仅授权单个预生成资源，权限远小于用户 JWT。
-- 非消费接口鉴权：模型列表、用量和已有批任务管理接口即使跳过余额检查，仍须校验 Key 身份与资源归属。
+- 非消费接口鉴权仍须校验 Key 身份与资源归属。倍率、用量和已有批任务管理接口可跳过消费准入，模型列表保留适用的资金检查。
 - 错误规则边界：网关错误规则归 `gateway/errorpolicy`，只影响客户端返回内容和是否跳过监控，不影响提供商健康、重试和扣费资格。
 
 ## 认证与安全机制
@@ -149,6 +149,27 @@ RequestLogger
   - `source=subscription`：只返回所选订阅额度与剩余；指定订阅失效时仍归该订阅、`available=false`，不展示余额。
   - `source=balance`：只返回付款主体余额，不加载订阅额度。
   - `auto`：`source` 随当前可用订阅变化。
+
+<a id="key_billing_probe"></a>
+### 下游倍率与余额查询
+
+| GET 路径 | 下游读取规则 |
+| --- | --- |
+| `/v1/sub2api/billing` | 单组返回 `object=sub2api.key_billing`、`schema_version=1`、`billing_scope=token`。探针同步基础倍率时读 `resolved_rate_multiplier`，查看当前时段时读 `effective_rate_multiplier`。 |
+| `/v1/sub2api/billing?include=group` | 额外返回 `group_name` 和 `group_description`，仅限这把 Key 有权访问的分组。 |
+| `/v1/usage?days=1&start_date=2026-12-25&end_date=2026-12-25` | 日期参数只影响用量统计。钱包账户读顶层 `balance` 和 `balance_unit`，单位沿用站点设置，默认 `USD`。 |
+
+两个接口都接收 `Authorization: Bearer <API_KEY>`，直接返回 JSON，响应标记为 `Cache-Control: no-store`。走[网关鉴权](../architecture/gateway_request_lifecycle.md#apikey_authentication)，无需网站登录或人机验证。团队 Key 按付款人查询。未提供、无效或禁用的 Key 返回 401，缺少分组权限返回 403。
+
+每次查询在同一条 SQL 中读取分组的 `group_rate_multiplier` 和付款人的 `user_rate_multiplier`。专属倍率存在时取专属值，即使与分组倍率相等也返回该字段。未设置时省略该字段，取分组值。后台改价后探针可直接重新查询，实际请求结算沿用已有的倍率缓存。
+
+`observed_at` 是 UTC 观测时间。`peak_rate_enabled=false` 时两个生效倍率相同。启用后返回 `timezone`、`peak_start`、`peak_end`、`peak_rate_multiplier` 和 `applied_peak_multiplier`。按站点时区计算，含开始分钟、排除结束分钟。当前倍率为基础倍率乘以实际高峰因子，时段外因子为 1。[模型价卡、套餐和图片独立计费](../domains/routing_and_billing.md#group_model_pricing)另按请求结算。
+
+绑定多个分组时返回 `object=sub2api.composite_key_billing`、`mode=multi_group` 和 `mappings[]`。每项含 `prefix`、`group_id` 和单组格式的 `billing`。仅列出可访问的分组，即使过滤后只剩一项，顶层也没有单一倍率。只绑定一个前缀的复合 Key 使用单组格式。
+
+余额探针使用单组、`billing_mode=balance` 的 Key 最直接。无消费限额时顶层 `remaining` 与 `balance` 相同。设置 Key 总额度后，顶层 `remaining` 表示 Key 剩余额度，仅设置滚动限额时省略。订阅来源按[结算策略](#api-key-结算策略)返回订阅余量，探针应与钱包余额分开显示。
+
+倍率读取失败、数值无效或高峰窗口无效时返回 503。钱包余额读取失败或遇到非有限数值时返回 500，实际欠费仍按负数返回。遇到查询错误，探针应保留上次成功值。
 
 <a id="api_key_rotation"></a>
 ### API Key 凭据轮换
@@ -495,7 +516,6 @@ POST /api/v1/creative/runs/{id}/outputs/{index}/ack
 | --- | --- | --- |
 | `GET /api/v1/requests`、`GET /api/v1/requests/:request_id` | `404` | 管理员使用 `/api/v1/admin/requests`，普通用户通过用量记录查看 |
 | `GET`、`PUT /api/v1/admin/settings/openai-oauth-import-defaults` | `404` | 在提供商创建表单或导入文件中填写配置 |
-| `GET /v1/sub2api/billing` | `404` | 无；不再享有 API Key 非消费请求豁免 |
 | `GET`、`PUT /api/v1/admin/providers/upstream-billing-probe/settings`、`POST .../upstream-billing-probe/batch`、`PUT`、`POST /api/v1/admin/providers/:id/upstream-billing-probe` | `404` | 无 |
 | `POST /api/v1/admin/providers/:id/refresh-tier`、`POST /api/v1/admin/providers/batch-refresh-tier` | `404` | 个人与 Google One 账号改用 Antigravity 平台自动同步订阅档位；GCP Code Assist 在刷新与授权时自动同步 tier |
 | `POST /api/v1/admin/providers/check-mixed-channel` | `404` | 提供商写入时直接校验 |

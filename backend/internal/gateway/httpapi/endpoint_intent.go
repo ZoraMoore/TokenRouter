@@ -7,10 +7,10 @@ import (
 
 // endpoint_intent.go classifies endpoint paths and methods for funding bypass
 // and non-consuming request admission.
-// Existing batch resources and usage reads have different admission needs from
-// new inference. Path and method classifiers identify those operations before
-// consumption checks, while the batch-model catalog still requires funding eligibility
-// even though broader request-limit classification treats model lists as non-consuming.
+// Existing batch resources and key information reads have different admission
+// needs from new inference. Path and method classifiers identify those
+// operations before consumption checks. The batch-model catalog requires
+// funding eligibility even though model lists skip key request limits.
 
 // IsBatchImageManagementRequest identifies batch reads, deletion, and cancellation.
 // It removes trailing slashes before checking method and path. GET accepts
@@ -61,16 +61,16 @@ func IsAPIKeyNonConsumingRequest(method, path string) bool {
 	return false
 }
 
-// IsAPIKeyUsageRequest identifies the two Claude-style key usage endpoints.
-// They expose key state even when subscription or key quotas are exhausted.
-// Only GET on the supported usage paths qualifies after trailing slashes are
-// removed; other methods or similar endpoint names keep their ordinary admission path.
+// IsAPIKeyUsageRequest identifies authenticated usage and token rate queries.
+// These GET requests require neither a model prefix nor remaining funds.
+// Matching ignores trailing slashes but keeps other verbs and subpaths subject
+// to their own admission checks.
 func IsAPIKeyUsageRequest(method, path string) bool {
 	if method != http.MethodGet {
 		return false
 	}
 	switch strings.TrimRight(path, "/") {
-	case "/v1/usage", "/antigravity/v1/usage":
+	case "/v1/usage", "/antigravity/v1/usage", "/v1/sub2api/billing":
 		return true
 	default:
 		return false

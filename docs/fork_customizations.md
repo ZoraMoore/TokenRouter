@@ -29,6 +29,7 @@
 
 | 功能 | 相对官方基线要保留的行为 | 核对入口 |
 | --- | --- | --- |
+| 下游倍率与余额查询 | 用网关 Key 读取本站 Token 倍率和钱包余额。核对同组不同用户、同值专属倍率、改价后复查、高峰边界和复合 Key 权限。保留原有 Key 配额、订阅余量和主动探测上游的停用状态。 | [接口约定](interfaces/http_api.md#key_billing_probe) · [倍率实现](../backend/internal/gateway/httpapi/api_key_billing.go) · [倍率用例](../backend/internal/gateway/httpapi/api_key_billing_test.go) · [余额用例](../backend/internal/usage/httpapi/public_handler_test.go) |
 | Astra 专属倍率 | 余额计费缓存保留倍率来源。分组 8、24、45 的专属倍率与 `gpt-6.3-astra` 单模型价卡折扣互斥。 | [规则](domains/routing_and_billing.md#group_model_pricing) · [倍率来源](../backend/internal/billing/group_rate_resolver.go) · [价卡解析](../backend/internal/billing/price_resolver.go) · [扣款验证](../backend/internal/gateway/completion/record_external_test.go) |
 | 两个 Fast 开关 | 提供商启用 `openai_default_fast_pricing_enabled` 后，API Key 提供商最终按 Fast 做 Token 结算且目录有价时，用户费用取模型目录 Fast 价，涵盖客户端和网站 Key 等策略开启的 Fast。OAuth 提供商还要求客户原始请求明确选择 Fast。其他情况按分组规则处理，`free_openai_fast` 让符合条件的 OpenAI Fast 按同组 Standard 结算。提供商统计取分组成本，重试按最终提供商选择规则。 | [结算规则](domains/routing_and_billing.md#openai_fast_settlement) · [双开关、强制提档与缺价用例](../backend/internal/gateway/completion/record_external_test.go) |
 | 响应档位、Ultra Fast 与长上下文 | 保留 EDU 的加速限制及提供商选配的响应档位计费。关闭响应档位计费时，API Key 的 `priority`/`fast` 请求遇到 `default` 回显仍按出站 Fast 结算，涵盖客户端和网站 Key。Ultra Fast 的 Token 费用按命中档的标准价乘 6。长上下文分别按输入、输出和缓存各自的目录比例换算，显式零价有效。公开报价和实际结算共用换算规则。 | [档位准入](interfaces/openai_upstream.md#openai_fast_policy) · [长上下文价格用例](../backend/internal/billing/pricing/models_dev_test.go) |
