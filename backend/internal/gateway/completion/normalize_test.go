@@ -30,7 +30,7 @@ func TestCacheOverrideProjection(t *testing.T) {
 // the stored billing tier, dimensions, and source classification.
 func TestNormalizeResultUsesDecodedImageDimensions(t *testing.T) {
 	result := &Result{ImageCount: 1, ImageInputSize: "3840x2160", ImageOutputSizes: []string{"1672x941"}}
-	(&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: true}, true, nil, "local-request")
+	(&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: true}, true, "local-request")
 	require.Equal(t, pricing.ImageBillingSize2K, result.ImageSize)
 	require.Equal(t, "1672x941", result.ImageOutputSize)
 	require.Equal(t, pricing.ImageSizeSourceOutput, result.ImageSizeSource)
@@ -71,19 +71,20 @@ func TestResolveBillingServiceTier(t *testing.T) {
 	}
 }
 
-// TestResponseTierBillingSelectedProvider 检查凭据继承和响应计费各自读取的提供商。
+// TestResponseTierBillingSelectedProvider toggles billing on the provider that
+// served the request. The recorded tier and event identity must follow that
+// provider's selected policy even when the upstream omits the tier.
 func TestResponseTierBillingSelectedProvider(t *testing.T) {
 	var events []BillingEvent
 	recorder := &Recorder{emit: func(e BillingEvent) { events = append(events, e) }}
-	parent := &ProviderSnapshot{ID: 10, OpenAIResponseTierBillingEnabled: true}
 	selected := &ProviderSnapshot{ID: 11}
 	result := &Result{UpstreamResponseServiceTier: "ultrafast"}
-	recorder.normalizeResult(result, parent, true, selected, "req")
+	recorder.normalizeResult(result, selected, true, "req")
 	require.Nil(t, result.ServiceTier)
 	require.Empty(t, events)
 
 	selected.OpenAIResponseTierBillingEnabled = true
-	recorder.normalizeResult(result, parent, true, selected, "req")
+	recorder.normalizeResult(result, selected, true, "req")
 	require.Equal(t, "ultrafast", *result.ServiceTier)
 	require.Len(t, events, 1)
 	require.Equal(t, selected.ID, events[0].ProviderID)
@@ -91,7 +92,7 @@ func TestResponseTierBillingSelectedProvider(t *testing.T) {
 	require.Equal(t, "ultrafast", events[0].BilledTier)
 
 	result.UpstreamResponseServiceTier = "unknown"
-	recorder.normalizeResult(result, parent, true, selected, "req")
+	recorder.normalizeResult(result, selected, true, "req")
 	require.Len(t, events, 2)
 	require.Equal(t, "tier_response_missing", events[1].Kind)
 	require.Empty(t, events[1].ObservedTier)
@@ -113,7 +114,7 @@ func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
 		requested := "priority"
 		result := &Result{ServiceTier: &requested, UpstreamResponseServiceTier: "default"}
 		selected := &ProviderSnapshot{OpenAIResponseTierBillingEnabled: true}
-		resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: false}, true, selected, "local-request")
+		resolution := (&Recorder{}).normalizeResult(result, selected, true, "local-request")
 		require.True(t, resolution.Downgraded)
 		require.NotNil(t, result.ServiceTier)
 		require.Equal(t, "default", *result.ServiceTier)
@@ -122,13 +123,13 @@ func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
 	t.Run("openai honoured tier keeps pointer", func(t *testing.T) {
 		requested := "priority"
 		result := &Result{ServiceTier: &requested, UpstreamResponseServiceTier: "priority"}
-		require.False(t, (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: false}, true, nil, "local-request").Downgraded)
+		require.False(t, (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: false}, true, "local-request").Downgraded)
 		require.Same(t, &requested, result.ServiceTier)
 	})
 
 	t.Run("openai untiered request stays nil", func(t *testing.T) {
 		result := &Result{UpstreamResponseServiceTier: "priority"}
-		require.False(t, (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: false}, true, nil, "local-request").Downgraded)
+		require.False(t, (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: false}, true, "local-request").Downgraded)
 		require.Nil(t, result.ServiceTier)
 	})
 
@@ -136,7 +137,7 @@ func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
 		t.Run("codex "+providerType+" keeps outbound priority despite default echo", func(t *testing.T) {
 			requested := "priority"
 			result := &Result{ServiceTier: &requested, UpstreamResponseServiceTier: "default"}
-			resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: true}, true, nil, "local-request")
+			resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: true}, true, "local-request")
 			require.False(t, resolution.Downgraded)
 			require.Equal(t, "priority", resolution.Requested)
 			require.Equal(t, "default", resolution.Observed)
@@ -147,7 +148,7 @@ func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
 		t.Run("codex "+providerType+" still accepts an explicit flex downgrade", func(t *testing.T) {
 			requested := "priority"
 			result := &Result{ServiceTier: &requested, UpstreamResponseServiceTier: "flex"}
-			resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: true}, true, nil, "local-request")
+			resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: true}, true, "local-request")
 			require.True(t, resolution.Downgraded)
 			require.Equal(t, "flex", resolution.Billing)
 			require.Equal(t, "flex", *result.ServiceTier)
@@ -155,7 +156,7 @@ func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
 
 		t.Run("codex "+providerType+" response never promotes an untiered request", func(t *testing.T) {
 			result := &Result{UpstreamResponseServiceTier: "priority"}
-			resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: true}, true, nil, "local-request")
+			resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: true}, true, "local-request")
 			require.False(t, resolution.Downgraded)
 			require.Empty(t, resolution.Billing)
 			require.Nil(t, result.ServiceTier)
@@ -165,7 +166,7 @@ func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
 	t.Run("non-openai oauth still uses the generic response contract", func(t *testing.T) {
 		requested := "priority"
 		result := &Result{ServiceTier: &requested, UpstreamResponseServiceTier: "default"}
-		resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: false}, false, nil, "local-request")
+		resolution := (&Recorder{}).normalizeResult(result, &ProviderSnapshot{OAuthLike: false}, false, "local-request")
 		require.True(t, resolution.Downgraded)
 		require.Equal(t, "default", resolution.Billing)
 		require.Equal(t, "default", *result.ServiceTier)
@@ -174,13 +175,13 @@ func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
 	t.Run("anthropic standard speed rewrites fast", func(t *testing.T) {
 		requested := "fast"
 		result := &Result{ServiceTier: &requested, UpstreamResponseServiceTier: "standard"}
-		require.True(t, (&Recorder{}).normalizeResult(result, nil, false, nil, "local-request").Downgraded)
+		require.True(t, (&Recorder{}).normalizeResult(result, nil, false, "local-request").Downgraded)
 		require.Equal(t, "standard", *result.ServiceTier)
 	})
 
 	t.Run("nil results are ignored", func(t *testing.T) {
-		require.False(t, (&Recorder{}).normalizeResult(nil, nil, true, nil, "local-request").Downgraded)
-		require.False(t, (&Recorder{}).normalizeResult(nil, nil, false, nil, "local-request").Downgraded)
+		require.False(t, (&Recorder{}).normalizeResult(nil, nil, true, "local-request").Downgraded)
+		require.False(t, (&Recorder{}).normalizeResult(nil, nil, false, "local-request").Downgraded)
 	})
 }
 
@@ -196,7 +197,7 @@ func TestOpenAIAPIKeyDefaultEchoBilling(t *testing.T) {
 				selected := &ProviderSnapshot{Type: capability.ProviderTypeAPIKey, OpenAIResponseTierBillingEnabled: enabled}
 				result := &Result{ServiceTier: &requested, UpstreamResponseServiceTier: " DEFAULT "}
 
-				resolution := recorder.normalizeResult(result, selected, true, selected, "req-fast-default")
+				resolution := recorder.normalizeResult(result, selected, true, "req-fast-default")
 
 				want := normalizeBillingServiceTier(requested)
 				if enabled {

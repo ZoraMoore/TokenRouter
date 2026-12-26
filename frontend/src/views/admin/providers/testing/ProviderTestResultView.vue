@@ -105,6 +105,17 @@
             ></span>
           </div>
 
+          <div v-if="!decision && run.audios.length > 0" class="mt-3 space-y-2">
+            <audio
+              v-for="(audio, index) in run.audios"
+              :key="`${index}-${audio.url.length}-${audio.url.slice(-24)}`"
+              controls
+              :src="audio.url"
+              class="w-full"
+              data-testid="provider-test-audio"
+            />
+          </div>
+
           <div v-if="!decision && run.images.length > 0" class="mt-3 flex flex-wrap gap-3">
             <button
               v-for="(image, index) in run.images"
@@ -114,7 +125,8 @@
               @click="previewImageUrl = image.url"
             >
               <img
-                :src="image.url"
+                :src="image.thumbnailUrl || image.url"
+                referrerpolicy="no-referrer"
                 :alt="t('admin.providers.imagePreviewAlt', { index: index + 1 })"
                 class="max-h-64 w-full object-contain"
               />
@@ -194,6 +206,7 @@
           </button>
           <img
             :src="previewImageUrl"
+            referrerpolicy="no-referrer"
             :alt="t('admin.providers.imageLightboxAlt')"
             class="max-h-[90vh] max-w-[90vw] rounded-control object-contain shadow-2xl"
           />
@@ -267,7 +280,7 @@ const running = computed(() => props.run.status === 'connecting')
 const hasReply = computed(() =>
   props.decision
     ? !!props.run.decisionResult
-    : !!props.run.replyText || props.run.images.length > 0,
+    : !!props.run.replyText || props.run.images.length > 0 || props.run.audios.length > 0,
 )
 /**
  * Decision display values format the response for copying and require the separate usage-valid

@@ -29,7 +29,7 @@ import (
 // can never supply a new provider ID to the relogin worker.
 func (r *ProviderStore) HasDuplicateReloginIdentity(ctx context.Context, target provider.ReviveAccountIdentity) (bool, error) {
 	return r.client.Provider.Query().Where(
-		dbprovider.DeletedAtIsNil(), dbprovider.IDNEQ(target.ProviderID), dbprovider.ParentProviderIDIsNil(),
+		dbprovider.DeletedAtIsNil(), dbprovider.IDNEQ(target.ProviderID),
 		dbprovider.PlatformEQ(provider.PlatformOpenAI), dbprovider.TypeEQ(provider.ProviderTypeOAuth),
 		func(s *entsql.Selector) {
 			s.Where(entsql.P(func(b *entsql.Builder) {

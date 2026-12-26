@@ -37,7 +37,7 @@ import (
 // KeyApiKeyAuthSnapshotVersion identifies the serialized fields accepted by
 // positive-cache reconstruction, requiring older snapshots to reload
 // authentication data.
-const KeyApiKeyAuthSnapshotVersion = 48
+const KeyApiKeyAuthSnapshotVersion = 49
 
 // KeyApiKeyAuthCacheConfig stores captured local, shared and negative cache
 // lifetime choices.
@@ -796,15 +796,15 @@ func KeyAuthGroupSnapshotFromGroup(group *routing.Group) *APIKeyAuthGroupSnapsho
 		ResponsesImagePolicy:            group.ResponsesImagePolicy,
 		SupportedModelScopes:            slices.Clone(group.SupportedModelScopes),
 		AllowedProtocols:                cloneGroupClientProtocols(group.AllowedProtocols),
-		AllowLive:                       group.AllowLive,
-		ForceOpenAIFast:                 group.ForceOpenAIFast,
-		OpenAIFastPolicy:                group.OpenAIFastPolicy,
-		DefaultMappedModel:              group.DefaultMappedModel,
-		ModelsListConfig:                cloneModelsList(group.ModelsListConfig),
-		RPMLimit:                        group.RPMLimit,
-		MaxReasoningEffort:              group.MaxReasoningEffort,
-		MaxReasoningEffortOverLimit:     group.MaxReasoningEffortOverLimit,
-		ReasoningEffortMappings:         slices.Clone(group.ReasoningEffortMappings),
+
+		ForceOpenAIFast:             group.ForceOpenAIFast,
+		OpenAIFastPolicy:            group.OpenAIFastPolicy,
+		DefaultMappedModel:          group.DefaultMappedModel,
+		ModelsListConfig:            cloneModelsList(group.ModelsListConfig),
+		RPMLimit:                    group.RPMLimit,
+		MaxReasoningEffort:          group.MaxReasoningEffort,
+		MaxReasoningEffortOverLimit: group.MaxReasoningEffortOverLimit,
+		ReasoningEffortMappings:     slices.Clone(group.ReasoningEffortMappings),
 	}
 }
 
@@ -840,15 +840,15 @@ func KeyGroupFromAuthSnapshot(snapshot *APIKeyAuthGroupSnapshot) *routing.Group 
 		ResponsesImagePolicy:            snapshot.ResponsesImagePolicy,
 		SupportedModelScopes:            slices.Clone(snapshot.SupportedModelScopes),
 		AllowedProtocols:                cloneGroupClientProtocols(snapshot.AllowedProtocols),
-		AllowLive:                       snapshot.AllowLive,
-		ForceOpenAIFast:                 snapshot.ForceOpenAIFast,
-		OpenAIFastPolicy:                snapshot.OpenAIFastPolicy,
-		DefaultMappedModel:              snapshot.DefaultMappedModel,
-		ModelsListConfig:                cloneModelsList(snapshot.ModelsListConfig),
-		RPMLimit:                        snapshot.RPMLimit,
-		MaxReasoningEffort:              snapshot.MaxReasoningEffort,
-		MaxReasoningEffortOverLimit:     snapshot.MaxReasoningEffortOverLimit,
-		ReasoningEffortMappings:         slices.Clone(snapshot.ReasoningEffortMappings),
+
+		ForceOpenAIFast:             snapshot.ForceOpenAIFast,
+		OpenAIFastPolicy:            snapshot.OpenAIFastPolicy,
+		DefaultMappedModel:          snapshot.DefaultMappedModel,
+		ModelsListConfig:            cloneModelsList(snapshot.ModelsListConfig),
+		RPMLimit:                    snapshot.RPMLimit,
+		MaxReasoningEffort:          snapshot.MaxReasoningEffort,
+		MaxReasoningEffortOverLimit: snapshot.MaxReasoningEffortOverLimit,
+		ReasoningEffortMappings:     slices.Clone(snapshot.ReasoningEffortMappings),
 	}
 }
 

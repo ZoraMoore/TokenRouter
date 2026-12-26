@@ -18,6 +18,12 @@ import (
 // roundTripFunc adapts a test-owned callback to the outbound HTTP transport surface.
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
+// closableRoundTripper records CloseIdleConnections calls alongside RoundTrip.
+type closableRoundTripper struct {
+	roundTripFunc
+	closed int // number of forwarded idle-close calls
+}
+
 // trackingBody records whether response instrumentation attempted a body read.
 type trackingBody struct {
 	read bool // body read was attempted
@@ -26,6 +32,11 @@ type trackingBody struct {
 // RoundTrip delegates the test request to its configured fixture callback.
 func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
+}
+
+// CloseIdleConnections counts cleanup calls forwarded by the wrapping transport.
+func (c *closableRoundTripper) CloseIdleConnections() {
+	c.closed++
 }
 
 // Read marks the fixture body as accessed and immediately returns EOF with no
@@ -275,5 +286,29 @@ func TestDoKeepsOverlappingHeaderWaitsSeparate(t *testing.T) {
 	<-finished
 	if stages.UpstreamHeadersPending() {
 		t.Error("all requests finished but headers remained pending")
+	}
+}
+
+// TestTimingRoundTripperCloseIdleConnections wraps transports with and without
+// idle connection support. Only the compatible base should receive a close
+// call and a nil receiver must remain safe.
+func TestTimingRoundTripperCloseIdleConnections(t *testing.T) {
+	var nilWrapper *timingRoundTripper
+	nilWrapper.CloseIdleConnections()
+
+	plain := &http.Client{Transport: WrapRoundTripper(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+	}))}
+	plain.CloseIdleConnections()
+
+	base := &closableRoundTripper{
+		roundTripFunc: func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+		},
+	}
+	client := &http.Client{Transport: WrapRoundTripper(base)}
+	client.CloseIdleConnections()
+	if base.closed != 1 {
+		t.Fatalf("expected 1 forwarded CloseIdleConnections call, got %d", base.closed)
 	}
 }

@@ -297,3 +297,24 @@ func TestValidateUsageObjectAndEnvelope(t *testing.T) {
 		require.ErrorAs(t, ValidateUsageEnvelope([]byte(raw)), &fieldErr, raw)
 	}
 }
+
+// TestValidateDeepSeekSearchRequest checks canonical image and crop field names
+// for standalone Search. Other protocols and unrelated metadata retain their own
+// extension field names.
+func TestValidateDeepSeekSearchRequest(t *testing.T) {
+	for _, body := range []string{
+		`{"Type":"image_to_image"}`,
+		`{"Count":1}`,
+		`{"Model":"unexpected"}`,
+		`{"image":{"URL":"a"}}`,
+		`{"image":{"base64":"a","BASE64":"b"}}`,
+		`{"image":{"region":{},"Region":{}}}`,
+		`{"image":{"region":{"x_min":0,"X_MIN":1}}}`,
+		`{"image":{"region":{"x_max":1,"\u0078_max":0}}}`,
+	} {
+		var field *RequestFieldError
+		require.ErrorAs(t, ValidateDeepSeekSearchRequest([]byte(body)), &field, body)
+	}
+	require.NoError(t, ValidateDeepSeekSearchRequest([]byte(`{"image":{"url":"a","region":{"y_max":1},"meta":{"URL":1,"url":2}}}`)))
+	require.NoError(t, ValidateRequestObject([]byte(`{"Type":"extension","image":{"URL":1,"url":2}}`)))
+}

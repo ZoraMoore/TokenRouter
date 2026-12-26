@@ -50,7 +50,6 @@ import {
 export interface GroupFormDraft extends GroupSettingsDraft {
   allow_image_generation: boolean // Legacy image-capability compatibility flag.
   allow_batch_image_generation: boolean // Legacy batch-image compatibility flag.
-  allow_live: boolean // Legacy Live-protocol compatibility flag.
 }
 
 // GroupTranslationFn translates an i18n key with optional interpolation parameters.
@@ -114,7 +113,6 @@ export function createGroupFormDraft(): GroupFormDraft {
     fallback_group_id: null,
     fallback_group_id_on_invalid_request: null,
     unavailable_fallback_group_id: null,
-    allow_live: false,
     openai_fast_policy: 'follow_request',
     default_mapped_model: '',
     require_oauth_only: false,
@@ -191,7 +189,6 @@ export function hydrateGroupFormDraft(form: GroupFormDraft, group: AdminGroup) {
   form.allowed_protocols = effectiveGroupClientProtocols(group.allowed_protocols)
   form.protocol_fallbacks = sanitizeGroupProtocolFallbacks(group.protocol_fallbacks)
   form.responses_image_policy = group.responses_image_policy ?? 'inherit'
-  form.allow_live = group.allowed_protocols?.includes('openai_live') ?? false
   form.openai_fast_policy = normalizeGroupOpenAIFastPolicy(
     group.openai_fast_policy ?? (group.force_openai_fast ? 'force_priority' : 'follow_request'),
   )
@@ -412,7 +409,6 @@ export function buildCreateGroupRequest(
     status: undefined,
     allow_image_generation: undefined,
     allow_batch_image_generation: undefined,
-    allow_live: undefined,
     allowed_protocols: effectiveGroupClientProtocols(form.allowed_protocols),
     protocol_fallbacks: sanitizeGroupProtocolFallbacks(form.protocol_fallbacks),
     responses_image_policy: form.responses_image_policy,
@@ -446,7 +442,6 @@ export function buildUpdateGroupRequest(
     ...form,
     allow_image_generation: undefined,
     allow_batch_image_generation: undefined,
-    allow_live: undefined,
     allowed_protocols: effectiveGroupClientProtocols(form.allowed_protocols),
     protocol_fallbacks: sanitizeGroupProtocolFallbacks(form.protocol_fallbacks),
     responses_image_policy: form.responses_image_policy,

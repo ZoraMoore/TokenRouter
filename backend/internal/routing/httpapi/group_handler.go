@@ -113,11 +113,7 @@ type CreateGroupRequest struct {
 	// creation derives the saved mirror from AllowedProtocols and does not apply
 	// this boolean to Messages admission.
 	AllowMessagesDispatch bool `json:"allow_messages_dispatch"` // legacy Messages permission input
-	// AllowLive patches the Live entry during legacy protocol creation. Complete
-	// AllowedProtocols input determines admission directly and overrides this
-	// compatibility flag.
-	AllowLive       bool `json:"allow_live"`        // legacy Live permission input
-	ForceOpenAIFast bool `json:"force_openai_fast"` // legacy forced-priority input
+	ForceOpenAIFast       bool `json:"force_openai_fast"`       // legacy forced-priority input
 	// OpenAIFastPolicy selects the named acceleration policy through GroupAdmin;
 	// a nonblank named selection takes precedence over legacy ForceOpenAIFast
 	// input.
@@ -237,10 +233,6 @@ type UpdateGroupRequest struct {
 	// AllowMessagesDispatch patches Messages only when both complete and legacy
 	// protocol selections are absent. Nil retains the existing Messages entry.
 	AllowMessagesDispatch *bool `json:"allow_messages_dispatch"` // legacy Messages permission input
-	// AllowLive retains the stored mirror when nil; supplied values patch Live
-	// only when complete protocols are omitted or a legacy text selection is
-	// used.
-	AllowLive *bool `json:"allow_live"` // legacy Live permission input
 	// ForceOpenAIFast and OpenAIFastPolicy retain the stored policy when both
 	// are nil. When at least one is supplied, a nonblank named policy wins. A
 	// nil or blank named policy uses the supplied legacy boolean, treating an
@@ -558,19 +550,19 @@ func (h *GroupHandler) Create(c *gin.Context) {
 		ProtocolFallbacks:               req.ProtocolFallbacks,
 		ResponsesImagePolicy:            req.ResponsesImagePolicy,
 		AllowMessagesDispatch:           req.AllowMessagesDispatch,
-		AllowLive:                       req.AllowLive,
-		ForceOpenAIFast:                 req.ForceOpenAIFast,
-		OpenAIFastPolicy:                req.OpenAIFastPolicy,
-		RequireOAuthOnly:                req.RequireOAuthOnly,
-		RequirePrivacySet:               req.RequirePrivacySet,
-		DefaultMappedModel:              req.DefaultMappedModel,
-		ModelsListConfig:                req.ModelsListConfig,
-		AvailabilityProbeConfig:         req.AvailabilityProbeConfig,
-		RPMLimit:                        req.RPMLimit,
-		MaxReasoningEffort:              req.MaxReasoningEffort,
-		MaxReasoningEffortOverLimit:     req.MaxReasoningEffortOverLimit,
-		ReasoningEffortMappings:         req.ReasoningEffortMappings,
-		CopyProvidersFromGroupIDs:       req.CopyProvidersFromGroupIDs,
+
+		ForceOpenAIFast:             req.ForceOpenAIFast,
+		OpenAIFastPolicy:            req.OpenAIFastPolicy,
+		RequireOAuthOnly:            req.RequireOAuthOnly,
+		RequirePrivacySet:           req.RequirePrivacySet,
+		DefaultMappedModel:          req.DefaultMappedModel,
+		ModelsListConfig:            req.ModelsListConfig,
+		AvailabilityProbeConfig:     req.AvailabilityProbeConfig,
+		RPMLimit:                    req.RPMLimit,
+		MaxReasoningEffort:          req.MaxReasoningEffort,
+		MaxReasoningEffortOverLimit: req.MaxReasoningEffortOverLimit,
+		ReasoningEffortMappings:     req.ReasoningEffortMappings,
+		CopyProvidersFromGroupIDs:   req.CopyProvidersFromGroupIDs,
 	})
 	if err != nil {
 		httpx.ErrorFrom(c, err)
@@ -696,19 +688,19 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		ProtocolFallbacks:               req.ProtocolFallbacks,
 		ResponsesImagePolicy:            req.ResponsesImagePolicy,
 		AllowMessagesDispatch:           req.AllowMessagesDispatch,
-		AllowLive:                       req.AllowLive,
-		ForceOpenAIFast:                 req.ForceOpenAIFast,
-		OpenAIFastPolicy:                req.OpenAIFastPolicy,
-		RequireOAuthOnly:                req.RequireOAuthOnly,
-		RequirePrivacySet:               req.RequirePrivacySet,
-		DefaultMappedModel:              req.DefaultMappedModel,
-		ModelsListConfig:                req.ModelsListConfig,
-		AvailabilityProbeConfig:         req.AvailabilityProbeConfig,
-		RPMLimit:                        req.RPMLimit,
-		MaxReasoningEffort:              req.MaxReasoningEffort,
-		MaxReasoningEffortOverLimit:     req.MaxReasoningEffortOverLimit,
-		ReasoningEffortMappings:         req.ReasoningEffortMappings,
-		CopyProvidersFromGroupIDs:       req.CopyProvidersFromGroupIDs,
+
+		ForceOpenAIFast:             req.ForceOpenAIFast,
+		OpenAIFastPolicy:            req.OpenAIFastPolicy,
+		RequireOAuthOnly:            req.RequireOAuthOnly,
+		RequirePrivacySet:           req.RequirePrivacySet,
+		DefaultMappedModel:          req.DefaultMappedModel,
+		ModelsListConfig:            req.ModelsListConfig,
+		AvailabilityProbeConfig:     req.AvailabilityProbeConfig,
+		RPMLimit:                    req.RPMLimit,
+		MaxReasoningEffort:          req.MaxReasoningEffort,
+		MaxReasoningEffortOverLimit: req.MaxReasoningEffortOverLimit,
+		ReasoningEffortMappings:     req.ReasoningEffortMappings,
+		CopyProvidersFromGroupIDs:   req.CopyProvidersFromGroupIDs,
 	})
 	if err != nil {
 		httpx.ErrorFrom(c, err)

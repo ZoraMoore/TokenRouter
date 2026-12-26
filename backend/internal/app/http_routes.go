@@ -120,7 +120,6 @@ func provideGatewayRouteMount(eCountTokensHTTP *gatewayhttp.CountTokensHandler,
 	eMessagesHTTP *gatewayhttp.MessagesHandler,
 	eMediaHTTP *gatewayhttp.MediaHandler,
 	eAuxiliaryHTTP *gatewayhttp.AuxiliaryHandler,
-	eLiveHTTP *gatewayhttp.LiveHandler,
 	eSearchHTTP *gatewayhttp.SearchHandler,
 	eKeyBilling *gatewayhttp.KeyBillingHandler,
 	ePublicUsage *usagehttp.PublicUsageHandler,
@@ -138,10 +137,10 @@ func provideGatewayRouteMount(eCountTokensHTTP *gatewayhttp.CountTokensHandler,
 			Messages:     eMessagesHTTP,
 			Media:        eMediaHTTP,
 			Auxiliary:    eAuxiliaryHTTP,
-			Live:         eLiveHTTP,
-			Search:       eSearchHTTP,
-			KeyBilling:   eKeyBilling,
-			PublicUsage:  ePublicUsage.Usage,
+
+			Search:      eSearchHTTP,
+			KeyBilling:  eKeyBilling,
+			PublicUsage: ePublicUsage.Usage,
 		}, options, func(group *gin.RouterGroup) {
 			batchhttp.RegisterGatewayRoutes(group, batch)
 		})
@@ -154,7 +153,7 @@ func provideGatewayRouteMount(eCountTokensHTTP *gatewayhttp.CountTokensHandler,
 // route families.
 func providePaymentRouteMount(user *paymenthttp.PaymentHandler, webhook *paymenthttp.PaymentWebhookHandler, admin *paymenthttp.AdminHandler, plans *billinghttp.PlanHandler) paymentRouteMount {
 	return func(v1 *gin.RouterGroup, security httpRouteSecurity) {
-		paymenthttp.RegisterRoutes(v1, user, webhook, admin, plans, paymenthttp.RouteMiddleware{JWT: security.JWT, BackendMode: security.BackendUser, Panel: security.Panel.Global(), Admin: security.Admin, Audit: security.Audit})
+		paymenthttp.RegisterRoutes(v1, user, webhook, admin, plans, paymenthttp.RouteMiddleware{JWT: security.JWT, BackendMode: security.BackendUser, Panel: security.Panel.Global(), PublicIP: security.Panel.PublicIP(), Admin: security.Admin, Audit: security.Audit})
 	}
 }
 

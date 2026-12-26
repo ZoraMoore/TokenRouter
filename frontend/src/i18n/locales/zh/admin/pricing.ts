@@ -371,11 +371,18 @@ export default {
       audio_realtime_price_per_min: '实时语音（美元/分钟）',
       audio_tts_price_per_million_chars: 'TTS（美元/百万字符）',
       audio_stt_price_per_hour: 'STT（美元/小时）',
+      deepseek_search_price_per_1k: 'DeepSeek 搜索（美元/千次）',
+      deepseek_fetch_price_per_1k: 'DeepSeek 抓取（美元/千次）',
+      deepseek_ocr_price_per_1k_pages: 'DeepSeek OCR（美元/千页）',
+      deepseek_tts_price_per_10k_chars: 'DeepSeek TTS（美元/万字符）',
+      deepseek_asr_price_per_hour: 'DeepSeek ASR（美元/小时）',
+      deepseek_model_tool_billing_enabled: 'DeepSeek 模型内服务端联网工具额外按次计费',
       platforms: {
         general: '通用',
         openai: 'OpenAI / Codex',
         gemini: 'Gemini / Vertex',
         grok: 'Grok / xAI',
+        deepseek: 'DeepSeek',
       },
       hints: {
         image_rate_independent:
@@ -396,6 +403,18 @@ export default {
         audio_realtime_price_per_min: '用于 Grok Voice 实时语音，按实际语音会话时长折算。',
         audio_tts_price_per_million_chars: '用于 Grok 文本转语音，按实际输入字符数折算。',
         audio_stt_price_per_hour: '用于 Grok 语音转文本，按输入音频时长折算。',
+        deepseek_search_price_per_1k:
+          'DeepSeek 网页搜索、以文搜图、以图搜图（/v1/tools/search）与 Codex Alpha Search 查询共用此单价。独立搜索仅在成功且有结果时计一次，默认 $0.75/千次。',
+        deepseek_fetch_price_per_1k:
+          '用于独立 DeepSeek 网页抓取（/v1/tools/fetch）及 DeepSeek Codex Alpha Search 网页打开，按有效提取内容次数折算，默认 $0.75/千次。',
+        deepseek_ocr_price_per_1k_pages:
+          '用于独立 DeepSeek 文档与图片识别（/v1/tools/ocr），按响应中的实际识别页数折算，默认 $0.225/千页。',
+        deepseek_tts_price_per_10k_chars:
+          '用于独立 DeepSeek 语音合成（/v1/tools/tts），按请求提交文本的字符数折算，默认 $0.45/万字符。',
+        deepseek_asr_price_per_hour:
+          '用于独立 DeepSeek 语音识别（/v1/tools/asr），按响应中的音频时长换算小时计费，默认 $0.116/小时。',
+        deepseek_model_tool_billing_enabled:
+          '默认关闭，因为 DeepSeek 官方已对模型 API 内置联网工具免收工具费。开启后，除模型 token 费用外，还会按下方单价对响应中的 server_tool_use 调用次数额外计费。',
       },
     },
     noGroupsSelected: '请至少关联一个分组',

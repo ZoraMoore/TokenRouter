@@ -154,12 +154,12 @@ func CloneGroupForDuplicate(source *Group, operationID string) *Group {
 		ProtocolFallbacks:               protocol.CloneFallbacks(source.ProtocolFallbacks),
 		ResponsesImagePolicy:            source.ResponsesImagePolicy,
 		AllowMessagesDispatch:           source.AllowsClientProtocol(protocol.ProtocolAnthropicMessages),
-		AllowLive:                       source.AllowLive,
-		ForceOpenAIFast:                 source.ForceOpenAIFast,
-		OpenAIFastPolicy:                source.EffectiveOpenAIFastPolicy(),
-		RequireOAuthOnly:                source.RequireOAuthOnly,
-		RequirePrivacySet:               source.RequirePrivacySet,
-		DefaultMappedModel:              source.DefaultMappedModel,
+
+		ForceOpenAIFast:    source.ForceOpenAIFast,
+		OpenAIFastPolicy:   source.EffectiveOpenAIFastPolicy(),
+		RequireOAuthOnly:   source.RequireOAuthOnly,
+		RequirePrivacySet:  source.RequirePrivacySet,
+		DefaultMappedModel: source.DefaultMappedModel,
 		ModelsListConfig: GroupModelsListConfig{
 			Enabled: source.ModelsListConfig.Enabled,
 			Models:  append([]string(nil), source.ModelsListConfig.Models...),

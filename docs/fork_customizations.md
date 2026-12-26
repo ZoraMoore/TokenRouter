@@ -1,6 +1,6 @@
 # 云桥词元二开功能与上游合并指南
 
-云桥词元基于 TokenFlux/TokenRouter。做功能优化或同步上游前，先按下表找到受影响的行为，再到对应实现和测试核对。最近一次比对以二开 `3dbd1abb33` 和官方 `72943f4ee5` 为准。官方基线包含 `v0.8.1`（`14f8cb902b`）及标签后的三个提交。两棵源码树相差 1,074 个路径，其中包括迁移改名、生成代码和界面素材。[二开与官方源码差异](https://github.com/ZoraMoore/TokenRouter/compare/72943f4ee5bfa51ff6c730792949c29b11271a98...3dbd1abb33d206ec5739ffe6921bc9253eded683) · [该轮合并和验收记录](handoff/upstream-merge-20261202.md)
+云桥词元基于 TokenFlux/TokenRouter。做功能优化或同步上游前，先按下表找到受影响的行为，再到对应实现和测试核对。上次整版比对以二开 `3dbd1abb33` 和官方 `72943f4ee5` 为准。官方基线包含 `v0.8.1`（`14f8cb902b`）及标签后的三个提交。两棵源码树相差 1,074 个路径，其中包括迁移改名、生成代码和界面素材。[二开与官方源码差异](https://github.com/ZoraMoore/TokenRouter/compare/72943f4ee5bfa51ff6c730792949c29b11271a98...3dbd1abb33d206ec5739ffe6921bc9253eded683) · [该轮合并和验收记录](handoff/upstream-merge-20261202.md)
 
 | 这次准备改什么 | 先读哪里 |
 | --- | --- |
@@ -60,7 +60,7 @@
 
 | 功能 | 本分支保留的行为 | 核对入口 |
 | --- | --- | --- |
-| OAuth 模型策略与导入导出 | 全局最终型号白名单按映射后的 ID 检查，账号自己的名单、原生协议与 Spark 限制继续生效。生图路线同时核对主控和图片型号。新建、复制、导入及 CRS 同步要采用相应默认值。Sub2API 账号文件支持可选代理引用，目标实例管理分组。 | [OAuth 全局名单](interfaces/openai_upstream.md#oauth_final_model_whitelist) · [名单回归](../backend/internal/provider/openai_model_whitelist_test.go) · [导入格式用例](../backend/internal/provider/transfer/archive_test.go) |
+| OAuth 模型策略与导入导出 | 全局最终型号白名单按映射后的 ID 检查，账号自己的名单、原生协议与 Spark 模型限制继续生效。生图路线同时核对主控和图片型号。新建、复制、导入及 CRS 同步要采用相应默认值。Sub2API 账号文件支持可选代理引用，目标实例管理分组。 | [OAuth 全局名单](interfaces/openai_upstream.md#oauth_final_model_whitelist) · [名单回归](../backend/internal/provider/openai_model_whitelist_test.go) · [导入格式用例](../backend/internal/provider/transfer/archive_test.go) |
 | 401 重登与维护计划 | 单个、批量和定时重登均在原提供商上更新 OAuth 凭据。按提供商 ID、邮箱、工作区和用户核对唯一档案，保留原配置、额度、用量、费用和计划目标。重试沿用同一任务，旧版替换任务转人工核对。定时复检须收到完整的 HTTP 200 才清理原认证错误。 | [重登执行器](../backend/internal/provider/relogin.go) · [Revive 合同测试](../backend/internal/provider/provider/revivetoken_test.go) · [用量与费用集成测试](../backend/tests/integration/provider/relogin_integration_test.go) · [暂停与复检](../backend/internal/provider/postgres/maintenance_integration_test.go) |
 | 保存后推流 | 可从多个启用分组迁移符合模型资格的普通 HTTP Responses 粘性会话，保留剩余 TTL，执行中的请求留在原账号。按 EDU/Gmail 来源配对、目标并发和新请求实测结果继续加量。WS 续接归属有独立约束。 | [账号操作与进度](operations/provider_maintenance.md#provider_operations) · [推流选择](../backend/internal/provider/operation/traffic/push_test.go) · [原子迁移与重试](../backend/internal/scheduler/rediscache/sticky_move_test.go) |
 | 测智、复检与作品展示 | 单账号和群体测试均可选择探针、题目或 ModelTrace 指纹。分组鹈鹕、糖果及自定义题保留题面、原始回答和历史判定。绘图完成后在隔离预览中显示。糖果初错触发定向复检，确认答错才停调，限流或上游错误保留未判定。网页和 Key 读取作品分别受展示开关与分组权限控制。 | [群测操作](operations/provider_maintenance.md#provider_iq_tests) · [群测回归](../frontend/src/views/admin/providers/__tests__/ProvidersView.selectAllResults.spec.ts) · [分组计划与画廊](operations/provider_maintenance.md#pelican_group_tests) · [复检集成测试](../backend/internal/provider/postgres/maintenance_recheck_integration_test.go) · [作品访问用例](../backend/internal/routing/pelican_showcase_test.go) |
@@ -88,6 +88,7 @@
 | --- | --- |
 | 迁移文件按编号顺序执行 | 二开 `259` 记录 TLS 模板验证元数据。官方 `259–296` 对应二开 `260–297`。二开 `298–313` 包含独立图片倍率、鹈鹕题库和计划、充值券、账号操作、限领和重登复检。保留已经执行的文件名与内容。 |
 | 官方 `297–322` | 对应二开 `314–339`。迁移按完整文件名和校验和识别。后续先核对分支已有编号与目标库账本，再为新增文件按顺序分配编号，并同步测试、执行器的文件名例外及升级说明。[完整映射](handoff/upstream-merge-20261202.md#数据迁移与配置-v2) |
+| 选择性合并 `341` 至 `344` | 依次对应官方 `324`、`327`、`342`、`350`。保留本地免费 Fast、独立图片倍率、鹈鹕测智版本判断和已停用计划的测试历史。见[升级与回退](operations/upgrade_notes.md#provider_protocol_upgrade)、[旧库回归](../backend/tests/integration/migrations/provider_protocol_upgrade_integration_test.go)和[价卡读写](../backend/internal/routing/postgres/pricing_config_integration_test.go)。 |
 | 二开 `340` | [迁移 340](../backend/migrations/340_retire_astra_group_discount.sql) 清理旧分组的 Astra 单模型折扣。核对[升级范围](operations/upgrade_notes.md#retire_astra_discount)、[价卡迁移](../backend/internal/routing/postgres/pricing_config_models_integration_test.go)和[报价与扣费](../backend/internal/gateway/completion/record_external_test.go)。 |
 | 用量字段与计费配置 | 二开 `315` 将旧延迟字段保存在 `legacy_*` 列，`321` 添加用量归属约束，`339` 验证历史记录。官方 `320` 删除 `free_openai_fast`，本分支 `337` 保留列和已有值。空库安装、从旧账本升级及存量布尔值各有独立验收。[升级说明](operations/upgrade_notes.md) · [迁移 337 回归](../backend/migrations/pricing_config_free_openai_fast_migration_test.go) |
 | 配置 v2 | 沿用官方配置升级器，核对各节点身份、集群成员、生图并发、支付配置和重登环境引用。使用同一配置副本比较升级前后生效值。[配置 v2](operations/upgrade_notes.md#config_version_2) |
@@ -97,6 +98,11 @@
 
 | 归属 | 同步时如何处理 |
 | --- | --- |
+| 首批修复 | 在 `2e996d5d1` 与本地原 ID 重登上选取官方 [v0.10.3](https://github.com/TokenFlux/TokenRouter/releases/tag/v0.10.3) 中的额度窗口、幂等、OAuth 观测身份、缓存键、工具回放、面板会话、创作台、HTTP 连接池、支付审计、旧支付配置和搜索计数修复。按下方接入点检查行为，保留本地网关与配置 v2。 |
+| 写入和重放 | [官方幂等](https://github.com/TokenFlux/TokenRouter/commit/8539ae3f2c338790e4682ebf6526aa4ddbb71359) 按操作者和路由区分新键。先检查保留期内的旧回执，重登仍核对路径 ID、完整身份和授权版本。[回调回归](../backend/tests/integration/provider/relogin_integration_test.go) · [幂等规则](interfaces/http_api.md#write_idempotency) |
+| 缓存键和额度 | 仅取 [GPT-6.x 识别](https://github.com/TokenFlux/TokenRouter/commit/7d3794a610e1083e90e7fc5442c1b7435ef7ea3f) 和 [多轮前缀稳定性](https://github.com/TokenFlux/TokenRouter/commit/860400430b9f18c8e0707e0821749f6ff080f2ea)。保留显式键、调用方隔离和 Astra 指令布局。Key 窗口按业务时区核对两种存储，提供商重登保留累计。[提示缓存](interfaces/openai_upstream.md#openai_session_identity) · [跨存储回归](../backend/tests/integration/billing/key_windows_scenario_integration_test.go) |
+| 独立工具与平台 | 上游 [DeepSeek 搜索和抓取](https://github.com/TokenFlux/TokenRouter/commit/ad03e0dc5541bd3d99c580d8abf8abfa8683f05d)、[OCR 和语音](https://github.com/TokenFlux/TokenRouter/commit/2f0c409b11a3be7181d28a74300f1ccde07f88dc)、[搜图](https://github.com/TokenFlux/TokenRouter/commit/2cdc2e475316c781e213871b4da6385b69af70b8) 与 [MiniMax](https://github.com/TokenFlux/TokenRouter/commit/f8b263509fd1cda38589a924ff78c427597ac149) 接入本地 v2 配置和网关。测智按分组选号时，MiniMax 探针使用所选原生文字端点。复核[测智路由](../backend/internal/app/routing_pelican_test.go)、[分组准入](interfaces/protocol_capabilities.md)、[搜图费用](../backend/internal/app/gateway_deepseek_tools_test.go)和 [M Plan 用量](../backend/internal/upstream/minimax/usage_test.go)。 |
+| OpenAI 账号与推流 | 承接官方 [Spark 影子下线](https://github.com/TokenFlux/TokenRouter/commit/fa3395d9d4dfb12e8392fd98a71766445b5f121f) 和 [Live 下线](https://github.com/TokenFlux/TokenRouter/commit/caaff336ab314f6302e3007c75b0583e1c8023dd)。普通提供商直接持有凭据，重登继续核对原 ID 和完整身份。推流按普通并发槽核算剩余容量。复核[原 ID 重登](../backend/tests/integration/provider/relogin_integration_test.go)和[粘性迁移](../backend/internal/scheduler/rediscache/sticky_move_test.go)。 |
 | 官方实现 | 协议转换 IR、插件、MCP 框架、Infini 支付和 DeepSeek Harness 随官方主线维护。涉及协议重构时将本分支的工具回放接到新入口，涉及 MCP 的管理操作继续覆盖自定义路由。[协议转换](architecture/protocol_conversion.md) · [插件系统](architecture/plugin_system.md) |
 | 两边已有相同行为 | 在这两个基线提交中，PostgreSQL 请求快照批写的实现相同，分支仍保留相关集成测试。Gemini 读流同样使用官方实现，二开维护的是审计扩展。[快照集成测试](../backend/internal/requestlog/postgres/store_integration_test.go) · [Gemini 读流器](../backend/internal/upstream/gemini_stream.go) |
 
@@ -125,4 +131,4 @@
 
 4. **更新二开记录。** 按[清单维护规则](#maintain_customizations)复核本次增改和删除，和代码一并提交。目标 SHA、冲突取舍、实测结果和待验证项记入交接文档。2026-12-02 的本地验收覆盖空库和合成 313 夹具升级，`make verify` 当时停在前端注释检查。Docker 集成套件和生产副本对账在该次交接中列为待办。[该次验收范围](handoff/upstream-merge-20261202.md#实施记录2026-12-02)
 
-2026-12-02 核对的官方 `50d1befeb0` 比本分支已合入的官方基线多 7 个提交。该段新增多币种汇率、DeepSeek 搜索与抓取计价、金额精度迁移，官方编号为 `323–325`，这三个编号在本分支已占用。接入这批更新时先分配迁移编号，再用券后实付、迟到付款、退款及按千次请求计价样例核对金额、币种与单位。[该段官方差异](https://github.com/TokenFlux/TokenRouter/compare/72943f4ee5bfa51ff6c730792949c29b11271a98...50d1befeb0471c8df21858f45095762e23a8c21a)
+下一次合并时按提交内容核对已移植的功能。新迁移从本分支最大编号之后分配，跳过已完成映射的官方迁移。后续接入多币种支付时同时核对官方 `323`、`325`，对照充值券折扣、实付与退款金额。

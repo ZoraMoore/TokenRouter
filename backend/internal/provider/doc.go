@@ -13,14 +13,14 @@
 // Files by responsibility:
 //   - record*.go: provider records, endpoint/passthrough policies, model
 //     mappings, pool retry, temporary suspension rules, and quota windows.
-//   - platform_rules.go, kimi_rules.go, zhipu_rules.go, deepseek_rules.go, and
-//     opencode.go: platform-owned endpoint, usage, health, and billing policies.
+//   - platform_rules.go, kimi_rules.go, zhipu_rules.go, deepseek_rules.go,
+//     minimax_rules.go, and opencode.go: platform-owned endpoint, usage,
+//     health, and billing policies.
 //   - admin*.go, create*.go, management*.go: provider creation, editing,
 //     queries, and administration.
 //   - archive*.go, codex_import*.go, crs_*.go: import/export, credential
 //     matching, and CRS synchronization.
-//   - shadow.go, duplicate.go: shared shadow credentials and provider
-//     duplication.
+//   - duplicate.go: provider duplication.
 //   - credential*.go, token*.go: credential identity, sanitization, cache
 //     invalidation, and refresh policy.
 //   - refresh*.go, background*.go, managed*.go: refresh coordination,

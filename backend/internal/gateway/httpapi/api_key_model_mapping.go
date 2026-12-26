@@ -189,7 +189,7 @@ func (w *ApiKeyModelResponseWriter) WriteString(value string) (int, error) {
 // APIKeyModelRedirectContext applies one key-level redirect for entries whose model is outside the HTTP body.
 // A nil context becomes a background context, and unmatched or nil-key input
 // returns the trimmed client model. A match installs a shared redirect trace
-// and client telemetry before returning the target to WS or Live execution.
+// and client telemetry before returning the target to WebSocket execution.
 func APIKeyModelRedirectContext(ctx context.Context, apiKey *apikey.APIKey, clientModel string) (context.Context, string) {
 	if ctx == nil {
 		ctx = context.Background()

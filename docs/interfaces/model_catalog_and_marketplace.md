@@ -78,12 +78,12 @@
 
 | 接口 | 认证与缓存 | 可见分组范围 |
 | --- | --- | --- |
-| `/api/v1/marketplace/models` | 公开（首页复用） | `active`、非 `exclusive`、至少有一个 `active` 提供商且有可请求模型的分组 |
+| `/api/v1/marketplace/models` | 公开（首页复用） | `active`、非 `exclusive`、至少有一个 `active` 提供商且有可请求模型或已启用独立 DeepSeek 工具协议的分组 |
 | `/api/v1/marketplace/models/available` | JWT，`Cache-Control: private, no-store` | 未在当前用户 `DisabledPublicGroups` 中的公开分组 + `AllowedGroups` 授权的专属分组（管理员同样按本人配置查询） |
 
 可见性与展示规则：
 
-- 个人市场读取当前账户存储中的 `AllowedGroups` 与 `DisabledPublicGroups`，读取失败返回错误，客户端不能指定其他用户或覆盖权限范围。公开与专属分组均须满足启用、活跃提供商和可请求模型条件，容量与探测历史只查询筛选后的可见分组。
+- 个人市场读取当前账户存储中的 `AllowedGroups` 与 `DisabledPublicGroups`，读取失败返回错误，客户端不能指定其他用户或覆盖权限范围。公开与专属分组均须满足启用、活跃提供商和可请求模型（或已启用独立 DeepSeek 工具协议）条件，容量与探测历史只查询筛选后的可见分组。
 - 响应字段 `is_exclusive` 标识专属分组。前端在品牌标签前显示金色皇冠「专属」胶囊并将专属分组置顶，两类内部按后台顺序和 ID 排序，不因临时价格或实时错误重排。
 - 公开市场不读取个人分组权限，个人市场排除 `DisabledPublicGroups` 中的公开分组（与创建 API Key 的分组绑定规则一致），价格沿用分组报价（不叠加个人倍率或团队范围）。切换账户立即清空旧目录，请求代次与账户身份校验阻止迟到响应写回。
 - 模型广场按分组 ID 展示报价，默认选中排序最靠前的可见分组。桌面在左栏切组，移动端用模型列表上方的选择器。同一型号按所选组内的记录展示价格区间、倍率和协议。当前组没有匹配模型时显示空结果，用户可主动切换到其他匹配的分组。
@@ -94,8 +94,10 @@
 模型属性与协议展示：
 
 - 模型项携带 `attributes`（有效显示名、长度、模态与能力），`input_modalities` 和 `output_modalities` 保留为兼容字段。未知字段不按价格或名称猜测，仅旧接口缺少 `attributes` 时前端回退历史模态推断；属性读取失败不影响价格展示。
-- `protocols` 取自 `RequestableModel.Protocols`（与 `model_protocols` 同源）。`native_protocols` 表示承接该模型的每个提供商对该协议都无需转换；只要任一提供商需要转换，就不算原生。
-- 模型广场在模型名旁的信息浮层顶部展示协议（有属性或协议时显示信息图标）：原生协议带绿色描边，悬停显示端点和是否原生，默认选中「全部协议」，点击可切换完整属性。卡片始终显示总体模态并集，浮层内固定位置并将所选协议明确不支持的模态置灰，未知模态以中性色和「未知」提示；关闭浮层重置选择；无 `protocol_attributes` 时显示静态协议标签。
+- `protocols` 取自 `RequestableModel.Protocols`（与 `model_protocols` 同源），普通聊天模型的协议标签过滤 `deepseek_*` 独立工具协议。`native_protocols` 表示承接该模型的每个提供商对该协议都无需转换；只要任一提供商需要转换，就不算原生。
+- 当分组 `allowed_protocols` 与组内可调度 DeepSeek API Key 提供商同时启用某个独立工具协议时，模型广场在该分组下合成独立工具卡片（`deepseek-search`、`deepseek-fetch`、`deepseek-ocr`、`deepseek-tts`、`deepseek-asr`），展示经分组倍率换算的操作单价与协议端点；这些合成标识不注入 `/v1/models` 或分组常规模型列表。
+- [DeepSeek 搜索](http_api.md#deepseek_search)卡片合并展示文字与图片输入、输出模态，三种搜索模式共用同一端点和操作单价。
+- 模型广场在模型名旁的信息浮层顶部展示协议（有属性或协议时显示信息图标）：原生协议带绿色描边，悬停显示端点和是否原生，默认选中「全部协议」，点击可切换完整属性；独立 DeepSeek 工具卡片的信息浮层直接展示原生协议芯片与 HTTP 端点，不渲染 LLM 上下文和推理属性行。卡片始终显示总体模态并集，浮层内固定位置并将所选协议明确不支持的模态置灰，未知模态以中性色和「未知」提示；关闭浮层重置选择；无 `protocol_attributes` 时显示静态协议标签。
 - 未登录用户无法读取管理员协议目录，前端在 `utils/marketplaceProtocols.ts` 维护协议顺序、品牌和端点，由单元测试通过 `protocol-catalog.json` 与后端核对一致。
 - TypeSafe 品牌键为 `typesafe`，`jev`、`jev-latest` 和 `typesafe/jev-latest` 共用该图标与筛选键，SystemOne 协议图标也使用 TypeSafe。
 
@@ -129,7 +131,7 @@ v2 目录按提供商和完整型号解析服务记录，通过 `canonical_id` �
 除原厂记录外，运行时默认保留以下托管或套餐服务的完整属性与价格（其原厂身份仍按归属规则判断）：
 
 - `amazon-bedrock`、`google-vertex`、`google-vertex-anthropic`、`ollama-cloud`
-- `kimi-code-plan-cn`、`kimi-code-plan-global`、`zhipuai-coding-plan`、`zai-coding-plan`
+- `kimi-code-plan-cn`、`kimi-code-plan-global`、`zhipuai-coding-plan`、`zai-coding-plan`、`minimax-coding-plan`、`minimax-cn-coding-plan`
 
 筛选与渠道隔离规则：
 
@@ -249,7 +251,7 @@ v2 目录按提供商和完整型号解析服务记录，通过 `canonical_id` �
 | Messages 转 OpenAI 兼容文本上游 | 客户端可通过 Fast 速度请求 Priority，分组或全局规则可以改写最终档位。 |
 | Anthropic API Key、OAuth 或 Setup Token 走 Messages | 最终 beta header 允许 Fast 时展示 Fast 价。默认 beta 策略过滤 Fast；提供商可覆盖 header，全局 block 仍生效。 |
 | OpenCode 走原生 Messages | 可展示 Fast 价，提供商固定的 beta header 须包含 Fast。 |
-| Embeddings、独立搜索、媒体入口、Bedrock、Vertex Claude、Gemini、Antigravity、Qoder、SystemOne、Kimi、智谱、DeepSeek | 这些路线不贡献非标准 token 档位。 |
+| Embeddings、独立搜索、媒体入口、Bedrock、Vertex Claude、Gemini、Antigravity、Qoder、SystemOne、Kimi、智谱、DeepSeek、MiniMax | 这些路线不贡献非标准 token 档位。 |
 
 公开与个人广场均按分组报价。每次列表查询读取一次 OpenAI 档位规则和 Anthropic beta 规则，按目标型号、认证方式和协议求出各路线的出站档位，再取并集。OpenAI 分组策略纳入计算，API Key 按跟随请求处理，个人或 Key 的例外按实际请求结算。[OpenAI 档位策略](openai_upstream.md#openai_fast_policy)
 
@@ -259,10 +261,11 @@ v2 目录按提供商和完整型号解析服务记录，通过 `canonical_id` �
 - 模型广场将分时、Max 与服务档位并列切换，选中后视图内全部 token 单价乘对应倍率；未覆盖全天或仅工作日生效时增加 1x「其他时段」，默认选中规则时区此刻时段并注明时区与生效日。目录分时规则按报价生成时刻直接乘入单价。
 - 共享价格配置与提供商统计 API 支持统一写入价 `cache_write_price` 及独立 TTL 分档字段 `cache_write_5m_price`、`cache_write_1h_price`、`cache_write_30m_price`、`cache_write_12h_price`（覆盖与结算规则见[缓存写入分档](../domains/routing_and_billing.md#cache_write_pricing)）。公开报价下发对应单价字段，明确为 `0` 的免费 TTL 分档在模型广场照常显示零价行。
 
-### 图片、视频与缺价展示
+### 图片、视频、按次与缺价展示
 
 - 用户售价由价格配置覆盖目录（手动零价优先），无全局默认价卡且不读取 `pricing.override_file`。图片报价、普通图片结算、创作台与批量图片预占均逐尺寸查价（价卡优先，未配尺寸查目录）。价格配置启用独立图片倍率时，图片模式报价使用 `image_rate_multiplier`。见[计费设置](../domains/routing_and_billing.md#group_model_pricing)。
 - 按次模式只用自身标签、上下文区间和默认价，不借目录图片价；缺配置且无明确默认价时报价省略该尺寸、结算返回缺价。含上下文区间的按次价卡在实时请求按总输入匹配，无上下文的报价与固定单张预占仅在命中明确标签或全区间与默认价一致时返回固定价。
+- 按次模式（`pricing_mode=per_request`）独立于图片尺寸模式，通过 `request_units` 下发已乘分组倍率的显式默认单次价、标签档位或 DeepSeek 工具操作单位（`1k_calls`、`1k_pages`、`10k_chars`、`hour`），供模型卡片、详情面板、计费模式筛选与全局搜索统一展示（无标签区间按上下文变化时省略默认单次行）。按次模式不借目录图片价；实时请求按总输入匹配上下文区间，固定单张预占仅在命中明确标签或全区间与默认价一致时返回固定价。
 - 公开图片报价独立检查完整型号的按张价，token 缺价不隐藏有效图片价。`image_price_1k/2k/4k` 对有价尺寸返回数值（含 0），缺价尺寸省略。缺价时不套用通用按张价或把图片价当视频每秒价；固定按张预留不接受 token 单价，但上游生图返回 token 用量且同型号有 token 报价时结算可按 token 计费。
 - 视频报价使用 `pricing_mode=video`，`video_prices` 返回各分辨率每秒售价，`video_price_per_second` 返回显式默认每秒价（含分组倍率，0 为免费，缺价省略）。价卡先匹配分辨率再取显式默认价（命中后缺失档位保持缺价），无有效价卡时查目录视频价。
 - 视频分辨率标签去空白、忽略大小写，保留 SD/HD/FHD 别名，`2k` 与 `1440p` 独立；自定义标签最长 50 字符且不含控制字符，规范化重复项在保存和发布时拒绝，价格档位不代表上游生成能力。
@@ -313,7 +316,7 @@ v2 目录按提供商和完整型号解析服务记录，通过 `canonical_id` �
 - `reasoning` 与 `reasoning_options` 分开保存（选项缺失表示未知，空集合表示无可用控制）；`conditions` 表达 `temperature`、`top_p`、`tool_call` 对 effort 或 thinking 的条件。
 - 转换器继续校验编码能力，冲突时预览同时显示配置值与可执行值。`Resolution` 返回字段来源与执行规则供协议适配器使用；属性查询只读内存目录，不发网络请求。
 - 服务身份由平台、认证类型、`provider_mode`、站点及已识别官方地址确定：Bedrock 按出站区域 ID 查 `amazon-bedrock`，Anthropic Vertex 按转换日期 ID 查 `google-vertex-anthropic`，Gemini Vertex 查 `google-vertex`。
-- Kimi 区分国内/国际/PayG/Coding，GLM 区分 `zhipuai`/`zai` 及各自 Coding，自定义中继查完整型号与公共资料。供应商前缀、日期与档位后缀参与匹配，Google 资源路径查询时规范化而出站 ID 保持实际路由。
+- Kimi 区分国内/国际/PayG/Coding，GLM 区分 `zhipuai`/`zai` 及各自 Coding，MiniMax 区分 `minimax-cn`/`minimax` 及各自 M Plan（`-coding-plan`），自定义中继查完整型号与公共资料。供应商前缀、日期与档位后缀参与匹配，Google 资源路径查询时规范化而出站 ID 保持实际路由。
 - HTTP 与媒体执行固定目录版本并将分组配置复制进请求快照，故障转移、协议回退与映射后复用同一快照；同会话内相同完整路线复用解析副本（缓存键含服务、站点、认证、协议、端点和 Ollama 参数上限）。WebSocket 每 turn 创建新快照。配置变更在下一次请求生效，目录更新失败沿用上版，运行时配置读取失败返回不可用错误。
 
 ### 市场汇总、客户端导出与管理接口

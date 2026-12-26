@@ -72,7 +72,7 @@ POST /v1beta/models/Gemini/gemini-2.5-pro:generateContent
 
 ## 不支持的接口
 
-复合 Key 不支持实时或 WebSocket 类接口，例如 `/v1/live`、Codex Realtime、Responses WebSocket 和 Live sideband。这些连接可能在同一个会话内切换模型，服务端无法仅凭前缀确定一个固定分组，请求会返回 `COMPOSITE_KEY_ENDPOINT_UNSUPPORTED`。
+复合 Key 依赖模型名前缀选择分组。Responses WebSocket 可在同一连接里切换模型，DeepSeek 独立工具（`/v1/tools/*` 和 `/tools/*`）不传模型名。这些请求会返回 `COMPOSITE_KEY_ENDPOINT_UNSUPPORTED`。
 
 **这些场景请使用普通 API Key。**
 

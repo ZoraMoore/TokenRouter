@@ -33,6 +33,9 @@ func (r couponTestUserReader) GetByID(ctx context.Context, id int64) (*billing.U
 	return &billing.UserSummary{ID: user.ID, Balance: user.Balance}, nil
 }
 
+// TestRechargeCouponOrderCompetitionAndLatePayment races two checkouts for
+// one coupon. Late payment on the cancelled order requires review and must
+// not credit the wallet or displace the replacement order's reservation.
 func TestRechargeCouponOrderCompetitionAndLatePayment(t *testing.T) {
 	client := testEntClient(t)
 	ctx := t.Context()
@@ -119,8 +122,11 @@ func TestRechargeCouponOrderCompetitionAndLatePayment(t *testing.T) {
 	require.Equal(t, second.ID, *coupon.OrderID)
 
 	fulfillment := payment.NewFulfillment(store, nil, nil, redeemer, nil, payment.FulfillmentRuntime{})
-	require.Error(t, fulfillment.ConfirmPayment(ctx, first, "late-trade", 79.99, payment.TypeEasyPay, nil))
-	require.NoError(t, fulfillment.ConfirmPayment(ctx, first, "late-trade", 80, payment.TypeEasyPay, nil))
+	// Check the previously bound transaction and the paid amount separately.
+	// Only a valid notification for that same transaction can enter late review.
+	require.ErrorContains(t, fulfillment.ConfirmPayment(ctx, first, "late-trade", 80, payment.TypeEasyPay, nil), "transaction number conflicts")
+	require.Error(t, fulfillment.ConfirmPayment(ctx, first, "unpaid-gateway-trade", 79.99, payment.TypeEasyPay, nil))
+	require.NoError(t, fulfillment.ConfirmPayment(ctx, first, "unpaid-gateway-trade", 80, payment.TypeEasyPay, nil))
 	late, err := store.Order(ctx, first.ID)
 	require.NoError(t, err)
 	require.Equal(t, payment.OrderStatusPaymentReview, late.Status)

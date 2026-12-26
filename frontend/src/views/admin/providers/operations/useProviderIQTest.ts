@@ -34,6 +34,17 @@ import {
   type IQSlot,
 } from './providerIQHistory'
 
+// useProviderIQTest.ts coordinates administrator questions, state probes and
+// model fingerprint runs for the active provider. The selected mode determines
+// the available controls and eligibility messages. Each run needs a stable
+// account and model while results arrive through asynchronous callbacks.
+//
+// Changing the target can invalidate a previously valid model or effort setting.
+// The dialog evaluates the current provider type and capabilities before sending
+// work and keeps mode-specific evidence separate. Its cleanup hooks stop work
+// that belongs to a dismissed dialog so the next selection can start with its
+// own observations.
+
 const modeNames: IQMode[] = ['question', 'probe', 'quality', 'modeltrace']
 const questionKinds = ['candy', 'pelican', 'custom_text', 'custom_svg'] as const
 type QuestionKind = (typeof questionKinds)[number]
@@ -171,7 +182,6 @@ export function useProviderIQTest(props: { show: boolean; provider: Provider | n
     const provider = props.provider
     if (
       !provider ||
-      provider.parent_provider_id != null ||
       !['openai', 'anthropic'].includes(provider.platform) ||
       !['apikey', 'oauth', 'setup-token'].includes(provider.type)
     )
@@ -199,7 +209,7 @@ export function useProviderIQTest(props: { show: boolean; provider: Provider | n
       ? 'providerIQ.traceTextOnly'
       : ''
   })
-  // 单独选择鹈鹕题时使用题库的推理强度。手选“模型默认”同样属于已选档位。
+  // Use the question bank effort for an individual Pelican test unless the user explicitly chose a level, including the model default.
   const effort = computed({
     get: () => {
       if (selectedEffort.value !== null) return selectedEffort.value
@@ -371,7 +381,7 @@ export function useProviderIQTest(props: { show: boolean; provider: Provider | n
         traceSamples.value = result.samples
         save(key, { ...record, mode: 'modeltrace', result })
       } else {
-        // 同轮各请求共享题面和编号，切换页面或取消时由同一信号撤销。
+        // Every request in a round shares the question, sequence number and cancellation signal.
         const input: IQQuestionInput = {
           ...modelInput,
           question_kind: kind.value,

@@ -239,10 +239,8 @@ func (s *OpenAIImagesExecutor) forwardOpenAIImagesOAuth(
 	upstreamCtx = openai.WithOpenAIImagesSelfBuiltRequest(upstreamCtx)
 
 	fingerprintIDs := StagedCodexFingerprintIDs(c, provider.View())
-	identityProvider, err := PrepareCodexIdentity(ctx, c, s.Requests.Providers, provider)
-	if err != nil {
-		return nil, err
-	}
+	PrepareCodexIdentity(c, provider)
+	identityProvider := provider.View()
 	sessionSeed := resolveOpenAIImagesSessionSeed(c)
 	identityBody := map[string]any{"client_metadata": map[string]any{"session_id": sessionSeed}}
 	ApplyCodexIdentityMap(c, provider, APIKeyIDFromContext(c), identityBody)

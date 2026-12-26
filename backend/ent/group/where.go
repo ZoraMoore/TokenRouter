@@ -165,11 +165,6 @@ func ResponsesImagePolicy(v string) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldResponsesImagePolicy, v))
 }
 
-// AllowLive applies equality check predicate on the "allow_live" field. It's identical to AllowLiveEQ.
-func AllowLive(v bool) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldAllowLive, v))
-}
-
 // OpenaiFastPolicy applies equality check predicate on the "openai_fast_policy" field. It's identical to OpenaiFastPolicyEQ.
 func OpenaiFastPolicy(v string) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldOpenaiFastPolicy, v))
@@ -1148,16 +1143,6 @@ func ResponsesImagePolicyEqualFold(v string) predicate.Group {
 // ResponsesImagePolicyContainsFold applies the ContainsFold predicate on the "responses_image_policy" field.
 func ResponsesImagePolicyContainsFold(v string) predicate.Group {
 	return predicate.Group(sql.FieldContainsFold(FieldResponsesImagePolicy, v))
-}
-
-// AllowLiveEQ applies the EQ predicate on the "allow_live" field.
-func AllowLiveEQ(v bool) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldAllowLive, v))
-}
-
-// AllowLiveNEQ applies the NEQ predicate on the "allow_live" field.
-func AllowLiveNEQ(v bool) predicate.Group {
-	return predicate.Group(sql.FieldNEQ(FieldAllowLive, v))
 }
 
 // OpenaiFastPolicyEQ applies the EQ predicate on the "openai_fast_policy" field.

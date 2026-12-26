@@ -47,7 +47,7 @@ func (s *ManagedRefreshService) Reauthorize(ctx context.Context, existing *Recor
 	}
 	providerID := existing.ID
 	if existing.Platform == PlatformOpenAI {
-		if req.Type != ProviderTypeOAuth || existing.Type != ProviderTypeOAuth || existing.IsCredentialShadow() {
+		if req.Type != ProviderTypeOAuth || existing.Type != ProviderTypeOAuth {
 			return nil, apperror.Conflict("IDENTITY_MISMATCH", "expected an OpenAI OAuth credential owner")
 		}
 		if existing.GetCredential("chatgpt_account_id") != "" || existing.GetCredential("chatgpt_user_id") != "" ||

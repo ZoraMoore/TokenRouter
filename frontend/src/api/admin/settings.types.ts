@@ -80,7 +80,8 @@ export type PublicHomeStatsMetric =
  * SchedulingThresholdPlatformType enumerates platforms governed by the
  * percentage-based scheduling threshold settings.
  */
-export type SchedulingThresholdPlatformType = 'openai' | 'anthropic' | 'grok' | 'kimi' | 'zhipu'
+export type SchedulingThresholdPlatformType =
+  'openai' | 'anthropic' | 'grok' | 'kimi' | 'zhipu' | 'minimax'
 
 /**
  * ProviderSchedulingThresholdsMap assigns each supported platform a whole

@@ -27,7 +27,6 @@ const { groups, providers, showError } = vi.hoisted(() => ({
     getModelsListCandidates: vi.fn(),
     getUsageSummary: vi.fn(),
     getCapacitySummary: vi.fn(),
-    getLiveCapability: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
   },
@@ -138,7 +137,6 @@ beforeEach(() => {
   groups.getModelsListCandidates.mockResolvedValue(['gpt-test'])
   groups.getUsageSummary.mockResolvedValue([])
   groups.getCapacitySummary.mockResolvedValue([])
-  groups.getLiveCapability.mockResolvedValue({ supported: true })
   groups.create.mockResolvedValue({ id: 43 })
   groups.update.mockResolvedValue({ id: 42 })
 })

@@ -8,6 +8,17 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
+// snapshot.go converts provider records between the scheduler's snapshot
+// interface and Redis payloads. Full records and selection metadata travel
+// separately, allowing the scheduler to evaluate candidates without fetching
+// every credential-bearing field.
+//
+// Model policy readers belong to the running process. The decoder reconnects a
+// provider to this instance's OAuth model whitelist after reading its data,
+// keeping executable callbacks out of the cache. The wrapped record therefore
+// supplies serialized account state and consults current policy when a later
+// operation needs to evaluate an OAuth model.
+
 // ProviderCodec 在读取调度快照时为账号绑定当前实例的模型规则。
 type ProviderCodec struct {
 	OpenAIOAuthModelWhitelist providercore.OpenAIOAuthModelPolicyReader
@@ -146,8 +157,6 @@ func buildSchedulerMetadataProvider(provider providercore.Record) providercore.R
 		SessionWindowStart:       provider.SessionWindowStart,
 		SessionWindowEnd:         provider.SessionWindowEnd,
 		SessionWindowStatus:      provider.SessionWindowStatus,
-		ParentProviderID:         provider.ParentProviderID,
-		QuotaDimension:           provider.QuotaDimension,
 		ProviderGroups:           filterSchedulerProviderGroups(provider.ProviderGroups),
 		GroupIDs:                 filterSchedulerGroupIDs(provider.GroupIDs, provider.ProviderGroups),
 		Credentials:              filterSchedulerCredentials(provider.Credentials),

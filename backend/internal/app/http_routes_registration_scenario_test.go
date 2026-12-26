@@ -120,6 +120,18 @@ func TestNativeRouteInventory(t *testing.T) {
 	require.ErrorContains(t, missingMetadata, "missing management operation")
 	sort.Strings(actual)
 	require.Equal(t, expected, actual)
+	// Requests to retired Live endpoints must stop at routing before they can
+	// authenticate a key, reserve concurrency or contact any provider.
+	for _, retired := range []struct{ method, path string }{
+		{http.MethodPost, "/v1/live"},
+		{http.MethodGet, "/v1/live/call_1"},
+		{http.MethodPost, "/backend-api/codex/realtime/calls"},
+		{http.MethodGet, "/backend-api/codex/call_1"},
+	} {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(retired.method, retired.path, nil))
+		require.Equal(t, http.StatusNotFound, rec.Code, retired.path)
+	}
 	// Retired administrative routes return 404; callers need to use current endpoints.
 	for _, legacy := range []string{"/api/v1/admin/accounts", "/api/v1/admin/accounts/1", "/api/v1/admin/openai/accounts/1/quota"} {
 		rec := httptest.NewRecorder()

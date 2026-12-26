@@ -362,10 +362,7 @@ const loading = ref(false)
 const refreshFailed = ref(false)
 let generation = 0
 const supported = computed(
-  () =>
-    props.provider?.platform === 'openai' &&
-    props.provider.type === 'oauth' &&
-    props.provider.parent_provider_id == null,
+  () => props.provider?.platform === 'openai' && props.provider.type === 'oauth',
 )
 const sendingInvite = ref(false)
 const consuming = ref(false)
@@ -468,7 +465,7 @@ const creditExpirations = computed(() => {
  */
 const canConsume = computed(() => {
   if (!supported.value || busy.value || availableCount.value <= 0) return false
-  // usage 有次数但明细不可用时，允许不带 credit_id 使用上游自动选择模式。
+  // Let the upstream pick a credit when usage reports a count without item details.
   return availableCredits.value.length === 0 || Boolean(selectedCreditId.value)
 })
 
@@ -722,7 +719,7 @@ const handleSendInvite = async () => {
     await loadStatus(false)
   } catch (error) {
     if (current === generation) {
-      // 请求可能已经送达，重新查询资格后才允许再次提交。
+      // Delivery is uncertain. Recheck eligibility before enabling another submission.
       if (status.value) status.value = { ...status.value, available_invites: null }
       consentConfirmed.value = false
       setMessage('error', errorMessage(error, 'admin.providers.inviteResetSendUnknown'))
@@ -817,7 +814,7 @@ watch(
   { immediate: true, flush: 'sync' },
 )
 
-// 收件人改变后，管理员需要为新的邮箱重新确认同意。
+// Changing the recipient requires a new confirmation for that address.
 watch(
   emailInput,
   () => {

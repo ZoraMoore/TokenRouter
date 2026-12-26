@@ -17,9 +17,10 @@ import (
 //
 // The Lua increment applies expiration when its resulting count is one or the
 // existing counter has no TTL, keeping that decision atomic with reservation.
-// Decrement delegates directly to Redis and can recreate an expired key with a
-// negative value. Usage maps a missing counter to zero, while proxy checks
-// allow attempts on any storage read error.
+// Compensation checks and decrements a positive counter in one script,
+// retaining its expiry and leaving missing or zero counters untouched.
+// Usage maps a missing counter to zero. Proxy checks allow attempts on a
+// storage read error.
 
 // These key formats separate supplier call counters from configured-proxy
 // failure markers shared by Managers across application instances.
@@ -29,8 +30,11 @@ const (
 )
 
 // quotaIncrScript increments usage and sets expiration when the resulting count
-// is one or the existing counter lacks a TTL.
-var quotaIncrScript = redis.NewScript(`
+// is one or the existing counter lacks a TTL. quotaDecrScript atomically
+// decrements an existing positive counter without creating a negative TTL-less
+// key when the counter is missing or already zero.
+var (
+	quotaIncrScript = redis.NewScript(`
 local val = redis.call('INCR', KEYS[1])
 if val == 1 then
   redis.call('EXPIRE', KEYS[1], ARGV[1])
@@ -42,6 +46,18 @@ else
 end
 return val
 `)
+	quotaDecrScript = redis.NewScript(`
+local current = redis.call('GET', KEYS[1])
+if not current then
+  return 0
+end
+local val = tonumber(current)
+if not val or val <= 0 then
+  return 0
+end
+return redis.call('DECR', KEYS[1])
+`)
+)
 
 // State implements search quota counters and configured-proxy markers over one
 // Redis client.
@@ -72,12 +88,11 @@ func (s *State) Increment(ctx context.Context, provider string, ttl time.Duratio
 	return quotaIncrScript.Run(ctx, s.rdb, []string{quotaRedisKey(provider)}, int(ttl.Seconds())).Int64()
 }
 
-// Decrement sends Redis DECR for the literal supplier counter and returns its
-// error. It can recreate a missing key at negative one; Manager decides whether
-// this reservation is eligible for compensation. The client can resend DECR
-// after a failed reply, allowing multiple applied decrements from this call.
+// Decrement atomically decrements an existing positive supplier counter and
+// returns its Redis error. Missing keys and counters at or below zero are left
+// untouched so rollback never creates a negative TTL-less key.
 func (s *State) Decrement(ctx context.Context, provider string) error {
-	return s.rdb.Decr(ctx, quotaRedisKey(provider)).Err()
+	return quotaDecrScript.Run(ctx, s.rdb, []string{quotaRedisKey(provider)}).Err()
 }
 
 // Usage reads the literal supplier counter and reports missing keys as zero.

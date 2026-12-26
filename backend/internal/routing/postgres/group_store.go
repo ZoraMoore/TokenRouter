@@ -274,7 +274,6 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *routi
 		SetProtocolFallbacks(groupIn.ProtocolFallbacks).
 		SetResponsesImagePolicy(groupIn.ResponsesImagePolicy).
 		SetAllowMessagesDispatch(groupIn.AllowMessagesDispatch).
-		SetAllowLive(groupIn.AllowLive).
 		SetForceOpenaiFast(groupIn.ForceOpenAIFast).
 		SetOpenaiFastPolicy(groupIn.EffectiveOpenAIFastPolicy()).
 		SetRequireOauthOnly(groupIn.RequireOAuthOnly).
@@ -473,7 +472,6 @@ func (r *GroupStore) Update(ctx context.Context, groupIn *routing.Group) error {
 		SetProtocolFallbacks(groupIn.ProtocolFallbacks).
 		SetResponsesImagePolicy(groupIn.ResponsesImagePolicy).
 		SetAllowMessagesDispatch(groupIn.AllowMessagesDispatch).
-		SetAllowLive(groupIn.AllowLive).
 		SetForceOpenaiFast(groupIn.ForceOpenAIFast).
 		SetOpenaiFastPolicy(groupIn.EffectiveOpenAIFastPolicy()).
 		SetRequireOauthOnly(groupIn.RequireOAuthOnly).

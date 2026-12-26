@@ -309,17 +309,15 @@ func TestTestingRejectsProtocolOutsideProviderCapability(t *testing.T) {
 	require.NoError(t, NewTestService(loader, TestOptions{}).Test(context.Background(), TestRequest{ProviderID: 1, Type: &kind, Protocol: APIProtocolResponses}, &testSinkStub{}))
 }
 
-// TestScheduledAuthRejectsUnsuitableTarget 拒绝影子、停用和过期账号，并核对读取到的目标 ID。
+// TestScheduledAuthRejectsUnsuitableTarget rejects disabled or expired accounts and checks the returned provider ID. A stale snapshot must never authorize testing a different account.，并核对读取到的目标 ID。
 func TestScheduledAuthRejectsUnsuitableTarget(t *testing.T) {
 	fixed := time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC)
-	parent := int64(3)
 	for _, tc := range []struct {
 		name   string
 		alter  func(*ProviderSnapshot)
 		expect error
 	}{
 		{"另一个账号", func(info *ProviderSnapshot) { info.ID++ }, ErrIQUnavailable},
-		{"影子账号", func(info *ProviderSnapshot) { info.ParentProviderID = &parent }, ErrIQUnsupported},
 		{"停用", func(info *ProviderSnapshot) { info.Status = StatusDisabled }, ErrIQUnsupported},
 		{"到期", func(info *ProviderSnapshot) { info.ExpiresAt = &fixed }, ErrIQUnsupported},
 		{"禁用 Responses", func(info *ProviderSnapshot) { info.EnabledProtocols = nil }, ErrIQUnsupported},

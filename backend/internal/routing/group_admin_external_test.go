@@ -646,7 +646,7 @@ func TestAdminGroupOpenAIFastPolicy(t *testing.T) {
 
 // TestAdminServiceCreateGroupUsesUnifiedClientProtocolDefaults creates a
 // group with no protocol selection. It checks the three default text entries,
-// empty conversion choices, and disabled image, batch-image, and Live flags.
+// empty conversion choices, and disabled image and batch-image flags.
 func TestAdminServiceCreateGroupUsesUnifiedClientProtocolDefaults(t *testing.T) {
 	repo := &groupRepoStubForAdmin{}
 	group, err := newGroupAdminForTest(repo, nil, nil).CreateGroup(context.Background(), &routing.CreateGroupInput{Name: "mixed", RateMultiplier: 1})
@@ -655,7 +655,6 @@ func TestAdminServiceCreateGroupUsesUnifiedClientProtocolDefaults(t *testing.T) 
 	require.Empty(t, group.ProtocolFallbacks)
 	require.False(t, group.AllowImageGeneration)
 	require.False(t, group.AllowBatchImageGeneration)
-	require.False(t, group.AllowLive)
 }
 
 // TestAdminServiceGroupAvailabilityProbeConfigReturnsBadRequest supplies more
@@ -1295,15 +1294,14 @@ func TestAdminServiceUpdateGroupPreservesReasoningPolicy(t *testing.T) {
 }
 
 // TestAdminServiceUpdateGroupPreservesMessagesDispatchPolicy renames a group
-// already admitting Messages and Live with a default mapped model. The
-// returned group retains both derived flags and that model.
+// already admitting Messages with a default mapped model. The returned group
+// retains the derived flag and that model.
 func TestAdminServiceUpdateGroupPreservesMessagesDispatchPolicy(t *testing.T) {
-	existing := &routing.Group{ID: 1, Name: "mixed", Status: billing.StatusActive, AllowedProtocols: []protocol.ProtocolID{protocol.ProtocolAnthropicMessages, protocol.ProtocolLive}, DefaultMappedModel: "gpt-test"}
+	existing := &routing.Group{ID: 1, Name: "mixed", Status: billing.StatusActive, AllowedProtocols: []protocol.ProtocolID{protocol.ProtocolAnthropicMessages}, DefaultMappedModel: "gpt-test"}
 	repo := &groupRepoStubForAdmin{getByID: existing}
 	group, err := newGroupAdminForTest(repo, nil, nil).UpdateGroup(context.Background(), 1, &routing.UpdateGroupInput{Name: "renamed"})
 	require.NoError(t, err)
 	require.True(t, group.AllowMessagesDispatch)
-	require.True(t, group.AllowLive)
 	require.Equal(t, "gpt-test", group.DefaultMappedModel)
 }
 

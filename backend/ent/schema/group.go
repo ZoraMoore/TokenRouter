@@ -218,12 +218,6 @@ func (Group) Fields() []ent.Field {
 		// and global policy; enabled, disabled, and block select the other
 		// supported handling modes.
 		field.String("responses_image_policy").Default("inherit"),
-		// allow_live mirrors the Live entry in allowed_protocols.
-		// NormalizeGroupProtocolPolicy writes this compatibility value alongside
-		// the other derived protocol permissions before repository persistence.
-		field.Bool("allow_live").
-			Default(false).
-			Comment("Allows Live access through this OpenAI group"),
 		// openai_fast_policy selects follow_request, force_priority, force_ultrafast,
 		// or force_off. EffectiveOpenAIFastPolicy prefers a nonempty named choice
 		// and consults force_openai_fast only when that choice is missing.

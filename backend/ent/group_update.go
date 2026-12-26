@@ -469,20 +469,6 @@ func (_u *GroupUpdate) SetNillableResponsesImagePolicy(v *string) *GroupUpdate {
 	return _u
 }
 
-// SetAllowLive sets the "allow_live" field.
-func (_u *GroupUpdate) SetAllowLive(v bool) *GroupUpdate {
-	_u.mutation.SetAllowLive(v)
-	return _u
-}
-
-// SetNillableAllowLive sets the "allow_live" field if the given value is not nil.
-func (_u *GroupUpdate) SetNillableAllowLive(v *bool) *GroupUpdate {
-	if v != nil {
-		_u.SetAllowLive(*v)
-	}
-	return _u
-}
-
 // SetOpenaiFastPolicy sets the "openai_fast_policy" field.
 func (_u *GroupUpdate) SetOpenaiFastPolicy(v string) *GroupUpdate {
 	_u.mutation.SetOpenaiFastPolicy(v)
@@ -1108,9 +1094,6 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.ResponsesImagePolicy(); ok {
 		_spec.SetField(group.FieldResponsesImagePolicy, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.AllowLive(); ok {
-		_spec.SetField(group.FieldAllowLive, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.OpenaiFastPolicy(); ok {
 		_spec.SetField(group.FieldOpenaiFastPolicy, field.TypeString, value)
@@ -1913,20 +1896,6 @@ func (_u *GroupUpdateOne) SetNillableResponsesImagePolicy(v *string) *GroupUpdat
 	return _u
 }
 
-// SetAllowLive sets the "allow_live" field.
-func (_u *GroupUpdateOne) SetAllowLive(v bool) *GroupUpdateOne {
-	_u.mutation.SetAllowLive(v)
-	return _u
-}
-
-// SetNillableAllowLive sets the "allow_live" field if the given value is not nil.
-func (_u *GroupUpdateOne) SetNillableAllowLive(v *bool) *GroupUpdateOne {
-	if v != nil {
-		_u.SetAllowLive(*v)
-	}
-	return _u
-}
-
 // SetOpenaiFastPolicy sets the "openai_fast_policy" field.
 func (_u *GroupUpdateOne) SetOpenaiFastPolicy(v string) *GroupUpdateOne {
 	_u.mutation.SetOpenaiFastPolicy(v)
@@ -2582,9 +2551,6 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.ResponsesImagePolicy(); ok {
 		_spec.SetField(group.FieldResponsesImagePolicy, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.AllowLive(); ok {
-		_spec.SetField(group.FieldAllowLive, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.OpenaiFastPolicy(); ok {
 		_spec.SetField(group.FieldOpenaiFastPolicy, field.TypeString, value)

@@ -23,8 +23,7 @@ import (
 // admission, preventing malformed suffixes from altering an upstream target.
 // Google's model:action form requires wildcard capture in Gin. Dedicated
 // Antigravity routes install their platform restriction before credential
-// admission, and removed Codex model paths are rejected before the dynamic Live
-// sideband route can treat them as call IDs.
+// admission.
 
 // RouteEndpoints collects gateway HTTP handlers and externally supplied endpoint functions.
 type RouteEndpoints struct {
@@ -37,7 +36,6 @@ type RouteEndpoints struct {
 	Messages     *MessagesHandler     // Antigravity Messages entry handler
 	Media        *MediaHandler        // image and video HTTP handlers
 	Auxiliary    *AuxiliaryHandler    // auxiliary and voice HTTP handlers
-	Live         *LiveHandler         // Live creation and sideband handlers
 	Search       *SearchHandler       // standalone Web and X handlers
 	KeyBilling   *KeyBillingHandler   // authenticated token rate declaration
 	PublicUsage  gin.HandlerFunc      // authenticated public usage lookup handler
@@ -82,7 +80,7 @@ func RegisterGatewayRoutes(engine *gin.Engine, endpoints RouteEndpoints, options
 	countTokensHTTP := endpoints.CountTokens
 	geminiNativeHTTP, openAITextHTTP, responsesWSHTTP := endpoints.GeminiNative, endpoints.OpenAIText, endpoints.ResponsesWS
 	modelsHTTP, messagesHTTP := endpoints.Models, endpoints.Messages
-	mediaHTTP, auxiliaryHTTP, liveHTTP, searchHTTP := endpoints.Media, endpoints.Auxiliary, endpoints.Live, endpoints.Search
+	mediaHTTP, auxiliaryHTTP, searchHTTP := endpoints.Media, endpoints.Auxiliary, endpoints.Search
 	bodyLimit := options.BodyLimit
 	textBodyLimit := options.TextBodyLimit
 	clientRequestID := options.ClientRequestID
@@ -111,15 +109,6 @@ func RegisterGatewayRoutes(engine *gin.Engine, endpoints RouteEndpoints, options
 	videoExtensionHandler := func(c *gin.Context) { mediaHTTP.GrokVideoExtension(c) }
 
 	responsesWebSocketHandler := func(c *gin.Context) { responsesWSHTTP(c) }
-	// The dynamic call-ID route also matches models. Reject that removed
-	// resource before authentication or sideband lookup can interpret it as a Live call.
-	rejectRemovedCodexRoute := func(c *gin.Context) {
-		if c.Param("call_id") == "models" {
-			c.AbortWithStatus(http.StatusNotFound)
-			return
-		}
-		c.Next()
-	}
 	// Responses subpaths are appended to the upstream endpoint, so reject malformed paths
 	// before scheduling or forwarding. The validation is shared with
 	// IsForwardableOpenAIResponsesRequestPath in responses_path.go.
@@ -162,8 +151,6 @@ func RegisterGatewayRoutes(engine *gin.Engine, endpoints RouteEndpoints, options
 		gateway.GET("/models", modelsHTTP.Models)
 		gateway.GET("/usage", endpoints.PublicUsage)
 		gateway.GET("/sub2api/billing", endpoints.KeyBilling.Billing)
-		gateway.POST("/live", liveHTTP.Live)
-		gateway.GET("/live/:call_id", liveHTTP.LiveSideband)
 		// Responses execution uses the selected provider's capabilities.
 		gateway.POST("/responses", responsesProtocolGate, func(c *gin.Context) {
 			if IsOpenAIResponsesInputTokensRequestPath(c) {
@@ -180,6 +167,11 @@ func RegisterGatewayRoutes(engine *gin.Engine, endpoints RouteEndpoints, options
 			openAITextHTTP.Responses(c)
 		})))
 		gateway.POST("/alpha/search", textBodyLimit, auxiliaryHTTP.AlphaSearch)
+		gateway.POST("/tools/search", auxiliaryHTTP.DeepSeekSearch)
+		gateway.POST("/tools/fetch", textBodyLimit, auxiliaryHTTP.DeepSeekFetch)
+		gateway.POST("/tools/ocr", auxiliaryHTTP.DeepSeekOCR)
+		gateway.POST("/tools/tts", textBodyLimit, auxiliaryHTTP.DeepSeekTTS)
+		gateway.POST("/tools/asr", auxiliaryHTTP.DeepSeekASR)
 		gateway.GET("/responses", responsesWebSocketHandler)
 		// Chat Completions execution uses the selected provider's capabilities.
 		gateway.POST("/chat/completions", chatCompletionsProtocolGate, func(c *gin.Context) { openAITextHTTP.ChatCompletions(c) })
@@ -259,25 +251,18 @@ func RegisterGatewayRoutes(engine *gin.Engine, endpoints RouteEndpoints, options
 	r.POST("/responses", bodyLimit, clientRequestID, TextRequestTiming(), downstreamKeepalive, opsErrorLogger, endpointNorm, options.APIKeyAuth, requireGroupAnthropic, requireExtendedProtocol, responsesProtocolGate, responsesHandler)
 	r.POST("/responses/*subpath", bodyLimit, clientRequestID, TextRequestTiming(), downstreamKeepalive, opsErrorLogger, endpointNorm, options.APIKeyAuth, requireGroupAnthropic, requireExtendedProtocol, guardResponsesSubpath(withGroupClientProtocol(wireprotocol.ProtocolOpenAIResponses, GroupClientProtocolErrorOpenAI, responsesHandler)))
 	r.POST("/alpha/search", textBodyLimit, clientRequestID, opsErrorLogger, endpointNorm, options.APIKeyAuth, requireGroupAnthropic, requireExtendedProtocol, auxiliaryHTTP.AlphaSearch)
+	r.POST("/tools/search", bodyLimit, clientRequestID, opsErrorLogger, endpointNorm, options.APIKeyAuth, requireGroupAnthropic, requireExtendedProtocol, auxiliaryHTTP.DeepSeekSearch)
+	r.POST("/tools/fetch", textBodyLimit, clientRequestID, opsErrorLogger, endpointNorm, options.APIKeyAuth, requireGroupAnthropic, requireExtendedProtocol, auxiliaryHTTP.DeepSeekFetch)
+	r.POST("/tools/ocr", bodyLimit, clientRequestID, opsErrorLogger, endpointNorm, options.APIKeyAuth, requireGroupAnthropic, requireExtendedProtocol, auxiliaryHTTP.DeepSeekOCR)
+	r.POST("/tools/tts", textBodyLimit, clientRequestID, opsErrorLogger, endpointNorm, options.APIKeyAuth, requireGroupAnthropic, requireExtendedProtocol, auxiliaryHTTP.DeepSeekTTS)
+	r.POST("/tools/asr", bodyLimit, clientRequestID, opsErrorLogger, endpointNorm, options.APIKeyAuth, requireGroupAnthropic, requireExtendedProtocol, auxiliaryHTTP.DeepSeekASR)
 	r.GET("/responses", bodyLimit, clientRequestID, opsErrorLogger, endpointNorm, options.APIKeyAuth, requireGroupAnthropic, requireExtendedProtocol, responsesWebSocketHandler)
 	// Codex clients use /models for the same local catalogue served by /v1/models.
 	r.GET("/models", bodyLimit, clientRequestID, opsErrorLogger, endpointNorm, options.APIKeyAuth, requireGroupAnthropic, requireExtendedProtocol, modelsHTTP.Models)
 	r.POST("/messages/count_tokens", bodyLimit, clientRequestID, opsErrorLogger, endpointNorm, options.APIKeyAuth, requireGroupAnthropic, requireExtendedProtocol, countTokensProtocolGate, countTokensHandler)
-	r.GET(
-		"/backend-api/codex/:call_id",
-		rejectRemovedCodexRoute,
-		bodyLimit,
-		clientRequestID,
-		opsErrorLogger,
-		endpointNorm,
-		options.APIKeyAuth,
-		requireGroupAnthropic, requireExtendedProtocol,
-		liveHTTP.LiveSideband,
-	)
 	codexDirect := r.Group("/backend-api/codex")
 	codexDirect.Use(bodyLimit, clientRequestID, TextRequestTiming(), downstreamKeepalive, opsErrorLogger, endpointNorm, options.APIKeyAuth, requireGroupAnthropic, requireExtendedProtocol)
 	{
-		codexDirect.POST("/realtime/calls", liveHTTP.Live)
 		codexDirect.POST("/responses", responsesProtocolGate, responsesHandler)
 		codexDirect.POST("/responses/*subpath", guardResponsesSubpath(withGroupClientProtocol(wireprotocol.ProtocolOpenAIResponses, GroupClientProtocolErrorOpenAI, responsesHandler)))
 		codexDirect.POST("/alpha/search", textBodyLimit, auxiliaryHTTP.AlphaSearch)

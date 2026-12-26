@@ -334,7 +334,7 @@ const readFileAsText = async (sourceFile: File): Promise<string> => {
 const SUPPORTED_DATA_TYPES = ['tokenrouter-data', 'sub2api-data']
 const SUPPORTED_DATA_VERSION = 2
 
-// 旧账号文件先转换为提供商集合，多文件合并使用同一种格式。
+// Convert legacy accounts to the provider format before merging files.
 const normalizeDataPayload = (payload: unknown): AdminDataPayload | null => {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
   const candidate = payload as Record<string, unknown>
@@ -381,8 +381,7 @@ const normalizeDataPayload = (payload: unknown): AdminDataPayload | null => {
 
 /**
  * mergeDataPayloads returns the original payload when there is exactly one input. Multiple
- * inputs concatenate provider and proxy records, generate a new export timestamp, and sum
- * finite skipped-shadow counts without deduplicating records.
+ * inputs concatenate provider and proxy records in order and use a new export timestamp.
  */
 const mergeDataPayloads = (payloads: AdminDataPayload[]): AdminDataPayload => {
   const [firstPayload] = payloads
@@ -394,10 +393,6 @@ const mergeDataPayloads = (payloads: AdminDataPayload[]): AdminDataPayload => {
     exported_at: new Date().toISOString(),
     proxies: payloads.flatMap((item) => item.proxies),
     providers: payloads.flatMap((item) => item.providers),
-    skipped_shadows: payloads.reduce((sum, item) => {
-      const count = Number(item.skipped_shadows || 0)
-      return Number.isFinite(count) ? sum + count : sum
-    }, 0),
   }
 }
 
@@ -424,7 +419,7 @@ const handleImport = async () => {
 
     let dataPayload: AdminDataPayload
     if (pastedText) {
-      // 粘贴内容优先，便于用户覆盖已选择的文件内容。
+      // Pasted data takes precedence over previously selected files.
       const parsed = normalizeDataPayload(JSON.parse(pastedText))
       if (!parsed) {
         appStore.showError(t('admin.providers.dataImportInvalidFile', { name: 'JSON' }))

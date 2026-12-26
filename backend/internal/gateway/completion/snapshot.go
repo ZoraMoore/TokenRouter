@@ -97,15 +97,12 @@ func SnapshotResult(in *Result) *Result {
 	return &out
 }
 
-// SnapshotProvider separates provider quota-notification and credential-owner
-// metadata for completion. Nil returns nil; the parent ID and notification's
-// Dimensions slice receive independent storage while scalar observations are copied.
+// SnapshotProvider copies provider metadata and detaches notification dimensions.
 func SnapshotProvider(in *ProviderSnapshot) *ProviderSnapshot {
 	if in == nil {
 		return nil
 	}
 	out := *in
-	out.CredentialProviderID = cloneInt64(in.CredentialProviderID)
 	if in.Notification != nil {
 		v := *in.Notification
 		v.Dimensions = slices.Clone(v.Dimensions)
@@ -115,8 +112,9 @@ func SnapshotProvider(in *ProviderSnapshot) *ProviderSnapshot {
 }
 
 // SnapshotKey copies key identity and mutable group pricing values for completion.
-// Nil returns nil. Group, optional IDs, search prices, and audio prices are copied;
-// the group's time.Location remains shared as immutable timezone data.
+// Nil returns nil. Group, optional IDs, search prices, DeepSeek tool prices, and
+// audio prices are copied; the group's time.Location remains shared as immutable
+// timezone data.
 func SnapshotKey(in *KeySnapshot) *KeySnapshot {
 	if in == nil {
 		return nil
@@ -129,6 +127,11 @@ func SnapshotKey(in *KeySnapshot) *KeySnapshot {
 		g := *in.Group
 		g.WebSearchPricePerCall = cloneFloat(g.WebSearchPricePerCall)
 		g.SearchPricePer1k = cloneFloat(g.SearchPricePer1k)
+		g.DeepSeekSearchPricePer1k = cloneFloat(g.DeepSeekSearchPricePer1k)
+		g.DeepSeekFetchPricePer1k = cloneFloat(g.DeepSeekFetchPricePer1k)
+		g.DeepSeekOCRPricePer1kPages = cloneFloat(g.DeepSeekOCRPricePer1kPages)
+		g.DeepSeekTTSPricePer10kChars = cloneFloat(g.DeepSeekTTSPricePer10kChars)
+		g.DeepSeekASRPricePerHour = cloneFloat(g.DeepSeekASRPricePerHour)
 		if g.AudioPrice != nil {
 			a := *g.AudioPrice
 			a.RealtimePerMin = cloneFloat(a.RealtimePerMin)

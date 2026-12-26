@@ -76,7 +76,7 @@ var (
 // load, and stale-member cleanup.
 type ConcurrencyCache interface {
 	// AcquireProviderSlot reserves one provider member under requestID when
-	// ordinary and Live occupancy permits admission. Callers release confirmed
+	// request occupancy permits admission. Callers release confirmed
 	// ownership after execution; a cache error leaves admission unconfirmed and
 	// expiry supplies eventual recovery.
 	AcquireProviderSlot(ctx context.Context, providerID int64, maxConcurrency int, requestID string) (bool, error)
@@ -84,11 +84,11 @@ type ConcurrencyCache interface {
 	// Callers retain that exact member ID from acquisition; removal is separate
 	// from wait-count cleanup and errors leave physical cleanup unconfirmed.
 	ReleaseProviderSlot(ctx context.Context, providerID int64, requestID string) error
-	// GetProviderConcurrency reads the provider's ordinary and Live slot
+	// GetProviderConcurrency reads the provider's request slot
 	// occupancy after adapter expiry handling. The result is an observation for
 	// monitoring; concurrent admissions can change occupancy after the read.
 	GetProviderConcurrency(ctx context.Context, providerID int64) (int, error)
-	// GetProviderConcurrencyBatch reads ordinary and Live occupancy for the
+	// GetProviderConcurrencyBatch reads request occupancy for the
 	// supplied provider IDs. Batch results are observations rather than a
 	// transactionally consistent view of every provider during concurrent slot
 	// changes.
@@ -111,7 +111,7 @@ type ConcurrencyCache interface {
 	GetProviderWaitingCount(ctx context.Context, providerID int64) (int, error)
 
 	// AcquireUserSlot reserves one user request member under requestID while user
-	// and Live occupancy permits admission. Callers release confirmed ownership
+	// request occupancy permits admission. Callers release confirmed ownership
 	// after the request's chosen cleanup point; cache errors leave admission
 	// unconfirmed.
 	AcquireUserSlot(ctx context.Context, userID int64, maxConcurrency int, requestID string) (bool, error)
@@ -119,7 +119,7 @@ type ConcurrencyCache interface {
 	// requestID. The caller returns confirmed capacity after request cleanup,
 	// with cache errors leaving removal unconfirmed until stale-member handling.
 	ReleaseUserSlot(ctx context.Context, userID int64, requestID string) error
-	// GetUserConcurrency reads the user's ordinary and Live request occupancy
+	// GetUserConcurrency reads the user's active request occupancy
 	// after expiry handling. It reports observed load rather than reserving
 	// capacity, so admission still requires a separate slot operation.
 	GetUserConcurrency(ctx context.Context, userID int64) (int, error)
@@ -173,7 +173,7 @@ type APIKeyConcurrencyCache interface {
 	// after execution cleanup. Callers release confirmed tracking, while adapter
 	// expiry remains available when removal returns an error.
 	ReleaseAPIKeySlot(ctx context.Context, apiKeyID int64, requestID string) error
-	// GetAPIKeyConcurrencyBatch returns ordinary and Live request observations
+	// GetAPIKeyConcurrencyBatch returns active request observations
 	// for API key IDs. The service can substitute zero counts on read failure, so
 	// consumers treat these values as monitoring data rather than admission
 	// decisions.
@@ -1143,18 +1143,6 @@ func (s *ConcurrencyService) EnterProviderWait(ctx context.Context, id int64, li
 	}
 	result.resource = NewLease(context.Background(), ReleaseOnCompletion, done, release)
 	return result, nil
-}
-
-// LiveLeases returns the adapter's long-session lease capability or nil when
-// unavailable. Missing receiver, cache, or unsupported interface leaves
-// callers without this capability, while ordinary request admission remains a
-// separate service operation.
-func (s *ConcurrencyService) LiveLeases() LiveConcurrencyCache {
-	if s == nil || s.cache == nil {
-		return nil
-	}
-	cache, _ := s.cache.(LiveConcurrencyCache)
-	return cache
 }
 
 // AcquireProviderSlot admits a provider request under runtime tracking and

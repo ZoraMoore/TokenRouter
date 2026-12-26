@@ -167,7 +167,7 @@ func openAICredentialPatch(existing *Record, req ManagedReauthorizationInput) (R
 	if existing == nil {
 		return update, apperror.NotFound("RELOGIN_PROVIDER_NOT_FOUND", "original provider not found")
 	}
-	if req.Type != ProviderTypeOAuth || existing.Platform != PlatformOpenAI || existing.Type != ProviderTypeOAuth || existing.IsCredentialShadow() {
+	if req.Type != ProviderTypeOAuth || existing.Platform != PlatformOpenAI || existing.Type != ProviderTypeOAuth {
 		return update, apperror.Conflict("IDENTITY_MISMATCH", "expected an independent OpenAI OAuth provider")
 	}
 	target := reloginIdentity(&Record{ID: existing.ID, Credentials: req.Credentials})

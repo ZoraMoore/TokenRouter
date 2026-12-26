@@ -128,9 +128,6 @@ func (s *CodexInviteResetService) prepareProvider(ctx context.Context, id int64)
 	if !value.IsOpenAIOAuth() {
 		return nil, apperror.BadRequest("CODEX_INVITE_RESET_UNSUPPORTED_PROVIDER", "only OpenAI OAuth providers support Codex invite reset")
 	}
-	if value.IsCredentialShadow() {
-		return nil, ErrSparkShadowResetNotSupported
-	}
 	client, err := s.Options.Client(ctx, value)
 	if err != nil {
 		return nil, err

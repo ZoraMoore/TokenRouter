@@ -1,3 +1,7 @@
+/**
+ * ProviderIQTestModal.spec.ts exercises administrator probe selection,
+ * streamed results, cancellation and history with local API fixtures.
+ */
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -279,7 +283,6 @@ describe('账号智商测试', () => {
       { type: 'apikey' },
       { type: 'setup-token' },
       { type: 'oauth', platform: 'anthropic' },
-      { type: 'oauth', parent_provider_id: 5 },
       { type: 'oauth', credentials: { auth_mode: 'AgentIdentity' } },
       { type: 'oauth', credentials: { openai_auth_mode: 'personal_access_token' } },
       { type: 'oauth', credentials: { upstream_protocols: [] } },
@@ -379,7 +382,7 @@ describe('账号智商测试', () => {
     await selectKind().setValue('candy')
     await selectKind().setValue('pelican')
     expect(value()).toBe('')
-    await view.setProps({ provider: { ...provider, id: 45, parent_provider_id: 3 } })
+    await view.setProps({ provider: { ...provider, id: 45 } })
     await flushPromises()
     await selectKind().setValue('pelican')
     expect(value()).toBe('medium')

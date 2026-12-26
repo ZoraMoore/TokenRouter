@@ -224,10 +224,16 @@ function marketplaceModel(
 // chooseSelectOption opens a real Select and clicks its teleported option by visible label.
 // The menu renders under document.body so the interaction works in both the toolbar and sidebar.
 async function chooseSelectOption(trigger: DOMWrapper<Element>, label: string) {
+  // Closing dropdowns can still be mounted for their leave transition. Select only
+  // the portal opened by this trigger, even when another filter uses the same label.
+  const existing = new Set(document.body.querySelectorAll('[role="listbox"]'))
   await trigger.trigger('click')
   const option = Array.from(
     document.body.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]'),
-  ).find((item) => item.textContent?.trim() === label)
+  ).find(
+    (item) =>
+      !existing.has(item.closest('[role="listbox"]')!) && item.textContent?.trim() === label,
+  )
   expect(option, `Selectable option ${label}`).toBeDefined()
   await new DOMWrapper(option!).trigger('click')
 }
@@ -1159,5 +1165,32 @@ it('shows and filters custom video prices', async () => {
   await chooseFilterOption(wrapper, 'marketplace.filterPricingMode', 'marketplace.videoPricing')
   expect(wrapper.text()).toContain('Custom Video')
   expect(wrapper.text()).not.toContain('Text Model')
+  wrapper.unmount()
+})
+
+// Public model cards display DeepSeek standalone tool quotes alongside token models.
+// Selecting the per_request pricing filter must retain the DeepSeek OCR card and hide
+// token-priced chat models.
+it('shows and filters per_request and DeepSeek tool prices', async () => {
+  getAvailableMarketplaceModels.mockResolvedValueOnce([
+    marketplaceGroup(1, 'DeepSeek', [
+      marketplaceModel('deepseek-ocr', 'DeepSeek OCR', {
+        pricing_mode: 'per_request',
+        price_status: 'priced',
+        request_units: [{ unit: '1k_pages', usd_per_unit: 0.225 }],
+      }),
+      marketplaceModel('deepseek-chat', 'DeepSeek Chat', tokenPricing),
+    ]),
+  ])
+  const wrapper = await mountMarketplace()
+  expect(wrapper.text()).toContain('marketplace.unitPages')
+  expect(wrapper.text()).toContain('marketplace.per1kPages')
+  await chooseFilterOption(
+    wrapper,
+    'marketplace.filterPricingMode',
+    'marketplace.perRequestPricing',
+  )
+  expect(wrapper.text()).toContain('DeepSeek OCR')
+  expect(wrapper.text()).not.toContain('DeepSeek Chat')
   wrapper.unmount()
 })

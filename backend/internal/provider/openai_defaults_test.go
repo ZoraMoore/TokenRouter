@@ -23,7 +23,6 @@ func TestApplyOpenAICreationModelsScope(t *testing.T) {
 	for _, value := range []*Record{
 		{Platform: PlatformOpenAI, Type: ProviderTypeAPIKey},
 		{Platform: PlatformAnthropic, Type: ProviderTypeOAuth},
-		{Platform: PlatformOpenAI, Type: ProviderTypeOAuth, ParentProviderID: new(int64)},
 	} {
 		require.NoError(t, ApplyOpenAICreationModels(t.Context(), value, nil))
 		require.Nil(t, value.Credentials)

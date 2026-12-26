@@ -69,8 +69,6 @@ type ReloginService struct {
 type reloginRepository interface {
 	// GetByID reads the original provider with its current credentials.
 	GetByID(context.Context, int64) (*Record, error)
-	// ListShadowsByParent checks eligibility for the independent account workflow.
-	ListShadowsByParent(context.Context, int64) ([]*Record, error)
 	// HasDuplicateReloginIdentity checks for another live provider with the same membership.
 	HasDuplicateReloginIdentity(context.Context, ReviveAccountIdentity) (bool, error)
 	// ReloginAppliedVersion reads the receipt committed for this exact job.
@@ -353,7 +351,7 @@ func (s *ReloginService) readProvider(ctx context.Context, id int64) (*Record, e
 	if err != nil {
 		return nil, operation.RetryLater("读取原提供商失败，将按原 ID 重试")
 	}
-	if current.ID != id || current.Platform != PlatformOpenAI || current.Type != ProviderTypeOAuth || current.IsCredentialShadow() {
+	if current.ID != id || current.Platform != PlatformOpenAI || current.Type != ProviderTypeOAuth {
 		return nil, operation.Failure("IDENTITY_MISMATCH：原提供商 ID 或类型与 OpenAI OAuth 记录不符")
 	}
 	return current, nil
@@ -379,13 +377,6 @@ func (s *ReloginService) preflight(ctx context.Context, current *Record, state *
 	}
 	if !state.matchesIncident(current) || state.CredentialVersion != reloginCredentialVersion(current) {
 		return operation.Failure("SUPERSEDED：预检后的凭据或认证错误已改变")
-	}
-	shadows, err := s.providers.ListShadowsByParent(ctx, current.ID)
-	if err != nil {
-		return operation.RetryLater("暂时无法核对 Spark 影子关联")
-	}
-	if len(shadows) != 0 {
-		return operation.NeedsAction("账号关联了 Spark 影子，请使用单账号重新授权")
 	}
 	duplicate, err := s.providers.HasDuplicateReloginIdentity(ctx, state.ReviveAccountIdentity)
 	if err != nil {
@@ -617,7 +608,7 @@ func (i ReviveAccountIdentity) MatchesArchive(account ReviveAccount) bool {
 // ownership. Neither a matching display name nor another provider sharing the
 // email can stand in for the selected record.
 func (i ReviveAccountIdentity) MatchesProvider(p *Record) bool {
-	return p != nil && p.Platform == PlatformOpenAI && p.Type == ProviderTypeOAuth && !p.IsCredentialShadow() &&
+	return p != nil && p.Platform == PlatformOpenAI && p.Type == ProviderTypeOAuth &&
 		i.ValidateBinding() == nil && i == reloginIdentity(p)
 }
 
@@ -639,7 +630,7 @@ func reloginIdentity(p *Record) ReviveAccountIdentity {
 // must pass the scheduled recheck before it can enter this workflow.
 func verifiedRelogin401(p *Record) bool {
 	return p != nil && p.Status == StatusError && p.Platform == PlatformOpenAI && p.Type == ProviderTypeOAuth &&
-		!p.IsCredentialShadow() && IsRelogin401Message(p.ErrorMessage)
+		IsRelogin401Message(p.ErrorMessage)
 }
 
 // IsRelogin401Message recognizes the specific upstream authentication failures

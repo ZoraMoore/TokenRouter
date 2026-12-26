@@ -48,6 +48,9 @@ type TestRun struct {
 	FullAnswer         bool
 	SVGAnswer          bool
 	IQMode             string
+	// DeepSeekTool carries optional administrator parameters and uploaded media
+	// bytes for standalone DeepSeek tool connection tests.
+	DeepSeekTool       *provider.DeepSeekToolTestInput
 	sink               provider.TestEventSink
 	mu                 sync.Mutex
 	err                error

@@ -35,7 +35,6 @@ describe('ProviderProtocolSelector', () => {
         'openai_chat_completions',
         'openai_images_generations',
         'openai_alpha_search',
-        'openai_live',
       ],
     ],
     [
@@ -51,6 +50,13 @@ describe('ProviderProtocolSelector', () => {
       '',
       ['anthropic_messages', 'openai_chat_completions'],
       ['openai_responses'],
+    ],
+    [
+      'minimax',
+      'apikey',
+      '',
+      ['anthropic_messages', 'openai_responses', 'openai_chat_completions'],
+      ['gemini_generate_content'],
     ],
     [
       'gemini',
@@ -69,12 +75,12 @@ describe('ProviderProtocolSelector', () => {
       expect(wrapper.find(`[data-native-protocol="${id}"]`).exists()).toBe(false)
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
-  // An OpenAI OAuth provider changes authentication mode while Live is selected. The
+  // An OpenAI OAuth provider changes authentication mode while Alpha Search is selected. The
   // emitted replacement must contain the personal access-token native set and remove
   // unsupported protocol choices.
   it('认证方式切换时收窄原生选项', async () => {
     const wrapper = mount(ProviderProtocolSelector, {
-      props: { platform: 'openai', type: 'oauth', modelValue: ['openai_live'] },
+      props: { platform: 'openai', type: 'oauth', modelValue: ['openai_alpha_search'] },
     })
     await wrapper.setProps({ authMode: 'personalAccessToken' })
     await flushPromises()

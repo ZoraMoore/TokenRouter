@@ -13,7 +13,7 @@ import (
 
 // assembly_gateway_wire.go registers gateway handlers, execution adapters,
 // completion resources, and error-rule dependencies with Wire.
-// Text, media, and live requests reach platform execution through handlers
+// Text and media requests reach platform execution through handlers
 // assembled around shared request activity and completion records. Persisted
 // error rules and their Redis cache join the same graph, connecting gateway
 // failure handling to administrator rule editing.
@@ -29,8 +29,6 @@ var (
 		provideMediaHTTP,
 		provideMediaRuntime,
 		provideAuxiliaryHTTP,
-		provideLiveHTTP,
-		provideLiveExecution,
 		gatewaySearchProviders,
 		provideMessageHTTPBindings,
 		provideMessageAttemptRuntime,

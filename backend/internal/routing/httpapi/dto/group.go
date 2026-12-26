@@ -13,7 +13,7 @@ import (
 // HTTP API.
 // User-facing group JSON exposes protocol admission and product limits while
 // administrator responses add scheduling policy and provider counts. Image
-// and Live compatibility flags stay internal, so JSON clients read the
+// compatibility flags stay internal, so JSON clients read the
 // unified protocol fields for those entry permissions.
 
 // Group contains the product settings and model choices exposed to users.
@@ -72,10 +72,6 @@ type Group struct {
 	// for internal compatibility consumers and is excluded from serialized Group
 	// responses.
 	AllowMessagesDispatch bool `json:"-"` // derived Messages permission mirror
-	// AllowLive mirrors the normalized Live protocol permission for internal
-	// consumers; serialized Group responses expose that admission through
-	// AllowedProtocols instead.
-	AllowLive bool `json:"-"` // derived Live permission mirror
 
 	// RequireOAuthOnly admits runtime candidates with OAuth or Setup Token
 	// credentials; other credential types fail the group qualification check.

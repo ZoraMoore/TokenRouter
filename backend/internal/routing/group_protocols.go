@@ -25,13 +25,13 @@ import (
 // LegacyGroupProtocolPatch carries optional legacy switches applied to a
 // validated protocol set.
 type LegacyGroupProtocolPatch struct {
-	// Messages, Image, Batch, and Live distinguish omitted compatibility input
+	// Messages, Image, and Batch distinguish omitted compatibility input
 	// from an explicit false. Nil pointers retain their entries, and
 	// ApplyLegacyGroupProtocolPatch defines the order when media switches
 	// interact.
 	// Messages toggles Messages admission; Image toggles image generation and
-	// editing; Batch toggles image batches; Live toggles Live admission.
-	Messages, Image, Batch, Live *bool
+	// editing. Batch toggles image batches.
+	Messages, Image, Batch *bool
 }
 
 // EffectiveAllowedProtocols returns a separate slice containing the saved
@@ -89,7 +89,6 @@ func NormalizeGroupProtocolPolicy(group *Group, legacy *LegacyGroupProtocolPatch
 	group.AllowMessagesDispatch = slices.Contains(group.AllowedProtocols, protocol.ProtocolAnthropicMessages)
 	group.AllowImageGeneration = slices.Contains(group.AllowedProtocols, protocol.ProtocolImagesGenerations) || slices.Contains(group.AllowedProtocols, protocol.ProtocolImagesEdits) || slices.Contains(group.AllowedProtocols, protocol.ProtocolImageBatches) || slices.Contains(group.AllowedProtocols, protocol.ProtocolGeminiGenerateContent)
 	group.AllowBatchImageGeneration = slices.Contains(group.AllowedProtocols, protocol.ProtocolImageBatches)
-	group.AllowLive = slices.Contains(group.AllowedProtocols, protocol.ProtocolLive)
 	return nil
 }
 
@@ -97,7 +96,7 @@ func NormalizeGroupProtocolPolicy(group *Group, legacy *LegacyGroupProtocolPatch
 // group's validated selection. Pass a non-nil group whose original protocol set
 // has already passed validation; a nil patch leaves it unchanged.
 //
-// Messages and Live each adjust their own entry. Image controls generation and
+// Messages controls its own entry. Image controls generation and
 // editing, and disabling Image also removes batches before a supplied Batch
 // switch is applied. This ordering lets an explicit Batch value determine its
 // final entry while protocols unrelated to these switches remain selected.
@@ -120,5 +119,4 @@ func ApplyLegacyGroupProtocolPatch(group *Group, patch *LegacyGroupProtocolPatch
 		set(protocol.ProtocolImageBatches, patch.Image)
 	}
 	set(protocol.ProtocolImageBatches, patch.Batch)
-	set(protocol.ProtocolLive, patch.Live)
 }

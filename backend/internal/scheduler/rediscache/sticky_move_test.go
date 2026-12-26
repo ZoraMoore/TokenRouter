@@ -72,7 +72,7 @@ func TestOpenAISessionMoveRespectsTargetCapacityAndMembership(t *testing.T) {
 	require.NoError(t, rdb.Set(ctx, schedulerProviderKey("88"),
 		`{"ID":88,"Platform":"openai","Type":"oauth","Status":"active","Schedulable":true,"Concurrency":1,"GroupIDs":[32]}`, 0).Err())
 	require.NoError(t, rdb.Set(ctx, openAISessionBindingKey(32, move.Hash), 121, 4*time.Minute).Err())
-	require.NoError(t, rdb.ZAdd(ctx, liveProviderSlotKey(88), redis.Z{Member: "existing-live-slot", Score: float64(time.Now().Unix())}).Err())
+	require.NoError(t, rdb.ZAdd(ctx, providerSlotKey(88), redis.Z{Member: "existing-slot", Score: float64(time.Now().Unix())}).Err())
 	batch := scheduler.OpenAISessionMoveBatch{JobID: "first", Number: 1, GroupID: 32, ProviderID: 88, Limit: 1, Moves: []scheduler.OpenAISessionMove{move}}
 	result, err := cache.ApplyOpenAISessionMoves(ctx, batch)
 	require.NoError(t, err)

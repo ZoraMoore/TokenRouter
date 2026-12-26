@@ -21,9 +21,7 @@ import (
 // private scheduler hints out of public JSON encoding.
 //
 // Scheduling combines active state, its manual switch, expiration policy,
-// temporary windows, and applicable quota dimensions. Shadow credential health
-// deliberately reads the shared parent's credential conditions separately from
-// that parent's global scheduling state. Injected clock and timezone loaders
+// temporary windows and quota. Injected clock and timezone loaders
 // default to standard-library functions when absent, and CloneRecord supplies
 // supported mutable copies when ownership crosses a cache or request.
 
@@ -67,12 +65,13 @@ const (
 	PlatformKimi        = capability.PlatformKimi
 	PlatformZhipu       = capability.PlatformZhipu
 	PlatformDeepseek    = capability.PlatformDeepseek
+	PlatformMinimax     = capability.PlatformMinimax
 	PlatformOpenCode    = capability.PlatformOpenCode
 	PlatformJev         = capability.PlatformJev
 
-	// Kimi, Zhipu, and DeepSeek access modes select the provider's endpoint
-	// defaults and usage policy. Coding mode remains a supplier classification
-	// even through a custom relay.
+	// Kimi, Zhipu, DeepSeek, and MiniMax access modes select the provider's
+	// endpoint defaults and usage policy. Coding mode remains a supplier
+	// classification even through a custom relay.
 	ProviderModePayG   = "payg"   // usage-based payment access mode
 	ProviderModeCoding = "coding" // subscription coding-plan access mode
 
@@ -96,11 +95,6 @@ const (
 	ProviderTypeBedrock        = capability.ProviderTypeBedrock        // AWS Bedrock credential type
 	ProviderTypeServiceAccount = capability.ProviderTypeServiceAccount // Google Service Account for Vertex AI.
 	ProviderTypeCosy           = capability.ProviderTypeCosy           // Qoder COSY protocol.
-
-	// Quota dimensions distinguish a provider's ordinary consumption window from
-	// the independent Spark window used by a credential-sharing shadow record.
-	QuotaDimensionGlobal = "global" // ordinary provider quota dimension
-	QuotaDimensionSpark  = "spark"  // shadow Spark quota dimension
 
 	// Antigravity privacy observations identify successful configuration or a
 	// failed attempt for management display and the platform privacy-success check.
@@ -195,8 +189,7 @@ type Record struct {
 	// value leaves this particular runtime backoff inactive for the current record.
 	OverloadUntil *time.Time
 	// TempUnschedulableUntil and TempUnschedulableReason describe a temporary
-	// suspension. The future deadline blocks both ordinary scheduling and shared
-	// parent credential health, while the reason supports maintenance diagnostics.
+	// suspension. A future deadline blocks scheduling until the window expires.
 	TempUnschedulableUntil  *time.Time // optional temporary suspension deadline
 	TempUnschedulableReason string     // recorded temporary suspension explanation
 	// QuotaAutoPaused is the runtime reader's observed threshold-pause result.
@@ -209,14 +202,7 @@ type Record struct {
 	SessionWindowStart  *time.Time // optional session usage window start
 	SessionWindowEnd    *time.Time // optional session usage window end
 	SessionWindowStatus string     // observed session usage window status
-	// ParentProviderID makes this record a credential shadow when nonnil.
-	// Credential resolution requires a nonshadow OpenAI OAuth parent for that link.
-	ParentProviderID *int64
-	// QuotaDimension identifies the usage window for this record. A blank value
-	// defaults to global, while the Spark shadow preset selects its separate
-	// dimension.
-	QuotaDimension string
-	GroupIDs       []int64 // persisted provider group associations
+	GroupIDs            []int64    // persisted provider group associations
 	// Now supplies provider-clock reads when injected; the now helper selects
 	// time.Now when absent.
 	Now func() time.Time `json:"-"`
@@ -379,30 +365,6 @@ func (r *Record) IsSchedulable() bool {
 	return true
 }
 
-// IsCredentialUsableForShadow evaluates the parent state shared by shadow
-// authentication and transport. Nil or inactive parents fail; expiration
-// matters when AutoPauseOnExpired is enabled, and a future temporary cooldown
-// also fails.
-//
-// The parent clock supplies one time for these comparisons. A shadow can still
-// use active credentials while the parent is manually unschedulable, globally
-// rate limited, or overloaded, because those fields govern the parent's
-// separate scheduling state. The shadow's own switch and quota are checked by
-// its scheduling path after parent credential health succeeds.
-func (r *Record) IsCredentialUsableForShadow() bool {
-	if r == nil || !r.IsActive() {
-		return false
-	}
-	now := r.now()
-	if r.AutoPauseOnExpired && r.ExpiresAt != nil && !now.Before(*r.ExpiresAt) {
-		return false
-	}
-	if r.TempUnschedulableUntil != nil && now.Before(*r.TempUnschedulableUntil) {
-		return false
-	}
-	return true
-}
-
 // IsRateLimited reports whether the provider's global rate-limit reset lies in
 // the future. A missing timestamp returns false, and equality with the provider
 // clock means that this rate-limit window has elapsed.
@@ -449,16 +411,16 @@ func (r *Record) IsGrokOAuth() bool {
 	return r.IsGrok() && r.Type == ProviderTypeOAuth
 }
 
-// IsOpenAICompatible identifies OpenAI, Grok, Kimi, Zhipu, and DeepSeek, and
-// OpenCode gateway families. Nil records return false; the platform
+// IsOpenAICompatible identifies OpenAI, Grok, Kimi, Zhipu, DeepSeek, MiniMax,
+// and OpenCode gateway families. Nil records return false; the platform
 // classification leaves provider-type and endpoint eligibility to the
 // route-specific checks.
 func (r *Record) IsOpenAICompatible() bool {
 	return r != nil && IsOpenAICompatible(r.Platform)
 }
 
-// IsOpenAICompatible classifies OpenAI, Grok, Kimi, Zhipu, and DeepSeek, and
-// OpenCode as the platforms whose text requests use the OpenAI-compatible
+// IsOpenAICompatible classifies OpenAI, Grok, Kimi, Zhipu, DeepSeek, MiniMax,
+// and OpenCode as the platforms whose text requests use the OpenAI-compatible
 // gateway family.
 func IsOpenAICompatible(platform string) bool {
 	return platform == PlatformOpenAI || platform == PlatformGrok || platform == PlatformOpenCode || platformRuleRegistry[platform].text != nil
@@ -871,9 +833,9 @@ func (r *Record) GetGrokRefreshToken() string {
 }
 
 // GetOpenAIApiKey reads api_key for an OpenAI API Key record. Other
-// platform/type combinations return empty; OpenAI-compatible Kimi, Zhipu, and
-// DeepSeek forwarding uses the separate GetOpenAIProtocolAPIKey accessor for
-// its platform classification.
+// platform/type combinations return empty; OpenAI-compatible Kimi, Zhipu,
+// DeepSeek, and MiniMax forwarding uses the separate GetOpenAIProtocolAPIKey
+// accessor for its platform classification.
 func (r *Record) GetOpenAIApiKey() string {
 	if !r.IsOpenAIApiKey() {
 		return ""
@@ -881,10 +843,10 @@ func (r *Record) GetOpenAIApiKey() string {
 	return r.GetCredential("api_key")
 }
 
-// GetOpenAIProtocolAPIKey returns an API Key for OpenAI, Kimi, Zhipu, and
-// DeepSeek, or OpenCode forwarding. Nil records and compatible records using
-// another authentication type return empty; OpenAI delegates to its
-// platform-specific API Key accessor.
+// GetOpenAIProtocolAPIKey returns an API Key for OpenAI, Kimi, Zhipu,
+// DeepSeek, MiniMax, or OpenCode forwarding. Nil records and compatible
+// records using another authentication type return empty; OpenAI delegates to
+// its platform-specific API Key accessor.
 func (r *Record) GetOpenAIProtocolAPIKey() string {
 	if r == nil {
 		return ""
@@ -1087,24 +1049,4 @@ func (r *Record) IsOveragesEnabled() bool {
 		}
 	}
 	return false
-}
-
-// IsShadow reports whether a provider record names a credential parent. Nil
-// records return false, and a nonnil parent pointer counts before the linked
-// parent's identity or health has been validated.
-func (r *Record) IsShadow() bool { return r != nil && r.ParentProviderID != nil }
-
-// IsCredentialShadow identifies records whose credential operations resolve
-// through their parent. Nil records return false; this classification follows
-// any nonnil ParentProviderID, leaving parent validation to ResolveCredentialRecord.
-func (r *Record) IsCredentialShadow() bool { return r.IsShadow() }
-
-// QuotaDimensionOrDefault returns the provider's saved usage dimension. Nil
-// records and blank or whitespace-only dimensions select global; any nonblank
-// value retains its original text for the usage consumer.
-func (r *Record) QuotaDimensionOrDefault() string {
-	if r == nil || strings.TrimSpace(r.QuotaDimension) == "" {
-		return QuotaDimensionGlobal
-	}
-	return r.QuotaDimension
 }

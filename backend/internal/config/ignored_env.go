@@ -35,6 +35,7 @@ var (
 	// retiredEnvironmentNames includes ignored settings that no longer have decoded
 	// fields, along with retired direct readers and WeChat compatibility inputs.
 	retiredEnvironmentNames = []string{
+		"GATEWAY_LIVE_MAX_SESSION_DURATION_SECONDS",
 		"GATEWAY_OPENAI_WS_ALLOW_STORE_RECOVERY",
 		"GATEWAY_OPENAI_WS_APIKEY_ENABLED",
 		"GATEWAY_OPENAI_WS_ENABLED",

@@ -255,18 +255,18 @@ func (s *GroupAdmin) CreateGroup(ctx context.Context, input *CreateGroupInput) (
 		AllowedProtocols:                allowedClientProtocols,
 		ProtocolFallbacks:               input.ProtocolFallbacks,
 		ResponsesImagePolicy:            input.ResponsesImagePolicy,
-		AllowLive:                       input.AllowLive,
-		ForceOpenAIFast:                 input.ForceOpenAIFast,
-		OpenAIFastPolicy:                fastPolicy,
-		RequireOAuthOnly:                input.RequireOAuthOnly,
-		RequirePrivacySet:               input.RequirePrivacySet,
-		DefaultMappedModel:              input.DefaultMappedModel,
-		ModelsListConfig:                NormalizeGroupModelsListConfig(input.ModelsListConfig),
-		AvailabilityProbeConfig:         availabilityProbeConfig,
-		RPMLimit:                        input.RPMLimit,
-		MaxReasoningEffort:              maxReasoningEffort,
-		MaxReasoningEffortOverLimit:     maxReasoningEffortOverLimit,
-		ReasoningEffortMappings:         reasoningEffortMappings,
+
+		ForceOpenAIFast:             input.ForceOpenAIFast,
+		OpenAIFastPolicy:            fastPolicy,
+		RequireOAuthOnly:            input.RequireOAuthOnly,
+		RequirePrivacySet:           input.RequirePrivacySet,
+		DefaultMappedModel:          input.DefaultMappedModel,
+		ModelsListConfig:            NormalizeGroupModelsListConfig(input.ModelsListConfig),
+		AvailabilityProbeConfig:     availabilityProbeConfig,
+		RPMLimit:                    input.RPMLimit,
+		MaxReasoningEffort:          maxReasoningEffort,
+		MaxReasoningEffortOverLimit: maxReasoningEffortOverLimit,
+		ReasoningEffortMappings:     reasoningEffortMappings,
 	}
 	SanitizeGroupMessagesDispatchFields(group)
 	SanitizeGroupOpenAIFast(group)
@@ -285,7 +285,7 @@ func (s *GroupAdmin) CreateGroup(ctx context.Context, input *CreateGroupInput) (
 	}
 	var legacy *LegacyGroupProtocolPatch
 	if input.AllowedProtocols == nil || input.LegacyProtocolInput {
-		legacy = &LegacyGroupProtocolPatch{Image: &group.AllowImageGeneration, Batch: &group.AllowBatchImageGeneration, Live: &group.AllowLive}
+		legacy = &LegacyGroupProtocolPatch{Image: &group.AllowImageGeneration, Batch: &group.AllowBatchImageGeneration}
 	}
 	if err := NormalizeGroupProtocolPolicy(group, legacy); err != nil {
 		return nil, err
@@ -586,9 +586,6 @@ func (s *GroupAdmin) UpdateGroup(ctx context.Context, id int64, input *UpdateGro
 		group.SupportedModelScopes = *input.SupportedModelScopes
 	}
 
-	if input.AllowLive != nil {
-		group.AllowLive = *input.AllowLive
-	}
 	if input.OpenAIFastPolicy != nil || input.ForceOpenAIFast != nil {
 		legacyForce := input.ForceOpenAIFast != nil && *input.ForceOpenAIFast
 		policy, err := ResolveGroupOpenAIFastPolicyInput(input.OpenAIFastPolicy, legacyForce)
@@ -661,7 +658,7 @@ func (s *GroupAdmin) UpdateGroup(ctx context.Context, id int64, input *UpdateGro
 	}
 	var legacy *LegacyGroupProtocolPatch
 	if input.AllowedProtocols == nil || input.LegacyProtocolInput {
-		legacy = &LegacyGroupProtocolPatch{Image: input.AllowImageGeneration, Live: input.AllowLive}
+		legacy = &LegacyGroupProtocolPatch{Image: input.AllowImageGeneration}
 		if input.AllowBatchImageGeneration != nil {
 			legacy.Batch = &group.AllowBatchImageGeneration
 		}

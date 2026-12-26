@@ -80,8 +80,6 @@ type Group struct {
 	ProtocolFallbacks map[protocol.ProtocolID][]protocol.ProtocolID `json:"protocol_fallbacks,omitempty"`
 	// ResponsesImagePolicy holds the value of the "responses_image_policy" field.
 	ResponsesImagePolicy string `json:"responses_image_policy,omitempty"`
-	// Allows Live access through this OpenAI group
-	AllowLive bool `json:"allow_live,omitempty"`
 	// Group acceleration policy: follow_request/force_priority/force_ultrafast/force_off
 	OpenaiFastPolicy string `json:"openai_fast_policy,omitempty"`
 	// Forces service_tier=priority on requests through this OpenAI group
@@ -225,7 +223,7 @@ func (*Group) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case group.FieldLocalization, group.FieldAdvancedSchedulerOverrides, group.FieldRoutingPolicy, group.FieldModelRouting, group.FieldSupportedModelScopes, group.FieldAllowedProtocols, group.FieldProtocolFallbacks, group.FieldModelsListConfig, group.FieldAvailabilityProbeConfig, group.FieldReasoningEffortMappings:
 			values[i] = new([]byte)
-		case group.FieldIsExclusive, group.FieldAllowImageGeneration, group.FieldAllowBatchImageGeneration, group.FieldClaudeCodeOnly, group.FieldModelRoutingEnabled, group.FieldMcpXMLInject, group.FieldAllowMessagesDispatch, group.FieldAllowLive, group.FieldForceOpenaiFast, group.FieldRequireOauthOnly, group.FieldRequirePrivacySet, group.FieldSessionIsolationEnabled:
+		case group.FieldIsExclusive, group.FieldAllowImageGeneration, group.FieldAllowBatchImageGeneration, group.FieldClaudeCodeOnly, group.FieldModelRoutingEnabled, group.FieldMcpXMLInject, group.FieldAllowMessagesDispatch, group.FieldForceOpenaiFast, group.FieldRequireOauthOnly, group.FieldRequirePrivacySet, group.FieldSessionIsolationEnabled:
 			values[i] = new(sql.NullBool)
 		case group.FieldRateMultiplier:
 			values[i] = new(sql.NullFloat64)
@@ -449,12 +447,6 @@ func (_m *Group) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field responses_image_policy", values[i])
 			} else if value.Valid {
 				_m.ResponsesImagePolicy = value.String
-			}
-		case group.FieldAllowLive:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field allow_live", values[i])
-			} else if value.Valid {
-				_m.AllowLive = value.Bool
 			}
 		case group.FieldOpenaiFastPolicy:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -713,9 +705,6 @@ func (_m *Group) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("responses_image_policy=")
 	builder.WriteString(_m.ResponsesImagePolicy)
-	builder.WriteString(", ")
-	builder.WriteString("allow_live=")
-	builder.WriteString(fmt.Sprintf("%v", _m.AllowLive))
 	builder.WriteString(", ")
 	builder.WriteString("openai_fast_policy=")
 	builder.WriteString(_m.OpenaiFastPolicy)

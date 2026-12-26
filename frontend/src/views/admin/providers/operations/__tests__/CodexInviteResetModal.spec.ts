@@ -181,10 +181,9 @@ describe('CodexInviteResetModal', () => {
     expect(sendInviteMock).toHaveBeenCalledTimes(1)
   })
 
-  it('影子或 API Key 提供商不读取邀请资格', async () => {
+  it('API Key 提供商不读取邀请资格', async () => {
     const wrapper = mountModal()
-    await wrapper.setProps({ show: true, provider: { ...provider, parent_provider_id: 1 } as any })
-    await wrapper.setProps({ provider: { ...provider, type: 'apikey' } as any })
+    await wrapper.setProps({ show: true, provider: { ...provider, type: 'apikey' } as any })
     await flushPromises()
     expect(getStatusMock).not.toHaveBeenCalled()
   })

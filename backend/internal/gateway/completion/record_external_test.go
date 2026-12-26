@@ -2943,11 +2943,8 @@ func TestOpenAIGatewayServiceRecordUsage_GPT56SeparatesCacheWriteForBillingAndSt
 }
 
 // TestOpenAIGatewayServiceRecordUsage_LongContextBillingIgnoresLegacyProviderExtra
-// varies absent, false, true, and shadow-provider legacy long-context flags
-// against a parsed ladder catalogue. It checks identical ladder costs and
-// parent lookup only for the shadow fixture.
+// verifies identical ladder costs across legacy flag settings.
 func TestOpenAIGatewayServiceRecordUsage_LongContextBillingIgnoresLegacyProviderExtra(t *testing.T) {
-	parentID := int64(4016)
 	tests := []struct {
 		name     string               // fixture scenario label
 		provider *providercore.Record // executing provider and flags
@@ -2955,20 +2952,11 @@ func TestOpenAIGatewayServiceRecordUsage_LongContextBillingIgnoresLegacyProvider
 		{name: "missing legacy value", provider: &providercore.Record{ID: 3014, Platform: capability.PlatformOpenAI}},
 		{name: "legacy false", provider: &providercore.Record{ID: 3015, Platform: capability.PlatformOpenAI, Extra: map[string]any{"openai_long_context_billing_enabled": false}}},
 		{name: "legacy true", provider: &providercore.Record{ID: 3016, Platform: capability.PlatformOpenAI, Extra: map[string]any{"openai_long_context_billing_enabled": true}}},
-		{name: "spark shadow", provider: &providercore.Record{
-			ID:               3017,
-			Platform:         capability.PlatformOpenAI,
-			Type:             capability.ProviderTypeOAuth,
-			ParentProviderID: &parentID,
-			QuotaDimension:   providercore.QuotaDimensionSpark,
-			Extra:            map[string]any{"openai_long_context_billing_enabled": false},
-		}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			usageRepo := &completiontestkit.UsageLogStore{Inserted: true}
-			providerRepo := &completiontestkit.ProviderLookup{Provider: &providercore.Record{ID: parentID, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth}}
 			svc := newOpenAIRecordUsageServiceForTest(
 				usageRepo,
 				&completiontestkit.UserStore{},
@@ -2976,13 +2964,6 @@ func TestOpenAIGatewayServiceRecordUsage_LongContextBillingIgnoresLegacyProvider
 				nil,
 			)
 			swapInOpenAILadderCatalog(t, svc)
-			svc.ProviderLookup = func(ctx context.Context, id int64) (*providercore.Record, error) {
-				value,
-
-					err := providerRepo.
-					GetByID(ctx, id)
-				return value, err
-			}
 
 			err := svc.RecordOpenAI(context.Background(), &gatewaycapture.OpenAICapture{
 				Result: &forwardcore.OpenAIResult{
@@ -3009,13 +2990,6 @@ func TestOpenAIGatewayServiceRecordUsage_LongContextBillingIgnoresLegacyProvider
 			billingRepo := requireOpenAIRecordUsageBillingRepoStub(t, svc)
 			require.Equal(t, 1, billingRepo.Calls)
 			require.InDelta(t, usageRepo.LastLog.ActualCost, billingRepo.LastCmd.BillableAmountUSD, 1e-10)
-			// The shadow fixture requests a credential parent; the parsed catalogue and
-			// default long-context setting supply the same ladder prices in every scenario.
-			wantProviderRepoCalls := 0
-			if tt.provider.IsShadow() {
-				wantProviderRepoCalls = 1
-			}
-			require.Equal(t, wantProviderRepoCalls, providerRepo.Calls)
 		})
 	}
 }
@@ -4630,62 +4604,6 @@ func TestOpenAIGatewayServiceRecordUsage_CodexDefaultEchoKeepsFastBilling(t *tes
 	}
 }
 
-// TestOpenAIGatewayServiceRecordUsage_ShadowUsesParentCredentialTierContract
-// supplies an API-key shadow whose credential parent is OAuth-like. It checks
-// one parent read and retention of premium tier/base cost despite the upstream
-// default echo.
-func TestOpenAIGatewayServiceRecordUsage_ShadowUsesParentCredentialTierContract(t *testing.T) {
-	usageRepo := &completiontestkit.UsageLogStore{Inserted: true}
-	svc := newOpenAIRecordUsageServiceForTest(
-		usageRepo,
-		&completiontestkit.UserStore{},
-		&completiontestkit.SubscriptionStore{},
-		nil,
-	)
-	parentID := int64(9001)
-	providerRepo := &completiontestkit.ProviderLookup{Provider: &providercore.Record{
-		ID: parentID, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth,
-	}}
-	svc.ProviderLookup = func(ctx context.Context, id int64) (*providercore.Record, error) {
-		value,
-
-			err := providerRepo.
-			GetByID(ctx, id)
-		return value, err
-	}
-
-	serviceTier := "priority"
-	tokens := pricing.UsageTokens{InputTokens: 100, OutputTokens: 50}
-
-	err := svc.RecordOpenAI(context.Background(), &gatewaycapture.OpenAICapture{
-		Result: &forwardcore.OpenAIResult{
-			RequestID:                   "resp_shadow_codex_default_echo",
-			ServiceTier:                 &serviceTier,
-			UpstreamResponseServiceTier: "default",
-			Usage:                       openai.ForwardUsage{InputTokens: tokens.InputTokens, OutputTokens: tokens.OutputTokens},
-			Model:                       "gpt-5.6-sol",
-			Duration:                    time.Second,
-		},
-		APIKey: &apikey.APIKey{ID: 1020},
-		User:   &identity.User{ID: 2020},
-		Provider: &providercore.Record{
-			ID: 3020, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey,
-			ParentProviderID: &parentID,
-		},
-	})
-
-	require.NoError(t, err)
-	require.Equal(t, 1, providerRepo.Calls)
-	require.NotNil(t, usageRepo.LastLog)
-	require.NotNil(t, usageRepo.LastLog.ServiceTier)
-	require.Equal(t, "priority", *usageRepo.LastLog.ServiceTier)
-
-	fastCost, calcErr := svc.Dependencies.Calculator.CalculateCostWithServiceTier("gpt-5.6-sol", tokens, 1.0, "priority")
-	require.NoError(t, calcErr)
-	// Floating-point comparisons allow rounding from price and multiplier arithmetic.
-	require.InDelta(t, fastCost.TotalCost, usageRepo.LastLog.TotalCost, 1e-10)
-}
-
 // TestOpenAIGatewayServiceRecordUsage_FreeOpenAIFastChargesStandard enables
 // free Fast with manual premium prices and a fractional group factor. It checks
 // premium TotalCost, standard user ActualCost, retained tier, and standard
@@ -4914,7 +4832,7 @@ func newOpenAIRecordUsageServiceForTest(logs usagecore.UsageLogRepository, _ ide
 // newOpenAIRecordUsageServiceWithBillingRepoForTest binds supplied funds and
 // analysis delegates with an optional balance-rate reader. The legacy
 // user/subscription arguments are unused, and the returned mutable fixture lets
-// tests install their own prices or parent lookup.
+// tests install their own prices.
 func newOpenAIRecordUsageServiceWithBillingRepoForTest(logs usagecore.UsageLogRepository, funds completion.Store, _ identity.UserRepository, _ billing.UserSubscriptionRepository, rates billing.UserGroupRateRepository) *completiontestkit.Recording {
 	return completiontestkit.NewRecording(logs, funds, rates, false)
 }
@@ -5059,7 +4977,7 @@ func TestRecordFundingPricingInstant(t *testing.T) {
 					},
 				},
 			}
-			recorder := svc.Core(nil, tc.openAI)
+			recorder := svc.Core(nil)
 			if tc.openAI {
 				require.NoError(t, recorder.RecordOpenAI(t.Context(), input))
 			} else {

@@ -69,10 +69,6 @@ func TestSupportsStateProbe(t *testing.T) {
 	record.Credentials = map[string]any{UpstreamProtocolsKey: []string{}}
 	require.False(t, SupportsStateProbe(record))
 	record.Credentials = nil
-	parent := int64(1)
-	record.ParentProviderID = &parent
-	require.False(t, SupportsStateProbe(record))
-	record.ParentProviderID = nil
 	record.Type = ProviderTypeAPIKey
 	require.False(t, SupportsStateProbe(record))
 	for _, model := range []string{"", "gpt-image-1", "openai/text-embedding-3-large", "https://private.example", "gpt\nx"} {

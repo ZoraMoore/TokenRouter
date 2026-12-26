@@ -400,10 +400,11 @@ func TestCodexInviteResetServiceUncertainSendDoesNotRetryOrExposeResponse(t *tes
 	}
 }
 
-func TestCodexInviteResetServiceRejectsUnsupportedAndShadowAccounts(t *testing.T) {
-	parentID := int64(1)
+// TestCodexInviteResetServiceRejectsUnsupportedAccounts uses an API Key provider
+// for OAuth-only reset operations. Status reads, invitation requests and credit
+// use must stop before any upstream call.
+func TestCodexInviteResetServiceRejectsUnsupportedAccounts(t *testing.T) {
 	for _, p := range []*providercore.Record{
-		{ID: 2, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth, ParentProviderID: &parentID},
 		{ID: 3, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeAPIKey},
 	} {
 		up := &codexInviteResetHTTPUpstreamStub{}

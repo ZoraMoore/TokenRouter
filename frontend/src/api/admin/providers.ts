@@ -29,7 +29,6 @@ import type {
   ProviderReloginPreviewItem,
   ProviderUsageInfo,
   ProviderUsageStatsResponse,
-  SparkShadowCreatePayload,
   Sub2APIDataPayload,
   SyncUpstreamModelsResult,
   SyncUpstreamPreviewParams,
@@ -1009,17 +1008,6 @@ export async function resetOpenAIQuota(id: number): Promise<OpenAIQuotaResetResu
 }
 
 /**
- * createSparkShadow submits spark shadow and returns the server response data.
- */
-export async function createSparkShadow(
-  parentId: number,
-  payload: SparkShadowCreatePayload,
-): Promise<Provider> {
-  const { data } = await apiClient.post<Provider>(`/admin/providers/${parentId}/shadow`, payload)
-  return data
-}
-
-/**
  * getOllamaCloudUsageSettings retrieves ollama cloud usage settings and returns
  * the server response data.
  */
@@ -1218,7 +1206,6 @@ export const providersAPI = {
   refreshOpenAIQuota,
   resetOpenAIQuota,
   revertProxyFallback,
-  createSparkShadow,
   getOllamaCloudUsageSettings,
   updateOllamaCloudUsageSettings,
   getOllamaCloudUsage,

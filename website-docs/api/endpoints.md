@@ -142,3 +142,19 @@ curl https://api.scienceedu.me/v1/models \
 - [快速开始](/guide/quickstart)：按客户端选择接入方式；
 - [常见问题](/help/faq)：连接与使用中的常见问题；
 - [错误处理与排查](/api/errors)：HTTP 错误与请求失败处理。
+
+## MiniMax 与 DeepSeek 工具
+
+分组开放 MiniMax 模型后，可用 Chat Completions、Responses 或 Messages。具体可用模型和协议以当前分组为准。
+
+DeepSeek 独立工具用普通 API Key。每个接口都使用 `POST`，请求省略 `model`。分组需要开放对应的工具权限。
+
+| 接口 | 请求内容 | 计量单位 |
+| --- | --- | --- |
+| `/v1/tools/search` | 网页搜索或文搜图传 `query`，以图搜图传 `image` | 有结果的调用次数 |
+| `/v1/tools/fetch` | 网页地址 `url` | 提取到正文的调用次数 |
+| `/v1/tools/ocr` | 表单文件 `file` 和识别用途 `purpose` | 页数 |
+| `/v1/tools/tts` | 文字 `text` 和音色 `voice_id` | 字符数 |
+| `/v1/tools/asr` | 表单音频文件 `file` | 音频时长 |
+
+搜索的 `type` 可选 `text`、`text_to_image`、`image_to_image`。搜图返回匹配的已有图片和来源页。以图搜图时使用 `image.url` 或 `image.base64`，二选一。Base64 内容不带 Data URL 前缀。

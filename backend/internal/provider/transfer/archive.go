@@ -20,9 +20,7 @@ import (
 // Individual provider entries permit extension fields and represent optional
 // values with pointers. Their importer converts omission into the creation
 // API's defaults and resolves proxy keys after importing proxies. Exports can
-// include plaintext credentials and omit Spark shadows, whose parent
-// relationship and independent state cannot be reconstructed from this entry
-// format; the skipped count is informational.
+// include plaintext credentials.
 
 // Archive validation accepts these product identifiers only at the supported
 // version, keeping historical naming compatible while requiring the
@@ -54,10 +52,7 @@ type DataPayload struct {
 	// arrays are valid archives. Archive.Import processes proxies before providers
 	// so each provider can resolve its proxy key against that import result.
 	Proxies   []DataProxy    `json:"proxies"`   // exported proxy connection entries
-	Providers []DataProvider `json:"providers"` // exported root provider entries
-	// SkippedShadows reports how many Spark shadow providers export excluded.
-	// Import ignores this informational count; zero is omitted for compatibility.
-	SkippedShadows int `json:"skipped_shadows,omitempty"`
+	Providers []DataProvider `json:"providers"` // exported provider entries
 }
 
 // Sub2APIDataPayload 是 Sub2API 的账号文件。导出省略类型和版本，导入也接受带版本 1 标识的文件。
@@ -70,9 +65,7 @@ type Sub2APIDataPayload struct {
 	SkippedShadows int            `json:"skipped_shadows,omitempty"`
 }
 
-// DataProvider 用于管理员备份导出，Credentials 包含凭据原文。
-// 格式不包含 parent_provider_id 或 quota_dimension，导入要求凭据非空，无法重建影子的父子链接。
-// Spark 影子及其独立优先级、并发、分组和状态不在导出范围，前端会提示跳过的影子数量。
+// DataProvider carries one administrator export entry, including its plaintext credentials.
 type DataProvider struct {
 	Name string `json:"name"` // provider display name text
 	// Notes is passed through archive cloning and normalized by provider
@@ -213,11 +206,15 @@ func (p *DataPayload) UnmarshalJSON(data []byte) error {
 		if value.Proxies == nil {
 			value.Proxies = []DataProxy{}
 		}
-		*p = DataPayload{Type: DataType, Version: DataVersion, ExportedAt: value.ExportedAt, Proxies: value.Proxies, Providers: value.Accounts, SkippedShadows: value.SkippedShadows}
+		*p = DataPayload{Type: DataType, Version: DataVersion, ExportedAt: value.ExportedAt, Proxies: value.Proxies, Providers: value.Accounts}
 		return nil
 	}
 	type payload DataPayload
-	var value payload
+	var value struct {
+		payload
+		// Older v2 exports included this informational count. Discard it on import.
+		SkippedShadows int `json:"skipped_shadows"`
+	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	// Reject retired or misspelled outer collections before import consumes them;
 	// provider-entry decoding remains extensible through its separate
@@ -226,6 +223,6 @@ func (p *DataPayload) UnmarshalJSON(data []byte) error {
 	if err := decoder.Decode(&value); err != nil {
 		return err
 	}
-	*p = DataPayload(value)
+	*p = DataPayload(value.payload)
 	return nil
 }

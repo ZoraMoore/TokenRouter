@@ -16,27 +16,25 @@
         <span v-if="data">{{ availableResetCount }}</span>
       </button>
 
-      <template v-if="!isShadow">
-        <button
-          type="button"
-          data-testid="quota-reset"
-          class="inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-400 dark:hover:bg-amber-900/20"
-          :disabled="!canReset"
-          :title="resetTitle"
-          @click="confirming = true"
-        >
-          {{ t('common.reset') }}
-        </button>
-        <button
-          type="button"
-          data-testid="quota-invite"
-          class="inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5 text-xs font-medium text-primary-600 hover:bg-primary-50 disabled:opacity-50 dark:text-primary-500 dark:hover:bg-primary-500/8"
-          :disabled="resetting"
-          @click="emit('invite-reset', provider)"
-        >
-          {{ t('admin.providers.openaiQuotaReset.invite') }}
-        </button>
-      </template>
+      <button
+        type="button"
+        data-testid="quota-reset"
+        class="inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-400 dark:hover:bg-amber-900/20"
+        :disabled="!canReset"
+        :title="resetTitle"
+        @click="confirming = true"
+      >
+        {{ t('common.reset') }}
+      </button>
+      <button
+        type="button"
+        data-testid="quota-invite"
+        class="inline-flex items-center gap-1 rounded-compact px-1.5 py-0.5 text-xs font-medium text-primary-600 hover:bg-primary-50 disabled:opacity-50 dark:text-primary-500 dark:hover:bg-primary-500/8"
+        :disabled="resetting"
+        @click="emit('invite-reset', provider)"
+      >
+        {{ t('admin.providers.openaiQuotaReset.invite') }}
+      </button>
       <slot />
     </div>
 
@@ -168,7 +166,6 @@ const loading = ref(false)
 const resetting = ref(false)
 const confirming = ref(false)
 const message = ref('')
-const isShadow = computed(() => props.provider.parent_provider_id != null)
 let generation = 0
 const error = ref<string | null>(null)
 const warning = ref<string | null>(null)
@@ -236,12 +233,7 @@ const availableResetCount = computed(
   () => data.value?.rate_limit_reset_credits?.available_count ?? 0,
 )
 const canReset = computed(
-  () =>
-    visible.value &&
-    !isShadow.value &&
-    !loading.value &&
-    !resetting.value &&
-    availableResetCount.value > 0,
+  () => visible.value && !loading.value && !resetting.value && availableResetCount.value > 0,
 )
 const resetTitle = computed(() =>
   t(
@@ -438,7 +430,7 @@ const handleReset = async () => {
 }
 
 watch(
-  [() => props.provider.id, visible, isShadow],
+  [() => props.provider.id, visible],
   () => {
     generation++
     data.value = readCachedResetCredits(props.provider)

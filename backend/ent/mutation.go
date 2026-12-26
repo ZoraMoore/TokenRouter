@@ -20964,7 +20964,6 @@ type GroupMutation struct {
 	appendallowed_protocols                 []protocol.ProtocolID
 	protocol_fallbacks                      *map[protocol.ProtocolID][]protocol.ProtocolID
 	responses_image_policy                  *string
-	allow_live                              *bool
 	openai_fast_policy                      *string
 	force_openai_fast                       *bool
 	require_oauth_only                      *bool
@@ -22411,42 +22410,6 @@ func (m *GroupMutation) ResetResponsesImagePolicy() {
 	m.responses_image_policy = nil
 }
 
-// SetAllowLive sets the "allow_live" field.
-func (m *GroupMutation) SetAllowLive(b bool) {
-	m.allow_live = &b
-}
-
-// AllowLive returns the value of the "allow_live" field in the mutation.
-func (m *GroupMutation) AllowLive() (r bool, exists bool) {
-	v := m.allow_live
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldAllowLive returns the old "allow_live" field's value of the Group entity.
-// If the Group object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *GroupMutation) OldAllowLive(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldAllowLive is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldAllowLive requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldAllowLive: %w", err)
-	}
-	return oldValue.AllowLive, nil
-}
-
-// ResetAllowLive resets all changes to the "allow_live" field.
-func (m *GroupMutation) ResetAllowLive() {
-	m.allow_live = nil
-}
-
 // SetOpenaiFastPolicy sets the "openai_fast_policy" field.
 func (m *GroupMutation) SetOpenaiFastPolicy(s string) {
 	m.openai_fast_policy = &s
@@ -23272,7 +23235,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 42)
+	fields := make([]string, 0, 41)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -23359,9 +23322,6 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.responses_image_policy != nil {
 		fields = append(fields, group.FieldResponsesImagePolicy)
-	}
-	if m.allow_live != nil {
-		fields = append(fields, group.FieldAllowLive)
 	}
 	if m.openai_fast_policy != nil {
 		fields = append(fields, group.FieldOpenaiFastPolicy)
@@ -23465,8 +23425,6 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.ProtocolFallbacks()
 	case group.FieldResponsesImagePolicy:
 		return m.ResponsesImagePolicy()
-	case group.FieldAllowLive:
-		return m.AllowLive()
 	case group.FieldOpenaiFastPolicy:
 		return m.OpenaiFastPolicy()
 	case group.FieldForceOpenaiFast:
@@ -23558,8 +23516,6 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldProtocolFallbacks(ctx)
 	case group.FieldResponsesImagePolicy:
 		return m.OldResponsesImagePolicy(ctx)
-	case group.FieldAllowLive:
-		return m.OldAllowLive(ctx)
 	case group.FieldOpenaiFastPolicy:
 		return m.OldOpenaiFastPolicy(ctx)
 	case group.FieldForceOpenaiFast:
@@ -23795,13 +23751,6 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetResponsesImagePolicy(v)
-		return nil
-	case group.FieldAllowLive:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetAllowLive(v)
 		return nil
 	case group.FieldOpenaiFastPolicy:
 		v, ok := value.(string)
@@ -24154,9 +24103,6 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldResponsesImagePolicy:
 		m.ResetResponsesImagePolicy()
-		return nil
-	case group.FieldAllowLive:
-		m.ResetAllowLive()
 		return nil
 	case group.FieldOpenaiFastPolicy:
 		m.ResetOpenaiFastPolicy()
@@ -34646,18 +34592,12 @@ type ProviderMutation struct {
 	session_window_start        *time.Time
 	session_window_end          *time.Time
 	session_window_status       *string
-	quota_dimension             *provider.QuotaDimension
 	clearedFields               map[string]struct{}
 	groups                      map[int64]struct{}
 	removedgroups               map[int64]struct{}
 	clearedgroups               bool
 	proxy                       *int64
 	clearedproxy                bool
-	parent                      *int64
-	clearedparent               bool
-	children                    map[int64]struct{}
-	removedchildren             map[int64]struct{}
-	clearedchildren             bool
 	usage_logs                  map[int64]struct{}
 	removedusage_logs           map[int64]struct{}
 	clearedusage_logs           bool
@@ -36118,91 +36058,6 @@ func (m *ProviderMutation) ResetSessionWindowStatus() {
 	delete(m.clearedFields, provider.FieldSessionWindowStatus)
 }
 
-// SetParentProviderID sets the "parent_provider_id" field.
-func (m *ProviderMutation) SetParentProviderID(i int64) {
-	m.parent = &i
-}
-
-// ParentProviderID returns the value of the "parent_provider_id" field in the mutation.
-func (m *ProviderMutation) ParentProviderID() (r int64, exists bool) {
-	v := m.parent
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldParentProviderID returns the old "parent_provider_id" field's value of the Provider entity.
-// If the Provider object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ProviderMutation) OldParentProviderID(ctx context.Context) (v *int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldParentProviderID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldParentProviderID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldParentProviderID: %w", err)
-	}
-	return oldValue.ParentProviderID, nil
-}
-
-// ClearParentProviderID clears the value of the "parent_provider_id" field.
-func (m *ProviderMutation) ClearParentProviderID() {
-	m.parent = nil
-	m.clearedFields[provider.FieldParentProviderID] = struct{}{}
-}
-
-// ParentProviderIDCleared returns if the "parent_provider_id" field was cleared in this mutation.
-func (m *ProviderMutation) ParentProviderIDCleared() bool {
-	_, ok := m.clearedFields[provider.FieldParentProviderID]
-	return ok
-}
-
-// ResetParentProviderID resets all changes to the "parent_provider_id" field.
-func (m *ProviderMutation) ResetParentProviderID() {
-	m.parent = nil
-	delete(m.clearedFields, provider.FieldParentProviderID)
-}
-
-// SetQuotaDimension sets the "quota_dimension" field.
-func (m *ProviderMutation) SetQuotaDimension(pd provider.QuotaDimension) {
-	m.quota_dimension = &pd
-}
-
-// QuotaDimension returns the value of the "quota_dimension" field in the mutation.
-func (m *ProviderMutation) QuotaDimension() (r provider.QuotaDimension, exists bool) {
-	v := m.quota_dimension
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldQuotaDimension returns the old "quota_dimension" field's value of the Provider entity.
-// If the Provider object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ProviderMutation) OldQuotaDimension(ctx context.Context) (v provider.QuotaDimension, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldQuotaDimension is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldQuotaDimension requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldQuotaDimension: %w", err)
-	}
-	return oldValue.QuotaDimension, nil
-}
-
-// ResetQuotaDimension resets all changes to the "quota_dimension" field.
-func (m *ProviderMutation) ResetQuotaDimension() {
-	m.quota_dimension = nil
-}
-
 // AddGroupIDs adds the "groups" edge to the Group entity by ids.
 func (m *ProviderMutation) AddGroupIDs(ids ...int64) {
 	if m.groups == nil {
@@ -36282,100 +36137,6 @@ func (m *ProviderMutation) ProxyIDs() (ids []int64) {
 func (m *ProviderMutation) ResetProxy() {
 	m.proxy = nil
 	m.clearedproxy = false
-}
-
-// SetParentID sets the "parent" edge to the Provider entity by id.
-func (m *ProviderMutation) SetParentID(id int64) {
-	m.parent = &id
-}
-
-// ClearParent clears the "parent" edge to the Provider entity.
-func (m *ProviderMutation) ClearParent() {
-	m.clearedparent = true
-	m.clearedFields[provider.FieldParentProviderID] = struct{}{}
-}
-
-// ParentCleared reports if the "parent" edge to the Provider entity was cleared.
-func (m *ProviderMutation) ParentCleared() bool {
-	return m.ParentProviderIDCleared() || m.clearedparent
-}
-
-// ParentID returns the "parent" edge ID in the mutation.
-func (m *ProviderMutation) ParentID() (id int64, exists bool) {
-	if m.parent != nil {
-		return *m.parent, true
-	}
-	return
-}
-
-// ParentIDs returns the "parent" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// ParentID instead. It exists only for internal usage by the builders.
-func (m *ProviderMutation) ParentIDs() (ids []int64) {
-	if id := m.parent; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetParent resets all changes to the "parent" edge.
-func (m *ProviderMutation) ResetParent() {
-	m.parent = nil
-	m.clearedparent = false
-}
-
-// AddChildIDs adds the "children" edge to the Provider entity by ids.
-func (m *ProviderMutation) AddChildIDs(ids ...int64) {
-	if m.children == nil {
-		m.children = make(map[int64]struct{})
-	}
-	for i := range ids {
-		m.children[ids[i]] = struct{}{}
-	}
-}
-
-// ClearChildren clears the "children" edge to the Provider entity.
-func (m *ProviderMutation) ClearChildren() {
-	m.clearedchildren = true
-}
-
-// ChildrenCleared reports if the "children" edge to the Provider entity was cleared.
-func (m *ProviderMutation) ChildrenCleared() bool {
-	return m.clearedchildren
-}
-
-// RemoveChildIDs removes the "children" edge to the Provider entity by IDs.
-func (m *ProviderMutation) RemoveChildIDs(ids ...int64) {
-	if m.removedchildren == nil {
-		m.removedchildren = make(map[int64]struct{})
-	}
-	for i := range ids {
-		delete(m.children, ids[i])
-		m.removedchildren[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedChildren returns the removed IDs of the "children" edge to the Provider entity.
-func (m *ProviderMutation) RemovedChildrenIDs() (ids []int64) {
-	for id := range m.removedchildren {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ChildrenIDs returns the "children" edge IDs in the mutation.
-func (m *ProviderMutation) ChildrenIDs() (ids []int64) {
-	for id := range m.children {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetChildren resets all changes to the "children" edge.
-func (m *ProviderMutation) ResetChildren() {
-	m.children = nil
-	m.clearedchildren = false
-	m.removedchildren = nil
 }
 
 // AddUsageLogIDs adds the "usage_logs" edge to the UsageLog entity by ids.
@@ -36466,7 +36227,7 @@ func (m *ProviderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProviderMutation) Fields() []string {
-	fields := make([]string, 0, 31)
+	fields := make([]string, 0, 29)
 	if m.created_at != nil {
 		fields = append(fields, provider.FieldCreatedAt)
 	}
@@ -36554,12 +36315,6 @@ func (m *ProviderMutation) Fields() []string {
 	if m.session_window_status != nil {
 		fields = append(fields, provider.FieldSessionWindowStatus)
 	}
-	if m.parent != nil {
-		fields = append(fields, provider.FieldParentProviderID)
-	}
-	if m.quota_dimension != nil {
-		fields = append(fields, provider.FieldQuotaDimension)
-	}
 	return fields
 }
 
@@ -36626,10 +36381,6 @@ func (m *ProviderMutation) Field(name string) (ent.Value, bool) {
 		return m.SessionWindowEnd()
 	case provider.FieldSessionWindowStatus:
 		return m.SessionWindowStatus()
-	case provider.FieldParentProviderID:
-		return m.ParentProviderID()
-	case provider.FieldQuotaDimension:
-		return m.QuotaDimension()
 	}
 	return nil, false
 }
@@ -36697,10 +36448,6 @@ func (m *ProviderMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldSessionWindowEnd(ctx)
 	case provider.FieldSessionWindowStatus:
 		return m.OldSessionWindowStatus(ctx)
-	case provider.FieldParentProviderID:
-		return m.OldParentProviderID(ctx)
-	case provider.FieldQuotaDimension:
-		return m.OldQuotaDimension(ctx)
 	}
 	return nil, fmt.Errorf("unknown Provider field %s", name)
 }
@@ -36913,20 +36660,6 @@ func (m *ProviderMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSessionWindowStatus(v)
 		return nil
-	case provider.FieldParentProviderID:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetParentProviderID(v)
-		return nil
-	case provider.FieldQuotaDimension:
-		v, ok := value.(provider.QuotaDimension)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetQuotaDimension(v)
-		return nil
 	}
 	return fmt.Errorf("unknown Provider field %s", name)
 }
@@ -37068,9 +36801,6 @@ func (m *ProviderMutation) ClearedFields() []string {
 	if m.FieldCleared(provider.FieldSessionWindowStatus) {
 		fields = append(fields, provider.FieldSessionWindowStatus)
 	}
-	if m.FieldCleared(provider.FieldParentProviderID) {
-		fields = append(fields, provider.FieldParentProviderID)
-	}
 	return fields
 }
 
@@ -37132,9 +36862,6 @@ func (m *ProviderMutation) ClearField(name string) error {
 		return nil
 	case provider.FieldSessionWindowStatus:
 		m.ClearSessionWindowStatus()
-		return nil
-	case provider.FieldParentProviderID:
-		m.ClearParentProviderID()
 		return nil
 	}
 	return fmt.Errorf("unknown Provider nullable field %s", name)
@@ -37231,30 +36958,18 @@ func (m *ProviderMutation) ResetField(name string) error {
 	case provider.FieldSessionWindowStatus:
 		m.ResetSessionWindowStatus()
 		return nil
-	case provider.FieldParentProviderID:
-		m.ResetParentProviderID()
-		return nil
-	case provider.FieldQuotaDimension:
-		m.ResetQuotaDimension()
-		return nil
 	}
 	return fmt.Errorf("unknown Provider field %s", name)
 }
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ProviderMutation) AddedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 3)
 	if m.groups != nil {
 		edges = append(edges, provider.EdgeGroups)
 	}
 	if m.proxy != nil {
 		edges = append(edges, provider.EdgeProxy)
-	}
-	if m.parent != nil {
-		edges = append(edges, provider.EdgeParent)
-	}
-	if m.children != nil {
-		edges = append(edges, provider.EdgeChildren)
 	}
 	if m.usage_logs != nil {
 		edges = append(edges, provider.EdgeUsageLogs)
@@ -37276,16 +36991,6 @@ func (m *ProviderMutation) AddedIDs(name string) []ent.Value {
 		if id := m.proxy; id != nil {
 			return []ent.Value{*id}
 		}
-	case provider.EdgeParent:
-		if id := m.parent; id != nil {
-			return []ent.Value{*id}
-		}
-	case provider.EdgeChildren:
-		ids := make([]ent.Value, 0, len(m.children))
-		for id := range m.children {
-			ids = append(ids, id)
-		}
-		return ids
 	case provider.EdgeUsageLogs:
 		ids := make([]ent.Value, 0, len(m.usage_logs))
 		for id := range m.usage_logs {
@@ -37298,12 +37003,9 @@ func (m *ProviderMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ProviderMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 3)
 	if m.removedgroups != nil {
 		edges = append(edges, provider.EdgeGroups)
-	}
-	if m.removedchildren != nil {
-		edges = append(edges, provider.EdgeChildren)
 	}
 	if m.removedusage_logs != nil {
 		edges = append(edges, provider.EdgeUsageLogs)
@@ -37321,12 +37023,6 @@ func (m *ProviderMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
-	case provider.EdgeChildren:
-		ids := make([]ent.Value, 0, len(m.removedchildren))
-		for id := range m.removedchildren {
-			ids = append(ids, id)
-		}
-		return ids
 	case provider.EdgeUsageLogs:
 		ids := make([]ent.Value, 0, len(m.removedusage_logs))
 		for id := range m.removedusage_logs {
@@ -37339,18 +37035,12 @@ func (m *ProviderMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ProviderMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 3)
 	if m.clearedgroups {
 		edges = append(edges, provider.EdgeGroups)
 	}
 	if m.clearedproxy {
 		edges = append(edges, provider.EdgeProxy)
-	}
-	if m.clearedparent {
-		edges = append(edges, provider.EdgeParent)
-	}
-	if m.clearedchildren {
-		edges = append(edges, provider.EdgeChildren)
 	}
 	if m.clearedusage_logs {
 		edges = append(edges, provider.EdgeUsageLogs)
@@ -37366,10 +37056,6 @@ func (m *ProviderMutation) EdgeCleared(name string) bool {
 		return m.clearedgroups
 	case provider.EdgeProxy:
 		return m.clearedproxy
-	case provider.EdgeParent:
-		return m.clearedparent
-	case provider.EdgeChildren:
-		return m.clearedchildren
 	case provider.EdgeUsageLogs:
 		return m.clearedusage_logs
 	}
@@ -37382,9 +37068,6 @@ func (m *ProviderMutation) ClearEdge(name string) error {
 	switch name {
 	case provider.EdgeProxy:
 		m.ClearProxy()
-		return nil
-	case provider.EdgeParent:
-		m.ClearParent()
 		return nil
 	}
 	return fmt.Errorf("unknown Provider unique edge %s", name)
@@ -37399,12 +37082,6 @@ func (m *ProviderMutation) ResetEdge(name string) error {
 		return nil
 	case provider.EdgeProxy:
 		m.ResetProxy()
-		return nil
-	case provider.EdgeParent:
-		m.ResetParent()
-		return nil
-	case provider.EdgeChildren:
-		m.ResetChildren()
 		return nil
 	case provider.EdgeUsageLogs:
 		m.ResetUsageLogs()

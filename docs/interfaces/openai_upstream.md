@@ -28,7 +28,7 @@ OpenAI 正式支持 `oauth` 和 `apikey` 两类提供商：
 
 - 令牌与刷新：OAuth 授权会话、刷新锁和共享令牌缓存由 `provider` 统一管理；每次上游调用实时读取最新的代理、TLS 与 Codex UA，不在调用层缓存副本。
 - Agent Identity：任务锁、锁内复查与凭据登记由 `provider` 协调，请求签名与脱敏在网关适配层完成，上游交换与加解密归 `upstream/openai`。
-- 影子提供商与 setup-token：Spark 影子提供商在执行时读取母提供商凭据，普通提供商不触发额外查询；`setup-token` 不参与自动刷新。
+- 凭据归属：网关请求、账户配额查询与测试使用所选提供商自身的凭据。`setup-token` 不参与自动刷新。
 - 额度恢复预算：请求完成后的额度恢复有独立 8 秒超时，不受客户端断连影响，进程退出时取消并等待结束。
 - OAuth 套餐归属：ID token 中的个人 `chatgpt_plan_type` 是个人套餐的权威来源。`accounts/check` 仅在账户 ID 与 `chatgpt_account_id` 一致时合并其 `entitlement.expires_at`；不一致时改读 `/backend-api/subscriptions` 的 `active_until`。若套餐本身取自 `accounts/check`，到期时间取自同一条记录。
 
@@ -45,11 +45,12 @@ OpenAI 正式支持 `oauth` 和 `apikey` 两类提供商：
 | `session` | 统一 installation ID 与 session ID，按客户端原始 session 稳定派生 thread ID |
 | `full` | 将所有客户端统一到同一 thread |
 
-`session` 和 `full` 模式下，每个请求重新生成 turn ID，同一次请求的 HTTP 头、`client_metadata` 与内嵌 turn metadata 共用该 ID，内部重试不重新派生。透传大请求体仅局部改写 `client_metadata`；旧版 `/responses/compact` 不受此配置影响。管理员手动配置的 device ID 优先于派生值；Spark 影子提供商继承母提供商的模式、device ID 与种子。
+`session` 和 `full` 模式下，每个请求重新生成 turn ID，同一次请求的 HTTP 头、`client_metadata` 与内嵌 turn metadata 共用该 ID，内部重试不重新派生。透传大请求体仅局部改写 `client_metadata`；旧版 `/responses/compact` 不受此配置影响。管理员手动配置的 device ID 优先于派生值。
 
 设备 installation ID 由上游 OAuth 凭据与客户端安装标识派生。下游 API Key 轮换可沿用该设备身份。session、thread、turn、window 和独立缓存键按 Key 隔离。HTTP 普通转发与透传在 `session` 模式下按本次请求的隔离会话种子派生线程，优先读取请求头、正文和嵌套元数据，最后回退 `prompt_cache_key`。
 
-### 会话头优先级
+<a id="openai_session_identity"></a>
+### 会话头优先级与提示缓存键
 
 手动粘性会话头按以下顺序读取，均缺失时回退到 `prompt_cache_key`（WS 会话日志沿用相同顺序）：
 
@@ -58,6 +59,12 @@ OpenAI 正式支持 `oauth` 和 `apikey` 两类提供商：
 3. `conversation_id`
 4. OpenCode 会话头
 5. CodeBuddy 会话头
+
+Chat 转 Responses 时，只有缺少显式会话标识和 `prompt_cache_key` 的标准 Chat 请求才可自动派生缓存键。派生保留映射后的模型、推理强度、工具选择、工具和旧版函数声明。API Key 提供商按调用方 API Key 隔离自动派生的键。
+
+兼容转换根据映射后的模型判定。`gpt-6`、`gpt-6-astra`、`gpt-6.2-sol`、`gpt-6.3-astra` 和带数字小版本的同系列名称均支持自动键，忽略首尾空白和大小写。`gpt-60`、`gpt-6.`、`openai/gpt-6.3-astra` 不匹配这条规则。GPT-5 前缀和包含 `codex` 的名称沿用各自规则。
+
+自动键与本地 Chat 会话哈希采用相同的消息边界。按顺序采集开头连续的 `system` 和 `developer` 指令，遇到其他角色即结束指令前缀，并独立采集首条 `user` 消息。后续指令仍参与转发，不改变自动键。
 
 Messages 转 OpenAI 的提示缓存摘要按提供商与 API Key 隔离命名空间，取最长有效前缀并按 TTL 过期，替换时先写新链再删旧链（纯内存、无后台清理）。
 
@@ -72,7 +79,7 @@ Messages 转 OpenAI 的提示缓存摘要按提供商与 API Key 隔离命名空
 | Anthropic Messages | 转换为 OpenAI 请求，再将事件、工具、thinking 与 usage 转回 Anthropic 格式 |
 | Embeddings | 仅限启用了 `embeddings` 能力的 OpenAI 提供商 |
 | Images | 同步生成与编辑生命周期；批量图片归 Gemini/Vertex，见[批量图片作业](../domains/batch_image_jobs.md) |
-| Realtime、Live、sideband、Alpha Search | 仅限 OpenAI 提供商，受分组开关、提供商类型与传输能力约束（Live 计费为零） |
+| Alpha Search | 仅限 OpenAI OAuth 提供商，受分组开关、提供商类型与认证模式约束 |
 
 路由与透传要点：
 
@@ -210,7 +217,7 @@ OpenAI OAuth `credentials.plan_type` 去除首尾空白并忽略大小写后等�
 | API Key | `extra.openai_astra_video=true` | 上传到选定账号的 Files 接口，替换引用 ID，在同一账号推理和删除 |
 | 直接 OAuth | 分组开启 OAuth 视频桥接 | 确认工作区提供 `video_understanding.video_view`，上传一次，按模型请求提取画面并继续推理 |
 
-1. 配置 MP4 暂存并开启对应的[分组权限](#astra_group_permissions)。两条线路分别检查权限。OAuth 需要直接账号及工作区 ID，排除影子账号和 Agent Identity。
+1. 配置 MP4 暂存并开启对应的[分组权限](#astra_group_permissions)。两条线路分别检查权限。OAuth 需要直接账号及工作区 ID，排除 Agent Identity。
 2. 调用 `POST /v1/responses`，模型为 `gpt-6.3-astra`。仅允许一个 `input_video_reference` 和一个 `video_read`，均指定 `execution="server"`。关闭流式和后台模式。OAuth 限制初始 JSON 为 4 MiB，只接收用户文本和视频引用，不接受历史续接 ID、自定义工具选择或会话。
 3. OAuth 预检无能力或暂时失败时，跳过当前账号，不上传视频。上传后固定账号，内部请求采用 `store=false`，保留加密推理和工具调用 ID。每次提取最多 12 帧，最多取 4 次，另有 1 轮回答。每个请求累计帧数据 URL 最多 16 MiB，每节点同时运行两个桥接请求，工作内存预留总额 64 MiB。
 4. 每批画面在送回模型前经过内容审核。首次取帧为空、工具参数非法、重复调用 ID 或回放画面被修改时终止。最终输出的 `video_read_call` 记录请求时间段、帧率和实际帧数。桥接只处理画面。API Key 托管线路的工具记录由提供商返回。
@@ -332,13 +339,13 @@ HTTP 入口在配对校验前把每个独立条目原位改写为用户消息。
 
 新建或导入 OAuth 账号时，未指定账号名单就使用当时的全局名单。账号有自己的名单时，可用型号取账号与全局名单的交集。管理员从全局名单删除型号后，使用该型号的现有账号也受限。把自定义 GPT 加进全局名单后，账号自身的规则也需要允许该型号。[设置的保存和生效时间](configuration.md#runtime_settings)
 
-Spark 影子账号仍受自身可用型号限制。通过 OAuth 的 Responses 生图时，全局名单需要同时允许发起 Responses 请求的文字模型和图片工具使用的图片模型。图片工具省略型号时使用 `gpt-image-2`。
+普通提供商的 Spark 请求受模型白名单、模型额度和冷却限制。通过 OAuth 的 Responses 生图时，全局名单需要同时允许发起 Responses 请求的文字模型和图片工具使用的图片模型。图片工具省略型号时使用 `gpt-image-2`。
 
 ## 额度与调度
 
 - 高级调度接入：目标分组 `scheduler_type=advanced` 时，在硬过滤之后使用通用 Top-K 评分，支持分组 `advanced_scheduler_overrides` 稀疏覆盖。OpenAI 专属信号（Responses transport、WS、旧版 Compact、previous response、订阅优先、Codex 额度余量）仅在提供商和请求均具备条件时参与。
 - 上游窗口与倍率：OAuth 5 小时/7 天窗口与自动暂停保存在提供商运行状态中；OpenAI 不采集上游声明倍率，提供商本地 `rate_multiplier` 仅用于内部成本统计与额度累计。
-- 额度刷新接口：`GET /admin/openai/providers/:id/quota` 为只读；`POST /admin/openai/providers/:id/quota/refresh` 刷新上游并写入展示快照 `extra.codex_reset_credit_snapshot`（正数次数须含到期明细才覆盖，前端自动过滤过期项；不触发调度 outbox）。Spark 影子提供商查询母提供商额度，但快照写在自身记录上。
+- 额度刷新接口：`GET /admin/openai/providers/:id/quota` 为只读；`POST /admin/openai/providers/:id/quota/refresh` 刷新上游并写入展示快照 `extra.codex_reset_credit_snapshot`（正数次数须含到期明细才覆盖，前端自动过滤过期项；不触发调度 outbox）。
 
 ## 失败与诊断
 

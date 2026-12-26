@@ -76,7 +76,10 @@ describe('admin provider duplicate API', () => {
    * generates a fresh idempotency key.
    */
   it('clears the operation key after deterministic 4xx client rejections', async () => {
-    post.mockRejectedValueOnce({ status: 400, message: 'shadow provider cannot be duplicated' })
+    post.mockRejectedValueOnce({
+      status: 400,
+      message: 'provider type does not support duplication',
+    })
     await expect(duplicate(55)).rejects.toMatchObject({ status: 400 })
     expect(sessionStorage.getItem('tokenrouter:admin:provider-duplicate:55')).toBeNull()
 

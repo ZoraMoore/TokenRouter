@@ -436,11 +436,6 @@ func (s *reloginStoreStub) GetByID(_ context.Context, id int64) (*Record, error)
 	return nil, ErrProviderNotFound
 }
 
-// ListShadowsByParent represents independent providers with no linked children.
-func (s *reloginStoreStub) ListShadowsByParent(context.Context, int64) ([]*Record, error) {
-	return nil, nil
-}
-
 // HasDuplicateReloginIdentity checks for another fully matching fixture membership.
 func (s *reloginStoreStub) HasDuplicateReloginIdentity(_ context.Context, target ReviveAccountIdentity) (bool, error) {
 	for id, row := range s.records {

@@ -9,6 +9,18 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 )
 
+// state_probe.go tests whether a Codex conversation can continue on an eligible
+// OpenAI OAuth provider. The probe first requests state and then tests
+// continuation on that same account. Both observations belong to the original
+// provider and model.
+//
+// A missing protocol selection can inherit the OAuth Responses default. An
+// explicitly empty selection disables it. The service checks the account and
+// effective text model before the probe and returns separate status evidence for
+// the two requests, distinguishing failure to mint state from failure to reuse
+// it.
+
+// StateProbeDefaultModel supplies the starting model for manual and scheduled state probes.
 const StateProbeDefaultModel = "gpt-6-astra"
 
 // StateProbeResult 记录同一个 Codex 会话的两次 Responses 请求及续接状态长度。
@@ -47,7 +59,7 @@ func SupportsStateProbe(record *Record) bool {
 }
 
 func supportsStateProbeSnapshot(info ProviderSnapshot) bool {
-	return info.Platform == PlatformOpenAI && info.Type == ProviderTypeOAuth && info.AuthMode == "" && info.ParentProviderID == nil && slices.Contains(info.EnabledProtocols, capability.ProtocolOpenAIResponses)
+	return info.Platform == PlatformOpenAI && info.Type == ProviderTypeOAuth && info.AuthMode == "" && slices.Contains(info.EnabledProtocols, capability.ProtocolOpenAIResponses)
 }
 
 // ValidStateProbeModelName 限制探针接收的模型别名和上游返回的模型标识。

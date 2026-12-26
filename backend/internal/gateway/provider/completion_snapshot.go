@@ -56,9 +56,7 @@ func (CompletionModels) Candidates(model string, alternates ...string) []string 
 }
 
 // ProjectCompletionProvider extracts provider classification, multiplier,
-// credential-owner identity, and quota-notification data for completion. Nil
-// input returns nil, and SnapshotProvider separates the optional parent ID and
-// notification collections before returning.
+// and quota notifications. SnapshotProvider detaches notification collections.
 func ProjectCompletionProvider(v *provider.Record) *completion.ProviderSnapshot {
 	if v == nil {
 		return nil
@@ -79,8 +77,8 @@ func ProjectCompletionProvider(v *provider.Record) *completion.ProviderSnapshot 
 		OAuthLike:                        v.IsOpenAIOAuthLike(),
 		QuotaEligible:                    v.IsAPIKeyOrBedrock(),
 		HasQuotaLimit:                    v.HasAnyQuotaLimit(),
-		CredentialProviderID:             v.ParentProviderID,
-		Notification:                     provideradapter.QuotaNotification(&provider.Record{ID: v.ID, Name: v.Name, Platform: v.Platform, Type: v.Type, Extra: v.Extra}),
+
+		Notification: provideradapter.QuotaNotification(&provider.Record{ID: v.ID, Name: v.Name, Platform: v.Platform, Type: v.Type, Extra: v.Extra}),
 	}
 	return completion.SnapshotProvider(out)
 }
@@ -183,6 +181,10 @@ func ProjectMessagesCompletionResult(v *forwardcore.MessagesResult, a *provider.
 	if v.AudioUsage != nil {
 		out.AudioUsage = &completion.AudioUsage{Mode: v.AudioUsage.Mode, DurationOrUnits: v.AudioUsage.DurationOrUnits}
 	}
+	if a != nil && a.Platform == provider.PlatformDeepseek {
+		out.DeepSeekSearchCalls = v.Usage.ServerToolUse.Search + v.Usage.ServerToolUse.ImageSearch
+		out.DeepSeekFetchCalls = v.Usage.ServerToolUse.Fetch
+	}
 	return completion.SnapshotResult(out)
 }
 
@@ -229,6 +231,12 @@ func ProjectOpenAICompletionResult(v *forwardcore.OpenAIResult, a *provider.Reco
 		VideoDurationSeconds:        v.VideoDurationSeconds,
 		SearchCount:                 v.SearchCount,
 		WebSearchCalls:              v.WebSearchCalls,
+		DeepSeekSearchCalls:         v.DeepSeekSearchCalls,
+		DeepSeekFetchCalls:          v.DeepSeekFetchCalls,
+		DeepSeekOCRPages:            v.DeepSeekOCRPages,
+		DeepSeekTTSChars:            v.DeepSeekTTSChars,
+		DeepSeekASRHours:            v.DeepSeekASRHours,
+		DeepSeekToolStandalone:      v.DeepSeekToolStandalone,
 
 		Usage: completion.TokenUsage{
 			InputTokens:              v.Usage.InputTokens,
@@ -270,6 +278,17 @@ func ProjectOpenAICompletionResult(v *forwardcore.OpenAIResult, a *provider.Reco
 	if v.NativeUsage != nil {
 		out.NativeUsage = true
 		out.Usage = completion.TokenUsage{InputTokens: v.NativeUsage.InputTokens, OutputTokens: v.NativeUsage.OutputTokens, CacheCreationInputTokens: v.NativeUsage.CacheCreationInputTokens, CacheReadInputTokens: v.NativeUsage.CacheReadInputTokens, CacheCreation5mTokens: v.NativeUsage.CacheCreation5mTokens, CacheCreation1hTokens: v.NativeUsage.CacheCreation1hTokens, ImageOutputTokens: v.NativeUsage.ImageOutputTokens, Speed: v.NativeUsage.Speed}
+	}
+	if !out.DeepSeekToolStandalone && a != nil && a.Platform == provider.PlatformDeepseek {
+		// Model-API server-side tool counts come from whichever usage representation
+		// owns this attempt so converted Messages results are not counted twice.
+		if v.NativeUsage != nil {
+			out.DeepSeekSearchCalls += v.NativeUsage.ServerToolUse.Search + v.NativeUsage.ServerToolUse.ImageSearch
+			out.DeepSeekFetchCalls += v.NativeUsage.ServerToolUse.Fetch
+		} else {
+			out.DeepSeekSearchCalls += v.Usage.ServerToolUse.Search + v.Usage.ServerToolUse.ImageSearch
+			out.DeepSeekFetchCalls += v.Usage.ServerToolUse.Fetch
+		}
 	}
 	return completion.SnapshotResult(out)
 }

@@ -287,6 +287,63 @@ func groupSearchPricePer1kFromAPIKey(apiKey *KeySnapshot) *float64 {
 	return apiKey.Group.SearchPricePer1k
 }
 
+// groupDeepSeekSearchPricePer1kFromAPIKey reads a group's optional DeepSeek
+// Search price per thousand operations. Missing key or group returns nil so
+// the calculator falls back to catalog defaults.
+func groupDeepSeekSearchPricePer1kFromAPIKey(apiKey *KeySnapshot) *float64 {
+	if apiKey == nil || apiKey.Group == nil {
+		return nil
+	}
+	return apiKey.Group.DeepSeekSearchPricePer1k
+}
+
+// groupDeepSeekFetchPricePer1kFromAPIKey reads a group's optional DeepSeek
+// Fetch price per thousand operations. Missing key or group returns nil so
+// the calculator falls back to catalog defaults.
+func groupDeepSeekFetchPricePer1kFromAPIKey(apiKey *KeySnapshot) *float64 {
+	if apiKey == nil || apiKey.Group == nil {
+		return nil
+	}
+	return apiKey.Group.DeepSeekFetchPricePer1k
+}
+
+// groupDeepSeekOCRPricePer1kPagesFromAPIKey reads a group's optional DeepSeek
+// OCR price per thousand pages. Missing key or group returns nil so the
+// calculator falls back to catalog defaults.
+func groupDeepSeekOCRPricePer1kPagesFromAPIKey(apiKey *KeySnapshot) *float64 {
+	if apiKey == nil || apiKey.Group == nil {
+		return nil
+	}
+	return apiKey.Group.DeepSeekOCRPricePer1kPages
+}
+
+// groupDeepSeekTTSPricePer10kCharsFromAPIKey reads a group's optional DeepSeek
+// TTS price per ten thousand characters. Missing key or group returns nil so
+// the calculator falls back to catalog defaults.
+func groupDeepSeekTTSPricePer10kCharsFromAPIKey(apiKey *KeySnapshot) *float64 {
+	if apiKey == nil || apiKey.Group == nil {
+		return nil
+	}
+	return apiKey.Group.DeepSeekTTSPricePer10kChars
+}
+
+// groupDeepSeekASRPricePerHourFromAPIKey reads a group's optional DeepSeek ASR
+// price per audio hour. Missing key or group returns nil so the calculator
+// falls back to catalog defaults.
+func groupDeepSeekASRPricePerHourFromAPIKey(apiKey *KeySnapshot) *float64 {
+	if apiKey == nil || apiKey.Group == nil {
+		return nil
+	}
+	return apiKey.Group.DeepSeekASRPricePerHour
+}
+
+// deepSeekModelToolBillingEnabledFromAPIKey reports whether the key's group
+// enables per-call surcharges on DeepSeek model API server-side tool usage.
+// Missing key or group defaults to false.
+func deepSeekModelToolBillingEnabledFromAPIKey(apiKey *KeySnapshot) bool {
+	return apiKey != nil && apiKey.Group != nil && apiKey.Group.DeepSeekModelToolBillingEnabled
+}
+
 // groupAudioPriceConfigFromAPIKey returns the captured group's audio price config.
 // Missing key or group returns nil; callers treat the returned config as shared
 // with that captured key and let the calculator resolve absent prices.
@@ -473,10 +530,11 @@ func ResolveSubscription(ctx context.Context, current *billing.UserSubscription,
 // default settings when no effective source is available.
 //
 // Captured IDs, actor identity, funding mode, and base group rate stay in that
-// copy. Peak policy, free-Fast, search, and audio prices are replaced from the
-// current settings read for the group's ID; the timezone pointer remains shared
-// as immutable data. This lets completion keep request ownership while applying
-// settlement-time charge policy without mutating the captured input.
+// copy. Peak policy, free-Fast, search, DeepSeek tool rates and model-tool toggle, and
+// audio prices are replaced from the current settings read for the group's ID;
+// the timezone pointer remains shared as immutable data. This lets completion
+// keep request ownership while applying settlement-time charge policy without
+// mutating the captured input.
 func (s *Recorder) keyWithBillingSettings(ctx context.Context, key *KeySnapshot) *KeySnapshot {
 	key = SnapshotKey(key)
 	if key == nil || key.Group == nil {
@@ -488,6 +546,11 @@ func (s *Recorder) keyWithBillingSettings(ctx context.Context, key *KeySnapshot)
 	g.PeakRateEnabled, g.PeakStart, g.PeakEnd, g.PeakRateMultiplier = settings.PeakRateEnabled, settings.PeakStart, settings.PeakEnd, settings.PeakRateMultiplier
 	g.FreeOpenAIFast = settings.FreeOpenAIFast
 	g.WebSearchPricePerCall, g.SearchPricePer1k = settings.WebSearchPricePerCall, settings.SearchPricePer1k
+	g.DeepSeekSearchPricePer1k, g.DeepSeekFetchPricePer1k = settings.DeepSeekSearchPricePer1k, settings.DeepSeekFetchPricePer1k
+	g.DeepSeekOCRPricePer1kPages = settings.DeepSeekOCRPricePer1kPages
+	g.DeepSeekTTSPricePer10kChars = settings.DeepSeekTTSPricePer10kChars
+	g.DeepSeekASRPricePerHour = settings.DeepSeekASRPricePerHour
+	g.DeepSeekModelToolBillingEnabled = settings.DeepSeekModelToolBillingEnabled
 	g.AudioPrice = &pricing.AudioPriceConfig{RealtimePerMin: settings.AudioRealtimePricePerMin, TTSPerMChars: settings.AudioTTSPricePerMillionChars, STTPerHour: settings.AudioSTTPricePerHour}
 	return key
 }

@@ -78,3 +78,18 @@ func TestLegacySub2APIArchiveOptionalProxies(t *testing.T) {
 	require.Empty(t, payload.Proxies)
 	require.Equal(t, "pro", payload.Providers[0].Credentials["plan_type"])
 }
+
+// TestArchiveIgnoresLegacySkippedCount reads an older export containing a
+// skipped count. The obsolete field must disappear on re-export while unknown
+// archive fields still fail strict validation.
+func TestArchiveIgnoresLegacySkippedCount(t *testing.T) {
+	var payload DataPayload
+	require.NoError(t, json.Unmarshal([]byte(`{"type":"tokenrouter-data","version":2,"proxies":[],"providers":[{"name":"kept"}],"skipped_shadows":2}`), &payload))
+	require.NoError(t, ValidateHeader(payload))
+	require.Len(t, payload.Providers, 1)
+	require.Equal(t, "kept", payload.Providers[0].Name)
+	out, err := json.Marshal(payload)
+	require.NoError(t, err)
+	require.NotContains(t, string(out), "skipped_shadows")
+	require.Error(t, json.Unmarshal([]byte(`{"type":"tokenrouter-data","version":2,"proxies":[],"providers":[],"unexpected":1}`), &payload))
+}

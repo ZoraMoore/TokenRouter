@@ -522,9 +522,7 @@ func TestOpenAIGatewayHandlerImages_ServerErrorFailsOverAndReturnsClearErrorWhen
 
 		upstream,
 		nil,
-		nil, newOpenAIExecutionCredentialsForTest(providerRepo,
-
-			nil), nil,
+		nil, newOpenAIExecutionCredentialsForTest(nil), nil,
 		nil,
 		nil,
 
@@ -539,7 +537,7 @@ func TestOpenAIGatewayHandlerImages_ServerErrorFailsOverAndReturnsClearErrorWhen
 
 		nil,
 
-		nil, nil, true)
+		nil, nil)
 
 	billingService := newBillingEligibilityFixture(cfg)
 	billingService.Start()
@@ -613,7 +611,7 @@ func TestOpenAIGatewayHandlerImages_ServerErrorFailsOverAndReturnsClearErrorWhen
 func TestMediaAssemblyKeepsReadAndStopBoundaries(t *testing.T) {
 	activity := &gatewayRequestActivity{Operations: lifecycle.NewOperations("media-entry-contract")}
 	common := provideOpenAIAttemptBindings(nil, nil, nil, nil, nil, nil, GatewayCompletionRecorders{}, nil, nil, nil, nil, nil, nil, nil, nil, nil)
-	runtime := provideMediaRuntime(nil, nil, nil, nil, nil, common, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	runtime := provideMediaRuntime(nil, nil, nil, nil, nil, nil, common, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	media := provideMediaHTTP(runtime, activity)
 	auxiliary := provideAuxiliaryHTTP(runtime, activity)
 	for _, stopped := range []bool{false, true} {

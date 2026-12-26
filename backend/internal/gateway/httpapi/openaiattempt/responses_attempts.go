@@ -663,16 +663,13 @@ func (b *responsesAttemptBridge) Failed() {
 }
 
 // Success reports the observed scheduling outcome and eligible OAuth quota
-// headers. Nonshadow OpenAI OAuth results update the Codex snapshot; shadow
-// providers skip that header path. The result's SucceededForScheduling decision
+// headers. OpenAI OAuth results update the Codex snapshot for the selected
+// provider. The result's SucceededForScheduling decision
 // and optional TTFT latency drive feedback independently of completion
 // recording.
 func (b *responsesAttemptBridge) Success() {
 	if b.result != nil {
-		// Shadow credentials obtain quota state through their separate
-		// usage query; ordinary nonshadow OAuth results can update this
-		// selected provider's snapshot from response headers.
-		if b.provider.View().IsOpenAI() && b.provider.Record.Type == capability.ProviderTypeOAuth && !b.provider.View().IsShadow() {
+		if b.provider.View().IsOpenAI() && b.provider.Record.Type == capability.ProviderTypeOAuth {
 			b.binding().updateCodexUsageSnapshotFromHeaders(b.c.Request.Context(), b.provider.Record.ID, b.result.ResponseHeaders)
 		}
 		b.binding().reportOpenAIProviderScheduleResult(b.provider, OpenAIProviderScheduleModel(b.c, b.provider, b.forwardModel, b.requireCompact, b.result), b.result.SucceededForScheduling(), b.result.Timings.TTFTMs())

@@ -35,9 +35,9 @@ import (
 // before a prepared test request reaches its platform target.
 const (
 	TestRouteDefault             TestRoute = iota // dedicated platform execution target
-	TestRouteTextAPIKeyAdaptive                   // Kimi/Zhipu/DeepSeek configured-protocol adaptive test
-	TestRouteTextAPIKeyResponses                  // Kimi/Zhipu/DeepSeek shared Responses execution
-	TestRouteTextAPIKeyFixed                      // Kimi/Zhipu/DeepSeek fixed Chat or Messages execution
+	TestRouteTextAPIKeyAdaptive                   // Multi-platform configured-protocol adaptive test
+	TestRouteTextAPIKeyResponses                  // Multi-platform shared Responses execution
+	TestRouteTextAPIKeyFixed                      // Multi-platform fixed Chat or Messages execution
 
 	ProviderTestTypeDecision      = "decision"
 	ProviderTestTypeText          = "text"
@@ -62,12 +62,35 @@ type TestEvent struct {
 	Protocol        string `json:"protocol,omitempty"`
 	SystemPrompt    string `json:"system_prompt,omitempty"`
 	ImageURL        string `json:"image_url,omitempty"`
+	ThumbnailURL    string `json:"thumbnail_url,omitempty"` // optional image preview
+	AudioURL        string `json:"audio_url,omitempty"`     // TTS playback source
 	MimeType        string `json:"mime_type,omitempty"`
 	Data            any    `json:"data,omitempty"`
 	Success         bool   `json:"success,omitempty"`
 	Error           string `json:"error,omitempty"`
 	// HTTPStatus 记录后台用例读取到的上游状态码。
 	HTTPStatus int `json:"-"`
+}
+
+// DeepSeekSearchRegion preserves omitted edges for the provider's whole-image defaults.
+type DeepSeekSearchRegion struct {
+	XMin *float64 `json:"x_min,omitempty"`
+	YMin *float64 `json:"y_min,omitempty"`
+	XMax *float64 `json:"x_max,omitempty"`
+	YMax *float64 `json:"y_max,omitempty"`
+}
+
+// DeepSeekToolTestInput carries optional standalone tool probe parameters.
+type DeepSeekToolTestInput struct {
+	SearchType  string                `json:"search_type,omitempty" binding:"omitempty,oneof=text text_to_image image_to_image" jsonschema:"Search mode. Defaults to text. Only image_to_image accepts an image URL or file and optional region."`
+	ImageURL    string                `json:"image_url,omitempty"`    // HTTP(S) alternative to an inline search image
+	Region      *DeepSeekSearchRegion `json:"region,omitempty"`       // optional normalized search rectangle
+	NeedContent bool                  `json:"need_content,omitempty"` // request full Search result content
+	Purpose     string                `json:"purpose,omitempty"`      // optional OCR purpose value
+	VoiceID     string                `json:"voice_id,omitempty"`     // optional TTS voice identifier
+	FileBase64  string                `json:"file_base64,omitempty"`  // optional base64-encoded image, PDF, or audio bytes
+	FileName    string                `json:"file_name,omitempty"`    // optional filename for multipart upload framing
+	MimeType    string                `json:"mime_type,omitempty"`    // optional uploaded file MIME type
 }
 
 // TestRequest supplies provider selection and caller input for one synchronous
@@ -87,6 +110,9 @@ type TestRequest struct {
 	// SystemOneImages carries the caller's explicit TypeSafe image opt-in header.
 	// Scheduled probes leave it empty and retain their text-only request behavior.
 	SystemOneImages string
+	// DeepSeekTool supplies optional search, media and speech parameters
+	// when Protocol selects a standalone DeepSeek tool endpoint.
+	DeepSeekTool *DeepSeekToolTestInput
 
 	ProviderID int64 // selected provider record identifier
 	// GroupID selects the model attribute profile for this test. Zero uses
@@ -480,7 +506,7 @@ func (s *TestService) execute(ctx context.Context, target TestTarget, request Te
 		}
 	}
 	prepared := PreparedTestRequest{TestRequest: request, TestType: kind, ExplicitType: explicit}
-	// Kimi, Zhipu, and DeepSeek target execution consumes Route together with
+	// Kimi, Zhipu, DeepSeek, and MiniMax execution consumes Route together with
 	// its configured protocol. Choose that combination after eligibility
 	// validation; dedicated platform targets use TestRouteDefault.
 	prepared.Mode = mode
@@ -519,6 +545,16 @@ func TestProtocolID(protocol string) capability.ProtocolID {
 		return capability.ProtocolOpenAIResponses
 	case APIProtocolChatCompletions:
 		return capability.ProtocolOpenAIChatCompletions
+	case string(capability.ProtocolDeepSeekSearch):
+		return capability.ProtocolDeepSeekSearch
+	case string(capability.ProtocolDeepSeekFetch):
+		return capability.ProtocolDeepSeekFetch
+	case string(capability.ProtocolDeepSeekOCR):
+		return capability.ProtocolDeepSeekOCR
+	case string(capability.ProtocolDeepSeekTTS):
+		return capability.ProtocolDeepSeekTTS
+	case string(capability.ProtocolDeepSeekASR):
+		return capability.ProtocolDeepSeekASR
 	default:
 		return ""
 	}

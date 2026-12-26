@@ -262,7 +262,7 @@ func newGatewaySessionLimitFixture(t *testing.T, providerType string, failover b
 		nil, nil, nil, nil, nil, nil, responseHeaderFilterForTest(cfg),
 	)
 	gateway.Recorder = newHTTPCompletionFixture(cfg, nil, completionInput1, billingCache, nil,
-		nil, nil, false)
+		nil, nil)
 
 	h := newMessageEndpointsFixture(gateway, messages, newFundingAdmissionFixture(billingCache, cfg), gatewayhttp.NewConcurrencyHelper(scheduler.NewConcurrencyService(&fakeConcurrencyCache{}, scheduler.Diagnostics{
 		Logf:  logging.LegacyPrintf,

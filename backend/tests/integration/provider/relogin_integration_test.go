@@ -80,7 +80,7 @@ func TestProviderReloginPreservesUsageAndBindings(t *testing.T) {
 		Store: admin, Relogin: store, Invalidate: invalidate.InvalidateToken,
 	})
 	h := providerhttp.NewManagementHandler(admin, providerhttp.ManagementOptions{
-		Presenter: providerhttp.NewRuntimePresenter(provider.NewRuntimeStatusReader(provider.RuntimeStatusOptions{}), admin, nil),
+		Presenter: providerhttp.NewRuntimePresenter(provider.NewRuntimeStatusReader(provider.RuntimeStatusOptions{}), nil),
 		Managed:   managed, Reports: providerhttp.ProviderReportOptions{
 			Now: cal.Now, StartOfDay: cal.StartOfDay, Query: reports.GetProviderUsageStats,
 		},
@@ -594,7 +594,7 @@ func TestProviderReloginCallbackContract(t *testing.T) {
 	managed := provider.NewManagedRefreshService(provider.ManagedRefreshOptions{Store: admin, Relogin: store})
 	h := providerhttp.NewManagementHandler(admin, providerhttp.ManagementOptions{
 		Managed:   managed,
-		Presenter: providerhttp.NewRuntimePresenter(provider.NewRuntimeStatusReader(provider.RuntimeStatusOptions{}), admin, nil),
+		Presenter: providerhttp.NewRuntimePresenter(provider.NewRuntimeStatusReader(provider.RuntimeStatusOptions{}), nil),
 	})
 	h.BindIdempotency(idempotency.NewIdempotencyCoordinator(
 		idempotencypostgres.NewIdempotencyRepository(db), idempotency.DefaultIdempotencyConfig()))
@@ -707,6 +707,28 @@ func TestProviderReloginCallbackContract(t *testing.T) {
 	newest, err := store.GetByID(ctx, row.ID)
 	require.NoError(t, err)
 	require.True(t, newest.GetCredential("access_token") == "synthetic-different")
+
+	// Reproduce an acknowledgement stored before actor-scoped hashes. Its
+	// original fingerprint must protect the newer manual authorization when
+	// a late HTTP retry straddles the backend upgrade.
+	const scope = "admin.providers.apply_oauth_credentials"
+	const route = "/api/v1/admin/providers/:id/apply-oauth-credentials"
+	oldHash := idempotency.HashIdempotencyKey("fixture-valid")
+	newHash := idempotency.BuildIdempotencyKeyHash(scope, "admin:0", "POST", route, "fixture-valid")
+	result, err := db.ExecContext(ctx, `UPDATE idempotency_records SET idempotency_key_hash=$1
+		WHERE scope=$2 AND idempotency_key_hash=$3`, oldHash, scope, newHash)
+	require.NoError(t, err)
+	count, err := result.RowsAffected()
+	require.NoError(t, err)
+	require.EqualValues(t, 1, count)
+	replay := f.post(path, "fixture-valid", body)
+	require.Equal(t, http.StatusOK, replay.Code)
+	require.Equal(t, "true", replay.Header().Get("X-Idempotency-Replayed"))
+	require.Equal(t, http.StatusConflict, f.post(path, "fixture-valid", conflicting).Code)
+	preserved, err := store.GetByID(ctx, row.ID)
+	require.NoError(t, err)
+	require.Equal(t, newest.UpdatedAt, preserved.UpdatedAt)
+	require.True(t, preserved.GetCredential("access_token") == "synthetic-different")
 	require.NoError(t, client.Provider.UpdateOneID(row.ID).SetDeletedAt(time.Now()).Exec(ctx))
 	require.Equal(t, 404, f.post(path, "fixture-valid", body).Code)
 	require.Equal(t, 0, client.Provider.Query().CountX(ctx))

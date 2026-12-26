@@ -18,6 +18,21 @@
 
 ## 未发布与近期升级
 
+<a id="provider_protocol_upgrade"></a>
+### 迁移 341 至 344 与平台接入
+
+| 本地迁移 | 变更 | 升级时核对 |
+| --- | --- | --- |
+| `341`、`342` | 增加 [DeepSeek 工具价卡](../domains/routing_and_billing.md#deepseek_tools_pricing)。非空协议数组的在用 DeepSeek API Key 补入 Alpha Search、搜索及抓取，已有搜索或抓取的提供商再补入 OCR、语音合成与识别。 | 空数组保持禁用，已有分组权限不扩大。对自定义中继核实可用端点，再按需开放分组。检查零价、继承定价、模型内工具计费开关和图片倍率。 |
+| `343` | 软删除 Spark 影子、解除分组关联并通知调度。停用对应探测计划和自动恢复，保留计划、测试结果和原 ID 的用量费用。测智触发器保留账号变更检测，随后删除 `parent_provider_id` 与 `quota_dimension`。 | 仅含影子的分组需要人工补充普通提供商。原主账号不会自动加入新分组。核对普通提供商的 Spark 模型、测智、重登与推流。 |
+| `344` | 删除 OpenAI Live 创建和控制路由、分组 `allow_live` 字段、`openai_live` 协议配置及 MCP 权限 `groups.live_capability.list`。 | 停止调用 `/v1/live` 与 Codex 实时通话接口。历史 `request_type=5` 仅供展示。核对 Responses WebSocket、Grok 实时语音和批量图片。 |
+
+1. 按[通用升级与回退规则](#通用升级与回退规则)排空旧节点并备份。旧程序引用已移除列，禁止新旧版本混跑。迁移只执行本地文件，已记账的 SQL 保持原样。
+2. 保持配置 v2。v1 升级去除 `gateway.live`，v2 启动时忽略 `gateway.openai.live` 并告警，原文件不改写。移除部署环境中的 `GATEWAY_LIVE_MAX_SESSION_DURATION_SECONDS`。新节点启动后检查[认证和调度快照](../architecture/provider_scheduling_and_cache.md#scheduler_snapshot_consistency)重建。
+3. MiniMax 使用 API Key，按量计费选 `payg`，M Plan 选 `coding`。只有后者支持周期额度查询。两种模式均需核对[协议和地址](../interfaces/upstream_provider_matrix.md#cn_provider_protocols)。升级不会自动创建新的供应商账号。
+4. 升级前留存近期写入的幂等记录。重试沿用原键和请求，旧记录仍按指纹判断。数据库故障期间不要改用新键重发充值、调账或授权。[面板命令幂等](../interfaces/http_api.md#write_idempotency)
+5. 提前从旧版[创作台](../domains/creative_studio.md#前端本地存储)另存重要素材。旧浏览器数据没有可靠的用户归属，登录后使用按账号隔离的工作区。升级保留原本地数据，旧素材不会自动出现在新工作区。
+
 <a id="retire_astra_discount"></a>
 ### 迁移 340 清理 GPT-6.3 Astra 单模型折扣
 

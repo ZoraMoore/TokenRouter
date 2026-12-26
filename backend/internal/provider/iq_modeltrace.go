@@ -8,6 +8,17 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/provider/modeltrace"
 )
 
+// iq_modeltrace.go runs a short sequence of independent questions against the
+// provider selected by the administrator. The result records the environment and
+// individual observations so that an operator can review the evidence behind a
+// combined verdict.
+//
+// A model alias can resolve to a non-text destination. The probe checks the
+// effective target, authentication mode and native protocol before starting the
+// sequence. Each sample retains its own outcome. Cancellation or a failed event
+// write stops the run instead of attributing unanswered questions to the
+// provider.
+
 // ModelTraceEnvironment 说明实际协议和账号测试请求中的系统提示来源。
 type ModelTraceEnvironment struct {
 	Protocol     string `json:"protocol"`
@@ -119,10 +130,14 @@ func (s *TestService) RunModelTrace(ctx context.Context, id int64, req IQTestReq
 	return emit("modeltrace_complete", result)
 }
 
+// traceEnvironment validates the selected model and credential type for a
+// fingerprint test. It checks the mapped model when the target exposes a mapping
+// and returns ErrIQUnsupported before sending any question to an unsuitable
+// endpoint.
 func traceEnvironment(target TestTarget, model string) (ModelTraceEnvironment, error) {
 	info := target.Information()
 	oauth := info.Type == ProviderTypeOAuth || info.Type == ProviderTypeSetupToken
-	if (!oauth && info.Type != ProviderTypeAPIKey) || info.ParentProviderID != nil || info.AuthMode != "" {
+	if (!oauth && info.Type != ProviderTypeAPIKey) || info.AuthMode != "" {
 		return ModelTraceEnvironment{}, ErrIQUnsupported
 	}
 	if info.Platform != PlatformOpenAI && info.Platform != PlatformAnthropic {

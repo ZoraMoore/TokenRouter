@@ -728,10 +728,6 @@ type routeTestHandlers struct {
 	// constructed with shared message bindings and request activity when
 	// TextEnabled is true.
 	GeminiNativeHTTP *gatewayhttp.GeminiNativeHandler
-	// LiveHTTP overrides the live gateway receiver; a nil receiver is
-	// constructed with minimal application dependencies when OpenAIEnabled
-	// is true.
-	LiveHTTP *gatewayhttp.LiveHandler
 	// MediaHTTP overrides OpenAI media entry points; a nil receiver is
 	// constructed from the shared media runtime when OpenAIEnabled is true.
 	MediaHTTP *gatewayhttp.MediaHandler
@@ -748,7 +744,7 @@ type routeTestHandlers struct {
 	// Notification and unsubscribe receiver.
 	Notification *routenotification.Handler
 	// OpenAIEnabled constructs missing OpenAI text, WebSocket, media,
-	// auxiliary, and live receivers for the route fixture using their
+	// and auxiliary receivers for the route fixture using their
 	// application providers.
 	OpenAIEnabled bool
 	// OpenAITextHTTP overrides OpenAI text entry points; a nil receiver is
@@ -915,7 +911,9 @@ type labOptions struct {
 	Ops                 *opscore.OpsService                                   // optional Ops error service
 	OpsQueue            gatewayhttp.OpsErrorLogQueue                          // optional Ops error capture queue
 	OnTelemetry         func(infratelemetry.RequestRecord)                    // optional request record capture hook
-	Pricing             map[string]*pricing.ModelPricing                      // optional model price overrides
+	// PriceCatalog overrides model fixtures for scenarios using catalog operation prices.
+	PriceCatalog billing.PriceCatalog
+	Pricing      map[string]*pricing.ModelPricing // optional model price overrides
 	// HostOverrides redirects outbound HTTP requests matching lowercase target
 	// hostnames to local test server URLs while keeping official vendor BaseURLs
 	// intact on provider credentials.
@@ -1269,11 +1267,10 @@ func newOpenAIImageChatRejectionHandlerWithPricingConfig(t *testing.T, pricingCo
 	t.Helper()
 	gatewayService, gatewayServiceChoices, _ := newOpenAIExecutionAndSelectionFixture(
 		nil, nil, nil, nil, nil, nil,
-		nil, nil, nil, newOpenAIExecutionCredentialsForTest(nil,
-			nil), nil, nil, pricingConfigService, nil, nil, responseHeaderFilterForTest(nil), nil, nil, nil,
+		nil, nil, nil, newOpenAIExecutionCredentialsForTest(nil), nil, nil, pricingConfigService, nil, nil, responseHeaderFilterForTest(nil), nil, nil, nil,
 	)
 	gatewayService.Recorder = newHTTPCompletionFixture(nil, nil, nil,
-		nil, nil, pricingConfigService, nil, true)
+		nil, nil, pricingConfigService, nil)
 
 	return newOpenAIImageChatRejectionHandlerWithService(t, &httptestkit.ConcurrencyHooks{}, gatewayService, newExecutionAvailabilityForTest(nil,
 
@@ -1302,9 +1299,8 @@ func newOpenAIImageChatRejectionHandlerWithService(t *testing.T, cache *httptest
 
 // newHTTPCompletionFixture binds a recorder to supplied logs, pricing, funding
 // cache, activity, and health observers. A nil config selects multiplier one;
-// otherwise the configured multiplier is used, and openAI chooses the recording
-// mode.
-func newHTTPCompletionFixture(cfg *config.Config, logs usage.UsageLogRepository, calculator *billing.Calculator, eligibility *billing.Eligibility, activity completion.ProviderActivity, modelConfigs *routing.PricingConfigService, health completion.HealthObserver, openAI bool) *completion.Recorder {
+// otherwise the configured multiplier is used.
+func newHTTPCompletionFixture(cfg *config.Config, logs usage.UsageLogRepository, calculator *billing.Calculator, eligibility *billing.Eligibility, activity completion.ProviderActivity, modelConfigs *routing.PricingConfigService, health completion.HealthObserver) *completion.Recorder {
 	f := gatewaytestkit.NewRecording(logs, &gatewaytestkit.SettlementStore{}, nil, false)
 	f.Dependencies.Calculator = calculator
 	f.Dependencies.Health = health
@@ -1315,7 +1311,7 @@ func newHTTPCompletionFixture(cfg *config.Config, logs usage.UsageLogRepository,
 	if cfg != nil {
 		f.Options.DefaultMultiplier = cfg.Billing.FallbackRateMultiplier
 	}
-	return f.Core(nil, openAI)
+	return f.Core(nil)
 }
 
 // Go submits work through Source.Background when that callback is configured,
@@ -1438,7 +1434,7 @@ func newGatewayHTTPEndpoints(input gatewayHTTPFixtureInput) *gatewayHTTPEndpoint
 	}
 	media := func() *mediaentry.Runtime {
 		common, _, _ := base()
-		bindings := mediaBindings(responses, input.Credentials, input.Keys, input.Funding, common, resources(), nil, input.Config, input.Source.Grok, provideGrokVideoTasks(nil, input.Config), input.Source.Auxiliary, images, planner, cache, nil)
+		bindings := mediaBindings(responses, input.Credentials, input.Keys, input.Funding, common, resources(), nil, input.Config, input.Source.Grok, provideGrokVideoTasks(nil, input.Config), input.Source.Auxiliary, images, planner, cache, nil, nil)
 		bindings.Options.MaxSwitches = input.MaxSwitches
 		bindings.EligibilityProber = nil
 		return mediaentry.New(bindings)
@@ -1947,18 +1943,9 @@ func newHTTPModeration(t *testing.T, settings moderation.SettingRepository, repo
 	return core
 }
 
-// newOpenAIExecutionCredentialsForTest binds provider rereads and the supplied
-// Grok token source when present. Nil inputs leave their callbacks unset,
-// letting credential tests distinguish an absent capability from an
-// unsuccessful repository read.
-func newOpenAIExecutionCredentialsForTest(repo gatewayprovider.ExecutionProviderStore, grok *providercore.GrokTokenSource) *providercore.OpenAIExecutionCredentials {
+// newOpenAIExecutionCredentialsForTest binds an optional Grok token source for request fixtures.
+func newOpenAIExecutionCredentialsForTest(grok *providercore.GrokTokenSource) *providercore.OpenAIExecutionCredentials {
 	out := &providercore.OpenAIExecutionCredentials{}
-	if repo != nil {
-		out.Parent = func(ctx context.Context, id int64) (*providercore.Record, error) {
-			value, err := repo.GetByID(ctx, id)
-			return gatewayprovider.ExecutionRecord(value), err
-		}
-	}
 	if grok != nil {
 		out.Grok = grok.GetAccessToken
 	}
@@ -2732,10 +2719,9 @@ func newGrokCredentialFailoverHandler(t *testing.T, mode string) (*gatewayHTTPEn
 	completionInput3 := &providercore.DeferredService{}
 	gateway, gatewayChoices, gatewayCredentialPort := newOpenAIExecutionAndSelectionFixture(
 		repo, nil, cfg, nil, nil, nil, upstream,
-		nil, completionInput3, newOpenAIExecutionCredentialsForTest(repo,
-			provider), provider, nil, nil, nil, nil, responseHeaderFilterForTest(cfg), nil, nil, nil,
+		nil, completionInput3, newOpenAIExecutionCredentialsForTest(provider), provider, nil, nil, nil, nil, responseHeaderFilterForTest(cfg), nil, nil, nil,
 	)
-	gateway.Recorder = newHTTPCompletionFixture(cfg, nil, completionInput2, billingCache, completionInput3, nil, nil, true)
+	gateway.Recorder = newHTTPCompletionFixture(cfg, nil, completionInput2, billingCache, completionInput3, nil, nil)
 
 	cache := &httptestkit.ConcurrencyHooks{
 		AcquireUserSlotFn:     func(context.Context, int64, int, string) (bool, error) { return true, nil },
@@ -3985,7 +3971,7 @@ func RegisterGatewayRoutes(
 	}
 	commonOpenAI := provideOpenAIAttemptBindings(nil, nil, nil, nil, nil, nil, GatewayCompletionRecorders{}, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	openAIRuntime := provideOpenAITextAttemptRuntime(commonOpenAI)
-	mediaRuntime := provideMediaRuntime(nil, nil, nil, nil, nil, commonOpenAI, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	mediaRuntime := provideMediaRuntime(nil, nil, nil, nil, nil, nil, commonOpenAI, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	openAITextHTTP := h.OpenAITextHTTP
 	if openAITextHTTP == nil && h.OpenAIEnabled {
 		openAITextHTTP = provideOpenAITextHTTP(nil, nil, nil, nil, nil, nil, nil, nil, nil, openAIRuntime, activity, nil, nil, nil, nil)
@@ -4003,16 +3989,13 @@ func RegisterGatewayRoutes(
 		messagesHTTP = provideMessagesHTTP(shared, runtime, activity)
 	}
 
-	mediaHTTP, auxiliaryHTTP, liveHTTP, searchHTTP := h.MediaHTTP, h.AuxiliaryHTTP, h.LiveHTTP, h.SearchHTTP
+	mediaHTTP, auxiliaryHTTP, searchHTTP := h.MediaHTTP, h.AuxiliaryHTTP, h.SearchHTTP
 	if h.OpenAIEnabled {
 		if mediaHTTP == nil {
 			mediaHTTP = provideMediaHTTP(mediaRuntime, activity)
 		}
 		if auxiliaryHTTP == nil {
 			auxiliaryHTTP = provideAuxiliaryHTTP(mediaRuntime, activity)
-		}
-		if liveHTTP == nil {
-			liveHTTP = provideLiveHTTP(nil, nil, nil, nil, nil)
 		}
 	}
 	if searchHTTP == nil && h.TextEnabled {
@@ -4029,7 +4012,7 @@ func RegisterGatewayRoutes(
 	if h.PublicUsage != nil {
 		publicUsage = h.PublicUsage.Usage
 	}
-	gatewayhttp.RegisterGatewayRoutes(r, gatewayhttp.RouteEndpoints{CountTokens: countTokensHTTP, GeminiNative: geminiNativeHTTP, OpenAIText: openAITextHTTP, OpenAITokens: openAITokensHTTP, ResponsesWS: responsesWSHTTP.ResponsesWebSocket, Models: modelsHTTP, Messages: messagesHTTP, Media: mediaHTTP, Auxiliary: auxiliaryHTTP, Live: liveHTTP, Search: searchHTTP, PublicUsage: publicUsage}, legacyRouteMiddleware(apiKeyAuth, apiKeyService, subscriptionService, opsService, settingService, cfg), func(group *gin.RouterGroup) { batchhttp.RegisterGatewayRoutes(group, h.BatchImage) })
+	gatewayhttp.RegisterGatewayRoutes(r, gatewayhttp.RouteEndpoints{CountTokens: countTokensHTTP, GeminiNative: geminiNativeHTTP, OpenAIText: openAITextHTTP, OpenAITokens: openAITokensHTTP, ResponsesWS: responsesWSHTTP.ResponsesWebSocket, Models: modelsHTTP, Messages: messagesHTTP, Media: mediaHTTP, Auxiliary: auxiliaryHTTP, Search: searchHTTP, PublicUsage: publicUsage}, legacyRouteMiddleware(apiKeyAuth, apiKeyService, subscriptionService, opsService, settingService, cfg), func(group *gin.RouterGroup) { batchhttp.RegisterGatewayRoutes(group, h.BatchImage) })
 }
 
 // CheckKey returns billing-service unavailability for every token-count fixture
@@ -5537,6 +5520,9 @@ func newProtocolLabRouter(tb testing.TB, opts labOptions) *protocolLabRouter {
 		LoadLocation: pricingprovider.LoadPricingLocation,
 	})
 	calculator := billingtestkit.Calculator(nil, buildProtocolLabPriceMap(opts))
+	if opts.PriceCatalog != nil {
+		calculator = billing.NewCalculator(opts.PriceCatalog, billing.CalculatorOptions{})
+	}
 	prices := billingtestkit.PriceResolver(pricingConfigs, calculator)
 	planner := gatewayprovider.NewRoutePlanner(pricingConfigs)
 	stateStore := session.NewOpenAIWSStateStore(cache, gatewayprovider.LogOpenAIWSModeInfo)
@@ -5647,8 +5633,8 @@ func newProtocolLabRouter(tb testing.TB, opts labOptions) *protocolLabRouter {
 	recording.Dependencies.Prices = prices
 	recording.GroupPolicies = pricingConfigs
 	recorders := GatewayCompletionRecorders{
-		Forward: recording.Core(nil, false),
-		OpenAI:  recording.Core(nil, true),
+		Forward: recording.Core(nil),
+		OpenAI:  recording.Core(nil),
 	}
 	source.Recorder = recorders.OpenAI
 
@@ -5819,10 +5805,10 @@ func newProtocolLabRouter(tb testing.TB, opts labOptions) *protocolLabRouter {
 		source.Responses, credentials, keys, funding, commonOpenAI, resources, nil, cfg,
 		source.Grok, provideGrokVideoTasks(cache, cfg), source.Auxiliary,
 		provideOpenAIImages(source.Text, activity), planner, cache, nil,
+		provideDeepSeekToolsExecutor(cfg, transport, nil, nil, nil, activity),
 	))
 	mediaHTTP := provideMediaHTTP(mediaRuntime, activity)
 	auxiliaryHTTP := provideAuxiliaryHTTP(mediaRuntime, activity)
-	liveHTTP := provideLiveHTTP(nil, nil, nil, nil, nil)
 	searchHTTP := gatewayhttp.NewSearchHandler(gatewayhttp.SearchPorts{})
 	publicUsage := usagehttp.NewPublicUsageHandler(nil, nil, nil, nil, usagehttp.PublicUsageContext{
 		Key: keyhttp.GetAPIKeyFromContext,
@@ -5896,7 +5882,6 @@ func newProtocolLabRouter(tb testing.TB, opts labOptions) *protocolLabRouter {
 		Messages:     messagesHTTP,
 		Media:        mediaHTTP,
 		Auxiliary:    auxiliaryHTTP,
-		Live:         liveHTTP,
 		Search:       searchHTTP,
 		PublicUsage:  publicUsage,
 	}, middleware, func(*gin.RouterGroup) {})
@@ -6264,7 +6249,7 @@ func buildProtocolLabProviderRecord(tb testing.TB, index int, groupID int64, spe
 		if spec.BaseURL != "" {
 			if _, hasSlots := creds["api_base_urls"]; !hasSlots {
 				switch spec.Platform {
-				case capability.PlatformKimi, capability.PlatformZhipu, capability.PlatformDeepseek, capability.PlatformOpenCode:
+				case capability.PlatformKimi, capability.PlatformZhipu, capability.PlatformDeepseek, capability.PlatformMinimax, capability.PlatformOpenCode:
 					creds["api_base_urls"] = map[string]any{
 						providercore.APIProtocolChatCompletions: spec.BaseURL,
 						providercore.APIProtocolAnthropic:       spec.BaseURL,
@@ -6320,7 +6305,7 @@ func buildProtocolLabPriceMap(opts labOptions) map[string]*pricing.ModelPricing 
 		"gpt-5", "gpt-5.4", "gpt-5.5", "gpt-4o",
 		"gemini-2.5-pro", "gemini-2.5-flash", "gemini-3-flash", "gemini-3.1-pro-high", "gemini-4-argon",
 		"deepseek-chat", "deepseek-flash", "deepseek-reasoner", "deepseek-v4-pro",
-		"kimi-k2", "k3", "k3-256k", "glm-5", "glm-5.3", "grok-4.5", "grok-4.6",
+		"kimi-k2", "k3", "k3-256k", "glm-5", "glm-5.3", "MiniMax-M3.1-Flash", "minimax-m3.1-flash", "grok-4.5", "grok-4.6",
 		"auto", "ultimate", "qwen3.8-max", "qmodel_38max", "dmodel", "gmodel",
 	}
 	for _, name := range canonicalModels {

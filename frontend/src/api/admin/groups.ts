@@ -24,15 +24,6 @@ import type { PaginatedResponse } from '@/api/common.types'
  * be read, each call uses an uncached operation key.
  */
 
-/**
- * LiveCapability reports server support for generating ChatGPT DeviceCheck
- * proofs and an optional explanatory reason.
- */
-export interface LiveCapability {
-  supported: boolean // Capability support flag.
-  reason?: string // Server-provided outcome reason.
-}
-
 interface GroupListFilters {
   status?: 'active' | 'inactive'
   is_exclusive?: boolean
@@ -41,7 +32,7 @@ interface GroupListFilters {
   sort_order?: 'asc' | 'desc'
 }
 
-/** 分页读取含编辑配置的分组。 */
+/** list returns one page of groups with their editable configuration. */
 export function list(
   page = 1,
   pageSize = 20,
@@ -51,7 +42,7 @@ export function list(
   return listGroups<AdminGroup>(page, pageSize, filters, options?.signal)
 }
 
-/** 分页读取分组表格所需的字段。 */
+/** listTable fetches the fields displayed in the paginated group table. */
 export function listTable(
   page: number,
   pageSize: number,
@@ -75,7 +66,7 @@ async function listGroups<T>(
   return data
 }
 
-/** 读取绑定、筛选和排序使用的分组选项。 */
+/** getOptions loads choices for group binding, filtering and sorting. */
 export async function getOptions(options?: {
   includeInactive?: boolean
 }): Promise<AdminGroupOption[]> {
@@ -85,7 +76,7 @@ export async function getOptions(options?: {
   return data
 }
 
-/** 读取分组的编辑配置。 */
+/** getById reads the editable configuration for a single group. */
 export async function getById(id: number, options?: { signal?: AbortSignal }): Promise<AdminGroup> {
   const { data } = await apiClient.get<AdminGroup>(`/admin/groups/${id}`, {
     signal: options?.signal,
@@ -110,15 +101,6 @@ export async function getAllIncludingInactive(): Promise<AdminGroup[]> {
   const { data } = await apiClient.get<AdminGroup[]>('/admin/groups/all', {
     params: { include_inactive: true },
   })
-  return data
-}
-
-/**
- * getLiveCapability retrieves the server's current Live runtime capability
- * report.
- */
-export async function getLiveCapability(): Promise<LiveCapability> {
-  const { data } = await apiClient.get<LiveCapability>('/admin/groups/live-capability')
   return data
 }
 
@@ -494,7 +476,6 @@ export const groupsAPI = {
   getById,
   getAll,
   getAllIncludingInactive,
-  getLiveCapability,
   getModelsListCandidates,
   create,
   duplicate,

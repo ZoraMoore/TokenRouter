@@ -8,6 +8,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/provider/modelrules"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/deepseek"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/kimi"
+	"github.com/TokenFlux/TokenRouter/internal/upstream/minimax"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/zhipu"
 )
 
@@ -15,9 +16,9 @@ import (
 // administrative tests.
 // Provider test handles use the stored platform to choose execution after
 // loading the requested provider ID. OpenCode, Jev, Qoder, Gemini, Grok, OpenAI,
-// Kimi, Zhipu, DeepSeek, and Antigravity have explicit routes; remaining
-// platforms enter the Anthropic
-// executor, which validates supported provider types during execution. Automatic
+// Kimi, Zhipu, DeepSeek, MiniMax, and Antigravity have explicit routes.
+// Remaining platforms enter the Anthropic executor, which validates supported
+// provider types during execution. Automatic
 // text and image probes select their payload using declared final-model output;
 // explicit image probes require the same positive capability evidence.
 //
@@ -80,6 +81,8 @@ func (t *TestTargets) LoadTestTarget(ctx context.Context, request provider.TestR
 		return t.Native.Target(value, deepseek.DefaultTestModel), nil
 	case provider.PlatformZhipu:
 		return t.Native.Target(value, zhipu.DefaultTestModel), nil
+	case provider.PlatformMinimax:
+		return t.Native.Target(value, minimax.DefaultTestModel), nil
 	case provider.PlatformAntigravity:
 		return t.Antigravity.Target(value), nil
 	default:

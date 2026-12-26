@@ -65,7 +65,7 @@ RequestLogger
 | `/v1/*` 及兼容裸路径别名 | TokenRouter API Key | `gateway`：Anthropic、OpenAI 兼容的消息、Responses、Chat、图片、视频、模型、用量、批任务及 `/v1/systemone` |
 | `/v1beta/*` | TokenRouter API Key | `gateway`：Gemini 原生模型 URL、生成、流式生成和 token 统计 |
 | `/antigravity/*` | TokenRouter API Key（强制平台） | `gateway`：Antigravity 专用 Claude 和 Gemini 入口及管理自省接口 |
-| `/backend-api/codex/*` | TokenRouter API Key | `gateway`：Codex Responses、Realtime 和 sideband 兼容入口 |
+| `/backend-api/codex/*` | TokenRouter API Key | `gateway`：Codex Responses 与 Alpha Search 兼容入口 |
 | `/api/v1/pages/*` 等页面路由 | 按页面类型使用用户或管理员 JWT（公开图片除外） | `site`：服务端生成或读取的站点页面、pricing、账单和管理页面数据 |
 
 ### 模块边界与通用约定
@@ -179,17 +179,34 @@ RequestLogger
 - 错误处理：非正整数 ID 返回 `400`；Key 不存在、不属于当前用户或系统托管统一返回 `404`；团队 Key 返回与编辑操作一致的团队上下文错误；读取后被并发修改返回 `409 API_KEY_ROTATION_CONFLICT`，调用方须刷新后重试。
 - 前端交互：从更多菜单进入确认框，提交期间禁止重复点击和关闭，成功后更新列表凭据并提供复制入口。配置与用量保留、缓存失效和并发规则见 [API Key 凭据轮换](../domains/identity_and_tenancy.md#api_key_rotation)。
 
+<a id="deepseek_search"></a>
+### DeepSeek 搜索
+
+`POST /v1/tools/search` 与 `POST /tools/search` 接受[官方 Search API](https://api-docs.deepseek.com/zh-cn/api/search/) 的 JSON 请求。分组与提供商均须启用 `deepseek_search`，使用普通 Key，无需 `model`。三种模式共享[计费与故障转移规则](../domains/routing_and_billing.md#deepseek_tools_pricing)。
+
+| `type` | 检索条件 | `results[].content` |
+| --- | --- | --- |
+| `text`（默认） | 必填 `query`，不接受 `image` | 网页正文字符串 |
+| `text_to_image` | 必填 `query`，不接受 `image` | 按原顺序排列的图文分段数组 |
+| `image_to_image` | 必填 `image`，可省略辅助 `query` | 同上 |
+
+- `query` 提供时为 1 至 10000 个 Unicode 字符，不能全为空白。`ori_question` 可省略或为 `null`，提供文本时长度相同。搜索词、原问题和查询图片一并参与[内容审核](../domains/content_moderation.md#content_moderation_decision_pipeline)。
+- `count` 为 1 至 50 的整数，默认 10。`localization` 指定本地化 IP，`need_content` 默认关闭，此时正文为空字符串或空数组。搜索参数（含 `image` 和 `region` 子字段）须使用规定的大小写，重名或拼写大小写冲突在审核前拒绝。合法请求按原始字节转发，包括未识别扩展字段。
+- 图片来源二选一。`image.url` 为包含主机、不带凭据的 HTTP(S) 地址，最多 8192 字符，由上游获取。`image.base64` 使用不含 Data URL 前缀的标准 Base64。图片限 32 MiB，JPEG、PNG、GIF（首帧）或 WebP，宽高分别为 10 至 8192 像素。
+- 可选 `image.region` 使用 0 至 1 的相对坐标。缺省 `x_min`、`y_min` 为 0，`x_max`、`y_max` 为 1。右边界和下边界须分别大于左边界和上边界。网关只校验参数，裁剪由上游完成。
+- 响应保留 `type`、来源页、`image` 和图文分段。`image.url` 与 `image.thumbnail_url` 可能为 `null`，临时链接按[官方指南](https://api-docs.deepseek.com/zh-cn/guides/search/)原样使用，有效期 7 天，访问无需 Key。原站的 `originurl` 可能缺失或不可访问。
+
 ### 分组协议、价格与路由策略
 
 - 分组协议字段：分组接口不返回 `platform` 和 `is_default`，管理请求和列表筛选不接受上游平台（提供商列表仍可按平台筛选）。协议使用 `allowed_protocols`、`protocol_fallbacks`（缺键=自动、空数组=仅原生、非空=限定有序目标）和 `responses_image_policy`；提供商使用 `credentials.upstream_protocols`。
-- 兼容与能力查询：旧字段（`allowed_client_protocols`、媒体和 Live 开关、提供商文本路由）仅输入兼容，响应和导出统一用新结构。`GET /api/v1/admin/protocol-capabilities`（只读）返回全部协议、提供商原生 profile、单元素通用分组 profile、可用入口与转换目标，详见[统一协议能力](protocol_capabilities.md)。
+- 兼容与能力查询：旧字段（`allowed_client_protocols`、媒体开关、提供商文本路由）仅输入兼容，响应和导出统一用新结构。`GET /api/v1/admin/protocol-capabilities`（只读）返回全部协议、提供商原生 profile、单元素通用分组 profile、可用入口与转换目标，详见[统一协议能力](protocol_capabilities.md)。
 - 路由策略与门禁：分组模型映射统一使用 `routing_policy.model_mapping`（`Record<string,string>`），白名单使用 `allowed_models`（`string[]`），均无平台层级。门禁拒绝在调用上游前返回对应协议 403；平台未实现入口返回 404。
 - 共享价格配置：`/api/v1/admin/pricing/configs` 及 `/:id` 维护共享价卡。共享价卡和提供商成本价卡均无 `platform`，模型规则统一查重，未知字段返回 400。
 - `reference_model` 校验：价格条目和属性规则可传 `reference_model` 引用同配置内另一具体模型的生效价格，省略或空串走字段覆盖模式。非空引用与非空覆盖字段并存、目标含通配符或目标命中本档案任一映射来源规则时，返回 `400 INVALID_MODEL_REFERENCE`。价格引用接受默认 `billing_mode=token` 占位，实际计费模式以目标为准；提供商成本条目传非空引用返回 400。属性预览与保存共用校验，预览用 `reference_model` 报告目标，实际路线仍在 `target`。
 - 默认目录查询：只读接口 `/api/v1/admin/pricing/defaults` 和 `/model` 无需平台参数，默认列表可按来源标签筛选（见[管理员默认价格查询](model_catalog_and_marketplace.md#gateway_default_pricing)）。模型链字段用 `group_mapped`，历史用量关联字段用 `pricing_config_id`。
 - 手动更新目录：`POST /api/v1/admin/pricing/defaults/update` 复用服务端已配置目录来源，不接受来源地址或文件路径；普通 GET 不触发更新。
-- 计费设置字段：价格配置支持 `peak_rate_enabled`、`peak_start`、`peak_end`、`peak_rate_multiplier`、`long_context_pricing_enabled`、`batch_image_discount_multiplier`、`batch_image_hold_multiplier`，以及 5 项可空单价（`web_search_price_per_call`、`search_price_per_1k`、`audio_realtime_price_per_min`、`audio_tts_price_per_million_chars`、`audio_stt_price_per_hour`）。
-- 计费设置约束：更新省略保留现值，5 项单价传 `null` 清除覆盖、传 `0` 表免费；预扣倍率不得低于折扣倍率，高峰窗口仅限同一天内有效时段。分组不含上述字段与 `model_pricing`，仅保留 `rate_multiplier`（控制台置于分组"基本"页，其余位于价格配置"计费设置"页；旧分组价格不自动复制）。
+- 计费设置字段：价格配置支持 `peak_rate_enabled`、`peak_start`、`peak_end`、`peak_rate_multiplier`、`long_context_pricing_enabled`、`free_openai_fast`、`image_rate_independent`、`image_rate_multiplier`、`batch_image_discount_multiplier`、`batch_image_hold_multiplier`、`deepseek_model_tool_billing_enabled`，以及 10 项可空单价（`web_search_price_per_call`、`search_price_per_1k`、`audio_realtime_price_per_min`、`audio_tts_price_per_million_chars`、`audio_stt_price_per_hour`、`deepseek_search_price_per_1k`、`deepseek_fetch_price_per_1k`、`deepseek_ocr_price_per_1k_pages`、`deepseek_tts_price_per_10k_chars`、`deepseek_asr_price_per_hour`）。
+- 计费设置约束：更新省略保留现值，10 项单价传 `null` 清除覆盖、传 `0` 表免费；预扣倍率不得低于折扣倍率，高峰窗口仅限同一天内有效时段。分组不含上述字段与 `model_pricing`，仅保留 `rate_multiplier`（控制台置于分组"基本"页，其余位于价格配置"计费设置"页；旧分组价格不自动复制）。
 - 分组用量汇总：`GET /api/v1/admin/groups/usage-summary` 返回 `today_cost`、`yesterday_cost`、`total_cost`；自然日固定采用服务端配置时区，不接受浏览器时区参数。
 
 <a id="admin_group_reads"></a>
@@ -203,13 +220,15 @@ RequestLogger
 
 ### 提供商管理、测试与调度诊断
 
-- 分组关联：创建、编辑、批量创建/更新和可选分组导入均使用显式 `group_ids`，可关联任意分组。通用备份不含分组关系，未指定分组不自动绑定默认分组；Spark 影子未指定分组时可继承母提供商已有分组（母提供商无分组则影子同样无分组）。OAuth-only、隐私和实际协议能力继续约束资格。
+- 分组关联：创建、编辑、批量创建/更新和可选分组导入均使用显式 `group_ids`，可关联任意分组。通用备份不含分组关系，未指定分组不自动绑定默认分组。OAuth-only、隐私和实际协议能力继续约束资格。
 - 严格 JSON 绑定：提供商写入、备份、Codex 导入及 OAuth/PAT/SSO 创建入口对 `confirm_mixed_channel_risk`、`skip_default_group_bind` 等未知结构字段返回 400 且无确认旁路；`credentials`、`extra` 等动态 map 照常接收并由领域层校验。
-- 批量删除：`POST /api/v1/admin/providers/batch-delete` 接收 `provider_ids`，去除非正数和重复 ID 后最多 5 路并发删除。同批含父提供商及影子时仅删根提供商一次，级联影响映射回各项；响应按固定顺序返回 `success_ids`、`failed_ids` 与错误明细，单项失败不取消其余项。前端"全选筛选结果"按同一筛选快照分页拉取轻量 ID，缺页或重复则保留原选择，完整后才提交。
+- 批量删除：`POST /api/v1/admin/providers/batch-delete` 接收 `provider_ids`，去除非正数和重复 ID 后最多 5 路并发删除。响应按固定顺序返回 `success_ids`、`failed_ids` 与错误明细，单项失败不取消其余项。前端"全选筛选结果"按同一筛选快照分页拉取轻量 ID，缺页或重复则保留原选择，完整后才提交。
 - 连接测试（`POST /api/v1/admin/providers/:id/test`，SSE）：
-  - 支持参数：`model_id`、`prompt`、OpenAI 专用 `mode`、`test_type`（`text`/`image`，旧别名 `test_mode`）及文字测试 `protocol`（OpenAI API Key 可选 `responses`/`chat_completions`，OAuth 仅 `responses`；Kimi、Zhipu、DeepSeek 可在已启用的 `chat_completions`/`anthropic`/`responses` 中选；其他平台带此字段被拒）。
-  - 提示词与载荷：管理端均发送 `test_type`（未传时旧调用按模型名兼容判断），`text` 和 `image` 使用自定义提示词；OpenAI `compact`/`legacy_compact` 为固定载荷测试，忽略提示词且不改能力开关。
-  - 结果与事件：测试结果不作为能力探测状态返回或保存，但认证错误、限流和额度观测照常记录。图片走 `image` 事件，文字走 `content` 事件，平台无对应图片端点时返回流式错误事件。
+  - 支持参数：`model_id`、`prompt`、OpenAI 专用 `mode`、`test_type`（`text`/`image`/`decision`，旧别名 `test_mode`）、文字或工具测试 `protocol`（OpenAI API Key 可选 `responses`/`chat_completions`，OAuth 仅 `responses`；Kimi、Zhipu、DeepSeek、MiniMax 可在已启用的 `chat_completions`/`anthropic`/`responses` 中选，DeepSeek 另支持已启用的 `deepseek_{search,fetch,ocr,tts,asr}`；其他平台带此字段被拒），以及 DeepSeek 工具专用 `deepseek_tool`（可选 `purpose`、`voice_id`、`file_base64`、`file_name`、`mime_type`）。搜图还支持 `search_type`、`image_url`、`region`、`need_content`。以图搜图时图片地址和文件二选一。管理测试 JSON 上限为 16 MiB，解码后的样本上限为 10 MiB。
+  - 提示词与载荷：管理端均发送 `test_type`（未传时旧调用按模型名兼容判断），`text` 和 `image` 使用自定义提示词；DeepSeek 独立工具无需 `model_id`，未上传文件时自动发送内置示例 PNG/WAV；OpenAI `compact`/`legacy_compact` 为固定载荷测试，忽略提示词且不改能力开关。
+  - 搜图预览使用 `thumbnail_url`。查看大图时使用 `image_url`。
+  - 结果与事件：测试结果不作为能力探测状态返回或保存，但认证错误、限流和额度观测照常记录。图片走 `image` 事件，TTS 音频走 `audio` 事件，文字与工具摘要走 `content` 事件，平台无对应图片端点时返回流式错误事件。
+
 - 高级调度评分诊断（仅管理员，不占并发槽、不写粘性，不返回凭据、代理认证、session hash 和上游响应）：
   - `GET /api/v1/admin/providers/:id/advanced-scheduler-score`：返回所属高级分组摘要；带 `group_id` 返回完整候选池、硬过滤结果、有效配置、指标原值/归一化值/贡献、Top-K 权重、活动池概率与平台策略提示。
   - 诊断权重口径：开启订阅优先且有合格订阅提供商时，普通提供商标记延后且不参与概率。开启粘性加权时 previous-response 和 session 仅影响 Top-K 权重，关闭时有效硬粘性显示概率 1。
@@ -453,8 +472,10 @@ POST /api/v1/creative/runs/{id}/outputs/{index}/ack
 
 需要幂等保护的用户和管理员写接口共用同一幂等协调机制（由 `idempotency` 负责认领、指纹、重放、冲突、退避和响应存储）。
 
-- 键构成与响应头：命令身份由业务 scope、操作者范围、HTTP 方法、路由和 `Idempotency-Key` 组成；同键不同 payload 触发指纹冲突。重放响应带 `X-Idempotency-Replayed: true`；处理中或退避中返回 `Retry-After`。存储响应按 UTF-8 截断并脱敏；TTL 和 observe-only 行为均由协调器配置控制。
-- 存储故障策略：用户侧和默认管理员接口在存储不可用时拒绝请求（fail-close）；显式启用降级模式的管理员操作可继续执行并返回 `X-Idempotency-Degraded: store-unavailable`。
+- 命令身份由业务 scope、操作者、HTTP 方法、路由和 `Idempotency-Key` 组成。使用路由模板时，处理器要把决定写入对象的路径 ID 纳入请求指纹。同一身份改请求体会返回冲突。
+- 同一 scope 仍有旧版键记录时，先校验其原始指纹，沿用已保存的结果、锁和退避时间。指纹不符时拒绝写入。后台清理移除旧行后，新请求按完整命令身份认领。
+- 重放响应带 `X-Idempotency-Replayed: true`。处理中或退避中返回 `Retry-After`。处理锁过期后按原状态和锁期限竞争重试资格。客户端断开后，已执行的回调仍在独立限时内写入结果。
+- 用户和管理员的幂等存储不可用时均拒绝降级执行。存储前脱敏，超限响应只保留可解析的 JSON 省略标记。提供商重登首次成功和重放都只返回原 ID。
 - 分层与停机：面板命令幂等与 billing 资金事务去重是两层独立保护；维护操作锁拥有独立全局范围与续租机制。应用停机时等待幂等清理 worker 退出后才关闭数据库。
 
 <a id="response_errors"></a>

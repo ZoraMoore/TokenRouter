@@ -347,7 +347,7 @@ func (r *Record) AllowsMaintenanceAuthCheck() bool {
 
 // HasMaintenance401 识别账号状态里记录的 OpenAI OAuth 认证故障。
 func HasMaintenance401(record *Record) bool {
-	if record == nil || record.Platform != PlatformOpenAI || record.Type != ProviderTypeOAuth || record.IsCredentialShadow() {
+	if record == nil || record.Platform != PlatformOpenAI || record.Type != ProviderTypeOAuth {
 		return false
 	}
 	return verifiedRelogin401(record) || record.Status == StatusActive && HasMaintenance401Cooldown(record)

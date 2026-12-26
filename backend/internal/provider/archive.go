@@ -2,10 +2,13 @@ package provider
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/TokenFlux/TokenRouter/internal/egress"
 	"github.com/TokenFlux/TokenRouter/internal/provider/transfer"
+	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 )
 
 // archive.go exports provider and proxy records and imports them with
@@ -16,8 +19,7 @@ import (
 // creation. Missing proxy matches fail individual provider entries after proxy
 // import has already completed.
 //
-// Credential shadows are excluded because the archive format cannot represent
-// their parent relationship. Export copies the supported provider containers
+// Export copies the supported provider containers
 // used by the payload, while import clones each submitted entry before identity
 // enrichment and normalization. Providers are created sequentially with partial
 // results, and Antigravity privacy work is registered after the import loop.
@@ -64,7 +66,7 @@ type ArchiveExportQuery struct {
 	SortBy, // provider sort field
 	SortOrder string // provider sort direction
 	GroupID int64 // routing group membership filter
-	// IncludeProxies is called after reading providers and removing shadows. Nil
+	// IncludeProxies is called after reading providers. Nil
 	// enables proxy export; callback errors are wrapped for HTTP input-error
 	// classification.
 	IncludeProxies func() (bool, error)
@@ -137,8 +139,7 @@ func NewArchive(providers ArchiveProviders, proxies ArchiveProxies, options Arch
 }
 
 // Export builds a provider backup from explicit IDs or filtered pages. It
-// excludes credential shadows before invoking IncludeProxies, defaults proxy
-// inclusion to true, and wraps callback validation errors as ArchiveInputError.
+// defaults proxy inclusion to true and wraps callback validation errors as ArchiveInputError.
 //
 // Provider entries reference transfer proxy keys that can be resolved across
 // installations. The payload carries stored credentials and settings, copying
@@ -149,24 +150,6 @@ func (h *Archive) Export(ctx context.Context, query ArchiveExportQuery) (transfe
 	providers, err := h.resolveExportProviders(ctx, query)
 	if err != nil {
 		return transfer.DataPayload{}, err
-	}
-
-	// The export format cannot represent parent links and import requires
-	// credentials, so exclude Spark shadows. Their priority, concurrency,
-	// groups, and status must be configured again after recreating the shadows.
-	// The UI displays the excluded count from skipped_shadows.
-	skippedShadows := 0
-	exportable := make([]Record, 0, len(providers))
-	for i := range providers {
-		if providers[i].IsCredentialShadow() {
-			skippedShadows++
-			continue
-		}
-		exportable = append(exportable, providers[i])
-	}
-	providers = exportable
-	if skippedShadows > 0 {
-		h.options.Info("export_skipped_spark_shadows", "count", skippedShadows)
 	}
 
 	includeProxies := true
@@ -266,12 +249,11 @@ func (h *Archive) Export(ctx context.Context, query ArchiveExportQuery) (transfe
 	}
 
 	payload := transfer.DataPayload{
-		Type:           transfer.DataType,
-		Version:        transfer.DataVersion,
-		ExportedAt:     h.options.Now().UTC().Format(time.RFC3339),
-		Proxies:        dataProxies,
-		Providers:      dataProviders,
-		SkippedShadows: skippedShadows,
+		Type:       transfer.DataType,
+		Version:    transfer.DataVersion,
+		ExportedAt: h.options.Now().UTC().Format(time.RFC3339),
+		Proxies:    dataProxies,
+		Providers:  dataProviders,
 	}
 
 	return payload, nil
@@ -311,6 +293,7 @@ func (h *Archive) Import(ctx context.Context, req transfer.DataImportRequest) (t
 		// Clone supported JSON containers first so those changes stay separate
 		// from the import request.
 		item := cloneArchiveItem(dataPayload.Providers[i])
+		pruneRetiredArchiveProtocols(&item)
 		if err := ValidateArchiveProvider(item); err != nil {
 			result.ProviderFailed++
 			result.Errors = append(result.Errors, transfer.DataImportError{
@@ -531,4 +514,32 @@ func archiveIntValue(value *int) int {
 // selection, returning any storage read error to the importer.
 func (h *Archive) ListProvidersForImport(ctx context.Context, platform, kind, status, search string, groupID int64, privacy, sortBy, sortOrder string) ([]Record, error) {
 	return h.listProvidersFiltered(ctx, platform, kind, status, search, groupID, privacy, sortBy, sortOrder)
+}
+
+// pruneRetiredArchiveProtocols accepts old OpenAI OAuth archives containing
+// one Live entry. Only a well-formed selection on the original provider type
+// qualifies for this compatibility rule. Duplicate identifiers and malformed
+// lists must still reach the normal protocol validator so import cannot
+// silently turn invalid input into an unrestricted provider. Import passes a
+// private copy, leaving the caller's archive available for error inspection.
+func pruneRetiredArchiveProtocols(item *transfer.DataProvider) {
+	if !strings.EqualFold(strings.TrimSpace(item.Platform), PlatformOpenAI) || strings.TrimSpace(item.Type) != ProviderTypeOAuth {
+		return
+	}
+	raw, exists := item.Credentials[UpstreamProtocolsKey]
+	if !exists {
+		return
+	}
+	protocols, err := ParseProtocolSet(raw)
+	if err != nil {
+		// Pass invalid selections to ordinary creation validation so the administrator receives the same import error.
+		return
+	}
+	const retired capability.ProtocolID = "openai_live"
+	index := slices.Index(protocols, retired)
+	if index < 0 || slices.Contains(protocols[index+1:], retired) {
+		return
+	}
+	// Preserve the remaining protocols in their original order, including an explicitly empty selection for Live-only providers.
+	item.Credentials[UpstreamProtocolsKey] = slices.Delete(protocols, index, index+1)
 }

@@ -78,7 +78,7 @@ func (p videoTransform) CodexTransform(body map[string]any, options openai.Codex
 func (s *OpenAIResponsesExecutor) forwardCodexVideo(ctx context.Context, c *gin.Context, provider *gatewayprovider.ExecutionProvider, prepared *openaiforward.Prelude, store *video.Store, owner video.Owner, token string) (*forward.OpenAIResult, error) {
 	record := provider.View()
 	account := record.GetChatGPTAccountID()
-	if record.IsShadow() || record.IsOpenAIAgentIdentity() || !record.UsesOpenAICodexProtocol() || account == "" || token == "" || prepared.Compact || prepared.View.Model != requeststate.AstraModel {
+	if record.IsOpenAIAgentIdentity() || !record.UsesOpenAICodexProtocol() || account == "" || token == "" || prepared.Compact || prepared.View.Model != requeststate.AstraModel {
 		return nil, openaivideo.ErrUnsupported
 	}
 	proxy := ""

@@ -19,7 +19,7 @@
 //   - codex_identity.go、provider_identity.go、fingerprint.go、allowed_client.go：客户端身份、提供商会话隔离和请求指纹。
 //   - request*.go、responses_lite_tools.go、encrypted_content.go：HTTP 请求、Lite 工具和加密推理内容。
 //   - response*.go、first_output_stage.go、silent_refusal.go：响应转换、首输出判断和静默拒绝检测。
-//   - ws*.go、live*.go：WebSocket 连接、重放报文和实时认证。
+//   - ws*.go handles WebSocket connections and replay payloads.
 //   - images*.go、image*.go、embeddings.go、alpha_search*.go：图像、嵌入和搜索请求。
 //   - privacy_client.go、quota_client.go、codex_usage_headers.go：账户信息、隐私设置和额度。
 //   - tool_corrector.go、codex_tool_names.go、web_search_history.go：Codex 工具名称、参数、响应修正和搜索历史声明。

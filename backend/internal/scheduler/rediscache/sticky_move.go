@@ -14,6 +14,18 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
 )
 
+// sticky_move.go transfers eligible OpenAI HTTP session bindings under the
+// destination provider's concurrency limit. The candidate scan is advisory. The
+// Redis script checks current group membership, availability and occupied
+// request slots before comparing each original binding and its remaining
+// lifetime.
+//
+// An active WebSocket window or an earlier transfer marker excludes the
+// candidate. Successful moves retain their expiry so a transfer does not extend
+// the session. The batch receipt is written with the changed bindings. A worker
+// replaying a completed batch after losing its reply can read the original
+// decisions without moving any session twice.
+
 const (
 	openAIResponsesSessionWindowPrefix = "openai_responses_session_window:"
 	sessionMovePrefix                  = "sticky_session_move:"
@@ -22,9 +34,12 @@ const (
 	sessionMoveReceiptTTL              = 15 * time.Minute
 )
 
-// Redis 先核对目标和容量，再比较会话绑定。批次回执与绑定一起提交。
+// applyOpenAISessionMovesScript commits the receipt with every binding moved
+// to the selected provider. The first three keys hold its snapshot, occupied
+// request slots, and receipt. Each remaining triplet belongs to one session,
+// in the same order as its source provider in the arguments.
 var applyOpenAISessionMovesScript = redis.NewScript(`
-local receipt = redis.call('GET', KEYS[4])
+local receipt = redis.call('GET', KEYS[3])
 if receipt then
   return cjson.decode(receipt)
 end
@@ -32,7 +47,7 @@ end
 local group_id = tonumber(ARGV[1])
 local limit = tonumber(ARGV[3])
 if limit < 1 then
-  redis.call('SET', KEYS[4], '[0]', 'PX', ARGV[5])
+  redis.call('SET', KEYS[3], '[0]', 'PX', ARGV[5])
   return {0}
 end
 local raw = redis.call('GET', KEYS[1])
@@ -56,15 +71,15 @@ if not member then
   return {0}
 end
 
-local concurrent = redis.call('ZCARD', KEYS[2]) + redis.call('ZCARD', KEYS[3])
+local concurrent = redis.call('ZCARD', KEYS[2])
 local now = redis.call('TIME')
 local result = {1, concurrent, tonumber(now[1]), tonumber(now[2])}
 local free = limit - concurrent
-for index = 5, #KEYS, 3 do
+for index = 4, #KEYS, 3 do
   local binding = KEYS[index]
   local marker = KEYS[index + 1]
   local window = KEYS[index + 2]
-  local source = ARGV[6 + (index - 5) / 3]
+  local source = ARGV[6 + (index - 4) / 3]
   local moved = 0
   if free > 0
       and redis.call('GET', binding) == source
@@ -77,7 +92,7 @@ for index = 5, #KEYS, 3 do
   end
   result[#result + 1] = moved
 end
-redis.call('SET', KEYS[4], cjson.encode(result), 'PX', ARGV[5])
+redis.call('SET', KEYS[3], cjson.encode(result), 'PX', ARGV[5])
 return result
 `)
 
@@ -144,7 +159,6 @@ func (c *StickyCache) ApplyOpenAISessionMoves(ctx context.Context, batch schedul
 	keys := []string{
 		schedulerProviderKey(strconv.FormatInt(batch.ProviderID, 10)),
 		providerSlotKey(batch.ProviderID),
-		liveProviderSlotKey(batch.ProviderID),
 		fmt.Sprintf("%s%s:%d", sessionMoveReceiptPrefix, batch.JobID, batch.Number),
 	}
 	args := []any{batch.GroupID, batch.ProviderID, batch.Limit, minimumSessionMoveTTL.Milliseconds(), sessionMoveReceiptTTL.Milliseconds()}

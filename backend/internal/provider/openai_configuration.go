@@ -60,7 +60,7 @@ func (r *Record) SupportsAstra(key string) bool {
 		return r.IsOAuth()
 	case "openai_astra_video":
 		if r.IsOAuth() {
-			return !r.IsShadow() && !r.IsOpenAIAgentIdentity() && strings.TrimSpace(r.GetChatGPTAccountID()) != ""
+			return !r.IsOpenAIAgentIdentity() && strings.TrimSpace(r.GetChatGPTAccountID()) != ""
 		}
 		return r.GetExtraBool(key)
 	case "openai_astra_audio", "openai_astra_persistent":

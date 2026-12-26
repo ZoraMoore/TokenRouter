@@ -70,8 +70,6 @@ export default {
       'The Sub2API account file contains account credentials. If you include proxies, it also contains their passwords. Store the file securely.',
     dataExportConfirm: 'Confirm Export',
     dataExported: 'Data exported successfully',
-    dataExportedSkippedShadows:
-      'Skipped {count} Spark shadow account(s). Recreate them after import and set their scheduling options.',
     dataExportedUnsupportedTypes:
       'The file includes {types} accounts. Some Sub2API versions can only import OAuth, Setup Token, API Key and Upstream accounts.',
     dataExportUnexpectedFormat:
@@ -168,6 +166,7 @@ export default {
       kimi: 'Kimi',
       zhipu: 'Zhipu GLM',
       deepseek: 'DeepSeek',
+      minimax: 'MiniMax',
       jev: 'Jev',
     },
     cnProviders: {
@@ -179,6 +178,8 @@ export default {
         coding: 'Coding Plan',
         codingDesc:
           'Subscription coding package, rate-limited by 5-hour / weekly rolling usage windows.',
+        mPlan: 'M Plan',
+        mPlanDesc: 'Subscription package billed by 5-hour and weekly rolling usage windows.',
       },
       apiProtocol: {
         title: 'API Protocol',
@@ -421,7 +422,6 @@ export default {
         grok_free_quota_exceeded: 'Grok free quota exceeded',
         runtime_blocked: 'Provider runtime block is active',
         proxy_stream_quarantined: 'Proxy streaming is quarantined',
-        shadow_parent_unhealthy: 'Shadow parent provider is unhealthy',
         group_upstream_restricted: 'Group upstream model restriction',
         quota_exceeded: 'Provider quota exceeded',
         window_cost_exceeded: 'Window cost limit exceeded',
@@ -858,11 +858,6 @@ export default {
     revertProxy: 'Revert proxy',
     revertProxySuccess: 'Successfully reverted to original proxy',
     revertProxyFailed: 'Failed to revert proxy',
-    createSparkShadow: 'Create Spark Shadow',
-    createSparkShadowConfirm:
-      'Create a spark shadow provider linked to "{name}"? It shares the parent\'s credentials and serves only spark models.',
-    createSparkShadowSuccess: 'Spark shadow provider created',
-    createSparkShadowFailed: 'Failed to create spark shadow provider',
     duplicateProvider: 'Duplicate Provider',
     duplicateSuccess:
       'Provider duplicated as "{name}" and paused. Review its credentials before enabling it.',
@@ -2131,6 +2126,8 @@ export default {
         'No models are configured. Enter a model ID to test, or edit the provider whitelist, sync upstream models, and save.',
       protocol: 'Test protocol',
       protocolAll: 'All enabled protocols (one after another)',
+      protocolAllSkipsTools:
+        'All-protocol tests verify enabled text endpoints; select a tool protocol individually to test Search, Fetch, OCR, TTS, or ASR.',
       protocolNone: 'No upstream protocol enabled',
       protocolFixed: 'This provider has only one test endpoint.',
       protocolCompact: 'Compact tests always use the Responses endpoint.',
@@ -2176,6 +2173,50 @@ export default {
     imagePromptDefault:
       'Generate a cute orange cat astronaut sticker on a clean pastel background.',
     imageReceived: 'Received test image #{count}',
+    audioReceived: 'Received test audio #{count}',
+    deepseekToolTest: {
+      searchType: 'Search mode',
+      webSearch: 'Web search',
+      textToImage: 'Find images by text',
+      imageToImage: 'Find similar images',
+      optionalQuery: 'Description (optional)',
+      imageQueryPlaceholder: 'For example, find the same backpack in blue',
+      imageUrl: 'Image URL (optional)',
+      invalidImageUrl:
+        'Enter an HTTP or HTTPS image URL without credentials, up to 8,192 characters.',
+      searchSampleHint:
+        'Enter a URL or upload a JPEG, PNG, GIF or WebP (up to 10 MiB). Leave both empty to use the sample PNG.',
+      crop: 'Search a region of the image',
+      x_min: 'Left',
+      x_max: 'Right',
+      y_min: 'Top',
+      y_max: 'Bottom',
+      regionHint:
+        'Use relative coordinates from (0, 0) at the top left to (1, 1) at the bottom right.',
+      invalidRegion:
+        'Use values from 0 to 1. Left must be less than right and top must be less than bottom.',
+      needContent: 'Include page content',
+      searchQueryLabel: 'Search query',
+      searchQueryPlaceholder: 'Example: DeepSeek API docs',
+      searchQueryDefault: 'DeepSeek',
+      fetchUrlLabel: 'Target URL',
+      fetchUrlPlaceholder: 'Example: https://api-docs.deepseek.com/',
+      fetchUrlDefault: 'https://api-docs.deepseek.com/',
+      ttsTextLabel: 'Speech text',
+      ttsTextPlaceholder: 'Enter text to synthesize into WAV audio',
+      ttsTextDefault: 'Hello from DeepSeek TTS.',
+      voiceIdLabel: 'Voice ID (voice_id)',
+      voiceIdPlaceholder: 'stella',
+      ocrPurposeLabel: 'OCR purpose',
+      fileLabel: 'Test file (optional)',
+      chooseFile: 'Choose file',
+      clearFile: 'Remove selected file',
+      ocrSampleHint: 'Leave empty to send a built-in sample PNG image.',
+      asrSampleHint: 'Leave empty to send a built-in 0.5s sample WAV tone.',
+      fileEmpty: 'Selected test file cannot be empty.',
+      fileTooLarge: 'Test files must be 10 MB or smaller.',
+      fileReadFailed: 'Failed to read the selected test file.',
+    },
     // Stats Modal
     viewStats: 'View Stats',
     usageStatistics: 'Usage Statistics',
@@ -2276,8 +2317,6 @@ export default {
       resetTooltipReady: 'Use one credit to request a usage window reset',
       resetTooltipNeedQuery: 'Click Credits first to load the available count',
       resetTooltipNoCredits: 'No reset credits available',
-      resetTooltipShadow:
-        'Spark shadow providers cannot reset credits; reset on the parent provider',
       noCreditsAvailable: 'No reset credits available',
       resetSuccess: 'Reset {windows} window(s)',
       confirmTitle: 'Reset usage windows?',

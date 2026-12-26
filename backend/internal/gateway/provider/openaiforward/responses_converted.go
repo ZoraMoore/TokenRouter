@@ -467,7 +467,7 @@ func runConvertedMessagesToResponses(
 		return p.SourceErrorResponse(protocol.ProtocolAnthropicMessages, resp, billingModel)
 	}
 
-	if profile.Platform == "grok" && profile.Type == "oauth" && !profile.Shadow {
+	if profile.Platform == "grok" && profile.Type == "oauth" {
 		p.UpdateGrokUsage(ctx, upstreamModel, resp.Header, resp.StatusCode)
 	}
 	if profile.UsesCodex && promptCacheKey != "" {
@@ -511,7 +511,7 @@ func runConvertedMessagesToResponses(
 			result.ReasoningEffort = eff
 		}
 	}
-	if handleErr == nil && profile.Type == "oauth" && !profile.Shadow && profile.Platform != "grok" {
+	if handleErr == nil && profile.Type == "oauth" && profile.Platform != "grok" {
 		p.UpdateCodexUsage(ctx, resp.Header)
 	}
 	return result, handleErr
@@ -850,7 +850,7 @@ func runConvertedChatToResponses(
 	if handleErr == nil && result != nil {
 		result.ReasoningEffort = reasoningEffort
 	}
-	if handleErr == nil && profile.UsesCodex && !profile.Shadow {
+	if handleErr == nil && profile.UsesCodex {
 		p.UpdateCodexUsage(ctx, resp.Header)
 	}
 	return result, handleErr

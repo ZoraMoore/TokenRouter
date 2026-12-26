@@ -115,10 +115,9 @@ Codex 自动审查请求与父线程的关联，仅在同时满足三项条件�
 
 诊断范围与只读保证：
 
-- 检查项覆盖：使用不分页的分组全集统计排除原因，复用分组 OAuth-only 与协议准入、模型映射与白名单、模型运行时封禁、API Key/Bedrock 额度、窗口费用、RPM、只读自动停调阈值、代理流隔离、OpenAI/Grok 配额自动暂停、Grok 团队冷却与免费层缓存、影子母提供商健康及分组上游白名单。
+- 检查项覆盖：使用不分页的分组全集统计排除原因，复用分组 OAuth-only 与协议准入、模型映射与白名单、模型运行时封禁、API Key/Bedrock 额度、窗口费用、RPM、只读自动停调阈值、代理流隔离、OpenAI/Grok 配额自动暂停、Grok 团队冷却与免费层缓存及分组上游白名单。
 - 严格只读：不拿并发槽、不注册会话、不写粘性、不持久化停调、不启动后台配额刷新，也不修改运行时统计。
 - 未评估信号：依赖请求输入的门禁（endpoint、transport、Compact、媒体）返回 `not_evaluated`，实际请求在完整上下文中补检。
-- Spark 影子资格：调度、诊断与 WS 复核共用 `ParentHealthyForShadow` 规则，要求母提供商存在、仍为 OpenAI OAuth，且凭据未因状态、到期或临时停调失效；母提供商全局限流、过载和手动调度开关不影响影子。Spark 影子默认模型表由 OpenAI Codex 别名表生成独立恒等映射。
 
 单次候选池的评分公式：
 
@@ -143,9 +142,9 @@ Codex 自动审查请求与父线程的关联，仅在同时满足三项条件�
 
 | 缓存对象 | 命名空间 / 版本 | 关键说明 |
 | --- | --- | --- |
-| 调度快照与状态 | `sched:v6:` | 包含 buckets、outbox watermark、provider、meta、last_used、active、ready、ver、epoch、retired、group lifecycle lock |
+| 调度快照与状态 | `sched:v7:` | 包含 buckets、outbox watermark、provider、meta、last_used、active、ready、ver、epoch、retired、group lifecycle lock |
 | Bucket 重建锁 | `sched:v4:lock:` | 随机 owner token 校验释放，防止旧持有者误删继任者锁；key、类型和 TTL 跨版本不变 |
-| API Key 认证缓存 | 版本 `48`（`KeyApiKeyAuthSnapshotVersion`） | 含 Key 属性、归属身份、模型映射、分组路由与 Fast 策略（分组价卡独立缓存），见[认证快照](#认证快照) |
+| API Key 认证缓存 | 版本 `49`（`KeyApiKeyAuthSnapshotVersion`） | 含 Key 属性、归属身份、模型映射、分组路由与 Fast 策略（分组价卡独立缓存），见[认证快照](#认证快照) |
 
 ### 轻量快照与字段约束
 
@@ -201,11 +200,12 @@ Codex 自动审查请求与父线程的关联，仅在同时满足三项条件�
 | `openai` | 100 | 读身份匹配、未重置、未超陈旧期限的 Codex 5h 和 7d 窗口；`codex_*_used_percent` 按 0-100 百分数解释（`1.0` = 1%）；历史快照缺 `codex_usage_updated_at` 或无法解析时按 fail-closed 生效 |
 | `anthropic` | 100 | `utilization` 字段（0-1 比例）换算成百分比 |
 | `grok` | 100 | 仅读响应头滚动 quota 窗口，官方 7d/30d 账单周期不参与 |
-| `kimi`、`zhipu` | 省略且无提供商覆盖时跳过 | 读 Coding Plan 统一用量快照 `limits` 中的百分比与重置时间 |
+| `kimi`、`zhipu`、`minimax` | 省略且无提供商覆盖时跳过 | 读 Coding Plan 统一用量快照 `limits` 中的百分比与重置时间 |
 | `gemini`、`kiro`、`antigravity` | 不参与 | 即使存在观测字段也不执行此门禁 |
 
 触发与缓存行为：
 
+- OpenAI OAuth 对照凭据和额度快照中的邮箱、账号及工作区。两边都有 `chatgpt_user_id` 时还要求用户 ID 完全一致。任一身份冲突均忽略该快照的两个窗口。历史快照缺少可比字段时仍按原窗口规则判断。重登预检始终要求完整身份。
 - 暂停截止计算：多窗口同时达到阈值时，取重置时间最晚的窗口作为截止时间。快照过期、明确陈旧、缺少截止时间、身份不匹配或无观测数据时不暂停。
 - 状态落库与广播：命中后写入带结构化来源的临时不可调度原因与截止时间，并触发失效传播（状态未变不重复写入），管理员可区分阈值门禁与普通限流。
 - 设置读取缓存：进程内原子缓存 + singleflight；配置项缺失按正常 TTL 缓存默认值，仅数据库故障使用较短错误 TTL；保存后立即替换缓存，部分更新未含该字段时保留原缓存。
@@ -229,7 +229,7 @@ Codex 自动审查请求与父线程的关联，仅在同时满足三项条件�
 | 请求租约（`Lease`） | 用户槽、API Key 统计、已确认拿到的等待计数 | 拿到即登记，重复释放幂等；等待计数递增失败照常放行且不递减，不确定计数靠 TTL 清理 |
 | 尝试租约（`AttemptLease`） | 提供商槽、串行锁、会话登记 | 补全完整提供商或协议复核失败立即回滚；`Finish` 按成功/可结算部分结果/失败决定是否保留会话（物理槽提前释放与逻辑失败分开处理） |
 
-- 独立资源边界：WS 入站与 Live 租约各自独立；图片本地限流与 Redis 提供商池分开计数；同步 `WaitObserver` 仅通知 HTTP 输出心跳，SSE 格式、Flush 和写失败处理归 HTTP 层。
+- 独立资源边界：WS 入站租约与普通请求槽位独立；图片本地限流与 Redis 提供商池分开计数；同步 `WaitObserver` 仅通知 HTTP 输出心跳，SSE 格式、Flush 和写失败处理归 HTTP 层。
 - Qoder 释放与重试归属：Qoder 已进入上游的流式请求采用完成后释放（客户端断开时停写下游，在预算内收集尾部 usage 后归还槽位）；等待中和非流式请求按各自取消规则处理。实际业务输出开始后的重试由网关执行层判定，scheduler 不维护 failover 循环。
 
 ## 失效与恢复
@@ -245,7 +245,7 @@ Codex 自动审查请求与父线程的关联，仅在同时满足三项条件�
 
 ### 快照字段与分组定价边界
 
-API Key 认证缓存版本为 `48`（`KeyApiKeyAuthSnapshotVersion`），快照完整性由版本号判断，旧版本快照自动回源重建。
+认证缓存以[当前版本](#scheduler_snapshot_consistency)判断快照完整性，旧版本快照自动回源重建。
 
 - 认证与策略字段：`APIKeyAuthSnapshot` 保存 Key 限额与速率、IP 规则、模型映射、`force_claude_1h_cache`、用户/团队归属，以及普通分组的路由元数据与归一化后的生效 `OpenAIFastPolicy`；复合分组绑定保存路由元数据并直接复制存储的 `OpenAIFastPolicy`。
 - 分组价卡归属：认证快照不保存 `ModelPricing`。分组价卡（上下文区间、Fast/Flex、Max 推理和分时规则）由 `PricingConfigService` 进程内缓存独立维护，详见[分组模型价卡与倍率继承](../domains/routing_and_billing.md#group_model_pricing)。

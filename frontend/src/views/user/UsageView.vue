@@ -473,7 +473,7 @@ const usageStats = ref<UsageStatsResponse | null>(null)
 // The summary scope identifies the filters that own the displayed numeric totals.
 let usageStatsScope = ''
 const usageLogs = ref<UsageLog[]>([])
-// 使用记录与 CSV 按付款用户选择倍率预览，金额字段使用查询结果。
+// The usage table and CSV preview the payer rate while preserving the billed amounts.
 function getDisplayUsageRateMultiplier(log: UsageLog): number {
   const viewerID = authStore.user?.id
   if (log.user_id !== viewerID) return log.rate_multiplier
@@ -483,7 +483,7 @@ function getDisplayUsageRateMultiplier(log: UsageLog): number {
 const displayedUsageLogs = computed(() =>
   usageLogs.value.map((log) => {
     const rate = getDisplayUsageRateMultiplier(log)
-    // 浮层用行对象判断悬停目标，展示记录需要先成为响应式对象。
+    // The hover card compares row references. Keep adjusted rows reactive as well.
     return rate === log.rate_multiplier ? log : reactive({ ...log, rate_multiplier: rate })
   }),
 )
@@ -721,7 +721,6 @@ const requestTypeOptions = computed<SelectOption[]>(() =>
     [
       { value: null, label: t('admin.usage.allTypes') },
       { value: 'ws_v2', label: t('usage.ws') },
-      { value: 'live', label: t('usage.live') },
       { value: 'stream', label: t('usage.stream') },
       { value: 'sync', label: t('usage.sync') },
     ],

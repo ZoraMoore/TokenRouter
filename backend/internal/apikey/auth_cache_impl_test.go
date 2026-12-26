@@ -71,6 +71,7 @@ func TestCurrentSnapshotDropsRetiredFields(t *testing.T) {
 func migrateSnapshotPricingFields(value any) {
 	switch node := value.(type) {
 	case map[string]any:
+		delete(node, "allow_live")
 		delete(node, "platform")
 		delete(node, "peak_rate_enabled")
 		delete(node, "peak_start")

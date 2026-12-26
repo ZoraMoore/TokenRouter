@@ -59,6 +59,50 @@ func TestLoadBatchImageRetiredSettings(t *testing.T) {
 	}
 }
 
+// TestLoadOpenAILiveRetiredSettings covers historical and current YAML input.
+// Startup drops obsolete session settings before interpolation, leaving a
+// current file unchanged and reporting the ignored environment name.
+func TestLoadOpenAILiveRetiredSettings(t *testing.T) {
+	secret := strings.Repeat("a", 32)
+	for _, tc := range []struct {
+		name      string // configuration version scenario
+		content   string // YAML document written to disk
+		keepBytes bool   // assert disk file bytes stay unchanged
+	}{
+		{
+			name:    "v1",
+			content: "gateway:\n  live:\n    max_session_duration_seconds: 1800\n",
+		},
+		{
+			name:      "v2",
+			keepBytes: true,
+			content:   "config_version: 2\nauth:\n  jwt:\n    secret: \"" + secret + "\"\ngateway:\n  openai:\n    live:\n      max_session_duration_seconds: \"${GATEWAY_LIVE_UNSET_CAP}\"\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newConfigFixture(t)
+			configFile := filepath.Join(t.TempDir(), "config.yaml")
+			require.NoError(t, os.WriteFile(configFile, []byte(tc.content), 0o600))
+			fixture.Setenv("CONFIG_FILE", configFile)
+			fixture.Setenv("GATEWAY_LIVE_MAX_SESSION_DURATION_SECONDS", "1800")
+			cfg, err := fixture.Load()
+			require.NoError(t, err)
+			disk, readErr := os.ReadFile(configFile)
+			require.NoError(t, readErr)
+			if tc.keepBytes {
+				require.Equal(t, tc.content, string(disk))
+			} else {
+				require.NotContains(t, string(disk), "live:")
+			}
+			ignored := ignoredEnvironmentNames(cfg, nil, func(name string) (string, bool) {
+				v, ok := fixture.values[name]
+				return v, ok
+			})
+			require.Contains(t, ignored, "GATEWAY_LIVE_MAX_SESSION_DURATION_SECONDS")
+		})
+	}
+}
+
 // TestLoadDefaultDatabaseSSLMode reads the normal startup PostgreSQL settings.
 // The TLS mode must default to prefer, keeping this loader default observable
 // separately from the installer's disable default.

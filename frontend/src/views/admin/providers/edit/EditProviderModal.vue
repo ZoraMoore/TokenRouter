@@ -364,7 +364,7 @@
               :groups="groups"
               data-tour="provider-form-groups"
             />
-            <div v-if="!isSparkShadow">
+            <div>
               <span class="input-label">{{ t('admin.providers.proxy') }}</span>
               <ProxySelector v-model="form.proxy_id" :proxies="proxies" />
             </div>
@@ -778,7 +778,6 @@
 
         <template #request>
           <ProviderProtocolSelector
-            v-if="!provider.parent_provider_id"
             v-model="upstreamProtocols"
             v-model:image-modes="imageModes"
             :platform="provider.platform"
@@ -804,6 +803,20 @@
                 type="text"
                 class="input"
                 :placeholder="item.placeholder"
+              />
+              <CnBaseUrlPresets
+                v-if="
+                  isCNApiKeyProvider &&
+                  editApiProtocol === 'adaptive' &&
+                  isCnNativeApiProtocol(item.slot)
+                "
+                class="mt-2"
+                :platform="cnPresetPlatform"
+                :mode="editProviderMode"
+                :protocol="item.slot"
+                :current-url="editAdaptiveBaseUrls[item.slot]"
+                match-mode
+                @select="onCnAdaptiveSlotPresetSelect"
               />
             </div>
             <p
@@ -881,7 +894,7 @@
                 :hint="t('admin.providers.openai.oauthPassthroughDesc')"
               />
               <SettingToggleRow
-                v-if="provider.type === 'oauth' && !isSparkShadow"
+                v-if="provider.type === 'oauth'"
                 id="edit-openai-flatten-namespaces"
                 v-model="openaiFlattenNamespacesEnabled"
                 :label="t('admin.providers.openai.flattenNamespaces')"
@@ -940,36 +953,34 @@
                   />
                 </SettingsSubpanel>
               </Collapse>
-              <template v-if="!isSparkShadow">
-                <SettingRow
-                  id="edit-codex-fingerprint-mode"
-                  label-for="edit-codex-fingerprint-mode-select"
-                  :label="t('admin.providers.openai.codexFingerprintMode')"
-                  :hint="t('admin.providers.openai.codexFingerprintModeDesc')"
-                  field
-                >
-                  <Select
-                    id="edit-codex-fingerprint-mode-select"
-                    v-model="codexFingerprintMode"
-                    data-testid="edit-codex-fingerprint-mode-select"
-                    :options="codexFingerprintModeOptions"
-                  />
-                </SettingRow>
-                <SettingRow
-                  id="edit-openai-plan-type"
-                  label-for="edit-openai-plan-type-select"
-                  :label="t('admin.providers.openai.planType')"
-                  :hint="t('admin.providers.openai.planTypeDesc')"
-                  field
-                >
-                  <Select
-                    id="edit-openai-plan-type-select"
-                    v-model="editPlanType"
-                    data-testid="openai-plan-type-select"
-                    :options="planTypeOptions"
-                  />
-                </SettingRow>
-              </template>
+              <SettingRow
+                id="edit-codex-fingerprint-mode"
+                label-for="edit-codex-fingerprint-mode-select"
+                :label="t('admin.providers.openai.codexFingerprintMode')"
+                :hint="t('admin.providers.openai.codexFingerprintModeDesc')"
+                field
+              >
+                <Select
+                  id="edit-codex-fingerprint-mode-select"
+                  v-model="codexFingerprintMode"
+                  data-testid="edit-codex-fingerprint-mode-select"
+                  :options="codexFingerprintModeOptions"
+                />
+              </SettingRow>
+              <SettingRow
+                id="edit-openai-plan-type"
+                label-for="edit-openai-plan-type-select"
+                :label="t('admin.providers.openai.planType')"
+                :hint="t('admin.providers.openai.planTypeDesc')"
+                field
+              >
+                <Select
+                  id="edit-openai-plan-type-select"
+                  v-model="editPlanType"
+                  data-testid="openai-plan-type-select"
+                  :options="planTypeOptions"
+                />
+              </SettingRow>
             </SettingsSection>
 
             <CodexImageToolModeSelector v-model="codexImageToolMode" />
@@ -1213,15 +1224,20 @@ import {
 import { buildPlanTypeOptions } from '@/components/provider/form/planType'
 import {
   apiKeyPreset,
+  applyCnAdaptiveSlotPreset,
   cnSupportsNativeResponses,
   defaultCNAdaptiveBaseUrls,
   defaultCNBaseUrl,
   derivedEndpointOverrides,
   derivedEndpointSlots,
   ENDPOINT_SLOT_PROTOCOLS,
+  isCnNativeApiProtocol,
+  isCnProviderPlatform,
   providerModeChoices,
   type CnProviderMode,
+  type CnProviderPlatform,
   type CnApiProtocol,
+  type CnBaseUrlPreset,
   type CnNativeApiProtocol,
 } from '@/components/provider/form/providerEndpoints'
 import { formatDateTimeLocalInput, parseDateTimeLocalInput } from '@/utils/format'
@@ -1240,9 +1256,7 @@ import { firstModelMappingRowError, type QoderSite } from '@/composables/useMode
 // Opening the dialog or replacing its provider restores the server values. CN endpoint
 // watchers remain suppressed through the next Vue tick so stored custom addresses survive
 // hydration. Submission checks redacted-secret presence without manufacturing replacement
-// secrets, loads protocol defaults only for independent providers, and reports the updated
-// response before requesting closure. Shadow providers keep the restricted credential
-// update selected by their model editor.
+// secrets, loads protocol defaults and reports the updated response before requesting closure.
 
 // draft owns the persistent form refs used by the template and serializers. UI request
 // progress and loaded option lists stay in this component for its mounted lifetime.
@@ -1400,10 +1414,6 @@ const { t } = useI18n()
 // update results in this dialog.
 const appStore = useAppStore()
 
-// isSparkShadow reports whether forwarding credentials and proxy selection belong to a
-// parent provider, hiding independent proxy editing.
-const isSparkShadow = computed(() => props.provider?.parent_provider_id != null)
-
 // handleOllamaCloudUsageUpdated publishes refreshed Ollama usage through the provider
 // update event. When a provider remains selected, its existing fields accompany the new
 // usage state so the parent can replace that row.
@@ -1517,19 +1527,15 @@ const geminiProviderTypeHint = computed(() =>
 // isCNApiKeyProvider reports whether API-key credentials expose editable CN billing modes
 // and protocol-specific forwarding endpoints in this form.
 const isCNApiKeyProvider = computed(
-  () =>
-    props.provider?.type === 'apikey' &&
-    (props.provider.platform === 'kimi' ||
-      props.provider.platform === 'zhipu' ||
-      props.provider.platform === 'deepseek'),
+  () => props.provider?.type === 'apikey' && isCnProviderPlatform(props.provider.platform),
 )
 
 // cnPresetPlatform narrows the provider platform for the CN preset component. The fallback
 // is used while that component is hidden for other providers, keeping its prop within the
 // accepted platform union.
-const cnPresetPlatform = computed<'kimi' | 'zhipu' | 'deepseek'>(() => {
+const cnPresetPlatform = computed<CnProviderPlatform>(() => {
   const platform = props.provider?.platform
-  if (platform === 'kimi' || platform === 'zhipu' || platform === 'deepseek') {
+  if (isCnProviderPlatform(platform)) {
     return platform
   }
   return 'kimi'
@@ -1651,6 +1657,18 @@ function onCnPresetSelect(preset: {
   editProviderMode.value = preset.mode
   editApiProtocol.value = 'adaptive'
   if (preset.protocol !== 'adaptive') editAdaptiveBaseUrls.value[preset.protocol] = preset.url
+  editBaseUrl.value = editAdaptiveBaseUrls.value.chat_completions
+}
+
+// onCnAdaptiveSlotPresetSelect applies a regional or official endpoint preset inside the
+// adaptive request tab without altering editProviderMode. Untouched sibling slots follow
+// the chosen regional host while custom relay addresses remain preserved.
+function onCnAdaptiveSlotPresetSelect(preset: CnBaseUrlPreset) {
+  editAdaptiveBaseUrls.value = applyCnAdaptiveSlotPreset(
+    cnPresetPlatform.value,
+    editAdaptiveBaseUrls.value,
+    preset,
+  )
   editBaseUrl.value = editAdaptiveBaseUrls.value.chat_completions
 }
 
@@ -1973,11 +1991,7 @@ const openAIOAuthClientPolicyOptions = useOpenAIOAuthClientPolicyOptions()
 // providers use their edited billing mode and protocol, preventing their empty address
 // from selecting the Anthropic fallback; other platforms use their preset.
 const defaultBaseUrl = computed(() => {
-  if (
-    props.provider?.platform === 'kimi' ||
-    props.provider?.platform === 'zhipu' ||
-    props.provider?.platform === 'deepseek'
-  ) {
+  if (isCnProviderPlatform(props.provider?.platform)) {
     return defaultCNBaseUrl(props.provider.platform, editProviderMode.value, editApiProtocol.value)
   }
   return platformApiKeyPreset.value.defaultBaseUrl
@@ -2189,8 +2203,7 @@ const handleClose = () => {
 }
 
 // submitUpdateProvider submits a validated patch and reports the server response.
-// Independent providers load the protocol catalog before normalizing credentials; shadows
-// bypass that work because their parent owns forwarding configuration. Success publishes
+// Load the protocol catalog before normalizing credentials. Success publishes
 // the updated provider before requesting closure. API failures show an error and leave the
 // dialog open. The submitting flag covers catalog loading and persistence and is reset in
 // finally for either outcome.
@@ -2202,7 +2215,7 @@ const submitUpdateProvider = async (
   submitting.value = true
   savingWithTrafficPush.value = trafficPushSources !== null
   try {
-    if (props.provider && !props.provider.parent_provider_id) {
+    if (props.provider) {
       // Catalog defaults are resolved before credential normalization; awaiting them keeps
       // unknown selections from being replaced by an uninitialized option list.
       await loadProtocolCatalog()
@@ -2221,11 +2234,7 @@ const submitUpdateProvider = async (
         ),
       )
     }
-    if (
-      props.provider?.platform === 'openai' &&
-      props.provider.type === 'apikey' &&
-      !props.provider.parent_provider_id
-    ) {
+    if (props.provider?.platform === 'openai' && props.provider.type === 'apikey') {
       updatePayload.credentials = { ...updatePayload.credentials, ...imageModes.value }
     }
     const updatedProvider = await adminAPI.providers.update(providerID, updatePayload)
@@ -2534,21 +2543,17 @@ const handleSubmit = async () => {
       updatePayload.credentials = newCredentials
     }
     if (supportsOAuthLikeModelRestriction.value) {
-      // Spark shadows begin with an empty credential patch so inherited parent secrets and
-      // unrelated authentication fields cannot accompany their editable model mappings.
       const currentCredentials =
-        props.provider.platform === 'openai' && isSparkShadow.value
-          ? {}
-          : (updatePayload.credentials as Record<string, unknown>) ||
-            (props.provider.credentials as Record<string, unknown>) ||
-            {}
+        (updatePayload.credentials as Record<string, unknown>) ||
+        (props.provider.credentials as Record<string, unknown>) ||
+        {}
       const newCredentials: Record<string, unknown> = { ...currentCredentials }
 
       if (props.provider.platform === 'qoder') {
         applyQoderModelRestriction(draft, newCredentials)
         newCredentials.site = qoderSite.value
       } else if (props.provider.platform === 'openai') {
-        applyOpenAIModelMappingCredentials(draft, newCredentials, props.provider)
+        applyOpenAIModelMappingCredentials(draft, newCredentials)
       } else {
         applyPersistedModelRestriction(draft, newCredentials)
       }

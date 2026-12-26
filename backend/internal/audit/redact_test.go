@@ -1,8 +1,10 @@
 package audit
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // TestMaskAuditCredential covers empty, short, and long credential inputs at the
@@ -40,5 +42,45 @@ func TestRedactBodyRetainsExactNumbers(t *testing.T) {
 	got := NewRedactor(nil).RedactBody(raw, "application/json")
 	if !strings.Contains(got, "9007199254740993") || !strings.Contains(got, "1234567890.123456789") {
 		t.Fatalf("numeric values changed: %s", got)
+	}
+}
+
+// TestRedactBodyTruncatesMultibyteUTF8Safely places multibyte characters on
+// each side of the size limit. Every alignment must yield valid UTF-8, keep
+// sensitive fields hidden and discard NUL bytes.
+func TestRedactBodyTruncatesMultibyteUTF8Safely(t *testing.T) {
+	redactor := NewRedactor(nil)
+	const suffix = "...<truncated>"
+	for pad := range 3 {
+		t.Run(fmt.Sprintf("pad_%d", pad), func(t *testing.T) {
+			raw := []byte(`{"password":"secret-value","pad":"` + strings.Repeat("a", pad) + `","note":"` + strings.Repeat("中", 6000) + `"}`)
+			got := redactor.RedactBody(raw, "application/json")
+			if !strings.HasSuffix(got, suffix) {
+				t.Fatalf("expected truncated suffix, got tail %q", got[max(0, len(got)-32):])
+			}
+			prefix := strings.TrimSuffix(got, suffix)
+			if len(prefix) > auditRequestBodyMaxBytes {
+				t.Fatalf("truncated prefix length %d exceeds %d", len(prefix), auditRequestBodyMaxBytes)
+			}
+			if !utf8.ValidString(got) {
+				t.Fatalf("truncated body is not valid UTF-8")
+			}
+			if strings.ContainsRune(got, '\x00') {
+				t.Fatalf("truncated body contains NUL byte")
+			}
+			if strings.Contains(got, "secret-value") {
+				t.Fatalf("truncated body leaked sensitive field")
+			}
+		})
+	}
+}
+
+// TestRedactBodySanitizesNonJSONContentType feeds malformed UTF-8 and embedded
+// NUL bytes through a non-JSON content type. The persisted omission notice
+// must remain valid PostgreSQL text.
+func TestRedactBodySanitizesNonJSONContentType(t *testing.T) {
+	got := NewRedactor(nil).RedactBody([]byte("plain"), "text/plain\x00;\xffbad")
+	if !utf8.ValidString(got) || strings.ContainsRune(got, '\x00') {
+		t.Fatalf("omission marker is not valid NUL-free UTF-8: %q", got)
 	}
 }

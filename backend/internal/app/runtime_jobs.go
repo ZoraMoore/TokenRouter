@@ -10,7 +10,7 @@ import (
 )
 
 // runtime_jobs.go registers task cleanup, creative and batch workers, and Kimi,
-// Zhipu, and DeepSeek monitoring lifecycle hooks. These services start at
+// Zhipu, DeepSeek, and MiniMax monitoring lifecycle hooks. These services start at
 // lifecycle order 980. Their common stop level is 20, so the manager invokes
 // those stops concurrently after earlier request barriers; each service owns
 // its draining behavior.

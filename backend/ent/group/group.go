@@ -76,8 +76,6 @@ const (
 	FieldProtocolFallbacks = "protocol_fallbacks"
 	// FieldResponsesImagePolicy holds the string denoting the responses_image_policy field in the database.
 	FieldResponsesImagePolicy = "responses_image_policy"
-	// FieldAllowLive holds the string denoting the allow_live field in the database.
-	FieldAllowLive = "allow_live"
 	// FieldOpenaiFastPolicy holds the string denoting the openai_fast_policy field in the database.
 	FieldOpenaiFastPolicy = "openai_fast_policy"
 	// FieldForceOpenaiFast holds the string denoting the force_openai_fast field in the database.
@@ -213,7 +211,6 @@ var Columns = []string{
 	FieldAllowedProtocols,
 	FieldProtocolFallbacks,
 	FieldResponsesImagePolicy,
-	FieldAllowLive,
 	FieldOpenaiFastPolicy,
 	FieldForceOpenaiFast,
 	FieldRequireOauthOnly,
@@ -308,8 +305,6 @@ var (
 	DefaultProtocolFallbacks map[protocol.ProtocolID][]protocol.ProtocolID
 	// DefaultResponsesImagePolicy holds the default value on creation for the "responses_image_policy" field.
 	DefaultResponsesImagePolicy string
-	// DefaultAllowLive holds the default value on creation for the "allow_live" field.
-	DefaultAllowLive bool
 	// DefaultOpenaiFastPolicy holds the default value on creation for the "openai_fast_policy" field.
 	DefaultOpenaiFastPolicy string
 	// DefaultForceOpenaiFast holds the default value on creation for the "force_openai_fast" field.
@@ -458,11 +453,6 @@ func ByAllowMessagesDispatch(opts ...sql.OrderTermOption) OrderOption {
 // ByResponsesImagePolicy orders the results by the responses_image_policy field.
 func ByResponsesImagePolicy(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldResponsesImagePolicy, opts...).ToFunc()
-}
-
-// ByAllowLive orders the results by the allow_live field.
-func ByAllowLive(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldAllowLive, opts...).ToFunc()
 }
 
 // ByOpenaiFastPolicy orders the results by the openai_fast_policy field.

@@ -63,13 +63,13 @@ func TestOpenAIOAuthModelPolicyScopeAndReadFailure(t *testing.T) {
 	}
 }
 
-// TestOpenAIOAuthFinalModelsKeepSparkScope 检查 Spark 账号的独立额度模型仍受全局名单约束。
+// TestOpenAIOAuthFinalModelsKeepSparkScope exercises Spark on an ordinary OAuth provider.
+// Both the provider whitelist and the global policy must admit the requested model.
 func TestOpenAIOAuthFinalModelsKeepSparkScope(t *testing.T) {
-	parentID := int64(5)
 	global := NewOpenAIOAuthModelPolicy([]string{"gpt-spark", "gpt-other"})
 	record := &Record{
-		Platform: PlatformOpenAI, Type: ProviderTypeOAuth, ParentProviderID: &parentID,
-		Credentials:               map[string]any{"model_whitelist": []string{"*"}},
+		Platform: PlatformOpenAI, Type: ProviderTypeOAuth,
+		Credentials:               map[string]any{"model_whitelist": []string{"gpt-spark"}},
 		OpenAIOAuthModelWhitelist: func(context.Context) (OpenAIOAuthModelPolicy, error) { return global, nil },
 	}
 	defaults := ModelMappingDefaults{Models: func(*Record) []string { return []string{"gpt-spark"} }}

@@ -102,7 +102,6 @@ backend/
 │   │   │   ├── openaiattempt/                           OpenAI 兼容文本入口的逐次尝试绑定
 │   │   │   ├── testkit/                                 该模块测试所需的替身与夹具
 │   │   │   ├── textattempt/                             Messages 与 Gemini 入口的逐次尝试绑定
-│   │   ├── live/                                        Live 创建、会话身份、模型状态和观察者编排
 │   │   ├── media/                                       媒体生成、视频归属、搜索与 Realtime 用例
 │   │   │   └── provider/                                媒体归属与异步计量的任务适配
 │   │   ├── modeldisplay/                                公开模型目录的展示数据和能力信息
@@ -282,7 +281,7 @@ backend/
 │   │   │   └── rediscache/                              Redis 缓存、计数或会话适配
 │   │   ├── antigravity/                                 Antigravity 专用封装、转换、恢复和配额
 │   │   ├── bedrock/                                     AWS 签名、模型区域路由及事件流
-│   │   ├── deepseek/                                    DeepSeek 模型与用量查询
+│   │   ├── deepseek/                                    DeepSeek 模型、独立工具、Alpha Search 与用量查询
 │   │   ├── gemini/                                      Gemini 请求、响应、凭据交换及批处理报文
 │   │   │   └── codeassist/                              Code Assist OAuth、项目激活、模型和资源访问
 │   │   ├── grok/                                        Grok/xAI 认证、聊天、媒体、搜索和配额
@@ -292,10 +291,10 @@ backend/
 │   │   │   └── usageclient/                             供应商用量查询的共享 HTTP 客户端
 │   │   ├── jev/                                          Jev SystemOne 单次上游请求
 │   │   ├── kimi/                                        Kimi 模型、用量及错误识别
+│   │   ├── minimax/                                     MiniMax 模型及 M Plan 用量查询
 │   │   ├── ollama/                                      Ollama Cloud 会话用量与兼容请求
 │   │   ├── opencode/                                    OpenCode 认证、会话头和 Go 用量查询
 │   │   ├── openai/                                      OpenAI/Codex 认证、请求、媒体与连接资源
-│   │   │   ├── liveattestation/                         Darwin 本机认证，其他平台返回不支持
 │   │   │   └── ws/                                      Responses 握手、连接池与参数更新
 │   │   │       └── relay/                                WebSocket 双向帧转发与指标
 │   │   ├── qoder/                                       Qoder 站点、签名、模型、会话与 SSE

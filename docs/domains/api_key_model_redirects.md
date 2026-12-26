@@ -73,7 +73,7 @@ API Key 查询与列表响应会返回完整的 `model_mapping` 对象。
 
 ## 请求与响应
 
-重定向发生在 API Key 鉴权和复合 Key 选组之后、分组与提供商映射之前。JSON、multipart、Gemini URL、Responses 工具模型、异步媒体、批量图片、WebSocket 每轮模型及 Live `session.model` 使用相同规则。
+重定向发生在 API Key 鉴权和复合 Key 选组之后、分组与提供商映射之前。JSON、multipart、Gemini URL、Responses 工具模型、异步媒体、批量图片和 WebSocket 每轮模型 使用相同规则。
 
 客户端响应中的协议模型元数据会恢复为原始别名。正文中的同名文本不会被替换。用量记录中：
 

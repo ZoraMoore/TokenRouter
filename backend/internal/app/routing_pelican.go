@@ -28,7 +28,19 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/server/middleware"
 )
 
-// pelicanTargets 在领取任务后按当前分组配置选号，管理员指定的账号也经过调度校验。
+// routing_pelican.go authorizes gallery reads and selects providers for
+// scheduled group IQ tests. The selected group and user permissions constrain
+// reads independently of paid model calls, so a gallery request does not
+// reserve a provider slot or require an available balance.
+//
+// A plan can name an account or limit the candidate set. Selection still
+// checks group restrictions, model mappings, and provider capabilities.
+// Multi-protocol providers receive the selected upstream endpoint explicitly
+// to keep the actual question on the same route that the scheduler approved.
+
+// pelicanTargets resolves eligible records after the runner claims a plan.
+// Explicit account selection retains the same group, model and scheduling
+// checks that apply to a plan using the whole group.
 type pelicanTargets struct {
 	groups    *routingpostgres.GroupStore
 	providers *providerpostgres.ProviderStore
@@ -288,10 +300,12 @@ func pelicanCandidates(ctx context.Context, plan routing.PelicanPlan, group *rou
 	return out
 }
 
-// pelicanTestProtocol 把调度选定的上游协议传给支持多种文字端点的测试适配器。
+// pelicanTestProtocol translates a selected text endpoint into its provider
+// test protocol. Empty allows the existing platform-specific adapter to choose
+// its native route when it has no multi-protocol override.
 func pelicanTestProtocol(record *provider.Record, target capability.ProtocolID) string {
 	switch record.Platform {
-	case provider.PlatformOpenAI, provider.PlatformKimi, provider.PlatformZhipu, provider.PlatformDeepseek:
+	case provider.PlatformOpenAI, provider.PlatformKimi, provider.PlatformZhipu, provider.PlatformDeepseek, provider.PlatformMinimax:
 		switch target {
 		case capability.ProtocolAnthropicMessages:
 			return provider.APIProtocolAnthropic

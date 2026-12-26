@@ -39,7 +39,7 @@ func (s *MaintenanceStore) Guard(ctx context.Context, id, groupID int64) (provid
 func readMaintenanceAccount(ctx context.Context, exec providerRowQueryer, id, groupID int64, lock bool) (maintenanceAccount, error) {
 	var account maintenanceAccount
 	account.record.ID = id
-	query := `SELECT pelican_candy_revision, platform, type, parent_provider_id, status, schedulable, expires_at,
+	query := `SELECT pelican_candy_revision, platform, type, status, schedulable, expires_at,
 		COALESCE(error_message,''), COALESCE(temp_unschedulable_reason,''), temp_unschedulable_until,
 		rate_limit_reset_at, overload_until
 		FROM providers WHERE id=$1 AND deleted_at IS NULL`
@@ -49,7 +49,7 @@ func readMaintenanceAccount(ctx context.Context, exec providerRowQueryer, id, gr
 	var rate, overload *time.Time
 	record := &account.record
 	err := exec.QueryRowContext(ctx, query, id).Scan(&account.guard.Revision, &record.Platform, &record.Type,
-		&record.ParentProviderID, &record.Status, &record.Schedulable, &record.ExpiresAt, &record.ErrorMessage,
+		&record.Status, &record.Schedulable, &record.ExpiresAt, &record.ErrorMessage,
 		&record.TempUnschedulableReason, &record.TempUnschedulableUntil, &rate, &overload)
 	if errors.Is(err, sql.ErrNoRows) {
 		return account, provider.ErrMaintenanceNotFound

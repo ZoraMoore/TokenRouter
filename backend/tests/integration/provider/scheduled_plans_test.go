@@ -4,6 +4,7 @@ package provider_test
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 	"time"
 
@@ -68,4 +69,42 @@ func TestScheduledPlanStorageContract(t *testing.T) {
 	retained, err = svc.ListResults(ctx, plan.ID, 50)
 	require.NoError(t, err)
 	require.Empty(t, retained)
+}
+
+// TestRetiredProviderKeepsScheduledResults simulates an open plan editor
+// racing with retirement. A stale schedule cannot create or enable a probe,
+// while the prior response remains available through its original plan ID.
+func TestRetiredProviderKeepsScheduledResults(t *testing.T) {
+	ctx := t.Context()
+	client := testEntClient(t)
+	row, err := client.Provider.Create().SetName("retired-schedule").SetPlatform(provider.PlatformOpenAI).SetType(provider.ProviderTypeOAuth).Save(ctx)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, cleanupErr := integrationDB.ExecContext(context.Background(), "DELETE FROM providers WHERE id=$1", row.ID)
+		require.NoError(t, cleanupErr)
+	})
+	plans := providerpostgres.NewScheduledTestPlanRepository(integrationDB)
+	results := providerpostgres.NewScheduledTestResultRepository(integrationDB)
+	now := time.Now().UTC().Truncate(time.Second)
+	svc := provider.NewScheduledTestService(plans, results, provider.ScheduledTestOptions{
+		Now: func() time.Time { return now }, NextRun: provideradapter.NextScheduledTestRun,
+	})
+	plan, err := svc.CreatePlan(ctx, &provider.ScheduledTestPlan{ProviderID: row.ID, ModelID: "fixture-model", CronExpression: "*/5 * * * *", Enabled: true})
+	require.NoError(t, err)
+	require.NoError(t, svc.SaveResult(ctx, plan.ID, 2, &provider.ScheduledTestResult{Status: "success", ResponseText: "retained", StartedAt: now, FinishedAt: now}))
+	_, err = integrationDB.ExecContext(ctx, "UPDATE providers SET deleted_at=NOW(), schedulable=false WHERE id=$1", row.ID)
+	require.NoError(t, err)
+	_, err = svc.UpdatePlan(ctx, plan)
+	require.ErrorIs(t, err, sql.ErrNoRows)
+	_, err = svc.CreatePlan(ctx, plan)
+	require.ErrorIs(t, err, sql.ErrNoRows)
+	due, err := plans.ListDue(ctx, *plan.NextRunAt)
+	require.NoError(t, err)
+	for _, candidate := range due {
+		require.NotEqual(t, plan.ID, candidate.ID)
+	}
+	history, err := svc.ListResults(ctx, plan.ID, 2)
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	require.Equal(t, "retained", history[0].ResponseText)
 }

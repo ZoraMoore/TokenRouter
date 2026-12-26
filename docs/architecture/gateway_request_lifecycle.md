@@ -27,10 +27,10 @@
 | `/v1`，以及裸 `/models`、`/responses` 等兼容别名 | Anthropic Messages、OpenAI Responses/Chat/Embeddings、图片、视频、模型列表和用量 | 进入统一文本、媒体和模型入口，选号后按实际提供商执行 |
 | `/v1beta` | Gemini 原生模型、生成、流式生成和 token 统计 | 按 Google 方式认证后进入 `GeminiNativeHandler` 或 `ModelsHandler` |
 | `/antigravity/v1`、`/antigravity/v1beta` | 限定 Antigravity 平台的 Claude 和 Gemini 专用入口 | 在上下文写入强制平台，再走通用 handler 和调度 |
-| `/backend-api/codex` | Codex/ChatGPT 风格的 Responses、Realtime 和 sideband | `OpenAITextHandler`、`ResponsesWSHandler` 和 `LiveHandler`，部分路径有专用认证与路由限制 |
+| `/backend-api/codex` | Codex/ChatGPT 风格的 Responses 与 Alpha Search | `TextHandler`、`ResponsesWSHandler` 和 `AuxiliaryHandler`，部分路径有专用认证与路由限制 |
 | 批量图片管理 | 提交、查询、下载、取消和清理任务 | 专用 handler 和 service；查询入口按任务归属认证并沿用任务既有提供商 |
 
-- `/v1/messages`、`/v1/responses` 和 `/v1/chat/completions` 共用文本提供商循环；HTTP 路由层不看分组平台，选号后按实际提供商所属平台执行单次调用。媒体、WS 和 Live 各自管理资源生命周期。
+- `/v1/messages`、`/v1/responses` 和 `/v1/chat/completions` 共用文本提供商循环；HTTP 路由层不看分组平台，选号后按实际提供商所属平台执行单次调用。媒体与 WS 各自管理资源生命周期。
 - `/antigravity/*` 附加的强制平台过滤在分组回退后仍然生效。
 - [下游倍率与余额查询](../interfaces/http_api.md#key_billing_probe)由本站处理，无需选择模型或请求上游。
 
@@ -90,7 +90,7 @@
 
 | 模块 | 职责边界 |
 | --- | --- |
-| `gateway/httpapi`、`gateway/ws`、`gateway/live` | HTTP/WS/Live 协议适配、同步写入与 Flush、连接与 turn 生命周期 |
+| `gateway/httpapi`、`gateway/ws` | HTTP/WS 协议适配、同步写入与 Flush、连接与 turn 生命周期 |
 | `gateway/text`、`gateway/forward` | 文本提供商切换循环、计数预检、通用请求准备与转换策略 |
 | `gateway/requeststate`、`gateway/modeltrace` | 报文副本、规范化结果、执行提示、路由状态与响应模型恢复链 |
 | `gateway/provider`、`upstream`、`protocol/{ir,codec,convert}` | 平台凭据与出站策略、上游单次交换、纯协议转换管线 |
@@ -103,7 +103,7 @@
 - 尝试级状态隔离：每次 attempt 创建独立状态（如图片意图提示在分组改写后重判，不跨尝试残留）。分组在读写时均复制，后续 attempt 绑定新分组而不改写先前快照；telemetry 只保存关联观测信息。
 - Messages 身份解析时机：选号前解析 Claude Code、版本和 Thinking 身份，选号后再执行平台专有策略、warmup 拦截和串行队列。
 - 共享资源与释放：用户槽绑定等待前请求 context（取消即释放），图片本地限流保留独立等待、拒绝和作用域；Responses 失效密文在 HTTP 与 WS 间共享会话存储和 TTL，HTTP 转 WS 时沿用已解析的模型映射与请求变换。
-- WS 连接池与停机屏障：WS 连接池首次使用时懒启动，关闭屏障保证退出后无法重建；Grok、Live 与 WS 共用拨号器，Agent Identity 凭据失效同步作用于该池；WS 每轮读取在线参数快照（管理端可覆盖进程默认值）。
+- WS 连接池与停机屏障：WS 连接池首次使用时懒启动，关闭屏障保证退出后无法重建；Grok 与 WS 共用拨号器，Agent Identity 凭据失效同步作用于该池；WS 每轮读取在线参数快照（管理端可覆盖进程默认值）。
 
 <a id="apikey_authentication"></a>
 ## 认证与准入
@@ -200,10 +200,9 @@ client_model
 
 | 入口 | 执行顺序与资源边界 |
 | --- | --- |
-| Messages `count_tokens` | 先资金预检，再无槽选择，每次尝试从原报文重做分组映射；Anthropic/OpenAI 走上游，Gemini 在 OAuth scope 不足时回退，Grok/Kimi/Zhipu/DeepSeek 本地计数，Qoder/Antigravity/Bedrock 返回不支持；不计费不完成，与文本共用兼容指标采样器 |
+| Messages `count_tokens` | 先资金预检，再无槽选择，每次尝试从原报文重做分组映射；Anthropic/OpenAI 走上游，Gemini 在 OAuth scope 不足时回退，Grok/Kimi/Zhipu/DeepSeek/MiniMax 本地计数，Qoder/Antigravity/Bedrock 返回不支持；不计费不完成，与文本共用兼容指标采样器 |
 | OpenAI 兼容计数 / Responses `input_tokens` / Grok 估算 | OpenAI 兼容计数先路由规划、资金检查再无槽选择；Responses 预检在携带 `previous_response_id` 时先校验标识前缀与用户归属，再做资金检查、路由规划、来源提供商绑定选号并归还槽位；Grok 本地估算完全本地完成（跳过资金、选号和上游）；均无完成提交 |
 | AlphaSearch / Embeddings | 复用固定请求与响应处理，搜索授权元数据由 provider 模块提供 |
-| Live / sideband | 读体前执行分组协议与功能门禁，顺序为审核 -> 资金 -> 立即取用户槽；会话、observer 取消与等待计数独立管理并在关闭阶段按序释放，用量费用为零；报文外模型重定向与 WS 共用单跳映射和追踪规则 |
 
 ### 会话哈希
 
@@ -239,7 +238,7 @@ client_model
 - 已提交 SSE 终态错误：保活心跳提前提交 `200 text/event-stream`（`CommittedSSE` 为真）或实际输出开始后，超时与上游失败统一发送无计时的客户端协议终态 SSE 错误帧；非流式仅在未写响应前可 failover。
 - 错误分类与协议拒绝：错误分为本地准入、业务能力不足、调度容量不足、可切换上游错误、不可切换转发错误五类。协议准入拒绝（选号前）错误码：Anthropic 返回 `permission_error`，OpenAI 返回 `protocol_not_allowed`，Google 返回 `PERMISSION_DENIED`。
 - 观测与脱敏：Ops 记录归属、endpoint、实际平台（未选号记 `unknown`）、模型与提供商；对外错误隐去凭据、内部代理和数据库细节。跨平台与全入口（文本、原生 Gemini、媒体、Embeddings、Alpha Search、SystemOne 与 token 计数）在客户端主动取消时不写入 `OpsUpstreamError`、不合成 `502` 或流内错误、不扣减调度健康分；未提交响应置 `499` 并受 `ignore_context_canceled` 控制，已观测的部分用量继续正常结算。
-- 特殊释放与独立租约：Qoder 流式请求进入上游后采用完成后释放（客户端断开停写下游，在预算内收完尾部 usage 后释放槽位）；等待中和非流式按各自取消策略释放。WS 入站连接与 Live 租约各自续租、失租自取消，与请求 Lease 独立。
+- 特殊释放与独立租约：Qoder 流式请求进入上游后采用完成后释放（客户端断开停写下游，在预算内收完尾部 usage 后释放槽位）；等待中和非流式按各自取消策略释放。WS 入站连接租约独立续租、失租自取消，与请求 Lease 独立。
 
 HTTP Responses 读取器用明确的生命周期事件判定上游是否结束。`[DONE]` 到达时如果缺少正式终态，未交付业务事件的尝试可以按已有预算换提供商。已经写出模型或工具事件时，网关在连接可写的情况下发送一次 `response.failed`。访问日志的 `responses_terminal` 记录规范化后的事件类型或 `done_without_terminal`，`responses_failure_write` 区分本机写入成功与写入报错。是否送达客户端需要核对客户端记录。
 
@@ -312,7 +311,7 @@ HTTP Responses 读取器用明确的生命周期事件判定上游是否结束�
 
 - 内容审核：网关经 `moderation.Check` 取得本地裁决（仅提取当前轮内容），行为用户与付款用户分传；供应商错误识别在 upstream，推理重试归网关；创作台不留存媒体；事务保证见[内容审核](../domains/content_moderation.md#content_moderation_decision_pipeline)。
 - Brave 与 Tavily 搜索：由 `search` 选商并预占额度，失败释放已确认预占；请求取消后不试他商、不标代理故障，额度回滚使用独立最多 3 秒清理预算；Redis 结果不确定按故障放行处理；配置替换后在途请求沿用旧快照，停机时全版本一起等待，见[搜索编排](../domains/search_orchestration.md)。
-- 工具模拟与原生搜索：`gateway/searchtools` 负责工具识别、提供商和分组启用裁决、协议事件及合成 usage，重试与完成归请求编排；Grok 原生搜索与 OpenAI AlphaSearch 归对应 upstream。资金是否提交只以资金事务为准，通知、搜索配额和审核记录均不能作证。
+- 工具模拟与原生搜索：`gateway/searchtools` 负责工具识别、提供商和分组启用裁决、协议事件及合成 usage，重试与完成归请求编排；Grok 原生搜索、OpenAI 与 DeepSeek Alpha Search 各走平台适配器。DeepSeek 独立工具先检查用户并发和资金，再读取请求体。图片和文字在选号前审核，获取提供商并发后复核资金。按[实际操作单位](../domains/routing_and_billing.md#deepseek_tools_pricing)记录用量。资金是否提交只以资金事务为准，通知、搜索配额和审核记录均不能作证。
 - 独立 Web / X 搜索：按解析 -> 认证 -> 资金 -> 审核 -> 选号顺序执行，相同查询每次调用生成独立资金请求 ID；完成前同步取得提供商快照并提交后才释放提供商资源，异步记录仅读快照。
 
 ## SystemOne 决策请求
@@ -372,6 +371,6 @@ Qoder 提供商参与普通文本入口的提供商循环，在尚未写出业�
 1. 先取消额度恢复操作。
 2. 拒绝新的请求和平台尝试进入，等待请求尾部的完成快照入队以及在途尝试结束（`HTTPRequests` 完成时间与停止监听时间独立）。
 3. 关闭完成队列和共享存储。
-4. 停止提供商授权会话和底层配额服务。按需创建的 Live 和 WS 资源在应用启动时不提前打开。
+4. 停止提供商授权会话和底层配额服务。按需创建的 WS 资源在应用启动时不提前打开。
 
 相关文档：[系统架构](system_architecture.md)、[提供商调度与缓存一致性](provider_scheduling_and_cache.md)、[网关策略控制](../domains/gateway_policy_controls.md)、[上游提供商能力矩阵](../interfaces/upstream_provider_matrix.md)、[网关错误响应策略](../interfaces/gateway_error_policy.md)、[领域目录](../domains/index.md)、[接口目录](../interfaces/index.md)。

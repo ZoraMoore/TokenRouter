@@ -6,6 +6,17 @@ import (
 	"strings"
 )
 
+// model_policy.go evaluates model access and resolves configured model names for
+// provider admission. A requested name may have a mapping or an effort-specific
+// target. The final name must pass provider scope and the applicable platform
+// checks before it is eligible for dispatch.
+//
+// A missing explicit whitelist allows the ordinary wildcard scope. Mapping
+// entries alone do not turn that scope into a finite list. OAuth checks still
+// consult the site policy at the point of use, so enumeration for a menu cannot
+// grant a model that the runtime policy rejects.
+
+// ErrOpenAIOAuthModelNotAllowed marks a final model rejected by the site OAuth policy.
 var ErrOpenAIOAuthModelNotAllowed = errors.New("model is outside the OpenAI OAuth whitelist")
 
 // OpenAIOAuthModelPolicyReader 读取本站当前生效的 OAuth 模型白名单。
@@ -31,8 +42,7 @@ func (r *Record) IsModelSupported(requestedModel string, defaults ModelMappingDe
 // falling back to model_mapping), so an alias is tested through its final
 // target rather than its request spelling.
 //
-// The effective scope distinguishes ordinary explicit whitelists from finite
-// OpenAI shadow models. Qoder account eligibility and OpenAI OAuth eligibility
+// Qoder account eligibility and OpenAI OAuth eligibility
 // apply to the mapped target after membership succeeds. Supplied callbacks can
 // read live record state, so callers keep configuration stable during a check.
 func (r *Record) IsModelSupportedForEffort(requestedModel, effort string, defaults ModelMappingDefaults, rules ModelPlatformRules) bool {
@@ -54,7 +64,7 @@ func (r *Record) SupportsModelForEffort(ctx context.Context, requestedModel, eff
 	}
 	mapping := ResolveModelMapping(r, defaults)
 	model, _, _ := ResolveMappedModelForEffort(mapping, ResolveEffortModelMapping(r), requestedModel, effort)
-	scope := r.effectiveModelScope(defaults, mapping)
+	scope := r.effectiveModelScope(mapping)
 	if !ModelInFinalWhitelist(r.Platform, model, scope, rules.NormalizeQoder) {
 		return false
 	}
@@ -84,7 +94,7 @@ func (r *Record) OpenAIOAuthTargetFilter(policy OpenAIOAuthModelPolicy, defaults
 	if !policy.Configured() {
 		return func(string) bool { return true }
 	}
-	scope := r.effectiveModelScope(defaults, ResolveModelMapping(r, defaults))
+	scope := r.effectiveModelScope(ResolveModelMapping(r, defaults))
 	return func(finalModel string) bool {
 		model := strings.TrimSpace(finalModel)
 		return policy.Allows(model) && IsOpenAIOAuthServableModel(model) && ModelInFinalWhitelist(r.Platform, model, scope, nil)
@@ -115,8 +125,7 @@ func (r *Record) modelPlatformAllows(model string, rules ModelPlatformRules, glo
 // eligibility for an already selected final model. Nil records are rejected and
 // model is used directly, so callers perform their intended mapping beforehand.
 //
-// Resolving the effective scope can still require Antigravity defaults or Spark
-// model enumeration. Qoder compatibility can reject a whitelist match, while
+// Resolving the effective scope can require Antigravity defaults.
 // OpenAI OAuth servability is checked by IsModelSupported when full admission is
 // needed. This method supports platform adapters that resolve their final model
 // before checking its permitted scope.
@@ -127,37 +136,16 @@ func (r *Record) FinalModelWhitelisted(model string, defaults ModelMappingDefaul
 	if r.Platform == PlatformQoder && rules.QoderCompatible != nil && !rules.QoderCompatible(model) {
 		return false
 	}
-	return ModelInFinalWhitelist(r.Platform, model, r.effectiveModelScope(defaults, ResolveModelMapping(r, defaults)), rules.NormalizeQoder) &&
+	return ModelInFinalWhitelist(r.Platform, model, r.effectiveModelScope(ResolveModelMapping(r, defaults)), rules.NormalizeQoder) &&
 		r.OpenAIOAuthFinalModelPolicy(context.Background()).Allows(strings.TrimSpace(model))
 }
 
 // effectiveModelScope returns the final-model scope for a nonnil provider record.
-// Ordinary records use a nonempty explicit whitelist; missing, empty, or wholly
+// Records use a nonempty explicit whitelist; missing, empty, or wholly
 // invalid explicit lists become the global wildcard. Legacy identity mappings
-// do not restrict these ordinary records.
-//
-// OpenAI shadows use the finite Models callback results and filter them through
-// the resolved whitelist, including a legacy list when present. An empty list
-// accepts every enumerated Spark model, while a missing callback leaves the
-// shadow scope empty. This keeps an unrestricted whitelist from inventing Spark
-// models outside the account's enumerated quota scopes.
-func (r *Record) effectiveModelScope(defaults ModelMappingDefaults, mapping map[string]string) map[string]struct{} {
+// do not restrict these records.
+func (r *Record) effectiveModelScope(mapping map[string]string) map[string]struct{} {
 	whitelist, explicit := ResolveFinalModelWhitelist(r.Platform, r.Credentials, mapping)
-	// A shadow's quota applies per enumerated Spark model. Build its finite scope
-	// before considering an unrestricted wildcard so other OpenAI models stay out.
-	if r.IsShadow() && r.Platform == PlatformOpenAI {
-		scope := make(map[string]struct{})
-		if defaults.Models != nil {
-			for _, model := range defaults.Models(r) {
-				if len(whitelist) == 0 || ModelInFinalWhitelist(r.Platform, model, whitelist, nil) {
-					scope[model] = struct{}{}
-				}
-			}
-		}
-		return scope
-	}
-	// Legacy mapping-derived lists do not constrain ordinary provider admission.
-	// Only a usable separate whitelist replaces the ordinary record's wildcard scope.
 	if explicit && len(whitelist) > 0 {
 		return whitelist
 	}
@@ -175,7 +163,7 @@ func (r *Record) GetConfiguredRequestModels(defaults ModelMappingDefaults) []str
 	}
 	mapping := ResolveModelMapping(r, defaults)
 	effortMapping := ResolveEffortModelMapping(r)
-	scope := r.effectiveModelScope(defaults, mapping)
+	scope := r.effectiveModelScope(mapping)
 	var platformModels []string
 	if defaults.Models != nil {
 		platformModels = defaults.Models(r)
@@ -243,13 +231,11 @@ func ModelInFinalWhitelist(platform, model string, whitelist map[string]struct{}
 }
 
 // HasUnrestrictedModelScope reports whether the resolved scope contains the
-// global wildcard entry. Nil records return false. Spark shadows use their finite
-// enumerated scope, and ordinary records with no usable explicit whitelist use
-// the unrestricted wildcard.
+// global wildcard entry. Nil records return false.
 func (r *Record) HasUnrestrictedModelScope(defaults ModelMappingDefaults) bool {
 	if r == nil {
 		return false
 	}
-	_, all := r.effectiveModelScope(defaults, ResolveModelMapping(r, defaults))["*"]
+	_, all := r.effectiveModelScope(ResolveModelMapping(r, defaults))["*"]
 	return all && !r.OpenAIOAuthFinalModelPolicy(context.Background()).Configured()
 }

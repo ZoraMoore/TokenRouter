@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -14,6 +15,18 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	response "github.com/TokenFlux/TokenRouter/internal/server/httpx"
 )
+
+// test_handler.go binds provider connection-test requests and streams their
+// results before optional recovery.
+// Provider connection tests accept an empty body as a default request, bound
+// JSON bodies to 16 MiB, and stream events through the shared TestService. The
+// HTTP wrapper prefers test_type over its legacy test_mode alias and starts
+// recovery only when the test returns success; recovery errors are attached to
+// Gin after event output.
+
+// maxProviderTestRequestBytes caps admin connection-test JSON payloads to 16 MiB
+// so base64-encoded 10 MiB DeepSeek tool sample uploads fit within a bounded heap allocation.
+const maxProviderTestRequestBytes = 16 << 20
 
 // providerTests 在管理员指定的账号上执行连接测试和答题检测。
 type providerTests interface {
@@ -50,10 +63,10 @@ type TestProviderRequest struct {
 	// Legacy text/image values can select kind, while an explicit image kind
 	// forces the normalized mode to default before dispatch.
 	Mode string `json:"mode"` // OpenAI connection test mode
-	// Protocol selects a supported text endpoint for the current provider.
-	// TestService validates platform and enabled-protocol eligibility before an
-	// upstream test is dispatched.
-	Protocol string `json:"protocol"` // requested text endpoint selector
+	// Protocol selects a supported text or standalone DeepSeek tool endpoint for
+	// the current provider. TestService validates platform and enabled-protocol
+	// eligibility before an upstream test is dispatched.
+	Protocol string `json:"protocol"` // requested text or tool endpoint selector
 	// TestType takes precedence over TestMode when its raw string is nonempty.
 	// TestService trims and normalizes the selection: unknown nonblank kinds
 	// become explicit text tests, while blank kinds permit compatibility selection.
@@ -62,6 +75,8 @@ type TestProviderRequest struct {
 	// It follows the same trimming and normalization rules, including unknown
 	// nonblank values selecting an explicit text test.
 	TestMode string `json:"test_mode"` // legacy test operation selector
+	// DeepSeekTool carries standalone search, media and speech probe options.
+	DeepSeekTool *provider.DeepSeekToolTestInput `json:"deepseek_tool,omitempty"`
 }
 
 // NewTestHandler borrows provider testing and an optional successful-test
@@ -73,9 +88,9 @@ func NewTestHandler(tests *provider.TestService, recover func(context.Context, i
 }
 
 // Test binds a decimal provider ID and optional JSON body before synchronous
-// SSE execution. EOF admits platform defaults, malformed JSON returns 400, and
-// a nonempty test_type takes precedence over test_mode. A failed test returns
-// before recovery.
+// SSE execution. EOF admits platform defaults, bodies exceeding 16 MiB return
+// 413, malformed JSON returns 400, and a nonempty test_type takes precedence
+// over test_mode. A failed test returns before recovery.
 //
 // Successful tests can invoke the optional recovery callback with the HTTP
 // context. Recovery errors are recorded on Gin after streaming has completed,
@@ -90,10 +105,20 @@ func (h *TestHandler) Test(c *gin.Context) {
 		return
 	}
 
+	// Bound JSON decoding before ShouldBindJSON reads into memory so oversized
+	// base64 uploads fail with 413 instead of allocating unbounded buffers.
+	if c.Request != nil && c.Request.Body != nil {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxProviderTestRequestBytes)
+	}
+
 	var req TestProviderRequest
 	// EOF leaves the request at its zero values for platform default selection.
 	// Other binding failures stop before the service can prepare an upstream target.
 	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		if _, exceeded := errors.AsType[*http.MaxBytesError](err); exceeded {
+			response.Error(c, http.StatusRequestEntityTooLarge, "Test request body exceeds maximum size")
+			return
+		}
 		response.BadRequest(c, "Invalid test request JSON")
 		return
 	}
@@ -108,7 +133,7 @@ func (h *TestHandler) Test(c *gin.Context) {
 	if subject, ok := authctx.GetAuthSubjectFromContext(c); ok {
 		operatorID = &subject.UserID
 	}
-	if err := h.tests.Test(c.Request.Context(), provider.TestRequest{OperatorUserID: operatorID, GroupID: req.GroupID, SystemOne: req.SystemOne, SystemOneImages: c.GetHeader(systemone.ImagesHeader), ProviderID: providerID, Model: req.ModelID, Prompt: req.Prompt, Mode: req.Mode, Type: &testType, Protocol: req.Protocol, UserAgent: c.GetHeader("User-Agent"), Originator: c.GetHeader("originator")}, NewTestEventSink(c.Writer)); err != nil {
+	if err := h.tests.Test(c.Request.Context(), provider.TestRequest{OperatorUserID: operatorID, GroupID: req.GroupID, SystemOne: req.SystemOne, SystemOneImages: c.GetHeader(systemone.ImagesHeader), DeepSeekTool: req.DeepSeekTool, ProviderID: providerID, Model: req.ModelID, Prompt: req.Prompt, Mode: req.Mode, Type: &testType, Protocol: req.Protocol, UserAgent: c.GetHeader("User-Agent"), Originator: c.GetHeader("originator")}, NewTestEventSink(c.Writer)); err != nil {
 		// A failed test cannot justify restoring provider health. Return before
 		// recovery even when the service has already emitted partial output or a failure event.
 		return

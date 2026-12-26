@@ -16,8 +16,8 @@ import (
 //
 // Responses operations require a usable Responses route, and native compaction
 // adds its independent administrator switch before inheriting text-generation
-// checks. Live eligibility narrows OAuth authentication types; Alpha Search and
-// Embeddings impose their own type and configured-protocol requirements.
+// checks. Alpha Search and Embeddings impose their own type and configured-protocol
+// requirements.
 // Workload defaults remain available when no capability set was saved, while an
 // explicit set determines the final eligibility result.
 
@@ -27,8 +27,6 @@ const (
 	OpenAIEndpointCapabilityTextGeneration OpenAIEndpointCapability = "text_generation" // compatible text-generation operation
 	OpenAIEndpointCapabilityEmbeddings     OpenAIEndpointCapability = "embeddings"      // API Key embeddings operation
 	OpenAIEndpointCapabilityAlphaSearch    OpenAIEndpointCapability = "alpha_search"    // compatible Alpha Search operation
-	// OpenAIEndpointCapabilityLive identifies Frameless Live support for eligible ChatGPT OAuth providers.
-	OpenAIEndpointCapabilityLive OpenAIEndpointCapability = "live"
 	// OpenAIEndpointCapabilityGrokMediaGeneration excludes disabled or billing-ineligible Grok providers.
 	// Video status queries do not require it so submitted tasks remain queryable.
 	OpenAIEndpointCapabilityGrokMediaGeneration OpenAIEndpointCapability = "grok_media_generation"
@@ -38,6 +36,16 @@ const (
 	// OpenAIEndpointCapabilityRemoteCompactionV2 identifies native remote_compaction_v2 support.
 	// It requires ordinary Responses capability and the provider's V2 switch.
 	OpenAIEndpointCapabilityRemoteCompactionV2 OpenAIEndpointCapability = "remote_compaction_v2"
+	// OpenAIEndpointCapabilityDeepSeekSearch identifies DeepSeek standalone web search.
+	OpenAIEndpointCapabilityDeepSeekSearch OpenAIEndpointCapability = "deepseek_search"
+	// OpenAIEndpointCapabilityDeepSeekFetch identifies DeepSeek standalone webpage fetch.
+	OpenAIEndpointCapabilityDeepSeekFetch OpenAIEndpointCapability = "deepseek_fetch"
+	// OpenAIEndpointCapabilityDeepSeekOCR identifies DeepSeek standalone document and image OCR.
+	OpenAIEndpointCapabilityDeepSeekOCR OpenAIEndpointCapability = "deepseek_ocr"
+	// OpenAIEndpointCapabilityDeepSeekTTS identifies DeepSeek standalone speech synthesis.
+	OpenAIEndpointCapabilityDeepSeekTTS OpenAIEndpointCapability = "deepseek_tts"
+	// OpenAIEndpointCapabilityDeepSeekASR identifies DeepSeek standalone speech recognition.
+	OpenAIEndpointCapabilityDeepSeekASR OpenAIEndpointCapability = "deepseek_asr"
 )
 
 // OpenAIEndpointCapability identifies an operation requested during compatible
@@ -83,15 +91,31 @@ func (r *Record) SupportsOpenAIEndpointCapability(requested OpenAIEndpointCapabi
 			if !has(capability.ProtocolEmbeddings) {
 				return false
 			}
-		case OpenAIEndpointCapabilityLive:
-			if !has(capability.ProtocolLive) {
-				return false
-			}
 		case OpenAIEndpointCapabilityAlphaSearch:
 			// Personal access tokens use the Responses route for converted Alpha Search,
 			// so their native selection can qualify through Responses while ordinary
 			// records need Alpha Search itself.
 			if !has(capability.ProtocolAlphaSearch) && (!r.IsOpenAIPersonalAccessToken() || !has(capability.ProtocolOpenAIResponses)) {
+				return false
+			}
+		case OpenAIEndpointCapabilityDeepSeekSearch:
+			if !has(capability.ProtocolDeepSeekSearch) {
+				return false
+			}
+		case OpenAIEndpointCapabilityDeepSeekFetch:
+			if !has(capability.ProtocolDeepSeekFetch) {
+				return false
+			}
+		case OpenAIEndpointCapabilityDeepSeekOCR:
+			if !has(capability.ProtocolDeepSeekOCR) {
+				return false
+			}
+		case OpenAIEndpointCapabilityDeepSeekTTS:
+			if !has(capability.ProtocolDeepSeekTTS) {
+				return false
+			}
+		case OpenAIEndpointCapabilityDeepSeekASR:
+			if !has(capability.ProtocolDeepSeekASR) {
 				return false
 			}
 		}
@@ -114,11 +138,6 @@ func (r *Record) SupportsOpenAIEndpointCapability(requested OpenAIEndpointCapabi
 	}
 	switch requested {
 	case OpenAIEndpointCapabilityTextGeneration:
-	case OpenAIEndpointCapabilityLive:
-		return r.Platform == PlatformOpenAI &&
-			r.Type == ProviderTypeOAuth &&
-			!r.IsOpenAIPersonalAccessToken() &&
-			!r.IsOpenAIAgentIdentity()
 	case OpenAIEndpointCapabilityRemoteCompactionV2:
 		if !r.AllowsOpenAINativeCompactionV2() {
 			return false
@@ -137,11 +156,20 @@ func (r *Record) SupportsOpenAIEndpointCapability(requested OpenAIEndpointCapabi
 		// an explicitly disabled text workload also rejects the Responses operation.
 		requested = OpenAIEndpointCapabilityTextGeneration
 	case OpenAIEndpointCapabilityAlphaSearch:
-		// Alpha Search requires OAuth or API Key authentication before workload
-		// admission; the execution adapter chooses its endpoint and handles rejection.
+		// Alpha Search requires OAuth or API Key authentication on OpenAI, or API Key
+		// authentication on DeepSeek; the execution adapter chooses its endpoint and handles rejection.
+		if r.Platform == PlatformDeepseek {
+			return r.Type == ProviderTypeAPIKey
+		}
 		if r.Type != ProviderTypeOAuth && r.Type != ProviderTypeAPIKey {
 			return false
 		}
+	case OpenAIEndpointCapabilityDeepSeekSearch,
+		OpenAIEndpointCapabilityDeepSeekFetch,
+		OpenAIEndpointCapabilityDeepSeekOCR,
+		OpenAIEndpointCapabilityDeepSeekTTS,
+		OpenAIEndpointCapabilityDeepSeekASR:
+		return r.Platform == PlatformDeepseek && r.Type == ProviderTypeAPIKey
 	case OpenAIEndpointCapabilityEmbeddings:
 		if r.Type != ProviderTypeAPIKey {
 			return false

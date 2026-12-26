@@ -202,7 +202,7 @@ const SelectStub = defineComponent({
   `,
 })
 
-// GroupSelectorStub emits a fixed group selection for shadow-provider submission
+// GroupSelectorStub emits a fixed group selection for provider submission
 // assertions. Its visible button avoids unrelated group loading while exercising the same
 // model-update event consumed by the dialog.
 const GroupSelectorStub = defineComponent({
@@ -251,32 +251,6 @@ function buildProvider() {
     group_ids: [],
     expires_at: null,
     auto_pause_on_expired: false,
-  } as any
-}
-
-// buildOpenAISparkShadowProvider builds a shadow response containing parent secrets for
-// omission assertions.
-function buildOpenAISparkShadowProvider() {
-  const provider = buildProvider()
-  return {
-    ...provider,
-    id: 4,
-    name: 'OpenAI Spark Shadow',
-    type: 'oauth',
-    parent_provider_id: 1,
-    credentials: {
-      access_token: 'parent-access-token',
-      refresh_token: 'parent-refresh-token',
-      api_key: 'sk-parent',
-      base_url: 'https://api.openai.com',
-      model_mapping: {
-        'gpt-5.3-codex-spark': 'gpt-5.3-codex-spark',
-      },
-      compact_model_mapping: {
-        'gpt-5.3-codex-spark': 'gpt-5.3-codex-spark-compact',
-      },
-    },
-    group_ids: [],
   } as any
 }
 
@@ -894,9 +868,9 @@ describe('EditProviderModal', () => {
   })
 
   // CN providers store independent custom addresses for their supported protocols. Hydration
-  // and submission retain those addresses for Kimi, Zhipu, and DeepSeek across the mounted
-  // editor.
-  it.each(['kimi', 'zhipu', 'deepseek'])(
+  // and submission retain those addresses for Kimi, Zhipu, DeepSeek, and MiniMax across the
+  // mounted editor.
+  it.each(['kimi', 'zhipu', 'deepseek', 'minimax'])(
     '%s adaptive 提供商回显并保存自定义端点',
     async (platform) => {
       const provider = buildProvider()
@@ -1125,7 +1099,19 @@ describe('EditProviderModal', () => {
         upstream_protocols:
           testCase.platform === 'zhipu'
             ? ['anthropic_messages', 'openai_chat_completions']
-            : ['anthropic_messages', 'openai_responses', 'openai_chat_completions'],
+            : testCase.platform === 'deepseek'
+              ? [
+                  'anthropic_messages',
+                  'openai_responses',
+                  'openai_chat_completions',
+                  'openai_alpha_search',
+                  'deepseek_search',
+                  'deepseek_fetch',
+                  'deepseek_ocr',
+                  'deepseek_tts',
+                  'deepseek_asr',
+                ]
+              : ['anthropic_messages', 'openai_responses', 'openai_chat_completions'],
         base_url: testCase.expectedBaseUrl,
         api_base_urls: testCase.expectedProtocolUrls,
       })
@@ -1466,41 +1452,10 @@ describe('EditProviderModal', () => {
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials?.base_url).toBe('https://api.x.ai/v1')
   })
 
-  // A Spark shadow displays credentials inherited from its parent. Saving a group edit
-  // retains only its allowed mapping fields and omits inherited secrets and protocol normalization.
-  it('only submits model mapping credentials when saving an OpenAI spark shadow provider', async () => {
-    const provider = buildOpenAISparkShadowProvider()
-    updateProviderMock.mockReset()
-    checkMixedChannelRiskMock.mockReset()
-    checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
-    updateProviderMock.mockResolvedValue(provider)
-
-    const wrapper = mountModal(provider)
-
-    expect(wrapper.find('[data-testid="openai-plan-type-select"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="edit-codex-fingerprint-mode-select"]').exists()).toBe(false)
-
-    await wrapper.get('[data-testid="set-shadow-group"]').trigger('click')
-    await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
-    await flushPromises()
-
-    expect(updateProviderMock).toHaveBeenCalledTimes(1)
-    const payload = updateProviderMock.mock.calls[0]?.[1]
-    expect(payload?.group_ids).toEqual([7])
-    expect(payload?.credentials).toEqual({
-      model_mapping: {
-        'gpt-5.3-codex-spark': 'gpt-5.3-codex-spark',
-      },
-      compact_model_mapping: {
-        'gpt-5.3-codex-spark': 'gpt-5.3-codex-spark-compact',
-      },
-    })
-  })
-
-  // A non-shadow OpenAI OAuth account exposes a manual subscription tier. The mounted
+  // A OpenAI OAuth account exposes a manual subscription tier. The mounted
   // selector restores the saved tier and submits the administrator's updated override in
   // credentials.
-  it('loads and submits a manual plan type for a non-shadow OpenAI OAuth provider', async () => {
+  it('loads and submits a manual plan type for a OpenAI OAuth provider', async () => {
     const provider = buildOpenAIOAuthProvider()
     updateProviderMock.mockResolvedValue(provider)
 
@@ -2735,6 +2690,51 @@ describe('EditProviderModal', () => {
         .element.closest('[data-settings-tab]')
         ?.getAttribute('data-settings-tab'),
     ).toBe('request')
+    wrapper.unmount()
+  })
+
+  // Clicking a MiniMax Global preset in the edit dialog's adaptive request tab switches all
+  // built-in official slots to api.minimax.io while preserving the saved M Plan billing mode.
+  it('switches built-in MiniMax M Plan endpoints to Global from adaptive slot presets', async () => {
+    const provider = {
+      ...buildProvider(),
+      platform: 'minimax' as const,
+      type: 'apikey' as const,
+      credentials: {
+        api_key: 'sk-cp-saved',
+        provider_mode: 'coding',
+        upstream_protocols: ['anthropic_messages', 'openai_responses', 'openai_chat_completions'],
+        api_base_urls: {
+          chat_completions: 'https://api.minimaxi.com/v1',
+          anthropic: 'https://api.minimaxi.com/anthropic',
+          responses: 'https://api.minimaxi.com/v1',
+        },
+      },
+    }
+    const wrapper = mountModal(provider)
+    await flushPromises()
+
+    const globalAnthropicPreset = wrapper
+      .findAll('[data-testid="cn-base-url-preset"]')
+      .find((btn) =>
+        btn.text().includes('MiniMax M Plan Global Anthropic (api.minimax.io/anthropic)'),
+      )
+    expect(globalAnthropicPreset).toBeDefined()
+    await globalAnthropicPreset!.trigger('click')
+
+    await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).toEqual(
+      expect.objectContaining({
+        provider_mode: 'coding',
+        base_url: 'https://api.minimax.io/v1',
+        api_base_urls: {
+          chat_completions: 'https://api.minimax.io/v1',
+          anthropic: 'https://api.minimax.io/anthropic',
+          responses: 'https://api.minimax.io/v1',
+        },
+      }),
+    )
     wrapper.unmount()
   })
 })

@@ -96,3 +96,18 @@ func TestPelicanStateProbeCandidates(t *testing.T) {
 	rows[2].Credentials["model_mapping"] = map[string]any{"invalid!": "gpt-6-astra"}
 	require.False(t, pelicanProbeTarget(&rows[2], plan, routing.BuildGroupPolicyView(group)))
 }
+
+// TestPelicanMiniMaxProtocolKeepsScheduledEndpoint covers all native text
+// families and an unrelated standalone tool. The IQ test must follow the
+// endpoint approved during scheduling instead of probing all available routes.
+func TestPelicanMiniMaxProtocolKeepsScheduledEndpoint(t *testing.T) {
+	target := &provider.Record{Platform: provider.PlatformMinimax, Type: provider.ProviderTypeAPIKey}
+	for selected, expected := range map[capability.ProtocolID]string{
+		capability.ProtocolOpenAIChatCompletions: provider.APIProtocolChatCompletions,
+		capability.ProtocolOpenAIResponses:       provider.APIProtocolResponses,
+		capability.ProtocolAnthropicMessages:     provider.APIProtocolAnthropic,
+		capability.ProtocolDeepSeekSearch:        "",
+	} {
+		require.Equal(t, expected, pelicanTestProtocol(target, selected))
+	}
+}

@@ -415,7 +415,7 @@ func (p *generationRequestAdapter) CompleteGeneration(ctx context.Context, _ gat
 // completeImages captures Images usage and request identity before mandatory
 // completion submission. It requires current Key, selected target and parsed
 // input, while a nil result still follows the capture path. OAuth header
-// quota observation skips shadow targets and scheduling receives available
+// quota observation handles OAuth targets and scheduling receives available
 // timing.
 //
 // Original bytes identify nonmultipart payloads. Multipart requests hash the
@@ -429,9 +429,7 @@ func (p *generationRequestAdapter) completeImages(value *gatewaymedia.Generation
 	h, c, apiKey, provider, requestModel, parsed, body, subscription, subject, groupMapping := p.h, p.c, p.apiKey, p.selection.Provider, p.requestModel, p.parsed, p.body, p.subscription, p.subject, p.groupMapping
 	result := legacyGenerationResult(value)
 	if result != nil {
-		// Shadow targets use their separate quota query path. Header-based OAuth
-		// observation applies here when the selected provider is not shadow.
-		if provider.Record.Type == capability.ProviderTypeOAuth && !provider.View().IsShadow() {
+		if provider.Record.Type == capability.ProviderTypeOAuth {
 			h.bindings.Common.Selection.UpdateCodexUsageSnapshotFromHeaders(c.Request.Context(), provider.Record.ID, result.ResponseHeaders)
 		}
 		h.bindings.Common.Selection.ReportOpenAIProviderScheduleResult(provider, openaiattempt.OpenAIProviderScheduleModel(c, provider, requestModel, false, result), true, result.Timings.TTFTMs())

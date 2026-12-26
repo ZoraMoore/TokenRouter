@@ -264,9 +264,10 @@ worker 执行与准入顺序：
 
 ### IndexedDB 结构与数据丢失边界
 
-- 数据库对象仓库：IndexedDB `tokenrouter-creative-studio`（v1）含 `assets`（源图/输出 Blob）、`scenes`（画布 JSON 快照，以 `asset://<key>` 占位，恢复时缺失图跳过并重建 `runId + outputIndex -> 画布对象` 映射）和 `settings`（模型/参数/提示词草稿及 `run:<runId>` 最近 200 条提交快照）。
+- 数据库对象仓库：登录用户的 IndexedDB `tokenrouter-creative-studio:u<用户 ID>`（v1）含 `assets`（源图/输出 Blob）、`scenes`（画布 JSON 快照，以 `asset://<key>` 占位，恢复时缺失图跳过并重建 `runId + outputIndex -> 画布对象` 映射）和 `settings`（模型/参数/提示词草稿及 `run:<runId>` 最近 200 条提交快照）。
 - 快照刷盘与安全边界：画布恢复完成前不执行外部上板或覆写快照，变更防抖约 1 秒并在页面隐藏/卸载时刷盘；图片绝不以 base64 进入 localStorage。
-- 工作区与清空：`localStorage` 的 `creative:workspaceId` 存高熵 UUID 供同源标签共享；清空本机数据会删除 IndexedDB 并旋转工作区 ID，旧历史立即隐藏，新任务进入新工作区。
+- 登录后的工作区使用 `localStorage` 中的 `creative:workspaceId:u<用户 ID>`。同一用户的同源标签共享一个随机 UUID。切换用户时关闭原连接并清空可见状态。清空当前工作区只处理该用户的数据并更换工作区 ID。
+- 早期浏览器数据库与工作区键没有用户标识，无法确认素材归属。旧值留在原命名空间，登录账号不会自动继承。
 - 历史参数来源：操作、尺寸、比例与输出张数取服务端字段；提示词、分组名、画质、背景、思考强度与参考图张数仅取本机 `run:<runId>`（发请求前采样、创建成功后写入，读写失败仅记日志；缺失记录显示“本机没有这次任务的提示词记录”）。
 - 丢失条件：自动恢复仅适用于服务端 `succeeded`、未 ack 且 transient 未过期的输出；已 ack、已过期或本地写入失败且无 Blob 的输出显示“素材缺失”。本地配额不足提示下载备份；清理站点数据将清空全部素材并新建工作区，无跨设备同步。
 

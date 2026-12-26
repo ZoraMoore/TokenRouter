@@ -9,6 +9,17 @@ import (
 	"strings"
 )
 
+// openai_defaults.go loads the built-in test prompt and initial model selection
+// for OpenAI providers. Administrators can override the model scope at import
+// time or configure a shared OAuth policy that limits the names used in new
+// records.
+//
+// A record with a local list keeps its own selection when a global policy
+// exists. Without that policy the creation path combines configured defaults
+// with eligible names from the record. Testing resolves its preferred model from
+// the resulting permissions and checks the fallback separately before retrying a
+// rejected target.
+
 var (
 	//go:embed openai_defaults.json
 	openAIDefaultsJSON []byte
@@ -42,10 +53,12 @@ func DefaultOpenAITestModel(value *Record, defaults ModelMappingDefaults, rules 
 	return ""
 }
 
-// ApplyOpenAICreationModels 为 OpenAI OAuth 账号预填模型。管理员可在导入时指定更窄的账号名单。
+// ApplyOpenAICreationModels populates a new OAuth provider from its explicit
+// choices and the site policy. Other provider types are left untouched. A failed
+// policy read stops creation before writing a default selection.
 // @project-doc docs/interfaces/openai_upstream.md#oauth_final_model_whitelist
 func ApplyOpenAICreationModels(ctx context.Context, value *Record, read OpenAIOAuthModelPolicyReader) error {
-	if value == nil || !value.IsOpenAIOAuth() || value.IsShadow() {
+	if value == nil || !value.IsOpenAIOAuth() {
 		return nil
 	}
 	var policy OpenAIOAuthModelPolicy

@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/TokenFlux/TokenRouter/ent/paymentauditlog"
+	"github.com/TokenFlux/TokenRouter/ent/paymentorder"
 	"github.com/TokenFlux/TokenRouter/internal/billing"
 	billingpostgres "github.com/TokenFlux/TokenRouter/internal/billing/postgres"
 	"github.com/TokenFlux/TokenRouter/internal/identity"
@@ -130,6 +131,12 @@ func TestPersonalRechargeRateCheckoutAndSettlement(t *testing.T) {
 			require.Equal(t, rate, preview.Data.UserBalanceRechargeMultiplier)
 			request := payment.CreateOrderRequest{UserID: buyer.ID, Amount: 100, PaymentType: payment.TypeAlipay, OrderType: payment.OrderTypeBalance, ReturnURL: "https://site.example.com/payment/result", SrcHost: "site.example.com", SrcURL: "https://site.example.com/purchase"}
 
+			// Shared fixture cleanup restarts user IDs while earlier independent
+			// payment orders may remain. Compare immutable order IDs before and
+			// after each rejected attempt, including every order for this buyer.
+			orders := client.PaymentOrder.Query().Where(paymentorder.UserIDEQ(buyer.ID))
+			before, err := orders.Clone().IDs(ctx)
+			require.NoError(t, err)
 			// Reject credits that cannot become a positive redeem code or fit its wallet
 			// precision before saving an order, so no paid purchase is left unfulfillable.
 			for _, invalidRate := range []float64{1e-8, 1e11, 1e308} {
@@ -137,9 +144,9 @@ func TestPersonalRechargeRateCheckoutAndSettlement(t *testing.T) {
 				require.NoError(t, err)
 				_, err = checkout.CreateOrder(ctx, request)
 				require.Equal(t, "INVALID_CREDITED_AMOUNT", apperror.Reason(err))
-				count, err := client.PaymentOrder.Query().Count(ctx)
+				after, err := orders.Clone().IDs(ctx)
 				require.NoError(t, err)
-				require.Zero(t, count)
+				require.ElementsMatch(t, before, after)
 			}
 			update := client.User.UpdateOneID(buyer.ID)
 			if rate == nil {

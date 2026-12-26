@@ -93,6 +93,16 @@ type Result struct {
 	// estimate; video duration and dimensions are normalized before cost calculation.
 	ImageFrameCount                                                           int // encoded output frame billing units
 	ImageCount, VideoCount, VideoDurationSeconds, WebSearchCalls, SearchCount int
+	// DeepSeekSearchCalls, DeepSeekFetchCalls, DeepSeekOCRPages,
+	// DeepSeekTTSChars, and DeepSeekASRHours record billable DeepSeek tool
+	// quantities. DeepSeekToolStandalone identifies standalone tool and DeepSeek
+	// Alpha Search calls that bypass model token pricing.
+	DeepSeekSearchCalls    int     // billable DeepSeek search operations
+	DeepSeekFetchCalls     int     // billable DeepSeek fetch operations
+	DeepSeekOCRPages       int     // billable DeepSeek OCR pages
+	DeepSeekTTSChars       int     // billable DeepSeek TTS characters
+	DeepSeekASRHours       float64 // billable DeepSeek ASR audio hours
+	DeepSeekToolStandalone bool    // true for standalone DeepSeek tool or Alpha Search calls
 	// ImageSize: current billing tier. ImageInputSize: caller dimension evidence.
 	// ImageOutputSize: selected output dimensions. ImageSizeSource: chosen dimension source.
 	// VideoResolution: producer video resolution. Normalization can replace the image
@@ -178,10 +188,7 @@ type ProviderSnapshot struct {
 	// OpenAIDefaultFastPricingEnabled selects catalog token pricing when this
 	// API Key provider executes Fast. OAuth providers require explicit client Fast.
 	OpenAIDefaultFastPricingEnabled bool
-	// CredentialProviderID names a shadow's credential parent. The parent's OAuth
-	// credentials determine how to interpret a default tier echoed by the upstream.
-	CredentialProviderID *int64
-	Notification         *billing.QuotaNotifyProvider // captured quota notification settings
+	Notification                    *billing.QuotaNotifyProvider // captured quota notification settings
 }
 
 // KeySnapshot captures funding bindings and actor identity separately from the payer.
@@ -207,16 +214,36 @@ type KeySnapshot struct {
 
 // GroupSnapshot contains group fields used by completion billing.
 type GroupSnapshot struct {
-	ImageRateIndependent                    bool
-	ImageRateMultiplier                     float64
-	ID                                      int64
-	RateMultiplier                          float64
-	PeakRateEnabled                         bool
-	PeakStart, PeakEnd                      string
-	PeakRateMultiplier                      float64
-	Location                                *time.Location
-	FreeOpenAIFast, SupportsOpenAIFast      bool
-	WebSearchPricePerCall, SearchPricePer1k *float64
+	ImageRateIndependent               bool
+	ImageRateMultiplier                float64
+	FreeOpenAIFast, SupportsOpenAIFast bool
+	ID                                 int64   // selected group identifier
+	RateMultiplier                     float64 // group base charge multiplier
+	// PeakRateEnabled, PeakStart, PeakEnd, and PeakRateMultiplier describe one
+	// configured window. keyWithBillingSettings replaces them from current shared
+	// settings before PeakMultiplierAt evaluates the chosen billing time.
+	PeakRateEnabled bool // configured peak window enabled
+	// PeakStart: window start text. PeakEnd: window end text.
+	PeakStart, PeakEnd string
+	PeakRateMultiplier float64 // peak token charge factor
+	// Location controls peak-window interpretation. SnapshotKey retains this
+	// pointer, so callers treat the supplied timezone object as immutable data.
+	Location *time.Location
+	// WebSearchPricePerCall: Alpha search dollars per call.
+	// SearchPricePer1k: search dollars per thousand operations.
+	// DeepSeekSearchPricePer1k, DeepSeekFetchPricePer1k, DeepSeekOCRPricePer1kPages,
+	// DeepSeekTTSPricePer10kChars, and DeepSeekASRPricePerHour: DeepSeek tool
+	// operation rates. These optional prices distinguish inherited defaults from an
+	// explicitly free zero amount; SnapshotKey copies them and settlement reloads
+	// shared settings.
+	WebSearchPricePerCall, SearchPricePer1k           *float64
+	DeepSeekSearchPricePer1k, DeepSeekFetchPricePer1k *float64
+	DeepSeekOCRPricePer1kPages                        *float64 // DeepSeek OCR USD per 1K pages
+	DeepSeekTTSPricePer10kChars                       *float64 // DeepSeek TTS USD per 10K chars
+	DeepSeekASRPricePerHour                           *float64 // DeepSeek ASR USD per audio hour
+	// DeepSeekModelToolBillingEnabled enables per-call Search/Fetch surcharges for
+	// DeepSeek model API server-side tool usage when true; defaults to false.
+	DeepSeekModelToolBillingEnabled bool
 	// AudioPrice holds optional rates cloned by SnapshotKey. Recorder entrypoints
 	// replace it from current settings, while direct cost helpers read this captured value.
 	AudioPrice *pricing.AudioPriceConfig // shared audio operation prices
@@ -319,16 +346,8 @@ type RateReader interface {
 	Resolve(context.Context, int64, int64, float64) float64
 }
 
-// ProviderReader resolves the credential owner used by OpenAI billing policy.
-type ProviderReader interface {
-	// CredentialProvider returns the selected provider or its credential parent for
-	// OpenAI tier resolution. A nil result uses ordinary tier comparison. Lookup
-	// errors stop RecordOpenAI before cost calculation and settlement.
-	CredentialProvider(context.Context, ProviderSnapshot) (*ProviderSnapshot, error)
-}
 type (
-	// HealthObserver clears recorded OpenAI forbidden-response evidence on observed
-	// usage from an eligible executing provider before later completion validation.
+	// HealthObserver clears forbidden-response evidence for an eligible provider.
 	HealthObserver interface {
 		// ResetOpenAI403Counter clears the provider's accumulated forbidden
 		// counter. RecordOpenAI calls it when a result exists and the captured
@@ -444,9 +463,6 @@ type Dependencies struct {
 	// Rates resolves a balance-funded user override; nil retains the group's base
 	// rate, and captured subscription plans select their applicable rates separately.
 	Rates RateReader // balance user-group multiplier reader
-	// Providers resolves a credential parent for OpenAI tier eligibility; nil uses
-	// the captured executing provider, while reader errors stop completion before settlement.
-	Providers ProviderReader // OpenAI credential owner reader
 	// Health resets forbidden evidence for OpenAI/Kimi, Zhipu, and DeepSeek
 	// usage when configured; nil skips the reset, and validation or later
 	// pricing errors can still follow it.
@@ -489,7 +505,6 @@ type Recorder struct {
 	store             Store                         // financial transaction store
 	subscriptions     SubscriptionReader            // automatic subscription reader
 	rates             RateReader                    // balance multiplier reader
-	providers         ProviderReader                // OpenAI credential owner reader
 	health            HealthObserver                // provider forbidden-counter reset
 	models            ModelCandidates               // OpenAI billing identity selector
 	logs              LogWriter                     // analysis row persistence writer
@@ -527,7 +542,6 @@ func NewRecorder(d Dependencies, o RecorderOptions) *Recorder {
 		store:             d.Funds,
 		subscriptions:     d.Subscriptions,
 		rates:             d.Rates,
-		providers:         d.Providers,
 		health:            d.Health,
 		models:            d.Models,
 		logs:              d.Logs,

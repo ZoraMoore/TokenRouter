@@ -239,6 +239,11 @@ func rulesFor(filename, standardLibrary string) []*dependencyRule {
 	// arch-go classifies golang.org/x as standard, so add only declared libraries instead of permitting every package under that namespace.
 	standard := []string{standardLibrary}
 	var external []string
+	// DeepSeek search registers a WebP decoder to validate inline images.
+	// Keep the dependency local to the search parser.
+	if filename == "internal/upstream/deepseek/search.go" {
+		standard = append(standard, expression("golang.org/x/image/webp"))
+	}
 	// The application scheduler fixture starts an in-memory Redis instance.
 	// Limit this test dependency to the existing fixture rather than all assembly code.
 	if filename == "internal/app/scheduler_test.go" {

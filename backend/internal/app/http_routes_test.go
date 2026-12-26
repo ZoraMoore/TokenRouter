@@ -571,7 +571,7 @@ func TestGatewayRoutesKeyBillingAndUsage(t *testing.T) {
 	auth := provideAPIKeyAuth(keys, nil, cfg, nil)
 	guards := provideGatewayRouteMiddleware(auth, keys, nil, nil, cfg, nil, nil, nil, nil, nil)
 	router := gin.New()
-	provideGatewayRouteMount(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, rates, usage, nil, guards)(router)
+	provideGatewayRouteMount(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, rates, usage, nil, guards)(router)
 
 	for _, path := range []string{
 		"/v1/sub2api/billing?include=group",
@@ -796,7 +796,7 @@ func TestGatewayRoutesResponsesSubpathRejectsNonConformingSubpaths(t *testing.T)
 }
 
 // TestGatewayRoutesOpenAICompatibleCountTokensPathIsRegistered requests the
-// counting endpoint for four named platform cases. It checks each
+// counting endpoint for five named platform cases. It checks each
 // avoids NotFound, establishing shared route registration rather than
 // successful token counting.
 func TestGatewayRoutesOpenAICompatibleCountTokensPathIsRegistered(t *testing.T) {
@@ -805,6 +805,7 @@ func TestGatewayRoutesOpenAICompatibleCountTokensPathIsRegistered(t *testing.T) 
 		capability.PlatformKimi,
 		capability.PlatformZhipu,
 		capability.PlatformDeepseek,
+		capability.PlatformMinimax,
 	} {
 		t.Run(platform, func(t *testing.T) {
 			router := newGatewayRoutesTestRouter(platform)
@@ -891,8 +892,6 @@ func TestProtocolAllPublicRoutesDeniedBeforeUpstream(t *testing.T) {
 		{"openai", "GET", "/v1/responses"},
 		{"openai", "GET", "/responses"},
 		{"openai", "GET", "/backend-api/codex/responses"},
-		{"openai", "POST", "/v1/live"},
-		{"openai", "POST", "/backend-api/codex/realtime/calls"},
 		{"openai", "POST", "/v1/responses/compact"},
 		{"openai", "POST", "/responses/compact"},
 		{"openai", "POST", "/backend-api/codex/responses/compact"},
@@ -927,12 +926,11 @@ func TestProtocolAllPublicRoutesDeniedBeforeUpstream(t *testing.T) {
 	}
 }
 
-// TestProtocolAuxiliaryAndExistingJobs classifies existing job, model, usage,
-// and Live resource operations. It checks those paths have no extended
-// generation protocol, while custom-voice deletion retains its dedicated
-// protocol identity.
+// TestProtocolAuxiliaryAndExistingJobs classifies existing job, model, and
+// usage resource operations. It checks those paths have no extended generation
+// protocol, while custom-voice deletion retains its dedicated protocol identity.
 func TestProtocolAuxiliaryAndExistingJobs(t *testing.T) {
-	for _, path := range []string{"/v1/videos/id", "/v1/videos/id/content", "/v1/images/batches/id", "/v1/images/batches/id/download", "/v1/live/id", "/models", "/v1/usage", "/v1/sub2api/billing"} {
+	for _, path := range []string{"/v1/videos/id", "/v1/videos/id/content", "/v1/images/batches/id", "/v1/images/batches/id/download", "/models", "/v1/usage", "/v1/sub2api/billing"} {
 		require.Empty(t, extendedRouteProtocol(http.MethodGet, path), path)
 	}
 	for _, path := range []string{"/v1/images/batches/id/cancel", "/v1/images/batches/id/outputs"} {
@@ -963,8 +961,6 @@ func TestProtocolRouteAliases(t *testing.T) {
 		{http.MethodPost, "/custom-voices", protocolcore.ProtocolCustomVoices},
 		{http.MethodGet, "/realtime", protocolcore.ProtocolVoiceRealtime},
 		{http.MethodGet, "/responses", protocolcore.ProtocolResponsesWebSocket},
-		{http.MethodPost, "/live", protocolcore.ProtocolLive},
-		{http.MethodPost, "/realtime/calls", protocolcore.ProtocolLive},
 		{http.MethodPost, "/responses/compact", protocolcore.ProtocolResponsesCompact},
 		{http.MethodPost, "/alpha/search", protocolcore.ProtocolAlphaSearch},
 		{http.MethodPost, "/web_search", protocolcore.ProtocolWebSearch},

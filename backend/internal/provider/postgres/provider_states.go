@@ -123,8 +123,7 @@ func (r *ProviderStore) SetError(ctx context.Context, id int64, errorMsg string)
 	// disabled provider into a recoverable OAuth incident through a late 401.
 	_, err := r.client.ExecContext(ctx, `UPDATE providers
 		SET status=$2, error_message=$3, updated_at=now(),
-			schedulable=CASE WHEN $4 AND platform='openai' AND type='oauth'
-				AND parent_provider_id IS NULL THEN schedulable ELSE false END
+			schedulable=CASE WHEN $4 AND platform='openai' AND type='oauth' THEN schedulable ELSE false END
 		WHERE id=$1 AND deleted_at IS NULL
 			AND NOT ($4 AND platform='openai' AND type='oauth' AND status NOT IN ('active','error'))`,
 		id, acctcore.StatusError, errorMsg, acctcore.IsRelogin401Message(errorMsg))

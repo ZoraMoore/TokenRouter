@@ -122,10 +122,9 @@ func sub2APIArchive(payload transfer.DataPayload) transfer.Sub2APIDataPayload {
 		payload.Providers[i].Extra = extra
 	}
 	return transfer.Sub2APIDataPayload{
-		ExportedAt:     payload.ExportedAt,
-		Proxies:        payload.Proxies,
-		Accounts:       payload.Providers,
-		SkippedShadows: payload.SkippedShadows,
+		ExportedAt: payload.ExportedAt,
+		Proxies:    payload.Proxies,
+		Accounts:   payload.Providers,
 	}
 }
 

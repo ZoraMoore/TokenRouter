@@ -114,6 +114,7 @@ Google One Tap 是 Google 登录的浏览器端凭据入口，身份类型仍为
 
 并发与客户端协同约束：
 
+- 面板只在 401 明确标识 `TOKEN_EXPIRED`、`INVALID_TOKEN`、`TOKEN_REVOKED` 或 `SESSION_BINDING_MISMATCH` 时尝试恢复会话。优先读 `reason`，缺失时读字符串 `code`。提供商返回的普通 401 留给业务页面处理。标记 `skipAuthRefresh` 的请求跳过刷新和全局会话清理。
 - 并发刷新：仅消费成功的一方继续，消费失败返回服务不可用，新旧凭据不同时有效。校验阶段遇暂时性错误时不消费旧 token；新凭据生成失败时旧 token 保持失效。客户端须将刷新视为轮换，不能并发使用同一旧 token。
 - 多标签页协同：同文档共享进行中的刷新 Promise；支持 Web Locks 时用固定锁名串行同源标签页刷新，持锁后若同用户已在其他标签页轮换则直接复用，不支持时失败方有限等待。写本地存储前复核 refresh token 和用户快照，轮换后的 token 最后写入作提交标记；期间登出或切换账号丢弃旧结果。
 

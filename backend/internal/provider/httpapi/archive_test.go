@@ -24,7 +24,7 @@ import (
 )
 
 // Provider backups contain raw credentials while ordinary management DTOs
-// redact them, and credential shadows are omitted from archive entries.
+// redact them.
 // archive.go is tested with controlled provider and proxy rows, preserving
 // selected-ID precedence, explicit field presence, proxy-key reuse and per-item
 // validation outcomes.
@@ -64,14 +64,12 @@ type dataResponse struct {
 	Data dataPayload `json:"data"` // decoded raw backup payload
 }
 
-// dataPayload decodes archive header, transferred entries and the
-// skipped-shadow count.
+// dataPayload decodes archive headers and transferred entries.
 type dataPayload struct {
-	Type           string         `json:"type"`            // serialized archive format identifier
-	Version        int            `json:"version"`         // serialized archive format version
-	Proxies        []dataProxy    `json:"proxies"`         // transferred raw proxy entries
-	Providers      []dataProvider `json:"providers"`       // transferred raw provider entries
-	SkippedShadows int            `json:"skipped_shadows"` // omitted credential shadow count
+	Type      string         `json:"type"`      // serialized archive format identifier
+	Version   int            `json:"version"`   // serialized archive format version
+	Proxies   []dataProxy    `json:"proxies"`   // transferred raw proxy entries
+	Providers []dataProvider `json:"providers"` // transferred raw provider entries
 }
 
 // dataProxy decodes a serialized proxy identity with raw backup authentication
@@ -196,21 +194,21 @@ func TestExportDataSub2APIRoundTrip(t *testing.T) {
 			Credentials: map[string]any{"access_token": "fixture-access", "plan_type": "plus"},
 			Extra:       extra, ProxyID: &proxyID, Concurrency: 3, RateMultiplier: &rate, ExpiresAt: &expiry,
 		},
-		{ID: 22, Name: "fixture shadow", ParentProviderID: &parentID, QuotaDimension: providercore.QuotaDimensionSpark},
 		{ID: 23, Name: "fixture Qoder", Platform: capability.PlatformQoder, Type: capability.ProviderTypeCosy, Credentials: map[string]any{"pat": "fixture-pat"}},
 		{ID: 24, Name: "unselected", Credentials: map[string]any{"token": "fixture-unselected"}},
 	}
 
 	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/providers/data?format=sub2api&ids=21,22,23&search=ignored", nil))
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/providers/data?format=sub2api&ids=21,23&search=ignored", nil))
 	require.Equal(t, http.StatusOK, rec.Code)
 	var response struct {
 		Data map[string]json.RawMessage `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &response))
 	require.NotEmpty(t, response.Data["accounts"])
-	require.Len(t, response.Data, 4)
-	require.JSONEq(t, "1", string(response.Data["skipped_shadows"]))
+	require.Equal(t, 3, len(response.Data))
+	_, containsRetiredField := response.Data["skipped_shadows"]
+	require.False(t, containsRetiredField)
 	var exportedAt time.Time
 	require.NoError(t, json.Unmarshal(response.Data["exported_at"], &exportedAt))
 	var proxies []egress.TransferProxy
@@ -220,7 +218,7 @@ func TestExportDataSub2APIRoundTrip(t *testing.T) {
 	require.Equal(t, proxyKey, proxies[0].ProxyKey)
 	var accounts []transfer.DataProvider
 	require.NoError(t, json.Unmarshal(response.Data["accounts"], &accounts))
-	require.Len(t, accounts, 2)
+	require.Equal(t, 2, len(accounts))
 	account := accounts[0]
 	require.Equal(t, "fixture OAuth", account.Name)
 	require.Equal(t, &notes, account.Notes)
@@ -330,47 +328,6 @@ func TestExportDataWithoutProxies(t *testing.T) {
 	require.Len(t, resp.Data.Proxies, 0)
 	require.Len(t, resp.Data.Providers, 1)
 	require.Nil(t, resp.Data.Providers[0].ProxyKey)
-}
-
-// TestExportDataExcludesSparkShadow exports a parent provider and a credential
-// shadow together. The archive omits the shadow, retains the parent and reports
-// the one skipped shadow in its payload.
-func TestExportDataExcludesSparkShadow(t *testing.T) {
-	router, adminSvc := setupProviderDataRouter()
-
-	parentID := int64(21)
-	adminSvc.providers = []providercore.Record{
-		{
-			ID:          parentID,
-			Name:        "mother",
-			Platform:    capability.PlatformOpenAI,
-			Type:        capability.ProviderTypeOAuth,
-			Credentials: map[string]any{"token": "secret"},
-			Status:      billing.StatusActive,
-		},
-		{
-			ID:               22,
-			Name:             "mother (Spark)",
-			Platform:         capability.PlatformOpenAI,
-			Type:             capability.ProviderTypeOAuth,
-			Credentials:      map[string]any{}, // Shadows have empty credentials.
-			ParentProviderID: &parentID,        // Identifies the shadow's parent.
-			QuotaDimension:   providercore.QuotaDimensionSpark,
-			Status:           billing.StatusActive,
-		},
-	}
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/providers/data?include_proxies=false", nil)
-	router.ServeHTTP(rec, req)
-	require.Equal(t, http.StatusOK, rec.Code)
-
-	var resp dataResponse
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
-	require.Equal(t, 0, resp.Code)
-	require.Len(t, resp.Data.Providers, 1, "影子应被排除,仅导出母提供商")
-	require.Equal(t, "mother", resp.Data.Providers[0].Name)
-	require.Equal(t, 1, resp.Data.SkippedShadows, "跳过的影子数量应透出")
 }
 
 // TestExportDataPassesProviderFiltersAndSort requests a backup through

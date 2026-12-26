@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 )
 
 // config.go decodes, normalizes, and validates versioned process configuration.
@@ -13,8 +15,8 @@ import (
 // decoding the expanded YAML AST onto typed defaults. Application construction
 // receives the resulting settings through typed module options.
 //
-// Normalize canonicalizes trimmed strings, slices, Live session defaults,
-// enabled WebAuthn origins, valid forwarded-IP header snapshots, and valid
+// Normalize canonicalizes trimmed strings, slices, enabled WebAuthn origins,
+// valid forwarded-IP header snapshots, and valid proxy-probe URLs upfront
 // proxy-probe URLs upfront before Validate runs read-only domain checks in
 // deterministic startup order. Bootstrap may defer JWT signing-key selection to
 // persistent storage before calling Validate again.
@@ -120,6 +122,18 @@ func loadFrom(path string, exists bool, env upgradeEnvironment, allowMissingJWTS
 	if err != nil {
 		return nil, err
 	}
+	// A current file can inherit retired settings through YAML merges. Remove
+	// only that branch before resolving references, keeping disk bytes intact.
+	if doc != nil {
+		expanded, expandErr := expandConfigAliases(doc, map[*yaml.Node]bool{})
+		if expandErr != nil {
+			return nil, expandErr
+		}
+		if key, _ := removeConfigPath(expanded.Content[0], "gateway.openai.live"); key != nil {
+			doc = expanded
+			slog.Warn("ignoring retired configuration section", "key", "gateway.openai.live")
+		}
+	}
 	if err = checkUnknownKeys(doc); err != nil {
 		return nil, err
 	}
@@ -201,9 +215,8 @@ func loadFrom(path string, exists bool, env upgradeEnvironment, allowMissingJWTS
 	return &cfg, nil
 }
 
-// Normalize canonicalizes strings, slice entries, directory fallbacks, Live
-// session duration defaults, enabled WebAuthn origins, and valid forwarded-IP
-// or proxy-probe lists in place. Invalid forwarded-IP headers or proxy-probe
+// Normalize canonicalizes strings, slice entries, directory fallbacks, enabled
+// WebAuthn origins, and valid forwarded-IP or proxy-probe lists in place. Invalid forwarded-IP headers or proxy-probe
 // entries remain untouched so subsequent validation reports their exact errors.
 func (c *Config) Normalize() {
 	if c == nil {

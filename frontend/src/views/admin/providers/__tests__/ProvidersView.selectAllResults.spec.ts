@@ -279,7 +279,6 @@ describe('admin ProvidersView select all filtered results', () => {
       exported_at: '2026-11-19T00:00:00Z',
       accounts,
       proxies: [],
-      ...(selected ? {} : { skipped_shadows: 1 }),
     }
     exportData.mockRejectedValueOnce({ reason: 'STEP_UP_REQUIRED' }).mockResolvedValueOnce(archive)
     const createURL = vi.fn((_blob: Blob) => 'blob:fixture')
@@ -325,7 +324,7 @@ describe('admin ProvidersView select all filtered results', () => {
     expect(revokeURL).toHaveBeenCalledWith('blob:fixture')
     const warning = selected
       ? 'admin.providers.dataExportedUnsupportedTypes'
-      : 'admin.providers.dataExportedSkippedShadows admin.providers.dataExportedUnsupportedTypes'
+      : 'admin.providers.dataExportedUnsupportedTypes'
     expect(showWarning).toHaveBeenCalledWith(warning)
     wrapper.unmount()
   })

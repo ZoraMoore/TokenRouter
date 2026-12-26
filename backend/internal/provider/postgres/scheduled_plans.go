@@ -56,11 +56,13 @@ func NewScheduledTestPlanRepository(db *sql.DB) provider.ScheduledTestPlanReposi
 
 // Create inserts a nonnil plan and returns the database-generated fields in a
 // new plan value. The service supplies cron validation, retention defaults,
-// and next-run calculation before calling this SQL adapter.
+// and next-run calculation before calling this SQL adapter. The insert
+// returns sql.ErrNoRows for a missing or retired provider.
 func (r *scheduledTestPlanRepository) Create(ctx context.Context, plan *provider.ScheduledTestPlan) (*provider.ScheduledTestPlan, error) {
 	row := r.db.QueryRowContext(ctx, `
 		INSERT INTO scheduled_test_plans (provider_id, model_id, cron_expression, enabled, max_results, auto_recover, next_run_at, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+		SELECT id, $2, $3, $4, $5, $6, $7, NOW(), NOW() FROM providers
+		WHERE id = $1 AND deleted_at IS NULL
 		RETURNING id, provider_id, model_id, cron_expression, enabled, max_results, auto_recover, last_run_at, next_run_at, created_at, updated_at
 	`, plan.ProviderID, plan.ModelID, plan.CronExpression, plan.Enabled, plan.MaxResults, plan.AutoRecover, plan.NextRunAt)
 	return scanScheduledPlan(row)
@@ -98,11 +100,14 @@ func (r *scheduledTestPlanRepository) ListByProviderID(ctx context.Context, prov
 // ListDue returns enabled plans whose nonnull next_run_at is at or before
 // now, ordered by that timestamp. A nil slice represents no due rows;
 // nullable unscheduled plans remain excluded by the SQL comparison.
+// Historical plans stay readable after provider retirement, but the runner
+// must never acquire them even if a writer supplied a stale schedule.
 func (r *scheduledTestPlanRepository) ListDue(ctx context.Context, now time.Time) ([]*provider.ScheduledTestPlan, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT id, provider_id, model_id, cron_expression, enabled, max_results, auto_recover, last_run_at, next_run_at, created_at, updated_at
 		FROM scheduled_test_plans
 		WHERE enabled = true AND next_run_at <= $1
+		  AND EXISTS (SELECT 1 FROM providers p WHERE p.id = scheduled_test_plans.provider_id AND p.deleted_at IS NULL)
 		ORDER BY next_run_at ASC
 	`, now)
 	if err != nil {
@@ -118,12 +123,15 @@ func (r *scheduledTestPlanRepository) ListDue(ctx context.Context, now time.Time
 // Update writes the editable schedule fields and returns the resulting plan
 // in a new value. Callers supply a nonnil plan with next_run_at already
 // calculated; provider ownership and last_run_at retain their stored values,
-// and an absent ID returns sql.ErrNoRows.
+// and a missing plan or retired provider returns sql.ErrNoRows. Checking
+// the original owner in this statement prevents an old edit dialog from
+// reactivating a retired provider's schedule.
 func (r *scheduledTestPlanRepository) Update(ctx context.Context, plan *provider.ScheduledTestPlan) (*provider.ScheduledTestPlan, error) {
 	row := r.db.QueryRowContext(ctx, `
 		UPDATE scheduled_test_plans
 		SET model_id = $2, cron_expression = $3, enabled = $4, max_results = $5, auto_recover = $6, next_run_at = $7, updated_at = NOW()
 		WHERE id = $1
+		  AND EXISTS (SELECT 1 FROM providers p WHERE p.id = scheduled_test_plans.provider_id AND p.deleted_at IS NULL)
 		RETURNING id, provider_id, model_id, cron_expression, enabled, max_results, auto_recover, last_run_at, next_run_at, created_at, updated_at
 	`, plan.ID, plan.ModelID, plan.CronExpression, plan.Enabled, plan.MaxResults, plan.AutoRecover, plan.NextRunAt)
 	return scanScheduledPlan(row)
