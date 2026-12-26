@@ -21,7 +21,8 @@ export type IconNodeProps = Record<string, unknown> &
     animate?: true
   }
 
-// 通过同一个绘制函数提供 SVG 路径和变体。子节点延迟求值，供 Motion 继承父级变体。
+// RenderIconNode supplies SVG paths and variants to both renderers. Evaluate
+// child nodes lazily so Motion inherits the parent variants.
 export type RenderIconNode = (
   tag: IconTag,
   props: IconNodeProps,

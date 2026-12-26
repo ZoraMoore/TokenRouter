@@ -66,7 +66,7 @@
           </label>
         </li>
       </ul>
-      <!-- 页码按钮位于计划表单内，分页点击需要拦截按钮的默认提交。 -->
+      <!-- Cancel default form submission when the embedded pager changes pages. -->
       <Pagination
         v-if="pageData.total > PAGE_SIZE"
         v-model:page="page"
@@ -89,6 +89,19 @@ import SettingsNotice from '@/components/common/settings/SettingsNotice.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useKeyedResource } from '@/composables/useKeyedResource'
 import { SEARCH_DEBOUNCE_MS } from '@/constants/ui'
+
+/**
+ * TaskAccountPicker.vue collects provider IDs for a maintenance plan while
+ * paging through matching accounts. The candidate list follows the current
+ * query and page. The selection and its display names live separately,
+ * keeping entries from previous pages available to the form.
+ *
+ * Search changes replace a delayed update and cancel the earlier timer. Each
+ * page read receives a cancellation signal when its inputs change. The
+ * visible list can therefore move to another page without clearing existing
+ * choices. The pager also suppresses default button submission inside the
+ * surrounding plan form.
+ */
 
 const props = defineProps<{
   modelValue: number[]
@@ -131,7 +144,8 @@ watch(search, (value, _previous, onCleanup) => {
   onCleanup(() => window.clearTimeout(timer))
 })
 
-// 搜索或翻页只替换候选项，已选账号及其名称独立保留。
+// Pagination and searches replace candidates while selected provider IDs and
+// names remain available across result pages.
 watch(pageData, (data) => {
   for (const account of data?.items ?? []) names.set(account.id, account.name)
 })

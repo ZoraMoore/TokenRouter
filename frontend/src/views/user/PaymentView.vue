@@ -1040,7 +1040,8 @@ const couponDiscount = computed(() => {
 
 async function loadCouponPage(reset = false) {
   if (couponListLoading.value && !reset) return
-  // 取消订单后的刷新优先于正在返回的分页查询。
+  // A refresh after cancellation must supersede any earlier page request that
+  // might still list the coupon as reserved.
   const request = ++couponListRequest
   const page = reset ? 1 : couponPage + 1
   couponListLoading.value = true

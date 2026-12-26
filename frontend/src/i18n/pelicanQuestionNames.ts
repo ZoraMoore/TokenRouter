@@ -1,11 +1,19 @@
 import type { PelicanPlanKind } from '@/api/pelicanTests'
 
+/**
+ * pelicanQuestionNames.ts resolves displayed Pelican question titles across
+ * locales. Built-in names and older records without a saved title use the
+ * active language, while an administrator's edited title or custom question
+ * retains its original wording.
+ */
+
 export const pelicanBuiltinNames = {
   en: { pelican: 'Pelican SVG', candy: 'Candy puzzle' },
   'zh-Hans': { pelican: '鹈鹕 SVG', candy: '糖果题' },
 }
 
-// 已保存的内置题名和早期空题名都使用界面语言。自定义题或改过的题名按原文显示。
+// overriddenQuestionName preserves custom or renamed titles. A stored built-in
+// title or an older blank title uses the current interface language.
 export function overriddenQuestionName(question: {
   question_kind: PelicanPlanKind
   question_name?: string

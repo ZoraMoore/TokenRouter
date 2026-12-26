@@ -74,6 +74,13 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import type { AdminGroupTableRow } from '@/api/groups.types'
 
+/**
+ * GroupActionMenu.vue exposes actions for the group currently selected by its
+ * parent. The menu ignores requests without a group and prevents repeated
+ * duplication while that operation is pending. Escape closes the visible menu
+ * and cleanup removes its keyboard listener.
+ */
+
 // props supplies parent-owned editor values and display controls consumed by the fields below.
 const props = defineProps<{
   show: boolean

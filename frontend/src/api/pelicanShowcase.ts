@@ -1,5 +1,11 @@
 import { apiClient } from './client'
 
+/**
+ * pelicanShowcase.ts reads gallery visibility and manages the settings that
+ * govern publication. Reads and writes project the same fields so turning off
+ * one cleanup option preserves the configured value for a later change.
+ */
+
 export interface PelicanVisibility {
   enabled: boolean
   api_enabled: boolean
@@ -13,7 +19,8 @@ export interface PelicanShowcaseSettings extends PelicanVisibility {
 
 const settingsPath = '/admin/pelican-showcase/settings'
 
-// 读取和提交都使用这五个字段，布尔开关和数字范围与设置表单一致。
+// showcaseSettings selects the same five fields on reads and writes so flags
+// and numeric limits agree with the form.
 function showcaseSettings(value: PelicanShowcaseSettings): PelicanShowcaseSettings {
   if (
     !value ||
@@ -45,7 +52,9 @@ export async function getShowcaseSettings(signal: AbortSignal): Promise<PelicanS
   return showcaseSettings(data)
 }
 
-// 服务端按整份设置保存，关闭天数清理时仍保存天数，供下次开启使用。
+// updateShowcaseSettings submits all settings together. Disabling age-based
+// cleanup retains the number of days for the next time an administrator enables
+// it.
 export async function updateShowcaseSettings(
   input: PelicanShowcaseSettings,
 ): Promise<PelicanShowcaseSettings> {

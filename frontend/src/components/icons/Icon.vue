@@ -70,7 +70,8 @@ export default defineComponent({
           definition.render(renderStaticIconNode, props.strokeWidth),
         )
       }
-      // 根 SVG 继续接收点击与焦点，播放时替换内部图形。
+      // Keep the root SVG mounted for clicks and focus while the animation
+      // replaces only its inner artwork.
       if (phase.value === 'idle') {
         return definition.render(renderStaticIconNode, props.strokeWidth)
       }
@@ -106,7 +107,8 @@ export default defineComponent({
           ...attrs,
           ref: svgRef,
           'data-animated-icon': icons[props.name].name,
-          // 调用方传入尺寸时使用该尺寸，省略 size 档位的尺寸类。
+          // Explicit dimensions supplied by the caller take precedence over the
+          // predefined size classes.
           class: [
             'shrink-0 select-none',
             !attrs.height && !/(?:^|\s)(?:\S+:)?(?:h-|size-)/.test(className) && height,

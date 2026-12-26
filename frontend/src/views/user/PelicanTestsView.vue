@@ -242,13 +242,28 @@ import {
 import { pelicanPollDelay, usePelicanResource } from '@/components/pelican/usePelicanResource'
 import { formatDateTimeToMinute, formatRelativeTime } from '@/utils/format'
 
+/**
+ * PelicanTestsView.vue presents the published Pelican gallery for the
+ * signed-in viewer. The server localizes group names, so the active language
+ * participates in the list request. The page organizes answers by question
+ * and retains recently viewed preview bodies in a bounded cache keyed by
+ * sample ID.
+ *
+ * Refreshing the list evicts previews that are no longer represented. Reading
+ * a selected answer also checks whether gallery access still applies. Losing
+ * access clears the visible collection, closes the selected detail and
+ * invalidates cached previews together so old artwork cannot remain on screen
+ * after the gallery is withdrawn.
+ */
+
 const { t, locale } = useI18n()
 const sampleId = ref<number | null>(null)
 const apiOpen = ref(false)
 const accessLost = ref(false)
 const maxCachedPreviews = 16
 const previews = new Map<number, PelicanArtworkBody | null>()
-// 分组名由服务端按显示语言返回，切换语言时重新读取。
+// Reload groups when the locale changes because the server supplies their
+// translated names.
 const {
   data: groups,
   loading,
@@ -265,7 +280,8 @@ const {
 const questions = computed(() => pelicanQuestionSections(groups.value || []))
 const emptyGroups = computed(() => groups.value?.filter((group) => !group.models.length))
 
-// 缓存保存最近看过的作品正文。列表移除的样本随即清出缓存。
+// Cache recently viewed artwork bodies and evict any samples that disappear
+// from the current list.
 const drawings = computed(() =>
   questions.value
     .filter((question) => question.drawing)
@@ -311,7 +327,8 @@ async function refreshSamples() {
   refresh()
 }
 
-// 用户失去分组权限、作品已移除或展示被关闭时，列表、打开的详情和缩略图同时失效。
+// readWithinGallery invalidates the list, open detail and thumbnails together
+// when group access ends, a sample disappears or publication stops.
 async function readWithinGallery<T>(signal: AbortSignal, fetch: () => Promise<T>): Promise<T> {
   const viewer = pelicanViewerId.value
   try {
@@ -365,7 +382,7 @@ async function loadPreview(id: number, signal: AbortSignal): Promise<PelicanArtw
 </script>
 
 <style scoped>
-/* 保留可拖动的原生滚动条，鼠标和触屏都可向后翻阅。 */
+/* Keep the native scrollbar draggable and allow both pointer and touch navigation. */
 .artwork-strip {
   scrollbar-width: thin;
   scrollbar-color: theme('colors.gray.400') transparent;

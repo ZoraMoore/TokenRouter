@@ -159,6 +159,13 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { getFloatingPanelPosition, type FloatingPanelPosition } from '@/utils/floatingPanel'
 
+/**
+ * ProviderBulkActionsBar.vue presents actions that operate on a selected set
+ * of providers. The overflow menu delegates each command to the parent,
+ * closes when the selection disappears and listens for Escape only while
+ * open.
+ */
+
 type MenuAction =
   | 'reset-status'
   | 'refresh-token'

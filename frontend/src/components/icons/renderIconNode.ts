@@ -1,10 +1,21 @@
 import { h } from 'vue'
 import type { RenderIconNode } from './types'
 
-// 装饰图形退出 Tab 顺序，鼠标点击仍可传递到外层控件。
+/**
+ * renderIconNode.ts renders the resting geometry of shared icons from the
+ * same drawing definitions used for animation. It preserves normalized dash
+ * lengths for strokes and keeps decorative elements outside the keyboard
+ * focus order so the surrounding control owns interaction.
+ */
+
+// Decorative shapes stay outside the tab order while pointer clicks continue to
+// reach the enclosing control.
 export const artworkFocusAttrs = { tabindex: -1, focusable: 'false' }
 
-/** 直接绘制初始变体的 SVG 几何。静止时的位移、旋转和缩放为单位变换。 */
+/**
+ * renderStaticIconNode draws the initial SVG geometry. Translation, rotation
+ * and scale use their identity transforms while the artwork rests.
+ */
 export const renderStaticIconNode: RenderIconNode = (tag, props, children) => {
   const {
     animate: _animate,
@@ -24,7 +35,8 @@ export const renderStaticIconNode: RenderIconNode = (tag, props, children) => {
     if (strokeWidth !== undefined) attrs['stroke-width'] = strokeWidth
     if (strokeDashoffset !== undefined) attrs['stroke-dashoffset'] = strokeDashoffset
     if (pathLength !== undefined) {
-      // 逐段描线使用归一化长度，静态图形使用同样的初始虚线参数。
+      // Use normalized path lengths so resting dashes match the first frame of
+      // a progressive stroke animation.
       attrs.pathLength = 1
       attrs['stroke-dasharray'] = `${pathLength} ${frame.pathSpacing ?? 1}`
       attrs['stroke-dashoffset'] = -Number(frame.pathOffset ?? 0)

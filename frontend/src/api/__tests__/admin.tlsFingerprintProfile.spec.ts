@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+/**
+ * admin.tlsFingerprintProfile.spec.ts verifies the administrator requests for
+ * TLS fingerprint profiles using a mocked API client. Reading the list sends
+ * no filters, and starting a diagnostic collection session uses an empty
+ * request body.
+ */
+
 const { get, post } = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),

@@ -11,9 +11,24 @@ import {
 import { overriddenQuestionName } from '@/i18n/pelicanQuestionNames'
 import { extractPelicanMarkup } from './pelicanMarkup'
 
+/**
+ * pelicanArtwork.ts prepares recorded answers for gallery cards and detail
+ * views. A schedule describes the current question, but a recorded drawing
+ * belongs to the question and model that produced it. Grouping uses the saved
+ * question title so editing a schedule cannot move older artwork under a
+ * replacement prompt.
+ *
+ * Both views read the same answer source, including earlier records that
+ * contain only an SVG. A manifest without a collection can still expose its
+ * latest previewable answer. Sorting considers the fractional timestamp
+ * beyond browser millisecond precision so near-simultaneous samples retain
+ * their database order.
+ */
+
 export type PelicanArtworkBody = { html: string; image?: never } | { image: string; html?: never }
 
-// 卡片和详情共用原文。早期记录只保存了可以独立显示的 SVG。
+// pelicanArtworkBody supplies the same answer to cards and details. Older
+// records can contain only a self-contained SVG.
 export function pelicanArtworkBody(
   sample: Pick<PelicanResultDetail, 'question_kind' | 'status' | 'raw_answer'> & {
     answer?: string
@@ -28,7 +43,8 @@ export function pelicanArtworkBody(
   return image ? { image } : null
 }
 
-// 模型可能用 HTML 包住 SVG。取出 SVG 后，通过 img 的图片解码器显示。
+// pelicanImageSource extracts SVG markup even when wrapped in HTML. The image
+// element then uses the browser's image decoder to display it.
 export function pelicanImageSource(answer: string): string {
   const start = answer.search(/<svg(?=[\s>])/i)
   const end = answer.lastIndexOf('</svg')
@@ -52,7 +68,8 @@ export function effortLabel(effort: PelicanResult['reasoning_effort']): string {
   return 'pelicanTests.effort.' + (effort && recordedEfforts.has(effort) ? effort : 'unknown')
 }
 
-// 短于 0.1 秒的采样显示原始毫秒数，其余耗时保留一位小数。
+// durationLabel shows the original millisecond count below a tenth of a second
+// and otherwise rounds seconds to one decimal place.
 export function durationLabel(
   t: (key: string, params: Record<string, unknown>) => string,
   ms: number,
@@ -75,7 +92,9 @@ interface QuestionSection {
   rows: QuestionRow[]
 }
 
-// 计划按当前题目展示状态。作品按作答时的题名归组，以便管理员改题后仍能找到旧画。
+// pelicanQuestionSections groups current schedules by their present question.
+// Artwork keeps its recorded title so earlier samples stay discoverable after a
+// plan edit.
 export function pelicanQuestionSections(groups: PelicanGroup[]): QuestionSection[] {
   const questions = new Map<string, QuestionSection>()
   for (const group of groups) {
@@ -102,7 +121,8 @@ export function pelicanQuestionSections(groups: PelicanGroup[]): QuestionSection
       if (model.question_kind === 'candy' && model.answers) {
         row.samples.push(...model.answers)
       }
-      // 清单省略作品集时，使用最近一次可预览的绘图作答。
+      // When the manifest omits the collection, use the latest drawing that the
+      // preview can display.
       const latest = model.latest
       const artworks =
         model.artworks ?? (latest && latest.status !== 'inconclusive' ? [latest] : [])
@@ -120,7 +140,8 @@ export function pelicanQuestionSections(groups: PelicanGroup[]): QuestionSection
 function newestSampleFirst(a: PelicanResult, b: PelicanResult): number {
   const millis = Date.parse(b.tested_at) - Date.parse(a.tested_at)
   if (millis) return millis
-  // Date.parse 只保留毫秒，数据库中同一毫秒内的作答还可能相差几微秒。
+  // Date.parse retains only milliseconds. Compare the remaining fraction to
+  // order database samples recorded within the same millisecond.
   const fraction = (time: string) => Number(time.match(/\.\d+/)?.[0] || 0)
   return fraction(b.tested_at) - fraction(a.tested_at) || b.id - a.id
 }

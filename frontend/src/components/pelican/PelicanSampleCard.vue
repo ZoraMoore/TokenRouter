@@ -113,6 +113,19 @@ import PelicanArtworkPreview from './PelicanArtworkPreview.vue'
 import PelicanStatus from './PelicanStatus.vue'
 import { usePelicanResource } from './usePelicanResource'
 
+/**
+ * PelicanSampleCard.vue displays a recorded sample as a text answer or a
+ * drawing preview. Short answers can use larger type. Longer reasoning stays
+ * in the normal text flow so it remains readable within a narrow gallery
+ * card.
+ *
+ * Displaying every animation at once would keep work running outside the
+ * visible strip. The card observes visibility and also responds to keyboard
+ * focus. A preview can be removed as the card leaves the viewport and retried
+ * after a failed read. Unmounting disconnects the observer associated with
+ * that card.
+ */
+
 const props = defineProps<{
   sample: PelicanResult | PelicanCandyAnswer
   loadPreview: (id: number, signal: AbortSignal) => Promise<PelicanArtworkBody | null>
@@ -123,7 +136,8 @@ const drawing = computed(() => isPelicanArtwork(props.sample.question_kind))
 const answerPreview = computed(() =>
   'answer_preview' in props.sample ? props.sample.answer_preview : '',
 )
-// 单行短答案放大显示，较长的推导按正文换行。
+// Enlarge a short one-line answer and let longer explanations wrap as ordinary
+// text.
 const shortAnswer = computed(
   () => answerPreview.value.length <= 12 && !/[\r\n]/.test(answerPreview.value),
 )
@@ -151,7 +165,8 @@ function requestPreview() {
   if (failed.value) refresh()
 }
 
-// 观察视口和横向滚动容器。作品离开视口时卸载动画，键盘聚焦时也能打开预览。
+// Observe both the page and the horizontal strip. Remove offscreen animations
+// and allow keyboard focus to activate the preview.
 onMounted(() => {
   if (!drawing.value || !card.value || typeof IntersectionObserver === 'undefined') return
   observer = new IntersectionObserver((entries) => {

@@ -4,12 +4,20 @@ import { useAnimationControls } from 'motion-v'
 import Icon from '../Icon.vue'
 import { icons, type IconName } from '../registry'
 
+/**
+ * Icon.spec.ts mounts shared icons to verify their public names, SVG content
+ * and interaction behavior. The cases cover resting artwork, creation of the
+ * animation controller on interaction, caller-supplied dimensions and the
+ * forwarding of events and accessible labels.
+ */
+
 vi.mock('motion-v', async (importOriginal) => {
   const motion = await importOriginal<typeof import('motion-v')>()
   return { ...motion, useAnimationControls: vi.fn(motion.useAnimationControls) }
 })
 
-// 这些名称是既有页面接口，迁移图形不能让旧调用静默丢失。
+// Preserve these names as part of the existing component API so replacing a
+// drawing cannot silently remove an icon.
 const existingNames: IconName[] = [
   'play',
   'refresh',

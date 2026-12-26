@@ -1,3 +1,10 @@
+/**
+ * providerIQ.ts provides English text for provider tests and their results.
+ * Question samples, state probes, quality checks and model traces use
+ * separate messages so the interface can distinguish a completed answer from
+ * an inconclusive observation.
+ */
+
 export default {
   title: 'IQ test',
   modeLabel: 'Test mode',

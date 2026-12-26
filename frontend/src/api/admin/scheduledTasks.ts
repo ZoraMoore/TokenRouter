@@ -1,10 +1,18 @@
 import { apiClient } from '../client'
 
+/**
+ * scheduledTasks.ts describes maintenance schedules and requests their
+ * previews, execution history and individual provider results. A draft
+ * selects targets through a single scope. Returned items can link a scheduled
+ * check to its original provider operation for follow-up.
+ */
+
 export type ScheduledTaskKind = 'relogin' | 'iq'
 export type ScheduledTaskScope = 'all' | 'groups' | 'providers'
 export type ScheduledTaskRunStatus = 'queued' | 'running' | 'finished' | 'cancelled'
 
-// 计划的范围由 scope 决定，另外两种范围的数据不会随表单提交。
+// ScheduledTaskDraft uses scope to select its targets. Submission omits the
+// fields belonging to the two inactive scopes.
 export interface ScheduledTaskDraft {
   name: string
   kind: ScheduledTaskKind
@@ -54,7 +62,8 @@ export interface ScheduledTaskRun {
   remaining: number
 }
 
-// 账号结果可包含重登操作编号、认证响应状态及测智的证据摘要。
+// ScheduledTaskItem may include a relogin operation ID, an authentication
+// response status and a summary of the test evidence.
 export interface ScheduledTaskItem extends ScheduledTaskTarget {
   state: ScheduledTaskRunStatus
   stage?: string

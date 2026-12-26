@@ -1181,7 +1181,7 @@ const loadInitialSortState = (): {
 // independently of current-page usage sorting.
 const sortState = reactive(loadInitialSortState())
 
-// 分组列和已有“授权分组”筛选器使用的分组数据（仅启用）。
+// The group column and the authorized group filter list only enabled groups.
 const allGroups = ref<AdminGroupOption[]>([])
 const loadAllGroups = async () => {
   if (allGroups.value.length > 0) return
@@ -1194,7 +1194,8 @@ const loadAllGroups = async () => {
   }
 }
 
-// API Key 分组筛选器使用的分组数据；包含禁用分组，方便定位 Key 仍绑定在禁用分组上的用户。
+// Include disabled groups in the API key filter so administrators can still
+// locate users whose keys retain those bindings.
 const allGroupsForApiKeyFilter = ref<AdminGroupOption[]>([])
 const loadAllGroupsForApiKeyFilter = async () => {
   if (allGroupsForApiKeyFilter.value.length > 0) return

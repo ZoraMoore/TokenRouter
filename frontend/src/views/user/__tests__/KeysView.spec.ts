@@ -512,7 +512,8 @@ describe('user KeysView column settings', () => {
       listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
       const wrapper = await mountView()
 
-      // 表格与修改分组菜单都读取当前作用域的展示倍率。
+      // The table and the group selection menu must use the display rate for
+      // the same account scope.
       expect(
         wrapper
           .get('[data-test="group"]')

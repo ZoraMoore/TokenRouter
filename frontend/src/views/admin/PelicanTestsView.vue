@@ -353,6 +353,20 @@ import { pelicanPollDelay, usePelicanResource } from '@/components/pelican/usePe
 import { overriddenQuestionName } from '@/i18n/pelicanQuestionNames'
 import { formatDateTime, formatDateTimeToMinute } from '@/utils/format'
 
+/**
+ * PelicanTestsView.vue manages scheduled Pelican tests, their run histories
+ * and the settings that publish selected work. A provider link can open a new
+ * plan for one account. The editor reads current group membership when it
+ * opens so this entry point can use the same target selection as a manually
+ * created plan.
+ *
+ * Starting a run makes the action busy as soon as the server returns its
+ * queue acknowledgement. Later reads replace that provisional status with
+ * observed progress. The open history follows its selected plan, keeping the
+ * first lookup separate from refreshes triggered by subsequent execution
+ * updates.
+ */
+
 const props = defineProps<{ scheduleQuery?: LocationQuery }>()
 const { t } = useI18n()
 const {
@@ -391,7 +405,8 @@ const {
   refresh: refreshHistory,
 } = usePelicanResource(() => historyPlanId.value, listResults)
 
-// 已打开的运行记录跟随计划进度更新。刚选中计划时，由计划编号触发首次读取。
+// Refresh the open history when plan progress changes. Selecting a plan already
+// starts the initial read through its ID.
 watch(
   [
     () => historyPlan.value?.id,
@@ -404,7 +419,8 @@ watch(
   },
 )
 
-// 智商测试的链接指向一个账号。分组成员关系在打开编辑器后读取。
+// A link from the provider test selects one account. Load current group
+// membership when the editor opens.
 watch(
   () => props.scheduleQuery,
   (query) => {
@@ -478,7 +494,8 @@ async function perform(plan: PelicanPlan, action: PlanAction) {
   try {
     if (action === 'run') {
       await runPlan(plan.id)
-      // 排队响应到达后就锁定运行按钮，下一次读取会返回服务端的当前进度。
+      // Disable the run action as soon as the server accepts the queued task.
+      // The next refresh supplies current progress.
       plans.value = (plans.value || []).map((item) =>
         item.id === plan.id ? { ...item, run_state: 'queued' } : item,
       )

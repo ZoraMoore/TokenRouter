@@ -1,6 +1,14 @@
 import defaults from '../../../backend/internal/provider/openai_defaults.json'
 
-// 连接测试和后端共用提示词及首选型号。
+/**
+ * providerDefaults.ts selects the initial prompt and model for provider
+ * connection tests from the backend defaults. Model selection follows
+ * preference order and returns an empty string when none of the available
+ * identifiers matches a preferred model.
+ */
+
+// Connection tests share their prompt and ordered model preferences with the
+// backend.
 export const DEFAULT_PROVIDER_TEST_PROMPT = defaults.test_prompt
 export const PREFERRED_PROVIDER_TEST_MODELS: readonly string[] = defaults.test_models
 

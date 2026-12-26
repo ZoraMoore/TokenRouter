@@ -268,6 +268,18 @@ import Icon from '@/components/icons/Icon.vue'
 import { useKeyedResource } from '@/composables/useKeyedResource'
 import { ACTIVE_RUN_POLL_MS, formatRunTime, isActiveRun, runBadge } from './taskPresentation'
 
+/**
+ * TaskRunDialog.vue displays the run history of a scheduled task and the
+ * outcomes for one selected run. History and detail are separate reads.
+ * Opening a different run changes the detail key, while the selected item
+ * supplies the current status shown alongside its history entry.
+ *
+ * An active detail response schedules another refresh. When the selected run
+ * reaches a terminal state, the dialog refreshes history so the list can
+ * reflect the final outcome. Result rows prefer a recorded outcome and fall
+ * back to the current execution stage or run status while work is pending.
+ */
+
 const props = defineProps<{
   plan: ScheduledTaskPlan | null
   initialRunId: number | null

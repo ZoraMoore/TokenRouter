@@ -3,6 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import zhOps from '@/i18n/locales/zh/admin/ops'
 import OpsDashboardHeader from '../OpsDashboardHeader.vue'
 
+/**
+ * OpsDashboardHeader.spec.ts exercises disk capacity presentation in the
+ * operations header with controlled monitoring data. When detailed collection
+ * fails, the header must identify the remaining capacity figures as a
+ * snapshot of the root partition.
+ */
+
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {

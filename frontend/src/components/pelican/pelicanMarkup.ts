@@ -1,4 +1,18 @@
-// 模型有时先写草稿再给出最终代码。识别最后一份作品，包括还没写完的代码块。
+/**
+ * pelicanMarkup.ts extracts the final drawing candidate from a model answer.
+ * An answer can contain explanations, fenced drafts and a replacement
+ * document, so selection considers where markup starts and whether a later
+ * candidate supersedes an earlier one.
+ *
+ * Browser parsers can insert missing tags into incomplete input. The
+ * extractor checks the original text for a complete document or SVG before
+ * returning it for preview. It skips element bodies where literal strings can
+ * resemble closing markup, keeping an unfinished answer from appearing
+ * complete solely because of parser recovery.
+ */
+
+// artworkBlock selects the last drawing candidate, including an unfinished code
+// fence. Models can emit an initial draft and replace it later in the answer.
 function artworkBlock(answer: string) {
   const fence = /^[ \t]*```([^\s`]*)[ \t]*\r?$/gm
   const artworkTag = /<(?:!doctype\s+html|html|svg|canvas)(?=[\s/>]|$)/i
@@ -7,7 +21,8 @@ function artworkBlock(answer: string) {
   let start = 0
   let language: string | null = null
   function consider(block: string) {
-    // 围栏外的说明可以提到 <svg>。另起一行的作品可替换前面的草稿。
+    // Explanatory text can mention SVG tags. A drawing that starts on a new
+    // line may supersede an earlier draft.
     if (language && !/^(?:html|svg|xml)$/i.test(language)) return
     const tag = language === null ? standaloneTag : artworkTag
     if (tag.test(block)) last = block
@@ -23,7 +38,9 @@ function artworkBlock(answer: string) {
   return last
 }
 
-// 浏览器会补齐截断的 HTML。先定位原文中的文档或 SVG 结束标签，再把作品交给沙盒。
+// extractPelicanMarkup checks the original closing tags before handing the
+// answer to the sandbox. Browser parsing alone could silently complete a
+// truncated document.
 export function extractPelicanMarkup(answer: string): string {
   const text = artworkBlock(answer)
   const tags =
@@ -71,7 +88,8 @@ export function extractPelicanMarkup(answer: string): string {
       /^(script|style|textarea|title)$/.test(name) &&
       !(svgDepth && tag[0].endsWith('/>'))
     ) {
-      // 这些元素的正文里可以出现看似文档标签的字符串。
+      // Skip the contents of these elements because strings inside them can
+      // resemble document boundary tags.
       const end = new RegExp('</' + name + '\\s*>', 'ig')
       end.lastIndex = tags.lastIndex
       if (!end.exec(text)) return ''

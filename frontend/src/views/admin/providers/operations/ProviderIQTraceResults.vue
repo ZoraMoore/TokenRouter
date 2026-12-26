@@ -111,14 +111,23 @@ import { useI18n } from 'vue-i18n'
 import type { IQTraceResult, IQTraceSample } from '@/api/admin/providerIQ'
 import { durationLabel } from '@/components/pelican/pelicanArtwork'
 
+/**
+ * ProviderIQTraceResults.vue renders model trace results with localized
+ * diagnostic labels. Catalog ratios are converted to percentages for display,
+ * and recognized error codes select interface messages without requiring the
+ * browser to interpret the original upstream response.
+ */
+
 defineProps<{ result: IQTraceResult | null; samples: IQTraceSample[] }>()
 const { t } = useI18n()
-// 模型库返回 0 到 1 之间的占比，界面以百分比显示。
+// percent converts a catalog ratio between zero and one into display percentage
+// units.
 function percent(value: number) {
   return (value * 100).toFixed(1) + '%'
 }
 
-// 指纹采样的错误代码对应本站提示，上游报错正文由服务端处理。
+// errorLabel maps trace codes to local messages. The server handles the
+// upstream response text.
 function errorLabel(code: string) {
   const labels: Record<string, string> = {
     too_few_numbers: 'traceTooFew',

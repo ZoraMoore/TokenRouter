@@ -15,6 +15,13 @@ import AdminPelicanTestsView from '@/views/admin/PelicanTestsView.vue'
 import UserPelicanTestsView from '@/views/user/PelicanTestsView.vue'
 import { createPelicanFrame, readPelicanCanvas } from '@/components/pelican/pelicanFrame'
 
+/**
+ * pelicanTests.spec.ts exercises the Pelican administration and gallery views
+ * through their browser API clients. Mocked HTTP replies let the tests change
+ * accounts, delay responses and reject saves while checking which settings,
+ * plans and results remain visible.
+ */
+
 const language = ref('zh-Hans')
 const http = vi.hoisted(() => ({
   get: vi.fn(),
@@ -109,7 +116,8 @@ const global = {
   },
 }
 
-// 测试从页面入口使用实际 API 客户端函数，仅替换 HTTP 传输。
+// mockReads replaces the HTTP transport so each page still exercises its real
+// API client and response handling.
 function mockReads(
   read: (path: string) => unknown,
   defaults: () => unknown = () => builtinQuestions,

@@ -11,10 +11,18 @@
 import { useI18n } from 'vue-i18n'
 import type { PelicanStatus } from '@/api/pelicanTests'
 
+/**
+ * PelicanStatus.vue displays the translated status of a Pelican result with
+ * its corresponding color. Results awaiting review use an attention color,
+ * while samples without a conclusive verdict remain neutral so viewers can
+ * distinguish those two cases.
+ */
+
 defineProps<{ status: PelicanStatus; probe?: boolean }>()
 const { t } = useI18n()
 
-// 待复核样本和无法判断的样本分别使用提示色和中性色。
+// Pending reviews use an attention color while indeterminate samples use a
+// neutral one.
 const colors: Record<PelicanStatus, string> = {
   pending_review: 'badge-warning',
   passed: 'badge-success',

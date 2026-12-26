@@ -510,7 +510,8 @@ const localeCode = computed(() => {
   return undefined
 })
 
-// 收到终态后停止轮询，并由用户确认返回结算页。
+// Stop polling on a terminal result and wait for the user to confirm the return
+// to checkout.
 const outcome = ref<PaymentOutcome | null>(null)
 
 // Polling, countdown, and the Alipay launcher belong to this panel instance; cleanup releases

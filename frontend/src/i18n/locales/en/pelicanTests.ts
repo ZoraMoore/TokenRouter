@@ -1,5 +1,12 @@
 import { pelicanBuiltinNames } from '@/i18n/pelicanQuestionNames'
 
+/**
+ * pelicanTests.ts supplies English labels for Pelican plans, answers and
+ * gallery settings. The shared question and result keys let the administrator
+ * and viewer pages describe the same recorded model, prompt and review
+ * outcome.
+ */
+
 export default {
   title: 'Pelican Tests',
   showSource: 'View full code',

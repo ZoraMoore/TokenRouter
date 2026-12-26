@@ -245,6 +245,20 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import TaskAccountPicker from './TaskAccountPicker.vue'
 import { taskDraft } from './taskPresentation'
 
+/**
+ * TaskPlanEditor.vue edits the schedule and target scope of a maintenance
+ * task and previews its matching providers. The submitted draft contains the
+ * active scope's fields. Scheduling presets and model choices depend on the
+ * task type, so the dialog retains explicit choices when editing a saved
+ * plan.
+ *
+ * Each preview belongs to the filter values and request that produced it.
+ * Changing those inputs cancels the earlier read and clears the visible
+ * result. A fresh response resets the result page and records display names.
+ * The cancellation check also keeps an earlier completion from clearing a
+ * newer preview's loading state.
+ */
+
 const props = defineProps<{ show: boolean; plan: ScheduledTaskPlan | null; timezone: string }>()
 const emit = defineEmits<{ close: []; saved: [ScheduledTaskPlan] }>()
 const { t, te } = useI18n()
@@ -317,7 +331,8 @@ watch(
   { immediate: true },
 )
 
-// 范围或查询条件变化时，旧的预览和仍在途的响应都作废。
+// Changing the scope or starting another preview invalidates the old result and
+// cancels its pending request.
 watch([previewKey, previewRequest], async ([key, request], previous, onCleanup) => {
   previewData.value = null
   previewLoading.value = false

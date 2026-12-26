@@ -308,6 +308,20 @@ import SettingsSegmented from '@/components/common/settings/SettingsSegmented.vu
 import { frequencyForCron, pelicanFrequencies, type PelicanFrequency } from './pelicanFrequency'
 import { usePelicanResource } from './usePelicanResource'
 
+/**
+ * PelicanPlanEditor.vue edits scheduled Pelican questions without converting
+ * every inherited default into a permanent override. Built-in prompts can
+ * change with the selected language. The editor keeps local drafts for
+ * individual question kinds and loads defaults separately so an in-progress
+ * edit survives switching between them.
+ *
+ * An administrator can copy question fields from an existing plan while
+ * keeping the target selection independent. The editor preserves a saved
+ * target even if its provider has since left the group. On submission,
+ * unchanged inherited fields stay empty so the server can keep rotating
+ * built-in prompts and applying the default reference answer.
+ */
+
 const props = defineProps<{
   show: boolean
   plan: PelicanPlan | null
@@ -369,7 +383,8 @@ watch(
   { immediate: true },
 )
 
-// 缓存随管理页面释放。语言变更时重新取题，正在输入的字段仍由草稿保存。
+// The cache lasts for this editor instance. Reload defaults for a new locale
+// while preserving text the administrator already entered.
 const defaultsByLocale = new Map<string, PelicanQuestionDefault[]>()
 const {
   data: defaults,
@@ -404,7 +419,8 @@ const rotatingQuestion = computed(
     form.value.question_kind === 'pelican',
 )
 
-// 未覆盖的字段直接显示接口默认值。输入后保存在草稿里，保存时按原计划的覆盖情况写回。
+// questionField displays defaults for inherited values and records edits in a
+// separate draft. Saving respects the plan's original override state.
 function questionField(key: QuestionField) {
   return computed({
     get: () => form.value[key] ?? defaultQuestion.value?.[key] ?? '',
@@ -505,7 +521,8 @@ const providerOptions = computed(() => {
     label: provider.name,
   }))
   const plan = props.plan
-  // 提供商已解绑时，编辑器仍显示计划当前指向的提供商。
+  // Keep the plan's current provider visible even when it has left the selected
+  // group's available choices.
   if (plan?.provider_id && !choices.some((item) => item.value === plan.provider_id)) {
     const name = plan.provider_name || '#' + plan.provider_id
     const detached = providers.value !== null
@@ -527,7 +544,8 @@ const effortOptions = computed(() => [
   ...pelicanEfforts.map((value) => ({ value, label: t(`pelicanTests.effort.${value}`) })),
 ])
 
-// 多个分组可以复用同一道题。选项合并相同的题面，复用时仅复制题目字段。
+// Group plans can share one question. Deduplicate equivalent templates and copy
+// only the question fields into the current draft.
 const templates = computed(() => {
   const seen = new Set<string>()
   return props.plans
@@ -579,7 +597,8 @@ function selectKind(value: PelicanPlanKind | null) {
   form.value.question_kind = value
   if (value === 'state_probe' && !props.target && probeNeedsProvider.value)
     form.value.provider_id = null
-  // 文本题与绘图题互换时，自定义题的名称和题面可继续使用。
+  // Reuse the custom name and prompt when switching between text and drawing
+  // questions.
   const next =
     draftsByKind.get(value) ??
     (isCustomQuestion(previous) && isCustomQuestion(value) ? fields : storedQuestion())
@@ -651,7 +670,8 @@ async function save() {
     expected_answer: expectedAnswer.value.trim(),
     suspend_on_wrong_answer: canSuspendOnWrongAnswer.value && form.value.suspend_on_wrong_answer,
   }
-  // 原计划未覆盖的字段与默认值相同时继续留空，保留鹈鹕题库轮换和糖果题的默认判分。
+  // Leave unchanged inherited fields empty so the server can rotate built-in
+  // prompts and apply the default candy grading rule.
   const previous = props.plan
   if (previous?.question_kind === input.question_kind && !isCustomQuestion(input.question_kind)) {
     for (const key of questionFields) {

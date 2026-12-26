@@ -9,6 +9,19 @@ import {
   type IQTraceResult,
 } from '@/api/admin/providerIQ'
 
+/**
+ * providerIQHistory.ts stores recent provider test results under a browser
+ * key scoped to the viewing user and provider. Each record passes a
+ * mode-specific check before it can return to the history list. Unreadable
+ * storage and malformed entries produce an empty list or a shorter valid
+ * history.
+ *
+ * Saving places the current result first and removes an older copy of the
+ * same entry. If storage rejects a write, the next attempt drops the oldest
+ * retained record. A result that cannot fit on its own remains available to
+ * the caller with a flag indicating that persistence failed.
+ */
+
 export type IQMode = 'question' | 'probe' | 'quality' | 'modeltrace'
 export type IQRecord = { id: string; at: string; model: string; effort: string } & (
   | { mode: 'question'; samples: IQQuestionResult[] }
@@ -71,7 +84,8 @@ export function readIQHistory(key: string): IQRecord[] {
   }
 }
 
-// 浏览器空间有限，较大的作答优先占用最早记录的空间。单条也放不下时，页面仍能查看本轮。
+// saveIQHistory evicts older records first when browser storage is full. A
+// result that cannot fit by itself remains visible for the current session.
 export function saveIQHistory(
   key: string,
   entry: IQRecord,
@@ -86,7 +100,7 @@ export function saveIQHistory(
       localStorage.setItem(key, JSON.stringify(kept))
       return { items: kept, stored: true }
     } catch {
-      /* 尝试缩短浏览器保存的记录。 */
+      /* Retry with fewer saved records to fit the remaining browser quota. */
     }
   }
   return { items, stored: false }

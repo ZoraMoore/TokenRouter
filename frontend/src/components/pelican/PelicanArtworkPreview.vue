@@ -50,6 +50,20 @@ import {
   type PelicanPreviewMode,
 } from './pelicanFrame'
 
+/**
+ * PelicanArtworkPreview.vue sizes an artwork preview inside its available
+ * stage. An SVG can supply its own canvas while framed documents report their
+ * painted bounds after layout. The component tracks these dimensions
+ * separately from the space available in the parent so the same artwork can
+ * fit different display modes.
+ *
+ * Only measurements for the active frame can extend the recorded bounds. A
+ * bounded number of updates keeps moving content from triggering endless
+ * resizing. The outer scale compensates for fitting inside the frame before
+ * applying the stage constraint. Component teardown releases the size
+ * observer and message listener.
+ */
+
 const props = withDefaults(
   defineProps<{
     artwork: PelicanArtworkBody
@@ -95,7 +109,8 @@ const surfaceStyle = computed(() =>
 )
 const renderStyle = computed(() => ({
   ...pixelSize(viewport.value.width, viewport.value.height),
-  // 作品框架在固定视口内缩小溢出内容。外层恢复该比例，再按容器缩放。
+  // Undo the inner frame's fit factor before scaling the measured artwork to
+  // the available container size.
   transform: 'scale(' + scale.value / fitPelicanCanvas(canvas.value, viewport.value) + ')',
 }))
 

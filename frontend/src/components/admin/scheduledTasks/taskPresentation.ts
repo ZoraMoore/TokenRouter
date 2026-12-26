@@ -1,6 +1,13 @@
 import type { ScheduledTaskDraft, ScheduledTaskRunStatus } from '@/api/admin/scheduledTasks'
 import { formatDateTime, formatDateTimeToMinute } from '@/utils/format'
 
+/**
+ * taskPresentation.ts translates maintenance plan fields and run statuses
+ * into values used by the schedule editor and history dialog. The submitted
+ * draft preserves the selected group order, and the time formatter uses the
+ * scheduling zone supplied by the server.
+ */
+
 export const ACTIVE_RUN_POLL_MS = 2500
 
 export function isActiveRun(status: ScheduledTaskRunStatus | null | undefined): boolean {
@@ -12,7 +19,8 @@ export function runBadge(status: ScheduledTaskRunStatus): string {
   return isActiveRun(status) ? 'badge-primary' : 'badge-gray'
 }
 
-// 更新计划时提交可编辑字段。分组按管理员选中顺序匹配测试模型。
+// taskDraft submits editable plan fields. Group order determines which test
+// model matches first and must follow the administrator's selection.
 export function taskDraft(form: ScheduledTaskDraft): ScheduledTaskDraft {
   return {
     name: form.name.trim(),
@@ -26,7 +34,8 @@ export function taskDraft(form: ScheduledTaskDraft): ScheduledTaskDraft {
   }
 }
 
-// 计划按服务端时区触发，时间列用同一时区显示。旧系统返回 Local 时使用浏览器时间。
+// formatRunTime uses the server scheduling zone for the time column. The legacy
+// Local value delegates formatting to the browser zone.
 export function formatRunTime(value: string, timezone: string): string {
   try {
     return formatDateTime(value, {

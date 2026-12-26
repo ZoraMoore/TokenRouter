@@ -330,6 +330,13 @@ import ProviderIQProbeResult from './ProviderIQProbeResult.vue'
 import ProviderIQTraceResults from './ProviderIQTraceResults.vue'
 import { useProviderIQTest } from './useProviderIQTest'
 
+/**
+ * ProviderIQTestModal.vue coordinates the provider testing dialog and
+ * delegates model selection, sample execution and result history to the
+ * testing composable. The selected mode determines which inputs and result
+ * view appear. Closing the dialog cancels pending work for that provider.
+ */
+
 const props = defineProps<{ show: boolean; provider: Provider | null }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
@@ -381,7 +388,7 @@ const {
   completed,
   downloadRound,
 } = useProviderIQTest(props)
-// 关闭窗口也会终止当前提供商的上游请求。
+// close cancels the current provider's pending test when dismissing the dialog.
 function close() {
   cancel()
   emit('close')

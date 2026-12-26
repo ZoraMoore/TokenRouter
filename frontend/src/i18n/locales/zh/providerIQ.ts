@@ -1,3 +1,10 @@
+/**
+ * providerIQ.ts provides Chinese messages for the provider testing dialog.
+ * The labels distinguish question, probe, quality and trace modes and give
+ * each result view its own descriptions for progress, failure and available
+ * observations.
+ */
+
 export default {
   title: '智商测试',
   modeLabel: '测试方式',

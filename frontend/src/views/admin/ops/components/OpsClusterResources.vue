@@ -2,10 +2,19 @@
 import { useI18n } from 'vue-i18n'
 import type { OpsClusterResources } from '@/api/admin/ops'
 
+/**
+ * OpsClusterResources.vue displays cluster totals and resource measurements
+ * for individual nodes. The panel distinguishes host capacity from
+ * application limits, keeps capacity values in MiB and suppresses current
+ * utilization figures for offline nodes while retaining their last sample
+ * time.
+ */
+
 defineProps<{ cluster: OpsClusterResources }>()
 const { t } = useI18n()
 
-// 资源接口的容量字段使用 MiB，展示单位与原始刻度保持一致。
+// capacity formats resource limits in MiB, the unit supplied by the monitoring
+// endpoint.
 function capacity(value?: number | null): string {
   if (value == null || !Number.isFinite(value) || value < 0) return '-'
   if (value < 1024) return `${Math.round(value)} MiB`

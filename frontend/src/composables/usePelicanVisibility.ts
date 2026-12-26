@@ -1,6 +1,19 @@
 import { ref, shallowRef } from 'vue'
 import { getPelicanVisibility, type PelicanVisibility } from '@/api/pelicanShowcase'
 
+/**
+ * usePelicanVisibility.ts shares gallery visibility between route guards and
+ * the sidebar for the current viewer. Readers can reuse one pending request
+ * and a recent result instead of launching independent lookups whenever
+ * navigation changes. A change of account clears the previous viewer's state.
+ *
+ * A pending response belongs to the viewer that started the read. Clearing
+ * the session or publishing settings confirmed by the server cancels obsolete
+ * work. This prevents an older response from making a hidden gallery visible
+ * again after an administrator saves a change or the browser switches
+ * accounts.
+ */
+
 export const PELICAN_VISIBILITY_INTERVAL = 30_000
 export const pelicanViewerId = ref<number | null>(null)
 export const pelicanVisibility = shallowRef<PelicanVisibility | null>(null)
@@ -20,7 +33,8 @@ export function clearPelicanVisibility() {
   checkedAt = 0
 }
 
-// PUT 成功后，侧栏和 API 说明立即使用服务端确认的值。
+// setPelicanVisibility publishes confirmed settings immediately to the sidebar
+// and the API instructions after a successful update.
 export function setPelicanVisibility(settings: PelicanVisibility) {
   cancelRead()
   pelicanVisibility.value = {
@@ -30,7 +44,9 @@ export function setPelicanVisibility(settings: PelicanVisibility) {
   checkedAt = Date.now()
 }
 
-// 路由守卫和侧栏共享同一次读取。账号变更时撤销旧请求，旧响应无法写入新会话。
+// readPelicanVisibility shares one pending lookup between the router and
+// sidebar. Changing accounts cancels the previous request and prevents
+// publication into a new session.
 export function readPelicanVisibility(
   userId: number,
   force = false,

@@ -329,7 +329,8 @@ const coupons = ref<RechargeCoupon[]>([])
 const couponPage = ref(1)
 const couponTotal = ref(0)
 let couponRequest: AbortController | undefined
-// 快速连续翻页时只采纳最后一次请求的结果。
+// Only the most recent page request can replace history during rapid
+// navigation.
 let historyRequestId = 0
 
 // The subscription store supplies active benefits; redeemErrorMap converts known redemption

@@ -9,6 +9,13 @@ import {
   type PelicanRunState,
 } from '../pelicanTests'
 
+/**
+ * pelicanTests.ts connects administrator schedules to the Pelican test
+ * service. A plan may delegate provider selection, so a result records the
+ * provider that actually handled the sample. Editing a schedule builds a
+ * complete payload from the fields valid for its question type.
+ */
+
 const base = '/admin/pelican-tests'
 
 export interface PelicanPlanInput {
@@ -25,7 +32,8 @@ export interface PelicanPlanInput {
   suspend_on_wrong_answer?: boolean
 }
 
-// 从账号的智商测试建立计划时，可带入模型和题型。
+// PelicanPlanTarget carries optional model and question choices from an
+// individual provider test into a new schedule draft.
 export type PelicanPlanTarget = Pick<
   PelicanPlanInput,
   'model_id' | 'question_kind' | 'reasoning_effort'
@@ -53,7 +61,8 @@ export interface PelicanQuestionDefault {
   expected_answer?: string
 }
 
-// 运行记录里的提供商是本次实际取样的提供商，计划可以配置为自动调度。
+// AdminPelicanResult identifies the provider that answered this sample, even
+// when the schedule lets the server pick a provider automatically.
 export interface AdminPelicanResult extends PelicanResult {
   provider_id?: number | null
   provider_name?: string
@@ -63,7 +72,9 @@ export interface AdminPelicanResult extends PelicanResult {
 
 export type AdminPelicanResultDetail = AdminPelicanResult & PelicanResultDetail
 
-// 切换定时开关时也要提交完整计划。题型决定哪些题面和答案字段可以发送。
+// planPayload builds a complete update even for a schedule toggle. Only fields
+// supported by the current question type may carry a prompt or a reference
+// answer.
 function planPayload(plan: PelicanPlanInput): PelicanPlanInput {
   const { group_id, provider_id, model_id, question_kind, cron_expression, enabled } = plan
   const input: PelicanPlanInput = {
@@ -85,7 +96,8 @@ function planPayload(plan: PelicanPlanInput): PelicanPlanInput {
   return input
 }
 
-// 两种内置题由服务端提供题面，糖果题同时提供判分用的参考答案。
+// listQuestionDefaults loads both built-in prompts from the server. The candy
+// question also supplies the reference answer used to grade submissions.
 export async function listQuestionDefaults(signal: AbortSignal): Promise<PelicanQuestionDefault[]> {
   const { data } = await apiClient.get<PelicanQuestionDefault[]>(`${base}/question-defaults`, {
     signal,

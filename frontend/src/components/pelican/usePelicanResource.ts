@@ -1,12 +1,20 @@
 import type { PelicanModel } from '@/api/pelicanTests'
 
+/**
+ * usePelicanResource.ts connects Pelican views to the shared keyed resource
+ * reader and chooses how soon to poll again. Queued or running samples need
+ * frequent updates, while scheduled work and reviews can use the longer
+ * refresh interval.
+ */
+
 export { useKeyedResource as usePelicanResource } from '@/composables/useKeyedResource'
 
 export const PELICAN_SLOW_POLL_MS = 30_000
 type PollablePlan = Pick<PelicanModel, 'run_state' | 'enabled'> &
   Partial<Pick<PelicanModel, 'latest' | 'artworks'>>
 
-// 等待定时采样或人工复核时每 30 秒刷新，正在排队或作答时缩短间隔。
+// pelicanPollDelay uses a shorter interval for queued or running plans. Waiting
+// for the next sample or a review uses a thirty-second interval.
 export function pelicanPollDelay(plans: readonly PollablePlan[]): number | undefined {
   if (plans.some((plan) => plan.run_state === 'queued' || plan.run_state === 'running')) return 2500
   if (

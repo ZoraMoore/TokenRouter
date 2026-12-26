@@ -3,6 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import zhOps from '@/i18n/locales/zh/admin/ops'
 import OpsClusterResources from '../OpsClusterResources.vue'
 
+/**
+ * OpsClusterResources.spec.ts renders a three-node cluster from local
+ * monitoring fixtures. It verifies that host resources remain distinguishable
+ * from application limits and that an offline node's earlier measurements
+ * cannot appear as current usage.
+ */
+
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key: string, params: Record<string, string | number> = {}) => {

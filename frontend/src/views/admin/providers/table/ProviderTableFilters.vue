@@ -86,6 +86,13 @@ import SearchInput from '@/components/common/SearchInput.vue'
 import type { AdminGroupOption } from '@/api/groups.types'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 
+/**
+ * ProviderTableFilters.vue collects the provider table's platform, type,
+ * status, privacy and group filters. It derives the active filter count from
+ * the current values and emits selection or reset events for the parent that
+ * owns the query.
+ */
+
 const props = defineProps<{
   searchQuery: string
   filters: Record<string, any>

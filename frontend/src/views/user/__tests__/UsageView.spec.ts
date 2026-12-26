@@ -205,7 +205,8 @@ const UsageTableStub = {
   ],
   template: '<div data-test="usage-table" />',
 }
-// 渲染 UsageTable 的单元格插槽，让鼠标事件经过组件里的浮层处理函数。
+// UsageCellsStub renders the table's cell slots so hover events exercise the
+// view's own popover handlers.
 const UsageCellsStub = {
   props: ['data'],
   template: `

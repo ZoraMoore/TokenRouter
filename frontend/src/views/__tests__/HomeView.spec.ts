@@ -3,6 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routeLocationKey } from 'vue-router'
 import HomeView from '../HomeView.vue'
 
+/**
+ * HomeView.spec.ts mounts the default homepage against controlled public
+ * settings and marketplace responses. The tests check which cards render,
+ * retain genuine zero values and verify that a custom homepage or disabled
+ * statistics section avoids stale totals.
+ */
+
 const { getMarketplaceModels, getMarketplaceStats, appStore } = vi.hoisted(() => ({
   getMarketplaceModels: vi
     .fn()
@@ -31,7 +38,8 @@ vi.mock(import('vue-i18n'), async (importOriginal) => ({
   useI18n: () => ({ t: (key: string) => key, locale: { value: 'en' } }),
 }))
 
-// 首页规格只验证卡片和数据请求，其他组件使用占位渲染。
+// mountHome stubs unrelated child components to isolate the statistics cards
+// and the requests that supply their values.
 async function mountHome() {
   const wrapper = shallowMount(HomeView, {
     global: {

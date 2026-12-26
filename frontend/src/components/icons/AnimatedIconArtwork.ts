@@ -4,7 +4,23 @@ import { artworkFocusAttrs, renderStaticIconNode } from './renderIconNode'
 import type { AnimatedIconDefinition, RenderIconNode } from './types'
 import type { IconAnimationPhase } from './useIconAnimation'
 
-/** 启动逐元素动画并在复位结束后通知外层换回静态图形。 */
+/**
+ * AnimatedIconArtwork.ts animates individual SVG elements for the shared icon
+ * control. An interaction can start before Vue mounts the animation subtree,
+ * so the controller observes the current phase once its children have
+ * subscribed. This lets a newly mounted drawing start in the state requested
+ * by the outer control.
+ *
+ * Returning to the icon can interrupt a reset. The animation sequence tracks
+ * updates so an earlier reset cannot take the drawing back to its resting
+ * state during the next interaction. The parent receives a completion signal
+ * when the reset finishes and can then restore static artwork.
+ */
+
+/**
+ * AnimatedIconArtwork starts each element's animation and signals when reset
+ * finishes so the parent can restore static artwork.
+ */
 export default defineComponent({
   name: 'AnimatedIconArtwork',
   props: {
@@ -48,8 +64,10 @@ export default defineComponent({
     }
 
     onMounted(() => {
-      // 子节点订阅控制器后重放触发挂载的悬停、聚焦或业务状态。
-      // 同一轮事件内离开并返回时，取消先前的序列并重新播放。
+      // Replay the hover, focus or application state that mounted the artwork
+      // after children subscribe to the controller.
+      // Leaving and returning in the same event cycle cancels the previous
+      // sequence before starting the next one.
       watch(() => props.phase(), update, { immediate: true, flush: 'sync' })
     })
     onBeforeUnmount(() => {

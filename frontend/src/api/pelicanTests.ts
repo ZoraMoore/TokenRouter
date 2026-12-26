@@ -1,8 +1,16 @@
 import { apiClient } from './client'
 
+/**
+ * pelicanTests.ts defines the questions, plan kinds and result records used
+ * by the Pelican gallery. Each sample carries the model and question that
+ * produced it so an older answer can remain identifiable after its plan
+ * changes.
+ */
+
 export const pelicanQuestionKinds = ['pelican', 'candy', 'custom_svg', 'custom_text'] as const
 export type PelicanQuestionKind = (typeof pelicanQuestionKinds)[number]
-// 协议探针可单独排期，答题弹窗只使用上面的四种题型。
+// Scheduled plans also accept protocol probes. The question dialog offers only
+// the four answer types declared above.
 export const pelicanPlanKinds = [...pelicanQuestionKinds, 'state_probe'] as const
 export type PelicanPlanKind = (typeof pelicanPlanKinds)[number]
 export const pelicanEfforts = ['low', 'medium', 'high', 'xhigh'] as const
@@ -11,7 +19,9 @@ export type PelicanReviewStatus = 'passed' | 'suspected'
 export type PelicanStatus = 'pending_review' | PelicanReviewStatus | 'inconclusive'
 export type PelicanRunState = 'idle' | 'queued' | 'running'
 
-// 摘要保留作答时的强度。历史样本可能没有记录，default 表示这次请求使用了模型默认值。
+// PelicanResult records reasoning effort at submission time. Older samples may
+// omit it, while default identifies an explicit choice to use the model
+// setting.
 export interface PelicanResult {
   id: number
   model_id: string
@@ -32,7 +42,8 @@ export interface PelicanResultDetail extends PelicanResult {
   raw_answer?: string
 }
 
-// 用户列表随糖果作答返回纯文本预览，详情接口提供完整作答。
+// PelicanCandyAnswer carries plain text for the list preview. Fetch the result
+// detail to read the complete answer.
 export interface PelicanCandyAnswer extends PelicanResult {
   question_kind: 'candy'
   answer_preview: string
@@ -43,7 +54,8 @@ export interface PelicanModel {
   question_kind: PelicanPlanKind
   question_name?: string
   reasoning_effort?: PelicanEffort | ''
-  // 作品保留作答时的题型和模型，计划改题后仍可在原题下查看。
+  // Each artwork retains its original model and question so changing a plan
+  // leaves earlier answers under the question they answered.
   artworks?: PelicanResult[]
   answers?: PelicanCandyAnswer[]
   enabled: boolean

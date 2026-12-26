@@ -3,6 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getAPIActivity } from '@/api/admin/users'
 import UserAPIActivity from '../UserAPIActivity.vue'
 
+/**
+ * UserAPIActivity.spec.ts verifies the activity indicator with controlled
+ * responses and timer ticks. It checks the distinct user count, stops further
+ * refreshes after unmount and distinguishes a failed lookup from a successful
+ * count of zero.
+ */
+
 vi.mock('@/api/admin/users', () => ({ getAPIActivity: vi.fn() }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 

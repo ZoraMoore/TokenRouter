@@ -157,6 +157,19 @@ import Icon from '@/components/icons/Icon.vue'
 import { setPelicanVisibility } from '@/composables/usePelicanVisibility'
 import PelicanShowcaseApiDialog from './PelicanShowcaseApiDialog.vue'
 
+/**
+ * PelicanShowcaseSettings.vue edits gallery visibility and retention limits
+ * while keeping the last saved settings available for API instructions. The
+ * editable draft can differ from the server response. A refresh replaces the
+ * draft only when no local edits are pending.
+ *
+ * The settings read has its own cancellation controller. Replacing or closing
+ * the view prevents an obsolete response from publishing values. Validation
+ * checks the configured ranges before saving, and only a confirmed response
+ * updates the published settings. This keeps a rejected edit available for
+ * correction without advertising it as an active policy.
+ */
+
 const { t } = useI18n()
 const emit = defineEmits<{ configured: [enabled: boolean] }>()
 const saved = ref<PelicanShowcaseSettings | null>(null)
@@ -187,7 +200,8 @@ async function refresh() {
   try {
     const current = await getShowcaseSettings(controller.signal)
     if (controller.signal.aborted) return
-    // 刷新时保留本地尚未保存的编辑，API 说明始终使用上一次服务端确认的设置。
+    // Refreshing keeps unsaved edits. API instructions continue to describe the
+    // last settings confirmed by the server.
     if (!dirty.value) draft.value = { ...current }
     saved.value = current
     emit('configured', current.enabled)

@@ -2,6 +2,12 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import HeaderContactSupport from '../HeaderContactSupport.vue'
 
+/**
+ * HeaderContactSupport.spec.ts checks the support action in the application
+ * header. The mounted header must expose the contact label and still open the
+ * existing contact panel when the user activates that entry.
+ */
+
 vi.mock('@/stores', () => ({
   useAppStore: () => ({ contactInfo: '客服：https://example.com/support' }),
 }))

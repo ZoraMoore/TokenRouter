@@ -3,6 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminUser } from '@/api/admin/users.types'
 import UserBalanceHistoryModal from '../UserBalanceHistoryModal.vue'
 
+/**
+ * UserBalanceHistoryModal.fork.spec.ts mounts the balance history dialog with
+ * synthetic coupon records. It checks the coupon filter's first page, reads
+ * discounts from the recorded terms and retains the coupon label even when
+ * those terms are missing.
+ */
+
 const { getUserBalanceHistory } = vi.hoisted(() => ({
   getUserBalanceHistory: vi.fn(),
 }))
@@ -30,7 +37,8 @@ const user = {
   created_at: '2026-11-19T00:00:00Z',
 } as AdminUser
 
-// 优惠券通过 coupon_terms 返回满减金额，value 为零。
+// The fixture represents coupon value through coupon_terms. A zero balance
+// delta still describes a valid claim.
 const couponRecord = {
   id: 1,
   code: 'RECHARGE-COUPON',
@@ -40,7 +48,8 @@ const couponRecord = {
   coupon_terms: { currency: 'CNY', minimum_minor: 3000, discount_minor: 500 },
 }
 
-// 打开弹窗后由组件加载记录。
+// openHistory opens the modal and lets it request its initial records before
+// returning the mounted view.
 async function openHistory() {
   const wrapper = mount(UserBalanceHistoryModal, {
     props: { show: false, user, hideActions: true },

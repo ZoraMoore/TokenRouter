@@ -1,4 +1,12 @@
-// 预设和自定义频率共用计划的五字段 Cron，执行时间采用服务器时区。
+/**
+ * pelicanFrequency.ts maps named Pelican schedule presets to five-field cron
+ * expressions. Reverse lookup normalizes whitespace before comparing the
+ * expression with each preset and returns the custom choice when no preset
+ * matches the saved schedule.
+ */
+
+// Presets and custom intervals share five-field cron expressions. The server
+// time zone determines their scheduled execution.
 export const pelicanFrequencies = {
   every15m: '*/15 * * * *',
   every30m: '*/30 * * * *',

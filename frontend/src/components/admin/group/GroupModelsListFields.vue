@@ -137,7 +137,8 @@ const emit = defineEmits<{
 // t resolves the current locale messages used by labels, validation, and action notifications.
 const { t } = useI18n()
 
-// 候选到达前显示已保存的型号。选中数和排序下标来自整份清单。
+// Show saved model IDs while candidates load. Count selected models and resolve
+// ordering against the complete list.
 const items = computed(() => {
   if (!props.state.enabled) return []
   if (props.status === 'ready') return props.state.items
@@ -162,7 +163,8 @@ const listVirtualizer = useVirtualizer<HTMLElement, HTMLElement>(
 )
 const visibleRows = computed(() => listVirtualizer.value.getVirtualItems())
 
-// 隐藏页签会报告零高，列表等到下一次可见布局再更新视窗。
+// A hidden tab reports zero height. Wait for a visible layout before updating
+// the virtual list viewport.
 function observeListSize(
   instance: Virtualizer<HTMLElement, HTMLElement>,
   callback: (size: Rect) => void,
@@ -178,7 +180,8 @@ function measureRow(element: unknown) {
 
 let pendingFocus: { index: number; control: string } | undefined
 
-// 滚动事件更新虚拟行后再聚焦，焦点不会落到弹窗内的其他控件上。
+// Restore row focus after scrolling has rendered the new rows so another dialog
+// control cannot receive it by mistake.
 function restoreRowFocus() {
   if (!pendingFocus) return
   const row = listRef.value?.querySelector(`[data-index="${pendingFocus.index}"]`)

@@ -3,6 +3,13 @@ import { ADMIN_UI_REQUEST_HEADER } from '@/api/adminUIRequest'
 import { apiClient } from '@/api/client'
 import { runIQQuality, runIQQuestion, runIQStateProbe, runIQTrace } from '@/api/admin/providerIQ'
 
+/**
+ * admin.providerIQ.spec.ts checks the provider testing client against
+ * simulated administrator responses. The tests bind requests to a provider
+ * and model, pass cancellation signals through the client and reject answers
+ * or probe reports that cannot be attributed to the selected account.
+ */
+
 const bank = { sha256: 'example', algorithm: 'modeltrace', models: ['a', 'b'] }
 const sample = {
   challenge: { id: 'q1', prompt: '挑选数字', expected_count: 50 },

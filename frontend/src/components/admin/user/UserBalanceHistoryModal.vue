@@ -414,7 +414,7 @@ const getIconBg = (item: BalanceHistoryItem) => {
   return item.value >= 0 ? 'bg-blue-100 dark:bg-blue-900/30' : 'bg-orange-100 dark:bg-orange-900/30'
 }
 
-// 图标和右侧数值共用记录类型的文字颜色。
+// getItemColor selects one text color for the entry icon and its amount.
 const getItemColor = (item: BalanceHistoryItem) => {
   if (isBalanceType(item.type)) {
     return item.value >= 0
@@ -476,7 +476,8 @@ const formatValue = (item: BalanceHistoryItem) => {
     return groupName ? `${days}d - ${groupName}` : `${days}d`
   }
   if (item.type === 'coupon') {
-    // 优惠券的满减条件记录在 coupon_terms，value 仅用于直接增减额度。
+    // A coupon carries its threshold and discount in coupon_terms. Only direct
+    // adjustments use the value field.
     return item.coupon_terms
       ? t('payment.coupons.terms', rechargeCouponLabel(item.coupon_terms))
       : '—'

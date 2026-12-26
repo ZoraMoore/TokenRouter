@@ -42,6 +42,13 @@
 import { useI18n } from 'vue-i18n'
 import type { RechargeCouponInput } from './rechargeCoupon'
 
+/**
+ * RechargeCouponFields.vue binds currency, minimum purchase and discount
+ * inputs to the coupon draft supplied by the parent form. The amount fields
+ * retain decimal text while editing so the coupon parser can validate
+ * precision before converting the values to minor units.
+ */
+
 const input = defineModel<RechargeCouponInput>({ required: true })
 const { t } = useI18n()
 </script>

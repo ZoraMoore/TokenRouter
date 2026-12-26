@@ -200,6 +200,19 @@ import PelicanSamplePrompt from './PelicanSamplePrompt.vue'
 import { effortLabel, pelicanArtworkBody } from './pelicanArtwork'
 import { PELICAN_SLOW_POLL_MS, usePelicanResource } from './usePelicanResource'
 
+/**
+ * PelicanResultDialog.vue retrieves a single recorded answer and presents its
+ * review state, source text or artwork. A sample can move into history while
+ * the dialog is open, so the lookup uses the sample identifier and retains
+ * the model and question from that run.
+ *
+ * The selected identifier controls both the read and publication of a review
+ * decision. A response for a previously selected sample must not update the
+ * new selection. The dialog blocks ordinary dismissal during a review. Probe
+ * results use their own reason vocabulary, while incomplete artwork receives
+ * a separate explanation.
+ */
+
 const props = defineProps<{
   resultId: number | null
   loadResult: (id: number, signal: AbortSignal) => Promise<AdminPelicanResultDetail>
@@ -211,7 +224,8 @@ const emit = defineEmits<{
   reviewed: [id: number, status: PelicanReviewStatus]
 }>()
 const { t } = useI18n()
-// 用户打开的作品可能已移入历史记录，按样本编号读取管理员给出的结论。
+// Read the review by sample ID so the correct result remains available after a
+// newer sample replaces it.
 const {
   data: sample,
   loading,

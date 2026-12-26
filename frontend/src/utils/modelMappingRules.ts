@@ -58,12 +58,16 @@ export function normalizeReasoningEffortValue(raw?: string | null): ReasoningEff
     : ''
 }
 
-// OpenAI 全局白名单和探针使用完整模型 ID。模型可带供应商前缀。
+// isValidOpenAIModelID accepts the complete model identifier used by the global
+// allowlist and probes, including a supported vendor prefix.
 export function isValidOpenAIModelID(model: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,254}$/.test(model) && !model.includes('://')
 }
 
-/** ModelMappingIssue 与 keys.modelRedirect 下的文案键同名，调用方可直接拼接翻译键。 */
+/**
+ * ModelMappingIssue names a message under keys.modelRedirect so callers can
+ * construct a translation key directly.
+ */
 export type ModelMappingIssue =
   | 'sourceRequired' // source text is missing
   | 'targetRequired' // target text is missing

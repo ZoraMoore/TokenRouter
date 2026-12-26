@@ -30,7 +30,15 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PelicanResultDetail } from '@/api/pelicanTests'
 
-// 展开题面与判据时，作品仍在同一详情页中播放。
+/**
+ * PelicanSamplePrompt.vue presents the prompt and review criteria recorded
+ * for a sample. It distinguishes protocol observations from question text and
+ * lets a viewer expand the explanation while the current artwork remains
+ * mounted in the detail dialog.
+ */
+
+// Expanding the prompt or grading criteria leaves the running artwork mounted
+// in this detail view.
 const props = defineProps<{ sample: PelicanResultDetail; collapsible?: boolean }>()
 const { t } = useI18n()
 const isProbe = computed(() => props.sample.question_kind === 'state_probe')

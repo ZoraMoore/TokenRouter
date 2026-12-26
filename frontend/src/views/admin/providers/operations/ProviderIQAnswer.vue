@@ -77,6 +77,13 @@ import { durationLabel, pelicanArtworkBody } from '@/components/pelican/pelicanA
 import PelicanStatus from '@/components/pelican/PelicanStatus.vue'
 import { formatDateTimeToMinute } from '@/utils/format'
 
+/**
+ * ProviderIQAnswer.vue displays a recorded provider answer with its reasoning
+ * effort and any recognized failure reason. Drawing answers offer a preview
+ * and a complete download so markup, scripts and styles outside an embedded
+ * SVG remain available.
+ */
+
 const props = defineProps<{ result: IQQuestionResult; index: number }>()
 const { t } = useI18n()
 const reasons = new Set([
@@ -109,7 +116,8 @@ function effortText(value: string) {
   return value === 'default' || value === 'none' ? t('pelicanTests.effort.' + value) : value
 }
 
-// 绘图下载包含模型写在 SVG 外的脚本和样式。
+// downloadAnswer includes scripts and styles outside the SVG so the downloaded
+// drawing retains the complete model output.
 function downloadAnswer() {
   if (!answerText.value) return
   saveAs(

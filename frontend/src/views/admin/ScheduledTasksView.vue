@@ -188,6 +188,13 @@ import { frequencyForCron } from '@/components/pelican/pelicanFrequency'
 import { useKeyedResource } from '@/composables/useKeyedResource'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
+/**
+ * ScheduledTasksView.vue manages recurring maintenance plans and opens the
+ * history of the selected task. Starting work publishes the returned run ID
+ * and a queued status immediately. Active work opens its existing history and
+ * keeps the plan list refreshing while the server reports progress.
+ */
+
 const { t } = useI18n()
 const {
   data: listData,
@@ -280,7 +287,8 @@ async function handleRun(plan: ScheduledTaskPlan) {
   actionError.value = ''
   try {
     const runId = await runPlan(plan.id)
-    // 立即显示本轮编号，后续读取填入真实进度。
+    // Show the accepted run identifier immediately and leave progress updates
+    // to subsequent reads.
     replacePlan({ ...plan, last_run_id: runId, last_run_status: 'queued' })
     openHistory(plan, runId)
   } catch (error) {

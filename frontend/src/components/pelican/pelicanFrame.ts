@@ -1,3 +1,17 @@
+/**
+ * pelicanFrame.ts builds the isolated document used to preview generated
+ * artwork and measures how much space it paints. A detached parser reads
+ * dimensions without attaching answer nodes to the host document. The outer
+ * frame sets the navigation policy and waits for layout before mounting the
+ * inner document in its sandbox.
+ *
+ * The measuring function runs inside the frame with explicit viewport and
+ * dimension limits. It stabilizes percentage sizes and viewport units before
+ * reporting updated bounds. Retaining previously observed extents prevents
+ * motion from continuously shrinking and expanding the gallery layout. The
+ * parent checks the frame identity before accepting a measurement.
+ */
+
 export interface PelicanCanvas {
   width: number
   height: number
@@ -72,7 +86,9 @@ export function readPelicanCanvas(
   return { width, height }
 }
 
-// 外层 CSP 限制内部作品框架的跳转。作品框架对本站使用不透明源，动画脚本在其中执行。
+// createPelicanFrame builds a constrained outer document and a sandboxed
+// artwork frame. The inner frame runs animation code in an opaque origin under
+// the outer navigation policy.
 export function createPelicanFrame(markup: string, interactive = false) {
   const channel = Array.from(crypto.getRandomValues(new Uint8Array(16)), (value) =>
     value.toString(16).padStart(2, '0'),
@@ -80,7 +96,8 @@ export function createPelicanFrame(markup: string, interactive = false) {
   const pageNonce = document.head.querySelector<HTMLScriptElement>('script[nonce]')?.nonce || ''
   const nonce = noncePattern.test(pageNonce) ? pageNonce : channel
   const doc = new DOMParser().parseFromString(markup, 'text/html')
-  // DOMParser 使用独立文档。作品节点只进入沙盒文档，当前页面用它们读取视口尺寸。
+  // Parse into a detached document to measure the viewport. Only the sandbox
+  // receives the answer's document nodes.
   for (const node of doc.querySelectorAll(
     'base, meta[http-equiv], link, iframe, frame, object, embed',
   ))
@@ -144,7 +161,8 @@ export function createPelicanFrame(markup: string, interactive = false) {
   return { srcdoc, viewport, channel }
 }
 
-// 隔离外壳在布局后挂载作品，确保作答脚本首读的视口已有尺寸。
+// mountPelicanArtwork waits for layout before inserting the artwork so its
+// scripts can read nonzero viewport dimensions on startup.
 function mountPelicanArtwork(token: string) {
   const template = document.querySelector('template')
   const artwork = template?.content.querySelector('iframe')
@@ -166,7 +184,9 @@ function mountPelicanArtwork(token: string) {
   })
 }
 
-// 此函数序列化后在作品框架中运行。它通过参数接收视口与上限，并按同一像素基准测量全部显示模式。
+// measurePelicanDocument runs inside the serialized artwork frame. Its
+// arguments supply the viewport and limits so all display modes measure in the
+// same pixel coordinates.
 function measurePelicanDocument(
   target: Window & typeof globalThis,
   token: string,
@@ -205,7 +225,8 @@ function measurePelicanDocument(
       translateX = translation[0]
       translateY = translation[1] || '0px'
     }
-    // 固定百分比的计算基准，使压缩后的画布测量收敛。
+    // Establish a fixed reference for percentages so the resized canvas
+    // converges on a stable measurement.
     setRootPixels('width', style.width, viewport.width)
     setRootPixels('height', style.height, viewport.height)
     if (target.ResizeObserver) resizeObserver = new target.ResizeObserver(schedule)
@@ -269,7 +290,8 @@ function measurePelicanDocument(
       )
     }
 
-    // 每次测量保留已发现的绘制范围，动画移动时画廊尺寸保持稳定。
+    // Retain previously observed bounds so motion inside the artwork cannot
+    // repeatedly shrink and expand its gallery card.
     const width = Math.min(dimensionLimit, Math.max(lastWidth, Math.ceil(maxX + originX)))
     const height = Math.min(dimensionLimit, Math.max(lastHeight, Math.ceil(maxY + originY)))
     if (width === lastWidth && height === lastHeight) return
@@ -282,13 +304,15 @@ function measurePelicanDocument(
   }
 
   function freezeStyleRules() {
-    // 视口单位按作品的初始视口计算。作者写入的媒体查询仍由固定尺寸的 iframe 求值。
+    // Resolve viewport units against the initial artwork viewport. Media
+    // queries continue to use the fixed dimensions of the frame.
     freezeUnits(root.style)
     for (const sheet of doc.styleSheets) {
       try {
         freezeRules(sheet.cssRules)
       } catch {
-        // 浏览器可以限制部分样式表的读取权限。
+        // The browser can deny stylesheet access. Leave the inaccessible rules
+        // in place and continue measuring other styles.
       }
     }
   }

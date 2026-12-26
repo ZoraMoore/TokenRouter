@@ -1,5 +1,11 @@
 import { pelicanBuiltinNames } from '@/i18n/pelicanQuestionNames'
 
+/**
+ * pelicanTests.ts supplies Chinese labels for Pelican plans and the published
+ * artwork gallery. The same entries identify question types and result states
+ * in the administration views and in the sample details shown to viewers.
+ */
+
 export default {
   title: '鹈鹕测智',
   smartOps: '智能运维',

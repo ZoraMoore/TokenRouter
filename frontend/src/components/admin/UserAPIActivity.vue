@@ -3,6 +3,19 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getAPIActivity, type APIActivityStats } from '@/api/admin/users'
 
+/**
+ * UserAPIActivity.vue displays the site-wide count of distinct API users
+ * independently of the visible user table. A failed request or an invalid
+ * count produces the unavailable state. Showing zero would instead tell
+ * administrators that a measurement succeeded and nobody was active.
+ *
+ * Mounting starts an immediate read and a timer. The timer checks document
+ * visibility and a visibility change can trigger a fresh read. Both paths
+ * share a loading guard. Unmounting clears the timer, removes the listener
+ * and cancels the pending read. A separate disposal check keeps a delayed
+ * reply from updating the removed component.
+ */
+
 const { t } = useI18n()
 const stats = ref<APIActivityStats | null>(null)
 const unavailable = ref(false)
@@ -11,7 +24,9 @@ let timer: ReturnType<typeof setInterval> | null = null
 let disposed = false
 let loading = false
 
-// 统计独立于表格筛选和分页，页面卸载后停止轮询并取消未完成请求。
+// refresh reads the site-wide count independently of table filters or
+// pagination. Unmounting stops the timer, cancels the request and prevents a
+// late response from updating the view.
 async function refresh() {
   if (disposed || loading) return
   loading = true
