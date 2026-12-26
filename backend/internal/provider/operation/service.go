@@ -7,6 +7,16 @@ import (
 	"sync"
 )
 
+// service.go admits relogin and traffic jobs for selected providers. The
+// bounded preview pool retains selection order and returns each provider's
+// own admission evidence. Submission either joins a known job or enqueues
+// that evidence with the provider ID checked during the same request.
+//
+// A provider may finish another job while a large batch checks the remaining
+// accounts. Keeping the existing job on the preview item avoids inserting an
+// unchecked job after completion. The store resolves races between simultaneous
+// inserts, and submission rejects conflicts with a different operation kind.
+
 // TaskStore 保存任务请求，供其他进程读取和执行。
 type TaskStore interface {
 	Enqueue(context.Context, Job) (Job, error)
@@ -48,12 +58,19 @@ func (s *Service) PreviewRelogin(ctx context.Context, ids []int64) []PreviewItem
 	return items
 }
 
+// previewRelogin checks one selection or retains its current job for reuse.
+// Only an absent active job permits fresh archive lookup. Storage failures
+// leave the selection ineligible.
 func (s *Service) previewRelogin(ctx context.Context, id int64) PreviewItem {
 	current, err := s.tasks.Active(ctx, id)
 	if err == nil {
-		item := PreviewItem{ProviderID: id, Name: current.ProviderName, Eligible: current.Kind == Relogin}
+		item := PreviewItem{ProviderID: id, Name: current.ProviderName, Eligible: current.Kind == Relogin, active: &current}
 		if !item.Eligible {
 			item.Reason = "该账号有在途推流任务"
+		} else {
+			// A preview of existing work must not authorize fresh work if
+			// the active job disappears while the confirmation dialog is open.
+			item.Binding = current.ID
 		}
 		return item
 	}
@@ -69,14 +86,32 @@ func (s *Service) previewRelogin(ctx context.Context, id int64) PreviewItem {
 	return item
 }
 
-// SubmitRelogin 提交当前仍合格的账号，按账号返回跳过原因。
-func (s *Service) SubmitRelogin(ctx context.Context, ids []int64) ([]Job, []PreviewItem) {
+// SubmitRelogin rechecks every requested provider and queues each eligible
+// identity independently. A supplied binding map must confirm each new job
+// against the earlier preview. Direct API submissions without a preview
+// still capture the current binding before the worker can claim the row.
+//
+// An active job observed during preview already owns its provider. Returning
+// it directly preserves the operation UUID across duplicate submissions,
+// including batches where that job finishes before all previews complete.
+// A failed admission leaves the other selections eligible for processing.
+func (s *Service) SubmitRelogin(ctx context.Context, ids []int64, bindings map[int64]string) ([]Job, []PreviewItem) {
 	items := s.PreviewRelogin(ctx, ids)
 	jobs := make([]Job, 0)
 	skipped := make([]PreviewItem, 0)
 	for _, item := range items {
+		if item.Eligible && item.active == nil && bindings != nil && (item.Binding == "" || bindings[item.ProviderID] != item.Binding) {
+			item.Eligible = false
+			item.Reason = "RELOGIN_TARGET_CHANGED：预览后账号身份、凭据或档案已改变，请重新预检"
+		}
 		if item.Eligible {
-			job, err := s.enqueue(ctx, Job{ProviderID: item.ProviderID, ProviderName: item.Name, Kind: Relogin})
+			if item.active != nil {
+				jobs = append(jobs, *item.active)
+				continue
+			}
+			job, err := s.enqueue(ctx, Job{
+				ProviderID: item.ProviderID, ProviderName: item.Name, Kind: Relogin, Data: item.Checkpoint,
+			})
 			if err == nil {
 				jobs = append(jobs, job)
 				continue

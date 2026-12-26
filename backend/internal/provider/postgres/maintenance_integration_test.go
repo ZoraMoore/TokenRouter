@@ -65,104 +65,39 @@ func TestMaintenanceStoreDeduplicatesDueRunsAndResumesLeasedWork(t *testing.T) {
 	require.Equal(t, "skipped", detail.Items[1].Outcome)
 }
 
-func TestMaintenanceStoreTracksReloginAcrossPauseAndReplacement(t *testing.T) {
-	for _, tc := range []struct {
-		name, outcome, detail string
-		status                int
-		complete, disable     bool
-		expectedScheduling    bool
-	}{
-		{name: "验证成功", outcome: "relogin_succeeded", status: 200, complete: true, expectedScheduling: true},
-		{name: "响应中断", outcome: "needs_action", detail: "incomplete", status: 200},
-		{name: "再次报401", outcome: "needs_action", detail: "replacement_401", status: 401},
-		{name: "验证期间被停用", outcome: "skipped", detail: "changed", status: 200, complete: true, disable: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			checkMaintenanceReloginReplacement(t, tc.status, tc.complete, tc.disable, tc.outcome, tc.detail, tc.expectedScheduling)
-		})
-	}
-}
-
-// checkMaintenanceReloginReplacement 让执行器验证重新导入的账号，连同调度结果读取运行明细。
-func checkMaintenanceReloginReplacement(t *testing.T, status int, complete, disable bool, outcome, reason string, expectedScheduling bool) {
-	t.Helper()
-	db := postgrescontainer.New(t)
+// TestMaintenanceReloginPinsProbeIdentity runs an expired authentication
+// cooldown through the real probe, admission transaction and worker. A
+// sibling with a legacy replacement target must stop before probing.
+func TestMaintenanceReloginPinsProbeIdentity(t *testing.T) {
 	ctx := t.Context()
-	_, err := db.ExecContext(ctx, `
-		INSERT INTO providers (id,name,platform,type,status,schedulable,error_message)
-		VALUES (61,'old','openai','oauth','error',FALSE,'Upstream HTTP 401: expired'),
-		       (62,'new','openai','oauth','active',FALSE,''),
-		       (63,'other','openai','oauth','active',TRUE,'')`)
+	f := newReloginDatabase(t)
+	store := NewMaintenanceStore(f.db, f.store, time.Minute)
+	_, err := f.db.ExecContext(ctx, `UPDATE providers SET status='active', schedulable=true, error_message='',
+		temp_unschedulable_until=now()-interval '1 minute', temp_unschedulable_reason='OAuth 401: expired' WHERE id=61`)
 	require.NoError(t, err)
-	providers := NewProviderStore(nil, db, ProviderStoreOptions{})
-	store := NewMaintenanceStore(db, providers, time.Minute)
-	ops := NewOperationStore(db)
 	plan, err := store.SavePlan(ctx, provider.MaintenancePlan{MaintenanceDraft: provider.MaintenanceDraft{
-		Name: "重登", Kind: "relogin", Scope: "providers", ProviderIDs: []int64{61, 62, 63},
+		Name: "scheduled", Kind: provider.MaintenanceRelogin, Scope: "providers", ProviderIDs: []int64{61, 62},
 		CronExpression: "*/15 * * * *", Enabled: true,
-	}, NextRunAt: new(time.Now().Add(time.Minute))})
+	}, NextRunAt: new(time.Now().Add(-time.Minute))})
 	require.NoError(t, err)
-	runID, err := store.QueueRun(ctx, plan, "manual", time.Now(), nil, []provider.MaintenanceTarget{{ProviderID: 61}, {ProviderID: 63}})
+	next := time.Now().Add(15 * time.Minute)
+	runID, err := store.QueueRun(ctx, plan, provider.MaintenanceSchedule, *plan.NextRunAt, &next, []provider.MaintenanceTarget{{ProviderID: 61}, {ProviderID: 62}})
 	require.NoError(t, err)
-
-	work, err := store.Claim(ctx)
+	// A historical verify item must never follow its replacement ID, even
+	// when the target happens to be another provider in the same plan.
+	_, err = f.db.ExecContext(ctx, `UPDATE provider_maintenance_items SET stage='verify',replacement_id=61
+		WHERE run_id=$1 AND provider_id=62`, runID)
 	require.NoError(t, err)
-	snapshot, err := store.Guard(ctx, 61, 0)
-	require.NoError(t, err)
-	update := provider.MaintenanceUpdate{
-		MaintenanceResult: provider.MaintenanceResult{HTTPStatus: 401},
-		Action:            "begin_relogin", Guard: snapshot, CredentialVersion: "observed-credentials",
-	}
-	require.NoError(t, store.Finish(ctx, work, update))
-	job, err := ops.Claim(ctx, operation.Relogin)
-	require.NoError(t, err)
-	require.Equal(t, "observed-credentials", job.ExpectedCredentialVersion)
-	require.NoError(t, ops.SaveCheckpoint(ctx, job.ID, "relogin_wait_sync", json.RawMessage(`{"operation":"submitted"}`)))
-
-	plan.Enabled, plan.NextRunAt = false, nil
-	_, err = store.SavePlan(ctx, plan)
-	require.NoError(t, err)
-	during, err := store.Run(ctx, runID)
-	require.NoError(t, err)
-	require.Equal(t, job.ID, during.Items[0].OperationID)
-	require.Equal(t, "cancelled", during.Items[1].State)
-	require.Equal(t, 1, during.Running)
-	require.NoError(t, ops.Finish(ctx, job.ID, operation.Succeeded, "", operation.Result{ProviderID: 62}, 0))
-
-	restarted := NewMaintenanceStore(db, providers, time.Minute)
-	work, err = restarted.Claim(ctx)
-	require.NoError(t, err)
-	require.Equal(t, job.ID, work.Item.OperationID)
-	require.Equal(t, "relogin", work.Item.Stage)
-	require.NoError(t, restarted.Finish(ctx, work, provider.MaintenanceUpdate{
-		MaintenanceResult: provider.MaintenanceResult{Stage: "verify"}, ReplacementID: 62,
-	}))
-	updated, err := restarted.Plan(ctx, plan.ID)
-	require.NoError(t, err)
-	require.Equal(t, []int64{62, 63}, updated.ProviderIDs)
-
-	var before bool
-	require.NoError(t, db.QueryRowContext(ctx, "SELECT schedulable FROM providers WHERE id=62").Scan(&before))
-	require.False(t, before)
-	service := provider.NewMaintenanceService(restarted, provider.MaintenancePlanOptions{})
-	runner := provider.NewMaintenanceRunner(service, restarted, provider.MaintenanceRunnerOptions{
-		Load: func(_ context.Context, id int64) (*provider.Record, error) {
-			assert.EqualValues(t, 62, id)
-			return &provider.Record{ID: id, Type: provider.ProviderTypeOAuth, Platform: provider.PlatformOpenAI, Status: provider.StatusActive}, nil
+	service := provider.NewMaintenanceService(store, provider.MaintenancePlanOptions{})
+	runner := provider.NewMaintenanceRunner(service, store, provider.MaintenanceRunnerOptions{
+		Load: f.store.GetByID, Operation: f.ops.Get, ActiveOperation: f.ops.Active, ReloginAvailable: true,
+		Resolve: func(_ context.Context, _ provider.MaintenanceDraft, target provider.MaintenanceTarget) (provider.MaintenanceTarget, error) {
+			return target, nil
 		},
 		Acquire: func(context.Context, *provider.Record) (func(), error) { return func() {}, nil },
-		Observe: func(ctx context.Context, id int64, _ string) (int, bool, error) {
-			assert.EqualValues(t, 62, id)
-			if disable {
-				_, err := db.ExecContext(ctx, "UPDATE providers SET status='disabled' WHERE id=$1", id)
-				if err != nil {
-					return 0, false, err
-				}
-			}
-			if status == 200 && !complete {
-				return status, false, provider.ErrTestAnswerIncomplete
-			}
-			return status, complete, nil
+		Observe: func(_ context.Context, id int64, _ string) (int, bool, error) {
+			assert.EqualValues(t, 61, id)
+			return 401, false, nil
 		},
 	})
 	require.NoError(t, runner.Start(ctx))
@@ -172,19 +107,149 @@ func checkMaintenanceReloginReplacement(t *testing.T, status int, complete, disa
 		require.NoError(t, runner.Stop(stop))
 	})
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		detail, err := restarted.Run(ctx, runID)
+		detail, err := store.Run(ctx, runID)
 		require.NoError(c, err)
-		require.Equal(c, "finished", detail.Items[0].State)
-		require.Equal(c, outcome, detail.Items[0].Outcome)
-		require.Equal(c, reason, detail.Items[0].Detail)
-		require.EqualValues(c, 62, detail.Items[0].ReplacementID)
-	}, 6*time.Second, 50*time.Millisecond)
+		require.Len(c, detail.Items, 2)
+		require.NotEmpty(c, detail.Items[0].OperationID)
+		require.Equal(c, "needs_action", detail.Items[1].Outcome)
+		require.Equal(c, "relogin_legacy", detail.Items[1].Detail)
+		require.Empty(c, detail.Items[1].OperationID)
+	}, 7*time.Second, 50*time.Millisecond)
+	job, err := f.ops.Claim(ctx, operation.Relogin)
+	require.NoError(t, err)
+	var state provider.ReloginCheckpoint
+	require.NoError(t, json.Unmarshal(job.Data, &state))
+	require.Equal(t, provider.ReloginProtocol, state.Protocol)
+	require.Equal(t, f.target, state.ReviveAccountIdentity)
+	require.Empty(t, state.AccountID)
+	require.NotEmpty(t, state.CooldownVersion)
+	require.NotEmpty(t, job.ExpectedCredentialVersion)
+	// The scheduled admission promoted the recorded 401. Its persisted
+	// incident digest must match the worker's first read of the provider.
+	_, err = f.run(t, job)
+	require.ErrorContains(t, err, "等待")
+	persisted, err := f.ops.Get(ctx, job.ID)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(persisted.Data, &state))
+	require.Equal(t, fixtureArchiveID, state.AccountID)
+	require.Equal(t, fixtureOperationID, state.OperationID)
+	require.Equal(t, "tokenrouter:"+job.ID+":relogin", state.Key)
+}
 
-	var schedulable bool
-	require.NoError(t, db.QueryRowContext(ctx, "SELECT schedulable FROM providers WHERE id=62").Scan(&schedulable))
-	require.Equal(t, expectedScheduling, schedulable)
-	require.NoError(t, db.QueryRowContext(ctx, "SELECT schedulable FROM providers WHERE id=61").Scan(&schedulable))
-	require.False(t, schedulable)
+// TestMaintenanceStoreTracksInPlaceReloginAcrossPause checks the scheduled
+// model verification after a restart. Even a successful response cannot
+// open an administrator's switch or rewrite the plan's provider list.
+func TestMaintenanceStoreTracksInPlaceReloginAcrossPause(t *testing.T) {
+	for _, tc := range []struct {
+		name, outcome, detail string
+		status                int
+		complete, disable     bool
+		finalStatus           string
+	}{
+		{name: "complete", outcome: "relogin_succeeded", status: 200, complete: true, finalStatus: "active"},
+		{name: "interrupted", outcome: "needs_action", detail: "incomplete", status: 200, finalStatus: "error"},
+		{name: "unauthorized", outcome: "needs_action", detail: "relogin_401", status: 401, finalStatus: "error"},
+		{name: "disabled during verification", outcome: "skipped", detail: "changed", status: 200, complete: true, disable: true, finalStatus: "disabled"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			f := newReloginDatabase(t)
+			store := NewMaintenanceStore(f.db, f.store, time.Minute)
+			plan, err := store.SavePlan(ctx, provider.MaintenancePlan{MaintenanceDraft: provider.MaintenanceDraft{
+				Name: "relogin", Kind: "relogin", Scope: "providers", ProviderIDs: []int64{61, 62},
+				CronExpression: "*/15 * * * *", Enabled: true,
+			}, NextRunAt: new(time.Now().Add(time.Minute))})
+			require.NoError(t, err)
+			runID, err := store.QueueRun(ctx, plan, "manual", time.Now(), nil, []provider.MaintenanceTarget{{ProviderID: 61}, {ProviderID: 62}})
+			require.NoError(t, err)
+			work, err := store.Claim(ctx)
+			require.NoError(t, err)
+			guard, err := store.Guard(ctx, 61, 0)
+			require.NoError(t, err)
+			record, err := f.store.GetByID(ctx, 61)
+			require.NoError(t, err)
+			state := f.admission(t)
+			state.AccountID = ""
+			require.NoError(t, store.Finish(ctx, work, provider.MaintenanceUpdate{
+				MaintenanceResult: provider.MaintenanceResult{HTTPStatus: 401}, Action: "begin_relogin",
+				Guard: guard, CredentialVersion: provider.RefreshCredentialIdentity(record), Relogin: &state,
+			}))
+			job, err := f.ops.Claim(ctx, operation.Relogin)
+			require.NoError(t, err)
+			require.Equal(t, provider.RefreshCredentialIdentity(record), job.ExpectedCredentialVersion)
+			_, err = f.run(t, job)
+			require.ErrorContains(t, err, "等待")
+
+			// Pausing cancels the unsubmitted sibling while the selected operation
+			// retains its original UUID and proceeds through the callback.
+			plan.Enabled = false
+			plan.NextRunAt = nil
+			_, err = store.SavePlan(ctx, plan)
+			require.NoError(t, err)
+			during, err := store.Run(ctx, runID)
+			require.NoError(t, err)
+			require.Equal(t, job.ID, during.Items[0].OperationID)
+			require.Equal(t, "cancelled", during.Items[1].State)
+			require.Equal(t, 1, during.Running)
+			id, err := f.store.ApplyReloginCredentials(ctx, f.callback(t, "fixture-rotated", "apply-61"))
+			require.NoError(t, err)
+			require.EqualValues(t, 61, id)
+			resumed, err := NewOperationStore(f.db).Claim(ctx, operation.Relogin)
+			require.NoError(t, err)
+			result, err := f.run(t, resumed)
+			require.NoError(t, err)
+			require.EqualValues(t, 61, result.ProviderID)
+			require.NoError(t, f.ops.Finish(ctx, job.ID, operation.Succeeded, "", result, 0))
+			unverified, err := f.store.GetByID(ctx, 61)
+			require.NoError(t, err)
+			require.Equal(t, provider.StatusError, unverified.Status)
+			require.False(t, unverified.Schedulable)
+
+			restarted := NewMaintenanceStore(f.db, f.store, time.Minute)
+			service := provider.NewMaintenanceService(restarted, provider.MaintenancePlanOptions{})
+			runner := provider.NewMaintenanceRunner(service, restarted, provider.MaintenanceRunnerOptions{
+				Load: f.store.GetByID, Operation: f.ops.Get, ActiveOperation: f.ops.Active,
+				Acquire: func(context.Context, *provider.Record) (func(), error) { return func() {}, nil },
+				Observe: func(ctx context.Context, id int64, _ string) (int, bool, error) {
+					assert.EqualValues(t, 61, id)
+					if tc.disable {
+						_, err := f.db.ExecContext(ctx, "UPDATE providers SET status='disabled' WHERE id=$1", id)
+						if err != nil {
+							return 0, false, err
+						}
+					}
+					if tc.status == 200 && !tc.complete {
+						return tc.status, false, provider.ErrTestAnswerIncomplete
+					}
+					return tc.status, tc.complete, nil
+				},
+			})
+			// A fresh runner has no in-memory admission data. Its only route
+			// to the verification target is the persisted item and receipt.
+			require.NoError(t, runner.Start(ctx))
+			t.Cleanup(func() {
+				stop, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				require.NoError(t, runner.Stop(stop))
+			})
+			require.EventuallyWithT(t, func(c *assert.CollectT) {
+				detail, err := restarted.Run(ctx, runID)
+				require.NoError(c, err)
+				require.Equal(c, "finished", detail.Items[0].State)
+				require.Equal(c, tc.outcome, detail.Items[0].Outcome)
+				require.Equal(c, tc.detail, detail.Items[0].Detail)
+				require.Zero(c, detail.Items[0].ReplacementID)
+				require.EqualValues(c, 61, detail.Items[0].ProviderID)
+			}, 7*time.Second, 50*time.Millisecond)
+			updated, err := restarted.Plan(ctx, plan.ID)
+			require.NoError(t, err)
+			require.Equal(t, []int64{61, 62}, updated.ProviderIDs)
+			final, err := f.store.GetByID(ctx, 61)
+			require.NoError(t, err)
+			require.False(t, final.Schedulable)
+			require.Equal(t, tc.finalStatus, final.Status)
+		})
+	}
 }
 
 func TestMaintenanceStoreClearsOnlyTheObserved401(t *testing.T) {

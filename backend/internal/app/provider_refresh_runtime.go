@@ -30,7 +30,7 @@ type providerRefreshRegistrations []provider.RefreshRegistration
 // coordination and privacy operations. Optional token invalidation is attached
 // when supplied, and each platform result becomes a credential observation with
 // its project-missing flag and exchange error.
-func provideManagedRefresh(admin *provider.Admin, privacy *provider.PrivacyService, coordinator *provider.OAuthRefreshAPI, transport httpclient.UpstreamTransport, profiles *egressprovider.TLSProfiles, claude *provider.ClaudeAuthorization, openai *provider.OpenAIAuthorization, gemini *provider.GeminiAuthorization, ag *provider.AntigravityAuthorization, grok provider.GrokRefreshTokenService, invalidator provider.TokenCacheInvalidator) *provider.ManagedRefreshService {
+func provideManagedRefresh(admin *provider.Admin, privacy *provider.PrivacyService, coordinator *provider.OAuthRefreshAPI, transport httpclient.UpstreamTransport, profiles *egressprovider.TLSProfiles, claude *provider.ClaudeAuthorization, openai *provider.OpenAIAuthorization, gemini *provider.GeminiAuthorization, ag *provider.AntigravityAuthorization, grok provider.GrokRefreshTokenService, invalidator provider.TokenCacheInvalidator, store *providerpostgres.ProviderStore) *provider.ManagedRefreshService {
 	qoder := provideradapter.NewQoderTokenRefresher(provideradapter.QoderRefreshOptions{Transport: transport, Profiles: profiles})
 	source := &provider.ManualCredentialExchange{Claude: claude, OpenAI: openai, Gemini: gemini, Antigravity: ag, Grok: grok, Qoder: qoder.Refresh}
 	exchange := func(ctx context.Context, value *provider.Record) (provider.ManagedRefreshObservation, error) {
@@ -43,7 +43,13 @@ func provideManagedRefresh(admin *provider.Admin, privacy *provider.PrivacyServi
 			return invalidator.InvalidateToken(ctx, value)
 		}
 	}
-	return provider.NewManagedRefreshService(provider.ManagedRefreshOptions{Store: admin, Privacy: privacy, Coordinate: coordinator.WithManagedRefresh, CacheKey: provideradapter.ManagedRefreshCacheKey, Exchange: exchange, Invalidate: invalidate, Log: func(format string, args ...any) { logging.LegacyPrintf("service.provider_refresh", format, args...) }, Warn: slog.Warn, Error: slog.Error})
+	return provider.NewManagedRefreshService(provider.ManagedRefreshOptions{
+		Store: admin, Relogin: store, Privacy: privacy,
+		Coordinate: coordinator.WithManagedRefresh, CacheKey: provideradapter.ManagedRefreshCacheKey,
+		Exchange: exchange, Invalidate: invalidate,
+		Log:  func(format string, args ...any) { logging.LegacyPrintf("service.provider_refresh", format, args...) },
+		Warn: slog.Warn, Error: slog.Error,
+	})
 }
 
 // provideProviderRefresh constructs the credential coordinator with provider

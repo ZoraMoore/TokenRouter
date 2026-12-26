@@ -20,20 +20,26 @@ import (
 	schedulerredis "github.com/TokenFlux/TokenRouter/internal/scheduler/rediscache"
 )
 
-// provideProviderOperations 绑定管理员任务、应用生命周期和跨实例的数据库锁。
+// provider_operations.go connects the shared provider job queue to its
+// credential and traffic workers. Relogin keeps the selected provider ID
+// throughout recovery. The worker checks access-token eviction directly
+// before recovering a 401 so a Redis failure can resume on a later claim.
+
+// provideProviderOperations registers both workers under the application
+// lifecycle. A node without a Revive key can still report a legacy
+// checkpoint for manual review without performing an external mutation.
 // @project-doc docs/operations/provider_maintenance.md#provider_operations
-func provideProviderOperations(db *sql.DB, redisClient *redis.Client, store *providerpostgres.ProviderStore, groups *routingpostgres.GroupStore, admin *provider.Admin, concurrency scheduler.ConcurrencyCache, quota *provider.QuotaSettingsCache, manager *lifecycle.Manager) *providerhttp.OperationHandler {
+func provideProviderOperations(db *sql.DB, redisClient *redis.Client, store *providerpostgres.ProviderStore, groups *routingpostgres.GroupStore, admin *provider.Admin, concurrency scheduler.ConcurrencyCache, quota *provider.QuotaSettingsCache, manager *lifecycle.Manager, tokens provider.AccessTokenCache) *providerhttp.OperationHandler {
 	taskStore := providerpostgres.NewOperationStore(db)
 	key := reviveAPIKey()
-	relogin := provider.NewReloginService(admin, provideradapter.NewReviveClient(key))
-	var reloginRunner operation.Runner
-	if key != "" {
-		reloginRunner = relogin.Run
+	if key == "" {
+		taskStore = taskStore.WithoutRevive()
 	}
+	relogin := provider.NewReloginService(admin, provideradapter.NewReviveClient(key), tokens)
 	push := traffic.New(store, groups, providerpostgres.NewTrafficStore(db), schedulerredis.NewStickyCache(redisClient), concurrency, func(record *provider.Record) *provider.ModelRulesSnapshot {
 		return provider.PrepareModelRules(record, provideradapter.ModelDefaults(), provideradapter.ModelRules(record))
 	}, quota.GetOpenAIQuotaAutoPauseSettings)
-	worker := operation.NewWorker(taskStore, databaseAdvisoryLease(db), reloginRunner, push.Run)
+	worker := operation.NewWorker(taskStore, databaseAdvisoryLease(db), relogin.Run, push.Run)
 	manager.Register(lifecycle.Hook{Name: "ProviderOperations", StartOrder: 160, StopOrder: 20, Start: worker.Start, Stop: worker.StopContext})
 	service := operation.NewService(taskStore, relogin.Preview, push.Validate, func(ctx context.Context, id int64) (string, error) {
 		record, err := store.GetByID(ctx, id)
@@ -45,7 +51,7 @@ func provideProviderOperations(db *sql.DB, redisClient *redis.Client, store *pro
 	return providerhttp.NewOperationHandler(service)
 }
 
-// reviveAPIKey 读取手动与定时重登共用的服务端密钥。
+// reviveAPIKey reads the server credential for manual and scheduled logins.
 func reviveAPIKey() string {
 	return strings.TrimSpace(os.Getenv("REVIVE_API_KEY"))
 }

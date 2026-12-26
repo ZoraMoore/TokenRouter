@@ -5,9 +5,15 @@ import pelicanTests from '@/i18n/locales/zh/pelicanTests'
 import ScheduledTasksView from '@/views/admin/ScheduledTasksView.vue'
 import scheduledTasks from '@/i18n/locales/zh/scheduledTasks'
 
+// scheduledTasks.spec.ts exercises administrative plan editing and run
+// progress using local HTTP fixtures. The tests render translated messages
+// from the same catalog as the page and distinguish pending probes from
+// completed per-provider verification.
+
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }))
 vi.mock('@/api/client', () => ({ apiClient: http }))
-// Vitest 的运行时别名不含消息编译器，这里用完整包验证实际中文插值。
+// Use the compiler build to exercise the actual Chinese interpolations.
+// The Vitest runtime alias only handles precompiled translations.
 vi.mock('vue-i18n', () => import('../../../node_modules/vue-i18n/dist/vue-i18n.mjs'))
 
 const base = '/admin/scheduled-tasks'
@@ -162,6 +168,8 @@ describe('智能运维定时任务', () => {
     await flushPromises()
   })
 
+  // A paused plan can still run on demand. Completed verification keeps
+  // the provider selected at admission and reports its original operation.
   it('立即运行已暂停的计划并显示服务端的重登进度和逐账号结果', async () => {
     vi.useFakeTimers()
     let finished = false
@@ -188,14 +196,14 @@ describe('智能运维定时任务', () => {
                 provider_name: '账号 B',
                 state: 'finished',
                 outcome: 'relogin_succeeded',
-                replacement_id: 20,
+                operation_id: 'rev-27',
               },
               {
                 provider_id: 3,
                 provider_name: '账号 C',
                 state: 'finished',
                 outcome: 'needs_action',
-                detail: 'replacement_401',
+                detail: 'relogin_401',
               },
             ],
           },
@@ -245,8 +253,10 @@ describe('智能运维定时任务', () => {
     await flushPromises()
     expect(dialog.get('progress').attributes('value')).toBe('3')
     expect(dialog.text()).toContain('剩余 0')
-    expect(dialog.text()).toContain('重登后为账号 #20')
-    expect(dialog.text()).toContain('重登后的账号仍返回上游 401')
+    expect(dialog.text()).toContain('重登后验证通过')
+    expect(dialog.text()).toContain('#2')
+    expect(dialog.text()).not.toContain('重登后为账号')
+    expect(dialog.text()).toContain('原账号重登后仍返回上游 401')
 
     await vi.advanceTimersByTimeAsync(2500)
     expect(http.get.mock.calls.filter(([path]) => path === `${base}/runs/27`)).toHaveLength(2)

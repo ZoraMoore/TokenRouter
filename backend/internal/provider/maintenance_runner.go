@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"strings"
@@ -11,6 +12,17 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 	"github.com/TokenFlux/TokenRouter/internal/provider/operation"
 )
+
+// maintenance_runner.go coordinates scheduled provider checks with durable
+// work leases and the shared operation queue. A failed authentication probe
+// can attach to an existing relogin or capture the selected workspace for
+// a new operation. Later claims follow that operation on the original row.
+//
+// A successful credential callback proves only that credentials were stored.
+// The scheduled flow verifies a complete model response against the applied
+// grant before recovering the observed 401. The storage guard rejects an
+// observation if the provider or group changed during the probe. Historical
+// replacement jobs stop for manual review without following their target.
 
 const (
 	maintenancePollInterval = 3 * time.Second
@@ -41,14 +53,19 @@ type MaintenanceWork struct {
 	Guard     MaintenanceGuard
 }
 
-// MaintenanceUpdate 在同一事务内更新阶段、证据及提供商状态。
+// MaintenanceUpdate couples observed probe evidence to a guarded storage action.
 type MaintenanceUpdate struct {
 	MaintenanceResult
 	Action            string
 	Guard             MaintenanceGuard
 	CredentialVersion string
 	RetryAt           time.Time
-	ReplacementID     int64
+	// Relogin records the selected identity before enqueueing a scheduled
+	// job. The worker receives it in the same transaction as the item link.
+	Relogin *ReloginCheckpoint
+	// KeepCooldown protects a later authentication pause that belongs to
+	// another observation when a scheduled relogin finishes its model check.
+	KeepCooldown bool
 }
 
 // MaintenanceExecutionStore 按领取凭证保存每个账号的处置。
@@ -198,16 +215,24 @@ func (r *MaintenanceRunner) execute(ctx context.Context, work MaintenanceWork) {
 	}
 }
 
+// process runs the selected probe under the current provider guard. The
+// storage layer compares that guard again before changing provider health.
+// Relogin waits share the durable operation and never consume a model slot.
+//
+// Verification reads the original provider and checks its applied grant
+// against the finished operation. A historical replacement target, missing
+// receipt or later authorization cannot redirect the probe or authorize a
+// state change. A complete response permits recovery of the observed 401
+// while the administrator's scheduling choice remains independent.
 func (r *MaintenanceRunner) process(ctx context.Context, work MaintenanceWork) (MaintenanceUpdate, error) {
 	item := work.Item
+	if item.ReplacementID != 0 {
+		return maintenanceOutcome("needs_action", "relogin_legacy"), nil
+	}
 	if item.Stage == "relogin" {
 		return r.waitRelogin(ctx, item)
 	}
-	replacement := item.Stage == "verify"
-	if replacement {
-		item.ProviderID = item.ReplacementID
-		item.GroupID = 0
-	}
+	verifying := item.Stage == "verify"
 	guard, err := r.store.Guard(ctx, item.ProviderID, item.GroupID)
 	if errors.Is(err, ErrMaintenanceNotFound) {
 		return work.unavailable("changed"), nil
@@ -225,7 +250,7 @@ func (r *MaintenanceRunner) process(ctx context.Context, work MaintenanceWork) (
 		return work.unavailable("changed"), nil
 	}
 	refreshCleared401 := false
-	if !replacement {
+	if !verifying {
 		fresh, err := r.options.Resolve(ctx, work.Plan.MaintenanceDraft, item.MaintenanceTarget)
 		if err != nil {
 			return MaintenanceUpdate{}, err
@@ -245,7 +270,26 @@ func (r *MaintenanceRunner) process(ctx context.Context, work MaintenanceWork) (
 	if !SupportsStateProbe(record) {
 		return work.unavailable("unsupported"), nil
 	}
-	if !replacement {
+	var clearError, clearCooldown bool
+	if verifying {
+		// A later grant can arrive between operation completion and this
+		// separate model check. Verify the receipt before dispatching the probe.
+		job, err := r.options.Operation(ctx, item.OperationID)
+		if errors.Is(err, operation.ErrNotFound) {
+			return maintenanceOutcome("needs_action", "operation_missing"), nil
+		}
+		if err != nil {
+			return MaintenanceUpdate{}, err
+		}
+		state, ok := verifiedMaintenanceRelogin(item, job)
+		if !ok {
+			return maintenanceOutcome("needs_action", "relogin_legacy"), nil
+		}
+		clearError, clearCooldown, err = state.Recovery(record)
+		if err != nil {
+			return maintenanceOutcome("needs_action", "changed"), nil
+		}
+	} else {
 		job, err := r.options.ActiveOperation(ctx, item.ProviderID)
 		if err == nil {
 			if work.Plan.Kind == MaintenanceRelogin && job.Kind == operation.Relogin {
@@ -271,6 +315,8 @@ func (r *MaintenanceRunner) process(ctx context.Context, work MaintenanceWork) (
 	if release == nil {
 		return r.retryBusy(work, "busy"), nil
 	}
+	// Keep the slot through the full probe and release it on every exit,
+	// including cancellation and model-selection errors during verification.
 	defer release()
 	var update MaintenanceUpdate
 	switch item.Stage {
@@ -285,7 +331,25 @@ func (r *MaintenanceRunner) process(ctx context.Context, work MaintenanceWork) (
 				update.Outcome, update.Detail, update.Action = "inconclusive", "upstream_401", "record_401"
 			}
 		}
-		if update.Detail == "auth_unconfirmed" || update.Detail == "replacement_unconfirmed" {
+		if verifying && update.Action == "clear_401" {
+			if !clearError && !clearCooldown {
+				update.Action = ""
+			}
+			update.KeepCooldown = !clearCooldown
+		}
+		if update.Action == "begin_relogin" {
+			state := newReloginCheckpoint(record)
+			if err := state.ValidateBinding(); err != nil {
+				return maintenanceOutcome("needs_action", err.Error()), nil
+			}
+			// The admission transaction promotes an expired temporary 401 to a
+			// persistent incident. Save the exact message digest the worker will see.
+			if record.Status != StatusError {
+				state.ErrorVersion = reloginDigest(Maintenance401Message)
+			}
+			update.Relogin = &state
+		}
+		if update.Detail == "auth_unconfirmed" {
 			update.Detail = maintenanceAuthFailure(status, err)
 		}
 	case "probe":
@@ -345,6 +409,9 @@ func (work MaintenanceWork) unavailable(detail string) MaintenanceUpdate {
 	return maintenanceOutcome("skipped", detail)
 }
 
+// waitRelogin follows the operation attached at admission. Only an
+// in-place result with a current protocol receipt may advance to the
+// scheduled verification probe. Failures keep their public explanation.
 func (r *MaintenanceRunner) waitRelogin(ctx context.Context, item MaintenanceItem) (MaintenanceUpdate, error) {
 	job, err := r.options.Operation(ctx, item.OperationID)
 	if errors.Is(err, operation.ErrNotFound) {
@@ -353,24 +420,37 @@ func (r *MaintenanceRunner) waitRelogin(ctx context.Context, item MaintenanceIte
 	if err != nil {
 		return MaintenanceUpdate{}, err
 	}
+	if job.ProviderID != item.ProviderID || job.ID != item.OperationID || job.Kind != operation.Relogin {
+		return maintenanceOutcome("needs_action", "relogin_legacy"), nil
+	}
 	switch job.State {
 	case operation.Succeeded:
-		if job.Result.ProviderID <= 0 || job.Result.ProviderID == item.ProviderID {
-			return maintenanceOutcome("needs_action", "replacement_missing"), nil
+		if _, ok := verifiedMaintenanceRelogin(item, job); !ok {
+			return maintenanceOutcome("needs_action", "relogin_legacy"), nil
 		}
-		return MaintenanceUpdate{
-			MaintenanceResult: MaintenanceResult{Stage: "verify"},
-			ReplacementID:     job.Result.ProviderID,
-		}, nil
+		return MaintenanceUpdate{MaintenanceResult: MaintenanceResult{Stage: "verify"}}, nil
 	case operation.RequiresAction:
-		update := maintenanceOutcome("needs_action", job.Message)
-		update.ReplacementID = job.Result.ProviderID
-		return update, nil
+		return maintenanceOutcome("needs_action", job.Message), nil
 	case operation.Failed:
+		if job.Message != "" {
+			return maintenanceOutcome("failed", job.Message), nil
+		}
 		return maintenanceOutcome("failed", "relogin_failed"), nil
 	default:
 		return r.retry(job.Message, maintenancePollInterval), nil
 	}
+}
+
+// verifiedMaintenanceRelogin accepts the operation recorded on the original
+// item only. Both a changed result ID and an unversioned legacy checkpoint
+// stop verification without rewriting any scheduled provider selection.
+func verifiedMaintenanceRelogin(item MaintenanceItem, job operation.Job) (ReloginCheckpoint, bool) {
+	var state ReloginCheckpoint
+	ok := job.ID != "" && job.ID == item.OperationID && job.Kind == operation.Relogin &&
+		job.ProviderID == item.ProviderID && job.Result.ProviderID == item.ProviderID && job.State == operation.Succeeded &&
+		json.Unmarshal(job.Data, &state) == nil && state.Protocol == ReloginProtocol &&
+		state.ProviderID == item.ProviderID && state.Receipt != nil
+	return state, ok
 }
 
 func (r *MaintenanceRunner) retryBusy(work MaintenanceWork, detail string) MaintenanceUpdate {
@@ -388,16 +468,20 @@ func maintenanceOutcome(outcome, detail string) MaintenanceUpdate {
 	return MaintenanceUpdate{MaintenanceResult: MaintenanceResult{Outcome: outcome, Detail: detail}}
 }
 
+// maintenanceAuthResult separates a complete model response from HTTP
+// acceptance. A second 401 records a failure on the same provider and
+// never starts a recursive relogin. Other incomplete verification results
+// remain available for manual review.
 func maintenanceAuthResult(stage string, status int, complete, available bool) MaintenanceUpdate {
 	update := maintenanceOutcome("inconclusive", "auth_unconfirmed")
 	update.HTTPStatus = status
 	switch {
 	case stage == "verify" && status == 401:
-		update.Outcome, update.Detail, update.Action = "needs_action", "replacement_401", "replacement_401"
+		update.Outcome, update.Detail, update.Action = "needs_action", "relogin_401", "relogin_401"
 	case stage == "verify" && complete && status == 200:
-		update.Outcome, update.Detail, update.Action = "relogin_succeeded", "", "enable_replacement"
+		update.Outcome, update.Detail, update.Action = "relogin_succeeded", "", "clear_401"
 	case stage == "verify":
-		update.Outcome, update.Detail = "needs_action", "replacement_unconfirmed"
+		update.Outcome, update.Detail = "needs_action", "auth_unconfirmed"
 	case complete && status == 200:
 		update.Outcome, update.Detail, update.Action = "auth_recovered", "", "clear_401"
 	case status == 401 && available:

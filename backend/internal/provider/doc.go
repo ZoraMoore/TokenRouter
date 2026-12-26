@@ -25,6 +25,8 @@
 //     invalidation, and refresh policy.
 //   - refresh*.go, background*.go, managed*.go: refresh coordination,
 //     background scans, and recovery.
+//   - relogin*.go: workspace-bound jobs, credential receipts and recovery of
+//     the original authentication failure.
 //   - openai*.go, claude*.go, antigravity*.go, gemini*.go: platform
 //     authorization, tokens, and quotas.
 //   - authorization_sessions.go: typed OAuth session storage and cleanup

@@ -1,3 +1,8 @@
+// scheduledTasks.ts provides administrator labels for maintenance plans and
+// per-provider results. Current relogin checks verify the original account.
+// Historical runs retain their previous messages so administrators can review
+// interrupted operations without interpreting them as new credential updates.
+
 export default {
   title: 'Scheduled Tasks',
   description: 'Recheck upstream 401 errors and test account response quality.',
@@ -104,7 +109,7 @@ export default {
   stage: {
     auth: 'Rechecking 401',
     relogin: 'Relogin in progress',
-    verify: 'Verifying replacement account',
+    verify: 'Verifying the original provider with updated credentials',
     probe: 'Running Codex probe',
     candy: 'Running candy puzzle',
   },
@@ -126,6 +131,9 @@ export default {
     upstream_401: 'The upstream returned 401 and awaits an authentication recheck.',
     answer_mismatch: 'The final answer to the candy puzzle was incorrect.',
     auth_unconfirmed: 'The authentication recheck was inconclusive.',
+    relogin_401: 'The original provider still returns HTTP 401 after relogin.',
+    relogin_legacy:
+      'Review the original provider. The job uses an older protocol or a different provider ID.',
     replacement_401: 'The replacement account still returns an upstream 401.',
     replacement_unconfirmed: 'Could not verify the replacement account.',
     replacement_missing: 'Could not match the replacement account binding.',

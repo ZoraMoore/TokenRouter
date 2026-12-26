@@ -12,8 +12,22 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/server/httpx"
 )
 
+// operations.go accepts provider selections and exposes durable job
+// progress. The confirmation dialog sends a comparison value for each
+// eligible provider. This value protects the interval between preview
+// and submission without disclosing the credentials or private checkpoint.
+//
+// The server repeats admission and associates each value by provider ID.
+// Duplicates in the selection cannot shift a workspace onto a different
+// item. Clients that submit IDs directly still receive server-side checks
+// on every new job, and existing operations retain their original UUIDs
+// when a client repeats a request after losing a response.
+
 const (
+	// Allow space for 10,000 decimal IDs and their optional confirmation
+	// digests while retaining the smaller limit for traffic-push requests.
 	maxReloginSelection = 10000
+	maxReloginBody      = maxReloginSelection * 128
 	maxOperationBody    = 256 * 1024
 )
 
@@ -22,8 +36,12 @@ type OperationHandler struct {
 	service *operation.Service
 }
 
+// reloginSelection carries original provider IDs and optional preview evidence.
 type reloginSelection struct {
-	ProviderIDs []int64 `json:"provider_ids"`
+	ProviderIDs []int64 `json:"provider_ids"` // selected original providers
+	// Bindings maps each selected ID to its preview value. Direct submissions
+	// omit this map and rely on the server's current admission checks.
+	Bindings map[int64]string `json:"bindings,omitempty"`
 }
 
 type trafficPushRequest struct {
@@ -36,22 +54,26 @@ func NewOperationHandler(service *operation.Service) *OperationHandler {
 	return &OperationHandler{service: service}
 }
 
-// PreviewRelogin 只读取账号和档案，为批量确认准备结果。
+// PreviewRelogin checks the original providers and their archives without
+// queueing work. Only eligibility, the display name and an opaque comparison
+// value are returned for an accepted provider.
 func (h *OperationHandler) PreviewRelogin(c *gin.Context) {
-	ids := bindReloginSelection(c)
-	if ids == nil {
+	selection := bindReloginSelection(c)
+	if selection == nil {
 		return
 	}
-	httpx.Success(c, gin.H{"items": h.service.PreviewRelogin(c.Request.Context(), ids)})
+	httpx.Success(c, gin.H{"items": h.service.PreviewRelogin(c.Request.Context(), selection.ProviderIDs)})
 }
 
-// StartRelogin 返回入队任务和复核后跳过的账号。
+// StartRelogin returns accepted jobs and per-provider rejection reasons.
+// A changed binding affects only the selected item, so the rest of the
+// confirmed batch can continue independently.
 func (h *OperationHandler) StartRelogin(c *gin.Context) {
-	ids := bindReloginSelection(c)
-	if ids == nil {
+	selection := bindReloginSelection(c)
+	if selection == nil {
 		return
 	}
-	jobs, skipped := h.service.SubmitRelogin(c.Request.Context(), ids)
+	jobs, skipped := h.service.SubmitRelogin(c.Request.Context(), selection.ProviderIDs, selection.Bindings)
 	httpx.Accepted(c, gin.H{"operations": jobs, "skipped": skipped})
 }
 
@@ -126,10 +148,13 @@ func (h *OperationHandler) List(c *gin.Context) {
 	httpx.Success(c, gin.H{"operations": jobs})
 }
 
-func bindReloginSelection(c *gin.Context) []int64 {
+// bindReloginSelection bounds the request and preserves first-occurrence
+// order. Invalid provider IDs reject the request before any archive call.
+// Confirmation evidence stays keyed by the original numeric ID.
+func bindReloginSelection(c *gin.Context) *reloginSelection {
 	var body reloginSelection
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxOperationBody)
-	if err := httpx.BindJSONStrict(c, &body); err != nil || len(body.ProviderIDs) == 0 || len(body.ProviderIDs) > maxReloginSelection {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxReloginBody)
+	if err := httpx.BindJSONStrict(c, &body); err != nil || len(body.ProviderIDs) == 0 || len(body.ProviderIDs) > maxReloginSelection || len(body.Bindings) > maxReloginSelection {
 		httpx.BadRequest(c, "provider_ids must contain between 1 and 10000 IDs")
 		return nil
 	}
@@ -145,5 +170,6 @@ func bindReloginSelection(c *gin.Context) []int64 {
 			ids = append(ids, id)
 		}
 	}
-	return ids
+	body.ProviderIDs = ids
+	return &body
 }

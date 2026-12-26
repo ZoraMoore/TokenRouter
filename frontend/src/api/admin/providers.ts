@@ -323,9 +323,9 @@ export async function refreshCredentials(id: number): Promise<Provider> {
 }
 
 /**
- * applyOAuthCredentials stores refreshed OAuth credentials and merges submitted
- * extra fields on the server. Runtime configuration fields absent from this
- * request remain outside the submitted patch.
+ * applyOAuthCredentials saves an interactive authorization on the selected
+ * provider. Bound OpenAI accounts keep their current business settings and
+ * require a matching membership. Other platforms can merge profile metadata.
  */
 export async function applyOAuthCredentials(
   id: number,
@@ -881,15 +881,17 @@ export async function previewRelogin(
   return data
 }
 
-// startRelogin submits confirmed providers for relogin and returns the persisted
-// operation records. The server rechecks eligibility and reports any skipped providers.
+// startRelogin submits confirmed IDs with the corresponding opaque preview
+// values. The server rechecks each selection independently and reports a
+// changed membership in the skipped items without redirecting the job.
 export async function startRelogin(
   providerIds: number[],
+  bindings: Record<number, string>,
 ): Promise<{ operations: ProviderOperation[]; skipped?: ProviderReloginPreviewItem[] }> {
   const { data } = await apiClient.post<{
     operations: ProviderOperation[]
     skipped?: ProviderReloginPreviewItem[]
-  }>('/admin/providers/relogin', { provider_ids: providerIds }, { timeout: 120000 })
+  }>('/admin/providers/relogin', { provider_ids: providerIds, bindings }, { timeout: 120000 })
   return data
 }
 

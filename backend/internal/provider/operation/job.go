@@ -7,6 +7,11 @@ import (
 	"time"
 )
 
+// job.go defines the durable provider jobs and their administrator-facing
+// progress. Workers carry private checkpoints between claims. HTTP previews
+// and job listings omit those checkpoints, including archive identities and
+// external idempotency keys, even when clients join an existing job.
+
 const (
 	// Relogin 和 TrafficPush 的值也用于数据库和管理 API。
 	Relogin     Kind = "relogin"
@@ -47,7 +52,7 @@ type Job struct {
 	ExpectedCredentialVersion string `json:"-"`
 }
 
-// Result 分开记录替换后的提供商和推流的实测数据。
+// Result identifies the original provider after relogin and reports traffic measurements.
 type Result struct {
 	ProviderID          int64 `json:"provider_id,omitempty"`
 	MigratedSessions    int   `json:"migrated_sessions"`
@@ -57,12 +62,21 @@ type Result struct {
 	UnconfirmedSessions *int  `json:"unconfirmed_sessions,omitempty"`
 }
 
-// PreviewItem 记录所选账号是否满足重登条件。
+// PreviewItem describes one selection and privately carries its admission evidence.
 type PreviewItem struct {
 	ProviderID int64  `json:"provider_id"`
 	Name       string `json:"name"`
 	Eligible   bool   `json:"eligible"`
 	Reason     string `json:"reason,omitempty"`
+	// Binding is an opaque comparison value for the confirmation dialog.
+	// Only the server's freshly rechecked checkpoint can become a job.
+	Binding string `json:"binding,omitempty"`
+	// Checkpoint fixes the identity observed at admission before the worker
+	// can claim this provider. HTTP clients cannot supply checkpoint data.
+	Checkpoint json.RawMessage `json:"-"`
+	// active identifies a job already found by preview. Reuse that exact job
+	// even if it finishes before this batch reaches the submission loop.
+	active *Job
 }
 
 // Checkpoint 在调用外部写接口或迁移会话前保存继续执行所需的数据。
@@ -74,6 +88,7 @@ type Runner func(context.Context, Job, Checkpoint) (Result, error)
 type publicError struct {
 	message string
 	retry   time.Duration
+	failed  bool // terminal execution failure
 }
 
 // TrafficGroups 返回任务的来源分组，兼容只保存一个分组的任务。
@@ -92,14 +107,32 @@ func NeedsAction(message string) error {
 	return &publicError{message: message}
 }
 
+// Failure terminates a job with a safe administrator-facing explanation.
+// Callers supply classified messages only because the worker persists and
+// publishes them directly in operation history.
+func Failure(message string) error {
+	return &publicError{message: message, failed: true}
+}
+
 // RetryLater 在后台查询下一次任务进度。
 func RetryLater(message string) error {
 	return RetryAfter(message, 4*time.Second)
 }
 
-// RetryAfter 给外部限流和异步操作保留要求的等待时间。
+// RetryAfter waits for a remote hint with a one-second lower bound.
 func RetryAfter(message string, delay time.Duration) error {
 	return &publicError{message: message, retry: max(time.Second, delay)}
+}
+
+// LimitRetry bounds a classified retry by the remaining operation budget.
+// A remote delay can outlive the durable deadline. Wake the worker at
+// that deadline to report the timeout without sending another request.
+func LimitRetry(err error, remaining time.Duration) error {
+	known, ok := errors.AsType[*publicError](err)
+	if !ok || known.retry <= 0 || known.retry <= remaining {
+		return err
+	}
+	return &publicError{message: known.message, retry: max(time.Millisecond, remaining)}
 }
 
 // PublicMessage 只取可向管理员展示的错误文本。

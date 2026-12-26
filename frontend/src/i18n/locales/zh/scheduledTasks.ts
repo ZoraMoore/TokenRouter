@@ -1,3 +1,8 @@
+// scheduledTasks.ts provides administrator labels for maintenance plans and
+// per-provider results. Current relogin checks verify the original account.
+// Historical runs retain their previous messages so administrators can review
+// interrupted operations without interpreting them as new credential updates.
+
 export default {
   title: '定时任务',
   description: '定期复检上游 401，检查账号作答质量。',
@@ -102,7 +107,7 @@ export default {
   stage: {
     auth: '401 复检中',
     relogin: '重登中',
-    verify: '核对新账号',
+    verify: '用新凭据复检原账号',
     probe: 'Codex 探针运行中',
     candy: '糖果题复测中',
   },
@@ -120,6 +125,8 @@ export default {
     upstream_401: '收到上游 401，等待认证复检。',
     answer_mismatch: '糖果题的最终答案有误。',
     auth_unconfirmed: '认证复检未得到有效结果。',
+    relogin_401: '原账号重登后仍返回上游 401。',
+    relogin_legacy: '重登记录与原账号不一致或使用旧版协议，请人工核对。',
     replacement_401: '重登后的账号仍返回上游 401。',
     replacement_unconfirmed: '暂时无法验证重登后的账号。',
     replacement_missing: '重登返回的账号绑定尚未匹配。',

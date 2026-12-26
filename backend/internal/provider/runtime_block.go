@@ -84,11 +84,22 @@ func (s *RuntimeBlockState) Block(id int64, until time.Time, reason string) {
 	_, _ = s.blockLocked(id, until, reason)
 }
 
-// BlockProviderScheduling forwards OpenAI and Grok records to the provider-wide
-// Block operation. Nil records and other platforms are skipped; Block supplies
-// fallback deadlines and retains any longer current window.
+// BlockProviderScheduling records a cooldown for an OpenAI or Grok provider.
+// OpenAI OAuth authentication failures belong to the grant that was rejected.
+// Credential rotation therefore leaves the old failure behind without clearing
+// any concurrent rate limit or capacity block for the same provider.
+//
+// Other reasons continue to use the provider-wide deadline. The two scopes
+// coexist so a longer authentication pause cannot conceal a shorter quota
+// window that still applies to the new grant after relogin.
 func (s *RuntimeBlockState) BlockProviderScheduling(value *Record, until time.Time, reason string) {
 	if value == nil || (value.Platform != PlatformOpenAI && value.Platform != PlatformGrok) {
+		return
+	}
+	if value.Platform == PlatformOpenAI && value.Type == ProviderTypeOAuth && reason == "oauth_401" {
+		// Reuse the credential-scoped failure publisher to isolate late responses
+		// from a newer grant while preserving unrelated provider-wide cooldowns.
+		PrepareRefreshFailureNotice(s, value)(until, reason)
 		return
 	}
 	s.Block(value.ID, until, reason)

@@ -81,6 +81,9 @@ type ManagedRefreshObservation struct {
 // ManagedRefreshOptions supplies borrowed administrative dependencies,
 // credential coordination and diagnostic callbacks.
 type ManagedRefreshOptions struct {
+	// Relogin publishes identity-bound OpenAI credentials and the durable
+	// receipt together. A missing writer rejects these callbacks before mutation.
+	Relogin ReloginCredentialWriter
 	// Store remains borrowed for synchronous reads and writes, including
 	// discarded-result reloads; special missing-project cleanup also needs
 	// ManagedCredentialRecovery support.

@@ -128,3 +128,30 @@ func TestRefreshRuntimePublicationHonorsClearAndOtherVersions(t *testing.T) {
 	require.True(t, blocked(c))
 	require.False(t, blocked(a))
 }
+
+// TestReloginRuntimeBlocksFollowRejectedGrant installs temporary and permanent
+// OAuth 401 blocks. Rotation releases only that grant while a concurrent
+// quota block still excludes the provider until its independent deadline.
+func TestReloginRuntimeBlocksFollowRejectedGrant(t *testing.T) {
+	for _, deadline := range []time.Duration{0, time.Hour} {
+		t.Run(deadline.String(), func(t *testing.T) {
+			now := time.Now()
+			state := NewRuntimeBlockState(func() time.Time { return now })
+			row := &Record{
+				ID: 19, Platform: PlatformOpenAI, Type: ProviderTypeOAuth,
+				Credentials: map[string]any{"access_token": "first"},
+			}
+			identity := func() string { return RefreshCredentialIdentity(row) }
+			state.BlockProviderScheduling(row, now.Add(deadline), "oauth_401")
+			require.True(t, state.Blocked(row.ID, identity))
+			row.Credentials["access_token"] = "second"
+			require.False(t, state.Blocked(row.ID, identity))
+			state.BlockProviderScheduling(row, now.Add(time.Minute), "429")
+			state.BlockProviderScheduling(row, now.Add(deadline), "oauth_401")
+			row.Credentials["access_token"] = "third"
+			require.True(t, state.Blocked(row.ID, identity))
+			now = now.Add(2 * time.Minute)
+			require.False(t, state.Blocked(row.ID, identity))
+		})
+	}
+}

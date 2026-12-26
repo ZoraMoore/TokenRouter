@@ -155,7 +155,7 @@ database:
 
 ### 提供商一键重登
 
-`REVIVE_API_KEY` 从服务端进程环境读取。密钥须具备 ReviveToken 的 `accounts:read`、`accounts:sync`、`pool:delete` 权限，并获准访问待恢复账号的档案。Docker 部署将变量注入应用容器后重启。缺少密钥时，一键重登预览会显示配置缺失。见[重登和推流](../operations/provider_maintenance.md#provider_operations)。
+`REVIVE_API_KEY` 从服务端进程环境读取。重登只需 ReviveToken 的 `accounts:read` 和 `accounts:sync` 权限，密钥须能读取目标档案。Docker 部署将变量注入应用容器后重启。缺少密钥时，一键重登预览会显示配置缺失。该节点可把旧版任务转交人工核对，新协议重登由已配置密钥的节点领取。见[重登和推流](../operations/provider_maintenance.md#provider_operations)。
 
 ### 多节点资源采样
 

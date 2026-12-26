@@ -37,8 +37,8 @@ type HealthStore interface {
 	// GetByID reads the provider record used to recover omitted health metadata.
 	GetByID(context.Context, int64) (*Record, error)
 	// SetError writes error status and the supplied diagnostic for one provider.
-	// The production writer also sets schedulable=false, so later message/status
-	// cleanup leaves scheduling eligibility dependent on that retained switch.
+	// Independent OpenAI OAuth 401 failures use the error status to block
+	// scheduling while preserving the administrator's switch. Other errors close it.
 	SetError(context.Context, int64, string) error
 	// SetOverloaded replaces the overload deadline for the selected provider.
 	// The production writer uses the supplied time unchanged, so a later call can

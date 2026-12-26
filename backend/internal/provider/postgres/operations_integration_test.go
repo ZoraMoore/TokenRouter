@@ -3,15 +3,21 @@
 package postgres
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/provider/operation"
 	"github.com/TokenFlux/TokenRouter/internal/testutil/postgrescontainer"
 )
 
+// TestOperationStoreResumesCheckpointAndReusesInFlightOperation reloads
+// historical operation data after a restart. Old result IDs remain searchable
+// while active jobs retain their own checkpoint and traffic measurements.
 func TestOperationStoreResumesCheckpointAndReusesInFlightOperation(t *testing.T) {
 	db := postgrescontainer.New(t)
 	ctx := t.Context()
@@ -77,4 +83,48 @@ func TestOperationStoreResumesCheckpointAndReusesInFlightOperation(t *testing.T)
 	require.NoError(t, err)
 	require.Equal(t, operation.Succeeded, completed.State)
 	require.Equal(t, progress, completed.Result)
+}
+
+// TestReloginWorkerQuarantinesLegacyCheckpoints starts a worker on historical
+// jobs that reached deletion or restoration. Every job must end in manual
+// review without reading a new provider or invoking a remote client.
+func TestReloginWorkerQuarantinesLegacyCheckpoints(t *testing.T) {
+	ctx := t.Context()
+	db := postgrescontainer.New(t)
+	ops := NewOperationStore(db)
+	// A mixed deployment may also contain queued jobs for a configured
+	// worker. Leave that provider available without advancing its checkpoint.
+	snapshot, err := json.Marshal(provider.ReloginCheckpoint{Protocol: provider.ReloginProtocol})
+	require.NoError(t, err)
+	current, err := ops.Enqueue(ctx, operation.Job{Kind: operation.Relogin, ProviderID: 200, Data: snapshot})
+	require.NoError(t, err)
+	stages := []string{"relogin_delete_pending", "relogin_wait_delete", "relogin_sync_pending", "relogin_wait_sync", "relogin_restore"}
+	for i, stage := range stages {
+		_, err := db.ExecContext(ctx, `INSERT INTO provider_operations
+			(id,provider_id,provider_name,kind,state,stage,checkpoint)
+			VALUES (gen_random_uuid(),$1,'historical','relogin','running',$2,'{"delete_attempted":true,"replacement_id":201}')`, i+1, stage)
+		require.NoError(t, err)
+	}
+	service := provider.NewReloginService(nil, nil, nil)
+	worker := operation.NewWorker(ops.WithoutRevive(), func(context.Context, string) (func(), bool) { return func() {}, true }, service.Run, nil)
+	// Start only after every historical stage is durable. A fresh process
+	// has no in-memory archive metadata and must reject the old protocol first.
+	require.NoError(t, worker.Start(ctx))
+	t.Cleanup(func() {
+		stop, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		require.NoError(t, worker.StopContext(stop))
+	})
+	require.Eventually(t, func() bool {
+		var count int
+		err := db.QueryRowContext(ctx, `SELECT count(*) FROM provider_operations WHERE state='needs_action'
+			AND message LIKE '%RELOGIN_PROTOCOL_UPGRADE_REQUIRED%' AND checkpoint->>'replacement_id'='201'`).Scan(&count)
+		return err == nil && count == len(stages)
+	}, 5*time.Second, 20*time.Millisecond)
+	_, err = ops.WithoutRevive().Claim(ctx, operation.Relogin)
+	require.ErrorIs(t, err, operation.ErrNotFound)
+	claim, err := ops.Claim(ctx, operation.Relogin)
+	require.NoError(t, err)
+	require.Equal(t, current.ID, claim.ID)
+	require.JSONEq(t, string(snapshot), string(claim.Data))
 }

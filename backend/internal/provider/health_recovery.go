@@ -16,8 +16,9 @@ import (
 //
 // Auxiliary cache deletion, invalidation and runtime cleanup can fail or run
 // after primary state already changed. Full recovery can reset a counter twice,
-// requiring idempotent callbacks. Status display first accepts a future cached
-// pause, then reads the column and its mixed structured/plain reason. A JSON
+// requiring idempotent callbacks. Status display rechecks authentication
+// pauses against the provider row because the cached reason may outlive a
+// successful login. Other future cached pauses remain authoritative. A JSON
 // reason can replace the initial column deadline; only its zero deadline
 // inherits the column value, and omitted fields retain Go zero values.
 
@@ -302,9 +303,10 @@ func hasNonEmptyMapValue(extra map[string]any, key string) bool {
 }
 
 // GetTempUnschedStatus returns a future cached pause or reconstructs display
-// state from a future database column. Cache read errors return before database
-// fallback. Supply a usable service/store; comparisons use Unix-second
-// precision.
+// state from a future database column. A cached authentication pause requires
+// a database check because the same provider ID survives credential rotation.
+// Other cached reasons keep their original expiry and cache read errors
+// propagate. Supply a usable service and store for Unix-second comparisons.
 //
 // A JSON reason replaces the initial state, retaining any nonzero encoded
 // deadline even when it differs from the column. Zero inherits the checked
@@ -322,12 +324,14 @@ func (s *RecoveryService) GetTempUnschedStatus(ctx context.Context, providerID i
 		if err != nil {
 			return nil, err
 		}
-		if state != nil && state.UntilUnix > now {
+		// A relogin can clear a 401 while its cached deadline remains in
+		// the future. Consult the row without deleting a newer cached pause.
+		if state != nil && state.UntilUnix > now && !IsRelogin401Message(state.ErrorMessage) {
 			return state, nil
 		}
 	}
 
-	// Missing or expired shared state permits a persistent fallback. Check the
+	// Missing, expired or authentication-specific cache entries require a read. Check the
 	// column deadline before decoding its reason so retained diagnostics alone
 	// cannot reconstruct an elapsed pause.
 	provider, err := s.providerRepo.GetByID(ctx, providerID)

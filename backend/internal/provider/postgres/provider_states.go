@@ -109,25 +109,30 @@ func (r *ProviderStore) BatchUpdateLastUsed(ctx context.Context, updates map[int
 	return nil
 }
 
-// SetError writes error status, the supplied message, and schedulable=false
-// through Ent before attempting its notification. A zero-row update can still
-// succeed; event errors are observed after the state operation, followed by
-// current snapshot synchronization.
+// SetError persists a health failure and publishes the current snapshot.
+// For an independent OpenAI OAuth 401 the error status itself blocks traffic.
+// Preserve the scheduling switch so a later verified recovery can distinguish
+// a provider that was already paused from one available before the failure.
+//
+// The conditional assignment observes the database switch at write time,
+// including an administrator change concurrent with this report. Other
+// errors close the switch as before. The outbox attempt follows the state
+// write and the immediate snapshot refresh observes both fields together.
 func (r *ProviderStore) SetError(ctx context.Context, id int64, errorMsg string) error {
-	// Store the disabled switch with error status so a later message/status-only
-	// recovery cannot silently restore this provider's manual scheduling eligibility.
-	_, err := r.client.Provider.Update().
-		Where(dbprovider.IDEQ(id)).
-		SetStatus(acctcore.StatusError).
-		SetErrorMessage(errorMsg).
-		SetSchedulable(false).
-		Save(ctx)
+	// Evaluate the exception on the current row. Never turn an already
+	// disabled provider into a recoverable OAuth incident through a late 401.
+	_, err := r.client.ExecContext(ctx, `UPDATE providers
+		SET status=$2, error_message=$3, updated_at=now(),
+			schedulable=CASE WHEN $4 AND platform='openai' AND type='oauth'
+				AND parent_provider_id IS NULL THEN schedulable ELSE false END
+		WHERE id=$1 AND deleted_at IS NULL
+			AND NOT ($4 AND platform='openai' AND type='oauth' AND status NOT IN ('active','error'))`,
+		id, acctcore.StatusError, errorMsg, acctcore.IsRelogin401Message(errorMsg))
 	if err != nil {
 		return err
 	}
-	// Publish the completed error state for candidate removal, observing event
-	// failure before the immediate snapshot callback attempts to reload
-	// that disabled record.
+	// Retain the health write when the independent notification fails and
+	// reload the latest snapshot so the local scheduler sees the incident.
 	if err := r.enqueue(ctx, r.sql, ProviderChanged, &id, nil, nil); err != nil {
 		r.observe("[SchedulerOutbox] enqueue set error failed: provider=%d err=%v", id, err)
 	}

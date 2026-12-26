@@ -23,5 +23,7 @@
 //   - group_links.go and proxy_changes.go participate in routing and egress
 //     caller transactions.
 //   - scheduled_plans.go stores recurring test plans and retained results.
+//   - operations.go and relogin.go persist job checkpoints and conditional
+//     credential updates on the original provider row.
 //   - balance_alert.go stores wallet reminder claims and their latest outcomes.
 package postgres

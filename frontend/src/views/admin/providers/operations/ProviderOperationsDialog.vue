@@ -135,6 +135,17 @@ import {
 } from '@/composables/useProviderOperationPolling'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
+// ProviderOperationsDialog.vue previews the full selection and displays
+// durable provider operations. Pagination limits the visible rows while the
+// confirmation includes every eligible provider. Each provider ID carries its
+// own server-issued preview value so a changed workspace cannot inherit an
+// earlier confirmation for the same row.
+//
+// The dialog cancels stale reads when it closes or the selection changes.
+// Submission keeps the dialog open and starts polling the returned operation
+// IDs. The parent reloads the provider list after every accepted operation
+// has reached a terminal state, including batches with skipped selections.
+
 const props = defineProps<{
   show: boolean
   providerIds: number[] | null
@@ -158,7 +169,7 @@ const eligibleIds = computed(() =>
   previewItems.value.filter((item) => item.eligible).map((item) => item.provider_id),
 )
 const displayedPreview = computed(() => (submitted.value ? skipped.value : previewItems.value))
-// 两张列表分页显示，确认仍使用整份预览里的账号。
+// Both tables paginate independently of the complete confirmed selection.
 const visiblePreview = computed(() =>
   displayedPreview.value.slice((previewPage.value - 1) * pageSize, previewPage.value * pageSize),
 )
@@ -169,7 +180,8 @@ const refreshFailed = useProviderOperationPolling(operations, () => props.show)
 
 let loadController: AbortController | undefined
 
-// 关闭弹窗后停止读取预览和历史。提交请求返回前保持弹窗打开。
+// Closing cancels outstanding reads. Keep the dialog open during submission
+// so the accepted jobs remain visible when their response arrives.
 const close = () => {
   if (!submitting.value) emit('close')
 }
@@ -200,12 +212,27 @@ const load = async () => {
   }
 }
 
+// confirmRelogin submits all eligible rows and their original preview
+// values. An empty binding keeps an incomplete preview from becoming a fresh
+// identity selection. The server classifies stale rows individually.
+//
+// Items rejected by the initial preview and those rejected at submission
+// both remain visible. Only accepted operation IDs enter polling, so one
+// changed workspace cannot redirect another provider's job or prevent that
+// provider from completing.
 const confirmRelogin = async () => {
   if (submitting.value || eligibleIds.value.length === 0) return
   submitting.value = true
   error.value = ''
   try {
-    const response = await adminAPI.providers.startRelogin(eligibleIds.value)
+    // Key by provider ID because visible page order can differ from the
+    // complete selection and skipped rows have no corresponding operation.
+    const bindings = Object.fromEntries(
+      previewItems.value
+        .filter((item) => item.eligible)
+        .map((item) => [item.provider_id, item.binding ?? '']),
+    )
+    const response = await adminAPI.providers.startRelogin(eligibleIds.value, bindings)
     operations.value = response.operations
     skipped.value = [
       ...previewItems.value.filter((item) => !item.eligible),
@@ -220,7 +247,8 @@ const confirmRelogin = async () => {
   }
 }
 
-// 每次打开都从服务端读取，预览固定使用打开时的选中账号。
+// Refresh preview evidence when the dialog or selection changes. Cancel
+// the previous read before resetting the rows to avoid showing stale jobs.
 watch(
   () => [props.show, props.providerIds] as const,
   ([show]) => {

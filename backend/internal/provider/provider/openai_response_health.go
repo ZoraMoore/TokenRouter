@@ -93,9 +93,10 @@ type OpenAIResponseHealthInput struct {
 // clears its model flag because model health has already run.
 //
 // Accepted state writes receive a bounded context detached from request
-// cancellation. Runtime provider blocks supplement durable health state, and
-// eligible API-key transient failures update their model streak only after
-// default handling leaves scheduling active.
+// cancellation. The runtime fallback for a default OAuth 401 follows the
+// rejected grant. Other failures retain their provider scope. Eligible
+// API-key transient failures update their model streak only after default
+// handling leaves scheduling active.
 func (s *OpenAIResponseHealth) Apply(ctx context.Context, provider *providercore.Record, input OpenAIResponseHealthInput) providercore.UpstreamErrorDecision {
 	statusCode, headers, responseBody := input.Observation.Status, input.Observation.Headers, input.Observation.Body
 	canonicalModel, suppressDefaultRateLimitState := input.Models, input.SuppressDefaultRateLimit
@@ -244,7 +245,13 @@ func (s *OpenAIResponseHealth) Apply(ctx context.Context, provider *providercore
 	modelTempMatched := statusCode != http.StatusUnauthorized && observation.EffectiveModel != "" &&
 		len(providercore.MatchTempUnschedulableRules(providercore.CloneRecord(provider), statusCode, responseBody)) > 0
 	if decision.StopScheduling && !modelTempMatched {
-		s.Runtime.BlockProviderScheduling(provider, time.Time{}, "upstream_disable")
+		// A provider-wide fallback would keep a newly authorized grant blocked
+		// even after the original 401 and its credential-scoped pause recovered.
+		reason := "upstream_disable"
+		if statusCode == http.StatusUnauthorized && provider.Type == capability.ProviderTypeOAuth {
+			reason = "oauth_401"
+		}
+		s.Runtime.BlockProviderScheduling(provider, time.Time{}, reason)
 	}
 	// Pool-mode retry budgets already constrain these errors. A generic provider/model cooldown
 	// would prevent the next authorized retry before that budget is exhausted.

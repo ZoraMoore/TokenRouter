@@ -12,17 +12,37 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 )
 
+// maintenance_execution.go leases provider maintenance work and persists
+// each probe outcome with its guarded provider change. Leases keep concurrent
+// workers from applying two observations to the same provider. An expired
+// lease prevents a late worker from publishing a result.
+//
+// A paused plan may still have a submitted relogin. The item keeps its
+// original provider and operation IDs as it advances from waiting to model
+// verification. Historical replacement identifiers remain readable for
+// review and never become write targets. The transaction commits item and
+// run progress before refreshing any changed scheduler snapshot.
+
 const (
 	maintenanceLeasePeriod = provider.MaintenanceWorkTimeout + time.Minute
 )
 
-// Claim 用数据库租约限制所有节点同时执行的任务数。同一账号一次只能有一个有效租约。
+// Claim leases the next due item subject to the global worker limit and
+// one live lease per original provider. Callers save results with the
+// returned lease or let it expire after interruption.
+//
+// A transaction-scoped lock serializes the capacity check across nodes.
+// The selected row and run are read together, including the frozen draft
+// and previous observation. Historical replacement identifiers are retained
+// solely for the worker's manual review decision.
 func (s *MaintenanceStore) Claim(ctx context.Context) (provider.MaintenanceWork, error) {
 	var work provider.MaintenanceWork
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return work, err
 	}
+	// A failed claim must release its transaction advisory lock and leave
+	// the previous lease intact for the next maintenance worker.
 	defer func() { _ = tx.Rollback() }()
 	var acquired bool
 	err = tx.QueryRowContext(ctx, `SELECT pg_try_advisory_xact_lock(hashtextextended('tokenrouter:provider-maintenance-claim', 0))`).Scan(&acquired)
@@ -44,7 +64,7 @@ func (s *MaintenanceStore) Claim(ctx context.Context) (provider.MaintenanceWork,
 				AND (SELECT count(*) FROM provider_maintenance_items WHERE lease_until > now()) < $1
 				AND NOT EXISTS (
 					SELECT 1 FROM provider_maintenance_items active WHERE active.lease_until > now()
-						AND COALESCE(active.replacement_id, active.provider_id) = COALESCE(i.replacement_id, i.provider_id)
+						AND active.provider_id = i.provider_id
 				)
 			ORDER BY i.next_at, i.id LIMIT 1 FOR UPDATE OF i SKIP LOCKED
 		)
@@ -79,20 +99,24 @@ func (s *MaintenanceStore) Claim(ctx context.Context) (provider.MaintenanceWork,
 	return work, tx.Commit()
 }
 
-// Finish 防止旧租约和旧计划写入结果。提供商处置与进度使用同一事务。
+// Finish commits an observed action and its item outcome under the live
+// lease. A plan edit invalidates work before operation submission. Once a
+// relogin is attached, the original item tracks it through verification.
+//
+// The plan and item locks precede conditional provider changes. If the
+// lease expires before saving progress, rollback also cancels the provider
+// write. Only a committed change publishes a fresh scheduler snapshot,
+// keeping failed and interrupted observations invisible to new requests.
 func (s *MaintenanceStore) Finish(ctx context.Context, work provider.MaintenanceWork, update provider.MaintenanceUpdate) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
+	// Roll back the operation link together with its provider update if
+	// the lease expires or the run cannot record the same outcome.
 	defer func() { _ = tx.Rollback() }()
-	if update.Stage == "verify" && update.ReplacementID > 0 {
-		// 替换账号引用可能更新多个计划。先串行取得这类事务的锁，再锁单个计划。
-		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('tokenrouter:provider-maintenance-replacements', 0))`); err != nil {
-			return err
-		}
-	}
-	// 单次复检的配置冻结在轮次中，普通计划仍需核对当前版本。
+	// A single recheck uses the frozen draft. Recurring plans must still
+	// match the current revision until an operation has been submitted.
 	plan := work.Plan
 	if work.Trigger != provider.MaintenancePelican {
 		plan, err = readMaintenancePlan(ctx, tx, work.Plan.ID, true)
@@ -125,12 +149,21 @@ func (s *MaintenanceStore) Finish(ctx context.Context, work provider.Maintenance
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+	// Only committed health changes belong in the scheduler cache. Polling
+	// a pending relogin changes the item alone and needs no publication.
 	if changedID > 0 {
 		s.providers.afterChangeDetached(ctx, changedID)
 	}
 	return nil
 }
 
+// saveMaintenanceUpdate persists progress without changing account bindings.
+// Missing observations and probe evidence retain the previous values across
+// polling rounds. A final outcome releases the lease and records completion.
+//
+// The lease must still be live at this write, even after a successful
+// provider change earlier in the transaction. Returning a conflict lets the
+// owner roll back both changes together so another worker can retry.
 func saveMaintenanceUpdate(ctx context.Context, tx *sql.Tx, work provider.MaintenanceWork, item provider.MaintenanceItem, update provider.MaintenanceUpdate) error {
 	result := update.MaintenanceResult
 	if result.Stage == "" {
@@ -148,9 +181,6 @@ func saveMaintenanceUpdate(ctx context.Context, tx *sql.Tx, work provider.Mainte
 		state = "finished"
 	} else if item.OperationID != "" {
 		state = "running"
-	}
-	if update.ReplacementID > 0 {
-		item.ReplacementID = update.ReplacementID
 	}
 	guard := update.Guard
 	if guard.Revision == 0 {
@@ -171,10 +201,10 @@ func saveMaintenanceUpdate(ctx context.Context, tx *sql.Tx, work provider.Mainte
 	saved, err := tx.ExecContext(ctx, `
 		UPDATE provider_maintenance_items
 		SET stage=$3, state=$4, result=$5, observed=$6, operation_id=NULLIF($7,'')::uuid,
-			replacement_id=NULLIF($8::bigint,0), next_at=COALESCE($9::timestamptz,now()), lease=NULL, lease_until=NULL,
+			next_at=COALESCE($8::timestamptz,now()), lease=NULL, lease_until=NULL,
 			finished_at=CASE WHEN $4='finished' THEN now() END
 		WHERE id=$1 AND lease=$2::uuid AND lease_until>clock_timestamp()`,
-		work.ID, work.Lease, result.Stage, state, string(raw), string(observed), item.OperationID, item.ReplacementID, next)
+		work.ID, work.Lease, result.Stage, state, string(raw), string(observed), item.OperationID, next)
 	if err != nil {
 		return err
 	}
@@ -182,19 +212,5 @@ func saveMaintenanceUpdate(ctx context.Context, tx *sql.Tx, work provider.Mainte
 	if err == nil && count != 1 {
 		return provider.ErrMaintenanceChanged
 	}
-	return err
-}
-
-// replaceMaintenanceProvider 使用重登执行器已核实的替换关系更新所有指定账号的计划。
-func replaceMaintenanceProvider(ctx context.Context, tx *sql.Tx, oldID, newID int64) error {
-	_, err := tx.ExecContext(ctx, `
-		UPDATE provider_maintenance_plans p SET draft=jsonb_set(p.draft,'{provider_ids}',(
-			SELECT jsonb_agg(id ORDER BY pos) FROM (
-				SELECT CASE WHEN value::bigint=$1 THEN $2::bigint ELSE value::bigint END AS id, min(ord) AS pos
-				FROM jsonb_array_elements_text(p.draft->'provider_ids') WITH ORDINALITY a(value, ord)
-				GROUP BY 1
-			) ids
-		))
-		WHERE p.draft->>'scope'='providers' AND p.draft->'provider_ids' @> jsonb_build_array($1::bigint)`, oldID, newID)
 	return err
 }

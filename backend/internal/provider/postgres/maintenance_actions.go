@@ -13,9 +13,17 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/provider/operation"
 )
 
-const (
-	maintenance401Message = "Upstream HTTP 401: authentication rejected"
-)
+// maintenance_actions.go checks observed provider state under a row lock
+// before committing a maintenance action. Rechecks, relogin and scheduled
+// model tests can overlap with administrator changes. The provider revision,
+// authentication digest and group membership identify the observation the
+// worker is allowed to act on.
+//
+// A confirmed authentication failure attaches one operation to the same
+// provider. The initial checkpoint, item link and any promotion of a temporary
+// 401 share the enclosing transaction. A verified response clears only that
+// authentication incident, leaving the scheduling switch and unrelated
+// cooldowns under their existing owners.
 
 type maintenanceAccount struct {
 	record provider.Record
@@ -71,17 +79,19 @@ func readMaintenanceAccount(ctx context.Context, exec providerRowQueryer, id, gr
 	return account, err
 }
 
+// applyMaintenanceUpdate checks the lease owner's observation before
+// executing an action against the original provider. The caller owns the
+// surrounding transaction and publishes any changed record after commit.
+//
+// A model response cannot authorize an update after administrator edits,
+// membership changes or a different cooldown. Work without an observation
+// changes only item progress. A successful authentication check never opens
+// a disabled scheduling switch or redirects a plan to another provider.
 func (s *MaintenanceStore) applyMaintenanceUpdate(ctx context.Context, tx *sql.Tx, work provider.MaintenanceWork, item *provider.MaintenanceItem, update *provider.MaintenanceUpdate) (int64, error) {
-	if update.Stage == "verify" && update.ReplacementID > 0 {
-		return 0, replaceMaintenanceProvider(ctx, tx, item.ProviderID, update.ReplacementID)
-	}
 	if update.Guard.Revision == 0 {
 		return 0, nil
 	}
 	id, group := item.ProviderID, item.GroupID
-	if item.Stage == "verify" {
-		id, group = item.ReplacementID, 0
-	}
 	current, err := readMaintenanceAccount(ctx, tx, id, group, true)
 	markChanged := func() {
 		update.Stage, update.Outcome, update.Detail, update.Action = item.Stage, "skipped", "changed", ""
@@ -111,24 +121,15 @@ func (s *MaintenanceStore) applyMaintenanceUpdate(ctx context.Context, tx *sql.T
 		changed, err = clearMaintenance401(ctx, tx, &current.record, update)
 	case "record_401":
 		changed, err = s.recordMaintenance401(ctx, tx, &current.record)
-	case "replacement_401":
+	case "relogin_401":
 		changed, err = setMaintenance401(ctx, tx, id, update)
-	case "enable_replacement":
-		// 验证通过后再打开新账号的开关。上方的版本检查保证验证期间的配置修改优先。
-		if current.record.Status != provider.StatusActive {
-			markChanged()
-			return 0, nil
-		}
-		if !current.record.Schedulable {
-			_, err = tx.ExecContext(ctx, `UPDATE providers SET schedulable=true, updated_at=now() WHERE id=$1`, id)
-			changed = err == nil
-		}
 	case "suspend":
 		changed, err = s.suspendMaintenanceAccount(ctx, tx, id, group, current.guard)
 		if !changed && err == nil {
 			markChanged()
 		}
-		// 分组停调已经写入 outbox。
+		// A group suspension writes its own membership event. Avoid publishing
+		// a second provider event for that same committed change.
 		if changed && group > 0 {
 			return id, err
 		}
@@ -142,6 +143,14 @@ func (s *MaintenanceStore) applyMaintenanceUpdate(ctx context.Context, tx *sql.T
 	return id, nil
 }
 
+// attachMaintenanceRelogin joins an existing job or queues the complete
+// membership observed by a scheduled 401 probe. The provider lock and the
+// active-operation index prevent two independent logins for the same row.
+//
+// Only a newly admitted relogin may promote an expired authentication pause
+// to the persistent 401 recorded in its checkpoint. A concurrent manual job
+// keeps its original checkpoint. The enclosing transaction stores the item
+// link with the operation so a restart resumes the same UUID.
 func (s *MaintenanceStore) attachMaintenanceRelogin(ctx context.Context, tx *sql.Tx, work provider.MaintenanceWork, item *provider.MaintenanceItem, update *provider.MaintenanceUpdate, current maintenanceAccount) (bool, error) {
 	if !current.record.AllowsMaintenanceAuthCheck() || !provider.HasMaintenance401(&current.record) {
 		markMaintenanceChanged(update)
@@ -154,7 +163,7 @@ func (s *MaintenanceStore) attachMaintenanceRelogin(ctx context.Context, tx *sql
 			deferMaintenanceRelogin(update, s.providers.options.Now())
 			return false, nil
 		}
-		if update.CredentialVersion == "" {
+		if update.CredentialVersion == "" || update.Relogin == nil || update.Relogin.ProviderID != item.ProviderID {
 			markMaintenanceChanged(update)
 			return false, nil
 		}
@@ -168,9 +177,15 @@ func (s *MaintenanceStore) attachMaintenanceRelogin(ctx context.Context, tx *sql
 				return false, nil
 			}
 		}
+		// Persist the membership seen by the probe together with its credential
+		// version before the job can become visible to another worker.
+		data, marshalErr := json.Marshal(update.Relogin)
+		if marshalErr != nil {
+			return false, marshalErr
+		}
 		job, err = enqueueOperation(ctx, tx, operation.Job{
 			Kind: operation.Relogin, ProviderID: item.ProviderID, ProviderName: item.ProviderName,
-			ExpectedCredentialVersion: update.CredentialVersion,
+			ExpectedCredentialVersion: update.CredentialVersion, Data: data,
 		})
 		created = true
 	}
@@ -189,12 +204,14 @@ func (s *MaintenanceStore) attachMaintenanceRelogin(ctx context.Context, tx *sql
 	return false, nil
 }
 
+// previousMaintenanceReloginFailed suppresses another automatic attempt for
+// the same observed provider revision. Both login and verification failures
+// now belong to the selected provider's original maintenance item.
 func previousMaintenanceReloginFailed(ctx context.Context, tx *sql.Tx, id, revision int64) (bool, error) {
 	var blocked bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS (
-		SELECT 1 FROM provider_maintenance_items WHERE (
-			(provider_id=$1 AND stage='relogin') OR (replacement_id=$1 AND stage='verify')
-		) AND state='finished' AND operation_id IS NOT NULL
+		SELECT 1 FROM provider_maintenance_items WHERE provider_id=$1
+			AND stage IN ('relogin','verify') AND state='finished' AND operation_id IS NOT NULL
 			AND (observed->>'Revision')::bigint=$2 AND result->>'outcome' IN ('failed','needs_action')
 	)`, id, revision).Scan(&blocked)
 	return blocked, err
@@ -209,6 +226,9 @@ func deferMaintenanceRelogin(update *provider.MaintenanceUpdate, now time.Time) 
 	update.RetryAt = now.Add(15 * time.Second)
 }
 
+// clearMaintenance401 recovers a confirmed authentication incident. A later
+// temporary window or a nonauthentication pause stays in place. The caller
+// holds the original provider lock and has rechecked the probe guard.
 func clearMaintenance401(ctx context.Context, tx *sql.Tx, record *provider.Record, update *provider.MaintenanceUpdate) (bool, error) {
 	if !provider.HasMaintenance401(record) {
 		markMaintenanceChanged(update)
@@ -219,22 +239,28 @@ func clearMaintenance401(ctx context.Context, tx *sql.Tx, record *provider.Recor
 		error_message=CASE WHEN status='error' THEN '' ELSE error_message END,
 		temp_unschedulable_until=CASE WHEN $2 THEN NULL ELSE temp_unschedulable_until END,
 		temp_unschedulable_reason=CASE WHEN $2 THEN NULL ELSE temp_unschedulable_reason END
-		WHERE id=$1`, record.ID, provider.HasMaintenance401Cooldown(record))
+		WHERE id=$1`, record.ID, !update.KeepCooldown && provider.HasMaintenance401Cooldown(record))
 	return err == nil, err
 }
 
+// setMaintenance401 records the confirmed rejection without reopening or
+// closing the scheduling switch. The returned revision identifies this
+// incident for subsequent automatic-attempt suppression.
 func setMaintenance401(ctx context.Context, tx *sql.Tx, id int64, update *provider.MaintenanceUpdate) (bool, error) {
 	err := tx.QueryRowContext(ctx, `UPDATE providers SET status='error', error_message=$2, updated_at=now()
-		WHERE id=$1 RETURNING pelican_candy_revision`, id, maintenance401Message).Scan(&update.Guard.Revision)
+		WHERE id=$1 RETURNING pelican_candy_revision`, id, provider.Maintenance401Message).Scan(&update.Guard.Revision)
 	return err == nil, err
 }
 
+// recordMaintenance401 adds a temporary authentication pause to an active
+// provider. An existing pause or disabled switch wins the conditional
+// write, preserving the administrator's decision or another health window.
 func (s *MaintenanceStore) recordMaintenance401(ctx context.Context, tx *sql.Tx, record *provider.Record) (bool, error) {
 	result, err := tx.ExecContext(ctx, `UPDATE providers SET temp_unschedulable_until=now()+($2::bigint * interval '1 second'),
 		temp_unschedulable_reason=$3, updated_at=now()
 		WHERE id=$1 AND status='active' AND schedulable
 			AND (temp_unschedulable_until IS NULL OR temp_unschedulable_until<=now())`,
-		record.ID, int(s.cooldown/time.Second), maintenance401Message)
+		record.ID, int(s.cooldown/time.Second), provider.Maintenance401Message)
 	if err != nil {
 		return false, err
 	}

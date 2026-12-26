@@ -94,7 +94,7 @@ func (r *executionProviderStore) BatchUpdateLastUsed(ctx context.Context, update
 	return r.data.BatchUpdateLastUsed(ctx, updates)
 }
 
-// SetError delegates error status, message, and scheduling disablement to
+// SetError delegates error status, message, and scheduling policy to
 // provider storage. The store writes state before its event attempt, then
 // synchronizes the current provider snapshot used by selection.
 func (r *executionProviderStore) SetError(ctx context.Context, id int64, errorMsg string) error {

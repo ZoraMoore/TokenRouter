@@ -1045,6 +1045,9 @@ export interface ProviderReloginPreviewItem {
   name: string // Selected provider name.
   eligible: boolean // Relogin eligibility flag.
   reason?: string // Server-reported eligibility reason.
+  // Binding identifies the membership checked during preview. Ineligible
+  // items have no value and cannot authorize a later submission.
+  binding?: string
 }
 
 // ProviderOperation describes a persisted relogin or traffic-push task that the admin can query.

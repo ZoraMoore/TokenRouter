@@ -104,8 +104,9 @@ func (r *ProviderStore) updateProvider(ctx context.Context, provider *acctcore.R
 // values while the managed-Extra merge still locks the row.
 //
 // The managed merge carries current Ollama values according to identity
-// rather than accepting stale caller observations. Error status writes
-// schedulable=false, while dedicated runtime columns keep their database
+// rather than accepting stale caller observations. Confirmed OpenAI OAuth
+// 401 errors retain the scheduling switch. Other errors close it, while
+// dedicated runtime columns keep their database
 // values because this builder omits them. The supplied record receives the
 // merged values before Save completes, and the caller owns the surrounding
 // transaction and event write.
@@ -128,10 +129,9 @@ func (r *ProviderStore) updateLockedProvider(ctx context.Context, client *dbent.
 	provider.Extra = extra
 
 	schedulable := provider.Schedulable
-	if provider.Status == acctcore.StatusError {
-		// Persist error status and the disabled switch together so a subsequent
-		// state-only recovery still requires its own scheduling decision before
-		// eligibility returns.
+	if provider.Status == acctcore.StatusError && !acctcore.HasMaintenance401(provider) {
+		// A concurrent edit during relogin must retain the existing switch.
+		// Other error categories require an explicit scheduling decision after recovery.
 		schedulable = false
 	}
 

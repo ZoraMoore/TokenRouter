@@ -664,6 +664,8 @@ describe('admin ProvidersView select all filtered results', () => {
     expect(runIQStateProbe).toHaveBeenCalledTimes(3)
   })
 
+  // The eligible account comes from the last page of a full selection.
+  // History must show that same ID when the relogin completes.
   it('previews relogin for the full selection and tracks eligible accounts after confirmation', async () => {
     const rows = makeProviders(45)
     listProviders.mockImplementation(async (_page: number, pageSize: number) => ({
@@ -678,6 +680,7 @@ describe('admin ProvidersView select all filtered results', () => {
         provider_id: row.id,
         name: row.name,
         eligible: row.id === 45,
+        binding: row.id === 45 ? 'confirmed-membership' : undefined,
         reason: row.id === 45 ? undefined : 'Account requires manual authorization',
       })),
     })
@@ -708,7 +711,7 @@ describe('admin ProvidersView select all filtered results', () => {
 
     await wrapper.get('[data-testid="confirm-provider-relogin"]').trigger('click')
     await flushPromises()
-    expect(startRelogin).toHaveBeenCalledExactlyOnceWith([45])
+    expect(startRelogin).toHaveBeenCalledExactlyOnceWith([45], { 45: 'confirmed-membership' })
     expect(getOperation.mock.calls[0][0]).toBe('relogin-45')
     expect(wrapper.text()).toContain('admin.providers.operations.states.needs_action')
     expect(wrapper.text()).toContain('Open the authorization dialog')
@@ -716,7 +719,7 @@ describe('admin ProvidersView select all filtered results', () => {
     const close = wrapper.findAll('button').find((button) => button.text() === 'common.close')
     await close!.trigger('click')
     listOperations.mockResolvedValue({
-      operations: [{ ...operation, state: 'succeeded', result: { provider_id: 451 } }],
+      operations: [{ ...operation, state: 'succeeded', result: { provider_id: 45 } }],
     })
     await wrapper.get('[title="admin.providers.moreActions"]').trigger('click')
     const history = Array.from(document.body.querySelectorAll('button')).find(
@@ -726,7 +729,7 @@ describe('admin ProvidersView select all filtered results', () => {
     history!.click()
     await flushPromises()
     expect(wrapper.text()).toContain('admin.providers.operations.states.succeeded')
-    expect(wrapper.text()).toContain('#451')
+    expect(wrapper.text()).toContain('#45')
     expect(startRelogin).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })

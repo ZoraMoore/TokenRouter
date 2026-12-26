@@ -226,17 +226,26 @@ RequestLogger
   - 错误 reason 属 `UPSTREAM_USAGE_*` 命名空间，覆盖提供商无效或禁用、协议不支持、认证失败、钱包不可用、钱包认证失败、限流、超时、响应格式错误、网络错误和身份变化。
   - 查询完全只读，不写入提供商、Extra、调度快照或计费记录，响应和审计 body 不含 API Key。前端仅点击触发，成功结果按管理员隔离缓存在 `sessionStorage` 5 分钟，规则见 [API Key 上游用量查询](upstream_usage.md)。
 
+<a id="provider_relogin"></a>
 ### 提供商操作任务
 
 | 接口 | 输入和返回 |
 | --- | --- |
-| `POST /api/v1/admin/providers/relogin/preview` | 接受 `provider_ids`，返回 `items`。每项包含 `provider_id`、`name`、`eligible` 和可选的 `reason`。 |
-| `POST /api/v1/admin/providers/relogin` | 接受 `provider_ids`，逐项复核后返回 HTTP 202、`operations` 和 `skipped`。 |
+| `POST /api/v1/admin/providers/relogin/preview` | 接受 `provider_ids`，返回 `items`。每项包含 `provider_id`、`name`、`eligible`，可重登项带有 `binding`，跳过项带有 `reason`。 |
+| `POST /api/v1/admin/providers/relogin` | 接受 `provider_ids`。确认窗口按原 ID 回传 `bindings`，服务端跳过与预览不符的项。仅提交 ID 的客户端以提交时核对的身份为准。返回 HTTP 202、`operations` 和 `skipped`。 |
+| `POST /api/v1/admin/providers/:id/apply-oauth-credentials` | Revive 以稳定的 `Idempotency-Key` 提交 `type=oauth` 和 `credentials`，成功时返回 `data.id`，值与路径中的原 ID 一致。 |
 | `POST /api/v1/admin/providers/:id/traffic-push` | 接受 `group_ids`（1 至 100 个分组 ID），也接受单组客户端的 `group_id`。校验提供商与分组后返回 HTTP 202 及任务。任务在所选分组内从另一类账号迁入会话，EDU 和 Gmail 互为来源。账号和来源分组 ID 集合相同的在途推流复用原任务，其他在途操作返回 409。 |
 | `GET /api/v1/admin/providers/operations/:id` | 返回指定任务。 |
 | `GET /api/v1/admin/providers/operations` | 返回最近 100 项任务。可通过 `provider_id` 查看单个账号的记录。 |
 
-任务状态有 `queued`、`running`、`succeeded`、`failed`、`needs_action`。重登成功的 `result.provider_id` 是恢复后的账号 ID。推流结果中的 `migrated_sessions`、`successful_requests` 和 `peak_concurrency` 分别为迁移会话数、成功请求数和观察到的峰值并发。执行步骤见[提供商维护](../operations/provider_maintenance.md#provider_operations)。
+任务状态有 `queued`、`running`、`succeeded`、`failed`、`needs_action`。重登成功时 `result.provider_id` 等于入队的 `provider_id`。推流结果中的 `migrated_sessions`、`successful_requests` 和 `peak_concurrency` 分别为迁移会话数、成功请求数和观察到的峰值并发。执行步骤见[提供商维护](../operations/provider_maintenance.md#provider_operations)。
+
+**Revive 重登合同**
+
+1. 服务端用[现有密钥](configuration.md#提供商一键重登)发送 Bearer 请求。`GET /api/v1/accounts` 同时传完整 `email`、原 `provider_id`、`workspace_id`，从第 1 页开始，每页 100 项。匹配唯一档案后回读详情，核对工作区和 ChatGPT 用户。档案 ID 与工作区 ID 分开保存。
+2. `POST /api/v1/accounts/{account_id}/relogins` 只发送 `provider_id`、`workspace_id`、`chatgpt_user_id`。HTTP 202 表示受理。只接受与操作 ID 一致的相对路径 `/api/v1/operations/{operation_id}`。状态 `queued`、`running`、`waiting_sync` 继续轮询。失败、取消和需人工处理的终态显示可公开的 `last_error`。
+3. 回调须同时匹配邮箱、工作区、ChatGPT 用户、OpenAI OAuth 类型和路径 ID。凭据补丁只接受授权字段，拒绝业务配置和 `extra` 覆盖。重放记录只保存原 ID，原记录缺失返回 404，身份冲突、在途冲突或更新的授权返回 409。凭据写入、[调度恢复与模型复检](../operations/provider_maintenance.md#provider_operations)分别确认。
+4. `RELOGIN_TARGET_CHANGED` 触发只读预检，原任务终止。`RELOGIN_TARGET_REQUIRED`、`RELOGIN_PROVIDER_NOT_FOUND` 和 `IDENTITY_MISMATCH` 要求核对原档案。`ACCOUNT_BUSY` 和 `SUPERSEDED` 保留在途操作或更新的授权。HTTP 401、403、422 分别提示核对密钥、权限或请求字段。旧协议收到 `RELOGIN_PROTOCOL_UPGRADE_REQUIRED` 时保留原记录并提示更新后端。
 
 推流任务读取到目标账号的并发上限后，`result.target_concurrency` 返回该上限，`result.unconfirmed_sessions` 返回已迁入却尚未观察到首次成功请求的会话数。同一会话完成多次请求时，待确认会话数减少一次。排队等待执行的任务和早期历史记录可以省略这两个字段。
 
@@ -254,7 +263,7 @@ RequestLogger
 | `GET /plans/:id/runs` | 计划最近 30 轮结果 |
 | `GET /runs/:id` | 账号总数、已完成数、运行中数、未结束数及每个账号的明细 |
 
-未结束数包括等待和运行中的账号。管理员明细包含状态、阶段、上游 HTTP 状态、可用的探针结果和糖果答案。`probe` 记录首发和续接的 HTTP 状态。处于 `candy` 阶段时，`http_status` 记录糖果题的 HTTP 状态。重登明细还包含操作编号及已核对的新账号 ID。[执行规则](../operations/provider_maintenance.md#maintenance_schedules)
+未结束数包括等待和运行中的账号。管理员明细包含状态、阶段、上游 HTTP 状态、可用的探针结果和糖果答案。`probe` 记录首发和续接的 HTTP 状态。处于 `candy` 阶段时，`http_status` 记录糖果题的 HTTP 状态。重登明细保留原 `provider_id` 和操作编号。仅历史记录可能带有 `replacement_id`。[执行规则](../operations/provider_maintenance.md#maintenance_schedules)
 
 ### 账号智商测试
 

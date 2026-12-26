@@ -5,21 +5,37 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 
+	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/provider/operation"
 )
+
+// operations.go persists provider job admission, worker checkpoints and
+// administrator-visible progress. The partial unique index permits one active
+// job per provider. A concurrent insert returns that job with its original
+// identity, even if the new request supplied different admission evidence.
+//
+// A relogin has two checkpoint writers. The worker records remote progress
+// while the credential callback records the applied credential version in
+// the same transaction as its provider update. Preserving that receipt across
+// worker saves covers callbacks that finish before the submission response
+// reaches the worker. Other operation kinds replace their checkpoints directly.
 
 const (
 	jobFields = "id, provider_id, provider_name, group_id, group_ids, kind, state, stage, message, checkpoint, result, expected_credential_version"
 )
 
-// OperationStore 持久化提供商操作、处理进度和恢复数据。
+// OperationStore persists provider operations and restricts claims to local capabilities.
 type OperationStore struct {
-	db *sql.DB
+	db *sql.DB // shared operation database
+	// A node without a Revive key can retire historical checkpoints while
+	// leaving current operations untouched for a configured worker.
+	excludedReloginProtocol string
 }
 
 type jobScanner interface {
@@ -31,23 +47,39 @@ func NewOperationStore(db *sql.DB) *OperationStore {
 	return &OperationStore{db: db}
 }
 
+// WithoutRevive returns a store that excludes current relogins from worker
+// claims. Admission reads, ordinary traffic jobs and manual review of
+// incompatible checkpoints remain available on an unconfigured node.
+func (s *OperationStore) WithoutRevive() *OperationStore {
+	return &OperationStore{db: s.db, excludedReloginProtocol: strconv.Itoa(provider.ReloginProtocol)}
+}
+
 // Enqueue 复用同账号的在途任务，返回记录供调用方核对操作类型和分组。
 func (s *OperationStore) Enqueue(ctx context.Context, job operation.Job) (operation.Job, error) {
 	return enqueueOperation(ctx, s.db, job)
 }
 
-// enqueueOperation 也允许定时任务在保存账号进度的事务中登记重登。
+// enqueueOperation inserts an operation together with its initial checkpoint.
+// Scheduled work supplies its enclosing transaction so the maintenance item
+// and its operation reference commit together. Manual requests use the pool.
+//
+// An active provider conflict returns the existing row without changing its
+// checkpoint or UUID. That preserves the first accepted identity and the
+// remote idempotency key derived from that UUID when concurrent submissions
+// finish their previews in a different order.
 func enqueueOperation(ctx context.Context, exec providerRowQueryer, job operation.Job) (operation.Job, error) {
 	id, err := uuid.NewRandom()
 	if err != nil {
 		return operation.Job{}, err
 	}
+	// The checkpoint belongs to the initial insert so a crash immediately
+	// after admission cannot lose the binding selected for this job.
 	row := exec.QueryRowContext(ctx, `
-		INSERT INTO provider_operations (id, provider_id, provider_name, group_id, group_ids, kind, state, expected_credential_version)
-		VALUES ($1, $2, $3, $4, COALESCE($5::bigint[], ARRAY[]::bigint[]), $6, 'queued', $7)
+		INSERT INTO provider_operations (id, provider_id, provider_name, group_id, group_ids, kind, state, expected_credential_version, checkpoint)
+		VALUES ($1, $2, $3, $4, COALESCE($5::bigint[], ARRAY[]::bigint[]), $6, 'queued', $7, COALESCE(NULLIF($8,'')::jsonb, '{}'::jsonb))
 		ON CONFLICT (provider_id) WHERE state IN ('queued', 'running')
 		DO UPDATE SET provider_id = EXCLUDED.provider_id
-		RETURNING `+jobFields, id, job.ProviderID, job.ProviderName, job.GroupID, pq.Array(job.GroupIDs), job.Kind, job.ExpectedCredentialVersion)
+		RETURNING `+jobFields, id, job.ProviderID, job.ProviderName, job.GroupID, pq.Array(job.GroupIDs), job.Kind, job.ExpectedCredentialVersion, string(job.Data))
 	return scanJob(row)
 }
 
@@ -61,22 +93,37 @@ func activeOperation(ctx context.Context, exec providerRowQueryer, providerID in
 		FROM provider_operations WHERE provider_id = $1 AND state IN ('queued', 'running')`, providerID))
 }
 
-// Claim 找到下一项已到执行时间的任务。running 也可续跑，调用方须持同类数据库锁。
+// Claim resumes a due operation under the caller's lock for this kind.
+// Nodes without a Revive key leave supported relogins to configured nodes.
+// Unversioned legacy rows are still eligible for manual review.
 func (s *OperationStore) Claim(ctx context.Context, kind operation.Kind) (operation.Job, error) {
 	return scanJob(s.db.QueryRowContext(ctx, `
 		UPDATE provider_operations SET state = 'running', message = ''
 		WHERE id = (
 			SELECT id FROM provider_operations
 			WHERE kind = $1 AND state IN ('queued', 'running') AND next_at <= now()
+				AND ($2::text = '' OR kind <> 'relogin' OR checkpoint->>'protocol' IS DISTINCT FROM $2)
 			ORDER BY next_at, created_at, id LIMIT 1
 		)
-		RETURNING `+jobFields, kind))
+		RETURNING `+jobFields, kind, s.excludedReloginProtocol))
 }
 
-// SaveCheckpoint 在外部调用前持久化阶段和续跑数据。
+// SaveCheckpoint advances a running job while retaining a committed apply
+// receipt. A missing or finished job rejects the save, so the caller cannot
+// proceed to its next external action after losing ownership.
+//
+// Revive can send credentials while a worker still awaits the accepted
+// response. The row update merges the receipt from the latest locked value,
+// preventing a delayed worker from erasing the version needed to distinguish
+// an applied callback from a newer authorization.
 func (s *OperationStore) SaveCheckpoint(ctx context.Context, id, stage string, data json.RawMessage) error {
+	// Only the credential transaction owns the receipt. Worker snapshots may
+	// predate that transaction or contain an earlier view of the same row.
 	updated, err := s.db.ExecContext(ctx, `
-		UPDATE provider_operations SET stage = $2, checkpoint = $3::jsonb
+		UPDATE provider_operations SET stage = $2, checkpoint = CASE
+			WHEN kind = 'relogin' AND checkpoint ? 'receipt'
+				THEN jsonb_set($3::jsonb, '{receipt}', checkpoint->'receipt')
+			ELSE $3::jsonb END
 		WHERE id = $1 AND state = 'running'`, id, stage, string(data))
 	if err != nil {
 		return err

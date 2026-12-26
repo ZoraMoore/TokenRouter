@@ -122,3 +122,33 @@ func expireResponseRetryForTest(h *OpenAIResponseHealth, id int64) *response429C
 	clock.nanos.Store(0)
 	return clock
 }
+
+// TestOpenAIResponseHealthReloginPreservesIndependentBlocks exercises the
+// complete 401 handling path including the response fallback. An OAuth
+// rotation releases only the rejected grant, leaving other restrictions live.
+func TestOpenAIResponseHealthReloginPreservesIndependentBlocks(t *testing.T) {
+	for _, reason := range []string{"", "429", "auth_error", "provider_scheduling_threshold"} {
+		t.Run("additional_"+reason, func(t *testing.T) {
+			repo := &errorPolicyRepoStub{}
+			runtime := providercore.NewRuntimeBlockState(time.Now)
+			core := providercore.NewHealthService(repo, nil, providercore.HealthOptions{Block: runtime.BlockProviderScheduling})
+			health := &OpenAIResponseHealth{Health: &UpstreamHealth{Core: core}, Runtime: runtime}
+			row := &providercore.Record{
+				ID: 95, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth,
+				Status: providercore.StatusActive, Schedulable: true, Credentials: map[string]any{"access_token": "fixture-before"},
+			}
+			if reason != "" {
+				runtime.BlockProviderScheduling(row, time.Now().Add(time.Hour), reason)
+			}
+			decision := health.Apply(t.Context(), row, OpenAIResponseHealthInput{
+				Observation: HealthObservation{Status: http.StatusUnauthorized, Body: []byte(`{"error":{"message":"expired"}}`)},
+			})
+			require.True(t, decision.StopScheduling)
+			require.Equal(t, 1, repo.setErrCalls)
+			identity := func() string { return providercore.RefreshCredentialIdentity(row) }
+			require.True(t, runtime.Blocked(row.ID, identity))
+			row.Credentials["access_token"] = "fixture-after"
+			require.Equal(t, reason != "", runtime.Blocked(row.ID, identity))
+		})
+	}
+}

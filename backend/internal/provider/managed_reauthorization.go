@@ -6,59 +6,55 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 )
 
-// managed_reauthorization.go merges administrator-selected OAuth credentials
-// and performs subsequent provider cleanup.
-// Administrative reauthorization patches the submitted OAuth credentials into
-// existing credential settings before optional Extra and health cleanup, so
-// configured model mappings, whitelists, base URLs, and error rules survive
-// token rotation. Once an existing record is supplied, legacy switch
-// normalization and deprecated-key removal mutate Extra before the OAuth-kind
-// check, so rejection there can leave that caller-owned map changed. Request-ID
-// validation follows; credential saving starts after those checks succeed.
-// A missing existing record or non-OAuth target is rejected.
+// managed_reauthorization.go handles interactive administrator authorization.
+// A bound OpenAI membership uses the same credential-only patch and original
+// identity checks as a Revive callback. The interactive form also sends
+// profile metadata. Retaining the provider's current Extra keeps those values
+// from replacing business settings or recent consumption during login.
 //
-// After the configuration update succeeds, Extra merging, Grok marker reset,
-// error cleanup and optional token invalidation each have separate outcomes.
-// Failures in these later steps are logged and retain the saved credentials. A
-// successful error cleanup can replace the response record; otherwise the
-// earlier updated record is returned. This administrator-selected update does
-// not pass an ExpectedCredentials snapshot, while coordinated refresh uses its
-// own conditional publication path.
+// Other platforms have distinct authorization formats. They merge credential
+// settings, apply optional Extra updates and run their platform recovery.
+// Those writes have separate outcomes, so a failed cleanup can leave an
+// already committed grant in storage. An OpenAI authentication incident
+// instead requires a matching grant and error before recovery.
 
 // ManagedReauthorizationInput holds submitted type, credentials and Extra for
 // administrative OAuth reauthorization.
 type ManagedReauthorizationInput struct {
-	// Type is passed to Store.UpdateProvider; production Admin keeps the current
-	// provider kind when this requested string is empty.
+	// Type must match an OpenAI OAuth owner. Other platforms use the
+	// requested authorization kind in their administrative update.
 	Type string
-	// Credentials and Extra remain caller-owned writable maps during processing.
-	// Credential sanitization deletes temporary password, SSO and cookie keys in
-	// place; Extra normalization also changes its submitted map. Synchronize access
-	// to both input graphs until the administrative call returns.
-	// Credentials: submitted authentication object. Extra: submitted configuration
-	// object.
-	Credentials, Extra map[string]any
+	// Credentials carries the grant and any available account identifiers.
+	// Platform sanitizers can remove temporary login material in place.
+	Credentials map[string]any
+	// Extra carries optional platform settings. A bound OpenAI provider keeps
+	// its existing configuration. Other platforms can normalize this map in place.
+	Extra map[string]any
 }
 
-// Reauthorize merges administrator-selected credentials and then attempts
-// auxiliary maintenance. Nil existing records return ErrProviderNotFound;
-// non-OAuth targets are rejected after legacy Extra cleanup. The caller
-// supplies stable writable maps, a usable store and configured diagnostics.
+// Reauthorize saves administrator-selected credentials on the supplied
+// provider. A bound OpenAI account must prove the current membership even
+// when an interactive client omits the external callback's idempotency key.
+// Its credentials and any observed 401 are checked separately under lock.
 //
-// Request-ID validation can fail after earlier Extra cleanup changed the input.
-// Once validation passes, credential sanitization changes its map in place
-// before the configuration patch update, preserving unselected credential
-// settings such as model mappings and base URLs. A successful update is
-// followed by optional Extra merge, Grok marker reset, primary error cleanup
-// and optional OAuth token invalidation. Later failures are logged and retain
-// saved credentials. A successful nonnil error-clear record replaces the
-// response; otherwise the earlier saved record remains. No ExpectedCredentials
-// snapshot is passed on this reauthorization path.
+// Other credential formats use the configuration patch followed by optional
+// Extra and platform cleanup. Callers keep both input maps writable because
+// sanitization can remove temporary sign-in material and deprecated keys.
+// Failures in auxiliary cleanup retain earlier successful writes.
 func (s *ManagedRefreshService) Reauthorize(ctx context.Context, existing *Record, req ManagedReauthorizationInput) (*Record, error) {
 	if existing == nil {
 		return nil, ErrProviderNotFound
 	}
 	providerID := existing.ID
+	if existing.Platform == PlatformOpenAI {
+		if req.Type != ProviderTypeOAuth || existing.Type != ProviderTypeOAuth || existing.IsCredentialShadow() {
+			return nil, apperror.Conflict("IDENTITY_MISMATCH", "expected an OpenAI OAuth credential owner")
+		}
+		if existing.GetCredential("chatgpt_account_id") != "" || existing.GetCredential("chatgpt_user_id") != "" ||
+			req.Credentials["chatgpt_account_id"] != nil || req.Credentials["chatgpt_user_id"] != nil {
+			return s.reauthorizeOpenAI(ctx, existing, req)
+		}
+	}
 	DiscardDeprecatedProviderExtra(req.Extra)
 	if !existing.IsOAuth() {
 		return nil, apperror.BadRequest("NOT_OAUTH", "cannot apply oauth credentials to non-OAuth provider")
@@ -116,13 +112,15 @@ func (s *ManagedRefreshService) Reauthorize(ctx context.Context, existing *Recor
 	// Health cleanup follows credential and Extra attempts. A successful nonnil
 	// result becomes the response record; failure is logged and leaves the earlier
 	// configuration result selected.
-	if cleared, clearErr := s.options.Store.ClearProviderError(ctx, providerID); clearErr != nil {
-		s.options.Warn("apply_oauth_credentials.clear_error_failed",
-			"provider_id", providerID,
-			"err", clearErr,
-		)
-	} else if cleared != nil {
-		updatedProvider = cleared
+	if existing.Platform != PlatformOpenAI {
+		if cleared, clearErr := s.options.Store.ClearProviderError(ctx, providerID); clearErr != nil {
+			s.options.Warn("apply_oauth_credentials.clear_error_failed",
+				"provider_id", providerID,
+				"err", clearErr,
+			)
+		} else if cleared != nil {
+			updatedProvider = cleared
+		}
 	}
 
 	// Invalidate only after choosing the final response record and confirming
@@ -138,4 +136,45 @@ func (s *ManagedRefreshService) Reauthorize(ctx context.Context, existing *Recor
 	}
 
 	return updatedProvider, nil
+}
+
+// reauthorizeOpenAI verifies an interactive grant against the original
+// provider before saving it. The user's selected configuration stays intact
+// even when the authorization form also includes profile metadata. An active
+// Revive job rejects this separate writer.
+//
+// Recovery follows a fresh read of the applied grant. If an administrator
+// or another exchange changed it before that read, the original error
+// remains untouched. A successful recovery still leaves quota windows,
+// unrelated cooldowns and the scheduling switch in effect.
+func (s *ManagedRefreshService) reauthorizeOpenAI(ctx context.Context, existing *Record, req ManagedReauthorizationInput) (*Record, error) {
+	// The interactive form includes profile defaults that are independent
+	// of the selected OAuth authorization. Retain the stored provider metadata.
+	req.Extra = nil
+	update, err := openAICredentialPatch(existing, req)
+	if err != nil {
+		return nil, err
+	}
+	id, err := s.ApplyRelogin(ctx, existing, update)
+	if err != nil {
+		return nil, err
+	}
+	current, err := s.options.Store.GetProvider(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !update.target.MatchesProvider(current) || !update.alreadyApplied(current) {
+		return nil, apperror.Conflict("SUPERSEDED", "the stored authorization has changed")
+	}
+	if !verifiedRelogin401(existing) {
+		return current, nil
+	}
+	// A matching interactive exchange supplies its own direct confirmation.
+	// The recovery writer checks the current generation again before clearing.
+	state := newReloginCheckpoint(existing)
+	state.Receipt = &ReloginReceipt{Version: reloginCredentialVersion(current)}
+	if err := s.options.Relogin.RecoverRelogin(ctx, state); err != nil {
+		return nil, apperror.Conflict("RELOGIN_TARGET_CHANGED", "authentication recovery could not be confirmed")
+	}
+	return s.options.Store.GetProvider(ctx, id)
 }

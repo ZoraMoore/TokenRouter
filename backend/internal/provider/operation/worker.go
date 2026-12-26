@@ -9,6 +9,16 @@ import (
 	"time"
 )
 
+// worker.go claims and runs durable provider operations under a shared lock
+// for each operation kind. A claim can resume an interrupted running job.
+// Workers persist checkpoints before external actions and return delayed jobs
+// to the queue so other providers can make progress between polling attempts.
+//
+// Cancelling the worker leaves the last durable checkpoint available to the
+// next owner. A single execution timeout schedules another claim. Only
+// classified errors carry public details into history, since raw errors may
+// contain authentication data or the response from a remote service.
+
 const (
 	pollInterval = 3 * time.Second
 	runTimeout   = 4 * time.Minute
@@ -94,6 +104,13 @@ func (w *Worker) loop(ctx context.Context, kind Kind, run Runner) {
 	}
 }
 
+// process executes a single claim under a lock shared by workers of its
+// kind. A stopped process leaves the last checkpoint in place. A timed-out
+// claim can retry, but a classified terminal response remains authoritative.
+//
+// Checkpoint and finish calls use different time budgets so a slow upstream
+// cannot consume the time required to record its result. Releasing the lock
+// after that write prevents another owner from resuming the same stage early.
 func (w *Worker) process(ctx context.Context, kind Kind, run Runner) bool {
 	claimCtx, cancelClaim := context.WithTimeout(ctx, 5*time.Second)
 	defer cancelClaim()
@@ -101,6 +118,8 @@ func (w *Worker) process(ctx context.Context, kind Kind, run Runner) bool {
 	if !acquired {
 		return false
 	}
+	// Keep exclusive ownership through the final result write. An interrupted
+	// worker still releases the session lock for the next process.
 	defer unlock()
 	job, err := w.store.Claim(claimCtx, kind)
 	if err != nil {
@@ -127,12 +146,13 @@ func (w *Worker) process(ctx context.Context, kind Kind, run Runner) bool {
 	if ctx.Err() != nil {
 		return false
 	}
-	if errors.Is(runCtx.Err(), context.DeadlineExceeded) && err != nil {
-		err = RetryLater("任务将在下一轮继续")
+	if _, classified := PublicMessage(err); errors.Is(runCtx.Err(), context.DeadlineExceeded) && err != nil && !classified {
+		err = RetryLater("本次执行超时，将从已保存的阶段重试")
 	}
 	state, message, delay := outcome(err)
 	if state == Failed {
-		// 完整上游响应可能含凭据，任务日志记录对象和执行阶段供定位。
+		// Only identifiers and the phase at claim time belong in logs.
+		// An upstream response or transport error may contain credentials.
 		slog.Warn("提供商任务失败", "id", job.ID, "kind", job.Kind, "provider_id", job.ProviderID, "stage_at_claim", job.Stage)
 	}
 	finishCtx, cancelFinish := context.WithTimeout(ctx, 5*time.Second)
@@ -144,11 +164,17 @@ func (w *Worker) process(ctx context.Context, kind Kind, run Runner) bool {
 	return true
 }
 
+// outcome selects the persisted state, public message and retry delay.
+// Only errors classified by the job implementation may expose text to
+// administrators. Unknown failures keep a fixed explanation.
 func outcome(err error) (State, string, time.Duration) {
 	if err == nil {
 		return Succeeded, "", 0
 	}
 	if known, ok := errors.AsType[*publicError](err); ok {
+		if known.failed {
+			return Failed, known.message, 0
+		}
 		if known.retry > 0 {
 			return Queued, known.message, known.retry
 		}

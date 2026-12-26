@@ -206,10 +206,10 @@ import OAuthAuthorizationFlow from '@/components/provider/OAuthAuthorizationFlow
  * the current provider record.
  *
  * Exchanged authorization codes, Claude session cookies, Grok SSO cookies, and refresh tokens
- * persist through applyOAuthCredentials in a single request. That endpoint merges the new
- * credentials and extra metadata into the existing provider record, clears error state, and
- * invalidates cached tokens without overwriting unrelated fields such as model mappings or TLS
- * router bindings. Parent notification and dialog closure follow successful persistence.
+ * persist through applyOAuthCredentials in a single request. Bound OpenAI providers retain
+ * their membership, settings and unrelated limits during credential updates. Other platforms
+ * can also merge profile metadata. Parent notification and dialog closure follow successful
+ * persistence on the selected provider.
  */
 
 /**
@@ -472,9 +472,9 @@ const handleGenerateUrl = async () => {
  * prevents exchange. Entered state takes precedence over the composable session state where
  * that platform uses one.
  *
- * All platform branches persist through applyOAuthCredentials so new credentials and extra
- * metadata merge into the existing provider record and clear its error state in one request.
- * Success emits the returned provider before closing; failures remain in the platform error
+ * All platform branches persist through applyOAuthCredentials. The server verifies the
+ * membership of bound OpenAI accounts and limits recovery to a matching authentication error.
+ * Success emits the returned provider before closing. Failures remain in the platform error
  * state and use its corresponding feedback path.
  */
 const handleExchangeCode = async () => {

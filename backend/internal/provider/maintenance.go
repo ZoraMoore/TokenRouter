@@ -12,6 +12,17 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/pkg/apperror"
 )
 
+// maintenance.go defines scheduled provider checks and validates their
+// selection scopes. An authentication recheck may inspect an errored provider
+// whose scheduling switch is closed, while active providers require an open
+// switch for a normal scheduled check.
+//
+// Maintenance items retain the provider selected by each run, along with the
+// related operation identifier and observed test evidence. A historical
+// replacement identifier is read for past results and review. New work uses
+// the original membership through verification and leaves the plan selection
+// intact when authentication recovers.
+
 const (
 	MaintenanceRelogin = "relogin"
 	MaintenanceIQ      = "iq"
@@ -93,12 +104,14 @@ type MaintenanceRunDetail struct {
 	Items []MaintenanceItem `json:"items"`
 }
 
-// MaintenanceItem 记录本轮账号状态和重登操作编号。
+// MaintenanceItem records the original selection and its durable operation.
 type MaintenanceItem struct {
 	MaintenanceTarget
 	MaintenanceResult
-	State         string     `json:"state"`
-	OperationID   string     `json:"operation_id,omitempty"`
+	State       string `json:"state"`
+	OperationID string `json:"operation_id,omitempty"`
+	// ReplacementID preserves historical results for display only. Resuming
+	// an unfinished item with this field requires manual review.
 	ReplacementID int64      `json:"replacement_id,omitempty"`
 	FinishedAt    *time.Time `json:"finished_at,omitempty"`
 }
@@ -325,7 +338,9 @@ func maintenanceIDs(ids []int64, limit int) ([]int64, bool) {
 	return result, true
 }
 
-// AllowsMaintenanceAuthCheck 判断账号状态是否允许定向复检。记录持久错误时系统会关闭调度开关。
+// AllowsMaintenanceAuthCheck admits targeted checks of errored providers,
+// including those with a closed scheduling switch. Active providers require
+// the administrator's switch to be open before a routine check.
 func (r *Record) AllowsMaintenanceAuthCheck() bool {
 	return r.Status == StatusError || r.Status == StatusActive && r.Schedulable
 }
@@ -338,7 +353,7 @@ func HasMaintenance401(record *Record) bool {
 	return verifiedRelogin401(record) || record.Status == StatusActive && HasMaintenance401Cooldown(record)
 }
 
-// HasMaintenance401Cooldown 区分认证冷却和其他原因的临时停调。
+// HasMaintenance401Cooldown distinguishes authentication pauses from unrelated provider cooldowns.
 func HasMaintenance401Cooldown(record *Record) bool {
-	return record.TempUnschedulableUntil != nil && relogin401Pattern.MatchString(strings.ToLower(strings.TrimSpace(record.TempUnschedulableReason)))
+	return record.TempUnschedulableUntil != nil && IsRelogin401Message(record.TempUnschedulableReason)
 }

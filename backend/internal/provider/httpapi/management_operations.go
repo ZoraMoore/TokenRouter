@@ -427,12 +427,9 @@ var ManagementOperations = map[string]*adminapi.Operation{
 		ID:     "providers.apply_oauth_credentials.create",
 		Module: "providers",
 		Title:  "Apply OAuth Credentials",
-		Description: "ApplyOAuthCredentials strictly binds reauthorization values and delegates saving, Extra " +
-			"merging and recovery to ManagedRefreshService. Deprecated settings are removed before " +
-			"dispatch; lookup failure returns 404 and completed use-case results receive runtime " +
-			"presentation. Omitted body fields follow the HTTP handler defaults; explicit null and empty " +
-			"collections retain their documented meanings. Browser confirmation by the token owner is " +
-			"required.",
+		Description: "Update OAuth credentials on an existing provider. Keyed OpenAI callbacks verify the " +
+			"original membership and return its ID. Interactive reauthorization can include platform metadata. " +
+			"Browser confirmation by the token owner is required.",
 		Method:      "POST",
 		Path:        "/api/v1/admin/providers/:id/apply-oauth-credentials",
 		Sensitive:   true,
@@ -1043,7 +1040,7 @@ var ManagementOperations = map[string]*adminapi.Operation{
 		Title:   "Start provider relogin",
 		TitleZH: "启动提供商一键重登",
 		Description: "Select the provider rows and open One-click Relogin. " +
-			"Review eligibility before submitting the jobs, which can remove old upstream bindings and replace provider accounts. " +
+			"Review eligibility before updating OAuth credentials on the selected provider IDs. " +
 			"Use providers.operations.list to check progress.",
 		Method:      "POST",
 		Path:        "/api/v1/admin/providers/relogin",

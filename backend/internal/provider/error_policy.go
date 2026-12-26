@@ -183,21 +183,24 @@ func (s *HealthService) CheckErrorPolicy(ctx context.Context, provider *Record, 
 // provider record. Storage failure is logged after the notification and returns
 // without reporting persistent success.
 //
-// The blocker receives a zero deadline and the auth_error reason; its
-// implementation decides platform eligibility and any default runtime lifetime.
+// The blocker receives a zero deadline. A recognized OAuth 401 is scoped
+// to the rejected grant. Other account failures retain a provider-wide block.
 // The store owns error status, scheduling effects and publication. This command
 // neither rolls back an earlier notification nor returns storage failure to its
 // caller.
 func (s *HealthService) ApplyAuthenticationFailure(ctx context.Context, provider *Record, errorMsg string) {
-	// The repository also disables the stored scheduling switch and publishes
-	// health separately. Notify first so the configured blocker can act before
-	// those storage and publication operations complete.
-	s.notifyProviderSchedulingBlocked(provider, time.Time{}, "auth_error")
+	// Authentication blocks follow the rejected OpenAI OAuth grant. Publish
+	// before the storage call so selection can stop using that grant immediately.
+	reason := "auth_error"
+	if provider.Platform == PlatformOpenAI && provider.Type == ProviderTypeOAuth && IsRelogin401Message(errorMsg) {
+		reason = "oauth_401"
+	}
+	s.notifyProviderSchedulingBlocked(provider, time.Time{}, reason)
 	if err := s.providerRepo.SetError(ctx, provider.ID, errorMsg); err != nil {
 		s.options.Warn("provider_set_error_failed", "provider_id", provider.ID, "error", err)
 		return
 	}
-	s.options.Warn("provider_disabled_auth_error", "provider_id", provider.ID, "error", errorMsg)
+	s.options.Warn("provider_disabled_auth_error", "provider_id", provider.ID)
 }
 
 // ApplyCustomErrorCode prefixes the upstream message with its matched status and
