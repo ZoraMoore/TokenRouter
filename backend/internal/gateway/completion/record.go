@@ -622,7 +622,7 @@ func (s *Recorder) RecordOpenAI(ctx context.Context, input *Input) error {
 }
 
 // resolvePreliminaryFunding selects subscription evidence and the rates used
-// before peak pricing and settlement. Callers supply a private key copy and
+// before peak pricing and settlement. Callers supply a nonnil captured key and
 // the payer identity after loading current billing settings.
 //
 // Funding mode first decides whether to retain, ignore, or infer a subscription.
@@ -648,11 +648,7 @@ func (s *Recorder) resolvePreliminaryFunding(
 		funding.subscriptionMultiplier = groupDefault
 		funding.balanceMultiplier = groupDefault
 		if funding.subscription == nil {
-			// Keep the rate and its origin together for both protocol paths.
-			// A numeric comparison would miss an override equal to the default.
-			selected := s.resolveUserGroupRateMultiplier(ctx, userID, *key.GroupID, groupDefault)
-			funding.balanceMultiplier = selected.Multiplier
-			key.personalRate = selected.Personal
+			funding.balanceMultiplier = s.resolveUserGroupRateMultiplier(ctx, userID, *key.GroupID, groupDefault)
 		}
 	}
 	if key.GroupID != nil && key.Group != nil && funding.subscription == nil {

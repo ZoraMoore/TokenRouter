@@ -2069,30 +2069,32 @@ func TestOpenAIGatewayServiceRecordUsage_MissingPricingRecordsZeroCostUsageLog(t
 	require.Zero(t, billingRepo.LastCmd.ProviderQuotaCost)
 }
 
-// TestAstraPersonalRate checks the amount sent to the funds store with and
-// without individual agreements. Repeated calls exercise the cached selection,
-// including a personal rate numerically identical to the public group rate.
-func TestAstraPersonalRate(t *testing.T) {
+// TestTokenBalanceRates checks the same unit price under inherited and
+// explicit balance rates. A subsequently configured model price applies to
+// every payer regardless of the group ID or the source of their rate.
+func TestTokenBalanceRates(t *testing.T) {
 	const astra = "gpt-6.3-astra"
 	for _, tc := range []struct {
 		name     string   // pricing policy case
 		model    string   // billing model identity
 		group    int64    // selected group identifier
 		base     float64  // group balance rate
-		discount float64  // model price factor
+		cardRate *float64 // optional configured price adjustment
 		personal *float64 // optional payer rate
 		want     float64  // expected input cost
 	}{
-		{"balanced", astra, 8, 0.15, 0.8, nil, 0.96},
-		{"unrestricted", astra, 24, 0.17, 0.88235294, nil, 1.2},
-		{"api", astra, 45, 0.18, 0.83333333, nil, 1.2},
-		{"personal", astra, 8, 0.15, 0.8, new(0.10), 0.80},
-		{"higher", astra, 8, 0.15, 0.8, new(0.20), 1.60},
-		{"equal", astra, 8, 0.15, 0.8, new(0.15), 1.20},
-		{"personal unrestricted", astra, 24, 0.17, 0.88235294, new(0.12), 0.96},
-		{"personal api", astra, 45, 0.18, 0.83333333, new(0.16), 1.28},
-		{"other model", "gpt-6.2-astra", 8, 0.15, 0.8, new(0.10), 0.64},
-		{"other group", astra, 55, 0.15, 0.8, new(0.10), 0.64},
+		{"balanced", astra, 8, 0.15, nil, nil, 1.20},
+		{"unrestricted", astra, 24, 0.17, nil, nil, 1.36},
+		{"api", astra, 45, 0.18, nil, nil, 1.44},
+		{"personal", astra, 8, 0.15, nil, new(0.03), 0.24},
+		{"higher", astra, 8, 0.15, nil, new(0.20), 1.60},
+		{"equal", astra, 8, 0.15, nil, new(0.15), 1.20},
+		{"personal unrestricted", astra, 24, 0.17, nil, new(0.12), 0.96},
+		{"personal api", astra, 45, 0.18, nil, new(0.16), 1.28},
+		{"another group", astra, 55, 0.15, nil, new(0.03), 0.24},
+		{"another model", "gpt-6.2-astra", 8, 0.15, nil, new(0.03), 0.24},
+		{"configured card", astra, 8, 0.15, new(0.9), new(0.10), 0.72},
+		{"same card elsewhere", astra, 55, 0.15, new(0.9), new(0.10), 0.72},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			logs := &completiontestkit.UsageLogStore{Inserted: true}
@@ -2101,20 +2103,30 @@ func TestAstraPersonalRate(t *testing.T) {
 			group := configureBillingGroup(svc, &routing.Group{ID: tc.group, RateMultiplier: tc.base},
 				pricing.BillingSettings{}, []routing.ModelPricingEntry{{
 					Models: []string{tc.model}, BillingMode: routing.BillingModeToken,
-					InputPrice: new(8e-6), PriceMultiplier: &tc.discount,
+					InputPrice: new(8e-6), PriceMultiplier: tc.cardRate,
 				}})
+			wantRate := tc.base
+			if tc.personal != nil {
+				wantRate = *tc.personal
+			}
+			quote := svc.Dependencies.Prices.PublicQuote(t.Context(), billing.PublicQuoteInput{
+				PricingInput:   billing.PricingInput{Model: tc.model, GroupID: &tc.group},
+				RateMultiplier: wantRate,
+			})
+			require.InDelta(t, tc.want, quote.InputPricePerToken*1_000_000, 1e-8)
 			for i := range 2 {
-				err := svc.RecordOpenAI(context.Background(), &gatewaycapture.OpenAICapture{
+				err := svc.RecordOpenAI(t.Context(), &gatewaycapture.OpenAICapture{
 					APIKey: &apikey.APIKey{ID: 1001, GroupID: &tc.group, Group: group},
 					User:   &identity.User{ID: 2001}, Provider: &providercore.Record{ID: 3001},
 					Result: &forwardcore.OpenAIResult{
 						Model: tc.model, RequestID: fmt.Sprintf("price-%d", i),
-						Usage: openai.ForwardUsage{InputTokens: 1000000},
+						Usage: openai.ForwardUsage{InputTokens: 1_000_000},
 					},
 				})
 				require.NoError(t, err)
-				// The price card stores the ratio between public and group rates
-				// to eight decimals, so compare within the rounding error.
+				// Both the displayed usage and the settlement command must carry
+				// the same charge on the initial lookup and the cache hit.
+				require.InDelta(t, wantRate, logs.LastLog.RateMultiplier, 1e-8)
 				require.InDelta(t, tc.want, logs.LastLog.ActualCost, 1e-8)
 				require.InDelta(t, tc.want, requireOpenAIRecordUsageBillingRepoStub(t, svc).LastCmd.BillableAmountUSD, 1e-8)
 			}

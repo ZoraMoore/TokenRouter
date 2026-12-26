@@ -346,7 +346,7 @@ unset TEST_KEY
 | 隔离与清理 | 两个实例交叉上传和读取。另一个 Key 猜中 ID 仍为 404。模拟断流、重复删除、租约超时、服务重启、Redis 故障及到期与读取并发 |
 | 调度和计费 | 混合账号池中跳过无能力账号，缓存失效后重新选择。模拟两轮成功、第三轮失败、重复上报。核对账单等于已确认轮次，复用请求 ID 不重复扣款 |
 | 内存与延迟 | 固定文本负载，依次加 1、2、4 路 32 MiB 上传和读取。记录每节点峰值 RSS、Go 堆、临时存储、限流、首输出和 5xx。达到预算时拒绝新增媒体任务，复查清理后租约与额度归零 |
-| 回归 | 保持普通请求的模型映射、缓存、Fast、Astra 专属倍率和用户分组下拉选择行为。用 `make check-docs` 和 `make check BASE=240a14ba54343bbdca8984a3f558ef9a15807c64` 对照基线，单独记录基线已有失败 |
+| 回归 | 保持普通请求的模型映射、缓存、Fast 和用户分组下拉选择行为。按[统一倍率规则](../domains/routing_and_billing.md#group_model_pricing)核对 Astra 报价和结算。用 `make check-docs` 和 `make check BASE=240a14ba54343bbdca8984a3f558ef9a15807c64` 对照基线，单独记录基线已有失败 |
 
 按阶段拆分提交。同步更新[二开清单](../fork_customizations.md)、[OpenAI 接口说明](../interfaces/openai_upstream.md)、[调度缓存说明](../architecture/provider_scheduling_and_cache.md)和[结算规则](../domains/routing_and_billing.md)。新增持久化字段前先检查现有配置和迁移账本，保留历史迁移和校验和。
 

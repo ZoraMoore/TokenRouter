@@ -3,6 +3,7 @@
 package postgres
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -12,9 +13,9 @@ import (
 	"github.com/TokenFlux/TokenRouter/migrations"
 )
 
-// pricing_config_models_integration_test.go checks reference storage on PostgreSQL.
+// pricing_config_models_integration_test.go checks price card upgrades on PostgreSQL.
 // An isolated database verifies the additive migration against an existing card,
-// then exercises reference writes, reads, updates, and configuration replacement
+// then exercises references, cache prices and removal of legacy discounts
 // through the production SQL store.
 
 // TestPriceReferenceMigrationAndRoundTrip upgrades an existing price row and saves references.
@@ -51,7 +52,14 @@ func TestPriceReferenceMigrationAndRoundTrip(t *testing.T) {
 	require.NoError(t, store.UpdateModelPricing(ctx, &entry))
 	all, err := store.ListAll(ctx)
 	require.NoError(t, err)
-	require.Equal(t, "replacement", all[0].ModelPricing[1].ReferenceModel)
+	// Fresh databases include a default profile, so locate this test's profile
+	// before checking the updated reference in the full pricing snapshot.
+	index := slices.IndexFunc(all, func(config routing.PricingConfig) bool {
+		return config.ID == configID
+	})
+	require.GreaterOrEqual(t, index, 0)
+	require.Len(t, all[index].ModelPricing, 2)
+	require.Equal(t, "replacement", all[index].ModelPricing[1].ReferenceModel)
 	require.NoError(t, store.ReplaceModelPricing(ctx, configID, []routing.ModelPricingEntry{entry}))
 	rows, err := store.ListModelPricing(ctx, configID)
 	require.NoError(t, err)
@@ -105,4 +113,70 @@ func TestGPTCacheWriteMigrationAndRoundTrip(t *testing.T) {
 	require.Equal(t, 2.5e-6, *rows[0].CacheWrite30mPrice)
 	require.NotNil(t, rows[0].CacheWrite12hPrice)
 	require.Zero(t, *rows[0].CacheWrite12hPrice)
+}
+
+// TestRetireAstraGroupDiscount replays the upgrade against populated pricing
+// profiles. Only legacy single-model token discounts should change, preserving
+// explicit unit prices, tier factors and unrelated model and group settings.
+func TestRetireAstraGroupDiscount(t *testing.T) {
+	ctx := t.Context()
+	db := postgrescontainer.New(t)
+	migration, err := migrations.FS.ReadFile("340_retire_astra_group_discount.sql")
+	require.NoError(t, err)
+
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO groups(id, name, rate_multiplier)
+		SELECT id, 'rate-test-' || id, 0.15 FROM unnest(ARRAY[8,24,45,55]) AS g(id);
+		INSERT INTO pricing_configs(id, name)
+		SELECT id, 'price-test-' || id FROM unnest(ARRAY[108,124,145,155]) AS p(id);
+		INSERT INTO pricing_config_groups(pricing_config_id, group_id)
+		VALUES (108,8),(124,24),(145,45),(155,55);
+		INSERT INTO pricing_config_model_pricing(id, pricing_config_id, models, billing_mode, price_multiplier, input_price, fast_multiplier)
+		VALUES
+			(101,108,'["gpt-6.3-astra"]','token',0.8,0.000008,2),
+			(102,124,'[" GPT-6.3-ASTRA "]','token',0.88235294,0.000008,2),
+			(103,145,'["gpt-6.3-astra"]','token',0.83333333,0.000008,2),
+			(104,155,'["gpt-6.3-astra"]','token',0.8,0.000008,2),
+			(105,108,'["gpt-6.2-astra"]','token',0.8,0.000008,2),
+			(106,108,'["gpt-6.3-astra","other"]','token',0.8,0.000008,2),
+			(107,108,'["gpt-6.3-*"]','token',0.8,0.000008,2),
+			(108,108,'["gpt-6.3-astra"]','per_request',0.8,NULL,NULL),
+			(109,108,'["gpt-6.3-astra"]','token',0,0.000008,2),
+			(110,108,'["gpt-6.3-astra"]','token',1.1,0.000008,2);
+	`)
+	require.NoError(t, err)
+
+	// Replay the SQL itself to verify its predicate stops matching cleared cards,
+	// independently of the migration ledger that skips an installed migration.
+	for _, want := range []int64{3, 0} {
+		result, err := db.ExecContext(ctx, string(migration))
+		require.NoError(t, err)
+		count, err := result.RowsAffected()
+		require.NoError(t, err)
+		require.Equal(t, want, count)
+	}
+	store := NewPricingConfigStore(db)
+	for _, configID := range []int64{108, 124, 145, 155} {
+		cards, err := store.ListModelPricing(ctx, configID)
+		require.NoError(t, err)
+		if configID == 108 {
+			require.Len(t, cards, 7)
+		} else {
+			require.Len(t, cards, 1)
+		}
+		for _, card := range cards {
+			switch card.ID {
+			case 101, 102, 103:
+				require.Nil(t, card.PriceMultiplier)
+				require.Equal(t, new(0.000008), card.InputPrice)
+				require.Equal(t, new(2.0), card.FastMultiplier)
+			case 104, 105, 106, 107, 108:
+				require.Equal(t, new(0.8), card.PriceMultiplier)
+			case 109:
+				require.Equal(t, new(0.0), card.PriceMultiplier)
+			case 110:
+				require.Equal(t, new(1.1), card.PriceMultiplier)
+			}
+		}
+	}
 }

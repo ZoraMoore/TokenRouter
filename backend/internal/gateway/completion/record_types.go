@@ -190,9 +190,6 @@ type KeySnapshot struct {
 	// actor evidence otherwise makes settlement and usage attribute work to the payer.
 	ActorUserPresent bool
 	ID               int64 // captured API key identifier
-	// personalRate belongs to this settlement copy only. It identifies
-	// explicit balance pricing even when the group default has the same value.
-	personalRate bool
 	// Key retains authentication credential text for exhausted-key invalidation.
 	// SnapshotKey copies its string value; apikey.APIKeyService derives the cache key
 	// when its invalidation method receives this credential.
@@ -316,10 +313,10 @@ type SubscriptionReader interface {
 
 // RateReader supplies the user override used for balance-funded group charges.
 type RateReader interface {
-	// ResolveRate returns the multiplier and its origin using the supplied group
-	// default when appropriate. Recorder calls this for preliminary balance pricing;
-	// subscription-plan rates are selected separately before transaction allocation.
-	ResolveRate(context.Context, int64, int64, float64) billing.GroupRateSelection
+	// Resolve returns a user/group balance multiplier using the supplied group
+	// default when appropriate. The recorder uses this value for preliminary
+	// balance pricing and selects subscription rates separately before allocation.
+	Resolve(context.Context, int64, int64, float64) float64
 }
 
 // ProviderReader resolves the credential owner used by OpenAI billing policy.
