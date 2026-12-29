@@ -126,6 +126,9 @@ type HealthOptions struct {
 	// successful read must return a nonnil settings pointer for
 	// HandleStreamTimeout.
 	StreamSettings func(context.Context) (*StreamTimeoutSettings, error, bool)
+	// OpenAIQuota tracks OpenAI OAuth quota writes separately from unrelated
+	// blocks. Without it, the general Block callback owns quota observations.
+	OpenAIQuota *RuntimeBlockState
 	// Block optionally receives synchronous runtime scheduling notifications.
 	// Individual health methods determine whether it runs before or after their
 	// persistent write.

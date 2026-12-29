@@ -34,13 +34,35 @@ import (
 // reset and publishes health separately, so this result is not a combined
 // runtime/database transaction or affected-row count.
 func (s *HealthService) ApplyObservedRateLimit(ctx context.Context, value *Record, reset time.Time) bool {
-	// SetRateLimited can replace the provider reset and publishes it separately.
-	// Notify the configured blocker first so its process-local effect can precede
-	// those persistent and publication operations.
-	s.notifyProviderSchedulingBlocked(value, reset, "429")
+	return s.persistRateLimit(ctx, value, reset, "429")
+}
+
+// persistRateLimit blocks the provider before writing the full reset. With
+// OpenAI OAuth, the same node may already have observed the response on the
+// fast path, while another node can later recover the shared provider.
+//
+// Retain the original protection if persistence fails. A successful write
+// permits only this observation to yield to the shared deadline after a short
+// publication grace. Other provider types retain their original notification
+// behavior throughout.
+func (s *HealthService) persistRateLimit(ctx context.Context, value *Record, reset time.Time, reason string) bool {
+	var held *time.Time
+	quota := s.options.OpenAIQuota
+	// Install protection before the write. A concurrent selection can still
+	// see the previous snapshot while the database and cache are updating.
+	if quota != nil && value.IsOpenAIOAuthLike() {
+		held = quota.holdOpenAIQuota(value.ID, reset)
+	} else {
+		s.notifyProviderSchedulingBlocked(value, reset, reason)
+	}
 	if err := s.providerRepo.SetRateLimited(ctx, value.ID, reset); err != nil {
 		s.options.Warn("rate_limit_set_failed", "provider_id", value.ID, "error", err)
 		return false
+	}
+	// Storage accepted this observation. Only its own guard can now yield
+	// to the persisted deadline without removing another in-flight failure.
+	if held != nil {
+		quota.confirmOpenAIQuota(value.ID, held)
 	}
 	return true
 }

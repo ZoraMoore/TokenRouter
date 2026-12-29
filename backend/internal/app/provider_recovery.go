@@ -77,6 +77,7 @@ func provideProviderHealthRuntime(
 		options.InvalidateUnauthorizedToken = tokens.InvalidateToken
 	}
 	if state != nil {
+		options.OpenAIQuota = state
 		options.Block = state.BlockProviderScheduling
 	}
 

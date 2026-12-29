@@ -56,13 +56,7 @@ func (s *HealthService) Apply429Fallback(ctx context.Context, provider *Record, 
 
 	resetAt := s.options.Now().Add(cooldown)
 	s.options.Warn("rate_limit_429_fallback_used", "provider_id", provider.ID, "platform", provider.Platform, "reason", reason, "using_default", cooldown.String())
-	// SetRateLimited replaces the provider-wide observation and publishes it
-	// separately; notify the configured blocker first so its process-local effect
-	// can precede that storage work.
-	s.notifyProviderSchedulingBlocked(provider, resetAt, "429_fallback")
-	if err := s.providerRepo.SetRateLimited(ctx, provider.ID, resetAt); err != nil {
-		s.options.Warn("rate_limit_set_failed", "provider_id", provider.ID, "error", err)
-	}
+	s.persistRateLimit(ctx, provider, resetAt, "429_fallback")
 }
 
 // Fallback429Cooldown returns a clamped duration and whether fallback health

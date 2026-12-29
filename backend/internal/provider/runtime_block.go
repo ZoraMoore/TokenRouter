@@ -14,19 +14,28 @@ import (
 // even when the deadline stays unchanged. Provisional rollback uses that
 // generation and the installed deadline to avoid removing a later declaration.
 //
-// Recovery clears both cooldown scopes and records a separate failure-clear
+// Recovery clears all cooldown scopes and records a separate failure-clear
 // generation. Publishers capture that value before persistence and reject
 // notices after a clear; independently captured credential versions can
 // otherwise keep separate deadlines. Accepted credential notices and retry
 // timestamps do not advance the provider generation, so a managed recovery
 // fence protects only mutations represented by that counter. Retry windows
 // retain their first stored observation until explicitly reset.
+//
+// OpenAI OAuth 429 observations have their own deadline. The shared provider
+// record owns a successfully stored quota window. Keeping an independent copy
+// of the full week in memory would hide a recovery on another node. Shortening
+// this local guard must leave transport, credential and overload blocks intact.
 
 // RuntimeBlockFallback and RuntimeRetryWindow define the default live cooldown
 // and the fixed same-provider retry interval used by runtime state.
 const (
 	RuntimeBlockFallback = 2 * time.Minute // missing-deadline cooldown
 	RuntimeRetryWindow   = 2 * time.Minute // first-observation retry interval
+
+	// Allow snapshot publication to catch up after storage accepts a reset.
+	// The persisted deadline still controls admission throughout the full window.
+	openAIQuotaPublishGrace = 15 * time.Second
 )
 
 // RuntimeBlockState shares runtime cooldowns, retry observations, and recovery
@@ -41,6 +50,9 @@ type RuntimeBlockState struct {
 	locks      sync.Map      // provider mutation mutexes
 	generation sync.Map      // represented provider mutations
 	sequence   atomic.Uint64 // global generation counter
+	// openAIQuota holds immutable deadline pointers under the provider lock.
+	// Each pointer identifies one observation, even for equal reset times.
+	openAIQuota sync.Map
 	// retryStarted stores the first installed retry time per provider. Expired
 	// entries remain closed until ResetRetry or recovery deletes them; accesses
 	// are independent of provider mutexes.
@@ -89,11 +101,11 @@ func (s *RuntimeBlockState) Block(id int64, until time.Time, reason string) {
 // Credential rotation therefore leaves the old failure behind without clearing
 // any concurrent rate limit or capacity block for the same provider.
 //
-// Other reasons continue to use the provider-wide deadline. The two scopes
-// coexist so a longer authentication pause cannot conceal a shorter quota
-// window that still applies to the new grant after relogin.
+// OpenAI OAuth quota observations use a separate guard so a successful write
+// can hand the long deadline to shared storage. Other reasons retain their
+// provider-wide deadline independently of quota and credential recovery.
 func (s *RuntimeBlockState) BlockProviderScheduling(value *Record, until time.Time, reason string) {
-	if value == nil || (value.Platform != PlatformOpenAI && value.Platform != PlatformGrok) {
+	if s == nil || value == nil || (value.Platform != PlatformOpenAI && value.Platform != PlatformGrok) {
 		return
 	}
 	if value.Platform == PlatformOpenAI && value.Type == ProviderTypeOAuth && reason == "oauth_401" {
@@ -102,7 +114,62 @@ func (s *RuntimeBlockState) BlockProviderScheduling(value *Record, until time.Ti
 		PrepareRefreshFailureNotice(s, value)(until, reason)
 		return
 	}
+	if value.IsOpenAIOAuthLike() && (reason == "429" || reason == "429_fallback") {
+		s.holdOpenAIQuota(value.ID, until)
+		return
+	}
 	s.Block(value.ID, until, reason)
+}
+
+// holdOpenAIQuota installs the full local deadline before a quota write. The
+// HTTP fast path can also call it without any subsequent database write, so
+// unconfirmed deadlines must survive until recovery or expiry.
+//
+// Callers that persist a window pass the returned pointer to confirmOpenAIQuota
+// only after success. A shorter observation cannot claim an outstanding longer
+// deadline. Equal deadlines get distinct pointers so an older writer cannot
+// acknowledge a later observation with the same reset time.
+func (s *RuntimeBlockState) holdOpenAIQuota(id int64, until time.Time) *time.Time {
+	mu := s.lock(id)
+	mu.Lock()
+	defer mu.Unlock()
+	now := s.now()
+	// Keep the usual finite fallback when a reset is missing or already
+	// elapsed by the time its observation reaches the blocker.
+	if !until.After(now) {
+		until = now.Add(RuntimeBlockFallback)
+	}
+	// Advance the recovery fence for every observation. Keep the longer guard
+	// in force when a short fallback races an unconfirmed weekly reset.
+	s.generation.Store(id, s.sequence.Add(1))
+	if current, ok := s.openAIQuota.Load(id); ok && current.(*time.Time).After(until) {
+		return nil
+	}
+	s.openAIQuota.Store(id, &until)
+	return &until
+}
+
+// confirmOpenAIQuota bounds the local guard after the store accepts a rate
+// limit. The scheduler still checks the shared provider window and rechecks
+// the selected provider against storage. An early reset on a peer can
+// therefore take effect after snapshot propagation.
+//
+// Match the observation by identity under the provider lock. A concurrent
+// clear, replacement, or expiry owns its result, and no other block is
+// shortened when the guard changes.
+func (s *RuntimeBlockState) confirmOpenAIQuota(id int64, held *time.Time) {
+	if held == nil {
+		return
+	}
+	mu := s.lock(id)
+	mu.Lock()
+	defer mu.Unlock()
+	// Never extend a shorter reset or resurrect a cleared guard when a
+	// delayed database acknowledgment arrives after a newer local change.
+	grace := s.now().Add(openAIQuotaPublishGrace)
+	if held.After(grace) && s.openAIQuota.CompareAndSwap(id, held, &grace) {
+		s.generation.Store(id, s.sequence.Add(1))
+	}
 }
 
 // ResetRetry deletes the provider's stored retry observation so subsequent
@@ -230,8 +297,8 @@ func (s *RuntimeBlockState) blockLocked(providerID int64, until time.Time, _ str
 	}
 }
 
-// ClearProviderSchedulingBlock removes provider-wide and credential-failure
-// cooldowns plus the current retry observation, then advances both recovery
+// ClearProviderSchedulingBlock removes all cooldown scopes and the current
+// retry observation for this provider, then advances both recovery
 // generations. Nil state and nonpositive IDs are skipped; this operation
 // performs an unconditional clear.
 func (s *RuntimeBlockState) ClearProviderSchedulingBlock(providerID int64) {
@@ -268,7 +335,7 @@ func (s *RuntimeBlockState) ManagedRecoveryFence(providerID int64) uint64 {
 // Comparison and clear share the provider mutex, so a newer provider-wide
 // declaration, expiry cleanup, rollback, or clear prevents this recovery from
 // succeeding with an older fence. Accepted credential notices alone do not
-// advance that counter. A successful clear removes both cooldown scopes and
+// advance that counter. A successful clear removes all cooldown scopes and
 // advances the failure-clear generation, invalidating previously captured
 // publishers.
 func (s *RuntimeBlockState) ClearProviderSchedulingBlockIfFence(providerID int64, expected uint64) bool {
@@ -305,6 +372,7 @@ func (s *RuntimeBlockState) clearLocked(providerID int64) {
 	// Notice callbacks use this provider mutex, so older captured publishers
 	// cannot restore those entries afterward.
 	s.refreshFailureBlocks.Clear(providerID)
+	s.openAIQuota.Delete(providerID)
 	s.until.Delete(providerID)
 	s.retryStarted.Delete(providerID)
 	generation := s.sequence.Add(1)
@@ -312,18 +380,16 @@ func (s *RuntimeBlockState) clearLocked(providerID int64) {
 	s.refreshFailureClearGeneration.Store(providerID, generation)
 }
 
-// Blocked reports whether the current credential identity or provider-wide
-// cooldown remains blocked. Nil state returns false. A callable identity is
-// required when live refresh-failure entries exist; it runs while this
-// provider's mutex is held and must not reenter state methods needing that
-// mutex.
+// Blocked reports whether the current credential identity, OpenAI quota
+// guard, or provider-wide cooldown remains blocked. Nil state returns false.
+// A callable identity is required when live refresh-failure entries exist.
+// It runs while this provider's mutex is held and must not reenter state
+// methods needing that mutex.
 //
-// Credential lookup precedes the provider deadline. A matching failure returns
-// true before provider-wide expiry cleanup; otherwise malformed, zero, or
-// elapsed provider deadlines are removed and advance the represented
-// generation. Live failure identities retain their independent deadlines, while
-// a provider-wide deadline covers the provider regardless of the identity
-// supplied.
+// A matching credential failure or live quota guard returns true before
+// provider-wide expiry cleanup. Expiry advances the recovery fence for each
+// removed deadline. The quota and provider-wide scopes still apply after
+// credential rotation.
 func (s *RuntimeBlockState) Blocked(providerID int64, identity func() string) bool {
 	if s == nil {
 		return false
@@ -336,6 +402,15 @@ func (s *RuntimeBlockState) Blocked(providerID int64, identity func() string) bo
 	// with recovery and notice publication.
 	if s.refreshFailureBlocks.Blocked(providerID, s.now(), identity) {
 		return true
+	}
+	// An elapsed quota guard releases only its own scope. Independent
+	// provider-wide blocks still apply after another node recovers quota.
+	if quota, ok := s.openAIQuota.Load(providerID); ok {
+		if s.now().Before(*quota.(*time.Time)) {
+			return true
+		}
+		s.openAIQuota.Delete(providerID)
+		s.generation.Store(providerID, s.sequence.Add(1))
 	}
 	value, ok := s.until.Load(providerID)
 	if !ok {

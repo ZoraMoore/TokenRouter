@@ -68,6 +68,43 @@ func TestOpenAIHTTP429StillUsesQuotaResetHeaders(t *testing.T) {
 	require.True(t, svc.Runtime.Blocked(provider.ID, func() string { return providercore.RefreshCredentialIdentity(provider) }), "HTTP 429 保留上游配额重置边界")
 }
 
+// TestOpenAIResponseQuotaRecovery runs both the fast 429 observation and the
+// persistent observer. A stored weekly reset must not remain a second,
+// independent week-long block on the node that handled the response.
+func TestOpenAIResponseQuotaRecovery(t *testing.T) {
+	clock := &response429Clock{}
+	state := providercore.NewRuntimeBlockState(clock.Now)
+	repo := &openAI429SnapshotRepo{}
+	core := providercore.NewHealthService(repo, nil, providercore.HealthOptions{
+		SessionWindows: repo, Block: state.BlockProviderScheduling, OpenAIQuota: state,
+	})
+	health := &OpenAIResponseHealth{
+		Runtime: state,
+		Health: &UpstreamHealth{
+			Core: core,
+			Limits: &RateLimitObserver{Health: core, Plans: repo, RetryOpenAI: func(p *providercore.Record, h http.Header, body []byte) bool {
+				return CanRetryOpenAI429(state, p, h, body)
+			}},
+			Models: &ModelHealth{Health: core},
+		},
+	}
+	row := &providercore.Record{
+		ID: 541, Platform: capability.PlatformOpenAI, Type: capability.ProviderTypeOAuth,
+		Status: providercore.StatusActive, Schedulable: true,
+	}
+	headers := http.Header{}
+	headers.Set("x-codex-primary-used-percent", "100")
+	headers.Set("x-codex-primary-reset-after-seconds", "604800")
+	headers.Set("x-codex-primary-window-minutes", "10080")
+	health.Apply(t.Context(), row, OpenAIResponseHealthInput{
+		Observation: HealthObservation{Status: http.StatusTooManyRequests, Headers: headers},
+	})
+	require.Equal(t, row.ID, repo.rateLimitedID)
+	require.True(t, state.Blocked(row.ID, nil))
+	clock.Set(time.Now().Add(time.Minute))
+	require.False(t, state.Blocked(row.ID, nil))
+}
+
 // Now returns the stored test time or the real clock when its nanosecond value
 // is zero. Atomic loading permits runtime queries to read a time supplied by
 // Set.
